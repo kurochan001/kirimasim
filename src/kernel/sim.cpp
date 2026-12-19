@@ -1573,8 +1573,7 @@ bool Scheduler::vpiCallbackPoint(Region region, bool cleanup) {
 }
 void Scheduler::vpiForce(SlotBits target, const std::uint64_t* value, bool releasing) {
     constexpr ProcessId owner{UINT32_MAX - 1};
-    markHeld(target.slot, false,
-             target.slot.index() < driven_.size() && driven_[target.slot.index()]);
+    markHeld(target.slot, false, false);
     SlotPart part{target.slot, target.elem, 1, target.lsb, target.width};
     if (releasing)
         release(Hold::Force, part);
@@ -2933,9 +2932,9 @@ void Scheduler::noteHeldNet(SlotId s) {
     heldNets_[s.index()] = true;
 }
 
-void Scheduler::noteDriven(SlotId s) {
-    if (driven_.size() <= s.index()) driven_.resize(std::size_t{s.index()} + 1, false);
-    driven_[s.index()] = true;
+void Scheduler::noteDriven(const SlotPart& part) {
+    driven_.push_back(part);
+    drivenSorted_ = false;
 }
 
 bool Scheduler::eligibleVariableSite(SlotId s) const {
@@ -2953,12 +2952,27 @@ void Scheduler::markHeld(SlotId s, bool net, bool driven, bool strength) {
     Held h;
     h.strength = strength && net;
     h.net = net;
-    h.driven = driven;
+    const std::uint64_t bits = std::uint64_t{l.elements} * l.width;
+    if (driven) h.driven.assign(bits, true);
+    const auto bySlot = [](const SlotPart& part) { return part.slot.index(); };
+    if (!drivenSorted_) {
+        std::ranges::stable_sort(driven_, {}, bySlot);
+        drivenSorted_ = true;
+    }
+    for (const SlotPart& part : std::ranges::equal_range(driven_, s.index(), {}, bySlot)) {
+        if (h.driven.empty()) h.driven.assign(bits, false);
+        const std::uint32_t n = part.numElems == 0 ? l.elements : part.numElems;
+        const std::uint32_t lsb = part.width == 0 ? 0 : part.lsb;
+        const std::uint32_t width = part.width == 0 ? l.width : part.width;
+        for (std::uint64_t e = part.firstElem; e < std::uint64_t{part.firstElem} + n; ++e)
+            std::fill_n(h.driven.begin() + static_cast<std::ptrdiff_t>(e * l.width + lsb), width,
+                        true);
+    }
     const std::uint64_t* first = store_.element(s, 0);
     h.base.assign(first, first + std::uint64_t{l.elements} * l.elemWords);
     for (int level = 0; level < 2; ++level) {
         h.value[level].assign(h.base.size(), 0);
-        h.owner[level].assign(std::uint64_t{l.elements} * l.width, kNoHolder);
+        h.owner[level].assign(bits, kNoHolder);
     }
     const auto row = static_cast<std::uint32_t>(held_.size());
     held_.push_back(std::move(h));
@@ -3101,7 +3115,8 @@ void Scheduler::release(Hold level, const SlotPart& part) {
             h.owner[k][first + i] = kNoHolder;
             if (h.net) continue;
             const bool other = h.owner[1 - k][first + i] != kNoHolder;
-            if (level == Hold::Force && (other || h.driven)) {
+            const bool driven = !h.driven.empty() && h.driven[first + i];
+            if (level == Hold::Force && (other || driven)) {
                 // The assign or the continuous assignment is evaluated
                 // again in its region (10.6.2).
                 later = true;

@@ -5,6 +5,8 @@
 
 The C probe forces one, releases with empty output storage and checks every
 returned word/format. Containers only change placement, not value semantics.
+An element or a member beside one that a continuous assignment drives keeps its
+value too: the assignment does not reach it (6.5, 10.6.2; #290).
 Like gen_vpi_matrix.py, programs are generated for the CLI checker on demand.
 """
 import argparse
@@ -42,6 +44,15 @@ def programs():
                             'end\n' + closing + 'endmodule\n')
                 name = f'{context}_{kind}_{width}'
                 yield name, '`timescale 1ns/1ns\n' + text, 'release errors=0\ndone\n'
+    for name, declaration, driven, target in (
+            ('element', 'logic [7:0] mem [2];', 'mem[0]', 'mem[1]'),
+            ('member', 'struct { logic [7:0] x; logic [7:0] y; } s;', 's.x', 's.y')):
+        text = (f'`timescale 1ns/1ns\nmodule top;\n{declaration}\nlogic [7:0] src = 8\'h05;\n'
+                f'assign {driven} = src;\ninitial begin\n{target} = 0;\n'
+                f'#1 $release_probe({target});\n'
+                f'#1 $display("%0d %0d", {driven}, {target});\n'
+                f'src = 8\'h06;\n#1 $display("%0d %0d", {driven}, {target});\nend\nendmodule\n')
+        yield f'beside_driven_{name}', text, 'release errors=0\n5 1\n6 1\n'
 
 
 def main():

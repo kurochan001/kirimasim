@@ -1827,8 +1827,12 @@ MUTANTS = [
      "        if (h.net)\n            showHeld(part.slot, e, lsb, width);",
      "        if (false)\n            showHeld(part.slot, e, lsb, width);"),
     ("kernel: a released driven variable changes at once", "src/kernel/sim.cpp",
-     "if (level == Hold::Force && (other || h.driven)) {",
+     "if (level == Hold::Force && (other || driven)) {",
      "if (false) {"),
+    ("kernel: a released element asks whether any part of its variable is driven",
+     "src/kernel/sim.cpp",
+     "const bool driven = !h.driven.empty() && h.driven[first + i];",
+     "const bool driven = !h.driven.empty();"),
     ("kernel: assign shows over force", "src/kernel/sim.cpp",
      "const std::uint64_t* from = h.owner[1][bit] != kNoHolder   ? h.value[1].data() + at\n"
      "                                    : h.owner[0][bit] != kNoHolder ? h.value[0].data() + at",
@@ -3221,10 +3225,10 @@ MUTANTS = [
      "add(cont ? callWrites_[p] : design_.process(p).writes, r);",
      "add(cont && false ? callWrites_[p] : design_.process(p).writes, r);"),
     ("vm: a variable that a function of a cont process writes is driven", "src/vm/vm.cpp",
-     "            for (const sir::SlotRange& w : proc.drives)\n                driven[sir::physicalSlot(d_, w.slot).index()] = true;",
-     "            if (proc.kind == sir::ProcessKind::Cont)\n"
-     "                for (const sir::SlotRange& w : proc.writes)\n"
-     "                    driven[sir::physicalSlot(d_, w.slot).index()] = true;"),
+     "            for (const sir::SlotRange& w : proc.drives)\n                if (variable[",
+     "            for (const sir::SlotRange& w :\n"
+     "                 proc.kind == sir::ProcessKind::Cont ? proc.writes : proc.drives)\n"
+     "                if (variable["),
     ("sir: verify takes every write of a cont process as continuous", "src/sir/verify.cpp",
      "p.kind == ProcessKind::Cont && std::ranges::find(p.drives, r) != p.drives.end()",
      "p.kind == ProcessKind::Cont && (std::ranges::find(p.drives, r) != p.drives.end() || true)"),
@@ -3438,9 +3442,9 @@ MUTANTS = [
      "src/kernel/include/kirimasim/kernel/sim.h",
      "        memoryRanOut_ = true;\n",
      "        memoryRanOut_ = false;\n"),
-    ("kernel: a force from VPI takes no variable as driven", "src/kernel/sim.cpp",
-     "             target.slot.index() < driven_.size() && driven_[target.slot.index()]);\n",
-     "             false);\n"),
+    ("kernel: a held slot does not know what continuous assignments drive", "src/kernel/sim.cpp",
+     "for (const SlotPart& part : std::ranges::equal_range(driven_, s.index(), {}, bySlot)) {",
+     "for (const SlotPart& part : std::vector<SlotPart>{}) {"),
     ('vm: $writemem to a file that cannot be opened goes on', 'src/kernel/run_policy.cpp',
      'if (!f) return MemoryWrite::OpenError;',
      'if (!f) return MemoryWrite::Done;'),

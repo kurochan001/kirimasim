@@ -23,7 +23,7 @@ U32 mark(kirima_context* c, U32 id, U32 net, U32 driven, U32 strength) {
 }
 U32 note(kirima_context* c, U32 id) {
     if (!abi::slot(c, id)) return KIRIMA_VALUE_INVALID;
-    fromC(c).scheduler().noteDriven(SlotId{id});
+    fromC(c).scheduler().noteDriven({SlotId{id}});
     return KIRIMA_VALUE_OK;
 }
 bool holdTarget(kirima_context* c, U32 level, U32 slot) {

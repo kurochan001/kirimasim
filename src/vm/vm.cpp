@@ -953,21 +953,22 @@ public:
         // net, or a variable that a continuous assignment drives, gets its
         // drivers' value back when released; what a function the assignment
         // calls writes is not driven (14.3, SIR_SPEC.md 3.4).
-        std::vector<bool> driven(d_.slots.size(), false);
+        // Each part counts on its own: an element or a member that no
+        // assignment drives keeps its value (6.5). A force from VPI may come
+        // to any variable, so the kernel is told of every driven part.
+        std::vector<bool> variable(d_.slots.size(), false);
+        for (std::uint32_t i = 0; i < d_.slots.size(); ++i)
+            if (d_.slots[i].kind == sir::SlotKind::Var)
+                variable[sir::physicalSlot(d_, sir::SlotId{i}).index()] = true;
         for (const sir::Process& proc : d_.processes)
             for (const sir::SlotRange& w : proc.drives)
-                driven[sir::physicalSlot(d_, w.slot).index()] = true;
-        // A force from VPI may come to any variable, so the kernel is told
-        // of each driven one.
-        for (std::uint32_t i = 0; i < d_.slots.size(); ++i)
-            if (d_.slots[i].kind == sir::SlotKind::Var &&
-                driven[sir::physicalSlot(d_, sir::SlotId{i}).index()])
-                sched_.noteDriven(kernelSlot(sir::SlotId{i}));
+                if (variable[sir::physicalSlot(d_, w.slot).index()])
+                    sched_.noteDriven(
+                        {kernelSlot(w.slot), w.firstElem, w.numElems, w.lsb, w.width});
         for (std::uint32_t i = 0; i < d_.slots.size(); ++i)
             if ((d_.slots[i].flags & sir::kForceTarget) != 0)
                 sched_.markHeld(kernelSlot(sir::SlotId{i}), d_.slots[i].kind != sir::SlotKind::Var,
-                                driven[sir::physicalSlot(d_, sir::SlotId{i}).index()],
-                                sir::isStrengthNet(d_, sir::SlotId{i}));
+                                false, sir::isStrengthNet(d_, sir::SlotId{i}));
         for (const auto& input : d_.sampledInputs) {
             const auto& src = input.source;
             std::optional<kernel::SampleHistory> history;

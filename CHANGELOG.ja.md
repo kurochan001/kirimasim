@@ -11,6 +11,7 @@
 
 ### 修正
 
+- 配列の要素を release したとき、連続代入が別の要素だけを駆動していれば、force の値を保ちます。これまでは force の前の値に戻っていました（[#290](https://github.com/kurochan001/kirimasim/issues/290)）。
 - macOS の配布ファイルで、`svdpi.h` と `vpi_user.h` の関数を呼ぶ DPI-C ライブラリと VPI プラグインを読み込めるようにしました。0.7.0 の配布ファイルからです。0.6.2 の配布ファイルの実行ファイルは、これらの関数を公開していませんでした（[#289](https://github.com/kurochan001/kirimasim/issues/289)）。
 
 ## [0.7.0] - 2026-12-19

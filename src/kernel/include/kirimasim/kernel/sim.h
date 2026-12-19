@@ -913,8 +913,8 @@ public:
 
     /// Marks slot s (integral) as one that assign or force may hold
     /// (SCHEDULER_SPEC.md 14.4): a net, or a variable, which a continuous
-    /// assignment may drive (`driven`). Writes to unmarked slots never look
-    /// at holds.
+    /// assignment may drive (`driven`: all of it; noteDriven gives parts).
+    /// Writes to unmarked slots never look at holds.
     // strength opts into the verified registered-net force bridge.
     [[nodiscard]] bool hasHoldStorage(SlotId slot) const noexcept {
         return slot.index() < heldOf_.size() && heldOf_[slot.index()] != kNotHeld;
@@ -925,10 +925,11 @@ public:
     }
     bool eligibleVariableSite(SlotId s) const;
     void markHeld(SlotId s, bool net, bool driven, bool strength = false);
-    /// Variable s is driven by a continuous assignment. A force from VPI,
-    /// which marks its target when it comes, releases it as the procedural
-    /// release of such a variable does (SCHEDULER_SPEC.md 14.4).
-    void noteDriven(SlotId s);
+    /// A continuous assignment drives `part` of a variable, so a release of
+    /// it brings that assignment back; the other elements and bits keep
+    /// their value (10.6.2, SCHEDULER_SPEC.md 14.3). Told before the slot is
+    /// marked: a force from VPI marks its target when it comes.
+    void noteDriven(const SlotPart& part);
     /// A whole net outside the strength network that VPI may write through
     /// held storage (VPI_SPEC.md, held net-write amendment). writeNet
     /// refuses any other unregistered slot.
@@ -1476,7 +1477,9 @@ private:
     struct Held {
         bool strength = false;
         bool net = false;
-        bool driven = false;
+        /// By bit, like `owner`: a continuous assignment drives it. Empty if
+        /// none does.
+        std::vector<bool> driven;
         /// A net's level Assign holds VPI deposits, which a driver's write
         /// that changes the net ends (VPI_SPEC.md, held net-write amendment).
         bool deposited = false;
@@ -1874,8 +1877,11 @@ private:
     bool draining_ = false;              ///< lateChanges_ is being announced.
     std::vector<std::uint32_t> heldOf_;  ///< By slot: its row in held_; empty if none is marked.
     std::vector<Held> held_;
-    std::vector<bool> driven_;    ///< By slot: a continuous assignment drives it; empty if none.
-    std::vector<bool> heldNets_;  ///< By slot: noteHeldNet; empty if none.
+    /// The parts of variables that continuous assignments drive
+    /// (noteDriven), by slot once markHeld has looked.
+    std::vector<SlotPart> driven_;
+    bool drivenSorted_ = true;
+    std::vector<bool> heldNets_;          ///< By slot: noteHeldNet; empty if none.
     std::vector<std::uint64_t> shown_;    ///< Scratch: a held part's value.
     std::vector<std::uint64_t> scratch_;  ///< Scratch: a monitor's new value.
     // A process that shows parts when they change: the $monitor, or a
