@@ -668,19 +668,21 @@ equivalence cannot be proved.
 ### 14.2 `assign` and `deassign`
 
 - `assign` overrides every procedural assignment to the variable. It ends with `deassign`, and the variable keeps its present value until it is next assigned (checked: 10.6.1).
-- The left side can only be a variable itself, or a concatenation of variables. Bit- and part-selects cannot be used (checked: 10.6.1).
+- The left side can only be a variable itself, or a concatenation of variables. Bit- and part-selects cannot be used (checked: 10.6.1). What counts as a variable here is in 14.3.
 - `assign` again to a variable under `assign` deassigns the previous one before starting the new one (checked: 10.6.1).
 - The standard lists `assign` and `deassign` as candidates for future removal (checked: the note of 10.6.1, C.4.2). The design specification planned to handle them in P3 together with force, but the test suite's population uses them, so they were brought forward to P1 together with force (approved 2026-10-17).
 
 ### 14.3 `force` and `release`
 
 - What can be a left side: a variable itself, a net, **constant** bit- and part-selects of a vector net, and concatenations of these (checked: 10.6.2).
+- An element of a fixed-size unpacked array and a member of an unpacked structure or union are variables of their own (checked: 6.4, 6.5), so `assign`, `deassign`, `force` and `release` can name them. An element of a dynamic array, a queue or an associative array and a class property that is not static cannot be named (checked: 6.21) (added 2026-12-19, approved).
 - What cannot: bit- and part-selects of variables, and bit- and part-selects of nets of user-defined nettypes (checked: 10.6.2).
 - Neither `force` nor `release` can be used on a variable written by both continuous and procedural assignments (checked: 10.6.2).
 - `force` on a variable overrides all procedural assignments, continuous assignments and `assign` (checked: 10.6.2).
 - When a variable is `release`d (checked: 10.6.2):
   - If there is neither a continuous assignment nor an `assign` in effect, the value does not change at once, and it keeps its present value until the next procedural assignment.
   - If there is a continuous assignment or an `assign` in effect, it is restored and evaluated again in the region where that continuous assignment is scheduled.
+  - An element or a member counts on its own: a continuous assignment to another element of the same array, or to another member, does not bring anything back here (checked: 6.5; added 2026-12-19, approved).
   - A continuous assignment is in effect on a variable when the variable is its left side. A write inside a function that a continuous assignment calls is a procedural statement (checked: 6.5) and does not make one (added 2026-10-20, approved; SIR_SPEC.md 3.4).
 - While a net is forced, the forced value replaces what its drivers give, whether gates, module outputs or continuous assignments. When `release`d, the net takes at once the value decided by its drivers (checked: 10.6.2).
 

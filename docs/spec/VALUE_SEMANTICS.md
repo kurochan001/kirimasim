@@ -97,7 +97,7 @@ A variable with no initial value starts as: all bits x for 4-state integral type
 - `==` and `!=` compare bit by bit. The result is x only when x or z leaves it undecided. If known bits differ, the result is 0 (1 for `!=`) even if other bits are x (checked: 11.4.5; checked with Icarus 13.0 that `2'b1x == 2'b0x` is 0).
 - `===` and `!==` compare x and z as values too. The result is always 0 or 1 (checked: 11.4.5).
 - `==?` and `!=?` treat only the x and z bits of **the right operand** as bits that "match any value". An x or z on the left is compared as a value, not as a wildcard. The other bits are compared by the same rule as `==`; if undecided, x (checked: 11.4.6).
-- Comparisons of class handles, chandles and null compare the values of the handles (checked: 11.4.5, 11.4.6).
+- Comparisons of class handles, chandles and null compare the values of the handles (checked: 11.4.5, 11.4.6). On these operands `==?` and `!=?` are `==` and `!=`: the last paragraph of 11.4.6 is the specific rule beside table 11-1, which gives the two operators integral operands only (added 2026-12-19, approved).
 
 ### 3.5 Logical operations (`! && || -> <->`)
 
