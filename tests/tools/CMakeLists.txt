@@ -1405,6 +1405,9 @@ set_tests_properties(tools/gen_source_position_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_assertion_control_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_assertion_control_matrix.py --check)
 set_tests_properties(tools/gen_assertion_control_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_assertion_kill_queued_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_assertion_kill_queued_matrix.py --check)
+set_tests_properties(tools/gen_assertion_kill_queued_matrix PROPERTIES LABELS Tools)
 
 add_test(NAME tools/gen_assert_action_attempt_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_assert_action_attempt_matrix.py --check)

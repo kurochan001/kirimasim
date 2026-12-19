@@ -4307,7 +4307,7 @@ MUTANTS = [
     ('assertion control: Kill keeps the queued reports',
      'src/kernel/assertion.cpp',
      '                ok = discardDeferredAssertions(std::nullopt, kNone, s) && ok;',
-     '                ok = ok;'),
+     '                static_cast<void>(0);'),
     ('assertion control: a locked site still changes',
      'src/kernel/assertion.cpp',
      '        if (state & kSiteLocked) continue;',

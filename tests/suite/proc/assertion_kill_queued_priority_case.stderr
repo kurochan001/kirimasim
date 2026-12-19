@@ -1,0 +1,6 @@
+assertion_kill_queued_priority_case.sv:21: warning: priority case violation: no item matches [top.u5 @ 50ns]
+assertion_kill_queued_priority_case.sv:21: warning: priority case violation: no item matches [top.u6 @ 60ns]
+assertion_kill_queued_priority_case.sv:21: warning: priority case violation: no item matches [top.u7 @ 70ns]
+assertion_kill_queued_priority_case.sv:21: warning: priority case violation: no item matches [top.u8 @ 80ns]
+assertion_kill_queued_priority_case.sv:21: warning: priority case violation: no item matches [top.u9 @ 90ns]
+assertion_kill_queued_priority_case.sv:21: warning: priority case violation: no item matches [top.u10 @ 100ns]

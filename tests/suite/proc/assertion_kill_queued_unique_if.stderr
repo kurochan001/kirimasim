@@ -1,0 +1,6 @@
+assertion_kill_queued_unique_if.sv:21: warning: unique if violation: more than one condition is true [top.u5 @ 50ns]
+assertion_kill_queued_unique_if.sv:21: warning: unique if violation: more than one condition is true [top.u6 @ 60ns]
+assertion_kill_queued_unique_if.sv:21: warning: unique if violation: more than one condition is true [top.u7 @ 70ns]
+assertion_kill_queued_unique_if.sv:21: warning: unique if violation: more than one condition is true [top.u8 @ 80ns]
+assertion_kill_queued_unique_if.sv:21: warning: unique if violation: more than one condition is true [top.u9 @ 90ns]
+assertion_kill_queued_unique_if.sv:21: warning: unique if violation: more than one condition is true [top.u10 @ 100ns]
