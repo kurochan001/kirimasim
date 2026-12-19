@@ -1090,7 +1090,7 @@ Row Lowerer::stateFieldRow(const ast::Expression& e, ConstraintScope& scope, sir
     auto& states = scope.kind == ConstraintScope::Kind::Class ? stateFields_[scope.owner.index()]
                                                               : scope.inlineStates;
     const auto* loop = loopIndex ? scope.loops[*loopIndex] : nullptr;
-    const auto storage = loop ? sequenceBufferType(type) : type;
+    const auto storage = loop ? queueOf(type, e.sourceRange.start()) : type;
     fields.push_back(
         {(scope.kind == ConstraintScope::Kind::Class ? "$state" + std::to_string(states.size())
                                                      : "$inline_state" + std::to_string(field)),
@@ -1115,7 +1115,7 @@ Row Lowerer::stateFieldRow(const ast::Expression& e, ConstraintScope& scope, sir
         validField = static_cast<std::uint32_t>(fields.size());
         const auto name = fields[field].name + "$valid";
         fields.push_back({name,
-                          loop ? sequenceBufferType(sir::u2(1)) : sir::u2(1),
+                          loop ? queueOf(sir::u2(1), e.sourceRange.start()) : sir::u2(1),
                           {},
                           sir::kNone,
                           false,

@@ -291,7 +291,7 @@ const ast::StreamingConcatenationExpression* Lowerer::streamIn(const ast::Expres
 }
 
 Val Lowerer::bitQueue(slang::SourceLocation sl) {
-    const auto type = sequenceBufferType(sir::u4(1));
+    const auto type = queueOf(sir::u4(1), sl);
     const auto frame = newFrameVar(type);
     emitVoid(Op::Fstore, {Operand::frame(frame), constant(type, 0).op}, sl);
     return emit(Op::RefMake, sir::refType(type.detail), {Operand::frame(frame)}, sl);
@@ -505,7 +505,7 @@ Val Lowerer::streamValue(const Val& bits, sir::Type want, slang::SourceLocation 
     const auto element = design_.types[want.detail.index()].value;
     if (!sir::isIntegral(element)) unsupported(sl, "streaming into this target");
     const auto ew = constant(index, element.width);
-    const auto out = sequenceBufferType(element);
+    const auto out = queueOf(element, sl);
     const auto frame = newFrameVar(out);
     emitVoid(Op::Fstore, {Operand::frame(frame), constant(out, 0).op}, sl);
     const auto receiver = emit(Op::RefMake, sir::refType(out.detail), {Operand::frame(frame)}, sl);
@@ -645,7 +645,7 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
             value = emit(Op::Fload, text, {Operand::frame(result)}, sl);
         } else {
             const auto element = design_.types[want.detail.index()].value;
-            const auto out = sequenceBufferType(element);
+            const auto out = queueOf(element, sl);
             const auto frame = newFrameVar(out);
             emitVoid(Op::Fstore, {Operand::frame(frame), constant(out, 0).op}, sl);
             const auto receiver =

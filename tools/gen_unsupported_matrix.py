@@ -161,6 +161,8 @@ STATEMENTS = [
 
 # (name, item, message): a module item.
 ITEMS = [
+    ("container_of_events", "typedef struct { event e; int v; } s_t;\n  s_t «»q[$];",
+     "dynamic container element of type 'event'"),
     ("let_declaration", "let «»lf(x) = x + 1;", "let declaration"),
     ("sequence_declaration", "logic sa, sb;\n  sequence «»sq; sa ##1 sb; endsequence",
      "sequence declaration"),

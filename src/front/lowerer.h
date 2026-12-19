@@ -471,9 +471,6 @@ public:
     Val definitelyEqualValues(const Val&, const Val&, slang::SourceLocation,
                               bool caseEquality = false);
     Val mergeContainerConditional(const Val&, const Val&, slang::SourceLocation);
-    /// The unbounded queue that collects elements of a container row: of
-    /// `element`, with that row's element default `preset` (SIR_SPEC.md 4.3).
-    sir::Type sequenceBufferType(sir::Type element, sir::ConstId preset = sir::kNone);
     void appendContainerSequence(sir::Type buffer, const Val& receiver, const Val& source,
                                  slang::SourceLocation sl);
     void appendContainerRange(sir::Type buffer, const Val& receiver, const Val& source,
@@ -493,12 +490,16 @@ public:
                            slang::SourceLocation sl);
     Val lowerSyncMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
                         std::optional<sir::ClassId> construction, slang::SourceLocation sl);
-    sir::Type queueOf(sir::Type element);
+    /// The unbounded queue of `element`, with the element default `preset`
+    /// (SIR_SPEC.md 4.3).
+    sir::Type queueOf(sir::Type element, slang::SourceLocation sl,
+                      sir::ConstId preset = sir::kNone);
     /// The rows of a queue or dynamic array and of an associative array of an
     /// element type, interned with their element default `preset`, compared by
     /// value (SIR_SPEC.md 4.3).
     sir::Type containerRow(bool queue, sir::Type value, std::uint64_t capacity,
-                           std::optional<sir::FixedRow> fixed, sir::ConstId preset = sir::kNone);
+                           std::optional<sir::FixedRow> fixed, sir::ConstId preset,
+                           slang::SourceLocation sl);
     sir::Type associativeRow(const ast::Type& index, sir::Type element, slang::SourceLocation sl,
                              sir::ConstId preset = sir::kNone);
     /// The type of a member container of a container of structures: the

@@ -175,14 +175,17 @@ Type Lowerer::containerType(const ast::Type& type, slang::SourceLocation sl) {
         unsupported(sl, "dynamic container element of type '" + element.toString() + "'");
     const auto bound = queue ? canonical.as<ast::QueueType>().maxBound : 0;
     const std::uint64_t capacity = bound == 0 ? 0 : std::uint64_t{bound} + 1;
-    return containerRow(queue, value, capacity, fixed);
+    return containerRow(queue, value, capacity, fixed, sir::kNone, sl);
 }
 
 // The row of a queue (with its capacity, 0 for none) or a dynamic array of
 // an element type: also the member containers of a container of structures,
 // with their element default (SIR_SPEC.md 4.3).
 Type Lowerer::containerRow(bool queue, Type value, std::uint64_t capacity,
-                           std::optional<sir::FixedRow> fixed, sir::ConstId preset) {
+                           std::optional<sir::FixedRow> fixed, sir::ConstId preset,
+                           slang::SourceLocation sl) {
+    if (value.kind == sir::TypeKind::Event)
+        unsupported(sl, "dynamic container element of type 'event'");
     const auto kind = queue ? sir::TypeEntryKind::Queue : sir::TypeEntryKind::DynArray;
     for (std::uint32_t i = 0; i < design_.types.size(); ++i) {
         const auto& row = design_.types[i];
@@ -228,7 +231,12 @@ Type Lowerer::unboundedContainerType(Type type, slang::SourceLocation sl) {
 
 // An unbounded queue of an element type, as containerType makes for a
 // declared one: the messages of a mailbox (SIR_SPEC.md 7.8).
-Type Lowerer::queueOf(Type element) { return containerRow(true, element, 0, std::nullopt); }
+// Also the unbounded construction buffers, which preserve the complete operand
+// sequence; language assignments apply the actual destination's bounds
+// afterwards.
+Type Lowerer::queueOf(Type element, slang::SourceLocation sl, sir::ConstId preset) {
+    return containerRow(true, element, 0, std::nullopt, preset, sl);
+}
 
 const ast::UnpackedStructType* structContainer(const ast::Type& type,
                                                std::vector<ContainerLevel>* levels) {
@@ -272,7 +280,7 @@ Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& 
         else
             t = containerRow(it->kind == ContainerLevel::Kind::Queue, t,
                              it->bound == 0 ? 0 : std::uint64_t{it->bound} + 1, std::nullopt,
-                             preset);
+                             preset, sl);
         preset = sir::kNone;
     }
     return t;
@@ -410,25 +418,6 @@ Val Lowerer::containerIndex(const ast::Expression& e, const Val& receiver, Type 
     }
 }
 
-// Unbounded construction buffers preserve the complete operand sequence;
-// language assignments apply the actual destination's bounds afterwards.
-Type Lowerer::sequenceBufferType(Type element, sir::ConstId preset) {
-    for (std::uint32_t i = 0; i < design_.types.size(); ++i) {
-        const auto& row = design_.types[i];
-        if (row.kind == sir::TypeEntryKind::Queue && row.value == element && row.maxElements == 0 &&
-            sir::sameConstant(design_, row.elementDefault, preset))
-            return sir::queueType(sir::TypeId{i});
-    }
-    const auto id = sir::TypeId{static_cast<std::uint32_t>(design_.types.size())};
-    sir::TypeEntry row;
-    row.kind = sir::TypeEntryKind::Queue;
-    row.name = "$container" + std::to_string(id.index());
-    row.value = element;
-    row.elementDefault = preset;
-    design_.types.push_back(std::move(row));
-    return sir::queueType(id);
-}
-
 void Lowerer::appendContainerSequence(Type buffer, const Val& receiver, const Val& source,
                                       slang::SourceLocation sl) {
     const auto count = emit(Op::ContainerSize, sir::u2(64), {source.op}, sl);
@@ -481,7 +470,7 @@ Val Lowerer::lowerQueueSlice(const ast::Expression& expression, slang::SourceLoc
     last = emit(Op::Select, bound, {excess.op, end.op, last.op}, sl);
     const auto limit = emit(Op::Add, bound, {last.op, one.op}, sl);
     const auto type = unboundedContainerType(typeOf(*slice.type, sl), sl);
-    const auto buffer = sequenceBufferType(design_.types[type.detail.index()].value);
+    const auto buffer = queueOf(design_.types[type.detail.index()].value, sl);
     const auto storage = newFrameVar(buffer);
     emitVoid(Op::Fstore, {Operand::frame(storage), constant(buffer, 0).op}, sl);
     const auto receiver =
@@ -537,7 +526,7 @@ Val Lowerer::mergeContainerConditional(const Val& left, const Val& right,
                                        slang::SourceLocation sl) {
     const auto type = left.type;
     const auto element = design_.types[type.detail.index()].value;
-    const auto buffer = sequenceBufferType(element);
+    const auto buffer = queueOf(element, sl);
     const auto storage = newFrameVar(buffer);
     emitVoid(Op::Fstore, {Operand::frame(storage), constant(buffer, 0).op}, sl);
     const auto receiver =
@@ -653,7 +642,7 @@ Val Lowerer::lowerContainerValue(const ast::Expression& e) {
         }
     }
     if (e.kind == ast::ExpressionKind::Concatenation) {
-        const auto buffer = sequenceBufferType(element);
+        const auto buffer = queueOf(element, sl);
         const auto storage = newFrameVar(buffer);
         emitVoid(Op::Fstore, {Operand::frame(storage), constant(buffer, 0).op}, sl);
         const auto receiver =

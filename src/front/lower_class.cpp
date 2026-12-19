@@ -186,7 +186,7 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
         // which the collector traces as any object field.
         // The element's type first: lowering it may add classes, and so move
         // the descriptors that a reference taken before would point into.
-        const auto messages = queueOf(typeOf(*element, canonical.location));
+        const auto messages = queueOf(typeOf(*element, canonical.location), canonical.location);
         design_.classes[id.index()].fields.push_back(
             {"messages", messages, {}, sir::kNone, false, false});
     }

@@ -121,7 +121,7 @@ std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
         setBlock(done);
     };
     const auto buffer = [&](sir::Type valueType) {
-        const auto type = sequenceBufferType(valueType);
+        const auto type = queueOf(valueType, sl);
         const auto frame = newFrameVar(type);
         emitVoid(sir::Op::Fstore, {sir::Operand::frame(frame), constant(type, 0).op}, sl);
         return emit(sir::Op::RefMake, sir::refType(type.detail), {sir::Operand::frame(frame)}, sl);
@@ -490,7 +490,7 @@ std::vector<Val> Lowerer::structLocator(const ast::CallExpression& call,
     // A member's queue has its member container's element default, so that
     // it copies into a container of the same structure (SIR_SPEC.md 4.3).
     const auto output = [&](sir::Type value, sir::ConstId preset) {
-        const auto type = sequenceBufferType(value, preset);
+        const auto type = queueOf(value, sl, preset);
         const auto frame = newFrameVar(type);
         emitVoid(Op::Fstore, {Operand::frame(frame), constant(type, 0).op}, sl);
         outputs.push_back(
