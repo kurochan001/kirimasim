@@ -3210,49 +3210,12 @@ void Lowerer::lowerPassive(const ast::PrimitiveInstanceSymbol& g, const std::str
                 Place next = at.base[0];
                 at = std::move(next);
             }
-            if (at.type.width != 1) {
-                slang::SmallVector<slang::ConstantRange> dims;
-                g.getArrayDimensions(dims);
-                // 28.8 takes a scalar net or a bit-select as a terminal of
-                // a bidirectional switch; a vector belongs to an array of
-                // instances (28.3.6). P6 M5, proposal section 7.
-                if (dims.empty() || dims.size() != g.arrayPath.size())
-                    error(sl,
-                          "a terminal of a bidirectional switch is one bit unless the switch is "
+            // 28.8 takes a scalar net or a bit-select as a terminal of a
+            // bidirectional switch. slang gives each instance of an array its
+            // own bit of a vector (28.3.6). P6 M5, proposal section 7.
+            if (at.type.width != 1)
+                error(sl, "a terminal of a bidirectional switch is one bit unless the switch is "
                           "an array of instances (28.8, 28.3.6)");
-                std::uint64_t count = 1, position = 0;
-                for (std::size_t i = 0; i < dims.size(); ++i) {
-                    const auto width = static_cast<std::uint64_t>(dims[i].width());
-                    if (width == 0 || count > UINT32_MAX / width || g.arrayPath[i] >= width)
-                        unsupported(sl, "a passive primitive array outside the SIR range");
-                    count *= width;
-                    const auto index = static_cast<std::int64_t>(dims[i].lower()) + g.arrayPath[i];
-                    const auto right = static_cast<std::int64_t>(dims[i].right);
-                    const auto bit =
-                        static_cast<std::uint64_t>(index > right ? index - right : right - index);
-                    position = position * width + bit;
-                }
-                // 28.3.6: one bit for all the instances, or one for each.
-                // Each instance of the array finds it; it is reported once.
-                if (count != at.type.width)
-                    declarationError(sl, "a terminal of an array of switch instances has one bit, "
-                                         "or one bit for each instance (28.3.6)");
-                // Bit positions are relative to the right edge of the actual,
-                // including concatenations, selections and ascending instance bounds.
-                while (at.kind == Place::Kind::Concat) {
-                    std::optional<Place> selected;
-                    for (auto it = at.base.rbegin(); it != at.base.rend(); ++it) {
-                        if (position < it->type.width) {
-                            selected = *it;
-                            break;
-                        }
-                        position -= it->type.width;
-                    }
-                    if (!selected) unsupported(sl, "an invalid passive concatenation mapping");
-                    at = std::move(*selected);
-                }
-                at = narrow(std::move(at), static_cast<std::int64_t>(position), 1, sl);
-            }
             const bool fixed = at.home == Place::Home::Slot && at.type.width == 1 &&
                                (at.kind == Place::Kind::Slot || at.kind == Place::Kind::Element ||
                                 at.kind == Place::Kind::Bits) &&

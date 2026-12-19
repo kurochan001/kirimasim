@@ -48,15 +48,6 @@ const ast::Scope* namespaceOf(const ast::Type& t) {
     return s;
 }
 
-/// Whether two anonymous types of one namespace are one type: the same
-/// object, or made from one declaration (6.22.1 c). slang makes a structure
-/// or union type object for each variable of a declaration, and with them
-/// one for each anonymous member inside, all from the same syntax.
-bool sameAnonymousType(const ast::Type& a, const ast::Type& b) {
-    if (&a == &b) return true;
-    return a.getSyntax() != nullptr && a.getSyntax() == b.getSyntax();
-}
-
 /// What a user-defined type's name is prefixed with: its package or
 /// compilation unit, or the hierarchical name of its scope.
 std::string prefixOf(const ast::Scope& ns) {
@@ -111,8 +102,7 @@ std::string Lowerer::anonymousName(const ast::Type& t) {
             // Only what is declared here: a type of another namespace, named
             // through type(), is numbered there.
             if (isUserDefined(c) && aliasDeclaring(c) == nullptr && namespaceOf(c) == ns &&
-                std::none_of(list.begin(), list.end(),
-                             [&](const ast::Type* a) { return sameAnonymousType(*a, c); }))
+                std::ranges::find(list, &c) == list.end())
                 list.push_back(&c);
             if (c.isStruct() || c.isUnion()) {
                 for (const ast::Symbol& m : c.as<ast::Scope>().members())
@@ -150,7 +140,7 @@ std::string Lowerer::anonymousName(const ast::Type& t) {
     for (const ast::Type* a : list) {
         const char k = a->kind == ast::SymbolKind::EnumType ? 'e' : a->isStruct() ? 's' : 'u';
         if (k == letter) ++n;
-        if (sameAnonymousType(*a, t)) return prefixOf(*ns) + letter + "$" + std::to_string(n);
+        if (a == &t) return prefixOf(*ns) + letter + "$" + std::to_string(n);
     }
     return prefixOf(*ns) + letter + "$?";
 }
