@@ -83,7 +83,7 @@ P17 comes after P16 M2 and M7 and before the rest of P16 (approved 2026-12-19; t
 | Milestone | Content | Clauses | Tests |
 | --- | --- | --- | ---: |
 | M1, done on 2026-12-20 ([result](p17-m1-proposal.md#result-2026-12-20)) | `item.index` in every `with` clause, the method `map` of fixed, dynamic and associative arrays and queues, and the locators of associative arrays | 7.12.1, 7.12.4, 7.12.5 | 475 |
-| M2 | Unpacked array concatenation with whole arrays among its items, and into every kind of array | 10.10 | 180 |
+| M2 ([proposal](p17-m2-proposal.md)) | Unpacked array concatenation with whole arrays among its items, and into every kind of array | 10.10 | 180 |
 | M3 | Assignment patterns as targets | 10.9 | 153 |
 | M4 | Bit-stream casts from and to unpacked structures and dynamic arrays | 6.24.3 | 216 |
 | M5 | Comparison of whole arrays and the single forms that are left | 7.6, 11.2.2 | 59 |
