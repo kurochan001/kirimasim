@@ -205,6 +205,7 @@ KIRIMASIM_SIR_OP(WaitDelay, "wait.delay", None, Wait, Custom, Other, Local)  ///
 KIRIMASIM_SIR_OP(WaitEvent, "wait.event", None, Wait, Custom, Other, Local)  ///< wait.event <event> [iff @G]..., bbN
 KIRIMASIM_SIR_OP(WaitCond, "wait.cond", None, Wait, Custom, Other, Local)  ///< wait.cond @G, bbN
 KIRIMASIM_SIR_OP(WaitNamed, "wait.named", None, Wait, Custom, Other, Local)  ///< wait.named <event slot | event value>, bbN
+KIRIMASIM_SIR_OP(WaitOrder, "wait.order", None, Wait, Custom, Other, Local)  ///< wait.order <event slot | event value>..., bbDone, bbFailed
 KIRIMASIM_SIR_OP(Fork, "fork", None, Fork, Custom, Other, External)  ///< fork @P..., "join" | "join_any" | "join_none", bbN
 KIRIMASIM_SIR_OP(WaitFork, "wait.fork", None, Wait, Custom, Other, Local)  ///< wait.fork bbN
 KIRIMASIM_SIR_OP(CallTask, "call.task", None, Wait, Custom, Other, Local)  ///< call.task @N, <argument>..., bbN

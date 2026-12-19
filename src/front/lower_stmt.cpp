@@ -512,6 +512,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
         }
         case ast::StatementKind::Disable: lowerDisable(s.as<ast::DisableStatement>()); return;
         case ast::StatementKind::Wait: lowerWait(s.as<ast::WaitStatement>()); return;
+        case ast::StatementKind::WaitOrder: lowerWaitOrder(s.as<ast::WaitOrderStatement>()); return;
         case ast::StatementKind::WaitFork: {
             const sir::BlockId cont = newBlock();
             terminate(Op::WaitFork, {Operand::block(cont)}, sl);
@@ -1183,6 +1184,32 @@ bool Lowerer::mayFork(const ast::SubroutineSymbol& sub) {
     sub.visit(visitor);
     mayFork_[&sub] = forks;
     return forks;
+}
+
+void Lowerer::lowerWaitOrder(const ast::WaitOrderStatement& w) {
+    // The kernel follows the order of the triggers (15.5.4; SCHEDULER_SPEC.md
+    // 9.4); the action block runs as part of the process.
+    const slang::SourceLocation sl = w.sourceRange.start();
+    std::vector<Operand> ops;
+    for (const ast::Expression* event : w.events)
+        ops.push_back(eventOperand(*event, sl));
+    const sir::BlockId done = newBlock();
+    const sir::BlockId failed = newBlock();
+    const sir::BlockId join = newBlock();
+    ops.push_back(Operand::block(done));
+    ops.push_back(Operand::block(failed));
+    terminate(Op::WaitOrder, std::move(ops), sl);
+    setBlock(done);
+    if (w.ifTrue != nullptr) lowerStatement(*w.ifTrue);
+    jump(join, sl);
+    setBlock(failed);
+    if (w.ifFalse != nullptr)
+        lowerStatement(*w.ifFalse);
+    else
+        emitVoid(Op::Syscall,
+                 {Operand::str("$error"), scopeOperand(), Operand::str("wait_order failed")}, sl);
+    jump(join, sl);
+    setBlock(join);
 }
 
 void Lowerer::lowerWait(const ast::WaitStatement& w) {

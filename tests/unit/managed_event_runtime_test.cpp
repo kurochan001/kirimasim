@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory_resource>
 #include <new>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -93,6 +94,104 @@ TEST(ManagedEventRuntime, NamedWaitRetainsTheEvaluatedObjectRatherThanTheCurrent
         ASSERT_EQ(events.collect(), Error::None);
         EXPECT_FALSE(events.valid({original.bits}));
     }
+}
+
+// wait_order (15.5.4; SCHEDULER_SPEC.md 9.4): `list` waits, `before` trigger in
+// the same time slot ahead of the wait, then `after` one by one. The result is
+// the number of triggers after the wait that ended it, negative for a failure,
+// 0 when the wait never ended and 100 when nothing had to wait.
+int orderedWait(std::span<const std::size_t> list, std::span<const std::size_t> before,
+                std::span<const std::size_t> after) {
+    k::Context context;
+    auto& scheduler = context.scheduler();
+    std::array<k::ManagedEventPin, 3> pins;
+    for (auto& pin : pins)
+        pin = std::move(context.managedEvents().create().value);
+    Receiver receiver;
+    receiver.add(context);
+    for (const auto i : before)
+        EXPECT_EQ(scheduler.triggerValue(value(pins[i])), Error::None);
+    std::vector<Value> events;
+    for (const auto i : list)
+        events.push_back(value(pins[i]));
+    int failures = 0;
+    bool complete = false;
+    EXPECT_EQ(scheduler.waitOrderValues(
+                  receiver.process, events, [](void* n) { ++*static_cast<int*>(n); }, &failures,
+                  complete),
+              Error::None);
+    if (complete) return 100;
+    int step = 0;
+    for (const auto i : after) {
+        ++step;
+        EXPECT_EQ(scheduler.triggerValue(value(pins[i])), Error::None);
+        EXPECT_EQ(scheduler.run(), k::EndReason::Quiescent);
+        if (receiver.wakes != 0) break;
+    }
+    EXPECT_LE(failures, 1);
+    EXPECT_LE(receiver.wakes, 1U);
+    if (receiver.wakes == 0) return 0;
+    return failures != 0 ? -step : step;
+}
+
+TEST(ManagedEventRuntime, OrderedWaitFollowsTheListAndEndsAtTheFirstEventOutOfOrder) {
+    using List = std::vector<std::size_t>;
+    struct Case {
+        List list, before, after;
+        int result;
+    };
+    const Case cases[] = {
+        {{0, 1, 2}, {}, {0, 1, 2}, 3},
+        {{0, 1, 2}, {}, {1}, -1},
+        {{0, 1, 2}, {}, {0, 2}, -2},
+        {{0, 1, 2}, {}, {0, 0, 1, 0, 1, 2}, 6},
+        {{0, 1, 2}, {}, {0, 1}, 0},
+        {{0, 1, 2}, {0}, {1, 2}, 2},
+        {{0, 1, 2}, {1}, {0, 1, 2}, 3},
+        {{0, 1, 2}, {0, 1}, {2}, -1},
+        {{0}, {0}, {}, 100},
+        {{0}, {1}, {1, 0}, 2},
+        {{0, 1, 0, 2}, {}, {0, 1, 0, 2}, 4},
+        {{0, 1, 0, 2}, {}, {0, 1, 2}, -3},
+        {{0, 0}, {}, {0}, 0},
+        {{0, 0}, {}, {0, 0}, 2},
+        {{0, 0}, {0}, {0}, 1},
+        {{0, 1}, {}, {2, 0, 2, 1}, 4},
+    };
+    for (const auto& c : cases) {
+        SCOPED_TRACE(::testing::PrintToString(c.list) + ::testing::PrintToString(c.before) +
+                     ::testing::PrintToString(c.after));
+        EXPECT_EQ(orderedWait(c.list, c.before, c.after), c.result);
+    }
+}
+
+TEST(ManagedEventRuntime, OrderedWaitRefusesANullEventAndKeepsItsEvents) {
+    k::Context context;
+    auto& scheduler = context.scheduler();
+    auto& events = context.managedEvents();
+    auto first = events.create(), second = events.create();
+    const std::array list{value(first.value), value(second.value)};
+    Receiver receiver;
+    receiver.add(context);
+    const auto wait = [&](std::span<const Value> values) {
+        bool complete = false;
+        return scheduler.waitOrderValues(receiver.process, values, [](void*) {}, nullptr, complete);
+    };
+    const std::array withNull{list[0], Value{}};
+    EXPECT_EQ(wait(withNull), Error::Null);
+    ASSERT_EQ(wait(list), Error::None);
+    first.value.reset();
+    second.value.reset();
+    ASSERT_EQ(events.collect(), Error::None);
+    for (const auto event : list) {
+        EXPECT_EQ(receiver.wakes, 0U);
+        ASSERT_TRUE(events.valid({event.bits}));
+        ASSERT_EQ(scheduler.triggerValue(event), Error::None);
+        ASSERT_EQ(scheduler.run(), k::EndReason::Quiescent);
+    }
+    EXPECT_EQ(receiver.wakes, 1U);
+    ASSERT_EQ(events.collect(), Error::None);
+    EXPECT_FALSE(events.valid({list[0].bits}));
 }
 
 TEST(ManagedEventRuntime, InvalidNamedOrMonitorValuesDoNotReplaceAnExistingWait) {

@@ -752,6 +752,7 @@ SIRの待ち境界にならずに呼び出し先を実行できます。
 | `WaitEvent` / `wait.event` | slot/watch [iff guard]..., 継続先 | slot範囲または待ち元frameのwatch/guard、継続blockは引数なし | はい | 停止しうる | 混在する待機の登録 | 7.2; 1933 |
 | `WaitCond` / `wait.cond` | guard, 継続先 | guardは待ち元frameを読み1bitを返す、継続blockは引数なし | はい | 偽なら | 偽の場合に monitor 登録 | 7.2; 1964 |
 | `WaitNamed` / `wait.named` | event の slot, 継続先 | event slot、継続blockは引数なし | はい | 停止しうる | 名前付き event 待機の登録 | 7.2; 1973 |
+| `WaitOrder` / `wait.order` | event の slot か event の値..., 成功の継続先, 失敗の継続先 | event は1つ以上、継続blockは引数なし | はい | 停止しうる | すべての event の名前付き待機の登録 | 7.2 |
 | `Fork` / `fork` | 子プロセス..., join 種別, 継続先 | 子は呼出元が所有、join/join_any/join_none、継続blockは引数なし | はい | join_none以外。直ちに完了する場合もある | 子と join 状態 | 7.2; 7.5; 1979 |
 | `WaitFork` / `wait.fork` | 継続先 | 継続blockは引数なし | はい | 生きた直接の子があれば | join 状態 | 7.2; 7.5; 2001 |
 | `CallTask` / `call.task` | task, 引数..., 継続先 | taskはmayWait=true、引数一致、継続blockは引数なし | はい | 停止しうる | call frame と callee の副作用 | 7.2; 8; 2005 |

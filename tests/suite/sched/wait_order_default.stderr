@@ -1,0 +1,2 @@
+wait_order_default.sv:25: error: wait_order failed [top @ 5ns]
+wait_order_default.sv:33: error: wait_order failed [top @ 13ns]

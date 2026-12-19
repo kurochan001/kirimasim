@@ -81,7 +81,8 @@ bool classExecutionShapeSupported(const Design& d) {
                     if (!coverageOwner && objectType(d, type) &&
                         (in.op == Op::Syscall || in.op == Op::Builtin || in.op == Op::Strobe))
                         return false;
-                    if ((in.op == Op::WaitEvent || in.op == Op::WaitNamed) &&
+                    if ((in.op == Op::WaitEvent || in.op == Op::WaitNamed ||
+                         in.op == Op::WaitOrder) &&
                         (objectType(d, type) || type.kind == TypeKind::Ref))
                         return false;
                 }

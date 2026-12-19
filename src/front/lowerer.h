@@ -602,6 +602,7 @@ public:
     /// wait (expr): the condition becomes a guard that reads the frame of
     /// the body that waits (SIR_SPEC.md 7.2).
     void lowerWait(const ast::WaitStatement& w);
+    void lowerWaitOrder(const ast::WaitOrderStatement& w);
     /// A guard: a subroutine that reads the frame of the body being
     /// lowered and returns the truth of `cond` (SIR_SPEC.md 7.2), named
     /// after `what` ("wait" or "iff").

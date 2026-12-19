@@ -1,0 +1,1 @@
+wait_order_null.sv:24: error: wait on a null event [top @ 0ns]

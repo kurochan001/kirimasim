@@ -719,6 +719,13 @@ public:
                                     std::span<const NamedValueWaitItem> named) noexcept;
     ManagedEventError waitNamedValue(ProcessId p, EventValue value,
                                      bool flushPoint = true) noexcept;
+    /// wait_order (15.5.4; SCHEDULER_SPEC.md 9.4): waits until the events
+    /// trigger in the order given. Each trigger moves the position when it
+    /// happens. `failed(frame)` is called when one triggers too early, just
+    /// before the process is woken; a success only wakes it. With `complete`
+    /// set on return, the list was satisfied at once and nothing waits.
+    ManagedEventError waitOrderValues(ProcessId p, std::span<const EventValue> events,
+                                      void (*failed)(void*), void* frame, bool& complete) noexcept;
 
     /// Writes the bits `at` names from `value`, laid out like a slot element
     /// from bit 0, and wakes the processes whose subscriptions and monitors
@@ -1360,6 +1367,20 @@ private:
         std::vector<std::uint32_t> sharedWithDynamic;
     };
     std::vector<BoundWait> boundWaits_;
+    /// The wait_order of a process, kept for its next one.
+    struct OrderedWait {
+        struct Entry {
+            OrderedWait* wait = nullptr;
+            EventId event{0};
+        };
+        std::vector<EventId> events;
+        std::vector<Entry> entries;  ///< One per distinct event: the guards' frames.
+        std::size_t next = 0;        ///< The position in events.
+        void (*failed)(void*) = nullptr;
+        void* frame = nullptr;
+    };
+    static std::int32_t orderedTrigger(kirima_context* c, void* entry);
+    std::vector<std::unique_ptr<OrderedWait>> orderedWaits_;  ///< By process, made on use.
     std::vector<SlotId> countedSlotBindings_;
     struct CountedSlot {
         ProcessId process = kNone;

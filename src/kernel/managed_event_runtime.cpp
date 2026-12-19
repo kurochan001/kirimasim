@@ -124,6 +124,56 @@ ManagedEventError Scheduler::waitNamedValue(ProcessId p, EventValue value,
     return waitAnyValues(p, {}, {}, {&item, 1});
 }
 
+std::int32_t Scheduler::orderedTrigger(kirima_context*, void* entry) {
+    // One event of a wait_order triggered: whether the wait ends.
+    const auto& at = *static_cast<OrderedWait::Entry*>(entry);
+    auto& wait = *at.wait;
+    if (wait.events[wait.next] == at.event) return ++wait.next == wait.events.size() ? 1 : 0;
+    // An event that had its turn may trigger again; one still to come fails.
+    const auto passed = wait.events.begin() + static_cast<std::ptrdiff_t>(wait.next);
+    if (std::find(wait.events.begin(), passed, at.event) != passed) return 0;
+    wait.failed(wait.frame);
+    return 1;
+}
+
+ManagedEventError Scheduler::waitOrderValues(ProcessId p, std::span<const EventValue> events,
+                                             void (*failed)(void*), void* frame,
+                                             bool& complete) noexcept {
+    complete = false;
+    try {
+        if (p.index() >= orderedWaits_.size()) orderedWaits_.resize(std::size_t{p.index()} + 1);
+        auto& slot = orderedWaits_[p.index()];
+        if (!slot) slot = std::make_unique<OrderedWait>();
+        OrderedWait& wait = *slot;
+        wait.events.clear();
+        wait.entries.clear();
+        wait.failed = failed;
+        wait.frame = frame;
+        std::vector<NamedValueWaitItem> items;
+        for (const auto value : events) {
+            const auto event = resolveEventValue(value);
+            if (!event) return event.error;
+            if (std::find(wait.events.begin(), wait.events.end(), event.value) ==
+                wait.events.end()) {
+                wait.entries.push_back({&wait, event.value});
+                items.push_back({value, orderedTrigger, nullptr, true});
+            }
+            wait.events.push_back(event.value);
+        }
+        // Only the first event may have triggered earlier in the time slot.
+        wait.next = triggered(wait.events.front()) ? 1 : 0;
+        complete = wait.next == wait.events.size();
+        if (complete) return ManagedEventError::None;
+        for (std::size_t i = 0; i < items.size(); ++i)
+            items[i].guardFrame = &wait.entries[i];
+        return waitAnyValues(p, {}, {}, items);
+    } catch (const std::bad_alloc&) {
+        return ManagedEventError::ResourceLimit;
+    } catch (const std::length_error&) {
+        return ManagedEventError::ResourceLimit;
+    }
+}
+
 ManagedEventError Scheduler::triggerValue(EventValue value) noexcept {
     if (value.bits == 0) return ManagedEventError::None;
     auto bound = bindEventValue(value);

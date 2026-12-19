@@ -587,7 +587,6 @@ std::string Lowerer::kindWords(std::string_view category, std::string_view kind)
         {"ElabSystemTask", "elaboration system task"},
         {"ConcurrentAssertion", "concurrent assertion"},
         {"ProceduralChecker", "checker instance in a procedure"},
-        {"WaitOrder", "wait_order statement"},
         {"RandSequence", "randsequence statement"},
         {"Dist", "dist expression"},
         {"TaggedUnion", "tagged union expression"},

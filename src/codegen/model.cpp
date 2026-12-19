@@ -204,6 +204,7 @@ public:
                     case Op::DisableFork:
                     case Op::Fork:
                     case Op::WaitFork:
+                    case Op::WaitOrder:  // Two continuations (P16 M2).
                     case Op::CallTask:
                     case Op::ObjectCallTask:
                     case Op::ObjectCallTaskDirect: return {};

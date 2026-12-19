@@ -358,6 +358,7 @@ struct Frame {
     sir::ProcessId process{0};                   ///< Row in the SIR process table.
     kernel::ProcessId kernelId = kernel::kNone;  ///< Id in the kernel, once registered.
     sir::BlockId block{0};                       ///< Block to resume at.
+    sir::BlockId orderFailed{0};                 ///< That after a failed wait_order.
     std::vector<W4> vars;                        ///< Frame variables (SIR_SPEC.md 7.4).
     VarsId varsId{sir::kNone};                   ///< Their number for refs (Interpreter::enroll).
 
@@ -2357,6 +2358,7 @@ private:
     std::vector<kernel::PreparedWait> triggerWaits_;
     std::vector<kernel::WaitItem> items_;
     std::vector<kernel::NamedValueWaitItem> namedItems_;  ///< Scratch for wait.event.
+    std::vector<kernel::EventValue> orderEvents_;         ///< Scratch for wait.order.
     std::vector<kernel::MonitorSpec> monitors_;           ///< Scratch for wait.event.
     std::vector<kernel::StrengthDriver> drivers_;         ///< Scratch for resolve.
     std::vector<kernel::ScanValue> scanValues_;           ///< Scratch for $sscanf.
@@ -6929,6 +6931,32 @@ private:
                             return Exit::Error;
                         resumeAt(f) = ops[1].asBlock();
                         return Exit::Waiting;
+                    }
+                    case Op::WaitOrder: {
+                        noteWait(f, in.loc);
+                        const auto done = ops[ops.size() - 2].asBlock();
+                        orderEvents_.clear();
+                        for (const auto& o : std::span(ops).first(ops.size() - 2))
+                            orderEvents_.push_back(eventValue(o));
+                        // A failure sends the waiting activation to the last
+                        // operand before it goes on.
+                        f.orderFailed = ops.back().asBlock();
+                        const auto failed = [](void* frame) {
+                            auto& waiting = *static_cast<Frame*>(frame);
+                            resumeAt(waiting) = waiting.orderFailed;
+                        };
+                        bool complete = false;
+                        if (!eventStatus(f, in,
+                                         sched_.waitOrderValues(f.kernelId, orderEvents_, failed,
+                                                                &f, complete)))
+                            return Exit::Error;
+                        if (!complete) {
+                            resumeAt(f) = done;
+                            return Exit::Waiting;
+                        }
+                        b = done;
+                        jumped = true;
+                        break;
                     }
                     case Op::Trigger:
                     case Op::TriggerNb: {

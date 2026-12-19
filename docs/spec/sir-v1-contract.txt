@@ -144,6 +144,7 @@ op WaitDelay wait.delay None Wait Custom Other Local
 op WaitEvent wait.event None Wait Custom Other Local
 op WaitCond wait.cond None Wait Custom Other Local
 op WaitNamed wait.named None Wait Custom Other Local
+op WaitOrder wait.order None Wait Custom Other Local
 op Fork fork None Fork Custom Other External
 op WaitFork wait.fork None Wait Custom Other Local
 op CallTask call.task None Wait Custom Other Local

@@ -916,6 +916,7 @@ separate policy change.
 | `WaitEvent` / `wait.event` | slot/watch [iff guard]..., continuation | slot ranges or waiter-frame watches/guards; continuation no arguments | yes | may | mixed wait registration | 7.2; 1933 |
 | `WaitCond` / `wait.cond` | guard, continuation | guard reads waiter frame and returns 1 bit; no continuation args | yes | if false | monitor registration if false | 7.2; 1964 |
 | `WaitNamed` / `wait.named` | event slot, continuation | event slot; continuation no arguments | yes | may | named wait registration | 7.2; 1973 |
+| `WaitOrder` / `wait.order` | event slot or event value..., done, failed | one or more events; continuations no arguments | yes | may | named wait registration of every event | 7.2 |
 | `Fork` / `fork` | child process..., join kind, continuation | children owned by caller; join/join_any/join_none; no continuation args | yes | except join_none; can complete immediately | children + join state | 7.2; 7.5; 1979 |
 | `WaitFork` / `wait.fork` | continuation | no continuation args | yes | while live direct children | join state | 7.2; 7.5; 2001 |
 | `CallTask` / `call.task` | task, args..., continuation | task mayWait=true; matching args; no continuation args | yes | may | call frame + callee effects | 7.2; 8; 2005 |

@@ -4677,6 +4677,17 @@ private:
                 if (nOps(2) && !eventTarget(0)) bad("needs an event slot");
                 continuation();
                 break;
+            case Op::WaitOrder:
+                // The events, then the blocks after a success and a failure.
+                if (ops.size() < 3) {
+                    bad("needs events and two blocks");
+                    break;
+                }
+                for (std::size_t i = 0; i + 2 < ops.size(); ++i)
+                    if (!eventTarget(i)) bad("needs event slots or values");
+                blockArgs(ops.size() - 2, true);
+                continuation();
+                break;
             case Op::Fork: {
                 if (ops.size() < 3) {
                     bad("needs processes, a join kind and a block");
