@@ -599,11 +599,11 @@ private:
             auto values = clauseValues(walk_.item(lower_, position, sl_), position);
             if (values.size() != out.rows.size())
                 lower_.unsupported(sl_, "array method result of this type");
+            // Storing an element copies it, so a later write in the clause
+            // does not reach a container taken before.
             for (std::size_t k = 0; k < values.size(); ++k)
-                values[k] = lower_.snapshotValue(
-                    lower_.coerce(values[k], lower_.design_.typeEntry(out.rows[k].detail).value,
-                                  sl_),
-                    sl_);
+                values[k] = lower_.coerce(values[k],
+                                          lower_.design_.typeEntry(out.rows[k].detail).value, sl_);
             if (!method_.type->isAssociativeArray()) {
                 push(out, values);
                 return;

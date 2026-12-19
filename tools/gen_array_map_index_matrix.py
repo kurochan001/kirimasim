@@ -1012,6 +1012,28 @@ def write_files():
     yield write_calls("_cells", lambda lines, label, text: lines.value(
         label, f"a.sum with ({text})", 12), "foreach (a[i]) a[i] = 50;")
     yield write_calls("_cells_map", write_call_map, "foreach (a[i]) a[i] = 50;")
+    yield write_taken()
+
+
+def write_taken():
+    """A container that the clause gives and then writes for the next element."""
+    lines = Lines()
+    lines.add("b = new;", "q = '{1, 2, 3};", "m = q.map(x) with (b.change(x).list);")
+    lines.each("queue", "m", '" %0d/%0d", m[i][0], m[i][1]', ["11/20", "13/20", "16/20"])
+    lines.add("n = q.map(x) with (b.change(x).names);")
+    lines.each("associative", "n", '" %0d", n[i]["n"]', [1, 2, 3])
+    lines.add("b = new;", 's["a"] = 5;', 's["b"] = 6;', "t = s.map(x) with (b.change(x).list);")
+    lines.value("keys", 't["a"][0], t["b"][0]', "15 21", "%0d %0d")
+    lines.add("b = new;", "q = q.find(x) with (b.change(x).list.size() == 2);")
+    lines.each("find", "q", '" %0d", q[i]', [1, 2, 3])
+    code = ["class box;", "  int list[$] = '{10, 20};", "  int names[string];",
+            "  function box change(int v);", "    list[0] += v;", "    names[\"n\"] = v;",
+            "    return this;", "  endfunction", "endclass",
+            "module top;", "  int q[$], m[$][$];", "  int n[$][string];", "  int s[string];",
+            "  int t[string][$];", "  box b;",
+            "  initial begin", *(f"    {c}" for c in lines.code), "  end", "endmodule"]
+    return ("write_taken_containers", "map of a container that the clause writes afterwards",
+            "7.12 7.12.5", code, lines.expected)
 
 
 def write_call_map(lines, label, text):
