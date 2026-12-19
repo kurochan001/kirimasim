@@ -208,6 +208,25 @@ endmodule
     return checked
 
 
+def index_cases(executable, root, plugin, failures):
+    """The index of an argument's select is worked out once (36.3): an invalid
+    access inside it counts once with --bounds-check=warn."""
+    checked = 0
+    for name, argument in (("element", "a[b[i]]"), ("bits", "v[b[i]+:4]")):
+        source = root / "index.sv"
+        source.write_text("`timescale 1ns/1ns\nmodule top;\n  int a[4], b[4], i = 9;\n"
+                          f"  logic [31:0] v;\n  initial $check_status({argument});\nendmodule\n")
+        for tier in ("vm", "native"):
+            r = bounded_run.run([executable, "--vpi=" + str(plugin), "--tier=" + tier,
+                                 "--cache-dir=cache", "--bounds-check=warn", source.name],
+                                cwd=root, timeout=60)
+            if (r.returncode != 0 or
+                    "bounds check: 1 invalid accesses at 1 source positions" not in r.stderr):
+                failures.append(("index once", name, tier, r.returncode, r.stdout, r.stderr))
+            checked += 1
+    return checked
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kirimasim", type=Path, required=True)
@@ -222,6 +241,7 @@ def main():
         executable = args.kirimasim.resolve()
         checked += evaluation_cases(executable, root, plugin, failures)
         checked += override_cases(executable, root, args.cc, failures)
+        checked += index_cases(executable, root, plugin, failures)
         for name, program in scope_cases():
             source = root / "symbol.sv"
             source.write_text(program)
