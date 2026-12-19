@@ -506,7 +506,9 @@ with its first value (including X/Z). A `with` expression supplies value and
 result type. Empty sum/or/xor return zero, product one and integral and all
 ones; no empty-input key is evaluated. These approved project choices also
 govern runtime-folded constant expressions; parameter forms not lowered by
-that exception remain an explicit limitation (SIR_SPEC 6).
+that exception remain an explicit limitation (SIR_SPEC 6). Reductions, `min`,
+`max` and the locators also apply to associative arrays, and the `_index`
+forms then give a queue of the index type (P17 M1).
 
 Reverse/sort/rsort exchange values in existing element cells, retaining refs
 at each index; nested owned values move without copying their cells. `shuffle`
@@ -532,9 +534,16 @@ unknown/unordered comparisons; replace it only for a definitely true shared
 less/greater comparison. Evaluate the receiver once and snapshot it before
 evaluating each key exactly once, including the first. Effectful keys follow
 that order but cannot change the snapshot; empty input evaluates none.
-
-**Locator methods (approved 2026-12-02, [proposal](../notes/p5-array-locators-proposal.md)).** The receiver is captured once; each element's `with` value is evaluated once, from the left bound or index 0 upward, or from the last element down for `find_last` and `find_last_index`; the first and last forms stop at the element they take. An element is taken when the value is true in the sense of 12.4. `unique` and `unique_index` keep the first element of each distinct value, in that order, values being the same when identical. Indices of a fixed array count from its left bound. Associative arrays are not supported yet. On a container of unpacked structures (approved 2026-12-02, [proposal](../notes/p5-struct-container-values-proposal.md)), `item` is the element; `find`, `find_first` and `find_last` give a queue of structures, which an assignment to a container of structures takes member by member; other uses of that result are not supported yet.
 Return the element, not its key, with existing independent-value copy rules.
+
+**Locator methods (approved 2026-12-02, [proposal](../notes/p5-array-locators-proposal.md)).** The receiver is captured once; each element's `with` value is evaluated once, from the left bound or index 0 upward, or from the last element down for `find_last` and `find_last_index`; the first and last forms stop at the element they take. An element is taken when the value is true in the sense of 12.4. `unique` and `unique_index` keep the first element of each distinct value, in that order, values being the same when identical. Indices of a fixed array count from its left bound. On a container of unpacked structures (approved 2026-12-02, [proposal](../notes/p5-struct-container-values-proposal.md)), `item` is the element. The elements of a container or fixed array of unpacked structures that a locator, `min`, `max` or `map` gives are taken by an assignment to a container of structures, member by member; other uses of that result are not supported yet.
+
+**The walk of a method (P17 M1, approved 2026-12-20, [proposal](../notes/p17-m1-proposal.md)).** A method visits a fixed array from its left bound to its right one, a dynamic array or queue from index 0 upward, and an associative array from the key that `first()` gives to the one that `last()` gives. `find_last` and `find_last_index` go the other way. A method that returns a value (a reduction, `min`, `max`, a locator or `map`) uses the array as it was when the call started, whatever its `with` clause writes; the ordering methods follow the rule above. The standard leaves the results of such clauses unpredictable (7.12).
+
+**`index` (7.12.4; P17 M1).** The index of the element that the iterator stands for: the declared index of a fixed array and the position from 0 of a dynamic array or queue, both as `int`, or the key of an associative array, in its index type. The iterator walks the first dimension, so the only dimension argument supported is the constant 1. In nested `with` clauses each iterator has its own index.
+
+**`map` (7.12.5; P17 M1).** The `with` expression is evaluated once for each element, in the order of the walk. The result is an independent array with the range, size or keys of the source and elements of the expression's self-determined type. It is complete before any of it is stored, so the target may be the source. It has no user-defined default value.
+
 These deterministic traversal, tie, unknown and effectful-key rules are
 approved project choices. Front emits common typed operations; VM only
 transports them. Unsupported source representations remain P1 work.

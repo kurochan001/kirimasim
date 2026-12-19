@@ -2,7 +2,7 @@
 
 [日本語](p17-m1-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-19. Base `d22040e45`. Status: **proposed; waiting for approval.** It covers milestone M1 of P17 in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md). This note leaves `docs/spec/`, the code and the tests unchanged. Clauses are those of IEEE 1800-2023, in our own words.
+Date: 2026-12-19. Base `d22040e45`. Status: **approved on 2026-12-20**, with the recommended answer to each question. It covers milestone M1 of P17 in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md). This note leaves `docs/spec/`, the code and the tests unchanged. The wording proposed below goes into `docs/spec/` with the specification commit of M1, before its code; the second row J12 is J13 there. Clauses are those of IEEE 1800-2023, in our own words.
 
 **What ran.**
 

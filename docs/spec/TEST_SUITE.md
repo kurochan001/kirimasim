@@ -600,3 +600,14 @@ from saved SIR. The oracle is a model of 18.17 and 7.12.2 that has its own
 generator of SYSTEM_TASKS 13 and gives the exact output for a seed. Count
 the orders of `rand join` over many seeds against the probabilities that
 SYSTEM_TASKS 13.3 gives for biases of 0.0, 0.5 and 1.0.
+
+### P17 M1 matrix
+
+`gen_array_map_index_matrix.py` (approved 2026-12-20) covers the array
+methods of 7.12: `map`, the reductions, `min`, `max`, the eight locators,
+`sort` and `rsort`, each with and without `index`. Its other axes are the
+container with its range or key type, also empty; the element type; the
+place of the call; the use of the result; clauses that write an element, the
+size or the whole array; and the illegal neighbours. It covers pairs of
+axes, not every combination. Run every cell in the VM, with `--tier=native`
+and from saved SIR. The oracle is a model of 7.12 and VALUE_SEMANTICS 7.9.
