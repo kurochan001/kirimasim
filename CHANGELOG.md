@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The macOS release archive loads DPI-C libraries and VPI plugins that call the functions of `svdpi.h` and `vpi_user.h`, from the archive of 0.7.0 on. The executable of the 0.6.2 archive did not export them ([#289](https://github.com/kurochan001/kirimasim/issues/289)).
+
 ## [0.7.0] - 2026-12-19
 
 P7 is complete. The [exit record](docs/notes/p7-exit.md) covers the UVM, RTL and parallel execution results and the work continuing in P15.

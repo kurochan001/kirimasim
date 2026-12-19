@@ -85,13 +85,31 @@ jobs:
           mkdir -p "dist/$ROOT/bin" "dist/$ROOT/include" \
                    "dist/$ROOT/share/kirimasim/examples"
           cp build/release/src/driver/kirimasim "dist/$ROOT/bin/kirimasim"
-          strip "dist/$ROOT/bin/kirimasim"
-          # strip moves the bytes that the linker's ad-hoc signature covers.
+          # DPI-C libraries and VPI plugins call back into the executable, so
+          # it must go on exporting what it exported when it was built. On
+          # macOS only strip -x, which takes the local symbols alone, keeps
+          # that (#289).
+          exported() {
+            if [ "$(uname)" = Darwin ]; then
+              nm -gU "$1"
+            else
+              nm -D --defined-only "$1"
+            fi | awk '{print $NF}' | grep -E '^_?(sv[A-Z]|vpi_)' | sort
+          }
+          exported "dist/$ROOT/bin/kirimasim" > exported-built.txt
           if [ "$(uname)" = Darwin ]; then
+            strip -x "dist/$ROOT/bin/kirimasim"
+            # strip moves the bytes that the linker's ad-hoc signature covers.
             codesign --force --sign - "dist/$ROOT/bin/kirimasim"
             codesign --verify --strict "dist/$ROOT/bin/kirimasim"
             test "$(otool -l "dist/$ROOT/bin/kirimasim" | awk '$1 == "minos" {print $2}')" = 14.0
+          else
+            strip "dist/$ROOT/bin/kirimasim"
           fi
+          exported "dist/$ROOT/bin/kirimasim" > exported-staged.txt
+          grep -q 'svGetArrElemPtr1$' exported-staged.txt
+          grep -q 'vpi_register_systf$' exported-staged.txt
+          diff exported-built.txt exported-staged.txt
           cp src/kernel/include/svdpi.h "dist/$ROOT/include/"
           cp -R docs/examples/user_manual "dist/$ROOT/share/kirimasim/examples/"
           # files.f names the example by its paths in the repository.
@@ -208,6 +226,39 @@ jobs:
           "$EXE" --tier=native --top=tb -I "$EXAMPLE/include" \
             "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv" > native.txt
           grep -q '^t=50 ns q=4$' native.txt
+
+      # A library that calls the functions of svdpi.h finds them in the
+      # executable (IEEE 1800-2023 35.5.6.1 and Annex H; #289).
+      - name: Load a DPI-C library
+        run: |
+          ROOT="$PWD/dist/kirimasim-${TAG#v}-${{ matrix.platform }}"
+          mkdir dpi
+          cd dpi
+          cat > total.c <<'END'
+          #include "svdpi.h"
+          int total(const svOpenArrayHandle a) {
+              int sum = 0;
+              for (int i = svLow(a, 1); i <= svHigh(a, 1); i++)
+                  sum += *(const int*)svGetArrElemPtr1(a, i);
+              return sum;
+          }
+          END
+          cat > t.sv <<'END'
+          module t;
+            import "DPI-C" function int total(input int a[]);
+            int a[3] = '{1, 2, 3};
+            initial $display("total=%0d", total(a));
+          endmodule
+          END
+          if [ "$(uname)" = Darwin ]; then
+            cc -shared -undefined dynamic_lookup -I"$ROOT/include" -o libtotal.dylib total.c
+          else
+            cc -shared -fPIC -I"$ROOT/include" -o libtotal.so total.c
+          fi
+          for tier in vm native; do
+            "$ROOT/bin/kirimasim" --tier=$tier --top=t -sv_lib ./libtotal t.sv > $tier.txt
+            grep -q '^total=6$' $tier.txt
+          done
 
   # The setup action of the tag being released (setup/action.yml,
   # docs/notes/setup-action-proposal.md) installs the published archive, as a

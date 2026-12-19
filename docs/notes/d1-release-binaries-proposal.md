@@ -33,7 +33,7 @@ Each archive expands to one directory, `kirimasim-<version>-<platform>/`, which 
 
 | Path | Why it is there |
 | --- | --- |
-| `bin/kirimasim` | the driver, stripped; the symbols of a release build are not what users read |
+| `bin/kirimasim` | the driver, stripped; the symbols of a release build are not what users read. On macOS `strip -x` takes the local symbols alone, since DPI-C libraries and VPI plugins call the functions that the driver exports (corrected 2026-12-19, [#289](https://github.com/kurochan001/kirimasim/issues/289)) |
 | `include/svdpi.h` | users compile DPI-C code against the types of 1800-2023 H.7 |
 | `share/kirimasim/examples/user_manual/` | the counter example, which the acceptance runs and the user manual describes |
 | `LICENSE` | Apache-2.0 with LLVM exceptions |
