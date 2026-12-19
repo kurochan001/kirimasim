@@ -509,7 +509,9 @@ govern runtime-folded constant expressions; parameter forms not lowered by
 that exception remain an explicit limitation (SIR_SPEC 6).
 
 Reverse/sort/rsort exchange values in existing element cells, retaining refs
-at each index; nested owned values move without copying their cells. Sorting
+at each index; nested owned values move without copying their cells. `shuffle`
+exchanges values in the same way, in the order of SYSTEM_TASKS 13.3 (P16 M7,
+approved 2026-12-19). Sorting
 is stable: only a definitely true shared relational comparison moves a value
 past its neighbour, so X/Z/NaN do not define a new total order. Capture the
 receiver binding before keys; evaluate pure `with` keys once per element,

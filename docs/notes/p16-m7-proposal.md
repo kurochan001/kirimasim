@@ -2,7 +2,7 @@
 
 [日本語](p16-m7-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-19. Base `d7873163a`. Status: **proposed**. It covers milestone M7 of the [P16 plan](p16-assertions-language-plan.md), which the [plan to reduce the Unsupported results](unsupported-reduction-plan.md) moved to right after 0.7.0 together with [M2](p16-m2-proposal.md). This note leaves `docs/spec/`, the code and the tests unchanged. The wording proposed below goes into `docs/spec/` with the specification commit of M7, before its code. Clauses are those of IEEE 1800-2023, in our own words.
+Date: 2026-12-19. Base `d7873163a`. Status: **approved on 2026-12-19**, with the recommended answer to each question. It covers milestone M7 of the [P16 plan](p16-assertions-language-plan.md), which the [plan to reduce the Unsupported results](unsupported-reduction-plan.md) moved to right after 0.7.0 together with [M2](p16-m2-proposal.md). This note leaves `docs/spec/`, the code and the tests unchanged. The wording proposed below goes into `docs/spec/` with the specification commit of M7, before its code. Clauses are those of IEEE 1800-2023, in our own words.
 
 **What ran.**
 
@@ -185,6 +185,8 @@ Many refusals that `tests/cli/run_randsequence_tests.py` expects become accepted
 The matrix grows with each step, and each step is a commit that passes it.
 
 ## Questions for the maintainer
+
+**Answered on 2026-12-19:** (a) to all five.
 
 1. **How productions are lowered.**
    - (a) In place, with subroutines for productions in a cycle. **Recommended.**

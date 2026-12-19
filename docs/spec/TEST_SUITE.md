@@ -589,3 +589,14 @@ oracle's.
   merged variables; every order of triggers up to length 5, in one time
   slot and in several; the first event triggered before the statement;
   `else`; and `disable` during the wait. The oracle is a model of 15.5.4.
+
+### P16 M7 matrix
+
+`gen_randsequence_matrix.py` (approved 2026-12-19) covers the items of a
+rule, the weights, arguments and return values, recursion, the containers
+of the statement, `shuffle` on each kind of array and size, and the values
+that are not allowed. Run every cell in the VM, with `--tier=native` and
+from saved SIR. The oracle is a model of 18.17 and 7.12.2 that has its own
+generator of SYSTEM_TASKS 13 and gives the exact output for a seed. Count
+the orders of `rand join` over many seeds against the probabilities that
+SYSTEM_TASKS 13.3 gives for biases of 0.0, 0.5 and 1.0.
