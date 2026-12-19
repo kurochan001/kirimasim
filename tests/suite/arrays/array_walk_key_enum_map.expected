@@ -1,0 +1,15 @@
+empty map:
+empty map named:
+empty map index:
+empty map both:
+empty map to index:
+empty map counted:
+empty map evaluations: 0
+map: GREEN=7 RED=10 BLUE=3 WHITE=6 BLACK=14
+map named: GREEN=-6 RED=-9 BLUE=-2 WHITE=-5 BLACK=-13
+map index: GREEN=1 RED=4 BLUE=6 WHITE=7 BLACK=9
+map both: GREEN=6 RED=1 BLUE=5 WHITE=0 BLACK=5
+map to index: GREEN RED BLUE WHITE BLACK
+map counted: GREEN=18 RED=27 BLUE=6 WHITE=15 BLACK=39
+map evaluations: 5
+map of itself: GREEN=66 RED=96 BLUE=26 WHITE=56 BLACK=136

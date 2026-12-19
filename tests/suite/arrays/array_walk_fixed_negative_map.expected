@@ -1,0 +1,8 @@
+map: -2=7 -1=10 0=3 1=6 2=14
+map named: -2=-6 -1=-9 0=-2 1=-5 2=-13
+map index: -2=-2 -1=-1 0=0 1=1 2=2
+map both: -2=-5 -1=-2 0=0 1=5 2=5
+map to index: -2 -1 0 1 2
+map counted: -2=18 -1=27 0=6 1=15 2=39
+map evaluations: 5
+map of itself: -2=66 -1=96 0=26 1=56 2=136

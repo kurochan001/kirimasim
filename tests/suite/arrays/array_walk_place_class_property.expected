@@ -1,0 +1,5 @@
+queue: 3 0 0
+queue find: 1
+keys: ab=6 c=10 d=5
+keys find: ab d
+keys product: 144

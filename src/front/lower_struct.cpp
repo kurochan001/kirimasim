@@ -200,6 +200,7 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
         if (!isAggregate(rt)) return std::nullopt;
         return callAggregate(c);
     }
+    if (e.kind == ast::ExpressionKind::Call) return arrayMethodStorage(e, sl);
     if (isUnpackedMember(e)) {
         // A member: the structure's leaves, from the member's first one.
         const auto& m = e.as<ast::MemberAccessExpression>();

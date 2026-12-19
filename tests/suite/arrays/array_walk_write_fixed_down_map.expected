@@ -1,0 +1,6 @@
+element map: 3=5 2=6 1=13 0=6
+element map after: 1 2 40 3
+element map of itself: 2 3 7 4
+whole map: 3=5 2=6 1=13 0=6
+whole map after: 0 0 0 0
+whole map of itself: 2 3 7 4

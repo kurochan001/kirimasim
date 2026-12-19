@@ -185,7 +185,13 @@ Val Lowerer::lowerElementSelect(const ast::Expression& e) {
         if (structElement(*e.type) != nullptr)
             unsupported(sl, "unpacked structure used as a whole here");
         const std::optional<ArrayAccess> acc = arrayAccess(e);
-        if (!acc) unsupported(sl, "selecting from this array");
+        if (!acc) {
+            // An element of what an array method gives: the storage that
+            // holds it.
+            if (const auto result = storageOf(e, sl))
+                return coerce(loadStorage(*result, sl), typeOf(*e.type, sl), sl);
+            unsupported(sl, "selecting from this array");
+        }
         // An element of a parameter at constant indices is slang's constant
         // (SIR_SPEC.md 6).
         const ast::Symbol* base = namedSymbol(*acc->base);

@@ -1,0 +1,33 @@
+fixed map: 1.50 -2.25 8.50 -2.25
+fixed map index: 1.50 1.50 8.50 -2.25
+fixed map to bit: 1 0 0 0
+fixed find: 1.50 8.50 -2.25
+fixed find_last: 1.50
+fixed find_index: 2
+fixed unique: 1.50 -2.25 8.50
+fixed unique_index: 2 3 4
+fixed min: -2.25
+fixed max: 8.50
+fixed sum: 3
+dynamic map: 1.50 -2.25 8.50 -2.25
+dynamic map index: 1.50 1.50 8.50 -2.25
+dynamic map to bit: 1 0 0 0
+dynamic find: 1.50 8.50 -2.25
+dynamic find_last: 1.50
+dynamic find_index: 0
+dynamic unique: 1.50 -2.25 8.50
+dynamic unique_index: 0 1 2
+dynamic min: -2.25
+dynamic max: 8.50
+dynamic sum: 1
+queue map: 1.50 -2.25 8.50 -2.25
+queue map index: 1.50 1.50 8.50 -2.25
+queue map to bit: 1 0 0 0
+queue find: 1.50 8.50 -2.25
+queue find_last: 1.50
+queue find_index: 0
+queue unique: 1.50 -2.25 8.50
+queue unique_index: 0 1 2
+queue min: -2.25
+queue max: 8.50
+queue sum: 1

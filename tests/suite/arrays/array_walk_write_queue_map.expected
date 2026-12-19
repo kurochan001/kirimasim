@@ -1,0 +1,9 @@
+element map: 0=2 1=5 2=14 3=9
+element map after: 1 2 40 3
+element map of itself: 2 3 7 4
+size map: 0=2 1=5 2=14 3=9
+size map after: 1 2
+size map of itself: 2 3 7 4
+whole map: 0=2 1=5 2=14 3=9
+whole map after: 9 9
+whole map of itself: 2 3 7 4

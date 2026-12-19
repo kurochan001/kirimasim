@@ -1,0 +1,44 @@
+fixed map: 1001x 00011 1001x 00010
+fixed map index: 1001x 1001x 1001x 00010
+fixed map to bit: 1 0 1 0
+fixed find: 1001x 1001x 00010
+fixed find_last: 1001x
+fixed find_index: 2 4
+fixed unique: 1001x 00011 00010
+fixed unique_index: 2 3 5
+fixed min: 1001x
+fixed max: 1001x
+fixed sum: 8
+dynamic map: 1001x 00011 1001x 00010
+dynamic map index: 1001x 1001x 1001x 00010
+dynamic map to bit: 1 0 1 0
+dynamic find: 1001x 1001x 00010
+dynamic find_last: 1001x
+dynamic find_index: 0 2
+dynamic unique: 1001x 00011 00010
+dynamic unique_index: 0 1 3
+dynamic min: 1001x
+dynamic max: 1001x
+dynamic sum: 4
+queue map: 1001x 00011 1001x 00010
+queue map index: 1001x 1001x 1001x 00010
+queue map to bit: 1 0 1 0
+queue find: 1001x 1001x 00010
+queue find_last: 1001x
+queue find_index: 0 2
+queue unique: 1001x 00011 00010
+queue unique_index: 0 1 3
+queue min: 1001x
+queue max: 1001x
+queue sum: 4
+assoc map: 1001x 00011 1001x 00010
+assoc map index: 1001x 1001x 1001x 00010
+assoc map to bit: 1 0 1 0
+assoc find: 1001x 1001x 00010
+assoc find_last: 1001x
+assoc find_index: -7 3
+assoc unique: 1001x 00011 00010
+assoc unique_index: -7 0 90
+assoc min: 1001x
+assoc max: 1001x
+assoc sum: -2

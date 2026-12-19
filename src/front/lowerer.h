@@ -468,6 +468,8 @@ public:
     /// A method of 7.12 as one value (VALUE_SEMANTICS.md 7.9); nothing for
     /// another call.
     std::optional<Val> lowerArrayMethod(const ast::CallExpression& call, slang::SourceLocation sl);
+    /// Such a call as a statement; false for another call.
+    bool discardArrayMethod(const ast::CallExpression& call, slang::SourceLocation sl);
     /// item.index in a with clause (7.12.4).
     std::optional<Val> lowerIteratorIndex(const ast::CallExpression& call,
                                           slang::SourceLocation sl);
@@ -1333,6 +1335,10 @@ public:
         Val declared(Lowerer& lower, const Val& position, sir::Type as,
                      slang::SourceLocation sl) const;
     };
+    /// The storage that holds the result of an array method that gives a
+    /// fixed array (`map`, 7.12.5), evaluated now; nothing for another
+    /// expression.
+    std::optional<Storage> arrayMethodStorage(const ast::Expression& e, slang::SourceLocation sl);
     /// A call of a function that returns an unpacked structure or array:
     /// the frame variables in the caller that receive its value
     /// (SIR_SPEC.md 8).

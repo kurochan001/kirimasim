@@ -1,0 +1,15 @@
+empty map:
+empty map named:
+empty map index:
+empty map both:
+empty map to index:
+empty map counted:
+empty map evaluations: 0
+map: 1=7 5=10 100=3 200=6 255=14
+map named: 1=-6 5=-9 100=-2 200=-5 255=-13
+map index: 1=1 5=5 100=100 200=200 255=255
+map both: 1=6 5=3 100=4 200=6 255=4
+map to index: 1 5 100 200 255
+map counted: 1=18 5=27 100=6 200=15 255=39
+map evaluations: 5
+map of itself: 1=66 5=96 100=26 200=56 255=136

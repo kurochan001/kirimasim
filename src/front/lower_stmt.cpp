@@ -284,7 +284,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
             }
             if (e.kind == ast::ExpressionKind::Call) {
                 const auto& call = e.as<ast::CallExpression>();
-                if (lowerContainerMethod(call, sl)) return;
+                if (discardArrayMethod(call, sl) || lowerContainerMethod(call, sl)) return;
                 // void'(f(...)) is the call of f as a function, its value
                 // discarded (13.4.1): a system subroutine that is both a task
                 // and a function is called as the function here.

@@ -1,0 +1,15 @@
+empty map:
+empty map named:
+empty map index:
+empty map both:
+empty map to index:
+empty map counted:
+empty map evaluations: 0
+map: <>=7 <B>=10 <a>=3 <aa>=6 <b>=14
+map named: <>=-6 <B>=-9 <a>=-2 <aa>=-5 <b>=-13
+map index: <>=0 <B>=1 <a>=1 <aa>=2 <b>=1
+map both: <>=0 <B>=2 <a>=2 <aa>=3 <b>=6
+map to index: <> <B> <a> <aa> <b>
+map counted: <>=18 <B>=27 <a>=6 <aa>=15 <b>=39
+map evaluations: 5
+map of itself: <>=66 <B>=96 <a>=26 <aa>=56 <b>=136

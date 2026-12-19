@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `find`, `find_first`, `find_last`, `min`, `max` and `unique` on fixed-size arrays, dynamic arrays and queues of unpacked structures, with a `with` clause whose value can be compared, when the result is assigned to a queue or dynamic array of structures (7.12.1). `min`, `max` and `unique` were refused, and so were fixed-size arrays. The reductions take such arrays too (7.12.3).
 - `item.index` in the `with` clause of every array method, nested ones too (7.12.4).
 - `find` and the other locator methods, `min`, `max`, `unique` and the reductions on associative arrays, in the order of the keys (7.12.1, 7.12.3). The `_index` forms give a queue of the index type.
+- The array method `map` (7.12.5) on fixed-size arrays, dynamic arrays, queues and associative arrays. Its result can be used wherever an array of its type can, and selects and further methods can follow the call. A result of structures is taken by an assignment.
 
 ### Changed
 

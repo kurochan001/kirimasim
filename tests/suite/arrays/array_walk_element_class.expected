@@ -1,0 +1,36 @@
+fixed map: 10 20 -1 10
+fixed map index: 10 10 -1 10
+fixed map to bit: 1 0 0 1
+fixed find: 10 -1 10
+fixed find_last: 10
+fixed find_index: 2 5
+fixed unique: 10 20 -1
+fixed unique_index: 2 3 4
+fixed sum: 9
+dynamic map: 10 20 -1 10
+dynamic map index: 10 10 -1 10
+dynamic map to bit: 1 0 0 1
+dynamic find: 10 -1 10
+dynamic find_last: 10
+dynamic find_index: 0 3
+dynamic unique: 10 20 -1
+dynamic unique_index: 0 1 2
+dynamic sum: 5
+queue map: 10 20 -1 10
+queue map index: 10 10 -1 10
+queue map to bit: 1 0 0 1
+queue find: 10 -1 10
+queue find_last: 10
+queue find_index: 0 3
+queue unique: 10 20 -1
+queue unique_index: 0 1 2
+queue sum: 5
+assoc map: 10 20 -1 10
+assoc map index: 10 10 -1 10
+assoc map to bit: 1 0 0 1
+assoc find: 10 -1 10
+assoc find_last: 10
+assoc find_index: -7 90
+assoc unique: 10 20 -1
+assoc unique_index: -7 0 3
+assoc sum: 85

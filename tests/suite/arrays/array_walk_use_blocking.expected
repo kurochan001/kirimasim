@@ -1,0 +1,6 @@
+fixed: 5 6 7
+queue to dynamic: 8 9
+keys: x=2 y=3
+fixed to dynamic: 5 6 7
+fixed to queue: 5 6 7
+evaluations: 13

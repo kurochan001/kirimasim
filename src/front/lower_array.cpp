@@ -22,7 +22,7 @@ using sir::Type;
 
 namespace {
 
-enum class MethodKind : std::uint8_t { Reduction, Extreme, Locator, Ordering };
+enum class MethodKind : std::uint8_t { Reduction, Extreme, Locator, Map, Ordering };
 
 /// A call of an array method.
 struct MethodCall {
@@ -44,6 +44,7 @@ std::optional<MethodKind> methodKind(std::string_view name) {
     if (among({"find", "find_index", "find_first", "find_first_index", "find_last",
                "find_last_index", "unique", "unique_index"}))
         return MethodKind::Locator;
+    if (name == "map") return MethodKind::Map;
     if (among({"sort", "rsort", "reverse", "shuffle"})) return MethodKind::Ordering;
     return std::nullopt;
 }
@@ -164,6 +165,7 @@ public:
             return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
         }
         if (method_.kind == MethodKind::Reduction) return reduce();
+        if (isFixed(*method_.call->type)) lower_.unsupported(sl_, "an unpacked array as a value");
         if (structContainer(*method_.call->type) != nullptr)
             lower_.unsupported(sl_, "container of unpacked structures used as a whole here");
         return containers().front();
@@ -172,7 +174,37 @@ public:
     /// The result of a method that gives a container: its value, or one value
     /// for each member container of a container of structures.
     std::vector<Val> containers() {
-        return method_.kind == MethodKind::Extreme ? extreme() : locate();
+        switch (method_.kind) {
+            case MethodKind::Extreme: return extreme();
+            case MethodKind::Locator: return locate();
+            default: return map();
+        }
+    }
+
+    /// `map` of a fixed array: the storage that holds the result.
+    Storage mapFixed() {
+        capture();
+        const auto result = lower_.tempStorage(*method_.call->type, sl_);
+        each([&](const Val& position) {
+            const auto item = walk_.item(lower_, position, sl_);
+            bound(walk_, item, position, [&] {
+                Stores stores;
+                lower_.assignAggregate(walk_.place(lower_, result, position, sl_),
+                                       *method_.with->type, *method_.with, stores, sl_);
+                lower_.flushStores(stores, false, sl_);
+            });
+        });
+        return result;
+    }
+
+    /// The call as a statement: its effects only (13.4.1).
+    void discard() {
+        if (method_.kind == MethodKind::Map && isFixed(*method_.type))
+            (void)mapFixed();
+        else if (method_.kind == MethodKind::Reduction || method_.kind == MethodKind::Ordering)
+            (void)value();
+        else
+            (void)containers();
     }
 
 private:
@@ -386,7 +418,11 @@ private:
         out.refs.reserve(out.rows.size());
         for (const auto& row : out.rows) {
             const auto entry = lower_.design_.typeEntry(row.detail);
-            const auto type = lower_.queueOf(entry.value, sl_, entry.elementDefault);
+            // Entries are stored by key into an associative array, and
+            // pushed in order for every other kind.
+            const auto type = row.kind == sir::TypeKind::Assoc
+                                  ? row
+                                  : lower_.queueOf(entry.value, sl_, entry.elementDefault);
             const auto at = variable(lower_.constant(type, 0));
             out.refs.push_back(emit(Op::RefMake, sir::refType(type.detail), {Operand::frame(at)}));
         }
@@ -414,7 +450,9 @@ private:
         std::vector<Val> values;
         values.reserve(out.refs.size());
         for (std::size_t k = 0; k < out.refs.size(); ++k)
-            values.push_back(lower_.coerce(bufferValue(out.refs[k]), out.rows[k], sl_));
+            values.push_back(out.rows[k].kind == sir::TypeKind::Assoc
+                                 ? emit(Op::LoadRef, out.rows[k], {out.refs[k].op})
+                                 : lower_.coerce(bufferValue(out.refs[k]), out.rows[k], sl_));
         return values;
     }
 
@@ -530,6 +568,59 @@ private:
             store(earlier, emit(Op::Or, bit_, {load(earlier).op, same.op}));
         });
         return emit(Op::Eq, bit_, {load(earlier).op, lower_.constant(bit_, 0).op});
+    }
+
+    /// The single values of the with clause for an element, in the order of
+    /// the leaves of its type.
+    std::vector<Val> clauseValues(const ArrayItem& item, const Val& position) {
+        const auto& type = *method_.with->type;
+        if (structContainer(type) != nullptr)
+            lower_.unsupported(sl_, "container of unpacked structures used as a whole here");
+        std::vector<Val> values;
+        bound(walk_, item, position, [&] {
+            if (!isAggregate(type)) {
+                values.push_back(lower_.lowerExpr(*method_.with));
+                return;
+            }
+            Stores stores;
+            lower_.assignAggregate(lower_.tempStorage(type, sl_), type, *method_.with, stores, sl_);
+            values.reserve(stores.size());
+            for (const auto& [place, value] : stores)
+                values.push_back(value);
+        });
+        return values;
+    }
+
+    /// `map` of a container: the whole result is made before it is used.
+    std::vector<Val> map() {
+        capture();
+        const auto out = output();
+        each([&](const Val& position) {
+            auto values = clauseValues(walk_.item(lower_, position, sl_), position);
+            if (values.size() != out.rows.size())
+                lower_.unsupported(sl_, "array method result of this type");
+            for (std::size_t k = 0; k < values.size(); ++k)
+                values[k] = lower_.snapshotValue(
+                    lower_.coerce(values[k], lower_.design_.typeEntry(out.rows[k].detail).value,
+                                  sl_),
+                    sl_);
+            if (!method_.type->isAssociativeArray()) {
+                push(out, values);
+                return;
+            }
+            const auto key = walk_.select(lower_, position, sl_);
+            for (std::size_t k = 0; k < values.size(); ++k) {
+                Place entry;
+                entry.kind = Place::Kind::Element;
+                entry.home = Place::Home::Heap;
+                entry.container = out.rows[k];
+                entry.receiver = out.refs[k];
+                entry.type = entry.heapElement = values[k].type;
+                entry.indices = key;
+                lower_.storePlace(entry, values[k], false, sl_);
+            }
+        });
+        return results(out);
     }
 
     /// Exchanges the values of two elements, whose cells stay.
@@ -662,6 +753,19 @@ std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
     const auto method = methodCall(call);
     if (!method) return std::nullopt;
     return ArrayMethod(*this, *method, sl).value();
+}
+
+bool Lowerer::discardArrayMethod(const ast::CallExpression& call, slang::SourceLocation sl) {
+    const auto method = methodCall(call);
+    if (method) ArrayMethod(*this, *method, sl).discard();
+    return method.has_value();
+}
+
+std::optional<Lowerer::Storage> Lowerer::arrayMethodStorage(const ast::Expression& e,
+                                                            slang::SourceLocation sl) {
+    const auto method = methodCall(e);
+    if (!method || method->kind != MethodKind::Map || !isFixed(*method->type)) return std::nullopt;
+    return ArrayMethod(*this, *method, sl).mapFixed();
 }
 
 std::optional<Val> Lowerer::lowerIteratorIndex(const ast::CallExpression& call,

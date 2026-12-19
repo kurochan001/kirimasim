@@ -1,0 +1,6 @@
+queues: 0(4,2,) 1() 2(27,28,24,)
+copies: 0(99,1,) 1() 2(7,7,2,)
+source kept: 4
+find: 0(7,7,2,)
+keys: a=7 bb=0 c=19
+sum: 21

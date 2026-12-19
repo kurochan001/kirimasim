@@ -1,0 +1,44 @@
+fixed map: RUN IDLE RUN STOP
+fixed map index: RUN RUN RUN STOP
+fixed map to bit: 1 0 1 0
+fixed find: RUN RUN STOP
+fixed find_last: RUN
+fixed find_index: 2 4
+fixed unique: RUN IDLE STOP
+fixed unique_index: 2 3 5
+fixed min: IDLE
+fixed max: STOP
+fixed sum: 8
+dynamic map: RUN IDLE RUN STOP
+dynamic map index: RUN RUN RUN STOP
+dynamic map to bit: 1 0 1 0
+dynamic find: RUN RUN STOP
+dynamic find_last: RUN
+dynamic find_index: 0 2
+dynamic unique: RUN IDLE STOP
+dynamic unique_index: 0 1 3
+dynamic min: IDLE
+dynamic max: STOP
+dynamic sum: 4
+queue map: RUN IDLE RUN STOP
+queue map index: RUN RUN RUN STOP
+queue map to bit: 1 0 1 0
+queue find: RUN RUN STOP
+queue find_last: RUN
+queue find_index: 0 2
+queue unique: RUN IDLE STOP
+queue unique_index: 0 1 3
+queue min: IDLE
+queue max: STOP
+queue sum: 4
+assoc map: RUN IDLE RUN STOP
+assoc map index: RUN RUN RUN STOP
+assoc map to bit: 1 0 1 0
+assoc find: RUN RUN STOP
+assoc find_last: RUN
+assoc find_index: -7 3
+assoc unique: RUN IDLE STOP
+assoc unique_index: -7 0 90
+assoc min: IDLE
+assoc max: STOP
+assoc sum: -2

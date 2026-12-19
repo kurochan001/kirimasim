@@ -1,0 +1,15 @@
+empty map:
+empty map named:
+empty map index:
+empty map both:
+empty map to index:
+empty map counted:
+empty map evaluations: 0
+map: -30=7 -1=10 0=3 4=6 100=14
+map named: -30=-6 -1=-9 0=-2 4=-5 100=-13
+map index: -30=-30 -1=-1 0=0 4=4 100=100
+map both: -30=-5 -1=-2 0=0 4=6 100=5
+map to index: -30 -1 0 4 100
+map counted: -30=18 -1=27 0=6 4=15 100=39
+map evaluations: 5
+map of itself: -30=66 -1=96 0=26 4=56 100=136
