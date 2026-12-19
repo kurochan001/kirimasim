@@ -184,6 +184,24 @@ Many refusals that `tests/cli/run_randsequence_tests.py` expects become accepted
 
 The matrix grows with each step, and each step is a commit that passes it.
 
+## Result (2026-12-19)
+
+- Of the 51 tests of kirimasim-tests that use `randsequence` or `shuffle`, 50 pass where 17 did. The last one needs a concurrent assertion of another milestone. The [proposal of M2](p16-m2-proposal.md#result-2026-12-19) has the count of all tests.
+- Six more tests of 18.17 in sv-tests pass. Four stay refused: they initialize a static variable without the keyword `static`, which 6.21 forbids.
+- The median user time of seven runs (macOS arm64, release build). With `--tier=native` the times are the same, as these processes run in the VM:
+
+| Program | With the form | Compared with |
+| --- | ---: | ---: |
+| `randsequence` of 3 choices, 3,000,000 times | 0.228 s | `randcase`: 0.316 s |
+| `randsequence` of 30 choices, 1,000,000 times | 0.318 s | `randcase`: 0.392 s |
+| The program of section 3, 3,000,000 times | 0.232 s | 0.7.0: 0.231 s |
+| `shuffle` of 1,000 elements, 3,000 times | 0.212 s | the same exchange by hand: 0.307 s |
+| A production that generates itself 30 times, 100,000 times | 0.776 s | a recursive function: 0.389 s |
+
+- The programs of `bench/` take 0.992 to 1.014 times the user time of 0.7.0, which is the noise of the measurement. The counts of PerfCount did not change.
+- **Choices this text left open:** a rule that is itself a `rand join` counts as one item inside another `rand join`. A production with a `ref` argument becomes a subroutine too.
+- **Still refused, with the position:** a process that is not waited for and uses an automatic variable around a production that generates itself; a `rand join` of a production with a `ref` argument, or of itself; in a function, a `disable` of a block around a production that generates itself; `shuffle` and `reverse` of a fixed array that is a class property (P17).
+
 ## Questions for the maintainer
 
 **Answered on 2026-12-19:** (a) to all five.

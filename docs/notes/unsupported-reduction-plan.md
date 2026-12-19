@@ -10,6 +10,7 @@ Date: 2026-12-19. Base: 0.7.0 (`2171f3d25`). The maintainer asked on 2026-12-19 
 | --- | --- | ---: | ---: | ---: | ---: |
 | Nightly of 2026-12-17 | `00e538d1` | — | 3,678 | — | — |
 | Nightly of 2026-12-19 | `039052772` | 19,698 | 2,431 | 733 | 1 |
+| With P16 M2 and M7, 2026-12-19, macOS | after 0.7.0 | 19,891 | 2,240 | 731 | 1 |
 
 - A run of 0.7.0 on macOS gave the same four numbers as the nightly of 2026-12-19, which ran on Linux.
 - **1,306 of the 3,678 were tests with C code.** The runner of kirimasim-tests recorded them as Unsupported without starting kirimasim. Since its `073df3790` it builds and loads their C code: 521 pass, 730 fail and 55 stop at a form that is not supported.

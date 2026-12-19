@@ -84,7 +84,7 @@ P1は11月15日に `241e6aaf` で完了と判定しました。0.7.0 は通常�
 - [P8](notes/p8-design-introspection-plan.ja.md) は承認済みで、M1 の `kirimasim inspect` を 0.6.2 に収録しました。設計データベースの保存は M1b の予定です。[P8 への準備](notes/p8-preparation.ja.md)に G9 の名前表の検査を含みます。
 - [P10](notes/p10-regression-outputs-plan.ja.md) は [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) が読む結果ファイル（M1）とカバレッジ出力（M2a、M2b）を実装済みです。M3 は提案中です。
 - [P12 計画](notes/p12-code-coverage-plan.ja.md)は 2026-12-13 に承認され、0.6.2 に行・分岐・トグルのカバレッジを収録しました。式と FSM のカバレッジは P7 の後に実装します。
-- [Surfer 連携（P13）](notes/p13-waveform-viewer-plan.ja.md)と[アサーションと言語機能（P16）](notes/p16-assertions-language-plan.ja.md)の計画は承認済みです。P16 で最初に進める [M2](notes/p16-m2-proposal.ja.md) と [M7](notes/p16-m7-proposal.ja.md) の提案は、2026-12-19 に承認されました。
+- [Surfer 連携（P13）](notes/p13-waveform-viewer-plan.ja.md)と[アサーションと言語機能（P16）](notes/p16-assertions-language-plan.ja.md)の計画は承認済みです。P16 で最初に進める [M2](notes/p16-m2-proposal.ja.md) と [M7](notes/p16-m7-proposal.ja.md) は、2026-12-19 に提案が承認されて実装しました。提案書に結果があります。
 - kirimasim-tests の[未対応を減らす計画](notes/unsupported-reduction-plan.ja.md)に、足りない形を進める順序と、新しいフェーズ P17 があります。
 - [Python からのシミュレーション制御（P9）](notes/p9-simulation-control-plan.ja.md)、[チェックポイント（P11）](notes/p11-checkpoint-triage-plan.ja.md)、[VS Code でのデバッグ（P14）](notes/p14-integrated-debug-plan.ja.md)は提案中です。
 

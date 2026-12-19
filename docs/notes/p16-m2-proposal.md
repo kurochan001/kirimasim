@@ -203,6 +203,20 @@ Two lines of `tests/cli/unsupported_matrix.stderr` expect today's refusals of `l
 5. `wait_order`, with its matrix.
 6. The count of kirimasim-tests before and after, the reference manual and P1_SUPPORT. P1_SUPPORT 116 already says wrongly that `randsequence` is not implemented, and is corrected with M7.
 
+## Result (2026-12-19)
+
+- Of the 155 tests that stopped first on a form of M2, 154 pass.
+- With M2 and M7 together, kirimasim-tests (`c4e6f66d7`, 22,863 tests) went from 19,700 to 19,891 passing and from 2,431 to 2,240 Unsupported. 731 fail.
+- The median user time of seven runs (macOS arm64, release build, VM):
+
+| Program | With the form | By hand |
+| --- | ---: | ---: |
+| 200,000 times `wait_order` of 4 events; by hand, `@` on each event in turn | 0.089 s | 0.095 s |
+| 1,000,000 triggers seen through a merged variable; by hand, the event itself | 0.148 s | 0.150 s |
+
+- The programs of `bench/` take 0.992 to 1.014 times the user time of 0.7.0, which is the noise of the measurement. The counts of PerfCount did not change.
+- The [record of the pin](slang-93c005b9-update.md) describes the three patches of slang.
+
 ## Questions for the maintainer
 
 **Answered on 2026-12-19:** (a) to all five.
