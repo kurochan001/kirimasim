@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 762" width="1080" height="762" role="img" aria-labelledby="title desc" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">CVA6 の完走時間と処理量</title>
+  <desc id="desc">1 スレッドで 211.81 秒、8 スレッドで 212.40 秒。1 スレッドずつ 4 本並行すると毎時 59.79 本を完走。</desc>
+  <style>
+    text { font-family: -apple-system, 'Hiragino Sans', 'Noto Sans JP', Arial, sans-serif; font-variant-numeric: tabular-nums; fill: #153142 }
+    .title {font-size: 34px; font-weight: 700}
+    .header {font-size: 24px; font-weight: 650}
+    .label {font-size: 18px; fill: #455e6c}
+    .time {font-size: 21px; font-weight: 650}
+    .rate {font-size: 20px; fill: #076753; font-weight: 650}
+  </style>
+  <rect width="1080" height="762" rx="18" fill="#f5f9fa"/>
+  <text x="38" y="54" class="title">CVA6 の完走時間と処理量</text>
+  <text x="38" y="89" class="label">CoreMark · 1,051,805 サイクル · 2 値 native · 各 5 回の中央値 · Apple M5 Max</text>
+  <rect x="25" y="116" width="1030" height="354" rx="15" fill="white" stroke="#dce7eb"/>
+  <text x="49" y="158" class="header">1 本の完走時間（秒）</text>
+  <text x="1023" y="157" class="label" text-anchor="end">短いほど速い</text>
+  <path d="M100 405 H1022" stroke="#d1dee4"/><text class="label" x="87" y="411" text-anchor="end">0</text>
+  <path d="M100 320 H1022" stroke="#d1dee4"/><text class="label" x="87" y="326" text-anchor="end">100</text>
+  <path d="M100 235 H1022" stroke="#d1dee4"/><text class="label" x="87" y="241" text-anchor="end">200</text>
+  <rect x="121" y="224.96" width="70" height="180.04" rx="4" fill="#077563"/>
+  <text x="156" y="216.96" class="time" text-anchor="middle">211.81</text>
+  <text x="156" y="438" class="label" text-anchor="middle">1 スレッド</text>
+  <rect x="236" y="223.94" width="70" height="181.06" rx="4" fill="#427493"/>
+  <text x="271" y="215.94" class="time" text-anchor="middle">213.01</text>
+  <text x="271" y="438" class="label" text-anchor="middle">2 スレッド</text>
+  <rect x="351" y="223.90" width="70" height="181.10" rx="4" fill="#427493"/>
+  <text x="386" y="215.90" class="time" text-anchor="middle">213.05</text>
+  <text x="386" y="438" class="label" text-anchor="middle">3 スレッド</text>
+  <rect x="466" y="224.58" width="70" height="180.42" rx="4" fill="#427493"/>
+  <text x="501" y="216.58" class="time" text-anchor="middle">212.25</text>
+  <text x="501" y="438" class="label" text-anchor="middle">4 スレッド</text>
+  <rect x="581" y="223.86" width="70" height="181.14" rx="4" fill="#427493"/>
+  <text x="616" y="215.86" class="time" text-anchor="middle">213.10</text>
+  <text x="616" y="438" class="label" text-anchor="middle">5 スレッド</text>
+  <rect x="696" y="224.24" width="70" height="180.76" rx="4" fill="#427493"/>
+  <text x="731" y="216.24" class="time" text-anchor="middle">212.65</text>
+  <text x="731" y="438" class="label" text-anchor="middle">6 スレッド</text>
+  <rect x="811" y="224.17" width="70" height="180.83" rx="4" fill="#427493"/>
+  <text x="846" y="216.17" class="time" text-anchor="middle">212.74</text>
+  <text x="846" y="438" class="label" text-anchor="middle">7 スレッド</text>
+  <rect x="926" y="224.46" width="70" height="180.54" rx="4" fill="#427493"/>
+  <text x="961" y="216.46" class="time" text-anchor="middle">212.40</text>
+  <text x="961" y="438" class="label" text-anchor="middle">8 スレッド</text>
+  <rect x="25" y="487" width="1030" height="241" rx="15" fill="white" stroke="#dce7eb"/>
+  <text x="49" y="527" class="header">合計 4 スレッドでの処理量（1 時間あたりの完走数）</text>
+  <text x="1023" y="526" class="label" text-anchor="end">多いほど速い</text>
+  <text x="49" y="578" class="label">4 実行 × 各 1 スレッド</text>
+  <rect x="303" y="557" width="610.0" height="30" rx="4" fill="#077563"/>
+  <text x="929.0" y="579" class="rate">59.79</text>
+  <text x="49" y="632" class="label">2 実行 × 各 2 スレッド</text>
+  <rect x="303" y="611" width="332.9" height="30" rx="4" fill="#427493"/>
+  <text x="651.9" y="633" class="rate">32.63</text>
+  <text x="49" y="686" class="label">1 実行 × 各 4 スレッド</text>
+  <rect x="303" y="665" width="174.1" height="30" rx="4" fill="#427493"/>
+  <text x="493.1" y="687" class="rate">17.06</text>
+</svg>

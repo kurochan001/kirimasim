@@ -15,7 +15,7 @@ counter、bit query、メモリ、強度、VCD/FSTの小規模な例を`kirimasi
 既存シミュレータの実行手順を移す場合は[移行ガイド](PORTING.ja.md)を参照してください。
 ほかの資料は[ドキュメント案内](README.ja.md)から目的別に探せます。
 
-0.6.2 は既定で、静的アイランドを有効にした第1層の4状態 VM で実行します。`--tier=native`で対応するRTLを生成したC++で実行できます。実プロジェクトへの適用時は、使う構文の範囲を確認してください。[P1の対応一覧](P1_SUPPORT.ja.md)
+0.7.0 は既定で、静的アイランドを有効にした第1層の4状態 VM で実行します。`--tier=native`で対応するRTLを生成したC++で実行できます。実プロジェクトへの適用時は、使う構文の範囲を確認してください。[P1の対応一覧](P1_SUPPORT.ja.md)
 
 ## 目次
 
@@ -62,7 +62,7 @@ export KIRIMASIM="$PWD/build/release/src/driver/kirimasim"
 `c++` という名前の C++20 コンパイラ（または `--cxx=` で与えるもの）が要ります。
 `kirimasim lib-create` にはソースからのビルドが要ります。
 
-[アーカイブと SHA-256 一覧](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2)は一緒に取得してください。0.6.2 の配布ファイルは 12 月 17 日（日本時間）に同じタグから再ビルドしました。対象は glibc 2.38 以降の Linux x86-64 と macOS arm64（配布対象の下限 14.0）です。[検証環境](VALIDATION.ja.md#p7-checks)
+[アーカイブと SHA-256 一覧](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.0)は一緒に取得してください。対象は glibc 2.38 以降の Linux x86-64 と macOS arm64（配布対象の下限 14.0）です。[検証環境](VALIDATION.ja.md#p7-checks)
 
 チェックアウトがすでにある場合は、そのルートディレクトリで
 `cmake --preset release`から実行してください。`KIRIMASIM`は、このマニュアルで使う
@@ -86,19 +86,19 @@ native FST 出力は、この固定版 libfst を使います。
 ### CI でリリースを使う
 
 GitHub Actions のワークフローは、リリースのアーカイブを、同じタグにある setup
-action で入れてから、`PATH` 上の `kirimasim` を実行できます。次の例では 0.6.2 に付属するカウンタを実行します。
+action で入れてから、`PATH` 上の `kirimasim` を実行できます。次の例では 0.7.0 に付属するカウンタを実行します。
 
 ```yaml
 - id: kirimasim
-  uses: kurochan001/kirimasim/setup@v0.6.2
+  uses: kurochan001/kirimasim/setup@v0.7.0
   with:
-    version: '0.6.2'
+    version: '0.7.0'
 - run: |
     EXAMPLE="${{ steps.kirimasim.outputs.path }}/share/kirimasim/examples/user_manual"
     kirimasim --top=tb -I "$EXAMPLE/include" "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv"
 ```
 
-`version` には `0.6.2` や `v0.6.2` のようなリリース、または既定の `latest` を
+`version` には `0.7.0` や `v0.7.0` のようなリリース、または既定の `latest` を
 与えます。action が動くのは、`ubuntu-24.04` のような glibc 2.38 以降の Linux x86-64
 のランナーと、macOS 14 以降の arm64 のランナーです。アーカイブは展開する前にリリースの SHA-256
 の一覧と照合し、入れた版とアーカイブのディレクトリを出力 `version` と `path` で返します。

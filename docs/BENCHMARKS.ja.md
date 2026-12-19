@@ -4,6 +4,16 @@
 
 実時間は記録した条件での速さを測るもので、処理回数を測る[PerfCount](GLOSSARY.ja.md#perfcount)だけでは実時間の性能は分かりません。
 
+<a id="p7-exit"></a>
+
+## P7 完了時の測定（2026-12-19）
+
+[全測定と対照実行](measurements/2026-12-19/p7-exit/README.ja.md) · [判定](notes/p7-exit.ja.md)
+
+Apple M5 Max で `039052772` を測定しました。Ibex は 4 値で Icarus の 4.98 倍、2 値で Verilator の 1.0416% でした。CVA6 の 2 値は Verilator の 0.4010% でした。固定 25 回路の native の速度比は基準の幾何平均の 99.01% です。SPI は UVM 2020.3.2 で全 10 条件の時間基準を満たしました。他のシミュレータとの UVM 速度比較は保留中です。
+
+[![1 スレッドで 211.81 秒、8 スレッドで 212.40 秒。1 スレッドずつ 4 本並行すると毎時 59.79 本を完走。](diagrams/p7-cva6-exit.ja.svg)](measurements/2026-12-19/p7-exit/README.ja.md)
+
 <a id="p7-g6"></a>
 
 ## SPI の UVM 実行時間とカバレッジの計測コスト（P7 G6、2026-12-17）

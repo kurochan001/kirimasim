@@ -42,7 +42,7 @@
 
 ## このコミットでの状態
 
-P7 は進行中です。dev の CTest 23,991 件と Release の 23,992 件はすべて合格しました。[検証結果](VALIDATION.ja.md#p7-checks)・[SPI の測定](BENCHMARKS.ja.md#p7-g6)
+この測定は [P7 完了](notes/p7-exit.ja.md)前の記録です。dev の CTest 23,991 件と Release の 23,992 件はすべて合格しました。[検証結果](VALIDATION.ja.md#p7-checks)・[SPI の測定](BENCHMARKS.ja.md#p7-g6)
 
 ## 数えないもの
 

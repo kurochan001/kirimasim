@@ -1,0 +1,217 @@
+{
+ "commit": "0390527726db569f24c7746ca80f28fc96cead37",
+ "command": "python3 tests/context/run_name_table.py build/release/tests/context/kirimasim_name_table /usr/bin/clang++ --suite <suite> --ibex <ibex>",
+ "ibex_no_runtime_body": [
+  "top.dut.cs_registers_i.sv2v_cast_32"
+ ],
+ "circuits": [
+  {
+   "circuit": "casez_struct",
+   "declarations": 4,
+   "automatic_in_runtime_bodies": 2,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": false
+  },
+  {
+   "circuit": "comb_chain",
+   "declarations": 12,
+   "automatic_in_runtime_bodies": 1,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": true
+  },
+  {
+   "circuit": "dyn_queue",
+   "declarations": 4,
+   "automatic_in_runtime_bodies": 1,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": false
+  },
+  {
+   "circuit": "fork_join",
+   "declarations": 7,
+   "automatic_in_runtime_bodies": 0,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": true
+  },
+  {
+   "circuit": "func_call",
+   "declarations": 4,
+   "automatic_in_runtime_bodies": 8,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": false
+  },
+  {
+   "circuit": "gate_udp",
+   "declarations": 5,
+   "automatic_in_runtime_bodies": 1,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": true
+  },
+  {
+   "circuit": "mem_rw",
+   "declarations": 8,
+   "automatic_in_runtime_bodies": 1,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": true
+  },
+  {
+   "circuit": "nba_burst",
+   "declarations": 2,
+   "automatic_in_runtime_bodies": 1,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": false
+  },
+  {
+   "circuit": "nba_shift",
+   "declarations": 7,
+   "automatic_in_runtime_bodies": 3,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": true
+  },
+  {
+   "circuit": "proc_wait",
+   "declarations": 5,
+   "automatic_in_runtime_bodies": 1,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": true
+  },
+  {
+   "circuit": "string_fmt",
+   "declarations": 4,
+   "automatic_in_runtime_bodies": 2,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": false
+  },
+  {
+   "circuit": "wide_arith",
+   "declarations": 5,
+   "automatic_in_runtime_bodies": 1,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": false
+  },
+  {
+   "circuit": "fourstate_mix",
+   "declarations": 9,
+   "automatic_in_runtime_bodies": 1,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": true
+  },
+  {
+   "circuit": "fifo_stream",
+   "declarations": 26,
+   "automatic_in_runtime_bodies": 1,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": true
+  },
+  {
+   "circuit": "uart_loopback",
+   "declarations": 25,
+   "automatic_in_runtime_bodies": 1,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": true
+  },
+  {
+   "circuit": "bus_fabric",
+   "declarations": 52,
+   "automatic_in_runtime_bodies": 5,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": true
+  },
+  {
+   "circuit": "hierarchy_fanout",
+   "declarations": 260,
+   "automatic_in_runtime_bodies": 2,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": true
+  },
+  {
+   "circuit": "event_fanout",
+   "declarations": 5,
+   "automatic_in_runtime_bodies": 2,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": true
+  },
+  {
+   "circuit": "word_boundary",
+   "declarations": 6,
+   "automatic_in_runtime_bodies": 1,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": false
+  },
+  {
+   "circuit": "wide_divide",
+   "declarations": 6,
+   "automatic_in_runtime_bodies": 1,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": false
+  },
+  {
+   "circuit": "packed_slice",
+   "declarations": 6,
+   "automatic_in_runtime_bodies": 1,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": false
+  },
+  {
+   "circuit": "memory_scatter",
+   "declarations": 7,
+   "automatic_in_runtime_bodies": 2,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": false
+  },
+  {
+   "circuit": "clock_domains",
+   "declarations": 8,
+   "automatic_in_runtime_bodies": 0,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": true
+  },
+  {
+   "circuit": "fourstate_arith",
+   "declarations": 6,
+   "automatic_in_runtime_bodies": 1,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": false
+  },
+  {
+   "circuit": "resolved_bus",
+   "declarations": 9,
+   "automatic_in_runtime_bodies": 2,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": true
+  },
+  {
+   "circuit": "ibex",
+   "declarations": 1380,
+   "automatic_in_runtime_bodies": 9,
+   "vm_missing": 0,
+   "native_missing": 0,
+   "native_loaded": true
+  }
+ ]
+}

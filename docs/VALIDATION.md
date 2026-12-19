@@ -2,6 +2,10 @@
 
 [日本語](VALIDATION.ja.md) · The English version is authoritative when the versions differ.
 
+## P7 exit (2026-12-19 JST)
+
+At `039052772` [CI](https://github.com/kurochan001/kirimasim/actions/runs/50404294388) passed on Linux and macOS. Local CI passed all 24 checks. CTest passed 23,993 tests each in dev, ASan and UBSan and 23,994 in Release. The [exit record](notes/p7-exit.md) separates the nightly checks from the release criteria.
+
 <a id="p7-checks"></a>
 
 ## P7 checks and 0.6.2 distribution (2026-12-17 JST)

@@ -43,7 +43,7 @@ This revision has 419 test generators, 46,380 tracked files and 2,858 commits. I
 
 ## Status at this commit
 
-P7 is in progress. All 23,991 dev tests and 23,992 Release tests passed. [Validation](VALIDATION.md#p7-checks) · [SPI measurements](BENCHMARKS.md#p7-g6)
+This measurement predates [P7 completion](notes/p7-exit.md). All 23,991 dev tests and 23,992 Release tests passed. [Validation](VALIDATION.md#p7-checks) · [SPI measurements](BENCHMARKS.md#p7-g6)
 
 ## What is not counted
 

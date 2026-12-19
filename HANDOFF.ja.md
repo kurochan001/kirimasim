@@ -2,10 +2,10 @@
 
 [English](HANDOFF.md) · 英語版が正本で、これはその日本語版です。食い違ったときは英語版に従います。
 
-**2026-12-17 時点の状況。** 以下の日付別の記録と 11 月 29 日の作業一覧はこれまでの経緯です。
+**2026-12-19 時点の状況。** 以下の日付別の記録と 11 月 29 日の作業一覧はこれまでの経緯です。
 
-- **P7 は進行中です。** [完了条件](docs/notes/p7-exit-proposal.ja.md)では、RTL 性能の最終調整を後の段階に分けました。W1〜W5 は完了し、[SPI のローカル測定](docs/BENCHMARKS.ja.md#p7-g6)は G6 の全 10 条件を満たしました。[G9 の名前表と G12 の issue](docs/VALIDATION.ja.md#p7-checks)も記録した版で確認済みです。完了判定時には、比較対象の実行、並列実行 M5 の報告、Linux と macOS の CI を含む全条件を再確認してください。
-- **0.6.2 は公開済みです。** [配布ワークフロー](https://github.com/kurochan001/kirimasim/actions/runs/49833020767)で再ビルドした両アーカイブを検証しました。`main` の DPI-C、VPI、クラスハンドルの修正は[未リリース](CHANGELOG.ja.md)です。
+- **P7 は完了しました。** 条件ごとの結果と継続する作業は[完了記録](docs/notes/p7-exit.ja.md)にあります。
+- **最新のリリースは 0.7.0 です。** 次は [#286](https://github.com/kurochan001/kirimasim/issues/286) と [#287](https://github.com/kurochan001/kirimasim/issues/287) を修正します。
 - **P15 は進行中です。** 生成本体で実行した命令のうち、[未分類の割合](docs/notes/p15-m0-measurements.ja.md#second-pass)は Ibex で 0.33%、CVA6 で 0.20% です。M1 は循環成分内に生成コードと VM が混在する場合、M2 は閉じたコピー列に対応しています。両 CPU とも[クロック周辺のイベント順序](docs/measurements/2026-12-14/p7-parallel-m0/summary.ja.md)のため単一の入口は使えません。[M3](docs/notes/p15-fewer-events-plan.ja.md#implementation) は 2 値の一時変数の整数化から始めました。F5 と F6 は未決定です。R1〜R4 は引き続き追跡指標です。
 
 2026-11-29 に、保守者の依頼で、コミット `4c1f6610` の時点で書きました。書いたのは、下に挙げるレビューと 3 つの提案書を書いたセッションです（Claude Fable 5.2。測定用の入力がないクラウドの作業環境）。保守者のマシンで作業を引き継ぐ Claude Code のセッションに、何が承認済みか、次に何をするか、どこで止まるかを伝えます。非公開のパス、マシン、人の名前は書いていません。
@@ -37,6 +37,8 @@
 **2026-12-11（P7 の基準測定）：** 2 つの問いは決まり（2026-12-07 と 2026-12-08）、`spi_avip` の転送試験が動いています。クラウドのホストで測った `spi_avip` の段階別の最初の時間測定は[基準測定の文書](docs/notes/p7-uvm-baseline.ja.md)にあり、5 つの作業項目（W1〜W5）と、おすすめの順序を示しています。保守者は 2026-12-12 に、すべておすすめのとおり承認しました。各項目は、コードの前にそれぞれ個別の提案として持ってきます。最初は計測ツールの W1 です（[提案](docs/notes/p7-uvm-timing-tool-proposal.ja.md)。2026-12-12 に承認、3 つの問いはすべて (a)。同じ日に `tools/uvm_workload_timing.py` と `bench/uvm/spi_avip.json` として実装）。回収の頻度を下げる W2 は 2026-12-12 に承認され（3 つの問いはすべて (a)）、修正は RUNTIME_ABI 6、UNSPECIFIED_BEHAVIOR の J10、CLI.md の 2.2 に入りました（[提案](docs/notes/p7-w2-collection-pressure-proposal.ja.md)）。同じ日に実装しました（`--collect`、`Interpreter::collectSafePoint`）。島の表の設計ダイジェストを扱う W3 は 2026-12-12 に承認され（3 つの問いはすべて (a)）、修正は CODEGEN_SPEC に入りました（[提案](docs/notes/p7-w3-design-digest-proposal.ja.md)）。同じ日に実装しました（`sir::write1`、`analysis::designDigest`、省略可能な `TableKey::design`）。同じ SIR のまま書き込みの伝播を速くする W4 の提案は 2026-12-12 に番号付きの範囲で承認され、同じ日に実装しました（[提案](docs/notes/p7-w4-write-propagation-proposal.ja.md)）。[W5 の提案](docs/notes/p7-w5-saved-sir-limit-proposal.ja.md#実装)は 2026-12-12 に両問とも (a) で承認されました。テキストとリストの記憶域の上限をそれぞれ 256 MiB に引き上げ、拒否時に項目と大きさを示すようにしました。[保守者のホストでの比較](docs/measurements/2026-12-12/p7-w5-implemented/summary.md)で、`spi_avip` の全 5 試験について保存した SIR とソースからの実行で標準出力が一致しました。これで基準測定の W1〜W5 は実装済みです。
 
 **2026-12-16（0.6.2）：** 保守者は、ほかのリポジトリから使うために、ここまでの P7 の成果を 0.6 のパッチリリースの 0.6.2 として公開しました。バイナリのアーカイブを付ける最初のリリースです。P7 は続きます。
+
+**2026-12-19（P7 完了）。** 0.7.0 で P7 が完了しました。[完了記録](docs/notes/p7-exit.ja.md) · [測定結果](docs/measurements/2026-12-19/p7-exit/README.ja.md) 保存設計データベースは P8 M1b、式と FSM のカバレッジは P12、RTL の高速化は P15 で続けます。他のシミュレータとの UVM 比較には同等の実行が必要です。
 
 **2026-12-14（実務の検証）：** 実務の SoC 検証に要るものという観点でのシリーズの調査が、ここに 2 つの項目を残しました。どちらも提案から始めます。複数クロックのアサーションと言語の残りのフェーズ（P16。2026-12-14 に[計画](docs/notes/p16-assertions-language-plan.ja.md)とともに承認）と、P12 の M4・M5（式と FSM）の提案です。[2026-12-14 のハンドオフ](docs/notes/claude-code-handoff-2026-12-14.ja.md)にあります。この指示書のほかの部分は変えていません。
 

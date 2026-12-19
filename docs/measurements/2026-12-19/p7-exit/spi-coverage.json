@@ -1,0 +1,5799 @@
+{
+ "version": {
+  "version": "kirimasim 0.6.2 (commit 0390527726db), built with AppleClang 21.0.0.21000401",
+  "sha256": "fb8bf455bb52372289cd15fa4a104d08d9be4c4347bdba3154492c65a82c9d23"
+ },
+ "uvm": {
+  "version": "2020.3.2",
+  "standard": "IEEE 1800.2-2020",
+  "repository": "https://www.accellera.org/downloads/standards/uvm",
+  "tag": "2020.3.2",
+  "commit": "",
+  "archive": "https://www.accellera.org/images/downloads/standards/uvm/1800.2-2020.3.2%20Release.gz",
+  "archive_sha256": "4664ac015f23c72106dd785906aa874d70932ea63f74b85de1e32fa5339c15eb",
+  "license": "Apache-2.0",
+  "content_sha256": "ffba52873952b4a6ecff5518d6cc1b84168d9f5b1ad3838c180dbc80ac1fc8ec",
+  "files": 339
+ },
+ "workload": {
+  "repository": "https://github.com/mbits-mirafra/spi_avip",
+  "commit": "04d4c3ad7f890de7caa2807a62f9a3671af12775",
+  "licence": "MIT"
+ },
+ "modes": [
+  "off",
+  "functional",
+  "line",
+  "branch",
+  "toggle",
+  "line,branch,toggle"
+ ],
+ "rounds": [
+  {
+   "index": 0,
+   "accepted": true,
+   "peak": 2.5273,
+   "samples": [
+    {
+     "round": 0,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.639338,
+     "cpu_s": 0.63343,
+     "peak_mib": 332.47,
+     "load": [
+      2.5215,
+      2.5215
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8"
+    },
+    {
+     "round": 0,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.653372,
+     "cpu_s": 0.64714,
+     "peak_mib": 332.55,
+     "load": [
+      2.5215,
+      2.5215
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d"
+    },
+    {
+     "round": 0,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.658083,
+     "cpu_s": 0.64952,
+     "peak_mib": 332.48,
+     "load": [
+      2.5215,
+      2.5215
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e"
+    },
+    {
+     "round": 0,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.657566,
+     "cpu_s": 0.65165,
+     "peak_mib": 332.64,
+     "load": [
+      2.5215,
+      2.5215
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff"
+    },
+    {
+     "round": 0,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.672634,
+     "cpu_s": 0.66402,
+     "peak_mib": 332.56,
+     "load": [
+      2.5215,
+      2.5215
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94"
+    },
+    {
+     "round": 0,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.343601,
+     "cpu_s": 0.34119,
+     "peak_mib": 292.16,
+     "load": [
+      2.5215,
+      2.5215
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8"
+    },
+    {
+     "round": 0,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.322377,
+     "cpu_s": 0.31695,
+     "peak_mib": 292.25,
+     "load": [
+      2.5215,
+      2.5215
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d"
+    },
+    {
+     "round": 0,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.320268,
+     "cpu_s": 0.31476,
+     "peak_mib": 292.41,
+     "load": [
+      2.5215,
+      2.3994
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e"
+    },
+    {
+     "round": 0,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.326926,
+     "cpu_s": 0.32159,
+     "peak_mib": 272.86,
+     "load": [
+      2.3994,
+      2.3994
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff"
+    },
+    {
+     "round": 0,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.340615,
+     "cpu_s": 0.33271,
+     "peak_mib": 292.27,
+     "load": [
+      2.3994,
+      2.3994
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94"
+    },
+    {
+     "round": 0,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.878085,
+     "cpu_s": 0.87065,
+     "peak_mib": 447.53,
+     "load": [
+      2.3994,
+      2.3994
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "359c670cb237707e5030ea160484de771e681383f0153d39f31e4aabe7c3bb1c",
+     "bytes": 62281
+    },
+    {
+     "round": 0,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.902218,
+     "cpu_s": 0.89026,
+     "peak_mib": 448.06,
+     "load": [
+      2.3994,
+      2.3994
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "114dcc905a6ff16fbbe9f14baae144a5de53df683da30bede063151ac1207da0",
+     "bytes": 62339
+    },
+    {
+     "round": 0,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.912889,
+     "cpu_s": 0.89845,
+     "peak_mib": 447.67,
+     "load": [
+      2.3994,
+      2.3994
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6af32d6ebdcb92c722e925a16e5f73fc20a162f3517d37a6a53e1d791fbbb1aa",
+     "bytes": 62345
+    },
+    {
+     "round": 0,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.899416,
+     "cpu_s": 0.89223,
+     "peak_mib": 447.62,
+     "load": [
+      2.3994,
+      2.3994
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "f4b97d699e772822a029e9ac6c736869db5f7dd6a1d4c6daf457744e4cce4c9e",
+     "bytes": 62345
+    },
+    {
+     "round": 0,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.916076,
+     "cpu_s": 0.90621,
+     "peak_mib": 447.59,
+     "load": [
+      2.3994,
+      2.5273
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "b7a462c74ccf75ef4ad4298ee345168398954c3d52735e16900ebc5123a6d392",
+     "bytes": 62345
+    },
+    {
+     "round": 0,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.538787,
+     "cpu_s": 0.5303,
+     "peak_mib": 356.53,
+     "load": [
+      2.5273,
+      2.5273
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "359c670cb237707e5030ea160484de771e681383f0153d39f31e4aabe7c3bb1c",
+     "bytes": 62281
+    },
+    {
+     "round": 0,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.558853,
+     "cpu_s": 0.55273,
+     "peak_mib": 356.64,
+     "load": [
+      2.5273,
+      2.5273
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "114dcc905a6ff16fbbe9f14baae144a5de53df683da30bede063151ac1207da0",
+     "bytes": 62339
+    },
+    {
+     "round": 0,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.557487,
+     "cpu_s": 0.54625,
+     "peak_mib": 356.73,
+     "load": [
+      2.5273,
+      2.5273
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6af32d6ebdcb92c722e925a16e5f73fc20a162f3517d37a6a53e1d791fbbb1aa",
+     "bytes": 62345
+    },
+    {
+     "round": 0,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.572843,
+     "cpu_s": 0.56408,
+     "peak_mib": 356.67,
+     "load": [
+      2.5273,
+      2.5273
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "f4b97d699e772822a029e9ac6c736869db5f7dd6a1d4c6daf457744e4cce4c9e",
+     "bytes": 62345
+    },
+    {
+     "round": 0,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.582787,
+     "cpu_s": 0.56951,
+     "peak_mib": 356.64,
+     "load": [
+      2.5273,
+      2.5273
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "b7a462c74ccf75ef4ad4298ee345168398954c3d52735e16900ebc5123a6d392",
+     "bytes": 62345
+    },
+    {
+     "round": 0,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.894475,
+     "cpu_s": 0.88697,
+     "peak_mib": 471.39,
+     "load": [
+      2.5273,
+      2.5273
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "0566229170594295199675867c09d11e2d6c9a63ca635680f08677126d5c12da",
+     "bytes": 780907
+    },
+    {
+     "round": 0,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.900254,
+     "cpu_s": 0.89234,
+     "peak_mib": 471.34,
+     "load": [
+      2.5273,
+      2.5273
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "f46e922ee8819e26edf5d5260352c163c11c742b24e0719b189dec1f9e691934",
+     "bytes": 781055
+    },
+    {
+     "round": 0,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.904825,
+     "cpu_s": 0.89196,
+     "peak_mib": 471.41,
+     "load": [
+      2.5273,
+      2.4048
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "1f5f3cf211be564a3338270d15dbefd6841485798d65487422912444987d56ea",
+     "bytes": 781092
+    },
+    {
+     "round": 0,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.913979,
+     "cpu_s": 0.9089,
+     "peak_mib": 447.8,
+     "load": [
+      2.4048,
+      2.4048
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "be5647379ad749280b6311cf397279773efc0fc449cf46ac539f28295cbe78c9",
+     "bytes": 781134
+    },
+    {
+     "round": 0,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.932595,
+     "cpu_s": 0.92236,
+     "peak_mib": 471.5,
+     "load": [
+      2.4048,
+      2.4048
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "23a54980ff6c00bd4642620a1de40e50ecef0d10bcb523d1ab778812283dd5d0",
+     "bytes": 781136
+    },
+    {
+     "round": 0,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.550519,
+     "cpu_s": 0.54422,
+     "peak_mib": 356.08,
+     "load": [
+      2.4048,
+      2.4048
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "0566229170594295199675867c09d11e2d6c9a63ca635680f08677126d5c12da",
+     "bytes": 780907
+    },
+    {
+     "round": 0,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.56936,
+     "cpu_s": 0.56284,
+     "peak_mib": 358.19,
+     "load": [
+      2.4048,
+      2.4048
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "f46e922ee8819e26edf5d5260352c163c11c742b24e0719b189dec1f9e691934",
+     "bytes": 781055
+    },
+    {
+     "round": 0,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.573183,
+     "cpu_s": 0.56642,
+     "peak_mib": 356.88,
+     "load": [
+      2.4048,
+      2.4048
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "1f5f3cf211be564a3338270d15dbefd6841485798d65487422912444987d56ea",
+     "bytes": 781092
+    },
+    {
+     "round": 0,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.575683,
+     "cpu_s": 0.56976,
+     "peak_mib": 358.08,
+     "load": [
+      2.4048,
+      2.3721
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "be5647379ad749280b6311cf397279773efc0fc449cf46ac539f28295cbe78c9",
+     "bytes": 781134
+    },
+    {
+     "round": 0,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.584134,
+     "cpu_s": 0.57737,
+     "peak_mib": 358.12,
+     "load": [
+      2.3721,
+      2.3721
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "23a54980ff6c00bd4642620a1de40e50ecef0d10bcb523d1ab778812283dd5d0",
+     "bytes": 781136
+    },
+    {
+     "round": 0,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.880756,
+     "cpu_s": 0.87277,
+     "peak_mib": 446.72,
+     "load": [
+      2.3721,
+      2.3721
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "4e1393a015d9ecfdfad2c3ce25340a0bfc432ab5a4c0c810c34aacc629eba799",
+     "bytes": 414528
+    },
+    {
+     "round": 0,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.903263,
+     "cpu_s": 0.89585,
+     "peak_mib": 470.86,
+     "load": [
+      2.3721,
+      2.3721
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "1b45a2c764fc6befae407d6038ecf01f48d99eb9b3f1d27321a1c816d7735e8b",
+     "bytes": 414608
+    },
+    {
+     "round": 0,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.903053,
+     "cpu_s": 0.89553,
+     "peak_mib": 470.84,
+     "load": [
+      2.3721,
+      2.3721
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "02a5ae585a2b02803f49bd1db72c9af2c362cdfed3d2fa00fa0eac5d5236d225",
+     "bytes": 414623
+    },
+    {
+     "round": 0,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.899536,
+     "cpu_s": 0.8922,
+     "peak_mib": 446.88,
+     "load": [
+      2.3721,
+      2.3721
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "ecedd828a2e1c96bf852e8183281f7ee3c553f9c209f815f2d964bd4d34a81b3",
+     "bytes": 414639
+    },
+    {
+     "round": 0,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.91435,
+     "cpu_s": 0.90687,
+     "peak_mib": 470.81,
+     "load": [
+      2.3721,
+      2.3418
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "05aa1ace22c0b747d3b11dfc83cfca54fbb14549322eeea7db10c19cc7d3a966",
+     "bytes": 414639
+    },
+    {
+     "round": 0,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.547395,
+     "cpu_s": 0.54136,
+     "peak_mib": 356.92,
+     "load": [
+      2.3418,
+      2.3418
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "4e1393a015d9ecfdfad2c3ce25340a0bfc432ab5a4c0c810c34aacc629eba799",
+     "bytes": 414528
+    },
+    {
+     "round": 0,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.559937,
+     "cpu_s": 0.55319,
+     "peak_mib": 357.09,
+     "load": [
+      2.3418,
+      2.3418
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "1b45a2c764fc6befae407d6038ecf01f48d99eb9b3f1d27321a1c816d7735e8b",
+     "bytes": 414608
+    },
+    {
+     "round": 0,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.565937,
+     "cpu_s": 0.55998,
+     "peak_mib": 357.11,
+     "load": [
+      2.3418,
+      2.3418
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "02a5ae585a2b02803f49bd1db72c9af2c362cdfed3d2fa00fa0eac5d5236d225",
+     "bytes": 414623
+    },
+    {
+     "round": 0,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.572762,
+     "cpu_s": 0.56644,
+     "peak_mib": 357.12,
+     "load": [
+      2.3418,
+      2.3418
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "ecedd828a2e1c96bf852e8183281f7ee3c553f9c209f815f2d964bd4d34a81b3",
+     "bytes": 414639
+    },
+    {
+     "round": 0,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.579781,
+     "cpu_s": 0.57346,
+     "peak_mib": 357.11,
+     "load": [
+      2.3418,
+      2.3418
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "05aa1ace22c0b747d3b11dfc83cfca54fbb14549322eeea7db10c19cc7d3a966",
+     "bytes": 414639
+    },
+    {
+     "round": 0,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.891003,
+     "cpu_s": 0.88371,
+     "peak_mib": 447.05,
+     "load": [
+      2.3418,
+      2.3418
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "7428f5930f1c47fb04373f854b1d9710938cc0612c9a20896bc4468742d5aa9c",
+     "bytes": 514079
+    },
+    {
+     "round": 0,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.959447,
+     "cpu_s": 0.94787,
+     "peak_mib": 447.19,
+     "load": [
+      2.3418,
+      2.3418
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "783a3027b2840dd1af97b17a5b79b984e57c21f20effc1c69b8f6fe0170b4276",
+     "bytes": 514221
+    },
+    {
+     "round": 0,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.924741,
+     "cpu_s": 0.91565,
+     "peak_mib": 446.77,
+     "load": [
+      2.3418,
+      2.2339
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6c3af85f9a60f0300c23b999f6d76fe211e3c293ead44dc62ad7a441f9fcf7bb",
+     "bytes": 514241
+    },
+    {
+     "round": 0,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.922922,
+     "cpu_s": 0.91573,
+     "peak_mib": 447.34,
+     "load": [
+      2.2339,
+      2.2339
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "cb7c56822f361fe65175bb7eca26b1cf35ec1c478df8eb5be948d831882df5f3",
+     "bytes": 514285
+    },
+    {
+     "round": 0,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.938737,
+     "cpu_s": 0.93156,
+     "peak_mib": 447.2,
+     "load": [
+      2.2339,
+      2.2339
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "e009b6cfb5c2ec7a61548dd9f5a109d7409e55e7a302c6e8d62504f6ac07626d",
+     "bytes": 514291
+    },
+    {
+     "round": 0,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.550892,
+     "cpu_s": 0.5443,
+     "peak_mib": 356.19,
+     "load": [
+      2.2339,
+      2.2339
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "7428f5930f1c47fb04373f854b1d9710938cc0612c9a20896bc4468742d5aa9c",
+     "bytes": 514079
+    },
+    {
+     "round": 0,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.573082,
+     "cpu_s": 0.5672,
+     "peak_mib": 356.77,
+     "load": [
+      2.2339,
+      2.2339
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "783a3027b2840dd1af97b17a5b79b984e57c21f20effc1c69b8f6fe0170b4276",
+     "bytes": 514221
+    },
+    {
+     "round": 0,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.579063,
+     "cpu_s": 0.57203,
+     "peak_mib": 356.3,
+     "load": [
+      2.2339,
+      2.2339
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6c3af85f9a60f0300c23b999f6d76fe211e3c293ead44dc62ad7a441f9fcf7bb",
+     "bytes": 514241
+    },
+    {
+     "round": 0,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.59342,
+     "cpu_s": 0.58641,
+     "peak_mib": 356.81,
+     "load": [
+      2.2339,
+      2.2339
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "cb7c56822f361fe65175bb7eca26b1cf35ec1c478df8eb5be948d831882df5f3",
+     "bytes": 514285
+    },
+    {
+     "round": 0,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.589585,
+     "cpu_s": 0.58316,
+     "peak_mib": 356.28,
+     "load": [
+      2.2339,
+      2.1348
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "e009b6cfb5c2ec7a61548dd9f5a109d7409e55e7a302c6e8d62504f6ac07626d",
+     "bytes": 514291
+    },
+    {
+     "round": 0,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.925279,
+     "cpu_s": 0.91745,
+     "peak_mib": 449.22,
+     "load": [
+      2.1348,
+      2.1348
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "f81eadc946f2b1f34965cdfcc16e533dfd40cecab6a8b5826a1b6e60a2f162df",
+     "bytes": 1584149
+    },
+    {
+     "round": 0,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.936157,
+     "cpu_s": 0.92823,
+     "peak_mib": 449.33,
+     "load": [
+      2.1348,
+      2.1348
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "4856c5f0df4a6fd9babe21602700288b6d52a94299b3145e4279c41080510cab",
+     "bytes": 1584403
+    },
+    {
+     "round": 0,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.930202,
+     "cpu_s": 0.92217,
+     "peak_mib": 449.27,
+     "load": [
+      2.1348,
+      2.1348
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "dcc812778ba0af9e73309c7360b85ee3aa28320f6c64a20516c071e6a6189d15",
+     "bytes": 1584463
+    },
+    {
+     "round": 0,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.924996,
+     "cpu_s": 0.91771,
+     "peak_mib": 449.2,
+     "load": [
+      2.1348,
+      2.1348
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "0ebfcb78c5c3124215a60192c162a7df96fa4f44adddc5e9b28f2239e1ea4088",
+     "bytes": 1584565
+    },
+    {
+     "round": 0,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.943325,
+     "cpu_s": 0.93602,
+     "peak_mib": 449.25,
+     "load": [
+      2.1348,
+      2.0435
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "7e5388d5392c13678b951ff3d893d8886b5cbd44bb5667f577f3c4b964f9d6f1",
+     "bytes": 1584573
+    },
+    {
+     "round": 0,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.563414,
+     "cpu_s": 0.55717,
+     "peak_mib": 351.0,
+     "load": [
+      2.0435,
+      2.0435
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "f81eadc946f2b1f34965cdfcc16e533dfd40cecab6a8b5826a1b6e60a2f162df",
+     "bytes": 1584149
+    },
+    {
+     "round": 0,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.596073,
+     "cpu_s": 0.58724,
+     "peak_mib": 351.27,
+     "load": [
+      2.0435,
+      2.0435
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "4856c5f0df4a6fd9babe21602700288b6d52a94299b3145e4279c41080510cab",
+     "bytes": 1584403
+    },
+    {
+     "round": 0,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.582156,
+     "cpu_s": 0.57586,
+     "peak_mib": 351.28,
+     "load": [
+      2.0435,
+      2.0435
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "dcc812778ba0af9e73309c7360b85ee3aa28320f6c64a20516c071e6a6189d15",
+     "bytes": 1584463
+    },
+    {
+     "round": 0,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.592525,
+     "cpu_s": 0.58628,
+     "peak_mib": 351.23,
+     "load": [
+      2.0435,
+      2.0435
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "0ebfcb78c5c3124215a60192c162a7df96fa4f44adddc5e9b28f2239e1ea4088",
+     "bytes": 1584565
+    },
+    {
+     "round": 0,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.6043,
+     "cpu_s": 0.59807,
+     "peak_mib": 351.27,
+     "load": [
+      2.0435,
+      2.0435
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "7e5388d5392c13678b951ff3d893d8886b5cbd44bb5667f577f3c4b964f9d6f1",
+     "bytes": 1584573
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "accepted": true,
+   "peak": 2.3438,
+   "samples": [
+    {
+     "round": 1,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.600498,
+     "cpu_s": 0.59435,
+     "peak_mib": 351.22,
+     "load": [
+      2.0435,
+      2.0435
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "7e5388d5392c13678b951ff3d893d8886b5cbd44bb5667f577f3c4b964f9d6f1",
+     "bytes": 1584573
+    },
+    {
+     "round": 1,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.592311,
+     "cpu_s": 0.58588,
+     "peak_mib": 351.23,
+     "load": [
+      2.0435,
+      2.0435
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "0ebfcb78c5c3124215a60192c162a7df96fa4f44adddc5e9b28f2239e1ea4088",
+     "bytes": 1584565
+    },
+    {
+     "round": 1,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.589095,
+     "cpu_s": 0.58254,
+     "peak_mib": 351.22,
+     "load": [
+      2.0435,
+      2.0435
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "dcc812778ba0af9e73309c7360b85ee3aa28320f6c64a20516c071e6a6189d15",
+     "bytes": 1584463
+    },
+    {
+     "round": 1,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.598873,
+     "cpu_s": 0.59076,
+     "peak_mib": 351.19,
+     "load": [
+      2.0435,
+      2.0396
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "4856c5f0df4a6fd9babe21602700288b6d52a94299b3145e4279c41080510cab",
+     "bytes": 1584403
+    },
+    {
+     "round": 1,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.57967,
+     "cpu_s": 0.56575,
+     "peak_mib": 350.94,
+     "load": [
+      2.0396,
+      2.0396
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "f81eadc946f2b1f34965cdfcc16e533dfd40cecab6a8b5826a1b6e60a2f162df",
+     "bytes": 1584149
+    },
+    {
+     "round": 1,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.932467,
+     "cpu_s": 0.9251,
+     "peak_mib": 449.22,
+     "load": [
+      2.0396,
+      2.0396
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "7e5388d5392c13678b951ff3d893d8886b5cbd44bb5667f577f3c4b964f9d6f1",
+     "bytes": 1584573
+    },
+    {
+     "round": 1,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.920087,
+     "cpu_s": 0.91274,
+     "peak_mib": 449.16,
+     "load": [
+      2.0396,
+      2.0396
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "0ebfcb78c5c3124215a60192c162a7df96fa4f44adddc5e9b28f2239e1ea4088",
+     "bytes": 1584565
+    },
+    {
+     "round": 1,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.947399,
+     "cpu_s": 0.94016,
+     "peak_mib": 449.12,
+     "load": [
+      2.0396,
+      2.0396
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "dcc812778ba0af9e73309c7360b85ee3aa28320f6c64a20516c071e6a6189d15",
+     "bytes": 1584463
+    },
+    {
+     "round": 1,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.91341,
+     "cpu_s": 0.90613,
+     "peak_mib": 449.09,
+     "load": [
+      2.0396,
+      2.0396
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "4856c5f0df4a6fd9babe21602700288b6d52a94299b3145e4279c41080510cab",
+     "bytes": 1584403
+    },
+    {
+     "round": 1,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.906731,
+     "cpu_s": 0.89947,
+     "peak_mib": 449.08,
+     "load": [
+      2.0396,
+      1.9561
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "f81eadc946f2b1f34965cdfcc16e533dfd40cecab6a8b5826a1b6e60a2f162df",
+     "bytes": 1584149
+    },
+    {
+     "round": 1,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.581408,
+     "cpu_s": 0.57516,
+     "peak_mib": 356.81,
+     "load": [
+      1.9561,
+      1.9561
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "e009b6cfb5c2ec7a61548dd9f5a109d7409e55e7a302c6e8d62504f6ac07626d",
+     "bytes": 514291
+    },
+    {
+     "round": 1,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.571539,
+     "cpu_s": 0.56571,
+     "peak_mib": 356.3,
+     "load": [
+      1.9561,
+      1.9561
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "cb7c56822f361fe65175bb7eca26b1cf35ec1c478df8eb5be948d831882df5f3",
+     "bytes": 514285
+    },
+    {
+     "round": 1,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.569022,
+     "cpu_s": 0.56263,
+     "peak_mib": 356.8,
+     "load": [
+      1.9561,
+      1.9561
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6c3af85f9a60f0300c23b999f6d76fe211e3c293ead44dc62ad7a441f9fcf7bb",
+     "bytes": 514241
+    },
+    {
+     "round": 1,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.568919,
+     "cpu_s": 0.56259,
+     "peak_mib": 356.23,
+     "load": [
+      1.9561,
+      1.9561
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "783a3027b2840dd1af97b17a5b79b984e57c21f20effc1c69b8f6fe0170b4276",
+     "bytes": 514221
+    },
+    {
+     "round": 1,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.573409,
+     "cpu_s": 0.566,
+     "peak_mib": 356.16,
+     "load": [
+      1.9561,
+      1.9561
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "7428f5930f1c47fb04373f854b1d9710938cc0612c9a20896bc4468742d5aa9c",
+     "bytes": 514079
+    },
+    {
+     "round": 1,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.94633,
+     "cpu_s": 0.93766,
+     "peak_mib": 447.16,
+     "load": [
+      1.9561,
+      1.9561
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "e009b6cfb5c2ec7a61548dd9f5a109d7409e55e7a302c6e8d62504f6ac07626d",
+     "bytes": 514291
+    },
+    {
+     "round": 1,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.912996,
+     "cpu_s": 0.90588,
+     "peak_mib": 446.73,
+     "load": [
+      1.9561,
+      2.1997
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "cb7c56822f361fe65175bb7eca26b1cf35ec1c478df8eb5be948d831882df5f3",
+     "bytes": 514285
+    },
+    {
+     "round": 1,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.900516,
+     "cpu_s": 0.89344,
+     "peak_mib": 447.25,
+     "load": [
+      2.1997,
+      2.1997
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6c3af85f9a60f0300c23b999f6d76fe211e3c293ead44dc62ad7a441f9fcf7bb",
+     "bytes": 514241
+    },
+    {
+     "round": 1,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.899736,
+     "cpu_s": 0.89263,
+     "peak_mib": 447.17,
+     "load": [
+      2.1997,
+      2.1997
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "783a3027b2840dd1af97b17a5b79b984e57c21f20effc1c69b8f6fe0170b4276",
+     "bytes": 514221
+    },
+    {
+     "round": 1,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.882028,
+     "cpu_s": 0.87449,
+     "peak_mib": 447.09,
+     "load": [
+      2.1997,
+      2.1997
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "7428f5930f1c47fb04373f854b1d9710938cc0612c9a20896bc4468742d5aa9c",
+     "bytes": 514079
+    },
+    {
+     "round": 1,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.575032,
+     "cpu_s": 0.57227,
+     "peak_mib": 357.03,
+     "load": [
+      2.1997,
+      2.1997
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "05aa1ace22c0b747d3b11dfc83cfca54fbb14549322eeea7db10c19cc7d3a966",
+     "bytes": 414639
+    },
+    {
+     "round": 1,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.569066,
+     "cpu_s": 0.56259,
+     "peak_mib": 357.12,
+     "load": [
+      2.1997,
+      2.1997
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "ecedd828a2e1c96bf852e8183281f7ee3c553f9c209f815f2d964bd4d34a81b3",
+     "bytes": 414639
+    },
+    {
+     "round": 1,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.572884,
+     "cpu_s": 0.56672,
+     "peak_mib": 357.11,
+     "load": [
+      2.1997,
+      2.1997
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "02a5ae585a2b02803f49bd1db72c9af2c362cdfed3d2fa00fa0eac5d5236d225",
+     "bytes": 414623
+    },
+    {
+     "round": 1,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.560295,
+     "cpu_s": 0.55422,
+     "peak_mib": 357.14,
+     "load": [
+      2.1997,
+      2.3438
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "1b45a2c764fc6befae407d6038ecf01f48d99eb9b3f1d27321a1c816d7735e8b",
+     "bytes": 414608
+    },
+    {
+     "round": 1,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.548499,
+     "cpu_s": 0.54265,
+     "peak_mib": 356.97,
+     "load": [
+      2.3438,
+      2.3438
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "4e1393a015d9ecfdfad2c3ce25340a0bfc432ab5a4c0c810c34aacc629eba799",
+     "bytes": 414528
+    },
+    {
+     "round": 1,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.92661,
+     "cpu_s": 0.92272,
+     "peak_mib": 470.95,
+     "load": [
+      2.3438,
+      2.3438
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "05aa1ace22c0b747d3b11dfc83cfca54fbb14549322eeea7db10c19cc7d3a966",
+     "bytes": 414639
+    },
+    {
+     "round": 1,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.905115,
+     "cpu_s": 0.8977,
+     "peak_mib": 446.84,
+     "load": [
+      2.3438,
+      2.3438
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "ecedd828a2e1c96bf852e8183281f7ee3c553f9c209f815f2d964bd4d34a81b3",
+     "bytes": 414639
+    },
+    {
+     "round": 1,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.896936,
+     "cpu_s": 0.88949,
+     "peak_mib": 446.84,
+     "load": [
+      2.3438,
+      2.3438
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "02a5ae585a2b02803f49bd1db72c9af2c362cdfed3d2fa00fa0eac5d5236d225",
+     "bytes": 414623
+    },
+    {
+     "round": 1,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.9004,
+     "cpu_s": 0.89317,
+     "peak_mib": 446.84,
+     "load": [
+      2.3438,
+      2.3438
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "1b45a2c764fc6befae407d6038ecf01f48d99eb9b3f1d27321a1c816d7735e8b",
+     "bytes": 414608
+    },
+    {
+     "round": 1,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.878612,
+     "cpu_s": 0.87145,
+     "peak_mib": 446.69,
+     "load": [
+      2.3438,
+      2.3159
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "4e1393a015d9ecfdfad2c3ce25340a0bfc432ab5a4c0c810c34aacc629eba799",
+     "bytes": 414528
+    },
+    {
+     "round": 1,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.581224,
+     "cpu_s": 0.57516,
+     "peak_mib": 356.88,
+     "load": [
+      2.3159,
+      2.3159
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "23a54980ff6c00bd4642620a1de40e50ecef0d10bcb523d1ab778812283dd5d0",
+     "bytes": 781136
+    },
+    {
+     "round": 1,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.576203,
+     "cpu_s": 0.57002,
+     "peak_mib": 356.8,
+     "load": [
+      2.3159,
+      2.3159
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "be5647379ad749280b6311cf397279773efc0fc449cf46ac539f28295cbe78c9",
+     "bytes": 781134
+    },
+    {
+     "round": 1,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.566304,
+     "cpu_s": 0.5601,
+     "peak_mib": 356.89,
+     "load": [
+      2.3159,
+      2.3159
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "1f5f3cf211be564a3338270d15dbefd6841485798d65487422912444987d56ea",
+     "bytes": 781092
+    },
+    {
+     "round": 1,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.567729,
+     "cpu_s": 0.56436,
+     "peak_mib": 356.8,
+     "load": [
+      2.3159,
+      2.3159
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "f46e922ee8819e26edf5d5260352c163c11c742b24e0719b189dec1f9e691934",
+     "bytes": 781055
+    },
+    {
+     "round": 1,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.545799,
+     "cpu_s": 0.5395,
+     "peak_mib": 356.58,
+     "load": [
+      2.3159,
+      2.3159
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "0566229170594295199675867c09d11e2d6c9a63ca635680f08677126d5c12da",
+     "bytes": 780907
+    },
+    {
+     "round": 1,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.926161,
+     "cpu_s": 0.91885,
+     "peak_mib": 471.47,
+     "load": [
+      2.3159,
+      2.3159
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "23a54980ff6c00bd4642620a1de40e50ecef0d10bcb523d1ab778812283dd5d0",
+     "bytes": 781136
+    },
+    {
+     "round": 1,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.91606,
+     "cpu_s": 0.90854,
+     "peak_mib": 471.36,
+     "load": [
+      2.3159,
+      2.3159
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "be5647379ad749280b6311cf397279773efc0fc449cf46ac539f28295cbe78c9",
+     "bytes": 781134
+    },
+    {
+     "round": 1,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.912304,
+     "cpu_s": 0.90934,
+     "peak_mib": 471.3,
+     "load": [
+      2.3159,
+      2.2104
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "1f5f3cf211be564a3338270d15dbefd6841485798d65487422912444987d56ea",
+     "bytes": 781092
+    },
+    {
+     "round": 1,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.906792,
+     "cpu_s": 0.8992,
+     "peak_mib": 471.42,
+     "load": [
+      2.2104,
+      2.2104
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "f46e922ee8819e26edf5d5260352c163c11c742b24e0719b189dec1f9e691934",
+     "bytes": 781055
+    },
+    {
+     "round": 1,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.883053,
+     "cpu_s": 0.8803,
+     "peak_mib": 471.36,
+     "load": [
+      2.2104,
+      2.2104
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "0566229170594295199675867c09d11e2d6c9a63ca635680f08677126d5c12da",
+     "bytes": 780907
+    },
+    {
+     "round": 1,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.578945,
+     "cpu_s": 0.57288,
+     "peak_mib": 356.62,
+     "load": [
+      2.2104,
+      2.2104
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "b7a462c74ccf75ef4ad4298ee345168398954c3d52735e16900ebc5123a6d392",
+     "bytes": 62345
+    },
+    {
+     "round": 1,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.56371,
+     "cpu_s": 0.55764,
+     "peak_mib": 356.62,
+     "load": [
+      2.2104,
+      2.2104
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "f4b97d699e772822a029e9ac6c736869db5f7dd6a1d4c6daf457744e4cce4c9e",
+     "bytes": 62345
+    },
+    {
+     "round": 1,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.568758,
+     "cpu_s": 0.56277,
+     "peak_mib": 356.62,
+     "load": [
+      2.2104,
+      2.2104
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6af32d6ebdcb92c722e925a16e5f73fc20a162f3517d37a6a53e1d791fbbb1aa",
+     "bytes": 62345
+    },
+    {
+     "round": 1,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.550995,
+     "cpu_s": 0.54742,
+     "peak_mib": 356.62,
+     "load": [
+      2.2104,
+      2.2104
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "114dcc905a6ff16fbbe9f14baae144a5de53df683da30bede063151ac1207da0",
+     "bytes": 62339
+    },
+    {
+     "round": 1,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.543811,
+     "cpu_s": 0.53781,
+     "peak_mib": 356.53,
+     "load": [
+      2.2104,
+      2.1934
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "359c670cb237707e5030ea160484de771e681383f0153d39f31e4aabe7c3bb1c",
+     "bytes": 62281
+    },
+    {
+     "round": 1,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.912506,
+     "cpu_s": 0.9052,
+     "peak_mib": 447.52,
+     "load": [
+      2.1934,
+      2.1934
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "b7a462c74ccf75ef4ad4298ee345168398954c3d52735e16900ebc5123a6d392",
+     "bytes": 62345
+    },
+    {
+     "round": 1,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.892848,
+     "cpu_s": 0.88568,
+     "peak_mib": 447.56,
+     "load": [
+      2.1934,
+      2.1934
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "f4b97d699e772822a029e9ac6c736869db5f7dd6a1d4c6daf457744e4cce4c9e",
+     "bytes": 62345
+    },
+    {
+     "round": 1,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.892299,
+     "cpu_s": 0.88502,
+     "peak_mib": 447.62,
+     "load": [
+      2.1934,
+      2.1934
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6af32d6ebdcb92c722e925a16e5f73fc20a162f3517d37a6a53e1d791fbbb1aa",
+     "bytes": 62345
+    },
+    {
+     "round": 1,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.894462,
+     "cpu_s": 0.88742,
+     "peak_mib": 447.59,
+     "load": [
+      2.1934,
+      2.1934
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "114dcc905a6ff16fbbe9f14baae144a5de53df683da30bede063151ac1207da0",
+     "bytes": 62339
+    },
+    {
+     "round": 1,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.875392,
+     "cpu_s": 0.86815,
+     "peak_mib": 447.5,
+     "load": [
+      2.1934,
+      2.1934
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "359c670cb237707e5030ea160484de771e681383f0153d39f31e4aabe7c3bb1c",
+     "bytes": 62281
+    },
+    {
+     "round": 1,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.334968,
+     "cpu_s": 0.32942,
+     "peak_mib": 292.25,
+     "load": [
+      2.1934,
+      2.0977
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94"
+    },
+    {
+     "round": 1,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.372029,
+     "cpu_s": 0.36643,
+     "peak_mib": 292.28,
+     "load": [
+      2.0977,
+      2.0977
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff"
+    },
+    {
+     "round": 1,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.324334,
+     "cpu_s": 0.31888,
+     "peak_mib": 292.28,
+     "load": [
+      2.0977,
+      2.0977
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e"
+    },
+    {
+     "round": 1,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.31878,
+     "cpu_s": 0.31348,
+     "peak_mib": 292.25,
+     "load": [
+      2.0977,
+      2.0977
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d"
+    },
+    {
+     "round": 1,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.342254,
+     "cpu_s": 0.33998,
+     "peak_mib": 292.14,
+     "load": [
+      2.0977,
+      2.0977
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8"
+    },
+    {
+     "round": 1,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.668705,
+     "cpu_s": 0.66258,
+     "peak_mib": 332.55,
+     "load": [
+      2.0977,
+      2.0977
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94"
+    },
+    {
+     "round": 1,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.658994,
+     "cpu_s": 0.65285,
+     "peak_mib": 332.67,
+     "load": [
+      2.0977,
+      2.0977
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff"
+    },
+    {
+     "round": 1,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.667491,
+     "cpu_s": 0.64994,
+     "peak_mib": 333.03,
+     "load": [
+      2.0977,
+      2.0977
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e"
+    },
+    {
+     "round": 1,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.655262,
+     "cpu_s": 0.64923,
+     "peak_mib": 332.59,
+     "load": [
+      2.0977,
+      2.0977
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d"
+    },
+    {
+     "round": 1,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.632838,
+     "cpu_s": 0.62664,
+     "peak_mib": 332.45,
+     "load": [
+      2.0977,
+      2.0977
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8"
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "accepted": true,
+   "peak": 2.2974,
+   "samples": [
+    {
+     "round": 2,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.637412,
+     "cpu_s": 0.63134,
+     "peak_mib": 332.45,
+     "load": [
+      2.0977,
+      2.2495
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8"
+    },
+    {
+     "round": 2,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.65042,
+     "cpu_s": 0.64439,
+     "peak_mib": 332.62,
+     "load": [
+      2.2495,
+      2.2495
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d"
+    },
+    {
+     "round": 2,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.66307,
+     "cpu_s": 0.65678,
+     "peak_mib": 333.06,
+     "load": [
+      2.2495,
+      2.2495
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e"
+    },
+    {
+     "round": 2,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.655137,
+     "cpu_s": 0.64875,
+     "peak_mib": 332.58,
+     "load": [
+      2.2495,
+      2.2495
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff"
+    },
+    {
+     "round": 2,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.671588,
+     "cpu_s": 0.66541,
+     "peak_mib": 332.58,
+     "load": [
+      2.2495,
+      2.2495
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94"
+    },
+    {
+     "round": 2,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.342674,
+     "cpu_s": 0.34032,
+     "peak_mib": 292.17,
+     "load": [
+      2.2495,
+      2.2495
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8"
+    },
+    {
+     "round": 2,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.320532,
+     "cpu_s": 0.31519,
+     "peak_mib": 272.88,
+     "load": [
+      2.2495,
+      2.2495
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d"
+    },
+    {
+     "round": 2,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.32032,
+     "cpu_s": 0.31487,
+     "peak_mib": 292.27,
+     "load": [
+      2.2495,
+      2.2495
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e"
+    },
+    {
+     "round": 2,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.325656,
+     "cpu_s": 0.32011,
+     "peak_mib": 292.39,
+     "load": [
+      2.2495,
+      2.2495
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff"
+    },
+    {
+     "round": 2,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.339363,
+     "cpu_s": 0.33377,
+     "peak_mib": 292.27,
+     "load": [
+      2.2495,
+      2.2495
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94"
+    },
+    {
+     "round": 2,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.879252,
+     "cpu_s": 0.87185,
+     "peak_mib": 447.5,
+     "load": [
+      2.2495,
+      2.1494
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "359c670cb237707e5030ea160484de771e681383f0153d39f31e4aabe7c3bb1c",
+     "bytes": 62281
+    },
+    {
+     "round": 2,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.90574,
+     "cpu_s": 0.89856,
+     "peak_mib": 447.62,
+     "load": [
+      2.1494,
+      2.1494
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "114dcc905a6ff16fbbe9f14baae144a5de53df683da30bede063151ac1207da0",
+     "bytes": 62339
+    },
+    {
+     "round": 2,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.894128,
+     "cpu_s": 0.88678,
+     "peak_mib": 447.66,
+     "load": [
+      2.1494,
+      2.1494
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6af32d6ebdcb92c722e925a16e5f73fc20a162f3517d37a6a53e1d791fbbb1aa",
+     "bytes": 62345
+    },
+    {
+     "round": 2,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.901505,
+     "cpu_s": 0.89368,
+     "peak_mib": 447.59,
+     "load": [
+      2.1494,
+      2.1494
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "f4b97d699e772822a029e9ac6c736869db5f7dd6a1d4c6daf457744e4cce4c9e",
+     "bytes": 62345
+    },
+    {
+     "round": 2,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.912846,
+     "cpu_s": 0.90571,
+     "peak_mib": 447.66,
+     "load": [
+      2.1494,
+      2.1494
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "b7a462c74ccf75ef4ad4298ee345168398954c3d52735e16900ebc5123a6d392",
+     "bytes": 62345
+    },
+    {
+     "round": 2,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.541788,
+     "cpu_s": 0.53578,
+     "peak_mib": 356.58,
+     "load": [
+      2.1494,
+      2.1494
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "359c670cb237707e5030ea160484de771e681383f0153d39f31e4aabe7c3bb1c",
+     "bytes": 62281
+    },
+    {
+     "round": 2,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.555264,
+     "cpu_s": 0.54913,
+     "peak_mib": 356.62,
+     "load": [
+      2.1494,
+      2.2974
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "114dcc905a6ff16fbbe9f14baae144a5de53df683da30bede063151ac1207da0",
+     "bytes": 62339
+    },
+    {
+     "round": 2,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.566362,
+     "cpu_s": 0.56038,
+     "peak_mib": 356.66,
+     "load": [
+      2.2974,
+      2.2974
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6af32d6ebdcb92c722e925a16e5f73fc20a162f3517d37a6a53e1d791fbbb1aa",
+     "bytes": 62345
+    },
+    {
+     "round": 2,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.566317,
+     "cpu_s": 0.56027,
+     "peak_mib": 356.67,
+     "load": [
+      2.2974,
+      2.2974
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "f4b97d699e772822a029e9ac6c736869db5f7dd6a1d4c6daf457744e4cce4c9e",
+     "bytes": 62345
+    },
+    {
+     "round": 2,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.572992,
+     "cpu_s": 0.57017,
+     "peak_mib": 356.66,
+     "load": [
+      2.2974,
+      2.2974
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "b7a462c74ccf75ef4ad4298ee345168398954c3d52735e16900ebc5123a6d392",
+     "bytes": 62345
+    },
+    {
+     "round": 2,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.896059,
+     "cpu_s": 0.88856,
+     "peak_mib": 471.8,
+     "load": [
+      2.2974,
+      2.2974
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "0566229170594295199675867c09d11e2d6c9a63ca635680f08677126d5c12da",
+     "bytes": 780907
+    },
+    {
+     "round": 2,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.898325,
+     "cpu_s": 0.89082,
+     "peak_mib": 471.48,
+     "load": [
+      2.2974,
+      2.2974
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "f46e922ee8819e26edf5d5260352c163c11c742b24e0719b189dec1f9e691934",
+     "bytes": 781055
+    },
+    {
+     "round": 2,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.900225,
+     "cpu_s": 0.89276,
+     "peak_mib": 471.45,
+     "load": [
+      2.2974,
+      2.2974
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "1f5f3cf211be564a3338270d15dbefd6841485798d65487422912444987d56ea",
+     "bytes": 781092
+    },
+    {
+     "round": 2,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.906614,
+     "cpu_s": 0.89924,
+     "peak_mib": 471.44,
+     "load": [
+      2.2974,
+      2.1934
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "be5647379ad749280b6311cf397279773efc0fc449cf46ac539f28295cbe78c9",
+     "bytes": 781134
+    },
+    {
+     "round": 2,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.916235,
+     "cpu_s": 0.90874,
+     "peak_mib": 471.42,
+     "load": [
+      2.1934,
+      2.1934
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "23a54980ff6c00bd4642620a1de40e50ecef0d10bcb523d1ab778812283dd5d0",
+     "bytes": 781136
+    },
+    {
+     "round": 2,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.552779,
+     "cpu_s": 0.54668,
+     "peak_mib": 356.59,
+     "load": [
+      2.1934,
+      2.1934
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "0566229170594295199675867c09d11e2d6c9a63ca635680f08677126d5c12da",
+     "bytes": 780907
+    },
+    {
+     "round": 2,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.57112,
+     "cpu_s": 0.5651,
+     "peak_mib": 358.16,
+     "load": [
+      2.1934,
+      2.1934
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "f46e922ee8819e26edf5d5260352c163c11c742b24e0719b189dec1f9e691934",
+     "bytes": 781055
+    },
+    {
+     "round": 2,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.565143,
+     "cpu_s": 0.56125,
+     "peak_mib": 349.98,
+     "load": [
+      2.1934,
+      2.1934
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "1f5f3cf211be564a3338270d15dbefd6841485798d65487422912444987d56ea",
+     "bytes": 781092
+    },
+    {
+     "round": 2,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.569805,
+     "cpu_s": 0.56376,
+     "peak_mib": 358.11,
+     "load": [
+      2.1934,
+      2.1934
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "be5647379ad749280b6311cf397279773efc0fc449cf46ac539f28295cbe78c9",
+     "bytes": 781134
+    },
+    {
+     "round": 2,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.582693,
+     "cpu_s": 0.57662,
+     "peak_mib": 356.81,
+     "load": [
+      2.1934,
+      2.1934
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "23a54980ff6c00bd4642620a1de40e50ecef0d10bcb523d1ab778812283dd5d0",
+     "bytes": 781136
+    },
+    {
+     "round": 2,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.888111,
+     "cpu_s": 0.88094,
+     "peak_mib": 446.7,
+     "load": [
+      2.1934,
+      2.0977
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "4e1393a015d9ecfdfad2c3ce25340a0bfc432ab5a4c0c810c34aacc629eba799",
+     "bytes": 414528
+    },
+    {
+     "round": 2,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.892205,
+     "cpu_s": 0.88536,
+     "peak_mib": 446.81,
+     "load": [
+      2.0977,
+      2.0977
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "1b45a2c764fc6befae407d6038ecf01f48d99eb9b3f1d27321a1c816d7735e8b",
+     "bytes": 414608
+    },
+    {
+     "round": 2,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.906849,
+     "cpu_s": 0.89966,
+     "peak_mib": 446.7,
+     "load": [
+      2.0977,
+      2.0977
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "02a5ae585a2b02803f49bd1db72c9af2c362cdfed3d2fa00fa0eac5d5236d225",
+     "bytes": 414623
+    },
+    {
+     "round": 2,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.911053,
+     "cpu_s": 0.90372,
+     "peak_mib": 470.88,
+     "load": [
+      2.0977,
+      2.0977
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "ecedd828a2e1c96bf852e8183281f7ee3c553f9c209f815f2d964bd4d34a81b3",
+     "bytes": 414639
+    },
+    {
+     "round": 2,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.914402,
+     "cpu_s": 0.90694,
+     "peak_mib": 470.95,
+     "load": [
+      2.0977,
+      2.0977
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "05aa1ace22c0b747d3b11dfc83cfca54fbb14549322eeea7db10c19cc7d3a966",
+     "bytes": 414639
+    },
+    {
+     "round": 2,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.550639,
+     "cpu_s": 0.54457,
+     "peak_mib": 356.98,
+     "load": [
+      2.0977,
+      2.0977
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "4e1393a015d9ecfdfad2c3ce25340a0bfc432ab5a4c0c810c34aacc629eba799",
+     "bytes": 414528
+    },
+    {
+     "round": 2,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.555376,
+     "cpu_s": 0.54952,
+     "peak_mib": 357.09,
+     "load": [
+      2.0977,
+      2.1694
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "1b45a2c764fc6befae407d6038ecf01f48d99eb9b3f1d27321a1c816d7735e8b",
+     "bytes": 414608
+    },
+    {
+     "round": 2,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.565181,
+     "cpu_s": 0.56185,
+     "peak_mib": 357.11,
+     "load": [
+      2.1694,
+      2.1694
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "02a5ae585a2b02803f49bd1db72c9af2c362cdfed3d2fa00fa0eac5d5236d225",
+     "bytes": 414623
+    },
+    {
+     "round": 2,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.563776,
+     "cpu_s": 0.55743,
+     "peak_mib": 357.16,
+     "load": [
+      2.1694,
+      2.1694
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "ecedd828a2e1c96bf852e8183281f7ee3c553f9c209f815f2d964bd4d34a81b3",
+     "bytes": 414639
+    },
+    {
+     "round": 2,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.579674,
+     "cpu_s": 0.57349,
+     "peak_mib": 357.14,
+     "load": [
+      2.1694,
+      2.1694
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "05aa1ace22c0b747d3b11dfc83cfca54fbb14549322eeea7db10c19cc7d3a966",
+     "bytes": 414639
+    },
+    {
+     "round": 2,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.878502,
+     "cpu_s": 0.87157,
+     "peak_mib": 446.98,
+     "load": [
+      2.1694,
+      2.1694
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "7428f5930f1c47fb04373f854b1d9710938cc0612c9a20896bc4468742d5aa9c",
+     "bytes": 514079
+    },
+    {
+     "round": 2,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.903541,
+     "cpu_s": 0.89639,
+     "peak_mib": 446.8,
+     "load": [
+      2.1694,
+      2.1694
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "783a3027b2840dd1af97b17a5b79b984e57c21f20effc1c69b8f6fe0170b4276",
+     "bytes": 514221
+    },
+    {
+     "round": 2,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.898673,
+     "cpu_s": 0.89161,
+     "peak_mib": 447.22,
+     "load": [
+      2.1694,
+      2.1694
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6c3af85f9a60f0300c23b999f6d76fe211e3c293ead44dc62ad7a441f9fcf7bb",
+     "bytes": 514241
+    },
+    {
+     "round": 2,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.914746,
+     "cpu_s": 0.90746,
+     "peak_mib": 447.16,
+     "load": [
+      2.1694,
+      2.0757
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "cb7c56822f361fe65175bb7eca26b1cf35ec1c478df8eb5be948d831882df5f3",
+     "bytes": 514285
+    },
+    {
+     "round": 2,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.917295,
+     "cpu_s": 0.91454,
+     "peak_mib": 447.19,
+     "load": [
+      2.0757,
+      2.0757
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "e009b6cfb5c2ec7a61548dd9f5a109d7409e55e7a302c6e8d62504f6ac07626d",
+     "bytes": 514291
+    },
+    {
+     "round": 2,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.547234,
+     "cpu_s": 0.54126,
+     "peak_mib": 356.17,
+     "load": [
+      2.0757,
+      2.0757
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "7428f5930f1c47fb04373f854b1d9710938cc0612c9a20896bc4468742d5aa9c",
+     "bytes": 514079
+    },
+    {
+     "round": 2,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.569169,
+     "cpu_s": 0.56289,
+     "peak_mib": 356.77,
+     "load": [
+      2.0757,
+      2.0757
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "783a3027b2840dd1af97b17a5b79b984e57c21f20effc1c69b8f6fe0170b4276",
+     "bytes": 514221
+    },
+    {
+     "round": 2,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.561781,
+     "cpu_s": 0.55593,
+     "peak_mib": 356.8,
+     "load": [
+      2.0757,
+      2.0757
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6c3af85f9a60f0300c23b999f6d76fe211e3c293ead44dc62ad7a441f9fcf7bb",
+     "bytes": 514241
+    },
+    {
+     "round": 2,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.576278,
+     "cpu_s": 0.57024,
+     "peak_mib": 356.81,
+     "load": [
+      2.0757,
+      2.0757
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "cb7c56822f361fe65175bb7eca26b1cf35ec1c478df8eb5be948d831882df5f3",
+     "bytes": 514285
+    },
+    {
+     "round": 2,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.583438,
+     "cpu_s": 0.57735,
+     "peak_mib": 356.78,
+     "load": [
+      2.0757,
+      2.0757
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "e009b6cfb5c2ec7a61548dd9f5a109d7409e55e7a302c6e8d62504f6ac07626d",
+     "bytes": 514291
+    },
+    {
+     "round": 2,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.898442,
+     "cpu_s": 0.89128,
+     "peak_mib": 449.17,
+     "load": [
+      2.0757,
+      2.0757
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "f81eadc946f2b1f34965cdfcc16e533dfd40cecab6a8b5826a1b6e60a2f162df",
+     "bytes": 1584149
+    },
+    {
+     "round": 2,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.908394,
+     "cpu_s": 0.90119,
+     "peak_mib": 449.14,
+     "load": [
+      2.0757,
+      1.9893
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "4856c5f0df4a6fd9babe21602700288b6d52a94299b3145e4279c41080510cab",
+     "bytes": 1584403
+    },
+    {
+     "round": 2,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.920228,
+     "cpu_s": 0.9128,
+     "peak_mib": 449.33,
+     "load": [
+      1.9893,
+      1.9893
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "dcc812778ba0af9e73309c7360b85ee3aa28320f6c64a20516c071e6a6189d15",
+     "bytes": 1584463
+    },
+    {
+     "round": 2,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.925867,
+     "cpu_s": 0.91876,
+     "peak_mib": 449.28,
+     "load": [
+      1.9893,
+      1.9893
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "0ebfcb78c5c3124215a60192c162a7df96fa4f44adddc5e9b28f2239e1ea4088",
+     "bytes": 1584565
+    },
+    {
+     "round": 2,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.92884,
+     "cpu_s": 0.9246,
+     "peak_mib": 449.31,
+     "load": [
+      1.9893,
+      1.9893
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "7e5388d5392c13678b951ff3d893d8886b5cbd44bb5667f577f3c4b964f9d6f1",
+     "bytes": 1584573
+    },
+    {
+     "round": 2,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.562432,
+     "cpu_s": 0.55988,
+     "peak_mib": 351.03,
+     "load": [
+      1.9893,
+      1.9893
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "f81eadc946f2b1f34965cdfcc16e533dfd40cecab6a8b5826a1b6e60a2f162df",
+     "bytes": 1584149
+    },
+    {
+     "round": 2,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.571869,
+     "cpu_s": 0.56566,
+     "peak_mib": 351.23,
+     "load": [
+      1.9893,
+      1.9893
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "4856c5f0df4a6fd9babe21602700288b6d52a94299b3145e4279c41080510cab",
+     "bytes": 1584403
+    },
+    {
+     "round": 2,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.580686,
+     "cpu_s": 0.57468,
+     "peak_mib": 351.28,
+     "load": [
+      1.9893,
+      1.9097
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "dcc812778ba0af9e73309c7360b85ee3aa28320f6c64a20516c071e6a6189d15",
+     "bytes": 1584463
+    },
+    {
+     "round": 2,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.57992,
+     "cpu_s": 0.57385,
+     "peak_mib": 351.22,
+     "load": [
+      1.9097,
+      1.9097
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "0ebfcb78c5c3124215a60192c162a7df96fa4f44adddc5e9b28f2239e1ea4088",
+     "bytes": 1584565
+    },
+    {
+     "round": 2,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.598733,
+     "cpu_s": 0.59287,
+     "peak_mib": 351.16,
+     "load": [
+      1.9097,
+      1.9097
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "7e5388d5392c13678b951ff3d893d8886b5cbd44bb5667f577f3c4b964f9d6f1",
+     "bytes": 1584573
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "accepted": true,
+   "peak": 1.9097,
+   "samples": [
+    {
+     "round": 3,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.600905,
+     "cpu_s": 0.59625,
+     "peak_mib": 351.25,
+     "load": [
+      1.9097,
+      1.9097
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "7e5388d5392c13678b951ff3d893d8886b5cbd44bb5667f577f3c4b964f9d6f1",
+     "bytes": 1584573
+    },
+    {
+     "round": 3,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.587444,
+     "cpu_s": 0.57962,
+     "peak_mib": 351.16,
+     "load": [
+      1.9097,
+      1.9097
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "0ebfcb78c5c3124215a60192c162a7df96fa4f44adddc5e9b28f2239e1ea4088",
+     "bytes": 1584565
+    },
+    {
+     "round": 3,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.581127,
+     "cpu_s": 0.57447,
+     "peak_mib": 351.2,
+     "load": [
+      1.9097,
+      1.9097
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "dcc812778ba0af9e73309c7360b85ee3aa28320f6c64a20516c071e6a6189d15",
+     "bytes": 1584463
+    },
+    {
+     "round": 3,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.574889,
+     "cpu_s": 0.56889,
+     "peak_mib": 351.22,
+     "load": [
+      1.9097,
+      1.9097
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "4856c5f0df4a6fd9babe21602700288b6d52a94299b3145e4279c41080510cab",
+     "bytes": 1584403
+    },
+    {
+     "round": 3,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.567933,
+     "cpu_s": 0.56125,
+     "peak_mib": 350.95,
+     "load": [
+      1.9097,
+      1.9097
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "f81eadc946f2b1f34965cdfcc16e533dfd40cecab6a8b5826a1b6e60a2f162df",
+     "bytes": 1584149
+    },
+    {
+     "round": 3,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.931061,
+     "cpu_s": 0.92403,
+     "peak_mib": 449.17,
+     "load": [
+      1.9097,
+      1.8364
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "7e5388d5392c13678b951ff3d893d8886b5cbd44bb5667f577f3c4b964f9d6f1",
+     "bytes": 1584573
+    },
+    {
+     "round": 3,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.930906,
+     "cpu_s": 0.92372,
+     "peak_mib": 448.84,
+     "load": [
+      1.8364,
+      1.8364
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "0ebfcb78c5c3124215a60192c162a7df96fa4f44adddc5e9b28f2239e1ea4088",
+     "bytes": 1584565
+    },
+    {
+     "round": 3,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.918563,
+     "cpu_s": 0.9113,
+     "peak_mib": 449.33,
+     "load": [
+      1.8364,
+      1.8364
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "dcc812778ba0af9e73309c7360b85ee3aa28320f6c64a20516c071e6a6189d15",
+     "bytes": 1584463
+    },
+    {
+     "round": 3,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.916957,
+     "cpu_s": 0.90903,
+     "peak_mib": 449.16,
+     "load": [
+      1.8364,
+      1.8364
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "4856c5f0df4a6fd9babe21602700288b6d52a94299b3145e4279c41080510cab",
+     "bytes": 1584403
+    },
+    {
+     "round": 3,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.912919,
+     "cpu_s": 0.90547,
+     "peak_mib": 449.16,
+     "load": [
+      1.8364,
+      1.8364
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "f81eadc946f2b1f34965cdfcc16e533dfd40cecab6a8b5826a1b6e60a2f162df",
+     "bytes": 1584149
+    },
+    {
+     "round": 3,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.579032,
+     "cpu_s": 0.57311,
+     "peak_mib": 356.81,
+     "load": [
+      1.8364,
+      1.8364
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "e009b6cfb5c2ec7a61548dd9f5a109d7409e55e7a302c6e8d62504f6ac07626d",
+     "bytes": 514291
+    },
+    {
+     "round": 3,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.570189,
+     "cpu_s": 0.56375,
+     "peak_mib": 356.3,
+     "load": [
+      1.8364,
+      1.769
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "cb7c56822f361fe65175bb7eca26b1cf35ec1c478df8eb5be948d831882df5f3",
+     "bytes": 514285
+    },
+    {
+     "round": 3,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.570769,
+     "cpu_s": 0.56499,
+     "peak_mib": 356.27,
+     "load": [
+      1.769,
+      1.769
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6c3af85f9a60f0300c23b999f6d76fe211e3c293ead44dc62ad7a441f9fcf7bb",
+     "bytes": 514241
+    },
+    {
+     "round": 3,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.565618,
+     "cpu_s": 0.55888,
+     "peak_mib": 356.75,
+     "load": [
+      1.769,
+      1.769
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "783a3027b2840dd1af97b17a5b79b984e57c21f20effc1c69b8f6fe0170b4276",
+     "bytes": 514221
+    },
+    {
+     "round": 3,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.545845,
+     "cpu_s": 0.54255,
+     "peak_mib": 356.67,
+     "load": [
+      1.769,
+      1.769
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "7428f5930f1c47fb04373f854b1d9710938cc0612c9a20896bc4468742d5aa9c",
+     "bytes": 514079
+    },
+    {
+     "round": 3,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.921237,
+     "cpu_s": 0.91083,
+     "peak_mib": 446.77,
+     "load": [
+      1.769,
+      1.769
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "e009b6cfb5c2ec7a61548dd9f5a109d7409e55e7a302c6e8d62504f6ac07626d",
+     "bytes": 514291
+    },
+    {
+     "round": 3,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.903467,
+     "cpu_s": 0.89631,
+     "peak_mib": 447.22,
+     "load": [
+      1.769,
+      1.769
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "cb7c56822f361fe65175bb7eca26b1cf35ec1c478df8eb5be948d831882df5f3",
+     "bytes": 514285
+    },
+    {
+     "round": 3,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.904212,
+     "cpu_s": 0.89702,
+     "peak_mib": 447.17,
+     "load": [
+      1.769,
+      1.769
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6c3af85f9a60f0300c23b999f6d76fe211e3c293ead44dc62ad7a441f9fcf7bb",
+     "bytes": 514241
+    },
+    {
+     "round": 3,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.899868,
+     "cpu_s": 0.89664,
+     "peak_mib": 447.16,
+     "load": [
+      1.769,
+      1.707
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "783a3027b2840dd1af97b17a5b79b984e57c21f20effc1c69b8f6fe0170b4276",
+     "bytes": 514221
+    },
+    {
+     "round": 3,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.883182,
+     "cpu_s": 0.87903,
+     "peak_mib": 446.69,
+     "load": [
+      1.707,
+      1.707
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "7428f5930f1c47fb04373f854b1d9710938cc0612c9a20896bc4468742d5aa9c",
+     "bytes": 514079
+    },
+    {
+     "round": 3,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.576948,
+     "cpu_s": 0.57032,
+     "peak_mib": 357.14,
+     "load": [
+      1.707,
+      1.707
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "05aa1ace22c0b747d3b11dfc83cfca54fbb14549322eeea7db10c19cc7d3a966",
+     "bytes": 414639
+    },
+    {
+     "round": 3,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.567375,
+     "cpu_s": 0.56129,
+     "peak_mib": 357.12,
+     "load": [
+      1.707,
+      1.707
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "ecedd828a2e1c96bf852e8183281f7ee3c553f9c209f815f2d964bd4d34a81b3",
+     "bytes": 414639
+    },
+    {
+     "round": 3,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.564549,
+     "cpu_s": 0.55837,
+     "peak_mib": 357.12,
+     "load": [
+      1.707,
+      1.707
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "02a5ae585a2b02803f49bd1db72c9af2c362cdfed3d2fa00fa0eac5d5236d225",
+     "bytes": 414623
+    },
+    {
+     "round": 3,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.557958,
+     "cpu_s": 0.5519,
+     "peak_mib": 357.08,
+     "load": [
+      1.707,
+      1.707
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "1b45a2c764fc6befae407d6038ecf01f48d99eb9b3f1d27321a1c816d7735e8b",
+     "bytes": 414608
+    },
+    {
+     "round": 3,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.535644,
+     "cpu_s": 0.52951,
+     "peak_mib": 356.98,
+     "load": [
+      1.707,
+      1.707
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "4e1393a015d9ecfdfad2c3ce25340a0bfc432ab5a4c0c810c34aacc629eba799",
+     "bytes": 414528
+    },
+    {
+     "round": 3,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.915212,
+     "cpu_s": 0.90807,
+     "peak_mib": 470.86,
+     "load": [
+      1.707,
+      1.6504
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "05aa1ace22c0b747d3b11dfc83cfca54fbb14549322eeea7db10c19cc7d3a966",
+     "bytes": 414639
+    },
+    {
+     "round": 3,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.90288,
+     "cpu_s": 0.89561,
+     "peak_mib": 446.83,
+     "load": [
+      1.6504,
+      1.6504
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "ecedd828a2e1c96bf852e8183281f7ee3c553f9c209f815f2d964bd4d34a81b3",
+     "bytes": 414639
+    },
+    {
+     "round": 3,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.897775,
+     "cpu_s": 0.8904,
+     "peak_mib": 446.86,
+     "load": [
+      1.6504,
+      1.6504
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "02a5ae585a2b02803f49bd1db72c9af2c362cdfed3d2fa00fa0eac5d5236d225",
+     "bytes": 414623
+    },
+    {
+     "round": 3,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.898648,
+     "cpu_s": 0.8911,
+     "peak_mib": 470.83,
+     "load": [
+      1.6504,
+      1.6504
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "1b45a2c764fc6befae407d6038ecf01f48d99eb9b3f1d27321a1c816d7735e8b",
+     "bytes": 414608
+    },
+    {
+     "round": 3,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.882004,
+     "cpu_s": 0.87405,
+     "peak_mib": 470.78,
+     "load": [
+      1.6504,
+      1.6504
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "4e1393a015d9ecfdfad2c3ce25340a0bfc432ab5a4c0c810c34aacc629eba799",
+     "bytes": 414528
+    },
+    {
+     "round": 3,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.58625,
+     "cpu_s": 0.58295,
+     "peak_mib": 358.12,
+     "load": [
+      1.6504,
+      1.6504
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "23a54980ff6c00bd4642620a1de40e50ecef0d10bcb523d1ab778812283dd5d0",
+     "bytes": 781136
+    },
+    {
+     "round": 3,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.575913,
+     "cpu_s": 0.56964,
+     "peak_mib": 350.02,
+     "load": [
+      1.6504,
+      1.6504
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "be5647379ad749280b6311cf397279773efc0fc449cf46ac539f28295cbe78c9",
+     "bytes": 781134
+    },
+    {
+     "round": 3,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.570477,
+     "cpu_s": 0.56699,
+     "peak_mib": 358.02,
+     "load": [
+      1.6504,
+      1.8384
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "1f5f3cf211be564a3338270d15dbefd6841485798d65487422912444987d56ea",
+     "bytes": 781092
+    },
+    {
+     "round": 3,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.56436,
+     "cpu_s": 0.55822,
+     "peak_mib": 356.81,
+     "load": [
+      1.8384,
+      1.8384
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "f46e922ee8819e26edf5d5260352c163c11c742b24e0719b189dec1f9e691934",
+     "bytes": 781055
+    },
+    {
+     "round": 3,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.551807,
+     "cpu_s": 0.54568,
+     "peak_mib": 349.95,
+     "load": [
+      1.8384,
+      1.8384
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "0566229170594295199675867c09d11e2d6c9a63ca635680f08677126d5c12da",
+     "bytes": 780907
+    },
+    {
+     "round": 3,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.926122,
+     "cpu_s": 0.91866,
+     "peak_mib": 471.38,
+     "load": [
+      1.8384,
+      1.8384
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "23a54980ff6c00bd4642620a1de40e50ecef0d10bcb523d1ab778812283dd5d0",
+     "bytes": 781136
+    },
+    {
+     "round": 3,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.913434,
+     "cpu_s": 0.90592,
+     "peak_mib": 471.47,
+     "load": [
+      1.8384,
+      1.8384
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "be5647379ad749280b6311cf397279773efc0fc449cf46ac539f28295cbe78c9",
+     "bytes": 781134
+    },
+    {
+     "round": 3,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.905709,
+     "cpu_s": 0.90052,
+     "peak_mib": 471.34,
+     "load": [
+      1.8384,
+      1.8384
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "1f5f3cf211be564a3338270d15dbefd6841485798d65487422912444987d56ea",
+     "bytes": 781092
+    },
+    {
+     "round": 3,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.906093,
+     "cpu_s": 0.89863,
+     "peak_mib": 471.45,
+     "load": [
+      1.8384,
+      1.8511
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "f46e922ee8819e26edf5d5260352c163c11c742b24e0719b189dec1f9e691934",
+     "bytes": 781055
+    },
+    {
+     "round": 3,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.895285,
+     "cpu_s": 0.88776,
+     "peak_mib": 471.3,
+     "load": [
+      1.8511,
+      1.8511
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "0566229170594295199675867c09d11e2d6c9a63ca635680f08677126d5c12da",
+     "bytes": 780907
+    },
+    {
+     "round": 3,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.573255,
+     "cpu_s": 0.56747,
+     "peak_mib": 356.62,
+     "load": [
+      1.8511,
+      1.8511
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "b7a462c74ccf75ef4ad4298ee345168398954c3d52735e16900ebc5123a6d392",
+     "bytes": 62345
+    },
+    {
+     "round": 3,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.5663,
+     "cpu_s": 0.56008,
+     "peak_mib": 356.64,
+     "load": [
+      1.8511,
+      1.8511
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "f4b97d699e772822a029e9ac6c736869db5f7dd6a1d4c6daf457744e4cce4c9e",
+     "bytes": 62345
+    },
+    {
+     "round": 3,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.557416,
+     "cpu_s": 0.55146,
+     "peak_mib": 356.66,
+     "load": [
+      1.8511,
+      1.8511
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6af32d6ebdcb92c722e925a16e5f73fc20a162f3517d37a6a53e1d791fbbb1aa",
+     "bytes": 62345
+    },
+    {
+     "round": 3,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.555959,
+     "cpu_s": 0.55004,
+     "peak_mib": 356.73,
+     "load": [
+      1.8511,
+      1.8511
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "114dcc905a6ff16fbbe9f14baae144a5de53df683da30bede063151ac1207da0",
+     "bytes": 62339
+    },
+    {
+     "round": 3,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.541266,
+     "cpu_s": 0.53525,
+     "peak_mib": 356.53,
+     "load": [
+      1.8511,
+      1.8511
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "359c670cb237707e5030ea160484de771e681383f0153d39f31e4aabe7c3bb1c",
+     "bytes": 62281
+    },
+    {
+     "round": 3,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.915081,
+     "cpu_s": 0.90788,
+     "peak_mib": 447.61,
+     "load": [
+      1.8511,
+      1.8511
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "b7a462c74ccf75ef4ad4298ee345168398954c3d52735e16900ebc5123a6d392",
+     "bytes": 62345
+    },
+    {
+     "round": 3,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.899158,
+     "cpu_s": 0.89202,
+     "peak_mib": 447.61,
+     "load": [
+      1.8511,
+      1.7827
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "f4b97d699e772822a029e9ac6c736869db5f7dd6a1d4c6daf457744e4cce4c9e",
+     "bytes": 62345
+    },
+    {
+     "round": 3,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.893428,
+     "cpu_s": 0.88647,
+     "peak_mib": 447.58,
+     "load": [
+      1.7827,
+      1.7827
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6af32d6ebdcb92c722e925a16e5f73fc20a162f3517d37a6a53e1d791fbbb1aa",
+     "bytes": 62345
+    },
+    {
+     "round": 3,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.906299,
+     "cpu_s": 0.90293,
+     "peak_mib": 447.55,
+     "load": [
+      1.7827,
+      1.7827
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "114dcc905a6ff16fbbe9f14baae144a5de53df683da30bede063151ac1207da0",
+     "bytes": 62339
+    },
+    {
+     "round": 3,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.872045,
+     "cpu_s": 0.86494,
+     "peak_mib": 447.53,
+     "load": [
+      1.7827,
+      1.7827
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "359c670cb237707e5030ea160484de771e681383f0153d39f31e4aabe7c3bb1c",
+     "bytes": 62281
+    },
+    {
+     "round": 3,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.338488,
+     "cpu_s": 0.33291,
+     "peak_mib": 292.39,
+     "load": [
+      1.7827,
+      1.7827
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94"
+    },
+    {
+     "round": 3,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.326638,
+     "cpu_s": 0.32134,
+     "peak_mib": 292.41,
+     "load": [
+      1.7827,
+      1.7827
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff"
+    },
+    {
+     "round": 3,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.319803,
+     "cpu_s": 0.31476,
+     "peak_mib": 272.77,
+     "load": [
+      1.7827,
+      1.7827
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e"
+    },
+    {
+     "round": 3,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.319925,
+     "cpu_s": 0.31449,
+     "peak_mib": 292.27,
+     "load": [
+      1.7827,
+      1.7827
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d"
+    },
+    {
+     "round": 3,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.34534,
+     "cpu_s": 0.33989,
+     "peak_mib": 272.52,
+     "load": [
+      1.7827,
+      1.7827
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8"
+    },
+    {
+     "round": 3,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.670966,
+     "cpu_s": 0.66468,
+     "peak_mib": 332.64,
+     "load": [
+      1.7827,
+      1.7197
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94"
+    },
+    {
+     "round": 3,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.65999,
+     "cpu_s": 0.65371,
+     "peak_mib": 332.66,
+     "load": [
+      1.7197,
+      1.7197
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff"
+    },
+    {
+     "round": 3,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.656235,
+     "cpu_s": 0.65011,
+     "peak_mib": 332.48,
+     "load": [
+      1.7197,
+      1.7197
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e"
+    },
+    {
+     "round": 3,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.651125,
+     "cpu_s": 0.64495,
+     "peak_mib": 332.62,
+     "load": [
+      1.7197,
+      1.7197
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d"
+    },
+    {
+     "round": 3,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.637988,
+     "cpu_s": 0.63187,
+     "peak_mib": 332.52,
+     "load": [
+      1.7197,
+      1.7197
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8"
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "accepted": true,
+   "peak": 2.1919,
+   "samples": [
+    {
+     "round": 4,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.633321,
+     "cpu_s": 0.62722,
+     "peak_mib": 332.52,
+     "load": [
+      1.7197,
+      1.7197
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8"
+    },
+    {
+     "round": 4,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.654174,
+     "cpu_s": 0.64809,
+     "peak_mib": 332.62,
+     "load": [
+      1.7197,
+      1.7197
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d"
+    },
+    {
+     "round": 4,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.654399,
+     "cpu_s": 0.64823,
+     "peak_mib": 332.55,
+     "load": [
+      1.7197,
+      1.6616
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e"
+    },
+    {
+     "round": 4,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.660493,
+     "cpu_s": 0.65455,
+     "peak_mib": 332.61,
+     "load": [
+      1.6616,
+      1.6616
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff"
+    },
+    {
+     "round": 4,
+     "mode": "off",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.671486,
+     "cpu_s": 0.66542,
+     "peak_mib": 332.64,
+     "load": [
+      1.6616,
+      1.6616
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94"
+    },
+    {
+     "round": 4,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.344105,
+     "cpu_s": 0.33849,
+     "peak_mib": 292.14,
+     "load": [
+      1.6616,
+      1.6616
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8"
+    },
+    {
+     "round": 4,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.317971,
+     "cpu_s": 0.31261,
+     "peak_mib": 292.23,
+     "load": [
+      1.6616,
+      1.6616
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d"
+    },
+    {
+     "round": 4,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.321959,
+     "cpu_s": 0.31649,
+     "peak_mib": 292.3,
+     "load": [
+      1.6616,
+      1.6616
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e"
+    },
+    {
+     "round": 4,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.324578,
+     "cpu_s": 0.31912,
+     "peak_mib": 292.42,
+     "load": [
+      1.6616,
+      1.6616
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff"
+    },
+    {
+     "round": 4,
+     "mode": "off",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.335889,
+     "cpu_s": 0.33031,
+     "peak_mib": 292.27,
+     "load": [
+      1.6616,
+      1.6616
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94"
+    },
+    {
+     "round": 4,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.878455,
+     "cpu_s": 0.87121,
+     "peak_mib": 447.59,
+     "load": [
+      1.6616,
+      1.6616
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "359c670cb237707e5030ea160484de771e681383f0153d39f31e4aabe7c3bb1c",
+     "bytes": 62281
+    },
+    {
+     "round": 4,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.899496,
+     "cpu_s": 0.89187,
+     "peak_mib": 447.59,
+     "load": [
+      1.6616,
+      1.6616
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "114dcc905a6ff16fbbe9f14baae144a5de53df683da30bede063151ac1207da0",
+     "bytes": 62339
+    },
+    {
+     "round": 4,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.894816,
+     "cpu_s": 0.88714,
+     "peak_mib": 447.66,
+     "load": [
+      1.6616,
+      1.6084
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6af32d6ebdcb92c722e925a16e5f73fc20a162f3517d37a6a53e1d791fbbb1aa",
+     "bytes": 62345
+    },
+    {
+     "round": 4,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.900581,
+     "cpu_s": 0.89345,
+     "peak_mib": 447.66,
+     "load": [
+      1.6084,
+      1.6084
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "f4b97d699e772822a029e9ac6c736869db5f7dd6a1d4c6daf457744e4cce4c9e",
+     "bytes": 62345
+    },
+    {
+     "round": 4,
+     "mode": "functional",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.917654,
+     "cpu_s": 0.91029,
+     "peak_mib": 448.08,
+     "load": [
+      1.6084,
+      1.6084
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "b7a462c74ccf75ef4ad4298ee345168398954c3d52735e16900ebc5123a6d392",
+     "bytes": 62345
+    },
+    {
+     "round": 4,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.541446,
+     "cpu_s": 0.53536,
+     "peak_mib": 356.52,
+     "load": [
+      1.6084,
+      1.6084
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "359c670cb237707e5030ea160484de771e681383f0153d39f31e4aabe7c3bb1c",
+     "bytes": 62281
+    },
+    {
+     "round": 4,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.557483,
+     "cpu_s": 0.55141,
+     "peak_mib": 356.64,
+     "load": [
+      1.6084,
+      1.6084
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "114dcc905a6ff16fbbe9f14baae144a5de53df683da30bede063151ac1207da0",
+     "bytes": 62339
+    },
+    {
+     "round": 4,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.555853,
+     "cpu_s": 0.5497,
+     "peak_mib": 356.62,
+     "load": [
+      1.6084,
+      1.6084
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6af32d6ebdcb92c722e925a16e5f73fc20a162f3517d37a6a53e1d791fbbb1aa",
+     "bytes": 62345
+    },
+    {
+     "round": 4,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.564115,
+     "cpu_s": 0.55825,
+     "peak_mib": 356.67,
+     "load": [
+      1.6084,
+      1.6084
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "f4b97d699e772822a029e9ac6c736869db5f7dd6a1d4c6daf457744e4cce4c9e",
+     "bytes": 62345
+    },
+    {
+     "round": 4,
+     "mode": "functional",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.577352,
+     "cpu_s": 0.57117,
+     "peak_mib": 356.66,
+     "load": [
+      1.6084,
+      2.1201
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "b7a462c74ccf75ef4ad4298ee345168398954c3d52735e16900ebc5123a6d392",
+     "bytes": 62345
+    },
+    {
+     "round": 4,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.883195,
+     "cpu_s": 0.87576,
+     "peak_mib": 471.38,
+     "load": [
+      2.1201,
+      2.1201
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "0566229170594295199675867c09d11e2d6c9a63ca635680f08677126d5c12da",
+     "bytes": 780907
+    },
+    {
+     "round": 4,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.928089,
+     "cpu_s": 0.92063,
+     "peak_mib": 471.47,
+     "load": [
+      2.1201,
+      2.1201
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "f46e922ee8819e26edf5d5260352c163c11c742b24e0719b189dec1f9e691934",
+     "bytes": 781055
+    },
+    {
+     "round": 4,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.915283,
+     "cpu_s": 0.90761,
+     "peak_mib": 471.45,
+     "load": [
+      2.1201,
+      2.1201
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "1f5f3cf211be564a3338270d15dbefd6841485798d65487422912444987d56ea",
+     "bytes": 781092
+    },
+    {
+     "round": 4,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.911511,
+     "cpu_s": 0.90412,
+     "peak_mib": 471.5,
+     "load": [
+      2.1201,
+      2.1201
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "be5647379ad749280b6311cf397279773efc0fc449cf46ac539f28295cbe78c9",
+     "bytes": 781134
+    },
+    {
+     "round": 4,
+     "mode": "line",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.937155,
+     "cpu_s": 0.92975,
+     "peak_mib": 471.38,
+     "load": [
+      2.1201,
+      2.1201
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "23a54980ff6c00bd4642620a1de40e50ecef0d10bcb523d1ab778812283dd5d0",
+     "bytes": 781136
+    },
+    {
+     "round": 4,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.55538,
+     "cpu_s": 0.54927,
+     "peak_mib": 356.59,
+     "load": [
+      2.1201,
+      2.0303
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "0566229170594295199675867c09d11e2d6c9a63ca635680f08677126d5c12da",
+     "bytes": 780907
+    },
+    {
+     "round": 4,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.56218,
+     "cpu_s": 0.55979,
+     "peak_mib": 356.77,
+     "load": [
+      2.0303,
+      2.0303
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "f46e922ee8819e26edf5d5260352c163c11c742b24e0719b189dec1f9e691934",
+     "bytes": 781055
+    },
+    {
+     "round": 4,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.570649,
+     "cpu_s": 0.5646,
+     "peak_mib": 358.09,
+     "load": [
+      2.0303,
+      2.0303
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "1f5f3cf211be564a3338270d15dbefd6841485798d65487422912444987d56ea",
+     "bytes": 781092
+    },
+    {
+     "round": 4,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.572901,
+     "cpu_s": 0.56653,
+     "peak_mib": 358.09,
+     "load": [
+      2.0303,
+      2.0303
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "be5647379ad749280b6311cf397279773efc0fc449cf46ac539f28295cbe78c9",
+     "bytes": 781134
+    },
+    {
+     "round": 4,
+     "mode": "line",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.586106,
+     "cpu_s": 0.58281,
+     "peak_mib": 356.81,
+     "load": [
+      2.0303,
+      2.0303
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "23a54980ff6c00bd4642620a1de40e50ecef0d10bcb523d1ab778812283dd5d0",
+     "bytes": 781136
+    },
+    {
+     "round": 4,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.884971,
+     "cpu_s": 0.87777,
+     "peak_mib": 470.81,
+     "load": [
+      2.0303,
+      2.0303
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "4e1393a015d9ecfdfad2c3ce25340a0bfc432ab5a4c0c810c34aacc629eba799",
+     "bytes": 414528
+    },
+    {
+     "round": 4,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.891329,
+     "cpu_s": 0.8833,
+     "peak_mib": 446.78,
+     "load": [
+      2.0303,
+      2.0303
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "1b45a2c764fc6befae407d6038ecf01f48d99eb9b3f1d27321a1c816d7735e8b",
+     "bytes": 414608
+    },
+    {
+     "round": 4,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.896487,
+     "cpu_s": 0.89343,
+     "peak_mib": 446.84,
+     "load": [
+      2.0303,
+      1.9478
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "02a5ae585a2b02803f49bd1db72c9af2c362cdfed3d2fa00fa0eac5d5236d225",
+     "bytes": 414623
+    },
+    {
+     "round": 4,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.905829,
+     "cpu_s": 0.89828,
+     "peak_mib": 446.83,
+     "load": [
+      1.9478,
+      1.9478
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "ecedd828a2e1c96bf852e8183281f7ee3c553f9c209f815f2d964bd4d34a81b3",
+     "bytes": 414639
+    },
+    {
+     "round": 4,
+     "mode": "branch",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.918097,
+     "cpu_s": 0.91087,
+     "peak_mib": 446.78,
+     "load": [
+      1.9478,
+      1.9478
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "05aa1ace22c0b747d3b11dfc83cfca54fbb14549322eeea7db10c19cc7d3a966",
+     "bytes": 414639
+    },
+    {
+     "round": 4,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.548109,
+     "cpu_s": 0.54198,
+     "peak_mib": 356.98,
+     "load": [
+      1.9478,
+      1.9478
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "4e1393a015d9ecfdfad2c3ce25340a0bfc432ab5a4c0c810c34aacc629eba799",
+     "bytes": 414528
+    },
+    {
+     "round": 4,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.56587,
+     "cpu_s": 0.55976,
+     "peak_mib": 357.09,
+     "load": [
+      1.9478,
+      1.9478
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "1b45a2c764fc6befae407d6038ecf01f48d99eb9b3f1d27321a1c816d7735e8b",
+     "bytes": 414608
+    },
+    {
+     "round": 4,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.562554,
+     "cpu_s": 0.55646,
+     "peak_mib": 357.09,
+     "load": [
+      1.9478,
+      1.9478
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "02a5ae585a2b02803f49bd1db72c9af2c362cdfed3d2fa00fa0eac5d5236d225",
+     "bytes": 414623
+    },
+    {
+     "round": 4,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.571711,
+     "cpu_s": 0.56563,
+     "peak_mib": 357.06,
+     "load": [
+      1.9478,
+      1.9478
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "ecedd828a2e1c96bf852e8183281f7ee3c553f9c209f815f2d964bd4d34a81b3",
+     "bytes": 414639
+    },
+    {
+     "round": 4,
+     "mode": "branch",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.584752,
+     "cpu_s": 0.57856,
+     "peak_mib": 357.14,
+     "load": [
+      1.9478,
+      2.1919
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "05aa1ace22c0b747d3b11dfc83cfca54fbb14549322eeea7db10c19cc7d3a966",
+     "bytes": 414639
+    },
+    {
+     "round": 4,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.884923,
+     "cpu_s": 0.87768,
+     "peak_mib": 447.06,
+     "load": [
+      2.1919,
+      2.1919
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "7428f5930f1c47fb04373f854b1d9710938cc0612c9a20896bc4468742d5aa9c",
+     "bytes": 514079
+    },
+    {
+     "round": 4,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.903463,
+     "cpu_s": 0.89625,
+     "peak_mib": 447.17,
+     "load": [
+      2.1919,
+      2.1919
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "783a3027b2840dd1af97b17a5b79b984e57c21f20effc1c69b8f6fe0170b4276",
+     "bytes": 514221
+    },
+    {
+     "round": 4,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.907644,
+     "cpu_s": 0.90047,
+     "peak_mib": 447.16,
+     "load": [
+      2.1919,
+      2.1919
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6c3af85f9a60f0300c23b999f6d76fe211e3c293ead44dc62ad7a441f9fcf7bb",
+     "bytes": 514241
+    },
+    {
+     "round": 4,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.901716,
+     "cpu_s": 0.8946,
+     "peak_mib": 447.08,
+     "load": [
+      2.1919,
+      2.1919
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "cb7c56822f361fe65175bb7eca26b1cf35ec1c478df8eb5be948d831882df5f3",
+     "bytes": 514285
+    },
+    {
+     "round": 4,
+     "mode": "toggle",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.91577,
+     "cpu_s": 0.90892,
+     "peak_mib": 447.16,
+     "load": [
+      2.1919,
+      2.1919
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "e009b6cfb5c2ec7a61548dd9f5a109d7409e55e7a302c6e8d62504f6ac07626d",
+     "bytes": 514291
+    },
+    {
+     "round": 4,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.554185,
+     "cpu_s": 0.54869,
+     "peak_mib": 356.16,
+     "load": [
+      2.1919,
+      2.1763
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "7428f5930f1c47fb04373f854b1d9710938cc0612c9a20896bc4468742d5aa9c",
+     "bytes": 514079
+    },
+    {
+     "round": 4,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.564233,
+     "cpu_s": 0.56018,
+     "peak_mib": 356.27,
+     "load": [
+      2.1763,
+      2.1763
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "783a3027b2840dd1af97b17a5b79b984e57c21f20effc1c69b8f6fe0170b4276",
+     "bytes": 514221
+    },
+    {
+     "round": 4,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.570241,
+     "cpu_s": 0.56408,
+     "peak_mib": 356.75,
+     "load": [
+      2.1763,
+      2.1763
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "6c3af85f9a60f0300c23b999f6d76fe211e3c293ead44dc62ad7a441f9fcf7bb",
+     "bytes": 514241
+    },
+    {
+     "round": 4,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.567235,
+     "cpu_s": 0.56124,
+     "peak_mib": 356.81,
+     "load": [
+      2.1763,
+      2.1763
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "cb7c56822f361fe65175bb7eca26b1cf35ec1c478df8eb5be948d831882df5f3",
+     "bytes": 514285
+    },
+    {
+     "round": 4,
+     "mode": "toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.576835,
+     "cpu_s": 0.57076,
+     "peak_mib": 356.31,
+     "load": [
+      2.1763,
+      2.1763
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "e009b6cfb5c2ec7a61548dd9f5a109d7409e55e7a302c6e8d62504f6ac07626d",
+     "bytes": 514291
+    },
+    {
+     "round": 4,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiBaseTest",
+     "s": 0.910012,
+     "cpu_s": 0.90259,
+     "peak_mib": 449.09,
+     "load": [
+      2.1763,
+      2.1763
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "f81eadc946f2b1f34965cdfcc16e533dfd40cecab6a8b5826a1b6e60a2f162df",
+     "bytes": 1584149
+    },
+    {
+     "round": 4,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.912813,
+     "cpu_s": 0.9049,
+     "peak_mib": 449.23,
+     "load": [
+      2.1763,
+      2.1763
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "4856c5f0df4a6fd9babe21602700288b6d52a94299b3145e4279c41080510cab",
+     "bytes": 1584403
+    },
+    {
+     "round": 4,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.916238,
+     "cpu_s": 0.90884,
+     "peak_mib": 449.12,
+     "load": [
+      2.1763,
+      2.1621
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "dcc812778ba0af9e73309c7360b85ee3aa28320f6c64a20516c071e6a6189d15",
+     "bytes": 1584463
+    },
+    {
+     "round": 4,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.920741,
+     "cpu_s": 0.91318,
+     "peak_mib": 449.27,
+     "load": [
+      2.1621,
+      2.1621
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "0ebfcb78c5c3124215a60192c162a7df96fa4f44adddc5e9b28f2239e1ea4088",
+     "bytes": 1584565
+    },
+    {
+     "round": 4,
+     "mode": "line,branch,toggle",
+     "path": "source",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.93852,
+     "cpu_s": 0.93137,
+     "peak_mib": 449.22,
+     "load": [
+      2.1621,
+      2.1621
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "7e5388d5392c13678b951ff3d893d8886b5cbd44bb5667f577f3c4b964f9d6f1",
+     "bytes": 1584573
+    },
+    {
+     "round": 4,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiBaseTest",
+     "s": 0.566141,
+     "cpu_s": 0.56007,
+     "peak_mib": 351.03,
+     "load": [
+      2.1621,
+      2.1621
+     ],
+     "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+     "coverage": "f81eadc946f2b1f34965cdfcc16e533dfd40cecab6a8b5826a1b6e60a2f162df",
+     "bytes": 1584149
+    },
+    {
+     "round": 4,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd8BitsTest",
+     "s": 0.576999,
+     "cpu_s": 0.57082,
+     "peak_mib": 351.25,
+     "load": [
+      2.1621,
+      2.1621
+     ],
+     "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+     "coverage": "4856c5f0df4a6fd9babe21602700288b6d52a94299b3145e4279c41080510cab",
+     "bytes": 1584403
+    },
+    {
+     "round": 4,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd16BitsTest",
+     "s": 0.58005,
+     "cpu_s": 0.57397,
+     "peak_mib": 351.27,
+     "load": [
+      2.1621,
+      2.1621
+     ],
+     "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+     "coverage": "dcc812778ba0af9e73309c7360b85ee3aa28320f6c64a20516c071e6a6189d15",
+     "bytes": 1584463
+    },
+    {
+     "round": 4,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd32BitsTest",
+     "s": 0.585218,
+     "cpu_s": 0.57875,
+     "peak_mib": 351.2,
+     "load": [
+      2.1621,
+      2.1621
+     ],
+     "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+     "coverage": "0ebfcb78c5c3124215a60192c162a7df96fa4f44adddc5e9b28f2239e1ea4088",
+     "bytes": 1584565
+    },
+    {
+     "round": 4,
+     "mode": "line,branch,toggle",
+     "path": "saved",
+     "test": "SpiSimpleFd64BitsTest",
+     "s": 0.591056,
+     "cpu_s": 0.58716,
+     "peak_mib": 351.22,
+     "load": [
+      2.1621,
+      2.1621
+     ],
+     "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+     "coverage": "7e5388d5392c13678b951ff3d893d8886b5cbd44bb5667f577f3c4b964f9d6f1",
+     "bytes": 1584573
+    }
+   ]
+  }
+ ],
+ "warmup": [
+  {
+   "round": -1,
+   "mode": "line,branch,toggle",
+   "path": "saved",
+   "test": "SpiSimpleFd64BitsTest",
+   "s": 0.608443,
+   "cpu_s": 0.6002,
+   "peak_mib": 351.3,
+   "load": [
+    2.0781,
+    2.0781
+   ],
+   "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+   "coverage": "7e5388d5392c13678b951ff3d893d8886b5cbd44bb5667f577f3c4b964f9d6f1",
+   "bytes": 1584573
+  },
+  {
+   "round": -1,
+   "mode": "line,branch,toggle",
+   "path": "saved",
+   "test": "SpiSimpleFd32BitsTest",
+   "s": 0.59233,
+   "cpu_s": 0.58607,
+   "peak_mib": 350.59,
+   "load": [
+    2.0781,
+    2.0781
+   ],
+   "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+   "coverage": "0ebfcb78c5c3124215a60192c162a7df96fa4f44adddc5e9b28f2239e1ea4088",
+   "bytes": 1584565
+  },
+  {
+   "round": -1,
+   "mode": "line,branch,toggle",
+   "path": "saved",
+   "test": "SpiSimpleFd16BitsTest",
+   "s": 0.615169,
+   "cpu_s": 0.60168,
+   "peak_mib": 351.27,
+   "load": [
+    2.0781,
+    2.2319
+   ],
+   "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+   "coverage": "dcc812778ba0af9e73309c7360b85ee3aa28320f6c64a20516c071e6a6189d15",
+   "bytes": 1584463
+  },
+  {
+   "round": -1,
+   "mode": "line,branch,toggle",
+   "path": "saved",
+   "test": "SpiSimpleFd8BitsTest",
+   "s": 0.608645,
+   "cpu_s": 0.59481,
+   "peak_mib": 351.28,
+   "load": [
+    2.2319,
+    2.2319
+   ],
+   "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+   "coverage": "4856c5f0df4a6fd9babe21602700288b6d52a94299b3145e4279c41080510cab",
+   "bytes": 1584403
+  },
+  {
+   "round": -1,
+   "mode": "line,branch,toggle",
+   "path": "saved",
+   "test": "SpiBaseTest",
+   "s": 0.593352,
+   "cpu_s": 0.56823,
+   "peak_mib": 351.02,
+   "load": [
+    2.2319,
+    2.2319
+   ],
+   "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+   "coverage": "f81eadc946f2b1f34965cdfcc16e533dfd40cecab6a8b5826a1b6e60a2f162df",
+   "bytes": 1584149
+  },
+  {
+   "round": -1,
+   "mode": "line,branch,toggle",
+   "path": "source",
+   "test": "SpiSimpleFd64BitsTest",
+   "s": 0.941469,
+   "cpu_s": 0.93044,
+   "peak_mib": 449.12,
+   "load": [
+    2.2319,
+    2.2319
+   ],
+   "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+   "coverage": "7e5388d5392c13678b951ff3d893d8886b5cbd44bb5667f577f3c4b964f9d6f1",
+   "bytes": 1584573
+  },
+  {
+   "round": -1,
+   "mode": "line,branch,toggle",
+   "path": "source",
+   "test": "SpiSimpleFd32BitsTest",
+   "s": 0.953912,
+   "cpu_s": 0.94289,
+   "peak_mib": 449.17,
+   "load": [
+    2.2319,
+    2.2319
+   ],
+   "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+   "coverage": "0ebfcb78c5c3124215a60192c162a7df96fa4f44adddc5e9b28f2239e1ea4088",
+   "bytes": 1584565
+  },
+  {
+   "round": -1,
+   "mode": "line,branch,toggle",
+   "path": "source",
+   "test": "SpiSimpleFd16BitsTest",
+   "s": 0.94022,
+   "cpu_s": 0.9268,
+   "peak_mib": 449.25,
+   "load": [
+    2.2319,
+    2.2319
+   ],
+   "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+   "coverage": "dcc812778ba0af9e73309c7360b85ee3aa28320f6c64a20516c071e6a6189d15",
+   "bytes": 1584463
+  },
+  {
+   "round": -1,
+   "mode": "line,branch,toggle",
+   "path": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "s": 0.967758,
+   "cpu_s": 0.95361,
+   "peak_mib": 449.19,
+   "load": [
+    2.2319,
+    2.373
+   ],
+   "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+   "coverage": "4856c5f0df4a6fd9babe21602700288b6d52a94299b3145e4279c41080510cab",
+   "bytes": 1584403
+  },
+  {
+   "round": -1,
+   "mode": "line,branch,toggle",
+   "path": "source",
+   "test": "SpiBaseTest",
+   "s": 0.912681,
+   "cpu_s": 0.90257,
+   "peak_mib": 449.09,
+   "load": [
+    2.373,
+    2.373
+   ],
+   "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+   "coverage": "f81eadc946f2b1f34965cdfcc16e533dfd40cecab6a8b5826a1b6e60a2f162df",
+   "bytes": 1584149
+  },
+  {
+   "round": -1,
+   "mode": "toggle",
+   "path": "saved",
+   "test": "SpiSimpleFd64BitsTest",
+   "s": 0.589239,
+   "cpu_s": 0.58051,
+   "peak_mib": 356.78,
+   "load": [
+    2.373,
+    2.373
+   ],
+   "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+   "coverage": "e009b6cfb5c2ec7a61548dd9f5a109d7409e55e7a302c6e8d62504f6ac07626d",
+   "bytes": 514291
+  },
+  {
+   "round": -1,
+   "mode": "toggle",
+   "path": "saved",
+   "test": "SpiSimpleFd32BitsTest",
+   "s": 0.581319,
+   "cpu_s": 0.57124,
+   "peak_mib": 356.77,
+   "load": [
+    2.373,
+    2.373
+   ],
+   "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+   "coverage": "cb7c56822f361fe65175bb7eca26b1cf35ec1c478df8eb5be948d831882df5f3",
+   "bytes": 514285
+  },
+  {
+   "round": -1,
+   "mode": "toggle",
+   "path": "saved",
+   "test": "SpiSimpleFd16BitsTest",
+   "s": 0.583733,
+   "cpu_s": 0.57374,
+   "peak_mib": 356.31,
+   "load": [
+    2.373,
+    2.373
+   ],
+   "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+   "coverage": "6c3af85f9a60f0300c23b999f6d76fe211e3c293ead44dc62ad7a441f9fcf7bb",
+   "bytes": 514241
+  },
+  {
+   "round": -1,
+   "mode": "toggle",
+   "path": "saved",
+   "test": "SpiSimpleFd8BitsTest",
+   "s": 0.571072,
+   "cpu_s": 0.56019,
+   "peak_mib": 356.73,
+   "load": [
+    2.373,
+    2.373
+   ],
+   "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+   "coverage": "783a3027b2840dd1af97b17a5b79b984e57c21f20effc1c69b8f6fe0170b4276",
+   "bytes": 514221
+  },
+  {
+   "round": -1,
+   "mode": "toggle",
+   "path": "saved",
+   "test": "SpiBaseTest",
+   "s": 0.555806,
+   "cpu_s": 0.55055,
+   "peak_mib": 356.67,
+   "load": [
+    2.373,
+    2.373
+   ],
+   "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+   "coverage": "7428f5930f1c47fb04373f854b1d9710938cc0612c9a20896bc4468742d5aa9c",
+   "bytes": 514079
+  },
+  {
+   "round": -1,
+   "mode": "toggle",
+   "path": "source",
+   "test": "SpiSimpleFd64BitsTest",
+   "s": 0.936072,
+   "cpu_s": 0.92489,
+   "peak_mib": 447.16,
+   "load": [
+    2.373,
+    2.2627
+   ],
+   "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+   "coverage": "e009b6cfb5c2ec7a61548dd9f5a109d7409e55e7a302c6e8d62504f6ac07626d",
+   "bytes": 514291
+  },
+  {
+   "round": -1,
+   "mode": "toggle",
+   "path": "source",
+   "test": "SpiSimpleFd32BitsTest",
+   "s": 0.924616,
+   "cpu_s": 0.91253,
+   "peak_mib": 446.83,
+   "load": [
+    2.2627,
+    2.2627
+   ],
+   "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+   "coverage": "cb7c56822f361fe65175bb7eca26b1cf35ec1c478df8eb5be948d831882df5f3",
+   "bytes": 514285
+  },
+  {
+   "round": -1,
+   "mode": "toggle",
+   "path": "source",
+   "test": "SpiSimpleFd16BitsTest",
+   "s": 0.907597,
+   "cpu_s": 0.89749,
+   "peak_mib": 447.12,
+   "load": [
+    2.2627,
+    2.2627
+   ],
+   "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+   "coverage": "6c3af85f9a60f0300c23b999f6d76fe211e3c293ead44dc62ad7a441f9fcf7bb",
+   "bytes": 514241
+  },
+  {
+   "round": -1,
+   "mode": "toggle",
+   "path": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "s": 0.900874,
+   "cpu_s": 0.88864,
+   "peak_mib": 447.22,
+   "load": [
+    2.2627,
+    2.2627
+   ],
+   "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+   "coverage": "783a3027b2840dd1af97b17a5b79b984e57c21f20effc1c69b8f6fe0170b4276",
+   "bytes": 514221
+  },
+  {
+   "round": -1,
+   "mode": "toggle",
+   "path": "source",
+   "test": "SpiBaseTest",
+   "s": 0.886713,
+   "cpu_s": 0.87922,
+   "peak_mib": 447.09,
+   "load": [
+    2.2627,
+    2.2627
+   ],
+   "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+   "coverage": "7428f5930f1c47fb04373f854b1d9710938cc0612c9a20896bc4468742d5aa9c",
+   "bytes": 514079
+  },
+  {
+   "round": -1,
+   "mode": "branch",
+   "path": "saved",
+   "test": "SpiSimpleFd64BitsTest",
+   "s": 0.593093,
+   "cpu_s": 0.58095,
+   "peak_mib": 357.08,
+   "load": [
+    2.2627,
+    2.2627
+   ],
+   "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+   "coverage": "05aa1ace22c0b747d3b11dfc83cfca54fbb14549322eeea7db10c19cc7d3a966",
+   "bytes": 414639
+  },
+  {
+   "round": -1,
+   "mode": "branch",
+   "path": "saved",
+   "test": "SpiSimpleFd32BitsTest",
+   "s": 0.567542,
+   "cpu_s": 0.55769,
+   "peak_mib": 357.11,
+   "load": [
+    2.2627,
+    2.1611
+   ],
+   "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+   "coverage": "ecedd828a2e1c96bf852e8183281f7ee3c553f9c209f815f2d964bd4d34a81b3",
+   "bytes": 414639
+  },
+  {
+   "round": -1,
+   "mode": "branch",
+   "path": "saved",
+   "test": "SpiSimpleFd16BitsTest",
+   "s": 0.572512,
+   "cpu_s": 0.56403,
+   "peak_mib": 357.16,
+   "load": [
+    2.1611,
+    2.1611
+   ],
+   "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+   "coverage": "02a5ae585a2b02803f49bd1db72c9af2c362cdfed3d2fa00fa0eac5d5236d225",
+   "bytes": 414623
+  },
+  {
+   "round": -1,
+   "mode": "branch",
+   "path": "saved",
+   "test": "SpiSimpleFd8BitsTest",
+   "s": 0.568043,
+   "cpu_s": 0.55912,
+   "peak_mib": 357.11,
+   "load": [
+    2.1611,
+    2.1611
+   ],
+   "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+   "coverage": "1b45a2c764fc6befae407d6038ecf01f48d99eb9b3f1d27321a1c816d7735e8b",
+   "bytes": 414608
+  },
+  {
+   "round": -1,
+   "mode": "branch",
+   "path": "saved",
+   "test": "SpiBaseTest",
+   "s": 0.551506,
+   "cpu_s": 0.54273,
+   "peak_mib": 356.97,
+   "load": [
+    2.1611,
+    2.1611
+   ],
+   "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+   "coverage": "4e1393a015d9ecfdfad2c3ce25340a0bfc432ab5a4c0c810c34aacc629eba799",
+   "bytes": 414528
+  },
+  {
+   "round": -1,
+   "mode": "branch",
+   "path": "source",
+   "test": "SpiSimpleFd64BitsTest",
+   "s": 0.929181,
+   "cpu_s": 0.9167,
+   "peak_mib": 470.81,
+   "load": [
+    2.1611,
+    2.1611
+   ],
+   "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+   "coverage": "05aa1ace22c0b747d3b11dfc83cfca54fbb14549322eeea7db10c19cc7d3a966",
+   "bytes": 414639
+  },
+  {
+   "round": -1,
+   "mode": "branch",
+   "path": "source",
+   "test": "SpiSimpleFd32BitsTest",
+   "s": 0.910319,
+   "cpu_s": 0.89246,
+   "peak_mib": 446.84,
+   "load": [
+    2.1611,
+    2.1611
+   ],
+   "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+   "coverage": "ecedd828a2e1c96bf852e8183281f7ee3c553f9c209f815f2d964bd4d34a81b3",
+   "bytes": 414639
+  },
+  {
+   "round": -1,
+   "mode": "branch",
+   "path": "source",
+   "test": "SpiSimpleFd16BitsTest",
+   "s": 0.899032,
+   "cpu_s": 0.88576,
+   "peak_mib": 446.73,
+   "load": [
+    2.1611,
+    2.1611
+   ],
+   "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+   "coverage": "02a5ae585a2b02803f49bd1db72c9af2c362cdfed3d2fa00fa0eac5d5236d225",
+   "bytes": 414623
+  },
+  {
+   "round": -1,
+   "mode": "branch",
+   "path": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "s": 0.900933,
+   "cpu_s": 0.89358,
+   "peak_mib": 446.8,
+   "load": [
+    2.1611,
+    2.4683
+   ],
+   "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+   "coverage": "1b45a2c764fc6befae407d6038ecf01f48d99eb9b3f1d27321a1c816d7735e8b",
+   "bytes": 414608
+  },
+  {
+   "round": -1,
+   "mode": "branch",
+   "path": "source",
+   "test": "SpiBaseTest",
+   "s": 0.887669,
+   "cpu_s": 0.88004,
+   "peak_mib": 446.73,
+   "load": [
+    2.4683,
+    2.4683
+   ],
+   "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+   "coverage": "4e1393a015d9ecfdfad2c3ce25340a0bfc432ab5a4c0c810c34aacc629eba799",
+   "bytes": 414528
+  },
+  {
+   "round": -1,
+   "mode": "line",
+   "path": "saved",
+   "test": "SpiSimpleFd64BitsTest",
+   "s": 0.583478,
+   "cpu_s": 0.57707,
+   "peak_mib": 356.81,
+   "load": [
+    2.4683,
+    2.4683
+   ],
+   "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+   "coverage": "23a54980ff6c00bd4642620a1de40e50ecef0d10bcb523d1ab778812283dd5d0",
+   "bytes": 781136
+  },
+  {
+   "round": -1,
+   "mode": "line",
+   "path": "saved",
+   "test": "SpiSimpleFd32BitsTest",
+   "s": 0.573424,
+   "cpu_s": 0.56453,
+   "peak_mib": 356.81,
+   "load": [
+    2.4683,
+    2.4683
+   ],
+   "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+   "coverage": "be5647379ad749280b6311cf397279773efc0fc449cf46ac539f28295cbe78c9",
+   "bytes": 781134
+  },
+  {
+   "round": -1,
+   "mode": "line",
+   "path": "saved",
+   "test": "SpiSimpleFd16BitsTest",
+   "s": 0.571629,
+   "cpu_s": 0.56338,
+   "peak_mib": 356.72,
+   "load": [
+    2.4683,
+    2.4683
+   ],
+   "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+   "coverage": "1f5f3cf211be564a3338270d15dbefd6841485798d65487422912444987d56ea",
+   "bytes": 781092
+  },
+  {
+   "round": -1,
+   "mode": "line",
+   "path": "saved",
+   "test": "SpiSimpleFd8BitsTest",
+   "s": 0.573648,
+   "cpu_s": 0.56755,
+   "peak_mib": 356.8,
+   "load": [
+    2.4683,
+    2.4683
+   ],
+   "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+   "coverage": "f46e922ee8819e26edf5d5260352c163c11c742b24e0719b189dec1f9e691934",
+   "bytes": 781055
+  },
+  {
+   "round": -1,
+   "mode": "line",
+   "path": "saved",
+   "test": "SpiBaseTest",
+   "s": 0.547196,
+   "cpu_s": 0.54121,
+   "peak_mib": 356.61,
+   "load": [
+    2.4683,
+    2.4683
+   ],
+   "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+   "coverage": "0566229170594295199675867c09d11e2d6c9a63ca635680f08677126d5c12da",
+   "bytes": 780907
+  },
+  {
+   "round": -1,
+   "mode": "line",
+   "path": "source",
+   "test": "SpiSimpleFd64BitsTest",
+   "s": 0.922401,
+   "cpu_s": 0.91491,
+   "peak_mib": 471.5,
+   "load": [
+    2.4683,
+    2.6709
+   ],
+   "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+   "coverage": "23a54980ff6c00bd4642620a1de40e50ecef0d10bcb523d1ab778812283dd5d0",
+   "bytes": 781136
+  },
+  {
+   "round": -1,
+   "mode": "line",
+   "path": "source",
+   "test": "SpiSimpleFd32BitsTest",
+   "s": 0.906392,
+   "cpu_s": 0.89875,
+   "peak_mib": 471.52,
+   "load": [
+    2.6709,
+    2.6709
+   ],
+   "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+   "coverage": "be5647379ad749280b6311cf397279773efc0fc449cf46ac539f28295cbe78c9",
+   "bytes": 781134
+  },
+  {
+   "round": -1,
+   "mode": "line",
+   "path": "source",
+   "test": "SpiSimpleFd16BitsTest",
+   "s": 0.912354,
+   "cpu_s": 0.90644,
+   "peak_mib": 471.52,
+   "load": [
+    2.6709,
+    2.6709
+   ],
+   "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+   "coverage": "1f5f3cf211be564a3338270d15dbefd6841485798d65487422912444987d56ea",
+   "bytes": 781092
+  },
+  {
+   "round": -1,
+   "mode": "line",
+   "path": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "s": 0.925252,
+   "cpu_s": 0.91521,
+   "peak_mib": 471.27,
+   "load": [
+    2.6709,
+    2.6709
+   ],
+   "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+   "coverage": "f46e922ee8819e26edf5d5260352c163c11c742b24e0719b189dec1f9e691934",
+   "bytes": 781055
+  },
+  {
+   "round": -1,
+   "mode": "line",
+   "path": "source",
+   "test": "SpiBaseTest",
+   "s": 0.883488,
+   "cpu_s": 0.87341,
+   "peak_mib": 471.31,
+   "load": [
+    2.6709,
+    2.6709
+   ],
+   "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+   "coverage": "0566229170594295199675867c09d11e2d6c9a63ca635680f08677126d5c12da",
+   "bytes": 780907
+  },
+  {
+   "round": -1,
+   "mode": "functional",
+   "path": "saved",
+   "test": "SpiSimpleFd64BitsTest",
+   "s": 0.56929,
+   "cpu_s": 0.56325,
+   "peak_mib": 356.69,
+   "load": [
+    2.6709,
+    2.6709
+   ],
+   "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+   "coverage": "b7a462c74ccf75ef4ad4298ee345168398954c3d52735e16900ebc5123a6d392",
+   "bytes": 62345
+  },
+  {
+   "round": -1,
+   "mode": "functional",
+   "path": "saved",
+   "test": "SpiSimpleFd32BitsTest",
+   "s": 0.566891,
+   "cpu_s": 0.56068,
+   "peak_mib": 349.22,
+   "load": [
+    2.6709,
+    2.6709
+   ],
+   "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+   "coverage": "f4b97d699e772822a029e9ac6c736869db5f7dd6a1d4c6daf457744e4cce4c9e",
+   "bytes": 62345
+  },
+  {
+   "round": -1,
+   "mode": "functional",
+   "path": "saved",
+   "test": "SpiSimpleFd16BitsTest",
+   "s": 0.558755,
+   "cpu_s": 0.55281,
+   "peak_mib": 356.64,
+   "load": [
+    2.6709,
+    2.6167
+   ],
+   "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+   "coverage": "6af32d6ebdcb92c722e925a16e5f73fc20a162f3517d37a6a53e1d791fbbb1aa",
+   "bytes": 62345
+  },
+  {
+   "round": -1,
+   "mode": "functional",
+   "path": "saved",
+   "test": "SpiSimpleFd8BitsTest",
+   "s": 0.559374,
+   "cpu_s": 0.55323,
+   "peak_mib": 356.64,
+   "load": [
+    2.6167,
+    2.6167
+   ],
+   "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+   "coverage": "114dcc905a6ff16fbbe9f14baae144a5de53df683da30bede063151ac1207da0",
+   "bytes": 62339
+  },
+  {
+   "round": -1,
+   "mode": "functional",
+   "path": "saved",
+   "test": "SpiBaseTest",
+   "s": 0.546222,
+   "cpu_s": 0.5402,
+   "peak_mib": 356.53,
+   "load": [
+    2.6167,
+    2.6167
+   ],
+   "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+   "coverage": "359c670cb237707e5030ea160484de771e681383f0153d39f31e4aabe7c3bb1c",
+   "bytes": 62281
+  },
+  {
+   "round": -1,
+   "mode": "functional",
+   "path": "source",
+   "test": "SpiSimpleFd64BitsTest",
+   "s": 0.906263,
+   "cpu_s": 0.89908,
+   "peak_mib": 447.66,
+   "load": [
+    2.6167,
+    2.6167
+   ],
+   "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94",
+   "coverage": "b7a462c74ccf75ef4ad4298ee345168398954c3d52735e16900ebc5123a6d392",
+   "bytes": 62345
+  },
+  {
+   "round": -1,
+   "mode": "functional",
+   "path": "source",
+   "test": "SpiSimpleFd32BitsTest",
+   "s": 0.905665,
+   "cpu_s": 0.89541,
+   "peak_mib": 447.56,
+   "load": [
+    2.6167,
+    2.6167
+   ],
+   "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff",
+   "coverage": "f4b97d699e772822a029e9ac6c736869db5f7dd6a1d4c6daf457744e4cce4c9e",
+   "bytes": 62345
+  },
+  {
+   "round": -1,
+   "mode": "functional",
+   "path": "source",
+   "test": "SpiSimpleFd16BitsTest",
+   "s": 0.904371,
+   "cpu_s": 0.89714,
+   "peak_mib": 447.56,
+   "load": [
+    2.6167,
+    2.6167
+   ],
+   "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e",
+   "coverage": "6af32d6ebdcb92c722e925a16e5f73fc20a162f3517d37a6a53e1d791fbbb1aa",
+   "bytes": 62345
+  },
+  {
+   "round": -1,
+   "mode": "functional",
+   "path": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "s": 0.926806,
+   "cpu_s": 0.91718,
+   "peak_mib": 447.64,
+   "load": [
+    2.6167,
+    2.5669
+   ],
+   "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d",
+   "coverage": "114dcc905a6ff16fbbe9f14baae144a5de53df683da30bede063151ac1207da0",
+   "bytes": 62339
+  },
+  {
+   "round": -1,
+   "mode": "functional",
+   "path": "source",
+   "test": "SpiBaseTest",
+   "s": 0.895138,
+   "cpu_s": 0.89137,
+   "peak_mib": 447.47,
+   "load": [
+    2.5669,
+    2.5669
+   ],
+   "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8",
+   "coverage": "359c670cb237707e5030ea160484de771e681383f0153d39f31e4aabe7c3bb1c",
+   "bytes": 62281
+  },
+  {
+   "round": -1,
+   "mode": "off",
+   "path": "saved",
+   "test": "SpiSimpleFd64BitsTest",
+   "s": 0.34489,
+   "cpu_s": 0.33715,
+   "peak_mib": 292.27,
+   "load": [
+    2.5669,
+    2.5669
+   ],
+   "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94"
+  },
+  {
+   "round": -1,
+   "mode": "off",
+   "path": "saved",
+   "test": "SpiSimpleFd32BitsTest",
+   "s": 0.326136,
+   "cpu_s": 0.32101,
+   "peak_mib": 292.41,
+   "load": [
+    2.5669,
+    2.5669
+   ],
+   "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff"
+  },
+  {
+   "round": -1,
+   "mode": "off",
+   "path": "saved",
+   "test": "SpiSimpleFd16BitsTest",
+   "s": 0.325764,
+   "cpu_s": 0.32053,
+   "peak_mib": 292.39,
+   "load": [
+    2.5669,
+    2.5669
+   ],
+   "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e"
+  },
+  {
+   "round": -1,
+   "mode": "off",
+   "path": "saved",
+   "test": "SpiSimpleFd8BitsTest",
+   "s": 0.320836,
+   "cpu_s": 0.31552,
+   "peak_mib": 292.23,
+   "load": [
+    2.5669,
+    2.5669
+   ],
+   "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d"
+  },
+  {
+   "round": -1,
+   "mode": "off",
+   "path": "saved",
+   "test": "SpiBaseTest",
+   "s": 0.347324,
+   "cpu_s": 0.34194,
+   "peak_mib": 292.17,
+   "load": [
+    2.5669,
+    2.5669
+   ],
+   "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8"
+  },
+  {
+   "round": -1,
+   "mode": "off",
+   "path": "source",
+   "test": "SpiSimpleFd64BitsTest",
+   "s": 0.681658,
+   "cpu_s": 0.67309,
+   "peak_mib": 332.59,
+   "load": [
+    2.5669,
+    2.5669
+   ],
+   "stdout": "1ebd12b3904c6a047afc118bff76aa944407433eafd3d60a948357443d31ba94"
+  },
+  {
+   "round": -1,
+   "mode": "off",
+   "path": "source",
+   "test": "SpiSimpleFd32BitsTest",
+   "s": 0.661884,
+   "cpu_s": 0.65592,
+   "peak_mib": 332.5,
+   "load": [
+    2.5669,
+    2.5669
+   ],
+   "stdout": "ae92ba7b6c39e254a558a64682c21473a6048c63d520765d5b4651a950d953ff"
+  },
+  {
+   "round": -1,
+   "mode": "off",
+   "path": "source",
+   "test": "SpiSimpleFd16BitsTest",
+   "s": 0.656131,
+   "cpu_s": 0.65018,
+   "peak_mib": 332.94,
+   "load": [
+    2.5669,
+    2.5669
+   ],
+   "stdout": "d8f40bc03afdb7dbdb8266a197e540dcb5a534907ea91a70385008e22a9a6f8e"
+  },
+  {
+   "round": -1,
+   "mode": "off",
+   "path": "source",
+   "test": "SpiSimpleFd8BitsTest",
+   "s": 0.654041,
+   "cpu_s": 0.64808,
+   "peak_mib": 332.59,
+   "load": [
+    2.5669,
+    2.5215
+   ],
+   "stdout": "f55c19a741e7e0a4f3292858e8a6472d9551d3497b283f0dca6b87161d3e973d"
+  },
+  {
+   "round": -1,
+   "mode": "off",
+   "path": "source",
+   "test": "SpiBaseTest",
+   "s": 0.636342,
+   "cpu_s": 0.63069,
+   "peak_mib": 332.55,
+   "load": [
+    2.5215,
+    2.5215
+   ],
+   "stdout": "45bf4ff49a58dc26480f19bad93a9e61bcd70225e8ad9af794df008822b802e8"
+  }
+ ],
+ "load_limit": 9,
+ "medians": {
+  "off/source/SpiBaseTest": 0.637412,
+  "off/source/SpiSimpleFd8BitsTest": 0.653372,
+  "off/source/SpiSimpleFd16BitsTest": 0.658083,
+  "off/source/SpiSimpleFd32BitsTest": 0.658994,
+  "off/source/SpiSimpleFd64BitsTest": 0.671486,
+  "off/saved/SpiBaseTest": 0.343601,
+  "off/saved/SpiSimpleFd8BitsTest": 0.319925,
+  "off/saved/SpiSimpleFd16BitsTest": 0.32032,
+  "off/saved/SpiSimpleFd32BitsTest": 0.326638,
+  "off/saved/SpiSimpleFd64BitsTest": 0.338488,
+  "functional/source/SpiBaseTest": 0.878085,
+  "functional/source/SpiSimpleFd8BitsTest": 0.902218,
+  "functional/source/SpiSimpleFd16BitsTest": 0.894128,
+  "functional/source/SpiSimpleFd32BitsTest": 0.899416,
+  "functional/source/SpiSimpleFd64BitsTest": 0.915081,
+  "functional/saved/SpiBaseTest": 0.541446,
+  "functional/saved/SpiSimpleFd8BitsTest": 0.555959,
+  "functional/saved/SpiSimpleFd16BitsTest": 0.557487,
+  "functional/saved/SpiSimpleFd32BitsTest": 0.5663,
+  "functional/saved/SpiSimpleFd64BitsTest": 0.577352,
+  "line/source/SpiBaseTest": 0.894475,
+  "line/source/SpiSimpleFd8BitsTest": 0.906093,
+  "line/source/SpiSimpleFd16BitsTest": 0.905709,
+  "line/source/SpiSimpleFd32BitsTest": 0.913434,
+  "line/source/SpiSimpleFd64BitsTest": 0.926161,
+  "line/saved/SpiBaseTest": 0.551807,
+  "line/saved/SpiSimpleFd8BitsTest": 0.567729,
+  "line/saved/SpiSimpleFd16BitsTest": 0.570477,
+  "line/saved/SpiSimpleFd32BitsTest": 0.575683,
+  "line/saved/SpiSimpleFd64BitsTest": 0.584134,
+  "branch/source/SpiBaseTest": 0.882004,
+  "branch/source/SpiSimpleFd8BitsTest": 0.898648,
+  "branch/source/SpiSimpleFd16BitsTest": 0.897775,
+  "branch/source/SpiSimpleFd32BitsTest": 0.905115,
+  "branch/source/SpiSimpleFd64BitsTest": 0.915212,
+  "branch/saved/SpiBaseTest": 0.548109,
+  "branch/saved/SpiSimpleFd8BitsTest": 0.559937,
+  "branch/saved/SpiSimpleFd16BitsTest": 0.565181,
+  "branch/saved/SpiSimpleFd32BitsTest": 0.569066,
+  "branch/saved/SpiSimpleFd64BitsTest": 0.579674,
+  "toggle/source/SpiBaseTest": 0.883182,
+  "toggle/source/SpiSimpleFd8BitsTest": 0.903463,
+  "toggle/source/SpiSimpleFd16BitsTest": 0.904212,
+  "toggle/source/SpiSimpleFd32BitsTest": 0.912996,
+  "toggle/source/SpiSimpleFd64BitsTest": 0.921237,
+  "toggle/saved/SpiBaseTest": 0.550892,
+  "toggle/saved/SpiSimpleFd8BitsTest": 0.568919,
+  "toggle/saved/SpiSimpleFd16BitsTest": 0.570241,
+  "toggle/saved/SpiSimpleFd32BitsTest": 0.571539,
+  "toggle/saved/SpiSimpleFd64BitsTest": 0.581408,
+  "line,branch,toggle/source/SpiBaseTest": 0.910012,
+  "line,branch,toggle/source/SpiSimpleFd8BitsTest": 0.91341,
+  "line,branch,toggle/source/SpiSimpleFd16BitsTest": 0.920228,
+  "line,branch,toggle/source/SpiSimpleFd32BitsTest": 0.924996,
+  "line,branch,toggle/source/SpiSimpleFd64BitsTest": 0.932467,
+  "line,branch,toggle/saved/SpiBaseTest": 0.566141,
+  "line,branch,toggle/saved/SpiSimpleFd8BitsTest": 0.576999,
+  "line,branch,toggle/saved/SpiSimpleFd16BitsTest": 0.581127,
+  "line,branch,toggle/saved/SpiSimpleFd32BitsTest": 0.587444,
+  "line,branch,toggle/saved/SpiSimpleFd64BitsTest": 0.600498
+ },
+ "ratios": {
+  "off": {
+   "source": 1.0,
+   "saved": 1.0
+  },
+  "functional": {
+   "source": 1.364831849758875,
+   "saved": 1.7337235716603703
+  },
+  "line": {
+   "source": 1.386103667104708,
+   "saved": 1.76244956190033
+  },
+  "branch": {
+   "source": 1.3734798799382089,
+   "saved": 1.7421916617172526
+  },
+  "toggle": {
+   "source": 1.382769693222238,
+   "saved": 1.7497627342807636
+  },
+  "line,branch,toggle": {
+   "source": 1.3983464091915458,
+   "saved": 1.7984557828544137
+  }
+ }
+}

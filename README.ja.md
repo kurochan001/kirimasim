@@ -16,13 +16,13 @@ kirimasim は、開発初期のオープンソース SystemVerilog シミュレ�
 実用的な速さを目指します。実装に AI を使い、仕様・期待値・レビューは人が承認します。
 [AI 方針](docs/spec/AI_POLICY.ja.md)を参照してください。
 
-[最新リリース 0.6.2](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2) · [開発中の P7](#現在の状態) · [関連リポジトリと kirima-meta](#関連リポジトリ)
+[最新リリース 0.7.0](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.0) · [P7 完了](#現在の状態) · [関連リポジトリと kirima-meta](#関連リポジトリ)
 
-**0.6.2（2026-12-16）** では、`kirimasim inspect` による設計照会、行・分岐・トグルの計測（`--code-coverage`）、条件を満たす生成コードの並列実行（`--sim-threads`）が使えます。Linux x86-64 と macOS arm64 向けの[バイナリと導入手順](docs/USER_MANUAL.ja.md#ビルドとバージョンの確認)も用意しました。
+**0.7.0（2026-12-19）で P7 が完了しました。** native のスケジューラは処理のまとまりごとに使うワーカー数を調整します。`--result` はカバレッジファイルの SHA-256 を記録します。 [バイナリと導入手順](docs/USER_MANUAL.ja.md#ビルドとバージョンの確認)
 
-**リリース後の `main`** では、`--result` にカバレッジファイルの SHA-256 を記録できるようになりました。VPI の引数評価と DPI-C タスクの中断処理も修正しました。[変更履歴](CHANGELOG.ja.md) · [テスト結果](#テスト結果) · [シミュレーション速度](#シミュレーション速度)
+[P7 完了記録](docs/notes/p7-exit.ja.md) · [変更履歴](CHANGELOG.ja.md) · [テスト結果](#テスト結果) · [シミュレーション速度](#シミュレーション速度)
 
-[![P0〜P6 は完了し、P7 は進行中です。UVM 高速化 W1〜W5 は完了し、SPI の全 10 条件で時間基準を満たしました。他のシミュレータとの速度比較は保留中です。0.6.2 は P8 M1 の設計照会と P12 M1〜M3 の行・分岐・トグルを収録し、その後の main はカバレッジの SHA-256 を記録します。](docs/diagrams/development-progress.ja.svg)](#現在の状態)
+[![P0〜P7 は完了しました。0.7.0 は native の並列度調整とカバレッジのハッシュに対応し、SPI の全 10 条件で時間基準を満たしました。他のシミュレータとの UVM 速度比較は保留中です。P8 M1 と P12 M1〜M3 を利用できます。](docs/diagrams/development-progress.ja.svg)](#現在の状態)
 
 <details>
 <summary>P2〜P6 の完了時の記録（0.6.1 まで）</summary>
@@ -104,7 +104,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | P4 | 待機をまたぐ VM・生成 C++ 呼び出し、中間信号の観測、静的アイランドの融合評価と直接の読み書き | 0.4.0 で完了。[完了時の記録](docs/notes/p4-exit.ja.md)。Ibex の 2 値の速度目標は [P15](docs/notes/p15-fewer-events-plan.ja.md) 以降に持ち越します。P8 に向けた準備を提案中（[4a、4b](docs/notes/p8-preparation.ja.md#p4)） |
 | P5 | UVM の最小実行から DPI-C、制約付きランダム化、並行 SVA、機能カバレッジ、残り VPI までを段階的に追加 | 0.5.0 で完了。[終了の記録](docs/notes/p5-exit.ja.md)に、後回しにした形も載せた。[TEST_SUITE](docs/spec/TEST_SUITE.ja.md) の 145 件は P7 以降に人が規格と照合する。P8 に向けた準備を提案中（cocotb を含む [5a〜5e](docs/notes/p8-preparation.ja.md#p5)） |
 | P6 | スイッチレベルのモデル化、タイミング、埋め込み | [タイミングと SDF](docs/notes/p6-timing-plan.ja.md) は 0.6.0 で完了し、[ネットリストの受入試験](docs/notes/p6-acceptance-execution.ja.md)は両層で合格しました。[埋め込み](docs/notes/p6-embedding-plan.ja.md)は 0.6.1 で `lib-create` と[インスタンス別の波形出力](docs/notes/p6-embedding-m4-execution.ja.md)に対応しました。 |
-| P7 | テストベンチの高速化、RTL 性能の確認、並列実行の評価 | 進行中。[UVM 高速化 W1〜W5](docs/notes/p7-uvm-baseline.ja.md)は完了し、[並列実行 M0〜M4](docs/notes/p6-parallel-execution-plan.ja.md#実装)は実装済みです。[完了条件](docs/notes/p7-exit-proposal.ja.md)には並列実行の測定報告と UVM の比較対象の確認が含まれます。RTL 性能の最終調整は P15 M4 の後、Ibex の 1.40% 目標は P15 以降に扱います。 |
+| P7 | テストベンチの高速化、RTL 性能の確認、並列実行の評価 | 0.7.0 で完了。[UVM W1〜W5](docs/notes/p7-uvm-baseline.ja.md)、[並列実行 M0〜M5](docs/notes/p6-parallel-execution-plan.ja.md#実装)、[完了記録](docs/notes/p7-exit.ja.md)。外部との UVM 速度比較は保留。 |
 | P8 | デザイン照会：デザインの階層構造や任意のインスタンスに関する情報を、シミュレーションせずに `kirimasim inspect` の JSON、保存したデザインデータベース、VPI 静的オブジェクト、Python ライブラリで読む | [計画](docs/notes/p8-design-introspection-plan.ja.md)を承認。M1 の [`kirimasim inspect`](docs/spec/INTROSPECTION_SPEC.ja.md) は実装済み。設計データベースの保存は M1b で提案予定 |
 | P9 | Python からのシミュレーションの制御：一時停止と再開、指定した時刻までの実行、値の読み書き、force と release、ブレークポイント。ソケット上の制御プロトコルと、スクリプトにも Python の対話モードにも使える Python ライブラリで行い、インタプリタは組み込まない | 提案、未承認（[計画](docs/notes/p9-simulation-control-plan.ja.md)）。P8 のシミュレーション中のアクセスを引き継ぐ |
 | P10 | 回帰テストのツールのための、機械が読める安定した出力：実行ごとの結果ファイル、まとめ方の規則付きのカバレッジの JSON、デザインの指紋。検証計画の並列実行と Excel の報告書は姉妹プロジェクト [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) で行う | M1 は main に実装済み。`--result=<file>` と `--fail-on-error` が使えます（[結果ファイルの仕様](docs/spec/CLI.ja.md)）。M2a で `kirimasim.coverage/1` にコードカバレッジの計測点を追加。M2b は P5.5 とともに入った。M3 は提案中（[計画](docs/notes/p10-regression-outputs-plan.ja.md)） |
@@ -134,20 +134,19 @@ C の `context` インポートタスクから、エクスポートした SV タ
 
 <a id="状況2026-11-01"></a>
 
-**`main` では P7 を進めています。** 2026-12-14 に保守者が [UVM 高速化の 5 項目](docs/notes/p7-uvm-baseline.ja.md)を完了と判定しました。W1 で段階別の計測ツールを追加し、W2 で VM がヒープを回収するタイミングを変更しました。W3 で 1 回の VM 実行内でのみ使う解析表の設計ダイジェストの計算を省き、W4 でサブルーチンの書き込み範囲の解析を高速化しました。W5 で保存 SIR のテキストとリストの記憶域の上限をそれぞれ 256 MiB に引き上げ、`spi_avip` の全 5 試験を[保存した SIR から実行](#シミュレーション速度)できるようになりました。標準出力はソースからの実行と一致しました。
+**0.7.0 で P7 が完了しました。** 2026-12-14 に保守者が [UVM 高速化の 5 項目](docs/notes/p7-uvm-baseline.ja.md)を完了と判定しました。W1 で段階別の計測ツールを追加し、W2 で VM がヒープを回収するタイミングを変更しました。W3 で 1 回の VM 実行内でのみ使う解析表の設計ダイジェストの計算を省き、W4 でサブルーチンの書き込み範囲の解析を高速化しました。W5 で保存 SIR のテキストとリストの記憶域の上限をそれぞれ 256 MiB に引き上げ、`spi_avip` の全 5 試験を[保存した SIR から実行](#シミュレーション速度)できるようになりました。標準出力はソースからの実行と一致しました。
 
-12 月 17 日の [SPI 測定](docs/BENCHMARKS.ja.md#p7-g6)は全 10 条件で P7 の時間基準を満たしました。[名前表の試験](tests/context/run_name_table.py)では固定 25 回路と Ibex の宣言 1,872 件すべてを両モードで取得できました。確認時点で `bug` ラベルの未解決 issue は 0 件です。[検証結果](docs/VALIDATION.ja.md#p7-checks)
+[完了時の測定](docs/measurements/2026-12-19/p7-exit/README.ja.md)では UVM 2020.3.2 で SPI の全 10 条件が時間基準を満たしました。[名前表の試験](tests/context/run_name_table.py)では、固定 25 回路と Ibex の全 1,872 宣言が両モードで見つかりました。測定開始時に `bug` ラベルの未解決 Issue は [#286](https://github.com/kurochan001/kirimasim/issues/286) と [#287](https://github.com/kurochan001/kirimasim/issues/287) の 2 件で、修正はこのリリースの後に入れます。
 
-[他のシミュレータとの UVM 速度比較](docs/spec/PERFORMANCE.ja.md)は保留中です。同じ試験と UVM ライブラリを使い、実行設定、転送内容、照合結果、終了時刻、UVM 診断が同等であることを先に確認します。
+[他のシミュレータとの UVM 速度比較](docs/measurements/2026-12-19/p7-exit/README.ja.md#外部との速度比較は保留)は保留中です。Verilator 5.054 は SPI のシーケンス参照 2 か所を受け付けませんでした。Xezim 0.11.7 dev ではスコアボードの結果は一致しましたが、4 種類の転送幅すべてでデータが異なりました。
 
-**0.6.2 リリース後の変更**（[変更履歴](CHANGELOG.ja.md)）
+**0.7.0 の変更**（[変更履歴](CHANGELOG.ja.md)）
 
 - クラスのプロパティがコンテナの固定配列の場合、`obj.pool[port].push_back(pkt)` のように添字で選んだキューを更新できます（[#227](https://github.com/kurochan001/kirimasim/issues/227)）。
 - クラスオブジェクトを使う設計でも、上書き処理とその呼び出し先がオブジェクトの状態に依存しなければ、通常の信号への `force`・`release`、変数への手続き的な `assign`・`deassign` を使えます（[#229](https://github.com/kurochan001/kirimasim/issues/229)）。
 - `--result` と `--coverage` を併用すると、[結果ファイル](docs/spec/CLI.ja.md#28-結果ファイル2026-11-29-に承認)の `files.coverage_sha256` に、書き込みに成功したファイルの SHA-256 が `files.coverage` と同じ順で入ります。後の実行による上書きを検出できます。カバレッジと `first_error` の列番号は 1 始まりのバイト位置です。
 - [VPI](docs/spec/VPI_SPEC.ja.md) は式の引数を値の取得時に呼び出し元で評価します。値を読まなければ式の副作用も発生しません。DPI-C では、呼び出し元が `disable` や `process::kill()` で終了したとき、中断したタスクの出力をコピーしないように修正しました。
-
-[0.6.2 の配布ファイル](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2)は 2026-12-17（日本時間）に同じタグから再ビルドしました。差し替え前に取得した場合は、現在のアーカイブと SHA-256 ファイルを一緒に取得してください。[導入手順と対応環境](docs/USER_MANUAL.ja.md#ビルドとバージョンの確認)
+- `--sim-threads` で上限を増やしても、小さな処理は native のスケジューラが直列に実行する場合があります。[CVA6 の測定結果](docs/measurements/2026-12-19/p7-exit/README.ja.md)
 
 既定の VM は SIR を直接解釈します。`--tier=native` では対応する処理を生成 C++ で実行し、それ以外は VM で実行します。開発中のため、本番プロジェクトでの利用にはまだ適していません。
 
@@ -408,6 +407,15 @@ kernel がスケジューリングと値演算を持ち、全実行層で共有�
 
 ## シミュレーション速度
 
+**[P7 完了時の測定](docs/measurements/2026-12-19/p7-exit/README.ja.md)（2026-12-19）。** Apple M5 Max で、Ibex の 4 値 native は **Icarus の 4.98 倍**でした。2 値 native は 1 スレッドの Verilator に対し、Ibex で **1.0416%**、CVA6 で **0.4010%** でした。固定 25 回路の VM 比は幾何平均で 1.230 倍です。UVM 2020.3.2 の SPI はテスト 1 本あたり、ソースから 0.635〜0.669 秒、保存 SIR から 0.343〜0.398 秒でした。
+
+**CVA6 の 1,051,805 サイクル完走。** スレッド数による差はありませんでした。1〜8 スレッドの中央値は 211.8〜213.1 秒です。独立したテストに合計 4 スレッドを使う場合は、4 プロセスを同時に走らせると最も多くのテストが完了しました。
+
+[![1 スレッドで 211.81 秒、8 スレッドで 212.40 秒。1 スレッドずつ 4 本並行すると毎時 59.79 本を完走。](docs/diagrams/p7-cva6-exit.ja.svg)](docs/measurements/2026-12-19/p7-exit/README.ja.md)
+
+<details>
+<summary>以前の測定と比較</summary>
+
 **CVA6 と Ibex の CoreMark（2026-12-13）**　CVA6 の合成ビューでは、循環する処理も個別に生成できるようになり、2 値 native の実行時間が **327.69 秒から 228.43 秒に短縮**しました（30.29% 減）。アイランド内の評価のうち、生成コードで実行した割合は 51.16% から 91.56% に上がりました。
 
 | 2 値 native | 変更前（`ea3dbd31`） | 変更後（`1dfb0c6b`） | Verilator 5.054、1 スレッド | 変更後の Verilator 比 |
@@ -450,6 +458,8 @@ kernel がスケジューリングと値演算を持ち、全実行層で共有�
 | Xezim 0.11.7 dev | 24 | 19 | 3.94× | 3.18× |
 
 [回路ごとの比較図と秒数](docs/BENCHMARKS.ja.md#p7-daily-2026-12-12) · [過去の 25 回路の測定](docs/BENCHMARKS.ja.md#v030-native-vm) · [Linux での Lyra を含む比較](docs/BENCHMARKS.ja.md#ibex-coremark-linux-lyra-single-unit)
+
+</details>
 
 ## 貢献
 

@@ -9,8 +9,13 @@
 
 ## [Unreleased]（未リリース）
 
+## [0.7.0] - 2026-12-19
+
+P7 が完了しました。[完了記録](docs/notes/p7-exit.ja.md)に UVM・RTL・並列実行の測定結果と P15 に残る作業をまとめました。
+
 ### 追加
 
+- `kirimasim inspect --format=json` はトップ以外のインスタンスに `parentPath`、UTF-8 で元のバイト列を復元できない文字列パラメータに `valueHex` を出力します。選択した階層は順次出力します。[形式](docs/spec/INTROSPECTION_SPEC.ja.md)
 - カバレッジと `first_error` の列が 1 始まりのバイト単位であることと、UTF-8 の文字とタブの数え方を明記しました（[#279](https://github.com/kurochan001/kirimasim/issues/279)）。
 - `--result` が書き込みに成功したカバレッジファイルの SHA-256 を `files.coverage_sha256` に記録します。別の実行による上書きを検出できます（[#280](https://github.com/kurochan001/kirimasim/issues/280)）。
 - クラスの固定配列プロパティで、添字で選んだキュー、上限付きキュー、動的配列、連想配列に対してメソッドを呼べるようになりました（[#227](https://github.com/kurochan001/kirimasim/issues/227)）。
@@ -20,6 +25,7 @@
 
 ### 変更
 
+- native 実行では一度に処理する量に応じてワーカー数を調整し、ワーカーを再利用して結果を順番どおりに反映します。`--sim-threads` の既定値は 1 のままです。[CVA6 の測定結果](docs/measurements/2026-12-19/p7-exit/README.ja.md)
 - [slang の基準を `93c005b9` に更新](docs/notes/slang-93c005b9-update.ja.md)しました。仮想インターフェース型の式に対するメンバー選択に上流の修正を取り込み、独自パッチ 49 番をクロッキングブロック経由の参照に絞りました。
 
 ### 修正
@@ -772,7 +778,8 @@ P2 が完了し、P3 のネイティブ実行が使えるようになりまし�
 
 - 同時に生きている process を多数作る時間が、その数の 2 乗で増えなくなりました。新しい変数の組を作るたびに、空きの一覧を丸ごと移していました。遅延を待つ子を 4,000,000 個作る場合、release build で 16 秒かかっていたものが 6.7 秒になります。
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/kurochan001/kirimasim/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/kurochan001/kirimasim/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/kurochan001/kirimasim/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/kurochan001/kirimasim/compare/v0.5.0...v0.6.0

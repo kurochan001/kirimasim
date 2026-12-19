@@ -17,13 +17,13 @@ IEEE 1800-2023 time-slot scheduling algorithm, while pursuing practical speed.
 AI assists implementation; people approve specifications, test expectations
 and reviews under the [AI policy](docs/spec/AI_POLICY.md).
 
-[Latest release 0.6.2](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2) · [P7 in progress](#current-status) · [Related repositories and kirima-meta](#related-repositories)
+[Latest release 0.7.0](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.0) · [P7 complete](#current-status) · [Related repositories and kirima-meta](#related-repositories)
 
-**Release 0.6.2 (2026-12-16)** adds design inspection with `kirimasim inspect`, line, branch and toggle coverage (`--code-coverage`), and parallel execution for eligible native code (`--sim-threads`). [Binary archives and installation instructions](docs/USER_MANUAL.md#build-and-version) are available for Linux x86-64 and macOS arm64.
+**Release 0.7.0 (2026-12-19)** completes P7. The native scheduler adjusts how many workers it uses for each batch. `--result` records SHA-256 hashes for coverage files. [Binary archives and installation](docs/USER_MANUAL.md#build-and-version)
 
-**On `main` since 0.6.2**, `--result` records SHA-256 hashes for coverage files. Fixes also cover VPI argument evaluation and DPI-C task cancellation. [Changelog](CHANGELOG.md) · [Test results](#test-results) · [Simulation speed](#simulation-speed)
+[P7 exit record](docs/notes/p7-exit.md) · [Changelog](CHANGELOG.md) · [Test results](#test-results) · [Simulation speed](#simulation-speed)
 
-[![P0–P6 are complete. P7 is in progress. UVM tasks W1–W5 are complete and all ten SPI timings met their targets. Cross-simulator timing is pending. Release 0.6.2 includes P8 M1 design inspection and P12 M1–M3 line, branch and toggle coverage. Subsequent main builds record coverage hashes.](docs/diagrams/development-progress.svg)](#current-status)
+[![P0–P7 are complete. Version 0.7.0 includes adaptive native execution and coverage hashes. SPI passed all ten timing checks. External UVM timing remains pending. P8 M1 and P12 M1–M3 are available.](docs/diagrams/development-progress.svg)](#current-status)
 
 <details>
 <summary>P2–P6 milestones through 0.6.1</summary>
@@ -109,7 +109,7 @@ tier 2.
 | P4 | Suspending VM/native calls, intermediate-signal observation, and fused static-island evaluation with direct slot access | Complete in 0.4.0. [Exit record](docs/notes/p4-exit.md). The two-state Ibex target carries forward to [P15](docs/notes/p15-fewer-events-plan.md). P8 preparation proposed ([4a, 4b](docs/notes/p8-preparation.md#p4)) |
 | P5 | Testbench milestones from minimal UVM through DPI-C, constrained randomization, concurrent SVA, functional coverage and remaining VPI | Complete in 0.5.0. [Exit record](docs/notes/p5-exit.md), with the forms left for later. The 145 human checks in [TEST_SUITE](docs/spec/TEST_SUITE.md) are scheduled for P7 or later. P8 preparation proposed ([5a–5e](docs/notes/p8-preparation.md#p5), including cocotb) |
 | P6 | Switch-level modeling, timing and embedding | [Timing and SDF](docs/notes/p6-timing-plan.md) completed in 0.6.0. [Netlist acceptance](docs/notes/p6-acceptance-execution.md) passed on both tiers. [Embedding](docs/notes/p6-embedding-plan.md) shipped in 0.6.1 with `lib-create` and [per-instance waveforms](docs/notes/p6-embedding-m4-execution.md). |
-| P7 | Testbench speed, RTL performance checks and parallel scaling | In progress. [UVM work W1–W5](docs/notes/p7-uvm-baseline.md) is complete. [Parallel execution M0–M4](docs/notes/p6-parallel-execution-plan.md#implementation) is implemented. The [exit criteria](docs/notes/p7-exit-proposal.md) include the scaling report and a UVM reference check. Final RTL tuning follows P15 M4. The Ibex 1.40% target belongs to P15 and later phases. |
+| P7 | Testbench speed, RTL performance checks and parallel scaling | Complete in 0.7.0. [UVM W1–W5](docs/notes/p7-uvm-baseline.md), [parallel execution M0–M5](docs/notes/p6-parallel-execution-plan.md#implementation) and [exit results](docs/notes/p7-exit.md). External UVM timing is pending. |
 | P8 | Design introspection: the design hierarchy and information about any instance, read without simulating, through `kirimasim inspect` JSON, a saved design database, VPI static objects and a Python library | [Plan](docs/notes/p8-design-introspection-plan.md) approved. M1 implements [`kirimasim inspect`](docs/spec/INTROSPECTION_SPEC.md). Saving a design database is planned for M1b |
 | P9 | Simulation control from Python: pause and resume, run to a time, read and write values, force and release, and breakpoints, through a control protocol on a socket with a Python library made for scripts and for Python's interactive mode; no embedded interpreter | Proposed, not yet approved ([plan](docs/notes/p9-simulation-control-plan.md)). Takes over P8's access during simulation |
 | P10 | Stable machine-readable outputs for regression tools: a result file per run, the JSON of coverage with a merge rule, and the design fingerprint. Running verification plans in parallel and writing Excel reports is the sister project [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) | M1 implemented on main. Use `--result=<file>` and `--fail-on-error` ([result schema](docs/spec/CLI.md#28-the-result-file-approved-2026-11-29)). M2a adds code points to `kirimasim.coverage/1`. M2b came with P5.5. M3 remains a proposal ([plan](docs/notes/p10-regression-outputs-plan.md)) |
@@ -138,20 +138,19 @@ Functional coverage supports `wildcard bins`, `ignore_bins` and `illegal_bins` a
 
 <a id="status-2026-11-01"></a>
 
-**P7 is in progress on `main`.** On 2026-12-14 the maintainer marked the [five UVM optimization tasks](docs/notes/p7-uvm-baseline.md) complete. W1 added timing by stage. W2 changed when the VM collects the heap. W3 skips the design digest for tables used only within a single VM run, and W4 speeds up analysis of subroutine writes. W5 raised the saved-SIR text and list storage limits to 256 MiB each. All five `spi_avip` tests now [run from saved SIR](#simulation-speed) with the same standard output as from source.
+**P7 is complete in 0.7.0.** On 2026-12-14 the maintainer marked the [five UVM optimization tasks](docs/notes/p7-uvm-baseline.md) complete. W1 added timing by stage. W2 changed when the VM collects the heap. W3 skips the design digest for tables used only within a single VM run, and W4 speeds up analysis of subroutine writes. W5 raised the saved-SIR text and list storage limits to 256 MiB each. All five `spi_avip` tests now [run from saved SIR](#simulation-speed) with the same standard output as from source.
 
-On December 17, [the SPI measurements](docs/BENCHMARKS.md#p7-g6) met the P7 time limit in all ten conditions. The [name-table test](tests/context/run_name_table.py) found all 1,872 declarations across the fixed 25 workloads and Ibex in both modes. At that check there were no open issues labelled `bug`. [Validation results](docs/VALIDATION.md#p7-checks)
+In the [exit measurements](docs/measurements/2026-12-19/p7-exit/README.md), all ten SPI timings met the limit with UVM 2020.3.2. The [name-table test](tests/context/run_name_table.py) found all 1,872 declarations across the fixed 25 workloads and Ibex in both modes. Two issues labelled `bug` were open at the start of the series, [#286](https://github.com/kurochan001/kirimasim/issues/286) and [#287](https://github.com/kurochan001/kirimasim/issues/287). Their fixes follow this release.
 
-[UVM timing against another simulator](docs/spec/PERFORMANCE.md) remains pending. We first need equivalent runs of the same workload and UVM library, including the simulation settings, transfers, scoreboard results, finish time and UVM diagnostics.
+[External UVM timing](docs/measurements/2026-12-19/p7-exit/README.md#external-comparison-pending) is pending. Verilator 5.054 rejected two SPI sequence references. Xezim 0.11.7 dev matched the scoreboard but transferred different data at all four widths.
 
-**Changes since 0.6.2** ([changelog](CHANGELOG.md))
+**Changes in 0.7.0** ([changelog](CHANGELOG.md))
 
 - A class property can hold a fixed array of containers. A call such as `obj.pool[port].push_back(pkt)` updates the selected queue ([#227](https://github.com/kurochan001/kirimasim/issues/227)).
 - Designs with class objects can use `force` and `release` on ordinary signals and procedural `assign` and `deassign` on variables when the override and its callees are independent of object state ([#229](https://github.com/kurochan001/kirimasim/issues/229)).
 - With `--result` and `--coverage`, the [result file](docs/spec/CLI.md#28-the-result-file-approved-2026-11-29) lists the SHA-256 of each successful coverage output in `files.coverage_sha256`, in the same order as `files.coverage`. Readers can detect files overwritten by later runs. Columns in coverage and `first_error` are one-based byte positions.
 - [VPI](docs/spec/VPI_SPEC.md) evaluates expression arguments in the caller on each value request. Unused arguments have no side effects. DPI-C no longer copies cancelled task outputs when `disable` or `process::kill()` terminates the caller.
-
-The [0.6.2 archives](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2) were rebuilt on 2026-12-17 JST from the same tag. If you downloaded an earlier copy, get the current archive and SHA-256 file together. [Installation and platform requirements](docs/USER_MANUAL.md#build-and-version)
+- The native scheduler can run small batches serially even when `--sim-threads` allows more workers. [CVA6 measurements](docs/measurements/2026-12-19/p7-exit/README.md)
 
 The default VM interprets SIR directly. With `--tier=native`, eligible processes run as generated C++ and the rest run on the VM. The simulator is still in development and is not ready for production projects.
 
@@ -452,6 +451,15 @@ and [Validation](docs/VALIDATION.md).
 
 ## Simulation speed
 
+**[P7 exit series](docs/measurements/2026-12-19/p7-exit/README.md) · December 19, 2026.** On an Apple M5 Max, four-state native Ibex ran at **4.98× Icarus**. Two-state native reached **1.0416%** of single-threaded Verilator on Ibex and **0.4010%** on CVA6. The fixed 25 workloads averaged 1.230× the VM speed (geometric mean). SPI with UVM 2020.3.2 took 0.635–0.669 s from source and 0.343–0.398 s from saved SIR per test.
+
+**CVA6 over 1,051,805 cycles.** The number of threads made no difference: the medians for 1 to 8 threads lie between 211.8 and 213.1 s. For a queue of independent tests with four simulation threads available, running four separate processes gave the highest throughput.
+
+[![1 thread 211.81 s, 8 threads 212.40 s. Four independent runs at one thread each completed 59.79 runs/h.](docs/diagrams/p7-cva6-exit.svg)](docs/measurements/2026-12-19/p7-exit/README.md)
+
+<details>
+<summary>Earlier measurements and comparisons</summary>
+
 **CoreMark on CVA6 and Ibex (2026-12-13).** On the CVA6 synthesis view, two-state native time fell from **327.69 s to 228.43 s** (30.29% less) when eligible members of feedback loops began running as generated C++. The share of island evaluations in generated code rose from 51.16% to 91.56%.
 
 | Two-state native | Before (`ea3dbd31`) | After (`1dfb0c6b`) | Verilator 5.054, one thread | After, relative to Verilator |
@@ -494,6 +502,8 @@ Times are medians of seven runs per configuration, from process start to exit wi
 | Xezim 0.11.7 dev | 24 | 19 | 3.94× | 3.18× |
 
 [Per-workload chart and times](docs/BENCHMARKS.md#p7-daily-2026-12-12) · [Earlier results for the 25 workloads](docs/BENCHMARKS.md#v030-native-vm) · [Linux comparison with Lyra](docs/BENCHMARKS.md#ibex-coremark-linux-lyra-single-unit)
+
+</details>
 
 ## Contributions
 

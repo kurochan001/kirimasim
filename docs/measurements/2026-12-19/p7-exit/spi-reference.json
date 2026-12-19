@@ -1,0 +1,715 @@
+{
+ "engines": {
+  "xezim": {
+   "commit": "22a8ad2f6ca8a3b83fd0f1bd8e95ef6363cade7b",
+   "version": "0.11.7",
+   "compiler": "Rust 1.100.1",
+   "build": "release",
+   "binary_sha256": "1482f6fcd20db13fa4095e336179ee623f393581984bab2aa97c3e4ce2e726c0",
+   "flags": [
+    "--simulate",
+    "-s",
+    "SpiHdlTop",
+    "-s",
+    "SpiHvlTop",
+    "--module-timescale",
+    "1ns/1ps",
+    "--no-cache",
+    "--error-exit",
+    "+seed=0",
+    "+incdir+<uvm-core>/src",
+    "-DUVM_NO_DPI",
+    "<uvm-core>/src/uvm_pkg.sv",
+    "-f",
+    "../SpiCompile.f",
+    "+UVM_TESTNAME=<test>",
+    "--wave"
+   ]
+  },
+  "kirimasim": {
+   "commit": "0390527726db569f24c7746ca80f28fc96cead37",
+   "version": "kirimasim 0.6.2 (commit 0390527726db), built with AppleClang 21.0.0.21000401",
+   "compiler": "Apple Clang 21.0.0",
+   "build": "release",
+   "binary_sha256": "fb8bf455bb52372289cd15fa4a104d08d9be4c4347bdba3154492c65a82c9d23",
+   "flags": [
+    "--tier=vm",
+    "--state=4",
+    "--seed=0",
+    "--compat=vcs",
+    "--timescale=1ns/1ps",
+    "--stats=json",
+    "+incdir+<uvm-core>/src",
+    "-DUVM_NO_DPI",
+    "<uvm-core>/src/uvm_pkg.sv",
+    "-f",
+    "../SpiCompile.f",
+    "+UVM_TESTNAME=<test>",
+    "--coverage=coverage.json"
+   ]
+  },
+  "verilator": {
+   "version": "Verilator 5.054 2026-11-01 rev vUNKNOWN-built20261101",
+   "driver_sha256": "d74a5f9cbe9665135fcdcfe2415894e26951d98eb5f01621c38955e6845003d9",
+   "binary_sha256": "180edf74772c11a9cb094e5d252b186acc20eca640534cca182bd3a18e92c9e5",
+   "flags": [
+    "--binary",
+    "--timing",
+    "--threads",
+    "1",
+    "-Wno-fatal",
+    "--timescale",
+    "1ns/1ps",
+    "--assert",
+    "--coverage-user",
+    "--trace",
+    "-j",
+    "2",
+    "--Mdir",
+    "obj_dir",
+    "--prefix",
+    "Vspi",
+    "+incdir+<uvm-core>/src",
+    "-DUVM_NO_DPI",
+    "<uvm-core>/src/uvm_pkg.sv",
+    "-f",
+    "../SpiCompile.f"
+   ],
+   "build_result": {
+    "error": null,
+    "fatal": null,
+    "scoreboard_messages": [],
+    "coverage_reports": [],
+    "finish_lines": [],
+    "exit_code": 1,
+    "warning_ids": [],
+    "warnings": [],
+    "diagnostics": [
+     "%Error-UNSUPPORTED: ../../src/globals/../../src/hdlTop/SpiSlaveAssertions.sv:77:12: Unsupported: sequence referenced outside assertion property",
+     "%Error-UNSUPPORTED: ../../src/globals/../../src/hdlTop/SpiSlaveAssertions.sv:82:12: Unsupported: sequence referenced outside assertion property",
+     "%Error: Exiting due to 2 error(s)"
+    ]
+   }
+  }
+ },
+ "uvm": {
+  "version": "2020.3.2",
+  "standard": "IEEE 1800.2-2020",
+  "repository": "https://www.accellera.org/downloads/standards/uvm",
+  "tag": "2020.3.2",
+  "commit": "",
+  "archive": "https://www.accellera.org/images/downloads/standards/uvm/1800.2-2020.3.2%20Release.gz",
+  "archive_sha256": "4664ac015f23c72106dd785906aa874d70932ea63f74b85de1e32fa5339c15eb",
+  "license": "Apache-2.0",
+  "content_sha256": "ffba52873952b4a6ecff5518d6cc1b84168d9f5b1ad3838c180dbc80ac1fc8ec",
+  "files": 339
+ },
+ "workload": {
+  "repository": "https://github.com/mbits-mirafra/spi_avip",
+  "commit": "04d4c3ad7f890de7caa2807a62f9a3671af12775",
+  "licence": "MIT"
+ },
+ "trials": {
+  "SpiBaseTest": {
+   "kirimasim": {
+    "error": 1,
+    "fatal": 0,
+    "scoreboard_messages": [
+     "byteDataCompareVerifiedMosiCount :0",
+     "byteDataCompareFailedMosiCount : 0",
+     "comparisions of mosi not happened",
+     "byteDataCompareVerifiedMisoCount :0",
+     "byteDataCompareFailedMisoCount : 0",
+     "No. of transactions from master:0",
+     "No. of transactions from slave:0",
+     "Total no. of byte wise mosi comparisions passed:0",
+     "Total no. of byte wise miso comparisions passed:0",
+     "No. of byte wise mosi comparision failed:0",
+     "No. of byte wise miso comparision failed:0",
+     "11"
+    ],
+    "coverage_reports": [
+     "0.00",
+     "0.00"
+    ],
+    "finish_lines": [
+     "<uvm-core>/src/base/uvm_test_runner.svh:297: $finish at 100 ns",
+     "kirimasim: info: finish at 100 ns"
+    ],
+    "exit_code": 0,
+    "warning_ids": [
+     "NO_DPI_USED",
+     "NO_VISIT_CHECK"
+    ],
+    "warnings": [
+     2
+    ],
+    "diagnostics": [],
+    "last_ps": 100000,
+    "signals": {
+     "areset": {
+      "events": 3,
+      "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+     },
+     "cs": {
+      "events": 2,
+      "sha256": "fe883cabf65484f66e7235f3edb2925ee00157acab3a305fc42f4f939f8a7bcb"
+     },
+     "miso0": {
+      "events": 1,
+      "sha256": "9ff3e7ad6de2761e983cecc310fc8e4dc0b71e430065f0d30d18998e014925bb"
+     },
+     "mosi0": {
+      "events": 1,
+      "sha256": "9ff3e7ad6de2761e983cecc310fc8e4dc0b71e430065f0d30d18998e014925bb"
+     },
+     "pclk": {
+      "events": 11,
+      "sha256": "1d3072d4ed524c801e1951577d52ffbdd0b2b9711e34707a319de2e49ea91189"
+     },
+     "sclk": {
+      "events": 2,
+      "sha256": "7fbb94c8d102e5d287a98f09178bb59e9b22a5b7aead6f3c8b6dfcf15888f0a4"
+     }
+    }
+   },
+   "xezim": {
+    "error": 1,
+    "fatal": 0,
+    "scoreboard_messages": [
+     "byteDataCompareVerifiedMosiCount :0",
+     "byteDataCompareFailedMosiCount : 0",
+     "comparisions of mosi not happened",
+     "byteDataCompareVerifiedMisoCount :0",
+     "byteDataCompareFailedMisoCount : 0",
+     "No. of transactions from master:0",
+     "No. of transactions from slave:0",
+     "Total no. of byte wise mosi comparisions passed:0",
+     "Total no. of byte wise miso comparisions passed:0",
+     "No. of byte wise mosi comparision failed:0",
+     "No. of byte wise miso comparision failed:0",
+     "11"
+    ],
+    "coverage_reports": [
+     "0.00",
+     "0.00"
+    ],
+    "finish_lines": [
+     "Simulation finished at time 100000 ($finish called)"
+    ],
+    "exit_code": 0,
+    "warning_ids": [
+     "NO_DPI_USED",
+     "NO_VISIT_CHECK"
+    ],
+    "warnings": [
+     2
+    ],
+    "diagnostics": [],
+    "last_ps": 100000,
+    "signals": {
+     "areset": {
+      "events": 3,
+      "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+     },
+     "cs": {
+      "events": 2,
+      "sha256": "fe883cabf65484f66e7235f3edb2925ee00157acab3a305fc42f4f939f8a7bcb"
+     },
+     "miso0": {
+      "events": 1,
+      "sha256": "9ff3e7ad6de2761e983cecc310fc8e4dc0b71e430065f0d30d18998e014925bb"
+     },
+     "mosi0": {
+      "events": 1,
+      "sha256": "9ff3e7ad6de2761e983cecc310fc8e4dc0b71e430065f0d30d18998e014925bb"
+     },
+     "pclk": {
+      "events": 11,
+      "sha256": "1d3072d4ed524c801e1951577d52ffbdd0b2b9711e34707a319de2e49ea91189"
+     },
+     "sclk": {
+      "events": 2,
+      "sha256": "7fbb94c8d102e5d287a98f09178bb59e9b22a5b7aead6f3c8b6dfcf15888f0a4"
+     }
+    }
+   }
+  },
+  "SpiSimpleFd8BitsTest": {
+   "kirimasim": {
+    "error": 0,
+    "fatal": 0,
+    "scoreboard_messages": [
+     "all mosi comparisions are succesful",
+     "all miso comparisions are succesful",
+     "No. of transactions from master:5",
+     "No. of transactions from slave:5",
+     "Total no. of byte wise mosi comparisions passed:5",
+     "Total no. of byte wise miso comparisions passed:5",
+     "No. of byte wise mosi comparision failed:0",
+     "No. of byte wise miso comparision failed:0",
+     "8"
+    ],
+    "coverage_reports": [
+     "21.55",
+     "16.67"
+    ],
+    "finish_lines": [
+     "<uvm-core>/src/base/uvm_test_runner.svh:297: $finish at 2210 ns",
+     "kirimasim: info: finish at 2210 ns"
+    ],
+    "exit_code": 0,
+    "warning_ids": [
+     "NO_DPI_USED",
+     "NO_VISIT_CHECK"
+    ],
+    "warnings": [
+     2
+    ],
+    "diagnostics": [],
+    "last_ps": 2210000,
+    "signals": {
+     "areset": {
+      "events": 3,
+      "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+     },
+     "cs": {
+      "events": 12,
+      "sha256": "69e171deb572712070cfa126d5183db61a1a46125ca11fc842621745e37f9b00"
+     },
+     "miso0": {
+      "events": 14,
+      "sha256": "b2705c8591ebf27c6dad6e00beabf156bbf74bae042e220c4ddd5e7b87530343"
+     },
+     "mosi0": {
+      "events": 22,
+      "sha256": "17a543dbe06f150a196dd0cd1e5d293f8f7e951c4c48e0202d747545f8e2158d"
+     },
+     "pclk": {
+      "events": 222,
+      "sha256": "40ca412ca820289bfdd4818e813b2ddaff69945622103debc34a491c74537a0a"
+     },
+     "sclk": {
+      "events": 82,
+      "sha256": "cd644115e557dc9f4b4f159d7ffdd50f2bfc26f83a82ca232fc8e8e5c05627a3"
+     }
+    }
+   },
+   "xezim": {
+    "error": 0,
+    "fatal": 0,
+    "scoreboard_messages": [
+     "all mosi comparisions are succesful",
+     "all miso comparisions are succesful",
+     "No. of transactions from master:5",
+     "No. of transactions from slave:5",
+     "Total no. of byte wise mosi comparisions passed:5",
+     "Total no. of byte wise miso comparisions passed:5",
+     "No. of byte wise mosi comparision failed:0",
+     "No. of byte wise miso comparision failed:0",
+     "8"
+    ],
+    "coverage_reports": [
+     "21.55",
+     "16.67"
+    ],
+    "finish_lines": [
+     "Simulation finished at time 2210000 ($finish called)"
+    ],
+    "exit_code": 0,
+    "warning_ids": [
+     "NO_DPI_USED",
+     "NO_VISIT_CHECK"
+    ],
+    "warnings": [
+     2
+    ],
+    "diagnostics": [],
+    "last_ps": 2210000,
+    "signals": {
+     "areset": {
+      "events": 3,
+      "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+     },
+     "cs": {
+      "events": 12,
+      "sha256": "69e171deb572712070cfa126d5183db61a1a46125ca11fc842621745e37f9b00"
+     },
+     "miso0": {
+      "events": 2,
+      "sha256": "eeb5d9b828c27ebf80d3a5f16e7d90b5ad9e29c4fd803bdc561daf5d4a92785f"
+     },
+     "mosi0": {
+      "events": 2,
+      "sha256": "5a6c4929ed814cb1b3f35d883e1a8d5e19c7cb0382816a130c6d813dbf29fdd8"
+     },
+     "pclk": {
+      "events": 222,
+      "sha256": "40ca412ca820289bfdd4818e813b2ddaff69945622103debc34a491c74537a0a"
+     },
+     "sclk": {
+      "events": 82,
+      "sha256": "cd644115e557dc9f4b4f159d7ffdd50f2bfc26f83a82ca232fc8e8e5c05627a3"
+     }
+    }
+   }
+  },
+  "SpiSimpleFd16BitsTest": {
+   "kirimasim": {
+    "error": 0,
+    "fatal": 0,
+    "scoreboard_messages": [
+     "all mosi comparisions are succesful",
+     "all miso comparisions are succesful",
+     "No. of transactions from master:5",
+     "No. of transactions from slave:5",
+     "Total no. of byte wise mosi comparisions passed:10",
+     "Total no. of byte wise miso comparisions passed:10",
+     "No. of byte wise mosi comparision failed:0",
+     "No. of byte wise miso comparision failed:0",
+     "8"
+    ],
+    "coverage_reports": [
+     "21.55",
+     "16.67"
+    ],
+    "finish_lines": [
+     "<uvm-core>/src/base/uvm_test_runner.svh:297: $finish at 3810 ns",
+     "kirimasim: info: finish at 3810 ns"
+    ],
+    "exit_code": 0,
+    "warning_ids": [
+     "NO_DPI_USED",
+     "NO_VISIT_CHECK"
+    ],
+    "warnings": [
+     2
+    ],
+    "diagnostics": [],
+    "last_ps": 3810000,
+    "signals": {
+     "areset": {
+      "events": 3,
+      "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+     },
+     "cs": {
+      "events": 12,
+      "sha256": "7e6da458f7c552c97e5a56a65cb3a09519614cd1ccb4c989258ee416623d4d29"
+     },
+     "miso0": {
+      "events": 24,
+      "sha256": "a7ec008d30d62a0dc944e1dc575c4045172efffc539ad4a61bfcd7f5d561ae22"
+     },
+     "mosi0": {
+      "events": 52,
+      "sha256": "62b81e1f19a87f857752534bc75726c4d4a54a03efe7c9cc91e0507136f707bb"
+     },
+     "pclk": {
+      "events": 382,
+      "sha256": "b5daa0f3051e15dc4c11fb094930851d3def4da116d319424b903d9a9642f638"
+     },
+     "sclk": {
+      "events": 162,
+      "sha256": "68f6b467a30385c9880250d898df26c6007a16307df932ca3b06cf36eed8c044"
+     }
+    }
+   },
+   "xezim": {
+    "error": 0,
+    "fatal": 0,
+    "scoreboard_messages": [
+     "all mosi comparisions are succesful",
+     "all miso comparisions are succesful",
+     "No. of transactions from master:5",
+     "No. of transactions from slave:5",
+     "Total no. of byte wise mosi comparisions passed:10",
+     "Total no. of byte wise miso comparisions passed:10",
+     "No. of byte wise mosi comparision failed:0",
+     "No. of byte wise miso comparision failed:0",
+     "8"
+    ],
+    "coverage_reports": [
+     "21.55",
+     "16.67"
+    ],
+    "finish_lines": [
+     "Simulation finished at time 3810000 ($finish called)"
+    ],
+    "exit_code": 0,
+    "warning_ids": [
+     "NO_DPI_USED",
+     "NO_VISIT_CHECK"
+    ],
+    "warnings": [
+     2
+    ],
+    "diagnostics": [],
+    "last_ps": 3810000,
+    "signals": {
+     "areset": {
+      "events": 3,
+      "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+     },
+     "cs": {
+      "events": 12,
+      "sha256": "7e6da458f7c552c97e5a56a65cb3a09519614cd1ccb4c989258ee416623d4d29"
+     },
+     "miso0": {
+      "events": 2,
+      "sha256": "eeb5d9b828c27ebf80d3a5f16e7d90b5ad9e29c4fd803bdc561daf5d4a92785f"
+     },
+     "mosi0": {
+      "events": 2,
+      "sha256": "5a6c4929ed814cb1b3f35d883e1a8d5e19c7cb0382816a130c6d813dbf29fdd8"
+     },
+     "pclk": {
+      "events": 382,
+      "sha256": "b5daa0f3051e15dc4c11fb094930851d3def4da116d319424b903d9a9642f638"
+     },
+     "sclk": {
+      "events": 162,
+      "sha256": "68f6b467a30385c9880250d898df26c6007a16307df932ca3b06cf36eed8c044"
+     }
+    }
+   }
+  },
+  "SpiSimpleFd32BitsTest": {
+   "kirimasim": {
+    "error": 0,
+    "fatal": 0,
+    "scoreboard_messages": [
+     "all mosi comparisions are succesful",
+     "all miso comparisions are succesful",
+     "No. of transactions from master:5",
+     "No. of transactions from slave:5",
+     "Total no. of byte wise mosi comparisions passed:20",
+     "Total no. of byte wise miso comparisions passed:20",
+     "No. of byte wise mosi comparision failed:0",
+     "No. of byte wise miso comparision failed:0",
+     "8"
+    ],
+    "coverage_reports": [
+     "21.55",
+     "16.67"
+    ],
+    "finish_lines": [
+     "<uvm-core>/src/base/uvm_test_runner.svh:297: $finish at 7010 ns",
+     "kirimasim: info: finish at 7010 ns"
+    ],
+    "exit_code": 0,
+    "warning_ids": [
+     "NO_DPI_USED",
+     "NO_VISIT_CHECK"
+    ],
+    "warnings": [
+     2
+    ],
+    "diagnostics": [],
+    "last_ps": 7010000,
+    "signals": {
+     "areset": {
+      "events": 3,
+      "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+     },
+     "cs": {
+      "events": 12,
+      "sha256": "edfcbc00907197c5eb9a74affb525b2cd95eae238b005c39730e8a077c2e63d2"
+     },
+     "miso0": {
+      "events": 62,
+      "sha256": "152659ffcf14a7eaa64b3f049c94b38ed7342c125b458491fcf0f1e9e945a9c0"
+     },
+     "mosi0": {
+      "events": 83,
+      "sha256": "5331c5c1583aad3947df7690cbe377c2e48a035066601977f4610cde773cc5af"
+     },
+     "pclk": {
+      "events": 702,
+      "sha256": "7e7474f54525064dcf60af21a3e0b0b2c0fcb3ddc0610c9dee8e0d8e70c87981"
+     },
+     "sclk": {
+      "events": 322,
+      "sha256": "31cb101ca94808474a8c6cf9b423e9db67fe0eed1614c99c63af155d3c12f298"
+     }
+    }
+   },
+   "xezim": {
+    "error": 0,
+    "fatal": 0,
+    "scoreboard_messages": [
+     "all mosi comparisions are succesful",
+     "all miso comparisions are succesful",
+     "No. of transactions from master:5",
+     "No. of transactions from slave:5",
+     "Total no. of byte wise mosi comparisions passed:20",
+     "Total no. of byte wise miso comparisions passed:20",
+     "No. of byte wise mosi comparision failed:0",
+     "No. of byte wise miso comparision failed:0",
+     "8"
+    ],
+    "coverage_reports": [
+     "21.55",
+     "16.67"
+    ],
+    "finish_lines": [
+     "Simulation finished at time 7010000 ($finish called)"
+    ],
+    "exit_code": 0,
+    "warning_ids": [
+     "NO_DPI_USED",
+     "NO_VISIT_CHECK"
+    ],
+    "warnings": [
+     2
+    ],
+    "diagnostics": [],
+    "last_ps": 7010000,
+    "signals": {
+     "areset": {
+      "events": 3,
+      "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+     },
+     "cs": {
+      "events": 12,
+      "sha256": "edfcbc00907197c5eb9a74affb525b2cd95eae238b005c39730e8a077c2e63d2"
+     },
+     "miso0": {
+      "events": 2,
+      "sha256": "eeb5d9b828c27ebf80d3a5f16e7d90b5ad9e29c4fd803bdc561daf5d4a92785f"
+     },
+     "mosi0": {
+      "events": 2,
+      "sha256": "5a6c4929ed814cb1b3f35d883e1a8d5e19c7cb0382816a130c6d813dbf29fdd8"
+     },
+     "pclk": {
+      "events": 702,
+      "sha256": "7e7474f54525064dcf60af21a3e0b0b2c0fcb3ddc0610c9dee8e0d8e70c87981"
+     },
+     "sclk": {
+      "events": 322,
+      "sha256": "31cb101ca94808474a8c6cf9b423e9db67fe0eed1614c99c63af155d3c12f298"
+     }
+    }
+   }
+  },
+  "SpiSimpleFd64BitsTest": {
+   "kirimasim": {
+    "error": 0,
+    "fatal": 0,
+    "scoreboard_messages": [
+     "all mosi comparisions are succesful",
+     "all miso comparisions are succesful",
+     "No. of transactions from master:5",
+     "No. of transactions from slave:5",
+     "Total no. of byte wise mosi comparisions passed:40",
+     "Total no. of byte wise miso comparisions passed:40",
+     "No. of byte wise mosi comparision failed:0",
+     "No. of byte wise miso comparision failed:0",
+     "8"
+    ],
+    "coverage_reports": [
+     "21.55",
+     "16.67"
+    ],
+    "finish_lines": [
+     "<uvm-core>/src/base/uvm_test_runner.svh:297: $finish at 13410 ns",
+     "kirimasim: info: finish at 13410 ns"
+    ],
+    "exit_code": 0,
+    "warning_ids": [
+     "NO_DPI_USED",
+     "NO_VISIT_CHECK"
+    ],
+    "warnings": [
+     2
+    ],
+    "diagnostics": [],
+    "last_ps": 13410000,
+    "signals": {
+     "areset": {
+      "events": 3,
+      "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+     },
+     "cs": {
+      "events": 12,
+      "sha256": "776e0c5ad12c728e5573281cb17250a76d5e10e1ae67f87da6e7db863deff2a4"
+     },
+     "miso0": {
+      "events": 122,
+      "sha256": "dc7ed6e0977c5a0dccd7d6808ceb1aff474bee8f01c56c545fa6e2936727c817"
+     },
+     "mosi0": {
+      "events": 161,
+      "sha256": "21a8cd642965def041a5c3405c2b3fc70c5a349e944da33e4ff898ac1edb23c1"
+     },
+     "pclk": {
+      "events": 1342,
+      "sha256": "ba1f16a6e0e7480fd04310e50e5f119080bc7c3bff2bf23b6e794e2e04dc80b2"
+     },
+     "sclk": {
+      "events": 642,
+      "sha256": "3631fcabd57b6f67df364880c998b5b1b9993ae8c04b0c3eb6d56943a7a3b960"
+     }
+    }
+   },
+   "xezim": {
+    "error": 0,
+    "fatal": 0,
+    "scoreboard_messages": [
+     "all mosi comparisions are succesful",
+     "all miso comparisions are succesful",
+     "No. of transactions from master:5",
+     "No. of transactions from slave:5",
+     "Total no. of byte wise mosi comparisions passed:40",
+     "Total no. of byte wise miso comparisions passed:40",
+     "No. of byte wise mosi comparision failed:0",
+     "No. of byte wise miso comparision failed:0",
+     "8"
+    ],
+    "coverage_reports": [
+     "21.55",
+     "16.67"
+    ],
+    "finish_lines": [
+     "Simulation finished at time 13410000 ($finish called)"
+    ],
+    "exit_code": 0,
+    "warning_ids": [
+     "NO_DPI_USED",
+     "NO_VISIT_CHECK"
+    ],
+    "warnings": [
+     2
+    ],
+    "diagnostics": [],
+    "last_ps": 13410000,
+    "signals": {
+     "areset": {
+      "events": 3,
+      "sha256": "7e3fa2e8206037ca3e314bd83c45c6e714bf67e9bc1e498d67be56a052b47e06"
+     },
+     "cs": {
+      "events": 12,
+      "sha256": "776e0c5ad12c728e5573281cb17250a76d5e10e1ae67f87da6e7db863deff2a4"
+     },
+     "miso0": {
+      "events": 2,
+      "sha256": "eeb5d9b828c27ebf80d3a5f16e7d90b5ad9e29c4fd803bdc561daf5d4a92785f"
+     },
+     "mosi0": {
+      "events": 2,
+      "sha256": "5a6c4929ed814cb1b3f35d883e1a8d5e19c7cb0382816a130c6d813dbf29fdd8"
+     },
+     "pclk": {
+      "events": 1342,
+      "sha256": "ba1f16a6e0e7480fd04310e50e5f119080bc7c3bff2bf23b6e794e2e04dc80b2"
+     },
+     "sclk": {
+      "events": 642,
+      "sha256": "3631fcabd57b6f67df364880c998b5b1b9993ae8c04b0c3eb6d56943a7a3b960"
+     }
+    }
+   }
+  }
+ }
+}

@@ -12,6 +12,10 @@ support; for that, see the [P1 support inventory](P1_SUPPORT.md) and
 checkpoint is in [P1 progress](notes/p1-icarus-progress.md), and
 user-visible changes are in the [CHANGELOG](../CHANGELOG.md).
 
+## P7 complete (2026-12-19)
+
+[0.7.0](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.0) closes [P7](notes/p7-exit.md). The [exit series](measurements/2026-12-19/p7-exit/README.md) used UVM 2020.3.2, measured the fixed 25 and both processors, and completed the CVA6 report for 1–8 threads. No external UVM speed ratio qualified. P15 retains the Ibex 1.40% goal.
+
 ## P7 and the first binary release (2026-12-16–17)
 
 [0.6.2](https://github.com/kurochan001/kirimasim/releases/tag/v0.6.2) shipped the five UVM optimizations, optional parallel execution, design inspection and line, branch and toggle coverage. Both archives were rebuilt from the same tag on December 17 JST. [Distribution and development checks](VALIDATION.md#p7-checks) · [SPI measurements](BENCHMARKS.md#p7-g6)

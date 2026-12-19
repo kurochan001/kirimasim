@@ -2,6 +2,10 @@
 
 [English](VALIDATION.md) · 日英で食い違う場合は英語版を正本とします。
 
+## P7 完了時の確認（2026-12-19、日本時間）
+
+`039052772` は Linux と macOS の [CI](https://github.com/kurochan001/kirimasim/actions/runs/50404294388)、ローカル CI の全 24 項目に合格しました。CTest は dev・ASan・UBSan が各 23,993 件、Release が 23,994 件すべて合格しました。[完了記録](notes/p7-exit.ja.md)では、夜間の検証をリリース判定と分けて説明しています。
+
 <a id="p7-checks"></a>
 
 ## P7 の検証と 0.6.2 の配布確認（2026-12-17、日本時間）

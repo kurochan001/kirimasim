@@ -2,10 +2,10 @@
 
 [日本語](README.ja.md) · The English version is authoritative when the versions differ.
 
-P1 was judged complete on November 15 at `241e6aaf`. Version 0.6.2 defaults to the tier 1 four-state VM. Use `--tier=native` to run eligible RTL as generated C++.
+P1 was judged complete on November 15 at `241e6aaf`. Version 0.7.0 defaults to the tier 1 four-state VM. Use `--tier=native` to run eligible RTL as generated C++.
 P2 completed SIR v1 and the shared runtime boundary. P3 met both Ibex/CoreMark targets in 0.3.0. P4, complete in 0.4.0, runs generated C++ and the VM across waits and fuses eligible static islands. P5, complete in 0.5.0, adds UVM, DPI-C, constrained randomization, concurrent assertions, functional coverage and the VPI that cocotb uses. P6, complete in 0.6.0, adds `trireg` nets, module paths with pulse control, timing checks with negative limits, VPI for paths and checks, and `$sdf_annotate`. 0.6.1 adds `kirimasim lib-create`, which makes a DPI-C library of a design for SystemVerilog hosts, from P6's embedding plan. [Embedding plan](notes/p6-embedding-plan.md) · [P6 acceptance record](notes/p6-acceptance-execution.md) · [P5 exit record](notes/p5-exit.md) · [P4 exit record](notes/p4-exit.md) · [P3 exit measurements](BENCHMARKS.md#p3-performance-targets) · [Release validation](VALIDATION.md) · [P2 exit checks](notes/p2-runtime-review.md) · [P1 exit report](notes/p1-m8-report.md) · [Release changes](../CHANGELOG.md)
 
-For 0.6.2, see [installation](USER_MANUAL.md#build-and-version), [design inspection](USER_MANUAL.md#inspect-the-hierarchy), [simulation threads](FAQ.md#does-it-use-more-than-one-thread) and [code coverage](USER_MANUAL.md#code-coverage). Follow [P7 validation](VALIDATION.md#p7-checks) and the [unreleased changes on main](../CHANGELOG.md#unreleased) separately.
+For 0.7.0, see [installation](USER_MANUAL.md#build-and-version), [design inspection](USER_MANUAL.md#inspect-the-hierarchy), [simulation threads](FAQ.md#does-it-use-more-than-one-thread) and [code coverage](USER_MANUAL.md#code-coverage). Follow [P7 validation](notes/p7-exit.md) and the [unreleased changes on main](../CHANGELOG.md#unreleased) separately.
 
 
 For the fixed 188 probes, the November 19 slang update brought the dense UDP case into the evaluated set. The dev run evaluated 187 probes with zero required gaps. Only `real_net` was excluded. [Probe comparison](measurements/2026-11-19/slang-e81bcd25-probes.json)
@@ -94,7 +94,7 @@ The repository's
 
 ## Develop and maintain kirimasim
 
-The [P3–P7 roadmap](notes/p3-p7-roadmap-revision.md) records the phases and mixed VM/native tests. The [P7 exit criteria](notes/p7-exit-proposal.md) define the current checks.
+The [P3–P7 roadmap](notes/p3-p7-roadmap-revision.md) records the phases and mixed VM/native tests. The [P7 exit criteria](notes/p7-exit-proposal.md) and [exit record](notes/p7-exit.md) describe the checks for 0.7.0.
 The [P5 plan](notes/p5-plan.md) (written on 2026-12-02, the day P5 started, and approved the same day) breaks P5 into work items for each milestone, from the UVM inventory (P5.0) to the remaining VPI, with the specifications to write, the decisions the maintainer takes and the 145 human checks still outstanding after P6.
 
 - [P8](notes/p8-design-introspection-plan.md) is approved. M1 shipped `kirimasim inspect` in 0.6.2. The saved database is planned for M1b. [Preparation for P8](notes/p8-preparation.md) includes the G9 name check.
@@ -105,7 +105,7 @@ The [P5 plan](notes/p5-plan.md) (written on 2026-12-02, the day P5 started, and 
 
 The [SPI transfer test](notes/p7-uvm-workloads.md#rerun-2026-12-11) passed five comparisons each for MOSI and MISO after support for `$countones` in constraints. The SPI tests also led to [faster reference scanning](https://github.com/kurochan001/kirimasim/commit/c6069a4357c905048d8514a5a2cb1bc921a36f9b) and a [coverage output fix for large designs](https://github.com/kurochan001/kirimasim/commit/0e6d4da2f79310546eb9ac5f0339f830dbd56787). The [P7 baseline](notes/p7-uvm-baseline.md) explains W1–W5. The [benchmark results](BENCHMARKS.md#p7-spi-avip) cover all five changes, including the cost of saving and reusing SIR.
 
-The [P15 plan](notes/p15-fewer-events-plan.md) targets synchronous RTL. See the [M0 measurements](notes/p15-m0-measurements.md) and [implementation](notes/p15-fewer-events-plan.md#implementation). P7 has implemented [parallel execution through M4](notes/p6-parallel-execution-plan.md#implementation). M5 measures scaling on two-state CVA6.
+The [P15 plan](notes/p15-fewer-events-plan.md) targets synchronous RTL. See the [M0 measurements](notes/p15-m0-measurements.md) and [implementation](notes/p15-fewer-events-plan.md#implementation). The [M5 report](measurements/2026-12-19/p7-exit/README.md) measures CVA6 scaling and independent test throughput.
 
 The [P6 plan for switch-level modeling, module paths and timing checks](notes/p6-timing-plan.md) (written and approved on 2026-12-05) covers the part of P6 that does not wait: gate-level netlists with the paths, pulse controls and timing checks of their cell libraries, and charge storage. The [P6 plan for embedding](notes/p6-embedding-plan.md) (written and approved on 2026-12-06) gives `lib-create`: a part of a design compiled into a library that another simulator calls through DPI-C, under a generated wrapper with four-state ports. A [review of the way forward from P4](notes/p4-onward-review-2026-11-29.md) (approved 2026-11-29) looks at P4–P11 together: where the remaining speed factor is, the order of work and approvals, and gaps between the plans. Three proposals follow from it, approved on 2026-11-29: [four censuses of regions](notes/p4-region-censuses-proposal.md) for P4, the [inventory before minimal UVM](notes/p5-uvm-inventory-proposal.md) for P5.0, and the [result file](notes/p10-m1-proposal.md) for P10 M1.
 

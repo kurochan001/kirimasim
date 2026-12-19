@@ -9,8 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-19
+
+P7 is complete. The [exit record](docs/notes/p7-exit.md) covers the UVM, RTL and parallel execution results and the work continuing in P15.
+
 ### Added
 
+- `kirimasim inspect --format=json` now includes `parentPath` for non-top instances and `valueHex` for string parameters that cannot round-trip through UTF-8. The driver streams the selected hierarchy. [Format](docs/spec/INTROSPECTION_SPEC.md)
 - Documented one-based byte columns for coverage and `first_error`, including UTF-8 source and tabs ([#279](https://github.com/kurochan001/kirimasim/issues/279)).
 - `--result` records the SHA-256 of each successful coverage output in `files.coverage_sha256` so readers can detect a file overwritten by another run ([#280](https://github.com/kurochan001/kirimasim/issues/280)).
 - Container methods on a fixed array property now use the selected queue, bounded queue, dynamic array or associative array ([#227](https://github.com/kurochan001/kirimasim/issues/227)).
@@ -20,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Native execution adjusts worker use to the batch size, reuses workers and commits results in order. `--sim-threads` still defaults to one. [CVA6 measurements](docs/measurements/2026-12-19/p7-exit/README.md)
 - [Updated the slang base to `93c005b9`](docs/notes/slang-93c005b9-update.md). The front end now uses upstream member selection on virtual interface expressions and keeps patch 49 only for access through clocking blocks.
 
 ### Fixed
@@ -1373,7 +1379,8 @@ remaining boundaries.
   was moved whole for each new one. With 4,000,000 children that each
   wait for a delay, the release build took 16 s and now takes 6.7 s.
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/kurochan001/kirimasim/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/kurochan001/kirimasim/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/kurochan001/kirimasim/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/kurochan001/kirimasim/compare/v0.5.0...v0.6.0

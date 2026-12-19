@@ -8,6 +8,8 @@ Date: 2026-12-02. Base `4133d0df`. Status: **approved on 2026-12-07** ([approval
 
 ## Implementation
 
+**M5 complete (2026-12-19).** The [scaling report](../measurements/2026-12-19/p7-exit/README.md) measures two-state CVA6 over 1,051,805 cycles. 1 thread 211.81 s, 8 threads 212.40 s. Four independent runs at one thread each completed 59.79 runs/h. All thread counts produced identical output.
+
 On 2026-12-14 the maintainer selected two-state CVA6 for the first scaling study. Its [M0 estimate](../measurements/2026-12-14/p7-parallel-m0/summary.md) of the serial kernel share was 37.54%, below the 50% threshold for starting M1. The [scheduler](../spec/SCHEDULER_SPEC.md), [worker boundary](../spec/RUNTIME_ABI.md) and [CLI](../spec/CLI.md) now define the M1 contract.
 
 M2 adds `--sim-threads=N`. For example, `kirimasim --tier=native --enable-pass=islands --sim-threads=2 top.sv` allows one worker alongside the simulation thread. At binding, the VM selects acyclic generated bodies with scalar inputs and a single blocking write or NBA. The scheduler groups consecutive ready members only while their reads and writes are independent. Each task receives a copy of its inputs. Only the simulation thread applies the effects, in the original order. If a notification changes which member is next, the scheduler discards the pending results and resumes from that position.

@@ -2,7 +2,7 @@
 
 [English](REFERENCE_MANUAL.md) · 日英で食い違う場合は英語版を正本とします。
 
-0.6.2 のコマンドラインと実行時の動作を説明します。検証済みの言語機能は[P1の対応一覧](P1_SUPPORT.ja.md)を参照してください。
+0.7.0 のコマンドラインと実行時の動作を説明します。検証済みの言語機能は[P1の対応一覧](P1_SUPPORT.ja.md)を参照してください。
 その後の `main` の修正は[変更履歴の未リリース欄](../CHANGELOG.ja.md)にあります。
 導入手順と最初の実行は[ユーザーマニュアル](USER_MANUAL.ja.md)を参照してください。
 
@@ -39,7 +39,7 @@ kirimasim --version
 | --- | --- |
 | サブコマンドなし | 設計をコンパイルして検証し、選んだ層で実行します。既定は 4 値の VM です。 |
 | `parse` | 前処理・構文解析・型検査・エラボレーション。SIRへの変換とシミュレーションは行わない |
-| `inspect` | ソースをエラボレートし、SIR への変換やシミュレーションを行わずに階層を表示します。`--instance` 省略時はすべてのトップが起点です。`--instance=<path>` は複数指定できます。`--depth=0`（既定）は起点のみ、`--depth=all` は子孫もすべて表示します。既定はテキストで、`--format=json` は標準出力に [`kirimasim.introspect/1`](spec/INTROSPECTION_SPEC.ja.md) を書きます。実行オプションや存在しないパスを渡すと終了コードは 2 です。 |
+| `inspect` | ソースをエラボレートし、SIR への変換やシミュレーションを行わずに階層を表示します。`--instance` 省略時はすべてのトップが起点です。`--instance=<path>` は複数指定できます。`--depth=0`（既定）は起点のみ、`--depth=all` は子孫もすべて表示します。既定はテキストで、`--format=json` は標準出力に [`kirimasim.introspect/1`](spec/INTROSPECTION_SPEC.ja.md) を書きます。実行オプションや存在しないパスを渡すと終了コードは 2 です。 トップ以外では、選択範囲の外でも親インスタンスを `parentPath` で示します。文字列パラメータは `valueHex` があれば 16 進数から元のバイト列を復元し、なければ `value` を UTF-8 に符号化します。 |
 | `--load-sir=<file>` | ソースの代わりに[形式 1 の設計](#saved-sir)を読み込み、検証します。 |
 | サブコマンドなしで`--dump-sir` | SIRを生成・検証し、テキストを出力してシミュレーション前に終了 |
 | `lib-create` | ソースからのビルドで、1 つのトップモジュールをコンパイルし、その DPI-C のライブラリを `--out-dir` に書く。SystemVerilog のホストがトップの代わりにコンパイルするラッパーのモジュール `<name>.sv`、`<name>.h`、共有ライブラリ `lib<name>.so`（Linux）または `lib<name>.dylib`（macOS）、`lib<name>.a`。入力オプション、`--state`、`--tier=vm\|native`、`--seed`、波形のオプション、`--lib-name` を受け付け、そのほかの実行のオプションは受け付けない。ライブラリに入れられない構文は、その位置のエラーで、終了コード 2（[CLI.md 1](spec/CLI.ja.md)、[LIB_EXPORT_SPEC](spec/LIB_EXPORT_SPEC.ja.md)） |

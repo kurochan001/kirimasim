@@ -1,0 +1,1095 @@
+{
+ "workload": "ibex",
+ "started": "2026-12-18T22:50:10.841672+00:00",
+ "git_head": "0390527726db569f24c7746ca80f28fc96cead37",
+ "version": "kirimasim 0.6.2 (commit 0390527726db), built with AppleClang 21.0.0.21000401",
+ "p4_version": null,
+ "icarus_version": "Icarus Verilog runtime version 14.0 (devel) (s20260301-1296-ga2f4a3ac1)",
+ "cycle_limit": 443198,
+ "final_cycle": 433198,
+ "crc": [
+  "e9f5",
+  "e714",
+  "1fd7",
+  "8e3a",
+  "e714"
+ ],
+ "inputs_sha256": {
+  "core.sir": "dc4dfdc46933044766fdc65714d681145ffd8e61a36858e307b901d5357071ba",
+  "ram.hex": "6af83d1f86eec882a9ef5791872d7520b82dc86367bab922d60a8277b8804e98"
+ },
+ "binary_sha256": {
+  "main-2": "fb8bf455bb52372289cd15fa4a104d08d9be4c4347bdba3154492c65a82c9d23",
+  "main-4": "fb8bf455bb52372289cd15fa4a104d08d9be4c4347bdba3154492c65a82c9d23",
+  "verilator-2": "8fb907a2d52c21e5206f670fc7e515caa0d46d6b8fd02b86f47fb88a9d3beca1",
+  "icarus-4": "b0752fc223258a20b0da49321d6e9276024ba3bffa7d70d36b6c748c06d7def6"
+ },
+ "commands": {
+  "main-2": [
+   "<kirimasim>",
+   "--load-sir=<core.sir>",
+   "--tier=native",
+   "--state=2",
+   "--cxx=/usr/bin/clang++",
+   "--cache-dir=<warm cache per mode>",
+   "--max-scc-iter=65536"
+  ],
+  "main-4": [
+   "<kirimasim>",
+   "--load-sir=<core.sir>",
+   "--tier=native",
+   "--state=4",
+   "--cxx=/usr/bin/clang++",
+   "--cache-dir=<warm cache per mode>",
+   "--max-scc-iter=65536"
+  ],
+  "verilator-2": [
+   "<Vtop>"
+  ],
+  "icarus-4": [
+   "<vvp>",
+   "<ibex14.vvp>"
+  ]
+ },
+ "warmup": [
+  {
+   "arm": "main-2",
+   "cap": 1,
+   "wall_s": 1.8501785,
+   "load_before": [
+    2.51220703125,
+    7.482421875,
+    11.43798828125
+   ],
+   "load_after": [
+    2.51220703125,
+    7.482421875,
+    11.43798828125
+   ],
+   "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+   "instructions_retired": 839307033,
+   "cycles_elapsed": 195602593,
+   "maximum_resident_set_size": 297926656,
+   "control": "cycle-limit 1 pc=00100080"
+  },
+  {
+   "arm": "main-4",
+   "cap": 1,
+   "wall_s": 2.462188625,
+   "load_before": [
+    2.51220703125,
+    7.482421875,
+    11.43798828125
+   ],
+   "load_after": [
+    2.470703125,
+    7.39111328125,
+    11.38232421875
+   ],
+   "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+   "instructions_retired": 909275355,
+   "cycles_elapsed": 216374965,
+   "maximum_resident_set_size": 298139648,
+   "control": "cycle-limit 1 pc=00100080"
+  },
+  {
+   "arm": "verilator-2",
+   "cap": 1,
+   "wall_s": 0.027573917,
+   "load_before": [
+    2.470703125,
+    7.39111328125,
+    11.38232421875
+   ],
+   "load_after": [
+    2.470703125,
+    7.39111328125,
+    11.38232421875
+   ],
+   "stdout_sha256": "b6b4fab7ff663750ad02b663374615d7c32b16f4261a4a51345d5f2b5505a56f",
+   "instructions_retired": 327854911,
+   "cycles_elapsed": 53856093,
+   "maximum_resident_set_size": 2473984,
+   "control": "cycle-limit 1 pc=00100080",
+   "version": "Verilator 5.054 2026-11-01"
+  },
+  {
+   "arm": "icarus-4",
+   "cap": 1,
+   "wall_s": 0.053201416,
+   "load_before": [
+    2.470703125,
+    7.39111328125,
+    11.38232421875
+   ],
+   "load_after": [
+    2.470703125,
+    7.39111328125,
+    11.38232421875
+   ],
+   "stdout_sha256": "0d788844cf073c0103e3f8617f009d19cdf84b5ba95e36c280fb980e40d81363",
+   "instructions_retired": 460582926,
+   "cycles_elapsed": 97223206,
+   "maximum_resident_set_size": 11157504,
+   "control": "cycle-limit 1 pc=00100080"
+  }
+ ],
+ "blocks": [
+  {
+   "index": 0,
+   "accepted": true,
+   "peak_load": 2.470703125,
+   "samples": [
+    {
+     "arm": "main-2",
+     "cap": 443198,
+     "wall_s": 9.459522958,
+     "load_before": [
+      2.470703125,
+      7.39111328125,
+      11.38232421875
+     ],
+     "load_after": [
+      2.404296875,
+      7.21337890625,
+      11.2724609375
+     ],
+     "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+     "instructions_retired": 210134213359,
+     "cycles_elapsed": 41866834583,
+     "maximum_resident_set_size": 40353792
+    },
+    {
+     "arm": "main-2",
+     "cap": 1,
+     "wall_s": 0.05463025,
+     "load_before": [
+      2.404296875,
+      7.21337890625,
+      11.2724609375
+     ],
+     "load_after": [
+      2.404296875,
+      7.21337890625,
+      11.2724609375
+     ],
+     "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+     "instructions_retired": 808620067,
+     "cycles_elapsed": 178270256,
+     "maximum_resident_set_size": 40108032,
+     "control": "cycle-limit 1 pc=00100080"
+    },
+    {
+     "arm": "main-4",
+     "cap": 443198,
+     "wall_s": 9.687231583,
+     "load_before": [
+      2.404296875,
+      7.21337890625,
+      11.2724609375
+     ],
+     "load_after": [
+      2.29150390625,
+      7.10986328125,
+      11.2119140625
+     ],
+     "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+     "instructions_retired": 213116992727,
+     "cycles_elapsed": 42533798732,
+     "maximum_resident_set_size": 40960000
+    },
+    {
+     "arm": "main-4",
+     "cap": 1,
+     "wall_s": 0.061196917,
+     "load_before": [
+      2.29150390625,
+      7.10986328125,
+      11.2119140625
+     ],
+     "load_after": [
+      2.29150390625,
+      7.10986328125,
+      11.2119140625
+     ],
+     "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+     "instructions_retired": 852713491,
+     "cycles_elapsed": 188945354,
+     "maximum_resident_set_size": 40861696,
+     "control": "cycle-limit 1 pc=00100080"
+    },
+    {
+     "arm": "verilator-2",
+     "cap": 443198,
+     "wall_s": 0.098829667,
+     "load_before": [
+      2.29150390625,
+      7.10986328125,
+      11.2119140625
+     ],
+     "load_after": [
+      2.29150390625,
+      7.10986328125,
+      11.2119140625
+     ],
+     "stdout_sha256": "e21cc2e2aafde429ebb0e6c846bb04764a35b696942b422522c1eda3474e9f36",
+     "instructions_retired": 2812097504,
+     "cycles_elapsed": 423358197,
+     "maximum_resident_set_size": 2555904,
+     "version": "Verilator 5.054 2026-11-01"
+    },
+    {
+     "arm": "verilator-2",
+     "cap": 1,
+     "wall_s": 0.018673667,
+     "load_before": [
+      2.29150390625,
+      7.10986328125,
+      11.2119140625
+     ],
+     "load_after": [
+      2.42822265625,
+      7.05810546875,
+      11.16943359375
+     ],
+     "stdout_sha256": "5bdbd0f99cb269493e0f277bf29d08cf7d7c17257ccfbaed2133a1f6b563b8d9",
+     "instructions_retired": 326937007,
+     "cycles_elapsed": 72140043,
+     "maximum_resident_set_size": 2473984,
+     "control": "cycle-limit 1 pc=00100080",
+     "version": "Verilator 5.054 2026-11-01"
+    },
+    {
+     "arm": "icarus-4",
+     "cap": 443198,
+     "wall_s": 47.810810042,
+     "load_before": [
+      2.42822265625,
+      7.05810546875,
+      11.16943359375
+     ],
+     "load_after": [
+      2.3505859375,
+      6.38134765625,
+      10.7060546875
+     ],
+     "stdout_sha256": "e0b5aa61688c2511a6309ef6b6ba27fb8a7189077b1420ca45c89122f04c8b07",
+     "instructions_retired": 1147595915839,
+     "cycles_elapsed": 210249553771,
+     "maximum_resident_set_size": 11223040
+    },
+    {
+     "arm": "icarus-4",
+     "cap": 1,
+     "wall_s": 0.024928958,
+     "load_before": [
+      2.3505859375,
+      6.38134765625,
+      10.7060546875
+     ],
+     "load_after": [
+      2.3505859375,
+      6.38134765625,
+      10.7060546875
+     ],
+     "stdout_sha256": "0d788844cf073c0103e3f8617f009d19cdf84b5ba95e36c280fb980e40d81363",
+     "instructions_retired": 453980444,
+     "cycles_elapsed": 96453905,
+     "maximum_resident_set_size": 11239424,
+     "control": "cycle-limit 1 pc=00100080"
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "accepted": true,
+   "peak_load": 2.70556640625,
+   "samples": [
+    {
+     "arm": "main-4",
+     "cap": 443198,
+     "wall_s": 9.868347875,
+     "load_before": [
+      2.3505859375,
+      6.38134765625,
+      10.7060546875
+     ],
+     "load_after": [
+      2.59716796875,
+      6.30224609375,
+      10.626953125
+     ],
+     "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+     "instructions_retired": 213114638969,
+     "cycles_elapsed": 42765351174,
+     "maximum_resident_set_size": 40943616
+    },
+    {
+     "arm": "main-4",
+     "cap": 1,
+     "wall_s": 0.061793667,
+     "load_before": [
+      2.59716796875,
+      6.30224609375,
+      10.626953125
+     ],
+     "load_after": [
+      2.59716796875,
+      6.30224609375,
+      10.626953125
+     ],
+     "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+     "instructions_retired": 852857997,
+     "cycles_elapsed": 191125027,
+     "maximum_resident_set_size": 40861696,
+     "control": "cycle-limit 1 pc=00100080"
+    },
+    {
+     "arm": "verilator-2",
+     "cap": 443198,
+     "wall_s": 0.100663208,
+     "load_before": [
+      2.59716796875,
+      6.30224609375,
+      10.626953125
+     ],
+     "load_after": [
+      2.59716796875,
+      6.30224609375,
+      10.626953125
+     ],
+     "stdout_sha256": "93ea7086d01b8611fef1d83fcc3915f68b13ef4b0f270b875bad374b4d1aac23",
+     "instructions_retired": 2812338592,
+     "cycles_elapsed": 426486787,
+     "maximum_resident_set_size": 2555904,
+     "version": "Verilator 5.054 2026-11-01"
+    },
+    {
+     "arm": "verilator-2",
+     "cap": 1,
+     "wall_s": 0.01642375,
+     "load_before": [
+      2.59716796875,
+      6.30224609375,
+      10.626953125
+     ],
+     "load_after": [
+      2.59716796875,
+      6.30224609375,
+      10.626953125
+     ],
+     "stdout_sha256": "70c49708c56c86af8feda8cef25b5c182141caeef37ce07f22030e3994986ee5",
+     "instructions_retired": 326956976,
+     "cycles_elapsed": 56970856,
+     "maximum_resident_set_size": 2473984,
+     "control": "cycle-limit 1 pc=00100080",
+     "version": "Verilator 5.054 2026-11-01"
+    },
+    {
+     "arm": "icarus-4",
+     "cap": 443198,
+     "wall_s": 48.120134208,
+     "load_before": [
+      2.59716796875,
+      6.30224609375,
+      10.626953125
+     ],
+     "load_after": [
+      2.70556640625,
+      5.80908203125,
+      10.19873046875
+     ],
+     "stdout_sha256": "e0b5aa61688c2511a6309ef6b6ba27fb8a7189077b1420ca45c89122f04c8b07",
+     "instructions_retired": 1148711482289,
+     "cycles_elapsed": 210435698451,
+     "maximum_resident_set_size": 11157504
+    },
+    {
+     "arm": "icarus-4",
+     "cap": 1,
+     "wall_s": 0.02496875,
+     "load_before": [
+      2.70556640625,
+      5.80908203125,
+      10.19873046875
+     ],
+     "load_after": [
+      2.70556640625,
+      5.80908203125,
+      10.19873046875
+     ],
+     "stdout_sha256": "0d788844cf073c0103e3f8617f009d19cdf84b5ba95e36c280fb980e40d81363",
+     "instructions_retired": 453884630,
+     "cycles_elapsed": 96358327,
+     "maximum_resident_set_size": 11108352,
+     "control": "cycle-limit 1 pc=00100080"
+    },
+    {
+     "arm": "main-2",
+     "cap": 443198,
+     "wall_s": 9.68662125,
+     "load_before": [
+      2.70556640625,
+      5.80908203125,
+      10.19873046875
+     ],
+     "load_after": [
+      2.5966796875,
+      5.68310546875,
+      10.1025390625
+     ],
+     "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+     "instructions_retired": 210133704630,
+     "cycles_elapsed": 42073800940,
+     "maximum_resident_set_size": 40468480
+    },
+    {
+     "arm": "main-2",
+     "cap": 1,
+     "wall_s": 0.052410708,
+     "load_before": [
+      2.5966796875,
+      5.68310546875,
+      10.1025390625
+     ],
+     "load_after": [
+      2.5966796875,
+      5.68310546875,
+      10.1025390625
+     ],
+     "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+     "instructions_retired": 808785181,
+     "cycles_elapsed": 177402080,
+     "maximum_resident_set_size": 40419328,
+     "control": "cycle-limit 1 pc=00100080"
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "accepted": true,
+   "peak_load": 2.5966796875,
+   "samples": [
+    {
+     "arm": "verilator-2",
+     "cap": 443198,
+     "wall_s": 0.100283042,
+     "load_before": [
+      2.5966796875,
+      5.68310546875,
+      10.1025390625
+     ],
+     "load_after": [
+      2.5966796875,
+      5.68310546875,
+      10.1025390625
+     ],
+     "stdout_sha256": "db8fc7d561ae2ae9fa36f8025aa4bae41f5770f7ca9e6490a052d33738214b0d",
+     "instructions_retired": 2812260697,
+     "cycles_elapsed": 423760813,
+     "maximum_resident_set_size": 2539520,
+     "version": "Verilator 5.054 2026-11-01"
+    },
+    {
+     "arm": "verilator-2",
+     "cap": 1,
+     "wall_s": 0.016537125,
+     "load_before": [
+      2.5966796875,
+      5.68310546875,
+      10.1025390625
+     ],
+     "load_after": [
+      2.5966796875,
+      5.68310546875,
+      10.1025390625
+     ],
+     "stdout_sha256": "c98c2e9033a7ee0124eb5ad4f3d4ea4b7f0c179c3ec2dca75d6f571e543f3832",
+     "instructions_retired": 326868588,
+     "cycles_elapsed": 60101304,
+     "maximum_resident_set_size": 2473984,
+     "control": "cycle-limit 1 pc=00100080",
+     "version": "Verilator 5.054 2026-11-01"
+    },
+    {
+     "arm": "icarus-4",
+     "cap": 443198,
+     "wall_s": 49.555078625,
+     "load_before": [
+      2.5966796875,
+      5.68310546875,
+      10.1025390625
+     ],
+     "load_after": [
+      2.03125,
+      5.10302734375,
+      9.66015625
+     ],
+     "stdout_sha256": "e0b5aa61688c2511a6309ef6b6ba27fb8a7189077b1420ca45c89122f04c8b07",
+     "instructions_retired": 1147580071886,
+     "cycles_elapsed": 216943150894,
+     "maximum_resident_set_size": 11157504
+    },
+    {
+     "arm": "icarus-4",
+     "cap": 1,
+     "wall_s": 0.024449583,
+     "load_before": [
+      2.03125,
+      5.10302734375,
+      9.66015625
+     ],
+     "load_after": [
+      2.03125,
+      5.10302734375,
+      9.66015625
+     ],
+     "stdout_sha256": "0d788844cf073c0103e3f8617f009d19cdf84b5ba95e36c280fb980e40d81363",
+     "instructions_retired": 453795511,
+     "cycles_elapsed": 93347108,
+     "maximum_resident_set_size": 11075584,
+     "control": "cycle-limit 1 pc=00100080"
+    },
+    {
+     "arm": "main-2",
+     "cap": 443198,
+     "wall_s": 9.7925935,
+     "load_before": [
+      2.03125,
+      5.10302734375,
+      9.66015625
+     ],
+     "load_after": [
+      2.02587890625,
+      5.00048828125,
+      9.5703125
+     ],
+     "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+     "instructions_retired": 210145494698,
+     "cycles_elapsed": 42263786640,
+     "maximum_resident_set_size": 40452096
+    },
+    {
+     "arm": "main-2",
+     "cap": 1,
+     "wall_s": 0.052698542,
+     "load_before": [
+      2.02587890625,
+      5.00048828125,
+      9.5703125
+     ],
+     "load_after": [
+      2.02587890625,
+      5.00048828125,
+      9.5703125
+     ],
+     "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+     "instructions_retired": 808699667,
+     "cycles_elapsed": 177592377,
+     "maximum_resident_set_size": 40419328,
+     "control": "cycle-limit 1 pc=00100080"
+    },
+    {
+     "arm": "main-4",
+     "cap": 443198,
+     "wall_s": 9.722557833,
+     "load_before": [
+      2.02587890625,
+      5.00048828125,
+      9.5703125
+     ],
+     "load_after": [
+      1.86767578125,
+      4.8681640625,
+      9.4697265625
+     ],
+     "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+     "instructions_retired": 213112886964,
+     "cycles_elapsed": 42090262323,
+     "maximum_resident_set_size": 40976384
+    },
+    {
+     "arm": "main-4",
+     "cap": 1,
+     "wall_s": 0.062687334,
+     "load_before": [
+      1.86767578125,
+      4.8681640625,
+      9.4697265625
+     ],
+     "load_after": [
+      1.86767578125,
+      4.8681640625,
+      9.4697265625
+     ],
+     "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+     "instructions_retired": 852886504,
+     "cycles_elapsed": 189293836,
+     "maximum_resident_set_size": 40960000,
+     "control": "cycle-limit 1 pc=00100080"
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "accepted": true,
+   "peak_load": 2.2490234375,
+   "samples": [
+    {
+     "arm": "icarus-4",
+     "cap": 443198,
+     "wall_s": 49.271832708,
+     "load_before": [
+      1.86767578125,
+      4.8681640625,
+      9.4697265625
+     ],
+     "load_after": [
+      2.2490234375,
+      4.53955078125,
+      9.08544921875
+     ],
+     "stdout_sha256": "e0b5aa61688c2511a6309ef6b6ba27fb8a7189077b1420ca45c89122f04c8b07",
+     "instructions_retired": 1147591487652,
+     "cycles_elapsed": 214447107233,
+     "maximum_resident_set_size": 11337728
+    },
+    {
+     "arm": "icarus-4",
+     "cap": 1,
+     "wall_s": 0.02553375,
+     "load_before": [
+      2.2490234375,
+      4.53955078125,
+      9.08544921875
+     ],
+     "load_after": [
+      2.2490234375,
+      4.53955078125,
+      9.08544921875
+     ],
+     "stdout_sha256": "0d788844cf073c0103e3f8617f009d19cdf84b5ba95e36c280fb980e40d81363",
+     "instructions_retired": 453956374,
+     "cycles_elapsed": 96571106,
+     "maximum_resident_set_size": 11173888,
+     "control": "cycle-limit 1 pc=00100080"
+    },
+    {
+     "arm": "main-2",
+     "cap": 443198,
+     "wall_s": 9.605344833,
+     "load_before": [
+      2.2490234375,
+      4.53955078125,
+      9.08544921875
+     ],
+     "load_after": [
+      2.2041015625,
+      4.455078125,
+      9.001953125
+     ],
+     "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+     "instructions_retired": 210129758009,
+     "cycles_elapsed": 41615674668,
+     "maximum_resident_set_size": 40419328
+    },
+    {
+     "arm": "main-2",
+     "cap": 1,
+     "wall_s": 0.053455042,
+     "load_before": [
+      2.2041015625,
+      4.455078125,
+      9.001953125
+     ],
+     "load_after": [
+      2.2041015625,
+      4.455078125,
+      9.001953125
+     ],
+     "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+     "instructions_retired": 809227126,
+     "cycles_elapsed": 181924455,
+     "maximum_resident_set_size": 40402944,
+     "control": "cycle-limit 1 pc=00100080"
+    },
+    {
+     "arm": "main-4",
+     "cap": 443198,
+     "wall_s": 9.739230583,
+     "load_before": [
+      2.2041015625,
+      4.455078125,
+      9.001953125
+     ],
+     "load_after": [
+      2.0185546875,
+      4.3408203125,
+      8.90771484375
+     ],
+     "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+     "instructions_retired": 213108697055,
+     "cycles_elapsed": 42180211098,
+     "maximum_resident_set_size": 40943616
+    },
+    {
+     "arm": "main-4",
+     "cap": 1,
+     "wall_s": 0.062378958,
+     "load_before": [
+      2.0185546875,
+      4.3408203125,
+      8.90771484375
+     ],
+     "load_after": [
+      2.0185546875,
+      4.3408203125,
+      8.90771484375
+     ],
+     "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+     "instructions_retired": 852984463,
+     "cycles_elapsed": 187817324,
+     "maximum_resident_set_size": 40927232,
+     "control": "cycle-limit 1 pc=00100080"
+    },
+    {
+     "arm": "verilator-2",
+     "cap": 443198,
+     "wall_s": 0.100640166,
+     "load_before": [
+      2.0185546875,
+      4.3408203125,
+      8.90771484375
+     ],
+     "load_after": [
+      2.0185546875,
+      4.3408203125,
+      8.90771484375
+     ],
+     "stdout_sha256": "439d6b451c87ecf41e4c8a7850d91850725a70d14b12f6b1b4013e7a6ead20ee",
+     "instructions_retired": 2812370880,
+     "cycles_elapsed": 424493725,
+     "maximum_resident_set_size": 2555904,
+     "version": "Verilator 5.054 2026-11-01"
+    },
+    {
+     "arm": "verilator-2",
+     "cap": 1,
+     "wall_s": 0.015579459,
+     "load_before": [
+      2.0185546875,
+      4.3408203125,
+      8.90771484375
+     ],
+     "load_after": [
+      2.0185546875,
+      4.3408203125,
+      8.90771484375
+     ],
+     "stdout_sha256": "cddb71ff0bb7928578168ddb23ada872808b885b02183d12346a29a08c65cad0",
+     "instructions_retired": 326906407,
+     "cycles_elapsed": 54674375,
+     "maximum_resident_set_size": 2473984,
+     "control": "cycle-limit 1 pc=00100080",
+     "version": "Verilator 5.054 2026-11-01"
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "accepted": true,
+   "peak_load": 2.4052734375,
+   "samples": [
+    {
+     "arm": "main-2",
+     "cap": 443198,
+     "wall_s": 9.628076792,
+     "load_before": [
+      2.0185546875,
+      4.3408203125,
+      8.90771484375
+     ],
+     "load_after": [
+      2.021484375,
+      4.263671875,
+      8.82666015625
+     ],
+     "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+     "instructions_retired": 210130786843,
+     "cycles_elapsed": 41688757288,
+     "maximum_resident_set_size": 40468480
+    },
+    {
+     "arm": "main-2",
+     "cap": 1,
+     "wall_s": 0.05436675,
+     "load_before": [
+      2.021484375,
+      4.263671875,
+      8.82666015625
+     ],
+     "load_after": [
+      2.021484375,
+      4.263671875,
+      8.82666015625
+     ],
+     "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+     "instructions_retired": 808671333,
+     "cycles_elapsed": 184473906,
+     "maximum_resident_set_size": 40402944,
+     "control": "cycle-limit 1 pc=00100080"
+    },
+    {
+     "arm": "main-4",
+     "cap": 443198,
+     "wall_s": 9.748699791,
+     "load_before": [
+      2.021484375,
+      4.263671875,
+      8.82666015625
+     ],
+     "load_after": [
+      2.4052734375,
+      4.271484375,
+      8.77587890625
+     ],
+     "stdout_sha256": "6c857c7e3784ba83edfa412dd1a48012f7508757b0f38fe4501a10495ff7cc3e",
+     "instructions_retired": 213109480920,
+     "cycles_elapsed": 42181791041,
+     "maximum_resident_set_size": 40976384
+    },
+    {
+     "arm": "main-4",
+     "cap": 1,
+     "wall_s": 0.062027166,
+     "load_before": [
+      2.4052734375,
+      4.271484375,
+      8.77587890625
+     ],
+     "load_after": [
+      2.4052734375,
+      4.271484375,
+      8.77587890625
+     ],
+     "stdout_sha256": "87a3ec58ac089f13a107faaadd94219e562cc54da0e6df0af3a0b5670d19bb37",
+     "instructions_retired": 852578112,
+     "cycles_elapsed": 187792339,
+     "maximum_resident_set_size": 40976384,
+     "control": "cycle-limit 1 pc=00100080"
+    },
+    {
+     "arm": "verilator-2",
+     "cap": 443198,
+     "wall_s": 0.099471625,
+     "load_before": [
+      2.4052734375,
+      4.271484375,
+      8.77587890625
+     ],
+     "load_after": [
+      2.4052734375,
+      4.271484375,
+      8.77587890625
+     ],
+     "stdout_sha256": "1e289c81851648a75210171ca1b1a6167b6e90ed635e6a6ea74ba19912e1a221",
+     "instructions_retired": 2812058169,
+     "cycles_elapsed": 419553617,
+     "maximum_resident_set_size": 2555904,
+     "version": "Verilator 5.054 2026-11-01"
+    },
+    {
+     "arm": "verilator-2",
+     "cap": 1,
+     "wall_s": 0.015685666,
+     "load_before": [
+      2.4052734375,
+      4.271484375,
+      8.77587890625
+     ],
+     "load_after": [
+      2.4052734375,
+      4.271484375,
+      8.77587890625
+     ],
+     "stdout_sha256": "40388a318b326cc562aa48ae57add44ade365496990806752d9970120f3a1d48",
+     "instructions_retired": 326932386,
+     "cycles_elapsed": 56647678,
+     "maximum_resident_set_size": 2473984,
+     "control": "cycle-limit 1 pc=00100080",
+     "version": "Verilator 5.054 2026-11-01"
+    },
+    {
+     "arm": "icarus-4",
+     "cap": 443198,
+     "wall_s": 48.4673685,
+     "load_before": [
+      2.4052734375,
+      4.271484375,
+      8.77587890625
+     ],
+     "load_after": [
+      2.20556640625,
+      3.9697265625,
+      8.408203125
+     ],
+     "stdout_sha256": "e0b5aa61688c2511a6309ef6b6ba27fb8a7189077b1420ca45c89122f04c8b07",
+     "instructions_retired": 1147584714235,
+     "cycles_elapsed": 210788388340,
+     "maximum_resident_set_size": 11272192
+    },
+    {
+     "arm": "icarus-4",
+     "cap": 1,
+     "wall_s": 0.025377167,
+     "load_before": [
+      2.20556640625,
+      3.9697265625,
+      8.408203125
+     ],
+     "load_after": [
+      2.20556640625,
+      3.9697265625,
+      8.408203125
+     ],
+     "stdout_sha256": "0d788844cf073c0103e3f8617f009d19cdf84b5ba95e36c280fb980e40d81363",
+     "instructions_retired": 453715538,
+     "cycles_elapsed": 95373293,
+     "maximum_resident_set_size": 11059200,
+     "control": "cycle-limit 1 pc=00100080"
+    }
+   ]
+  }
+ ],
+ "target_blocks": 5,
+ "load_limit": 9.0,
+ "host": {
+  "cpu": "Apple M5 Max",
+  "logical_cpus": 18,
+  "physical_cpus": 18,
+  "memory_bytes": 137438953472,
+  "os": "macOS 27.2.1",
+  "arch": "arm64",
+  "cxx": "Apple clang version 21.0.0 (clang-2100.4.1.1)"
+ },
+ "medians": {
+  "main-2": {
+   "count": 5,
+   "full_s": 9.628076792,
+   "one_s": 0.053455042,
+   "differential_s": 9.57462175,
+   "full_range_s": [
+    9.459522958,
+    9.7925935
+   ],
+   "full_instructions_per_sim_cycle": 485075.42654859903,
+   "differential_instructions_per_sim_cycle": 483209.72897550074,
+   "rss_bytes": 40452096,
+   "control": "cycle-limit 1 pc=00100080"
+  },
+  "main-4": {
+   "count": 5,
+   "full_s": 9.739230583,
+   "one_s": 0.062027166,
+   "differential_s": 9.677203417,
+   "full_range_s": [
+    9.687231583,
+    9.868347875
+   ],
+   "full_instructions_per_sim_cycle": 491952.61050143355,
+   "differential_instructions_per_sim_cycle": 489984.99289468763,
+   "rss_bytes": 40960000,
+   "control": "cycle-limit 1 pc=00100080"
+  },
+  "verilator-2": {
+   "count": 5,
+   "full_s": 0.100283042,
+   "one_s": 0.01642375,
+   "differential_s": 0.083859292,
+   "full_range_s": [
+    0.098829667,
+    0.100663208
+   ],
+   "full_instructions_per_sim_cycle": 6491.859835456304,
+   "differential_instructions_per_sim_cycle": 5737.178029857086,
+   "rss_bytes": 2555904,
+   "control": "cycle-limit 1 pc=00100080"
+  },
+  "icarus-4": {
+   "count": 5,
+   "full_s": 48.4673685,
+   "one_s": 0.02496875,
+   "differential_s": 48.44239975,
+   "full_range_s": [
+    47.810810042,
+    49.555078625
+   ],
+   "full_instructions_per_sim_cycle": 2649115.387541032,
+   "differential_instructions_per_sim_cycle": 2648073.747098895,
+   "rss_bytes": 11223040,
+   "control": "cycle-limit 1 pc=00100080"
+  }
+ },
+ "finished": "2026-12-18T22:55:56.742638+00:00",
+ "model_sha256": {
+  "main-2/native-v1/0db74872b4ec07f099d4194e34b1f2d6efaa722bd4564800dd1cdf81f556d0f1/model.so": "62d3b8c610eb2861c896b33e1ec9bc2fb725fb3af3ab1ce3ba8883aaa511ec6f",
+  "main-4/native-v1/6540f91eecdffc7badb0f0c887b1eb4258a5f91b663a31538c65a60537daa3d6/model.so": "25cfc77712b4129e2b74866b9fd91efe23e7c03c96720845786d7e0b2a90ff00",
+  "main-4/native-v1/76b9e485f2e542fc346d58f61905cde6ab1c11418ac16cb9794bf4bb40ec5ba1/model.so": "a85b48a27d2a9d370a86bd7c3fe995b3914989fe3b0ae529b24d4dcd2ea9e836"
+ },
+ "plusargs": [
+  "+image=<ram.hex>",
+  "+cycles=<cycle_limit>"
+ ],
+ "verilator": {
+  "version": "Verilator 5.054 2026-11-01 rev vUNKNOWN-built20261101",
+  "flags": [
+   "--binary",
+   "--timing",
+   "--threads",
+   "1",
+   "--top-module",
+   "top",
+   "-Wno-fatal"
+  ],
+  "cva6_extra": [
+   "--timescale",
+   "1us/1us",
+   "-DHPDCACHE_ASSERT_OFF",
+   "-f",
+   "<CVA6 synthesis file list>"
+  ]
+ },
+ "icarus": {
+  "version": "Icarus Verilog runtime version 14.0 (devel) (s20260301-1296-ga2f4a3ac1)",
+  "invocation": [
+   "vvp",
+   "ibex14.vvp"
+  ],
+  "image_sha256": "4f5f317c2f933e5dac123603b4cf437da35c109c86cc160bfbb531f0d8939c58"
+ },
+ "reference": {
+  "main-2": {
+   "full_s": 9.60329875,
+   "ratio": 1.0025801594478148
+  },
+  "main-4": {
+   "full_s": 9.775713833,
+   "ratio": 0.9962679707463569
+  }
+ },
+ "host_flags": [
+  "-O3",
+  "-DNDEBUG",
+  "-ffp-contract=off"
+ ],
+ "native_flags": [
+  "-std=c++20",
+  "-O2",
+  "-fPIC",
+  "-shared",
+  "-fno-exceptions",
+  "-fno-rtti",
+  "-ffp-contract=off",
+  "-fno-fast-math"
+ ]
+}

@@ -2,7 +2,7 @@
 
 [日本語](REFERENCE_MANUAL.ja.md) · The English version is authoritative when the versions differ.
 
-This manual describes the command-line interface and runtime behavior of release 0.6.2. See the [P1 support inventory](P1_SUPPORT.md) for tested language forms.
+This manual describes the command-line interface and runtime behavior of release 0.7.0. See the [P1 support inventory](P1_SUPPORT.md) for tested language forms.
 For later fixes on `main`, see the [unreleased changes](../CHANGELOG.md#unreleased).
 For installation and a guided first run, use the [User Manual](USER_MANUAL.md).
 
@@ -40,7 +40,7 @@ kirimasim --version
 | --- | --- |
 | No subcommand | Compile and verify the design, then run it on the selected tier. The default is the four-state VM. |
 | `parse` | Preprocess, parse, type-check and elaborate; do not lower or simulate |
-| `inspect` | Elaborate source and print the hierarchy without lowering to SIR or simulating. With no `--instance`, select all top instances. Repeat `--instance=<path>` to select several roots. `--depth=0` (default) shows the roots, `--depth=all` includes every descendant. Output defaults to text. `--format=json` writes [`kirimasim.introspect/1`](spec/INTROSPECTION_SPEC.md) to stdout. Run options and missing paths give exit code 2. |
+| `inspect` | Elaborate source and print the hierarchy without lowering to SIR or simulating. With no `--instance`, select all top instances. Repeat `--instance=<path>` to select several roots. `--depth=0` (default) shows the roots, `--depth=all` includes every descendant. Output defaults to text. `--format=json` writes [`kirimasim.introspect/1`](spec/INTROSPECTION_SPEC.md) to stdout. Run options and missing paths give exit code 2. For a non-top instance, `parentPath` identifies the enclosing instance even if it is outside the selection. For string parameters, decode `valueHex` when present to recover all original bytes, otherwise encode `value` as UTF-8. |
 | `--load-sir=<file>` | Read and verify a [format-1 design](#saved-sir) in place of source files. |
 | `--dump-sir` with no subcommand | Compile and verify SIR, print its text form and stop before simulation |
 | `lib-create` | In a source build, compile one top module and write a DPI-C library of it into `--out-dir`: `<name>.sv`, a wrapper module that a SystemVerilog host compiles in place of the top, `<name>.h`, the shared library `lib<name>.so` (Linux) or `lib<name>.dylib` (macOS), and `lib<name>.a`. It takes the input options, `--state`, `--tier=vm\|native`, `--seed`, the waveform options and `--lib-name`, and no other run option. A construct that the library cannot hold is an error at its position, exit code 2 ([CLI.md 1](spec/CLI.md), [LIB_EXPORT_SPEC](spec/LIB_EXPORT_SPEC.md)) |

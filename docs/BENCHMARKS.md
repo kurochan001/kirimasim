@@ -6,6 +6,16 @@ Elapsed time measures speed under the recorded conditions, while
 [PerfCount](GLOSSARY.md#perfcount) measures operation counts without establishing
 elapsed-time performance.
 
+<a id="p7-exit"></a>
+
+## P7 exit · December 19, 2026
+
+[All measurements and controls](measurements/2026-12-19/p7-exit/README.md) · [Decision](notes/p7-exit.md)
+
+On Apple M5 Max at `039052772`, four-state Ibex reached 4.98× Icarus and two-state Ibex reached 1.0416% of Verilator. Two-state CVA6 reached 0.4010% of Verilator. Native speed on the fixed 25 retained 99.01% of the reference geometric mean. SPI passed all ten time limits with UVM 2020.3.2. External UVM timing remains pending.
+
+[![1 thread 211.81 s, 8 threads 212.40 s. Four independent runs at one thread each completed 59.79 runs/h.](diagrams/p7-cva6-exit.svg)](measurements/2026-12-19/p7-exit/README.md)
+
 <a id="p7-g6"></a>
 
 ## SPI UVM timing and coverage cost (P7 G6, 2026-12-17)
