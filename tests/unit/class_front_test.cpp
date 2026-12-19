@@ -384,8 +384,8 @@ TEST(ClassFront, UnsupportedClassBoundariesAreSourceDiagnostics) {
     for (const auto* source :
          {"class Box;int data;endclass module top;Box a;int r;initial begin a=new;"
           "r<=@(a.data) 7;end endmodule",
-          // An array of events as a property stays unsupported (15.5).
-          "class Box;event e[2];endclass module top;Box a;initial a=new;endmodule",
+          // Events in a dynamic container stay unsupported (15.5).
+          "class Box;event e[$];endclass module top;Box a;initial a=new;endmodule",
           "class Box;int data;endclass module top;Box a;initial begin a=new;a.data<=3;end "
           "endmodule"}) {
         const auto compiled = compile(source);

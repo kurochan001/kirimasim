@@ -2,7 +2,7 @@
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Event initialization must preserve rebinding restrictions and constructor counts."""
+"""Initialized events can be rebound and compared; constructor counts stay exact."""
 
 import argparse
 from pathlib import Path
@@ -19,27 +19,36 @@ def main():
     with tempfile.TemporaryDirectory(prefix='kirimasim-event-init-') as directory:
         source = Path(directory, 'probe.sv')
         for home in ('initial', 'task', 'function'):
+            # (statements, what they print; None for a diagnostic of %d)
             statements = (
-                'automatic event shared=a;shared=b;',
-                'automatic event shared=a;$display("%0d",shared==b);',
-                'automatic event shared=a;$display("%0d",shared);',
-                "automatic event originals[0:1];automatic event shared[0:1]='{originals[0],originals[1]};shared='{originals[1],originals[0]};",
+                ('automatic event shared=a;shared=b;$display("%0d%0d",shared==b,shared==a);',
+                 '10\n'),
+                ('automatic event shared=a;$display("%0d",shared==b);', '0\n'),
+                ('automatic event shared=a;$display("%0d",shared);', None),
+                ("automatic event originals[0:1];"
+                 "automatic event shared[0:1]='{originals[0],originals[1]};"
+                 "shared='{originals[1],originals[0]};"
+                 '$display("%0d%0d%0d",shared[0]==originals[1],shared[1]==originals[0],'
+                 'shared[0]==shared[1]);', '110\n'),
             )
-            for statement in statements:
+            for statement, printed in statements:
                 ret = 'void ' if home == 'function' else ''
                 body = (f'initial begin {statement} end' if home == 'initial'
                         else f'{home} automatic {ret}run();{statement}end{home} initial run();')
                 source.write_text('module top;event a,b;\n' + body + '\nendmodule\n')
                 result = subprocess.run([binary, source.name], cwd=directory, capture_output=True,
                                         text=True, timeout=15, check=False)
-                assert result.returncode == 2 and not result.stdout, result.stdout + result.stderr
-                message = ("value of type 'event' is invalid for '%d' format specifier"
-                           if statement.endswith('"%0d",shared);') else
-                           'unsupported: event used as a value')
-                assert message in result.stderr, result.stderr
-                assert re.search(r'probe\.sv:2:\d+: error:', result.stderr), result.stderr
                 assert 'internal error' not in result.stderr, result.stderr
                 checked += 1
+                if printed is not None:
+                    assert result.returncode == 0, result.stderr
+                    assert result.stdout == printed, result.stdout
+                    assert ': error:' not in result.stderr, result.stderr
+                    continue
+                assert result.returncode == 2 and not result.stdout, result.stdout + result.stderr
+                message = "value of type 'event' is invalid for '%d' format specifier"
+                assert message in result.stderr, result.stderr
+                assert re.search(r'probe\.sv:2:\d+: error:', result.stderr), result.stderr
         for home in ('initial', 'task'):
             statement = 'automatic event shared=null;@(shared);'
             body = ('initial begin ' + statement + ' end' if home == 'initial' else
@@ -64,7 +73,7 @@ def main():
                                     capture_output=True, text=True, timeout=15, check=False)
             assert result.returncode == 0, result.stderr
             assert result.stdout.count('event.new') == constructors, result.stdout
-    print(f'{checked} positioned event-initialization boundaries and 4 constructor-count designs checked')
+    print(f'{checked} event-initialization designs and 4 constructor-count designs checked')
     return 0
 
 

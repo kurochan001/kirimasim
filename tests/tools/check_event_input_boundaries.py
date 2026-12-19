@@ -2,7 +2,7 @@
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Input sharing must not enable event rebinding, aliases or comparisons."""
+"""Event arguments share, rebind and compare events; what stays refused has a position."""
 
 import argparse
 from pathlib import Path
@@ -19,9 +19,12 @@ def main():
     with tempfile.TemporaryDirectory(prefix='kirimasim-event-input-') as directory:
         source = Path(directory, 'probe.sv')
         cases = []
-        initialized = []
+        accepted = []
         for home in ('initial', 'task', 'function'):
-            for statement in ('a=b;', '$display("%0d",a==b);', 'automatic event shared=a;'):
+            for statement, printed in (
+                    ('a=b;$display("%0d",a==b);', '1\n'), ('$display("%0d",a==b);', '0\n'),
+                    ('automatic event shared=a;', ''),
+                    ('automatic event shared=a;$display("%0d",shared==a);', '1\n')):
                 body = statement
                 if home == 'initial':
                     body = 'initial begin ' + body + ' end'
@@ -29,17 +32,19 @@ def main():
                     ret = 'void ' if home == 'function' else ''
                     body = f'{home} automatic {ret}run();{body}end{home} initial run();'
                 text = 'module top;event a,b;\n' + body + '\nendmodule\n'
-                if statement == 'automatic event shared=a;':
-                    initialized.append(text)
-                else:
-                    cases.append((text, 'unsupported: event used as a value',
-                                  r'probe\.sv:2:\d+: error:'))
+                accepted.append((text, printed))
         for direction in ('output', 'inout'):
-            for dimensions in ('', '[0:1]'):
-                cases.append((f'module top;event a{dimensions};\n'
-                              f'task automatic run({direction} event value{dimensions});endtask\n'
-                              'initial run(a);endmodule\n',
-                              'unsupported: automatic event argument', r'probe\.sv:2:\d+: error:'))
+            # An output formal that nothing writes has an event of its own,
+            # and an inout formal keeps the actual's (13.5, 15.5.5).
+            for dimensions, element in (('', ''), ('[0:1]', '[1]')):
+                for write, same, null in ((f'value{element}=null;', 0, 1),
+                                          ('', int(direction == 'inout'), 0)):
+                    accepted.append((
+                        f'module top;event a{dimensions},b;\n'
+                        f'task automatic run({direction} event value{dimensions});{write}endtask\n'
+                        f'initial begin b=a{element};run(a);'
+                        f'$display("%0d%0d",a{element}==b,a{element}==null);end endmodule\n',
+                        f'{same}{null}\n'))
         cases.append(('module top;\ntask automatic run(input event value);@(value);endtask\n'
                       'initial run(null);endmodule\n', 'wait on a null event', r'probe\.sv:2: error:'))
         for call in ('seen(root)', 'nested(root)'):
@@ -60,12 +65,13 @@ def main():
             assert re.search(position, result.stderr), result.stderr
             assert 'internal error' not in result.stderr, result.stderr
             checked += 1
-        assert len(initialized) == 3
-        for text in initialized:
+        assert len(accepted) == 20
+        for text, printed in accepted:
             source.write_text(text)
             result = subprocess.run([binary, source.name], cwd=directory, capture_output=True,
                                     text=True, timeout=15, check=False)
-            assert result.returncode == 0 and not result.stdout, result.stdout + result.stderr
+            assert result.returncode == 0, text + result.stderr
+            assert result.stdout == printed, text + result.stdout
             assert ': error:' not in result.stderr, result.stderr
             assert 'internal error' not in result.stderr, result.stderr
         for index, after in (('0', 0), ('index++', 1)):
@@ -86,7 +92,7 @@ endmodule
             assert result.returncode == 0, result.stderr
             assert result.stdout == f'calls=1 index={after} values=17,29\n', result.stdout
             assert ': error:' not in result.stderr, result.stderr
-    print(f'{checked} positioned event-input boundaries, 3 initialization copies and 2 effectful aggregate bases checked')
+    print(f'{checked} positioned event-input boundaries, {len(accepted)} event values and 2 effectful aggregate bases checked')
     return 0
 
 

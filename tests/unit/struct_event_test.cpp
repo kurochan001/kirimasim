@@ -270,7 +270,7 @@ endmodule
     EXPECT_LT(result.allocated, 32U);
 }
 
-TEST(StructEvent, RebindingCopybackAndReturningEventRecordsRemainOutsideTheContract) {
+TEST(StructEvent, RebindingCopybackAndReturningEventRecordsCompile) {
     for (const auto source :
          {"typedef struct {event e; int n;} T; T a,b; initial a=b;",
           "typedef struct {event e; int n;} T; task automatic set(output T a); endtask "
@@ -283,8 +283,8 @@ TEST(StructEvent, RebindingCopybackAndReturningEventRecordsRemainOutsideTheContr
         const auto parsed = front::parseAndElaborate(files);
         ASSERT_TRUE(parsed.success) << parsed.diagnostics;
         const auto compiled = front::compile(files);
-        EXPECT_FALSE(compiled.success);
-        EXPECT_TRUE(compiled.unsupported);
+        EXPECT_TRUE(compiled.success) << compiled.diagnostics;
+        EXPECT_FALSE(compiled.unsupported);
         EXPECT_TRUE(compiled.verifyErrors.empty()) << compiled.verifyErrors;
     }
 }

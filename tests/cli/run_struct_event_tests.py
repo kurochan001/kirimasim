@@ -169,22 +169,42 @@ endtask
     return result
 
 
-def rejected():
+def values():
+    """Whole structures with events as values (15.5.5)."""
+    result = []
+    copied = 'a.ready==b.ready && a.done==b.done && a.ready!=a.done'
     for automatic in (False, True):
-        for assignment in ('a=b;', 'a<=b;', 'a=#1 b;', 'a<=#1 b;', 'a<=@(go) b;'):
+        for assignment, wait in (('a=b;', ''), ('a<=b;', '#1;'), ('a=#1 b;', ''),
+                                 ('a<=#1 b;', '#2;'), ('a<=@(go) b;', '#1 ->go; #1;')):
             if automatic and '<=' in assignment:
                 continue
             declaration = 'automatic record_t a,b;' if automatic else 'record_t a,b;'
-            yield ('aggregate_' + str(automatic) + '_' + str(len(assignment)),
-                   module(TYPES + 'event go;', declaration + assignment), 'event used as a value')
-    for direction in ('output', 'inout'):
-        yield (direction, module(TYPES + f'task automatic check_value({direction} record_t value); endtask\nrecord_t actual;',
-                                 'check_value(actual);'), 'output or inout structure containing events')
-    yield ('return', module(TYPES + 'function automatic record_t make(); record_t value; return value; endfunction\nrecord_t actual;',
-                            'actual=make();'), 'event used as a value')
-    for declaration in ('record_t rows[2];', 'struct {event value[2];} item;'):
-        yield ('array_' + str(len(declaration)), module(TYPES + 'task automatic check_value();' + declaration + 'endtask',
-                                                       'check_value();'), 'automatic unpacked array in a structure or of structures')
+            body = ('b.tag=5;' + require(f'!({copied})', 'apart') + assignment + wait
+                    + require(copied + ' && a.tag==5', 'copied'))
+            source = module(TYPES + 'event go;' + ('' if automatic else declaration),
+                            (declaration if automatic else '') + body)
+            result.append(Case(f'value_{automatic}_{len(assignment)}', source))
+    for direction, kept in (('output', 0), ('inout', 1)):
+        result.append(Case('value_' + direction, module(
+            TYPES + f'task automatic change({direction} record_t value); value.ready=null; endtask\n'
+            'record_t actual; event old;',
+            'old=actual.done; change(actual);'
+            + require(f'actual.ready==null && actual.done!=null && (actual.done==old)=={kept}',
+                      'copied back'))))
+    result.append(Case('value_return', module(
+        TYPES + 'event shared; function automatic record_t make(); record_t value; '
+        'value.done=shared; return value; endfunction\nrecord_t actual;',
+        'actual=make();' + require('actual.done==shared && actual.ready!=null', 'returned'))))
+    for number, (declaration, first, second) in enumerate((
+            ('record_t rows[2];', 'rows[0].ready', 'rows[1].ready'),
+            ('struct {event value[2];} item;', 'item.value[0]', 'item.value[1]'))):
+        result.append(Case(f'value_array_{number}', module(
+            TYPES + 'task automatic check_value();' + declaration
+            + require(f'{first}!={second} && {first}!=null', 'distinct')
+            + f'->{first};' + require(f'{first}.triggered && !{second}.triggered', 'one')
+            + f'{second}={first};' + require(f'{second}.triggered', 'shared') + 'endtask',
+            'check_value();')))
+    return result
 
 
 def main():
@@ -202,7 +222,7 @@ def main():
         def fail(name, result):
             failures.append(f'{name}: exit={result.returncode}\n{result.stdout}\n{result.stderr}')
 
-        for case in cases():
+        for case in cases() + values():
             path = root / (case.name + '.sv')
             path.write_text(case.source)
             for command in (('parse',), ('--dump-sir',)):
@@ -219,15 +239,6 @@ def main():
                 if (result.returncode or result.stdout != 'passed\n' or
                         re.search(r': (?:error|fatal|warning):', result.stderr)):
                     fail(case.name + ' run ' + repr(flags), result)
-                checks += 1
-        for index, (name, source, diagnostic) in enumerate(rejected()):
-            path = root / f'rejected_{index}_{name}.sv'
-            path.write_text(source)
-            for flags in ((), ('--dump-sir',)):
-                result = run(path, *flags)
-                if (result.returncode != 2 or result.stdout or diagnostic not in result.stderr
-                        or 'internal error' in result.stderr):
-                    fail(name + ' rejection', result)
                 checks += 1
         path = root / 'null_field_wait.sv'
         path.write_text(module('typedef struct {event ready=null;} T;',

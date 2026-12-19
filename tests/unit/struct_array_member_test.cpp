@@ -234,8 +234,10 @@ endmodule
     }
 }
 
-TEST(StructArrayMember, EventArraysKeepTheirReviewedBoundary) {
-    for (const auto declaration : {"struct {event ready[2];} value;"}) {
+TEST(StructArrayMember, AutomaticEventArraysCompileAndQueuesOfThemDoNot) {
+    for (const auto& [declaration, compiles] :
+         {std::pair{"struct {event ready[2];} value;", true},
+          std::pair{"struct {event ready;} value[$];", false}}) {
         const Source file(std::string("module top; typedef struct {int words[2];} T; ") +
                           "task automatic check_value(); " + declaration +
                           " endtask initial check_value(); endmodule\n");
@@ -244,8 +246,8 @@ TEST(StructArrayMember, EventArraysKeepTheirReviewedBoundary) {
         const auto parsed = front::parseAndElaborate(files);
         ASSERT_TRUE(parsed.success) << parsed.diagnostics;
         const auto compiled = front::compile(files);
-        EXPECT_FALSE(compiled.success);
-        EXPECT_TRUE(compiled.unsupported);
+        EXPECT_EQ(compiled.success, compiles) << compiled.diagnostics;
+        EXPECT_EQ(compiled.unsupported, !compiles);
         EXPECT_TRUE(compiled.verifyErrors.empty()) << compiled.verifyErrors;
     }
 }
