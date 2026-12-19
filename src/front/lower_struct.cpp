@@ -80,6 +80,28 @@ std::int64_t Lowerer::lengthAt(const Storage& s) {
     return (d.left <= d.right ? d.right - d.left : d.left - d.right) + 1;
 }
 
+// The position that begins or ends an indexed slice, in a signed type that
+// also holds those of the slice's elements: an index outside the array must
+// not wrap around into it (7.4.6, 11.5.1).
+Val Lowerer::slicePosition(const ast::Expression& index, slang::SourceLocation sl) {
+    const Val position = lowerExpr(index);
+    if (!sir::isIntegral(position.type)) unsupported(sl, "index of this type");
+    const std::uint32_t width = position.type.width;
+    const bool fits = width < 64 || (width == 64 && sir::isSigned(position.type));
+    const std::uint32_t wide = fits ? 64 : width + 2;
+    return coerce(position, sir::isFourState(position.type) ? sir::s4(wide) : sir::s2(wide), sl);
+}
+
+Val Lowerer::movedPosition(const Val& at, std::int64_t elements, slang::SourceLocation sl) {
+    if (elements == 0) return at;
+    // constant() sets the low word alone, which is a negative number only in
+    // a type of one word.
+    const bool back = elements < 0 && at.type.width > 64;
+    const auto distance = static_cast<std::uint64_t>(back ? -elements : elements);
+    return emit(back ? sir::Op::Sub : sir::Op::Add, at.type,
+                {at.op, constant(at.type, distance).op}, sl);
+}
+
 Lowerer::Storage Lowerer::nthAt(Storage s, std::int64_t k, slang::SourceLocation sl) {
     // The one place an array is walked from its left end, in the direction
     // of its own dimension (7.6), or a slice of it (VALUE_SEMANTICS.md 3.13).
@@ -89,13 +111,7 @@ Lowerer::Storage Lowerer::nthAt(Storage s, std::int64_t k, slang::SourceLocation
     const Storage::Slice slice = *s.slice;
     s.slice.reset();
     if (!slice.leftAt) return withIndex(std::move(s), slice.left + step);
-    const Val at = step == 0
-                       ? *slice.leftAt
-                       : emit(sir::Op::Add, slice.leftAt->type,
-                              {slice.leftAt->op,
-                               constant(slice.leftAt->type, static_cast<std::uint64_t>(step)).op},
-                              sl);
-    s.elem.push_back(at.op);
+    s.elem.push_back(movedPosition(*slice.leftAt, step, sl).op);
     s.dynamic = true;
     return s;
 }
@@ -289,16 +305,7 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
                 observeRuntimeConstant(rs.left());
                 slice.left = *b + offset;
             } else {
-                const Val position = lowerExpr(rs.left());
-                if (!sir::isIntegral(position.type)) unsupported(sl, "index of this type");
-                const Val at = coerce(
-                    position, sir::isFourState(position.type) ? sir::s4(64) : sir::s2(64), sl);
-                slice.leftAt =
-                    offset == 0
-                        ? at
-                        : emit(sir::Op::Add, at.type,
-                               {at.op, constant(at.type, static_cast<std::uint64_t>(offset)).op},
-                               sl);
+                slice.leftAt = movedPosition(slicePosition(rs.left(), sl), offset, sl);
             }
         }
         base->slice = std::move(slice);

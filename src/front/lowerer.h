@@ -1369,6 +1369,10 @@ public:
     /// How many elements the array dimension after s's indices has, or its
     /// slice.
     std::int64_t lengthAt(const Storage& s);
+    /// The position given by the index of an indexed slice, and the one that
+    /// many elements after it (before it, if negative).
+    Val slicePosition(const ast::Expression& index, slang::SourceLocation sl);
+    Val movedPosition(const Val& at, std::int64_t elements, slang::SourceLocation sl);
     /// s with the index of the k-th of those elements from the left end.
     Storage nthAt(Storage s, std::int64_t k, slang::SourceLocation sl);
     /// Whether the leaf at s is an unpacked array beyond its element indices.

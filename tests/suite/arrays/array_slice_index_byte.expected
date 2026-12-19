@@ -1,0 +1,210 @@
+-128 up +: read '{0, 0} input 0
+-128 up +: write '{10, 11, 12}
+-128 up +: output '{10, 11, 12}
+-128 up +: nonblocking '{10, 11, 12}
+-128 up -: read '{0, 0} input 0
+-128 up -: write '{10, 11, 12}
+-128 up -: output '{10, 11, 12}
+-128 up -: nonblocking '{10, 11, 12}
+-128 down +: read '{0, 0} input 0
+-128 down +: write '{10, 11, 12}
+-128 down +: output '{10, 11, 12}
+-128 down +: nonblocking '{10, 11, 12}
+-128 down -: read '{0, 0} input 0
+-128 down -: write '{10, 11, 12}
+-128 down -: output '{10, 11, 12}
+-128 down -: nonblocking '{10, 11, 12}
+-128 around +: read '{0, 0} input 0
+-128 around +: write '{10, 11, 12}
+-128 around +: output '{10, 11, 12}
+-128 around +: nonblocking '{10, 11, 12}
+-128 around -: read '{0, 0} input 0
+-128 around -: write '{10, 11, 12}
+-128 around -: output '{10, 11, 12}
+-128 around -: nonblocking '{10, 11, 12}
+-128 local +: read '{0, 0} input 0
+-128 local +: write '{10, 11, 12}
+-128 local +: output '{10, 11, 12}
+-128 local -: read '{0, 0} input 0
+-128 local -: write '{10, 11, 12}
+-128 local -: output '{10, 11, 12}
+-2 up +: read '{0, 0} input 0
+-2 up +: write '{10, 11, 12}
+-2 up +: output '{10, 11, 12}
+-2 up +: nonblocking '{10, 11, 12}
+-2 up -: read '{0, 0} input 0
+-2 up -: write '{10, 11, 12}
+-2 up -: output '{10, 11, 12}
+-2 up -: nonblocking '{10, 11, 12}
+-2 down +: read '{0, 0} input 0
+-2 down +: write '{10, 11, 12}
+-2 down +: output '{10, 11, 12}
+-2 down +: nonblocking '{10, 11, 12}
+-2 down -: read '{0, 0} input 0
+-2 down -: write '{10, 11, 12}
+-2 down -: output '{10, 11, 12}
+-2 down -: nonblocking '{10, 11, 12}
+-2 around +: read '{0, 10} input 10
+-2 around +: write '{78, 11, 12}
+-2 around +: output '{82, 11, 12}
+-2 around +: nonblocking '{92, 11, 12}
+-2 around -: read '{0, 0} input 0
+-2 around -: write '{10, 11, 12}
+-2 around -: output '{10, 11, 12}
+-2 around -: nonblocking '{10, 11, 12}
+-2 local +: read '{0, 0} input 0
+-2 local +: write '{10, 11, 12}
+-2 local +: output '{10, 11, 12}
+-2 local -: read '{0, 0} input 0
+-2 local -: write '{10, 11, 12}
+-2 local -: output '{10, 11, 12}
+-1 up +: read '{0, 10} input 10
+-1 up +: write '{78, 11, 12}
+-1 up +: output '{82, 11, 12}
+-1 up +: nonblocking '{92, 11, 12}
+-1 up -: read '{0, 0} input 0
+-1 up -: write '{10, 11, 12}
+-1 up -: output '{10, 11, 12}
+-1 up -: nonblocking '{10, 11, 12}
+-1 down +: read '{12, 0} input 1200
+-1 down +: write '{10, 11, 77}
+-1 down +: output '{10, 11, 81}
+-1 down +: nonblocking '{10, 11, 91}
+-1 down -: read '{0, 0} input 0
+-1 down -: write '{10, 11, 12}
+-1 down -: output '{10, 11, 12}
+-1 down -: nonblocking '{10, 11, 12}
+-1 around +: read '{10, 11} input 1011
+-1 around +: write '{77, 78, 12}
+-1 around +: output '{81, 82, 12}
+-1 around +: nonblocking '{91, 92, 12}
+-1 around -: read '{0, 10} input 10
+-1 around -: write '{78, 11, 12}
+-1 around -: output '{82, 11, 12}
+-1 around -: nonblocking '{92, 11, 12}
+-1 local +: read '{0, 0} input 0
+-1 local +: write '{10, 11, 12}
+-1 local +: output '{10, 11, 12}
+-1 local -: read '{0, 0} input 0
+-1 local -: write '{10, 11, 12}
+-1 local -: output '{10, 11, 12}
+0 up +: read '{10, 11} input 1011
+0 up +: write '{77, 78, 12}
+0 up +: output '{81, 82, 12}
+0 up +: nonblocking '{91, 92, 12}
+0 up -: read '{0, 10} input 10
+0 up -: write '{78, 11, 12}
+0 up -: output '{82, 11, 12}
+0 up -: nonblocking '{92, 11, 12}
+0 down +: read '{11, 12} input 1112
+0 down +: write '{10, 77, 78}
+0 down +: output '{10, 81, 82}
+0 down +: nonblocking '{10, 91, 92}
+0 down -: read '{12, 0} input 1200
+0 down -: write '{10, 11, 77}
+0 down -: output '{10, 11, 81}
+0 down -: nonblocking '{10, 11, 91}
+0 around +: read '{11, 12} input 1112
+0 around +: write '{10, 77, 78}
+0 around +: output '{10, 81, 82}
+0 around +: nonblocking '{10, 91, 92}
+0 around -: read '{10, 11} input 1011
+0 around -: write '{77, 78, 12}
+0 around -: output '{81, 82, 12}
+0 around -: nonblocking '{91, 92, 12}
+0 local +: read '{0, 10} input 10
+0 local +: write '{78, 11, 12}
+0 local +: output '{82, 11, 12}
+0 local -: read '{0, 0} input 0
+0 local -: write '{10, 11, 12}
+0 local -: output '{10, 11, 12}
+1 up +: read '{11, 12} input 1112
+1 up +: write '{10, 77, 78}
+1 up +: output '{10, 81, 82}
+1 up +: nonblocking '{10, 91, 92}
+1 up -: read '{10, 11} input 1011
+1 up -: write '{77, 78, 12}
+1 up -: output '{81, 82, 12}
+1 up -: nonblocking '{91, 92, 12}
+1 down +: read '{10, 11} input 1011
+1 down +: write '{77, 78, 12}
+1 down +: output '{81, 82, 12}
+1 down +: nonblocking '{91, 92, 12}
+1 down -: read '{11, 12} input 1112
+1 down -: write '{10, 77, 78}
+1 down -: output '{10, 81, 82}
+1 down -: nonblocking '{10, 91, 92}
+1 around +: read '{12, 0} input 1200
+1 around +: write '{10, 11, 77}
+1 around +: output '{10, 11, 81}
+1 around +: nonblocking '{10, 11, 91}
+1 around -: read '{11, 12} input 1112
+1 around -: write '{10, 77, 78}
+1 around -: output '{10, 81, 82}
+1 around -: nonblocking '{10, 91, 92}
+1 local +: read '{10, 11} input 1011
+1 local +: write '{77, 78, 12}
+1 local +: output '{81, 82, 12}
+1 local -: read '{0, 10} input 10
+1 local -: write '{78, 11, 12}
+1 local -: output '{82, 11, 12}
+2 up +: read '{12, 0} input 1200
+2 up +: write '{10, 11, 77}
+2 up +: output '{10, 11, 81}
+2 up +: nonblocking '{10, 11, 91}
+2 up -: read '{11, 12} input 1112
+2 up -: write '{10, 77, 78}
+2 up -: output '{10, 81, 82}
+2 up -: nonblocking '{10, 91, 92}
+2 down +: read '{0, 10} input 10
+2 down +: write '{78, 11, 12}
+2 down +: output '{82, 11, 12}
+2 down +: nonblocking '{92, 11, 12}
+2 down -: read '{10, 11} input 1011
+2 down -: write '{77, 78, 12}
+2 down -: output '{81, 82, 12}
+2 down -: nonblocking '{91, 92, 12}
+2 around +: read '{0, 0} input 0
+2 around +: write '{10, 11, 12}
+2 around +: output '{10, 11, 12}
+2 around +: nonblocking '{10, 11, 12}
+2 around -: read '{12, 0} input 1200
+2 around -: write '{10, 11, 77}
+2 around -: output '{10, 11, 81}
+2 around -: nonblocking '{10, 11, 91}
+2 local +: read '{11, 12} input 1112
+2 local +: write '{10, 77, 78}
+2 local +: output '{10, 81, 82}
+2 local -: read '{10, 11} input 1011
+2 local -: write '{77, 78, 12}
+2 local -: output '{81, 82, 12}
+127 up +: read '{0, 0} input 0
+127 up +: write '{10, 11, 12}
+127 up +: output '{10, 11, 12}
+127 up +: nonblocking '{10, 11, 12}
+127 up -: read '{0, 0} input 0
+127 up -: write '{10, 11, 12}
+127 up -: output '{10, 11, 12}
+127 up -: nonblocking '{10, 11, 12}
+127 down +: read '{0, 0} input 0
+127 down +: write '{10, 11, 12}
+127 down +: output '{10, 11, 12}
+127 down +: nonblocking '{10, 11, 12}
+127 down -: read '{0, 0} input 0
+127 down -: write '{10, 11, 12}
+127 down -: output '{10, 11, 12}
+127 down -: nonblocking '{10, 11, 12}
+127 around +: read '{0, 0} input 0
+127 around +: write '{10, 11, 12}
+127 around +: output '{10, 11, 12}
+127 around +: nonblocking '{10, 11, 12}
+127 around -: read '{0, 0} input 0
+127 around -: write '{10, 11, 12}
+127 around -: output '{10, 11, 12}
+127 around -: nonblocking '{10, 11, 12}
+127 local +: read '{0, 0} input 0
+127 local +: write '{10, 11, 12}
+127 local +: output '{10, 11, 12}
+127 local -: read '{0, 0} input 0
+127 local -: write '{10, 11, 12}
+127 local -: output '{10, 11, 12}
