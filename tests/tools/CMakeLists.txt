@@ -1031,6 +1031,9 @@ set_tests_properties(tools/gen_event_value_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_wait_order_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_wait_order_matrix.py --check)
 set_tests_properties(tools/gen_wait_order_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_randsequence_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_randsequence_matrix.py --check)
+set_tests_properties(tools/gen_randsequence_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_ref_struct_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_ref_struct_matrix.py --check)
 set_tests_properties(tools/gen_ref_struct_matrix PROPERTIES LABELS Tools)

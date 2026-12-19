@@ -426,6 +426,10 @@ void Lowerer::refArguments(const ast::Expression& actual, const ast::Type& forma
 }
 
 void Lowerer::lowerReturn(const ast::Expression* e, slang::SourceLocation sl) {
+    if (!b_.generated.empty()) {
+        lowerProductionReturn(e, sl);
+        return;
+    }
     if (!b_.isSub) unsupported(sl, "return outside a subroutine");
     const auto finishReturn = [&] {
         leaveScopes(0, sl);

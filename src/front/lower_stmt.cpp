@@ -994,7 +994,8 @@ void Lowerer::lowerFork(const ast::BlockStatement& b) {
         const auto id = static_cast<sir::ProcessId>(design().processes.size());
         Body next;
         next.proc = id;
-        captureForkEnvironment(*stmts[i], child, next);
+        captureForkEnvironment(*stmts[i], child, next,
+                               b.blockKind == ast::StatementBlockKind::JoinAll);
         design().processes.push_back(std::move(child));
         Body saved = std::move(b_);
         b_ = std::move(next);
@@ -1094,16 +1095,28 @@ void Lowerer::scanDisables(const ast::RootSymbol& root) {
     // procedure, a subroutine or a fork branch. A disable of a block ends
     // every process started in it, with their descendants (9.6.2): a block
     // where a process may start is one that spawns, and so is not left
-    // with a plain jump.
-    std::vector<std::vector<const ast::Symbol*>> bodies(1);
+    // with a plain jump. The code of a randsequence production may stand in
+    // a subroutine of its own, so it leaves the blocks before `code` as if
+    // from outside.
+    struct Around {
+        std::vector<const ast::Symbol*> blocks;
+        std::size_t code = 0;
+    };
+    std::vector<Around> bodies(1);
+    VisitRandSequenceBlocks sequences;
     std::size_t spawns = 0;
     const auto spawn = [&] {
         ++spawns;
-        for (const ast::Symbol* b : bodies.back())
+        for (const ast::Symbol* b : bodies.back().blocks)
             blocksThatSpawn_.insert(b);
     };
     auto visitor = ast::makeVisitor(
-        VisitRandSequenceBlocks{},
+        [&](auto& v, const ast::RandSequenceStatement& r) {
+            const std::size_t at = bodies.size() - 1;
+            const std::size_t outer = std::exchange(bodies[at].code, bodies[at].blocks.size());
+            sequences(v, r);
+            bodies[at].code = outer;
+        },
         [&](auto& v, const ast::ProceduralBlockSymbol& pb) {
             bodies.emplace_back();
             v.visitDefault(pb);
@@ -1120,9 +1133,9 @@ void Lowerer::scanDisables(const ast::RootSymbol& root) {
                 if (named && b.body.kind == ast::StatementKind::ImmediateAssertion &&
                     b.body.as<ast::ImmediateAssertionStatement>().isDeferred)
                     assertionLabels_.insert(b.blockSymbol);
-                if (named) bodies.back().push_back(b.blockSymbol);
+                if (named) bodies.back().blocks.push_back(b.blockSymbol);
                 v.visitDefault(b);
-                if (named) bodies.back().pop_back();
+                if (named) bodies.back().blocks.pop_back();
                 return;
             }
             // Each statement of a fork is a process of its own (9.3.2).
@@ -1146,8 +1159,9 @@ void Lowerer::scanDisables(const ast::RootSymbol& root) {
             if (d.target.kind == ast::ExpressionKind::ArbitrarySymbol) {
                 const ast::Symbol* sym = d.target.as<ast::ArbitrarySymbolExpression>().symbol.get();
                 disableTargets_.insert(sym);
-                const auto& around = bodies.back();
-                if (std::find(around.begin(), around.end(), sym) == around.end())
+                const auto& [blocks, code] = bodies.back();
+                if (std::find(blocks.begin() + static_cast<std::ptrdiff_t>(code), blocks.end(),
+                              sym) == blocks.end())
                     disabledFromOutside_.insert(sym);
             }
             v.visitDefault(d);

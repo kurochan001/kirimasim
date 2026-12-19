@@ -1,0 +1,1 @@
+randsequence_refused_high.sv:25: error: the bias of a rand join is outside 0.0 to 1.0 [top @ 0ns]

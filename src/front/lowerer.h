@@ -15,6 +15,7 @@
 
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <map>
 #include <optional>
@@ -30,12 +31,16 @@
 #include "kirimasim/front/front.h"
 #include "kirimasim/sir/design.h"
 #include "kirimasim/sir/timescale.h"
+#include "randsequence.h"
 #include "slang/ast/Compilation.h"
 #include "slang/ast/EvalContext.h"
 #include "slang/ast/Statement.h"
 #include "slang/ast/TimingControl.h"
 #include "slang/ast/expressions/AssignmentExpressions.h"
 #include "slang/ast/expressions/CallExpression.h"
+#include "slang/ast/expressions/ConversionExpression.h"
+#include "slang/ast/expressions/LiteralExpressions.h"
+#include "slang/ast/expressions/MiscExpressions.h"
 #include "slang/ast/expressions/OperatorExpressions.h"
 #include "slang/ast/expressions/SelectExpressions.h"
 #include "slang/ast/statements/ConditionalStatements.h"
@@ -99,23 +104,6 @@ int exponentOf(const slang::TimeScaleValue& v);
 /// Whether a statement may wait (unknown statements count as waiting).
 bool mayWait(const ast::Statement& s);
 bool hasWaitingDpiExport(ast::Compilation& compilation);
-/// slang stores production code under symbols, outside the statement's children.
-std::vector<const ast::Statement*> randSequenceBlocks(const ast::RandSequenceStatement& sequence);
-
-struct VisitRandSequenceBlocks {
-    template <typename Visitor>
-    void operator()(Visitor& visitor, const ast::RandSequenceStatement& sequence) {
-        // A nested grammar may name an enclosing production. Inspection during
-        // lowering diagnoses cycles; discovery must terminate before that.
-        if (!active.insert(&sequence).second) return;
-        for (const auto* block : randSequenceBlocks(sequence))
-            block->visit(visitor);
-        active.erase(&sequence);
-    }
-
-private:
-    std::set<const ast::RandSequenceStatement*> active;
-};
 
 /// The symbol a simple or hierarchical name refers to, or nullptr for any
 /// other expression.
@@ -596,6 +584,42 @@ public:
                                           slang::SourceLocation sl);
     std::optional<sir::SampleClock> sampleClock(const ast::CallExpression& call);
     void lowerRandSequence(const ast::RandSequenceStatement& s);
+    /// A production of a randsequence statement that is a subroutine: one
+    /// that generates itself, or that has a ref argument. Its parameters are
+    /// `this`, when it has a receiver, then references: the automatic
+    /// variables around it that it uses, its arguments, its value, and the
+    /// flag that says that a break ended the sequence.
+    struct ProductionSub {
+        sir::SubroutineId id{0};
+        const ast::VariableSymbol* receiver = nullptr;
+        std::vector<const ast::VariableSymbol*> outer;
+        bool breaks = false;
+        bool leaves = false;  ///< A disable in it ends something around it.
+        bool waits = false;
+    };
+    const ProductionSub* findProduction(const ast::Symbol& production) const;
+    /// Makes the subroutine of a production with these parameters by
+    /// reference; `body` lowers what it does.
+    const ProductionSub& makeProduction(const ast::Symbol& production, ProductionSub made,
+                                        const std::vector<const ast::VariableSymbol*>& parameters,
+                                        const std::function<void()>& body);
+    void callProduction(const ProductionSub& sub, std::vector<sir::Operand> references,
+                        slang::SourceLocation sl);
+    /// `return` in a code block: the end of its production (18.17.6).
+    void lowerProductionReturn(const ast::Expression* e, slang::SourceLocation sl);
+    /// Gives an automatic variable its place in the frame.
+    void reserveFrame(const ast::VariableSymbol& v, slang::SourceLocation sl);
+    /// Syntax for what the source implies without a name of its own: the
+    /// variables that pass the arguments and values of productions.
+    struct MadeSyntax {
+        slang::BumpAllocator storage;
+        std::deque<ast::VariableSymbol> variables;
+        std::deque<ast::NamedValueExpression> names;
+        std::deque<ast::ConversionExpression> conversions;
+        std::deque<ast::IntegerLiteral> numbers;
+        std::deque<ast::ElementSelectExpression> selects;
+    };
+    MadeSyntax& made() { return made_; }
     void lowerTiming(const ast::TimingControl& t);
     /// disable of a named block or a task (9.6.2, SIR_SPEC.md 7.2).
     void lowerDisable(const ast::DisableStatement& d);
@@ -1619,6 +1643,18 @@ public:
             std::size_t lexicalDepth = 0;
         };
         std::vector<Named> named;
+        /// The productions of randsequence statements around the current
+        /// point, innermost last: where the value of each goes, and its end
+        /// once a `return` jumps there.
+        struct Generated {
+            const ast::Expression* value = nullptr;
+            std::optional<sir::BlockId> exit;
+            std::size_t lexicalDepth = 0;
+        };
+        std::vector<Generated> generated;
+        /// References to variables that may end before a process that this
+        /// body starts without waiting for it.
+        std::set<sir::FrameVarId> borrowed;
         std::optional<std::uint32_t> reportIdentity;
         sir::TimeScale scale;
         std::vector<sir::SlotRange> reads;      ///< For the sensitivity of always_comb.
@@ -1673,7 +1709,10 @@ public:
     void qualifyReferenceBindings();
     void unwindLexical(std::size_t depth, slang::SourceLocation sl);
     void finishLexical();
-    void captureForkEnvironment(const ast::Statement& stmt, sir::Process& child, Body& next);
+    /// `waits`: the parent waits for the child, so that it can use variables
+    /// that the parent has only by reference.
+    void captureForkEnvironment(const ast::Statement& stmt, sir::Process& child, Body& next,
+                                bool waits);
     sir::ActivationInfo& activationInfo();
 
 private:
@@ -2093,6 +2132,10 @@ private:
     std::map<sir::ProcessId, std::vector<sir::SlotRange>> callWrites_;
     /// Subroutines lowered so far, per instance and symbol.
     std::map<std::pair<sir::InstanceId, const ast::Symbol*>, sir::SubroutineId> subs_;
+    /// The same for productions of randsequence statements.
+    std::map<std::pair<sir::InstanceId, const ast::Symbol*>, ProductionSub> productionSubs_;
+    std::set<sir::SubroutineId> productionIds_;
+    MadeSyntax made_;
     /// laterWork of each function looked at so far.
     std::map<const ast::SubroutineSymbol*, std::optional<LaterWork>> laterWork_;
     std::map<sir::SubroutineId, std::vector<sir::SlotRange>> subWrites_;

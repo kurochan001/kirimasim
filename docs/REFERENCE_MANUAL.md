@@ -169,7 +169,7 @@ retained by the pinned frontend. See [scope, evidence and boundaries](notes/elab
 | `--max-time=<time>` | No user time limit | End with `time_limit` after processing events at or before the boundary |
 | `--max-time-ok` | Off | Map `time_limit` to exit 0 instead of 4 |
 | `--mintypmax=min\|typ\|max` | `typ` | Select a branch of `min:typ:max` expressions, including delays |
-| `--seed=<n>` | `0` | Default seed for `$urandom`, `$urandom_range`, `randcase` and the independent random initial-value stream |
+| `--seed=<n>` | `0` | Default seed for `$urandom`, `$urandom_range`, `randcase`, `randsequence`, `shuffle` and the independent random initial-value stream |
 | `--collect=pressure\|every-safe-point` | `pressure` | From 0.6.2 the VM normally collects when the heap grows to twice its size after the last collection. For debugging, `every-safe-point` collects at each safe point where roots or stores have changed. |
 | `--init-values=x\|zero\|one\|random` | `x` | Defaults of uninitialized four-state integral source variables and fresh memory elements |
 | `--stop=finish\|ignore\|error` | `finish` | Select the behavior of `$stop` |
@@ -401,7 +401,8 @@ Implemented execution forms include `initial`, `always`, `always_comb`,
 and functions, and supported `input`/`output`/`inout`/`ref`/`const ref` arguments.
 `final` procedures cannot wait. Loops and branches include `for`, `while`,
 `do`, `repeat`, `forever`, `foreach`, `break`, `continue`, `return`,
-`unique`/`unique0`/`priority` and `randcase` in their supported forms.
+`unique`/`unique0`/`priority`, `randcase` and `randsequence` in their
+supported forms.
 
 Module processes use the Active evaluation set; program processes use the
 Reactive set. Delays, event waits, nonblocking assignments and forked work
@@ -602,7 +603,7 @@ before relying on a partial read or an effectful destination.
 | Integer math | `$clog2` |
 | Real math | `$ln`, `$log10`, `$exp`, `$sqrt`, `$pow`, `$floor`, `$ceil`, `$sin`, `$cos`, `$tan`, `$asin`, `$acos`, `$atan`, `$atan2`, `$hypot`, `$sinh`, `$cosh`, `$tanh`, `$asinh`, `$acosh`, `$atanh` |
 | Legacy random | `$random`, `$dist_uniform`, `$dist_normal`, `$dist_exponential`, `$dist_poisson`, `$dist_chi_square`, `$dist_t`, `$dist_erlang` |
-| Process random | `$urandom`, `$urandom_range`, `randcase`; CLI default seed from `--seed` |
+| Process random | `$urandom`, `$urandom_range`, `randcase`, `randsequence`, `shuffle`; CLI default seed from `--seed` |
 | Runtime arguments | `$test$plusargs`, `$value$plusargs` |
 
 Queries apply to supported types/dimensions. Real/integer conversion rounding,
@@ -616,7 +617,7 @@ they are not interchangeable casts or host-library calls.
 | String | `len`, `getc`, `putc`, `toupper`, `tolower`, `compare`, `icompare`, `substr`, `atoi`, `atohex`, `atooct`, `atobin`, `atoreal`, `itoa`, `hextoa`, `octtoa`, `bintoa`, `realtoa`; character indexing |
 | Enum | `first`, `last`, `num`, `name`, `next`, `prev` |
 | Dynamic array / queue | The construction, sizing and mutation subset described above |
-| Supported fixed array / dynamic array / queue | `sum`, `product`, `and`, `or`, `xor`, `reverse`, `sort`, `rsort`, `min`, `max`, with supported `with` expressions |
+| Supported fixed array / dynamic array / queue | `sum`, `product`, `and`, `or`, `xor`, `reverse`, `shuffle`, `sort`, `rsort`, `min`, `max`, with supported `with` expressions |
 | Supported fixed array / dynamic array / queue | `find`, `find_index`, `find_first`, `find_first_index`, `find_last`, `find_last_index`, `unique`, `unique_index` |
 | Supported associative array | `num`, `size`, `exists`, `delete`, `first`, `last`, `next`, `prev` |
 | Named event | `.triggered`, the documented trigger/wait forms and `wait_order`. An event variable holds a reference to an event or `null`: assignment, `==`, `!=`, conditions, arguments and returned values use the reference |
@@ -624,7 +625,8 @@ they are not interchangeable casts or host-library calls.
 Ordering is stable for supported keys and does not accept every effectful or
 unverified-pure key function. Min/max return a separate queue with at most one
 original element. An empty receiver gives an empty result. The [locator methods](spec/VALUE_SEMANTICS.md#79-runtime-array-methods-approved-2026-10-25)
-do not accept associative arrays. `shuffle` remains unsupported.
+do not accept associative arrays. `shuffle` draws from the random number
+generator of the calling process, like `$urandom`.
 
 ## Waveform reference
 

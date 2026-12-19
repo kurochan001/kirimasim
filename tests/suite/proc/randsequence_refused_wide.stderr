@@ -1,0 +1,1 @@
+randsequence_refused_wide.sv:25: error: the weights of a randsequence production add up to more than 32 bits [top @ 0ns]

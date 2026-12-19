@@ -157,7 +157,7 @@ design文でそのモジュールを名指すトップのconfigがちょうど1�
 | `--max-time=<time>` | ユーザー指定の時刻上限なし | 境界時刻以下のイベントを処理した後、`time_limit`で終了 |
 | `--max-time-ok` | 無効 | `time_limit`の終了コードを4から0へ変更 |
 | `--mintypmax=min\|typ\|max` | `typ` | 遅延を含む`min:typ:max`式の分岐を選択 |
-| `--seed=<n>` | `0` | `$urandom`・`$urandom_range`・`randcase`と独立した初期値乱数の既定シード |
+| `--seed=<n>` | `0` | `$urandom`・`$urandom_range`・`randcase`・`randsequence`・`shuffle`と独立した初期値乱数の既定シード |
 | `--collect=pressure\|every-safe-point` | `pressure` | 0.6.2 からは、既定で VM のヒープが前回の回収直後の 2 倍に増えると回収します。デバッグ用の `every-safe-point` では、ルートや記憶域に変更があったセーフポイントごとに回収します。 |
 | `--init-values=x\|zero\|one\|random` | `x` | 初期値のない4値整数のソース変数と新規メモリ要素の既定値 |
 | `--stop=finish\|ignore\|error` | `finish` | `$stop`の動作を選択 |
@@ -377,7 +377,7 @@ C の `context` インポートタスクから、選択したスコープの `ex
 名前付きprogram、static/automaticのtask/function、対応する`input`・`output`・`inout`・
 `ref`・`const ref`引数があります。`final`は待機できません。分岐とループには対応範囲内の
 `for`・`while`・`do`・`repeat`・`forever`・`foreach`・`break`・`continue`・`return`、
-`unique`・`unique0`・`priority`・`randcase`があります。
+`unique`・`unique0`・`priority`・`randcase`・`randsequence`があります。
 
 モジュールのプロセスはActive側、programのプロセスはReactive側の評価領域を使います。
 遅延、イベント待機、ノンブロッキング代入、forkした処理は、それぞれのスケジューリングと
@@ -539,7 +539,7 @@ seek可能なファイルでは書き込んだデータに位置を合わせま�
 | 整数の数学 | `$clog2` |
 | 実数の数学 | `$ln`、`$log10`、`$exp`、`$sqrt`、`$pow`、`$floor`、`$ceil`、`$sin`、`$cos`、`$tan`、`$asin`、`$acos`、`$atan`、`$atan2`、`$hypot`、`$sinh`、`$cosh`、`$tanh`、`$asinh`、`$acosh`、`$atanh` |
 | 従来の乱数 | `$random`、`$dist_uniform`、`$dist_normal`、`$dist_exponential`、`$dist_poisson`、`$dist_chi_square`、`$dist_t`、`$dist_erlang` |
-| プロセスごとの乱数 | `$urandom`、`$urandom_range`、`randcase`。CLIの既定シードは`--seed` |
+| プロセスごとの乱数 | `$urandom`、`$urandom_range`、`randcase`、`randsequence`、`shuffle`。CLIの既定シードは`--seed` |
 | 実行時引数 | `$test$plusargs`、`$value$plusargs` |
 
 クエリは対応する型・次元が対象です。実数と整数の変換の丸め、不定ビット、広い幅、乱数分布の
@@ -552,14 +552,14 @@ seek可能なファイルでは書き込んだデータに位置を合わせま�
 | 文字列 | `len`、`getc`、`putc`、`toupper`、`tolower`、`compare`、`icompare`、`substr`、`atoi`、`atohex`、`atooct`、`atobin`、`atoreal`、`itoa`、`hextoa`、`octtoa`、`bintoa`、`realtoa`、文字の添字 |
 | enum | `first`、`last`、`num`、`name`、`next`、`prev` |
 | 動的配列・キュー | 前述の生成・サイズ取得・変更の部分集合 |
-| 対応する固定配列・動的配列・キュー | `sum`、`product`、`and`、`or`、`xor`、`reverse`、`sort`、`rsort`、`min`、`max`と、対応する`with`式 |
+| 対応する固定配列・動的配列・キュー | `sum`、`product`、`and`、`or`、`xor`、`reverse`、`shuffle`、`sort`、`rsort`、`min`、`max`と、対応する`with`式 |
 | 対応する固定配列・動的配列・キュー | `find`、`find_index`、`find_first`、`find_first_index`、`find_last`、`find_last_index`、`unique`、`unique_index` |
 | 対応する連想配列 | `num`、`size`、`exists`、`delete`、`first`、`last`、`next`、`prev` |
 | 名前付きイベント | `.triggered`、記載したtrigger・waitの形、`wait_order`。イベント変数は、イベントへの参照か`null`を持つ。代入、`==`、`!=`、条件、引数、戻り値はその参照を使う |
 
 対応するキーの整列は安定ですが、副作用を持つキーや、純粋性を確認できない関数を
 すべて受理するものではありません。min/maxは元の要素を最大1個含む独立したキューを返し、
-入力が空なら結果も空です。[検索メソッド](spec/VALUE_SEMANTICS.ja.md#79-実行時の配列メソッド2026-10-25承認)は連想配列には使えません。`shuffle` は未対応です。
+入力が空なら結果も空です。[検索メソッド](spec/VALUE_SEMANTICS.ja.md#79-実行時の配列メソッド2026-10-25承認)は連想配列には使えません。`shuffle` は、`$urandom` と同じく、呼び出したプロセスの乱数生成器を使います。
 
 ## 波形のリファレンス
 

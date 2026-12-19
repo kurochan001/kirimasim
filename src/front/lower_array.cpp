@@ -18,7 +18,8 @@ std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
     const bool reduction =
         name == "sum" || name == "product" || name == "and" || name == "or" || name == "xor";
     const bool extrema = name == "min" || name == "max";
-    const bool ordering = name == "sort" || name == "rsort" || name == "reverse";
+    const bool keyed = name == "sort" || name == "rsort";
+    const bool ordering = keyed || name == "reverse" || name == "shuffle";
     const bool locator = name == "find" || name == "find_index" || name == "find_first" ||
                          name == "find_first_index" || name == "find_last" ||
                          name == "find_last_index" || name == "unique" || name == "unique_index";
@@ -48,7 +49,7 @@ std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
     const auto& elementType = *canonical.getArrayElementType();
     const bool fixedAggregate = ordering && isAggregate(elementType) &&
                                 canonical.kind == ast::SymbolKind::FixedSizeUnpackedArrayType;
-    if (fixedAggregate && !with && name != "reverse")
+    if (fixedAggregate && !with && keyed)
         unsupported(sl, "ordering aggregate array elements without a scalar key");
     const auto element = fixedAggregate ? sir::voidType() : typeOf(elementType, sl);
     const auto result = ordering ? sir::voidType() : typeOf(*call.type, sl);
@@ -60,7 +61,7 @@ std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
     if (reduction && !sir::isIntegral(result) &&
         !(realResult && (name == "sum" || name == "product")))
         unsupported(sl, "array reduction result of this type");
-    if (!reduction && name != "reverse" && !sir::isIntegral(keyType) && !realKey &&
+    if (!reduction && (keyed || !ordering) && !sir::isIntegral(keyType) && !realKey &&
         keyType.kind != sir::TypeKind::String && !(locator && sir::isClass(keyType)))
         unsupported(sl, "array method comparison key of this type");
 
@@ -365,6 +366,18 @@ std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
         forRange(zero, half, [&](const Val& index) {
             const auto last = emit(sir::Op::Sub, indexType, {count.op, one.op}, sl);
             swap(index, emit(sir::Op::Sub, indexType, {last.op, index.op}, sl));
+        });
+    } else if (name == "shuffle") {
+        // From the last element down to the second, each changes places with
+        // one drawn from those up to itself (7.12.2; SYSTEM_TASKS.md 13.3).
+        const auto word = sir::u2(32);
+        forRange(one, count, [&](const Val& step) {
+            const auto index = emit(sir::Op::Sub, indexType, {count.op, step.op}, sl);
+            const auto drawn = emit(sir::Op::Syscall, word,
+                                    {sir::Operand::str("$urandom_range"),
+                                     coerce(index, word, sl).op, constant(word, 0).op},
+                                    sl);
+            swap(index, coerce(drawn, indexType, sl));
         });
     } else {
         // Each key once, in order, before any value moves; a key's item is

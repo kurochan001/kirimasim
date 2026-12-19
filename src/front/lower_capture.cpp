@@ -148,7 +148,8 @@ void Lowerer::finishLexical() {
         original = std::move(result);
     }
 }
-void Lowerer::captureForkEnvironment(const ast::Statement& stmt, sir::Process& child, Body& next) {
+void Lowerer::captureForkEnvironment(const ast::Statement& stmt, sir::Process& child, Body& next,
+                                     bool waits) {
     next.classReceiverSymbol = b_.classReceiverSymbol;
     next.procedure = b_.procedure;
     std::set<std::uint32_t> active;
@@ -164,7 +165,13 @@ void Lowerer::captureForkEnvironment(const ast::Statement& stmt, sir::Process& c
     const auto reference = [&](const ast::ValueExpressionBase& e) {
         const ast::Symbol& symbol = e.symbol;
         const auto use = [&](sir::FrameVarId field) {
-            if (frameVar(field).type.kind == sir::TypeKind::Ref) usedRefs.insert(field);
+            if (frameVar(field).type.kind != sir::TypeKind::Ref) return;
+            if (!waits && b_.borrowed.contains(field))
+                unsupported(e.sourceRange.start(),
+                            "automatic variable '" + std::string(symbol.name) +
+                                "' around a randsequence production that generates itself, in a "
+                                "process that the production does not wait for");
+            usedRefs.insert(field);
         };
         if (const auto found = b_.frameVars.find(&symbol); found != b_.frameVars.end())
             use(found->second);
@@ -197,6 +204,7 @@ void Lowerer::captureForkEnvironment(const ast::Statement& stmt, sir::Process& c
         capture.activationScope = sir::kNone;
         capture.captureSource = field;
         mapping[i] = sir::FrameVarId{static_cast<std::uint32_t>(child.frame.size())};
+        if (b_.borrowed.contains(field)) next.borrowed.insert(mapping[i]);
         child.frame.push_back(std::move(capture));
     }
     for (const auto& [symbol, field] : b_.frameVars)

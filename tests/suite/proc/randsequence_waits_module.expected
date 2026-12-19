@@ -1,0 +1,48 @@
+delay 1: a1a/ 1 1 0 1 beeb8da1
+delay 2: a2a/ 2 2 0 2 bfc84610
+delay 3: a3a/ 3 0 0 3 b3466f8a
+delay 4: a0a/ 0 1 0 0 e474c66a
+delay 5: a1a/ 1 2 0 1 c097314d
+delay 6: a2a/ 2 0 0 2 72419db2
+shared 1: 024a/ 1 1 0 6 f893a2ee
+shared 2: 024a/ 2 2 0 6 987bbcbf
+shared 3: 024a/ 3 0 0 6 9cebe8a6
+shared 4: 024a/ 0 1 0 6 dbef19fc
+shared 5: 024a/ 1 2 0 6 3b92d3f0
+shared 6: 024/ 2 0 0 6 e6c7d03
+local 1: 1@3 2@6 / 1 1 2 6 beeb8da1
+local 2: 2@3 3@6 / 2 2 2 6 bfc84610
+local 3: 3@3 4@6 / 3 0 2 6 b3466f8a
+local 4: 0@3 1@6 / 0 1 2 6 e474c66a
+local 5: 1@3 2@6 / 1 2 2 6 c097314d
+local 6: 2@3 3@6 / 2 0 2 6 72419db2
+task 1: 2a/ 1 1 0 2 beeb8da1
+task 2: 3a/ 2 2 0 3 bfc84610
+task 3: 1a/ 3 0 0 1 b3466f8a
+task 4: 2a/ 0 1 0 2 e474c66a
+task 5: 3a/ 1 2 0 3 c097314d
+task 6: 1a/ 2 0 0 1 72419db2
+recursive 1: 32106 6 6 6 =6/ 1 1 6 6 beeb8da1
+recursive 2: 32106 6 6 6 =6/ 2 2 6 6 bfc84610
+recursive 3: 32106 6 6 6 =6/ 3 0 6 6 b3466f8a
+recursive 4: 32106 6 6 6 =6/ 0 1 6 6 e474c66a
+recursive 5: 32106 6 6 6 =6/ 1 2 6 6 c097314d
+recursive 6: 32106 6 6 6 =6/ 2 0 6 6 72419db2
+join 1: bba8a8/ 1 1 0 8 71c18690
+join 2: bba8a8/ 2 2 0 8 c3f2827a
+join 3: bba8a8/ 3 0 0 8 12a764fb
+join 4: bba8a8/ 0 1 0 8 7de4eb0c
+join 5: ba8a8b/ 1 2 0 8 301e278f
+join 6: a3a3bb/ 2 0 0 8 1b049812
+break 1: 2 / 1 1 2 4 beeb8da1
+break 2: 2 4 / 2 2 3 6 bfc84610
+break 3: 2 4 6 / 3 0 3 6 b3466f8a
+break 4: / 0 1 1 2 e474c66a
+break 5: 2 / 1 2 2 4 c097314d
+break 6: 2 4 / 2 0 3 6 72419db2
+nested 1: 12|a/ 1 1 0 2 beeb8da1
+nested 2: 24|a/ 2 2 0 4 bfc84610
+nested 3: 00|a/ 3 0 0 0 b3466f8a
+nested 4: 12|a/ 0 1 0 2 e474c66a
+nested 5: 24|a/ 1 2 0 4 c097314d
+nested 6: 00|a/ 2 0 0 0 72419db2

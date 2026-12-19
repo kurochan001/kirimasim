@@ -103,7 +103,7 @@ automatic scalar/固定配列 event の既定値、task/fork の保持範囲、�
 | 式 | 算術、ビット、論理、リダクション、比較、シフト、三項式、連結、反復、キャスト、`inside`、ワイルドカード等価、代入演算子、増減、代入パターン | `matches` によるパターン付きの `if` と三項式は未対応 |
 | 選択 | packedのビット・部分範囲・indexed-part選択、packedの次元、固定unpacked配列の添字、構造体メンバー。静的な親範囲内の実行時の書き込み・複合読み取り（NBA・遅延付きNBAを含む） | 親の位置も実行時に変わる入れ子、親の定数範囲自体が格納先をはみ出す実行時の子選択は未対応 |
 | ストリーミング | 定数のスライス幅による `>>`・`<<`。固定長配列と構造体の入力。64 ビット超を含む整数値・固定長配列・構造体への分解と、ストリーミングを含む代入先への分解（それぞれが自分の分を並べ替える）。ブロッキング代入とNBA、ストリーミング対象への遅延付きNBA | `with`、文字列の代入先は未対応（P5。VALUE_SEMANTICS.md の 8 節）。automatic な代入先への NBA は不可 |
-| 分岐とループ | `if`、`case`、`casez`、`casex`、`case inside`、`randcase`。`unique`・`unique0`・`priority` の違反報告。`for`（`for (;;)` も）、`while`、`do`、`repeat`、`forever`、`foreach`、`break`、`continue`、`return`。`wait_order` | `randsequence` は未対応 |
+| 分岐とループ | `if`、`case`、`casez`、`casex`、`case inside`、`randcase`。`unique`・`unique0`・`priority` の違反報告。`for`（`for (;;)` も）、`while`、`do`、`repeat`、`forever`、`foreach`、`break`、`continue`、`return`。`wait_order`。`rand join`・引数・戻り値・再帰を含む `randsequence`（P16 M7） | `randsequence` のうち、`ref` 引数を持つ生成規則や自分自身の `rand join`。自分自身を生成する生成規則では、文の外側の自動変数を使ったまま残るプロセスと、関数の中で文の外側のブロックを終わらせる `disable` |
 | 手続き | `initial`、`always`、`always_comb`、`always_latch`、`always_ff`、`final`、名前付きprogram、anonymous programのサブルーチン | programはReactive・Re-Inactive・Re-NBAとprogramの終了規則を使う。`final` は待てない |
 | 代入と遅延 | ブロッキング代入と NBA、対応する代入内遅延、単一値・集約値全体のブロッキング代入内遅延・イベント・repeat、`#`、時間単位・精度と丸め、min/typ/max の選択。実行時に選ぶ固定配列要素・packedのビット/部分範囲・連結、固定配列・unpacked構造体全体、静的記憶域を指すスカラー／固定配列ref経由の遅延付き・遅延なしのNBA（packed選択も含む）。値/回数/対象を保持するソースevent-NBA、信号/名前付き/式の制御とguard。遅延・イベント制御の有無によらない文字列の文字へのNBA（変数、文字列配列の要素、`ref static`の文字列。反映時の文字列に書く。SCHEDULER_SPEC.md 13節）。実行時に選ぶpacked要素の中で実行時に選ぶビット・要素への書き込み（NBAも含む。無効な添字は何も書かない） | event-NBAのmanaged-event値の形は未対応または未確認。automaticな対象へのNBAは禁止。実行時に選ぶpacked要素の中の実行時の部分選択は未対応 |
 | イベント制御 | 信号エッジ、整数の式、`iff`、`wait (式)`、信号・式と混ぜた名前付きイベント、項ごとの名前付きイベントの `iff`、`->`、`->>`、`.triggered`、実行時indexでの固定配列event選択、値としてのイベント：代入、比較、条件、引数、戻り値、構造体とクラスのメンバ、`null`（15.5.5） | イベント式・`iff`・wait条件の変数書き込みに関する制約は従来どおり。イベント制御付き `->>` は未対応。`always_ff`の整数の式・実行時選択は下記の型付きwatchの範囲で対応。動的配列・キュー・連想配列の要素やキーとしてのイベント、イベントの `%p`、クラスのイベントのプロパティを渡す `ref` 引数は未対応 |
@@ -447,7 +447,7 @@ mainの[コンテナ条件式](notes/container-conditional-execution.ja.md)で�
 左右のオペランドを独立して捕捉することを検査します。
 
 [検索メソッド](spec/VALUE_SEMANTICS.ja.md#79-実行時の配列メソッド2026-10-25承認)は対応する固定配列、動的配列、キューで使えます。キューの要素にクラスハンドルを使えます。仕様で挙げた操作では unpacked 構造体の要素も扱えます。
-キューのスライスへの代入、`shuffle`、連想配列の検索メソッド、内側に可変サイズの次元を持つ型への実行時の照会、固定 unpacked 配列など一部の要素型は対象外です。
+キューのスライスへの代入、連想配列の検索メソッド、内側に可変サイズの次元を持つ型への実行時の照会、固定 unpacked 配列など一部の要素型は対象外です。
 先行次元を省略した後の名前付き動的 foreach 次元は固定版の slang が拒否し、
 ループ変数も引き続き読み取り専用です。[ワイルドカードが呼ぶ関数の本体](notes/wildcard-function-dependencies.ja.md)は
 暗黙感度から除外され、内部で対応するcontainerを読めます。[型付きの値全体の監視](notes/implicit-container-execution.ja.md)により、
@@ -664,7 +664,7 @@ P1 完了時点では `--max-scc-iter` は予約されていました。P3 で�
 | 棚卸しする拡張・外部インターフェース | 暗号化IP、古いPLI、ライブラリ対応表、ツール固有の拡張。独自のプローブと互換方針を確認してから対応を判定する |
 | 現在の言語の対象外 | VHDL・言語混在・アナログ・混在信号 |
 
-この分類には[承認済みの範囲](spec/P1_SCOPE.ja.md)を適用します。checker、`randsequence`、
+この分類には[承認済みの範囲](spec/P1_SCOPE.ja.md)を適用します。checker、
 利用者定義nettype、`interconnect` などは未対応です。対話的デバッガと独自のPython APIも今後の予定です。
 
 この一覧の言語機能は VM で実行できます。`--tier=native` では対応する RTL を生成 C++ で

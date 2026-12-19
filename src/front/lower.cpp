@@ -379,8 +379,18 @@ bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen, b
         case ast::StatementKind::DisableFork:
         case ast::StatementKind::Disable:
         case ast::StatementKind::Return: return false;
-        // Executable randsequence code blocks are checked to be nonsuspending.
-        case ast::StatementKind::RandSequence: return false;
+        case ast::StatementKind::RandSequence: {
+            // Its productions run in this thread (18.17). A code block may
+            // hold a statement that generates a production around it.
+            const auto& sequence = s.as<ast::RandSequenceStatement>();
+            const ast::Symbol* start = sequence.firstProduction;
+            if (start == nullptr || std::find(seen.begin(), seen.end(), start) != seen.end())
+                return false;
+            seen.push_back(start);
+            return std::ranges::any_of(randSequenceBlocks(sequence), [&](const auto* block) {
+                return mayWaitIn(*block, seen, checkDpi);
+            });
+        }
         case ast::StatementKind::RandCase:
             for (const auto& item : s.as<ast::RandCaseStatement>().items)
                 if (mayWaitIn(*item.stmt, seen, checkDpi)) return true;
@@ -1344,9 +1354,12 @@ void Lowerer::finishDesign() {
     // until nothing changes (recursion included). A task's body is no part
     // of its caller's, for what it writes (SIR_SPEC.md 3.4) or reads
     // (SCHEDULER_SPEC.md 6.3), nor is a deferred assertion's action, which
-    // runs after the caller (16.4.1).
+    // runs after the caller (16.4.1). A production of a randsequence is, as
+    // the statement's code is where it stands.
     const auto later = [&](sir::SubroutineId c) {
-        return design_.subroutine(c).kind == sir::SubroutineKind::Task || actions_.contains(c);
+        return (design_.subroutine(c).kind == sir::SubroutineKind::Task &&
+                !productionIds_.contains(c)) ||
+               actions_.contains(c);
     };
     std::map<sir::SubroutineId, std::vector<sir::SlotRange>> writes = subWrites_;
     std::map<sir::SubroutineId, std::vector<sir::SlotRange>> reads = subReads_;

@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `let` declarations in modules, interfaces, programs, generate blocks and clocking blocks (11.12). They were refused outside packages, the compilation unit, blocks and subroutines.
 - Events as values (15.5.5): assigning an event variable in any scope, `null`, `==`, `!=`, `===`, `!==`, `case` and `inside`, events as conditions, `output`, `inout` and `ref` arguments, returned values, whole structures and fixed arrays with events, and arrays and structures of events in a class. Only an assignment to a class property ran.
 - `wait_order` with and without `else` (15.5.4).
+- The rest of `randsequence` (18.17): `if`, `case` and `repeat` items, `rand join` with its bias, productions with arguments, return values and recursion, weights computed at run time, and code blocks that declare variables, wait, `break` and `return`. Only acyclic productions with constant weights ran.
+- `shuffle` on the fixed arrays, dynamic arrays and queues that `reverse` takes (7.12.2).
 - An unpacked structure, an array of them or a container of them that a task takes by `ref` can be used in a `fork` in the task. It was refused as an automatic variable.
 
 ### Fixed

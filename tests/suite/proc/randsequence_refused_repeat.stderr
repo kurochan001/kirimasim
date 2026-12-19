@@ -1,0 +1,1 @@
+randsequence_refused_repeat.sv:26: error: the count of a randsequence repeat is negative [top @ 0ns]

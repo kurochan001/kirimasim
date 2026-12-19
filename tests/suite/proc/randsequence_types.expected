@@ -1,0 +1,39 @@
+packed around: 183
+packed argument: 183
+packed wait: 183
+real around: 3.5
+real argument: 3.5
+real wait: 3.5
+string around: <3210
+string argument: <3210
+string wait: <3210
+fixed_array around: '{3, 3, 6}
+fixed_array argument: '{3, 3, 6}
+fixed_array wait: '{3, 3, 6}
+structure around: 10 s++++
+structure argument: 10 s++++
+structure wait: 10 s++++
+structure_array around: 3a.. 6b..
+structure_array argument: 3a.. 6b..
+structure_array wait: 3a.. 6b..
+dynamic_array around: '{10, 11, 12, 13}
+dynamic_array argument: '{10, 11, 12, 13}
+dynamic_array wait: '{10, 11, 12, 13}
+queue around: '{0, 1, 2, 3, 9}
+queue argument: '{0, 1, 2, 3, 9}
+queue wait: '{0, 1, 2, 3, 9}
+associative_array around: 6 5 2
+associative_array argument: 6 5 2
+associative_array wait: 6 5 2
+class_handle around: 56
+class_handle argument: 56
+class_handle wait: 56
+event around: 1
+event argument: 1
+event wait: 1
+enumeration around: BLUE
+enumeration argument: BLUE
+enumeration wait: BLUE
+structure_queue around: 4 2 q
+structure_queue argument: 4 2 q
+structure_queue wait: 4 2 q

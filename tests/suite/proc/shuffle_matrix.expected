@@ -1,0 +1,214 @@
+rising int 1: 10 beeb8da1
+rising int 1: 10 bfc84610
+rising int 1: 10 b3466f8a
+rising int 2: 10 11 f893a2ee
+rising int 2: 10 11 987bbcbf
+rising int 2: 10 11 9cebe8a6
+rising int 7: 10 13 14 11 12 16 15 85e7bb0f
+rising int 7: 10 14 12 13 15 11 16 bd34d3ae
+rising int 7: 12 11 14 16 10 13 15 e3830d21
+rising logic 1: 10x0000000000000000 beeb8da1
+rising logic 1: 10x0000000000000000 bfc84610
+rising logic 1: 10x0000000000000000 b3466f8a
+rising logic 2: 10x0000000000000000 11x0000000000000000 f893a2ee
+rising logic 2: 10x0000000000000000 11x0000000000000000 987bbcbf
+rising logic 2: 10x0000000000000000 11x0000000000000000 9cebe8a6
+rising logic 7: 10x0000000000000000 13x0000000000000000 14x0000000000000000 11x0000000000000000 12x0000000000000000 16x0000000000000000 15x0000000000000000 85e7bb0f
+rising logic 7: 10x0000000000000000 14x0000000000000000 12x0000000000000000 13x0000000000000000 15x0000000000000000 11x0000000000000000 16x0000000000000000 bd34d3ae
+rising logic 7: 12x0000000000000000 11x0000000000000000 14x0000000000000000 16x0000000000000000 10x0000000000000000 13x0000000000000000 15x0000000000000000 e3830d21
+rising real 1: 0.25 beeb8da1
+rising real 1: 0.25 bfc84610
+rising real 1: 0.25 b3466f8a
+rising real 2: 0.25 1.25 f893a2ee
+rising real 2: 0.25 1.25 987bbcbf
+rising real 2: 0.25 1.25 9cebe8a6
+rising real 7: 0.25 3.25 4.25 1.25 2.25 6.25 5.25 85e7bb0f
+rising real 7: 0.25 4.25 2.25 3.25 5.25 1.25 6.25 bd34d3ae
+rising real 7: 2.25 1.25 4.25 6.25 0.25 3.25 5.25 e3830d21
+rising string 1: s0 beeb8da1
+rising string 1: s0 bfc84610
+rising string 1: s0 b3466f8a
+rising string 2: s0 s1 f893a2ee
+rising string 2: s0 s1 987bbcbf
+rising string 2: s0 s1 9cebe8a6
+rising string 7: s0 s3 s4 s1 s2 s6 s5 85e7bb0f
+rising string 7: s0 s4 s2 s3 s5 s1 s6 bd34d3ae
+rising string 7: s2 s1 s4 s6 s0 s3 s5 e3830d21
+rising class 1: 0 beeb8da1
+rising class 1: 0 bfc84610
+rising class 1: 0 b3466f8a
+rising class 2: 0 1 f893a2ee
+rising class 2: 0 1 987bbcbf
+rising class 2: 0 1 9cebe8a6
+rising class 7: 0 3 4 1 2 6 5 85e7bb0f
+rising class 7: 0 4 2 3 5 1 6 bd34d3ae
+rising class 7: 2 1 4 6 0 3 5 e3830d21
+falling int 1: 10 beeb8da1
+falling int 1: 10 bfc84610
+falling int 1: 10 b3466f8a
+falling int 2: 10 11 f893a2ee
+falling int 2: 10 11 987bbcbf
+falling int 2: 10 11 9cebe8a6
+falling int 7: 10 13 14 11 12 16 15 85e7bb0f
+falling int 7: 10 14 12 13 15 11 16 bd34d3ae
+falling int 7: 12 11 14 16 10 13 15 e3830d21
+falling logic 1: 10x0000000000000000 beeb8da1
+falling logic 1: 10x0000000000000000 bfc84610
+falling logic 1: 10x0000000000000000 b3466f8a
+falling logic 2: 10x0000000000000000 11x0000000000000000 f893a2ee
+falling logic 2: 10x0000000000000000 11x0000000000000000 987bbcbf
+falling logic 2: 10x0000000000000000 11x0000000000000000 9cebe8a6
+falling logic 7: 10x0000000000000000 13x0000000000000000 14x0000000000000000 11x0000000000000000 12x0000000000000000 16x0000000000000000 15x0000000000000000 85e7bb0f
+falling logic 7: 10x0000000000000000 14x0000000000000000 12x0000000000000000 13x0000000000000000 15x0000000000000000 11x0000000000000000 16x0000000000000000 bd34d3ae
+falling logic 7: 12x0000000000000000 11x0000000000000000 14x0000000000000000 16x0000000000000000 10x0000000000000000 13x0000000000000000 15x0000000000000000 e3830d21
+falling real 1: 0.25 beeb8da1
+falling real 1: 0.25 bfc84610
+falling real 1: 0.25 b3466f8a
+falling real 2: 0.25 1.25 f893a2ee
+falling real 2: 0.25 1.25 987bbcbf
+falling real 2: 0.25 1.25 9cebe8a6
+falling real 7: 0.25 3.25 4.25 1.25 2.25 6.25 5.25 85e7bb0f
+falling real 7: 0.25 4.25 2.25 3.25 5.25 1.25 6.25 bd34d3ae
+falling real 7: 2.25 1.25 4.25 6.25 0.25 3.25 5.25 e3830d21
+falling string 1: s0 beeb8da1
+falling string 1: s0 bfc84610
+falling string 1: s0 b3466f8a
+falling string 2: s0 s1 f893a2ee
+falling string 2: s0 s1 987bbcbf
+falling string 2: s0 s1 9cebe8a6
+falling string 7: s0 s3 s4 s1 s2 s6 s5 85e7bb0f
+falling string 7: s0 s4 s2 s3 s5 s1 s6 bd34d3ae
+falling string 7: s2 s1 s4 s6 s0 s3 s5 e3830d21
+falling class 1: 0 beeb8da1
+falling class 1: 0 bfc84610
+falling class 1: 0 b3466f8a
+falling class 2: 0 1 f893a2ee
+falling class 2: 0 1 987bbcbf
+falling class 2: 0 1 9cebe8a6
+falling class 7: 0 3 4 1 2 6 5 85e7bb0f
+falling class 7: 0 4 2 3 5 1 6 bd34d3ae
+falling class 7: 2 1 4 6 0 3 5 e3830d21
+dynamic int 0: beeb8da1
+dynamic int 0: bfc84610
+dynamic int 0: b3466f8a
+dynamic int 1: 10 beeb8da1
+dynamic int 1: 10 bfc84610
+dynamic int 1: 10 b3466f8a
+dynamic int 2: 10 11 f893a2ee
+dynamic int 2: 10 11 987bbcbf
+dynamic int 2: 10 11 9cebe8a6
+dynamic int 7: 10 13 14 11 12 16 15 85e7bb0f
+dynamic int 7: 10 14 12 13 15 11 16 bd34d3ae
+dynamic int 7: 12 11 14 16 10 13 15 e3830d21
+dynamic logic 0: beeb8da1
+dynamic logic 0: bfc84610
+dynamic logic 0: b3466f8a
+dynamic logic 1: 10x0000000000000000 beeb8da1
+dynamic logic 1: 10x0000000000000000 bfc84610
+dynamic logic 1: 10x0000000000000000 b3466f8a
+dynamic logic 2: 10x0000000000000000 11x0000000000000000 f893a2ee
+dynamic logic 2: 10x0000000000000000 11x0000000000000000 987bbcbf
+dynamic logic 2: 10x0000000000000000 11x0000000000000000 9cebe8a6
+dynamic logic 7: 10x0000000000000000 13x0000000000000000 14x0000000000000000 11x0000000000000000 12x0000000000000000 16x0000000000000000 15x0000000000000000 85e7bb0f
+dynamic logic 7: 10x0000000000000000 14x0000000000000000 12x0000000000000000 13x0000000000000000 15x0000000000000000 11x0000000000000000 16x0000000000000000 bd34d3ae
+dynamic logic 7: 12x0000000000000000 11x0000000000000000 14x0000000000000000 16x0000000000000000 10x0000000000000000 13x0000000000000000 15x0000000000000000 e3830d21
+dynamic real 0: beeb8da1
+dynamic real 0: bfc84610
+dynamic real 0: b3466f8a
+dynamic real 1: 0.25 beeb8da1
+dynamic real 1: 0.25 bfc84610
+dynamic real 1: 0.25 b3466f8a
+dynamic real 2: 0.25 1.25 f893a2ee
+dynamic real 2: 0.25 1.25 987bbcbf
+dynamic real 2: 0.25 1.25 9cebe8a6
+dynamic real 7: 0.25 3.25 4.25 1.25 2.25 6.25 5.25 85e7bb0f
+dynamic real 7: 0.25 4.25 2.25 3.25 5.25 1.25 6.25 bd34d3ae
+dynamic real 7: 2.25 1.25 4.25 6.25 0.25 3.25 5.25 e3830d21
+dynamic string 0: beeb8da1
+dynamic string 0: bfc84610
+dynamic string 0: b3466f8a
+dynamic string 1: s0 beeb8da1
+dynamic string 1: s0 bfc84610
+dynamic string 1: s0 b3466f8a
+dynamic string 2: s0 s1 f893a2ee
+dynamic string 2: s0 s1 987bbcbf
+dynamic string 2: s0 s1 9cebe8a6
+dynamic string 7: s0 s3 s4 s1 s2 s6 s5 85e7bb0f
+dynamic string 7: s0 s4 s2 s3 s5 s1 s6 bd34d3ae
+dynamic string 7: s2 s1 s4 s6 s0 s3 s5 e3830d21
+dynamic class 0: beeb8da1
+dynamic class 0: bfc84610
+dynamic class 0: b3466f8a
+dynamic class 1: 0 beeb8da1
+dynamic class 1: 0 bfc84610
+dynamic class 1: 0 b3466f8a
+dynamic class 2: 0 1 f893a2ee
+dynamic class 2: 0 1 987bbcbf
+dynamic class 2: 0 1 9cebe8a6
+dynamic class 7: 0 3 4 1 2 6 5 85e7bb0f
+dynamic class 7: 0 4 2 3 5 1 6 bd34d3ae
+dynamic class 7: 2 1 4 6 0 3 5 e3830d21
+queue int 0: beeb8da1
+queue int 0: bfc84610
+queue int 0: b3466f8a
+queue int 1: 10 beeb8da1
+queue int 1: 10 bfc84610
+queue int 1: 10 b3466f8a
+queue int 2: 10 11 f893a2ee
+queue int 2: 10 11 987bbcbf
+queue int 2: 10 11 9cebe8a6
+queue int 7: 10 13 14 11 12 16 15 85e7bb0f
+queue int 7: 10 14 12 13 15 11 16 bd34d3ae
+queue int 7: 12 11 14 16 10 13 15 e3830d21
+queue logic 0: beeb8da1
+queue logic 0: bfc84610
+queue logic 0: b3466f8a
+queue logic 1: 10x0000000000000000 beeb8da1
+queue logic 1: 10x0000000000000000 bfc84610
+queue logic 1: 10x0000000000000000 b3466f8a
+queue logic 2: 10x0000000000000000 11x0000000000000000 f893a2ee
+queue logic 2: 10x0000000000000000 11x0000000000000000 987bbcbf
+queue logic 2: 10x0000000000000000 11x0000000000000000 9cebe8a6
+queue logic 7: 10x0000000000000000 13x0000000000000000 14x0000000000000000 11x0000000000000000 12x0000000000000000 16x0000000000000000 15x0000000000000000 85e7bb0f
+queue logic 7: 10x0000000000000000 14x0000000000000000 12x0000000000000000 13x0000000000000000 15x0000000000000000 11x0000000000000000 16x0000000000000000 bd34d3ae
+queue logic 7: 12x0000000000000000 11x0000000000000000 14x0000000000000000 16x0000000000000000 10x0000000000000000 13x0000000000000000 15x0000000000000000 e3830d21
+queue real 0: beeb8da1
+queue real 0: bfc84610
+queue real 0: b3466f8a
+queue real 1: 0.25 beeb8da1
+queue real 1: 0.25 bfc84610
+queue real 1: 0.25 b3466f8a
+queue real 2: 0.25 1.25 f893a2ee
+queue real 2: 0.25 1.25 987bbcbf
+queue real 2: 0.25 1.25 9cebe8a6
+queue real 7: 0.25 3.25 4.25 1.25 2.25 6.25 5.25 85e7bb0f
+queue real 7: 0.25 4.25 2.25 3.25 5.25 1.25 6.25 bd34d3ae
+queue real 7: 2.25 1.25 4.25 6.25 0.25 3.25 5.25 e3830d21
+queue string 0: beeb8da1
+queue string 0: bfc84610
+queue string 0: b3466f8a
+queue string 1: s0 beeb8da1
+queue string 1: s0 bfc84610
+queue string 1: s0 b3466f8a
+queue string 2: s0 s1 f893a2ee
+queue string 2: s0 s1 987bbcbf
+queue string 2: s0 s1 9cebe8a6
+queue string 7: s0 s3 s4 s1 s2 s6 s5 85e7bb0f
+queue string 7: s0 s4 s2 s3 s5 s1 s6 bd34d3ae
+queue string 7: s2 s1 s4 s6 s0 s3 s5 e3830d21
+queue class 0: beeb8da1
+queue class 0: bfc84610
+queue class 0: b3466f8a
+queue class 1: 0 beeb8da1
+queue class 1: 0 bfc84610
+queue class 1: 0 b3466f8a
+queue class 2: 0 1 f893a2ee
+queue class 2: 0 1 987bbcbf
+queue class 2: 0 1 9cebe8a6
+queue class 7: 0 3 4 1 2 6 5 85e7bb0f
+queue class 7: 0 4 2 3 5 1 6 bd34d3ae
+queue class 7: 2 1 4 6 0 3 5 e3830d21
+rows: '{'{1, 2}, '{3, 4}, '{5, 6}}
+row: '{'{1, 2}, '{4, 3}, '{5, 6}}
+ref: '{100, 1, 5, 3, 4}
+property: '{3, 2, 6, 1, 4, 5}
