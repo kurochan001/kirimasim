@@ -1,0 +1,4 @@
+element: 1 2 3 after 1 2 0 3
+size: 1 2 3 after 1
+whole: 1 2 3 after 0 0 0 0
+pop: 1 2 3 after

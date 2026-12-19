@@ -1100,8 +1100,8 @@ MUTANTS = [
      'const auto isFirst = emit(sir::Op::Eq, sir::u2(1), {index.op, zero.op}, sl);',
      'const auto isFirst = emit(sir::Op::Eq, sir::u2(1), {one.op, zero.op}, sl);'),
     ("array methods: extrema read live source after key effects", "src/front/lower_array.cpp",
-     'if (extrema) source = snapshotValue(source, sl);',
-     'if (extrema) static_cast<void>(source);'),
+     'if (extrema || (locator && with',
+     'if ((locator && with'),
     ("array methods: ordering moves equal keys past each other", "src/front/lower_array.cpp",
      'compareValues(name == "sort" ? sir::Op::Lt : sir::Op::Gt, current, previous, sl)',
      'compareValues(name == "sort" ? sir::Op::Le : sir::Op::Ge, current, previous, sl)'),
@@ -3966,6 +3966,10 @@ MUTANTS = [
     ("front: unique keeps every element", "src/front/lower_array.cpp",
      "                take = emit(sir::Op::Eq, sir::u2(1), {was.op, constant(sir::u2(1), 0).op}, sl);\n",
      "                take = constant(sir::u2(1), 1);\n"),
+    # with clauses that write (tools/gen_with_clause_write_matrix.py).
+    ("front: a locator reads what its with clause wrote", "src/front/lower_array.cpp",
+     "if (extrema || (locator && with != nullptr && expressionHasSideEffects(*with)))",
+     "if (extrema)"),
     # $cast into class properties (tools/gen_cast_property_matrix.py).
     ("front: a cast into a class property takes a reference to it", "src/front/lower_class.cpp",
      "    if (target.place.home != Place::Home::Object && !entry)\n",

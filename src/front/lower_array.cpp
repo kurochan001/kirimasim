@@ -79,7 +79,10 @@ std::optional<Val> Lowerer::lowerArrayMethod(const ast::CallExpression& call,
             source = emit(sir::Op::LoadRef, type, {receiver.op}, sl);
         } else {
             source = lowerExpr(*self);
-            if (extrema) source = snapshotValue(source, sl);
+            // A container's value shows later writes of its elements, so a
+            // with clause that may write needs a copy of it.
+            if (extrema || (locator && with != nullptr && expressionHasSideEffects(*with)))
+                source = snapshotValue(source, sl);
         }
         count = emit(sir::Op::ContainerSize, indexType, {source.op}, sl);
     } else {

@@ -1,0 +1,4 @@
+element: 3 2 0 after 1 2 0 3
+whole: 3 2 0 after 0 0 0 0
+assign: 3 2 0 after 1 2 0 3
+increment: 3 2 0 after 1 2 10 3

@@ -27,6 +27,7 @@
 - `ref` や `const ref` で受け取ったクラスのハンドルを、別の `ref`・`const ref` 引数へ渡せます。これまでは時刻 0 の前に内部エラーで終了していました（[#291](https://github.com/kurochan001/kirimasim/issues/291)）。
 - `event` のメンバを持つアンパック構造体のキューと動的配列を、位置を示して拒否します。これまでは内部エラーで終わりました（[#295](https://github.com/kurochan001/kirimasim/issues/295)）。
 - 制約、アサーション、checker の変数への代入、covergroup、ネットの解決から呼ぶ関数の検査、関数呼び出しに対する `$bits` の検査、コードカバレッジが、`randsequence` のコードブロックの中も対象にします。これまでは飛ばしていました（[#296](https://github.com/kurochan001/kirimasim/issues/296)）。
+- キューと動的配列のロケーター（`find`、`find_first`、`unique` など）は、`with` 句が配列を書き換えるときも、呼び出しが始まった時点の配列を使います。固定長配列のロケーターや `min`・`max` と同じ動作です（[#297](https://github.com/kurochan001/kirimasim/issues/297)）。
 
 ## [0.7.0] - 2026-12-19
 
