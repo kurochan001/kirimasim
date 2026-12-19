@@ -1089,11 +1089,6 @@ sir::FrameVarId Lowerer::frameVarOf(const ast::VariableSymbol& v, slang::SourceL
         (!dims.empty() && unpackedStruct(et) != nullptr))
         unsupported(sl, "automatic variable of type '" + v.getType().toString() + "'");
     const sir::Type t = typeOf(et, sl);
-    // Input events share their actual's object. Copyback would rebind an
-    // existing event variable and remains outside the approved contract.
-    if (t.kind == sir::TypeKind::Event && v.kind == ast::SymbolKind::FormalArgument &&
-        v.as<ast::FormalArgumentSymbol>().direction != ast::ArgumentDirection::In)
-        unsupported(sl, "automatic event argument");
     const auto id = static_cast<sir::FrameVarId>(frameVars().size());
     frameVars().push_back(
         {std::string(v.name), t, memoryDeclType(et, dims, sl), std::move(dims), {}});
@@ -3868,13 +3863,11 @@ void Lowerer::lowerStaticInit(const ast::VariableSymbol& v, sir::SlotId slot,
             flushStores(stores, false, sl);
         } else if (!design_.slot(slot).dims.empty()) {
             Stores stores;
-            assignArray(slot, {}, *declaredInitializer(v), stores, sl, true);  // element by element
+            assignArray(slot, {}, *declaredInitializer(v), stores, sl);  // element by element
             flushStores(stores, false, sl);
         } else {
             const sir::Type t = design_.slot(slot).type;
-            const Val val = t.kind == sir::TypeKind::Event
-                                ? lowerEventCopy(*declaredInitializer(v))
-                                : copyValue(lowerExpr(*declaredInitializer(v)), t, sl);
+            const Val val = copyValue(lowerExpr(*declaredInitializer(v)), t, sl);
             emitVoid(sir::Op::Store, {sir::Operand::slot(slot), val.op}, sl);
             noteWrite({slot, 0, 0, 0, 0});
         }

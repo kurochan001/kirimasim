@@ -102,10 +102,6 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
         try {
             std::vector<sir::ArrayDim> dims;
             const auto& element = arrayElement(property.getType(), dims);
-            // A scalar event property holds its own event (15.5); arrays of
-            // events and structures with event members stay unsupported.
-            if (hasEventLeaves(element) && !(element.getCanonicalType().isEvent() && dims.empty()))
-                unsupported(property.location, "managed event class property");
             std::vector<ContainerLevel> levels;
             if (const auto* record = structContainer(property.getType(), &levels)) {
                 // A container of structures: one member container per leaf
@@ -134,9 +130,10 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
             if (unpackedStruct(element) != nullptr) {
                 // One field per leaf, named <property>.<member>, as a structure
                 // in slots or frame variables has one per leaf (SIR_SPEC.md 4.2).
-                // A leaf has an initializer when the property has one, or
-                // when a member declaration gives the leaf its default
-                // (7.2.2), which the construction sets (beginClassConstructor).
+                // A leaf has an initializer when the property has one, when
+                // a member declaration gives the leaf its default (7.2.2),
+                // or when it is an event; the construction sets it
+                // (beginClassConstructor).
                 if (!dims.empty())
                     unsupported(property.location, "array of structures as a class property");
                 std::vector<Leaf> leaves;
@@ -153,7 +150,8 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
                                       {},
                                       memoryDeclType(leaf, leafDims, property.location),
                                       property.flags.has(ast::VariableFlags::Const),
-                                      property.getInitializer() != nullptr || l.initialized});
+                                      property.getInitializer() != nullptr || l.initialized ||
+                                          leaf.getCanonicalType().isEvent()});
                 }
                 const sir::ClassFieldId first{
                     id, static_cast<std::uint32_t>(design_.classes[id.index()].fields.size())};
@@ -362,8 +360,6 @@ sir::VirtualSlotId Lowerer::virtualSlotOf(const ast::SubroutineSymbol& method) {
         slot.parameters.push_back(std::move(parameter));
     }
     if (aggregateRet) {
-        if (hasEventLeaves(ret))
-            unsupported(root->location, "function returning a structure containing events");
         std::vector<Leaf> leaves;
         if (structElement(ret) != nullptr)
             structLeaves(ret, "", leaves);
@@ -591,17 +587,23 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
         if (field.lifetime == ast::VariableLifetime::Static) continue;
         const ast::Expression* init = field.getInitializer();
         const bool structure = unpackedStruct(field.getType()) != nullptr;
-        if (init == nullptr && !(structure && hasMemberDefaults(field.getType()))) {
-            // An event property without an initializer gets an event of its
-            // own when the object is made (15.5, 6.8).
+        // An event without an initializer gets an event of its own when the
+        // object is made (15.5, 6.8): a property, each element of an array
+        // and each member of a structure.
+        const auto newEvents = [&](sir::ClassFieldId id) {
+            const sir::Type event{sir::TypeKind::Event, 0};
+            std::vector<Operand> operands{Operand::classField(id)};
+            auto n = sir::elementCount(design_.classes[owner.index()].fields[id.index]);
+            for (; n != 0; --n)
+                operands.push_back(emit(Op::EventNew, event, {}, field.location).op);
+            emitVoid(Op::ObjectInit, std::move(operands), field.location);
+        };
+        if (init == nullptr && !(structure && (hasMemberDefaults(field.getType()) ||
+                                               hasEventLeaves(field.getType())))) {
+            std::vector<sir::ArrayDim> dims;
             if (const auto found = classFields_.find(&field);
-                found != classFields_.end() && field.getType().getCanonicalType().isEvent()) {
-                const sir::Type event{sir::TypeKind::Event, 0};
-                emitVoid(Op::ObjectInit,
-                         {Operand::classField(found->second),
-                          emit(Op::EventNew, event, {}, field.location).op},
-                         field.location);
-            }
+                found != classFields_.end() && arrayElement(field.getType(), dims).isEvent())
+                newEvents(found->second);
             continue;
         }
         const auto id = classFields_.at(&field);
@@ -621,10 +623,16 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
             flushStores(stores, false, field.location);
             std::vector<Place> places;
             storagePlaces(storage, field.getType(), places, field.location);
+            std::vector<Leaf> leaves;
+            structLeaves(field.getType(), "", leaves);
             for (std::uint32_t k = 0; k < places.size(); ++k) {
                 const sir::ClassFieldId leaf{id.declaring, id.index + k};
-                const auto& metadata = design_.classes[owner.index()].fields[leaf.index];
+                const auto metadata = design_.classes[owner.index()].fields[leaf.index];
                 if (!metadata.hasInitializer) continue;
+                if (init == nullptr && !leaves[k].initialized) {
+                    newEvents(leaf);
+                    continue;
+                }
                 emitVoid(Op::ObjectInit,
                          {Operand::classField(leaf), coerce(loadPlace(places[k], field.location),
                                                             metadata.type, field.location)

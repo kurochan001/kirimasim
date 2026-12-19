@@ -3362,6 +3362,7 @@ private:
             case Op::Ne: {
                 const Type t = ty(0);
                 if (!(isIntegral(t) || isReal(t) || isString(t) || t.kind == TypeKind::Chandle ||
+                      (t.kind == TypeKind::Event && (in.op == Op::Eq || in.op == Op::Ne)) ||
                       ((isClass(t) || t.kind == TypeKind::VirtualInterface) &&
                        (in.op == Op::Eq || in.op == Op::Ne))) ||
                     t != ty(1))

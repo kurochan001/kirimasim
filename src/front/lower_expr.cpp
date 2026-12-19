@@ -497,6 +497,9 @@ Val Lowerer::coerce(Val v, Type want, slang::SourceLocation sl) {
             return constant(want, 0);
         if (sir::isClass(v.type)) return emit(Op::ObjectView, want, {v.op}, sl);
     }
+    if (want.kind == sir::TypeKind::Event && v.type.kind == sir::TypeKind::Chandle &&
+        v.op.kind == Operand::Kind::Const)
+        return constant(want, 0);  // null (15.5.5.2)
     if (sir::isContainer(v.type) && sir::isContainer(want))
         return emit(Op::ContainerCopy, want, {v.op}, sl);
     if (isString(want) && sir::isIntegral(v.type)) {
@@ -575,6 +578,7 @@ Val Lowerer::lowerCondition(const ast::Expression& e, std::string_view construct
                             slang::SourceLocation at) {
     Val v = lowerExpr(e);
     markCondition(v, construct, at);
+    if (v.type.kind == sir::TypeKind::Event) return eventIsSet(v, true, e.sourceRange.start());
     // 0.0 is false, anything else true (VALUE_SEMANTICS.md 7.5); a chandle
     // is false when null (7.8).
     if (isReal(v.type) || v.type.kind == sir::TypeKind::Chandle || sir::isClass(v.type))
@@ -583,6 +587,12 @@ Val Lowerer::lowerCondition(const ast::Expression& e, std::string_view construct
     if (v.type.width == 1 && !sir::isSigned(v.type)) return v;
     return emit(Op::Truth, integral(sir::isFourState(v.type), false, 1), {v.op},
                 e.sourceRange.start());
+}
+
+Val Lowerer::eventIsSet(const Val& event, bool set, slang::SourceLocation sl) {
+    // An event used as a condition is 0 when it is null and 1 otherwise
+    // (15.5.5.3).
+    return emit(set ? Op::Ne : Op::Eq, sir::u2(1), {event.op, constant(event.type, 0).op}, sl);
 }
 
 std::optional<sir::SlotRange> Lowerer::eventSlot(const ast::Expression& e) {
@@ -636,9 +646,9 @@ std::optional<sir::SlotRange> Lowerer::eventSlot(const ast::Expression& e) {
 }
 
 Operand Lowerer::eventOperand(const ast::Expression& e, slang::SourceLocation sl) {
-    // Keep compact legacy slot operands for constant static selections.
-    // Other selections use the shared typed-place/index rules (contract 5).
-    const auto loaded = [&] { return loadPlace(placeOf(e, sl), sl).op; };
+    // Keep compact slot operands for constant static selections. Anything
+    // else is read as a value, as every other use of an event is.
+    const auto loaded = [&] { return coerce(lowerExpr(e), {sir::TypeKind::Event, 0}, sl).op; };
     std::vector<std::int64_t> indices;
     std::vector<const ast::Expression*> selectors;
     const ast::Expression* base = &e;
@@ -966,8 +976,6 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
     if (e.type->isAssociativeArray() && isPattern(e))
         unsupported(sl, "associative array assignment pattern or user-defined default");
     if (auto property = classPlace(e, sl)) return loadPlace(*property, sl);
-    // General event value expressions need a separate value contract.
-    if (e.type->isEvent()) unsupported(sl, "event used as a value");
     // slang's constant, unless something in the expression is not pure.
     // The walks over the whole expression come last, only for a constant:
     // asked at every step of a long chain they would cost its square.
@@ -1205,7 +1213,9 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             const auto branch = [&](const ast::Expression& expression) {
                 return coerce(lowerExpr(expression), rt, sl);
             };
-            if (cond.type.width != 1 || sir::isSigned(cond.type))
+            if (cond.type.kind == sir::TypeKind::Event)
+                cond = eventIsSet(cond, true, sl);
+            else if (cond.type.width != 1 || sir::isSigned(cond.type))
                 cond =
                     emit(Op::Truth, integral(sir::isFourState(cond.type), false, 1), {cond.op}, sl);
             if (branchCoverage_) hitConditional(c, cond);
@@ -1729,6 +1739,8 @@ Val Lowerer::lowerUnary(const ast::Expression& e) {
         case ast::UnaryOperator::BitwiseNor:
         case ast::UnaryOperator::BitwiseXnor: {
             const Val v = lowerExpr(u.operand());
+            if (u.op == ast::UnaryOperator::LogicalNot && v.type.kind == sir::TypeKind::Event)
+                return coerce(eventIsSet(v, false, sl), rt, sl);
             if (u.op == ast::UnaryOperator::LogicalNot &&
                 (isReal(v.type) || v.type.kind == sir::TypeKind::Chandle || sir::isClass(v.type)))
                 return coerce(emit(Op::Lnot, sir::u2(1), {v.op}, sl), rt, sl);
@@ -1781,6 +1793,14 @@ Val Lowerer::compareValues(Op op, Val l, Val r, slang::SourceLocation sl) {
             op = op == Op::Weq ? Op::Eq : Op::Ne;
         else if (!sir::isIntegral(l.type) || !sir::isIntegral(r.type))
             error(sl, "==? and !=? take integral operands only (table 11-1)");
+    }
+    if (l.type.kind == sir::TypeKind::Event || r.type.kind == sir::TypeKind::Event) {
+        // Whether both refer to one event, or are null (15.5.5.3).
+        const Type type{sir::TypeKind::Event, 0};
+        if (op != Op::Eq && op != Op::Ne && op != Op::Ceq && op != Op::Cne)
+            unsupported(sl, "this operator on an event");
+        return emit(op == Op::Eq || op == Op::Ceq ? Op::Eq : Op::Ne, sir::u2(1),
+                    {coerce(l, type, sl).op, coerce(r, type, sl).op}, sl);
     }
     if (l.type.kind == sir::TypeKind::VirtualInterface ||
         r.type.kind == sir::TypeKind::VirtualInterface) {

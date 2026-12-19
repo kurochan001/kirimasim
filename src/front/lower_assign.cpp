@@ -314,27 +314,12 @@ Val Lowerer::lowerDelayedAssignment(const ast::AssignmentExpression& a) {
 
 Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
     const slang::SourceLocation sl = a.sourceRange.start();
-    if (isAggregate(*a.left().type) && hasEventLeaves(*a.left().type))
-        unsupported(sl, "event used as a value");
     if (a.left().type->isAssociativeArray() && isPattern(a.right()))
         unsupported(sl, "associative array assignment pattern or user-defined default");
     if (const auto option = coverageOptionAccess(a.left()))
         return lowerCoverageOptionStore(*option, a);
     if (const auto* clockvar = drivenClockvar(a.left())) return lowerClockingDrive(a, *clockvar);
     if (a.timingControl != nullptr) return lowerDelayedAssignment(a);
-    if (a.left().type->isEvent() && !a.isCompound() && !a.isNonBlocking()) {
-        // Assigning an event variable makes the target refer to the source's
-        // event (6.17, 15.5.5.1): a class property takes it like any other
-        // value. Rebinding other event variables keeps its boundary (the
-        // capture contract of event initialization).
-        if (isObjectProperty(a.left())) {
-            const Place target = placeOf(a.left(), sl);
-            const Val value =
-                classPlace(a.right(), sl) ? lowerExpr(a.right()) : lowerEventCopy(a.right());
-            storePlace(target, value, false, sl);
-            return value;
-        }
-    }
     if (const auto* record = structContainer(*a.left().type)) {
         // A whole container of structures, member container by member
         // container (SIR_SPEC.md 4.2): d = new[n], d = new[n](e), and a copy
@@ -500,8 +485,7 @@ Lowerer::Place Lowerer::elementPlace(ArrayBase s, const std::vector<std::int64_t
 }
 
 void Lowerer::assignArray(ArrayBase s, std::vector<std::int64_t> indices,
-                          const ast::Expression& rhs, Stores& out, slang::SourceLocation sl,
-                          bool initializeEvents) {
+                          const ast::Expression& rhs, Stores& out, slang::SourceLocation sl) {
     const ast::Expression* r = &rhs;
     while (r->kind == ast::ExpressionKind::Conversion &&
            r->as<ast::ConversionExpression>().operand().type->getCanonicalType().isUnpackedArray())
@@ -511,9 +495,7 @@ void Lowerer::assignArray(ArrayBase s, std::vector<std::int64_t> indices,
     if (level == dims.size()) {
         // One element: its value, for its constant indices (SIR_SPEC.md 5.3).
         const Type type = elemTypeOf(s);
-        const Val v = initializeEvents && type.kind == sir::TypeKind::Event
-                          ? lowerEventCopy(*r)
-                          : snapshotValue(coerce(lowerExpr(*r), type, sl), sl);
+        const Val v = snapshotValue(coerce(lowerExpr(*r), type, sl), sl);
         out.emplace_back(elementPlace(s, indices), v);
         return;
     }
@@ -529,7 +511,7 @@ void Lowerer::assignArray(ArrayBase s, std::vector<std::int64_t> indices,
         if (elems.size() != count) unsupported(sl, "an assignment pattern of this size");
         for (std::size_t k = 0; k < count; ++k) {
             indices.push_back(d.left + static_cast<std::int64_t>(k) * step);
-            assignArray(s, indices, *elems[k], out, sl, initializeEvents);
+            assignArray(s, indices, *elems[k], out, sl);
             indices.pop_back();
         }
         return;

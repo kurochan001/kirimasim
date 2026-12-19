@@ -1,0 +1,31 @@
+initial 1111
+own 0000
+structure 0110
+structure 01
+array 011
+array 111
+pattern 1111
+returned 11
+unwritten 111111
+unwritten 1111111
+structure_argument 1111
+case b
+case null
+case other
+inside 10
+condition 3
+condition 5 1
+always_comb 0 0
+always_comb 1 1
+wait 2
+wait_null 3
+change 2
+assign 1
+port 1
+missing 1000
+nonblocking 1111
+nonblocking 01
+copy 1110
+copy 0000
+parameter 1
+loop 4

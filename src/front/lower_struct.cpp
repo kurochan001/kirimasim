@@ -155,23 +155,17 @@ sir::FrameVarId Lowerer::structContainerFrameVars(const ast::VariableSymbol& v,
     return first;
 }
 
-sir::FrameVarId Lowerer::structFrameVars(const ast::VariableSymbol& v, slang::SourceLocation sl,
-                                         bool returnValue) {
+sir::FrameVarId Lowerer::structFrameVars(const ast::VariableSymbol& v, slang::SourceLocation sl) {
     if (auto it = b_.structFrames.find(&v); it != b_.structFrames.end()) return it->second;
     std::vector<Leaf> leaves;
     structLeaves(v.getType(), "", leaves);
     const auto first = static_cast<sir::FrameVarId>(frameVars().size());
     for (const Leaf& l : leaves) {
         // A leaf of an array of structures has the array's dimensions in
-        // front (SIR_SPEC.md 4.2); events in arrays stay unsupported.
-        if (!returnValue && (!l.dims.empty() || l.type->getCanonicalType().isUnpackedArray()) &&
-            hasEventLeaves(*l.type))
-            unsupported(sl, "automatic unpacked array in a structure or of structures");
+        // front (SIR_SPEC.md 4.2).
         std::vector<sir::ArrayDim> dims = l.dims;
         const ast::Type& element = arrayElement(*l.type, dims);
         const sir::Type t = typeOf(element, sl);
-        if (returnValue && t.kind == sir::TypeKind::Event)
-            unsupported(sl, "function returning a structure containing events");
         frameVars().push_back({std::string(v.name) + l.path,
                                t,
                                memoryDeclType(element, dims, sl),
@@ -670,10 +664,7 @@ void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expres
         return;
     }
     Place p = storagePlace(std::move(dst));
-    // Event leaves reach this path only through initialization or input
-    // transfer; general rebinding and output copyback are checked separately.
-    const Val value = p.type.kind == sir::TypeKind::Event ? lowerEventCopy(rhs) : lowerExpr(rhs);
-    const Val v = snapshotValue(coerce(value, p.type, sl), sl);
+    const Val v = snapshotValue(coerce(lowerExpr(rhs), p.type, sl), sl);
     out.emplace_back(std::move(p), v);
 }
 

@@ -258,7 +258,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                 const ArrayBase a{Place::Home::Frame, f};
                 Stores stores;
                 if (init != nullptr) {
-                    assignArray(a, {}, *init, stores, sl, true);
+                    assignArray(a, {}, *init, stores, sl);
                 } else {
                     std::vector<Place> places;
                     arrayPlaces(a, {}, places);
@@ -268,9 +268,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                 flushStores(stores, false, sl);
                 return;
             }
-            const Val value = init == nullptr                  ? initial(t)
-                              : t.kind == sir::TypeKind::Event ? lowerEventCopy(*init)
-                                                               : copyValue(lowerExpr(*init), t, sl);
+            const Val value = init == nullptr ? initial(t) : copyValue(lowerExpr(*init), t, sl);
             emitVoid(Op::Fstore, {Operand::frame(f), value.op}, sl);
             return;
         }
@@ -1723,11 +1721,7 @@ void Lowerer::deferAction(const ast::Statement* action, bool final, slang::Sourc
                 continue;
             }
             passed.push_back(a);
-            if (!call->isSystemCall() && a->type->isEvent()) {
-                values.push_back(lowerEventCopy(*a));
-            } else {
-                values.push_back(lowerExpr(*a));
-            }
+            values.push_back(lowerExpr(*a));
         }
     }
     const std::string owner = b_.isSub ? design_.subroutine(b_.sub).name : proc().name;
@@ -1850,12 +1844,12 @@ void Lowerer::lowerCase(const ast::CaseStatement& s) {
     // are unsigned unless all are signed (VALUE_SEMANTICS.md 4.2). An item
     // of case inside matches as the set of an inside operator does, and
     // only when that gives 1 (12.5.4). slang has given the expression and
-    // the items their common type; a real, shortreal or string one is
-    // compared with == in that type, not bit by bit (VALUE_SEMANTICS.md
+    // the items their common type; a real, shortreal, string or event one
+    // is compared with == in that type, not bit by bit (VALUE_SEMANTICS.md
     // 4.2).
     const bool inside = s.condition == ast::CaseStatementCondition::Inside;
     const ast::Type& common = s.expr.type->getCanonicalType();
-    const bool byValue = !inside && (common.isFloating() || common.isString());
+    const bool byValue = !inside && (common.isFloating() || common.isString() || common.isEvent());
     std::uint32_t width = s.expr.type->getBitWidth();
     bool allSigned = s.expr.type->isSigned();
     bool four = s.expr.type->isFourState();

@@ -675,8 +675,8 @@ public:
     /// leaf's own range stands.
     std::optional<std::vector<sir::SlotRange>> sensitivityOf(const ast::Expression& e,
                                                              sir::SlotId first);
-    /// Input/initialization copies share an object before the new variable waits.
-    Val lowerEventCopy(const ast::Expression& e);
+    /// 1 when an event is not null, or 0 then when `set` is false.
+    Val eventIsSet(const Val& event, bool set, slang::SourceLocation sl);
     Val lowerElementSelect(const ast::Expression& e);
     Val lowerRangeSelect(const ast::Expression& e);
     Val lowerUnary(const ast::Expression& e);
@@ -877,7 +877,7 @@ public:
     /// Computes an unpacked array value (a pattern, another array, or nested
     /// ones) for the (sub-)array of s at `indices`, element by element.
     void assignArray(ArrayBase s, std::vector<std::int64_t> indices, const ast::Expression& rhs,
-                     Stores& out, slang::SourceLocation sl, bool initializeEvents = false);
+                     Stores& out, slang::SourceLocation sl);
     void copyArray(ArrayBase to, std::vector<std::int64_t> toIndices, ArrayBase from,
                    std::vector<std::int64_t> fromIndices, Stores& out, slang::SourceLocation sl);
     /// The number of the element at the given declared indices
@@ -1207,8 +1207,7 @@ public:
                                              slang::SourceLocation sl);
     /// The frame variables of an automatic variable of an unpacked
     /// structure type, one per leaf in order: the first one.
-    sir::FrameVarId structFrameVars(const ast::VariableSymbol& v, slang::SourceLocation sl,
-                                    bool returnValue = false);
+    sir::FrameVarId structFrameVars(const ast::VariableSymbol& v, slang::SourceLocation sl);
     /// Where the value an expression names lives: a frame variable or a
     /// slot. For an unpacked structure, its first leaf, the others
     /// following in order (SIR_SPEC.md 4.2).

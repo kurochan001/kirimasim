@@ -619,7 +619,7 @@ they are not interchangeable casts or host-library calls.
 | Supported fixed array / dynamic array / queue | `sum`, `product`, `and`, `or`, `xor`, `reverse`, `sort`, `rsort`, `min`, `max`, with supported `with` expressions |
 | Supported fixed array / dynamic array / queue | `find`, `find_index`, `find_first`, `find_first_index`, `find_last`, `find_last_index`, `unique`, `unique_index` |
 | Supported associative array | `num`, `size`, `exists`, `delete`, `first`, `last`, `next`, `prev` |
-| Named event | `.triggered` and the documented trigger/wait forms |
+| Named event | `.triggered` and the documented trigger/wait forms. An event variable holds a reference to an event or `null`: assignment, `==`, `!=`, conditions, arguments and returned values use the reference |
 
 Ordering is stable for supported keys and does not accept every effectful or
 unverified-pure key function. Min/max return a separate queue with at most one

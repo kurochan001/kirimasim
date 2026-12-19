@@ -1,0 +1,1 @@
+event_value_null_wait.sv:25: error: wait on a null event [top @ 1ns]

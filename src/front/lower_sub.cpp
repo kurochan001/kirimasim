@@ -121,8 +121,6 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
         // <argument>.<member> (SIR_SPEC.md 8).
         const auto leafParams = [&](const ast::VariableSymbol& v, const std::string& name,
                                     sir::Direction dir) {
-            if (dir != sir::Direction::Input && hasEventLeaves(v.getType()))
-                unsupported(v.location, "output or inout structure containing events");
             std::vector<Leaf> leaves;
             structLeaves(v.getType(), "", leaves);
             const bool automatic = v.lifetime == ast::VariableLifetime::Automatic;
@@ -289,13 +287,11 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
             const bool automatic = design_.subroutine(id).automatic;
             // A structure, or an array of them, per leaf (SIR_SPEC.md 4.2).
             const bool isStruct = structElement(ret) != nullptr;
-            if (isStruct && hasEventLeaves(ret))
-                unsupported(rv.location, "function returning a structure containing events");
             Storage held;
             held.frame = rv.lifetime == ast::VariableLifetime::Automatic;
             if (held.frame)
                 held.var =
-                    isStruct ? structFrameVars(rv, rv.location, true) : frameVarOf(rv, rv.location);
+                    isStruct ? structFrameVars(rv, rv.location) : frameVarOf(rv, rv.location);
             else
                 held.slot = isStruct ? structSlots(rv, rv.location) : slotOf(rv, rv.location);
             std::vector<Leaf> leaves;
@@ -343,6 +339,29 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
         if (std::any_of(design_.subroutine(id).params.begin(), design_.subroutine(id).params.end(),
                         [](const auto& param) { return param.refStatic; }))
             qualifyReferenceBindings();
+        // The default of an event is a new event (table 6-7), also for the
+        // automatic output formals and the implicit return variable, whenever
+        // execution enters the subroutine (13.3.2, 13.4.1).
+        std::vector<sir::FrameVarId> own;
+        for (const auto& p : design_.subroutine(id).params)
+            if (p.dir == sir::Direction::Output && p.frameVar != sir::kNone)
+                own.push_back(p.frameVar);
+        if (b_.retFrame) own.push_back(*b_.retFrame);
+        for (const auto var : own) {
+            const Type event = frameVar(var).type;
+            if (event.kind != sir::TypeKind::Event) continue;
+            const auto made = [&] { return emit(Op::EventNew, event, {}, sym.location); };
+            if (frameVar(var).dims.empty()) {
+                emitVoid(Op::Fstore, {Operand::frame(var), made().op}, sym.location);
+                continue;
+            }
+            Stores stores;
+            std::vector<Place> places;
+            arrayPlaces({Place::Home::Frame, var}, {}, places);
+            for (Place& e : places)
+                stores.emplace_back(std::move(e), made());
+            flushStores(stores, false, sym.location);
+        }
         // A structure member's declaration initializer is its type default
         // (7.2.2), also for output formals and the implicit return variable.
         for (const auto& [variable, storage] : memberInitializers) {
@@ -813,26 +832,6 @@ std::optional<Lowerer::LaterWork> Lowerer::laterWork(const ast::SubroutineSymbol
     return found;
 }
 
-Val Lowerer::lowerEventCopy(const ast::Expression& e) {
-    const auto sl = e.sourceRange.start();
-    const Type type{sir::TypeKind::Event, 0};
-    checkStack(sl);
-    if (const auto it = substitutions_.find(&e); it != substitutions_.end()) return it->second;
-    // Only input and declaration initialization use this entry (capture
-    // contract 5; SIR_SPEC 7.4/8). General event rebinding stays unsupported.
-    if (e.kind == ast::ExpressionKind::Conversion) {
-        const auto& operand = e.as<ast::ConversionExpression>().operand();
-        if (operand.type->isEvent() || operand.type->isNull()) return lowerEventCopy(operand);
-    }
-    if (e.kind == ast::ExpressionKind::NullLiteral) return constant(type, 0);
-    if (e.type->isEvent()) {
-        const auto operand = eventOperand(e, sl);
-        return operand.kind == Operand::Kind::Slot ? emit(Op::Load, type, {operand}, sl)
-                                                   : Val{operand, type};
-    }
-    unsupported(sl, "event copy from this expression");
-}
-
 Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
                          std::optional<sir::ClassId> construction, bool baseConstruction) {
     const slang::SourceLocation sl = call.sourceRange.start();
@@ -1174,10 +1173,7 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
             continue;
         }
         if (prm.dir == sir::Direction::Input) {
-            ops.push_back((prm.type.kind == sir::TypeKind::Event
-                               ? lowerEventCopy(*args[i])
-                               : copyValue(lowerExpr(*args[i]), prm.type, sl))
-                              .op);
+            ops.push_back(copyValue(lowerExpr(*args[i]), prm.type, sl).op);
             continue;
         }
         if (sir::isContainer(prm.type)) {

@@ -555,7 +555,7 @@ seek可能なファイルでは書き込んだデータに位置を合わせま�
 | 対応する固定配列・動的配列・キュー | `sum`、`product`、`and`、`or`、`xor`、`reverse`、`sort`、`rsort`、`min`、`max`と、対応する`with`式 |
 | 対応する固定配列・動的配列・キュー | `find`、`find_index`、`find_first`、`find_first_index`、`find_last`、`find_last_index`、`unique`、`unique_index` |
 | 対応する連想配列 | `num`、`size`、`exists`、`delete`、`first`、`last`、`next`、`prev` |
-| 名前付きイベント | `.triggered`と、記載したtrigger・waitの形 |
+| 名前付きイベント | `.triggered`と、記載したtrigger・waitの形。イベント変数は、イベントへの参照か`null`を持つ。代入、`==`、`!=`、条件、引数、戻り値はその参照を使う |
 
 対応するキーの整列は安定ですが、副作用を持つキーや、純粋性を確認できない関数を
 すべて受理するものではありません。min/maxは元の要素を最大1個含む独立したキューを返し、
