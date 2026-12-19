@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 802" role="img" aria-labelledby="title description" xml:lang="ja">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 893" role="img" aria-labelledby="title description" xml:lang="ja">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim と関連リポジトリ</title>
-  <desc id="description">青緑の枠は kirima-meta が管理する 11 リポジトリです。kirimasim は slang のフォークで設計を解析し、テストと RTL 例を実行します。回帰実行と性能測定は kirimasim を呼び出し、UNR はその結果を読みます。kirimasim は VPI で kirimasim-ams を読み込み、kirimaspice と連携します。FMI 連携は計画中です。枠外に上流の slang、フォーマル検証の 3 リポジトリと VS Code 拡張を示します。</desc>
+  <desc id="description">青緑の枠は kirima-meta が管理する 11 リポジトリです。kirimasim は slang のフォークで設計を解析し、テストと RTL 例を実行します。回帰実行と性能測定は kirimasim を呼び出し、UNR はその結果を読みます。kirimasim は VPI で kirimasim-ams を読み込み、kirimaspice と連携します。FMI 連携は計画中です。枠外に上流の slang、フォーマル検証の 3 リポジトリ、VS Code 拡張、UVM 検証環境のテンプレートを示します。</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
@@ -30,7 +30,7 @@
     .tool { fill: #fdf3e6; stroke: #c58a2e; }
     .sister { fill: #f6edf7; stroke: #9a5ba5; }
   </style>
-  <rect x="1" y="1" width="1038" height="800" rx="18" fill="#fff" stroke="#e0e8ec"/>
+  <rect x="1" y="1" width="1038" height="891" rx="18" fill="#fff" stroke="#e0e8ec"/>
   <text x="35" y="48" class="heading">kirimasim と関連リポジトリ</text>
   <text x="35" y="78" class="note">青緑の枠は kirima-meta の管理範囲です。矢印は利用する側から利用される側を指します。</text>
 
@@ -107,7 +107,7 @@
   <path class="link" d="M 305 423 H 450 V 350"/>
   <text x="378" y="413" class="edge middle">結果を読む</text>
 
-  <text x="35" y="677" class="label" style="text-anchor: start">フォーマル検証と結果の閲覧（kirima-meta の管理外）</text>
+  <text x="35" y="677" class="label" style="text-anchor: start">フォーマル検証、結果の閲覧、UVM 検証環境の構築（kirima-meta の管理外）</text>
   <rect x="24" y="695" width="242" height="83" class="front"/>
   <text x="145" y="729" class="label" style="font-size: 16px">kirimasim-formal</text>
   <text x="145" y="756" class="detail">InFormal のフォーク</text>
@@ -120,4 +120,7 @@
   <rect x="774" y="695" width="242" height="83" class="front"/>
   <text x="895" y="729" class="label" style="font-size: 16px">kirimasim-vscode</text>
   <text x="895" y="756" class="detail">保存済みの結果を閲覧（V0）</text>
+  <rect x="24" y="786" width="492" height="83" class="front"/>
+  <text x="270" y="820" class="label" style="font-size: 16px">kirimasim-uvm-template</text>
+  <text x="270" y="847" class="detail">UVM 検証環境のテンプレート（開発中）</text>
 </svg>

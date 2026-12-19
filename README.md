@@ -69,7 +69,7 @@ To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync -
 [Baseline `2026.12.1`](https://github.com/kurochan001/kirima-meta/blob/b0da79695d9199122cf5a9d8840fe8ccd28cb1c6/manifest.lock.json) awaits integration testing.
 [Revisions run together](docs/COMPATIBILITY.md) lists the combinations we have tested.
 
-![The teal outline contains the 11 repositories tracked by kirima-meta. kirimasim uses a slang fork, runs tests and RTL examples, and loads kirimasim-ams through VPI to connect to kirimaspice. FMI integration is planned. Regression and benchmark tools run kirimasim, and UNR reads its results. Upstream slang, three formal verification projects and the VS Code extension are outside the outline.](docs/diagrams/related-repositories.svg)
+![The teal outline contains the 11 repositories tracked by kirima-meta. kirimasim uses a slang fork, runs tests and RTL examples, and loads kirimasim-ams through VPI to connect to kirimaspice. FMI integration is planned. Regression and benchmark tools run kirimasim, and UNR reads its results. Upstream slang, three formal verification projects, the VS Code extension and the UVM environment template are outside the outline.](docs/diagrams/related-repositories.svg)
 
 | Repository | What it is | How it relates to kirimasim |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync -
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | An FMI 3 co-simulation master in Python: it steps FMI 3 Co-Simulation FMUs together, with early return and rollback for events. At its M0 it drives only a mock backend | Not directly: it is to run the FMUs that kirimasim-ams is planned to make (kirimasim-ams M14–M16), with FMUs made by other tools |
 | [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | Measures simulator speed and memory use on the same designs | In Ubuntu CI, kirimasim, Icarus Verilog and Verilator produced matching Ibex output. See [performance measurements](docs/BENCHMARKS.md) for existing speed comparisons |
 
-**Formal verification and result viewing** also use four repositories outside the `kirima-meta` manifest.
+**Formal verification, result viewing and UVM environments** also use five repositories outside the `kirima-meta` manifest.
 
 | Repository | Role |
 | --- | --- |
@@ -93,6 +93,7 @@ To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync -
 | [kirimasim-formal-native](https://github.com/kurochan001/kirimasim-formal-native) | An independent bounded model checker using slang and Z3. |
 | [kirimasim-formal-tests](https://github.com/kurochan001/kirimasim-formal-tests) | Checks both tools against shared expectations and replays counterexamples in kirimasim. |
 | [kirimasim-vscode](https://github.com/kurochan001/kirimasim-vscode) | The V0 extension under development displays saved simulation, formal and UNR U0 results. The integrated debugger in P14 is still a proposal. |
+| [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template) | A template of a UVM verification environment for blocks of an SoC, from the verification plan to sign-off, using kirimasim and the tools around it. It is under development: the specification of its example design, a small DMA engine, is written, and the environment itself is not there yet. |
 
 ## Phases
 

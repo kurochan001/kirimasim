@@ -64,7 +64,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 [基準構成 `2026.12.1`](https://github.com/kurochan001/kirima-meta/blob/b0da79695d9199122cf5a9d8840fe8ccd28cb1c6/manifest.lock.json) は結合検証前です。
 実際に組み合わせてテストした版は[互換表](docs/COMPATIBILITY.ja.md)にまとめています。
 
-![青緑の枠は kirima-meta が管理する 11 リポジトリです。kirimasim は slang のフォークで設計を解析し、テストと RTL 例を実行します。回帰実行と性能測定は kirimasim を呼び出し、UNR はその結果を読みます。kirimasim は VPI で kirimasim-ams を読み込み、kirimaspice と連携します。FMI 連携は計画中です。枠外に上流の slang、フォーマル検証の 3 リポジトリと VS Code 拡張を示します。](docs/diagrams/related-repositories.ja.svg)
+![青緑の枠は kirima-meta が管理する 11 リポジトリです。kirimasim は slang のフォークで設計を解析し、テストと RTL 例を実行します。回帰実行と性能測定は kirimasim を呼び出し、UNR はその結果を読みます。kirimasim は VPI で kirimasim-ams を読み込み、kirimaspice と連携します。FMI 連携は計画中です。枠外に上流の slang、フォーマル検証の 3 リポジトリ、VS Code 拡張、UVM 検証環境のテンプレートを示します。](docs/diagrams/related-repositories.ja.svg)
 
 | リポジトリ | 内容 | kirimasim との関係 |
 | --- | --- | --- |
@@ -80,7 +80,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | Python で書かれた FMI 3 の連成シミュレーションのマスターです。FMI 3 の Co-Simulation の FMU を一緒に進め、イベントには早期の戻りとロールバックで対応します。M0 の段階で、いまはモックのバックエンドだけを動かします | 直接ではありません。kirimasim-ams が作る予定の FMU（kirimasim-ams の M14〜M16）を、ほかのツールが作った FMU とともに実行する予定です |
 | [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | 同じ設計で各シミュレータの速度とメモリ使用量を測ります | Ubuntu の CI で Ibex の出力が kirimasim、Icarus Verilog、Verilator で一致しました。これまでの速度比較は[性能測定](docs/BENCHMARKS.ja.md)にあります |
 
-**フォーマル検証と結果の閲覧**には、次の 4 リポジトリも使えます。これらは `kirima-meta` の管理対象外です。
+**フォーマル検証、結果の閲覧、UVM 検証環境の構築**には、次の 5 リポジトリも使えます。これらは `kirima-meta` の管理対象外です。
 
 | リポジトリ | 役割 |
 | --- | --- |
@@ -88,6 +88,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | [kirimasim-formal-native](https://github.com/kurochan001/kirimasim-formal-native) | slang と Z3 を使う独自の有界モデル検査器です。 |
 | [kirimasim-formal-tests](https://github.com/kurochan001/kirimasim-formal-tests) | 2 つの検査器を共通の期待値と照合し、反例を kirimasim で再生します。 |
 | [kirimasim-vscode](https://github.com/kurochan001/kirimasim-vscode) | 開発中の V0 では保存済みのシミュレーション、フォーマル検証、UNR U0 の結果を閲覧できます。P14 の統合デバッグは提案段階です。 |
+| [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template) | kirimasim と周辺ツールを使い、SoC のブロック検証を検証計画からサインオフまで扱う UVM 検証環境のテンプレートです。開発中で、題材の小さな DMA エンジンの仕様書はできていますが、検証環境の本体はまだありません。 |
 
 <a id="段階"></a>
 
