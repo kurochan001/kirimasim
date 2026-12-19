@@ -55,6 +55,14 @@ bool appliesBounds(const ast::Expression& e) {
     return false;
 }
 
+bool changesOnlyBounds(const ast::Expression& e) {
+    if (e.kind != ast::ExpressionKind::Conversion) return false;
+    const auto& conversion = e.as<ast::ConversionExpression>();
+    return conversion.conversionKind != ast::ConversionKind::Explicit &&
+           (isDynamicContainer(*e.type) || e.type->isAssociativeArray()) &&
+           conversion.operand().type->isEquivalent(*e.type);
+}
+
 Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
     const auto& array = type.getCanonicalType().as<ast::AssociativeArrayType>();
     if (!array.indexType) unsupported(sl, "wildcard associative index");

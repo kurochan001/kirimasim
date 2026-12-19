@@ -1,0 +1,23 @@
+parameter plain: '{1, 2}
+parameter cast: '{1, 2}
+parameter larger: '{1, 2, 3}
+parameter twice: '{1, 2}
+parameter inner: '{1, 2}
+parameter dynamic: '{1, 2}
+parameter item: '{1, 2, 9}
+parameter chosen: '{1, 2}
+parameter other: '{1, 2}
+parameter nested: '{'{1, 2}, '{4}}
+parameter element: '{'{1, 2}, '{1, 2}}
+size: 2
+function grow: 3
+function grow at run time: 3
+function cut: 2
+function cut at run time: 2
+function stored: 3
+function stored at run time: 3
+function made: 4
+function made at run time: 4
+function full: 2
+function full at run time: 2
+returned: '{1, 2}

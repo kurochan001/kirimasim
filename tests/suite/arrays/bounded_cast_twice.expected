@@ -1,0 +1,25 @@
+u_t of u_t: '{1, 2, 3, 4}
+u_t of u_t printed: '{1, 2, 3, 4}
+u_t of b_t: '{1, 2}
+u_t of b_t printed: '{1, 2}
+u_t of w_t: '{1, 2, 3}
+u_t of w_t printed: '{1, 2, 3}
+b_t of u_t: '{1, 2}
+b_t of u_t printed: '{1, 2}
+b_t of b_t: '{1, 2}
+b_t of b_t printed: '{1, 2}
+b_t of w_t: '{1, 2}
+b_t of w_t printed: '{1, 2}
+w_t of u_t: '{1, 2, 3}
+w_t of u_t printed: '{1, 2, 3}
+w_t of b_t: '{1, 2}
+w_t of b_t printed: '{1, 2}
+w_t of w_t: '{1, 2, 3}
+w_t of w_t printed: '{1, 2, 3}
+three casts: '{1, 2}
+dynamic array: '{1, 2}
+item: '{1, 2, 9}
+argument: 3
+fixed array: '{1, 2}
+its last element: '{4, 5}
+queue of queues: '{'{1, 2}, '{4}}

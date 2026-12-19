@@ -23,7 +23,10 @@ The parts:
 - initial: initial values of fixed-size arrays of queues x the form;
 - record: queues of unpacked structures x the use;
 - untyped: patterns and conversions without a type of their own, which keep
-  every element that the target can hold.
+  every element that the target can hold;
+- twice: a cast of a cast, where each type counts;
+- constant: constant expressions and functions, where a variable or parameter
+  has the bound of its own type, whatever its value comes from.
 """
 
 import argparse
@@ -381,9 +384,83 @@ def untyped():
     yield d
 
 
+# --- Casts of casts and constant expressions ---------------------------------------------
+
+BOUNDS = {"u_t": None, "b_t": 1, "w_t": 2}
+BOUNDED_TYPES = ["typedef int u_t[$];", "typedef int b_t[$:1];", "typedef int w_t[$:2];",
+                 "typedef int a_t[];"]
+VALUES = [1, 2, 3, 4]
+
+
+def twice():
+    d = Design("twice", "a cast of a cast to queues with other bounds")
+    d.declare(*BOUNDED_TYPES, "typedef u_t uf_t[2];", "typedef b_t f_t[2];",
+              "typedef u_t uq_t[$];", "typedef b_t q_t[$:1];", "u_t q = '{1, 2, 3, 4}, r;",
+              "a_t dyn;", "uf_t s = '{'{1, 2, 3}, '{4, 5, 6}}, t;",
+              "uq_t m = '{'{1, 2, 3}, '{4}, '{5}}, n;",
+              "function automatic int grow(u_t u); u.push_back(8); return u.size(); endfunction")
+    for outer, outer_bound in BOUNDS.items():
+        for inner, inner_bound in BOUNDS.items():
+            kept = held(held(VALUES, inner_bound), outer_bound)
+            d.add(f"r = {outer}'({inner}'(q));")
+            d.show(f"{outer} of {inner}", "r", kept)
+            d.show(f"{outer} of {inner} printed", f"{outer}'({inner}'(q))", kept)
+    two = held(VALUES, 1)
+    d.add("r = u_t'(b_t'(u_t'(q)));")
+    d.show("three casts", "r", two)
+    d.add("dyn = a_t'(b_t'(q));")
+    d.show("dynamic array", "dyn", two)
+    d.add("r = {u_t'(b_t'(q)), 9};")
+    d.show("item", "r", [*two, 9])
+    d.show("argument", "grow(u_t'(b_t'(q)))", len(two) + 1)
+    d.add("t = uf_t'(f_t'(s));")
+    d.show("fixed array", "t[0]", [1, 2])
+    d.show("its last element", "t[1]", [4, 5])
+    d.add("n = uq_t'(q_t'(m));")
+    d.show("queue of queues", "n", [[1, 2], [4]])
+    yield d
+
+
+def constants():
+    d = Design("constant", "bounded queues in constant expressions")
+    d.declare(*BOUNDED_TYPES, "typedef u_t uq_t[$];", "typedef b_t q_t[$:1];",
+              "localparam u_t P = '{1, 2, 3, 4};", "localparam b_t B = '{1, 2};",
+              "localparam uq_t M = '{'{1, 2, 3}, '{4}, '{5}};")
+    two = held(VALUES, 1)
+    for name, kind, value, expected in (
+            ("plain", "b_t", "P", two), ("cast", "u_t", "b_t'(P)", two),
+            ("larger", "u_t", "w_t'(P)", held(VALUES, 2)), ("twice", "u_t", "u_t'(b_t'(P))", two),
+            ("inner", "w_t", "w_t'(b_t'(P))", two), ("dynamic", "a_t", "b_t'(P)", two),
+            ("item", "u_t", "{b_t'(P), 9}", [*two, 9]), ("chosen", "u_t", "1 ? b_t'(P) : P", two),
+            ("other", "b_t", "0 ? B : P", two), ("nested", "uq_t", "q_t'(M)", [[1, 2], [4]]),
+            ("element", "q_t", "{P, P, P}", [two, two])):
+        d.declare(f"localparam {kind} C_{name} = {value};")
+        d.show(f"parameter {name}", f"C_{name}", expected)
+    d.declare("localparam int S = $size(b_t'(P));")
+    d.show("size", "S", 2)
+    # Each function runs as a constant function and during the simulation.
+    for name, formal, body, actual, expected in (
+            ("grow", "u_t u", "u.push_back(8); return u.size();", "B", 3),
+            ("cut", "b_t u", "return u.size();", "P", 2),
+            ("stored", "u_t v", "b_t b; u_t u; b = v; u = b; u.push_back(8); return u.size();", "P",
+             3),
+            ("made", "u_t v", "u_t u = b_t'(v); u.push_back(8); u.push_back(9); return u.size();",
+             "P", 4),
+            ("full", "u_t v", "b_t b = u_t'(v); b = {b, v}; return b.size();", "P", 2)):
+        d.declare(f"function automatic int {name}({formal}); {body} endfunction",
+                  f"localparam int F_{name} = {name}({actual});")
+        d.show(f"function {name}", f"F_{name}", expected)
+        d.show(f"function {name} at run time", f"{name}({actual})", expected)
+    d.declare("function automatic b_t back(u_t v); return v; endfunction",
+              "localparam u_t F_back = back(P);")
+    d.show("returned", "F_back", two)
+    yield d
+
+
 def files():
     out = {}
-    for part in (elements, sources, uses, places, nested, initials, records, untyped):
+    for part in (elements, sources, uses, places, nested, initials, records, untyped, twice,
+                 constants):
         for d in part():
             test = PREFIX + d.name
             assert f"{test}.sv" not in out, test

@@ -127,6 +127,10 @@ bool isDynamicContainer(const ast::Type& type);
 /// conversion is applied by the variable assigned to, which a ref formal
 /// may know better (VALUE_SEMANTICS.md 7.4).
 bool appliesBounds(const ast::Expression& e);
+/// Whether a conversion that the source does not write goes between containers
+/// that differ only in the bounds of queues (6.22.2). It changes no value: the
+/// variable assigned to applies its own bounds (7.10.5).
+bool changesOnlyBounds(const ast::Expression& e);
 bool expressionHasSideEffects(const ast::Expression& expression,
                               SubroutineEffects* effects = nullptr);
 /// The elements of an assignment pattern of any of its three forms, in

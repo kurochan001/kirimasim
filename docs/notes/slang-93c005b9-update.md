@@ -45,4 +45,14 @@ The base stays at `93c005b9`. Three patches for `let` (11.12) enter with P16 M2,
 - **Patch 54** ([#294](https://github.com/kurochan001/kirimasim/issues/294)): a typed formal argument of a `let` has the type `event` or one that 16.6 allows. slang accepted a chandle and a class handle. The check is the one of patch 36, so it makes slang accept less.
 
 slang's unit tests pass with the three patches (3,171 cases, macOS arm64).
-@@KT@@
+
+## Tag kirimasim-93c005b9-4 (2026-12-20)
+
+The base stays at `93c005b9`. Two patches for bounded queues ([#305](https://github.com/kurochan001/kirimasim/issues/305)) enter, and the pin moves to [`79e5421f`](https://github.com/kurochan001/slang/commit/79e5421f633587424fb6ffbb8ed55e30e28613a0), tag [`kirimasim-93c005b9-4`](https://github.com/kurochan001/slang/tree/kirimasim-93c005b9-4).
+
+- **Patch 55:** queue types that differ only in their bounds are equivalent (6.22.2), so slang made no conversion between them. In a constant expression or constant function, `b_t'(P)`, an argument, a returned value and an assignment then kept the elements beyond the bound of `b_t`. An unbounded variable could also take over the bound of its source, and lose elements added later. slang now makes a conversion where the bounds differ, also inside other arrays, and the conversion applies the bound of its own type.
+- **Patch 56:** in `u_t'(b_t'(q))` slang gave the inner cast the type of the outer one and dropped the outer one, so the bound of `b_t` was lost. That is now done only when the two types match.
+
+The syntax tree has one more conversion in an assignment between queues whose bounds differ. The front end looks through it, as the variable applies its own bound. The SIR of kirimasim's own tests stays the same, except that two temporary arrays of one test change places.
+
+slang's unit tests pass with the two patches (3,172 cases, macOS arm64). Without them the tests `bounded_cast_constant` and `bounded_cast_twice` of the [matrix](../../tools/gen_bounded_cast_matrix.py) fail. On kirimasim-tests at `dd3aacc44` no result changes.
