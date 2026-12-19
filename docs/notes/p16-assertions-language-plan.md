@@ -61,6 +61,8 @@ Each milestone begins with its own proposal, which carries the text of its amend
 
 ## Order and dependencies
 
+**Amended on 2026-12-19, approved:** M2 and M7 come first, right after 0.7.0, and do not wait for P12 M4 and M5. The maintainer asked to lower the Unsupported results of kirimasim-tests early ([plan](unsupported-reduction-plan.md)). The other milestones keep the order below, and M1 still follows P12 M4 and M5.
+
 The note recommends several clocks first. The survey supports clocks first, but with **one clock of any form** first. Several clocks come later. The reasons:
 
 1. **M1 first.**

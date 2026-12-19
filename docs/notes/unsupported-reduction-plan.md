@@ -1,0 +1,111 @@
+# Plan to reduce the Unsupported results
+
+[日本語](unsupported-reduction-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
+
+Date: 2026-12-19. Base: 0.7.0 (`2171f3d25`). The maintainer asked on 2026-12-19 to lower the number of tests of [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests) that end as Unsupported, early in P8 or later, and approved the order of the steps and the new phase P17 (step 3) the same day. This note changes no specification, test or code. Clauses are those of IEEE 1800-2023.
+
+## Where the number stands
+
+| Run | kirimasim | Passed | Unsupported | Failed | Known difference |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Nightly of 2026-12-17 | `00e538d1` | — | 3,678 | — | — |
+| Nightly of 2026-12-19 | `039052772` | 19,698 | 2,431 | 733 | 1 |
+
+- A run of 0.7.0 on macOS gave the same four numbers as the nightly of 2026-12-19, which ran on Linux.
+- **1,306 of the 3,678 were tests with C code.** The runner of kirimasim-tests recorded them as Unsupported without starting kirimasim. Since its `073df3790` it builds and loads their C code: 521 pass, 730 fail and 55 stop at a form that is not supported.
+- **So most of the 733 failures are missing features too.** In 667 tests the C code does not compile, because `svdpi.h` or `vpi_user.h` lacks a name. These are not wrong results. See "The C tests that fail".
+
+## How the tests are counted
+
+Each test is counted once, under the first form that kirimasim reports as unsupported. Two limits follow:
+
+- **A test can stop again at a later form.** The numbers below are the tests that a step lets go on, not a promise that they pass.
+- **Generated matrices weigh much.** One missing mechanism can stop a hundred tests that differ only in width or container. The number of tests says how much the count falls, not how often designs use the form.
+
+| Group | Tests | Clauses |
+| --- | ---: | --- |
+| Forms of [P16](p16-assertions-language-plan.md) | 522 | 7.12.2, 9.4.2, 11.12, 14, 15.5, 16, 17, 18.17 |
+| Whole unpacked arrays and structures: as a value, as a target, compared | 632 | 6.24.3, 7.6, 10.9, 10.10, 11.2.2 |
+| Array methods: `map`, `item.index`, locators of associative arrays | 379 | 7.12.1, 7.12.4, 7.12.5 |
+| Other values and keys of containers | 182 | 7.5 to 7.10 |
+| Unions, tagged unions and patterns | 113 | 7.3, 12.6 |
+| Ports: concatenations, `ref`, methods of a modport | 86 | 23.2.2, 25.7 |
+| Streaming with a `with` clause and other streams | 77 | 11.4.14 |
+| Constraints and randomization | 70 | 18 |
+| Functional coverage | 70 | 19 |
+| System tasks, with `$dumpports` at 24 | 52 | 20, 21 |
+| Nets: `interconnect`, user-defined nettypes | 46 | 6.6.7, 6.6.8 |
+| Processes, mailboxes, events and timing controls | 40 | 9, 15 |
+| Classes and weak references | 40 | 8 |
+| Types as values, `$bits` | 39 | 6.23, 20.6 |
+| DPI-C | 38 | 35 |
+| Timing checks, specify and SDF | 17 | 30 to 32 |
+| Not grouped | 5 | — |
+| Setup that the runner does not give, with ordered library maps at 16 | 23 | — |
+| **Total** | **2,431** | |
+
+## Steps
+
+The last column is arithmetic on first forms: it is what remains if no test stops again at a later form. The measured count will be higher.
+
+| Step | Content | Tests let go on | Left |
+| --- | --- | ---: | ---: |
+| 1 | The runner builds and loads the C code of tests. **Done in kirimasim-tests on 2026-12-19** | 1,251 | 2,431 |
+| 2 | P16 M2 (`let`, events as values, `wait_order`) and P16 M7 (`randsequence`, `shuffle`), right after 0.7.0 | 188 | 2,243 |
+| 3 | **P17:** whole arrays and structures, and array methods | 1,083 | 1,160 |
+| 4 | The rest of P16, from M1 | 334 | 826 |
+| 5 | The other groups, mechanism by mechanism, in an order to be proposed after step 3 | 803 | 23 |
+
+- **Step 1:** 1,306 tests less the 55 that still stop. The test suite also changed between the two nightly runs, so 3,678 less 1,251 is not exactly 2,431.
+- **Step 2 changes the order of P16.** Its M2 and M7 no longer wait for P12 M4 and M5. Neither depends on the other milestones of P16, and neither touches the assertion engine. Each still begins with a proposal of its own.
+- **Step 4 counts 131 tests for P16 M1 today.** The [plan of P16](p16-assertions-language-plan.md) has 128, from its survey at `84430350`.
+
+## The C tests that fail
+
+The 730 C tests that fail now count as Failed and not as Unsupported, so the steps above do not lower them. They need names and functions of the two headers, which have issues:
+
+| What is missing | Tests | Issue |
+| --- | ---: | --- |
+| `SV_CANONICAL_SIZE` and, behind it, the SV 3.1a functions of `svdpi.h` (H.14). 120 of the tests come from one matrix | 123 | [#283](https://github.com/kurochan001/kirimasim/issues/283), [#271](https://github.com/kurochan001/kirimasim/issues/271) |
+| `vpi_compare_objects` | 60 | [#265](https://github.com/kurochan001/kirimasim/issues/265) |
+| The array value structure | 21 | [#283](https://github.com/kurochan001/kirimasim/issues/283) |
+| Other names of VPI objects, properties, routines, assertions and coverage | 463 | [#265](https://github.com/kurochan001/kirimasim/issues/265) to [#274](https://github.com/kurochan001/kirimasim/issues/274) |
+| The C code compiles, and the result differs | 63 | the issues above |
+
+The counts are again first blockers. The SV 3.1a functions are the one mechanism here that reaches over a hundred tests, so they can be taken beside any step, as they touch `svdpi.h` and its functions only.
+
+## P17: whole arrays and structures, and array methods
+
+P17 comes after P16 M2 and M7 and before the rest of P16 (approved 2026-12-19; the other choice was to add the milestones to P16). It covers 1,083 tests: the 632 and 379 of the table, and 72 of "other values and keys of containers" that need the same bit-stream cast.
+
+| Milestone | Content | Clauses | Tests |
+| --- | --- | --- | ---: |
+| M1 | `item.index` in every `with` clause, the method `map` of fixed, dynamic and associative arrays and queues, and the locators of associative arrays | 7.12.1, 7.12.4, 7.12.5 | 475 |
+| M2 | Unpacked array concatenation with whole arrays among its items, and into every kind of array | 10.10 | 180 |
+| M3 | Assignment patterns as targets | 10.9 | 153 |
+| M4 | Bit-stream casts from and to unpacked structures and dynamic arrays | 6.24.3 | 216 |
+| M5 | Comparison of whole arrays and the single forms that are left | 7.6, 11.2.2 | 59 |
+
+- **Why a phase of its own:** P16 is about assertions and the language around them. These forms share other code: what a whole array or structure is when it is read, written or passed on.
+- **Why before the rest of P16:** five milestones reach three times as many tests as the rest of P16, and none of them waits for another phase.
+- **One place for the meaning:** the front end now decides in several functions which expressions can be the source or the target of a whole-array assignment. M1's proposal first says where that is decided once, so that M2 to M4 add a source or a target there and not in each statement (CLAUDE.md, "Decide meaning in one place").
+
+### What each milestone delivers
+
+1. A proposal with the text of any amendment in `docs/spec/`, approved before the work starts.
+2. A matrix test of the mechanism, made by a generator: place, way of reading or writing, container, and element type.
+3. The same results on the VM, in native execution and from saved SIR.
+4. The nightly's count of Unsupported before and after it, in the commit that closes the milestone.
+
+## How the count is followed
+
+- The nightly of kirimasim-tests gives the count each day.
+- After each milestone the tests are grouped again by their first form, as a test that goes on may stop at another one. The table of this note is updated with the date.
+- A test that goes on and then fails is a defect of kirimasim or of the test, and gets an issue in the repository it belongs to. It is not set back to Unsupported.
+
+## Not confirmed
+
+- How many tests stop again at a later form. No count was made beyond the first one.
+- The effort of each milestone. Nothing was prototyped.
+- Whether the 16 tests of ordered library maps need work in kirimasim or in the runner.
+- How often designs use the forms of P17. The counts are of tests only.
