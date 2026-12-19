@@ -15,6 +15,7 @@
 - `==?` と `!=?` が、クラスのハンドル、インターフェースクラスのハンドル、chandle、`null` を `==`・`!=` と同じように比べます（11.4.6）。これまでは拒否していました（[#287](https://github.com/kurochan001/kirimasim/issues/287)）。
 - 配列の要素を release したとき、連続代入が別の要素だけを駆動していれば、force の値を保ちます。これまでは force の前の値に戻っていました（[#290](https://github.com/kurochan001/kirimasim/issues/290)）。
 - macOS の配布ファイルで、`svdpi.h` と `vpi_user.h` の関数を呼ぶ DPI-C ライブラリと VPI プラグインを読み込めるようにしました。0.7.0 の配布ファイルからです。0.6.2 の配布ファイルの実行ファイルは、これらの関数を公開していませんでした（[#289](https://github.com/kurochan001/kirimasim/issues/289)）。
+- `ref` や `const ref` で受け取ったクラスのハンドルを、別の `ref`・`const ref` 引数へ渡せます。これまでは時刻 0 の前に内部エラーで終了していました（[#291](https://github.com/kurochan001/kirimasim/issues/291)）。
 
 ## [0.7.0] - 2026-12-19
 

@@ -1,0 +1,108 @@
+class function static: in 1 out 7 variable 7
+class function automatic: in 2 out 8 variable 8
+class function element: in 4 out 9 variable 9
+class function runtime: in 5 out 10 variable 10
+class task static: in 7 out 11 variable 11
+class task automatic: in 8 out 12 variable 12
+class task element: in 9 out 13 variable 13
+class task runtime: in 10 out 14 variable 14
+class wait static: in 11 out 15 variable 15
+class wait automatic: in 12 out 16 variable 16
+class wait element: in 13 out 17 variable 17
+class wait runtime: in 14 out 18 variable 18
+class three static: in 15 out 19 out 19 variable 19
+class three automatic: in 16 out 20 out 20 variable 20
+class three element: in 17 out 21 out 21 variable 21
+class three runtime: in 18 out 22 out 22 variable 22
+class recursion static: in 19 out 23 variable 23
+class recursion automatic: in 20 out 24 variable 24
+class recursion element: in 21 out 25 variable 25
+class recursion runtime: in 22 out 26 variable 26
+class method static: in 23 out 27 variable 27
+class method automatic: in 24 out 28 variable 28
+class method element: in 25 out 29 variable 29
+class method runtime: in 26 out 30 variable 30
+class to_const static: in 31 out 31 variable 31
+class to_const automatic: in 32 out 32 variable 32
+class to_const element: in 33 out 33 variable 33
+class to_const runtime: in 34 out 34 variable 34
+class const static: in 31 out 31 variable 31
+class const automatic: in 32 out 32 variable 32
+class const element: in 33 out 33 variable 33
+class const runtime: in 34 out 34 variable 34
+class array: in 34 out 39 variable 39
+class array_element: in 39 out 40 variable 40
+class member: in 6 out 41 variable 41
+class rest 3
+interface function static: in 42 out 48 variable 48
+interface function automatic: in 43 out 49 variable 49
+interface function element: in 45 out 50 variable 50
+interface function runtime: in 46 out 51 variable 51
+interface task static: in 48 out 52 variable 52
+interface task automatic: in 49 out 53 variable 53
+interface task element: in 50 out 54 variable 54
+interface task runtime: in 51 out 55 variable 55
+interface wait static: in 52 out 56 variable 56
+interface wait automatic: in 53 out 57 variable 57
+interface wait element: in 54 out 58 variable 58
+interface wait runtime: in 55 out 59 variable 59
+interface three static: in 56 out 60 out 60 variable 60
+interface three automatic: in 57 out 61 out 61 variable 61
+interface three element: in 58 out 62 out 62 variable 62
+interface three runtime: in 59 out 63 out 63 variable 63
+interface recursion static: in 60 out 64 variable 64
+interface recursion automatic: in 61 out 65 variable 65
+interface recursion element: in 62 out 66 variable 66
+interface recursion runtime: in 63 out 67 variable 67
+interface method static: in 64 out 68 variable 68
+interface method automatic: in 65 out 69 variable 69
+interface method element: in 66 out 70 variable 70
+interface method runtime: in 67 out 71 variable 71
+interface to_const static: in 72 out 72 variable 72
+interface to_const automatic: in 73 out 73 variable 73
+interface to_const element: in 74 out 74 variable 74
+interface to_const runtime: in 75 out 75 variable 75
+interface const static: in 72 out 72 variable 72
+interface const automatic: in 73 out 73 variable 73
+interface const element: in 74 out 74 variable 74
+interface const runtime: in 75 out 75 variable 75
+interface array: in 75 out 80 variable 80
+interface array_element: in 80 out 81 variable 81
+interface member: in 47 out 82 variable 82
+interface rest 44
+parameter function static: in 83 out 89 variable 89
+parameter function automatic: in 84 out 90 variable 90
+parameter function element: in 86 out 91 variable 91
+parameter function runtime: in 87 out 92 variable 92
+parameter task static: in 89 out 93 variable 93
+parameter task automatic: in 90 out 94 variable 94
+parameter task element: in 91 out 95 variable 95
+parameter task runtime: in 92 out 96 variable 96
+parameter wait static: in 93 out 97 variable 97
+parameter wait automatic: in 94 out 98 variable 98
+parameter wait element: in 95 out 99 variable 99
+parameter wait runtime: in 96 out 100 variable 100
+parameter three static: in 97 out 101 out 101 variable 101
+parameter three automatic: in 98 out 102 out 102 variable 102
+parameter three element: in 99 out 103 out 103 variable 103
+parameter three runtime: in 100 out 104 out 104 variable 104
+parameter recursion static: in 101 out 105 variable 105
+parameter recursion automatic: in 102 out 106 variable 106
+parameter recursion element: in 103 out 107 variable 107
+parameter recursion runtime: in 104 out 108 variable 108
+parameter method static: in 105 out 109 variable 109
+parameter method automatic: in 106 out 110 variable 110
+parameter method element: in 107 out 111 variable 111
+parameter method runtime: in 108 out 112 variable 112
+parameter to_const static: in 113 out 113 variable 113
+parameter to_const automatic: in 114 out 114 variable 114
+parameter to_const element: in 115 out 115 variable 115
+parameter to_const runtime: in 116 out 116 variable 116
+parameter const static: in 113 out 113 variable 113
+parameter const automatic: in 114 out 114 variable 114
+parameter const element: in 115 out 115 variable 115
+parameter const runtime: in 116 out 116 variable 116
+parameter array: in 116 out 121 variable 121
+parameter array_element: in 121 out 122 variable 122
+parameter member: in 88 out 123 variable 123
+parameter rest 85

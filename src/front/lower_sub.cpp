@@ -673,7 +673,10 @@ Val Lowerer::refTo(const Storage& st, bool isConst, slang::SourceLocation sl) {
         noteRead({st.slot, 0, 0, 0, 0});
         if (!isConst) noteWrite({st.slot, 0, 0, 0, 0});
     }
-    const auto value = st.frame ? frameVar(st.var).type : design_.slot(st.slot).type;
+    // A ref formal passed on stands for the variable it refers to, so the
+    // reference has that variable's type.
+    sir::Type value = st.frame ? frameVar(st.var).type : design_.slot(st.slot).type;
+    if (value.kind == sir::TypeKind::Ref) value = frameVar(st.var).target;
     return emit(Op::RefMake,
                 sir::isClass(value) ? sir::classRefType(value.object, isConst) : sir::refType(),
                 std::move(ops), sl);

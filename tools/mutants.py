@@ -2336,6 +2336,8 @@ MUTANTS = [
      "            if (prm.dir == sir::Direction::Input) {\n                Stores stores;"),
     ("front ref argument: every leaf of a structure refers to its first", "src/front/lower_sub.cpp",
      "ops.push_back(refTo(leafAt(*st, k), prm.dir", "ops.push_back(refTo(leafAt(*st, 0), prm.dir"),
+    ("front ref argument: a class ref passed on takes the type of the formal", "src/front/lower_sub.cpp",
+     "    if (value.kind == sir::TypeKind::Ref) value = frameVar(st.var).target;\n", ""),
     ("front ref argument: the indices that choose its element are left out", "src/front/lower_sub.cpp",
      "    ops.insert(ops.end(), st.elem.begin(), st.elem.end());\n    // A selected",
      "    // A selected"),
