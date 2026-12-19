@@ -12,6 +12,7 @@ Date: 2026-12-19. Base: 0.7.0 (`2171f3d25`). The maintainer asked on 2026-12-19 
 | Nightly of 2026-12-19 | `039052772` | 19,698 | 2,431 | 733 | 1 |
 | With P16 M2 and M7, 2026-12-19, macOS | after 0.7.0 | 19,891 | 2,240 | 731 | 1 |
 | With P17 M1, 2026-12-20, macOS | after 0.7.0 | 20,370 | 1,761 | 731 | 1 |
+| With P17 M2, 2026-12-20, macOS | after 0.7.0 | 20,559 | 1,572 | 731 | 1 |
 
 - A run of 0.7.0 on macOS gave the same four numbers as the nightly of 2026-12-19, which ran on Linux.
 - **1,306 of the 3,678 were tests with C code.** The runner of kirimasim-tests recorded them as Unsupported without starting kirimasim. Since its `073df3790` it builds and loads their C code: 521 pass, 730 fail and 55 stop at a form that is not supported.
@@ -24,10 +25,10 @@ Each test is counted once, under the first form that kirimasim reports as unsupp
 - **A test can stop again at a later form.** The numbers below are the tests that a step lets go on, not a promise that they pass.
 - **Generated matrices weigh much.** One missing mechanism can stop a hundred tests that differ only in width or container. The number of tests says how much the count falls, not how often designs use the form.
 
-| Group | Before P16 M2 and M7 | After P17 M1 | Clauses |
+| Group | Before P16 M2 and M7 | After P17 M2 | Clauses |
 | --- | ---: | ---: | --- |
 | Forms of [P16](p16-assertions-language-plan.md) | 522 | 335 | 7.12.2, 9.4.2, 11.12, 14, 15.5, 16, 17, 18.17 |
-| Whole unpacked arrays and structures: as a value, as a target, compared | 632 | 531 | 6.24.3, 7.6, 10.9, 10.10, 11.2.2 |
+| Whole unpacked arrays and structures: as a value, as a target, compared | 632 | 342 | 6.24.3, 7.6, 10.9, 10.10, 11.2.2 |
 | Array methods: `map`, `item.index`, locators of associative arrays | 379 | 2 | 7.12.1, 7.12.4, 7.12.5 |
 | Other values and keys of containers | 182 | 179 | 7.5 to 7.10 |
 | Unions, tagged unions and patterns | 113 | 113 | 7.3, 12.6 |
@@ -44,7 +45,7 @@ Each test is counted once, under the first form that kirimasim reports as unsupp
 | Timing checks, specify and SDF | 17 | 17 | 30 to 32 |
 | Not grouped | 5 | 5 | — |
 | Setup that the runner does not give, with ordered library maps at 16 | 23 | 23 | — |
-| **Total** | **2,431** | **1,761** | |
+| **Total** | **2,431** | **1,572** | |
 
 ## Steps
 
@@ -83,7 +84,7 @@ P17 comes after P16 M2 and M7 and before the rest of P16 (approved 2026-12-19; t
 | Milestone | Content | Clauses | Tests |
 | --- | --- | --- | ---: |
 | M1, done on 2026-12-20 ([result](p17-m1-proposal.md#result-2026-12-20)) | `item.index` in every `with` clause, the method `map` of fixed, dynamic and associative arrays and queues, and the locators of associative arrays | 7.12.1, 7.12.4, 7.12.5 | 475 |
-| M2 ([proposal](p17-m2-proposal.md)) | Unpacked array concatenation with whole arrays among its items, and into every kind of array | 10.10 | 180 |
+| M2, done on 2026-12-20 ([result](p17-m2-proposal.md#result-2026-12-20)) | Unpacked array concatenation with whole arrays among its items, and into every kind of array; queues and dynamic arrays assigned to fixed-size arrays | 7.6, 10.10 | 180 |
 | M3 | Assignment patterns as targets | 10.9 | 153 |
 | M4 | Bit-stream casts from and to unpacked structures and dynamic arrays | 6.24.3 | 216 |
 | M5 | Comparison of whole arrays and the single forms that are left | 7.6, 11.2.2 | 59 |

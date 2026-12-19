@@ -2,7 +2,7 @@
 
 [日本語](p17-m2-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-20. Base `5ae681487`. Status: **approved on 2026-12-20**, with the recommended answer to each question. It covers milestone M2 of P17 in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md). This note changes nothing in `docs/spec/`, the code or the tests. Clauses are those of IEEE 1800-2023, in our own words.
+Date: 2026-12-20. Base `5ae681487`. Status: **approved on 2026-12-20**, with the recommended answer to each question. It covers milestone M2 of P17 in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md). M2 is done; see "Result". Clauses are those of IEEE 1800-2023, in our own words.
 
 **What ran.**
 
@@ -160,6 +160,28 @@ The prototype breaks no existing expectation: of kirimasim's own 24,502 tests, o
 6. The counts of kirimasim-tests before and after, the reference manual and P1_SUPPORT.
 
 Each step is a commit that passes the matrix as far as it has grown.
+
+## Result (2026-12-20)
+
+- kirimasim-tests on macOS: 20,559 tests pass where 20,370 did, and 1,572 stay Unsupported where 1,761 did. No test that passed before fails.
+- The [matrix](../../tools/gen_array_concat_matrix.py) has 164 tests, 20 of them illegal neighbours. The others pass on the VM, in native execution and from saved SIR.
+- **The SIR of existing designs does not change.** It was compared for the 20,402 tests of kirimasim's own suite that gave SIR before.
+- **Section 4 is done with one change.** Whether the sizes agreed is kept in a variable of the assignment, not with its collected writes. So it also holds across branches and waits, and for a queue whose items include a cast to a fixed size.
+- **Steps 2 to 5 are one commit.** Both kinds of target share the function that says what an item gives.
+- **More than the prototype did:** rows, slices and returned values of fixed size can also be assigned to a queue or dynamic array without braces (`q = a[0:1]`).
+- With `--tier=native` the ratios to a loop are the same within 0.02.
+- The user time, the least of five runs (macOS arm64, release build, 64 elements of `int`):
+
+| Program | Compared with | Ratio |
+| --- | --- | ---: |
+| `f = {a, b}`, fixed arrays | a loop by hand | 0.33 |
+| `f = {a[16:31], b, a[0:15]}` | a loop by hand | 0.26 |
+| `f = q` | a loop by hand | 0.43 |
+| `f = {qa, qb}`, queues | a loop by hand | 1.76 |
+| Six programs with the forms that worked before | before M2 | 0.99 to 1.00 |
+
+- **Defects found on the way,** all in 0.7.0: a slice of a fixed-size array with an index of 64 or more bits wrapped around into the array (#303). It is fixed. A bit-stream cast of an unpacked type can give a wrong value (#301; M4), and a cast to a bounded queue keeps the elements beyond the bound (#302). These two are open.
+- **Still refused, with the position:** what "Not proposed now" lists, and an indexed slice of a queue (`q[i +: 2]`).
 
 ## Questions for the maintainer
 
