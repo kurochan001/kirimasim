@@ -5310,6 +5310,15 @@ def merge(out: Path, inputs: list[Path]) -> int:
     return 0
 
 
+def named_near(mutant: tuple[str, str, str, str], text: str, lines: int = 12) -> bool:
+    """Whether a // comment in the lines above a mistake's place, or in the
+    place itself, contains the text."""
+    source = (ROOT / mutant[1]).read_text()
+    at = source.find(mutant[2])
+    above = source[:max(at, 0)].splitlines()[-lines:]
+    return any(text in line.partition("//")[2] for line in above + mutant[2].splitlines())
+
+
 def check(root: Path) -> int:
     """1 if the text of some mistake is not in its file exactly once."""
     bad = 0
@@ -5327,6 +5336,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--preset", default="dev")
     ap.add_argument("--only", default="", help="only mutants whose name contains this")
+    ap.add_argument("--near", default="", metavar="TEXT",
+                    help="only mutants with this in a comment at or just above their place")
     ap.add_argument("--shard", default="1/1", help="k/n: the k-th of every n mutants")
     ap.add_argument("--check", action="store_true",
                     help="only check that every mistake applies; build and run nothing")
@@ -5359,7 +5370,8 @@ def main() -> int:
         print(f"mutants: --shard {args.shard}: expected k/n with 1 <= k <= n", file=sys.stderr)
         return 2
     k, n = int(m.group(1)), int(m.group(2))
-    chosen = [mu for i, mu in enumerate(MUTANTS) if i % n == k - 1 and args.only in mu[0]]
+    chosen = [mu for i, mu in enumerate(MUTANTS) if i % n == k - 1 and args.only in mu[0] and
+              (not args.near or named_near(mu, args.near))]
 
     if run(["git", "diff", "--quiet", "--", "src"]) != 0:
         print("mutants: src/ has uncommitted changes; commit or stash them first",

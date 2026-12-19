@@ -8,6 +8,16 @@
 
 2026-12-03 の上流コミット `54666003` はこの固定版に入っており、別プロセスがタスクを経由して `always_comb`、`always_latch`、`always_ff` の変数に書き込む場合も診断します（SCHEDULER_SPEC.md 6.4）。`--compat=all` では解析のみを許容し、実行または SIR 出力ではドライバの衝突を診断します。 [slang 54666003](https://github.com/MikePopoloski/slang/commit/54666003e0fb2adb8ff65fa34798ba62a3ba6dee)
 
+<a id="base-update"></a>
+
+## 基準を更新した後
+
+slang の動作を補うフロントエンドの行は、slang が変わると役目を失い、誤りを隠すことがあります。`ee345d42` への移行では、そうした箇所が 4 つ残りました。その 1 つの陰で、0.6.2 の `type_option` が誤った値になっていました（2026-12-19 に発見）。基準を更新したら、コメントに slang と書かれた変異を動かし、どのテストも捕まえないものを 1 つずつ調べます。
+
+```sh
+python3 tools/mutants.py --near slang
+```
+
 ## ピンに入っているパッチ
 
 | # | フォークのコミット | 根拠（規格の節かクラッシュ） | kirimasim の issue とテスト | 追加時の上流への報告状況 | 入れた日 | 現在の状態 | 期限（90 日） |

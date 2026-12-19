@@ -8,6 +8,16 @@ The patches applied to the pinned slang while they wait for upstream, under the 
 
 Upstream commit `54666003` of 2026-12-03, in this pin, diagnoses writes through tasks called by other processes to variables assigned by `always_comb`, `always_latch` and `always_ff` (SCHEDULER_SPEC.md 6.4). In `--compat=all`, parsing succeeds and both execution and SIR emission diagnose conflicting drivers. [slang 54666003](https://github.com/MikePopoloski/slang/commit/54666003e0fb2adb8ff65fa34798ba62a3ba6dee)
 
+<a id="base-update"></a>
+
+## After an update of the base
+
+A line of the front end that makes up for slang can lose its purpose when slang changes, and can then hide an error. The move to `ee345d42` left four such places; behind one of them, `type_option` gave wrong values in 0.6.2 (found on 2026-12-19). So after each update of the base, run the mistakes whose comments name slang, and look at each that no test catches:
+
+```sh
+python3 tools/mutants.py --near slang
+```
+
 ## Patches in the pin
 
 | # | Fork commit | Ground (clause or crash) | kirimasim issue and test | Upstream report when added | Entered | Current state | Deadline (90 days) |

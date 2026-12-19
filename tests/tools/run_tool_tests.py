@@ -987,6 +987,27 @@ def mutants_check(tmp: Path) -> None:
         expect("mutants check " + name, run + [str(root)], not change)
 
 
+def mutant_near(tmp: Path) -> None:
+    """--near takes a mistake by a comment at its place or just above it, and
+    not by code, a comment far above or one below."""
+    spec = importlib.util.spec_from_file_location("mutants_near", TOOLS / "mutants.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    root = tmp / "mutants_near"
+    root.mkdir()
+    far = "// slang far above\n" + "int pad;\n" * 20
+    for name, text, want in (("above", "// slang does this\nint a;\nplace;\n", True),
+                             ("inside", "place;  // for slang\n", True),
+                             ("code", "slang::call();\nplace;\n", False),
+                             ("far", far + "place;\n", False),
+                             ("below", "place;\n// slang\n", False)):
+        (root / "probe.cpp").write_text(text, encoding="utf-8")
+        old = text.strip() if name == "inside" else "place;"
+        with mock.patch.object(runner, "ROOT", root):
+            if runner.named_near(("probe", "probe.cpp", old, ""), "slang") != want:
+                failures.append(f"mutants --near: wrong answer for a comment {name}")
+
+
 def mutant_detection(tmp: Path) -> None:
     """Self-check failures cannot turn a surviving mutation into a catch."""
     spec = importlib.util.spec_from_file_location("mutants_runner", TOOLS / "mutants.py")
@@ -1310,6 +1331,7 @@ def main() -> int:
         expected_change(tmp)
         release_flags(tmp)
         mutants_check(tmp)
+        mutant_near(tmp)
         mutant_detection(tmp)
         mutant_memory(tmp)
         mutant_unsteady_baseline(tmp)
