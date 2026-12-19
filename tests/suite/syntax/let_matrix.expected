@@ -1,0 +1,714 @@
+package none 0: procedure 25 25
+package none 0: wire 25 25
+package none 0: function 25
+package paren 0: procedure 18 18
+package paren 0: wire 18 18
+package paren 0: function 18
+package untyped 0: procedure 160 160
+package untyped 0: wire 160 160
+package untyped 0: function 160
+package typed 0: procedure 9 9
+package typed 0: wire 9 9
+package typed 0: function 9
+package signed 0: procedure -41 -41
+package signed 0: wire -41 -41
+package signed 0: function -41
+package real 0: procedure 8 8
+package real 0: wire 8 8
+package real 0: function 8
+package default 0: procedure 1510 1510
+package default 0: wire 1510 1510
+package default 0: function 1510
+package named 0: procedure 1515 1515
+package named 0: wire 1515 1515
+package named 0: function 1515
+package nested 0: procedure 48 48
+package nested 0: wire 48 48
+package nested 0: function 48
+package context 0: procedure 30 30
+package context 0: wire 30 30
+package context 0: function 30
+package self 0: procedure 14 14
+package self 0: wire 14 14
+package self 0: function 14
+package bits 0: procedure 4 4
+package bits 0: wire 4 4
+package bits 0: function 4
+package call 0: 3 7 calls 4
+package assert 0: 12
+package property 0: 10
+package none 1: procedure 13 13
+package none 1: wire 13 13
+package none 1: function 13
+package paren 1: procedure 18 18
+package paren 1: wire 18 18
+package paren 1: function 18
+package untyped 1: procedure 100 100
+package untyped 1: wire 100 100
+package untyped 1: function 100
+package typed 1: procedure 3 3
+package typed 1: wire 3 3
+package typed 1: function 3
+package signed 1: procedure -53 -53
+package signed 1: wire -53 -53
+package signed 1: function -53
+package real 1: procedure 5 5
+package real 1: wire 5 5
+package real 1: function 5
+package default 1: procedure 910 910
+package default 1: wire 910 910
+package default 1: function 910
+package named 1: procedure 903 903
+package named 1: wire 903 903
+package named 1: function 903
+package nested 1: procedure 24 24
+package nested 1: wire 24 24
+package nested 1: function 24
+package context 1: procedure 12 12
+package context 1: wire 12 12
+package context 1: function 12
+package self 1: procedure 12 12
+package self 1: wire 12 12
+package self 1: function 12
+package bits 1: procedure 4 4
+package bits 1: wire 4 4
+package bits 1: function 4
+package call 1: 3 7 calls 4
+package assert 1: 12
+package property 1: 10
+unit none 0: procedure 26 26
+unit none 0: wire 26 26
+unit none 0: function 26
+unit paren 0: procedure 20 20
+unit paren 0: wire 20 20
+unit paren 0: function 20
+unit untyped 0: procedure 176 176
+unit untyped 0: wire 176 176
+unit untyped 0: function 176
+unit typed 0: procedure 9 9
+unit typed 0: wire 9 9
+unit typed 0: function 9
+unit signed 0: procedure -41 -41
+unit signed 0: wire -41 -41
+unit signed 0: function -41
+unit real 0: procedure 8 8
+unit real 0: wire 8 8
+unit real 0: function 8
+unit default 0: procedure 1511 1511
+unit default 0: wire 1511 1511
+unit default 0: function 1511
+unit named 0: procedure 1515 1515
+unit named 0: wire 1515 1515
+unit named 0: function 1515
+unit nested 0: procedure 50 50
+unit nested 0: wire 50 50
+unit nested 0: function 50
+unit context 0: procedure 30 30
+unit context 0: wire 30 30
+unit context 0: function 30
+unit self 0: procedure 14 14
+unit self 0: wire 14 14
+unit self 0: function 14
+unit bits 0: procedure 4 4
+unit bits 0: wire 4 4
+unit bits 0: function 4
+unit call 0: 3 7 calls 4
+unit assert 0: 12
+unit property 0: 10
+unit none 1: procedure 14 14
+unit none 1: wire 14 14
+unit none 1: function 14
+unit paren 1: procedure 20 20
+unit paren 1: wire 20 20
+unit paren 1: function 20
+unit untyped 1: procedure 110 110
+unit untyped 1: wire 110 110
+unit untyped 1: function 110
+unit typed 1: procedure 3 3
+unit typed 1: wire 3 3
+unit typed 1: function 3
+unit signed 1: procedure -53 -53
+unit signed 1: wire -53 -53
+unit signed 1: function -53
+unit real 1: procedure 5 5
+unit real 1: wire 5 5
+unit real 1: function 5
+unit default 1: procedure 911 911
+unit default 1: wire 911 911
+unit default 1: function 911
+unit named 1: procedure 903 903
+unit named 1: wire 903 903
+unit named 1: function 903
+unit nested 1: procedure 26 26
+unit nested 1: wire 26 26
+unit nested 1: function 26
+unit context 1: procedure 12 12
+unit context 1: wire 12 12
+unit context 1: function 12
+unit self 1: procedure 12 12
+unit self 1: wire 12 12
+unit self 1: function 12
+unit bits 1: procedure 4 4
+unit bits 1: wire 4 4
+unit bits 1: function 4
+unit call 1: 3 7 calls 4
+unit assert 1: 12
+unit property 1: 10
+module none 0: procedure 27 27
+module none 0: wire 27 27
+module none 0: function 27
+module paren 0: procedure 22 22
+module paren 0: wire 22 22
+module paren 0: function 22
+module untyped 0: procedure 192 192
+module untyped 0: wire 192 192
+module untyped 0: function 192
+module typed 0: procedure 9 9
+module typed 0: wire 9 9
+module typed 0: function 9
+module signed 0: procedure -41 -41
+module signed 0: wire -41 -41
+module signed 0: function -41
+module real 0: procedure 8 8
+module real 0: wire 8 8
+module real 0: function 8
+module default 0: procedure 1512 1512
+module default 0: wire 1512 1512
+module default 0: function 1512
+module named 0: procedure 1515 1515
+module named 0: wire 1515 1515
+module named 0: function 1515
+module nested 0: procedure 52 52
+module nested 0: wire 52 52
+module nested 0: function 52
+module context 0: procedure 30 30
+module context 0: wire 30 30
+module context 0: function 30
+module self 0: procedure 14 14
+module self 0: wire 14 14
+module self 0: function 14
+module bits 0: procedure 4 4
+module bits 0: wire 4 4
+module bits 0: function 4
+module call 0: 3 7 calls 4
+module assert 0: 12
+module property 0: 10
+module none 1: procedure 15 15
+module none 1: wire 15 15
+module none 1: function 15
+module paren 1: procedure 22 22
+module paren 1: wire 22 22
+module paren 1: function 22
+module untyped 1: procedure 120 120
+module untyped 1: wire 120 120
+module untyped 1: function 120
+module typed 1: procedure 3 3
+module typed 1: wire 3 3
+module typed 1: function 3
+module signed 1: procedure -53 -53
+module signed 1: wire -53 -53
+module signed 1: function -53
+module real 1: procedure 5 5
+module real 1: wire 5 5
+module real 1: function 5
+module default 1: procedure 912 912
+module default 1: wire 912 912
+module default 1: function 912
+module named 1: procedure 903 903
+module named 1: wire 903 903
+module named 1: function 903
+module nested 1: procedure 28 28
+module nested 1: wire 28 28
+module nested 1: function 28
+module context 1: procedure 12 12
+module context 1: wire 12 12
+module context 1: function 12
+module self 1: procedure 12 12
+module self 1: wire 12 12
+module self 1: function 12
+module bits 1: procedure 4 4
+module bits 1: wire 4 4
+module bits 1: function 4
+module call 1: 3 7 calls 4
+module assert 1: 12
+module property 1: 10
+interface none 0: procedure 28 28
+interface none 0: wire 28 28
+interface none 0: function 28
+interface paren 0: procedure 24 24
+interface paren 0: wire 24 24
+interface paren 0: function 24
+interface untyped 0: procedure 208 208
+interface untyped 0: wire 208 208
+interface untyped 0: function 208
+interface typed 0: procedure 9 9
+interface typed 0: wire 9 9
+interface typed 0: function 9
+interface signed 0: procedure -41 -41
+interface signed 0: wire -41 -41
+interface signed 0: function -41
+interface real 0: procedure 8 8
+interface real 0: wire 8 8
+interface real 0: function 8
+interface default 0: procedure 1513 1513
+interface default 0: wire 1513 1513
+interface default 0: function 1513
+interface named 0: procedure 1515 1515
+interface named 0: wire 1515 1515
+interface named 0: function 1515
+interface nested 0: procedure 54 54
+interface nested 0: wire 54 54
+interface nested 0: function 54
+interface context 0: procedure 30 30
+interface context 0: wire 30 30
+interface context 0: function 30
+interface self 0: procedure 14 14
+interface self 0: wire 14 14
+interface self 0: function 14
+interface bits 0: procedure 4 4
+interface bits 0: wire 4 4
+interface bits 0: function 4
+interface call 0: 3 7 calls 4
+interface assert 0: 12
+interface property 0: 10
+interface none 1: procedure 16 16
+interface none 1: wire 16 16
+interface none 1: function 16
+interface paren 1: procedure 24 24
+interface paren 1: wire 24 24
+interface paren 1: function 24
+interface untyped 1: procedure 130 130
+interface untyped 1: wire 130 130
+interface untyped 1: function 130
+interface typed 1: procedure 3 3
+interface typed 1: wire 3 3
+interface typed 1: function 3
+interface signed 1: procedure -53 -53
+interface signed 1: wire -53 -53
+interface signed 1: function -53
+interface real 1: procedure 5 5
+interface real 1: wire 5 5
+interface real 1: function 5
+interface default 1: procedure 913 913
+interface default 1: wire 913 913
+interface default 1: function 913
+interface named 1: procedure 903 903
+interface named 1: wire 903 903
+interface named 1: function 903
+interface nested 1: procedure 30 30
+interface nested 1: wire 30 30
+interface nested 1: function 30
+interface context 1: procedure 12 12
+interface context 1: wire 12 12
+interface context 1: function 12
+interface self 1: procedure 12 12
+interface self 1: wire 12 12
+interface self 1: function 12
+interface bits 1: procedure 4 4
+interface bits 1: wire 4 4
+interface bits 1: function 4
+interface call 1: 3 7 calls 4
+interface assert 1: 12
+interface property 1: 10
+generate0 none 0: procedure 30 30
+generate0 none 0: wire 30 30
+generate0 none 0: function 30
+generate0 paren 0: procedure 28 28
+generate0 paren 0: wire 28 28
+generate0 paren 0: function 28
+generate0 untyped 0: procedure 240 240
+generate0 untyped 0: wire 240 240
+generate0 untyped 0: function 240
+generate0 typed 0: procedure 9 9
+generate0 typed 0: wire 9 9
+generate0 typed 0: function 9
+generate0 signed 0: procedure -41 -41
+generate0 signed 0: wire -41 -41
+generate0 signed 0: function -41
+generate0 real 0: procedure 8 8
+generate0 real 0: wire 8 8
+generate0 real 0: function 8
+generate0 default 0: procedure 1515 1515
+generate0 default 0: wire 1515 1515
+generate0 default 0: function 1515
+generate0 named 0: procedure 1515 1515
+generate0 named 0: wire 1515 1515
+generate0 named 0: function 1515
+generate0 nested 0: procedure 58 58
+generate0 nested 0: wire 58 58
+generate0 nested 0: function 58
+generate0 context 0: procedure 30 30
+generate0 context 0: wire 30 30
+generate0 context 0: function 30
+generate0 self 0: procedure 14 14
+generate0 self 0: wire 14 14
+generate0 self 0: function 14
+generate0 bits 0: procedure 4 4
+generate0 bits 0: wire 4 4
+generate0 bits 0: function 4
+generate0 call 0: 3 7 calls 4
+generate0 assert 0: 12
+generate0 property 0: 10
+generate0 none 1: procedure 18 18
+generate0 none 1: wire 18 18
+generate0 none 1: function 18
+generate0 paren 1: procedure 28 28
+generate0 paren 1: wire 28 28
+generate0 paren 1: function 28
+generate0 untyped 1: procedure 150 150
+generate0 untyped 1: wire 150 150
+generate0 untyped 1: function 150
+generate0 typed 1: procedure 3 3
+generate0 typed 1: wire 3 3
+generate0 typed 1: function 3
+generate0 signed 1: procedure -53 -53
+generate0 signed 1: wire -53 -53
+generate0 signed 1: function -53
+generate0 real 1: procedure 5 5
+generate0 real 1: wire 5 5
+generate0 real 1: function 5
+generate0 default 1: procedure 915 915
+generate0 default 1: wire 915 915
+generate0 default 1: function 915
+generate0 named 1: procedure 903 903
+generate0 named 1: wire 903 903
+generate0 named 1: function 903
+generate0 nested 1: procedure 34 34
+generate0 nested 1: wire 34 34
+generate0 nested 1: function 34
+generate0 context 1: procedure 12 12
+generate0 context 1: wire 12 12
+generate0 context 1: function 12
+generate0 self 1: procedure 12 12
+generate0 self 1: wire 12 12
+generate0 self 1: function 12
+generate0 bits 1: procedure 4 4
+generate0 bits 1: wire 4 4
+generate0 bits 1: function 4
+generate0 call 1: 3 7 calls 4
+generate0 assert 1: 12
+generate0 property 1: 10
+generate1 none 0: procedure 31 31
+generate1 none 0: wire 31 31
+generate1 none 0: function 31
+generate1 paren 0: procedure 30 30
+generate1 paren 0: wire 30 30
+generate1 paren 0: function 30
+generate1 untyped 0: procedure 256 256
+generate1 untyped 0: wire 256 256
+generate1 untyped 0: function 256
+generate1 typed 0: procedure 9 9
+generate1 typed 0: wire 9 9
+generate1 typed 0: function 9
+generate1 signed 0: procedure -41 -41
+generate1 signed 0: wire -41 -41
+generate1 signed 0: function -41
+generate1 real 0: procedure 8 8
+generate1 real 0: wire 8 8
+generate1 real 0: function 8
+generate1 default 0: procedure 1516 1516
+generate1 default 0: wire 1516 1516
+generate1 default 0: function 1516
+generate1 named 0: procedure 1515 1515
+generate1 named 0: wire 1515 1515
+generate1 named 0: function 1515
+generate1 nested 0: procedure 60 60
+generate1 nested 0: wire 60 60
+generate1 nested 0: function 60
+generate1 context 0: procedure 30 30
+generate1 context 0: wire 30 30
+generate1 context 0: function 30
+generate1 self 0: procedure 14 14
+generate1 self 0: wire 14 14
+generate1 self 0: function 14
+generate1 bits 0: procedure 4 4
+generate1 bits 0: wire 4 4
+generate1 bits 0: function 4
+generate1 call 0: 3 7 calls 4
+generate1 assert 0: 12
+generate1 property 0: 10
+generate1 none 1: procedure 19 19
+generate1 none 1: wire 19 19
+generate1 none 1: function 19
+generate1 paren 1: procedure 30 30
+generate1 paren 1: wire 30 30
+generate1 paren 1: function 30
+generate1 untyped 1: procedure 160 160
+generate1 untyped 1: wire 160 160
+generate1 untyped 1: function 160
+generate1 typed 1: procedure 3 3
+generate1 typed 1: wire 3 3
+generate1 typed 1: function 3
+generate1 signed 1: procedure -53 -53
+generate1 signed 1: wire -53 -53
+generate1 signed 1: function -53
+generate1 real 1: procedure 5 5
+generate1 real 1: wire 5 5
+generate1 real 1: function 5
+generate1 default 1: procedure 916 916
+generate1 default 1: wire 916 916
+generate1 default 1: function 916
+generate1 named 1: procedure 903 903
+generate1 named 1: wire 903 903
+generate1 named 1: function 903
+generate1 nested 1: procedure 36 36
+generate1 nested 1: wire 36 36
+generate1 nested 1: function 36
+generate1 context 1: procedure 12 12
+generate1 context 1: wire 12 12
+generate1 context 1: function 12
+generate1 self 1: procedure 12 12
+generate1 self 1: wire 12 12
+generate1 self 1: function 12
+generate1 bits 1: procedure 4 4
+generate1 bits 1: wire 4 4
+generate1 bits 1: function 4
+generate1 call 1: 3 7 calls 4
+generate1 assert 1: 12
+generate1 property 1: 10
+block none 0: procedure 32 32
+block paren 0: procedure 32 32
+block untyped 0: procedure 272 272
+block typed 0: procedure 9 9
+block signed 0: procedure -41 -41
+block real 0: procedure 8 8
+block default 0: procedure 1517 1517
+block named 0: procedure 1515 1515
+block nested 0: procedure 62 62
+block context 0: procedure 30 30
+block self 0: procedure 14 14
+block bits 0: procedure 4 4
+block call 0: 3 7 calls 4
+block assert 0: 12
+block none 1: procedure 20 20
+block paren 1: procedure 32 32
+block untyped 1: procedure 170 170
+block typed 1: procedure 3 3
+block signed 1: procedure -53 -53
+block real 1: procedure 5 5
+block default 1: procedure 917 917
+block named 1: procedure 903 903
+block nested 1: procedure 38 38
+block context 1: procedure 12 12
+block self 1: procedure 12 12
+block bits 1: procedure 4 4
+block call 1: 3 7 calls 4
+block assert 1: 12
+named_block none 0: procedure 33 33
+named_block paren 0: procedure 34 34
+named_block untyped 0: procedure 288 288
+named_block typed 0: procedure 9 9
+named_block signed 0: procedure -41 -41
+named_block real 0: procedure 8 8
+named_block default 0: procedure 1518 1518
+named_block named 0: procedure 1515 1515
+named_block nested 0: procedure 64 64
+named_block context 0: procedure 30 30
+named_block self 0: procedure 14 14
+named_block bits 0: procedure 4 4
+named_block call 0: 3 7 calls 4
+named_block assert 0: 12
+named_block none 1: procedure 21 21
+named_block paren 1: procedure 34 34
+named_block untyped 1: procedure 180 180
+named_block typed 1: procedure 3 3
+named_block signed 1: procedure -53 -53
+named_block real 1: procedure 5 5
+named_block default 1: procedure 918 918
+named_block named 1: procedure 903 903
+named_block nested 1: procedure 40 40
+named_block context 1: procedure 12 12
+named_block self 1: procedure 12 12
+named_block bits 1: procedure 4 4
+named_block call 1: 3 7 calls 4
+named_block assert 1: 12
+fork none 0: procedure 34 34
+fork paren 0: procedure 36 36
+fork untyped 0: procedure 304 304
+fork typed 0: procedure 9 9
+fork signed 0: procedure -41 -41
+fork real 0: procedure 8 8
+fork default 0: procedure 1519 1519
+fork named 0: procedure 1515 1515
+fork nested 0: procedure 66 66
+fork context 0: procedure 30 30
+fork self 0: procedure 14 14
+fork bits 0: procedure 4 4
+fork call 0: 3 7 calls 4
+fork assert 0: 12
+fork none 1: procedure 22 22
+fork paren 1: procedure 36 36
+fork untyped 1: procedure 190 190
+fork typed 1: procedure 3 3
+fork signed 1: procedure -53 -53
+fork real 1: procedure 5 5
+fork default 1: procedure 919 919
+fork named 1: procedure 903 903
+fork nested 1: procedure 42 42
+fork context 1: procedure 12 12
+fork self 1: procedure 12 12
+fork bits 1: procedure 4 4
+fork call 1: 3 7 calls 4
+fork assert 1: 12
+function none 0: procedure 35 35
+function paren 0: procedure 38 38
+function untyped 0: procedure 320 320
+function typed 0: procedure 9 9
+function signed 0: procedure -41 -41
+function real 0: procedure 8 8
+function default 0: procedure 1520 1520
+function named 0: procedure 1515 1515
+function nested 0: procedure 68 68
+function context 0: procedure 30 30
+function self 0: procedure 14 14
+function bits 0: procedure 4 4
+function call 0: 3 7 calls 4
+function none 1: procedure 23 23
+function paren 1: procedure 38 38
+function untyped 1: procedure 200 200
+function typed 1: procedure 3 3
+function signed 1: procedure -53 -53
+function real 1: procedure 5 5
+function default 1: procedure 920 920
+function named 1: procedure 903 903
+function nested 1: procedure 44 44
+function context 1: procedure 12 12
+function self 1: procedure 12 12
+function bits 1: procedure 4 4
+function call 1: 3 7 calls 4
+task none 0: procedure 36 36
+task paren 0: procedure 40 40
+task untyped 0: procedure 336 336
+task typed 0: procedure 9 9
+task signed 0: procedure -41 -41
+task real 0: procedure 8 8
+task default 0: procedure 1521 1521
+task named 0: procedure 1515 1515
+task nested 0: procedure 70 70
+task context 0: procedure 30 30
+task self 0: procedure 14 14
+task bits 0: procedure 4 4
+task call 0: 3 7 calls 4
+task assert 0: 12
+task none 1: procedure 24 24
+task paren 1: procedure 40 40
+task untyped 1: procedure 210 210
+task typed 1: procedure 3 3
+task signed 1: procedure -53 -53
+task real 1: procedure 5 5
+task default 1: procedure 921 921
+task named 1: procedure 903 903
+task nested 1: procedure 46 46
+task context 1: procedure 12 12
+task self 1: procedure 12 12
+task bits 1: procedure 4 4
+task call 1: 3 7 calls 4
+task assert 1: 12
+method none 0: procedure 37 37
+method paren 0: procedure 42 42
+method untyped 0: procedure 352 352
+method typed 0: procedure 9 9
+method signed 0: procedure -41 -41
+method real 0: procedure 8 8
+method default 0: procedure 1522 1522
+method named 0: procedure 1515 1515
+method nested 0: procedure 72 72
+method context 0: procedure 30 30
+method self 0: procedure 14 14
+method bits 0: procedure 4 4
+method call 0: 3 7 calls 4
+method this 0: procedure 44 44
+method none 1: procedure 25 25
+method paren 1: procedure 42 42
+method untyped 1: procedure 220 220
+method typed 1: procedure 3 3
+method signed 1: procedure -53 -53
+method real 1: procedure 5 5
+method default 1: procedure 922 922
+method named 1: procedure 903 903
+method nested 1: procedure 48 48
+method context 1: procedure 12 12
+method self 1: procedure 12 12
+method bits 1: procedure 4 4
+method call 1: 3 7 calls 4
+method this 1: procedure 66 66
+static_method untyped 0: procedure 345 345
+static_method untyped 1: procedure 69 69
+program none 0: procedure 29 29
+program none 0: wire 29 29
+program none 0: function 29
+program paren 0: procedure 26 26
+program paren 0: wire 26 26
+program paren 0: function 26
+program untyped 0: procedure 224 224
+program untyped 0: wire 224 224
+program untyped 0: function 224
+program typed 0: procedure 9 9
+program typed 0: wire 9 9
+program typed 0: function 9
+program signed 0: procedure -41 -41
+program signed 0: wire -41 -41
+program signed 0: function -41
+program real 0: procedure 8 8
+program real 0: wire 8 8
+program real 0: function 8
+program default 0: procedure 1514 1514
+program default 0: wire 1514 1514
+program default 0: function 1514
+program named 0: procedure 1515 1515
+program named 0: wire 1515 1515
+program named 0: function 1515
+program nested 0: procedure 56 56
+program nested 0: wire 56 56
+program nested 0: function 56
+program context 0: procedure 30 30
+program context 0: wire 30 30
+program context 0: function 30
+program self 0: procedure 14 14
+program self 0: wire 14 14
+program self 0: function 14
+program bits 0: procedure 4 4
+program bits 0: wire 4 4
+program bits 0: function 4
+program call 0: 3 7 calls 4
+program assert 0: 12
+program property 0: 10
+program none 1: procedure 17 17
+program none 1: wire 17 17
+program none 1: function 17
+program paren 1: procedure 26 26
+program paren 1: wire 26 26
+program paren 1: function 26
+program untyped 1: procedure 140 140
+program untyped 1: wire 140 140
+program untyped 1: function 140
+program typed 1: procedure 3 3
+program typed 1: wire 3 3
+program typed 1: function 3
+program signed 1: procedure -53 -53
+program signed 1: wire -53 -53
+program signed 1: function -53
+program real 1: procedure 5 5
+program real 1: wire 5 5
+program real 1: function 5
+program default 1: procedure 914 914
+program default 1: wire 914 914
+program default 1: function 914
+program named 1: procedure 903 903
+program named 1: wire 903 903
+program named 1: function 903
+program nested 1: procedure 32 32
+program nested 1: wire 32 32
+program nested 1: function 32
+program context 1: procedure 12 12
+program context 1: wire 12 12
+program context 1: function 12
+program self 1: procedure 12 12
+program self 1: wire 12 12
+program self 1: function 12
+program bits 1: procedure 4 4
+program bits 1: wire 4 4
+program bits 1: function 4
+program call 1: 3 7 calls 4
+program assert 1: 12
+program property 1: 10

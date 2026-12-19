@@ -579,7 +579,6 @@ std::string Lowerer::kindWords(std::string_view category, std::string_view kind)
     // slang's name of the kind of a construct, in the words of the
     // language where the name is not one a user writes.
     static constexpr std::pair<std::string_view, std::string_view> words[] = {
-        {"LetDecl", "let declaration"},
         {"Sequence", "sequence declaration"},
         {"Property", "property declaration"},
         {"Checker", "checker declaration"},
@@ -2595,6 +2594,10 @@ void Lowerer::lowerInstance(const ast::InstanceSymbol& inst) {
 void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
     for (const ast::Symbol& member : scope.members()) {
         switch (member.kind) {
+            case ast::SymbolKind::LetDecl:
+                // A use is the expression slang expands it to (11.12); the
+                // declaration itself does nothing.
+                break;
             case ast::SymbolKind::ClockingBlock:
                 lowerClocking(member.as<ast::ClockingBlockSymbol>());
                 break;

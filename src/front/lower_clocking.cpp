@@ -18,6 +18,7 @@ void Lowerer::declareClocking(const ast::ClockingBlockSymbol& block) {
     design_.slots.push_back(std::move(event));
     std::uint32_t outputs = 0;
     for (const auto& member : block.members()) {
+        if (member.kind == ast::SymbolKind::LetDecl) continue;  // 11.12, 14.3
         if (member.kind != ast::SymbolKind::ClockVar)
             unsupported(member.location, "this clocking block member");
         const auto& var = member.as<ast::ClockVarSymbol>();
@@ -100,6 +101,7 @@ void Lowerer::lowerClocking(const ast::ClockingBlockSymbol& block) {
         default: unsupported(block.location, "this clocking edge qualifier");
     }
     for (const auto& member : block.members()) {
+        if (member.kind == ast::SymbolKind::LetDecl) continue;
         const auto& var = member.as<ast::ClockVarSymbol>();
         const auto* source = var.getInitializer();
         if (source == nullptr) unsupported(var.location, "clockvar without a signal");

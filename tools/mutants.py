@@ -5107,6 +5107,10 @@ MUTANTS = [
      "                            if (!pos) break;  // An x or z position writes nothing.\n"
      "                            position = *pos;",
      "                            position = pos ? *pos : 0;"),
+    ("let: refused among the signals of a clocking block", "src/front/lower_clocking.cpp",
+     "        if (member.kind == ast::SymbolKind::LetDecl) continue;  // 11.12, 14.3\n", ""),
+    ("let: refused among the items of a scope", "src/front/lower.cpp",
+     "            case ast::SymbolKind::LetDecl:\n", ""),
     ("Clocking output: a net is all z before its first update", "src/front/lower_clocking.cpp",
      "constantWords(sir::u4(width), zeros, ones).op}", "constantWords(sir::u4(width), zeros, zeros).op}"),
     ("Clocking drive: a count with x or z bits is an error", "src/front/lower_clocking.cpp",

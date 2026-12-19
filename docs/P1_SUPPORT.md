@@ -794,7 +794,7 @@ denominators and the unconfirmed direct 2023 edition audit are unchanged.
 | P6 (complete in 0.6.0) | `trireg` nets, `alias`, `inout` connections joined bit by bit, delays declared on nets, module paths of every form with pulse control, the twelve timing checks with negative limits, VPI for module paths and timing checks, and `$sdf_annotate`. [Plan](notes/p6-timing-plan.md) · [Acceptance record](notes/p6-acceptance-execution.md) |
 | P6 embedding (complete in 0.6.1) | `kirimasim lib-create`: a DPI-C library of a design, with a wrapper module that a SystemVerilog host compiles in place of the top, run by kirimasim and Verilator 5.054 as hosts, and a waveform file for each instance. [Embedding plan](notes/p6-embedding-plan.md) |
 | Released in 0.6.2 | [Parallel execution](notes/p6-parallel-execution-plan.md#implementation) for eligible native code, static inspection, line, branch and toggle coverage, and [five UVM optimizations](notes/p7-uvm-baseline.md). [Current phases](../README.md#phases) |
-| Broader later-phase plans | Support beyond the closed exit list and P5: the forms the [P5 exit record](notes/p5-exit.md#left-for-later) leaves for later, and `let` |
+| Broader later-phase plans | Support beyond the closed exit list and P5: the forms the [P5 exit record](notes/p5-exit.md#left-for-later) leaves for later |
 | Extensions and external interfaces to inventory | Encrypted IP, legacy PLI, library maps and tool-specific extensions; compare original probes and define compatibility policy before claiming support |
 | Outside the current language targets | VHDL/mixed-language and analog/mixed-signal designs |
 

@@ -660,7 +660,7 @@ P1 完了時点では `--max-scc-iter` は予約されていました。P3 で�
 | P6（0.6.0 で完了） | `trireg` ネット、`alias`、ビットごとにつなぐ `inout` の接続、ネットに宣言した遅延、パルスの制御を含むあらゆる形のモジュールパス、負の制限を含む 12 種のタイミングチェック、モジュールパスとタイミングチェックの VPI、`$sdf_annotate`。[計画](notes/p6-timing-plan.ja.md)・[受け入れの記録](notes/p6-acceptance-execution.ja.md) |
 | P6 の埋め込み（0.6.1 で完了） | `kirimasim lib-create`：設計の DPI-C のライブラリと、SystemVerilog のホストがトップの代わりにコンパイルするラッパーのモジュール。kirimasim と Verilator 5.054 がホストとして動かし、インスタンスごとに波形のファイルを書く。[埋め込みの計画](notes/p6-embedding-plan.ja.md) |
 | 0.6.2 に収録 | 条件を満たす生成コードの[並列実行](notes/p6-parallel-execution-plan.ja.md#実装)、静的な設計照会、行・分岐・トグルのカバレッジ、[UVM 高速化の 5 項目](notes/p7-uvm-baseline.ja.md)。[各フェーズの現状](../README.ja.md#フェーズ) |
-| 閉じた完了一覧と P5 を超える後続段階の予定 | [P5 終了の記録](notes/p5-exit.ja.md#left-for-later)が後回しにした形と `let` |
+| 閉じた完了一覧と P5 を超える後続段階の予定 | [P5 終了の記録](notes/p5-exit.ja.md#left-for-later)が後回しにした形 |
 | 棚卸しする拡張・外部インターフェース | 暗号化IP、古いPLI、ライブラリ対応表、ツール固有の拡張。独自のプローブと互換方針を確認してから対応を判定する |
 | 現在の言語の対象外 | VHDL・言語混在・アナログ・混在信号 |
 

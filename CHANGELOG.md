@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `let` declarations in modules, interfaces, programs, generate blocks and clocking blocks (11.12). They were refused outside packages, the compilation unit, blocks and subroutines.
+
 ### Fixed
 
 - `force`, `release`, `assign` and `deassign` take an element of a fixed-size unpacked array and a member of an unpacked structure or union. They were rejected as selects ([#286](https://github.com/kurochan001/kirimasim/issues/286)).
