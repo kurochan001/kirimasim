@@ -145,7 +145,6 @@ STATEMENTS = [
      "->> with an event control", True),
     ("randsequence", "  int y;\n", "«»randsequence(main) main : { y = 1; }; endsequence",
      "randsequence statement", False),
-    ("wait_order", "  event e1, e2;\n", "«»wait_order(e1, e2);", "wait_order statement", True),
     ("fork_declaration", "", "fork int «»k; join", "declarations in a fork block", True),
     ("disable_fork_block", "", "fork : fb_{c} #5; join_none «»disable fb_{c};",
      "disable of this block", True),
@@ -163,7 +162,6 @@ STATEMENTS = [
 ITEMS = [
     ("container_of_events", "typedef struct { event e; int v; } s_t;\n  s_t «»q[$];",
      "dynamic container element of type 'event'"),
-    ("let_declaration", "let «»lf(x) = x + 1;", "let declaration"),
     ("sequence_declaration", "logic sa, sb;\n  sequence «»sq; sa ##1 sb; endsequence",
      "sequence declaration"),
     # A built-in class has no place in the source; the report names the
