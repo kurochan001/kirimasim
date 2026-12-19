@@ -61,6 +61,12 @@ def invalid_cases():
             "  initial begin\n"
             '    $display("%0d", $bits(label_text())); // ERROR\n'
             "  end\n"),
+        "string_production": design(STRING_FUNCTION,
+            "  initial randsequence(main)\n"
+            "    main : {\n"
+            '      $display("%0d", $bits(label_text())); // ERROR\n'
+            "    };\n"
+            "  endsequence\n"),
         "array_initializer": design(ARRAY_FUNCTION,
             "  int width = $bits(samples()); // ERROR\n"
             '  initial $display("must not run: %0d", width);\n'),

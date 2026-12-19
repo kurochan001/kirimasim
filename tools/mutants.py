@@ -5245,7 +5245,8 @@ MUTANTS = [
     ("Side effects: reads and system functions are checked only in covergroups (19.5)",
      "src/front/subroutine_effects.cpp", "if (clause19_5 && !coverage) continue;",
      "if (clause19_5 && coverage) continue;"),
-    # randsequence and shuffle (tools/gen_randsequence_matrix.py).
+    # randsequence and shuffle (tools/gen_randsequence_matrix.py), and the checks
+    # that go through the code of a randsequence.
     ("randsequence: every rule with a weight counts once", "src/front/lower_randsequence.cpp",
      "limits.push_back(total += weight);",
      "limits.push_back(++total);"),
@@ -5317,6 +5318,18 @@ MUTANTS = [
      "            const auto index = emit(sir::Op::Sub, indexType, {count.op, step.op}, sl);\n"
      "            const auto drawn",
      "            const auto index = step;\n            const auto drawn"),
+    ("Side effects: the code of a randsequence is not seen", "src/front/subroutine_effects.cpp",
+     "            code->visit(*this);\n        --conditional_;",
+     "            static_cast<void>(code);\n        --conditional_;"),
+    ("Side effects: a variable in the code of a randsequence is not the function's", "src/front/subroutine_effects.cpp",
+     "                owner.kind != ast::SymbolKind::RandSeqProduction)",
+     "                true)"),
+    ("query checks: the code of a randsequence is not seen (20.6.2)", "src/front/query_checks.cpp",
+     "            code->visit(*this);\n",
+     "            static_cast<void>(code);\n"),
+    ("code coverage: the code of a randsequence has no points", "src/front/lower_code_coverage.cpp",
+     "                code->visit(self);\n",
+     "                static_cast<void>(code);\n"),
 ]
 
 

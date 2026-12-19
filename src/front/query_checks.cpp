@@ -4,6 +4,7 @@
 #include "query_checks.h"
 #include "compilation_order.h"
 #include "first_diagnostic.h"
+#include "randsequence.h"
 #include "subroutine_effects.h"
 
 #include <concepts>
@@ -190,6 +191,12 @@ public:
         } else {
             visitDefault(statement);
         }
+    }
+
+    void handle(const ast::RandSequenceStatement& sequence) {
+        visitDefault(sequence);
+        for (const auto* code : randSequenceCode(sequence))
+            code->visit(*this);
     }
 
     void handle(const ast::DefParamSymbol& parameter) { parameter.getInitializer().visit(*this); }

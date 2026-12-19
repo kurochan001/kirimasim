@@ -26,6 +26,7 @@
 - macOS の配布ファイルで、`svdpi.h` と `vpi_user.h` の関数を呼ぶ DPI-C ライブラリと VPI プラグインを読み込めるようにしました。0.7.0 の配布ファイルからです。0.6.2 の配布ファイルの実行ファイルは、これらの関数を公開していませんでした（[#289](https://github.com/kurochan001/kirimasim/issues/289)）。
 - `ref` や `const ref` で受け取ったクラスのハンドルを、別の `ref`・`const ref` 引数へ渡せます。これまでは時刻 0 の前に内部エラーで終了していました（[#291](https://github.com/kurochan001/kirimasim/issues/291)）。
 - `event` のメンバを持つアンパック構造体のキューと動的配列を、位置を示して拒否します。これまでは内部エラーで終わりました（[#295](https://github.com/kurochan001/kirimasim/issues/295)）。
+- 制約、アサーション、checker の変数への代入、covergroup、ネットの解決から呼ぶ関数の検査、関数呼び出しに対する `$bits` の検査、コードカバレッジが、`randsequence` のコードブロックの中も対象にします。これまでは飛ばしていました（[#296](https://github.com/kurochan001/kirimasim/issues/296)）。
 
 ## [0.7.0] - 2026-12-19
 

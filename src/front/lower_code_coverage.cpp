@@ -115,6 +115,13 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
             }
         }
         self.visitDefault(node);
+        if constexpr (std::is_same_v<T, ast::RandSequenceStatement>) {
+            for (const auto& production : node.productions)
+                for (const auto* arg : production.symbol->arguments)
+                    toggle(*arg);
+            for (const auto* code : randSequenceCode(node))
+                code->visit(self);
+        }
     });
     using S = ast::SymbolKind;
     for (const auto& member : scope.members()) {

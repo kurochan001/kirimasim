@@ -17,7 +17,8 @@ Axes: the context, and what the function does: an effect (writes a module,
 package or static class variable, a property of another object or a queue
 it does not own, keeps a static local, prints, draws a random number,
 forks, triggers an event, calls an imported function that is not pure,
-sets rand_mode, or does one of these in a function it calls), or a legal
+sets rand_mode, or does one of these in a function it calls or in the
+code of a randsequence), or a legal
 neighbour (works on its own locals, static or automatic, its own queue, a
 new object, or calls constant system functions). A read of a module
 variable and a call of $time are effects in a covergroup expression and
@@ -79,12 +80,16 @@ BEHAVIOURS = {
     "import": ("automatic", "int t;", "t = c_impure(a);",
                "calls the imported function 'c_impure', which is not pure", ()),
     "rand_mode": ("automatic", "", "shared.v.rand_mode(0);", "calls rand_mode", ()),
+    "production": ("automatic", "", "randsequence(main) main : part(a); "
+                   "part(int k) : { g = k; }; endsequence", "writes 'g'", ()),
     "read_module": ("automatic", "int t;", "t = g + a;", "reads 'g'",
                     ("constraint", "inline", "assertion", "checker", "resolution")),
     "time": ("automatic", "int t;", "t = int'($time);",
              "calls $time, which is not a constant system function",
              ("constraint", "inline", "assertion", "checker", "resolution")),
     "pure": ("automatic", "int t;", "t = a * 2;", None, ANY),
+    "own_production": ("automatic", "int t;", "randsequence(main) main : part(a); "
+                       "part(int k) : { int u; u = k; t = u; }; endsequence", None, ANY),
     "static_local": ("static", "int t;", "t = a; t = t + 1;", None, ANY),
     "own_queue": ("automatic", "int lq[$];", "lq.push_back(a);", None, ANY),
     "new_object": ("automatic", "made m;", "m = new(a);", None, ANY),
@@ -109,9 +114,11 @@ DOES = {
     "event": "triggers an event",
     "import": "calls an imported function that is not pure",
     "rand_mode": "sets rand_mode",
+    "production": "writes a module variable in the code of a randsequence",
     "read_module": "reads a module variable",
     "time": "calls $time",
     "pure": "computes on an automatic local",
+    "own_production": "computes on locals in the code of a randsequence",
     "static_local": "assigns a static local before reading it",
     "own_queue": "pushes onto its own queue",
     "new_object": "constructs a new object",
@@ -233,7 +240,7 @@ def what(context, behaviour):
 # yet evaluate a bin value whose function constructs an object, calls an
 # imported function or keeps a static local ("nonconstant integral
 # covergroup value"), so a run would stop as unsupported.
-LEFT_OUT = {"coverage": {"new_object", "pure_import", "static_local"}}
+LEFT_OUT = {"coverage": {"new_object", "pure_import", "static_local", "own_production"}}
 
 
 def files():

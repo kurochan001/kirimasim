@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "first_diagnostic.h"
+#include "randsequence.h"
 #include "slang/ast/ASTVisitor.h"
 #include "slang/ast/Compilation.h"
 #include "slang/ast/SystemSubroutine.h"
@@ -164,6 +165,14 @@ public:
         --conditional_;
     }
 
+    void handle(const ast::RandSequenceStatement& sequence) {
+        ++conditional_;
+        visitDefault(sequence);
+        for (const auto* code : randSequenceCode(sequence))
+            code->visit(*this);
+        --conditional_;
+    }
+
     void handle(const ast::EventTriggerStatement& trigger) {
         add(Effect::Process, trigger.sourceRange.start(), "triggers an event");
         visitDefault(trigger);
@@ -266,13 +275,16 @@ private:
     }
 
     /// Whether the subroutine declares `symbol`: a formal, the return value,
-    /// a local of the body or of one of its blocks, or an iterator.
+    /// a local of the body, of one of its blocks or of a production of a
+    /// randsequence in it, or an iterator.
     bool owns(const ast::Symbol& symbol) const {
         if (symbol.kind == ast::SymbolKind::Iterator || isThisVariable(symbol)) return true;
         for (const ast::Scope* scope = symbol.getParentScope(); scope != nullptr;) {
             const auto& owner = scope->asSymbol();
             if (&owner == &subroutine_) return true;
-            if (owner.kind != ast::SymbolKind::StatementBlock) return false;
+            if (owner.kind != ast::SymbolKind::StatementBlock &&
+                owner.kind != ast::SymbolKind::RandSeqProduction)
+                return false;
             scope = owner.getParentScope();
         }
         return false;
@@ -528,6 +540,12 @@ public:
         within(Context::Assertion, [&] { statement.propertySpec.visit(*this); });
         if (statement.ifTrue) statement.ifTrue->visit(*this);
         if (statement.ifFalse) statement.ifFalse->visit(*this);
+    }
+
+    void handle(const ast::RandSequenceStatement& sequence) {
+        visitDefault(sequence);
+        for (const auto* code : randSequenceCode(sequence))
+            code->visit(*this);
     }
 
     void handle(const ast::SequenceWithMatchExpr& sequence) {

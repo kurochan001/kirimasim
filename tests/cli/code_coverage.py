@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def matrix():
-    # IEEE 1800-2023 12.4, 12.5, 12.7, 9.3 and 9.6. Each body is
+    # IEEE 1800-2023 12.4, 12.5, 12.7, 9.3, 9.6 and 18.17. Each body is
     # entered once. Its selected arm runs once. The other arm never runs.
     containers = {
         'process': 'initial begin BODY end',
@@ -23,6 +23,11 @@ def matrix():
         'task': 'task automatic f(); BODY endtask initial f();',
         'fork': 'initial fork begin BODY end join',
         'generate': 'if (1) begin : live initial begin BODY end end',
+        'production': 'initial randsequence(main) main : part; part : { BODY }; endsequence',
+        # Compiled in each rand join; one of them runs.
+        'joined': 'initial randsequence(main) main : if (v < 2) one else two; '
+                  'one : rand join part rest; two : rand join rest part; rest : { ; }; '
+                  'part : { BODY }; endsequence',
         'interface': 'initial begin BODY end',
     }
     bodies = {
