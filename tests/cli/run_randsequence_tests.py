@@ -77,10 +77,13 @@ if ($urandom() != next_draw) $fatal(1,"single production consumed a draw");"""),
 class base; virtual task delay_task(); endtask endclass
 class derived extends base; virtual task delay_task(); #1; endtask endclass
 task wrapper(base obj); obj.delay_task(); endtask
-initial begin static derived d=new; randsequence() start: {wrapper(d);}; endsequence end endmodule""", "waiting randsequence task call"
+initial begin static derived d=new; randsequence() start: {wrapper(d);}; endsequence
+if ($time != 1) $fatal(1,"virtual wait"); $display("ok"); end endmodule""", None
     yield "waiting_callee", ('module top; int trace; task leaf_task(); #1 trace++; endtask '
                              'task wrapper(); leaf_task(); endtask initial begin '
-                             'randsequence() action: {wrapper();}; endsequence end endmodule'), "waiting randsequence task call"
+                             'randsequence() action: {wrapper();}; endsequence '
+                             'if ($time != 1 || trace != 1) $fatal(1,"task wait"); '
+                             '$display("ok"); end endmodule'), None
     yield "weighted_trailer", module("""
 randsequence(start)
   start: leaf := 3 { trace = 10 * trace + 6; };
@@ -108,28 +111,49 @@ if (trace != 2) $fatal(1,"loop target");"""), None
     yield "shared_execution", module("randsequence()\n" + dag +
                                      '\nendsequence if (trace != 128) $fatal(1,"shared calls");'), None
 
+    # Forms that P16 M7 lets run, with the trace they leave.
+    for name, rules, trace in [
+        ("cycle", "pick: leaf | pick;", 1),
+        ("cycle_indirect", "pick: leaf | inner; inner: pick;", 1),
+        ("dynamic", "pick: leaf := trace;", 1),
+        ("zero", "pick: leaf := 0;", 1),
+        ("unknown", "pick: leaf := (3'bx);", 1),
+        ("single_overflow", "pick: leaf := (65'd4294967296);", 1),
+        ("args", "pick: inner(2); inner(int x): leaf { trace += x; };", 3),
+        ("result", "pick: inner { trace = inner; }; int inner: {return 5;};", 5),
+        ("join", "pick: rand join leaf leaf;", 2),
+        ("control", "pick: repeat (2) leaf;", 2),
+        ("local", "pick: {int x; x=3; trace=x;} ;", 3),
+        ("type_decl", "pick: {typedef int local_t; local_t k; trace++;};", 1),
+        ("delay", "pick: {#1 trace++;};", 1),
+        ("exit", "pick: leaf {break;} leaf;", 1),
+        ("return", "pick: leaf {return;} leaf;", 1),
+    ]:
+        yield name, module(f"randsequence(pick) {rules} leaf: {{ trace++; }}; endsequence\n"
+                           f'if (trace != {trace}) $fatal(1, "trace %0d", trace);'), None
+
+    # What stays refused, and what the standard does not allow.
     for name, rules, reason in [
-        ("cycle", "pick: leaf | pick;", "recursive randsequence productions"),
-        ("nested_cycle", "pick: {randsequence() inner: pick; endsequence};",
-         "recursive randsequence productions"),
-        ("cycle_indirect", "pick: leaf | inner; inner: pick;", "recursive randsequence productions"),
-        ("dynamic", "pick: leaf := trace;", "positive integral constant"),
-        ("zero", "pick: leaf := 0;", "positive integral constant"),
         ("negative", "pick: leaf := (-1);", "randsequence weight -1 is negative"),
-        ("unknown", "pick: leaf := (3'bx);", "positive integral constant"),
-        ("overflow", "pick: leaf := (32'hffffffff) | leaf;", "weight sum wider than 32 bits"),
-        ("single_overflow", "pick: leaf := (65'd4294967296);", "weight sum wider than 32 bits"),
-        ("args", "pick: inner(2); inner(int x): leaf;", "production arguments"),
-        ("result", "pick: inner; int inner: {return 1;};", "arguments or return values"),
-        ("join", "pick: rand join leaf leaf;", "randsequence rand join"),
-        ("control", "pick: repeat (2) leaf;", "production control item"),
-        ("local", "pick: {int x; x=3;} ;", "code block declaration"),
-        ("type_decl", "pick: {typedef int local_t; trace++;};", "code block declaration"),
-        ("delay", "pick: {#1 trace++;};", "waiting randsequence code block"),
-        ("exit", "pick: {break;};", "transfer out of a randsequence code block"),
-        ("return", "pick: {return;};", "transfer out of a randsequence code block"),
+        ("overflow", "pick: leaf := (32'hffffffff) | leaf;",
+         "the weights of a randsequence production add up to more than 32 bits"),
+        ("join_itself", "pick: rand join leaf pick | leaf;",
+         "unsupported: a rand join that interleaves itself"),
+        ("join_ref", "pick: rand join inner(trace) leaf; inner(ref int r): leaf;",
+         "unsupported: a rand join of a production with a ref argument"),
     ]:
         yield name, module(f"randsequence(pick) {rules} leaf: {{ trace++; }}; endsequence"), reason
+    yield "process_outlives", module("""begin automatic int k = 1;
+randsequence() pick: { fork trace = k; join_none k++; } if (k < 3) pick; endsequence end"""), (
+        "unsupported: automatic variable 'k' around a randsequence production that generates "
+        "itself, in a process that the production does not wait for")
+    yield "function_disable", """module top; function automatic void go(); begin : around
+randsequence() pick: { disable around; } pick; endsequence end endfunction
+initial go(); endmodule""", ("unsupported: a disable of a block around a randsequence production "
+                             "that generates itself, in a function")
+    # A statement whose production generates the statement again never ends.
+    yield "endless", module("randsequence(pick) pick: {randsequence() inner: pick; endsequence}; "
+                            "endsequence"), "calls nested more than 10000 deep"
 
 
 def main():
@@ -143,12 +167,10 @@ def main():
             path.write_text(source, encoding="utf-8")
             run = bounded_run.run([args.kirimasim, str(path)], timeout=15)
             if reason:
-                if name == "negative":
-                    ok = (run.returncode == 2 and f":2:35: error: {reason}\n" in run.stderr
-                          and not run.stdout)
-                else:
-                    ok = (run.returncode == 2 and "error: unsupported: " in run.stderr
-                          and reason in run.stderr and not run.stdout)
+                code = 6 if name == "endless" else 2
+                at = ":2:35: " if name == "negative" else ""
+                ok = (run.returncode == code and f"{at}error: {reason}" in run.stderr
+                      and not run.stdout)
             else:
                 ok = run.returncode == 0 and run.stdout == "ok\n"
                 if ok:
