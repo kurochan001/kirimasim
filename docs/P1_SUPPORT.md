@@ -530,10 +530,22 @@ errors. Existing source bodies and expectations are unchanged.
   written ([rule](spec/VALUE_SEMANTICS.md#313-aggregate-assignment-unpacked-arrays-and-structures)). The
   [matrix of 183 cases](../tools/gen_pattern_target_matrix.py) covers the kinds of
   elements, types, sources, forms, places and orders.
-- Still refused: such an array that is a class property or is behind a virtual
-  interface; arguments and initial values that are containers of structures;
-  nonblocking assignments to these; and items that are associative arrays of
-  structures, or slices of a dynamic array of structures.
+- Still refused: nonblocking assignments to containers of structures, and items
+  that are associative arrays of structures, or slices of a dynamic array of
+  structures.
+- A whole array, structure or container is the same value wherever it is held: in
+  a variable, an object, a parameter, behind a virtual interface, or as an element
+  of another array ([assignment](spec/VALUE_SEMANTICS.md#313-aggregate-assignment-unpacked-arrays-and-structures),
+  [comparison](spec/VALUE_SEMANTICS.md#314-aggregate-comparison)).
+  It can be copied, compared, chosen by `?:`, passed, and used as an initial
+  value. Associative arrays are equal when their keys and elements are. An array
+  of `byte` prints as text with `%s`, and `$swrite`, `$sformat` and `$sscanf` can
+  write to it. The [matrix of 570 cases](../tools/gen_whole_value_matrix.py)
+  covers the types, places and operations.
+- Still refused: a class property as a `ref` argument or as the target of a
+  nonblocking assignment; a row of a queue or dynamic array as a `ref` argument,
+  and the ordering methods, `$readmem` and `$fread` on one; and functions that
+  return a container of structures.
 - Reading `q[low:high]` slices evaluates the queue once and snapshots its
   value before the bounds. Bounds are evaluated once left to right; `$`
   uses the captured source length. Negative lows and excess highs are
@@ -620,7 +632,6 @@ can be used wherever an array of its type can. Elements that are unpacked
 structures, from a locator, `min`, `max`, `unique` or `map`, are taken by an
 assignment only. These forms are still refused:
 
-- a fixed array that is a class property or is behind a virtual interface, as a whole;
 - `index` with a dimension other than 1, and `index` or an `_index` form for an associative array with structure keys;
 - the locators that give rows of a two-dimensional array;
 - `sort` and `rsort` on a queue or dynamic array of structures;

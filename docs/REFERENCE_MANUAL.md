@@ -488,6 +488,12 @@ A cast between bit-stream types takes the bits of a value and groups them anew:
 cast in both directions, and associative arrays can be the source. If the number
 of bits does not fit at run time, kirimasim reports an error and ends the run.
 `$bits` of such a value gives the number of bits that it has at that moment.
+Whole arrays, structures and containers can be copied, compared, passed and
+chosen by `?:` wherever they are held, also in objects and behind virtual
+interfaces. Two associative arrays are equal when they have the same keys with
+equal elements. An array of `byte` takes a string literal from its left element
+on: the rest of the elements become 0, and characters that do not fit are dropped.
+`%s` prints such an array as text, and `$swrite` and `$sformat` can write to it.
 [Implicit observation](notes/implicit-container-execution.md) covers eligible whole static integral containers.
 Queue slice writes and some element and sensitivity forms remain unsupported.
 

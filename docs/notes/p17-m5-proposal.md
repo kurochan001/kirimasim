@@ -192,6 +192,19 @@ The first two change existing expectations, so they go in a commit of their own 
 
 Each step is a commit that passes the matrix as far as it has grown.
 
+## Result (2026-12-20)
+
+- kirimasim-tests on macOS: 21,043 tests pass where 20,957 did, and 1,087 stay Unsupported where 1,173 did. No other test changes its result.
+- The [matrix](../../tools/gen_whole_value_matrix.py) has 570 tests. All but the illegal neighbours pass on the VM, in native execution and from saved SIR.
+- The matrix has three parts that this proposal did not name, for what changes an array where it is held. They found places that wrote the elements of an array without asking where it is, and these are fixed in step 2:
+  - the ordering methods, and `$readmem`, `$writemem` and `$fread`, on an array of an object;
+  - `$readmem` of an enumerated type through a virtual interface, which took values that the type does not have (21.4.2).
+- **The SIR changes in 17 of the 22,828 tests** that kirimasim's own suite had before, and they still pass: in 12, a mark that says whether a reference is read only; in the 5 that use `?:` on associative arrays, the comparison for an unknown condition.
+- **Two bugs of the released code were found on the way** and have commits of their own or a line in the change log: a row of an array of class handles as a `ref` argument ended with an internal error ([#322](https://github.com/kurochan001/kirimasim/issues/322)), and `?:` with an unknown condition gave an empty array for two equal associative arrays ([#323](https://github.com/kurochan001/kirimasim/issues/323)).
+- The requests [#317](https://github.com/kurochan001/kirimasim/issues/317), [#318](https://github.com/kurochan001/kirimasim/issues/318) and [#319](https://github.com/kurochan001/kirimasim/issues/319) are covered.
+- **Still refused, with the position:** what "Not proposed now" lists, and the ordering methods, `$readmem` and `$fread` on a row of a queue or dynamic array.
+- **One difference stays.** If `$readmem` ends the run at a word that it cannot take, an array of an object keeps the values from before the task. Any other array has the words that were read before that one.
+
 ## Questions for the maintainer
 
 1. **Queues of fixed-size arrays**, as in `byte q[$][2]`, need `fixedRow` in the queue's descriptor.
