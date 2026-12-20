@@ -848,6 +848,33 @@ std::vector<Val> Lowerer::memberContainers(const ast::Expression& e,
         values = joinedElements(*r, *e.type->getArrayElementType(), leaves, sl);
         for (std::size_t k = 0; k < rows.size(); ++k)
             values[k] = coerce(values[k], rows[k], sl);
+    } else if (isPattern(*r) && isDynamicContainer(*r->type)) {
+        // Each element of the pattern taken apart into its members.
+        const auto& element = *r->type->getArrayElementType();
+        std::vector<std::vector<Operand>> leaves(rows.size());
+        const auto elements = patternElements(*r);
+        for (const auto* item : elements) {
+            std::vector<Val> members;
+            if (structContainer(element) != nullptr) {
+                std::vector<Type> inner;
+                inner.reserve(rows.size());
+                for (const auto& row : rows)
+                    inner.push_back(design_.typeEntry(row.detail).value);
+                members = memberContainers(*item, record, inner, sl);
+            } else
+                aggregateValues(*item, element, members, sl);
+            if (members.size() != rows.size())
+                unsupported(sl, "container of unpacked structures used as a whole here");
+            for (std::size_t k = 0; k < rows.size(); ++k)
+                leaves[k].push_back(
+                    snapshotValue(coerce(members[k], design_.typeEntry(rows[k].detail).value, sl),
+                                  sl)
+                        .op);
+        }
+        for (std::size_t k = 0; k < rows.size(); ++k)
+            values.push_back(emit(Op::ContainerPack, rows[k], std::move(leaves[k]), sl));
+    } else if (r->kind == ast::ExpressionKind::ConditionalOp) {
+        values = conditionalMembers(r->as<ast::ConditionalExpression>(), record, rows, sl);
     } else if (r->kind == ast::ExpressionKind::NewArray) {
         const auto& made = r->as<ast::NewArrayExpression>();
         const auto size = newArraySize(made, sl);

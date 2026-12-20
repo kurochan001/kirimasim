@@ -1194,7 +1194,8 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
         case ast::ExpressionKind::BinaryOp: return lowerBinary(e);
         case ast::ExpressionKind::ConditionalOp: {
             const auto& c = e.as<ast::ConditionalExpression>();
-            if (isDynamicContainer(*e.type)) return lowerContainerConditional(c, sl);
+            if (isDynamicContainer(*e.type) || e.type->isAssociativeArray())
+                return lowerContainerConditional(c, sl);
             if (c.conditions.size() != 1 || c.conditions[0].pattern != nullptr)
                 unsupported(sl, "conditional operator with a pattern");
             const Type resultType = typeOf(*e.type, sl);
@@ -2028,7 +2029,8 @@ Val Lowerer::lowerBinary(const ast::Expression& e) {
         return coerce(compareAggregates(b, sl), rt, sl);
     if ((b.op == BO::Equality || b.op == BO::Inequality || b.op == BO::CaseEquality ||
          b.op == BO::CaseInequality) &&
-        isDynamicContainer(*b.left().type) && isDynamicContainer(*b.right().type))
+        ((isDynamicContainer(*b.left().type) && isDynamicContainer(*b.right().type)) ||
+         (b.left().type->isAssociativeArray() && b.right().type->isAssociativeArray())))
         return coerce(compareContainers(b, sl), rt, sl);
     const auto same = [&](Op op) {
         const Val l = coerce(lowerExpr(b.left()), rt, sl);

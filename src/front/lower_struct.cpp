@@ -373,7 +373,7 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
         }
     }
     if (sym != nullptr && sym->kind == ast::SymbolKind::Parameter &&
-        sym->as<ast::ParameterSymbol>().getType().isUnpackedArray()) {
+        isAggregate(sym->as<ast::ParameterSymbol>().getType())) {
         Storage st;
         st.slot = paramSlot(sym->as<ast::ParameterSymbol>(), sl);
         return st;

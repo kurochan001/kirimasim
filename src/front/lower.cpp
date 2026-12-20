@@ -894,16 +894,20 @@ std::optional<sir::InstanceId> Lowerer::declaringInstance(const ast::Symbol& s) 
 
 sir::SlotId Lowerer::paramSlot(const ast::ParameterSymbol& p, slang::SourceLocation sl) {
     if (auto it = slots_.find(&p); it != slots_.end()) return it->second;
+    if (auto it = structSlots_.find(&p); it != structSlots_.end()) return it->second;
+    const bool record = structElement(p.getType()) != nullptr;
     std::vector<sir::ArrayDim> dims;
     const ast::Type& et = arrayElement(p.getType(), dims);
-    if (unpackedStruct(et) != nullptr || et.isUnpackedArray())
+    if (et.isUnpackedArray())
         unsupported(sl, "parameter of type '" + p.getType().toString() + "' at a run-time index");
     // Its scope: a package or compilation unit, or else the instance whose
     // body declares it.
     const sir::InstanceId saved = instance_;
     instance_ = declaringInstance(p).value_or(instance_);
-    const sir::SlotId id = slotOf(p, sl);
-    design_.slot(id).instance = instance_;
+    const sir::SlotId id = record ? structSlots(p, sl) : slotOf(p, sl);
+    const std::uint32_t leaves = record ? leafCount(p.getType()) : 1;
+    for (std::uint32_t k = 0; k < leaves; ++k)
+        design_.slot(sir::SlotId{id.index() + k}).instance = instance_;
     // The elements in slot order: the rightmost dimension fastest (4.2).
     std::vector<const slang::ConstantValue*> values;
     const auto flatten = [&](const slang::ConstantValue& cv, auto& self) -> void {
@@ -914,8 +918,8 @@ sir::SlotId Lowerer::paramSlot(const ast::ParameterSymbol& p, slang::SourceLocat
         for (const slang::ConstantValue& e : cv.elements())
             self(e, self);
     };
-    flatten(p.getValue(), flatten);
-    if (values.size() != sir::elementCount(design_.slot(id))) {
+    if (!record) flatten(p.getValue(), flatten);
+    if (!record && values.size() != sir::elementCount(design_.slot(id))) {
         instance_ = saved;
         unsupported(sl, "the value of parameter '" + std::string(p.name) + "'");
     }
@@ -930,6 +934,13 @@ sir::SlotId Lowerer::paramSlot(const ast::ParameterSymbol& p, slang::SourceLocat
         instance_ = saved;
     };
     try {
+        if (record) {
+            Storage dst;
+            dst.slot = id;
+            Stores stores;
+            assignConstantAggregate(dst, p.getType(), p.getValue(), stores, at);
+            flushStores(stores, false, at);
+        }
         const sir::Type t = design_.slot(id).type;
         for (std::size_t i = 0; i < values.size(); ++i) {
             sir::Operand o = sir::Operand::slot(id);
@@ -937,7 +948,7 @@ sir::SlotId Lowerer::paramSlot(const ast::ParameterSymbol& p, slang::SourceLocat
             o.numElems = 1;
             emitVoid(sir::Op::Store, {o, constantFrom(*values[i], t, at).op}, at);
         }
-        noteWrite({id, 0, 0, 0, 0});
+        if (!record) noteWrite({id, 0, 0, 0, 0});
     } catch (const Unsupported&) {
         restore();
         throw;
@@ -2516,10 +2527,9 @@ void Lowerer::declareScope(const ast::Scope& scope) {
                 try {
                     if (structContainer(v.getType()) != nullptr) {
                         // One member container each, empty at first.
+                        const sir::SlotId first = structContainerSlots(v, v.location);
                         if (declaredInitializer(v) != nullptr)
-                            unsupported(v.location,
-                                        "initializer of a container of unpacked structures");
-                        structContainerSlots(v, v.location);
+                            lowerStaticInit(member.as<ast::VariableSymbol>(), first, v.location);
                         break;
                     }
                     if (structElement(v.getType()) != nullptr) {
@@ -3858,7 +3868,11 @@ void Lowerer::lowerStaticInit(const ast::VariableSymbol& v, sir::SlotId slot,
         evalSymbol_ = savedEval;
     };
     try {
-        if (structElement(v.getType()) != nullptr) {
+        if (const auto* record = structContainer(v.getType())) {
+            Storage dst;
+            dst.slot = slot;
+            storeMembers(dst, *record, *declaredInitializer(v), sl);
+        } else if (structElement(v.getType()) != nullptr) {
             // The initializer, or else the members' defaults (7.2.2).
             Stores stores;
             Storage dst;

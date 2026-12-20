@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Associative arrays, and structures and arrays with dynamically sized parts, as operands of `{>>{}}` and `{<<{}}` (11.4.14.1), and casts of such a stream to an unpacked structure or array. They were refused.
 - Whole arrays and structures that an object or a virtual interface holds: fixed-size arrays, structures with array members and arrays of structures as class properties, and every array, container and structure of a virtual interface. They can be read, assigned, compared, passed, printed, used with the array methods, and loaded and saved by `$readmemh`, `$writememh`, `$fread` and their like, as those of a module can (7.2.2, 7.4.3, 7.6, 25.9; [#317](https://github.com/kurochan001/kirimasim/issues/317), [#318](https://github.com/kurochan001/kirimasim/issues/318)). They were refused.
 - `foreach` with several indexes over a class property that is a fixed-size array of containers (12.7.3; [#319](https://github.com/kurochan001/kirimasim/issues/319)). It was refused.
+- `==`, `!=`, `===`, `!==` and `?:` on associative arrays, and on queues and dynamic arrays whose elements are structures or containers (7.4.6, 11.4.11). Two associative arrays are equal when their keys and elements are equal. They were refused.
+- Initial values of queues and dynamic arrays of unpacked structures, as variables and as class properties, and parameters that are unpacked structures, or arrays of them, at an index known only at run time (6.20, 7.2.2). They were refused.
 
 ### Changed
 
@@ -57,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `ref` or `const ref` argument of an unpacked structure type takes an element of a queue, a dynamic array or an associative array, and a structure with such an array among its members (13.5.2, 7.10.3). The run ended with an internal error. An element of a class type in a queue or dynamic array, which ended so too, is reported as not implemented with its position ([#313](https://github.com/kurochan001/kirimasim/issues/313)).
 - A select into a queue, dynamic array or associative array of a class property evaluates the expression that gives the object once, as `get().q[i] = v` and `get().m[k]` do. It ran twice, with its side effects, and so did that of `delete(key)` on an associative array (8.5, 11.4.1) ([#315](https://github.com/kurochan001/kirimasim/issues/315)).
 - A row of an array of class handles with more than one dimension can be the actual of a `ref` or `const ref` argument (13.5.2). The run ended with an internal error ([#322](https://github.com/kurochan001/kirimasim/issues/322)).
+- `?:` with an unknown condition gives the first of two equal associative arrays (11.4.11). It gave an empty array ([#323](https://github.com/kurochan001/kirimasim/issues/323)).
 
 ## [0.7.0] - 2026-12-19
 

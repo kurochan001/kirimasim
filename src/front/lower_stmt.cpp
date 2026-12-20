@@ -168,8 +168,6 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
             };
             if (structContainer(v.getType()) != nullptr) {
                 // One member container each, empty at first (SIR_SPEC.md 4.2).
-                if (v.getInitializer() != nullptr)
-                    unsupported(sl, "initializer of a container of unpacked structures");
                 if (v.lifetime == ast::VariableLifetime::Static) {
                     const sir::SlotId first = structContainerSlots(v, sl);
                     std::vector<Leaf> leaves;
@@ -177,6 +175,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                     for (std::uint32_t k = 0; k < leaves.size(); ++k)
                         b_.locals.insert(
                             sir::physicalSlot(design_, sir::SlotId{first.index() + k}));
+                    if (v.getInitializer() != nullptr) lowerStaticInit(v, first, sl);
                     return;
                 }
                 const sir::FrameVarId first = structContainerFrameVars(v, sl);
@@ -186,6 +185,12 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                     const sir::FrameVarId leaf{first.index() + k};
                     emitVoid(Op::Fstore, {Operand::frame(leaf), initial(frameVar(leaf).type).op},
                              sl);
+                }
+                if (v.getInitializer() != nullptr) {
+                    Storage dst;
+                    dst.frame = true;
+                    dst.var = first;
+                    storeMembers(dst, *structContainer(v.getType()), *v.getInitializer(), sl);
                 }
                 return;
             }

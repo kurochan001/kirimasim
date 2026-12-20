@@ -51,7 +51,7 @@ void Lowerer::aggregateValues(const ast::Expression& e, const ast::Type& t, std:
         r = &r->as<ast::ConversionExpression>().operand();
     const ast::Type& ct = t.getCanonicalType();
     const ast::UnpackedStructType* st = unpackedStruct(ct);
-    if (isPattern(*r) && !appliesBounds(*r)) {
+    if (isAggregate(ct) && isPattern(*r) && !appliesBounds(*r)) {
         const std::vector<const ast::Expression*> elems = patternElements(*r);
         if (st != nullptr) {
             if (elems.size() != st->fields.size()) unsupported(sl, "pattern of this size");
@@ -73,8 +73,10 @@ void Lowerer::aggregateValues(const ast::Expression& e, const ast::Type& t, std:
     }
     if (unpackedStruct(ct) != nullptr && structContainerPop(*r, out, sl)) return;
     if (structElement(ct) != nullptr) {
-        const std::optional<Storage> src = storageOf(*r, sl, true);
-        if (!src || !isAggregate(*r->type)) unsupported(sl, "comparison of this structure value");
+        const std::optional<Storage> src =
+            r->kind == ast::ExpressionKind::ConditionalOp ? std::nullopt : storageOf(*r, sl, true);
+        if (!src) return assignedValues(*r, ct, out, sl);
+        if (!isAggregate(*r->type)) unsupported(sl, "comparison of this structure value");
         storageValues(*src, ct, out, sl);
         return;
     }
@@ -82,11 +84,20 @@ void Lowerer::aggregateValues(const ast::Expression& e, const ast::Type& t, std:
     if (!a) {
         // A slice (VALUE_SEMANTICS.md 3.13).
         const std::optional<Storage> src = storageOf(*r, sl, true);
-        if (!src) unsupported(sl, "comparison of this array value");
+        if (!src) return assignedValues(*r, ct, out, sl);
         storageValues(*src, ct, out, sl);
         return;
     }
     arrayValues(baseOf(*a), a->indices, out, sl);
+}
+
+void Lowerer::assignedValues(const ast::Expression& e, const ast::Type& t, std::vector<Val>& out,
+                             slang::SourceLocation sl) {
+    // The values that an assignment of it would give a variable of type t.
+    Stores stores;
+    assignAggregate(tempStorage(t, sl), t, e, stores, sl);
+    for (const auto& [place, value] : stores)
+        out.push_back(value);
 }
 
 void Lowerer::arrayValues(const ArrayBase& s, std::vector<std::int64_t> indices,
@@ -120,6 +131,9 @@ Val Lowerer::compareAggregates(const ast::BinaryExpression& b, slang::SourceLoca
     if (l.size() != r.size() || l.empty()) unsupported(sl, "comparison of these aggregates");
     const auto pair = [&](std::size_t i) {
         // Reals and strings have no x or z: their === is ==.
+        if (sir::isContainer(l[i].type))
+            return compareContainerValues({snapshotValue(l[i], sl)}, {snapshotValue(r[i], sl)},
+                                          caseEq, sl);
         const bool bits = sir::isIntegral(l[i].type) && sir::isIntegral(r[i].type);
         return compareValues(caseEq && bits ? Op::Ceq : Op::Eq, l[i], r[i], sl);
     };
@@ -132,25 +146,47 @@ Val Lowerer::compareAggregates(const ast::BinaryExpression& b, slang::SourceLoca
 }
 
 Val Lowerer::compareContainers(const ast::BinaryExpression& b, slang::SourceLocation sl) {
-    // Queues and dynamic arrays compare as unpacked arrays do (7.4.6,
+    // Arrays of a dynamic size compare as other unpacked arrays do (7.4.6,
     // VALUE_SEMANTICS.md 3.14), element by element with the same operator;
     // two of different sizes are unequal. Both sides are evaluated, left
     // first, and captured before the elements are read.
     using BO = ast::BinaryOperator;
     const bool caseEq = b.op == BO::CaseEquality || b.op == BO::CaseInequality;
-    const auto left = snapshotValue(lowerExpr(b.left()), sl);
-    const auto right = snapshotValue(lowerExpr(b.right()), sl);
-    const Type element = design_.typeEntry(left.type.detail).value;
-    const bool scalar = sir::isIntegral(element) || sir::isClass(element) ||
-                        element.kind == sir::TypeKind::String ||
-                        element.kind == sir::TypeKind::Real ||
-                        element.kind == sir::TypeKind::ShortReal;
-    if (!scalar) unsupported(sl, "comparison of containers of this element type");
-    const bool bits = sir::isIntegral(element);
-    const Type result = bits && !caseEq && sir::isFourState(element) ? sir::u4(1) : sir::u2(1);
+    const auto side = [&](const ast::Expression& e) {
+        std::vector<Val> values;
+        if (const auto* record = structContainer(*e.type))
+            values = memberContainers(e, *record, containerRows(*e.type, sl), sl);
+        else
+            values = {lowerExpr(e)};
+        for (Val& value : values)
+            value = snapshotValue(value, sl);
+        return values;
+    };
+    const auto left = side(b.left());
+    const auto right = side(b.right());
+    Val value = compareContainerValues(left, right, caseEq, sl);
+    if (b.op == BO::Inequality || b.op == BO::CaseInequality)
+        value = emit(Op::Not, value.type, {value.op}, sl);
+    return value;
+}
+
+Val Lowerer::compareContainerValues(const std::vector<Val>& left, const std::vector<Val>& right,
+                                    bool caseEq, slang::SourceLocation sl) {
+    checkStack(sl);
+    // Whether a pair of single values can be x.
+    const auto fourState = [&](auto& self, Type t) -> bool {
+        return sir::isContainer(t) ? self(self, design_.typeEntry(t.detail).value)
+                                   : sir::isIntegral(t) && sir::isFourState(t);
+    };
+    const Type result =
+        !caseEq && std::ranges::any_of(left,
+                                       [&](const Val& v) { return fourState(fourState, v.type); })
+            ? sir::u4(1)
+            : sir::u2(1);
     const auto size = sir::u2(64);
-    const auto nl = emit(Op::ContainerSize, size, {left.op}, sl);
-    const auto nr = emit(Op::ContainerSize, size, {right.op}, sl);
+    const bool assoc = left.front().type.kind == sir::TypeKind::Assoc;
+    const auto nl = emit(Op::ContainerSize, size, {left.front().op}, sl);
+    const auto nr = emit(Op::ContainerSize, size, {right.front().op}, sl);
     const auto all = newFrameVar(result);
     emitVoid(
         Op::Fstore,
@@ -167,21 +203,55 @@ Val Lowerer::compareContainers(const ast::BinaryExpression& b, slang::SourceLoca
     const auto more = emit(Op::And, sir::u2(1), {same.op, inside.op}, sl);
     terminate(Op::BrIf, {more.op, Operand::block(body), Operand::block(done)}, sl);
     setBlock(body);
-    const auto a = emit(Op::ContainerRead, element, {left.op, i.op}, sl);
-    const auto c = emit(Op::ContainerRead, element, {right.op, i.op}, sl);
-    const auto pair = compareValues(caseEq && bits ? Op::Ceq : Op::Eq, a, c, sl);
-    const auto old = emit(Op::Fload, result, {Operand::frame(all)}, sl);
-    emitVoid(Op::Fstore,
-             {Operand::frame(all), bitOp(Op::And, old, coerce(pair, result, sl), sl).op}, sl);
+    const auto add = [&](const Val& pair) {
+        const auto old = emit(Op::Fload, result, {Operand::frame(all)}, sl);
+        emitVoid(Op::Fstore,
+                 {Operand::frame(all), bitOp(Op::And, old, coerce(pair, result, sl), sl).op}, sl);
+    };
+    // Each side is read at its own keys: they differ when the arrays do.
+    std::vector<Operand> leftKeys, rightKeys;
+    if (assoc) {
+        // The entries in the order of their keys: the keys, then the elements.
+        const auto parts = design_.typeEntry(left.front().type.detail).keyParts;
+        for (std::uint32_t part = 0; part < parts.size(); ++part) {
+            const auto key = [&](const Val& from) {
+                return emit(Op::ContainerRead, parts[part],
+                            {from.op, Operand::str("key"), i.op, constant(sir::u2(32), part).op},
+                            sl);
+            };
+            const Val a = key(left.front()), c = key(right.front());
+            leftKeys.push_back(a.op);
+            rightKeys.push_back(c.op);
+            add(compareValues(sir::isIntegral(parts[part]) ? Op::Ceq : Op::Eq, a, c, sl));
+        }
+    }
+    std::vector<Val> nestedLeft, nestedRight;
+    for (std::size_t k = 0; k < left.size(); ++k) {
+        const Type element = design_.typeEntry(left[k].type.detail).value;
+        const auto read = [&](const Val& from, const std::vector<Operand>& keys) {
+            std::vector<Operand> operands{from.op};
+            if (assoc)
+                operands.insert(operands.end(), keys.begin(), keys.end());
+            else
+                operands.push_back(i.op);
+            return emit(Op::ContainerRead, element, std::move(operands), sl);
+        };
+        const auto a = read(left[k], leftKeys);
+        const auto c = read(right[k], rightKeys);
+        if (sir::isContainer(element)) {
+            nestedLeft.push_back(a);
+            nestedRight.push_back(c);
+            continue;
+        }
+        add(compareValues(caseEq && sir::isIntegral(element) ? Op::Ceq : Op::Eq, a, c, sl));
+    }
+    if (!nestedLeft.empty()) add(compareContainerValues(nestedLeft, nestedRight, caseEq, sl));
     emitVoid(Op::Fstore,
              {Operand::frame(counter), emit(Op::Add, size, {i.op, constant(size, 1).op}, sl).op},
              sl);
     jump(head, sl);
     setBlock(done);
-    Val value = emit(Op::Fload, result, {Operand::frame(all)}, sl);
-    if (b.op == BO::Inequality || b.op == BO::CaseInequality)
-        value = emit(Op::Not, value.type, {value.op}, sl);
-    return value;
+    return emit(Op::Fload, result, {Operand::frame(all)}, sl);
 }
 
 // --- Assignments -------------------------------------------------------------
@@ -395,6 +465,20 @@ Val Lowerer::lowerDelayedAssignment(const ast::AssignmentExpression& a) {
     return later;
 }
 
+void Lowerer::storeMembers(const Storage& dst, const ast::UnpackedStructType& record,
+                           const ast::Expression& rhs, slang::SourceLocation sl) {
+    std::vector<Type> rows;
+    rows.reserve(leafCount(record));
+    for (std::uint32_t k = 0; k < leafCount(record); ++k)
+        rows.push_back(storageType(leafAt(dst, k)));
+    SizeCheck sizes(*this, rhs, sl);
+    const auto values = memberContainers(rhs, record, rows, sl);
+    sizes.whenFits(sl, [&] {
+        for (std::uint32_t k = 0; k < leafCount(record); ++k)
+            storePlace(storagePlace(leafAt(dst, k)), values[k], false, sl);
+    });
+}
+
 Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
     const slang::SourceLocation sl = a.sourceRange.start();
     if (a.isNonBlocking()) checkNonblockingTargets(a.left());
@@ -413,16 +497,7 @@ Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
             unsupported(sl, "container of unpacked structures used as a whole here");
         const auto st = storageOf(a.left(), sl);
         if (!st) unsupported(sl, "container of unpacked structures used as a whole here");
-        std::vector<Type> rows;
-        rows.reserve(leafCount(*record));
-        for (std::uint32_t k = 0; k < leafCount(*record); ++k)
-            rows.push_back(storageType(leafAt(*st, k)));
-        SizeCheck sizes(*this, a.right(), sl);
-        const auto values = memberContainers(a.right(), *record, rows, sl);
-        sizes.whenFits(sl, [&] {
-            for (std::uint32_t k = 0; k < leafCount(*record); ++k)
-                storePlace(storagePlace(leafAt(*st, k)), values[k], false, sl);
-        });
+        storeMembers(*st, *record, a.right(), sl);
         return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
     }
     // A whole container: the target is cleared and gets a copy of every

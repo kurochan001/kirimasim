@@ -471,7 +471,19 @@ public:
     Val lowerContainerConditional(const ast::ConditionalExpression&, slang::SourceLocation);
     Val definitelyEqualValues(const Val&, const Val&, slang::SourceLocation,
                               bool caseEquality = false);
-    Val mergeContainerConditional(const Val&, const Val&, slang::SourceLocation);
+    std::vector<Val> mergeContainerConditional(const std::vector<Val>& left,
+                                               const std::vector<Val>& right,
+                                               const std::vector<Val>& defaults,
+                                               slang::SourceLocation sl);
+    std::vector<Val>
+    conditionalContainers(const ast::ConditionalExpression& expression,
+                          const std::vector<sir::Type>& types,
+                          slang::function_ref<std::vector<Val>(const ast::Expression&)> evaluate,
+                          const std::vector<Val>& defaults, slang::SourceLocation sl);
+    std::vector<Val> conditionalMembers(const ast::ConditionalExpression& expression,
+                                        const ast::UnpackedStructType& record,
+                                        const std::vector<sir::Type>& rows,
+                                        slang::SourceLocation sl);
     void appendContainerSequence(sir::Type buffer, const Val& receiver, const Val& source,
                                  slang::SourceLocation sl);
     void appendContainerRange(sir::Type buffer, const Val& receiver, const Val& source,
@@ -495,6 +507,14 @@ public:
     std::vector<Val> memberContainers(const ast::Expression& e,
                                       const ast::UnpackedStructType& record,
                                       const std::vector<sir::Type>& rows, slang::SourceLocation sl);
+    /// Whether two containers are equal, each given as its value or as its
+    /// member containers (VALUE_SEMANTICS.md 3.14).
+    Val compareContainerValues(const std::vector<Val>& left, const std::vector<Val>& right,
+                               bool caseEq, slang::SourceLocation sl);
+    /// The single values that an assignment of `e` would give a variable of
+    /// type `t`.
+    void assignedValues(const ast::Expression& e, const ast::Type& t, std::vector<Val>& out,
+                        slang::SourceLocation sl);
     Val lowerProcessMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
                            slang::SourceLocation sl);
     Val lowerSyncMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
@@ -1336,6 +1356,10 @@ public:
     /// Frame variables with a reference to each single variable that a
     /// member is stored in, in the instance that the handle names.
     Storage interfaceStorage(const ast::MemberAccessExpression& member, slang::SourceLocation sl);
+    /// Writes the member containers of a container of structures, its
+    /// initial value or the value of an assignment.
+    void storeMembers(const Storage& dst, const ast::UnpackedStructType& record,
+                      const ast::Expression& rhs, slang::SourceLocation sl);
     /// What the iterator of a with clause stands for: a value, or where the
     /// leaves of a structure or fixed array are.
     using ArrayItem = std::variant<Val, Storage>;

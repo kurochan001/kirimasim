@@ -580,18 +580,30 @@ Val Lowerer::definitelyEqualValues(const Val& left, const Val& right, slang::Sou
     return result;
 }
 
-Val Lowerer::mergeContainerConditional(const Val& left, const Val& right,
-                                       slang::SourceLocation sl) {
-    const auto type = left.type;
-    const auto element = design_.types[type.detail.index()].value;
-    const auto buffer = queueOf(element, sl);
-    const auto storage = newFrameVar(buffer);
-    emitVoid(Op::Fstore, {Operand::frame(storage), constant(buffer, 0).op}, sl);
-    const auto receiver =
-        emit(Op::RefMake, sir::refType(buffer.detail), {Operand::frame(storage)}, sl);
+std::vector<Val> Lowerer::mergeContainerConditional(const std::vector<Val>& left,
+                                                    const std::vector<Val>& right,
+                                                    const std::vector<Val>& defaults,
+                                                    slang::SourceLocation sl) {
+    struct Member {
+        Type element;
+        Type buffer;
+        sir::FrameVarId storage;
+        Val receiver;
+    };
+    std::vector<Member> members;
+    for (const Val& value : left) {
+        const auto entry = design_.types[value.type.detail.index()];
+        const auto element = entry.value;
+        const auto buffer = queueOf(element, sl, entry.elementDefault);
+        const auto storage = newFrameVar(buffer);
+        emitVoid(Op::Fstore, {Operand::frame(storage), constant(buffer, 0).op}, sl);
+        const auto receiver =
+            emit(Op::RefMake, sir::refType(buffer.detail), {Operand::frame(storage)}, sl);
+        members.push_back({element, buffer, storage, receiver});
+    }
     const auto indexType = sir::u2(64);
-    const auto count = emit(Op::ContainerSize, indexType, {left.op}, sl);
-    const auto other = emit(Op::ContainerSize, indexType, {right.op}, sl);
+    const auto count = emit(Op::ContainerSize, indexType, {left.front().op}, sl);
+    const auto other = emit(Op::ContainerSize, indexType, {right.front().op}, sl);
     const auto equalSize = emit(Op::Eq, sir::u2(1), {count.op, other.op}, sl);
     const auto index = newFrameVar(indexType);
     emitVoid(Op::Fstore, {Operand::frame(index), constant(indexType, 0).op}, sl);
@@ -604,34 +616,59 @@ Val Lowerer::mergeContainerConditional(const Val& left, const Val& right,
     const auto more = emit(Op::Lt, sir::u2(1), {current.op, count.op}, sl);
     terminate(Op::BrIf, {more.op, Operand::block(body), Operand::block(done)}, sl);
     setBlock(body);
-    const auto a = emit(Op::ContainerRead, element, {left.op, current.op}, sl);
-    const auto b = emit(Op::ContainerRead, element, {right.op, current.op}, sl);
-    const auto equal = definitelyEqualValues(a, b, sl);
-    const auto value = blockParam(append, element);
+    // An element is one value: a structure is kept only when every member is
+    // equal (11.4.11).
+    const auto n = static_cast<std::uint32_t>(members.size());
+    std::vector<Operand> kept{Operand::block(append, n)}, initial{Operand::block(append, n)};
+    Val equal{};
+    for (std::size_t k = 0; k < members.size(); ++k) {
+        const auto a = emit(Op::ContainerRead, members[k].element, {left[k].op, current.op}, sl);
+        const auto b = emit(Op::ContainerRead, members[k].element, {right[k].op, current.op}, sl);
+        const auto same = definitelyEqualValues(a, b, sl);
+        equal = k == 0 ? same : emit(Op::And, sir::u2(1), {equal.op, same.op}, sl);
+        kept.push_back(a.op);
+    }
+    std::vector<Val> values;
+    values.reserve(members.size());
+    for (const auto& member : members)
+        values.push_back(blockParam(append, member.element));
     terminate(Op::BrIf, {equal.op, Operand::block(keep), Operand::block(fallback)}, sl);
     setBlock(keep);
-    terminate(Op::Br, {Operand::block(append, 1), a.op}, sl);
+    terminate(Op::Br, std::move(kept), sl);
     setBlock(fallback);
-    const auto initial = element.kind == sir::TypeKind::String ? stringConstant("")
-                         : sir::isFourState(element)           ? allXConstant(element)
-                                                               : constant(element, 0);
-    terminate(Op::Br, {Operand::block(append, 1), initial.op}, sl);
+    for (std::size_t k = 0; k < members.size(); ++k) {
+        const auto element = members[k].element;
+        initial.push_back((!defaults.empty()                       ? defaults[k]
+                           : element.kind == sir::TypeKind::String ? stringConstant("")
+                           : sir::isFourState(element)             ? allXConstant(element)
+                                                                   : constant(element, 0))
+                              .op);
+    }
+    terminate(Op::Br, std::move(initial), sl);
     setBlock(append);
-    emitVoid(Op::QueuePushBack, {Operand::typeRow(buffer.detail), receiver.op, value.op}, sl);
+    for (std::size_t k = 0; k < members.size(); ++k)
+        emitVoid(Op::QueuePushBack,
+                 {Operand::typeRow(members[k].buffer.detail), members[k].receiver.op, values[k].op},
+                 sl);
     const auto next = emit(Op::Add, indexType, {current.op, constant(indexType, 1).op}, sl);
     emitVoid(Op::Fstore, {Operand::frame(index), next.op}, sl);
     jump(head, sl);
     setBlock(done);
-    return coerce(emit(Op::Fload, buffer, {Operand::frame(storage)}, sl), type, sl);
+    std::vector<Val> merged;
+    merged.reserve(members.size());
+    for (std::size_t k = 0; k < members.size(); ++k)
+        merged.push_back(
+            coerce(emit(Op::Fload, members[k].buffer, {Operand::frame(members[k].storage)}, sl),
+                   left[k].type, sl));
+    return merged;
 }
 
-Val Lowerer::lowerContainerConditional(const ast::ConditionalExpression& expression,
-                                       slang::SourceLocation sl) {
+std::vector<Val> Lowerer::conditionalContainers(
+    const ast::ConditionalExpression& expression, const std::vector<Type>& types,
+    slang::function_ref<std::vector<Val>(const ast::Expression&)> evaluate,
+    const std::vector<Val>& defaults, slang::SourceLocation sl) {
     if (expression.conditions.size() != 1 || expression.conditions[0].pattern != nullptr)
         unsupported(sl, "conditional operator with a pattern");
-    // Expressions retain all values; only a language assignment applies the
-    // actual destination's bounds, including the bounds of nested queues.
-    const auto type = unboundedContainerType(typeOf(*expression.type, sl), sl);
     auto condition = lowerExpr(*expression.conditions[0].expr);
     markCondition(condition, "?:", expression.opLoc);
     condition = emit(Op::Truth, sir::isFourState(condition.type) ? sir::u4(1) : sir::u2(1),
@@ -639,26 +676,92 @@ Val Lowerer::lowerContainerConditional(const ast::ConditionalExpression& express
     if (branchCoverage_) hitConditional(expression, condition);
     const auto first = newBlock(), notOne = newBlock(), second = newBlock(), both = newBlock(),
                done = newBlock();
-    const auto result = blockParam(done, type);
+    std::vector<Val> results;
+    results.reserve(types.size());
+    for (const Type& type : types)
+        results.push_back(blockParam(done, type));
+    const auto leave = [&](const std::vector<Val>& values) {
+        std::vector<Operand> args{Operand::block(done, static_cast<std::uint32_t>(values.size()))};
+        for (const Val& value : values)
+            args.push_back(value.op);
+        terminate(Op::Br, std::move(args), sl);
+    };
+    const auto branch = [&](const ast::Expression& e) {
+        auto values = evaluate(e);
+        for (std::size_t k = 0; k < values.size(); ++k)
+            values[k] = snapshotValue(coerce(values[k], types[k], sl), sl);
+        return values;
+    };
     const auto one = emit(Op::Ceq, sir::u2(1), {condition.op, constant(condition.type, 1).op}, sl);
     terminate(Op::BrIf, {one.op, Operand::block(first), Operand::block(notOne)}, sl);
     setBlock(notOne);
     const auto zero = emit(Op::Ceq, sir::u2(1), {condition.op, constant(condition.type, 0).op}, sl);
     terminate(Op::BrIf, {zero.op, Operand::block(second), Operand::block(both)}, sl);
     setBlock(first);
-    const auto a = snapshotValue(coerce(lowerExpr(expression.left()), type, sl), sl);
-    terminate(Op::Br, {Operand::block(done, 1), a.op}, sl);
+    leave(branch(expression.left()));
     setBlock(second);
-    const auto b = snapshotValue(coerce(lowerExpr(expression.right()), type, sl), sl);
-    terminate(Op::Br, {Operand::block(done, 1), b.op}, sl);
+    leave(branch(expression.right()));
     setBlock(both);
     // Capture the entire left value before evaluating the right expression.
-    const auto left = snapshotValue(coerce(lowerExpr(expression.left()), type, sl), sl);
-    const auto right = snapshotValue(coerce(lowerExpr(expression.right()), type, sl), sl);
-    const auto merged = mergeContainerConditional(left, right, sl);
-    terminate(Op::Br, {Operand::block(done, 1), merged.op}, sl);
+    const auto left = branch(expression.left());
+    const auto right = branch(expression.right());
+    if (types.front().kind == sir::TypeKind::Assoc) {
+        // Associative arrays are not combined by element: equal ones are
+        // kept, and others give an empty one (11.4.11, table 7-1).
+        const auto same = compareContainerValues(left, right, false, sl);
+        const auto equal = emit(Op::Ceq, sir::u2(1), {same.op, constant(same.type, 1).op}, sl);
+        const auto keep = newBlock(), empty = newBlock();
+        terminate(Op::BrIf, {equal.op, Operand::block(keep), Operand::block(empty)}, sl);
+        setBlock(keep);
+        leave(left);
+        setBlock(empty);
+        std::vector<Val> none;
+        none.reserve(types.size());
+        for (const Type& type : types)
+            none.push_back(constant(type, 0));
+        leave(none);
+    } else
+        leave(mergeContainerConditional(left, right, defaults, sl));
     setBlock(done);
-    return result;
+    return results;
+}
+
+Val Lowerer::lowerContainerConditional(const ast::ConditionalExpression& expression,
+                                       slang::SourceLocation sl) {
+    // Expressions retain all values; only a language assignment applies the
+    // actual destination's bounds, including the bounds of nested queues.
+    const auto type = unboundedContainerType(typeOf(*expression.type, sl), sl);
+    return conditionalContainers(
+               expression, {type},
+               [&](const ast::Expression& e) { return std::vector<Val>{lowerExpr(e)}; }, {}, sl)
+        .front();
+}
+
+std::vector<Val> Lowerer::conditionalMembers(const ast::ConditionalExpression& expression,
+                                             const ast::UnpackedStructType& record,
+                                             const std::vector<Type>& rows,
+                                             slang::SourceLocation sl) {
+    // The default of an element includes its members' own (7.2.2).
+    std::vector<Val> defaults;
+    const auto& element = *expression.type->getArrayElementType();
+    if (structContainer(element) == nullptr) {
+        Stores stores;
+        assignConstantAggregate(tempStorage(element, sl), element, element.getDefaultValue(),
+                                stores, sl);
+        for (const auto& [place, value] : stores)
+            defaults.push_back(value);
+    }
+    std::vector<Type> types;
+    types.reserve(rows.size());
+    for (const Type& row : rows)
+        types.push_back(unboundedContainerType(row, sl));
+    auto values = conditionalContainers(
+        expression, types,
+        [&](const ast::Expression& e) { return memberContainers(e, record, types, sl); }, defaults,
+        sl);
+    for (std::size_t k = 0; k < rows.size(); ++k)
+        values[k] = coerce(values[k], rows[k], sl);
+    return values;
 }
 
 Val Lowerer::lowerContainerValue(const ast::Expression& e) {

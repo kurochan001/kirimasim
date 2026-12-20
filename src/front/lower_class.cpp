@@ -106,9 +106,6 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
             if (const auto* record = structContainer(property.getType(), &levels)) {
                 // A container of structures: one member container per leaf
                 // (SIR_SPEC.md 4.2), each a field of its own.
-                if (property.getInitializer() != nullptr)
-                    unsupported(property.location,
-                                "initializer of a container of unpacked structures");
                 std::vector<Leaf> leaves;
                 structLeaves(*record, "", leaves);
                 std::vector<sir::ClassField> fields;
@@ -119,7 +116,7 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
                                       {},
                                       sir::kNone,
                                       property.flags.has(ast::VariableFlags::Const),
-                                      false});
+                                      property.getInitializer() != nullptr});
                 const sir::ClassFieldId first{
                     id, static_cast<std::uint32_t>(design_.classes[id.index()].fields.size())};
                 classFields_.emplace(&property, first);
@@ -603,6 +600,15 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
             continue;
         }
         const auto id = classFields_.at(&field);
+        if (const auto* record = structContainer(field.getType())) {
+            const auto values = memberContainers(
+                *init, *record, containerRows(field.getType(), field.location), field.location);
+            for (std::uint32_t k = 0; k < values.size(); ++k)
+                emitVoid(Op::ObjectInit,
+                         {Operand::classField({id.declaring, id.index + k}), values[k].op},
+                         field.location);
+            continue;
+        }
         if (structure) {
             // A structure's leaves, each initialized as a field of its own:
             // from the property's initializer, or else from its members'
