@@ -1040,6 +1040,9 @@ set_tests_properties(tools/gen_ref_struct_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_ref_struct_container_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_ref_struct_container_matrix.py --check)
 set_tests_properties(tools/gen_ref_struct_container_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_property_select_once_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_property_select_once_matrix.py --check)
+set_tests_properties(tools/gen_property_select_once_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_ref_class_forward_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_ref_class_forward_matrix.py --check)
 set_tests_properties(tools/gen_ref_class_forward_matrix PROPERTIES LABELS Tools)

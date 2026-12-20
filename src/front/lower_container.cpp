@@ -798,8 +798,14 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
     // For a container of structures, the member containers: the first
     // answers, and delete applies to every one (SIR_SPEC.md 4.2).
     const auto type = members != nullptr ? storageType(members->front()) : typeOf(*self.type, sl);
+    // delete changes the array: it is evaluated once, as a reference that
+    // the key is looked up through too.
+    std::optional<Val> changed;
+    if (name == "delete" && members == nullptr) changed = containerReference(self, false, sl);
     const auto selfValue = [&] {
-        return members != nullptr ? loadStorage(members->front(), sl) : lowerExpr(self);
+        return members != nullptr ? loadStorage(members->front(), sl)
+               : changed          ? emit(Op::LoadRef, type, {changed->op}, sl)
+                                  : lowerExpr(self);
     };
     const auto parts = design_.typeEntry(type.detail).keyParts;
     const auto& index = *self.type->getCanonicalType().as<ast::AssociativeArrayType>().indexType;
@@ -833,8 +839,8 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
             else
                 emitVoid(Op::ContainerClear, {Operand::typeRow(row.detail), receiver.op}, sl);
         };
-        if (members == nullptr)
-            erase(type, containerReference(self, false, sl));
+        if (changed)
+            erase(type, *changed);
         else
             for (const Storage& member : *members)
                 erase(storageType(member), receiverOfPlace(storagePlace(member), sl));

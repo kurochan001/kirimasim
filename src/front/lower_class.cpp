@@ -744,6 +744,12 @@ std::optional<Lowerer::Place> Lowerer::classPlace(const ast::Expression& express
         structContainer(property->getType()) != nullptr)
         return {};
     const auto id = classFields_.at(property);
+    const auto& field = design_.classes[id.declaring.index()].fields[id.index];
+    // A select into the container a property holds is an element of that
+    // container, whose receiver is the property (containerReference). The
+    // object is not evaluated here then, as that receiver evaluates it.
+    if (indices.size() > field.dims.size() && sir::isContainer(field.type)) return {};
+    if (indices.size() != field.dims.size()) unsupported(sl, "whole class array property");
     Place place;
     place.home = Place::Home::Object;
     place.kind = Place::Kind::Element;
@@ -755,14 +761,9 @@ std::optional<Lowerer::Place> Lowerer::classPlace(const ast::Expression& express
         const auto* symbol = namedSymbol(*object);
         if (symbol && findFrameVar(*symbol) == sir::FrameVarId{0}) place.frame = sir::FrameVarId{0};
     }
-    const auto& field = design_.classes[id.declaring.index()].fields[id.index];
-    // A select into the container a property holds is an element of that
-    // container, whose receiver is the property (containerReference).
-    if (indices.size() > field.dims.size() && sir::isContainer(field.type)) return {};
-    if (indices.size() != field.dims.size()) unsupported(sl, "whole class array property");
     for (auto it = indices.rbegin(); it != indices.rend(); ++it)
         place.indices.push_back(lowerClassReference(**it).op);
-    place.type = field.type;
+    place.type = design_.classes[id.declaring.index()].fields[id.index].type;
     return place;
 }
 Val Lowerer::lowerClassCast(const ast::CallExpression& call, bool required) {
