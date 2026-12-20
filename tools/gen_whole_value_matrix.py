@@ -428,7 +428,8 @@ class Design:
     def __init__(self, name, title, clauses):
         self.name, self.title, self.clauses = name, title, clauses
         self.package, self.before, self.items, self.lines = [], [], [], []
-        self.expected, self.warnings = [], []
+        self.expected = []
+        self.warnings = None  # If they are judged: those at the marks «», in order.
         self.error = None  # The run-time error of the statement with the mark «».
 
     def add(self, *lines):
@@ -1293,6 +1294,49 @@ def once_files():
             d.add(f'{code.replace("{H}", handle)} line("{label}");')
             d.expected.append(f"{text} {label} {count}")
         yield d
+        # Whole arrays as arguments: an output is copied back through the
+        # handle that is found on return, and an inout at the call too.
+        e = Design(f"once_argument_{place}", f"the handle of a whole array that is an argument, in "
+                   f"{title}", "13.5.1 13.5.2 7.7")
+        e.package, e.before, e.items = d.package, d.before, [
+            *items, "row_t y;",
+            "task automatic later(output row_t z); #1 z = '{5, 6}; endtask"]
+        e.add(*start)
+        for code, label, text, count in (
+                ("give({H}.v);", "output", "", 1), ("take({H}.v);", "input", " 8 9", 1),
+                ("swap({H}.v);", "inout", "", 2), ("take({H}.v);", "input after", " 9 8", 1),
+                ("give({H}.r.d);", "member output", "", 1),
+                ("take({H}.r.d);", "member input", " 8 9", 1),
+                ("later({H}.v);", "task output", "", 1),
+                ("take({H}.v);", "after the task", " 5 6", 1)):
+            e.add(f'{code.replace("{H}", handle)} line("{label}");')
+            e.expected.append(f"{text} {label} {count}")
+        yield e
+
+
+def quiet_files():
+    """What the comparisons report while they run."""
+    d = Design("compare_other_keys", "associative arrays with other keys are compared without a "
+               "read of an entry that is not there", "7.4.6 7.8.6 11.4.5")
+    d.items = ["int m[string], n[string];", "int q[int][$], r[int][$];",
+               "typedef struct { int a; string b; } rec_t;", "rec_t s[int], t[int];"]
+    d.add('m["a"] = 1; n["b"] = 1; q[1] = \'{1}; r[2] = \'{1};',
+          's[1] = \'{1, "x"}; t[2] = \'{1, "x"};')
+    d.say("integers", "%0d %0d", "m == n, m != n", "0 1")
+    d.say("queues", "%0d %0d", "q == r, q != r", "0 1")
+    d.say("structures", "%0d %0d", "s == t, s != t", "0 1")
+    d.warnings = []
+    yield d
+    d = Design("compare_bound_warning", "a typed pattern that drops elements beyond the bound of "
+               "its queues is reported at the assignment, and as an operand at itself", "10.9 7.10.5 11.4.5")
+    d.package = ["typedef int short_t[$:1];", "typedef short_t pair_t[2];"]
+    d.items = ["int q[$] = '{1, 2, 3};", "int one[$] = '{1};", "pair_t v;"]
+    d.add("«»v = pair_t'{one, q};")
+    d.say("assigned", "%0d %0d", "v[0].size(), v[1].size()", "1 2")
+    d.say("compared", "%0d", "v == «»pair_t'{one, q}", "1")
+    d.say("compared on the left", "%0d", "«»pair_t'{one, q} == v", "1")
+    d.warnings = ["queue operation exceeds its declared bound"] * 3
+    yield d
 
 
 def instance_files():
@@ -1358,6 +1402,7 @@ def generated():
     yield from memory_enum_files()
     yield from wake_files()
     yield from once_files()
+    yield from quiet_files()
     yield from instance_files()
 
 
@@ -1380,7 +1425,16 @@ def files():
         extra = [f":expected_stdout: @{name}.expected"]
         if d.error is not None:
             extra += [":expected_exit: 2", f":expected_stderr: @{name}.stderr"]
+        if d.warnings is not None:
+            extra.append(f":expected_stderr: @{name}.stderr")
         text = header(d.name, d.title, d.clauses, extra, four) + body
+        if d.warnings is not None:
+            places = [(n, line.index("«»") + 1)
+                      for n, line in enumerate(text, 1) if "«»" in line]
+            out[f"{name}.stderr"] = "".join(
+                f"{name}.sv:{n}:{column}: warning: {warning}\n"
+                for (n, column), warning in zip(places, d.warnings, strict=True))
+            text = [line.replace("«»", "") for line in text]
         if d.error is not None:
             line = next(n for n, line in enumerate(text, 1) if "«»" in line)
             text[line - 1] = text[line - 1].replace("«»", "")

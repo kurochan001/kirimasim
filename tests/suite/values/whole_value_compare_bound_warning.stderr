@@ -1,0 +1,3 @@
+whole_value_compare_bound_warning.sv:27:5: warning: queue operation exceeds its declared bound
+whole_value_compare_bound_warning.sv:29:35: warning: queue operation exceeds its declared bound
+whole_value_compare_bound_warning.sv:30:42: warning: queue operation exceeds its declared bound

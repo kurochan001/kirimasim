@@ -1,0 +1,8 @@
+ output 1
+ 8 9 input 1
+ inout 2
+ 9 8 input after 1
+ member output 1
+ 8 9 member input 1
+ task output 1
+ 5 6 after the task 1
