@@ -295,9 +295,8 @@ Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& 
     std::vector<sir::ArrayDim> dims = leaf.dims;
     const auto& element = arrayElement(*leaf.type, dims);
     const auto row = packedRow(*leaf.type, sl);
-    if (!dims.empty() && (!row || !leaf.dims.empty() || leaf.initialized))
-        unsupported(sl,
-                    "container of unpacked structures with array members of this type or default");
+    if (!dims.empty() && (!row || !leaf.dims.empty()))
+        unsupported(sl, "container of unpacked structures with array members of this type");
     Type t = row ? row->value : typeOf(element, sl);
     // The outer container holds a row as a single member value. For
     // associative keys the declared bounds are consumed by the front's
@@ -328,7 +327,24 @@ sir::ConstId Lowerer::memberElementDefault(const Leaf& leaf, Type member,
     if (leaf.value == nullptr)
         unsupported(sl, "container of unpacked structures with a member default that is not a "
                         "constant");
-    const slang::ConstantValue& value = *leaf.value;
+    // A fixed member occupies one integral cell (SIR_SPEC.md 4.2, 4.3).
+    // The first declared element occupies the high end, as in packRow.
+    std::optional<slang::ConstantValue> packed;
+    if (const auto row = packedRow(*leaf.type, sl)) {
+        const auto width = row->row.leaf.width;
+        if (!leaf.value->isUnpacked() || member.width > slang::SVInt::MAX_BITS ||
+            leaf.value->size() != member.width / width)
+            unsupported(sl, "a fixed array member default of this size or type");
+        std::vector<slang::SVInt> elements;
+        elements.reserve(leaf.value->size());
+        for (const auto& element : leaf.value->elements()) {
+            if (!element.isInteger() || element.integer().getBitWidth() != width)
+                unsupported(sl, "a fixed array member default of this element type");
+            elements.push_back(element.integer());
+        }
+        packed.emplace(slang::SVInt::concat(elements));
+    }
+    const slang::ConstantValue& value = packed ? *packed : *leaf.value;
     if (sir::isContainer(member))
         unsupported(sl, "container of unpacked structures with a default of a container member");
     if (member.kind == sir::TypeKind::String) {

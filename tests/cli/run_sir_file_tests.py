@@ -131,6 +131,42 @@ endmodule
                 raise ValueError(f"property NBA {control}: {tier} replay differs")
 
 
+def check_row_defaults(run, work: Path) -> None:
+    """SIR_SPEC 4.3. A field's row default survives a resize and a saved design."""
+    source = work / "row.sv"
+    saved = work / "row.sir"
+    source.write_text("""module top;
+  typedef struct {int row[4:5] = '{3,4};} inner_t;
+  typedef struct {inner_t inner = '{'{8,9}}; logic [7:0] a[2] = '{8'hxz,8'h55};} outer_t;
+  class holder;
+    outer_t d[];
+  endclass
+  task automatic grow(ref outer_t d[]);
+    d = new[1];
+    d[0].inner.row[4] = 7;
+    #1;
+    d = new[2](d);
+  endtask
+  initial begin
+    holder h;
+    h = new;
+    grow(h.d);
+    $display("%0d %0d %0d %h %h", h.d[0].inner.row[4], h.d[1].inner.row[4],
+             h.d[1].inner.row[5], h.d[1].a[0], h.d[1].a[1]);
+  end
+endmodule
+""")
+    expected = "7 8 9 xz 55\n"
+    gc = "--collect=every-safe-point"
+    if run(source.name, gc).stdout != expected:
+        raise ValueError("a class field lost its declared row default")
+    saved.write_text(run("--dump-sir=1", source.name).stdout)
+    source.unlink()
+    for tier in ("vm", "native"):
+        if run("--load-sir=" + saved.name, "--tier=" + tier, gc).stdout != expected:
+            raise ValueError(f"{tier} replay lost a declared row default")
+
+
 def check(exe: str, work: Path) -> None:
     def run(*args: str, code: int = 0, diagnostic: str = ""):
         proc = bounded_run.run([exe, *args], cwd=work, timeout=30)
@@ -196,6 +232,7 @@ endmodule
     run(load, code=2, diagnostic="cannot open SIR file")
     check_bindings(run, work)
     check_property_updates(run, work)
+    check_row_defaults(run, work)
 
 
 def main() -> int:

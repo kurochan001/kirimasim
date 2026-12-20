@@ -273,6 +273,64 @@ endtask
 """))
 
 
+def row_default_cases():
+    """7.2.2, 7.4.5, 7.5.1 and 7.8.7. A missing row and a missing leaf differ."""
+    record = """
+typedef logic [64:0] word_t;
+typedef struct {
+  int tag = 11;
+  word_t v[2:0] = '{65'h10000000000000001,65'hz2,65'h3};
+  int a[-1:1] = '{10,20,30};
+} rec;
+function automatic word_t read(const ref word_t y);
+  return y;
+endfunction
+"""
+    yield Case('member_default_missing', module(record + """
+rec d[], q[$];
+int absent, j;
+""", """
+  absent = 6;
+  j = 1;
+  d = new[1];
+  d[0].v[1] = 12;
+  d = new[3](d);
+  if (d[0].v[1] !== 12 || d[1].v[1] !== 65'hz2 || d[2].a[-1] != 10 ||
+      d[1].v[2] !== 65'h10000000000000001 || d[1].tag != 11)
+    $fatal(1, "resize and padding");
+  if (q[absent].v[2] !== 65'h10000000000000001 || d[absent].v[j] !== 65'hz2 ||
+      read(q[absent].v[2]) !== 65'h10000000000000001 || read(d[absent].v[j]) !== 65'hz2)
+    $fatal(1, "missing row");
+  if (d[0].v[absent] !== 'x || read(d[0].v[absent]) !== 'x || q.size() != 0)
+    $fatal(1, "invalid leaf");
+"""))
+    for kind, keytype, key in (('string', 'string', '"k"'), ('integer', 'int', '12')):
+        yield Case('member_default_' + kind, module(record + f"""
+rec h[{keytype}];
+""", f"""
+  h[{key}].a[0] = 7;
+  if (h.num() != 1 || h[{key}].tag != 11 || h[{key}].a[0] != 7 ||
+      h[{key}].a[-1] != 10 || h[{key}].a[1] != 30 || read(h[{key}].v[1]) !== 65'hz2)
+    $fatal(1, "sibling");
+  h.delete({key});
+  h[{key}].v[0]++;
+  if (h[{key}].v[0] !== 4 || h[{key}].v[2] !== 65'h10000000000000001 ||
+      h[{key}].a[0] != 20) $fatal(1, "recreated entry");
+"""))
+    yield Case('member_default_enclosing', module("""
+typedef struct {int row[4:5] = '{3,4};} inner_t;
+typedef struct {inner_t inner = '{'{8,9}}; bit [2:0] zero[2] = '{0,0};} outer_t;
+task automatic grow(ref outer_t d[]);
+  d = new[2];
+endtask
+""", """
+  automatic outer_t d[];
+  grow(d);
+  if (d[1].inner.row[4] != 8 || d[1].inner.row[5] != 9 || d[0].zero[0] != 0)
+    $fatal(1, "enclosing default");
+"""))
+
+
 def cases():
     result = []
     for nested in (False, True):
@@ -453,6 +511,7 @@ endtask
     result.extend(ordering_cases())
     result.extend(container_cases())
     result.extend(element_reference_cases())
+    result.extend(row_default_cases())
     return result
 
 

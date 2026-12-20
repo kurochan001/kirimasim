@@ -4486,18 +4486,9 @@ private:
     /// frames additionally carry the row generation in bits 33..59 of b.
     /// Cell refs use bit 63 of b, the cell token in a and layout + 1 in
     /// b's bits 1..32; bit 0 records whether its origin is local.
-    /// A zero cell from an invalid queue selection keeps bit 60, so only
-    /// writes through it warn; reading or forwarding the ref stays silent.
     /// A ref to word `at` of activation `vars`; nothing when the word's
     /// place does not fit the low half, which it would overrun into the
     /// activation's number.
-    static constexpr std::uint64_t invalidQueueRefFlag = std::uint64_t{1} << 60;
-    // A live cell never carries an invalid-queue warning. For a live
-    // cell bit 60 means that the offset counts bits in a fixed row.
-    static constexpr std::uint64_t rowElementRefFlag = std::uint64_t{1} << 60;
-    static bool isRowElementRef(W4 r) {
-        return isHeapRef(r) && r.a != 0 && (r.b & rowElementRefFlag) != 0;
-    }
     static constexpr std::uint64_t scopedRefFlag = std::uint64_t{1} << 61;
     static constexpr std::uint64_t readonlyRefFlag = std::uint64_t{1} << 62;
     static bool isScopedRef(W4 r) { return !isHeapRef(r) && (r.b & scopedRefFlag) != 0; }
@@ -4533,12 +4524,21 @@ private:
     }
     static W4 slotRef(sir::SlotId s, std::uint32_t e) { return {s.index(), std::uint64_t{e} << 1}; }
     static bool isHeapRef(W4 r) { return (r.b >> 63) != 0; }
-    // Bit 61 is free in heap references. Preserve the origin even when a
-    // bad fixed index selected no cell. Container elements still reject NBAs.
+    // Heap reference kinds in bits 60..61. A missing queue cell still
+    // warns only on a write. Its default can be a row, so its offset,
+    // like that of a row element, counts bits (zero for a whole cell).
+    static constexpr std::uint64_t rowElementRefFlag = std::uint64_t{1} << 60;
     static constexpr std::uint64_t propertyRefFlag = std::uint64_t{1} << 61;
-    static bool isPropertyRef(W4 r) { return isHeapRef(r) && (r.b & propertyRefFlag) != 0; }
+    static constexpr std::uint64_t heapRefKind = rowElementRefFlag | propertyRefFlag;
+    static constexpr std::uint64_t invalidQueueRefFlag = heapRefKind;
+    static bool isPropertyRef(W4 r) {
+        return isHeapRef(r) && (r.b & heapRefKind) == propertyRefFlag;
+    }
+    static bool isRowElementRef(W4 r) {
+        return isHeapRef(r) && (r.b & heapRefKind) == rowElementRefFlag;
+    }
     static bool invalidQueueRef(W4 r) {
-        return isHeapRef(r) && r.a == 0 && (r.b & invalidQueueRefFlag) != 0;
+        return isHeapRef(r) && r.a == 0 && (r.b & heapRefKind) == invalidQueueRefFlag;
     }
     static bool isFrameRef(W4 r) { return !isHeapRef(r) && (r.b & 1U) != 0; }
     detail::FrameValue
@@ -5332,9 +5332,11 @@ private:
     // bits. The offset includes the words of any associative key.
     bool selectCellElement(Frame& f, const sir::Instr& in, W4& r, const sir::FrameVar& fv,
                            std::optional<std::uint32_t> element) {
-        if (r.a == 0) return true;
         if (!element) {
+            // An invalid inner index has the leaf type's own default.
+            // There is no selected element of the declared row default.
             r.a = 0;
+            r.b &= ~(std::uint64_t{UINT32_MAX} << 1);
             return true;
         }
         const auto count = sir::elementCount(fv);
@@ -5748,6 +5750,10 @@ private:
                 return true;
             }
             const auto layout = refLayout(ref);
+            if (ref.a == 0 && layout == kernel::kNone) {
+                fillDefault(&temp(in.result), in.type);
+                return true;
+            }
             std::vector<W4> data(heap_.words(layout));
             // A null reference (an invalid index, an X key or a missing parent) names no cell,
             // and a load through it reads its layout's initial words: the element default
@@ -5774,7 +5780,7 @@ private:
             }
             // Re-read the live cell at every access. A row element
             // aliases a bit range, starting after any associative key.
-            const bool row = isRowElementRef(ref);
+            const bool row = isRowElementRef(ref) || (invalidQueueRef(ref) && off != 0);
             const auto bit = row ? static_cast<unsigned>(off % 64) : 0U;
             if (row) {
                 if (!sir::isIntegral(target) || target.width > UINT32_MAX - bit ||
