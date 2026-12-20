@@ -116,9 +116,7 @@ bool Lowerer::regroupsBits(const ast::Expression& e) {
     const auto& conversion = e.as<ast::ConversionExpression>();
     // slang has no kind of its own for a string that is cast to an array of
     // bytes.
-    if (conversion.conversionKind == ast::ConversionKind::Explicit && e.type->isByteArray() &&
-        conversion.operand().isImplicitString())
-        return true;
+    if (e.type->isByteArray() && conversion.operand().isImplicitString()) return true;
     if (conversion.conversionKind != ast::ConversionKind::BitstreamCast) return false;
     if (conversion.operand().kind != ast::ExpressionKind::Streaming)
         return !(conversion.operand().type->isIntegral() && e.type->isIntegral());
@@ -718,8 +716,19 @@ Lowerer::BitSource Lowerer::bitsOf(const ast::Expression& e, const ast::Type& ta
         return unitsIn(streamBits(stream, sl), 1, sl);
     }
     if (e.type->isIntegral() && target.isFixedSize() && e.isImplicitString() &&
-        target.getBitstreamWidth() != e.type->getBitWidth())
-        unsupported(sl, "string literal for an array of bytes of another size");
+        target.isByteArray()) {
+        // Left-justified, cut off or filled with zero bytes (5.9).
+        const auto width = static_cast<std::uint32_t>(target.getBitstreamWidth());
+        const auto text = lowerExpr(e);
+        if (text.type.width > width)
+            return {.value =
+                        emit(Op::Partsel, integral(sir::isFourState(text.type), false, width),
+                             {text.op, constant(sir::u2(32), text.type.width - width).op}, sl)};
+        if (text.type.width < width)
+            return {.value = emit(Op::Concat, integral(sir::isFourState(text.type), false, width),
+                                  {text.op, constant(sir::u2(width - text.type.width), 0).op}, sl)};
+        return {.value = text};
+    }
     UnitWidth unit;
     unit.add(*e.type);
     unit.add(target);
@@ -792,6 +801,68 @@ bool Lowerer::castToPlaces(const Storage& dst, const ast::Expression& e, Stores&
         out.emplace_back(std::move(place), coerce(reader.take(type.width), type, sl));
     }
     return true;
+}
+
+Val Lowerer::bytesAsText(const ast::Expression& e, slang::SourceLocation sl) {
+    // The characters from the left bound (21.2.1.7, 21.3.3, 21.3.4.3); a
+    // string holds no zero bytes (6.16).
+    const auto source = bitsOf(e, *e.type, sl);
+    return source.known() ? coerce(source.value, kString, sl) : textOfBytes(source.value, sl);
+}
+
+Val Lowerer::textOfBytes(const Val& bytes, slang::SourceLocation sl) {
+    const auto result = newFrameVar(kString);
+    emitVoid(Op::Fstore, {Operand::frame(result), stringConstant("").op}, sl);
+    const auto unit = design_.typeEntry(bytes.type.detail).value;
+    countUp(
+        constant(kSize, 0), emit(Op::ContainerSize, kSize, {bytes.op}, sl),
+        [&](const Val& k) {
+            const auto byte = emit(Op::ContainerRead, unit, {bytes.op, k.op}, sl);
+            const auto old = emit(Op::Fload, kString, {Operand::frame(result)}, sl);
+            const auto added = emit(Op::Itos, kString, {coerce(byte, sir::u2(kByte), sl).op}, sl);
+            emitVoid(Op::Fstore,
+                     {Operand::frame(result), emit(Op::Concat, kString, {old.op, added.op}, sl).op},
+                     sl);
+        },
+        sl);
+    return emit(Op::Fload, kString, {Operand::frame(result)}, sl);
+}
+
+void Lowerer::storeText(const ast::Expression& target, const Val& text, slang::SourceLocation sl) {
+    // By the rule of a string literal (5.9): from the left bound, cut off or
+    // filled with zero bytes, which is what a character past the end is.
+    if (!target.type->isFixedSize()) {
+        // An array of a dynamic size takes that of the text.
+        const auto bytes = queueOf(typeOf(*target.type->getArrayElementType(), sl), sl);
+        const auto storage = newFrameVar(bytes);
+        emitVoid(Op::Fstore, {Operand::frame(storage), constant(bytes, 0).op}, sl);
+        const auto receiver =
+            emit(Op::RefMake, sir::refType(bytes.detail), {Operand::frame(storage)}, sl);
+        const auto unit = design_.typeEntry(bytes.detail).value;
+        countUp(
+            constant(kSize, 0),
+            coerce(emit(Op::Builtin, sir::s2(32), {Operand::str("len"), text.op}, sl), kSize, sl),
+            [&](const Val& k) {
+                const auto byte =
+                    emit(Op::StrGet, sir::u2(kByte), {text.op, coerce(k, sir::s2(32), sl).op}, sl);
+                emitVoid(Op::QueuePushBack,
+                         {Operand::typeRow(bytes.detail), receiver.op, coerce(byte, unit, sl).op},
+                         sl);
+            },
+            sl);
+        const auto value = emit(Op::Fload, bytes, {Operand::frame(storage)}, sl);
+        const Place place = placeOf(target, sl);
+        return storePlace(place, coerce(value, place.type, sl), false, sl);
+    }
+    std::vector<Place> places;
+    targetPlaces(target, places, sl);
+    std::uint64_t k = 0;
+    for (const Place& place : places)
+        storePlace(
+            place,
+            coerce(emit(Op::StrGet, sir::u2(kByte), {text.op, constant(sir::s2(32), k++).op}, sl),
+                   place.type, sl),
+            false, sl);
 }
 
 Val Lowerer::castValue(const ast::Expression& e) {

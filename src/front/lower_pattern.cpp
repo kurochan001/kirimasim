@@ -118,6 +118,14 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
     return id;
 }
 
+sir::PatternId Lowerer::textLayout() {
+    sir::PatternLayout row;
+    row.kind = sir::PatternLayout::Kind::String;
+    row.value = {sir::TypeKind::String, 0};
+    design_.patterns.push_back(std::move(row));
+    return sir::PatternId{static_cast<std::uint32_t>(design_.patterns.size() - 1)};
+}
+
 Lowerer::PatternArgument Lowerer::capturePatternArgument(const ast::Expression& expression,
                                                          bool strength) {
     const auto sl = expression.sourceRange.start();
@@ -151,15 +159,25 @@ Lowerer::PatternArgument Lowerer::capturePatternArgument(const ast::Expression& 
             // %p. Keep their original packed value for other conversions
             // and monitor comparisons; perform the existing SV string cast.
             value = coerce(value, sir::Type{sir::TypeKind::String, 0}, sl);
-            sir::PatternLayout row;
-            row.kind = sir::PatternLayout::Kind::String;
-            row.value = value.type;
-            argument.layout = sir::PatternId{static_cast<std::uint32_t>(design_.patterns.size())};
-            design_.patterns.push_back(std::move(row));
+            argument.layout = textLayout();
         } else {
             argument.layout = patternLayout(*expression.type, sl);
         }
         argument.values.push_back(value);
+    }
+    // A format known only at run time may show it as text (21.2.1.7).
+    if (strength && expression.type->isByteArray()) {
+        if (sir::isContainer(argument.values.front().type))
+            argument.scalar = textOfBytes(argument.values.front(), sl);
+        else {
+            std::vector<sir::Operand> bytes;
+            bytes.reserve(argument.values.size());
+            for (const Val& value : argument.values)
+                bytes.push_back(value.op);
+            const auto width = static_cast<std::uint32_t>(8 * bytes.size());
+            argument.scalar = coerce(emit(sir::Op::Concat, sir::u2(width), std::move(bytes), sl),
+                                     sir::Type{sir::TypeKind::String, 0}, sl);
+        }
     }
     return argument;
 }

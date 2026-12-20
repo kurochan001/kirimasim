@@ -1208,6 +1208,8 @@ public:
         std::optional<Val> strength;
     };
     sir::PatternId patternLayout(const ast::Type& type, slang::SourceLocation sl);
+    /// The layout of a value that is text.
+    sir::PatternId textLayout();
     PatternArgument capturePatternArgument(const ast::Expression& expression,
                                            bool strength = false);
     Val formatPatternArgument(const PatternArgument& argument, bool positional,
@@ -1718,6 +1720,11 @@ public:
     static bool isRow(const ast::Expression& e);
     void rowValues(const ast::Expression& e, std::vector<Val>& out, slang::SourceLocation sl);
     void rowPlaces(const ast::Expression& e, std::vector<Place>& out, slang::SourceLocation sl);
+    /// The characters of an array of bytes, also of one that is already a
+    /// value, and text put into such an array (SYSTEM_TASKS.md 3.13).
+    Val bytesAsText(const ast::Expression& e, slang::SourceLocation sl);
+    Val textOfBytes(const Val& bytes, slang::SourceLocation sl);
+    void storeText(const ast::Expression& target, const Val& text, slang::SourceLocation sl);
     /// One element of a container from an expression of the element's type.
     Val elementValue(const ast::Expression& e, const ast::Type& element, sir::Type value,
                      slang::SourceLocation sl);

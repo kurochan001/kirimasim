@@ -116,6 +116,7 @@ Val Lowerer::lowerScanCall(const ast::CallExpression& call, Type rt, slang::Sour
             std::erase(text, '\0');
         }
         Val in = ie.kind == ast::ExpressionKind::StringLiteral ? stringConstant(text)
+                 : args[0]->type->isByteArray()                ? bytesAsText(*args[0], sl)
                                                                : lowerExpr(*args[0]);
         if (!isString(in.type) && !sir::isIntegral(in.type))
             unsupported(sl, name + " of an input of this type");
@@ -125,7 +126,8 @@ Val Lowerer::lowerScanCall(const ast::CallExpression& call, Type rt, slang::Sour
         observeRuntimeConstant(*args[fmtArg]);
         ops.push_back(Operand::str(*fmt));
     } else {
-        const Val format = lowerExpr(*args[fmtArg]);
+        const Val format = args[fmtArg]->type->isByteArray() ? bytesAsText(*args[fmtArg], sl)
+                                                             : lowerExpr(*args[fmtArg]);
         if (!isString(format.type) && !sir::isIntegral(format.type))
             unsupported(sl, name + " of a format of this type");
         ops.push_back(format.op);
@@ -140,11 +142,12 @@ Val Lowerer::lowerScanCall(const ast::CallExpression& call, Type rt, slang::Sour
         if (fmt) {
             const char c = convs[i];
             const bool ok = c == 'f'   ? tt.isFloating()
-                            : c == 's' ? tt.isString() || tt.isIntegral()
+                            : c == 's' ? tt.isString() || tt.isIntegral() || tt.isByteArray()
                                        : tt.isIntegral();
             if (!ok) unsupported(sl, std::string("%") + c + " into a target of this type");
         }
-        const sir::FrameVarId f = newFrameVar(typeOf(tt, sl));
+        const sir::FrameVarId f =
+            newFrameVar(tt.isByteArray() ? Type{sir::TypeKind::String, 0} : typeOf(tt, sl));
         ops.push_back(Operand::frame(f));
         outs.emplace_back(t, f);
     }
@@ -159,7 +162,10 @@ Val Lowerer::lowerScanCall(const ast::CallExpression& call, Type rt, slang::Sour
         setBlock(store);
         const Val v =
             emit(Op::Fload, frameVar(outs[i].second).type, {Operand::frame(outs[i].second)}, sl);
-        lowerStore(*outs[i].first, v, false, sl);
+        if (outs[i].first->type->isByteArray())
+            storeText(*outs[i].first, v, sl);
+        else
+            lowerStore(*outs[i].first, v, false, sl);
         terminate(Op::Br, {Operand::block(next)}, sl);
         setBlock(next);
     }

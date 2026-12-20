@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `==`, `!=`, `===`, `!==` and `?:` on associative arrays, and on queues and dynamic arrays whose elements are structures or containers (7.4.6, 11.4.11). Two associative arrays are equal when their keys and elements are equal. They were refused.
 - Initial values of queues and dynamic arrays of unpacked structures, as variables and as class properties, and parameters that are unpacked structures, or arrays of them, at an index known only at run time (6.20, 7.2.2). They were refused.
 - Fixed-size arrays as elements of queues, and such elements of queues and dynamic arrays as whole values: they can be read, assigned, compared, passed by value, pushed, popped and printed with `%p` (7.4.3, 7.10). This covers elements with one dimension of an integral type.
+- Unpacked arrays of `byte` as text: with `%s`, as a format, as the input of `$sscanf` and as the target of `$swrite`, `$sformat`, `$sscanf` and `$fscanf`. A string literal can be assigned or cast to such an array of another size: it is left-justified, characters that do not fit are dropped, and the rest becomes zero (5.9, 21.2.1.7, 21.3.3, 21.3.4.3). They were refused.
 
 ### Changed
 

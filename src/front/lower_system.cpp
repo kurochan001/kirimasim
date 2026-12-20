@@ -260,7 +260,8 @@ void Lowerer::lowerFormatArgs(std::span<const ast::Expression* const> args,
             if (cv && cv->isString()) text = cv->str();
             if (cv && cv->isInteger()) text = stringBytes(cv->integer());
             if (!text) {
-                const Val format = lowerExpr(*arg);
+                const Val format =
+                    arg->type->isByteArray() ? bytesAsText(*arg, sl) : lowerExpr(*arg);
                 if (!isString(format.type) && !sir::isIntegral(format.type))
                     unsupported(arg->sourceRange.start(), "format of this type");
                 ops[0] = Operand::str("$sformatf.runtime.strength");
@@ -289,8 +290,11 @@ void Lowerer::lowerFormatArgs(std::span<const ast::Expression* const> args,
                     // The quartet describes the unconverted value. Its
                     // pre-rendered strings may use a string presentation
                     // for a literal-derived integral expression.
-                    ops.push_back(
-                        Operand::pattern(patternLayout(*value->type, value->sourceRange.start())));
+                    // An array of bytes goes as its text, for %s (21.2.1.7).
+                    ops.push_back(Operand::pattern(
+                        value->type->isByteArray()
+                            ? textLayout()
+                            : patternLayout(*value->type, value->sourceRange.start())));
                     ops.push_back(argument.scalar ? argument.scalar->op : Operand::str(""));
                     ops.push_back(named.op);
                     ops.push_back(positional.op);
@@ -367,7 +371,10 @@ void Lowerer::lowerFormatArgs(std::span<const ast::Expression* const> args,
                 continue;
             }
         }
-        Val v = lowerExpr(*arg);
+        // An array of bytes is text with %s or with no specifier (21.2.1.1,
+        // 21.2.1.7).
+        Val v = arg->type->isByteArray() && (conv == 's' || !explicitSpec) ? bytesAsText(*arg, sl)
+                                                                           : lowerExpr(*arg);
         observe(*arg, std::span(&v, 1));
         const bool realFormat = conv == 'e' || conv == 'f' || conv == 'g';
         if (isReal(v.type)) {
@@ -672,8 +679,10 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
             dest = &dest->as<ast::AssignmentExpression>().left();
         // Format into the destination's type: integral destinations retain
         // raw zero bytes, while SV strings cannot contain them (6.16).
-        const Type target = typeOf(*dest->type, sl);
+        const bool bytes = dest->type->isByteArray();
+        const Type target = bytes ? Type{sir::TypeKind::String, 0} : typeOf(*dest->type, sl);
         const Val v = emit(Op::Syscall, target, std::move(ops), sl);
+        if (bytes) return storeText(*dest, v, sl);
         lowerStore(*dest, v, false, sl);
         return;
     }
