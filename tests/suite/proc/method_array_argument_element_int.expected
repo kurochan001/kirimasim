@@ -1,0 +1,15 @@
+up copy: '{7, -8}
+up swap a: '{7, -8}
+up swap b: '{-8, 7}
+down copy: '{7, -8, 7}
+down swap a: '{7, -8, 7}
+down swap b: '{-8, 7, -8}
+offset copy: '{7, -8, 7}
+offset swap a: '{7, -8, 7}
+offset swap b: '{-8, 7, -8}
+two copy: '{'{7, -8}, '{7, -8}}
+two swap a: '{'{7, -8}, '{7, -8}}
+two swap b: '{'{-8, 7}, '{-8, 7}}
+three copy: '{'{'{7, -8, 7}}, '{'{-8, 7, -8}}}
+three swap a: '{'{'{7, -8, 7}}, '{'{-8, 7, -8}}}
+three swap b: '{'{'{-8, 7, -8}}, '{'{7, -8, 7}}}

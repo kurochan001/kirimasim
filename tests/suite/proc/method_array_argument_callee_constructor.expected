@@ -1,0 +1,11 @@
+static box sum: 6
+static box output: '{2, 4, 6}
+static kid sum: 106
+static kid output: '{2, 4, 6}
+static def sum: 6
+automatic box sum: 15
+automatic box output: '{8, 10, 12}
+automatic kid sum: 115
+automatic kid output: '{8, 10, 12}
+automatic def sum: 15
+default sum: 24

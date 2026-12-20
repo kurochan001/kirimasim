@@ -1,0 +1,15 @@
+up copy: '{"one", "two"}
+up swap a: '{"one", "two"}
+up swap b: '{"two", "one"}
+down copy: '{"one", "two", "one"}
+down swap a: '{"one", "two", "one"}
+down swap b: '{"two", "one", "two"}
+offset copy: '{"one", "two", "one"}
+offset swap a: '{"one", "two", "one"}
+offset swap b: '{"two", "one", "two"}
+two copy: '{'{"one", "two"}, '{"one", "two"}}
+two swap a: '{'{"one", "two"}, '{"one", "two"}}
+two swap b: '{'{"two", "one"}, '{"two", "one"}}
+three copy: '{'{'{"one", "two", "one"}}, '{'{"two", "one", "two"}}}
+three swap a: '{'{'{"one", "two", "one"}}, '{'{"two", "one", "two"}}}
+three swap b: '{'{'{"two", "one", "two"}}, '{'{"one", "two", "one"}}}

@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A cast to a bounded queue, and an assignment pattern with such a type, drops the elements beyond the bound wherever its value is used, also when the bounded queue is inside another array (6.24.1, 7.10.5). The elements were kept, and printing such a value with `%p` ended with an internal error ([#302](https://github.com/kurochan001/kirimasim/issues/302)).
 - An element of an associative array can be a bounded queue and be assigned as a whole, and associative arrays whose elements are queues with different bounds can be assigned to each other, passed, returned and taken by `ref` (6.22.2, 7.9.9). The run ended with an internal error ([#304](https://github.com/kurochan001/kirimasim/issues/304)).
 - In a constant expression or constant function, a queue has the bound of its own type: a cast, an argument, a returned value and an assignment drop the elements beyond it, and an unbounded variable no longer takes over the bound of its source (7.10.5). A cast of a cast, as `u_t'(b_t'(q))`, keeps the bound of the inner type (6.24.1). In both cases the result was wrong ([#305](https://github.com/kurochan001/kirimasim/issues/305)).
+- A fixed-size array in a static variable can be an argument of a class method or a constructor, as an input, output or inout (8.6, 13.5). The run ended with an internal error ([#307](https://github.com/kurochan001/kirimasim/issues/307)).
 
 ## [0.7.0] - 2026-12-19
 

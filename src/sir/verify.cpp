@@ -2518,8 +2518,10 @@ private:
         if (isObjectOp(in.op)) {
             std::vector<Type> types;
             types.reserve(ops.size());
+            // An array argument has the type of its elements, in a slot as in a
+            // frame variable; checkArgs compares how many there are.
             for (std::size_t i = 0; i < ops.size(); ++i)
-                types.push_back(ty(i));
+                types.push_back(argElements(body, ops[i]) != 0 ? elemType(body, ops[i]) : ty(i));
             for (const auto& e : verifyObjectInstruction(d_, classes_, body.subroutine, in, types))
                 bad(e.message);
             if (in.op == Op::ObjectNew && isClass(rt) && rt.object.index() < d_.classes.size()) {

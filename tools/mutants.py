@@ -4165,6 +4165,10 @@ MUTANTS = [
      "src/front/lower_assign.cpp",
      "    if (isPattern(*r) && !appliesBounds(*r)) {\n        const", "    if (isPattern(*r)) {\n"
      "        const"),
+    # Arrays as arguments of methods (tools/gen_method_array_argument_matrix.py).
+    ("method array argument: an array in a slot has no element type", "src/sir/verify.cpp",
+     "types.push_back(argElements(body, ops[i]) != 0 ? elemType(body, ops[i]) : ty(i));",
+     "types.push_back(ty(i));"),
     # Associative arrays of bounded queues (tools/gen_associative_bounded_matrix.py).
     ("associative bounded: arrays with other indices are equivalent", "src/sir/types.cpp",
      "x.keyParts != y.keyParts || ", ""),

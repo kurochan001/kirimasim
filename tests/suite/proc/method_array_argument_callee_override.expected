@@ -1,0 +1,12 @@
+static input: '{1, 2, 3}
+static seen: 1 3
+static output: '{121, 122, 123}
+static inout: '{111, 112, 113}
+static both: '{124, 125, 126}
+static ref: '{134, 135, 136}
+automatic input: '{1, 2, 3}
+automatic seen: 1 3
+automatic output: '{121, 122, 123}
+automatic inout: '{111, 112, 113}
+automatic both: '{124, 125, 126}
+automatic ref: '{134, 135, 136}
