@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An output port that is an array can be connected to a slice of an array (23.3.3).
 - Casts between all bit-stream types (6.24.3). Structures, arrays, queues, dynamic arrays and strings can be cast to each other and to and from packed values, and associative arrays can be cast to them. The bits are grouped anew. If the size does not fit at run time, the run reports an error and ends. Most of these casts were refused, and some gave a wrong value or an internal error ([#301](https://github.com/kurochan001/kirimasim/issues/301)).
 - `$bits` of queues, dynamic and associative arrays, strings, and structures and arrays with such parts (20.6.2). It gives the number of bits at that moment. It was refused.
+- Associative arrays, and structures and arrays with dynamically sized parts, as operands of `{>>{}}` and `{<<{}}` (11.4.14.1), and casts of such a stream to an unpacked structure or array. They were refused.
 
 ### Changed
 

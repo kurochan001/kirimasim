@@ -189,30 +189,6 @@ void Lowerer::unpackParts(const ast::StreamingConcatenationExpression& s, const 
     }
 }
 
-Val Lowerer::bitstreamOf(const ast::Expression& e, slang::SourceLocation sl) {
-    // An integral value as its bits; an unpacked array or structure as the
-    // concatenation of its single values in order (11.4.14.1,
-    // VALUE_SEMANTICS.md 8).
-    std::vector<Val> vals;
-    if (isAggregate(*e.type))
-        aggregateValues(e, *e.type, vals, sl);
-    else
-        vals.push_back(lowerExpr(e));
-    std::vector<Operand> ops;
-    std::uint32_t width = 0;
-    bool four = false;
-    for (Val& v : vals) {
-        if (!sir::isIntegral(v.type)) unsupported(sl, "streaming of a value of this type");
-        v = coerce(v, integral(sir::isFourState(v.type), false, v.type.width), sl);
-        ops.push_back(v.op);
-        width += v.type.width;
-        four = four || sir::isFourState(v.type);
-    }
-    if (width == 0) unsupported(sl, "a value of no bits");
-    if (ops.size() == 1) return vals[0];
-    return emit(Op::Concat, integral(four, false, width), std::move(ops), sl);
-}
-
 void Lowerer::bitstreamPlaces(const ast::Expression& e, std::vector<Place>& out,
                               slang::SourceLocation sl) {
     // The single places of a target, in the order of bitstreamOf.
@@ -267,11 +243,7 @@ Lowerer::Place Lowerer::concatPlace(std::vector<Place> parts, Type like, slang::
 // bits, the most significant first; `<<` reorders the queue by blocks;
 // targets take bits from it.
 
-bool Lowerer::dynamicallySized(const ast::Type& t) {
-    const auto& c = t.getCanonicalType();
-    return c.isString() || c.isQueue() || c.kind == ast::SymbolKind::DynamicArrayType ||
-           c.kind == ast::SymbolKind::AssociativeArrayType;
-}
+bool Lowerer::dynamicallySized(const ast::Type& t) { return !t.isFixedSize(); }
 
 bool Lowerer::dynamicStream(const ast::StreamingConcatenationExpression& s) {
     return std::any_of(s.streams().begin(), s.streams().end(), [](const auto& se) {
@@ -295,93 +267,6 @@ Val Lowerer::bitQueue(slang::SourceLocation sl) {
     const auto frame = newFrameVar(type);
     emitVoid(Op::Fstore, {Operand::frame(frame), constant(type, 0).op}, sl);
     return emit(Op::RefMake, sir::refType(type.detail), {Operand::frame(frame)}, sl);
-}
-
-void Lowerer::appendBits(const Val& queue, const Val& value, slang::SourceLocation sl) {
-    const auto index = sir::u2(64);
-    const std::uint32_t w = value.type.width;
-    const Val v = coerce(value, sir::u4(w), sl);
-    countUp(
-        constant(index, 0), constant(index, w),
-        [&](const Val& i) {
-            const auto at = emit(Op::Sub, index, {constant(index, w - 1).op, i.op}, sl);
-            const auto bit = emit(Op::IdxPartsel, sir::u4(1), {v.op, at.op}, sl);
-            emitVoid(Op::QueuePushBack, {Operand::typeRow(queue.type.detail), queue.op, bit.op},
-                     sl);
-        },
-        sl);
-}
-
-void Lowerer::appendStreamOperand(const Val& queue, const ast::Expression& e,
-                                  slang::SourceLocation sl) {
-    const auto index = sir::u2(64);
-    const auto appendString = [&](const Val& text) {
-        // A string is a dynamic array of bytes (6.24.3).
-        const auto length = emit(Op::Builtin, sir::s2(32), {Operand::str("len"), text.op}, sl);
-        countUp(
-            constant(index, 0), coerce(length, index, sl),
-            [&](const Val& i) {
-                appendBits(
-                    queue,
-                    emit(Op::StrGet, sir::u2(8), {text.op, coerce(i, sir::s2(32), sl).op}, sl), sl);
-            },
-            sl);
-    };
-    const auto appendAll = [&](const Val& bits) {
-        const auto size = emit(Op::ContainerSize, index, {bits.op}, sl);
-        countUp(
-            constant(index, 0), size,
-            [&](const Val& i) {
-                const auto bit = emit(Op::ContainerRead, sir::u4(1), {bits.op, i.op}, sl);
-                emitVoid(Op::QueuePushBack, {Operand::typeRow(queue.type.detail), queue.op, bit.op},
-                         sl);
-            },
-            sl);
-    };
-    if (e.kind == ast::ExpressionKind::Streaming) {
-        appendAll(streamBits(e.as<ast::StreamingConcatenationExpression>(), sl));
-        return;
-    }
-    const auto& type = e.type->getCanonicalType();
-    if (type.isString()) {
-        appendString(lowerExpr(e));
-        return;
-    }
-    if (!dynamicallySized(type)) {
-        appendBits(queue, bitstreamOf(e, sl), sl);
-        return;
-    }
-    if (type.kind == ast::SymbolKind::AssociativeArrayType)
-        unsupported(sl, "streaming of a value of this type");
-    // A queue or dynamic array: its elements in index order (11.4.14.1).
-    const auto& elementType = type.getArrayElementType()->getCanonicalType();
-    if (!elementType.isIntegral() && !elementType.isString())
-        unsupported(sl, "streaming of a value of this type");
-    const Val container = snapshotValue(lowerExpr(e), sl);
-    const auto element = design_.types[container.type.detail.index()].value;
-    const auto size = emit(Op::ContainerSize, index, {container.op}, sl);
-    countUp(
-        constant(index, 0), size,
-        [&](const Val& i) {
-            const auto value = emit(Op::ContainerRead, element, {container.op, i.op}, sl);
-            if (elementType.isString())
-                appendString(value);
-            else
-                appendBits(queue, value, sl);
-        },
-        sl);
-}
-
-Val Lowerer::streamBits(const ast::StreamingConcatenationExpression& s, slang::SourceLocation sl) {
-    const auto queue = bitQueue(sl);
-    for (const auto& se : s.streams()) {
-        if (se.withExpr != nullptr) unsupported(sl, "streaming with a with clause");
-        appendStreamOperand(queue, *se.operand, sl);
-    }
-    Val bits = emit(Op::LoadRef, sir::queueType(queue.type.detail), {queue.op}, sl);
-    if (s.getSliceSize() == 0) return bits;
-    const auto size = emit(Op::ContainerSize, sir::u2(64), {bits.op}, sl);
-    return reorderBits(bits, size, s.getSliceSize(), true, sl);
 }
 
 Val Lowerer::reorderBits(const Val& bits, const Val& count, std::uint64_t slice, bool packing,
@@ -537,9 +422,7 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
     if (const auto* stream = streamIn(rhs)) {
         bits = streamBits(*stream, sl);
     } else {
-        const auto queue = bitQueue(sl);
-        appendStreamOperand(queue, rhs, sl);
-        bits = emit(Op::LoadRef, sir::queueType(queue.type.detail), {queue.op}, sl);
+        bits = wholeBits(rhs, sl);
     }
     struct Target {
         const ast::Expression* e;
@@ -561,8 +444,9 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
             fixed += w;
             continue;
         }
-        if (type.kind == ast::SymbolKind::AssociativeArrayType)
+        if (type.kind == ast::SymbolKind::AssociativeArrayType || isAggregate(type))
             unsupported(sl, "unpacking into this target");
+        if (!type.isString() && !isDynamicContainer(type)) unsupported(sl, "unpacking this stream");
         if (type.isString()) {
             targets.push_back({&op, 8, true});
             continue;

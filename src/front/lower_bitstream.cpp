@@ -119,10 +119,12 @@ bool Lowerer::regroupsBits(const ast::Expression& e) {
     if (conversion.conversionKind == ast::ConversionKind::Explicit && e.type->isByteArray() &&
         conversion.operand().isImplicitString())
         return true;
-    // streamValue takes the streams.
-    return conversion.conversionKind == ast::ConversionKind::BitstreamCast &&
-           conversion.operand().kind != ast::ExpressionKind::Streaming &&
-           !(conversion.operand().type->isIntegral() && e.type->isIntegral());
+    if (conversion.conversionKind != ast::ConversionKind::BitstreamCast) return false;
+    if (conversion.operand().kind != ast::ExpressionKind::Streaming)
+        return !(conversion.operand().type->isIntegral() && e.type->isIntegral());
+    // streamValue makes the single values and the arrays of them.
+    return isAggregate(*e.type) ||
+           (isDynamicContainer(*e.type) && !e.type->getArrayElementType()->isIntegral());
 }
 
 // --- A value into bits --------------------------------------------------------
@@ -160,9 +162,22 @@ public:
         }
     }
 
-    /// The bits added.
-    BitSource finish() {
-        if (!hasQueue_) return {.value = joined()};
+    /// The bits of another stream, a queue of units of this one's width.
+    void addUnits(const Val& queue) {
+        flush();
+        const auto unit = lower_.design_.typeEntry(queue.type.detail).value;
+        const auto count = lower_.emit(Op::ContainerSize, kSize, {queue.op}, sl_);
+        lower_.countUp(
+            lower_.constant(kSize, 0), count,
+            [&](const Val& k) {
+                push(lower_.emit(Op::ContainerRead, unit, {queue.op, k.op}, sl_));
+            },
+            sl_);
+    }
+
+    /// The bits added; always as a queue when `queued`.
+    BitSource finish(bool queued = false) {
+        if (!hasQueue_ && !queued) return {.value = joined()};
         flush();
         return lower_.unitsIn(lower_.emit(Op::LoadRef, type_, {queue_.op}, sl_), unit_, sl_);
     }
@@ -697,6 +712,11 @@ Lowerer::BitSource Lowerer::unitsIn(const Val& queue, std::uint32_t unit,
 
 Lowerer::BitSource Lowerer::bitsOf(const ast::Expression& e, const ast::Type& target,
                                    slang::SourceLocation sl) {
+    if (e.kind == ast::ExpressionKind::Streaming) {
+        const auto& stream = e.as<ast::StreamingConcatenationExpression>();
+        if (!dynamicStream(stream)) return {.value = lowerStream(stream, sl)};
+        return unitsIn(streamBits(stream, sl), 1, sl);
+    }
     if (e.type->isIntegral() && target.isFixedSize() && e.isImplicitString() &&
         target.getBitstreamWidth() != e.type->getBitWidth())
         unsupported(sl, "string literal for an array of bytes of another size");
@@ -717,6 +737,34 @@ Lowerer::BitSource Lowerer::bitsOf(const ast::Expression& e, const ast::Type& ta
     return writer.finish();
 }
 
+Val Lowerer::streamBits(const ast::StreamingConcatenationExpression& s, slang::SourceLocation sl) {
+    BitWriter writer(*this, sir::u4(1), sl);
+    for (const auto& se : s.streams()) {
+        if (se.withExpr != nullptr) unsupported(sl, "streaming with a with clause");
+        if (se.operand->kind == ast::ExpressionKind::Streaming)
+            writer.addUnits(
+                streamBits(se.operand->as<ast::StreamingConcatenationExpression>(), sl));
+        else
+            writer.add(*se.operand->type, bitOperand(*se.operand, sl));
+    }
+    const auto bits = writer.finish(true);
+    if (s.getSliceSize() == 0) return bits.value;
+    return reorderBits(bits.value, bits.units, s.getSliceSize(), true, sl);
+}
+
+Val Lowerer::bitstreamOf(const ast::Expression& e, slang::SourceLocation sl) {
+    if (!e.type->isFixedSize()) unsupported(sl, "streaming of a value of this type");
+    BitWriter writer(*this, sir::u4(1), sl);
+    writer.add(*e.type, bitOperand(e, sl));
+    return writer.finish().value;
+}
+
+Val Lowerer::wholeBits(const ast::Expression& e, slang::SourceLocation sl) {
+    BitWriter writer(*this, sir::u4(1), sl);
+    writer.add(*e.type, bitOperand(e, sl));
+    return writer.finish(true).value;
+}
+
 Lowerer::Storage Lowerer::castStorage(const ast::Expression& e) {
     const auto sl = e.sourceRange.start();
     const auto& operand = e.as<ast::ConversionExpression>().operand();
@@ -731,7 +779,9 @@ Lowerer::Storage Lowerer::castStorage(const ast::Expression& e) {
 
 bool Lowerer::castToPlaces(const Storage& dst, const ast::Expression& e, Stores& out) {
     const auto& operand = e.as<ast::ConversionExpression>().operand();
-    if (!e.type->isFixedSize() || !operand.type->isFixedSize()) return false;
+    if (!e.type->isFixedSize() || !operand.type->isFixedSize() ||
+        operand.kind == ast::ExpressionKind::Streaming)
+        return false;
     const auto sl = e.sourceRange.start();
     BitReader reader(*this, bitsOf(operand, *e.type, sl), sl);
     std::vector<Place> places;

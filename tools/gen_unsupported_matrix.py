@@ -109,11 +109,20 @@ STATEMENTS = [
      "  typedef struct { int n; int m; } key_t;\n  int a[key_t];\n  key_t r[$];\n",
      "r = «»a.find_index with (item == 1);",
      "array method index of an unpacked structure key", False),
-    # What P17 M4 leaves out of the bit-stream casts (VALUE_SEMANTICS.md 7.4).
+    # What P17 M4 leaves out of the bit-stream casts and the streams
+    # (VALUE_SEMANTICS.md 7.4 and 8).
     ("bitstream_cast_class", "  class box; int n; endclass\n  box b;\n  int y;\n",
      "y = «»int'(b);", "streaming of a value of this type", False),
     ("bitstream_cast_literal", "  typedef byte four_t[4];\n  four_t f;\n",
      "f = «»four_t'(\"abc\");", "string literal for an array of bytes of another size", False),
+    ("stream_class", "  class box; int n; endclass\n  box b;\n  int y;\n",
+     "y = «»{>>{b}};", "streaming of a value of this type", False),
+    ("stream_into_record", "  struct { int n; byte b[2]; } s;\n  byte d[];\n",
+     "«»s = {>>{d}};", "streaming of a value of this type", False),
+    ("unpack_into_class", "  class box; int n; endclass\n  box b;\n  int y;\n",
+     "«»{>>{b}} = y;", "unpacking this stream", False),
+    ("unpack_into_record", "  struct { int n; byte b[]; } s;\n  byte y[$];\n",
+     "«»{>>{s}} = y;", "unpacking into this target", False),
     ("bits_side_effects", "  int d[2][], i, y;\n", "y = «»$bits(d[i++]);",
      "$bits of an expression with side effects", False),
     # What dynamic arrays of fixed-size arrays do not take yet (SIR_SPEC.md 5.8).

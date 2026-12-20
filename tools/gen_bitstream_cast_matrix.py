@@ -31,6 +31,8 @@ The parts, each covering pairs of axes:
 - string: strings and string literals as arrays of bytes, and back;
 - misfit: sizes that do not fit at run time, by the types and by the place;
 - bits: $bits of dynamically sized data (20.6.2) x the type and the place;
+- stream: the same values as operands of streams (11.4.14.1), and casts of
+  streams;
 - illegal: what 6.24.3 does not allow, known at compile time.
 """
 
@@ -981,6 +983,10 @@ def misfit_files():
                 ["«y»q = {8'd1, bytes_t'(x)};"])
     yield place("always_comb", "an always_comb procedure", "9.2.2.2",
                 ["bit go;", "always_comb if (go) «y»v = vector_t'(x);"], ["#1 go = 1; #1;"], time=1)
+    yield place("stream", "a stream", "11.4.14", ["record_t r;"],
+                ["r = record_t'({>>{x, 8'd4}});", "«y»y = record_t'({<<8{x}});"])
+    yield place("stream_row", "a stream that has no whole number of rows", "11.4.14",
+                ["typedef byte rows_t[][2]; rows_t r;"], ["«y»r = rows_t'({>>{x}});"])
 
 
 def bits_files():
@@ -1027,6 +1033,61 @@ def bits_files():
     yield d
 
 
+def stream_files():
+    """Operands of streams give their bits as the sources of casts do."""
+    names = [n for n, t in TYPES.items() if t.width is None]
+    for block, title in ((None, ">>"), (8, "<< 8"), (3, "<< 3")):
+        d = Design(f"stream_{'right' if block is None else f'left{block}'}",
+                   f"operands of {title} of every dynamically sized type", "11.4.14.1 6.24.3")
+        d.decls.append(f"{d.type('dyn_bit')} y;")
+        form = "{>>{%s}}" if block is None else "{<<%d{%s}}" % (block, "%s")
+
+        def stream(bits):
+            if block is None:
+                return bits
+            # From the right, the leftmost block may be short (11.4.14.2).
+            cuts = [bits[max(0, e - block):e] for e in range(len(bits), 0, -block)]
+            return "".join(cuts)
+        for name in names:
+            t = TYPES[name]
+            value = next(v for v in (value_of(t, Random(f"stream {name} {block}"), total)
+                                     for total in (48, 64, 32)) if v is not None)
+            d.decls.append(f"{d.type(name)} {name};")
+            d.code += [*t.fill(name, value), f"y = {form % name};"]
+            d.print(name, TYPES["dyn_bit"], "y", list(stream(t.pack(value))))
+        # Several operands, and a stream in a stream.
+        bits = {}
+        for name in ("frame", "assoc", "text"):
+            value = value_of(TYPES[name], Random(f"several {name} {block}"), 32)
+            bits[name] = TYPES[name].pack(value)
+            d.code += TYPES[name].fill(name, value)
+        d.code.append(f"y = {form % 'frame, 5´b10110, assoc, text'};".replace("´", "'"))
+        d.print("several", TYPES["dyn_bit"], "y",
+                list(stream(bits["frame"] + "10110" + bits["assoc"] + bits["text"])))
+        d.code.append(f"y = {form % 'frame, {<<4{assoc}}'};")
+        inner = bits["assoc"]
+        d.print("stream in it", TYPES["dyn_bit"], "y", list(stream(
+            bits["frame"] + "".join(inner[e - 4:e] for e in range(len(inner), 0, -4)))))
+        yield d
+
+    d = Design("stream_cast", "casts of streams to unpacked types", "11.4.14 6.24.3")
+    d.decls += [f"{d.type('record')} r; {d.type('dyn_byte')} x; {d.type('two_dynamic')} t;"]
+    value = value_of(TYPES["dyn_byte"], Random("stream cast"), 32)
+    bits = TYPES["dyn_byte"].pack(value)
+    d.code += TYPES["dyn_byte"].fill("x", value)
+    for target in ("record", "nested", "bytes", "records", "frame", "two_dynamic", "queue_record",
+                   "queue_queue", "array_queue", "queue_frame", "dyn_row"):
+        t = TYPES[target]
+        d.decls.append(f"{d.type(target)} {target};")
+        for label, form, given in (
+                ("right", "{>>{x}}", bits), ("left", "{<<8{x}}", "".join(
+                    bits[e - 8:e] for e in range(32, 0, -8))),
+                ("parts", "{>>{x[3], x[0], x[1:2]}}", bits[24:] + bits[:24])):
+            d.code.append(f"{target} = {target}_t'({form});")
+            d.print(f"{target}, {label}", t, target, cast(given, t))
+    yield d
+
+
 ILLEGAL = [
     # name, why, clauses, declarations, the statement with «» where the error
     # is, the error.
@@ -1051,6 +1112,9 @@ ILLEGAL = [
      ["typedef struct { int n; byte m[int]; } rec_t;", "bit [63:0] x; rec_t y;"],
      "y = rec_t«»'(x);",
      "value of type 'bit[63:0]' cannot be converted to type 'rec_t'"),
+    ("associative_unpack", "nor does it take a part of a stream (11.4.14.3)", "11.4.14.3 6.24.3",
+     ["byte m[int]; int x;"], "{>>{«»m}} = x;",
+     "stream expression type 'byte$[int]' is not a bit-stream type"),
     ("class_target", "a class is no target (6.24.3)", "6.24.3 8.16",
      ["class box; int n; endclass", "int x; box y;"], "y = box«»'(x);",
      "value of type 'int' cannot be converted to type 'box'"),
@@ -1086,6 +1150,7 @@ def generated():
     yield from string_files()
     yield from misfit_files()
     yield from bits_files()
+    yield from stream_files()
 
 
 def header(name, title, clauses, extra, four=False, kind="simulation"):

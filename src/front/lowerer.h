@@ -1541,6 +1541,8 @@ public:
     static bool dynamicStream(const ast::StreamingConcatenationExpression& s);
     /// The streaming concatenation that e is, through conversions, if any.
     static const ast::StreamingConcatenationExpression* streamIn(const ast::Expression& e);
+    /// The bits of a value, one by one, as a queue value.
+    Val wholeBits(const ast::Expression& e, slang::SourceLocation sl);
     /// The bits of s, reordered by its operator, as a queue value.
     Val streamBits(const ast::StreamingConcatenationExpression& s, slang::SourceLocation sl);
     /// What a target of type `want` gets from a stream given as such bits.
@@ -1550,10 +1552,6 @@ public:
                             const ast::Expression& rhs, slang::SourceLocation sl);
     /// A reference to a new empty queue of 1-bit values.
     Val bitQueue(slang::SourceLocation sl);
-    /// Appends the bits of an integral value, the most significant first.
-    void appendBits(const Val& queue, const Val& value, slang::SourceLocation sl);
-    /// Appends the bits of a stream operand (11.4.14.1).
-    void appendStreamOperand(const Val& queue, const ast::Expression& e, slang::SourceLocation sl);
     /// The first `count` bits of a queue of bits, with blocks of `slice` bits
     /// reordered as packing (from the right) or unpacking (from the left)
     /// reorders them (VALUE_SEMANTICS.md 8).

@@ -4308,6 +4308,32 @@ MUTANTS = [
      "            if (sideEffects(*args[0])) unsupported(sl, \"$bits of an expression"
      " with side effects\");\n",
      ""),
+    ("stream operands: a fixed-size stream takes dynamic data",
+     "src/front/lower_bitstream.cpp",
+     "    if (!e.type->isFixedSize()) unsupported(sl, \"streaming of a value of this type\");\n",
+     ""),
+    ("stream operands: a nested stream loses its last bit",
+     "src/front/lower_bitstream.cpp",
+     "            lower_.constant(kSize, 0), count,\n"
+     "            [&](const Val& k) {\n"
+     "                push(lower_.emit(Op::ContainerRead, unit,",
+     "            lower_.constant(kSize, 1), count,\n"
+     "            [&](const Val& k) {\n"
+     "                push(lower_.emit(Op::ContainerRead, unit,"),
+    ("stream operands: the blocks keep their order",
+     "src/front/lower_bitstream.cpp",
+     "    if (s.getSliceSize() == 0) return bits.value;\n",
+     "    if (s.getSliceSize() < 8) return bits.value;\n"),
+    ("stream casts: containers of arrays go the old way",
+     "src/front/lower_bitstream.cpp",
+     "    return isAggregate(*e.type) ||\n"
+     "           (isDynamicContainer(*e.type) && !e.type->getArrayElementType()->isIntegral());",
+     "    return isAggregate(*e.type);"),
+    ("stream casts: a stream of known size is cast as the expression in it",
+     "src/front/lower_bitstream.cpp",
+     "    if (!e.type->isFixedSize() || !operand.type->isFixedSize() ||\n"
+     "        operand.kind == ast::ExpressionKind::Streaming)\n",
+     "    if (!e.type->isFixedSize())\n"),
     # Arrays as arguments of methods (tools/gen_method_array_argument_matrix.py).
     ("method array argument: an array in a slot has no element type", "src/sir/verify.cpp",
      "types.push_back(argElements(body, ops[i]) != 0 ? elemType(body, ops[i]) : ty(i));",

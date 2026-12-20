@@ -384,7 +384,8 @@ precise storage, argument and source-shape limits, consult [P1 Support](P1_SUPPO
   use typed widths and state rules. Case equality is distinct from ordinary
   equality; `case`, `casez`, `casex` and `case inside` have different matching rules.
 - Fixed-aggregate copies, comparisons and streaming work for supported
-  representations. Streaming requires constant slice sizes; streaming `with`,
+  representations. A stream takes any bit-stream value, also with dynamically
+  sized parts. Streaming requires constant slice sizes; streaming `with`,
   string targets and nested streaming targets remain unsupported.
 
 See [value semantics](spec/VALUE_SEMANTICS.md) for operator-specific rules.
