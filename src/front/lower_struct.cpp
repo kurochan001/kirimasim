@@ -120,13 +120,12 @@ Lowerer::Storage Lowerer::nthAt(Storage s, std::int64_t k, slang::SourceLocation
 bool Lowerer::isArrayLeaf(const Storage& s) {
     // Dimensions left beyond the indices: the leaf of an element of an
     // array of structures, in a slot or behind a ref, is not an array.
-    if (s.object || !s.selects.empty()) return false;  // Leaves without dimensions.
-    const std::size_t dims =
-        s.frame ? frameVar(s.var).dims.size() : design_.slot(s.slot).dims.size();
-    return dims > s.elem.size();
+    if (!s.selects.empty()) return false;  // Leaves without dimensions.
+    return dimsOf(storageBase(s)).size() > s.elem.size();
 }
 
 Lowerer::ArrayBase Lowerer::storageBase(const Storage& s) {
+    if (s.object) return {*s.object, s.field};
     if (!s.frame) return s.slot;
     const bool ref = frameVar(s.var).type.kind == sir::TypeKind::Ref;
     return {ref ? Place::Home::Ref : Place::Home::Frame, s.var};
@@ -331,6 +330,9 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
         base->slice = std::move(slice);
         return base;
     }
+    if (e.kind == ast::ExpressionKind::MemberAccess &&
+        e.as<ast::MemberAccessExpression>().value().type->isVirtualInterface())
+        return interfaceStorage(e.as<ast::MemberAccessExpression>(), sl);
     const ast::Symbol* sym = namedSymbol(e);
     if (const auto item = iterators_.find(sym); item != iterators_.end()) {
         if (const auto* storage = std::get_if<Storage>(&item->second)) return *storage;
@@ -341,10 +343,11 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
                                    : sym;
     if (named != nullptr && named->kind == ast::SymbolKind::ClassProperty &&
         named->as<ast::ClassPropertySymbol>().lifetime != ast::VariableLifetime::Static &&
-        (unpackedStruct(named->as<ast::ClassPropertySymbol>().getType()) != nullptr ||
+        (isAggregate(named->as<ast::ClassPropertySymbol>().getType()) ||
          structContainer(named->as<ast::ClassPropertySymbol>().getType()) != nullptr)) {
-        // A structure held by a class property: its leaf fields in the object
-        // the expression names, or in this object inside a method.
+        // A structure or a fixed-size array held by a class property: its
+        // field, or its leaf fields, in the object the expression names, or
+        // in this object inside a method.
         const auto& property = named->as<ast::ClassPropertySymbol>();
         const auto found = classFields_.find(&property);
         if (found == classFields_.end()) return std::nullopt;
@@ -467,6 +470,7 @@ Lowerer::Place Lowerer::storagePlace(Storage st) {
         p.leaf = st.field.index;
         p.receiver = st.object;
         p.type = design_.classes[st.field.declaring.index()].fields[st.field.index].type;
+        p.indices = std::move(st.elem);
         return p;
     }
     if (st.frame) {
@@ -480,6 +484,12 @@ Lowerer::Place Lowerer::storagePlace(Storage st) {
             p.kind = Place::Kind::Element;
             p.home = ref ? Place::Home::Ref : Place::Home::Frame;
             p.indices = std::move(st.elem);
+        } else if (ref)
+            p.home = Place::Home::Ref;
+        if (const auto bound = b_.virtualRefs.find(st.var); bound != b_.virtualRefs.end()) {
+            p.virtualMember = true;
+            p.virtualHandle = bound->second.handle;
+            p.virtualSlots = bound->second.slots;
         }
         return p;
     }
@@ -739,7 +749,8 @@ void Lowerer::storageValues(const Storage& s, const ast::Type& t, std::vector<Va
         }
         return;
     }
-    if (structElement(ct) != nullptr || (s.slice && ct.isUnpackedArray())) {
+    if (structElement(ct) != nullptr ||
+        ((s.slice || s.dynamic) && ct.kind == ast::SymbolKind::FixedSizeUnpackedArrayType)) {
         const auto& at = ct.as<ast::FixedSizeUnpackedArrayType>();
         for (std::int64_t k = 0; k < lengthAt(s); ++k)
             storageValues(nthAt(s, k, sl), at.elementType, out, sl);

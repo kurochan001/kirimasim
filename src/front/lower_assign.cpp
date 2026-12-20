@@ -82,15 +82,15 @@ void Lowerer::aggregateValues(const ast::Expression& e, const ast::Type& t, std:
     if (!a) {
         // A slice (VALUE_SEMANTICS.md 3.13).
         const std::optional<Storage> src = storageOf(*r, sl, true);
-        if (!src || !src->slice) unsupported(sl, "comparison of this array value");
+        if (!src) unsupported(sl, "comparison of this array value");
         storageValues(*src, ct, out, sl);
         return;
     }
     arrayValues(baseOf(*a), a->indices, out, sl);
 }
 
-void Lowerer::arrayValues(ArrayBase s, std::vector<std::int64_t> indices, std::vector<Val>& out,
-                          slang::SourceLocation sl) {
+void Lowerer::arrayValues(const ArrayBase& s, std::vector<std::int64_t> indices,
+                          std::vector<Val>& out, slang::SourceLocation sl) {
     const std::vector<sir::ArrayDim>& dims = dimsOf(s);
     if (indices.size() == dims.size()) {
         const Place p = elementPlace(s, indices);
@@ -494,23 +494,34 @@ std::optional<Lowerer::ArrayTarget> Lowerer::arrayTarget(const ast::Expression& 
         return std::nullopt;
     const std::optional<Storage> st = storageOf(e, e.sourceRange.start());
     if (!st || st->dynamic || !isArrayLeaf(*st)) return std::nullopt;
+    if (st->object) {
+        ArrayTarget t;
+        t.indices = st->constIdx;
+        t.home = Place::Home::Object;
+        t.object = st->object;
+        t.field = st->field;
+        return t;
+    }
     if (!st->frame) return ArrayTarget{st->slot, st->constIdx};
     // An automatic array, or what an array ref argument refers to.
     const bool ref = frameVar(st->var).type.kind == sir::TypeKind::Ref;
     return ArrayTarget{{}, st->constIdx, ref ? Place::Home::Ref : Place::Home::Frame, st->var};
 }
 
-const std::vector<sir::ArrayDim>& Lowerer::dimsOf(ArrayBase b) {
+const std::vector<sir::ArrayDim>& Lowerer::dimsOf(const ArrayBase& b) {
+    if (b.home == Place::Home::Object)
+        return design_.classes[b.field.declaring.index()].fields[b.field.index].dims;
     return b.home == Place::Home::Slot ? design().slot(b.slot).dims : frameVar(b.frame).dims;
 }
 
-Type Lowerer::elemTypeOf(ArrayBase b) {
+Type Lowerer::elemTypeOf(const ArrayBase& b) {
     switch (b.home) {
         case Place::Home::Slot: return design().slot(b.slot).type;
         case Place::Home::Frame: return frameVar(b.frame).type;
         case Place::Home::Ref: return frameVar(b.frame).target;
-        case Place::Home::Heap:
-        case Place::Home::Object: return sir::voidType();
+        case Place::Home::Object:
+            return design_.classes[b.field.declaring.index()].fields[b.field.index].type;
+        case Place::Home::Heap: return sir::voidType();
     }
     return sir::voidType();
 }
@@ -530,12 +541,18 @@ void Lowerer::flushStores(const Stores& stores, bool nonblocking, slang::SourceL
         storePlace(place, value, nonblocking, sl, delay, event);
 }
 
-Lowerer::Place Lowerer::elementPlace(ArrayBase s, const std::vector<std::int64_t>& indices) {
+Lowerer::Place Lowerer::elementPlace(const ArrayBase& s, const std::vector<std::int64_t>& indices) {
     Place p;
     p.kind = Place::Kind::Element;
     p.home = s.home;
     p.slot = s.slot;
     p.frame = s.frame;
+    if (s.object) {
+        p.receiver = s.object;
+        p.container = sir::classType(s.field.declaring);
+        p.leaf = s.field.index;
+        p.frame = sir::FrameVarId{sir::kNone};
+    }
     for (const std::int64_t i : indices)
         p.indices.push_back(constant(sir::s2(64), static_cast<std::uint64_t>(i)).op);
     if (s.home == Place::Home::Slot) p.elem = elementNumber(design().slot(s.slot), indices);
@@ -543,7 +560,7 @@ Lowerer::Place Lowerer::elementPlace(ArrayBase s, const std::vector<std::int64_t
     return p;
 }
 
-void Lowerer::assignArray(ArrayBase s, std::vector<std::int64_t> indices,
+void Lowerer::assignArray(const ArrayBase& s, std::vector<std::int64_t> indices,
                           const ast::Expression& rhs, Stores& out, slang::SourceLocation sl) {
     const ast::Expression* r = &rhs;
     while (r->kind == ast::ExpressionKind::Conversion && !appliesBounds(*r) &&
@@ -584,16 +601,18 @@ void Lowerer::assignArray(ArrayBase s, std::vector<std::int64_t> indices,
     }
     // Every other source (assignElements).
     Storage dst;
-    dst.frame = s.home != Place::Home::Slot;
+    dst.frame = s.home == Place::Home::Frame || s.home == Place::Home::Ref;
     dst.slot = s.slot;
     dst.var = s.frame;
+    dst.object = s.object;
+    dst.field = s.field;
     for (const std::int64_t i : indices)
         dst = withIndex(std::move(dst), i);
     assignAggregate(std::move(dst), *rhs.type, rhs, out, sl);
 }
 
-void Lowerer::copyArray(ArrayBase to, std::vector<std::int64_t> toIndices, ArrayBase from,
-                        std::vector<std::int64_t> fromIndices, Stores& out,
+void Lowerer::copyArray(const ArrayBase& to, std::vector<std::int64_t> toIndices,
+                        const ArrayBase& from, std::vector<std::int64_t> fromIndices, Stores& out,
                         slang::SourceLocation sl) {
     const std::vector<sir::ArrayDim> td = dimsOf(to);
     const std::vector<sir::ArrayDim> fd = dimsOf(from);

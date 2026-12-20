@@ -146,11 +146,17 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
                 if (structElement(*lhs.type) != nullptr)
                     unsupported(sl, "unpacked structure used as a whole here");
                 const std::optional<ArrayAccess> acc = arrayAccess(lhs);
-                if (!acc) unsupported(sl, "assignment to an element of this array");
+                if (!acc) {
+                    const std::optional<Storage> st = storageOf(lhs, sl);
+                    if (!st || isArrayLeaf(*st))
+                        unsupported(sl, "assignment to an element of this array");
+                    return storagePlace(*st);
+                }
                 return arrayElementPlace(*acc->base, acc->indices, sl);
             }
             if (base.kind == ast::ExpressionKind::ElementSelect &&
-                isDynamicContainer(*base.as<ast::ElementSelectExpression>().value().type)) {
+                (isDynamicContainer(*base.as<ast::ElementSelectExpression>().value().type) ||
+                 base.as<ast::ElementSelectExpression>().value().type->isAssociativeArray())) {
                 p = placeOf(base, sl);
                 p.kind = Place::Kind::Bits;
                 p.width = lhs.type->getBitWidth();
@@ -193,8 +199,11 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
                     p.home = leaf.home;
                     p.slot = leaf.slot;
                     p.frame = leaf.frame;
+                    p.leaf = leaf.leaf;
                     p.indices = leaf.indices;
                     p.elem = leaf.elem;
+                    p.receiver = leaf.receiver;
+                    p.container = leaf.container;
                 }
             } else if (const std::optional<ArrayAccess> acc =
                            property ? std::nullopt : arrayAccess(base)) {
@@ -202,8 +211,11 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
                 p.home = el.home;
                 p.slot = el.slot;
                 p.frame = el.frame;
+                p.leaf = el.leaf;
                 p.indices = el.indices;
                 p.elem = el.elem;
+                p.receiver = el.receiver;
+                p.container = el.container;
             } else {
                 // A part of a member or of another part: the bits of
                 // that place (narrow).
@@ -247,10 +259,8 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
         }
         case ast::ExpressionKind::MemberAccess: {
             const auto& member = lhs.as<ast::MemberAccessExpression>();
-            // A clockvar is driven, not written (14.16): its reference is
-            // read only.
-            if (member.value().type->isVirtualInterface())
-                return interfaceMember(member, member.member.kind != ast::SymbolKind::ClockVar, sl);
+            // A clockvar is driven, not written (14.16; storeVirtual).
+            if (member.value().type->isVirtualInterface()) return interfaceMember(member, sl);
             if (isUnpackedMember(lhs)) {
                 // A member of an unpacked structure: its own slot or frame
                 // variable (SIR_SPEC.md 4.2).
@@ -417,6 +427,7 @@ Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {
         for (const sir::SlotRange& r : p.reads)
             noteRead(r);
     };
+    if (p.virtualMember && p.kind != Place::Kind::Concat) noteVirtual(p.frame, false, sl);
     if (p.home == Place::Home::Object) {
         if (!p.receiver) throw std::logic_error("missing class receiver in lowering");
         std::vector<Operand> ops{Operand::classField({p.container.object, p.leaf}), p.receiver->op};
@@ -485,6 +496,7 @@ void Lowerer::storePlace(const Place& p, const Val& v, bool nonblocking, slang::
         storeVirtual(p, v, nonblocking, sl, std::move(delay));
         return;
     }
+    if (p.virtualMember && p.kind != Place::Kind::Concat) noteVirtual(p.frame, true, sl);
     if (p.home == Place::Home::Object) {
         if (!p.receiver) throw std::logic_error("missing class receiver in lowering");
         if (nonblocking || delay || event)

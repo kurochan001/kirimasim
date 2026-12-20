@@ -127,29 +127,23 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
                     design_.classes[id.index()].fields.push_back(std::move(field));
                 continue;
             }
-            if (unpackedStruct(element) != nullptr) {
+            if (structElement(property.getType()) != nullptr) {
                 // One field per leaf, named <property>.<member>, as a structure
                 // in slots or frame variables has one per leaf (SIR_SPEC.md 4.2).
                 // A leaf has an initializer when the property has one, when
                 // a member declaration gives the leaf its default (7.2.2),
                 // or when it is an event; the construction sets it
                 // (beginClassConstructor).
-                if (!dims.empty())
-                    unsupported(property.location, "array of structures as a class property");
                 std::vector<Leaf> leaves;
                 structLeaves(property.getType(), "", leaves);
                 std::vector<sir::ClassField> fields;
                 for (const Leaf& l : leaves) {
                     std::vector<sir::ArrayDim> leafDims = l.dims;
                     const auto& leaf = arrayElement(*l.type, leafDims);
-                    if (!leafDims.empty())
-                        unsupported(property.location,
-                                    "class property of a structure with array members");
+                    const auto declared = memoryDeclType(leaf, leafDims, property.location);
                     fields.push_back({std::string(property.name) + l.path,
-                                      typeOf(leaf, property.location),
-                                      {},
-                                      memoryDeclType(leaf, leafDims, property.location),
-                                      property.flags.has(ast::VariableFlags::Const),
+                                      typeOf(leaf, property.location), std::move(leafDims),
+                                      declared, property.flags.has(ast::VariableFlags::Const),
                                       property.getInitializer() != nullptr || l.initialized ||
                                           leaf.getCanonicalType().isEvent()});
                 }
@@ -390,8 +384,10 @@ void Lowerer::lowerClassMembers(std::size_t i) {
         const auto& property = member.as<ast::ClassPropertySymbol>();
         if (property.lifetime != ast::VariableLifetime::Static) continue;
         try {
-            const auto slot = structElement(property.getType())
+            const auto slot = structElement(property.getType()) != nullptr
                                   ? structSlots(property, property.location)
+                              : structContainer(property.getType()) != nullptr
+                                  ? structContainerSlots(property, property.location)
                                   : slotOf(property, property.location);
             design_.classes[i].statics.push_back({std::string(property.name), slot});
         } catch (const Unsupported&) {
@@ -586,7 +582,7 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
         const auto& field = member.as<ast::ClassPropertySymbol>();
         if (field.lifetime == ast::VariableLifetime::Static) continue;
         const ast::Expression* init = field.getInitializer();
-        const bool structure = unpackedStruct(field.getType()) != nullptr;
+        const bool structure = structElement(field.getType()) != nullptr;
         // An event without an initializer gets an event of its own when the
         // object is made (15.5, 6.8): a property, each element of an array
         // and each member of a structure.
@@ -621,11 +617,9 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
             else
                 memberDefaults(storage, field.getType(), stores, field.location);
             flushStores(stores, false, field.location);
-            std::vector<Place> places;
-            storagePlaces(storage, field.getType(), places, field.location);
             std::vector<Leaf> leaves;
             structLeaves(field.getType(), "", leaves);
-            for (std::uint32_t k = 0; k < places.size(); ++k) {
+            for (std::uint32_t k = 0; k < leaves.size(); ++k) {
                 const sir::ClassFieldId leaf{id.declaring, id.index + k};
                 const auto metadata = design_.classes[owner.index()].fields[leaf.index];
                 if (!metadata.hasInitializer) continue;
@@ -633,11 +627,16 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
                     newEvents(leaf);
                     continue;
                 }
-                emitVoid(Op::ObjectInit,
-                         {Operand::classField(leaf), coerce(loadPlace(places[k], field.location),
-                                                            metadata.type, field.location)
-                                                         .op},
-                         field.location);
+                std::vector<Place> places;
+                if (metadata.dims.empty())
+                    places.push_back(storagePlace(leafAt(storage, k)));
+                else
+                    arrayPlaces(storageBase(leafAt(storage, k)), {}, places);
+                std::vector<Operand> operands{Operand::classField(leaf)};
+                for (const Place& place : places)
+                    operands.push_back(
+                        coerce(loadPlace(place, field.location), metadata.type, field.location).op);
+                emitVoid(Op::ObjectInit, std::move(operands), field.location);
             }
             continue;
         }
@@ -740,7 +739,7 @@ std::optional<Lowerer::Place> Lowerer::classPlace(const ast::Expression& express
         return storagePlace(*storage);
     }
     // A structure property is its leaves (storageOf), not one place.
-    if (unpackedStruct(property->getType()) != nullptr ||
+    if (structElement(property->getType()) != nullptr ||
         structContainer(property->getType()) != nullptr)
         return {};
     const auto id = classFields_.at(property);

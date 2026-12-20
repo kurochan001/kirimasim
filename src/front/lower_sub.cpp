@@ -721,6 +721,9 @@ Val Lowerer::refTo(const Storage& st, bool isConst, slang::SourceLocation sl) {
     if (!st.frame) {
         noteRead({st.slot, 0, 0, 0, 0});
         if (!isConst) noteWrite({st.slot, 0, 0, 0, 0});
+    } else {
+        noteVirtual(st.var, false, sl);
+        if (!isConst) noteVirtual(st.var, true, sl);
     }
     // A ref formal passed on stands for the variable it refers to, so the
     // reference has that variable's type.
@@ -733,6 +736,30 @@ Val Lowerer::refTo(const Storage& st, bool isConst, slang::SourceLocation sl) {
                                                           : sir::refType();
     return emit(Op::RefMake, type, std::move(ops), sl);
 }
+
+namespace {
+/// Whether an expression selects from what an object or a virtual interface
+/// handle holds, so that naming it evaluates the handle.
+bool heldElsewhere(const ast::Expression& e) {
+    switch (e.kind) {
+        case ast::ExpressionKind::NamedValue: {
+            const auto& symbol = e.as<ast::NamedValueExpression>().symbol;
+            return symbol.kind == ast::SymbolKind::ClassProperty &&
+                   symbol.as<ast::ClassPropertySymbol>().lifetime != ast::VariableLifetime::Static;
+        }
+        case ast::ExpressionKind::MemberAccess: {
+            const auto& value = e.as<ast::MemberAccessExpression>().value();
+            return value.type->isClass() || value.type->isVirtualInterface() ||
+                   heldElsewhere(value);
+        }
+        case ast::ExpressionKind::ElementSelect:
+            return heldElsewhere(e.as<ast::ElementSelectExpression>().value());
+        case ast::ExpressionKind::RangeSelect:
+            return heldElsewhere(e.as<ast::RangeSelectExpression>().value());
+        default: return false;
+    }
+}
+}  // namespace
 
 Operand Lowerer::arrayArgument(const ast::Expression& actual, const sir::Param& prm,
                                const std::vector<sir::ArrayDim>& dims, sir::TypeId declared,
@@ -1151,8 +1178,13 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
                                       ? callee.frame[prm.frameVar.index()].declType
                                       : design_.slot(prm.slot).declType;
             const ast::Expression& actual = *outputPlace(args[i]);
-            if (prm.dir != sir::Direction::Input && !sir::isContainer(prm.type) &&
-                !arrayTarget(actual)) {
+            const auto handedOver = [&] {
+                if (sir::isContainer(prm.type) || heldElsewhere(actual)) return false;
+                const auto a = arrayTarget(actual);
+                return a && (a->home == Place::Home::Slot ||
+                             (a->home == Place::Home::Frame && a->indices.empty()));
+            };
+            if (prm.dir != sir::Direction::Input && !handedOver()) {
                 // A slice, or an array an index chosen at run time leads to:
                 // a frame array, read from the actual at the call for an
                 // inout and copied back on return (SIR_SPEC.md 8;

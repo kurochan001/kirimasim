@@ -684,7 +684,7 @@ private:
                 const bool shape =
                     (isIntegral(m.type) && m.type.width != 0) || m.type.kind == TypeKind::Real ||
                     m.type.kind == TypeKind::ShortReal || m.type.kind == TypeKind::String ||
-                    m.type.kind == TypeKind::Event || isClass(m.type);
+                    m.type.kind == TypeKind::Event || isClass(m.type) || isContainer(m.type);
                 if (!shape || m.name.empty() || !members.insert(m.name).second ||
                     m.slots.size() != iface.instances.size()) {
                     error("virtual interface", "invalid member shape");
@@ -694,7 +694,11 @@ private:
                     const auto slot = m.slots[i];
                     const auto id = iface.instances[i];
                     if (slot.index() >= d_.slots.size() || id.index() >= d_.instances.size() ||
-                        d_.slot(slot).type != m.type || !d_.slot(slot).dims.empty()) {
+                        d_.slot(slot).type != m.type ||
+                        !std::ranges::equal(d_.slot(slot).dims, d_.slot(m.slots.front()).dims,
+                                            [](const ArrayDim& a, const ArrayDim& b) {
+                                                return a.left == b.left && a.right == b.right;
+                                            })) {
                         error("virtual interface", "invalid member storage");
                         continue;
                     }

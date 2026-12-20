@@ -1140,7 +1140,7 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
         case ast::ExpressionKind::MemberAccess: {
             const auto& member = e.as<ast::MemberAccessExpression>();
             if (member.value().type->isVirtualInterface())
-                return loadPlace(interfaceMember(member, false, sl), sl);
+                return loadPlace(interfaceMember(member, sl), sl);
             if (const auto option = coverageOptionAccess(e))
                 return lowerCoverageOption(*option, sl);
             // A value parameter of a class selected through a handle: its
@@ -1946,7 +1946,14 @@ Val Lowerer::insideMatch(const Val& v, const ast::Expression& e, slang::SourceLo
     if (e.type->getCanonicalType().isUnpackedArray()) {
         // Every element, down to single values (11.4.13).
         const std::optional<ArrayTarget> a = arrayTarget(e);
-        if (!a) unsupported(sl, "set member of this array");
+        if (!a) {
+            std::vector<Val> members;
+            aggregateValues(e, *e.type, members, sl);
+            Val any = memberMatch(v, members.front(), sl);
+            for (const Val& member : std::span(members).subspan(1))
+                any = bitOp(Op::Or, any, memberMatch(v, member, sl), sl);
+            return any;
+        }
         return arrayMatch(v, baseOf(*a), a->indices, sl);
     }
     return memberMatch(v, lowerExpr(e), sl);
@@ -1992,7 +1999,7 @@ Val Lowerer::memberMatch(const Val& v, Val m, slang::SourceLocation sl) {
     return compareValues(integralPair ? Op::Weq : Op::Eq, v, m, sl);
 }
 
-Val Lowerer::arrayMatch(const Val& v, ArrayBase s, std::vector<std::int64_t> indices,
+Val Lowerer::arrayMatch(const Val& v, const ArrayBase& s, std::vector<std::int64_t> indices,
                         slang::SourceLocation sl) {
     const std::vector<sir::ArrayDim>& dims = dimsOf(s);
     if (indices.size() == dims.size())

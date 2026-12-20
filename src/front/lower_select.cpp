@@ -100,6 +100,19 @@ Lowerer::Place Lowerer::arrayElementPlace(const ast::Expression& base,
     // order. Constant indices make the sensitivity that element alone.
     const std::optional<Storage> st = storageOf(base, sl);
     if (!st) unsupported(sl, "selecting from this array");
+    if (st->object) {
+        // An array held by an object, or one in a structure held by it.
+        if (dimsOf(storageBase(*st)).size() != st->elem.size() + indices.size())
+            unsupported(sl, "a part of an unpacked array");
+        Storage element = *st;
+        for (const ast::Expression* ix : indices) {
+            const Val iv = lowerClassReference(*ix);
+            if (!sir::isIntegral(iv.type)) unsupported(sl, "index of this type");
+            element.elem.push_back(iv.op);
+        }
+        element.dynamic = true;
+        return storagePlace(std::move(element));
+    }
     Place p;
     p.kind = Place::Kind::Element;
     if (st->frame)

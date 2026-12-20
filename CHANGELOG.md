@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Casts between all bit-stream types (6.24.3). Structures, arrays, queues, dynamic arrays and strings can be cast to each other and to and from packed values, and associative arrays can be cast to them. The bits are grouped anew. If the size does not fit at run time, the run reports an error and ends. Most of these casts were refused, and some gave a wrong value or an internal error ([#301](https://github.com/kurochan001/kirimasim/issues/301)).
 - `$bits` of queues, dynamic and associative arrays, strings, and structures and arrays with such parts (20.6.2). It gives the number of bits at that moment. It was refused.
 - Associative arrays, and structures and arrays with dynamically sized parts, as operands of `{>>{}}` and `{<<{}}` (11.4.14.1), and casts of such a stream to an unpacked structure or array. They were refused.
+- Whole arrays and structures that an object or a virtual interface holds: fixed-size arrays, structures with array members and arrays of structures as class properties, and every array, container and structure of a virtual interface. They can be read, assigned, compared, passed, printed, used with the array methods, and loaded and saved by `$readmemh`, `$writememh`, `$fread` and their like, as those of a module can (7.2.2, 7.4.3, 7.6, 25.9; [#317](https://github.com/kurochan001/kirimasim/issues/317), [#318](https://github.com/kurochan001/kirimasim/issues/318)). They were refused.
+- `foreach` with several indexes over a class property that is a fixed-size array of containers (12.7.3; [#319](https://github.com/kurochan001/kirimasim/issues/319)). It was refused.
 
 ### Changed
 

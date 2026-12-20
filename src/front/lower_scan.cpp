@@ -267,16 +267,10 @@ Val Lowerer::lowerFreadMemory(const ast::CallExpression& call, Type rt, slang::S
         e.dynamic = true;
         freadPlaces(e, mt.as<ast::FixedSizeUnpackedArrayType>().elementType, places, sl);
     } else {
-        const auto memory = storageBase(*base);
-        Place p;
-        p.kind = Place::Kind::Element;
-        p.home = memory.home;
-        p.slot = memory.slot;
-        p.frame = memory.frame;
-        p.type = elemTypeOf(memory);
-        p.indices = base->elem;
+        Storage element = *base;
+        element.dynamic = true;
         if (remaining.size() == 1) {
-            p.indices.push_back(at2.op);
+            element.elem.push_back(at2.op);
         } else {
             std::vector<Operand> indices(remaining.size());
             Val address = at2;
@@ -292,10 +286,9 @@ Val Lowerer::lowerFreadMemory(const ast::CallExpression& call, Type rt, slang::S
                         .op;
                 address = emit(Op::Div, i64, {address.op, width.op}, sl);
             }
-            p.indices.insert(p.indices.end(), indices.begin(), indices.end());
+            element.elem.insert(element.elem.end(), indices.begin(), indices.end());
         }
-        p.elem.reset();
-        places.push_back(std::move(p));
+        places.push_back(storagePlace(std::move(element)));
     }
     freadLeaves(places, desc, total, done, sl);
     emitVoid(Op::Fstore,

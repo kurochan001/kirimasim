@@ -153,8 +153,8 @@ void Lowerer::dispatchInterface(const Val& handle, slang::SourceLocation sl, Eac
     setBlock(join);
 }
 
-Lowerer::Place Lowerer::interfaceMember(const ast::MemberAccessExpression& member, bool writable,
-                                        slang::SourceLocation sl) {
+Lowerer::Storage Lowerer::interfaceStorage(const ast::MemberAccessExpression& member,
+                                           slang::SourceLocation sl) {
     // Through a modport, the port names the interface's own member (25.5).
     const ast::Symbol* target = &member.member;
     if (const auto* port = target->as_if<ast::ModportPortSymbol>()) target = port->internalSymbol;
@@ -162,63 +162,117 @@ Lowerer::Place Lowerer::interfaceMember(const ast::MemberAccessExpression& membe
     // A clockvar is a member of its block, which is a member of the
     // interface (14.3); slang names the clockvar itself.
     const bool clockvar = target != nullptr && target->kind == ast::SymbolKind::ClockVar;
-    if (target == nullptr ||
-        (target->kind != ast::SymbolKind::Variable && target->kind != ast::SymbolKind::Net &&
-         !clockvar) ||
-        !(type.isIntegral() || type.isFloating() || type.isString() || type.isEvent() ||
-          type.isClass()))
+    if (target == nullptr || (target->kind != ast::SymbolKind::Variable &&
+                              target->kind != ast::SymbolKind::Net && !clockvar))
         unsupported(sl, "virtual interface member of this type");
     const std::string_view block = clockvar ? target->getParentScope()->asSymbol().name : "";
     const std::string name =
         clockvar ? std::string(block) + "." + std::string(target->name) : std::string(target->name);
     const auto receiver = lowerExpr(member.value());
-    auto& iface = design_.interfaces.at(receiver.type.detail.index());
-    auto it = std::ranges::find(iface.members, name, &sir::InterfaceMember::name);
-    if (it == iface.members.end()) {
-        sir::InterfaceMember m{name, typeOf(type, sl), {}};
-        for (const auto id : iface.instances) {
+    const auto interface = receiver.type.detail.index();
+    // One binding for each single variable the member is stored in, as a
+    // static reference has (SIR_SPEC.md 3.2.3, 4.2).
+    const ast::UnpackedStructType* record = structContainer(type);
+    std::vector<Leaf> leaves;
+    if (record != nullptr)
+        structLeaves(*record, "", leaves);
+    else
+        structLeaves(type, "", leaves);
+    const auto found = [&] {
+        return std::ranges::find(design_.interfaces[interface].members, name + leaves.front().path,
+                                 &sir::InterfaceMember::name);
+    };
+    if (found() == design_.interfaces[interface].members.end()) {
+        std::vector<sir::SlotId> firsts;
+        const auto ids = design_.interfaces[interface].instances;
+        for (const auto id : ids) {
             const auto& body = instanceSyms_[id.index()]->as<ast::InstanceSymbol>().body;
             const ast::Symbol* decl = nullptr;
             if (!clockvar)
-                decl = body.find(m.name);
+                decl = body.find(name);
             else if (const auto* b = body.find(block);
                      b && b->kind == ast::SymbolKind::ClockingBlock)
                 decl = b->as<ast::ClockingBlockSymbol>().find(target->name);
             if (!decl || !decl->isValue()) unsupported(sl, "unbound virtual interface member");
-            m.slots.push_back(slotOf(decl->as<ast::ValueSymbol>(), sl));
+            const auto& value = decl->as<ast::ValueSymbol>();
+            firsts.push_back(record != nullptr                ? structContainerSlots(value, sl)
+                             : structElement(type) != nullptr ? structSlots(value, sl)
+                                                              : slotOf(value, sl));
         }
-        iface.members.push_back(std::move(m));
-        it = std::prev(iface.members.end());
+        for (std::uint32_t k = 0; k < leaves.size(); ++k) {
+            sir::InterfaceMember m{name + leaves[k].path, {}, {}};
+            for (const sir::SlotId first : firsts)
+                m.slots.push_back(sir::SlotId{first.index() + k});
+            std::vector<sir::ArrayDim> dims;
+            if (!m.slots.empty())
+                m.type = design_.slot(m.slots.front()).type;
+            else if (record == nullptr)
+                m.type = typeOf(arrayElement(*leaves[k].type, dims), sl);
+            else
+                unsupported(sl, "unbound virtual interface member");
+            design_.interfaces[interface].members.push_back(std::move(m));
+        }
     }
-    Place p;
-    p.kind = Place::Kind::Ref;
-    p.home = Place::Home::Ref;
-    p.type = typeOf(type, sl);
-    // A class handle's reference names its class, as referencePlace makes it.
-    p.frame = newFrameVar(sir::isClass(p.type) ? sir::classRefType(p.type.object, !writable)
-                                               : sir::refType());
-    p.virtualMember = true;
-    p.virtualHandle = receiver;
-    frameVar(p.frame).target = p.type;
-    const auto& slots = it->slots;
-    const auto& instances = iface.instances;
+    const auto first =
+        static_cast<std::size_t>(found() - design_.interfaces[interface].members.begin());
+    const std::vector<sir::InstanceId> instances = design_.interfaces[interface].instances;
+    Storage st;
+    st.frame = true;
+    st.var = sir::FrameVarId{static_cast<std::uint32_t>(frameVars().size())};
     // A member reached through a class object adds nothing to an implicit
     // sensitivity (9.2.2.2.1); any other read is one that cannot be in it
     // (25.9).
     const bool object = throughObject(member.value());
-    if (!writable && !object) b_.virtualReads.push_back({sl, slots});
-    const std::size_t firstRead = b_.reads.size();
-    for (std::size_t i = 0; i < slots.size(); ++i)
-        p.virtualSlots.emplace_back(std::uint64_t{instances[i].index()} + 1, slots[i]);
+    for (std::uint32_t k = 0; k < leaves.size(); ++k) {
+        const sir::InterfaceMember& m = design_.interfaces[interface].members[first + k];
+        const auto dims =
+            m.slots.empty() ? std::vector<sir::ArrayDim>{} : design_.slot(m.slots.front()).dims;
+        // A class handle's reference names its class, as referencePlace makes it.
+        const auto var =
+            newFrameVar(sir::isClass(m.type) ? sir::classRefType(m.type.object, false)
+                        : sir::isContainer(m.type) && dims.empty() ? sir::refType(m.type.detail)
+                                                                   : sir::refType());
+        frameVar(var).target = m.type;
+        frameVar(var).dims = dims;
+        if (!m.slots.empty()) frameVar(var).declType = design_.slot(m.slots.front()).declType;
+        VirtualBinding binding{receiver, {}, object};
+        for (std::size_t i = 0; i < m.slots.size(); ++i)
+            binding.slots.emplace_back(std::uint64_t{instances[i].index()} + 1, m.slots[i]);
+        b_.virtualRefs.insert_or_assign(var, std::move(binding));
+    }
+    const auto reads = b_.reads.size();
     dispatchInterface(receiver, sl, [&](std::uint64_t identity, sir::InstanceId) {
-        const auto slot = std::ranges::find(p.virtualSlots, identity,
-                                            &std::pair<std::uint64_t, sir::SlotId>::first)
-                              ->second;
-        const auto ref = referencePlace(placeOfSlot(slot), !writable, sl);
-        emitVoid(sir::Op::Fstore, {sir::Operand::frame(p.frame), ref.op}, sl);
+        for (std::uint32_t k = 0; k < leaves.size(); ++k) {
+            const sir::FrameVarId var{st.var.index() + k};
+            const auto slot = b_.virtualRefs.at(var).slotOf(identity);
+            const Val ref =
+                emit(sir::Op::RefMake, frameVar(var).type, {sir::Operand::slot(slot)}, sl);
+            emitVoid(sir::Op::Fstore, {sir::Operand::frame(var), ref.op}, sl);
+        }
     });
-    if (object) b_.reads.resize(firstRead);
-    return p;
+    b_.reads.resize(reads);
+    return st;
+}
+
+void Lowerer::noteVirtual(sir::FrameVarId var, bool write, slang::SourceLocation sl) {
+    // What a read or write through such a reference covers: the member in
+    // every instance the handle can name.
+    const auto found = b_.virtualRefs.find(var);
+    if (found == b_.virtualRefs.end()) return;
+    std::vector<sir::SlotId> slots;
+    for (const auto& [identity, slot] : found->second.slots) {
+        slots.push_back(slot);
+        if (write)
+            noteWrite({slot, 0, 0, 0, 0});
+        else if (!found->second.object)
+            noteRead({slot, 0, 0, 0, 0});
+    }
+    if (!write && !found->second.object) b_.virtualReads.push_back({sl, std::move(slots)});
+}
+
+Lowerer::Place Lowerer::interfaceMember(const ast::MemberAccessExpression& member,
+                                        slang::SourceLocation sl) {
+    return storagePlace(interfaceStorage(member, sl));
 }
 
 void Lowerer::waitVirtualClocking(const ast::MemberAccessExpression& member,

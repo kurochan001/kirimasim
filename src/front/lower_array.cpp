@@ -636,14 +636,24 @@ private:
         std::vector<Place> a, b;
         lower_.storagePlaces(walk_.place(lower_, *walk_.fixed, first, sl_), element_, a, sl_);
         lower_.storagePlaces(walk_.place(lower_, *walk_.fixed, second, sl_), element_, b, sl_);
+        // An object's field takes a copy of a container, so the two values
+        // are taken before either field changes.
+        const auto value = [&](const Place& place) {
+            const auto held = lower_.loadPlace(place, sl_);
+            return place.home == Place::Home::Object ? lower_.snapshotValue(held, sl_) : held;
+        };
         std::vector<Val> av, bv;
         for (std::size_t i = 0; i < a.size(); ++i) {
-            av.push_back(lower_.loadPlace(a[i], sl_));
-            bv.push_back(lower_.loadPlace(b[i], sl_));
+            av.push_back(value(a[i]));
+            bv.push_back(value(b[i]));
         }
         // Capture both complete elements before moving their leaves. A move
         // preserves owned handles and the identity of the receiving cells.
         const auto move = [&](const Place& place, const Val& value) {
+            if (place.home == Place::Home::Object) {
+                lower_.storePlace(place, value, false, sl_);
+                return;
+            }
             std::vector<Operand> args{place.home == Place::Home::Slot
                                           ? Operand::slot(place.slot)
                                           : Operand::frame(place.frame)};
@@ -652,6 +662,7 @@ private:
             lower_.emitVoid(place.home == Place::Home::Ref ? Op::StoreRefElem : Op::StoreElem,
                             std::move(args), sl_);
             if (place.home == Place::Home::Slot) lower_.noteWrite(lower_.rangeOf(place));
+            if (place.virtualMember) lower_.noteVirtual(place.frame, true, sl_);
         };
         for (std::size_t i = 0; i < a.size(); ++i) {
             move(a[i], bv[i]);

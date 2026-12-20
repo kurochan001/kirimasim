@@ -842,13 +842,24 @@ public:
         slang::SourceLocation at;
         std::vector<sir::SlotId> slots;
     };
+    /// What a frame variable of interfaceStorage refers to: the handle, and
+    /// the member's slot in each instance by the identity a handle has.
+    struct VirtualBinding {
+        Val handle;
+        std::vector<std::pair<std::uint64_t, sir::SlotId>> slots;
+        bool object = false;  ///< Reached through a class object (9.2.2.2.1).
+        [[nodiscard]] sir::SlotId slotOf(std::uint64_t identity) const {
+            return std::ranges::find(slots, identity, &std::pair<std::uint64_t, sir::SlotId>::first)
+                ->second;
+        }
+    };
     /// Reports a read through a virtual interface that is part of the
     /// implicit sensitivity of `what` at `procedure` (25.9), once for each
     /// place.
     void virtualSensitivityError(const VirtualRead& read, std::string_view what,
                                  slang::SourceLocation procedure);
-    Place interfaceMember(const ast::MemberAccessExpression& member, bool writable,
-                          slang::SourceLocation sl);
+    Place interfaceMember(const ast::MemberAccessExpression& member, slang::SourceLocation sl);
+    void noteVirtual(sir::FrameVarId var, bool write, slang::SourceLocation sl);
     /// Branch on a virtual interface handle over the instances bound to its
     /// type: `each(identity, instance)` runs in the branch of each one, and
     /// a null handle (or one of no instance) is the fatal error of 25.9.
@@ -903,7 +914,9 @@ public:
         sir::SlotId slot{0};  ///< When home is Slot.
         std::vector<std::int64_t> indices;
         Place::Home home = Place::Home::Slot;
-        sir::FrameVarId frame{0};  ///< When home is Frame or Ref.
+        sir::FrameVarId frame{0};   ///< When home is Frame or Ref.
+        std::optional<Val> object;  ///< When home is Object: the object,
+        sir::ClassFieldId field{};  ///< and its field.
         [[nodiscard]] sir::FrameVarId frameHome() const { return frame; }
     };
     /// An unpacked array: a slot, an array frame variable, or what an array
@@ -912,15 +925,20 @@ public:
         ArrayBase(sir::SlotId s)
             : slot(s) {}  // NOLINT(google-explicit-constructor): the usual base
         ArrayBase(Place::Home h, sir::FrameVarId f) : home(h), frame(f) {}
+        ArrayBase(const Val& o, sir::ClassFieldId f)
+            : home(Place::Home::Object), object(o), field(f) {}
         Place::Home home = Place::Home::Slot;
-        sir::SlotId slot{0};       ///< When home is Slot.
-        sir::FrameVarId frame{0};  ///< When home is Frame or Ref.
+        sir::SlotId slot{0};        ///< When home is Slot.
+        sir::FrameVarId frame{0};   ///< When home is Frame or Ref.
+        std::optional<Val> object;  ///< When home is Object: the object,
+        sir::ClassFieldId field{};  ///< and its field.
     };
     static ArrayBase baseOf(const ArrayTarget& a) {
+        if (a.object) return {*a.object, a.field};
         return a.home == Place::Home::Slot ? ArrayBase{a.slot} : ArrayBase{a.home, a.frame};
     }
-    const std::vector<sir::ArrayDim>& dimsOf(ArrayBase b);
-    sir::Type elemTypeOf(ArrayBase b);
+    const std::vector<sir::ArrayDim>& dimsOf(const ArrayBase& b);
+    sir::Type elemTypeOf(const ArrayBase& b);
     /// The value type of the variable an Element or Bits place is in (one
     /// element of an array).
     sir::Type homeType(const Place& p);
@@ -932,13 +950,13 @@ public:
                      const std::optional<Val>& delay = std::nullopt,
                      EventNbaCapture* event = nullptr);
     /// The element of array s at constant declared indices.
-    Place elementPlace(ArrayBase s, const std::vector<std::int64_t>& indices);
+    Place elementPlace(const ArrayBase& s, const std::vector<std::int64_t>& indices);
     /// Computes an unpacked array value for the (sub-)array of s at
     /// `indices`, element by element: here a pattern or another array, and
     /// with assignAggregate what else can be a source.
-    void assignArray(ArrayBase s, std::vector<std::int64_t> indices, const ast::Expression& rhs,
-                     Stores& out, slang::SourceLocation sl);
-    void copyArray(ArrayBase to, std::vector<std::int64_t> toIndices, ArrayBase from,
+    void assignArray(const ArrayBase& s, std::vector<std::int64_t> indices,
+                     const ast::Expression& rhs, Stores& out, slang::SourceLocation sl);
+    void copyArray(const ArrayBase& to, std::vector<std::int64_t> toIndices, const ArrayBase& from,
                    std::vector<std::int64_t> fromIndices, Stores& out, slang::SourceLocation sl);
     /// The number of the element at the given declared indices
     /// (SIR_SPEC.md 4.2).
@@ -1315,6 +1333,9 @@ public:
         /// sensitivity, when not each leaf's own range (sensitivityOf).
         std::vector<sir::SlotRange> reads;
     };
+    /// Frame variables with a reference to each single variable that a
+    /// member is stored in, in the instance that the handle names.
+    Storage interfaceStorage(const ast::MemberAccessExpression& member, slang::SourceLocation sl);
     /// What the iterator of a with clause stands for: a value, or where the
     /// leaves of a structure or fixed array are.
     using ArrayItem = std::variant<Val, Storage>;
@@ -1590,7 +1611,7 @@ public:
     void aggregateValues(const ast::Expression& e, const ast::Type& t, std::vector<Val>& out,
                          slang::SourceLocation sl);
     /// The elements of the (sub-)array of s at indices, in order.
-    void arrayValues(ArrayBase s, std::vector<std::int64_t> indices, std::vector<Val>& out,
+    void arrayValues(const ArrayBase& s, std::vector<std::int64_t> indices, std::vector<Val>& out,
                      slang::SourceLocation sl);
     /// ==, !=, === and !== of unpacked arrays and structures (3.14).
     Val compareAggregates(const ast::BinaryExpression& b, slang::SourceLocation sl);
@@ -1614,7 +1635,7 @@ public:
     /// Whether v matches some element of a dynamic array or a queue.
     Val containerMatch(const Val& v, const Val& container, slang::SourceLocation sl);
     /// Whether v matches an element of the (sub-)array of s at indices.
-    Val arrayMatch(const Val& v, ArrayBase s, std::vector<std::int64_t> indices,
+    Val arrayMatch(const Val& v, const ArrayBase& s, std::vector<std::int64_t> indices,
                    slang::SourceLocation sl);
     /// Computes an unpacked structure value for the leaves at dst, member
     /// by member (SIR_SPEC.md 4.2).
@@ -1858,10 +1879,11 @@ public:
         sir::TimeScale scale;
         std::vector<sir::SlotRange> reads;      ///< For the sensitivity of always_comb.
         std::vector<VirtualRead> virtualReads;  ///< For the same, to reject them.
-        std::set<sir::SlotId> locals;           ///< Static variables declared by this body.
-        std::uint32_t forks = 0;                ///< Fork statements so far, for child names.
-        std::uint32_t guards = 0;               ///< Guards so far (wait and iff), for their names.
-        std::uint32_t deferred = 0;  ///< Deferred assertion actions so far, for their names.
+        std::map<sir::FrameVarId, VirtualBinding> virtualRefs;  ///< interfaceStorage.
+        std::set<sir::SlotId> locals;  ///< Static variables declared by this body.
+        std::uint32_t forks = 0;       ///< Fork statements so far, for child names.
+        std::uint32_t guards = 0;      ///< Guards so far (wait and iff), for their names.
+        std::uint32_t deferred = 0;    ///< Deferred assertion actions so far, for their names.
         /// Assertion action blocks being lowered: what they read and call is
         /// no part of an always_comb's sensitivity (SCHEDULER_SPEC.md 6.3).
         std::uint32_t actions = 0;

@@ -420,6 +420,10 @@ Val Lowerer::referencePlace(const Place& place, bool isConst, slang::SourceLocat
         unsupported(sl, "container receiver of this target");
     std::vector<Operand> args{frame ? Operand::frame(place.frame) : Operand::slot(place.slot)};
     args.insert(args.end(), place.indices.begin(), place.indices.end());
+    if (place.virtualMember) {
+        noteVirtual(place.frame, false, sl);
+        if (!isConst) noteVirtual(place.frame, true, sl);
+    }
     if (!frame) {
         noteRead(rangeOf(place));
         if (!isConst) noteWrite(rangeOf(place));
