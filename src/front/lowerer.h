@@ -1741,6 +1741,8 @@ public:
     /// Whether an expression is such an array as an element of a container
     /// (SIR_SPEC.md 5.8): its values, and its places as a target.
     static bool isRow(const ast::Expression& e);
+    /// Whether an expression is one element of such an array.
+    static bool isRowElement(const ast::Expression& e);
     void rowValues(const ast::Expression& e, std::vector<Val>& out, slang::SourceLocation sl);
     void rowPlaces(const ast::Expression& e, std::vector<Place>& out, slang::SourceLocation sl);
     /// The characters of an array of bytes, also of one that is already a

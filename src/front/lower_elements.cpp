@@ -219,6 +219,11 @@ bool Lowerer::isRow(const ast::Expression& e) {
            e.type->getArrayElementType()->isIntegral();
 }
 
+bool Lowerer::isRowElement(const ast::Expression& e) {
+    return e.kind == ast::ExpressionKind::ElementSelect &&
+           isRow(e.as<ast::ElementSelectExpression>().value());
+}
+
 void Lowerer::rowValues(const ast::Expression& e, std::vector<Val>& out, slang::SourceLocation sl) {
     const auto row = packedRow(*e.type, sl);
     if (!row) unsupported(sl, "an unpacked array as a value");

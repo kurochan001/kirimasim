@@ -167,12 +167,8 @@ ILLEGAL = [
 REFUSED = [
     (".*", ".*", "randomize", "18.12: std::randomize of a member, an element or a property"),
     (DYNAMIC, "array element.*|(part|bit) of element", ".*",
-     "7.10: containers of structures with array members (#299)"),
-    (DYNAMIC, "part|bit at i|part at i|part of int",
-     "(?!read|expression|case|ref).*", "7.10: a part of a member of a container's element"),
+     "7.10: containers of structures with array members"),
     (PROPERTY, ".*", UPDATES, "10.4.2, 8.5: a nonblocking assignment to a class property"),
-    (HANDLE, "member|int|packed|packed member|part of packed", "concatenation <=",
-     "10.4.2, 25.9: a nonblocking concatenation through a virtual interface"),
     (f"{PROPERTY}|.* array property|queue property", ".*", "ref|ref int",
      "13.5.2: a member of a class property as a ref argument"),
 ]

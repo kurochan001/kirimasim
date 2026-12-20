@@ -1313,6 +1313,9 @@ set_tests_properties(tools/gen_fixed_row_array_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_dynamic_cast_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_dynamic_cast_matrix.py --check)
 set_tests_properties(tools/gen_dynamic_cast_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_virtual_interface_nba_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_virtual_interface_nba_matrix.py --check)
+set_tests_properties(tools/gen_virtual_interface_nba_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_impossible_cast_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_impossible_cast_matrix.py --check)
 set_tests_properties(tools/gen_impossible_cast_matrix PROPERTIES LABELS Tools)

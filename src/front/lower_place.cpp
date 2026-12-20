@@ -147,9 +147,7 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
                 p.type = p.heapElement = design_.typeEntry(p.container.detail).value;
                 return p;
             }
-            if (const auto* outer = base.as_if<ast::ElementSelectExpression>();
-                element && base.type->isUnpackedArray() && outer &&
-                isDynamicContainer(*outer->value().type)) {
+            if (element && isRowElement(lhs)) {
                 p = placeOf(base, sl);
                 p.kind = Place::Kind::Bits;
                 p.type = typeOf(*lhs.type, sl);
@@ -198,10 +196,9 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
                 const std::optional<Storage> st = storageOf(base, sl);
                 if (!st) unsupported(sl, "assignment to a part of this variable");
                 if (isArrayLeaf(*st)) unsupported(sl, "assignment to a part of an unpacked array");
-                if (!st->selects.empty())
-                    unsupported(sl, "assignment to a part of a member of a container element");
                 // A member of an element of an array of structures is an
-                // element of its slot.
+                // element of its slot, and one of a container of structures
+                // an element of its member container.
                 const Place leaf = storagePlace(*st);
                 if (leaf.kind == Place::Kind::Frame || leaf.kind == Place::Kind::Ref) {
                     // Bits of an automatic variable, or of what a ref
@@ -220,9 +217,10 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
                     p.elem = leaf.elem;
                     p.receiver = leaf.receiver;
                     p.container = leaf.container;
+                    p.heapElement = leaf.heapElement;
                 }
             } else if (const std::optional<ArrayAccess> acc =
-                           property ? std::nullopt : arrayAccess(base)) {
+                           property || isRowElement(base) ? std::nullopt : arrayAccess(base)) {
                 const Place el = arrayElementPlace(*acc->base, acc->indices, sl);
                 p.home = el.home;
                 p.slot = el.slot;
@@ -628,9 +626,15 @@ Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {
 
 void Lowerer::storePlace(const Place& p, const Val& v, bool nonblocking, slang::SourceLocation sl,
                          std::optional<Val> delay, EventNbaCapture* event) {
-    if (p.virtualMember && (nonblocking || delay || event)) {
-        if (event != nullptr || !p.virtualHandle)
-            unsupported(sl, "event-controlled update through a virtual interface");
+    // Each part of a concatenation is a target of its own (11.4.12).
+    if (p.virtualMember && p.kind != Place::Kind::Concat && (nonblocking || delay || event)) {
+        if (event != nullptr) {
+            // The reference names the member of the instance that the handle
+            // holds now; which one is known when the update runs.
+            noteVirtual(p.frame, true, sl);
+            captureNbaWrite(*event, p, v, sl);
+            return;
+        }
         storeVirtual(p, v, nonblocking, sl, std::move(delay));
         return;
     }
