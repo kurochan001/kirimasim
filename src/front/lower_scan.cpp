@@ -132,12 +132,16 @@ Val Lowerer::lowerScanCall(const ast::CallExpression& call, Type rt, slang::Sour
             unsupported(sl, name + " of a format of this type");
         ops.push_back(format.op);
     }
-    std::vector<std::pair<const ast::Expression*, sir::FrameVarId>> outs;
-    for (std::size_t i = 0; i < (fmt ? convs.size() : targets.size()); ++i) {
+    // Capture all selectors before input, even those past the last
+    // conversion. Only a successful conversion creates a place (6.3).
+    std::vector<std::pair<TargetCapture, sir::FrameVarId>> outs;
+    for (std::size_t i = 0; i < targets.size(); ++i) {
         const ast::Expression* t = targets[i];
         if (t->kind == ast::ExpressionKind::Assignment &&
             t->as<ast::AssignmentExpression>().isLValueArg())
             t = &t->as<ast::AssignmentExpression>().left();
+        auto target = captureTarget(*t, sl);
+        if (fmt && i >= convs.size()) continue;
         const ast::Type& tt = t->type->getCanonicalType();
         if (fmt) {
             const char c = convs[i];
@@ -149,7 +153,7 @@ Val Lowerer::lowerScanCall(const ast::CallExpression& call, Type rt, slang::Sour
         const sir::FrameVarId f =
             newFrameVar(tt.isByteArray() ? Type{sir::TypeKind::String, 0} : typeOf(tt, sl));
         ops.push_back(Operand::frame(f));
-        outs.emplace_back(t, f);
+        outs.emplace_back(std::move(target), f);
     }
     const Val n = emit(Op::Syscall, sir::s2(32), std::move(ops), sl);
     // Target i is assigned when the count is above i.
@@ -162,10 +166,7 @@ Val Lowerer::lowerScanCall(const ast::CallExpression& call, Type rt, slang::Sour
         setBlock(store);
         const Val v =
             emit(Op::Fload, frameVar(outs[i].second).type, {Operand::frame(outs[i].second)}, sl);
-        if (outs[i].first->type->isByteArray())
-            storeText(*outs[i].first, v, sl);
-        else
-            lowerStore(*outs[i].first, v, false, sl);
+        storeTarget(outs[i].first, v, sl);
         terminate(Op::Br, {Operand::block(next)}, sl);
         setBlock(next);
     }

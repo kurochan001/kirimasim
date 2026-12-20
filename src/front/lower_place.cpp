@@ -396,7 +396,10 @@ void Lowerer::storeTarget(const TargetCapture& capture, const Val& value,
     const Restore keys(capturedKeys_);
     substitutions_.insert(capture.values.begin(), capture.values.end());
     capturedKeys_.insert(capture.keys.begin(), capture.keys.end());
-    lowerStore(*capture.target, value, false, sl);
+    if (value.type.kind == sir::TypeKind::String && capture.target->type->isByteArray())
+        storeText(*capture.target, value, sl);
+    else
+        lowerStore(*capture.target, value, false, sl);
 }
 
 void Lowerer::assignTarget(const TargetCapture& capture, const ast::Expression& e,

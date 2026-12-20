@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 """Generates the matrix of calls that may leave the variable they write as it
-is: $cast, and first, last, next and prev of an associative array (6.24.2,
+is: $cast, input functions and first, last, next and prev of an associative array (6.24.2,
 7.8.7, 7.9.4 to 7.9.7, 8.16; TEST_SUITE.md, "Mechanism matrix").
 
   tools/gen_unwritten_target_matrix.py           # writes the files
@@ -162,8 +162,71 @@ def header(name, call, where):
             "file."]
 
 
+def input_cases():
+    # SYSTEM_TASKS 6.3. A failed conversion still selects every target.
+    # A selector reading the file position must see the position before input.
+    from target_matrix import design
+
+    for where, (words, prefix, counted) in WHERE.items():
+        name = PREFIX + "input_" + where
+        fields = ["int a[int];", "int b[int];", "string line[int];", "byte raw[2];"]
+        lines = []
+        if where == "interface":
+            lines += ["interface shelf;", *fields, "endinterface"]
+        lines += ["module top;", "  int fd, calls, n, pos;",
+                  "  function int at(int k); calls = calls * 10 + k + 1; return k; endfunction",
+                  "  function int index_at(int k); pos = $ftell(fd); return at(k); endfunction"]
+        if where.endswith("property"):
+            static = "static " if where == "static_property" else ""
+            lines += ["  class shelf;", *(f"    {static}{d}" for d in fields),
+                      "  endclass", "  shelf first = new, o[1] = '{first};"]
+        elif where == "interface":
+            lines += ["  shelf bus();", "  virtual shelf v[1] = '{bus};"]
+        elif where == "static":
+            lines += fields
+        if where == "automatic":
+            lines += ["  task automatic run();", *("    " + d for d in fields)]
+        else:
+            lines.append("  initial begin")
+        out = []
+        def exercise(label, expression, result, targets, extra, values):
+            trace = "".join(("1" if counted != prefix else "") + str(k + 1) for k in targets)
+            lines.extend(["    calls = 0; pos = -1;", f"    n = {expression.replace('P', counted)};",
+                          f'    $display("{label} %0d %0d {("%0d " * len(values)).strip()}", '
+                          f'n, calls, {extra.replace("P", prefix)});'])
+            out.append(" ".join(map(str, [label, result, trace, *values])))
+        exercise("none", '$sscanf("bad", "%d", Pa[at(1)])', 0, [1], "Pa.num()", [0])
+        exercise("partial", '$sscanf("7 bad", "%d %d", Pa[at(1)], Pb[at(2)])',
+                 1, [1, 2], "Pa[1], Pb.num()", [7, 0])
+        exercise("absent", '$value$plusargs("absent=%d", Pb[at(2)])',
+                 0, [2], "Pb.num()", [0])
+        exercise("present", '$value$plusargs("given=%d", Pb[at(2)])',
+                 1, [2], "Pb[2]", [42])
+        lines += ['    fd = $fopen("input.txt", "w"); $fwrite(fd, "8"); $fclose(fd);',
+                  '    fd = $fopen("input.txt", "r");']
+        exercise("read", '$fscanf(fd, "%d", Pa[index_at(1)])',
+                 1, [1], "pos, Pa[1]", [0, 8])
+        exercise("eof", '$fscanf(fd, "%d", Pb[index_at(4)])',
+                 -1, [4], "pos, Pb.num()", [1, 1])
+        exercise("empty", "$fgets(Pline[index_at(1)], fd)",
+                 0, [1], "pos, Pline.num()", [1, 0])
+        lines.append("    void'($rewind(fd));")
+        exercise("line", "$fgets(Pline[index_at(1)], fd)",
+                 1, [1], 'pos, Pline[1] == "8"', [0, 1])
+        lines.append("    void'($rewind(fd));")
+        exercise("byte", "$fread(Praw[index_at(1)], fd)", 1, [1], "pos, Praw[1]", [0, 56])
+        lines.append("    $fclose(fd);")
+        if where == "automatic":
+            lines += ["  endtask", "  initial run();"]
+        else:
+            lines.append("  end")
+        lines.append("endmodule")
+        yield from design(name, f"Input to {words} before and after EOF",
+                          "21.3.4 21.6 7.8.7", lines, out, args="+given=42")
+
+
 def files():
-    out = {}
+    out = dict(input_cases())
     for call, where in itertools.product(CALLS, WHERE):
         name = f"{PREFIX}{call}_{where}"
         lines, expected = source(call, where)

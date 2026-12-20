@@ -1509,8 +1509,8 @@ public:
     /// The value of a leaf: through container.read values for the dynamic
     /// selects of a container of structures, which create nothing.
     Val loadStorage(const Storage& st, slang::SourceLocation sl);
-    /// A target that may get no value: $cast, or first and next of an
-    /// associative array. Its indices, keys and handles are evaluated here,
+    /// A target that may get no value from a cast, input function or
+    /// associative traversal. Its indices, keys and handles are evaluated here,
     /// once, and its place is made only where it is written, so a write that
     /// does not happen makes no associative entry (7.8.7).
     struct TargetCapture {

@@ -1,0 +1,9 @@
+none 0 12 0
+partial 1 1213 7 0
+absent 0 13 0
+present 1 13 42
+read 1 12 0 8
+eof -1 15 1 1
+empty 0 12 1 0
+line 1 12 0 1
+byte 1 12 0 56

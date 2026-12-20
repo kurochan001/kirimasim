@@ -1605,13 +1605,13 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
         return t;
     };
     // Copies frame variable f to target t when the count n is above 0.
-    const auto storeIfRead = [&](const ast::Expression& t, sir::FrameVarId f, const Val& n) {
+    const auto storeIfRead = [&](const TargetCapture& t, sir::FrameVarId f, const Val& n) {
         const Val read = emit(Op::Gt, sir::u2(1), {n.op, constant(sir::s2(32), 0).op}, sl);
         const sir::BlockId store = newBlock();
         const sir::BlockId next = newBlock();
         terminate(Op::BrIf, {read.op, Operand::block(store), Operand::block(next)}, sl);
         setBlock(store);
-        lowerStore(t, emit(Op::Fload, frameVar(f).type, {Operand::frame(f)}, sl), false, sl);
+        storeTarget(t, emit(Op::Fload, frameVar(f).type, {Operand::frame(f)}, sl), sl);
         terminate(Op::Br, {Operand::block(next)}, sl);
         setBlock(next);
     };
@@ -1625,29 +1625,32 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
         if (!tt.isString() && !tt.isIntegral())
             unsupported(sl, name + " into a target of this type");
         const sir::FrameVarId f = newFrameVar(typeOf(tt, sl));
-        const Val d = lowerDescriptor(*args[gets ? 1 : 0], sl);
-        const Val n = sys(sir::s2(32), gets ? std::vector<Operand>{Operand::frame(f), d.op}
-                                            : std::vector<Operand>{d.op, Operand::frame(f)});
-        if (gets)
-            storeIfRead(*t, f, n);
-        else
-            lowerStore(*t, emit(Op::Fload, frameVar(f).type, {Operand::frame(f)}, sl), false, sl);
+        if (gets) {
+            const auto target = captureTarget(*t, sl);
+            const Val d = lowerDescriptor(*args[1], sl);
+            const Val n = sys(sir::s2(32), {Operand::frame(f), d.op});
+            storeIfRead(target, f, n);
+            return coerce(n, rt, sl);
+        }
+        const Val d = lowerDescriptor(*args[0], sl);
+        const Val n = sys(sir::s2(32), {d.op, Operand::frame(f)});
+        lowerStore(*t, emit(Op::Fload, frameVar(f).type, {Operand::frame(f)}, sl), false, sl);
         return coerce(n, rt, sl);
     }
     if (name == "$fread" && args.size() >= 2 && args[0]->type->getCanonicalType().isIntegral()) {
         // Integral destinations ignore start/count (21.3.4.4), but
-        // value arguments are evaluated once, left to right. Copy-in
-        // reads the actual now; a written output finds its target
-        // again at copyback, as SIR_SPEC.md 8 requires.
+        // evaluate all arguments once, left to right. The preserved bits
+        // and the result use the same selected target (SYSTEM_TASKS 6.3).
         const ast::Expression* t = outTarget(args[0]);
         const Type tt = typeOf(*t->type, sl);
         const sir::FrameVarId f = newFrameVar(tt);
-        emitVoid(Op::Fstore, {Operand::frame(f), coerce(lowerExpr(*t), tt, sl).op}, sl);
+        const auto target = captureTarget(*t, sl);
+        emitVoid(Op::Fstore, {Operand::frame(f), coerce(loadTarget(target), tt, sl).op}, sl);
         const auto descriptor = lowerDescriptor(*args[1], sl);
         for (std::size_t i = 2; i < args.size(); ++i)
             if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);
         const Val n = sys(sir::s2(32), {Operand::frame(f), descriptor.op});
-        storeIfRead(*t, f, n);
+        storeIfRead(target, f, n);
         return coerce(n, rt, sl);
     }
     if (name == "$fread" && args.size() >= 2) return lowerFreadMemory(call, rt, sl);
