@@ -178,11 +178,11 @@ MUTANTS = [
      "!matches && required ? ObjectError::CastFailure : ObjectError::None",
      "!matches && required && false ? ObjectError::CastFailure : ObjectError::None"),
     ("class task cast: failed task overwrites the destination", "src/front/lower_class.cpp",
-     "    if (required) {\n        const auto cast = emit(sir::Op::ObjectCastRequired, type, {source.op}, sl);",
-     "    if (required) {\n"
-     "        const auto early = emit(sir::Op::ObjectCast, type, {source.op}, sl);\n"
-     "        storeCast(target, early, sl);\n"
-     "        const auto cast = emit(sir::Op::ObjectCastRequired, type, {source.op}, sl);"),
+     "    storeTarget(target, emit(sir::Op::ObjectCast, type, {source.op}, sl), sl);\n"
+     "    jump(done, sl);\n    setBlock(failure);",
+     "    storeTarget(target, emit(sir::Op::ObjectCast, type, {source.op}, sl), sl);\n"
+     "    jump(done, sl);\n    setBlock(failure);\n"
+     "    storeTarget(target, emit(sir::Op::ObjectCast, type, {source.op}, sl), sl);"),
     ('compatibility: explicit mode is forwarded unchanged', 'src/driver/main.cpp', '// CLI.md 2.1 delegates compatibility modes to the pinned frontend.\n            o.slangArgs.emplace_back(arg);', '// CLI.md 2.1 delegates compatibility modes to the pinned frontend.\n            o.slangArgs.emplace_back("--compat=default");'),
     ('compatibility: default compilation stays strict', 'src/front/front.cpp', 'argv.push_back("--std=1800-2023");', 'argv.push_back("--std=1800-2023");\n    argv.push_back("--compat=all");'),
     ('executable drivers: compatibility omissions are rechecked', 'src/front/driver_checks.cpp', 'options.flags &= ~relaxed;', 'options.flags |= relaxed;'),
@@ -753,7 +753,7 @@ MUTANTS = [
     ('class select writes: the copy returns to the property', 'src/front/lower_place.cpp', 'storePlace(element, emit(Op::Fload, element.type, {Operand::frame(copy)}, sl), false,\n                       sl);', 'static_cast<void>(element);'),
     ('class select writes: a runtime select keeps its position', 'src/front/lower_place.cpp', 'base.pos = pos;\n        base.lsb = 0;\n        base.width = width;\n        base.type = integral(sir::isFourState(homeType(base)), false, width);\n        return base;\n    }\n    if (base.kind == Place::Kind::Bits && base.pos) {', 'base.lsb = 0;\n        base.width = width;\n        base.type = integral(sir::isFourState(homeType(base)), false, width);\n        return base;\n    }\n    if (base.kind == Place::Kind::Bits && base.pos) {'),
     ('class select writes: a property is the parent of its select', 'src/front/lower_place.cpp', 'const bool property = isObjectProperty(base);', 'const bool property = false;'),
-    ('class select writes: an element of a property array is not a module array', 'src/front/lower_place.cpp', 'property ? std::nullopt : arrayAccess(base)', 'arrayAccess(base)'),
+    ('class select writes: an element of a property array is not a module array', 'src/front/lower_place.cpp', 'property || isRowElement(base) ? std::nullopt : arrayAccess(base)', 'isRowElement(base) ? std::nullopt : arrayAccess(base)'),
     ('class select writes: compound reads take the selected bits', 'src/front/lower_place.cpp', 'return p.kind == Place::Kind::Bits ? selectedBits(p, all, sl) : all;', 'return all;'),
     ('class select writes: a const property stays rejected', 'src/front/lower_place.cpp', 'if (metadata.constant) unsupported(sl, "instance const property initialization target");\n            Place element = p;', 'Place element = p;'),
     ('class select writes: NBAs of a property stay rejected', 'src/front/lower_place.cpp', 'if (nonblocking || delay || event)\n            unsupported(sl, "class property nonblocking or delayed target");', 'static_cast<void>(delay);'),
@@ -2401,8 +2401,8 @@ MUTANTS = [
      "    if (false) {\n        for (std::size_t d = st.elem.size()"),
     ("front ref argument: an element of a container of structures is the whole container (#313)",
      "src/front/lower_sub.cpp",
-     "    if (!st.selects.empty()) return referencePlace(storagePlace(st), isConst, sl);\n    std",
-     "    std"),
+     "if (st.object || !st.selects.empty()) return referencePlace",
+     "if (st.object) return referencePlace"),
     ("front ref argument: a container has the reference type of a single value (#313)",
      "src/front/lower_sub.cpp",
      "                      : sir::isContainer(value) && !whole ? sir::refType(value.detail)\n", ""),
@@ -3383,20 +3383,20 @@ MUTANTS = [
      'for (std::size_t i = args.size(); i-- > 2;)\n'
      '            if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);'),
     ("scalar fread: evaluates the copy-in selector twice", "src/front/lower_expr.cpp",
-     'emitVoid(Op::Fstore, {Operand::frame(f), coerce(lowerExpr(*t), tt, sl).op}, sl);',
+     'emitVoid(Op::Fstore, {Operand::frame(f), coerce(loadTarget(target), tt, sl).op}, sl);',
      'static_cast<void>(lowerExpr(*t));\n'
-     '                emitVoid(Op::Fstore, {Operand::frame(f), coerce(lowerExpr(*t), tt, sl).op}, sl);'),
+     '                emitVoid(Op::Fstore, {Operand::frame(f), coerce(loadTarget(target), tt, sl).op}, sl);'),
     ("scalar fread: copies in after optional arguments", "src/front/lower_expr.cpp",
-     '        emitVoid(Op::Fstore, {Operand::frame(f), coerce(lowerExpr(*t), tt, sl).op}, sl);\n'
+     '        emitVoid(Op::Fstore, {Operand::frame(f), coerce(loadTarget(target), tt, sl).op}, sl);\n'
      '        const auto descriptor = lowerDescriptor(*args[1], sl);\n'
      '        for (std::size_t i = 2; i < args.size(); ++i)\n'
      '            if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);',
      '        const auto descriptor = lowerDescriptor(*args[1], sl);\n'
      '        for (std::size_t i = 2; i < args.size(); ++i)\n'
      '            if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);\n'
-     '        emitVoid(Op::Fstore, {Operand::frame(f), coerce(lowerExpr(*t), tt, sl).op}, sl);'),
+     '        emitVoid(Op::Fstore, {Operand::frame(f), coerce(loadTarget(target), tt, sl).op}, sl);'),
     ("scalar fread: clears unfilled old bits", "src/front/lower_expr.cpp",
-     'emitVoid(Op::Fstore, {Operand::frame(f), coerce(lowerExpr(*t), tt, sl).op}, sl);',
+     'emitVoid(Op::Fstore, {Operand::frame(f), coerce(loadTarget(target), tt, sl).op}, sl);',
      'emitVoid(Op::Fstore, {Operand::frame(f), constant(tt, 0).op}, sl);'),
     ("scalar fread: copies back at EOF", "src/front/lower_expr.cpp",
      'const Val read = emit(Op::Gt, sir::u2(1), {n.op, constant(sir::s2(32), 0).op}, sl);',
@@ -4006,8 +4006,8 @@ MUTANTS = [
      "    if (place.home != Place::Home::Heap || place.container.kind != sir::TypeKind::Assoc) return;\n",
      "    return;\n"),
     ("front: a whole associative array is no ref actual", "src/front/lower_sub.cpp",
-     "    if (isDynamicContainer(*actual.type) || actual.type->isAssociativeArray())\n",
-     "    if (isDynamicContainer(*actual.type))\n"),
+     "    if (isDynamicContainer(*actual.type) || actual.type->isAssociativeArray() ||\n",
+     "    if (isDynamicContainer(*actual.type) ||\n"),
     # $cast to enumerated types (tools/gen_enum_cast_matrix.py).
     ("front: an enumeration cast compares at the enumeration's own width",
      "src/front/lower_class.cpp",
@@ -4517,10 +4517,37 @@ MUTANTS = [
      "return !to.isCastCompatible(from);", "return false;"),
     ("front: a cast that its types rule out does not evaluate its source",
      "src/front/lower_class.cpp",
-     "    lowerExpr(*call.arguments()[1]);\n    if (required)", "    if (required)"),
+     "    discardValue(*call.arguments()[1], call.sourceRange.start());", ""),
     ("front: a task cast that its types rule out reports nothing", "src/front/lower_class.cpp",
-     "    if (required) emitVoid(sir::Op::DesignError,",
-     "    if (required && false) emitVoid(sir::Op::DesignError,"),
+     "    return failedCast(call, required);", "    return failedCast(call, required && false);"),
+    # Dynamic casts and selected targets (step T, VALUE_SEMANTICS 7.4).
+    ("front: a real enum source is replaced by zero", "src/front/lower_class.cpp",
+     "if (!sir::isIntegral(source.type)) source = coerce(source, base, sl);",
+     "if (!sir::isIntegral(source.type)) source = constant(base, 0);"),
+    ("front: enum membership includes items with X or Z", "src/front/lower_class.cpp",
+     "        if (item.getValue().integer().hasUnknown()) continue;", ""),
+    ("front: a value cast reports success without assigning", "src/front/lower_class.cpp",
+     "    if (!to.isEnum()) {\n        storeTarget(target, coerce(source, type, sl), sl);",
+     "    if (!to.isEnum()) {"),
+    ("front: a failed enum task cast goes unreported", "src/front/lower_class.cpp",
+     "    failedCast(call, required);\n    jump(done, sl);\n    setBlock(done);\n"
+     "    return coerce(*valid,", "    jump(done, sl);\n    setBlock(done);\n    return coerce(*valid,"),
+    ("front: a cast to a whole array ignores its source", "src/front/lower_class.cpp",
+     "        assignTarget(target, expression, sl);", "        discardValue(expression, sl);"),
+    ("front: a part of a member loses the container element type", "src/front/lower_place.cpp",
+     "p.heapElement = leaf.heapElement;", "p.heapElement = p.type;"),
+    ("front: a concatenation through an interface is taken as one member", "src/front/lower_place.cpp",
+     "if (p.virtualMember && p.kind != Place::Kind::Concat && (nonblocking || delay || event))",
+     "if (p.virtualMember && (nonblocking || delay || event))"),
+    ("front: an event update through an interface is lost", "src/front/lower_place.cpp",
+     "            captureNbaWrite(*event, p, v, sl);\n            return;\n        }\n        storeVirtual(",
+     "            return;\n        }\n        storeVirtual("),
+    ("vm: object references count wide elements as one word", "src/vm/vm.cpp",
+     "if (word) *word *= chunksOf(field.type);", ""),
+    ("front: an input target is selected only when written", "src/front/lower_scan.cpp",
+     "auto target = captureTarget(*t, sl);", "TargetCapture target{t, {}, {}};"),
+    ("front: nonstandard randomize arguments are warnings", "src/front/front.cpp",
+     'argv.push_back("-Werror=nonstandard-randomize");', ''),
     # Calls that may write nothing (tools/gen_unwritten_target_matrix.py).
     ("front: a call that writes nothing evaluates the keys of its target again",
      "src/front/lower_place.cpp",
@@ -4628,8 +4655,8 @@ MUTANTS = [
      '                        b = f.orderFailed;\n                        jumped = true;\n                        break;\n                    }\n                    case Op::Trigger:'),
     # Class properties as ref arguments (tools/gen_property_ref_matrix.py).
     ("front: a property's reference names the object's first field", "src/front/lower_container.cpp",
-     "        {Operand::classField({place->container.object, place->leaf}), place->receiver->op}, sl);\n}\n}  // namespace",
-     "        {Operand::classField({place->container.object, 0}), place->receiver->op}, sl);\n}\n}  // namespace"),
+     "Operand::classField({place.container.object, place.leaf})",
+     "Operand::classField({place.container.object, 0})"),
     # Class handles with no format specifier (tools/gen_display_handle_matrix.py).
     ("front: a class handle with no specifier is not printed as %p prints it",
      "src/front/lower_system.cpp",
