@@ -170,7 +170,7 @@ endmodule
 // The defaults that the first slice does not hold stay unsupported, with a
 // diagnostic (docs/notes/struct-container-defaults-proposal.md, "First
 // slice"): a string other than "", a default of a member that is a dynamic
-// container or an unpacked array. A member without a default of either kind,
+// container or a multidimensional array. A member without a default,
 // and "", lower.
 TEST(StructContainerDefault, DefaultsOutsideTheFirstSliceAreDiagnostics) {
     struct Case {
@@ -181,7 +181,7 @@ TEST(StructContainerDefault, DefaultsOutsideTheFirstSliceAreDiagnostics) {
              Case{"string s = \"abc\";", "with a string member default other than \"\""},
              Case{"int v[$] = '{1, 2};", "with a default of a container member"},
              Case{"int v[$] = '{};", "with a default of a container member"},
-             Case{"int v[2] = '{1, 2};", "with array members"},
+             Case{"int v[2][2] = '{'{1, 2}, '{3, 4}};", "with array members"},
          }) {
         for (const auto* container : {"[$]", "[]", "[int]"}) {
             const std::string text = std::string("typedef struct { int a = 1; ") + c.members +
@@ -196,6 +196,24 @@ TEST(StructContainerDefault, DefaultsOutsideTheFirstSliceAreDiagnostics) {
                 << text << compiled.diagnostics;
             EXPECT_TRUE(compiled.verifyErrors.empty()) << compiled.verifyErrors;
         }
+    }
+    // 7.2.2, 7.4 and SIR_SPEC 4.3. The historical input now has a
+    // constant element default on the member container's row.
+    for (const auto* container : {"[$]", "[]", "[int]"}) {
+        const std::string text =
+            std::string("typedef struct { int a = 1; int v[2] = '{1, 2}; } rec_t;\n") +
+            "module top; rec_t q" + container +
+            "; initial $display(\"%0d\", q.size()); endmodule\n";
+        const auto compiled = compile(text);
+        ASSERT_TRUE(compiled.success) << text << compiled.diagnostics << compiled.verifyErrors;
+        const auto& design = compiled.design();
+        const auto row = std::ranges::find_if(design.types, [](const s::TypeEntry& entry) {
+            return entry.value == s::u2(64) && entry.elementDefault != s::kNone;
+        });
+        ASSERT_NE(row, design.types.end());
+        const auto& bits = design.constant(row->elementDefault).aWords;
+        ASSERT_EQ(bits.size(), 1U);
+        EXPECT_EQ(bits[0], 0x0000000100000002ULL);
     }
     const auto lowered =
         compile("typedef struct { int a = 1; string s = \"\"; int v[$]; } rec_t;\n"
