@@ -15,6 +15,58 @@ sys.path.insert(0, str(HERE.parents[1] / "tools"))
 import bounded_run  # noqa: E402
 
 
+def check_bindings(run, work: Path) -> None:
+    """SIR_SPEC 1. A reference keeps the caller's slot across a wait.
+
+    Two instances share the spelling of every member. Each task updates
+    the other instance. Change the spelling during preprocessing, then
+    replay without the source or the public name table.
+    """
+    design = """module lane(input bit clk);
+  int value, delta, sampled;
+  always @(posedge clk) sampled <= value + delta;
+  task automatic add(ref int dst, input int n);
+    #1;
+    BODY
+  endtask
+endmodule
+module top;
+  bit clk;
+  lane l(clk), r(clk);
+  initial begin
+    l.value = 'h1fa; r.value = 'h2ff;
+    l.delta = 10; r.delta = 20;
+    r.add(l.value, r.delta);
+    l.add(r.value, l.delta);
+    clk = 1;
+    #1;
+    $display("%0d %0d %0d %0d", l.value, r.value, l.sampled, r.sampled);
+  end
+endmodule
+"""
+    # Only the low byte wraps. Each clocked process uses its own delta.
+    expected = "270 521 280 541\n"
+    source = work / "bindings.sv"
+    saved = work / "bindings.sir"
+    for label, prefix, body in (
+            ("plain", "", "dst[7:0] += n;"),
+            ("macro", "`define UPDATE(D,V) D[0 +: 8] += V\n", "`UPDATE(dst, n);")):
+        source.write_text(prefix + design.replace("BODY", body))
+        if run(source.name).stdout != expected:
+            raise ValueError(f"{label}: a reference updated the wrong instance or bits")
+        sir = run("--dump-sir=1", source.name).stdout
+        source.unlink()
+        # These are simple paths with no escaped characters. Require an
+        # actual table so that a format change cannot disable the check.
+        without, count = re.subn(r'names=\[nameEntry\{[^]]+\];', "names=[];", sir)
+        if count != 1:
+            raise ValueError(f"{label}: could not remove exactly one SIR name table")
+        saved.write_text(without)
+        for tier in ("vm", "native"):
+            if run("--load-sir=" + saved.name, "--tier=" + tier).stdout != expected:
+                raise ValueError(f"{label}, {tier}: slot binding changed without names")
+
+
 def check(exe: str, work: Path) -> None:
     def run(*args: str, code: int = 0, diagnostic: str = ""):
         proc = bounded_run.run([exe, *args], cwd=work, timeout=30)
@@ -78,6 +130,7 @@ endmodule
     run(load, code=2, diagnostic="size limit exceeded")
     saved.unlink()
     run(load, code=2, diagnostic="cannot open SIR file")
+    check_bindings(run, work)
 
 
 def main() -> int:
