@@ -285,7 +285,6 @@ Where they go and how their expected values are treated:
 ### What is left for P3 and later
 
 - Third-party RTL (category C): run Ibex, CVA6 and OpenTitan, referred to by scripts that fetch them, after checking their licences. This is the "real designs" layer (weekly) of the design specification.
-- Differential fuzzing: compare small randomly generated designs between Icarus, tier 1 and tier 2. Whether to adopt a generator is decided in P3, as the design specification says.
 
 ### Relation to the passing conditions
 
@@ -309,6 +308,17 @@ Compare existing PerfCount between like island paths. Use VM with
 islands disabled as an independent semantic reference. Preserve all
 existing expected values. Confirm execution paths in separate diagnostic
 runs and leave diagnostics off during performance timing.
+
+## Random programs (approved 2026-12-20)
+
+[`tools/random_programs.py`](../../tools/random_programs.py) compares what random programs print. It looks for faults between mechanisms, which the matrix of one mechanism does not reach ([proposal](../notes/composition-proposal.md), A). It takes the place of the differential fuzzing that P3 was to decide on.
+
+- **Programs.** A seed gives one program, the same on every machine. It has no race, so the standard gives it one answer, and it uses only what kirimasim has.
+- **Between our own runs.** A program prints the same on the VM, with `--tier=native` and from its saved SIR. A crash, an internal error and "unsupported" are failures. `cli/random_programs` runs 30 fixed seeds in CI, without Icarus.
+- **Against Icarus 13.0.** The nightly job runs 300 seeds that begin at the date. Icarus is only run. Where it refuses a form or is known to differ from the standard, it gets another spelling of the same meaning. kirimasim runs that spelling too and must print the same. The tool lists the spellings, and what it leaves out, with their clauses.
+- **A difference** fails the job, which keeps the seed and the program. The clause of the standard decides which side is right, as for any expected value. A fault of kirimasim gets an issue and a place in a matrix. Where Icarus differs from the standard, the generator gets another spelling or leaves the form out. The random program itself is no regression test.
+- **A program that Icarus refuses** is counted and is no failure. The job fails when Icarus refuses more programs than it runs.
+- `cli/random_programs_judge` puts mistakes into stand-ins for both simulators and checks that the tool reports each.
 
 ## Rules protecting expected values
 
