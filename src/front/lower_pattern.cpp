@@ -78,13 +78,18 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
         row.element = patternLayout(*record, sl);
     } else if (isDynamicContainer(t)) {
         row.kind = Kind::Container;
-        row.value = typeOf(t, sl);
-        if (design_.typeEntry(row.value.detail).fixedRow)
-            unsupported(sl,
-                        "assignment-pattern formatting of a dynamic array of fixed-size arrays");
+        row.value = withoutRows(typeOf(t, sl), sl);
         const auto& element = t.isQueue() ? t.as<ast::QueueType>().elementType
                                           : t.as<ast::DynamicArrayType>().elementType;
-        row.element = patternLayout(element, sl);
+        if (element.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
+            sir::PatternLayout inner;
+            inner.kind = Kind::Container;
+            inner.value = design_.typeEntry(row.value.detail).value;
+            inner.element = patternLayout(*element.getArrayElementType(), sl);
+            row.element = sir::PatternId{static_cast<std::uint32_t>(design_.patterns.size())};
+            design_.patterns.push_back(std::move(inner));
+        } else
+            row.element = patternLayout(element, sl);
     } else {
         row.value = typeOf(t, sl);
         if (t.isEnum()) {
@@ -133,6 +138,10 @@ Lowerer::PatternArgument Lowerer::capturePatternArgument(const ast::Expression& 
         const auto captured = strength ? captureStrengthArgument(expression)
                                        : StrengthArgument{lowerExpr(expression), {}};
         Val value = captured.value;
+        if (sir::isContainer(value.type)) {
+            const auto plain = withoutRows(value.type, sl);
+            if (plain != value.type) value = copyContainer(value, plain, sl);
+        }
         argument.strength = captured.strength;
         if (sir::isIntegral(value.type) || value.type.kind == sir::TypeKind::String ||
             value.type.kind == sir::TypeKind::Real || value.type.kind == sir::TypeKind::ShortReal)

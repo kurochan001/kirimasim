@@ -316,7 +316,7 @@ variant TypeEntry TypeEntryKind::UnpackedStruct unpackedStruct name fields
 variant TypeEntry TypeEntryKind::Array array name element dims
 variant TypeEntry TypeEntryKind::DynArray dynArray name value fixedRow elementDefault
 variant TypeEntry TypeEntryKind::Assoc assoc name value keyLayout keyParts elementDefault
-variant TypeEntry TypeEntryKind::Queue queue name value maxElements elementDefault
+variant TypeEntry TypeEntryKind::Queue queue name value maxElements fixedRow elementDefault
 variant TypeEntry TypeEntryKind::Udp udp name inputs sequential initial rows
 
 # task name handler minimum-operands format-start

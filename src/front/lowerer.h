@@ -463,6 +463,7 @@ public:
     sir::Type containerType(const ast::Type& t, slang::SourceLocation sl);
     Val copyValue(const Val& value, sir::Type destination, slang::SourceLocation sl);
     Val copyContainer(const Val& value, sir::Type want, slang::SourceLocation sl);
+    sir::Type withoutRows(sir::Type type, slang::SourceLocation sl);
     sir::Type unboundedContainerType(sir::Type, slang::SourceLocation);
     Val snapshotValue(const Val& value, slang::SourceLocation sl);
     Val lowerContainerValue(const ast::Expression& e);
@@ -1712,6 +1713,11 @@ public:
     Val packRow(std::span<const Val> elements, sir::Type value, slang::SourceLocation sl);
     void unpackRow(const Val& value, const sir::FixedRow& row, std::vector<Val>& out,
                    slang::SourceLocation sl);
+    /// Whether an expression is such an array as an element of a container
+    /// (SIR_SPEC.md 5.8): its values, and its places as a target.
+    static bool isRow(const ast::Expression& e);
+    void rowValues(const ast::Expression& e, std::vector<Val>& out, slang::SourceLocation sl);
+    void rowPlaces(const ast::Expression& e, std::vector<Place>& out, slang::SourceLocation sl);
     /// One element of a container from an expression of the element's type.
     Val elementValue(const ast::Expression& e, const ast::Type& element, sir::Type value,
                      slang::SourceLocation sl);

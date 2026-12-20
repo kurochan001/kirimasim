@@ -206,6 +206,40 @@ void Lowerer::unpackRow(const Val& value, const sir::FixedRow& row, std::vector<
     }
 }
 
+bool Lowerer::isRow(const ast::Expression& e) {
+    if (!isFixedArray(*e.type)) return false;
+    if (e.kind == ast::ExpressionKind::Call && e.as<ast::CallExpression>().isSystemCall()) {
+        const auto name = e.as<ast::CallExpression>().getSubroutineName();
+        return (name == "pop_front" || name == "pop_back") &&
+               e.type->getArrayElementType()->isIntegral();
+    }
+    if (e.kind != ast::ExpressionKind::ElementSelect) return false;
+    const auto& from = *e.as<ast::ElementSelectExpression>().value().type;
+    return (isQueueOrDynamic(from) || from.isAssociativeArray()) &&
+           e.type->getArrayElementType()->isIntegral();
+}
+
+void Lowerer::rowValues(const ast::Expression& e, std::vector<Val>& out, slang::SourceLocation sl) {
+    const auto row = packedRow(*e.type, sl);
+    if (!row) unsupported(sl, "an unpacked array as a value");
+    unpackRow(e.kind == ast::ExpressionKind::Call ? lowerExpr(e) : lowerElementSelect(e), row->row,
+              out, sl);
+}
+
+void Lowerer::rowPlaces(const ast::Expression& e, std::vector<Place>& out,
+                        slang::SourceLocation sl) {
+    // The elements are parts of the packed value, from its left end.
+    const Place whole = placeOf(e, sl);
+    const auto width = e.type->getArrayElementType()->getBitWidth();
+    const auto type = typeOf(*e.type->getArrayElementType(), sl);
+    for (auto lsb = whole.type.width; lsb != 0;) {
+        lsb -= width;
+        Place part = narrow(whole, lsb, width, sl);
+        part.type = sir::isFourState(type) ? sir::u4(width) : sir::u2(width);
+        out.push_back(std::move(part));
+    }
+}
+
 Val Lowerer::elementValue(const ast::Expression& e, const ast::Type& element, Type value,
                           slang::SourceLocation sl) {
     if (sir::isContainer(value)) return lowerExpr(e);
@@ -383,6 +417,20 @@ void Lowerer::assignElements(const Storage& dst, const ast::Type& t, const ast::
     const auto& source = sourceOf(rhs);
     const auto& element = *t.getArrayElementType();
     const bool joined = source.kind == ast::ExpressionKind::Concatenation;
+    if (isRow(source)) {
+        // An element of a dynamic array, kept as one packed value.
+        std::vector<Place> places;
+        std::vector<Val> values;
+        storagePlaces(dst, t, places, sl);
+        rowValues(source, values, sl);
+        if (places.size() != values.size())
+            unsupported(sl, "assignment of an unpacked array of another shape");
+        for (std::size_t k = 0; k < places.size(); ++k) {
+            const auto type = places[k].type;
+            out.emplace_back(std::move(places[k]), coerce(values[k], type, sl));
+        }
+        return;
+    }
     if (!joined && isFixedArray(*source.type) && fixedSlice(source) == nullptr) {
         // Another array, or a slice of one.
         const auto from = storageOf(source, sl, true);

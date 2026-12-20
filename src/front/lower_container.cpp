@@ -171,7 +171,7 @@ Type Lowerer::containerType(const ast::Type& type, slang::SourceLocation sl) {
     const auto& element = *canonical.getArrayElementType();
     std::optional<sir::FixedRow> fixed;
     Type value;
-    if (!queue && element.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
+    if (element.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
         const auto packed = packedRow(element, sl);
         if (!packed) unsupported(sl, "fixed dynamic-array row with this size or element type");
         fixed = packed->row;
@@ -347,6 +347,20 @@ Val Lowerer::copyValue(const Val& value, Type destination, slang::SourceLocation
     return coerce(value, destination, sl);
 }
 
+Type Lowerer::withoutRows(Type type, slang::SourceLocation sl) {
+    // The same container with each fixed-size element as a dynamic array.
+    if (!sir::isContainer(type) || type.kind == sir::TypeKind::Assoc) return type;
+    const auto row = design_.typeEntry(type.detail);
+    const bool queue = type.kind == sir::TypeKind::Queue;
+    if (row.fixedRow)
+        return containerRow(
+            queue, containerRow(false, row.fixedRow->leaf, 0, std::nullopt, sir::kNone, sl), 0,
+            std::nullopt, sir::kNone, sl);
+    if (!sir::isContainer(row.value)) return type;
+    const auto inner = withoutRows(row.value, sl);
+    return inner == row.value ? type : containerRow(queue, inner, 0, std::nullopt, sir::kNone, sl);
+}
+
 // The one place that gives a container the type of another one. The heap
 // copies between equivalent elements; a queue that elements were gathered in
 // holds rows as plain values, which go to the rows of the array one by one.
@@ -359,13 +373,25 @@ Val Lowerer::copyContainer(const Val& value, Type want, slang::SourceLocation sl
     };
     if (alike(alike, value.type, want)) return emit(Op::ContainerCopy, want, {value.op}, sl);
     const auto from = design_.typeEntry(value.type.detail), to = design_.typeEntry(want.detail);
-    if (from.fixedRow || !to.fixedRow || from.value != to.value)
+    const bool apart = from.fixedRow && !to.fixedRow && sir::isContainer(to.value);
+    if (!apart && (from.fixedRow || !to.fixedRow || from.value != to.value) &&
+        !(sir::isContainer(from.value) && sir::isContainer(to.value)))
         unsupported(sl, "conversion between arrays whose elements are arrays of different kinds");
+    const bool queue = want.kind == sir::TypeKind::Queue;
+    if (queue && to.maxElements != 0)
+        // The bound applies to the whole value (7.10.5), as for other copies.
+        return emit(
+            Op::ContainerCopy, want,
+            {copyContainer(value,
+                           containerRow(true, to.value, 0, to.fixedRow, to.elementDefault, sl), sl)
+                 .op},
+            sl);
     const auto size = sir::u2(64);
     const auto count = emit(Op::ContainerSize, size, {value.op}, sl);
     const auto storage = newFrameVar(want);
-    const auto made =
-        emit(Op::ContainerNew, want, {coerce(count, sir::s4(64), sl).op, constant(want, 0).op}, sl);
+    const auto made = queue ? constant(want, 0)
+                            : emit(Op::ContainerNew, want,
+                                   {coerce(count, sir::s4(64), sl).op, constant(want, 0).op}, sl);
     emitVoid(Op::Fstore, {Operand::frame(storage), made.op}, sl);
     const auto receiver =
         emit(Op::RefMake, sir::refType(want.detail), {Operand::frame(storage)}, sl);
@@ -378,8 +404,22 @@ Val Lowerer::copyContainer(const Val& value, Type want, slang::SourceLocation sl
     const auto more = emit(Op::Lt, sir::u2(1), {at.op, count.op}, sl);
     terminate(Op::BrIf, {more.op, Operand::block(body), Operand::block(done)}, sl);
     setBlock(body);
-    const auto row = emit(Op::ContainerRead, from.value, {value.op, at.op}, sl);
-    emitVoid(Op::ContainerWrite, {Operand::typeRow(want.detail), receiver.op, at.op, row.op}, sl);
+    Val row = emit(Op::ContainerRead, from.value, {value.op, at.op}, sl);
+    if (apart) {
+        std::vector<Val> elements;
+        unpackRow(row, *from.fixedRow, elements, sl);
+        std::vector<Operand> operands;
+        operands.reserve(elements.size());
+        for (const Val& element : elements)
+            operands.push_back(element.op);
+        row = emit(Op::ContainerPack, to.value, std::move(operands), sl);
+    } else if (sir::isContainer(from.value))
+        row = copyContainer(row, to.value, sl);
+    if (queue)
+        emitVoid(Op::QueuePushBack, {Operand::typeRow(want.detail), receiver.op, row.op}, sl);
+    else
+        emitVoid(Op::ContainerWrite, {Operand::typeRow(want.detail), receiver.op, at.op, row.op},
+                 sl);
     const auto next = emit(Op::Add, size, {at.op, constant(size, 1).op}, sl);
     emitVoid(Op::Fstore, {Operand::frame(index), next.op}, sl);
     jump(head, sl);
@@ -863,8 +903,7 @@ std::optional<Val> Lowerer::lowerContainerMethod(const ast::CallExpression& call
         unsupported(sl, "dynamic container method '" + std::string(name) + "'");
     const auto receiver = containerReference(self, false, sl);
     const auto argument = [&](const ast::Expression& e) {
-        const auto value = lowerExpr(e);
-        return snapshotValue(sir::isContainer(element) ? value : coerce(value, element, sl), sl);
+        return snapshotValue(elementValue(e, *self.type->getArrayElementType(), element, sl), sl);
     };
     std::vector<Operand> operands{Operand::typeRow(type.detail), receiver.op};
     Op op = Op::ContainerClear;

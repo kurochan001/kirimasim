@@ -256,7 +256,7 @@ private:
                 if (!good()) return;
                 if constexpr (std::is_same_v<decltype(member), ErrorOrigin Instr::*>)
                     if (entry.*member == ErrorOrigin::Unknown) return;
-                if (optionalField<T>(name)) {
+                if (optionalField<T>(entry, name)) {
                     const auto& field = entry.*member;
                     if constexpr (requires { field.empty(); }) {
                         if (field.empty()) return;
@@ -510,7 +510,7 @@ private:
         visitFields(entry, [&](auto name, auto member) {
             if constexpr (std::is_same_v<decltype(member), ErrorOrigin Instr::*>)
                 optional |= std::uint64_t{1} << count;
-            if (optionalField<T>(name)) optional |= std::uint64_t{1} << count;
+            if (optionalField<T>(entry, name)) optional |= std::uint64_t{1} << count;
             ++count;
         });
         if (count >= 64) return fail("record schema exceeds field limit");

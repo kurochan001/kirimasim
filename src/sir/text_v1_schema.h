@@ -92,6 +92,15 @@ template <typename T> constexpr bool optionalField(std::string_view name) {
     return false;
 }
 
+/// Whether a field of one kind of a record is written only when it differs
+/// from its default: the fixed row of a queue, which format 1 got after that
+/// of a dynamic array.
+template <typename T> bool optionalField(const T& record, std::string_view name) {
+    if constexpr (std::is_same_v<T, TypeEntry>)
+        if (record.kind == TypeEntryKind::Queue && name == "fixedRow") return true;
+    return optionalField<T>(name);
+}
+
 template <typename E> struct EnumItemText {
     E value;
     std::string_view name;

@@ -326,6 +326,7 @@ void Lowerer::targetPlaces(const ast::Expression& e, std::vector<Place>& out,
             targetPlaces(*element, out, sl);
         return;
     }
+    if (isRow(e)) return rowPlaces(e, out, sl);
     const auto storage = storageOf(e, sl, true);
     if (!storage) unsupported(sl, "aggregate assignment target");
     storagePlaces(*storage, *e.type, out, sl);
@@ -333,7 +334,7 @@ void Lowerer::targetPlaces(const ast::Expression& e, std::vector<Place>& out,
 
 void Lowerer::targetStores(const ast::Expression& target, const Storage& from, const ast::Type& t,
                            Stores& out, slang::SourceLocation sl) {
-    if (!isPattern(target)) {
+    if (!isPattern(target) && !isRow(target)) {
         const auto to = storageOf(target, sl, true);
         if (!to) unsupported(sl, "aggregate assignment target");
         copyAggregate(*to, from, t, out, sl);
