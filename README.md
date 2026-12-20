@@ -101,10 +101,14 @@ A phase groups development goals, while an execution tier describes how a design
 the [glossary](docs/GLOSSARY.md#execution-tier) explains why P1 uses tier 1 and P3 implements
 tier 2.
 
+<a id="p1-exit-scope-and-later-work"></a>
+<a id="p1-exit-criteria"></a>
+<a id="progress-against-the-exit-criteria"></a>
+
 | Phase | Purpose | Status |
 | --- | --- | --- |
 | P0 | Build, CI, specifications and test groundwork | Complete |
-| P1 | Front end, shared kernel and first execution tier; runs the listed scope and compares it with Icarus 13.0 on 188 probes | Complete (judged on 2026-11-15 at `241e6aaf`) |
+| P1 | Front end, shared kernel and first execution tier. [Scope and exit criteria](docs/spec/P1_SCOPE.md) | Completed on 2026-11-15 at `241e6aaf`. [Icarus 13.0 comparison and exit results](docs/notes/p1-m8-report.md) |
 | P2 | Finalize SIR v1 and the runtime boundary | Complete on 2026-11-22. [Exit results](docs/notes/p2-runtime-review.md#p2-exit-checks) |
 | P3 | Tier 2 C++ generation and practical RTL performance targets | Complete in 0.3.0. [Exit measurements](docs/BENCHMARKS.md#p3-performance-targets) |
 | P4 | Suspending VM/native calls, intermediate-signal observation, and fused static-island evaluation with direct slot access | Complete in 0.4.0. [Exit record](docs/notes/p4-exit.md). The two-state Ibex target carries forward to [P15](docs/notes/p15-fewer-events-plan.md). P8 preparation proposed ([4a, 4b](docs/notes/p8-preparation.md#p4)) |
@@ -166,11 +170,12 @@ selected fixes, compatibility checks and remaining gaps.
 
 See the [changelog](CHANGELOG.md) and [status history](docs/STATUS_HISTORY.md) for earlier releases and milestones.
 
+<a id="p1-implementation-progress"></a>
+
 ### What works
 
-The [P1 support inventory](docs/P1_SUPPORT.md) gives exact type, lifetime,
-selection and execution-context limits. [P1 Features](docs/P1_FEATURES.md)
-provides runnable examples.
+The [support inventory](docs/P1_SUPPORT.md) lists limits by type and execution context.
+See also the [runnable examples](docs/P1_FEATURES.md) and the [reference manual](docs/REFERENCE_MANUAL.md).
 
 - **RTL and values:** modules, parameters, generate, interfaces/modports,
   packages, arbitrary-width two-/four-state integers, real/string values,
@@ -199,121 +204,15 @@ provides runnable examples.
   formatting/scanning, file and memory I/O, random functions, plusargs,
   VCD/FST including interface/program scopes, statistics and resource limits.
 
-### P1 implementation progress
-
-This table covers P1 features, additions in later phases and remaining limits. **Partial support does not mean that every form or interaction is
-implemented.** The linked inventories define each tested boundary; syntax
-accepted by slang alone does not count as execution support.
-
-| Area | Implemented and verified | Remaining work |
-| --- | --- | --- |
-| Front end and RTL values | Pinned slang ([ledger](docs/notes/slang-patches.md)); [frontend limits](docs/notes/elaboration-limits-execution.md) and [compatibility modes](docs/notes/compatibility-execution.md); modules, hierarchy, packages, generate, integral/real/string values and fixed aggregates | Unsupported lowering forms, user-defined net types and other boundaries in [P1 Support](docs/P1_SUPPORT.md) |
-| Scheduling and processes | All time-slot regions; procedures, automatic captures, signal/expression events, NBA/event-NBA, program execution and named-fork disable within their supported subsets | Remaining [managed-event](docs/GLOSSARY.md#managed-event)/control forms, object-dependent observers and broader clocking support |
-| Dynamic containers | Shared heap, typed SIR/VM, collection, dynamic arrays, queues, supported runtime array methods, associative arrays with integral, string, class handle or [structure keys](docs/spec/SIR_SPEC.md#p2-associative-arrays-with-structure-keys); [argument-only wildcard function calls](docs/notes/wildcard-function-dependencies.md) and [static integral container observers](docs/notes/implicit-container-execution.md) | Queue slice writes and the sensitivity, element and storage limits in the [container inventory](docs/P1_SUPPORT.md#dynamic-container-foundation) |
-| Classes | Construction, typed fields, inheritance, direct/virtual calls, waiting tasks, casts, [explicit clocked object bodies](docs/notes/class-clocked-execution.md), [comb/latch class bodies](docs/notes/class-implicit-execution.md), blocking writes to property selections, static properties per specialization, scalar event fields and supported function `ref` arguments | Property NBA targets, event arrays, object-dependent static observers and other [class boundaries](docs/P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary) |
-| Ports and force/release | Fixed-array and eligible static partial input/output/inout ports, effective net kinds, directed integral conversions and registered-net force/release | Broader partial/retained port identities, conversion/force combinations and unsupported targets |
-| Nets, gates, UDPs and switches | Strength resolution, wide UDPs, six directed MOS and six passive switch kinds on eligible static terminals | Broader switch and port combinations |
-| Formatting and input/output | Source `%p`/`%0p`, [class handle identifiers](docs/spec/SYSTEM_TASKS.md#39-p-and-0p), captured strength `%v`, supported scanning, file/memory I/O and multidimensional integral `$fread` | Remaining storage formatting and input/selection combinations in [P1 Support](docs/P1_SUPPORT.md#formatting-and-input-limits) |
-| Specify and timing | [Scalar paths](docs/notes/specify-execution.md), [conditional paths](docs/notes/specify-state-execution.md), vector and edge-sensitive paths, pulse control, timing checks and [SDF annotation](docs/notes/p6-sdf-execution.md) | Passive paths and [SDF forms outside P6](docs/notes/p6-sdf-execution.md) |
-| VPI | [Explicit library loading, registered calls and callbacks](docs/notes/vpi-execution.md), static numeric reflection, variable writes and force/release, [whole-net force/release](docs/notes/vpi-net-write-execution.md), [immediate and delayed deposits on eligible nets and bits](docs/spec/VPI_SPEC.md#values-delay-modes-and-scheduled-events-p56-slice-2), [unsigned packed-bit views](docs/notes/vpi-packed-bit-values.md) and [next-time observers](docs/notes/vpi-next-time-callback.md) | Net bit force/release, part-select writes, passive deposits and additional object, API and callback forms. See the [P5 cocotb 2.1.0 results](docs/notes/p5-exit.md) |
-| Waveforms | VCD and [native FST](docs/notes/fst-execution.md), including interface/program scopes, aliases, filtering, glitch output and dump controls | Extended strength dumps, class/dynamic data; FST viewer interoperability and performance remain unconfirmed |
-
-[P1_SCOPE](docs/spec/P1_SCOPE.md) defines the P1 exit list. For the current scope, see [P1 Support](docs/P1_SUPPORT.md) and the [reference manual](docs/REFERENCE_MANUAL.md).
+<a id="remaining-p1-functionality-2026-10-26"></a>
+<a id="remaining-p1-functionality"></a>
 
 ### What does not work yet
 
-<a id="remaining-p1-functionality-2026-10-26"></a>
+- You cannot use a nonblocking assignment such as `obj.count <= n` to update a [class instance property](docs/P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary).
+- [VPI](docs/P1_SUPPORT.md#first-vpi-execution-subset) can `force` and `release` a whole net. These operations are unavailable on individual net bits.
 
-<a id="remaining-p1-functionality"></a>
-
-#### P1 exit scope and later work
-
-P1 **used a fixed set of 188 probes for comparison with Icarus Verilog 13.0**.
-It makes no claim of parity with Icarus beyond that list, and it is not a test-count
-percentage.
-
-At P1 exit (`241e6aaf`), 186 of the 188 fixed probes were evaluated. The two exclusions were the
-`wire real` extension and a frontend timeout on `dense_udp_coverage`.
-[Linux results](docs/measurements/2026-11-14-wsl2/icarus13-closed-exit-linux-241e6aaf.json) · [macOS results](docs/measurements/2026-11-14/icarus13-closed-exit-macos-241e6aaf.json)
-
-The November 19 dev run with slang `e81bcd25` passed `dense_udp_coverage`. It evaluated **187 of 188**
-probes against Icarus 13.0, with `real_net` excluded, zero required gaps and zero independent failures.
-The 25 differences between Icarus output and the recorded expectations were unchanged.
-[Pin comparison](docs/measurements/2026-11-19/slang-e81bcd25-probes.json) · [Grounds for the 25 differences](docs/notes/p1-reference-mismatch-grounds.md)
-
-The separate [VPI/queue follow-up](docs/notes/vpi-packed-bit-values.md) fixes
-unsigned packed-bit value handling and records two further queue-implicit
-execution gaps outside this inventory.
-
-The [first VPI execution subset](docs/notes/vpi-execution.md) now supports explicit
-`--vpi=<file>` loading, registered tasks/functions, static numeric reflection,
-variable writes/force/release and supported callbacks in tier 1.
-[Release result values](docs/notes/vpi-release-results.md) are returned in the requested format.
-[Automatic value formats](docs/notes/vpi-object-value-formats.md) now distinguish
-declared scalars, integers, reals and packed vectors in reads, callbacks and release.
-[Whole automatic integral arguments](docs/notes/vpi-argument-declarations.md) retain
-declared bounds and scalar/vector metadata for bit reads. Immediate writes require a writable binding.
-Saved views retain their original activation and reject access after it ends.
-[VPI deposits](docs/spec/VPI_SPEC.md#values-delay-modes-and-scheduled-events-p56-slice-2) can update a writable net immediately or after a delay.
-To update one bit, obtain a `vpiNetBit` with `vpi_handle_by_index`.
-Net selects passed as system task arguments are read-only. [Whole-net force and release](docs/notes/vpi-net-write-execution.md)
-share ownership with HDL and support callback reentry. The VPI subset used by cocotb 2.1.0 runs since P5.
-
-The [first scalar specify subset](docs/notes/specify-execution.md) executes module
-paths with twelve-transition delays, input-time selection, default inertial filtering
-and force continuation. [Simple state-dependent `if`/`ifnone` paths](docs/notes/specify-state-execution.md)
-now select conditions at functional arrival. Vector and conditional edge-sensitive
-paths, pulse control, timing checks and `$sdf_annotate` run since P6; passive paths remain work.
-
-Remaining work includes VPI beyond the documented subsets, the remaining
-specify forms, some `%p` storage forms, object-dependent static observers,
-property NBA targets, implicit sensitivity and container/event combinations,
-and remaining port/force, input and selection combinations documented in
-[P1 Support](docs/P1_SUPPORT.md). Eligible static partial inout ports use [physical identity](docs/notes/partial-inout-port-execution.md). [Source pattern formatting](docs/notes/source-pattern-formatting.md) now connects
-the [shared renderer](docs/GLOSSARY.md#shared-renderer)/SIR path. [Captured strength `%v` and registered-net force/release](docs/notes/strength-format-execution.md) now use the complete interval and existing per-bit owners. [Native FST output](docs/notes/fst-execution.md) now runs through `--wave=<file>.fst`, sharing VCD selection/timing and dump controls. Its soft compressed-block size limit can exceed the requested final byte size.
-
-Comparison work must map the necessary standard subset, extensions and external
-interfaces separately. Deferred extensions and broader `with`/string streaming
-targets or event assignment retain their documented decisions.
-
-### P1 exit criteria
-
-[TEST_SUITE](docs/spec/TEST_SUITE.md) and [P1_SCOPE](docs/spec/P1_SCOPE.md)
-are authoritative. **Support for Icarus Verilog's `wire real` extension is not a
-mandatory P1 condition. Cases with a confirmed dependency on this extension do
-not prevent P1 completion when unsupported.** Standard `real` features retain
-their existing scope; crashes, hangs and internal errors remain failures. See
-the [classification and evidence](docs/notes/p1-wire-real-exception.md).
-Recorded pass-rate, mandatory-test and seven-night fuzz
-gates have evidence of success. Their dates, populations and reference builds
-are in [Recorded validation counts](docs/VALIDATION_COUNTS.md).
-The final [M8](docs/GLOSSARY.md#m8) assessment reconciled the target revision's comparisons on both
-operating systems, mandatory tests and the preceding seven formal nightly fuzz runs.
-The 145 human checks are scheduled for P7 or later.
-
-#### Progress against the exit criteria
-
-**P1 is complete.** Every row was measured at `241e6aaf`, the revision the
-maintainer chose, and on 2026-11-15 the maintainer judged the conditions met. Historical gates are recorded in
-[counts.json](docs/counts.json) and [Recorded validation counts](docs/VALIDATION_COUNTS.md).
-The [M8 report](docs/notes/p1-m8-report.md) gathers the evidence.
-
-| Criterion | Evidence at P1 exit | Status |
-| --- | --- | --- |
-| At least as many passes as the pinned Icarus build on sv-tests simulation tests, on both Linux and macOS | Of 344 tests: Linux kirimasim 253 / Icarus 211; macOS kirimasim 253 / Icarus 210 (the scheduled nightly of 2026-11-14 UTC at `241e6aaf`). Criterion reference: Icarus 14.0 devel `04cc493` | Met at `241e6aaf` |
-| At least 90% of the fixed 1,466-entry own RTL population | 1,456 pass (99.3%); 10 unsupported, at `241e6aaf` on macOS and Linux and in its nightly. The frozen population is unchanged | Met at `241e6aaf` |
-| All P1-mandatory tests pass, with the specified later-phase exclusion | The [required list](docs/spec/TEST_SUITE.md#list-of-required-tests) all passes among the 13,858 dev tests at `241e6aaf` on Linux and macOS, and its CI passed every job. `cb/input_sample_1step` passed. P5.2 added the deferred [`context_resume_thread`](tests/context/dpi_resume_thread.cpp) test. | Met at `241e6aaf` |
-| No fast-value/reference disagreement in seven consecutive formal nightly fuzz runs at 100 times the rounds | 19 scheduled nights through 2026-11-14 (UTC) without a difference, the last at `241e6aaf`; the latest seven read | Met at `241e6aaf` |
-| The fixed list of 188 probes against Icarus Verilog 13.0, with `real_net` and `dense_udp_coverage` out of scope by source hash | Comparisons at `241e6aaf` on [Linux](docs/measurements/2026-11-14-wsl2/icarus13-closed-exit-linux-241e6aaf.json) and [macOS](docs/measurements/2026-11-14/icarus13-closed-exit-macos-241e6aaf.json), with the check of the list: exit 0 on both. The other 186 show no required-scope gap, with the same 25 reference mismatches | Met (judged 2026-11-15) |
-| The mechanisms of the closed list pass their matrices and are described in [P1 Support](docs/P1_SUPPORT.md) | The matrices pass in CI; [the evidence is listed](docs/notes/p1-m8-report.md#named-mechanisms) | Met (judged 2026-11-15) |
-| A stated ground for each of the 25 reference mismatches | [Written down](docs/notes/p1-reference-mismatch-grounds.md) and approved on 2026-11-07 | Met (judged 2026-11-15) |
-| Human review of 145 checks ([TEST_SUITE](docs/spec/TEST_SUITE.md)) | 0 of 145 completed by people at P1 exit. An AI pre-review was prepared for the maintainer. | P7 or later |
-
-These rows are separate conditions, not equally weighted units of language
-completion, and they define no P1 completion percentage.
-The M8 judgment was made on 2026-11-15, from the measurements at `241e6aaf`
-gathered in the [M8 report](docs/notes/p1-m8-report.md). This update does not remeasure the
-Icarus 14.0 feature inventory.
+See [remaining work and scope](docs/P1_SUPPORT.md#remaining-work-and-scope) for other limits.
 
 ### Test results
 

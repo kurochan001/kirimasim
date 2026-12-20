@@ -96,10 +96,15 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 
 フェーズは開発目標の区分、実行の層（tier）は設計を動かす方式であり、P1が第1層、P3が第2層となる関係は[用語集](docs/GLOSSARY.ja.md#execution-tier)で確認できます。
 
+<a id="p1-完了時の範囲とその後の課題"></a>
+<a id="p1-の合格条件"></a>
+<a id="p1-の完了条件"></a>
+<a id="完了条件ごとの進捗"></a>
+
 | フェーズ | 目的 | 状態 |
 | --- | --- | --- |
 | P0 | ビルド・CI・仕様・テストの土台 | 完了 |
-| P1 | front、共有 kernel、第 1 実行層。一覧の範囲を実行し、Icarus 13.0 と 188 プローブで比較 | 完了（2026-11-15 に `241e6aaf` で判定） |
+| P1 | フロントエンド、共有カーネル、第 1 実行層。[対象範囲と完了条件](docs/spec/P1_SCOPE.ja.md) | 2026-11-15 に `241e6aaf` で完了。[Icarus 13.0 との比較と判定結果](docs/notes/p1-m8-report.ja.md) |
 | P2 | SIR v1 と runtime 境界の確定 | 2026-11-22 完了。[終了時の検証結果](docs/notes/p2-runtime-review.ja.md#p2-完了時の検証) |
 | P3 | 第 2 層の C++ 生成と現実的な RTL 性能目標の達成 | 0.3.0 で完了。[完了時の実測](docs/BENCHMARKS.ja.md#p3-performance-targets) |
 | P4 | 待機をまたぐ VM・生成 C++ 呼び出し、中間信号の観測、静的アイランドの融合評価と直接の読み書き | 0.4.0 で完了。[完了時の記録](docs/notes/p4-exit.ja.md)。Ibex の 2 値の速度目標は [P15](docs/notes/p15-fewer-events-plan.ja.md) 以降に持ち越します。P8 に向けた準備を提案中（[4a、4b](docs/notes/p8-preparation.ja.md#p4)） |
@@ -158,10 +163,12 @@ C の `context` インポートタスクから、エクスポートした SV タ
 
 過去のリリースと各フェーズの完了時の記録は[変更履歴](CHANGELOG.ja.md)と[状況の履歴](docs/STATUS_HISTORY.ja.md)にあります。
 
+<a id="p1-の機能別進捗"></a>
+
 ### 動くもの
 
-正確な型・寿命・選択・実行文脈の制限は [P1 対応表](docs/P1_SUPPORT.ja.md)、
-実行できる例は [P1 の機能例](docs/P1_FEATURES.ja.md)にあります。
+[機能別の対応表](docs/P1_SUPPORT.ja.md)で型や実行条件ごとの制限を確認できます。
+[実行例](docs/P1_FEATURES.ja.md)と[リファレンスマニュアル](docs/REFERENCE_MANUAL.ja.md)も参照してください。
 
 - **RTL と値：** module、parameter、generate、interface/modport、package、任意幅の 2 値・4 値整数、
   real・string、固定配列・構造体、対応済みの動的配列・queue。
@@ -183,104 +190,12 @@ C の `context` インポートタスクから、エクスポートした SV タ
   表示・実行時の書式と scan、file・memory I/O、乱数関数、
   plusargs、interface/program scope も含む VCD/FST、統計、資源上限。
 
-### P1 の機能別進捗
-
-P1 で扱った機能について、後続フェーズで追加した対応と残る制限をまとめています。
-**一部対応は、すべての形・組合せの実装完了を意味しません。** 検証した正確な境界はリンク先の対応表にあります。
-slang が構文を受理するだけでは、実行への対応に数えません。
-
-| 分野 | 実装・検証済みの範囲 | 残る作業 |
-| --- | --- | --- |
-| フロントエンドと RTL の値 | 固定した slang（[台帳](docs/notes/slang-patches.ja.md)）、[フロントエンドの上限](docs/notes/elaboration-limits-execution.ja.md)・[互換モード](docs/notes/compatibility-execution.ja.md)、module・階層・package・generate、整数・real・string、固定配列・構造体 | 未対応の変換形、ユーザー定義ネット型など、[P1 対応表](docs/P1_SUPPORT.ja.md)の境界 |
-| スケジューリングとプロセス | 全時刻スロット領域、対応範囲内の手続き・automatic 捕捉・信号／式イベント・NBA/event-NBA・program・名前付き fork の disable | 残る [managed event](docs/GLOSSARY.ja.md#managed-event)／制御の形、object 依存の監視、より広い clocking |
-| 動的コンテナ | 共有 heap、型付き SIR/VM、回収、動的配列・queue、対応済みの実行時配列メソッド、整数・文字列・クラスハンドル・[構造体をキーとする連想配列](docs/spec/SIR_SPEC.ja.md#p2-の構造体をキーとする連想配列)、[実引数だけに反応するワイルドカード関数呼出し](docs/notes/wildcard-function-dependencies.ja.md)、[静的な整数コンテナの暗黙監視](docs/notes/implicit-container-execution.ja.md) | キューのスライスへの代入、[コンテナ対応表](docs/P1_SUPPORT.ja.md#動的コンテナの共通基盤)にある感度・要素型・格納の制限 |
-| class | 構築、型付き field、継承、直接／virtual call、待機する task、cast、[明示クロック本体の object 操作](docs/notes/class-clocked-execution.ja.md)、[comb/latch のclass操作](docs/notes/class-implicit-execution.ja.md)、プロパティの選択部分へのブロッキング代入、特殊化ごとの static プロパティ、単一の event フィールド、対応する関数の `ref` 引数 | プロパティへの NBA、event 配列、オブジェクトに依存する静的な監視などの[class の境界](docs/P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界) |
-| ポートと force/release | 固定配列・対応する静的部分 input/output/inout、実効 net kind、方向付き整数変換、登録 net の force/release | より広い部分接続・保持したポート identity、変換と force の組合せ、未対応の代入先 |
-| net・gate・UDP・switch | 強度の解決、広幅UDP、対応する静的端子での6種の有向MOS・6種の受動switch | より広いswitchとportの組み合わせ |
-| 書式と入出力 | ソースの `%p`・`%0p`、[クラスハンドルの識別表示](docs/spec/SYSTEM_TASKS.ja.md#39-p-と-0p)、捕捉した強度の `%v`、対応済みの scan・file/memory I/O・多次元整数 `$fread` | [P1 対応表](docs/P1_SUPPORT.ja.md#書式と入力の制限)にある残る格納形式の表示と、入力・選択の組合せ |
-| specify と timing | [スカラーパス](docs/notes/specify-execution.ja.md)、[条件付きパス](docs/notes/specify-state-execution.ja.md)、ベクトル端子、エッジ依存パス、パルス制御、タイミングチェック、[SDF の反映](docs/notes/p6-sdf-execution.ja.md) | 受動接続のパスと [P6 の対象外の SDF 形式](docs/notes/p6-sdf-execution.ja.md) |
-| VPI | [ライブラリの明示的な読み込み、登録した呼び出しとコールバック](docs/notes/vpi-execution.ja.md)、静的な数値の取得、変数への書き込みと force/release、[ネット全体の force/release](docs/notes/vpi-net-write-execution.ja.md)、[対象のネット全体とビットへの即時・遅延付き deposit](docs/spec/VPI_SPEC.ja.md#値遅延モード予定されたイベントp56-スライス-2)、[符号なしの packed ビットの参照](docs/notes/vpi-packed-bit-values.ja.md)、[次時刻の観測](docs/notes/vpi-next-time-callback.ja.md) | ネットのビット単位の force/release、範囲選択への書き込み、受動接続への deposit、その他のオブジェクト・API・コールバック。[P5 の cocotb 2.1.0 の結果](docs/notes/p5-exit.ja.md)を参照 |
-| 波形 | interface/program scope、alias、filter、glitch 出力、dump 制御を含む VCD と [native FST](docs/notes/fst-execution.ja.md) | 拡張の強度 dump、class/動的データ。FST の viewer 互換性・性能は未確認 |
-
-P1 完了時の範囲は [P1_SCOPE](docs/spec/P1_SCOPE.ja.md) で定めています。現在の対応範囲は [P1 対応表](docs/P1_SUPPORT.ja.md)と[リファレンスマニュアル](docs/REFERENCE_MANUAL.ja.md)にあります。
-
 ### まだ動かないもの
 
-#### P1 完了時の範囲とその後の課題
+- [クラスのインスタンスプロパティ](docs/P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)に `obj.count <= n` のようなノンブロッキング代入はできません。
+- [VPI](docs/P1_SUPPORT.ja.md#vpiの最初の実行範囲) では、ネット全体を `force`・`release` できますが、個々のビットには適用できません。
 
-P1 では、**Icarus Verilog 13.0 との比較に固定の 188 プローブを使いました**。
-その一覧を超えて Icarus との同等性は主張しません。テスト件数の割合で判定するものでもありません。
-
-P1完了時（`241e6aaf`）には、固定188プローブのうち186件を評価しました。対象外は `wire real` 拡張と、`dense_udp_coverage` のフロントエンドでの時間切れでした。[Linuxの測定](docs/measurements/2026-11-14-wsl2/icarus13-closed-exit-linux-241e6aaf.json)・[macOSの測定](docs/measurements/2026-11-14/icarus13-closed-exit-macos-241e6aaf.json)
-
-11月19日のdevビルドでは、固定版slang `e81bcd25` で `dense_udp_coverage` が通りました。Icarus 13.0との比較では **188件中187件を評価**し、対象外は `real_net` のみ、必須範囲の不足と独立した失敗はともに0件でした。Icarusの出力が期待値と異なる25件は前回と同じです。[固定版の比較](docs/measurements/2026-11-19/slang-e81bcd25-probes.json)・[25件の判断根拠](docs/notes/p1-reference-mismatch-grounds.ja.md)
-
-別の [VPI と queue の追跡調査](docs/notes/vpi-packed-bit-values.ja.md)では、packed のビットを符号なしで扱う修正をしました。
-この一覧の外にある、queue の暗黙の感度で実行できない 2 件も記録しています。
-
-[VPI の最初の実行範囲](docs/notes/vpi-execution.ja.md)は、第 1 層で動きます。`--vpi=<file>` による明示的な読み込み、
-task と関数の登録、静的な数値の reflection、変数の書き込みと force/release、対応する callback が使えます。
-[release の結果](docs/notes/vpi-release-results.ja.md)は、指定された形式で返します。
-[値の形式の自動選択](docs/notes/vpi-object-value-formats.ja.md)では、読み取り、callback、release のいずれでも、
-宣言された scalar、integer、real、packed vector を区別します。
-[automatic の整数引数全体](docs/notes/vpi-argument-declarations.ja.md)は、宣言の範囲と scalar/vector の情報を保ったまま、
-ビットを読み取れます。即時の書き込みは、書き込み権限のある引数に限ります。保存した view は元の呼び出しに結び付いており、その呼び出しの終了後のアクセスは拒否します。
-[VPI の deposit](docs/spec/VPI_SPEC.ja.md#値遅延モード予定されたイベントp56-スライス-2) では、書き込み可能なネットを即時または遅延付きで更新できます。
-1 ビットを更新するには `vpi_handle_by_index` で `vpiNetBit` を取得します。システムタスクの引数に渡したネットの選択は読み取り専用です。
-[ネット全体の force/release](docs/notes/vpi-net-write-execution.ja.md) は HDL と所有権を共有し、コールバックからの再入にも対応します。cocotb 2.1.0 が使う VPI は P5 で動きます。
-
-[specify の最初のスカラー範囲](docs/notes/specify-execution.ja.md)は、module path を実行します。12 種の遷移の遅延、入力時刻での選択、
-既定の慣性除去、force 中の継続を含みます。
-[単純な状態依存の `if`／`ifnone`](docs/notes/specify-state-execution.ja.md)も、機能上の到着時点の条件で選びます。
-vector と条件付きのエッジ依存の path、pulse control、timing check、`$sdf_annotate` は P6 で動きます。受動接続の path は残作業です。
-
-残る課題は、文書化した範囲を超える VPI、上記の残る specify の形、`%p` の一部の格納形式、
-オブジェクトに依存する静的な監視、プロパティへの NBA、残る暗黙の感度とコンテナ・イベントの組み合わせ、
-[P1 対応表](docs/P1_SUPPORT.ja.md)にある port/force、入力、選択の組み合わせです。
-対応する静的な部分 inout ポートは、[物理的な identity](docs/notes/partial-inout-port-execution.ja.md)を使います。
-[ソースのパターン表示](docs/notes/source-pattern-formatting.ja.md)は、[共有の renderer](docs/GLOSSARY.ja.md#shared-renderer)と SIR の経路につながっています。
-[捕捉した強度の `%v` と登録 net の force/release](docs/notes/strength-format-execution.ja.md)は、完全な区間と、既存のビットごとの所有者を使います。
-[native FST 出力](docs/notes/fst-execution.ja.md)を `--wave=<file>.fst` で実行でき、VCD と対象選択・時刻・dump 制御を共有します。圧縮 block 単位の緩い容量制限のため、最終ファイルのバイト数は指定値を超える場合があります。
-
-比較では、必要な標準の部分集合、拡張、外部インターフェースを分けて対応付ける必要があります。
-保留した拡張、広い `with`・文字列 streaming の代入先、event の代入は文書化した判断を保ちます。
-
-<a id="p1-の合格条件"></a>
-
-### P1 の完了条件
-
-[TEST_SUITE](docs/spec/TEST_SUITE.ja.md) と [P1_SCOPE](docs/spec/P1_SCOPE.ja.md) が正本です。
-**Icarus Verilog 拡張である `wire real` への対応は、P1 の必須条件に含めません。
-この拡張への依存が確認されたケースは、未サポートであっても P1 の達成を妨げません。**
-標準の`real`関連機能は既存の範囲を保ち、クラッシュ・ハング・内部エラーは引き続き失敗として扱います。
-[分類と確認記録](docs/notes/p1-wire-real-exception.ja.md)を参照してください。
-保存した合格率・必須一覧・7 晩の fuzz 条件には成功の証拠があります。
-測定日・母集団・参照ビルドは[検証件数の記録](docs/VALIDATION_COUNTS.ja.md)に分けています。
-最終の [M8](docs/GLOSSARY.ja.md#m8) 判定では、対象版の両 OS 比較、必須テスト、直近 7 回の正式 nightly fuzz を
-照合しました。人による確認 145 件は P7 以降に行います。
-
-#### 完了条件ごとの進捗
-
-**P1 は完了しました。** 下表の各行は、保守者が選んだ版 `241e6aaf` で測ったもので、2026-11-15 に保守者が
-条件を満たしたと判定しました。過去の条件の記録は
-[counts.json](docs/counts.json) と[検証件数の記録](docs/VALIDATION_COUNTS.ja.md)にあります。
-[M8 の報告](docs/notes/p1-m8-report.ja.md)に証拠をまとめています。
-
-| 完了条件 | P1 完了時の記録 | 状態 |
-| --- | --- | --- |
-| sv-tests のシミュレーション成功数が、Linux・macOS 両方で固定版 Icarus 以上 | 344 件中、Linux は kirimasim 253 / Icarus 211、macOS は kirimasim 253 / Icarus 210（2026-11-14（UTC）の定時の夜間実行、`241e6aaf`）。条件用の参照は Icarus 14.0 devel `04cc493` | `241e6aaf` で達成 |
-| 固定した独自 RTL 母集団 1,466 件の 90% 以上が成功 | `241e6aaf` の macOS と Linux、その夜間実行で 1,456 件成功（99.3%）、未対応 10 件。固定母集団は変更なし | `241e6aaf` で達成 |
-| 規定の後続フェーズ除外を適用した P1 必須テストの全件成功 | [必須一覧](docs/spec/TEST_SUITE.ja.md#必須テストの一覧)は、`241e6aaf` の dev の 13,858 件の中で Linux と macOS の両方で全件成功し、その CI もすべてのジョブが成功。`cb/input_sample_1step` は成功。P5 に移した [`context_resume_thread`](tests/context/dpi_resume_thread.cpp) は P5.2 で追加済みです | `241e6aaf` で達成 |
-| 試行回数 100 倍の正式 nightly fuzz を 7 回連続で実施し、高速な値演算と参照実装に不一致がないこと | 2026-11-14（UTC）までの定時実行 19 夜で差なし（最後は `241e6aaf`）。直近 7 回を読んだ | `241e6aaf` で達成 |
-| Icarus Verilog 13.0 と比べる固定した 188 プローブの一覧（`real_net` と `dense_udp_coverage` はソースのハッシュで対象外） | `241e6aaf` での比較、[Linux](docs/measurements/2026-11-14-wsl2/icarus13-closed-exit-linux-241e6aaf.json) と [macOS](docs/measurements/2026-11-14/icarus13-closed-exit-macos-241e6aaf.json)：一覧の検査を含めて両方で exit 0。残る 186 件に必須範囲の差はなく、参照側の不一致は同じ 25 件 | 満たす（2026-11-15 に判定） |
-| 閉じた一覧の機構が行列テストを通り、[P1 対応表](docs/P1_SUPPORT.ja.md)に説明がある | 行列テストは CI で成功。[証拠の一覧](docs/notes/p1-m8-report.ja.md#名前を挙げた機構) | 満たす（2026-11-15 に判定） |
-| 参照側の不一致 25 件それぞれの根拠の明記 | [文書にして](docs/notes/p1-reference-mismatch-grounds.ja.md) 2026-11-07 に承認 | 満たす（2026-11-15 に判定） |
-| 人の確認 145 件（[TEST_SUITE](docs/spec/TEST_SUITE.ja.md)） | P1 完了時の人による確認は 145 件中 0 件。保守者向けに AI の下見を用意した | P7 以降に実施 |
-
-各行は独立した条件であり、言語全体を等分したものではありません。P1 の完了率は算出できません。
-M8 の判定は 2026-11-15 に、`241e6aaf` での測定（[M8 の報告](docs/notes/p1-m8-report.ja.md)にまとめたもの）で
-行いました。この更新で Icarus 14.0 の
-機能一覧を再測定したわけではありません。
+その他の制限は[対応表の「残っている作業と対象範囲」](docs/P1_SUPPORT.ja.md#残っている作業と対象範囲)にあります。
 
 ### テスト結果
 
