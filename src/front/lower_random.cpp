@@ -1994,11 +1994,7 @@ std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
         scope.variables.push_back(symbol);
         types.push_back(type);
         declared.push_back(target->type);
-        // A class property by its cell, as the ref actual of a function: the
-        // reference ends with the call, within the step (SIR_SPEC.md 5.8).
-        refs.push_back(isObjectProperty(*target)
-                           ? propertyRef(*target, sl).op
-                           : referencePlace(placeOf(*target, sl), false, sl).op);
+        refs.push_back(referencePlace(placeOf(*target, sl), false, sl).op);
     }
     std::vector<sir::ConstraintItem> items;
     if (constraints != nullptr) lowerConstraintBlock(*constraints, scope, items);

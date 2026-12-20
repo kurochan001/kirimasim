@@ -5124,18 +5124,20 @@ private:
             return Exit::Ret;
         }
         if (in.op == Op::ObjectRef) {
-            // The cell of a container field, as container.cell names a nested
-            // one: the receiver operations do not change (SIR_SPEC.md 5.8).
+            // The cell of an object field or one element of its fixed array
+            // (SIR_SPEC.md 5.8).
             const auto object = get(1);
             if (!objectStatus(f, in, object.error)) return Exit::Error;
             const auto cell = heap_.objectCell(
                 object.value,
                 kernel::ObjectFieldId{kernel::ObjectClassId{ops[0].id}, ops[0].member});
             if (!objectStatus(f, in, cell.error)) return Exit::Error;
-            // A fixed array of containers holds one handle per word. An invalid
-            // selection names no cell, like a missing parent in container.cell.
+            // A fixed array of containers holds one handle per word, and one
+            // of vectors the words of each element. An invalid selection names
+            // no cell, like a missing parent in container.cell.
             const auto& field = d_.classes[ops[0].id].fields[ops[0].member];
-            const auto word = elementOf(field.dims, ops, 2);
+            std::optional<std::uint64_t> word = elementOf(field.dims, ops, 2);
+            if (word) *word *= chunksOf(field.type);
             if (!word && options_.boundsCheck) invalidBounds(in);
             if (word && *word >= refWordLimit) {
                 objectStatus(f, in, E::InvalidField);

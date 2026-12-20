@@ -441,7 +441,7 @@ Val Lowerer::copyContainer(const Val& value, Type want, slang::SourceLocation sl
 }
 
 Val Lowerer::referencePlace(const Place& place, bool isConst, slang::SourceLocation sl) {
-    if (place.home == Place::Home::Object) unsupported(sl, "reference to a class property");
+    if (place.home == Place::Home::Object) return objectReference(place, sl);
     const auto type = sir::isClass(place.type)
                           ? sir::classRefType(place.type.object, isConst)
                           : sir::refType(sir::isContainer(place.type) ? place.type.detail
@@ -485,25 +485,7 @@ Val Lowerer::referencePlace(const Place& place, bool isConst, slang::SourceLocat
 }
 
 Val Lowerer::containerReference(const ast::Expression& e, bool isConst, slang::SourceLocation sl) {
-    return receiverOfPlace(placeOf(e, sl), sl, isConst);
-}
-
-Val Lowerer::receiverOfPlace(const Place& place, slang::SourceLocation sl, bool isConst) {
-    if (place.home == Place::Home::Object && sir::isContainer(place.type)) {
-        // The cell of the container a class property holds, for a receiver
-        // within this statement (SIR_SPEC.md 5.8, object.ref). A ref
-        // argument naming a class property stays unsupported (referencePlace).
-        if (!place.receiver) throw std::logic_error("missing class receiver in lowering");
-        const auto& field = design_.classes[place.container.object.index()].fields[place.leaf];
-        if (place.kind != Place::Kind::Element || place.indices.size() != field.dims.size())
-            unsupported(sl, "whole class array property");
-        if (field.constant) unsupported(sl, "container receiver in a const class property");
-        std::vector<Operand> args{Operand::classField({place.container.object, place.leaf}),
-                                  place.receiver->op};
-        args.insert(args.end(), place.indices.begin(), place.indices.end());
-        return emit(Op::ObjectRef, sir::refType(place.type.detail), std::move(args), sl);
-    }
-    return referencePlace(place, isConst, sl);
+    return referencePlace(placeOf(e, sl), isConst, sl);
 }
 
 Val Lowerer::containerIndex(const ast::Expression& e, const Val& receiver, Type type,
@@ -998,7 +980,7 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
             erase(type, *changed);
         else
             for (const Storage& member : *members)
-                erase(storageType(member), receiverOfPlace(storagePlace(member), sl));
+                erase(storageType(member), referencePlace(storagePlace(member), false, sl));
         return none;
     }
     const bool firstOrLast = name == "first" || name == "last";
@@ -1076,7 +1058,7 @@ Val Lowerer::lowerStructQueueMethod(const ast::CallExpression& call,
     std::vector<Type> rows;
     for (const Storage& member : members) {
         rows.push_back(storageType(member));
-        receivers.push_back(receiverOfPlace(storagePlace(member), sl));
+        receivers.push_back(referencePlace(storagePlace(member), false, sl));
     }
     std::optional<Val> index;
     if ((name == "delete" && args.size() == 2) || name == "insert")
@@ -1129,7 +1111,7 @@ bool Lowerer::structContainerPop(const ast::Expression& e, std::vector<Val>& out
     for (std::uint32_t k = 0; k < leafCount(*record); ++k) {
         const Storage member = leafAt(*st, k);
         const Type row = storageType(member);
-        const auto receiver = receiverOfPlace(storagePlace(member), sl);
+        const auto receiver = referencePlace(storagePlace(member), false, sl);
         out.push_back(emit(name == "pop_front" ? Op::QueuePopFront : Op::QueuePopBack,
                            design_.typeEntry(row.detail).value,
                            {Operand::typeRow(row.detail), receiver.op}, sl));
@@ -1151,21 +1133,27 @@ void Lowerer::allocateEntry(const Place& place, slang::SourceLocation sl) {
     referencePlace(element, false, sl);
 }
 
-Val Lowerer::propertyRef(const ast::Expression& property, slang::SourceLocation sl) {
-    // The cell of a class property without fixed dimensions, of an integral,
-    // real, string or container type (SIR_SPEC.md 5.8, object.ref).
-    const auto place = classPlace(property, sl);
-    if (!place || place->home != Place::Home::Object || place->kind != Place::Kind::Element ||
-        !place->indices.empty() || !place->receiver)
-        unsupported(sl, "reference to a class property");
-    const auto& field = design_.classes[place->container.object.index()].fields[place->leaf];
+Val Lowerer::objectReference(const Place& place, slang::SourceLocation sl) {
+    // The one place that makes object.ref (SIR_SPEC.md 5.8): the cell of a
+    // property, of a leaf of a structure property or of an element of either,
+    // of an integral, real, string or container type.
+    if (place.kind != Place::Kind::Element) unsupported(sl, "reference to a part of a property");
+    if (!place.receiver) throw std::logic_error("missing class receiver in lowering");
+    const auto& field = design_.classes[place.container.object.index()].fields[place.leaf];
     const Type type = field.type;
     const bool scalar = sir::isIntegral(type) || type.kind == sir::TypeKind::Real ||
                         type.kind == sir::TypeKind::ShortReal || type.kind == sir::TypeKind::String;
-    if ((!sir::isContainer(type) && !scalar) || field.constant || !field.dims.empty())
+    if ((!sir::isContainer(type) && !scalar) || field.constant)
         unsupported(sl, "reference to a class property of this type");
-    return emit(
-        Op::ObjectRef, sir::refType(sir::isContainer(type) ? type.detail : sir::TypeId{sir::kNone}),
-        {Operand::classField({place->container.object, place->leaf}), place->receiver->op}, sl);
+    std::vector<Operand> args{Operand::classField({place.container.object, place.leaf}),
+                              place.receiver->op};
+    args.insert(args.end(), place.indices.begin(), place.indices.end());
+    // A fixed array is named by its first element, as in refTo.
+    for (std::size_t d = place.indices.size(); d < field.dims.size(); ++d)
+        args.push_back(
+            constant(sir::s2(32), static_cast<std::uint64_t>(std::int64_t{field.dims[d].left})).op);
+    return emit(Op::ObjectRef,
+                sir::refType(sir::isContainer(type) ? type.detail : sir::TypeId{sir::kNone}),
+                std::move(args), sl);
 }
 }  // namespace kirimasim::front

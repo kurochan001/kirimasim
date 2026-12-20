@@ -399,7 +399,7 @@ std::pair<std::uint32_t, std::uint32_t> Lowerer::refParams(const ast::VariableSy
 }
 
 void Lowerer::refArguments(const ast::Expression& actual, const ast::Type& formal, bool isConst,
-                           bool waits, std::vector<Operand>& ops, slang::SourceLocation sl) {
+                           std::vector<Operand>& ops, slang::SourceLocation sl) {
     if (const auto* record = structContainer(formal)) {
         // A container of structures: a reference to each member container
         // (SIR_SPEC.md 8).
@@ -416,13 +416,6 @@ void Lowerer::refArguments(const ast::Expression& actual, const ast::Type& forma
         if (!st) unsupported(sl, "a ref argument of this actual");
         for (std::uint32_t k = 0; k < leafCount(formal); ++k)
             ops.push_back(refTo(leafAt(*st, k), isConst, sl).op);
-        return;
-    }
-    if (isObjectProperty(actual) && !isAggregate(*actual.type)) {
-        // A class property as the ref actual of a function, which ends
-        // within the step: object.ref (SIR_SPEC.md 5.8).
-        if (waits) unsupported(sl, "a class property as a ref argument of a task");
-        ops.push_back(propertyRef(actual, sl).op);
         return;
     }
     ops.push_back(refOf(actual, isConst, sl).op);
@@ -491,9 +484,10 @@ Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLoc
         if (isRow(element->value()))
             unsupported(sl, "reference to an element of a fixed-size array that a container holds");
     }
-    // A whole container held by a class property is not a receiver: its
-    // reference could outlive the statement, so it stays unsupported there.
-    if (isDynamicContainer(*actual.type) || actual.type->isAssociativeArray())
+    // Calls and mailbox outputs name the same cells, including the ones
+    // the caller keeps while the callee waits (SIR_SPEC.md 5.8).
+    if (isDynamicContainer(*actual.type) || actual.type->isAssociativeArray() ||
+        (isObjectProperty(actual) && !isAggregate(*actual.type)))
         return referencePlace(placeOf(actual, sl), isConst, sl);
     // The variable a ref argument refers to: a variable, an element of an
     // unpacked array, or a member of an unpacked structure (13.5.2), with
@@ -744,12 +738,9 @@ Val Lowerer::refTo(const Storage& st, bool isConst, slang::SourceLocation sl) {
     // The one place a reference is made: to a slot or frame variable, or to
     // the element its indices, evaluated already, choose; for a structure,
     // to one of its leaves (SIR_SPEC.md 8). The call writes what it refers
-    // to, unless the argument is const. A leaf of a structure held by a class
-    // property is a reference to a class property, which stays unsupported.
-    if (st.object) unsupported(sl, "reference to a class property");
-    // An element of a container of structures: a reference to the element of
-    // the leaf's member container (SIR_SPEC.md 4.2, 8).
-    if (!st.selects.empty()) return referencePlace(storagePlace(st), isConst, sl);
+    // to, unless the argument is const. Both an object field and an element
+    // of a member container already have a place (SIR_SPEC.md 4.2, 5.8, 8).
+    if (st.object || !st.selects.empty()) return referencePlace(storagePlace(st), isConst, sl);
     std::vector<Operand> ops{st.frame ? Operand::frame(st.var) : Operand::slot(st.slot)};
     ops.insert(ops.end(), st.elem.begin(), st.elem.end());
     // A selected element can itself be a fixed array. The reference names
@@ -1165,8 +1156,7 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
         const sir::Param& prm = params[first];
         const ast::Type& ft = formals[i]->getType();
         if (prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) {
-            refArguments(*outputPlace(args[i]), ft, prm.dir == sir::Direction::ConstRef, callWaits,
-                         ops, sl);
+            refArguments(*outputPlace(args[i]), ft, prm.dir == sir::Direction::ConstRef, ops, sl);
             continue;
         }
         if (structContainer(ft) != nullptr) {

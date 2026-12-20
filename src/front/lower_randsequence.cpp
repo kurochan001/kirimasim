@@ -756,15 +756,15 @@ private:
             passed.push_back(&v);
         }
         const auto reference = [&](const ast::Expression& actual, const ast::VariableSymbol& v) {
-            lower_.refArguments(actual, v.getType(), v.flags.has(ast::VariableFlags::Const),
-                                sub.waits, ops, sl);
+            lower_.refArguments(actual, v.getType(), v.flags.has(ast::VariableFlags::Const), ops,
+                                sl);
         };
         for (const auto* v : sub.outer)
             reference(name(*v), *v);
         for (std::size_t i = 0; i < p.arguments.size(); ++i)
             reference(passed[i] != nullptr ? name(*passed[i]) : *outputPlace(args[i]),
                       passed[i] != nullptr ? *passed[i] : *p.arguments[i]);
-        if (value != nullptr) lower_.refArguments(*value, *value->type, false, sub.waits, ops, sl);
+        if (value != nullptr) lower_.refArguments(*value, *value->type, false, ops, sl);
         if (sub.breaks) reference(name(*broke_), *broke_);
         lower_.callProduction(sub, std::move(ops), sl);
         checkEnd(p, sl);

@@ -1192,7 +1192,7 @@ public:
     /// The operands that pass `actual` by reference to a formal of type
     /// `formal`, in the order of refParams.
     void refArguments(const ast::Expression& actual, const ast::Type& formal, bool isConst,
-                      bool waits, std::vector<sir::Operand>& ops, slang::SourceLocation sl);
+                      std::vector<sir::Operand>& ops, slang::SourceLocation sl);
     /// The format and value arguments of $display, $write and $sformatf.
     /// `radix` is how values without a specifier print: 'd', or 'b', 'o'
     /// or 'h' for the forms with that suffix (SYSTEM_TASKS.md 3.1).
@@ -1539,11 +1539,8 @@ public:
     Val lowerStructQueueMethod(const ast::CallExpression& call,
                                const ast::UnpackedStructType& record,
                                const std::vector<Storage>& members, slang::SourceLocation sl);
-    /// A reference to the container a place holds, as the receiver of a
-    /// container instruction: object.ref for a class property.
-    Val receiverOfPlace(const Place& place, slang::SourceLocation sl, bool isConst = false);
-    /// object.ref of a class property, as the ref actual of a function.
-    Val propertyRef(const ast::Expression& property, slang::SourceLocation sl);
+    /// object.ref for a variable field, including references across waits.
+    Val objectReference(const Place& place, slang::SourceLocation sl);
     /// Makes a missing associative entry that a read-modify-write names (7.8.7).
     void allocateEntry(const Place& place, slang::SourceLocation sl);
     /// An assignment with a delay or event control inside it (9.4.5).

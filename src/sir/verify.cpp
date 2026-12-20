@@ -1845,26 +1845,6 @@ private:
             return &blocks[static_cast<std::size_t>(defBlock[o.id])]
                         .instrs[static_cast<std::size_t>(defIndex[o.id])];
         };
-        // A reference that object.ref makes is used only as the receiver of
-        // a container instruction, by load.ref, or as an actual of a function
-        // call or a variable of randomize.vars, which end within the step
-        // (SIR_SPEC.md 5.8).
-        for (std::size_t b = 0; b < nb; ++b)
-            for (const auto& in : blocks[b].instrs)
-                for (std::size_t i = 0; i < in.operands.size(); ++i) {
-                    const auto* source = definition(in.operands[i]);
-                    const bool actual =
-                        (in.op == Op::Call && i >= 1) ||
-                        ((in.op == Op::ObjectCall || in.op == Op::ObjectCallDirect) && i >= 2) ||
-                        (in.op == Op::RandomizeVars && i >= 1);
-                    if (source && source->op == Op::ObjectRef &&
-                        !((isContainerOp(in.op) && i == 1) || (in.op == Op::LoadRef && i == 0) ||
-                          actual))
-                        error(bw(b),
-                              "the result of object.ref is only a container receiver or a "
-                              "function's actual",
-                              in.loc);
-                }
         for (std::size_t b = 0; b < nb; ++b)
             for (const auto& in : blocks[b].instrs) {
                 const bool foreign = in.op == Op::Syscall && !in.operands.empty() &&

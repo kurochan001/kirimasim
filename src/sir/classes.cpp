@@ -665,13 +665,13 @@ std::vector<VerifyError> verifyObjectInstruction(const Design& d, const ClassVal
                         bad("property write has the wrong value type");
                 }
                 if (in.op == Op::ObjectRef) {
-                    // Only container receivers can select a fixed array element (5.8).
+                    // A reference selects one element of a fixed array field (5.8).
                     const bool container = isContainer(field.type);
                     const bool scalar = isIntegral(field.type) ||
                                         field.type.kind == TypeKind::Real ||
                                         field.type.kind == TypeKind::ShortReal ||
                                         field.type.kind == TypeKind::String;
-                    if (field.constant || (!container && (!scalar || !field.dims.empty())))
+                    if (field.constant || (!container && !scalar))
                         bad("object.ref needs a variable container or a scalar integral, real or "
                             "string field");
                     else if (in.type != refType(container ? field.type.detail : TypeId{kNone}))
