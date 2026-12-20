@@ -1,0 +1,25 @@
+whole #2 a: 0001 b: 0010
+kept #2 a: 0001 b: 0010
+again #2 a: 0001 b: 0011
+itself #2 a: 0001 b: 0011
+parts #2 a: 0001 b: 0010
+leaves #2 a: 0001 b: 0011
+equal 10x0
+unequal 01x
+case 0101
+first #2 a: 0001 b: 0010
+second #2 a: 0001 b: 0010
+either #0
+both #2 a: 0001 b: 0010
+into #0
+input #2 a: 0001 b: 0010
+output #2 a: 0001 b: 0011
+inout before #2 a: 0001 b: 0011
+inout after #2 a: 0001 b: 0010
+const ref #2 a: 0001 b: 0011
+ref before #2 a: 0001 b: 0011
+ref after #2 a: 0001 b: 0010
+initial #2 a: 0001 b: 0010
+result #2 a: 0001 b: 0010
+scheduled #2 a: 0001 b: 0010
+updated #2 a: 0001 b: 0011

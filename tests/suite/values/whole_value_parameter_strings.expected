@@ -1,0 +1,9 @@
+localparam <ab> <d>
+package <ab> <c>
+class <ab> <c>
+argument <ab> <d>
+equal 100
+either <ab> <>
+instances 10
+index 0 <ab>
+index 1 <d>

@@ -1,0 +1,1 @@
+whole_value_memory_enum_property.sv:32: error: $readmemh: "in.mem" line 1: 0 is no value of the enumerated type [top @ 0ns]

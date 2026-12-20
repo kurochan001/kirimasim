@@ -1,0 +1,10 @@
+empty #5 00 00 00 00 00
+empty cast #5 00 00 00 00 00
+one #5 51 00 00 00 00
+one cast #5 51 00 00 00 00
+short #5 61 62 63 00 00
+short cast #5 61 62 63 00 00
+equal #5 61 62 63 64 65
+equal cast #5 61 62 63 64 65
+long #5 61 62 63 64 65
+long cast #5 61 62 63 64 65

@@ -1,0 +1,7 @@
+declared #5 61 62 63 00 00
+property #5 61 62 63 00 00
+automatic #5 61 62 63 64 65
+argument #5 61 62 63 00 00
+result #5 61 62 63 64 65
+scheduled #5 61 62 63 64 65
+parameter #5 61 62 63 64 65

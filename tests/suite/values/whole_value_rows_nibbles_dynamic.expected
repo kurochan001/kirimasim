@@ -1,0 +1,13 @@
+made #2 0001 0010 0011 1x0z 0101 0110
+row to row #2 1x0z 0101 0110 1x0z 0101 0110
+rows x1xx
+arguments #2 0110 0101 1x0z 0111 1000 zzzz
+copy #2 0110 0101 1x0z 0111 1000 zzzz
+its change #2 0111 1000 zzzz 0111 1000 zzzz
+one element #2 0110 0101 0001 0111 1000 zzzz
+resized #4 0110 0101 0001 0111 1000 zzzz xxxx xxxx xxxx xxxx xxxx xxxx
+pattern #2 0111 1000 zzzz 0001 0010 0011
+other kind #3 0111 1000 zzzz 0001 0010 0011 1x0z 0101 0110
+sizes 01
+visited 9
+inside 1

@@ -1,0 +1,17 @@
+swrite 2 #2 61 62
+swrite 5 #5 61 62 63 64 65
+swrite 7 #7 61 62 63 64 65 66 67
+swrite 0 #0
+sformat #4 34 32 2d 78
+percent s <42-x>
+no specifier 42-x|
+run time <42-x>
+wide <    42-x>
+cast <42-x>
+zeros <AB>5
+scanned 7 2
+format 1 19
+target 2 5
+scanned text #4 77 6f 72 64
+end -1
+not assigned #4 6b 65 65 70

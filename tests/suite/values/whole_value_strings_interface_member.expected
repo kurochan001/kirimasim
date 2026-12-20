@@ -1,0 +1,28 @@
+whole <ab> <c>
+kept <ab> <c>
+again <ab> <d>
+itself <ab> <d>
+parts <ab> <c>
+leaves <ab> <d>
+literal <ab> <d>
+equals literal 1
+equal 1000
+unequal 011
+case 0100
+first <ab> <c>
+second <ab> <c>
+either <ab> <>
+both <ab> <c>
+into <ab> <>
+input <ab> <c>
+output <ab> <d>
+inout before <ab> <d>
+inout after <ab> <c>
+const ref <ab> <d>
+ref before <ab> <d>
+ref after <ab> <c>
+initial <ab> <c>
+result <ab> <c>
+printed 1
+scheduled <ab> <c>
+updated <ab> <d>

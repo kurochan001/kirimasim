@@ -1,0 +1,9 @@
+localparam 1.500 2.250
+package 1.500 2.000
+class 1.500 2.000
+argument 1.500 2.250
+equal 100
+either 1.500 0.000
+instances 10
+index 0 1.500
+index 1 2.250

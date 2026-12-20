@@ -273,6 +273,80 @@ TEST(ContainerSir, VirtualMembersMustResolveToTheNamedStorageOfEachInstance) {
     EXPECT_NE(errorsOf(d).find("duplicate concrete instance"), std::string::npos);
 }
 
+TEST(ContainerSir, VirtualMembersCanBeArraysAndContainersOfOneShape) {
+    // A whole array or container of an interface is a member too, with the
+    // same dimensions in every instance (VALUE_SEMANTICS.md 3.9).
+    Design d = playground();
+    ASSERT_EQ(errorsOf(d), "");
+    const auto first = static_cast<std::uint32_t>(d.slots.size());
+    const auto instance = static_cast<std::uint32_t>(d.instances.size());
+    const SlotId fixed[] = {SlotId{first}, SlotId{first + 1}};
+    const SlotId queue[] = {SlotId{first + 2}, SlotId{first + 3}};
+    for (const char* name : {"a", "b"})
+        d.instances.push_back({name, "link"});
+    const Type items = queueType(TypeId{1});
+    for (const auto& [name, type] : {std::pair{"a.data", u2(8)}, std::pair{"b.data", u2(8)},
+                                     std::pair{"a.items", items}, std::pair{"b.items", items}}) {
+        d.names.push_back({name, SlotId{static_cast<std::uint32_t>(d.slots.size())}});
+        d.slots.push_back({name, type});
+        d.slots.back().instance = InstanceId{instance + (name[0] == 'b' ? 1 : 0)};
+    }
+    d.slots[first].dims = d.slots[first + 1].dims = {{3, 0}};
+    d.interfaces = {
+        {"link",
+         "link",
+         {InstanceId{instance}, InstanceId{instance + 1}},
+         {{"data", u2(8), {fixed[0], fixed[1]}}, {"items", items, {queue[0], queue[1]}}}}};
+    EXPECT_EQ(errorsOf(d), "");
+    for (const ArrayDim other : {ArrayDim{0, 3}, ArrayDim{4, 0}}) {
+        d.slots[first + 1].dims = {other};
+        EXPECT_NE(errorsOf(d).find("invalid member storage"), std::string::npos);
+    }
+    d.slots[first + 1].dims.clear();
+    EXPECT_NE(errorsOf(d).find("invalid member storage"), std::string::npos);
+}
+
+TEST(ContainerSir, AQueueWritesItsFixedRowOnlyWhenItHasOne) {
+    // Format 1 got the field after that of a dynamic array: a file without
+    // it keeps its text (SIR_SPEC.md, "P2 dynamic arrays of fixed unpacked
+    // rows").
+    TypeEntry row;
+    row.kind = TypeEntryKind::Queue;
+    row.name = "rows";
+    row.value = u4(8);
+    const auto printed = [&](const std::optional<FixedRow>& fixed) {
+        row.fixedRow = fixed;
+        Design d = playground();
+        d.types.push_back(row);
+        EXPECT_EQ(errorsOf(d), "");
+        auto verified = verifyDesign(std::move(d));
+        if (!verified.verified) return std::string();
+        const auto text = print1(*verified.verified);
+        return text ? *text : std::string();
+    };
+    const auto read = [](const std::string& text) -> std::optional<FixedRow> {
+        const auto parsed = parse1(text);
+        EXPECT_TRUE(parsed.verified);
+        if (!parsed.verified) return std::nullopt;
+        EXPECT_EQ(print1(*parsed.verified), text);
+        return parsed.verified->design().types.back().fixedRow;
+    };
+    const std::string plain = printed(std::nullopt);
+    const std::string rows = printed(FixedRow{1, 0, s4(4)});
+    ASSERT_FALSE(plain.empty());
+    ASSERT_FALSE(rows.empty());
+    const auto mentions = [](const std::string& text) {
+        std::size_t n = 0;
+        for (auto at = text.find("fixedRow="); at != std::string::npos;
+             at = text.find("fixedRow=", at + 1))
+            ++n;
+        return n;
+    };
+    EXPECT_EQ(mentions(rows), mentions(plain) + 1);
+    EXPECT_FALSE(read(plain));
+    EXPECT_EQ(read(rows), (FixedRow{1, 0, s4(4)}));
+}
+
 TEST(ContainerSir, TextKeepsDescriptorsBoundsAndReceiverReferences) {
     const auto d = playground();
     ASSERT_EQ(errorsOf(d), "");

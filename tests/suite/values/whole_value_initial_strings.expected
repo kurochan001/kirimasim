@@ -1,0 +1,19 @@
+variable <ab> <c>
+from a variable <ab> <c>
+package <ab> <c>
+property <ab> <c>
+const property <ab> <d>
+static property <ab> <c>
+from a property <ab> <c>
+interface <ab> <d>
+automatic <ab> <d>
+copy of it <ab> <d>
+static <ab> <c>
+in a loop <ab> <c>
+in a loop <ab> <c>
+automatic <ab> <d>
+copy of it <ab> <d>
+static <ab> <d>
+in a loop <ab> <c>
+in a loop <ab> <c>
+from a parameter <ab> <d>

@@ -1,0 +1,18 @@
+00 1010
+0?0 0 null
+01 0101
+0?1 0 null
+02 0101
+0?2 null null
+10 0101
+1?0 0 null
+11 1010
+1?1 0 1
+12 0101
+1?2 null null
+20 0101
+2?0 null null
+21 0101
+2?1 null null
+22 1010
+2?2 null null

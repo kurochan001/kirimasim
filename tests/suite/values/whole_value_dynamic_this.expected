@@ -1,0 +1,26 @@
+whole #3 0001 0010 0011
+kept #3 0001 0010 0011
+again #2 0001 0010
+itself #2 0001 0010
+parts #3 0001 0010 0011
+leaves #2 0001 0010
+literal #3 0001 zzzz 0011
+equals literal 0
+equal 10x0
+unequal 01x
+case 0101
+first #3 0001 0010 0011
+second #3 0001 0010 0011
+either #0
+both #3 0001 0010 0011
+into #3 0001 xxxx 0011
+input #3 0001 0010 0011
+output #2 0001 0010
+inout before #2 0001 0010
+inout after #3 0001 0010 0011
+const ref #2 0001 0010
+ref before #2 0001 0010
+ref after #3 0001 0010 0011
+initial #3 0001 0010 0011
+result #3 0001 0010 0011
+printed 1

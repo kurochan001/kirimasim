@@ -1,0 +1,5 @@
+sort <> <fig> <pear>
+rsort <pear> <fig> <>
+reverse <fig> <> <pear>
+shuffle <> <fig> <pear>
+original <pear> <> <fig>

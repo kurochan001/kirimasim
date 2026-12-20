@@ -1,0 +1,28 @@
+whole 0 null
+kept 0 null
+again 0 1
+itself 0 1
+parts 0 null
+leaves 0 1
+literal 0 1
+equals literal 1
+equal 1000
+unequal 011
+case 0100
+first 0 null
+second 0 null
+either 0 null
+both 0 null
+into 0 null
+input 0 null
+output 0 1
+inout before 0 1
+inout after 0 null
+const ref 0 1
+ref before 0 1
+ref after 0 null
+initial 0 null
+result 0 null
+printed 1
+scheduled 0 null
+updated 0 1

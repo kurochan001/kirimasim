@@ -1,0 +1,10 @@
+empty #1 00
+empty cast #1 00
+one #1 51
+one cast #1 51
+short #1 61
+short cast #1 61
+equal #1 61
+equal cast #1 61
+long #1 61
+long cast #1 61

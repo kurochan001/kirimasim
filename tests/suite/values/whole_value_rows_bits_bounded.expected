@@ -1,0 +1,15 @@
+made #2 1 0 1 1 0 0 0 0 0 0
+row to row #2 0 0 0 0 0 0 0 0 0 0
+rows 1101
+arguments #2 0 0 0 0 0 1 1 1 1 1
+copy #2 0 0 0 0 0 1 1 1 1 1
+its change #2 1 1 1 1 1 1 1 1 1 1
+one element #2 0 0 0 0 1 1 1 1 1 1
+inserted #4 1 0 1 1 0 0 0 0 0 0 0 0 0 0 1 1 1 1 1 1
+popped #3 0 0 0 0 0 0 0 0 0 1 1 1 1 1 1
+deleted #2 0 0 0 0 1 1 1 1 1 1
+joined #4 0 0 0 0 1 1 1 1 1 1 1 1 1 1 1 0 0 0 0 1
+other kind #5 0 0 0 0 1 1 1 1 1 1 1 1 1 1 1 0 0 0 0 1 0 0 0 0 0
+sizes 01
+visited 50
+inside 1

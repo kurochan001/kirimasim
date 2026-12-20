@@ -1,0 +1,6 @@
+one #2 a: 0001 b: 0010
+other #2 a: 0001 b: 0011
+through the handle #2 a: 0001 b: 0010
+equal 01
+copied #2 a: 0001 b: 0011
+modport #2 a: 0001 b: 0010

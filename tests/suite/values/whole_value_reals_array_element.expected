@@ -1,0 +1,28 @@
+whole 1.500 2.000
+kept 1.500 2.000
+again 1.500 2.250
+itself 1.500 2.250
+parts 1.500 2.000
+leaves 1.500 2.250
+literal 1.500 2.250
+equals literal 1
+equal 1000
+unequal 011
+case 0100
+first 1.500 2.000
+second 1.500 2.000
+either 1.500 0.000
+both 1.500 2.000
+into 1.500 0.000
+input 1.500 2.000
+output 1.500 2.250
+inout before 1.500 2.250
+inout after 1.500 2.000
+const ref 1.500 2.250
+ref before 1.500 2.250
+ref after 1.500 2.000
+initial 1.500 2.000
+result 1.500 2.000
+printed 1
+scheduled 1.500 2.000
+updated 1.500 2.250
