@@ -89,7 +89,7 @@ P17 comes after P16 M2 and M7 and before the rest of P16 (approved 2026-12-19; t
 | M2, done on 2026-12-20 ([result](p17-m2-proposal.md#result-2026-12-20)) | Unpacked array concatenation with whole arrays among its items, and into every kind of array; queues and dynamic arrays assigned to fixed-size arrays | 7.6, 10.10 | 180 |
 | M3, done on 2026-12-20 ([result](p17-m3-proposal.md#result-2026-12-20)) | Assignment patterns as targets | 10.9 | 153 |
 | M4, done on 2026-12-20 ([result](p17-m4-proposal.md#result-2026-12-20)) | Bit-stream casts from and to unpacked structures and dynamic arrays | 6.24.3 | 216 |
-| M5 | Comparison of whole arrays and the single forms that are left | 7.6, 11.2.2 | 59 |
+| M5 ([proposal](p17-m5-proposal.md)) | Comparison of whole arrays and the single forms that are left | 7.6, 11.2.2 | 59 |
 
 - **Why a phase of its own:** P16 is about assertions and the language around them. These forms share other code: what a whole array or structure is when it is read, written or passed on.
 - **Why before the rest of P16:** five milestones reach three times as many tests as the rest of P16, and none of them waits for another phase.
