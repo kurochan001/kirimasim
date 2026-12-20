@@ -41,12 +41,22 @@ if sys.argv[1] == mistake.partition(": ")[0] and sys.argv[-1] != "i.sv":
         code, out, err = 2, "", "x.sv:1:1: error: unsupported: something"
 if mistake == "spelling" and sys.argv[-1] == "i.sv":
     out = wrong(out)
+if sys.argv[-1] in ("objects.sv", "--load-sir=objects.sir"):
+    # A common error in every mode must still differ from the model.
+    if mistake == "objects all" and sys.argv[1] != "--dump-sir=1":
+        out = wrong(out)
+    if mistake == "objects native" and sys.argv[1] == "--tier=native":
+        out = wrong(out)
+    if mistake == "objects saved" and sys.argv[1] == "--load-sir=objects.sir":
+        out = wrong(out)
+    if mistake == "objects dump" and sys.argv[1] == "--dump-sir=1":
+        code = 3
 sys.stdout.write(out)
 sys.stderr.write(err)
 sys.exit(code)
 """
 IVERILOG = COMMON + """
-if mistake == "Icarus refuses":
+if mistake in ("Icarus refuses", "objects native"):
     sys.exit("i.sv:1: sorry: something")
 pathlib.Path("x.vvp").write_text(pathlib.Path("i.sv").read_text())
 """
@@ -66,6 +76,10 @@ EXPECTED = {
     "spelling": "--tier=vm i.sv differs from the VM: line ",
     "Icarus": "differs from Icarus: line ",
     "Icarus refuses": "refused: i.sv:1: sorry: something",
+    "objects all": "--tier=vm objects.sv differs from the Python model: line ",
+    "objects native": "--tier=native objects.sv differs from the Python model: line ",
+    "objects saved": "--load-sir=objects.sir differs from the Python model: line ",
+    "objects dump": "--dump-sir=1 objects.sv: exit code 3",
 }
 
 
@@ -79,6 +93,8 @@ def main():
         for name, source in (("kirimasim", KIRIMASIM), ("iverilog", IVERILOG), ("vvp", VVP)):
             (here / name).write_text(source.format(python=sys.executable, exe=args.kirimasim))
             os.chmod(here / name, 0o755)
+        replay = subprocess.check_output([sys.executable, str(TOOL), "--print-objects", "7"],
+                                         text=True)
         for mistake, expected in EXPECTED.items():
             (here / "mistake").write_text(mistake)
             p = subprocess.run([sys.executable, str(TOOL), "--kirimasim", str(here / "kirimasim"),
@@ -87,7 +103,14 @@ def main():
                                capture_output=True, text=True, check=False)
             found = [line for line in p.stdout.splitlines() if line.startswith("seed 7: ")]
             if expected is None:
-                good = p.returncode == 0 and not found
+                good = (p.returncode == 0 and not found and
+                        "object programs: 1 from seed 7: 1 match the model, 0 wrong" in p.stdout)
+            elif mistake.startswith("objects "):
+                kept = here / "kept" / "7.objects.sv"
+                model = here / "kept" / "7.objects.expected"
+                good = (p.returncode == 1 and "object seed 7: " + expected in p.stdout
+                        and kept.exists() and kept.read_text().partition("\n")[2] == replay
+                        and model.exists() and len(model.read_text().splitlines()) == 30)
             else:
                 good = (p.returncode == 1 and len(found) == 1
                         and found[0].startswith("seed 7: " + expected)

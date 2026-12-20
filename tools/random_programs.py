@@ -7,17 +7,20 @@
   tools/random_programs.py --kirimasim K [--first N] [--count N]
   tools/random_programs.py --kirimasim K --iverilog I ...   # with Icarus too
   tools/random_programs.py --print SEED [--for-icarus]      # one program
+  tools/random_programs.py --print-objects SEED            # its object companion
 
-A seed gives one program, the same on every machine. It has no race and
+A seed gives one RTL program, the same on every machine. It has no race and
 evaluates nothing with an effect inside an expression, so the standard gives
 it one answer: a process writes only variables that no other process uses at
 that time, and the registers change on a clock edge at which nothing else
 does. It prints every variable after each step.
 
-Each program must print the same on the VM, with --tier=native and from its
-saved SIR. A crash, an internal error and "unsupported" fail too, as the
-generator uses only what kirimasim has. With --iverilog, Icarus must print
-the same. Icarus is only run.
+Each seed also exercises classes, dynamic containers and strings in a
+separate program. Both programs must print the same on the VM, with
+--tier=native and from saved SIR. A crash, an internal error and
+"unsupported" fail too, as the generators use only what kirimasim has.
+The object program has an independent Python model. With --iverilog,
+Icarus must match the RTL program. Icarus is only run.
 
 Where Icarus is known to refuse a form or to differ from the standard, it
 gets another spelling of the same meaning, and kirimasim runs that spelling
@@ -45,6 +48,8 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 from typing import NamedTuple
+
+from random_objects import object_program
 
 TYPES = [("int", 32, True, True), ("byte", 8, True, True), ("shortint", 16, True, True),
          ("longint", 64, True, True), ("integer", 32, True, False)]
@@ -392,19 +397,21 @@ def run(command, work):
 
 def first_difference(source, expected, got):
     """The first line that differs, with the names of the values in it."""
-    names = re.search(r"\$display\(\"[^\"]*\", \$time, (.*)\);", source).group(1).split(", ")
+    names = re.search(r"\$display\(\"[^\"]*\", \$time, (.*)\);", source)
     for n, (a, b) in enumerate(zip(expected.splitlines(), got.splitlines())):
         if a != b:
-            pairs = zip(["time", *names], a.split(), b.split())
+            if not names or len(a.split()) != len(b.split()) or a.split() == b.split():
+                return f"line {n + 1}: expected {a!r}, got {b!r}"
+            pairs = zip(["time", *names.group(1).split(", ")], a.split(), b.split())
             return f"line {n + 1}: " + ", ".join(f"{v} is {y}, not {x}" for v, x, y in pairs
                                                  if x != y)
     return f"{len(got.splitlines())} lines, not {len(expected.splitlines())}"
 
 
-def judge(seed, kirimasim, iverilog, out):
-    """(verdict, detail): "same", "refused" by Icarus, or what is wrong."""
-    made = Generator(seed).program()
-    source = text(made)
+def compare(seed, kirimasim, out, source, *, expected=None, spelling=None, iverilog=None):
+    """Check an RTL program against the VM or an object program against its model."""
+    stem = "x" if spelling is not None else "objects"
+    reference = "the VM" if spelling is not None else "the Python model"
     with tempfile.TemporaryDirectory() as work:
         def write(name, content):
             (Path(work) / name).write_text(content)
@@ -412,18 +419,26 @@ def judge(seed, kirimasim, iverilog, out):
         def keep(verdict, detail):
             if out:
                 out.mkdir(parents=True, exist_ok=True)
-                (out / f"{seed}.sv").write_text(f"// {verdict}\n{source}")
-                (out / f"{seed}.icarus.sv").write_text(text(made, True))
+                name = str(seed) if spelling is not None else f"{seed}.objects"
+                (out / f"{name}.sv").write_text(f"// {verdict}\n{source}")
+                if spelling is not None:
+                    (out / f"{seed}.icarus.sv").write_text(spelling)
+                else:
+                    (out / f"{name}.expected").write_text(expected)
             return verdict, detail
 
-        write("x.sv", source)
-        write("i.sv", text(made, True))
-        expected = None
-        runs = [("--tier=vm", "x.sv"), ("--tier=native", "x.sv"), ("--load-sir=x.sir",),
-                ("--tier=vm", "i.sv")]
+        sv, sir = f"{stem}.sv", f"{stem}.sir"
+        write(sv, source)
+        runs = [("--tier=vm", sv), ("--tier=native", sv), ("--load-sir=" + sir,)]
+        if spelling is not None:
+            write("i.sv", spelling)
+            runs.append(("--tier=vm", "i.sv"))
         for options in runs:
             if options[0].startswith("--load-sir"):
-                write("x.sir", run([kirimasim, "--dump-sir=1", "x.sv"], work)[1])
+                code, dumped, errors = run([kirimasim, "--dump-sir=1", sv], work)
+                if code != 0:
+                    return keep(f"--dump-sir=1 {sv}: exit code {code}", errors[:300])
+                write(sir, dumped)
             code, shown, errors = run([kirimasim, *options], work)
             what = " ".join(options)
             if code != 0:
@@ -432,7 +447,7 @@ def judge(seed, kirimasim, iverilog, out):
             if expected is None:
                 expected = shown
             elif shown != expected:
-                return keep(f"{what} differs from the VM",
+                return keep(f"{what} differs from {reference}",
                             first_difference(source, expected, shown))
         if not iverilog:
             return "same", ""
@@ -447,6 +462,14 @@ def judge(seed, kirimasim, iverilog, out):
     return "same", ""
 
 
+def judge(seed, kirimasim, iverilog, out):
+    """Keep the two comparisons independent, even when Icarus refuses a program."""
+    made = Generator(seed).program()
+    rtl = compare(seed, kirimasim, out, text(made), spelling=text(made, True), iverilog=iverilog)
+    source, expected = object_program(seed)
+    return rtl, compare(seed, kirimasim, out, source, expected=expected)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--kirimasim", type=lambda p: str(Path(p).resolve()))
@@ -456,29 +479,43 @@ def main():
     ap.add_argument("--count", type=int, default=30, help="how many seeds (default 30)")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--out", type=Path, help="keep the programs that fail here")
-    ap.add_argument("--print", type=int, metavar="SEED", dest="seed",
-                    help="print the program of one seed")
+    display = ap.add_mutually_exclusive_group()
+    display.add_argument("--print", type=int, metavar="SEED", dest="seed",
+                         help="print the RTL program of one seed")
+    display.add_argument("--print-objects", type=int, metavar="SEED",
+                         help="print the object program of one seed")
     ap.add_argument("--for-icarus", action="store_true", help="with --print: Icarus's spelling")
     args = ap.parse_args()
+    if args.print_objects is not None:
+        if args.for_icarus:
+            ap.error("--for-icarus only applies to --print")
+        sys.stdout.write(object_program(args.print_objects)[0])
+        return 0
     if args.seed is not None:
         sys.stdout.write(text(Generator(args.seed).program(), args.for_icarus))
         return 0
     if not args.kirimasim:
         ap.error("--kirimasim is needed")
-    count = Counter()
+    count, object_failures = Counter(), 0
     seeds = range(args.first, args.first + args.count)
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         results = pool.map(lambda s: judge(s, args.kirimasim, args.iverilog, args.out), seeds)
-        for seed, (verdict, detail) in zip(seeds, results):
+        for seed, (rtl, objects) in zip(seeds, results):
+            verdict, detail = rtl
             count[verdict if verdict in ("same", "refused") else "wrong"] += 1
             if verdict != "same":
                 print(f"seed {seed}: {verdict}: {detail}")
+            if objects[0] != "same":
+                object_failures += 1
+                print(f"object seed {seed}: {objects[0]}: {objects[1]}")
     print(f"random programs: {args.count} from seed {args.first}: {count['same']} the same, "
           f"{count['refused']} refused by Icarus, {count['wrong']} wrong")
+    print(f"object programs: {args.count} from seed {args.first}: "
+          f"{args.count - object_failures} match the model, {object_failures} wrong")
     if count["same"] + count["wrong"] < count["refused"]:
         print("random programs: Icarus refused most programs, so little was compared")
         return 1
-    return 1 if count["wrong"] else 0
+    return 1 if count["wrong"] or object_failures else 0
 
 
 if __name__ == "__main__":
