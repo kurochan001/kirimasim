@@ -284,6 +284,26 @@ jobs:
       - name: Compare cocotb traces with Icarus 13.0
         uses: ./.github/actions/cocotb
 
+      # TEST_SUITE.md, "Random programs": 300 seeds that begin at the date.
+      - name: Random programs against Icarus 13.0
+        # bash runs with pipefail, so a failure of the tool fails the step even
+        # though tee, the last command of the pipe, succeeds.
+        shell: bash
+        run: |
+          iverilog=$(tools/build_icarus.sh --release-13)
+          python3 tools/random_programs.py --kirimasim build/release/src/driver/kirimasim \
+            --iverilog "$iverilog" --first "$(date -u +%Y%m%d)000" --count 300 \
+            --out build/random-programs | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the random programs that failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: random-programs
+          path: build/random-programs
+          if-no-files-found: ignore
+          retention-days: 30
+
       # valsem gate: the fuzzers at 100 times their size, seeded by the date.
       - name: Fuzz against valsem and the reference scheduler
         run: |

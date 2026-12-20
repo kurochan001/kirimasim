@@ -48,6 +48,18 @@ add_test(NAME cli/composition_judge
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/composition_judge PROPERTIES LABELS Cli TIMEOUT 300)
 
+# TEST_SUITE.md, "Random programs": 30 fixed seeds, without Icarus. The
+# nightly job runs others, with it.
+add_test(NAME cli/random_programs
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/random_programs.py
+        --kirimasim $<TARGET_FILE:kirimasim> --jobs 2)
+set_tests_properties(cli/random_programs PROPERTIES LABELS Cli TIMEOUT 600 PROCESSORS 2)
+
+add_test(NAME cli/random_programs_judge
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_random_programs.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/random_programs_judge PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/coverage_exclusions
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_exclusion_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)
