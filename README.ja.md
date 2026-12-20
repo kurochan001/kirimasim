@@ -289,10 +289,10 @@ CTest・固定母集団・機能プローブは数える単位が異なるため
 <!-- counts:begin -->
 <!-- tools/readme_counts.py が docs/counts.json から書く。手で直さない。 -->
 
-記録した dev 全体は **26,092 件中 26,092 件成功**、スキップ 0 件、失敗 0 件です。内訳は単体 1,741、suite 23,689（生成器 449）、ツール 449、SIR 出力 33、Context 28、CLI・イベント回数 152 件です。P7 以降に行う人による照合 145 件のうち、完了は 0 件です（TEST_SUITE.md「人の抜き取り」）。
+記録した dev 全体は **26,230 件中 26,230 件成功**、スキップ 0 件、失敗 0 件です。内訳は単体 1,741、suite 23,823（生成器 452）、ツール 452、SIR 出力 33、Context 28、CLI・イベント回数 153 件です。P7 以降に行う人による照合 145 件のうち、完了は 0 件です（TEST_SUITE.md「人の抜き取り」）。
 <!-- counts:end -->
 
-上記の dev テスト件数は [2026-12-17 のローカル検証](docs/VALIDATION.ja.md#p7-checks)（`8ebbc67a0c9c`）の記録です。外部テストは別に集計しています。
+以前の結果は [12 月 17 日のローカル検証](docs/VALIDATION.ja.md#p7-checks)にあります。外部テストは別に集計しています。
 
 - [sv-tests](docs/VALIDATION_COUNTS.ja.md)（2026-12-19）は Linux・macOS ともに 344 件中 269 件に合格しました。
 - [UVM 2020.3.2 の夜間実行](https://github.com/kurochan001/kirimasim-uvm-tests/blob/5a58097a7837917db97dfefd4899d87418aa3cdd/README.ja.md)（2026-12-17、kirimasim `00e538d1`、試験群 `6be5a23`、DPI 無効）では **2,826 件中 2,277 件（80.6%）** が期待値と一致しました。内訳は実行結果の一致 2,178 件、期待どおりの拒否 99 件です。不一致 379 件の内訳はライブラリ実装 314 件、規格解釈 65 件です。未対応 170 件には DPI 必須の 61 件を含みます。[最新の夜間結果](https://github.com/kurochan001/kirimasim-uvm-tests/blob/results/README.ja.md)で分類と実行条件を確認できます。
