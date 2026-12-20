@@ -4537,9 +4537,10 @@ MUTANTS = [
      "src/front/lower_place.cpp",
      "substitutions_.insert_or_assign(&selector, lowerExpr(selector));", "lowerExpr(selector);"),
     ("front: $ in the target of a cast is the last element after the source",
-     "src/front/lower_container.cpp",
-     "if (!namesLast(e) || substitutions_.contains(&e)) return lowerExpr(e);",
-     "if (!namesLast(e)) return lowerExpr(e);"),
+     "src/front/lower_place.cpp",
+     "substitutions_.insert_or_assign(\n                    &selector,\n"
+     "                    containerIndex(selector, lowerExpr(select.value()), typeOf(type, sl), sl));",
+     "containerIndex(selector, lowerExpr(select.value()), typeOf(type, sl), sl);"),
     # Elements of a fixed-size array in a container (tools/gen_fixed_row_element_matrix.py).
     ("front: an element of a row is a ref argument", "src/front/lower_sub.cpp",
      "if (isRow(element->value()))", "if (false && isRow(element->value()))"),
