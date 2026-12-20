@@ -4492,6 +4492,12 @@ private:
     /// place does not fit the low half, which it would overrun into the
     /// activation's number.
     static constexpr std::uint64_t invalidQueueRefFlag = std::uint64_t{1} << 60;
+    // A live cell never carries an invalid-queue warning. For a live
+    // cell bit 60 means that the offset counts bits in a fixed row.
+    static constexpr std::uint64_t rowElementRefFlag = std::uint64_t{1} << 60;
+    static bool isRowElementRef(W4 r) {
+        return isHeapRef(r) && r.a != 0 && (r.b & rowElementRefFlag) != 0;
+    }
     static constexpr std::uint64_t scopedRefFlag = std::uint64_t{1} << 61;
     static constexpr std::uint64_t readonlyRefFlag = std::uint64_t{1} << 62;
     static bool isScopedRef(W4 r) { return !isHeapRef(r) && (r.b & scopedRefFlag) != 0; }
@@ -5322,6 +5328,25 @@ private:
     static std::size_t refWord(W4 r) {
         return static_cast<std::size_t>((r.b >> refWordShift) & (refWordLimit - 1));
     }
+    // In a cell the first element of a fixed row occupies its high
+    // bits. The offset includes the words of any associative key.
+    bool selectCellElement(Frame& f, const sir::Instr& in, W4& r, const sir::FrameVar& fv,
+                           std::optional<std::uint32_t> element) {
+        if (r.a == 0) return true;
+        if (!element) {
+            r.a = 0;
+            return true;
+        }
+        const auto count = sir::elementCount(fv);
+        if (!sir::isIntegral(fv.target) || fv.target.width == 0 || *element >= count ||
+            isRowElementRef(r) || isPropertyRef(r) || count > UINT32_MAX / fv.target.width)
+            return heapStatus(f, in, {kernel::HeapError::InvalidType});
+        const auto off = refWord(r) * 64 + (count - 1 - *element) * fv.target.width;
+        if (off >= refWordLimit) return heapStatus(f, in, {kernel::HeapError::ResourceLimit});
+        r.b &= ~((refWordLimit - 1) << refWordShift);
+        r.b |= rowElementRefFlag | (off << refWordShift);
+        return true;
+    }
     bool localRef(W4 r) const {
         return isHeapRef(r) ? (r.b & 1U) != 0
                             : isFrameRef(r) || d_.slot(refSlot(r)).subroutine != sir::kNone;
@@ -5747,11 +5772,28 @@ private:
                 }
                 valueAt = fv.dims.size() + 1;
             }
-            const std::size_t count = chunksOf(target);
+            // Re-read the live cell at every access. A row element
+            // aliases a bit range, starting after any associative key.
+            const bool row = isRowElementRef(ref);
+            const auto bit = row ? static_cast<unsigned>(off % 64) : 0U;
+            if (row) {
+                if (!sir::isIntegral(target) || target.width > UINT32_MAX - bit ||
+                    (!whole && in.op != Op::StoreRefBits))
+                    return heapStatus(f, in, {kernel::HeapError::InvalidType});
+                off /= 64;
+            }
+            const std::size_t count =
+                row ? kernel::wide::chunks(bit + target.width) : chunksOf(target);
             if (off > data.size() || count > data.size() - off)
                 return heapStatus(f, in, {kernel::HeapError::InvalidType});
             if (load) {
-                std::copy_n(data.data() + off, chunksOf(in.type), &temp(in.result));
+                // A missing cell can hold the default of a whole row.
+                // Keep only the result width, including its final word.
+                if (row || (ref.a == 0 && sir::isIntegral(target)))
+                    kernel::wide::bits(&temp(in.result), target.width, data.data() + off,
+                                       bit + target.width, bit);
+                else
+                    std::copy_n(data.data() + off, chunksOf(in.type), &temp(in.result));
                 return true;
             }
             if (in.op == Op::StoreRefBits) {
@@ -5763,7 +5805,10 @@ private:
                 const auto input = chunks(ops[valueAt + 1]);
                 std::vector<W4> part(kernel::wide::chunks(at->n));
                 kernel::wide::bits(part.data(), at->n, input.data(), width, at->skip);
-                kernel::wide::put(data.data() + off, at->lo, part.data(), at->n);
+                kernel::wide::put(data.data() + off, bit + at->lo, part.data(), at->n);
+            } else if (row) {
+                const auto input = chunks(ops[valueAt]);
+                kernel::wide::put(data.data() + off, bit, input.data(), target.width);
             } else if (sir::isContainer(target)) {
                 return heapStatus(
                     f, in,
@@ -10709,6 +10754,11 @@ private:
                     W4 r = frameVar(o.asFrame());
                     if (ops.size() > 1) {
                         const std::optional<std::uint32_t> el = elementOf(fv.dims, ops, 1);
+                        if (isHeapRef(r)) {
+                            if (!selectCellElement(f, in, r, fv, el)) return false;
+                            set(r);
+                            return true;
+                        }
                         if (!el) {
                             if (foreign) {
                                 set(W4{0, UINT64_MAX});

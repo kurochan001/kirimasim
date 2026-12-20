@@ -188,6 +188,91 @@ int i, j;
 """))
 
 
+def element_reference_cases():
+    """7.4.5, 7.8.7, 7.10.3 and 13.5.2. The cell stays live across a wait."""
+    yield Case('member_row_live_alias', module("""
+typedef logic [64:0] word_t;
+typedef struct { int tag; word_t values[4:2]; } rec_t;
+rec_t q[$], src;
+int i, j;
+task automatic forward_ref(ref word_t x, const ref word_t y);
+  #1;
+  q.push_front(src);
+  #1;
+  q[1].values[3] = 9;
+  if (x !== 9 || y !== 9) $fatal(1, "stale");
+  x[63+:2] = 3;
+  if (y !== 65'h18000000000000009 || q[1].values[3] !== y) $fatal(1, "alias");
+  if (q[0].values[3] !== 2 || q[1].values[2] !== 3 || q[1].values[4] !== 1)
+    $fatal(1, "neighbor");
+  q.delete(1);
+  #1;
+  x = '1;
+  if (y !== '1 || q[0].values[3] !== 2) $fatal(1, "detached");
+endtask
+task automatic hold(ref word_t w);
+  forward_ref(w, w);
+endtask
+""", """
+  src = '{11,'{1,2,3}};
+  q.push_back(src);
+  i = 0;
+  j = 3;
+  hold(q[i++].values[j++]);
+  if (i != 1 || j != 4) $fatal(1, "indices");
+"""))
+    for keytype, key in (('string', '"key"'), ('bit [128:0]', "129'h10000000000000003")):
+        yield Case('member_row_ref_' + keytype.split()[0], module(f"""
+typedef struct {{ int tag; logic [6:0] data[-2:0]; }} entry;
+entry h[{keytype}];
+task automatic fill(ref logic [6:0] leaf);
+  #1;
+  leaf = 7'b10xz011;
+endtask
+""", f"""
+  fill(h[{key}].data[-1]);
+  if (h.num() != 1 || !h.exists({key}) || h[{key}].data[-1] !== 7'b10xz011)
+    $fatal(1, "key or value");
+  h[{key}].tag = 21;
+  fill(h[{key}].data[-2]);
+  if (h[{key}].tag != 21 || h[{key}].data[-1] !== 7'b10xz011 ||
+      h[{key}].data[-2] !== 7'b10xz011) $fatal(1, "neighbors");
+"""))
+    yield Case('fixed_row_ref_dynamic', module("""
+int d[][-1:1];
+task automatic update(ref int a, const ref int b);
+  a = 12;
+  if (d[0][0] != 12 || b != 12) $fatal(1, "write");
+  d = new[2](d);
+  #1;
+  a = 18;
+  if (b != 18 || d[0][0] != 12) $fatal(1, "resized");
+endtask
+""", """
+  d = new[1];
+  d[0] = '{1, 2, 3};
+  update(d[0][0], d[0][0]);
+  if (d[0][-1] != 1 || d[0][1] != 3) $fatal(1, "adjacent");
+"""))
+    yield Case('fixed_row_ref_invalid', module("""
+logic [8:0] rows[$][3:1];
+logic [31:0] j;
+task automatic missing(ref logic [8:0] a);
+  if (a !== 'x) $fatal(1, "read");
+  a = 7;
+  if (a !== 'x) $fatal(1, "write");
+endtask
+""", """
+  rows.push_back('{1,2,3});
+  j = 4;
+  missing(rows[0][j]);
+  j = 'x;
+  missing(rows[0][j]);
+  if (rows[0][3] !== 1 || rows[0][2] !== 2 || rows[0][1] !== 3)
+    $fatal(1, "out of bounds");
+"""))
+
+
 def cases():
     result = []
     for nested in (False, True):
@@ -367,6 +452,7 @@ endtask
 ''', 'source.queues[0].push_back(7); source.queues[1].push_back(11); check_value();')))
     result.extend(ordering_cases())
     result.extend(container_cases())
+    result.extend(element_reference_cases())
     return result
 
 
