@@ -706,7 +706,7 @@ MUTANTS = [
     ('class front: super and explicit qualifiers select direct calls', 'src/front/lower_sub.cpp', 'bool dynamic = method && isVirtualMethod(sym) && !qualified;', 'bool dynamic = method && isVirtualMethod(sym);\n    static_cast<void>(qualified);'),
     ('class front: shallow copy is distinct from a compatible view', 'src/front/lower_expr.cpp', 'return emit(Op::ObjectCopy, typeOf(*e.type, sl),', 'return emit(Op::ObjectView, typeOf(*e.type, sl),'),
     ('class front: receivers remain captured through argument effects', 'src/front/lower_sub.cpp', '    Val result{Operand::temp(sir::TempId{0}), sir::voidType()};\n    if (construction)', '    if (method && call.thisClass()) ops[1] = lowerExpr(*call.thisClass()).op;\n    Val result{Operand::temp(sir::TempId{0}), sir::voidType()};\n    if (construction)'),
-    ('class front: cast destinations are captured before the source', 'src/front/lower_class.cpp', '    const auto target = captureTarget(destination, sl);\n    const auto source = lowerExpr(*call.arguments()[1]);', '    const auto source = lowerExpr(*call.arguments()[1]);\n    const auto target = captureTarget(destination, sl);'),
+    ('class front: cast destinations are captured before the source', 'src/front/lower_class.cpp', '    const auto target = captureTarget(destination, sl);\n    if (impossibleCast(call)) return lowerImpossibleCast(call, required);\n    const auto source = lowerExpr(*call.arguments()[1]);', '    if (impossibleCast(call)) return lowerImpossibleCast(call, required);\n    const auto source = lowerExpr(*call.arguments()[1]);\n    const auto target = captureTarget(destination, sl);'),
     ('class front: virtual tasks share a waiting ABI', 'src/front/lower_sub.cpp', 's.kind == sir::SubroutineKind::Task && (isVirtualMethod(sym) || mayWait(sym.getBody()))', 's.kind == sir::SubroutineKind::Task && mayWait(sym.getBody())'),
     ("class front: a virtual task call ignores the slot suspension contract", "src/front/lower_sub.cpp",
      "const bool callWaits = dynamic ? design_.virtualSlots[slot.index()].mayWait : waits;",
@@ -4508,6 +4508,19 @@ MUTANTS = [
      "        }\n"
      "    } else\n"
      "        keyParts.push_back(typeOf(key, sl));\n"),
+    # $cast between types that can never be cast (tools/gen_impossible_cast_matrix.py).
+    ("front: a cast to a class does not look at the type of its source",
+     "src/front/lower_class.cpp",
+     "if (to.isClass()) return !from.isClass() && !from.isNull();",
+     "if (to.isClass()) return false;"),
+    ("front: a cast to an enumeration takes a handle as a number", "src/front/lower_class.cpp",
+     "return !to.isCastCompatible(from);", "return false;"),
+    ("front: a cast that its types rule out does not evaluate its source",
+     "src/front/lower_class.cpp",
+     "    lowerExpr(*call.arguments()[1]);\n    if (required)", "    if (required)"),
+    ("front: a task cast that its types rule out reports nothing", "src/front/lower_class.cpp",
+     "    if (required) emitVoid(sir::Op::DesignError,",
+     "    if (required && false) emitVoid(sir::Op::DesignError,"),
     # Calls that may write nothing (tools/gen_unwritten_target_matrix.py).
     ("front: a call that writes nothing evaluates the keys of its target again",
      "src/front/lower_place.cpp",

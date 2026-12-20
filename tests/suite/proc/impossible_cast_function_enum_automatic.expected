@@ -1,0 +1,10 @@
+a string: 0, kept 1, calls 2, order 12
+a queue: 0, kept 1, calls 2, order 12
+an associative array: 0, kept 1, calls 2, order 12
+an event: 0, kept 1, calls 2, order 12
+a chandle: 0, kept 1, calls 2, order 12
+a virtual interface: 0, kept 1, calls 2, order 12
+a covergroup: 0, kept 1, calls 2, order 12
+a class handle: 0, kept 1, calls 2, order 12
+null: 0, kept 1, calls 1, order 1
+at last: 1, 1

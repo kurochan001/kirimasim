@@ -318,6 +318,9 @@ public:
     Val lowerClassReference(const ast::Expression& expression);
     Val lowerClassNew(const ast::NewClassExpression& expression);
     Val lowerEnumCast(const ast::CallExpression& call);
+    /// The result of a $cast that fails for its types alone, which still
+    /// evaluates its source.
+    Val lowerImpossibleCast(const ast::CallExpression& call, bool required);
     Val lowerClassCast(const ast::CallExpression& call, bool required);
     /// The call of the base class's constructor, written or implied.
     void lowerBaseConstruction(const ast::ClassType& type, const ast::Type& base,

@@ -1,0 +1,12 @@
+an int: 0, kept 1, calls 2, order 12
+a logic vector: 0, kept 1, calls 2, order 12
+a real: 0, kept 1, calls 2, order 12
+an enumeration: 0, kept 1, calls 2, order 12
+a string: 0, kept 1, calls 2, order 12
+a queue: 0, kept 1, calls 2, order 12
+an associative array: 0, kept 1, calls 2, order 12
+an event: 0, kept 1, calls 2, order 12
+a chandle: 0, kept 1, calls 2, order 12
+a virtual interface: 0, kept 1, calls 2, order 12
+a covergroup: 0, kept 1, calls 2, order 12
+at last: 1, 1

@@ -821,12 +821,31 @@ std::optional<Lowerer::Place> Lowerer::classPlace(const ast::Expression& express
     place.type = design_.classes[id.declaring.index()].fields[id.index].type;
     return place;
 }
+namespace {
+// Whether the types of a $cast alone say that it fails (6.24.2, 8.16). Between
+// class handles the object decides, and null can always be assigned.
+bool impossibleCast(const ast::CallExpression& call) {
+    const ast::Type& to = *outputPlace(call.arguments()[0])->type;
+    const ast::Type& from = *call.arguments()[1]->type;
+    if (to.isClass()) return !from.isClass() && !from.isNull();
+    return !to.isCastCompatible(from);
+}
+}  // namespace
+
+Val Lowerer::lowerImpossibleCast(const ast::CallExpression& call, bool required) {
+    const auto sl = call.sourceRange.start();
+    lowerExpr(*call.arguments()[1]);
+    if (required) emitVoid(sir::Op::DesignError, {sir::Operand::str("class $cast failed")}, sl);
+    return constant(sir::s2(32), 0);
+}
+
 Val Lowerer::lowerClassCast(const ast::CallExpression& call, bool required) {
     // Both forms capture the target before the source (class contract 5).
     // The required cast reports failure before any destination store.
     const auto sl = call.sourceRange.start();
     const auto& destination = *outputPlace(call.arguments()[0]);
     const auto target = captureTarget(destination, sl);
+    if (impossibleCast(call)) return lowerImpossibleCast(call, required);
     const auto source = lowerExpr(*call.arguments()[1]);
     const auto type = typeOf(*destination.type, sl);
     if (required) {
@@ -860,6 +879,7 @@ Val Lowerer::lowerEnumCast(const ast::CallExpression& call) {
     const auto sl = call.sourceRange.start();
     const auto& destination = *outputPlace(call.arguments()[0]);
     const auto target = captureTarget(destination, sl);
+    if (impossibleCast(call)) return lowerImpossibleCast(call, false);
     const auto& enumeration = destination.type->getCanonicalType().as<ast::EnumType>();
     const sir::Type type = typeOf(*destination.type, sl);
     const sir::Type base = typeOf(enumeration.baseType, sl);

@@ -70,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `trireg` that nothing drives follows its decay time and its delays when a `force` on it is released (6.6.4, 28.16.2.1). It kept the forced value for ever ([#328](https://github.com/kurochan001/kirimasim/issues/328)).
 - At time 0 an `initial` reads the value that a driver gives to an element, a bit or a part of a net through an `inout` port, and to a net behind a switch or an `alias`, as it does for other nets. It read `x`, and the net changed to `x` before it changed to its value ([#329](https://github.com/kurochan001/kirimasim/issues/329)).
 - A `$cast` that fails, and `first`, `last`, `next` and `prev` that find nothing, add no entry to an associative array of structures, arrays or containers that their target names (6.24.2, 7.8.7, 7.9.4). The entry was made before the result was known ([#332](https://github.com/kurochan001/kirimasim/issues/332)).
+- `$cast` to a class handle fails for a value that is no class handle, and `$cast` to an enumeration fails for a covergroup and other types that cannot be cast to it: the function gives 0 and the task reports the error (6.24.2, 8.16). The first stopped with an internal error, and a covergroup could be taken as a number ([#333](https://github.com/kurochan001/kirimasim/issues/333)).
 
 ## [0.7.0] - 2026-12-19
 
