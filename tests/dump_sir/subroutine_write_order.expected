@@ -154,7 +154,7 @@ bb0:
   ret %t2  ; 0:51:5
 }
 
-process @0 "top.initial0" kind=initial inst=0 writes=%s9,%s10,%s8,%s4{1},%s0,%s5,%s6,%s4{2},%s1[1:0],%s1,%s7 {  ; 0:58:3
+process @0 "top.initial0" kind=initial inst=0 writes=%s9,%s10,%s8,%s4{1},%s0,%s5,%s1[1:0],%s1,%s7,%s6,%s4{2} through=%s6,%s4{2} {  ; 0:58:3
 bb0:
   %t0 = object.new class<!c1>  ; 0:61:9
   store %s9, %t0  ; 0:61:5
