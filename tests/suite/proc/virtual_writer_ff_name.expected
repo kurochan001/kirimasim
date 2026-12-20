@@ -1,0 +1,45 @@
+handle
+5 7
+5 9
+5 3
+11 3
+element
+5 7
+5 9
+5 3
+11 3
+property
+5 7
+5 9
+5 3
+11 3
+abstract class
+5 7
+5 9
+5 3
+11 3
+method of the same object
+5 7
+5 9
+5 3
+11 3
+method of another object
+5 7
+5 9
+5 3
+11 3
+function
+5 7
+5 9
+5 3
+11 3
+function that returns a value
+5 7
+5 9
+5 3
+11 3
+nonblocking
+5 7
+5 9
+5 3
+11 3

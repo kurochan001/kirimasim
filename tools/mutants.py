@@ -730,6 +730,8 @@ MUTANTS = [
     ("time 0: always_comb starts last", "src/kernel/include/kirimasim/kernel/process_control.h",
      "{&continuous, &always, &initial, &combinational}",
      "{&combinational, &continuous, &always, &initial}"),
+    ("virtual calls: what an override may write is written for certain", "src/front/lower.cpp",
+     "callees_.add(body, target, true);", "callees_.add(body, target);"),
     ('suite table: comments and strings are not uses', 'tools/suite_table.py', 'body = source_without_strings(text)', 'body = text'),
     ('suite table: a source without a type is not a test', 'tools/suite_table.py', 'if "type" not in meta:\n            continue', 'if False:\n            continue'),
     ('suite table: the first clause of the row is the first one written', 'tools/suite_table.py', 'return clauses[0] if clauses else ""', 'return clauses[-1] if clauses else ""'),

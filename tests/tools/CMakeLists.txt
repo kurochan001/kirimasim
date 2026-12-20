@@ -411,6 +411,9 @@ set_tests_properties(tools/gen_vif_sensitivity_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_vif_writer_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_vif_writer_matrix.py --check)
 set_tests_properties(tools/gen_vif_writer_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_virtual_writer_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_virtual_writer_matrix.py --check)
+set_tests_properties(tools/gen_virtual_writer_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_constraint_block_check_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_constraint_block_check_matrix.py --check)
 set_tests_properties(tools/gen_constraint_block_check_matrix PROPERTIES LABELS Tools)

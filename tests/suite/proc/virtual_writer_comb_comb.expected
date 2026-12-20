@@ -1,0 +1,90 @@
+handle
+5 7
+5 9
+5 3
+11 3
+handle, named
+5 7 7
+5 9 9
+5 9 9
+11 9 9
+element
+5 7
+5 9
+5 3
+11 3
+element, named
+5 7 7
+5 9 9
+5 9 9
+11 9 9
+property
+5 7
+5 9
+5 3
+11 3
+property, named
+5 7 7
+5 9 9
+5 9 9
+11 9 9
+abstract class
+5 7
+5 9
+5 3
+11 3
+abstract class, named
+5 7 7
+5 9 9
+5 9 9
+11 9 9
+method of the same object
+5 7
+5 9
+5 3
+11 3
+method of the same object, named
+5 7 7
+5 9 9
+5 9 9
+11 9 9
+method of another object
+5 7
+5 9
+5 3
+11 3
+method of another object, named
+5 7 7
+5 9 9
+5 9 9
+11 9 9
+function
+5 7
+5 9
+5 3
+11 3
+function, named
+5 7 7
+5 9 9
+5 9 9
+11 9 9
+function that returns a value
+5 7
+5 9
+5 3
+11 3
+function that returns a value, named
+5 7 7
+5 9 9
+5 9 9
+11 9 9
+nonblocking
+5 7
+5 9
+5 3
+11 3
+nonblocking, named
+5 7 7
+5 9 9
+5 9 9
+11 9 9

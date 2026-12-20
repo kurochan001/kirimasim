@@ -1350,8 +1350,9 @@ void Lowerer::finishDesign() {
             if (call.slot.index() >= type.virtualMethods.size()) continue;
             const auto target = type.virtualMethods[call.slot.index()];
             if (target == sir::kNone) continue;
-            callees_.add(body, target);
-            if (call.reads) readCallees_.add(body, target);
+            // Which of them runs is known only when it runs (8.20).
+            callees_.add(body, target, true);
+            if (call.reads) readCallees_.add(body, target, true);
         }
     }
     // Multiple calls and inherited virtual slots can name the same body.

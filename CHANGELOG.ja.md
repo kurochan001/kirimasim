@@ -66,6 +66,7 @@
 - メールボックスのメッセージに unpacked 構造体を使えます（15.4.9）。`put`、`get`、`peek` と `try_` の付く形が、全部のメンバーを受け渡しします。これまでは、何も表示せずに異常終了していました。固定長配列を含むメッセージは、位置を示して拒否します（[#325](https://github.com/kurochan001/kirimasim/issues/325)）。
 - 並行アサーション、sequence、property の中に `?:` がある設計でも、`--code-coverage=branch` を使えます。これまでは内部エラーで止まっていました。そのような `?:` は、式カバレッジと同じく行を持ちません。アクションブロックの中のものは数えます（[#320](https://github.com/kurochan001/kirimasim/issues/320)）。
 - `always_comb`、`always_latch`、`always_ff` が仮想インタフェースを通してメンバに書き、別のプロセスがほかのインスタンスの同じメンバに書く設計が動きます（25.9、9.2.2.2）。これまでは内部エラーで止まっていました。そのようなブロックがインスタンスの名前で読むメンバは、同じメンバにハンドルを通して書いていても、ブロックを起こします（[#326](https://github.com/kurochan001/kirimasim/issues/326)）。
+- `always_comb`、`always_latch`、`always_ff` が仮想メソッドを呼び、そのメソッドの上書きだけが書く変数に別のプロセスが書く設計が動きます（8.20、9.2.2.2）。これまでは内部エラーで止まっていました（[#327](https://github.com/kurochan001/kirimasim/issues/327)）。
 
 ## [0.7.0] - 2026-12-19
 
