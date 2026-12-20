@@ -234,7 +234,10 @@ of `count`. A non-instance body uses the empty instance path and
   for `unique` and `priority` do not count. For a run-time `?:` count
   the chosen arm or both arms when the language merges both results.
   Record loop decisions as unmeasured with reason `loop`. Report folded
-  decisions with no run-time site as `constant-folded`.
+  decisions with no run-time site as `constant-folded`. A `?:` in a
+  concurrent assertion, a sequence or a property has no row, as for
+  `expression`; one in an action block is procedural and has its rows
+  (amended 2026-12-20, approved; #320).
 
 Make the points before lowering optimizations. Apply these rules equally
 in processes, subroutines, fork branches, interfaces and generate scopes.
