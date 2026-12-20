@@ -2,6 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 if(KIRIMASIM_WITH_Z3)
+    add_test(NAME cli/randomize_property
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_randomize_property_tests.py
+                $<TARGET_FILE:kirimasim>)
+    set_tests_properties(cli/randomize_property PROPERTIES LABELS Cli)
+
     add_test(NAME cli/solver_shutdown
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_solver_shutdown_tests.py
                 $<TARGET_FILE:kirimasim>)
