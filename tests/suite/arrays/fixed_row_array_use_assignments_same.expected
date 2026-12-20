@@ -1,0 +1,6 @@
+blocking: 2 (1 2) (3 4)
+nonblocking: 2 (1 2) (3 4)
+nonblocking array: 2 (1 2) (3 4)
+delayed: 2 (1 2) (3 4)
+initial value: 2 (1 2) (3 4)
+copied: 2 (1 2) (3 4)

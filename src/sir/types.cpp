@@ -168,6 +168,15 @@ Type containerValueType(const Design& d, TypeId id) {
     }
 }
 
+// Fixed-size arrays are equivalent with equivalent elements and the same
+// number of them, whatever their bounds (6.22.2).
+bool equivalentRows(const std::optional<FixedRow>& a, const std::optional<FixedRow>& b) {
+    const auto count = [](const FixedRow& row) {
+        return std::abs(std::int64_t{row.left} - row.right);
+    };
+    return a && b ? a->leaf == b->leaf && count(*a) == count(*b) : !a && !b;
+}
+
 bool equivalentValueTypes(const Design& d, Type a, Type b) {
     if (a.kind == TypeKind::Ref && b.kind == TypeKind::Ref) {
         if (a.detail == kNone || b.detail == kNone) return a == b;
@@ -184,7 +193,7 @@ bool equivalentValueTypes(const Design& d, Type a, Type b) {
             return false;
         const TypeEntry& x = d.types[a.detail.index()];
         const TypeEntry& y = d.types[b.detail.index()];
-        if (x.keyParts != y.keyParts || x.fixedRow != y.fixedRow ||
+        if (x.keyParts != y.keyParts || !equivalentRows(x.fixedRow, y.fixedRow) ||
             !sameConstant(d, x.elementDefault, y.elementDefault))
             return false;
         a = x.value;

@@ -162,6 +162,62 @@ void Lowerer::checkSourceSize(std::vector<Val>& containers, std::int64_t length,
                          {same.op, container.op, constant(container.type, 0).op}, sl);
 }
 
+// --- Elements that are fixed-size arrays -------------------------------------
+
+std::optional<Lowerer::PackedRow> Lowerer::packedRow(const ast::Type& element,
+                                                     slang::SourceLocation sl) {
+    if (!isFixedArray(element)) return std::nullopt;
+    const auto& array = element.getCanonicalType().as<ast::FixedSizeUnpackedArrayType>();
+    if (!array.elementType.isIntegral()) return std::nullopt;
+    const auto leaf = typeOf(array.elementType, sl);
+    const auto width = std::uint64_t{array.range.width()} * leaf.width;
+    if (width == 0 || width > UINT32_MAX) return std::nullopt;
+    return PackedRow{.row = {array.range.left, array.range.right, leaf},
+                     .value = {sir::isFourState(leaf)
+                                   ? sir::u4(static_cast<std::uint32_t>(width))
+                                   : sir::u2(static_cast<std::uint32_t>(width))}};
+}
+
+// The element at the left bound is in the most significant bits, where a
+// select from the row finds it.
+Val Lowerer::packRow(std::span<const Val> elements, Type value, slang::SourceLocation sl) {
+    std::vector<Operand> bits;
+    bits.reserve(elements.size());
+    for (const auto& element : elements) {
+        if (!sir::isIntegral(element.type))
+            unsupported(sl,
+                        "conversion between arrays whose elements are arrays of different kinds");
+        const auto width = element.type.width;
+        bits.push_back(
+            coerce(element, sir::isFourState(value) ? sir::u4(width) : sir::u2(width), sl).op);
+    }
+    if (bits.size() == 1) return coerce(elements.front(), value, sl);
+    return emit(Op::Concat, value, std::move(bits), sl);
+}
+
+void Lowerer::unpackRow(const Val& value, const sir::FixedRow& row, std::vector<Val>& out,
+                        slang::SourceLocation sl) {
+    const auto width = row.leaf.width;
+    const auto bits = sir::isFourState(row.leaf) ? sir::u4(width) : sir::u2(width);
+    for (auto lsb = value.type.width; lsb != 0;) {
+        lsb -= width;
+        out.push_back(coerce(emit(Op::Partsel, bits, {value.op, constant(sir::u2(32), lsb).op}, sl),
+                             row.leaf, sl));
+    }
+}
+
+Val Lowerer::elementValue(const ast::Expression& e, const ast::Type& element, Type value,
+                          slang::SourceLocation sl) {
+    if (sir::isContainer(value)) return lowerExpr(e);
+    if (!isFixedArray(element)) return coerce(lowerExpr(e), value, sl);
+    std::vector<Val> values;
+    Stores stores;
+    assignAggregate(tempStorage(element, sl), element, e, stores, sl);
+    for (const auto& store : stores)
+        values.push_back(store.second);
+    return packRow(values, value, sl);
+}
+
 // --- The items ---------------------------------------------------------------
 
 // The one place that says what an item is: one element, or an array that
@@ -230,8 +286,13 @@ void Lowerer::sourceValues(const SourceItem& item, std::int64_t k, const ast::Ty
     } else if (item.first) {
         const auto& from = item.containers.front();
         const auto at = movedPosition(*item.first, k, sl);
-        out.push_back(emit(Op::ContainerRead, design_.typeEntry(from.type.detail).value,
-                           {from.op, at.op}, sl));
+        const auto& entry = design_.typeEntry(from.type.detail);
+        const auto row = entry.fixedRow;
+        const auto value = emit(Op::ContainerRead, entry.value, {from.op, at.op}, sl);
+        if (row)
+            unpackRow(value, *row, out, sl);
+        else
+            out.push_back(value);
     }
 }
 
@@ -280,6 +341,7 @@ std::vector<Val> Lowerer::joinedElements(const ast::Expression& source, const as
             {type, storage,
              emit(Op::RefMake, sir::refType(type.detail), {Operand::frame(storage)}, sl)});
     }
+    const bool rows = packedRow(element, sl).has_value();
     const auto sameLeaves = [&](std::size_t count) {
         if (count != buffers.size()) unsupported(sl, "unpacked concatenation operand of this form");
     };
@@ -300,6 +362,7 @@ std::vector<Val> Lowerer::joinedElements(const ast::Expression& source, const as
         for (std::int64_t at = 0; at < *item.count; ++at) {
             std::vector<Val> values;
             sourceValues(item, at, element, values, sl);
+            if (rows) values = {packRow(values, leaves.front(), sl)};
             sameLeaves(values.size());
             for (std::size_t k = 0; k < buffers.size(); ++k)
                 emitVoid(Op::QueuePushBack,
@@ -368,19 +431,32 @@ void Lowerer::assignElements(const Storage& dst, const ast::Type& t, const ast::
     const auto leaves = places.size() / static_cast<std::size_t>(length);
     std::vector<Type> types;
     types.reserve(leaves);
-    for (std::size_t k = 0; k < leaves; ++k)
-        types.push_back(places[k].type);
+    const auto row = packedRow(element, sl);
+    if (row)
+        types = {row->value};
+    else
+        for (std::size_t k = 0; k < leaves; ++k)
+            types.push_back(places[k].type);
     // One queue or dynamic array is read where it is; several items are
     // joined in a queue first.
     auto containers = joined ? joinedElements(source, element, types, sl)
                              : sourceItem(source, element, sl).containers;
-    if (containers.size() != leaves) otherShape();
+    if (containers.size() != types.size()) otherShape();
     checkSourceSize(containers, length, sl);
+    const auto read = [&](const Val& from, std::size_t at) {
+        return emit(Op::ContainerRead, design_.typeEntry(from.type.detail).value,
+                    {from.op, constant(sir::u2(64), at).op}, sl);
+    };
+    std::vector<Val> values;
     for (std::size_t k = 0; k < places.size(); ++k) {
         const auto type = places[k].type;
-        const auto& from = containers[k % leaves];
-        const auto value = emit(Op::ContainerRead, design_.typeEntry(from.type.detail).value,
-                                {from.op, constant(sir::u2(64), k / leaves).op}, sl);
+        if (row && k % leaves == 0) {
+            values.clear();
+            const auto value = read(containers.front(), k / leaves);
+            if (value.type != row->value) otherShape();
+            unpackRow(value, row->row, values, sl);
+        }
+        const auto value = row ? values[k % leaves] : read(containers[k % leaves], k / leaves);
         out.emplace_back(std::move(places[k]), snapshotValue(coerce(value, type, sl), sl));
     }
 }

@@ -521,7 +521,8 @@ private:
         const auto* y = containerElement(b);
         if (a.kind == TypeKind::Assoc || b.kind == TypeKind::Assoc)
             return x && y && equivalentValueTypes(d_, a, b);
-        return x && y && d_.typeEntry(a.detail).fixedRow == d_.typeEntry(b.detail).fixedRow &&
+        return x && y &&
+               equivalentRows(d_.typeEntry(a.detail).fixedRow, d_.typeEntry(b.detail).fixedRow) &&
                sameConstant(d_, d_.typeEntry(a.detail).elementDefault,
                             d_.typeEntry(b.detail).elementDefault) &&
                equivalentValueTypes(d_, *x, *y);

@@ -79,6 +79,9 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
     } else if (isDynamicContainer(t)) {
         row.kind = Kind::Container;
         row.value = typeOf(t, sl);
+        if (design_.typeEntry(row.value.detail).fixedRow)
+            unsupported(sl,
+                        "assignment-pattern formatting of a dynamic array of fixed-size arrays");
         const auto& element = t.isQueue() ? t.as<ast::QueueType>().elementType
                                           : t.as<ast::DynamicArrayType>().elementType;
         row.element = patternLayout(element, sl);

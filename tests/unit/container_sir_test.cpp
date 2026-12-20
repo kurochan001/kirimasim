@@ -189,6 +189,49 @@ TEST(ContainerSir, FixedRowBoundsAndLeafDomainMustMatchTheStoredValue) {
     EXPECT_NE(errorsOf(d).find("invalid fixed container row"), std::string::npos);
 }
 
+TEST(ContainerSir, FixedRowsAreEquivalentByLeafAndCountWhateverTheirBounds) {
+    // 6.22.2: the bounds of a fixed-size array may differ, its size may not.
+    const auto assigned = [](FixedRow target, Type value) {
+        Design d;
+        d.sources = {"container.sv"};
+        d.instances = {{"top", "top", kNone}};
+        TypeEntry source;
+        source.kind = TypeEntryKind::DynArray;
+        source.name = "source";
+        source.value = u4(130);
+        source.fixedRow = FixedRow{0, 1, s4(65)};
+        TypeEntry other = source;
+        other.name = "other";
+        other.value = value;
+        other.fixedRow = target;
+        d.types = {source, other};
+        const Type from = dynarrayType(TypeId{0}), to = dynarrayType(TypeId{1});
+        d.slots = {{"top.source", from}, {"top.other", to}};
+        Process p;
+        p.name = "top.initial";
+        p.loc = {0, 1, 1};
+        p.writes = {{SlotId{1}}};
+        p.numTemps = 2;
+        p.blocks.resize(1);
+        p.blocks[0].instrs = {
+            make(Op::Load, from, TempId{0}, {Operand::slot(SlotId{0})}),
+            make(Op::RefMake, refType(to.detail), TempId{1}, {Operand::slot(SlotId{1})}),
+            none(Op::ContainerAssign,
+                 {Operand::typeRow(to.detail), Operand::temp(TempId{1}), Operand::temp(TempId{0})}),
+            none(Op::Ret)};
+        d.processes.push_back(std::move(p));
+        return errorsOf(d);
+    };
+    const std::string refused = "assignment source must have an equivalent element type";
+    EXPECT_EQ(assigned({0, 1, s4(65)}, u4(130)), "");
+    EXPECT_EQ(assigned({-3, -4, s4(65)}, u4(130)), "");
+    EXPECT_NE(assigned({0, 1, u4(65)}, u4(130)).find(refused), std::string::npos);
+    EXPECT_NE(assigned({0, 4, s4(26)}, u4(130)).find(refused), std::string::npos);
+    EXPECT_FALSE(equivalentRows(FixedRow{0, 1, s4(65)}, FixedRow{0, 2, s4(65)}));
+    EXPECT_FALSE(equivalentRows(FixedRow{0, 1, s4(65)}, std::nullopt));
+    EXPECT_TRUE(equivalentRows(std::nullopt, std::nullopt));
+}
+
 TEST(ContainerSir, AssociativeKeyFieldsRetainTheirDeclaredOrderAndTypes) {
     Design d;
     PatternLayout text, number, key;

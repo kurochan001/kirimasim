@@ -1,0 +1,5 @@
+port: 1234
+always_comb: 2 (1 2) (3 4)
+always: 2 (1 2) (3 4)
+package: 2 (1 2) (3 4)
+fork: 2 (1 2) (3 4)

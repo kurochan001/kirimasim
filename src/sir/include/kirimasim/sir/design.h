@@ -1566,6 +1566,9 @@ Type containerValueType(const Design& design, TypeId id);
 /// equivalent ref targets (6.22.2, 13.5.2), element defaults do, at every
 /// level (SIR_SPEC.md 4.3). Nested containers are iterative.
 bool equivalentValueTypes(const Design& design, Type a, Type b);
+/// Whether two descriptions of fixed-size rows are equivalent: the same leaf
+/// type and number of elements (6.22.2). Their bounds may differ.
+bool equivalentRows(const std::optional<FixedRow>& a, const std::optional<FixedRow>& b);
 /// Whether two constant IDs give the same value: the same ID (none included),
 /// or constants of one type with the same words and bytes. Container rows
 /// compare their element defaults so (SIR_SPEC.md 4.3), as equal defaults

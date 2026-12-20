@@ -462,6 +462,7 @@ public:
     void bindInterfaceInstances();
     sir::Type containerType(const ast::Type& t, slang::SourceLocation sl);
     Val copyValue(const Val& value, sir::Type destination, slang::SourceLocation sl);
+    Val copyContainer(const Val& value, sir::Type want, slang::SourceLocation sl);
     sir::Type unboundedContainerType(sir::Type, slang::SourceLocation);
     Val snapshotValue(const Val& value, slang::SourceLocation sl);
     Val lowerContainerValue(const ast::Expression& e);
@@ -1625,8 +1626,24 @@ public:
     /// Pushes the values of an associative array in the order of its keys.
     void appendAssociative(sir::Type buffer, const Val& receiver, const ast::Type& type,
                            const Val& source, slang::SourceLocation sl);
+    /// A fixed-size array of integral elements as one element of a dynamic
+    /// array: its description and the type of the value that holds it
+    /// (SIR_SPEC.md 5.8). Nullopt for an element of another kind.
+    struct PackedRow {
+        sir::FixedRow row;
+        sir::Type value;
+    };
+    std::optional<PackedRow> packedRow(const ast::Type& element, slang::SourceLocation sl);
+    /// The value that holds such an array, from its elements in the order from
+    /// the left, and those elements again.
+    Val packRow(std::span<const Val> elements, sir::Type value, slang::SourceLocation sl);
+    void unpackRow(const Val& value, const sir::FixedRow& row, std::vector<Val>& out,
+                   slang::SourceLocation sl);
+    /// One element of a container from an expression of the element's type.
+    Val elementValue(const ast::Expression& e, const ast::Type& element, sir::Type value,
+                     slang::SourceLocation sl);
     /// The elements of every item of a source in queues, one for each leaf
-    /// of an element.
+    /// of an element, or one for elements that are packed rows.
     std::vector<Val> joinedElements(const ast::Expression& source, const ast::Type& element,
                                     const std::vector<sir::Type>& leaves, slang::SourceLocation sl);
     /// Reports an array whose size differs from that of its fixed-size

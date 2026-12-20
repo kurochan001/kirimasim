@@ -1,0 +1,5 @@
+equal: 1
+not equal: 0
+other value: 0
+chosen: 2 (1 2) (3 4)
+unknown: 2 (1 2) (0 0)

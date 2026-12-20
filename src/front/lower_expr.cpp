@@ -503,8 +503,7 @@ Val Lowerer::coerce(Val v, Type want, slang::SourceLocation sl) {
     if (want.kind == sir::TypeKind::Event && v.type.kind == sir::TypeKind::Chandle &&
         v.op.kind == Operand::Kind::Const)
         return constant(want, 0);  // null (15.5.5.2)
-    if (sir::isContainer(v.type) && sir::isContainer(want))
-        return emit(Op::ContainerCopy, want, {v.op}, sl);
+    if (sir::isContainer(v.type) && sir::isContainer(want)) return copyContainer(v, want, sl);
     if (isString(want) && sir::isIntegral(v.type)) {
         // Integer to string: its bytes, zero bytes dropped (6.16).
         if (v.op.kind == Operand::Kind::Const) {

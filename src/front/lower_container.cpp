@@ -172,13 +172,10 @@ Type Lowerer::containerType(const ast::Type& type, slang::SourceLocation sl) {
     std::optional<sir::FixedRow> fixed;
     Type value;
     if (!queue && element.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
-        const auto& array = element.getCanonicalType().as<ast::FixedSizeUnpackedArrayType>();
-        const auto leaf = typeOf(array.elementType, sl);
-        const auto width = std::uint64_t{array.range.width()} * leaf.width;
-        if (!sir::isIntegral(leaf) || width == 0 || width > UINT32_MAX)
-            unsupported(sl, "fixed dynamic-array row with this size or element type");
-        fixed = sir::FixedRow{array.range.left, array.range.right, leaf};
-        value = integral(sir::isFourState(leaf), false, static_cast<std::uint32_t>(width));
+        const auto packed = packedRow(element, sl);
+        if (!packed) unsupported(sl, "fixed dynamic-array row with this size or element type");
+        fixed = packed->row;
+        value = packed->value;
     } else
         value = typeOf(element, sl);
     if (!sir::isIntegral(value) && value.kind != sir::TypeKind::Real &&
@@ -345,8 +342,49 @@ Val Lowerer::snapshotValue(const Val& value, slang::SourceLocation sl) {
                                         : value;
 }
 Val Lowerer::copyValue(const Val& value, Type destination, slang::SourceLocation sl) {
-    if (sir::isContainer(destination)) return emit(Op::ContainerCopy, destination, {value.op}, sl);
+    if (sir::isContainer(destination) && sir::isContainer(value.type))
+        return copyContainer(value, destination, sl);
     return coerce(value, destination, sl);
+}
+
+// The one place that gives a container the type of another one. The heap
+// copies between equivalent elements; a queue that elements were gathered in
+// holds rows as plain values, which go to the rows of the array one by one.
+Val Lowerer::copyContainer(const Val& value, Type want, slang::SourceLocation sl) {
+    const auto alike = [&](auto& self, Type a, Type b) -> bool {
+        if (!sir::isContainer(a) || !sir::isContainer(b))
+            return sir::isContainer(a) == sir::isContainer(b);
+        const auto &x = design_.typeEntry(a.detail), &y = design_.typeEntry(b.detail);
+        return sir::equivalentRows(x.fixedRow, y.fixedRow) && self(self, x.value, y.value);
+    };
+    if (alike(alike, value.type, want)) return emit(Op::ContainerCopy, want, {value.op}, sl);
+    const auto from = design_.typeEntry(value.type.detail), to = design_.typeEntry(want.detail);
+    if (from.fixedRow || !to.fixedRow || from.value != to.value)
+        unsupported(sl, "conversion between arrays whose elements are arrays of different kinds");
+    const auto size = sir::u2(64);
+    const auto count = emit(Op::ContainerSize, size, {value.op}, sl);
+    const auto storage = newFrameVar(want);
+    const auto made =
+        emit(Op::ContainerNew, want, {coerce(count, sir::s4(64), sl).op, constant(want, 0).op}, sl);
+    emitVoid(Op::Fstore, {Operand::frame(storage), made.op}, sl);
+    const auto receiver =
+        emit(Op::RefMake, sir::refType(want.detail), {Operand::frame(storage)}, sl);
+    const auto index = newFrameVar(size);
+    emitVoid(Op::Fstore, {Operand::frame(index), constant(size, 0).op}, sl);
+    const auto head = newBlock(), body = newBlock(), done = newBlock();
+    jump(head, sl);
+    setBlock(head);
+    const auto at = emit(Op::Fload, size, {Operand::frame(index)}, sl);
+    const auto more = emit(Op::Lt, sir::u2(1), {at.op, count.op}, sl);
+    terminate(Op::BrIf, {more.op, Operand::block(body), Operand::block(done)}, sl);
+    setBlock(body);
+    const auto row = emit(Op::ContainerRead, from.value, {value.op, at.op}, sl);
+    emitVoid(Op::ContainerWrite, {Operand::typeRow(want.detail), receiver.op, at.op, row.op}, sl);
+    const auto next = emit(Op::Add, size, {at.op, constant(size, 1).op}, sl);
+    emitVoid(Op::Fstore, {Operand::frame(index), next.op}, sl);
+    jump(head, sl);
+    setBlock(done);
+    return emit(Op::Fload, want, {Operand::frame(storage)}, sl);
 }
 
 Val Lowerer::referencePlace(const Place& place, bool isConst, slang::SourceLocation sl) {
@@ -638,11 +676,9 @@ Val Lowerer::containerElements(const ast::Expression& e) {
     if (isPattern(e)) {
         std::vector<Operand> values;
         for (const auto* item : patternElements(e))
-            values.push_back(snapshotValue(sir::isContainer(element)
-                                               ? lowerExpr(*item)
-                                               : coerce(lowerExpr(*item), element, sl),
-                                           sl)
-                                 .op);
+            values.push_back(
+                snapshotValue(elementValue(*item, *e.type->getArrayElementType(), element, sl), sl)
+                    .op);
         return emit(Op::ContainerPack, type, std::move(values), sl);
     }
     if (e.kind == ast::ExpressionKind::Conversion) {
@@ -652,7 +688,9 @@ Val Lowerer::containerElements(const ast::Expression& e) {
         if (const auto* stream = streamIn(source))
             return streamValue(streamBits(*stream, sl), type, sl);
         if (isDynamicContainer(*source.type)) return coerce(lowerExpr(source), type, sl);
-        if (const auto array = arrayTarget(source)) {
+        // The elements of rows are joined below.
+        const bool rows = design_.typeEntry(type.detail).fixedRow.has_value();
+        if (const auto array = rows ? std::nullopt : arrayTarget(source)) {
             std::vector<Place> elements;
             arrayPlaces(baseOf(*array), array->indices, elements);
             std::vector<Operand> values;

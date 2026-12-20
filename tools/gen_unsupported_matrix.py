@@ -109,6 +109,13 @@ STATEMENTS = [
      "  typedef struct { int n; int m; } key_t;\n  int a[key_t];\n  key_t r[$];\n",
      "r = «»a.find_index with (item == 1);",
      "array method index of an unpacked structure key", False),
+    # What dynamic arrays of fixed-size arrays do not take yet (SIR_SPEC.md 5.8).
+    ("fixed_rows_other_kind", "  int a[][], d[][2];\n", "d = «»a;",
+     "conversion between arrays whose elements are arrays of different kinds", False),
+    ("fixed_rows_to_other_kind", "  int a[][], d[][2];\n", "a = «»d;",
+     "conversion between arrays whose elements are arrays of different kinds", False),
+    ("fixed_rows_display_p", "  int d[][2];\n", "$display(\"%p\", «»d);",
+     "assignment-pattern formatting of a dynamic array of fixed-size arrays", False),
     ("array_sort_structures", "  typedef struct { int n; int m; } rec_t;\n  rec_t a[$];\n",
      "«»a.sort with (item.n);",
      "container of unpacked structures used as a whole here", False),
