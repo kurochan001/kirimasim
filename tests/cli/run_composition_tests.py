@@ -41,8 +41,7 @@ endpackage
 BUS = "interface bus; import types::*; {T} m; {T} w[3]; endinterface"
 CLASS = ("class c; {T} m; static {T} s; {T} w[3]; struct {{ int z; {T} m; }} n; virtual bus v;"
          "{OWN} {METHODS} endclass class e; c o = new; endclass")
-# The containers, which only their own places declare: some refuse a
-# structure with an array member.
+# Each container is declared only in the places that use it.
 CONTAINERS = {"queue": "{T} q[$];", "dynamic array": "{T} d[];",
               "associative array": "{T} h[int];", "string key": "{T} hs[string];"}
 
@@ -164,10 +163,7 @@ ILLEGAL = [
     (".*", ".*", "randomize", "18.12: the name of a variable"),
 ]
 # (the places, the selections, the statements, the mechanism that is missing).
-REFUSED = [
-    (DYNAMIC, "array element.*", "ref",
-     "13.5.2: references to elements of array members in containers of structures"),
-]
+REFUSED = []
 
 
 def covers(table, case):

@@ -52,7 +52,7 @@ ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_typ
             "semaphore_variable", "sequence_declaration",
             # P17 M5 (VALUE_SEMANTICS.md 3.9, 3.14 and 7.4; SIR_SPEC.md 5.8).
             "array_method_property", "bitstream_cast_literal", "fixed_rows_display_p",
-            "fixed_rows_to_other_kind", "parameter_struct_index",
+            "fixed_rows_to_other_kind", "fixed_rows_element_ref", "parameter_struct_index",
             # Step T (13.5.2, SIR_SPEC.md 5.8).
             "property_ref",
             # Instance property updates (8.29, 10.4.2).
@@ -508,6 +508,15 @@ def files():
         add(name, text, unsupported(what))
     for name, text in EXPECTED.items():
         out[f"{NAME}/{name}.expected"] = text
+    # 7.10.1, 13.5.2: taking the reference is silent. The increment
+    # writes through it while the outer queue is empty.
+    name = "fixed_rows_element_ref"
+    path = f"{NAME}/{name}.sv"
+    number, line = next((i, line) for i, line in enumerate(out[path].splitlines(), 1)
+                        if "a++;" in line)
+    out[f"{NAME}/{name}.warnings"] = (
+        f"{path}:{number}:{line.index('a++') + 1}: warning: "
+        "write to an invalid queue index is ignored\n")
     # The approved accepted partial-port inputs retain strict slang's port
     # coercion warning and source note. Derive positions from unchanged
     # generated source; do not suppress warnings to make acceptance silent.
