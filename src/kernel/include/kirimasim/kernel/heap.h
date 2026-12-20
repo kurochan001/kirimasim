@@ -176,6 +176,10 @@ public:
     ObjectResult<ObjectRef> objectRef(ObjectToken value, ObjectFieldId field,
                                       bool readonly = false) const noexcept;
     ObjectResult<ObjectCell> objectCell(ObjectToken value, ObjectFieldId field) const noexcept;
+    /// Recover a writable numeric element from a field cell. Container cells
+    /// and words carrying tracing edges cannot be numeric NBA destinations.
+    ObjectResult<ObjectRef> numericProperty(ObjectCell field, std::size_t first,
+                                            std::uint32_t width, bool fourState) const noexcept;
     ObjectError readObject(ObjectRef ref, std::span<W4> output) const noexcept;
     ObjectError writeObject(ObjectRef ref, std::span<const W4> input,
                             const ObjectStage* stage = nullptr) noexcept;

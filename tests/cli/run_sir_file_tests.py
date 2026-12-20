@@ -67,6 +67,70 @@ endmodule
                 raise ValueError(f"{label}, {tier}: slot binding changed without names")
 
 
+def check_property_updates(run, work: Path) -> None:
+    """8.29, 10.4.2. Keep the selected instance, merge at delivery."""
+    design = """class bank;
+  logic [71:0] d[3:2];
+  int tag;
+  real amount;
+endclass
+module top;
+  bank chosen, original;
+  event go;
+  bit [3:0] flag;
+  int idx = 2, pos = 60, invalid = 4;
+  logic [7:0] rhs = 8'h5a;
+  initial begin
+    chosen = new;
+    original = chosen;
+    chosen.d[3] = 7;
+    chosen.d[2] = 0;
+    chosen.d[idx][pos +: 8] <= CONTROL rhs;
+    chosen.d[idx][pos +: 4] <= CONTROL 4'hc;
+    chosen.d[invalid] <= CONTROL '1;
+    {chosen.tag[3:0], flag} <= CONTROL 8'hab;
+    chosen.amount <= CONTROL 1.25;
+    chosen.d[2] = 72'hf00000000000000009;
+    chosen.tag = 'h30;
+    chosen = new;
+    chosen.d[2] = 4;
+    idx = 3; pos = 0; rhs = 0;
+    $display("%h %h %h", original.d[2], original.tag, flag);
+    #1;
+    ->go;
+    #1;
+    $display("%h %h %h", original.d[2], original.tag, flag);
+    ->go;
+    #1;
+    $display("%h %h %h %h %h %0.2f", original.d[2], original.d[3],
+             chosen.d[2], original.tag, flag, original.amount);
+  end
+endmodule
+"""
+    # The later nibble replaces the low half of 5a across a word boundary.
+    # The f, 9 and 30 are blocking writes made after the captures.
+    before = "f00000000000000009 00000030 0\n"
+    after = "f5c000000000000009 0000003a b\n"
+    final = "f5c000000000000009 000000000000000007 000000000000000004 0000003a b 1.25\n"
+    source = work / "property.sv"
+    saved = work / "property.sir"
+    # The middle display runs in Active at time 2, before a #2 NBA and
+    # before the second event. The first event was triggered at time 1.
+    for control, middle in (("", after), ("#2", before), ("@(go)", after),
+                            ("repeat (2) @(go)", before)):
+        source.write_text(design.replace("CONTROL", control))
+        expected = before + middle + final
+        gc = "--collect=every-safe-point"
+        if run(source.name, gc).stdout != expected:
+            raise ValueError(f"property NBA {control}: changed receiver, order or bits")
+        saved.write_text(run("--dump-sir=1", source.name).stdout)
+        source.unlink()
+        for tier in ("vm", "native"):
+            replay = run("--load-sir=" + saved.name, "--tier=" + tier, gc)
+            if replay.stdout != expected:
+                raise ValueError(f"property NBA {control}: {tier} replay differs")
+
+
 def check(exe: str, work: Path) -> None:
     def run(*args: str, code: int = 0, diagnostic: str = ""):
         proc = bounded_run.run([exe, *args], cwd=work, timeout=30)
@@ -131,6 +195,7 @@ endmodule
     saved.unlink()
     run(load, code=2, diagnostic="cannot open SIR file")
     check_bindings(run, work)
+    check_property_updates(run, work)
 
 
 def main() -> int:

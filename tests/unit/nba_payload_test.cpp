@@ -51,6 +51,105 @@ void observe(k::Context& c, Values& values) {
     c.scheduler().waitEvent(origin(c), {&item, 1});
 }
 
+TEST(NbaPayload, PropertyKeepsItsOwnerAndMergesIntoTheLiveElementAtDelivery) {
+    for (const auto group : {k::Group::Active, k::Group::Reactive})
+        for (const unsigned delay : {0U, 3U}) {
+            k::Context c;
+            auto& heap = c.heap();
+            auto& scheduler = c.scheduler();
+            const auto p = origin(c, group);
+            const auto other = slot(c);
+            const std::array<k::HeapWord, 4> words{
+                {{UINT64_MAX, true}, {255, true}, {UINT64_MAX, true}, {255, true}}};
+            const auto layout = heap.addLayout(words);
+            ASSERT_TRUE(layout);
+            const k::ObjectField descriptor{layout.value};
+            k::ObjectClass type;
+            type.name = "Bank";
+            type.fields = {&descriptor, 1};
+            ASSERT_EQ(heap.addClasses({&type, 1}), k::ObjectError::None);
+            k::Rng rng;
+            auto made = heap.newObject(k::ObjectClassId{0}, rng);
+            ASSERT_TRUE(made);
+            const auto owner = made.value.token();
+            const k::ObjectFieldId id{k::ObjectClassId{0}, 0};
+            const auto cell = heap.objectCell(owner, id);
+            ASSERT_TRUE(cell);
+            k::W4 value{0x5a, 0x30};
+            const k::NbaProperty prop{cell.value, 2, 72, true, {&value, 1}};
+            const std::uint64_t scalar = 42;
+            const std::array<k::NbaWrite, 2> writes{
+                {{{k::kNone, 0, 60, 8}, {}, {}, prop}, {{other}, {&scalar, 1}}}};
+            const auto batch = scheduler.captureNba(p, writes);
+            ASSERT_TRUE(batch);
+            value = {};
+            made.value.reset();
+            ASSERT_TRUE(heap.collect({}));
+            const auto field = heap.objectRef(owner, id);
+            ASSERT_TRUE(field);
+            const std::array<k::W4, 4> latest{{{7, 0}, {8, 0}, {9, 0}, {0xf0, 0}}};
+            ASSERT_EQ(heap.writeObject(field.value, latest), k::ObjectError::None);
+            ASSERT_EQ(scheduler.readyNba(batch.ticket, delay), k::NbaError::None);
+            ASSERT_TRUE(heap.collect({}));
+            ASSERT_TRUE(heap.objectInfo(owner));
+            EXPECT_EQ(scheduler.run(), k::EndReason::Quiescent);
+            std::array<k::W4, 4> actual{};
+            ASSERT_EQ(heap.readObject(field.value, actual), k::ObjectError::None);
+            EXPECT_EQ(actual[0].a, 7U);
+            EXPECT_EQ(actual[1].a, 8U);
+            EXPECT_EQ(actual[2].a, 0xa000000000000009ULL);
+            EXPECT_EQ(actual[2].b, 0U);
+            EXPECT_EQ(actual[3].a, 0xf5U);
+            EXPECT_EQ(actual[3].b, 3U);
+            EXPECT_EQ(c.store().element(other, 0)[0], 42U);
+            EXPECT_EQ(scheduler.nbaStorageStats().live, 0U);
+            ASSERT_TRUE(heap.collect({}));
+            EXPECT_FALSE(heap.objectInfo(owner));
+        }
+}
+
+TEST(NbaPayload, InvalidPropertyBatchRollsBackAndDiscardDropsThePin) {
+    k::Context c;
+    const auto p = origin(c);
+    auto& heap = c.heap();
+    auto& scheduler = c.scheduler();
+    const k::HeapWord word{};
+    const auto layout = heap.addLayout({&word, 1});
+    ASSERT_TRUE(layout);
+    const std::array<k::ObjectField, 2> fields{{{layout.value}, {layout.value, true}}};
+    k::ObjectClass type;
+    type.name = "Pair";
+    type.fields = fields;
+    ASSERT_EQ(heap.addClasses({&type, 1}), k::ObjectError::None);
+    k::Rng rng;
+    auto made = heap.newObject(k::ObjectClassId{0}, rng);
+    ASSERT_TRUE(made);
+    const auto owner = made.value.token();
+    const auto first = heap.objectCell(owner, {k::ObjectClassId{0}, 0});
+    const auto second = heap.objectCell(owner, {k::ObjectClassId{0}, 1});
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(second);
+    const k::W4 data{1, 0};
+    const auto write = [](k::ObjectCell cell, std::size_t offset, std::span<const k::W4> words) {
+        return k::NbaWrite{{k::kNone}, {}, {}, k::NbaProperty{cell, offset, 64, false, words}};
+    };
+    const auto good = write(first.value, 0, {&data, 1});
+    const auto constant = write(second.value, 0, {&data, 1});
+    const auto past = write(first.value, 1, {&data, 1});
+    const auto empty = write(first.value, 0, {});
+    EXPECT_EQ(scheduler.captureNba(p, std::array{good, constant}).error,
+              k::NbaError::InvalidTarget);
+    EXPECT_EQ(scheduler.captureNba(p, std::array{good, past}).error, k::NbaError::InvalidTarget);
+    EXPECT_EQ(scheduler.captureNba(p, {&empty, 1}).error, k::NbaError::InvalidValue);
+    EXPECT_EQ(scheduler.nbaStorageStats().live, 0U);
+    const auto batch = scheduler.captureNba(p, {&good, 1});
+    ASSERT_TRUE(batch);
+    made.value.reset();
+    ASSERT_EQ(scheduler.discardNba(batch.ticket), k::NbaError::None);
+    ASSERT_TRUE(heap.collect({}));
+    EXPECT_FALSE(heap.objectInfo(owner));
+}
+
 TEST(NbaPayload, IssueCounterNeverWrapsAndFailureDoesNotAdvance) {
     std::uint64_t next = UINT64_MAX - 2;
     EXPECT_EQ(k::detail::takeNbaIssue(next), UINT64_MAX - 2);

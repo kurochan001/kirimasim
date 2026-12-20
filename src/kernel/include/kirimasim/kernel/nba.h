@@ -9,6 +9,7 @@
 #include <optional>
 #include <span>
 
+#include "kirimasim/kernel/heap.h"
 #include "kirimasim/kernel/id.h"
 #include "kirimasim/kernel/store.h"
 #include "kirimasim/kernel/w4.h"
@@ -22,6 +23,15 @@ struct NbaStringChar {
     std::optional<std::int64_t> index;
     std::uint8_t byte = 0;
 };
+/// Numeric property selected when the statement ran (8.29, 10.4.2).
+/// first is a word offset, width describes the whole selected element.
+struct NbaProperty {
+    ObjectCell field;
+    std::size_t first;
+    std::uint32_t width;
+    bool fourState;
+    std::span<const W4> value;
+};
 struct NbaWrite {
     SlotBits target;
     /// Already captured value words, in the target domain's storage form.
@@ -29,6 +39,9 @@ struct NbaWrite {
     std::span<const std::uint64_t> value;
     /// With a character, `value` is empty and `target` a whole string element.
     std::optional<NbaStringChar> character{};
+    /// For an object, only the bit range of target is used. Its slot is
+    /// kNone and the property supplies the typed value instead of value.
+    std::optional<NbaProperty> property{};
 };
 
 /// Context-local generation-checked identifier; it must not outlive its Context.

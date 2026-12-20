@@ -1008,7 +1008,7 @@ public:
     NbaCapture captureNba(ProcessId origin, std::span<const NbaWrite> writes) noexcept;
     /// Publish an older captured statement into the pending NBA/Re-NBA suffix.
     /// Group and issue order come from capture, independent of the caller.
-    NbaError readyNba(NbaTicket ticket) noexcept;
+    NbaError readyNba(NbaTicket ticket, std::uint64_t delay = 0) noexcept;
     /// Discard an unready capture. Ready/executing payloads are committed.
     NbaError discardNba(NbaTicket ticket) noexcept;
     [[nodiscard]] NbaStorageStats nbaStorageStats() const noexcept;
@@ -1785,18 +1785,27 @@ private:
         std::size_t offset = 0;
         std::uint32_t words = 0;
         std::optional<NbaStringChar> character;  ///< A string character: no words.
+        std::uint32_t property = kNone;
+    };
+    struct CapturedProperty {
+        ObjectPin owner;
+        ObjectRef target;
+        std::pmr::vector<W4> value;
     };
     struct CapturedNba {
-        explicit CapturedNba(std::pmr::memory_resource* memory) : fields(memory), value(memory) {}
+        explicit CapturedNba(std::pmr::memory_resource* memory)
+            : fields(memory), value(memory), properties(memory) {}
         NbaState state = NbaState::Free;
         ProcessId origin = kNone;
         Group group = Group::Active;
         std::uint64_t issue = 0;
+        std::uint64_t due = 0;
         std::uint64_t serial = 0;
         std::uint32_t next = kNone;
         std::uint32_t control = kNone;
         std::pmr::vector<NbaField> fields;
         std::pmr::vector<std::uint64_t> value;
+        std::pmr::vector<CapturedProperty> properties;
     };
     std::pmr::vector<CapturedNba> capturedNbas_;
     std::uint32_t freeCapturedNba_ = kNone;

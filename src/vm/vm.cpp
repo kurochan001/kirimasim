@@ -3358,6 +3358,8 @@ private:
             kernel::SlotBits target;
             std::vector<std::uint64_t> words;
             std::optional<kernel::NbaStringChar> character{};
+            std::optional<kernel::NbaProperty> property{};
+            std::vector<W4> propertyValue{};
         };
         std::vector<Captured> captured;
         captured.reserve(layout.targets.size());
@@ -3501,51 +3503,61 @@ private:
                         return;
                     } else {
                         const auto reference = value(operand(target.reference));
-                        if (isFrameRef(reference) || isHeapRef(reference) ||
-                            readonlyRef(reference)) {
-                            designError(
-                                origin, in,
-                                "event-NBA target must refer to a writable static variable");
-                            valid = false;
-                            return;
-                        }
-                        const auto leaf = std::uint64_t{refSlot(reference).index()} + target.leaf;
-                        if (leaf >= d_.slots.size()) {
-                            designError(origin, in, "event-NBA reference leaf is out of range");
-                            valid = false;
-                            return;
-                        }
-                        slot = sir::SlotId{static_cast<std::uint32_t>(leaf)};
-                        element = refElem(reference);
-                        if (element >= sir::elementCount(d_.slot(slot)) ||
-                            d_.slot(slot).kind != sir::SlotKind::Var ||
-                            !sameType(d_.slot(slot).type, target.target)) {
-                            designError(
-                                origin, in,
-                                "event-NBA reference target differs from its declared leaf");
-                            valid = false;
-                            return;
-                        }
-                        if (!target.dims.empty()) {
-                            sir::Slot shape;
-                            shape.dims = target.dims;
-                            if (sir::elementCount(shape) >
-                                sir::elementCount(d_.slot(slot)) - element) {
-                                designError(origin, in,
-                                            "event-NBA reference array exceeds its static target");
+                        const bool property =
+                            isPropertyRef(reference) && !readonlyRef(reference) &&
+                            target.leaf == 0 && target.dims.empty() &&
+                            (sir::isIntegral(target.target) || isRealType(target.target));
+                        if (property) {
+                            if (!reference.a) return;
+                        } else {
+                            if (isFrameRef(reference) || isHeapRef(reference) ||
+                                readonlyRef(reference)) {
+                                designError(
+                                    origin, in,
+                                    "event-NBA target must refer to a writable static variable");
                                 valid = false;
                                 return;
                             }
-                            std::vector<Operand> indices;
-                            indices.reserve(target.indices.size());
-                            for (auto index : target.indices)
-                                indices.push_back(operand(index));
-                            const auto selected = elementOf(target.dims, indices, 0);
-                            if (!selected) {
-                                if (options_.boundsCheck) invalidBounds(in);
+                            const auto leaf =
+                                std::uint64_t{refSlot(reference).index()} + target.leaf;
+                            if (leaf >= d_.slots.size()) {
+                                designError(origin, in, "event-NBA reference leaf is out of range");
+                                valid = false;
                                 return;
                             }
-                            element += *selected;
+                            slot = sir::SlotId{static_cast<std::uint32_t>(leaf)};
+                            element = refElem(reference);
+                            if (element >= sir::elementCount(d_.slot(slot)) ||
+                                d_.slot(slot).kind != sir::SlotKind::Var ||
+                                !sameType(d_.slot(slot).type, target.target)) {
+                                designError(
+                                    origin, in,
+                                    "event-NBA reference target differs from its declared leaf");
+                                valid = false;
+                                return;
+                            }
+                            if (!target.dims.empty()) {
+                                sir::Slot shape;
+                                shape.dims = target.dims;
+                                if (sir::elementCount(shape) >
+                                    sir::elementCount(d_.slot(slot)) - element) {
+                                    designError(
+                                        origin, in,
+                                        "event-NBA reference array exceeds its static target");
+                                    valid = false;
+                                    return;
+                                }
+                                std::vector<Operand> indices;
+                                indices.reserve(target.indices.size());
+                                for (auto index : target.indices)
+                                    indices.push_back(operand(index));
+                                const auto selected = elementOf(target.dims, indices, 0);
+                                if (!selected) {
+                                    if (options_.boundsCheck) invalidBounds(in);
+                                    return;
+                                }
+                                element += *selected;
+                            }
                         }
                         if constexpr (std::is_same_v<T, sir::NbaRefBitsTarget>) {
                             const auto position = indexOf(operand(target.position));
@@ -3566,6 +3578,14 @@ private:
                             lsb = inside->lo;
                             width = inside->n;
                         }
+                        if (property) {
+                            auto& entry = captured.emplace_back();
+                            entry.target = {kernel::kNone, 0, lsb, width};
+                            entry.propertyValue = std::move(data);
+                            entry.property =
+                                propertyPayload(reference, target.target, entry.propertyValue);
+                            return;
+                        }
                     }
                     add(slot, element, lsb, width, type, std::move(data));
                 },
@@ -3575,7 +3595,7 @@ private:
         std::vector<kernel::NbaWrite> writes;
         writes.reserve(captured.size());
         for (const auto& value : captured)
-            writes.push_back({value.target, value.words, value.character});
+            writes.push_back({value.target, value.words, value.character, value.property});
         const auto payload = sched_.captureNba(origin.kernelId, writes);
         if (!payload) {
             if (payload.error == kernel::NbaError::ResourceLimit)
@@ -4507,6 +4527,10 @@ private:
     }
     static W4 slotRef(sir::SlotId s, std::uint32_t e) { return {s.index(), std::uint64_t{e} << 1}; }
     static bool isHeapRef(W4 r) { return (r.b >> 63) != 0; }
+    // Bit 61 is free in heap references. Preserve the origin even when a
+    // bad fixed index selected no cell. Container elements still reject NBAs.
+    static constexpr std::uint64_t propertyRefFlag = std::uint64_t{1} << 61;
+    static bool isPropertyRef(W4 r) { return isHeapRef(r) && (r.b & propertyRefFlag) != 0; }
     static bool invalidQueueRef(W4 r) {
         return isHeapRef(r) && r.a == 0 && (r.b & invalidQueueRefFlag) != 0;
     }
@@ -5144,7 +5168,7 @@ private:
                 return Exit::Error;
             }
             temp(in.result) = {word ? cell.value.cell.bits : 0,
-                               (std::uint64_t{1} << 63) |
+                               (std::uint64_t{1} << 63) | propertyRefFlag |
                                    ((std::uint64_t{cell.value.layout.index()} + 1) << 1) |
                                    (std::uint64_t{word.value_or(0)} << refWordShift)};
             return Exit::Ret;
@@ -5685,6 +5709,8 @@ private:
             const W4 ref = value(ops[0]);
             const bool load = in.op == Op::LoadRef || in.op == Op::LoadRefElem;
             if (in.op == Op::NbaRef) {
+                if (isPropertyRef(ref) && ops.size() == 2)
+                    return issuePropertyNba(f, in, ref, typeOf(ops[1]), 0, 0, chunks(ops[1]), 0);
                 designError(f, in,
                             "nonblocking assignment to a dynamically sized array element is "
                             "illegal (IEEE 1800-2023 10.4.2)");
@@ -10027,9 +10053,49 @@ private:
         return true;
     }
 
+    static kernel::NbaProperty propertyPayload(W4 ref, sir::Type type, std::span<const W4> data) {
+        const auto width = sir::isIntegral(type)                   ? type.width
+                           : type.kind == sir::TypeKind::ShortReal ? 32U
+                                                                   : 64U;
+        return {{{ref.a}, refLayout(ref)}, refWord(ref), width, sir::isFourState(type), data};
+    }
+
+    // The existing reference instructions carry a selected element. The
+    // scheduler owns the property and RHS, independent of this frame.
+    bool issuePropertyNba(Frame& origin, const sir::Instr& in, W4 ref, sir::Type type,
+                          std::uint32_t lsb, std::uint32_t width, std::span<const W4> data,
+                          std::uint64_t delay) {
+        if (readonlyRef(ref) || (!sir::isIntegral(type) && !isRealType(type))) {
+            designError(origin, in, "NBA target must refer to a writable numeric property");
+            return false;
+        }
+        if (!ref.a) return true;
+        const kernel::NbaWrite write{
+            {kernel::kNone, 0, lsb, width}, {}, {}, propertyPayload(ref, type, data)};
+        const auto batch = sched_.captureNba(origin.kernelId, {&write, 1});
+        const auto error = batch ? sched_.readyNba(batch.ticket, delay) : batch.error;
+        if (error == kernel::NbaError::None) return true;
+        if (batch) static_cast<void>(sched_.discardNba(batch.ticket));
+        if (error == kernel::NbaError::ResourceLimit)
+            sched_.resourceLimit();
+        else if (batch && error == kernel::NbaError::InvalidValue)
+            designError(origin, in, "the delay takes the time past the largest time");
+        else
+            designError(origin, in, "invalid NBA property target or value");
+        return false;
+    }
+
     bool executeDelayedRefNba(Frame& origin, const sir::Instr& in) try {
         const auto& ops = in.operands;
         const auto reference = value(ops[0]);
+        const auto delay = ticksOf(ops.back());
+        if (!delay) {
+            designError(origin, in, "the delay takes the time past the largest time");
+            return false;
+        }
+        if (isPropertyRef(reference) && ops.size() == 3)
+            return issuePropertyNba(origin, in, reference, typeOf(ops[1]), 0, 0, chunks(ops[1]),
+                                    *delay);
         if (isFrameRef(reference) || isHeapRef(reference) || readonlyRef(reference)) {
             designError(origin, in, "delayed NBA target must refer to a writable static variable");
             return false;
@@ -10051,11 +10117,6 @@ private:
         if (target.kind != sir::SlotKind::Var || refElem(reference) >= sir::elementCount(target) ||
             !compatible) {
             designError(origin, in, "delayed NBA reference target differs from its value type");
-            return false;
-        }
-        const auto delay = ticksOf(ops.back());
-        if (!delay) {
-            designError(origin, in, "the delay takes the time past the largest time");
             return false;
         }
         if (sir::isContainer(type) && !prepareHeap(origin, in)) return false;
@@ -10085,32 +10146,38 @@ private:
         const std::string_view what = delayed ? "delayed NBA" : "NBA";
         const auto& formal = bodyFrame(act_.body)[ops[0].asFrame().index()];
         const auto reference = value(ops[0]);
-        if (isFrameRef(reference) || isHeapRef(reference) || readonlyRef(reference)) {
-            designError(origin, in,
-                        std::string(what) + " target must refer to a writable static variable");
-            return false;
-        }
-        const auto slot = refSlot(reference);
-        if (slot.index() >= d_.slots.size()) {
-            designError(origin, in, std::string(what) + " reference leaf is out of range");
-            return false;
-        }
-        const auto& target = d_.slot(slot);
-        const bool compatible =
-            sir::isIntegral(target.type) && sir::isIntegral(formal.target)
-                ? target.type.width == formal.target.width &&
-                      sir::isFourState(target.type) == sir::isFourState(formal.target)
-                : sir::equivalentValueTypes(d_, target.type, formal.target);
-        const auto base = refElem(reference);
-        if (target.kind != sir::SlotKind::Var || base >= sir::elementCount(target) || !compatible) {
-            designError(origin, in,
-                        std::string(what) + " reference target differs from its declared leaf");
-            return false;
-        }
-        if (sir::elementCount(formal) > sir::elementCount(target) - base) {
-            designError(origin, in,
-                        std::string(what) + " reference array exceeds its static target");
-            return false;
+        const bool property = isPropertyRef(reference) && formal.dims.empty();
+        sir::SlotId slot{sir::kNone};
+        std::uint32_t base = 0;
+        if (!property) {
+            if (isFrameRef(reference) || isHeapRef(reference) || readonlyRef(reference)) {
+                designError(origin, in,
+                            std::string(what) + " target must refer to a writable static variable");
+                return false;
+            }
+            slot = refSlot(reference);
+            if (slot.index() >= d_.slots.size()) {
+                designError(origin, in, std::string(what) + " reference leaf is out of range");
+                return false;
+            }
+            const auto& target = d_.slot(slot);
+            const bool compatible =
+                sir::isIntegral(target.type) && sir::isIntegral(formal.target)
+                    ? target.type.width == formal.target.width &&
+                          sir::isFourState(target.type) == sir::isFourState(formal.target)
+                    : sir::equivalentValueTypes(d_, target.type, formal.target);
+            base = refElem(reference);
+            if (target.kind != sir::SlotKind::Var || base >= sir::elementCount(target) ||
+                !compatible) {
+                designError(origin, in,
+                            std::string(what) + " reference target differs from its declared leaf");
+                return false;
+            }
+            if (sir::elementCount(formal) > sir::elementCount(target) - base) {
+                designError(origin, in,
+                            std::string(what) + " reference array exceeds its static target");
+                return false;
+            }
         }
         const auto delay = delayed ? ticksOf(ops.back()) : std::optional<std::uint64_t>(0);
         if (!delay) {
@@ -10143,9 +10210,12 @@ private:
             data.swap(clipped);
             lsb = inside->lo;
             width = inside->n;
-        } else if (sir::isContainer(type)) {
+        }
+        if (property)
+            return issuePropertyNba(origin, in, reference, formal.target, lsb, width, data, *delay);
+        if (sir::isContainer(type)) {
             const auto owned =
-                heap_.copy(heapPlan().containers()[target.type.detail.index()], {data[0].a});
+                heap_.copy(heapPlan().containers()[d_.slot(slot).type.detail.index()], {data[0].a});
             if (!heapStatus(origin, in, owned.status)) return false;
             data[0] = {owned.value.bits, 0};
         }

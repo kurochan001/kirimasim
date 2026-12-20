@@ -129,8 +129,10 @@ bool classExecutionShapeSupported(const Design& d) {
         if (!scan(sub, processes + i, frame)) return false;
     }
     for (const auto& layout : d.nbaLayouts) {
+        // A numeric destination reference is resolved once at issue. The
+        // event and its guard still have their own observer checks below.
         for (const auto type : layout.values)
-            if (objectType(d, type) || type.kind == TypeKind::Ref) return false;
+            if (objectType(d, type)) return false;
         for (const auto& event : layout.events)
             if (!std::visit(
                     [&](const auto& item) {
@@ -154,6 +156,10 @@ bool classExecutionShapeSupported(const Design& d) {
                         else if constexpr (std::is_same_v<T, NbaElementTarget> ||
                                            std::is_same_v<T, NbaStringCharTarget>)
                             return item.slot != kNone && observeSlot(item.slot);
+                        else if constexpr (std::is_same_v<T, NbaRefTarget> ||
+                                           std::is_same_v<T, NbaRefBitsTarget>)
+                            return isIntegral(item.target) || item.target.kind == TypeKind::Real ||
+                                   item.target.kind == TypeKind::ShortReal;
                         else
                             return false;
                     },

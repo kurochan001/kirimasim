@@ -1757,7 +1757,7 @@ bool Scheduler::checkNbaHeapActivations() {
         return broken("nba", std::to_string(active) + " event controls are active but " +
                                  std::to_string(liveNbaEvents_) + " are counted");
     for (std::size_t i = 0; i < capturedNbas_.size(); ++i)
-        if (capturedNbas_[i].state == NbaState::Ready ||
+        if ((capturedNbas_[i].state == NbaState::Ready && capturedNbas_[i].due <= time_) ||
             capturedNbas_[i].state == NbaState::Executing)
             return broken("nba", "captured NBA " + std::to_string(i) +
                                      " is still ready or being applied after its region");
@@ -1972,10 +1972,14 @@ bool Scheduler::visitPendingValues(PendingValueVisitor visitor, void* frame) con
         if (!n.value.empty() && !visitor(frame, n.slot, n.value)) return false;
     for (const CapturedNba& batch : capturedNbas_)
         if (batch.state != NbaState::Free)
-            for (const NbaField& field : batch.fields)
+            for (const NbaField& field : batch.fields) {
+                // Numeric values have no tracing edges. Each captured
+                // property holds a pin on the entire instance (8.29).
+                if (field.property != kNone) continue;
                 if (!visitor(frame, field.target.slot,
                              {batch.value.data() + field.offset, field.words}))
                     return false;
+            }
     for (const DelayedDriver& d : drivers_)
         if (d.pending && !visitor(frame, d.slot, d.value)) return false;
     for (std::size_t s = 0; s < heldOf_.size(); ++s) {

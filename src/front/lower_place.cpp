@@ -644,10 +644,34 @@ void Lowerer::storePlace(const Place& p, const Val& v, bool nonblocking, slang::
     if (p.virtualMember && p.kind != Place::Kind::Concat) noteVirtual(p.frame, true, sl);
     if (p.home == Place::Home::Object) {
         if (!p.receiver) throw std::logic_error("missing class receiver in lowering");
-        if (nonblocking || delay || event)
-            unsupported(sl, "class property nonblocking or delayed target");
         const auto field = sir::ClassFieldId{p.container.object, p.leaf};
         const auto& metadata = design_.classes[field.declaring.index()].fields[field.index];
+        if (nonblocking || delay || event) {
+            // object.ref fixes the receiver and unpacked indices now. A
+            // packed selection still goes through the ordinary ref NBA, so
+            // it merges into the value present at delivery (10.4.2, 8.29).
+            const auto type = metadata.type;
+            if (metadata.constant || (!sir::isIntegral(type) && type.kind != sir::TypeKind::Real &&
+                                      type.kind != sir::TypeKind::ShortReal))
+                unsupported(sl, "class property nonblocking or delayed target");
+            Place element = p;
+            element.kind = Place::Kind::Element;
+            element.type = type;
+            const auto ref = objectReference(element, sl);
+            const auto local = newFrameVar(ref.type);
+            frameVar(local).target = type;
+            emitVoid(Op::Fstore, {Operand::frame(local), ref.op}, sl);
+            Place target = p;
+            target.home = Place::Home::Ref;
+            if (target.kind != Place::Kind::Bits) target.kind = Place::Kind::Ref;
+            target.frame = local;
+            target.leaf = 0;
+            target.indices.clear();
+            target.elem.reset();
+            target.receiver.reset();
+            storePlace(target, v, nonblocking, sl, delay, event);
+            return;
+        }
         if (p.kind == Place::Kind::Bits) {
             // The whole property goes through a private copy, so store.bits
             // decides what an invalid position writes, as for any variable

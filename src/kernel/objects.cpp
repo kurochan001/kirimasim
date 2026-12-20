@@ -397,6 +397,31 @@ ObjectResult<ObjectCell> Heap::objectCell(ObjectToken value, ObjectFieldId field
     if (layouts_[layout.index()].words.empty()) return {{}, ObjectError::InvalidField};
     return {{objects_.get(value.bits)->fields[index.value], layout}, ObjectError::None};
 }
+ObjectResult<ObjectRef> Heap::numericProperty(ObjectCell field, std::size_t first,
+                                              std::uint32_t width, bool fourState) const noexcept {
+    const auto* cell = cells_.get(field.cell.bits);
+    if (!cell || cell->layout != field.layout || !cell->objectOwner || !width)
+        return {{}, ObjectError::InvalidField};
+    const auto* object = objects_.get(cell->objectOwner);
+    if (!object) return {{}, ObjectError::InvalidToken};
+    const auto found = std::find(object->fields.begin(), object->fields.end(), field.cell);
+    if (found == object->fields.end()) return {{}, ObjectError::InvalidField};
+    const auto index = static_cast<std::size_t>(found - object->fields.begin());
+    const auto id = classes_[object->type.index()].flatFields[index];
+    if (classes_[id.declaring.index()].fields[id.index].constant)
+        return {{}, ObjectError::ConstWrite};
+    const auto& words = layouts_[field.layout.index()].words;
+    const auto count = wordsFor(width);
+    if (first > words.size() || count > words.size() - first || first % count != 0)
+        return {{}, ObjectError::InvalidField};
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const auto& word = words[first + i];
+        if (word.nested != kNone || word.string || word.object != kNone || word.event ||
+            word.fourState != fourState || word.mask != mask(std::min(64U, width - i * 64U)))
+            return {{}, ObjectError::InvalidField};
+    }
+    return {{{cell->objectOwner, this}, id, first, count, false}, ObjectError::None};
+}
 ObjectError Heap::readObject(ObjectRef ref, std::span<W4> output) const noexcept {
     const auto index = objectField(ref.object, ref.field);
     if (!index) return index.error;
