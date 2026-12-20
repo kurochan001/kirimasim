@@ -878,6 +878,38 @@ TEST(Sir, OnlyContinuousAssignmentsDriveWhatTheyWrite) {
     EXPECT_TRUE(mentions(verify(d), "drives a range it does not write"));
 }
 
+TEST(Sir, WritesThroughVirtualInterfacesAreNoConflict) {
+    // always_comb writes slot 2 through a virtual interface, and another
+    // process writes it: each run writes one instance's variable (25.9,
+    // SIR_SPEC.md 3.4), so rule 6 leaves the range out.
+    Design d = counter();
+    d.processes.clear();
+    for (const ProcessKind kind : {ProcessKind::Comb, ProcessKind::Initial}) {
+        Process p;
+        p.name = kind == ProcessKind::Comb ? "comb" : "initial";
+        p.kind = kind;
+        p.writes = {{SlotId{2}, 0, 0, 0, 0}};
+        p.loc = at(8);
+        p.blocks.resize(1);
+        p.blocks[0].instrs = {make(Op::Ret, voidType(), kNone, {}, 8)};
+        d.processes.push_back(std::move(p));
+    }
+    EXPECT_TRUE(mentions(verify(d), "also writes"));
+    for (Process& p : d.processes) {
+        p.through = p.writes;
+        expectClean(d);
+        EXPECT_NE(toText(d).find(" through=%s2"), std::string::npos);
+        p.through.clear();
+    }
+    // Another range of the same slot is a certain write still.
+    d.processes[0].writes.push_back({SlotId{2}, 0, 0, 0, 1});
+    d.processes[0].through = {{SlotId{2}, 0, 0, 0, 0}};
+    EXPECT_TRUE(mentions(verify(d), "also writes"));
+    d.processes[0].writes.pop_back();
+    d.processes[0].through = {{SlotId{0}, 0, 0, 0, 0}};
+    EXPECT_TRUE(mentions(verify(d), "writes through an interface a range it does not write"));
+}
+
 /// Rule 6 as it was first checked: every pair of processes, and every pair
 /// of their writes. The reference for the sweep the verifier does instead.
 std::vector<std::string> conflictsByPairs(const Design& d) {

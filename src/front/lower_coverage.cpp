@@ -1505,8 +1505,8 @@ void Lowerer::refuseOptionWaits(
         pending.pop_back();
         if (!seen.insert(sub).second) continue;
         refuse(subOptionReads_, sub, false);
-        if (const auto called = callees_.bySubroutine.find(sub);
-            called != callees_.bySubroutine.end())
+        if (const auto called = callees_.all.bySubroutine.find(sub);
+            called != callees_.all.bySubroutine.end())
             pending.insert(pending.end(), called->second.begin(), called->second.end());
     }
 }

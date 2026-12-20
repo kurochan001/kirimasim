@@ -1094,6 +1094,10 @@ struct Process {
     /// continuous assignment, each one of `writes`; not what the functions
     /// it calls write (SIR_SPEC.md 3.4). Empty for other kinds.
     std::vector<SlotRange> drives;
+    /// Those of `writes` that only a virtual interface leads to: each run
+    /// writes the variable of one of the instances, so they are no
+    /// conflict with what another process writes (SIR_SPEC.md 3.4).
+    std::vector<SlotRange> through;
     std::vector<FrameVar> frame;
     std::vector<BasicBlock> blocks;
     std::uint32_t numTemps = 0;

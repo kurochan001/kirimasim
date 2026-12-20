@@ -869,6 +869,11 @@ std::string toText(const Design& d) {
             for (std::size_t k = 0; k < p.writes.size(); ++k)
                 out += (k == 0 ? "" : ",") + slotRef(p.writes[k]);
         }
+        if (!p.through.empty()) {
+            out += " through=";
+            for (std::size_t k = 0; k < p.through.size(); ++k)
+                out += (k == 0 ? "" : ",") + slotRef(p.through[k]);
+        }
         // What a cont process drives, when it is not all it writes (SIR_SPEC.md
         // 9); no other process drives.
         if (p.kind == ProcessKind::Cont ? p.drives != p.writes : !p.drives.empty()) {

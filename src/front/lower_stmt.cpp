@@ -1354,7 +1354,7 @@ sir::SubroutineId Lowerer::waiterWith(sir::SubroutineKind kind, sir::Type return
     }
     b_ = std::move(saved);
     // What the guard's calls write counts as the waiting body's.
-    callees_.of(b_).push_back(id);
+    callees_.add(b_, id);
     if (kind == sir::SubroutineKind::Watch) waitedOn_.insert(id);
     // A VPI application requests the expression during calltf. An
     // evaluator, unlike a scheduler predicate, may have side effects.
@@ -1371,10 +1371,11 @@ sir::SubroutineId Lowerer::waiterWith(sir::SubroutineKind kind, sir::Type return
 
 bool Lowerer::writesOutside(sir::SubroutineId id, std::set<sir::SubroutineId>& seen) const {
     if (!seen.insert(id).second) return false;
-    if (const auto it = subWrites_.find(id); it != subWrites_.end())
-        for (const sir::SlotRange& r : it->second)
-            if (design_.slot(r.slot).subroutine == sir::kNone) return true;
-    if (const auto it = callees_.bySubroutine.find(id); it != callees_.bySubroutine.end())
+    for (const auto* writes : {&subWrites_, &subHandleWrites_})
+        if (const auto it = writes->find(id); it != writes->end())
+            for (const sir::SlotRange& r : it->second)
+                if (design_.slot(r.slot).subroutine == sir::kNone) return true;
+    if (const auto it = callees_.all.bySubroutine.find(id); it != callees_.all.bySubroutine.end())
         for (const sir::SubroutineId c : it->second)
             if (writesOutside(c, seen)) return true;
     return false;
@@ -1787,7 +1788,7 @@ void Lowerer::deferAction(const ast::Statement* action, bool final, slang::Sourc
     }
     const auto id = static_cast<sir::SubroutineId>(design_.subroutines.size());
     design_.subroutines.push_back(std::move(fn));
-    callees_.of(b_).push_back(id);
+    callees_.add(b_, id);
     actions_[id] = sl;
     Body saved = std::move(b_);
     b_ = Body{};

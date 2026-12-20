@@ -1,0 +1,174 @@
+; sir format 0
+precision 1ns
+source 0 "virtual_interface_writes.sv"
+instance 0 "top" def="top" parent=-
+instance 1 "top.b1" def="bus" parent=0
+instance 2 "top.b2" def="bus" parent=0
+slot %s0 "top.b1.u" : s2<32> var inst=1
+slot %s1 "top.b1.v" : s2<32> var inst=1
+slot %s2 "top.b1.w" : s2<32> var inst=1
+slot %s3 "top.b2.u" : s2<32> var inst=2
+slot %s4 "top.b2.v" : s2<32> var inst=2
+slot %s5 "top.b2.w" : s2<32> var inst=2
+slot %s6 "top.x" : vif<0> var inst=0
+slot %s7 "top.y" : vif<0> var inst=0
+slot %s8 "top.a" : s2<32> var inst=0
+slot %s9 "top.b" : s2<32> var inst=0
+slot %s10 "top.c" : s2<32> var inst=0
+slot %s11 "top.b1.set.n" : s2<32> var inst=1 sub=@0
+slot %s12 "top.b2.set.n" : s2<32> var inst=2 sub=@1
+
+subroutine @0 "top.b1.set" function static inst=1 ret=void {  ; 0:7:17
+  param input "n" : s2<32> -> %s11
+bb0:
+  %t0 = load s2<32> %s11  ; 0:8:9
+  store %s1, %t0  ; 0:8:5
+  ret  ; 0:7:17
+}
+
+subroutine @1 "top.b2.set" function static inst=2 ret=void {  ; 0:7:17
+  param input "n" : s2<32> -> %s12
+bb0:
+  %t0 = load s2<32> %s12  ; 0:8:9
+  store %s4, %t0  ; 0:8:5
+  ret  ; 0:7:17
+}
+
+subroutine @2 "top.low" function automatic inst=0 ret=s2<32> {  ; 0:28:26
+  param input "n" : s2<32> -> %f0
+  frame %f0 "n" : s2<32>
+  frame %f1 "low" : s2<32>
+  frame %f2 "" : ref<s2<32>>
+  frame %f3 "" : ref<s2<32>>
+bb0:
+  %t0 = fload s2<32> %f0  ; 0:29:11
+  %t1 = load vif<0> %s7  ; 0:29:5
+  %t2 = eq i2<1> %t1, const vif<0> 2  ; 0:29:5
+  br.if %t2, bb2, bb3  ; 0:29:5
+bb1:
+  store.ref %f2, %t0  ; 0:29:5
+  %t6 = fload s2<32> %f0  ; 0:30:11
+  %t7 = load vif<0> %s7  ; 0:30:5
+  %t8 = eq i2<1> %t7, const vif<0> 2  ; 0:30:5
+  br.if %t8, bb7, bb8  ; 0:30:5
+bb2:
+  %t3 = ref.make ref %s0  ; 0:29:5
+  fstore %f2, %t3  ; 0:29:5
+  br bb1  ; 0:29:5
+bb3:
+  %t4 = eq i2<1> %t1, const vif<0> 3  ; 0:29:5
+  br.if %t4, bb4, bb5  ; 0:29:5
+bb4:
+  %t5 = ref.make ref %s3  ; 0:29:5
+  fstore %f2, %t5  ; 0:29:5
+  br bb1  ; 0:29:5
+bb5:
+  syscall "$fatal", name "top.low", const i2<32> 32'h00000001, "null virtual interface"  ; 0:29:5
+  br bb1  ; 0:29:5
+bb6:
+  store.ref %f3, %t6  ; 0:30:5
+  %t12 = fload s2<32> %f0  ; 0:31:12
+  ret %t12  ; 0:31:5
+bb7:
+  %t9 = ref.make ref %s2  ; 0:30:5
+  fstore %f3, %t9  ; 0:30:5
+  br bb6  ; 0:30:5
+bb8:
+  %t10 = eq i2<1> %t7, const vif<0> 3  ; 0:30:5
+  br.if %t10, bb9, bb10  ; 0:30:5
+bb9:
+  %t11 = ref.make ref %s5  ; 0:30:5
+  fstore %f3, %t11  ; 0:30:5
+  br bb6  ; 0:30:5
+bb10:
+  syscall "$fatal", name "top.low", const i2<32> 32'h00000001, "null virtual interface"  ; 0:30:5
+  br bb6  ; 0:30:5
+}
+
+process @0 "top.$static" kind=static-init inst=0 writes=%s6,%s7 {  ; 0:14:15
+bb0:
+  store %s6, const vif<0> 2  ; 0:14:15
+  store %s7, const vif<0> 3  ; 0:14:23
+  ret  ; 0:12:8
+}
+
+process @1 "top.always_comb0" kind=comb inst=0 trigger=any(%s8),any(%s6) writes=%s2,%s5 through=%s2,%s5 {  ; 0:18:3
+  frame %f0 "" : ref<s2<32>>
+bb0:
+  %t0 = load s2<32> %s8  ; 0:18:21
+  %t1 = load vif<0> %s6  ; 0:18:15
+  %t2 = eq i2<1> %t1, const vif<0> 2  ; 0:18:15
+  br.if %t2, bb2, bb3  ; 0:18:15
+bb1:
+  store.ref %f0, %t0  ; 0:18:15
+  ret  ; 0:18:3
+bb2:
+  %t3 = ref.make ref %s2  ; 0:18:15
+  fstore %f0, %t3  ; 0:18:15
+  br bb1  ; 0:18:15
+bb3:
+  %t4 = eq i2<1> %t1, const vif<0> 3  ; 0:18:15
+  br.if %t4, bb4, bb5  ; 0:18:15
+bb4:
+  %t5 = ref.make ref %s5  ; 0:18:15
+  fstore %f0, %t5  ; 0:18:15
+  br bb1  ; 0:18:15
+bb5:
+  syscall "$fatal", name "top", const i2<32> 32'h00000001, "null virtual interface"  ; 0:18:15
+  br bb1  ; 0:18:15
+}
+
+process @2 "top.initial0" kind=initial inst=0 writes=%s11,%s1,%s12,%s4 through=%s11,%s1,%s12,%s4 {  ; 0:19:3
+bb0:
+  %t0 = load vif<0> %s7  ; 0:19:11
+  %t1 = eq i2<1> %t0, const vif<0> 2  ; 0:19:11
+  br.if %t1, bb2, bb3  ; 0:19:11
+bb1:
+  ret  ; 0:19:3
+bb2:
+  call @0, const s2<32> 32'h00000001  ; 0:19:11
+  br bb1  ; 0:19:11
+bb3:
+  %t2 = eq i2<1> %t0, const vif<0> 3  ; 0:19:11
+  br.if %t2, bb4, bb5  ; 0:19:11
+bb4:
+  call @1, const s2<32> 32'h00000001  ; 0:19:11
+  br bb1  ; 0:19:11
+bb5:
+  syscall "$fatal", name "top", const i2<32> 32'h00000001, "null virtual interface"  ; 0:19:11
+  br bb1  ; 0:19:11
+}
+
+process @3 "top.initial1" kind=initial inst=0 writes=%s1,%s4 through=%s4 {  ; 0:22:3
+  frame %f0 "" : ref<s2<32>>
+bb0:
+  store %s1, const s2<32> 32'h00000002  ; 0:23:5
+  %t0 = load vif<0> %s7  ; 0:24:5
+  %t1 = eq i2<1> %t0, const vif<0> 2  ; 0:24:5
+  br.if %t1, bb2, bb3  ; 0:24:5
+bb1:
+  store.ref %f0, const s2<32> 32'h00000003  ; 0:24:5
+  ret  ; 0:22:3
+bb2:
+  %t2 = ref.make ref %s1  ; 0:24:5
+  fstore %f0, %t2  ; 0:24:5
+  br bb1  ; 0:24:5
+bb3:
+  %t3 = eq i2<1> %t0, const vif<0> 3  ; 0:24:5
+  br.if %t3, bb4, bb5  ; 0:24:5
+bb4:
+  %t4 = ref.make ref %s4  ; 0:24:5
+  fstore %f0, %t4  ; 0:24:5
+  br bb1  ; 0:24:5
+bb5:
+  syscall "$fatal", name "top", const i2<32> 32'h00000001, "null virtual interface"  ; 0:24:5
+  br bb1  ; 0:24:5
+}
+
+process @4 "top.assign0" kind=cont inst=0 trigger=any(%s9) writes=%s0,%s3,%s2,%s5 through=%s3,%s2,%s5 drives=%s0 {  ; 0:33:10
+bb0:
+  %t0 = load s2<32> %s9  ; 0:33:21
+  %t1 = call s2<32> @2, %t0  ; 0:33:17
+  store %s0, %t1  ; 0:33:10
+  ret  ; 0:33:10
+}

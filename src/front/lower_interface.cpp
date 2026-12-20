@@ -260,6 +260,7 @@ void Lowerer::noteVirtual(sir::FrameVarId var, bool write, slang::SourceLocation
     const auto found = b_.virtualRefs.find(var);
     if (found == b_.virtualRefs.end()) return;
     std::vector<sir::SlotId> slots;
+    const bool outer = std::exchange(b_.throughHandle, true);
     for (const auto& [identity, slot] : found->second.slots) {
         slots.push_back(slot);
         if (write)
@@ -267,6 +268,7 @@ void Lowerer::noteVirtual(sir::FrameVarId var, bool write, slang::SourceLocation
         else if (!found->second.object)
             noteRead({slot, 0, 0, 0, 0});
     }
+    b_.throughHandle = outer;
     if (!write && !found->second.object) b_.virtualReads.push_back({sl, std::move(slots)});
 }
 
@@ -337,7 +339,9 @@ void Lowerer::storeVirtual(const Place& p, const Val& v, bool nonblocking, slang
         if (q.kind == Place::Kind::Ref) q.kind = Place::Kind::Slot;
         q.home = Place::Home::Slot;
         q.slot = slot;
+        const bool outer = std::exchange(b_.throughHandle, true);
         storePlace(q, v, nonblocking, sl, delay);
+        b_.throughHandle = outer;
     });
 }
 

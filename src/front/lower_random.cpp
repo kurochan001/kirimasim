@@ -530,7 +530,7 @@ void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
         const auto& method = hook->as<ast::SubroutineSymbol>();
         if (method.flags.has(ast::MethodFlags::BuiltIn)) continue;
         const auto id = subroutineOf(method, sl);
-        callees_.of(b_).push_back(id);
+        callees_.add(b_, id);
         emitVoid(Op::ObjectCallDirect, {Operand::subroutine(id), self().op}, sl);
         break;
     }

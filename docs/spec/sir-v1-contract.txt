@@ -225,7 +225,7 @@ record Constant constant type aWords bWords bytes
 record Subroutine subroutine name kind automatic mayWait instance params returnType frame blocks numTemps frameOf loc activation classOwner classRole ?dpiExport ?dpiScope ?dpiSignature
 record Param param name dir type slot frameVar refStatic
 record FrameVar frameVar name type declType dims target home activationScope captureSource readonly refStatic defaultInit
-record Process process name kind instance triggers writes drives frame blocks numTemps parent loc implicitContainers activation strengthTriggers strengthWrites strengthEdgeWrites netResolver outermostScope armBeforeStart
+record Process process name kind instance triggers writes drives frame blocks numTemps parent loc implicitContainers activation strengthTriggers strengthWrites strengthEdgeWrites netResolver outermostScope armBeforeStart ?through
 record Trigger trigger range edge guard watch
 record BasicBlock block params instrs
 record BlockParam blockParam temp type

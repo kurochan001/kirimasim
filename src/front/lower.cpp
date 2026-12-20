@@ -1142,7 +1142,10 @@ sir::FrameVarId Lowerer::newFrameVar(sir::Type t) {
 void Lowerer::noteWrite(const sir::SlotRange& logical) {
     const sir::SlotRange r = sir::physicalRange(design_, logical);
     const sir::Slot& s = design_.slot(r.slot);
-    std::vector<sir::SlotRange>& writes = b_.isSub ? subWrites_[b_.sub] : proc().writes;
+    std::vector<sir::SlotRange>& writes =
+        b_.throughHandle ? (b_.isSub ? subHandleWrites_[b_.sub] : handleWrites_[b_.proc])
+        : b_.isSub       ? subWrites_[b_.sub]
+                         : proc().writes;
     for (const sir::SlotRange& w : writes)
         if (sir::covers(s, w, r)) return;
     writes.push_back(r);
@@ -1151,7 +1154,15 @@ void Lowerer::noteWrite(const sir::SlotRange& logical) {
 void Lowerer::noteRead(const sir::SlotRange& r) {
     if (b_.timingControls != 0) return;
     if (b_.actions == 0 && b_.classReferenceDepth == 0)
-        b_.reads.push_back(sir::physicalRange(design_, r));
+        b_.reads.push_back({sir::physicalRange(design_, r), b_.throughHandle});
+}
+
+std::vector<sir::SlotRange> Lowerer::readsOf(const std::vector<NotedRead>& reads,
+                                             bool throughHandle) {
+    std::vector<sir::SlotRange> out;
+    for (const NotedRead& r : reads)
+        if (r.throughHandle == throughHandle) out.push_back(r);
+    return out;
 }
 
 Val Lowerer::lowerTimingExpr(const ast::Expression& e) {
@@ -1303,6 +1314,7 @@ void Lowerer::dropProcesses(sir::ProcessId first) {
     design_.processes.resize(first.index());  // with any fork children
     combReads_.erase(first);
     combLocals_.erase(first);
+    handleWrites_.erase(handleWrites_.lower_bound(first), handleWrites_.end());
     implicitLocations_.erase(implicitLocations_.lower_bound(first), implicitLocations_.end());
     optionReads_.erase(optionReads_.lower_bound(first), optionReads_.end());
     monitors_.erase(monitors_.lower_bound(first), monitors_.end());
@@ -1338,8 +1350,8 @@ void Lowerer::finishDesign() {
             if (call.slot.index() >= type.virtualMethods.size()) continue;
             const auto target = type.virtualMethods[call.slot.index()];
             if (target == sir::kNone) continue;
-            callees_.of(body).push_back(target);
-            if (call.reads) readCallees_.of(body).push_back(target);
+            callees_.add(body, target);
+            if (call.reads) readCallees_.add(body, target);
         }
     }
     // Multiple calls and inherited virtual slots can name the same body.
@@ -1350,10 +1362,11 @@ void Lowerer::finishDesign() {
             std::erase_if(targets, [&](auto target) { return !seen.insert(target).second; });
         }
     };
-    uniqueTargets(callees_.bySubroutine);
-    uniqueTargets(callees_.byProcess);
-    uniqueTargets(readCallees_.bySubroutine);
-    uniqueTargets(readCallees_.byProcess);
+    for (auto* graph : {&callees_, &readCallees_})
+        for (auto* calls : {&graph->all, &graph->direct, &graph->handle}) {
+            uniqueTargets(calls->bySubroutine);
+            uniqueTargets(calls->byProcess);
+        }
     using Ranges = std::vector<sir::SlotRange>;
     const auto add = [&](Ranges& set, const sir::SlotRange& r) {
         const sir::Slot& s = design_.slot(r.slot);
@@ -1373,11 +1386,13 @@ void Lowerer::finishDesign() {
                 !productionIds_.contains(c)) ||
                actions_.contains(c);
     };
-    std::map<sir::SubroutineId, std::vector<sir::SlotRange>> writes = subWrites_;
-    std::map<sir::SubroutineId, std::vector<sir::SlotRange>> reads = subReads_;
+    using Summary = std::map<sir::SubroutineId, Ranges>;
+    Summary writes = subWrites_, reads = subReads_;
     // Only processes consume these summaries. A task body is a separate
-    // process, and reads are needed only for inferred sensitivities.
-    const auto propagate = [&](const Calls& graph, auto& ranges, bool forReads) {
+    // process, and reads are needed only for inferred sensitivities. The
+    // ranges go along `graph`; every call of `reach` counts for what is needed.
+    const auto propagate = [&](const Calls& graph, const Calls& reach, Summary& ranges,
+                               bool forReads) {
         std::set<sir::SubroutineId> needed;
         std::vector<sir::SubroutineId> pending;
         const auto enqueue = [&](std::span<const sir::SubroutineId> targets) {
@@ -1385,12 +1400,12 @@ void Lowerer::finishDesign() {
                 if ((forReads || !later(target)) && needed.insert(target).second)
                     pending.push_back(target);
         };
-        for (const auto& [proc, targets] : graph.byProcess)
+        for (const auto& [proc, targets] : reach.byProcess)
             if (!forReads || implicitLocations_.contains(proc)) enqueue(targets);
         while (!pending.empty()) {
             const auto sub = pending.back();
             pending.pop_back();
-            if (const auto it = graph.bySubroutine.find(sub); it != graph.bySubroutine.end())
+            if (const auto it = reach.bySubroutine.find(sub); it != reach.bySubroutine.end())
                 enqueue(it->second);
         }
 
@@ -1495,36 +1510,66 @@ void Lowerer::finishDesign() {
             }
         }
     };
-    propagate(callees_, writes, false);
-    propagate(readCallees_, reads, true);
+    propagate(callees_.direct, callees_.all, writes, false);
+    propagate(readCallees_.direct, readCallees_.all, reads, true);
+    // What only a virtual interface leads to is kept apart: the variable is
+    // one of any instance's (SIR_SPEC.md 3.4). It begins where a body names
+    // a member through a handle or calls a subroutine through one.
+    Summary handleWrites = subHandleWrites_, handleReads = subHandleReads_;
+    for (const auto& [caller, called] : callees_.handle.bySubroutine)
+        for (const sir::SubroutineId c : called)
+            if (!later(c))
+                for (const sir::SlotRange& r : writes[c])
+                    add(handleWrites[caller], r);
+    for (const auto& [caller, called] : readCallees_.handle.bySubroutine)
+        for (const sir::SubroutineId c : called)
+            for (const sir::SlotRange& r : reads[c])
+                add(handleReads[caller], r);
+    if (!handleWrites.empty()) propagate(callees_.all, callees_.all, handleWrites, false);
+    if (!handleReads.empty()) propagate(readCallees_.all, readCallees_.all, handleReads, true);
     // A process writes what the functions it calls write; always_comb and
     // always_latch are sensitive to what they read too (SCHEDULER_SPEC.md
     // 6.3, 6.4). A cont process takes them after its own writes are known as
     // what it drives (finishDrives).
-    for (const auto& [p, called] : callees_.byProcess) {
-        const bool cont = design_.process(p).kind == sir::ProcessKind::Cont;
-        for (const sir::SubroutineId c : called)
-            if (!later(c))
-                for (const sir::SlotRange& r : writes[c])
-                    add(cont ? callWrites_[p] : design_.process(p).writes, r);
-    }
-    for (const auto& [p, called] : readCallees_.byProcess) {
-        if (combReads_.count(p) == 0) continue;
-        for (const sir::SubroutineId c : called)
-            for (const sir::SlotRange& r : reads[c])
-                combReads_[p].push_back(r);
-    }
+    const auto callWrites = [&](sir::ProcessId p) -> Ranges& {
+        return design_.process(p).kind == sir::ProcessKind::Cont ? callWrites_[p]
+                                                                 : design_.process(p).writes;
+    };
+    const auto take = [&](const Calls& calls, Summary& from, const auto& into) {
+        for (const auto& [p, called] : calls.byProcess)
+            for (const sir::SubroutineId c : called)
+                if (!later(c))
+                    if (const auto it = from.find(c); it != from.end())
+                        for (const sir::SlotRange& r : it->second)
+                            add(into(p), r);
+    };
+    take(callees_.direct, writes, callWrites);
+    const auto throughHandle = [&](sir::ProcessId p) -> Ranges& { return handleWrites_[p]; };
+    take(callees_.handle, writes, throughHandle);
+    take(callees_.all, handleWrites, throughHandle);
+    std::map<sir::ProcessId, Ranges> combHandleReads;
+    const auto takeReads = [&](const Calls& calls, Summary& from, auto& into) {
+        for (const auto& [p, called] : calls.byProcess) {
+            if (combReads_.count(p) == 0) continue;
+            for (const sir::SubroutineId c : called)
+                if (const auto it = from.find(c); it != from.end())
+                    into[p].insert(into[p].end(), it->second.begin(), it->second.end());
+        }
+    };
+    takeReads(readCallees_.direct, reads, combReads_);
+    takeReads(readCallees_.handle, reads, combHandleReads);
+    takeReads(readCallees_.all, handleReads, combHandleReads);
     std::map<sir::ProcessId, std::set<sir::SubroutineId>> implicitCallees;
     for (const auto& [id, at] : implicitLocations_) {
         static_cast<void>(at);
-        std::vector<sir::SubroutineId> pending = readCallees_.byProcess[id];
+        std::vector<sir::SubroutineId> pending = readCallees_.all.byProcess[id];
         auto& called = implicitCallees[id];
         while (!pending.empty()) {
             const auto sub = pending.back();
             pending.pop_back();
             if (!called.insert(sub).second) continue;
-            if (const auto nested = readCallees_.bySubroutine.find(sub);
-                nested != readCallees_.bySubroutine.end())
+            if (const auto nested = readCallees_.all.bySubroutine.find(sub);
+                nested != readCallees_.all.bySubroutine.end())
                 pending.insert(pending.end(), nested->second.begin(), nested->second.end());
         }
     }
@@ -1548,8 +1593,9 @@ void Lowerer::finishDesign() {
             proc.kind == sir::ProcessKind::Comb || proc.kind == sir::ProcessKind::Latch;
         // Variables declared by this block or a called function, function
         // arguments, and what the block writes are not part of its
-        // sensitivity.
-        const auto excluded = [&](const sir::SlotRange& r) {
+        // sensitivity. What it writes through a virtual interface counts
+        // only for what is read through one, as a name gives one instance.
+        const auto excluded = [&](const sir::SlotRange& r, bool throughHandle) {
             const sir::Slot& s = design_.slot(r.slot);
             const bool privateSubroutine =
                 s.subroutine != sir::kNone &&
@@ -1557,16 +1603,23 @@ void Lowerer::finishDesign() {
             bool skip = privateSubroutine || combLocals_[p].contains(r.slot);
             for (const sir::SlotRange& w : proc.writes)
                 skip = skip || sir::covers(s, w, r);
+            if (throughHandle)
+                for (const sir::SlotRange& w : handleWrites_[p])
+                    skip = skip || sir::covers(s, w, r);
             return skip;
         };
-        for (const sir::SlotRange& r : procReads) {
-            const sir::Slot& s = design_.slot(r.slot);
-            if (comb && objectReference(s.type)) continue;
-            bool skip = excluded(r);
-            for (const sir::Trigger& t : proc.triggers)
-                skip = skip || sir::covers(s, t.range, r);
-            if (!skip) proc.triggers.push_back({r, sir::Edge::Any});
-        }
+        const auto subscribe = [&](const Ranges& ranges, bool throughHandle) {
+            for (const sir::SlotRange& r : ranges) {
+                const sir::Slot& s = design_.slot(r.slot);
+                if (comb && objectReference(s.type)) continue;
+                bool skip = excluded(r, throughHandle);
+                for (const sir::Trigger& t : proc.triggers)
+                    skip = skip || sir::covers(s, t.range, r);
+                if (!skip) proc.triggers.push_back({r, sir::Edge::Any});
+            }
+        };
+        subscribe(procReads, false);
+        subscribe(combHandleReads[p], true);
         // A member read through a virtual interface, in the block or in a
         // function it calls, is an error where it would be part of the
         // sensitivity: components of a virtual interface cannot be in a
@@ -1579,11 +1632,22 @@ void Lowerer::finishDesign() {
             for (const VirtualRead& v : subVirtualReads_[sub])
                 virtualReads.push_back(&v);
         for (const VirtualRead* v : virtualReads)
-            if (std::ranges::any_of(
-                    v->slots, [&](sir::SlotId slot) { return !excluded({slot, 0, 0, 0, 0}); }))
+            if (std::ranges::any_of(v->slots, [&](sir::SlotId slot) {
+                    return !excluded({slot, 0, 0, 0, 0}, true);
+                }))
                 virtualSensitivityError(
                     *v, proc.kind == sir::ProcessKind::Comb ? "always_comb" : "always_latch",
                     implicitLocations_[p]);
+    }
+    // The ranges that a process writes only through virtual interfaces join
+    // its writes, with a note of which they are.
+    for (auto& [p, ranges] : handleWrites_) {
+        auto& known = callWrites(p);
+        for (const sir::SlotRange& r : ranges) {
+            const auto before = known.size();
+            add(known, r);
+            if (known.size() != before) design_.process(p).through.push_back(r);
+        }
     }
     // Replace eligible handle-word triggers with typed whole-value bindings.
     // Other implicit heap forms retain their positioned diagnostic.
@@ -1626,11 +1690,12 @@ void Lowerer::finishDesign() {
         // the separate named-event boundary until its observer forms exist.
         if (!wildcard && !comb) {
             for (const auto sub : called)
-                for (const auto& read : reads[sub]) {
-                    const auto& slot = design_.slot(read.slot);
-                    if (sir::isContainer(slot.type) && !called.contains(slot.subroutine))
-                        heapRead = true;
-                }
+                for (auto* summary : {&reads, &handleReads})
+                    for (const auto& read : (*summary)[sub]) {
+                        const auto& slot = design_.slot(read.slot);
+                        if (sir::isContainer(slot.type) && !called.contains(slot.subroutine))
+                            heapRead = true;
+                    }
         }
         if (heapRead) report(at, "implicit sensitivity to dynamic container values");
         if (std::ranges::any_of(called,
@@ -1656,6 +1721,12 @@ void Lowerer::finishDrives() {
                     return sir::covers(design_.slot(r.slot), w, r);
                 }))
                 proc.writes.push_back(r);
+        // What the process drives itself is no possible write.
+        std::erase_if(proc.through, [&](const sir::SlotRange& r) {
+            return std::ranges::any_of(proc.drives, [&](const sir::SlotRange& w) {
+                return sir::covers(design_.slot(r.slot), w, r);
+            });
+        });
     }
 }
 
@@ -3944,8 +4015,9 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                 lowerStatement(bodyStmt);
                 if (!b_.dead) terminate(sir::Op::Ret, {}, pb.location);
                 // The sensitivity is made once every call is known
-                // (finishDesign).
-                combReads_[b_.proc] = b_.reads;
+                // (finishDesign). A read through a virtual interface adds
+                // nothing to it: it is left out or an error.
+                combReads_[b_.proc] = readsOf(b_.reads, false);
                 combVirtualReads_[b_.proc] = b_.virtualReads;
                 combLocals_[b_.proc] = b_.locals;
                 implicitLocations_[b_.proc] = pb.location;

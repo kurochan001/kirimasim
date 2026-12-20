@@ -36,7 +36,7 @@ sir::Operand Lowerer::propertyAction(const ast::Statement* action, bool defaultE
     fn.blocks.resize(1);
     const auto id = static_cast<sir::SubroutineId>(design_.subroutines.size());
     design_.subroutines.push_back(std::move(fn));
-    callees_.of(b_).push_back(id);
+    callees_.add(b_, id);
     Body saved = std::move(b_);
     b_ = Body{};
     b_.isSub = true;
@@ -79,7 +79,7 @@ sir::Operand Lowerer::matchItemCall(const ast::CallExpression& call, slang::Sour
     fn.blocks.resize(1);
     const auto id = static_cast<sir::SubroutineId>(design_.subroutines.size());
     design_.subroutines.push_back(std::move(fn));
-    callees_.of(b_).push_back(id);
+    callees_.add(b_, id);
     Body saved = std::move(b_);
     b_ = Body{};
     b_.isSub = true;

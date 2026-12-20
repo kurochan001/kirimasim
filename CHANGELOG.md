@@ -65,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A variable, parameter or type of a class can have the name of a virtual method of a class above it (8.14, 8.20). A call through a handle of the class above runs the method that the object had before, and a method further down overrides it again. The run ended with an internal error ([#316](https://github.com/kurochan001/kirimasim/issues/316)).
 - The messages of a mailbox can be unpacked structures (15.4.9): `put`, `get`, `peek` and the `try_` forms take and give every member. Such a mailbox crashed kirimasim without a message. Messages that hold fixed-size arrays are refused with their position ([#325](https://github.com/kurochan001/kirimasim/issues/325)).
 - `--code-coverage=branch` works on designs with `?:` in a concurrent assertion, a sequence or a property. The run stopped with an internal error. Such a `?:` has no row, as in the expression points; those in action blocks are counted ([#320](https://github.com/kurochan001/kirimasim/issues/320)).
+- `always_comb`, `always_latch` and `always_ff` can write a member through a virtual interface while another process writes the same member of another instance (25.9, 9.2.2.2). The run stopped with an internal error. A member that such a block reads by the name of its instance wakes the block, also when the block writes that member through a handle ([#326](https://github.com/kurochan001/kirimasim/issues/326)).
 
 ## [0.7.0] - 2026-12-19
 

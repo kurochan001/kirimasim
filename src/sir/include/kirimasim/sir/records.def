@@ -232,6 +232,7 @@ KIRIMASIM_SIR_FIELD(Process, strengthEdgeWrites, value)
 KIRIMASIM_SIR_FIELD(Process, netResolver, value)
 KIRIMASIM_SIR_FIELD(Process, outermostScope, value)
 KIRIMASIM_SIR_FIELD(Process, armBeforeStart, value)
+KIRIMASIM_SIR_FIELD(Process, through, optional)
 
 KIRIMASIM_SIR_RECORD(Trigger, "trigger")
 KIRIMASIM_SIR_FIELD(Trigger, range, value)

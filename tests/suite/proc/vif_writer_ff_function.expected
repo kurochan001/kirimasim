@@ -1,0 +1,185 @@
+variable, member
+5 7
+5 9
+5 3
+11 3
+variable, bits
+5 7
+5 9
+5 3
+11 3
+variable, array element
+5 7
+5 9
+5 3
+11 3
+variable, whole array
+5 7
+5 9
+5 3
+11 3
+variable, structure member
+5 7
+5 9
+5 3
+11 3
+variable, nonblocking
+5 7
+5 9
+5 3
+11 3
+variable, output argument
+5 7
+5 9
+5 3
+11 3
+variable, reference
+5 7
+5 9
+5 3
+11 3
+variable, function
+5 7
+5 9
+5 3
+11 3
+element, member
+5 7
+5 9
+5 3
+11 3
+element, bits
+5 7
+5 9
+5 3
+11 3
+element, array element
+5 7
+5 9
+5 3
+11 3
+element, whole array
+5 7
+5 9
+5 3
+11 3
+element, structure member
+5 7
+5 9
+5 3
+11 3
+element, nonblocking
+5 7
+5 9
+5 3
+11 3
+element, output argument
+5 7
+5 9
+5 3
+11 3
+element, reference
+5 7
+5 9
+5 3
+11 3
+element, function
+5 7
+5 9
+5 3
+11 3
+object, member
+5 7
+5 9
+5 3
+11 3
+object, bits
+5 7
+5 9
+5 3
+11 3
+object, array element
+5 7
+5 9
+5 3
+11 3
+object, whole array
+5 7
+5 9
+5 3
+11 3
+object, structure member
+5 7
+5 9
+5 3
+11 3
+object, nonblocking
+5 7
+5 9
+5 3
+11 3
+object, output argument
+5 7
+5 9
+5 3
+11 3
+object, reference
+5 7
+5 9
+5 3
+11 3
+object, function
+5 7
+5 9
+5 3
+11 3
+object, method
+5 7
+5 9
+5 3
+11 3
+object, method that calls
+5 7
+5 9
+5 3
+11 3
+modport, member
+5 7
+5 9
+5 3
+11 3
+modport, bits
+5 7
+5 9
+5 3
+11 3
+modport, array element
+5 7
+5 9
+5 3
+11 3
+modport, whole array
+5 7
+5 9
+5 3
+11 3
+modport, structure member
+5 7
+5 9
+5 3
+11 3
+modport, nonblocking
+5 7
+5 9
+5 3
+11 3
+modport, output argument
+5 7
+5 9
+5 3
+11 3
+modport, function
+5 7
+5 9
+5 3
+11 3

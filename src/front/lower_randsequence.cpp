@@ -1469,7 +1469,8 @@ Lowerer::makeProduction(const ast::Symbol& production, ProductionSub made,
         b_ = std::move(saved);
         throw;
     }
-    subReads_[id] = b_.reads;
+    subReads_[id] = readsOf(b_.reads, false);
+    subHandleReads_[id] = readsOf(b_.reads, true);
     subVirtualReads_[id] = b_.virtualReads;
     b_ = std::move(saved);
     return result;
@@ -1480,8 +1481,8 @@ void Lowerer::callProduction(const ProductionSub& sub, std::vector<Operand> refe
     std::vector<Operand> ops{Operand::subroutine(sub.id)};
     if (sub.receiver != nullptr) ops.push_back(classReceiver(sl).op);
     ops.insert(ops.end(), references.begin(), references.end());
-    callees_.of(b_).push_back(sub.id);
-    if (b_.actions == 0 && b_.timingControls == 0) readCallees_.of(b_).push_back(sub.id);
+    callees_.add(b_, sub.id);
+    if (b_.actions == 0 && b_.timingControls == 0) readCallees_.add(b_, sub.id);
     if (!sub.waits) {
         emitVoid(Op::Call, std::move(ops), sl);
         return;

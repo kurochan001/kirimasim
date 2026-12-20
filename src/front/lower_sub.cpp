@@ -334,7 +334,8 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
         instance_ = savedInstance;
         throw;
     }
-    subReads_[id] = b_.reads;
+    subReads_[id] = readsOf(b_.reads, false);
+    subHandleReads_[id] = readsOf(b_.reads, true);
     subVirtualReads_[id] = b_.virtualReads;
     b_ = std::move(saved);
     evalSymbol_ = savedEval;
@@ -1069,7 +1070,7 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
         if (next != contract.parameters.size()) unsupported(sl, "call with this argument list");
     } else {
         id = subroutineOf(sym, sl);
-        callees_.of(b_).push_back(id);
+        callees_.add(b_, id, callee != nullptr);
         // Instance methods and constructors contribute their actuals, not
         // their bodies, to implicit sensitivity. Static methods remain ordinary calls.
         // Nor does a call inside the expression of a timing control: the body is
@@ -1077,7 +1078,7 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
         // sensitivity (9.2.2.2.1 c; SCHEDULER_SPEC.md 6.3, amended 2026-12-16).
         if (!method && !construction && sym.subroutineKind == ast::SubroutineKind::Function &&
             b_.actions == 0 && b_.classReferenceDepth == 0 && b_.timingControls == 0)
-            readCallees_.of(b_).push_back(id);
+            readCallees_.add(b_, id, callee != nullptr);
         shape = argParams_[id];
     }
     const auto signature = [&]() -> const sir::Subroutine& {

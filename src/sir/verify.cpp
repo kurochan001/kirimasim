@@ -163,6 +163,23 @@ bool width1(Type t) { return isIntegral(t) && t.width == 1; }
 /// same type up to signedness (SIR_SPEC.md 5.1; conversions are explicit).
 bool fits(Type p, Type v) { return v.kind != TypeKind::Void && unsignedOf(p) == unsignedOf(v); }
 
+/// A set of write ranges, to look ranges up in.
+class RangeSet {
+public:
+    explicit RangeSet(const std::vector<SlotRange>& ranges) {
+        for (const SlotRange& r : ranges)
+            keys_.insert(key(r));
+    }
+    bool contains(const SlotRange& r) const { return !keys_.empty() && keys_.contains(key(r)); }
+
+private:
+    using Key = std::tuple<std::size_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t>;
+    static Key key(const SlotRange& r) {
+        return {r.slot.index(), r.firstElem, r.numElems, r.lsb, r.width};
+    }
+    std::set<Key> keys_;
+};
+
 /// The writers that rule 6 tells apart.
 enum class Writer : std::uint8_t { Exclusive, Cont, Other };
 constexpr std::size_t kWriters = 3;
@@ -1663,6 +1680,12 @@ private:
                 error(where, "only a cont process drives", p.loc);
             else if (std::ranges::find(p.writes, w) == p.writes.end())
                 error(where, "drives a range it does not write", p.loc);
+        if (!p.through.empty()) {
+            const RangeSet writes(p.writes);
+            for (const SlotRange& r : p.through)
+                if (!writes.contains(r))
+                    error(where, "writes through an interface a range it does not write", p.loc);
+        }
         if (p.kind == ProcessKind::Ff && p.triggers.empty())
             error(where, "always_ff needs exactly one event control", p.loc);
         // A postponed process runs when $strobe or $monitor asks; a write
@@ -4864,8 +4887,12 @@ private:
             // (SCHEDULER_SPEC.md 14).
             if (ps[i].kind == ProcessKind::StaticInit || ps[i].kind == ProcessKind::Override)
                 continue;
+            // What only a virtual interface leads to: another instance's
+            // variable may be the one that is written (SIR_SPEC.md 3.4).
+            const RangeSet through(ps[i].through);
             for (std::size_t k = 0; k < ps[i].writes.size(); ++k) {
                 const SlotRange& r = ps[i].writes[k];
+                if (through.contains(r)) continue;
                 // A static subroutine's variables and arguments: a call
                 // copies into them, and slang reports the assignments
                 // inside the function (SIR_SPEC.md 10).

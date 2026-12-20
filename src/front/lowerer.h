@@ -1853,6 +1853,13 @@ public:
     };
 
     /// The state of the procedure being lowered.
+    /// A read, and whether a virtual interface leads to it: the variable is
+    /// then one of any instance's (SIR_SPEC.md 3.4).
+    struct NotedRead : sir::SlotRange {
+        bool throughHandle = false;
+    };
+    static std::vector<sir::SlotRange> readsOf(const std::vector<NotedRead>& reads,
+                                               bool throughHandle);
     struct Body {
         const ast::ProceduralBlockSymbol* procedure = nullptr;
         const ast::VariableSymbol* classReceiverSymbol = nullptr;
@@ -1918,9 +1925,10 @@ public:
         std::optional<sir::FrameVarId> sizesFit;
         std::optional<std::uint32_t> reportIdentity;
         sir::TimeScale scale;
-        std::vector<sir::SlotRange> reads;      ///< For the sensitivity of always_comb.
+        std::vector<NotedRead> reads;           ///< For the sensitivity of always_comb.
         std::vector<VirtualRead> virtualReads;  ///< For the same, to reject them.
         std::map<sir::FrameVarId, VirtualBinding> virtualRefs;  ///< interfaceStorage.
+        bool throughHandle = false;    ///< What is noted may be another instance's.
         std::set<sir::SlotId> locals;  ///< Static variables declared by this body.
         std::uint32_t forks = 0;       ///< Fork statements so far, for child names.
         std::uint32_t guards = 0;      ///< Guards so far (wait and iff), for their names.
@@ -2407,11 +2415,15 @@ private:
     /// laterWork of each function looked at so far.
     std::map<const ast::SubroutineSymbol*, std::optional<LaterWork>> laterWork_;
     std::map<sir::SubroutineId, std::vector<sir::SlotRange>> subWrites_;
+    /// What a body writes through virtual interfaces: the member in every
+    /// instance that the handle can name (SIR_SPEC.md 3.4).
+    std::map<sir::SubroutineId, std::vector<sir::SlotRange>> subHandleWrites_;
+    std::map<sir::ProcessId, std::vector<sir::SlotRange>> handleWrites_;
     /// Each formal argument's SIR arguments: the first and how many; an
     /// unpacked structure has one per leaf. An aggregate return value's
     /// ($return) come after them (SIR_SPEC.md 8).
     std::map<sir::SubroutineId, std::vector<std::pair<std::uint32_t, std::uint32_t>>> argParams_;
-    std::map<sir::SubroutineId, std::vector<sir::SlotRange>> subReads_;
+    std::map<sir::SubroutineId, std::vector<sir::SlotRange>> subReads_, subHandleReads_;
     std::map<sir::SubroutineId, std::vector<VirtualRead>> subVirtualReads_;
     /// Event-object reads need named-event sensitivity, not slot changes.
     std::set<sir::SubroutineId> triggeredReaders_;
@@ -2431,11 +2443,21 @@ private:
             return b.isSub ? bySubroutine[b.sub] : byProcess[b.proc];
         }
     };
+    /// The calls, and those through a virtual interface apart: the handle
+    /// may name any instance, and each call is of one of them (SIR_SPEC.md
+    /// 3.4). A body can call one subroutine in both ways.
+    struct CallGraph {
+        Calls all, direct, handle;
+        void add(const Body& caller, sir::SubroutineId callee, bool throughHandle = false) {
+            all.of(caller).push_back(callee);
+            (throughHandle ? handle : direct).of(caller).push_back(callee);
+        }
+    };
     /// Calls made by each body.
-    Calls callees_;
+    CallGraph callees_;
     /// The functions each body calls outside assertion action blocks, whose
     /// reads are an always_comb's too (SCHEDULER_SPEC.md 6.3).
-    Calls readCallees_;
+    CallGraph readCallees_;
     /// The functions that run deferred assertions' actions (deferAction),
     /// with where each assertion is. Like tasks, what they write is not
     /// their caller's (SIR_SPEC.md 3.4).
