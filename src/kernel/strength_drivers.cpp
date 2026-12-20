@@ -230,15 +230,31 @@ StrengthError Scheduler::queueStrengthComponent(std::uint32_t component, Group g
     }
 }
 
-StrengthError Scheduler::startStrengthDrivers() noexcept {
+StrengthError Scheduler::startStrengthDrivers(bool queue) noexcept {
     auto& bank = ctx_.strengthDrivers();
     if (!bank.configured_ || bank.started_) return StrengthError::InvalidTarget;
+    bank.started_ = true;
+    if (!queue) return StrengthError::None;
+    const auto error = queueStrengthStart();
+    bank.started_ = error == StrengthError::None;
+    return error;
+}
+
+void Scheduler::settleStrengthStart() noexcept {
+    // Nothing waits before time 0, so the values that the networks start
+    // from make no events (SCHEDULER_SPEC.md 6.1, step 2).
+    for (std::uint32_t c = 0; c < ctx_.strengthDrivers().components_.size(); ++c)
+        resolveStrengthComponent(c);
+}
+
+StrengthError Scheduler::queueStrengthStart() noexcept {
+    auto& bank = ctx_.strengthDrivers();
+    if (!bank.started_) return StrengthError::InvalidTarget;
     for (std::uint32_t c = 0; c < bank.components_.size(); ++c) {
         // Startup stays Active even when a native Reactive callback starts it.
         const auto error = queueStrengthComponent(c, Group::Active);
         if (error != StrengthError::None) return error;
     }
-    bank.started_ = true;
     return StrengthError::None;
 }
 

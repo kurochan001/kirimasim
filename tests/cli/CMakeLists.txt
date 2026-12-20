@@ -24,6 +24,12 @@ add_test(NAME cli/clocking_matrix_tiers
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/clocking_matrix_tiers PROPERTIES LABELS Cli TIMEOUT 1200)
 
+# SCHEDULER_SPEC.md 6.1: what nets show at time 0.
+add_test(NAME cli/time_zero_nets
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_time_zero_net_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/time_zero_nets PROPERTIES LABELS Cli TIMEOUT 300)
+
 # Every place of a variable x every selection x every statement.
 add_test(NAME cli/composition
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_composition_tests.py

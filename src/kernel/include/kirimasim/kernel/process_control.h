@@ -100,10 +100,14 @@ bool suspendForJoin(ForkState& state, Event event, Subscribe subscribe) {
 }
 
 /// SCHEDULER_SPEC 6.1 steps 4 through 7. Preserve declaration order within each set.
-template <class Set, class Start>
+/// `settle` queues what ends step 4: the first solve of each network of strengths.
+template <class Set, class Start, class Settle>
 void startTimeZero(const Set& continuous, const Set& always, const Set& initial,
-                   const Set& combinational, Start start) {
-    for (const auto* group : {&continuous, &always, &initial, &combinational})
+                   const Set& combinational, Start start, Settle settle) {
+    for (const auto& process : continuous)
+        start(process);
+    settle();
+    for (const auto* group : {&always, &initial, &combinational})
         for (const auto& process : *group)
             start(process);
 }

@@ -758,7 +758,13 @@ public:
                                            std::span<const StrengthOriginSpec> origins,
                                            std::span<const StrengthEdgeSpec> edges = {}) noexcept;
     /// Queue initial resolution in Active before starting device evaluations.
-    StrengthError startStrengthDrivers() noexcept;
+    /// With `queue` false the caller does the two steps below.
+    StrengthError startStrengthDrivers(bool queue = true) noexcept;
+    /// Resolves every component at once, before anything waits (step 2 of
+    /// SCHEDULER_SPEC.md 6.1).
+    void settleStrengthStart() noexcept;
+    /// Queues the first solve of every component, where step 4 ends.
+    StrengthError queueStrengthStart() noexcept;
     /// Apply a nonempty batch of final node force values or releases, then
     /// synchronously solve all affected components and publish one snapshot.
     /// Local roots are suppressed under force, remote roots still transit,

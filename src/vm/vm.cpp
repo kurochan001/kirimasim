@@ -1041,6 +1041,7 @@ public:
             ended(f);
             sched_.ended(f.kernelId);
         }
+        if (!d_.strengthNodes.empty()) sched_.settleStrengthStart();
         clockingOfEvent_.assign(d_.slots.size(), UINT32_MAX);
         for (const auto& block : d_.clockingBlocks) {
             clockingOfEvent_[block.event.index()] =
@@ -1201,9 +1202,15 @@ public:
                 fail(d_.process(f->process), "pre-start event wait did not suspend");
         }
         // Steps 4 to 7 of SCHEDULER_SPEC.md 6.1, in that order, however the
-        // source orders the procedures.
-        kernel::startTimeZero(conts, alwayses, initials, combs,
-                              [&](kernel::ProcessId k) { sched_.start(k); });
+        // source orders the procedures. The networks of strengths are first
+        // solved at the end of step 4, from what its processes drive.
+        kernel::startTimeZero(
+            conts, alwayses, initials, combs, [&](kernel::ProcessId k) { sched_.start(k); },
+            [&] {
+                if (!d_.strengthNodes.empty() &&
+                    sched_.queueStrengthStart() != kernel::StrengthError::None)
+                    sched_.resourceLimit();
+            });
         bindVariableSites();
         if (options_.simThreads > 1) prepareParallel();
         initialized_ = true;
@@ -9251,7 +9258,7 @@ private:
                 }
             error = sched_.configureNetDelays(delays);
         }
-        if (error == kernel::StrengthError::None) error = sched_.startStrengthDrivers();
+        if (error == kernel::StrengthError::None) error = sched_.startStrengthDrivers(false);
         if (error == kernel::StrengthError::None) return true;
         if (error == kernel::StrengthError::ResourceLimit)
             sched_.resourceLimit();
