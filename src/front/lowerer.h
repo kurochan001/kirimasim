@@ -298,7 +298,11 @@ public:
     /// than integral types of 1 to 64 bits.
     sir::Type typeOf(const ast::Type& t, slang::SourceLocation sl);
     // Canonical class discovery precedes executable lowering.
-    sir::ClassId classOf(const ast::Type& type);
+    // A class without a place in the source is reported at `use`.
+    sir::ClassId classOf(const ast::Type& type, slang::SourceLocation use = {});
+    /// The fields that hold the messages of a mailbox: a queue, or one for
+    /// each member when they are unpacked structures (SIR_SPEC.md 4.2, 7.8).
+    std::vector<sir::ClassField> messageFields(const ast::Type& element, slang::SourceLocation sl);
     void discoverClasses(const ast::RootSymbol& root);
     void lowerClassMembers(std::size_t index);
     void lowerClasses(std::vector<std::size_t>& filled);

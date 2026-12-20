@@ -257,6 +257,10 @@ ITEMS = [
      "virtual method that differs from the virtual method 'say' of a class above it, which "
      "another member hides"),
     ("mailbox_variable", "mailbox «»mb;", "type 'std::mailbox#(untyped)'"),
+    ("mailbox_array", "typedef int two_t[2];\n  mailbox #(two_t) «»mb;",
+     "mailbox of messages with fixed-size arrays"),
+    ("mailbox_struct_array", "typedef struct { int n; int a[2]; } rec_t;\n  mailbox #(rec_t) «»mb;",
+     "mailbox of messages with fixed-size arrays"),
     ("semaphore_variable", "semaphore «»sm;", "type 'std::semaphore'"),
     ("net_delay", "wire #5 «»nd;\n  assign «»nd = 1'b1;", "net with a delay"),
     ("net_unpacked_init", "wire «»wa[2] = '{1'b0, 1'b1};", "assignment to a whole unpacked array"),

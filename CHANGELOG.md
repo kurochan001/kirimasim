@@ -63,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A row of an array of class handles with more than one dimension can be the actual of a `ref` or `const ref` argument (13.5.2). The run ended with an internal error ([#322](https://github.com/kurochan001/kirimasim/issues/322)).
 - `?:` with an unknown condition gives the first of two equal associative arrays (11.4.11). It gave an empty array ([#323](https://github.com/kurochan001/kirimasim/issues/323)).
 - A variable, parameter or type of a class can have the name of a virtual method of a class above it (8.14, 8.20). A call through a handle of the class above runs the method that the object had before, and a method further down overrides it again. The run ended with an internal error ([#316](https://github.com/kurochan001/kirimasim/issues/316)).
+- The messages of a mailbox can be unpacked structures (15.4.9): `put`, `get`, `peek` and the `try_` forms take and give every member. Such a mailbox crashed kirimasim without a message. Messages that hold fixed-size arrays are refused with their position ([#325](https://github.com/kurochan001/kirimasim/issues/325)).
 
 ## [0.7.0] - 2026-12-19
 

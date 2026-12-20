@@ -76,9 +76,30 @@ bool isRuntimeClass(const ast::Type& type) {
     return isProcessClass(type) || isSemaphoreClass(type) || mailboxElement(type) != nullptr;
 }
 
-sir::ClassId Lowerer::classOf(const ast::Type& type) {
+std::vector<sir::ClassField> Lowerer::messageFields(const ast::Type& element,
+                                                    slang::SourceLocation sl) {
+    std::vector<Leaf> leaves;
+    structLeaves(element, "", leaves);
+    std::vector<sir::ClassField> fields;
+    for (const Leaf& leaf : leaves) {
+        auto dims = leaf.dims;
+        arrayElement(*leaf.type, dims);
+        if (!dims.empty()) unsupported(sl, "mailbox of messages with fixed-size arrays");
+        const auto queue = wrapLevels({{ContainerLevel::Kind::Queue, nullptr, 0}}, leaf, sl);
+        fields.push_back({"messages" + leaf.path, queue, {}, sir::kNone, false, false});
+    }
+    return fields;
+}
+
+sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) {
     const auto& canonical = type.getCanonicalType().as<ast::ClassType>();
-    if (auto it = classIds_.find(&canonical); it != classIds_.end()) return it->second;
+    if (auto it = classIds_.find(&canonical); it != classIds_.end()) {
+        // A mailbox that cannot hold its messages is reported at each use.
+        const auto* element = use.valid() ? mailboxElement(canonical) : nullptr;
+        if (element && design_.classes[it->second.index()].fields.empty())
+            messageFields(*element, use);
+        return it->second;
+    }
     checkStack(canonical.location);
     if (!canonical.getSyntax() && !isRuntimeClass(canonical))
         unsupported(canonical.location, "type '" + canonical.toString() + "'");
@@ -182,13 +203,10 @@ sir::ClassId Lowerer::classOf(const ast::Type& type) {
     // The process class may be met only after class discovery, which a
     // design without classes of its own skips: its wrapper is made now.
     if (const auto* element = mailboxElement(canonical)) {
-        // A mailbox holds its messages in a queue field (SIR_SPEC.md 7.8),
-        // which the collector traces as any object field.
-        // The element's type first: lowering it may add classes, and so move
-        // the descriptors that a reference taken before would point into.
-        const auto messages = queueOf(typeOf(*element, canonical.location), canonical.location);
-        design_.classes[id.index()].fields.push_back(
-            {"messages", messages, {}, sir::kNone, false, false});
+        // The types first: lowering one may add classes, and so move the
+        // descriptors that a reference taken before would point into.
+        auto fields = messageFields(*element, use.valid() ? use : canonical.location);
+        design_.classes[id.index()].fields = std::move(fields);
     }
     if (isRuntimeClass(canonical)) implicitConstructor(id);
     return id;
@@ -217,7 +235,7 @@ void Lowerer::discoverClasses(const ast::RootSymbol& root) {
                 if (isRuntimeClass(t) && !runtimeClassUse_.valid() && sl.valid() &&
                     !sm_.getFileName(sl).empty())
                     runtimeClassUse_ = sl;
-                classOf(t);
+                classOf(t, sl);
             } catch (const Unsupported&) {
                 return;  // Reported where it was found; discovery goes on.
             }

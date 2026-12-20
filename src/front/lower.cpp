@@ -712,7 +712,7 @@ sir::Type Lowerer::typeOf(const ast::Type& type, slang::SourceLocation sl) {
         if (isRuntimeClass(t) && !runtimeClassUse_.valid() && sl.valid() &&
             !sm_.getFileName(sl).empty())
             runtimeClassUse_ = sl;
-        return sir::classType(classOf(t));
+        return sir::classType(classOf(t, sl));
     }
     if (t.isAssociativeArray()) return associativeType(t, sl);
     if (isDynamicContainer(t)) return containerType(t, sl);

@@ -1,0 +1,4 @@
+num 2
+get 1 m1
+peek 2 m2 num 1
+get 2 m2 num 0

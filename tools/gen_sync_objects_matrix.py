@@ -21,7 +21,13 @@ Every step happens at a time of its own (#1 apart), so no two processes
 meet in one time slot; the outputs follow from the rules. The axes: the
 scenario x where the object is held (a module variable, a class property
 used through a handle), and for mailboxes the message type (int, string,
-class handle). All are simulation tests in tests/suite/proc/.
+class handle, unpacked structure, one with a structure and a queue as
+members). For messages that are structures, two more axes: the target of
+get and peek (a variable, an automatic one, an element of an array, of a
+queue and of an associative array, a member of a structure) x what put
+takes (a variable, a pattern, an element, the result of a function). put
+takes a copy, so a later change of the variable does not reach the
+message. All are simulation tests in tests/suite/proc/.
 kirimasim's rule I11 (try_get does not pass a waiting get) has a design of
 its own here, with the oracle `spec choice`.
 """
@@ -62,7 +68,25 @@ SEMAPHORE = {
 }
 
 MESSAGES = {"int": ("int", "{i}", "%0d", "{i}"), "string": ("string", '"m{i}"', "%s", "m{i}"),
-            "handle": ("item", "it{i}", "%0d", "{i}")}
+            "handle": ("item", "it{i}", "%0d", "{i}"),
+            "struct": ("pair", "'{{{i}, \"m{i}\"}}", "%0d %s", "{i} m{i}"),
+            "nested": ("deep", "'{{'{{{i}, \"m{i}\"}}, '{{{i}, 7}}}}", "%0d %s %0d %0d", "{i} m{i} {i} 2")}
+SHOWN = {"int": "x", "string": "x", "handle": "x.id", "struct": "x.n, x.s",
+         "nested": "x.p.n, x.p.s, x.q[0], x.q.size()"}
+# The types of the messages that are structures (7.2; issue 325).
+STRUCTURES = ["typedef struct { int n; string s; } pair;",
+              "typedef struct { pair p; int q[$]; } deep;"]
+
+# The target of get and peek: declarations of the module, of the block, and
+# the expression.
+TARGETS = {"variable": (["pair x;"], [], "x"), "automatic": ([], ["automatic pair x;"], "x"),
+           "element": (["pair a[2];", "int i = 1;"], [], "a[i]"),
+           "queue": (["pair a[$] = '{'{0, \"\"}, '{0, \"\"}};"], [], "a[1]"),
+           "map": (["pair a[string];"], [], 'a["k"]'),
+           "member": (["struct { int number; pair p; } w;"], [], "w.p")}
+# What put takes, after a statement that sets it to the value n, "m<n>".
+SOURCES = {"variable": ("y = '{{{n}, \"m{n}\"}};", "y"), "pattern": ("", "'{{{n}, \"m{n}\"}}"),
+           "element": ("b[1] = '{{{n}, \"m{n}\"}};", "b[1]"), "function": ("", "made({n})")}
 
 MAILBOX = {
     "order": (["M = new;", "M.put(V1);", "M.put(V2);", '$display("num %0d", M.num());', "M.get(x);",
@@ -89,6 +113,8 @@ MAILBOX = {
 def wrap(holder, declaration, prologue, body):
     """The object as a module variable, or as a property of h."""
     lines = ["class item; int id; function new(int i); id = i; endfunction endclass"]
+    if "pair" in declaration or "deep" in declaration:
+        lines += STRUCTURES
     if holder == "module":
         lines += ["module top;", f"  {declaration} obj;"] + [f"  {d}" for d in prologue]
         lines += ["  initial begin"] + [f"    {s}" for s in body] + ["  end", "endmodule"]
@@ -99,10 +125,34 @@ def wrap(holder, declaration, prologue, body):
     return lines, "h.obj"
 
 
-def header(name, description, lrm, choice=False):
+def place_test(target, source):
+    """Structures through a mailbox, for a target of get and an actual of put."""
+    declared, local, at = TARGETS[target]
+    setup, value = SOURCES[source]
+    body, expected = list(local), []
+    for n in (1, 2):
+        body += [setup.format(n=n)] if setup else []
+        body.append(f"box.put({value.format(n=n)});")
+    if source in ("variable", "element"):  # put has taken copies.
+        body.append(f"{value}.n = 9;")
+    body.append('$display("num %0d", box.num());')
+    expected.append("num 2")
+    for call, n in (("box.peek({at});", 1), ("box.get({at});", 1), ("r = box.try_peek({at});", 2),
+                    ("r = box.try_get({at});", 2), ("r = box.try_get({at});", 2)):
+        body.append(f'{call.format(at=at)} $display("%0d %s %0d", {at}.n, {at}.s, r);')
+        expected.append(f"{n} m{n} {0 if len(expected) < 3 or len(expected) == 5 else 1}")
+    lines = [*STRUCTURES, "module top;", "  mailbox #(pair) box = new;", "  pair y, b[2];", "  int r;",
+             *(f"  {d}" for d in declared), "  function automatic pair made(int n);",
+             '    return \'{n, $sformatf("m%0d", n)};', "  endfunction", "  initial begin",
+             *(f"    {s}" for s in body), "  end", "endmodule"]
+    return lines, expected
+
+
+def header(name, description, lrm, choice=False, issue=None):
     return ["/*", f":name: {name}", f":description: {description}", ":tags: proc sync class",
             ":type: simulation", f":lrm: 1800-2023 {lrm}",
             ":oracle: spec choice" if choice else ":oracle: spec", ":spec_check: ai",
+            *([f":issue: {issue}"] if issue else []),
             ":fourstate: no", f":nondeterministic: {'yes' if choice else 'no'}",
             f":generator: gen_sync_objects_matrix.py@{VERSION}", ":top_module: top",
             f":expected_stdout: @{name}.expected", "*/",
@@ -127,7 +177,7 @@ def files():
         prologue = [f"{t} x;", "int r;"]
         if kind == "handle":
             prologue.append("item it1, it2, it3;")
-        show = "x.id" if kind == "handle" else "x"
+        show = SHOWN[kind]
         steps = []
         if kind == "handle":
             steps.append("it1 = new(1); it2 = new(2); it3 = new(3);")
@@ -146,9 +196,17 @@ def files():
             exp.append(line)
         text = header(name, f"a mailbox of {kind} messages held as a "
                             f"{holder.replace('module', 'module variable')}: "
-                            f"{scenario.replace('_', ' ')}", "15.4") + lines
+                            f"{scenario.replace('_', ' ')}", "15.4",
+                      issue=325 if kind in ("struct", "nested") else None) + lines
         out[f"{name}.sv"] = "\n".join(text) + "\n"
         out[f"{name}.expected"] = "\n".join(exp) + "\n"
+    for target, source in itertools.product(TARGETS, SOURCES):
+        name = f"{PREFIX}mailbox_struct_{source}_to_{target}"
+        lines, expected = place_test(target, source)
+        text = header(name, f"a mailbox of structures: put of a {source}, get and peek into "
+                            f"a target of the kind {target}", "15.4 7.2 13.5.2", issue=325)
+        out[f"{name}.sv"] = "\n".join(text + lines) + "\n"
+        out[f"{name}.expected"] = "\n".join(expected) + "\n"
     # I11: try_get does not pass a waiting get. The standard leaves this
     # open, so the other outcome is allowed too.
     name = f"{PREFIX}semaphore_try_behind_waiter"

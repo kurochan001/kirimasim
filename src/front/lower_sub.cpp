@@ -553,7 +553,7 @@ Val Lowerer::lowerProcessMethod(const ast::CallExpression& call, const ast::Subr
 
 // The built-in methods of std::semaphore and std::mailbox #(T) (SIR_SPEC.md
 // 7.8): a semaphore's are instructions; a mailbox's are queue operations on
-// its message field with mailbox.wait in a loop that tests again after each
+// its message fields with mailbox.wait in a loop that tests again after each
 // wake-up, and mailbox.notify after each change. Values used after a wait
 // live in frame variables (SIR_SPEC.md 5.1).
 Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
@@ -593,11 +593,21 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
         }
         unsupported(sl, "semaphore method '" + std::string(name) + "'");
     }
-    // A mailbox: its messages are field 0, a queue of T.
-    const auto& field = design_.classes[cls.index()].fields[0];
-    const Type queue = field.type;
-    const Type element = design_.typeEntry(queue.detail).value;
-    const sir::ClassFieldId messages{cls, 0};
+    // A mailbox: its messages are its fields, a queue of T or, when T is an
+    // unpacked structure, one queue for each member (SIR_SPEC.md 4.2).
+    struct Part {
+        sir::ClassFieldId field;
+        Type queue, element;
+    };
+    std::vector<Part> parts;
+    for (const auto& field : design_.classes[cls.index()].fields)
+        parts.push_back({{cls, static_cast<std::uint32_t>(parts.size())},
+                         field.type,
+                         design_.typeEntry(field.type.detail).value});
+    const ast::Type& messageType = *mailboxElement(owner);
+    const bool structure = unpackedStruct(messageType) != nullptr;
+    // classOf has reported the type of the messages.
+    if (parts.empty()) unsupported(sl, "mailbox of this type of message");
     const auto keep = [&](const Val& v) {
         const auto var = newFrameVar(v.type);
         emitVoid(Op::Fstore, {Operand::frame(var), v.op}, sl);
@@ -607,7 +617,9 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
         return emit(Op::Fload, frameVar(var).type, {Operand::frame(var)}, sl);
     };
     const auto size = [&](const Val& h) {
-        const auto value = emit(Op::ObjectRead, queue, {Operand::classField(messages), h.op}, sl);
+        const auto& first = parts.front();
+        const auto value =
+            emit(Op::ObjectRead, first.queue, {Operand::classField(first.field), h.op}, sl);
         return emit(Op::ContainerSize, sir::u2(64), {value.op}, sl);
     };
     // Whether a message may go in: no bound, or fewer messages than it.
@@ -629,16 +641,35 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
     if ((!put && !take && !peek) || args.size() != 1)
         unsupported(sl, "mailbox method '" + std::string(name) + "'");
     const bool waits = name == "put" || name == "get" || name == "peek";
-    // What goes in, evaluated once; or the place a message goes to.
-    std::optional<sir::FrameVarId> message;
-    std::optional<sir::FrameVarId> target;
-    if (put)
-        message = keep(copyValue(lowerExpr(*args[0]), element, sl));
-    else {
-        const auto ref = refOf(*outputPlace(args[0]), false, sl);
-        target = newFrameVar(ref.type);
-        frameVar(*target).target = element;
-        emitVoid(Op::Fstore, {Operand::frame(*target), ref.op}, sl);
+    // What goes in, evaluated once; or the places a message goes to.
+    std::vector<sir::FrameVarId> message, targets;
+    if (put) {
+        std::vector<Val> values;
+        if (structure)
+            aggregateValues(*args[0], messageType, values, sl);
+        else
+            values.push_back(lowerExpr(*args[0]));
+        if (values.size() != parts.size())
+            throw std::logic_error("mailbox message of another shape");
+        for (std::size_t k = 0; k < parts.size(); ++k)
+            message.push_back(keep(copyValue(values[k], parts[k].element, sl)));
+    } else {
+        const ast::Expression& target = *outputPlace(args[0]);
+        std::vector<Val> refs;
+        if (structure) {
+            const auto st = storageOf(target, sl);
+            if (!st) unsupported(sl, "a ref argument of this actual");
+            std::vector<Place> places;
+            storagePlaces(*st, messageType, places, sl);
+            for (const Place& place : places)
+                refs.push_back(referencePlace(place, false, sl));
+        } else
+            refs.push_back(refOf(target, false, sl));
+        for (std::size_t k = 0; k < parts.size(); ++k) {
+            targets.push_back(newFrameVar(refs.at(k).type));
+            frameVar(targets[k]).target = parts[k].element;
+            emitVoid(Op::Fstore, {Operand::frame(targets[k]), refs[k].op}, sl);
+        }
     }
     const auto held = keep(handle);
     const auto check = newBlock();
@@ -665,31 +696,38 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
     setBlock(act);
     {
         const auto h = load(held);
+        const auto receiver = [&](const Part& part) {
+            return emit(Op::ObjectRef, sir::refType(part.queue.detail),
+                        {Operand::classField(part.field), h.op}, sl);
+        };
         if (put) {
-            const auto receiver = emit(Op::ObjectRef, sir::refType(queue.detail),
-                                       {Operand::classField(messages), h.op}, sl);
-            emitVoid(Op::QueuePushBack,
-                     {Operand::typeRow(queue.detail), receiver.op, load(*message).op}, sl);
-            emitVoid(Op::MailboxNotify, {h.op}, sl);
-        } else {
-            Val value;
-            if (take) {
-                const auto receiver = emit(Op::ObjectRef, sir::refType(queue.detail),
-                                           {Operand::classField(messages), h.op}, sl);
-                value = emit(Op::QueuePopFront, element,
-                             {Operand::typeRow(queue.detail), receiver.op}, sl);
-            } else {
-                const auto all =
-                    emit(Op::ObjectRead, queue, {Operand::classField(messages), h.op}, sl);
-                value = emit(Op::ContainerRead, element, {all.op, constant(sir::s2(32), 0).op}, sl);
+            for (std::size_t k = 0; k < parts.size(); ++k) {
+                const auto to = receiver(parts[k]);
+                emitVoid(Op::QueuePushBack,
+                         {Operand::typeRow(parts[k].queue.detail), to.op, load(message[k]).op}, sl);
             }
-            Place to;
-            to.kind = Place::Kind::Ref;
-            to.frame = *target;
-            to.type = element;
-            storePlace(to, copyValue(value, element, sl), false, sl);
-            if (take) emitVoid(Op::MailboxNotify, {h.op}, sl);
+        } else {
+            for (std::size_t k = 0; k < parts.size(); ++k) {
+                const auto& [field, queue, element] = parts[k];
+                Val value;
+                if (take) {
+                    const auto from = receiver(parts[k]);
+                    value = emit(Op::QueuePopFront, element,
+                                 {Operand::typeRow(queue.detail), from.op}, sl);
+                } else {
+                    const auto all =
+                        emit(Op::ObjectRead, queue, {Operand::classField(field), h.op}, sl);
+                    value =
+                        emit(Op::ContainerRead, element, {all.op, constant(sir::s2(32), 0).op}, sl);
+                }
+                Place to;
+                to.kind = Place::Kind::Ref;
+                to.frame = targets[k];
+                to.type = element;
+                storePlace(to, copyValue(value, element, sl), false, sl);
+            }
         }
+        if (put || take) emitVoid(Op::MailboxNotify, {h.op}, sl);
         if (waits)
             jump(done, sl);
         else
