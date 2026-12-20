@@ -2,7 +2,7 @@
 
 [日本語](p17-m5-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-20. Base `18a2e6152`. Status: **waits for approval**. It covers milestone M5, the last one of P17 in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md). Clauses are those of IEEE 1800-2023, in our own words.
+Date: 2026-12-20. Base `18a2e6152`. Status: **approved on 2026-12-20**, with the recommended answer to each question. It covers milestone M5, the last one of P17 in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md). Clauses are those of IEEE 1800-2023, in our own words.
 
 **What ran.**
 

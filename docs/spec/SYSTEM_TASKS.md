@@ -210,6 +210,7 @@ The standard sets nothing for `-` (left-align) and `0` (pad with 0) in integer, 
 - The `$swrite` family, like `$fwrite`, reads every string literal argument as a format. The result goes into the first argument by the rules of assigning a string literal (5.9) (checked: 21.3.3).
 - `$sformat` reads only its second argument as a format. The format need not be constant (checked: 21.3.3). `$sformatf` does the same and returns the result as a string.
 - In `$sformat` and `$sformatf`, when there are too few or too many arguments for the format's specifiers, a warning is given and the run continues (checked: 21.3.3). A specifier with no argument prints nothing, and extra arguments are dropped (rule of this document). If the format is constant, it is an error at elaboration (checked: 21.3.3 allows making it an error when it is known statically).
+- An unpacked array of `byte` as the target takes the text as it would take a string literal (VALUE_SEMANTICS.md 7.4). A dynamic array or queue takes the size of the text. As a format, or as the input of `$sscanf`, such an array gives its characters from the left bound, without bytes of value zero (21.3.3, 21.3.4.3; P17 M5, approved 2026-12-20).
 
 Implementation status (2026-10-23): runtime string and packed formats now use
 the kernel's `formatStringCall`. It shares `parseFormat` and the value formatters
@@ -284,6 +285,7 @@ Prints the unit and precision of the same targets as 5.2 in one line, `Time scal
   - `%f`, `%e` and `%g` read C's floating-point form. `%t` reads the same form and converts it by `$timeformat`.
   - A value that does not fit the variable puts its low bits in. If the destination is a real and the value cannot be represented, `+Inf` or `-Inf` is put in.
   - If the format or `$sscanf`'s input string has x or z bits, -1 is returned.
+  - An unpacked array of `byte` as the target takes the text as it would take a string literal (VALUE_SEMANTICS.md 7.4). A dynamic array or queue takes the size of the text. As a format, or as the input of `$sscanf`, such an array gives its characters from the left bound, without bytes of value zero (21.3.3, 21.3.4.3; P17 M5, approved 2026-12-20).
   - The return value is the number of items matched and assigned; -1 (EOF) if the input ran out before the first conversion.
   - What happens when there are too few arguments for the format is not set by the standard. kirimasim makes it an error (rule of this document; at elaboration if the format is constant, otherwise a warning at run time, and the missing ones are not read).
 - **Binary input (approved and implemented 2026-10-23):** `%u`/`%U`

@@ -538,6 +538,8 @@ IEEE 1800-2023 7.4.5, 7.5 and 7.6 apply when each element of a dynamic array is 
 
 Format 1 stores the element's fixed-array descriptor, including both bounds and the leaf value type. A row belongs to its outer element. Reading or writing a leaf applies both dimension checks. An invalid index returns the leaf type default on read and leaves the array unchanged on write. Copying or resizing one variable preserves the contents and bounds of another variable previously assigned from it. The verifier checks the referenced descriptor and leaf type, and validates size calculations before allocation. Allocation limits use the existing container resource-limit path.
 
+Since P17 M5 (approved 2026-12-20) a queue can have such a row as its element too. Its descriptor then has `fixedRow`, which is written only when it is present, so that files without it keep their text and their digest.
+
 #### P2 associative arrays with structure keys
 
 IEEE 1800-2023 7.8.4 through 7.8.7 and 12.7.3 apply to indexed assignment, lookup and foreach. The first subset covers packed integral structure keys, including nested packed fields, and unpacked structure keys with packed integral or string fields. Values are packed integral or string. Default construction yields an empty array. A valid write inserts or replaces a value. Every insertion retains an independent copy of the typed key. A missing read returns the element type default and issues a warning. A key containing X or Z in any field gives a warning and a default result on read, or a warning and no update on write. An empty string is valid. User-defined default values and operations beyond this subset receive a positioned diagnostic.

@@ -648,3 +648,19 @@ associative arrays and classes as targets, and classes with local members as
 sources. It covers pairs of axes, not every combination. Run every cell in the
 VM, with `--tier=native` and from saved SIR. The oracle is a model of 6.24.3
 and VALUE_SEMANTICS 7.4.
+
+### P17 M5 matrix
+
+`gen_whole_value_matrix.py` (approved 2026-12-20) covers whole arrays,
+structures and containers as values (7.4.6, 7.6, 11.4.11, 25.9). Its axes are
+the type; the place that holds the value: variables, class properties, members
+of virtual interfaces, parameters, and elements of arrays of every kind; and
+the operation: copies in both directions, comparison, `?:`, initial values,
+arguments, nonblocking assignments and `%p`. It adds X and Z in comparisons
+and conditions; arrays of bytes as text, with texts and literals that are
+shorter, equal and longer, ascending and descending, and with zero bytes; how
+often the operands are evaluated; the illegal neighbours; and the neighbours
+that are refused, with their positions. It covers pairs of axes, not every
+combination. Run every cell in the VM, with `--tier=native` and from saved
+SIR. The oracle is a model of the types, not the same program with a plain
+variable.
