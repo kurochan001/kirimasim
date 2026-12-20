@@ -69,6 +69,7 @@
 - `always_comb`、`always_latch`、`always_ff` が仮想メソッドを呼び、そのメソッドの上書きだけが書く変数に別のプロセスが書く設計が動きます（8.20、9.2.2.2）。これまでは内部エラーで止まっていました（[#327](https://github.com/kurochan001/kirimasim/issues/327)）。
 - 何も駆動しない `trireg` が、`force` を解いた後に、減衰時間と遅延に従います（6.6.4、28.16.2.1）。これまでは強制した値を持ち続けていました（[#328](https://github.com/kurochan001/kirimasim/issues/328)）。
 - 時刻 0 の `initial` が、`inout` ポートを通して駆動されるネットの要素、ビット、範囲と、スイッチや `alias` の先のネットの値を、ほかのネットと同じように読めます。これまでは `x` を読み、ネットは値に変わる前に一度 `x` に変わっていました（[#329](https://github.com/kurochan001/kirimasim/issues/329)）。
+- 失敗した `$cast` と、何も見つからない `first`、`last`、`next`、`prev` が、書き込み先に書いた構造体、配列、可変長配列の連想配列に項目を足しません（6.24.2、7.8.7、7.9.4）。これまでは結果が決まる前に項目を作っていました（[#332](https://github.com/kurochan001/kirimasim/issues/332)）。
 
 ## [0.7.0] - 2026-12-19
 

@@ -826,12 +826,12 @@ Val Lowerer::lowerClassCast(const ast::CallExpression& call, bool required) {
     // The required cast reports failure before any destination store.
     const auto sl = call.sourceRange.start();
     const auto& destination = *outputPlace(call.arguments()[0]);
-    const auto target = castTarget(destination, sl);
+    const auto target = captureTarget(destination, sl);
     const auto source = lowerExpr(*call.arguments()[1]);
     const auto type = typeOf(*destination.type, sl);
     if (required) {
         const auto cast = emit(sir::Op::ObjectCastRequired, type, {source.op}, sl);
-        storeCast(target, cast, sl);
+        storeTarget(target, cast, sl);
         return cast;
     }
     const auto check = emit(sir::Op::ObjectCastCheck, sir::u2(1),
@@ -840,7 +840,7 @@ Val Lowerer::lowerClassCast(const ast::CallExpression& call, bool required) {
     terminate(sir::Op::BrIf, {check.op, sir::Operand::block(success), sir::Operand::block(done)},
               sl);
     setBlock(success);
-    storeCast(target, emit(sir::Op::ObjectCast, type, {source.op}, sl), sl);
+    storeTarget(target, emit(sir::Op::ObjectCast, type, {source.op}, sl), sl);
     terminate(sir::Op::Br, {sir::Operand::block(done)}, sl);
     setBlock(done);
     return coerce(check, typeOf(*call.type, sl), sl);
@@ -851,33 +851,6 @@ bool Lowerer::derivesFrom(sir::ClassId derived, sir::ClassId base) const {
     return classTypes_[base.index()]->isAssignmentCompatible(*classTypes_[derived.index()]);
 }
 
-Lowerer::CastTarget Lowerer::castTarget(const ast::Expression& destination,
-                                        slang::SourceLocation sl) {
-    // The destination of $cast, captured before the source (class contract
-    // 5): a reference to it, or for a class property, which has no
-    // reference, its object and field, written as an assignment writes them.
-    // An element of an associative array is captured the same way, its
-    // container and key: a reference would make its entry (7.8.7) before
-    // the cast is known to be valid, and a failed cast leaves the
-    // destination as it was (6.24.2). So is an element of a dynamic
-    // container of class handles, which has no reference (SIR_SPEC.md 5.8).
-    CastTarget target;
-    target.place = placeOf(destination, sl);
-    const bool entry =
-        target.place.home == Place::Home::Heap &&
-        (target.place.container.kind == sir::TypeKind::Assoc || sir::isClass(target.place.type));
-    if (target.place.home != Place::Home::Object && !entry)
-        target.ref = referencePlace(target.place, false, sl);
-    return target;
-}
-
-void Lowerer::storeCast(const CastTarget& target, const Val& value, slang::SourceLocation sl) {
-    if (target.ref)
-        emitVoid(sir::Op::StoreRef, {target.ref->op, value.op}, sl);
-    else
-        storePlace(target.place, value, false, sl);
-}
-
 Val Lowerer::lowerEnumCast(const ast::CallExpression& call) {
     // $cast as a function to an enumerated type (6.24.2; VALUE_SEMANTICS.md
     // 7.4): valid when the source's value is that of one of the items,
@@ -886,7 +859,7 @@ Val Lowerer::lowerEnumCast(const ast::CallExpression& call) {
     // target is captured before the source, as for a class cast.
     const auto sl = call.sourceRange.start();
     const auto& destination = *outputPlace(call.arguments()[0]);
-    const auto target = castTarget(destination, sl);
+    const auto target = captureTarget(destination, sl);
     const auto& enumeration = destination.type->getCanonicalType().as<ast::EnumType>();
     const sir::Type type = typeOf(*destination.type, sl);
     const sir::Type base = typeOf(enumeration.baseType, sl);
@@ -906,7 +879,7 @@ Val Lowerer::lowerEnumCast(const ast::CallExpression& call) {
     terminate(sir::Op::BrIf, {valid->op, sir::Operand::block(success), sir::Operand::block(done)},
               sl);
     setBlock(success);
-    storeCast(target, coerce(source, type, sl), sl);
+    storeTarget(target, coerce(source, type, sl), sl);
     terminate(sir::Op::Br, {sir::Operand::block(done)}, sl);
     setBlock(done);
     return coerce(*valid, typeOf(*call.type, sl), sl);

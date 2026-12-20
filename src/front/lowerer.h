@@ -120,6 +120,9 @@ bool inSlot(const ast::Symbol& s);
 /// A variable, or a formal argument of a subroutine (also a variable).
 bool isVariable(const ast::Symbol& s);
 bool isDynamicContainer(const ast::Type& type);
+/// Whether a selector names the last element, `$` (7.10.1), of the container
+/// it selects from.
+bool namesLast(const ast::Expression& selector);
 /// Whether e gives the value that a variable of its type would hold, and the
 /// bound of a queue in that type can drop elements (7.10.5): a cast (6.24.1)
 /// or an assignment pattern with a type (10.9). Every walk through the
@@ -1501,15 +1504,20 @@ public:
     /// The value of a leaf: through container.read values for the dynamic
     /// selects of a container of structures, which create nothing.
     Val loadStorage(const Storage& st, slang::SourceLocation sl);
-    /// The destination of a $cast, captured before its source: a reference,
-    /// or for a class property the place itself.
-    struct CastTarget {
-        Place place;
-        std::optional<Val> ref;
+    /// A target that may get no value: $cast, or first and next of an
+    /// associative array. Its indices, keys and handles are evaluated here,
+    /// once, and its place is made only where it is written, so a write that
+    /// does not happen makes no associative entry (7.8.7).
+    struct TargetCapture {
+        const ast::Expression* target = nullptr;
+        std::map<const ast::Expression*, Val> values;
+        std::map<const ast::Expression*, std::vector<sir::Operand>> keys;
     };
-    CastTarget castTarget(const ast::Expression& destination, slang::SourceLocation sl);
+    TargetCapture captureTarget(const ast::Expression& target, slang::SourceLocation sl);
+    void captureSelectors(const ast::Expression& e, slang::SourceLocation sl);
+    Val loadTarget(const TargetCapture& capture);
+    void storeTarget(const TargetCapture& capture, const Val& value, slang::SourceLocation sl);
     [[nodiscard]] bool derivesFrom(sir::ClassId derived, sir::ClassId base) const;
-    void storeCast(const CastTarget& target, const Val& value, slang::SourceLocation sl);
     /// The type a storage leaf holds, through its dynamic selects.
     sir::Type storageType(const Storage& st);
     /// The built-in methods of an associative array; of the member containers
@@ -2482,6 +2490,9 @@ private:
     /// Expressions that stand for values already evaluated: the arguments
     /// of a deferred assertion's action inside its function.
     std::map<const ast::Expression*, Val> substitutions_;
+    /// The same for the keys of associative arrays, which may have several
+    /// parts (captureTarget).
+    std::map<const ast::Expression*, std::vector<sir::Operand>> capturedKeys_;
     /// The indices that an event control evaluates once, when it executes
     /// (14.15): the frame variable of the waiting body that holds each, which
     /// its watch reads in place of the index.

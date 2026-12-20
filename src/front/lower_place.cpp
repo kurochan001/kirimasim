@@ -34,6 +34,22 @@
 #include "slang/numeric/SVInt.h"
 
 namespace kirimasim::front {
+namespace {
+
+/// Gives a table of bindings back as it was.
+template <class Table> class Restore {
+public:
+    explicit Restore(Table& table) : table_(table), previous_(table) {}
+    ~Restore() { table_ = std::move(previous_); }
+    Restore(const Restore&) = delete;
+    Restore& operator=(const Restore&) = delete;
+
+private:
+    Table& table_;
+    Table previous_;
+};
+
+}  // namespace
 
 // --- Places ------------------------------------------------------------------
 
@@ -312,6 +328,77 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
         }
         default: unsupported(sl, "assignment to this kind of target");
     }
+}
+
+Lowerer::TargetCapture Lowerer::captureTarget(const ast::Expression& target,
+                                              slang::SourceLocation sl) {
+    // The values join the bindings while the rest of the target is walked,
+    // as `$` in a later selector reads the container in front of it.
+    const Restore values(substitutions_);
+    const Restore keys(capturedKeys_);
+    captureSelectors(target, sl);
+    return {&target, substitutions_, capturedKeys_};
+}
+
+void Lowerer::captureSelectors(const ast::Expression& e, slang::SourceLocation sl) {
+    // What placeOf and storageOf evaluate, from the left, by the same
+    // functions, which then find the value here.
+    switch (e.kind) {
+        case ast::ExpressionKind::ElementSelect: {
+            const auto& select = e.as<ast::ElementSelectExpression>();
+            const auto& selector = select.selector();
+            const auto& type = *select.value().type;
+            captureSelectors(select.value(), sl);
+            if (type.isAssociativeArray())
+                capturedKeys_.insert_or_assign(&selector, associativeKey(selector, sl));
+            else if (namesLast(selector))
+                substitutions_.insert_or_assign(
+                    &selector,
+                    containerIndex(selector, lowerExpr(select.value()), typeOf(type, sl), sl));
+            else if (!constInt(selector))
+                substitutions_.insert_or_assign(&selector, lowerExpr(selector));
+            return;
+        }
+        case ast::ExpressionKind::RangeSelect: {
+            const auto& select = e.as<ast::RangeSelectExpression>();
+            captureSelectors(select.value(), sl);
+            if (!constInt(select.left()))
+                substitutions_.insert_or_assign(&select.left(), lowerExpr(select.left()));
+            return;
+        }
+        case ast::ExpressionKind::MemberAccess: {
+            const auto& value = e.as<ast::MemberAccessExpression>().value();
+            if (value.type->isClass())
+                substitutions_.insert_or_assign(&value, lowerClassReference(value));
+            else if (value.type->isVirtualInterface())
+                substitutions_.insert_or_assign(&value, lowerExpr(value));
+            else
+                captureSelectors(value, sl);
+            return;
+        }
+        case ast::ExpressionKind::Concatenation:
+            for (const auto* operand : e.as<ast::ConcatenationExpression>().operands())
+                captureSelectors(*operand, sl);
+            return;
+        default: return;
+    }
+}
+
+Val Lowerer::loadTarget(const TargetCapture& capture) {
+    const Restore values(substitutions_);
+    const Restore keys(capturedKeys_);
+    substitutions_.insert(capture.values.begin(), capture.values.end());
+    capturedKeys_.insert(capture.keys.begin(), capture.keys.end());
+    return lowerExpr(*capture.target);
+}
+
+void Lowerer::storeTarget(const TargetCapture& capture, const Val& value,
+                          slang::SourceLocation sl) {
+    const Restore values(substitutions_);
+    const Restore keys(capturedKeys_);
+    substitutions_.insert(capture.values.begin(), capture.values.end());
+    capturedKeys_.insert(capture.keys.begin(), capture.keys.end());
+    lowerStore(*capture.target, value, false, sl);
 }
 
 Lowerer::Place Lowerer::narrowRuntime(Place base, const Val& pos, std::uint32_t width,

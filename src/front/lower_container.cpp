@@ -31,6 +31,14 @@ const ast::Expression* methodReceiver(const ast::Expression* e) {
 }
 }  // namespace
 
+bool namesLast(const ast::Expression& selector) {
+    bool last = false;
+    auto visitor = ast::makeVisitor([&](auto&, const ast::UnboundedLiteral&) { last = true; },
+                                    [](auto&, const ast::ElementSelectExpression&) {});
+    selector.visit(visitor);
+    return last;
+}
+
 bool isDynamicContainer(const ast::Type& type) {
     const auto kind = type.getCanonicalType().kind;
     return kind == ast::SymbolKind::DynamicArrayType || kind == ast::SymbolKind::QueueType;
@@ -128,6 +136,7 @@ Val Lowerer::newArraySize(const ast::NewArrayExpression& e, slang::SourceLocatio
 }
 
 std::vector<Operand> Lowerer::associativeKey(const ast::Expression& key, slang::SourceLocation sl) {
+    if (const auto it = capturedKeys_.find(&key); it != capturedKeys_.end()) return it->second;
     if (!unpackedStruct(*key.type)) {
         const Type part = typeOf(*key.type, sl);
         return {(sir::isIntegral(part) ? integralKey(key, part, sl) : lowerExpr(key)).op};
@@ -499,11 +508,7 @@ Val Lowerer::receiverOfPlace(const Place& place, slang::SourceLocation sl, bool 
 
 Val Lowerer::containerIndex(const ast::Expression& e, const Val& receiver, Type type,
                             slang::SourceLocation sl) {
-    bool last = false;
-    auto visitor = ast::makeVisitor([&](auto&, const ast::UnboundedLiteral&) { last = true; },
-                                    [](auto&, const ast::ElementSelectExpression&) {});
-    e.visit(visitor);
-    if (!last) return lowerExpr(e);
+    if (!namesLast(e) || substitutions_.contains(&e)) return lowerExpr(e);
     const auto value = receiver.type.kind == sir::TypeKind::Ref
                            ? emit(Op::LoadRef, type, {receiver.op}, sl)
                            : receiver;
@@ -1002,9 +1007,9 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
     if (parts.size() != 1)
         unsupported(sl, "associative array method '" + std::string(name) +
                             "' with an unpacked structure key");
-    const auto& target = *methodReceiver(args[1]);
-    const auto place = placeOf(target, sl);
-    const Type variable = typeOf(*target.type, sl);
+    const auto& written = *methodReceiver(args[1]);
+    const auto target = captureTarget(written, sl);
+    const Type variable = typeOf(*written.type, sl);
     Val array, at, found;
     if (firstOrLast) {
         array = selfValue();
@@ -1013,7 +1018,7 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
         at = name == "first" ? constant(sir::u2(64), 0)
                              : emit(Op::Sub, sir::u2(64), {n.op, constant(sir::u2(64), 1).op}, sl);
     } else {
-        const auto from = coerce(loadPlace(place, sl), parts[0], sl);
+        const auto from = coerce(loadTarget(target), parts[0], sl);
         array = selfValue();
         const auto p = emit(name == "next" ? Op::AssocNext : Op::AssocPrev, sir::s2(64),
                             {array.op, from.op}, sl);
@@ -1031,7 +1036,7 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
     setBlock(assign);
     const auto key = emit(Op::ContainerRead, parts[0],
                           {array.op, Operand::str("key"), at.op, constant(sir::u2(32), 0).op}, sl);
-    storePlace(place, coerce(key, variable, sl), false, sl);
+    storeTarget(target, coerce(key, variable, sl), sl);
     terminate(Op::Br,
               {Operand::block(done, 1), constant(result, narrower ? ~std::uint64_t{0} : 1).op}, sl);
     setBlock(done);

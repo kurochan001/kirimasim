@@ -1,0 +1,48 @@
+element: 0, calls 2, entries 0
+element: 1, calls 2, entries 1
+element: 1
+member: 0, calls 2, entries 0
+member: 1, calls 2, entries 1
+member: 1
+nested: 0, calls 3, entries 0
+nested: 1, calls 3, entries 1
+nested: 1
+nested member: 0, calls 3, entries 0
+nested member: 1, calls 3, entries 1
+nested member: 1
+string key: 0, calls 2, entries 0
+string key: 1, calls 2, entries 1
+string key: 1
+member, string key: 0, calls 2, entries 0
+member, string key: 1, calls 2, entries 1
+member, string key: 1
+structure key: 0, calls 2, entries 0
+structure key: 1, calls 2, entries 1
+structure key: 1
+in a queue: 0, calls 3, entries 0
+in a queue: 1, calls 3, entries 1
+in a queue: 1
+in the last of a queue: 0, calls 2, entries 0
+in the last of a queue: 1, calls 2, entries 1
+in the last of a queue: 1
+member in a dynamic array: 0, calls 3, entries 0
+member in a dynamic array: 1, calls 3, entries 1
+member in a dynamic array: 1
+in a fixed-size array: 0, calls 3, entries 0
+in a fixed-size array: 1, calls 3, entries 1
+in a fixed-size array: 1
+member array: 0, calls 2, entries 0
+member array: 1, calls 2, entries 1
+member array: 1
+queue: 0, calls 2, entries 2
+queue: 1, calls 2, entries 2
+queue: 1
+last of a queue: 0, calls 1, entries 2
+last of a queue: 1, calls 1, entries 2
+last of a queue: 1
+fixed-size array: 0, calls 2, entries 4
+fixed-size array: 1, calls 2, entries 4
+fixed-size array: 1
+structure: 0, calls 1, entries 1
+structure: 1, calls 1, entries 1
+structure: 1

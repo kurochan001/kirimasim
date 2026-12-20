@@ -706,7 +706,7 @@ MUTANTS = [
     ('class front: super and explicit qualifiers select direct calls', 'src/front/lower_sub.cpp', 'bool dynamic = method && isVirtualMethod(sym) && !qualified;', 'bool dynamic = method && isVirtualMethod(sym);\n    static_cast<void>(qualified);'),
     ('class front: shallow copy is distinct from a compatible view', 'src/front/lower_expr.cpp', 'return emit(Op::ObjectCopy, typeOf(*e.type, sl),', 'return emit(Op::ObjectView, typeOf(*e.type, sl),'),
     ('class front: receivers remain captured through argument effects', 'src/front/lower_sub.cpp', '    Val result{Operand::temp(sir::TempId{0}), sir::voidType()};\n    if (construction)', '    if (method && call.thisClass()) ops[1] = lowerExpr(*call.thisClass()).op;\n    Val result{Operand::temp(sir::TempId{0}), sir::voidType()};\n    if (construction)'),
-    ('class front: cast destinations are captured before the source', 'src/front/lower_class.cpp', '    const auto target = castTarget(destination, sl);\n    const auto source = lowerExpr(*call.arguments()[1]);', '    const auto source = lowerExpr(*call.arguments()[1]);\n    const auto target = castTarget(destination, sl);'),
+    ('class front: cast destinations are captured before the source', 'src/front/lower_class.cpp', '    const auto target = captureTarget(destination, sl);\n    const auto source = lowerExpr(*call.arguments()[1]);', '    const auto source = lowerExpr(*call.arguments()[1]);\n    const auto target = captureTarget(destination, sl);'),
     ('class front: virtual tasks share a waiting ABI', 'src/front/lower_sub.cpp', 's.kind == sir::SubroutineKind::Task && (isVirtualMethod(sym) || mayWait(sym.getBody()))', 's.kind == sir::SubroutineKind::Task && mayWait(sym.getBody())'),
     ("class front: a virtual task call ignores the slot suspension contract", "src/front/lower_sub.cpp",
      "const bool callWaits = dynamic ? design_.virtualSlots[slot.index()].mayWait : waits;",
@@ -1324,8 +1324,9 @@ MUTANTS = [
      'src/front/lower_container.cpp', '        return copyContainer(value, destination, sl);\n    return coerce(',
      '        return coerce(value, destination, sl);\n    return coerce('),
     ('container front: wide indices wrap into valid elements',
-     'src/front/lower_container.cpp', '    if (!last) return lowerExpr(e);',
-     '    if (!last) return coerce(lowerExpr(e), sir::s4(64), sl);'),
+     'src/front/lower_container.cpp', '    if (!namesLast(e) || substitutions_.contains(&e)) return lowerExpr(e);',
+     '    if (!namesLast(e)) return coerce(lowerExpr(e), sir::s4(64), sl);\n'
+     '    if (substitutions_.contains(&e)) return lowerExpr(e);'),
     ('container front: method receiver is bound again after arguments',
      'src/front/lower_container.cpp', '    emitVoid(op, std::move(operands), sl);',
      '    operands[1] = containerReference(self, false, sl).op;\n    emitVoid(op, std::move(operands), sl);'),
@@ -2928,9 +2929,6 @@ MUTANTS = [
      "if (isRealType(t(i))) return W4{0, 0};"),
     ("front: %m takes no name among the values", "src/front/lower_expr_helpers.h",
      "            convs.push_back('m');\n", "            (void)convs;\n"),
-    ("front: a part of a queue element keeps the element's sign", "src/front/lower_place.cpp",
-     "p.type = integral(sir::isFourState(typeOf(*lhs.type, sl)), false, p.width);",
-     "p.type = typeOf(*lhs.type, sl);"),
     ("front: ?: runs its right side when the condition is 1", "src/front/lower_expr.cpp",
      "{isOne.op, Operand::block(join, 1), left.op, Operand::block(evalRight)}",
      "{isZero.op, Operand::block(join, 1), left.op, Operand::block(evalRight)}"),
@@ -4510,17 +4508,28 @@ MUTANTS = [
      "        }\n"
      "    } else\n"
      "        keyParts.push_back(typeOf(key, sl));\n"),
+    # Calls that may write nothing (tools/gen_unwritten_target_matrix.py).
+    ("front: a call that writes nothing evaluates the keys of its target again",
+     "src/front/lower_place.cpp",
+     "capturedKeys_.insert_or_assign(&selector, associativeKey(selector, sl));",
+     "associativeKey(selector, sl);"),
+    ("front: a call that writes nothing evaluates the handle of its target again",
+     "src/front/lower_place.cpp",
+     "substitutions_.insert_or_assign(&value, lowerClassReference(value));",
+     "lowerClassReference(value);"),
+    ("front: a call that writes nothing evaluates the interface of its target again",
+     "src/front/lower_place.cpp",
+     "substitutions_.insert_or_assign(&value, lowerExpr(value));", "lowerExpr(value);"),
+    ("front: a call that writes nothing evaluates an index of its target again",
+     "src/front/lower_place.cpp",
+     "substitutions_.insert_or_assign(&selector, lowerExpr(selector));", "lowerExpr(selector);"),
+    ("front: $ in the target of a cast is the last element after the source",
+     "src/front/lower_container.cpp",
+     "if (!namesLast(e) || substitutions_.contains(&e)) return lowerExpr(e);",
+     "if (!namesLast(e)) return lowerExpr(e);"),
     # Elements of a fixed-size array in a container (tools/gen_fixed_row_element_matrix.py).
-    ("front: an operator reads a signed element of a row as unsigned", "src/front/lower_place.cpp",
-     "    return coerce(emit(p.width == 1 ? Op::Bitsel : Op::IdxPartsel, bits, {all.op, pos.op}, sl),\n"
-     "                  p.type, sl);",
-     "    return emit(p.width == 1 ? Op::Bitsel : Op::IdxPartsel, bits, {all.op, pos.op}, sl);"),
     ("front: an element of a row is a ref argument", "src/front/lower_sub.cpp",
      "if (isRow(element->value()))", "if (false && isRow(element->value()))"),
-    # $cast into class properties (tools/gen_cast_property_matrix.py).
-    ("front: a cast into a class property takes a reference to it", "src/front/lower_class.cpp",
-     "    if (target.place.home != Place::Home::Object && !entry)\n",
-     "    if (!entry)\n"),
     # Member defaults in containers of structures (tools/gen_struct_container_default_matrix.py).
     ("front: member containers hold no element default", "src/front/lower_container.cpp",
      "    sir::ConstId preset = memberElementDefault(leaf, t, sl);\n",
@@ -4627,12 +4636,10 @@ MUTANTS = [
      "            // fields of objects included (SCHEDULER_SPEC.md 9.5).\n",
      "            observers[processes + i] = true;\n"),
     # $cast into elements of containers (tools/gen_cast_element_matrix.py).
-    ("front: a cast into an associative element makes its entry before it is known to be valid",
-     "src/front/lower_class.cpp",
-     "        target.place.home == Place::Home::Heap &&\n"
-     "        (target.place.container.kind == sir::TypeKind::Assoc || sir::isClass(target.place.type));\n",
-     "        target.place.home == Place::Home::Heap && sir::isClass(target.place.type) &&\n"
-     "        target.place.container.kind != sir::TypeKind::Assoc;\n"),
+    ("front: a call that may write nothing makes the place of its target first",
+     "src/front/lower_place.cpp",
+     "    captureSelectors(target, sl);\n    return {",
+     "    captureSelectors(target, sl);\n    static_cast<void>(placeOf(target, sl));\n    return {"),
     # Ordering keys that call functions (tools/gen_ordering_key_matrix.py).
     ('front: keys that change the number of elements still move values', 'src/front/lower_array.cpp',
      '        const auto moves = lower_.newBlock(), unmoved = lower_.newBlock();\n        if (receiver_) {\n',

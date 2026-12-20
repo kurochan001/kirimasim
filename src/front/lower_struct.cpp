@@ -257,12 +257,8 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
             if (levels.front().kind == ContainerLevel::Kind::Assoc)
                 select = associativeKey(es.selector(), sl);
             else {
-                bool last = false;
-                auto visitor =
-                    ast::makeVisitor([&](auto&, const ast::UnboundedLiteral&) { last = true; },
-                                     [](auto&, const ast::ElementSelectExpression&) {});
-                es.selector().visit(visitor);
-                if (last) unsupported(sl, "'$' in a select of a container of unpacked structures");
+                if (namesLast(es.selector()))
+                    unsupported(sl, "'$' in a select of a container of unpacked structures");
                 select = {lowerExpr(es.selector()).op};
             }
             if (base->selects.empty()) {
