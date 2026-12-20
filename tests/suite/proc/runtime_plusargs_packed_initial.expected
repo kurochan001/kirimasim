@@ -17,7 +17,7 @@ real 1 1.25 0
 exponent 1 25.00 0
 general 1 25.00 0
 copyback 1 77 42 2
-missing 0 77 -9 0
+missing 0 77 -9 2
 empty_prefix 1 num=42 0
 repeat 1 42 0
 repeat 1 66 0

@@ -7,8 +7,8 @@
 Start/count are evaluated as ordinary arguments but do not limit integral
 input. The independent bit-list model replaces available bytes from the top
 of ceil(width/8), truncates above width and retains unfilled old bits.
-SIR_SPEC 8 separately evaluates an inout actual for copy-in and copy-out;
-only outputs actually written are copied back (4.9.7 project interpretation).
+SYSTEM_TASKS 6.3 captures the index once for copy-in and copy-out.
+Only outputs actually written are copied back (SIR_SPEC 8).
 """
 
 import argparse
@@ -185,13 +185,13 @@ $display("copyin %0d %h",n,partial); $fclose(fd);
 '''
     part = (0xffffffff & ~(0x1ff << 7)) | (0x112 << 7)
     held = int.from_bytes(bytes([0x81, 0x12, 0xa7, 0x00]), 'big', signed=True)
-    expected = ('once 3 12341 2 ffffff 8112a7\nempty 0 1234 1 ffffff ffffff\n'
-                'plain_once 3 121 2 ffffff 8112a7\n'
-                f'part 2 12341 {part:08x}\nconcat 2 ffff81 ffff12\n'
-                f'heap 4 12341 2 00000011\nheld 4 1 {held}\n'
+    expected = ('once 3 1234 1 8112a7 ffffff\nempty 0 1234 1 ffffff ffffff\n'
+                'plain_once 3 12 1 8112a7 ffffff\n'
+                f'part 2 1234 {part:08x}\nconcat 2 ffff81 ffff12\n'
+                f'heap 4 1234 1 {held & 0xffffffff:08x}\nheld 4 1 {held}\n'
                 'no_copyback 0 000000\nref 3 8112a7\n'
                 'heap_part 2 00008900\ninvalid 4 17\n'
-                'heap_copyout 4 12341 2 00000011 8112a700\ncopyin 1 81ffff\n')
+                f'heap_copyout 4 1234 1 {held & 0xffffffff:08x} 00000017\ncopyin 1 81ffff\n')
     return output(name, source(home, variables, methods, body), expected)
 
 

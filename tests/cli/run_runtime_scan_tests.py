@@ -120,8 +120,8 @@ endmodule
                 if p.returncode != 0 or p.stdout != expected or p.stderr.count(message) != 1:
                     failures.append(f"{api} missing {fmt}: {p.returncode}\n{p.stdout}\n{p.stderr}")
                 cases += 1
-        # Unknown input bits give EOF; neither the output's index nor its
-        # write is evaluated. The format expression still runs once.
+        # Unknown input bits give EOF. Evaluate the format and the index
+        # once each without writing either element (SYSTEM_TASKS 6.3).
         p = run('''module top;
   logic [63:0] data;
   int a[2], calls, n;
@@ -134,7 +134,7 @@ endmodule
   end
 endmodule
 ''')
-        if p.returncode != 0 or p.stdout != "-1 7 9 1\n":
+        if p.returncode != 0 or p.stdout != "-1 7 9 11\n":
             failures.append(f"unknown input: {p.returncode}\n{p.stdout}\n{p.stderr}")
         cases += 1
     if failures:

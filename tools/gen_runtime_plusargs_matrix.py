@@ -67,7 +67,8 @@ def test(kind, container):
                  "    trace = 0;", f"    n = $value$plusargs({expr}, {target});",
                  f'    $display("{tag} %0d {display} %0d", n, {args}, trace);']
         trace = "1" if kind == "function" else ""
-        if tag == "copyback":
+        # SYSTEM_TASKS 6.3. Choose the target even if the plusarg is absent.
+        if "choose()" in target:
             trace += "2"
         expected += [f"{tag} {count} {value} {trace or '0'}"]
     body += ["    for (int i = 0; i < 2; i++) begin",

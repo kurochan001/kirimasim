@@ -78,7 +78,7 @@ endmodule
   final $display("final %0d %0d", values[0], calls);
 endmodule
 ''')
-            if (p.returncode != 2 or p.stdout != "final -9 0\n" or
+            if (p.returncode != 2 or p.stdout != "final -9 1\n" or
                     "$value$plusargs: unsupported: format with X/Z bits" not in p.stderr):
                 failures.append(f"unknown {unknown}: {p.returncode}\n{p.stdout}\n{p.stderr}")
             cases += 1
@@ -98,7 +98,7 @@ endmodule
 endmodule
 '''
         for plusargs, expected in [(("+n=42", "+n=99"), "1 77 42 12\n"),
-                                   ((), "0 77 -9 1\n")]:
+                                   ((), "0 77 -9 12\n")]:
             p = run(text, plusargs=plusargs)
             if p.returncode != 0 or p.stdout != expected:
                 failures.append(f"copyback {plusargs}: {p.returncode}\n{p.stdout}\n{p.stderr}")
