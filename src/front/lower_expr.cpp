@@ -1544,6 +1544,12 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
         const auto& c = e.as<ast::CallExpression>();
         if (name == "$bits" && c.arguments().size() == 1 && c.arguments()[0]->type->isFixedSize())
             return constant(rt, c.arguments()[0]->type->getBitstreamWidth());
+        if (name == "$bits") {
+            // Only the size is read; what else the expression does must not
+            // happen.
+            if (sideEffects(*args[0])) unsupported(sl, "$bits of an expression with side effects");
+            return coerce(bitCount(*args[0]->type, bitOperand(*args[0], sl), sl), rt, sl);
+        }
         if (name != "$bits" && name != "$isunbounded")
             return lowerArrayQuery(*args[0], args.size() == 2 ? args[1] : nullptr, name, rt, sl);
         unsupported(sl, "system function " + name + " on this argument");

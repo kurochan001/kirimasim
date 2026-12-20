@@ -4290,6 +4290,24 @@ MUTANTS = [
      "           isAggregate(",
      "!appliesBounds(*r) &&\n"
      "           isAggregate("),
+    ("bits of dynamic data: a string counts its characters",
+     "src/front/lower_bitstream.cpp",
+     "        return emit(Op::Mul, kSize, {coerce(length, kSize, sl).op, constant(kSize,"
+     " kByte).op}, sl);",
+     "        return coerce(length, kSize, sl);"),
+    ("bits of dynamic data: an array counts its elements",
+     "src/front/lower_bitstream.cpp",
+     "                    {walk.count.op, constant(kSize, element.getBitstreamWidth()).op}, sl);",
+     "                    {walk.count.op, constant(kSize, 1).op}, sl);"),
+    ("bits of dynamic data: only the last inner array counts",
+     "src/front/lower_bitstream.cpp",
+     "emit(Op::Add, kSize, {old.op, more.op}, sl).op}, sl);",
+     "more.op}, sl);"),
+    ("bits of dynamic data: side effects happen",
+     "src/front/lower_expr.cpp",
+     "            if (sideEffects(*args[0])) unsupported(sl, \"$bits of an expression"
+     " with side effects\");\n",
+     ""),
     # Arrays as arguments of methods (tools/gen_method_array_argument_matrix.py).
     ("method array argument: an array in a slot has no element type", "src/sir/verify.cpp",
      "types.push_back(argElements(body, ops[i]) != 0 ? elemType(body, ops[i]) : ty(i));",

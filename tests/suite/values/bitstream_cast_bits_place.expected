@@ -1,0 +1,20 @@
+member: 16
+structure: 32
+element: 80
+empty element: 16
+member of it: 48
+array: 96
+inner queue: 24
+queues: 48
+element of none: 0
+property: 24
+method: 24
+function: 5
+string: 24
+chosen: 16
+expression: 104
+signed: 1
+constant: 32
+condition: 5
+continuous: 48
+argument: 49

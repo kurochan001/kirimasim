@@ -1377,6 +1377,8 @@ public:
     ArrayItem bitOperand(const ast::Expression& e, slang::SourceLocation sl);
     ArrayWalk arrayWalk(const ast::Type& type, const ArrayItem& item, slang::SourceLocation sl);
     Storage rowStorage(std::span<const sir::Type> rows);
+    /// How many bits such a value has now (20.6.2), as a u2(64) value.
+    Val bitCount(const ast::Type& type, const ArrayItem& item, slang::SourceLocation sl);
     /// The storage that holds the result of an array method that gives a
     /// fixed array (`map`, 7.12.5), evaluated now; nothing for another
     /// expression.

@@ -486,6 +486,7 @@ A cast between bit-stream types takes the bits of a value and groups them anew:
 `bytes_t'(packet)` gives them back. Structures, arrays, queues and strings can be
 cast in both directions, and associative arrays can be the source. If the number
 of bits does not fit at run time, kirimasim reports an error and ends the run.
+`$bits` of such a value gives the number of bits that it has at that moment.
 [Implicit observation](notes/implicit-container-execution.md) covers eligible whole static integral containers.
 Queue slice writes and some element and sensitivity forms remain unsupported.
 

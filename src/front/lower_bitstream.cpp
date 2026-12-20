@@ -1,9 +1,9 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-// Values as streams of bits (VALUE_SEMANTICS.md 7.4; 6.24.3): the bits
-// of a value of any bit-stream type, and a value of any such type made from
-// them.
+// Values as streams of bits (VALUE_SEMANTICS.md 7.4; 6.24.3, 20.6.2): the bits
+// of a value of any bit-stream type and their number, and a value of any such
+// type made from them.
 //
 // A stream whose size is known is one integral value. Any other is a run-time
 // queue of units: integral values of one width that divides the width of every
@@ -747,6 +747,55 @@ bool Lowerer::castToPlaces(const Storage& dst, const ast::Expression& e, Stores&
 Val Lowerer::castValue(const ast::Expression& e) {
     const auto sl = e.sourceRange.start();
     return coerce(loadStorage(castStorage(e), sl), typeOf(*e.type, sl), sl);
+}
+
+// --- The size of a value ------------------------------------------------------
+
+Val Lowerer::bitCount(const ast::Type& type, const ArrayItem& item, slang::SourceLocation sl) {
+    const auto& t = type.getCanonicalType();
+    if (t.isFixedSize()) return constant(kSize, t.getBitstreamWidth());
+    if (t.isString()) {
+        const auto length =
+            emit(Op::Builtin, sir::s2(32), {Operand::str("len"), std::get<Val>(item).op}, sl);
+        return emit(Op::Mul, kSize, {coerce(length, kSize, sl).op, constant(kSize, kByte).op}, sl);
+    }
+    const auto part = [&](Storage at, const ast::Type& of) -> ArrayItem {
+        if (of.isFixedSize() || isAggregate(of) || structContainer(of) != nullptr) return at;
+        return loadStorage(at, sl);
+    };
+    Val sum = constant(kSize, 0);
+    const auto add = [&](const Val& more) { sum = emit(Op::Add, kSize, {sum.op, more.op}, sl); };
+    if (const auto* record = unpackedStruct(t)) {
+        std::uint32_t leaf = 0;
+        for (const auto* field : record->fields) {
+            add(bitCount(field->getType(),
+                         part(leafAt(std::get<Storage>(item), leaf), field->getType()), sl));
+            leaf += leafCount(field->getType());
+        }
+        return sum;
+    }
+    const auto& element = *t.getArrayElementType();
+    if (t.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
+        for (std::int64_t k = 0; k < std::int64_t{t.getFixedRange().width()}; ++k)
+            add(bitCount(element, part(nthAt(std::get<Storage>(item), k, sl), element), sl));
+        return sum;
+    }
+    const auto walk = arrayWalk(t, item, sl);
+    if (element.isFixedSize())
+        return emit(Op::Mul, kSize,
+                    {walk.count.op, constant(kSize, element.getBitstreamWidth()).op}, sl);
+    const auto total = newFrameVar(kSize);
+    emitVoid(Op::Fstore, {Operand::frame(total), sum.op}, sl);
+    countUp(
+        constant(kSize, 0), walk.count,
+        [&](const Val& k) {
+            const auto more = bitCount(element, walk.item(*this, k, sl), sl);
+            const auto old = emit(Op::Fload, kSize, {Operand::frame(total)}, sl);
+            emitVoid(Op::Fstore,
+                     {Operand::frame(total), emit(Op::Add, kSize, {old.op, more.op}, sl).op}, sl);
+        },
+        sl);
+    return emit(Op::Fload, kSize, {Operand::frame(total)}, sl);
 }
 
 }  // namespace kirimasim::front

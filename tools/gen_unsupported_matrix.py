@@ -114,6 +114,8 @@ STATEMENTS = [
      "y = «»int'(b);", "streaming of a value of this type", False),
     ("bitstream_cast_literal", "  typedef byte four_t[4];\n  four_t f;\n",
      "f = «»four_t'(\"abc\");", "string literal for an array of bytes of another size", False),
+    ("bits_side_effects", "  int d[2][], i, y;\n", "y = «»$bits(d[i++]);",
+     "$bits of an expression with side effects", False),
     # What dynamic arrays of fixed-size arrays do not take yet (SIR_SPEC.md 5.8).
     ("fixed_rows_other_kind", "  int a[][], d[][2];\n", "d = «»a;",
      "conversion between arrays whose elements are arrays of different kinds", False),

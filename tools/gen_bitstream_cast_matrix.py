@@ -30,6 +30,7 @@ The parts, each covering pairs of axes:
 - bound: bounded queues as targets;
 - string: strings and string literals as arrays of bytes, and back;
 - misfit: sizes that do not fit at run time, by the types and by the place;
+- bits: $bits of dynamically sized data (20.6.2) x the type and the place;
 - illegal: what 6.24.3 does not allow, known at compile time.
 """
 
@@ -982,6 +983,50 @@ def misfit_files():
                 ["bit go;", "always_comb if (go) «y»v = vector_t'(x);"], ["#1 go = 1; #1;"], time=1)
 
 
+def bits_files():
+    """The number of bits that a cast would take (20.6.2)."""
+    dynamic = [name for name, t in TYPES.items() if t.width is None]
+    d = Design("bits_type", "$bits of values of every dynamically sized type", "20.6.2 6.24.3")
+    for name in dynamic:
+        t = TYPES[name]
+        d.decls.append(f"{d.type(name)} {name};")
+        for total in (0, 8, 32, 56, 64, 96):
+            value = value_of(t, Random(f"bits {name} {total}"), total)
+            if value is None:
+                continue
+            d.code += t.fill(name, value)
+            d.say(f"{name} of {total}", "%0d", f"$bits({name})", len(t.pack(value)))
+    yield d
+
+    d = Design("bits_place", "$bits of parts of values, in many places", "20.6.2 6.24.3")
+    for name in ("frame", "two_dynamic", "queue_queue", "dyn_byte", "text"):
+        d.type(name)
+    d.before += ["class box;", "  dyn_byte_t d = new[3];", "  function int size(); return $bits(d); "
+                 "endfunction", "endclass"]
+    d.decls += ["frame_t f = '{1, '{2, 3}, 4}; two_dynamic_t t[2]; queue_queue_t q;",
+                "dyn_byte_t d; text_t s = \"abc\"; box o = new; int n, k = 1; wire [31:0] w;",
+                "assign w = $bits(s);", "function automatic int count(dyn_byte_t x); "
+                "return $bits(x) / 8; endfunction",
+                "task automatic show(int x); $display(\"argument: %0d\", x); endtask"]
+    d.code += ["d = new[5]; t[1].b = new[2]; t[1].c = '{1, 2, 3}; q = '{'{1, 2}, '{3}, '{4, 5, 6}};"]
+    for label, value, expected in (
+            ("member", "$bits(f.b)", 16), ("structure", "$bits(f)", 32), ("element", "$bits(t[1])", 80),
+            ("empty element", "$bits(t[0])", 16), ("member of it", "$bits(t[1].c)", 48),
+            ("array", "$bits(t)", 96), ("inner queue", "$bits(q[2])", 24), ("queues", "$bits(q)", 48),
+            ("element of none", "$bits(q[7])", 0), ("property", "$bits(o.d)", 24),
+            ("method", "o.size()", 24), ("function", "count(d)", 5), ("string", "$bits(s)", 24),
+            ("chosen", "$bits(t[k].b)", 16), ("expression", "$bits(d) * 2 + $bits(s)", 104),
+            ("signed", "-$bits(d) < 0", 1), ("constant", "$bits(dyn_byte_t'(32'd0))", 32)):
+        d.say(label, "%0d", value, expected)
+    d.code.append("if ($bits(d) == 40) n = $bits(d) >> 3;")
+    d.say("condition", "%0d", "n", 5)
+    d.code += ["s = \"abcdef\"; #1;"]
+    d.say("continuous", "%0d", "w", 48)
+    d.code.append("show($bits(q) + 1);")
+    d.expected.append("argument: 49")
+    yield d
+
+
 ILLEGAL = [
     # name, why, clauses, declarations, the statement with «» where the error
     # is, the error.
@@ -1017,6 +1062,13 @@ ILLEGAL = [
     ("real_member", "a real is not of a bit-stream type (6.24.3)", "6.24.3",
      ["typedef struct { real r; } rec_t;", "rec_t x; bit [63:0] y;"], "y = 64«»'(x);",
      "cannot change width or signedness of non-integral expression (type is 'rec_t')"),
+    ("bits_call", "a call that returns dynamically sized data is no argument of $bits (20.6.2)",
+     "20.6.2", ["typedef byte dyn_t[];", "function automatic dyn_t f(); return {}; endfunction"],
+     "$display(«»$bits(f()));", "$bits cannot use a function call with a dynamically sized return "
+     "type (IEEE 1800-2023 20.6.2)"),
+    ("bits_type", "nor is the name of such a type (20.6.2)", "20.6.2", ["typedef byte dyn_t[];"],
+     "$display($bits(«»dyn_t));",
+     "array query function '$bits' cannot be called on a dynamically sized type identifier"),
     ("event_member", "an event is not of a bit-stream type (6.24.3)", "6.24.3",
      ["typedef struct { event e; int n; } rec_t;", "rec_t x; int y;"], "y = int«»'(x);",
      "value of type 'rec_t' cannot be converted to type 'int'"),
@@ -1033,6 +1085,7 @@ def generated():
     yield from bound_files()
     yield from string_files()
     yield from misfit_files()
+    yield from bits_files()
 
 
 def header(name, title, clauses, extra, four=False, kind="simulation"):
