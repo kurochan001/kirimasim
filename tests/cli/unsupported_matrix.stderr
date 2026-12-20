@@ -1,3 +1,4 @@
+unsupported_matrix/argument_ref_class_element.sv:12:5: error: unsupported: reference to an element of a class type in a queue or dynamic array (not implemented yet)
 unsupported_matrix/array_index_dimension.sv:12:28: error: unsupported: the index of another dimension of an array method's item (not implemented yet)
 unsupported_matrix/array_index_dimension.sv:15:28: error: unsupported: the index of another dimension of an array method's item (not implemented yet)
 unsupported_matrix/array_index_dimension.sv:19:28: error: unsupported: the index of another dimension of an array method's item (not implemented yet)

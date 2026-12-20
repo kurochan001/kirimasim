@@ -252,6 +252,11 @@ OTHERS = [
     ("force_port_net",
      "module child(input wire a);\nendmodule\n\nmodule top;\n  wire w;\n  child c(w);\n"
      "  initial «»force w = 1'b1;\nendmodule\n", "assign or force of a net connected through a port"),
+    ("argument_ref_class_element",
+     "module top;\n  class item;\n    int n;\n  endclass\n  item q[$];\n"
+     "  function automatic void f(ref item r);\n    r = new;\n  endfunction\n"
+     "  initial begin\n    q.push_back(null);\n    «»f(q[0]);\n  end\nendmodule\n",
+     "reference to an element of a class type in a queue or dynamic array"),
     ("argument_ref_struct",
      "module top;\n  typedef struct { int a; } s_t;\n  s_t s;\n"
      "  task automatic t(ref s_t «»r);\n    r.a = 1;\n  endtask\n  initial t(s);\nendmodule\n",

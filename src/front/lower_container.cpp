@@ -397,6 +397,9 @@ Val Lowerer::referencePlace(const Place& place, bool isConst, slang::SourceLocat
         if (!place.receiver) throw std::logic_error("missing heap receiver in lowering");
         if (place.kind != Place::Kind::Element)
             unsupported(sl, "reference to a packed part of a dynamic element");
+        // A class reference comes from a slot or a frame variable only (SIR_SPEC.md 5.8).
+        if (sir::isClass(place.type) && place.container.kind != sir::TypeKind::Assoc)
+            unsupported(sl, "reference to an element of a class type in a queue or dynamic array");
         if (place.container.kind == sir::TypeKind::Assoc) {
             // The element of the entry, created when missing (7.8.7; SIR_SPEC.md 5.8).
             if (sir::isClass(place.type))

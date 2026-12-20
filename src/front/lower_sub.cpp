@@ -702,15 +702,19 @@ Val Lowerer::refTo(const Storage& st, bool isConst, slang::SourceLocation sl) {
     // to, unless the argument is const. A leaf of a structure held by a class
     // property is a reference to a class property, which stays unsupported.
     if (st.object) unsupported(sl, "reference to a class property");
+    // An element of a container of structures: a reference to the element of
+    // the leaf's member container (SIR_SPEC.md 4.2, 8).
+    if (!st.selects.empty()) return referencePlace(storagePlace(st), isConst, sl);
     std::vector<Operand> ops{st.frame ? Operand::frame(st.var) : Operand::slot(st.slot)};
     ops.insert(ops.end(), st.elem.begin(), st.elem.end());
     // A selected element can itself be a fixed array. The reference names
     // its first element in declaration order; the formal retains the
     // remaining dimensions (13.5.2, SIR_SPEC.md 8). Complete the coordinates
     // here so every tier sees the same ordinary ref.make operation.
+    const std::vector<sir::ArrayDim>& dims =
+        st.frame ? frameVar(st.var).dims : design_.slot(st.slot).dims;
+    const bool whole = st.elem.empty() && !dims.empty();
     if (!st.elem.empty()) {
-        const std::vector<sir::ArrayDim>& dims =
-            st.frame ? frameVar(st.var).dims : design_.slot(st.slot).dims;
         for (std::size_t d = st.elem.size(); d < dims.size(); ++d)
             ops.push_back(constant(sir::s2(64), static_cast<std::uint64_t>(dims[d].left)).op);
     }
@@ -722,9 +726,12 @@ Val Lowerer::refTo(const Storage& st, bool isConst, slang::SourceLocation sl) {
     // reference has that variable's type.
     sir::Type value = st.frame ? frameVar(st.var).type : design_.slot(st.slot).type;
     if (value.kind == sir::TypeKind::Ref) value = frameVar(st.var).target;
-    return emit(Op::RefMake,
-                sir::isClass(value) ? sir::classRefType(value.object, isConst) : sir::refType(),
-                std::move(ops), sl);
+    // A reference to one container names its descriptor; one to an array of
+    // containers does not, as the formal has it.
+    const Type type = sir::isClass(value)                 ? sir::classRefType(value.object, isConst)
+                      : sir::isContainer(value) && !whole ? sir::refType(value.detail)
+                                                          : sir::refType();
+    return emit(Op::RefMake, type, std::move(ops), sl);
 }
 
 Operand Lowerer::arrayArgument(const ast::Expression& actual, const sir::Param& prm,
