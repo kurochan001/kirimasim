@@ -49,7 +49,10 @@ ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_typ
             "argument_ref_struct", "argument_struct_array", "automatic_struct_array",
             "array_slice", "output_array_slice", "randsequence", "process_variable",
             "stream_into_string", "unpack_into_string",
-            "semaphore_variable", "sequence_declaration"}
+            "semaphore_variable", "sequence_declaration",
+            # P17 M5 (VALUE_SEMANTICS.md 3.9, 3.14 and 7.4; SIR_SPEC.md 5.8).
+            "array_method_property", "bitstream_cast_literal", "fixed_rows_display_p",
+            "fixed_rows_to_other_kind", "parameter_struct_index"}
 # Former unsupported imports that the CLI runs against its scalar C fixture.
 DPI_ACCEPTED = {"dpi_called_first", "dpi_c_name", "dpi_context", "dpi_generate", "dpi_int_function",
                 "dpi_inout_open_array", "dpi_interface", "dpi_package", "dpi_pure", "dpi_task", "dpi_two_instances",
@@ -63,6 +66,7 @@ EXPECTED = {
     "dpi_context": "context top\n", "dpi_task": "cycles 3\n",
     "dpi_package": "-7 -7\n", "dpi_two_instances": "each\neach\n", "dpi_uncalled": "ran\n",
     "dpi_unit": "unit_level\n", "dpi_void_function": "41\n",
+    "fixed_rows_display_p": "'{}\n" * 7,
 }
 
 # The procedural containers: (name, text with {s}, takes a timing control).
@@ -143,6 +147,31 @@ STATEMENTS = [
     ("array_method_property",
      "  class holder;\n    int a[3];\n  endclass\n  holder h = new;\n  int y;\n",
      "y = «»h.a.sum();", "array method on this source representation", False),
+    # What P17 M5 leaves out of whole arrays and structures.
+    ("property_ref", "  class holder;\n    int a[3];\n  endclass\n  holder h = new;\n"
+     "  function automatic void take(ref int a[3]);\n    a[0]++;\n  endfunction\n",
+     "«»take(h.a);", "reference to a class property", False),
+    ("property_nonblocking",
+     "  class holder;\n    int a[3];\n  endclass\n  holder h = new;\n  int v[3];\n",
+     "«»h.a <= v;", "class property nonblocking or delayed target", True),
+    ("fixed_rows_ref", "  int rows[][2];\n  int i;\n"
+     "  function automatic void take(ref int a[2]);\n    a[0]++;\n  endfunction\n",
+     "«»take(rows[i]);", "reference to a fixed-size array that a dynamic array holds", False),
+    ("fixed_rows_order", "  int rows[$][2];\n", "«»rows[0].sort();",
+     "array method on this source representation", False),
+    ("fixed_rows_readmem", "  logic [7:0] rows[$][2];\n", "«»$readmemh(\"x.mem\", rows[0]);",
+     "$readmemh of this memory", False),
+    ("fixed_rows_fread", "  logic [7:0] rows[$][2];\n  int fd, n;\n",
+     "n = «»$fread(rows[0], fd);", "$fread into a memory of this kind", False),
+    ("structures_returned",
+     "  typedef struct { int n; int m; } rec_t;\n  typedef rec_t list_t[$];\n  list_t a;\n"
+     "  function automatic list_t give();\n    return a;\n  endfunction\n",
+     "«»a = give();", "container of unpacked structures used as a whole here", False),
+    ("structures_nonblocking",
+     "  typedef struct { int n; int m; } rec_t;\n  rec_t a[$], b[$];\n",
+     "«»a <= b;", "container of unpacked structures used as a whole here", True),
+    ("associative_display_p", "  int m[string];\n", "$display(\"%p\", «»m);",
+     "assignment-pattern formatting of this type", False),
     ("dumpportsflush", "", "«»$dumpportsflush(\"x.vcd\");", "system task $dumpportsflush",
      False),
     ("event_var_index", "  event ev[2];\n  int i;\n", "@(«»ev[i]);",
@@ -204,6 +233,12 @@ STATEMENTS = [
 ITEMS = [
     ("container_of_events", "typedef struct { event e; int v; } s_t;\n  s_t «»q[$];",
      "dynamic container element of type 'event'"),
+    # Fixed-size arrays as elements of other arrays (SIR_SPEC.md 5.8).
+    ("fixed_rows_two_dimensions", "int «»x[$][2][2];",
+     "fixed dynamic-array row with this size or element type"),
+    ("fixed_rows_real", "real «»x[][2];",
+     "fixed dynamic-array row with this size or element type"),
+    ("fixed_rows_associative", "int «»x[string][2];", "type 'int$[0:1]'"),
     ("sequence_declaration", "logic sa, sb;\n  sequence «»sq; sa ##1 sb; endsequence",
      "sequence declaration"),
     # A built-in class has no place in the source; the report names the

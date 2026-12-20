@@ -265,28 +265,36 @@ TEST(StructContainerDefault, ConstClassPropertyWritesInTheConstructor) {
     }
 }
 
-// The shapes of a structure property that stay unsupported keep their
-// diagnostics when the structure has member defaults: an array of
-// structures, and a structure with an array member.
-TEST(StructContainerDefault, ClassPropertyShapesOutsideTheSliceStayDiagnostics) {
+// An array of structures as a property, and a structure with an array
+// member, have a field per leaf too, with the dimensions in front of the
+// leaf's own (SIR_SPEC.md 4.2). A member default gives each element.
+TEST(StructContainerDefault, ClassPropertyArraysOfStructuresHaveAnArrayPerLeaf) {
     struct Case {
         const char* text;
-        const char* message;
+        std::vector<std::size_t> dims;  // Of the leaves a and v.
     };
-    for (const auto& c : {
-             Case{"typedef struct { int a = 1; } rec_t;\nclass holder; rec_t p[2]; endclass\n",
-                  "array of structures as a class property"},
-             Case{"typedef struct { int a = 1; int v[2]; } rec_t;\n"
-                  "class holder; rec_t p; endclass\n",
-                  "class property of a structure with array members"},
-         }) {
+    for (const auto& c :
+         {Case{"typedef struct { int a = 1; int v; } rec_t;\nclass holder; rec_t p[2]; endclass\n",
+               {1, 1}},
+          Case{"typedef struct { int a = 1; int v[2]; } rec_t;\nclass holder; rec_t p; endclass\n",
+               {0, 1}},
+          Case{"typedef struct { int a = 1; int v[2]; } rec_t;\n"
+               "class holder; rec_t p[3]; endclass\n",
+               {1, 2}}}) {
         const auto compiled =
             compile(std::string(c.text) + "module top; holder o; initial o = new; endmodule\n");
-        EXPECT_FALSE(compiled.success) << c.text;
-        EXPECT_TRUE(compiled.unsupported) << c.text << compiled.diagnostics;
-        EXPECT_NE(compiled.diagnostics.find(c.message), std::string::npos)
-            << c.text << compiled.diagnostics;
-        EXPECT_TRUE(compiled.verifyErrors.empty()) << compiled.verifyErrors;
+        ASSERT_TRUE(compiled.success) << c.text << compiled.diagnostics << compiled.verifyErrors;
+        const auto& d = compiled.design();
+        const auto holder =
+            std::ranges::find(d.classes, std::string("holder"), &s::ClassDescriptor::name);
+        ASSERT_NE(holder, d.classes.end());
+        ASSERT_EQ(holder->fields.size(), 2U) << c.text;
+        EXPECT_EQ(holder->fields[0].name, "p.a");
+        EXPECT_EQ(holder->fields[1].name, "p.v");
+        for (std::size_t k = 0; k < 2; ++k)
+            EXPECT_EQ(holder->fields[k].dims.size(), c.dims[k]) << c.text << k;
+        EXPECT_TRUE(holder->fields[0].hasInitializer) << c.text;
+        EXPECT_FALSE(holder->fields[1].hasInitializer) << c.text;
     }
 }
 
