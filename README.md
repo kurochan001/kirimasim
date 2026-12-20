@@ -324,12 +324,12 @@ comparing their totals.
 <!-- counts:begin -->
 <!-- Written by tools/readme_counts.py from docs/counts.json; do not edit by hand. -->
 
-The recorded dev run has **25,030 / 25,030 tests passing**, 0 skipped and 0 failed. It contains 1,732 unit tests, 22,657 suite cases (437 generators), 437 tool tests, 31 SIR-dump tests, 28 Context tests and 145 CLI/event-count tests. People have completed 0 of the 145 human checks scheduled for P7 or later (TEST_SUITE.md, "Sampling by people").
+The recorded dev run has **25,176 / 25,176 tests passing**, 0 skipped and 0 failed. It contains 1,735 unit tests, 22,799 suite cases (438 generators), 438 tool tests, 31 SIR-dump tests, 28 Context tests and 145 CLI/event-count tests. People have completed 0 of the 145 human checks scheduled for P7 or later (TEST_SUITE.md, "Sampling by people").
 <!-- counts:end -->
 
 The dev count above comes from the [2026-12-17 local checks](docs/VALIDATION.md#p7-checks) at `8ebbc67a0c9c`. External suites have separate totals.
 
-- [sv-tests](docs/VALIDATION_COUNTS.md) on 2026-12-16 passed 261 of 344 tests on each of Linux and macOS.
+- [sv-tests](docs/VALIDATION_COUNTS.md) on 2026-12-19 passed 269 of 344 tests on each of Linux and macOS.
 - The [UVM 2020.3.2 nightly run](https://github.com/kurochan001/kirimasim-uvm-tests/blob/5a58097a7837917db97dfefd4899d87418aa3cdd/README.md) on 2026-12-17 (kirimasim `00e538d1`, suite `6be5a23`, DPI disabled) matched **2,277 of 2,826 expectations (80.6%)**, including 2,178 matching runs and 99 expected rejections. The suite attributed 314 mismatches to the library implementation and 65 to differences in interpretation. The 170 unsupported cases include 61 requiring DPI. See the [latest nightly results](https://github.com/kurochan001/kirimasim-uvm-tests/blob/results/README.md) for classifications and run settings.
 
 Release has one additional default event-limit test. Full local CI checks
