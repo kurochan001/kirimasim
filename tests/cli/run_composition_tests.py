@@ -165,8 +165,8 @@ ILLEGAL = [
 ]
 # (the places, the selections, the statements, the mechanism that is missing).
 REFUSED = [
-    (DYNAMIC, "array element.*|(part|bit) of element", ".*",
-     "7.10: containers of structures with array members"),
+    (DYNAMIC, "array element.*", "ref",
+     "13.5.2: references to elements of array members in containers of structures"),
 ]
 
 
