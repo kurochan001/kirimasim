@@ -334,6 +334,61 @@ endmodule
     assert [r['reason'] for r in code['unmeasured']] == ['constant-folded'] * 2, code
 
 
+def check_properties(exe, work, run):
+    # ASSERTION_COVERAGE_SPEC, "Code points in the coverage file": a select in
+    # a concurrent assertion, a sequence or a property has no row; the actions
+    # and the procedures around it keep theirs (16.5 to 16.14). One module for
+    # each place of the select. w is 1 and n counts the clock's four edges.
+    sequence = 'sequence s(x); (w ? x : b) ##1 1; endsequence '
+    places = {
+        'boolean': ('', 'assert property (@(posedge clk) w ? a : b)'),
+        'operand': ('', 'assert property (@(posedge clk) n <= (w ? 5 : 3))'),
+        'nested': ('', 'assert property (@(posedge clk) w ? (a ? a : b) : b)'),
+        'antecedent': ('', 'assert property (@(posedge clk) (w ? a : b) |-> a)'),
+        'consequent': ('', 'assert property (@(posedge clk) a |-> (w ? a : b))'),
+        'disable': ('', 'assert property (@(posedge clk) disable iff (w ? b : a) a)'),
+        'sampled': ('', 'assert property (@(posedge clk) $past(w ? b : a) == 0)'),
+        'sequence': (sequence, 'assert property (@(posedge clk) s(a) |-> a)'),
+        'argument': (sequence, 'assert property (@(posedge clk) s(w ? a : b) |-> a)'),
+        'property': ('property p; @(posedge clk) w ? a : b; endproperty', 'assert property (p)'),
+        'local': ('sequence s; int v; (a, v = w ? 3 : 4) ##0 (v == (w ? 3 : 4)); endsequence',
+                  'assert property (@(posedge clk) s |-> a)'),
+        'cover': ('', 'cover property (@(posedge clk) w ? a : b)'),
+        'matches': (sequence, 'cover sequence (@(posedge clk) s(w ? a : b))'),
+    }
+    lines, expected = ['module top;'], {}
+    modules = []
+    for i, (name, (declared, statement)) in enumerate(places.items()):
+        lines.append(f'  m{i} in_{name}();')
+        modules += [f'module m{i};', '  bit clk, w = 1, a = 1, b; int n, hits;', f'  {declared}',
+                    '  always #1 clk = !clk;',
+                    '  always @(posedge clk) n <= w ? n + 1 : 0;',
+                    f'  {statement} hits += w ? 1 : 2;', 'endmodule']
+        # The procedure at each edge; the action at each success. An attempt
+        # of s succeeds one edge later. The last one has no later edge.
+        successes = 3 if name in ('sequence', 'argument', 'matches') else 4
+        expected['top.in_' + name] = {'n <=': 4, 'hits +=': successes}
+    text = lines + ['  initial #8 $finish;', 'endmodule'] + modules
+    (work/'property.sv').write_text('\n'.join(text) + '\n')
+    branch = '--code-coverage=branch'
+    (work/'code.sir').write_text(run([exe, branch, '--dump-sir=1', 'property.sv'], work).stdout)
+    for state in (2, 4):
+        for args in (['--tier=vm', 'property.sv'], ['--tier=native', 'property.sv'], [SAVED]):
+            run([exe, f'--state={state}', '--cache-dir=property-cache', branch, OUT, *args], work)
+            code = json.loads((work/'code.json').read_bytes())['code']
+            assert not code['unmeasured'], code['unmeasured']
+            found = {}
+            for row in code['points']:
+                line = text[row['source'][1] - 1]
+                what = next(k for k in ('hits +=', 'n <=') if k in line)
+                # The last select of the line is the one of the action.
+                assert row['source'][2] == line.rindex('?') + 1, (line, row)
+                found.setdefault(row['instance'], {}).setdefault(what, []).append(
+                    (row['arm'], row['count']))
+            assert found == {k: {w: [('true', c), ('false', 0)] for w, c in v.items()}
+                             for k, v in expected.items()}, found
+
+
 def check_tiers(exe, work, run):
     # TEST_SUITE P12 M2. Keep the scheduling pass fixed when comparing
     # evaluations. The matrix, short circuit and sequence also run flat.
@@ -547,6 +602,7 @@ def check_code(exe, work, run):
     check_mutants(exe, work, run)
     check_merge(exe, work, run)
     check_short_circuit(exe, work, run)
+    check_properties(exe, work, run)
     check_tiers(exe, work, run)
     check_reconverging_paths(exe, work, run)
     check_probed_calls_and_loops(exe, work, run)

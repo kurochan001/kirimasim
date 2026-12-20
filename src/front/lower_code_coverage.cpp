@@ -103,11 +103,23 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
             default: break;
         }
     };
+    // A select in a sequence or a property has no row: the engine evaluates
+    // it, and no process passes there (ASSERTION_COVERAGE_SPEC.md, "Code
+    // points in the coverage file"). The actions are procedural statements.
+    std::uint32_t properties = 0;
     auto visitor = ast::makeVisitor([&](auto& self, const auto& node) {
         using T = std::remove_cvref_t<decltype(node)>;
+        if constexpr (std::is_base_of_v<ast::AssertionExpr, T> ||
+                      std::is_same_v<T, ast::AssertionInstanceExpression>) {
+            ++properties;
+            self.visitDefault(node);
+            --properties;
+            return;
+        }
         if constexpr (std::is_base_of_v<ast::Statement, T>) statement(node);
         if constexpr (std::is_same_v<T, ast::ConditionalExpression>) {
-            if (branchCoverage_ && node.opLoc.valid() && !sites.expressions.contains(&node)) {
+            if (branchCoverage_ && properties == 0 && node.opLoc.valid() &&
+                !sites.expressions.contains(&node)) {
                 // Only a run-time select turns this into a measured pair.
                 sites.expressions.emplace(&node,
                                           point(node.opLoc, "branch", "true", "constant-folded"));
