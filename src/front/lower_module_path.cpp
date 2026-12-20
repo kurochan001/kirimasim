@@ -1117,11 +1117,14 @@ void Lowerer::delayNets() {
                 if (output.target.slot == net) devices.push_back(id);
             for (const auto& [id, relay] : pathRelays_)
                 if (relay.target == net) relays.push_back(id);
-            // With no driver and no join, the net has nothing to delay.
+            // With no driver and no join, the net has nothing to delay, but
+            // a trireg holds its charge before the delay, where a force on
+            // the net does not reach it (O16).
             const bool joined = std::ranges::any_of(passiveConnections_, [&](const auto& edge) {
                 return edge.first.slot == net || edge.second.slot == net;
             });
-            if (writers.empty() && devices.empty() && relays.empty() && !joined) continue;
+            if (!trireg && writers.empty() && devices.empty() && relays.empty() && !joined)
+                continue;
             sir::Slot inside;
             inside.name = design_.slot(net).name + ".$undelayed";
             inside.type = design_.slot(net).type;

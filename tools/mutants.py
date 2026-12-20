@@ -322,7 +322,7 @@ MUTANTS = [
     ('inout join: a trireg bit does not own implicit drivers', 'src/front/lower_net_ports.cpp', 'if (owners[root] == root && ownKind(root) == sir::SlotKind::Trireg &&', 'if (false &&'),
     # P6 M5 step 5 (proposal section 8, O16): nets with a delay in a network.
     ('network delay: the network joins the private net', 'src/front/lower_module_path.cpp', 'if (end->slot == net) end->slot = undelayed;', 'static_cast<void>(end);'),
-    ('network delay: a joined net with no driver of its own is delayed', 'src/front/lower_module_path.cpp', 'relays.empty() && !joined) continue;', 'relays.empty() && !(joined && false)) continue;'),
+    ('network delay: a joined net with no driver of its own is delayed', 'src/front/lower_module_path.cpp', '!joined)', '!(joined && false))'),
     ('network delay: the kinds of joined bits move to the private net', 'src/front/lower_module_path.cpp', '                portBits_.emplace(NetBit{undelayed, std::get<1>(it->first), std::get<2>(it->first)},\n                                  it->second);\n                it = portBits_.erase(it);', '                ++it;'),
     ('network delay: a net with a delay has no implicit driver of its own (#281)', 'src/front/lower_strength.cpp', '(pull || supply) && !delayedNets.contains(net) &&', '(pull || supply) &&'),
     ('network delay: a bit with a pull of its own starts at X too (#281)', 'src/front/lower_strength.cpp', ': initialPoint(inside.kind);', ': Range{};'),
@@ -732,6 +732,8 @@ MUTANTS = [
      "{&combinational, &continuous, &always, &initial}"),
     ("virtual calls: what an override may write is written for certain", "src/front/lower.cpp",
      "callees_.add(body, target, true);", "callees_.add(body, target);"),
+    ("charge: a trireg that nothing drives has no decay", "src/front/lower_module_path.cpp",
+     "if (!trireg && writers.empty() &&", "if (writers.empty() &&"),
     ('suite table: comments and strings are not uses', 'tools/suite_table.py', 'body = source_without_strings(text)', 'body = text'),
     ('suite table: a source without a type is not a test', 'tools/suite_table.py', 'if "type" not in meta:\n            continue', 'if False:\n            continue'),
     ('suite table: the first clause of the row is the first one written', 'tools/suite_table.py', 'return clauses[0] if clauses else ""', 'return clauses[-1] if clauses else ""'),

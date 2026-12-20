@@ -273,6 +273,30 @@ def hand():
         body += '  end\n' + sampler(['f'], 250, start) + 'endmodule\n'
         yield (name, body, sample_lines('f', trireg, 250, start), [])
 
+    # O16, 28.16.2.1 (#328): a net with no driver follows the same rules as
+    # one whose drivers are off, whatever its declared delays.
+    for name, delay, delays, decay in (('undriven_force', '', None, None),
+                                       ('undriven_force_decay', '#(0, 0, 15) ', (0, 0), 15),
+                                       ('undriven_force_delayed', '#(3, 5) ', (3, 5), None),
+                                       ('undriven_force_both', '#(3, 5, 15) ', (3, 5), 15)):
+        trireg = ref.Trireg(2, ticks(decay), None if delays is None else tuple(map(ticks, delays)),
+                            (-2, 2))
+        trireg.drive(0, ref.Z)
+        body = (f"`timescale 1ns/100ps\nmodule top;\n  trireg {delay}t_f;\n  initial begin\n")
+        now = 0
+        for when, value in ((30, '1'), (50, None), (90, '0'), (110, 'z'), (130, None), (160, '0'),
+                            (170, None)):
+            body += f'    #{when - now} '
+            now = when
+            if value is None:
+                body += 'release t_f;\n'
+                trireg.release(when * TICK)
+            else:
+                body += f"force t_f = 1'b{value};\n"
+                trireg.force(when * TICK, ref.signal(value))
+        body += '  end\n' + sampler(['f'], 250, 10) + 'endmodule\n'
+        yield (name, body, sample_lines('f', trireg, 250, 10), [])
+
     # O16: a forced trireg shows its force and adds no charge, while the
     # charge of the others still passes it; a force to z stores z. Written
     # from the rule for a network of two, which the one-node reference does

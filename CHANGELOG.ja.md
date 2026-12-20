@@ -67,6 +67,7 @@
 - 並行アサーション、sequence、property の中に `?:` がある設計でも、`--code-coverage=branch` を使えます。これまでは内部エラーで止まっていました。そのような `?:` は、式カバレッジと同じく行を持ちません。アクションブロックの中のものは数えます（[#320](https://github.com/kurochan001/kirimasim/issues/320)）。
 - `always_comb`、`always_latch`、`always_ff` が仮想インタフェースを通してメンバに書き、別のプロセスがほかのインスタンスの同じメンバに書く設計が動きます（25.9、9.2.2.2）。これまでは内部エラーで止まっていました。そのようなブロックがインスタンスの名前で読むメンバは、同じメンバにハンドルを通して書いていても、ブロックを起こします（[#326](https://github.com/kurochan001/kirimasim/issues/326)）。
 - `always_comb`、`always_latch`、`always_ff` が仮想メソッドを呼び、そのメソッドの上書きだけが書く変数に別のプロセスが書く設計が動きます（8.20、9.2.2.2）。これまでは内部エラーで止まっていました（[#327](https://github.com/kurochan001/kirimasim/issues/327)）。
+- 何も駆動しない `trireg` が、`force` を解いた後に、減衰時間と遅延に従います（6.6.4、28.16.2.1）。これまでは強制した値を持ち続けていました（[#328](https://github.com/kurochan001/kirimasim/issues/328)）。
 
 ## [0.7.0] - 2026-12-19
 
