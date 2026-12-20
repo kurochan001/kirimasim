@@ -342,6 +342,155 @@ TEST(Sir, UseBeforeDefinition) {
     EXPECT_TRUE(mentions(verify(d), "not defined before use"));
 }
 
+/// An initial process with these edges between its blocks, at most two from
+/// each. Block b loads %tb and, if it branches, its condition %t(n + b).
+Design graph(const std::vector<std::vector<std::uint32_t>>& edges) {
+    Design d = counter();
+    Process& p = d.processes[0];
+    const auto n = static_cast<std::uint32_t>(edges.size());
+    p.kind = ProcessKind::Initial;
+    p.triggers.clear();
+    p.writes.clear();
+    p.numTemps = 2 * n;
+    p.blocks.assign(n, {});
+    for (std::uint32_t b = 0; b < n; ++b) {
+        auto& instrs = p.blocks[b].instrs;
+        instrs = {make(Op::Load, u4(1), b, {Operand::slot(SlotId{0})}, b + 1)};
+        if (edges[b].empty()) {
+            instrs.push_back(make(Op::Ret, voidType(), kNone, {}, b + 1));
+        } else if (edges[b].size() == 1) {
+            instrs.push_back(
+                make(Op::Br, voidType(), kNone, {Operand::block(BlockId{edges[b][0]})}, b + 1));
+        } else {
+            instrs.push_back(make(Op::Truth, u4(1), n + b, {Operand::temp(TempId{b})}, b + 1));
+            instrs.push_back(
+                make(Op::BrIf, voidType(), kNone,
+                     {Operand::temp(TempId{n + b}), Operand::block(BlockId{edges[b][0]}),
+                      Operand::block(BlockId{edges[b][1]})},
+                     b + 1));
+        }
+    }
+    return d;
+}
+
+/// Adds to block `to` a use of the temporary that block `from` loads.
+void use(Design& d, std::uint32_t from, std::uint32_t to) {
+    Process& p = d.processes[0];
+    const std::uint32_t result = p.numTemps++;
+    auto& instrs = p.blocks[to].instrs;
+    instrs.insert(instrs.begin() + 1,
+                  make(Op::Lnot, u4(1), result, {Operand::temp(TempId{from})}, 9));
+}
+
+/// The successors of the blocks of some bodies.
+std::vector<std::vector<std::vector<std::uint32_t>>> controlGraphs() {
+    return {
+        {{1, 2}, {3}, {3}, {}},                              // both ways meet
+        {{1}, {2, 3}, {1}, {}},                              // a loop
+        {{1}, {2, 4}, {3, 4}, {1}, {}},                      // a loop with two exits
+        {{1, 2}, {2, 3}, {1, 3}, {}},                        // a loop entered at two places
+        {{1}, {2, 6}, {3}, {4, 5}, {3}, {1}, {}},            // a loop in a loop
+        {{4}, {3}, {1, 3}, {}, {2, 1}},                      // not in the order of the paths
+        {{1, 5}, {2, 3}, {4}, {4, 6}, {1, 7}, {6}, {7}, {}}  // ways that meet at different depths
+    };
+}
+
+// SIR_SPEC.md 10, rule 4: the definition of a temporary comes before its uses
+// on every path. The paths themselves say which uses these are: those that no
+// path reaches without the block of the definition.
+TEST(Sir, UsesFollowTheirDefinitionOnEveryPath) {
+    const auto graphs = controlGraphs();
+    for (std::size_t g = 0; g < graphs.size(); ++g) {
+        const auto& edges = graphs[g];
+        const Design plain = graph(edges);
+        ASSERT_TRUE(verify(plain).empty()) << "graph " << g;
+        const auto n = static_cast<std::uint32_t>(edges.size());
+        for (std::uint32_t from = 0; from < n; ++from) {
+            std::vector<bool> without(n);
+            std::vector<std::uint32_t> work;
+            if (from != 0) work.push_back(0), without[0] = true;
+            while (!work.empty()) {
+                const auto b = work.back();
+                work.pop_back();
+                for (const auto next : edges[b])
+                    if (next != from && !without[next]) without[next] = true, work.push_back(next);
+            }
+            for (std::uint32_t to = 0; to < n; ++to) {
+                if (to == from) continue;
+                Design d = plain;
+                use(d, from, to);
+                EXPECT_EQ(mentions(verify(d), "not defined before use"), without[to])
+                    << "graph " << g << ", from bb" << from << " to bb" << to;
+            }
+        }
+    }
+}
+
+// The same rule: no wait is crossed from the definition to the use. Each
+// block with one way out waits in turn, and the paths say again which uses
+// are wrong.
+TEST(Sir, UsesDoNotCrossAWait) {
+    std::size_t crossing = 0, clean = 0;
+    const auto graphs = controlGraphs();
+    for (std::size_t g = 0; g < graphs.size(); ++g) {
+        const auto& edges = graphs[g];
+        const auto n = static_cast<std::uint32_t>(edges.size());
+        for (std::uint32_t wait = 0; wait < n; ++wait) {
+            if (edges[wait].size() != 1) continue;
+            Design plain = graph(edges);
+            plain.processes[0].blocks[wait].instrs.back() =
+                make(Op::WaitDelay, voidType(), kNone,
+                     {Operand::constant(ConstId{1}), Operand::block(BlockId{edges[wait][0]})}, 7);
+            ASSERT_TRUE(verify(plain).empty()) << "graph " << g << ", wait in bb" << wait;
+            for (std::uint32_t from = 0; from < n; ++from) {
+                // A block and whether the wait was crossed on the way to it.
+                std::vector<bool> seen(std::size_t{2} * n);
+                std::vector<std::uint32_t> work;
+                const auto leave = [&](std::uint32_t b, bool waited) {
+                    for (const auto next : edges[b]) {
+                        const auto state = 2 * next + (waited || b == wait ? 1U : 0U);
+                        if (next != from && !seen[state]) seen[state] = true, work.push_back(state);
+                    }
+                };
+                leave(from, false);
+                while (!work.empty()) {
+                    const auto state = work.back();
+                    work.pop_back();
+                    leave(state / 2, state % 2 == 1);
+                }
+                for (std::uint32_t to = 0; to < n; ++to) {
+                    if (to == from) continue;
+                    Design d = plain;
+                    use(d, from, to);
+                    const auto errors = verify(d);
+                    if (mentions(errors, "not defined before use")) continue;
+                    const bool wrong = seen[2 * to + 1];
+                    EXPECT_EQ(mentions(errors, "is used after a wait"), wrong)
+                        << "graph " << g << ", wait in bb" << wait << ", from bb" << from
+                        << " to bb" << to;
+                    ++(wrong ? crossing : clean);
+                }
+            }
+        }
+    }
+    EXPECT_GT(crossing, 0U);
+    EXPECT_GT(clean, 0U);
+}
+
+// The time for the rule grows with the size of the body, not with its square:
+// a table of all pairs of these blocks alone would take about a gigabyte.
+TEST(Sir, ABodyOfManyBlocksVerifies) {
+    constexpr std::uint32_t kIfs = 30000;
+    std::vector<std::vector<std::uint32_t>> edges;
+    for (std::uint32_t k = 0; k < kIfs; ++k) {
+        edges.push_back({3 * k + 1, 3 * k + 2});
+        edges.push_back({3 * k + 3});
+        edges.push_back({3 * k + 3});
+    }
+    edges.emplace_back();
+    EXPECT_TRUE(verify(graph(edges)).empty());
+}
+
 TEST(Sir, TempDefinedTwice) {
     Design d = counter();
     d.processes[0].blocks[2].instrs[1].result = TempId{3};

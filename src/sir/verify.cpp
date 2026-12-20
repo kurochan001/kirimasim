@@ -290,6 +290,112 @@ struct DpiSignature {
     bool operator==(const DpiSignature&) const = default;
 };
 
+/// Which blocks of a body are on every path from its entry, block 0, to a
+/// block. The immediate dominators come from the passes over a reverse
+/// postorder of Cooper, Harvey and Kennedy ("A Simple, Fast Dominance
+/// Algorithm"); the places of a block in a walk of their tree answer each
+/// question at once.
+class Dominators {
+public:
+    using Block = std::uint32_t;
+
+    /// `waits` has the blocks whose edges to their successors are waits.
+    Dominators(const std::vector<std::vector<Block>>& successors, const std::vector<bool>& waits)
+        : order_(successors.size(), kOutside), first_(successors.size()), last_(successors.size()),
+          waited_(successors.size()) {
+        const auto blocks = reversePostorder(successors);
+        std::vector<std::vector<std::uint32_t>> before(blocks.size());
+        for (std::uint32_t k = 0; k < blocks.size(); ++k)
+            for (const Block s : successors[blocks[k]])
+                before[order_[s]].push_back(k);
+        // From here on a block is its number in the order.
+        std::vector<std::uint32_t> parent(blocks.size(), kOutside);
+        parent[0] = 0;
+        for (bool changed = true; changed;) {
+            changed = false;
+            for (std::uint32_t k = 1; k < blocks.size(); ++k) {
+                auto found = kOutside;
+                for (auto other : before[k]) {
+                    if (parent[other] == kOutside) continue;
+                    while (found != kOutside && found != other) {
+                        if (found > other)
+                            found = parent[found];
+                        else
+                            other = parent[other];
+                    }
+                    found = other;
+                }
+                if (parent[k] != found) parent[k] = found, changed = true;
+            }
+        }
+        // A parent has a smaller number than its children: sizes of the
+        // subtrees from the end, then the places from the start.
+        std::vector<std::uint32_t> size(blocks.size(), 1), next(blocks.size());
+        for (auto k = static_cast<std::uint32_t>(blocks.size()) - 1; k > 0; --k)
+            size[parent[k]] += size[k];
+        for (std::uint32_t k = 0; k < blocks.size(); ++k) {
+            const auto place = k == 0 ? 0 : next[parent[k]];
+            if (k != 0) next[parent[k]] += size[k];
+            next[k] = place + 1;
+            first_[blocks[k]] = place;
+            last_[blocks[k]] = place + size[k];
+        }
+        // Of the dominators of a block, the ones with a wait on the way are
+        // all those from some depth up: a way from a dominator to the block
+        // is the end of a way from each dominator above it. So the number of
+        // the deepest one, plus one, says it for all. Over an edge, the
+        // dominators of the source at or above the parent of the target stay.
+        for (bool changed = true; changed;) {
+            changed = false;
+            for (std::uint32_t k = 1; k < blocks.size(); ++k) {
+                auto& deepest = waited_[blocks[k]];
+                for (const auto other : before[k]) {
+                    const auto here = waits[blocks[other]] ? other + 1 : waited_[blocks[other]];
+                    const auto found = std::min(here, parent[k] + 1);
+                    if (found > deepest) deepest = found, changed = true;
+                }
+            }
+        }
+    }
+
+    /// Whether every path from the entry to `to` goes through `block`; false
+    /// when there is no path to one of them.
+    bool operator()(Block block, Block to) const {
+        return order_[block] != kOutside && order_[to] != kOutside && first_[block] <= first_[to] &&
+               first_[to] < last_[block];
+    }
+
+    /// Whether a path from the end of `block`, which dominates `to`, reaches
+    /// `to` over a wait without going through `block` again.
+    bool crossesWait(Block block, Block to) const { return order_[block] < waited_[to]; }
+
+private:
+    static constexpr std::uint32_t kOutside = UINT32_MAX;
+
+    std::vector<Block> reversePostorder(const std::vector<std::vector<Block>>& successors) {
+        std::vector<Block> blocks;
+        std::vector<std::pair<Block, std::size_t>> open{{0, 0}};
+        std::vector<bool> seen(successors.size());
+        seen[0] = true;
+        while (!open.empty()) {
+            const Block block = open.back().first;
+            if (open.back().second == successors[block].size()) {
+                blocks.push_back(block);
+                open.pop_back();
+                continue;
+            }
+            const Block next = successors[block][open.back().second++];
+            if (!seen[next]) seen[next] = true, open.emplace_back(next, 0);
+        }
+        std::ranges::reverse(blocks);
+        for (std::uint32_t k = 0; k < blocks.size(); ++k)
+            order_[blocks[k]] = k;
+        return blocks;
+    }
+
+    std::vector<std::uint32_t> order_, first_, last_, waited_;
+};
+
 class Verifier {
 public:
     explicit Verifier(const Design& d) : d_(d) {}
@@ -1673,31 +1779,7 @@ private:
         for (std::size_t b = 0; b < nb; ++b)
             if (!reach[b]) error(bw(b), "block is unreachable");
 
-        // Dominators (iterative; bodies are small).
-        std::vector<std::vector<Block>> pred(nb);
-        for (std::size_t b = 0; b < nb; ++b)
-            for (const Block s : succ[b])
-                pred[s].push_back(static_cast<Block>(b));
-        std::vector<std::vector<bool>> dom(nb, std::vector<bool>(nb, true));
-        dom[0].assign(nb, false);
-        dom[0][0] = true;
-        for (bool changed = true; changed;) {
-            changed = false;
-            for (std::size_t b = 1; b < nb; ++b) {
-                if (!reach[b]) continue;
-                std::vector<bool> nd(nb, true);
-                bool any = false;
-                for (const Block q : pred[b]) {
-                    if (!reach[q]) continue;
-                    any = true;
-                    for (std::size_t i = 0; i < nb; ++i)
-                        nd[i] = nd[i] && dom[q][i];
-                }
-                if (!any) nd.assign(nb, false);
-                nd[b] = true;
-                if (nd != dom[b]) dom[b] = std::move(nd), changed = true;
-            }
-        }
+        const Dominators dominates(succ, waitEdge);
 
         // Rule 4 (SSA): one definition per temp (a block parameter or an
         // instruction result), before every use. defIndex -1 is a parameter.
@@ -1813,30 +1895,6 @@ private:
                 }
             }
 
-        // crossed[d][u]: some path from the end of block d reaches block u
-        // after crossing a wait, without passing through d again. A temp
-        // defined in d may not be used in such a u (SIR_SPEC.md 5.1).
-        std::vector<std::vector<bool>> crossed(nb);
-        const auto crossesWait = [&](std::size_t d, std::size_t u) {
-            if (crossed[d].empty()) {
-                crossed[d].assign(nb, false);
-                std::vector<std::vector<bool>> seen(2, std::vector<bool>(nb, false));
-                std::vector<std::pair<Block, bool>> todo;
-                for (const Block s : succ[d])
-                    todo.emplace_back(s, waitEdge[d]);
-                while (!todo.empty()) {
-                    const auto [b, waited] = todo.back();
-                    todo.pop_back();
-                    if (b == d || seen[waited ? 1 : 0][b]) continue;
-                    seen[waited ? 1 : 0][b] = true;
-                    if (waited) crossed[d][b] = true;
-                    for (const Block s : succ[b])
-                        todo.emplace_back(s, waited || waitEdge[b]);
-                }
-            }
-            return crossed[d][u];
-        };
-
         for (std::size_t b = 0; b < nb; ++b) {
             const auto& instrs = blocks[b].instrs;
             for (std::size_t k = 0; k < instrs.size(); ++k) {
@@ -1848,12 +1906,14 @@ private:
                         error(bw(b), "use of undefined " + t, in.loc);
                         continue;
                     }
-                    const auto db = static_cast<std::size_t>(defBlock[o.id]);
+                    const auto from = static_cast<Block>(defBlock[o.id]);
+                    const auto to = static_cast<Block>(b);
                     const bool ok =
-                        db == b ? defIndex[o.id] < static_cast<long>(k) : (reach[b] && dom[b][db]);
+                        from == to ? defIndex[o.id] < static_cast<long>(k) : dominates(from, to);
                     if (!ok) {
                         error(bw(b), t + " is not defined before use", in.loc);
-                    } else if (db != b && crossesWait(db, b)) {
+                    } else if (from != to && dominates.crossesWait(from, to)) {
+                        // SIR_SPEC.md 5.1
                         error(bw(b), t + " is used after a wait", in.loc);
                     }
                 }
