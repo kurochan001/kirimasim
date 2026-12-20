@@ -174,7 +174,8 @@ Object-dependent trigger evaluators and implicit sensitivity remain bounded.
 
 The following parts of the [class runtime contract](notes/class-runtime-proposal.md) apply to instance properties.
 
-- A [`ref` or `const ref` argument of a function or task](notes/targets-proposal.md) can name a non-const integral, `real`, `shortreal`, `string` or container property, including fixed-array elements and structure members. Delayed and nonblocking assignments to instance properties remain unsupported.
+- A [`ref` or `const ref` argument of a function or task](notes/targets-proposal.md) can name a non-const integral, `real`, `shortreal`, `string` or container property, including fixed-array elements and structure members.
+- Nonblocking assignments can update an integral, `real` or `shortreal` instance property, including fixed-array elements, structure members and packed selections. With a delay or event control, the update [keeps the original object and indices](../tests/cli/run_sir_file_tests.py) and changes only the selected bits at delivery (8.29, 10.4.2). Other property types remain unsupported as nonblocking targets.
 - Blocking writes can select bits, parts and packed members. For a fixed array of containers, `obj.pool[port].push_back(pkt)` changes only the selected queue. Bounded queues, dynamic arrays and associative arrays also support their corresponding methods on selected elements.
 - Objects support scalar `event` fields. Arrays of events remain unsupported. A procedural `wait (obj.ready)` can resume when the field changes. [Ordinary observers](notes/class-independent-observers.md) include signal and event waits, monitors and eligible event-controlled NBAs. Static trigger, guard and watch evaluators, `@*` and continuous assignments must remain independent of object state. References in observer evaluation and event-controlled NBA payloads remain restricted.
 - Designs with objects can use `force` and `release` on nets and variables and procedural `assign` and `deassign` on variables. The override must be independent of objects, including functions called directly or indirectly by its right-hand side. Nonstandard `--init-values` overrides remain unsupported with objects.
@@ -542,10 +543,9 @@ errors. Existing source bodies and expectations are unchanged.
   of `byte` prints as text with `%s`, and `$swrite`, `$sformat` and `$sscanf` can
   write to it. The [matrix of 570 cases](../tools/gen_whole_value_matrix.py)
   covers the types, places and operations.
-- Still refused: a class property as the target of a
-  nonblocking assignment; a row of a queue or dynamic array as a `ref` argument,
-  and the ordering methods, `$readmem` and `$fread` on one; and functions that
-  return a container of structures.
+- A row of a queue or dynamic array still cannot be a `ref` argument or the
+  target of the ordering methods, `$readmem` or `$fread`. Functions returning
+  a container of structures remain unsupported.
 - Reading `q[low:high]` slices evaluates the queue once and snapshots its
   value before the bounds. Bounds are evaluated once left to right; `$`
   uses the captured source length. Negative lows and excess highs are

@@ -16,7 +16,7 @@ Items tracked from `1e2a3d396` on 2026-12-21. Each completed item links to its e
 
 - [x] **Extend random testing.** [Check classes, dynamic containers and strings against a Python model](#object-program-results).
 - [x] **Catch design mistakes early.** [Map all five signals to tests and review questions](#review-examples).
-- [ ] **Finish [step T](targets-proposal.md), part 2.** Of the 9,750 [combinations](../../tests/cli/run_composition_tests.py), 234 await nonblocking assignments to class instance properties and 518 await containers of structures with fixed-size array members. Check these 752 combinations on the four-state VM, the two-state VM and with native execution. Remove the cases from `REFUSED` as they gain support.
+- [ ] **Finish [step T](targets-proposal.md), part 2.** Nonblocking updates to numeric instance properties now pass all 234 [combinations](../../tests/cli/run_composition_tests.py) on the four-state VM, the two-state VM and with native execution. Of the 9,750 cases, 7,425 give the expected value and 1,807 give the expected error. The 518 cases still in `REFUSED` cover containers of structures with fixed-size array members. Of these, 14 need element references that survive a wait.
 - [ ] **Resolve the interpretation of `$cast` to an enum.** [Value semantics](../spec/VALUE_SEMANTICS.md) 7.4 and the external suite disagree on 72 cases where the input matches an enum item containing X or Z. Record the decision and its grounds under IEEE 1800-2023 clauses 6.24.2 and 6.19.4 in [kirimasim-tests #163](https://github.com/kurochan001/kirimasim-tests/issues/163). Recheck those cases and the 72 controls with only known bits.
 
 ## Object program results
