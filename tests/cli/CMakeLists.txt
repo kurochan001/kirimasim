@@ -24,6 +24,24 @@ add_test(NAME cli/clocking_matrix_tiers
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/clocking_matrix_tiers PROPERTIES LABELS Cli TIMEOUT 1200)
 
+# Every place of a variable x every selection x every statement.
+add_test(NAME cli/composition
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_composition_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/composition PROPERTIES LABELS Cli TIMEOUT 900)
+foreach(flag state=2 tier=native)
+    string(REPLACE "=" "_" name ${flag})
+    add_test(NAME cli/composition_${name}
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_composition_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim> -- --${flag})
+    set_tests_properties(cli/composition_${name} PROPERTIES LABELS Cli TIMEOUT 900)
+endforeach()
+
+add_test(NAME cli/composition_judge
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_composition_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/composition_judge PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/coverage_exclusions
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_exclusion_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)
