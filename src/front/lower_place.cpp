@@ -416,7 +416,11 @@ Val Lowerer::selectedBits(const Place& p, Val all, slang::SourceLocation sl) {
         all = emit(Op::Partsel, integral(sir::isFourState(all.type), false, p.windowWidth),
                    {all.op, constant(sir::u2(32), p.windowLsb).op}, sl);
     const Val pos = p.pos ? *p.pos : constant(sir::s2(64), static_cast<std::uint64_t>(p.lsb));
-    return emit(p.width == 1 ? Op::Bitsel : Op::IdxPartsel, p.type, {all.op, pos.op}, sl);
+    // The bits are unsigned (11.8.1). An element of a row (SIR_SPEC.md 4.3)
+    // has the sign of its type.
+    const Type bits = integral(sir::isFourState(p.type), false, p.width);
+    return coerce(emit(p.width == 1 ? Op::Bitsel : Op::IdxPartsel, bits, {all.op, pos.op}, sl),
+                  p.type, sl);
 }
 
 Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {

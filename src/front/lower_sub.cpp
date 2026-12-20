@@ -488,6 +488,8 @@ Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLoc
         if (isDynamicContainer(*element->value().type) ||
             element->value().type->isAssociativeArray())
             return containerReference(actual, isConst, sl);
+        if (isRow(element->value()))
+            unsupported(sl, "reference to an element of a fixed-size array that a container holds");
     }
     // A whole container held by a class property is not a receiver: its
     // reference could outlive the statement, so it stays unsupported there.

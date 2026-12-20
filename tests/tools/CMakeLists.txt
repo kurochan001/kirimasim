@@ -1310,6 +1310,9 @@ set_tests_properties(tools/gen_whole_value_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_fixed_row_array_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_fixed_row_array_matrix.py --check)
 set_tests_properties(tools/gen_fixed_row_array_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_fixed_row_element_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_fixed_row_element_matrix.py --check)
+set_tests_properties(tools/gen_fixed_row_element_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_method_array_argument_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_method_array_argument_matrix.py --check)
 set_tests_properties(tools/gen_method_array_argument_matrix PROPERTIES LABELS Tools)

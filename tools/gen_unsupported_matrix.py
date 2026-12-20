@@ -157,6 +157,10 @@ STATEMENTS = [
     ("fixed_rows_ref", "  int rows[][2];\n  int i;\n"
      "  function automatic void take(ref int a[2]);\n    a[0]++;\n  endfunction\n",
      "«»take(rows[i]);", "reference to a fixed-size array that a dynamic array holds", False),
+    ("fixed_rows_element_ref", "  int rows[$][2];\n  int i;\n"
+     "  function automatic void take(ref int a);\n    a++;\n  endfunction\n",
+     "«»take(rows[i][1]);", "reference to an element of a fixed-size array that a container holds",
+     False),
     ("fixed_rows_order", "  int rows[$][2];\n", "«»rows[0].sort();",
      "array method on this source representation", False),
     ("fixed_rows_readmem", "  logic [7:0] rows[$][2];\n", "«»$readmemh(\"x.mem\", rows[0]);",

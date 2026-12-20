@@ -4510,6 +4510,13 @@ MUTANTS = [
      "        }\n"
      "    } else\n"
      "        keyParts.push_back(typeOf(key, sl));\n"),
+    # Elements of a fixed-size array in a container (tools/gen_fixed_row_element_matrix.py).
+    ("front: an operator reads a signed element of a row as unsigned", "src/front/lower_place.cpp",
+     "    return coerce(emit(p.width == 1 ? Op::Bitsel : Op::IdxPartsel, bits, {all.op, pos.op}, sl),\n"
+     "                  p.type, sl);",
+     "    return emit(p.width == 1 ? Op::Bitsel : Op::IdxPartsel, bits, {all.op, pos.op}, sl);"),
+    ("front: an element of a row is a ref argument", "src/front/lower_sub.cpp",
+     "if (isRow(element->value()))", "if (false && isRow(element->value()))"),
     # $cast into class properties (tools/gen_cast_property_matrix.py).
     ("front: a cast into a class property takes a reference to it", "src/front/lower_class.cpp",
      "    if (target.place.home != Place::Home::Object && !entry)\n",
