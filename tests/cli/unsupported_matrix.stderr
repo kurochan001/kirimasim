@@ -274,14 +274,6 @@ unsupported_matrix/property_nonblocking.sv:16:5: error: unsupported: class prope
 unsupported_matrix/property_nonblocking.sv:20:5: error: unsupported: class property nonblocking or delayed target (not implemented yet)
 unsupported_matrix/property_nonblocking.sv:25:7: error: unsupported: class property nonblocking or delayed target (not implemented yet)
 unsupported_matrix/property_nonblocking.sv:30:7: error: unsupported: class property nonblocking or delayed target (not implemented yet)
-unsupported_matrix/property_ref.sv:12:5: error: unsupported: reference to a class property (not implemented yet)
-unsupported_matrix/property_ref.sv:15:5: error: unsupported: reference to a class property (not implemented yet)
-unsupported_matrix/property_ref.sv:18:5: error: unsupported: reference to a class property (not implemented yet)
-unsupported_matrix/property_ref.sv:21:5: error: unsupported: reference to a class property (not implemented yet)
-unsupported_matrix/property_ref.sv:25:5: error: unsupported: reference to a class property (not implemented yet)
-unsupported_matrix/property_ref.sv:29:5: error: unsupported: reference to a class property (not implemented yet)
-unsupported_matrix/property_ref.sv:34:7: error: unsupported: reference to a class property (not implemented yet)
-unsupported_matrix/property_ref.sv:39:7: error: unsupported: reference to a class property (not implemented yet)
 unsupported_matrix/sformat_const_too_many.sv:11:23: error: too many arguments for the format
 unsupported_matrix/sformat_const_too_many.sv:14:23: error: too many arguments for the format
 unsupported_matrix/sformat_const_too_many.sv:17:23: error: too many arguments for the format

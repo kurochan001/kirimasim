@@ -411,10 +411,8 @@ TEST(ClassSir, TypedAllocationViewsCopyCastsPropertiesAndContainerValuesCompose)
     }
 }
 
-// SIR_SPEC.md 5.8, object.ref: the cell of a container field, used as the
-// receiver of container instructions or by load.ref, or of a scalar field
-// (as the ref actual of a function, approved 2026-12-02); not of a class
-// handle or of an array of scalars.
+// SIR_SPEC.md 5.8. A reference names a mutable scalar or container field,
+// including an element of a fixed array. A class handle is not eligible.
 TEST(ClassSir, ObjectRefNamesAContainerFieldOnlyAsAReceiver) {
     const auto withQueue = [](Fixture& f) {
         TypeEntry queue;
@@ -440,16 +438,22 @@ TEST(ClassSir, ObjectRefNamesAContainerFieldOnlyAsAReceiver) {
         const auto ref = f.emit(Op::ObjectRef, refType(TypeId{0}),
                                 {Operand::classField({ClassId{1}, 3}), object});
         f.emit(Op::ContainerSize, u2(64), {ref});
-        EXPECT_NE(errors(f.d).find("the result of object.ref is only a container receiver"),
-                  std::string::npos);
+        EXPECT_NE(errors(f.d).find("needs a container value"), std::string::npos);
     }
-    for (const std::uint32_t field : {1U, 2U}) {
+    {
         Fixture f;
         const auto object = withQueue(f);
-        f.emit(Op::ObjectRef, refType(TypeId{0}),
-               {Operand::classField({ClassId{1}, field}), object});
-        EXPECT_NE(errors(f.d).find("object.ref needs a variable container"), std::string::npos)
-            << field;
+        f.emit(Op::ObjectRef, refType(TypeId{0}), {Operand::classField({ClassId{1}, 1}), object});
+        EXPECT_NE(errors(f.d).find("object.ref needs a variable container"), std::string::npos);
+    }
+    {
+        Fixture f;
+        const auto object = withQueue(f);
+        const auto ref =
+            f.emit(Op::ObjectRef, refType(TypeId{kNone}),
+                   {Operand::classField({ClassId{1}, 2}), object, f.constant(s4(32), 1)});
+        f.emit(Op::LoadRef, f.scalar, {ref});
+        EXPECT_EQ(errors(f.d), "");
     }
     // The receiver takes exactly one integral index per fixed dimension.
     for (const unsigned count : {0U, 1U, 2U, 3U}) {

@@ -115,14 +115,14 @@ def task_test(source):
     words = VALUES[source][0]
     name = f"{PREFIX}task_{source}"
     lines = header(name, f"$cast as a task from {words} to a class handle is a run-time error",
-                   [":expected_exit: 2", r":expected_stderr_regex: error: class \$cast failed"])
+                   [":expected_exit: 0", r":expected_stderr_regex: error: class \$cast failed"])
     lines += declarations([source]) + [
         "  base to[1];",
         '  final $display("kept %0d, calls %0d, order %0d", to[0] == plain, calls, order);',
         "  initial begin", "    to[0] = plain;", '    $display("before");',
         f"    $cast(to[at(1)], from_{source}[at(2)]);", '    $display("not reached");', "  end",
         "endmodule"]
-    return name, lines, ["before", "kept 1, calls 2, order 12"]
+    return name, lines, ["before", "not reached", "kept 1, calls 2, order 12"]
 
 
 def files():

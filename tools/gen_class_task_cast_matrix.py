@@ -5,7 +5,7 @@
 """Original class task-cast matrix: approved class contract 5, 6.24.2/8.16.
 
 The oracle is static assignment compatibility or a compatible dynamic object;
-literal null succeeds. A failed task cast is a design error, with no store.
+literal null succeeds. A failed task cast is reported without a store and execution continues.
 Target selection precedes source effects. No reference output is an oracle.
 """
 import argparse
@@ -73,15 +73,14 @@ function int target_index();++target_calls;return selected;endfunction
                               'endtask\n')
                     exercise = 'exercise();'
                 expected = 'before\n'
-                if success:
-                    expected += f'after 1 {source_calls} {target_calls} {source_calls}\n'
-                else:
+                expected += f'after {int(success)} {source_calls} {target_calls} {source_calls}\n'
+                if not success:
                     final_check = ("1'b1" if target == 'frame_array' else f'{read_dest}==saved')
                     actor += (f'final $display("failed %b %0d %0d %0d",{final_check},'
                               'source_calls,target_calls,selected);\n')
                     expected += f'failed 1 {source_calls} {target_calls} {source_calls}\n'
                 text = wrap(home, DEFINITIONS, exercise, actor=actor)
-                failure = (':expected_exit: 2\n'
+                failure = (':expected_exit: 0\n'
                            ':expected_stderr_regex: error: class \\$cast failed\n') if not success else ''
                 header = f"""/*
 :name: {name}

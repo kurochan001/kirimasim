@@ -432,7 +432,7 @@ module top;
  initial begin
   saved=new;dest[0]=saved;source=new;
   $cast(dest[index_value()],source_value());
-  $display("unreachable");
+  $display("continued");
  end
  final $display("%b %b %0d %0d",dest[0]==saved,dest[1]==null,calls,selected);
 endmodule
@@ -442,12 +442,12 @@ endmodule
     ASSERT_NE(output.file, nullptr);
     k::Context ctx({output.file, output.file});
     const auto result = kirimasim::test::runVerified(compiled.design(), ctx);
-    EXPECT_EQ(result.reason, k::EndReason::Error);
+    EXPECT_EQ(result.reason, k::EndReason::Quiescent);
     const auto text = output.text();
     EXPECT_NE(text.find("class $cast failed"), std::string::npos);
     EXPECT_NE(text.find("design.sv:11: error:"), std::string::npos);
     EXPECT_NE(text.find("1 1 2 1\n"), std::string::npos);
-    EXPECT_EQ(text.find("unreachable"), std::string::npos);
+    EXPECT_NE(text.find("continued"), std::string::npos);
 }
 
 TEST(ClassFront, StaticOnlyCallsDoNotCreateObjectDescriptorsForUnusedFields) {
