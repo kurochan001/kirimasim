@@ -244,6 +244,18 @@ ITEMS = [
     # A built-in class has no place in the source; the report names the
     # variable.
     ("process_variable", "process «»pv;", "type 'std::process'"),
+    ("hidden_virtual_signature",
+     "class base;\n    virtual function int say(int n); return n; endfunction\n  endclass\n"
+     "  class hidden extends base; int say; endclass\n"
+     "  class again extends hidden;\n    function int «»say(string s); return 1; endfunction\n  endclass\n  again o = new;",
+     "virtual method that differs from the virtual method 'say' of a class above it, which "
+     "another member hides"),
+    ("hidden_virtual_static",
+     "class base;\n    virtual function int say(int n); return n; endfunction\n  endclass\n"
+     "  class hidden extends base; int say; endclass\n"
+     "  class again extends hidden;\n    static function int «»say(int n); return 1; endfunction\n  endclass\n  again o = new;",
+     "virtual method that differs from the virtual method 'say' of a class above it, which "
+     "another member hides"),
     ("mailbox_variable", "mailbox «»mb;", "type 'std::mailbox#(untyped)'"),
     ("semaphore_variable", "semaphore «»sm;", "type 'std::semaphore'"),
     ("net_delay", "wire #5 «»nd;\n  assign «»nd = 1'b1;", "net with a delay"),

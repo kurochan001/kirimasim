@@ -1,6 +1,9 @@
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+add_test(NAME tools/gen_hidden_virtual_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_hidden_virtual_matrix.py --check)
+set_tests_properties(tools/gen_hidden_virtual_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_matching_specialization_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_matching_specialization_matrix.py --check)
 set_tests_properties(tools/gen_matching_specialization_matrix PROPERTIES LABELS Tools)

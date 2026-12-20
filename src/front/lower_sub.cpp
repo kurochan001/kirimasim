@@ -26,6 +26,7 @@
 #include "slang/ast/types/Type.h"
 #include "slang/syntax/AllSyntax.h"
 #include "slang/util/ScopeGuard.h"
+#include "virtual_methods.h"
 
 namespace kirimasim::front {
 
@@ -92,7 +93,8 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
     const bool aggregateRet = isAggregate(ret);
     s.returnType = constructor || ret.isVoid() || aggregateRet ? sir::voidType() : typeOf(ret, sl);
     // A task that may wait is called with call.task (SIR_SPEC.md 7.2, 8).
-    s.mayWait = s.kind == sir::SubroutineKind::Task && (sym.isVirtual() || mayWait(sym.getBody()));
+    s.mayWait =
+        s.kind == sir::SubroutineKind::Task && (isVirtualMethod(sym) || mayWait(sym.getBody()));
     const auto id = static_cast<sir::SubroutineId>(design_.subroutines.size());
     design_.subroutines.push_back(std::move(s));
     subs_.emplace(key, id);  // before the body, so that recursion finds it
@@ -1072,7 +1074,7 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
         qualified =
             qualified || name->getFirstToken().kind == slang::parsing::TokenKind::SuperKeyword;
     }
-    bool dynamic = method && sym.isVirtual() && !qualified;
+    bool dynamic = method && isVirtualMethod(sym) && !qualified;
     const auto slot = dynamic ? virtualSlotOf(sym) : sir::VirtualSlotId{sir::kNone};
     if (dynamic)
         virtualCalls_.push_back({b_.isSub ? sir::Owner::of(b_.sub) : sir::Owner::of(b_.proc), slot,

@@ -59,6 +59,7 @@
 #include "slang/parsing/LexerFacts.h"
 #include "slang/syntax/AllSyntax.h"
 #include "slang/syntax/SyntaxTree.h"
+#include "virtual_methods.h"
 
 namespace kirimasim::front {
 
@@ -409,7 +410,7 @@ bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen, b
             // methods) can suspend even though slang supplies no SV body.
             if (sub.flags.has(ast::MethodFlags::DPIContext))
                 return checkDpi && hasWaitingDpiExport(sub.getParentScope()->getCompilation());
-            if (sub.isVirtual() || sub.flags.has(ast::MethodFlags::BuiltIn)) return true;
+            if (isVirtualMethod(sub) || sub.flags.has(ast::MethodFlags::BuiltIn)) return true;
             if (std::find(seen.begin(), seen.end(), &sub) != seen.end()) return false;
             seen.push_back(&sub);
             return mayWaitIn(sub.getBody(), seen, checkDpi);

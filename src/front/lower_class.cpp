@@ -13,6 +13,7 @@
 #include "slang/ast/expressions/MiscExpressions.h"
 #include "slang/ast/expressions/SelectExpressions.h"
 #include "slang/ast/symbols/SubroutineSymbols.h"
+#include "virtual_methods.h"
 
 namespace kirimasim::front {
 namespace {
@@ -31,11 +32,21 @@ const ast::ClassType* declaringClass(const ast::Symbol& symbol) {
                ? &parent->asSymbol().as<ast::ClassType>()
                : nullptr;
 }
-const ast::SubroutineSymbol* methodSymbol(const ast::Symbol& symbol) {
-    if (symbol.kind == ast::SymbolKind::Subroutine) return &symbol.as<ast::SubroutineSymbol>();
-    if (symbol.kind == ast::SymbolKind::MethodPrototype)
-        return symbol.as<ast::MethodPrototypeSymbol>().getSubroutine();
-    return nullptr;
+/// Whether a method can override another one: it is not static (8.10) and has
+/// the result and the arguments of the other (8.20). slang checks this, except
+/// behind a member that hides the method (overriddenMethod).
+bool canOverride(const ast::SubroutineSymbol& method, const ast::SubroutineSymbol& overridden) {
+    const auto& result = method.getReturnType();
+    const auto& wanted = overridden.getReturnType();
+    if (method.flags.has(ast::MethodFlags::Static) ||
+        method.subroutineKind != overridden.subroutineKind ||
+        !(result.isMatching(wanted) || (wanted.isClass() && wanted.isAssignmentCompatible(result))))
+        return false;
+    return std::ranges::equal(method.getArguments(), overridden.getArguments(),
+                              [](const auto* a, const auto* b) {
+                                  return a->name == b->name && a->direction == b->direction &&
+                                         a->getType().isMatching(b->getType());
+                              });
 }
 }  // namespace
 
@@ -269,10 +280,15 @@ void Lowerer::discoverClasses(const ast::RootSymbol& root) {
             for (const auto& member : type->members()) {
                 if (const auto* method = methodSymbol(member)) {
                     if (method->flags.has(ast::MethodFlags::BuiltIn)) continue;
-                    if (method->isVirtual() || method->flags.has(ast::MethodFlags::Constructor))
+                    if (isVirtualMethod(*method) ||
+                        method->flags.has(ast::MethodFlags::Constructor))
                         requested.insert(method);
                     if (requested.contains(method)) method->visit(visitor);
-                    if (method->isVirtual()) virtualSlotOf(*method);
+                    try {
+                        if (isVirtualMethod(*method)) virtualSlotOf(*method);
+                    } catch (const Unsupported&) {
+                        continue;  // Reported at the method; discovery goes on.
+                    }
                 } else if (member.kind == ast::SymbolKind::ClassProperty) {
                     if (const auto* init = member.as<ast::ClassPropertySymbol>().getInitializer())
                         init->visit(visitor);
@@ -286,8 +302,13 @@ void Lowerer::discoverClasses(const ast::RootSymbol& root) {
 
 sir::VirtualSlotId Lowerer::virtualSlotOf(const ast::SubroutineSymbol& method) {
     const auto* root = &method;
-    while (root->getOverride())
-        root = root->getOverride();
+    while (const auto* above = overriddenMethod(*root)) {
+        if (root->getOverride() == nullptr && !canOverride(*root, *above))
+            unsupported(root->location, "virtual method that differs from the virtual method '" +
+                                            std::string(above->name) +
+                                            "' of a class above it, which another member hides");
+        root = above;
+    }
     if (auto it = virtualSlots_.find(root); it != virtualSlots_.end()) return it->second;
     const auto* owner = declaringClass(*root);
     if (!owner) unsupported(method.location, "virtual method outside a class");
@@ -447,10 +468,21 @@ void Lowerer::fillVirtualTable(std::size_t c, std::size_t from, std::size_t to) 
         }
         const auto* declaring = declaringClass(*declaration);
         if (!declaring || !declaring->isAssignmentCompatible(*classTypes_[c])) continue;
-        const auto* symbol = classTypes_[c]->find(declaration->name);
-        const auto* method = symbol ? methodSymbol(*symbol) : nullptr;
-        if (!method || method->flags.has(ast::MethodFlags::Pure)) continue;
+        const auto* method = implementingMethod(*classTypes_[c], declaration->name);
         try {
+            if (!method || method->flags.has(ast::MethodFlags::Pure)) {
+                // slang reports a class that leaves a pure method without a
+                // body (8.21), unless another member of the class hides it.
+                const auto* hiding = classTypes_[c]->find(declaration->name);
+                if (!classTypes_[c]->isAbstract && !classTypes_[c]->isInterface && hiding &&
+                    !methodSymbol(*hiding))
+                    declarationError(hiding->location,
+                                     "class '" + std::string(classTypes_[c]->name) +
+                                         "' is not abstract and does not implement the pure "
+                                         "virtual method '" +
+                                         std::string(declaration->name) + "'");
+                continue;
+            }
             const auto id = subroutineOf(*method, method->location);
             design_.classes[c].virtualMethods[v] = id;
             design_.subroutine(id).mayWait = design_.virtualSlots[v].mayWait;

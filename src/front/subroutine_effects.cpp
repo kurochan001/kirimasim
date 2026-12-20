@@ -17,6 +17,7 @@
 #include "slang/ast/SystemSubroutine.h"
 #include "slang/ast/types/NetType.h"
 #include "slang/text/SourceManager.h"
+#include "virtual_methods.h"
 
 namespace kirimasim::front {
 
@@ -261,7 +262,7 @@ public:
                         : Effect::Process,
                     at, "calls the built-in method " + named(callee.name));
         }
-        if (callee.isVirtual())
+        if (isVirtualMethod(callee))
             add(Effect::Unseen, at, "calls the virtual method " + named(callee.name));
         const auto* object = call.thisClass();
         if (object != nullptr) object->visit(*this);

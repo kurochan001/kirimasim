@@ -221,6 +221,12 @@ unsupported_matrix/format_percent_width.sv:28:16: error: format has a % without 
 unsupported_matrix/format_percent_width.sv:33:16: error: format has a % without a conversion
 unsupported_matrix/format_percent_width.sv:6:14: error: format has a % without a conversion
 unsupported_matrix/format_percent_width.sv:9:14: error: format has a % without a conversion
+unsupported_matrix/hidden_virtual_signature.sv:19:18: error: unsupported: virtual method that differs from the virtual method 'say' of a class above it, which another member hides (not implemented yet)
+unsupported_matrix/hidden_virtual_signature.sv:28:20: error: unsupported: virtual method that differs from the virtual method 'say' of a class above it, which another member hides (not implemented yet)
+unsupported_matrix/hidden_virtual_signature.sv:8:18: error: unsupported: virtual method that differs from the virtual method 'say' of a class above it, which another member hides (not implemented yet)
+unsupported_matrix/hidden_virtual_static.sv:19:25: error: unsupported: virtual method that differs from the virtual method 'say' of a class above it, which another member hides (not implemented yet)
+unsupported_matrix/hidden_virtual_static.sv:28:27: error: unsupported: virtual method that differs from the virtual method 'say' of a class above it, which another member hides (not implemented yet)
+unsupported_matrix/hidden_virtual_static.sv:8:25: error: unsupported: virtual method that differs from the virtual method 'say' of a class above it, which another member hides (not implemented yet)
 unsupported_matrix/if_matches.sv:12:5: error: unsupported: if with a pattern (not implemented yet)
 unsupported_matrix/if_matches.sv:15:5: error: unsupported: if with a pattern (not implemented yet)
 unsupported_matrix/if_matches.sv:19:5: error: unsupported: if with a pattern (not implemented yet)
