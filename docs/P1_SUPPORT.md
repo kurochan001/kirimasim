@@ -545,8 +545,11 @@ errors. Existing source bodies and expectations are unchanged.
   covers the types, places and operations.
 - A structure in a queue, dynamic array or associative array can have a
   one-dimensional fixed-size array of integers. The [tests](../tests/cli/run_struct_array_member_tests.py)
-  cover element updates and copies of the structure. Explicit defaults for
-  these array members and printing the structure with `%p` remain unsupported.
+  cover element updates, copies and constant defaults such as
+  `int a[2] = '{1, 2};`. Newly allocated rows and missing rows use the
+  declared default (7.2.2, 7.4.5, 7.5.1). An invalid index within a row
+  gives the element type's default. Printing this structure in its container
+  with `%p` remains unsupported.
 - An element of a fixed-size row can be a `ref` or `const ref` argument.
   A waiting task keeps its reference even when the caller removes the
   element or resizes the array (7.10.3, 13.5.2).
