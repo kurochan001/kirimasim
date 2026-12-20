@@ -2,7 +2,7 @@
 
 [日本語](p17-m4-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-20. Base `18b858aad`. Status: **approved on 2026-12-20**, with the recommended answer to each question. It covers milestone M4 of P17 in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md), and [#301](https://github.com/kurochan001/kirimasim/issues/301). Clauses are those of IEEE 1800-2023, in our own words.
+Date: 2026-12-20. Base `18b858aad`. Status: **approved on 2026-12-20**, with the recommended answer to each question. It covers milestone M4 of P17 in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md), and [#301](https://github.com/kurochan001/kirimasim/issues/301). M4 is done; see "Result". Clauses are those of IEEE 1800-2023, in our own words.
 
 **What ran.**
 
@@ -158,6 +158,18 @@ With the prototype, all but two of kirimasim's own 24,926 tests pass. Those two 
 5. The counts of kirimasim-tests before and after, the reference manual and P1_SUPPORT.
 
 Each step is a commit that passes the matrix as far as it has grown.
+
+## Result (2026-12-20)
+
+- kirimasim-tests on macOS: 20,957 tests pass where 20,711 did, and 1,173 stay Unsupported where 1,419 did. No other test changes.
+- The [matrix](../../tools/gen_bitstream_cast_matrix.py) has 142 tests. All but the illegal neighbours pass on the VM, in native execution and from saved SIR.
+- **The SIR of existing designs changes only where they use streams.** Of the 22,657 tests that kirimasim's own suite had before, 122 changed, and they still pass.
+- The times of section 6 also hold for the final code: measured again, none of them differs by more than 5%.
+- **Still refused, with the position:**
+  - what "Not proposed now" lists;
+  - `$bits` of dynamically sized data when the expression has side effects, as it must not be evaluated (20.6.2);
+  - a string literal as a fixed-size array of bytes when the two sizes differ. 5.9 has a rule of its own for it, which is not the one of 6.24.3, and the text above does not have it.
+- #306 and #307 were fixed first, in commits of their own.
 
 ## Questions for the maintainer
 
