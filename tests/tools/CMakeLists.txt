@@ -1310,6 +1310,9 @@ set_tests_properties(tools/gen_whole_value_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_fixed_row_array_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_fixed_row_array_matrix.py --check)
 set_tests_properties(tools/gen_fixed_row_array_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_dynamic_cast_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_dynamic_cast_matrix.py --check)
+set_tests_properties(tools/gen_dynamic_cast_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_impossible_cast_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_impossible_cast_matrix.py --check)
 set_tests_properties(tools/gen_impossible_cast_matrix PROPERTIES LABELS Tools)

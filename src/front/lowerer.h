@@ -317,10 +317,12 @@ public:
     /// Evaluate a class-reference prefix without adding implicit sensitivity (6.3).
     Val lowerClassReference(const ast::Expression& expression);
     Val lowerClassNew(const ast::NewClassExpression& expression);
-    Val lowerEnumCast(const ast::CallExpression& call);
+    Val lowerValueCast(const ast::CallExpression& call, bool required);
     /// The result of a $cast that fails for its types alone, which still
     /// evaluates its source.
     Val lowerImpossibleCast(const ast::CallExpression& call, bool required);
+    /// The result of any $cast that fails.
+    Val failedCast(const ast::CallExpression& call, bool required);
     Val lowerClassCast(const ast::CallExpression& call, bool required);
     /// The call of the base class's constructor, written or implied.
     void lowerBaseConstruction(const ast::ClassType& type, const ast::Type& base,
@@ -1520,6 +1522,11 @@ public:
     void captureSelectors(const ast::Expression& e, slang::SourceLocation sl);
     Val loadTarget(const TargetCapture& capture);
     void storeTarget(const TargetCapture& capture, const Val& value, slang::SourceLocation sl);
+    /// target = e for an unpacked type (7.6), the value taken first.
+    void assignTarget(const TargetCapture& capture, const ast::Expression& e,
+                      slang::SourceLocation sl);
+    /// Evaluates an expression of any type whose value is not used.
+    void discardValue(const ast::Expression& e, slang::SourceLocation sl);
     [[nodiscard]] bool derivesFrom(sir::ClassId derived, sir::ClassId base) const;
     /// The type a storage leaf holds, through its dynamic selects.
     sir::Type storageType(const Storage& st);

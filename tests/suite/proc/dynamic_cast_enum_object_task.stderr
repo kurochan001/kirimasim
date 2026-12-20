@@ -1,0 +1,8 @@
+dynamic_cast_enum_object_task.sv:44: error: $cast failed [top @ 0ns]
+dynamic_cast_enum_object_task.sv:48: error: $cast failed [top @ 0ns]
+dynamic_cast_enum_object_task.sv:56: error: $cast failed [top @ 0ns]
+dynamic_cast_enum_object_task.sv:68: error: $cast failed [top @ 0ns]
+dynamic_cast_enum_object_task.sv:72: error: $cast failed [top @ 0ns]
+dynamic_cast_enum_object_task.sv:76: error: $cast failed [top @ 0ns]
+dynamic_cast_enum_object_task.sv:84: error: $cast failed [top @ 0ns]
+dynamic_cast_enum_object_task.sv:88: error: $cast failed [top @ 0ns]

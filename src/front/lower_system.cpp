@@ -503,8 +503,11 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
     if (lowerModeMethod(call, sl) || lowerRandomize(call, sl)) return;
     const std::string name(call.getSubroutineName());
     const auto args = call.arguments();
-    if (name == "$cast" && args.size() == 2 && args[0]->type->isClass()) {
-        lowerClassCast(call, true);
+    if (name == "$cast" && args.size() == 2) {
+        if (args[0]->type->isClass())
+            lowerClassCast(call, true);
+        else
+            lowerValueCast(call, true);
         return;
     }
     // The b, o and h forms print values without a specifier in that radix

@@ -832,11 +832,23 @@ bool impossibleCast(const ast::CallExpression& call) {
 }
 }  // namespace
 
-Val Lowerer::lowerImpossibleCast(const ast::CallExpression& call, bool required) {
-    const auto sl = call.sourceRange.start();
-    lowerExpr(*call.arguments()[1]);
-    if (required) emitVoid(sir::Op::DesignError, {sir::Operand::str("class $cast failed")}, sl);
+Val Lowerer::failedCast(const ast::CallExpression& call, bool required) {
+    // As a function a cast that fails gives 0. As a task it is a run-time
+    // error whose result the standard gives, the destination as it was
+    // (6.24.2), so it is reported and the run goes on (SCHEDULER_SPEC.md 16.2).
+    if (required)
+        emitVoid(sir::Op::Syscall,
+                 {sir::Operand::str("$error"), scopeOperand(),
+                  sir::Operand::str(outputPlace(call.arguments()[0])->type->isClass()
+                                        ? "class $cast failed"
+                                        : "$cast failed")},
+                 call.sourceRange.start(), sir::ErrorOrigin::Explicit);
     return constant(sir::s2(32), 0);
+}
+
+Val Lowerer::lowerImpossibleCast(const ast::CallExpression& call, bool required) {
+    discardValue(*call.arguments()[1], call.sourceRange.start());
+    return failedCast(call, required);
 }
 
 Val Lowerer::lowerClassCast(const ast::CallExpression& call, bool required) {
@@ -848,19 +860,17 @@ Val Lowerer::lowerClassCast(const ast::CallExpression& call, bool required) {
     if (impossibleCast(call)) return lowerImpossibleCast(call, required);
     const auto source = lowerExpr(*call.arguments()[1]);
     const auto type = typeOf(*destination.type, sl);
-    if (required) {
-        const auto cast = emit(sir::Op::ObjectCastRequired, type, {source.op}, sl);
-        storeTarget(target, cast, sl);
-        return cast;
-    }
     const auto check = emit(sir::Op::ObjectCastCheck, sir::u2(1),
                             {sir::Operand::classRow(type.object), source.op}, sl);
-    const auto success = newBlock(), done = newBlock();
-    terminate(sir::Op::BrIf, {check.op, sir::Operand::block(success), sir::Operand::block(done)},
+    const auto success = newBlock(), failure = newBlock(), done = newBlock();
+    terminate(sir::Op::BrIf, {check.op, sir::Operand::block(success), sir::Operand::block(failure)},
               sl);
     setBlock(success);
     storeTarget(target, emit(sir::Op::ObjectCast, type, {source.op}, sl), sl);
-    terminate(sir::Op::Br, {sir::Operand::block(done)}, sl);
+    jump(done, sl);
+    setBlock(failure);
+    failedCast(call, required);
+    jump(done, sl);
     setBlock(done);
     return coerce(check, typeOf(*call.type, sl), sl);
 }
@@ -870,39 +880,56 @@ bool Lowerer::derivesFrom(sir::ClassId derived, sir::ClassId base) const {
     return classTypes_[base.index()]->isAssignmentCompatible(*classTypes_[derived.index()]);
 }
 
-Val Lowerer::lowerEnumCast(const ast::CallExpression& call) {
-    // $cast as a function to an enumerated type (6.24.2; VALUE_SEMANTICS.md
-    // 7.4): valid when the source's value is that of one of the items,
-    // compared as numbers, so at one bit more than the wider of the two, each
-    // extended by its own signedness; a value with X or Z is never one. The
-    // target is captured before the source, as for a class cast.
+Val Lowerer::lowerValueCast(const ast::CallExpression& call, bool required) {
+    // $cast to a non-class type (6.24.2; VALUE_SEMANTICS.md 7.4): the
+    // types decide whether it is valid, and for an enumeration the value too.
+    // A valid one assigns the source as T'(e) converts it. The target is
+    // captured before the source, and both are evaluated in every case.
     const auto sl = call.sourceRange.start();
     const auto& destination = *outputPlace(call.arguments()[0]);
+    const auto& expression = *call.arguments()[1];
+    const auto& to = destination.type->getCanonicalType();
     const auto target = captureTarget(destination, sl);
-    if (impossibleCast(call)) return lowerImpossibleCast(call, false);
-    const auto& enumeration = destination.type->getCanonicalType().as<ast::EnumType>();
-    const sir::Type type = typeOf(*destination.type, sl);
+    if (impossibleCast(call)) return lowerImpossibleCast(call, required);
+    if (!to.isSingular()) {
+        assignTarget(target, expression, sl);
+        return constant(sir::s2(32), 1);
+    }
+    const sir::Type type = typeOf(to, sl);
+    Val source = lowerExpr(expression);
+    if (!to.isEnum()) {
+        storeTarget(target, coerce(source, type, sl), sl);
+        return constant(sir::s2(32), 1);
+    }
+    // Valid when the value is that of one of the items, compared as numbers,
+    // so at one bit more than the wider of the two, each extended by its own
+    // signedness; a value with X or Z is never one.
+    const auto& enumeration = to.as<ast::EnumType>();
     const sir::Type base = typeOf(enumeration.baseType, sl);
-    const Val source = lowerExpr(*call.arguments()[1]);
-    if (!sir::isIntegral(source.type)) unsupported(sl, "$cast to an enumeration from this type");
+    if (!sir::isIntegral(source.type)) source = coerce(source, base, sl);
     const std::uint32_t width = std::max(source.type.width, base.width) + 1;
     const sir::Type common = sir::isFourState(source.type) ? sir::u4(width) : sir::u2(width);
     const Val value = coerce(source, common, sl);
     std::optional<Val> valid;
     for (const auto& item : enumeration.values()) {
+        // Exclude these before a two-state comparison can turn X or Z into zero.
+        if (item.getValue().integer().hasUnknown()) continue;
         const Val known = coerce(constantFrom(item.getValue(), base, sl), common, sl);
         const Val same = emit(sir::Op::Ceq, sir::u2(1), {value.op, known.op}, sl);
         valid = valid ? emit(sir::Op::Or, sir::u2(1), {valid->op, same.op}, sl) : same;
     }
     if (!valid) valid = constant(sir::u2(1), 0);
-    const auto success = newBlock(), done = newBlock();
-    terminate(sir::Op::BrIf, {valid->op, sir::Operand::block(success), sir::Operand::block(done)},
-              sl);
+    const auto success = newBlock(), failure = newBlock(), done = newBlock();
+    terminate(sir::Op::BrIf,
+              {valid->op, sir::Operand::block(success), sir::Operand::block(failure)}, sl);
     setBlock(success);
     storeTarget(target, coerce(source, type, sl), sl);
-    terminate(sir::Op::Br, {sir::Operand::block(done)}, sl);
+    jump(done, sl);
+    setBlock(failure);
+    failedCast(call, required);
+    jump(done, sl);
     setBlock(done);
-    return coerce(*valid, typeOf(*call.type, sl), sl);
+    return coerce(*valid, sir::s2(32), sl);
 }
 
 void Lowerer::checkClassExecutionSupport() {

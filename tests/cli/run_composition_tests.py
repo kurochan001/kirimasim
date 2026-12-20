@@ -165,7 +165,6 @@ ILLEGAL = [
 ]
 # (the places, the selections, the statements, the mechanism that is missing).
 REFUSED = [
-    (".*", ".*", "[$]cast", "8.16, 6.24.2: $cast to an integral target"),
     (".*", ".*", "randomize", "18.12: std::randomize of a member, an element or a property"),
     (DYNAMIC, "array element.*|(part|bit) of element", ".*",
      "7.10: containers of structures with array members (#299)"),

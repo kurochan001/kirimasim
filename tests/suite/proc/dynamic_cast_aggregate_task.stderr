@@ -1,0 +1,3 @@
+dynamic_cast_aggregate_task.sv:30: error: $cast failed [top @ 0ns]
+dynamic_cast_aggregate_task.sv:40: error: $cast failed [top @ 0ns]
+dynamic_cast_aggregate_task.sv:42: error: $cast failed [top @ 0ns]

@@ -401,6 +401,53 @@ void Lowerer::storeTarget(const TargetCapture& capture, const Val& value,
     lowerStore(*capture.target, value, false, sl);
 }
 
+void Lowerer::assignTarget(const TargetCapture& capture, const ast::Expression& e,
+                           slang::SourceLocation sl) {
+    const Restore values(substitutions_);
+    const Restore keys(capturedKeys_);
+    substitutions_.insert(capture.values.begin(), capture.values.end());
+    capturedKeys_.insert(capture.keys.begin(), capture.keys.end());
+    const auto& target = *capture.target;
+    SizeCheck sizes(*this, e, sl);
+    if (const auto* record = structContainer(*target.type)) {
+        const auto st = storageOf(target, sl);
+        if (!st) unsupported(sl, "container of unpacked structures used as a whole here");
+        storeMembers(*st, *record, e, sl);
+    } else if (isAggregate(*target.type)) {
+        Stores stores;
+        assignAggregate(tempStorage(*target.type, sl), *target.type, e, stores, sl);
+        std::vector<Place> places;
+        targetPlaces(target, places, sl);
+        sizes.whenFits(sl, [&] {
+            for (std::size_t k = 0; k < places.size(); ++k)
+                storePlace(places[k], stores[k].second, false, sl);
+        });
+    } else {
+        // slang converts the source of an assignment to the type of its
+        // target; the source of $cast has its own, which may be a fixed-size
+        // array.
+        const Type type = typeOf(*target.type, sl);
+        const bool joined = isDynamicContainer(*target.type) && !isDynamicContainer(*e.type);
+        const Val taken = joined ? joinedElements(e, *target.type->getArrayElementType(),
+                                                  {design_.types[type.detail.index()].value}, sl)
+                                       .front()
+                                 : lowerExpr(e);
+        const Val value = snapshotValue(coerce(taken, type, sl), sl);
+        sizes.whenFits(sl, [&] { storePlace(placeOf(target, sl), value, false, sl); });
+    }
+}
+
+void Lowerer::discardValue(const ast::Expression& e, slang::SourceLocation sl) {
+    if (isAggregate(*e.type)) {
+        Stores stores;
+        assignAggregate(tempStorage(*e.type, sl), *e.type, e, stores, sl);
+    } else if (structContainer(*e.type) == nullptr) {
+        lowerExpr(e);
+    } else {
+        unsupported(sl, "container of unpacked structures used as a whole here");
+    }
+}
+
 Lowerer::Place Lowerer::narrowRuntime(Place base, const Val& pos, std::uint32_t width,
                                       slang::SourceLocation sl) {
     if (base.kind == Place::Kind::Slot || base.kind == Place::Kind::Element) {

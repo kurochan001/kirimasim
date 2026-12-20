@@ -1482,11 +1482,9 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             constant(sir::s2(32), static_cast<std::uint64_t>(static_cast<std::int64_t>(x))),
             typeOf(*e.type, sl), sl);
     }
-    if (name == "$cast" && call.arguments().size() == 2 && call.arguments()[0]->type->isClass())
-        return lowerClassCast(call, false);
-    if (name == "$cast" && call.arguments().size() == 2 &&
-        call.arguments()[0]->type->getCanonicalType().isEnum())
-        return lowerEnumCast(call);
+    if (name == "$cast" && call.arguments().size() == 2)
+        return call.arguments()[0]->type->isClass() ? lowerClassCast(call, false)
+                                                    : lowerValueCast(call, false);
     if (name == "$sampled" || name == "$stable" || name == "$changed" || name == "$rose" ||
         name == "$fell" || name == "$past")
         return lowerSampled(call);
