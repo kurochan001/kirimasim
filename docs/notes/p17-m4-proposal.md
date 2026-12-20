@@ -2,7 +2,7 @@
 
 [日本語](p17-m4-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-20. Base `18b858aad`. Status: **waits for approval**. It covers milestone M4 of P17 in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md), and [#301](https://github.com/kurochan001/kirimasim/issues/301). Clauses are those of IEEE 1800-2023, in our own words.
+Date: 2026-12-20. Base `18b858aad`. Status: **approved on 2026-12-20**, with the recommended answer to each question. It covers milestone M4 of P17 in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md), and [#301](https://github.com/kurochan001/kirimasim/issues/301). Clauses are those of IEEE 1800-2023, in our own words.
 
 **What ran.**
 

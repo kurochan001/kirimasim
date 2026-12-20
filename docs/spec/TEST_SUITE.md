@@ -635,3 +635,16 @@ illegal neighbours, with elements that are not of a bit-stream type. It covers
 pairs of axes, not every combination. Run every cell in the VM, with
 `--tier=native` and from saved SIR. The oracle is a model of 10.9 and
 VALUE_SEMANTICS 3.13.
+
+### P17 M4 matrix
+
+`gen_bitstream_cast_matrix.py` (approved 2026-12-20) covers the casts between
+bit-stream types of 6.24.3. Its axes are the type of the source and of the
+target, with widths around 8, 32, 64 and 128 bits, 2-state and 4-state; the
+place; values with X and Z, and dynamic parts that are empty, of one element
+and of more than 64; sizes that do not fit, at run time in each place and at
+compile time; `$bits` of the same values; and the illegal neighbours:
+associative arrays and classes as targets, and classes with local members as
+sources. It covers pairs of axes, not every combination. Run every cell in the
+VM, with `--tier=native` and from saved SIR. The oracle is a model of 6.24.3
+and VALUE_SEMANTICS 7.4.

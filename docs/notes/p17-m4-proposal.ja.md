@@ -2,7 +2,7 @@
 
 [English](p17-m4-proposal.md) · 英語版が正本です。この日本語版はそれに従い、食い違うときは英語版が優先します。
 
-日付：2026-12-20。基準 `18b858aad`。状態：**承認待ち。** [未対応を減らす計画](unsupported-reduction-plan.ja.md)にある P17 のマイルストーン M4 と、[#301](https://github.com/kurochan001/kirimasim/issues/301) を扱います。節の番号は IEEE 1800-2023 のもので、内容は自分たちの言葉で書いています。
+日付：2026-12-20。基準 `18b858aad`。状態：**2026-12-20 に承認。** どの問いも推奨のとおりです。[未対応を減らす計画](unsupported-reduction-plan.ja.md)にある P17 のマイルストーン M4 と、[#301](https://github.com/kurochan001/kirimasim/issues/301) を扱います。節の番号は IEEE 1800-2023 のもので、内容は自分たちの言葉で書いています。
 
 **動かしたもの。**
 
