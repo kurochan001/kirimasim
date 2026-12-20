@@ -72,6 +72,13 @@ Fixing a bug with a branch for the shape of the symptom leaves the neighbouring 
   1. The rule it broke (the clause of the standard, and which item of `docs/spec/`)
   2. The one place that implements that rule (the function's name)
   3. The other entries through the same rule (an explanation that, coming from other constructs or containers, they pass through that one place)
+- **Signals to stop (approved 2026-12-20):** leave the fix at hand and go back to the one place when the change would
+  - hold one value in two places, or add a function that brings copies back in step;
+  - add an `if` on a combination of a place and a statement;
+  - compare names while a design runs;
+  - fill in what cannot be lowered from the text of the source;
+  - take what is only possible (one of several instances, overrides or objects) as certain.
+- **New places, selections and statements** go into the tables of `tests/cli/run_composition_tests.py` in the commit that adds them. A mechanism that is done takes its row out of the table of what is missing.
 - **Do not rewrite the user's source as strings:** work only on slang's syntax tree and semantic model.
 - **Do not treat libraries specially:** do not make branches on the C++ side that recognize class names of UVM and the like. uvm-core runs as SystemVerilog as it is. When part of it is replaced for performance, the execution of the original SystemVerilog is kept as the reference, with tests that cross-check them.
 - **No hidden knobs:** behaviour is switched only by options listed in CLI.md.
