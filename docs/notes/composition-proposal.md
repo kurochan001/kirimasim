@@ -12,12 +12,32 @@ Two things prevent this. The meaning of a target or an operand is decided in one
 
 ## Follow-up work
 
-Open items at `1e2a3d396` on 2026-12-21. Link each completed item to its verification results.
+Items tracked from `1e2a3d396` on 2026-12-21. Each completed item links to its evidence.
 
-- [ ] **Extend random testing.** Add classes, dynamic containers and strings to the [generator](../../tools/random_programs.py). Record seeds that exercise each kind and compare the output on the VM, with native execution and from saved SIR. Include forms that Icarus rejects in this three-way comparison.
-- [ ] **Catch design mistakes early.** For each of the five [signals to stop](../../CLAUDE.md), identify what a tool can check and what needs review. Give each signal a test that catches a violation or a concrete example for reviewers.
+- [x] **Extend random testing.** [Check classes, dynamic containers and strings against a Python model](#object-program-results).
+- [x] **Catch design mistakes early.** [Map all five signals to tests and review questions](#review-examples).
 - [ ] **Finish [step T](targets-proposal.md), part 2.** Of the 9,750 [combinations](../../tests/cli/run_composition_tests.py), 234 await nonblocking assignments to class instance properties and 518 await containers of structures with fixed-size array members. Check these 752 combinations on the four-state VM, the two-state VM and with native execution. Remove the cases from `REFUSED` as they gain support.
 - [ ] **Resolve the interpretation of `$cast` to an enum.** [Value semantics](../spec/VALUE_SEMANTICS.md) 7.4 and the external suite disagree on 72 cases where the input matches an enum item containing X or Z. Record the decision and its grounds under IEEE 1800-2023 clauses 6.24.2 and 6.19.4 in [kirimasim-tests #163](https://github.com/kurochan001/kirimasim-tests/issues/163). Recheck those cases and the 72 controls with only known bits.
+
+## Object program results
+
+On 2026-12-21 at `578e7f79e` the [generator](../../tools/random_objects.py) paired each RTL seed with a second program. It changes the order of operations on two objects, including a write through a reference after the caller switches handles. After each operation, a Python model predicts the string, queue, dynamic array and string-indexed associative array in both objects.
+
+For seeds 20261221000 through 20261221299, all 300 object programs matched the model on the VM, in native mode and from saved SIR on macOS arm64. To inspect one, run `python3 tools/random_programs.py --print-objects 20261221054`. The [judge tests](../../tests/cli/check_random_programs.py) inject faults in one mode and in all modes, including when Icarus refuses the RTL program.
+
+The separate RTL comparison with Icarus 14.0 (devel) had 298 matches, one timeout (20261221040) and one difference (20261221054). For the latter, kirimasim and Python agreed on the quotient of two unsigned 128-bit operands. Icarus 13.0 and 14.0 gave a different quotient. Both seeds remain in the comparison.
+
+## Review examples
+
+The [five signals to stop](../../CLAUDE.md) guide review. These tests detect particular consequences of a design mistake. A reviewer still needs to check where the implementation makes each decision.
+
+| Signal | Automated check | Question for review |
+| --- | --- | --- |
+| Two copies of a value | [Object references](../../tools/gen_property_reference_matrix.py) change a handle while a task waits. | Does a write through an alias reach the original object immediately, including during the wait? |
+| A branch for a place and a statement | [Composition tests](../../tests/cli/run_composition_tests.py) vary the place, selection and statement. | Does a bit of a member go through the same selection rule in an assignment and a compound assignment? |
+| Looking up a signal by name | [SIR replay](../../tests/cli/run_sir_file_tests.py) removes the name table from a design with two instances. | Does the running task carry a slot number when two signals share the same local name? |
+| Recovering meaning from source text | The [same test](../../tests/cli/run_sir_file_tests.py) compares a literal select with a macro expansion and removes the source before replay. | If the text of the call changes, does the bound syntax still determine the target? |
+| Treating a possible write as certain | [Virtual writers](../../tools/gen_virtual_writer_matrix.py) switch between a base method and an override. | Can a write made only by the override exclude an independent process or hide a sensitivity? |
 
 ## What was checked on 2026-12-20
 
@@ -42,7 +62,7 @@ TEST_SUITE.md lists differential fuzzing between Icarus, tier 1 and tier 2 under
 - **When a program differs,** the job fails and keeps the seed and the program. The standard decides who is right. A bug of kirimasim gets an issue and a row in a matrix; the random program itself is no regression test.
 - **Cost.** Measured as processor time on a desktop computer that did other work too: 13 s for 30 programs without Icarus, as in CI, and 28 s for 60 with it. So 300 take about two and a half minutes there.
 - **First result (2026-12-20).** 300 programs from seed 20261220000 print the same on the VM, with `--tier=native`, from saved SIR and on Icarus 13.0, which refuses none. Most of the 52 that it refused above select a part of a structure's member at a computed place; it gets a shift and a cast instead. The three differences above had one cause: a 2-state value read at a place that does not exist is 0 (11.5.1), and Icarus gives `x`. The generator leaves such reads out. In 60 programs 90 of the 186 processes that may become generated code did, and 51 programs had at least one.
-- **Not covered:** classes, dynamic containers and strings at first. They come later and are compared between our tiers only where Icarus does not take them.
+- **Original scope.** The RTL generator leaves out classes, dynamic containers and strings. The [object programs](#object-program-results) now cover them separately.
 
 The amendment of TEST_SUITE.md moves the item from "What is left for P3 and later" to the cross-checks and states these rules.
 
