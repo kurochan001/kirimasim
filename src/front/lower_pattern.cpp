@@ -70,9 +70,13 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
             unsupported(sl, "assignment-pattern formatting of this type");
         std::vector<Leaf> leaves;
         structLeaves(*record, "", leaves);
-        std::vector<sir::ArrayDim> dims = leaves.front().dims;
-        arrayElement(*leaves.front().type, dims);
-        if (!dims.empty()) unsupported(sl, "assignment-pattern formatting of this type");
+        // Every member must be a single value in the record layout
+        // (SIR_SPEC.md 5.9), even when the first member is a scalar.
+        for (const auto& leaf : leaves) {
+            std::vector<sir::ArrayDim> dims = leaf.dims;
+            arrayElement(*leaf.type, dims);
+            if (!dims.empty()) unsupported(sl, "assignment-pattern formatting of this type");
+        }
         row.kind = Kind::Container;
         row.value = wrapLevels(levels, leaves.front(), sl);
         row.element = patternLayout(*record, sl);

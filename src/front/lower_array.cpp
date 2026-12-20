@@ -856,8 +856,10 @@ std::vector<Val> Lowerer::memberContainers(const ast::Expression& e,
                 for (const auto& row : rows)
                     inner.push_back(design_.typeEntry(row.detail).value);
                 members = memberContainers(*item, record, inner, sl);
-            } else
+            } else {
                 aggregateValues(*item, element, members, sl);
+                packMemberRows(record, members, sl);
+            }
             if (members.size() != rows.size())
                 unsupported(sl, "container of unpacked structures used as a whole here");
             for (std::size_t k = 0; k < rows.size(); ++k)

@@ -540,6 +540,13 @@ void Lowerer::assignStruct(Storage dst, const ast::Type& t, const ast::Expressio
 void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expression& rhs,
                               Stores& out, slang::SourceLocation sl) {
     const ast::Expression& expression = unwrapAggregate(rhs);
+    if (!dst.selects.empty() &&
+        t.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
+        auto whole = storagePlace(std::move(dst));
+        const auto value = elementValue(rhs, t, whole.type, sl);
+        out.emplace_back(std::move(whole), value);
+        return;
+    }
     if (regroupsBits(expression) && castToPlaces(dst, expression, out)) return;
     // A structure is one element of its own: with an X condition and
     // unequal branches it takes its type's default (11.4.11, Table 7-1).
@@ -706,6 +713,19 @@ void Lowerer::copyAggregate(Storage dst, const Storage& src, const ast::Type& t,
         return;
     }
     if (ct.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
+        if (!dst.selects.empty() || !src.selects.empty()) {
+            // A member row and an ordinary array can have different
+            // bounds. Pair elements from the left in declaration order.
+            std::vector<Val> values;
+            std::vector<Place> places;
+            storageValues(src, t, values, sl);
+            storagePlaces(dst, t, places, sl);
+            if (values.size() != places.size())
+                unsupported(sl, "assignment of an unpacked array of another shape");
+            for (std::size_t k = 0; k < values.size(); ++k)
+                out.emplace_back(places[k], coerce(values[k], places[k].type, sl));
+            return;
+        }
         copyArrayStorage(std::move(dst), src, out, sl);
         return;
     }
@@ -753,6 +773,12 @@ void Lowerer::storageValues(const Storage& s, const ast::Type& t, std::vector<Va
         return;
     }
     if (ct.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
+        if (!s.selects.empty()) {
+            const auto row = packedRow(ct, sl);
+            if (!row) unsupported(sl, "array member of this type");
+            unpackRow(loadStorage(s, sl), row->row, out, sl);
+            return;
+        }
         arrayValues(storageBase(s), fixedIndices(s, sl), out, sl);
         return;
     }
@@ -788,6 +814,7 @@ void Lowerer::storagePlaces(const Storage& s, const ast::Type& t, std::vector<Pl
         return;
     }
     if (ct.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
+        if (!s.selects.empty()) return rowPlaces(storagePlace(s), t, out, sl);
         // Keep runtime prefixes of array members captured by storageOf;
         // remaining dimensions follow this array's declared order, or the
         // slice's.

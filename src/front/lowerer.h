@@ -1735,13 +1735,20 @@ public:
     Val packRow(std::span<const Val> elements, sir::Type value, slang::SourceLocation sl);
     void unpackRow(const Val& value, const sir::FixedRow& row, std::vector<Val>& out,
                    slang::SourceLocation sl);
+    /// One value per member container (4.2), including a fixed row as a
+    /// single packed value (5.8). Aggregate expressions supply each leaf.
+    void packMemberRows(const ast::UnpackedStructType& record, std::vector<Val>& values,
+                        slang::SourceLocation sl);
     /// Whether an expression is such an array as an element of a container
     /// (SIR_SPEC.md 5.8): its values, and its places as a target.
     static bool isRow(const ast::Expression& e);
     /// Whether an expression is one element of such an array.
     static bool isRowElement(const ast::Expression& e);
+    Val rowValue(const ast::Expression& e, slang::SourceLocation sl);
     void rowValues(const ast::Expression& e, std::vector<Val>& out, slang::SourceLocation sl);
     void rowPlaces(const ast::Expression& e, std::vector<Place>& out, slang::SourceLocation sl);
+    void rowPlaces(const Place& whole, const ast::Type& type, std::vector<Place>& out,
+                   slang::SourceLocation sl);
     /// The characters of an array of bytes, also of one that is already a
     /// value, and text put into such an array (SYSTEM_TASKS.md 3.13).
     Val bytesAsText(const ast::Expression& e, slang::SourceLocation sl);

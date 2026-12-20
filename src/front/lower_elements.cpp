@@ -206,8 +206,37 @@ void Lowerer::unpackRow(const Val& value, const sir::FixedRow& row, std::vector<
     }
 }
 
+void Lowerer::packMemberRows(const ast::UnpackedStructType& record, std::vector<Val>& values,
+                             slang::SourceLocation sl) {
+    std::vector<Leaf> leaves;
+    structLeaves(record, "", leaves);
+    std::size_t first = 0;
+    std::vector<Val> members;
+    members.reserve(leaves.size());
+    for (const auto& leaf : leaves) {
+        const auto row = packedRow(*leaf.type, sl);
+        const auto count = row ? row->value.width / row->row.leaf.width : 1U;
+        if (count > values.size() - first) unsupported(sl, "structure value of another shape");
+        members.push_back(row ? packRow(std::span(values).subspan(first, count), row->value, sl)
+                              : values[first]);
+        first += count;
+    }
+    if (first != values.size()) unsupported(sl, "structure value of another shape");
+    values.swap(members);
+}
+
 bool Lowerer::isRow(const ast::Expression& e) {
     if (!isFixedArray(*e.type)) return false;
+    // A fixed member of a selected record uses its own member container.
+    // Walk nested unpacked members to find the enclosing selection.
+    if (isUnpackedMember(e)) {
+        const auto* base = &e;
+        while (isUnpackedMember(*base))
+            base = &base->as<ast::MemberAccessExpression>().value();
+        const auto* selected = base->as_if<ast::ElementSelectExpression>();
+        return selected && structContainer(*selected->value().type) &&
+               e.type->getArrayElementType()->isIntegral();
+    }
     if (e.kind == ast::ExpressionKind::Call && e.as<ast::CallExpression>().isSystemCall()) {
         const auto name = e.as<ast::CallExpression>().getSubroutineName();
         return (name == "pop_front" || name == "pop_back") &&
@@ -224,19 +253,31 @@ bool Lowerer::isRowElement(const ast::Expression& e) {
            isRow(e.as<ast::ElementSelectExpression>().value());
 }
 
+Val Lowerer::rowValue(const ast::Expression& e, slang::SourceLocation sl) {
+    if (isUnpackedMember(e)) {
+        const auto member = storageOf(e, sl);
+        if (!member) unsupported(sl, "array member of this structure");
+        return loadStorage(*member, sl);
+    }
+    return e.kind == ast::ExpressionKind::Call ? lowerExpr(e) : lowerElementSelect(e);
+}
+
 void Lowerer::rowValues(const ast::Expression& e, std::vector<Val>& out, slang::SourceLocation sl) {
     const auto row = packedRow(*e.type, sl);
     if (!row) unsupported(sl, "an unpacked array as a value");
-    unpackRow(e.kind == ast::ExpressionKind::Call ? lowerExpr(e) : lowerElementSelect(e), row->row,
-              out, sl);
+    unpackRow(rowValue(e, sl), row->row, out, sl);
 }
 
 void Lowerer::rowPlaces(const ast::Expression& e, std::vector<Place>& out,
                         slang::SourceLocation sl) {
+    rowPlaces(placeOf(e, sl), *e.type, out, sl);
+}
+
+void Lowerer::rowPlaces(const Place& whole, const ast::Type& array, std::vector<Place>& out,
+                        slang::SourceLocation sl) {
     // The elements are parts of the packed value, from its left end.
-    const Place whole = placeOf(e, sl);
-    const auto width = e.type->getArrayElementType()->getBitWidth();
-    const auto type = typeOf(*e.type->getArrayElementType(), sl);
+    const auto width = array.getArrayElementType()->getBitWidth();
+    const auto type = typeOf(*array.getArrayElementType(), sl);
     for (auto lsb = whole.type.width; lsb != 0;) {
         lsb -= width;
         Place part = narrow(whole, lsb, width, sl);
@@ -401,7 +442,10 @@ std::vector<Val> Lowerer::joinedElements(const ast::Expression& source, const as
         for (std::int64_t at = 0; at < *item.count; ++at) {
             std::vector<Val> values;
             sourceValues(item, at, element, values, sl);
-            if (rows) values = {packRow(values, leaves.front(), sl)};
+            if (rows)
+                values = {packRow(values, leaves.front(), sl)};
+            else if (const auto* record = unpackedStruct(element))
+                packMemberRows(*record, values, sl);
             sameLeaves(values.size());
             for (std::size_t k = 0; k < buffers.size(); ++k)
                 emitVoid(Op::QueuePushBack,
@@ -482,14 +526,27 @@ void Lowerer::assignElements(const Storage& dst, const ast::Type& t, const ast::
     for (std::int64_t k = 0; k < length; ++k)
         storagePlaces(nthAt(dst, k, sl), element, places, sl);
     const auto leaves = places.size() / static_cast<std::size_t>(length);
+    // The source has one container per member. The fixed destination
+    // has one place per scalar, including each element of a row (7.6).
+    std::vector<std::optional<PackedRow>> rows;
+    if (const auto* record = unpackedStruct(element)) {
+        std::vector<Leaf> members;
+        structLeaves(*record, "", members);
+        for (const auto& leaf : members)
+            rows.push_back(packedRow(*leaf.type, sl));
+    } else if (const auto row = packedRow(element, sl)) {
+        rows.push_back(row);
+    } else {
+        rows.resize(leaves);
+    }
     std::vector<Type> types;
-    types.reserve(leaves);
-    const auto row = packedRow(element, sl);
-    if (row)
-        types = {row->value};
-    else
-        for (std::size_t k = 0; k < leaves; ++k)
-            types.push_back(places[k].type);
+    std::size_t count = 0;
+    for (const auto& row : rows) {
+        if (count >= leaves) otherShape();
+        types.push_back(row ? row->value : places[count].type);
+        count += row ? row->value.width / row->row.leaf.width : 1U;
+    }
+    if (count != leaves) otherShape();
     // One queue or dynamic array is read where it is; several items are
     // joined in a queue first.
     auto containers = joined ? joinedElements(source, element, types, sl)
@@ -501,16 +558,23 @@ void Lowerer::assignElements(const Storage& dst, const ast::Type& t, const ast::
                     {from.op, constant(sir::u2(64), at).op}, sl);
     };
     std::vector<Val> values;
-    for (std::size_t k = 0; k < places.size(); ++k) {
-        const auto type = places[k].type;
-        if (row && k % leaves == 0) {
-            values.clear();
-            const auto value = read(containers.front(), k / leaves);
-            if (value.type != row->value) otherShape();
-            unpackRow(value, row->row, values, sl);
+    std::size_t next = 0;
+    for (std::int64_t at = 0; at < length; ++at) {
+        values.clear();
+        for (std::size_t k = 0; k < containers.size(); ++k) {
+            const auto value = read(containers[k], static_cast<std::size_t>(at));
+            if (const auto& row = rows[k]) {
+                if (value.type != row->value) otherShape();
+                unpackRow(value, row->row, values, sl);
+            } else {
+                values.push_back(value);
+            }
         }
-        const auto value = row ? values[k % leaves] : read(containers[k % leaves], k / leaves);
-        out.emplace_back(std::move(places[k]), snapshotValue(coerce(value, type, sl), sl));
+        for (const auto& value : values) {
+            auto& place = places[next++];
+            const auto type = place.type;
+            out.emplace_back(std::move(place), snapshotValue(coerce(value, type, sl), sl));
+        }
     }
 }
 

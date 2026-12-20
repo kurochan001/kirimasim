@@ -1064,8 +1064,12 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
                 ? v.as<ast::FormalArgumentSymbol>().direction == ast::ArgumentDirection::Out
                 : declaredInitializer(variable) == nullptr;
     }
-    s.declType = memberType != nullptr ? sir::TypeId(sir::kNone) : memoryDeclType(*t, dims, sl);
-    s.dims = std::move(dims);
+    // A member container occupies one slot. Any fixed member dimensions
+    // belong to each row inside it, not to an array of container handles.
+    if (memberType == nullptr) {
+        s.declType = memoryDeclType(*t, dims, sl);
+        s.dims = std::move(dims);
+    }
     if (sir::elementCount(s) == 0 ||
         sir::elementCount(s) > std::numeric_limits<std::uint32_t>::max())
         unsupported(sl, "a fixed array beyond the SIR element-address range");

@@ -386,8 +386,9 @@ std::pair<std::uint32_t, std::uint32_t> Lowerer::refParams(const ast::VariableSy
     for (const Leaf& l : leaves) {
         std::vector<sir::ArrayDim> dims = l.dims;
         const ast::Type& element = arrayElement(*l.type, dims);
-        if (record != nullptr && !dims.empty())
-            unsupported(v.location, "container of unpacked structures with array members");
+        // The dimensions of a member row belong to the element. The
+        // argument is the single container that holds those rows (4.2).
+        if (record != nullptr) dims.clear();
         add(l.path,
             record != nullptr ? wrapLevels(levels, l, v.location) : typeOf(element, v.location),
             dims, element);

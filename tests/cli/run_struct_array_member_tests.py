@@ -103,6 +103,91 @@ if (rows[0].id != 1 || rows[0].items[0] != 11 ||
 """))
 
 
+def container_cases():
+    """7.4, 7.5, 7.6 and 7.10. Each member row belongs to its outer element."""
+    record = """typedef struct {
+  int tag;
+  logic [64:0] a[4:2];
+  bit [3:0] b[-2:0];
+} entry;
+"""
+    init = """src = '{7, '{65'h10000000000000001, 2, 3}, '{4,5,6}};"""
+    for kind, suffix, key, prep in (
+            ('queue', '[$]', '1', 'c = {src,src};'),
+            ('dynamic', '[]', '1', 'c = new[2];'),
+            ('integer_key', '[int]', '17', ''),
+            ('string_key', '[string]', '"k"', '')):
+        for storage in ('static', 'automatic'):
+            decl = f"entry c{suffix}, backup{suffix};"
+            body = f"""
+  entry src, dst;
+  int i, j, invalid;
+  logic [64:0] ordered[5:7];
+  {init}
+  {prep}
+  c[{key}] = src;
+  backup = c;
+  i = 3;
+  j = -1;
+  c[{key}].a[i++][63+:2] = 3;
+  c[{key}].b[j++] += 4;
+  invalid = 5;
+  c[{key}].a[invalid] = '1;
+  dst = c[{key}];
+  if (i != 4 || j != 0 || dst.tag != 7) $fatal(1, "indices");
+  if (dst.a[4] !== 65'h10000000000000001 || dst.a[3] !== 65'h18000000000000002 ||
+      dst.a[2] !== 3 || dst.b[-1] != 9 || dst.b[-2] != 4 || dst.b[0] != 6)
+    $fatal(1, "selected row");
+  if (backup[{key}].a[3] !== 2 || backup[{key}].b[-1] != 5) $fatal(1, "copy");
+  ordered = c[{key}].a;
+  if (ordered[5] !== dst.a[4] || ordered[7] !== dst.a[2]) $fatal(1, "order");
+  c[{key}].a = '{{11, 12, 13}};
+  if (c[{key}].a[3] !== 12 || c[{key}].b[-1] != 9) $fatal(1, "whole row");
+  c.delete();
+  if (c.size() || backup[{key}].a[4] !== src.a[4]) $fatal(1, "delete");
+"""
+            if storage == 'automatic':
+                design = module(record + f"task automatic check_rows(); {decl}\n{body}endtask",
+                                "check_rows();")
+            else:
+                design = module(record + decl, body)
+            yield Case(f'member_row_{storage}_{kind}', design)
+    yield Case('member_row_queue_methods', module(record + """
+entry q[$], d[], src, dst, pair[2];
+task automatic update(ref entry v[$]);
+  v[0].a[2] += 1;
+endtask
+""", init + """
+  q.push_back(src);
+  update(q);
+  q.insert(0, src);
+  pair = q;
+  if (pair[0].a[2] !== 3 || pair[1].a[2] !== 4 ||
+      pair[0].b[-1] != 5 || pair[1].tag != 7) $fatal(1, "fixed destination");
+  dst = q.pop_back();
+  if (dst.a[2] !== 4 || q[0].a[2] !== 3) $fatal(1, "pop");
+  d = new[1];
+  d[0] = q.pop_front();
+  d = new[3](d);
+  if (q.size() || d[0].a[4] !== 65'h10000000000000001 || d[0].b[-2] != 4)
+    $fatal(1, "resize");
+"""))
+    yield Case('member_row_nested_singleton', module("""
+typedef struct { logic [7:0] one[7:7]; int tag; } nested;
+typedef struct { int k; nested inner; } entry;
+entry q[$], src, dst;
+int i, j;
+""", """
+  src = '{4, '{'{8'he5}, 9}};
+  q = '{src, src};
+  i = 0; j = 7;
+  q[i++].inner.one[j++][3:0] = 4'hc;
+  dst = q[0];
+  if (i != 1 || j != 8 || dst.inner.one[7] !== 8'hec || dst.inner.tag != 9 ||
+      q[1].inner.one[7] !== 8'he5) $fatal(1, "nested singleton");
+"""))
+
+
 def cases():
     result = []
     for nested in (False, True):
@@ -281,6 +366,7 @@ task automatic check_value();
 endtask
 ''', 'source.queues[0].push_back(7); source.queues[1].push_back(11); check_value();')))
     result.extend(ordering_cases())
+    result.extend(container_cases())
     return result
 
 
@@ -308,6 +394,20 @@ def main():
                     failures.append(f'{case.name} {flags}: exit={result.returncode}\n'
                                     f'{result.stdout}\n{result.stderr}')
                 checks += 1
+        # SIR_SPEC 5.9 admits only single-value members in the record of
+        # a formatted container. Reject an array in any member position
+        # before constructing that layout.
+        for members in ('int a[2]; int tag;', 'int tag; int a[2];',
+                        'int tag; struct { int a[2]; } inner;'):
+            path = root / 'format_row.sv'
+            path.write_text(module(f'typedef struct {{ {members} }} rec; rec q[$];',
+                                   '$display("%p", q);'))
+            result = bounded_run.run([binary, path.name], cwd=root, timeout=20)
+            if (result.returncode != 2 or result.stdout or
+                    not re.search(r'format_row\.sv:\d+:\d+: error: unsupported: '
+                                  r'assignment-pattern formatting of this type', result.stderr)):
+                failures.append(f'format {members}: exit={result.returncode}\n{result.stderr}')
+            checks += 1
     print(f'struct-array-members: {checks} checks; {len(failures)} failures')
     for failure in failures:
         print(failure)

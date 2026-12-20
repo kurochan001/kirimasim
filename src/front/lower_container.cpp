@@ -294,16 +294,24 @@ Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& 
                          slang::SourceLocation sl) {
     std::vector<sir::ArrayDim> dims = leaf.dims;
     const auto& element = arrayElement(*leaf.type, dims);
-    if (!dims.empty()) unsupported(sl, "container of unpacked structures with array members");
-    Type t = typeOf(element, sl);
+    const auto row = packedRow(*leaf.type, sl);
+    if (!dims.empty() && (!row || !leaf.dims.empty() || leaf.initialized))
+        unsupported(sl,
+                    "container of unpacked structures with array members of this type or default");
+    Type t = row ? row->value : typeOf(element, sl);
+    // The outer container holds a row as a single member value. For
+    // associative keys the declared bounds are consumed by the front's
+    // selects and the entry holds the resulting integral value (4.2).
+    std::optional<sir::FixedRow> fixed;
+    if (row) fixed = row->row;
     sir::ConstId preset = memberElementDefault(leaf, t, sl);
     for (auto it = levels.rbegin(); it != levels.rend(); ++it) {
         if (it->kind == ContainerLevel::Kind::Assoc)
             t = associativeRow(*it->key, t, sl, preset);
         else
             t = containerRow(it->kind == ContainerLevel::Kind::Queue, t,
-                             it->bound == 0 ? 0 : std::uint64_t{it->bound} + 1, std::nullopt,
-                             preset, sl);
+                             it->bound == 0 ? 0 : std::uint64_t{it->bound} + 1, fixed, preset, sl);
+        fixed.reset();
         preset = sir::kNone;
     }
     return t;
@@ -1067,6 +1075,7 @@ Val Lowerer::lowerStructQueueMethod(const ast::CallExpression& call,
     std::vector<Val> values;
     if (name == "insert" || name == "push_front" || name == "push_back") {
         aggregateValues(*args[name == "insert" ? 2 : 1], record, values, sl);
+        packMemberRows(record, values, sl);
         if (values.size() != members.size())
             throw std::logic_error("structure value of another shape");
     }
@@ -1112,9 +1121,13 @@ bool Lowerer::structContainerPop(const ast::Expression& e, std::vector<Val>& out
         const Storage member = leafAt(*st, k);
         const Type row = storageType(member);
         const auto receiver = referencePlace(storagePlace(member), false, sl);
-        out.push_back(emit(name == "pop_front" ? Op::QueuePopFront : Op::QueuePopBack,
-                           design_.typeEntry(row.detail).value,
-                           {Operand::typeRow(row.detail), receiver.op}, sl));
+        const auto& entry = design_.typeEntry(row.detail);
+        const auto value = emit(name == "pop_front" ? Op::QueuePopFront : Op::QueuePopBack,
+                                entry.value, {Operand::typeRow(row.detail), receiver.op}, sl);
+        if (entry.fixedRow)
+            unpackRow(value, *entry.fixedRow, out, sl);
+        else
+            out.push_back(value);
     }
     return true;
 }

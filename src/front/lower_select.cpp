@@ -186,9 +186,8 @@ Val Lowerer::lowerElementSelect(const ast::Expression& e) {
         return emit(Op::ContainerRead, design_.typeEntry(value.type.detail).value,
                     {value.op, index.op}, sl);
     }
-    if (const auto* outer = es.value().as_if<ast::ElementSelectExpression>();
-        vt.isUnpackedArray() && outer && isDynamicContainer(*outer->value().type)) {
-        const auto row = lowerExpr(*outer);
+    if (isRow(es.value())) {
+        const auto row = rowValue(es.value(), sl);
         const auto leaf = typeOf(*e.type, sl);
         const auto pos = bitPosition(es.selector(), vt.getFixedRange(), leaf.width);
         const auto bits = integral(sir::isFourState(leaf), false, leaf.width);
