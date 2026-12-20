@@ -208,7 +208,8 @@ void Lowerer::bitstreamPlaces(const ast::Expression& e, std::vector<Place>& out,
     out.push_back(placeOf(e, sl));
 }
 
-void Lowerer::arrayPlaces(ArrayBase s, std::vector<std::int64_t> indices, std::vector<Place>& out) {
+void Lowerer::arrayPlaces(const ArrayBase& s, std::vector<std::int64_t> indices,
+                          std::vector<Place>& out) {
     const std::vector<sir::ArrayDim>& dims = dimsOf(s);
     if (indices.size() == dims.size()) {
         out.push_back(elementPlace(s, indices));

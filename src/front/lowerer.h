@@ -1581,7 +1581,8 @@ public:
     void bitstreamPlaces(const ast::Expression& e, std::vector<Place>& out,
                          slang::SourceLocation sl);
     /// The element places of the (sub-)array of s at indices, in order.
-    void arrayPlaces(ArrayBase s, std::vector<std::int64_t> indices, std::vector<Place>& out);
+    void arrayPlaces(const ArrayBase& s, std::vector<std::int64_t> indices,
+                     std::vector<Place>& out);
     /// The single places of the leaves of type t at s, in order.
     void storagePlaces(const Storage& s, const ast::Type& t, std::vector<Place>& out,
                        slang::SourceLocation sl);
