@@ -54,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The start of a run takes time in proportion to the size of a process or subroutine with very many branches. It grew with the square of their number: a process of 4,000 statements with conditional operators took 9 s before time 0 ([#312](https://github.com/kurochan001/kirimasim/issues/312)).
 - A `ref` or `const ref` argument of an unpacked structure type takes an element of a queue, a dynamic array or an associative array, and a structure with such an array among its members (13.5.2, 7.10.3). The run ended with an internal error. An element of a class type in a queue or dynamic array, which ended so too, is reported as not implemented with its position ([#313](https://github.com/kurochan001/kirimasim/issues/313)).
 - A select into a queue, dynamic array or associative array of a class property evaluates the expression that gives the object once, as `get().q[i] = v` and `get().m[k]` do. It ran twice, with its side effects, and so did that of `delete(key)` on an associative array (8.5, 11.4.1) ([#315](https://github.com/kurochan001/kirimasim/issues/315)).
+- A row of an array of class handles with more than one dimension can be the actual of a `ref` or `const ref` argument (13.5.2). The run ended with an internal error ([#322](https://github.com/kurochan001/kirimasim/issues/322)).
 
 ## [0.7.0] - 2026-12-19
 

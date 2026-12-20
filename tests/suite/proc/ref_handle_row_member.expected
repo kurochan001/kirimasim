@@ -1,0 +1,104 @@
+up 0 constant const ref: 5 | 1 2 3 4 5 6
+up 0 constant ref: 5 | 1 102 3 4 5 6
+up 0 constant method: 205 | 1 103 3 4 5 6
+up 0 constant wait: 207 | 1 104 3 4 5 6
+up 0 variable const ref: 209 | 1 104 3 4 5 6
+up 0 variable ref: 209 | 1 106 3 4 5 6
+up 0 variable method: 213 | 1 107 3 4 5 6
+up 0 variable wait: 215 | 1 108 3 4 5 6
+up 1 constant const ref: 11 | 1 108 3 4 5 6
+up 1 constant ref: 11 | 1 108 3 110 5 6
+up 1 constant method: 223 | 1 108 3 111 5 6
+up 1 constant wait: 225 | 1 108 3 112 5 6
+up 1 variable const ref: 227 | 1 108 3 112 5 6
+up 1 variable ref: 227 | 1 108 3 114 5 6
+up 1 variable method: 231 | 1 108 3 115 5 6
+up 1 variable wait: 233 | 1 108 3 116 5 6
+up 2 constant const ref: 17 | 1 108 3 116 5 6
+up 2 constant ref: 17 | 1 108 3 116 5 118
+up 2 constant method: 241 | 1 108 3 116 5 119
+up 2 constant wait: 243 | 1 108 3 116 5 120
+up 2 variable const ref: 245 | 1 108 3 116 5 120
+up 2 variable ref: 245 | 1 108 3 116 5 122
+up 2 variable method: 249 | 1 108 3 116 5 123
+up 2 variable wait: 251 | 1 108 3 116 5 124
+down 2 constant const ref: 5 | 1 2 3 4
+down 2 constant ref: 5 | 1 102 3 4
+down 2 constant method: 205 | 1 103 3 4
+down 2 constant wait: 207 | 1 104 3 4
+down 2 variable const ref: 209 | 1 104 3 4
+down 2 variable ref: 209 | 1 106 3 4
+down 2 variable method: 213 | 1 107 3 4
+down 2 variable wait: 215 | 1 108 3 4
+down 1 constant const ref: 11 | 1 108 3 4
+down 1 constant ref: 11 | 1 108 3 110
+down 1 constant method: 223 | 1 108 3 111
+down 1 constant wait: 225 | 1 108 3 112
+down 1 variable const ref: 227 | 1 108 3 112
+down 1 variable ref: 227 | 1 108 3 114
+down 1 variable method: 231 | 1 108 3 115
+down 1 variable wait: 233 | 1 108 3 116
+offset -1 constant const ref: 14 | 1 2 3 4 5 6 7 8 9
+offset -1 constant ref: 14 | 1 2 102 4 5 6 7 8 9
+offset -1 constant method: 311 | 1 2 103 4 5 6 7 8 9
+offset -1 constant wait: 314 | 1 2 104 4 5 6 7 8 9
+offset -1 variable const ref: 317 | 1 2 104 4 5 6 7 8 9
+offset -1 variable ref: 317 | 1 2 106 4 5 6 7 8 9
+offset -1 variable method: 323 | 1 2 107 4 5 6 7 8 9
+offset -1 variable wait: 326 | 1 2 108 4 5 6 7 8 9
+offset 0 constant const ref: 32 | 1 2 108 4 5 6 7 8 9
+offset 0 constant ref: 32 | 1 2 108 4 5 110 7 8 9
+offset 0 constant method: 344 | 1 2 108 4 5 111 7 8 9
+offset 0 constant wait: 347 | 1 2 108 4 5 112 7 8 9
+offset 0 variable const ref: 350 | 1 2 108 4 5 112 7 8 9
+offset 0 variable ref: 350 | 1 2 108 4 5 114 7 8 9
+offset 0 variable method: 356 | 1 2 108 4 5 115 7 8 9
+offset 0 variable wait: 359 | 1 2 108 4 5 116 7 8 9
+offset 1 constant const ref: 50 | 1 2 108 4 5 116 7 8 9
+offset 1 constant ref: 50 | 1 2 108 4 5 116 7 8 118
+offset 1 constant method: 377 | 1 2 108 4 5 116 7 8 119
+offset 1 constant wait: 380 | 1 2 108 4 5 116 7 8 120
+offset 1 variable const ref: 383 | 1 2 108 4 5 116 7 8 120
+offset 1 variable ref: 383 | 1 2 108 4 5 116 7 8 122
+offset 1 variable method: 389 | 1 2 108 4 5 116 7 8 123
+offset 1 variable wait: 392 | 1 2 108 4 5 116 7 8 124
+deep 0 constant const ref: 91 | 1 2 3 4 5 6 7 8 9 10 11 12
+deep 0 constant ref: 91 | 1 2 3 4 5 102 7 8 9 10 11 12
+deep 0 constant method: 667 | 1 2 3 4 5 103 7 8 9 10 11 12
+deep 0 constant wait: 673 | 1 2 3 4 5 104 7 8 9 10 11 12
+deep 0 constant passed on: 213 | 1 2 3 4 5 105 7 8 9 10 11 12
+deep 0 constant two indices: 5 | 1 106 3 4 5 105 7 8 9 10 11 12
+deep 0 variable const ref: 893 | 1 106 3 4 5 105 7 8 9 10 11 12
+deep 0 variable ref: 893 | 1 106 3 4 5 108 7 8 9 10 11 12
+deep 0 variable method: 911 | 1 106 3 4 5 109 7 8 9 10 11 12
+deep 0 variable wait: 917 | 1 106 3 4 5 110 7 8 9 10 11 12
+deep 0 variable passed on: 225 | 1 106 3 4 5 111 7 8 9 10 11 12
+deep 0 variable two indices: 213 | 1 112 3 4 5 111 7 8 9 10 11 12
+deep 1 constant const ref: 217 | 1 112 3 4 5 111 7 8 9 10 11 12
+deep 1 constant ref: 217 | 1 112 3 4 5 111 7 8 9 10 11 114
+deep 1 constant method: 829 | 1 112 3 4 5 111 7 8 9 10 11 115
+deep 1 constant wait: 835 | 1 112 3 4 5 111 7 8 9 10 11 116
+deep 1 constant passed on: 243 | 1 112 3 4 5 111 7 8 9 10 11 117
+deep 1 constant two indices: 23 | 1 112 3 4 5 111 7 118 9 10 11 117
+deep 1 variable const ref: 1067 | 1 112 3 4 5 111 7 118 9 10 11 117
+deep 1 variable ref: 1067 | 1 112 3 4 5 111 7 118 9 10 11 120
+deep 1 variable method: 1085 | 1 112 3 4 5 111 7 118 9 10 11 121
+deep 1 variable wait: 1091 | 1 112 3 4 5 111 7 118 9 10 11 122
+deep 1 variable passed on: 255 | 1 112 3 4 5 111 7 118 9 10 11 123
+deep 1 variable two indices: 243 | 1 112 3 4 5 111 7 124 9 10 11 123
+single 0 constant const ref: 1 | 1 2
+single 0 constant ref: 1 | 102 2
+single 0 constant method: 102 | 103 2
+single 0 constant wait: 103 | 104 2
+single 0 variable const ref: 104 | 104 2
+single 0 variable ref: 104 | 106 2
+single 0 variable method: 106 | 107 2
+single 0 variable wait: 107 | 108 2
+single 1 constant const ref: 2 | 108 2
+single 1 constant ref: 2 | 108 110
+single 1 constant method: 110 | 108 111
+single 1 constant wait: 111 | 108 112
+single 1 variable const ref: 112 | 108 112
+single 1 variable ref: 112 | 108 114
+single 1 variable method: 114 | 108 115
+single 1 variable wait: 115 | 108 116

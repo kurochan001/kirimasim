@@ -822,6 +822,21 @@ Subroutine virtualSignature(const VirtualSlot& slot) {
     return sub;
 }
 
+namespace {
+/// Whether indices are constants that name the left bound of each dimension.
+bool leftBounds(const Design& d, std::span<const Operand> indices, std::span<const ArrayDim> dims) {
+    for (std::size_t k = 0; k < dims.size(); ++k) {
+        const Operand& index = indices[k];
+        if (index.kind != Operand::Kind::Const || index.id >= d.constants.size()) return false;
+        const Constant& value = d.constants[index.id];
+        if (value.type != s2(64) || value.aWords.size() != 1 ||
+            value.aWords[0] != static_cast<std::uint64_t>(dims[k].left))
+            return false;
+    }
+    return true;
+}
+}  // namespace
+
 bool classReferenceShape(const Design& d, std::span<const FrameVar> frame,
                          std::span<const BasicBlock> blocks, const Operand& reference,
                          std::span<const ArrayDim> expected) {
@@ -873,10 +888,18 @@ bool classReferenceShape(const Design& d, std::span<const FrameVar> frame,
                         frame[base.id].type.object == kNone || !sameDimensions(*dims, expected))
                         return false;
                 } else if (in.op == Op::RefMake) {
-                    const auto indices = in.operands.size() - 1;
-                    if (indices == 0) {
-                        if (!sameDimensions(*dims, expected)) return false;
-                    } else if (indices != dims->size() || !expected.empty())
+                    // Without indices the whole array, with all of them an
+                    // element, or the array that it begins: its other
+                    // indices are then the left bounds (SIR_SPEC.md 8).
+                    const auto indices = std::span(in.operands).subspan(1);
+                    const std::span declared(*dims);
+                    if (indices.empty()) {
+                        if (!sameDimensions(declared, expected)) return false;
+                    } else if (indices.size() != declared.size() ||
+                               expected.size() >= declared.size() ||
+                               !sameDimensions(declared.last(expected.size()), expected) ||
+                               !leftBounds(d, indices.last(expected.size()),
+                                           declared.last(expected.size())))
                         return false;
                 } else
                     return false;

@@ -695,6 +695,43 @@ TEST(ClassSir, ClassReferencesProveScalarArrayAndElementOriginsIndependentlyOfTh
     EXPECT_FALSE(errors(forged.d).empty());
 }
 
+TEST(ClassSir, AClassReferenceWithEveryIndexNamesTheRowThatItBegins) {
+    // The array of the argument follows the indices that chose it: the others
+    // are constants, the left bounds (SIR_SPEC.md 8).
+    struct Case {
+        std::vector<ArrayDim> formal;
+        std::uint64_t last;
+        bool valid;
+    };
+    for (const Case& c :
+         {Case{{{5, 4}}, 5, true}, Case{{{1, 0}}, 5, true}, Case{{{5, 4}}, 4, false},
+          Case{{{5, 3}}, 5, false}, Case{{{0, 2}, {5, 4}}, 5, false}, Case{{}, 4, true}}) {
+        for (const bool runtime : {false, true}) {
+            Fixture f;
+            f.d.slots[0].dims = {{0, 2}, {5, 4}};
+            const auto callee = f.refFunction(Direction::Ref, c.formal);
+            const auto first = runtime
+                                   ? f.emit(Op::Load, f.d.slots[1].type, {Operand::slot(SlotId{1})})
+                                   : f.constant(s2(64), 1);
+            const auto reference =
+                f.emit(Op::RefMake, classRefType(ClassId{1}),
+                       {Operand::slot(SlotId{0}), first, f.constant(s2(64), c.last)});
+            f.emit(Op::Call, voidType(), {Operand::subroutine(callee), reference});
+            EXPECT_EQ(errors(f.d).empty(), c.valid)
+                << c.formal.size() << ' ' << c.last << ' ' << runtime << ": " << errors(f.d);
+        }
+    }
+    // An index known only at run time is no left bound.
+    Fixture f;
+    f.d.slots[0].dims = {{0, 2}, {5, 4}};
+    const auto callee = f.refFunction(Direction::Ref, {{5, 4}});
+    const auto last = f.emit(Op::Load, f.d.slots[1].type, {Operand::slot(SlotId{1})});
+    const auto reference = f.emit(Op::RefMake, classRefType(ClassId{1}),
+                                  {Operand::slot(SlotId{0}), f.constant(s2(64), 1), last});
+    f.emit(Op::Call, voidType(), {Operand::subroutine(callee), reference});
+    EXPECT_NE(errors(f.d).find("class ref argument has the wrong shape"), std::string::npos);
+}
+
 TEST(ClassSir, ReadOnlyClassReferencesCannotBeDowngradedStoredOrPassedAsMutableRefs) {
     for (const bool readonly : {false, true}) {
         Fixture f;
