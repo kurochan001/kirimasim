@@ -547,6 +547,9 @@ errors. Existing source bodies and expectations are unchanged.
   one-dimensional fixed-size array of integers. The [tests](../tests/cli/run_struct_array_member_tests.py)
   cover element updates and copies of the structure. Explicit defaults for
   these array members and printing the structure with `%p` remain unsupported.
+- An element of a fixed-size row can be a `ref` or `const ref` argument.
+  A waiting task keeps its reference even when the caller removes the
+  element or resizes the array (7.10.3, 13.5.2).
 - A row of a queue or dynamic array still cannot be a `ref` argument or the
   target of the ordering methods, `$readmem` or `$fread`. Functions returning
   a container of structures remain unsupported.
