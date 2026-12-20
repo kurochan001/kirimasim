@@ -274,6 +274,7 @@ Prints the unit and precision of the same targets as 5.2 in one line, `Time scal
 
 ### 6.3 Input
 
+- **The target of a function that may write nothing (step T):** the indices and handles of a target of `$fgets`, `$fread`, `$fscanf`, `$sscanf` and `$value$plusargs` are evaluated once, before the function reads, whether or not the target gets a value (rule of this document; the standard does not say it).
 - `$fgetc` returns one byte, or -1 on an error or EOF. `$ungetc` pushes back one character (checked: 21.3.4.1).
 - `$fgets` reads until the variable is full, a newline (which is included), or EOF, and returns the number of characters read; 0 on an error (checked: 21.3.4.2).
 - `$fread` reads 2-state data byte by byte, most significant first. When reading into a memory it follows start and count (checked: 21.3.4.4).

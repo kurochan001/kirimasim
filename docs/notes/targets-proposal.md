@@ -2,7 +2,7 @@
 
 [日本語](targets-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-20. Base `e1a0c4bc5`. Status: **waiting for approval**. It covers five of the seven missing targets of step T in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md). Clauses are those of IEEE 1800-2023, in our own words.
+Date: 2026-12-20. Base `e1a0c4bc5`. Status: **approved (2026-12-20)**. It covers five of the seven missing targets of step T in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md). Clauses are those of IEEE 1800-2023, in our own words.
 
 **What ran.**
 

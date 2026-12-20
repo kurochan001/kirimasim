@@ -97,7 +97,8 @@ argument of `$isunbounded` is a parameter name); added 2026-12-16, approved; #82
 SYSTEM_TASKS.md 3.10; added 2026-12-16, approved; #121), with which the vector extension of
 SYSTEM_TASKS.md 3.10 applies. Likewise `explicit-static` (6.21: a variable declared with an
 initializer in a static task, function or procedural block, where it could be declared automatic,
-needs the keyword `static`; added 2026-12-16, approved; #82). `-Wno-error=<name>` makes each a
+needs the keyword `static`; added 2026-12-16, approved; #82). Likewise `nonstandard-randomize` (18.12: the arguments of `std::randomize` are names of variables, and an element select or a member access is not one; step T).
+`-Wno-error=<name>` makes each a
 warning again. It turns on `unused-result`, which slang leaves off, because 13.4.1 asks for a warning when a
 nonvoid function is called as a statement without a cast to `void`; this covers built-in methods
 such as `pop_front` and `randomize`, and system functions. `-Wno-error=unsized-concat` and
