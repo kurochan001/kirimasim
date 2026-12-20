@@ -167,7 +167,6 @@ ILLEGAL = [
 REFUSED = [
     (DYNAMIC, "array element.*|(part|bit) of element", ".*",
      "7.10: containers of structures with array members"),
-    (PROPERTY, ".*", UPDATES, "10.4.2, 8.5: a nonblocking assignment to a class property"),
 ]
 
 

@@ -268,12 +268,6 @@ unsupported_matrix/net_unpacked_init.sv:3:8: error: unsupported: assignment to a
 unsupported_matrix/net_unpacked_init.sv:7:8: error: unsupported: assignment to a whole unpacked array (not implemented yet)
 unsupported_matrix/net_unpacked_init.sv:9:10: error: unsupported: assignment to a whole unpacked array (not implemented yet)
 unsupported_matrix/port_ref.sv:2:24: error: unsupported: ref port (not implemented yet)
-unsupported_matrix/property_nonblocking.sv:10:5: error: unsupported: class property nonblocking or delayed target (not implemented yet)
-unsupported_matrix/property_nonblocking.sv:13:5: error: unsupported: class property nonblocking or delayed target (not implemented yet)
-unsupported_matrix/property_nonblocking.sv:16:5: error: unsupported: class property nonblocking or delayed target (not implemented yet)
-unsupported_matrix/property_nonblocking.sv:20:5: error: unsupported: class property nonblocking or delayed target (not implemented yet)
-unsupported_matrix/property_nonblocking.sv:25:7: error: unsupported: class property nonblocking or delayed target (not implemented yet)
-unsupported_matrix/property_nonblocking.sv:30:7: error: unsupported: class property nonblocking or delayed target (not implemented yet)
 unsupported_matrix/sformat_const_too_many.sv:11:23: error: too many arguments for the format
 unsupported_matrix/sformat_const_too_many.sv:14:23: error: too many arguments for the format
 unsupported_matrix/sformat_const_too_many.sv:17:23: error: too many arguments for the format

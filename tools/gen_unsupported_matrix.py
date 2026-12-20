@@ -54,7 +54,9 @@ ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_typ
             "array_method_property", "bitstream_cast_literal", "fixed_rows_display_p",
             "fixed_rows_to_other_kind", "parameter_struct_index",
             # Step T (13.5.2, SIR_SPEC.md 5.8).
-            "property_ref"}
+            "property_ref",
+            # Instance property updates (8.29, 10.4.2).
+            "property_nonblocking"}
 # Former unsupported imports that the CLI runs against its scalar C fixture.
 DPI_ACCEPTED = {"dpi_called_first", "dpi_c_name", "dpi_context", "dpi_generate", "dpi_int_function",
                 "dpi_inout_open_array", "dpi_interface", "dpi_package", "dpi_pure", "dpi_task", "dpi_two_instances",

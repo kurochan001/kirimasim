@@ -52,6 +52,7 @@ output_array_slice
 parameter_struct_index
 port_inout_part
 process_variable
+property_nonblocking
 property_ref
 randsequence
 semaphore_variable

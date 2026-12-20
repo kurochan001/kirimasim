@@ -385,9 +385,7 @@ TEST(ClassFront, UnsupportedClassBoundariesAreSourceDiagnostics) {
          {"class Box;int data;endclass module top;Box a;int r;initial begin a=new;"
           "r<=@(a.data) 7;end endmodule",
           // Events in a dynamic container stay unsupported (15.5).
-          "class Box;event e[$];endclass module top;Box a;initial a=new;endmodule",
-          "class Box;int data;endclass module top;Box a;initial begin a=new;a.data<=3;end "
-          "endmodule"}) {
+          "class Box;event e[$];endclass module top;Box a;initial a=new;endmodule"}) {
         const auto compiled = compile(source);
         EXPECT_FALSE(compiled.success) << source;
         EXPECT_TRUE(compiled.unsupported) << compiled.diagnostics << compiled.verifyErrors;
@@ -398,6 +396,16 @@ TEST(ClassFront, UnsupportedClassBoundariesAreSourceDiagnostics) {
     EXPECT_FALSE(initialized.success);
     EXPECT_TRUE(initialized.unsupported);
     EXPECT_TRUE(initialized.verifyErrors.empty());
+}
+TEST(ClassFront, ScalarPropertyAcceptsAnUpdate) {
+    const auto update = compile(
+        "class Box;int data;endclass module top;Box a;initial begin a=new;a.data<=3;end endmodule");
+    ASSERT_TRUE(update.success) << update.diagnostics << update.verifyErrors;
+    EXPECT_FALSE(update.unsupported);
+    EXPECT_TRUE(update.verifyErrors.empty());
+    k::Context ctx;
+    const auto run = kirimasim::test::runVerified(update.design(), ctx);
+    EXPECT_EQ(run.reason, k::EndReason::Quiescent) << run.error;
 }
 TEST(ClassFront, NullMethodChecksFollowArgumentEffectsAndPrecedeTheBody) {
     auto compiled = compile(R"(
@@ -596,11 +604,9 @@ TEST(ClassFront, SelectedPropertyWritesKeepTheirSourceBoundaries) {
                         "module top;Box a;event go;int at=1;initial begin a=new;") +
             statement + "end endmodule";
         const auto compiled = compile(source);
-        EXPECT_FALSE(compiled.success) << statement;
-        EXPECT_TRUE(compiled.unsupported) << compiled.diagnostics << compiled.verifyErrors;
-        EXPECT_NE(compiled.diagnostics.find("class property nonblocking or delayed target"),
-                  std::string::npos)
-            << compiled.diagnostics;
+        ASSERT_TRUE(compiled.success) << statement << compiled.diagnostics << compiled.verifyErrors;
+        EXPECT_FALSE(compiled.unsupported) << statement;
+        EXPECT_TRUE(compiled.diagnostics.empty()) << compiled.diagnostics;
         EXPECT_TRUE(compiled.verifyErrors.empty()) << compiled.verifyErrors;
     }
     const auto constant =
