@@ -204,6 +204,39 @@ TEST(ImplicitFront, ActualImplicitContainerReadsRemainDiagnosed) {
     }
 }
 
+TEST(ImplicitFront, ContinuousAssignmentReportsContainersReadThroughVirtualInterfaces) {
+    // 25.9, SCHEDULER_SPEC.md 6.3: the container of any instance may be the
+    // one that a function reads through a handle, in its own body or in a
+    // function of the interface.
+    for (const auto* body : {"return x.q[0];", "return x.first();"}) {
+        const auto compiled =
+            compile(std::string("interface bus;int q[$];function int first();return q[0];"
+                                "endfunction endinterface module top;bus b();"
+                                "virtual bus x=b;wire [31:0] observed;function int read();") +
+                    body + "endfunction assign observed=read();endmodule");
+        EXPECT_FALSE(compiled.success) << body;
+        EXPECT_NE(compiled.diagnostics.find("implicit sensitivity to dynamic container values"),
+                  std::string::npos)
+            << body << compiled.diagnostics;
+    }
+}
+
+TEST(ImplicitFront, GuardsThatWriteThroughVirtualInterfacesAreReported) {
+    // SCHEDULER_SPEC.md 9.5: the kernel evaluates a guard in the middle of a
+    // write, so the guard may not write itself, whichever instance it is.
+    for (const auto* body : {"x.v=1;return 1;", "return x.set();"})
+        for (const auto* wait : {"wait(ask());", "@(posedge go iff ask());", "@(ask());"}) {
+            const auto compiled =
+                compile(std::string("interface bus;int v;function bit set();v=1;return 1;"
+                                    "endfunction endinterface module top;bus b();"
+                                    "virtual bus x=b;bit go;function bit ask();") +
+                        body + "endfunction initial begin " + wait + "end endmodule");
+            EXPECT_FALSE(compiled.success) << body << wait;
+            EXPECT_NE(compiled.diagnostics.find("that writes a variable or net"), std::string::npos)
+                << body << wait << compiled.diagnostics;
+        }
+}
+
 TEST(ImplicitFront, WildcardObjectObservationBoundaryIsPreserved) {
     auto compiled = compile(R"(
 class Box;int value;endclass

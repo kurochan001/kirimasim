@@ -1,0 +1,128 @@
+; sir format 0
+precision 1ns
+source 0 "virtual_interface_calls.sv"
+instance 0 "top" def="top" parent=-
+instance 1 "top.b1" def="bus" parent=0
+instance 2 "top.b2" def="bus" parent=0
+slot %s0 "top.b1.u" : s2<32> var inst=1
+slot %s1 "top.b1.v" : s2<32> var inst=1
+slot %s2 "top.b1.w" : s2<32> var inst=1
+slot %s3 "top.b2.u" : s2<32> var inst=2
+slot %s4 "top.b2.v" : s2<32> var inst=2
+slot %s5 "top.b2.w" : s2<32> var inst=2
+slot %s6 "top.x" : vif<0> var inst=0
+slot %s7 "top.a" : s2<32> var inst=0
+slot %s8 "top.own.n" : s2<32> var inst=0 sub=@0
+slot %s9 "top.relay.n" : s2<32> var inst=0 sub=@1
+slot %s10 "top.b1.set.n" : s2<32> var inst=1 sub=@2
+slot %s11 "top.b2.set.n" : s2<32> var inst=2 sub=@3
+slot %s12 "top.both.n" : s2<32> var inst=0 sub=@4
+
+subroutine @0 "top.own" function static inst=0 ret=void {  ; 0:18:17
+  param input "n" : s2<32> -> %s8
+  frame %f0 "" : ref<s2<32>>
+bb0:
+  %t0 = load s2<32> %s8  ; 0:19:11
+  %t1 = load vif<0> %s6  ; 0:19:5
+  %t2 = eq i2<1> %t1, const vif<0> 2  ; 0:19:5
+  br.if %t2, bb2, bb3  ; 0:19:5
+bb1:
+  store.ref %f0, %t0  ; 0:19:5
+  ret  ; 0:18:17
+bb2:
+  %t3 = ref.make ref %s0  ; 0:19:5
+  fstore %f0, %t3  ; 0:19:5
+  br bb1  ; 0:19:5
+bb3:
+  %t4 = eq i2<1> %t1, const vif<0> 3  ; 0:19:5
+  br.if %t4, bb4, bb5  ; 0:19:5
+bb4:
+  %t5 = ref.make ref %s3  ; 0:19:5
+  fstore %f0, %t5  ; 0:19:5
+  br bb1  ; 0:19:5
+bb5:
+  syscall "$fatal", name "top.own", const i2<32> 32'h00000001, "null virtual interface"  ; 0:19:5
+  br bb1  ; 0:19:5
+}
+
+subroutine @1 "top.relay" function static inst=0 ret=void {  ; 0:21:17
+  param input "n" : s2<32> -> %s9
+bb0:
+  %t0 = load vif<0> %s6  ; 0:22:5
+  %t1 = eq i2<1> %t0, const vif<0> 2  ; 0:22:5
+  br.if %t1, bb2, bb3  ; 0:22:5
+bb1:
+  ret  ; 0:21:17
+bb2:
+  %t2 = load s2<32> %s9  ; 0:22:11
+  call @2, %t2  ; 0:22:5
+  br bb1  ; 0:22:5
+bb3:
+  %t3 = eq i2<1> %t0, const vif<0> 3  ; 0:22:5
+  br.if %t3, bb4, bb5  ; 0:22:5
+bb4:
+  %t4 = load s2<32> %s9  ; 0:22:11
+  call @3, %t4  ; 0:22:5
+  br bb1  ; 0:22:5
+bb5:
+  syscall "$fatal", name "top.relay", const i2<32> 32'h00000001, "null virtual interface"  ; 0:22:5
+  br bb1  ; 0:22:5
+}
+
+subroutine @2 "top.b1.set" function static inst=1 ret=void {  ; 0:8:17
+  param input "n" : s2<32> -> %s10
+bb0:
+  %t0 = load s2<32> %s10  ; 0:9:9
+  store %s1, %t0  ; 0:9:5
+  ret  ; 0:8:17
+}
+
+subroutine @3 "top.b2.set" function static inst=2 ret=void {  ; 0:8:17
+  param input "n" : s2<32> -> %s11
+bb0:
+  %t0 = load s2<32> %s11  ; 0:9:9
+  store %s4, %t0  ; 0:9:5
+  ret  ; 0:8:17
+}
+
+subroutine @4 "top.both" function static inst=0 ret=void {  ; 0:24:17
+  param input "n" : s2<32> -> %s12
+bb0:
+  %t0 = load s2<32> %s12  ; 0:25:9
+  call @0, %t0  ; 0:25:5
+  %t1 = load s2<32> %s12  ; 0:26:11
+  call @1, %t1  ; 0:26:5
+  ret  ; 0:24:17
+}
+
+process @0 "top.$static" kind=static-init inst=0 writes=%s6 {  ; 0:15:15
+bb0:
+  store %s6, const vif<0> 2  ; 0:15:15
+  ret  ; 0:13:8
+}
+
+process @1 "top.always_comb0" kind=comb inst=0 trigger=any(%s7),any(%s6) writes=%s8,%s0,%s3 through=%s0,%s3 {  ; 0:29:3
+bb0:
+  %t0 = load s2<32> %s7  ; 0:29:19
+  call @0, %t0  ; 0:29:15
+  ret  ; 0:29:3
+}
+
+process @2 "top.initial0" kind=initial inst=0 writes=%s9,%s10,%s1,%s11,%s4 through=%s10,%s1,%s11,%s4 {  ; 0:30:3
+bb0:
+  call @1, const s2<32> 32'h00000001  ; 0:30:11
+  ret  ; 0:30:3
+}
+
+process @3 "top.initial1" kind=initial inst=0 writes=%s12,%s8,%s9,%s0,%s3,%s10,%s1,%s11,%s4 through=%s0,%s3,%s10,%s1,%s11,%s4 {  ; 0:31:3
+bb0:
+  call @4, const s2<32> 32'h00000002  ; 0:31:11
+  ret  ; 0:31:3
+}
+
+process @4 "top.initial2" kind=initial inst=0 writes=%s1,%s9,%s10,%s11,%s4 through=%s10,%s11,%s4 {  ; 0:34:3
+bb0:
+  store %s1, const s2<32> 32'h00000003  ; 0:35:5
+  call @1, const s2<32> 32'h00000004  ; 0:36:5
+  ret  ; 0:34:3
+}
