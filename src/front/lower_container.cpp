@@ -83,6 +83,18 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
         element.kind != sir::TypeKind::VirtualInterface && !sir::isClass(element) &&
         !sir::isContainer(element))
         unsupported(sl, "associative element of this type");
+    // The parts of the key before the search: an index class is registered
+    // with its properties, and one of them can make the row searched for.
+    std::vector<Type> keyParts;
+    if (const auto* record = unpackedStruct(key)) {
+        for (const auto* field : record->fields) {
+            const auto part = typeOf(field->getType(), sl);
+            if (!sir::isIntegral(part) && part.kind != sir::TypeKind::String)
+                unsupported(sl, "associative key field of this type");
+            keyParts.push_back(part);
+        }
+    } else
+        keyParts.push_back(typeOf(key, sl));
     // Arrays have one row when the standard makes their types equivalent, so
     // that one can be assigned to the other (7.9.9, 6.22.2): slang keeps a
     // type object for each declaration that writes "byte unsigned", and byte
@@ -101,15 +113,7 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
     // A class key has one part, the handle, and no pattern layout: its order
     // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).
     if (!key.isClass()) row.keyLayout = patternLayout(key, sl);
-    if (const auto* record = unpackedStruct(key)) {
-        for (const auto* field : record->fields) {
-            const auto part = typeOf(field->getType(), sl);
-            if (!sir::isIntegral(part) && part.kind != sir::TypeKind::String)
-                unsupported(sl, "associative key field of this type");
-            row.keyParts.push_back(part);
-        }
-    } else
-        row.keyParts.push_back(typeOf(key, sl));
+    row.keyParts = std::move(keyParts);
     const auto id = sir::TypeId{static_cast<std::uint32_t>(design_.types.size())};
     design_.types.push_back(std::move(row));
     associativeKeys_.emplace_back(id, &key);

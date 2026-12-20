@@ -4448,6 +4448,68 @@ MUTANTS = [
     ("front: associative arrays share a type whatever their keys", "src/front/lower_container.cpp",
      "row.value == element && key.isEquivalent(*known) &&",
      "row.value == element && known != nullptr &&"),
+    # An index class that leads to an array of the same type
+    # (tools/gen_associative_recursive_key_matrix.py).
+    ("front: the index class of an associative array is registered after the search for its type",
+     "src/front/lower_container.cpp",
+     "    // The parts of the key before the search: an index class is registered\n"
+     "    // with its properties, and one of them can make the row searched for.\n"
+     "    std::vector<Type> keyParts;\n"
+     "    if (const auto* record = unpackedStruct(key)) {\n"
+     "        for (const auto* field : record->fields) {\n"
+     "            const auto part = typeOf(field->getType(), sl);\n"
+     "            if (!sir::isIntegral(part) && part.kind != sir::TypeKind::String)\n"
+     '                unsupported(sl, "associative key field of this type");\n'
+     "            keyParts.push_back(part);\n"
+     "        }\n"
+     "    } else\n"
+     "        keyParts.push_back(typeOf(key, sl));\n"
+     "    // Arrays have one row when the standard makes their types equivalent, so\n"
+     "    // that one can be assigned to the other (7.9.9, 6.22.2): slang keeps a\n"
+     '    // type object for each declaration that writes "byte unsigned", and byte\n'
+     "    // is also bit signed [7:0].\n"
+     "    for (const auto& [id, known] : associativeKeys_) {\n"
+     "        const auto& row = design_.typeEntry(id);\n"
+     "        if (row.value == element && key.isEquivalent(*known) &&\n"
+     "            sir::sameConstant(design_, row.elementDefault, preset))\n"
+     "            return sir::assocType(id);\n"
+     "    }\n"
+     "    sir::TypeEntry row;\n"
+     "    row.kind = sir::TypeEntryKind::Assoc;\n"
+     "    row.name = index.toString();\n"
+     "    row.value = element;\n"
+     "    row.elementDefault = preset;\n"
+     "    // A class key has one part, the handle, and no pattern layout: its order\n"
+     "    // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).\n"
+     "    if (!key.isClass()) row.keyLayout = patternLayout(key, sl);\n",
+     "    std::vector<Type> keyParts;\n"
+     "    // Arrays have one row when the standard makes their types equivalent, so\n"
+     "    // that one can be assigned to the other (7.9.9, 6.22.2): slang keeps a\n"
+     '    // type object for each declaration that writes "byte unsigned", and byte\n'
+     "    // is also bit signed [7:0].\n"
+     "    for (const auto& [id, known] : associativeKeys_) {\n"
+     "        const auto& row = design_.typeEntry(id);\n"
+     "        if (row.value == element && key.isEquivalent(*known) &&\n"
+     "            sir::sameConstant(design_, row.elementDefault, preset))\n"
+     "            return sir::assocType(id);\n"
+     "    }\n"
+     "    sir::TypeEntry row;\n"
+     "    row.kind = sir::TypeEntryKind::Assoc;\n"
+     "    row.name = index.toString();\n"
+     "    row.value = element;\n"
+     "    row.elementDefault = preset;\n"
+     "    // A class key has one part, the handle, and no pattern layout: its order\n"
+     "    // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).\n"
+     "    if (!key.isClass()) row.keyLayout = patternLayout(key, sl);\n"
+     "    if (const auto* record = unpackedStruct(key)) {\n"
+     "        for (const auto* field : record->fields) {\n"
+     "            const auto part = typeOf(field->getType(), sl);\n"
+     "            if (!sir::isIntegral(part) && part.kind != sir::TypeKind::String)\n"
+     '                unsupported(sl, "associative key field of this type");\n'
+     "            keyParts.push_back(part);\n"
+     "        }\n"
+     "    } else\n"
+     "        keyParts.push_back(typeOf(key, sl));\n"),
     # $cast into class properties (tools/gen_cast_property_matrix.py).
     ("front: a cast into a class property takes a reference to it", "src/front/lower_class.cpp",
      "    if (target.place.home != Place::Home::Object && !entry)\n",

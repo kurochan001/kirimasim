@@ -1322,6 +1322,9 @@ set_tests_properties(tools/gen_associative_bounded_matrix PROPERTIES LABELS Tool
 add_test(NAME tools/gen_associative_key_type_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_associative_key_type_matrix.py --check)
 set_tests_properties(tools/gen_associative_key_type_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_associative_recursive_key_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_associative_recursive_key_matrix.py --check)
+set_tests_properties(tools/gen_associative_recursive_key_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_bounded_cast_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_bounded_cast_matrix.py --check)
 set_tests_properties(tools/gen_bounded_cast_matrix PROPERTIES LABELS Tools)
