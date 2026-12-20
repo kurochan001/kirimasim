@@ -543,6 +543,10 @@ errors. Existing source bodies and expectations are unchanged.
   of `byte` prints as text with `%s`, and `$swrite`, `$sformat` and `$sscanf` can
   write to it. The [matrix of 570 cases](../tools/gen_whole_value_matrix.py)
   covers the types, places and operations.
+- A structure in a queue, dynamic array or associative array can have a
+  one-dimensional fixed-size array of integers. The [tests](../tests/cli/run_struct_array_member_tests.py)
+  cover element updates and copies of the structure. Explicit defaults for
+  these array members and printing the structure with `%p` remain unsupported.
 - A row of a queue or dynamic array still cannot be a `ref` argument or the
   target of the ordering methods, `$readmem` or `$fread`. Functions returning
   a container of structures remain unsupported.
