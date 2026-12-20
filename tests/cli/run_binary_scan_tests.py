@@ -158,7 +158,8 @@ def continuation_design(runtime):
                   f"    n=$fscanf(fd,{expr}," + ("" if suppressed else "a,") + "values[choose()]);",
                   '    $display("partial %0d %0d %0d %0d %h %h",n,trace,$ftell(fd),$feof(fd),values[0],values[1]);',
                   "    $fclose(fd);"]
-        expected.append(f"partial {0 if suppressed else 1} 0 {11 if suppressed else 9} 1 00000000000000123 00000000000000456")
+        # SYSTEM_TASKS 6.3 selects the output once even when %65z runs out of input.
+        expected.append(f"partial {0 if suppressed else 1} 1 {11 if suppressed else 9} 1 00000000000000123 00000000000000456")
     # Every byte of a pushed-back word, including NUL and whitespace, is payload.
     word = bytes((0, 0x20, 0x0a, 0xff))
     lines += ['    fd=$fopen("pushback.bin","rb");']
