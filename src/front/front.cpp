@@ -58,6 +58,7 @@ bool setUpDriver(slang::driver::Driver& driver, std::span<const std::string> arg
     argv.push_back("-Werror=isunbounded-param-arg");     // 20.6.3
     argv.push_back("-Werror=format-multibit-strength");  // 21.2.1.4
     argv.push_back("-Werror=explicit-static");           // 6.21
+    argv.push_back("-Werror=nonstandard-randomize");     // 18.12
     argv.push_back("-Wunused-result");                   // 13.4.1
     // kirimasim gives its own warnings for the bin values of 19.5.7, with
     // what each value does (UNSPECIFIED_BEHAVIOR.md L12; CLI.md 2.1).

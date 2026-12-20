@@ -160,12 +160,11 @@ ILLEGAL = [
     (".*", PARTS, "force", "10.6.2: no part of a variable"),
     (".*", "array element at j", "force", "10.6.2: the index is constant"),
     ("element at k|row of rows", ".*", "force", "10.6.2: the index is constant"),
-    (".*", "part|part at i|part of .*", "randomize", "18.12: the name of a variable"),
-    ("hierarchical name|interface", ".*", "randomize", "18.12: the name of a variable"),
+    # Every selection in this matrix includes a member access.
+    (".*", ".*", "randomize", "18.12: the name of a variable"),
 ]
 # (the places, the selections, the statements, the mechanism that is missing).
 REFUSED = [
-    (".*", ".*", "randomize", "18.12: std::randomize of a member, an element or a property"),
     (DYNAMIC, "array element.*|(part|bit) of element", ".*",
      "7.10: containers of structures with array members"),
     (PROPERTY, ".*", UPDATES, "10.4.2, 8.5: a nonblocking assignment to a class property"),

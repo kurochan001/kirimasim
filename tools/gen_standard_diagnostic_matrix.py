@@ -398,6 +398,17 @@ STATIC_PLACES = [
 ]
 
 
+def randomize_tests():
+    for label, arg in [("element", "a[1]"), ("member", "r.n"), ("property", "obj.n")]:
+        lines = ["class box; int n; endclass", "module top;", "  box obj = new;",
+                 "  int a[2];", "  struct {int n;} r;",
+                 f"  initial void'(std::randomize({MARK}{arg}));", "endmodule"]
+        yield error_test(f"{PREFIX}randomize_{label}", f"std::randomize with {label} selection", "18.12",
+                         "the argument must be the name of a variable", lines,
+                         "element select or member access in std::randomize argument is "
+                         "non-standard [-Wnonstandard-randomize]")
+
+
 def static_tests():
     for key, where, design in STATIC_PLACES:
         yield error_test(f"{PREFIX}implicit_static_initializer_{key}",
@@ -563,7 +574,7 @@ def legal_concat():
 def files():
     out = {}
     for name, lines in [*concat_tests(), *timing_tests(), *unbounded_tests(), *cycle_tests(),
-                        *strength_tests(), *static_tests()]:
+                        *strength_tests(), *static_tests(), *randomize_tests()]:
         out[f"{name}.sv"] = "\n".join(lines) + "\n"
     for name, lines, stdout, stderr in result_tests():
         out[f"{name}.sv"] = "\n".join(lines) + "\n"
