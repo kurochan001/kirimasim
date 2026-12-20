@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Function and task forms of `$cast` for integers, reals, strings, arrays and structures, and task casts to enumerations (6.24.2). A cast from a real to an enumeration rounds to the base type before comparing the items.
+- Writes to part of a member of a queue, dynamic array or associative array element, and nonblocking concatenations and event-controlled updates through virtual interfaces (7.4.5, 10.4.2, 25.9).
+- A property, element or member of an object can be passed by reference to a task that waits (13.5.2). Changing the handle during the wait leaves the reference pointing to the original object.
 - `let` declarations in modules, interfaces, programs, generate blocks and clocking blocks (11.12). They were refused outside packages, the compilation unit, blocks and subroutines.
 - Events as values (15.5.5): assigning an event variable in any scope, `null`, `==`, `!=`, `===`, `!==`, `case` and `inside`, events as conditions, `output`, `inout` and `ref` arguments, returned values, whole structures and fixed arrays with events, and arrays and structures of events in a class. Only an assignment to a class property ran.
 - `wait_order` with and without `else` (15.5.4).
@@ -37,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A failed task call of `$cast` reports a run-time error, leaves the destination unchanged and continues. With `--fail-on-error`, an otherwise successful run exits with code 1.
+- `$sscanf`, `$fscanf`, `$fgets`, `$fread` and `$value$plusargs` evaluate target indices and handles once before reading, even when they write nothing.
+- The `nonstandard-randomize` warning from slang for arguments of `std::randomize` is an error by default (18.12). Use `-Wno-error=nonstandard-randomize` to restore the warning.
 - The reductions (`sum`, `product`, `and`, `or`, `xor`) use the array as it was when the call started, also when the `with` clause changes it, as every other array method that returns a value does. The standard leaves the result open ([approved rule](docs/spec/VALUE_SEMANTICS.md#79-runtime-array-methods-approved-2026-10-25)).
 - `unique` and `unique_index` on elements that are structures or fixed-size arrays, without a `with` clause whose value can be compared, are an error and no longer reported as not supported yet (7.12.1).
 

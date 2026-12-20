@@ -174,14 +174,14 @@ Object-dependent trigger evaluators and implicit sensitivity remain bounded.
 
 The following parts of the [class runtime contract](notes/class-runtime-proposal.md) apply to instance properties.
 
-- A [function's `ref` or `const ref` argument](notes/p5-property-ref-arguments-proposal.md) can name a non-const integral, `real`, `shortreal`, `string` or container property without fixed dimensions. A property cannot be passed by reference to a task or targeted by a delayed or nonblocking assignment.
+- A [`ref` or `const ref` argument of a function or task](notes/targets-proposal.md) can name a non-const integral, `real`, `shortreal`, `string` or container property, including fixed-array elements and structure members. Delayed and nonblocking assignments to instance properties remain unsupported.
 - Blocking writes can select bits, parts and packed members. For a fixed array of containers, `obj.pool[port].push_back(pkt)` changes only the selected queue. Bounded queues, dynamic arrays and associative arrays also support their corresponding methods on selected elements.
 - Objects support scalar `event` fields. Arrays of events remain unsupported. A procedural `wait (obj.ready)` can resume when the field changes. [Ordinary observers](notes/class-independent-observers.md) include signal and event waits, monitors and eligible event-controlled NBAs. Static trigger, guard and watch evaluators, `@*` and continuous assignments must remain independent of object state. References in observer evaluation and event-controlled NBA payloads remain restricted.
 - Designs with objects can use `force` and `release` on nets and variables and procedural `assign` and `deassign` on variables. The override must be independent of objects, including functions called directly or indirectly by its right-hand side. Nonstandard `--init-values` overrides remain unsupported with objects.
 
 The [46-program investigation](notes/class-execution-investigation.md) records earlier results.
 
-[Class task casts](notes/class-task-casts.md) now execute for supported destinations, with unchanged destination and a design runtime error on failure.
+A failed [task cast](notes/targets-proposal.md) reports a run-time error and leaves the destination unchanged. Execution continues.
 
 ### UDP input counts and compilation limits
 
@@ -542,7 +542,7 @@ errors. Existing source bodies and expectations are unchanged.
   of `byte` prints as text with `%s`, and `$swrite`, `$sformat` and `$sscanf` can
   write to it. The [matrix of 570 cases](../tools/gen_whole_value_matrix.py)
   covers the types, places and operations.
-- Still refused: a class property as a `ref` argument or as the target of a
+- Still refused: a class property as the target of a
   nonblocking assignment; a row of a queue or dynamic array as a `ref` argument,
   and the ordering methods, `$readmem` and `$fread` on one; and functions that
   return a container of structures.

@@ -55,7 +55,7 @@ The table of `cli/composition` has seven rows:
 
 | Mechanism | Clauses | Combinations | kirimasim-tests that stop on it |
 | --- | --- | ---: | ---: |
-| Containers of structures with array members (#299) | 7.10 | 490 | 0 |
+| Containers of structures with array members | 7.10 | 490 | 0 |
 | A part of a member of a container's element | 7.10 | 392 | 0 |
 | `$cast` to an integral target | 6.24.2, 8.16 | 390 | 7 |
 | A nonblocking assignment to a class property | 8.5, 10.4.2 | 234 | 0 |
