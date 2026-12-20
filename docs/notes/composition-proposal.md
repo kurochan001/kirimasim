@@ -10,6 +10,15 @@ In a SystemVerilog simulator, most late bugs are not in one construct. They are 
 
 Two things prevent this. The meaning of a target or an operand is decided in one place, which `CLAUDE.md` asks for already. And a test tries the combinations without anybody choosing them.
 
+## Follow-up work
+
+Open items at `1e2a3d396` on 2026-12-21. Link each completed item to its verification results.
+
+- [ ] **Extend random testing.** Add classes, dynamic containers and strings to the [generator](../../tools/random_programs.py). Record seeds that exercise each kind and compare the output on the VM, with native execution and from saved SIR. Include forms that Icarus rejects in this three-way comparison.
+- [ ] **Catch design mistakes early.** For each of the five [signals to stop](../../CLAUDE.md), identify what a tool can check and what needs review. Give each signal a test that catches a violation or a concrete example for reviewers.
+- [ ] **Finish [step T](targets-proposal.md), part 2.** Of the 9,750 [combinations](../../tests/cli/run_composition_tests.py), 234 await nonblocking assignments to class instance properties and 518 await containers of structures with fixed-size array members. Check these 752 combinations on the four-state VM, the two-state VM and with native execution. Remove the cases from `REFUSED` as they gain support.
+- [ ] **Resolve the interpretation of `$cast` to an enum.** [Value semantics](../spec/VALUE_SEMANTICS.md) 7.4 and the external suite disagree on 72 cases where the input matches an enum item containing X or Z. Record the decision and its grounds under IEEE 1800-2023 clauses 6.24.2 and 6.19.4 in [kirimasim-tests #163](https://github.com/kurochan001/kirimasim-tests/issues/163). Recheck those cases and the 72 controls with only known bits.
+
 ## What was checked on 2026-12-20
 
 | Question | Result |
