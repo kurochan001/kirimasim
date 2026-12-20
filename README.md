@@ -69,7 +69,7 @@ To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync -
 [Baseline `2026.12.1`](https://github.com/kurochan001/kirima-meta/blob/b0da79695d9199122cf5a9d8840fe8ccd28cb1c6/manifest.lock.json) awaits integration testing.
 [Revisions run together](docs/COMPATIBILITY.md) lists the combinations we have tested.
 
-![The teal outline contains the 11 repositories tracked by kirima-meta. kirimasim uses a slang fork, runs tests and RTL examples, and loads kirimasim-ams through VPI to connect to kirimaspice. FMI integration is planned. Regression and benchmark tools run kirimasim, and UNR reads its results. Upstream slang, three formal verification projects, the VS Code extension and the UVM environment template are outside the outline.](docs/diagrams/related-repositories.svg)
+![The teal outline contains the 11 repositories tracked by kirima-meta. kirimasim uses a slang fork, runs tests and RTL examples, and loads kirimasim-ams through VPI to connect to kirimaspice. FMI integration is planned. Regression and benchmark tools run kirimasim, and UNR reads its results. Upstream slang, three formal verification projects, the VS Code extension, the UVM environment template and the planned kirima-uvm library are outside the outline.](docs/diagrams/related-repositories.svg)
 
 | Repository | What it is | How it relates to kirimasim |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync -
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | An FMI 3 co-simulation master in Python: it steps FMI 3 Co-Simulation FMUs together, with early return and rollback for events. At its M0 it drives only a mock backend | Not directly: it is to run the FMUs that kirimasim-ams is planned to make (kirimasim-ams M14–M16), with FMUs made by other tools |
 | [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | Measures simulator speed and memory use on the same designs | In Ubuntu CI, kirimasim, Icarus Verilog and Verilator produced matching Ibex output. See [performance measurements](docs/BENCHMARKS.md) for existing speed comparisons |
 
-**Formal verification, result viewing and UVM environments** also use five repositories outside the `kirima-meta` manifest.
+The **kirima family** also includes six repositories outside the `kirima-meta` manifest.
 
 | Repository | Role |
 | --- | --- |
@@ -94,6 +94,7 @@ To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync -
 | [kirimasim-formal-tests](https://github.com/kurochan001/kirimasim-formal-tests) | Checks both tools against shared expectations and replays counterexamples in kirimasim. |
 | [kirimasim-vscode](https://github.com/kurochan001/kirimasim-vscode) | The V0 extension under development displays saved simulation, formal and UNR U0 results. The integrated debugger in P14 is still a proposal. |
 | [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template) | A template of a UVM verification environment for blocks of an SoC, from the verification plan to sign-off, using kirimasim and the tools around it. It is under development: the specification of its example design, a small DMA engine, is written, and the environment itself is not there yet. |
+| [kirima-uvm](https://github.com/kurochan001/kirima-uvm) | A planned SystemVerilog UVM library based on Accellera UVM 2020.3.2. It aims to improve IEEE 1800.2-2020 conformance and simulation speed. |
 
 ## Phases
 
@@ -352,47 +353,26 @@ and [Validation](docs/VALIDATION.md).
 
 ## Simulation speed
 
-**[P7 exit series](docs/measurements/2026-12-19/p7-exit/README.md) · December 19, 2026.** On an Apple M5 Max, four-state native Ibex ran at **4.98× Icarus**. Two-state native reached **1.0416%** of single-threaded Verilator on Ibex and **0.4010%** on CVA6. The fixed 25 workloads averaged 1.230× the VM speed (geometric mean). SPI with UVM 2020.3.2 took 0.635–0.669 s from source and 0.343–0.398 s from saved SIR per test.
+**Simulator comparison on Ibex / CoreMark (2026-12-12)**
 
-**CVA6 over 1,051,805 cycles.** The number of threads made no difference: the medians for 1 to 8 threads lie between 211.8 and 213.1 s. For a queue of independent tests with four simulation threads available, running four separate processes gave the highest throughput.
-
-[![1 thread 211.81 s, 8 threads 212.40 s. Four independent runs at one thread each completed 59.79 runs/h.](docs/diagrams/p7-cva6-exit.svg)](docs/measurements/2026-12-19/p7-exit/README.md)
-
-<details>
-<summary>Earlier measurements and comparisons</summary>
-
-**CoreMark on CVA6 and Ibex (2026-12-13).** On the CVA6 synthesis view, two-state native time fell from **327.69 s to 228.43 s** (30.29% less) when eligible members of feedback loops began running as generated C++. The share of island evaluations in generated code rose from 51.16% to 91.56%.
-
-| Two-state native | Before (`ea3dbd31`) | After (`1dfb0c6b`) | Verilator 5.054, one thread | After, relative to Verilator |
-| --- | ---: | ---: | ---: | ---: |
-| CVA6 | 327.69 s | 228.43 s | 0.8657 s | **0.3790%** |
-| Ibex | 9.89 s | 9.60 s | 0.1023 s | **1.0655%** |
-
-These are medians of five warm runs. Ibex already ran every island member in generated code. Its timing ranges overlapped and instructions per cycle barely changed. [Measurements and four-state Ibex results](docs/BENCHMARKS.md#p15-coremark-2026-12-13)
-
-**CVA6 speed by thread count (2026-12-17).** One thread was fastest over the first 20,000 CoreMark cycles in two-state native mode. On an Apple M5 Max, the median of five runs was **4.472 s with one thread** and **4.800 s with eight threads**. All 40 runs produced identical output. [Measurements and data](docs/measurements/2026-12-17/p7-cva6-threads/README.md)
-
-[![CVA6 over 20,000 cycles. With two to eight threads, speed ranged from 0.932× to 0.950× that of one thread.](docs/diagrams/p7-cva6-threads-short.svg)](docs/measurements/2026-12-17/p7-cva6-threads/README.md)
-
-<details>
-<summary>Full CoreMark run on CVA6 (1,051,805 cycles, exploratory)</summary>
-
-We ran each thread count once. Host load exceeded the limit at the start of every run, so these times cannot isolate the effect of thread count.
-
-[![Exploratory CVA6 runs under high load. One thread took 298.9 s and eight threads took 366.1 s.](docs/diagrams/p7-cva6-threads.svg)](docs/measurements/2026-12-17/p7-cva6-threads/README.md)
-
-</details>
-
-**SPI UVM regression (2026-12-17).** On an Apple M5 Max, all five `spi_avip` tests produced identical output from source and saved SIR at `8ebbc67a0c9c`. Median times were **0.620–0.652 s from source** and **0.299–0.332 s from saved SIR**. Saving once took 0.569 s. The ten medians were 0.681–0.724× the corresponding [December 12 W5 times](docs/BENCHMARKS.md#p7-spi-avip). [Measurements and coverage costs](docs/BENCHMARKS.md#p7-g6)
-
-**Ibex / CoreMark (2026-12-12).** We tested seven configurations on an Apple M5 Max, including kirimasim [`2e638711`](https://github.com/kurochan001/kirimasim/commit/2e6387111581c5741685d76d24c0697f3fd941fc) and the Xezim 0.11.7 development build [`d79a26a4`](https://github.com/aionhw/xezim/commit/d79a26a4fd0fb48aadbe785d97dae6566129713f). All seven matched the five CRCs and finished at cycle 433,198.
-
-- **Four-state.** Xezim took **4.7916 s** and kirimasim native took **9.6961 s**. Xezim ran at 2.02× native speed. Native ran at 2.35× the speed of the default VM and 4.99× the speed of Icarus Verilog 14.0 devel.
-- **Two-state.** kirimasim native reached **1.065%** of single-threaded Verilator 5.054 speed.
+In four-state mode, kirimasim native ran at **4.99×** the speed of Icarus Verilog. Xezim ran at **2.02×** the speed of kirimasim native. In two-state mode, Verilator finished in 0.102 s and kirimasim native in 9.534 s.
 
 [![Median wall time for one CoreMark iteration on Ibex. Four-state results were Xezim 0.11.7 dev 4.7916 s, kirimasim native 9.6961 s, kirimasim VM 22.7817 s, Icarus 14.0 devel 48.4059 s. Two-state results were Verilator 5.054 0.1015 s, kirimasim native 9.5343 s, kirimasim VM 23.0442 s.](docs/diagrams/ibex-coremark-2026-12-12.svg)](docs/BENCHMARKS.md#p7-ibex-2026-12-12)
 
-Times are medians of seven runs per configuration, from process start to exit with the models built in advance. [Method and times for each engine](docs/BENCHMARKS.md#p7-ibex-2026-12-12)
+We compared median times for seven runs per configuration on an Apple M5 Max, from process start to exit with builds excluded. All seven configurations matched the five CRCs and finished at cycle 433,198. [Method and simulator versions](docs/BENCHMARKS.md#p7-ibex-2026-12-12)
+
+**CoreMark runtimes on Ibex and CVA6 (2026-12-19)**
+
+The [P7 exit measurements](docs/measurements/2026-12-19/p7-exit/README.md) show median times for five warm runs per configuration on an Apple M5 Max. Verilator used one thread.
+
+| Design | Mode | kirimasim native | Reference | Reference time |
+| --- | --- | ---: | --- | ---: |
+| Ibex | Four-state | 9.739 s | Icarus Verilog 14.0 devel | 48.467 s |
+| Ibex | Two-state | 9.628 s | Verilator 5.054 | 0.100 s |
+| CVA6 | Two-state | 211.813 s | Verilator 5.054 | 0.849 s |
+
+<details>
+<summary>Comparison on 25 fixed workloads and other measurements</summary>
 
 **25 fixed workloads (four-state, 2026-12-12).** We used the difference between the median times at the full iteration count and at one iteration, with five runs each. Speeds are geometric means relative to the reference in each row. Native called generated C++ on 14 of 25 workloads. Xezim did not match the expected output on `gate_udp`, so we excluded that workload from its comparison.
 
@@ -403,6 +383,8 @@ Times are medians of seven runs per configuration, from process start to exit wi
 | Xezim 0.11.7 dev | 24 | 19 | 3.94× | 3.18× |
 
 [Per-workload chart and times](docs/BENCHMARKS.md#p7-daily-2026-12-12) · [Earlier results for the 25 workloads](docs/BENCHMARKS.md#v030-native-vm) · [Linux comparison with Lyra](docs/BENCHMARKS.md#ibex-coremark-linux-lyra-single-unit)
+
+[SPI UVM regression](docs/BENCHMARKS.md#p7-g6) · [Parallel execution on CVA6](docs/BENCHMARKS.md#p7-exit) · [CoreMark before and after optimization](docs/BENCHMARKS.md#p15-coremark-2026-12-13)
 
 </details>
 

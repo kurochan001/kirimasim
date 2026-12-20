@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim と関連リポジトリ</title>
-  <desc id="description">青緑の枠は kirima-meta が管理する 11 リポジトリです。kirimasim は slang のフォークで設計を解析し、テストと RTL 例を実行します。回帰実行と性能測定は kirimasim を呼び出し、UNR はその結果を読みます。kirimasim は VPI で kirimasim-ams を読み込み、kirimaspice と連携します。FMI 連携は計画中です。枠外に上流の slang、フォーマル検証の 3 リポジトリ、VS Code 拡張、UVM 検証環境のテンプレートを示します。</desc>
+  <desc id="description">青緑の枠は kirima-meta が管理する 11 リポジトリです。kirimasim は slang のフォークで設計を解析し、テストと RTL 例を実行します。回帰実行と性能測定は kirimasim を呼び出し、UNR はその結果を読みます。kirimasim は VPI で kirimasim-ams を読み込み、kirimaspice と連携します。FMI 連携は計画中です。枠外に上流の slang、フォーマル検証の 3 リポジトリ、VS Code 拡張、UVM 検証環境のテンプレート、計画中の UVM ライブラリ kirima-uvmを示します。</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
@@ -107,7 +107,7 @@
   <path class="link" d="M 305 423 H 450 V 350"/>
   <text x="378" y="413" class="edge middle">結果を読む</text>
 
-  <text x="35" y="677" class="label" style="text-anchor: start">フォーマル検証、結果の閲覧、UVM 検証環境の構築（kirima-meta の管理外）</text>
+  <text x="35" y="677" class="label" style="text-anchor: start">kirima ファミリーの関連プロジェクト（kirima-meta の管理外）</text>
   <rect x="24" y="695" width="242" height="83" class="front"/>
   <text x="145" y="729" class="label" style="font-size: 16px">kirimasim-formal</text>
   <text x="145" y="756" class="detail">InFormal のフォーク</text>
@@ -123,4 +123,7 @@
   <rect x="24" y="786" width="492" height="83" class="front"/>
   <text x="270" y="820" class="label" style="font-size: 16px">kirimasim-uvm-template</text>
   <text x="270" y="847" class="detail">UVM 検証環境のテンプレート（開発中）</text>
+  <rect x="524" y="786" width="492" height="83" class="front"/>
+  <text x="770" y="820" class="label" style="font-size: 16px">kirima-uvm</text>
+  <text x="770" y="847" class="detail">SystemVerilog の UVM ライブラリ（計画中）</text>
 </svg>

@@ -64,7 +64,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 [基準構成 `2026.12.1`](https://github.com/kurochan001/kirima-meta/blob/b0da79695d9199122cf5a9d8840fe8ccd28cb1c6/manifest.lock.json) は結合検証前です。
 実際に組み合わせてテストした版は[互換表](docs/COMPATIBILITY.ja.md)にまとめています。
 
-![青緑の枠は kirima-meta が管理する 11 リポジトリです。kirimasim は slang のフォークで設計を解析し、テストと RTL 例を実行します。回帰実行と性能測定は kirimasim を呼び出し、UNR はその結果を読みます。kirimasim は VPI で kirimasim-ams を読み込み、kirimaspice と連携します。FMI 連携は計画中です。枠外に上流の slang、フォーマル検証の 3 リポジトリ、VS Code 拡張、UVM 検証環境のテンプレートを示します。](docs/diagrams/related-repositories.ja.svg)
+![青緑の枠は kirima-meta が管理する 11 リポジトリです。kirimasim は slang のフォークで設計を解析し、テストと RTL 例を実行します。回帰実行と性能測定は kirimasim を呼び出し、UNR はその結果を読みます。kirimasim は VPI で kirimasim-ams を読み込み、kirimaspice と連携します。FMI 連携は計画中です。枠外に上流の slang、フォーマル検証の 3 リポジトリ、VS Code 拡張、UVM 検証環境のテンプレート、計画中の UVM ライブラリ kirima-uvmを示します。](docs/diagrams/related-repositories.ja.svg)
 
 | リポジトリ | 内容 | kirimasim との関係 |
 | --- | --- | --- |
@@ -80,7 +80,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | Python で書かれた FMI 3 の連成シミュレーションのマスターです。FMI 3 の Co-Simulation の FMU を一緒に進め、イベントには早期の戻りとロールバックで対応します。M0 の段階で、いまはモックのバックエンドだけを動かします | 直接ではありません。kirimasim-ams が作る予定の FMU（kirimasim-ams の M14〜M16）を、ほかのツールが作った FMU とともに実行する予定です |
 | [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | 同じ設計で各シミュレータの速度とメモリ使用量を測ります | Ubuntu の CI で Ibex の出力が kirimasim、Icarus Verilog、Verilator で一致しました。これまでの速度比較は[性能測定](docs/BENCHMARKS.ja.md)にあります |
 
-**フォーマル検証、結果の閲覧、UVM 検証環境の構築**には、次の 5 リポジトリも使えます。これらは `kirima-meta` の管理対象外です。
+次の 6 リポジトリも **kirima ファミリー**の一員です。`kirima-meta` の管理対象には含まれていません。
 
 | リポジトリ | 役割 |
 | --- | --- |
@@ -89,6 +89,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | [kirimasim-formal-tests](https://github.com/kurochan001/kirimasim-formal-tests) | 2 つの検査器を共通の期待値と照合し、反例を kirimasim で再生します。 |
 | [kirimasim-vscode](https://github.com/kurochan001/kirimasim-vscode) | 開発中の V0 では保存済みのシミュレーション、フォーマル検証、UNR U0 の結果を閲覧できます。P14 の統合デバッグは提案段階です。 |
 | [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template) | kirimasim と周辺ツールを使い、SoC のブロック検証を検証計画からサインオフまで扱う UVM 検証環境のテンプレートです。開発中で、題材の小さな DMA エンジンの仕様書はできていますが、検証環境の本体はまだありません。 |
+| [kirima-uvm](https://github.com/kurochan001/kirima-uvm) | Accellera UVM 2020.3.2 をもとに、IEEE 1800.2-2020 への準拠とシミュレーションの高速化を目指す SystemVerilog の UVM ライブラリです。現在は計画段階です。 |
 
 <a id="段階"></a>
 
@@ -324,47 +325,26 @@ kernel がスケジューリングと値演算を持ち、全実行層で共有�
 
 ## シミュレーション速度
 
-**[P7 完了時の測定](docs/measurements/2026-12-19/p7-exit/README.ja.md)（2026-12-19）。** Apple M5 Max で、Ibex の 4 値 native は **Icarus の 4.98 倍**でした。2 値 native は 1 スレッドの Verilator に対し、Ibex で **1.0416%**、CVA6 で **0.4010%** でした。固定 25 回路の VM 比は幾何平均で 1.230 倍です。UVM 2020.3.2 の SPI はテスト 1 本あたり、ソースから 0.635〜0.669 秒、保存 SIR から 0.343〜0.398 秒でした。
+**Ibex / CoreMark でのシミュレータ比較（2026-12-12）**
 
-**CVA6 の 1,051,805 サイクル完走。** スレッド数による差はありませんでした。1〜8 スレッドの中央値は 211.8〜213.1 秒です。独立したテストに合計 4 スレッドを使う場合は、4 プロセスを同時に走らせると最も多くのテストが完了しました。
-
-[![1 スレッドで 211.81 秒、8 スレッドで 212.40 秒。1 スレッドずつ 4 本並行すると毎時 59.79 本を完走。](docs/diagrams/p7-cva6-exit.ja.svg)](docs/measurements/2026-12-19/p7-exit/README.ja.md)
-
-<details>
-<summary>以前の測定と比較</summary>
-
-**CVA6 と Ibex の CoreMark（2026-12-13）**　CVA6 の合成ビューでは、循環する処理も個別に生成できるようになり、2 値 native の実行時間が **327.69 秒から 228.43 秒に短縮**しました（30.29% 減）。アイランド内の評価のうち、生成コードで実行した割合は 51.16% から 91.56% に上がりました。
-
-| 2 値 native | 変更前（`ea3dbd31`） | 変更後（`1dfb0c6b`） | Verilator 5.054、1 スレッド | 変更後の Verilator 比 |
-| --- | ---: | ---: | ---: | ---: |
-| CVA6 | 327.69 秒 | 228.43 秒 | 0.8657 秒 | **0.3790%** |
-| Ibex | 9.89 秒 | 9.60 秒 | 0.1023 秒 | **1.0655%** |
-
-いずれもキャッシュを準備して 5 回実行した中央値です。Ibex では変更前からアイランド内の全処理が生成コードで動いていました。変更前後の実行時間の範囲は重なり、サイクルあたりの命令数もほぼ同じです。[測定条件と Ibex の 4 値の結果](docs/BENCHMARKS.ja.md#p15-coremark-2026-12-13)
-
-**CVA6 の並列実行速度（2026-12-17）**　2 値 native で CoreMark の冒頭 20,000 サイクルを測ると、1 スレッドが最速でした。Apple M5 Max で各条件を 5 回測った中央値は **1 スレッドで 4.472 秒**、**8 スレッドで 4.800 秒**でした。全 40 回の出力が一致しました。[測定条件とデータ](docs/measurements/2026-12-17/p7-cva6-threads/README.ja.md)
-
-[![CVA6 の冒頭 20,000 サイクルで、2〜8 スレッドの速度は 1 スレッドの 0.932〜0.950 倍でした。](docs/diagrams/p7-cva6-threads-short.ja.svg)](docs/measurements/2026-12-17/p7-cva6-threads/README.ja.md)
-
-<details>
-<summary>CVA6 の CoreMark 完走時の比較（1,051,805 サイクル、探索的測定）</summary>
-
-各スレッド数で 1 回ずつ測りました。全条件で開始時の負荷が上限を超えていたため、スレッド数だけの影響は判断できません。
-
-[![高負荷時の CVA6 の探索的測定。1 スレッドで 298.9 秒、8 スレッドで 366.1 秒でした。](docs/diagrams/p7-cva6-threads.ja.svg)](docs/measurements/2026-12-17/p7-cva6-threads/README.ja.md)
-
-</details>
-
-**SPI の UVM 回帰試験（2026-12-17）。** Apple M5 Max 上で `8ebbc67a0c9c` を使い、`spi_avip` 全 5 試験でソースと保存 SIR の標準出力が一致しました。各試験の中央値は**ソースから 0.620〜0.652 秒**、**保存 SIR から 0.299〜0.332 秒**で、保存は 0.569 秒です。10 条件の中央値はそれぞれ [12 月 12 日の W5 の測定値](docs/BENCHMARKS.ja.md#p7-spi-avip)の 0.681〜0.724 倍でした。[測定結果とカバレッジの計測コスト](docs/BENCHMARKS.ja.md#p7-g6)
-
-**Ibex / CoreMark（2026-12-12）**　Apple M5 Max で、kirimasim [`2e638711`](https://github.com/kurochan001/kirimasim/commit/2e6387111581c5741685d76d24c0697f3fd941fc) と Xezim 0.11.7 の開発版 [`d79a26a4`](https://github.com/aionhw/xezim/commit/d79a26a4fd0fb48aadbe785d97dae6566129713f) を含む 7 条件を測定しました。全条件で 5 つの CRC が一致し、433,198 サイクルで完走しました。
-
-- **4 値**　Xezim は **4.7916 秒**、kirimasim native は **9.6961 秒**でした。Xezim は native の 2.02 倍、native は既定の VM の 2.35 倍、Icarus Verilog 14.0 devel の 4.99 倍の速さでした。
-- **2 値**　kirimasim native の速度は、単一スレッドの Verilator 5.054 の **1.065%** でした。
+4 値では、kirimasim native は Icarus Verilog の **4.99 倍**、Xezim は kirimasim native の **2.02 倍**の速度でした。2 値では、Verilator が 0.102 秒、kirimasim native が 9.534 秒で完走しました。
 
 [![Ibex 上での CoreMark 1 反復の完走時間の中央値。4 値は Xezim 0.11.7 dev 4.7916 秒、kirimasim native 9.6961 秒、kirimasim VM 22.7817 秒、Icarus 14.0 devel 48.4059 秒。2 値は Verilator 5.054 0.1015 秒、kirimasim native 9.5343 秒、kirimasim VM 23.0442 秒。](docs/diagrams/ibex-coremark-2026-12-12.ja.svg)](docs/BENCHMARKS.ja.md#p7-ibex-2026-12-12)
 
-設計のビルドを済ませてから、プロセスの起動から終了までを各条件で 7 回測り、中央値を取りました。[測定条件と各方式の秒数](docs/BENCHMARKS.ja.md#p7-ibex-2026-12-12)
+Apple M5 Max で、ビルドを除く起動から終了までの時間を各条件で 7 回測り、中央値を比較しました。全 7 条件で 5 つの CRC が一致し、433,198 サイクルで完走しました。[測定条件と各シミュレータの版](docs/BENCHMARKS.ja.md#p7-ibex-2026-12-12)
+
+**Ibex と CVA6 での CoreMark 実行時間（2026-12-19）**
+
+[P7 完了時の測定](docs/measurements/2026-12-19/p7-exit/README.ja.md)では、Apple M5 Max でキャッシュを準備してから各条件で 5 回実行しました。表は完走時間の中央値です。Verilator は 1 スレッドで実行しました。
+
+| 回路 | モード | kirimasim native | 比較対象 | 比較対象の実行時間 |
+| --- | --- | ---: | --- | ---: |
+| Ibex | 4 値 | 9.739 秒 | Icarus Verilog 14.0 devel | 48.467 秒 |
+| Ibex | 2 値 | 9.628 秒 | Verilator 5.054 | 0.100 秒 |
+| CVA6 | 2 値 | 211.813 秒 | Verilator 5.054 | 0.849 秒 |
+
+<details>
+<summary>固定 25 回路での比較とその他の測定</summary>
 
 **固定 25 回路（4 値、2026-12-12）**　規定回数と 1 回の実行時間を各 5 回測り、中央値の差を回路ごとに比較しました。速度比は各行の比較対象を 1 倍とした幾何平均です。生成 C++ が呼ばれたのは 14/25 回路です。Xezim との比較では出力が一致しなかった `gate_udp` を除きました。
 
@@ -375,6 +355,8 @@ kernel がスケジューリングと値演算を持ち、全実行層で共有�
 | Xezim 0.11.7 dev | 24 | 19 | 3.94× | 3.18× |
 
 [回路ごとの比較図と秒数](docs/BENCHMARKS.ja.md#p7-daily-2026-12-12) · [過去の 25 回路の測定](docs/BENCHMARKS.ja.md#v030-native-vm) · [Linux での Lyra を含む比較](docs/BENCHMARKS.ja.md#ibex-coremark-linux-lyra-single-unit)
+
+[UVM の SPI 回帰試験](docs/BENCHMARKS.ja.md#p7-g6) · [CVA6 の並列実行](docs/BENCHMARKS.ja.md#p7-exit) · [CoreMark の最適化前後](docs/BENCHMARKS.ja.md#p15-coremark-2026-12-13)
 
 </details>
 
