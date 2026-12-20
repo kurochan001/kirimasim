@@ -1283,6 +1283,9 @@ set_tests_properties(tools/gen_array_concat_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_pattern_target_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_pattern_target_matrix.py --check)
 set_tests_properties(tools/gen_pattern_target_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_bitstream_cast_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_bitstream_cast_matrix.py --check)
+set_tests_properties(tools/gen_bitstream_cast_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_fixed_row_array_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_fixed_row_array_matrix.py --check)
 set_tests_properties(tools/gen_fixed_row_array_matrix PROPERTIES LABELS Tools)

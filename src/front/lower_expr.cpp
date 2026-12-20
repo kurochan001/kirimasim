@@ -1363,6 +1363,7 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             const auto& c = e.as<ast::ConversionExpression>();
             if (changesOnlyBounds(e)) return lowerExpr(c.operand());
             if (isDynamicContainer(*e.type)) return lowerContainerValue(e);
+            if (regroupsBits(e)) return castValue(e);
             const Type want = typeOf(*e.type, sl);
             if (c.operand().kind == ast::ExpressionKind::Streaming) {
                 // A stream with dynamically sized data, or into a string

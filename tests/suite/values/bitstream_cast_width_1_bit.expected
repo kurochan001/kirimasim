@@ -1,0 +1,14 @@
+vec to rec: 1
+rec to vec: 1
+vec to each: 0
+each to rec: 0
+vec to all: #1 0
+all to vec: 0
+all to rec: 0
+rec to all: #1 1
+rec to whole: #1 1
+whole to rec: 1
+each to whole: #1 0
+whole to all: #1 0
+rec to mixed: 0
+mixed to vec: 0

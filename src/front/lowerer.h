@@ -1349,6 +1349,34 @@ public:
         Val declared(Lowerer& lower, const Val& position, sir::Type as,
                      slang::SourceLocation sl) const;
     };
+    /// Values as streams of bits (VALUE_SEMANTICS.md 7.4; lower_bitstream.cpp).
+    /// Whether an expression is a cast that takes a value as its bits and
+    /// groups them anew (6.24.3).
+    static bool regroupsBits(const ast::Expression& e);
+    /// The bits of a value: one integral value, or a run-time queue of units.
+    struct BitSource {
+        Val value{};
+        std::uint32_t unit = 0;  ///< The width of a unit; 0 for one value.
+        Val units{};             ///< How many units the queue has.
+        bool known() const { return unit == 0; }
+    };
+    BitSource unitsIn(const Val& queue, std::uint32_t unit, slang::SourceLocation sl);
+    class BitWriter;
+    class BitReader;
+    /// The bits of an expression, in units that the parts of `target` have too.
+    BitSource bitsOf(const ast::Expression& e, const ast::Type& target, slang::SourceLocation sl);
+    /// Frame variables that hold the value of such a cast, evaluated now: the
+    /// leaves of an aggregate, the member containers of a container of
+    /// structures, or the one value.
+    Storage castStorage(const ast::Expression& e);
+    Val castValue(const ast::Expression& e);
+    /// The writes of such a cast between fixed sizes to `dst`; false for others.
+    bool castToPlaces(const Storage& dst, const ast::Expression& e, Stores& out);
+    /// An operand whose bits are taken, evaluated now: where it is, when it
+    /// has more than one value.
+    ArrayItem bitOperand(const ast::Expression& e, slang::SourceLocation sl);
+    ArrayWalk arrayWalk(const ast::Type& type, const ArrayItem& item, slang::SourceLocation sl);
+    Storage rowStorage(std::span<const sir::Type> rows);
     /// The storage that holds the result of an array method that gives a
     /// fixed array (`map`, 7.12.5), evaluated now; nothing for another
     /// expression.

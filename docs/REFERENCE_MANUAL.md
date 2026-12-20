@@ -481,6 +481,11 @@ An assignment pattern can also be the target of an assignment, an output or inou
 argument, or the connection of an output port: `'{a, b, c} = arr` gives each
 element of `arr` to the variable at its position. Every element needs a bit-stream
 type with as many bits as the value it takes.
+A cast between bit-stream types takes the bits of a value and groups them anew:
+`packet_t'(bytes)` makes a structure from a dynamic array of bytes, and
+`bytes_t'(packet)` gives them back. Structures, arrays, queues and strings can be
+cast in both directions, and associative arrays can be the source. If the number
+of bits does not fit at run time, kirimasim reports an error and ends the run.
 [Implicit observation](notes/implicit-container-execution.md) covers eligible whole static integral containers.
 Queue slice writes and some element and sensitivity forms remain unsupported.
 

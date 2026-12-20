@@ -1,0 +1,20 @@
+dyn_byte to dyn_logic: #0
+dyn_byte to queue_short: #0
+dyn_byte to dyn_word: #0
+queue_short to dyn_byte: #0
+dyn_byte to dyn_bit: #0
+dyn_bit to dyn_byte: #0
+text to dyn_byte: #0
+dyn_byte to text: 0:
+dyn_logic to queue_queue: #0
+queue_queue to dyn_byte: #0
+dyn_byte to queue_record: #0
+queue_record to dyn_byte: #0
+dyn_byte to dyn_row: #0
+dyn_row to dyn_byte: #0
+dyn_byte to array_queue: #0 #0
+array_queue to dyn_byte: #0
+dyn_byte to queue_frame: #0
+queue_frame to dyn_byte: #0
+assoc to dyn_byte: #0
+whole to frame: x1111111 #0 1x000110

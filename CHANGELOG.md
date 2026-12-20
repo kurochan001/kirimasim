@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Assigning a queue or dynamic array to a fixed-size array (7.6). When the number of elements differs at run time, kirimasim reports an error, assigns nothing and goes on.
 - Assignment patterns as targets (10.9): `'{a, b, c} = arr` and `s_t'{a, x} = s`, also nested, in blocking, nonblocking, delayed and continuous assignments, as `output` and `inout` arguments and on output ports. Each element of the array or structure goes to the variable at its position. An element that is not of a bit-stream type, such as a `real`, is an error. They were refused.
 - An output port that is an array can be connected to a slice of an array (23.3.3).
+- Casts between all bit-stream types (6.24.3). Structures, arrays, queues, dynamic arrays and strings can be cast to each other and to and from packed values, and associative arrays can be cast to them. The bits are grouped anew. If the size does not fit at run time, the run reports an error and ends. Most of these casts were refused, and some gave a wrong value or an internal error ([#301](https://github.com/kurochan001/kirimasim/issues/301)).
 
 ### Changed
 

@@ -46,7 +46,7 @@ void Lowerer::aggregateValues(const ast::Expression& e, const ast::Type& t, std:
     // array elements from the left bound, structure members in declaration
     // order, nested ones in turn (VALUE_SEMANTICS.md 3.14).
     const ast::Expression* r = &e;
-    while (r->kind == ast::ExpressionKind::Conversion && !appliesBounds(*r) &&
+    while (r->kind == ast::ExpressionKind::Conversion && !appliesBounds(*r) && !regroupsBits(*r) &&
            isAggregate(*r->as<ast::ConversionExpression>().operand().type))
         r = &r->as<ast::ConversionExpression>().operand();
     const ast::Type& ct = t.getCanonicalType();

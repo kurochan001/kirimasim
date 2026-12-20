@@ -109,6 +109,11 @@ STATEMENTS = [
      "  typedef struct { int n; int m; } key_t;\n  int a[key_t];\n  key_t r[$];\n",
      "r = «»a.find_index with (item == 1);",
      "array method index of an unpacked structure key", False),
+    # What P17 M4 leaves out of the bit-stream casts (VALUE_SEMANTICS.md 7.4).
+    ("bitstream_cast_class", "  class box; int n; endclass\n  box b;\n  int y;\n",
+     "y = «»int'(b);", "streaming of a value of this type", False),
+    ("bitstream_cast_literal", "  typedef byte four_t[4];\n  four_t f;\n",
+     "f = «»four_t'(\"abc\");", "string literal for an array of bytes of another size", False),
     # What dynamic arrays of fixed-size arrays do not take yet (SIR_SPEC.md 5.8).
     ("fixed_rows_other_kind", "  int a[][], d[][2];\n", "d = «»a;",
      "conversion between arrays whose elements are arrays of different kinds", False),

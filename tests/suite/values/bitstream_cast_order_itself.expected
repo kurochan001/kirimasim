@@ -1,0 +1,5 @@
+queue: '{1, 2, 3, 4}
+array: '{4, 3, 2, 1}
+structure: '{a:8, b:'{2, 1}, c:9}
+grown: '{a:8, b:'{8, 2, 1, 9}, c:9}
+vector: 2

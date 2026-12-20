@@ -663,6 +663,7 @@ Val Lowerer::lowerContainerValue(const ast::Expression& e) {
 
 // The elements of such a value, all of them.
 Val Lowerer::containerElements(const ast::Expression& e) {
+    if (regroupsBits(e)) return castValue(e);
     const auto sl = e.sourceRange.start();
     const auto type = unboundedContainerType(typeOf(*e.type, sl), sl);
     const auto element = design_.types[type.detail.index()].value;

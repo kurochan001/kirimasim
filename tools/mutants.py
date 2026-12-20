@@ -4158,13 +4158,138 @@ MUTANTS = [
      "    if (isPattern(*r)) {\n        // The"),
     ("bounded cast: the values of a fixed array come from the operand",
      "src/front/lower_assign.cpp",
-     "    while (r->kind == ast::ExpressionKind::Conversion && !appliesBounds(*r) &&\n"
-     "           isAggregate(", "    while (r->kind == ast::ExpressionKind::Conversion &&\n"
+     "    while (r->kind == ast::ExpressionKind::Conversion && !appliesBounds(*r) && "
+     "!regroupsBits(*r) &&\n           isAggregate(",
+     "    while (r->kind == ast::ExpressionKind::Conversion && !regroupsBits(*r) &&\n"
      "           isAggregate("),
     ("bounded cast: the values of a fixed array come from the pattern",
      "src/front/lower_assign.cpp",
      "    if (isPattern(*r) && !appliesBounds(*r)) {\n        const", "    if (isPattern(*r)) {\n"
      "        const"),
+    # Bit-stream casts, $bits and streams (tools/gen_bitstream_cast_matrix.py).
+    ("bit-stream cast: a string cast to bytes keeps the literal's value",
+     "src/front/lower_bitstream.cpp",
+     "    if (conversion.conversionKind == ast::ConversionKind::Explicit &&"
+     " e.type->isByteArray() &&\n"
+     "        conversion.operand().isImplicitString())\n"
+     "        return true;\n",
+     ""),
+    ("bit-stream cast: elements end where the next ones start",
+     "src/front/lower_bitstream.cpp",
+     "            for (int k = 0; k < 2; ++k)\n",
+     "            for (int k = 0; k < 1; ++k)\n"),
+    ("bit-stream cast: the dynamic parts have no unit of their own",
+     "src/front/lower_bitstream.cpp",
+     "            cut();\n"
+     "            unit_ = std::gcd(unit_, std::uint64_t{kByte});",
+     "            cut();"),
+    ("bit-stream cast: later dynamic parts of the target count",
+     "src/front/lower_bitstream.cpp",
+     "        return;  // Later dynamically sized items are left empty.",
+     "        out.fixed += kByte;"),
+    ("bit-stream cast: parts inside the one element are not counted",
+     "src/front/lower_bitstream.cpp",
+     "        out.within = inside.element == 0 ? 0 : inside.fixed + inside.within;",
+     "        out.within = 0;"),
+    ("bit-stream cast: an array gives its bits from the right bound",
+     "src/front/lower_bitstream.cpp",
+     "                add(element, part(lower_.nthAt(std::get<Storage>(item), k, sl_),"
+     " element));",
+     "                add(element, part(lower_.nthAt(std::get<Storage>(item),"
+     " t.getFixedRange().width() - 1 - k, sl_), element));"),
+    ("bit-stream cast: a long run of units loses its last one",
+     "src/front/lower_bitstream.cpp",
+     "lower_.constant(kSize, std::uint64_t{units} + 1),",
+     "lower_.constant(kSize, std::uint64_t{units}),"),
+    ("bit-stream cast: a longer source fits a fixed target",
+     "src/front/lower_bitstream.cpp",
+     "            requireThat(Op::Eq, source_.units, fixed);",
+     "            requireThat(Op::Ge, source_.units, fixed);"),
+    ("bit-stream cast: a source that fills only the fixed parts is too short",
+     "src/front/lower_bitstream.cpp",
+     "        requireThat(Op::Ge, source_.units, fixed);\n",
+     "        requireThat(Op::Gt, source_.units, fixed);\n"),
+    ("bit-stream cast: a part of an element is dropped",
+     "src/front/lower_bitstream.cpp",
+     "        if (element_ != unit)\n"
+     "            requireThat(",
+     "        if (element_ == unit)\n"
+     "            requireThat("),
+    ("bit-stream cast: an element of nothing but its fixed parts is too short",
+     "src/front/lower_bitstream.cpp",
+     "            const auto enough = emit(Op::Ge, sir::u2(1), {spare.op, within.op});",
+     "            const auto enough = emit(Op::Gt, sir::u2(1), {spare.op, within.op});"),
+    ("bit-stream cast: without bits there is an empty inner array",
+     "src/front/lower_bitstream.cpp",
+     "                lower_.terminate(Op::BrIf, {spare_.op, Operand::block(yes),"
+     " Operand::block(next)},\n",
+     "                const auto always = lower_.constant(sir::u2(1), 1);\n"
+     "                lower_.terminate(Op::BrIf, {always.op, Operand::block(yes),"
+     " Operand::block(next)},\n"),
+    ("bit-stream cast: the same for a source of known size",
+     "src/front/lower_bitstream.cpp",
+     "                if (some_) one();",
+     "                one();"),
+    ("bit-stream cast: the run ends on no error",
+     "src/front/lower_bitstream.cpp",
+     "        lower_.emitVoid(\n"
+     "            Op::DesignError,\n"
+     "            {Operand::str(\"the source of this bit-stream cast has not the size of"
+     " its type\")}, sl_);\n",
+     ""),
+    ("bit-stream cast: many units make a value without the last",
+     "src/front/lower_bitstream.cpp",
+     "            size(0), size(units),\n",
+     "            size(0), size(units - 1),\n"),
+    ("bit-stream cast: later dynamic parts take the bits again",
+     "src/front/lower_bitstream.cpp",
+     "        done_ = true;\n"
+     "        for (std::size_t k = 0; k < rows.size(); ++k) {",
+     "        for (std::size_t k = 0; k < rows.size(); ++k) {"),
+    ("bit-stream cast: members of an element come from the right",
+     "src/front/lower_bitstream.cpp",
+     "            low -= width;\n"
+     "            values.push_back(emit(Op::Partsel,"
+     " integral(sir::isFourState(bits.type), false, width),\n"
+     "                                  {bits.op, lower_.constant(sir::u2(32), low).op}));",
+     "            low -= width;\n"
+     "            values.push_back(emit(Op::Partsel,"
+     " integral(sir::isFourState(bits.type), false, width),\n"
+     "                                  {bits.op, lower_.constant(sir::u2(32),"
+     " bits.type.width - low - width).op}));"),
+    ("bit-stream cast: many elements of a known size lose the last",
+     "src/front/lower_bitstream.cpp",
+     "            size(1), size(count_ + 1),",
+     "            size(1), size(count_),"),
+    ("bit-stream cast: the bits after many elements are read again",
+     "src/front/lower_bitstream.cpp",
+     "        taken_ += count_ * width;\n",
+     ""),
+    ("bit-stream cast: the units after the elements are read again",
+     "src/front/lower_bitstream.cpp",
+     "                {Operand::frame(position_), emit(Op::Add, kSize, {first.op,"
+     " all.op}).op}, sl_);",
+     "                {Operand::frame(position_), first.op}, sl_);"),
+    ("bit-stream cast: a literal of another size goes on",
+     "src/front/lower_bitstream.cpp",
+     "    if (e.type->isIntegral() && target.isFixedSize() && e.isImplicitString() &&\n"
+     "        target.getBitstreamWidth() != e.type->getBitWidth())\n",
+     "    if (e.type->isIntegral() && target.isFixedSize() && e.isImplicitString() &&\n"
+     "        target.getBitstreamWidth() > 2 * e.type->getBitWidth())\n"),
+    ("bit-stream cast: a container copies the operand",
+     "src/front/lower_container.cpp",
+     "    if (regroupsBits(e)) return castValue(e);\n",
+     ""),
+    ("bit-stream cast: an aggregate assigns the operand",
+     "src/front/lower_struct.cpp",
+     "           !Lowerer::regroupsBits(*r) &&\n",
+     ""),
+    ("bit-stream cast: the values of an aggregate come from the operand",
+     "src/front/lower_assign.cpp",
+     "!appliesBounds(*r) && !regroupsBits(*r) &&\n"
+     "           isAggregate(",
+     "!appliesBounds(*r) &&\n"
+     "           isAggregate("),
     # Arrays as arguments of methods (tools/gen_method_array_argument_matrix.py).
     ("method array argument: an array in a slot has no element type", "src/sir/verify.cpp",
      "types.push_back(argElements(body, ops[i]) != 0 ? elemType(body, ops[i]) : ty(i));",

@@ -1,0 +1,14 @@
+vec to rec: 01011 00
+rec to vec: 1101000
+vec to each: 0 1 1 1 1 1 1
+each to rec: 10110 00
+vec to all: #7 0 0 0 0 0 1 1
+all to vec: 1110111
+all to rec: 11000 01
+rec to all: #7 0 0 1 0 1 1 1
+rec to whole: #1 1011100
+whole to rec: 11001 11
+each to whole: #1 0001011
+whole to all: #7 1 1 0 1 1 0 1
+rec to mixed: 1111001
+mixed to vec: 1110000

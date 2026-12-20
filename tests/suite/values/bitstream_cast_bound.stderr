@@ -1,0 +1,3 @@
+bitstream_cast_bound.sv:24:9: warning: queue operation exceeds its declared bound
+bitstream_cast_bound.sv:26:9: warning: queue operation exceeds its declared bound
+bitstream_cast_bound.sv:28:18: warning: queue operation exceeds its declared bound

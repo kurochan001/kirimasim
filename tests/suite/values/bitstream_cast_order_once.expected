@@ -1,0 +1,9 @@
+vector: 01000101
+array: '{2, 0, 2, 2}
+dynamic: '{3, 0, 3, 3}
+structure: '{a:4, b:'{1, 2}, c:3}
+array again: '{5, 1, 2, 3}
+index: '{1, 0, 2, 3}
+next index: 04000506
+dynamic index: '{7, 0, 8, 9}
+calls: 5 3

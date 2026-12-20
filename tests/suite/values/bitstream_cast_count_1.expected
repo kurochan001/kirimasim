@@ -1,0 +1,13 @@
+dyn_byte to dyn_logic: #1 10000100
+dyn_byte to dyn_bit: #8 0 0 1 1 1 1 1 1
+dyn_bit to dyn_byte: #1 00001010
+text to dyn_byte: #1 01110100
+dyn_byte to text: 0:
+dyn_logic to queue_queue: #1 #1 11000010
+queue_queue to dyn_byte: #1 00001000
+dyn_byte to array_queue: #1 01111100 #0
+array_queue to dyn_byte: #1 00101000
+dyn_byte to queue_frame: #1 00011110 #0
+queue_frame to dyn_byte: #1 01100111
+dyn_byte to marked: 11101010 0:
+whole to frame: 11z100x1 #1 0zz10000 10101101

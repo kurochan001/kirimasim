@@ -36,6 +36,7 @@ namespace {
 const ast::Expression& unwrapAggregate(const ast::Expression& e) {
     const ast::Expression* r = &e;
     while (r->kind == ast::ExpressionKind::Conversion && !appliesBounds(*r) &&
+           !Lowerer::regroupsBits(*r) &&
            Lowerer::isAggregate(*r->as<ast::ConversionExpression>().operand().type))
         r = &r->as<ast::ConversionExpression>().operand();
     return *r;
@@ -217,6 +218,8 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
         return callAggregate(c);
     }
     if (e.kind == ast::ExpressionKind::Call) return arrayMethodStorage(e, sl);
+    if (regroupsBits(e) && (isAggregate(*e.type) || structContainer(*e.type) != nullptr))
+        return castStorage(e);
     if (isAggregate(*e.type) && appliesBounds(e)) {
         // A fixed-size array of bounded queues, held in variables of its type.
         const auto& type = e.type->getCanonicalType();
@@ -531,6 +534,7 @@ void Lowerer::assignStruct(Storage dst, const ast::Type& t, const ast::Expressio
 void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expression& rhs,
                               Stores& out, slang::SourceLocation sl) {
     const ast::Expression& expression = unwrapAggregate(rhs);
+    if (regroupsBits(expression) && castToPlaces(dst, expression, out)) return;
     // A structure is one element of its own: with an X condition and
     // unequal branches it takes its type's default (11.4.11, Table 7-1).
     const bool record = unpackedStruct(t) != nullptr;

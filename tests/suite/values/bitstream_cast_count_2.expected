@@ -1,0 +1,24 @@
+dyn_byte to dyn_logic: #2 11110101 00000001
+dyn_byte to queue_short: #1 1000110000011101
+queue_short to dyn_byte: #2 00011100 01001000
+dyn_byte to dyn_bit: #16 0 1 0 0 1 1 1 0 1 0 0 1 1 0 0 0
+dyn_bit to dyn_byte: #2 10000000 00101100
+text to dyn_byte: #2 01011101 00110101
+dyn_byte to text: 2:bbd3
+dyn_logic to queue_queue: #1 #2 z1001100 xx1000z0
+queue_queue to dyn_byte: #2 10011100 10101101
+dyn_byte to queue_record: #1 11010101 11100110
+queue_record to dyn_byte: #2 00001110 00100111
+dyn_byte to dyn_row: #1 00100011 10101110
+dyn_row to dyn_byte: #2 00010110 01000101
+dyn_byte to frame: 11111010 #0 11010011
+frame to dyn_byte: #2 11111000 11011010
+frame to two_dynamic: 00100x00 #0 #0 00111011
+two_dynamic to frame: 1x010zx1 #0 11110000
+dyn_byte to array_queue: #2 11101000 11101000 #0
+array_queue to dyn_byte: #2 00101111 00100101
+dyn_byte to queue_frame: #1 01111001 #2 0010 0111
+queue_frame to dyn_byte: #2 00010011 00000000
+dyn_byte to marked: 01000110 1:86
+assoc to dyn_byte: #2 10111001 00101001
+whole to frame: 01101110 #2 000011x0 11z0zz11 zx000101

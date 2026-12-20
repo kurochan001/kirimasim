@@ -1,0 +1,32 @@
+record to vector, element: 10010000x1001000x10zx0z11z110111
+record to vector, member: 10010000x1001000x10zx0z11z110111
+vector to record, element: 10000100 000z111zx10x10x0 10100zx1
+vector to record, member: 10000100 000z111zx10x10x0 10100zx1
+bytes to record, element: 11000101 0010110110001100 00010001
+bytes to record, member: 11000101 0010110110001100 00010001
+nested to nibbles, element: 0110 00x0 0xx1 1011 0000 1010 0000 0000
+nested to nibbles, member: 0110 00x0 0xx1 1011 0000 1010 0000 0000
+records to bits, element: 01001111001001000110111000010010
+records to bits, member: 01001111001001000110111000010010
+odd to shorts, element: 1001001100000110 1001101001000011
+odd to shorts, member: 1001001100000110 1001101001000011
+frame to dyn_byte, element: #4 10110111 00100111 01000101 10010010
+frame to dyn_byte, member: #4 10110111 00100111 01000101 10010010
+dyn_byte to frame, element: 00101101 #2 10010000 10000100 11011100
+dyn_byte to frame, member: 00101101 #2 10010000 10000100 11011100
+queue_short to records, element: 11001 z1000111011 xz1xz 010xx00xx00
+queue_short to records, member: 11001 z1000111011 xz1xz 010xx00xx00
+nested to queue_byte, element: #4 00100101 10111010 11000100 01000100
+nested to queue_byte, member: #4 00100101 10111010 11000100 01000100
+text to dyn_byte, element: #4 10100001 10010111 01001100 10010101
+text to dyn_byte, member: #4 10100001 10010111 01001100 10010101
+dyn_word to text, element: 4:457dae30
+dyn_word to text, member: 4:457dae30
+assoc to bytes, element: 00100011 00000010 10110111 00001010
+assoc to bytes, member: 00100011 00000010 10110111 00001010
+dyn_logic to vector, element: 0011x1z1011011x0z111011z1111x110
+dyn_logic to vector, member: 0011x1z1011011x0z111011z1111x110
+two_dynamic to frame, element: 00100000 #2 1110110z xz100001 10001010
+two_dynamic to frame, member: 00100000 #2 1110110z xz100001 10001010
+dyn_byte to dyn_row, element: #2 01010100 01011100 00011101 01110011
+dyn_byte to dyn_row, member: #2 01010100 01011100 00011101 01110011

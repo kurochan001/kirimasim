@@ -1,0 +1,1 @@
+bitstream_cast_misfit_members.sv:25: error: the source of this bit-stream cast has not the size of its type [top @ 0ns]

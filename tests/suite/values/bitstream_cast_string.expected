@@ -1,0 +1,16 @@
+fixed: '{97, 98, 99, 100}
+dynamic: '{97, 98, 99, 100}
+queue: '{97, 98, 99, 100}
+4-state: '{97, 98, 99, 100}
+halves: '{24930, 25444}
+of a call: '{97, 98, 97, 98}
+of a concatenation: '{97, 98, 99, 100, 33}
+of a method: '{65, 66, 67, 68}
+empty: '{}
+a literal, fixed: '{119, 120, 121, 122}
+a literal, dynamic: '{104, 101, 108, 108, 111}
+a literal, queue: '{97, 98, 99}
+from fixed: 3<abc>
+from dynamic: 2<xy>
+from zeros: 0<>
+from slice: 2<bc>

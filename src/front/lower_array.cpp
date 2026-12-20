@@ -811,8 +811,12 @@ std::vector<Val> Lowerer::memberContainers(const ast::Expression& e,
         return *from;
     };
     std::vector<Val> values;
-    if (r->kind == ast::ExpressionKind::Conversion && appliesBounds(*r) &&
-        structContainer(*r->type) == &record) {
+    if (regroupsBits(*r)) {
+        const Storage from = castStorage(*r);
+        for (std::uint32_t k = 0; k < rows.size(); ++k)
+            values.push_back(coerce(loadStorage(leafAt(from, k), sl), rows[k], sl));
+    } else if (r->kind == ast::ExpressionKind::Conversion && appliesBounds(*r) &&
+               structContainer(*r->type) == &record) {
         const auto bounded = containerRows(*r->type, sl);
         values =
             memberContainers(r->as<ast::ConversionExpression>().operand(), record, bounded, sl);
