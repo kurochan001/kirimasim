@@ -1,0 +1,84 @@
+# Finding the bugs between mechanisms — proposal
+
+[日本語](composition-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
+
+Date: 2026-12-20. Base `b5b4a62d9`. Status: **approved on 2026-12-20, all three questions with the recommended answer**.
+
+## Why
+
+In a SystemVerilog simulator, most late bugs are not in one construct. They are in a combination: a place of a variable, a way to select a part of it, and a statement that reads or writes it. #324 and #325 were two of them. Each construct had its own matrix, and the pair had none, so the simulator crashed where it had to work or to say "unsupported".
+
+Two things prevent this. The meaning of a target or an operand is decided in one place, which `CLAUDE.md` asks for already. And a test tries the combinations without anybody choosing them.
+
+## What was checked on 2026-12-20
+
+| Question | Result |
+| --- | --- |
+| Does every combination of place, selection and statement work, or stop with a position? | 9,750 combinations: 6,383 right, 1,784 refused with a position, 1,583 illegal, **none wrong and no crash**. The same in two states and with generated code |
+| Would the test have found #324? | Yes: 24 of 192 combinations crash on 0.7.0 |
+| Do random programs give the values of another simulator? | 150 programs: 95 the same as Icarus Verilog 14.0 (devel), 52 that it does not take, 3 different. All differences were examined, and **none is a bug of kirimasim** |
+| Do assertions lower their expressions by a path of their own? | No. They use `Lowerer::lowerExpr`, and only the reads are bound to sampled values (`bindSampleReads`) |
+| Does VPI keep a second model of the design? | No. Its tables are filled from SIR. The object model is still incomplete (#265, #267) |
+| Does anything else take what is only possible as certain? | Yes: virtual methods in `always_comb` (#327), as virtual interfaces did (#326) |
+
+The first row is now a test of every run, `cli/composition`. What is not implemented is a table in it with one row for each mechanism. A combination outside the table has to work, and a row that no combination needs any more is a failure.
+
+## A. Compare random programs every night
+
+TEST_SUITE.md lists differential fuzzing between Icarus, tier 1 and tier 2 under "What is left for P3 and later", to be decided in P3. It was never decided. The nightly job fuzzes `valsem`, the scheduler's model, the compiler and the SDF reader. None of them compares what a whole program prints.
+
+- **The programs.** `tools/random_programs.py` makes one program from one seed. It has variables of up to 128 bits in two and four states, packed structures, arrays, loops, `case`, functions, tasks that take time, `fork` with separate variables, continuous assignments, `always_comb` and clocked registers. It prints every variable after each step. A program has no race by construction, so it has one answer.
+- **Between our tiers.** The VM, `--tier=native` and saved SIR print the same. A crash, an internal error or an "unsupported" is a failure too, as the generator uses only what is implemented. Thirty fixed seeds run in each CI run, without Icarus.
+- **With Icarus.** The nightly job builds Icarus 13.0 already. It runs 300 programs from a seed made from the date. Icarus is only run. Where it is known to differ from the standard, the generator gives it another spelling with the same meaning, and the list of those spellings names the clause of each.
+- **When a program differs,** the job fails and keeps the seed and the program. The standard decides who is right. A bug of kirimasim gets an issue and a row in a matrix; the random program itself is no regression test.
+- **Cost.** Measured as processor time on a desktop computer that did other work too: 13 s for 30 programs without Icarus, as in CI, and 28 s for 60 with it. So 300 take about two and a half minutes there.
+- **First result (2026-12-20).** 300 programs from seed 20261220000 print the same on the VM, with `--tier=native`, from saved SIR and on Icarus 13.0, which refuses none. Most of the 52 that it refused above select a part of a structure's member at a computed place; it gets a shift and a cast instead. The three differences above had one cause: a 2-state value read at a place that does not exist is 0 (11.5.1), and Icarus gives `x`. The generator leaves such reads out. In 60 programs 90 of the 186 processes that may become generated code did, and 51 programs had at least one.
+- **Not covered:** classes, dynamic containers and strings at first. They come later and are compared between our tiers only where Icarus does not take them.
+
+The amendment of TEST_SUITE.md moves the item from "What is left for P3 and later" to the cross-checks and states these rules.
+
+## B. Signals to stop, in CLAUDE.md
+
+The rule "Decide meaning in one place" says what to do. It does not say how to notice that a change breaks it. These lines would be added to that section:
+
+> - **Signals to stop:** leave the fix at hand and go back to the one place when the change would
+>   - hold one value in two places, or add a function that brings copies back in step;
+>   - add an `if` on a combination of a place and a statement;
+>   - compare names while a design runs;
+>   - fill in what cannot be lowered from the text of the source;
+>   - take what is only possible (one of several instances, overrides or objects) as certain.
+> - **New places, selections and statements** go into the tables of `tests/cli/run_composition_tests.py` in the commit that adds them. A mechanism that is done takes its row out of the table of what is missing.
+
+## C. The missing targets, as one step before the rest of P16
+
+The table of `cli/composition` has seven rows:
+
+| Mechanism | Clauses | Combinations | kirimasim-tests that stop on it |
+| --- | --- | ---: | ---: |
+| Containers of structures with array members (#299) | 7.10 | 490 | 0 |
+| A part of a member of a container's element | 7.10 | 392 | 0 |
+| `$cast` to an integral target | 6.24.2, 8.16 | 390 | 7 |
+| A nonblocking assignment to a class property | 8.5, 10.4.2 | 234 | 0 |
+| `std::randomize` of a member, an element or a property | 18.12 | 224 | 0 |
+| A class property as a `ref` argument | 13.5.2 | 39 | 2 |
+| A nonblocking concatenation through a virtual interface | 10.4.2, 25.9 | 15 | 0 |
+
+**Proposed:** do the seven as one step T ("targets") before step 4 of the [plan to reduce the Unsupported results](unsupported-reduction-plan.md), the rest of P16.
+
+- **Why together.** All of them are targets, and `Lowerer::placeOf` decides what a target is. Widening it once closes the rows for every statement. Adding the forms one at a time would repeat the bugs that this note is about.
+- **Why before the rest of P16.** Checkers (M4) add places for variables, and clocking events on any expression (M1) add statements. Each new place or statement multiplies the gaps that are still open.
+- **What it does not do.** It hardly moves the count of Unsupported tests: 9 of 1,087. These forms are in testbenches and not in those tests.
+- **The other order** is the rest of P16 first, from M1, with 334 tests, and the targets after it.
+
+Step T begins with its own proposal, with the text of its amendments. Its effort is not confirmed, as nothing was prototyped.
+
+## Questions
+
+1. Is the nightly comparison of random programs adopted as in A, with the amendment of TEST_SUITE.md? Recommended: yes.
+2. Are the lines of B added to `CLAUDE.md`? Recommended: yes.
+3. Does step T come before the rest of P16? Recommended: yes.
+
+## Not confirmed
+
+- How often designs use the seven mechanisms. The counts are of tests only.
+- How much longer the nightly runner takes.

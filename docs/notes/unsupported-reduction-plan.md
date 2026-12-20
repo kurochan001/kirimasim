@@ -59,6 +59,7 @@ The last column is arithmetic on first forms: it is what remains if no test stop
 | 1 | The runner builds and loads the C code of tests. **Done in kirimasim-tests on 2026-12-19** | 1,251 | 2,431 |
 | 2 | P16 M2 (`let`, events as values, `wait_order`) and P16 M7 (`randsequence`, `shuffle`), right after 0.7.0. **Done on 2026-12-19: 2,240 left as measured** | 188 | 2,243 |
 | 3 | **P17:** whole arrays and structures, and array methods | 1,083 | 1,160 |
+| T | The seven missing targets of assignments, in one step, before step 4 ([proposal](composition-proposal.md), C; approved 2026-12-20) | 9, which steps 4 and 5 count too | — |
 | 4 | The rest of P16, from M1 | 334 | 826 |
 | 5 | The other groups, mechanism by mechanism, in an order to be proposed after step 3 | 803 | 23 |
 
