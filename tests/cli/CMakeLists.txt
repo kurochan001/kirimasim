@@ -35,6 +35,12 @@ add_test(NAME cli/time_zero_nets
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/time_zero_nets PROPERTIES LABELS Cli TIMEOUT 300)
 
+# IEEE 1800-2023 6.19, 6.24.2 and 12.5; VALUE_SEMANTICS 7.4.
+add_test(NAME cli/enum_membership
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_enum_membership_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/enum_membership PROPERTIES LABELS Cli TIMEOUT 300)
+
 # Every place of a variable x every selection x every statement.
 add_test(NAME cli/composition
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_composition_tests.py

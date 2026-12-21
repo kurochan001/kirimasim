@@ -901,9 +901,9 @@ Val Lowerer::lowerValueCast(const ast::CallExpression& call, bool required) {
         storeTarget(target, coerce(source, type, sl), sl);
         return constant(sir::s2(32), 1);
     }
-    // Valid when the value is that of one of the items, compared as numbers,
-    // so at one bit more than the wider of the two, each extended by its own
-    // signedness; a value with X or Z is never one.
+    // Compare at one bit more than the wider width, extending each operand
+    // by its own signedness. Case equality distinguishes X and Z (6.19,
+    // 6.24.2, 12.5; VALUE_SEMANTICS 7.4).
     const auto& enumeration = to.as<ast::EnumType>();
     const sir::Type base = typeOf(enumeration.baseType, sl);
     if (!sir::isIntegral(source.type)) source = coerce(source, base, sl);
@@ -912,10 +912,11 @@ Val Lowerer::lowerValueCast(const ast::CallExpression& call, bool required) {
     const Val value = coerce(source, common, sl);
     std::optional<Val> valid;
     for (const auto& item : enumeration.values()) {
-        // Exclude these before a two-state comparison can turn X or Z into zero.
-        if (item.getValue().integer().hasUnknown()) continue;
-        const Val known = coerce(constantFrom(item.getValue(), base, sl), common, sl);
-        const Val same = emit(sir::Op::Ceq, sir::u2(1), {value.op, known.op}, sl);
+        // A two-state source cannot match such an item. Converting the
+        // item to two states before comparison would turn X and Z into 0.
+        if (!sir::isFourState(source.type) && item.getValue().integer().hasUnknown()) continue;
+        const Val member = coerce(constantFrom(item.getValue(), base, sl), common, sl);
+        const Val same = emit(sir::Op::Ceq, sir::u2(1), {value.op, member.op}, sl);
         valid = valid ? emit(sir::Op::Or, sir::u2(1), {valid->op, same.op}, sl) : same;
     }
     if (!valid) valid = constant(sir::u2(1), 0);
