@@ -206,11 +206,13 @@ op CodeExpr code.expr None Next Custom Other Local
 
 # record struct tag ordered-members (~ means derived, ? optional)
 # variant struct kind tag ordered-members
-record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks ?delayLines ?gateDelays ?interconnectNets ?loadPoints ?netDelays ?pathDeclarations strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?assertionSites ?codeKinds ?codeScopes ?codePoints ?codeToggles ?codeExpressions
+record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks ?delayLines ?gateDelays ?interconnectNets ?loadPoints ?netDelays ?pathDeclarations strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?assertionSites ?codeKinds ?codeScopes ?codePoints ?codeToggles ?codeExpressions ?codeFsms
 record CodePoint codePoint kind instance loc ordinal arm reason
 record CodeToggle codeToggle slot first
 record CodeExpression codeExpression shape terms first
 record CodeTerm codeTerm constant fourState maySkip
+record CodeFsm codeFsm slot first states arcs other unknown
+record CodeArc codeArc from to
 record Instance instance scopeName definition parent kind
 record TypeEntry typeEntry kind name value items fields element dims inputs sequential rows initial maxElements fixedRow keyLayout keyParts ?elementDefault
 record InterfaceSpecialization interfaceSpecialization definition specialization instances members

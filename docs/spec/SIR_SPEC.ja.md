@@ -1176,3 +1176,5 @@ Design の `assertionSites` の後に三つの任意フィールドを追加す�
 ### 形式 1 の FSM の対応表（P12 M5）
 
 `fsm` を選んだときは `codeKinds` の最後に置く。Design の `codeExpressions` の後に任意のリスト `codeFsms` を加える。空なら省略する。各 `codeFsm` は `slot`（SlotId）、`first`（`codePoints` の uint32 添字）、`states`（スロットの幅の既知の定数を厳密な昇順に並べたもの）、`arcs`（異なる二つの状態の添字の対を厳密な昇順に並べたもの）、フラグ `other` と `unknown` をこの順に持つ。その行は `first` から ASSERTION_COVERAGE_SPEC「FSM の計測点」の順に並ぶ。種類の選択、非パック次元のない整数型の記憶域、インスタンス、行に共通するソース位置、アームの文字列、理由、型に照らした範囲とフラグを検証し、範囲が `fsm` の計測対象行だけを過不足なく覆うことを確かめる。オーバーフローと、`fsm` の行を指す `code.hit` は拒否する。FSM の対応表を使わない従来の設計の正準バイト列はすべて保つ。
+
+`states` の各要素はデザインの定数表を指す `ConstId` とし、ビット列を符号なし整数として昇順に並べる。`arcs` の各要素は `from`、`to` をこの順に持つ `codeArc` レコードで、両方とも `states` の 0 始まりの uint32 インデックスとする。`from`、次に `to` の昇順に並べる。

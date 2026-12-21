@@ -1336,3 +1336,9 @@ instance, a location common to the rows, arm texts, reasons, bounds and
 flags against the type, and that the ranges cover all and only the
 measured `fsm` rows. Reject overflow and any `code.hit` targeting an
 `fsm` row. Preserve all prior canonical bytes without FSM bindings.
+
+Write each member of `states` as a `ConstId` into the design's constant
+table, ordered by the unsigned value of the bits. Each member of
+`arcs` is a `codeArc` record with fields `from` and `to` in that order.
+Both are zero-based uint32 indices into `states`. Sort the pairs first
+by `from`, then by `to`.
