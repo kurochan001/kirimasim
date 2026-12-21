@@ -3,6 +3,7 @@
 
 // Approved event-NBA contract: RHS, typed count, target selectors, registration.
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -220,8 +221,14 @@ void Lowerer::finishEventNba(EventNbaCapture& capture, const ast::TimingControl&
         setBlock(skip);
         // The skipped registration cannot evaluate the indices or event
         // expressions. Keep the typed operand positions on both paths.
-        for (auto i = beforeEvents; i < capture.values.size(); ++i)
-            capture.values[i] = constant(design_.nbaLayouts[id.index()].values[i], 0).op;
+        // Reuse the null event for a list of named events, as in
+        // unindexed format 1. An index needs a zero of its own type.
+        std::optional<Val> zero;
+        for (auto i = beforeEvents; i < capture.values.size(); ++i) {
+            const auto type = design_.nbaLayouts[id.index()].values[i];
+            if (!zero || zero->type != type) zero = constant(type, 0);
+            capture.values[i] = zero->op;
+        }
         publish();
         jump(done, sl);
         setBlock(done);
