@@ -21,6 +21,9 @@ Date: 2026-12-19. Base: 0.7.0 (`2171f3d25`). The maintainer asked on 2026-12-19 
 | With P16 M1 guarded clocking blocks, 2026-12-21, macOS | `5bc906073` | 21,063 | 996 | 803 | 1 |
 | With P16 M1 history event lists and default clocks, 2026-12-21, macOS | `488255974` | 21,064 | 995 | 803 | 1 |
 | With P16 M1 clocking input expressions, 2026-12-21, macOS | `68bae47c6` | 21,066 | 993 | 803 | 1 |
+| With hierarchical clocking inputs, 2026-12-21, macOS | `fe56c6bcb` | 21,067 | 992 | 803 | 1 |
+
+**Hierarchical clocking inputs.** One further test passed on the same 22,863 inputs. All other results and diagnostics matched `68bae47c6`. The [clocking matrix](../../tools/gen_clocking_condition_matrix.py) includes separate instances for the selected data and the index.
 
 **P16 M1 clocking input expressions.** On the same 22,863 inputs, two more tests passed. One unsupported case with a hierarchical expression reported a different diagnostic. All other results and diagnostics matched `8223706b4`. The [clocking tests](../../tools/gen_clocking_condition_matrix.py) compare input values at four skews, including times before the first event and gaps between events.
 
