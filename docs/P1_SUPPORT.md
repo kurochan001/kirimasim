@@ -124,8 +124,8 @@ expected 0 for a negative string accept either reading since kirimasim-tests
 | Primitives | Built-in logic gates and pulls; six directed MOS and six passive switch kinds on eligible fixed terminals; combinational/sequential UDPs | Switch support is partial: broader partial/retained ports remain; no UDP instances with unconnected ports |
 | Net aliases | Whole nets, parts, concatenations and arrays of compatible nets | [P6 alias and port rules](notes/p6-charge-storage-execution.md) apply bit by bit. Incompatible net types remain errors. |
 | Procedural drivers | `assign` / `deassign`, `force` / `release` on supported integral targets | No real/whole-unpacked-array target or force of a scalar net connected through a port; constant array elements are supported |
-| Assertions | Immediate `assert`, `assume`, `cover`; deferred immediate assertions (`#0`, `final`); [selective pending-report cancellation by label](notes/deferred-label-cancellation.md) | P5 added [single-clock concurrent assertions](spec/ASSERTION_COVERAGE_SPEC.md). A deferred assertion action cannot call a task that may wait. |
-| Scheduler | All time-slot regions and the reference scheduling algorithm. Clocking blocks support input, output and inout signals. | Clocking blocks support `or`, comma and `#1step` output skews. Edge skews remain unsupported. [Clocking and assertion limits](REFERENCE_MANUAL.md) |
+| Assertions | Immediate `assert`, `assume`, `cover`; deferred immediate assertions (`#0`, `final`); [selective pending-report cancellation by label](notes/deferred-label-cancellation.md) | P5 added [single-clock concurrent assertions](spec/ASSERTION_COVERAGE_SPEC.md). On `main`, sample histories accept event lists and `$past` accepts a gate. A deferred assertion action cannot call a task that may wait. |
+| Scheduler | All time-slot regions and the reference scheduling algorithm. Clocking blocks support input, output and inout signals. | Clocking events accept `iff` and terms joined by `or` or a comma. Inputs can sample pure integral expressions, including hierarchical reads. Outputs accept a `#1step` skew. Edge skews remain unsupported. [Clocking and assertion limits](REFERENCE_MANUAL.md) |
 
 `randcase` weights wider than 32 bits are not implemented.
 
@@ -866,6 +866,8 @@ eligible RTL runs as generated C++ and the other processes use the VM in the
 same simulation. The [cocotb checks](../tools/run_cocotb_checks.py) exercise the VPI subset added in P5. [Execution modes](REFERENCE_MANUAL.md#p3-execution-options)
 
 ## First VPI execution subset
+
+On `main`, [VPI plugins](REFERENCE_MANUAL.md#traversing-vpi-scopes) can compare handles with `vpi_compare_objects`, select multiple dimensions with `vpi_handle_by_multi_index` and find the enclosing module with `vpi_handle(vpiModule, ...)`. [DPI-C imports](REFERENCE_MANUAL.md#dpi-scalar-imports) can query scope time, units and precision with `svGetTime`, `svGetTimeUnit` and `svGetTimePrecision`.
 
 [Whole automatic integral arguments](notes/vpi-argument-declarations.md) preserve
 declared ranges, scalar/vector and existing integer classification. Packed bit

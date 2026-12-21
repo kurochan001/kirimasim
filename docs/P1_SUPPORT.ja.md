@@ -114,8 +114,8 @@ automatic scalar/固定配列 event の既定値、task/fork の保持範囲、�
 | プリミティブ | 組み込み論理ゲートとプル、対応する固定端子での方向付きMOS全6種と受動スイッチ全6種、組み合わせ・順序 UDP | スイッチは部分対応：より広い部分・保持ポートは残作業。未接続ポートのあるUDPは未対応 |
 | ネットの alias | 互換性のあるネットの全体、部分、連結、配列 | [P6 の alias とポートの規則](notes/p6-charge-storage-execution.ja.md)をビットごとに適用します。互換性のないネット型はエラーです。 |
 | 手続きからの駆動 | 対応する整数型の代入先への `assign` / `deassign`、`force` / `release` | 実数・unpacked 配列全体への指定と、スカラーのポートnetへの force は未対応（定数配列要素は対応） |
-| アサーション | 即時の `assert`、`assume`、`cover`。遅延即時アサーション（`#0`、`final`）。[ラベル指定の待機報告取消し](notes/deferred-label-cancellation.ja.md) | P5 で[単一クロックの並行アサーション](spec/ASSERTION_COVERAGE_SPEC.ja.md)にも対応しました。遅延アサーションのアクションから待機しうるタスクは呼べません。 |
-| スケジューラ | タイムスロット内の全イベントリージョンと参照アルゴリズム。クロッキングブロックの入力、出力、入出力。 | イベントの `or` とコンマ、出力の `#1step` スキューに対応しています。エッジ指定のスキューは未対応です。[クロッキングとアサーションの制限](REFERENCE_MANUAL.ja.md) |
+| アサーション | 即時の `assert`、`assume`、`cover`。遅延即時アサーション（`#0`、`final`）。[ラベル指定の待機報告取消し](notes/deferred-label-cancellation.ja.md) | P5 で[単一クロックの並行アサーション](spec/ASSERTION_COVERAGE_SPEC.ja.md)にも対応しました。開発版ではサンプル履歴にイベントリストを、`$past` にゲート式を指定できます。遅延アサーションのアクションから待機しうるタスクは呼べません。 |
+| スケジューラ | タイムスロット内の全イベントリージョンと参照アルゴリズム。クロッキングブロックの入力、出力、入出力。 | クロッキングイベントでは `iff` を使えます。複数の項は `or` またはコンマでつなげます。入力は階層参照を含む副作用のない整数式をサンプリングでき、出力は `#1step` のスキューを指定できます。エッジ指定のスキューは未対応です。[クロッキングとアサーションの制限](REFERENCE_MANUAL.ja.md) |
 
 32 ビットを超える重みの `randcase` は未対応です。
 
@@ -723,6 +723,8 @@ P1 完了時点では `--max-scc-iter` は予約されていました。P3 で�
 実行し、同じシミュレーション内の残りのプロセスは VM が担当します。[cocotb の試験](../tools/run_cocotb_checks.py)では P5 で追加した VPI の範囲を検証します。[実行オプション](REFERENCE_MANUAL.ja.md#p3-の実行オプション)
 
 ## VPIの最初の実行範囲
+
+開発版の [VPI プラグイン](REFERENCE_MANUAL.ja.md#vpi-でスコープを走査する)では、`vpi_compare_objects` で参照先が同じかを調べ、`vpi_handle_by_multi_index` で複数次元をまとめて選択し、`vpi_handle(vpiModule, ...)` で所属モジュールを取得できます。[DPI-C のインポート関数](REFERENCE_MANUAL.ja.md#dpi-scalar-imports)では、`svGetTime`、`svGetTimeUnit`、`svGetTimePrecision` でスコープの時刻、時間単位、精度を取得できます。
 
 [automaticの整数引数全体](notes/vpi-argument-declarations.ja.md)は、宣言範囲、scalar/vectorと既存の整数分類を保ちます。
 packedビットのviewで読み取りと許可された即時書込みを行え、保存した親は元の呼び出しを捕捉します。

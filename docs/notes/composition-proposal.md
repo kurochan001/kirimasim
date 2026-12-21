@@ -23,6 +23,9 @@ Items tracked from `1e2a3d396` on 2026-12-21. Each completed item links to its e
 - [ ] **Extend the array member tests.** Check defaults for multidimensional members, passing a whole row by `ref`, and printing an entire associative array of records with `%p` and `%0p`. Cover missing keys and changes to the container while a reference is live.
 - [ ] **Check the remaining DPI cases.** Test imports with fixed-size unpacked arguments separately from open arrays. For `SV_MASK` and `SV_GET_SIGNED_BITS`, check expansion text and numeric results separately, including the boundary widths. See the [external test results](unsupported-reduction-plan.md).
 - [ ] **Measure the cost of expression and FSM coverage.** Follow the [P12 M4 and M5 procedure](../spec/PERFORMANCE.md#p12-m4-expression-cost) on a quiet machine. Use the same revision for the baseline and the measured runs on Ibex/CoreMark and CVA6 in both state modes.
+- [ ] **Restore the GCC 13 build.** Add braces around the two conditional `EXPECT_EQ` calls in [the packed DPI test](../../tests/unit/dpi_packed_test.cpp). Repeat the [failed build](../VALIDATION.md#main-2026-12-21) with the same warnings and run the test.
+- [ ] **Check the macOS ASan runtime of `tools/sir_determinism`.** At [`84c29dce2`](https://github.com/kurochan001/kirimasim/actions/runs/50735282236/job/156589134250) it timed out after 300.26 s. Five isolated local runs at `22d04dedf` passed in 39.47–40.79 s. Compare runner timings under load before changing the test.
+- [ ] **Track both wide division cases** in the [Icarus comparison](#random-2026-12-21). Keep both seeds and check the quotient against independent integer arithmetic when repeating the comparison.
 
 ## Object program results
 
@@ -33,6 +36,14 @@ For seeds 20261221000 through 20261221299, all 300 object programs matched the m
 The separate RTL comparison with Icarus 14.0 (devel) had 298 matches, one timeout (20261221040) and one difference (20261221054). For the latter, kirimasim and Python agreed on the quotient of two unsigned 128-bit operands. Icarus 13.0 and 14.0 gave a different quotient. Both seeds remain in the comparison.
 
 At `0d61791f9` on macOS arm64, 200 batches of 500 seeds covered 20261231000 through 20261330999 without gaps or repeats. All 100,000 RTL programs agreed across the VM, native execution and saved SIR. An equivalent spelling also agreed on the VM. All 100,000 object programs matched the independent Python model in each mode. This run used no external simulator. To repeat the first batch, run `python3 tools/random_programs.py --kirimasim build/release/src/driver/kirimasim --first 20261231000 --count 500`.
+
+<a id="random-2026-12-21"></a>
+
+### Recheck at `22d04dedf` (2026-12-21)
+
+For the same 100,000 seeds, the VM and saved SIR matched the earlier RTL results and the Python object model. Equivalent RTL spellings also agreed on the VM. The native recheck sampled 10,000 of those seeds, all matching. Native mode can fall back to the VM. With collection at every safe point, ASan and UBSan each matched the Python model on 20,000 object programs.
+
+For seeds 20261221000 through 20261221299, all 300 object programs matched Python. The separate local RTL comparison with Icarus 13.0 had 298 matches. For 20261221040, `vvp` timed out after 120 s. A 192-bit dividend and a 65-bit divisor reproduce the timeout. For 20261221054 the unsigned 128-bit quotient differed. kirimasim agreed with Python on both reduced examples. The original generator at `1e2a3d396` with the `e8ee0347b` simulator reproduced both exceptions.
 
 ## Review examples
 

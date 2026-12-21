@@ -2,6 +2,22 @@
 
 [日本語](VALIDATION.ja.md) · The English version is authoritative when the versions differ.
 
+<a id="main-2026-12-21"></a>
+
+## Checks on main (2026-12-21 JST)
+
+At [`22d04dedf`](https://github.com/kurochan001/kirimasim/commit/22d04dedf2b6b61b417bb1998ba4cd99243d709a), `python3 tools/local_ci.py` passed all 24 checks on macOS arm64. CTest passed 26,275 tests each in dev, ASan and UBSan and 26,276 in Release, with no skips.
+
+The [GitHub Actions build with GCC 13](https://github.com/kurochan001/kirimasim/actions/runs/50794261195/job/156755417663) failed before running the tests. GCC treated `-Wdangling-else` as an error at lines 63–64 of `tests/unit/dpi_packed_test.cpp`. See the [follow-up work](notes/composition-proposal.md#follow-up-work).
+
+The [combination test](../tests/cli/run_composition_tests.py) ran with collection at every safe point in all 16 combinations of the four builds, two state modes and VM or native execution. Each run checked 7,943 values and 1,807 expected diagnostics. No case failed or was refused. To repeat the four-state dev VM run, use
+
+```sh
+python3 tests/cli/run_composition_tests.py --kirimasim build/dev/src/driver/kirimasim -- --tier=vm --state=4 --collect=every-safe-point
+```
+
+The targeted tests passed before fault injection and detected all 103 faults tried individually on temporary copies (92 new and 11 revised). For the full set of 2,560 entries, `python3 tools/mutants.py --check` only checked the replacement sites.
+
 ## P7 exit (2026-12-19 JST)
 
 At `039052772` [CI](https://github.com/kurochan001/kirimasim/actions/runs/50404294388) passed on Linux and macOS. Local CI passed all 24 checks. CTest passed 23,993 tests each in dev, ASan and UBSan and 23,994 in Release. The [exit record](notes/p7-exit.md) separates the nightly checks from the release criteria.

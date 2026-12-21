@@ -13,6 +13,8 @@ measurement dates and populations. The original 95-probe result below is dated
 later coverage. These datasets do not measure a percentage of language completion.
 Repository CTest counts can change independently of external measurements.
 See [Validation](VALIDATION.md) for gate rules, versions and reproduction.
+The [December 21 checks on `main`](VALIDATION.md#main-2026-12-21) cover local CI, GitHub Actions and the combination tests.
+
 The [December 17 local checks](VALIDATION.md#p7-checks) passed all 23,991 dev tests on `8ebbc67a0c9c`. The December 16 sv-tests run passed 261 of 344 on each platform. The November run below is historical.
 
 

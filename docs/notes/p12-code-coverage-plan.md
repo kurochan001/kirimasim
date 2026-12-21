@@ -6,6 +6,8 @@ Date: 2026-11-30. Base `4f29ce63`. The plan (item 1) was approved on 2026-12-13.
 
 **Release update (2026-12-16).** [0.6.2](../../CHANGELOG.md) shipped all three kinds earlier than the December 14 schedule. The [P7 measurements](../BENCHMARKS.md#p7-g6) cover M1–M3. M4 and M5 still follow P7.
 
+**Development update (2026-12-21).** On `main`, [`--code-coverage=expression` and `--code-coverage=fsm`](../USER_MANUAL.md#code-coverage) count logical terms (M4) and recognized FSM states and transitions (M5). Use `--coverage-root` for relative source paths. [Cost measurements](../spec/PERFORMANCE.md#p12-m4-expression-cost) on a quiet machine are still due for Ibex/CoreMark and CVA6 in both state modes.
+
 ## Purpose
 
 Code coverage shows which parts of a design a set of simulations ran: its statements, the branches of its decisions, the terms of its conditions, the bits that changed, and the states and transitions of its state machines. It is measured on the RTL as it is written. Functional coverage shows something else, which conditions of the specification the tests reached, and a verification uses both.
@@ -17,7 +19,7 @@ kirimasim measures and writes a file. Collecting the files of many runs, merging
 | Kind | What is counted | Phase | State |
 | --- | --- | --- | --- |
 | Functional coverage | Covergroups with their coverpoints, crosses and bins (IEEE 1800-2023 clause 19), and the `cover` statements of assertions (clause 16) | P5.5; `cover` of concurrent assertions needs P5.4. P5.5 wrote them to the coverage file in 0.5.0, before M2a, which is P10 M2b | Implemented by P5.5 (corrected on 2026-12-14, [P12 M4 proposal](p12-m4-proposal.md#corrected-p10-m2b)). Immediate `cover` statements have no rows |
-| Code coverage | Lines and branches, toggles, expressions, and FSM states and transitions of the design | P12, this plan | Proposed. Before this note it was in no phase |
+| Code coverage | Lines and branches, toggles, expressions, and FSM states and transitions of the design | P12, this plan | M1–M3 shipped in 0.6.2. M4 and M5 are on `main` |
 
 P5.5 is named "Coverage" in the [table of P5 milestones](p4-performance-proposal.md), and its evidence is bins, crossing, sampling and reporting, so it is functional coverage. This note does not change what P5.5 checks. It splits P10 M2 into M2a, the file written with P12 M1, and M2b, the functional kinds written with P5.5, as the [P10 plan](p10-regression-outputs-plan.md) now says.
 

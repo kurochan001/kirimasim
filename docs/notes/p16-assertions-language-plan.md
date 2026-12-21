@@ -26,9 +26,10 @@ The [M0 survey](p16-survey.md) gives the details and how to reproduce them.
 
 ## M1 progress on 2026-12-21
 
-- [History gates and guarded clocking blocks](unsupported-reduction-plan.md#history-clocks) account for 81 additional passing tests with a fixed set of external inputs.
+- [M1 changes](unsupported-reduction-plan.md#history-clocks) added 85 passes on fixed inputs from `b46e1897f` to `fe56c6bcb`. History gates and guarded clocking blocks added 81, event lists and default clocks added one, and input expressions including hierarchical reads added three.
 - [Clock inference](../../tools/gen_sampled_history_matrix.py) follows the unique eligible edge among asynchronous reset events. [Clockvar indices](../../tests/cli/run_clocking_nba_tests.py) are captured once for event-controlled NBAs too. A nested index had been evaluated twice in an ordinary wait.
-- Remaining work includes compound clocking events, edge skews, additional clocking block members and concurrent property clocks. Before expanding property clocks, check the [typed argument width issue](composition-proposal.md#follow-up-work).
+- Clocking blocks accept `or` and comma-separated events and a `#1step` output skew. Sample histories can use `@(cb)`.
+- Edge skews, more clocking block members and additional clocks for concurrent properties remain open. Before expanding property clocks, check the [typed argument width issue](composition-proposal.md#follow-up-work).
 
 ## Milestones
 

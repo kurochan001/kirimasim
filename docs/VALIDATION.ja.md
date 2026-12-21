@@ -2,6 +2,22 @@
 
 [English](VALIDATION.md) · 日英で食い違う場合は英語版を正本とします。
 
+<a id="main-2026-12-21"></a>
+
+## 開発版の検証（2026-12-21、日本時間）
+
+[`22d04dedf`](https://github.com/kurochan001/kirimasim/commit/22d04dedf2b6b61b417bb1998ba4cd99243d709a) で `python3 tools/local_ci.py` を実行し、macOS arm64 で全 24 項目に合格しました。CTest は dev、ASan、UBSan が各 26,275 件、Release が 26,276 件すべてに合格し、スキップはありませんでした。
+
+[GitHub Actions の GCC 13 ビルド](https://github.com/kurochan001/kirimasim/actions/runs/50794261195/job/156755417663)はテストの実行前に失敗しました。`tests/unit/dpi_packed_test.cpp` の 63〜64 行で、GCC が `-Wdangling-else` をエラーとして扱いました。[今後の課題](notes/composition-proposal.ja.md#今後の課題)に再確認の手順を記載しています。
+
+[組み合わせ試験](../tests/cli/run_composition_tests.py)は、上の 4 ビルド、2 値と 4 値、VM とネイティブ指定を組み合わせた全 16 条件で、回収可能な時点ごとにメモリを回収して実行しました。各条件で値が 7,943 件、違反の診断が 1,807 件、期待どおりでした。失敗と未対応はともに 0 件です。dev の 4 値 VM では次のコマンドで再現できます。
+
+```sh
+python3 tests/cli/run_composition_tests.py --kirimasim build/dev/src/driver/kirimasim -- --tier=vm --state=4 --collect=every-safe-point
+```
+
+対象のテストが通ることを確認してから、一時コピーに 1 件ずつ誤りを入れました。追加 92 件と更新 11 件の計 103 件すべてをテストで検出しました。登録済みの全 2,560 件については `python3 tools/mutants.py --check` で置換位置だけを確認しました。
+
 ## P7 完了時の確認（2026-12-19、日本時間）
 
 `039052772` は Linux と macOS の [CI](https://github.com/kurochan001/kirimasim/actions/runs/50404294388)、ローカル CI の全 24 項目に合格しました。CTest は dev・ASan・UBSan が各 23,993 件、Release が 23,994 件すべて合格しました。[完了記録](notes/p7-exit.ja.md)では、夜間の検証をリリース判定と分けて説明しています。

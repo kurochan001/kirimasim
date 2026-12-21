@@ -4,6 +4,8 @@
 
 Date: 2026-12-20. Base `e1a0c4bc5`. Status: **approved (2026-12-20)**. It covers five of the seven missing targets of step T in the [plan to reduce the Unsupported results](unsupported-reduction-plan.md). Clauses are those of IEEE 1800-2023, in our own words.
 
+**Follow-up (2026-12-21).** [Step T, part 2](composition-proposal.md#follow-up-work) now covers the remaining 752 combinations. At `22d04dedf`, none of the [9,750 cases](../VALIDATION.md#main-2026-12-21) were refused. The figures below describe the original part 1 proposal.
+
 **What ran.**
 
 - kirimasim at the base, for today's behaviour.

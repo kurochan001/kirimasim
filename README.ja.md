@@ -120,7 +120,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | P13 | 波形ビューア Surfer との連携：Surfer が使う読み込みライブラリで VCD と FST を確かめ、その制御プロトコル（WCP）の Python クライアントで、選んだ時刻と信号で波形を開き、P9 で一時停止した実行にビューアを追従させ、CXXRTL デバッグサーバープロトコルへのブリッジでライブ表示する。kirimasim は Surfer のものを何もリンクせず、ビューアを必要としない。[kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) はトリアージで失敗を Surfer で開く | 2026-11-30 に承認、未着手（[計画](docs/notes/p13-waveform-viewer-plan.ja.md)）。順序：M1 は P8 M1 の直後、M2 は P8 M3 の後、M3 は P9 M5 の後、M4 は M3 の後 |
 | P14 | 回路図、トレース、VS Code での統合デバッグ表示：SIR から作り、elkjs で配置し、VS Code の拡張機能で描く回路図。ドライバとロード、ファンインとファンアウトのコーン。波形や一時停止した実行の値を回路図とソースに注釈する。エディタ、回路図、Surfer の間の WCP によるクロスプロービング | 提案、未承認（[計画](docs/notes/p14-integrated-debug-plan.ja.md)）。測定付きのプロトタイプ M0 は main 以外のものを必要としない。順序の位置は保守者が決める |
 | P15 | イベント処理を減らした同期 RTL の実行：クロック付きメンバーを含む広い融合領域とメンバーをまたぐ NBA の区間、領域外のものが途中で動くことも観測することもないところでのクロック端ごとに 1 回のカーネルの入口、小さな生成本体、活動範囲のまとめての評価。どれも結果は参照アルゴリズムと等しく、イベント経路を戻り先とする。Ibex で Verilator との差を詰めることを目指す | [M0 の測定結果](docs/notes/p15-m0-measurements.ja.md)を公開済み。[M1 と M2](docs/notes/p15-fewer-events-plan.ja.md#implementation) は進行中です。循環する処理の中でも、生成できるものは C++、残りは VM で実行します。外部からの介入がないと確認できたクロック付きのコピーと後続の組合せコピー列を、1 回の生成コード呼び出しで実行できます。 M3 では条件を満たす分岐のない 2 値の処理に整数の一時変数を使います。ほかのシミュレータの公開文書から取り入れる [5 つの高速化の試作](docs/notes/p15-fewer-events-plan.ja.md#speed-trials)を 2026-12-19 に承認しました。まだ始めていません。 |
-| P16 | 複数クロックのアサーションと言語の残り：どのクロッキングイベントでも動く並行プロパティと標本履歴（`$past` のゲート式を含む）、手続きの中のアサーション、`expect` と推論されるクロッキングの関数、どのスコープでも使える `let`、値として使うイベントと `wait_order`、チェッカー、複数クロックのシーケンスとプロパティとグローバルクロッキング、非同期の打ち切りと再帰プロパティ、残りの `randsequence` の形と `shuffle` | 2026-12-14 に承認、進行中（[計画](docs/notes/p16-assertions-language-plan.ja.md)、`84430350` での[調査](docs/notes/p16-survey.ja.md)）。kirimasim-tests の[未対応を減らす](docs/notes/unsupported-reduction-plan.ja.md)ため、[M2](docs/notes/p16-m2-proposal.ja.md) と [M7](docs/notes/p16-m7-proposal.ja.md) を先に実装した。開発版では M1 のうち[条件付きのサンプル履歴とクロッキングブロック](docs/notes/unsupported-reduction-plan.ja.md#history-clocks)に対応しました。ほかのクロック形式は引き続き開発中です。カーネル側のマイルストーンは P15 と交代で進めます |
+| P16 | 複数クロックのアサーションと言語の残り：どのクロッキングイベントでも動く並行プロパティと標本履歴（`$past` のゲート式を含む）、手続きの中のアサーション、`expect` と推論されるクロッキングの関数、どのスコープでも使える `let`、値として使うイベントと `wait_order`、チェッカー、複数クロックのシーケンスとプロパティとグローバルクロッキング、非同期の打ち切りと再帰プロパティ、残りの `randsequence` の形と `shuffle` | 2026-12-14 に承認、進行中（[計画](docs/notes/p16-assertions-language-plan.ja.md)、`84430350` での[調査](docs/notes/p16-survey.ja.md)）。kirimasim-tests の[未対応を減らす](docs/notes/unsupported-reduction-plan.ja.md)ため、[M2](docs/notes/p16-m2-proposal.ja.md) と [M7](docs/notes/p16-m7-proposal.ja.md) を先に実装した。開発版の M1 では、[`$past` のゲート式、イベントリスト、クロッキングブロックの入力式](docs/notes/unsupported-reduction-plan.ja.md#history-clocks)に対応しました。並行プロパティは引き続き単一クロックに限ります。カーネル側のマイルストーンは P15 と交代で進めます |
 | P17 | 配列・構造体の全体と、配列のメソッド：`map`、どの `with` 句でも使える `item.index`、連想配列の検索メソッド、アンパック配列の連結、代入先としての代入パターン、アンパック構造体と動的配列のビットストリームキャスト、配列の全体の比較 | 2026-12-19 に承認（[計画](docs/notes/unsupported-reduction-plan.ja.md)）。配列のメソッドの M1（[結果](docs/notes/p17-m1-proposal.ja.md#結果2026-12-20)）、アンパック配列の連結の M2（[結果](docs/notes/p17-m2-proposal.ja.md#結果2026-12-20)）、代入先としての代入パターンの M3（[結果](docs/notes/p17-m3-proposal.ja.md#結果2026-12-20)）、ビットストリームキャストの M4（[結果](docs/notes/p17-m4-proposal.ja.md#結果2026-12-20)）、どこにある配列・構造体の全体も扱う M5（[結果](docs/notes/p17-m5-proposal.ja.md#結果2026-12-20)）がすべて完了。P16 の M2・M7 の後、P16 の残りの前に進める。kirimasim-tests の 1,083 本が、最初にこれらの形で止まる |
 
 仮想インターフェースの対応範囲は [SIR_SPEC](docs/spec/SIR_SPEC.ja.md) に記載しています。
@@ -193,7 +193,7 @@ C の `context` インポートタスクから、エクスポートした SV タ
 
 ### まだ動かないもの
 
-- [クラスのインスタンスプロパティ](docs/P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)に `obj.count <= n` のようなノンブロッキング代入はできません。
+- 開発版（`main`）で `obj.count <= n` のようなノンブロッキング代入ができる[クラスのインスタンスプロパティ](docs/P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)は、整数型、`real`、`shortreal` に限ります。
 - [VPI](docs/P1_SUPPORT.ja.md#vpiの最初の実行範囲) では、ネット全体を `force`・`release` できますが、個々のビットには適用できません。
 
 その他の制限は[対応表の「残っている作業と対象範囲」](docs/P1_SUPPORT.ja.md#残っている作業と対象範囲)にあります。
@@ -208,7 +208,7 @@ CTest・固定母集団・機能プローブは数える単位が異なるため
 記録した dev 全体は **26,275 件中 26,275 件成功**、スキップ 0 件、失敗 0 件です。内訳は単体 1,774、suite 23,823（生成器 456）、ツール 454、SIR 出力 33、Context 28、CLI・イベント回数 163 件です。P7 以降に行う人による照合 145 件のうち、完了は 0 件です（TEST_SUITE.md「人の抜き取り」）。
 <!-- counts:end -->
 
-以前の結果は [12 月 17 日のローカル検証](docs/VALIDATION.ja.md#p7-checks)にあります。外部テストは別に集計しています。
+開発版の[12 月 21 日の検証結果](docs/VALIDATION.ja.md#main-2026-12-21)と[今後の課題](docs/notes/composition-proposal.ja.md#今後の課題)を参照してください。外部テストは別に集計しています。
 
 - [sv-tests](docs/VALIDATION_COUNTS.ja.md)（2026-12-19）は Linux・macOS ともに 344 件中 269 件に合格しました。
 - [UVM 2020.3.2 の夜間実行](https://github.com/kurochan001/kirimasim-uvm-tests/blob/5a58097a7837917db97dfefd4899d87418aa3cdd/README.ja.md)（2026-12-17、kirimasim `00e538d1`、試験群 `6be5a23`、DPI 無効）では **2,826 件中 2,277 件（80.6%）** が期待値と一致しました。内訳は実行結果の一致 2,178 件、期待どおりの拒否 99 件です。不一致 379 件の内訳はライブラリ実装 314 件、規格解釈 65 件です。未対応 170 件には DPI 必須の 61 件を含みます。[最新の夜間結果](https://github.com/kurochan001/kirimasim-uvm-tests/blob/results/README.ja.md)で分類と実行条件を確認できます。
