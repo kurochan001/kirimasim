@@ -771,8 +771,12 @@ public:
     Val eventIsSet(const Val& event, bool set, slang::SourceLocation sl);
     Val lowerElementSelect(const ast::Expression& e);
     Val lowerRangeSelect(const ast::Expression& e);
-    Val lowerUnary(const ast::Expression& e);
-    Val lowerBinary(const ast::Expression& e);
+    Val lowerUnary(const ast::Expression& e, std::vector<Val>* terms = nullptr);
+    Val lowerBinary(const ast::Expression& e, std::vector<Val>* terms = nullptr);
+    static char logicalOperator(const ast::Expression& e);
+    Val logicalOperand(const ast::Expression& e, std::vector<Val>* terms);
+    Val lowerCoveredExpression(const ast::Expression& e, std::uint32_t index);
+    bool containsCoveredExpression(const ast::Expression& e) const;
     /// The type a run-time bit position is computed in, for an index of
     /// type `index`, and a constant of it, sign-extended.
     static sir::Type positionType(sir::Type index);
@@ -1886,6 +1890,8 @@ public:
     static std::vector<sir::SlotRange> readsOf(const std::vector<NotedRead>& reads,
                                                bool throughHandle);
     struct Body {
+        // A previous choice matched. The remaining comparisons only check uniqueness.
+        std::optional<Val> checkOnly;
         const ast::ProceduralBlockSymbol* procedure = nullptr;
         const ast::VariableSymbol* classReceiverSymbol = nullptr;
         const Val* defaultReceiver =
@@ -2018,12 +2024,16 @@ private:
     struct CodeSites {
         std::map<const ast::Statement*, std::uint32_t> lines, decisions;
         std::map<const ast::ConditionalExpression*, std::uint32_t> expressions;
+        std::map<const ast::Expression*, std::uint32_t> logical;
+        std::set<const ast::Expression*> logicalNodes;
     };
     std::map<sir::InstanceId, CodeSites> codeSites_;
     bool lineCoverage_ = false, branchCoverage_ = false, toggleCoverage_ = false;
+    bool expressionCoverage_ = false;
     std::vector<std::pair<const ast::ValueSymbol*, std::string>> toggleDeclarations_;
     void bindToggleDeclarations();
     std::span<const std::string> codeKinds_, codeScopes_;
+    void beginCodeCoverage();
     void prepareCodeCoverage();
     void collectCode(const ast::Scope& scope, const std::string& path, CodeSites& sites);
     void hitStatement(const ast::Statement& s, std::optional<std::size_t> arm = {});

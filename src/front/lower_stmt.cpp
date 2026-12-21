@@ -1547,9 +1547,14 @@ void Lowerer::lowerUniqueIf(const ast::ConditionalStatement& s) {
     const ast::Statement* elseStmt = nullptr;
     std::vector<const ast::ConditionalStatement*> decisions;
     const ast::ConditionalStatement* cur = &s;
+    const auto outerCheck = b_.checkOnly;
     for (;;) {
         if (cur->conditions.size() != 1 || cur->conditions[0].pattern != nullptr)
             unsupported(sl, "if with a pattern");
+        if (expressionCoverage_ && !priority && !trues.empty())
+            b_.checkOnly = b_.checkOnly
+                               ? emit(Op::Or, sir::u2(1), {b_.checkOnly->op, trues.back().op}, sl)
+                               : trues.back();
         const Val c = lowerCondition(*cur->conditions[0].expr, "if", cur->sourceRange.start());
         // Only a known 1 is true; x counts as false here too.
         trues.push_back(emit(Op::Ceq, sir::u2(1), {c.op, constant(c.type, 1).op}, sl));
@@ -1571,6 +1576,7 @@ void Lowerer::lowerUniqueIf(const ast::ConditionalStatement& s) {
         elseStmt = cur->ifFalse;
         break;
     }
+    b_.checkOnly = outerCheck;
     // Under priority, this block is reached only when no condition is true.
     reportViolations(priority ? std::vector<Val>{} : trues, s.check, elseStmt != nullptr, false,
                      sl);
@@ -1969,14 +1975,19 @@ void Lowerer::lowerCaseArms(const ast::Expression& expr, ast::CaseStatementCondi
         // then the violation checks, then the first matching item
         // (SCHEDULER_SPEC.md 15.1).
         std::vector<Val> matches;
+        const auto outerCheck = b_.checkOnly;
         for (const auto& g : arms) {
             std::optional<Val> any;
             for (const ast::Expression* e : g.expressions) {
                 const Val m = match(*e);
+                if (expressionCoverage_)
+                    b_.checkOnly =
+                        b_.checkOnly ? emit(Op::Or, sir::u2(1), {b_.checkOnly->op, m.op}, sl) : m;
                 any = any ? emit(Op::Or, sir::u2(1), {any->op, m.op}, sl) : m;
             }
             matches.push_back(any ? *any : constant(sir::u2(1), 0));
         }
+        b_.checkOnly = outerCheck;
         reportViolations(matches, check, hasDefault, true, sl);
         for (std::size_t g = 0; g < arms.size(); ++g) {
             const sir::BlockId next = newBlock();

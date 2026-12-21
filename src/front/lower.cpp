@@ -1232,6 +1232,8 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     discoverClasses(root);
     if (numErrors_ != 0) return;
     declarePackages(root);
+    if (!codeKinds_.empty() && codeKinds_.back() == "expression" && !numErrors_)
+        beginCodeCoverage();
     for (const ast::InstanceSymbol* top : root.topInstances)
         declareInstance(*top, sir::kNone);
     instancesDeclared_ = true;
@@ -2114,6 +2116,18 @@ void Lowerer::declareInstance(const ast::InstanceSymbol& inst, sir::InstanceId p
     mergePorts(inst);  // before the instance's own nets get slots
     const sir::InstanceId saved = instance_;
     instance_ = id;
+    // Lowering a declaration can already emit a static initializer or
+    // the body it calls. Know its probe indices before either happens.
+    if (expressionCoverage_) {
+        const auto& path = design_.instances[id.index()].scopeName;
+        if (codeScopes_.empty() || codeSites_.contains(parent) ||
+            std::ranges::contains(codeScopes_, path)) {
+            const auto* savedEval = evalSymbol_;
+            evalSymbol_ = &inst;
+            collectCode(inst.body, path, codeSites_[id]);
+            evalSymbol_ = savedEval;
+        }
+    }
     declareScope(inst.body);
     instance_ = saved;
 }

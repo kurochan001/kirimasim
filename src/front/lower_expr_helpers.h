@@ -237,4 +237,30 @@ inline bool isBuiltinMethod(const ast::CallExpression& call, ast::SymbolKind k) 
            info.scope->getCompilation().getSystemMethod(k, call.getSubroutineName());
 }
 
+template <typename Visitor>
+void visitEvaluatedArguments(Visitor& visitor, const ast::CallExpression& call) {
+    const auto name = call.getSubroutineName();
+    const auto args = call.arguments();
+    if (call.isSystemCall() && !args.empty()) {
+        // Type queries do not evaluate their queried expression.
+        // The length of a dynamic container does evaluate its value;
+        // a dimension argument, when present, is evaluated as well.
+        if (name == "$bits" || name == "$typename" || name == "$isunbounded" ||
+            name == "$dimensions" || name == "$unpacked_dimensions")
+            return;
+        if (name == "$left" || name == "$right" || name == "$low" || name == "$high" ||
+            name == "$size" || name == "$increment") {
+            if (isDynamicContainer(*args[0]->type) || args[0]->type->isString())
+                args[0]->visit(visitor);
+            for (const auto* arg : args.subspan(1))
+                arg->visit(visitor);
+            return;
+        }
+        if (isBuiltinMethod(call, ast::SymbolKind::EnumType) &&
+            (name == "first" || name == "last" || name == "num"))
+            return;
+    }
+    visitor.visitDefault(call);
+}
+
 }  // namespace kirimasim::front

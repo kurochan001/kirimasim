@@ -373,32 +373,10 @@ bool Lowerer::hasConditionChecks(const ast::Expression& e) const {
 
 bool Lowerer::containsConditional(const ast::Expression& e) const {
     bool found = false;
-    auto finder = ast::makeVisitor(
-        [&](auto&, const ast::ConditionalExpression&) { found = true; },
-        [&](auto& visitor, const ast::CallExpression& call) {
-            const auto name = call.getSubroutineName();
-            const auto args = call.arguments();
-            if (call.isSystemCall() && !args.empty()) {
-                // Type queries do not evaluate their queried expression.
-                // The length of a dynamic container does evaluate its value;
-                // a dimension argument, when present, is evaluated as well.
-                if (name == "$bits" || name == "$typename" || name == "$isunbounded" ||
-                    name == "$dimensions" || name == "$unpacked_dimensions")
-                    return;
-                if (name == "$left" || name == "$right" || name == "$low" || name == "$high" ||
-                    name == "$size" || name == "$increment") {
-                    if (isDynamicContainer(*args[0]->type) || args[0]->type->isString())
-                        args[0]->visit(visitor);
-                    for (const auto* arg : args.subspan(1))
-                        arg->visit(visitor);
-                    return;
-                }
-                if (isBuiltinMethod(call, ast::SymbolKind::EnumType) &&
-                    (name == "first" || name == "last" || name == "num"))
-                    return;
-            }
-            visitor.visitDefault(call);
-        });
+    auto finder = ast::makeVisitor([&](auto&, const ast::ConditionalExpression&) { found = true; },
+                                   [&](auto& visitor, const ast::CallExpression& call) {
+                                       visitEvaluatedArguments(visitor, call);
+                                   });
     e.visit(finder);
     return found;
 }
@@ -988,6 +966,13 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
         !sideEffects(e) && !untrustedConstant(e) && !hasConditionChecks(e))
         return constantFrom(*cv, typeOf(*e.type, sl), sl);
 
+    if (expressionCoverage_) {
+        const auto sites = codeSites_.find(instance_);
+        if (sites != codeSites_.end()) {
+            const auto it = sites->second.logical.find(&e);
+            if (it != sites->second.logical.end()) return lowerCoveredExpression(e, it->second);
+        }
+    }
     switch (e.kind) {
         case ast::ExpressionKind::ArbitrarySymbol: {
             if (const auto* vi = e.type->getCanonicalType().as_if<ast::VirtualInterfaceType>();
@@ -1230,9 +1215,12 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
                 if (rt.kind == sir::TypeKind::String) return stringConstant("");
                 return std::nullopt;
             };
-            const bool guarded = skippable(c.left()) || skippable(c.right()) || condX_ ||
-                                 (branchCoverage_ && (containsConditional(c.left()) ||
-                                                      containsConditional(c.right())));
+            const bool guarded =
+                skippable(c.left()) || skippable(c.right()) || condX_ ||
+                (branchCoverage_ &&
+                 (containsConditional(c.left()) || containsConditional(c.right()))) ||
+                (expressionCoverage_ &&
+                 (containsCoveredExpression(c.left()) || containsCoveredExpression(c.right())));
             if (const std::optional<Val> skipped = guarded ? skippedLeft() : std::nullopt) {
                 // Only the side a known condition picks is evaluated; both
                 // when it is x or z (VALUE_SEMANTICS.md 3.9, 11.4.11). Each
@@ -1728,7 +1716,7 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
     unsupported(sl, "system function " + name);
 }
 
-Val Lowerer::lowerUnary(const ast::Expression& e) {
+Val Lowerer::lowerUnary(const ast::Expression& e, std::vector<Val>* terms) {
     const slang::SourceLocation sl = e.sourceRange.start();
     const auto& u = e.as<ast::UnaryExpression>();
     const Type rt = typeOf(*e.type, sl);
@@ -1751,7 +1739,7 @@ Val Lowerer::lowerUnary(const ast::Expression& e) {
         case ast::UnaryOperator::BitwiseNand:
         case ast::UnaryOperator::BitwiseNor:
         case ast::UnaryOperator::BitwiseXnor: {
-            const Val v = lowerExpr(u.operand());
+            const Val v = logicalOperand(u.operand(), terms);
             if (u.op == ast::UnaryOperator::LogicalNot && v.type.kind == sir::TypeKind::Event)
                 return coerce(eventIsSet(v, false, sl), rt, sl);
             if (u.op == ast::UnaryOperator::LogicalNot &&
@@ -2019,7 +2007,7 @@ Val Lowerer::arrayMatch(const Val& v, const ArrayBase& s, std::vector<std::int64
     return *any;
 }
 
-Val Lowerer::lowerBinary(const ast::Expression& e) {
+Val Lowerer::lowerBinary(const ast::Expression& e, std::vector<Val>* terms) {
     const slang::SourceLocation sl = e.sourceRange.start();
     const auto& b = e.as<ast::BinaryExpression>();
     const Type rt = typeOf(*e.type, sl);
@@ -2047,12 +2035,13 @@ Val Lowerer::lowerBinary(const ast::Expression& e) {
     const auto logical = [&](Op op) {
         const auto ok = [](Type t) { return sir::isIntegral(t) || isReal(t); };
         if ((skippable(b.right()) || condX_ ||
-             (branchCoverage_ && containsConditional(b.right()))) &&
+             (branchCoverage_ && containsConditional(b.right())) ||
+             (expressionCoverage_ && containsCoveredExpression(b.right()))) &&
             op != Op::Leqv) {
             // &&, || and -> do not evaluate the right side when the left
             // one decides (VALUE_SEMANTICS.md 3.1, 11.4.7): branches, so
             // that its side effects do not happen (SIR_SPEC.md 5.2).
-            const Val l = lowerExpr(b.left());
+            const Val l = logicalOperand(b.left(), terms);
             if (!ok(l.type)) unsupported(sl, "logical operator on these types");
             const Val t = emit(Op::Truth, integral(sir::isFourState(l.type), false, 1), {l.op}, sl);
             const std::uint64_t decider = op == Op::Lor ? 1 : 0;
@@ -2061,22 +2050,43 @@ Val Lowerer::lowerBinary(const ast::Expression& e) {
             const sir::BlockId right = newBlock();
             const sir::BlockId join = newBlock();
             const Val result = blockParam(join, sir::u4(1));
-            terminate(Op::BrIf,
-                      {stop.op, Operand::block(join, 1), constant(sir::u4(1), decided).op,
-                       Operand::block(right)},
-                      sl);
+            const auto before = terms ? terms->size() : 0;
+            const auto skip = terms ? newBlock() : join;
+            const auto fixed = constant(sir::u4(1), decided);
+            if (terms)
+                terminate(Op::BrIf, {stop.op, Operand::block(skip), Operand::block(right)}, sl);
+            else
+                terminate(Op::BrIf,
+                          {stop.op, Operand::block(join, 1), fixed.op, Operand::block(right)}, sl);
             setBlock(right);
-            const Val r = lowerExpr(b.right());
+            const Val r = logicalOperand(b.right(), terms);
             if (!ok(r.type)) unsupported(sl, "logical operator on these types");
             const bool four = sir::isFourState(t.type) || sir::isFourState(r.type);
             const Val v =
                 coerce(emit(op, integral(four, false, 1), {t.op, r.op}, sl), sir::u4(1), sl);
-            terminate(Op::Br, {Operand::block(join, 1), v.op}, sl);
+            if (terms) {
+                // A term defined in the right arm cannot reach the join on
+                // the short-circuit edge. Carry it alongside the result and
+                // supply zeros on that edge, which classification ignores.
+                const auto target =
+                    Operand::block(join, static_cast<std::uint32_t>(1 + terms->size() - before));
+                std::vector<Operand> evaluated{target, v.op}, skipped{target, fixed.op};
+                for (auto i = before; i < terms->size(); ++i) {
+                    auto& term = (*terms)[i];
+                    evaluated.push_back(term.op);
+                    skipped.push_back(constant(term.type, 0).op);
+                    term = blockParam(join, term.type);
+                }
+                terminate(Op::Br, std::move(evaluated), sl);
+                setBlock(skip);
+                terminate(Op::Br, std::move(skipped), sl);
+            } else
+                terminate(Op::Br, {Operand::block(join, 1), v.op}, sl);
             setBlock(join);
             return coerce(result, rt, sl);
         }
-        const Val l = lowerExpr(b.left());
-        const Val r = lowerExpr(b.right());
+        const Val l = logicalOperand(b.left(), terms);
+        const Val r = logicalOperand(b.right(), terms);
         if (!ok(l.type) || !ok(r.type)) unsupported(sl, "logical operator on these types");
         const bool four = sir::isFourState(l.type) || sir::isFourState(r.type);
         return coerce(emit(op, integral(four, false, 1), {l.op, r.op}, sl), rt, sl);

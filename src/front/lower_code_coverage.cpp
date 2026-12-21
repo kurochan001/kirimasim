@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "kirimasim/sir/code_coverage.h"
+#include "lower_expr_helpers.h"
 #include "lowerer.h"
 #include "slang/ast/ASTVisitor.h"
 #include "slang/ast/symbols/SubroutineSymbols.h"
@@ -12,14 +13,72 @@
 #include <type_traits>
 
 namespace kirimasim::front {
-void Lowerer::prepareCodeCoverage() {
-    auto scopes = sir::selectCodeScopes(design_, codeScopes_);
-    if (!scopes.error.empty()) error({}, scopes.error);
+char Lowerer::logicalOperator(const ast::Expression& e) {
+    if (auto* unary = e.as_if<ast::UnaryExpression>())
+        return unary->op == ast::UnaryOperator::LogicalNot ? '!' : 0;
+    if (auto* binary = e.as_if<ast::BinaryExpression>()) {
+        using B = ast::BinaryOperator;
+        switch (binary->op) {
+            case B::LogicalAnd: return '&';
+            case B::LogicalOr: return '|';
+            case B::LogicalImplication: return '>';
+            case B::LogicalEquivalence: return '=';
+            default: break;
+        }
+    }
+    return 0;
+}
+
+Val Lowerer::logicalOperand(const ast::Expression& e, std::vector<Val>* terms) {
+    if (!terms) return lowerExpr(e);
+    checkStack(e.sourceRange.start());
+    const char op = logicalOperator(e);
+    if (op == '!') return lowerUnary(e, terms);
+    if (op) return lowerBinary(e, terms);
+    const Val term = lowerCondition(e);
+    terms->push_back(term);
+    return term;
+}
+
+Val Lowerer::lowerCoveredExpression(const ast::Expression& e, std::uint32_t index) {
+    const auto sl = e.sourceRange.start();
+    std::vector<Val> terms;
+    const Val result = logicalOperand(e, &terms);
+    std::vector<sir::Operand> args{constant(sir::u2(32), index).op};
+    for (const auto& term : terms)
+        args.push_back(term.op);
+    if (b_.checkOnly) {
+        const auto probe = newBlock(), next = newBlock();
+        terminate(sir::Op::BrIf,
+                  {b_.checkOnly->op, sir::Operand::block(next), sir::Operand::block(probe)}, sl);
+        setBlock(probe);
+        emitVoid(sir::Op::CodeExpr, std::move(args), sl);
+        terminate(sir::Op::Br, {sir::Operand::block(next)}, sl);
+        setBlock(next);
+    } else
+        emitVoid(sir::Op::CodeExpr, std::move(args), sl);
+    return result;
+}
+
+bool Lowerer::containsCoveredExpression(const ast::Expression& e) const {
+    const auto sites = codeSites_.find(instance_);
+    if (sites == codeSites_.end() || sites->second.logical.empty()) return false;
+    bool found = false;
+    auto visitor = ast::makeVisitor([&](auto& self, const auto& node) {
+        if constexpr (std::is_base_of_v<ast::Expression, std::remove_cvref_t<decltype(node)>>)
+            found |= sites->second.logical.contains(&node);
+        if (!found) self.visitDefault(node);
+    });
+    e.visit(visitor);
+    return found;
+}
+
+void Lowerer::beginCodeCoverage() {
     design_.codeKinds.assign(codeKinds_.begin(), codeKinds_.end());
-    design_.codeScopes = std::move(scopes.roots);
     lineCoverage_ = design_.codeKinds.front() == "line";
     branchCoverage_ = std::ranges::contains(design_.codeKinds, std::string_view{"branch"});
-    toggleCoverage_ = design_.codeKinds.back() == "toggle";
+    toggleCoverage_ = std::ranges::contains(design_.codeKinds, std::string_view{"toggle"});
+    expressionCoverage_ = design_.codeKinds.back() == "expression";
     // A package can contain only functions, in which case it need not
     // have storage (or even an instance table row) of its own.
     if (codeScopes_.empty()) {
@@ -27,12 +86,19 @@ void Lowerer::prepareCodeCoverage() {
         for (const auto* unit : root_->compilationUnits)
             collectCode(*unit, {}, detached);
     }
+}
+
+void Lowerer::prepareCodeCoverage() {
+    auto scopes = sir::selectCodeScopes(design_, codeScopes_);
+    if (!scopes.error.empty()) error({}, scopes.error);
+    design_.codeScopes = std::move(scopes.roots);
+    if (!expressionCoverage_) beginCodeCoverage();
     // A declaration can have several elaborations. Visit each one's own
     // body, even if no call or live control path will reach it.
     for (std::size_t i = 0; i < instanceSyms_.size(); ++i) {
         const auto id = static_cast<sir::InstanceId>(i);
         const auto& sym = *instanceSyms_[i];
-        if (scopes.selected[i]) {
+        if (scopes.selected[i] && !codeSites_.contains(id)) {
             collectCode(sym.as<ast::InstanceSymbol>().body, design_.instances[i].scopeName,
                         codeSites_[id]);
         }
@@ -51,6 +117,46 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
         design_.codePoints.push_back({std::move(kind), path, loc(sl), 0, std::move(arm),
                                       path.empty() ? "no-instance" : std::move(reason)});
         return index;
+    };
+    const auto logical = [&](const ast::Expression& root, bool timing) {
+        if (!logicalOperator(root) || sites.logicalNodes.contains(&root)) return;
+        const auto sl = root.sourceRange.start();
+        if (!sl.valid()) return;
+        sir::CodeExpression binding;
+        const auto collect = [&](auto&& self, const ast::Expression& e) -> void {
+            checkStack(e.sourceRange.start());
+            const auto op = logicalOperator(e);
+            if (!op) {
+                binding.shape += 't';
+                binding.terms.push_back(
+                    {constantValue(e).has_value(), e.type->isFourState(), false});
+                return;
+            }
+            sites.logicalNodes.insert(&e);
+            if (op == '!')
+                self(self, e.as<ast::UnaryExpression>().operand());
+            else {
+                const auto& bin = e.as<ast::BinaryExpression>();
+                self(self, bin.left());
+                self(self, bin.right());
+            }
+            binding.shape += op;
+        };
+        collect(collect, root);
+        if (binding.terms.size() < 2) return;
+        if (path.empty() || timing || constantValue(root) ||
+            std::ranges::all_of(binding.terms, &sir::CodeTerm::constant)) {
+            point(sl, "expression", {}, timing ? "timing-control" : "constant-folded");
+            return;
+        }
+        const auto skips = sir::expressionSkips(binding.shape);
+        for (std::size_t i = 0; i < binding.terms.size(); ++i)
+            binding.terms[i].maySkip = (*skips)[i];
+        binding.first = static_cast<std::uint32_t>(design_.codePoints.size());
+        for (const auto& row : sir::expressionRows(binding.terms))
+            point(sl, "expression", row.arm, row.reason);
+        sites.logical.emplace(&root, static_cast<std::uint32_t>(design_.codeExpressions.size()));
+        design_.codeExpressions.push_back(std::move(binding));
     };
     const auto toggle = [&](const ast::ValueSymbol& symbol) {
         // Implicit class methods can have named formal arguments with
@@ -107,6 +213,8 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
     // it, and no process passes there (ASSERTION_COVERAGE_SPEC.md, "Code
     // points in the coverage file"). The actions are procedural statements.
     std::uint32_t properties = 0;
+    bool timing = false;
+    bool expressionsOnly = false;
     auto visitor = ast::makeVisitor([&](auto& self, const auto& node) {
         using T = std::remove_cvref_t<decltype(node)>;
         if constexpr (std::is_base_of_v<ast::AssertionExpr, T> ||
@@ -117,8 +225,36 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
             return;
         }
         if constexpr (std::is_base_of_v<ast::Statement, T>) statement(node);
+        if (expressionCoverage_ && properties == 0) {
+            if constexpr (std::is_same_v<T, ast::WaitStatement>) {
+                const auto outer = timing;
+                timing = true;
+                node.cond.visit(self);
+                timing = outer;
+                node.stmt.visit(self);
+                return;
+            }
+            if constexpr (std::is_same_v<T, ast::CallExpression>) {
+                visitEvaluatedArguments(self, node);
+                return;
+            }
+            if constexpr (std::is_same_v<T, ast::SignalEventControl>) {
+                const auto outer = timing;
+                timing = true;
+                self.visitDefault(node);
+                timing = outer;
+                return;
+            }
+            if constexpr (std::is_same_v<T, ast::VariableDeclStatement>) {
+                const bool outer = expressionsOnly;
+                expressionsOnly = true;
+                if (const auto* init = node.symbol.getInitializer()) init->visit(self);
+                expressionsOnly = outer;
+            }
+            if constexpr (std::is_base_of_v<ast::Expression, T>) logical(node, timing);
+        }
         if constexpr (std::is_same_v<T, ast::ConditionalExpression>) {
-            if (branchCoverage_ && properties == 0 && node.opLoc.valid() &&
+            if (branchCoverage_ && properties == 0 && node.opLoc.valid() && !expressionsOnly &&
                 !sites.expressions.contains(&node)) {
                 // Only a run-time select turns this into a measured pair.
                 sites.expressions.emplace(&node,
@@ -135,8 +271,33 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
                 code->visit(self);
         }
     });
+    const auto expression = [&](const ast::Expression* e) {
+        if (!e) return;
+        expressionsOnly = true;
+        e->visit(visitor);
+        expressionsOnly = false;
+    };
     using S = ast::SymbolKind;
     for (const auto& member : scope.members()) {
+        if (expressionCoverage_) {
+            switch (member.kind) {
+                case S::ClassProperty:
+                case S::Variable:
+                case S::Net: expression(member.as<ast::ValueSymbol>().getInitializer()); break;
+                case S::ContinuousAssign:
+                    expression(&member.as<ast::ContinuousAssignSymbol>().getAssignment());
+                    break;
+                case S::Instance:
+                    for (const auto* connection :
+                         member.as<ast::InstanceSymbol>().getPortConnections())
+                        expression(connection->getExpression());
+                    break;
+                case S::InstanceArray:
+                    collectCode(member.as<ast::InstanceArraySymbol>(), path, sites);
+                    break;
+                default: break;
+            }
+        }
         switch (member.kind) {
             case S::Package:
             case S::AnonymousProgram:

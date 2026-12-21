@@ -68,7 +68,10 @@ void writeCode(std::ostream& out, const sir::Design& design,
         out << ']';
     };
     out << ",\"code\":{\"definitions\":\""
-        << (design.codeKinds.back() == "toggle" ? "code-2" : "code-1") << "\",\"kinds\":";
+        << (design.codeKinds.back() == "expression" ? "code-3"
+            : design.codeKinds.back() == "toggle"   ? "code-2"
+                                                    : "code-1")
+        << "\",\"kinds\":";
     strings(design.codeKinds);
     out << ",\"scopes\":";
     strings(design.codeScopes);
