@@ -542,7 +542,7 @@ TEST(SampledValuesSir, PreservesBindingsAndRejectsInvalidStorage) {
     row.initial = s::ConstId{0};
     row.clock = s::SampleClock{{s::SlotId{0}}, s::Edge::Pos, s::SlotId{3}};
     good.sampledInputs.push_back(row);
-    for (auto edge : {s::Edge::Pos, s::Edge::Neg}) {
+    for (auto edge : {s::Edge::Pos, s::Edge::Neg, s::Edge::Both, s::Edge::Any}) {
         good.sampledInputs.front().clock = s::SampleClock{{s::SlotId{0}}, edge, s::SlotId{3}};
         auto verified = s::verifyDesign(good);
         if (!verified.verified) FAIL() << "sampled inputs did not verify";
@@ -567,8 +567,8 @@ TEST(SampledValuesSir, PreservesBindingsAndRejectsInvalidStorage) {
         switch (mutation) {
             case 0: input.source.slot = s::kNone; break;
             case 1: input.sourceDeclaration = 1; break;
-            case 2: input.clock.value().range.slot = s::SlotId{1}; break;
-            case 3: input.clock.value().edge = s::Edge::Any; break;
+            case 2: input.clock.value().range = {s::SlotId{1}, 0, 0, 0, 66}; break;
+            case 3: input.clock.value().edge = static_cast<s::Edge>(99); break;
             case 4: input.clock.value().previous = input.current; break;
             case 5: input.initial = s::kNone; break;
             case 6: bad.slots[2].type = s::s4(65); break;

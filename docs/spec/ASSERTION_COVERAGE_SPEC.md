@@ -344,3 +344,20 @@ otherwise every state; each state s ≠ t of that set forms the arc
 type can hold a known value that is not a state, `state@unknown` for a
 four-state type, `arc@<v>-<w>` for each arc in increasing order and
 `arc@other`. Count by VALUE_SEMANTICS "FSM coverage".
+
+### Event lists and default clocks for sampled values (P16 M1)
+
+An explicit history clock accepts a value change, `posedge`, `negedge`
+or `edge` of static packed integral storage or a fixed range, with an
+optional `iff` on each term. Combine terms with `or` or a comma. A change
+compares the entire range. A qualified edge uses its least significant
+bit (9.4.2). The third argument of `$past` qualifies every term (16.9.3).
+The entire ordered set of ranges, edges and conditions identifies the
+history for a given source and instance.
+
+Outside assertions use an explicit argument first, then the unique clock
+inferred in a procedure (16.14.6), then the event of the default clocking
+in lexical scope (14.12). An unsupported inferred clock cannot be replaced
+by a default. This extension leaves the clocks of concurrent properties
+unchanged. An explicit reference to a clocking block's published event
+is separate from inference of its underlying default event.

@@ -1363,3 +1363,13 @@ enclosing activation. Require one integral input of the exact captured
 type per ordinal and reject invalid ordinals. Guards still take no
 arguments. The pending registration owns the copies until its existing
 callback release point (SCHEDULER_SPEC, 14.15 event controls).
+
+### History event lists in format 1 (P16 M1)
+
+The first term retains the `range`, `edge` and `guards` of `sampleClock`.
+Append the optional list `alternatives` of `sampleEvent` records in source
+order, each with `range, edge, guards`. Omit empty lists. Use the same
+verification for every term, including the first. Require a valid static
+integral scalar or packed range, no unpacked dimensions, one of the four
+event kinds and at most two guards following the rule above. All terms
+use the same previous and earlier samples.

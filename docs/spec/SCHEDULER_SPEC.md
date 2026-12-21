@@ -994,3 +994,11 @@ precision after the event at which it matures (IEEE 1800-2023 3.14.3,
 14.3, 14.4, 14.16). Do not round that tick to the precision of the
 declaring scope. On an inout the input and output skews apply separately.
 The `#1step` input still uses the snapshot before the time slot.
+
+## Sample history on a list of signals (P16 M1)
+
+One time contributes at most one sample to the history, even if several
+changes or terms qualify. Mark the row when any matching term passes all
+of its conditions at that change (9.4.2.1, 16.9.3). Register all terms
+before simulation. A failed registration publishes no subscriptions
+and changes no sample.
