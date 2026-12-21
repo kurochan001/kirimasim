@@ -106,28 +106,27 @@ endmodule
 
 
 def check_nonblocking_index(binary, source):
-    # The event control of a nonblocking assignment on a select of a
-    # clocking input with an index that is not a constant is reported as
-    # unsupported (SCHEDULER_SPEC, "Approved clocking blocks", event
-    # controls, #166): its watch cannot hold the index evaluated once
-    # (14.15). A constant index is accepted.
-    for select, accepted in (("cb.bus[index]", False), ("cb.bus[index +: 1]", False),
-                             ("cb.bus[index -: 1]", False), ("cb.bus[0]", True)):
+    # 14.15: the sampled value is live, but the selected index is
+    # determined at registration. Bit 1 falls before the original bit 0.
+    for select in ("cb.bus[index]", "cb.bus[index +: 1]", "cb.bus[index -: 1]", "cb.bus[0]"):
         source.write_text(f"""module top;
-bit clk; logic [1:0] bus; int index; logic q;
+bit clk; logic [1:0] bus = 3; int index; bit q;
 clocking cb @(posedge clk); input #1step bus; endclocking
-initial q <= @(negedge {select}) 1'b1;
+initial begin
+  #1 clk = 1;
+  #1 clk = 0;
+  q <= @(negedge {select}) 1'b1;
+  index = 1; bus = 1;
+  #1 clk = 1;
+  #1 $display("%b", q); clk = 0; bus = 0;
+  #1 clk = 1;
+  #1 $display("%b", q);
+end
 endmodule
 """, encoding="utf-8")
         result = subprocess.run([binary, str(source)], text=True, capture_output=True, timeout=30)
-        if accepted:
-            assert result.returncode == 0, (select, result.stderr)
-            continue
-        assert result.returncode == 2, (select, result.stderr)
-        assert re.search(r"clocking\.sv:4:\d+: error: unsupported: event control of a "
-                         r"nonblocking assignment on a select of a clocking variable with an "
-                         r"index that is not a constant", result.stderr), (select, result.stderr)
-        assert not result.stdout, (select, result.stdout)
+        assert result.returncode == 0, (select, result.stderr)
+        assert result.stdout.splitlines() == ["0", "1"], (select, result.stdout)
 
 
 def main():
