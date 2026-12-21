@@ -744,7 +744,8 @@ private:
 
     void checkCodePoints() {
         if (d_.codeKinds.empty()) {
-            if (!d_.codeScopes.empty() || !d_.codePoints.empty() || !d_.codeToggles.empty())
+            if (!d_.codeScopes.empty() || !d_.codePoints.empty() || !d_.codeToggles.empty() ||
+                !d_.codeExpressions.empty())
                 error("code coverage", "missing selection");
             return;
         }
@@ -755,6 +756,8 @@ private:
         if (branch) kinds.emplace_back("branch");
         const bool toggle = std::ranges::contains(d_.codeKinds, std::string_view{"toggle"});
         if (toggle) kinds.emplace_back("toggle");
+        const bool expression = std::ranges::contains(d_.codeKinds, std::string_view{"expression"});
+        if (expression) kinds.emplace_back("expression");
         if (kinds != d_.codeKinds) error("code coverage", "invalid kinds");
         const auto scopes = selectCodeScopes(d_, d_.codeScopes);
         if (!scopes.error.empty() || scopes.roots != d_.codeScopes)
@@ -796,10 +799,64 @@ private:
                      (!outside && p.reason != "automatic" && p.reason != "unpacked" &&
                       p.reason != "non-integral" && p.reason != "no-storage")))
                     error(where, "invalid unmeasured toggle");
+            } else if (p.kind == "expression" && expression) {
+                if (!p.reason.empty() && p.reason != "constant" &&
+                    (!p.arm.empty() ||
+                     (!outside && p.reason != "constant-folded" && p.reason != "timing-control")))
+                    error(where, "invalid unmeasured expression");
             } else
                 error(where, "unselected kind");
         }
         checkToggleBindings();
+        checkExpressionBindings();
+    }
+
+    void checkExpressionBindings() {
+        std::size_t pos = 0;
+        const auto advance = [&] {
+            while (pos < d_.codePoints.size()) {
+                const auto& p = d_.codePoints[pos];
+                if (p.kind == "expression" && (p.reason.empty() || p.reason == "constant")) break;
+                ++pos;
+            }
+        };
+        for (const auto& binding : d_.codeExpressions) {
+            advance();
+            const auto skips = expressionSkips(binding.shape);
+            if (!skips || skips->size() != binding.terms.size() ||
+                std::ranges::all_of(binding.terms, &CodeTerm::constant)) {
+                error("code coverage", "invalid expression shape or term count");
+                return;
+            }
+            for (std::size_t i = 0; i < skips->size(); ++i)
+                if ((*skips)[i] != binding.terms[i].maySkip) {
+                    error("code coverage", "invalid short-circuit flag");
+                    return;
+                }
+            if (pos != binding.first || binding.terms.size() > d_.codePoints.size() - pos) {
+                error("code coverage", "invalid expression binding");
+                return;
+            }
+            const auto rows = expressionRows(binding.terms);
+            if (rows.size() > d_.codePoints.size() - pos ||
+                rows.size() > UINT32_MAX - binding.first) {
+                error("code coverage", "invalid expression row range");
+                return;
+            }
+            const auto& first = d_.codePoints[pos];
+            for (const auto& row : rows) {
+                const auto& point = d_.codePoints[pos++];
+                if (point.kind != "expression" || point.instance != first.instance ||
+                    point.loc.file != first.loc.file || point.loc.line != first.loc.line ||
+                    point.loc.column != first.loc.column || point.arm != row.arm ||
+                    point.reason != row.reason) {
+                    error("code coverage", "invalid expression row");
+                    return;
+                }
+            }
+        }
+        advance();
+        if (pos != d_.codePoints.size()) error("code coverage", "missing expression binding");
     }
 
     // Walk both ordered lists once. The first measured row after a binding
@@ -3922,6 +3979,30 @@ private:
                         bad("argument " + std::to_string(i) + " needs a value of its input's type");
                 break;
             }
+            case Op::CodeExpr: {
+                if (ops.empty() || ops[0].kind != Operand::Kind::Const ||
+                    ops[0].id >= d_.constants.size() || !rawValue(0) || ty(0) != u2(32)) {
+                    bad("expected an expression index");
+                    break;
+                }
+                const auto& c = d_.constants[ops[0].id];
+                if (c.aWords.size() != 1 || !c.bWords.empty() ||
+                    c.aWords.front() >= d_.codeExpressions.size()) {
+                    bad("invalid expression index");
+                    break;
+                }
+                const auto& terms = d_.codeExpressions[c.aWords.front()].terms;
+                if (ops.size() - 1 != terms.size()) {
+                    bad("expected one truth value per term");
+                    break;
+                }
+                for (std::size_t i = 1; i < ops.size(); ++i) {
+                    if (!rawValue(i) || !isIntegral(ty(i)) || ty(i).width != 1 ||
+                        (!terms[i - 1].fourState && isFourState(ty(i))))
+                        bad("expected a one-bit truth value in the term's domain");
+                }
+                break;
+            }
             case Op::CodeHit: {
                 if (ops.size() != 1 && ops.size() != 3) {
                     bad("expected one or three operands");
@@ -3937,7 +4018,9 @@ private:
                         c.aWords.front() >= d_.codePoints.size())
                         return nullptr;
                     const auto& row = d_.codePoints[c.aWords.front()];
-                    return row.reason.empty() && row.kind != "toggle" ? &row : nullptr;
+                    return row.reason.empty() && (row.kind == "line" || row.kind == "branch")
+                               ? &row
+                               : nullptr;
                 };
                 const auto* first = point(0);
                 if (!first) bad("expected a measured code point");

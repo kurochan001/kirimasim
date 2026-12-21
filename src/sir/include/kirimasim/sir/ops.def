@@ -276,3 +276,4 @@ KIRIMASIM_SIR_OP(WaitDpi, "wait.dpi", None, Wait, Custom, Other, External)  ///<
 // A synchronous drive of a clocking block output (SIR_SPEC.md 5.13).
 KIRIMASIM_SIR_OP(ClockingDrive, "clocking.drive", None, Next, Custom, Other, External)  ///< clocking.drive <block event slot>, <output>, <value>, <cycles>[, <position>]
 KIRIMASIM_SIR_OP(CodeHit, "code.hit", None, Next, Custom, Other, Local)  ///< point, or true point, false point and predicate
+KIRIMASIM_SIR_OP(CodeExpr, "code.expr", None, Next, Custom, Other, Local)  ///< expression index and one truth value per term

@@ -3,8 +3,10 @@
 
 #pragma once
 
+#include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "kirimasim/sir/design.h"
@@ -18,4 +20,15 @@ struct CodeScopes {
     std::string error;
 };
 CodeScopes selectCodeScopes(const Design& design, std::span<const std::string> paths);
+
+/// For a well-formed postfix expression, which terms occur on the
+/// right of a short-circuit operator? The order is that of the terms.
+std::optional<std::vector<bool>> expressionSkips(std::string_view shape);
+
+struct ExpressionRow {
+    std::string arm;
+    std::string reason;
+};
+/// The row order of ASSERTION_COVERAGE_SPEC, "Expression points".
+std::vector<ExpressionRow> expressionRows(std::span<const CodeTerm> terms);
 }  // namespace kirimasim::sir

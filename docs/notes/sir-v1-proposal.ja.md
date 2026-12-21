@@ -600,6 +600,7 @@ ID/statusの小さなアクセサ6行もその結果です。新しいcompiler�
 続いて、[P5.1 のセマフォとメールボックスの提案](p5-semaphore-mailbox-proposal.ja.md)から、`process.srandom` の後に 8 つの `semaphore.*` と `mailbox.*` の命令を足しました（191 件）。
 続いて、[P5.1 の動的なストリーミングの提案](p5-dynamic-streaming-proposal.ja.md)から `design.error`（192 件）、[P5.3 のランダム化の提案](p5-randomization-proposal.ja.md)から `object.randstate` と `object.randstate.set`（194 件）、[P5.3 の SIR の提案](p5-randomization-sir-proposal.ja.md)から `randomize` と `randomize.vars`（196 件）、RUNTIME_ABI 9.6 により `wait.dpi`（197 件）、[P5.4 のクロッキングブロックの提案](p5-clocking-vif-proposal.ja.md)から `clocking.drive`（198 件）を足しました。
 P12 M1 で、行と分岐を計測する `code.hit` を追加しました（199 件）。
+P12 M4 で式の計測に `code.expr` を追加し、現在は 201 件です。
 
 result onlyは必要な文字列internや不変値の確保を含み、状態のある操作は個別に記載します。
 待つ条件はこの命令が呼び出し元を止めるかを表します。constructorや非待機呼び出しは、
@@ -810,6 +811,7 @@ SIRの待ち境界にならずに呼び出し先を実行できます。
 | `WaitDpi` / `wait.dpi` | DPI 呼び出しの引数、続き | context タスクのシグネチャとスコープ、引数のない続き | はい | ありえる | 外部タスク、export した SV 本体、出力の書き戻し | 7.2 と RUNTIME_ABI 9.6 |
 | `ClockingDrive` / `clocking.drive` | ブロックのイベントのスロット、出力の番号、値、回数[、位置] | 出力のドメインの整数の値、u2<32> の番号、u2<64> の回数 | いいえ | いいえ | 同期駆動。カーネルが Re-NBA で出力を更新する | 5.13（P5.4）; Verifier::checkInstr、[P5.4 クロッキングブロック](p5-clocking-vif-proposal.ja.md) |
 | `CodeHit` / `code.hit` | 計測点、または真と偽の計測点と条件 | 番号は u2<32> の定数、条件は 1 ビットの整数 | いいえ | いいえ | Context のカウンタを飽和加算。条件が不明なら両方を数える | SIR_SPEC 形式 1（P12 M1） |
+| `CodeExpr` / `code.expr` | 式の番号、各項の真偽値 | 番号は u2<32> の定数、各項は 1 ビットの整数 | いいえ | いいえ | カーネルが各項を分類し、計測対象の項ごとに 1 つのカウンタを飽和加算 | SIR_SPEC 形式 1（P12 M4） |
 
 ## 付録B. カーネルAPI全件と追加案
 

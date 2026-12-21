@@ -772,9 +772,19 @@ public:
     RunResult initialize() {
         context_.coverage().resetCode(d_.codePoints.size());
         for (std::size_t i = 0; i < d_.codePoints.size(); ++i)
-            // Generated hit probes must never address the kernel's toggle counters.
-            if (!d_.codePoints[i].reason.empty() || d_.codePoints[i].kind == "toggle")
+            // Only line and branch probes address counters directly.
+            if (!d_.codePoints[i].reason.empty() || d_.codePoints[i].kind == "toggle" ||
+                d_.codePoints[i].kind == "expression")
                 context_.coverage().markUnmeasured(i);
+        for (const auto& binding : d_.codeExpressions) {
+            std::vector<kernel::Coverage::ExpressionTerm> terms;
+            terms.reserve(binding.terms.size());
+            for (const auto& term : binding.terms)
+                terms.push_back({term.constant, term.fourState, term.maySkip});
+            if (!context_.coverage().bindExpression(binding.shape, terms, binding.first))
+                return {kernel::EndReason::Internal, "invalid expression coverage binding"};
+            expressionWords_.resize(std::max(expressionWords_.size(), (terms.size() + 31) / 32));
+        }
         if (!loadError_.empty()) return {kernel::EndReason::Internal, loadError_};
         if (!options_.tierCounts.empty() && options_.tierCounts.size() != d_.processes.size())
             return {kernel::EndReason::Internal,
@@ -2231,6 +2241,7 @@ private:
     using Layout = detail::FrameLayout;
     std::vector<Layout> layouts_;              ///< By body.
     std::vector<kernel::SlotId> kernelSlots_;  ///< By SIR slot: the store's number.
+    std::vector<std::uint64_t> expressionWords_;
     /// By SIR slot: the clocking block whose event it is (clocking.drive).
     std::vector<std::uint32_t> clockingOfEvent_;
     std::vector<kernel::UdpTable> udpTables_;  ///< By type-table row.
@@ -10359,6 +10370,22 @@ private:
         }
 #endif
         if (in.op == Op::CondX) return checkConditionX(f, in);
+        if (in.op == Op::CodeExpr) {
+            const auto& args = in.operands;
+            const auto index = static_cast<std::uint32_t>(value(args.front()).a);
+            const auto words = std::span(expressionWords_).first((args.size() - 1 + 31) / 32);
+            std::ranges::fill(words, 0);
+            for (std::size_t i = 0; i < args.size() - 1; ++i) {
+                const auto term = value(args[i + 1]);
+                const std::uint64_t state = term.b ? 2 : term.a & 1;
+                words[i / 32] |= state << (2 * (i % 32));
+            }
+            if (!context_.coverage().hitExpression(index, words)) {
+                sched_.fail("invalid expression coverage probe");
+                return false;
+            }
+            return true;
+        }
         if (in.op == Op::CodeHit) {
             const auto& args = in.operands;
             const auto hit = [&](const auto& operand) {

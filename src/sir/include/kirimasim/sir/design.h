@@ -1453,6 +1453,18 @@ struct CodeToggle {
     std::uint32_t first = 0;
 };
 
+struct CodeTerm {
+    bool constant = false;
+    bool fourState = false;
+    bool maySkip = false;
+};
+
+struct CodeExpression {
+    std::string shape;  // Postfix, t for a term and ! & | > = for logical operators.
+    std::vector<CodeTerm> terms;
+    std::uint32_t first = 0;
+};
+
 /// The SIR of one design.
 struct Design {
     std::vector<ForeignObject> foreignObjects;
@@ -1500,6 +1512,7 @@ struct Design {
     std::vector<std::string> codeScopes;
     std::vector<CodePoint> codePoints;
     std::vector<CodeToggle> codeToggles;
+    std::vector<CodeExpression> codeExpressions;
 
     /// Optional information requested from the producer when it lowered this design.
     bool condXInstrumentation = false;
