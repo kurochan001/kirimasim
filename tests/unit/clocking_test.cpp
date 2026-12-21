@@ -412,11 +412,17 @@ TEST(ClockingDrive, InvalidDrivesChangeNothing) {
     EXPECT_EQ(sched.driveClocking(0, 1, 0, 8, word, 0), k::ClockingError::Invalid);
     EXPECT_EQ(sched.driveClocking(0, 0, 0, 0, word, 0), k::ClockingError::Invalid);
     EXPECT_EQ(sched.driveClocking(0, 0, 0, 65, word, 0), k::ClockingError::Invalid);
-    // An output that is not static integral variable storage is refused.
+    // Refuse a nonintegral target without reserving the event. The clock
+    // itself is an ordinary static variable and can be driven (14.16).
     const auto clockEvent = sched.addEvent();
-    const std::array clockTarget{k::ClockingOutput{{r.clock}, 0}};
-    EXPECT_EQ(sched.addClockingBlock({{r.clock}, k::Edge::Pos}, clockEvent, {}, clockTarget),
+    const auto real = r.c.store().add(k::Domain::Real, 64, 1, k::Init::Zero);
+    const std::array invalid{k::ClockingOutput{{real}, 0}};
+    EXPECT_EQ(sched.addClockingBlock({{r.clock}, k::Edge::Pos}, clockEvent, {}, invalid),
               k::ClockingError::Invalid);
+    const std::array clockTarget{k::ClockingOutput{{r.clock}, 0}};
+    ASSERT_EQ(sched.addClockingBlock({{r.clock}, k::Edge::Pos}, clockEvent, {}, clockTarget),
+              k::ClockingError::None);
+    ASSERT_EQ(sched.driveClocking(1, 0, 0, 1, word, 1), k::ClockingError::None);
 }
 TEST(ClockingSir, VerifiesBoundsTypesOwnershipAndReadOnlyDestinations) {
     auto good = clockingDesign();
