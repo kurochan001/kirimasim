@@ -96,6 +96,7 @@ struct HeapType {
     ContainerKind kind = ContainerKind::DynamicArray;
     HeapLayoutId element;
     std::uint64_t maxElements = 0;  ///< Queue capacity; 0: unbounded. Dynamic arrays: 0.
+    bool associative = false;       ///< An unbounded queue of key-value entries (SIR 5.8).
 };
 struct HeapRoot {
     enum class Kind : std::uint8_t { Container, Cell, Object };
@@ -439,6 +440,9 @@ private:
     const Layout* layoutOf(HeapLayoutId id) const noexcept;
     bool equivalentLayouts(HeapLayoutId a, HeapLayoutId b) const noexcept;
     bool equivalentTypes(HeapTypeId a, HeapTypeId b) const noexcept;
+    bool matchingWords(std::span<const HeapWord> a, std::span<const HeapWord> b,
+                       bool compareDefaults) const noexcept;
+    bool copyableElements(const HeapType& src, const HeapType& dst) const noexcept;
     HeapError check(HeapTypeId type, ContainerToken value) const noexcept;
     HeapError checkData(HeapLayoutId layout, std::span<const W4> data) const noexcept;
     HeapStatus readCellWords(HeapLayoutId layout, CellToken cell, std::size_t first,

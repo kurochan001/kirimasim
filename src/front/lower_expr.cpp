@@ -349,13 +349,15 @@ bool expressionHasSideEffects(const ast::Expression& e, SubroutineEffects* effec
 
 // --- Constants and conversions -----------------------------------------------
 
-std::optional<slang::ConstantValue> Lowerer::constantValue(const ast::Expression& e) {
+std::optional<slang::ConstantValue> Lowerer::constantValue(const ast::Expression& e,
+                                                           const ast::Symbol* scope) {
     if (sideEffects(e) || untrustedConstant(e)) return std::nullopt;
     if (const slang::ConstantValue* cv = e.getConstant()) return *cv;
-    if (evalSymbol_ == nullptr) return std::nullopt;
+    if (scope == nullptr) scope = evalSymbol_;
+    if (scope == nullptr) return std::nullopt;
     // A specparam is a constant here (6.20.5); slang already rejects it
     // where a constant expression decides a type or a range.
-    ast::EvalContext ctx(*evalSymbol_, ast::EvalFlags::SpecparamsAllowed);
+    ast::EvalContext ctx(*scope, ast::EvalFlags::SpecparamsAllowed);
     slang::ConstantValue cv = e.eval(ctx);
     if (cv.bad()) return std::nullopt;
     return cv;

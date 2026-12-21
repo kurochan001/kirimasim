@@ -234,6 +234,9 @@ struct TypeEntry {
     /// Container rows whose element is not a container: the constant that a new or missing
     /// element takes instead of its type's default, or none (SIR_SPEC.md 4.2, 4.3).
     ConstId elementDefault = kNone;
+    // An associative declaration's default also suppresses the warning on a
+    // valid missing key, even when the default equals the type's own (7.8.6).
+    bool userDefault = false;
 };
 
 /// A constant: an integral value of any width (four-state if the type is),

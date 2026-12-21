@@ -944,6 +944,19 @@ Design elementDefaults() {
     return d;
 }
 
+TEST(ContainerSir, ExplicitMissingKeyDefaultsBelongToAssociativeRows) {
+    Design d = elementDefaults();
+    auto row = d.types[5];
+    row.userDefault = true;
+    d.types.push_back(row);
+    ASSERT_EQ(errorsOf(d), "");
+    EXPECT_NE(toText(d).find(" user-default default=8'h05"), std::string::npos);
+    EXPECT_FALSE(equivalentValueTypes(d, assocType(TypeId{5}), assocType(TypeId{7})));
+    d.types[1].userDefault = true;
+    EXPECT_NE(errorsOf(d).find("only an associative descriptor has a user default"),
+              std::string::npos);
+}
+
 TEST(ContainerSir, ElementDefaultsVerifyOnlyOnInnermostRowsOfTheirElementType) {
     const Design good = elementDefaults();
     ASSERT_EQ(errorsOf(good), "");

@@ -721,8 +721,12 @@ private:
     bool matchingContainerElements(Type a, Type b) const {
         const auto* x = containerElement(a);
         const auto* y = containerElement(b);
+        // Copy the entries, keeping the destination's own default (7.9.9).
+        // A nested container still has to agree at every level.
         if (a.kind == TypeKind::Assoc || b.kind == TypeKind::Assoc)
-            return x && y && equivalentValueTypes(d_, a, b);
+            return x && y && a.kind == b.kind &&
+                   d_.typeEntry(a.detail).keyParts == d_.typeEntry(b.detail).keyParts &&
+                   equivalentValueTypes(d_, *x, *y);
         return x && y &&
                equivalentRows(d_.typeEntry(a.detail).fixedRow, d_.typeEntry(b.detail).fixedRow) &&
                sameConstant(d_, d_.typeEntry(a.detail).elementDefault,
@@ -1203,6 +1207,8 @@ private:
             error(where, "only a queue descriptor has a capacity");
         if (t.elementDefault != kNone && omitted(&TypeEntry::elementDefault))
             error(where, "only a container descriptor has an element default");
+        if (t.userDefault && omitted(&TypeEntry::userDefault))
+            error(where, "only an associative descriptor has a user default");
         if ((t.keyLayout != kNone && omitted(&TypeEntry::keyLayout)) ||
             (!t.keyParts.empty() && omitted(&TypeEntry::keyParts)) ||
             (t.fixedRow && omitted(&TypeEntry::fixedRow)) ||

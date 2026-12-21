@@ -5562,8 +5562,10 @@ private:
         if (!heapStatus(f, in, result.status)) return false;
         const auto pos = result.value;
         if (!pos.valid || (!write && !pos.found)) {
-            warnOnce(in, pos.valid ? "read of a nonexistent associative array entry"
-                                   : "associative array index contains X or Z");
+            if (!pos.valid)
+                warnOnce(in, "associative array index contains X or Z");
+            else if (!desc.userDefault)
+                warnOnce(in, "read of a nonexistent associative array entry");
             if (!write)
                 return elementDefault(f, in, ht, keyWords,
                                       {&temp(in.result), chunksOf(in.type)});  // 7.8.6

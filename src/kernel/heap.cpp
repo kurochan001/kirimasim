@@ -193,6 +193,7 @@ bool Heap::equivalentLayouts(HeapLayoutId a, HeapLayoutId b) const noexcept {
 bool Heap::equivalentTypes(HeapTypeId a, HeapTypeId b) const noexcept {
     const HeapType* x = typeOf(a);
     const HeapType* y = typeOf(b);
+    if (x && y && x->associative != y->associative) return false;
     return x && y && x->kind == y->kind && equivalentLayouts(x->element, y->element);
 }
 std::size_t Heap::words(HeapLayoutId layout) const noexcept {
@@ -215,6 +216,30 @@ HeapResult<HeapWord> Heap::describeWord(HeapLayoutId layout, std::size_t word) c
     return l && word < l->words.size() ? HeapResult<HeapWord>{l->words[word], {}}
                                        : HeapResult<HeapWord>{{}, failure(HeapError::InvalidType)};
 }
+bool Heap::matchingWords(std::span<const HeapWord> left, std::span<const HeapWord> right,
+                         bool compareDefaults) const noexcept {
+    if (left.size() != right.size()) return false;
+    for (std::size_t i = 0; i < left.size(); ++i) {
+        const HeapWord &a = left[i], &b = right[i];
+        if (a.mask != b.mask || a.fourState != b.fourState || a.string != b.string ||
+            a.object != b.object || a.event != b.event ||
+            (compareDefaults && (a.initial.a != b.initial.a || a.initial.b != b.initial.b)) ||
+            ((a.nested == kNone || b.nested == kNone) ? a.nested != b.nested
+                                                      : !equivalentTypes(a.nested, b.nested)))
+            return false;
+    }
+    return true;
+}
+
+bool Heap::copyableElements(const HeapType& src, const HeapType& dst) const noexcept {
+    if (src.associative != dst.associative) return false;
+    if (equivalentLayouts(src.element, dst.element)) return true;
+    // A whole associative assignment copies only existing entries. None of
+    // the words is defaulted, even when the declarations differ (7.9.9).
+    return src.associative && matchingWords(layouts_[src.element.index()].words,
+                                            layouts_[dst.element.index()].words, false);
+}
+
 HeapResult<HeapLayoutId> Heap::addLayout(std::span<const HeapWord> words) noexcept {
     return protectValue<HeapLayoutId>([&] {
         if (collecting_) throw HeapFault{HeapError::InvalidType};
@@ -246,20 +271,7 @@ HeapResult<HeapLayoutId> Heap::addLayout(std::span<const HeapWord> words) noexce
         // canonical IDs. Comparing a shape needs neither recursion nor a
         // runtime allocation, even for deep or branching container types.
         for (const Layout& old : layouts_) {
-            if (old.words.size() != words.size()) continue;
-            bool same = true;
-            for (std::size_t i = 0; i < words.size(); ++i) {
-                const HeapWord &a = old.words[i], &b = words[i];
-                if (a.mask != b.mask || a.fourState != b.fourState || a.initial.a != b.initial.a ||
-                    a.initial.b != b.initial.b || a.string != b.string || a.object != b.object ||
-                    ((a.nested == kNone || b.nested == kNone)
-                         ? a.nested != b.nested
-                         : !equivalentTypes(a.nested, b.nested))) {
-                    same = false;
-                    break;
-                }
-            }
-            if (same) {
+            if (matchingWords(old.words, words, true)) {
                 equivalent = old.equivalent;
                 break;
             }
@@ -285,7 +297,8 @@ HeapResult<HeapTypeId> Heap::addType(HeapType type) noexcept {
         if (collecting_) throw HeapFault{HeapError::InvalidType};
         if (!layoutOf(type.element) ||
             (type.kind != ContainerKind::DynamicArray && type.kind != ContainerKind::Queue) ||
-            (type.kind == ContainerKind::DynamicArray && type.maxElements != 0))
+            (type.kind == ContainerKind::DynamicArray && type.maxElements != 0) ||
+            (type.associative && (type.kind != ContainerKind::Queue || type.maxElements != 0)))
             throw HeapFault{HeapError::InvalidType};
         if (types_.size() >= kNone) throw std::bad_alloc{};
         const HeapTypeId id{static_cast<std::uint32_t>(types_.size())};
@@ -474,7 +487,7 @@ HeapResult<ContainerToken> Heap::copy(HeapTypeId destination, ContainerToken sou
     if (!dst) return {{}, failure(HeapError::InvalidType)};
     if (source.bits != 0) {
         const Container* src = containers_.get(source.bits);
-        if (!src || !equivalentLayouts(types_[src->type.index()].element, dst->element))
+        if (!src || !copyableElements(types_[src->type.index()], *dst))
             return {{}, failure(HeapError::InvalidHandle)};
         count = src->cells.size();
     }

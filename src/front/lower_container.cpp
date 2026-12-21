@@ -85,7 +85,7 @@ Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
 // containers of an associative array of structures (SIR_SPEC.md 4.2), with
 // their element default (4.3).
 Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::SourceLocation sl,
-                             sir::ConstId preset) {
+                             sir::ConstId preset, bool userDefault) {
     const auto& key = index.getCanonicalType();
     if (!sir::isIntegral(element) && element.kind != sir::TypeKind::String &&
         element.kind != sir::TypeKind::VirtualInterface && !sir::isClass(element) &&
@@ -109,7 +109,7 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
     // is also bit signed [7:0].
     for (const auto& [id, known] : associativeKeys_) {
         const auto& row = design_.typeEntry(id);
-        if (row.value == element && key.isEquivalent(*known) &&
+        if (row.value == element && row.userDefault == userDefault && key.isEquivalent(*known) &&
             sir::sameConstant(design_, row.elementDefault, preset))
             return sir::assocType(id);
     }
@@ -118,6 +118,7 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
     row.name = index.toString();
     row.value = element;
     row.elementDefault = preset;
+    row.userDefault = userDefault;
     // A class key has one part, the handle, and no pattern layout: its order
     // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).
     if (!key.isClass()) row.keyLayout = patternLayout(key, sl);
@@ -293,7 +294,7 @@ const ast::UnpackedStructType* structContainer(const ast::Type& type,
 // holds the member's default, so every element that a member container makes
 // or reads without a value takes it, at every nesting (4.2, 4.3).
 Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& leaf,
-                         slang::SourceLocation sl) {
+                         slang::SourceLocation sl, bool userDefault) {
     std::vector<sir::ArrayDim> dims = leaf.dims;
     const auto& element = arrayElement(*leaf.type, dims);
     const auto row = packedRow(*leaf.type, sl);
@@ -308,7 +309,7 @@ Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& 
     sir::ConstId preset = memberElementDefault(leaf, t, sl);
     for (auto it = levels.rbegin(); it != levels.rend(); ++it) {
         if (it->kind == ContainerLevel::Kind::Assoc)
-            t = associativeRow(*it->key, t, sl, preset);
+            t = associativeRow(*it->key, t, sl, preset, userDefault);
         else
             t = containerRow(it->kind == ContainerLevel::Kind::Queue, t,
                              it->bound == 0 ? 0 : std::uint64_t{it->bound} + 1, fixed, preset, sl);

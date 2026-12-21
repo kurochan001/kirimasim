@@ -444,6 +444,91 @@ if (table_by_key["ok"][$].code!=5 || table_by_key["ok"][$-1].code!=4) $fatal(1,"
 """), ("read of a nonexistent associative array entry",))
 
 
+def associative_declaration_cases():
+    # A default on the array overrides the one on a member (7.8.6).
+    # Reads do not insert. A reference makes the entire record first (7.9.11).
+    for width in (8, 65, 129):
+        for key, index in (('int', '-5'), ('string', '"cell"')):
+            decl = f"""
+typedef logic [{width - 1}:0] word_t;
+typedef word_t row_t [3:2];
+typedef row_t matrix_t [-1:0];
+typedef struct {{int tag=72; matrix_t m;}} record_t;
+localparam word_t high = word_t'(1) << {width - 1};
+localparam record_t seed = '{{17, '{{'{{high,22}},'{{33,44}}}}}};
+record_t items [{key}] = '{{default:seed}};
+record_t other [{key}] = '{{default:record_t'{{12, '{{'{{1,2}},'{{3,4}}}}}}}};
+record_t plain [{key}];
+task automatic change(ref row_t r);
+  if (r[2] !== 44) $fatal(1,"first read through ref");
+  r[2] = r[3]+1;
+endtask
+task automatic run;
+  record_t local_items [{key}] = '{{default:seed}};
+  if (local_items.num()!=0 || local_items[{index}].tag!=17) $fatal(1,"automatic");
+  local_items[{index}].tag++;
+  if (local_items[{index}].tag!=18 || local_items[{index}].m[-1][3]!==high)
+    $fatal(1,"other member");
+endtask
+"""
+            body = f"""
+if (items[{index}].tag!=17 || items[{index}].m[-1][3]!==high ||
+    items.exists({index}) || items.num()!=0) $fatal(1,"missing read");
+change(items[{index}].m[0]);
+if (items.num()!=1 || items[{index}].m[0][2]!==34 ||
+    items[{index}].m[-1][3]!==high || items[{index}].tag!=17)
+  $fatal(1,"ref");
+other=items;
+plain=other;
+items.delete();
+if (items.num()!=0 || items[{index}].m[0][2]!==44 || other[{index}].m[0][2]!==34 ||
+    plain[{index}].tag!=17) $fatal(1,"copy");
+other.delete({index});
+if (other[{index}].tag!=12 || other[{index}].m[0][2]!==4 || other.num()!=0 ||
+    plain[{index}].m[0][2]!==34) $fatal(1,"destination");
+run(); run();
+"""
+            yield Case(f'declared_missing_{key}_{width}', module(decl, body))
+    yield Case('declared_missing_zero', module("""
+typedef struct {int tag; bit ready;} item_t;
+localparam item_t zero = '{0, 0};
+item_t quiet[int] = '{default:zero};
+item_t ordinary[int];
+""", """
+if (quiet[3].tag!=0 || quiet[3].ready!=0 || quiet.exists(3)) $fatal(1,"explicit zero");
+if (ordinary[3].tag!=0 || ordinary.exists(3)) $fatal(1,"ordinary");
+"""), ("read of a nonexistent associative array entry",))
+    yield Case('declared_missing_invalid', module("""
+typedef struct {int tag;} item_t;
+localparam item_t seed = '{37};
+item_t items[logic [7:0]] = '{default:seed};
+""", """
+if (items[8'hxz].tag!=37 || items.num()!=0) $fatal(1,"invalid index");
+"""), ("associative array index contains X or Z",))
+
+
+def check_saved_defaults(binary, root, failures):
+    checks = 0
+    for case in associative_declaration_cases():
+        path = root / (case.name + '.sv')
+        path.write_text(case.source)
+        for flags in (['--tier=native', path.name], ['--dump-sir=1', path.name],
+                      ['--load-sir=default.sir']):
+            result = bounded_run.run([binary, *flags], cwd=root, timeout=40)
+            dump = flags[0] == '--dump-sir=1'
+            warnings = tuple(re.findall(r': warning: (.*)', result.stderr))
+            if (result.returncode or re.search(r': (?:fatal|error):', result.stderr) or
+                    (not dump and result.stdout != 'passed\n') or
+                    warnings != (() if dump else case.warnings)):
+                failures.append(f'{case.name} {flags}: exit={result.returncode}\n{result.stderr}')
+                break
+            if dump:
+                (root / 'default.sir').write_text(result.stdout)
+                path.unlink()
+            checks += 1
+    return checks
+
+
 def whole_row_reference_cases():
     """13.5.2, 7.8.7, 7.10.3. Follow the same row across calls and a wait."""
     for left, right, middle in [(3, 1, 2), (-3, -1, -2)]:
@@ -751,6 +836,7 @@ endtask
     result.extend(container_cases())
     result.extend(element_reference_cases())
     result.extend(whole_row_reference_cases())
+    result.extend(associative_declaration_cases())
     result.extend(matrix_member_cases())
     result.extend(row_default_cases())
     result.extend(queue_index_cases())
@@ -832,6 +918,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='kirimasim-struct-arrays-') as directory:
         root = Path(directory)
         checks += check_pattern_members(binary, root, failures)
+        checks += check_saved_defaults(binary, root, failures)
         for case in cases():
             path = root / (case.name + '.sv')
             path.write_text(case.source)

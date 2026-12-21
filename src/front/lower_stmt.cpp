@@ -186,7 +186,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                     emitVoid(Op::Fstore, {Operand::frame(leaf), initial(frameVar(leaf).type).op},
                              sl);
                 }
-                if (v.getInitializer() != nullptr) {
+                if (v.getInitializer() != nullptr && !associativeDefault(v)) {
                     Storage dst;
                     dst.frame = true;
                     dst.var = first;

@@ -136,18 +136,48 @@ std::vector<std::int64_t> Lowerer::fixedIndices(const Storage& s, slang::SourceL
     return s.constIdx;
 }
 
+// The declaration gives every member container its own part of the
+// missing-key value. Only a constant default with no entries can be lowered
+// entirely into the descriptor, without a run-time initializer (7.8.6).
+const ast::Expression* Lowerer::associativeDefault(const ast::ValueSymbol& v) {
+    if (v.kind != ast::SymbolKind::Variable || !v.getType().isAssociativeArray()) return nullptr;
+    const auto* init = v.getInitializer();
+    if (init == nullptr) return nullptr;
+    const auto* pattern = init->as_if<ast::StructuredAssignmentPatternExpression>();
+    if (!pattern || !pattern->indexSetters.empty() || !pattern->typeSetters.empty() ||
+        !pattern->memberSetters.empty())
+        return nullptr;
+    return pattern->defaultSetter;
+}
+
+std::vector<sir::Type> Lowerer::structContainerTypes(const ast::ValueSymbol& v,
+                                                     std::vector<Leaf>& leaves,
+                                                     slang::SourceLocation sl) {
+    std::vector<ContainerLevel> levels;
+    const auto* record = structContainer(v.getType(), &levels);
+    std::optional<slang::ConstantValue> preset;
+    if (const auto* expr = associativeDefault(v)) {
+        if (levels.size() != 1 || !expr->type->isEquivalent(*record) ||
+            !(preset = constantValue(*expr, &v)))
+            unsupported(expr->sourceRange.start(),
+                        "a default other than a constant associative record");
+    }
+    structLeaves(*record, "", leaves, {}, preset.has_value(), preset ? &*preset : nullptr);
+    std::vector<sir::Type> types;
+    types.reserve(leaves.size());
+    for (auto& leaf : leaves) {
+        types.push_back(wrapLevels(levels, leaf, sl, preset.has_value()));
+        leaf.value = nullptr;
+    }
+    return types;
+}
+
 // The member containers of a dynamic container of structures (SIR_SPEC.md
 // 4.2), named <variable>.<member> as the slots of a structure are.
 sir::SlotId Lowerer::structContainerSlots(const ast::ValueSymbol& v, slang::SourceLocation sl) {
     if (auto it = structSlots_.find(&v); it != structSlots_.end()) return it->second;
-    std::vector<ContainerLevel> levels;
-    const auto* record = structContainer(v.getType(), &levels);
     std::vector<Leaf> leaves;
-    structLeaves(*record, "", leaves);
-    std::vector<sir::Type> types;
-    types.reserve(leaves.size());
-    for (const Leaf& l : leaves)
-        types.push_back(wrapLevels(levels, l, sl));
+    const auto types = structContainerTypes(v, leaves, sl);
     const auto first = static_cast<sir::SlotId>(design_.slots.size());
     for (std::size_t k = 0; k < leaves.size(); ++k)
         newSlot(v, leaves[k].path, *leaves[k].type, {}, sl, false, &types[k]);
@@ -158,14 +188,11 @@ sir::SlotId Lowerer::structContainerSlots(const ast::ValueSymbol& v, slang::Sour
 sir::FrameVarId Lowerer::structContainerFrameVars(const ast::VariableSymbol& v,
                                                   slang::SourceLocation sl) {
     if (auto it = b_.structFrames.find(&v); it != b_.structFrames.end()) return it->second;
-    std::vector<ContainerLevel> levels;
-    const auto* record = structContainer(v.getType(), &levels);
     std::vector<Leaf> leaves;
-    structLeaves(*record, "", leaves);
+    const auto types = structContainerTypes(v, leaves, sl);
     const auto first = static_cast<sir::FrameVarId>(frameVars().size());
-    for (const Leaf& l : leaves)
-        frameVars().push_back(
-            {std::string(v.name) + l.path, wrapLevels(levels, l, sl), sir::kNone, {}, {}});
+    for (std::size_t k = 0; k < leaves.size(); ++k)
+        frameVars().push_back({std::string(v.name) + leaves[k].path, types[k], sir::kNone, {}, {}});
     b_.structFrames.emplace(&v, first);
     ownFrame(v, first, static_cast<std::uint32_t>(leaves.size()));
     return first;

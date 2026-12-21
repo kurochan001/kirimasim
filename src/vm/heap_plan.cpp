@@ -127,10 +127,10 @@ kernel::HeapResult<HeapPlan> HeapPlan::compile(kernel::Heap& heap, const sir::De
             shape.insert(shape.end(), element.begin(), element.end());
             const auto layout = heap.addLayout(shape);
             if (!layout) return {{}, layout.status};
-            const auto added = heap.addType({type.kind != sir::TypeEntryKind::DynArray
-                                                 ? kernel::ContainerKind::Queue
-                                                 : kernel::ContainerKind::DynamicArray,
-                                             layout.value, type.maxElements});
+            const auto added = heap.addType(
+                {type.kind != sir::TypeEntryKind::DynArray ? kernel::ContainerKind::Queue
+                                                           : kernel::ContainerKind::DynamicArray,
+                 layout.value, type.maxElements, type.kind == sir::TypeEntryKind::Assoc});
             if (!added) return {{}, added.status};
             plan.containers_[i] = added.value;
         }

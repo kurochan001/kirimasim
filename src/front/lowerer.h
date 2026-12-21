@@ -544,7 +544,7 @@ public:
                            std::optional<sir::FixedRow> fixed, sir::ConstId preset,
                            slang::SourceLocation sl);
     sir::Type associativeRow(const ast::Type& index, sir::Type element, slang::SourceLocation sl,
-                             sir::ConstId preset = sir::kNone);
+                             sir::ConstId preset = sir::kNone, bool userDefault = false);
     /// The associative rows made so far, each with its key type.
     std::vector<std::pair<sir::TypeId, const ast::Type*>> associativeKeys_;
     /// The type of a member container of a container of structures: the
@@ -552,7 +552,7 @@ public:
     /// row holds the leaf's default (SIR_SPEC.md 4.2, 4.3). Every place that
     /// makes a member container's type comes here.
     sir::Type wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& leaf,
-                         slang::SourceLocation sl);
+                         slang::SourceLocation sl, bool userDefault = false);
     /// The element default of a member container of type `member` that holds
     /// `leaf`, or none: the leaf's default (7.2.2), held only where it changes
     /// what an element holds (SIR_SPEC.md 4.3).
@@ -1252,7 +1252,8 @@ public:
 
     // Constants.
     /// The value of an expression slang can evaluate as a constant.
-    std::optional<slang::ConstantValue> constantValue(const ast::Expression& e);
+    std::optional<slang::ConstantValue> constantValue(const ast::Expression& e,
+                                                      const ast::Symbol* scope = nullptr);
     /// The same as a 64-bit integer, if it is one without x or z bits.
     std::optional<std::int64_t> constInt(const ast::Expression& e);
     Val constant(sir::Type t, std::uint64_t a, std::uint64_t b = 0);
@@ -1669,6 +1670,10 @@ public:
     /// 1", and slang keeps it there (23.2.2.1, 23.2.2.2); an input port's
     /// is its default value, not an initial value (23.2.2.4).
     static const ast::Expression* declaredInitializer(const ast::ValueSymbol& v);
+    static const ast::Expression* associativeDefault(const ast::ValueSymbol& v);
+    std::vector<sir::Type> structContainerTypes(const ast::ValueSymbol& v,
+                                                std::vector<Leaf>& leaves,
+                                                slang::SourceLocation sl);
     /// The single values of an aggregate expression of type t, in order.
     void aggregateValues(const ast::Expression& e, const ast::Type& t, std::vector<Val>& out,
                          slang::SourceLocation sl);

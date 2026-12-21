@@ -194,7 +194,7 @@ bool equivalentValueTypes(const Design& d, Type a, Type b) {
         const TypeEntry& x = d.types[a.detail.index()];
         const TypeEntry& y = d.types[b.detail.index()];
         if (x.keyParts != y.keyParts || !equivalentRows(x.fixedRow, y.fixedRow) ||
-            !sameConstant(d, x.elementDefault, y.elementDefault))
+            x.userDefault != y.userDefault || !sameConstant(d, x.elementDefault, y.elementDefault))
             return false;
         a = x.value;
         b = y.value;

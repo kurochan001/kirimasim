@@ -1821,8 +1821,8 @@ MUTANTS = [
     ("vm: $timeformat does nothing", "src/vm/vm.cpp",
      "                timeFormat_ = std::move(tf);", "                (void)tf;"),
     ("front: a specparam is not a constant in a delay", "src/front/lower_expr.cpp",
-     "    ast::EvalContext ctx(*evalSymbol_, ast::EvalFlags::SpecparamsAllowed);",
-     "    ast::EvalContext ctx(*evalSymbol_);"),
+     "    ast::EvalContext ctx(*scope, ast::EvalFlags::SpecparamsAllowed);",
+     "    ast::EvalContext ctx(*scope);"),
     ("front: a specify block of specparams is reported", "src/front/lower_module_path.cpp",
      'if (member.kind == ast::SymbolKind::Specparam ||',
      'if (false ||'),
@@ -4478,11 +4478,11 @@ MUTANTS = [
     # Equivalent index types (tools/gen_associative_key_type_matrix.py).
     ("front: associative arrays share a type only for one key type object",
      "src/front/lower_container.cpp",
-     "row.value == element && key.isEquivalent(*known) &&",
-     "row.value == element && &key == known &&"),
+     "row.value == element && row.userDefault == userDefault && key.isEquivalent(*known) &&",
+     "row.value == element && row.userDefault == userDefault && &key == known &&"),
     ("front: associative arrays share a type whatever their keys", "src/front/lower_container.cpp",
-     "row.value == element && key.isEquivalent(*known) &&",
-     "row.value == element && known != nullptr &&"),
+     "row.value == element && row.userDefault == userDefault && key.isEquivalent(*known) &&",
+     "row.value == element && row.userDefault == userDefault && known != nullptr &&"),
     # An index class that leads to an array of the same type
     # (tools/gen_associative_recursive_key_matrix.py).
     ("front: the index class of an associative array is registered after the search for its type",
@@ -4505,7 +4505,7 @@ MUTANTS = [
      "    // is also bit signed [7:0].\n"
      "    for (const auto& [id, known] : associativeKeys_) {\n"
      "        const auto& row = design_.typeEntry(id);\n"
-     "        if (row.value == element && key.isEquivalent(*known) &&\n"
+     "        if (row.value == element && row.userDefault == userDefault && key.isEquivalent(*known) &&\n"
      "            sir::sameConstant(design_, row.elementDefault, preset))\n"
      "            return sir::assocType(id);\n"
      "    }\n"
@@ -4514,6 +4514,7 @@ MUTANTS = [
      "    row.name = index.toString();\n"
      "    row.value = element;\n"
      "    row.elementDefault = preset;\n"
+     "    row.userDefault = userDefault;\n"
      "    // A class key has one part, the handle, and no pattern layout: its order\n"
      "    // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).\n"
      "    if (!key.isClass()) row.keyLayout = patternLayout(key, sl);\n",
@@ -4524,7 +4525,7 @@ MUTANTS = [
      "    // is also bit signed [7:0].\n"
      "    for (const auto& [id, known] : associativeKeys_) {\n"
      "        const auto& row = design_.typeEntry(id);\n"
-     "        if (row.value == element && key.isEquivalent(*known) &&\n"
+     "        if (row.value == element && row.userDefault == userDefault && key.isEquivalent(*known) &&\n"
      "            sir::sameConstant(design_, row.elementDefault, preset))\n"
      "            return sir::assocType(id);\n"
      "    }\n"
@@ -4533,6 +4534,7 @@ MUTANTS = [
      "    row.name = index.toString();\n"
      "    row.value = element;\n"
      "    row.elementDefault = preset;\n"
+     "    row.userDefault = userDefault;\n"
      "    // A class key has one part, the handle, and no pattern layout: its order\n"
      "    // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).\n"
      "    if (!key.isClass()) row.keyLayout = patternLayout(key, sl);\n"
