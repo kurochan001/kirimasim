@@ -96,7 +96,13 @@ The last column is arithmetic on first forms: it is what remains if no test stop
 
 ## The C tests that fail
 
-The 730 C tests that fail now count as Failed and not as Unsupported, so the steps above do not lower them. They need names and functions of the two headers, which have issues:
+**Update on 2026-12-21.** Of the 667 cases that stopped at a C build error at `e8ee0347b`, 165 passed at `18291cd39`, 495 still stopped during the build, six reached a comparison and differed, and one reached an unsupported DPI import with a fixed-size array. All 123 cases blocked by `SV_CANONICAL_SIZE` passed. Of the 60 blocked by `vpi_compare_objects`, 12 passed, 43 reached another build error and five showed the reflection differences listed above.
+
+To check next, group the remaining C errors by the first name the compiler reports. These include `s_vpi_arrayvalue` (21), `p_vpi_attempt_info` (20), `vpiPort` (17) and `vpiGateArray` (15). Rerun each group through execution after the first diagnostic clears.
+
+### Original breakdown on 2026-12-19
+
+At the time, 730 C tests counted as failures. The table records the first obstacle in each case and links to the relevant issues.
 
 | What is missing | Tests | Issue |
 | --- | ---: | --- |
@@ -106,7 +112,7 @@ The 730 C tests that fail now count as Failed and not as Unsupported, so the ste
 | Other names of VPI objects, properties, routines, assertions and coverage | 463 | [#265](https://github.com/kurochan001/kirimasim/issues/265) to [#274](https://github.com/kurochan001/kirimasim/issues/274) |
 | The C code compiles, and the result differs | 63 | the issues above |
 
-The counts are again first blockers. The SV 3.1a functions are the one mechanism here that reaches over a hundred tests, so they can be taken beside any step, as they touch `svdpi.h` and its functions only.
+The 123 cases in the first row were the largest group with one shared cause.
 
 ## P17: whole arrays and structures, and array methods
 
