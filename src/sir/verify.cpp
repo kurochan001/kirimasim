@@ -25,6 +25,7 @@
 #include "kirimasim/sir/classes.h"
 #include "kirimasim/sir/code_coverage.h"
 #include "kirimasim/sir/coverage_layout.h"
+#include "kirimasim/sir/dpi.h"
 #include "kirimasim/sir/frame_layout.h"
 #include "kirimasim/sir/module_path.h"
 #include "kirimasim/sir/nba.h"
@@ -304,6 +305,7 @@ struct DpiSignature {
     std::string_view codes;
     std::vector<std::uint32_t> packedWidths;
     std::vector<std::size_t> arrayRanks;
+    std::vector<std::int64_t> fixedExtents;
     bool operator==(const DpiSignature&) const = default;
 };
 
@@ -4877,13 +4879,21 @@ private:
                         if (!message.empty()) {
                             bad(std::string(message));
                         } else if (task->kind == SysTaskKind::DpiCall) {
-                            DpiSignature signature{ops[2].text, {}, {}};
+                            DpiSignature signature{ops[2].text, {}, {}, {}};
                             for (std::size_t arg = 0; arg < signature.codes.size() / 2; ++arg) {
                                 const char dir = signature.codes[2 * arg + 1];
                                 const char code = signature.codes[2 * arg + 2];
-                                if (dir == 'I' || dir == 'O' || dir == 'M')
-                                    signature.arrayRanks.push_back(
-                                        (*body.frame)[ops[arg + 3].id].dims.size());
+                                if (isDpiArray(dir)) {
+                                    const auto& dims = (*body.frame)[ops[arg + 3].id].dims;
+                                    signature.arrayRanks.push_back(dims.size());
+                                    if (isFixedDpiArray(dir)) {
+                                        for (const auto dim : dims) {
+                                            const auto [low, high] =
+                                                std::minmax(dim.left, dim.right);
+                                            signature.fixedExtents.push_back(high - low + 1);
+                                        }
+                                    }
+                                }
                                 if (code == 'B' || code == 'L')
                                     signature.packedWidths.push_back(ty(arg + 3).width);
                             }
@@ -5234,7 +5244,7 @@ std::vector<VerifyError> verify(const Design& design) {
             errors.push_back({"DPI exports", "invalid or conflicting scoped DPI export"});
             continue;
         }
-        DpiSignature signature{sub.dpiSignature, {}, {}};
+        DpiSignature signature{sub.dpiSignature, {}, {}, {}};
         for (std::size_t i = 0; i < sub.params.size(); ++i) {
             const auto code = signature.codes[2 * i + 2];
             if (code == 'B' || code == 'L')

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "kirimasim/vm/vm.h"
+#include "kirimasim/sir/dpi.h"
 #include "ordinary_reference.h"
 
 #include "constraint_guard.h"

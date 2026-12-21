@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Round-trip open arrays with original SV indices, normalized C pointers and four-state data."""
+"""DPI array handles and normalized fixed buffers (35.5.6, H.7.6, H.8.7, H.8.8)."""
 
 import argparse
 import itertools
@@ -54,12 +54,108 @@ def design(rank, seed, mask, kind, width, automatic=False):
     return "\n".join([*lines, '$display("passed"); end endmodule', ""])
 
 
+def fixed_design(rank, flags, automatic):
+    # The source is traversed from the numeric low end of every axis.
+    sizes = [2 + i % 2 for i in range(rank)]
+    low = [2*i - 5 for i in range(rank)]
+    ranges = []
+    for i, (a, size) in enumerate(zip(low, sizes)):
+        b = a + size - 1
+        ranges.append(f"[{b}:{a}]" if flags & (1 << i) else f"[{a}:{b}]")
+    dims = "".join(ranges)
+    cells = ["".join(f"[{n}]" for n in index) for index in itertools.product(
+        *(range(a, a + size) for a, size in zip(low, sizes)))]
+    lines = ["module top;", f"typedef int block_t {dims};",
+             'import "DPI-C" function int fixed_numeric(int n, input block_t src, '
+             'output block_t dst, inout block_t delta);',
+             "task automatic exercise();" if automatic else "",
+             "block_t source, copied, values;",
+             "" if automatic else "initial begin"]
+    for i, pos in enumerate(cells):
+        lines.append(f"source{pos}={107+i}; copied{pos}=17; values{pos}={73-i};")
+    lines.append(f'if (fixed_numeric({len(cells)},source,copied,values)) $fatal(1,"C order");')
+    for i, pos in enumerate(cells):
+        lines.append(f"if (copied{pos} !== {56+i} || values{pos} !== {50-i} || "
+                     f'source{pos} !== {107+i}) $fatal(1,"copy {pos}");')
+    if automatic:
+        lines += ["endtask", "initial begin exercise(); exercise();"]
+    return "\n".join([*lines, '$display("passed"); end endmodule', ""])
+
+
+def fixed_cases():
+    for rank in range(1, 5):
+        for mask in range(1 << rank):
+            yield fixed_design(rank, mask, bool(mask % 2))
+    yield """module top;
+    typedef logic [64:0] word_t;
+    import "DPI-C" function int fixed_vectors(input word_t src[2:0], output word_t dst[2:0],
+                                             inout bit [64:0] data[2:0]);
+    word_t a[2:0], b[2:0];
+    bit [64:0] data[2:0];
+    initial begin
+      for (int i=0; i<3; i++) begin
+        a[i]={1'bx,32'bz,32'(i+11)}; b[i]='0; data[i]={1'b1,32'b0,32'(i)};
+      end
+      if (fixed_vectors(a,b,data)) $fatal(1,"C words");
+      for (int i=0; i<3; i++)
+        if (b[i] !== a[i] || data[i] !== {1'b1,32'(i+7),32'(i)}) $fatal(1,"packed");
+      $display("passed");
+    end endmodule
+"""
+    # Map the same declared sequence to oppositely directed formal ranges.
+    yield """module top;
+    import "DPI-C" task fixed_mixed(input int a[6:2], input int b[], output int c[6:2]);
+    int up[-3:1], out[10:14];
+    initial begin
+      for (int i=0; i<5; ++i) up[i-3]=i+4;
+      repeat (2) begin
+        fixed_mixed(up,up,out);
+        for (int i=0; i<5; ++i)
+          if (out[i+10] != up[i-3]*(5-i)) $fatal(1,"formal bounds");
+        up[1]+=10;
+      end
+      $display("passed");
+    end endmodule
+"""
+
+
 def verify(exe, library, root):
     def run(*args, code=0, error=None):
         p = subprocess.run([exe, "--cache-dir=" + str(root / "cache"), *map(str, args)],
                            cwd=root, capture_output=True, text=True, timeout=60)
         assert p.returncode == code and (error is None or error in p.stderr), (args, p.stderr)
         return p.stdout
+
+    for design_text in fixed_cases():
+        source, saved = root / "fixed.sv", root / "fixed.sir"
+        source.write_text(design_text)
+        text = run("--dump-sir=1", source)
+        saved.write_text(text)
+        load = "--load-sir=" + str(saved)
+        assert run("--dump-sir=1", load) == text
+        for tier in ("vm", "native"):
+            assert run("--tier=" + tier, "-sv_lib", library, source) == "passed\n"
+        source.unlink()
+        for tier in ("vm", "native"):
+            assert run("--tier=" + tier, "-sv_lib", library, load) == "passed\n"
+
+    # A C symbol cannot change the extent of one fixed dimension or
+    # switch between an open handle and a data buffer in saved SIR.
+    source = root / "shapes.sv"
+    source.write_text('''module top;
+      import "DPI-C" function int small_fixed(input int a[2]);
+      import "DPI-C" function int larger_fixed(input int a[3]);
+      import "DPI-C" function int handle_only(input int a[]);
+      int x[2], y[3];
+      initial $display("%d %d %d",small_fixed(x),larger_fixed(y),handle_only(x));
+    endmodule
+    ''')
+    text = run("--dump-sir=1", source)
+    invalid = root / "conflict.sir"
+    for name in ("larger_fixed", "handle_only"):
+        assert name in text
+        invalid.write_text(text.replace(name, "small_fixed"))
+        run("--load-sir=" + str(invalid), code=2, error="conflicting DPI signatures")
 
     for rank, kind in itertools.product(range(1, 5), range(5)):
         width = (32, (1, 33, 65, 129)[rank-1], (32, 64, 97, 127)[rank-1], 1, 1)[kind]
@@ -108,4 +204,4 @@ if __name__ == "__main__":
     args = cli.parse_args()
     with tempfile.TemporaryDirectory(prefix="kirimasim dpi arrays ") as temp:
         verify(args.kirimasim.resolve(), args.library.resolve().with_suffix(""), Path(temp))
-    print("20 open array designs passed")
+    print("32 fixed and 20 open array designs passed")

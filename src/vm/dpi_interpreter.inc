@@ -282,7 +282,7 @@
         for (std::size_t i = 0; i < args.size(); ++i) {
             const char dir = signature[2 * i + 1], code = signature[2 * i + 2];
             const auto& op = ops[i + 3];
-            if (dir == 'I' || dir == 'O' || dir == 'M') {
+            if (sir::isDpiArray(dir)) {
                 if (arrays.empty()) arrays.resize(args.size());
                 const auto& frame = bodyFrame(act_.body)[op.asFrame().index()];
                 std::vector<kernel::DpiRange> ranges;
@@ -296,10 +296,10 @@
                 std::vector<W4> words(chunksOf(frame.type), def);
                 const auto n = sir::elementCount(frame);
                 for (std::size_t j = 0; j < n; ++j) {
-                    if (dir != 'O') readFrame(op.asFrame(), j, words);
+                    if (sir::dpiDirection(dir) != 'o') readFrame(op.asFrame(), j, words);
                     array.setFromSV(j, words);
                 }
-                args[i].handle = &array;
+                args[i].handle = sir::isFixedDpiArray(dir) ? array.data() : &array;
                 continue;
             }
             if (code == 'B' || code == 'L') {
@@ -360,13 +360,13 @@
         if (in.result != sir::kNone) temp(in.result) = dpiResult(signature.front(), result);
         for (std::size_t i = 0; i < args.size(); ++i) {
             const char direction = signature[2 * i + 1];
-            if (direction == 'i' || direction == 'I') continue;
+            if (sir::dpiDirection(direction) == 'i') continue;
             const auto& op = ops[i + 3];
             const char code = signature[2 * i + 2];
-            if (direction == 'O' || direction == 'M') {
+            if (sir::isDpiArray(direction)) {
                 auto& array = arrays[i];
                 if (!array) {
-                    fail(p, "missing DPI-C open-array output storage");
+                    fail(p, "missing DPI-C array output storage");
                     return false;
                 }
                 const auto& frame = bodyFrame(act_.body)[op.asFrame().index()];

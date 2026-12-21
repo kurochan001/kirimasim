@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include "kirimasim/sir/dpi.h"
 #include "lowerer.h"
 #include "slang/ast/Compilation.h"
 #include "slang/ast/symbols/SubroutineSymbols.h"
@@ -90,15 +91,19 @@ std::string Lowerer::dpiSignature(const ast::SubroutineSymbol& sub) {
             open = true;
             element = &dim->elementType.getCanonicalType();
         }
+        std::vector<sir::ArrayDim> dims;
+        element = &arrayElement(*element, dims);
+        const bool fixed = !dims.empty();
+        if (fixed && (open || !canonical)) return {};
         const char code = dpiTypeCode(*element);
-        if (open && (code == 's' || code == 'p')) return {};
+        if ((open || fixed) && (code == 's' || code == 'p')) return {};
         // The opaque packed buffer of a "DPI" function import uses
         // the same words as DPI-C here (H.14.2, RUNTIME_ABI).
         if (!code || code == 'v') return {};
         switch (arg->direction) {
-            case ast::ArgumentDirection::In: signature += open ? 'I' : 'i'; break;
-            case ast::ArgumentDirection::Out: signature += open ? 'O' : 'o'; break;
-            case ast::ArgumentDirection::InOut: signature += open ? 'M' : 'm'; break;
+            case ast::ArgumentDirection::In: signature += fixed ? 'r' : open ? 'I' : 'i'; break;
+            case ast::ArgumentDirection::Out: signature += fixed ? 'w' : open ? 'O' : 'o'; break;
+            case ast::ArgumentDirection::InOut: signature += fixed ? 'u' : open ? 'M' : 'm'; break;
             default: return {};
         }
         signature += code;
@@ -126,24 +131,36 @@ Val Lowerer::lowerDpiCall(const ast::CallExpression& call, const ast::Subroutine
     const auto formals = sub.getArguments();
     for (std::size_t i = 0; i < args.size(); ++i) {
         const char direction = ops[2].text[2 * i + 1];
-        if (direction == 'I' || direction == 'O' || direction == 'M') {
-            const auto& actual = direction == 'I' ? *args[i] : *outputPlace(args[i]);
+        if (sir::isDpiArray(direction)) {
+            const auto dir = sir::dpiDirection(direction);
+            const auto& actual = dir == 'i' ? *args[i] : *outputPlace(args[i]);
             const auto target = arrayTarget(actual);
-            if (!target) unsupported(sl, "DPI-C open array actual without fixed unpacked storage");
+            if (!target)
+                unsupported(sl, sir::isFixedDpiArray(direction)
+                                    ? "DPI-C fixed array actual without fixed unpacked storage"
+                                    : "DPI-C open array actual without fixed unpacked storage");
             const auto base = baseOf(*target);
             const auto& dims = dimsOf(base);
-            const std::vector<sir::ArrayDim> shape(dims.begin() + target->indices.size(),
-                                                   dims.end());
-            const auto type = elemTypeOf(base);
+            // The copy walks both arrays in declaration order. The buffer
+            // uses the ranges of the formal for sized dimensions (H.7.6).
+            std::vector<sir::ArrayDim> shape;
+            auto type = elemTypeOf(base);
+            if (sir::isFixedDpiArray(direction)) {
+                type = typeOf(arrayElement(formals[i]->getType(), shape), sl);
+                if (target->indices.size() + shape.size() != dims.size())
+                    unsupported(sl, "DPI-C fixed array actual of another rank");
+            } else {
+                shape.assign(dims.begin() + target->indices.size(), dims.end());
+            }
             const auto frame = newFrameVar(type);
             frameVar(frame).dims = shape;
             const ArrayBase temp{Place::Home::Frame, frame};
-            if (direction != 'O') {
+            if (dir != 'o') {
                 Stores stores;
                 copyArray(temp, {}, base, target->indices, stores, sl);
                 flushStores(stores, false, sl);
             }
-            if (direction != 'I') outputs.push_back({actual, type, frame, target});
+            if (dir != 'i') outputs.push_back({actual, type, frame, target});
             ops.push_back(Operand::frame(frame));
             continue;
         }

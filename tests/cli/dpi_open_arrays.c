@@ -154,3 +154,41 @@ int replace_ends(svOpenArrayHandle h) {
     *hi += 4;
     return svSize(h, 1);
 }
+
+// A fully sized formal has no handle. Offsets follow increasing
+// numeric indices on every axis, including negative ranges (H.7.6).
+int fixed_numeric(int count, const int* input, int* output, int* changing) {
+    for (int i = 0; i < count; ++i) {
+        if (input[i] != 107 + i || output[i] != 0 || changing[i] != 73 - i) return 1;
+        output[i] = input[i] - 51;
+        changing[i] -= 23;
+    }
+    return 0;
+}
+
+int fixed_vectors(const svLogicVecVal* input, svLogicVecVal* output, svBitVecVal* changing) {
+    const int words = SV_PACKED_DATA_NELEMS(65);
+    for (int i = 0; i < 3; ++i) {
+        const int base = i * words;
+        if (input[base].aval != (unsigned)i + 11U || input[base].bval != 0 ||
+            input[base + 1].aval != 0 || input[base + 1].bval != UINT32_MAX ||
+            input[base + 2].aval != 1 || input[base + 2].bval != 1)
+            return 2;
+        if (output[base].aval != UINT32_MAX || output[base].bval != UINT32_MAX ||
+            changing[base] != (unsigned)i || changing[base + 2] != 1)
+            return 3;
+        memcpy(output + base, input + base, (size_t)words * sizeof(*output));
+        changing[base + 1] = (unsigned)i + 7U;
+    }
+    return 0;
+}
+
+int fixed_mixed(const int* input, svOpenArrayHandle control, int* output) {
+    if (svDimensions(control) != 1 || svSize(control, 1) != 5) return 4;
+    for (int i = 0; i < 5; ++i) {
+        const int* ptr = svGetArrElemPtr1(control, svHigh(control, 1) - i);
+        if (!ptr || *ptr != input[i]) return 5;
+        output[i] = input[i] * (i + 1);
+    }
+    return 0;
+}

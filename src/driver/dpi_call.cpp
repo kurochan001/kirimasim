@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "dpi_call.h"
+#include "kirimasim/sir/dpi.h"
 
 #include <ffi.h>
 
@@ -118,7 +119,7 @@ public:
         std::vector<void*> pointers(args.size()), argv(args.size());
         for (std::size_t i = 0; i < args.size(); ++i) {
             const char dir = signature_[2 * i + 1];
-            if (dir == 'I' || dir == 'O' || dir == 'M') {
+            if (sir::isDpiArray(dir)) {
                 cells[i].put(args[i].handle);
                 argv[i] = cells[i].bytes.data();
                 continue;
