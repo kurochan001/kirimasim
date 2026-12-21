@@ -372,7 +372,8 @@ TEST(CoverageKernel, CrossWithoutAutomaticBins) {
 TEST(CoverageKernel, CodeHitsBelongToTheMeasuredPointInOneContext) {
     const auto* api = kirima_get_kernel_api();
     ASSERT_NE(api->query_service, nullptr);
-    EXPECT_EQ(api->query_service(23, 2), nullptr);
+    EXPECT_NE(api->query_service(23, 2), nullptr);
+    EXPECT_EQ(api->query_service(23, 3), nullptr);
     const auto* service =
         static_cast<const kirima_code_coverage_api_v1*>(api->query_service(23, 1));
     ASSERT_NE(service, nullptr);

@@ -564,7 +564,7 @@ def check_generated_hits(exe, work, run):
         ('redirect', first, 'coverage->hit(ctx,2u)', 'at hit 0 expected 0 got 2'),
         ('reorder', first, second, 'at hit 0 expected 0 got 1'),
         ('fused', second, 'KIRIMA_DONE', 'at hit 1 expected 1 got end'),
-        ('version', requirement, '{KIRIMA_SERVICE_CODE_COVERAGE,2}', 'identity or layout mismatch'),
+        ('version', requirement, '{KIRIMA_SERVICE_CODE_COVERAGE,3}', 'identity or layout mismatch'),
     ):
         compiler = work/('compiler-' + name)
         compiler.write_text(f"#!{sys.executable}\n" + f"""
