@@ -542,6 +542,8 @@ Format 1 stores the element's fixed-array descriptor, including both bounds and 
 
 Since P17 M5 (approved 2026-12-20) a queue can have such a row as its element too. Its descriptor then has `fixedRow`, which is written only when it is present, so that files without it keep their text and their digest.
 
+A `ref` or `const ref` to a whole fixed row (13.5.2, amended 2026-12-22) carries the cell from `container.cell` or `assoc.cell`. This includes a fixed row held in a member column of a record. The formal supplies the bounds and leaf type. Each access selects the leaf's bit range in the current cell in declaration order, with the first leaf in the high bits. Passing the row on, or passing a leaf of it, keeps the same cell. A queue insertion preserves a reference to a surviving element (7.10.3). Binding a missing associative entry follows the entry rule below (7.8.7).
+
 #### P2 associative arrays with structure keys
 
 IEEE 1800-2023 7.8.4 through 7.8.7 and 12.7.3 apply to indexed assignment, lookup and foreach. The first subset covers packed integral structure keys, including nested packed fields, and unpacked structure keys with packed integral or string fields. Values are packed integral or string. Default construction yields an empty array. A valid write inserts or replaces a value. Every insertion retains an independent copy of the typed key. A missing read returns the element type default and issues a warning. A key containing X or Z in any field gives a warning and a default result on read, or a warning and no update on write. An empty string is valid. User-defined default values and operations beyond this subset receive a positioned diagnostic.
