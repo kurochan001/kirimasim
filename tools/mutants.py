@@ -4985,7 +4985,8 @@ MUTANTS = [
      '                        schedule(Region::Observed, {Kind::ClockingPublish, Region::Observed, i}, 0);\n'
      '                    return false;'),
     ('clocking events: omit alternatives from verification',
-     'src/sir/verify.cpp', 'checkTerm(term);', '(void)term;'),
+     'src/sir/verify.cpp', 'for (const auto& term : block.alternatives)',
+     'if (false) for (const auto& term : block.alternatives)'),
     ('clocking events: refuse an output sharing storage with a clock',
      'src/kernel/clocking.cpp', 'const auto& at = out.target;',
      'const auto& at = out.target; if (isClock(at.slot)) return ClockingError::Invalid;'),
