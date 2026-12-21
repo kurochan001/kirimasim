@@ -22,6 +22,9 @@ Date: 2026-12-19. Base: 0.7.0 (`2171f3d25`). The maintainer asked on 2026-12-19 
 | With P16 M1 history event lists and default clocks, 2026-12-21, macOS | `488255974` | 21,064 | 995 | 803 | 1 |
 | With P16 M1 clocking input expressions, 2026-12-21, macOS | `68bae47c6` | 21,066 | 993 | 803 | 1 |
 | With hierarchical clocking inputs, 2026-12-21, macOS | `fe56c6bcb` | 21,067 | 992 | 803 | 1 |
+| With packed DPI access and header declarations, 2026-12-21, macOS | `67d643672` | 21,212 | 992 | 658 | 1 |
+
+**Packed DPI access.** All 123 cases previously blocked at `SV_CANONICAL_SIZE` now pass, including the 120 related selections. Across the unchanged 22,863 inputs, 144 failures and one unsupported case became passes. One C build failure reached an unsupported import. All previously passing tests still pass. The [bitwise model](../../tests/unit/dpi_packed_test.cpp) checks both planes for every start and legal width in 160 bits, with a nonzero destination to catch unintended clearing on a read. Two remaining checks compare the expansion text of `SV_MASK` and `SV_GET_SIGNED_BITS`. The header uses unsigned arithmetic to avoid invalid shifts. Track those text differences separately from value mismatches.
 
 **Hierarchical clocking inputs.** One further test passed on the same 22,863 inputs. All other results and diagnostics matched `68bae47c6`. The [clocking matrix](../../tools/gen_clocking_condition_matrix.py) includes separate instances for the selected data and the index.
 
