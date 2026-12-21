@@ -80,7 +80,8 @@ struct Selection {
         const auto update = [&](std::size_t pos, unsigned shift) {
             const auto keep = ~static_cast<std::uint32_t>(field >> shift);
             writeWord(buffer, pos,
-                      (readWord(buffer, pos) & keep) | static_cast<std::uint32_t>(bits >> shift));
+                      (keep ? readWord(buffer, pos) & keep : 0U) |
+                          static_cast<std::uint32_t>(bits >> shift));
         };
         update(at, 0);
         if (crosses) update(at + stride, 32);
@@ -91,8 +92,10 @@ bool validPart(int index, int width) noexcept { return index >= 0 && width >= 1 
 void getPart(void* result, const void* source, int index, int width, unsigned stride) noexcept {
     if (!source || !result || !validPart(index, width)) return;
     const Selection part(static_cast<unsigned>(index), static_cast<unsigned>(width));
+    // H.11.5. A get is a write to the low bits of the caller's word.
+    const Selection low(0, static_cast<unsigned>(width));
     for (unsigned plane = 0; plane < stride; ++plane)
-        writeWord(result, plane, part.get(source, stride, plane));
+        low.put(result, stride, plane, part.get(source, stride, plane));
 }
 void putPart(void* dest, const void* value, int index, int width, unsigned stride) noexcept {
     if (!dest || !validPart(index, width)) return;

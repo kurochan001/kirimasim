@@ -19,7 +19,15 @@ typedef struct t_vpi_vecval {
 #endif
 typedef s_vpi_vecval svLogicVecVal;
 typedef uint32_t svBitVecVal;
-#define SV_PACKED_DATA_NELEMS(w) (1 + (((w) - 1) / 32))
+#define SV_PACKED_DATA_NELEMS(w) (((w) + 31U) / 32U)
+// H.10.1.2 and Annex I. Keep all shifts unsigned, including at width 32.
+#define SV_MASK(n) ((uint32_t)((UINT64_C(1) << (n)) - 1U))
+#define SV_GET_UNSIGNED_BITS(value, n) ((uint32_t)(value) & SV_MASK(n))
+// The header uses bit n to fill bits n and above. Isolate bits 0..n,
+// invert bit n and subtract its weight to give it a negative weight.
+#define SV_GET_SIGNED_BITS(value, n)                                                               \
+    ((uint32_t)((((uint64_t)(value) & SV_MASK((n) + 1U)) ^ (UINT64_C(1) << (n))) -                 \
+                (UINT64_C(1) << (n))))
 
 // 3.1a packed utilities (H.14.2). The two words have the same
 // layout as the aval and bval planes of svLogicVecVal.
@@ -29,115 +37,162 @@ typedef struct {
 } svLogicVec32;
 typedef void* svBitPackedArrRef;
 typedef void* svLogicPackedArrRef;
-#define SV_CANONICAL_SIZE(width) (((width) + 31U) / 32U)
+#define SV_CANONICAL_SIZE(width) SV_PACKED_DATA_NELEMS(width)
 
 typedef void* svOpenArrayHandle;
 typedef void* svScope;
 #ifdef __cplusplus
 extern "C" {
 #endif
+#ifndef DPI_EXTERN
+#define DPI_EXTERN
+#endif
+#define DPI_DLLISPEC
+#define DPI_DLLESPEC
+#if defined(DPI_PROTOTYPES)
+#define KIRIMASIM_DPI XXTERN
+#else
+#define KIRIMASIM_DPI DPI_EXTERN DPI_DLLISPEC
+#endif
+
 // Normalized bit indices start at zero. Part widths are 1 to 32.
-svBit svGetBitselBit(const svBitVecVal* source, int index);
-void svPutBitselBit(svBitVecVal* dest, int index, svBit value);
-void svGetPartselBit(svBitVecVal* result, const svBitVecVal* source, int index, int width);
-void svPutPartselBit(svBitVecVal* dest, svBitVecVal value, int index, int width);
-svBit svGetSelectBit(const svBitPackedArrRef source, int index);
-void svPutSelectBit(svBitPackedArrRef dest, int index, svBit value);
-void svGetPartSelectBit(svBitVec32* result, const svBitPackedArrRef source, int index, int width);
-void svPutPartSelectBit(svBitPackedArrRef dest, svBitVec32 value, int index, int width);
-int svSizeOfBitPackedArr(int width);
-void svGetBitVec32(svBitVec32* dest, const svBitPackedArrRef source, int width);
-void svPutBitVec32(svBitPackedArrRef dest, const svBitVec32* source, int width);
-void svGetBitArrElemVec32(svBitVec32* result, const svOpenArrayHandle h, int i, ...);
-void svGetBitArrElem1Vec32(svBitVec32* result, const svOpenArrayHandle h, int i);
-void svGetBitArrElem2Vec32(svBitVec32* result, const svOpenArrayHandle h, int i, int j);
-void svGetBitArrElem3Vec32(svBitVec32* result, const svOpenArrayHandle h, int i, int j, int k);
-void svPutBitArrElemVec32(const svOpenArrayHandle h, const svBitVec32* source, int i, ...);
-void svPutBitArrElem1Vec32(const svOpenArrayHandle h, const svBitVec32* source, int i);
-void svPutBitArrElem2Vec32(const svOpenArrayHandle h, const svBitVec32* source, int i, int j);
-void svPutBitArrElem3Vec32(const svOpenArrayHandle h, const svBitVec32* source, int i, int j,
-                           int k);
-svLogic svGetBitselLogic(const svLogicVecVal* source, int index);
-void svPutBitselLogic(svLogicVecVal* dest, int index, svLogic value);
-void svGetPartselLogic(svLogicVecVal* result, const svLogicVecVal* source, int index, int width);
-void svPutPartselLogic(svLogicVecVal* dest, svLogicVecVal value, int index, int width);
-svLogic svGetSelectLogic(const svLogicPackedArrRef source, int index);
-void svPutSelectLogic(svLogicPackedArrRef dest, int index, svLogic value);
-void svGetPartSelectLogic(svLogicVec32* result, const svLogicPackedArrRef source, int index,
-                          int width);
-void svPutPartSelectLogic(svLogicPackedArrRef dest, svLogicVec32 value, int index, int width);
-int svSizeOfLogicPackedArr(int width);
-void svGetLogicVec32(svLogicVec32* dest, const svLogicPackedArrRef source, int width);
-void svPutLogicVec32(svLogicPackedArrRef dest, const svLogicVec32* source, int width);
-void svGetLogicArrElemVec32(svLogicVec32* result, const svOpenArrayHandle h, int i, ...);
-void svGetLogicArrElem1Vec32(svLogicVec32* result, const svOpenArrayHandle h, int i);
-void svGetLogicArrElem2Vec32(svLogicVec32* result, const svOpenArrayHandle h, int i, int j);
-void svGetLogicArrElem3Vec32(svLogicVec32* result, const svOpenArrayHandle h, int i, int j, int k);
-void svPutLogicArrElemVec32(const svOpenArrayHandle h, const svLogicVec32* source, int i, ...);
-void svPutLogicArrElem1Vec32(const svOpenArrayHandle h, const svLogicVec32* source, int i);
-void svPutLogicArrElem2Vec32(const svOpenArrayHandle h, const svLogicVec32* source, int i, int j);
-void svPutLogicArrElem3Vec32(const svOpenArrayHandle h, const svLogicVec32* source, int i, int j,
-                             int k);
-svBitVec32 svGetBits(const svBitPackedArrRef source, int index, int width);
-svBitVec32 svGet32Bits(const svBitPackedArrRef source, int index);
-uint64_t svGet64Bits(const svBitPackedArrRef source, int index);
-int svLeft(const svOpenArrayHandle h, int dimension);
-int svRight(const svOpenArrayHandle h, int dimension);
-int svLow(const svOpenArrayHandle h, int dimension);
-int svHigh(const svOpenArrayHandle h, int dimension);
-int svIncrement(const svOpenArrayHandle h, int dimension);
-int svSize(const svOpenArrayHandle h, int dimension);
-int svDimensions(const svOpenArrayHandle h);
-int svSizeOfArray(const svOpenArrayHandle h);
-void* svGetArrayPtr(const svOpenArrayHandle h);
-void* svGetArrElemPtr(const svOpenArrayHandle h, int i, ...);
-void* svGetArrElemPtr1(const svOpenArrayHandle h, int i);
-void* svGetArrElemPtr2(const svOpenArrayHandle h, int i, int j);
-void* svGetArrElemPtr3(const svOpenArrayHandle h, int i, int j, int k);
-svBit svGetBitArrElem(const svOpenArrayHandle h, int i, ...);
-svBit svGetBitArrElem1(const svOpenArrayHandle h, int i);
-svBit svGetBitArrElem2(const svOpenArrayHandle h, int i, int j);
-svBit svGetBitArrElem3(const svOpenArrayHandle h, int i, int j, int k);
-void svPutBitArrElem(const svOpenArrayHandle h, svBit value, int i, ...);
-void svPutBitArrElem1(const svOpenArrayHandle h, svBit value, int i);
-void svPutBitArrElem2(const svOpenArrayHandle h, svBit value, int i, int j);
-void svPutBitArrElem3(const svOpenArrayHandle h, svBit value, int i, int j, int k);
-void svGetBitArrElemVecVal(svBitVecVal* dest, const svOpenArrayHandle h, int i, ...);
-void svGetBitArrElem1VecVal(svBitVecVal* dest, const svOpenArrayHandle h, int i);
-void svGetBitArrElem2VecVal(svBitVecVal* dest, const svOpenArrayHandle h, int i, int j);
-void svGetBitArrElem3VecVal(svBitVecVal* dest, const svOpenArrayHandle h, int i, int j, int k);
-void svPutBitArrElemVecVal(const svOpenArrayHandle h, const svBitVecVal* source, int i, ...);
-void svPutBitArrElem1VecVal(const svOpenArrayHandle h, const svBitVecVal* source, int i);
-void svPutBitArrElem2VecVal(const svOpenArrayHandle h, const svBitVecVal* source, int i, int j);
-void svPutBitArrElem3VecVal(const svOpenArrayHandle h, const svBitVecVal* source, int i, int j,
-                            int k);
-svLogic svGetLogicArrElem(const svOpenArrayHandle h, int i, ...);
-svLogic svGetLogicArrElem1(const svOpenArrayHandle h, int i);
-svLogic svGetLogicArrElem2(const svOpenArrayHandle h, int i, int j);
-svLogic svGetLogicArrElem3(const svOpenArrayHandle h, int i, int j, int k);
-void svPutLogicArrElem(const svOpenArrayHandle h, svLogic value, int i, ...);
-void svPutLogicArrElem1(const svOpenArrayHandle h, svLogic value, int i);
-void svPutLogicArrElem2(const svOpenArrayHandle h, svLogic value, int i, int j);
-void svPutLogicArrElem3(const svOpenArrayHandle h, svLogic value, int i, int j, int k);
-void svGetLogicArrElemVecVal(svLogicVecVal* dest, const svOpenArrayHandle h, int i, ...);
-void svGetLogicArrElem1VecVal(svLogicVecVal* dest, const svOpenArrayHandle h, int i);
-void svGetLogicArrElem2VecVal(svLogicVecVal* dest, const svOpenArrayHandle h, int i, int j);
-void svGetLogicArrElem3VecVal(svLogicVecVal* dest, const svOpenArrayHandle h, int i, int j, int k);
-void svPutLogicArrElemVecVal(const svOpenArrayHandle h, const svLogicVecVal* source, int i, ...);
-void svPutLogicArrElem1VecVal(const svOpenArrayHandle h, const svLogicVecVal* source, int i);
-void svPutLogicArrElem2VecVal(const svOpenArrayHandle h, const svLogicVecVal* source, int i, int j);
-void svPutLogicArrElem3VecVal(const svOpenArrayHandle h, const svLogicVecVal* source, int i, int j,
-                              int k);
-const char* svDpiVersion(void);
-svScope svGetScope(void);
-svScope svSetScope(svScope);
-const char* svGetNameFromScope(svScope);
-svScope svGetScopeFromName(const char* name);
-int svPutUserData(svScope, void* userKey, void* userData);
-void* svGetUserData(svScope, void* userKey);
-int svIsDisabledState(void);
-void svAckDisabledState(void);
-int svGetCallerInfo(const char** fileName, int* lineNumber);
+KIRIMASIM_DPI svBit svGetBitselBit(const svBitVecVal* source, int index);
+KIRIMASIM_DPI void svPutBitselBit(svBitVecVal* dest, int index, svBit value);
+KIRIMASIM_DPI void svGetPartselBit(svBitVecVal* result, const svBitVecVal* source, int index,
+                                   int width);
+KIRIMASIM_DPI void svPutPartselBit(svBitVecVal* dest, svBitVecVal value, int index, int width);
+KIRIMASIM_DPI svBit svGetSelectBit(const svBitPackedArrRef source, int index);
+KIRIMASIM_DPI void svPutSelectBit(svBitPackedArrRef dest, int index, svBit value);
+KIRIMASIM_DPI void svGetPartSelectBit(svBitVec32* result, const svBitPackedArrRef source, int index,
+                                      int width);
+KIRIMASIM_DPI void svPutPartSelectBit(svBitPackedArrRef dest, svBitVec32 value, int index,
+                                      int width);
+KIRIMASIM_DPI int svSizeOfBitPackedArr(int width);
+KIRIMASIM_DPI void svGetBitVec32(svBitVec32* dest, const svBitPackedArrRef source, int width);
+KIRIMASIM_DPI void svPutBitVec32(svBitPackedArrRef dest, const svBitVec32* source, int width);
+KIRIMASIM_DPI void svGetBitArrElemVec32(svBitVec32* result, const svOpenArrayHandle h, int i, ...);
+KIRIMASIM_DPI void svGetBitArrElem1Vec32(svBitVec32* result, const svOpenArrayHandle h, int i);
+KIRIMASIM_DPI void svGetBitArrElem2Vec32(svBitVec32* result, const svOpenArrayHandle h, int i,
+                                         int j);
+KIRIMASIM_DPI void svGetBitArrElem3Vec32(svBitVec32* result, const svOpenArrayHandle h, int i,
+                                         int j, int k);
+KIRIMASIM_DPI void svPutBitArrElemVec32(const svOpenArrayHandle h, const svBitVec32* source, int i,
+                                        ...);
+KIRIMASIM_DPI void svPutBitArrElem1Vec32(const svOpenArrayHandle h, const svBitVec32* source,
+                                         int i);
+KIRIMASIM_DPI void svPutBitArrElem2Vec32(const svOpenArrayHandle h, const svBitVec32* source, int i,
+                                         int j);
+KIRIMASIM_DPI void svPutBitArrElem3Vec32(const svOpenArrayHandle h, const svBitVec32* source, int i,
+                                         int j, int k);
+KIRIMASIM_DPI svLogic svGetBitselLogic(const svLogicVecVal* source, int index);
+KIRIMASIM_DPI void svPutBitselLogic(svLogicVecVal* dest, int index, svLogic value);
+KIRIMASIM_DPI void svGetPartselLogic(svLogicVecVal* result, const svLogicVecVal* source, int index,
+                                     int width);
+KIRIMASIM_DPI void svPutPartselLogic(svLogicVecVal* dest, svLogicVecVal value, int index,
+                                     int width);
+KIRIMASIM_DPI svLogic svGetSelectLogic(const svLogicPackedArrRef source, int index);
+KIRIMASIM_DPI void svPutSelectLogic(svLogicPackedArrRef dest, int index, svLogic value);
+KIRIMASIM_DPI void svGetPartSelectLogic(svLogicVec32* result, const svLogicPackedArrRef source,
+                                        int index, int width);
+KIRIMASIM_DPI void svPutPartSelectLogic(svLogicPackedArrRef dest, svLogicVec32 value, int index,
+                                        int width);
+KIRIMASIM_DPI int svSizeOfLogicPackedArr(int width);
+KIRIMASIM_DPI void svGetLogicVec32(svLogicVec32* dest, const svLogicPackedArrRef source, int width);
+KIRIMASIM_DPI void svPutLogicVec32(svLogicPackedArrRef dest, const svLogicVec32* source, int width);
+KIRIMASIM_DPI void svGetLogicArrElemVec32(svLogicVec32* result, const svOpenArrayHandle h, int i,
+                                          ...);
+KIRIMASIM_DPI void svGetLogicArrElem1Vec32(svLogicVec32* result, const svOpenArrayHandle h, int i);
+KIRIMASIM_DPI void svGetLogicArrElem2Vec32(svLogicVec32* result, const svOpenArrayHandle h, int i,
+                                           int j);
+KIRIMASIM_DPI void svGetLogicArrElem3Vec32(svLogicVec32* result, const svOpenArrayHandle h, int i,
+                                           int j, int k);
+KIRIMASIM_DPI void svPutLogicArrElemVec32(const svOpenArrayHandle h, const svLogicVec32* source,
+                                          int i, ...);
+KIRIMASIM_DPI void svPutLogicArrElem1Vec32(const svOpenArrayHandle h, const svLogicVec32* source,
+                                           int i);
+KIRIMASIM_DPI void svPutLogicArrElem2Vec32(const svOpenArrayHandle h, const svLogicVec32* source,
+                                           int i, int j);
+KIRIMASIM_DPI void svPutLogicArrElem3Vec32(const svOpenArrayHandle h, const svLogicVec32* source,
+                                           int i, int j, int k);
+KIRIMASIM_DPI svBitVec32 svGetBits(const svBitPackedArrRef source, int index, int width);
+KIRIMASIM_DPI svBitVec32 svGet32Bits(const svBitPackedArrRef source, int index);
+KIRIMASIM_DPI uint64_t svGet64Bits(const svBitPackedArrRef source, int index);
+KIRIMASIM_DPI int svLeft(const svOpenArrayHandle h, int dimension);
+KIRIMASIM_DPI int svRight(const svOpenArrayHandle h, int dimension);
+KIRIMASIM_DPI int svLow(const svOpenArrayHandle h, int dimension);
+KIRIMASIM_DPI int svHigh(const svOpenArrayHandle h, int dimension);
+KIRIMASIM_DPI int svIncrement(const svOpenArrayHandle h, int dimension);
+KIRIMASIM_DPI int svSize(const svOpenArrayHandle h, int dimension);
+KIRIMASIM_DPI int svDimensions(const svOpenArrayHandle h);
+KIRIMASIM_DPI int svSizeOfArray(const svOpenArrayHandle h);
+KIRIMASIM_DPI void* svGetArrayPtr(const svOpenArrayHandle h);
+KIRIMASIM_DPI void* svGetArrElemPtr(const svOpenArrayHandle h, int i, ...);
+KIRIMASIM_DPI void* svGetArrElemPtr1(const svOpenArrayHandle h, int i);
+KIRIMASIM_DPI void* svGetArrElemPtr2(const svOpenArrayHandle h, int i, int j);
+KIRIMASIM_DPI void* svGetArrElemPtr3(const svOpenArrayHandle h, int i, int j, int k);
+KIRIMASIM_DPI svBit svGetBitArrElem(const svOpenArrayHandle h, int i, ...);
+KIRIMASIM_DPI svBit svGetBitArrElem1(const svOpenArrayHandle h, int i);
+KIRIMASIM_DPI svBit svGetBitArrElem2(const svOpenArrayHandle h, int i, int j);
+KIRIMASIM_DPI svBit svGetBitArrElem3(const svOpenArrayHandle h, int i, int j, int k);
+KIRIMASIM_DPI void svPutBitArrElem(const svOpenArrayHandle h, svBit value, int i, ...);
+KIRIMASIM_DPI void svPutBitArrElem1(const svOpenArrayHandle h, svBit value, int i);
+KIRIMASIM_DPI void svPutBitArrElem2(const svOpenArrayHandle h, svBit value, int i, int j);
+KIRIMASIM_DPI void svPutBitArrElem3(const svOpenArrayHandle h, svBit value, int i, int j, int k);
+KIRIMASIM_DPI void svGetBitArrElemVecVal(svBitVecVal* dest, const svOpenArrayHandle h, int i, ...);
+KIRIMASIM_DPI void svGetBitArrElem1VecVal(svBitVecVal* dest, const svOpenArrayHandle h, int i);
+KIRIMASIM_DPI void svGetBitArrElem2VecVal(svBitVecVal* dest, const svOpenArrayHandle h, int i,
+                                          int j);
+KIRIMASIM_DPI void svGetBitArrElem3VecVal(svBitVecVal* dest, const svOpenArrayHandle h, int i,
+                                          int j, int k);
+KIRIMASIM_DPI void svPutBitArrElemVecVal(const svOpenArrayHandle h, const svBitVecVal* source,
+                                         int i, ...);
+KIRIMASIM_DPI void svPutBitArrElem1VecVal(const svOpenArrayHandle h, const svBitVecVal* source,
+                                          int i);
+KIRIMASIM_DPI void svPutBitArrElem2VecVal(const svOpenArrayHandle h, const svBitVecVal* source,
+                                          int i, int j);
+KIRIMASIM_DPI void svPutBitArrElem3VecVal(const svOpenArrayHandle h, const svBitVecVal* source,
+                                          int i, int j, int k);
+KIRIMASIM_DPI svLogic svGetLogicArrElem(const svOpenArrayHandle h, int i, ...);
+KIRIMASIM_DPI svLogic svGetLogicArrElem1(const svOpenArrayHandle h, int i);
+KIRIMASIM_DPI svLogic svGetLogicArrElem2(const svOpenArrayHandle h, int i, int j);
+KIRIMASIM_DPI svLogic svGetLogicArrElem3(const svOpenArrayHandle h, int i, int j, int k);
+KIRIMASIM_DPI void svPutLogicArrElem(const svOpenArrayHandle h, svLogic value, int i, ...);
+KIRIMASIM_DPI void svPutLogicArrElem1(const svOpenArrayHandle h, svLogic value, int i);
+KIRIMASIM_DPI void svPutLogicArrElem2(const svOpenArrayHandle h, svLogic value, int i, int j);
+KIRIMASIM_DPI void svPutLogicArrElem3(const svOpenArrayHandle h, svLogic value, int i, int j,
+                                      int k);
+KIRIMASIM_DPI void svGetLogicArrElemVecVal(svLogicVecVal* dest, const svOpenArrayHandle h, int i,
+                                           ...);
+KIRIMASIM_DPI void svGetLogicArrElem1VecVal(svLogicVecVal* dest, const svOpenArrayHandle h, int i);
+KIRIMASIM_DPI void svGetLogicArrElem2VecVal(svLogicVecVal* dest, const svOpenArrayHandle h, int i,
+                                            int j);
+KIRIMASIM_DPI void svGetLogicArrElem3VecVal(svLogicVecVal* dest, const svOpenArrayHandle h, int i,
+                                            int j, int k);
+KIRIMASIM_DPI void svPutLogicArrElemVecVal(const svOpenArrayHandle h, const svLogicVecVal* source,
+                                           int i, ...);
+KIRIMASIM_DPI void svPutLogicArrElem1VecVal(const svOpenArrayHandle h, const svLogicVecVal* source,
+                                            int i);
+KIRIMASIM_DPI void svPutLogicArrElem2VecVal(const svOpenArrayHandle h, const svLogicVecVal* source,
+                                            int i, int j);
+KIRIMASIM_DPI void svPutLogicArrElem3VecVal(const svOpenArrayHandle h, const svLogicVecVal* source,
+                                            int i, int j, int k);
+KIRIMASIM_DPI const char* svDpiVersion(void);
+KIRIMASIM_DPI svScope svGetScope(void);
+KIRIMASIM_DPI svScope svSetScope(svScope);
+KIRIMASIM_DPI const char* svGetNameFromScope(svScope);
+KIRIMASIM_DPI svScope svGetScopeFromName(const char* name);
+KIRIMASIM_DPI int svPutUserData(svScope, void* userKey, void* userData);
+KIRIMASIM_DPI void* svGetUserData(svScope, void* userKey);
+KIRIMASIM_DPI int svIsDisabledState(void);
+KIRIMASIM_DPI void svAckDisabledState(void);
+KIRIMASIM_DPI int svGetCallerInfo(const char** fileName, int* lineNumber);
+#undef KIRIMASIM_DPI
+#if defined(DPI_PROTOTYPES)
+#undef XXTERN
+#undef EETERN
+#undef DPI_PROTOTYPES
+#endif
+#undef DPI_EXTERN
 #ifdef __cplusplus
 }
 #endif

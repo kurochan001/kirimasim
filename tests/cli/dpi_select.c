@@ -1,7 +1,16 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+// The application can supply a declaration qualifier (Annex I).
+#define DPI_EXTERN extern int dpi_qualified_declaration;
 #include "svdpi.h"
+#ifdef DPI_EXTERN
+#error "DPI_EXTERN survived inclusion"
+#endif
+_Static_assert(sizeof(dpi_qualified_declaration) == sizeof(int), "application qualifier");
+_Static_assert(SV_MASK(32) == UINT32_MAX && SV_MASK(0) == 0, "mask limits");
+_Static_assert(SV_GET_UNSIGNED_BITS(0xabcdeU, 8) == 0xdeU, "low byte");
+_Static_assert(SV_GET_SIGNED_BITS(0x105U, 8) == 0xffffff05U, "fill from bit eight");
 #include <string.h>
 
 // Copy the input into the output, replacing its top bit. Transfer a

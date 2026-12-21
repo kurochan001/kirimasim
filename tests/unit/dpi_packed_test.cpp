@@ -1,8 +1,17 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include "kirimasim/kernel/dpi_array.h"
+// A caller can supply the declaration prefix before including the C API.
+#define DPI_PROTOTYPES
+#define XXTERN DPI_EXTERN extern int dpi_prefix;
+#define EETERN DPI_EXTERN
 #include "svdpi.h"
+#if defined(XXTERN) || defined(EETERN) || defined(DPI_PROTOTYPES) || defined(DPI_EXTERN)
+#error "temporary DPI declaration macros survived inclusion"
+#endif
+static_assert(sizeof(dpi_prefix) == sizeof(int));
+
+#include "kirimasim/kernel/dpi_array.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -94,6 +103,42 @@ TEST(DpiPacked, EveryStartAndWidthPreservesBothPlanesAndNeighbours) {
     }
 }
 
+TEST(DpiPacked, ReadReplacesOnlyTheLowDestinationBits) {
+    Plane a{0x01ab42ef, 0xfed80aa0, 0x33334444, 0x60022577, 0xb1190281};
+    Plane b{0xa96f5213, 0x004433ee, 0xc7b5b2fe, 0x406000d0, 0xca003792};
+    std::array<svLogicVecVal, width / 32> logic{};
+    for (unsigned word = 0; word < a.size(); ++word)
+        logic[word] = {a[word], b[word]};
+    for (unsigned pos = 0; pos < width; ++pos) {
+        SCOPED_TRACE(pos);
+        const int index = static_cast<int>(pos);
+        for (unsigned n = 1; n <= 32 && pos + n <= width; ++n) {
+            SCOPED_TRACE(n);
+            const int count = static_cast<int>(n);
+            for (const auto fill : {UINT32_MAX, 0xa5bce790U, 0x5104827fU}) {
+                svBitVecVal bits = fill;
+                svBitVec32 oldBits = fill;
+                svLogicVecVal v{fill, ~fill};
+                svLogicVec32 old{fill, ~fill};
+                svGetPartselBit(&bits, a.data(), index, count);
+                svGetPartSelectBit(&oldBits, a.data(), index, count);
+                svGetPartselLogic(&v, logic.data(), index, count);
+                svGetPartSelectLogic(&old, logic.data(), index, count);
+                const auto low =
+                    changed({fill}, 0, n, static_cast<std::uint32_t>(part(a, pos, n)))[0];
+                const auto high =
+                    changed({~fill}, 0, n, static_cast<std::uint32_t>(part(b, pos, n)))[0];
+                ASSERT_EQ(bits, low);
+                ASSERT_EQ(oldBits, low);
+                ASSERT_EQ(v.aval, low);
+                ASSERT_EQ(v.bval, high);
+                ASSERT_EQ(old.c, low);
+                ASSERT_EQ(old.d, high);
+            }
+        }
+    }
+}
+
 TEST(DpiPacked, OpaqueUnalignedStorageAndWholeCopies) {
     for (int n = 1; n <= 257; ++n) {
         SCOPED_TRACE(n);
@@ -127,6 +172,22 @@ TEST(DpiPacked, OpaqueUnalignedStorageAndWholeCopies) {
         }
         EXPECT_EQ(buffer.front(), 123);
         EXPECT_EQ(buffer.back(), 123);
+    }
+}
+
+TEST(DpiPacked, WordMacrosUseTheHeaderBitNumber) {
+    for (unsigned n = 0; n <= 32; ++n) {
+        SCOPED_TRACE(n);
+        std::uint32_t mask = 0;
+        for (unsigned bitNumber = 0; bitNumber < n; ++bitNumber)
+            mask |= std::uint32_t{1} << bitNumber;
+        EXPECT_EQ(SV_MASK(n), mask);
+        for (const std::uint32_t value : {0U, 1U, 0x55555555U, 0xaaaaaaaaU, UINT32_MAX}) {
+            const auto low = value & mask;
+            const auto fill = n < 32 && ((value >> n) & 1U);
+            EXPECT_EQ(SV_GET_UNSIGNED_BITS(value, n), low);
+            EXPECT_EQ(SV_GET_SIGNED_BITS(value, n), fill ? low | ~mask : low);
+        }
     }
 }
 
