@@ -986,6 +986,13 @@ add_test(NAME tools/gen_expression_coverage_matrix
         --check $<TARGET_FILE:kirimasim_expression_coverage_check>)
 set_tests_properties(tools/gen_expression_coverage_matrix PROPERTIES LABELS Tools TIMEOUT 120)
 
+add_executable(kirimasim_fsm_coverage_check check_fsm_coverage.cpp)
+target_link_libraries(kirimasim_fsm_coverage_check PRIVATE kirimasim_valsem kirimasim_kernel)
+add_test(NAME tools/gen_fsm_coverage_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_fsm_coverage_matrix.py
+        --check $<TARGET_FILE:kirimasim_fsm_coverage_check>)
+set_tests_properties(tools/gen_fsm_coverage_matrix PROPERTIES LABELS Tools TIMEOUT 120)
+
 add_test(NAME tools/gen_source_passive_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_source_passive_matrix.py --check)
 set_tests_properties(tools/gen_source_passive_matrix PROPERTIES LABELS Tools)

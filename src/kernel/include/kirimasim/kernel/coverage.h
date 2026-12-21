@@ -289,6 +289,7 @@ public:
         unmeasured_.assign(points, false);
         toggleWords_.clear();
         expressions_.clear();
+        fsms_.clear();
     }
     struct ExpressionTerm {
         bool constant;
@@ -305,6 +306,13 @@ public:
     void bindToggle(const Store& store, SlotId slot, std::uint32_t first);
     bool hasToggles() const { return !toggleWords_.empty(); }
     void sampleToggles(const Store& store);
+    /// Verified states are sorted unsigned, with the least significant word first.
+    void bindFsm(const Store& store, SlotId slot, std::uint32_t first,
+                 std::vector<std::vector<std::uint64_t>> states,
+                 std::vector<std::pair<std::uint32_t, std::uint32_t>> arcs, bool other,
+                 bool unknown);
+    bool hasFsms() const { return !fsms_.empty(); }
+    void sampleFsms(const Store& store);
     void markUnmeasured(std::size_t index) { unmeasured_[index] = true; }
     bool measured(std::size_t index) const {
         return index < codeCounts_.size() && !unmeasured_[index];
@@ -329,6 +337,17 @@ private:
         std::uint64_t a = 0, b = UINT64_MAX;
     };
     std::vector<ToggleWord> toggleWords_;
+    struct Fsm {
+        SlotId slot;
+        std::uint32_t first;
+        std::vector<std::vector<std::uint64_t>> states;
+        std::vector<std::pair<std::uint32_t, std::uint32_t>> arcs;
+        bool other, unknown;
+        std::vector<std::uint64_t> previous, value;
+        bool sampled = false;
+        std::uint32_t last = UINT32_MAX;
+    };
+    std::vector<Fsm> fsms_;
     struct ExpressionNode {
         char op;
         std::uint32_t

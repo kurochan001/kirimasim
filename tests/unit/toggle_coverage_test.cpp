@@ -15,6 +15,26 @@ namespace {
 namespace k = kirimasim::kernel;
 namespace v = kirimasim::valsem;
 
+TEST(FsmCoverage, StateAndArcCountsSaturateAndResetPerContext) {
+    k::Context first, second;
+    auto& store = first.store();
+    auto& c = first.coverage();
+    const auto slot = store.add(k::Domain::Two, 1, 1, k::Init::Zero);
+    c.resetCode(4);
+    c.bindFsm(store, slot, 0, {{0}, {1}}, {{0, 1}}, false, false);
+    for (const auto& count : c.codeCounts())
+        const_cast<std::uint64_t&>(count) = UINT64_MAX - 1;
+    for (int i = 0; i < 6; ++i) {
+        *store.element(slot, 0) = i % 2;
+        c.sampleFsms(store);
+    }
+    for (const auto count : c.codeCounts())
+        EXPECT_EQ(count, UINT64_MAX);
+    EXPECT_FALSE(second.coverage().hasFsms());
+    c.resetCode(0);
+    EXPECT_FALSE(c.hasFsms());
+}
+
 TEST(ToggleCoverage, AllOrderedLogicPairsUseTheLastSample) {
     using enum v::Logic;
     constexpr std::array bits{Zero, One, X, Z};
