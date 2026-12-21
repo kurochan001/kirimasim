@@ -738,6 +738,7 @@ public:
             counters_.watchVariableSites(nullptr);
         }
         sched_.detachModulePathEvaluator(this);
+        sched_.detachSampleConditions(this);
         sched_.detachTimingChecks(this);
     }
 
@@ -1004,6 +1005,12 @@ public:
                     kernelSlot(binding->previous)};
                 for (const auto slot : binding->earlier)
                     history->earlier.push_back(kernelSlot(slot));
+                if (!binding->guards.empty()) {
+                    history->evaluator = {&evalStaticCondition, this,
+                                          static_cast<std::uint32_t>(d_.subroutines.size())};
+                    for (const auto guard : binding->guards)
+                        history->conditions.push_back(guard.index());
+                }
             }
             const auto& initial = d_.constant(input.initial);
             std::vector<std::uint64_t> words;
@@ -1385,10 +1392,10 @@ public:
         vm.counters_.increment(vm.cInstrs_, steps);
     }
 
-    /// A timing check's condition, read in the Pre-Postponed region where
-    /// no process runs (UNSPECIFIED_BEHAVIOR.md O8): the scratch frame then
-    /// names the first process for cancellation and diagnostics only.
-    static bool evalTimingCondition(void* raw, std::uint32_t id, W4& out) noexcept {
+    /// A timing check or a history clock can test a static condition
+    /// outside a process. The scratch frame then names the first process
+    /// for cancellation and diagnostics only (UNSPECIFIED_BEHAVIOR.md O8).
+    static bool evalStaticCondition(void* raw, std::uint32_t id, W4& out) noexcept {
         auto& vm = *static_cast<Interpreter*>(raw);
         if (vm.running_ != nullptr) return evalModulePath(raw, id, out);
         if (vm.frames_.empty()) return false;
@@ -1408,7 +1415,7 @@ public:
             vm.sched_.outOfMemory();
         } catch (...) {
             if (!vm.sched_.ending()) {
-                vm.callbackError_ = "unexpected exception in timing-check condition callback";
+                vm.callbackError_ = "unexpected exception in static condition callback";
                 vm.sched_.requestEnd(kernel::EndReason::Internal, 1);
             }
         }
@@ -11664,7 +11671,7 @@ private:
                              kernelSlot(line.delays), kernelSlot(line.mask),
                              kernelSlot(line.delayed)});
         return sched_.configureTimingChecks(
-            checks, {&evalTimingCondition, this, static_cast<std::uint32_t>(d_.subroutines.size())},
+            checks, {&evalStaticCondition, this, static_cast<std::uint32_t>(d_.subroutines.size())},
             {&reportTimingViolation, this}, lines, {&reportNegativeTiming, this});
     }
 

@@ -116,6 +116,11 @@ ClockingError Scheduler::addClockingBlock(WaitItem clock, EventId event,
     return ClockingError::ResourceLimit;
 }
 
+void Scheduler::detachSampleConditions(void* owner) noexcept {
+    for (auto& row : sampled_)
+        if (row.history && row.history->evaluator.user == owner) row.history->evaluator = {};
+}
+
 ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
                                          std::span<const std::uint64_t> initial,
                                          std::optional<SampleHistory> history) noexcept {
@@ -137,6 +142,11 @@ ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
         return writes(dst) || dst == source.slot || (history && dst == history->clock.part.slot);
     };
     if (history) {
+        if (history->conditions.size() > 2 ||
+            std::ranges::any_of(history->conditions, [&](const auto id) {
+                return !history->evaluator.read || id >= history->evaluator.count;
+            }))
+            return ClockingError::Invalid;
         const auto& clock = history->clock;
         const auto& part = clock.part;
         for (std::size_t i = 0; i < history->earlier.size(); ++i) {

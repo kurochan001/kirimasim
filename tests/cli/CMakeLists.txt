@@ -654,6 +654,11 @@ add_test(NAME cli/sampled_values
             --kirimasim $<TARGET_FILE:kirimasim> --roundtrip $<TARGET_FILE:kirimasim_sir_roundtrip>)
 set_tests_properties(cli/sampled_values PROPERTIES LABELS Cli)
 
+add_test(NAME cli/sampled_history_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sampled_history_matrix.py
+            --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/sampled_history_matrix PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/fixed_container_rows
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_fixed_row_tests.py
         --kirimasim $<TARGET_FILE:kirimasim> --roundtrip $<TARGET_FILE:kirimasim_sir_roundtrip>)

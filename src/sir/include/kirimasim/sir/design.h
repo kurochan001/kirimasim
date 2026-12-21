@@ -542,6 +542,8 @@ struct SampleClock {
     /// The samples of the clock events before `previous`, newest first:
     /// `$past(e, n)` reads `earlier[n - 2]` (16.9.3).
     std::vector<SlotId> earlier;
+    /// Event iff followed by the optional third argument of $past.
+    std::vector<SubroutineId> guards;
 };
 
 struct SampledInput {

@@ -582,6 +582,33 @@ private:
             destination(input.current);
             if (input.clock.has_value()) {
                 const auto& clock = *input.clock;
+                if (clock.guards.size() > 2) bad("too many history clock conditions");
+                for (const auto id : clock.guards) {
+                    if (id.index() >= d_.subroutines.size()) {
+                        bad("invalid history guard");
+                        continue;
+                    }
+                    const auto& guard = d_.subroutine(id);
+                    if (guard.kind != SubroutineKind::Guard || guard.instance != input.instance ||
+                        !width1(guard.returnType))
+                        bad("history needs a one-bit guard of its instance");
+                    for (const auto& block : guard.blocks)
+                        for (const auto& ins : block.instrs) {
+                            if (!staticIntegralConditionOp(ins.op))
+                                bad("history guard must be a static integral condition");
+                            for (const auto& arg : ins.operands) {
+                                if (arg.kind == Operand::Kind::Frame)
+                                    bad("history guard cannot use a waiting frame");
+                                if (arg.kind != Operand::Kind::Slot) continue;
+                                if (arg.id >= d_.slots.size() ||
+                                    !isIntegral(d_.slot(arg.asSlot()).type) ||
+                                    d_.slot(arg.asSlot()).subroutine != kNone)
+                                    bad("history guard needs static integral storage");
+                                else
+                                    sources.insert(physicalSlot(d_, arg.asSlot()));
+                            }
+                        }
+                }
                 destination(clock.previous);
                 for (const auto slot : clock.earlier)
                     destination(slot);

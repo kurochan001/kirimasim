@@ -2206,9 +2206,9 @@ private:
                                                              bool netsOnly = true);
     std::map<const ast::Symbol*, sir::SlotId> clockingEvents_;
     std::map<const ast::ProceduralBlockSymbol*, const ast::TimingControl*> inferredClocks_;
-    std::map<
-        std::tuple<sir::InstanceId, const ast::ValueSymbol*, sir::SlotId, std::uint32_t, sir::Edge>,
-        std::size_t>
+    std::map<std::tuple<sir::InstanceId, const ast::ValueSymbol*, sir::SlotId, std::uint32_t,
+                        sir::Edge, std::vector<sir::SubroutineId>>,
+             std::size_t>
         sampleBindings_;
     std::set<sir::SlotId> clockvars_;
     /// Each output or inout clockvar: its block's event slot and its number

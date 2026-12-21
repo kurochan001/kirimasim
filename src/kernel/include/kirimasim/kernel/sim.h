@@ -335,6 +335,9 @@ struct SampleHistory {
     /// The samples of the clock events before `previous`, newest first; each
     /// qualifying edge shifts them by one (`$past(e, n)`, 16.9.3).
     std::vector<SlotId> earlier = {};
+    /// Static conditions read at the edge, with no waiting activation.
+    std::vector<std::uint32_t> conditions = {};
+    ModulePathEvaluator evaluator = {};
     bool holds(SlotId id) const {
         return id == previous || std::ranges::find(earlier, id) != earlier.end();
     }
@@ -453,6 +456,7 @@ public:
                                 std::uint32_t width, std::span<const W4> value,
                                 std::uint64_t cycles) noexcept;
 
+    void detachSampleConditions(void* owner) noexcept;
     ClockingError addSampledInput(SlotBits source, SlotId current,
                                   std::span<const std::uint64_t> initial,
                                   std::optional<SampleHistory> history) noexcept;

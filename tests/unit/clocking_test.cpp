@@ -215,6 +215,31 @@ TEST(SampledValues, RegistrationProtectsBothClockingAndSampleStorage) {
                   k::ClockingError::Invalid);
     }
 }
+TEST(SampledValues, HistoryGuardsNeedAnEvaluatorAndValidIds) {
+    k::Context c({stdout, stderr});
+    const auto slot = [&] { return c.store().add(k::Domain::Two, 1, 1, k::Init::Zero); };
+    const auto clk = slot(), src = slot(), current = slot(), previous = slot();
+    const std::array<std::uint64_t, 1> initial{1};
+    k::SampleHistory history{{{clk}, k::Edge::Pos}, previous};
+    const auto add = [&] {
+        return c.scheduler().addSampledInput({src}, current, initial, history);
+    };
+    history.conditions = {0};
+    EXPECT_EQ(add(), k::ClockingError::Invalid);
+    history.evaluator = {[](void*, std::uint32_t, k::W4& out) noexcept {
+                             out = {1, 0};
+                             return true;
+                         },
+                         nullptr, 2};
+    history.conditions = {0, 2};
+    EXPECT_EQ(add(), k::ClockingError::Invalid);
+    history.conditions = {0, 1, 0};
+    EXPECT_EQ(add(), k::ClockingError::Invalid);
+    EXPECT_EQ(*c.store().element(previous, 0), 0U);
+    history.conditions = {0, 1};
+    ASSERT_EQ(add(), k::ClockingError::None);
+    EXPECT_EQ(*c.store().element(previous, 0), 1U);
+}
 TEST(SampledValues, AllocationFailureLeavesSampleStorageAtItsOriginalValue) {
     for (int budget = 0; budget <= 4; ++budget) {
         ClockingMemory memory;

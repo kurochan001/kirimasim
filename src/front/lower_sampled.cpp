@@ -25,10 +25,20 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
     const auto given = [&](std::size_t i) {
         return args.size() > i && args[i]->kind != ast::ExpressionKind::EmptyArgument;
     };
-    if (past && given(2)) unsupported(sl, "$past with a gating expression");
+    const auto qualified = [&](sir::SampleClock clock, const ast::Expression* iff) {
+        // A clock condition sees the live values at the edge (9.4.2,
+        // 16.9.3), also when the surrounding property reads its samples.
+        const auto add = [&](const ast::Expression& e) {
+            bindSampleReads(e, std::nullopt, nullptr);
+            clock.guards.push_back(guardOf(e, "history", e.sourceRange.start()));
+        };
+        if (iff) add(*iff);
+        if (past && given(2)) add(*args[2]);
+        return clock;
+    };
     const auto clockArgument = past ? 3U : 1U;
     // In a concurrent property the property's clock is the default (16.9.3).
-    if (propertyClock_ && !given(clockArgument)) return propertyClock_;
+    if (propertyClock_ && !given(clockArgument)) return qualified(*propertyClock_, nullptr);
     if (given(clockArgument)) {
         const auto* event = args[clockArgument]->as_if<ast::ClockingEventExpression>();
         if (event) timing = &event->timingControl;
@@ -50,15 +60,14 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
         timing = it->second;
     }
     const auto* event = timing ? timing->as_if<ast::SignalEventControl>() : nullptr;
-    if (!event || event->iffCondition ||
-        (event->edge != ast::EdgeKind::PosEdge && event->edge != ast::EdgeKind::NegEdge))
-        unsupported(sl, "sample history without a single unguarded posedge or negedge");
+    if (!event || (event->edge != ast::EdgeKind::PosEdge && event->edge != ast::EdgeKind::NegEdge))
+        unsupported(sl, "sample history without a single posedge or negedge");
     const auto range = eventSlot(event->expr);
     if (!range || event->expr.type->getBitWidth() != 1 || !design_.slot(range->slot).dims.empty())
         unsupported(sl, "sample history without a static one-bit clock");
-    return sir::SampleClock{sir::physicalRange(design_, *range),
-                            event->edge == ast::EdgeKind::PosEdge ? sir::Edge::Pos
-                                                                  : sir::Edge::Neg};
+    return qualified({sir::physicalRange(design_, *range),
+                      event->edge == ast::EdgeKind::PosEdge ? sir::Edge::Pos : sir::Edge::Neg},
+                     event->iffCondition);
 }
 
 // Private storage of one sample (SIR_SPEC, "Sampled inputs").
@@ -75,9 +84,12 @@ sir::SlotId Lowerer::sampleStorage(const sir::Type& type, sir::InstanceId instan
 const sir::SampledInput& Lowerer::sampledInput(const ast::ValueSymbol& source,
                                                const std::optional<sir::SampleClock>& clock,
                                                slang::SourceLocation sl) {
-    const auto key =
-        std::tuple{instance_, &source, clock ? clock->range.slot : sir::SlotId{sir::kNone},
-                   clock ? clock->range.lsb : 0U, clock ? clock->edge : sir::Edge::Any};
+    const auto key = std::tuple{instance_,
+                                &source,
+                                clock ? clock->range.slot : sir::SlotId{sir::kNone},
+                                clock ? clock->range.lsb : 0U,
+                                clock ? clock->edge : sir::Edge::Any,
+                                clock ? clock->guards : std::vector<sir::SubroutineId>{}};
     if (const auto it = sampleBindings_.find(key); it != sampleBindings_.end())
         return design_.sampledInputs[it->second];
     const auto slot = slotOf(source, sl);
@@ -205,14 +217,15 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
 Val Lowerer::lowerSampled(const ast::CallExpression& call) {
     const auto sl = call.sourceRange.start();
     const auto& expression = *call.arguments()[0];
-    const auto clock = sampleClock(call);
-    SampleReads reads;
-    bindSampleReads(expression, clock, &reads);
     struct RestoreReads {
         const SampleReads*& context;
         const SampleReads* saved;
         ~RestoreReads() { context = saved; }
-    } restore{sampleReads_, std::exchange(sampleReads_, &reads)};
+    } restore{sampleReads_, std::exchange(sampleReads_, nullptr)};
+    const auto clock = sampleClock(call);
+    SampleReads reads;
+    bindSampleReads(expression, clock, &reads);
+    sampleReads_ = &reads;
     auto current = lowerExpr(expression);
     if (!clock) return current;
     const auto name = call.getSubroutineName();

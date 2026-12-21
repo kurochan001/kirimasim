@@ -18,6 +18,7 @@
 #include "kirimasim/kernel/bits.h"
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/edge.h"
+#include "kirimasim/kernel/scalar_value.h"
 
 namespace kirimasim::kernel {
 
@@ -3527,7 +3528,16 @@ void Scheduler::notify(SlotId s, std::uint32_t elem, std::uint32_t lsb, std::uin
             for (auto index : samplesByClock_[s.index()]) {
                 auto& row = sampled_[index];
                 if (row.history &&
-                    slotEventMatches(row.history->clock, s, l, elem, lsb, width, old, now))
+                    slotEventMatches(row.history->clock, s, l, elem, lsb, width, old, now) &&
+                    std::ranges::all_of(row.history->conditions, [&](const auto id) {
+                        const auto& evaluator = row.history->evaluator;
+                        W4 value{};
+                        if (!evaluator.read || !evaluator.read(evaluator.user, id, value)) {
+                            if (!ending_) fail("history condition evaluation failed");
+                            return false;
+                        }
+                        return trueBit(value);
+                    }))
                     row.ticked = true;
             }
         for (std::uint32_t i = 0; i < clocking_.size(); ++i)

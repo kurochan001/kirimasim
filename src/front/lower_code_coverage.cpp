@@ -235,6 +235,19 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
                 return;
             }
             if constexpr (std::is_same_v<T, ast::CallExpression>) {
+                // A $past gate qualifies the clock like an event iff.
+                // Its logic runs inside the scheduler's event test.
+                if (node.isSystemCall() && node.getSubroutineName() == "$past" &&
+                    node.arguments().size() >= 3) {
+                    const auto outer = timing;
+                    const auto args = node.arguments();
+                    for (std::size_t i = 0; i < args.size(); ++i) {
+                        timing = outer || i >= 2;
+                        args[i]->visit(self);
+                    }
+                    timing = outer;
+                    return;
+                }
                 visitEvaluatedArguments(self, node);
                 return;
             }
