@@ -23,6 +23,9 @@ Date: 2026-12-19. Base: 0.7.0 (`2171f3d25`). The maintainer asked on 2026-12-19 
 | With P16 M1 clocking input expressions, 2026-12-21, macOS | `68bae47c6` | 21,066 | 993 | 803 | 1 |
 | With hierarchical clocking inputs, 2026-12-21, macOS | `fe56c6bcb` | 21,067 | 992 | 803 | 1 |
 | With packed DPI access and header declarations, 2026-12-21, macOS | `67d643672` | 21,212 | 992 | 658 | 1 |
+| With VPI object comparison and multi-index selection, 2026-12-21, macOS | `0b21244ed` | 21,229 | 992 | 641 | 1 |
+
+**VPI object comparison.** Of 65 changed cases previously blocked by a C build error, 17 passed, 43 stopped at another C build error and five reached an output comparison. All previous passes held. For the five differences, check internal scopes, specify relations, program and interface relations, initialization expressions and variable enumeration. The [identity tests](../../tests/cli/run_vpi_identity_tests.py) compare a single lookup with successive selections and check live references.
 
 **Packed DPI access.** All 123 cases previously blocked at `SV_CANONICAL_SIZE` now pass, including the 120 related selections. Across the unchanged 22,863 inputs, 144 failures and one unsupported case became passes. One C build failure reached an unsupported import. All previously passing tests still pass. The [bitwise model](../../tests/unit/dpi_packed_test.cpp) checks both planes for every start and legal width in 160 bits, with a nonzero destination to catch unintended clearing on a read. Two remaining checks compare the expansion text of `SV_MASK` and `SV_GET_SIGNED_BITS`. The header uses unsigned arithmetic to avoid invalid shifts. Track those text differences separately from value mismatches.
 
