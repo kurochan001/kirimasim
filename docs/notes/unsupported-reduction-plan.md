@@ -16,6 +16,12 @@ Date: 2026-12-19. Base: 0.7.0 (`2171f3d25`). The maintainer asked on 2026-12-19 
 | With P17 M3, 2026-12-20, macOS | after 0.7.0 | 20,711 | 1,420 | 731 | 1 |
 | With P17 M4, 2026-12-20, macOS | after 0.7.0 | 20,957 | 1,173 | 732 | 1 |
 | With P17 M5, 2026-12-20, macOS | after 0.7.0 | 21,043 | 1,087 | 732 | 1 |
+| Before history gates, 2026-12-21, macOS | `b46e1897f` | 20,982 | 1,077 | 803 | 1 |
+| With P16 M1 history gates, 2026-12-21, macOS | `6ccf3a309` | 21,049 | 1,010 | 803 | 1 |
+
+<a id="history-clocks"></a>
+
+**P16 M1 history clocks.** Both runs used [the same revision of kirimasim-tests](https://github.com/kurochan001/kirimasim-tests/tree/ebb2dbee850f549b911123d7347de44bf72eff00). All 22,863 input hashes matched. Of the previously unsupported tests, 67 passed. There were no new failures. One procedural clock inference test stayed unsupported with a different diagnostic. Further work covers additional concurrent property clocks and clock inference in procedures with several events.
 
 - A run of 0.7.0 on macOS gave the same four numbers as the nightly of 2026-12-19, which ran on Linux.
 - **1,306 of the 3,678 were tests with C code.** The runner of kirimasim-tests recorded them as Unsupported without starting kirimasim. Since its `073df3790` it builds and loads their C code: 521 pass, 730 fail and 55 stop at a form that is not supported.

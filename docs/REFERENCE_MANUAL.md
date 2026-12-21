@@ -441,7 +441,13 @@ Sequences take delays and ranges, the repetitions `[*]`, `[->]` and `[=]`, `and`
 `implies`, `iff`, the implications and followed-by operators, `if`/`else`, `case`,
 `nexttime`, `always`, `eventually`, the `until` family and `sync_accept_on`/`sync_reject_on`,
 with their strong forms; named sequences and properties take arguments. `$rose`, `$fell`,
-`$stable`, `$changed` and `$past(e, n)` in a property count on its clock, and `$past` in a procedure on its inferred clock.
+`$stable`, `$changed` and `$past(e, n)` use the property's clock or the inferred
+procedural clock unless an explicit clock is given. On the development branch
+a history clock can be a single rising or falling edge with an `iff` condition.
+For example, `$past(d, 2, enable, @(posedge clk iff ready))` looks back two
+qualifying times. Both `enable` and `ready` must be true at the edge. The data
+comes from the start of that time slot. Use pure integral conditions over
+static packed values. Edges at the same time contribute at most one sample.
 Named sequences and properties may declare integral local variables, with or without an
 initial value, and take `local input` arguments; match items assign them (`(a, x = d)`,
 `n += d`, `n++`) and call void functions, tasks that do not wait and system tasks, which run
