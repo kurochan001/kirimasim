@@ -24,6 +24,9 @@ Date: 2026-12-19. Base: 0.7.0 (`2171f3d25`). The maintainer asked on 2026-12-19 
 | With hierarchical clocking inputs, 2026-12-21, macOS | `fe56c6bcb` | 21,067 | 992 | 803 | 1 |
 | With packed DPI access and header declarations, 2026-12-21, macOS | `67d643672` | 21,212 | 992 | 658 | 1 |
 | With VPI object comparison and multi-index selection, 2026-12-21, macOS | `0b21244ed` | 21,229 | 992 | 641 | 1 |
+| With DPI scope time queries, 2026-12-21, macOS | `18291cd39` | 21,234 | 992 | 636 | 1 |
+
+**DPI time.** Five cases covering scope time, units, precision and header declarations went from C build failures to passes. All other results held. From `e8ee0347b` to `18291cd39`, 252 more of the same 22,863 inputs passed (166 former failures and 86 formerly unsupported cases). Every previous pass held. Of the 636 remaining failures, 495 stopped at the C build. Track the other 141 separately from those build errors.
 
 **VPI object comparison.** Of 65 changed cases previously blocked by a C build error, 17 passed, 43 stopped at another C build error and five reached an output comparison. All previous passes held. For the five differences, check internal scopes, specify relations, program and interface relations, initialization expressions and variable enumeration. The [identity tests](../../tests/cli/run_vpi_identity_tests.py) compare a single lookup with successive selections and check live references.
 
