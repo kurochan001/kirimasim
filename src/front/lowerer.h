@@ -2032,6 +2032,7 @@ private:
     bool expressionCoverage_ = false;
     std::vector<std::pair<const ast::ValueSymbol*, std::string>> toggleDeclarations_;
     void bindToggleDeclarations();
+    void bindFsmDeclarations();
     std::span<const std::string> codeKinds_, codeScopes_;
     void beginCodeCoverage();
     void prepareCodeCoverage();

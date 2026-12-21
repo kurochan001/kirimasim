@@ -1232,7 +1232,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     discoverClasses(root);
     if (numErrors_ != 0) return;
     declarePackages(root);
-    if (!codeKinds_.empty() && codeKinds_.back() == "expression" && !numErrors_)
+    if (std::ranges::contains(codeKinds_, std::string_view{"expression"}) && !numErrors_)
         beginCodeCoverage();
     for (const ast::InstanceSymbol* top : root.topInstances)
         declareInstance(*top, sir::kNone);
@@ -1287,6 +1287,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     finishGateDelays();
     finishLoadPoints();
     if (toggleCoverage_ && !numErrors_) bindToggleDeclarations();
+    if (!numErrors_ && !codeKinds_.empty() && codeKinds_.back() == "fsm") bindFsmDeclarations();
 }
 
 std::string Lowerer::sourceText(slang::SourceRange r) const {

@@ -78,7 +78,7 @@ void Lowerer::beginCodeCoverage() {
     lineCoverage_ = design_.codeKinds.front() == "line";
     branchCoverage_ = std::ranges::contains(design_.codeKinds, std::string_view{"branch"});
     toggleCoverage_ = std::ranges::contains(design_.codeKinds, std::string_view{"toggle"});
-    expressionCoverage_ = design_.codeKinds.back() == "expression";
+    expressionCoverage_ = std::ranges::contains(design_.codeKinds, std::string_view{"expression"});
     // A package can contain only functions, in which case it need not
     // have storage (or even an instance table row) of its own.
     if (codeScopes_.empty()) {

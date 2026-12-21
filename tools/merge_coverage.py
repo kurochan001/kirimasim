@@ -138,22 +138,32 @@ class Instance:
 # The code kinds in the order of the file (SIR order), the reasons of
 # their unmeasured rows besides no-instance, and the version each
 # selection writes (ASSERTION_COVERAGE_SPEC: "Code points in the coverage
-# file", "Toggle points", "Expression points"). The merge rules are the
+# file", "Toggle points", "Expression points", "FSM points"). The merge rules are the
 # same for every version.
-CODE_KINDS = ('line', 'branch', 'toggle', 'expression')
+CODE_KINDS = ('line', 'branch', 'toggle', 'expression', 'fsm')
 CODE_REASONS = {'line': ('continuous', 'initializer'), 'branch': ('loop', 'constant-folded'),
                 'toggle': ('automatic', 'unpacked', 'non-integral', 'no-storage'),
-                'expression': ('constant', 'constant-folded', 'timing-control')}
+                'expression': ('constant', 'constant-folded', 'timing-control'),
+                'fsm': ('array', 'mixed', 'partial', 'computed', 'no-self', 'one-value', 'no-storage')}
 DECIMAL = '0|[1-9][0-9]*'
 
 
 def code_version(kinds):
+    if 'fsm' in kinds:
+        return 'code-4'
     return 'code-3' if 'expression' in kinds else 'code-2' if 'toggle' in kinds else 'code-1'
 
 
 def code_arm(kind, arm, reason):
     """Whether a row of this kind has an arm it may have; reason is empty
     for a measured row."""
+    if kind == 'fsm':
+        if reason:
+            return reason != 'no-instance' and not arm
+        if re.fullmatch(f'state@({DECIMAL}|other|unknown)', arm) or arm == 'arc@other':
+            return True
+        arc = re.fullmatch(f'arc@({DECIMAL})-({DECIMAL})', arm)
+        return bool(arc and arc[1] != arc[2])
     if kind == 'line' or reason == 'loop':
         return not arm
     if kind == 'branch':

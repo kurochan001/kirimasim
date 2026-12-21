@@ -174,7 +174,7 @@ Coverage
   List sources relative to this directory (default current directory).
   Files outside it have empty names.
   --code-coverage=<kinds>   --coverage-scope=<instance>
-  List kinds once, e.g. --code-coverage=line,branch,toggle,expression.
+  List kinds once, e.g. --code-coverage=line,branch,toggle,expression,fsm.
   Code coverage requires --coverage for simulation. With --code-coverage,
   repeat --coverage-scope to select subtrees (default all).
   Use the same kinds and scopes when saving and loading SIR.
@@ -435,15 +435,15 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
             if (!parseCallDepth(arg, o.maxCallDepth, report)) return kExitInputError;
         } else if (arg.starts_with("--code-coverage=")) {
             auto kinds = arg.substr(std::string_view("--code-coverage=").size());
-            constexpr std::array<std::string_view, 4> names{"line", "branch", "toggle",
-                                                            "expression"};
+            constexpr std::array<std::string_view, 5> names{"line", "branch", "toggle",
+                                                            "expression", "fsm"};
             std::array<bool, names.size()> selected{};
             for (;;) {
                 const auto comma = kinds.find(',');
                 const auto it = std::ranges::find(names, kinds.substr(0, comma));
                 if (!o.codeKinds.empty() || it == names.end() || selected[it - names.begin()]) {
                     report.error("--code-coverage needs one list of distinct kinds from line, "
-                                 "branch, toggle and expression");
+                                 "branch, toggle, expression and fsm");
                     return kExitInputError;
                 }
                 selected[it - names.begin()] = true;
