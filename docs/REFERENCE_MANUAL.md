@@ -2,7 +2,7 @@
 
 [日本語](REFERENCE_MANUAL.ja.md) · The English version is authoritative when the versions differ.
 
-This manual describes the command-line interface and runtime behavior of release 0.7.0. See the [P1 support inventory](P1_SUPPORT.md) for tested language forms.
+This manual describes the command-line interface and runtime behavior of release 0.7.1. See the [P1 support inventory](P1_SUPPORT.md) for tested language forms.
 For later fixes on `main`, see the [unreleased changes](../CHANGELOG.md#unreleased).
 For installation and a guided first run, use the [User Manual](USER_MANUAL.md).
 
@@ -484,7 +484,7 @@ Sequences take delays and ranges, the repetitions `[*]`, `[->]` and `[=]`, `and`
 `nexttime`, `always`, `eventually`, the `until` family and `sync_accept_on`/`sync_reject_on`,
 with their strong forms; named sequences and properties take arguments. `$rose`, `$fell`,
 `$stable`, `$changed` and `$past(e, n)` use the property's clock or the inferred
-procedural clock unless an explicit clock is given. On the development branch
+procedural clock unless an explicit clock is given. In 0.7.1,
 a history clock can watch a packed signal or fixed range for a change,
 `posedge`, `negedge` or `edge`. A change watches the whole range. An edge
 uses its low bit. Join terms with `or` or a comma and qualify each with `iff`.

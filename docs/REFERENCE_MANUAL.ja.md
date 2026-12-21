@@ -2,7 +2,7 @@
 
 [English](REFERENCE_MANUAL.md) · 日英で食い違う場合は英語版を正本とします。
 
-0.7.0 のコマンドラインと実行時の動作を説明します。検証済みの言語機能は[P1の対応一覧](P1_SUPPORT.ja.md)を参照してください。
+0.7.1 のコマンドラインと実行時の動作を説明します。検証済みの言語機能は[P1の対応一覧](P1_SUPPORT.ja.md)を参照してください。
 その後の `main` の修正は[変更履歴の未リリース欄](../CHANGELOG.ja.md)にあります。
 導入手順と最初の実行は[ユーザーマニュアル](USER_MANUAL.ja.md)を参照してください。
 
@@ -450,7 +450,7 @@ followed-by、`if`/`else`、`case`、`nexttime`、`always`、`eventually`、`unt
 `sync_accept_on`/`sync_reject_on` を、それぞれの強い形とともに使えます。名前付きのシーケンスと
 プロパティは引数をとれます。プロパティの中の `$rose`、`$fell`、`$stable`、`$changed`、`$past(e, n)` は
 クロックを明示しなければそのプロパティのクロックで、手続きでは推定したクロックで数えます。
-開発版の履歴用クロックには、packed 信号全体または固定範囲の値変化、`posedge`、`negedge`、`edge` を指定できます。
+0.7.1 の履歴用クロックには、packed 信号全体または固定範囲の値変化、`posedge`、`negedge`、`edge` を指定できます。
 値変化は範囲全体、エッジは範囲の最下位ビットを調べます。`or` またはコンマでつなぎ、各項に `iff` を付けられます。
 `$past(d, 1, en, @(posedge a or negedge b))` の `en` は両方の項に適用します。
 たとえば `$past(d, 2, enable, @(posedge clk iff ready))` は、立ち上がり時に

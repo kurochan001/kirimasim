@@ -9,7 +9,7 @@ This is a short overview. The detailed specifications live in
 
 The maintainer judged P1 complete at `241e6aaf`. The tier 1 interpreter and shared kernel run the documented P1 subset. P3 completed tier 2 C++ generation and its two Ibex/CoreMark targets in 0.3.0. P4 completed calls between generated C++ and the VM across waits and fused island evaluation in 0.4.0. P5 added the testbench features in 0.5.0, and 0.6.0 completed P6: switch-level modeling, module paths, timing checks and SDF annotation. 0.6.1 added `lib-create`, which wraps a design's model as a DPI-C library for another SystemVerilog host (the `embed` library). 0.7.0 completed [P7](notes/p7-exit.md) with UVM optimizations and the parallel scaling report. [P1 exit report](notes/p1-m8-report.md) · [P3 exit measurements](BENCHMARKS.md#p3-performance-targets) · [P4 exit record](notes/p4-exit.md) · [P5 exit record](notes/p5-exit.md) · [P6 acceptance record](notes/p6-acceptance-execution.md)
 
-[P4](notes/p4-exit.md) added calls that suspend across VM and native frames and preserves observable intermediate signal changes. In 0.7.0, `--sim-threads=N` allows workers to evaluate independent parts of eligible native islands. The simulation thread applies the effects in order. [Worker selection](notes/p6-parallel-execution-plan.md#implementation)
+[P4](notes/p4-exit.md) added calls that suspend across VM and native frames and preserves observable intermediate signal changes. In 0.7.1, `--sim-threads=N` allows workers to evaluate independent parts of eligible native islands. The simulation thread applies the effects in order. [Worker selection](notes/p6-parallel-execution-plan.md#implementation)
 
 ## Pipeline
 
@@ -44,7 +44,7 @@ and pending violation and assertion reports; calls to tasks that can wait
 add call frames chained to it). The shared kernel owns scheduling, value
 operations, object storage and collection, waveforms, and the implemented VPI
 services. It keeps SystemVerilog event regions and effects consistent for VM and
-native processes. P5 added constrained randomization, DPI-C, single-clock concurrent assertions and functional coverage. Version 0.7.0 also records [line, branch and toggle coverage](USER_MANUAL.md#code-coverage).
+native processes. P5 added constrained randomization, DPI-C, single-clock concurrent assertions and functional coverage. Version 0.7.1 also records [line, branch, toggle, expression and FSM coverage](USER_MANUAL.md#code-coverage).
 
 `kirimasim inspect` follows a shorter path. The driver passes the elaborated design to `introspect`, which builds the static hierarchy without SIR lowering or simulation. [Inspection model](spec/INTROSPECTION_SPEC.md)
 

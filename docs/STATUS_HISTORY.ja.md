@@ -10,6 +10,10 @@ kirimasim の現在の状況は[README](../README.ja.md)にあります。この
 各区切りの詳しい記録は[P1の進捗](notes/p1-icarus-progress.ja.md)に、利用者から見た変更は
 [CHANGELOG](../CHANGELOG.ja.md)にあります。
 
+## テストベンチの修正とコードカバレッジ（2026-12-22）
+
+[0.7.1](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.1) では式と FSM のカバレッジを追加し、配列とクロッキングの対応範囲を広げました。0.7.0 で報告された配列要素への強制代入とハンドル比較の問題も修正しました。[変更履歴](../CHANGELOG.ja.md)
+
 ## P7 完了（2026-12-19）
 
 [0.7.0](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.0) で [P7](notes/p7-exit.ja.md) が完了しました。[完了時の測定](measurements/2026-12-19/p7-exit/README.ja.md)は UVM 2020.3.2 を使い、固定 25 回路と両プロセッサを測り、CVA6 の 1〜8 スレッドの評価を終えました。外部との UVM 速度比較は保留中です。Ibex の 1.40% 目標は P15 に残ります。

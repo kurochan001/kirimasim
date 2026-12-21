@@ -9,6 +9,10 @@
 
 ## [Unreleased]（未リリース）
 
+## [0.7.1] - 2026-12-22
+
+式と FSM のカバレッジを追加し、配列とクロッキングの対応範囲を広げました。テストベンチの実行中に異常終了する問題や誤った結果を返す問題を修正しました。更新前に、以下の `$cast` と `std::randomize` の動作変更をご確認ください。
+
 ### 追加
 
 - `svdpi.h` で packed 値のビット選択と部分選択を利用できます。`"DPI"` で import した関数では、オープン配列の packed 要素も含めて SV 3.1a の関数で読み書きできます。
@@ -858,7 +862,8 @@ P2 が完了し、P3 のネイティブ実行が使えるようになりまし�
 
 - 同時に生きている process を多数作る時間が、その数の 2 乗で増えなくなりました。新しい変数の組を作るたびに、空きの一覧を丸ごと移していました。遅延を待つ子を 4,000,000 個作る場合、release build で 16 秒かかっていたものが 6.7 秒になります。
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/kurochan001/kirimasim/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/kurochan001/kirimasim/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/kurochan001/kirimasim/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/kurochan001/kirimasim/compare/v0.6.0...v0.6.1

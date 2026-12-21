@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-22
+
+This release adds expression and FSM coverage, extends array and clocking support, and fixes crashes and incorrect results in testbenches. Check the changes to `$cast` and `std::randomize` below before upgrading.
+
 ### Added
 
 - Packed bit and part selects in `svdpi.h` and SV 3.1a packed accessors for functions imported as `"DPI"`, including open arrays of packed elements.
@@ -1459,7 +1463,8 @@ remaining boundaries.
   was moved whole for each new one. With 4,000,000 children that each
   wait for a delay, the release build took 16 s and now takes 6.7 s.
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/kurochan001/kirimasim/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/kurochan001/kirimasim/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/kurochan001/kirimasim/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/kurochan001/kirimasim/compare/v0.6.0...v0.6.1

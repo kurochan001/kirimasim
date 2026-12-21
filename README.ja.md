@@ -16,13 +16,13 @@ kirimasim は、開発初期のオープンソース SystemVerilog シミュレ�
 実用的な速さを目指します。実装に AI を使い、仕様・期待値・レビューは人が承認します。
 [AI 方針](docs/spec/AI_POLICY.ja.md)を参照してください。
 
-[最新リリース 0.7.0](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.0) · [P7 完了](#現在の状態) · [関連リポジトリと kirima-meta](#関連リポジトリ)
+[最新リリース 0.7.1](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.1) · [P7 完了](#現在の状態) · [関連リポジトリと kirima-meta](#関連リポジトリ)
 
-**0.7.0（2026-12-19）で P7 が完了しました。** native のスケジューラは処理のまとまりごとに使うワーカー数を調整します。`--result` はカバレッジファイルの SHA-256 を記録します。 [バイナリと導入手順](docs/USER_MANUAL.ja.md#ビルドとバージョンの確認)
+**0.7.1（2026-12-22）** では式と FSM のカバレッジを追加し、配列とクロッキングの対応範囲を広げました。テストベンチが異常終了する問題も修正しました。[バイナリと導入手順](docs/USER_MANUAL.ja.md#ビルドとバージョンの確認)
 
 [P7 完了記録](docs/notes/p7-exit.ja.md) · [変更履歴](CHANGELOG.ja.md) · [テスト結果](#テスト結果) · [シミュレーション速度](#シミュレーション速度)
 
-[![P0〜P7 は完了しました。0.7.0 は native の並列度調整とカバレッジのハッシュに対応し、SPI の全 10 条件で時間基準を満たしました。他のシミュレータとの UVM 速度比較は保留中です。P8 M1 と P12 M1〜M3 を利用できます。](docs/diagrams/development-progress.ja.svg)](#現在の状態)
+[![P0〜P7 は完了しました。0.7.1 では設計照会と、行・分岐・トグル・式・FSM のカバレッジを利用できます。SPI は P7 の全 10 条件で時間基準を満たしました。他のシミュレータとの UVM 速度比較は保留中です。](docs/diagrams/development-progress.ja.svg)](#現在の状態)
 
 <details>
 <summary>P2〜P6 の完了時の記録（0.6.1 まで）</summary>
@@ -116,11 +116,11 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | P9 | Python からのシミュレーションの制御：一時停止と再開、指定した時刻までの実行、値の読み書き、force と release、ブレークポイント。ソケット上の制御プロトコルと、スクリプトにも Python の対話モードにも使える Python ライブラリで行い、インタプリタは組み込まない | 提案、未承認（[計画](docs/notes/p9-simulation-control-plan.ja.md)）。P8 のシミュレーション中のアクセスを引き継ぐ |
 | P10 | 回帰テストのツールのための、機械が読める安定した出力：実行ごとの結果ファイル、まとめ方の規則付きのカバレッジの JSON、デザインの指紋。検証計画の並列実行と Excel の報告書は姉妹プロジェクト [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) で行う | M1 は main に実装済み。`--result=<file>` と `--fail-on-error` が使えます（[結果ファイルの仕様](docs/spec/CLI.ja.md)）。M2a で `kirimasim.coverage/1` にコードカバレッジの計測点を追加。M2b は P5.5 とともに入った。M3 は提案中（[計画](docs/notes/p10-regression-outputs-plan.ja.md)） |
 | P11 | 回帰テストのトリアージのためのチェックポイント：シミュレーションの保存と復元、プロセス内の高速なスナップショット、force・plusarg・種を変えた 1 つの状態からの分岐、2 つの実行が最初に食い違う位置を見つけるスロットごとの状態のダイジェスト。トリアージの作業の流れは [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) で行う | 提案、未承認（[計画](docs/notes/p11-checkpoint-triage-plan.ja.md)）。P9 の止まれる位置の上に作る |
-| P12 | デザインのコードカバレッジ：行と分岐、トグル、式、FSM の状態と遷移。インスタンスごとに数え、評価順の設定ごとに各実行層で回数をそろえ、機能カバレッジ（P5.5、P10 M2）と同じカバレッジのファイルに書く。目標、除外、まとめ、報告書は [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) で行う | 0.6.2 に [M1〜M3](docs/notes/p12-code-coverage-plan.ja.md) を収録しました。行と分岐の計数は[照合 98 件](docs/measurements/2026-12-13/p12-m2/summary.ja.md)すべてに合格し、トグルは安定したタイムスロット間のビット遷移を数えます。開発版では[論理式の各項（M4）と FSM の状態・遷移（M5）](docs/USER_MANUAL.ja.md#code-coverage)も計測できます。 |
+| P12 | デザインのコードカバレッジ：行と分岐、トグル、式、FSM の状態と遷移。インスタンスごとに数え、評価順の設定ごとに各実行層で回数をそろえ、機能カバレッジ（P5.5、P10 M2）と同じカバレッジのファイルに書く。目標、除外、まとめ、報告書は [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) で行う | 0.6.2 に [M1〜M3](docs/notes/p12-code-coverage-plan.ja.md) を収録しました。行と分岐の計数は[照合 98 件](docs/measurements/2026-12-13/p12-m2/summary.ja.md)すべてに合格し、トグルは安定したタイムスロット間のビット遷移を数えます。0.7.1 では[論理式の各項（M4）と FSM の状態・遷移（M5）](docs/USER_MANUAL.ja.md#code-coverage)も計測できます。 |
 | P13 | 波形ビューア Surfer との連携：Surfer が使う読み込みライブラリで VCD と FST を確かめ、その制御プロトコル（WCP）の Python クライアントで、選んだ時刻と信号で波形を開き、P9 で一時停止した実行にビューアを追従させ、CXXRTL デバッグサーバープロトコルへのブリッジでライブ表示する。kirimasim は Surfer のものを何もリンクせず、ビューアを必要としない。[kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) はトリアージで失敗を Surfer で開く | 2026-11-30 に承認、未着手（[計画](docs/notes/p13-waveform-viewer-plan.ja.md)）。順序：M1 は P8 M1 の直後、M2 は P8 M3 の後、M3 は P9 M5 の後、M4 は M3 の後 |
 | P14 | 回路図、トレース、VS Code での統合デバッグ表示：SIR から作り、elkjs で配置し、VS Code の拡張機能で描く回路図。ドライバとロード、ファンインとファンアウトのコーン。波形や一時停止した実行の値を回路図とソースに注釈する。エディタ、回路図、Surfer の間の WCP によるクロスプロービング | 提案、未承認（[計画](docs/notes/p14-integrated-debug-plan.ja.md)）。測定付きのプロトタイプ M0 は main 以外のものを必要としない。順序の位置は保守者が決める |
 | P15 | イベント処理を減らした同期 RTL の実行：クロック付きメンバーを含む広い融合領域とメンバーをまたぐ NBA の区間、領域外のものが途中で動くことも観測することもないところでのクロック端ごとに 1 回のカーネルの入口、小さな生成本体、活動範囲のまとめての評価。どれも結果は参照アルゴリズムと等しく、イベント経路を戻り先とする。Ibex で Verilator との差を詰めることを目指す | [M0 の測定結果](docs/notes/p15-m0-measurements.ja.md)を公開済み。[M1 と M2](docs/notes/p15-fewer-events-plan.ja.md#implementation) は進行中です。循環する処理の中でも、生成できるものは C++、残りは VM で実行します。外部からの介入がないと確認できたクロック付きのコピーと後続の組合せコピー列を、1 回の生成コード呼び出しで実行できます。 M3 では条件を満たす分岐のない 2 値の処理に整数の一時変数を使います。ほかのシミュレータの公開文書から取り入れる [5 つの高速化の試作](docs/notes/p15-fewer-events-plan.ja.md#speed-trials)を 2026-12-19 に承認しました。まだ始めていません。 |
-| P16 | 複数クロックのアサーションと言語の残り：どのクロッキングイベントでも動く並行プロパティと標本履歴（`$past` のゲート式を含む）、手続きの中のアサーション、`expect` と推論されるクロッキングの関数、どのスコープでも使える `let`、値として使うイベントと `wait_order`、チェッカー、複数クロックのシーケンスとプロパティとグローバルクロッキング、非同期の打ち切りと再帰プロパティ、残りの `randsequence` の形と `shuffle` | 2026-12-14 に承認、進行中（[計画](docs/notes/p16-assertions-language-plan.ja.md)、`84430350` での[調査](docs/notes/p16-survey.ja.md)）。kirimasim-tests の[未対応を減らす](docs/notes/unsupported-reduction-plan.ja.md)ため、[M2](docs/notes/p16-m2-proposal.ja.md) と [M7](docs/notes/p16-m7-proposal.ja.md) を先に実装した。開発版の M1 では、[`$past` のゲート式、イベントリスト、クロッキングブロックの入力式](docs/notes/unsupported-reduction-plan.ja.md#history-clocks)に対応しました。並行プロパティは引き続き単一クロックに限ります。カーネル側のマイルストーンは P15 と交代で進めます |
+| P16 | 複数クロックのアサーションと言語の残り：どのクロッキングイベントでも動く並行プロパティと標本履歴（`$past` のゲート式を含む）、手続きの中のアサーション、`expect` と推論されるクロッキングの関数、どのスコープでも使える `let`、値として使うイベントと `wait_order`、チェッカー、複数クロックのシーケンスとプロパティとグローバルクロッキング、非同期の打ち切りと再帰プロパティ、残りの `randsequence` の形と `shuffle` | 2026-12-14 に承認、進行中（[計画](docs/notes/p16-assertions-language-plan.ja.md)、`84430350` での[調査](docs/notes/p16-survey.ja.md)）。kirimasim-tests の[未対応を減らす](docs/notes/unsupported-reduction-plan.ja.md)ため、[M2](docs/notes/p16-m2-proposal.ja.md) と [M7](docs/notes/p16-m7-proposal.ja.md) を先に実装した。0.7.1 の M1 では、[`$past` のゲート式、イベントリスト、クロッキングブロックの入力式](docs/notes/unsupported-reduction-plan.ja.md#history-clocks)に対応しました。並行プロパティは引き続き単一クロックに限ります。カーネル側のマイルストーンは P15 と交代で進めます |
 | P17 | 配列・構造体の全体と、配列のメソッド：`map`、どの `with` 句でも使える `item.index`、連想配列の検索メソッド、アンパック配列の連結、代入先としての代入パターン、アンパック構造体と動的配列のビットストリームキャスト、配列の全体の比較 | 2026-12-19 に承認（[計画](docs/notes/unsupported-reduction-plan.ja.md)）。配列のメソッドの M1（[結果](docs/notes/p17-m1-proposal.ja.md#結果2026-12-20)）、アンパック配列の連結の M2（[結果](docs/notes/p17-m2-proposal.ja.md#結果2026-12-20)）、代入先としての代入パターンの M3（[結果](docs/notes/p17-m3-proposal.ja.md#結果2026-12-20)）、ビットストリームキャストの M4（[結果](docs/notes/p17-m4-proposal.ja.md#結果2026-12-20)）、どこにある配列・構造体の全体も扱う M5（[結果](docs/notes/p17-m5-proposal.ja.md#結果2026-12-20)）がすべて完了。P16 の M2・M7 の後、P16 の残りの前に進める。kirimasim-tests の 1,083 本が、最初にこれらの形で止まる |
 
 仮想インターフェースの対応範囲は [SIR_SPEC](docs/spec/SIR_SPEC.ja.md) に記載しています。
@@ -147,6 +147,14 @@ C の `context` インポートタスクから、エクスポートした SV タ
 [完了時の測定](docs/measurements/2026-12-19/p7-exit/README.ja.md)では UVM 2020.3.2 で SPI の全 10 条件が時間基準を満たしました。[名前表の試験](tests/context/run_name_table.py)では、固定 25 回路と Ibex の全 1,872 宣言が両モードで見つかりました。測定開始時に `bug` ラベルの未解決 Issue は [#286](https://github.com/kurochan001/kirimasim/issues/286) と [#287](https://github.com/kurochan001/kirimasim/issues/287) の 2 件で、修正はこのリリースの後に入れます。
 
 [他のシミュレータとの UVM 速度比較](docs/measurements/2026-12-19/p7-exit/README.ja.md#外部との速度比較は保留)は保留中です。Verilator 5.054 は SPI のシーケンス参照 2 か所を受け付けませんでした。Xezim 0.11.7 dev ではスコアボードの結果は一致しましたが、4 種類の転送幅すべてでデータが異なりました。
+
+**0.7.1 の変更**（[変更履歴](CHANGELOG.ja.md)）
+
+- `--code-coverage=expression,fsm` で[論理式の項と FSM の状態・遷移](docs/USER_MANUAL.ja.md#code-coverage)を計測できます。ソースの相対パスの基準は `--coverage-root` で指定します。
+- `$past` のゲート式、クロッキングイベントのリスト、整数式をサンプリングするクロッキング入力に対応しました。並行プロパティは引き続き単一クロックに限ります。
+- オブジェクトの数値プロパティにノンブロッキング代入ができます。キューや動的配列が持つ固定長配列の要素を参照渡しできるようになりました。
+- [DPI での時刻照会](docs/REFERENCE_MANUAL.ja.md#dpi-scalar-imports)と [VPI での参照先の比較](docs/REFERENCE_MANUAL.ja.md#vpi-でスコープを走査する)に対応しました。
+- 更新時には `std::randomize` の呼び出しを確認してください。規格外の引数は既定でエラーになります。
 
 **0.7.0 の変更**（[変更履歴](CHANGELOG.ja.md)）
 
@@ -193,7 +201,7 @@ C の `context` インポートタスクから、エクスポートした SV タ
 
 ### まだ動かないもの
 
-- 開発版（`main`）で `obj.count <= n` のようなノンブロッキング代入ができる[クラスのインスタンスプロパティ](docs/P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)は、整数型、`real`、`shortreal` に限ります。
+- 0.7.1 で `obj.count <= n` のようなノンブロッキング代入ができる[クラスのインスタンスプロパティ](docs/P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)は、整数型、`real`、`shortreal` に限ります。
 - [VPI](docs/P1_SUPPORT.ja.md#vpiの最初の実行範囲) では、ネット全体を `force`・`release` できますが、個々のビットには適用できません。
 
 その他の制限は[対応表の「残っている作業と対象範囲」](docs/P1_SUPPORT.ja.md#残っている作業と対象範囲)にあります。
