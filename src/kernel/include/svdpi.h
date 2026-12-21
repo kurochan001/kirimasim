@@ -19,7 +19,7 @@ typedef struct t_vpi_vecval {
 #endif
 typedef s_vpi_vecval svLogicVecVal;
 typedef uint32_t svBitVecVal;
-#define SV_PACKED_DATA_NELEMS(w) (((w) + 31U) / 32U)
+#define SV_PACKED_DATA_NELEMS(w) (1 + (((w) - 1) / 32))
 // H.10.1.2 and Annex I. Keep all shifts unsigned, including at width 32.
 #define SV_MASK(n) ((uint32_t)((UINT64_C(1) << (n)) - 1U))
 #define SV_GET_UNSIGNED_BITS(value, n) ((uint32_t)(value) & SV_MASK(n))
