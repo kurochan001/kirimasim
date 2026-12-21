@@ -1236,6 +1236,17 @@ A context DPI-C import enters its declaring scope and records the SV call site f
 
 C functions supplied with `-sv_lib` can query the running tool name, version and command-line arguments with `vpi_get_vlog_info`. A context import can also use the supported VPI hierarchy, value and callback services. A design containing a context import retains the same static reflection information used by a VPI plugin, including in saved SIR. Each foreign call uses the invoking simulation Context; only a context import installs an SV declaring scope and caller location.
 
+Time queries (H.13, Annex I) share the VPI time record and clock.
+For a reflected module or generate scope, `svGetTimeUnit` and
+`svGetTimePrecision` return its time exponents. With a null scope
+both return the global simulation precision. `svGetTime` returns
+the current 64-bit tick count for `sv_sim_time` and a real scaled
+to the selected unit for `sv_scaled_real_time`. A null scope uses
+the simulation unit. These operations return 0 on success and -1
+without changing the output for a missing destination, invalid
+format, missing Context or scope with no live time information.
+A selected scope does not replace an explicit argument.
+
 The public `svdpi.h` provides the word macros of H.10.1.2 and Annex I.
 The include guard is `INCLUDED_SVDPI`. Both `SV_PACKED_DATA_NELEMS`
 and `SV_CANONICAL_SIZE` round up a bit width to a word count, with

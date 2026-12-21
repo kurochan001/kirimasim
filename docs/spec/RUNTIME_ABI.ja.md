@@ -949,6 +949,15 @@ DPI-C の context import は宣言スコープに入り、呼び出しが続く�
 
 `-sv_lib` で読み込んだ C 関数は、`vpi_get_vlog_info` で実行中のツール名・バージョン・コマンドライン引数を取得できる。context import では対応済みの VPI の階層・値・コールバックの API も使える。context import を含むデザインは、VPI プラグイン用と同じ静的な階層情報を保存済み SIR にも保持する。各外部呼び出しには実行元のシミュレーション Context を渡し、SV の宣言スコープと呼び出し位置は context import に入るときに設定する。
 
+時刻の照会（H.13、附属書 I）は VPI と時刻の構造体と時計を共有する。
+`svGetTimeUnit` と `svGetTimePrecision` は、反映済みのモジュールまたは generate
+スコープの時間単位と時間精度を指数で返す。スコープが null の場合はどちらも
+シミュレーション全体の時間精度を返す。`svGetTime` は `sv_sim_time` なら現在の
+64 ビットのティック数、`sv_scaled_real_time` なら指定した単位での実数時刻を返す。
+スコープが null なら全体の単位を使う。成功時は 0、出力先の欠落、形式の誤り、
+Context の欠落、スコープの有効な時間情報がない場合は出力先を変えずに -1 を返す。
+現在選択中のスコープによって明示した引数は変わらない。
+
 公開ヘッダー `svdpi.h` は H.10.1.2 と附属書 I にある語の操作を提供する。
 インクルードガードは `INCLUDED_SVDPI` とする。`SV_PACKED_DATA_NELEMS` と
 `SV_CANONICAL_SIZE` はビット幅を語数に切り上げ、幅 0 には 0 語を返す。
