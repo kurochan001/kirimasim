@@ -588,7 +588,7 @@ struct ClockingBlock {
 
 /// Event-NBA layouts bind typed instruction values by ordinal, not SSA IDs.
 /// Value 0 is instruction operand 2; operand 1 is the separately typed count.
-/// Callback functions are automatic, zero-argument, nonwaiting functions with
+/// Callback functions are automatic, nonwaiting functions with
 /// no enclosing-frame binding; every invocation gets fresh local storage.
 struct NbaSlotEvent {
     SlotRange part{SlotId{kNone}, 0, 0, 0, 0};
@@ -603,6 +603,8 @@ struct NbaWatchEvent {
     SubroutineId watch = kNone;
     Edge edge = Edge::Any;
     SubroutineId guard = kNone;
+    /// Values of clocking input indices, in watch parameter order (14.15).
+    std::vector<NbaValueId> indices{};
 };
 using NbaEventItem = std::variant<NbaSlotEvent, NbaNamedEvent, NbaWatchEvent>;
 struct NbaSlotTarget {

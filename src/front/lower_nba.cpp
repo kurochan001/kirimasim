@@ -158,15 +158,18 @@ void Lowerer::finishEventNba(EventNbaCapture& capture, const ast::TimingControl&
             items.push_back(item);
     else
         unsupported(sl, "this nonblocking event control");
-    bool named = false;
+    bool needsBinding = false;
+    std::vector<std::vector<const ast::Expression*>> indices;
     for (const auto* item : items) {
         if (item->kind != ast::TimingControlKind::SignalEvent)
             unsupported(sl, "this nonblocking event control");
-        named = named || item->as<ast::SignalEventControl>().expr.type->isEvent();
+        const auto& expr = item->as<ast::SignalEventControl>().expr;
+        indices.push_back(clockvarIndices(expr));
+        needsBinding = needsBinding || expr.type->isEvent() || !indices.back().empty();
     }
     const auto beforeEvents = capture.values.size();
     sir::BlockId skip = sir::kNone, done = sir::kNone;
-    if (named) {
+    if (needsBinding) {
         // Relational comparison returns X for any X/Z operand; br_if takes
         // only known true. This is the existing ordinary repeat-event rule.
         const auto truth = sir::isFourState(count.type) ? sir::u4(1) : sir::u2(1);
@@ -177,8 +180,8 @@ void Lowerer::finishEventNba(EventNbaCapture& capture, const ast::TimingControl&
         terminate(Op::BrIf, {positive.op, Operand::block(bind), Operand::block(skip)}, sl);
         setBlock(bind);
     }
-    for (const auto* item : items) {
-        const auto& subject = item->as<ast::SignalEventControl>();
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        const auto& subject = items[i]->as<ast::SignalEventControl>();
         const auto at = subject.expr.sourceRange.start();
         if (readsAutomatic(subject.expr) ||
             (subject.iffCondition != nullptr && readsAutomatic(*subject.iffCondition)))
@@ -186,13 +189,7 @@ void Lowerer::finishEventNba(EventNbaCapture& capture, const ast::TimingControl&
         sir::SubroutineId guard = sir::kNone;
         if (subject.iffCondition != nullptr)
             guard = waiterOf(sir::SubroutineKind::Guard, *subject.iffCondition, "iff", at, true);
-        sir::Edge edge = sir::Edge::Any;
-        switch (subject.edge) {
-            case ast::EdgeKind::PosEdge: edge = sir::Edge::Pos; break;
-            case ast::EdgeKind::NegEdge: edge = sir::Edge::Neg; break;
-            case ast::EdgeKind::BothEdges: edge = sir::Edge::Both; break;
-            case ast::EdgeKind::None: break;
-        }
+        const auto edge = edgeOf(subject.edge);
         if (subject.expr.type->isEvent()) {
             const auto value = captureNbaValue(
                 capture, {eventOperand(subject.expr, at), {sir::TypeKind::Event, 0}}, at);
@@ -202,14 +199,10 @@ void Lowerer::finishEventNba(EventNbaCapture& capture, const ast::TimingControl&
         } else {
             if (!subject.expr.type->isIntegral())
                 unsupported(at, "event control on an expression of this type");
-            // Its watch runs detached from the body, which cannot hold the
-            // indices it evaluates once (14.15).
-            if (!clockvarIndices(subject.expr).empty())
-                unsupported(at, "event control of a nonblocking assignment on a select of a "
-                                "clocking variable with an index that is not a constant");
-            const auto watch =
-                waiterOf(sir::SubroutineKind::Watch, subject.expr, "event", at, true);
-            capture.layout.events.push_back(sir::NbaWatchEvent{watch, edge, guard});
+            sir::NbaWatchEvent watch{sir::kNone, edge, guard};
+            watch.watch =
+                watchOf(subject.expr, at, indices[i], DetachedWatch{capture, watch.indices});
+            capture.layout.events.push_back(std::move(watch));
         }
     }
     for (const auto& range : sir::nbaWrites(capture.layout))
@@ -222,12 +215,13 @@ void Lowerer::finishEventNba(EventNbaCapture& capture, const ast::TimingControl&
         emitVoid(Op::NbaEvent, std::move(ops), sl);
     };
     publish();
-    if (named) {
+    if (needsBinding) {
         jump(done, sl);
         setBlock(skip);
-        const auto null = constant({sir::TypeKind::Event, 0}, 0);
+        // The skipped registration cannot evaluate the indices or event
+        // expressions. Keep the typed operand positions on both paths.
         for (auto i = beforeEvents; i < capture.values.size(); ++i)
-            capture.values[i] = null.op;
+            capture.values[i] = constant(design_.nbaLayouts[id.index()].values[i], 0).op;
         publish();
         jump(done, sl);
         setBlock(done);

@@ -702,7 +702,14 @@ public:
                               slang::SourceLocation sl);
     /// A watch: the same, returning the value of an event control's
     /// expression (SIR_SPEC.md 7.2).
-    sir::SubroutineId watchOf(const ast::Expression& e, slang::SourceLocation sl);
+    struct EventNbaCapture;
+    struct DetachedWatch {
+        EventNbaCapture& capture;
+        std::vector<sir::NbaValueId>& indices;
+    };
+    sir::SubroutineId watchOf(const ast::Expression& e, slang::SourceLocation sl,
+                              std::span<const ast::Expression* const> indices,
+                              std::optional<DetachedWatch> detached = {});
     sir::Operand signalOperand(const ast::Expression& e, slang::SourceLocation sl);
     /// A guard or a watch (kind) of the body being lowered, computing e.
     sir::SubroutineId waiterOf(sir::SubroutineKind kind, const ast::Expression& e, const char* what,
@@ -2524,8 +2531,8 @@ private:
     /// parts (captureTarget).
     std::map<const ast::Expression*, std::vector<sir::Operand>> capturedKeys_;
     /// The indices that an event control evaluates once, when it executes
-    /// (14.15): the frame variable of the waiting body that holds each, which
-    /// its watch reads in place of the index.
+    /// (14.15): the watch reads a frame variable of the waiting body or,
+    /// for a detached watch, an input in its own frame.
     std::map<const ast::Expression*, std::pair<sir::FrameVarId, sir::Type>> onceIndices_;
     /// The indices in `e` that are not constants, of selects of clocking
     /// inputs and inouts.

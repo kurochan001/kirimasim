@@ -706,6 +706,7 @@ KIRIMASIM_SIR_RECORD(NbaWatchEvent, "nbaWatchEvent")
 KIRIMASIM_SIR_FIELD(NbaWatchEvent, watch, value)
 KIRIMASIM_SIR_FIELD(NbaWatchEvent, edge, value)
 KIRIMASIM_SIR_FIELD(NbaWatchEvent, guard, value)
+KIRIMASIM_SIR_FIELD(NbaWatchEvent, indices, optional)
 
 KIRIMASIM_SIR_RECORD(NbaSlotTarget, "nbaSlotTarget")
 KIRIMASIM_SIR_FIELD(NbaSlotTarget, part, value)

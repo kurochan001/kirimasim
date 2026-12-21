@@ -252,6 +252,12 @@ std::string nbaLayoutText(const NbaLayout& layout) {
     for (std::size_t i = 0; i < layout.values.size(); ++i)
         out += (i == 0 ? "" : ", ") + toString(layout.values[i]);
     out += ") {\n";
+    const auto indices = [&](const std::vector<NbaValueId>& ids) {
+        out += " indices=(";
+        for (std::size_t i = 0; i < ids.size(); ++i)
+            out += (i == 0 ? "" : ", ") + value(ids[i]);
+        out += ')';
+    };
     for (const auto& item : layout.events)
         std::visit(
             [&](const auto& event) {
@@ -260,8 +266,10 @@ std::string nbaLayoutText(const NbaLayout& layout) {
                     out += "  event.slot " + slotRef(event.part);
                 else if constexpr (std::is_same_v<T, NbaNamedEvent>)
                     out += "  event.named " + value(event.value);
-                else
+                else {
                     out += "  event.watch " + call(event.watch);
+                    if (!event.indices.empty()) indices(event.indices);
+                }
                 if constexpr (!std::is_same_v<T, NbaNamedEvent>)
                     out += " edge=" + std::string(edgeName(event.edge));
                 if (event.guard != kNone) out += " iff=" + call(event.guard);
@@ -277,11 +285,9 @@ std::string nbaLayoutText(const NbaLayout& layout) {
                                                       ? "%s" + std::to_string(target.slot.index())
                                                       : value(target.reference));
                     if (!target.dims.empty()) out += " shape=" + dimsText(target.dims).substr(1);
-                    out += " indices=(";
-                    for (std::size_t i = 0; i < target.indices.size(); ++i)
-                        out += (i == 0 ? "" : ", ") + value(target.indices[i]);
-                    out += ") position=" + value(target.position) +
-                           " value=" + value(target.value) + "\n";
+                    indices(target.indices);
+                    out += " position=" + value(target.position) + " value=" + value(target.value) +
+                           "\n";
                     return;
                 }
                 if constexpr (std::is_same_v<T, NbaSlotTarget>)
@@ -295,12 +301,8 @@ std::string nbaLayoutText(const NbaLayout& layout) {
                 else
                     out += "  write.ref.bits " + value(target.reference);
                 if constexpr (std::is_same_v<T, NbaElementTarget> ||
-                              std::is_same_v<T, NbaBitsTarget>) {
-                    out += " indices=(";
-                    for (std::size_t i = 0; i < target.indices.size(); ++i)
-                        out += (i == 0 ? "" : ", ") + value(target.indices[i]);
-                    out += ')';
-                }
+                              std::is_same_v<T, NbaBitsTarget>)
+                    indices(target.indices);
                 if constexpr (std::is_same_v<T, NbaBitsTarget> ||
                               std::is_same_v<T, NbaRefBitsTarget>)
                     out += " position=" + value(target.position);
@@ -309,10 +311,8 @@ std::string nbaLayoutText(const NbaLayout& layout) {
                     out +=
                         " leaf=" + std::to_string(target.leaf) + " type=" + toString(target.target);
                     if (!target.dims.empty()) {
-                        out += " shape=" + dimsText(target.dims).substr(1) + " indices=(";
-                        for (std::size_t i = 0; i < target.indices.size(); ++i)
-                            out += (i == 0 ? "" : ", ") + value(target.indices[i]);
-                        out += ')';
+                        out += " shape=" + dimsText(target.dims).substr(1);
+                        indices(target.indices);
                     }
                 }
                 if constexpr (std::is_same_v<T, NbaRefBitsTarget>)

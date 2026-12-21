@@ -157,6 +157,43 @@ TEST(NbaSir, TextPreservesItemAndLeafOrderBindingsAndDescriptorTypes) {
     EXPECT_LT(text.find("write.slot %s4"), text.find("write.slot %s5"));
     EXPECT_EQ(s::formatVersion(), 1U);
 }
+TEST(NbaSir, WatchIndicesAreExactIntegralInputsInCaptureOrder) {
+    auto d = completeDesign();
+    auto& watch = d.subroutines.front();
+    auto& event = std::get<s::NbaWatchEvent>(d.nbaLayouts[0].events[2]);
+    event.indices = {capture(2), capture(1)};
+    for (const auto index : event.indices) {
+        const auto type = d.nbaLayouts.front().values[index.index()];
+        const auto id = s::FrameVarId{static_cast<std::uint32_t>(watch.frame.size())};
+        const auto name = "index" + std::to_string(id.index());
+        watch.frame.push_back({name, type});
+        watch.params.push_back({name, s::Direction::Input, type, s::kNone, id});
+    }
+    ASSERT_TRUE(valid(d));
+    EXPECT_NE(s::toText(d).find("event.watch @0 indices=($2, $1) edge=edge iff=@1"),
+              std::string::npos);
+    for (unsigned i = 0; i < 8; ++i) {
+        auto copy = d;
+        auto& fn = copy.subroutines.front();
+        auto& ids = std::get<s::NbaWatchEvent>(copy.nbaLayouts.front().events[2]).indices;
+        if (i == 0) ids.pop_back();
+        if (i == 1) ids[1] = capture(99);
+        if (i == 2) std::swap(ids[0], ids[1]);
+        if (i == 3) fn.params[0].dir = s::Direction::Output;
+        if (i == 4) fn.frame[0].dims = {{0, 1}};
+        if (i == 5) fn.params[0].frameVar = s::FrameVarId{99};
+        if (i == 6) {
+            ids[1] = ids[0];
+            fn.params[1] = fn.params[0];
+        }
+        if (i == 7) {
+            ids[1] = capture(0);
+            fn.frame[1].type = fn.params[1].type = {s::TypeKind::Event, 0};
+        }
+        EXPECT_FALSE(s::verifyNbaLayouts(copy).empty()) << i;
+    }
+}
+
 TEST(NbaSir, CountTypesRetainSignednessDomainAndArbitraryWidth) {
     for (auto kind : {s::TypeKind::U2, s::TypeKind::S2, s::TypeKind::U4, s::TypeKind::S4})
         for (auto width : {1U, 32U, 65U, 129U}) {

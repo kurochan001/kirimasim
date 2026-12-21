@@ -1289,6 +1289,7 @@ public:
         Frame* origin;
         sir::SubroutineId body;
         const sir::Instr* site;
+        std::vector<std::vector<W4>> arguments{};
     };
     struct NbaCallbacks {
         std::vector<NbaInvocation> guards, watches;
@@ -1303,9 +1304,9 @@ public:
             try {
                 W4 ret{};
                 std::vector<W4> wide;
-                const auto result =
-                    vm.callWith(*invocation.origin, *invocation.site, invocation.body, {}, steps,
-                                &ret, &wide, FunctionEntry::NbaCallback);
+                const auto result = vm.callWith(*invocation.origin, *invocation.site,
+                                                invocation.body, invocation.arguments, steps, &ret,
+                                                &wide, FunctionEntry::NbaCallback);
                 if (result == Exit::Ret) {
                     const auto type = vm.d_.subroutine(invocation.body).returnType;
                     const auto words = packed(wide.empty() ? &ret : wide.data(), chunksOf(type),
@@ -3705,8 +3706,11 @@ private:
                         bound.stringValue = type.kind == sir::TypeKind::String;
                         bound.edge = kernelEdge(event.edge);
                         bound.eval = &evalNbaWatch;
-                        bound.frame = &callbacks->watches.emplace_back(
+                        auto& invocation = callbacks->watches.emplace_back(
                             NbaInvocation{&origin, event.watch, &in});
+                        for (const auto id : event.indices)
+                            invocation.arguments.push_back(chunks(operand(id)));
+                        bound.frame = &invocation;
                         withGuard(bound);
                         items.emplace_back(std::move(bound));
                     }

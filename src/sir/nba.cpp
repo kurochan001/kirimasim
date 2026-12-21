@@ -4,6 +4,8 @@
 #include "kirimasim/sir/nba.h"
 
 #include <cstdint>
+#include <set>
+#include <span>
 #include <string>
 #include <type_traits>
 #include <variant>
@@ -64,17 +66,34 @@ std::vector<VerifyError> verifyNbaLayouts(const Design& d) {
             }
             return layout.values[value.index()];
         };
-        const auto callback = [&](SubroutineId id, bool guard) {
+        const auto callback = [&](SubroutineId id, bool guard,
+                                  std::span<const NbaValueId> indices) {
             if (id.index() >= d.subroutines.size()) {
                 bad("callback subroutine out of range");
                 return;
             }
             const auto& sub = d.subroutine(id);
             if (sub.kind != SubroutineKind::Function || !sub.automatic || sub.mayWait ||
-                !sub.params.empty() || sub.frameOf.kind != Owner::Kind::None ||
-                sub.activation.inheritCaptures || !sub.activation.extents.empty())
-                bad("callback needs an automatic zero-argument nonwaiting function without "
-                    "an enclosing activation");
+                sub.frameOf.kind != Owner::Kind::None || sub.activation.inheritCaptures ||
+                !sub.activation.extents.empty())
+                bad("callback needs an automatic nonwaiting function without an enclosing "
+                    "activation");
+            if (sub.params.size() != indices.size())
+                bad("callback argument count differs from captured indices");
+            else {
+                std::set<FrameVarId> inputs;
+                for (std::size_t i = 0; i < indices.size(); ++i) {
+                    const auto& param = sub.params[i];
+                    if (param.dir != Direction::Input || !isIntegral(param.type) ||
+                        param.type != type(indices[i]) ||
+                        param.frameVar.index() >= sub.frame.size() || param.slot != kNone ||
+                        !inputs.insert(param.frameVar).second ||
+                        sub.frame[param.frameVar.index()].type != param.type ||
+                        !sub.frame[param.frameVar.index()].dims.empty() ||
+                        sub.frame[param.frameVar.index()].home != FrameHome::Ordinary)
+                        bad("watch index needs a matching integral input");
+                }
+            }
             for (const auto& var : sub.frame)
                 if (var.home == FrameHome::Capture || var.captureSource != kNone)
                     bad("callback cannot borrow enclosing frame rows");
@@ -99,12 +118,12 @@ std::vector<VerifyError> verifyNbaLayouts(const Design& d) {
                         if (type(event.value) != Type{TypeKind::Event, 0})
                             bad("named event needs a captured event value");
                     } else {
-                        callback(event.watch, false);
+                        callback(event.watch, false, event.indices);
                     }
                     if constexpr (!std::is_same_v<T, NbaNamedEvent>)
                         if (static_cast<unsigned>(event.edge) > static_cast<unsigned>(Edge::Both))
                             bad("invalid edge");
-                    if (event.guard != kNone) callback(event.guard, true);
+                    if (event.guard != kNone) callback(event.guard, true, {});
                 },
                 item);
         }

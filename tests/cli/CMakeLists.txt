@@ -217,6 +217,11 @@ add_test(NAME cli/clocking_condition_matrix
             --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/clocking_condition_matrix PROPERTIES LABELS Cli TIMEOUT 300)
 
+add_test(NAME cli/clocking_nba_indices
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_clocking_nba_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/clocking_nba_indices PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/dynamic_containers
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dynamic_container_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)
