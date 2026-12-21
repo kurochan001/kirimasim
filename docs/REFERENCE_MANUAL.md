@@ -439,7 +439,8 @@ terms advances the block by one cycle. Separate changes can advance it
 twice at the same time. All terms use the same samples and pending drives.
 
 An input can use a pure integral expression over static packed values
-in the instance (14.5, 14.13). For example, `input #0 flag = bus[i];`
+(14.5, 14.13). They can include signals in different instances, as in
+`input choice = a.bus[b.index];`. For example, `input #0 flag = bus[i];`
 reads both `bus` and `i` in Observed, after nonblocking updates.
 With `input flag = bus[i];` the default `#1step` takes both values at
 the start of the time slot. You can also use sums and concatenations
