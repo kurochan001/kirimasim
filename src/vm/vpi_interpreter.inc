@@ -5,6 +5,20 @@ static kernel::VpiType foreignType(sir::Type type) {
     return {type.kind == sir::TypeKind::Real ? 64U : type.width, sir::isFourState(type),
             sir::isSigned(type), type.kind == sir::TypeKind::Real};
 }
+// Decode frame references using the same generation-checked locations as
+// refPlace. No read, write, evaluation or retention of the activation.
+static bool sameForeignActivation(const kernel::VpiBinding& a, const kernel::VpiBinding& b) {
+    const auto& vm = *static_cast<const Interpreter*>(a.owner);
+    const W4 left{a.first, a.second}, right{b.first, b.second};
+    if (isScopedRef(left) != isScopedRef(right)) return false;
+    if (!isScopedRef(left))
+        return left.a == right.a && vm.liveOrdinary(left) && vm.liveOrdinary(right);
+    const auto x = vm.references_.resolve(left.a, 0, a.rootWidth);
+    const auto y = vm.references_.resolve(right.a, 0, b.rootWidth);
+    return x && y && x.value.binding.token() == y.value.binding.token() &&
+           x.value.binding.field() == y.value.binding.field() &&
+           x.value.element == y.value.element && x.value.lsb == y.value.lsb;
+}
 static bool readForeignBinding(const kernel::VpiBinding& binding, std::span<W4> out) {
     auto& vm = *static_cast<Interpreter*>(binding.owner);
     return vm.refPlace({binding.first, binding.second}, 0, binding.rootWidth)
@@ -64,8 +78,8 @@ std::vector<kernel::VpiArgument> foreignArguments(const sir::Instr& in, Argument
     for (std::size_t i = 7; i < ops.size(); i += 5) {
         kernel::VpiArgument arg;
         const bool deferred = ops[i].kind == Operand::Kind::Subroutine;
-        const auto type = deferred ? d_.subroutine(ops[i].asSubroutine()).returnType
-                                   : typeOf(ops[i]);
+        const auto type =
+            deferred ? d_.subroutine(ops[i].asSubroutine()).returnType : typeOf(ops[i]);
         arg.value.type = foreignType(type);
         if (deferred) {
             arg.context = &call;
@@ -97,6 +111,7 @@ std::vector<kernel::VpiArgument> foreignArguments(const sir::Instr& in, Argument
                     b.first = r.a;
                     b.second = r.b;
                     if (!isScopedRef(r)) b.generation = detail::OrdinaryReference::generation(r);
+                    b.sameActivation = &sameForeignActivation;
                     b.read = &readForeignBinding;
                     b.write = &writeForeignBinding;
                     b.rootWidth = site < vpiWidths_.size() && (i - 7) / 5 < vpiWidths_[site].size()

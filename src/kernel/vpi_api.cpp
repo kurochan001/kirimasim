@@ -317,6 +317,8 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
             }
             Host::Object constant;
             constant.kind = Kind::Constant;
+            constant.parent = reference;
+            constant.selector = static_cast<std::uint32_t>(relation);
             constant.info.kind = vpiConstant;
             constant.info.type = {32, false, true, false};
             constant.constant =
@@ -326,7 +328,7 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
                     : (info.dimensions.empty() ? info.right : info.dimensions.front().second);
             return h.add(std::move(constant));
         }
-        if (relation == vpiInstance) {
+        if (relation == vpiInstance || relation == vpiModule) {
             if (!h.get(reference)) return vpiHandle{};
             // Use reflected scope links, including generate and escaped identifiers.
             // The finite bound also terminates a malformed host-supplied scope cycle.
@@ -346,7 +348,9 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
         }
         auto* object = h.get(reference);
         if (!object) return vpiHandle{};
-        if (relation == vpiParent && object->parent) return object->parent;
+        // A bound constant retains the reference for identity only.
+        if (relation == vpiParent && object->parent && object->kind != Kind::Constant)
+            return object->parent;
         auto name = h.info(reference).name;
         const auto metadata = h.info(reference);
         if (relation == vpiParent && !metadata.parentName.empty())
@@ -409,6 +413,7 @@ extern "C" vpiHandle vpi_iterate(PLI_INT32 kind, vpiHandle parent) {
                 range.named = false;
                 range.parent = parent;
                 range.info.kind = vpiRange;
+                range.selector = static_cast<std::uint32_t>(iterator.items.size());
                 range.info.left = left;
                 range.info.right = right;
                 range.info.scopeName = info.scopeName;
@@ -555,6 +560,16 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
         return h.add(std::move(object));
     });
 }
+extern "C" vpiHandle vpi_handle_by_multi_index(vpiHandle handle, PLI_INT32 count,
+                                               PLI_INT32* indices) {
+    return checked<vpiHandle>(nullptr, [&](Host& h) {
+        if (!h.get(handle) || count < 1 || !indices) return vpiHandle{};
+        auto current = handle;
+        for (PLI_INT32 i = 0; i < count && current; ++i)
+            current = vpi_handle_by_index(current, indices[i]);
+        return current;
+    });
+}
 extern "C" PLI_INT32 vpi_get(PLI_INT32 property, vpiHandle handle) {
     return checked<PLI_INT32>(0, [&](Host& h) {
         if (!handle && (property == vpiTimeUnit || property == vpiTimePrecision))
@@ -671,19 +686,72 @@ extern "C" void vpi_get_value(vpiHandle handle, p_vpi_value value) {
     });
 }
 namespace {
-// Two delayed writes are on the same object when they name the same
-// declaration, element and bits (VPI_SPEC.md, "Delay modes").
-bool sameObject(const kirimasim::kernel::VpiObjectInfo& a,
-                const kirimasim::kernel::VpiObjectInfo& b) {
-    return a.binding.isSlot == b.binding.isSlot &&
-           (a.binding.isSlot
-                ? a.binding.slot.slot == b.binding.slot.slot
-                : a.binding.owner == b.binding.owner && a.binding.first == b.binding.first &&
-                      a.binding.second == b.binding.second) &&
-           a.binding.slot.elem == b.binding.slot.elem && a.binding.slot.lsb == b.binding.slot.lsb &&
-           a.type == b.type;
+// IEEE 1800-2023 38.3. The location is independent of the path
+// used to reach it, its type spelling and its write permissions.
+using Binding = kirimasim::kernel::VpiBinding;
+bool sameStorage(const Binding& a, const Binding& b) {
+    if (a.isSlot != b.isSlot || a.slot.elem != b.slot.elem || a.slot.lsb != b.slot.lsb ||
+        a.slot.width != b.slot.width)
+        return false;
+    if (a.isSlot) return a.slot.slot == b.slot.slot;
+    if (!a.owner || a.owner != b.owner || a.sameActivation != b.sameActivation) return false;
+    if (a.sameActivation) return a.sameActivation(a, b);
+    return a.first == b.first && a.second == b.second && a.generation == b.generation;
+}
+bool sameObject(const VpiObjectInfo& a, const VpiObjectInfo& b) {
+    return sameStorage(a.binding, b.binding) && a.type == b.type;
+}
+
+struct View {
+    const Binding* binding;
+    std::size_t dimensions;
+};
+View currentView(Host& host, Host::Object& object) {
+    if (object.kind == Kind::Argument) {
+        if (const auto* arg = host.argument(object)) {
+            // A declaration argument (kind inferred from its binding)
+            // can lose its target on an invalid selection.
+            if (!arg->kind && !arg->binding.isSlot && !arg->binding.read) return {nullptr, 0};
+            return {&arg->binding, 0};
+        }
+        return {nullptr, 0};
+    }
+    return {&object.info.binding, object.info.dimensions.size()};
+}
+
+bool sameReference(Host& host, vpiHandle left, vpiHandle right) {
+    for (;;) {
+        auto* a = host.get(left);
+        auto* b = host.get(right);
+        if (!a || !b) return false;
+        if (a->kind == Kind::Constant || b->kind == Kind::Constant || a->info.kind == vpiRange ||
+            b->info.kind == vpiRange) {
+            if (a->kind != b->kind || a->info.kind != b->info.kind || a->selector != b->selector)
+                return false;
+            left = a->parent;
+            right = b->parent;
+            continue;
+        }
+        const auto x = currentView(host, *a);
+        const auto y = currentView(host, *b);
+        if (!x.binding || !y.binding || x.dimensions != y.dimensions) return false;
+        const auto& storage = *x.binding;
+        if (storage.isSlot || storage.read || storage.rootWidth != 0) {
+            if (!sameStorage(storage, *y.binding)) return false;
+            if (!storage.isSlot) return true;
+            const auto& store = host.context.store();
+            return storage.slot.slot.index() < store.size() &&
+                   Host::contains(store.layout(storage.slot.slot), storage.slot,
+                                  storage.slot.width);
+        }
+        return a == b;
+    }
 }
 }  // namespace
+
+extern "C" PLI_INT32 vpi_compare_objects(vpiHandle left, vpiHandle right) {
+    return checked<PLI_INT32>(0, [&](Host& h) { return sameReference(h, left, right) ? 1 : 0; });
+}
 extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_time time,
                                    PLI_INT32 flags) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {

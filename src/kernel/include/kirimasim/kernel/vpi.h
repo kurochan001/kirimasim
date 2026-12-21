@@ -37,6 +37,8 @@ struct VpiBinding {
     bool (*write)(const VpiBinding&, std::span<const W4>) = nullptr;
     bool netWritable = false;      ///< Verified whole physical declaration, never a language ref.
     std::uint64_t generation = 0;  ///< Owner-checked activation generation for transient views.
+    /// Compare live activation locations without evaluating an argument or reading the value.
+    bool (*sameActivation)(const VpiBinding&, const VpiBinding&) = nullptr;
 };
 struct VpiDeclaration {
     std::int64_t left = 0, right = 0;

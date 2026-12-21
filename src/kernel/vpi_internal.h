@@ -59,6 +59,7 @@ struct Vpi::Impl {
         bool named = true;
         vpiHandle parent = nullptr;
         std::uint32_t site = 0, argument = 0;
+        std::uint32_t selector = 0;  ///< Dimension of a range, or relation of a bound constant.
         std::vector<vpiHandle> items;
         std::size_t cursor = 0;
         std::int64_t constant = 0;
@@ -163,6 +164,7 @@ struct Vpi::Impl {
     Object* get(vpiHandle);
     VpiObjectInfo info(vpiHandle);
     const VpiArgument* argument(Object&);
+    static bool contains(const SlotLayout& layout, SlotBits at, std::uint32_t width) noexcept;
     VpiValue read(vpiHandle);
     VpiValue read(const VpiObjectInfo&);
     bool write(const VpiObjectInfo&, const VpiValue&, int flag);

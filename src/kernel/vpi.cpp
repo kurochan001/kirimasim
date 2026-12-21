@@ -123,6 +123,10 @@ VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
     }
     return result;
 }
+bool Vpi::Impl::contains(const SlotLayout& layout, SlotBits at, std::uint32_t width) noexcept {
+    return layout.domain != Domain::Handle && at.elem < layout.elements && at.lsb <= layout.width &&
+           width <= layout.width - at.lsb;
+}
 VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
     if (!info.dimensions.empty()) {
         fail("VPI memory value requires an element handle");
@@ -136,8 +140,7 @@ VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
             return out;
         }
         const auto& layout = context.store().layout(binding.slot.slot);
-        if (layout.domain == Domain::Handle || binding.slot.elem >= layout.elements ||
-            binding.slot.lsb > layout.width || info.type.width > layout.width - binding.slot.lsb) {
+        if (!contains(layout, binding.slot, info.type.width)) {
             fail("VPI selection is outside its object");
             return out;
         }
@@ -248,8 +251,7 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
             return false;
         }
         const auto& layout = context.store().layout(at.slot);
-        if (layout.domain == Domain::Handle || at.elem >= layout.elements ||
-            at.lsb > layout.width || value.type.width > layout.width - at.lsb) {
+        if (!contains(layout, at, value.type.width)) {
             fail("VPI write is outside its object");
             return false;
         }
@@ -486,6 +488,7 @@ void Vpi::detachBindings(void* owner) noexcept {
     const auto detach = [&](VpiBinding& binding) {
         if (binding.owner == owner) {
             binding.owner = nullptr;
+            binding.sameActivation = nullptr;
             binding.read = nullptr;
             binding.write = nullptr;
             binding.writable = false;
