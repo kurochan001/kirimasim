@@ -123,7 +123,11 @@ def check_names(exe, work):
                     assert doc['directives'] == []
                     if reference is None:
                         reference = doc
-                    assert doc == reference
+                    # The run directory is a child of the save directory.
+                    # SIR retains the spelling relative to the original cwd.
+                    # The live source is outside this run's default root.
+                    expected = source.name if origin == 'saved' else ''
+                    assert doc == dict(reference, sources=[expected])
     # A name the run cannot write is an input/output error, as with
     # --coverage, and nothing is recorded.
     case = work / 'names-missing'
