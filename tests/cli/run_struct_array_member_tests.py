@@ -275,6 +275,27 @@ endtask
 
 def row_default_cases():
     """7.2.2, 7.4.5, 7.5.1 and 7.8.7. A missing row and a missing leaf differ."""
+    # The last element starts at bit zero. The adjacent element has
+    # nonzero X/Z bits in the same word, outside the argument's width.
+    for left, right in ((1, 0), (-2, -1)):
+        for width in (3, 65):
+            yield Case(f'member_default_ref_{left}_{width}', module(f"""
+typedef logic [{width - 1}:0] word_t;
+typedef struct {{ word_t v[{left}:{right}] = '{{'z, 3}}; }} rec;
+rec q[$], d[];
+int absent, last;
+task automatic check(const ref word_t y);
+  if (y !== {width}'h3) $fatal(1, "low element");
+  #1;
+  if (y !== {width}'h3) $fatal(1, "retained default");
+endtask
+""", f"""
+  absent = 4;
+  last = {right};
+  check(q[absent].v[last]);
+  check(d[absent].v[last]);
+  if (q.size() || d.size()) $fatal(1, "unexpected insertion");
+"""))
     record = """
 typedef logic [64:0] word_t;
 typedef struct {
