@@ -617,6 +617,11 @@ MUTANTS = [
     ('VPI: detached handles cannot retain a VM accessor', 'src/kernel/vpi.cpp', 'if (binding.owner == owner) {', 'if (false && binding.owner == owner) {'),
     ('VPI: nullable references stay inside foreign bindings', 'src/sir/verify.cpp', 'if (nullable && (!foreign || i < 8 || (i - 8) % 5 != 0))', 'if (false && nullable && (!foreign || i < 8 || (i - 8) % 5 != 0))'),
 
+    ('record patterns: reverse fixed elements', 'src/vm/vm.cpp', '(layout.count - index - 1) * type.width', 'index * type.width'),
+    ('record patterns: discard element sign', 'src/sir/pattern.cpp', 'column.fixedRow->leaf == type', 'column.fixedRow->leaf.width == type.width'),
+    ('record patterns: discard element count', 'src/sir/pattern.cpp', 'count == column.value.width / type.width', 'count != 0'),
+    ('record patterns: require scalar members', 'src/front/lower_pattern.cpp', '!leaf.dims.empty() || !packedRow(*leaf.type, sl)', '!leaf.dims.empty() || packedRow(*leaf.type, sl).has_value()'),
+    ('record patterns: check only first column', 'src/sir/pattern.cpp', '!leaf.matches(d.types[member.detail.index()])', '(next == 1 && !leaf.matches(d.types[member.detail.index()]))'),
     ('source pattern: runtime named mode stays named', 'src/front/lower_system.cpp', 'formatPatternArgument(argument, false, value->sourceRange.start())', 'formatPatternArgument(argument, true, value->sourceRange.start())'),
     ('source pattern: packed fields retain their source offsets', 'src/front/lower_pattern.cpp', 'isUnion ? 0 : static_cast<std::uint32_t>(field.bitOffset)', 'std::uint32_t{0}'),
     ('source pattern: scalar arguments are evaluated only once', 'src/front/lower_pattern.cpp', 'argument.values.push_back(value);', 'argument.values.push_back(lowerExpr(expression));'),

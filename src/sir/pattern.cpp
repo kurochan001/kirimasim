@@ -30,10 +30,20 @@ bool nameOk(const std::string& s, bool escaped) {
             return false;
     return true;
 }
-// The value types of a record's single-value leaves in leaf order (SIR_SPEC.md
-// 4.2), or none when a leaf is not a single value or a container.
-std::vector<Type> recordLeaves(const Design& d, PatternId id) {
-    std::vector<Type> leaves;
+// One column per leaf of a record in a container (SIR_SPEC 4.2, 5.9).
+// A fixed row consumes one cell. The type table checks its bounds,
+// state and total width separately.
+struct RecordLeaf {
+    Type type;
+    std::uint64_t count = 0;
+    bool matches(const TypeEntry& column) const {
+        if (count == 0) return !column.fixedRow && column.value == type;
+        return column.fixedRow && column.fixedRow->leaf == type && type.width != 0 &&
+               count == column.value.width / type.width && column.value.width % type.width == 0;
+    }
+};
+std::vector<RecordLeaf> recordLeaves(const Design& d, PatternId id) {
+    std::vector<RecordLeaf> leaves;
     std::vector<PatternId> stack{id};
     // A bound on the steps, so that a cyclic layout, reported apart, ends.
     for (std::size_t steps = 0; !stack.empty(); ++steps) {
@@ -47,8 +57,15 @@ std::vector<Type> recordLeaves(const Design& d, PatternId id) {
                 stack.push_back(i->layout);
             continue;
         }
+        if (p.kind == Kind::Array) {
+            if (!p.count || p.element.index() >= d.patterns.size()) return {};
+            const auto& element = d.patterns[p.element.index()];
+            if (!oneValue(element.kind) || !isIntegral(element.value)) return {};
+            leaves.push_back({element.value, p.count});
+            continue;
+        }
         if (!oneValue(p.kind) || p.kind == Kind::Container) return {};
-        leaves.push_back(p.value);
+        leaves.push_back({p.value});
     }
     return leaves;
 }
@@ -121,7 +138,7 @@ PatternValidation validatePatterns(const Design& d) {
                     // A container of records: one member container per leaf,
                     // the first described by the layout's value (SIR_SPEC.md 5.9).
                     const auto leaves = recordLeaves(d, p.element);
-                    if (leaves.empty() || leaves.front() != t.value)
+                    if (leaves.empty() || !leaves.front().matches(t))
                         bad(i, "container of records needs single-value leaves");
                 } else if (p.element.index() < d.patterns.size() &&
                            (!oneValue(d.patterns[p.element.index()].kind) ||
@@ -260,7 +277,7 @@ bool patternArguments(const Design& d, PatternId root, const std::vector<Pattern
                 const auto& member = actual[next++];
                 if (member.kind != p.value.kind || member.width != 0 ||
                     member.detail.index() >= d.types.size() ||
-                    d.types[member.detail.index()].value != leaf)
+                    !leaf.matches(d.types[member.detail.index()]))
                     return false;
             }
         } else if (oneValue(p.kind)) {

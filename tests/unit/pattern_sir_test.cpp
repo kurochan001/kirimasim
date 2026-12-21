@@ -218,6 +218,61 @@ TEST(PatternSir, NestedContainersEmptyAndPackedElementViews) {
     expectOutput(p, "'{'{'{low:7, high:0}, '{low:9, high:0}}, '{}}\n'{'{'{7, 0}, '{9, 0}}, '{}}\n");
 }
 
+TEST(PatternSir, RecordColumnsCheckRowShapeAndKeepOneOperandPerMember) {
+    Program p;
+    const auto part = p.leaf(s4(4));
+    PatternLayout pair;
+    pair.kind = Kind::Array;
+    pair.element = part;
+    pair.count = 2;
+    const auto layout = p.layout(pair);
+    PatternLayout record;
+    record.kind = Kind::Record;
+    record.members = {{"a", layout}, {"b", layout}};
+    TypeEntry q;
+    q.kind = TypeEntryKind::Queue;
+    q.name = "pairs";
+    q.value = u4(8);
+    q.fixedRow = FixedRow{2, 1, s4(4)};
+    p.d.types.push_back(q);
+    q.name = "other";
+    q.fixedRow = FixedRow{-1, 0, s4(4)};
+    p.d.types.push_back(q);
+    const auto first = queueType(TypeId{0});
+    const auto second = queueType(TypeId{1});
+    PatternLayout container;
+    container.kind = Kind::Container;
+    container.value = first;
+    container.element = p.layout(record);
+    const auto root = p.layout(container);
+    const auto a = p.emit(Op::ContainerPack, first, {p.constant(q.value, {0xf3}, {0})});
+    const auto b = p.emit(Op::ContainerPack, second, {p.constant(q.value, {0x28}, {0})});
+    p.print(p.format(root, {a, b}));
+    p.end();
+    const auto checked = validatePatterns(p.d);
+    ASSERT_TRUE(checked.errors.empty());
+    EXPECT_EQ(checked.shapes[root.index()].leaves, 2U);
+    expectOutput(p, "'{'{a:'{-1, 3}, b:'{2, -8}}}\n");
+    // Keep the same cell width. Reject mismatches in any column, even
+    // when the first (also named in the layout) is correct.
+    for (auto& column : p.d.types) {
+        const auto saved = column.fixedRow;
+        for (const auto row :
+             {FixedRow{0, 1, u4(4)}, FixedRow{0, 3, s4(2)}, FixedRow{1, 0, s2(4)}}) {
+            column.fixedRow = row;
+            EXPECT_FALSE(verify(p.d).empty());
+        }
+        column.fixedRow.reset();
+        EXPECT_FALSE(verify(p.d).empty());
+        column.fixedRow = saved;
+    }
+    for (const std::uint64_t count :
+         std::array<std::uint64_t, 4>{0, 1, 3, std::numeric_limits<std::uint64_t>::max()}) {
+        p.d.patterns[layout.index()].count = count;
+        EXPECT_FALSE(verify(p.d).empty());
+    }
+}
+
 TEST(PatternSir, DeepLayoutAndExecutionAreIterative) {
     Program p;
     auto layout = p.leaf(u2(1));

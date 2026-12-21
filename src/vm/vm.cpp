@@ -11316,6 +11316,7 @@ private:
         struct Member {
             kernel::HeapTypeId heapType = kernel::kNone;
             kernel::ContainerToken token;
+            sir::Type cell;
         };
         struct Row {
             const std::pmr::vector<Member>* members;
@@ -11413,7 +11414,8 @@ private:
                             if (d_.patterns[layout.element.index()].kind == Kind::Record) {
                                 // The other member containers follow the first.
                                 auto& members = sources.emplace_back();
-                                members.push_back({at.heapType, at.token});
+                                members.push_back({at.heapType, at.token,
+                                                   d_.typeEntry(layout.value.detail).value});
                                 // The record's leaves; verified layouts have no cycles.
                                 std::size_t leaves = 0;
                                 std::pmr::vector<sir::PatternId> pending(memory);
@@ -11434,7 +11436,8 @@ private:
                                     const kernel::ContainerToken token{chunks(operand).front().a};
                                     const auto type = valueHeapType(typeOf(operand), token);
                                     if (!heapStatus(f, in, type.status)) return false;
-                                    members.push_back({type.value, token});
+                                    members.push_back({type.value, token,
+                                                       d_.typeEntry(typeOf(operand).detail).value});
                                 }
                                 at.members = &members;
                             }
@@ -11506,8 +11509,8 @@ private:
                     row = at.row;  // A record inside the record: the same row.
                 } else if (at.row != nullptr) {
                     // A leaf: the element of its member container at the row.
-                    const auto type = d_.patterns[childLayout.index()].value;
                     const auto& member = (*at.row->members)[at.row->leaf++];
+                    const auto type = member.cell;
                     child.raw.resize(chunksOf(type));
                     if (!heapStatus(
                             f, in,
@@ -11520,11 +11523,21 @@ private:
                         {&child, childLayout, 0, false, kernel::kNone, {}, nullptr, row});
                     continue;
                 }
-                if (projection.packed) {
+                // A fixed array inside a record column arrives as a single
+                // cell. Its leftmost element occupies the high bits. An
+                // ordinary array instead reads individual operands.
+                const bool fixedRow = layout.kind == Kind::Array && !node.raw.empty();
+                if (projection.packed || fixedRow) {
                     const auto type = d_.patterns[childLayout.index()].value;
                     child.raw.resize(chunksOf(type));
-                    kernel::wide::bits(child.raw.data(), type.width, node.raw.data(),
-                                       layout.value.width, layout.members[index].lsb);
+                    const auto width = fixedRow
+                                           ? static_cast<std::uint32_t>(layout.count * type.width)
+                                           : layout.value.width;
+                    const auto lsb =
+                        fixedRow
+                            ? static_cast<std::uint32_t>((layout.count - index - 1) * type.width)
+                            : layout.members[index].lsb;
+                    kernel::wide::bits(child.raw.data(), type.width, node.raw.data(), width, lsb);
                     if (!sir::isFourState(type))
                         kernel::wide::to2(child.raw.data(), child.raw.data(), type.width);
                 } else if (layout.kind == Kind::Container) {

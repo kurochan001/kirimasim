@@ -523,6 +523,11 @@ add_test(NAME cli/struct_array_members
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/struct_array_members PROPERTIES LABELS Cli)
 
+add_test(NAME cli/record_patterns
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_record_pattern_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/record_patterns PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/event_nba_ref_array
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_event_nba_ref_array_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)
