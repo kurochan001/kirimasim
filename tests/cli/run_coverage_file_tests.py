@@ -104,7 +104,10 @@ def check(exe, work):
             _, doc = simulate('mode', design, tier, seed, ['+extras=2'], 'primary=15.000\n')
             if i == 0 and tier == 'vm':
                 reference = doc
-            assert doc == reference
+            # K1 keeps the design and rows stable across a rename.
+            # Replaying SIR keeps the name at the time of the save.
+            assert reference['sources'] == [source.name]
+            assert doc == dict(reference, sources=[moved.name if i == 2 else source.name])
     assert len(reference['instances']) == 3
     ids = [r['id'] for r in reference['instances']]
     assert len({tuple(key[:4]) for key in ids}) == 2 and sorted(key[4] for key in ids) == [0, 0, 1]
