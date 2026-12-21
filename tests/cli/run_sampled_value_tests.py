@@ -74,6 +74,21 @@ module top;
     $display("ok");
   end
 endmodule""", None
+    # 16.9.3. A false gate leaves both histories at their defaults.
+    yield "history_gate", """
+module top;
+  int d=6;
+  bit clk, gate;
+  initial begin
+    d=9; #1 clk=1; #1 clk=0;
+    if ($past(d, 1, gate, @(posedge clk)) != 6 ||
+        $stable(d,@(posedge clk iff gate))) $fatal(1, "closed");
+    gate=1; #1 clk=1; #1 clk=0;
+    if ($past(d, 1, gate, @(posedge clk)) != 9 ||
+        !$stable(d,@(posedge clk iff gate))) $fatal(1, "open");
+    $display("ok");
+  end
+endmodule""", None
     yield "two_clocks", """
 module top;
   bit a,b;
@@ -110,8 +125,6 @@ module top; iface link(); initial begin #1; p::a=32; link.d=13; fork link.check_
         ("$display($sampled(d[idx]));", "runtime selection"),
         ("$display($sampled(d++));", "effectful sampled operand"),
         ("$display($sampled(next()));", "sampled operand of this form"),
-        ("$display($stable(d,@(posedge clk iff gate)));", "unguarded posedge or negedge"),
-        ("$display($past(d, 1, gate, @(posedge clk)));", "$past with a gating expression"),
         ("$display($past(d, 1025, , @(posedge clk)));", "$past of this number of clock ticks"),
     ]:
         yield "unsupported", ("module top; int d,idx; bit clk,gate; "
