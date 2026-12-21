@@ -109,7 +109,12 @@ def check(exe, lib, work):
     legacy.write_text('module top; import "DPI" function void legacy_bits(input bit [36:0] b); '
                       'endmodule\n')
     run("parse", legacy)
-    run("--dump-sir=1", legacy, code=2, error="unsupported")
+    # H.14.1 and H.14.2. An unused packed import requires no library.
+    original = run("--dump-sir=1", legacy)
+    saved = work / "legacy.sir"
+    saved.write_text(original)
+    assert run("--dump-sir=1", "--load-sir=" + str(saved)) == original
+    assert run(legacy) == ""
     legacy.write_text('module top; import "DPI" function int shared(int a); '
                       'if (0) begin : unused import "DPI-C" shared = function int newer(int a); '
                       'end endmodule\n')
