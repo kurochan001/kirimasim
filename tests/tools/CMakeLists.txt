@@ -979,6 +979,13 @@ add_test(NAME tools/fst_dependency
     COMMAND kirimasim_fst_dependency ${CMAKE_CURRENT_BINARY_DIR}/fst-dependency)
 set_tests_properties(tools/fst_dependency PROPERTIES LABELS Tools)
 
+add_executable(kirimasim_expression_coverage_check check_expression_coverage.cpp)
+target_link_libraries(kirimasim_expression_coverage_check PRIVATE kirimasim_valsem)
+add_test(NAME tools/gen_expression_coverage_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_expression_coverage_matrix.py
+        --check $<TARGET_FILE:kirimasim_expression_coverage_check>)
+set_tests_properties(tools/gen_expression_coverage_matrix PROPERTIES LABELS Tools TIMEOUT 120)
+
 add_test(NAME tools/gen_source_passive_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_source_passive_matrix.py --check)
 set_tests_properties(tools/gen_source_passive_matrix PROPERTIES LABELS Tools)
