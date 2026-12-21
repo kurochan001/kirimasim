@@ -449,8 +449,19 @@ void Lowerer::discardValue(const ast::Expression& e, slang::SourceLocation sl) {
     }
 }
 
+// Constant and run-time selects share a storage home. In particular,
+// keep the captured handle and reference of an interface member (25.9).
+void Lowerer::Place::preparePackedSelect() {
+    if (kind == Kind::Frame || kind == Kind::Ref) {
+        // Bits of an automatic variable or of what a ref argument refers to.
+        home = kind == Kind::Ref ? Home::Ref : Home::Frame;
+        kind = Kind::Slot;
+    }
+}
+
 Lowerer::Place Lowerer::narrowRuntime(Place base, const Val& pos, std::uint32_t width,
                                       slang::SourceLocation sl) {
+    base.preparePackedSelect();
     if (base.kind == Place::Kind::Slot || base.kind == Place::Kind::Element) {
         // A select of what is whole here, a property of an object or a static
         // one through a handle, as of a whole variable.
@@ -503,11 +514,7 @@ Lowerer::Place Lowerer::narrow(Place base, std::int64_t lsb, std::uint32_t width
                                slang::SourceLocation sl) {
     // Bits lsb .. lsb + width - 1 of an integral place. A select outside
     // the place would reach other bits of its slot, so it is reported.
-    if (base.kind == Place::Kind::Frame || base.kind == Place::Kind::Ref) {
-        // Bits of an automatic variable or of what a ref argument refers to.
-        base.home = base.kind == Place::Kind::Ref ? Place::Home::Ref : Place::Home::Frame;
-        base.kind = Place::Kind::Slot;
-    }
+    base.preparePackedSelect();
     if (base.kind != Place::Kind::Slot && base.kind != Place::Kind::Element &&
         base.kind != Place::Kind::Bits)
         unsupported(sl, "assignment to a part of this target");

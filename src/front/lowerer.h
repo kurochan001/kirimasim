@@ -848,6 +848,7 @@ public:
             StringChar,  ///< A character of a string (base[0]).
             Concat,      ///< A concatenation of the places in base (11.4.12).
         };
+        void preparePackedSelect();
         Kind kind = Kind::Slot;
         /// Where the variable of an Element or Bits place lives: in slot
         /// `slot`, in frame variable `frame`, or where ref argument `frame`
