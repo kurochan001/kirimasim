@@ -994,6 +994,10 @@ public:
             if ((d_.slots[i].flags & sir::kForceTarget) != 0)
                 sched_.markHeld(kernelSlot(sir::SlotId{i}), d_.slots[i].kind != sir::SlotKind::Var,
                                 false, sir::isStrengthNet(d_, sir::SlotId{i}));
+        const auto clockingEventId = [&](sir::SlotId slot) {
+            return kernel::EventId{
+                static_cast<std::uint32_t>(*store_.element(kernelSlot(slot), 0) - 1)};
+        };
         for (const auto& input : d_.sampledInputs) {
             const auto& src = input.source;
             std::optional<kernel::SampleHistory> history;
@@ -1004,8 +1008,12 @@ public:
                     history->earlier.push_back(kernelSlot(slot));
                 const auto bind = [&](const auto& term, auto& target) {
                     const auto& r = term.range;
-                    target.clock = {{kernelSlot(r.slot), r.firstElem, r.numElems, r.lsb, r.width},
-                                    static_cast<kernel::Edge>(term.edge)};
+                    if (d_.slot(r.slot).type.kind == sir::TypeKind::Event)
+                        target.clock = clockingEventId(r.slot);
+                    else
+                        target.clock = kernel::WaitItem{
+                            {kernelSlot(r.slot), r.firstElem, r.numElems, r.lsb, r.width},
+                            static_cast<kernel::Edge>(term.edge)};
                     for (const auto guard : term.guards)
                         target.conditions.push_back(guard.index());
                 };
@@ -1108,8 +1116,7 @@ public:
                 const auto& t = out.target;
                 outputs.push_back({{kernelSlot(t.slot), t.firstElem, t.lsb, t.width}, out.skew});
             }
-            const auto event = kernel::EventId{
-                static_cast<std::uint32_t>(*store_.element(kernelSlot(block.event), 0) - 1)};
+            const auto event = clockingEventId(block.event);
             if (sched_.addClockingBlock(triggers, event, inputs, outputs) !=
                 kernel::ClockingError::None)
                 return {sched_.ending() ? sched_.reason() : kernel::EndReason::Internal,

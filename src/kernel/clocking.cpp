@@ -180,10 +180,13 @@ ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
                     return !history->evaluator.read || id >= history->evaluator.count;
                 }))
                 return true;
-            const auto& clock = term.clock;
-            const auto& part = clock.part;
-            if (writes(part.slot) || clock.guard || clock.guardFrame ||
-                static_cast<unsigned>(clock.edge) > static_cast<unsigned>(Edge::Both) ||
+            if (const auto* event = std::get_if<EventId>(&term.clock))
+                return event->index() >= events_.size() || events_[event->index()].managed;
+            const auto* clock = std::get_if<WaitItem>(&term.clock);
+            if (!clock) return true;
+            const auto& part = clock->part;
+            if (writes(part.slot) || clock->guard || clock->guardFrame ||
+                static_cast<unsigned>(clock->edge) > static_cast<unsigned>(Edge::Both) ||
                 part.slot.index() >= store_.size())
                 return true;
             const auto& l = store_.layout(part.slot);
@@ -204,9 +207,7 @@ ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
     }
     for (const auto& row : sampled_) {
         if (writes(row.source.slot) || collides(row.current) ||
-            (row.history && (row.history->anyTrigger([&](const auto& term) {
-                 return writes(term.clock.part.slot);
-             }) || collides(row.history->previous) ||
+            (row.history && (row.history->anySlot(writes) || collides(row.history->previous) ||
                              std::ranges::any_of(row.history->earlier, collides))))
             return ClockingError::Invalid;
     }
@@ -219,22 +220,28 @@ ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
     }
     try {
         std::pmr::vector<std::uint64_t> scratch(initial.size(), 0, ctx_.heap().memoryResource());
-        // Reserve before publishing the row. Terms on the same slot
-        // share a subscription, even when their ranges or guards differ.
-        if (history)
-            history->eachClockSlot([&](SlotId id) {
-                const auto slot = id.index();
-                if (samplesByClock_.size() <= slot) samplesByClock_.resize(std::size_t{slot} + 1);
-                auto& watchers = samplesByClock_[slot];
-                watchers.reserve(watchers.size() + 1);
+        // Reserve all subscriptions before publishing the row. Repeated
+        // terms on one source share a subscription.
+        const auto subscribe = [&](const auto& operation) {
+            if (!history) return;
+            history->eachSource([&](const auto& binding) {
+                if (const auto* item = std::get_if<WaitItem>(&binding))
+                    operation(samplesByClock_, item->part.slot.index());
+                else if (const auto* event = std::get_if<EventId>(&binding))
+                    operation(samplesByEvent_, event->index());
             });
+        };
+        subscribe([](auto& table, std::uint32_t id) {
+            if (table.size() <= id) table.resize(std::size_t{id} + 1);
+            auto& watchers = table[id];
+            watchers.reserve(watchers.size() + 1);
+        });
         const auto index = sampled_.size();
         sampled_.push_back({source, current, history, std::move(scratch)});
-        if (history)
-            history->eachClockSlot([&](SlotId id) {
-                auto& watchers = samplesByClock_[id.index()];
-                if (watchers.empty() || watchers.back() != index) watchers.push_back(index);
-            });
+        subscribe([&](auto& table, std::uint32_t id) {
+            auto& watchers = table[id];
+            if (watchers.empty() || watchers.back() != index) watchers.push_back(index);
+        });
         std::ranges::copy(initial, store_.element(current, 0));
         if (history) {
             std::ranges::copy(initial, store_.element(history->previous, 0));

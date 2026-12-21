@@ -328,6 +328,23 @@ TEST(SampledValues, AllocationFailureLeavesSampleStorageAtItsOriginalValue) {
         EXPECT_EQ(memory.live, 0U);
     }
 }
+TEST(SampledValues, HistoryRegistrationChecksEveryEventId) {
+    k::Context c({stdout, stderr});
+    const auto slot = [&] { return c.store().add(k::Domain::Two, 1, 1, k::Init::Zero); };
+    const auto src = slot(), current = slot(), previous = slot();
+    const std::array<std::uint64_t, 1> initial{1};
+    auto& sched = c.scheduler();
+    k::SampleHistory history;
+    history.clock = sched.addEvent();
+    history.previous = previous;
+    history.alternatives.emplace_back(k::EventId{1000});
+    EXPECT_EQ(sched.addSampledInput({src}, current, initial, history), k::ClockingError::Invalid);
+    EXPECT_EQ(*c.store().element(previous, 0), 0U);
+    history.alternatives.front().clock = sched.addEvent();
+    EXPECT_EQ(sched.addSampledInput({src}, current, initial, history), k::ClockingError::None);
+    EXPECT_EQ(*c.store().element(previous, 0), 1U);
+}
+
 TEST(SampledValues, FailedListRegistrationLeavesStorageUntouched) {
     bool registered = false;
     for (int budget = 0; !registered && budget < 16; ++budget) {
@@ -558,6 +575,31 @@ TEST(ClockingSir, AllTermsKeepTheirRangesAndCheckPrivateStorage) {
             bad.clockingBlocks.front().alternatives[i] = invalid;
             EXPECT_FALSE(s::verify(bad).empty());
         }
+    }
+}
+
+TEST(SampledValuesSir, OnlyWholePublishedEventsCanClockAHistory) {
+    auto good = clockingDesign();
+    const auto event = good.clockingBlocks.front().event;
+    good.names = {{"top.d", s::SlotId{1}}};
+    good.slots.push_back({"current", s::s4(32)});
+    good.slots.push_back({"previous", s::s4(32)});
+    good.slots.push_back({"top.other", {s::TypeKind::Event, 0}});
+    good.constants = {{s::s4(32), {0}, {0}}};
+    s::SampleClock clock{{event}, s::Edge::Any, s::SlotId{5}};
+    clock.alternatives.push_back({{s::SlotId{0}}, s::Edge::Pos});
+    good.sampledInputs.push_back(
+        {s::InstanceId{0}, 0, {s::SlotId{1}}, s::ConstId{0}, s::SlotId{4}, clock});
+    ASSERT_TRUE(s::verify(good).empty());
+    for (const auto& invalid :
+         {s::SampleEvent{{s::SlotId{6}}, s::Edge::Any}, s::SampleEvent{{event}, s::Edge::Both},
+          s::SampleEvent{{event, 0, 0, 0, 1}, s::Edge::Any},
+          s::SampleEvent{{event, 0, 1, 0, 0}, s::Edge::Any}}) {
+        auto bad = good;
+        auto& binding = bad.sampledInputs.front().clock;
+        if (!binding) FAIL() << "missing history";
+        binding->alternatives.front() = invalid;
+        EXPECT_FALSE(s::verify(bad).empty());
     }
 }
 

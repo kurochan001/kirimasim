@@ -70,12 +70,20 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
     if (!timing) unsupported(sl, "sample history without a clock");
     const auto bind = [&](const ast::TimingControl& control, auto& target) {
         const auto* event = control.as_if<ast::SignalEventControl>();
-        if (!event || !event->expr.type->isIntegral())
-            unsupported(sl, "sample history without a static packed clock");
-        const auto range = eventSlot(event->expr);
-        if (!range || !design_.slot(range->slot).dims.empty() || clockvars_.contains(range->slot))
-            unsupported(sl, "sample history without a static packed clock");
-        target.range = sir::physicalRange(design_, *range);
+        if (!event) unsupported(sl, "this sample history clock");
+        if (const auto block = clockingEvent(event->expr)) {
+            // 14.10: the named event fires at publication, when a gate
+            // may have a different value from the one at the signal edge.
+            if (event->edge != ast::EdgeKind::None)
+                unsupported(sl, "edge qualifier on a clocking block event");
+            target.range = {*block};
+        } else {
+            const auto range = eventSlot(event->expr);
+            if (!event->expr.type->isIntegral() || !range ||
+                !design_.slot(range->slot).dims.empty() || clockvars_.contains(range->slot))
+                unsupported(sl, "sample history without a static packed clock");
+            target.range = sir::physicalRange(design_, *range);
+        }
         target.edge = edgeOf(event->edge);
         if (const auto* iff = event->iffCondition) target.guards.push_back(guard(*iff));
     };

@@ -634,6 +634,11 @@ private:
                             }
                     }
                     const auto& c = term.range;
+                    if (events.contains(c.slot)) {
+                        if (term.edge != Edge::Any || c != SlotRange{c.slot})
+                            bad("history needs a whole unqualified clocking block event");
+                        return;
+                    }
                     if (!validSlotRange(d_, c) || !isIntegral(d_.slot(c.slot).type) ||
                         !d_.slot(c.slot).dims.empty() || c.firstElem != 0 || c.numElems > 1 ||
                         static_cast<unsigned>(term.edge) > static_cast<unsigned>(Edge::Both))

@@ -347,7 +347,101 @@ endmodule
             assert run(exe, work, tier, '--cache-dir=cache', design) == b'3 2 2\n'
 
 
+# (clock qualifies, gate at the signal edge, gate in Observed, extra edge)
+PUBLICATIONS = [(1, '1', '0', 0), (1, '0', '1', 1), (0, '1', '1', 1),
+                (1, 'x', '1', 0), (1, '1', 'z', 1), (1, '0', 'x', 0),
+                (0, '1', '1', 0), (1, '1', '1', 1), (1, '1', '0', 0)]
+
+
+def published_lane(lane, op):
+    # Change the signal and schedule a new gate in the NBA region. At
+    # publication the new gate is live and d still has its Preponed sample.
+    lines = [f'module observer{lane};', '  bit clk, armed, extra;',
+             '  int d, seen, n;', '  logic gate;',
+             '  clocking cb @(posedge clk iff armed);',
+             '    input #0 saved = gate;', '  endclocking',
+             '  always @(cb) begin',
+             '    if (cb.saved !== gate) $fatal(1, "input publication");',
+             '    seen = $past(d, 1, gate); n++;',
+             '  end',
+             '  task automatic check(input int step);',
+             f'    $display("{lane} %0d %0d %0d %0d %0d %0d %0d %0d %0d",',
+             '      step, seen, n, $past(d,1,,@(cb)), $past(d,1,gate,@(cb)),',
+             '      $past(d,1,,@(cb iff gate)), $past(d,1,gate,@(posedge clk iff armed)),',
+             '      $past(d,2,,@(posedge extra or cb)), $past(d,1,gate,@(cb, posedge extra)));',
+             '  endtask', '  initial begin']
+    for i, (arm, early, late, extra) in enumerate(PUBLICATIONS, 1):
+        value = lane * 100 + i
+        lines.extend([f'    d={value}; #1 d={value + 50};',
+                      f"    armed={arm}; gate=1'b{early};",
+                      f"    clk{op}1; extra{op}{extra}; gate<=1'b{late};",
+                      f'    #1 clk=0; extra=0; check({i});'])
+    return '\n'.join(lines + ['  end', 'endmodule', ''])
+
+
+def publication_samples(lane):
+    at_edge = at_block = both = inferred = last = count = 0
+    union = [0, 0]
+    for i, (arm, early, late, extra) in enumerate(PUBLICATIONS, 1):
+        value = lane * 100 + i
+        if arm:
+            inferred = at_block
+            count += 1
+            last = value
+            if late == '1':
+                at_block = value
+            if early == '1':
+                at_edge = value
+        if arm or extra:
+            union.append(value)
+        if (arm and late == '1') or (extra and early == '1'):
+            both = value
+        yield (f'{lane} {i} {inferred} {count} {last} {at_block} {at_block} '
+               f'{at_edge} {union[-2]} {both}').encode()
+
+
+def check_publication(exe, work):
+    source, model = work / 'block.sv', work / 'block.sir'
+    source.write_text(published_lane(0, '=') + published_lane(1, '<=') +
+                      'module top; observer0 a(); observer1 b(); endmodule\n')
+    model.write_bytes(run(exe, work, '--dump-sir=1', source.name))
+    want = sorted(row for i in (0, 1) for row in publication_samples(i))
+    for design in (source.name, '--load-sir=block.sir'):
+        if design.startswith('--load'):
+            source.unlink()
+        for state in (2, 4):
+            for tier in ('--tier=vm', '--tier=native', '--tier-check'):
+                got = run(exe, work, f'--state={state}', '--cache-dir=cache', tier, design)
+                assert sorted(got.splitlines()) == want, (state, tier, design, got, want)
+
+    # The two instances use the same block name. A list must subscribe
+    # to both publications, retaining the identity of each.
+    source.write_text("""interface sig;
+  bit clk;
+  clocking frame @(posedge clk); endclocking
+endinterface
+module top;
+  sig a(); sig b();
+  int d;
+  initial begin
+    d=71;
+    #1 a.clk=1; d=85;
+    #1 b.clk=1;
+    #1 $display("%0d %0d %0d", $past(d,1,,@(a.frame)), $past(d,1,,@(b.frame)),
+                $past(d,2,,@(a.frame or b.frame)));
+  end
+endmodule
+""")
+    model.write_bytes(run(exe, work, '--dump-sir=1', source.name))
+    for design in (source.name, '--load-sir=block.sir'):
+        for state in (2, 4):
+            for tier in ('--tier=vm', '--tier=native', '--tier-check'):
+                assert run(exe, work, f'--state={state}', '--cache-dir=cache', tier,
+                           design) == b'71 85 71\n'
+
+
 def check(exe, work):
+    check_publication(exe, work)
     inferred_clocks(exe, work)
     check_lists(exe, work)
     (work / 'top.sv').write_text(circuit())

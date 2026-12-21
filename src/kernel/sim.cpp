@@ -251,7 +251,7 @@ Scheduler::Scheduler(Context& ctx, Store& store, Counters& counters)
       modulePathTransitionLimits_(ctx.heap().memoryResource()),
       netDelayOrigins_(ctx.heap().memoryResource()), netDelays_(ctx.heap().memoryResource()),
       clocking_(ctx.heap().memoryResource()), sampled_(ctx.heap().memoryResource()),
-      samplesByClock_(ctx.heap().memoryResource()),
+      samplesByClock_(ctx.heap().memoryResource()), samplesByEvent_(ctx.heap().memoryResource()),
       pendingEventValues_(ctx.heap().memoryResource()), capturedNbas_(ctx.heap().memoryResource()),
       nbaEvents_(ctx.heap().memoryResource()), nbaEventSlots_(ctx.heap().memoryResource()),
       nbaEventNames_(ctx.heap().memoryResource()), nbaNotices_(ctx.heap().memoryResource()),
@@ -3446,6 +3446,22 @@ bool Scheduler::clockConditionMatches(const ModulePathEvaluator& evaluator, std:
     return trueBit(value);
 }
 
+// Signal terms qualify at their write. Named terms qualify at their
+// trigger in Observed. Both mark the same sample at most once (16.9.3).
+template <class Match>
+void Scheduler::markHistories(std::span<const std::size_t> rows, Match matches) {
+    for (auto index : rows) {
+        auto& row = sampled_[index];
+        if (row.history && row.history->anyTrigger([&](const SampleTrigger& term) {
+                return matches(term.clock) &&
+                       std::ranges::all_of(term.conditions, [&](const auto id) {
+                           return clockConditionMatches(row.history->evaluator, id);
+                       });
+            }))
+            row.ticked = true;
+    }
+}
+
 bool Scheduler::slotEventMatches(const WaitItem& item, SlotId s, const SlotLayout& layout,
                                  std::uint32_t elem, std::uint32_t lsb, std::uint32_t width,
                                  const std::uint64_t* old, const std::uint64_t* now) {
@@ -3534,16 +3550,10 @@ void Scheduler::notify(SlotId s, std::uint32_t elem, std::uint32_t lsb, std::uin
     // are dropped here or on the next write of their slot.
     try {
         if (clockingSealed_ && s.index() < samplesByClock_.size())
-            for (auto index : samplesByClock_[s.index()]) {
-                auto& row = sampled_[index];
-                if (row.history && row.history->anyTrigger([&](const auto& term) {
-                        return slotEventMatches(term.clock, s, l, elem, lsb, width, old, now) &&
-                               std::ranges::all_of(term.conditions, [&](const auto id) {
-                                   return clockConditionMatches(row.history->evaluator, id);
-                               });
-                    }))
-                    row.ticked = true;
-            }
+            markHistories(samplesByClock_[s.index()], [&](const auto& binding) {
+                const auto* item = std::get_if<WaitItem>(&binding);
+                return item && slotEventMatches(*item, s, l, elem, lsb, width, old, now);
+            });
         for (std::uint32_t i = 0; i < clocking_.size(); ++i) {
             const auto& block = clocking_[i];
             // 9.4.2.1: one event for this change even if several terms
@@ -4185,6 +4195,11 @@ void Scheduler::trigger(EventId e) {
     NamedEvent& ev = events_[e.index()];
     ev.triggeredAt = time_;
     ev.wasTriggered = true;
+    if (clockingSealed_ && e.index() < samplesByEvent_.size())
+        markHistories(samplesByEvent_[e.index()], [&](const auto& binding) {
+            const auto* event = std::get_if<EventId>(&binding);
+            return event && *event == e;
+        });
     if (ctx_.dump().glitches()) ctx_.dump().triggered(e.index(), time_);  // --wave-glitches
     notifyNbaNamed(e);
     if (ending_) {

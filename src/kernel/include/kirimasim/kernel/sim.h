@@ -339,17 +339,23 @@ struct ClockingTrigger {
     std::optional<ClockingCondition> condition = {};
 };
 struct SampleTrigger {
-    WaitItem clock;
+    SampleTrigger() = default;
+    SampleTrigger(WaitItem item, std::vector<std::uint32_t> guards = {})
+        : clock(item), conditions(std::move(guards)) {}
+    explicit SampleTrigger(EventId event) : clock(event) {}
+
+    /// A static signal change or publication of a clocking block (14.10).
+    std::variant<WaitItem, EventId> clock;
+    /// Static conditions read when the event occurs, with no waiting activation.
     std::vector<std::uint32_t> conditions = {};
 };
-struct SampleHistory {
-    WaitItem clock;
+struct SampleHistory : SampleTrigger {
+    SampleHistory() = default;
+    SampleHistory(WaitItem item, SlotId prev) : SampleTrigger(item), previous(prev) {}
     SlotId previous;
     /// The samples of the clock events before `previous`, newest first; each
     /// qualifying edge shifts them by one (`$past(e, n)`, 16.9.3).
     std::vector<SlotId> earlier = {};
-    /// Static conditions read at the edge, with no waiting activation.
-    std::vector<std::uint32_t> conditions = {};
     ModulePathEvaluator evaluator = {};
     std::vector<SampleTrigger> alternatives = {};
 
@@ -359,13 +365,19 @@ struct SampleHistory {
             if (test(term)) return true;
         return false;
     }
-    template <class Action> void eachClockSlot(Action apply) const {
-        apply(clock.part.slot);
+    template <class Action> void eachSource(Action apply) const {
+        apply(clock);
         for (const auto& term : alternatives)
-            apply(term.clock.part.slot);
+            apply(term.clock);
+    }
+    template <class Predicate> bool anySlot(Predicate test) const {
+        return anyTrigger([&](const SampleTrigger& term) {
+            const auto* item = std::get_if<WaitItem>(&term.clock);
+            return item && test(item->part.slot);
+        });
     }
     bool watches(SlotId id) const {
-        return anyTrigger([&](const auto& term) { return term.clock.part.slot == id; });
+        return anySlot([&](SlotId slot) { return slot == id; });
     }
     bool holds(SlotId id) const {
         return id == previous || std::ranges::find(earlier, id) != earlier.end();
@@ -1784,7 +1796,8 @@ private:
         bool ticked = false;
     };
     std::pmr::vector<SampleState> sampled_;
-    std::pmr::vector<std::pmr::vector<std::size_t>> samplesByClock_;
+    std::pmr::vector<std::pmr::vector<std::size_t>> samplesByClock_, samplesByEvent_;
+    template <class Match> void markHistories(std::span<const std::size_t> rows, Match matches);
     std::uint64_t sampledTime_ = 0;
     void sampleInputs();
     bool clockingSealed_ = false;
