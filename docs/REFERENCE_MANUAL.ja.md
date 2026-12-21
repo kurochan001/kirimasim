@@ -335,6 +335,8 @@ packed 値を `svdpi.h` の関数で読み書きするときは、宣言の向�
 
 非推奨の `"DPI"` で import した関数の packed 引数には `svBitPackedArrRef` または `svLogicPackedArrRef` を使います。呼び出し中に `svGetLogicVec32` や `svPutPartSelectLogic` など SV 3.1a の関数で読み書きできます。値全体の格納には `SV_CANONICAL_SIZE(width)` 語を用意します。同じ C 名には同じバージョン文字列を使ってください。タスクの import と各種 export には `"DPI-C"` を使います。
 
+仮引数にも全次元の範囲を指定すると、C には連続した配列の先頭アドレスを渡します。たとえば `input int a[3:-1]` は C の `const int *a` に対応し、C の `a[0]` は SV の仮引数 `a[-1]` に、`a[4]` は `a[3]` に対応します。各次元で小さい添字から順に並び、最後の次元が最も速く変化します。実引数と仮引数の間は宣言順にコピーし、戻るときに output と inout を書き戻します。仮引数の中で範囲指定と範囲省略を混ぜることはできません。
+
 固定長の unpacked 配列は、たとえば `input int data[]` のような DPI-C の open array 仮引数に渡せます。C 側では `svOpenArrayHandle` を受け取り、`svLeft(data, 1)` と `svRight(data, 1)` で元の添字範囲を取得します。`svGetArrElemPtr1(data, i)` は 1 次元配列の要素を SV の添字で参照します。ハンドルの有効期間は呼び出し中です。
 
 `context` を付けると、C 関数は `svGetScope()` で import の宣言スコープ、`svGetCallerInfo` で SV の呼び出し位置を取得できます。設計入力の後に `--run-args` を置くと、それ以降の引数は先頭の `-` や `+` も含めて実行中のプログラムに渡ります。

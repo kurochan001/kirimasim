@@ -131,7 +131,7 @@ The implemented virtual-interface subset is documented in [SIR_SPEC](docs/spec/S
 The forms that P5 leaves for later are listed in its [exit record](docs/notes/p5-exit.md#left-for-later). Integrated debugging in VS Code (P14) is proposed. The plans for code coverage (P12), Surfer integration (P13) and reducing event work in synchronous RTL (P15) are approved. VHDL and analog/mixed-signal
 simulation are outside the current language targets.
 
-DPI-C function imports accept scalar values, packed arguments and fixed-size arrays on both tiers. On macOS and Linux, 20 open-array designs (ranks 1 to 4, five element kinds) each run on both tiers, from source and from saved SIR. For new checks, use UVM 2020.3.2. Set `--uvm-dpi` for command-line access, regular expressions and HDL reads, writes, force and release. [Reference manual](docs/REFERENCE_MANUAL.md#dpi-scalar-imports)
+DPI-C function imports accept scalar values, packed arguments and fixed-size arrays on both tiers. DPI-C imports pass fixed-size unpacked formals by a pointer to the first element and open formals by `svOpenArrayHandle`. On macOS and Linux, 20 open-array designs (ranks 1 to 4, five element kinds) each run on both tiers, from source and from saved SIR. For new checks, use UVM 2020.3.2. Set `--uvm-dpi` for command-line access, regular expressions and HDL reads, writes, force and release. [Reference manual](docs/REFERENCE_MANUAL.md#dpi-scalar-imports)
 
 DPI-C tasks that return without suspending can pass packed data and open arrays and copy their outputs back to SV. With cocotb 2.1.0, all 60 runs per system agreed with Icarus 13.0 on clock, reset, memory, parameters and force/release values and times. [Verification record](docs/notes/p5-uvm-bringup.md#foreign-integration)
 

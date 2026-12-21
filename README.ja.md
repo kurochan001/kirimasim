@@ -128,7 +128,7 @@ P5 が後回しにした形は、[P5 の終了記録](docs/notes/p5-exit.ja.md#�
 VS Code での統合デバッグ表示（P14）は提案中です。デザインのコードカバレッジ（P12）、波形ビューア Surfer との連携（P13）、同期 RTL のイベント処理の削減（P15）は計画が承認済みです。
 VHDL とアナログ・混合信号の実行は現在の言語対象外です。
 
-DPI-C 関数の import は、両方の実行方式でスカラー、packed 引数、固定長配列を渡せます。macOS と Linux で、open array の 20 の設計（次元 1〜4 × 要素の種類 5 つ）を、両方の実行方式で、ソースからと保存した SIR からそれぞれ動かして確かめました。新しい検証には UVM 2020.3.2 を使います。`--uvm-dpi` でコマンドライン取得、正規表現、HDL 信号の読み書きと force・release を有効にできます。[リファレンスマニュアル](docs/REFERENCE_MANUAL.ja.md#dpi-scalar-imports)
+DPI-C 関数の import は、両方の実行方式でスカラー、packed 引数、固定長配列を渡せます。DPI-C の import では、固定長の unpacked 配列を仮引数に指定すると C に先頭要素のポインターを渡し、open array なら `svOpenArrayHandle` を渡します。macOS と Linux で、open array の 20 の設計（次元 1〜4 × 要素の種類 5 つ）を、両方の実行方式で、ソースからと保存した SIR からそれぞれ動かして確かめました。新しい検証には UVM 2020.3.2 を使います。`--uvm-dpi` でコマンドライン取得、正規表現、HDL 信号の読み書きと force・release を有効にできます。[リファレンスマニュアル](docs/REFERENCE_MANUAL.ja.md#dpi-scalar-imports)
 
 中断を伴わない DPI-C タスクは、packed データと open array を渡し、出力を SV に書き戻せます。cocotb 2.1.0 ではクロック、リセット、メモリ、パラメータ、force・release を検証しました。macOS と Linux でそれぞれ60回実行し、Icarus 13.0 と同じ値・時刻を観測しました。[検証記録](docs/notes/p5-uvm-bringup.ja.md#foreign-integration)
 

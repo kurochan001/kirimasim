@@ -356,6 +356,8 @@ Use the packed accessors in `svdpi.h` with **bit offsets from the least signific
 
 For a function imported as `"DPI"` (deprecated), use `svBitPackedArrRef` or `svLogicPackedArrRef` for a packed argument. Access it during the call with the SV 3.1a routines such as `svGetLogicVec32` and `svPutPartSelectLogic`. Allocate `SV_CANONICAL_SIZE(width)` words for a whole value. Use one version string per C name. For task imports and exports use `"DPI-C"`.
 
+When all unpacked ranges are specified on the formal, C receives a pointer to contiguous elements. For `input int a[3:-1]`, declare `const int *a` in C. C element `a[0]` corresponds to SV formal element `a[-1]`, and `a[4]` corresponds to `a[3]`. Each dimension runs from its lowest index upward, with the last dimension varying fastest. The SV copy between actual and formal follows declaration order. Output and inout copy back on return. Mixing sized and unsized unpacked dimensions on one formal is unsupported.
+
 A fixed-size unpacked array can bind to a DPI-C open array formal such as `input int data[]`. The C function receives an `svOpenArrayHandle`. Use `svLeft(data, 1)` and `svRight(data, 1)` to discover the original index range, and `svGetArrElemPtr1(data, i)` to address a one-dimensional element by its SV index. The handle is valid for the duration of the call.
 
 A `context` function can use `svGetScope()` for its SV declaration scope and `svGetCallerInfo` for its SV call site. Place `--run-args` after the design inputs to pass application arguments, including leading `-` and `+`, to the running program.
