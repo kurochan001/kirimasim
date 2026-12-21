@@ -188,7 +188,8 @@ Val Lowerer::lowerElementSelect(const ast::Expression& e) {
     }
     if (isRow(es.value())) {
         const auto row = rowValue(es.value(), sl);
-        const auto leaf = typeOf(*e.type, sl);
+        const auto inner = packedRow(*e.type, sl);
+        const auto leaf = inner ? inner->value : typeOf(*e.type, sl);
         const auto pos = bitPosition(es.selector(), vt.getFixedRange(), leaf.width);
         const auto bits = integral(sir::isFourState(leaf), false, leaf.width);
         return coerce(emit(Op::IdxPartsel, bits, {row.op, pos.op}, sl), leaf, sl);

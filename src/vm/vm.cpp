@@ -5433,16 +5433,25 @@ private:
             return true;
         }
         const auto count = sir::elementCount(fv);
-        if (*element >= count || isRowElementRef(r))
-            return heapStatus(f, in, {kernel::HeapError::InvalidType});
+        if (*element >= count) return heapStatus(f, in, {kernel::HeapError::InvalidType});
         // Object fields hold consecutive words. A container instead packs
         // its entire row into the value part of a single cell (5.8).
         const bool property = isPropertyRef(r);
         if (!property && (!sir::isIntegral(fv.target) || fv.target.width == 0 ||
                           count > UINT32_MAX / fv.target.width))
             return heapStatus(f, in, {kernel::HeapError::InvalidType});
-        const auto off = property ? refWord(r) + std::size_t{*element} * chunksOf(fv.target)
-                                  : refWord(r) * 64 + (count - 1 - *element) * fv.target.width;
+        // A selected subarray already points to its first (highest)
+        // leaf. A whole cell still points to the first storage word.
+        std::size_t off = refWord(r);
+        if (property) {
+            off += std::size_t{*element} * chunksOf(fv.target);
+        } else if (isRowElementRef(r) || (invalidQueueRef(r) && off != 0)) {
+            const auto delta = std::size_t{*element} * fv.target.width;
+            if (delta > off) return heapStatus(f, in, {kernel::HeapError::InvalidType});
+            off -= delta;
+        } else {
+            off = refWord(r) * 64 + (count - 1 - *element) * fv.target.width;
+        }
         if (off >= refWordLimit) return heapStatus(f, in, {kernel::HeapError::ResourceLimit});
         r.b &= ~((refWordLimit - 1) << refWordShift);
         if (property)

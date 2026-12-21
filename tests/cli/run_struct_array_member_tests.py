@@ -500,6 +500,76 @@ if (seen != 1 || {extra} || {final}[{left}] !== 8 ||
                 yield Case(f'whole_{label}_{left}_{width}', module(decl, body))
 
 
+def matrix_member_cases():
+    """Use both directions at every level, including a selected, forwarded row."""
+    for width in (5, 32, 65, 129):
+        for rev in range(4):
+            i, j = ((-1, 0) if rev & 1 else (0, -1))
+            left, right = ((2, 4) if rev & 2 else (4, 2))
+            # The top bit crosses a word boundary at widths 65 and 129.
+            start = (1 << (width - 1)) | 5
+            decl = f"""
+typedef logic [{width-1}:0] item_t;
+typedef item_t row_t [{left}:{right}];
+typedef row_t matrix_t [{i}:{j}];
+typedef struct {{
+  int id=9;
+  matrix_t nums='{{'{{12,11,10}},'{{4,{width}'h{start:x},6}}}};
+}} rec_t;
+rec_t source, guard, q[$], h[int], d[];
+int index={j}, col=3, evals=0;
+function automatic int pos(); evals++; return index; endfunction
+task automatic change(ref item_t v); v[1:0] = 3; endtask
+task automatic step(ref row_t a);
+  #2;
+  if (a[col] !== {width}'h{start:x}) $fatal(1,"read at call");
+  change(a[col]);
+  a[{right}] += 2;
+endtask
+task automatic relay(ref matrix_t m);
+  step(m[pos()]);
+endtask
+"""
+            for label, init, actual, concurrent, after, guard in [
+                    ('queue', 'q.push_back(source);', 'step(q[$].nums[pos()]);',
+                     'q.push_front(guard);', 'q[1]', f'q[0].nums[{j}][3] !== 2'),
+                    ('assoc', '', 'step(h[-7].nums[pos()]);', '', 'h[-7]',
+                     'h.num() != 1 || !h.exists(-7)'),
+                    ('dynamic', 'd=new[1]; d[0]=source;', 'relay(d[0].nums);',
+                     '', 'd[0]', 'd.size() != 1')]:
+                body = f"""
+guard.nums[{j}][3]=2;
+{init}
+fork
+  {actual}
+  begin #1; index={i}; {concurrent} end
+join
+if ({guard} || evals!=1 || {after}.id!=9 || {after}.nums[{i}][3] !== 11 ||
+    {after}.nums[{j}][3] !== {width}'h{start+2:x} || {after}.nums[{j}][{right}] !== 8)
+  $fatal(1,"alias across wait");
+{after}.nums[index][col]++;
+{after}.nums[{j}]='{{13,14,15}};
+if ({after}.nums[{i}][3] !== 12 || {after}.nums[{j}][{left}] !== 13 ||
+    {after}.nums[{j}][{right}] !== 15) $fatal(1,"update");
+index = {j}; col = {right+1 if right>left else right-1};
+{after}.nums[index][col]=0;
+if ({after}.nums[{i}][{left}] !== 12 || {after}.nums[{j}][{right}] !== 15)
+  $fatal(1,"outside inner bounds");
+"""
+                yield Case(f'matrix_{label}_{rev}_{width}', module(decl, body))
+    yield Case('matrix_assoc_default_update', module("""
+typedef struct {int tag=3; int a[2][2][2]='{'{'{1,2},'{3,4}},'{'{5,6},'{7,8}}};} block_t;
+block_t map[string], snapshot, saved[string];
+""", """
+map["word"].a[1][0][1]++;
+snapshot=map["word"];
+saved=map;
+map["word"].a[1][1][0] += 9;
+if (snapshot.tag!=3 || snapshot.a[1][0][1]!=7 || map["word"].a[1][1][0]!=16 ||
+    saved["word"].a[1][1][0]!=7 || map["word"].a[0][1][0]!=3) $fatal(1,"copy");
+"""))
+
+
 def cases():
     result = []
     for nested in (False, True):
@@ -681,6 +751,7 @@ endtask
     result.extend(container_cases())
     result.extend(element_reference_cases())
     result.extend(whole_row_reference_cases())
+    result.extend(matrix_member_cases())
     result.extend(row_default_cases())
     result.extend(queue_index_cases())
     return result

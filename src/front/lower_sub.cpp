@@ -476,25 +476,34 @@ void Lowerer::lowerReturn(const ast::Expression* e, slang::SourceLocation sl) {
 }
 
 Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLocation sl) {
-    if (isRow(actual)) return containerReference(actual, isConst, sl);
     if (const auto* element = actual.as_if<ast::ElementSelectExpression>()) {
         if (isDynamicContainer(*element->value().type) ||
             element->value().type->isAssociativeArray())
             return containerReference(actual, isConst, sl);
         if (isRow(element->value())) {
-            // Bind the actual cell first. Its row has the declared bounds
-            // of the unpacked array, even when it is a member (5.8, 8).
-            const auto row = packedRow(*element->value().type, sl);
+            // Bind the cell once. Each prefix selects a subarray in
+            // declaration order, just as for ordinary frame storage.
+            const auto* base = &element->value();
+            std::vector<const ast::Expression*> indices{&element->selector()};
+            while (isRowElement(*base)) {
+                const auto& select = base->as<ast::ElementSelectExpression>();
+                indices.push_back(&select.selector());
+                base = &select.value();
+            }
+            const auto row = packedRow(*base->type, sl);
             if (!row) unsupported(sl, "reference to an element of this fixed-size array");
-            const auto cell = containerReference(element->value(), isConst, sl);
+            const auto cell = containerReference(*base, isConst, sl);
             const auto local = newFrameVar(cell.type);
             frameVar(local).target = row->row.leaf;
-            frameVar(local).dims = {{row->row.left, row->row.right}};
+            arrayElement(*base->type, frameVar(local).dims);
             emitVoid(Op::Fstore, {Operand::frame(local), cell.op}, sl);
-            const auto index = lowerExpr(element->selector());
-            return refTo(Storage{.frame = true, .var = local, .elem = {index.op}}, isConst, sl);
+            Storage bound{.frame = true, .var = local};
+            for (auto it = indices.rbegin(); it != indices.rend(); ++it)
+                bound.elem.push_back(lowerExpr(**it).op);
+            return refTo(bound, isConst, sl);
         }
     }
+    if (isRow(actual)) return containerReference(actual, isConst, sl);
     // Calls and mailbox outputs name the same cells, including the ones
     // the caller keeps while the callee waits (SIR_SPEC.md 5.8).
     if (isDynamicContainer(*actual.type) || actual.type->isAssociativeArray() ||

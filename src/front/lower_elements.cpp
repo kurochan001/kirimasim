@@ -167,12 +167,26 @@ void Lowerer::checkSourceSize(std::vector<Val>& containers, std::int64_t length,
 std::optional<Lowerer::PackedRow> Lowerer::packedRow(const ast::Type& element,
                                                      slang::SourceLocation sl) {
     if (!isFixedArray(element)) return std::nullopt;
-    const auto& array = element.getCanonicalType().as<ast::FixedSizeUnpackedArrayType>();
-    if (!array.elementType.isIntegral()) return std::nullopt;
-    const auto leaf = typeOf(array.elementType, sl);
-    const auto width = std::uint64_t{array.range.width()} * leaf.width;
-    if (width == 0 || width > UINT32_MAX) return std::nullopt;
-    return PackedRow{.row = {array.range.left, array.range.right, leaf},
+    std::vector<sir::ArrayDim> dims;
+    const auto& scalar = arrayElement(element, dims);
+    if (!scalar.isIntegral()) return std::nullopt;
+    const auto leaf = typeOf(scalar, sl);
+    std::uint64_t width = leaf.width;
+    for (const auto& d : dims) {
+        const auto size = std::max(d.left, d.right) - std::min(d.left, d.right) + 1;
+        if (width == 0 || width > UINT32_MAX / static_cast<std::uint64_t>(size))
+            return std::nullopt;
+        width *= static_cast<std::uint64_t>(size);
+    }
+    // Each member column contains a single value in declaration order.
+    // A multidimensional member uses a linear descriptor for its leaves.
+    // The AST supplies each original range at a select or reference.
+    const auto count = width / leaf.width;
+    if (dims.size() > 1 && count > INT32_MAX) return std::nullopt;
+    const auto range = element.getFixedRange();
+    const auto left = dims.size() == 1 ? range.left : 0;
+    const auto right = dims.size() == 1 ? range.right : static_cast<std::int32_t>(count - 1);
+    return PackedRow{.row = {left, right, leaf},
                      .value = {sir::isFourState(leaf)
                                    ? sir::u4(static_cast<std::uint32_t>(width))
                                    : sir::u2(static_cast<std::uint32_t>(width))}};
@@ -234,8 +248,7 @@ bool Lowerer::isRow(const ast::Expression& e) {
         while (isUnpackedMember(*base))
             base = &base->as<ast::MemberAccessExpression>().value();
         const auto* selected = base->as_if<ast::ElementSelectExpression>();
-        return selected && structContainer(*selected->value().type) &&
-               e.type->getArrayElementType()->isIntegral();
+        return selected && structContainer(*selected->value().type);
     }
     if (e.kind == ast::ExpressionKind::Call && e.as<ast::CallExpression>().isSystemCall()) {
         const auto name = e.as<ast::CallExpression>().getSubroutineName();
@@ -244,6 +257,7 @@ bool Lowerer::isRow(const ast::Expression& e) {
     }
     if (e.kind != ast::ExpressionKind::ElementSelect) return false;
     const auto& from = *e.as<ast::ElementSelectExpression>().value().type;
+    if (isFixedArray(from)) return isRow(e.as<ast::ElementSelectExpression>().value());
     return (isQueueOrDynamic(from) || from.isAssociativeArray()) &&
            e.type->getArrayElementType()->isIntegral();
 }
@@ -276,8 +290,10 @@ void Lowerer::rowPlaces(const ast::Expression& e, std::vector<Place>& out,
 void Lowerer::rowPlaces(const Place& whole, const ast::Type& array, std::vector<Place>& out,
                         slang::SourceLocation sl) {
     // The elements are parts of the packed value, from its left end.
-    const auto width = array.getArrayElementType()->getBitWidth();
-    const auto type = typeOf(*array.getArrayElementType(), sl);
+    const auto row = packedRow(array, sl);
+    if (!row) unsupported(sl, "an unpacked array as a target");
+    const auto type = row->row.leaf;
+    const auto width = type.width;
     for (auto lsb = whole.type.width; lsb != 0;) {
         lsb -= width;
         Place part = narrow(whole, lsb, width, sl);

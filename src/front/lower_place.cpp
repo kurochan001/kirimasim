@@ -149,11 +149,12 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
             }
             if (element && isRowElement(lhs)) {
                 p = placeOf(base, sl);
-                p.kind = Place::Kind::Bits;
-                p.type = typeOf(*lhs.type, sl);
-                p.width = p.type.width;
-                p.pos = bitPosition(lhs.as<ast::ElementSelectExpression>().selector(),
-                                    base.type->getFixedRange(), p.width);
+                const auto inner = packedRow(*lhs.type, sl);
+                const auto type = inner ? inner->value : typeOf(*lhs.type, sl);
+                const auto pos = bitPosition(lhs.as<ast::ElementSelectExpression>().selector(),
+                                             base.type->getFixedRange(), type.width);
+                p = narrowRuntime(std::move(p), pos, type.width, sl);
+                p.type = type;
                 return p;
             }
             if (element && base.type->isUnpackedArray()) {

@@ -185,7 +185,9 @@ Type Lowerer::containerType(const ast::Type& type, slang::SourceLocation sl) {
     std::optional<sir::FixedRow> fixed;
     Type value;
     if (element.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
-        const auto packed = packedRow(element, sl);
+        // A bare container row retains its own single range (5.8).
+        const auto packed =
+            element.getArrayElementType()->isIntegral() ? packedRow(element, sl) : std::nullopt;
         if (!packed) unsupported(sl, "fixed dynamic-array row with this size or element type");
         fixed = packed->row;
         value = packed->value;
@@ -332,16 +334,23 @@ sir::ConstId Lowerer::memberElementDefault(const Leaf& leaf, Type member,
     std::optional<slang::ConstantValue> packed;
     if (const auto row = packedRow(*leaf.type, sl)) {
         const auto width = row->row.leaf.width;
-        if (!leaf.value->isUnpacked() || member.width > slang::SVInt::MAX_BITS ||
-            leaf.value->size() != member.width / width)
+        if (member.width > slang::SVInt::MAX_BITS)
             unsupported(sl, "a fixed array member default of this size or type");
         std::vector<slang::SVInt> elements;
-        elements.reserve(leaf.value->size());
-        for (const auto& element : leaf.value->elements()) {
-            if (!element.isInteger() || element.integer().getBitWidth() != width)
+        elements.reserve(member.width / width);
+        const auto append = [&](auto&& self, const slang::ConstantValue& item) -> void {
+            if (item.isUnpacked()) {
+                for (const auto& child : item.elements())
+                    self(self, child);
+                return;
+            }
+            if (!item.isInteger() || item.integer().getBitWidth() != width)
                 unsupported(sl, "a fixed array member default of this element type");
-            elements.push_back(element.integer());
-        }
+            elements.push_back(item.integer());
+        };
+        append(append, *leaf.value);
+        if (elements.size() != member.width / width)
+            unsupported(sl, "a fixed array member default of this size or type");
         packed.emplace(slang::SVInt::concat(elements));
     }
     const slang::ConstantValue& value = packed ? *packed : *leaf.value;
