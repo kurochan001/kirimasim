@@ -241,7 +241,7 @@ record SourceLoc loc file line column
 record SlotRange range slot firstElem numElems lsb width
 record ClockingInput clockingInput source target ?skew
 record ClockingOutput clockingOutput target skew loc
-record SampleClock sampleClock range edge previous ?earlier
+record SampleClock sampleClock range edge previous ?earlier ?guards
 record SampledInput sampledInput instance sourceDeclaration source initial current clock
 record ClockingBlock clockingBlock clock edge event instance inputs ?outputs loc
 record AssertionSite assertionSite type directive scope
