@@ -133,7 +133,95 @@ def run(exe, work, *flags, expect=0):
     return p.stdout
 
 
+def inferred_lane(i, procedure, edge, position, guarded):
+    """A unique edge among two resets, including ticks when no call runs."""
+    clock = 'bus[65]' if i % 3 else 'tick'
+    idle = int(edge == 'negedge')
+    events = ['negedge clear_n', 'posedge reset']
+    events.insert(position, f'{edge} {clock}' + (' iff enabled' if guarded else ''))
+    event = (' or ' if (i // 2) % 2 else ', ').join(events)
+    lines = [f'module proc{i} #(parameter int BASE = 0);',
+             f"  bit tick = {idle}; bit [65:0] bus = '{idle};",
+             '  bit reset, clear_n = 1, enabled, keep, skip;',
+             '  int d, prev, older, filtered, flags;',
+             f'  {procedure} @({event}) begin',
+             '    if (!clear_n || reset) begin',
+             '      prev <= -1; older <= -1; filtered <= -1; flags <= -1;',
+             '    end else if (!skip) begin',
+             '      prev <= $past(d); older <= $past(d, 2);',
+             '      filtered <= $past(d, 1, keep);',
+             '      flags <= {$stable(d), $changed(d), $rose(d), $fell(d)};',
+             '    end',
+             '  end',
+             '  initial begin']
+    samples, selected = [], []
+    want = ['0'] * 4
+    # Fields are reset, enable, history gate, skipped call and data.
+    for step, (rst, en, gate, skip, data) in enumerate([
+            (0, 1, 1, 0, 13), (1, 1, 1, 0, 18), (0, 1, 0, 0, 24),
+            (0, 0, 1, 0, 35), (0, 1, 1, 0, 40), (2, 1, 1, 0, 51),
+            (0, 1, 1, 1, 62), (0, 1, 0, 0, 62), (0, 1, 1, 0, 79)]):
+        lines += [f'    #1 clear_n = 1; reset = 0; {clock} = {idle};',
+                  f'    enabled = {en}; keep = {gate}; skip = {skip}; d = BASE + {data};']
+        if rst:
+            lines.append('    #1 ' + ('clear_n = 0;' if rst == 1 else 'reset = 1;'))
+            want = ['-1'] * 4
+        else:
+            assign = '<=' if step % 2 else '='
+            lines.append(f'    #1 {clock} {assign} {1 - idle};')
+            if en or not guarded:
+                def sample(history, depth):
+                    return f'BASE + {history[-depth]}' if len(history) >= depth else '0'
+                if not skip:
+                    last = samples[-1] if samples else 0
+                    # BASE is even and all data terms are positive.
+                    flags = (8 if last == data else 4) | (2 if last % 2 < data % 2
+                                                           else int(last % 2 > data % 2))
+                    want = [sample(samples, 1), sample(samples, 2), sample(selected, 1), str(flags)]
+                samples.append(data)
+                if gate:
+                    selected.append(data)
+        compare = ' || '.join(f'{var} !== ({value})' for var, value in zip(
+            ('prev', 'older', 'filtered', 'flags'), want))
+        lines += [f'    #1 if ({compare})', f'      $fatal(1,"inferred lane {i} step {step}");']
+    return '\n'.join(lines + ['  end', 'endmodule', ''])
+
+
+def inferred_clocks(exe, work):
+    lanes = []
+    for procedure in ('always', 'always_ff'):
+        for edge in ('posedge', 'negedge'):
+            for position in range(3):
+                for guarded in (False, True):
+                    lanes.append(inferred_lane(len(lanes), procedure, edge, position, guarded))
+    instances = [f'  proc{i} a{i}(); proc{i} #(.BASE(100)) b{i}();' for i in range(len(lanes))]
+    source = work / 'inferred.sv'
+    source.write_text(''.join(lanes) + 'module top;\n' + '\n'.join(instances) +
+                      '\n  initial #30 $display("done");\nendmodule\n')
+    model = work / 'inferred.sir'
+    model.write_bytes(run(exe, work, '--dump-sir=1', source.name))
+    for design in (source.name, '--load-sir=inferred.sir'):
+        if design.startswith('--load'):
+            source.unlink()
+        for state in (2, 4):
+            for tier in ('--tier=vm', '--tier=native', '--tier-check'):
+                assert run(exe, work, f'--state={state}', '--cache-dir=cache', tier,
+                           design) == b'done\n'
+    # Two eligible edges, none eligible, and a blocking delay all preclude
+    # inference. Do not choose an edge by position or by signal spelling.
+    for body in ('q <= $past(d);', 'if (a && b) q <= $past(d);',
+                 'if (a) begin #1 q = $past(d); end'):
+        source.write_text(f"""module top;
+  bit a, b;
+  int q, d;
+  always @(posedge a or negedge b) {body}
+endmodule
+""")
+        run(exe, work, source.name, expect=2)
+
+
 def check(exe, work):
+    inferred_clocks(exe, work)
     (work / 'top.sv').write_text(circuit())
     # A history cannot retain an automatic local after its caller returns.
     (work / 'automatic.sv').write_text("""module top;

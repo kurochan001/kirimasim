@@ -51,11 +51,10 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
             slang::analysis::DefaultDFA dfa(context, *b_.procedure, false);
             dfa.run();
             ast::EvalContext eval(*b_.procedure);
+            // 16.14.6 requires a unique eligible event, not a list of
+            // length one. inferClock excludes signals read in the body
+            // (for example the asynchronous reset in always_ff).
             it->second = dfa.inferClock(context, *b_.procedure, eval, nullptr);
-            for (auto* stmt : dfa.getTimedStatements())
-                if (auto* timed = stmt->as_if<ast::TimedStatement>();
-                    timed && timed->timing.kind == ast::TimingControlKind::EventList)
-                    it->second = nullptr;
         }
         timing = it->second;
     }

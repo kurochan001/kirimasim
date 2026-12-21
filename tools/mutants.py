@@ -4965,6 +4965,13 @@ MUTANTS = [
     ('clocking events: the condition must belong to the declaring instance',
      'src/sir/verify.cpp', 'd_.subroutine(block.condition).instance != block.instance)',
      'false)'),
+    ('history inference: keep the unique eligible event of a list',
+     'src/front/lower_sampled.cpp',
+     'it->second = dfa.inferClock(context, *b_.procedure, eval, nullptr);',
+     'it->second = dfa.inferClock(context, *b_.procedure, eval, nullptr);\n'
+     '            for (auto* stmt : dfa.getTimedStatements())\n'
+     '                if (auto* t = stmt->as_if<ast::TimedStatement>(); t &&\n'
+     '                    t->timing.kind == ast::TimingControlKind::EventList) it->second = nullptr;'),
     ('history gates: share all histories on one edge',
      'src/front/lower_sampled.cpp',
      'clock ? clock->guards : std::vector<sir::SubroutineId>{}',
