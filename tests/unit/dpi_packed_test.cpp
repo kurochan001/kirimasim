@@ -3,7 +3,7 @@
 
 // A caller can supply the declaration prefix before including the C API.
 #define DPI_PROTOTYPES
-#define XXTERN DPI_EXTERN extern int dpi_prefix;
+#define XXTERN DPI_EXTERN using dpi_prefix = int;
 #define EETERN DPI_EXTERN
 #include "svdpi.h"
 #if defined(XXTERN) || defined(EETERN) || defined(DPI_PROTOTYPES) || defined(DPI_EXTERN)
