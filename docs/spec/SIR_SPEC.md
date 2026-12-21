@@ -1312,6 +1312,16 @@ flags, row ranges, arm texts, operand count and types. Keep probes as
 observable effects. Preserve all prior canonical bytes without
 expressions.
 
+Write `shape`, `terms` and `first` in that order in each `codeExpression`.
+In `shape`, `t` consumes the next term and `!`, `&`, `|`, `>` and `=` stand
+for logical `!`, `&&`, `||`, `->` and `<->` respectively. The list `terms`
+holds one `codeTerm` per term from left to right, with the booleans
+`constant`, `fourState` and `maySkip` in that order. A term may be skipped
+exactly when it occurs in a right operand of a short-circuit operator.
+Binding ranges must cover the corresponding rows, including constant
+terms, without overlap. A whole unmeasured expression has no binding.
+Reject `code.hit` on expression rows.
+
 ### FSM bindings in format 1 (P12 M5)
 
 When `fsm` is selected, append it last in `codeKinds`. Append the
