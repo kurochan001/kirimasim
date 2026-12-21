@@ -560,19 +560,23 @@ def main():
                     failures.append(f'{case.name} {flags}: exit={result.returncode}\n'
                                     f'{result.stdout}\n{result.stderr}')
                 checks += 1
-        # SIR_SPEC 5.9 admits only single-value members in the record of
-        # a formatted container. Reject an array in any member position
-        # before constructing that layout.
-        for members in ('int a[2]; int tag;', 'int tag; int a[2];',
-                        'int tag; struct { int a[2]; } inner;'):
+        # A fixed row is one member column (SIR_SPEC 5.9). Check the
+        # full pattern, ignoring only whitespace (21.2.1.6).
+        for members, prefix, expected in (
+                ('int a[2]; int tag;', '', "a:'{7,-3},tag:9"),
+                ('int tag; int a[2];', '', "tag:9,a:'{7,-3}"),
+                ('int tag; struct { int a[2]; } inner;', 'inner.', "tag:9,inner:'{a:'{7,-3}}")):
             path = root / 'format_row.sv'
-            path.write_text(module(f'typedef struct {{ {members} }} rec; rec q[$];',
-                                   '$display("%p", q);'))
+            path.write_text(module(f'typedef struct {{ {members} }} rec; rec q[$]; rec r;',
+                                   '$display("%p", q);\n'
+                                   f'r.tag=9; r.{prefix}a[0]=7; r.{prefix}a[1]=-3;\n'
+                                   'q.push_back(r); $display("%p", q);'))
             result = bounded_run.run([binary, path.name], cwd=root, timeout=20)
-            if (result.returncode != 2 or result.stdout or
-                    not re.search(r'format_row\.sv:\d+:\d+: error: unsupported: '
-                                  r'assignment-pattern formatting of this type', result.stderr)):
-                failures.append(f'format {members}: exit={result.returncode}\n{result.stderr}')
+            want = "'{}\n'{'{" + expected + "}}\npassed\n"
+            if (result.returncode or re.search(r': (?:error|fatal|warning):', result.stderr) or
+                    re.sub(r'[ \t]', '', result.stdout) != want):
+                failures.append(f'format {members}: exit={result.returncode}\n'
+                                f'{result.stdout}\n{result.stderr}')
             checks += 1
     print(f'struct-array-members: {checks} checks; {len(failures)} failures')
     for failure in failures:
