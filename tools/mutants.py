@@ -5509,6 +5509,15 @@ MUTANTS = [
      "        coverage.setDatabase(std::string(strings_.get(arg(1))));",
      "        if (coverage.database().empty())\n"
      "            coverage.setDatabase(std::string(strings_.get(arg(1))));"),
+    # Source names and coverage identity (P12 K1, cli/coverage_sources).
+    ("coverage sources: a name uses the SIR spelling", "src/driver/coverage_file.cpp",
+     "return relative.generic_string();", "return name;"),
+    ("coverage sources: the table shifts by one", "src/driver/coverage_file.cpp",
+     "coverageSource(paths, sources[i])", "coverageSource(paths, sources[(i + 1) % sources.size()])"),
+    ("coverage sources: names enter the design digest", "src/driver/coverage_file.cpp",
+     "sir::print1WithSourceOrdinals(design)", "sir::print1(design)"),
+    ("coverage sources: merging retains a different table", "tools/merge_coverage.py",
+     "if sources != names:", "if False:"),
     ("coverage results: vacuous successes count as successes",
      "src/driver/coverage_file.cpp",
      "out << \",\\\"successes\\\":\" << cover.counts.successes",

@@ -95,6 +95,11 @@ add_test(NAME cli/coverage_file
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/coverage_file PROPERTIES LABELS Cli)
 
+add_test(NAME cli/coverage_sources
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_source_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/coverage_sources PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/coverage_types
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_type_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <exception>
+#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <optional>
@@ -169,7 +170,10 @@ Waveforms
   --wave-scope=<pattern>[,<pattern>...]
 
 Coverage
-  --coverage=<file>   --code-coverage=<kinds>   --coverage-scope=<instance>
+  --coverage=<file>   --coverage-root=<dir>
+  List sources relative to this directory (default current directory).
+  Files outside it have empty names.
+  --code-coverage=<kinds>   --coverage-scope=<instance>
   List kinds once, e.g. --code-coverage=line,branch,toggle.
   Code coverage requires --coverage for simulation. With --code-coverage,
   repeat --coverage-scope to select subtrees (default all).
@@ -237,6 +241,7 @@ struct Options {
     std::string tierReport;
     std::string fusionReport;
     std::string coverageFile;
+    kirimasim::driver::CoveragePaths coveragePaths;
     std::vector<std::string> codeKinds;
     std::vector<std::string> codeScopes;
     bool statsJson = false;
@@ -340,6 +345,10 @@ bool inspectOption(std::string_view arg, Options& o, RunResult& report) {
 /// Parses the command line. Returns -1 to go on, or an exit code.
 int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
     o.executable = argv[0];
+    // Resolve even a saved SIR's relative names from the invocation
+    // directory. A foreign routine may change directories during a run.
+    std::error_code cwdError;
+    o.coveragePaths.workingDirectory = std::filesystem::canonical(".", cwdError);
     std::filesystem::path dpiRoot = ".";
     o.original.assign(argv + 1, argv + argc);
     // These subcommands occupy the first word (CLI.md 1).
@@ -449,6 +458,19 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
                 return kExitInputError;
             }
             o.codeScopes.emplace_back(path);
+        } else if (arg.starts_with("--coverage-root=")) {
+            const auto dir = arg.substr(std::string_view("--coverage-root=").size());
+            std::error_code ec;
+            if (dir.empty() || !o.coveragePaths.root.empty() ||
+                !std::filesystem::is_directory(dir, ec)) {
+                report.error("--coverage-root needs one existing directory");
+                return kExitInputError;
+            }
+            o.coveragePaths.root = std::filesystem::canonical(dir, ec);
+            if (ec) {
+                report.error("cannot resolve --coverage-root");
+                return kExitInputError;
+            }
         } else if (arg.starts_with("--coverage=")) {
             const auto path = arg.substr(11);
             if (path.empty() || !o.coverageFile.empty()) {
@@ -1442,9 +1464,9 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     const auto coverageFile =
         o.coverageFile.empty() ? context.coverage().database() : o.coverageFile;
     if (!coverageFile.empty()) {
-        const auto error =
-            kirimasim::driver::writeCoverage(coverageFile, *verified, context.coverage(),
-                                             context.scheduler().coverResults(), report);
+        const auto error = kirimasim::driver::writeCoverage(
+            coverageFile, o.coveragePaths, *verified, context.coverage(),
+            context.scheduler().coverResults(), report);
         if (!error.empty()) {
             report.error("%s", error.c_str());
             report.coverageWriteFailed = true;

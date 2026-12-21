@@ -214,11 +214,27 @@ def merge_code(total, incoming):
         left['count'] = min(U64, left['count'] + right['count'])
 
 
+def source_names(doc):
+    """Check the optional K1 table after validating the source triples."""
+    if 'sources' not in doc:
+        return None
+    names = doc['sources']
+    require(type(names) is list, 'invalid source table')
+    for name in names:
+        require(not text(name) or all(part not in ('', '.', '..') for part in name.split('/')),
+                'invalid relative source name')
+    for section in (doc, doc.get('code', {})):
+        for key in ('points', 'unmeasured', 'directives'):
+            for row in section.get(key, []):
+                require(row['source'][0] < len(names), 'source index outside the table')
+    return names
+
+
 def read(path):
     try:
         with path.open(encoding='utf-8') as stream:
             doc = json.load(stream, object_pairs_hook=unique_members)
-        fields(doc, 'schema definitions design instances points unmeasured directives', 'code')
+        fields(doc, 'schema definitions design instances points unmeasured directives', 'code sources')
         require(doc['schema'] == SCHEMA and doc['definitions'] == VERSION, 'incompatible coverage definitions')
         require(isinstance(doc['design'], str) and re.fullmatch('[0-9a-f]{64}', doc['design']),
                 'invalid design identity')
@@ -276,7 +292,7 @@ def read(path):
                     'duplicate or misplaced default bin')
             item.defaults[ordinal] = uint(row['hits'], U64)
         code = code_coverage(doc['code']) if 'code' in doc else None
-        return doc['design'], instances, directives(doc['directives']), code
+        return doc['design'], instances, directives(doc['directives']), code, source_names(doc)
     except (ValueError, RecursionError) as error:
         raise ValueError(f'{path}: {error}') from error
 
@@ -304,17 +320,21 @@ def directives(rows):
 
 def merge(paths):
     design = None
+    sources = None
+    different_sources = False
     catalogs = {}
     totals = {}
     covers = {}
     code = None
     for path in paths:
-        incoming, instances, rows, incoming_code = read(path)
+        incoming, instances, rows, incoming_code, names = read(path)
         if design is None:
-            design, code = incoming, incoming_code
+            design, code, sources = incoming, incoming_code, names
         else:
             require(design == incoming, f'{path}: incompatible design identity')
             merge_code(code, incoming_code)
+            if sources != names:
+                different_sources = True
         # The union of cover statements; one absent from a file adds zero.
         for key, (kind, counts) in rows.items():
             have = covers.setdefault(key, (kind, [0] * len(counts)))
@@ -335,8 +355,13 @@ def merge(paths):
                 extra = totals[key].items[point].defaults
                 for ordinal, count in item.defaults.items():
                     extra[ordinal] = uint(extra[ordinal] + count, U64)
-    result = dict(schema=SCHEMA, definitions=VERSION, design=design, instances=[], points=[], unmeasured=[],
-                  directives=[])
+    result = dict(schema=SCHEMA, definitions=VERSION, design=design)
+    if different_sources:
+        print('coverage merge: omitting sources because input tables differ or are missing',
+              file=sys.stderr)
+    elif sources is not None:
+        result['sources'] = sources
+    result.update(instances=[], points=[], unmeasured=[], directives=[])
     if code is not None:
         result['code'] = code
     for (name, source), (kind, counts) in sorted(covers.items()):

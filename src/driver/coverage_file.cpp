@@ -33,6 +33,21 @@ std::string quotedText(std::string_view value) {
     return result;
 }
 
+// The source table is positional. Keep an empty entry when the name
+// cannot be expressed beneath the root, even through a symbolic link.
+std::string coverageSource(const CoveragePaths& paths, const std::string& name) {
+    if (name.empty() || name.find('\0') != std::string::npos || paths.workingDirectory.empty())
+        return {};
+    const auto& root = paths.root.empty() ? paths.workingDirectory : paths.root;
+    std::error_code ec;
+    // A saved design or a `line directive can name a file that is absent.
+    const auto file = std::filesystem::weakly_canonical(paths.workingDirectory / name, ec);
+    if (ec) return {};
+    const auto relative = file.lexically_relative(root);
+    if (relative.empty() || relative == "." || *relative.begin() == "..") return {};
+    return relative.generic_string();
+}
+
 template <typename T, std::size_t N>
 void writeIndices(std::ostream& out, const std::array<T, N>& indices) {
     out << '[';
@@ -81,8 +96,8 @@ void writeCode(std::ostream& out, const sir::Design& design,
 }
 }  // namespace
 
-std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& design,
-                          const kernel::Coverage& coverage,
+std::string writeCoverage(const std::string& path, const CoveragePaths& paths,
+                          const sir::VerifiedDesign& design, const kernel::Coverage& coverage,
                           std::span<const kernel::CoverResult> covers, RunResult& report) {
     const auto text = sir::print1WithSourceOrdinals(design);
     if (!text) return "cannot fingerprint the coverage design";
@@ -103,7 +118,13 @@ std::string writeCoverage(const std::string& path, const sir::VerifiedDesign& de
     out.imbue(std::locale::classic());
     out << std::setprecision(std::numeric_limits<double>::max_digits10)
         << "{\"schema\":\"kirimasim.coverage/1\",\"definitions\":\"functional-1\",\"design\":\""
-        << sha256Hex(*text) << "\",\"instances\":[";
+        << sha256Hex(*text) << "\",\"sources\":[";
+    const auto& sources = design.design().sources;
+    for (std::size_t i = 0; i < sources.size(); ++i) {
+        if (i) out << ',';
+        out << quotedText(coverageSource(paths, sources[i]));
+    }
+    out << "],\"instances\":[";
     for (std::size_t i = 0; i < instances.size(); ++i) {
         const auto& [instance, score] = instances[i];
         if (i) out << ',';
