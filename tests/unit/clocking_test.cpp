@@ -95,6 +95,40 @@ TEST(Clocking, SnapshotPublicationAcrossWidthsValuesAndEvaluationSets) {
                 EXPECT_EQ(r.c.scheduler().time(), 85U);
             }
 }
+TEST(Clocking, OnlyTrueConditionsPublishAtMatchingChanges) {
+    for (const auto group : {k::Group::Active, k::Group::Reactive}) {
+        for (const bool nba : {false, true}) {
+            ClockRig r(65, nba, group);
+            auto& sched = r.c.scheduler();
+            const std::array inputs{k::ClockingInput{{r.source}, {r.target}},
+                                    k::ClockingInput{{r.secondSource}, {r.secondTarget}}};
+            const auto add = [&](k::ClockingCondition condition) {
+                return sched.addClockingBlock({{r.clock}, k::Edge::Pos}, r.event, inputs, {},
+                                              condition);
+            };
+            unsigned n = 0;
+            const k::ModulePathEvaluator evaluator{
+                [](void* raw, std::uint32_t id, k::W4& value) noexcept {
+                    constexpr std::array<k::W4, 5> table{{{1, 0}, {0, 0}, {1, 1}, {0, 1}, {1, 0}}};
+                    auto& i = *static_cast<unsigned*>(raw);
+                    if (id != 1 || i >= table.size()) return false;
+                    value = table[i++];
+                    return true;
+                },
+                &n, 2};
+            EXPECT_EQ(add({0, {}}), k::ClockingError::Invalid);
+            EXPECT_EQ(add({2, evaluator}), k::ClockingError::Invalid);
+            ASSERT_EQ(add({1, evaluator}), k::ClockingError::None);
+            sched.start(r.reader);
+            sched.start(r.writer);
+            sched.run();
+            EXPECT_EQ(n, 5U);
+            EXPECT_EQ(r.reads, 3U);  // Initial wait and two publications.
+            EXPECT_EQ(*r.c.store().element(r.secondTarget, 0), 4U);
+        }
+    }
+}
+
 TEST(Clocking, NoStartupEdgeOrQuiescenceRootAndContextIsolation) {
     ClockRig a(65, false, k::Group::Active), b(129, true, k::Group::Reactive);
     ASSERT_EQ(a.registerBlock(), k::ClockingError::None);

@@ -1093,7 +1093,13 @@ public:
             }
             const auto event = kernel::EventId{
                 static_cast<std::uint32_t>(*store_.element(kernelSlot(block.event), 0) - 1)};
-            if (sched_.addClockingBlock(clock, event, inputs, outputs) !=
+            std::optional<kernel::ClockingCondition> condition;
+            if (block.condition != sir::kNone)
+                condition =
+                    kernel::ClockingCondition{block.condition.index(),
+                                              {&evalStaticCondition, this,
+                                               static_cast<std::uint32_t>(d_.subroutines.size())}};
+            if (sched_.addClockingBlock(clock, event, inputs, outputs, condition) !=
                 kernel::ClockingError::None)
                 return {sched_.ending() ? sched_.reason() : kernel::EndReason::Internal,
                         "clocking block registration failed"};
@@ -1392,7 +1398,7 @@ public:
         vm.counters_.increment(vm.cInstrs_, steps);
     }
 
-    /// A timing check or a history clock can test a static condition
+    /// A timing check, history or clocking block can test a static condition
     /// outside a process. The scratch frame then names the first process
     /// for cancellation and diagnostics only (UNSPECIFIED_BEHAVIOR.md O8).
     static bool evalStaticCondition(void* raw, std::uint32_t id, W4& out) noexcept {

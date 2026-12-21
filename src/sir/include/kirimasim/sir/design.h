@@ -582,6 +582,8 @@ struct ClockingBlock {
     std::vector<ClockingInput> inputs;
     std::vector<ClockingOutput> outputs;
     SourceLoc loc;
+    /// Optional iff, evaluated on the change that triggers this block.
+    SubroutineId condition = kNone;
 };
 
 /// Event-NBA layouts bind typed instruction values by ordinal, not SSA IDs.

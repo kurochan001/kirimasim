@@ -88,18 +88,14 @@ void Lowerer::lowerClocking(const ast::ClockingBlockSymbol& block) {
     if (timing->kind != ast::TimingControlKind::SignalEvent)
         unsupported(block.location, "this clocking event control");
     const auto& trigger = timing->as<ast::SignalEventControl>();
-    if (trigger.iffCondition != nullptr) unsupported(block.location, "guarded clocking event");
     sir::ClockingBlock result;
     result.clock = range(trigger.expr);
     result.event = event->second;
     result.instance = instance_;
     result.loc = loc(block.location);
-    switch (trigger.edge) {
-        case ast::EdgeKind::None: result.edge = sir::Edge::Any; break;
-        case ast::EdgeKind::PosEdge: result.edge = sir::Edge::Pos; break;
-        case ast::EdgeKind::NegEdge: result.edge = sir::Edge::Neg; break;
-        default: unsupported(block.location, "this clocking edge qualifier");
-    }
+    result.edge = edgeOf(trigger.edge);
+    if (const auto* iff = trigger.iffCondition)
+        result.condition = staticCondition(*iff, iff->sourceRange.start(), ConditionUse::Clocking);
     for (const auto& member : block.members()) {
         if (member.kind == ast::SymbolKind::LetDecl) continue;
         const auto& var = member.as<ast::ClockVarSymbol>();

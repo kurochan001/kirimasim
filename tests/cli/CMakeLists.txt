@@ -212,6 +212,11 @@ add_test(NAME cli/clocking
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/clocking PROPERTIES LABELS Cli)
 
+add_test(NAME cli/clocking_condition_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_clocking_condition_matrix.py
+            --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/clocking_condition_matrix PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/dynamic_containers
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dynamic_container_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

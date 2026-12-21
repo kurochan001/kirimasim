@@ -15,7 +15,8 @@ namespace kirimasim::kernel {
 
 ClockingError Scheduler::addClockingBlock(WaitItem clock, EventId event,
                                           std::span<const ClockingInput> inputs,
-                                          std::span<const ClockingOutput> outputs) noexcept {
+                                          std::span<const ClockingOutput> outputs,
+                                          std::optional<ClockingCondition> condition) noexcept {
     // Registration belongs to setup, after static initialization, before run.
     const auto valid = [&](SlotBits at) {
         if (at.slot.index() >= store_.size()) return false;
@@ -25,6 +26,8 @@ ClockingError Scheduler::addClockingBlock(WaitItem clock, EventId event,
                at.lsb < l.width && width <= l.width - at.lsb && (at.width != 0 || at.lsb == 0);
     };
     const auto& part = clock.part;
+    if (condition && (!condition->evaluator.read || condition->id >= condition->evaluator.count))
+        return ClockingError::Invalid;
     if (clockingSealed_ || clock.guard != nullptr || clock.guardFrame != nullptr ||
         event.index() >= events_.size() || part.numElems > 1 ||
         !valid({part.slot, part.firstElem, part.lsb, part.width}) ||
@@ -93,7 +96,7 @@ ClockingError Scheduler::addClockingBlock(WaitItem clock, EventId event,
         auto* memory = ctx_.heap().memoryResource();
         ClockingState state{
             clock, event, std::pmr::vector<ClockingState::Input>(memory),
-            std::pmr::vector<ClockingOutput>(outputs.begin(), outputs.end(), memory)};
+            std::pmr::vector<ClockingOutput>(outputs.begin(), outputs.end(), memory), condition};
         state.inputs.reserve(inputs.size());
         for (const auto& in : inputs) {
             std::pmr::vector<std::uint64_t> sample(memory);
@@ -117,6 +120,9 @@ ClockingError Scheduler::addClockingBlock(WaitItem clock, EventId event,
 }
 
 void Scheduler::detachSampleConditions(void* owner) noexcept {
+    for (auto& block : clocking_)
+        if (block.condition && block.condition->evaluator.user == owner)
+            block.condition->evaluator = {};
     for (auto& row : sampled_)
         if (row.history && row.history->evaluator.user == owner) row.history->evaluator = {};
 }

@@ -329,6 +329,11 @@ struct CoverResult {
     bool sequence = false;
     PropertyCounts counts;
 };
+/// A frame-free condition evaluated at a matching signal change.
+struct ClockingCondition {
+    std::uint32_t id;
+    ModulePathEvaluator evaluator;
+};
 struct SampleHistory {
     WaitItem clock;
     SlotId previous;
@@ -446,7 +451,8 @@ public:
     [[nodiscard]] std::vector<CoverResult> coverResults() const;
     ClockingError addClockingBlock(WaitItem clock, EventId event,
                                    std::span<const ClockingInput> inputs,
-                                   std::span<const ClockingOutput> outputs = {}) noexcept;
+                                   std::span<const ClockingOutput> outputs = {},
+                                   std::optional<ClockingCondition> condition = {}) noexcept;
     /// A synchronous drive of output `output` of block `block` (in the order
     /// of registration): `value` gives `width` bits for the output's bits
     /// from `position` on, and `cycles` is its cycle count (SCHEDULER_SPEC,
@@ -1670,6 +1676,7 @@ private:
         EventId event;
         std::pmr::vector<Input> inputs;
         std::pmr::vector<ClockingOutput> outputs;
+        std::optional<ClockingCondition> condition;
         std::uint64_t count = 0;  ///< Clocking events published so far.
         std::uint64_t last = 0;   ///< The time of the latest one, if count > 0.
     };
@@ -1883,6 +1890,7 @@ private:
                                          std::uint32_t elem, std::uint32_t lsb, std::uint32_t width,
                                          std::span<const MonitorRef> monitors) const;
     void cancelManagedNbaEvents() noexcept;
+    bool clockConditionMatches(const ModulePathEvaluator& evaluator, std::uint32_t id);
     static bool slotEventMatches(const WaitItem& item, SlotId slot, const SlotLayout& layout,
                                  std::uint32_t elem, std::uint32_t lsb, std::uint32_t width,
                                  const std::uint64_t* old, const std::uint64_t* now);

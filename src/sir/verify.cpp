@@ -502,6 +502,21 @@ private:
                 sources.insert(physicalSlot(d_, block.clock.slot));
             if (static_cast<unsigned>(block.edge) > static_cast<unsigned>(Edge::Both))
                 bad("invalid clock edge");
+            if (block.condition != kNone) {
+                if (block.condition.index() >= d_.subroutines.size() ||
+                    d_.subroutine(block.condition).kind != SubroutineKind::PathCondition ||
+                    d_.subroutine(block.condition).instance != block.instance) {
+                    bad("clocking iff needs a static condition of its instance");
+                } else {
+                    // The path-condition verifier checks the pure evaluator.
+                    // Its reads are live sources too, never private samples.
+                    for (const auto& body : d_.subroutine(block.condition).blocks)
+                        for (const auto& ins : body.instrs)
+                            for (const auto& arg : ins.operands)
+                                if (arg.kind == Operand::Kind::Slot && arg.id < d_.slots.size())
+                                    sources.insert(physicalSlot(d_, arg.asSlot()));
+                }
+            }
             if (block.event.index() >= d_.slots.size())
                 bad("invalid block event");
             else {

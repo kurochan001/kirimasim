@@ -71,6 +71,16 @@ int exponentOf(const slang::TimeScaleValue& v) {
     return -3 * static_cast<int>(v.unit) + magnitude;
 }
 
+sir::Edge edgeOf(ast::EdgeKind k) {
+    switch (k) {
+        case ast::EdgeKind::PosEdge: return sir::Edge::Pos;
+        case ast::EdgeKind::NegEdge: return sir::Edge::Neg;
+        case ast::EdgeKind::BothEdges: return sir::Edge::Both;
+        case ast::EdgeKind::None: break;
+    }
+    return sir::Edge::Any;
+}
+
 namespace {
 
 /// The global time precision: the smallest precision of all design
@@ -176,16 +186,6 @@ TopModule topModule(const ast::InstanceSymbol& top) {
             m.undeclared.emplace_back(base->symbol.name);
     }
     return m;
-}
-
-sir::Edge edgeOf(ast::EdgeKind k) {
-    switch (k) {
-        case ast::EdgeKind::PosEdge: return sir::Edge::Pos;
-        case ast::EdgeKind::NegEdge: return sir::Edge::Neg;
-        case ast::EdgeKind::BothEdges: return sir::Edge::Both;
-        case ast::EdgeKind::None: break;
-    }
-    return sir::Edge::Any;
 }
 
 /// The SIR kind of a net (SIR_SPEC.md 3.1), or nullopt for the kinds not

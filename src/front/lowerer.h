@@ -119,6 +119,7 @@ bool inSlot(const ast::Symbol& s);
 
 /// A variable, or a formal argument of a subroutine (also a variable).
 bool isVariable(const ast::Symbol& s);
+sir::Edge edgeOf(ast::EdgeKind k);
 bool isDynamicContainer(const ast::Type& type);
 /// Whether a selector names the last element, `$` (7.10.1), of the container
 /// it selects from.
@@ -2329,7 +2330,8 @@ private:
     /// A PATHPULSE$ limit in ticks: scaled and rounded as a path delay; a
     /// negative value, or one with x or z, is 0.
     std::uint64_t pulseLimitTicks(const slang::ConstantValue& value, slang::SourceLocation at);
-    sir::SubroutineId modulePathCondition(const ast::Expression&, slang::SourceLocation);
+    enum class ConditionUse { Specify, Clocking };
+    sir::SubroutineId staticCondition(const ast::Expression&, slang::SourceLocation, ConditionUse);
     void checkModulePathDrivers();
     void delayVariablePort(sir::InstanceId cell, sir::SlotId variable,
                            const std::vector<std::size_t>& members, slang::SourceLocation at,

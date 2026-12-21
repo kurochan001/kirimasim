@@ -43,25 +43,30 @@ sir::SlotId Lowerer::modulePathDeclaration(const ast::ValueSymbol& value) {
     return view;
 }
 
-sir::SubroutineId Lowerer::modulePathCondition(const ast::Expression& expression,
-                                               slang::SourceLocation sl) {
+sir::SubroutineId Lowerer::staticCondition(const ast::Expression& expression,
+                                           slang::SourceLocation sl, ConditionUse use) {
+    const bool clocking = use == ConditionUse::Clocking;
+    const std::string name = clocking ? "clocking condition" : "specify condition";
     if (!expression.type->isIntegral())
-        unsupported(sl, "specify condition other than a pure static integral expression");
+        unsupported(sl, name + " other than a pure static integral expression");
     auto check = ast::makeVisitor([&](auto& visitor, const auto& node) {
         if constexpr (std::is_base_of_v<ast::Expression, std::remove_cvref_t<decltype(node)>>) {
             const ast::Expression& e = node;
+            if (clocking && !e.type->isIntegral())
+                unsupported(e.sourceRange.start(), "nonintegral clocking condition operand");
             switch (e.kind) {
                 case ast::ExpressionKind::NamedValue: {
                     const auto& value = e.template as<ast::NamedValueExpression>().symbol;
                     if (value.kind == ast::SymbolKind::Parameter ||
-                        value.kind == ast::SymbolKind::Specparam)
+                        value.kind == ast::SymbolKind::Specparam ||
+                        (clocking && value.kind == ast::SymbolKind::EnumValue))
                         break;
                     if ((value.kind != ast::SymbolKind::Variable &&
                          value.kind != ast::SymbolKind::Net) ||
                         !inSlot(value) || declaringInstance(value) != instance_ ||
                         !value.getType().isIntegral() || !slots_.contains(&value))
                         unsupported(e.sourceRange.start(),
-                                    "nonlocal or nonintegral specify condition binding");
+                                    "nonlocal or nonintegral " + name + " binding");
                     const auto old = slots_.at(&value);
                     if (design_.slot(old).instance != instance_) {
                         // A collapsed input still has a local declaration. Preserve
@@ -72,17 +77,17 @@ sir::SubroutineId Lowerer::modulePathCondition(const ast::Expression& expression
                 }
                 case ast::ExpressionKind::ElementSelect:
                     if (!constInt(e.template as<ast::ElementSelectExpression>().selector()))
-                        unsupported(e.sourceRange.start(),
-                                    "runtime selection in a specify condition");
+                        unsupported(e.sourceRange.start(), "runtime selection in a " + name);
                     break;
                 case ast::ExpressionKind::RangeSelect: {
                     const auto& range = e.template as<ast::RangeSelectExpression>();
                     if (!constInt(range.left()) || !constInt(range.right()))
-                        unsupported(e.sourceRange.start(),
-                                    "runtime selection in a specify condition");
+                        unsupported(e.sourceRange.start(), "runtime selection in a " + name);
                     break;
                 }
                 case ast::ExpressionKind::Call:
+                    if (clocking)
+                        unsupported(e.sourceRange.start(), "call in a clocking condition");
                     // The operands of 30.4.4.1 are terminals, local
                     // variables and nets, their selects, and constants: a
                     // call is none of them unless it is a system function
@@ -91,6 +96,11 @@ sir::SubroutineId Lowerer::modulePathCondition(const ast::Expression& expression
                         error(e.sourceRange.start(),
                               "a function call is not an operand of a state-dependent path "
                               "condition (30.4.4.1)");
+                    break;
+                case ast::ExpressionKind::MemberAccess:
+                    if (!clocking)
+                        unsupported(e.sourceRange.start(),
+                                    "specify condition expression of this form");
                     break;
                 case ast::ExpressionKind::MinTypMax:
                 case ast::ExpressionKind::IntegerLiteral:
@@ -106,18 +116,17 @@ sir::SubroutineId Lowerer::modulePathCondition(const ast::Expression& expression
                         op == ast::UnaryOperator::Predecrement ||
                         op == ast::UnaryOperator::Postincrement ||
                         op == ast::UnaryOperator::Postdecrement)
-                        unsupported(e.sourceRange.start(), "effectful specify condition");
+                        unsupported(e.sourceRange.start(), "effectful " + name);
                     break;
                 }
-                default:
-                    unsupported(e.sourceRange.start(), "specify condition expression of this form");
+                default: unsupported(e.sourceRange.start(), name + " expression of this form");
             }
         }
         visitor.visitDefault(node);
     });
     expression.visit(check);
     sir::Subroutine condition;
-    condition.name = design_.instance(instance_).scopeName + ".$path" +
+    condition.name = design_.instance(instance_).scopeName + (clocking ? ".$clock" : ".$path") +
                      std::to_string(design_.subroutines.size());
     condition.kind = sir::SubroutineKind::PathCondition;
     condition.instance = instance_;
@@ -132,7 +141,10 @@ sir::SubroutineId Lowerer::modulePathCondition(const ast::Expression& expression
     b_.sub = id;
     b_.scale = saved.scale;
     try {
-        const auto value = coerce(lowerExpr(expression), sir::u4(1), sl);
+        // An event iff tests the whole value (9.4.2). A specify
+        // condition takes its least significant bit.
+        const auto value =
+            coerce(clocking ? lowerCondition(expression) : lowerExpr(expression), sir::u4(1), sl);
         terminate(sir::Op::Ret, {value.op}, sl);
     } catch (...) {
         b_ = std::move(saved);
@@ -740,9 +752,10 @@ void Lowerer::prepareModulePaths() {
                     unsupported(path.location, "specify path edge qualifier");
                 // getEdgeSourceExpr and polarity are annotations. Do not
                 // lower/evaluate them as the module's functional computation.
-                const auto evaluator = condition != nullptr
-                                           ? modulePathCondition(*condition, path.location)
-                                           : sir::SubroutineId{sir::kNone};
+                const auto evaluator =
+                    condition != nullptr
+                        ? staticCondition(*condition, path.location, ConditionUse::Specify)
+                        : sir::SubroutineId{sir::kNone};
                 // P6 M2 (30.7.1, 30.7.2, O15): the PATHPULSE$ that names
                 // this declaration by its first input and first output, then
                 // the module's, then the options' percentages.

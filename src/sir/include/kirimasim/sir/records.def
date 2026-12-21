@@ -343,6 +343,7 @@ KIRIMASIM_SIR_FIELD(ClockingBlock, instance, value)
 KIRIMASIM_SIR_FIELD(ClockingBlock, inputs, value)
 KIRIMASIM_SIR_FIELD(ClockingBlock, outputs, optional)
 KIRIMASIM_SIR_FIELD(ClockingBlock, loc, value)
+KIRIMASIM_SIR_FIELD(ClockingBlock, condition, optional)
 
 KIRIMASIM_SIR_RECORD(AssertionSite, "assertionSite")
 KIRIMASIM_SIR_FIELD(AssertionSite, type, value)

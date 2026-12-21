@@ -201,7 +201,8 @@ Lowerer::PendingTimingCheck Lowerer::lowerTimingCheck(const ast::SystemTimingChe
                 }
             }
         }
-        return std::pair{modulePathCondition(*expr, written.sourceRange.start()), enable};
+        return std::pair{staticCondition(*expr, written.sourceRange.start(), ConditionUse::Specify),
+                         enable};
     };
 
     // An event: its terminal, edges (31.5) and condition (31.7).

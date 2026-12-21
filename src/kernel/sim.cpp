@@ -3437,6 +3437,15 @@ void Scheduler::markDue(DisplayMonitor& m, SlotId s, std::uint32_t elem, std::ui
     }
 }
 
+bool Scheduler::clockConditionMatches(const ModulePathEvaluator& evaluator, std::uint32_t id) {
+    W4 value{};
+    if (!evaluator.read || !evaluator.read(evaluator.user, id, value)) {
+        if (!ending_) fail("clock condition evaluation failed");
+        return false;
+    }
+    return trueBit(value);
+}
+
 bool Scheduler::slotEventMatches(const WaitItem& item, SlotId s, const SlotLayout& layout,
                                  std::uint32_t elem, std::uint32_t lsb, std::uint32_t width,
                                  const std::uint64_t* old, const std::uint64_t* now) {
@@ -3530,19 +3539,19 @@ void Scheduler::notify(SlotId s, std::uint32_t elem, std::uint32_t lsb, std::uin
                 if (row.history &&
                     slotEventMatches(row.history->clock, s, l, elem, lsb, width, old, now) &&
                     std::ranges::all_of(row.history->conditions, [&](const auto id) {
-                        const auto& evaluator = row.history->evaluator;
-                        W4 value{};
-                        if (!evaluator.read || !evaluator.read(evaluator.user, id, value)) {
-                            if (!ending_) fail("history condition evaluation failed");
-                            return false;
-                        }
-                        return trueBit(value);
+                        return clockConditionMatches(row.history->evaluator, id);
                     }))
                     row.ticked = true;
             }
-        for (std::uint32_t i = 0; i < clocking_.size(); ++i)
-            if (slotEventMatches(clocking_[i].clock, s, l, elem, lsb, width, old, now))
+        for (std::uint32_t i = 0; i < clocking_.size(); ++i) {
+            const auto& block = clocking_[i];
+            if (!slotEventMatches(block.clock, s, l, elem, lsb, width, old, now)) continue;
+            // 9.4.2: qualify here, before a later write can change the
+            // condition. Only publication of the inputs waits for Observed.
+            if (!block.condition ||
+                clockConditionMatches(block.condition->evaluator, block.condition->id))
                 schedule(Region::Observed, {Kind::ClockingPublish, Region::Observed, i}, 0);
+        }
     } catch (const std::bad_alloc&) {
         outOfMemory();
         endWalk();
