@@ -327,7 +327,7 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 
 packed 配列、packed struct、packed union は、input・output・inout の引数として使えます。C 側では、2 状態の値に `svBitVecVal*`、4 状態の値に `svLogicVecVal*` を使い、input は `const` にします。先頭の 32 ビットワードが値の下位ビットを表します。1 ビットの packed 配列もポインターで渡します。たとえば `input logic [64:0] data` は、C 側で `const svLogicVecVal* data` として 3 ワードを読み取れます。
 
-packed 値を `svdpi.h` の関数で読み書きするときは、宣言の向きにかかわらず**最下位ビットから数えた位置**を使います。たとえば `svGetPartselLogic(&field, data, 29, 8)` は 29 番から 36 番までを 1 個の `svLogicVecVal` の下位 8 ビットに読み出します。部分選択の幅は 1～32 ビットで、2 語にまたがっても構いません。書き込みでは選択した範囲の外を保ちます。呼び出し側で範囲全体を格納できる領域を用意してください。
+packed 値を `svdpi.h` の関数で読み書きするときは、宣言の向きにかかわらず**最下位ビットから数えた位置**を使います。たとえば `svGetPartselLogic(&field, data, 29, 8)` は 29 番から 36 番までを 1 個の `svLogicVecVal` の下位 8 ビットに読み出します。部分選択の幅は 1～32 ビットで、2 語にまたがっても構いません。読み出しは転送先の上位ビットを保ちます。上位をゼロにしたいときは、あらかじめ転送先をゼロで初期化してください。書き込みでは選択した範囲の外を保ちます。呼び出し側で範囲全体を格納できる領域を用意してください。
 
 非推奨の `"DPI"` で import した関数の packed 引数には `svBitPackedArrRef` または `svLogicPackedArrRef` を使います。呼び出し中に `svGetLogicVec32` や `svPutPartSelectLogic` など SV 3.1a の関数で読み書きできます。値全体の格納には `SV_CANONICAL_SIZE(width)` 語を用意します。同じ C 名には同じバージョン文字列を使ってください。タスクの import と各種 export には `"DPI-C"` を使います。
 

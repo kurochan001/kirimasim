@@ -1236,11 +1236,27 @@ A context DPI-C import enters its declaring scope and records the SV call site f
 
 C functions supplied with `-sv_lib` can query the running tool name, version and command-line arguments with `vpi_get_vlog_info`. A context import can also use the supported VPI hierarchy, value and callback services. A design containing a context import retains the same static reflection information used by a VPI plugin, including in saved SIR. Each foreign call uses the invoking simulation Context; only a context import installs an SV declaring scope and caller location.
 
+The public `svdpi.h` provides the word macros of H.10.1.2 and Annex I.
+For a width from 0 through 32, `SV_MASK` sets that many low bits and
+`SV_GET_UNSIGNED_BITS` keeps them. For widths below 32,
+`SV_GET_SIGNED_BITS` fills the remaining bits from bit **at** the
+width (bit zero is the low bit), as specified in the header. Both
+extractions keep all 32 bits at width 32. The macros use unsigned
+arithmetic. An application's `DPI_EXTERN` qualifies the public
+functions at inclusion time. The header removes it afterwards.
+On macOS and Linux the DLL import and export annotations are empty.
+
+A caller supplying the prototype macros of Annex I with
+`DPI_PROTOTYPES` selects `XXTERN` for simulator declarations.
+`DPI_EXTERN` defaults to an empty qualifier in either case. Remove
+the temporary prototype macros after the declarations.
+
 The packed access functions of H.11.5 and the SV 3.1a utilities of
 H.14.2 share one normalized bit index. The low bit has index zero.
-A part select takes 1 to 32 bits starting there, returned right
-justified with the other bits clear. A write preserves all other
-bits. The 32- and 64-bit reads also start at a bit index. The caller
+A part select transfers 1 to 32 bits. A get replaces just that
+many low bits in the destination word and preserves its upper bits
+in both planes. A put preserves all bits outside the selected range.
+The by-value result of `svGetBits` starts at zero. The 32- and 64-bit reads also start at a bit index. The caller
 provides the entire selected range. Null buffers, negative indices,
 and invalid part widths return zero for a scalar result and leave
 destination memory untouched.
