@@ -348,6 +348,10 @@ A plugin loaded with `--vpi=<file>` can include `<sv_vpi_user.h>`. Use `vpi_iter
 
 Packed arrays, packed structs and packed unions can be input, output or inout arguments. On the C side, use `svBitVecVal*` for two-state values and `svLogicVecVal*` for four-state values, with `const` on inputs. The first 32-bit word holds the least significant bits. A one-bit packed array also passes by pointer. For example, `input logic [64:0] data` supplies three words to `const svLogicVecVal* data`.
 
+Use the packed accessors in `svdpi.h` with **bit offsets from the least significant bit** for either range direction. For example, `svGetPartselLogic(&field, data, 29, 8)` reads bits 29 through 36 of the value into the low eight bits of one `svLogicVecVal`. A part select can span two words and has a width of 1 to 32. Its write counterpart preserves the other bits. The caller supplies storage for the whole range.
+
+For a function imported as `"DPI"` (deprecated), use `svBitPackedArrRef` or `svLogicPackedArrRef` for a packed argument. Access it during the call with the SV 3.1a routines such as `svGetLogicVec32` and `svPutPartSelectLogic`. Allocate `SV_CANONICAL_SIZE(width)` words for a whole value. Use one version string per C name. For task imports and exports use `"DPI-C"`.
+
 A fixed-size unpacked array can bind to a DPI-C open array formal such as `input int data[]`. The C function receives an `svOpenArrayHandle`. Use `svLeft(data, 1)` and `svRight(data, 1)` to discover the original index range, and `svGetArrElemPtr1(data, i)` to address a one-dimensional element by its SV index. The handle is valid for the duration of the call.
 
 A `context` function can use `svGetScope()` for its SV declaration scope and `svGetCallerInfo` for its SV call site. Place `--run-args` after the design inputs to pass application arguments, including leading `-` and `+`, to the running program.
