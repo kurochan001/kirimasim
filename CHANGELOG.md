@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Nonblocking assignments to numeric instance properties, including fixed elements and packed parts. The update reaches the object selected when the assignment was issued.
-- One-dimensional fixed integral array members of structures in dynamic containers, including references to individual elements across a wait.
+- One-dimensional fixed integral array members of structures in dynamic containers, including references to individual elements across a wait. In queues and dynamic arrays, `%p` and `%0p` print these members in declaration order.
 - `--coverage-root=<dir>` for relative source paths. `--code-coverage=expression` counts logical terms, including skipped terms. `--code-coverage=fsm` counts states and transitions of recognized registers.
 - Sample histories support a gate on `$past`, `iff`, changes and edges on fixed packed storage, clocking block events and event lists. Procedures can use an inferred clock or a lexical default (16.9.3, 16.14.6).
 - Clocking blocks accept `iff`, `or` and comma-separated terms. An output skew of `#1step` waits one tick of the design's global precision (14.4).

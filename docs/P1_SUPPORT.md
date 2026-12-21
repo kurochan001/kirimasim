@@ -548,8 +548,11 @@ errors. Existing source bodies and expectations are unchanged.
   cover element updates, copies and constant defaults such as
   `int a[2] = '{1, 2};`. Newly allocated rows and missing rows use the
   declared default (7.2.2, 7.4.5, 7.5.1). An invalid index within a row
-  gives the element type's default. Printing this structure in its container
-  with `%p` remains unsupported.
+  gives the element type's default. In queues and dynamic arrays, `%p` and
+  `%0p` print the member elements in declaration order (21.2.1.6). The
+  [format tests](../tests/cli/run_record_pattern_tests.py) cover 96 shapes,
+  argument snapshots, `$monitor` and `$strobe`. Printing an associative
+  array as a whole remains unsupported.
 - An element of a fixed-size row can be a `ref` or `const ref` argument.
   A waiting task keeps its reference even when the caller removes the
   element or resizes the array (7.10.3, 13.5.2).
