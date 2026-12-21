@@ -19,10 +19,14 @@ typedef struct t_vpi_vecval {
 #endif
 typedef s_vpi_vecval svLogicVecVal;
 typedef uint32_t svBitVecVal;
-// Widen before rounding a 32-bit width. The unevaluated arm gives
-// the result the promoted type of the width, even in C constant
-// expressions. Evaluate the width only once.
-#define SV_PACKED_DATA_NELEMS(w) (0 ? (w) : (int)(((uint64_t)(w) + 31U) / 32U))
+// Widen a 32-bit width before rounding, then keep its promoted type.
+// Neither decltype nor the unselected arm evaluates the width.
+#define KIRIMASIM_DPI_WORDS(w) (((uint64_t)(w) + 31U) / 32U)
+#if defined(__cplusplus) && __cplusplus >= 201103L
+#define SV_PACKED_DATA_NELEMS(w) (static_cast<decltype(+(w))>(KIRIMASIM_DPI_WORDS(w)))
+#else
+#define SV_PACKED_DATA_NELEMS(w) ((0 ? (w) : 0) + (int)KIRIMASIM_DPI_WORDS(w))
+#endif
 // H.10.1.2 and Annex I. Keep all shifts unsigned, including at width 32.
 #define SV_MASK(n) ((uint32_t)((UINT64_C(1) << (n)) - 1U))
 #define SV_GET_UNSIGNED_BITS(value, n) ((uint32_t)(value) & SV_MASK(n))
