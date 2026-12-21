@@ -474,7 +474,13 @@ In `$past(d, 1, en, @(posedge a or negedge b))`, `en` gates both terms.
 For example, `$past(d, 2, enable, @(posedge clk iff ready))` looks back two
 qualifying times. Both `enable` and `ready` must be true at the edge. The data
 comes from the start of that time slot. Use pure integral conditions over
-static packed values. Edges at the same time contribute at most one sample.
+static packed values. Events at the same time contribute at most one sample.
+
+With `$past(d, 1, en, @(cb))`, the clocking block publishes its inputs in
+Observed before the history tests `en`. A nonblocking update to `en` after
+the underlying edge can therefore affect this test. The sample of `d`
+still comes from the start of the slot. A statically bound block can
+also be one term in a list or supply the clock in `always @(cb)`.
 
 In an `always` or `always_ff` procedure with one event control and no
 other blocking timing, a unique eligible edge in the list can supply
