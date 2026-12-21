@@ -596,6 +596,12 @@ neither provides display identities nor enables an unimplemented source type.
 
 A `handle` layout holds one value of a class type and prints the object's class name and its ordinal among the objects of that class, or `null` (SYSTEM_TASKS 3.9); it is added to format 1 by the rule of section 1 (approved 2026-12-02, [proposal](../notes/p5-pattern-handles-proposal.md)). It may also hold a virtual interface value, and then prints the interface's name and the instance's place in the binding table of its specialization (3.2.3), or `null`; the layout's form does not change (approved 2026-12-05).
 A `container` layout whose element is a `record` of single values (approved 2026-12-02, [proposal](../notes/p5-struct-container-values-proposal.md)) takes one operand per member container, in the leaf order of 4.2, each a container of the same kind whose element type is that leaf's; the element at index `i` is the record of the members' elements at `i`, and the first member's size counts the elements.
+A one-dimensional fixed array of integral elements in this record
+occupies one member column (4.2, 4.3). Its `array` layout must agree with
+the column's `fixedRow` in element type and count. Read the single cell
+from high to low in declaration order and present each element through
+its child layout (SYSTEM_TASKS 3.9, IEEE 1800-2023 21.2.1.6). An ordinary
+fixed array outside such a record keeps one payload per element.
 Front now connects literal/runtime source `%p`/`%0p` for the
 [documented typed subset](../notes/source-pattern-formatting.md). Runtime
 `$sformatf.runtime.pattern` transports original-value PatternId, raw scalar
