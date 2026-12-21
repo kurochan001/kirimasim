@@ -60,8 +60,12 @@ TEST(DpiPacked, EveryStartAndWidthPreservesBothPlanesAndNeighbours) {
         EXPECT_EQ(svGetBitselBit(a.data(), index), bit(a, pos));
         EXPECT_EQ(svGetSelectLogic(logic.data(), index), code);
         EXPECT_EQ(svGetBitselLogic(logic.data(), index), code);
-        if (pos + 32 <= width) EXPECT_EQ(svGet32Bits(a.data(), index), part(a, pos, 32));
-        if (pos + 64 <= width) EXPECT_EQ(svGet64Bits(a.data(), index), part(a, pos, 64));
+        if (pos + 32 <= width) {
+            EXPECT_EQ(svGet32Bits(a.data(), index), part(a, pos, 32));
+        }
+        if (pos + 64 <= width) {
+            EXPECT_EQ(svGet64Bits(a.data(), index), part(a, pos, 64));
+        }
         for (unsigned n = 1; n <= 32 && pos + n <= width; ++n) {
             SCOPED_TRACE(n);
             const int count = static_cast<int>(n);
