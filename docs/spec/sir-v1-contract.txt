@@ -243,7 +243,8 @@ record ClockingInput clockingInput source target ?skew
 record ClockingOutput clockingOutput target skew loc
 record SampleClock sampleClock range edge previous ?earlier ?guards
 record SampledInput sampledInput instance sourceDeclaration source initial current clock
-record ClockingBlock clockingBlock clock edge event instance inputs ?outputs loc ?condition
+record ClockingEvent clockingEvent clock edge ?condition
+record ClockingBlock clockingBlock clock edge event instance inputs ?outputs loc ?condition ?alternatives
 record AssertionSite assertionSite type directive scope
 record DumpScope dumpScope name path kind parent
 record DumpVar dumpVar scope name range type width slot

@@ -976,5 +976,12 @@ and matures no synchronous drive. The approved skew rules still apply.
 The condition may use pure integral operators, constants and fixed
 selections of static packed variables and nets of that instance. A
 collapsed port keeps its local name and reads the shared storage.
-Dynamic selections, calls and compound clocking events remain outside
-this addition.
+Dynamic selections and calls remain outside this addition.
+
+A clocking event may join these terms with `or` or a comma (9.4.2.1,
+14.3). Each term has its own edge and optional condition. If one write
+satisfies several terms, publish once for that change. Two separate
+qualifying changes can each schedule a publication at the same time.
+All terms share the block's input samples, event, cycle count and
+pending drives (14.13, 14.16). This rule applies to clocking blocks.
+It does not widen the clocks of sampled-value functions or properties.

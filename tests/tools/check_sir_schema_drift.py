@@ -354,9 +354,10 @@ def main() -> int:
         ("SlotRange", "range", ("slot", "firstElem", "numElems", "lsb", "width")),
         ("ClockingInput", "clockingInput", ("source", "target", ("skew", "optional"))),
         ("ClockingOutput", "clockingOutput", ("target", "skew", "loc")),
+        ("ClockingEvent", "clockingEvent", ("clock", "edge", ("condition", "optional"))),
         ("ClockingBlock", "clockingBlock",
          ("clock", "edge", "event", "instance", "inputs", ("outputs", "optional"), "loc",
-          ("condition", "optional"))),
+          ("condition", "optional"), ("alternatives", "optional"))),
     ):
         actual = [line for line in definitions if
                   line.startswith((f"KIRIMASIM_SIR_RECORD({struct},", f"KIRIMASIM_SIR_FIELD({struct},"))]
