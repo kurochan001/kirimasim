@@ -41,6 +41,14 @@ add_test(NAME cli/enum_membership
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/enum_membership PROPERTIES LABELS Cli TIMEOUT 300)
 
+# Constant functions (11.4.2, 13.4.3) and assertion arguments (16.8.1, 16.12.18).
+foreach(name IN ITEMS constant_updates assertion_formals)
+    add_test(NAME cli/${name}
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_${name}_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim>)
+    set_tests_properties(cli/${name} PROPERTIES LABELS Cli TIMEOUT 600)
+endforeach()
+
 # Every place of a variable x every selection x every statement.
 add_test(NAME cli/composition
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_composition_tests.py
