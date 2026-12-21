@@ -288,7 +288,7 @@ record WrittenTimingCheck writtenTimingCheck limits reference data notifier ?ref
 record NbaLayout nbaLayout values events targets
 record NbaSlotEvent nbaSlotEvent part edge guard
 record NbaNamedEvent nbaNamedEvent value guard
-record NbaWatchEvent nbaWatchEvent watch edge guard
+record NbaWatchEvent nbaWatchEvent watch edge guard ?indices
 record NbaSlotTarget nbaSlotTarget part value
 record NbaElementTarget nbaElementTarget slot indices value
 record NbaBitsTarget nbaBitsTarget parent indices position value

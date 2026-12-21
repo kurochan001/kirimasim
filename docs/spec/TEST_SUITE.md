@@ -693,3 +693,11 @@ before or after the clock, blocking and nonblocking writes, whole and
 selected clocks, input skews and cycle-counted outputs. Check VM,
 native, tier checks and saved SIR against an independent event trace.
 Reject malformed condition bindings and preserve unguarded SIR.
+
+### Captured clockvar indices (P16 M1, 14.15)
+
+Exercise bit and indexed part selects in event-controlled nonblocking
+assignments. Change the index after issue, then change the newly selected
+bits before changing the original ones. Include two pending controls,
+an issuer that returns, a skipped or repeated control, live guards,
+unknown and wide indices, malformed SIR and source-free replay.

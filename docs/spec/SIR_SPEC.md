@@ -1351,3 +1351,15 @@ list to preserve existing bytes. List at most two subroutine IDs, the event
 out absent conditions. Verify each ID names a one-bit guard in the same
 instance, uses only static integral condition operations and depends on
 neither a caller's frame nor internal sample storage.
+
+### Indices of clocking inputs in event-controlled NBAs (P16 M1)
+
+In format 1 an `nbaWatchEvent` may have `indices` after `guard`, a list of
+`NbaValueId` ordinals into the containing layout. Omit an empty list.
+At registration copy each named integral value, including all X/Z bits.
+Supply the same values to each invocation of the watch as input arguments
+in list order. The watch is an automatic, nonwaiting function with no
+enclosing activation. Require one integral input of the exact captured
+type per ordinal and reject invalid ordinals. Guards still take no
+arguments. The pending registration owns the copies until its existing
+callback release point (SCHEDULER_SPEC, 14.15 event controls).
