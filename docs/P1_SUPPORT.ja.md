@@ -115,7 +115,7 @@ automatic scalar/固定配列 event の既定値、task/fork の保持範囲、�
 | ネットの alias | 互換性のあるネットの全体、部分、連結、配列 | [P6 の alias とポートの規則](notes/p6-charge-storage-execution.ja.md)をビットごとに適用します。互換性のないネット型はエラーです。 |
 | 手続きからの駆動 | 対応する整数型の代入先への `assign` / `deassign`、`force` / `release` | 実数・unpacked 配列全体への指定と、スカラーのポートnetへの force は未対応（定数配列要素は対応） |
 | アサーション | 即時の `assert`、`assume`、`cover`。遅延即時アサーション（`#0`、`final`）。[ラベル指定の待機報告取消し](notes/deferred-label-cancellation.ja.md) | P5 で[単一クロックの並行アサーション](spec/ASSERTION_COVERAGE_SPEC.ja.md)にも対応しました。遅延アサーションのアクションから待機しうるタスクは呼べません。 |
-| スケジューラ | タイムスロット内の全イベントリージョンと参照アルゴリズム。クロッキングブロックの入力、出力、入出力。 | エッジ指定のスキューと出力の `#1step` スキューは未対応です。[クロッキングとアサーションの制限](REFERENCE_MANUAL.ja.md) |
+| スケジューラ | タイムスロット内の全イベントリージョンと参照アルゴリズム。クロッキングブロックの入力、出力、入出力。 | イベントの `or` とコンマ、出力の `#1step` スキューに対応しています。エッジ指定のスキューは未対応です。[クロッキングとアサーションの制限](REFERENCE_MANUAL.ja.md) |
 
 32 ビットを超える重みの `randcase` は未対応です。
 

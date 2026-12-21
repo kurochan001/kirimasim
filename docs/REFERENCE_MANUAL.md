@@ -420,7 +420,7 @@ The supported concurrency subset includes `fork` / `join` / `join_any` /
 `join_none`, `wait fork`, `disable fork`, named events and supported named
 block/task disable. Clocking blocks on static integral storage take
 `@(cb)`, inputs with `#1step`, `#0` and `#d` skews, outputs and inouts with
-`#d` skews, and synchronous drives with an intra-assignment `##n` to
+`#1step` and `#d` skews, and synchronous drives with an intra-assignment `##n` to
 variables and nets (SCHEDULER_SPEC, "Approved clocking blocks"). `##n` as a
 statement waits for events of the scope's `default clocking`; through a
 virtual interface, `@(v.cb)`, reads of `v.cb.x` and drives of `v.cb.x` use
@@ -430,8 +430,19 @@ static signal or fixed packed range. In `clocking cb @(edge clk iff en);`
 each rising or falling edge counts only if `en` is true at that change.
 A later change to `en` alone has no effect. The condition can combine
 local integral variables and nets, constants and fixed selections with
-pure operators. Compound events, edge skews and a `#1step` output skew
-remain unsupported.
+pure operators.
+
+Join events with `or` or a comma, as in
+`clocking cb @(posedge clk iff en or negedge rst_n);`. A falling reset
+edge counts even when `en` is false. A single change matching several
+terms advances the block by one cycle. Separate changes can advance it
+twice at the same time. All terms use the same samples and pending drives.
+
+An output may drive another bit of the variable that supplies the clock
+or even the clock bit itself. A change to that bit can trigger a new event.
+An output skew of `#1step` delays the update by one tick of the global
+precision. With 1 ps precision in the declaring module and 1 fs in
+another instance, that delay is 1 fs. Edge skews remain unsupported.
 
 An event control on a clocking input or inout reads the samples from the
 block. In `q <= @(negedge cb.bus[i]) d;` the assignment takes the value

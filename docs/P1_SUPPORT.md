@@ -125,7 +125,7 @@ expected 0 for a negative string accept either reading since kirimasim-tests
 | Net aliases | Whole nets, parts, concatenations and arrays of compatible nets | [P6 alias and port rules](notes/p6-charge-storage-execution.md) apply bit by bit. Incompatible net types remain errors. |
 | Procedural drivers | `assign` / `deassign`, `force` / `release` on supported integral targets | No real/whole-unpacked-array target or force of a scalar net connected through a port; constant array elements are supported |
 | Assertions | Immediate `assert`, `assume`, `cover`; deferred immediate assertions (`#0`, `final`); [selective pending-report cancellation by label](notes/deferred-label-cancellation.md) | P5 added [single-clock concurrent assertions](spec/ASSERTION_COVERAGE_SPEC.md). A deferred assertion action cannot call a task that may wait. |
-| Scheduler | All time-slot regions and the reference scheduling algorithm. Clocking blocks support input, output and inout signals. | Edge skews and a `#1step` output skew remain unsupported. [Clocking and assertion limits](REFERENCE_MANUAL.md) |
+| Scheduler | All time-slot regions and the reference scheduling algorithm. Clocking blocks support input, output and inout signals. | Clocking blocks support `or`, comma and `#1step` output skews. Edge skews remain unsupported. [Clocking and assertion limits](REFERENCE_MANUAL.md) |
 
 `randcase` weights wider than 32 bits are not implemented.
 
