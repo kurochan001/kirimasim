@@ -1846,7 +1846,8 @@ private:
                             slot.viewOf != sir::kNone || slot.kind != sir::SlotKind::Var)
                             return false;
                         issues = true;
-                    } else if (ins.op != Op::CodeHit && !sir::staticIntegralConditionOp(ins.op))
+                    } else if (ins.op != Op::CodeHit && ins.op != Op::CodeExpr &&
+                               !sir::staticIntegralConditionOp(ins.op))
                         return false;
                 }
             }
@@ -1937,7 +1938,7 @@ private:
                         ++writeSites;
                         if (in.operands.front().asSlot() != output) return;
                     } else if (in.op != Op::Load && in.op != Op::Br && in.op != Op::BrIf &&
-                               in.op != Op::Ret && in.op != Op::CodeHit &&
+                               in.op != Op::Ret && in.op != Op::CodeHit && in.op != Op::CodeExpr &&
                                (in.result == sir::kNone ||
                                 std::ranges::any_of(in.operands, [](const auto& arg) {
                                     return arg.kind != Operand::Kind::Temp &&
@@ -10383,6 +10384,10 @@ private:
             if (!context_.coverage().hitExpression(index, words)) {
                 sched_.fail("invalid expression coverage probe");
                 return false;
+            }
+            if (nativeCheck_) {
+                nativeCheck_->codeHit(index, words);
+                sched_.checkFusionHit(index, words);
             }
             return true;
         }

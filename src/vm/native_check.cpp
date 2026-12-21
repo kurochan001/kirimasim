@@ -241,20 +241,20 @@ kirima_status NativeCheck::evaluate(kirima_resume_fn fn, std::uint32_t process,
     // Replay the precise branch at which the reference VM took SIGINT or
     // reached its deadline. Reading the live clock again would move that stop.
     api.query_service = [](std::uint32_t id, std::uint32_t version) -> const void* {
-        if (id == KIRIMA_SERVICE_CODE_COVERAGE && version == KIRIMA_CODE_COVERAGE_VERSION) {
+        if (id == KIRIMA_SERVICE_CODE_COVERAGE) {
             // Compare online. No allocation or live counter access in the shadow.
-            static constexpr kirima_code_coverage_api_v1 coverage{
-                sizeof(kirima_code_coverage_api_v1), [](kirima_context* ctx, uint32_t point) {
-                    auto& check = *reinterpret_cast<NativeCheck*>(ctx);
-                    if (check.nextHit_ >= check.hits_.size() ||
-                        check.hits_[check.nextHit_] != point) {
-                        if (!check.wrongHit_) check.wrongHit_ = point;
-                        return KIRIMA_ERROR;
-                    }
-                    ++check.nextHit_;
-                    return KIRIMA_DONE;
+            static constexpr kirima_code_coverage_api_v2 coverage{
+                {sizeof(kirima_code_coverage_api_v2),
+                 [](kirima_context* ctx, uint32_t point) {
+                     return reinterpret_cast<NativeCheck*>(ctx)->compareHit(point, nullptr);
+                 }},
+                [](kirima_context* ctx, uint32_t index, const std::uint64_t* states) {
+                    if (!states) return KIRIMA_ERROR;
+                    return reinterpret_cast<NativeCheck*>(ctx)->compareHit(index, states);
                 }};
-            return &coverage;
+            if (version == KIRIMA_CODE_COVERAGE_VERSION) return &coverage.v1;
+            if (version == KIRIMA_CODE_COVERAGE_EXPR_VERSION) return &coverage;
+            return nullptr;
         }
         static constexpr auto service = [] {
             kirima_process_api table{};
@@ -323,11 +323,26 @@ kirima_status NativeCheck::evaluate(kirima_resume_fn fn, std::uint32_t process,
         wrong_ = counted_.slot.index();
     return status;
 }
+kirima_status NativeCheck::compareHit(std::uint32_t point, const std::uint64_t* states) {
+    if (nextHit_ < hits_.size()) {
+        const auto& expected = hits_[nextHit_];
+        if (point == expected.point && (states == nullptr) == expected.states.empty() &&
+            (!states || std::equal(expected.states.begin(), expected.states.end(), states))) {
+            ++nextHit_;
+            return KIRIMA_DONE;
+        }
+    }
+    if (!wrongHit_) wrongHit_ = point;
+    return KIRIMA_ERROR;
+}
 std::string NativeCheck::codeMismatch(std::uint32_t body) const {
     if (!wrongHit_ && nextHit_ == hits_.size()) return {};
-    return "tier-check code hit mismatch in process " + std::to_string(body) + " at hit " +
-           std::to_string(nextHit_) + " expected " +
-           (nextHit_ < hits_.size() ? std::to_string(hits_[nextHit_]) : "end") + " got " +
+    const auto where = "tier-check code hit mismatch in process " + std::to_string(body) +
+                       " at hit " + std::to_string(nextHit_);
+    if (wrongHit_ && nextHit_ < hits_.size() && *wrongHit_ == hits_[nextHit_].point)
+        return where + " expression term states differ at index " + std::to_string(*wrongHit_);
+    return where + " expected " +
+           (nextHit_ < hits_.size() ? std::to_string(hits_[nextHit_].point) : "end") + " got " +
            (wrongHit_ ? std::to_string(*wrongHit_) : "end");
 }
 bool NativeCheck::matchesFrame(std::span<const kernel::W4> frame, bool checkBranches) const {

@@ -69,10 +69,14 @@ std::string attachModule(const sir::VerifiedDesign& verified, const NativeFacts&
     if (kirima_validate_module(api, descriptor, &identity, layouts.data(),
                                static_cast<std::uint32_t>(layouts.size())) != KIRIMA_MODULE_OK)
         return "native module identity or layout mismatch";
-    bool hasCoverage = false;
+    const auto expectedCoverage = facts.expressionCoverage ? KIRIMA_CODE_COVERAGE_EXPR_VERSION
+                                  : facts.codeCoverage     ? KIRIMA_CODE_COVERAGE_VERSION
+                                                           : 0u;
+    std::uint32_t coverage = 0;
     for (std::uint32_t i = 0; i < descriptor->service_count; ++i)
-        if (descriptor->services[i].id == KIRIMA_SERVICE_CODE_COVERAGE) hasCoverage = true;
-    if (hasCoverage != facts.codeCoverage || (hasCoverage && verified.design().codeKinds.empty()))
+        if (descriptor->services[i].id == KIRIMA_SERVICE_CODE_COVERAGE)
+            coverage = descriptor->services[i].version;
+    if (coverage != expectedCoverage || (coverage && verified.design().codeKinds.empty()))
         return "native module code coverage service mismatch";
     if (facts.callsWaitingTasks &&
         (!descriptor->services ||

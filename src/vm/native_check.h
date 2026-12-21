@@ -33,7 +33,9 @@ public:
     explicit NativeCheck(kernel::Store& store) : store_(store) {}
     void reset(Budget budget, std::span<const kernel::W4> frame,
                kernel::SlotId countedSlot = kernel::kNone);
-    void codeHit(std::uint32_t point) { hits_.push_back(point); }
+    void codeHit(std::uint32_t point, std::span<const std::uint64_t> states = {}) {
+        hits_.push_back({point, {states.begin(), states.end()}});
+    }
     [[nodiscard]] std::string codeMismatch(std::uint32_t body) const;
     void branch(bool interrupted) {
         ++referenceBranches_;
@@ -65,7 +67,12 @@ public:
     [[nodiscard]] std::optional<std::uint32_t> mismatch() const;
 
 private:
-    std::vector<std::uint32_t> hits_;
+    struct Hit {
+        std::uint32_t point;
+        std::vector<std::uint64_t> states;
+    };
+    std::vector<Hit> hits_;
+    kirima_status compareHit(std::uint32_t point, const std::uint64_t* states);
     std::size_t nextHit_ = 0;
     std::optional<std::uint32_t> wrongHit_;
     std::vector<kernel::W4> inputs_;

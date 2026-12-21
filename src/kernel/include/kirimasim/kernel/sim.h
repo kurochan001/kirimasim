@@ -603,7 +603,7 @@ public:
         std::uint64_t unsupportedFallbacks = 0, capacityFallbacks = 0;
     };
     // Called only by the VM's reference write observer in tier-check.
-    void checkFusionHit(std::uint32_t point);
+    void checkFusionHit(std::uint32_t point, std::span<const std::uint64_t> states = {});
     void checkFusionWrite(SlotBits target, const std::uint64_t* value);
     void enableFusionReport() { reportFusion_ = true; }
     struct FusionRegion {
@@ -2239,6 +2239,7 @@ private:
         std::vector<kirima_fusion_write> records;
         struct Hit {
             std::uint32_t rank, point;
+            std::vector<std::uint64_t> states;
         };
         std::vector<Hit> hits;
         std::size_t nextHit = 0;

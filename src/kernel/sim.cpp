@@ -1131,22 +1131,33 @@ void Scheduler::startFusionCheck(const kirima_fusion_body& body, std::uint64_t r
         struct Shadow {
             FusionCheck& check;
             kirima_fusion_batch& batch;
-        };
-        static constexpr kirima_code_coverage_api_v1 service{
-            sizeof(kirima_code_coverage_api_v1), [](kirima_context* ctx, uint32_t point) {
-                auto& shadow = *reinterpret_cast<Shadow*>(ctx);
-                const auto rank = std::countr_zero(shadow.batch.ready & ~shadow.batch.visited);
+            const Coverage& coverage;
+            kirima_status record(std::uint32_t point, std::span<const std::uint64_t> states) const {
+                const auto rank = std::countr_zero(batch.ready & ~batch.visited);
                 try {
-                    shadow.check.hits.push_back({static_cast<std::uint32_t>(rank), point});
+                    check.hits.push_back(
+                        {static_cast<std::uint32_t>(rank), point, {states.begin(), states.end()}});
                 } catch (const std::bad_alloc&) {
                     return KIRIMA_ERROR;
                 } catch (const std::length_error&) {
                     return KIRIMA_ERROR;
                 }
                 return KIRIMA_DONE;
+            }
+        };
+        static constexpr kirima_code_coverage_api_v2 service{
+            {sizeof(kirima_code_coverage_api_v2),
+             [](kirima_context* ctx, uint32_t point) {
+                 return reinterpret_cast<Shadow*>(ctx)->record(point, {});
+             }},
+            [](kirima_context* ctx, uint32_t index, const std::uint64_t* states) {
+                const auto& shadow = *reinterpret_cast<Shadow*>(ctx);
+                const auto n = shadow.coverage.expressionWords(index);
+                if (!states || !n) return KIRIMA_ERROR;
+                return shadow.record(index, {states, n});
             }};
-        kirima_code_coverage_batch_v1 covered{view, &service, 0};
-        Shadow shadow{check, covered.batch};
+        kirima_code_coverage_batch_v1 covered{view, &service.v1, 0};
+        Shadow shadow{check, covered.batch, ctx_.coverage()};
         body.evaluate(reinterpret_cast<kirima_context*>(&shadow), &covered.batch);
         if (covered.failed) {
             outOfMemory();
@@ -1206,17 +1217,22 @@ void Scheduler::failFusionHit(std::optional<std::uint32_t> expected) {
     const auto& check = fusionCheck_;
     const bool recorded =
         check.nextHit < check.hits.size() && check.hits[check.nextHit].rank == check.rank;
-    fail("tier-check fused code hit mismatch in process " + std::to_string(check.row) + " at hit " +
-         std::to_string(check.nextHit) + " expected " +
-         (expected ? std::to_string(*expected) : "end") + " got " +
+    const auto where = "tier-check fused code hit mismatch in process " +
+                       std::to_string(check.row) + " at hit " + std::to_string(check.nextHit);
+    if (recorded && expected && *expected == check.hits[check.nextHit].point) {
+        fail(where + " expression term states differ at index " + std::to_string(*expected));
+        return;
+    }
+    fail(where + " expected " + (expected ? std::to_string(*expected) : "end") + " got " +
          (recorded ? std::to_string(check.hits[check.nextHit].point) : "end"));
 }
 
-void Scheduler::checkFusionHit(std::uint32_t point) {
+void Scheduler::checkFusionHit(std::uint32_t point, std::span<const std::uint64_t> states) {
     auto& check = fusionCheck_;
     if (!check.active) return;
     if (check.nextHit >= check.hits.size() || check.hits[check.nextHit].rank != check.rank ||
-        check.hits[check.nextHit].point != point) {
+        check.hits[check.nextHit].point != point ||
+        !std::ranges::equal(check.hits[check.nextHit].states, states)) {
         failFusionHit(point);
         return;
     }
@@ -1271,9 +1287,9 @@ void Scheduler::evaluateFusedComb(const kirima_fusion_body& fusion, std::uint64_
             fusion.evaluate(toC(ctx_), &view);
     } else {
         const auto* service =
-            static_cast<const kirima_code_coverage_api_v1*>(kirima_get_kernel_api()->query_service(
-                KIRIMA_SERVICE_CODE_COVERAGE, KIRIMA_CODE_COVERAGE_VERSION));
-        kirima_code_coverage_batch_v1 covered{view, service, 0};
+            static_cast<const kirima_code_coverage_api_v2*>(kirima_get_kernel_api()->query_service(
+                KIRIMA_SERVICE_CODE_COVERAGE, KIRIMA_CODE_COVERAGE_EXPR_VERSION));
+        kirima_code_coverage_batch_v1 covered{view, &service->v1, 0};
         fusion.evaluate(toC(ctx_), &covered.batch);
         if (covered.failed) {
             fail("invalid generated coverage point in fused body");

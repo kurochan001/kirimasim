@@ -253,7 +253,7 @@ bool chainLink(const sir::Design& d, const sir::Process& p, const IslandCandidat
         if (ins.op == Op::Load) {
             if (ins.operands.front().asSlot() != t.range.slot) return false;
             reads = true;
-        } else if (ins.op != Op::Store && ins.op != Op::CodeHit &&
+        } else if (ins.op != Op::Store && ins.op != Op::CodeHit && ins.op != Op::CodeExpr &&
                    (!sir::staticIntegralConditionOp(ins.op) || ins.op == Op::LoadElem))
             return false;
     }

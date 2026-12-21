@@ -128,6 +128,7 @@ vm::NativeFacts nativeFacts(const codegen::Model& model) {
     facts.callsWaitingTasks = model.callsWaitingTasks;
     facts.hasFusion = model.hasFusion;
     facts.codeCoverage = model.codeCoverage;
+    facts.expressionCoverage = model.expressionCoverage;
     facts.variableSites.reserve(model.variableSites.size());
     for (const auto& s : model.variableSites)
         facts.variableSites.push_back(
@@ -239,7 +240,8 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
     }
     if (model.codeCoverage) {
         append(std::to_string(KIRIMA_SERVICE_CODE_COVERAGE));
-        append(std::to_string(KIRIMA_CODE_COVERAGE_VERSION));
+        append(std::to_string(model.expressionCoverage ? KIRIMA_CODE_COVERAGE_EXPR_VERSION
+                                                       : KIRIMA_CODE_COVERAGE_VERSION));
         append(hex(digest));
         append(options.check ? "check" : "execute");
     }

@@ -127,6 +127,7 @@ bool waitingCaller(const sir::Design& d, const sir::Process& p, std::uint64_t ma
                     case Op::Fload:
                     case Op::Fstore:
                     case Op::CodeHit:
+                    case Op::CodeExpr:
                     case Op::Ret: break;
                     case Op::Add:
                     case Op::Sub:
@@ -1237,6 +1238,33 @@ private:
         }
         return true;
     }
+    void emitProbeFailure() {
+        if (fusedWords_)
+            out_ << "{reinterpret_cast<kirima_code_coverage_batch_v1*>(&batch)->failed=1;"
+                    "return;}";
+        else
+            out_ << (inPart_ ? "{result=KIRIMA_ERROR;return;}" : "return KIRIMA_ERROR;");
+        out_ << "\n";
+    }
+    void emitExpressionHit(const sir::Instr& in) {
+        const auto& args = in.operands;
+        out_ << "  { const auto* coverage = ";
+        if (fusedWords_)
+            out_ << "reinterpret_cast<const kirima_code_coverage_api_v2*>("
+                    "reinterpret_cast<kirima_code_coverage_batch_v1*>(&batch)->coverage)";
+        else
+            out_ << "static_cast<const kirima_code_coverage_api_v2*>(f.kernel->query_service("
+                    "KIRIMA_SERVICE_CODE_COVERAGE,KIRIMA_CODE_COVERAGE_EXPR_VERSION))";
+        out_ << ";\n    uint64_t states[" << (args.size() - 1 + 31) / 32 << "]{};\n";
+        for (std::size_t i = 0; i < args.size() - 1; ++i) {
+            out_ << "    { const W4 term = " << value(args[i + 1]) << "; states[" << i / 32
+                 << "] |= (term.b ? 2ULL : (term.a & 1ULL)) << " << 2 * (i % 32) << "; }\n";
+        }
+        out_ << "    if (coverage->expr(ctx," << d_.constant(args.front().asConst()).aWords.front()
+             << "u,states) != KIRIMA_DONE) ";
+        emitProbeFailure();
+        out_ << "  }\n";
+    }
     // The verifier has already resolved each target to a measured row.
     // Read the existing truth value once, including its unknown plane.
     void emitHit(const sir::Instr& in) {
@@ -1255,18 +1283,17 @@ private:
                 out_ << (i == 0 ? "(pred.b || pred.a) && " : "(pred.b || !pred.a) && ");
             out_ << "coverage->hit(ctx," << d_.constant(args[i].asConst()).aWords.front()
                  << "u) != KIRIMA_DONE) ";
-            if (fusedWords_)
-                out_ << "{reinterpret_cast<kirima_code_coverage_batch_v1*>(&batch)->failed=1;"
-                        "return;}";
-            else
-                out_ << (inPart_ ? "{result=KIRIMA_ERROR;return;}" : "return KIRIMA_ERROR;");
-            out_ << "\n";
+            emitProbeFailure();
         };
         emitIndex(0);
         if (args.size() == 3) emitIndex(1);
         out_ << "  }\n";
     }
     bool instruction(const sir::Instr& in) {
+        if (in.op == Op::CodeExpr) {
+            emitExpressionHit(in);
+            return true;
+        }
         if (in.op == Op::CodeHit) {
             emitHit(in);
             return true;
@@ -1508,7 +1535,8 @@ ScalarFunction Body::emitFunction(sir::SubroutineId id, const sir::Subroutine& s
             } else if (in.op == Op::Ret) {
                 if (in.operands.size() != 1 || type(in.operands[0]) != sub.returnType) return {};
                 out_ << "  result = " << value(in.operands[0]) << "; return KIRIMA_DONE;\n";
-            } else if (in.op == Op::Br || in.op == Op::BrIf || in.op == Op::CodeHit) {
+            } else if (in.op == Op::Br || in.op == Op::BrIf || in.op == Op::CodeHit ||
+                       in.op == Op::CodeExpr) {
                 if (!instruction(in)) return {};
             } else if (!scalar(in.type) ||
                        !std::ranges::all_of(in.operands,
@@ -1544,7 +1572,7 @@ std::string emitFusion(const sir::Design& d, std::vector<analysis::IslandMember>
         outputs[output.index()] = m.process;
         std::size_t size = 0;
         for (const auto& in : proc.blocks.front().instrs) {
-            if (in.op == Op::CodeHit) {
+            if (in.op == Op::CodeHit || in.op == Op::CodeExpr) {
                 covered = true;
                 continue;
             }
@@ -1878,13 +1906,17 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
                             options.approximateTwoState, options.checkFusion, functions);
     result.hasFusion = !fusion.empty();
     std::set<std::uint32_t> udpTypes, called;
+    const auto probe = [&](Op op) {
+        if (op == Op::CodeHit || op == Op::CodeExpr) result.codeCoverage = true;
+        if (op == Op::CodeExpr) result.expressionCoverage = true;
+    };
     for (const auto id : result.bodies) {
         const auto& blocks = d.process(id).blocks;
         const auto only = emittedBlocks.find(id.index());
         for (std::size_t b = 0; b < blocks.size(); ++b) {
             if (only != emittedBlocks.end() && !only->second[b]) continue;
             for (const auto& ins : blocks[b].instrs) {
-                if (ins.op == Op::CodeHit) result.codeCoverage = true;
+                probe(ins.op);
                 if (ins.op == Op::Udp) udpTypes.insert(ins.operands.front().id);
                 if (ins.op == Op::Call) called.insert(ins.operands.front().id);
             }
@@ -1894,9 +1926,8 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
     if (!d.codeKinds.empty()) {
         for (const auto id : called)
             for (const auto& block : d.subroutines[id].blocks)
-                if (std::ranges::any_of(block.instrs,
-                                        [](const auto& in) { return in.op == Op::CodeHit; }))
-                    result.codeCoverage = true;
+                for (const auto& in : block.instrs)
+                    probe(in.op);
     }
     const bool needsProcessService = !result.checkpointBodies.empty();
     if (result.codeCoverage) out << "#include \"kirimasim/kernel/code_coverage_abi.h\"\n";
@@ -2089,7 +2120,9 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
                               unsigned(result.codeCoverage);
     if (serviceCount) {
         out << "constexpr kirima_service_requirement services[] = {";
-        if (result.codeCoverage)
+        if (result.expressionCoverage)
+            out << "{KIRIMA_SERVICE_CODE_COVERAGE,KIRIMA_CODE_COVERAGE_EXPR_VERSION},";
+        else if (result.codeCoverage)
             out << "{KIRIMA_SERVICE_CODE_COVERAGE,KIRIMA_CODE_COVERAGE_VERSION},";
         if (needsProcessService) out << "{KIRIMA_SERVICE_PROCESS,KIRIMA_PROCESS_VERSION},";
         if (result.callsWaitingTasks)
