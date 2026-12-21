@@ -338,6 +338,10 @@ struct ClockingTrigger {
     WaitItem clock;
     std::optional<ClockingCondition> condition = {};
 };
+struct SampleTrigger {
+    WaitItem clock;
+    std::vector<std::uint32_t> conditions = {};
+};
 struct SampleHistory {
     WaitItem clock;
     SlotId previous;
@@ -347,6 +351,22 @@ struct SampleHistory {
     /// Static conditions read at the edge, with no waiting activation.
     std::vector<std::uint32_t> conditions = {};
     ModulePathEvaluator evaluator = {};
+    std::vector<SampleTrigger> alternatives = {};
+
+    template <class Predicate> bool anyTrigger(Predicate test) const {
+        if (test(*this)) return true;
+        for (const auto& term : alternatives)
+            if (test(term)) return true;
+        return false;
+    }
+    template <class Action> void eachClockSlot(Action apply) const {
+        apply(clock.part.slot);
+        for (const auto& term : alternatives)
+            apply(term.clock.part.slot);
+    }
+    bool watches(SlotId id) const {
+        return anyTrigger([&](const auto& term) { return term.clock.part.slot == id; });
+    }
     bool holds(SlotId id) const {
         return id == previous || std::ranges::find(earlier, id) != earlier.end();
     }

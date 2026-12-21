@@ -320,12 +320,18 @@ KIRIMASIM_SIR_FIELD(ClockingOutput, target, value)
 KIRIMASIM_SIR_FIELD(ClockingOutput, skew, value)
 KIRIMASIM_SIR_FIELD(ClockingOutput, loc, value)
 
+KIRIMASIM_SIR_RECORD(SampleEvent, "sampleEvent")
+KIRIMASIM_SIR_FIELD(SampleEvent, range, value)
+KIRIMASIM_SIR_FIELD(SampleEvent, edge, value)
+KIRIMASIM_SIR_FIELD(SampleEvent, guards, optional)
+
 KIRIMASIM_SIR_RECORD(SampleClock, "sampleClock")
 KIRIMASIM_SIR_FIELD(SampleClock, range, value)
 KIRIMASIM_SIR_FIELD(SampleClock, edge, value)
 KIRIMASIM_SIR_FIELD(SampleClock, previous, value)
 KIRIMASIM_SIR_FIELD(SampleClock, earlier, optional)
 KIRIMASIM_SIR_FIELD(SampleClock, guards, optional)
+KIRIMASIM_SIR_FIELD(SampleClock, alternatives, optional)
 
 KIRIMASIM_SIR_RECORD(SampledInput, "sampledInput")
 KIRIMASIM_SIR_FIELD(SampledInput, instance, value)

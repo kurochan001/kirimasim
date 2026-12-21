@@ -220,8 +220,136 @@ endmodule
         run(exe, work, source.name, expect=2)
 
 
+# All 16 possible transitions of a four-state bit. Keep the oracle
+# independent of generated code and of the schedule of calls.
+RISES = {'01', '0x', '0z', 'x1', 'z1'}
+FALLS = {'10', '1x', '1z', 'x0', 'z0'}
+VALUES = '01xz0z1x00x11zzxx01'
+TRACE = [(VALUES[i % 19], VALUES[(i + 5) % 19], VALUES[(i + 11) % 19],
+          '101x01z'[i % 7], '01xz1'[i % 5]) for i in range(76)]
+CLOCKS = [
+    ('bus', ''), ('bus[0]', ''), ('edge bus', ''), ('posedge bus', ''),
+    ('bus[65]', ''), ('edge side', ''),
+    ('edge side or bus[0]', ''), ('edge side, bus[65]', ''),
+    ('posedge bus[65] iff en or negedge side iff !en, bus[0]', ''),
+    ('posedge bus[65] iff en or negedge side iff !en, bus[0]', 'keep'),
+    ('edge bus[65] or edge bus[0] or side', 'keep'),
+    ('', ''), ('', 'keep'),
+]
+
+
+def list_oracle(state):
+    """Filter a trace of complete time slots. Index each accepted subsequence."""
+    def bit(x):
+        return '0' if state == 2 and x in 'xz' else x
+
+    history = [[0, 0] for _ in CLOCKS]
+    high = low = side = '0'
+    for i, step in enumerate(TRACE, 1):
+        h, l, s, enable, keep = map(bit, step)
+        rising = high + h in RISES
+        falling = side + s in FALLS
+        lo_edge = low + l in RISES | FALLS
+        hi_edge = high + h in RISES | FALLS
+        side_edge = side + s in RISES | FALLS
+        default = (rising and enable == '1') or (falling and enable == '0')
+        mixed = default or low != l
+        ticks = [
+            high != h or low != l, low != l, lo_edge, low + l in RISES, high != h,
+            side_edge, side_edge or low != l, side_edge or high != h,
+            mixed, mixed, hi_edge or lo_edge or side != s, default, default,
+        ]
+        for samples, tick, (_, gate) in zip(history, ticks, CLOCKS):
+            if tick and (not gate or keep == '1'):
+                samples.append(i)
+        high, low, side = h, l, s
+        if i % 4 == 0:  # No call, still part of the history.
+            continue
+        seen = [str(i)]
+        for samples in history:
+            seen.extend(map(str, (samples[-1], samples[-2])))
+        # Sampled operands at the checking time, versus the previous
+        # time with an event on the last explicit list without a gate.
+        prev = history[8][-1]
+        now = i + 100
+        seen.extend(str(int(x)) for x in
+                    (now == prev, now != prev, now % 2 > prev % 2, now % 2 < prev % 2))
+        yield ' '.join(seen).encode()
+
+
+def list_design(op):
+    lines = ['module top;', '  logic [65:0] bus = 0;', '  logic side = 0, en, keep;',
+             '  int d;', '  default clocking cb @(posedge bus[65] iff en or negedge side iff !en);',
+             '  endclocking', '  task automatic report(input int tick);']
+    probes = ['tick']
+    for event, gate in CLOCKS:
+        suffix = (',' + gate if event or gate else '') + (f',@({event})' if event else '')
+        probes += [f'$past(d,{n}{suffix})' for n in (1, 2)]
+    probes += [f'${name}(d,@({CLOCKS[8][0]}))' for name in ('stable', 'changed', 'rose', 'fell')]
+    lines += ['    $display("' + ' '.join(['%0d'] * len(probes)) + '",',
+              '      ' + ',\n      '.join(probes) + ');', '  endtask', '  initial begin']
+    for i, (h, l, s, en, gate) in enumerate(TRACE, 1):
+        # Both changes happen at one time, before the gates are inverted.
+        lines += [f'    d = {i}; #1 d = {i + 100};',
+                  f"    en {op} 1'b{en}; keep {op} 1'b{gate};",
+                  f"    bus {op} {{1'b{h}, 64'b0, 1'b{l}}}; side {op} 1'b{s};",
+                  f"    en {op} 1'b{int(en != '1')}; keep {op} 1'b{int(gate != '1')};",
+                  '    #1;']
+        if i % 4:
+            lines.append(f'    report({i});')
+    return '\n'.join([*lines, '  end', 'endmodule', ''])
+
+
+def check_lists(exe, work):
+    src, model = work / 'lists.sv', work / 'lists.sir'
+    for op in ('=', '<='):
+        src.write_text(list_design(op))
+        saved = run(exe, work, '--dump-sir=1', src.name)
+        model.write_bytes(saved)
+        for design in (src.name, '--load-sir=lists.sir'):
+            if design.startswith('--load'):
+                src.unlink()
+            for state in (2, 4):
+                want = list(list_oracle(state))
+                for tier in ('--tier=vm', '--tier=native', '--tier-check'):
+                    got = run(exe, work, f'--state={state}', '--cache-dir=cache', tier,
+                              design).splitlines()
+                    assert len(got) == len(want), (len(got), len(want))
+                    for line, expected in zip(got, want):
+                        assert line == expected, (op, design, state, tier, line, expected)
+        # Break a guard only on an alternative. No simulation may start.
+        prefix, terms = saved.split(b'alternatives=', 1)
+        broken = re.sub(rb'guards=\[\d+', b'guards=[4000000000', terms, count=1)
+        assert broken != terms
+        model.write_bytes(prefix + b'alternatives=' + broken)
+        run(exe, work, '--load-sir=lists.sir', expect=2)
+
+    # Inference wins over the lexical default, and an explicit argument
+    # wins over both. The initial block has no inferred clock.
+    src.write_text("""module top;
+  bit a, b;
+  int d, inferred, explicit_clock;
+  default clocking base @(posedge a); endclocking
+  always @(posedge b) begin
+    inferred = $past(d);
+    explicit_clock = $past(d, 1, , @(posedge a));
+  end
+  initial begin
+    d = 2; #1 a = 1; d = 3;
+    #1 b = 1; #1 b = 0; d = 4;
+    #1 b = 1; #1 $display("%0d %0d %0d", inferred, explicit_clock, $past(d));
+  end
+endmodule
+""")
+    model.write_bytes(run(exe, work, '--dump-sir=1', src.name))
+    for design in (src.name, '--load-sir=lists.sir'):
+        for tier in ('--tier=vm', '--tier=native', '--tier-check'):
+            assert run(exe, work, tier, '--cache-dir=cache', design) == b'3 2 2\n'
+
+
 def check(exe, work):
     inferred_clocks(exe, work)
+    check_lists(exe, work)
     (work / 'top.sv').write_text(circuit())
     # A history cannot retain an automatic local after its caller returns.
     (work / 'automatic.sv').write_text("""module top;

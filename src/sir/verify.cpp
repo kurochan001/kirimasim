@@ -602,44 +602,48 @@ private:
             destination(input.current);
             if (input.clock.has_value()) {
                 const auto& clock = *input.clock;
-                if (clock.guards.size() > 2) bad("too many history clock conditions");
-                for (const auto id : clock.guards) {
-                    if (id.index() >= d_.subroutines.size()) {
-                        bad("invalid history guard");
-                        continue;
-                    }
-                    const auto& guard = d_.subroutine(id);
-                    if (guard.kind != SubroutineKind::Guard || guard.instance != input.instance ||
-                        !width1(guard.returnType))
-                        bad("history needs a one-bit guard of its instance");
-                    for (const auto& block : guard.blocks)
-                        for (const auto& ins : block.instrs) {
-                            if (!staticIntegralConditionOp(ins.op))
-                                bad("history guard must be a static integral condition");
-                            for (const auto& arg : ins.operands) {
-                                if (arg.kind == Operand::Kind::Frame)
-                                    bad("history guard cannot use a waiting frame");
-                                if (arg.kind != Operand::Kind::Slot) continue;
-                                if (arg.id >= d_.slots.size() ||
-                                    !isIntegral(d_.slot(arg.asSlot()).type) ||
-                                    d_.slot(arg.asSlot()).subroutine != kNone)
-                                    bad("history guard needs static integral storage");
-                                else
-                                    sources.insert(physicalSlot(d_, arg.asSlot()));
-                            }
-                        }
-                }
                 destination(clock.previous);
                 for (const auto slot : clock.earlier)
                     destination(slot);
-                const auto& c = clock.range;
-                if (!validSlotRange(d_, c) || !isIntegral(d_.slot(c.slot).type) ||
-                    !d_.slot(c.slot).dims.empty() || c.firstElem != 0 || c.numElems > 1 ||
-                    (c.width == 0 ? d_.slot(c.slot).type.width : c.width) != 1 ||
-                    (clock.edge != Edge::Pos && clock.edge != Edge::Neg))
-                    bad("invalid one-bit history clock");
-                else
-                    sources.insert(physicalSlot(d_, c.slot));
+                const auto checkTerm = [&](const auto& term) {
+                    if (term.guards.size() > 2) bad("too many history clock conditions");
+                    for (const auto id : term.guards) {
+                        if (id.index() >= d_.subroutines.size()) {
+                            bad("invalid history guard");
+                            continue;
+                        }
+                        const auto& guard = d_.subroutine(id);
+                        if (guard.kind != SubroutineKind::Guard ||
+                            guard.instance != input.instance || !width1(guard.returnType))
+                            bad("history needs a one-bit guard of its instance");
+                        for (const auto& block : guard.blocks)
+                            for (const auto& ins : block.instrs) {
+                                if (!staticIntegralConditionOp(ins.op))
+                                    bad("history guard must be a static integral condition");
+                                for (const auto& arg : ins.operands) {
+                                    if (arg.kind == Operand::Kind::Frame)
+                                        bad("history guard cannot use a waiting frame");
+                                    if (arg.kind != Operand::Kind::Slot) continue;
+                                    if (arg.id >= d_.slots.size() ||
+                                        !isIntegral(d_.slot(arg.asSlot()).type) ||
+                                        d_.slot(arg.asSlot()).subroutine != kNone)
+                                        bad("history guard needs static integral storage");
+                                    else
+                                        sources.insert(physicalSlot(d_, arg.asSlot()));
+                                }
+                            }
+                    }
+                    const auto& c = term.range;
+                    if (!validSlotRange(d_, c) || !isIntegral(d_.slot(c.slot).type) ||
+                        !d_.slot(c.slot).dims.empty() || c.firstElem != 0 || c.numElems > 1 ||
+                        static_cast<unsigned>(term.edge) > static_cast<unsigned>(Edge::Both))
+                        bad("invalid static packed history clock");
+                    else
+                        sources.insert(physicalSlot(d_, c.slot));
+                };
+                checkTerm(clock);
+                for (const auto& term : clock.alternatives)
+                    checkTerm(term);
             }
         }
         targets.insert(events.begin(), events.end());

@@ -3536,10 +3536,11 @@ void Scheduler::notify(SlotId s, std::uint32_t elem, std::uint32_t lsb, std::uin
         if (clockingSealed_ && s.index() < samplesByClock_.size())
             for (auto index : samplesByClock_[s.index()]) {
                 auto& row = sampled_[index];
-                if (row.history &&
-                    slotEventMatches(row.history->clock, s, l, elem, lsb, width, old, now) &&
-                    std::ranges::all_of(row.history->conditions, [&](const auto id) {
-                        return clockConditionMatches(row.history->evaluator, id);
+                if (row.history && row.history->anyTrigger([&](const auto& term) {
+                        return slotEventMatches(term.clock, s, l, elem, lsb, width, old, now) &&
+                               std::ranges::all_of(term.conditions, [&](const auto id) {
+                                   return clockConditionMatches(row.history->evaluator, id);
+                               });
                     }))
                     row.ticked = true;
             }

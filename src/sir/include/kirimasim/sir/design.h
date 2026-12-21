@@ -535,6 +535,13 @@ struct InterfaceSpecialization {
     std::vector<InterfaceMember> members;
 };
 
+/// One additional term of the same sampling clock (9.4.2.1, 16.9.3).
+struct SampleEvent {
+    SlotRange range;
+    Edge edge = Edge::Pos;
+    std::vector<SubroutineId> guards;
+};
+
 struct SampleClock {
     SlotRange range;
     Edge edge = Edge::Pos;
@@ -544,6 +551,7 @@ struct SampleClock {
     std::vector<SlotId> earlier;
     /// Event iff followed by the optional third argument of $past.
     std::vector<SubroutineId> guards;
+    std::vector<SampleEvent> alternatives;
 };
 
 struct SampledInput {

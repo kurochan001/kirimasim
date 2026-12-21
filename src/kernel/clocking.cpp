@@ -91,7 +91,7 @@ ClockingError Scheduler::addClockingBlock(std::span<const ClockingTrigger> trigg
                 row.current == in.source.slot ||
                 (row.history &&
                  (row.history->holds(in.target.slot) || row.history->holds(in.source.slot) ||
-                  row.history->clock.part.slot == in.target.slot)))
+                  row.history->watches(in.target.slot))))
                 return ClockingError::Invalid;
         }
     }
@@ -171,16 +171,29 @@ ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
         return ClockingError::Invalid;
     const auto writes = [&](SlotId id) { return id == current || (history && history->holds(id)); };
     const auto collides = [&](SlotId dst) {
-        return writes(dst) || dst == source.slot || (history && dst == history->clock.part.slot);
+        return writes(dst) || dst == source.slot || (history && history->watches(dst));
     };
     if (history) {
-        if (history->conditions.size() > 2 ||
-            std::ranges::any_of(history->conditions, [&](const auto id) {
-                return !history->evaluator.read || id >= history->evaluator.count;
-            }))
+        const auto invalid = [&](const auto& term) {
+            if (term.conditions.size() > 2 ||
+                std::ranges::any_of(term.conditions, [&](const auto id) {
+                    return !history->evaluator.read || id >= history->evaluator.count;
+                }))
+                return true;
+            const auto& clock = term.clock;
+            const auto& part = clock.part;
+            if (writes(part.slot) || clock.guard || clock.guardFrame ||
+                static_cast<unsigned>(clock.edge) > static_cast<unsigned>(Edge::Both) ||
+                part.slot.index() >= store_.size())
+                return true;
+            const auto& l = store_.layout(part.slot);
+            return (l.domain != Domain::Two && l.domain != Domain::Four) || l.elements != 1 ||
+                   part.firstElem != 0 || part.numElems > 1 || part.lsb >= l.width ||
+                   (part.width == 0 ? part.lsb != 0 : part.width > l.width - part.lsb);
+        };
+        if (!target(history->previous) || history->previous == current ||
+            history->anyTrigger(invalid))
             return ClockingError::Invalid;
-        const auto& clock = history->clock;
-        const auto& part = clock.part;
         for (std::size_t i = 0; i < history->earlier.size(); ++i) {
             const auto id = history->earlier[i];
             if (!target(id) || id == current || id == history->previous ||
@@ -188,22 +201,13 @@ ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
                                   history->earlier.end(), id) != history->earlier.end())
                 return ClockingError::Invalid;
         }
-        if (!target(history->previous) || history->previous == current || writes(part.slot) ||
-            clock.guard || clock.guardFrame ||
-            (clock.edge != Edge::Pos && clock.edge != Edge::Neg) ||
-            part.slot.index() >= store_.size())
-            return ClockingError::Invalid;
-        const auto& l = store_.layout(part.slot);
-        if ((l.domain != Domain::Two && l.domain != Domain::Four) || l.elements != 1 ||
-            part.firstElem != 0 || part.numElems > 1 || part.lsb >= l.width ||
-            (part.width == 0 ? l.width : part.width) != 1)
-            return ClockingError::Invalid;
     }
     for (const auto& row : sampled_) {
         if (writes(row.source.slot) || collides(row.current) ||
-            (row.history &&
-             (writes(row.history->clock.part.slot) || collides(row.history->previous) ||
-              std::ranges::any_of(row.history->earlier, collides))))
+            (row.history && (row.history->anyTrigger([&](const auto& term) {
+                 return writes(term.clock.part.slot);
+             }) || collides(row.history->previous) ||
+                             std::ranges::any_of(row.history->earlier, collides))))
             return ClockingError::Invalid;
     }
     for (const auto& block : clocking_) {
@@ -215,15 +219,22 @@ ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
     }
     try {
         std::pmr::vector<std::uint64_t> scratch(initial.size(), 0, ctx_.heap().memoryResource());
-        if (history) {
-            const auto slot = history->clock.part.slot.index();
-            if (samplesByClock_.size() <= slot) samplesByClock_.resize(std::size_t{slot} + 1);
-            auto& watchers = samplesByClock_[slot];
-            watchers.reserve(watchers.size() + 1);
-        }
+        // Reserve before publishing the row. Terms on the same slot
+        // share a subscription, even when their ranges or guards differ.
+        if (history)
+            history->eachClockSlot([&](SlotId id) {
+                const auto slot = id.index();
+                if (samplesByClock_.size() <= slot) samplesByClock_.resize(std::size_t{slot} + 1);
+                auto& watchers = samplesByClock_[slot];
+                watchers.reserve(watchers.size() + 1);
+            });
+        const auto index = sampled_.size();
         sampled_.push_back({source, current, history, std::move(scratch)});
         if (history)
-            samplesByClock_[history->clock.part.slot.index()].push_back(sampled_.size() - 1);
+            history->eachClockSlot([&](SlotId id) {
+                auto& watchers = samplesByClock_[id.index()];
+                if (watchers.empty() || watchers.back() != index) watchers.push_back(index);
+            });
         std::ranges::copy(initial, store_.element(current, 0));
         if (history) {
             std::ranges::copy(initial, store_.element(history->previous, 0));

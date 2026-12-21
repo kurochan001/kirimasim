@@ -998,19 +998,22 @@ public:
             const auto& src = input.source;
             std::optional<kernel::SampleHistory> history;
             if (const auto& binding = input.clock; binding.has_value()) {
-                const auto& r = binding->range;
-                history = kernel::SampleHistory{
-                    {{kernelSlot(r.slot), r.firstElem, r.numElems, r.lsb, r.width},
-                     static_cast<kernel::Edge>(binding->edge)},
-                    kernelSlot(binding->previous)};
+                history.emplace();
+                history->previous = kernelSlot(binding->previous);
                 for (const auto slot : binding->earlier)
                     history->earlier.push_back(kernelSlot(slot));
-                if (!binding->guards.empty()) {
-                    history->evaluator = {&evalStaticCondition, this,
-                                          static_cast<std::uint32_t>(d_.subroutines.size())};
-                    for (const auto guard : binding->guards)
-                        history->conditions.push_back(guard.index());
-                }
+                const auto bind = [&](const auto& term, auto& target) {
+                    const auto& r = term.range;
+                    target.clock = {{kernelSlot(r.slot), r.firstElem, r.numElems, r.lsb, r.width},
+                                    static_cast<kernel::Edge>(term.edge)};
+                    for (const auto guard : term.guards)
+                        target.conditions.push_back(guard.index());
+                };
+                history->evaluator = {&evalStaticCondition, this,
+                                      static_cast<std::uint32_t>(d_.subroutines.size())};
+                bind(*binding, *history);
+                for (const auto& term : binding->alternatives)
+                    bind(term, history->alternatives.emplace_back());
             }
             const auto& initial = d_.constant(input.initial);
             std::vector<std::uint64_t> words;

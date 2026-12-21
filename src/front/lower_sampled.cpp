@@ -25,20 +25,22 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
     const auto given = [&](std::size_t i) {
         return args.size() > i && args[i]->kind != ast::ExpressionKind::EmptyArgument;
     };
-    const auto qualified = [&](sir::SampleClock clock, const ast::Expression* iff) {
-        // A clock condition sees the live values at the edge (9.4.2,
-        // 16.9.3), also when the surrounding property reads its samples.
-        const auto add = [&](const ast::Expression& e) {
-            bindSampleReads(e, std::nullopt, nullptr);
-            clock.guards.push_back(guardOf(e, "history", e.sourceRange.start()));
-        };
-        if (iff) add(*iff);
-        if (past && given(2)) add(*args[2]);
+    const auto guard = [&](const ast::Expression& e) {
+        bindSampleReads(e, std::nullopt, nullptr);
+        return guardOf(e, "history", e.sourceRange.start());
+    };
+    // 16.9.3: a $past gate applies to the entire event expression.
+    const auto qualified = [&](sir::SampleClock clock) {
+        if (past && given(2)) {
+            const auto id = guard(*args[2]);
+            clock.guards.push_back(id);
+            for (auto& term : clock.alternatives)
+                term.guards.push_back(id);
+        }
         return clock;
     };
     const auto clockArgument = past ? 3U : 1U;
-    // In a concurrent property the property's clock is the default (16.9.3).
-    if (propertyClock_ && !given(clockArgument)) return qualified(*propertyClock_, nullptr);
+    if (propertyClock_ && !given(clockArgument)) return qualified(*propertyClock_);
     if (given(clockArgument)) {
         const auto* event = args[clockArgument]->as_if<ast::ClockingEventExpression>();
         if (event) timing = &event->timingControl;
@@ -58,15 +60,35 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
         }
         timing = it->second;
     }
-    const auto* event = timing ? timing->as_if<ast::SignalEventControl>() : nullptr;
-    if (!event || (event->edge != ast::EdgeKind::PosEdge && event->edge != ast::EdgeKind::NegEdge))
-        unsupported(sl, "sample history without a single posedge or negedge");
-    const auto range = eventSlot(event->expr);
-    if (!range || event->expr.type->getBitWidth() != 1 || !design_.slot(range->slot).dims.empty())
-        unsupported(sl, "sample history without a static one-bit clock");
-    return qualified({sir::physicalRange(design_, *range),
-                      event->edge == ast::EdgeKind::PosEdge ? sir::Edge::Pos : sir::Edge::Neg},
-                     event->iffCondition);
+    // A procedural clock wins over a lexical default, even when we
+    // cannot lower the inferred expression (14.12, 16.9.3).
+    if (!timing && !given(clockArgument) && evalSymbol_) {
+        if (const auto* scope = evalSymbol_->getParentScope())
+            if (const auto* block = scope->getCompilation().getDefaultClocking(*scope))
+                timing = &block->as<ast::ClockingBlockSymbol>().getEvent();
+    }
+    if (!timing) unsupported(sl, "sample history without a clock");
+    const auto bind = [&](const ast::TimingControl& control, auto& target) {
+        const auto* event = control.as_if<ast::SignalEventControl>();
+        if (!event || !event->expr.type->isIntegral())
+            unsupported(sl, "sample history without a static packed clock");
+        const auto range = eventSlot(event->expr);
+        if (!range || !design_.slot(range->slot).dims.empty() || clockvars_.contains(range->slot))
+            unsupported(sl, "sample history without a static packed clock");
+        target.range = sir::physicalRange(design_, *range);
+        target.edge = edgeOf(event->edge);
+        if (const auto* iff = event->iffCondition) target.guards.push_back(guard(*iff));
+    };
+    sir::SampleClock result;
+    if (const auto* list = timing->as_if<ast::EventListControl>()) {
+        if (list->events.empty()) unsupported(sl, "empty sample history clock");
+        bind(*list->events.front(), result);
+        for (const auto* term : list->events.subspan(1))
+            bind(*term, result.alternatives.emplace_back());
+    } else {
+        bind(*timing, result);
+    }
+    return qualified(std::move(result));
 }
 
 // Private storage of one sample (SIR_SPEC, "Sampled inputs").
@@ -83,12 +105,19 @@ sir::SlotId Lowerer::sampleStorage(const sir::Type& type, sir::InstanceId instan
 const sir::SampledInput& Lowerer::sampledInput(const ast::ValueSymbol& source,
                                                const std::optional<sir::SampleClock>& clock,
                                                slang::SourceLocation sl) {
-    const auto key = std::tuple{instance_,
-                                &source,
-                                clock ? clock->range.slot : sir::SlotId{sir::kNone},
-                                clock ? clock->range.lsb : 0U,
-                                clock ? clock->edge : sir::Edge::Any,
-                                clock ? clock->guards : std::vector<sir::SubroutineId>{}};
+    // Two histories may share a first term, but differ on a later
+    // trigger or the width of an unqualified value change.
+    std::vector<HistoryTermKey> terms;
+    if (clock) {
+        const auto add = [&](const auto& term) {
+            terms.emplace_back(term.range.slot, term.range.lsb, term.range.width, term.edge,
+                               term.guards);
+        };
+        add(*clock);
+        for (const auto& term : clock->alternatives)
+            add(term);
+    }
+    const auto key = std::tuple{instance_, &source, std::move(terms)};
     if (const auto it = sampleBindings_.find(key); it != sampleBindings_.end())
         return design_.sampledInputs[it->second];
     const auto slot = slotOf(source, sl);

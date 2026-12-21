@@ -328,6 +328,41 @@ TEST(SampledValues, AllocationFailureLeavesSampleStorageAtItsOriginalValue) {
         EXPECT_EQ(memory.live, 0U);
     }
 }
+TEST(SampledValues, FailedListRegistrationLeavesStorageUntouched) {
+    bool registered = false;
+    for (int budget = 0; !registered && budget < 16; ++budget) {
+        ClockingMemory memory;
+        {
+            k::Context c({stdout, stderr}, nullptr, &memory);
+            const auto slot = [&] { return c.store().add(k::Domain::Two, 1, 1, k::Init::Zero); };
+            const auto a = slot(), b = slot(), src = slot(), current = slot(), previous = slot();
+            const std::array<std::uint64_t, 1> initial{1};
+            k::SampleHistory history{{{a}, k::Edge::Pos}, previous};
+            const auto add = [&] {
+                return c.scheduler().addSampledInput({src}, current, initial, history);
+            };
+            for (auto invalid : {current, previous, k::SlotId{999}}) {
+                history.alternatives = {{{{invalid}, k::Edge::Neg}}};
+                EXPECT_EQ(add(), k::ClockingError::Invalid);
+            }
+            history.alternatives = {{{{b}, k::Edge::Neg}, {0}}};
+            EXPECT_EQ(add(), k::ClockingError::Invalid);
+            history.alternatives = {{{{b}, k::Edge::Both}}, {{{a}, k::Edge::Any}}};
+            memory.remaining = budget;
+            const auto result = add();
+            registered = result == k::ClockingError::None;
+            if (!registered) {
+                EXPECT_EQ(result, k::ClockingError::ResourceLimit);
+                EXPECT_TRUE(c.scheduler().memoryRanOut());
+            }
+            for (auto id : {current, previous})
+                EXPECT_EQ(*c.store().element(id, 0), registered ? 1U : 0U);
+        }
+        EXPECT_EQ(memory.live, 0U);
+    }
+    EXPECT_TRUE(registered);
+}
+
 s::Design clockingDesign() {
     s::Design d;
     d.instances = {{"top", "top", s::kNone}};
@@ -523,6 +558,36 @@ TEST(ClockingSir, AllTermsKeepTheirRangesAndCheckPrivateStorage) {
             bad.clockingBlocks.front().alternatives[i] = invalid;
             EXPECT_FALSE(s::verify(bad).empty());
         }
+    }
+}
+
+TEST(SampledValuesSir, PreservePackedTriggersAndRejectInvalidAlternatives) {
+    s::Design d;
+    d.instances = {{"top", "top", s::kNone}};
+    d.slots = {
+        {"top.bus", s::u4(65)}, {"top.d", s::u2(1)}, {"sample", s::u2(1)}, {"previous", s::u2(1)}};
+    d.names = {{"top.d", s::SlotId{1}}};
+    d.constants = {{s::u2(1), {0}, {}}};
+    s::SampleClock clock{{s::SlotId{0}}, s::Edge::Any, s::SlotId{3}};
+    clock.alternatives.push_back({{s::SlotId{0}, 0, 0, 62, 3}, s::Edge::Both});
+    d.sampledInputs.push_back(
+        {s::InstanceId{0}, 0, {s::SlotId{1}}, s::ConstId{0}, s::SlotId{2}, clock});
+    const auto verified = s::verifyDesign(d);
+    if (!verified.verified) FAIL() << "packed history did not verify";
+    const auto text = s::print1(*verified.verified);
+    if (!text) FAIL() << "cannot serialize history";
+    const auto parsed = s::parse1(*text);
+    if (!parsed.verified) FAIL() << "cannot read back history";
+    EXPECT_EQ(s::print1(*parsed.verified), text);
+    for (const auto& invalid :
+         {s::SampleEvent{{s::SlotId{0}, 0, 0, 64, 2}}, s::SampleEvent{{s::SlotId{2}}},
+          s::SampleEvent{{s::SlotId{3}}}, s::SampleEvent{{s::SlotId{0}}, static_cast<s::Edge>(99)},
+          s::SampleEvent{{s::SlotId{0}}, s::Edge::Any, {s::SubroutineId{0}}}}) {
+        auto copy = d;
+        auto& term = copy.sampledInputs.front().clock;
+        if (!term) FAIL() << "missing history";
+        term->alternatives.front() = invalid;
+        EXPECT_FALSE(s::verify(copy).empty());
     }
 }
 
