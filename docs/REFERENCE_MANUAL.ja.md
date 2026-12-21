@@ -319,6 +319,10 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 
 `--vpi=<file>` で読み込むプラグインは `<sv_vpi_user.h>` をインクルードできます。`vpi_iterate(vpiInstance, NULL)` は最上位モジュールを、スコープを渡した `vpi_iterate(vpiVariables, scope)` は直下の公開済み変数を列挙します。`vpi_handle(vpiInstance, value)` は値を含むモジュールを返します。走査を途中で終えるときは `vpi_release_handle(iterator)` を呼びます。最後まで走査したイテレータは `vpi_scan` が NULL を返した時点で解放されます。
 
+2 個のハンドルが現在同じオブジェクトを指すかどうかは `vpi_compare_objects(a, b)` で調べます。たとえば、走査で得たビットと添字で得たビットを比較できます。値が等しいだけでは一致しません。範囲外の要素を指す引数は自身とも一致しません。
+
+`logic [15:0] bank [3:1][-2:2]` の場合、添字の配列 `{2, -1, 9}` を `vpi_handle_by_multi_index(bank_handle, 3, indices)` に渡すと `bank[2][-1]` のビット 9 が得られます。要素全体を得るには個数を 2 にします。`vpi_handle(vpiModule, bit_handle)` で、そのビットを含むモジュールを取得できます。
+
 <a id="dpi-scalar-imports"></a>
 
 ### DPI-C 関数の import
