@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Nonblocking assignments to numeric instance properties, including fixed elements and packed parts. The update reaches the object selected when the assignment was issued.
+- One-dimensional fixed integral array members of structures in dynamic containers, including references to individual elements across a wait.
+- `--coverage-root=<dir>` for relative source paths. `--code-coverage=expression` counts logical terms, including skipped terms. `--code-coverage=fsm` counts states and transitions of recognized registers.
+- Sample histories support a gate on `$past`, `iff`, changes, edges and lists of events on fixed packed storage. Procedures can use an inferred clock or a lexical default (16.9.3, 16.14.6).
+- Clocking blocks accept `iff`, `or` and comma-separated terms. An output skew of `#1step` waits one tick of the design's global precision (14.4).
 - Function and task forms of `$cast` for integers, reals, strings, arrays and structures, and task casts to enumerations (6.24.2). A cast from a real to an enumeration rounds to the base type before comparing the items.
 - Writes to part of a member of a queue, dynamic array or associative array element, and nonblocking concatenations and event-controlled updates through virtual interfaces (7.4.5, 10.4.2, 25.9).
 - A property, element or member of an object can be passed by reference to a task that waits (13.5.2). Changing the handle during the wait leaves the reference pointing to the original object.
@@ -48,6 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A clocking output can drive a variable that also supplies the clock. Previously even driving another bit of the same variable caused an internal error (14.16).
+- Event controls on clocking inputs evaluate selection indices once, including when a nonblocking update outlives the issuing task (14.15).
+- A missing structure element in a container preserves the declared default of its fixed integral array member.
 - `force`, `release`, `assign` and `deassign` take an element of a fixed-size unpacked array and a member of an unpacked structure or union. They were rejected as selects ([#286](https://github.com/kurochan001/kirimasim/issues/286)).
 - `==?` and `!=?` compare class handles, interface class handles, chandles and `null` as `==` and `!=` do (11.4.6). They were rejected ([#287](https://github.com/kurochan001/kirimasim/issues/287)).
 - Releasing an element of an array keeps the forced value when a continuous assignment drives only other elements. The element went back to the value it had before the force ([#290](https://github.com/kurochan001/kirimasim/issues/290)).

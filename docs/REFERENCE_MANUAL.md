@@ -467,7 +467,10 @@ Sequences take delays and ranges, the repetitions `[*]`, `[->]` and `[=]`, `and`
 with their strong forms; named sequences and properties take arguments. `$rose`, `$fell`,
 `$stable`, `$changed` and `$past(e, n)` use the property's clock or the inferred
 procedural clock unless an explicit clock is given. On the development branch
-a history clock can be a single rising or falling edge with an `iff` condition.
+a history clock can watch a packed signal or fixed range for a change,
+`posedge`, `negedge` or `edge`. A change watches the whole range. An edge
+uses its low bit. Join terms with `or` or a comma and qualify each with `iff`.
+In `$past(d, 1, en, @(posedge a or negedge b))`, `en` gates both terms.
 For example, `$past(d, 2, enable, @(posedge clk iff ready))` looks back two
 qualifying times. Both `enable` and `ready` must be true at the edge. The data
 comes from the start of that time slot. Use pure integral conditions over
@@ -478,8 +481,9 @@ other blocking timing, a unique eligible edge in the list can supply
 the clock (16.14.6). For example, in
 `always_ff @(posedge clk or negedge rst_n) if (!rst_n) q <= 0; else q <= $past(d);`
 the body tests `rst_n`, so the rising edge of `clk` advances the history.
-The order of the events does not matter. If two edges qualify, supply
-the clock explicitly.
+The order of the events does not matter. When no unique procedural
+clock can be inferred, the event of a `default clocking` in scope applies.
+If there is no such default, supply the clock explicitly.
 
 Named sequences and properties may declare integral local variables, with or without an
 initial value, and take `local input` arguments; match items assign them (`(a, x = d)`,
