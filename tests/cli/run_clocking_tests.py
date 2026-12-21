@@ -129,14 +129,38 @@ endmodule
         assert result.stdout.splitlines() == ["0", "1"], (select, result.stdout)
 
 
+def check_input_sources(binary, source):
+    # 14.5 and 14.13. Keep the selector, sum and noncontiguous
+    # concatenation. All three use the values before the edge.
+    source.write_text("""module top;
+  bit clk;
+  int d=9, index=1;
+  logic [3:0] data=4'b0011;
+  clocking cb @(posedge clk);
+    input selected = data[index];
+    input sum = d + 1;
+    input parts = {data[1],data[3]};
+  endclocking
+  initial begin
+    #1 d=-1; index=3; data=4'b1000; clk=1;
+    #1 clk=0;
+    #1 d=31; index=2; data=4'b0000; clk=1;
+    #1 clk=0;
+    #1 clk=1;
+  end
+  always @(cb) $display("%b %0d %b", cb.selected, cb.sum, cb.parts);
+endmodule
+""", encoding="utf-8")
+    result = subprocess.run([binary, str(source)], text=True, capture_output=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["1 10 10", "1 0 01", "0 32 00"], result.stdout
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--kirimasim", required=True, type=Path)
     args = parser.parse_args()
     cases = [
-        ("input selected = data[index];", "clocking source without static packed storage"),
-        ("input selected = d + 1;", "clocking source without static packed storage"),
-        ("input selected = {data[1],data[3]};", "noncontiguous clocking source"),
         ("input r;", "nonintegral clocking input"),
         # Edge skews are separate from delays in ticks (14.3).
         ("input posedge d;", "edge clocking skew"),
@@ -151,6 +175,7 @@ def main():
         check_bad_counts(binary, source)
         check_handle_forms(binary, source)
         check_nonblocking_index(binary, source)
+        check_input_sources(binary, source)
         # One step is the global precision (3.14.3, 14.4).
         source.write_text("""module top;
   timeunit 1ns; timeprecision 1ps;
