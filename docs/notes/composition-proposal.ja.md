@@ -23,8 +23,8 @@ SystemVerilog のシミュレータで後から見つかるバグの多くは、
 - [ ] **配列メンバの試験を広げる。** 多次元メンバの既定値、行全体の `ref` 渡し、構造体を格納する連想配列全体の `%p` と `%0p` 表示を調べる。キーが存在しない場合と参照中にコンテナが変化する場合を含める。
 - [ ] **DPI の残りの例を確かめる。** 固定長の unpacked 配列を引数に取る import とオープン配列を分けて試験する。`SV_MASK` と `SV_GET_SIGNED_BITS` は幅の境界を含めて、展開文字列と数値の一致を別々に確かめる。[外部試験の結果](unsupported-reduction-plan.ja.md)を参照。
 - [ ] **式と FSM のカバレッジの計測負荷を測る。** [P12 M4 と M5 の手順](../spec/PERFORMANCE.ja.md)に従い、他の負荷のないマシンで Ibex/CoreMark と CVA6 の 2 値と 4 値を測る。基準と計測時のリビジョンをそろえる。
-- [ ] **GCC 13 のビルドを直す。** [DPI のパック配列のテスト](../../tests/unit/dpi_packed_test.cpp)で、条件付きの `EXPECT_EQ` 2 か所をそれぞれ波括弧で囲みます。警告設定を維持して[失敗したビルド](../VALIDATION.ja.md#main-2026-12-21)を再実行し、テストを確認します。
-- [ ] **macOS の ASan で `tools/sir_determinism` の所要時間を確認する。** [`84c29dce2`](https://github.com/kurochan001/kirimasim/actions/runs/50735282236/job/156589134250) では 300.26 秒で時間切れになりました。`22d04dedf` を手元で単独実行した 5 回は 39.47〜40.79 秒で合格しました。テストを変更する前に、ほかの処理が並行して動く環境での所要時間を比較します。
+- [x] **GCC 13 のビルドを直す。** [DPI のパック配列のテスト](../../tests/unit/dpi_packed_test.cpp)で条件付きの `EXPECT_EQ` 2 か所を[波括弧で囲みました](https://github.com/kurochan001/kirimasim/commit/7501148fe353e107591d308a46e02afac82cbc80)。[前回の失敗時](../VALIDATION.ja.md#main-2026-12-21)と同じ警告設定で、[0.7.1 のビルドと全 26,275 件のテスト](https://github.com/kurochan001/kirimasim/actions/runs/50835519604/job/156925052079)が通りました。
+- [ ] **macOS の ASan で `tools/sir_determinism` の所要時間を追跡する。** [以前の実行](https://github.com/kurochan001/kirimasim/actions/runs/50735282236/job/156589134250)では 300.26 秒で時間切れになりました。[0.7.1 の GitHub Actions](https://github.com/kurochan001/kirimasim/actions/runs/50835519604/job/156925051931) では 263.17 秒、同じコミットを手元で並列実行すると 68.54 秒で合格しました。300 秒の制限に近いため、引き続き実行時間を比較します。
 - [ ] **[Icarus との比較](#random-2026-12-21)で残った多ビット除算の 2 件を追跡する。** 両方のシードを残し、再比較時にも独立した整数演算で商を確認します。
 
 ## オブジェクトを使うランダム試験の結果
