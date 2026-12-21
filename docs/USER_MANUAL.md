@@ -295,6 +295,8 @@ eligible generated effects with the VM. [Native options](REFERENCE_MANUAL.md#p3-
 
 The counter ends at `t=50 ns q=4`. The `code` section of `coverage.json` contains the measurements for `tb` and its descendants. Use `--coverage` alone for functional coverage. To replay an instrumented design, give `--dump-sir=1` and `--load-sir` the same code coverage kinds and scope roots. Supply the output file and thread count at run time.
 
+Add `expression` to the list to count the terms in logical expressions with two or more operands. For example, in `ready && valid`, a false `ready` counts as `false@0` and the unevaluated `valid` as `skipped@1`. A true `ready` followed by a false `valid` counts as `true-masked@0` and `false@1`. An evaluated term whose truth is unknown counts as `unknown` with its term number. The file uses `code-3` and lists constant terms under `unmeasured`. These counts do not establish MC/DC.
+
 For a row with `"source":[2,17,5]`, look up `sources[2]` at the top of the file. The position is line 17, byte column 5. Paths are relative to the working directory. Use `--coverage-root=<dir>` to choose another root. A file outside that directory has an empty name. Load saved SIR from the directory where you saved it so its relative names resolve correctly. A merge retains the table only when all inputs contain the same names in the same order.
 
 The two-thread limit allows one worker in addition to the simulation thread. A small design can run entirely on the simulation thread. [Execution options](REFERENCE_MANUAL.md#p3-execution-options)

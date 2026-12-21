@@ -267,7 +267,7 @@ locate the responsible stage.
 | `--result=<file>` | Off | Write [result JSON](spec/CLI.md#28-the-result-file-approved-2026-11-29) at exit (`kirimasim.result/1`). Replaying an unmarked `$error` from legacy SIR sets `reports.assertion_failures` to `null` |
 | `--coverage=<file>` | Off | Write bin hits and per-instance percentages to JSON. The result report lists the output in `files.coverage` |
 | `--coverage-root=<dir>` | Working directory | Write names in `sources` relative to this directory. Specify one existing directory. Names outside it are empty. This option also applies when the design chooses the output file. |
-| `--code-coverage=<kinds>` | Off | Use one comma-separated list of distinct kinds from `line`, `branch` and `toggle`. Simulation requires `--coverage=<file>`. A source `--dump-sir=1` stores the instrumentation without writing counts. Replay with the same kinds and scope roots. |
+| `--code-coverage=<kinds>` | Off | Use one comma-separated list of distinct kinds from `line`, `branch`, `toggle` and `expression`. Simulation requires `--coverage=<file>`. A source `--dump-sir=1` stores the instrumentation without writing counts. Replay with the same kinds and scope roots. |
 | `--coverage-scope=<instance>` | All roots | Select the instance and its descendants. Repeat to combine subtrees. Requires code coverage and leaves functional coverage unchanged. [Example](USER_MANUAL.md#code-coverage) |
 | `--randomize-fail=warn\|error` | `warn` | Warn on a failed solve. With `error`, end simulation with exit code 2 |
 | `--assert-incomplete=ignore\|warn\|fail` | `ignore` | Report the number of open property attempts at exit. Select `warn` for a warning or `fail` to report an error and give an otherwise successful run exit code 1 |
