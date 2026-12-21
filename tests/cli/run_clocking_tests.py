@@ -138,11 +138,9 @@ def main():
         ("input selected = d + 1;", "clocking source without static packed storage"),
         ("input selected = {data[1],data[3]};", "noncontiguous clocking source"),
         ("input r;", "nonintegral clocking input"),
-        # P5.4 slice 2 (SCHEDULER_SPEC, "Approved clocking blocks"): edge
-        # skews stay outside P5; an output takes no #1step skew.
+        # Edge skews are separate from delays in ticks (14.3).
         ("input posedge d;", "edge clocking skew"),
         ("default output negedge; output d;", "edge clocking skew"),
-        ("output #1step d;", "#1step output skew"),
         ("output selected = {data[1],data[3]};", "noncontiguous clocking source"),
         ("output r;", "nonintegral clocking output"),
     ]
@@ -153,6 +151,24 @@ def main():
         check_bad_counts(binary, source)
         check_handle_forms(binary, source)
         check_nonblocking_index(binary, source)
+        # One step is the global precision (3.14.3, 14.4).
+        source.write_text("""module top;
+  timeunit 1ns; timeprecision 1ps;
+  bit clk; int d;
+  clocking cb @(posedge clk);
+    output #1step d;
+  endclocking
+  initial begin
+    cb.d <= 7;
+    #1 clk = 1;
+    #1ps $display("%0d", d);
+    #1ps $display("%0d", d);
+  end
+endmodule
+""", encoding="utf-8")
+        result = subprocess.run([binary, str(source)], text=True, capture_output=True, timeout=30)
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.splitlines() == ["0", "7"], result.stdout
         for body, diagnostic in cases:
             source.write_text("module top;\nbit clk; int d, index; logic [7:0] data; real r;\n"
                               "clocking cb @(posedge clk);\n" + body +

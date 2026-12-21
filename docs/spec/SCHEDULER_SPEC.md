@@ -985,3 +985,12 @@ qualifying changes can each schedule a publication at the same time.
 All terms share the block's input samples, event, cycle count and
 pending drives (14.13, 14.16). This rule applies to clocking blocks.
 It does not widen the clocks of sampled-value functions or properties.
+
+## The `#1step` output skew (P16 M1)
+
+An output skew of `#1step`, inherited or explicit, schedules the
+synchronous update in Re-NBA one tick of the design's global time
+precision after the event at which it matures (IEEE 1800-2023 3.14.3,
+14.3, 14.4, 14.16). Do not round that tick to the precision of the
+declaring scope. On an inout the input and output skews apply separately.
+The `#1step` input still uses the snapshot before the time slot.
