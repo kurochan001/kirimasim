@@ -93,6 +93,48 @@ endmodule
 """
 
 
+def feedback():
+    # An output can share storage with the clock (14.16). In the disjoint
+    # case the drive changes a different bit and cannot retrigger the event.
+    # In the overlapping case the Re-NBA drive produces one more edge.
+    declarations, instances, expected_rows = [], [], []
+    for i, (direction, pos, same, skew, op) in enumerate(itertools.product(
+            ('output', 'inout'), (0, 65), (False, True), (0, 2), ('=', '<='))):
+        dest = pos if same else 65 - pos
+        instances.append(f'  lane{i} u{i}();')
+        declarations.append(f"""module lane{i};
+  logic [65:0] pins = 0;
+  int seen;
+  clocking c @(edge pins[{pos}]);
+    default input #0 output #{skew};
+    {direction} drive = pins[{dest}];
+  endclocking
+  always @(c) seen++;
+  initial begin
+    c.drive <= ##1 {int(not same)};
+    #1 pins[{pos}] {op} 1;
+    #4 $display("{i} %b%b %0d", pins[65], pins[0], seen);
+  end
+endmodule""")
+        expected_rows.append(f'{i} 00 2' if same else f'{i} 11 1')
+    return ('\n'.join([*declarations, 'module top;', *instances, 'endmodule', '']),
+            sorted(expected_rows))
+
+
+def check_feedback(exe, work):
+    src, model = work / 'feedback.sv', work / 'feedback.sir'
+    design, want = feedback()
+    src.write_text(design)
+    model.write_text(run(exe, work, '--dump-sir=1', src.name))
+    for route in (src.name, '--load-sir=feedback.sir'):
+        if route.startswith('--load'):
+            src.unlink()
+        for state in (2, 4):
+            for tier in ('--tier=vm', '--tier=native', '--tier-check'):
+                got = run(exe, work, f'--state={state}', tier, route).splitlines()
+                assert sorted(got) == want, (route, state, tier, sorted(got), want)
+
+
 def run(exe, work, *args, status=0):
     res = subprocess.run([exe, '--cache-dir=cache', *args], cwd=work, capture_output=True,
                          timeout=90, text=True)
@@ -171,6 +213,7 @@ def main():
         return
     with tempfile.TemporaryDirectory() as tmp:
         check(args.kirimasim.resolve(), Path(tmp))
+        check_feedback(args.kirimasim.resolve(), Path(tmp))
     print('Clocking input samples and pending drives matched the qualified events')
 
 

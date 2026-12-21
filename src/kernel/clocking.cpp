@@ -76,12 +76,11 @@ ClockingError Scheduler::addClockingBlock(WaitItem clock, EventId event,
                 return ClockingError::Invalid;
         }
     }
-    // An output is a whole static variable or a part of one that no input,
-    // clock or sample writes or reads as its clockvar.
+    // A drive may change the clock itself (14.16). The underlying variable
+    // is ordinary writable storage. Private samples remain read-only.
     for (const auto& out : outputs) {
         const auto& at = out.target;
-        if (!valid(at) || at.elem != 0 || store_.layout(at.slot).elements != 1 ||
-            at.slot == part.slot)
+        if (!valid(at) || at.elem != 0 || store_.layout(at.slot).elements != 1)
             return ClockingError::Invalid;
         for (const auto& in : inputs)
             if (in.target.slot == at.slot) return ClockingError::Invalid;
