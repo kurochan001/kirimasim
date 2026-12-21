@@ -425,7 +425,13 @@ variables and nets (SCHEDULER_SPEC, "Approved clocking blocks"). `##n` as a
 statement waits for events of the scope's `default clocking`; through a
 virtual interface, `@(v.cb)`, reads of `v.cb.x` and drives of `v.cb.x` use
 the block of the instance the handle holds, also when a modport names the
-block. Edge skews and a `#1step` output skew remain unsupported.
+block. A block can wait for a change, `posedge`, `negedge` or `edge` on one
+static signal or fixed packed range. In `clocking cb @(edge clk iff en);`
+each rising or falling edge counts only if `en` is true at that change.
+A later change to `en` alone has no effect. The condition can combine
+local integral variables and nets, constants and fixed selections with
+pure operators. Compound events, edge skews and a `#1step` output skew
+remain unsupported.
 
 [Named-fork disable](notes/named-fork-disable-execution.md) retains the target
 scope’s descendants after parent scope/call exit. [always_ff expression events](notes/always-ff-expression-execution.md)

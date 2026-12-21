@@ -397,7 +397,11 @@ C の `context` インポートタスクから、選択したスコープの `ex
 「承認済みのクロッキングブロック」）。文としての`##n`は、そのスコープの`default clocking`の
 イベントを待ちます。仮想インタフェースを通した`@(v.cb)`、`v.cb.x`の読み出し、`v.cb.x`への駆動は、
 ハンドルが持つインスタンスのブロックを使います（modport がブロックを名指す場合も同じです）。
-エッジのスキューと出力の`#1step`スキューは未対応です。
+静的な信号 1 個または packed 信号の固定範囲で、値変化、`posedge`、`negedge`、`edge` を待てます。
+`clocking cb @(edge clk iff en);` なら、立ち上がりや立ち下がりの時点で `en` が真の場合だけ数えます。
+その後 `en` だけが変わっても影響はありません。条件には同じインスタンスの整数変数やネット、定数、
+固定選択を副作用のない演算子で組み合わせて使えます。複数イベントの組み合わせ、エッジのスキュー、
+出力の `#1step` スキューは未対応です。
 
 [名前付きforkのdisable](notes/named-fork-disable-execution.ja.md)は、親がscopeや呼び出しを抜けた後の子孫も対象にします。
 [always_ffの式のイベント](notes/always-ff-expression-execution.ja.md)は整数の型付きwatchと任意のiffを使い、
