@@ -496,6 +496,15 @@ private:
                        r.firstElem == 0 && r.numElems <= 1;
             };
             if (block.instance.index() >= d_.instances.size()) bad("invalid instance");
+            // All reads of a static evaluator must be live sources,
+            // never another private sample (SIR_SPEC 5.13).
+            const auto addReads = [&](const Subroutine& evaluator) {
+                for (const auto& body : evaluator.blocks)
+                    for (const auto& ins : body.instrs)
+                        for (const auto& arg : ins.operands)
+                            if (arg.kind == Operand::Kind::Slot && arg.id < d_.slots.size())
+                                sources.insert(physicalSlot(d_, arg.asSlot()));
+            };
             const auto checkTerm = [&](const auto& term) {
                 if (!source(term.clock))
                     bad("invalid static integral clock source");
@@ -509,13 +518,7 @@ private:
                         d_.subroutine(term.condition).instance != block.instance) {
                         bad("clocking iff needs a static condition of its instance");
                     } else {
-                        // The path-condition verifier checks the pure evaluator.
-                        // Its reads are live sources too, never private samples.
-                        for (const auto& body : d_.subroutine(term.condition).blocks)
-                            for (const auto& ins : body.instrs)
-                                for (const auto& arg : ins.operands)
-                                    if (arg.kind == Operand::Kind::Slot && arg.id < d_.slots.size())
-                                        sources.insert(physicalSlot(d_, arg.asSlot()));
+                        addReads(d_.subroutine(term.condition));
                     }
                 }
             };
@@ -531,21 +534,39 @@ private:
                     bad("block event must be distinct static event storage owned by the instance");
             }
             for (const auto& in : block.inputs) {
-                if (!source(in.source) || in.target.index() >= d_.slots.size()) {
+                if (in.target.index() >= d_.slots.size()) {
                     bad("invalid clocking input storage");
                     continue;
                 }
-                sources.insert(physicalSlot(d_, in.source.slot));
-                const auto& src = d_.slot(in.source.slot);
                 const auto& dst = d_.slot(in.target);
-                const auto width = in.source.width == 0 ? src.type.width : in.source.width;
-                if (!isIntegral(dst.type) || dst.type.width != width ||
-                    isFourState(src.type) != isFourState(dst.type) ||
-                    (in.source.width == 0 && src.type != dst.type) ||
-                    (in.source.width != 0 && isSigned(dst.type)) || !dst.dims.empty() ||
-                    (dst.flags & ~kObservable) != 0 || dst.kind != SlotKind::Var ||
-                    dst.viewOf != kNone || dst.driverOf != kNone || dst.subroutine != kNone ||
-                    dst.instance != block.instance || !targets.insert(in.target).second)
+                if (in.expression != kNone) {
+                    if (in.source != SlotRange{kNone} ||
+                        in.expression.index() >= d_.subroutines.size()) {
+                        bad("invalid clocking input expression");
+                        continue;
+                    }
+                    const auto& evaluator = d_.subroutine(in.expression);
+                    if (evaluator.kind != SubroutineKind::ClockingSource ||
+                        evaluator.instance != block.instance || evaluator.returnType != dst.type)
+                        bad("clocking input needs its instance's typed source evaluator");
+                    addReads(evaluator);
+                } else {
+                    if (!source(in.source)) {
+                        bad("invalid clocking input storage");
+                        continue;
+                    }
+                    sources.insert(physicalSlot(d_, in.source.slot));
+                    const auto& src = d_.slot(in.source.slot);
+                    const auto width = in.source.width == 0 ? src.type.width : in.source.width;
+                    if (dst.type.width != width || isFourState(src.type) != isFourState(dst.type) ||
+                        (in.source.width == 0 && src.type != dst.type) ||
+                        (in.source.width != 0 && isSigned(dst.type)))
+                        bad("clockvar must have the source type");
+                }
+                if (!isIntegral(dst.type) || !dst.dims.empty() || (dst.flags & ~kObservable) != 0 ||
+                    dst.kind != SlotKind::Var || dst.viewOf != kNone || dst.driverOf != kNone ||
+                    dst.subroutine != kNone || dst.instance != block.instance ||
+                    !targets.insert(in.target).second)
                     bad("clockvar must be distinct typed variable storage owned by the instance");
             }
             for (const auto& out : block.outputs) {
@@ -4225,7 +4246,7 @@ private:
                 if (callee.classRole == ClassRole::Constructor ||
                     callee.classRole == ClassRole::Method)
                     bad("instance methods and constructors need their class operation");
-                if (readsWaiterFrame(callee.kind) || callee.kind == SubroutineKind::PathCondition)
+                if (readsWaiterFrame(callee.kind) || isStaticEvaluator(callee.kind))
                     bad(std::string("a ") + kindName(callee.kind) + " is not called");
                 if (callee.mayWait) bad("a task that may wait is called with call.task");
                 if (rt != callee.returnType) bad("result type differs from the return type");

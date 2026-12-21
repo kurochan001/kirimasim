@@ -304,6 +304,7 @@ const char* kindName(SubroutineKind k) {
         case SubroutineKind::Watch: return "watch";
         case SubroutineKind::VpiArgument: return "vpi-argument";
         case SubroutineKind::PathCondition: return "path-condition";
+        case SubroutineKind::ClockingSource: return "clocking-source";
     }
     return "?";
 }

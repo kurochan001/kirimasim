@@ -569,6 +569,8 @@ struct ClockingInput {
     /// The input skew in ticks; none for #1step (SCHEDULER_SPEC, "Approved
     /// clocking blocks (2026-12-05)").
     std::optional<std::uint64_t> skew;
+    /// For an expression input source is {kNone}, with no coordinates.
+    SubroutineId expression = kNone;
 };
 /// An output or the output half of an inout: the variable a synchronous
 /// drive updates (for a net, a private variable that drives it), and the
@@ -1153,8 +1155,13 @@ enum class SubroutineKind : std::uint8_t {
     Guard,
     Watch,
     PathCondition,
-    VpiArgument
+    VpiArgument,
+    ClockingSource
 };
+
+inline bool isStaticEvaluator(SubroutineKind kind) {
+    return kind == SubroutineKind::PathCondition || kind == SubroutineKind::ClockingSource;
+}
 
 /// The subroutine uses the frame of its owner instead of allocating its own.
 inline bool readsWaiterFrame(SubroutineKind k) {

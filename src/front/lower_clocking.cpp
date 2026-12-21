@@ -42,21 +42,32 @@ void Lowerer::declareClocking(const ast::ClockingBlockSymbol& block) {
 void Lowerer::lowerClocking(const ast::ClockingBlockSymbol& block) {
     const auto event = clockingEvents_.find(&block);
     if (event == clockingEvents_.end()) return;  // Declaration already diagnosed.
-    const auto range = [&](const ast::Expression& expr) {
+    const auto range = [&](const ast::Expression& expr, sir::SubroutineId* expression = nullptr) {
+        // A signal used as an input may instead be an expression
+        // (14.5). Clocks and writable targets still require storage.
+        const auto indirect = [&](const char* reason) {
+            if (!expression) unsupported(expr.sourceRange.start(), reason);
+            *expression =
+                staticCondition(expr, expr.sourceRange.start(), ConditionUse::ClockingInput);
+            return sir::SlotRange{sir::kNone};
+        };
         auto bits = staticNetBits(expr, false);
-        if (!bits || bits->empty() || std::ranges::any_of(*bits, [&](const auto& bit) {
-                return !design_.slot(bit.slot).dims.empty();
-            }))
+        if (!bits || bits->empty())
+            return indirect("clocking source without static packed storage");
+        if (std::ranges::any_of(
+                *bits, [&](const auto& bit) { return !design_.slot(bit.slot).dims.empty(); }))
             unsupported(expr.sourceRange.start(), "clocking source without static packed storage");
         auto part = bits->front();
         for (std::size_t i = 0; i < bits->size(); ++i)
             if ((*bits)[i].slot != part.slot || (*bits)[i].lsb != part.lsb + i)
-                unsupported(expr.sourceRange.start(), "noncontiguous clocking source");
+                return indirect("noncontiguous clocking source");
         part.width = static_cast<std::uint32_t>(bits->size());
         if (expr.kind == ast::ExpressionKind::NamedValue ||
             expr.kind == ast::ExpressionKind::HierarchicalValue)
             part.width = 0;  // Whole reads retain signedness; packed selections are unsigned.
-        part.numElems = 0;   // Scalar SIR ranges use no unpacked-element selector.
+        if (expression && part.width != 0 && expr.type->isSigned())
+            return indirect("signed clocking selection");
+        part.numElems = 0;  // Scalar SIR ranges use no unpacked-element selector.
         return part;
     };
     // A skew in ticks of the design precision, from the block's time unit
@@ -109,11 +120,18 @@ void Lowerer::lowerClocking(const ast::ClockingBlockSymbol& block) {
         if (source == nullptr) unsupported(var.location, "clockvar without a signal");
         const auto sl = var.location;
         if (var.direction == ast::ArgumentDirection::In ||
-            var.direction == ast::ArgumentDirection::InOut)
-            result.inputs.push_back(
-                {range(*source), slots_.at(&var),
-                 skewOf(var.inputSkew.hasValue() ? var.inputSkew : block.getDefaultInputSkew(),
-                        true, sl)});
+            var.direction == ast::ArgumentDirection::InOut) {
+            sir::ClockingInput input;
+            input.source = range(
+                *source, var.direction == ast::ArgumentDirection::In ? &input.expression : nullptr);
+            // Static callbacks use a process for cancellation and
+            // diagnostics even when the design has no user processes.
+            if (input.expression != sir::kNone) ensureStaticInit(block, sl);
+            input.target = slots_.at(&var);
+            input.skew = skewOf(
+                var.inputSkew.hasValue() ? var.inputSkew : block.getDefaultInputSkew(), true, sl);
+            result.inputs.push_back(input);
+        }
         if (var.direction != ast::ArgumentDirection::Out &&
             var.direction != ast::ArgumentDirection::InOut)
             continue;

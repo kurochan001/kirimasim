@@ -229,6 +229,14 @@ struct PreparedWait {
     std::uint32_t count = 0;
 };
 
+/// A verified static evaluator writes one slot element in the target's domain.
+struct ClockingExpression {
+    bool (*read)(void*, std::uint32_t, std::span<std::uint64_t>) noexcept;
+    void* user;
+    std::uint32_t id;
+    std::uint32_t count;
+};
+
 /// A clocking input (the approved one-step contract and the P5.4 clocking
 /// amendment). Without a skew the source is sampled before each time slot
 /// (#1step); a skew of 0 samples it when the event is published, and one
@@ -239,6 +247,7 @@ struct ClockingInput {
     SlotBits source;
     SlotBits target;
     std::optional<std::uint64_t> skew;
+    std::optional<ClockingExpression> expression = {};
 };
 /// A clocking output: the variable that synchronous drives update in the
 /// Re-NBA region of the maturing event's time step plus the skew in ticks.
@@ -1804,6 +1813,7 @@ private:
     bool clockingSampled_ = false;
     std::uint64_t clockingSampleTime_ = 0;
     bool hasClocking(SlotId slot) const noexcept;
+    bool readClockingInput(ClockingState::Input&);
     void sampleClocking() noexcept;
     void publishClocking(std::uint32_t id) noexcept;
     /// Per-slot threshold for sweeping stale monitor entries (pushSwept).

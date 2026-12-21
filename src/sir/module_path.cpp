@@ -420,18 +420,22 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
     };
     for (std::size_t i = 0; i < d.subroutines.size(); ++i) {
         const auto& condition = d.subroutines[i];
-        if (condition.kind != SubroutineKind::PathCondition) continue;
+        if (!isStaticEvaluator(condition.kind)) continue;
+        const bool input = condition.kind == SubroutineKind::ClockingSource;
         const auto bad = [&](const std::string& message) {
             errors.push_back(
-                {"module-path condition @" + std::to_string(i), message, condition.loc});
+                {(input ? "clocking input @" : "module-path condition @") + std::to_string(i),
+                 message, condition.loc});
         };
-        if (condition.returnType != u4(1) || condition.automatic || condition.mayWait ||
-            !condition.params.empty() || !condition.frame.empty() ||
-            condition.frameOf.kind != Owner::Kind::None || condition.classRole != ClassRole::None ||
-            condition.classOwner != kNone || !condition.activation.scopes.empty() ||
-            condition.activation.root != kNone || !condition.activation.extents.empty() ||
-            condition.activation.inheritCaptures)
-            bad("path condition needs a static frame-free four-state one-bit evaluator");
+        const bool validReturn =
+            input ? isIntegral(condition.returnType) : condition.returnType == u4(1);
+        if (!validReturn || condition.automatic || condition.mayWait || !condition.params.empty() ||
+            !condition.frame.empty() || condition.frameOf.kind != Owner::Kind::None ||
+            condition.classRole != ClassRole::None || condition.classOwner != kNone ||
+            !condition.activation.scopes.empty() || condition.activation.root != kNone ||
+            !condition.activation.extents.empty() || condition.activation.inheritCaptures)
+            bad(input ? "clocking source needs a static frame-free integral evaluator"
+                      : "path condition needs a static frame-free four-state one-bit evaluator");
         std::vector<std::size_t> incoming(condition.blocks.size());
         for (const auto& block : condition.blocks) {
             for (const auto& param : block.params)
@@ -473,7 +477,8 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
                         bad("path condition may not use frames, calls or foreign references");
                     }
                     if ((in.op == Op::LoadElem && n > 0) ||
-                        ((in.op == Op::Bitsel || in.op == Op::Partsel || in.op == Op::IdxPartsel) &&
+                        (!input &&
+                         (in.op == Op::Bitsel || in.op == Op::Partsel || in.op == Op::IdxPartsel) &&
                          n == 1)) {
                         if (operand.kind != Operand::Kind::Const)
                             bad("path condition needs constant selections");

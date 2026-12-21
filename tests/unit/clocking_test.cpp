@@ -129,6 +129,42 @@ TEST(Clocking, OnlyTrueConditionsPublishAtMatchingChanges) {
     }
 }
 
+TEST(Clocking, AbortBeforePublishingAnyInputWhenAnExpressionFails) {
+    for (bool nba : {false, true}) {
+        ClockRig r(65, nba, k::Group::Active);
+        auto& sched = r.c.scheduler();
+        unsigned calls = 0;
+        k::ClockingExpression read{
+            [](void* user, std::uint32_t, std::span<std::uint64_t> words) noexcept {
+                ++*static_cast<unsigned*>(user);
+                std::ranges::fill(words, 42);
+                return false;
+            },
+            &calls, 0, 1};
+        std::array inputs{k::ClockingInput{{r.secondSource}, {r.secondTarget}, 0},
+                          k::ClockingInput{{k::kNone}, {r.target}, 0, read}};
+        const auto add = [&] {
+            return sched.addClockingBlock({{r.clock}, k::Edge::Pos}, r.event, inputs);
+        };
+        inputs[1].expression.emplace(read).read = nullptr;
+        EXPECT_EQ(add(), k::ClockingError::Invalid);
+        inputs[1].expression.emplace(read).id = 1;
+        EXPECT_EQ(add(), k::ClockingError::Invalid);
+        inputs[1].expression = read;
+        inputs[1].source.slot = r.source;
+        EXPECT_EQ(add(), k::ClockingError::Invalid);
+        inputs[1].source.slot = k::kNone;
+        ASSERT_EQ(add(), k::ClockingError::None);
+        sched.start(r.writer);
+        sched.run();
+        EXPECT_EQ(calls, 1U);
+        EXPECT_EQ(r.phase, 1U);
+        EXPECT_EQ(sched.reason(), k::EndReason::Internal);
+        EXPECT_EQ(*r.c.store().element(r.secondTarget, 0), 0U);
+        EXPECT_NE(*r.c.store().element(r.target, 0), 42U);
+    }
+}
+
 TEST(Clocking, NoStartupEdgeOrQuiescenceRootAndContextIsolation) {
     ClockRig a(65, false, k::Group::Active), b(129, true, k::Group::Reactive);
     ASSERT_EQ(a.registerBlock(), k::ClockingError::None);
@@ -548,6 +584,68 @@ TEST(ClockingSir, VerifiesBoundsTypesOwnershipAndReadOnlyDestinations) {
         EXPECT_FALSE(s::verify(d).empty()) << mutation;
     }
 }
+TEST(ClockingSir, ExpressionInputKeepsItsTypeAndOnlyReadsLiveStorage) {
+    auto good = clockingDesign();
+    good.sources = {"input.sv"};
+    const s::SourceLoc loc{0, 1, 1};
+    auto& in = good.clockingBlocks.front().inputs.front();
+    in.source = {s::kNone};
+    in.expression = s::SubroutineId{0};
+    auto& eval = good.subroutines.emplace_back();
+    eval.name = "top.sample";
+    eval.loc = loc;
+    eval.kind = s::SubroutineKind::ClockingSource;
+    eval.returnType = s::s4(32);
+    eval.numTemps = 1;
+    const s::TempId tmp{0};
+    auto& instrs = eval.blocks.emplace_back().instrs;
+    instrs.push_back({s::Op::Load, eval.returnType, tmp, {s::Operand::slot(s::SlotId{1})}, loc});
+    instrs.push_back({s::Op::Ret, s::voidType(), s::kNone, {s::Operand::temp(tmp)}, loc});
+    const auto verified = s::verifyDesign(good);
+    if (!verified.verified)
+        FAIL() << (verified.errors.empty()
+                       ? "missing verified design"
+                       : verified.errors.front().where + " " + verified.errors.front().message);
+    const auto text = s::print1(*verified.verified);
+    if (!text) FAIL() << "cannot write a clocking input expression";
+    const auto parsed = s::parse1(*text);
+    if (!parsed.verified) FAIL() << "cannot reload a clocking input expression";
+    EXPECT_EQ(s::print1(*parsed.verified), text);
+    for (unsigned i = 0; i < 10; ++i) {
+        auto bad = good;
+        auto& input = bad.clockingBlocks.front().inputs.front();
+        auto& body = bad.subroutines.front();
+        switch (i) {
+            case 0: input.source.slot = s::SlotId{1}; break;
+            case 1: input.source.lsb = 1; break;
+            case 2: input.expression = s::SubroutineId{99}; break;
+            case 3: input.expression = s::kNone; break;
+            case 4: bad.slots[2].type = s::u4(32); break;
+            case 5: body.kind = s::SubroutineKind::Function; break;
+            case 6: body.automatic = true; break;
+            case 7:
+                body.blocks.front().instrs[0].operands[0] = s::Operand::slot(s::SlotId{2});
+                break;
+            case 8:
+                bad.instances.push_back({"other", "other", s::kNone});
+                body.instance = s::InstanceId{1};
+                bad.slots[1].instance = body.instance;
+                break;
+            case 9:
+                body.blocks.front().instrs.insert(
+                    body.blocks.front().instrs.begin() + 1,
+                    {s::Op::Store,
+                     s::voidType(),
+                     s::kNone,
+                     {s::Operand::slot(s::SlotId{1}), s::Operand::temp(tmp)},
+                     loc});
+                break;
+            default: FAIL();
+        }
+        EXPECT_FALSE(s::verify(bad).empty()) << i;
+    }
+}
+
 TEST(ClockingSir, AllTermsKeepTheirRangesAndCheckPrivateStorage) {
     auto good = clockingDesign();
     auto& alternatives = good.clockingBlocks.front().alternatives;

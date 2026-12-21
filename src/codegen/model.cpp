@@ -2204,8 +2204,7 @@ KnownModel emitKnownModel(const sir::VerifiedDesign& verified, const analysis::T
         !d.modulePaths.empty() || !d.timingChecks.empty() ||
         std::ranges::any_of(d.processes, [](const auto& p) { return p.netResolver; }) ||
         std::ranges::any_of(d.subroutines, [](const auto& sub) {
-            return sir::readsWaiterFrame(sub.kind) ||
-                   sub.kind == sir::SubroutineKind::PathCondition;
+            return sir::readsWaiterFrame(sub.kind) || sir::isStaticEvaluator(sub.kind);
         }))
         return {};
     KnownModel result;

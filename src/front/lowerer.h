@@ -2338,7 +2338,7 @@ private:
     /// A PATHPULSE$ limit in ticks: scaled and rounded as a path delay; a
     /// negative value, or one with x or z, is 0.
     std::uint64_t pulseLimitTicks(const slang::ConstantValue& value, slang::SourceLocation at);
-    enum class ConditionUse { Specify, Clocking };
+    enum class ConditionUse { Specify, Clocking, ClockingInput };
     sir::SubroutineId staticCondition(const ast::Expression&, slang::SourceLocation, ConditionUse);
     void checkModulePathDrivers();
     void delayVariablePort(sir::InstanceId cell, sir::SlotId variable,

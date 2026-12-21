@@ -350,6 +350,103 @@ endmodule
         run(exe, work, source.name, status=2)
 
 
+# Distinguish static initialization, the start of each slot, the
+# committed NBA values, and lookback into a gap between events (14.13).
+TICKS = (0, 1, 3, 9, 10, 17, 23)
+
+
+def expression_lane(lane, width, op):
+    high = 1 << (width - 1)
+    mask = 2 * high - 1
+    values = [((high + 13 * lane + j * 17) & mask, (3 * j + lane) % width, j - 4)
+              for j in range(len(TICKS) + 1)]
+    lines = [f'module expr{lane};', '  bit clk;',
+             f"  logic [{width-1}:0] bus={width}'d{values[0][0]};",
+             f'  int index={values[0][1]}, data={values[0][2]};',
+             '  clocking cb @(posedge clk);']
+    args = []
+    skews = ('1step', 0, 2, 7)
+    for k, skew in enumerate(skews):
+        for name, expr in [('word', '~bus'), ('pick', 'bus[index]'),
+                           ('part', f'{{bus[0],bus[{width-1}]}}'),
+                           ('sum', 'data * 3 + 1'), ('span', 'bus[index +: 1]'),
+                           ('choose', 'data[0] ? bus : ~bus')]:
+            lines.append(f'    input #{skew} {name}{k} = {expr};')
+            args.append(f'cb.{name}{k}')
+    fields = ' '.join(['%0d'] * len(args))
+    lines += ['  endclocking', f'  always @(cb) $display("{lane} %0d {fields}", $time,',
+              '    ' + ', '.join(args) + ');', '  initial begin']
+    expected = []
+    last = 0
+    for i, tick in enumerate(TICKS):
+        value, index, data = values[i+1]
+        lines += [f'    #{tick-last} clk = 0;',
+                  f"    bus {op} {width}'d{value}; index {op} {index};",
+                  f'    clk {op} 1; data {op} {data};']
+        row = [lane, tick]
+        for skew in skews:
+            step = i if skew == '1step' else sum(t <= tick-skew for t in TICKS)
+            word, select, d = values[step]
+            bit = (word >> select) & 1
+            pair = 2 * (word & 1) + (word >> (width-1))
+            row.extend([mask ^ word, bit, pair, 3*d + 1, bit, word if d % 2 else mask ^ word])
+        expected.append(' '.join(map(str, row)))
+        last = tick
+    return '\n'.join(lines + ['    #1;', '  end', 'endmodule']), expected
+
+
+def check_expressions(exe, work):
+    src, model = work / 'input.sv', work / 'input.sir'
+    design, expected, instances = [], [], []
+    for i, (width, op) in enumerate(itertools.product((1, 7, 32, 63, 64, 65, 129, 257), ('=', '<='))):
+        lane, rows = expression_lane(i, width, op)
+        design.append(lane)
+        expected.extend(rows)
+        instances.append(f'  expr{i} u{i}();')
+    src.write_text('\n'.join(design + ['module top;', *instances, 'endmodule\n']))
+    saved = run(exe, work, '--dump-sir=1', src.name)
+    assert 'expression=' in saved and 'ClockingSource' in saved
+    model.write_text(saved)
+    want = sorted(expected)
+    for route in (src.name, '--load-sir=input.sir'):
+        if route.startswith('--load'):
+            src.unlink()
+        for state in (2, 4):
+            for tier in ('--tier=vm', '--tier=native', '--tier-check'):
+                got = sorted(run(exe, work, f'--state={state}', tier, route).splitlines())
+                if got != want:
+                    bad = next((p for p in zip(want, got) if p[0] != p[1]), ())
+                    raise AssertionError((route, state, tier, len(got), len(want), bad))
+    model.write_text(re.sub(r'\bexpression=\d+', 'expression=4000000000', saved, count=1))
+    run(exe, work, '--load-sir=input.sir', status=2)
+
+    src.write_text("""module top;
+  bit clk;
+  logic [64:0] bus = {1'bz, 63'd1, 1'bx};
+  clocking cb @(posedge clk);
+    input #1step mixed = {bus[0],bus[64]};
+    input #0 inverted = ~bus;
+    input #0 wide = {bus, bus};
+  endclocking
+  always @(cb) $display("%b %b %b", cb.mixed, cb.inverted[64], cb.wide[129:128]);
+  initial begin
+    #1 clk = 1; bus <= {1'bx, 1'bz, 63'd5};
+    #1 clk = 0;
+    #1 clk = 1; bus <= 0;
+  end
+endmodule
+""")
+    assert run(exe, work, '--tier-check', src.name) == 'xz x xz\n1x 1 00\n'
+    for expr in ('f()', 'd++'):
+        src.write_text(f"""module top;
+  bit clk; int d;
+  function automatic int f(); return d; endfunction
+  clocking cb @(posedge clk); input sample = {expr}; endclocking
+endmodule
+""")
+        run(exe, work, src.name, status=2)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kirimasim', type=Path)
@@ -362,6 +459,7 @@ def main():
         check_feedback(args.kirimasim.resolve(), Path(tmp))
         check_lists(args.kirimasim.resolve(), Path(tmp))
         check_step(args.kirimasim.resolve(), Path(tmp))
+        check_expressions(args.kirimasim.resolve(), Path(tmp))
     print('Clocking input samples and pending drives matched the qualified events')
 
 

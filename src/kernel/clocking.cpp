@@ -65,11 +65,17 @@ ClockingError Scheduler::addClockingBlock(std::span<const ClockingTrigger> trigg
     };
     for (std::size_t i = 0; i < inputs.size(); ++i) {
         const auto& in = inputs[i];
-        if (!valid(in.source) || !valid(in.target)) return ClockingError::Invalid;
-        const auto& src = store_.layout(in.source.slot);
+        if (!valid(in.target)) return ClockingError::Invalid;
         const auto& dst = store_.layout(in.target.slot);
-        if (src.domain != dst.domain || widthOf(in.source) != widthOf(in.target) ||
-            in.target.elem != 0 || in.target.lsb != 0 || dst.elements != 1 ||
+        if (const auto& expr = in.expression) {
+            if (!expr->read || expr->id >= expr->count || in.source.slot != kNone ||
+                in.source.elem != 0 || in.source.lsb != 0 || in.source.width != 0)
+                return ClockingError::Invalid;
+        } else if (!valid(in.source) || store_.layout(in.source.slot).domain != dst.domain ||
+                   widthOf(in.source) != widthOf(in.target)) {
+            return ClockingError::Invalid;
+        }
+        if (in.target.elem != 0 || in.target.lsb != 0 || dst.elements != 1 ||
             widthOf(in.target) != dst.width || isClock(in.target.slot))
             return ClockingError::Invalid;
         for (std::size_t j = 0; j < inputs.size(); ++j)
@@ -120,8 +126,8 @@ ClockingError Scheduler::addClockingBlock(std::span<const ClockingTrigger> trigg
         state.inputs.reserve(inputs.size());
         for (const auto& in : inputs) {
             std::pmr::vector<std::uint64_t> sample(memory);
-            const auto stride = store_.layout(in.source.slot).domain == Domain::Four ? 2U : 1U;
-            sample.resize(std::size_t{wordsFor(widthOf(in.source))} * stride);
+            const auto stride = store_.layout(in.target.slot).domain == Domain::Four ? 2U : 1U;
+            sample.resize(std::size_t{wordsFor(widthOf(in.target))} * stride);
             ClockingState::Input input{
                 in, std::move(sample), std::pmr::vector<std::uint64_t>(memory),
                 std::pmr::vector<std::pair<std::uint64_t, std::pmr::vector<std::uint64_t>>>(
@@ -344,6 +350,22 @@ bool Scheduler::hasClocking(SlotId slot) const noexcept {
     return slot.index() < samplesByClock_.size() && !samplesByClock_[slot.index()].empty();
 }
 
+bool Scheduler::readClockingInput(ClockingState::Input& in) {
+    if (const auto& expr = in.at.expression) {
+        if (expr->read(expr->user, expr->id, in.sample)) return true;
+        if (!ending_) fail("clocking input evaluation failed");
+        return false;
+    }
+    const auto& src = in.at.source;
+    const auto& l = store_.layout(src.slot);
+    const auto width = src.width == 0 ? l.width : src.width;
+    const unsigned stride = l.domain == Domain::Four ? 2U : 1U;
+    for (unsigned plane = 0; plane < stride; ++plane)
+        copyBits(in.sample.data() + plane, stride, 0, store_.element(src.slot, src.elem) + plane,
+                 stride, src.lsb, width);
+    return true;
+}
+
 void Scheduler::sampleClocking() noexcept {
     if (clocking_.empty() || (clockingSampled_ && clockingSampleTime_ == time_)) return;
     clockingSampled_ = true;
@@ -351,13 +373,8 @@ void Scheduler::sampleClocking() noexcept {
     try {
         for (auto& block : clocking_)
             for (auto& in : block.inputs) {
-                const auto& src = in.at.source;
-                const auto& l = store_.layout(src.slot);
-                const auto width = src.width == 0 ? l.width : src.width;
-                const unsigned stride = l.domain == Domain::Four ? 2U : 1U;
-                for (unsigned plane = 0; plane < stride; ++plane)
-                    copyBits(in.sample.data() + plane, stride, 0,
-                             store_.element(src.slot, src.elem) + plane, stride, src.lsb, width);
+                if (in.at.skew && *in.at.skew == 0) continue;  // Only at publication.
+                if (!readClockingInput(in)) return;
                 const auto d = in.at.skew.value_or(0);  // None: #1step.
                 if (d == 0) continue;
                 // An input of d ticks: before the first time slot the
@@ -415,13 +432,7 @@ void Scheduler::publishClocking(std::uint32_t id) noexcept {
         for (auto& in : block.inputs) {
             if (in.at.skew && *in.at.skew == 0) {
                 // #0: the value of the source now.
-                const auto& src = in.at.source;
-                const auto& l = store_.layout(src.slot);
-                const auto width = src.width == 0 ? l.width : src.width;
-                const unsigned stride = l.domain == Domain::Four ? 2U : 1U;
-                for (unsigned plane = 0; plane < stride; ++plane)
-                    copyBits(in.sample.data() + plane, stride, 0,
-                             store_.element(src.slot, src.elem) + plane, stride, src.lsb, width);
+                if (!readClockingInput(in)) return;
             } else if (in.at.skew) {
                 // #d: the value at the end of the latest time step at or
                 // before d ticks ago, or after static initialization.

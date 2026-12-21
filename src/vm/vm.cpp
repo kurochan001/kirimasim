@@ -1107,9 +1107,18 @@ public:
             std::vector<kernel::ClockingInput> inputs;
             for (const auto& in : block.inputs) {
                 const auto& s = in.source;
-                inputs.push_back({{kernelSlot(s.slot), s.firstElem, s.lsb, s.width},
-                                  {kernelSlot(in.target)},
-                                  in.skew});
+                if (in.expression == sir::kNone) {
+                    inputs.push_back({{kernelSlot(s.slot), s.firstElem, s.lsb, s.width},
+                                      {kernelSlot(in.target)},
+                                      in.skew});
+                } else {
+                    inputs.push_back({{kernel::kNone},
+                                      {kernelSlot(in.target)},
+                                      in.skew,
+                                      kernel::ClockingExpression{
+                                          &evalClockingInput, this, in.expression.index(),
+                                          static_cast<std::uint32_t>(d_.subroutines.size())}});
+                }
             }
             std::vector<kernel::ClockingOutput> outputs;
             for (const auto& out : block.outputs) {
@@ -1403,11 +1412,7 @@ public:
         try {
             W4 ret{0, 0};
             if (vm.runWaiter(*w->frame, w->body, steps, ret)) {
-                const sir::Type t = vm.d_.subroutine(w->body).returnType;
-                const std::uint32_t c = chunksOf(t);
-                const W4* v = c > 1 ? vm.retWide_.data() : &ret;
-                const std::vector<std::uint64_t> words = packed(v, c, sir::isFourState(t));
-                std::copy(words.begin(), words.end(), out);
+                vm.copyEvaluatorResult(w->body, ret, out);
             }
         } catch (const std::bad_alloc&) {
             vm.sched_.outOfMemory();
@@ -1415,6 +1420,31 @@ public:
             vm.sched_.outOfMemory();
         }
         vm.counters_.increment(vm.cInstrs_, steps);
+    }
+
+    // The same slot representation for an event expression and a
+    // clocking input, including full-width four-state return values.
+    void copyEvaluatorResult(sir::SubroutineId body, W4 result, std::uint64_t* out) const {
+        const auto type = d_.subroutine(body).returnType;
+        const auto count = chunksOf(type);
+        const auto* words = count > 1 ? retWide_.data() : &result;
+        for (std::uint32_t i = 0; i < count; ++i) {
+            *out++ = words[i].a;
+            if (sir::isFourState(type)) *out++ = words[i].b;
+        }
+    }
+
+    static bool evalClockingInput(void* raw, std::uint32_t id,
+                                  std::span<std::uint64_t> out) noexcept {
+        auto& vm = *static_cast<Interpreter*>(raw);
+        const sir::SubroutineId body{id};
+        const auto type = vm.d_.subroutine(body).returnType;
+        if (out.size() != std::size_t{chunksOf(type)} * (sir::isFourState(type) ? 2 : 1))
+            return false;
+        W4 value{};
+        if (!evalStaticCondition(raw, id, value)) return false;
+        vm.copyEvaluatorResult(body, value, out.data());
+        return true;
     }
 
     /// A timing check, history or clocking block can test a static condition

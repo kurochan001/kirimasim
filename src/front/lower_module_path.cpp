@@ -45,13 +45,18 @@ sir::SlotId Lowerer::modulePathDeclaration(const ast::ValueSymbol& value) {
 
 sir::SubroutineId Lowerer::staticCondition(const ast::Expression& expression,
                                            slang::SourceLocation sl, ConditionUse use) {
-    const bool clocking = use == ConditionUse::Clocking;
-    const std::string name = clocking ? "clocking condition" : "specify condition";
+    const bool input = use == ConditionUse::ClockingInput;
+    const bool clocking = use != ConditionUse::Specify;
+    const std::string name = input      ? "clocking input"
+                             : clocking ? "clocking condition"
+                                        : "specify condition";
     if (!expression.type->isIntegral())
         unsupported(sl, name + " other than a pure static integral expression");
     auto check = ast::makeVisitor([&](auto& visitor, const auto& node) {
         if constexpr (std::is_base_of_v<ast::Expression, std::remove_cvref_t<decltype(node)>>) {
             const ast::Expression& e = node;
+            if (input && !e.type->isIntegral())
+                unsupported(e.sourceRange.start(), "clocking source without static packed storage");
             if (clocking && !e.type->isIntegral())
                 unsupported(e.sourceRange.start(), "nonintegral clocking condition operand");
             switch (e.kind) {
@@ -76,18 +81,18 @@ sir::SubroutineId Lowerer::staticCondition(const ast::Expression& expression,
                     break;
                 }
                 case ast::ExpressionKind::ElementSelect:
-                    if (!constInt(e.template as<ast::ElementSelectExpression>().selector()))
+                    if (!input &&
+                        !constInt(e.template as<ast::ElementSelectExpression>().selector()))
                         unsupported(e.sourceRange.start(), "runtime selection in a " + name);
                     break;
                 case ast::ExpressionKind::RangeSelect: {
                     const auto& range = e.template as<ast::RangeSelectExpression>();
-                    if (!constInt(range.left()) || !constInt(range.right()))
+                    if (!input && (!constInt(range.left()) || !constInt(range.right())))
                         unsupported(e.sourceRange.start(), "runtime selection in a " + name);
                     break;
                 }
                 case ast::ExpressionKind::Call:
-                    if (clocking)
-                        unsupported(e.sourceRange.start(), "call in a clocking condition");
+                    if (clocking) unsupported(e.sourceRange.start(), "call in a " + name);
                     // The operands of 30.4.4.1 are terminals, local
                     // variables and nets, their selects, and constants: a
                     // call is none of them unless it is a system function
@@ -128,9 +133,11 @@ sir::SubroutineId Lowerer::staticCondition(const ast::Expression& expression,
     sir::Subroutine condition;
     condition.name = design_.instance(instance_).scopeName + (clocking ? ".$clock" : ".$path") +
                      std::to_string(design_.subroutines.size());
-    condition.kind = sir::SubroutineKind::PathCondition;
+    condition.kind =
+        input ? sir::SubroutineKind::ClockingSource : sir::SubroutineKind::PathCondition;
     condition.instance = instance_;
-    condition.returnType = sir::u4(1);
+    const auto result = input ? typeOf(*expression.type, sl) : sir::u4(1);
+    condition.returnType = result;
     condition.loc = loc(sl);
     condition.blocks.resize(1);
     const auto id = sir::SubroutineId{static_cast<std::uint32_t>(design_.subroutines.size())};
@@ -142,9 +149,11 @@ sir::SubroutineId Lowerer::staticCondition(const ast::Expression& expression,
     b_.scale = saved.scale;
     try {
         // An event iff tests the whole value (9.4.2). A specify
-        // condition takes its least significant bit.
-        const auto value =
-            coerce(clocking ? lowerCondition(expression) : lowerExpr(expression), sir::u4(1), sl);
+        // condition takes its least significant bit. A clocking input
+        // keeps the complete typed value, including its X and Z bits.
+        const auto value = coerce(use == ConditionUse::Clocking ? lowerCondition(expression)
+                                                                : lowerExpr(expression),
+                                  result, sl);
         terminate(sir::Op::Ret, {value.op}, sl);
     } catch (...) {
         b_ = std::move(saved);
