@@ -1236,7 +1236,31 @@ A context DPI-C import enters its declaring scope and records the SV call site f
 
 C functions supplied with `-sv_lib` can query the running tool name, version and command-line arguments with `vpi_get_vlog_info`. A context import can also use the supported VPI hierarchy, value and callback services. A design containing a context import retains the same static reflection information used by a VPI plugin, including in saved SIR. Each foreign call uses the invoking simulation Context; only a context import installs an SV declaring scope and caller location.
 
-A packed argument of a deprecated "DPI" declaration needs the distinct ABI in H.14. Using such an import produces a source diagnostic until that ABI is implemented. All declarations of one C linkage name must use the same version string (35.4).
+The packed access functions of H.11.5 and the SV 3.1a utilities of
+H.14.2 share one normalized bit index. The low bit has index zero.
+A part select takes 1 to 32 bits starting there, returned right
+justified with the other bits clear. A write preserves all other
+bits. The 32- and 64-bit reads also start at a bit index. The caller
+provides the entire selected range. Null buffers, negative indices,
+and invalid part widths return zero for a scalar result and leave
+destination memory untouched.
+
+For these utilities the native buffer uses the same 32-bit word order
+as DPI-C. `SV_CANONICAL_SIZE` counts words. A two-state word uses four
+bytes. A four-state word uses eight, with `svLogicVec32.c` and `.d`
+carrying the `aval` and `bval` planes respectively. Size queries give
+the byte count, or zero for nonpositive widths. A whole-vector copy
+clears unused high bits. Both generations of open-array vector
+accessors use the same handles, bounds and element layout.
+
+For a function imported with the deprecated "DPI" spelling, C receives
+an opaque packed buffer reference (H.14.1, H.14.2). The reference
+points at call-owned storage in the word layout above. Input and inout
+values are copied in before the call. Only output and inout values
+are copied back. The upper padding is ignored. An open unpacked
+array uses the ordinary open-array handle with the same element
+layout. This step covers function imports. It does not add legacy
+task imports or exports. All declarations of one C linkage name must use the same version string (35.4).
 
 A fixed-size unpacked actual can bind to a DPI-C formal with unsized unpacked dimensions and a scalar bit/logic, byte, shortint, int, longint, shortreal, real or fixed-width packed integral element. C receives an opaque `svOpenArrayHandle` in all three directions, valid through that invocation. Queries at dimensions 1 through the rank report the actual unpacked ranges. Dimension 0 describes the normalized packed width. The last unpacked index varies fastest, with the lowest index of each dimension at its C offset zero. The whole-array pointer and byte size describe contiguous C storage. Element pointers and canonical bit/logic copy functions accept SV indices. A null handle or an out-of-range index produces an empty result. Outputs start at the SV element type's default value and copy back on return. IEEE 1800-2023 20.7, 35.5.6, H.7.6, H.8.6 and H.12.
 
