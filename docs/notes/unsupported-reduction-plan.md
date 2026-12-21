@@ -19,12 +19,15 @@ Date: 2026-12-19. Base: 0.7.0 (`2171f3d25`). The maintainer asked on 2026-12-19 
 | Before history gates, 2026-12-21, macOS | `b46e1897f` | 20,982 | 1,077 | 803 | 1 |
 | With P16 M1 history gates, 2026-12-21, macOS | `6ccf3a309` | 21,049 | 1,010 | 803 | 1 |
 | With P16 M1 guarded clocking blocks, 2026-12-21, macOS | `5bc906073` | 21,063 | 996 | 803 | 1 |
+| With P16 M1 history event lists and default clocks, 2026-12-21, macOS | `488255974` | 21,064 | 995 | 803 | 1 |
 
 <a id="history-clocks"></a>
 
-**P16 M1 history clocks.** Both runs used [the same revision of kirimasim-tests](https://github.com/kurochan001/kirimasim-tests/tree/ebb2dbee850f549b911123d7347de44bf72eff00). All 22,863 input hashes matched. Of the previously unsupported tests, 67 passed. There were no new failures. One procedural clock inference test stayed unsupported with a different diagnostic. Further work covers additional concurrent property clocks and clock inference in procedures with several events.
+**P16 M1 history clocks.** Both runs used [the same revision of kirimasim-tests](https://github.com/kurochan001/kirimasim-tests/tree/ebb2dbee850f549b911123d7347de44bf72eff00). All 22,863 input hashes matched. Of the previously unsupported tests, 67 passed. There were no new failures. At this point one procedural clock inference test stayed unsupported with a different diagnostic.
 
 **P16 M1 clocking blocks.** With those same 22,863 inputs, 14 more tests passed, all previously unsupported. No other result or diagnostic changed. The [event matrix](../../tools/gen_clocking_condition_matrix.py) checks the timing of the condition, input publication and pending drives. Clocks of concurrent properties are a separate step. See the [argument width follow-up](composition-proposal.md#follow-up-work).
+
+**P16 M1 history event lists.** The procedural inference case now passes. Against `e8ee0347b`, all 22,863 inputs had the same hashes. The only changes in results or diagnostics were 82 previously unsupported tests that passed. The [history matrix](../../tools/gen_sampled_history_matrix.py) compares the selected samples against a model that filters the time slots independently for each clock.
 
 - A run of 0.7.0 on macOS gave the same four numbers as the nightly of 2026-12-19, which ran on Linux.
 - **1,306 of the 3,678 were tests with C code.** The runner of kirimasim-tests recorded them as Unsupported without starting kirimasim. Since its `073df3790` it builds and loads their C code: 521 pass, 730 fail and 55 stop at a form that is not supported.
