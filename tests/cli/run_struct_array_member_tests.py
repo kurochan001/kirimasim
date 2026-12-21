@@ -444,6 +444,62 @@ if (table_by_key["ok"][$].code!=5 || table_by_key["ok"][$-1].code!=4) $fatal(1,"
 """), ("read of a nonexistent associative array entry",))
 
 
+def whole_row_reference_cases():
+    """13.5.2, 7.8.7, 7.10.3. Follow the same row across calls and a wait."""
+    for left, right, middle in [(3, 1, 2), (-3, -1, -2)]:
+        for width in (5, 32, 65, 129):
+            # Preserve the high bit and its four-state neighbour during a part write.
+            high = f"{width}'b1x" + '0' * (width - 2)
+            decl = f"""
+typedef logic [{width-1}:0] word_t;
+typedef word_t samples_t [{left}:{right}];
+typedef struct {{ int id=13; samples_t v='{{7, {high}, 12}}; }} record_t;
+record_t q[$], replacement, first, d[], h[int], names[string];
+samples_t rows[$];
+int seen, key;
+task automatic leaf(ref word_t part);
+  part[2:1] = 2'b11;
+endtask
+task automatic change(ref samples_t a, const ref samples_t view);
+  #2;
+  a[{left}]++;
+  leaf(a[{middle}]);
+  a[{right}][3:0] -= 2;
+  if (view[{left}] !== 8 || view[{middle}] !== ({high} | {width}'d6) ||
+      view[{right}] !== 10) $fatal(1, "alias");
+  seen++;
+endtask
+task automatic forward(ref samples_t a);
+  change(a, a);
+endtask
+"""
+            for label, init, actual, shift, final, extra in [
+                    ('queue', 'q.push_back(first);', 'q[key++].v',
+                     'q.push_front(replacement);', 'q[1].v',
+                     'q[0].v[' + str(left) + '] !== 3 || q[1].id != 13 || key != 1'),
+                    ('bare', 'rows.push_back(first.v);', 'rows[0]',
+                     'rows.push_front(replacement.v);', 'rows[1]',
+                     'rows[0][' + str(left) + '] !== 3'),
+                    ('dynamic', 'd = new[1]; d[0] = first;', 'd[0].v', '', 'd[0].v',
+                     'd[0].id != 13'),
+                    ('int', '', 'h[key++].v', '', 'h[0].v',
+                     'key != 1 || h.num() != 1 || h[0].id != 13'),
+                    ('string', '', 'names["id"].v', '', 'names["id"].v',
+                     'names.num() != 1 || names["id"].id != 13')]:
+                body = f"""
+replacement.v[{left}] = 3;
+{init}
+fork
+  forward({actual});
+  begin #1; {shift} end
+join
+if (seen != 1 || {extra} || {final}[{left}] !== 8 ||
+    {final}[{middle}] !== ({high} | {width}'d6) || {final}[{right}] !== 10)
+  $fatal(1, "row after return");
+"""
+                yield Case(f'whole_{label}_{left}_{width}', module(decl, body))
+
+
 def cases():
     result = []
     for nested in (False, True):
@@ -624,6 +680,7 @@ endtask
     result.extend(ordering_cases())
     result.extend(container_cases())
     result.extend(element_reference_cases())
+    result.extend(whole_row_reference_cases())
     result.extend(row_default_cases())
     result.extend(queue_index_cases())
     return result

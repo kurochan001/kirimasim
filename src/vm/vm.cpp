@@ -5432,13 +5432,22 @@ private:
             return true;
         }
         const auto count = sir::elementCount(fv);
-        if (!sir::isIntegral(fv.target) || fv.target.width == 0 || *element >= count ||
-            isRowElementRef(r) || isPropertyRef(r) || count > UINT32_MAX / fv.target.width)
+        if (*element >= count || isRowElementRef(r))
             return heapStatus(f, in, {kernel::HeapError::InvalidType});
-        const auto off = refWord(r) * 64 + (count - 1 - *element) * fv.target.width;
+        // Object fields hold consecutive words. A container instead packs
+        // its entire row into the value part of a single cell (5.8).
+        const bool property = isPropertyRef(r);
+        if (!property && (!sir::isIntegral(fv.target) || fv.target.width == 0 ||
+                          count > UINT32_MAX / fv.target.width))
+            return heapStatus(f, in, {kernel::HeapError::InvalidType});
+        const auto off = property ? refWord(r) + std::size_t{*element} * chunksOf(fv.target)
+                                  : refWord(r) * 64 + (count - 1 - *element) * fv.target.width;
         if (off >= refWordLimit) return heapStatus(f, in, {kernel::HeapError::ResourceLimit});
         r.b &= ~((refWordLimit - 1) << refWordShift);
-        r.b |= rowElementRefFlag | (off << refWordShift);
+        if (property)
+            r.b |= off << refWordShift;
+        else
+            r.b |= rowElementRefFlag | (off << refWordShift);
         return true;
     }
     bool localRef(W4 r) const {
@@ -5825,7 +5834,7 @@ private:
     bool executeHeapRef(Frame& f, const sir::Instr& in) {
         try {
             const auto& ops = in.operands;
-            const W4 ref = value(ops[0]);
+            W4 ref = value(ops[0]);
             const bool load = in.op == Op::LoadRef || in.op == Op::LoadRefElem;
             if (in.op == Op::NbaRef) {
                 if (isPropertyRef(ref) && ops.size() == 2)
@@ -5866,7 +5875,8 @@ private:
                         if (load) fillDefault(&temp(in.result), in.type);
                         return true;
                     }
-                    off += std::size_t{*e} * chunksOf(target);
+                    if (!selectCellElement(f, in, ref, fv, e)) return false;
+                    off = refWord(ref);
                 }
                 valueAt = fv.dims.size() + 1;
             }
@@ -5875,8 +5885,7 @@ private:
             const bool row = isRowElementRef(ref) || (invalidQueueRef(ref) && off != 0);
             const auto bit = row ? static_cast<unsigned>(off % 64) : 0U;
             if (row) {
-                if (!sir::isIntegral(target) || target.width > UINT32_MAX - bit ||
-                    (!whole && in.op != Op::StoreRefBits))
+                if (!sir::isIntegral(target) || target.width > UINT32_MAX - bit)
                     return heapStatus(f, in, {kernel::HeapError::InvalidType});
                 off /= 64;
             }

@@ -143,6 +143,12 @@ STATEMENTS = {
     "@": ("fork begin @(L); r = 1; end begin #1; L = V; #1; end join", lambda o, v, m: (v, 1)),
 }
 
+# A whole unpacked row has its own argument type. Its second element
+# is the one checked by the scalar model.
+ROW_SELECTIONS = {"whole row": (".a", 4, 6, A)}
+ROW_STATEMENTS = {"ref": ("next_row(L);", step),
+                  "const ref": ("r = read_row(L);", lambda o, v, m: (o, o))}
+
 DYNAMIC = "(queue( last)?|dynamic array|associative array|string key)( property)?"
 AUTOMATIC = "automatic|automatic array|ref argument|inout argument"
 PROPERTY = "property|array property|structure property|object of an (object|array)|method"
@@ -175,10 +181,11 @@ def covers(table, case):
 class Case:
     def __init__(self, place, selection, statement, number):
         self.name, self.number = (place, selection, statement), number
-        self.array = selection.endswith(("element", "at j"))
+        self.array = selection.endswith(("element", "at j")) or selection == "whole row"
         path, self.declared, self.first = PLACES[place]
-        suffix, width, value, (get, put) = SELECTIONS[selection]
-        text, model = STATEMENTS[statement]
+        table = ROW_SELECTIONS if selection == "whole row" else SELECTIONS
+        suffix, width, value, (get, put) = table[selection]
+        text, model = (ROW_STATEMENTS if selection == "whole row" else STATEMENTS)[statement]
         state = dict(START)
         mask = (1 << width) - 1
         old = get(state)
@@ -223,6 +230,9 @@ def design(place, cases):
                f"function automatic void next_ref_{w}(ref logic [{w - 1}:0] a); a++; endfunction"
                for w in widths]
     helpers.append("function automatic void next_ref_int(ref int a); a++; endfunction")
+    helpers += ["function automatic void next_row(ref logic [3:0] a[2]); a[1]++; endfunction",
+                "function automatic int read_row(const ref logic [3:0] a[2]); "
+                "return a[1]; endfunction"]
     container = place.removesuffix(" property").removesuffix(" last")
     own = CONTAINERS.get(container, "").format(T=kind)
     head, tail = CLASS.split("{METHODS}")
@@ -298,8 +308,8 @@ def main():
     groups = collections.defaultdict(list)
     number = 0
     for place in PLACES:
-        for selection in SELECTIONS:
-            for statement in STATEMENTS:
+        for selection in (*SELECTIONS, *ROW_SELECTIONS):
+            for statement in (ROW_STATEMENTS if selection in ROW_SELECTIONS else STATEMENTS):
                 number += 1
                 if re.fullmatch(args.places, place):
                     case = Case(place, selection, statement, number)

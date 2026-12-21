@@ -476,8 +476,7 @@ void Lowerer::lowerReturn(const ast::Expression* e, slang::SourceLocation sl) {
 }
 
 Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLocation sl) {
-    if (isRow(actual))
-        unsupported(sl, "reference to a fixed-size array that a dynamic array holds");
+    if (isRow(actual)) return containerReference(actual, isConst, sl);
     if (const auto* element = actual.as_if<ast::ElementSelectExpression>()) {
         if (isDynamicContainer(*element->value().type) ||
             element->value().type->isAssociativeArray())
