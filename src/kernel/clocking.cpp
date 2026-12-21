@@ -17,6 +17,13 @@ ClockingError Scheduler::addClockingBlock(WaitItem clock, EventId event,
                                           std::span<const ClockingInput> inputs,
                                           std::span<const ClockingOutput> outputs,
                                           std::optional<ClockingCondition> condition) noexcept {
+    const ClockingTrigger trigger{clock, condition};
+    return addClockingBlock({&trigger, 1}, event, inputs, outputs);
+}
+
+ClockingError Scheduler::addClockingBlock(std::span<const ClockingTrigger> triggers, EventId event,
+                                          std::span<const ClockingInput> inputs,
+                                          std::span<const ClockingOutput> outputs) noexcept {
     // Registration belongs to setup, after static initialization, before run.
     const auto valid = [&](SlotBits at) {
         if (at.slot.index() >= store_.size()) return false;
@@ -25,24 +32,34 @@ ClockingError Scheduler::addClockingBlock(WaitItem clock, EventId event,
         return (l.domain == Domain::Two || l.domain == Domain::Four) && at.elem < l.elements &&
                at.lsb < l.width && width <= l.width - at.lsb && (at.width != 0 || at.lsb == 0);
     };
-    const auto& part = clock.part;
-    if (condition && (!condition->evaluator.read || condition->id >= condition->evaluator.count))
+    if (clockingSealed_ || triggers.empty() || event.index() >= events_.size())
         return ClockingError::Invalid;
-    if (clockingSealed_ || clock.guard != nullptr || clock.guardFrame != nullptr ||
-        event.index() >= events_.size() || part.numElems > 1 ||
-        !valid({part.slot, part.firstElem, part.lsb, part.width}) ||
-        (part.numElems == 0 && store_.layout(part.slot).elements != 1) ||
-        static_cast<unsigned>(clock.edge) > static_cast<unsigned>(Edge::Both))
-        return ClockingError::Invalid;
-    for (const auto& block : clocking_)
-        if (block.event == event)
+    for (const auto& [clock, condition] : triggers) {
+        const auto& part = clock.part;
+        if (condition &&
+            (!condition->evaluator.read || condition->id >= condition->evaluator.count))
             return ClockingError::Invalid;
-        else
-            for (const auto& in : block.inputs)
-                if (in.at.target.slot == part.slot) return ClockingError::Invalid;
-    for (const auto& row : sampled_)
-        if (row.current == part.slot || (row.history && row.history->holds(part.slot)))
+        if (clock.guard != nullptr || clock.guardFrame != nullptr || part.numElems > 1 ||
+            !valid({part.slot, part.firstElem, part.lsb, part.width}) ||
+            (part.numElems == 0 && store_.layout(part.slot).elements != 1) ||
+            static_cast<unsigned>(clock.edge) > static_cast<unsigned>(Edge::Both))
             return ClockingError::Invalid;
+    }
+    const auto isClock = [&](SlotId slot) {
+        return std::ranges::any_of(
+            triggers, [&](const auto& trigger) { return trigger.clock.part.slot == slot; });
+    };
+    for (const auto& block : clocking_) {
+        if (block.event == event) return ClockingError::Invalid;
+        for (const auto& in : block.inputs)
+            if (isClock(in.at.target.slot)) return ClockingError::Invalid;
+    }
+    for (const auto& trigger : triggers) {
+        const auto slot = trigger.clock.part.slot;
+        for (const auto& row : sampled_)
+            if (row.current == slot || (row.history && row.history->holds(slot)))
+                return ClockingError::Invalid;
+    }
     const auto widthOf = [&](SlotBits at) {
         return at.width == 0 ? store_.layout(at.slot).width : at.width;
     };
@@ -53,18 +70,20 @@ ClockingError Scheduler::addClockingBlock(WaitItem clock, EventId event,
         const auto& dst = store_.layout(in.target.slot);
         if (src.domain != dst.domain || widthOf(in.source) != widthOf(in.target) ||
             in.target.elem != 0 || in.target.lsb != 0 || dst.elements != 1 ||
-            widthOf(in.target) != dst.width || in.target.slot == part.slot)
+            widthOf(in.target) != dst.width || isClock(in.target.slot))
             return ClockingError::Invalid;
         for (std::size_t j = 0; j < inputs.size(); ++j)
             if ((i != j && inputs[j].target.slot == in.target.slot) ||
                 inputs[j].source.slot == in.target.slot)
                 return ClockingError::Invalid;
         for (const auto& block : clocking_) {
-            if (block.clock.part.slot == in.target.slot) return ClockingError::Invalid;
+            if (block.anyTrigger(
+                    [&](const auto& trigger) { return trigger.clock.part.slot == in.target.slot; }))
+                return ClockingError::Invalid;
             for (const auto& other : block.inputs)
                 if (other.at.target.slot == in.target.slot ||
                     other.at.source.slot == in.target.slot ||
-                    other.at.target.slot == in.source.slot || other.at.target.slot == part.slot)
+                    other.at.target.slot == in.source.slot)
                     return ClockingError::Invalid;
         }
         for (const auto& row : sampled_) {
@@ -94,8 +113,10 @@ ClockingError Scheduler::addClockingBlock(WaitItem clock, EventId event,
     try {
         auto* memory = ctx_.heap().memoryResource();
         ClockingState state{
-            clock, event, std::pmr::vector<ClockingState::Input>(memory),
-            std::pmr::vector<ClockingOutput>(outputs.begin(), outputs.end(), memory), condition};
+            triggers.front(),
+            std::pmr::vector<ClockingTrigger>(triggers.begin() + 1, triggers.end(), memory), event,
+            std::pmr::vector<ClockingState::Input>(memory),
+            std::pmr::vector<ClockingOutput>(outputs.begin(), outputs.end(), memory)};
         state.inputs.reserve(inputs.size());
         for (const auto& in : inputs) {
             std::pmr::vector<std::uint64_t> sample(memory);
@@ -119,9 +140,15 @@ ClockingError Scheduler::addClockingBlock(WaitItem clock, EventId event,
 }
 
 void Scheduler::detachSampleConditions(void* owner) noexcept {
-    for (auto& block : clocking_)
-        if (block.condition && block.condition->evaluator.user == owner)
-            block.condition->evaluator = {};
+    const auto detach = [&](ClockingTrigger& trigger) {
+        if (trigger.condition && trigger.condition->evaluator.user == owner)
+            trigger.condition->evaluator = {};
+    };
+    for (auto& block : clocking_) {
+        detach(block.first);
+        for (auto& trigger : block.alternatives)
+            detach(trigger);
+    }
     for (auto& row : sampled_)
         if (row.history && row.history->evaluator.user == owner) row.history->evaluator = {};
 }
@@ -180,7 +207,8 @@ ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
             return ClockingError::Invalid;
     }
     for (const auto& block : clocking_) {
-        if (writes(block.clock.part.slot)) return ClockingError::Invalid;
+        if (block.anyTrigger([&](const auto& trigger) { return writes(trigger.clock.part.slot); }))
+            return ClockingError::Invalid;
         for (const auto& in : block.inputs)
             if (writes(in.at.source.slot) || collides(in.at.target.slot))
                 return ClockingError::Invalid;
@@ -293,7 +321,8 @@ void Scheduler::sampleInputs() {
 
 bool Scheduler::hasClocking(SlotId slot) const noexcept {
     for (const auto& block : clocking_)
-        if (block.clock.part.slot == slot) return true;
+        if (block.anyTrigger([&](const auto& trigger) { return trigger.clock.part.slot == slot; }))
+            return true;
     return slot.index() < samplesByClock_.size() && !samplesByClock_[slot.index()].empty();
 }
 

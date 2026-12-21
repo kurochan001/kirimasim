@@ -570,6 +570,14 @@ struct ClockingOutput {
     std::uint64_t skew = 0;
     SourceLoc loc;
 };
+/// Another term of a clocking event (9.4.2.1). The first term is inline
+/// in ClockingBlock for compatibility with single-event format 1 files.
+struct ClockingEvent {
+    SlotRange clock;
+    Edge edge = Edge::Any;
+    SubroutineId condition = kNone;
+};
+
 /// Static clocking: inputs sampled at their skews and published together
 /// in Observed, and outputs that synchronous drives (clocking.drive)
 /// update in Re-NBA. See the approved clocking-input proposal and the P5.4
@@ -582,8 +590,9 @@ struct ClockingBlock {
     std::vector<ClockingInput> inputs;
     std::vector<ClockingOutput> outputs;
     SourceLoc loc;
-    /// Optional iff, evaluated on the change that triggers this block.
+    /// Optional iff on the first term, evaluated at the source change.
     SubroutineId condition = kNone;
+    std::vector<ClockingEvent> alternatives;
 };
 
 /// Event-NBA layouts bind typed instruction values by ordinal, not SSA IDs.

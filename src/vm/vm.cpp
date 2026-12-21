@@ -1076,9 +1076,23 @@ public:
         for (const auto& block : d_.clockingBlocks) {
             clockingOfEvent_[block.event.index()] =
                 static_cast<std::uint32_t>(&block - d_.clockingBlocks.data());
-            const auto& c = block.clock;
-            kernel::WaitItem clock{{kernelSlot(c.slot), c.firstElem, c.numElems, c.lsb, c.width},
-                                   static_cast<kernel::Edge>(block.edge)};
+            std::vector<kernel::ClockingTrigger> triggers;
+            const auto append = [&](const auto& term) {
+                const auto& c = term.clock;
+                kernel::WaitItem clock{
+                    {kernelSlot(c.slot), c.firstElem, c.numElems, c.lsb, c.width},
+                    static_cast<kernel::Edge>(term.edge)};
+                std::optional<kernel::ClockingCondition> condition;
+                if (term.condition != sir::kNone)
+                    condition = kernel::ClockingCondition{
+                        term.condition.index(),
+                        {&evalStaticCondition, this,
+                         static_cast<std::uint32_t>(d_.subroutines.size())}};
+                triggers.push_back({clock, condition});
+            };
+            append(block);
+            for (const auto& term : block.alternatives)
+                append(term);
             std::vector<kernel::ClockingInput> inputs;
             for (const auto& in : block.inputs) {
                 const auto& s = in.source;
@@ -1093,13 +1107,7 @@ public:
             }
             const auto event = kernel::EventId{
                 static_cast<std::uint32_t>(*store_.element(kernelSlot(block.event), 0) - 1)};
-            std::optional<kernel::ClockingCondition> condition;
-            if (block.condition != sir::kNone)
-                condition =
-                    kernel::ClockingCondition{block.condition.index(),
-                                              {&evalStaticCondition, this,
-                                               static_cast<std::uint32_t>(d_.subroutines.size())}};
-            if (sched_.addClockingBlock(clock, event, inputs, outputs, condition) !=
+            if (sched_.addClockingBlock(triggers, event, inputs, outputs) !=
                 kernel::ClockingError::None)
                 return {sched_.ending() ? sched_.reason() : kernel::EndReason::Internal,
                         "clocking block registration failed"};

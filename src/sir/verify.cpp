@@ -496,27 +496,32 @@ private:
                        r.firstElem == 0 && r.numElems <= 1;
             };
             if (block.instance.index() >= d_.instances.size()) bad("invalid instance");
-            if (!source(block.clock))
-                bad("invalid static integral clock source");
-            else
-                sources.insert(physicalSlot(d_, block.clock.slot));
-            if (static_cast<unsigned>(block.edge) > static_cast<unsigned>(Edge::Both))
-                bad("invalid clock edge");
-            if (block.condition != kNone) {
-                if (block.condition.index() >= d_.subroutines.size() ||
-                    d_.subroutine(block.condition).kind != SubroutineKind::PathCondition ||
-                    d_.subroutine(block.condition).instance != block.instance) {
-                    bad("clocking iff needs a static condition of its instance");
-                } else {
-                    // The path-condition verifier checks the pure evaluator.
-                    // Its reads are live sources too, never private samples.
-                    for (const auto& body : d_.subroutine(block.condition).blocks)
-                        for (const auto& ins : body.instrs)
-                            for (const auto& arg : ins.operands)
-                                if (arg.kind == Operand::Kind::Slot && arg.id < d_.slots.size())
-                                    sources.insert(physicalSlot(d_, arg.asSlot()));
+            const auto checkTerm = [&](const auto& term) {
+                if (!source(term.clock))
+                    bad("invalid static integral clock source");
+                else
+                    sources.insert(physicalSlot(d_, term.clock.slot));
+                if (static_cast<unsigned>(term.edge) > static_cast<unsigned>(Edge::Both))
+                    bad("invalid clock edge");
+                if (term.condition != kNone) {
+                    if (term.condition.index() >= d_.subroutines.size() ||
+                        d_.subroutine(term.condition).kind != SubroutineKind::PathCondition ||
+                        d_.subroutine(term.condition).instance != block.instance) {
+                        bad("clocking iff needs a static condition of its instance");
+                    } else {
+                        // The path-condition verifier checks the pure evaluator.
+                        // Its reads are live sources too, never private samples.
+                        for (const auto& body : d_.subroutine(term.condition).blocks)
+                            for (const auto& ins : body.instrs)
+                                for (const auto& arg : ins.operands)
+                                    if (arg.kind == Operand::Kind::Slot && arg.id < d_.slots.size())
+                                        sources.insert(physicalSlot(d_, arg.asSlot()));
+                    }
                 }
-            }
+            };
+            checkTerm(block);
+            for (const auto& term : block.alternatives)
+                checkTerm(term);
             if (block.event.index() >= d_.slots.size())
                 bad("invalid block event");
             else {

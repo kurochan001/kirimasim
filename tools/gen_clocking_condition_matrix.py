@@ -93,6 +93,99 @@ endmodule
 """
 
 
+# A write to the whole vector may match the rising and falling terms,
+# including a duplicate rising term. The last term uses separate storage.
+# All terms must advance a single counter. Two writes at time 6 contribute
+# two events even though the second also satisfies two terms.
+COUNTERS = """module top;
+  bit [65:0] clk = 1;
+  bit en, other;
+  bit [3:0] due;
+  clocking c @(posedge clk[65] iff en or negedge clk[0],
+               posedge clk[65] or edge other iff en);
+    output due;
+  endclocking
+  initial begin
+    c.due[0] <= ##1 1;
+    c.due[1] <= ##2 1;
+    c.due[2] <= ##3 1;
+    c.due[3] <= ##4 1;
+    #1 en = 1; clk = 66'b1 << 65;
+    #1 $display("%b", due);
+    #1 en = 0; other = 1; clk = 1;
+    #1 $display("%b", due);
+    #1 en <= 1; other <= 0; en <= 0;
+    #1 $display("%b", due);
+    en = 1; clk <= 0; clk <= 66'b1 << 65;
+    #1 $display("%b", due);
+  end
+endmodule
+"""
+
+
+LIST_STEPS = list(itertools.product(STEPS, range(3)))
+
+
+def event_list():
+    # Permute the active and quiet terms in the two spellings of 9.4.2.1.
+    # Alternate a separate signal and two bits of one packed object.
+    lines = ['module top;', '  logic [65:0] bus;', '  logic alt;',
+             '  logic [2:0] gate;', '  int data;']
+    terms = ['posedge bus[65] iff gate[0]', 'negedge alt iff gate[1]',
+             'bus[0] iff gate[2]']
+    for n, order in enumerate(itertools.permutations(terms)):
+        sep = ', ' if n % 2 else ' or '
+        lines += [f'  clocking c{n} @({sep.join(order)});',
+                  '    input #1step before_change = data;',
+                  '    input #0 after_change = data;',
+                  '  endclocking',
+                  f'  always @(c{n}) $display("{n} %0d %0d",',
+                  f'      c{n}.before_change, c{n}.after_change);']
+    lines.append('  initial begin')
+    for i, ((old, new, gate, op), bit) in enumerate(LIST_STEPS, 1):
+        pin = ('bus[65]', 'alt', 'bus[0]')[bit]
+        lines += [f"    #1 gate = 0; {pin} = 1'b{old};",
+                  f"    #1 gate[{bit}] {op} 1'b{gate}; {pin} {op} 1'b{new};",
+                  f"    gate {op} '1; data {op} {i};"]
+    return '\n'.join(lines + ['    #1;', '  end', 'endmodule', ''])
+
+
+def list_samples(state):
+    for i, ((old, new, gate, _), bit) in enumerate(LIST_STEPS, 1):
+        change = old + new
+        if state == 2:
+            change = change.replace('x', '0').replace('z', '0')
+        edges = (RISE, FALL, EDGES[''])[bit]
+        if gate == '1' and change in edges:
+            for lane in range(6):
+                yield f'{lane} {i - 1} {i}'
+
+
+def check_lists(exe, work):
+    src, model = work / 'list.sv', work / 'list.sir'
+    for design in (event_list(), COUNTERS):
+        src.write_text(design)
+        saved = run(exe, work, '--dump-sir=1', src.name)
+        assert 'alternatives=' in saved
+        model.write_text(saved)
+        for route in (src.name, '--load-sir=list.sir'):
+            if route.startswith('--load'):
+                src.unlink()
+            for state in (2, 4):
+                want = (['0001', '0001', '0011', '1111'] if design == COUNTERS
+                        else sorted(list_samples(state)))
+                for tier in ('--tier=vm', '--tier=native', '--tier-check'):
+                    got = run(exe, work, f'--state={state}', tier, route).splitlines()
+                    if design != COUNTERS:
+                        got.sort()
+                    assert got == want, (route, state, tier, got[:12], want[:12])
+        prefix, tail = saved.split('alternatives=', 1)
+        assert 'condition=' in tail
+        model.write_text(prefix + 'alternatives=' +
+                         re.sub(r'\bcondition=\d+', 'condition=4000000000', tail, count=1))
+        run(exe, work, '--load-sir=list.sir', status=2)
+
+
 def feedback():
     # An output can share storage with the clock (14.16). In the disjoint
     # case the drive changes a different bit and cannot retrigger the event.
@@ -214,6 +307,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         check(args.kirimasim.resolve(), Path(tmp))
         check_feedback(args.kirimasim.resolve(), Path(tmp))
+        check_lists(args.kirimasim.resolve(), Path(tmp))
     print('Clocking input samples and pending drives matched the qualified events')
 
 

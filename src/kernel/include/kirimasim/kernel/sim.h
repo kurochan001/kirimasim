@@ -334,6 +334,10 @@ struct ClockingCondition {
     std::uint32_t id;
     ModulePathEvaluator evaluator;
 };
+struct ClockingTrigger {
+    WaitItem clock;
+    std::optional<ClockingCondition> condition = {};
+};
 struct SampleHistory {
     WaitItem clock;
     SlotId previous;
@@ -453,6 +457,11 @@ public:
                                    std::span<const ClockingInput> inputs,
                                    std::span<const ClockingOutput> outputs = {},
                                    std::optional<ClockingCondition> condition = {}) noexcept;
+    /// One publication per matching change, including when several terms
+    /// of the same event match. The scheduler owns the registered terms.
+    ClockingError addClockingBlock(std::span<const ClockingTrigger> triggers, EventId event,
+                                   std::span<const ClockingInput> inputs,
+                                   std::span<const ClockingOutput> outputs = {}) noexcept;
     /// A synchronous drive of output `output` of block `block` (in the order
     /// of registration): `value` gives `width` bits for the output's bits
     /// from `position` on, and `cycles` is its cycle count (SCHEDULER_SPEC,
@@ -1672,11 +1681,18 @@ private:
             std::pmr::vector<std::uint64_t> initial;
             std::pmr::vector<std::pair<std::uint64_t, std::pmr::vector<std::uint64_t>>> history;
         };
-        WaitItem clock;
+        // Keep the single-event path allocation-free for the clock itself.
+        ClockingTrigger first;
+        std::pmr::vector<ClockingTrigger> alternatives;
         EventId event;
         std::pmr::vector<Input> inputs;
         std::pmr::vector<ClockingOutput> outputs;
-        std::optional<ClockingCondition> condition;
+        template <class Predicate> bool anyTrigger(Predicate test) const {
+            if (test(first)) return true;
+            for (const auto& trigger : alternatives)
+                if (test(trigger)) return true;
+            return false;
+        }
         std::uint64_t count = 0;  ///< Clocking events published so far.
         std::uint64_t last = 0;   ///< The time of the latest one, if count > 0.
     };

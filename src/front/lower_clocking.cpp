@@ -79,23 +79,29 @@ void Lowerer::lowerClocking(const ast::ClockingBlockSymbol& block) {
         if (!ticks) unsupported(at, "clocking skew past the largest time");
         return ticks;
     };
-    const ast::TimingControl* timing = &block.getEvent();
-    if (timing->kind == ast::TimingControlKind::EventList) {
-        const auto events = timing->as<ast::EventListControl>().events;
-        if (events.size() != 1) unsupported(block.location, "compound clocking event");
-        timing = events.front();
-    }
-    if (timing->kind != ast::TimingControlKind::SignalEvent)
-        unsupported(block.location, "this clocking event control");
-    const auto& trigger = timing->as<ast::SignalEventControl>();
     sir::ClockingBlock result;
-    result.clock = range(trigger.expr);
     result.event = event->second;
     result.instance = instance_;
     result.loc = loc(block.location);
-    result.edge = edgeOf(trigger.edge);
-    if (const auto* iff = trigger.iffCondition)
-        result.condition = staticCondition(*iff, iff->sourceRange.start(), ConditionUse::Clocking);
+    const auto term = [&](const ast::TimingControl& timing, auto& target) {
+        if (timing.kind != ast::TimingControlKind::SignalEvent)
+            unsupported(block.location, "this clocking event control");
+        const auto& trigger = timing.as<ast::SignalEventControl>();
+        target.clock = range(trigger.expr);
+        target.edge = edgeOf(trigger.edge);
+        if (const auto* iff = trigger.iffCondition)
+            target.condition =
+                staticCondition(*iff, iff->sourceRange.start(), ConditionUse::Clocking);
+    };
+    const auto& timing = block.getEvent();
+    if (const auto* list = timing.as_if<ast::EventListControl>()) {
+        if (list->events.empty()) unsupported(block.location, "empty clocking event");
+        term(*list->events.front(), result);
+        for (const auto* item : list->events.subspan(1))
+            term(*item, result.alternatives.emplace_back());
+    } else {
+        term(timing, result);
+    }
     for (const auto& member : block.members()) {
         if (member.kind == ast::SymbolKind::LetDecl) continue;
         const auto& var = member.as<ast::ClockVarSymbol>();

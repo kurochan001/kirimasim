@@ -3545,11 +3545,14 @@ void Scheduler::notify(SlotId s, std::uint32_t elem, std::uint32_t lsb, std::uin
             }
         for (std::uint32_t i = 0; i < clocking_.size(); ++i) {
             const auto& block = clocking_[i];
-            if (!slotEventMatches(block.clock, s, l, elem, lsb, width, old, now)) continue;
-            // 9.4.2: qualify here, before a later write can change the
-            // condition. Only publication of the inputs waits for Observed.
-            if (!block.condition ||
-                clockConditionMatches(block.condition->evaluator, block.condition->id))
+            // 9.4.2.1: one event for this change even if several terms
+            // qualify. Only publication waits until Observed.
+            if (block.anyTrigger([&](const ClockingTrigger& trigger) {
+                    if (!slotEventMatches(trigger.clock, s, l, elem, lsb, width, old, now))
+                        return false;
+                    const auto& condition = trigger.condition;
+                    return !condition || clockConditionMatches(condition->evaluator, condition->id);
+                }))
                 schedule(Region::Observed, {Kind::ClockingPublish, Region::Observed, i}, 0);
         }
     } catch (const std::bad_alloc&) {

@@ -214,6 +214,35 @@ TEST(Clocking, AllocationFailureRollsBackEveryRegistrationStage) {
         EXPECT_EQ(memory.live, 0U);
     }
 }
+TEST(Clocking, ValidateAllAlternativesBeforeRegisteringTheBlock) {
+    ClockRig r(65, false, k::Group::Active);
+    auto& sched = r.c.scheduler();
+    const k::ClockingInput input{{r.source}, {r.target}, 0};
+    const k::ClockingTrigger primary{{{r.clock}, k::Edge::Pos}};
+    const auto add = [&](k::ClockingTrigger alternative) {
+        const std::array triggers{primary, alternative};
+        return sched.addClockingBlock(triggers, r.event, {&input, 1});
+    };
+    EXPECT_EQ(sched.addClockingBlock(std::span<const k::ClockingTrigger>{}, r.event, {}),
+              k::ClockingError::Invalid);
+    EXPECT_EQ(add({{{r.target}}}), k::ClockingError::Invalid);
+    EXPECT_EQ(add({{{k::SlotId{10000}}}}), k::ClockingError::Invalid);
+    EXPECT_EQ(add({{{r.secondTarget}}, k::ClockingCondition{1, {}}}), k::ClockingError::Invalid);
+    ASSERT_EQ(add({{{r.secondTarget}}}), k::ClockingError::None);
+    const k::ClockingInput collision{{r.secondSource}, {r.secondTarget}};
+    EXPECT_EQ(sched.addClockingBlock({{r.clock}}, sched.addEvent(), {&collision, 1}),
+              k::ClockingError::Invalid);
+    const std::array<std::uint64_t, 1> initial{7};
+    EXPECT_EQ(sched.addSampledInput({r.secondSource}, r.secondTarget, initial, {}),
+              k::ClockingError::Invalid);
+    const std::array<std::uint64_t, 4> value{47, 0, 0, 0};
+    sched.write({r.source}, value.data());
+    const std::uint64_t one = 1;
+    sched.write({r.secondTarget}, &one);
+    sched.run();
+    EXPECT_EQ(*r.c.store().element(r.target, 0), 47U);
+}
+
 TEST(SampledValues, RegistrationProtectsBothClockingAndSampleStorage) {
     const std::array<std::uint64_t, 4> initial{11U, 0U, 1U, 0U};
     for (const bool sampleFirst : {false, true}) {
@@ -467,6 +496,36 @@ TEST(ClockingSir, VerifiesBoundsTypesOwnershipAndReadOnlyDestinations) {
         EXPECT_FALSE(s::verify(d).empty()) << mutation;
     }
 }
+TEST(ClockingSir, AllTermsKeepTheirRangesAndCheckPrivateStorage) {
+    auto good = clockingDesign();
+    auto& alternatives = good.clockingBlocks.front().alternatives;
+    alternatives.push_back({{s::SlotId{1}, 0, 0, 12, 2}, s::Edge::Neg});
+    alternatives.push_back({{s::SlotId{0}}, s::Edge::Both});
+    const auto verified = s::verifyDesign(good);
+    if (!verified.verified) FAIL() << "clocking alternatives did not verify";
+    const auto text = s::print1(*verified.verified);
+    if (!text) FAIL() << "cannot serialize clocking alternatives";
+    auto parsed = s::parse1(*text);
+    if (!parsed.verified) FAIL() << "cannot read back clocking alternatives";
+    const auto& terms = parsed.verified->design().clockingBlocks.front().alternatives;
+    ASSERT_EQ(terms.size(), 2U);
+    EXPECT_EQ(terms[0].clock, alternatives[0].clock);
+    EXPECT_EQ(terms[0].edge, s::Edge::Neg);
+    EXPECT_EQ(terms[1].clock, alternatives[1].clock);
+    EXPECT_EQ(terms[1].edge, s::Edge::Both);
+    EXPECT_EQ(s::print1(*parsed.verified), text);
+    for (std::size_t i = 0; i < alternatives.size(); ++i) {
+        for (const auto& invalid :
+             {s::ClockingEvent{{s::SlotId{99}}}, s::ClockingEvent{{s::SlotId{2}}},
+              s::ClockingEvent{{s::SlotId{1}}, static_cast<s::Edge>(99)},
+              s::ClockingEvent{{s::SlotId{1}}, s::Edge::Any, s::SubroutineId{0}}}) {
+            auto bad = good;
+            bad.clockingBlocks.front().alternatives[i] = invalid;
+            EXPECT_FALSE(s::verify(bad).empty());
+        }
+    }
+}
+
 TEST(SampledValuesSir, PreservesBindingsAndRejectsInvalidStorage) {
     s::Design good;
     good.instances = {{"top", "top", s::kNone}};
