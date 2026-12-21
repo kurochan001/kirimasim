@@ -228,6 +228,59 @@ def check_feedback(exe, work):
                 assert sorted(got) == want, (route, state, tier, sorted(got), want)
 
 
+def step_design(precision, op):
+    # A delay in the coarser scope could round to zero or hundreds of
+    # ticks. The #1step drive is due one global tick after maturity.
+    return f"""module producer(input bit clk);
+  timeunit 1ns; timeprecision {precision};
+  bit a, b, early;
+  wire n;
+  clocking c @(posedge clk);
+    default input #1step output #1step;
+    inout a;
+    output #1step b, n;
+    output #0 early;
+  endclocking
+  initial begin
+    c.a <= 1;
+    c.b <= ##2 1;
+    c.n <= ##2 1;
+    c.early <= 1;
+  end
+  always @(c) $display("sample %b", c.a);
+endmodule
+module top;
+  timeunit 1fs; timeprecision 1fs;
+  bit ck;
+  producer p(ck);
+  initial begin
+    #1 ck {op} 1;
+    #1 $display("first %b%b%b", p.early, p.a, p.b);
+    #1 $display("next %b%b%b", p.early, p.a, p.b);
+    ck {op} 0;
+    #1 ck {op} 1;
+    #1 $display("due %b%b", p.a, p.b);
+    #1 $display("last %b%b%b", p.a, p.b, p.n);
+  end
+endmodule
+"""
+
+
+def check_step(exe, work):
+    src, model = work / 'step.sv', work / 'step.sir'
+    want = ['sample 0', 'first 100', 'next 110', 'sample 1', 'due 10', 'last 111']
+    for precision, op in itertools.product(('1fs', '1ps', '1ns'), ('=', '<=')):
+        src.write_text(step_design(precision, op))
+        model.write_text(run(exe, work, '--dump-sir=1', src.name))
+        for route in (src.name, '--load-sir=step.sir'):
+            if route.startswith('--load'):
+                src.unlink()
+            for state in (2, 4):
+                for tier in ('--tier=vm', '--tier=native', '--tier-check'):
+                    got = run(exe, work, f'--state={state}', tier, route).splitlines()
+                    assert got == want, (precision, op, route, state, tier, got)
+
+
 def run(exe, work, *args, status=0):
     res = subprocess.run([exe, '--cache-dir=cache', *args], cwd=work, capture_output=True,
                          timeout=90, text=True)
@@ -308,6 +361,7 @@ def main():
         check(args.kirimasim.resolve(), Path(tmp))
         check_feedback(args.kirimasim.resolve(), Path(tmp))
         check_lists(args.kirimasim.resolve(), Path(tmp))
+        check_step(args.kirimasim.resolve(), Path(tmp))
     print('Clocking input samples and pending drives matched the qualified events')
 
 

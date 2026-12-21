@@ -60,16 +60,16 @@ void Lowerer::lowerClocking(const ast::ClockingBlockSymbol& block) {
         return part;
     };
     // A skew in ticks of the design precision, from the block's time unit
-    // and rounded as delays are; none for #1step (14.3, 14.4). Without one
+    // and rounded as delays are. With no explicit skew (14.3, 14.4)
     // an input takes #1step and an output #0.
     const auto skewOf = [&](ast::ClockingSkew skew, bool input,
                             slang::SourceLocation at) -> std::optional<std::uint64_t> {
         if (skew.edge != ast::EdgeKind::None) unsupported(at, "edge clocking skew");
         if (skew.delay == nullptr) return input ? std::nullopt : std::optional<std::uint64_t>(0);
-        if (skew.delay->kind == ast::TimingControlKind::OneStepDelay) {
-            if (!input) unsupported(at, "#1step output skew");
-            return std::nullopt;
-        }
+        // 3.14.3, 14.4: a step is the global precision. The input uses
+        // the snapshot at entry to the slot. The output waits one tick.
+        if (skew.delay->kind == ast::TimingControlKind::OneStepDelay)
+            return input ? std::nullopt : std::optional<std::uint64_t>(1);
         if (skew.delay->kind != ast::TimingControlKind::Delay)
             unsupported(at, "this clocking skew");
         const auto saved = b_.scale;
