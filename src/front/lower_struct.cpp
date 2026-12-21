@@ -157,8 +157,9 @@ std::vector<sir::Type> Lowerer::structContainerTypes(const ast::ValueSymbol& v,
     const auto* record = structContainer(v.getType(), &levels);
     std::optional<slang::ConstantValue> preset;
     if (const auto* expr = associativeDefault(v)) {
-        if (levels.size() != 1 || !expr->type->isEquivalent(*record) ||
-            !(preset = constantValue(*expr, &v)))
+        if (levels.size() == 1 && expr->type->isEquivalent(*record))
+            preset = constantValue(*expr, &v);
+        if (!preset)
             unsupported(expr->sourceRange.start(),
                         "a default other than a constant associative record");
     }
