@@ -4,7 +4,7 @@
 
 2026-12-02 に承認した規則（[提案](slang-fork-proposal.ja.md)、CLAUDE.md「slang へのパッチ」）のもとで、上流を待つ間、固定した slang に当てるパッチの一覧です。ピンを更新するたびに、この台帳も最新にします。
 
-**現在（2026-12-20）**　上流の基準 `93c005b97e2b1b1898c65fb9f6259ca58bbbde87`（2026-12-17 の master）に修正 56 件を加えたものです。53 件は上流への報告を保留中です。4 番と 48 番は上流が変更を見送った後も独自に維持しています。仮想インターフェース型の式に対する通常のメンバー選択には上流の修正を使い、49 番は `get().cb.sig` のようにクロッキングブロックを経由する参照に絞りました。50 番から 54 番は 2026-12-19、55 番と 56 番は 2026-12-20 に入れました。タグは [`kirimasim-93c005b9-4`](https://github.com/kurochan001/slang/releases/tag/kirimasim-93c005b9-4) です。変わった点は[更新の記録](slang-93c005b9-update.ja.md)にあります。
+**現在（2026-12-22）**　上流の基準 `93c005b97e2b1b1898c65fb9f6259ca58bbbde87`（2026-12-17 の master）に修正 58 件を加えたものです。55 件は上流への報告を保留中です。4 番と 48 番は上流が変更を見送った後も独自に維持しています。仮想インターフェース型の式に対する通常のメンバー選択には上流の修正を使い、49 番は `get().cb.sig` のようにクロッキングブロックを経由する参照に絞りました。50 番から 54 番は 2026-12-19、55 番と 56 番は 2026-12-20、57 番と 58 番は 2026-12-22 に入れました。タグは [`kirimasim-93c005b9-5`](https://github.com/kurochan001/slang/releases/tag/kirimasim-93c005b9-5) です。変わった点は[更新の記録](slang-93c005b9-update.ja.md)にあります。
 
 2026-12-03 の上流コミット `54666003` はこの固定版に入っており、別プロセスがタスクを経由して `always_comb`、`always_latch`、`always_ff` の変数に書き込む場合も診断します（SCHEDULER_SPEC.md 6.4）。`--compat=all` では解析のみを許容し、実行または SIR 出力ではドライバの衝突を診断します。 [slang 54666003](https://github.com/MikePopoloski/slang/commit/54666003e0fb2adb8ff65fa34798ba62a3ba6dee)
 
@@ -78,6 +78,8 @@ python3 tools/mutants.py --near slang
 | 54 | [`c8486122`](https://github.com/kurochan001/slang/commit/c8486122aee7f421e72ccea39709f7ed3bf9851d) | §11.12, 16.6。`let` の型付き仮引数の型は、`event` か、16.6 が許す型に限る。36 番がシーケンスとプロパティで行う検査と同じ。 | [#294](https://github.com/kurochan001/kirimasim/issues/294) · [`let`](../../tools/gen_let_matrix.py) | 保留（2026-12-19） | 2026-12-19 | 報告を保留中 | 報告から 90 日 |
 | 55 | [`90147790`](https://github.com/kurochan001/slang/commit/901477909749faebae3f72be769dc618ca106445) | §7.10.5, 6.22.2, 6.24.1。定数の評価でも、キューの上限は、そのキューの型の上限である。上限の違うキューの間の代入とキャストに変換がなく、上限を超える要素が残り、代入元の上限が変数に移ることもあった。 | [#305](https://github.com/kurochan001/kirimasim/issues/305) · [`bounded_cast`](../../tools/gen_bounded_cast_matrix.py) | 保留（2026-12-20） | 2026-12-20 | 報告を保留中 | 報告から 90 日 |
 | 56 | [`79e5421f`](https://github.com/kurochan001/slang/commit/79e5421f633587424fb6ffbb8ed55e30e28613a0) | §6.24.1, 6.22.2。キャストのキャストでは、2 つの型が一致するときを除いて、内側のキャストを残す。上限の違うキューのように、型が等価なだけのときに、内側のキャストが失われていた。 | [#305](https://github.com/kurochan001/kirimasim/issues/305) · [`bounded_cast`](../../tools/gen_bounded_cast_matrix.py) | 保留（2026-12-20） | 2026-12-20 | 報告を保留中 | 報告から 90 日 |
+| 57 | [`3bf0aa7d`](https://github.com/kurochan001/slang/commit/3bf0aa7d902b4401912b70979a22b17e8e1a3288) | §11.4.2、13.4.3。定数関数の整数の後置演算で、更新前の値を返し、更新後の値を元の幅で格納する。 | [#336](https://github.com/kurochan001/kirimasim/issues/336) · [`constant_updates`](../../tests/cli/run_constant_updates_tests.py) | 保留（2026-12-22） | 2026-12-22 | 報告を保留中 | 報告から 90 日 |
+| 58 | [`56f69139`](https://github.com/kurochan001/slang/commit/56f69139b47d1f5de7c266ef33d608c260361f57) | §16.8.1、16.12.18、10.8。型付きのシーケンスとプロパティで、変数左辺でない整数の実引数に仮引数の型の幅を伝え、置換先の幅の伝播を止める。 | [#337](https://github.com/kurochan001/kirimasim/issues/337) · [`assertion_formals`](../../tests/cli/run_assertion_formals_tests.py) | 保留（2026-12-22） | 2026-12-22 | 報告を保留中 | 報告から 90 日 |
 
 ## 断られた後、または期限を過ぎて残すパッチ
 

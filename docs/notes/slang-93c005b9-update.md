@@ -56,3 +56,10 @@ The base stays at `93c005b9`. Two patches for bounded queues ([#305](https://git
 The syntax tree has one more conversion in an assignment between queues whose bounds differ. The front end looks through it, as the variable applies its own bound. The SIR of kirimasim's own tests stays the same, except that two temporary arrays of one test change places.
 
 slang's unit tests pass with the two patches (3,172 cases, macOS arm64). Without them the tests `bounded_cast_constant` and `bounded_cast_twice` of the [matrix](../../tools/gen_bounded_cast_matrix.py) fail. On kirimasim-tests at `dd3aacc44` no result changes.
+
+## Tag kirimasim-93c005b9-5 (2026-12-22)
+
+The upstream base stays at `93c005b9`. [Patches 57 and 58](slang-patches.md) move the pin to [`56f69139`](https://github.com/kurochan001/slang/commit/56f69139b47d1f5de7c266ef33d608c260361f57). Both reports are held.
+
+- In [#336](https://github.com/kurochan001/kirimasim/issues/336) a postfix update in a constant function stored more than one bit. The tests check the previous value and the width after the update for whole variables and selections.
+- In [#337](https://github.com/kurochan001/kirimasim/issues/337) a sum passed to a typed sequence or property formal lost its carry. The tests check that the formal supplies the width and the surrounding comparison cannot change it.

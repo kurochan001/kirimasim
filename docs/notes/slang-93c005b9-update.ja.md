@@ -56,3 +56,10 @@ kirimasim-tests の `c4e6f66d7`（数える対象 22,862 本、macOS arm64）で
 上限の違うキューの間の代入では、構文木の変換が 1 つ増えます。変数が自分の上限を適用するので、フロントエンドはこの変換を素通しにします。kirimasim 自身のテストの SIR は、1 本で一時配列 2 個の順序が入れ替わるほかは、変わりません。
 
 2 件を加えた slang の単体テストはすべて通りました（3,172 ケース、macOS arm64）。パッチがないと、[行列](../../tools/gen_bounded_cast_matrix.py)の `bounded_cast_constant` と `bounded_cast_twice` が失敗します。kirimasim-tests の `dd3aacc44` では、結果は変わりません。
+
+## タグ kirimasim-93c005b9-5（2026-12-22）
+
+上流の基準は `93c005b9` のままです。[修正 57 と 58](slang-patches.ja.md) を加え、固定版を [`56f69139`](https://github.com/kurochan001/slang/commit/56f69139b47d1f5de7c266ef33d608c260361f57) に更新しました。両件とも上流への報告は保留中です。
+
+- [#336](https://github.com/kurochan001/kirimasim/issues/336) では、定数関数の後置演算が 1 ビットの幅を超えました。変数全体と選択した部分の両方で、更新前の値と更新後の格納幅を検査します。
+- [#337](https://github.com/kurochan001/kirimasim/issues/337) では、シーケンスとプロパティの型付き仮引数に渡す和が上位の桁を失いました。仮引数の幅が和に伝わり、外側の比較の幅が伝わらないことを検査します。
