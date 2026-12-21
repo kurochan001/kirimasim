@@ -512,6 +512,14 @@ Val Lowerer::containerReference(const ast::Expression& e, bool isConst, slang::S
     return referencePlace(placeOf(e, sl), isConst, sl);
 }
 
+Val Lowerer::indexContainer(const ast::Expression& e, slang::SourceLocation sl) {
+    if (!structContainer(*e.type)) return lowerExpr(e);
+    // The first member has the same indices and keys as every other member.
+    const auto members = storageOf(e, sl);
+    if (!members) unsupported(sl, "indices of this container of unpacked structures");
+    return loadStorage(*members, sl);
+}
+
 Val Lowerer::containerIndex(const ast::Expression& e, const Val& receiver, Type type,
                             slang::SourceLocation sl) {
     if (!namesLast(e) || substitutions_.contains(&e)) return lowerExpr(e);

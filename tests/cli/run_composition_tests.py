@@ -78,6 +78,8 @@ PLACES = {
     "static local": ("y", "static {T} y;", ""),
     "ref argument": ("y", "", ""),
     "inout argument": ("y", "", ""),
+    "queue last": ("q[$]", "", "q = {z, z};"),
+    "queue last property": ("o.q[$-1]", "", "o.q = {z, z};"),
 }
 
 
@@ -141,7 +143,7 @@ STATEMENTS = {
     "@": ("fork begin @(L); r = 1; end begin #1; L = V; #1; end join", lambda o, v, m: (v, 1)),
 }
 
-DYNAMIC = "(queue|dynamic array|associative array|string key)( property)?"
+DYNAMIC = "(queue( last)?|dynamic array|associative array|string key)( property)?"
 AUTOMATIC = "automatic|automatic array|ref argument|inout argument"
 PROPERTY = "property|array property|structure property|object of an (object|array)|method"
 HANDLE = "(array of a )?virtual interface( property)?"
@@ -221,7 +223,8 @@ def design(place, cases):
                f"function automatic void next_ref_{w}(ref logic [{w - 1}:0] a); a++; endfunction"
                for w in widths]
     helpers.append("function automatic void next_ref_int(ref int a); a++; endfunction")
-    own = CONTAINERS.get(place.removesuffix(" property"), "").format(T=kind)
+    container = place.removesuffix(" property").removesuffix(" last")
+    own = CONTAINERS.get(container, "").format(T=kind)
     head, tail = CLASS.split("{METHODS}")
     head = head.replace("{OWN}", own if place.endswith("property") else "")
     lines = [*TYPES.splitlines(), BUS.format(T=kind), f"package store; import types::*; {kind} m; "

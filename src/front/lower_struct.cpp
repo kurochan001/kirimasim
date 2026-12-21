@@ -256,11 +256,13 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
             std::vector<sir::Operand> select;
             if (levels.front().kind == ContainerLevel::Kind::Assoc)
                 select = associativeKey(es.selector(), sl);
-            else {
-                if (namesLast(es.selector()))
-                    unsupported(sl, "'$' in a select of a container of unpacked structures");
+            else if (namesLast(es.selector()) && !substitutions_.contains(&es.selector())) {
+                // All member queues have the same indices (SIR_SPEC 4.2).
+                // Use the first one for $ and share the index across the leaves.
+                const auto member = loadStorage(*base, sl);
+                select = {containerIndex(es.selector(), member, member.type, sl).op};
+            } else
                 select = {lowerExpr(es.selector()).op};
-            }
             if (base->selects.empty()) {
                 base->selectsAt = sl;
                 base->family = leafCount(*structContainer(*es.value().type));

@@ -349,11 +349,11 @@ void Lowerer::captureSelectors(const ast::Expression& e, slang::SourceLocation s
             captureSelectors(select.value(), sl);
             if (type.isAssociativeArray())
                 capturedKeys_.insert_or_assign(&selector, associativeKey(selector, sl));
-            else if (namesLast(selector))
+            else if (namesLast(selector)) {
+                const auto receiver = indexContainer(select.value(), sl);
                 substitutions_.insert_or_assign(
-                    &selector,
-                    containerIndex(selector, lowerExpr(select.value()), typeOf(type, sl), sl));
-            else if (!constInt(selector))
+                    &selector, containerIndex(selector, receiver, receiver.type, sl));
+            } else if (!constInt(selector))
                 substitutions_.insert_or_assign(&selector, lowerExpr(selector));
             return;
         }

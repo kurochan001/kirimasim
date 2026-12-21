@@ -564,6 +564,8 @@ public:
     Val containerReference(const ast::Expression& e, bool isConst, slang::SourceLocation sl);
     Val containerIndex(const ast::Expression& e, const Val& receiver, sir::Type type,
                        slang::SourceLocation sl);
+    /// A container with the indices or keys of the given expression (SIR_SPEC 4.2).
+    Val indexContainer(const ast::Expression& e, slang::SourceLocation sl);
 
     // Statements (lower_stmt.cpp).
     void lowerStatement(const ast::Statement& s);

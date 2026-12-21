@@ -698,14 +698,7 @@ void Lowerer::lowerDynamicForeach(const ast::ForeachLoopStatement& f, std::size_
     // indices or keys of the outer dimensions. It is read again inside the
     // loop, where a value from before a wait in the body cannot be used.
     const auto containerAt = [&](std::size_t depth) {
-        // A container of structures is walked through its first member's
-        // container, which holds the same indices or keys (SIR_SPEC.md 4.2).
-        auto value = [&] {
-            if (structContainer(*f.arrayRef.type) == nullptr) return lowerExpr(f.arrayRef);
-            const auto members = storageOf(f.arrayRef, sl);
-            if (!members) unsupported(sl, "foreach of this container of unpacked structures");
-            return loadStorage(*members, sl);
-        }();
+        auto value = indexContainer(f.arrayRef, sl);
         for (std::size_t d = 0; d < depth; ++d) {
             if (!sir::isContainer(value.type)) unsupported(sl, "foreach of this nested dimension");
             value = foreachElement(value, *f.loopDims[d].loopVar, sl);

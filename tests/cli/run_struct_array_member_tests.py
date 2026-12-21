@@ -20,6 +20,7 @@ import bounded_run  # noqa: E402
 class Case:
     name: str
     source: str
+    warnings: tuple[str, ...] = ()
 
 
 TYPES = '''typedef struct {
@@ -352,6 +353,97 @@ endtask
 """))
 
 
+def queue_index_cases():
+    # IEEE 1800-2023 7.10.1, 20.7 and 21.3.4.3. An unpacked element is
+    # stored in columns. The queue index is common to all of them (SIR 4.2).
+    types = '''
+typedef struct {int tag=17; int samples[2];} reading_t;
+int calls;
+function automatic int offset(); calls++; return 1; endfunction
+'''
+    for bound, suffix in (('[$]', 'open'), ('[$:3]', 'bounded')):
+        decl = f'reading_t frames{bound};'
+        for place, extra, local in (
+                ('module', decl, ''),
+                ('automatic', '', 'automatic ' + decl)):
+            body = f"""
+{local}
+automatic reading_t saved;
+automatic int distances[$] = '{{9, 1}};
+calls = 0;
+if ($size(frames) != 0 || $right(frames) != -1 || frames[$].tag != 17)
+  $fatal(1, "empty queue");
+for (int i=0; i<3; i++) begin
+  saved.tag = 30+i;
+  saved.samples[0] = i+50; saved.samples[1] = i+70;
+  frames.push_back(saved);
+end
+if ($size(frames) != 3 || $left(frames) != 0 || $right(frames) != 2 ||
+    $low(frames) != 0 || $high(frames) != 2 || $increment(frames) != -1)
+  $fatal(1, "queue bounds");
+if (frames[$].tag != 32 || frames[$-1].samples[1] != 71 ||
+    frames[$-distances[$]].tag != 31 || frames[frames.size()-1].samples[0] != 52)
+  $fatal(1, "index scope");
+saved = frames[$-offset()];
+if (calls!=1 || saved.tag!=31 || saved.samples[1]!=71)
+  $fatal(1, "read once");
+frames[$].samples[0] = 90;
+frames[$-1].tag = 15;
+if (frames[2].samples[0]!=90 || frames[2].samples[1]!=72 || frames[1].tag!=15)
+  $fatal(1, "field update");
+frames[$-offset()] = frames[$];
+if (calls!=2 || frames[1].tag!=32 || frames[1].samples[0]!=90 || frames[1].samples[1]!=72)
+  $fatal(1, "write once");
+if ($sscanf("86", "%d", frames[$-offset()].tag)!=1 || calls!=3 ||
+    frames[1].tag!=86 || frames[2].tag!=32)
+  $fatal(1, "captured target");
+void'(frames.pop_back());
+if (frames[$].tag!=86 || frames[$-1].tag!=30 || $high(frames)!=1)
+  $fatal(1, "new last element");
+"""
+            yield Case(f'queue_index_{place}_{suffix}', module(types + extra, body))
+
+    declarations = """
+typedef struct { int number=19; int row[2]; } data_t;
+typedef data_t batch_t[$];
+data_t d[], v;
+batch_t groups[$], a, b;
+int k;
+function automatic int visit(); k++; return 1; endfunction
+"""
+    yield Case("queue_of_queues", module(declarations, """
+k=0;
+v.number=44; v.row[1]=87;
+a.push_back(v); v.number=22; a.push_back(v);
+v.number=12; b.push_back(v);
+groups[0]=a; groups[1]=b;
+if ($size(groups[$])!=1 || $right(groups[$-1])!=1) $fatal(1,"size");
+v=groups[$-visit()][$-1];
+if(k!=1 || v.number!=44 || v.row[1]!=87) $fatal(1,"read");
+groups[$-visit()][$].number=73;
+if(k!=2 || groups[0][1].number!=73 || groups[1][0].number!=12) $fatal(1,"write");
+if($sscanf("101","%d",groups[$-visit()][$].number)!=1 || k!=3 || groups[0][1].number!=101)
+  $fatal(1,"capture");
+"""))
+    yield Case("array_of_records", module(declarations, """
+if ($size(d)!=0 || $high(d)!=-1 || $right(d)!=-1) $fatal(1,"empty");
+d=new[4]; k=1;
+if ($size(d,k)!=4 || $low(d)!=0 || $left(d)!=0 || $high(d)!=3 || $right(d,k)!=3)
+    $fatal(1,"bounds");
+d=new[2](d);
+if ($size(d)!=2 || $high(d)!=1) $fatal(1,"resized");
+"""))
+    yield Case("queue_by_key", module("""
+typedef struct {int code=2; int word[2];} item_t;
+item_t table_by_key[string][$], item;
+""", """
+if ($size(table_by_key["missing"])!=0 || table_by_key.exists("missing")) $fatal(1,"absent");
+item.code=4; table_by_key["ok"].push_back(item);
+item.code=5; table_by_key["ok"].push_back(item);
+if (table_by_key["ok"][$].code!=5 || table_by_key["ok"][$-1].code!=4) $fatal(1,"index");
+"""), ("read of a nonexistent associative array entry",))
+
+
 def cases():
     result = []
     for nested in (False, True):
@@ -533,6 +625,7 @@ endtask
     result.extend(container_cases())
     result.extend(element_reference_cases())
     result.extend(row_default_cases())
+    result.extend(queue_index_cases())
     return result
 
 
@@ -554,9 +647,11 @@ def main():
                 plusargs = ['+' + mode] if mode else []
                 result = bounded_run.run([binary, *flags, '--max-steps=1000000', str(path), *plusargs],
                                          cwd=root, timeout=20)
-                if (result.returncode or ': error:' in result.stderr or
-                        (flags[:1] not in (('parse',), ('--dump-sir',)) and result.stdout!='passed\n') or
-                        re.search(r': (?:fatal|warning):', result.stderr)):
+                runs = flags[:1] not in (('parse',), ('--dump-sir',))
+                warnings = tuple(re.findall(r': warning: (.*)', result.stderr))
+                if (result.returncode or re.search(r': (?:fatal|error):', result.stderr) or
+                        (runs and result.stdout != 'passed\n') or
+                        warnings != (case.warnings if runs else ())):
                     failures.append(f'{case.name} {flags}: exit={result.returncode}\n'
                                     f'{result.stdout}\n{result.stderr}')
                 checks += 1

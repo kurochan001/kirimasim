@@ -53,16 +53,8 @@ Val Lowerer::lowerArrayQuery(const ast::Expression& queried, const ast::Expressi
         // expression. A fixed dimension or invalid index never does so.
         const auto* index = queried.type->getAssociativeIndexType();
         const bool integralKey = index != nullptr && index->isIntegral();
-        const auto value = [&] {
-            if (integralKey && structContainer(*queried.type)) {
-                // All member containers have the same keys (SIR_SPEC 4.2).
-                const auto member = storageOf(queried, sl);
-                if (!member)
-                    unsupported(sl, "array query of this container of unpacked structures");
-                return loadStorage(*member, sl);
-            }
-            return lowerExpr(queried);
-        }();
+        const auto value =
+            index == nullptr || integralKey ? indexContainer(queried, sl) : lowerExpr(queried);
         const auto size = [&] {
             if (sir::isContainer(value.type))
                 return emit(Op::ContainerSize, sir::u2(64), {value.op}, sl);
