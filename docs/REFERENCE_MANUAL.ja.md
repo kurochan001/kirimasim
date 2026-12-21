@@ -339,6 +339,8 @@ packed 値を `svdpi.h` の関数で読み書きするときは、宣言の向�
 
 `context` を付けると、C 関数は `svGetScope()` で import の宣言スコープ、`svGetCallerInfo` で SV の呼び出し位置を取得できます。設計入力の後に `--run-args` を置くと、それ以降の引数は先頭の `-` や `+` も含めて実行中のプログラムに渡ります。
 
+反映済みのモジュールや generate スコープでは、`svGetTimeUnit` と `svGetTimePrecision` が時間単位と時間精度の指数を返します。`svTimeVal` の `type` を設定して `svGetTime(scope, &t)` を呼びます。`sv_sim_time` では `high` と `low` を合わせた値が全体のティック数です。`sv_scaled_real_time` では `real` がスコープの単位での時刻です。たとえば 1 ps の 500 ティックは、時間単位 1 ns のスコープでは 0.5 です。スコープが null なら全体の時間精度を使います。戻り値が 0 であることを確認してから結果を使ってください。
+
 中断を伴わない import タスクには C の `int` 関数を用います。通常終了時は 0 を返します。有効な SV プロセスに対して非ゼロを返すと、呼び出し位置で fatal が発生して終了コード 1 になります。`context`、スカラー、packed 引数および固定長の open array は関数と同様に渡せます。
 
 DPI-C の `export "DPI-C" function` は C リンケージ名を提供します。C の `context` import から現在のスコープの関数を呼べます。別のインスタンスの同名関数は `svSetScope` で選択します。スカラーの戻り値、`string` と `chandle`、スカラーと packed の入力・出力・入出力引数に対応します。C は出力用領域を用意し、packed ベクトルを下位側から32ビットずつ渡します。SV から通常復帰すると仮引数の宣言順に書き戻します。

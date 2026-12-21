@@ -360,6 +360,8 @@ A fixed-size unpacked array can bind to a DPI-C open array formal such as `input
 
 A `context` function can use `svGetScope()` for its SV declaration scope and `svGetCallerInfo` for its SV call site. Place `--run-args` after the design inputs to pass application arguments, including leading `-` and `+`, to the running program.
 
+For a reflected module or generate scope, `svGetTimeUnit` and `svGetTimePrecision` report the exponents of the time unit and precision. Set the `type` of an `svTimeVal` before calling `svGetTime(scope, &t)`. With `sv_sim_time`, combine `high` and `low` to obtain the global tick count. With `sv_scaled_real_time`, read `real` in the scope's unit. For example, 500 ticks at 1 ps give 0.5 in a scope using 1 ns. A null scope uses the global precision. Check for a return value of 0 before using the result.
+
 Implement an imported task that returns without suspending as a C function returning `int`. Return zero on normal completion. A nonzero status for an active SV process reports a fatal error at the call site and exits with code 1. Context, scalar and packed arguments, and fixed-size arrays passed to open array formals work as for imported functions.
 
 An `export "DPI-C" function` declaration exposes its C linkage name. Call it from a C context import in the current scope, or select another instance with `svSetScope`. Exports accept scalar and packed input, output and inout arguments and return scalar values, including `string` and `chandle`. The C caller supplies writable output storage and passes packed vectors in 32-bit words, least significant first. On normal return, SV writes outputs back in formal declaration order.

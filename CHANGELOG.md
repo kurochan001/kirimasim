@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Packed bit and part selects in `svdpi.h` and SV 3.1a packed accessors for functions imported as `"DPI"`, including open arrays of packed elements.
+- DPI time queries use the same clock and reflected module and generate scopes as VPI.
 - VPI plugins can compare current object identity, follow an array of indices through to a packed bit, and find the enclosing module with `vpiModule`.
 - Nonblocking assignments to numeric instance properties, including fixed elements and packed parts. The update reaches the object selected when the assignment was issued.
 - One-dimensional fixed integral array members of structures in dynamic containers, including references to individual elements across a wait. In queues and dynamic arrays, `%p` and `%0p` print these members in declaration order.
