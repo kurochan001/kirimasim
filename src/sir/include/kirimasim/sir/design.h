@@ -1459,6 +1459,21 @@ struct CodeTerm {
     bool maySkip = false;
 };
 
+struct CodeArc {
+    std::uint32_t from = 0;
+    std::uint32_t to = 0;
+    auto operator<=>(const CodeArc&) const = default;
+};
+
+struct CodeFsm {
+    SlotId slot = kNone;
+    std::uint32_t first = 0;
+    std::vector<ConstId> states;
+    std::vector<CodeArc> arcs;
+    bool other = false;
+    bool unknown = false;
+};
+
 struct CodeExpression {
     std::string shape;  // Postfix, t for a term and ! & | > = for logical operators.
     std::vector<CodeTerm> terms;
@@ -1513,6 +1528,7 @@ struct Design {
     std::vector<CodePoint> codePoints;
     std::vector<CodeToggle> codeToggles;
     std::vector<CodeExpression> codeExpressions;
+    std::vector<CodeFsm> codeFsms;
 
     /// Optional information requested from the producer when it lowered this design.
     bool condXInstrumentation = false;

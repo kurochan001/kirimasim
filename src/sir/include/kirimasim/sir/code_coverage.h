@@ -31,4 +31,6 @@ struct ExpressionRow {
 };
 /// The row order of ASSERTION_COVERAGE_SPEC, "Expression points".
 std::vector<ExpressionRow> expressionRows(std::span<const CodeTerm> terms);
+/// Arm texts in file order for a binding with checked state and arc indices.
+std::vector<std::string> fsmRows(const Design& design, const CodeFsm& binding);
 }  // namespace kirimasim::sir

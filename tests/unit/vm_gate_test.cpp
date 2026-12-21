@@ -52,6 +52,86 @@ TEST(VmGate, AVerifiedDesignRuns) {
     EXPECT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
 }
 
+s::Design fsmDesign() {
+    s::Design d;
+    const s::SourceLoc at{0, 1, 1};
+    d.sources = {"machine.sv"};
+    d.instances = {{"top", "top", s::kNone}};
+    d.slots = {{"top.q", s::u4(65)}};
+    d.constants = {{s::u2(65), {0, 0}, {}}, {s::u4(65), {7, 1}, {0, 0}}, {s::u2(32), {0}, {}}};
+    d.codeKinds = {"fsm"};
+    d.codeScopes = {"top"};
+    d.codeFsms = {{s::SlotId{0}, 0, {s::ConstId{0}, s::ConstId{1}}, {{0, 1}, {1, 0}}, true, true}};
+    for (const auto* arm :
+         {"state@0", "state@18446744073709551623", "state@other", "state@unknown",
+          "arc@0-18446744073709551623", "arc@18446744073709551623-0", "arc@other"})
+        d.codePoints.push_back(
+            {"fsm", "top", at, static_cast<std::uint32_t>(d.codePoints.size()), arm, {}});
+    s::Process p;
+    p.name = "top.initial0";
+    p.loc = at;
+    p.blocks.resize(1);
+    p.blocks[0].instrs = {{s::Op::Ret, s::voidType(), s::kNone, {}, at}};
+    d.processes.push_back(std::move(p));
+    return d;
+}
+
+TEST(FsmCoverage, SavedWideStateSamplesTheInitialUnknown) {
+    for (const auto& error : s::verify(fsmDesign()))
+        FAIL() << error.where << " " << error.message;
+    const auto compiled = s::verifyDesign(fsmDesign());
+    if (!compiled.verified) FAIL() << "FSM binding rejected";
+    const auto text = s::print1(*compiled.verified);
+    if (!text) FAIL() << "FSM binding was not serialized";
+    EXPECT_NE(text->find("codeFsms=["), std::string::npos);
+    const auto parsed = s::parse1(*text);
+    if (!parsed.verified) FAIL() << "FSM binding was not read back";
+    EXPECT_EQ(s::print1(*parsed.verified), text);
+    k::Context context;
+    const auto result = kirimasim::vm::run(*parsed.verified, context);
+    ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
+    const std::uint64_t counts[] = {0, 0, 0, 1, 0, 0, 0};
+    EXPECT_TRUE(std::ranges::equal(context.coverage().codeCounts(), counts));
+}
+
+TEST(FsmCoverage, RejectUnboundOverlappingOrInconsistentTables) {
+    const auto reject = [](auto change) {
+        auto d = fsmDesign();
+        change(d, d.codeFsms[0]);
+        return !s::verify(d).empty();
+    };
+    EXPECT_TRUE(reject([](auto& d, auto&) { d.codeKinds.clear(); }));
+    EXPECT_TRUE(reject([](auto& d, auto&) { d.codeFsms.clear(); }));
+    EXPECT_TRUE(reject([](auto& d, auto& f) { d.codeFsms.push_back(f); }));
+    EXPECT_TRUE(reject([](auto& d, auto&) { d.slots[0].dims = {{0, 1}}; }));
+    EXPECT_TRUE(reject([](auto& d, auto&) { d.slots[0].type = s::u2(65); }));
+    EXPECT_TRUE(reject([](auto& d, auto&) { d.codePoints.back().loc.column++; }));
+    EXPECT_TRUE(reject([](auto& d, auto&) { d.codePoints[1].arm = "state@7"; }));
+    EXPECT_TRUE(reject([](auto& d, auto&) { d.codePoints.back().reason = "partial"; }));
+    EXPECT_TRUE(reject([](auto& d, auto&) { d.codePoints.pop_back(); }));
+    EXPECT_TRUE(reject([](auto& d, auto&) { d.constants[1].bWords[1] = 1; }));
+    EXPECT_TRUE(reject([](auto&, auto& f) { f.slot = s::kNone; }));
+    EXPECT_TRUE(reject([](auto&, auto& f) { f.first = UINT32_MAX; }));
+    EXPECT_TRUE(reject([](auto&, auto& f) { f.other = false; }));
+    EXPECT_TRUE(reject([](auto&, auto& f) { f.unknown = false; }));
+    EXPECT_TRUE(reject([](auto&, auto& f) { f.states[0] = s::kNone; }));
+    EXPECT_TRUE(reject([](auto&, auto& f) { f.states[0] = s::ConstId{2}; }));
+    EXPECT_TRUE(reject([](auto&, auto& f) { f.states[1] = f.states[0]; }));
+    EXPECT_TRUE(reject([](auto&, auto& f) { std::swap(f.states[0], f.states[1]); }));
+    EXPECT_TRUE(reject([](auto&, auto& f) { f.arcs[0].to = 0; }));
+    EXPECT_TRUE(reject([](auto&, auto& f) { f.arcs[1].from = UINT32_MAX; }));
+    EXPECT_TRUE(reject([](auto&, auto& f) { f.arcs[1] = f.arcs[0]; }));
+    EXPECT_TRUE(reject([](auto&, auto& f) { std::swap(f.arcs[0], f.arcs[1]); }));
+    EXPECT_TRUE(reject([](auto& d, auto&) {
+        auto& body = d.processes[0].blocks[0].instrs;
+        body.insert(body.begin(), s::Instr{s::Op::CodeHit,
+                                           s::voidType(),
+                                           s::kNone,
+                                           {s::Operand::constant(s::ConstId{2})},
+                                           {0, 1, 1}});
+    }));
+}
+
 // a && (b || c), with b constant. The catalog here is independent
 // of the builder that front and the SIR verifier share.
 s::Design expressionDesign() {

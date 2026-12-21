@@ -825,6 +825,19 @@ public:
         }
         for (const auto& binding : d_.codeToggles)
             context_.coverage().bindToggle(store_, kernelSlot(binding.slot), binding.first);
+        for (const auto& binding : d_.codeFsms) {
+            std::vector<std::vector<std::uint64_t>> states;
+            std::vector<std::pair<std::uint32_t, std::uint32_t>> arcs;
+            states.reserve(binding.states.size());
+            arcs.reserve(binding.arcs.size());
+            for (const auto id : binding.states)
+                states.push_back(d_.constant(id).aWords);
+            for (const auto& arc : binding.arcs)
+                arcs.emplace_back(arc.from, arc.to);
+            context_.coverage().bindFsm(store_, kernelSlot(binding.slot), binding.first,
+                                        std::move(states), std::move(arcs), binding.other,
+                                        binding.unknown);
+        }
         if (std::ranges::any_of(options_.islands, [](const auto& member) {
                 return member.component != UINT32_MAX;
             })) {
@@ -1964,6 +1977,8 @@ private:
         if (!propertyRoutinesAllowFusion(intermediate)) return;
         std::vector<bool> observed(d_.slots.size());
         for (const auto& binding : d_.codeToggles)
+            observed[sir::physicalSlot(d_, binding.slot).index()] = true;
+        for (const auto& binding : d_.codeFsms)
             observed[sir::physicalSlot(d_, binding.slot).index()] = true;
         for (const auto& proc : d_.processes) {
             if (proc.parent.kind != sir::Owner::Kind::None) return;

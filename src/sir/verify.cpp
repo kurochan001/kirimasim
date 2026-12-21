@@ -745,7 +745,7 @@ private:
     void checkCodePoints() {
         if (d_.codeKinds.empty()) {
             if (!d_.codeScopes.empty() || !d_.codePoints.empty() || !d_.codeToggles.empty() ||
-                !d_.codeExpressions.empty())
+                !d_.codeExpressions.empty() || !d_.codeFsms.empty())
                 error("code coverage", "missing selection");
             return;
         }
@@ -758,6 +758,8 @@ private:
         if (toggle) kinds.emplace_back("toggle");
         const bool expression = std::ranges::contains(d_.codeKinds, std::string_view{"expression"});
         if (expression) kinds.emplace_back("expression");
+        const bool fsm = std::ranges::contains(d_.codeKinds, std::string_view{"fsm"});
+        if (fsm) kinds.emplace_back("fsm");
         if (kinds != d_.codeKinds) error("code coverage", "invalid kinds");
         const auto scopes = selectCodeScopes(d_, d_.codeScopes);
         if (!scopes.error.empty() || scopes.roots != d_.codeScopes)
@@ -804,11 +806,98 @@ private:
                     (!p.arm.empty() ||
                      (!outside && p.reason != "constant-folded" && p.reason != "timing-control")))
                     error(where, "invalid unmeasured expression");
+            } else if (p.kind == "fsm" && fsm) {
+                if (outside ||
+                    (!p.reason.empty() &&
+                     (!p.arm.empty() ||
+                      (p.reason != "array" && p.reason != "mixed" && p.reason != "partial" &&
+                       p.reason != "computed" && p.reason != "no-self" && p.reason != "one-value" &&
+                       p.reason != "no-storage"))))
+                    error(where, "invalid unmeasured FSM");
             } else
                 error(where, "unselected kind");
         }
         checkToggleBindings();
         checkExpressionBindings();
+        checkFsmBindings();
+    }
+
+    void checkFsmBindings() {
+        std::size_t pos = 0;
+        const auto advance = [&] {
+            while (pos < d_.codePoints.size()) {
+                const auto& p = d_.codePoints[pos];
+                if (p.kind == "fsm" && p.reason.empty()) break;
+                ++pos;
+            }
+        };
+        std::set<SlotId> bound;
+        for (const auto& f : d_.codeFsms) {
+            advance();
+            if (pos != f.first || f.slot.index() >= d_.slots.size() ||
+                !bound.insert(f.slot).second) {
+                error("code coverage", "invalid FSM binding");
+                return;
+            }
+            const auto& slot = d_.slot(f.slot);
+            const auto width = slot.type.width;
+            const auto n = f.states.size();
+            if (!isIntegral(slot.type) || !width || slot.kind != SlotKind::Var ||
+                !slot.dims.empty() || slot.driverOf != kNone ||
+                slot.instance.index() >= d_.instances.size() || n < 2 ||
+                f.unknown != isFourState(slot.type) ||
+                f.other != (width >= 32 || n < (UINT32_C(1) << width))) {
+                error("code coverage", "invalid FSM storage or flags");
+                return;
+            }
+            // Bound each part before indexing a row or following the state ids.
+            const auto available =
+                std::min<std::size_t>(d_.codePoints.size() - pos, UINT32_MAX - f.first);
+            if (n > available || f.arcs.size() > available - n ||
+                available - n - f.arcs.size() < 1U + f.other + f.unknown) {
+                error("code coverage", "invalid FSM row range");
+                return;
+            }
+            const std::vector<std::uint64_t>* previous = nullptr;
+            for (const auto id : f.states) {
+                if (id.index() >= d_.constants.size()) {
+                    error("code coverage", "invalid FSM state index");
+                    return;
+                }
+                const auto& state = d_.constant(id);
+                const auto& bits = state.aWords;
+                if (!isIntegral(state.type) || state.type.width != width ||
+                    bits.size() != integralWords(width) ||
+                    std::ranges::any_of(state.bWords, [](auto b) { return b != 0; }) ||
+                    (previous && !std::lexicographical_compare(previous->rbegin(), previous->rend(),
+                                                               bits.rbegin(), bits.rend()))) {
+                    error("code coverage", "invalid or unordered FSM state");
+                    return;
+                }
+                previous = &bits;
+            }
+            for (std::size_t i = 0; i < f.arcs.size(); ++i) {
+                const auto& arc = f.arcs[i];
+                if (arc.from >= n || arc.to >= n || arc.from == arc.to ||
+                    (i && !(f.arcs[i - 1] < arc))) {
+                    error("code coverage", "invalid or unordered FSM arc");
+                    return;
+                }
+            }
+            const auto& at = d_.codePoints[pos].loc;
+            const auto& path = d_.instance(slot.instance).scopeName;
+            for (const auto& arm : fsmRows(d_, f)) {
+                const auto& row = d_.codePoints[pos++];
+                if (row.kind != "fsm" || !row.reason.empty() || row.instance != path ||
+                    row.loc.file != at.file || row.loc.line != at.line ||
+                    row.loc.column != at.column || row.arm != arm) {
+                    error("code coverage", "invalid FSM point sequence");
+                    return;
+                }
+            }
+        }
+        advance();
+        if (pos != d_.codePoints.size()) error("code coverage", "unbound FSM point");
     }
 
     void checkExpressionBindings() {

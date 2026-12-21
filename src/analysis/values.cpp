@@ -166,9 +166,11 @@ std::vector<ValueFact> analyzeValues(const sir::VerifiedDesign& verified, bool w
     const auto& d = verified.design();
     std::vector<bool> dumped(d.slots.size()), foreign(d.slots.size()), forced(d.slots.size());
     std::vector<bool> toggled;
-    if (!d.codeToggles.empty()) {
+    if (!d.codeToggles.empty() || !d.codeFsms.empty()) {
         toggled.resize(d.slots.size());
         for (const auto& item : d.codeToggles)
+            toggled[sir::physicalSlot(d, item.slot).index()] = true;
+        for (const auto& item : d.codeFsms)
             toggled[sir::physicalSlot(d, item.slot).index()] = true;
     }
     if (waveform)

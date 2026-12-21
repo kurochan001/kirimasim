@@ -67,4 +67,47 @@ std::vector<ExpressionRow> expressionRows(std::span<const CodeTerm> terms) {
     }
     return rows;
 }
+namespace {
+// Build base-10^9 limbs, taking 32 bits at a time so that the product
+// and carry fit in uint64_t even when the register has hundreds of bits.
+std::string decimalState(const std::vector<std::uint64_t>& words) {
+    constexpr auto base = UINT64_C(1000000000);
+    std::vector<std::uint32_t> digits{0};
+    for (auto word = words.rbegin(); word != words.rend(); ++word) {
+        for (const auto shift : {32, 0}) {
+            auto carry = (*word >> shift) & UINT32_MAX;
+            for (auto& digit : digits) {
+                const auto v = (std::uint64_t{digit} << 32) + carry;
+                digit = static_cast<std::uint32_t>(v % base);
+                carry = v / base;
+            }
+            while (carry) {
+                digits.push_back(static_cast<std::uint32_t>(carry % base));
+                carry /= base;
+            }
+        }
+    }
+    auto text = std::to_string(digits.back());
+    for (auto i = digits.size() - 1; i; --i) {
+        const auto part = std::to_string(digits[i - 1]);
+        text.append(9 - part.size(), '0');
+        text += part;
+    }
+    return text;
+}
+}  // namespace
+
+std::vector<std::string> fsmRows(const Design& design, const CodeFsm& binding) {
+    std::vector<std::string> rows, names;
+    for (const auto id : binding.states) {
+        names.push_back(decimalState(design.constant(id).aWords));
+        rows.push_back("state@" + names.back());
+    }
+    if (binding.other) rows.emplace_back("state@other");
+    if (binding.unknown) rows.emplace_back("state@unknown");
+    for (const auto& arc : binding.arcs)
+        rows.push_back("arc@" + names[arc.from] + "-" + names[arc.to]);
+    rows.emplace_back("arc@other");
+    return rows;
+}
 }  // namespace kirimasim::sir
