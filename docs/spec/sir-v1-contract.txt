@@ -239,7 +239,7 @@ record Operand operand kind id lsb width firstElem numElems count edge text memb
 record Type type kind width detail object readOnlyRef
 record SourceLoc loc file line column
 record SlotRange range slot firstElem numElems lsb width
-record ClockingInput clockingInput source target ?skew
+record ClockingInput clockingInput source target ?skew ?expression
 record ClockingOutput clockingOutput target skew loc
 record SampleEvent sampleEvent range edge ?guards
 record SampleClock sampleClock range edge previous ?earlier ?guards ?alternatives

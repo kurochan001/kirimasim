@@ -1010,3 +1010,15 @@ event fires, after input publication and before waking the waiters (14.10,
 14.13, 16.9.3). This can observe a gate changed since the signal edge.
 An accepted event marks the same Preponed sample as an accepted change
 to a signal. A mixed list still marks at most one sample per time.
+
+## Clocking input expressions (P16 M1)
+
+For an input bound to a pure integral expression of static packed
+values in the instance (14.3, 14.5, 14.13), take the expression's
+value at the same point as a direct input with the same skew. This
+includes the initial snapshot after static initialization. Compute
+`#0` inputs before publishing any of the block's inputs in Observed.
+A failed evaluation stops publication. The value keeps its width,
+sign and state domain. Calls, writes and reads of clockvars in the
+expression are outside this step. Outputs and inouts still require
+a writable target.
