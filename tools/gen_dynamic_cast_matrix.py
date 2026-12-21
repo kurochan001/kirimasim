@@ -37,6 +37,9 @@ def convert(kind, value):
         value = math.copysign(math.floor(abs(value) + 0.5), value)
         value = int(value)
     if kind == "enum":
+        # Exact four-state members, displayed in decimal (6.19, 6.24.2, 21.2.1).
+        if isinstance(value, str):
+            return {"'x": "x", "'z": "z", "32'b10x0": "X"}.get(value)
         return str(value) if value in (1, 3, -3) else None
     return str((value + 128) % 256 - 128)
 
@@ -61,8 +64,7 @@ def scalar(kind, place, task):
         lines.append(f"  {typ} a[2];")
     values = VALUES if kind != "string" else [("int", 0x415a), ("string", "word")]
     if kind == "enum":
-        # The item with X or Z is never a number. A two-state source must
-        # not match it by dropping its unknown bits either.
+        # A two-state source cannot match an item by dropping its X or Z bits.
         values = values + [("bits_t", x) for x in ("'x", "'z", "32'b10x0", 3)]
         values += [("int", 0), ("int", 8)]
     for src in sorted({s for s, _ in values}):
