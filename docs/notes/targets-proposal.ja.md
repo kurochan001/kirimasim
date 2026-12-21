@@ -4,6 +4,8 @@
 
 日付: 2026-12-20。基点 `e1a0c4bc5`。状態: **承認済み（2026-12-20）**。[Unsupported を減らす計画](unsupported-reduction-plan.ja.md)の段階 T にある、代入の対象 7 種類のうち 5 種類を扱います。節の番号は IEEE 1800-2023 のもので、内容は自分たちの言葉で書いています。
 
+[#335](https://github.com/kurochan001/kirimasim/issues/335) の再検討により、2026-12-22 に列挙型への `$cast` の判定を更新しました。以下は提案時の記録です。現在は [VALUE_SEMANTICS 7.4](../spec/VALUE_SEMANTICS.ja.md) に従い、X と Z も含めて宣言値と完全に一致すれば変換できます。
+
 **追記（2026-12-21）**　[ステップ T の第 2 部](composition-proposal.ja.md#今後の課題)で残り 752 通りに対応しました。`22d04dedf` では [9,750 通り](../VALIDATION.ja.md#main-2026-12-21)のうち未対応は 0 件でした。以下の数値は第 1 部の提案時点のものです。
 
 **実行したもの**

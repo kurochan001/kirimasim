@@ -4,6 +4,8 @@
 
 日付：2026-12-02。基準 `2d29573a`。状態：**2026-12-02 に承認**。その日の保守者の一括承認（「おまかせ」）により、下の推奨どおりに承認しました。「仕様の変更」に書いたとおり VALUE_SEMANTICS 7.4 を改訂します。
 
+[#335](https://github.com/kurochan001/kirimasim/issues/335) の再検討により、2026-12-22 に列挙型への `$cast` の判定を更新しました。以下は提案時の記録です。現在は [VALUE_SEMANTICS 7.4](../spec/VALUE_SEMANTICS.ja.md) に従い、X と Z も含めて宣言値と完全に一致すれば変換できます。
+
 ## なぜ
 
 UVM の代表の組が届く 61 か所のうち 4 か所は、列挙型への関数としての `$cast` で、すべてレポートのハンドラ、メッセージ、サーバにあります：`if ($cast(l_verbosity, m_max_verbosity_level))`。`int` を `uvm_verbosity` に照らします。kirimasim は `$cast` をクラスのハンドル（8.16）についてだけ実装しています。

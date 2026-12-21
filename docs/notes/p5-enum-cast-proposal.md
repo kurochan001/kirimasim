@@ -4,6 +4,8 @@
 
 Date: 2026-12-02. Base `2d29573a`. Status: **approved on 2026-12-02** under the maintainer's blanket approval of that day ("おまかせ"), as recommended below. It amends VALUE_SEMANTICS 7.4 as given in "Specification changes".
 
+On 2026-12-22, [#335](https://github.com/kurochan001/kirimasim/issues/335) revised the enum membership rule in this proposal. The current rule in [VALUE_SEMANTICS 7.4](../spec/VALUE_SEMANTICS.md) accepts an exact match to a declared item, including its X and Z bits.
+
 ## Why
 
 Four of the 61 places that UVM's short sets reach are `$cast` as a function to an enumerated type, all in the report handler, message and server: `if ($cast(l_verbosity, m_max_verbosity_level))`, an `int` checked against `uvm_verbosity`. kirimasim implements `$cast` for class handles (8.16) only.
