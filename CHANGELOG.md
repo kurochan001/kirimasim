@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One-dimensional fixed integral array members of structures in dynamic containers, including references to individual elements across a wait. In queues and dynamic arrays, `%p` and `%0p` print these members in declaration order.
 - `--coverage-root=<dir>` for relative source paths. `--code-coverage=expression` counts logical terms, including skipped terms. `--code-coverage=fsm` counts states and transitions of recognized registers.
 - Sample histories support a gate on `$past`, `iff`, changes and edges on fixed packed storage, clocking block events and event lists. Procedures can use an inferred clock or a lexical default (16.9.3, 16.14.6).
-- Clocking blocks accept `iff`, `or` and comma-separated terms. An output skew of `#1step` waits one tick of the design's global precision (14.4).
+- Clocking blocks accept `iff`, `or` and comma-separated terms. A clocking input can sample a pure integral expression (14.5, 14.13). An output skew of `#1step` waits one tick of the design's global precision (14.4).
 - Function and task forms of `$cast` for integers, reals, strings, arrays and structures, and task casts to enumerations (6.24.2). A cast from a real to an enumeration rounds to the base type before comparing the items.
 - Writes to part of a member of a queue, dynamic array or associative array element, and nonblocking concatenations and event-controlled updates through virtual interfaces (7.4.5, 10.4.2, 25.9).
 - A property, element or member of an object can be passed by reference to a task that waits (13.5.2). Changing the handle during the wait leaves the reference pointing to the original object.

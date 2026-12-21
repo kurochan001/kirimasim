@@ -438,6 +438,13 @@ edge counts even when `en` is false. A single change matching several
 terms advances the block by one cycle. Separate changes can advance it
 twice at the same time. All terms use the same samples and pending drives.
 
+An input can use a pure integral expression over static packed values
+in the instance (14.5, 14.13). For example, `input #0 flag = bus[i];`
+reads both `bus` and `i` in Observed, after nonblocking updates.
+With `input flag = bus[i];` the default `#1step` takes both values at
+the start of the time slot. You can also use sums and concatenations
+such as `{bus[1], bus[3]}`. Calls and writes are outside this subset.
+
 An output may drive another bit of the variable that supplies the clock
 or even the clock bit itself. A change to that bit can trigger a new event.
 An output skew of `#1step` delays the update by one tick of the global
