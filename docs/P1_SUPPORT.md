@@ -790,7 +790,7 @@ For option syntax, defaults and runtime outcomes, see the
 | Wall-clock limit | `--max-wall-time=<seconds>`; whole seconds, 0 disables; compilation excluded; ends with code 4 / `wall_time_limit` and runs `final`; `--max-time-ok` does not apply |
 | Random seed | `--seed=<n>` |
 | Source initial values | `--init-values=x\|zero\|one\|random` (default `x`): select defaults for uninitialized four-state integral variables and fresh memory elements; explicit initializers and standard invalid-read values are preserved |
-| Inspection | `--dump-sir`, `--dump-sir=1`, `--load-sir=<file>`, `--stats=json`, `--result=<file>`, `--coverage=<file>` and [code coverage](USER_MANUAL.md#code-coverage) |
+| Inspection | `--dump-sir`, `--dump-sir=1`, `--load-sir=<file>`, `--stats=json`, `--result=<file>`, `--coverage=<file>`, `--coverage-root=<dir>` and [code coverage](USER_MANUAL.md#code-coverage) |
 | Bounds diagnostics (from `dec94ff`) | `--bounds-check=off\|warn` (default `off`): warn once per source position for invalid packed selections/fixed-array indices and print final access counts; normal read/write/NBA values are preserved |
 | Removed-pulse diagnostics | `--report-pulses` (default off): report each pending transition removed by an inertial delay as a positioned note with the cancellation time; values, scheduling and counters are preserved |
 | Condition diagnostics | `--cond-x=off\|warn\|error` (default `off`): report X/Z bits in `if` and `?:` conditions and `case` selectors. `warn` reports each source position once and counts evaluations; `error` raises a design runtime error. Values and branch selection are preserved |

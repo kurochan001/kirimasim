@@ -655,7 +655,7 @@ heapを使うfile monitor、配列の置き換え、ファイルを閉じる処�
 | 実時間の上限 | `--max-wall-time=<秒数>`。整数秒、0 で無効。コンパイルは含めず、`final` を実行して終了コード 4・理由 `wall_time_limit` で終了。`--max-time-ok` は適用しない |
 | 乱数シード | `--seed=<n>` |
 | ソース変数の初期値 | `--init-values=x\|zero\|one\|random`（既定`x`）。初期値のない4値整数変数と新規メモリ要素の既定値を選ぶ。明示初期値と不正な読み出しの標準値は保つ |
-| 内部の確認 | `--dump-sir`、`--dump-sir=1`、`--load-sir=<file>`、`--stats=json`、`--result=<file>`、`--coverage=<file>`、[コードカバレッジ](USER_MANUAL.ja.md#code-coverage) |
+| 内部の確認 | `--dump-sir`、`--dump-sir=1`、`--load-sir=<file>`、`--stats=json`、`--result=<file>`、`--coverage=<file>`、`--coverage-root=<dir>`、[コードカバレッジ](USER_MANUAL.ja.md#code-coverage) |
 | 範囲の診断（`dec94ff` から） | `--bounds-check=off\|warn`（既定は `off`）。不正な packed 選択・固定長配列の添字をソース位置ごとに 1 回警告し、最後にアクセス回数を出す。通常の読み書き・NBA の値は保つ |
 | 除去されたパルスの診断 | `--report-pulses`（既定off）。慣性遅延が取り消した保留中の変化を、ソース位置と取消時刻付きの注記として毎回報告。値・スケジューリング・カウンタは保つ |
 | 条件の診断 | `--cond-x=off\|warn\|error`（既定は `off`）。`if`・`?:`の条件と`case`の選択式に含むX/Zを検出。`warn`はソース位置ごとに1回警告し、評価回数を集計。`error`は設計の実行時エラーにする。値と分岐結果は保つ |
