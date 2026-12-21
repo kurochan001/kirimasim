@@ -1014,7 +1014,7 @@ to a signal. A mixed list still marks at most one sample per time.
 ## Clocking input expressions (P16 M1)
 
 For an input bound to a pure integral expression of static packed
-values in the instance (14.3, 14.5, 14.13), take the expression's
+values, including hierarchical references (14.3, 14.5, 14.13), take the expression's
 value at the same point as a direct input with the same skew. This
 includes the initial snapshot after static initialization. Compute
 `#0` inputs before publishing any of the block's inputs in Observed.
