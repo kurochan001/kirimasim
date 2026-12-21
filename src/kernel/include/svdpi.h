@@ -21,11 +21,66 @@ typedef s_vpi_vecval svLogicVecVal;
 typedef uint32_t svBitVecVal;
 #define SV_PACKED_DATA_NELEMS(w) (1 + (((w) - 1) / 32))
 
+// 3.1a packed utilities (H.14.2). The two words have the same
+// layout as the aval and bval planes of svLogicVecVal.
+typedef svBitVecVal svBitVec32;
+typedef struct {
+    uint32_t c, d;
+} svLogicVec32;
+typedef void* svBitPackedArrRef;
+typedef void* svLogicPackedArrRef;
+#define SV_CANONICAL_SIZE(width) (((width) + 31U) / 32U)
+
 typedef void* svOpenArrayHandle;
 typedef void* svScope;
 #ifdef __cplusplus
 extern "C" {
 #endif
+// Normalized bit indices start at zero. Part widths are 1 to 32.
+svBit svGetBitselBit(const svBitVecVal* source, int index);
+void svPutBitselBit(svBitVecVal* dest, int index, svBit value);
+void svGetPartselBit(svBitVecVal* result, const svBitVecVal* source, int index, int width);
+void svPutPartselBit(svBitVecVal* dest, svBitVecVal value, int index, int width);
+svBit svGetSelectBit(const svBitPackedArrRef source, int index);
+void svPutSelectBit(svBitPackedArrRef dest, int index, svBit value);
+void svGetPartSelectBit(svBitVec32* result, const svBitPackedArrRef source, int index, int width);
+void svPutPartSelectBit(svBitPackedArrRef dest, svBitVec32 value, int index, int width);
+int svSizeOfBitPackedArr(int width);
+void svGetBitVec32(svBitVec32* dest, const svBitPackedArrRef source, int width);
+void svPutBitVec32(svBitPackedArrRef dest, const svBitVec32* source, int width);
+void svGetBitArrElemVec32(svBitVec32* result, const svOpenArrayHandle h, int i, ...);
+void svGetBitArrElem1Vec32(svBitVec32* result, const svOpenArrayHandle h, int i);
+void svGetBitArrElem2Vec32(svBitVec32* result, const svOpenArrayHandle h, int i, int j);
+void svGetBitArrElem3Vec32(svBitVec32* result, const svOpenArrayHandle h, int i, int j, int k);
+void svPutBitArrElemVec32(const svOpenArrayHandle h, const svBitVec32* source, int i, ...);
+void svPutBitArrElem1Vec32(const svOpenArrayHandle h, const svBitVec32* source, int i);
+void svPutBitArrElem2Vec32(const svOpenArrayHandle h, const svBitVec32* source, int i, int j);
+void svPutBitArrElem3Vec32(const svOpenArrayHandle h, const svBitVec32* source, int i, int j,
+                           int k);
+svLogic svGetBitselLogic(const svLogicVecVal* source, int index);
+void svPutBitselLogic(svLogicVecVal* dest, int index, svLogic value);
+void svGetPartselLogic(svLogicVecVal* result, const svLogicVecVal* source, int index, int width);
+void svPutPartselLogic(svLogicVecVal* dest, svLogicVecVal value, int index, int width);
+svLogic svGetSelectLogic(const svLogicPackedArrRef source, int index);
+void svPutSelectLogic(svLogicPackedArrRef dest, int index, svLogic value);
+void svGetPartSelectLogic(svLogicVec32* result, const svLogicPackedArrRef source, int index,
+                          int width);
+void svPutPartSelectLogic(svLogicPackedArrRef dest, svLogicVec32 value, int index, int width);
+int svSizeOfLogicPackedArr(int width);
+void svGetLogicVec32(svLogicVec32* dest, const svLogicPackedArrRef source, int width);
+void svPutLogicVec32(svLogicPackedArrRef dest, const svLogicVec32* source, int width);
+void svGetLogicArrElemVec32(svLogicVec32* result, const svOpenArrayHandle h, int i, ...);
+void svGetLogicArrElem1Vec32(svLogicVec32* result, const svOpenArrayHandle h, int i);
+void svGetLogicArrElem2Vec32(svLogicVec32* result, const svOpenArrayHandle h, int i, int j);
+void svGetLogicArrElem3Vec32(svLogicVec32* result, const svOpenArrayHandle h, int i, int j, int k);
+void svPutLogicArrElemVec32(const svOpenArrayHandle h, const svLogicVec32* source, int i, ...);
+void svPutLogicArrElem1Vec32(const svOpenArrayHandle h, const svLogicVec32* source, int i);
+void svPutLogicArrElem2Vec32(const svOpenArrayHandle h, const svLogicVec32* source, int i, int j);
+void svPutLogicArrElem3Vec32(const svOpenArrayHandle h, const svLogicVec32* source, int i, int j,
+                             int k);
+svBitVec32 svGetBits(const svBitPackedArrRef source, int index, int width);
+svBitVec32 svGet32Bits(const svBitPackedArrRef source, int index);
+uint64_t svGet64Bits(const svBitPackedArrRef source, int index);
 int svLeft(const svOpenArrayHandle h, int dimension);
 int svRight(const svOpenArrayHandle h, int dimension);
 int svLow(const svOpenArrayHandle h, int dimension);

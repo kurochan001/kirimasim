@@ -86,13 +86,15 @@ std::string Lowerer::dpiSignature(const ast::SubroutineSymbol& sub) {
         const ast::Type* element = &arg->getType().getCanonicalType();
         bool open = false;
         while (const auto* dim = element->as_if<ast::DPIOpenArrayType>()) {
-            if (dim->isPacked || !canonical) return {};
+            if (dim->isPacked) return {};
             open = true;
             element = &dim->elementType.getCanonicalType();
         }
         const char code = dpiTypeCode(*element);
         if (open && (code == 's' || code == 'p')) return {};
-        if (!code || code == 'v' || (!canonical && (code == 'B' || code == 'L'))) return {};
+        // The opaque packed buffer of a "DPI" function import uses
+        // the same words as DPI-C here (H.14.2, RUNTIME_ABI).
+        if (!code || code == 'v') return {};
         switch (arg->direction) {
             case ast::ArgumentDirection::In: signature += open ? 'I' : 'i'; break;
             case ast::ArgumentDirection::Out: signature += open ? 'O' : 'o'; break;
