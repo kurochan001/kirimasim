@@ -962,3 +962,19 @@ for promotion at the next distinct time. A false or unknown condition
 disqualifies that edge. A later edge at the same time cannot cancel a
 previous mark. Promote at most once per time, even if the function was
 never called at that time.
+
+## Clocking events with a condition (P16 M1)
+
+A clocking block may use a single static packed signal or fixed range,
+with a value change, `posedge`, `negedge` or `edge`, and an optional `iff`
+(IEEE 1800-2023 9.4.2, 14.3, 14.13). For each matching change, test the
+condition using live values at that change. Only a true result schedules
+publication in Observed. A later change to the condition alone does
+nothing. A rejected change publishes no input, advances no cycle count
+and matures no synchronous drive. The approved skew rules still apply.
+
+The condition may use pure integral operators, constants and fixed
+selections of static packed variables and nets of that instance. A
+collapsed port keeps its local name and reads the shared storage.
+Dynamic selections, calls and compound clocking events remain outside
+this addition.

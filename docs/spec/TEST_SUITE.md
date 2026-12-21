@@ -685,3 +685,11 @@ that are refused, with their positions. It covers pairs of axes, not every
 combination. Run every cell in the VM, with `--tier=native` and from saved
 SIR. The oracle is a model of the types, not the same program with a plain
 variable.
+
+### Clocking block events (P16 M1)
+
+Cross all four event forms with 0, 1, X and Z, a condition changed
+before or after the clock, blocking and nonblocking writes, whole and
+selected clocks, input skews and cycle-counted outputs. Check VM,
+native, tier checks and saved SIR against an independent event trace.
+Reject malformed condition bindings and preserve unguarded SIR.
