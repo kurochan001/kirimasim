@@ -433,6 +433,13 @@ local integral variables and nets, constants and fixed selections with
 pure operators. Compound events, edge skews and a `#1step` output skew
 remain unsupported.
 
+An event control on a clocking input or inout reads the samples from the
+block. In `q <= @(negedge cb.bus[i]) d;` the assignment takes the value
+of `d` and chooses bit `i` when issued. Changing `i` later leaves the
+choice intact. A falling edge of that sampled bit schedules the update,
+even after the issuing task has returned. A repeat count of zero skips
+the event control, so its index expression is never evaluated (14.15).
+
 [Named-fork disable](notes/named-fork-disable-execution.md) retains the target
 scope’s descendants after parent scope/call exit. [always_ff expression events](notes/always-ff-expression-execution.md)
 use integral typed watches and optional iff while retaining ff writer/timing
@@ -454,6 +461,15 @@ For example, `$past(d, 2, enable, @(posedge clk iff ready))` looks back two
 qualifying times. Both `enable` and `ready` must be true at the edge. The data
 comes from the start of that time slot. Use pure integral conditions over
 static packed values. Edges at the same time contribute at most one sample.
+
+In an `always` or `always_ff` procedure with one event control and no
+other blocking timing, a unique eligible edge in the list can supply
+the clock (16.14.6). For example, in
+`always_ff @(posedge clk or negedge rst_n) if (!rst_n) q <= 0; else q <= $past(d);`
+the body tests `rst_n`, so the rising edge of `clk` advances the history.
+The order of the events does not matter. If two edges qualify, supply
+the clock explicitly.
+
 Named sequences and properties may declare integral local variables, with or without an
 initial value, and take `local input` arguments; match items assign them (`(a, x = d)`,
 `n += d`, `n++`) and call void functions, tasks that do not wait and system tasks, which run

@@ -24,6 +24,12 @@ The [M0 survey](p16-survey.md) gives the details and how to reproduce them.
 - **The property clock is narrower than the clocking event.** A clocking block runs on `negedge` and on a value change. The clock of a concurrent property must be `posedge` of a one-bit slot.
 - **`let` and events used as values depend on their container.** CLAUDE.md forbids that.
 
+## M1 progress on 2026-12-21
+
+- [History gates and guarded clocking blocks](unsupported-reduction-plan.md#history-clocks) account for 81 additional passing tests with a fixed set of external inputs.
+- [Clock inference](../../tools/gen_sampled_history_matrix.py) follows the unique eligible edge among asynchronous reset events. [Clockvar indices](../../tests/cli/run_clocking_nba_tests.py) are captured once for event-controlled NBAs too. A nested index had been evaluated twice in an ordinary wait.
+- Remaining work includes compound clocking events, edge skews, additional clocking block members and concurrent property clocks. Before expanding property clocks, check the [typed argument width issue](composition-proposal.md#follow-up-work).
+
 ## Milestones
 
 The survey reorders the milestones of the handoff note. The reasons are in "Order and dependencies". The last two columns give the tests whose first unsupported diagnostic the milestone removes: kirimasim-tests (all of the nightly run's non-passing tests) and sv-tests (the simulation tests at the pin).
