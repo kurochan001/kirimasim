@@ -76,7 +76,18 @@ const void* queryService(std::uint32_t id, std::uint32_t version) noexcept {
                     fromC(ctx).coverage().hitCode(point);
                     return KIRIMA_DONE;
                 }};
-            return version == KIRIMA_CODE_COVERAGE_VERSION ? &api : nullptr;
+            if (version == KIRIMA_CODE_COVERAGE_VERSION) return &api;
+            static constexpr kirima_code_coverage_api_v2 expressions{
+                {sizeof(kirima_code_coverage_api_v2), api.hit},
+                [](kirima_context* ctx, uint32_t expression, const uint64_t* states) {
+                    if (!ctx || !states) return KIRIMA_ERROR;
+                    auto& coverage = fromC(ctx).coverage();
+                    const auto words = coverage.expressionWords(expression);
+                    return words && coverage.hitExpression(expression, {states, words})
+                               ? KIRIMA_DONE
+                               : KIRIMA_ERROR;
+                }};
+            return version == KIRIMA_CODE_COVERAGE_EXPR_VERSION ? &expressions : nullptr;
         }
         case KIRIMA_SERVICE_WAITING_TASK: {
             static constexpr kirima_waiting_task_api_v1 api{

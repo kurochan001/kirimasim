@@ -980,7 +980,7 @@ add_test(NAME tools/fst_dependency
 set_tests_properties(tools/fst_dependency PROPERTIES LABELS Tools)
 
 add_executable(kirimasim_expression_coverage_check check_expression_coverage.cpp)
-target_link_libraries(kirimasim_expression_coverage_check PRIVATE kirimasim_valsem)
+target_link_libraries(kirimasim_expression_coverage_check PRIVATE kirimasim_valsem kirimasim_kernel)
 add_test(NAME tools/gen_expression_coverage_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_expression_coverage_matrix.py
         --check $<TARGET_FILE:kirimasim_expression_coverage_check>)

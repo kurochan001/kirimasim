@@ -288,7 +288,19 @@ public:
         codeCounts_.assign(points, 0);
         unmeasured_.assign(points, false);
         toggleWords_.clear();
+        expressions_.clear();
     }
+    struct ExpressionTerm {
+        bool constant;
+        bool fourState;
+        bool maySkip;
+    };
+    /// Bind verified postfix shapes once. Service 23 supplies two bits
+    /// per term, starting with the low bits of the first word.
+    bool bindExpression(std::string_view shape, std::span<const ExpressionTerm> terms,
+                        std::uint32_t first);
+    std::size_t expressionWords(std::uint32_t expression) const;
+    bool hitExpression(std::uint32_t expression, std::span<const std::uint64_t> states);
     /// Only the kernel may update a toggle, once per completed slot.
     void bindToggle(const Store& store, SlotId slot, std::uint32_t first);
     bool hasToggles() const { return !toggleWords_.empty(); }
@@ -317,6 +329,20 @@ private:
         std::uint64_t a = 0, b = UINT64_MAX;
     };
     std::vector<ToggleWord> toggleWords_;
+    struct ExpressionNode {
+        char op;
+        std::uint32_t
+            index;  // Term number or left operand. The right operand immediately precedes us.
+        std::uint32_t first = UINT32_MAX;
+        bool fourState = false, maySkip = false;
+        std::uint8_t value = 0;
+        bool skipped = false, masked = false;
+    };
+    struct Expression {
+        std::vector<ExpressionNode> nodes;
+        std::size_t words;
+    };
+    std::vector<Expression> expressions_;
     std::vector<std::uint64_t> codeCounts_;
     std::vector<bool> unmeasured_;
     /// The bins each tuple of a cross with bins of its own takes: `start`

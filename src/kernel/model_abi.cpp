@@ -45,8 +45,13 @@ extern "C" uint32_t kirima_validate_module(const kirima_kernel_api* api,
         if (!entry) return KIRIMA_MODULE_SERVICE;
         if (requirement.id == KIRIMA_SERVICE_CODE_COVERAGE) {
             const auto* service = static_cast<const kirima_code_coverage_api_v1*>(entry);
-            if (requirement.version != KIRIMA_CODE_COVERAGE_VERSION ||
-                service->table_bytes < sizeof(*service) || !service->hit)
+            if (service->table_bytes < sizeof(*service) || !service->hit)
+                return KIRIMA_MODULE_SERVICE;
+            if (requirement.version == KIRIMA_CODE_COVERAGE_EXPR_VERSION) {
+                const auto* extended = static_cast<const kirima_code_coverage_api_v2*>(entry);
+                if (service->table_bytes < sizeof(*extended) || !extended->expr)
+                    return KIRIMA_MODULE_SERVICE;
+            } else if (requirement.version != KIRIMA_CODE_COVERAGE_VERSION)
                 return KIRIMA_MODULE_SERVICE;
         }
         if (requirement.id == KIRIMA_SERVICE_WAITING_TASK) {

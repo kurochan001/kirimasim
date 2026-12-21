@@ -4,6 +4,7 @@
 // Original tests of the kernel's covergroup counters, through its own API
 // (ASSERTION_COVERAGE_SPEC, "The coverage model", "Crosses of P5.5" and
 // "Options of P5.5").
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -393,6 +394,76 @@ TEST(CoverageKernel, CodeHitsBelongToTheMeasuredPointInOneContext) {
     EXPECT_EQ(first.coverage().codeCounts()[1], 1u);
     EXPECT_EQ(second.coverage().codeCounts()[0], 1u);
     EXPECT_EQ(second.coverage().codeCounts()[1], 0u);
+}
+
+TEST(CoverageKernel, ExpressionServiceIgnoresSkippedStatesAndValidatesBeforeCounting) {
+    const auto* api = kirima_get_kernel_api();
+    const auto* service =
+        static_cast<const kirima_code_coverage_api_v2*>(api->query_service(23, 2));
+    ASSERT_NE(service, nullptr);
+    ASSERT_GE(service->v1.table_bytes, sizeof(*service));
+    ASSERT_NE(service->expr, nullptr);
+    k::Context context;
+    auto* ctx = k::toC(context);
+    auto& coverage = context.coverage();
+    // a && (b || c). The two-state a has four rows. The constant b
+    // has one unmeasured row. The four-state c has all six rows.
+    const k::Coverage::ExpressionTerm terms[] = {
+        {false, false, false}, {true, false, true}, {false, true, true}};
+    coverage.resetCode(12);
+    coverage.markUnmeasured(5);
+    ASSERT_FALSE(coverage.bindExpression("ttt|&", terms, 2));
+    ASSERT_FALSE(coverage.bindExpression("ttt?&", terms, 1));
+    ASSERT_TRUE(coverage.bindExpression("ttt|&", terms, 1));
+    ASSERT_EQ(coverage.expressionWords(0), 1u);
+    ASSERT_EQ(coverage.expressionWords(1), 0u);
+    ASSERT_EQ(service->v1.hit(ctx, 0), KIRIMA_DONE);
+    const auto probe = [&](std::uint64_t states) { return service->expr(ctx, 0, &states); };
+    EXPECT_EQ(probe(0b11'11'00), KIRIMA_DONE);
+    EXPECT_EQ(probe(0b01'00'01), KIRIMA_DONE);
+    EXPECT_EQ(probe(0b11'01'01), KIRIMA_DONE);
+    EXPECT_EQ(probe(0b10'00'01), KIRIMA_DONE);
+    EXPECT_EQ(probe(0b00'00'01), KIRIMA_DONE);
+    const std::uint64_t zero = 0;
+    EXPECT_EQ(service->expr(nullptr, 0, &zero), KIRIMA_ERROR);
+    EXPECT_EQ(service->expr(ctx, UINT32_MAX, &zero), KIRIMA_ERROR);
+    EXPECT_EQ(service->expr(ctx, 0, nullptr), KIRIMA_ERROR);
+    EXPECT_EQ(probe(0b01'00'10), KIRIMA_ERROR);  // Unknown in a two-state term.
+    EXPECT_EQ(probe(0b01'11'01), KIRIMA_ERROR);  // Reserved state in an evaluated term.
+    EXPECT_EQ(probe(0b11'00'01), KIRIMA_ERROR);
+    EXPECT_FALSE(coverage.hitExpression(0, {}));
+    const std::uint64_t expected[] = {1, 2, 1, 2, 0, 0, 1, 1, 0, 0, 1, 2};
+    EXPECT_TRUE(std::ranges::equal(coverage.codeCounts(), expected));
+    coverage.resetCode(12);
+    EXPECT_EQ(probe(0), KIRIMA_ERROR);
+}
+
+TEST(CoverageKernel, RejectsIncompleteExpressionServicesBeforeExecution) {
+    auto api = *kirima_get_kernel_api();
+    const kirima_service_requirement required{23, 2};
+    kirima_module_table module{};
+    module.descriptor_version = KIRIMA_MODULE_DESCRIPTOR;
+    module.table_bytes = sizeof(module);
+    module.abi_major = KIRIMA_ABI_MAJOR;
+    module.identity.layout_revision = KIRIMA_MODEL_LAYOUT_64_V1;
+    module.service_count = 1;
+    module.services = &required;
+    auto validate = [&] {
+        return kirima_validate_module(&api, &module, &module.identity, nullptr, 0);
+    };
+    EXPECT_EQ(validate(), KIRIMA_MODULE_OK);
+    api.query_service = [](uint32_t, uint32_t) -> const void* {
+        return kirima_get_kernel_api()->query_service(23, 1);
+    };
+    EXPECT_EQ(validate(), KIRIMA_MODULE_SERVICE);
+    api.query_service = [](uint32_t, uint32_t) -> const void* {
+        static constexpr kirima_code_coverage_api_v2 noExpr{
+            {sizeof(kirima_code_coverage_api_v2),
+             [](kirima_context*, uint32_t) { return KIRIMA_DONE; }},
+            nullptr};
+        return &noExpr;
+    };
+    EXPECT_EQ(validate(), KIRIMA_MODULE_SERVICE);
 }
 
 TEST(CoverageKernel, RejectsIncompleteCodeCoverageServicesBeforeExecution) {
