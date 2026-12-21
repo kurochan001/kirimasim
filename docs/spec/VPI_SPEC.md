@@ -99,6 +99,25 @@ Source input, saved SIR and the two execution tiers use the same boundary. Succe
 
 ### Releasing handles and traversing reflected scopes
 
+**Object identity (37.2.2, 38.3).** `vpi_compare_objects` returns 1 for
+two live references to the same existing object in the active Context.
+A variable or net is identified by its storage, unpacked element and
+remaining rank, and selected bits. A call argument uses its current
+binding. A captured automatic view uses its original activation.
+A missing selection or expired activation compares false, including
+against itself. Comparison does not evaluate an expression or require
+write access. Ranges and bound constants keep their owner and dimension
+or relationship. Other reflected objects retain their individual
+identity. Invalid or released handles return 0 with a VPI error.
+
+**Indexed and enclosing objects (37.10, 38.19, 38.20).**
+`vpi_handle_by_multi_index` applies the same selections as
+`vpi_handle_by_index` in declaration order from the left, optionally
+ending with a bit index. An empty list, a missing list or an invalid
+selection gives a null handle. For the reflected module hierarchy,
+`vpi_handle(vpiModule, object)` follows the enclosing scopes to the
+nearest containing module, or returns null if there is none.
+
 `vpi_release_handle` returns 1 when the active Context accepts a live handle and 0 on failure. The legacy spelling `vpi_free_object` performs the same operation. Explicit release and a scan past the end of an iterator release its member list. Releasing a reference to a static object leaves independently obtained references and registered callbacks usable. Removing a callback uses `vpi_remove_cb`. See IEEE 1800-2023 clauses 37.2.2, 38.38 and C.2.4.
 
 The public `sv_vpi_user.h` includes `vpi_user.h`. Its initial SystemVerilog names are `vpiLogicVar` and `vpiLogicNet` for the corresponding register and net kinds, and `vpiInstance` for an instance relationship. Root instance iteration returns the reflected top-level modules. Instance iteration from a module or generate scope visits its immediate reflected module instances. A one-to-one instance query on a reflected value returns its containing module through intervening named scopes. `vpiVariables` iteration from a reflected scope returns its direct register, integer, real and variable-memory declarations. Iteration uses the existing declaration order. See clauses 36.12.1, 37.10 and 37.12 and annexes K and M.
