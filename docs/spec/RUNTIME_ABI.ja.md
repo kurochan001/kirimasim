@@ -950,6 +950,8 @@ DPI-C の context import は宣言スコープに入り、呼び出しが続く�
 `-sv_lib` で読み込んだ C 関数は、`vpi_get_vlog_info` で実行中のツール名・バージョン・コマンドライン引数を取得できる。context import では対応済みの VPI の階層・値・コールバックの API も使える。context import を含むデザインは、VPI プラグイン用と同じ静的な階層情報を保存済み SIR にも保持する。各外部呼び出しには実行元のシミュレーション Context を渡し、SV の宣言スコープと呼び出し位置は context import に入るときに設定する。
 
 公開ヘッダー `svdpi.h` は H.10.1.2 と附属書 I にある語の操作を提供する。
+インクルードガードは `INCLUDED_SVDPI` とする。`SV_PACKED_DATA_NELEMS` と
+`SV_CANONICAL_SIZE` はビット幅を語数に切り上げ、幅 0 には 0 語を返す。
 0～32 の幅に対し、`SV_MASK` はその数だけ下位ビットを 1 にし、
 `SV_GET_UNSIGNED_BITS` はその範囲を取り出す。幅が 32 未満の場合、
 `SV_GET_SIGNED_BITS` は規格のヘッダーどおり、最下位を 0 番として

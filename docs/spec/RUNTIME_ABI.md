@@ -1237,6 +1237,9 @@ A context DPI-C import enters its declaring scope and records the SV call site f
 C functions supplied with `-sv_lib` can query the running tool name, version and command-line arguments with `vpi_get_vlog_info`. A context import can also use the supported VPI hierarchy, value and callback services. A design containing a context import retains the same static reflection information used by a VPI plugin, including in saved SIR. Each foreign call uses the invoking simulation Context; only a context import installs an SV declaring scope and caller location.
 
 The public `svdpi.h` provides the word macros of H.10.1.2 and Annex I.
+The include guard is `INCLUDED_SVDPI`. Both `SV_PACKED_DATA_NELEMS`
+and `SV_CANONICAL_SIZE` round up a bit width to a word count, with
+zero words for zero bits.
 For a width from 0 through 32, `SV_MASK` sets that many low bits and
 `SV_GET_UNSIGNED_BITS` keeps them. For widths below 32,
 `SV_GET_SIGNED_BITS` fills the remaining bits from bit **at** the
