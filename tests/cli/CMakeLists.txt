@@ -385,12 +385,16 @@ if(KIRIMASIM_WITH_DPI)
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_task_tests.py
             --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_scalars>)
     set_tests_properties(cli/dpi_task_calls PROPERTIES LABELS Cli TIMEOUT 120)
-    add_library(kirimasim_dpi_scopes MODULE dpi_scopes.c)
+    add_library(kirimasim_dpi_scopes MODULE dpi_scopes.c dpi_time.c)
     target_include_directories(kirimasim_dpi_scopes PRIVATE ${PROJECT_SOURCE_DIR}/src/kernel/include)
     set_target_properties(kirimasim_dpi_scopes PROPERTIES PREFIX "" SUFFIX "${CMAKE_SHARED_LIBRARY_SUFFIX}")
     if(APPLE)
         target_link_options(kirimasim_dpi_scopes PRIVATE LINKER:-undefined,dynamic_lookup)
     endif()
+    add_test(NAME cli/dpi_time
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_time_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_scopes>)
+    set_tests_properties(cli/dpi_time PROPERTIES LABELS Cli TIMEOUT 180)
     add_test(NAME cli/dpi_context_scopes
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dpi_scope_tests.py
             --kirimasim $<TARGET_FILE:kirimasim> --library $<TARGET_FILE:kirimasim_dpi_scopes>)

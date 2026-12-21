@@ -323,7 +323,12 @@ void Vpi::configure(std::vector<std::string> argv, std::string version, int prec
 vpiHandle Vpi::object(VpiObjectInfo info) {
     Impl::Object row;
     row.info = std::move(info);
-    return implementation().add(std::move(row));
+    auto& host = implementation();
+    const auto handle = host.add(std::move(row));
+    const auto& made = host.get(handle)->info;
+    if (made.kind == vpiModule || made.kind == vpiGenScope)
+        context_.dpiScopes().reflect(made.name, handle);
+    return handle;
 }
 vpiHandle Vpi::parameter(VpiObjectInfo info, VpiValue value, int constantType, bool local,
                          std::string text) {

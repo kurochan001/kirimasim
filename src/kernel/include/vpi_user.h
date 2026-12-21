@@ -22,11 +22,17 @@ typedef struct t_vpi_vecval {
     PLI_UINT32 aval, bval;
 } s_vpi_vecval, *p_vpi_vecval;
 #endif
+#ifndef VPI_TIME
+#define VPI_TIME
 typedef struct t_vpi_time {
     PLI_INT32 type;
     PLI_UINT32 high, low;
     double real;
 } s_vpi_time, *p_vpi_time;
+#define vpiSimTime 2
+#define vpiScaledRealTime 1
+#define vpiSuppressTime 3
+#endif
 /* The delays of an object (IEEE 1800-2023 38.10, Figure 38-3). */
 typedef struct t_vpi_delay {
     struct t_vpi_time* da;
@@ -224,9 +230,6 @@ typedef struct t_vpi_vlog_info {
 #define vpi1 1
 #define vpiX 3
 #define vpiZ 2
-#define vpiSimTime 2
-#define vpiScaledRealTime 1
-#define vpiSuppressTime 3
 #define vpiNoDelay 1
 #define vpiInertialDelay 2
 #define vpiTransportDelay 3

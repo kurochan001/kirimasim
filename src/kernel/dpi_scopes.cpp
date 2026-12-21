@@ -20,6 +20,14 @@ svScope DpiScopes::declare(std::string_view name) {
     }
     return &it->second;
 }
+void DpiScopes::reflect(std::string_view name, vpiHandle object) {
+    auto* scope = static_cast<Scope*>(declare(name));
+    scope->object = object;
+}
+vpiHandle DpiScopes::reflected(svScope scope) const {
+    const auto target = handles_.find(scope);
+    return target == handles_.end() ? nullptr : target->second->object;
+}
 svScope DpiScopes::lookup(std::string_view key) {
     const auto name = names_.find(key);
     return name == names_.end() ? nullptr : &name->second;
@@ -88,6 +96,46 @@ extern "C" svScope svGetScopeFromName(const char* name) {
     const auto ctx = vpiContext();
     return ctx && name ? ctx->dpiScopes().lookup(name) : nullptr;
 }
+namespace {
+// H.13. Keep the reflected object as the only source of scope time
+// information. The null scope always denotes the simulation unit.
+bool timeScope(svScope scope, vpiHandle& handle) {
+    const auto ctx = vpiContext();
+    if (!ctx) return false;
+    handle = scope ? ctx->dpiScopes().reflected(scope) : nullptr;
+    return !scope || handle;
+}
+int timeProperty(svScope scope, std::int32_t* result, PLI_INT32 property) {
+    vpiHandle handle{};
+    if (!result || !timeScope(scope, handle)) return -1;
+    const auto value = vpi_get(property, handle);
+    if (vpi_chk_error(nullptr)) return -1;
+    *result = value;
+    return 0;
+}
+}  // namespace
+
+extern "C" int svGetTime(svScope scope, svTimeVal* time) {
+    vpiHandle handle{};
+    if (!time || (time->type != sv_sim_time && time->type != sv_scaled_real_time) ||
+        !timeScope(scope, handle))
+        return -1;
+    svTimeVal result{};
+    result.type = time->type;
+    vpi_get_time(handle, &result);
+    if (vpi_chk_error(nullptr)) return -1;
+    *time = result;
+    return 0;
+}
+
+extern "C" int svGetTimeUnit(svScope scope, std::int32_t* unit) {
+    return timeProperty(scope, unit, vpiTimeUnit);
+}
+
+extern "C" int svGetTimePrecision(svScope scope, std::int32_t* precision) {
+    return timeProperty(scope, precision, vpiTimePrecision);
+}
+
 extern "C" int svPutUserData(svScope scope, void* key, void* value) {
     const auto ctx = vpiContext();
     if (!ctx) return -1;

@@ -47,6 +47,8 @@ public:
     static std::uint64_t invokeExport(const char* name, const char* signature, std::uint64_t* args,
                                       std::size_t count);
     svScope declare(std::string_view);
+    void reflect(std::string_view, vpiHandle);
+    vpiHandle reflected(svScope) const;
     svScope lookup(std::string_view);
     const char* name(svScope) const;
     svScope select(svScope);
@@ -57,6 +59,7 @@ public:
 private:
     struct Scope {
         const std::string* name;
+        vpiHandle object = nullptr;
         std::map<void*, void*> userData;
     };
     std::map<std::string, Scope, std::less<>> names_;

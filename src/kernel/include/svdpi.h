@@ -44,6 +44,20 @@ typedef void* svLogicPackedArrRef;
 
 typedef void* svOpenArrayHandle;
 typedef void* svScope;
+#ifndef VPI_TIME
+#define VPI_TIME
+typedef struct t_vpi_time {
+    int32_t type;
+    uint32_t high, low;
+    double real;
+} s_vpi_time, *p_vpi_time;
+#define vpiSimTime 2
+#define vpiScaledRealTime 1
+#define vpiSuppressTime 3
+#endif
+typedef s_vpi_time svTimeVal;
+#define sv_sim_time vpiSimTime
+#define sv_scaled_real_time vpiScaledRealTime
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -180,6 +194,9 @@ KIRIMASIM_DPI void svPutLogicArrElem2VecVal(const svOpenArrayHandle h, const svL
 KIRIMASIM_DPI void svPutLogicArrElem3VecVal(const svOpenArrayHandle h, const svLogicVecVal* source,
                                             int i, int j, int k);
 KIRIMASIM_DPI const char* svDpiVersion(void);
+KIRIMASIM_DPI int svGetTime(svScope scope, svTimeVal* time);
+KIRIMASIM_DPI int svGetTimeUnit(svScope scope, int32_t* unit);
+KIRIMASIM_DPI int svGetTimePrecision(svScope scope, int32_t* precision);
 KIRIMASIM_DPI svScope svGetScope(void);
 KIRIMASIM_DPI svScope svSetScope(svScope);
 KIRIMASIM_DPI const char* svGetNameFromScope(svScope);

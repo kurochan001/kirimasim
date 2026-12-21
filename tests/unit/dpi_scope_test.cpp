@@ -9,6 +9,63 @@
 namespace {
 namespace k = kirimasim::kernel;
 
+TEST(DpiScopes, TimeFollowsAnExplicitLiveScopeOrTheGlobalPrecision) {
+    k::Context a, b;
+    a.vpi().configure({}, "first", -15);
+    b.vpi().configure({}, "second", -12);
+    const auto reflect = [](k::Context& ctx, const char* name, int kind, int unit, int precision) {
+        k::VpiObjectInfo info;
+        info.name = name;
+        info.kind = kind;
+        info.unit = unit;
+        info.precision = precision;
+        ctx.vpi().object(info);
+        return ctx.dpiScopes().lookup(name);
+    };
+    auto top = reflect(a, "top", vpiModule, -6, -9);
+    auto part = reflect(a, "top.g", vpiGenScope, -3, -12);
+    auto other = reflect(b, "top", vpiModule, -9, -10);
+    auto missing = a.dpiScopes().declare("no.scale");
+    ASSERT_NE(top, nullptr);
+    ASSERT_NE(part, nullptr);
+    ASSERT_NE(other, nullptr);
+    svTimeVal time{sv_sim_time, 67, 23, 4.5};
+    std::int32_t scale = 91;
+    EXPECT_EQ(svGetTimeUnit(nullptr, &scale), -1);
+    EXPECT_EQ(svGetTime(nullptr, &time), -1);
+    k::DpiScopes::Entry entry(a, top, "a.sv", 12);
+    for (const auto bad : {other, missing}) {
+        EXPECT_EQ(svGetTime(bad, &time), -1);
+        EXPECT_EQ(svGetTimePrecision(bad, &scale), -1);
+        EXPECT_EQ(svGetTimeUnit(bad, &scale), -1);
+    }
+    time.type = vpiSuppressTime;
+    EXPECT_EQ(svGetTime(top, &time), -1);
+    EXPECT_EQ(svGetTime(top, nullptr), -1);
+    EXPECT_EQ(svGetTimePrecision(top, nullptr), -1);
+    EXPECT_EQ(svGetTimeUnit(top, nullptr), -1);
+    EXPECT_EQ(time.high, 67U);
+    EXPECT_EQ(time.low, 23U);
+    EXPECT_EQ(time.real, 4.5);
+    EXPECT_EQ(scale, 91);
+    const auto check = [&](svScope scope, int unit, int precision) {
+        EXPECT_EQ(svGetTimeUnit(scope, &scale), 0);
+        EXPECT_EQ(scale, unit);
+        EXPECT_EQ(svGetTimePrecision(scope, &scale), 0);
+        EXPECT_EQ(scale, precision);
+    };
+    check(nullptr, -15, -15);
+    check(part, -3, -12);
+    {
+        k::DpiScopes::Entry inner(b, other, "b.sv", 32);
+        check(other, -9, -10);
+        check(nullptr, -12, -12);
+        EXPECT_EQ(svGetTimeUnit(top, &scale), -1);
+    }
+    check(top, -6, -9);
+    EXPECT_EQ(svGetScope(), top);
+}
+
 TEST(DpiScopes, NestedEntriesRestoreSelectionLocationAndIndependentUserKeys) {
     k::Context a, b;
     auto top = a.dpiScopes().declare("top");
