@@ -447,6 +447,47 @@ endmodule
         run(exe, work, src.name, status=2)
 
 
+def check_hierarchy(exe, work):
+    # 14.5. Every scope has the same leaf names but different values.
+    # The selector is in one instance and the selected bit in another.
+    design = []
+    instances = []
+    expected = []
+    for i, (kind, width, op) in enumerate(itertools.product(
+            ('module', 'interface'), (2, 32, 65, 129), ('=', '<='))):
+        design += [f'{kind} bank{i};', f'  logic [{width-1}:0] word = 0;',
+                   '  int index = 0;', f'end{kind}', f'module fixture{i};',
+                   '  bit clk;', f'  bank{i} a();', f'  bank{i} b();',
+                   '  clocking cb @(posedge clk);',
+                   f'    input #0 pair = {{a.word[b.index], b.word[{width-1}]}};',
+                   '    input #1step total = a.word + b.word;',
+                   '    input #2 previous = a.word ^ b.word;', '  endclocking',
+                   f'  always @(cb) $display("{i} %0d %0d %0d %0d", $time,',
+                   '         cb.pair, cb.total, cb.previous);', '  initial begin']
+        last_a, last_b = 0, 0
+        mask = (1 << width) - 1
+        for j, select in enumerate((1, width-1, 0, width//2, width-2)):
+            a = ((1 << select) ^ (i * 33 + 7 * j)) & mask
+            b = ((i + j) % 2 << (width-1)) | ((j + i) & (mask >> 1))
+            design += [f"    #1 a.word {op} {width}'d{a}; clk {op} 1;",
+                       f"    b.word {op} {width}'d{b}; b.index {op} {select}; #1 clk=0;"]
+            pair = 2*((a >> select) & 1) + (b >> (width-1))
+            expected.append(f'{i} {2*j+1} {pair} {(last_a+last_b) & mask} {last_a ^ last_b}')
+            last_a, last_b = a, b
+        design.extend(['  end', 'endmodule'])
+        instances.append(f'  fixture{i} f{i}();')
+    src, model = work / 'hier.sv', work / 'hier.sir'
+    src.write_text('\n'.join(design + ['module top;', *instances, 'endmodule\n']))
+    model.write_text(run(exe, work, '--dump-sir=1', src.name))
+    for route in (src.name, '--load-sir=hier.sir'):
+        if route.startswith('--load'):
+            src.unlink()
+        for state in (2, 4):
+            for tier in ('--tier=vm', '--tier=native', '--tier-check'):
+                got = run(exe, work, f'--state={state}', tier, route).splitlines()
+                assert sorted(got) == sorted(expected), (route, state, tier, got[:10])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kirimasim', type=Path)
@@ -460,6 +501,7 @@ def main():
         check_lists(args.kirimasim.resolve(), Path(tmp))
         check_step(args.kirimasim.resolve(), Path(tmp))
         check_expressions(args.kirimasim.resolve(), Path(tmp))
+        check_hierarchy(args.kirimasim.resolve(), Path(tmp))
     print('Clocking input samples and pending drives matched the qualified events')
 
 

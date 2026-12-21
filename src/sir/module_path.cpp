@@ -450,9 +450,12 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
                         if (operand.id >= d.slots.size()) continue;
                         const auto& slot = d.slots[operand.id];
                         if ((in.op != Op::Load && in.op != Op::LoadElem) || n != 0 ||
-                            slot.instance != condition.instance || slot.subroutine != kNone ||
-                            slot.driverOf != kNone || !isIntegral(slot.type))
-                            bad("path condition needs a local public integral read binding");
+                            (!input && slot.instance != condition.instance) ||
+                            slot.subroutine != kNone || slot.driverOf != kNone ||
+                            !isIntegral(slot.type))
+                            bad(input
+                                    ? "clocking input needs a public integral read binding"
+                                    : "path condition needs a local public integral read binding");
                         auto root = operand.id;
                         std::size_t depth = 0;
                         while (root < d.slots.size() && d.slots[root].viewOf != kNone &&

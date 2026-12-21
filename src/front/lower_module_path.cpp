@@ -60,20 +60,27 @@ sir::SubroutineId Lowerer::staticCondition(const ast::Expression& expression,
             if (clocking && !e.type->isIntegral())
                 unsupported(e.sourceRange.start(), "nonintegral clocking condition operand");
             switch (e.kind) {
+                case ast::ExpressionKind::HierarchicalValue:
                 case ast::ExpressionKind::NamedValue: {
-                    const auto& value = e.template as<ast::NamedValueExpression>().symbol;
+                    // A clocking input admits resolved hierarchical references
+                    // (14.5). Conditions retain their local binding rules.
+                    const bool hierarchical = e.kind == ast::ExpressionKind::HierarchicalValue;
+                    if (hierarchical && !input)
+                        unsupported(e.sourceRange.start(), name + " expression of this form");
+                    const auto& value = e.template as<ast::ValueExpressionBase>().symbol;
                     if (value.kind == ast::SymbolKind::Parameter ||
                         value.kind == ast::SymbolKind::Specparam ||
                         (clocking && value.kind == ast::SymbolKind::EnumValue))
                         break;
                     if ((value.kind != ast::SymbolKind::Variable &&
                          value.kind != ast::SymbolKind::Net) ||
-                        !inSlot(value) || declaringInstance(value) != instance_ ||
+                        !inSlot(value) ||
+                        (!hierarchical && declaringInstance(value) != instance_) ||
                         !value.getType().isIntegral() || !slots_.contains(&value))
                         unsupported(e.sourceRange.start(),
                                     "nonlocal or nonintegral " + name + " binding");
                     const auto old = slots_.at(&value);
-                    if (design_.slot(old).instance != instance_) {
+                    if (!hierarchical && design_.slot(old).instance != instance_) {
                         // A collapsed input still has a local declaration. Preserve
                         // that read-only identity as a view of the same physical net.
                         static_cast<void>(modulePathDeclaration(value));
