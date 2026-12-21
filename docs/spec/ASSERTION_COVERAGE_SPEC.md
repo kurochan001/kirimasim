@@ -361,3 +361,12 @@ in lexical scope (14.12). An unsupported inferred clock cannot be replaced
 by a default. This extension leaves the clocks of concurrent properties
 unchanged. An explicit reference to a clocking block's published event
 is separate from inference of its underlying default event.
+
+### A clocking block event in a sample history (P16 M1)
+
+In a history clock, a statically bound clocking block name denotes the
+event published in Observed (14.10, 14.13, 16.9.3). Accept an explicit
+event and one inferred from an enclosing procedure under 16.14.6. A
+block event can appear with a term-local `iff` or as one term of an
+event list. It takes no edge qualifier. Virtual handles and event
+variables remain outside this addition.

@@ -1373,3 +1373,11 @@ verification for every term, including the first. Require a valid static
 integral scalar or packed range, no unpacked dimensions, one of the four
 event kinds and at most two guards following the rule above. All terms
 use the same previous and earlier samples.
+
+### A clocking event slot in format 1 histories (P16 M1)
+
+A `sampleClock` or `sampleEvent` can also refer to the entire event slot
+of a declared clocking block. Require a zero element and bit offset,
+zero counts, and the unqualified edge kind. Resolve the event at setup.
+Keep the same guards, verification of conditions and sharing rules.
+Reject any other event slot as a history clock.

@@ -1002,3 +1002,11 @@ changes or terms qualify. Mark the row when any matching term passes all
 of its conditions at that change (9.4.2.1, 16.9.3). Register all terms
 before simulation. A failed registration publishes no subscriptions
 and changes no sample.
+
+## Published events in sample histories (P16 M1)
+
+For a clocking block name, check the history conditions when the named
+event fires, after input publication and before waking the waiters (14.10,
+14.13, 16.9.3). This can observe a gate changed since the signal edge.
+An accepted event marks the same Preponed sample as an accepted change
+to a signal. A mixed list still marks at most one sample per time.
