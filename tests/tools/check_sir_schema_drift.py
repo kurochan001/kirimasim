@@ -372,14 +372,14 @@ def main() -> int:
     for line in real.stdout.splitlines():
         if "not in the schema" in line or "not in the struct" in line or line.startswith("record "):
             failures.append(f"records.def and the SIR headers differ: {line}")
-    for failure in failures:
-        print("FAIL: " + failure, file=sys.stderr)
     check_contract_mutations(failures)
     contract = subprocess.run([sys.executable, str(ROOT / "tools/sir_contract.py"), "--check"],
                               capture_output=True, text=True)
     if contract.returncode:
         failures.append("compiled SIR metadata differs from the reviewed inventory: " +
                         (contract.stdout or contract.stderr))
+    for failure in failures:
+        print("FAIL: " + failure, file=sys.stderr)
     if failures:
         return 1
     print("sir schema drift: the report names every difference and fails only with --strict")
