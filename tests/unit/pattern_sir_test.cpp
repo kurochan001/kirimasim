@@ -218,6 +218,52 @@ TEST(PatternSir, NestedContainersEmptyAndPackedElementViews) {
     expectOutput(p, "'{'{'{low:7, high:0}, '{low:9, high:0}}, '{}}\n'{'{'{7, 0}, '{9, 0}}, '{}}\n");
 }
 
+TEST(PatternSir, AssociativeMatrixColumnsRequireMatchingKeysAndWidths) {
+    Program p;
+    PatternLayout array;
+    array.kind = Kind::Array;
+    array.element = p.leaf(u4(9));
+    array.count = 2;
+    const auto inner = p.layout(array);
+    array.element = inner;
+    array.count = 3;
+    const auto outer = p.layout(array);
+    PatternLayout record;
+    record.kind = Kind::Record;
+    record.members = {{"left", outer}, {"right", outer}};
+    TypeEntry column;
+    column.kind = TypeEntryKind::Assoc;
+    column.value = u4(54);
+    column.keyLayout = p.leaf(s2(32));
+    column.keyParts = {s2(32)};
+    p.d.types = {column, column};
+    const auto first = assocType(TypeId{0});
+    const auto second = assocType(TypeId{1});
+    PatternLayout container;
+    container.kind = Kind::Container;
+    container.value = first;
+    container.element = p.layout(record);
+    const auto root = p.layout(container);
+    const auto valid = validatePatterns(p.d);
+    ASSERT_TRUE(valid.errors.empty());
+    EXPECT_EQ(patternCellType(p.d, inner), u4(18));
+    EXPECT_EQ(patternCellType(p.d, outer), u4(54));
+    EXPECT_TRUE(patternArguments(p.d, root, valid.shapes, {first, second}));
+    p.d.types[1].keyParts = {u2(32)};
+    EXPECT_FALSE(patternArguments(p.d, root, valid.shapes, {first, second}));
+    p.d.types[1] = column;
+    p.d.types[1].value = u4(18);
+    EXPECT_FALSE(patternArguments(p.d, root, valid.shapes, {first, second}));
+    p.d.types[0].keyLayout = kNone;
+    EXPECT_FALSE(validatePatterns(p.d).errors.empty());
+    p.d.types[0] = column;
+    p.d.patterns[inner.index()].count = UINT64_MAX;
+    EXPECT_FALSE(validatePatterns(p.d).errors.empty());
+    p.d.patterns[inner.index()].count = 1;
+    p.d.patterns[inner.index()].element = inner;
+    EXPECT_FALSE(validatePatterns(p.d).errors.empty());
+}
+
 TEST(PatternSir, RecordColumnsCheckRowShapeAndKeepOneOperandPerMember) {
     Program p;
     const auto part = p.leaf(s4(4));

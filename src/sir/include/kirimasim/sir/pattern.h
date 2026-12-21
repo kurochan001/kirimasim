@@ -21,6 +21,8 @@ struct PatternProjection {
     std::uint64_t fixedChildren;
 };
 PatternProjection projectPattern(const PatternLayout&);
+/// Type of one value or the integral cell of a fixed array member (5.9).
+Type patternCellType(const Design& design, PatternId layout);
 struct PatternValidation {
     std::vector<PatternShape> shapes;
     std::vector<VerifyError> errors;

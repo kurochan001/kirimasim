@@ -757,6 +757,72 @@ endtask
     return result
 
 
+def pattern_member_cases():
+    """21.2.1.6. Each key and matrix appears once, in language key order."""
+    for kind, keytype, low, high, first, last in [
+            ('int', 'int', '-7', '21', '-7', '21'),
+            ('string', 'string', '"alpha"', '"omega"', '"alpha"', '"omega"'),
+            ('packed', 'packed_t', "8'h23", "8'h50", "'{hi:2,lo:3}", "'{hi:5,lo:0}"),
+            ('unpacked', 'pair_t', 'a', 'b', """'{k:4,s:"a"}""", """'{k:4,s:"z"}""")]:
+        for leading in (True, False):
+            cells = 'logic [7:0] data[-1:0][1:0];'
+            tag = 'int code;'
+            fields = cells + tag if leading else tag + cells
+            source = f"""module top;
+typedef struct packed {{bit [3:0] hi, lo;}} packed_t;
+typedef struct {{int k; string s;}} pair_t;
+typedef struct {{{fields}}} rec_t;
+pair_t a='{{4,"a"}}, b='{{4,"z"}};
+rec_t r, table_by_id[{keytype}];
+initial begin
+  $display("%p", table_by_id);
+  r.data='{{'{{5,6}},'{{7,8}}}}; r.code=23;
+  table_by_id[{high}]=r;
+  r.data='{{'{{1,2}},'{{3,4}}}}; r.code=17;
+  table_by_id[{low}]=r;
+  $display("%p", table_by_id);
+  $display("%0p", table_by_id);
+  if (table_by_id.num()!=2) $fatal(1,"format mutated the array");
+end
+endmodule
+"""
+            expected = ["'{}"]
+            for named in (True, False):
+                entries = []
+                for key, code, data in [(first, '17', "'{'{1,2},'{3,4}}"),
+                                        (last, '23', "'{'{5,6},'{7,8}}")]:
+                    if named:
+                        code, data = 'code:' + code, 'data:' + data
+                    else:
+                        key = re.sub(r'(hi|lo|k|s):', '', key)
+                    values = [data, code] if leading else [code, data]
+                    entries.append(key + ":'{" + ','.join(values) + "}")
+                expected.append("'{" + ','.join(entries) + "}")
+            yield f'{kind}_{leading}', source, '\n'.join(expected) + '\n'
+
+
+def check_pattern_members(binary, root, failures):
+    checks = 0
+    for name, source, expected in pattern_member_cases():
+        path = root / 'format.sv'
+        path.write_text(source)
+        for flags in (['--tier=vm', path.name], ['--tier=native', path.name],
+                      ['--dump-sir=1', path.name], ['--load-sir=pattern.sir']):
+            result = bounded_run.run([binary, *flags], cwd=root, timeout=40)
+            dump = flags[0] == '--dump-sir=1'
+            if result.returncode or re.search(r': (?:error|fatal|warning):', result.stderr):
+                failures.append(f'{name} {flags}: exit={result.returncode}\n{result.stderr}')
+                break
+            if dump:
+                (root / 'pattern.sir').write_text(result.stdout)
+                path.unlink()
+            else:
+                if re.sub(r'[ \t]', '', result.stdout) != expected:
+                    failures.append(f'{name} {flags}: {result.stdout!r} expected {expected!r}')
+                checks += 1
+    return checks
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kirimasim', required=True, type=Path)
@@ -765,6 +831,7 @@ def main():
     checks = 0
     with tempfile.TemporaryDirectory(prefix='kirimasim-struct-arrays-') as directory:
         root = Path(directory)
+        checks += check_pattern_members(binary, root, failures)
         for case in cases():
             path = root / (case.name + '.sv')
             path.write_text(case.source)

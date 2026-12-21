@@ -64,9 +64,10 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
             fields(t.as<ast::PackedStructType>());
     } else if (std::vector<ContainerLevel> levels;
                const auto* record = structContainer(t, &levels)) {
-        // A queue or dynamic array of structures: one operand per member
+        // A container of structures: one operand per member
         // container, the first described by the value (SIR_SPEC.md 5.9).
-        if (levels.size() != 1 || levels.front().kind == ContainerLevel::Kind::Assoc)
+        if (levels.size() != 1 ||
+            (levels.front().kind == ContainerLevel::Kind::Assoc && levels.front().key->isClass()))
             unsupported(sl, "assignment-pattern formatting of this type");
         std::vector<Leaf> leaves;
         structLeaves(*record, "", leaves);

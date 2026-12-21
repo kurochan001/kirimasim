@@ -36,12 +36,37 @@ bool nameOk(const std::string& s, bool escaped) {
 struct RecordLeaf {
     Type type;
     std::uint64_t count = 0;
+    Type cellType() const {
+        if (count == 0) return type;
+        const auto width = static_cast<std::uint32_t>(count * type.width);
+        return isFourState(type) ? u4(width) : u2(width);
+    }
     bool matches(const TypeEntry& column) const {
+        if (column.kind == TypeEntryKind::Assoc) return column.value == cellType();
         if (count == 0) return !column.fixedRow && column.value == type;
         return column.fixedRow && column.fixedRow->leaf == type && type.width != 0 &&
                count == column.value.width / type.width && column.value.width % type.width == 0;
     }
 };
+// A nested fixed member still occupies exactly one column. Check both
+// cycles and size arithmetic before the verifier has visited every layout.
+RecordLeaf fixedLeaf(const Design& d, PatternId id) {
+    std::uint64_t count = 1;
+    for (std::size_t depth = 0; depth < d.patterns.size() && id.index() < d.patterns.size();
+         ++depth) {
+        const auto& p = d.patterns[id.index()];
+        if (p.kind != Kind::Array) {
+            if (!oneValue(p.kind) || !isIntegral(p.value) || p.value.width == 0 ||
+                count > UINT32_MAX / p.value.width)
+                break;
+            return {p.value, count};
+        }
+        if (!p.count || count > UINT32_MAX / p.count) break;
+        count *= p.count;
+        id = p.element;
+    }
+    return {voidType()};
+}
 std::vector<RecordLeaf> recordLeaves(const Design& d, PatternId id) {
     std::vector<RecordLeaf> leaves;
     std::vector<PatternId> stack{id};
@@ -58,10 +83,9 @@ std::vector<RecordLeaf> recordLeaves(const Design& d, PatternId id) {
             continue;
         }
         if (p.kind == Kind::Array) {
-            if (!p.count || p.element.index() >= d.patterns.size()) return {};
-            const auto& element = d.patterns[p.element.index()];
-            if (!oneValue(element.kind) || !isIntegral(element.value)) return {};
-            leaves.push_back({element.value, p.count});
+            const auto leaf = fixedLeaf(d, at);
+            if (leaf.count == 0) return {};
+            leaves.push_back(leaf);
             continue;
         }
         if (!oneValue(p.kind) || p.kind == Kind::Container) return {};
@@ -80,6 +104,11 @@ std::vector<PatternId> children(const PatternLayout& layout) {
     return result;
 }
 }  // namespace
+
+Type patternCellType(const Design& d, PatternId id) {
+    const auto& p = d.patterns[id.index()];
+    return p.kind == Kind::Array ? fixedLeaf(d, id).cellType() : p.value;
+}
 
 PatternProjection projectPattern(const PatternLayout& layout) {
     std::uint64_t count = 0;
@@ -130,8 +159,14 @@ PatternValidation validatePatterns(const Design& d) {
                 bad(i, "container layout needs a valid container type");
             } else {
                 const auto& t = d.types[p.value.detail.index()];
-                const auto want = p.value.kind == TypeKind::Queue ? TypeEntryKind::Queue
-                                                                  : TypeEntryKind::DynArray;
+                const bool assoc = p.value.kind == TypeKind::Assoc;
+                const auto want = assoc                             ? TypeEntryKind::Assoc
+                                  : p.value.kind == TypeKind::Queue ? TypeEntryKind::Queue
+                                                                    : TypeEntryKind::DynArray;
+                if (assoc && (t.keyLayout.index() >= d.patterns.size() ||
+                              p.element.index() >= d.patterns.size() ||
+                              d.patterns[p.element.index()].kind != Kind::Record))
+                    bad(i, "associative records need a key layout");
                 if (t.kind != want) bad(i, "container descriptor kind differs");
                 if (p.element.index() < d.patterns.size() &&
                     d.patterns[p.element.index()].kind == Kind::Record) {
@@ -276,8 +311,12 @@ bool patternArguments(const Design& d, PatternId root, const std::vector<Pattern
                 if (next >= actual.size()) return false;
                 const auto& member = actual[next++];
                 if (member.kind != p.value.kind || member.width != 0 ||
-                    member.detail.index() >= d.types.size() ||
-                    !leaf.matches(d.types[member.detail.index()]))
+                    member.detail.index() >= d.types.size())
+                    return false;
+                if (!leaf.matches(d.types[member.detail.index()]) ||
+                    (member.kind == TypeKind::Assoc &&
+                     d.types[member.detail.index()].keyParts !=
+                         d.types[p.value.detail.index()].keyParts))
                     return false;
             }
         } else if (oneValue(p.kind)) {

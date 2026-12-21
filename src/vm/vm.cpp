@@ -11349,10 +11349,10 @@ private:
         using View = kernel::PatternValue;
         struct Node {
             explicit Node(std::pmr::memory_resource* memory)
-                : children(memory), names(memory), enumerators(memory), enumWords(memory),
-                  words(memory), raw(memory), name(memory) {}
+                : children(memory), keys(memory), names(memory), enumerators(memory),
+                  enumWords(memory), words(memory), raw(memory), name(memory) {}
             View view;
-            std::pmr::vector<View> children;
+            std::pmr::vector<View> children, keys;
             std::pmr::vector<kernel::PatternName> names;
             std::pmr::vector<kernel::PatternEnumName> enumerators;
             std::pmr::vector<std::pmr::vector<std::uint64_t>> enumWords;
@@ -11370,6 +11370,7 @@ private:
         struct Row {
             const std::pmr::vector<Member>* members;
             std::int64_t index;
+            std::size_t keyWords = 0;
             std::size_t leaf = 0;
         };
         struct Work {
@@ -11381,6 +11382,9 @@ private:
             kernel::ContainerToken token;
             const std::pmr::vector<Member>* members = nullptr;  ///< A container of records.
             Row* row = nullptr;  ///< A record, or a record inside one, of such a container.
+            std::size_t keyWords = 0;
+            std::size_t partOffset = 0;  ///< Next field of an unpacked key.
+            bool keyReady = false;
         };
         try {
             auto* memory = heap_.memoryResource();
@@ -11455,6 +11459,11 @@ private:
                         }
                         case Kind::Container: {
                             node.view.kind = View::Kind::Array;
+                            if (layout.value.kind == sir::TypeKind::Assoc) {
+                                node.view.kind = View::Kind::Associative;
+                                for (const auto part : d_.typeEntry(layout.value.detail).keyParts)
+                                    at.keyWords += chunksOf(part);
+                            }
                             if (!prepareHeap(f, in)) return false;
                             at.token = kernel::ContainerToken{node.raw.front().a};
                             const auto actual = valueHeapType(layout.value, at.token);
@@ -11530,6 +11539,10 @@ private:
                     }
                     node.children.resize(count);
                     node.view.children = node.children;
+                    if (node.view.kind == View::Kind::Associative) {
+                        node.keys.resize(count);
+                        node.view.keys = node.keys;
+                    }
                     if (projection.members) {
                         for (std::size_t i = 0; i < count; ++i)
                             node.names.push_back(
@@ -11540,9 +11553,31 @@ private:
                 if (at.next == node.children.size()) {
                     const View completed = node.view;
                     work.pop_back();
-                    if (!work.empty()) work.back().node->children[work.back().next - 1] = completed;
+                    if (!work.empty()) {
+                        auto& parent = work.back();
+                        if (parent.keyReady)
+                            parent.node->keys[parent.next] = completed;
+                        else
+                            parent.node->children[parent.next - 1] = completed;
+                    }
                     continue;
                 }
+                // The heap keeps each column in the same language key order.
+                // Read the key from the first column before its record.
+                if (at.keyWords && !at.keyReady) {
+                    const auto& desc = d_.typeEntry(layout.value.detail);
+                    auto& key = nodes.emplace_back(memory);
+                    key.raw.resize(at.keyWords + chunksOf(desc.value));
+                    if (!heapStatus(f, in,
+                                    heap_.read(at.heapType, at.token,
+                                               static_cast<std::int64_t>(at.next), key.raw)))
+                        return false;
+                    key.raw.resize(at.keyWords);
+                    at.keyReady = true;
+                    work.push_back({&key, desc.keyLayout});
+                    continue;
+                }
+                at.keyReady = false;
                 const auto index = at.next++;
                 const auto childLayout =
                     projection.members ? layout.members[index].layout : layout.element;
@@ -11551,7 +11586,7 @@ private:
                 Row* row = nullptr;
                 if (at.members != nullptr) {
                     // The record at this index of a container of records.
-                    rows.push_back({at.members, static_cast<std::int64_t>(index)});
+                    rows.push_back({at.members, static_cast<std::int64_t>(index), at.keyWords});
                     row = &rows.back();
                 } else if (at.row != nullptr &&
                            d_.patterns[childLayout.index()].kind == Kind::Record) {
@@ -11560,11 +11595,15 @@ private:
                     // A leaf: the element of its member container at the row.
                     const auto& member = (*at.row->members)[at.row->leaf++];
                     const auto type = member.cell;
-                    child.raw.resize(chunksOf(type));
+                    child.raw.resize(at.row->keyWords + chunksOf(type));
                     if (!heapStatus(
                             f, in,
                             heap_.read(member.heapType, member.token, at.row->index, child.raw)))
                         return false;
+                    if (at.row->keyWords)
+                        child.raw.erase(child.raw.begin(),
+                                        child.raw.begin() +
+                                            static_cast<std::ptrdiff_t>(at.row->keyWords));
                     if (!objectWords(f, in, type, child.raw, false)) return false;
                 }
                 if (row != nullptr || at.row != nullptr) {
@@ -11576,8 +11615,16 @@ private:
                 // cell. Its leftmost element occupies the high bits. An
                 // ordinary array instead reads individual operands.
                 const bool fixedRow = layout.kind == Kind::Array && !node.raw.empty();
-                if (projection.packed || fixedRow) {
-                    const auto type = d_.patterns[childLayout.index()].value;
+                if (layout.kind == Kind::Record && !node.raw.empty()) {
+                    // An unpacked key is stored as consecutive typed fields.
+                    const auto n = chunksOf(d_.patterns[childLayout.index()].value);
+                    if (at.partOffset > node.raw.size() || n > node.raw.size() - at.partOffset)
+                        return heapStatus(f, in, {kernel::HeapError::InvalidType});
+                    const auto* field = node.raw.data() + at.partOffset;
+                    child.raw.assign(field, field + n);
+                    at.partOffset += n;
+                } else if (projection.packed || fixedRow) {
+                    const auto type = sir::patternCellType(d_, childLayout);
                     child.raw.resize(chunksOf(type));
                     const auto width = fixedRow
                                            ? static_cast<std::uint32_t>(layout.count * type.width)
