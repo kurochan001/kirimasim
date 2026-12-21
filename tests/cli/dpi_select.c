@@ -4,6 +4,15 @@
 // The application can supply a declaration qualifier (Annex I).
 #define DPI_EXTERN extern int dpi_qualified_declaration;
 #include "svdpi.h"
+#ifndef INCLUDED_SVDPI
+#error "missing public inclusion guard"
+#endif
+#include "svdpi.h"
+_Static_assert(SV_PACKED_DATA_NELEMS(0) == 0 && SV_CANONICAL_SIZE(0U) == 0, "empty");
+_Static_assert(SV_PACKED_DATA_NELEMS(1) == 1 && SV_CANONICAL_SIZE(31U) == 1, "partial");
+_Static_assert(SV_PACKED_DATA_NELEMS(32) == 1 && SV_CANONICAL_SIZE(33U) == 2, "carry");
+_Static_assert(SV_PACKED_DATA_NELEMS(INT32_MAX) == 67108864, "maximum signed width");
+_Static_assert(SV_CANONICAL_SIZE(UINT32_MAX) == 134217728U, "maximum unsigned width");
 #ifdef DPI_EXTERN
 #error "DPI_EXTERN survived inclusion"
 #endif

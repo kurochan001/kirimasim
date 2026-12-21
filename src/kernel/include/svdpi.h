@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 // Scalar and packed DPI-C values (IEEE 1800-2023 H.7).
-#ifndef KIRIMASIM_SVDPI_H
-#define KIRIMASIM_SVDPI_H
+#ifndef INCLUDED_SVDPI
+#define INCLUDED_SVDPI
 #include <stdint.h>
 typedef uint8_t svScalar;
 typedef svScalar svLogic, svBit;
@@ -19,7 +19,10 @@ typedef struct t_vpi_vecval {
 #endif
 typedef s_vpi_vecval svLogicVecVal;
 typedef uint32_t svBitVecVal;
-#define SV_PACKED_DATA_NELEMS(w) (1 + (((w) - 1) / 32))
+// Widen before rounding a 32-bit width. The unevaluated arm gives
+// the result the promoted type of the width, even in C constant
+// expressions. Evaluate the width only once.
+#define SV_PACKED_DATA_NELEMS(w) (0 ? (w) : (int)(((uint64_t)(w) + 31U) / 32U))
 // H.10.1.2 and Annex I. Keep all shifts unsigned, including at width 32.
 #define SV_MASK(n) ((uint32_t)((UINT64_C(1) << (n)) - 1U))
 #define SV_GET_UNSIGNED_BITS(value, n) ((uint32_t)(value) & SV_MASK(n))
