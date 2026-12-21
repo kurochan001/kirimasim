@@ -1342,3 +1342,12 @@ table, ordered by the unsigned value of the bits. Each member of
 `arcs` is a `codeArc` record with fields `from` and `to` in that order.
 Both are zero-based uint32 indices into `states`. Sort the pairs first
 by `from`, then by `to`.
+
+### History clock conditions in format 1 (P16 M1)
+
+After `earlier`, `sampleClock` has the optional list `guards`. Omit an empty
+list to preserve existing bytes. List at most two subroutine IDs, the event
+`iff` condition and the third argument of `$past`, in that order, leaving
+out absent conditions. Verify each ID names a one-bit guard in the same
+instance, uses only static integral condition operations and depends on
+neither a caller's frame nor internal sample storage.

@@ -953,3 +953,12 @@ event, wakeup or additional evaluation.
 
 FSM bindings are sampled at the same point under the same rules,
 whether or not toggles are selected.
+
+## Gated sample histories (P16 M1)
+
+On a history edge, test its conditions with the values at the edge
+(9.4.2, 16.9.3). When all are true, mark this time's Preponed sample
+for promotion at the next distinct time. A false or unknown condition
+disqualifies that edge. A later edge at the same time cannot cancel a
+previous mark. Promote at most once per time, even if the function was
+never called at that time.

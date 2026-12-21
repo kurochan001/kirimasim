@@ -584,6 +584,15 @@ both orders, and input errors of the option. Include mutants that write
 the design's name unchanged, shift the table by one, put names in the
 digest, or keep a table that differs.
 
+### P16 M1 history clock conditions
+
+Filter a driven edge sequence by its conditions and compute history
+from the samples at qualifying times. Vary polarity, inferred and
+explicit procedural clocks, properties, depth, X and Z conditions,
+several edges at one time, skipped calls, distinct and absent gates and
+instances. Compare source and saved SIR on each tier. Distinguish the
+live value of a condition from the value sampled for history.
+
 ### P16 M2 matrices
 
 Three generators (approved 2026-12-19). Run every cell in the VM, with
