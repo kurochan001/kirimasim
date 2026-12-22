@@ -308,7 +308,19 @@ void vpi_get_delays(vpiHandle, p_vpi_delay);
 void vpi_put_delays(vpiHandle, p_vpi_delay);
 PLI_INT32 vpi_get_vlog_info(p_vpi_vlog_info);
 PLI_INT32 vpi_chk_error(p_vpi_error_info);
+PLI_UINT32 vpi_mcd_open(PLI_BYTE8*);
+PLI_UINT32 vpi_mcd_close(PLI_UINT32);
+PLI_BYTE8* vpi_mcd_name(PLI_UINT32);
+PLI_INT32 vpi_mcd_printf(PLI_UINT32, PLI_BYTE8*, ...);
+PLI_INT32 vpi_mcd_vprintf(PLI_UINT32, PLI_BYTE8*, va_list);
+#ifdef __cplusplus
 PLI_INT32 vpi_printf(const PLI_BYTE8*, ...);
+#else
+PLI_INT32 vpi_printf(PLI_BYTE8*, ...);
+#endif
+PLI_INT32 vpi_vprintf(PLI_BYTE8*, va_list);
+PLI_INT32 vpi_flush(void);
+PLI_INT32 vpi_mcd_flush(PLI_UINT32);
 PLI_INT32 vpi_control(PLI_INT32, ...);
 #ifdef __cplusplus
 }

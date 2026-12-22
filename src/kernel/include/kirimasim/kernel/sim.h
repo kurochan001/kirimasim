@@ -2489,6 +2489,9 @@ public:
     void setRaceScheduler(const Scheduler* scheduler) { raceScheduler_ = scheduler; }
     void setAutoFlush(bool enabled) { autoFlush_ = enabled; }
     void write(std::string_view text);
+    /// The VPI output routines also report stream errors to the application.
+    bool writeChecked(std::string_view text);
+    bool flushChecked();
     /// The design's text on the messages' destination (STDERR, 21.3.1),
     /// after flushing the output's.
     void writeError(std::string_view text);

@@ -4445,17 +4445,24 @@ void Scheduler::writeDisplay(std::string text, bool newline, const FileTargets* 
         ctx_.output().write(text);
 }
 
-void Output::write(std::string_view text) {
+void Output::write(std::string_view text) { writeChecked(text); }
+
+bool Output::writeChecked(std::string_view text) {
+    bool ok = true;
     if (!text.empty()) {
         if (raceScheduler_)
             raceScheduler_->raceEvent(RaceKind::Output, 0, 0, std::as_bytes(std::span(text)));
-        std::fwrite(text.data(), 1, text.size(), to_.out);
+        const auto written = std::fwrite(text.data(), 1, text.size(), to_.out);
+        ok = written == text.size();
         atLineStart_ = text.back() == '\n';
     }
-    if (autoFlush_) flush();
+    if (autoFlush_ && !flushChecked()) ok = false;
+    return ok;
 }
 
-void Output::flush() { std::fflush(to_.out); }
+bool Output::flushChecked() { return std::fflush(to_.out) == 0; }
+
+void Output::flush() { flushChecked(); }
 
 void Output::writeError(std::string_view text) {
     if (raceScheduler_ && !text.empty())

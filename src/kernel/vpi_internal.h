@@ -147,6 +147,7 @@ struct Vpi::Impl {
     std::vector<std::string> argv;
     std::vector<char*> argvPointers;
     std::string version, message, code, scratch, registrationMessage;
+    std::string channelName;
     bool errorPending = false, resourceFailure = false;
     ValueStorage values;
     std::vector<std::uint32_t> strengthDue;

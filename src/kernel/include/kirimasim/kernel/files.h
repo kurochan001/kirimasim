@@ -56,6 +56,13 @@ public:
     /// 32'h8000_0003, or 0 if it cannot open; badType is set when type is
     /// not one of Table 21-6, and then nothing is opened.
     std::uint32_t openFd(const std::string& name, std::string_view type, bool& badType);
+    /// 38.24-29. Share the design's descriptors and preserve the name that
+    /// the design supplied, even if a replay resolver changes the path.
+    std::uint32_t openChannel(const std::string& name);
+    std::string_view channelName(std::uint32_t descriptor) const;
+    std::uint32_t closeChannels(std::uint32_t descriptor);
+    bool flushChannels(std::uint32_t descriptor);
+    bool writeChannels(std::uint32_t descriptor, std::string_view text);
     /// The files desc names now.
     [[nodiscard]] FileTargets targets(W4 desc) const;
     /// Writes text to those of t that are still open as t named them.
@@ -103,6 +110,7 @@ public:
 
 private:
     struct File {
+        std::string name;
         std::FILE* f = nullptr;
         std::uint64_t serial = 0;
         bool owned = true;   ///< closed by Files (not STDIN's stream)
@@ -121,7 +129,9 @@ private:
         return row < rows_.size() && rows_[row].f != nullptr;
     }
     static void flushFile(File& file);
-    std::uint32_t place(std::uint32_t row, std::FILE* f);
+    std::uint32_t place(std::uint32_t row, std::FILE* f, std::string name);
+    bool writeChecked(const FileTargets& targets, std::string_view text);
+    bool closeRow(std::uint32_t row);
     /// The row of fd desc for input, or nullptr with notOpen set.
     File* reader(W4 desc, bool& notOpen);
     /// Starts an operation that reads r: false, with EBADF, when r only

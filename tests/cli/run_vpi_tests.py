@@ -47,6 +47,21 @@ def main():
         edge=root/'edge plugin.vpi';build_plugin(args.cc,ROOT/'tests/probes/vpi/native_edges.c',edge)
         cases=[(name,source,expected,plugin,()) for name,source,expected,_ in CASES]+[(name,source,expected,plugin,()) for name,source,expected in programs()]+[(name,source,expected,edge,()) for name,source,expected in EDGE_CASES]
         cases.extend([('parse_compile_only','module top;initial $edge_compile(7);endmodule','compile\n',edge,('parse',)),('dump_compile_only','module top;initial $edge_compile(7);endmodule','compile\n',edge,('--dump-sir',))])
+        channels = root / 'channels.vpi'
+        build_plugin(args.cc, ROOT / 'tests/probes/vpi/channels.c', channels)
+        channel_source = """module top;
+  integer a, fd;
+  initial begin
+    a = $fopen("first.log");
+    fd = $fopen("stream.log", "w");
+    $fwrite(a, "prefix");
+    $channels(a, fd);
+  end
+endmodule
+"""
+        for tier in ('vm', 'native'):
+            cases.append(('channels_' + tier, channel_source, '/end\nn=42\ncomplete\n',
+                          channels, ('--tier=' + tier,)))
         for name,source,expected,selected,options in cases:
             if args.case and name not in args.case:continue
             path=root/(name+'.sv');path.write_text(source)

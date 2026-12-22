@@ -1365,31 +1365,74 @@ extern "C" PLI_INT32 vpi_chk_error(p_vpi_error_info info) {
         },
         false);
 }
+extern "C" PLI_UINT32 vpi_mcd_open(PLI_BYTE8* file) {
+    return checked<PLI_UINT32>(
+        0, [&](Host& h) { return file ? h.context.files().openChannel(file) : 0U; });
+}
+extern "C" PLI_UINT32 vpi_mcd_close(PLI_UINT32 mcd) {
+    return checked<PLI_UINT32>(mcd, [&](Host& h) { return h.context.files().closeChannels(mcd); });
+}
+extern "C" PLI_BYTE8* vpi_mcd_name(PLI_UINT32 cd) {
+    return checked<PLI_BYTE8*>(nullptr, [&](Host& h) -> PLI_BYTE8* {
+        h.channelName = h.context.files().channelName(cd);
+        return h.channelName.empty() ? nullptr : h.channelName.data();
+    });
+}
+extern "C" PLI_INT32 vpi_flush() {
+    return checked<PLI_INT32>(1, [](Host& h) { return h.context.output().flushChecked() ? 0 : 1; });
+}
+extern "C" PLI_INT32 vpi_mcd_flush(PLI_UINT32 mcd) {
+    return checked<PLI_INT32>(
+        1, [&](Host& h) { return h.context.files().flushChannels(mcd) ? 0 : 1; });
+}
+
+namespace {
+// Both forms consume the same formatted bytes, once per selected channel.
+// Arguments may still point into the previous diagnostic's text.
+PLI_INT32 printChannels(PLI_UINT32 mcd, const PLI_BYTE8* format, va_list args) {
+    if (!format) return EOF;
+    return checked<PLI_INT32>(
+        EOF,
+        [&](Host& h) {
+            h.errorPending = false;
+            va_list copy;
+            va_copy(copy, args);
+            const int size = std::vsnprintf(nullptr, 0, format, copy);
+            va_end(copy);
+            if (size < 0) return EOF;
+            std::vector<char> text(static_cast<std::size_t>(size) + 1);
+            va_copy(copy, args);
+            const int written = std::vsnprintf(text.data(), text.size(), format, copy);
+            va_end(copy);
+            if (written != size) return EOF;
+            const std::string_view bytes(text.data(), static_cast<std::size_t>(size));
+            const bool ok = mcd == 1 ? h.context.output().writeChecked(bytes)
+                                     : h.context.files().writeChannels(mcd, bytes);
+            return ok ? size : EOF;
+        },
+        false);
+}
+}  // namespace
+
 extern "C" PLI_INT32 vpi_printf(const PLI_BYTE8* format, ...) {
-    auto* h = host();
-    if (!h || !format) return 0;
-    // The arguments can still refer to the previous diagnostic's text.
-    h->errorPending = false;
     va_list args;
     va_start(args, format);
-    va_list copy;
-    va_copy(copy, args);
-    const int size = std::vsnprintf(nullptr, 0, format, copy);
-    va_end(copy);
-    int result = 0;
-    try {
-        if (size >= 0) {
-            std::vector<char> text(static_cast<std::size_t>(size) + 1);
-            std::vsnprintf(text.data(), text.size(), format, args);
-            h->context.output().write(
-                std::string_view(text.data(), static_cast<std::size_t>(size)));
-            result = size;
-        }
-    } catch (...) {
-        h->context.scheduler().resourceLimit();
-    }
+    const auto result = printChannels(1, format, args);
     va_end(args);
     return result;
+}
+extern "C" PLI_INT32 vpi_mcd_printf(PLI_UINT32 mcd, PLI_BYTE8* format, ...) {
+    va_list args;
+    va_start(args, format);
+    const auto result = printChannels(mcd, format, args);
+    va_end(args);
+    return result;
+}
+extern "C" PLI_INT32 vpi_vprintf(PLI_BYTE8* format, va_list args) {
+    return printChannels(1, format, args);
+}
+extern "C" PLI_INT32 vpi_mcd_vprintf(PLI_UINT32 mcd, PLI_BYTE8* format, va_list args) {
+    return printChannels(mcd, format, args);
 }
 extern "C" PLI_INT32 vpi_control(PLI_INT32 operation, ...) {
     auto* h = host();

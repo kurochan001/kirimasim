@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "kirimasim/kernel/scan.h"
@@ -59,8 +60,9 @@ Files::~Files() {
         if (r.f != nullptr && r.owned) std::fclose(r.f);
 }
 
-std::uint32_t Files::place(std::uint32_t row, std::FILE* f) {
+std::uint32_t Files::place(std::uint32_t row, std::FILE* f, std::string name) {
     rows_[row] = File{};
+    rows_[row].name = std::move(name);
     rows_[row].f = f;
     rows_[row].serial = ++serial_;
     return row;
@@ -71,9 +73,10 @@ std::uint32_t Files::openMcd(const std::string& name) {
     while (row <= kLastMcdBit && open(row))
         ++row;
     if (row > kLastMcdBit) return 0;
+    std::string original = name;
     std::FILE* f = std::fopen(path(name, true).c_str(), "w");
     if (f == nullptr) return 0;
-    return 1U << place(row, f);
+    return 1U << place(row, f, std::move(original));
 }
 
 std::uint32_t Files::openFd(const std::string& name, std::string_view type, bool& badType) {
@@ -83,16 +86,33 @@ std::uint32_t Files::openFd(const std::string& name, std::string_view type, bool
     while (open(row))
         ++row;
     if (rows_.size() <= row) rows_.resize(std::size_t{row} + 1);
+    std::string original = name;
     std::FILE* f = std::fopen(
         path(name, type.front() != 'r' || type.find('+') != std::string_view::npos).c_str(),
         std::string(type).c_str());
     if (f == nullptr) return 0;
-    place(row, f);
+    place(row, f, std::move(original));
     // r and the types for update read (SYSTEM_TASKS.md 6.3).
     rows_[row].reads = type.front() == 'r' || type.find('+') != std::string_view::npos;
     rows_[row].writes = type.front() != 'r' || type.find('+') != std::string_view::npos;
     rows_[row].appends = type.front() == 'a';
     return kFdBit | (row - kFdRow);
+}
+
+std::uint32_t Files::openChannel(const std::string& name) {
+    if (name.empty()) return 0;
+    for (std::uint32_t row = 1; row < rows_.size(); ++row) {
+        if (!open(row) || rows_[row].name != name) continue;
+        if (row <= kLastMcdBit) return 1U << row;
+        if (row >= kFdRow + 3) return kFdBit | (row - kFdRow);
+    }
+    return openMcd(name);
+}
+
+std::string_view Files::channelName(std::uint32_t descriptor) const {
+    const auto selected = targets({descriptor, 0});
+    if (selected.notOpen || selected.out || selected.err || selected.files.size() != 1) return {};
+    return rows_[selected.files.front().first].name;
 }
 
 FileTargets Files::targets(W4 desc) const {
@@ -128,16 +148,33 @@ FileTargets Files::targets(W4 desc) const {
     return t;
 }
 
-void Files::write(const FileTargets& t, std::string_view text) {
-    if (text.empty()) return;
-    if (t.out) output_.write(text);
+void Files::write(const FileTargets& t, std::string_view text) { writeChecked(t, text); }
+
+bool Files::writeChannels(std::uint32_t descriptor, std::string_view text) {
+    if ((descriptor & kFdBit) != 0) return false;
+    return writeChecked(targets({descriptor, 0}), text);
+}
+
+bool Files::writeChecked(const FileTargets& t, std::string_view text) {
+    bool ok = !t.notOpen;
+    if (text.empty()) return ok;
+    if (t.out && !output_.writeChecked(text)) ok = false;
     if (t.err) output_.writeError(text);
     for (const auto& [row, serial] : t.files) {
-        if (!open(row) || rows_[row].serial != serial) continue;
+        if (!open(row) || rows_[row].serial != serial) {
+            ok = false;
+            continue;
+        }
         File& r = rows_[row];
-        if (!startWrite(r)) continue;
-        r.err = std::fwrite(text.data(), 1, text.size(), r.f) == text.size() ? 0 : errno;
+        if (!startWrite(r)) {
+            ok = false;
+            continue;
+        }
+        const bool complete = std::fwrite(text.data(), 1, text.size(), r.f) == text.size();
+        r.err = complete ? 0 : errno;
+        if (!complete) ok = false;
     }
+    return ok;
 }
 
 bool Files::live(const FileTargets& t) const {
@@ -149,11 +186,40 @@ bool Files::live(const FileTargets& t) const {
 
 bool Files::close(W4 desc) {
     const FileTargets t = targets(desc);
-    for (const auto& [row, serial] : t.files) {
-        std::fclose(rows_[row].f);
-        rows_[row] = File{};
-    }
+    for (const auto& [row, serial] : t.files)
+        closeRow(row);
     return !t.notOpen;
+}
+
+bool Files::closeRow(std::uint32_t row) {
+    const bool ok = std::fclose(rows_[row].f) == 0;
+    rows_[row] = File{};
+    return ok;
+}
+
+std::uint32_t Files::closeChannels(std::uint32_t descriptor) {
+    // Only the bits of successfully closed channels disappear (38.24).
+    // File descriptors designate one file even when several bits are set.
+    const auto selected = targets({descriptor, 0});
+    for (const auto& [row, serial] : selected.files) {
+        if (!closeRow(row)) continue;
+        if ((descriptor & kFdBit) != 0) return 0;
+        descriptor &= ~(1U << row);
+    }
+    return descriptor;
+}
+
+bool Files::flushChannels(std::uint32_t descriptor) {
+    const auto selected = targets({descriptor, 0});
+    bool ok = !selected.notOpen && (selected.out || !selected.files.empty());
+    if (selected.out && !output_.flushChecked()) ok = false;
+    for (const auto& [row, serial] : selected.files) {
+        auto& file = rows_[row];
+        if (!file.writes || file.reading) continue;
+        flushFile(file);
+        if (file.err != 0) ok = false;
+    }
+    return ok;
 }
 
 void Files::flushFile(File& file) { file.err = std::fflush(file.f) == 0 ? 0 : errno; }
