@@ -254,9 +254,10 @@ PLI_INT32 editUdp(PLI_BYTE8* user) {
             EXPECT_EQ(vpi_put_value(other, &value, &delay, mode), nullptr);
             s_vpi_error_info error{};
             EXPECT_EQ(vpi_chk_error(&error), vpiError);
-            if (error.message)
+            if (error.message) {
                 EXPECT_NE(std::string_view(error.message).find("vpiNoDelay"),
                           std::string_view::npos);
+            }
             vpi_get_value(other, &value);
             EXPECT_EQ(value.value.scalar, vpi1);
         }
