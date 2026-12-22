@@ -232,7 +232,7 @@ comparing their totals.
 <!-- counts:begin -->
 <!-- Written by tools/readme_counts.py from docs/counts.json; do not edit by hand. -->
 
-The recorded dev run has **26,279 / 26,279 tests passing**, 0 skipped and 0 failed. It contains 1,775 unit tests, 23,823 suite cases (456 generators), 454 tool tests, 33 SIR-dump tests, 28 Context tests and 166 CLI/event-count tests. People have completed 0 of the 145 human checks scheduled for P7 or later (TEST_SUITE.md, "Sampling by people").
+The recorded dev run has **26,280 / 26,280 tests passing**, 0 skipped and 0 failed. It contains 1,776 unit tests, 23,823 suite cases (456 generators), 454 tool tests, 33 SIR-dump tests, 28 Context tests and 166 CLI/event-count tests. People have completed 0 of the 145 human checks scheduled for P7 or later (TEST_SUITE.md, "Sampling by people").
 <!-- counts:end -->
 
 See the [December 21 checks on `main`](docs/VALIDATION.md#main-2026-12-21) and [open issues](docs/notes/composition-proposal.md#follow-up-work). External suites have separate totals.
