@@ -9,6 +9,9 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+typedef uint8_t PLI_UBYTE8;
+typedef int16_t PLI_INT16;
+typedef uint16_t PLI_UINT16;
 typedef int32_t PLI_INT32;
 typedef uint32_t PLI_UINT32;
 typedef int64_t PLI_INT64;
@@ -58,6 +61,23 @@ typedef struct t_vpi_value {
         PLI_BYTE8* misc;
     } value;
 } s_vpi_value, *p_vpi_value;
+/* Array data descriptor and transfer flags (38.16, 38.35, K.2). */
+typedef struct t_vpi_arrayvalue {
+    PLI_UINT32 format, flags;
+    union {
+        p_vpi_vecval vectors;
+        p_vpi_time times;
+        PLI_BYTE8* rawvals;
+        PLI_INT16* shortints;
+        PLI_INT32* integers;
+        PLI_INT64* longints;
+        float* shortreals;
+        PLI_REAL64* reals;
+    } value;
+} s_vpi_arrayvalue, *p_vpi_arrayvalue;
+#define vpiUserAllocFlag 0x2000
+#define vpiOneValue 0x4000
+#define vpiPropagateOff 0x8000
 typedef struct t_vpi_systf_data {
     PLI_INT32 type, sysfunctype;
     PLI_BYTE8* tfname;

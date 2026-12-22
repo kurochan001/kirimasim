@@ -169,6 +169,29 @@ _Static_assert(vpiNegedge == 0x32, "vpiNegedge");
 _Static_assert(vpiAnyEdge == 0x3F, "vpiAnyEdge");
 #if UINTPTR_MAX == UINT64_MAX
 _Static_assert(sizeof(PLI_INT32) == 4, "sizeof_PLI_INT32");
+/* 38.16, 38.35 and K.2. Check the types as well as the layout:
+   signed and unsigned pointers can have the same size. */
+_Static_assert(_Generic((PLI_UBYTE8)0, unsigned char: 1, default: 0), "unsigned byte");
+_Static_assert(_Generic((PLI_INT16)0, short: 1, default: 0), "signed short");
+_Static_assert(_Generic((PLI_UINT16)0, unsigned short: 1, default: 0), "unsigned short");
+_Static_assert(sizeof(s_vpi_arrayvalue) == 16 && offsetof(s_vpi_arrayvalue, format) == 0 &&
+                   offsetof(s_vpi_arrayvalue, flags) == 4 && offsetof(s_vpi_arrayvalue, value) == 8,
+               "array descriptor");
+_Static_assert(vpiUserAllocFlag == 8192 && vpiOneValue == 16384 && vpiPropagateOff == 32768,
+               "array transfer flags");
+#define CHECK_ARRAY_FIELD(member, type)                                                            \
+    _Static_assert(_Generic(((p_vpi_arrayvalue)0)->member, type: 1, default: 0), #member)
+CHECK_ARRAY_FIELD(format, PLI_UINT32);
+CHECK_ARRAY_FIELD(flags, PLI_UINT32);
+CHECK_ARRAY_FIELD(value.shortints, PLI_INT16*);
+CHECK_ARRAY_FIELD(value.integers, PLI_INT32*);
+CHECK_ARRAY_FIELD(value.longints, PLI_INT64*);
+CHECK_ARRAY_FIELD(value.rawvals, PLI_BYTE8*);
+CHECK_ARRAY_FIELD(value.vectors, p_vpi_vecval);
+CHECK_ARRAY_FIELD(value.times, p_vpi_time);
+CHECK_ARRAY_FIELD(value.reals, double*);
+CHECK_ARRAY_FIELD(value.shortreals, float*);
+#undef CHECK_ARRAY_FIELD
 _Static_assert(sizeof(PLI_INT64) == 8, "sizeof_PLI_INT64");
 _Static_assert(sizeof(s_vpi_vecval) == 8, "sizeof_s_vpi_vecval");
 _Static_assert(sizeof(s_vpi_time) == 24, "sizeof_s_vpi_time");
