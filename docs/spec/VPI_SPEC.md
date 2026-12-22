@@ -241,3 +241,11 @@ remains visible. A connected output and a net output retain their rules.
 **`vpi_user.h`** gains `s_vpi_delay`, `p_vpi_delay`, the two routines and the numbers of Annex K that M7 implements, written anew and checked at compile time against the standard, as in slice 3.
 
 **Outside M7:** primitive objects and their delays, intermodule paths (they come with SDF in M6), expressions, `min:typ:max` values and `append_flag`.
+
+### Sequential UDP instances
+
+With reflection enabled, a named sequential UDP instance with a single scalar output driver is available by hierarchical name as `vpiUdp`. Its identity is separate from that of the output net and from other instances of the same definition. The instance refers to its own state and driver as established during elaboration. It does not expose the internal storage as a writable variable.
+
+Under the usual simulation write permissions, `vpi_put_value` with `vpiNoDelay` updates the state and its output contribution immediately, including on an instance with a delay. The write leaves the previous input samples in place. The next input transition uses the new state and the normal instance delay. Net resolution and notification use the existing driver path. Other delay modes report a VPI error without changing the state, the output or pending events. IEEE 1800-2023 38.34 and 29, VALUE_SEMANTICS.md 5.9.
+
+This scope excludes combinational UDPs, primitive terminals, table rows and the delay accessors for primitive objects.
