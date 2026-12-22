@@ -1360,6 +1360,10 @@ table, ordered by the unsigned value of the bits. Each member of
 Both are zero-based uint32 indices into `states`. Sort the pairs first
 by `from`, then by `to`.
 
+### Fixed unpacked arrays in sampled inputs
+
+A `sampledInput` may bind a whole fixed unpacked array of integral elements. All four range fields following the source slot are zero in this case. The private current and history slots have the same element type and declared dimensions as the source. Copy every element before any new sample is published. A guard selects from these slots with `load.elem`. The optional format 1 list `elementInitials` after `clock` holds one constant ID per element in declaration order, with the same type as `initial` and the first ID equal to `initial`. When omitted, repeat `initial` for all elements. Scalar bindings omit the list and keep their existing representation.
+
 ### History clock conditions in format 1 (P16 M1)
 
 After `earlier`, `sampleClock` has the optional list `guards`. Omit an empty
