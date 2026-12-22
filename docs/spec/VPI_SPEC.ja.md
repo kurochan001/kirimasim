@@ -80,6 +80,8 @@ P1 VPI 提案の第 2、3 節の該当箇所に優先します。登録により
 
 ### ハンドルの解放とスコープの走査
 
+システム呼び出しの引数が反映済みのモジュールまたは generate スコープを指す場合、`vpiArgument` でそのスコープのハンドルを取得できます。データ値は持ちません。プリミティブの引数は引き続き未対応です。
+
 **オブジェクトの同一性（37.2.2、38.3）。** `vpi_compare_objects` は、
 現在の Context で有効な 2 個の参照が、実在する同じオブジェクトを指すときに 1 を返す。
 変数とネットは、記憶領域、unpacked の要素と残りの次元数、選択したビットで識別する。
@@ -123,7 +125,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **読み出し専用の部分での書き込み。** タイムスロットの読み出し専用の部分（`cbReadOnlySynch` のコールバックや、そこで呼ばれたシステムタスク・関数）で、`vpiForceFlag` と `vpiReleaseFlag` を含むどのフラグで呼んだ `vpi_put_value` も失敗します。NULL を返し、何も書かず何も予定せず、`vpi_chk_error` が理由とともに `vpiError` を返します。実行は続き、終了コードは変わりません。これは、そのような書き込みがこれまで起こしていた実行時エラーに代わるものです。そこで呼ばれたシステム関数の返す値の設定（その呼び出しのハンドルへの `vpi_put_value`）は設計への書き込みではなく、これまでどおり働きます（2026-12-05 明確化）。
 
-**シミュレーションの制御。** `vpi_control(vpiStop, level)` は `$stop(level)` と、`vpi_control(vpiFinish, level)` は `$finish(level)` と同じことを実行の終わりの同じ診断（終了理由と、レベル 2 では統計）とともに行い、`--stop` が両方の停止を決めます（CLI.md 2）。`$stop` と `$finish` がレベル 1 と 2 で出す、呼び出しのソース行を示す行に当たるものはありません。VPI の呼び出しにはソース行がないためです（2026-12-05 明確化）。どちらも 1 を返します。コンパイル中や他の操作では 0 を返し、理由を設定します。IEEE 1800-2023 38.4、20.2。
+**シミュレーションの制御。** `vpi_control(vpiStop, level)` は `$stop(level)` と、`vpi_control(vpiFinish, level)` は `$finish(level)` と同じことを実行の終わりの同じ診断（終了理由と、レベル 2 では統計）とともに行い、`--stop` が両方の停止を決めます（CLI.md 2）。`$stop` と `$finish` がレベル 1 と 2 で出す、呼び出しのソース行を示す行に当たるものはありません。VPI の呼び出しにはソース行がないためです（2026-12-05 明確化）。シミュレーション中、`vpiSetInteractiveScope` は現在の Context の対話スコープとして、反映済みのモジュールまたは generate スコープを選択します。成功時には 1 を返します。コンパイル中、スコープが無効な場合、未対応の操作では 0 を返し、理由を設定します。IEEE 1800-2023 38.4、20.2。
 
 ### 値、遅延モード、予定されたイベント（P5.6 スライス 2）
 
@@ -160,7 +162,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **スライス 3 の範囲。** 提案は、cocotb と UVM が届くオブジェクトをまず確かめるよう求めています。cocotb 2.1.0 の VPI 層（BSD ライセンスの GPI のソース、2026-12-05 に読んだもの）は、スコープの関係を反復してオブジェクトを見つけ、範囲を `vpiRange`、または `vpiLeftRange` と `vpiRightRange` で読み、ベクトルと配列を `vpi_handle_by_index` で添字付けし、ハンドルを 37 章と Annex M の型で分けます。ポート、部分選択、typespec は使いません。UVM は kirimasim の `uvm_hdl` ルーチン（`--uvm-dpi`）を通して設計に届き、それらは名前、サイズ、値、force、release を使います。そのためスライス 3 は、オブジェクトに型を与え、cocotb が使う範囲と反復の関係を加え、`sv_vpi_user.h` を同梱します。ポート、部分選択、`vpi_handle_by_multi_index`、文字列の変数、構造体と共用体のメンバー、typespec、インターフェースとパッケージのスコープは P5 の範囲外で、終了記録に載せます。
 
-**変数の型。** 変数は、宣言したデータ型が与える型を持ちます（37.17、Annex M）。`logic` と `reg` は `vpiLogicVar`（`vpiReg` と同じ番号）、`bit` は `vpiBitVar`、`byte` は `vpiByteVar`、`shortint` は `vpiShortIntVar`、`int` は `vpiIntVar`、`longint` は `vpiLongIntVar`、`integer` は `vpiIntegerVar`、`time` は `vpiTimeVar`、`real` と `realtime` は `vpiRealVar`、`shortreal` は `vpiShortRealVar`、列挙は `vpiEnumVar` です。packed 構造体、packed 共用体、2 次元以上の packed 配列は、メンバーと次元が反映される（P5 の範囲外）まで、格納されているベクトルの型、`vpiLogicVar`（2 状態なら `vpiBitVar`）のままです。タスクと関数の引数も同じ規則に従います。`shortreal` の変数はまだ反映されず、`shortreal` の引数は、このスライスの前と同じく設計のコンパイル時に拒否されます。それらの反映は P5 の範囲外で、終了記録に挙げます。ネットはデータ型にかかわらず `vpiNet` です。`vpiScalar`、`vpiVector`、`vpiSize`、`vpiSigned` の意味は変わりません。
+**変数の型。** 変数は、宣言したデータ型が与える型を持ちます（37.17、Annex M）。`logic` と `reg` は `vpiLogicVar`（`vpiReg` と同じ番号）、`bit` は `vpiBitVar`、`byte` は `vpiByteVar`、`shortint` は `vpiShortIntVar`、`int` は `vpiIntVar`、`longint` は `vpiLongIntVar`、`integer` は `vpiIntegerVar`、`time` は `vpiTimeVar`、`real` と `realtime` は `vpiRealVar`、`shortreal` は `vpiShortRealVar`、列挙は `vpiEnumVar` です。packed 構造体、packed 共用体、2 次元以上の packed 配列は、メンバーと次元が反映される（P5 の範囲外）まで、格納されているベクトルの型、`vpiLogicVar`（2 状態なら `vpiBitVar`）のままです。タスクと関数の引数も同じ規則に従います。`shortreal` の変数はまだ反映されず、`shortreal` の引数は、このスライスの前と同じく設計のコンパイル時に拒否されます。それらの反映は P5 の範囲外で、終了記録に挙げます。SystemVerilog では `int` 型のネットを `vpiIntNet` として返します。それ以外の対応済みネットと Verilog の互換モードでは `vpiNet` を返します。`vpiNet` の列挙には両方を含めます。`vpiScalar`、`vpiVector`、`vpiSize`、`vpiSigned` の意味は変わりません。
 
 **配列とその要素。** 変数の unpacked 配列は型 `vpiArrayVar`（`vpiRegArray` と同じ番号）を、ネットの unpacked 配列は `vpiNetArray` を持ちます（36.12.1、C.4.3）。`vpiMemory` は関係としてだけ残ります。`vpi_handle_by_index` や反復から得た要素は、要素型の変数の型（上記）か `vpiNet` を持ちます。`vpiMemoryWord` は関係としてだけ残ります。
 
@@ -186,7 +188,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 | unpacked 次元が一つの配列 | `vpiMemoryWord`。変数の配列では `vpiReg`、ネットの配列では `vpiNet` も | 左の境界から順の要素 |
 | システムタスク・関数の呼び出し | `vpiArgument` | その引数 |
 
-**`sv_vpi_user.h`。** kirimasim は `vpi_user.h` の隣に `sv_vpi_user.h` を同梱します。これは `vpi_user.h` を取り込み、上記の型（`vpiLongIntVar`、`vpiShortIntVar`、`vpiIntVar`、`vpiShortRealVar`、`vpiByteVar`、`vpiEnumVar`、`vpiBitVar`、`vpiLogicVar`、`vpiArrayVar`、`vpiVarBit`）の Annex M の番号を、新たに書き起こして定義し、コンパイル時に規格の番号と照合します。`vpi_user.h` には、Annex K の番号で `vpiTimeVar`、`vpiNetArray`、`vpiRange`、`vpiRegArray`、`vpiBit`、`vpiInternalScope` を加えます。kirimasim が実装しない Annex M の名前は、`vpi_user.h` と同じく定義しません。
+**`sv_vpi_user.h`。** kirimasim は `vpi_user.h` の隣に `sv_vpi_user.h` を同梱します。これは `vpi_user.h` を取り込み、上記の型（`vpiLongIntVar`、`vpiShortIntVar`、`vpiIntVar`、`vpiShortRealVar`、`vpiByteVar`、`vpiEnumVar`、`vpiBitVar`、`vpiLogicVar`、`vpiArrayVar`、`vpiVarBit`）の Annex M の番号を、新たに書き起こして定義し、コンパイル時に規格の番号と照合します。`vpi_user.h` には、Annex K の番号で `vpiTimeVar`、`vpiNetArray`、`vpiRange`、`vpiRegArray`、`vpiBit`、`vpiInternalScope` を加えます。Annex K と M の数値定数は、対応する操作を実装する前でもヘッダーで定義できます。定数の有無だけで操作の対応を判断できません。未対応の操作は VPI エラーを返し、対応する検索で対象が存在しない場合は空の結果を返します。関数は呼び出せる実装とともに宣言します。
 
 **SIR。** 名前を持つ foreign object 行と foreign argument 行に、変数の宣言した型を表す省略可能なフィールドを加えます（SIR_SPEC）。それを持たない行は、従来の形式 1 の行と同じく、従来の意味（`integer` の行は `vpiIntegerVar`、それ以外は `vpiLogicVar`）を保ちます。
 
@@ -194,7 +196,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 *2026-12-06、推奨どおりの選択に対するメンテナーの常設の承認のもとで承認（[M7 の提案](../notes/p6-vpi-delays-proposal.ja.md)の 2〜4 節。規則の全体はそこにあります）。この節と提案が異なるときは、この節に従います。オブジェクトは M7 の段階 1 で、`vpi_get_delays` は段階 2 で実装しました（2026-12-06、[記録](../notes/p6-vpi-delays-execution.ja.md)）。`vpi_put_delays` は、モジュールパスへのものを段階 3 で、タイミングチェックへのものを段階 4 で実装し（同じ日、同じ記録）、M7 を終えました。*
 
-**オブジェクト。** 反映が有効なとき（VPI ライブラリを読み込んだとき、または DPI の context import があるとき）、各モジュールインスタンスは `vpi_iterate(vpiModPath, instance)` でパスの宣言を、`vpi_iterate(vpiTchk, instance)` でタイミングチェックを、ソースの順に与えます（37.39、37.40）。1 つの `vpiModPath` のオブジェクトは、書いたとおりの 1 つの宣言を表し、その端子をすべて持ちます。`vpiModPathIn`、`vpiModPathOut`、`vpiModDataPathIn` は、型 `vpiPathTerm` の端子を反復します。`vpiTchk` は、`vpiTchkRefTerm` と `vpiTchkDataTerm` で型 `vpiTchkTerm` の端子を、`vpiTchkNotifier` で通知の変数を与えます。端子は `vpiExpr` で、それが指すネット、またはその 1 ビットを与えます。プロパティは提案の 2 節のとおりです。パスの型、極性、データの極性、`vpiModPathHasIfNone`（`ifnone` で宣言したパスで 1）、パスの端子の方向とエッジ、チェックの型とその端子のエッジです。エッジ感応パスのデータソースは、それが指すポートの方向を与え、ポートでないネットを指すときや式のときは `vpiNoDirection` を与えます（段階 1 で常設の承認により決めました）。式を与える関係（`vpiCondition`、`vpiDelay`、チェックの `vpiExpr` の反復）、部分選択の端子、インタフェースの中の specify ブロックは、理由を付けて失敗します。`vpiName` と `vpiFullName` も同じです。`--timing-checks=off` ではチェックを下ろさないので、チェックのオブジェクトはありません。`--negative-timing-checks=on` では、チェックの端子は遅延信号ではなく、書いたとおりのネットを指します。
+**オブジェクト。** 反映が有効なとき（VPI ライブラリを読み込んだとき、または DPI の context import があるとき）、各モジュールインスタンスは `vpi_iterate(vpiModPath, instance)` でパスの宣言を、`vpi_iterate(vpiTchk, instance)` でタイミングチェックを、ソースの順に与えます（37.39、37.40）。1 つの `vpiModPath` のオブジェクトは、書いたとおりの 1 つの宣言を表し、その端子をすべて持ちます。`vpiModPathIn`、`vpiModPathOut`、`vpiModDataPathIn` は、型 `vpiPathTerm` の端子を反復します。`vpiTchk` は、`vpiTchkRefTerm` と `vpiTchkDataTerm` で型 `vpiTchkTerm` の端子を、`vpiTchkNotifier` で通知の変数を与えます。端子は `vpiExpr` で、それが指すネット、またはその 1 ビットを与えます。プロパティは提案の 2 節のとおりです。パスの型、極性、データの極性、`vpiModPathHasIfNone`（`ifnone` で宣言したパスで 1）、パスの端子の方向とエッジ、チェックの型とその端子のエッジです。エッジ感応パスのデータソースは、それが指すポートの方向を与え、ポートでないネットを指すときや式のときは `vpiNoDirection` を与えます（段階 1 で常設の承認により決めました）。モジュールパスの条件が単一の信号なら、`vpiCondition` は対応する信号のハンドルを返します。無条件のパスと `ifnone` には条件がありません。それ以外の条件式、`vpiDelay`、チェックの `vpiExpr` の反復、部分選択の端子、インタフェースの中の specify ブロックは、理由を付けて失敗します。`vpiName` と `vpiFullName` も同じです。`--timing-checks=off` ではチェックを下ろさないので、チェックのオブジェクトはありません。`--negative-timing-checks=on` では、チェックの端子は遅延信号ではなく、書いたとおりのネットを指します。
 
 **最上位の変数出力（O12、38.10、38.32）。** 変数出力で終わるパスの遅延は、値がインスタンスから出るときに適用します。受け側の接続がない最上位ポートにはその転送がありません。そのため実行時の行がないパスでは、遅延の読み書きはともに失敗し、転送先がない旨を伝えます。モジュール内で変数が駆動されていても起こります。宣言したパスは引き続き見えます。接続のある出力とネット出力の規則は変わりません。
 
