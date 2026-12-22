@@ -145,6 +145,7 @@ slang が固定版 `ee345d42` からエラーにする `edge-path-no-data-source
 | `--logfile=<file>` | シミュレーションの標準出力を新規ファイルにも書き込む。VPI のチャネル 1 の出力を含む。`--logfile <file>` の形も使える。フラッシュは両方に作用する。標準エラーの診断は含まない。単一実行でほかの出力と異なるパスを 1 つ指定する。既存のファイルは上書きせず、終了コード 2 で失敗する。 | P5 |
 | `--seed=<n>` | `$urandom`、`$urandom_range`、`randcase` の既定のシード：2^64 未満の整数で、既定は 0（SYSTEM_TASKS.md の 13 節。2026-10-21 に追加、承認済み） | M7 |
 | `--wave=<file>.fst\|.vcd`、`--wave-scope=<パターン>` | 波形の出力と範囲（WAVEFORM.md の 5 節。native VCD/FST、ベース名は空でないこと） | M7 |
+| `--wave-digest=sha256` | `--result` を指定した単一のシミュレーションで確定後の波形を識別する（2.8 節）。既定は無効。実行終了時に出力先のファイルを作成または置換する（WAVEFORM.md の 5 節）。 | P10 |
 | `--wave-glitches` | タイムスロットの終わりの値だけでなく、その中のすべての変化を波形に記録する（2026-10-19 に承認） | M7。`--wave` と同じ |
 | `--mintypmax=min\|typ\|max` | `min:typ:max` の遅延のどれを使うか。既定は `typ`（SCHEDULER_SPEC.md の 12 節。2026-10-19 に承認） | M7 |
 | `--report-pulses` | 慣性の遅延が消したパルスを情報として知らせる（SCHEDULER_SPEC.md の 12 節。2026-10-19 に承認）。モジュールパスの出力では、注記が結果を名指す：取り除いた、取り消した、x に変えた、x として示したパルス（P6 の M2、2026-12-06 に承認、[提案](../notes/p6-pulse-control-proposal.ja.md)の 6 節）。既定は無効 | M7 |
@@ -348,11 +349,14 @@ slang が固定版 `ee345d42` からエラーにする `edge-path-no-data-source
 | `first_error` | 最初のエラー。`kind` は、重大度のタスクなら `error` か `fatal`、設計が起こす実行時の誤りのうち実行を終えないものも `error`、終えるものなら `runtime`、slang の診断なら `input`、未対応の構文なら `unsupported`、そのほか `command_line`、`native_build`、実行を終わらせた上限の `limit`、`internal`。`message`。位置があるときは `file`、`line`、`column`。実行中のエラーには `scope` と `time` | エラーがあったとき |
 | `files` | `--wave` と `$dumpfile` の波形ファイル（パスは与えられたとおり）と、カバレッジのファイル（できてから） | 常に（空のこともある） |
 | `files.coverage_sha256` | 書き込みに成功した各カバレッジファイルの SHA-256 を `files.coverage` と同じ順に並べた配列 | カバレッジを書いたとき。旧版の結果にはない |
+| `files.waveforms_sha256` | `files.waveforms` の各パスに対応する SHA-256 または `null` を同じ順に並べた配列 | `--wave-digest=sha256` 指定時だけ |
 | `timing` | プロセスの実時間と CPU 時間（秒） | 常に |
 
 **ソースの座標（[#279](https://github.com/kurochan001/kirimasim/issues/279)）。** フロントエンドの診断と実行時の報告のどちらでも、`first_error.line` と `first_error.column` は SIR_SPEC 1 に従い、1 始まりの行とバイト単位で 1 始まりの列を使う。取得できない座標は省く。列がなく行だけがあるときは、その行だけを指す。マクロとインクルードの位置の規則は変えない。0 始まりの UTF-16 の位置に直すには、行頭から指定されたバイトの直前までを UTF-16 のコード単位で数える。
 
 **カバレッジファイルの識別（[#280](https://github.com/kurochan001/kirimasim/issues/280)）。** `files.coverage` はパスの配列のままとする。`files.coverage_sha256` の *i* 番目は、*i* 番目のパスに実際に書いた、末尾の改行を含む全バイトの SHA-256 を小文字の 16 進数 64 桁で表したものとする。パスを開き直さず、書き手に渡したバイトを使う。書き込みに成功してからパスとダイジェストを記録する。成功した出力がなければダイジェストの配列を省く。カバレッジの形式と設計の識別子は変えない。
+
+**波形ファイルの識別（[#314](https://github.com/kurochan001/kirimasim/issues/314)）。** `--wave-digest=sha256` を指定しても `files.waveforms` の形式は変わらない。対応する配列は `--wave` の VCD・FST と `$dumpfile` の VCD について、ヘッダーや終了処理で書き換えた部分も含め、確定したバイト列を小文字の 16 進 64 桁で識別する。`$dumplimit` で打ち切ったファイルはパスを記録し、値を `null` とする。開けなかったファイルと出力先に反映できなかったファイルはどちらの配列にも含めない。旧版などで項目がない場合や `null` の場合は未照合となる。値が異なる場合、実行の要約は有効だが現在の波形はその実行の記録と異なる。
 
 `kirimasim.result/1` の読み手は、この配列がない結果も受け付ける。ダイジェストがなければ対応は未確認とする。パスにあるファイルのバイトが一致しないときも実行の概要は使えるが、そのファイルの集計値をこの実行のものとして扱ってはならない。
 

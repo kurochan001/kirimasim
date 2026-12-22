@@ -74,6 +74,8 @@ This document sets what kirimasim writes as waveforms: the 4-state VCD file of 2
 - `--wave-scope=<pattern>[,<pattern>...]` keeps the scopes whose hierarchical name, or an enclosing scope's, matches one of the patterns, where `*` matches any characters and `?` one (rule of this document). Without it, every scope. An empty pattern is an error of the command line. Without `--wave`, the patterns choose among what the design's `$dumpvars` dumps (added 2026-10-21, approved).
 - `--wave-glitches` (CLI.md 2.2): see 4. Without `--wave`, it applies to the design's own dump (added 2026-10-21, approved).
 
+With `--wave-digest=sha256` (CLI.md 2.8), use a regular file in a private directory beside the destination. `$dumpflush` flushes that working file. Live readers of the destination should leave the option off. Close the writer before hashing, including the FST finalization, then rename the working file over the destination. Never reopen the published name to compute the digest. Do not publish a file after a reported writer error. If hashing alone fails, publish the waveform with a null digest and a warning. A later run can reuse the path. Use distinct paths for waveforms and other outputs.
+
 ## 6. Effect on the test suite
 
 - The test tools compare a VCD file without its `$date` section, which changes with every run. The tests of the suite do it inside the design: after `$dumpflush`, it reads its dump back and prints it without the line of `$date` and the line `kirimasim <version>` of `$version`, which changes with every release (`tools/gen_dump_matrix.py`; added 2026-10-21, approved).
