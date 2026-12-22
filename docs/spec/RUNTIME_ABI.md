@@ -1260,6 +1260,11 @@ arithmetic. An application's `DPI_EXTERN` qualifies the public
 functions at inclusion time. The header removes it afterwards.
 On macOS and Linux the DLL import and export annotations are empty.
 
+By default, define `XXTERN` as `DPI_EXTERN DPI_DLLISPEC` and
+`EETERN` as `DPI_EXTERN DPI_DLLESPEC` within the Annex I.3
+prototype guard. Simulator function declarations use `XXTERN`.
+If either name was already defined without the guard, leave the
+name alone and use the import qualifiers directly.
 A caller supplying the prototype macros of Annex I with
 `DPI_PROTOTYPES` selects `XXTERN` for simulator declarations.
 `DPI_EXTERN` defaults to an empty qualifier in either case. Remove
