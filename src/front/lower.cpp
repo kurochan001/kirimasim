@@ -3688,6 +3688,18 @@ void Lowerer::lowerUdp(const ast::PrimitiveInstanceSymbol& g, const std::string&
         driveLevels(g.getDriveStrength()), g.getDelay(), delayTable);
     if (delayTable && design_.processes.size() > first.index())
         gateRows_.push_back({&g, first, *delayTable});
+    if (foreignEnabled_ && prim.isSequential && (!g.name.empty() || !g.arrayPath.empty()) &&
+        design_.processes.size() > first.index()) {
+        sir::ForeignObject row;
+        row.name = name;
+        row.scope = scopeNameOf(g);
+        row.leafName = name.starts_with(row.scope + ".") ? name.substr(row.scope.size() + 1)
+                                                         : std::string(g.name);
+        row.location = loc(sl);
+        row.scale = timeScaleOf(*g.getParentScope());
+        row.udp = sir::ForeignUdp{first, state, {}};
+        foreignUdps_.push_back(std::move(row));
+    }
 }
 
 std::array<Val, 3> Lowerer::delaysOf(const ast::TimingControl& t, slang::SourceLocation sl) {

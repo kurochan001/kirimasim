@@ -2087,6 +2087,8 @@ private:
         sir::SlotId table{0};
     };
     std::vector<GateRow> gateRows_;
+    // Resolve driver destinations after net splitting and port collapse.
+    std::vector<sir::ForeignObject> foreignUdps_;
     std::uint32_t foreignSites_ = 0;
     std::map<const ast::Type*, sir::PatternId> patternLayouts_;
     std::string diags_;

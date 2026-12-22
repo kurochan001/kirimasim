@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -26,6 +28,14 @@ struct VerifyError {
     std::string message;  ///< What is wrong.
     SourceLoc loc;        ///< Source location, when there is one.
 };
+
+/// The output instruction consuming the same UDP transition as the state
+/// store. Its position identifies the delay queue even with an initial drive.
+struct UdpDrive {
+    SlotRange target;
+    std::size_t block, instruction;
+};
+std::optional<UdpDrive> sequentialUdpDrive(const Design&, ProcessId, SlotId);
 
 /// Checks the design and returns every violation found (empty if none).
 std::vector<VerifyError> verify(const Design& design);

@@ -1081,6 +1081,7 @@ PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, Edition edition)
                     case vpiFunction: h.scratch = "vpiFunction"; break;
                     case vpiParameter: h.scratch = "vpiParameter"; break;
                     case vpiConstant: h.scratch = "vpiConstant"; break;
+                    case vpiUdp: h.scratch = "vpiUdp"; break;
                     case vpiNet: h.scratch = "vpiNet"; break;
                     case vpiIntNet: h.scratch = "vpiIntNet"; break;
                     case vpiNetArray: h.scratch = "vpiNetArray"; break;
@@ -1328,6 +1329,12 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
             return vpiHandle{};
         }
         auto target = h.info(handle);
+        if (target.kind == vpiUdp && (mode != vpiNoDelay || returnEvent)) {
+            // This is a PLI error (38.34), not a simulation $error.
+            h.fail("vpi_put_value on a sequential UDP requires vpiNoDelay");
+            h.context.output().message("kirimasim: error: " + h.message);
+            return vpiHandle{};
+        }
         if (target.kind == vpiNamedEvent) {
             if (!h.runtime || mode != vpiNoDelay || returnEvent) {
                 h.fail("VPI named events require an immediate runtime trigger");

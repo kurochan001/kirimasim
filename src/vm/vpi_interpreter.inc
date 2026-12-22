@@ -326,6 +326,26 @@ bool prepareVpi() {
             info.file = declaration.location.file < d_.sources.size()
                             ? d_.sources[declaration.location.file]
                             : std::string{};
+            if (const auto& udp = declaration.udp) {
+                const auto drive = sir::sequentialUdpDrive(d_, udp->process, udp->state);
+                if (!drive) return false;
+                const auto p = udp->process.index();
+                const auto& in = d_.processes[p].blocks[drive->block].instrs[drive->instruction];
+                const auto delayed = in.op == Op::DriveDelay
+                                         ? info_[p][drive->block][drive->instruction].driver
+                                         : UINT32_MAX;
+                const auto& out = udp->driver;
+                info.kind = vpiUdp;
+                info.type = {1, true, false, false};
+                info.scalar = true;
+                info.binding.isSlot = true;
+                info.binding.slot = {kernelSlot(udp->state), 0, 0, 1};
+                info.binding.rootWidth = 1;
+                info.udp = kernel::VpiUdpDriver{{kernelSlot(out.slot), out.firstElem, out.lsb, 1},
+                                                delayed};
+                vpi_.object(std::move(info));
+                continue;
+            }
             if (declaration.parameter != sir::kNone) {
                 const auto& constant = d_.constant(declaration.parameter);
                 info.kind = vpiParameter;

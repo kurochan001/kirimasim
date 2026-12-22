@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "kirimasim/sir/strength.h"
+#include "kirimasim/sir/verify.h"
 #include "lowerer.h"
 #include "slang/ast/Compilation.h"
 #include "slang/ast/expressions/CallExpression.h"
@@ -373,6 +374,13 @@ void Lowerer::buildForeignReflection() {
         }
     }
 
+    for (auto& row : foreignUdps_) {
+        auto& udp = *row.udp;
+        if (auto drive = sir::sequentialUdpDrive(design_, udp.process, udp.state)) {
+            udp.driver = drive->target;
+            design_.foreignObjects.push_back(std::move(row));
+        }
+    }
     std::vector<bool> labelled(design_.assertionSites.size());
     for (const auto& [label, id] : labelSites_)
         labelled[id] = true;

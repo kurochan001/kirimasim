@@ -83,6 +83,7 @@
 #include "kirimasim/sir/systasks.h"
 #include "kirimasim/sir/timescale.h"
 #include "kirimasim/sir/types.h"
+#include "kirimasim/sir/verify.h"
 #include <memory_resource>
 
 namespace kirimasim::vm {

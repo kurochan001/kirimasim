@@ -482,6 +482,10 @@ std::string toText(const Design& d) {
                  ? ""
                  : " parameter #c" + std::to_string(object.parameter.index())) +
             (object.localParameter ? " local" : "") + (object.netWritable ? " net-write\n" : "\n");
+        if (const auto& udp = object.udp)
+            out += "foreign.udp " + quoted(object.name) + " process @" +
+                   std::to_string(udp->process.index()) + " state %s" +
+                   std::to_string(udp->state.index()) + " driver " + slotRef(udp->driver) + "\n";
         if (!object.generateArray.empty())
             out += "foreign.generate " + quoted(object.generateArray) + " index " +
                    std::to_string(object.generateIndex) + " " + quoted(object.name) + "\n";

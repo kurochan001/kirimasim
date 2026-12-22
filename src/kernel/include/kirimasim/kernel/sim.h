@@ -1043,6 +1043,8 @@ public:
         return id < drivers_.size();
     }
     std::uint32_t addDelayedDriver();
+    /// Replace a pending transition of this driver with an immediate UDP write.
+    void cancelDelayedDrive(std::uint32_t driver);
     /// drive.delay (SIR_SPEC.md 5.4): the bits `at` names, laid out as in
     /// write(), take `value` after the
     /// delay for the change from their value now (10.3.3, 28.16): to 1

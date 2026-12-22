@@ -1470,6 +1470,14 @@ struct ForeignAttribute {
     std::string name;
     ConstId value = kNone;
 };
+/// The private state and the actual output contribution of a sequential UDP.
+/// The driver may be a bit of a net or an input to its resolver.
+struct ForeignUdp {
+    ProcessId process = kNone;
+    SlotId state = kNone;
+    SlotRange driver;
+    bool operator==(const ForeignUdp&) const = default;
+};
 struct ForeignObject {
     std::string name;
     std::string scope;
@@ -1495,6 +1503,7 @@ struct ForeignObject {
     std::string generateArray;
     std::int32_t generateIndex = 0;
     bool virtualMethod = false;
+    std::optional<ForeignUdp> udp;
 };
 /// Declaration metadata for a whole integral actual, independent of storage
 /// lifetime. Call arguments keep their existing numeric access capabilities.

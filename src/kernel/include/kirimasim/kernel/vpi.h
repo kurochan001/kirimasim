@@ -60,6 +60,10 @@ struct VpiArgument {
     bool (*evaluate)(void*, std::uint32_t, std::span<W4>) = nullptr;
     bool scope = false;  ///< Use the existing named scope handle as the argument.
 };
+struct VpiUdpDriver {
+    SlotBits output;
+    std::uint32_t delayed = UINT32_MAX;
+};
 struct VpiObjectInfo {
     std::string name, file, scopeName, parentName, leafName;
     std::uint32_t line = 0;
@@ -85,6 +89,7 @@ struct VpiObjectInfo {
     bool managed = false;  ///< Opaque handle slot, never readable or writable as bits.
     std::string generateArray;
     std::int32_t generateIndex = 0;
+    std::optional<VpiUdpDriver> udp;
 };
 /// P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays"): a
 /// terminal as written: the full name of the object it names and the bits.

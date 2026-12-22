@@ -284,6 +284,29 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
     // Both scalar and array writes reject the read-only region at entry.
     // Delayed writes run in the Active region.
     const auto& binding = target.binding;
+    if (target.kind == vpiUdp) {
+        // 38.34: replace only this instance's state and drive, leaving
+        // sampled inputs and the delay of subsequent transitions intact.
+        auto& scheduler = context.scheduler();
+        const auto& udp = target.udp;
+        const auto valid = [&](SlotBits at) {
+            if (at.slot.index() >= context.store().size() || at.width != 1) return false;
+            const auto& layout = context.store().layout(at.slot);
+            return layout.domain == Domain::Four && contains(layout, at, 1);
+        };
+        if (!udp || flag != vpiNoDelay || !binding.isSlot || !valid(binding.slot) ||
+            !valid(udp->output) || value.words.size() != 1 ||
+            (udp->delayed != UINT32_MAX && !scheduler.hasDelayedDriver(udp->delayed))) {
+            fail("invalid sequential UDP write");
+            return false;
+        }
+        const auto bit = value.words.front();
+        const std::uint64_t words[]{bit.a & 1U, bit.b & 1U};
+        if (udp->delayed != UINT32_MAX) scheduler.cancelDelayedDrive(udp->delayed);
+        scheduler.write(binding.slot, words);
+        scheduler.write(udp->output, words);
+        return true;
+    }
     if (binding.net) {
         // A bit of a writable net takes a deposit, not a force or a release
         // (VPI_SPEC.md, "Bits of a net").

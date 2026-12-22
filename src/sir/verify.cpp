@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "kirimasim/sir/verify.h"
+#include "kirimasim/sir/constant_index.h"
 #include "kirimasim/sir/constraints.h"
 
 #include <algorithm>
@@ -5272,6 +5273,104 @@ private:
 
 }  // namespace
 
+namespace {
+// Resolve only a single statically addressed bit. Keep the rewritten
+// driver slot, including its private array ordinal on a resolved net.
+std::optional<SlotRange> udpTarget(const Design& d, const Instr& in) {
+    const auto& ops = in.operands;
+    const auto& target = ops.front();
+    if (target.kind != Operand::Kind::Slot || target.id >= d.slots.size()) return {};
+    const auto& out = d.slot(target.asSlot());
+    if (!isIntegral(out.type) || !isFourState(out.type)) return {};
+    SlotRange range{target.asSlot(), target.firstElem, target.numElems, target.lsb, target.width};
+    if (in.op == Op::StoreElem || in.op == Op::StoreBits) {
+        const bool bits = in.op == Op::StoreBits;
+        if (ops.size() != 2 + out.dims.size() + unsigned(bits)) return {};
+        const auto selection = std::span(ops).subspan(1, ops.size() - 2);
+        for (const auto& index : selection)
+            if (index.kind != Operand::Kind::Const || index.id >= d.constants.size() ||
+                d.constants[index.id].type.width == 0)
+                return {};
+        if (!out.dims.empty()) {
+            const auto element = constantElement(d, out.dims, selection.first(out.dims.size()));
+            if (!element) return {};
+            range.firstElem = *element;
+            range.numElems = 1;
+        }
+        if (bits) {
+            const auto pos = constantIndex(d.constant(selection.back().asConst()));
+            if (!pos || *pos < 0 || *pos >= out.type.width ||
+                (target.width && (*pos < target.lsb || static_cast<std::uint64_t>(*pos) >=
+                                                           range.endBit(out.type.width))))
+                return {};
+            range.lsb = static_cast<std::uint32_t>(*pos);
+            range.width = 1;
+        }
+    } else if (ops.size() != (in.op == Op::Store ? 2U : 5U))
+        return {};
+    if (!validSlotRange(d, range) || (range.width ? range.width : out.type.width) != 1 ||
+        (!out.dims.empty() && range.numElems != 1))
+        return {};
+    return range;
+}
+}  // namespace
+
+std::optional<UdpDrive> sequentialUdpDrive(const Design& d, ProcessId id, SlotId state) {
+    if (id.index() >= d.processes.size() || state.index() >= d.slots.size()) return std::nullopt;
+    const auto& process = d.process(id);
+    const auto& storage = d.slot(state);
+    if (process.kind != ProcessKind::Cont || storage.instance != process.instance ||
+        storage.kind != SlotKind::Var || storage.type != u4(1) || !storage.dims.empty() ||
+        storage.driverOf != kNone || storage.viewOf != kNone || storage.subroutine != kNone)
+        return std::nullopt;
+
+    // A sequential primitive stores one transition both into its state and
+    // into its output. The initial drive (if any) consumes a load instead.
+    std::optional<UdpDrive> drive;
+    bool stored = false;
+    TempId transition = kNone, output = kNone;
+    for (std::size_t b = 0; b < process.blocks.size(); ++b) {
+        const auto& body = process.blocks[b].instrs;
+        for (std::size_t i = 0; i < body.size(); ++i) {
+            const auto& in = body[i];
+            const auto& ops = in.operands;
+            if (in.op == Op::UdpSeq) {
+                if (transition != kNone || in.result == kNone || ops.size() < 2 ||
+                    ops[1].kind != Operand::Kind::Temp)
+                    return std::nullopt;
+                const auto load = std::ranges::find(body, ops[1].asTemp(), &Instr::result);
+                if (load == body.end() || load->op != Op::Load || load->operands.size() != 1 ||
+                    load->operands[0].kind != Operand::Kind::Slot ||
+                    load->operands[0].asSlot() != state)
+                    return std::nullopt;
+                transition = output = in.result;
+                continue;
+            }
+            if (transition == kNone) continue;
+            // A signed scalar port changes signedness without changing the bit.
+            if ((in.op == Op::Zext || in.op == Op::Sext) && in.type.width == 1 && ops.size() == 1 &&
+                ops[0].kind == Operand::Kind::Temp && ops[0].asTemp() == transition) {
+                output = in.result;
+                continue;
+            }
+            if (ops.size() < 2 || (in.op != Op::Store && in.op != Op::DriveDelay &&
+                                   in.op != Op::StoreElem && in.op != Op::StoreBits))
+                continue;
+            const auto& value = in.op == Op::DriveDelay ? ops[1] : ops.back();
+            if (value.kind != Operand::Kind::Temp) continue;
+            if (ops.front().kind == Operand::Kind::Slot && ops.front().asSlot() == state) {
+                if (stored || in.op != Op::Store || value.asTemp() != transition) return {};
+                stored = true;
+            } else if (value.asTemp() == output) {
+                auto target = udpTarget(d, in);
+                if (drive || !target) return {};
+                drive = UdpDrive{*target, b, i};
+            }
+        }
+    }
+    return stored ? drive : std::nullopt;
+}
+
 std::vector<VerifyError> verify(const Design& design) {
     auto errors = Verifier(design).run();
     auto constraints = verifyConstraints(design);
@@ -5336,6 +5435,14 @@ std::vector<VerifyError> verify(const Design& design) {
                 errors.push_back({"foreign objects", "invalid generate array member"});
         } else if (object.generateIndex != 0)
             errors.push_back({"foreign objects", "generate index without an array"});
+        if (const auto& udp = object.udp) {
+            const auto drive = sequentialUdpDrive(design, udp->process, udp->state);
+            if (!drive || drive->target != udp->driver ||
+                design.process(udp->process).name != object.name || object.automatic ||
+                object.variable != ForeignVariableKind::None || object.netWritable ||
+                object.integer)
+                errors.push_back({"foreign objects", "invalid sequential UDP state or driver"});
+        }
         const bool automaticDeclaration = object.automatic && object.slot == kNone &&
                                           object.variable != ForeignVariableKind::None;
         if (automaticDeclaration &&
@@ -5397,7 +5504,8 @@ std::vector<VerifyError> verify(const Design& design) {
         if (static_cast<unsigned>(object.scopeKind) >
                 static_cast<unsigned>(ForeignScopeKind::ClassParameter) ||
             (int(object.slot != kNone) + int(object.scopeKind != ForeignScopeKind::None) +
-                 int(object.parameter != kNone) + int(automaticDeclaration) !=
+                 int(object.parameter != kNone) + int(automaticDeclaration) +
+                 int(object.udp.has_value()) !=
              1))
             errors.push_back({"foreign objects", "reflected scope kind does not match storage"});
         const Constant* parameter = nullptr;

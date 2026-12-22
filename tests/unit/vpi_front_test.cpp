@@ -214,6 +214,208 @@ endmodule
     EXPECT_EQ(vpi_scan(bits), nullptr);
 }
 
+// IEEE 1800-2023 29.6 and 38.34: the transition reads the edited state,
+// the driver still uses its ordinary delay, and a rejected edit is inert.
+struct UdpEdit {
+    std::string name;
+    bool pending = false;
+    unsigned calls = 0;
+};
+PLI_INT32 editUdp(PLI_BYTE8* user) {
+    auto& edit = *reinterpret_cast<UdpEdit*>(user);
+    ++edit.calls;
+    auto target = vpi_handle_by_name(edit.name.data(), nullptr);
+    char sibling[] = "top.sibling";
+    auto other = vpi_handle_by_name(sibling, nullptr);
+    if (!target || !other) {
+        ADD_FAILURE() << "missing primitive " << edit.name;
+        return 0;
+    }
+    EXPECT_EQ(vpi_get(vpiType, target), vpiUdp);
+    EXPECT_STREQ(vpi_get_str(vpiType, target), "vpiUdp");
+    EXPECT_STREQ(vpi_get_str(vpiFullName, target), edit.name.c_str());
+    EXPECT_EQ(vpi_compare_objects(target, other), 0);
+    EXPECT_EQ(vpi_compare_objects(target, vpi_handle_by_name(edit.name.data(), nullptr)), 1);
+    s_vpi_value value{};
+    value.format = vpiScalarVal;
+    const int next = edit.pending ? vpi0 : vpi1;
+    value.value.scalar = next;
+    vpi_put_value(target, &value, nullptr, vpiNoDelay);
+    EXPECT_EQ(vpi_chk_error(nullptr), 0);
+    vpi_get_value(target, &value);
+    EXPECT_EQ(vpi_chk_error(nullptr), 0);
+    EXPECT_EQ(value.value.scalar, next);
+    if (edit.pending) {
+        s_vpi_time delay{};
+        delay.type = vpiSimTime;
+        delay.low = 1;
+        for (int mode : {vpiInertialDelay, vpiTransportDelay, vpiPureTransportDelay}) {
+            value.value.scalar = vpi0;
+            EXPECT_EQ(vpi_put_value(other, &value, &delay, mode), nullptr);
+            s_vpi_error_info error{};
+            EXPECT_EQ(vpi_chk_error(&error), vpiError);
+            if (error.message)
+                EXPECT_NE(std::string_view(error.message).find("vpiNoDelay"),
+                          std::string_view::npos);
+            vpi_get_value(other, &value);
+            EXPECT_EQ(value.value.scalar, vpi1);
+        }
+    }
+    return 0;
+}
+
+TEST(VpiFront, SequentialUdpWritesReachOnlyTheirDriverAndPreserveInputHistory) {
+    for (const std::string place :
+         {"top", "generate", "child", "bit", "resolved", "signed", "array", "array_bit", "bank"}) {
+        for (bool delayed : {false, true}) {
+            for (bool pending : {false, true}) {
+                if (pending && !delayed) continue;
+                SCOPED_TRACE(place + (delayed ? " delayed" : " direct") +
+                             (pending ? " pending" : ""));
+                const std::string delay = delayed ? "#4 " : "";
+                std::string text = R"(
+primitive flip(q, step);
+    output q; reg q; input step;
+    initial q = 0;
+    table
+        0 : ? : -;
+        1 : 0 : 1;
+        1 : 1 : 0;
+    endtable
+endprimitive
+)";
+                const std::string gate = "flip " + delay + "sample(q, step);";
+                if (place == "child")
+                    text += "module child(input step, output q); " + gate + " endmodule\n";
+                text += "module top; bit step; wire q, ref_q;\n";
+                text += "flip " + delay + "sibling(ref_q, step);\n";
+                UdpEdit edit{"top.sample", pending};
+                if (place == "generate") {
+                    edit.name = "top.g[2].sample";
+                    text += "for (genvar j=2;j<3;++j) begin : g " + gate + " end\n";
+                } else if (place == "child") {
+                    edit.name = "top.u.sample";
+                    text += "child u(step, q);\n";
+                } else if (place == "signed") {
+                    text += "wire signed net_s; assign q = net_s; flip " + delay +
+                            "sample(net_s,step);\n";
+                } else if (place == "array" || place == "array_bit") {
+                    const std::string packed = place == "array_bit" ? "[4:3]" : "";
+                    const std::string target = place == "array_bit" ? "a[3][4]" : "a[3]";
+                    text += "wire " + packed + " a[5:2]; assign q = ";
+                    text += target;
+                    text += "; flip ";
+                    text += delay;
+                    text += "sample(" + target + ",step);\n";
+                } else if (place == "bank") {
+                    edit.name = "top.sample[3]";
+                    text += "wire [3:2] pair; assign q = pair[3]; flip " + delay +
+                            "sample[3:2](pair,step);\n";
+                } else if (place == "bit") {
+                    text += "wire [2:1] bus; assign q = bus[2]; flip " + delay +
+                            "sample(bus[2],step);\n";
+                } else {
+                    text += gate + "\n";
+                    if (place == "resolved") text += "assign q = 1'b0;\n";
+                }
+                text += "initial begin #10; ";
+                if (pending)
+                    text += "step = 1; #1 $edit_udp; ";
+                else
+                    text += "$edit_udp; #1 $display(\"%b%b\",q,ref_q); step = 1; ";
+                text += "#1 $display(\"%b%b\",q,ref_q); #5 $display(\"%b%b\",q,ref_q); "
+                        "end endmodule\n";
+                Capture out, err;
+                k::Context context({out.file, err.file});
+                k::Vpi::Entry enter(context);
+                char name[] = "$edit_udp";
+                s_vpi_systf_data task{};
+                task.type = vpiSysTask;
+                task.tfname = name;
+                task.calltf = &editUdp;
+                task.user_data = reinterpret_cast<PLI_BYTE8*>(&edit);
+                ASSERT_NE(vpi_register_systf(&task), nullptr);
+                Source source(text);
+                const std::vector<f::ForeignRoutine> routines{{name, s::voidType()}};
+                auto compiled = compile(source, routines);
+                ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+                auto checked = s::verifyDesign(compiled.design());
+                if (!checked.verified) FAIL() << "UDP metadata failed verification";
+                auto printed = s::print1(*checked.verified);
+                if (!printed) FAIL() << "cannot save UDP";
+                EXPECT_EQ(printed->find("udp=none"), std::string::npos);
+                auto parsed = s::parse1(*printed);
+                if (!parsed.verified) FAIL() << "cannot load UDP";
+                const auto result =
+                    kirimasim::test::runVerified(parsed.verified->design(), context);
+                ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
+                EXPECT_EQ(edit.calls, 1U);
+                const std::string edited = place == "resolved" ? "x0\n" : "10\n";
+                const auto want =
+                    pending ? "00\n01\n" : edited + (delayed ? edited : "01\n") + "01\n";
+                EXPECT_EQ(out.text(), want);
+                if (pending)
+                    EXPECT_NE(err.text().find("vpiNoDelay"), std::string::npos);
+                else
+                    EXPECT_EQ(err.text(), "");
+            }
+        }
+    }
+}
+
+TEST(VpiFront, SequentialUdpLinksCannotGrantAccessToAnotherInstance) {
+    Source source(R"(
+primitive keep(q, data);
+    output q; reg q; input data;
+    table
+        0 : ? : -;
+        1 : ? : 1;
+    endtable
+endprimitive
+primitive copy_bit(q, data);
+    output q; input data;
+    table
+        0 : 0;
+        1 : 1;
+    endtable
+endprimitive
+module top;
+    wire a, b, c, d;
+    keep one(a, 1'b1);
+    keep two(b, 1'b1);
+    keep (c, 1'b1);
+    copy_bit comb(d, 1'b1);
+endmodule
+)");
+    auto compiled = compile(source, {});
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    const auto& objects = compiled.design().foreignObjects;
+    ASSERT_EQ(std::ranges::count_if(objects, [](const auto& o) { return o.udp.has_value(); }), 2);
+    const auto one = std::ranges::find(objects, "top.one", &s::ForeignObject::name);
+    const auto two = std::ranges::find(objects, "top.two", &s::ForeignObject::name);
+    ASSERT_NE(one, objects.end());
+    ASSERT_NE(two, objects.end());
+    const auto& second = *two;
+    if (!second.udp) FAIL() << "missing sequential UDP";
+    const auto sibling = *second.udp;
+    for (unsigned fault = 0; fault < 7; ++fault) {
+        auto bad = compiled.design();
+        auto& row = bad.foreignObjects[static_cast<std::size_t>(one - objects.begin())];
+        if (!row.udp) FAIL() << "missing UDP metadata in copy";
+        auto& udp = *row.udp;
+        switch (fault) {
+            case 0: udp.state = sibling.state; break;
+            case 1: udp.driver = sibling.driver; break;
+            case 2: udp.process = sibling.process; break;
+            case 3: udp = sibling; break;
+            case 4: udp.driver.lsb = 1; break;
+            case 5: udp.process = s::kNone; break;
+            default: row.slot = udp.state; break;
+        }
+        EXPECT_FALSE(s::verify(bad).empty()) << fault;
+    }
+}
+
 TEST(VpiFront, ScopeArgumentsKeepIdentityAcrossInterchangeAndCalls) {
     Capture out;
     k::Context context({out.file, out.file});

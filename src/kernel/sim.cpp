@@ -4137,6 +4137,14 @@ std::uint32_t Scheduler::addDelayedDriver() {
     return static_cast<std::uint32_t>(drivers_.size() - 1);
 }
 
+void Scheduler::cancelDelayedDrive(std::uint32_t driver) {
+    auto& d = drivers_.at(driver);
+    if (d.pending) {
+        d.pending = false;
+        ++d.gen;
+    }
+}
+
 void Scheduler::driveDelayed(std::uint32_t driver, SlotBits at, const std::uint64_t* value,
                              std::uint64_t rise, std::uint64_t fall, std::uint64_t off,
                              std::span<const DelayedSideUpdate> sides) {
@@ -4166,10 +4174,7 @@ void Scheduler::driveDelayed(std::uint32_t driver, SlotBits at, const std::uint6
                              sameSides &&
                              std::equal(value, value + words, d.value.begin(), d.value.end());
     const bool removed = d.pending && !samePending;
-    if (removed) {
-        d.pending = false;
-        ++d.gen;
-    }
+    if (removed) cancelDelayedDrive(driver);
     // The value there now, laid out like `value`.
     std::vector<std::uint64_t> now(words, 0);
     const std::uint64_t* p = store_.element(s, elem);
