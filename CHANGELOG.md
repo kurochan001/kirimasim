@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Concurrent assertions can sample run-time selects and fixed arrays, call pure integral helper functions and apply unary operators to sampled values. A typed sequence or property argument can take a queue or dynamic array of integral elements when the bit-stream cast has the required size (#228, #308, #309, #337, #341).
+- DPI-C imports accept fixed-size unpacked formals. A dynamic array or queue can also supply a one-dimensional open or fixed-size formal (#242, #339).
+- For containers of unpacked structures, select a whole fixed array member by reference, print associative records with `%p` and `%0p`, and use a constant default for missing associative keys (#338). String member defaults now survive allocation, missing reads and empty pops (#230).
+- `vpi_user.h` declares the array value descriptor and its integer types, and shares the Annex K type guards. Bulk array transfers remain separate work (#283, #265).
+
+### Fixed
+
+- A dynamic enum cast matches a declared value with X or Z bits exactly (#335). Constant evaluation preserves one-bit storage across postfix updates (#336).
+- `$` selects the last element of a queue of records (#311). An indexed nonblocking assignment through a virtual interface captures the target instance and index when scheduled (#340).
+- A rejected VPI system task registration no longer hides diagnostics in the source design (#288). A missing associative read of a whole record warns once per source position.
+
 ## [0.7.1] - 2026-12-22
 
 This release adds expression and FSM coverage, extends array and clocking support, and fixes crashes and incorrect results in testbenches. Check the changes to `$cast` and `std::randomize` below before upgrading.
