@@ -131,7 +131,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **配列のルーチンの形式。** `vpiShortIntVal`、`vpiLongIntVal`、`vpiShortRealVal`、`vpiRawTwoStateVal`、`vpiRawFourStateVal` は `vpi_get_value_array` と `vpi_put_value_array`（38.16、38.35）の形式で、`vpi_get_value` のものではありません。提案は誤ってこれらを挙げていました。それらのルーチンは P5 の外で、五つの形式は `vpi_get_value` と `vpi_put_value` では未対応として失敗します。
 
-`vpi_user.h` は `PLI_UBYTE8`、`PLI_INT16`、`PLI_UINT16`、配列値の記述子 `s_vpi_arrayvalue` とそのポインター型 `p_vpi_arrayvalue`、配列用フラグ `vpiUserAllocFlag`、`vpiOneValue`、`vpiPropagateOff` を定義する（38.16、38.35、K.2）。ここで追加するのは型と定数に限る。
+`vpi_user.h` は `PLI_UBYTE8`、`PLI_INT16`、`PLI_UINT16`、配列値の記述子 `s_vpi_arrayvalue` とそのポインター型 `p_vpi_arrayvalue`、配列用フラグ `vpiUserAllocFlag`、`vpiOneValue`、`vpiPropagateOff` を定義する（38.16、38.35、K.2）。ここで追加するのは型と定数に限る。共通の整数型は `PLI_TYPES`、64 ビットの整数型は `SVPI_TYPES` で二重定義を防ぐ。`vpiHandle` の公開型は K.2 の `PLI_UINT32*` とし、用途は引き続き不透明なハンドルに限る。プラグインは参照先を読み書きしない。
 
 **遅延モード。** `vpiInertialDelay`、`vpiTransportDelay`、`vpiPureTransportDelay` での `vpi_put_value` は、その時刻が与える遅延（`vpiSimTime` のティック、またはオブジェクトのモジュールの単位での `vpiScaledRealTime`）の後に書き込みを予定します。NULL の時刻は失敗します。変数、そのビット選択とメモリのワード、ネット全体とそのビット選択（デポジットとして、下記）に適用されます。予定する前に、慣性の書き込みは同じオブジェクトで待っているすべての遅延書き込みを、輸送の書き込みはそのうち自分より後に予定されたものを取り除き、純粋な輸送の書き込みは何も取り除きません（38.34）。同じオブジェクトとは、同じ宣言、要素、ビットのことです。ビット選択への書き込みはその親への書き込みを取り除かず、その逆もありません。取り除かれた書き込みは起きません。同じ時刻に予定された書き込みは、行われた順に起きます。遅延付きで書かれた文字列は、呼び出しのときに変換され、その後は他の値と同じく遅延モードに従います（UNSPECIFIED_BEHAVIOR J7）。Icarus Verilog 13.0 は三つのモードのどれでも待っている書き込みを取り除かず、`vpiReturnEvent` に NULL を返します（2026-12-05 のプローブ）。そのため、これらの規則と予定されたイベントの規則は規格だけから来ています。
 
