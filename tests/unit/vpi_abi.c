@@ -5,6 +5,13 @@
 #include <stdint.h>
 #include <sv_vpi_user.h>
 #include <vpi_user.h>
+#include <vpi_user.h>
+#if !defined(va_start) || !defined(va_arg) || !defined(va_end)
+#error "vpi_user.h must supply the variadic macros"
+#endif
+#ifndef VPI_USER_H
+#error "vpi_user.h must provide its public include guard"
+#endif
 #ifndef SVPI_TYPES
 #error "vpi_user.h must guard the 64-bit PLI integer types"
 #endif

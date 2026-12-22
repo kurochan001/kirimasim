@@ -3,8 +3,10 @@
 
 // Independently written declarations for the supported VPI subset.
 // ABI facts are checked by separately compiled, original SDK probes.
-#ifndef KIRIMASIM_VPI_USER_H
+#ifndef VPI_USER_H
+#define VPI_USER_H
 #define KIRIMASIM_VPI_USER_H
+#include <stdarg.h>
 #include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
