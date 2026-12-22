@@ -152,6 +152,36 @@ Val Lowerer::lowerDpiCall(const ast::CallExpression& call, const ast::Subroutine
                 continue;
             }
             const auto target = arrayTarget(actual);
+            if (!target && sir::isFixedDpiArray(direction) &&
+                (dir == 'i' || isDynamicContainer(*actual.type))) {
+                // A fully sized import uses the formal layout (35.6.1.1).
+                // Use the ordinary assignment path for a run-time source
+                // length, including the size check in 7.6.
+                const auto& formal = formals[i]->getType();
+                std::vector<sir::ArrayDim> dims;
+                const auto element = typeOf(arrayElement(formal, dims), sl);
+                if (dims.size() != 1)
+                    unsupported(sl, "DPI-C fixed array conversion of another rank");
+                const auto frame = newFrameVar(element);
+                frameVar(frame).dims = dims;
+                if (dir != 'o') {
+                    Storage temp;
+                    temp.frame = true;
+                    temp.var = frame;
+                    Stores stores;
+                    assignAggregate(temp, formal, actual, stores, sl);
+                    flushStores(stores, false, sl);
+                }
+                if (dir != 'i') {
+                    const auto type = typeOf(*actual.type, sl);
+                    const auto& row = design_.typeEntry(type.detail);
+                    if (row.fixedRow || sir::isContainer(row.value))
+                        unsupported(sl, "DPI-C fixed array with a nested target");
+                    outputs.push_back({actual, type, frame, std::nullopt});
+                }
+                ops.push_back(Operand::frame(frame));
+                continue;
+            }
             if (!target)
                 unsupported(sl, sir::isFixedDpiArray(direction)
                                     ? "DPI-C fixed array actual without fixed unpacked storage"
@@ -225,6 +255,20 @@ Val Lowerer::lowerDpiCall(const ast::CallExpression& call, const ast::Subroutine
             copyArray(baseOf(*output.array), output.array->indices,
                       {Place::Home::Frame, output.frame}, {}, stores, sl);
             flushStores(stores, false, sl);
+            continue;
+        }
+        if (!frameVar(output.frame).dims.empty()) {
+            // Copy a fixed formal to a queue or dynamic array in
+            // declaration order. An output can start out empty.
+            std::vector<Val> values;
+            arrayValues({Place::Home::Frame, output.frame}, {}, values, sl);
+            const auto element = design_.typeEntry(output.type.detail).value;
+            std::vector<Operand> items;
+            items.reserve(values.size());
+            for (const auto& value : values)
+                items.push_back(coerce(value, element, sl).op);
+            const auto copy = emit(Op::ContainerPack, output.type, std::move(items), sl);
+            lowerStore(output.actual, copy, false, sl);
             continue;
         }
         const auto v = emit(Op::Fload, output.type, {Operand::frame(output.frame)}, sl);

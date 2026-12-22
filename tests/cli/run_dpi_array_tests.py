@@ -134,6 +134,32 @@ def fixed_cases():
       $display("passed");
     end endmodule
 """
+    # A sized formal uses its declared bounds even with a dynamic
+    # actual. Copy-out sizes an initially empty target from that formal.
+    for src, out, acc in itertools.product(("[]", "[$]"), repeat=3):
+        for dims, descending in (("[-2:0]", False), ("[4:2]", True)):
+            order = (2, 1, 0) if descending else (0, 1, 2)
+
+            def pattern(base, step):
+                return "'{" + ", ".join(str(base + i*step) for i in order) + "}"
+
+            yield f"""module top;
+            import "DPI-C" function int fixed_numeric(int n, input int a{dims},
+                     output int b{dims}, inout int m{dims});
+            int a{src}, b{out}, m{acc}, rc;
+            initial begin
+              a = {pattern(107, 1)};
+              m = {pattern(73, -1)};
+              rc = fixed_numeric(3, a, b, m);
+              if (rc || b.size()!=3 || m.size()!=3) $fatal(1,"formal size");
+              for (int i=0; i<3; ++i) begin
+                int k;
+                k = {"2-i" if descending else "i"};
+                if (a[i] != 107+k || b[i] != 56+k || m[i] != 50-k) $fatal(1,"order");
+              end
+              $display("passed");
+            end endmodule
+            """
 
 
 def verify(exe, library, root):
@@ -155,6 +181,21 @@ def verify(exe, library, root):
         source.unlink()
         for tier in ("vm", "native"):
             assert run("--tier=" + tier, "-sv_lib", library, load) == "passed\n"
+
+    for length in (0, 2, 4):
+        source.write_text(f"""module top;
+          import "DPI-C" function int fixed_numeric(int n, input int a[3],
+                            output int b[3], inout int m[3]);
+          int a[], b[], m[]; int rc;
+          initial begin
+            a = new[{length}];
+            m = new[3];
+            rc = fixed_numeric(3, a, b, m);
+          end endmodule
+        """)
+        for tier in ("vm", "native"):
+            run("--tier=" + tier, "--fail-on-error", "-sv_lib", library, source, code=1,
+                error="the source array has not as many elements as its fixed-size target")
 
     # A C symbol cannot change the extent of one fixed dimension or
     # switch between an open handle and a data buffer in saved SIR.
@@ -260,4 +301,4 @@ if __name__ == "__main__":
     args = cli.parse_args()
     with tempfile.TemporaryDirectory(prefix="kirimasim dpi arrays ") as temp:
         verify(args.kirimasim.resolve(), args.library.resolve().with_suffix(""), Path(temp))
-    print("32 fixed and 66 open array designs passed")
+    print("48 fixed and 66 open array designs passed")
