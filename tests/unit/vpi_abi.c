@@ -198,6 +198,7 @@ CHECK_ARRAY_FIELD(value.times, p_vpi_time);
 CHECK_ARRAY_FIELD(value.reals, double*);
 CHECK_ARRAY_FIELD(value.shortreals, float*);
 #undef CHECK_ARRAY_FIELD
+_Static_assert(_Generic((vpiHandle)0, PLI_UINT32*: 1, default: 0), "vpiHandle");
 _Static_assert(sizeof(PLI_INT64) == 8, "sizeof_PLI_INT64");
 _Static_assert(sizeof(s_vpi_vecval) == 8, "sizeof_s_vpi_vecval");
 _Static_assert(sizeof(s_vpi_time) == 24, "sizeof_s_vpi_time");

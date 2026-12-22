@@ -24,7 +24,8 @@ typedef int64_t PLI_INT64;
 typedef uint64_t PLI_UINT64;
 #endif
 typedef double PLI_REAL64;
-typedef struct kirima_vpi_opaque* vpiHandle;
+/* Opaque token. Only the simulator interprets its address (K.2). */
+typedef PLI_UINT32* vpiHandle;
 #ifndef VPI_VECVAL
 #define VPI_VECVAL
 typedef struct t_vpi_vecval {
