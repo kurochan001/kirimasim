@@ -4,7 +4,19 @@
 
 #include "kirimasim/sir/design.h"
 
+#include <algorithm>
+#include <string_view>
+
 namespace kirimasim::sir {
+/// Both the SIR verifier and the early export adapter require C linkage names.
+inline bool validDpiLinkageName(std::string_view name) {
+    const auto letter = [](char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
+    };
+    return !name.empty() && letter(name.front()) &&
+           std::ranges::all_of(name, [&](char c) { return letter(c) || (c >= '0' && c <= '9'); });
+}
+
 /// An array operand always names the frame holding the copy for this
 /// invocation. The C ABI of a sized formal takes the data pointer (H.7.6).
 constexpr bool isFixedDpiArray(char code) { return code == 'r' || code == 'w' || code == 'u'; }

@@ -1157,7 +1157,54 @@ int readDesign(const Options& o, std::optional<kirimasim::sir::VerifiedDesign>& 
     return kExitOk;
 }
 
+bool jointStartup(const Options& o) {
+#ifdef KIRIMASIM_WITH_DPI
+    return !o.vpiFiles.empty() && !o.dpiFiles.empty() && o.command.empty() && !o.dumpSir;
+#else
+    (void)o;
+    return false;
+#endif
+}
+
+int startVpi(kirimasim::kernel::Context& context, const Options& o, RunResult& report) {
+    if (!o.vpiFiles.empty()) report.stage = "vpi_load";
+    if (const auto error = kirimasim::driver::loadVpi(context, o.vpiFiles); !error.empty()) {
+        report.error("VPI: %s", error.c_str());
+        if (context.scheduler().reason() == kirimasim::kernel::EndReason::ResourceLimit) return 6;
+        if (context.vpi().registrationFailed() && o.sirFile.empty() && !o.slangArgs.empty()) {
+            // Collect source diagnostics using the accepted declarations.
+            // Keep the registration failure as the primary error, and never
+            // enter the compile callbacks or execute a partially loaded model.
+            const auto declarations = foreignDeclarations(context);
+            const auto parsed = kirimasim::front::elaborate(o.slangArgs, declarations, {});
+            report.diagnostics.emplace(parsed.numErrors, parsed.numWarnings);
+            std::fputs(parsed.diagnostics.c_str(), stderr);
+        }
+        return kExitInputError;
+    }
+    return kExitOk;
+}
+
+#ifdef KIRIMASIM_WITH_DPI
+// dlopen resolves references even if only a later context import calls SV.
+// Publish the exports before VPI startup, keeping immediate loader errors.
+template <class Exports>
+int startWithExports(kirimasim::kernel::Context& context, const Options& o, RunResult& report,
+                     kirimasim::driver::DpiLibraries& dpi, const Exports& exports) {
+    const auto stage = report.stage;
+    report.stage = "dpi_load";
+    if (const auto error = dpi.prepareExports(exports, o.native); !error.empty()) {
+        report.error("DPI-C: %s", error.c_str());
+        return kExitInputError;
+    }
+    const auto code = startVpi(context, o, report);
+    if (code == kExitOk) report.stage = stage;
+    return code;
+}
+#endif
+
 int prepareDesign(kirimasim::kernel::Context& context, const Options& o,
+                  [[maybe_unused]] kirimasim::driver::DpiLibraries& dpi,
                   std::optional<kirimasim::sir::VerifiedDesign>& verified, RunResult& report) {
     if (!o.sirFile.empty()) {
         report.stage = "sir_load";
@@ -1166,22 +1213,44 @@ int prepareDesign(kirimasim::kernel::Context& context, const Options& o,
                          "retains those marks");
             return kExitInputError;
         }
-        return readDesign(o, verified, report);
+        const int code = readDesign(o, verified, report);
+#ifdef KIRIMASIM_WITH_DPI
+        if (code == kExitOk && verified && jointStartup(o))
+            return startWithExports(context, o, report, dpi, *verified);
+#endif
+        return code;
     }
     report.stage = "elaboration";
-    const auto declarations = foreignDeclarations(context);
-    auto compiled = kirimasim::front::compile(
-        o.slangArgs, {.foreignRoutines = declarations,
-                      .foreignEnabled = !o.vpiFiles.empty(),
-                      .unresolvedTasks = context.vpi().observesUnresolvedTasks(),
-                      .condX = o.condX != kirimasim::vm::CondXMode::Off,
-                      .codeKinds = o.codeKinds,
-                      .codeScopes = o.codeScopes,
-                      .initValues = o.initValues != kirimasim::vm::InitValuesMode::X,
-                      .preservePorts = o.preserve == Options::Preserve::Ports,
-                      .timingChecks = o.timingChecks,
-                      .negativeTimingChecks = o.negativeTimingChecks,
-                      .pulses = o.pulses});
+    auto declarations = foreignDeclarations(context);
+    kirimasim::front::ForeignStartup startup;
+    int status = kExitOk;
+#ifdef KIRIMASIM_WITH_DPI
+    if (jointStartup(o)) {
+        startup = [&](const auto& exports, auto& options) {
+            status = startWithExports(context, o, report, dpi, exports);
+            if (status != kExitOk) return false;
+            declarations = foreignDeclarations(context);
+            options.foreignRoutines = declarations;
+            options.unresolvedTasks = context.vpi().observesUnresolvedTasks();
+            return true;
+        };
+    }
+#endif
+    auto compiled = kirimasim::front::compileWithStartup(
+        o.slangArgs,
+        {.foreignRoutines = declarations,
+         .foreignEnabled = !o.vpiFiles.empty(),
+         .unresolvedTasks = context.vpi().observesUnresolvedTasks(),
+         .condX = o.condX != kirimasim::vm::CondXMode::Off,
+         .codeKinds = o.codeKinds,
+         .codeScopes = o.codeScopes,
+         .initValues = o.initValues != kirimasim::vm::InitValuesMode::X,
+         .preservePorts = o.preserve == Options::Preserve::Ports,
+         .timingChecks = o.timingChecks,
+         .negativeTimingChecks = o.negativeTimingChecks,
+         .pulses = o.pulses},
+        startup);
+    if (status != kExitOk) return status;
     report.observe(compiled);
     std::fputs(compiled.diagnostics.c_str(), stderr);
     if (!compiled.verifyErrors.empty()) {
@@ -1262,7 +1331,8 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
     }
 
     std::optional<kirimasim::sir::VerifiedDesign> verified;
-    if (const int code = prepareDesign(context, o, verified, report); code != kExitOk) return code;
+    if (const int code = prepareDesign(context, o, dpi, verified, report); code != kExitOk)
+        return code;
     if (!verified) {
         report.remember("internal", "successful input preparation returned no design");
         std::fputs("kirimasim: internal error: successful input preparation returned no design\n",
@@ -1659,20 +1729,8 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
 
 int run(kirimasim::kernel::Context& context, const Options& o, RunResult& report,
         kirimasim::driver::DpiLibraries& dpi) {
-    if (!o.vpiFiles.empty()) report.stage = "vpi_load";
-    if (const auto error = kirimasim::driver::loadVpi(context, o.vpiFiles); !error.empty()) {
-        report.error("VPI: %s", error.c_str());
-        if (context.scheduler().reason() == kirimasim::kernel::EndReason::ResourceLimit) return 6;
-        if (context.vpi().registrationFailed() && o.sirFile.empty() && !o.slangArgs.empty()) {
-            // Collect source diagnostics using the accepted declarations.
-            // Keep the registration failure as the primary error, and never
-            // enter the compile callbacks or execute a partially loaded model.
-            const auto declarations = foreignDeclarations(context);
-            const auto parsed = kirimasim::front::elaborate(o.slangArgs, declarations, {});
-            report.diagnostics.emplace(parsed.numErrors, parsed.numWarnings);
-            std::fputs(parsed.diagnostics.c_str(), stderr);
-        }
-        return kExitInputError;
+    if (!jointStartup(o)) {
+        if (const int code = startVpi(context, o, report); code != kExitOk) return code;
     }
     if (o.command == "inspect") return runInspect(context, o, report);
     context.output().setAutoFlush(o.autoFlush);

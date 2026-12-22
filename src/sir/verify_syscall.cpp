@@ -188,18 +188,10 @@ bool dpiType(char code, Type type) {
     }
 }
 
-bool linkageName(std::string_view name) {
-    const auto letter = [](char c) {
-        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
-    };
-    return !name.empty() && letter(name.front()) &&
-           std::ranges::all_of(name, [&](char c) { return letter(c) || (c >= '0' && c <= '9'); });
-}
-
 std::string_view dpiContract(const Operands& values, const Instr& in) {
     const auto& ops = in.operands;
     const auto& name = ops[1].text;
-    if (!linkageName(name)) return "invalid DPI linkage name";
+    if (!validDpiLinkageName(name)) return "invalid DPI linkage name";
     const auto& sig = ops[2].text;
     if (sig.empty() || sig.size() % 2 != 1 || sig.front() == 'B' || sig.front() == 'L' ||
         !dpiType(sig.front() == 'T' ? 'v' : sig.front(), in.type))
@@ -272,7 +264,7 @@ bool memoryTail(const Operands& operands, std::span<const Operand> args, bool lo
 bool validDpiExport(const Design& design, const Subroutine& sub) {
     const auto& sig = sub.dpiSignature;
     const bool task = sub.kind == SubroutineKind::Task;
-    if (!linkageName(sub.dpiExport) || sub.dpiScope.empty() ||
+    if (!validDpiLinkageName(sub.dpiExport) || sub.dpiScope.empty() ||
         sub.dpiScope.find('\0') != std::string::npos ||
         (!task && (sub.kind != SubroutineKind::Function || sub.mayWait)) ||
         sig.size() != 1 + 2 * sub.params.size() || (sig.front() == 'T') != task ||

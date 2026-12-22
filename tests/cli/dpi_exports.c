@@ -1,8 +1,10 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include <limits.h>
+#include <stdio.h>
 #include <string.h>
 #include "svdpi.h"
+#include "vpi_user.h"
 
 extern int score_sv(int x);
 extern int inner_sv(int x);
@@ -60,3 +62,25 @@ int absent_export(void) {
 }
 
 void stop_from_c(void) { stop_sv(); }
+
+// The same shared object may register a VPI function while its DPI imports
+// refer to design-specific SV exports. Startup itself never calls an export.
+static PLI_INT32 read_flag(PLI_BYTE8* data) {
+    (void)data;
+    s_vpi_value value = {0};
+    value.format = vpiIntVal;
+    value.value.integer = 42;
+    vpi_put_value(vpi_handle(vpiSysTfCall, 0), &value, 0, vpiNoDelay);
+    return 0;
+}
+
+static void register_flag(void) {
+    s_vpi_systf_data fn = {0};
+    fn.type = vpiSysFunc;
+    fn.sysfunctype = vpiIntFunc;
+    fn.tfname = "$bridge_flag";
+    fn.calltf = read_flag;
+    vpi_register_systf(&fn);
+    puts("bridge ready");
+}
+void (*vlog_startup_routines[])(void) = {register_flag, 0};

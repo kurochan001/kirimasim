@@ -4,6 +4,7 @@
 #pragma once
 
 #include <functional>
+#include <map>
 
 #include "kirimasim/front/front.h"
 
@@ -17,5 +18,14 @@ namespace kirimasim::front {
 /// the syntax trees, source manager and compilation. No SIR lowering.
 ParseResult elaborate(std::span<const std::string> files, std::span<const ForeignRoutine> routines,
                       const std::function<void(slang::ast::Compilation&)>& visit);
+
+// A plugin can register system routines and require SV exports at load time.
+// Discover only C signatures before registration. Use a fresh compilation of
+// the same syntax trees for all diagnostics and lowering after registration.
+using DpiExports = std::map<std::string, std::string>;
+DpiExports discoverDpiExports(slang::ast::Compilation& compilation);
+using ForeignStartup = std::function<bool(const DpiExports&, CompileOptions&)>;
+CompileResult compileWithStartup(std::span<const std::string> args, CompileOptions options,
+                                 const ForeignStartup& startup);
 
 }  // namespace kirimasim::front

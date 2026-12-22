@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "driver_checks.h"
+#include "elaborate.h"
 #include "first_diagnostic.h"
 #include "foreign.h"
 #include "kirimasim/front/front.h"
@@ -4210,6 +4211,11 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
 }
 
 CompileResult compile(std::span<const std::string> args, const CompileOptions& options) {
+    return compileWithStartup(args, options, {});
+}
+
+CompileResult compileWithStartup(std::span<const std::string> args, CompileOptions options,
+                                 const ForeignStartup& startup) {
     CompileResult result;
     slang::driver::Driver driver;
     driver.diagEngine.addClient(std::make_shared<ResultDiagnosticClient>(result.firstError));
@@ -4233,6 +4239,10 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
         result.numErrors = driver.diagEngine.getNumErrors() + 1;
         result.diagnostics = client->getString() + configError;
         return result;
+    }
+    if (startup) {
+        const auto exports = discoverDpiExports(*driver.createCompilation());
+        if (!startup(exports, options)) return result;
     }
     std::unique_ptr<ast::Compilation> compilation = driver.createCompilation();
     std::string foreignError;

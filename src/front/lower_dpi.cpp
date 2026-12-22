@@ -1,12 +1,14 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include "elaborate.h"
 #include "kirimasim/sir/dpi.h"
 #include "lowerer.h"
 #include "slang/ast/Compilation.h"
 #include "slang/ast/symbols/SubroutineSymbols.h"
 #include "slang/ast/types/AllTypes.h"
 #include "slang/syntax/AllSyntax.h"
+#include <expected>
 
 namespace kirimasim::front {
 namespace {
@@ -36,31 +38,53 @@ char dpiTypeCode(const ast::Type& formal) {
     }
     return 0;
 }
+
+std::expected<std::string, std::string_view>
+exportSignature(const ast::Compilation::DPIExport& item) {
+    const auto& sub = *item.subroutine;
+    const bool task = sub.subroutineKind == ast::SubroutineKind::Task;
+    if (item.syntax->specString.valueText() != "DPI-C" ||
+        (!task && sub.subroutineKind != ast::SubroutineKind::Function))
+        return std::unexpected("this DPI export declaration");
+    const char result = task ? 'T' : dpiTypeCode(sub.getReturnType());
+    if (!result || result == 'B' || result == 'L')
+        return std::unexpected("this DPI-C function export result");
+    std::string signature(1, result);
+    for (auto* arg : sub.getArguments()) {
+        const char code = dpiTypeCode(arg->getType());
+        if (!code || code == 'v') return std::unexpected("this DPI-C export argument");
+        switch (arg->direction) {
+            case ast::ArgumentDirection::In: signature += 'i'; break;
+            case ast::ArgumentDirection::Out: signature += 'o'; break;
+            case ast::ArgumentDirection::InOut: signature += 'm'; break;
+            default: return std::unexpected("this DPI-C export argument direction");
+        }
+        signature += code;
+    }
+    return signature;
+}
 }  // namespace
+
+DpiExports discoverDpiExports(ast::Compilation& compilation) {
+    // Slang resolves export names when collecting semantic diagnostics.
+    // System calls may still depend on registrations made by this library.
+    (void)compilation.getAllDiagnostics();
+    DpiExports entries;
+    for (const auto& item : compilation.getDPIExports()) {
+        const auto signature = exportSignature(item);
+        if (!signature || !sir::validDpiLinkageName(item.cIdentifier)) return {};
+        const auto [it, inserted] = entries.emplace(item.cIdentifier, *signature);
+        if (!inserted && it->second != *signature) return {};
+    }
+    return entries;
+}
 
 void Lowerer::lowerDpiExports(const ast::RootSymbol& root) {
     for (const auto& item : root.getCompilation().getDPIExports()) {
         const auto& sub = *item.subroutine;
         const auto at = item.syntax->name.location();
-        const bool task = sub.subroutineKind == ast::SubroutineKind::Task;
-        if (item.syntax->specString.valueText() != "DPI-C" ||
-            (!task && sub.subroutineKind != ast::SubroutineKind::Function))
-            unsupported(at, "this DPI export declaration");
-        const char result = task ? 'T' : dpiTypeCode(sub.getReturnType());
-        if (!result || result == 'B' || result == 'L')
-            unsupported(at, "this DPI-C function export result");
-        std::string signature(1, result);
-        for (auto* arg : sub.getArguments()) {
-            const char code = dpiTypeCode(arg->getType());
-            if (!code || code == 'v') unsupported(at, "this DPI-C export argument");
-            switch (arg->direction) {
-                case ast::ArgumentDirection::In: signature += 'i'; break;
-                case ast::ArgumentDirection::Out: signature += 'o'; break;
-                case ast::ArgumentDirection::InOut: signature += 'm'; break;
-                default: unsupported(at, "this DPI-C export argument direction");
-            }
-            signature += code;
-        }
+        auto signature = exportSignature(item);
+        if (!signature) unsupported(at, signature.error());
         const auto id = subroutineOf(sub, at);
         auto& body = design_.subroutine(id);
         const auto& owner = sub.getParentScope()->asSymbol();
@@ -69,7 +93,7 @@ void Lowerer::lowerDpiExports(const ast::RootSymbol& root) {
                         : owner.kind == ast::SymbolKind::CompilationUnit
                             ? "$unit"
                             : owner.getHierarchicalPath();
-        body.dpiSignature = std::move(signature);
+        body.dpiSignature = std::move(*signature);
         foreignEnabled_ = true;
     }
 }

@@ -63,7 +63,9 @@ def expected(first, second, v):
     return f"scores {a}\nscores {b}\ncounts 2 2 entries 24 24\nfinal\n"
 
 
-def check(exe, library, root):
+def check(exe, plugin, root):
+    library = plugin.with_suffix("")
+
     def run(*args, code=0):
         r = subprocess.run([exe, "--cache-dir=cache", *map(str, args)], cwd=root,
                            capture_output=True, text=True, timeout=60)
@@ -92,6 +94,28 @@ def check(exe, library, root):
     assert run("--cxx=/missing/export-compiler", "--dump-sir=1", sv).stdout == original
     assert "cannot compile DPI export adapter" in run("--cxx=/missing/export-compiler",
                "-sv_lib", library, sv, code=2).stderr
+    # 35.5.3, 35.7: the context import calls the exports only after
+    # initialization, but the system loader needs their addresses earlier.
+    vpi = "--vpi=" + str(plugin)
+    listing = root/"combined.list"
+    listing.write_text(f"#!SV_LIBRARIES\n  {library}\n")
+    orders = [(vpi, "-sv_lib", library), ("-sv_lib", library, vpi),
+              ("-sv_liblist", listing, vpi)]
+    wanted = "bridge ready\n" + expected(3, 25, 11)
+    for tier, source, flags in itertools.product(("--tier=vm", "--tier=native"), (sv, load), orders):
+        r = run(tier, *flags, source)
+        assert r.stdout == wanted, (r.stdout, r.stderr)
+    # A VPI registration needed for elaboration must still take effect.
+    mixed = root/"mixed.sv"
+    mixed.write_text(design(3, 25, 11).replace(
+        "initial begin a.failures();", 'initial begin $display("flag %0d", $bridge_flag()); a.failures();'))
+    for tier in ("--tier=vm", "--tier=native"):
+        r = run(tier, *orders[0], mixed)
+        assert r.stdout == "bridge ready\nflag 42\n" + expected(3, 25, 11), (r.stdout, r.stderr)
+    r = run("--cxx=/missing/export-compiler", "--result=joint.json", *orders[1], sv, code=2)
+    assert not r.stdout and "cannot compile DPI export adapter" in r.stderr, (r.stdout, r.stderr)
+    assert json.loads((root/"joint.json").read_text())["stage"] == "dpi_load"
+
     # One C symbol can name distinct SV functions in each declaration scope.
     scoped = """export "DPI-C" inner_sv = function unit_inner;
 function automatic int unit_inner(int x); return 17+x; endfunction
@@ -135,4 +159,4 @@ if __name__ == "__main__":
     parser.add_argument("--library", type=Path, required=True)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        check(args.kirimasim.resolve(), args.library.resolve().with_suffix(""), Path(tmp))
+        check(args.kirimasim.resolve(), args.library.resolve(), Path(tmp))

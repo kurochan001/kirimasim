@@ -35,9 +35,17 @@ std::string_view scalarType(char code) {
 
 std::string DpiLibraries::prepareExports(const sir::VerifiedDesign& design,
                                          const NativeOptions& options) {
-    std::map<std::string_view, std::string_view> entries;
+    Exports entries;
     for (const auto& sub : design.design().subroutines)
         if (!sub.dpiExport.empty()) entries.emplace(sub.dpiExport, sub.dpiSignature);
+    return prepareExports(entries, options);
+}
+
+std::string DpiLibraries::prepareExports(const Exports& entries, const NativeOptions& options) {
+    // A combined VPI/DPI library may already hold addresses from the
+    // first load. Never unload or replace that adapter after registration.
+    if (adapter_)
+        return entries == boundExports_ ? "" : "DPI export signatures changed during VPI startup";
     if (entries.empty()) return {};
     // Use a private C++ spelling and a verified C linkage label. An SV
     // linkage name can also be a C++ keyword.
@@ -112,6 +120,7 @@ template<class T> T decode(std::uint64_t x) {
     }
     void* library = nullptr;
     auto error = compileDpiAdapter(source, options, library);
+    if (library) boundExports_ = entries;
     adapter_.reset(library);
     return error;
 }

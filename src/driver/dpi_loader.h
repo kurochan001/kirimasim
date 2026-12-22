@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #pragma once
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <span>
 #include <string>
@@ -18,6 +19,8 @@ struct DpiLibrarySource {
 };
 class DpiLibraries {
 public:
+    using Exports = std::map<std::string, std::string>;
+    std::string prepareExports(const Exports&, const NativeOptions&);
     std::string prepareExports(const sir::VerifiedDesign&, const NativeOptions&);
     std::string load(std::span<const DpiLibrarySource> sources);
     [[nodiscard]] void* find(const char* symbol) const;
@@ -26,6 +29,7 @@ private:
     struct Close {
         void operator()(void* library) const;
     };
+    Exports boundExports_;
     std::unique_ptr<void, Close> adapter_;  ///< Outlives all libraries bound to the exports.
     std::vector<std::unique_ptr<void, Close>> handles_;
     // Keep a partial load alive through simulation thread exit, without
