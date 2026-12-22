@@ -142,7 +142,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 - `vpi_get_value_array` で変数配列とネット配列を読み取ります。バッファは Context が所有し、次の配列の読み取りで再利用できます。`vpiUserAllocFlag` を指定したときは呼び出し側が要素数に見合う領域を用意します。失敗すると結果のポインターは null になり、`vpi_chk_error` でエラーを取得できます。
 - `vpi_put_value_array` は書き込み可能な変数配列を即座に更新します。フラグは既定の 0、`vpiNoDelay`、先頭の値を繰り返す `vpiOneValue` に対応します。読み取り専用領域での実行、ネット配列への書き込み、`vpiPropagateOff` は更新前にエラーとします。
 - 整数要素一つに対し、`vpiVectorVal` は A/B の組を `ceil(幅 / 32)` 個使います。raw 形式は下位から `ceil(幅 / 8)` バイトを一組とします。`vpiRawFourStateVal` では各要素の A の直後に B を置き、`vpiRawTwoStateVal` では A だけを転送します。2 状態要素に raw 形式で書き込むときは B を無視します。
-- `int` と `integer` には `vpiIntVal`、`byte` と `shortint` には `vpiShortIntVal`、`byte` と `shortint` と `longint` には `vpiLongIntVal`、`time` には `vpiTimeVal`、`real` には `vpiRealVal`、`shortreal` には `vpiShortRealVal` を使います。時刻の入力は `vpiSimTime` に限ります。値一つにつき対応する型のバッファの 1 要素を使います。
+- 32 ビット以下の整数要素には `vpiIntVal`（読み出しでは X と Z を 0 に変換）、`byte` と `shortint` には `vpiShortIntVal`、`byte` と `shortint` と `longint` には `vpiLongIntVal`、`time` には `vpiTimeVal`、`real` には `vpiRealVal`、`shortreal` には `vpiShortRealVal` を使います。時刻の入力は `vpiSimTime` に限ります。値一つにつき対応する型のバッファの 1 要素を使います。
 
 **標準出力とファイルのチャネル（38.5、38.24～30、38.41）。** `vpi_printf` と `vpi_vprintf` は現在の Context の出力先に書き込み、`vpi_flush` はそのバッファを送り出す。出力をログにも記録するときは同じ内容が届く。2 つの `vprintf` 関数は開始済みの可変引数リストを受け取る。出力したバイト数は複数のチャネルに同じ内容を書いても 1 回分を返し、書式変換や書き込みの失敗時は `EOF` を返す。フラッシュは成功すると 0、失敗すると 0 以外を返す。
 
