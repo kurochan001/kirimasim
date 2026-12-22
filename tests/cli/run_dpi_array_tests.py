@@ -236,6 +236,24 @@ def verify(exe, library, root):
     invalid.write_text(text.replace('"iiiiiiiiiiiIbObMb"', '"iiiiiiiiiiilbObMb"'))
     run("--load-sir=" + str(invalid), code=2, error="DPI")
 
+    # A legal call to the same import precedes the error. Even without
+    # linking C, locate the second call before execution (7.7, 35.5.6.1).
+    for shape, sub in itertools.product(("[]", "[$]", "[$:2]"), ("function void", "task")):
+        sv.write_text(f"""module top;
+  typedef int readings{shape};
+  import "DPI-C" {sub} sample(output int dst[]);
+  int slots[7:5];
+  readings data;
+  initial begin
+    sample(slots);
+    sample(data);
+  end
+endmodule
+""")
+        for args in (("parse",), ("--dump-sir=1",), ()):
+            assert not run(*args, sv, code=2,
+                           error="arrays.sv:8:5: error: an unsized DPI output cannot take")
+
     for actual, n, kind in itertools.product(("[]", "[$]", "[$:3]"), (0, 1, 4), range(5)):
         width = (32, 129, 65, 1, 1)[kind]
         # 7.7: even a preallocated actual cannot supply an unsized output.

@@ -136,8 +136,8 @@ Val Lowerer::lowerDpiCall(const ast::CallExpression& call, const ast::Subroutine
             const auto dir = sir::dpiDirection(direction);
             const auto& actual = dir == 'i' ? *args[i] : *outputPlace(args[i]);
             if (!sir::isFixedDpiArray(direction) && isDynamicContainer(*actual.type)) {
-                // Pick the destination once. Even an output needs the size
-                // captured here, before evaluating the next argument (H.12).
+                // 7.7 excludes output at elaboration. Capture the inout
+                // destination once before evaluating the next argument.
                 const auto type = typeOf(*actual.type, sl);
                 const auto& row = design_.typeEntry(type.detail);
                 if (row.fixedRow || sir::isContainer(row.value))

@@ -136,6 +136,7 @@ private:
 class QueryVisitor : public ast::ASTVisitor<QueryVisitor, ast::VisitFlags::AllGood> {
 public:
     std::set<slang::SourceLocation> errors;
+    std::set<slang::SourceLocation> invalidDpiOutputs;
     // Deduplicate declarations elaborated in several instances and retain source order.
     std::map<slang::SourceLocation, std::pair<std::string_view, std::string_view>> dpiVersions;
 
@@ -226,6 +227,10 @@ public:
     }
 
     void handle(const ast::CallExpression& call) {
+        if (!call.isSystemCall()) {
+            const auto& sub = *std::get<0>(call.subroutine);
+            if (sub.flags.has(ast::MethodFlags::DPIImport)) checkDpiOutputs(call, sub);
+        }
         if (call.isSystemCall() && call.getSubroutineName() == "$bits") {
             DynamicReturnFinder finder;
             for (const auto* argument : call.arguments())
@@ -251,6 +256,28 @@ public:
         // The declaration's original AST is retained even when its value
         // was folded. Also check nested queries and unused subroutine bodies.
         visitDefault(call);
+    }
+
+    // 7.7 limits the actual's declared type, regardless of its run-time
+    // size. Check the lvalue before lowering, including parse-only commands.
+    void checkDpiOutputs(const ast::CallExpression& call, const ast::SubroutineSymbol& sub) {
+        const auto formals = sub.getArguments();
+        const auto actuals = call.arguments();
+        for (std::size_t i = 0; i < formals.size() && i < actuals.size(); ++i) {
+            if (formals[i]->direction != ast::ArgumentDirection::Out) continue;
+            const auto* assign = actuals[i]->as_if<ast::AssignmentExpression>();
+            const auto& target = assign ? assign->left() : *actuals[i];
+            const auto kind = target.type->getCanonicalType().kind;
+            if (kind != ast::SymbolKind::DynamicArrayType && kind != ast::SymbolKind::QueueType)
+                continue;
+            for (const auto* type = &formals[i]->getType(); type;
+                 type = type->getArrayElementType()) {
+                if (type->getCanonicalType().kind == ast::SymbolKind::DPIOpenArrayType) {
+                    invalidDpiOutputs.insert(call.sourceRange.start());
+                    break;
+                }
+            }
+        }
     }
 
     void handle(const ast::ConversionExpression& expression) {
@@ -304,6 +331,9 @@ QueryCheckResult checkElaboratedDeclarations(ast::Compilation& compilation) {
     for (const auto at : visitor.errors)
         report(at, "$bits cannot use a function call with a dynamically sized return type "
                    "(IEEE 1800-2023 20.6.2)");
+    for (const auto at : visitor.invalidDpiOutputs)
+        report(at, "an unsized DPI output cannot take a dynamic array or queue "
+                   "(IEEE 1800-2023 7.7)");
     for (const auto& item : compilation.getDPIExports()) {
         const auto version = item.syntax->specString;
         visitor.dpiVersions.try_emplace(version.location(), item.cIdentifier, version.valueText());

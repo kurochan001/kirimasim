@@ -14,11 +14,12 @@ constexpr bool isDpiArray(char code) {
 }
 
 /// A sized array always has frame dimensions. For an open formal,
-/// a scalar container frame describes one run-time dimension (H.12).
+/// a scalar container frame describes one run-time dimension for input
+/// or inout. A dynamic array or queue cannot supply an open output (7.7).
 inline Type dpiArrayElement(const Design& d, const FrameVar& frame, char direction) {
     if (!frame.dims.empty()) return frame.type;
     const auto type = frame.type;
-    if (isFixedDpiArray(direction) ||
+    if (direction == 'O' || isFixedDpiArray(direction) ||
         (type.kind != TypeKind::DynArray && type.kind != TypeKind::Queue) ||
         type.detail.index() >= d.types.size())
         return voidType();
