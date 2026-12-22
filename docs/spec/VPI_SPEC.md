@@ -55,6 +55,7 @@ and 3 of the P1 VPI proposal. Registration may override a built-in system
 task or function, including signedness conversions, but never a timing
 check. A duplicate application registration is still an error. The
 registered signature determines the result type and width.
+A `vpiTimeFunc` result is a 64-bit unsigned four-state value (Table 6-8, 38.37.1, Annex K).
 
 Calling the application does not by itself evaluate actual arguments.
 A request for an expression's value evaluates it once per request in
