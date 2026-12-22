@@ -133,9 +133,16 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **強度の値。** `vpiStrengthVal` での `vpi_get_value` は、ビットごとに一つの `s_vpi_strengthval` を最下位ビットから順に、次の呼び出しまでホストが持つ記憶域で返します。ネットでは、`logic` はそのビットの 4 状態の値（`vpi0`、`vpi1`、`vpiX`、`vpiZ`。`vpiH` と `vpiL` は使いません）です。`s0` はビットの強度の範囲が 0 の側に届くときのその 0 の端の強度、`s1` は 1 の側に届くときのその 1 の端の強度で、それぞれ `vpiSupplyDrive` から `vpiHiZ` までのコードの一つです。highz の端は `vpiHiZ`、範囲が届かない側は 0 です。変数は strong として読みます。Icarus Verilog 13.0 は 2026-12-05 のプローブの場合（St0、St1、HiZ、We0、Pu1、Su1、StX、`35X`、StL、PuH、WeX）で同じ読みを返します。`vpiStrengthVal` での書き込みは理由とともに失敗します。ベクトルでは規格が禁じ（38.34）、スカラーでは P5 が提供しません。`vpiStrengthVal` の `cbValueChange` はスカラーのオブジェクトにだけ登録でき、ネットでは値が変わるかどうかにかかわらず強度が変わるたびに呼ばれます（38.36.1）。ベクトルでは登録が失敗します。他の形式の `cbValueChange` は値が変わるときにだけ呼ばれます。Icarus Verilog 13.0 は強度だけの変化でも呼びます（2026-12-05 のプローブ）。
 
-**配列のルーチンの形式。** `vpiShortIntVal`、`vpiLongIntVal`、`vpiShortRealVal`、`vpiRawTwoStateVal`、`vpiRawFourStateVal` は `vpi_get_value_array` と `vpi_put_value_array`（38.16、38.35）の形式で、`vpi_get_value` のものではありません。提案は誤ってこれらを挙げていました。それらのルーチンは P5 の外で、五つの形式は `vpi_get_value` と `vpi_put_value` では未対応として失敗します。
+**配列のルーチンの形式。** `vpiShortIntVal`、`vpiLongIntVal`、`vpiShortRealVal`、`vpiRawTwoStateVal`、`vpiRawFourStateVal` は `vpi_get_value_array` と `vpi_put_value_array`（38.16、38.35）の形式で、`vpi_get_value` のものではありません。提案は誤ってこれらを挙げていました。五つの形式は `vpi_get_value` と `vpi_put_value` では未対応として失敗します。
 
-`vpi_user.h` は `PLI_UBYTE8`、`PLI_INT16`、`PLI_UINT16`、配列値の記述子 `s_vpi_arrayvalue` とそのポインター型 `p_vpi_arrayvalue`、配列用フラグ `vpiUserAllocFlag`、`vpiOneValue`、`vpiPropagateOff` を定義する（38.16、38.35、K.2）。ここで追加するのは型と定数に限る。共通の整数型は `PLI_TYPES`、64 ビットの整数型は `SVPI_TYPES` で二重定義を防ぐ。`vpiHandle` の公開型は K.2 の `PLI_UINT32*` とし、用途は引き続き不透明なハンドルに限る。プラグインは参照先を読み書きしない。
+`vpi_user.h` は `PLI_UBYTE8`、`PLI_INT16`、`PLI_UINT16`、配列値の記述子 `s_vpi_arrayvalue` とそのポインター型 `p_vpi_arrayvalue`、配列用フラグ `vpiUserAllocFlag`、`vpiOneValue`、`vpiPropagateOff` を定義する（38.16、38.35、K.2）。共通の整数型は `PLI_TYPES`、64 ビットの整数型は `SVPI_TYPES` で二重定義を防ぐ。`vpiHandle` の公開型は K.2 の `PLI_UINT32*` とし、用途は引き続き不透明なハンドルに限る。プラグインは参照先を読み書きしない。
+
+**連続する配列要素の一括転送（38.16、38.35）。** VPI に公開された静的な unpacked 配列の残りの各次元に、開始添字を一つずつ指定します。宣言の左端から右端へ、右端の次元から順に進みます。要素数は 1 以上で、末尾までが配列内に収まる必要があります。転送前に範囲、要素の型、形式、フラグ、格納先を検査します。
+
+- `vpi_get_value_array` で変数配列とネット配列を読み取ります。バッファは Context が所有し、次の配列の読み取りで再利用できます。`vpiUserAllocFlag` を指定したときは呼び出し側が要素数に見合う領域を用意します。失敗すると結果のポインターは null になり、`vpi_chk_error` でエラーを取得できます。
+- `vpi_put_value_array` は書き込み可能な変数配列を即座に更新します。フラグは既定の 0、`vpiNoDelay`、先頭の値を繰り返す `vpiOneValue` に対応します。読み取り専用領域での実行、ネット配列への書き込み、`vpiPropagateOff` は更新前にエラーとします。
+- 整数要素一つに対し、`vpiVectorVal` は A/B の組を `ceil(幅 / 32)` 個使います。raw 形式は下位から `ceil(幅 / 8)` バイトを一組とします。`vpiRawFourStateVal` では各要素の A の直後に B を置き、`vpiRawTwoStateVal` では A だけを転送します。2 状態要素に raw 形式で書き込むときは B を無視します。
+- `int` と `integer` には `vpiIntVal`、`byte` と `shortint` には `vpiShortIntVal`、`byte` と `shortint` と `longint` には `vpiLongIntVal`、`time` には `vpiTimeVal`、`real` には `vpiRealVal`、`shortreal` には `vpiShortRealVal` を使います。時刻の入力は `vpiSimTime` に限ります。値一つにつき対応する型のバッファの 1 要素を使います。
 
 **標準出力とファイルのチャネル（38.5、38.24～30、38.41）。** `vpi_printf` と `vpi_vprintf` は現在の Context の出力先に書き込み、`vpi_flush` はそのバッファを送り出す。出力をログにも記録するときは同じ内容が届く。2 つの `vprintf` 関数は開始済みの可変引数リストを受け取る。出力したバイト数は複数のチャネルに同じ内容を書いても 1 回分を返し、書式変換や書き込みの失敗時は `EOF` を返す。フラッシュは成功すると 0、失敗すると 0 以外を返す。
 
