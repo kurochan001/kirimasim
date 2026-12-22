@@ -423,7 +423,9 @@ TEST(Vpi, InvalidCallbackDescriptorsDoNotScheduleWork) {
     EXPECT_EQ(state.count, 0U);
     auto handle = callback(c, cbNextSimTime, state);
     ASSERT_NE(handle, nullptr);
-    EXPECT_EQ(vpi_get(vpiType, handle), 0);
+    EXPECT_EQ(vpi_get(vpiType, handle), vpiCallback);
+    EXPECT_EQ(vpi_chk_error(nullptr), 0);
+    EXPECT_EQ(vpi_get(vpiSize, handle), 0);
     EXPECT_EQ(vpi_chk_error(nullptr), vpiError);
     EXPECT_EQ(vpi_get_str(vpiName, handle), nullptr);
     EXPECT_EQ(vpi_chk_error(nullptr), vpiError);
