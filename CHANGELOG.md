@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- DPI imports reject dynamic arrays and queues passed to an unsized `output` at the call site (7.7, #342). Use a fixed-size actual, or use `inout` to update the existing elements.
 - A dynamic enum cast matches a declared value with X or Z bits exactly (#335). Constant evaluation preserves one-bit storage across postfix updates (#336).
 - `$` selects the last element of a queue of records (#311). An indexed nonblocking assignment through a virtual interface captures the target instance and index when scheduled (#340).
 - A rejected VPI system task registration no longer hides diagnostics in the source design (#288). A missing associative read of a whole record warns once per source position.
