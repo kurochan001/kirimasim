@@ -136,7 +136,92 @@ module top;
 endmodule""", 'sampled function outside the pure integral subset'
 
 
+def sampled_index_cases():
+    # Array and selectors change on the same edge in Active. Compute three
+    # independent expected values from the values driven before that edge.
+    for width in (1, 8, 65, 129):
+        for reverse in (False, True):
+            outer = (1, -1) if reverse else (-1, 1)
+            inner = (3, 4) if reverse else (4, 3)
+            rows = list(range(-1, 2))[::(-1 if reverse else 1)]
+            cols = [inner[0], inner[1]]
+            mask = (1 << width) - 1
+
+            def literal(x):
+                return f"{width}'h{x & mask:x}"
+
+            def value(tick, i, j):
+                x = (3 * i + j + tick) & mask
+                return (x ^ (((tick + j) & 1) << (width - 1))) & mask
+
+            def array(tick):
+                return "'{" + ','.join("'{" + ','.join(literal(value(tick, i, j))
+                                                        for j in cols) + '}' for i in rows) + '}'
+
+            steps = []
+            history = [value(0, 1, 3)] * 2
+            for tick in range(1, 9):
+                i, j = rows[tick % len(rows)], cols[tick % len(cols)]
+                current = value(tick, i, j)
+                steps.append(f'    m={array(tick)}; i={i}; j={j}; now={literal(current)}; '
+                             f'last={literal(history[-1])}; older={literal(history[-2])}; '
+                             '#1 clk=1; #1 clk=0;')
+                history.append(current)
+            yield f'index_{width}_{reverse}', f"""
+module top;
+  bit clk;
+  int i=1, j=3, matches_seen;
+  logic [{width-1}:0] m[{outer[0]}:{outer[1]}][{inner[0]}:{inner[1]}]={array(0)};
+  logic [{width-1}:0] now, last, older;
+  always @(posedge clk) begin
+    m[i][j] = ~m[i][j]; i = 5; j = -2;
+  end
+  assert property (@(posedge clk) (m[i][j] === now) && ($sampled(m[i][j]) === now) &&
+                   ($past(m[i][j]) === last) && ($past(m[i][j],2) === older))
+    matches_seen++; else $fatal(1,"index history");
+  initial begin
+{chr(10).join(steps)}
+    if (matches_seen!={len(steps)}) $fatal(1,"attempts");
+    $display("ok");
+  end
+endmodule""", None
+    yield 'packed_sampled_index', """
+module top;
+  bit clk;
+  bit [1:0] sel;
+  bit [0:3] data;
+  int hits;
+  always @(posedge clk) begin sel = 1; data = 0; end
+  cover property (@(posedge clk) data[sel]) hits++;
+  initial begin
+    data=4'b0010; sel=2; #1 clk=1; #1 clk=0;
+    data=4'b0001; sel=3; #1 clk=1; #1;
+    if (hits!=2) $fatal(1,"packed");
+    $display("ok");
+  end
+endmodule""", None
+    yield 'invalid_sampled_index', """
+module top;
+  bit clk;
+  logic [2:0] s;
+  logic [64:0] data[4:2];
+  bit [7:0] mask[4:2];
+  int n;
+  assert property (@(posedge clk) data[s] === 'x && mask[s] == 0)
+    n++; else $fatal(1,"bad index");
+  initial begin
+    data='{default:'1}; mask='{default:'1};
+    s=0; #1 clk=1; #1 clk=0;
+    s=3'bx10; #1 clk=1; #1 clk=0;
+    s='z; #1 clk=1; #1;
+    if (n!=3) $fatal(1,"attempts");
+    $display("ok");
+  end
+endmodule""", None
+
+
 def cases():
+    yield from sampled_index_cases()
     yield from sampled_function_cases()
     yield from gated_cases()
     yield from sampled_unary_cases()

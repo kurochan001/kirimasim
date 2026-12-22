@@ -731,6 +731,48 @@ TEST(SampledValuesSir, PreservePackedTriggersAndRejectInvalidAlternatives) {
     }
 }
 
+TEST(SampledValuesSir, PreservesArrayShapeAndChecksEveryInitialValue) {
+    s::Design good;
+    good.instances = {{"top", "top", s::kNone}};
+    good.slots = {{"top.clk", s::u2(1)},
+                  {"top.arr", s::u4(8)},
+                  {"current", s::u4(8)},
+                  {"previous", s::u4(8)},
+                  {"earlier", s::u4(8)}};
+    for (std::size_t i = 1; i < good.slots.size(); ++i)
+        good.slots[i].dims = {{2, 1}, {-1, 0}};
+    good.names = {{"top.arr", s::SlotId{1}}};
+    good.constants = {{s::u4(8), {7}, {0}}, {s::u4(8), {129}, {8}}, {s::u2(1), {1}, {}}};
+    auto& row = good.sampledInputs.emplace_back();
+    row.sourceDeclaration = 0;
+    row.source = {s::SlotId{1}};
+    row.current = s::SlotId{2};
+    row.initial = s::ConstId{0};
+    row.clock = s::SampleClock{{s::SlotId{0}}, s::Edge::Pos, s::SlotId{3}};
+    row.clock->earlier.push_back(s::SlotId{4});
+    ASSERT_TRUE(s::verify(good).empty());
+    row.elementInitials = {row.initial, s::ConstId{1}, row.initial, row.initial};
+    const auto verified = s::verifyDesign(good);
+    if (!verified.verified) FAIL() << "sampled array did not verify";
+    const auto text = s::print1(*verified.verified);
+    if (!text) FAIL() << "cannot serialize sampled array";
+    const auto parsed = s::parse1(*text);
+    if (!parsed.verified) FAIL() << "cannot read sampled array";
+    EXPECT_EQ(parsed.verified->design().sampledInputs.at(0).elementInitials, row.elementInitials);
+    const auto reject = [&](auto change) {
+        auto bad = good;
+        change(bad, bad.sampledInputs.front());
+        EXPECT_FALSE(s::verify(bad).empty());
+    };
+    reject([](auto& d, auto&) { d.slots[2].dims[0] = {1, 2}; });
+    reject([](auto& d, auto&) { d.slots[4].dims.clear(); });
+    reject([](auto&, auto& input) { input.source.numElems = 1; });
+    reject([](auto&, auto& input) { input.elementInitials.pop_back(); });
+    reject([](auto&, auto& input) { input.elementInitials[0] = s::ConstId{1}; });
+    reject([](auto&, auto& input) { input.elementInitials[2] = s::ConstId{2}; });
+    reject([](auto&, auto& input) { input.elementInitials[3] = s::kNone; });
+}
+
 TEST(SampledValuesSir, PreservesBindingsAndRejectsInvalidStorage) {
     s::Design good;
     good.instances = {{"top", "top", s::kNone}};

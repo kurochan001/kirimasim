@@ -3,6 +3,7 @@
 
 // Procedural sampled values, IEEE 1800-2023 16.5.1 and 16.9.3.
 #include <algorithm>
+#include <set>
 
 #include "kirimasim/sir/static_condition.h"
 #include "lowerer.h"
@@ -101,11 +102,12 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
 }
 
 // Private storage of one sample (SIR_SPEC, "Sampled inputs").
-sir::SlotId Lowerer::sampleStorage(const sir::Type& type, sir::InstanceId instance) {
+sir::SlotId Lowerer::sampleStorage(sir::SlotId source, sir::InstanceId instance) {
     const auto id = static_cast<sir::SlotId>(design_.slots.size());
     sir::Slot storage;
     storage.name = "$sample." + std::to_string(id.index());
-    storage.type = type;
+    storage.type = design_.slot(source).type;
+    storage.dims = design_.slot(source).dims;
     storage.instance = instance;
     design_.slots.push_back(std::move(storage));
     return id;
@@ -149,28 +151,66 @@ const sir::SampledInput& Lowerer::sampledInput(const ast::ValueSymbol& source,
     const auto* init = source.kind == ast::SymbolKind::Net ? nullptr : declaredInitializer(source);
     if (init) {
         auto cv = constantValue(*init);
-        if (!cv || !cv->isInteger()) unsupported(sl, "nonconstant sampled declaration initializer");
-        row.initial = constantFrom(*cv, type, sl).op.asConst();
+        if (!cv) unsupported(sl, "nonconstant sampled declaration initializer");
+        if (design_.slot(physical).dims.empty()) {
+            if (!cv->isInteger()) unsupported(sl, "nonconstant sampled declaration initializer");
+            row.initial = constantFrom(*cv, type, sl).op.asConst();
+        } else {
+            // The first declared element of each dimension is stored first.
+            const auto flatten = [&](auto& self, const slang::ConstantValue& part) -> void {
+                if (part.isUnpacked()) {
+                    for (const auto& element : part.elements())
+                        self(self, element);
+                } else if (part.isInteger()) {
+                    row.elementInitials.push_back(constantFrom(part, type, sl).op.asConst());
+                } else {
+                    unsupported(sl, "sampled array initializer of this type");
+                }
+            };
+            flatten(flatten, *cv);
+            if (row.elementInitials.empty() ||
+                row.elementInitials.size() != sir::elementCount(design_.slot(physical)))
+                unsupported(sl, "sampled array initializer of this shape");
+            row.initial = row.elementInitials.front();
+            if (std::ranges::all_of(row.elementInitials,
+                                    [&](auto id) { return id == row.initial; }))
+                row.elementInitials.clear();
+        }
     } else
         row.initial =
             (sir::isFourState(type) ? allXConstant(type) : constant(type, 0)).op.asConst();
 
-    row.current = sampleStorage(type, instance_);
-    if (row.clock) row.clock->previous = sampleStorage(type, instance_);
+    row.current = sampleStorage(physical, instance_);
+    if (row.clock) row.clock->previous = sampleStorage(physical, instance_);
     sampleBindings_.emplace(key, design_.sampledInputs.size());
     design_.sampledInputs.push_back(row);
     return design_.sampledInputs.back();
 }
 
+std::optional<sir::SlotId> Lowerer::boundSampleSlot(const ast::Expression& e) const {
+    if (!sampleReads_) return std::nullopt;
+    const auto it = sampleReads_->bindings.find(&e);
+    if (it == sampleReads_->bindings.end()) return std::nullopt;
+    const auto& row = design_.sampledInputs[it->second];
+    const auto depth = sampleReads_->depth;
+    if (depth == 0 || !row.clock) return row.current;
+    return depth == 1 ? row.clock->previous : row.clock->earlier[depth - 2];
+}
+
 void Lowerer::bindSampleReads(const ast::Expression& expression,
                               const std::optional<sir::SampleClock>& clock, SampleReads* reads,
                               bool property) {
+    // A fixed array can occur only on the path to an indexed element.
+    // The index expressions are themselves visited and sampled (16.5.1).
+    const bool indexed = property || propertyClock_.has_value();
+    std::set<const ast::Expression*> bases;
     auto check = ast::makeVisitor([&](auto& v, const auto& node) {
         if constexpr (std::is_base_of_v<ast::Expression, std::remove_cvref_t<decltype(node)>>) {
             const ast::Expression& e = node;
             const auto at = e.sourceRange.start();
             checkStack(at);
-            if (!e.type->isIntegral()) unsupported(at, "nonintegral sampled operand");
+            if (!e.type->isIntegral() && !bases.contains(&e))
+                unsupported(at, "nonintegral sampled operand");
             switch (e.kind) {
                 case ast::ExpressionKind::NamedValue:
                 case ast::ExpressionKind::HierarchicalValue: {
@@ -192,10 +232,21 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                         &e, static_cast<std::size_t>(&row - design_.sampledInputs.data()));
                     break;
                 }
-                case ast::ExpressionKind::ElementSelect:
-                    if (!constInt(e.template as<ast::ElementSelectExpression>().selector()))
+                case ast::ExpressionKind::ElementSelect: {
+                    const auto& select = e.template as<ast::ElementSelectExpression>();
+                    if (!indexed && !constInt(select.selector()))
                         unsupported(at, "runtime selection in a sampled operand");
+                    if (indexed && select.value().type->getCanonicalType().kind ==
+                                       ast::SymbolKind::FixedSizeUnpackedArrayType) {
+                        const auto& base = select.value();
+                        if (base.kind != ast::ExpressionKind::NamedValue &&
+                            base.kind != ast::ExpressionKind::HierarchicalValue &&
+                            base.kind != ast::ExpressionKind::ElementSelect)
+                            unsupported(at, "a sampled array without static storage");
+                        bases.insert(&base);
+                    }
                     break;
+                }
                 case ast::ExpressionKind::RangeSelect: {
                     const auto& range = e.template as<ast::RangeSelectExpression>();
                     if (!constInt(range.left()) || !constInt(range.right()))
@@ -302,7 +353,7 @@ Val Lowerer::lowerSampled(const ast::CallExpression& call) {
         if (!row.clock) continue;
         auto& earlier = row.clock->earlier;
         while (earlier.size() + 1 < depth)
-            earlier.push_back(sampleStorage(design_.slot(row.current).type, row.instance));
+            earlier.push_back(sampleStorage(row.current, row.instance));
     }
     reads.depth = depth;
     auto previous = lowerExpr(expression);

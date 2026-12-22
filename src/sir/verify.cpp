@@ -590,8 +590,10 @@ private:
             const auto bad = [&](const char* message) { error("sampled input", message); };
             const auto& r = input.source;
             if (input.instance.index() >= d_.instances.size()) bad("invalid instance");
-            if (!validSlotRange(d_, r) || !isIntegral(d_.slot(r.slot).type) ||
-                !d_.slot(r.slot).dims.empty() || r.firstElem != 0 || r.numElems > 1) {
+            if (!validSlotRange(d_, r) || !isIntegral(d_.slot(r.slot).type) || r.firstElem != 0 ||
+                r.numElems > 1 ||
+                (!d_.slot(r.slot).dims.empty() &&
+                 (r.numElems != 0 || r.lsb != 0 || r.width != 0))) {
                 bad("invalid packed source");
                 continue;
             }
@@ -606,13 +608,21 @@ private:
             if (input.initial.index() >= d_.constants.size() ||
                 d_.constant(input.initial).type != type)
                 bad("invalid typed default sample");
+            const auto& source = d_.slot(r.slot);
+            if (!input.elementInitials.empty() &&
+                (source.dims.empty() || input.elementInitials.size() != elementCount(source) ||
+                 input.elementInitials.front() != input.initial ||
+                 std::ranges::any_of(input.elementInitials, [&](ConstId id) {
+                     return id.index() >= d_.constants.size() || d_.constant(id).type != type;
+                 })))
+                bad("invalid array default samples");
             const auto destination = [&](SlotId id) {
                 if (id.index() >= d_.slots.size()) {
                     bad("invalid sample destination");
                     return;
                 }
                 const auto& dst = d_.slot(id);
-                if (dst.type != type || !dst.dims.empty() || dst.instance != input.instance ||
+                if (dst.type != type || dst.dims != source.dims || dst.instance != input.instance ||
                     dst.kind != SlotKind::Var || dst.flags != 0 || dst.subroutine != kNone ||
                     dst.driverOf != kNone || dst.viewOf != kNone || dst.defaultInit ||
                     !targets.insert(id).second ||

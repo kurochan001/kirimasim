@@ -1038,18 +1038,9 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             const ast::Symbol& sym = e.as<ast::ValueExpressionBase>().symbol;
             if (b_.defaultReceiver && e.isThisHandle())
                 return coerce(*b_.defaultReceiver, typeOf(*e.type, sl), sl);
-            if (sampleReads_) {
-                const auto it = sampleReads_->bindings.find(&e);
-                if (it != sampleReads_->bindings.end()) {
-                    const auto& row = design_.sampledInputs[it->second];
-                    const auto depth = sampleReads_->depth;
-                    // A read of an earlier sample has a clock (lowerSampled).
-                    auto id = row.current;
-                    if (depth > 0 && row.clock)
-                        id = depth == 1 ? row.clock->previous : row.clock->earlier[depth - 2];
-                    noteRead({id});
-                    return emit(Op::Load, design_.slot(id).type, {Operand::slot(id)}, sl);
-                }
+            if (const auto id = boundSampleSlot(e)) {
+                noteRead({*id});
+                return emit(Op::Load, design_.slot(*id).type, {Operand::slot(*id)}, sl);
             }
             // A local variable of a concurrent assertion (16.10).
             if (const auto it = assertionLocals_.find(&sym); it != assertionLocals_.end()) {

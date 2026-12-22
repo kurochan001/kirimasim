@@ -214,7 +214,10 @@ Val Lowerer::lowerElementSelect(const ast::Expression& e) {
                     observeRuntimeConstant(*index);
                 return constantFrom(*cv, typeOf(*e.type, sl), sl);
             }
-        const Place place = arrayElementPlace(*acc->base, acc->indices, sl);
+        Place place = arrayElementPlace(*acc->base, acc->indices, sl);
+        // The private sample has the source's dimensions. Its index operands
+        // were lowered with these same bindings, including their depth.
+        if (const auto sample = boundSampleSlot(*acc->base)) place.slot = *sample;
         const auto firstRead = b_.reads.size();
         const Val value = loadPlace(place, sl);
         if (place.home == Place::Home::Slot) staticPrefixRead(e, place.slot, firstRead);

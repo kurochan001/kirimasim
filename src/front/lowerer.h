@@ -637,7 +637,8 @@ public:
     sir::Operand propertyAction(const ast::Statement* action, bool defaultFailure,
                                 slang::SourceLocation sl);
     sir::Operand matchItemCall(const ast::CallExpression& call, slang::SourceLocation sl);
-    sir::SlotId sampleStorage(const sir::Type&, sir::InstanceId);
+    sir::SlotId sampleStorage(sir::SlotId source, sir::InstanceId);
+    std::optional<sir::SlotId> boundSampleSlot(const ast::Expression& e) const;
     const sir::SampledInput& sampledInput(const ast::ValueSymbol& source,
                                           const std::optional<sir::SampleClock>& clock,
                                           slang::SourceLocation sl);

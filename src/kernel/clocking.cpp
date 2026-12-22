@@ -161,19 +161,23 @@ void Scheduler::detachSampleConditions(void* owner) noexcept {
 
 ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
                                          std::span<const std::uint64_t> initial,
-                                         std::optional<SampleHistory> history) noexcept {
+                                         std::optional<SampleHistory> history,
+                                         bool wholeArray) noexcept {
     if (clockingSealed_ || source.slot.index() >= store_.size() || current.index() >= store_.size())
         return ClockingError::Invalid;
     const auto& src = store_.layout(source.slot);
     const auto width = source.width == 0 ? src.width : source.width;
+    if (wholeArray && (source.elem != 0 || source.lsb != 0 || source.width != 0))
+        return ClockingError::Invalid;
+    const auto elements = wholeArray ? src.elements : 1U;
     const auto target = [&](SlotId id) {
         if (id.index() >= store_.size() || id == source.slot) return false;
         const auto& dst = store_.layout(id);
-        return dst.width == width && dst.domain == src.domain && dst.elements == 1;
+        return dst.width == width && dst.domain == src.domain && dst.elements == elements;
     };
     if ((src.domain != Domain::Two && src.domain != Domain::Four) || !target(current) ||
         source.elem >= src.elements || source.lsb >= src.width || width > src.width - source.lsb ||
-        initial.size() != store_.layout(current).elemWords)
+        initial.size() != static_cast<std::size_t>(elements) * store_.layout(current).elemWords)
         return ClockingError::Invalid;
     const auto writes = [&](SlotId id) { return id == current || (history && history->holds(id)); };
     const auto collides = [&](SlotId dst) {
@@ -265,24 +269,30 @@ ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
 
 void Scheduler::prepareSampleChange(std::pmr::vector<LateChange>& changes, SlotId target,
                                     std::span<const std::uint64_t> value) {
-    const auto* old = store_.element(target, 0);
-    if (std::equal(value.begin(), value.end(), old)) return;
-    auto& change = changes.emplace_back();
-    change.slot = target;
-    change.width = store_.layout(target).width;
-    change.old.assign(old, old + value.size());
-    change.now.assign(value.begin(), value.end());
+    const auto& layout = store_.layout(target);
+    for (std::uint32_t elem = 0; elem < layout.elements; ++elem) {
+        const auto words = value.first(layout.elemWords);
+        value = value.subspan(layout.elemWords);
+        const auto* old = store_.element(target, elem);
+        if (std::equal(words.begin(), words.end(), old)) continue;
+        auto& change = changes.emplace_back();
+        change.slot = target;
+        change.elem = elem;
+        change.width = layout.width;
+        change.old.assign(old, old + words.size());
+        change.now.assign(words.begin(), words.end());
+    }
 }
 
 void Scheduler::publishSampleChanges(std::pmr::vector<LateChange>& changes, std::size_t writes) {
     lateChanges_.reserve(lateChanges_.size() + changes.size());
     for (const auto& change : changes)
-        std::ranges::copy(change.now, store_.element(change.slot, 0));
+        std::ranges::copy(change.now, store_.element(change.slot, change.elem));
     counters_.increment(cWrites_, writes);
     counters_.increment(cChanges_, changes.size());
     if (tracingRace())
         for (const auto& change : changes)
-            observeRaceSlot(change.slot, 0);
+            observeRaceSlot(change.slot, change.elem);
     if (ctx_.dump().glitches())
         for (const auto& change : changes)
             ctx_.dump().changed(change.slot, time_);
@@ -309,29 +319,37 @@ void Scheduler::sampleInputs() {
     // current sample for promotion on the next distinct simulation time.
     try {
         std::pmr::vector<LateChange> changes(ctx_.heap().memoryResource());
-        std::size_t writes = sampled_.size();
+        std::size_t writes = 0;
         for (auto& row : sampled_) {
+            const auto& layout = store_.layout(row.current);
+            writes += layout.elements;
             if (row.ticked && row.history) {
                 // Shift the history by one event; every value is read before
                 // any is published.
                 const auto& history = *row.history;
                 const auto& earlier = history.earlier;
                 for (auto i = earlier.size(); i-- > 0;) {
-                    ++writes;
+                    writes += layout.elements;
                     prepareSampleChange(
                         changes, earlier[i],
                         {store_.element(i == 0 ? history.previous : earlier[i - 1], 0),
                          row.scratch.size()});
                 }
-                ++writes;
+                writes += layout.elements;
                 prepareSampleChange(changes, history.previous,
                                     {store_.element(row.current, 0), row.scratch.size()});
             }
-            const auto stride = store_.layout(row.source.slot).domain == Domain::Four ? 2U : 1U;
-            for (unsigned plane = 0; plane < stride; ++plane)
-                copyBits(row.scratch.data() + plane, stride, 0,
-                         store_.element(row.source.slot, row.source.elem) + plane, stride,
-                         row.source.lsb, store_.layout(row.current).width);
+            if (layout.elements > 1) {
+                // Whole arrays occupy consecutive words in declaration order.
+                std::copy_n(store_.element(row.source.slot, 0), row.scratch.size(),
+                            row.scratch.data());
+            } else {
+                const auto stride = store_.layout(row.source.slot).domain == Domain::Four ? 2U : 1U;
+                for (unsigned plane = 0; plane < stride; ++plane)
+                    copyBits(row.scratch.data() + plane, stride, 0,
+                             store_.element(row.source.slot, row.source.elem) + plane, stride,
+                             row.source.lsb, layout.width);
+            }
             prepareSampleChange(changes, row.current, row.scratch);
             row.ticked = false;
         }

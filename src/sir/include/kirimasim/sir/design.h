@@ -107,6 +107,7 @@ enum SlotFlag : std::uint32_t {
 struct ArrayDim {
     std::int64_t left = 0;
     std::int64_t right = 0;
+    bool operator==(const ArrayDim&) const = default;
 };
 
 /// A row of the slot table. A fixed-size unpacked array is one slot whose
@@ -564,6 +565,8 @@ struct SampledInput {
     ConstId initial = kNone;
     SlotId current = kNone;
     std::optional<SampleClock> clock;
+    /// Nonuniform defaults in declaration order. Empty repeats initial.
+    std::vector<ConstId> elementInitials{};
 };
 
 struct ClockingInput {

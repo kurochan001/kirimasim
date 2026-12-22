@@ -342,6 +342,7 @@ KIRIMASIM_SIR_FIELD(SampledInput, source, value)
 KIRIMASIM_SIR_FIELD(SampledInput, initial, value)
 KIRIMASIM_SIR_FIELD(SampledInput, current, value)
 KIRIMASIM_SIR_FIELD(SampledInput, clock, value)
+KIRIMASIM_SIR_FIELD(SampledInput, elementInitials, optional)
 
 KIRIMASIM_SIR_RECORD(ClockingEvent, "clockingEvent")
 KIRIMASIM_SIR_FIELD(ClockingEvent, clock, value)

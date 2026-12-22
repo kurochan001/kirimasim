@@ -1024,16 +1024,22 @@ public:
                 for (const auto& term : binding->alternatives)
                     bind(term, history->alternatives.emplace_back());
             }
-            const auto& initial = d_.constant(input.initial);
+            const auto& source = d_.slot(src.slot);
             std::vector<std::uint64_t> words;
-            for (std::size_t i = 0; i < initial.aWords.size(); ++i) {
-                const auto value = consts_[constOff_[input.initial.index()] + i];
-                words.push_back(value.a);
-                if (sir::isFourState(initial.type)) words.push_back(value.b);
+            const auto count = sir::elementCount(source);
+            for (std::size_t element = 0; element < count; ++element) {
+                const auto id =
+                    input.elementInitials.empty() ? input.initial : input.elementInitials[element];
+                const auto& initial = d_.constant(id);
+                for (std::size_t i = 0; i < initial.aWords.size(); ++i) {
+                    const auto value = consts_[constOff_[id.index()] + i];
+                    words.push_back(value.a);
+                    if (sir::isFourState(initial.type)) words.push_back(value.b);
+                }
             }
             if (sched_.addSampledInput({kernelSlot(src.slot), src.firstElem, src.lsb, src.width},
-                                       kernelSlot(input.current), words,
-                                       history) != kernel::ClockingError::None)
+                                       kernelSlot(input.current), words, history,
+                                       !source.dims.empty()) != kernel::ClockingError::None)
                 return {sched_.ending() ? sched_.reason() : kernel::EndReason::Internal,
                         "sampled input registration failed"};
         }
