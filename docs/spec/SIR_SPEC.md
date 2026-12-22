@@ -1364,6 +1364,12 @@ by `from`, then by `to`.
 
 A `sampledInput` may bind a whole fixed unpacked array of integral elements. All four range fields following the source slot are zero in this case. The private current and history slots have the same element type and declared dimensions as the source. Copy every element before any new sample is published. A guard selects from these slots with `load.elem`. The optional format 1 list `elementInitials` after `clock` holds one constant ID per element in declaration order, with the same type as `initial` and the first ID equal to `initial`. When omitted, repeat `initial` for all elements. Scalar bindings omit the list and keep their existing representation.
 
+### Sampled casts from a queue or dynamic array
+
+For a bit-stream cast to an integral type as wide as one integral element, including conversion to a typed sequence or property formal, `sampledInput` may bind a whole one-dimensional queue or dynamic array in static storage. All range fields are zero. The current and history slots have the same container type and are private. Use the empty container constant for `initial`. For a constant declaration initializer, `elementInitials` lists the element constant IDs in index order. An absent list means empty.
+
+Capture a value in Preponed. Later changes to the source elements or length leave the current and historical values intact. When the guard evaluates the cast, check for exactly one element with `container.size`, read it with `container.read` and convert to the result type. Any other length raises the same `design.error` as a procedural cast. A cast that is never evaluated raises no size error. This excludes associative arrays, fixed rows, nested containers and mutation. IEEE 1800-2023 6.22.4, 6.24.3, 16.5.1, 16.8.1 and 16.12.18.
+
 ### History clock conditions in format 1 (P16 M1)
 
 After `earlier`, `sampleClock` has the optional list `guards`. Omit an empty
