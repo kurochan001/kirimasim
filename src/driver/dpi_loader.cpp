@@ -72,7 +72,8 @@ std::string DpiLibraries::load(std::span<const DpiLibrarySource> sources) {
             return "DPI library is not a regular file: '" + path.string() + "'";
         if (seen.emplace(state.st_dev, state.st_ino).second) ordered.push_back(std::move(path));
     }
-    decltype(handles_) handles;
+    opening_.clear();
+    opening_.reserve(ordered.size());
     for (const auto& path : ordered) {
         std::unique_ptr<void, Close> handle(dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL));
         if (!handle) {
@@ -80,9 +81,9 @@ std::string DpiLibraries::load(std::span<const DpiLibrarySource> sources) {
             return "cannot load DPI library '" + path.string() +
                    "': " + (error ? error : "loader error");
         }
-        handles.push_back(std::move(handle));
+        opening_.push_back(std::move(handle));
     }
-    handles_.swap(handles);
+    handles_ = std::move(opening_);
     return {};
 }
 void* DpiLibraries::find(const char* symbol) const {

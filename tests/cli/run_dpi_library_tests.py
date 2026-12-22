@@ -22,6 +22,45 @@ def execute(args, work, code=0):
     return result
 
 
+def check_thread_exit(options, work, source, saved):
+    """Even a rejected library can own cleanup on the simulation thread."""
+    for stem, flags in [('plugin', ['-DPROVIDE_STARTUP']), ('library', [])]:
+        execute([options.cc, '-std=c11', '-fPIC', '-pthread',
+                 '-dynamiclib' if sys.platform == 'darwin' else '-shared', *flags,
+                 ROOT/'tests/probes/dpi/library_lifetime.c', '-o', work/(stem+SUFFIX)], work)
+    (work/('broken'+SUFFIX)).write_text('not a library\n')
+    (work/'partial.list').write_text('#!SV_LIBRARIES\n  library\n  broken\n')
+    audit = work/'lifetime.audit'
+    report = work/'lifetime.json'
+    plugin = '--vpi='+str(work/('plugin'+SUFFIX))
+    instrumented = work/'instrumented.sir'
+    instrumented.write_text(execute([options.kirimasim, plugin, '--dump-sir=1', source], work).stdout)
+    cases = [
+        ([plugin], 'simulation', ''),
+        (['--vpi='+str(work/('library'+SUFFIX))], 'vpi_load', 'no vlog_startup_routines'),
+        (['-sv_lib', 'library'], 'simulation', ''),
+        (['-sv_lib', 'library', '-sv_lib', 'broken'], 'dpi_load', 'cannot load DPI library'),
+        (['-sv_liblist', 'partial.list'], 'dpi_load', 'cannot load DPI library'),
+    ]
+    for flags, stage, error in cases:
+        sir = instrumented if flags[0].startswith('--vpi=') else saved
+        for tier in ('vm', 'native'):
+            for design in (source, '--load-sir='+str(sir)):
+                audit.unlink(missing_ok=True)
+                report.unlink(missing_ok=True)
+                code = 2 if error else 0
+                args = [options.kirimasim, '--result='+str(report), '--tier='+tier, *flags, design]
+                ran = execute(args, work, code)
+                assert audit.exists(), (args, ran.stderr)
+                events = audit.read_text().splitlines()
+                assert events == ['open', 'thread exit', 'close'], (args, events)
+                data = json.loads(report.read_text())
+                assert (data['stage'], data['exit_code']) == (stage, code), data
+                assert ran.stdout == ('' if error else 'SV ran\n'), (args, ran.stdout)
+                if error:
+                    assert error in ran.stderr and error in data['first_error']['message'], data
+
+
 def check(options, work):
     root = work / 'some libraries'
     other = work / 'other'
@@ -89,6 +128,7 @@ def check(options, work):
     for command, stage in (('parse', 'elaboration'), ('--dump-sir', 'lowering'), ('--dump-sir=1', 'lowering')):
         invoke([command, *order, source], [], stage=stage, output=False)
     execute([options.session, root], work)
+    check_thread_exit(options, work, source, saved)
 
 
 if __name__ == '__main__':

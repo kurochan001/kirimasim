@@ -28,5 +28,8 @@ private:
     };
     std::unique_ptr<void, Close> adapter_;  ///< Outlives all libraries bound to the exports.
     std::vector<std::unique_ptr<void, Close>> handles_;
+    // Keep a partial load alive through simulation thread exit, without
+    // exposing any of its symbols to find() if a later library fails.
+    std::vector<std::unique_ptr<void, Close>> opening_;
 };
 }  // namespace kirimasim::driver
