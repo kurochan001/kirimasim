@@ -52,7 +52,10 @@ static bool evaluateArgument(void* context, std::uint32_t id, std::span<W4> out)
     return true;
 }
 static void argumentMetadata(kernel::VpiArgument& arg, const std::string& kind) {
-    if (kind == "container") {
+    if (kind == "scope") {
+        arg.scope = true;
+        arg.available = false;
+    } else if (kind == "container") {
         arg.kind = arg.value.words.front().a != 0 ? vpiStringVar : vpiArrayVar;
         arg.available = false;
     } else if (kind == "string-literal") {
@@ -214,6 +217,18 @@ bool prepareVpiTiming() {
         object.polarity = polarity(declared.polarity);
         object.dataPolarity = polarity(declared.dataPolarity);
         object.ifNone = declared.enable == sir::ModulePathEnable::IfNone;
+        object.conditional = declared.enable == sir::ModulePathEnable::Condition;
+        if (object.conditional && declared.condition.size() == 1) {
+            const auto& node = declared.condition.front();
+            if (node.kind == sir::ConditionNodeKind::Signal &&
+                node.select == sir::TerminalSelect::Whole)
+                for (const auto& row : d_.foreignObjects)
+                    if (row.slot != sir::kNone && row.scope == object.info.scopeName &&
+                        row.leafName == node.name) {
+                        object.condition = row.name;
+                        break;
+                    }
+        }
         const int edge = declared.edge == sir::Edge::Pos    ? vpiPosedge
                          : declared.edge == sir::Edge::Neg  ? vpiNegedge
                          : declared.edge == sir::Edge::Both ? vpiAnyEdge
@@ -285,8 +300,11 @@ bool prepareVpi() {
                 }))
             continue;
         kernel::VpiObjectInfo info;
-        info.kind = vpiModule;
+        info.unitScope = instance.kind == sir::InstanceKind::Unit;
+        info.kind =
+            info.unitScope || instance.kind == sir::InstanceKind::Package ? vpiPackage : vpiModule;
         info.name = instance.scopeName;
+        info.definition = instance.definition;
         info.precision = d_.timePrecision;
         if (instance.parent != sir::kNone)
             info.scopeName = info.parentName = d_.instances[instance.parent.index()].scopeName;
@@ -296,6 +314,10 @@ bool prepareVpi() {
         if (declaration.slot == sir::kNone) {
             kernel::VpiObjectInfo info;
             info.name = declaration.name;
+            info.automatic = declaration.automatic;
+            info.cell = declaration.cell;
+            info.virtualMethod = declaration.virtualMethod;
+            info.localParameter = declaration.localParameter;
             info.leafName = declaration.leafName;
             info.scopeName = info.parentName = declaration.scope;
             info.unit = declaration.scale.unit;
@@ -338,13 +360,51 @@ bool prepareVpi() {
                 continue;
             }
             switch (declaration.scopeKind) {
-                case sir::ForeignScopeKind::Module: info.kind = vpiModule; break;
+                case sir::ForeignScopeKind::Module: {
+                    info.kind = vpiModule;
+                    const auto instance = std::ranges::find(d_.instances, declaration.name,
+                                                            &sir::Instance::scopeName);
+                    if (instance != d_.instances.end()) info.definition = instance->definition;
+                    for (const auto& port : declaration.ports) {
+                        kernel::VpiObjectInfo pin;
+                        pin.kind = vpiPort;
+                        pin.name = declaration.name + "." + port.name;
+                        pin.leafName = port.name;
+                        pin.scopeName = declaration.name;
+                        pin.type.width = port.width;
+                        pin.portDirection = port.direction == sir::Direction::Input    ? vpiInput
+                                            : port.direction == sir::Direction::Output ? vpiOutput
+                                                                                       : vpiInout;
+                        pin.portIndex = static_cast<int>(port.index);
+                        vpi_.object(std::move(pin));
+                    }
+                    break;
+                }
                 case sir::ForeignScopeKind::Begin: info.kind = vpiNamedBegin; break;
                 case sir::ForeignScopeKind::Fork: info.kind = vpiNamedFork; break;
                 case sir::ForeignScopeKind::Task: info.kind = vpiTask; break;
                 case sir::ForeignScopeKind::Function: info.kind = vpiFunction; break;
-                case sir::ForeignScopeKind::Generate: info.kind = vpiGenScope; break;
-                case sir::ForeignScopeKind::None: return false;
+                case sir::ForeignScopeKind::Generate:
+                    info.kind = vpiGenScope;
+                    info.generateArray = declaration.generateArray;
+                    info.generateIndex = declaration.generateIndex;
+                    break;
+                case sir::ForeignScopeKind::GenerateArray: info.kind = vpiGenScopeArray; break;
+                case sir::ForeignScopeKind::Clocking: info.kind = vpiClockingBlock; break;
+                case sir::ForeignScopeKind::Class: info.kind = vpiClassDefn; break;
+                case sir::ForeignScopeKind::ClassParameter: info.kind = vpiParameter; break;
+                case sir::ForeignScopeKind::Property: info.kind = vpiPropertyDecl; break;
+                case sir::ForeignScopeKind::Assertion: info.kind = vpiAssertion; break;
+                case sir::ForeignScopeKind::Nettype: info.kind = vpiNettypeDecl; break;
+                case sir::ForeignScopeKind::None:
+                    if (!declaration.automatic) return false;
+                    info.kind = variableType(declaration.variable, declaration.integer, false);
+                    info.left = declaration.left;
+                    info.right = declaration.right;
+                    info.scalar = declaration.scalar;
+                    info.type.width =
+                        static_cast<std::uint32_t>(std::abs(info.left - info.right) + 1);
+                    break;
             }
             vpi_.object(std::move(info));
             continue;
@@ -355,10 +415,33 @@ bool prepareVpi() {
         info.leafName = declaration.leafName;
         info.scopeName = info.parentName = declaration.scope;
         info.type = foreignType(slot.type);
+        info.unitScope = d_.instance(slot.instance).kind == sir::InstanceKind::Unit;
+        info.expanded = declaration.expanded;
         info.scalar = declaration.scalar;
         const bool net = slot.kind != sir::SlotKind::Var;
         info.elementKind =
-            net ? vpiNet : variableType(declaration.variable, declaration.integer, info.type.real);
+            net ? (declaration.variable == sir::ForeignVariableKind::Int ? vpiIntNet : vpiNet)
+                : variableType(declaration.variable, declaration.integer, info.type.real);
+        // Managed handles expose identity and relations, never their raw storage as bits.
+        const bool opaque = slot.type.kind == sir::TypeKind::Event ||
+                            slot.type.kind == sir::TypeKind::Class ||
+                            slot.type.kind == sir::TypeKind::VirtualInterface ||
+                            slot.type.kind == sir::TypeKind::String || sir::isContainer(slot.type);
+        info.managed = opaque;
+        for (const auto& range : declaration.packedRanges)
+            info.packedRanges.emplace_back(range.left, range.right);
+        if (slot.type.kind == sir::TypeKind::DynArray || slot.type.kind == sir::TypeKind::Queue) {
+            const auto& row = d_.types[slot.type.detail.index()];
+            if (sir::isIntegral(row.value) && !row.fixedRow)
+                info.dynamicType = foreignType(row.value);
+        }
+        if (opaque) {
+            info.elementKind = sir::isContainer(slot.type)               ? vpiArrayVar
+                               : slot.type.kind == sir::TypeKind::String ? vpiStringVar
+                               : slot.type.kind == sir::TypeKind::Event  ? vpiNamedEvent
+                               : slot.type.kind == sir::TypeKind::Class  ? vpiClassVar
+                                                                         : vpiVirtualInterfaceVar;
+        }
         info.kind = slot.dims.empty() ? info.elementKind : net ? vpiNetArray : vpiArrayVar;
         info.file = declaration.location.file < d_.sources.size()
                         ? d_.sources[declaration.location.file]
@@ -368,15 +451,21 @@ bool prepareVpi() {
         info.precision = declaration.scale.precision;
         info.left = declaration.left;
         info.right = declaration.right;
-        info.binding.isSlot = true;
-        info.binding.writable = slot.kind == sir::SlotKind::Var;
+        info.binding.isSlot = !opaque;
+        info.binding.writable = !opaque && slot.kind == sir::SlotKind::Var;
         info.binding.net = slot.kind != sir::SlotKind::Var;
         info.binding.netWritable = declaration.netWritable;
         info.binding.slot = {kernelSlot(declaration.slot), 0, 0, info.type.width};
         info.binding.rootWidth = info.type.width;
         for (const auto& dim : slot.dims)
             info.dimensions.emplace_back(dim.left, dim.right);
-        vpi_.object(std::move(info));
+        const auto owner = vpi_.object(std::move(info));
+        for (const auto& attribute : declaration.attributes) {
+            const auto& constant = d_.constant(attribute.value);
+            vpi_.attribute(
+                owner, attribute.name,
+                {foreignType(constant.type), chunks(Operand::constant(attribute.value))});
+        }
     }
     if (!prepareVpiTiming()) return false;
     const auto routines = vpi_.routines();
@@ -394,7 +483,13 @@ bool prepareVpi() {
                 const auto& ops = in.operands;
                 const auto routine = static_cast<std::uint32_t>(value(ops[1]).a),
                            site = static_cast<std::uint32_t>(value(ops[3]).a);
-                if (routine >= routines.size() || routines[routine].name != ops[2].text) {
+                const auto binding =
+                    routine >= routines.size() && in.type.kind == sir::TypeKind::Void
+                        ? vpi_.unresolvedTask(ops[2].text)
+                        : routine;
+                if ((routine >= routines.size() &&
+                     (binding == UINT32_MAX || in.type.kind != sir::TypeKind::Void)) ||
+                    (routine < routines.size() && routines[routine].name != ops[2].text)) {
                     vpi_.reportError("VPI routine registration differs from the design manifest");
                     return false;
                 }
@@ -414,7 +509,8 @@ bool prepareVpi() {
                             arg.declaration = kernel::VpiDeclaration{
                                 declaration.left, declaration.right, declaration.scalar,
                                 declaration.integer,
-                                declaration.variable == sir::ForeignVariableKind::None
+                                declaration.partSelect ? vpiPartSelect
+                                : declaration.variable == sir::ForeignVariableKind::None
                                     ? 0
                                     : variableType(declaration.variable, declaration.integer,
                                                    false)};
@@ -458,7 +554,7 @@ bool prepareVpi() {
                 }
                 const auto unit = static_cast<std::int32_t>(value(ops[5]).a),
                            precision = static_cast<std::int32_t>(value(ops[6]).a);
-                if (!vpi_.compileCall(site, routine, ops[4].text, arguments, foreignType(in.type),
+                if (!vpi_.compileCall(site, binding, ops[4].text, arguments, foreignType(in.type),
                                       unit, precision,
                                       in.loc.file < d_.sources.size() ? d_.sources[in.loc.file]
                                                                       : std::string{},

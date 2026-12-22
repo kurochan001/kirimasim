@@ -476,11 +476,23 @@ std::string toText(const Design& d) {
             (object.integer  ? " integer"
              : object.scalar ? " scalar"
                              : " vector") +
-            variableText(object.variable) +
+            variableText(object.variable) + (object.cell ? " cell" : "") +
+            (object.automatic ? " automatic" : "") + (object.expanded ? " expanded" : "") +
             (object.parameter == kNone
                  ? ""
                  : " parameter #c" + std::to_string(object.parameter.index())) +
             (object.localParameter ? " local" : "") + (object.netWritable ? " net-write\n" : "\n");
+        if (!object.generateArray.empty())
+            out += "foreign.generate " + quoted(object.generateArray) + " index " +
+                   std::to_string(object.generateIndex) + " " + quoted(object.name) + "\n";
+        for (const auto& attribute : object.attributes)
+            out += "foreign.attribute " + quoted(object.name) + " " + quoted(attribute.name) +
+                   " #c" + std::to_string(attribute.value.index()) + "\n";
+        for (const auto& port : object.ports)
+            out += "foreign.port " + quoted(object.name) + " " + quoted(port.name) + " index " +
+                   std::to_string(port.index) + " direction " +
+                   std::to_string(static_cast<unsigned>(port.direction)) + " width " +
+                   std::to_string(port.width) + "\n";
     }
     for (const auto& argument : d.foreignArguments)
         out += "foreign.argument site " + std::to_string(argument.site) + " index " +
@@ -489,7 +501,7 @@ std::string toText(const Design& d) {
                (argument.integer  ? " integer"
                 : argument.scalar ? " scalar"
                                   : " vector") +
-               variableText(argument.variable) + "\n";
+               variableText(argument.variable) + (argument.partSelect ? " part-select" : "") + "\n";
     for (std::size_t i = 0; i < d.instances.size(); ++i) {
         const Instance& inst = d.instances[i];
         out += "instance " + std::to_string(i) + " " + quoted(inst.scopeName) +

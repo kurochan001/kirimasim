@@ -7,5 +7,7 @@ namespace slang::ast {
 class Compilation;
 }
 namespace kirimasim::front {
+std::vector<ForeignRoutine> withUnresolvedTasks(slang::ast::Compilation&,
+                                                std::span<const ForeignRoutine>);
 bool registerForeign(slang::ast::Compilation&, std::span<const ForeignRoutine>, std::string&);
-}
+}  // namespace kirimasim::front

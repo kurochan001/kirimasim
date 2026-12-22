@@ -1428,7 +1428,22 @@ struct DumpVar {
 };
 
 /// Optional static reflection metadata, emitted only for foreign interfaces.
-enum class ForeignScopeKind : std::uint8_t { None, Module, Begin, Fork, Task, Function, Generate };
+enum class ForeignScopeKind : std::uint8_t {
+    None,
+    Module,
+    Begin,
+    Fork,
+    Task,
+    Function,
+    Generate,
+    GenerateArray,
+    Clocking,
+    Nettype,
+    Property,
+    Assertion,
+    Class,
+    ClassParameter
+};
 /// The declared data type of a reflected variable, which gives its VPI type
 /// (VPI_SPEC.md, "Objects and iteration"); None keeps the older meaning.
 enum class ForeignVariableKind : std::uint8_t {
@@ -1444,6 +1459,16 @@ enum class ForeignVariableKind : std::uint8_t {
     Real,
     ShortReal,
     Enum,
+};
+struct ForeignPort {
+    std::string name;
+    Direction direction = Direction::Input;
+    std::uint32_t width = 0;
+    std::uint32_t index = 0;
+};
+struct ForeignAttribute {
+    std::string name;
+    ConstId value = kNone;
 };
 struct ForeignObject {
     std::string name;
@@ -1461,6 +1486,15 @@ struct ForeignObject {
     ConstId parameter = kNone;  ///< Effective elaboration-time value, independent of runtime slots.
     bool localParameter = false;
     ForeignVariableKind variable = ForeignVariableKind::None;
+    bool cell = false;
+    bool automatic = false;
+    bool expanded = false;
+    std::vector<ForeignPort> ports;
+    std::vector<ForeignAttribute> attributes;
+    std::vector<ArrayDim> packedRanges;
+    std::string generateArray;
+    std::int32_t generateIndex = 0;
+    bool virtualMethod = false;
 };
 /// Declaration metadata for a whole integral actual, independent of storage
 /// lifetime. Call arguments keep their existing numeric access capabilities.
@@ -1472,6 +1506,7 @@ struct ForeignArgument {
     bool scalar = false;
     bool integer = false;
     ForeignVariableKind variable = ForeignVariableKind::None;
+    bool partSelect = false;
 };
 /// A source coverage point. Counts live in the executing Context.
 struct CodePoint {

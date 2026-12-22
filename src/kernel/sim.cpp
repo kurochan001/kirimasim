@@ -688,6 +688,11 @@ void Scheduler::runPostponed(ProcessId p, const FileTargets* to) {
     }
 }
 
+void Scheduler::observeVpiContainers() {
+    if (vpiContainers_) return;
+    retainHeapHook();
+    vpiContainers_ = true;
+}
 void Scheduler::retainHeapHook() {
     if (heapMonitorCount_++ == 0) {
         previousHeapHook_ = ctx_.heap().setChangeHook({&changedHeap, this});
@@ -1551,6 +1556,29 @@ void Scheduler::schedule(Region r, Event e, std::uint64_t delay) {
     pushFuture({time_ + delay, seq_++, r, e});
 }
 
+std::vector<Scheduler::QueuedTime> Scheduler::queuedTimes() const {
+    std::vector<QueuedTime> result;
+    const auto collect = [&](std::uint64_t tick, const Event& event) {
+        if (event.kind == Kind::Vpi && !ctx_.vpi().scheduledLive(event.id, event.gen)) return;
+        if (event.kind == Kind::TimingTimer) {
+            const auto& check = timingChecks_[event.id];
+            if (!check.active || check.generation != event.gen) return;
+        }
+        result.push_back({tick, event.kind == Kind::Vpi ? event.id : UINT32_MAX});
+    };
+    if (!postponed_) {
+        for (int i = 0; i < static_cast<int>(Region::Postponed); ++i)
+            for (const auto& event : regions_[i])
+                collect(time_, event);
+    }
+    for (const auto& bucket : wheel_)
+        for (const auto& row : bucket)
+            collect(row.time, row.event);
+    for (const auto& row : heap_)
+        collect(row.time, row.event);
+    std::ranges::sort(result, {}, &QueuedTime::ticks);
+    return result;
+}
 void Scheduler::vpiSchedule(Region region, std::uint32_t id, std::uint64_t generation,
                             std::uint64_t delay) {
     if (postponed_ && delay == 0) {
@@ -3008,6 +3036,9 @@ void Scheduler::hold(Hold level, ProcessId owner, const SlotPart& part) {
     const std::uint32_t n = part.numElems == 0 ? l.elements : part.numElems;
     const std::uint32_t lsb = part.width == 0 ? 0 : part.lsb;
     const std::uint32_t width = part.width == 0 ? l.width : part.width;
+    if (level == Hold::Force && ctx_.vpi().enabled())
+        for (std::uint32_t e = part.firstElem; e < part.firstElem + n; ++e)
+            ctx_.vpi().forceStarted(part.slot, e);
     std::vector<ProcessId>& who = h.owner[static_cast<int>(level)];
     for (std::uint32_t e = part.firstElem; e < part.firstElem + n; ++e)
         for (std::uint32_t i = lsb; i < lsb + width; ++i) {
@@ -3070,9 +3101,10 @@ void Scheduler::writeHeld(Hold level, ProcessId owner, SlotBits at, const std::u
         } catch (const std::length_error&) {
             outOfMemory();
         }
-        return;
+    } else {
+        showHeld(s, elem, lsb, width);
     }
-    showHeld(s, elem, lsb, width);
+    if (level == Hold::Force && ctx_.vpi().enabled()) ctx_.vpi().forceWritten(s, elem);
 }
 
 void Scheduler::release(Hold level, const SlotPart& part) {
@@ -3624,6 +3656,8 @@ void Scheduler::changedHeap(void* frame, HeapRoot root) noexcept {
     auto& s = *static_cast<Scheduler*>(frame);
     if (s.ending_) return;
     try {
+        if (s.vpiContainers_ && root.kind == HeapRoot::Kind::Container)
+            s.ctx_.vpi().containerChanged(root.bits);
         if (root.kind == HeapRoot::Kind::Cell && !s.coverageCellClocks_.empty()) {
             const auto it = s.coverageCellClocks_.find(root.bits);
             if (it != s.coverageCellClocks_.end()) s.sampleCoverageClocks(it->second);

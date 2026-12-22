@@ -450,7 +450,31 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
         const auto declare = [&](const ast::LocalAssertionVarSymbol& var) {
             const auto& type = var.getType();
             if (!type.isIntegral()) unsupported(at, "an assertion local variable of this type");
-            return newLocal(typeOf(type, at), &var);
+            const auto storage = typeOf(type, at);
+            if (foreignEnabled_ && inst.symbol.kind == ast::SymbolKind::Property &&
+                !var.name.empty()) {
+                sir::ForeignObject row;
+                row.scope = inst.symbol.getHierarchicalPath();
+                row.leafName = var.name;
+                row.name = row.scope + "." + row.leafName;
+                if (std::ranges::find(design_.foreignObjects, row.name,
+                                      &sir::ForeignObject::name) == design_.foreignObjects.end()) {
+                    row.automatic = true;
+                    row.scale = timeScale();
+                    row.location = loc(var.location);
+                    row.left = storage.width - 1;
+                    row.variable = sir::isFourState(storage) ? sir::ForeignVariableKind::Logic
+                                                             : sir::ForeignVariableKind::Bit;
+                    if (type.getCanonicalType().kind == ast::SymbolKind::PredefinedIntegerType &&
+                        type.getCanonicalType().as<ast::PredefinedIntegerType>().integerKind ==
+                            ast::PredefinedIntegerType::Int) {
+                        row.variable = sir::ForeignVariableKind::Int;
+                        row.integer = true;
+                    }
+                    design_.foreignObjects.push_back(std::move(row));
+                }
+            }
+            return newLocal(storage, &var);
         };
         for (const auto* var : inst.localVars) {
             if (!var->formalPort) continue;

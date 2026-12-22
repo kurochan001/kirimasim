@@ -4773,7 +4773,15 @@ private:
                                                 access == "function" || access == "operation" ||
                                                 access == "select";
                         const bool literal = access == "string-literal" || access == "parameter" ||
-                                             access == "container";
+                                             access == "container" || access == "scope";
+                        if (access == "scope" &&
+                            (!isValue(i) || ty(i) != u2(1) ||
+                             !std::ranges::any_of(d_.foreignObjects, [&](const auto& row) {
+                                 return row.name == ops[i + 3].text &&
+                                        (row.scopeKind == ForeignScopeKind::Module ||
+                                         row.scopeKind == ForeignScopeKind::Generate);
+                             })))
+                            bad("VPI scope argument requires a reflected module or generate scope");
                         if (!bound && !expression && !literal && access != "value")
                             bad("invalid VPI argument access kind");
                         if (unbound == bound || deferred != expression)
@@ -4804,8 +4812,13 @@ private:
                                     declaration.right > INT32_MAX || !isValue(i) ||
                                     !isIntegral(ty(i)) || ty(i).width == 0 ||
                                     span != ty(i).width - 1 || unbound ||
-                                    ops[i + 4].text != "variable" || ops[i + 3].text.empty() ||
-                                    !offset || offset->aWords.empty() || offset->aWords[0] != 0 ||
+                                    (ops[i + 4].text != "variable" &&
+                                     !(declaration.partSelect && ops[i + 4].text == "net")) ||
+                                    ops[i + 3].text.empty() || !offset || offset->aWords.empty() ||
+                                    (!declaration.partSelect && offset->aWords[0] != 0) ||
+                                    (declaration.partSelect &&
+                                     (declaration.scalar || declaration.integer ||
+                                      declaration.variable != ForeignVariableKind::None)) ||
                                     std::ranges::any_of(offset->bWords,
                                                         [](auto w) { return w != 0; }) ||
                                     (declaration.scalar &&
@@ -5308,16 +5321,83 @@ std::vector<VerifyError> verify(const Design& design) {
         if (!inserted && it->second != signature)
             errors.push_back({"DPI exports", "invalid or conflicting scoped DPI export"});
     }
+    std::map<std::string, std::string> generateArrays;
+    std::set<std::pair<std::string, std::int32_t>> generateIndices;
+    for (const auto& object : design.foreignObjects)
+        if (object.scopeKind == ForeignScopeKind::GenerateArray)
+            generateArrays.emplace(object.name, object.scope);
     std::set<std::string> foreignNames;
     for (const auto& object : design.foreignObjects) {
-        if (object.name.empty() || !foreignNames.insert(object.name).second)
+        if (!object.generateArray.empty()) {
+            const auto owner = generateArrays.find(object.generateArray);
+            if (object.scopeKind != ForeignScopeKind::Generate || owner == generateArrays.end() ||
+                owner->second != object.scope ||
+                !generateIndices.emplace(object.generateArray, object.generateIndex).second)
+                errors.push_back({"foreign objects", "invalid generate array member"});
+        } else if (object.generateIndex != 0)
+            errors.push_back({"foreign objects", "generate index without an array"});
+        const bool automaticDeclaration = object.automatic && object.slot == kNone &&
+                                          object.variable != ForeignVariableKind::None;
+        if (automaticDeclaration &&
+            (object.left < INT32_MIN || object.left > INT32_MAX || object.right < INT32_MIN ||
+             object.right > INT32_MAX || std::abs(object.left - object.right) >= INT32_MAX ||
+             (object.scalar && object.left != object.right) ||
+             object.variable > ForeignVariableKind::Enum))
+            errors.push_back({"foreign objects", "invalid automatic declaration"});
+        if (!object.packedRanges.empty()) {
+            Type type{};
+            if (object.slot != kNone && object.slot.index() < design.slots.size())
+                type = design.slot(object.slot).type;
+            if ((type.kind == TypeKind::DynArray || type.kind == TypeKind::Queue) &&
+                type.detail.index() < design.types.size())
+                type = design.types[type.detail.index()].value;
+            std::uint64_t remaining = isIntegral(type) ? type.width : 0;
+            for (const auto& dim : object.packedRanges) {
+                if (dim.left < INT32_MIN || dim.left > INT32_MAX || dim.right < INT32_MIN ||
+                    dim.right > INT32_MAX) {
+                    remaining = 0;
+                    break;
+                }
+                const auto span = static_cast<std::uint64_t>(std::abs(dim.left - dim.right)) + 1;
+                remaining = remaining % span ? 0 : remaining / span;
+            }
+            if (remaining != 1) errors.push_back({"foreign objects", "invalid packed dimensions"});
+        }
+        std::set<std::string> attributeNames;
+        for (const auto& attribute : object.attributes) {
+            if (attribute.name.empty() || !attributeNames.emplace(attribute.name).second ||
+                attribute.value.index() >= design.constants.size() || object.slot == kNone) {
+                errors.push_back({"foreign objects", "invalid declaration attribute"});
+                continue;
+            }
+            const auto type = design.constant(attribute.value).type;
+            if (!isIntegral(type) && type.kind != TypeKind::Real)
+                errors.push_back({"foreign objects", "invalid attribute constant type"});
+        }
+        for (std::size_t p = 0; p < object.ports.size(); ++p) {
+            const auto& port = object.ports[p];
+            if (object.scopeKind != ForeignScopeKind::Module || port.direction > Direction::Inout ||
+                port.width > INT32_MAX || port.index > INT32_MAX ||
+                (p && object.ports[p - 1].index >= port.index))
+                errors.push_back({"foreign objects", "invalid reflected port"});
+        }
+        if ((object.cell && object.scopeKind != ForeignScopeKind::Module) ||
+            (object.expanded &&
+             (object.slot == kNone || object.slot.index() >= design.slots.size() ||
+              design.slot(object.slot).kind == SlotKind::Var)))
+            errors.push_back({"foreign objects", "invalid instance or net property"});
+        if (object.virtualMethod && object.scopeKind != ForeignScopeKind::Task &&
+            object.scopeKind != ForeignScopeKind::Function)
+            errors.push_back({"foreign objects", "invalid virtual method"});
+        if (object.name.empty() ? object.scopeKind != ForeignScopeKind::Assertion
+                                : !foreignNames.insert(object.name).second)
             errors.push_back({"foreign objects", "empty or duplicate reflected name"});
         if (object.slot != kNone && object.slot.index() >= design.slots.size())
             errors.push_back({"foreign objects", "reflected slot is out of range"});
         if (static_cast<unsigned>(object.scopeKind) >
-                static_cast<unsigned>(ForeignScopeKind::Generate) ||
+                static_cast<unsigned>(ForeignScopeKind::ClassParameter) ||
             (int(object.slot != kNone) + int(object.scopeKind != ForeignScopeKind::None) +
-                 int(object.parameter != kNone) !=
+                 int(object.parameter != kNone) + int(automaticDeclaration) !=
              1))
             errors.push_back({"foreign objects", "reflected scope kind does not match storage"});
         const Constant* parameter = nullptr;
@@ -5334,25 +5414,32 @@ std::vector<VerifyError> verify(const Design& design) {
                     errors.push_back(
                         {"foreign objects", "parameter string exceeds VPI size range"});
             }
-        } else if (object.localParameter)
+        } else if (object.localParameter && object.scopeKind != ForeignScopeKind::ClassParameter)
             errors.push_back({"foreign objects", "local parameter flag requires a parameter"});
         if (object.slot != kNone && object.slot.index() < design.slots.size() &&
             !isIntegral(design.slot(object.slot).type) &&
             design.slot(object.slot).type.kind != TypeKind::Real &&
-            design.slot(object.slot).type.kind != TypeKind::ShortReal)
-            errors.push_back({"foreign objects", "reflected value requires numeric storage"});
+            design.slot(object.slot).type.kind != TypeKind::ShortReal &&
+            design.slot(object.slot).type.kind != TypeKind::Class &&
+            design.slot(object.slot).type.kind != TypeKind::Event &&
+            design.slot(object.slot).type.kind != TypeKind::VirtualInterface &&
+            design.slot(object.slot).type.kind != TypeKind::String &&
+            !isContainer(design.slot(object.slot).type))
+            errors.push_back({"foreign objects", "unsupported storage for reflected value"});
         if (object.netWritable && !isNetWriteSlot(design, object.slot))
             errors.push_back({"foreign objects",
                               "net-write capability needs a whole public net, registered or held"});
         const Type* valueType = parameter ? &parameter->type : nullptr;
         if (object.slot != kNone && object.slot.index() < design.slots.size())
             valueType = &design.slot(object.slot).type;
-        if (object.scalar &&
+        if (object.scalar && !automaticDeclaration &&
             (object.integer || !valueType || !isIntegral(*valueType) || valueType->width != 1))
             errors.push_back(
                 {"foreign objects", "reflected scalar requires one-bit integral storage"});
-        if (object.variable != ForeignVariableKind::None &&
-            (!valueType || object.slot == kNone || design.slot(object.slot).kind != SlotKind::Var ||
+        if (!automaticDeclaration && object.variable != ForeignVariableKind::None &&
+            (!valueType || object.slot == kNone ||
+             (design.slot(object.slot).kind != SlotKind::Var &&
+              object.variable != ForeignVariableKind::Int) ||
              !variableFits(object.variable, *valueType, object.integer)))
             errors.push_back({"foreign objects", "declared variable type does not fit storage"});
         if (object.scale.unit < kMinTimeExponent || object.scale.unit > kMaxTimeExponent ||

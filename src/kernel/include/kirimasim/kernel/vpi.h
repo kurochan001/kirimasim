@@ -15,6 +15,7 @@
 
 namespace kirimasim::kernel {
 class Context;
+struct TimeFormat;
 enum class Region : std::uint8_t;
 
 struct VpiType {
@@ -57,6 +58,7 @@ struct VpiArgument {
     void* context = nullptr;
     std::uint32_t evaluator = 0;
     bool (*evaluate)(void*, std::uint32_t, std::span<W4>) = nullptr;
+    bool scope = false;  ///< Use the existing named scope handle as the argument.
 };
 struct VpiObjectInfo {
     std::string name, file, scopeName, parentName, leafName;
@@ -70,6 +72,19 @@ struct VpiObjectInfo {
     bool indexed = false;
     bool scalar = false;  ///< Declaration metadata, independent of packed width.
     int elementKind = 0;  ///< VPI type of an array's elements; 0 for vpiReg or vpiNet.
+    std::string definition;
+    bool cell = false, automatic = false, expanded = false;
+    int portDirection = 0, portIndex = 0;
+    std::vector<std::pair<std::int64_t, std::int64_t>> packedRanges;
+    bool packedSelection = false;
+    VpiType dynamicType;
+    std::optional<std::uint32_t> dynamicIndex;
+    bool unitScope = false;
+    bool virtualMethod = false;
+    bool localParameter = false;
+    bool managed = false;  ///< Opaque handle slot, never readable or writable as bits.
+    std::string generateArray;
+    std::int32_t generateIndex = 0;
 };
 /// P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays"): a
 /// terminal as written: the full name of the object it names and the bits.
@@ -96,6 +111,8 @@ struct VpiTimingObject {
     std::vector<std::uint32_t> rows;       ///< Kernel module path rows, or the check's index.
     std::array<std::int64_t, 2> limits{};  ///< A check's limits as written.
     unsigned limitCount = 0;
+    bool conditional = false;
+    std::string condition;  ///< Reflected signal name, empty for other expressions.
 };
 struct VpiRoutine {
     std::string name;
@@ -123,12 +140,16 @@ public:
     bool startup(void (**routines)());
     void ownLibrary(void*, void (*close)(void*));
     [[nodiscard]] std::vector<VpiRoutine> routines() const;
+    [[nodiscard]] bool observesUnresolvedTasks() const noexcept;
+    std::uint32_t unresolvedTask(std::string_view name);
     [[nodiscard]] std::string error() const;
+    [[nodiscard]] vpiHandle interactiveScope() const noexcept;
     [[nodiscard]] bool registrationFailed() const;
     void reportError(std::string);
     void configure(std::vector<std::string> argv, std::string version, int precision,
                    bool observe = true);
     vpiHandle object(VpiObjectInfo);
+    void attribute(vpiHandle owner, std::string name, VpiValue value);
     vpiHandle parameter(VpiObjectInfo, VpiValue, int constantType, bool local, std::string text);
     /// A path declaration or a timing check, with its terms (P6 M7).
     vpiHandle timingObject(VpiTimingObject);
@@ -144,7 +165,13 @@ public:
     void beginRuntime();
     void start();
     void finish();
+    void timeFormatCall(const TimeFormat&, bool hasArguments);
+    void timingViolation(std::uint32_t check) noexcept;
+    void errorReport(std::string_view message, std::string_view file, std::uint32_t line);
     [[nodiscard]] bool watches(SlotId) const noexcept;
+    void forceStarted(SlotId, std::uint32_t element);
+    void forceWritten(SlotId, std::uint32_t element);
+    void containerChanged(std::uint64_t token);
     void changed(SlotId, std::uint32_t element, const std::uint64_t* words);
     /// After a strength publication: the vpiStrengthVal value-change
     /// callbacks whose net's strengths it changed (VPI_SPEC.md, "Strength

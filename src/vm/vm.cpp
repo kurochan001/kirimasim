@@ -12383,6 +12383,7 @@ private:
                         return true;
                     }
                 }
+                vpi_.timeFormatCall(tf, ops.size() == 5);
                 timeFormat_ = std::move(tf);
                 return true;
             }

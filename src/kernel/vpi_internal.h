@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #pragma once
+#include "kirimasim/kernel/format.h"
 #include "kirimasim/kernel/strength_store.h"
 #include "kirimasim/kernel/vpi.h"
 #include "kirimasim/kernel/vpi_host.h"
@@ -13,6 +14,7 @@
 
 namespace kirimasim::kernel {
 Context* vpiContext() noexcept;
+constexpr bool netType(int kind) noexcept { return kind == vpiNet || kind == vpiIntNet; }
 /// A type of variable that a declaration gives (VPI_SPEC.md, "Objects and
 /// iteration"); arrays, nets, bits and scopes are not.
 constexpr bool variableType(int kind) noexcept {
@@ -22,6 +24,9 @@ constexpr bool variableType(int kind) noexcept {
         case vpiByteVar:
         case vpiShortIntVar:
         case vpiIntVar:
+        case vpiStringVar:
+        case vpiClassVar:
+        case vpiVirtualInterfaceVar:
         case vpiLongIntVar:
         case vpiIntegerVar:
         case vpiTimeVar:
@@ -37,7 +42,18 @@ constexpr int elementType(const VpiObjectInfo& array) noexcept {
     return array.elementKind != 0 ? array.elementKind : array.binding.net ? vpiNet : vpiReg;
 }
 struct Vpi::Impl {
-    enum class Kind { Object, Bound, Routine, Call, Argument, Iterator, Callback, Constant, Event };
+    enum class Kind {
+        Object,
+        Bound,
+        Routine,
+        Call,
+        Argument,
+        Iterator,
+        Callback,
+        Constant,
+        Event,
+        TimeQueue
+    };
     struct Parameter {
         VpiValue value;
         int constantType;
@@ -63,6 +79,7 @@ struct Vpi::Impl {
         std::vector<vpiHandle> items;
         std::size_t cursor = 0;
         std::int64_t constant = 0;
+        std::uint64_t ticks = 0;
         std::unique_ptr<Parameter> parameter;
         std::unique_ptr<Timing> timing;
     };
@@ -100,6 +117,9 @@ struct Vpi::Impl {
         s_vpi_value value{};
         VpiObjectInfo target;
         VpiValue last;
+        std::uint64_t lastHandle = 0;
+        std::uint64_t lastSize = 0;
+        std::string lastString;
         ValueStorage storage;
         bool live = true, globalTime = false;
         std::uint64_t generation = 1;
@@ -136,12 +156,39 @@ struct Vpi::Impl {
     std::vector<Site> sites;
     std::vector<Invocation*> stack;
     std::vector<std::unique_ptr<Callback>> callbacks;
+    std::vector<vpiHandle> timingChecks;
+    vpiHandle activeTimeFormat = nullptr;
+    vpiHandle interactiveScope = nullptr;
+    std::optional<TimeFormat> timeFormatSnapshot;
+    bool timeFormatArguments = false;
+    vpiHandle timeFormatHandle();
+    std::vector<int> observedSignals;
+    bool observeSignal(int number);
+    void releaseSignal(int number) noexcept;
+    void pollSignals();
+    void clearSignals() noexcept;
+    void action(int reason, vpiHandle object = nullptr);
+    void notifyError(int reason, std::string_view text, std::string_view file = {},
+                     std::uint32_t line = 0);
+    unsigned apiDepth = 0;
+    bool notifyingError = false;
+    int errorState = 0;
+    std::string errorFile;
+    std::uint32_t errorLine = 0;
     s_vpi_time queryTime{};
     s_vpi_value queryValue{};
     /// The value-change callbacks not removed, in the order they were
     /// registered. One removed while they are being told of a change leaves
     /// the list when the telling ends.
     std::vector<std::uint32_t> valueChanges;
+    std::vector<std::uint32_t> sizeChanges;
+    std::vector<std::pair<SlotId, std::uint32_t>> pendingForces;
+    bool hasForceCallbacks = false;
+    struct StringChange {
+        SlotBits slot;
+        std::string oldValue;
+    };
+    std::vector<StringChange> changingStrings;
     std::uint32_t notifying = 0;
     bool valueChangesStale = false;
     std::vector<std::uint32_t> nextTimeCallbacks;
@@ -182,6 +229,9 @@ struct Vpi::Impl {
     VpiObjectInfo info(vpiHandle);
     const VpiArgument* argument(Object&);
     static bool contains(const SlotLayout& layout, SlotBits at, std::uint32_t width) noexcept;
+    std::optional<std::uint64_t> handleWord(const VpiObjectInfo&);
+    std::optional<std::uint64_t> containerSize(const VpiObjectInfo&);
+    void sizeChanged(Callback&);
     VpiValue read(vpiHandle);
     VpiValue read(const VpiObjectInfo&);
     bool transferArray(vpiHandle, p_vpi_arrayvalue, const PLI_INT32* indices, PLI_UINT32 count,
@@ -196,6 +246,6 @@ struct Vpi::Impl {
     std::optional<std::uint64_t> delay(p_vpi_time, int unit);
     std::optional<std::uint64_t> callbackDelay(int reason, p_vpi_time, int unit);
     static std::optional<Region> callbackRegion(int reason) noexcept;
-    void invoke(Callback&);
+    void invoke(Callback&, vpiHandle object = nullptr, char* unresolved = nullptr);
 };
 }  // namespace kirimasim::kernel

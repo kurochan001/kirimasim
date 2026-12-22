@@ -6,6 +6,7 @@
 #ifndef VPI_USER_H
 #define VPI_USER_H
 #define KIRIMASIM_VPI_USER_H
+#include "vpi_compatibility.h"
 #include <stdarg.h>
 #include <stdint.h>
 #ifdef __cplusplus
@@ -130,15 +131,40 @@ typedef struct t_vpi_vlog_info {
 #define vpiLineNo 6
 #define vpiTimeUnit 11
 #define vpiTimePrecision 12
+#define vpiTopModule 7
+#define vpiCellInstance 8
+#define vpiDefName 9
+#define vpiExpanded 25
+#define vpiAutomatic 50
+#define vpiIsProtected 74
+#define vpiIsMemory 73
+#define vpiConstantSelect 53
 #define vpiConstType 40
 #define vpiLocalParam 70
 #define vpiParameter 41
+#define vpiPartSelect 42
+#define vpiAttribute 105
+/* Annex M property used by vpi_get64. */
+#define vpiObjId 660
 #define vpiRealConst 2
 #define vpiBinaryConst 3
 #define vpiStringConst 6
 #define vpiScalar 17
 #define vpiVector 18
 #define vpiModule 32
+#define vpiNamedEvent 34
+#define vpiSimNet 126
+#define vpiPrimitive 103
+#define vpiPrimTerm 46
+#define vpiTableEntry 58
+#define vpiUdp 65
+#define vpiUdpDefn 66
+#define vpiCondition 71
+#define vpiSetInteractiveScope 69
+#define vpiPort 44
+#define vpiPortIndex 29
+#define vpiArray 28
+#define vpiInterModPath 26
 #define vpiReg 48
 #define vpiNet 36
 #define vpiIntegerVar 25
@@ -157,6 +183,7 @@ typedef struct t_vpi_vlog_info {
 #define vpiCallback 107
 #define vpiSysFuncCall 56
 #define vpiSysTaskCall 57
+#define vpiActiveTimeFormat 119
 #define vpiScope 84
 #define vpiArgument 89
 #define vpiVariables 100
@@ -168,6 +195,7 @@ typedef struct t_vpi_vlog_info {
 #define vpiNamedFork 35
 #define vpiTask 59
 #define vpiFunction 20
+#define vpiGenScopeArray 133
 #define vpiGenScope 134
 #define vpiIterator 27
 #define vpiNetBit 37
@@ -232,6 +260,7 @@ typedef struct t_vpi_vlog_info {
 #define vpiNegedge (vpiEdgex0 | vpiEdge10 | vpiEdge1x)
 #define vpiAnyEdge (vpiPosedge | vpiNegedge)
 #define vpiSchedEvent 53
+#define vpiTimeQueue 64
 #define vpiScheduled 46
 #define vpiSupplyDrive 0x80
 #define vpiStrongDrive 0x40
@@ -272,6 +301,13 @@ typedef struct t_vpi_vlog_info {
 #define vpiCancelEvent 7
 #define vpiReturnEvent 4096
 #define cbValueChange 1
+#define cbForce 3
+#define cbEndOfRestart 18
+#define cbUnresolvedSystf 24
+#define cbSignal 29
+#define cbError 13
+#define cbTchkViolation 14
+#define cbPLIError 28
 #define cbAtStartOfSimTime 5
 #define cbReadWriteSynch 6
 #define cbReadOnlySynch 7
@@ -285,6 +321,7 @@ typedef struct t_vpi_vlog_info {
 #define vpiStop 66
 #define vpiFinish 67
 #define vpiCompile 1
+#define vpiPLI 2
 #define vpiRun 3
 #define vpiNotice 1
 #define vpiWarning 2
@@ -339,6 +376,8 @@ KIRIMASIM_VPI_IMPORT vpiHandle vpi_register_cb KIRIMASIM_VPI_PARAMS((p_cb_data))
 KIRIMASIM_VPI_IMPORT void vpi_get_cb_info KIRIMASIM_VPI_PARAMS((vpiHandle, p_cb_data));
 KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_remove_cb KIRIMASIM_VPI_PARAMS((vpiHandle));
 KIRIMASIM_VPI_IMPORT vpiHandle vpi_handle KIRIMASIM_VPI_PARAMS((PLI_INT32, vpiHandle));
+KIRIMASIM_VPI_IMPORT vpiHandle vpi_handle_multi KIRIMASIM_VPI_PARAMS((PLI_INT32, vpiHandle,
+                                                                      vpiHandle, ...));
 KIRIMASIM_VPI_IMPORT vpiHandle vpi_handle_by_name KIRIMASIM_VPI_PARAMS((PLI_BYTE8*, vpiHandle));
 KIRIMASIM_VPI_IMPORT vpiHandle vpi_handle_by_index KIRIMASIM_VPI_PARAMS((vpiHandle, PLI_INT32));
 KIRIMASIM_VPI_IMPORT vpiHandle vpi_handle_by_multi_index KIRIMASIM_VPI_PARAMS((vpiHandle, PLI_INT32,
@@ -348,6 +387,7 @@ KIRIMASIM_VPI_IMPORT vpiHandle vpi_scan KIRIMASIM_VPI_PARAMS((vpiHandle));
 KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_compare_objects KIRIMASIM_VPI_PARAMS((vpiHandle, vpiHandle));
 KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_release_handle KIRIMASIM_VPI_PARAMS((vpiHandle));
 KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_free_object KIRIMASIM_VPI_PARAMS((vpiHandle));
+KIRIMASIM_VPI_IMPORT PLI_INT64 vpi_get64 KIRIMASIM_VPI_PARAMS((PLI_INT32, vpiHandle));
 KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_get KIRIMASIM_VPI_PARAMS((PLI_INT32, vpiHandle));
 KIRIMASIM_VPI_IMPORT PLI_BYTE8* vpi_get_str KIRIMASIM_VPI_PARAMS((PLI_INT32, vpiHandle));
 KIRIMASIM_VPI_IMPORT void vpi_get_value KIRIMASIM_VPI_PARAMS((vpiHandle, p_vpi_value));

@@ -520,9 +520,17 @@ public:
 
     /// Internal VPI work is not a user process or fork child.
     void vpiSchedule(Region, std::uint32_t id, std::uint64_t generation, std::uint64_t delay);
+    /// Query the live scheduler queues, including the current time only
+    /// while work before read-only synchronization remains (37.81).
+    struct QueuedTime {
+        std::uint64_t ticks;
+        std::uint32_t callback;
+    };
+    [[nodiscard]] std::vector<QueuedTime> queuedTimes() const;
     /// A scheduled VPI event was canceled: the next advance removes the
     /// events that are no longer live before it chooses the next time.
     void vpiCanceled() noexcept { vpiStale_ = true; }
+    void observeVpiContainers();
     void vpiForce(SlotBits, const std::uint64_t* value, bool release);
     bool vpiCallbackPoint(Region, bool cleanup = false);
     [[nodiscard]] Region executingRegion() const noexcept { return executingRegion_; }
@@ -1688,6 +1696,7 @@ private:
     std::vector<std::vector<Future>> wheel_ = std::vector<std::vector<Future>>(kWheel);
     std::uint64_t wheelCount_ = 0;
     bool vpiStale_ = false;
+    bool vpiContainers_ = false;
     std::vector<Future> heap_;  ///< 4-ary min-heap by (time, region, seq).
     std::vector<Future> due_;   ///< Scratch: the events due at one advance.
     std::uint64_t seq_ = 0;

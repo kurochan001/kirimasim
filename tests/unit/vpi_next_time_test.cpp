@@ -10,6 +10,53 @@
 
 namespace {
 namespace k = kirimasim::kernel;
+
+TEST(VpiTimeQueue, LiveTimesAndCallbacksAcrossWheelAndHeap) {
+    k::Context context;
+    context.vpi().configure({"test"}, "test", -9);
+    k::Vpi::Entry enter(context);
+    context.vpi().beginRuntime();
+    const auto delay = [](std::uint64_t ticks) {
+        s_vpi_time time{};
+        time.type = vpiSimTime;
+        time.high = static_cast<PLI_UINT32>(ticks >> 32);
+        time.low = static_cast<PLI_UINT32>(ticks);
+        s_cb_data cb{};
+        cb.reason = cbAfterDelay;
+        cb.time = &time;
+        cb.cb_rtn = [](p_cb_data) -> PLI_INT32 { return 0; };
+        return vpi_register_cb(&cb);
+    };
+    constexpr std::uint64_t far = (std::uint64_t{1} << 34) + 9;
+    EXPECT_NE(delay(far), nullptr);
+    EXPECT_NE(delay(7), nullptr);
+    auto removed = delay(7);
+    ASSERT_NE(removed, nullptr);
+    EXPECT_EQ(vpi_remove_cb(delay(8)), 1);
+    auto times = vpi_iterate(vpiTimeQueue, nullptr);
+    auto first = vpi_scan(times);
+    ASSERT_NE(first, nullptr);
+    auto again = vpi_scan(vpi_iterate(vpiTimeQueue, nullptr));
+    EXPECT_EQ(vpi_compare_objects(first, again), 1);
+    auto callbacks = vpi_iterate(vpiCallback, first);
+    EXPECT_NE(vpi_scan(callbacks), nullptr);
+    EXPECT_NE(vpi_scan(callbacks), nullptr);
+    EXPECT_EQ(vpi_scan(callbacks), nullptr);
+    ASSERT_EQ(vpi_remove_cb(removed), 1);
+    callbacks = vpi_iterate(vpiCallback, first);
+    EXPECT_NE(vpi_scan(callbacks), nullptr);
+    EXPECT_EQ(vpi_scan(callbacks), nullptr);
+    s_vpi_time result{};
+    result.type = vpiSimTime;
+    vpi_get_time(first, &result);
+    EXPECT_EQ(result.low, 7U);
+    auto second = vpi_scan(times);
+    ASSERT_NE(second, nullptr);
+    vpi_get_time(second, &result);
+    EXPECT_EQ(result.low, 9U);
+    EXPECT_EQ(result.high, 4U);
+    EXPECT_EQ(vpi_scan(times), nullptr);
+}
 struct Capture {
     std::FILE* file = std::tmpfile();
     ~Capture() {

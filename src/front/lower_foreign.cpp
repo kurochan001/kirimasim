@@ -2,9 +2,18 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "kirimasim/sir/strength.h"
 #include "lowerer.h"
+#include "slang/ast/Compilation.h"
 #include "slang/ast/expressions/CallExpression.h"
 #include "slang/ast/expressions/ConversionExpression.h"
+#include "slang/ast/expressions/MiscExpressions.h"
 #include "slang/ast/expressions/SelectExpressions.h"
+#include "slang/ast/symbols/AttributeSymbol.h"
+#include "slang/ast/symbols/BlockSymbols.h"
+#include "slang/ast/symbols/ClassSymbols.h"
+#include "slang/ast/symbols/MemberSymbols.h"
+#include "slang/ast/symbols/ParameterSymbols.h"
+#include "slang/ast/symbols/PortSymbols.h"
+#include "slang/ast/symbols/SubroutineSymbols.h"
 #include <algorithm>
 namespace kirimasim::front {
 namespace {
@@ -46,7 +55,8 @@ DeclarationShape declarationShape(const ast::Type& source, sir::Type value) {
     DeclarationShape shape;
     shape.left = value.kind == sir::TypeKind::Real        ? 63
                  : value.kind == sir::TypeKind::ShortReal ? 31
-                                                          : value.width - 1;
+                 : value.width                            ? value.width - 1
+                                                          : 0;
     const ast::Type* type = &source.getCanonicalType();
     while (type->kind == ast::SymbolKind::FixedSizeUnpackedArrayType)
         type = &type->as<ast::FixedSizeUnpackedArrayType>().elementType.getCanonicalType();
@@ -142,8 +152,7 @@ void Lowerer::buildForeignReflection() {
         return;
     }
     if (!sdfAnnotate_) {
-        // P6 M6: what SDF names exists only when the design calls
-        // $sdf_annotate, so SIR without it stays as it was.
+        // Without $sdf_annotate retain only metadata used by VPI.
         const auto plain = [](sir::WrittenTerminal& t) {
             t.name.clear();
             t.msb = t.lsb = 0;
@@ -156,7 +165,11 @@ void Lowerer::buildForeignReflection() {
             for (auto& t : declared.outputs)
                 plain(t);
             if (auto& data = declared.data) plain(*data);
-            declared.condition.clear();
+            // Keep the simple signal link for vpiCondition even without SDF.
+            if (declared.condition.size() != 1 ||
+                declared.condition.front().kind != sir::ConditionNodeKind::Signal ||
+                declared.condition.front().select != sir::TerminalSelect::Whole)
+                declared.condition.clear();
         }
         for (auto& check : design_.timingChecks)
             if (check.written) {
@@ -171,6 +184,130 @@ void Lowerer::buildForeignReflection() {
     }
     design_.foreignReflection = true;
     design_.pathDeclarations = std::move(pathDeclarations_);
+    // Declarations exist independently of call sites and activation records.
+    std::map<const ast::Symbol*, std::pair<std::string, std::int32_t>> generateElements;
+    // One definition per declaring scope. Specializations share the
+    // declaration's parameters and methods, not the values of its parameters.
+    const auto reflectClass = [&](const ast::ClassType& type, const std::string& owner,
+                                  sir::TimeScale scale) {
+        for (const auto& item : type.members()) {
+            if (item.name.empty()) continue;
+            sir::ForeignObject row;
+            if (const auto* method = item.as_if<ast::SubroutineSymbol>()) {
+                if (!method->getSyntax() || method->flags.has(ast::MethodFlags::Constructor))
+                    continue;
+                row.scopeKind = method->subroutineKind == ast::SubroutineKind::Task
+                                    ? sir::ForeignScopeKind::Task
+                                    : sir::ForeignScopeKind::Function;
+                row.virtualMethod = method->isVirtual();
+                row.automatic = method->defaultLifetime == ast::VariableLifetime::Automatic;
+            } else if (const auto* parameter = item.as_if<ast::ParameterSymbol>()) {
+                row.scopeKind = sir::ForeignScopeKind::ClassParameter;
+                row.localParameter = parameter->isLocalParam();
+            } else if (const auto* typeParam = item.as_if<ast::TypeParameterSymbol>()) {
+                row.scopeKind = sir::ForeignScopeKind::ClassParameter;
+                row.localParameter = typeParam->isLocalParam();
+            } else
+                continue;
+            row.leafName = item.name;
+            row.scope = owner;
+            row.name = owner + "::" + row.leafName;
+            row.location = loc(item.location);
+            row.scale = scale;
+            design_.foreignObjects.push_back(std::move(row));
+        }
+    };
+    const auto reflectMembers = [&](const ast::Scope& owner, const std::string& parent,
+                                    sir::TimeScale scale) {
+        for (const auto& member : owner.members()) {
+            if (member.name.empty()) continue;
+            sir::ForeignObject row;
+            switch (member.kind) {
+                case ast::SymbolKind::ClassType:
+                    row.scopeKind = sir::ForeignScopeKind::Class;
+                    reflectClass(member.as<ast::ClassType>(), member.getHierarchicalPath(), scale);
+                    break;
+                case ast::SymbolKind::GenericClassDef: {
+                    row.scopeKind = sir::ForeignScopeKind::Class;
+                    const auto types = member.as<ast::GenericClassDefSymbol>().specializations();
+                    if (!types.empty() && types.front()->kind == ast::SymbolKind::ClassType)
+                        reflectClass(types.front()->as<ast::ClassType>(),
+                                     member.getHierarchicalPath(), scale);
+                    break;
+                }
+                case ast::SymbolKind::Property:
+                    row.scopeKind = sir::ForeignScopeKind::Property;
+                    break;
+                case ast::SymbolKind::ClockingBlock:
+                    row.scopeKind = sir::ForeignScopeKind::Clocking;
+                    break;
+                case ast::SymbolKind::NetType:
+                    row.scopeKind = sir::ForeignScopeKind::Nettype;
+                    break;
+                case ast::SymbolKind::GenerateBlockArray:
+                    row.scopeKind = sir::ForeignScopeKind::GenerateArray;
+                    for (const auto* block : member.as<ast::GenerateBlockArraySymbol>().entries) {
+                        if (block->isUninstantiated) continue;
+                        if (const auto* index = block->getArrayIndex())
+                            if (const auto number = index->as<std::int32_t>())
+                                generateElements.emplace(
+                                    block, std::make_pair(member.getHierarchicalPath(), *number));
+                    }
+                    break;
+                default: continue;
+            }
+            row.name = member.getHierarchicalPath();
+            row.leafName = member.name;
+            row.scope = parent;
+            row.scale = scale;
+            row.location = loc(member.location);
+            design_.foreignObjects.push_back(std::move(row));
+        }
+        for (const auto& sub : owner.membersOfType<ast::SubroutineSymbol>()) {
+            if (sub.name.empty()) continue;
+            const auto name = sub.getHierarchicalPath();
+            const auto present =
+                std::ranges::find(design_.foreignObjects, name, &sir::ForeignObject::name);
+            const bool automatic = sub.defaultLifetime == ast::VariableLifetime::Automatic;
+            if (present != design_.foreignObjects.end()) {
+                present->automatic = automatic;
+            } else {
+                sir::ForeignObject row;
+                row.name = name;
+                row.leafName = sub.name;
+                row.scope = parent;
+                row.scale = scale;
+                row.location = loc(sub.location);
+                row.scopeKind = sub.subroutineKind == ast::SubroutineKind::Task
+                                    ? sir::ForeignScopeKind::Task
+                                    : sir::ForeignScopeKind::Function;
+                row.automatic = automatic;
+                design_.foreignObjects.push_back(std::move(row));
+            }
+            for (const auto& local : sub.membersOfType<ast::VariableSymbol>()) {
+                if (local.kind != ast::SymbolKind::Variable || local.name.empty() ||
+                    local.name == sub.name || local.lifetime != ast::VariableLifetime::Automatic ||
+                    !local.getType().isIntegral())
+                    continue;
+                const auto type = sir::u4(local.getType().getBitWidth());
+                const auto shape = declarationShape(local.getType(), type);
+                if (shape.variable == sir::ForeignVariableKind::None) continue;
+                sir::ForeignObject row;
+                row.name = local.getHierarchicalPath();
+                row.scope = name;
+                row.leafName = local.name;
+                row.location = loc(local.location);
+                row.scale = scale;
+                row.automatic = true;
+                row.variable = shape.variable;
+                row.left = shape.left;
+                row.right = shape.right;
+                row.scalar = shape.scalar;
+                row.integer = shape.integer;
+                design_.foreignObjects.push_back(std::move(row));
+            }
+        }
+    };
     std::map<std::uint32_t, const ast::Symbol*> scopes;
     for (const auto& [symbol, row] : dumpScopeRows_)
         if (!symbol->isValue()) scopes.emplace(row, symbol);
@@ -181,12 +318,32 @@ void Lowerer::buildForeignReflection() {
         const auto& scope = design_.dumpScopes[i];
         sir::ForeignObject row;
         row.name = scope.path;
+        if (const auto it = generateElements.find(&symbol); it != generateElements.end()) {
+            row.generateArray = it->second.first;
+            row.generateIndex = it->second.second;
+        }
         row.leafName = symbol.name;
         row.location = loc(symbol.location);
         if (scope.parent != sir::kNone) row.scope = design_.dumpScopes[scope.parent].path;
-        if (symbol.kind == ast::SymbolKind::Instance)
-            row.scale = timeScaleOf(symbol.as<ast::InstanceSymbol>().body);
-        else if (symbol.isScope())
+        if (symbol.kind == ast::SymbolKind::Instance) {
+            const auto& instance = symbol.as<ast::InstanceSymbol>();
+            row.scale = timeScaleOf(instance.body);
+            row.cell = instance.getDefinition().cellDefine;
+            row.automatic =
+                instance.getDefinition().defaultLifetime == ast::VariableLifetime::Automatic;
+            std::uint32_t ordinal = 0;
+            for (const auto* member : instance.body.getPortList()) {
+                const auto index = ordinal++;
+                const auto* port = member->as_if<ast::PortSymbol>();
+                if (!port || port->direction == ast::ArgumentDirection::Ref) continue;
+                const auto direction =
+                    port->direction == ast::ArgumentDirection::In    ? sir::Direction::Input
+                    : port->direction == ast::ArgumentDirection::Out ? sir::Direction::Output
+                                                                     : sir::Direction::Inout;
+                row.ports.push_back(
+                    {std::string(port->name), direction, port->getType().getBitWidth(), index});
+            }
+        } else if (symbol.isScope())
             row.scale = timeScaleOf(symbol.as<ast::Scope>());
         switch (scope.kind) {
             case sir::DumpScopeKind::Module: row.scopeKind = sir::ForeignScopeKind::Module; break;
@@ -201,22 +358,38 @@ void Lowerer::buildForeignReflection() {
                 row.scopeKind = sir::ForeignScopeKind::Function;
                 break;
         }
+        if (labelSites_.contains(&symbol)) row.scopeKind = sir::ForeignScopeKind::Assertion;
         if (std::none_of(design_.foreignObjects.begin(), design_.foreignObjects.end(),
                          [&](const auto& existing) { return existing.name == row.name; }))
             design_.foreignObjects.push_back(std::move(row));
         if (symbol.kind == ast::SymbolKind::Instance) {
             const auto& body = symbol.as<ast::InstanceSymbol>().body;
             reflectParameters(body, scope.path, timeScaleOf(body));
+            reflectMembers(body, scope.path, timeScaleOf(body));
         } else if (symbol.kind == ast::SymbolKind::GenerateBlock) {
             const auto& block = symbol.as<ast::Scope>();
             reflectParameters(block, scope.path, timeScaleOf(block));
+            reflectMembers(block, scope.path, timeScaleOf(block));
         }
     }
 
+    std::vector<bool> labelled(design_.assertionSites.size());
+    for (const auto& [label, id] : labelSites_)
+        labelled[id] = true;
+    for (std::size_t i = 0; i < design_.assertionSites.size(); ++i) {
+        const auto& site = design_.assertionSites[i];
+        if (labelled[i] || site.directive == 0 || site.scope == sir::kNone) continue;
+        sir::ForeignObject row;
+        row.scopeKind = sir::ForeignScopeKind::Assertion;
+        row.scope = design_.dumpScopes[site.scope].path;
+        design_.foreignObjects.push_back(std::move(row));
+    }
     std::map<std::string, const ast::Symbol*> symbols;
     for (const auto& [symbol, slot] : slots_) {
-        (void)slot;
-        if (symbol->isValue()) symbols.emplace(symbol->getHierarchicalPath(), symbol);
+        if (!symbol->isValue()) continue;
+        const auto& storage = design_.slot(slot);
+        const bool unit = design_.instance(storage.instance).kind == sir::InstanceKind::Unit;
+        symbols.emplace(unit ? storage.name : symbol->getHierarchicalPath(), symbol);
     }
     for (const auto& name : design_.names) {
         const auto found = symbols.find(name.path);
@@ -224,22 +397,67 @@ void Lowerer::buildForeignReflection() {
         const auto& symbol = found->second->as<ast::ValueSymbol>();
         const auto& slot = design_.slot(name.slot);
         if (!sir::isIntegral(slot.type) && slot.type.kind != sir::TypeKind::Real &&
-            slot.type.kind != sir::TypeKind::ShortReal)
+            slot.type.kind != sir::TypeKind::ShortReal && slot.type.kind != sir::TypeKind::Class &&
+            slot.type.kind != sir::TypeKind::Event &&
+            slot.type.kind != sir::TypeKind::VirtualInterface &&
+            slot.type.kind != sir::TypeKind::String && !sir::isContainer(slot.type))
             continue;
         sir::ForeignObject row;
         row.name = name.path;
         row.leafName = symbol.name;
-        row.scope = symbol.getParentScope()->asSymbol().getHierarchicalPath();
+        const auto& owner = design_.instance(slot.instance);
+        row.scope = owner.kind == sir::InstanceKind::Unit
+                        ? owner.scopeName
+                        : symbol.getParentScope()->asSymbol().getHierarchicalPath();
         row.slot = name.slot;
         row.netWritable = sir::isNetWriteSlot(design_, name.slot);
+        const auto& compilation = symbol.getParentScope()->getCompilation();
+        for (const auto* attribute : compilation.getAttributes(symbol)) {
+            const auto& value = attribute->getValue();
+            sir::ConstId id = sir::kNone;
+            if (value.isInteger()) {
+                const auto& bits = value.integer();
+                const auto type =
+                    bits.isSigned() ? sir::s4(bits.getBitWidth()) : sir::u4(bits.getBitWidth());
+                id = constantFrom(value, type, attribute->location).op.asConst();
+            } else if (value.isReal() || value.isShortReal()) {
+                const double n = value.isReal() ? double(value.real()) : double(value.shortReal());
+                id = realConstant({sir::TypeKind::Real, 0}, n).op.asConst();
+            } else
+                continue;
+            auto& list = row.attributes;
+            const auto existing =
+                std::ranges::find(list, attribute->name, &sir::ForeignAttribute::name);
+            if (existing == list.end())
+                list.push_back({std::string(attribute->name), id});
+            else
+                existing->value = id;
+        }
+        if (symbol.kind == ast::SymbolKind::Net)
+            row.expanded = symbol.as<ast::NetSymbol>().expansionHint == ast::NetSymbol::Scalared;
         row.location = loc(symbol.location);
         row.scale = timeScaleOf(*symbol.getParentScope());
         const auto shape = declarationShape(symbol.getType(), slot.type);
+        const ast::Type* packed = &symbol.getType().getCanonicalType();
+        while (packed->kind == ast::SymbolKind::FixedSizeUnpackedArrayType ||
+               packed->kind == ast::SymbolKind::DynamicArrayType ||
+               packed->kind == ast::SymbolKind::QueueType) {
+            packed = &packed->getArrayElementType()->getCanonicalType();
+        }
+        while (packed->kind == ast::SymbolKind::PackedArrayType) {
+            const auto& dimension = packed->as<ast::PackedArrayType>();
+            row.packedRanges.push_back({dimension.range.left, dimension.range.right});
+            packed = &dimension.elementType.getCanonicalType();
+        }
+        if (!row.packedRanges.empty() && packed->getBitWidth() > 1)
+            row.packedRanges.push_back({packed->getBitWidth() - 1, 0});
+        if (row.packedRanges.size() == 1 && !sir::isContainer(slot.type)) row.packedRanges.clear();
         row.left = shape.left;
         row.right = shape.right;
         row.scalar = shape.scalar;
         row.integer = shape.integer;
-        if (slot.kind == sir::SlotKind::Var) row.variable = shape.variable;
+        if (slot.kind == sir::SlotKind::Var || shape.variable == sir::ForeignVariableKind::Int)
+            row.variable = shape.variable;
         design_.foreignObjects.push_back(std::move(row));
     }
 }
@@ -279,8 +497,21 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
         constant(sir::s2(32), static_cast<std::uint64_t>(timeScale().unit)).op,
         constant(sir::s2(32), static_cast<std::uint64_t>(timeScale().precision)).op};
     for (const auto* actual : call.arguments()) {
-        if (actual->kind == ast::ExpressionKind::ArbitrarySymbol)
-            unsupported(actual->sourceRange.start(), "VPI scope or primitive argument");
+        if (actual->kind == ast::ExpressionKind::ArbitrarySymbol) {
+            const auto* symbol = actual->as<ast::ArbitrarySymbolExpression>().symbol.get();
+            if (!symbol || (symbol->kind != ast::SymbolKind::GenerateBlock &&
+                            !(symbol->kind == ast::SymbolKind::Instance &&
+                              symbol->as<ast::InstanceSymbol>().getDefinition().definitionKind ==
+                                  ast::DefinitionKind::Module)))
+                unsupported(actual->sourceRange.start(), "VPI scope or primitive argument");
+            // A scope occupies the same five operands, with no value or binding.
+            operands.push_back(constant(sir::u2(1), 0).op);
+            operands.push_back(sir::Operand::str(""));
+            operands.push_back(constant(sir::u4(64), 0).op);
+            operands.push_back(sir::Operand::str(symbol->getHierarchicalPath()));
+            operands.push_back(sir::Operand::str("scope"));
+            continue;
+        }
         const ast::Expression* expression = actual;
         while (expression->kind == ast::ExpressionKind::Conversion &&
                expression->as<ast::ConversionExpression>().isImplicit())
@@ -331,10 +562,24 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
                     offset = emit(sir::Op::Add, sir::u4(64),
                                   {offset.op, coerce(*place.pos, sir::u4(64), sl).op}, sl);
             }
+            if (expression->kind == E::RangeSelect && place.kind == Place::Kind::Bits &&
+                !place.pos) {
+                const auto& selection = expression->as<ast::RangeSelectExpression>();
+                if (selection.getSelectionKind() == ast::RangeSelectionKind::Simple) {
+                    const auto left = constInt(selection.left()),
+                               right = constInt(selection.right());
+                    if (left && right && std::abs(*left - *right) + 1 == value.type.width)
+                        design_.foreignArguments.push_back(
+                            {site, static_cast<std::uint32_t>((operands.size() - 7) / 5), *left,
+                             *right, false, false, sir::ForeignVariableKind::None, true});
+                }
+            }
             if (!frame) {
                 spelling = design_.slot(place.slot).name;
                 kind = design_.slot(place.slot).kind == sir::SlotKind::Var ? "variable" : "net";
-                if (kind == "net" && expression == root && design_.slot(place.slot).dims.empty())
+                // Both held and resolved whole-net writes require four-state storage.
+                if (kind == "net" && expression == root && design_.slot(place.slot).dims.empty() &&
+                    sir::isIntegral(value.type) && sir::isFourState(value.type))
                     kind = "net-whole";
                 noteRead(rangeOf(place));
                 if (kind == "variable") noteWrite(rangeOf(place));

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "kirimasim/kernel/bits.h"
 #include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/format.h"
 #include "kirimasim/kernel/wide.h"
 #include "vpi_internal.h"
 #include <algorithm>
@@ -9,6 +10,10 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#if defined(__unix__) || defined(__APPLE__)
+#include <pthread.h>
+#include <signal.h>
+#endif
 
 namespace kirimasim::kernel {
 namespace {
@@ -27,6 +32,7 @@ Vpi::Impl& Vpi::implementation() {
 }
 bool Vpi::enabled() const noexcept { return impl_ && impl_->observing; }
 Vpi::Impl::~Impl() {
+    clearSignals();
     callbacks.clear();
     sites.clear();
     objects.clear();
@@ -38,6 +44,9 @@ void Vpi::Impl::fail(std::string text, std::string id) {
     message = std::move(text);
     code = std::move(id);
     errorPending = true;
+    errorState = vpiPLI;
+    errorFile.clear();
+    errorLine = 0;
 }
 void Vpi::Impl::runtimeFailure(std::string text, const VpiObjectInfo* site) {
     fail(std::move(text));
@@ -56,6 +65,9 @@ void Vpi::Impl::registrationError(std::string text) {
 bool Vpi::registrationFailed() const {
     return impl_ && !impl_->resourceFailure && !impl_->registrationMessage.empty();
 }
+vpiHandle Vpi::interactiveScope() const noexcept {
+    return impl_ ? impl_->interactiveScope : nullptr;
+}
 std::string Vpi::error() const {
     if (!impl_) return {};
     if (impl_->resourceFailure) return "VPI resource";
@@ -70,7 +82,9 @@ vpiHandle Vpi::Impl::add(Object object) {
     const Object& made = *objects.back();
     const auto handle = reinterpret_cast<vpiHandle>(objects.back().get());
     handles.emplace(handle, index);
-    if (made.kind == Kind::Object || made.kind == Kind::Bound) {
+    // Ports are reached through the module. An internal signal of the same
+    // name retains its own identity, value and lookup by name.
+    if ((made.kind == Kind::Object || made.kind == Kind::Bound) && made.info.kind != vpiPort) {
         firstOfName.try_emplace(made.info.name, index);
         if (made.named) firstNamed.try_emplace(made.info.name, index);
     }
@@ -101,12 +115,18 @@ VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
     if (object->kind == Kind::Argument) {
         const auto* arg = argument(*object);
         if (!arg) return {};
-        if (arg->binding.isSlot)
-            for (const auto i : designObjects)
-                if (objects[i]->info.name == arg->name) {
-                    result = objects[i]->info;
-                    break;
-                }
+        if (object->info.kind == vpiPartSelect) {
+            result.binding = arg->binding;
+            result.type = arg->value.type;
+            result.name = arg->name;
+            return result;
+        }
+        // A port and its internal signal can share a name. As with
+        // vpi_handle_by_name, a value argument denotes the internal signal.
+        if (arg->binding.isSlot) {
+            const auto found = firstNamed.find(arg->name);
+            if (found != firstNamed.end()) result = objects[found->second]->info;
+        }
         result.type = arg->value.type;
         result.binding = arg->binding;
         // An element of an array argument has its element type; any other
@@ -119,7 +139,7 @@ VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
         if (!arg->name.empty()) result.name = arg->name;
         result.kind = arg->kind != 0              ? arg->kind
                       : arg->name.empty()         ? vpiConstant
-                      : arg->binding.net          ? vpiNet
+                      : arg->binding.net          ? (netType(result.kind) ? result.kind : vpiNet)
                       : variableType(result.kind) ? result.kind
                       : arg->value.type.real      ? vpiRealVar
                                                   : vpiReg;
@@ -130,6 +150,32 @@ bool Vpi::Impl::contains(const SlotLayout& layout, SlotBits at, std::uint32_t wi
     return layout.domain != Domain::Handle && at.elem < layout.elements && at.lsb <= layout.width &&
            width <= layout.width - at.lsb;
 }
+std::optional<std::uint64_t> Vpi::Impl::handleWord(const VpiObjectInfo& info) {
+    const auto& store = context.store();
+    const auto& at = info.binding.slot;
+    if (!info.managed || at.slot.index() >= store.size() ||
+        store.layout(at.slot).domain != kirimasim::kernel::Domain::Handle ||
+        at.elem >= store.layout(at.slot).elements) {
+        fail("invalid VPI handle storage");
+        return std::nullopt;
+    }
+    return store.element(at.slot, at.elem)[0];
+}
+std::optional<std::uint64_t> Vpi::Impl::containerSize(const VpiObjectInfo& info) {
+    const auto bits = handleWord(info);
+    if (!bits) return std::nullopt;
+    if (info.kind == vpiStringVar) return context.strings().get(*bits).size();
+    if (*bits == 0) return 0;
+    const ContainerToken token{*bits};
+    auto& heap = context.heap();
+    const auto type = heap.actualType(token);
+    if (type) {
+        const auto size = heap.size(type.value, token);
+        if (size) return size.value;
+    }
+    fail("invalid VPI container");
+    return std::nullopt;
+}
 VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
     if (!info.dimensions.empty()) {
         fail("VPI memory value requires an element handle");
@@ -137,7 +183,26 @@ VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
     }
     VpiValue out{info.type, std::vector<W4>(wide::chunks(info.type.width))};
     const auto& binding = info.binding;
-    if (binding.isSlot) {
+    if (info.dynamicIndex) {
+        const auto bits = handleWord(info);
+        if (!bits || !*bits) {
+            fail("VPI dynamic array element unavailable");
+            return {};
+        }
+        const ContainerToken token{*bits};
+        auto& heap = context.heap();
+        const auto type = heap.actualType(token);
+        std::vector<W4> data(wide::chunks(binding.rootWidth));
+        if (!type || !heap.read(type.value, token, *info.dynamicIndex, data)) {
+            fail("VPI dynamic array element unavailable");
+            return {};
+        }
+        for (std::uint32_t bit = 0; bit < info.type.width; ++bit) {
+            const auto b = binding.slot.lsb + bit;
+            out.words[bit / 64].a |= ((data[b / 64].a >> (b % 64)) & 1U) << (bit % 64);
+            out.words[bit / 64].b |= ((data[b / 64].b >> (b % 64)) & 1U) << (bit % 64);
+        }
+    } else if (binding.isSlot) {
         if (binding.slot.slot.index() >= context.store().size()) {
             fail("VPI slot unavailable in this phase");
             return out;
@@ -223,7 +288,7 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
         // A bit of a writable net takes a deposit, not a force or a release
         // (VPI_SPEC.md, "Bits of a net").
         const bool bit = target.kind == vpiNetBit;
-        if (!binding.netWritable || !binding.isSlot || (target.kind != vpiNet && !bit) ||
+        if (!binding.netWritable || !binding.isSlot || (!netType(target.kind) && !bit) ||
             (target.indexed && !bit)) {
             fail("VPI net write requires a verified whole physical declaration");
             return false;
@@ -314,6 +379,24 @@ bool Vpi::startup(void (**routines)()) {
     }
     return host.registrationMessage.empty() && !host.errorPending && !host.resourceFailure;
 }
+bool Vpi::observesUnresolvedTasks() const noexcept {
+    return impl_ && std::ranges::any_of(impl_->callbacks, [](const auto& cb) {
+               return cb->live && cb->data.reason == cbUnresolvedSystf;
+           });
+}
+std::uint32_t Vpi::unresolvedTask(std::string_view name) {
+    auto& host = implementation();
+    for (std::uint32_t i = 0; i < host.routines.size(); ++i)
+        if (host.routines[i].description.name == name)
+            return host.routines[i].data.calltf ? UINT32_MAX : i;
+    if (!observesUnresolvedTasks() || name.size() < 2 || name.front() != '$') return UINT32_MAX;
+    Impl::Routine task;
+    task.description.name = name;
+    task.description.task = true;
+    const auto id = static_cast<std::uint32_t>(host.routines.size());
+    host.routines.push_back(std::move(task));
+    return id;
+}
 std::vector<VpiRoutine> Vpi::routines() const {
     std::vector<VpiRoutine> out;
     if (impl_)
@@ -336,12 +419,30 @@ void Vpi::configure(std::vector<std::string> argv, std::string version, int prec
 vpiHandle Vpi::object(VpiObjectInfo info) {
     Impl::Object row;
     row.info = std::move(info);
+    row.named = !row.info.name.empty();
     auto& host = implementation();
     const auto handle = host.add(std::move(row));
     const auto& made = host.get(handle)->info;
     if (made.kind == vpiModule || made.kind == vpiGenScope)
         context_.dpiScopes().reflect(made.name, handle);
     return handle;
+}
+void Vpi::attribute(vpiHandle owner, std::string name, VpiValue value) {
+    auto& host = implementation();
+    auto* declaration = host.get(owner);
+    if (!declaration) return;
+    Impl::Object row;
+    row.kind = Impl::Kind::Bound;
+    row.named = false;
+    row.parent = owner;
+    row.info.kind = vpiAttribute;
+    row.info.name = std::move(name);
+    row.info.type = value.type;
+    row.info.scalar = value.type.width == 1;
+    const int type = value.type.real ? vpiRealConst : vpiBinaryConst;
+    row.parameter =
+        std::make_unique<Impl::Parameter>(Impl::Parameter{std::move(value), type, false, {}});
+    declaration->items.push_back(host.add(std::move(row)));
 }
 vpiHandle Vpi::parameter(VpiObjectInfo info, VpiValue value, int constantType, bool local,
                          std::string text) {
@@ -381,6 +482,12 @@ vpiHandle Vpi::timingObject(VpiTimingObject object) {
     const int type = object.info.kind == vpiTchk ? vpiTchkTerm : vpiPathTerm;
     if (object.data) timing.data.push_back(term(*object.data, type));
     if (object.reference) timing.reference = term(*object.reference, vpiTchkTerm);
+    if (object.info.kind == vpiTchk) {
+        for (const auto row : object.rows) {
+            if (row >= h.timingChecks.size()) h.timingChecks.resize(std::size_t{row} + 1);
+            h.timingChecks[row] = handle;
+        }
+    }
     timing.object = std::move(object);
     return handle;
 }
@@ -400,6 +507,15 @@ bool Vpi::compileCall(std::uint32_t site, std::uint32_t routine, std::string sco
         return false;
     }
     for (const auto& argument : arguments) {
+        if (argument.scope) {
+            const auto found = host.firstNamed.find(argument.name);
+            if (found == host.firstNamed.end() ||
+                (host.objects[found->second]->info.kind != vpiModule &&
+                 host.objects[found->second]->info.kind != vpiGenScope)) {
+                host.fail("VPI scope argument requires a reflected module or generate scope");
+                return false;
+            }
+        }
         if (!argument.declaration) continue;
         const auto& shape = *argument.declaration;
         const auto span = shape.left >= shape.right
@@ -431,6 +547,11 @@ bool Vpi::compileCall(std::uint32_t site, std::uint32_t routine, std::string sco
     call.info.kind = host.routines[routine].description.task ? vpiSysTaskCall : vpiSysFuncCall;
     row.handle = host.add(std::move(call));
     for (std::uint32_t i = 0; i < arguments.size(); ++i) {
+        if (arguments[i].scope) {
+            const auto index = host.firstNamed.at(arguments[i].name);
+            row.handles.push_back(reinterpret_cast<vpiHandle>(host.objects[index].get()));
+            continue;
+        }
         Impl::Object arg;
         arg.kind = Impl::Kind::Argument;
         arg.site = site;
@@ -474,7 +595,9 @@ bool Vpi::acceptsArguments(std::uint32_t site,
     const auto& declared = impl_->sites[site].arguments;
     if (declared.size() != supplied.size()) return false;
     for (std::size_t i = 0; i < declared.size(); ++i)
-        if (declared[i].value.type != supplied[i].value.type) return false;
+        if (declared[i].value.type != supplied[i].value.type ||
+            declared[i].scope != supplied[i].scope)
+            return false;
     return true;
 }
 VpiValue Vpi::call(std::uint32_t site, std::span<const VpiArgument> arguments) {
@@ -492,11 +615,22 @@ VpiValue Vpi::call(std::uint32_t site, std::span<const VpiArgument> arguments) {
     Entry entry(context_);
     try {
         const auto& data = host.routines[routine].data;
-        data.calltf(data.user_data);
+        if (data.calltf) {
+            data.calltf(data.user_data);
+        } else {
+            const auto count = host.callbacks.size();
+            for (std::size_t i = 0; i < count; ++i) {
+                auto& cb = *host.callbacks[i];
+                if (!cb.live || cb.data.reason != cbUnresolvedSystf) continue;
+                auto name = host.routines[routine].description.name.substr(1);
+                host.invoke(cb, nullptr, name.data());
+            }
+        }
     } catch (...) {
         host.runtimeFailure("exception from VPI calltf");
     }
     host.stack.pop_back();
+    host.pollSignals();
     host.stoppedCall = host.controlSerial != control && context_.scheduler().ending();
     return std::move(invocation.result);
 }
@@ -562,15 +696,187 @@ void Vpi::start() {
 void Vpi::finish() {
     if (!impl_ || impl_->finished) return;
     impl_->finished = true;
+    impl_->pollSignals();
+    impl_->clearSignals();
     const auto count = impl_->callbacks.size();
     for (std::uint32_t i = 0; i < count; ++i)
         if (impl_->callbacks[i]->data.reason == cbEndOfSimulation) dispatch(i, 1);
 }
+void Vpi::timeFormatCall(const TimeFormat& format, bool hasArguments) {
+    if (!enabled()) return;
+    impl_->timeFormatSnapshot = format;
+    impl_->timeFormatArguments = hasArguments;
+    impl_->activeTimeFormat = nullptr;
+}
+vpiHandle Vpi::Impl::timeFormatHandle() {
+    if (activeTimeFormat || !timeFormatSnapshot) return activeTimeFormat;
+    const auto& format = *timeFormatSnapshot;
+    // Materialize only on demand. A retained handle describes its original call.
+    Impl::Object call;
+    call.kind = Impl::Kind::Bound;
+    call.named = false;
+    call.info.kind = vpiSysTaskCall;
+    call.info.name = "$timeformat";
+    const auto add = [&](int number, const std::string* text = nullptr) {
+        Impl::Object arg;
+        arg.kind = Impl::Kind::Bound;
+        arg.named = false;
+        arg.info.kind = vpiConstant;
+        VpiValue value;
+        if (text) {
+            value.type = {static_cast<std::uint32_t>(std::max<std::size_t>(1, text->size()) * 8),
+                          false, false, false};
+            value.words.resize(wide::chunks(value.type.width));
+            wide::fromText(value.words.data(), value.type.width, *text);
+        } else {
+            value.type = {32, false, true, false};
+            value.words.push_back({static_cast<std::uint32_t>(number), 0});
+        }
+        arg.info.type = value.type;
+        arg.parameter = std::make_unique<Impl::Parameter>(Impl::Parameter{
+            std::move(value), text ? vpiStringConst : vpiBinaryConst, false, text ? *text : ""});
+        call.items.push_back(this->add(std::move(arg)));
+    };
+    if (timeFormatArguments) {
+        add(format.unit);
+        add(format.decimals);
+        add(0, &format.suffix);
+        add(format.minWidth);
+    }
+    activeTimeFormat = this->add(std::move(call));
+    return activeTimeFormat;
+}
+void Vpi::timingViolation(std::uint32_t check) noexcept {
+    if (!impl_ || check >= impl_->timingChecks.size()) return;
+    if (const auto object = impl_->timingChecks[check]) {
+        try {
+            impl_->action(cbTchkViolation, object);
+        } catch (const std::bad_alloc&) {
+            context_.scheduler().outOfMemory();
+        } catch (const std::length_error&) {
+            context_.scheduler().outOfMemory();
+        } catch (...) {
+            context_.scheduler().requestEnd(EndReason::Internal, 1);
+        }
+    }
+}
+void Vpi::Impl::action(int reason, vpiHandle object) {
+    // Action registrations persist. Additions during delivery start at the
+    // next occurrence, removals take effect immediately (38.36.3).
+    const auto count = callbacks.size();
+    for (std::size_t i = 0; i < count; ++i) {
+        auto& cb = *callbacks[i];
+        if (cb.live && cb.data.reason == reason) invoke(cb, object);
+    }
+}
+void Vpi::errorReport(std::string_view text, std::string_view file, std::uint32_t line) {
+    if (impl_) impl_->notifyError(cbError, text, file, line);
+}
+void Vpi::Impl::notifyError(int reason, std::string_view text, std::string_view file,
+                            std::uint32_t line) {
+    if (notifyingError) return;
+    // A callback can call other API routines, including ones that fail.
+    // Each observer and the original caller must see the original error.
+    const std::string detail(text);
+    const std::string source(file);
+    const std::string identifier = reason == cbPLIError ? code : "VPI-RUNTIME";
+    const auto count = callbacks.size();
+    for (std::size_t i = 0; i < count; ++i) {
+        auto& cb = *callbacks[i];
+        if (!cb.live || cb.data.reason != reason) continue;
+        struct Restore {
+            Impl& h;
+            std::string message, code, file;
+            int state;
+            std::uint32_t line;
+            bool pending;
+            ~Restore() {
+                h.message = std::move(message);
+                h.code = std::move(code);
+                h.errorFile = std::move(file);
+                h.errorState = state;
+                h.errorLine = line;
+                h.errorPending = pending;
+                h.notifyingError = false;
+            }
+        } restore{*this,      std::move(message), std::move(code), std::move(errorFile),
+                  errorState, errorLine,          errorPending};
+        notifyingError = true;
+        message = detail;
+        code = identifier;
+        errorFile = source;
+        errorLine = line;
+        errorPending = true;
+        errorState = reason == cbPLIError ? vpiPLI : vpiRun;
+        invoke(cb);
+    }
+}
+// A force installs a driver once. Later reevaluations of its RHS are
+// ordinary value changes. Notify after that driver's first publication.
+void Vpi::forceStarted(SlotId slot, std::uint32_t element) {
+    if (!impl_ || !impl_->hasForceCallbacks) return;
+    impl_->pendingForces.emplace_back(slot, element);
+}
+void Vpi::forceWritten(SlotId slot, std::uint32_t element) {
+    if (!impl_ || impl_->pendingForces.empty()) return;
+    auto& h = *impl_;
+    const auto at = std::ranges::find(h.pendingForces, std::pair{slot, element});
+    if (at == h.pendingForces.end()) return;
+    h.pendingForces.erase(at);
+    vpiHandle target = nullptr;
+    for (const auto index : h.designObjects) {
+        auto& object = *h.objects[index];
+        const auto& binding = object.info.binding;
+        if (binding.isSlot && binding.slot.slot == slot && binding.slot.elem == element &&
+            object.info.dimensions.empty()) {
+            target = reinterpret_cast<vpiHandle>(&object);
+            break;
+        }
+    }
+    const auto count = h.callbacks.size();
+    for (std::size_t i = 0; i < count; ++i) {
+        auto& cb = *h.callbacks[i];
+        if (!cb.live || cb.data.reason != cbForce) continue;
+        const auto& selected = cb.target.binding.slot;
+        if (cb.data.obj && (selected.slot != slot || selected.elem != element)) continue;
+        if (cb.data.obj || target) h.invoke(cb, cb.data.obj ? cb.data.obj : target);
+    }
+}
+void Vpi::Impl::sizeChanged(Callback& cb) {
+    const auto size = containerSize(cb.target);
+    if (!size) return;
+    const bool text = cb.target.kind == vpiStringVar;
+    std::string previous;
+    if (text) {
+        const auto bits = handleWord(cb.target);
+        if (!bits) return;
+        previous = std::exchange(cb.lastString, std::string(context.strings().get(*bits)));
+    }
+    if (std::exchange(cb.lastSize, *size) == *size) return;
+    cb.last = {{32, false, true, false}, {{*size, 0}}};
+    if (text) changingStrings.push_back({cb.target.binding.slot, std::move(previous)});
+    invoke(cb);
+    if (text) changingStrings.pop_back();
+}
+void Vpi::containerChanged(std::uint64_t token) {
+    if (!impl_ || !token) return;
+    auto& h = *impl_;
+    const auto count = h.sizeChanges.size();
+    for (std::size_t i = 0; i < count; ++i) {
+        auto& cb = *h.callbacks[h.sizeChanges[i]];
+        if (cb.live && cb.target.kind == vpiArrayVar && h.handleWord(cb.target) == token)
+            h.sizeChanged(cb);
+    }
+}
 bool Vpi::watches(SlotId slot) const noexcept {
     if (!impl_) return false;
+    for (const auto id : impl_->sizeChanges) {
+        const auto& cb = *impl_->callbacks[id];
+        if (cb.live && cb.target.binding.slot.slot == slot) return true;
+    }
     for (const auto id : impl_->valueChanges) {
         const auto& cb = *impl_->callbacks[id];
-        if (cb.live && cb.target.binding.isSlot && cb.target.binding.slot.slot == slot) return true;
+        if (cb.live && cb.target.binding.slot.slot == slot) return true;
     }
     return false;
 }
@@ -592,12 +898,22 @@ void Vpi::changed(SlotId slot, std::uint32_t element, const std::uint64_t* words
         }
     } telling(host);
     const auto count = host.valueChanges.size();
+    const auto sizes = host.sizeChanges.size();
+    for (std::size_t k = 0; k < sizes; ++k) {
+        auto& cb = *host.callbacks[host.sizeChanges[k]];
+        const auto at = cb.target.binding.slot;
+        if (cb.live && at.slot == slot && at.elem == element) host.sizeChanged(cb);
+    }
     for (std::size_t k = 0; k < count; ++k) {
         auto& cb = *host.callbacks[host.valueChanges[k]];
         // A watched strength callback hears of the change from its watch.
-        if (!cb.live || !cb.target.binding.isSlot || cb.target.binding.slot.slot != slot ||
+        if (!cb.live || cb.target.binding.slot.slot != slot ||
             cb.target.binding.slot.elem != element || cb.watch)
             continue;
+        if (cb.target.kind == vpiClassVar) {
+            if (std::exchange(cb.lastHandle, words[0]) != words[0]) host.invoke(cb);
+            continue;
+        }
         auto value = host.read(cb.target);
         const auto& layout = context_.store().layout(slot);
         const std::size_t stride = layout.domain == Domain::Four ? 2U : 1U;
@@ -657,8 +973,81 @@ bool Vpi::scheduledLive(std::uint32_t id, std::uint64_t generation) const noexce
     return id < impl_->callbacks.size() && impl_->callbacks[id]->live &&
            impl_->callbacks[id]->generation == generation;
 }
+// POSIX asynchronous notifications are held on the simulation thread.
+// Do not replace a process-wide handler, steal a caller's blocked signal,
+// or execute a plugin in an asynchronous signal handler.
+bool Vpi::Impl::observeSignal(int number) {
+#if defined(__unix__) || defined(__APPLE__)
+    if (number != SIGTERM && number != SIGHUP && number != SIGUSR1 && number != SIGUSR2)
+        return false;
+    if (std::ranges::find(observedSignals, number) != observedSignals.end()) return true;
+    struct sigaction actionInfo{};
+    if (sigaction(number, nullptr, &actionInfo) != 0 || actionInfo.sa_handler != SIG_DFL)
+        return false;
+    observedSignals.reserve(observedSignals.size() + 1);
+    sigset_t one, old;
+    sigemptyset(&one);
+    sigaddset(&one, number);
+    if (pthread_sigmask(SIG_BLOCK, &one, &old) != 0 || sigismember(&old, number) != 0) return false;
+    observedSignals.push_back(number);
+    return true;
+#else
+    (void)number;
+    return false;
+#endif
+}
+void Vpi::Impl::releaseSignal(int number) noexcept {
+#if defined(__unix__) || defined(__APPLE__)
+    if (!finished && std::ranges::any_of(callbacks, [&](const auto& cb) {
+            return cb->live && cb->data.reason == cbSignal && cb->data.index == number;
+        }))
+        return;
+    if (!std::erase(observedSignals, number)) return;
+    sigset_t one;
+    sigemptyset(&one);
+    sigaddset(&one, number);
+    pthread_sigmask(SIG_UNBLOCK, &one, nullptr);
+#else
+    (void)number;
+#endif
+}
+void Vpi::Impl::clearSignals() noexcept {
+    if (observedSignals.empty()) return;
+    finished = true;
+    while (!observedSignals.empty())
+        releaseSignal(observedSignals.back());
+}
+void Vpi::Impl::pollSignals() {
+#if defined(__unix__) || defined(__APPLE__)
+    if (observedSignals.empty()) return;
+    sigset_t pending;
+    if (sigpending(&pending) != 0) return;
+    const auto signals = observedSignals;
+    const auto count = callbacks.size();
+    for (int number : signals) {
+        if (sigismember(&pending, number) != 1 ||
+            std::ranges::find(observedSignals, number) == observedSignals.end())
+            continue;
+        sigset_t one;
+        sigemptyset(&one);
+        sigaddset(&one, number);
+#if defined(__APPLE__)
+        int received = 0;
+        if (sigwait(&one, &received) != 0 || received != number) continue;
+#else
+        const timespec now{};
+        if (sigtimedwait(&one, nullptr, &now) != number) continue;
+#endif
+        for (std::size_t i = 0; i < count; ++i) {
+            auto& cb = *callbacks[i];
+            if (cb.live && cb.data.reason == cbSignal && cb.data.index == number) invoke(cb);
+        }
+    }
+#endif
+}
 void Vpi::nextTime() {
     if (!impl_) return;
+    impl_->pollSignals();
     // Only registrations since the preceding advance can still be waiting.
     // A canceled handle remains a tombstone until this batch is consumed.
     for (const auto id : impl_->nextTimeCallbacks) {
@@ -688,8 +1077,9 @@ void Vpi::dispatch(std::uint32_t id, std::uint64_t generation) {
     if (cb.data.reason != cbValueChange) cb.live = false;
     host.invoke(cb);
 }
-void Vpi::Impl::invoke(Callback& cb) {
-    if (cb.data.reason == cbValueChange || cb.data.reason == cbStartOfSimulation ||
+void Vpi::Impl::invoke(Callback& cb, vpiHandle object, char* unresolved) {
+    if (cb.data.reason == cbValueChange || cb.data.reason == cbSizeChange ||
+        cb.data.reason == cbForce || cb.data.reason == cbStartOfSimulation ||
         cb.data.reason == cbEndOfSimulation) {
         const auto region = cb.data.reason == cbStartOfSimulation ? Region::PreActive
                             : cb.data.reason == cbEndOfSimulation
@@ -700,6 +1090,11 @@ void Vpi::Impl::invoke(Callback& cb) {
     }
 
     auto data = cb.data;
+    if (unresolved) data.user_data = unresolved;
+    if (object) data.obj = object;
+    const auto* target = data.reason == cbForce && object ? &get(object)->info : &cb.target;
+    if (data.reason == cbValueChange && cb.target.indexed)
+        data.index = static_cast<PLI_INT32>(cb.target.index);
     auto time = cb.time;
     auto value = cb.value;
     if (data.time) {
@@ -712,8 +1107,10 @@ void Vpi::Impl::invoke(Callback& cb) {
     }
     if (data.value) {
         if (value.format != vpiSuppressVal) {
-            const auto snapshot = cb.data.reason == cbValueChange ? cb.last : read(cb.target);
-            if (errorPending || !convert(&value, snapshot, cb.storage, cb.target))
+            const auto snapshot = cb.data.reason == cbValueChange || cb.data.reason == cbSizeChange
+                                      ? cb.last
+                                      : read(*target);
+            if (errorPending || !convert(&value, snapshot, cb.storage, *target))
                 value.format = vpiSuppressVal;
         }
         data.value = &value;

@@ -11,6 +11,196 @@
 namespace {
 namespace k = kirimasim::kernel;
 
+TEST(VpiSizeNotifications, StringRetainsOldContentsUntilCallbackReturns) {
+    k::Context context;
+    context.vpi().configure({"unit"}, "unit", -9, true);
+    k::Vpi::Entry enter(context);
+    auto slot = context.store().add(k::Domain::Handle, 64, 1, k::Init::Zero);
+    k::VpiObjectInfo info;
+    info.name = "fixture.text";
+    info.kind = vpiStringVar;
+    info.managed = true;
+    info.binding.slot.slot = slot;
+    auto text = context.vpi().object(std::move(info));
+    context.vpi().beginRuntime();
+    int calls = 0;
+    s_vpi_value format{};
+    format.format = vpiIntVal;
+    s_cb_data data{};
+    data.reason = cbSizeChange;
+    data.obj = text;
+    data.value = &format;
+    data.user_data = reinterpret_cast<PLI_BYTE8*>(&calls);
+    data.cb_rtn = [](p_cb_data cb) -> PLI_INT32 {
+        auto& n = *reinterpret_cast<int*>(cb->user_data);
+        ++n;
+        EXPECT_EQ(cb->value->value.integer, n == 1 ? 4 : 1);
+        const char* leaf = vpi_get_str(vpiName, cb->obj);
+        s_vpi_value v{};
+        v.format = vpiStringVal;
+        vpi_get_value(cb->obj, &v);
+        EXPECT_STREQ(leaf, "text");
+        EXPECT_STREQ(v.value.str, n == 1 ? "" : "same");
+        return 0;
+    };
+    auto watch = vpi_register_cb(&data);
+    ASSERT_NE(watch, nullptr);
+    const auto assign = [&](const char* value) {
+        auto* location = context.store().element(slot, 0);
+        location[0] = context.strings().intern(value);
+        context.vpi().changed(slot, 0, location);
+    };
+    assign("four");
+    assign("same");
+    assign("x");
+    EXPECT_EQ(calls, 2);
+    EXPECT_EQ(vpi_remove_cb(watch), 1);
+    assign("removed");
+    EXPECT_EQ(calls, 2);
+}
+
+// Annex L entry points see the same objects through the Verilog view.
+extern "C" decltype(vpi_get) vpi_get_1364v2005;
+extern "C" decltype(vpi_get_str) vpi_get_str_1364v2005;
+extern "C" decltype(vpi_iterate) vpi_iterate_1364v2005;
+extern "C" decltype(vpi_control) vpi_control_1800v2012;
+
+TEST(VpiIdentity, IntegerNetKeepsNetMembershipInBothEditions) {
+    k::Context context;
+    k::Vpi::Entry enter(context);
+    k::VpiObjectInfo info;
+    info.kind = vpiModule;
+    info.name = "top";
+    auto top = context.vpi().object(info);
+    info.scopeName = info.name;
+    info.name = "top.count";
+    info.kind = vpiIntNet;
+    info.binding.net = true;
+    auto count = context.vpi().object(info);
+    EXPECT_EQ(vpi_get(vpiType, count), vpiIntNet);
+    EXPECT_STREQ(vpi_get_str(vpiType, count), "vpiIntNet");
+    EXPECT_EQ(vpi_get_1364v2005(vpiType, count), vpiNet);
+    EXPECT_STREQ(vpi_get_str_1364v2005(vpiType, count), "vpiNet");
+    for (auto it : {vpi_iterate(vpiNet, top), vpi_iterate(vpiIntNet, top),
+                    vpi_iterate_1364v2005(vpiNet, top)}) {
+        ASSERT_NE(it, nullptr);
+        EXPECT_EQ(vpi_scan(it), count);
+        EXPECT_EQ(vpi_scan(it), nullptr);
+    }
+    EXPECT_EQ(vpi_iterate_1364v2005(vpiIntNet, top), nullptr);
+    EXPECT_EQ(vpi_chk_error(nullptr), 0);
+}
+
+TEST(VpiIdentity, InteractiveScopeIsLocalAndSurvivesRejectedRequests) {
+    k::Context context, other;
+    EXPECT_EQ(context.vpi().interactiveScope(), nullptr);
+    k::Vpi::Entry enter(context);
+    k::VpiObjectInfo info;
+    info.kind = vpiModule;
+    info.name = "top";
+    auto top = context.vpi().object(info);
+    auto foreign = other.vpi().object(info);
+    info.kind = vpiGenScope;
+    info.name = "top.block";
+    auto block = context.vpi().object(info);
+    info.kind = vpiReg;
+    info.name = "top.x";
+    auto reg = context.vpi().object(info);
+    EXPECT_EQ(vpi_control(vpiSetInteractiveScope, top), 0);
+    EXPECT_EQ(vpi_chk_error(nullptr), vpiError);
+    EXPECT_EQ(context.vpi().interactiveScope(), nullptr);
+    context.vpi().beginRuntime();
+    EXPECT_EQ(vpi_control(vpiSetInteractiveScope, top), 1);
+    EXPECT_EQ(context.vpi().interactiveScope(), top);
+    EXPECT_EQ(vpi_control_1800v2012(vpiSetInteractiveScope, block), 1);
+    EXPECT_EQ(context.vpi().interactiveScope(), block);
+    for (auto invalid : {reg, foreign, vpiHandle{}}) {
+        EXPECT_EQ(vpi_control(vpiSetInteractiveScope, invalid), 0);
+        EXPECT_EQ(vpi_chk_error(nullptr), vpiError);
+        EXPECT_EQ(context.vpi().interactiveScope(), block);
+    }
+    EXPECT_EQ(other.vpi().interactiveScope(), nullptr);
+}
+
+TEST(VpiTiming, PathConditionDistinguishesAbsentFromUnsupported) {
+    k::Context context;
+    k::Vpi::Entry enter(context);
+    k::VpiObjectInfo info;
+    info.kind = vpiNet;
+    info.name = "top.gate";
+    auto gate = context.vpi().object(info);
+    k::VpiTimingObject timing;
+    timing.info.kind = vpiModPath;
+    for (bool fallback : {false, true}) {
+        timing.ifNone = fallback;
+        auto path = context.vpi().timingObject(timing);
+        EXPECT_EQ(vpi_handle(vpiCondition, path), nullptr);
+        EXPECT_EQ(vpi_chk_error(nullptr), 0);
+    }
+    timing.ifNone = false;
+    timing.conditional = true;
+    auto compound = context.vpi().timingObject(timing);
+    EXPECT_EQ(vpi_handle(vpiCondition, compound), nullptr);
+    EXPECT_EQ(vpi_chk_error(nullptr), vpiError);
+    timing.condition = info.name;
+    auto simple = context.vpi().timingObject(timing);
+    EXPECT_EQ(vpi_handle(vpiCondition, simple), gate);
+    EXPECT_EQ(vpi_chk_error(nullptr), 0);
+}
+
+TEST(VpiTiming, TypeNamesAreIndependentOfInstanceNames) {
+    k::Context context;
+    k::Vpi::Entry enter(context);
+    for (const auto& [kind, name] :
+         {std::pair{vpiWidth, "vpiWidth"}, std::pair{vpiRecrem, "vpiRecrem"},
+          std::pair{vpiSetupHold, "vpiSetupHold"}}) {
+        k::VpiTimingObject timing;
+        timing.info.kind = vpiTchk;
+        timing.checkType = kind;
+        const auto check = context.vpi().timingObject(std::move(timing));
+        ASSERT_NE(check, nullptr);
+        EXPECT_EQ(vpi_get(vpiTchkType, check), kind);
+        EXPECT_STREQ(vpi_get_str(vpiTchkType, check), name);
+        EXPECT_STREQ(vpi_get_str(vpiType, check), "vpiTchk");
+        EXPECT_EQ(vpi_chk_error(nullptr), 0);
+        EXPECT_EQ(vpi_get_str(vpiName, check), nullptr);
+        EXPECT_EQ(vpi_chk_error(nullptr), vpiError);
+    }
+}
+
+TEST(VpiDiagnostics, NestedErrorsDoNotReenterOrOverwriteTheOriginal) {
+    k::Context context;
+    k::Vpi::Entry enter(context);
+    context.vpi().beginRuntime();
+    int count = 0;
+    s_cb_data data{};
+    data.reason = cbPLIError;
+    data.user_data = reinterpret_cast<PLI_BYTE8*>(&count);
+    data.cb_rtn = [](p_cb_data cb) -> PLI_INT32 {
+        ++*reinterpret_cast<int*>(cb->user_data);
+        s_vpi_error_info detail{};
+        EXPECT_EQ(vpi_chk_error(&detail), vpiError);
+        EXPECT_EQ(detail.state, vpiPLI);
+        EXPECT_NE(detail.message, nullptr);
+        EXPECT_EQ(vpi_handle_by_name(nullptr, nullptr), nullptr);
+        return 0;
+    };
+    auto registration = vpi_register_cb(&data);
+    ASSERT_NE(registration, nullptr);
+    k::VpiObjectInfo info;
+    info.name = "top.sample";
+    auto object = context.vpi().object(std::move(info));
+    EXPECT_EQ(vpi_get(-1, object), 0);
+    EXPECT_EQ(count, 1);
+    s_vpi_error_info detail{};
+    EXPECT_EQ(vpi_chk_error(&detail), vpiError);
+    EXPECT_STREQ(detail.message, "unsupported VPI property");
+    EXPECT_EQ(vpi_remove_cb(registration), 1);
+    EXPECT_EQ(vpi_get64(vpiObjId, object), -1);
+    EXPECT_EQ(vpi_chk_error(nullptr), vpiError);
+    EXPECT_EQ(count, 1);
+}
+
 // Both unpacked dimensions have identical bounds. A dimension's identity
 // must survive iteration independently of the numeric bounds it returns.
 vpiHandle rows(k::Context& c, bool net, bool up, std::uint32_t width, std::string name) {
@@ -79,6 +269,42 @@ TEST(VpiIdentity, DeclarationElementAndBits) {
                     }
                 }
             }
+        }
+    }
+}
+
+TEST(VpiIdentity, UnpackedMembersAndPackedSelections) {
+    for (bool net : {false, true}) {
+        for (bool up : {false, true}) {
+            k::Context context;
+            k::Vpi::Entry enter(context);
+            auto array = rows(context, net, up, 9, "top.g.table");
+            EXPECT_EQ(vpi_get(vpiArrayMember, array), 0);
+            EXPECT_EQ(vpi_get(vpiIsMemory, array), 0);
+            auto entries = vpi_iterate(net ? vpiNet : vpiReg, array);
+            for (int outer = -1; outer <= 1; ++outer) {
+                for (int inner = -1; inner <= 1; ++inner) {
+                    auto member = vpi_scan(entries);
+                    ASSERT_NE(member, nullptr);
+                    EXPECT_EQ(vpi_get(vpiArrayMember, member), 1);
+                    EXPECT_EQ(vpi_handle(vpiParent, member), array);
+                    auto bit = vpi_handle_by_index(member, 3);
+                    ASSERT_NE(bit, nullptr);
+                    EXPECT_EQ(vpi_handle(vpiParent, bit), member);
+                    EXPECT_EQ(vpi_get(vpiConstantSelect, bit), 1);
+                    auto indices = vpi_iterate(vpiIndex, bit);
+                    for (const auto expected : {3, inner, outer}) {
+                        auto index = vpi_scan(indices);
+                        ASSERT_NE(index, nullptr);
+                        s_vpi_value value{};
+                        value.format = vpiIntVal;
+                        vpi_get_value(index, &value);
+                        EXPECT_EQ(value.value.integer, expected);
+                    }
+                    EXPECT_EQ(vpi_scan(indices), nullptr);
+                }
+            }
+            EXPECT_EQ(vpi_scan(entries), nullptr);
         }
     }
 }

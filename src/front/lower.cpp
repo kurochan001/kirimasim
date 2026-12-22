@@ -4224,7 +4224,13 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
     }
     std::unique_ptr<ast::Compilation> compilation = driver.createCompilation();
     std::string foreignError;
-    if (!registerForeign(*compilation, options.foreignRoutines, foreignError)) {
+    auto routines = options.foreignRoutines;
+    std::vector<ForeignRoutine> expanded;
+    if (options.unresolvedTasks) {
+        expanded = withUnresolvedTasks(*compilation, routines);
+        routines = expanded;
+    }
+    if (!registerForeign(*compilation, routines, foreignError)) {
         result.firstError.emplace(InputError{foreignError});
         result.diagnostics = "kirimasim: error: " + foreignError + "\n";
         result.numErrors = 1;
@@ -4256,7 +4262,7 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
 
     Lowerer lowerer(*compilation->getSourceManager(), *analysis, globalPrecision(*compilation),
                     options);
-    lowerer.setForeignRoutines(options.foreignRoutines, options.foreignEnabled);
+    lowerer.setForeignRoutines(routines, options.foreignEnabled);
     try {
         lowerer.lower(compilation->getRoot());
         if (options.preservePorts && !lowerer.numErrors()) lowerer.preservePortSlots();

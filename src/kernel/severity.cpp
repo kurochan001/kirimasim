@@ -65,6 +65,9 @@ void Context::report(kirima_report_kind kind, unsigned fatalLevel, ReportSite si
         case KIRIMA_REPORT_RUNTIME: reports_.recordFirst(kind, site, message, ticks); break;
     }
     output_.message(line);
+    if (kind == KIRIMA_REPORT_ERROR || kind == KIRIMA_REPORT_DEFAULT_ASSERT_ERROR ||
+        kind == KIRIMA_REPORT_FATAL || kind == KIRIMA_REPORT_RUNTIME)
+        vpi_.errorReport(message, site.file, site.line);
     if (kind == KIRIMA_REPORT_FATAL)
         scheduler_.requestEnd(EndReason::Fatal, static_cast<int>(fatalLevel));
     else if (kind == KIRIMA_REPORT_RUNTIME)

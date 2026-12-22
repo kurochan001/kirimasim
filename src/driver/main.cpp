@@ -1039,12 +1039,13 @@ int runParse(kirimasim::kernel::Context& context, const Options& o, RunResult& r
     if (!o.vpiFiles.empty()) {
         report.stage = "elaboration";
         const auto declarations = foreignDeclarations(context);
-        const auto result =
-            kirimasim::front::compile(o.slangArgs, {.foreignRoutines = declarations,
-                                                    .foreignEnabled = true,
-                                                    .timingChecks = o.timingChecks,
-                                                    .negativeTimingChecks = o.negativeTimingChecks,
-                                                    .pulses = o.pulses});
+        const auto result = kirimasim::front::compile(
+            o.slangArgs, {.foreignRoutines = declarations,
+                          .foreignEnabled = true,
+                          .unresolvedTasks = context.vpi().observesUnresolvedTasks(),
+                          .timingChecks = o.timingChecks,
+                          .negativeTimingChecks = o.negativeTimingChecks,
+                          .pulses = o.pulses});
         report.observe(result);
         std::fputs(result.diagnostics.c_str(), stderr);
         if (!result.verifyErrors.empty()) {
@@ -1172,6 +1173,7 @@ int prepareDesign(kirimasim::kernel::Context& context, const Options& o,
     auto compiled = kirimasim::front::compile(
         o.slangArgs, {.foreignRoutines = declarations,
                       .foreignEnabled = !o.vpiFiles.empty(),
+                      .unresolvedTasks = context.vpi().observesUnresolvedTasks(),
                       .condX = o.condX != kirimasim::vm::CondXMode::Off,
                       .codeKinds = o.codeKinds,
                       .codeScopes = o.codeScopes,
@@ -1202,6 +1204,7 @@ int runLibCreate(kirimasim::kernel::Context& context, const Options& o, RunResul
     const auto compiled = kirimasim::front::compile(
         o.slangArgs, {.foreignRoutines = declarations,
                       .foreignEnabled = !o.vpiFiles.empty(),
+                      .unresolvedTasks = context.vpi().observesUnresolvedTasks(),
                       .condX = o.condX != kirimasim::vm::CondXMode::Off,
                       .initValues = o.initValues != kirimasim::vm::InitValuesMode::X,
                       .preservePorts = true,

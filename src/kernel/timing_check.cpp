@@ -892,6 +892,7 @@ void Scheduler::timingViolation(std::uint32_t index, const TimingViolation& dela
         !__builtin_add_overflow(spec.limits[1], violation.shift, &limit))
         violation.end = limit;
     if (timingHook_.fn != nullptr) timingHook_.fn(timingHook_.frame, violation);
+    ctx_.vpi().timingViolation(index);
     if (!spec.hasNotifier || ending_) return;
     // 0 becomes 1, 1 becomes 0, x becomes 1 and z stays z (31.6, O10).
     const auto& n = spec.notifier;

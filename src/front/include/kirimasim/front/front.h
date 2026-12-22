@@ -145,6 +145,7 @@ struct PulseOptions {
 struct CompileOptions {
     std::span<const ForeignRoutine> foreignRoutines;
     bool foreignEnabled = false;
+    bool unresolvedTasks = false;  ///< A VPI callback observes unregistered system task calls.
     /// Preserve and mark runtime conditions for --cond-x diagnostics.
     bool condX = false;
     std::span<const std::string> codeKinds;

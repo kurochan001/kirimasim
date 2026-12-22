@@ -22,6 +22,56 @@
 #error "vpi_user.h must advertise its vector word to a following DPI header"
 #endif
 
+_Static_assert(vpiPackage == 600, "vpiPackage");
+_Static_assert(vpiIntNet == 530, "vpiIntNet");
+_Static_assert(vpiClassDefn == 652, "vpiClassDefn");
+_Static_assert(vpiMethods == 730, "vpiMethods");
+_Static_assert(vpiVirtual == 635, "vpiVirtual");
+_Static_assert(vpiPropertyDecl == 655, "vpiPropertyDecl");
+_Static_assert(vpiAssertion == 744, "vpiAssertion");
+_Static_assert(cbSizeChange == 605, "cbSizeChange");
+_Static_assert(vpiClockingBlock == 650, "vpiClockingBlock");
+_Static_assert(vpiNettypeDecl == 523, "vpiNettypeDecl");
+_Static_assert(vpiArrayMember == 607, "vpiArrayMember");
+_Static_assert(vpiClassVar == 615, "vpiClassVar");
+_Static_assert(vpiClassObj == 621, "vpiClassObj");
+_Static_assert(vpiVirtualInterfaceVar == 728, "vpiVirtualInterfaceVar");
+_Static_assert(vpiTopModule == 7, "vpiTopModule");
+_Static_assert(vpiCellInstance == 8, "vpiCellInstance");
+_Static_assert(vpiDefName == 9, "vpiDefName");
+_Static_assert(vpiExpanded == 25, "vpiExpanded");
+_Static_assert(vpiAutomatic == 50, "vpiAutomatic");
+_Static_assert(vpiIsProtected == 74, "vpiIsProtected");
+_Static_assert(vpiIsMemory == 73, "vpiIsMemory");
+_Static_assert(vpiConstantSelect == 53, "vpiConstantSelect");
+_Static_assert(vpiPartSelect == 42, "vpiPartSelect");
+_Static_assert(vpiAttribute == 105, "vpiAttribute");
+_Static_assert(vpiObjId == 660, "vpiObjId");
+_Static_assert(vpiNamedEvent == 34, "vpiNamedEvent");
+_Static_assert(vpiSimNet == 126, "vpiSimNet");
+_Static_assert(vpiPrimitive == 103, "vpiPrimitive");
+_Static_assert(vpiPrimTerm == 46, "vpiPrimTerm");
+_Static_assert(vpiTableEntry == 58, "vpiTableEntry");
+_Static_assert(vpiUdp == 65, "vpiUdp");
+_Static_assert(vpiUdpDefn == 66, "vpiUdpDefn");
+_Static_assert(vpiCondition == 71, "vpiCondition");
+_Static_assert(vpiSetInteractiveScope == 69, "vpiSetInteractiveScope");
+_Static_assert(vpiPort == 44, "vpiPort");
+_Static_assert(vpiPortIndex == 29, "vpiPortIndex");
+_Static_assert(vpiArray == 28, "vpiArray");
+_Static_assert(vpiInterModPath == 26, "vpiInterModPath");
+_Static_assert(vpiActiveTimeFormat == 119, "vpiActiveTimeFormat");
+_Static_assert(vpiGenScopeArray == 133, "vpiGenScopeArray");
+_Static_assert(vpiTimeQueue == 64, "vpiTimeQueue");
+_Static_assert(cbForce == 3, "cbForce");
+_Static_assert(cbEndOfRestart == 18, "cbEndOfRestart");
+_Static_assert(cbUnresolvedSystf == 24, "cbUnresolvedSystf");
+_Static_assert(cbSignal == 29, "cbSignal");
+_Static_assert(cbError == 13, "cbError");
+_Static_assert(cbTchkViolation == 14, "cbTchkViolation");
+_Static_assert(cbPLIError == 28, "cbPLIError");
+_Static_assert(vpiPLI == 2, "vpiPLI");
+
 _Static_assert(vpiSysTask == 1, "vpiSysTask");
 _Static_assert(vpiSysFunc == 2, "vpiSysFunc");
 _Static_assert(vpiIntFunc == 1, "vpiIntFunc");
@@ -257,6 +307,10 @@ _Static_assert(_Generic(&vpi_register_systf, vpiHandle (*)(const s_vpi_systf_dat
                "vpi_register_systf C signature");
 _Static_assert(_Generic(&vpi_register_cb, vpiHandle (*)(p_cb_data): 1, default: 0),
                "vpi_register_cb C signature");
+_Static_assert(_Generic(&vpi_get64, PLI_INT64 (*)(PLI_INT32, vpiHandle): 1, default: 0),
+               "vpi_get64 C signature");
+_Static_assert(_Generic(&vpi_handle_multi, vpiHandle (*)(PLI_INT32, vpiHandle, vpiHandle, ...): 1, default: 0),
+               "vpi_handle_multi C signature");
 _Static_assert(_Generic(&vpi_get, PLI_INT32 (*)(PLI_INT32, vpiHandle): 1, default: 0),
                "vpi_get C signature");
 _Static_assert(_Generic(&vpi_get_value, void (*)(vpiHandle, p_vpi_value): 1, default: 0),

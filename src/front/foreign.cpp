@@ -89,6 +89,37 @@ private:
     const slang::ast::Type& result_;
 };
 }  // namespace
+// Only a standalone task statement has an unambiguous void type. A function
+// expression with no declaration must still be diagnosed by the compiler.
+std::vector<ForeignRoutine> withUnresolvedTasks(slang::ast::Compilation& compilation,
+                                                std::span<const ForeignRoutine> routines) {
+    using namespace slang::syntax;
+    std::vector<ForeignRoutine> result(routines.begin(), routines.end());
+    std::set<std::string> names;
+    for (const auto& routine : routines)
+        names.insert(routine.name);
+    for (const auto& tree : compilation.getSyntaxTrees()) {
+        std::vector<const SyntaxNode*> pending{&tree->root()};
+        while (!pending.empty()) {
+            const auto* node = pending.back();
+            pending.pop_back();
+            if (node->kind == SyntaxKind::SystemName) {
+                const SyntaxNode* statement = node->parent;
+                if (statement && statement->kind == SyntaxKind::InvocationExpression)
+                    statement = statement->parent;
+                if (!statement || statement->kind != SyntaxKind::ExpressionStatement) continue;
+                const auto name = node->as<SystemNameSyntax>().systemIdentifier.valueText();
+                if (name.size() > 1 && name.front() == '$' &&
+                    !compilation.getSystemSubroutine(name) && names.emplace(name).second)
+                    result.push_back({std::string(name), sir::voidType()});
+                continue;
+            }
+            for (auto i = node->getChildCount(); i != 0; --i)
+                if (const auto* child = node->childNode(i - 1)) pending.push_back(child);
+        }
+    }
+    return result;
+}
 bool registerForeign(slang::ast::Compilation& compilation, std::span<const ForeignRoutine> routines,
                      std::string& error) {
     std::set<std::string_view> registered, overrides;

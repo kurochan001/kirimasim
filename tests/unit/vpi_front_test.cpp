@@ -117,6 +117,156 @@ f::CompileResult compile(Source& source, std::span<const f::ForeignRoutine> decl
                       {.foreignRoutines = declarations, .foreignEnabled = true});
 }
 
+TEST(VpiFront, UnresolvedTaskNotificationPreservesRegisteredUserData) {
+    Capture out;
+    k::Context context({out.file, out.file});
+    context.vpi().configure({"unit"}, "unit", -9, true);
+    k::Vpi::Entry enter(context);
+    char marker[] = "registration";
+    s_cb_data cb{};
+    cb.reason = cbUnresolvedSystf;
+    cb.user_data = marker;
+    cb.cb_rtn = [](p_cb_data data) -> PLI_INT32 {
+        vpi_printf("%s\n", data->user_data);
+        return 0;
+    };
+    auto handle = vpi_register_cb(&cb);
+    ASSERT_NE(handle, nullptr);
+    Source source(
+        "module top; initial begin $missing_a; $missing_b(8); $missing_a; end endmodule\n");
+    const auto compiled = f::compile(
+        std::vector<std::string>{source.file},
+        {.foreignEnabled = true, .unresolvedTasks = context.vpi().observesUnresolvedTasks()});
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    const auto result = kirimasim::test::runVerified(compiled.design(), context);
+    EXPECT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
+    EXPECT_EQ(out.text(), "missing_a\nmissing_b\nmissing_a\n");
+    s_cb_data copy{};
+    vpi_get_cb_info(handle, &copy);
+    EXPECT_EQ(copy.user_data, marker);
+}
+
+TEST(VpiFront, DeclarationMetadataSurvivesInterchange) {
+    Capture out;
+    k::Context context({out.file, out.file});
+    Calls calls;
+    const auto routines = registration(context, calls);
+    Source source(R"(
+module top(input logic enable);
+    (* weight = 23 *) logic [0:1][4:2] data;
+    for (genvar i=1; i<6; i+=4) begin : lane
+        logic flag;
+    end
+    initial $test_vpi();
+endmodule
+)");
+    auto compiled = compile(source, routines);
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    auto checked = s::verifyDesign(compiled.design());
+    if (!checked.verified) FAIL() << "VPI metadata failed verification";
+    const auto printed = s::print1(*checked.verified);
+    if (!printed) FAIL() << "cannot print VPI metadata";
+    auto parsed = s::parse1(*printed);
+    if (!parsed.verified) FAIL() << "cannot reload VPI metadata";
+    const auto result =
+        kirimasim::test::runVerified(parsed.verified->design(), context, {.vpiCompileOnly = true});
+    ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
+    k::Vpi::Entry enter(context);
+    auto top = vpi_handle_by_name(const_cast<char*>("top"), nullptr);
+    ASSERT_NE(top, nullptr);
+    auto ports = vpi_iterate(vpiPort, top);
+    ASSERT_NE(ports, nullptr);
+    auto port = vpi_scan(ports);
+    ASSERT_NE(port, nullptr);
+    EXPECT_EQ(vpi_get(vpiPortIndex, port), 0);
+    EXPECT_EQ(vpi_get(vpiDirection, port), vpiInput);
+    EXPECT_EQ(vpi_scan(ports), nullptr);
+    auto lane = vpi_handle_by_name(const_cast<char*>("lane"), top);
+    ASSERT_NE(lane, nullptr);
+    EXPECT_EQ(vpi_get(vpiType, lane), vpiGenScopeArray);
+    EXPECT_EQ(vpi_handle_by_index(lane, 2), nullptr);
+    EXPECT_EQ(vpi_chk_error(nullptr), 0);
+    auto last = vpi_handle_by_index(lane, 5);
+    ASSERT_NE(last, nullptr);
+    EXPECT_STREQ(vpi_get_str(vpiFullName, last), "top.lane[5]");
+    auto data = vpi_handle_by_name(const_cast<char*>("data"), top);
+    ASSERT_NE(data, nullptr);
+    auto attributes = vpi_iterate(vpiAttribute, data);
+    ASSERT_NE(attributes, nullptr);
+    auto weight = vpi_scan(attributes);
+    ASSERT_NE(weight, nullptr);
+    EXPECT_STREQ(vpi_get_str(vpiName, weight), "weight");
+    s_vpi_value v{};
+    v.format = vpiIntVal;
+    vpi_get_value(weight, &v);
+    EXPECT_EQ(v.value.integer, 23);
+    auto bits = vpi_iterate(vpiBit, data);
+    ASSERT_NE(bits, nullptr);
+    for (const int i : {0, 1}) {
+        for (const int j : {4, 3, 2}) {
+            const auto bit = vpi_scan(bits);
+            ASSERT_NE(bit, nullptr);
+            const auto name = "top.data[" + std::to_string(i) + "][" + std::to_string(j) + "]";
+            EXPECT_STREQ(vpi_get_str(vpiFullName, bit), name.c_str());
+            EXPECT_EQ(vpi_compare_objects(vpi_handle(vpiParent, bit), data), 1);
+        }
+    }
+    EXPECT_EQ(vpi_scan(bits), nullptr);
+}
+
+TEST(VpiFront, ScopeArgumentsKeepIdentityAcrossInterchangeAndCalls) {
+    Capture out;
+    k::Context context({out.file, out.file});
+    k::Vpi::Entry enter(context);
+    unsigned visits = 0;
+    char name[] = "$inspect_hierarchy";
+    s_vpi_systf_data task{};
+    task.type = vpiSysTask;
+    task.tfname = name;
+    task.user_data = reinterpret_cast<char*>(&visits);
+    task.compiletf = task.calltf = [](PLI_BYTE8* user) -> PLI_INT32 {
+        ++*reinterpret_cast<unsigned*>(user);
+        auto args = vpi_iterate(vpiArgument, vpi_handle(vpiSysTfCall, nullptr));
+        for (const auto& [path, kind] :
+             {std::pair{"top.region", vpiGenScope}, std::pair{"top.region.u", vpiModule},
+              std::pair{"top.total", vpiIntNet}}) {
+            auto arg = vpi_scan(args);
+            auto named = vpi_handle_by_name(const_cast<char*>(path), nullptr);
+            EXPECT_NE(named, nullptr);
+            EXPECT_EQ(vpi_get(vpiType, arg), kind);
+            EXPECT_EQ(vpi_compare_objects(named, arg), 1);
+            if (kind != vpiIntNet) {
+                s_vpi_value value{};
+                value.format = vpiIntVal;
+                vpi_get_value(arg, &value);
+                EXPECT_EQ(vpi_chk_error(nullptr), vpiError);
+            }
+        }
+        EXPECT_EQ(vpi_scan(args), nullptr);
+        return 0;
+    };
+    ASSERT_NE(vpi_register_systf(&task), nullptr);
+    std::vector<f::ForeignRoutine> routines{{name, s::voidType()}};
+    Source source(R"(
+module leaf; bit x; endmodule
+module top(input int total);
+    if (1) begin : region leaf u(); end
+    initial $inspect_hierarchy(region, region.u, total);
+endmodule
+)");
+    auto compiled = compile(source, routines);
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    auto checked = s::verifyDesign(compiled.design());
+    if (!checked.verified) FAIL() << "scope argument failed verification";
+    auto printed = s::print1(*checked.verified);
+    if (!printed) FAIL() << "cannot print scope argument";
+    auto parsed = s::parse1(*printed);
+    if (!parsed.verified) FAIL() << "cannot reload scope argument";
+    const auto result = kirimasim::test::runVerified(parsed.verified->design(), context);
+    EXPECT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
+    EXPECT_EQ(visits, 2U);
+}
+
 TEST(VpiFront, CompileOnlyDoesNotRunForeignCodeOrSimulation) {
     Capture out;
     k::Context context({out.file, out.file});
