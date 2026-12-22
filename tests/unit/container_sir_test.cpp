@@ -992,17 +992,21 @@ TEST(ContainerSir, ElementDefaultsVerifyOnlyOnInnermostRowsOfTheirElementType) {
     rejects([](Design& d) { d.types[3].elementDefault = addConstant(d, kRealType, 0); },
             typeDefault);
     rejects([](Design& d) { d.types[5].elementDefault = addConstant(d, u2(8), 0); }, typeDefault);
-    rejects(
-        [](Design& d) {
-            Constant word;
-            word.type = Type{TypeKind::String, 0};
-            word.bytes = "x";
-            d.constants.push_back(word);
-            d.types.push_back(
-                containerRow(TypeEntryKind::Queue, "text", word.type,
-                             ConstId{static_cast<std::uint32_t>(d.constants.size() - 1)}));
-        },
-        "element default must be integral, real or shortreal");
+    // A nonempty string changes the member default (7.2.2, Table 7-1).
+    // The empty string still uses the implicit default (SIR_SPEC 4.3).
+    const auto withText = [](Design& d, const std::string& bytes) {
+        Constant word;
+        word.type = Type{TypeKind::String, 0};
+        word.bytes = bytes;
+        d.constants.push_back(word);
+        d.types.push_back(
+            containerRow(TypeEntryKind::Queue, "text", word.type,
+                         ConstId{static_cast<std::uint32_t>(d.constants.size() - 1)}));
+    };
+    Design textRow = good;
+    withText(textRow, "x");
+    EXPECT_EQ(errorsOf(textRow), "");
+    rejects([&](Design& d) { withText(d, ""); }, typeDefault);
     for (const TypeEntryKind kind :
          {TypeEntryKind::Enum, TypeEntryKind::PackedStruct, TypeEntryKind::UnpackedStruct,
           TypeEntryKind::Array, TypeEntryKind::Udp}) {

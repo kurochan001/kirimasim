@@ -167,18 +167,14 @@ endmodule
     EXPECT_EQ(rows(s::s2(32)), 3);  // z without a default, i1.k and i2.k with theirs
 }
 
-// The defaults that the first slice does not hold stay unsupported, with a
-// diagnostic (docs/notes/struct-container-defaults-proposal.md, "First
-// slice"): a string other than "", a default of a member that is a dynamic
-// container or a multidimensional array. A member without a default,
-// and "", lower.
+// Defaults on a container member and unsupported array members still
+// diagnose. A string default belongs to the innermost row (SIR_SPEC 4.3).
 TEST(StructContainerDefault, DefaultsOutsideTheFirstSliceAreDiagnostics) {
     struct Case {
         const char* members;
         const char* message;
     };
     for (const auto& c : {
-             Case{"string s = \"abc\";", "with a string member default other than \"\""},
              Case{"int v[$] = '{1, 2};", "with a default of a container member"},
              Case{"int v[$] = '{};", "with a default of a container member"},
              Case{"real v[2][2] = '{'{1, 2}, '{3, 4}};", "with array members"},
@@ -196,6 +192,21 @@ TEST(StructContainerDefault, DefaultsOutsideTheFirstSliceAreDiagnostics) {
                 << text << compiled.diagnostics;
             EXPECT_TRUE(compiled.verifyErrors.empty()) << compiled.verifyErrors;
         }
+    }
+    // 7.2.2, 7.4.5 Table 7-1. Preserve the nonempty member initializer.
+    for (const auto* container : {"[$]", "[]", "[int]"}) {
+        const std::string text =
+            std::string("typedef struct { int a = 1; string s = \"abc\"; } rec_t;\n") +
+            "module top; rec_t q" + container +
+            "; initial $display(\"%0d\", q.size()); endmodule\n";
+        const auto compiled = compile(text);
+        ASSERT_TRUE(compiled.success) << text << compiled.diagnostics << compiled.verifyErrors;
+        const auto& design = compiled.design();
+        const auto row = std::ranges::find_if(design.types, [](const s::TypeEntry& entry) {
+            return entry.value.kind == s::TypeKind::String && entry.elementDefault != s::kNone;
+        });
+        ASSERT_NE(row, design.types.end());
+        EXPECT_EQ(design.constant(row->elementDefault).bytes, "abc");
     }
     // 7.2.2, 7.4 and SIR_SPEC 4.3. The historical input now has a
     // constant element default on the member container's row.
