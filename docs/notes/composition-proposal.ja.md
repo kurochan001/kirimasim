@@ -31,7 +31,7 @@ SystemVerilog のシミュレータで後から見つかるバグの多くは、
 - [ ] **式と FSM のカバレッジの計測負荷を測る。** [P12 M4 と M5 の手順](../spec/PERFORMANCE.ja.md)に従い、他の負荷のないマシンで Ibex/CoreMark と CVA6 の 2 値と 4 値を測る。基準と計測時のリビジョンをそろえる。
 - [x] **GCC 13 のビルドを直す。** [DPI のパック配列のテスト](../../tests/unit/dpi_packed_test.cpp)で条件付きの `EXPECT_EQ` 2 か所を[波括弧で囲みました](https://github.com/kurochan001/kirimasim/commit/7501148fe353e107591d308a46e02afac82cbc80)。[前回の失敗時](../VALIDATION.ja.md#main-2026-12-21)と同じ警告設定で、[0.7.1 のビルドと全 26,275 件のテスト](https://github.com/kurochan001/kirimasim/actions/runs/50835519604/job/156925052079)が通りました。
 - [ ] **macOS の ASan で `tools/sir_determinism` の所要時間を追跡する。** [以前の実行](https://github.com/kurochan001/kirimasim/actions/runs/50735282236/job/156589134250)では 300.26 秒で時間切れになりました。[0.7.1 の GitHub Actions](https://github.com/kurochan001/kirimasim/actions/runs/50835519604/job/156925051931) では 263.17 秒、同じコミットを手元で並列実行すると 68.54 秒で合格しました。300 秒の制限に近いため、引き続き実行時間を比較します。
-- [ ] **[Icarus との比較](#random-2026-12-21)で残った多ビット除算の 2 件を追跡する。** 両方のシードを残し、再比較時にも独立した整数演算で商を確認します。
+- [x] **[以前の比較](#random-2026-12-21)で残った多ビット除算の 2 件を追跡する。** [外部の縮約例](https://github.com/kurochan001/kirimasim-tests/blob/822620ff8/docs/composition.md#division)にはシード 20261221040 と 20261221054 に加え、20300009788 と 20300009857 から得た、選択した除数が 1 になる例がある。`482ff4cef` の 4 値 VM、2 値 VM、ネイティブ、照合実行、保存した SIR の計 15 回で商と剰余がすべて一致した。[Python の検査](https://github.com/kurochan001/kirimasim-tests/blob/822620ff8/tools/test_composition_division.py)はソースのオペランドから独立に計算する。全体を再比較するときも両シードを残す。
 
 ## オブジェクトを使うランダム試験の結果
 
