@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Concurrent assertions can sample run-time selects and fixed arrays, call pure integral helper functions and apply unary operators to sampled values. A typed sequence or property argument can take a queue or dynamic array of integral elements when the bit-stream cast has the required size (#228, #308, #309, #337, #341).
 - DPI-C imports accept fixed-size unpacked formals. A dynamic array or queue can also supply a one-dimensional open or fixed-size formal (#242, #339).
 - For containers of unpacked structures, select a whole fixed array member by reference, print associative records with `%p` and `%0p`, and use a constant default for missing associative keys (#338). String member defaults now survive allocation, missing reads and empty pops (#230).
-- `vpi_user.h` declares the array value descriptor and its integer types, and shares the Annex K type guards. Bulk array transfers remain separate work (#283, #265).
+- `vpi_user.h` declares the array value descriptor and its integer types, and shares the Annex K type guards. Use `vpi_get_value_array` for static variable and net arrays and `vpi_put_value_array` for immediate writes to static variable arrays. Net deposits and `vpiPropagateOff` remain unsupported (#283, #265).
 
 ### Fixed
 
