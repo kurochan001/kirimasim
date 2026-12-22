@@ -5313,6 +5313,8 @@ MUTANTS = [
     ("DPI context: the caller line advances before C sees it", "src/vm/dpi_interpreter.inc",
      "entry(context_, info.dpiScope, file, in.loc.line,",
      "entry(context_, info.dpiScope, file, in.loc.line + 1U,"),
+    ("DPI prototype guards: use the import qualifier for exports", "src/kernel/include/svdpi.h",
+     "#define EETERN DPI_EXTERN DPI_DLLESPEC", "#define EETERN DPI_EXTERN DPI_DLLISPEC"),
     ("DPI packed: two-state inputs always reach C as zero", "src/vm/dpi_call_storage.h",
      "if (!source.empty()) kernel::toCVector<svBitVecVal>(source, width, two);",
      "if (!source.empty()) std::ranges::fill(two, 0U);"),

@@ -143,6 +143,29 @@ def test(exe, library, work):
     print(f"{len(designs)} scalar designs, {len(designs) * 4} executions, 7 malformed signatures")
 
 
+def prototype_qualifiers(cc, cxx):
+    """The default I.3 qualifiers are temporary, and must respect caller guards."""
+    include = Path(__file__).resolve().parents[2] / "src/kernel/include"
+    for compiler, language in ((cc, "c"), (cxx, "c++")):
+        def preprocess(prefix, checks):
+            source = prefix + '\n#include <svdpi.h>\n' + checks + '\n'
+            command = [compiler, '-x', language, '-E', '-dD', '-Werror', '-I', include, '-']
+            run = subprocess.run(command, input=source, capture_output=True, text=True,
+                                 timeout=30, check=True)
+            return [line.split() for line in run.stdout.splitlines() if line.startswith('#define ')]
+
+        clean = """#if defined(XXTERN) || defined(EETERN) || defined(DPI_PROTOTYPES) || defined(DPI_EXTERN)
+#error prototype qualifiers escaped the header
+#endif"""
+        defaults = preprocess('', clean)
+        for name, qualifier in (('XXTERN', 'DPI_DLLISPEC'), ('EETERN', 'DPI_DLLESPEC')):
+            if ['#define', name, 'DPI_EXTERN', qualifier] not in defaults:
+                raise AssertionError(f'{language}: missing default {name} qualifier')
+            # An unrelated name, supplied without DPI_PROTOTYPES, is not ours to remove.
+            preprocess(f'#define {name} 13', f'#if {name} != 13\n#error lost caller name\n#endif')
+        preprocess('#define DPI_PROTOTYPES\n#define XXTERN extern\n#define EETERN extern', clean)
+
+
 def suite_fixtures(exe, work, cc, cxx):
     """One C++ library supplies both a C-linkage import and a VPI task."""
     directory = work / "fixture with spaces"
@@ -180,6 +203,7 @@ if __name__ == "__main__":
     parser.add_argument("--fixture-cc", default="cc")
     parser.add_argument("--fixture-cxx", default="c++")
     opts = parser.parse_args()
+    prototype_qualifiers(opts.fixture_cc, opts.fixture_cxx)
     with tempfile.TemporaryDirectory(prefix="kirimasim dpi scalars ") as directory:
         test(opts.kirimasim.resolve(), opts.library.resolve().with_suffix(""), Path(directory))
         suite_fixtures(opts.kirimasim.resolve(), Path(directory), opts.fixture_cc, opts.fixture_cxx)

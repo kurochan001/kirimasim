@@ -70,6 +70,12 @@ extern "C" {
 #endif
 #define DPI_DLLISPEC
 #define DPI_DLLESPEC
+// Annex I.3. Leave unrelated caller names alone outside the prototype guard.
+#if !defined(DPI_PROTOTYPES) && !defined(XXTERN) && !defined(EETERN)
+#define DPI_PROTOTYPES
+#define XXTERN DPI_EXTERN DPI_DLLISPEC
+#define EETERN DPI_EXTERN DPI_DLLESPEC
+#endif
 #if defined(DPI_PROTOTYPES)
 #define KIRIMASIM_DPI XXTERN
 #else
