@@ -20,6 +20,13 @@ namespace kirimasim::driver {
 bool writeReportFile(const std::string& path, const std::string& text);
 
 struct RunResult {
+    // Absence keeps the legacy result. A requested capture can have no
+    // published file or an unavailable digest (CLI.md 2.8).
+    struct WaveIdentity {
+        std::string path;
+        std::string sha256;
+    };
+    std::optional<WaveIdentity> waveform;
     // Keep each path and the digest of its published bytes together (CLI.md 2.8).
     struct CoverageFile {
         std::string path;

@@ -119,6 +119,15 @@ public:
 
     /// Given once, before the run starts.
     void setup(DumpSetup s);
+    /// An optional writer destination selected at the first dump. Keep the
+    /// user-visible name for diagnostics and the result (WAVEFORM.md 5).
+    using SelectPath = std::string (*)(void*, const std::string&);
+    void setWriterPath(SelectPath select, void* frame) {
+        selectPath_ = select;
+        pathFrame_ = frame;
+    }
+    [[nodiscard]] bool finalized() const { return finalized_; }
+    [[nodiscard]] bool limited() const { return limited_; }
     [[nodiscard]] std::string_view writtenPath() const noexcept {
         return opened_ ? std::string_view{name_} : std::string_view{};
     }
@@ -186,6 +195,9 @@ private:
     Store& store_;
     const Files* files_;
     bool configured_ = false, opened_ = false;
+    SelectPath selectPath_ = nullptr;
+    void* pathFrame_ = nullptr;
+    bool finalized_ = false, limited_ = false, writeFailed_ = false;
     DumpSetup setup_;
     State state_ = State::None;
     bool glitches_ = false;

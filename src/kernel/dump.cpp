@@ -250,7 +250,7 @@ void Dump::flush() {
         fstWriterFlushContext(binary_->writer);
         emit();
     }
-    if (file_ != nullptr) std::fflush(file_);
+    if (file_ != nullptr && std::fflush(file_) != 0) writeFailed_ = true;
 }
 
 void Dump::limit(std::uint64_t bytes) {
@@ -305,7 +305,9 @@ void Dump::triggered(std::uint32_t e, std::uint64_t time) {
 
 void Dump::finish(const Scheduler& s) {
     if (busy()) endSlot(s);
+    if (binary_ && fstWriterGetFseekFailed(binary_->writer)) writeFailed_ = true;
     close();
+    finalized_ = opened_ && !writeFailed_;
     state_ = State::Done;
 }
 
@@ -313,8 +315,11 @@ void Dump::start(const Scheduler& s) {
     // An embedded model writes a file of its own (WAVEFORM.md 8).
     if (!setup_.instance.empty()) name_ = instanceFileName(name_, setup_.instance);
     const bool binary = commandLine_ && name_.ends_with(".fst");
-    const auto path = files_ ? files_->path(name_, true) : name_;
-    if (binary) {
+    auto path = files_ ? files_->path(name_, true) : name_;
+    if (selectPath_) path = selectPath_(pathFrame_, path);
+    if (path.empty()) {
+        errno = EINVAL;
+    } else if (binary) {
         binary_.reset(new (std::nothrow) Binary);
         errno = 0;
         if (binary_) binary_->writer = fstWriterCreate(path.c_str(), 1);
@@ -615,6 +620,7 @@ void Dump::emit() {
         if (fstWriterGetFseekFailed(binary_->writer)) {
             binaryError("FST writer I/O error");
         } else if (limit_ != 0 && fstWriterGetDumpSizeLimitReached(binary_->writer)) {
+            limited_ = true;
             const auto note = "the dump limit of " + std::to_string(limit_) + " bytes was reached";
             fstWriterSetComment(binary_->writer, note.c_str());
             state_ = State::Done;
@@ -627,6 +633,7 @@ void Dump::emit() {
         bytes_ += chunk_.size();
         // $dumplimit: the file has reached the size (WAVEFORM.md 4).
         if (limit_ != 0 && bytes_ >= limit_) {
+            limited_ = true;
             const std::string note = "$comment the dump limit of " + std::to_string(limit_) +
                                      " bytes was reached $end\n";
             std::fwrite(note.data(), 1, note.size(), file_);
@@ -638,11 +645,15 @@ void Dump::emit() {
 
 void Dump::close() {
     binary_.reset();
-    if (file_ != nullptr) std::fclose(file_);
+    if (file_ != nullptr) {
+        if (std::ferror(file_)) writeFailed_ = true;
+        if (std::fclose(file_) != 0) writeFailed_ = true;
+    }
     file_ = nullptr;
 }
 
 void Dump::binaryError(std::string_view reason) {
+    writeFailed_ = true;
     output_.message("kirimasim: warning: the dump file \"" + name_ + "\" cannot be written (" +
                     std::string(reason) + "); dumping stops");
     state_ = State::Done;

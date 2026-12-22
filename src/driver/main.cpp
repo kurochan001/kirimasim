@@ -55,6 +55,7 @@
 #include "result.h"
 #include "tier_report.h"
 #include "vpi_loader.h"
+#include "wave_capture.h"
 #include <climits>
 #include <unistd.h>
 
@@ -168,6 +169,7 @@ DPI and VPI
 
 Waveforms
   --wave=<file>.vcd or --wave=<file>.fst   --wave-glitches
+  --wave-digest=sha256   With --result, identify the waveform after closing it.
   --wave-scope=<pattern>[,<pattern>...]
 
 Coverage
@@ -761,6 +763,12 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
                 return kExitInputError;
             }
             o.pulses.showCancelled = choice == "on";
+        } else if (arg == "--wave-digest=sha256") {
+            if (report.waveform) {
+                report.error("--wave-digest may appear only once");
+                return kExitInputError;
+            }
+            report.waveform.emplace();
         } else if (arg.starts_with("--wave=")) {
             // Explicit format selection (approved FST contract 1).
             o.waveFile = arg.substr(std::string_view("--wave=").size());
@@ -903,6 +911,11 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
     }
     if (o.dumpSir == DumpFormat::Canonical && (o.statsJson || !o.command.empty())) {
         report.error("--dump-sir=1 cannot be combined with --stats=json or parse");
+        return kExitInputError;
+    }
+    if (report.waveform && (report.path.empty() || !o.command.empty() || o.dumpSir || o.raceCount ||
+                            o.raceRecord >= 0)) {
+        report.error("--wave-digest=sha256 requires a single simulation with --result");
         return kExitInputError;
     }
     if (!o.logFile.empty()) {
@@ -1718,6 +1731,7 @@ struct Job {
     RunResult& report;
     kirimasim::driver::DpiLibraries dpi;
     std::unique_ptr<std::FILE, decltype(&std::fclose)> log{nullptr, std::fclose};
+    kirimasim::driver::WaveCapture wave;
     std::optional<kirimasim::kernel::Context> context;
     int code = kExitInternalError;
 };
@@ -1735,7 +1749,17 @@ void runJob(Job& job) {
         }
         job.context.emplace(kirimasim::kernel::OutputDestinations{stdout, stderr, job.log.get()},
                             stdin);
+        if (job.report.waveform)
+            job.wave.attach(job.context->dump(), job.report.path, job.options.coverageFile,
+                            job.options.logFile);
         job.code = run(*job.context, job.options, job.report, job.dpi);
+        if (job.report.waveform) {
+            const auto& dump = job.context->dump();
+            if (auto digest = job.wave.publish(dump)) {
+                job.report.waveform->path = dump.writtenPath();
+                job.report.waveform->sha256 = std::move(*digest);
+            }
+        }
         if (job.log && !job.context->output().flushChecked()) {
             job.report.error("cannot flush output to '%s'", job.options.logFile.c_str());
             if (job.code == kExitOk) job.code = kExitInputError;

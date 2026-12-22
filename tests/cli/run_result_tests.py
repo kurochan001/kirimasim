@@ -5,6 +5,7 @@
 """Exercise CLI 2.8 across both tiers, including replay and interrupted writes."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -203,6 +204,56 @@ def matrix(exe, root):
     two, _ = result('top.sv')
     del one['timing'], two['timing']
     assert one == two
+
+    # CLI.md 2.8. The waveform path may later contain bytes from another
+    # run. Hash the files independently, including any changes at FST close.
+    digest = '--wave-digest=sha256'
+    run(digest, 'top.sv', code=2)
+    result(digest, digest, 'top.sv', code=2)
+    empty, _ = result(digest, 'top.sv')
+    assert empty['files']['waveforms_sha256'] == empty['files']['waveforms'] == []
+    for tier in ('vm', 'native'):
+        for ext in ('vcd', 'fst'):
+            name = 'reused.' + ext
+            dest = root / name
+            wave = '--wave=' + name
+            previous = None
+            for delay in (3, 11):
+                design(f'bit x; initial begin #{delay} x = 1; #1; end')
+                doc, _ = result('--tier=' + tier, wave, digest, 'top.sv')
+                current = hashlib.sha256(dest.read_bytes()).hexdigest()
+                assert doc['files']['waveforms'] == [name], doc
+                assert doc['files']['waveforms_sha256'] == [current], doc
+                if previous:
+                    assert previous['files']['waveforms_sha256'] != [current]
+                previous = doc
+            legacy, _ = result(wave, 'top.sv')
+            assert legacy['files']['waveforms'] == [name]
+            assert 'waveforms_sha256' not in legacy['files']
+
+    # Cross several read buffers. A design-selected name and a saved SIR
+    # use the same writer. A limit gives a published path without a digest.
+    design('int i; initial begin $dumpfile("large.vcd"); $dumpvars; '
+           'repeat (5000) begin #1; i++; end $dumpflush; end')
+    saved = root / 'wave.sir'
+    saved.write_text(run('--dump-sir=1', 'top.sv').stdout)
+    doc, _ = result(digest, '--load-sir=wave.sir')
+    raw = (root / 'large.vcd').read_bytes()
+    assert len(raw) > 65536 and doc['files']['waveforms'] == ['large.vcd']
+    assert doc['files']['waveforms_sha256'] == [hashlib.sha256(raw).hexdigest()]
+    design('bit b; initial begin $dumpfile("short.vcd"); $dumplimit(1); $dumpvars; #1 b=1; end')
+    limited, _ = result(digest, 'top.sv')
+    assert limited['files']['waveforms'] == ['short.vcd']
+    assert limited['files']['waveforms_sha256'] == [None]
+    for target in ('missing/out.vcd', 'dir.vcd', 'link.vcd'):
+        if target == 'dir.vcd':
+            (root / target).mkdir()
+        if target == 'link.vcd':
+            (root / target).symlink_to('large.vcd')
+        failed, _ = result(digest, '--wave=' + target, 'top.sv')
+        assert failed['files']['waveforms'] == failed['files']['waveforms_sha256'] == []
+    assert (root / 'large.vcd').read_bytes() == raw
+    assert not list(root.glob('.kirimasim-wave-*'))
 
 
 if __name__ == "__main__":

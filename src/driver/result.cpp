@@ -166,8 +166,18 @@ int RunResult::finish(int code, std::span<const std::string> args, std::uint64_t
         out += '}';
     }
     out += ",\"files\":{\"waveforms\":[";
-    if (context && !context->dump().writtenPath().empty())
+    if (waveform) {
+        if (!waveform->path.empty()) appendJsonString(out, waveform->path);
+        out += "],\"waveforms_sha256\":[";
+        if (!waveform->path.empty()) {
+            if (waveform->sha256.empty())
+                out += "null";
+            else
+                appendJsonString(out, waveform->sha256);
+        }
+    } else if (context && !context->dump().writtenPath().empty()) {
         appendJsonString(out, context->dump().writtenPath());
+    }
     const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start_;
     out += "],\"coverage\":[";
     for (std::size_t i = 0; i < coverageFiles.size(); ++i) {
