@@ -220,7 +220,125 @@ module top;
 endmodule""", None
 
 
+def sampled_member_cases():
+    # 7.2, 16.5.1, 16.6, 16.9.3. Both members change in Active. Sample
+    # the selected element and its index together, also in the history.
+    for scope in ("", "g."):
+        for shape, dims, index in (("single", "", ""), ("fixed", "[2:1]", "[1]"),
+                                   ("variable", "[2:1]", "[i]")):
+            member = f"{scope}pair{index}"
+            declaration = f"pair_t pair{dims};"
+            if scope:
+                declaration = f"if (1) begin : g {declaration} end"
+            yield f"member_{shape}_{'generate' if scope else 'module'}", f"""
+module top;
+  typedef struct {{ logic a; logic b; }} pair_t;
+  {declaration}
+  int i, hits;
+  bit clk, want;
+  logic prev;
+  always @(posedge clk) begin
+    {member}.a = want; {member}.b = !want; i = 0;
+  end
+  assert property (@(posedge clk)
+    {member}.b === want && $sampled({member}.a) === !want &&
+    $past({member}.b) === prev && $past({member}.a) === !prev)
+    hits++; else $fatal(1,"member history");
+  initial begin
+    for (int t=0; t<4; t++) begin
+      i = 1 + t%2; want = t%2;
+      {member}.a = !want; {member}.b = want;
+      #1 clk=1; #1 clk=0; prev=want;
+    end
+    if (hits!=4) $fatal(1,"attempts");
+    $display("ok");
+  end
+endmodule""", None
+    # The outer index, the member index and the selected bits all have
+    # a history. The declaration, when present, overrides member defaults.
+    rows = "'{'{0, '{'{7,8}, 0}}, '{1, '{'{-5,6}, 1}}}"
+    for source, init, first in (("default", "", -4), ("declaration", f" = {rows}", -5)):
+        yield f"member_initial_{source}", f"""
+module top;
+  typedef struct {{ logic signed [64:0] lane[2:1] = '{{-4,3}}; bit spare; }} data_t;
+  typedef struct {{ bit tag; data_t data; }} row_t;
+  row_t bank[0:1]{init};
+  bit clk;
+  int i=1, j=2, hits;
+  int want, prev={first}, older={first};
+  always @(posedge clk) begin
+    bank[i].data.lane[j] = 0; i = 3; j = 0;
+  end
+  assert property (@(posedge clk)
+    bank[i].data.lane[j] === want && bank[i].data.lane[j][64] === want[31] &&
+    $past(bank[i].data.lane[j]) === prev && $past(bank[i].data.lane[j],2) === older)
+    hits++; else $fatal(1,"nested history");
+  initial begin
+    for (int t=0; t<6; t++) begin
+      i = t%2; j = 1 + t/2%2; want = i ? -10-t : 10+t;
+      bank[i].data.lane[j] = want;
+      #1 clk=1; #1 clk=0; older=prev; prev=want;
+    end
+    if (hits!=6) $fatal(1,"attempts");
+    $display("ok");
+  end
+endmodule""", None
+    # The predicate reads Preponed values. The disable condition and
+    # the action see the updates made in NBA (16.12, 16.14, 16.15).
+    yield "member_regions", """
+module top;
+  typedef struct { bit stop; logic ready; bit [1:0] pos; } state_t;
+  state_t state;
+  bit clk, data[1:0];
+  int hits;
+  always @(posedge clk) begin state.ready <= 1; state.pos <= 3; end
+  property check_ready(v);
+    @(posedge clk) disable iff (state.stop) v && $rose(state.ready) && data[state.pos];
+  endproperty
+  assert property (check_ready(state.ready)) begin
+    if (state.pos!=3) $fatal(1,"action");
+    hits++;
+  end else $fatal(1,"predicate");
+  initial begin
+    state.ready=0;
+    #1 clk=1; state.stop<=1;
+    #1 clk=0; state.stop=0; state.pos=1; data[1]=1;
+    #1 clk=1;
+    #1 if (hits!=1) $fatal(1,"attempts");
+    $display("ok");
+  end
+endmodule""", None
+    yield "member_invalid_index", """
+module top;
+  typedef struct { bit present; logic [7:0] mask; } row_t;
+  row_t rows[1:0];
+  logic [1:0] i;
+  bit clk;
+  int hits;
+  assert property (@(posedge clk) rows[i].present === 0 && rows[i].mask === 'x)
+    hits++; else $fatal(1,"index");
+  initial begin
+    rows='{'{1,'1},'{1,'1}};
+    i=3; #1 clk=1; #1 clk=0;
+    i='x; #1 clk=1; #1 clk=0;
+    i='z; #1 clk=1; #1;
+    if (hits!=3) $fatal(1,"attempts");
+    $display("ok");
+  end
+endmodule""", None
+    for name, dims, expr in (("dynamic", "[]", "r[0].flag"), ("whole", "", "r === s"),
+                             ("real", "", "r.weight > 0")):
+        yield f"member_refuse_{name}", f"""
+module top;
+  typedef struct {{ bit flag; real weight; }} rec_t;
+  rec_t r{dims}, s;
+  bit clk;
+  assert property (@(posedge clk) {expr});
+endmodule""", "nonintegral sampled operand"
+
+
 def cases():
+    yield from sampled_member_cases()
     yield from sampled_index_cases()
     yield from sampled_function_cases()
     yield from gated_cases()

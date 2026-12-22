@@ -215,12 +215,12 @@ Val Lowerer::lowerElementSelect(const ast::Expression& e) {
                 return constantFrom(*cv, typeOf(*e.type, sl), sl);
             }
         Place place = arrayElementPlace(*acc->base, acc->indices, sl);
-        // The private sample has the source's dimensions. Its index operands
-        // were lowered with these same bindings, including their depth.
-        if (const auto sample = boundSampleSlot(*acc->base)) place.slot = *sample;
         const auto firstRead = b_.reads.size();
         const Val value = loadPlace(place, sl);
-        if (place.home == Place::Home::Slot) staticPrefixRead(e, place.slot, firstRead);
+        // A dynamic prefix can span sibling slots in the source, but
+        // those siblings are not part of a sampled leaf (16.5.1).
+        if (place.home == Place::Home::Slot && !sampleReads_)
+            staticPrefixRead(e, place.slot, firstRead);
         return coerce(value, typeOf(*e.type, sl), sl);
     }
     if (vt.isString()) {

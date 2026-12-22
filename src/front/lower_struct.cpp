@@ -256,7 +256,11 @@ std::optional<Lowerer::Storage> Lowerer::storageOf(const ast::Expression& e,
     // expression that names unpacked storage in slots (sensitivityOf).
     if (st) {
         st->reads.clear();
-        if (!st->frame && !st->object && st->selects.empty())
+        // Only the selected leaf has a private sample. Keep its indices,
+        // which were lowered at the same history depth as the leaf.
+        if (const auto sample = boundSampleSlot(e))
+            st->slot = *sample;
+        else if (!st->frame && !st->object && st->selects.empty())
             if (auto ranges = sensitivityOf(e, st->slot)) st->reads = std::move(*ranges);
     }
     return st;

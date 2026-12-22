@@ -3,7 +3,7 @@
 
 // Procedural sampled values, IEEE 1800-2023 16.5.1 and 16.9.3.
 #include <algorithm>
-#include <set>
+#include <map>
 
 #include "kirimasim/sir/static_condition.h"
 #include "lowerer.h"
@@ -114,6 +114,7 @@ sir::SlotId Lowerer::sampleStorage(sir::SlotId source, sir::InstanceId instance)
 }
 
 const sir::SampledInput& Lowerer::sampledInput(const ast::ValueSymbol& source,
+                                               std::span<const ast::FieldSymbol* const> fields,
                                                const std::optional<sir::SampleClock>& clock,
                                                slang::SourceLocation sl) {
     // Two histories may share a first term, but differ on a later
@@ -128,10 +129,19 @@ const sir::SampledInput& Lowerer::sampledInput(const ast::ValueSymbol& source,
         for (const auto& term : clock->alternatives)
             add(term);
     }
-    const auto key = std::tuple{instance_, &source, std::move(terms)};
+    // Each integral leaf owns a slot, including all the dimensions on
+    // the way to that member (SIR_SPEC 4.2). Siblings need distinct rows.
+    Storage storage;
+    storage.slot = fields.empty() ? slotOf(source, sl) : structSlots(source, sl);
+    const auto* parent = &source.getType();
+    for (const auto* field : fields) {
+        storage = leafAt(std::move(storage), leafOffset(*structElement(*parent), *field));
+        parent = &field->getType();
+    }
+    const auto slot = storage.slot;
+    const auto key = std::tuple{instance_, slot, std::move(terms)};
     if (const auto it = sampleBindings_.find(key); it != sampleBindings_.end())
         return design_.sampledInputs[it->second];
-    const auto slot = slotOf(source, sl);
     const auto type = design_.slot(slot).type;
     const auto path = source.getHierarchicalPath();
     const auto physical = sir::physicalSlot(design_, slot);
@@ -165,33 +175,37 @@ const sir::SampledInput& Lowerer::sampledInput(const ast::ValueSymbol& source,
             else
                 append(cv->elements());
         }
-    } else if (init) {
-        auto cv = constantValue(*init);
+    } else if (init || std::ranges::any_of(fields, [](const auto* field) {
+                   return field->getInitializer() != nullptr;
+               })) {
+        // A declaration initializer takes precedence over member defaults
+        // (7.2.2). Project just this leaf, in declared array order.
+        auto cv = init ? constantValue(*init) : source.getType().getDefaultValue();
         if (!cv) unsupported(sl, "nonconstant sampled declaration initializer");
-        if (design_.slot(physical).dims.empty()) {
-            if (!cv->isInteger()) unsupported(sl, "nonconstant sampled declaration initializer");
-            row.initial = constantFrom(*cv, type, sl).op.asConst();
-        } else {
-            // The first declared element of each dimension is stored first.
-            const auto flatten = [&](auto& self, const slang::ConstantValue& part) -> void {
-                if (part.isUnpacked()) {
-                    for (const auto& element : part.elements())
-                        self(self, element);
-                } else if (part.isInteger()) {
-                    row.elementInitials.push_back(constantFrom(part, type, sl).op.asConst());
-                } else {
-                    unsupported(sl, "sampled array initializer of this type");
-                }
-            };
-            flatten(flatten, *cv);
-            if (row.elementInitials.empty() ||
-                row.elementInitials.size() != sir::elementCount(design_.slot(physical)))
-                unsupported(sl, "sampled array initializer of this shape");
-            row.initial = row.elementInitials.front();
-            if (std::ranges::all_of(row.elementInitials,
-                                    [&](auto id) { return id == row.initial; }))
-                row.elementInitials.clear();
-        }
+        const auto flatten = [&](auto& self, const slang::ConstantValue& part, const ast::Type& t,
+                                 std::size_t depth) -> void {
+            if (part.isUnpacked() &&
+                t.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
+                for (const auto& element : part.elements())
+                    self(self, element, *t.getArrayElementType(), depth);
+            } else if (part.isUnpacked() && depth < fields.size()) {
+                const auto& field = *fields[depth];
+                if (field.fieldIndex >= part.size())
+                    unsupported(sl, "sampled structure initializer of this shape");
+                self(self, part.elements()[field.fieldIndex], field.getType(), depth + 1);
+            } else if (part.isInteger() && depth == fields.size()) {
+                row.elementInitials.push_back(constantFrom(part, type, sl).op.asConst());
+            } else {
+                unsupported(sl, "sampled initializer of this type");
+            }
+        };
+        flatten(flatten, *cv, source.getType(), 0);
+        if (row.elementInitials.empty() ||
+            row.elementInitials.size() != sir::elementCount(design_.slot(physical)))
+            unsupported(sl, "sampled array initializer of this shape");
+        row.initial = row.elementInitials.front();
+        if (std::ranges::all_of(row.elementInitials, [&](auto id) { return id == row.initial; }))
+            row.elementInitials.clear();
     } else
         row.initial =
             (sir::isFourState(type) ? allXConstant(type) : constant(type, 0)).op.asConst();
@@ -216,10 +230,18 @@ std::optional<sir::SlotId> Lowerer::boundSampleSlot(const ast::Expression& e) co
 void Lowerer::bindSampleReads(const ast::Expression& expression,
                               const std::optional<sir::SampleClock>& clock, SampleReads* reads,
                               bool property) {
-    // A fixed array can occur only on the path to an indexed element.
-    // The index expressions are themselves visited and sampled (16.5.1).
+    // Unpacked bases are allowed only along the path to an integral
+    // leaf. Keep the selects in order without evaluating any index here:
+    // each index expression gets its own sampled reads (16.5.1).
     const bool indexed = property || propertyClock_.has_value();
-    std::set<const ast::Expression*> bases;
+    std::map<const ast::Expression*, const ast::Expression*> bases;
+    const auto selectBase = [&](const ast::Expression& base, const ast::Expression& select) {
+        if (base.kind != ast::ExpressionKind::NamedValue &&
+            base.kind != ast::ExpressionKind::HierarchicalValue &&
+            base.kind != ast::ExpressionKind::ElementSelect && !isUnpackedMember(base))
+            unsupported(select.sourceRange.start(), "a sampled aggregate without static storage");
+        bases.emplace(&base, &select);
+    };
     auto check = ast::makeVisitor([&](auto& v, const auto& node) {
         if constexpr (std::is_base_of_v<ast::Expression, std::remove_cvref_t<decltype(node)>>) {
             const ast::Expression& e = node;
@@ -243,9 +265,19 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                         !inSlot(sym) || findFrameVar(sym))
                         unsupported(at, "sampled operand without static packed storage");
                     if (!reads) break;
-                    const auto& row = sampledInput(sym.template as<ast::ValueSymbol>(), clock, at);
+                    const auto* binding = &e;
+                    std::vector<const ast::FieldSymbol*> fields;
+                    for (auto* part = &e; bases.contains(part);) {
+                        part = bases.at(part);
+                        if (!isUnpackedMember(*part)) continue;
+                        binding = part;
+                        const auto& member = part->as<ast::MemberAccessExpression>().member;
+                        fields.push_back(&member.as<ast::FieldSymbol>());
+                    }
+                    const auto& row =
+                        sampledInput(sym.template as<ast::ValueSymbol>(), fields, clock, at);
                     reads->bindings.emplace(
-                        &e, static_cast<std::size_t>(&row - design_.sampledInputs.data()));
+                        binding, static_cast<std::size_t>(&row - design_.sampledInputs.data()));
                     break;
                 }
                 case ast::ExpressionKind::ElementSelect: {
@@ -254,12 +286,7 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                         unsupported(at, "runtime selection in a sampled operand");
                     if (indexed && select.value().type->getCanonicalType().kind ==
                                        ast::SymbolKind::FixedSizeUnpackedArrayType) {
-                        const auto& base = select.value();
-                        if (base.kind != ast::ExpressionKind::NamedValue &&
-                            base.kind != ast::ExpressionKind::HierarchicalValue &&
-                            base.kind != ast::ExpressionKind::ElementSelect)
-                            unsupported(at, "a sampled array without static storage");
-                        bases.insert(&base);
+                        selectBase(select.value(), e);
                     }
                     break;
                 }
@@ -323,11 +350,14 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                             if (value->kind != ast::ExpressionKind::NamedValue &&
                                 value->kind != ast::ExpressionKind::HierarchicalValue)
                                 unsupported(at, "a sampled container without static storage");
-                            bases.insert(value);
+                            bases.emplace(value, &e);
                         }
                     }
                     break;
                 case ast::ExpressionKind::MemberAccess:
+                    if (indexed && isUnpackedMember(e))
+                        selectBase(e.template as<ast::MemberAccessExpression>().value(), e);
+                    break;
                 case ast::ExpressionKind::BinaryOp:
                 case ast::ExpressionKind::ConditionalOp:
                 case ast::ExpressionKind::Inside:

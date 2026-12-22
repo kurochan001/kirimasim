@@ -642,6 +642,7 @@ public:
     sir::SlotId sampleStorage(sir::SlotId source, sir::InstanceId);
     std::optional<sir::SlotId> boundSampleSlot(const ast::Expression& e) const;
     const sir::SampledInput& sampledInput(const ast::ValueSymbol& source,
+                                          std::span<const ast::FieldSymbol* const> fields,
                                           const std::optional<sir::SampleClock>& clock,
                                           slang::SourceLocation sl);
     std::optional<sir::SampleClock> sampleClock(const ast::CallExpression& call);
@@ -2231,8 +2232,7 @@ private:
     std::map<const ast::ProceduralBlockSymbol*, const ast::TimingControl*> inferredClocks_;
     using HistoryTermKey = std::tuple<sir::SlotId, std::uint32_t, std::uint32_t, sir::Edge,
                                       std::vector<sir::SubroutineId>>;
-    std::map<std::tuple<sir::InstanceId, const ast::ValueSymbol*, std::vector<HistoryTermKey>>,
-             std::size_t>
+    std::map<std::tuple<sir::InstanceId, sir::SlotId, std::vector<HistoryTermKey>>, std::size_t>
         sampleBindings_;
     std::set<sir::SlotId> clockvars_;
     /// Each output or inout clockvar: its block's event slot and its number
