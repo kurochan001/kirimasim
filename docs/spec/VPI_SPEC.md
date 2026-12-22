@@ -44,6 +44,10 @@ API forms remain diagnosed; this subset does not establish full VPI parity.
 
 ### Calls from registered applications (36.3.2, 36.4, 37.3.5, 37.42)
 
+**Registration and call data (37.42, 38.8, 38.12, 38.14, 38.33).** `vpi_get_systf_info` copies the registered name, kind, function type, entry points and registration data into the application's record. Use the registration or its user-defined call handle. `vpi_iterate(vpiUserSystf, NULL)` lists the registered routines in registration order. `vpi_get(vpiUserDefn, call)` is true for these calls. `vpi_get_cb_info` copies a simulation callback's registration. The time and value descriptors returned by the query live until the next callback query in this Context. The value descriptor gives the requested format. Use §vpiFuncType§ for a user-defined system function call. Its registration and the associated call sites are linked by §vpiUserSystf§ and §vpiSysTfCall§. Iterate live callbacks with §vpiCallback§ on a supported signal, or use a null parent for callbacks without an object (37.80). A query does not execute an argument or invoke a callback.
+
+Each elaborated system call site starts with a null application pointer. `vpi_put_userdata` stores or clears it and returns 1 on success. `vpi_get_userdata` reads it. Calls to the same site share it across `compiletf` and `calltf`. Other sites and Contexts have separate storage. The application owns the pointed-to data. An invalid handle sets a VPI error and returns 0 or NULL as appropriate. Reset and restart remain outside this subset.
+
 After refusing a system task or function registration at startup, elaborate any source inputs with the declarations accepted so far and report source diagnostics as well. Preserve the registration error and exit code 2. Do not run end-of-compilation callbacks or simulation. This extra elaboration does not apply to a library load failure, missing startup symbol, resource exhaustion or saved SIR.
 
 The following rules supersede the corresponding choices in sections 2
