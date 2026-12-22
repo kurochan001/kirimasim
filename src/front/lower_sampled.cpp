@@ -224,7 +224,10 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                     unsupported(at, "sampled operand of this form");
                 }
                 case ast::ExpressionKind::UnaryOp:
-                    if (expressionHasSideEffects(e)) unsupported(at, "effectful sampled operand");
+                    // Check only the operator here. Its operand is visited
+                    // below with the property's own sampled-call rules.
+                    if (ast::OpInfo::isLValue(e.template as<ast::UnaryExpression>().op))
+                        unsupported(at, "effectful sampled operand");
                     break;
                 case ast::ExpressionKind::IntegerLiteral:
                 case ast::ExpressionKind::UnbasedUnsizedIntegerLiteral:

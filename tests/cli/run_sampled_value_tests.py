@@ -12,7 +12,73 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import bounded_run  # noqa: E402
 
 
+def gated_cases():
+    # A false, unknown or high-impedance gate does not shift history
+    # (16.9.3). The current edge never contributes to its own $past.
+    for depth in (1, 2, 4):
+        shifts = []
+        steps = []
+        for tick, gate in enumerate('01x01z1010011'):
+            value = 2 * tick + 1
+            expected = shifts[-depth] if len(shifts) >= depth else 41
+            steps.append(f"    d={value}; want={expected}; valid=1'b{gate}; #1 clk=1; #1 clk=0;")
+            if gate == '1':
+                shifts.append(value)
+        yield f'concurrent_gate_{depth}', f"""
+module top;
+  bit clk;
+  logic valid;
+  int d=41, want, matched;
+  assert property (@(posedge clk) $past(d,{depth},valid) == want)
+    matched++; else $fatal(1,"wrong history");
+  initial begin
+{chr(10).join(steps)}
+    if (matched != {len(steps)}) $fatal(1,"missing attempts");
+    $display("ok");
+  end
+endmodule""", None
+
+
+def sampled_unary_cases():
+    # Check against Python integers, not against a second call to the
+    # same sampled-value function. Change d again in Active on each edge.
+    for width in (1, 8, 65, 129):
+        mask = (1 << width) - 1
+        previous = 0
+        steps = []
+        for i in (0, 1, 1, 0, mask, mask - 1, 0, 1 << (width - 1)):
+            v = i & mask
+            checks = [not previous, not (v & 1 and not previous & 1),
+                      not (previous & 1 and not v & 1), previous != v,
+                      previous == v, not v, bool(previous)]
+            expect = ''.join('1' if check else '0' for check in checks)
+            steps.append(f"    d={width}'h{v:x}; want=7'b{expect}; "
+                         f"inv={width}'h{previous ^ mask:x}; neg={width}'h{(-previous) & mask:x}; "
+                         "#1 clk=1; #1 clk=0;")
+            previous = v
+        yield f'unary_samples_{width}', f"""
+module top;
+  bit clk;
+  bit [{width-1}:0] d, inv, neg;
+  bit [6:0] want;
+  int matched;
+  always @(posedge clk) d = ~d;
+  assert property (@(posedge clk)
+    ({{!($past(d)), !$rose(d), !$fell(d), !$stable(d), !$changed(d),
+       !$sampled(d), |$past(d)}} == want) &&
+    (~$past(d) == inv) && (-$past(d) == neg))
+      matched++; else $fatal(1,"wrong sampled operand");
+  initial begin
+{chr(10).join(steps)}
+    if (matched != {len(steps)}) $fatal(1,"missing attempts");
+    $display("ok");
+  end
+endmodule""", None
+
+
 def cases():
+    yield from gated_cases()
+    yield from sampled_unary_cases()
     for width in [4, 65, 129]:
         for kind in ["logic", "bit"]:
             yield f"defaults_{kind}_{width}", f"""
