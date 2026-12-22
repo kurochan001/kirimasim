@@ -1730,7 +1730,7 @@ struct Job {
     const Options& options;
     RunResult& report;
     kirimasim::driver::DpiLibraries dpi;
-    std::unique_ptr<std::FILE, decltype(&std::fclose)> log{nullptr, std::fclose};
+    std::unique_ptr<std::FILE, int (*)(std::FILE*)> log{nullptr, std::fclose};
     kirimasim::driver::WaveCapture wave;
     std::optional<kirimasim::kernel::Context> context;
     int code = kExitInternalError;

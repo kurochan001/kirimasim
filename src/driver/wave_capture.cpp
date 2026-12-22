@@ -27,8 +27,7 @@ bool regularDestination(const std::filesystem::path& path) {
 // Read in bounded chunks after the writer has made its final seeks and
 // closed the private file, before another run can reuse the output path.
 std::string waveDigest(const std::string& file) {
-    std::unique_ptr<std::FILE, decltype(&std::fclose)> in(std::fopen(file.c_str(), "rb"),
-                                                          std::fclose);
+    std::unique_ptr<std::FILE, int (*)(std::FILE*)> in(std::fopen(file.c_str(), "rb"), std::fclose);
     if (!in) return {};
     analysis::Sha256 hash;
     std::array<char, 65536> bytes;
