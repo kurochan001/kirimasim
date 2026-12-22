@@ -5,6 +5,12 @@
 #include <stdint.h>
 #include <sv_vpi_user.h>
 #include <vpi_user.h>
+#ifndef SVPI_TYPES
+#error "vpi_user.h must guard the 64-bit PLI integer types"
+#endif
+#ifndef PLI_TYPES
+#error "vpi_user.h must guard the common PLI integer types"
+#endif
 #ifndef VPI_VECVAL
 #error "vpi_user.h must advertise its vector word to a following DPI header"
 #endif

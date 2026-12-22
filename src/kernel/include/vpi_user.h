@@ -9,14 +9,20 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+#ifndef PLI_TYPES
+#define PLI_TYPES
+typedef char PLI_BYTE8;
 typedef uint8_t PLI_UBYTE8;
 typedef int16_t PLI_INT16;
 typedef uint16_t PLI_UINT16;
 typedef int32_t PLI_INT32;
 typedef uint32_t PLI_UINT32;
+#endif
+#ifndef SVPI_TYPES
+#define SVPI_TYPES
 typedef int64_t PLI_INT64;
 typedef uint64_t PLI_UINT64;
-typedef char PLI_BYTE8;
+#endif
 typedef double PLI_REAL64;
 typedef struct kirima_vpi_opaque* vpiHandle;
 #ifndef VPI_VECVAL
