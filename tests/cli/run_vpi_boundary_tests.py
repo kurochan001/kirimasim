@@ -4,6 +4,7 @@
 """Generate VPI call boundary cases for 36.8, 37.3, 37.17 and 38."""
 
 import argparse
+import json
 from itertools import product
 from pathlib import Path
 import tempfile
@@ -139,6 +140,28 @@ def override_cases(executable, root, cc, failures):
         if result.returncode != 2 or "cannot override system timing check" not in result.stderr:
             failures.append((check, result.returncode, result.stderr))
         checked += 1
+        # Accepted declarations still participate in elaboration. Neither
+        # a valid design nor one with unrelated errors may run after refusal.
+        broken = root / "rejected.sv"
+        path = root / "rejected.json"
+        for stmt in (f"${check}(a, b, 1);", "bad_name = 1;", ""):
+            broken.write_text("module top; bit a, b;\ninitial begin $accepted_task;\n" +
+                              stmt + '\n$display("ran"); end endmodule\n')
+            for flags in ([], ["parse"], ["--dump-sir=1"]):
+                path.unlink(missing_ok=True)
+                result = bounded_run.run([executable, *flags, "--vpi=" + str(invalid),
+                                          "--result=" + path.name, broken.name],
+                                         cwd=root, timeout=60)
+                record = json.loads(path.read_text())
+                if (result.returncode != 2 or result.stdout or
+                        "cannot override system timing check" not in result.stderr or
+                        "$accepted_task" in result.stderr or
+                        ("rejected.sv:3:" in result.stderr) != bool(stmt) or
+                        record["stage"] != "vpi_load" or
+                        "cannot override" not in record["first_error"]["message"] or
+                        (record["diagnostics"]["errors"] > 0) != bool(stmt)):
+                    failures.append((check, stmt, flags, result.stdout, result.stderr, record))
+                checked += 1
     return checked
 
 

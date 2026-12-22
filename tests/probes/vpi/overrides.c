@@ -23,6 +23,11 @@ static PLI_INT32 width(PLI_BYTE8* name) {
 
 static void startup(void) {
 #ifdef CHECK_NAME
+    s_vpi_systf_data accepted = {.type = vpiSysTask,
+                                 .tfname = "$accepted_task",
+                                 .calltf = invoke,
+                                 .user_data = "$accepted_task"};
+    vpi_register_systf(&accepted);
     s_vpi_systf_data invalid = {.type = vpiSysTask, .tfname = CHECK_NAME, .calltf = invoke};
     vpi_register_systf(&invalid);
 #else

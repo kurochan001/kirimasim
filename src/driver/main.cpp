@@ -1607,9 +1607,17 @@ int run(kirimasim::kernel::Context& context, const Options& o, RunResult& report
     if (!o.vpiFiles.empty()) report.stage = "vpi_load";
     if (const auto error = kirimasim::driver::loadVpi(context, o.vpiFiles); !error.empty()) {
         report.error("VPI: %s", error.c_str());
-        return context.scheduler().reason() == kirimasim::kernel::EndReason::ResourceLimit
-                   ? 6
-                   : kExitInputError;
+        if (context.scheduler().reason() == kirimasim::kernel::EndReason::ResourceLimit) return 6;
+        if (context.vpi().registrationFailed() && o.sirFile.empty() && !o.slangArgs.empty()) {
+            // Collect source diagnostics using the accepted declarations.
+            // Keep the registration failure as the primary error, and never
+            // enter the compile callbacks or execute a partially loaded model.
+            const auto declarations = foreignDeclarations(context);
+            const auto parsed = kirimasim::front::elaborate(o.slangArgs, declarations, {});
+            report.diagnostics.emplace(parsed.numErrors, parsed.numWarnings);
+            std::fputs(parsed.diagnostics.c_str(), stderr);
+        }
+        return kExitInputError;
     }
     if (o.command == "inspect") return runInspect(context, o, report);
     context.output().setAutoFlush(o.autoFlush);

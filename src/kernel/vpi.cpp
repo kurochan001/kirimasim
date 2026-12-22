@@ -53,6 +53,9 @@ void Vpi::Impl::registrationError(std::string text) {
     fail(std::move(text), "VPI-REGISTRATION");
     registrationMessage = message;
 }
+bool Vpi::registrationFailed() const {
+    return impl_ && !impl_->resourceFailure && !impl_->registrationMessage.empty();
+}
 std::string Vpi::error() const {
     if (!impl_) return {};
     if (impl_->resourceFailure) return "VPI resource";

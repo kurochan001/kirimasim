@@ -124,6 +124,7 @@ public:
     void ownLibrary(void*, void (*close)(void*));
     [[nodiscard]] std::vector<VpiRoutine> routines() const;
     [[nodiscard]] std::string error() const;
+    [[nodiscard]] bool registrationFailed() const;
     void reportError(std::string);
     void configure(std::vector<std::string> argv, std::string version, int precision,
                    bool observe = true);
