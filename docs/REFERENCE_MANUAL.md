@@ -360,7 +360,7 @@ When all unpacked ranges are specified on the formal, C receives a pointer to co
 
 A fixed-size unpacked array, a one-dimensional dynamic array or a queue can bind to a DPI-C open array formal such as `input int data[]`. The C function receives an `svOpenArrayHandle`. Use `svLeft(data, 1)` and `svRight(data, 1)` to discover the original index range, and `svGetArrElemPtr1(data, i)` to address a one-dimensional element by its SV index. The handle is valid for the duration of the call.
 
-For a dynamic array or queue of length n, the indices run from 0 to n−1. An empty array has a valid handle with `svSize(data, 1)` equal to 0 and `svRight(data, 1)` equal to −1. C cannot change the length. Allocate the desired number of elements before passing an `output` open array. A sized formal such as `output int data[3]` returns three elements even to an empty dynamic array. For a sized `input` or `inout`, match the length of the formal.
+For a dynamic array or queue of length n, the indices run from 0 to n−1. An empty array has a valid handle with `svSize(data, 1)` equal to 0 and `svRight(data, 1)` equal to −1. C cannot change the length. Pass a fixed-size array to `output int data[]`. A dynamic array or queue is illegal there even when it has elements (7.7). Use `inout` to update a dynamic array or queue in place. A sized formal such as `output int data[3]` returns three elements even to an empty dynamic array. For a sized `input` or `inout`, match the length of the formal.
 
 A `context` function can use `svGetScope()` for its SV declaration scope and `svGetCallerInfo` for its SV call site. Place `--run-args` after the design inputs to pass application arguments, including leading `-` and `+`, to the running program.
 
