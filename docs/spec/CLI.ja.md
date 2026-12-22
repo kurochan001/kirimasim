@@ -142,6 +142,7 @@ slang が固定版 `ee345d42` からエラーにする `edge-path-no-data-source
 | `--cond-x=off\|warn\|error` | `if` と `?:` の条件、`case` の式が x か z のビットを含んだことを知らせる。`warn` は箇所ごとに 1 回出し、終わりに回数を出す。`error` は最初の 1 回で、設計が起こす実行時の誤りとして終わる（VALUE_SEMANTICS.md の 3.9 節、4.1 節、4.2 節。2026-10-19 に承認）。既定は `off` | M7 |
 | `--bounds-check=off\|warn` | 実行時の範囲の外の添字と位置を、箇所ごとに 1 回知らせる（VALUE_SEMANTICS.md の 3.11 節。2026-10-19 に承認）。既定は `off` | M7 |
 | `--autoflush` | 表示のタスクのたびに標準出力を書き出す（SYSTEM_TASKS.md の 2 節。2026-10-19 に承認）。既定は無効 | M7 |
+| `--logfile=<file>` | シミュレーションの標準出力を新規ファイルにも書き込む。VPI のチャネル 1 の出力を含む。`--logfile <file>` の形も使える。フラッシュは両方に作用する。標準エラーの診断は含まない。単一実行でほかの出力と異なるパスを 1 つ指定する。既存のファイルは上書きせず、終了コード 2 で失敗する。 | P5 |
 | `--seed=<n>` | `$urandom`、`$urandom_range`、`randcase` の既定のシード：2^64 未満の整数で、既定は 0（SYSTEM_TASKS.md の 13 節。2026-10-21 に追加、承認済み） | M7 |
 | `--wave=<file>.fst\|.vcd`、`--wave-scope=<パターン>` | 波形の出力と範囲（WAVEFORM.md の 5 節。native VCD/FST、ベース名は空でないこと） | M7 |
 | `--wave-glitches` | タイムスロットの終わりの値だけでなく、その中のすべての変化を波形に記録する（2026-10-19 に承認） | M7。`--wave` と同じ |

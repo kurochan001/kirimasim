@@ -162,6 +162,7 @@ portable commands should specify the value, such as `-DNAME=1`.
 | `--cond-x=off\|warn\|error` | Report the conditions of `if` and `?:` and the expressions of `case` that had x or z bits: `warn` once per place, with a count at the end; `error` ends the first time, as a run-time error of the design (VALUE_SEMANTICS.md 3.9, 4.1, 4.2; approved 2026-10-19). Default `off` | M7 |
 | `--bounds-check=off\|warn` | Report indices and positions out of range at run time, once per place (VALUE_SEMANTICS.md 3.11; approved 2026-10-19). Default `off` | M7 |
 | `--autoflush` | Write standard output out after every display task (SYSTEM_TASKS.md 2; approved 2026-10-19). Off by default | M7 |
+| `--logfile=<file>` | Mirror the simulation's standard output to a new file, including VPI output on channel 1. The separated form `--logfile <file>` also works. A flush affects both copies. Diagnostics on standard error stay separate. Use one distinct path for a single run. An existing file is left intact and the option fails with exit code 2. | P5 |
 | `--seed=<n>` | The default seed of `$urandom`, `$urandom_range` and `randcase`: a whole number below 2^64, 0 by default (SYSTEM_TASKS.md 13; added 2026-10-21, approved) | M7 |
 | `--wave=<file>.fst\|.vcd`, `--wave-scope=<pattern>` | Waveform output and its scope (WAVEFORM.md 5; native VCD/FST, with nonempty basenames) | M7 |
 | `--wave-glitches` | Record in the waveform every change within a time slot, not only the value at its end (approved 2026-10-19) | M7, with `--wave` |
