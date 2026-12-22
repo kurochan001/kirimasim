@@ -2487,6 +2487,31 @@ private:
 
         const auto& ops = in.operands;
         const auto ty = [&](std::size_t i) { return operandType(body, ops[i], tempType); };
+        const auto checkDpiSignature = [&] {
+            DpiSignature signature{ops[2].text, {}, {}, {}};
+            for (std::size_t arg = 0; arg < signature.codes.size() / 2; ++arg) {
+                const char dir = signature.codes[2 * arg + 1];
+                const char code = signature.codes[2 * arg + 2];
+                auto element = ty(arg + 3);
+                if (isDpiArray(dir)) {
+                    const auto& field = (*body.frame)[ops[arg + 3].id];
+                    element = dpiArrayElement(d_, field, dir);
+                    const auto& dims = field.dims;
+                    signature.arrayRanks.push_back(dims.empty() ? 1 : dims.size());
+                    if (isFixedDpiArray(dir)) {
+                        for (const auto dim : dims) {
+                            const auto [low, high] = std::minmax(dim.left, dim.right);
+                            signature.fixedExtents.push_back(high - low + 1);
+                        }
+                    }
+                }
+                if (code == 'B' || code == 'L') signature.packedWidths.push_back(element.width);
+            }
+            const auto [it, inserted] =
+                dpiSignatures_.try_emplace(ops[1].text, std::move(signature));
+            if (!inserted && it->second != signature)
+                bad("conflicting DPI signatures for one C linkage name");
+        };
         const auto isValue = [&](std::size_t i) {
             const auto k = ops[i].kind;
             return k == Operand::Kind::Temp || k == Operand::Kind::Const;
@@ -4896,28 +4921,7 @@ private:
                         if (!message.empty()) {
                             bad(std::string(message));
                         } else if (task->kind == SysTaskKind::DpiCall) {
-                            DpiSignature signature{ops[2].text, {}, {}, {}};
-                            for (std::size_t arg = 0; arg < signature.codes.size() / 2; ++arg) {
-                                const char dir = signature.codes[2 * arg + 1];
-                                const char code = signature.codes[2 * arg + 2];
-                                if (isDpiArray(dir)) {
-                                    const auto& dims = (*body.frame)[ops[arg + 3].id].dims;
-                                    signature.arrayRanks.push_back(dims.size());
-                                    if (isFixedDpiArray(dir)) {
-                                        for (const auto dim : dims) {
-                                            const auto [low, high] =
-                                                std::minmax(dim.left, dim.right);
-                                            signature.fixedExtents.push_back(high - low + 1);
-                                        }
-                                    }
-                                }
-                                if (code == 'B' || code == 'L')
-                                    signature.packedWidths.push_back(ty(arg + 3).width);
-                            }
-                            const auto [it, inserted] =
-                                dpiSignatures_.try_emplace(ops[1].text, std::move(signature));
-                            if (!inserted && it->second != signature)
-                                bad("conflicting DPI signatures for one C linkage name");
+                            checkDpiSignature();
                         } else if (task->kind == SysTaskKind::ReadMem) {
                             const auto& memory = ops[2];
                             if (body.process && memory.kind == Operand::Kind::Slot) {
@@ -5073,7 +5077,10 @@ private:
                 if (contract) {
                     const auto error =
                         syscallContractError(d_, *body.frame, tempType, call, *contract);
-                    if (!error.empty()) bad(std::string(error));
+                    if (!error.empty())
+                        bad(std::string(error));
+                    else
+                        checkDpiSignature();
                 }
                 break;
             }

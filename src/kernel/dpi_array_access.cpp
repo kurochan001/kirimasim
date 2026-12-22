@@ -10,6 +10,7 @@
 using kirimasim::kernel::DpiOpenArray;
 
 void* DpiOpenArray::data() noexcept {
+    if (!bytes_) return nullptr;
     try {
         return std::visit([](auto& buffer) -> void* { return buffer.data(); }, storage_);
     } catch (const std::bad_variant_access&) {
@@ -342,24 +343,22 @@ extern "C" int svRight(const svOpenArrayHandle h, int dimension) {
 
 extern "C" int svLow(const svOpenArrayHandle h, int dimension) {
     const auto* r = bounds(h, dimension);
-    return r ? std::min(r->left, r->right) : 0;
+    return r ? r->low() : 0;
 }
 
 extern "C" int svHigh(const svOpenArrayHandle h, int dimension) {
     const auto* r = bounds(h, dimension);
-    return r ? std::max(r->left, r->right) : 0;
+    return r ? r->high() : 0;
 }
 
 extern "C" int svIncrement(const svOpenArrayHandle h, int dimension) {
     const auto* r = bounds(h, dimension);
-    return r ? (r->left >= r->right ? 1 : -1) : 0;
+    return r ? r->increment() : 0;
 }
 
 extern "C" int svSize(const svOpenArrayHandle h, int dimension) {
     const auto* r = bounds(h, dimension);
-    return r ? static_cast<int>(std::int64_t{std::max(r->left, r->right)} -
-                                std::min(r->left, r->right) + 1)
-             : 0;
+    return r ? static_cast<int>(r->size()) : 0;
 }
 
 extern "C" int svDimensions(const svOpenArrayHandle h) { return h ? array(h)->rank() : 0; }

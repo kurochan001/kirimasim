@@ -11,10 +11,6 @@
 
 namespace kirimasim::kernel {
 namespace {
-std::size_t length(DpiRange r) {
-    return static_cast<std::size_t>(std::int64_t{std::max(r.left, r.right)} -
-                                    std::min(r.left, r.right) + 1);
-}
 // Point at the low bytes of an SV word in the host's native byte order.
 // The C element has exactly this many bytes even for signed integers or reals.
 std::byte* scalarBytes(std::uint64_t& word, std::size_t size) {
@@ -33,9 +29,11 @@ DpiOpenArray::DpiOpenArray(char element, std::uint32_t width, std::vector<DpiRan
     packed_.left = static_cast<int>(width - 1);
     std::size_t count = 1;
     for (const auto r : ranges_) {
-        const auto n = length(r);
+        if (r.dynamic && (r.left != 0 || r.right < -1 || ranges_.size() != 1))
+            throw std::length_error("invalid dynamic DPI array shape");
+        const auto n = r.size();
         if (n > std::numeric_limits<int>::max() ||
-            count > std::numeric_limits<std::size_t>::max() / n)
+            (n && count > std::numeric_limits<std::size_t>::max() / n))
             throw std::length_error("DPI array size overflow");
         count *= n;
     }
@@ -75,9 +73,9 @@ template <class Next> void* DpiOpenArray::locate(Next next) noexcept {
     std::size_t offset = 0;
     for (std::size_t d = 0; d < ranges_.size(); ++d) {
         const auto r = ranges_[d];
-        const int low = std::min(r.left, r.right), i = next(d);
-        if (i < low || i > std::max(r.left, r.right)) return nullptr;
-        offset = offset * length(r) + static_cast<std::size_t>(std::int64_t{i} - low);
+        const int low = r.low(), i = next(d);
+        if (i < low || i > r.high()) return nullptr;
+        offset = offset * r.size() + static_cast<std::size_t>(std::int64_t{i} - low);
     }
     return static_cast<std::byte*>(data()) + stride_ * offset;
 }
@@ -89,9 +87,10 @@ void* DpiOpenArray::element(int first, std::va_list& rest) noexcept {
     return locate([&](std::size_t d) { return d == 0 ? first : va_arg(rest, int); });
 }
 std::byte* DpiOpenArray::fromSVIndex(std::size_t index) {
+    if (index >= bytes_ / stride_) throw std::out_of_range("DPI array element");
     std::size_t offset = 0, scale = 1;
     for (auto it = ranges_.rbegin(); it != ranges_.rend(); ++it) {
-        const auto n = length(*it), digit = index % n;
+        const auto n = it->size(), digit = index % n;
         offset += scale * (it->left <= it->right ? digit : n - 1 - digit);
         scale *= n;
         index /= n;

@@ -125,6 +125,7 @@ Val Lowerer::lowerDpiCall(const ast::CallExpression& call, const ast::Subroutine
         sir::Type type;
         sir::FrameVarId frame;
         std::optional<ArrayTarget> array;
+        std::optional<Place> container = std::nullopt;
     };
     std::vector<CopyBack> outputs;
     const auto args = call.arguments();
@@ -134,6 +135,22 @@ Val Lowerer::lowerDpiCall(const ast::CallExpression& call, const ast::Subroutine
         if (sir::isDpiArray(direction)) {
             const auto dir = sir::dpiDirection(direction);
             const auto& actual = dir == 'i' ? *args[i] : *outputPlace(args[i]);
+            if (!sir::isFixedDpiArray(direction) && isDynamicContainer(*actual.type)) {
+                // Pick the destination once. Even an output needs the size
+                // captured here, before evaluating the next argument (H.12).
+                const auto type = typeOf(*actual.type, sl);
+                const auto& row = design_.typeEntry(type.detail);
+                if (row.fixedRow || sir::isContainer(row.value))
+                    unsupported(sl, "DPI-C open array of nested containers or fixed rows");
+                const auto frame = newFrameVar(type);
+                std::optional<Place> place;
+                if (dir != 'i') place = placeOf(actual, sl);
+                const auto value = place ? loadPlace(*place, sl) : lowerExpr(actual);
+                emitVoid(Op::Fstore, {Operand::frame(frame), snapshotValue(value, sl).op}, sl);
+                if (place) outputs.push_back({actual, type, frame, std::nullopt, std::move(place)});
+                ops.push_back(Operand::frame(frame));
+                continue;
+            }
             const auto target = arrayTarget(actual);
             if (!target)
                 unsupported(sl, sir::isFixedDpiArray(direction)
@@ -211,7 +228,10 @@ Val Lowerer::lowerDpiCall(const ast::CallExpression& call, const ast::Subroutine
             continue;
         }
         const auto v = emit(Op::Fload, output.type, {Operand::frame(output.frame)}, sl);
-        lowerStore(output.actual, coerce(v, typeOf(*output.actual.type, sl), sl), false, sl);
+        if (output.container)
+            storePlace(*output.container, v, false, sl);
+        else
+            lowerStore(output.actual, coerce(v, typeOf(*output.actual.type, sl), sl), false, sl);
     }
     return result;
 }

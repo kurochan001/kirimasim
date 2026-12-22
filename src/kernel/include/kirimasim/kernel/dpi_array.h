@@ -14,6 +14,15 @@
 namespace kirimasim::kernel {
 struct DpiRange {
     int left, right;
+    // Dynamic dimensions always grow up from zero, even when empty
+    // (0 to -1) or a singleton (0 to 0). See 20.7 and H.12.
+    bool dynamic = false;
+    int increment() const noexcept { return !dynamic && left >= right ? 1 : -1; }
+    int low() const noexcept { return increment() < 0 ? left : right; }
+    int high() const noexcept { return increment() < 0 ? right : left; }
+    std::size_t size() const noexcept {
+        return static_cast<std::size_t>(std::int64_t{high()} - low() + 1);
+    }
 };
 
 /// Call-owned, suitably aligned C storage. C dimensions run from low to high;

@@ -25,8 +25,9 @@ static svLogicVecVal word(int width, int start, int salt, int position) {
     return v;
 }
 
-int audit_array(int rank, int seed, int mask, int kind, int width, svOpenArrayHandle input,
-                svOpenArrayHandle output, svOpenArrayHandle changing) {
+static int audit_elements(int dynamic, int rank, int seed, int mask, int kind, int width,
+                          svOpenArrayHandle input, svOpenArrayHandle output,
+                          svOpenArrayHandle changing) {
     const int chunks = SV_PACKED_DATA_NELEMS(width);
     const int stride = kind == 0   ? (int)sizeof(int)
                        : kind == 1 ? chunks * (int)sizeof(svLogicVecVal)
@@ -35,13 +36,13 @@ int audit_array(int rank, int seed, int mask, int kind, int width, svOpenArrayHa
     const svOpenArrayHandle arrays[] = {input, output, changing};
     int lo[4], extent[4], count = 1;
     for (int d = 0; d < rank; ++d) {
-        lo[d] = seed - 5 + 3 * d;
-        extent[d] = 2 + ((seed + d) % 2);
+        lo[d] = dynamic ? 0 : seed - 5 + 3 * d;
+        extent[d] = dynamic ? seed : 2 + ((seed + d) % 2);
         count *= extent[d];
     }
     for (int a = 0; a < 3; ++a) {
         svOpenArrayHandle h = arrays[a];
-        if (!h || svDimensions(h) != rank || !svGetArrayPtr(h) ||
+        if (!h || svDimensions(h) != rank || !!svGetArrayPtr(h) != (count != 0) ||
             svSizeOfArray(h) != count * stride)
             return 1;
         if (svLeft(h, 0) != width - 1 || svRight(h, 0) != 0 || svSize(h, 0) != width) return 2;
@@ -53,6 +54,7 @@ int audit_array(int rank, int seed, int mask, int kind, int width, svOpenArrayHa
                 svIncrement(h, d + 1) != (down ? 1 : -1))
                 return 3;
         }
+        if (dynamic && (svGetArrElemPtr1(h, count) || svGetArrElemPtr1(h, -1))) return 11;
         int bad[4] = {0};
         memcpy(bad, lo, (size_t)rank * sizeof(int));
         --bad[rank - 1];
@@ -119,6 +121,16 @@ int audit_array(int rank, int seed, int mask, int kind, int width, svOpenArrayHa
         }
     }
     return 0;
+}
+
+int audit_array(int rank, int seed, int mask, int kind, int width, svOpenArrayHandle input,
+                svOpenArrayHandle output, svOpenArrayHandle changing) {
+    return audit_elements(0, rank, seed, mask, kind, width, input, output, changing);
+}
+
+int audit_dynamic(int n, int kind, int width, svOpenArrayHandle input, svOpenArrayHandle output,
+                  svOpenArrayHandle changing) {
+    return audit_elements(1, 1, n, 0, kind, width, input, output, changing);
 }
 
 int numeric_arrays(svOpenArrayHandle b, svOpenArrayHandle h, svOpenArrayHandle i,
@@ -190,5 +202,13 @@ int fixed_mixed(const int* input, svOpenArrayHandle control, int* output) {
         if (!ptr || *ptr != input[i]) return 5;
         output[i] = input[i] * (i + 1);
     }
+    return 0;
+}
+
+int inspect_lengths(svOpenArrayHandle before, int n, svOpenArrayHandle after) {
+    if (svSize(before, 1) != 2 || svSize(after, 1) != n || n != 3) return 1;
+    if (*(int*)svGetArrElemPtr1(before, 1) != 13 || *(int*)svGetArrElemPtr1(after, 2) != 19)
+        return 2;
+    *(int*)svGetArrElemPtr1(before, 1) = 7;
     return 0;
 }

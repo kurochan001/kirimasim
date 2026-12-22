@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 
 
-def design(rank, seed, mask, kind, width, automatic=False):
+def design(rank, seed, mask, kind, width, automatic=False, container=None):
     lows = [seed - 5 + 3 * i for i in range(rank)]
     sizes = [2 + (seed + i) % 2 for i in range(rank)]
     ranges = []
@@ -21,8 +21,16 @@ def design(rank, seed, mask, kind, width, automatic=False):
     decl = types[kind]
     dims = "".join(ranges)
     unsized = "[]" * rank
+    if container:
+        dims = container
+        lows, sizes = [0], [seed]
+        audit = f"audit_dynamic({seed}, {kind}, {width}, a, o, m)"
+        head = 'import "DPI-C" function int audit_dynamic(int n, int kind, int width,'
+    else:
+        audit = f"audit_array({rank}, {seed}, {mask}, {kind}, {width}, a, o, m)"
+        head = 'import "DPI-C" function int audit_array(int rank, int seed, int mask, int kind, int width,'
     lines = ["module top;", f"typedef {decl} element_t;",
-             'import "DPI-C" function int audit_array(int rank, int seed, int mask, int kind, int width,',
+             head,
              f"    input element_t a{unsized}, output element_t o{unsized}, inout element_t m{unsized});"]
     if automatic:
         lines.append("task automatic exercise();")
@@ -43,10 +51,19 @@ def design(rank, seed, mask, kind, width, automatic=False):
 
     indices = itertools.product(*(range(low, low + n) for low, n in zip(lows, sizes)))
     elements = ["".join(f"[{i}]" for i in idx) for idx in indices]
+    if container:
+        for name in ("a", "m", "o"):
+            if container == "[]":
+                lines.append(f"{name} = new[{seed}];")
+            elif seed:
+                lines.append(f"repeat ({seed}) {name}.push_back('0);")
     for pos, addr in enumerate(elements):
         lines.append(f"a{addr} = {value(pos, 0)}; m{addr} = {value(pos, 2)}; o{addr} = '1;")
-    lines += [f"status = audit_array({rank}, {seed}, {mask}, {kind}, {width}, a, o, m);",
+    lines += [f"status = {audit};",
               'if (status) $fatal(1, "C array check %0d", status);']
+    if container:
+        lines.append(f"if (a.size() != {seed} || o.size() != {seed} || m.size() != {seed}) "
+                     '$fatal(1, "length changed");')
     for pos, addr in enumerate(elements):
         lines += [f"if (a{addr} !== {value(pos, 0)} || o{addr} !== {value(pos, 1)} || "
                   f'm{addr} !== {value(pos, 3)}) $fatal(1, "copy at {addr}");']
@@ -157,21 +174,60 @@ def verify(exe, library, root):
         invalid.write_text(text.replace(name, "small_fixed"))
         run("--load-sir=" + str(invalid), code=2, error="conflicting DPI signatures")
 
-    for rank, kind in itertools.product(range(1, 5), range(5)):
-        width = (32, (1, 33, 65, 129)[rank-1], (32, 64, 97, 127)[rank-1], 1, 1)[kind]
-        sv, sir = root / "arrays.sv", root / "arrays.sir"
-        sv.write_text(design(rank, (rank + kind) % 4, 9 + kind, kind, width, bool(kind % 2)))
+    sv, sir = root / "arrays.sv", root / "arrays.sir"
+    load = "--load-sir=" + str(sir)
+
+    def check_open(case):
+        sv.write_text(case)
         text = run("--dump-sir=1", sv)
         sir.write_text(text)
-        load = "--load-sir=" + str(sir)
         assert run("--dump-sir=1", load) == text
         for tier, source in itertools.product(("vm", "native"), (sv, load)):
             assert run("--tier=" + tier, "-sv_lib", library, source) == "passed\n"
+        return text
+
+    for rank, kind in itertools.product(range(1, 5), range(5)):
+        width = (32, (1, 33, 65, 129)[rank-1], (32, 64, 97, 127)[rank-1], 1, 1)[kind]
+        text = check_open(design(rank, (rank + kind) % 4, 9 + kind, kind, width, bool(kind % 2)))
     # An unrecognized direction must be diagnosed when loading saved SIR.
     invalid = root / "invalid.sir"
     assert '"iiiiiiiiiiiIbObMb"' in text
     invalid.write_text(text.replace('"iiiiiiiiiiiIbObMb"', '"iiiiiiiiiiilbObMb"'))
     run("--load-sir=" + str(invalid), code=2, error="DPI")
+
+    for actual, n, kind in itertools.product(("[]", "[$]", "[$:3]"), (0, 1, 4), range(5)):
+        width = (32, 129, 65, 1, 1)[kind]
+        text = check_open(design(1, n, 0, kind, width, actual != "[$]", actual))
+    # The last design uses a queue. A fixed formal requires a frame
+    # with explicit ranges, and the code must agree with the element.
+    for before, after, diagnostic in (("IbObMb", "rbwbub", "invalid DPI fixed array frame"),
+                                      ("IbObMb", "IiOiMi", "invalid DPI open array frame")):
+        assert before in text
+        sir.write_text(text.replace(before, after))
+        run(load, code=2, error=diagnostic)
+
+    # Equal numerical bounds do not imply the same extent or increment.
+    # The first input is captured before a subsequent argument grows it.
+    check_open("""module top;
+      import "DPI-C" function int inspect_lengths(input int a[], input int n, input int b[]);
+      import "DPI-C" function int replace_ends(inout int data[]);
+      int q[$], d[], fixed_pair[0:-1], fixed_one[0:0];
+      function automatic int grow();
+        q.push_back(19);
+        return q.size();
+      endfunction
+      initial begin
+        q = '{11,13};
+        if (inspect_lengths(q, grow(), q) || q[1] != 13) $fatal;
+        if (replace_ends(d) != -1 || d.size() != 0) $fatal;
+        fixed_pair = '{3,7};
+        if (replace_ends(fixed_pair) != 2 || fixed_pair[0] != 7 || fixed_pair[-1] != 8) $fatal;
+        fixed_one[0] = 20;
+        if (replace_ends(fixed_one) != 1 || fixed_one[0] != 25) $fatal;
+        if (replace_ends(q) != 3 || q[0] != 12 || q[2] != 23) $fatal;
+        $display("passed");
+      end endmodule
+    """)
 
     sv.write_text("""module top;
       import "DPI-C" function int numeric_arrays(inout byte b[], inout shortint unsigned h[],
@@ -204,4 +260,4 @@ if __name__ == "__main__":
     args = cli.parse_args()
     with tempfile.TemporaryDirectory(prefix="kirimasim dpi arrays ") as temp:
         verify(args.kirimasim.resolve(), args.library.resolve().with_suffix(""), Path(temp))
-    print("32 fixed and 20 open array designs passed")
+    print("32 fixed and 66 open array designs passed")

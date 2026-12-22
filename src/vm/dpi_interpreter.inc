@@ -257,7 +257,7 @@
         return !activation.failed;
     }
 
-    bool prepareDpi(const sir::Process& p, const sir::Instr& in, const InstrInfo& info, DpiArguments& storage) {
+    bool prepareDpi(Frame& f, const sir::Process& p, const sir::Instr& in, const InstrInfo& info, DpiArguments& storage) {
         const auto& ops = in.operands;
         const auto& signature = ops[2].text;
         const bool task = signature.front() == 'T';
@@ -285,18 +285,40 @@
             if (sir::isDpiArray(dir)) {
                 if (arrays.empty()) arrays.resize(args.size());
                 const auto& frame = bodyFrame(act_.body)[op.asFrame().index()];
+                const auto element = sir::dpiArrayElement(d_, frame, dir);
+                const bool dynamic = frame.dims.empty();
+                kernel::ContainerToken token{};
+                kernel::HeapTypeId type{kernel::kNone};
                 std::vector<kernel::DpiRange> ranges;
-                ranges.reserve(frame.dims.size());
-                for (const auto dim : frame.dims)
-                    ranges.push_back({static_cast<int>(dim.left), static_cast<int>(dim.right)});
-                const auto width = frame.type.kind == sir::TypeKind::Real ? 64U :
-                                   frame.type.kind == sir::TypeKind::ShortReal ? 32U : frame.type.width;
+                auto n = sir::elementCount(frame);
+                if (dynamic) {
+                    token = kernel::ContainerToken{frameElem(op.asFrame(), 0).a};
+                    const auto actual = valueHeapType(frame.type, token);
+                    if (!heapStatus(f, in, actual.status)) return false;
+                    type = actual.value;
+                    const auto size = heap_.size(type, token);
+                    if (!heapStatus(f, in, size.status)) return false;
+                    if (size.value > std::numeric_limits<int>::max()) {
+                        designErrorIn(p, in, "DPI open array length exceeds the C query range");
+                        return false;
+                    }
+                    n = size.value;
+                    ranges.push_back({0, static_cast<int>(n) - 1, true});
+                } else {
+                    ranges.reserve(frame.dims.size());
+                    for (const auto dim : frame.dims)
+                        ranges.push_back({static_cast<int>(dim.left), static_cast<int>(dim.right)});
+                }
+                const auto width = element.kind == sir::TypeKind::Real ? 64U :
+                                   element.kind == sir::TypeKind::ShortReal ? 32U : element.width;
                 auto& array = arrays[i].emplace(code, width, std::move(ranges));
-                const auto def = sir::isFourState(frame.type) ? W4{UINT64_MAX, UINT64_MAX} : W4{};
-                std::vector<W4> words(chunksOf(frame.type), def);
-                const auto n = sir::elementCount(frame);
+                const auto def = sir::isFourState(element) ? W4{UINT64_MAX, UINT64_MAX} : W4{};
+                std::vector<W4> words(chunksOf(element), def);
                 for (std::size_t j = 0; j < n; ++j) {
-                    if (sir::dpiDirection(dir) != 'o') readFrame(op.asFrame(), j, words);
+                    if (sir::dpiDirection(dir) != 'o') {
+                        if (!dynamic) readFrame(op.asFrame(), j, words);
+                        else if (!heapStatus(f, in, heap_.read(type, token, j, words))) return false;
+                    }
                     array.setFromSV(j, words);
                 }
                 args[i].handle = sir::isFixedDpiArray(dir) ? array.data() : &array;
@@ -331,7 +353,7 @@
         return true;
     }
 
-    bool copyDpiResult(const sir::Process& p, const sir::Instr& in, DpiArguments& storage,
+    bool copyDpiResult(Frame& f, const sir::Process& p, const sir::Instr& in, DpiArguments& storage,
                        const DpiValue& result) {
         const auto& ops = in.operands;
         const auto& signature = ops[2].text;
@@ -370,6 +392,22 @@
                     return false;
                 }
                 const auto& frame = bodyFrame(act_.body)[op.asFrame().index()];
+                if (frame.dims.empty()) {
+                    // The call owns its range, including through a suspended
+                    // export. Rebuild a value without touching input aliases.
+                    const auto count = array->range(1)->size();
+                    const auto stride = chunksOf(sir::dpiArrayElement(d_, frame, direction));
+                    std::vector<W4> data;
+                    if (count > data.max_size() / stride)
+                        return heapStatus(f, in, {kernel::HeapError::ResourceLimit});
+                    data.resize(count * stride);
+                    for (std::size_t j = 0; j < count; ++j)
+                        array->getForSV(j, std::span{data}.subspan(j * stride, stride));
+                    const auto value = heap_.fromValues(heapPlan().containers()[frame.type.detail.index()], data);
+                    if (!heapStatus(f, in, value.status)) return false;
+                    writeFrame(op.asFrame(), W4{value.value.bits, 0});
+                    continue;
+                }
                 std::vector<W4> words(chunksOf(frame.type));
                 const auto n = sir::elementCount(frame);
                 for (std::size_t j = 0; j < n; ++j) {
@@ -387,7 +425,7 @@
     Exit dpiCall(Frame& frame, const sir::Process& p, const sir::Instr& in, const InstrInfo& info,
                  std::uint64_t& steps) {
         DpiArguments storage;
-        if (!prepareDpi(p, in, info, storage)) return Exit::Error;
+        if (!prepareDpi(frame, p, in, info, storage)) return Exit::Error;
         const bool task = in.operands[2].text.starts_with('T');
         std::set<std::string, std::less<>> returnedStrings;
         const char* file = info.dpiScope && in.loc.file < d_.sources.size()
@@ -406,7 +444,7 @@
             checkDisabledImport(frame, in, activation.disable, result);
             return activation.transfer;
         }
-        return copyDpiResult(p, in, storage, result) ? Exit::Ret : Exit::Error;
+        return copyDpiResult(frame, p, in, storage, result) ? Exit::Ret : Exit::Error;
     }
 
     void cancelDpi(Frame& f, std::unique_ptr<PendingDpi>& slot) {
@@ -445,7 +483,7 @@
             if (active.failed) return Exit::Error;
         }
         if (pending->call.error) std::rethrow_exception(pending->call.error);
-        return copyDpiResult(p, in, pending->arguments, pending->call.result) ? Exit::Entered : Exit::Error;
+        return copyDpiResult(f, p, in, pending->arguments, pending->call.result) ? Exit::Entered : Exit::Error;
     }
 
     Exit startDpi(Frame& f, const sir::Instr& in, const InstrInfo& info, std::uint64_t& steps) {
@@ -457,7 +495,7 @@
         }
         const char* file = in.loc.file < d_.sources.size() ? d_.sources[in.loc.file].c_str() : nullptr;
         auto pending = std::make_unique<PendingDpi>(in, *info.dpi, file);
-        if (!prepareDpi(p, in, info, pending->arguments)) return Exit::Error;
+        if (!prepareDpi(f, p, in, info, pending->arguments)) return Exit::Error;
         pending->call.arguments = pending->arguments.values;
         pending->fiber = kernel::DpiTask::create(context_, info.dpiScope, file, in.loc.line,
                                                   ForeignTaskCall::run, &pending->call);

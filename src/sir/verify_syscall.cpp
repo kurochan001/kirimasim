@@ -216,9 +216,10 @@ std::string_view dpiContract(const Operands& values, const Instr& in) {
         const auto& op = ops[i + 3];
         if (isDpiArray(dir)) {
             const auto* frame = values.field(op);
-            if (!frame || frame->dims.empty() || (dpiDirection(dir) != 'i' && frame->readonly) ||
-                code == 's' || code == 'p' || code == 'v' || !dpiType(code, frame->type) ||
-                op.width || op.lsb || op.firstElem || op.numElems)
+            if (!frame || (dpiDirection(dir) != 'i' && frame->readonly) || code == 's' ||
+                code == 'p' || code == 'v' ||
+                !dpiType(code, dpiArrayElement(values.d, *frame, dir)) || op.width || op.lsb ||
+                op.firstElem || op.numElems)
                 return isFixedDpiArray(dir) ? "invalid DPI fixed array frame"
                                             : "invalid DPI open array frame";
             for (const auto dim : frame->dims) {
