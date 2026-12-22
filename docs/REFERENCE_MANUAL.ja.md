@@ -162,6 +162,7 @@ design文でそのモジュールを名指すトップのconfigがちょうど1�
 | `--init-values=x\|zero\|one\|random` | `x` | 初期値のない4値整数のソース変数と新規メモリ要素の既定値 |
 | `--stop=finish\|ignore\|error` | `finish` | `$stop`の動作を選択 |
 | `--autoflush` | 無効 | stdout向けのdisplay・write・strobe・monitorタスクごとにフラッシュ |
+| `--logfile=<file>` | 無効 | 標準出力を VPI のチャネル 1 も含めて新規ファイルにも記録し、両方を同時にフラッシュする。`--logfile <file>` も使える。既存ファイルは上書きせず、標準エラーは含めない |
 
 `--max-time`には、0以上の10進数と、直後に`s`・`ms`・`us`・`ns`・`ps`・`fs`のいずれかを
 指定します。小数も使え、例は`10us`・`1.5ns`・`0ns`です。数値と単位の間に空白は置きません。
@@ -295,6 +296,7 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 | 書式 | 既定値 | 意味 |
 | --- | --- | --- |
 | `--wave=<file>.vcd` または `--wave=<file>.fst` | CLIでのダンプ指定なし | コマンドラインの選択で時刻0からVCDまたはバイナリFSTを生成 |
+| `--wave-digest=sha256` | 無効 | `--result` を指定した単一実行で、終了時に波形を通常ファイルとして出力する。`files.waveforms[i]` の SHA-256 と `files.waveforms_sha256[i]` を比べる。項目がないか `null` の場合は未照合。実行中に波形を読む場合は無効にする |
 | `--wave-scope=<pattern>[,<pattern>...]` | 対応する全スコープ | 一致した階層スコープとその子孫を選択。複数回指定可能 |
 | `--wave-glitches` | 無効 | タイムスロット内の途中の変化も記録 |
 

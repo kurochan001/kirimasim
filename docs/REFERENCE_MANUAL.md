@@ -174,6 +174,7 @@ retained by the pinned frontend. See [scope, evidence and boundaries](notes/elab
 | `--init-values=x\|zero\|one\|random` | `x` | Defaults of uninitialized four-state integral source variables and fresh memory elements |
 | `--stop=finish\|ignore\|error` | `finish` | Select the behavior of `$stop` |
 | `--autoflush` | Off | Flush stdout after each display/write/strobe/monitor task targeting stdout |
+| `--logfile=<file>` | Off | Mirror simulation stdout, including VPI channel 1, to a new file. `--logfile <file>` also works. Flushes affect both copies. Existing files and stderr stay separate |
 
 `--max-time` accepts a nonnegative decimal number, optionally fractional,
 immediately followed by `s`, `ms`, `us`, `ns`, `ps` or `fs`. Examples are
@@ -316,6 +317,7 @@ A dump that exceeds a limit exits with code 2, reports the size and limit on std
 | Syntax | Default | Meaning |
 | --- | --- | --- |
 | `--wave=<file>.vcd` or `--wave=<file>.fst` | No CLI-selected dump | Create VCD or binary FST from time zero using command-line selection |
+| `--wave-digest=sha256` | Off | With `--result`, publish a regular waveform file at the end of a single simulation. Compare its SHA-256 with `files.waveforms_sha256[i]` for `files.waveforms[i]`. A missing field or `null` is unverified. Leave this off to read the dump while running |
 | `--wave-scope=<pattern>[,<pattern>...]` | All eligible scopes | Select matching scope names and their descendants; repeatable |
 | `--wave-glitches` | Off | Record intermediate changes within a time slot |
 

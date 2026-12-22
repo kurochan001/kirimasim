@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- With `--wave-digest=sha256` and `--result`, verify a VCD or FST file against the bytes published by that run (#314). Leave the option off for live reading.
 - VPI applications can print, flush and share multichannel files with `$fopen` (#265). Use `--logfile=<file>` to mirror simulation output, including channel 1, to a new file. Existing files are preserved.
 - Concurrent assertions can sample run-time selects and fixed arrays, call pure integral helper functions and apply unary operators to sampled values. A typed sequence or property argument can take a queue or dynamic array of integral elements when the bit-stream cast has the required size (#228, #308, #309, #337, #341).
 - DPI-C imports accept fixed-size unpacked formals. A dynamic array or queue can also supply a one-dimensional open or fixed-size formal (#242, #339).
