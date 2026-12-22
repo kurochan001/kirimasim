@@ -55,6 +55,7 @@ static PLI_INT32 channels(PLI_BYTE8* data) {
         vpi_mcd_printf(b, "closed") != EOF || vpi_mcd_close(a | b) != b)
         return 0;
     if (via_list(0, "n=%d\n", 42) != 5 || vpi_flush() != 0) return 0;
+    if (!contents("current.log", "/end\nn=42\n")) return 0;
     vpi_printf("complete\n");
     return 0;
 }

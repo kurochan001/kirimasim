@@ -2476,6 +2476,7 @@ private:
 struct OutputDestinations {
     std::FILE* out;
     std::FILE* err;
+    std::FILE* log = nullptr;  ///< Borrowed mirror of standard output (CLI.md 2).
 };
 
 /// The design's output, on the destinations the Context was made with

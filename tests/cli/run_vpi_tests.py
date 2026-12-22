@@ -61,7 +61,7 @@ endmodule
 """
         for tier in ('vm', 'native'):
             cases.append(('channels_' + tier, channel_source, '/end\nn=42\ncomplete\n',
-                          channels, ('--tier=' + tier,)))
+                          channels, ('--tier=' + tier, '--logfile', 'current.log')))
         for name,source,expected,selected,options in cases:
             if args.case and name not in args.case:continue
             path=root/(name+'.sv');path.write_text(source)
@@ -69,6 +69,10 @@ endmodule
             diagnostics='\n'.join(line for line in ran.stderr.splitlines() if not line.startswith('kirimasim: info:'))
             output_ok=ran.stdout.startswith(expected) and 'echo ' not in ran.stdout and 'foreign.object ' in ran.stdout if name=='dump_compile_only' else ran.stdout==expected
             passed=ran.returncode==0 and output_ok and not diagnostics
+            if selected == channels:
+                log = root / options[-1]
+                passed = passed and log.read_text() == expected
+                log.unlink(missing_ok=True)
             results.append({'name':name,'passed':passed,'exit':ran.returncode,'stdout':ran.stdout,'diagnostics':diagnostics.replace(tmp,'<probe>')})
             print(f'{name}: {"passed" if passed else "FAILED"}',flush=True)
             if not passed:print(f'expected={expected!r}\nactual={ran.stdout!r}\n{diagnostics}',flush=True)

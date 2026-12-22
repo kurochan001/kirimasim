@@ -42,6 +42,38 @@ endmodule
         yield api, source, b"ready" + (b"" if api == "$fwrite" else b"\n")
 
 
+def log_cases(exe, root):
+    # CLI.md 2.2. Mirror channel 1 as it is written and keep STDERR out.
+    src = root / 'capture.sv'
+    src.write_text("""module top;
+  initial begin
+    $write("one");
+    $fflush(1);
+    $fdisplay(32'h8000_0002, "diagnostic");
+    $fdisplay(1, "two");
+  end
+endmodule
+""")
+    def run(*args):
+        return subprocess.run([exe, *args, src.name], cwd=root, capture_output=True, timeout=15)
+
+    for tier in ('vm', 'native'):
+        name = tier + ' output.log'
+        path = root / name
+        opts = ['--logfile', name] if tier == 'vm' else ['--logfile=' + name]
+        result = run('--tier=' + tier, *opts)
+        assert result.returncode == 0 and b'diagnostic' in result.stderr, result.stderr
+        assert result.stdout == path.read_bytes() == b'onetwo\n', result.stdout
+        assert run(*opts).returncode == 2 and path.read_bytes() == b'onetwo\n'
+    before = src.read_bytes()
+    assert run('--logfile=' + src.name).returncode == 2 and src.read_bytes() == before
+    for opts in (['--logfile='], ['--logfile=copy', '--logfile=extra'],
+                 ['--logfile=copy', '--result=./copy'], ['--logfile=copy', '--coverage=copy'],
+                 ['--logfile=copy.vcd', '--wave=./copy.vcd'], ['--logfile=copy', '--dump-sir']):
+        assert run(*opts).returncode == 2, opts
+        assert not (root / 'copy').exists() and not (root / 'copy.vcd').exists()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--kirimasim", type=Path, required=True)
@@ -50,6 +82,7 @@ def main():
     cases = 0
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
+        log_cases(exe, root)
         path = root / "live.sv"
         for name, source, expected in sources():
             path.write_text(source)

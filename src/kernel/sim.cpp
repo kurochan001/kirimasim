@@ -4454,13 +4454,18 @@ bool Output::writeChecked(std::string_view text) {
             raceScheduler_->raceEvent(RaceKind::Output, 0, 0, std::as_bytes(std::span(text)));
         const auto written = std::fwrite(text.data(), 1, text.size(), to_.out);
         ok = written == text.size();
+        if (to_.log && std::fwrite(text.data(), 1, text.size(), to_.log) != text.size()) ok = false;
         atLineStart_ = text.back() == '\n';
     }
     if (autoFlush_ && !flushChecked()) ok = false;
     return ok;
 }
 
-bool Output::flushChecked() { return std::fflush(to_.out) == 0; }
+bool Output::flushChecked() {
+    const bool ok = std::fflush(to_.out) == 0;
+    if (to_.log && (std::fflush(to_.log) != 0 || std::ferror(to_.log))) return false;
+    return ok;
+}
 
 void Output::flush() { flushChecked(); }
 

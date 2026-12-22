@@ -151,6 +151,7 @@ Limits and diagnostics
   --max-zero-delay=<n>   --max-slot-events=<n>   --max-steps=<n>
   --max-scc-iter=<n>   --max-call-depth=<n>   --max-procs=<n>
   --stop=finish|ignore|error   --fail-on-error   --autoflush
+  --logfile=<file>   Mirror simulation output to a new file.
   --bounds-check=off|warn   --cond-x=off|warn|error
   --randomize-fail=warn|error   --assert-incomplete=ignore|warn|fail
 
@@ -271,6 +272,7 @@ struct Options {
     kirimasim::vm::CondXMode condX = kirimasim::vm::CondXMode::Off;
     kirimasim::vm::InitValuesMode initValues = kirimasim::vm::InitValuesMode::X;
     bool autoFlush = false;
+    std::string logFile;
     bool reportPulses = false;
     bool timingChecks = true;               // --timing-checks (CLI.md 2.2)
     bool negativeTimingChecks = false;      // --negative-timing-checks (CLI.md 2.2)
@@ -496,6 +498,18 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
             o.failOnError = true;
         } else if (arg == "--autoflush") {
             o.autoFlush = true;
+        } else if (arg == "--logfile" || arg.starts_with("--logfile=")) {
+            std::string_view path;
+            if (arg == "--logfile") {
+                if (i + 1 < argc && argv[i + 1][0] != '-') path = argv[++i];
+            } else {
+                path = arg.substr(std::string_view("--logfile=").size());
+            }
+            if (path.empty() || !o.logFile.empty()) {
+                report.error("--logfile needs one new file");
+                return kExitInputError;
+            }
+            o.logFile = path;
         } else if (arg.starts_with("--stop=")) {
             const auto choice = arg.substr(std::string_view("--stop=").size());
             if (choice == "finish")
@@ -890,6 +904,31 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
     if (o.dumpSir == DumpFormat::Canonical && (o.statsJson || !o.command.empty())) {
         report.error("--dump-sir=1 cannot be combined with --stats=json or parse");
         return kExitInputError;
+    }
+    if (!o.logFile.empty()) {
+        if (!o.command.empty() || o.dumpSir || o.raceCount || o.raceRecord >= 0) {
+            report.error("--logfile requires a single simulation");
+            return kExitInputError;
+        }
+        const auto overlaps = [&](const std::string& other) {
+            if (other.empty()) return false;
+            std::error_code ec;
+            const auto log =
+                std::filesystem::weakly_canonical(o.coveragePaths.workingDirectory / o.logFile, ec);
+            if (ec) return true;
+            const auto path =
+                std::filesystem::weakly_canonical(o.coveragePaths.workingDirectory / other, ec);
+            return ec || log == path;
+        };
+        if (overlaps(report.path)) {
+            report.path.clear();
+            report.error("--logfile and --result require different output files");
+            return kExitInputError;
+        }
+        if (overlaps(o.coverageFile) || overlaps(o.waveFile)) {
+            report.error("--logfile needs a path distinct from coverage and waveform output");
+            return kExitInputError;
+        }
     }
     if (!o.coverageFile.empty() && !report.path.empty()) {
         std::error_code ec;
@@ -1678,6 +1717,7 @@ struct Job {
     const Options& options;
     RunResult& report;
     kirimasim::driver::DpiLibraries dpi;
+    std::unique_ptr<std::FILE, decltype(&std::fclose)> log{nullptr, std::fclose};
     std::optional<kirimasim::kernel::Context> context;
     int code = kExitInternalError;
 };
@@ -1685,8 +1725,21 @@ struct Job {
 void runJob(Job& job) {
     try {
         // The CLI destinations (CLI.md 3, SYSTEM_TASKS.md 6.3).
-        job.context.emplace(kirimasim::kernel::OutputDestinations{stdout, stderr}, stdin);
+        if (!job.options.logFile.empty()) {
+            job.log.reset(std::fopen(job.options.logFile.c_str(), "wbx"));
+            if (!job.log) {
+                job.report.error("cannot create new log file '%s'", job.options.logFile.c_str());
+                job.code = kExitInputError;
+                return;
+            }
+        }
+        job.context.emplace(kirimasim::kernel::OutputDestinations{stdout, stderr, job.log.get()},
+                            stdin);
         job.code = run(*job.context, job.options, job.report, job.dpi);
+        if (job.log && !job.context->output().flushChecked()) {
+            job.report.error("cannot flush output to '%s'", job.options.logFile.c_str());
+            if (job.code == kExitOk) job.code = kExitInputError;
+        }
     } catch (const std::bad_alloc&) {
         std::fputs("kirimasim: error: the memory for the run ran out\n", stderr);
         job.code = kExitResourceLimit;
