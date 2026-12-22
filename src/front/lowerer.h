@@ -1447,6 +1447,8 @@ public:
     /// structures, or the one value.
     Storage castStorage(const ast::Expression& e);
     Val castValue(const ast::Expression& e);
+    static const ast::Expression* singleElementCast(const ast::Expression& e);
+    void checkBitstreamSize(sir::Op, const Val&, const Val&, slang::SourceLocation);
     /// The writes of such a cast between fixed sizes to `dst`; false for others.
     bool castToPlaces(const Storage& dst, const ast::Expression& e, Stores& out);
     /// An operand whose bits are taken, evaluated now: where it is, when it

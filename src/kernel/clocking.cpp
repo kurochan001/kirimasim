@@ -161,8 +161,8 @@ void Scheduler::detachSampleConditions(void* owner) noexcept {
 
 ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
                                          std::span<const std::uint64_t> initial,
-                                         std::optional<SampleHistory> history,
-                                         bool wholeArray) noexcept {
+                                         std::optional<SampleHistory> history, bool wholeArray,
+                                         bool snapshotContainer) noexcept {
     if (clockingSealed_ || source.slot.index() >= store_.size() || current.index() >= store_.size())
         return ClockingError::Invalid;
     const auto& src = store_.layout(source.slot);
@@ -175,8 +175,15 @@ ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
         const auto& dst = store_.layout(id);
         return dst.width == width && dst.domain == src.domain && dst.elements == elements;
     };
-    if ((src.domain != Domain::Two && src.domain != Domain::Four) || !target(current) ||
-        source.elem >= src.elements || source.lsb >= src.width || width > src.width - source.lsb ||
+    if (snapshotContainer) {
+        if (src.domain != Domain::Handle || wholeArray || src.elements != 1 || source.lsb ||
+            source.width || source.elem)
+            return ClockingError::Invalid;
+    } else if (src.domain != Domain::Two && src.domain != Domain::Four) {
+        return ClockingError::Invalid;
+    }
+    if (!target(current) || source.elem >= src.elements || source.lsb >= src.width ||
+        width > src.width - source.lsb ||
         initial.size() != static_cast<std::size_t>(elements) * store_.layout(current).elemWords)
         return ClockingError::Invalid;
     const auto writes = [&](SlotId id) { return id == current || (history && history->holds(id)); };
@@ -339,7 +346,19 @@ void Scheduler::sampleInputs() {
                 prepareSampleChange(changes, history.previous,
                                     {store_.element(row.current, 0), row.scratch.size()});
             }
-            if (layout.elements > 1) {
+            if (layout.domain == Domain::Handle) {
+                // Values promoted into history are already private. Only
+                // the live source can be mutated later in this time slot.
+                const auto value = ctx_.heap().snapshot({*store_.element(row.source.slot, 0)});
+                if (!value) {
+                    if (value.status.error == HeapError::ResourceLimit)
+                        resourceLimit();
+                    else
+                        requestEnd(EndReason::Internal, 1);
+                    return;
+                }
+                row.scratch[0] = value.value.bits;
+            } else if (layout.elements > 1) {
                 // Whole arrays occupy consecutive words in declaration order.
                 std::copy_n(store_.element(row.source.slot, 0), row.scratch.size(),
                             row.scratch.data());

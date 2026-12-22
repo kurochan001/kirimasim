@@ -7,6 +7,7 @@
 import argparse
 import collections
 import itertools
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -67,12 +68,119 @@ def design(four, parent, style):
                                '  $display("done");', 'end', 'endmodule', '']), list(comparisons(four))
 
 
+def sampled_streams(kind, shape, word):
+    # A typed formal applies a bit-stream cast (6.24.3, 16.8.1, 16.12.18).
+    # The first two edges also write the live element in Active. The third
+    # removes the element. All three guards must use their Preponed copy.
+    first, second = ("'x", "'z") if word.startswith("logic") else ("'1", "'0")
+    return f"""module top;
+    typedef {word} word_t;
+    bit clk;
+    int good, bad, history;
+    word_t data{shape} = '{{{first}}};
+    word_t prior = {first};
+    {kind} equal(word_t arg);
+      arg === word_t'({first});
+    end{kind}
+    property delayed(word_t arg);
+      $past(arg) === prior;
+    endproperty
+    assert property (@(posedge clk) equal(.arg(data))) good++; else bad++;
+    assert property (@(posedge clk) delayed(data)) history++; else $fatal(1,"history");
+    initial begin
+      #1 clk=1; data[0]={second};
+      #1 clk=0;
+      if (good!=1 || bad || history!=1) $fatal(1,"first");
+      #1 clk=1; data[0]={first};
+      #1 clk=0; prior={second};
+      if (good!=1 || bad!=1 || history!=2) $fatal(1,"second");
+      #1 clk=1; data.delete();
+      #1 if (good!=2 || bad!=1 || history!=3) $fatal(1,"last");
+      $display("ok");
+    end
+    endmodule
+    """
+
+
+def check_streams(binary, vm_only):
+    tiers = ('vm',) if vm_only else ('vm', 'native')
+    with tempfile.TemporaryDirectory() as folder:
+        path, saved = (Path(folder) / name for name in ('stream.sv', 'stream.sir'))
+
+        def run(*args, code=0, error=''):
+            result = bounded_run.run([binary, '--cache-dir=cache', *args], cwd=folder, timeout=60)
+            if result.returncode != code or error not in result.stderr:
+                raise SystemExit(f'{args} exit {result.returncode} {result.stderr[:480]}')
+            return result.stdout
+
+        def check(text, code=0, message=''):
+            path.write_text(text)
+            saved.write_text(run('--dump-sir=1', path.name))
+            for tier in tiers:
+                for item in (path.name, '--load-sir=' + saved.name):
+                    output = run('--tier=' + tier, item, code=code, error=message)
+                    if not code and output != "ok\n":
+                        raise SystemExit(f'{tier} {item} {output[:140]}')
+
+        for kind, shape, word in itertools.product(('sequence', 'property'), ('[$]', '[$:2]', '[]'),
+                                                    ('int', 'bit [64:0]', 'logic signed [128:0]')):
+            check(sampled_streams(kind, shape, word))
+
+        # The declaration default is an element constant, not a handle.
+        encoded = saved.read_text()
+        broken, count = re.subn(r'elementInitials=\[[0-9]+\]', 'elementInitials=[4294967294]',
+                                encoded, count=1)
+        assert count == 1
+        saved.write_text(broken)
+        run('--load-sir=' + saved.name, code=2, error='invalid container default samples')
+
+        # Only the previous sample is cast. The live queue is empty by
+        # the second edge, and would be an invalid source at that edge.
+        check("""module top;
+          bit clk;
+          int data[$] = '{6};
+          int want = 6, hits;
+          property old(int x); $past(x) == want; endproperty
+          assert property (@(posedge clk) old(data)) hits++; else $fatal;
+          initial begin
+            data[0] = -14;
+            #1 clk = 1;
+            #1 clk = 0; want = -14; data.delete();
+            #1 clk = 1;
+            #1 if (hits != 2) $fatal;
+            $display("ok");
+          end
+        endmodule""")
+
+        for kind in ('sequence', 'property'):
+            # A cast is evaluated at an edge, not while taking a snapshot.
+            for n, drive in ((0, True), (2, True), (2, False)):
+                check(f"""module top;
+                  bit c; int q[$];
+                  {kind} test(int x); x == 0; end{kind}
+                  assert property (@(posedge c) test(q));
+                  initial begin
+                    repeat ({n}) q.push_back(0);
+                    #2 c={int(drive)};
+                    #1 $display("ok");
+                  end
+                endmodule""", 2 if drive else 0, 'bit-stream cast' if drive else '')
+            for declaration in ('event obj', 'int obj[2]', 'real obj[$]'):
+                path.write_text(f"""module top;
+                  bit c; {declaration};
+                  {kind} test(int x); x != 0; end{kind}
+                  assert property (@(posedge c) test(obj));
+                endmodule""")
+                run(path.name, code=2, error='stream.sv:4:')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--kirimasim', required=True, type=Path)
     ap.add_argument('--vm-only', action='store_true')
     args = ap.parse_args()
     binary = str(args.kirimasim.resolve())
+    check_streams(binary, args.vm_only)
     total, wrong = 0, collections.Counter()
     for four, parent, style in itertools.product((True, False), ('sequence', 'property'),
                                                    ('named', 'default', 'forward')):

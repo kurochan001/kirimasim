@@ -470,15 +470,7 @@ private:
     Val size(std::uint64_t value) { return lower_.constant(kSize, value); }
 
     void requireThat(Op comparison, const Val& left, const Val& right) {
-        const auto holds = emit(comparison, sir::u2(1), {left.op, right.op});
-        const auto error = lower_.newBlock(), next = lower_.newBlock();
-        lower_.terminate(Op::BrIf, {holds.op, Operand::block(next), Operand::block(error)}, sl_);
-        lower_.setBlock(error);
-        lower_.emitVoid(
-            Op::DesignError,
-            {Operand::str("the source of this bit-stream cast has not the size of its type")}, sl_);
-        lower_.jump(next, sl_);
-        lower_.setBlock(next);
+        lower_.checkBitstreamSize(comparison, left, right, sl_);
     }
 
     Val staticBits(std::uint64_t low, std::uint32_t width) {
@@ -865,8 +857,43 @@ void Lowerer::storeText(const ast::Expression& target, const Val& text, slang::S
             false, sl);
 }
 
+void Lowerer::checkBitstreamSize(Op comparison, const Val& left, const Val& right,
+                                 slang::SourceLocation sl) {
+    const auto holds = emit(comparison, sir::u2(1), {left.op, right.op}, sl);
+    const auto error = newBlock(), next = newBlock();
+    terminate(Op::BrIf, {holds.op, Operand::block(next), Operand::block(error)}, sl);
+    setBlock(error);
+    emitVoid(Op::DesignError,
+             {Operand::str("the source of this bit-stream cast has not the size of its type")}, sl);
+    jump(next, sl);
+    setBlock(next);
+}
+
+// A queue or dynamic array can supply exactly one packed element to
+// this cast. No bit cursor or temporary frame is needed, including in
+// the stateless guard of a concurrent assertion (6.24.3, 16.8.1).
+const ast::Expression* Lowerer::singleElementCast(const ast::Expression& e) {
+    if (!e.type->isIntegral() || e.kind != ast::ExpressionKind::Conversion) return nullptr;
+    const auto& cast = e.as<ast::ConversionExpression>();
+    const auto& source = cast.operand();
+    if (cast.conversionKind != ast::ConversionKind::BitstreamCast ||
+        !isDynamicContainer(*source.type))
+        return nullptr;
+    const auto& element = *source.type->getArrayElementType();
+    return element.isIntegral() && element.getBitWidth() == e.type->getBitWidth() ? &source
+                                                                                  : nullptr;
+}
+
 Val Lowerer::castValue(const ast::Expression& e) {
     const auto sl = e.sourceRange.start();
+    if (const auto* source = singleElementCast(e)) {
+        const auto value = lowerExpr(*source);
+        const auto count = emit(Op::ContainerSize, kSize, {value.op}, sl);
+        checkBitstreamSize(Op::Eq, count, constant(kSize, 1), sl);
+        const auto element = design_.typeEntry(value.type.detail).value;
+        const auto first = emit(Op::ContainerRead, element, {value.op, constant(kSize, 0).op}, sl);
+        return coerce(first, typeOf(*e.type, sl), sl);
+    }
     return coerce(loadStorage(castStorage(e), sl), typeOf(*e.type, sl), sl);
 }
 

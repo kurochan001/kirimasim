@@ -590,8 +590,19 @@ private:
             const auto bad = [&](const char* message) { error("sampled input", message); };
             const auto& r = input.source;
             if (input.instance.index() >= d_.instances.size()) bad("invalid instance");
-            if (!validSlotRange(d_, r) || !isIntegral(d_.slot(r.slot).type) || r.firstElem != 0 ||
-                r.numElems > 1 ||
+            const TypeEntry* container = nullptr;
+            if (r.slot.index() < d_.slots.size()) {
+                const auto& slot = d_.slot(r.slot);
+                const auto t = slot.type;
+                if (slot.dims.empty() &&
+                    (t.kind == TypeKind::Queue || t.kind == TypeKind::DynArray) &&
+                    t.detail.index() < d_.types.size()) {
+                    const auto& row = d_.typeEntry(t.detail);
+                    if (!row.fixedRow && isIntegral(row.value)) container = &row;
+                }
+            }
+            if (!validSlotRange(d_, r) || (!container && !isIntegral(d_.slot(r.slot).type)) ||
+                r.firstElem != 0 || r.numElems > 1 ||
                 (!d_.slot(r.slot).dims.empty() &&
                  (r.numElems != 0 || r.lsb != 0 || r.width != 0))) {
                 bad("invalid packed source");
@@ -609,12 +620,22 @@ private:
                 d_.constant(input.initial).type != type)
                 bad("invalid typed default sample");
             const auto& source = d_.slot(r.slot);
-            if (!input.elementInitials.empty() &&
-                (source.dims.empty() || input.elementInitials.size() != elementCount(source) ||
-                 input.elementInitials.front() != input.initial ||
-                 std::ranges::any_of(input.elementInitials, [&](ConstId id) {
-                     return id.index() >= d_.constants.size() || d_.constant(id).type != type;
-                 })))
+            if (container) {
+                if ((container->maxElements &&
+                     input.elementInitials.size() > container->maxElements) ||
+                    std::ranges::any_of(input.elementInitials, [&](ConstId id) {
+                        return id.index() >= d_.constants.size() ||
+                               d_.constant(id).type != container->value;
+                    }))
+                    bad("invalid container default samples");
+            } else if (!input.elementInitials.empty() &&
+                       (source.dims.empty() ||
+                        input.elementInitials.size() != elementCount(source) ||
+                        input.elementInitials.front() != input.initial ||
+                        std::ranges::any_of(input.elementInitials, [&](ConstId id) {
+                            return id.index() >= d_.constants.size() ||
+                                   d_.constant(id).type != type;
+                        })))
                 bad("invalid array default samples");
             const auto destination = [&](SlotId id) {
                 if (id.index() >= d_.slots.size()) {
@@ -4420,14 +4441,19 @@ private:
                             } else {
                                 checkGuard(body, op, bad);
                             }
+                            const bool sampledCast =
+                                i >= 8 && propertyContainerCast(d_.subroutines[op.id]);
                             for (const auto& block : d_.subroutines[op.id].blocks) {
                                 for (const auto& ins : block.instrs) {
                                     const bool call =
                                         ins.op == Op::Call && !ins.operands.empty() &&
                                         ins.operands.front().kind == Operand::Kind::Subroutine &&
                                         propertyFunction(d_, ins.operands.front().asSubroutine());
+                                    const bool cast = sampledCast && (ins.op == Op::ContainerRead ||
+                                                                      ins.op == Op::ContainerSize ||
+                                                                      ins.op == Op::DesignError);
                                     if (!staticIntegralConditionOp(ins.op) &&
-                                        !propertyBitCount(ins) && !call)
+                                        !propertyBitCount(ins) && !call && !cast)
                                         bad("concurrent property guard must be a pure integral "
                                             "expression");
                                     if (i >= 8 && (ins.op == Op::Load || ins.op == Op::LoadElem) &&

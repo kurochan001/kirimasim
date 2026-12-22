@@ -487,7 +487,8 @@ public:
             loadError_ = "VPI SIR has no registered host";
             return;
         }
-        if (sir::hasClassMetadata(d)) {
+        const bool classes = sir::hasClassMetadata(d);
+        if (classes) {
             if (options_.initValues != InitValuesMode::X) {
                 loadError_ = "class SIR execution adapter: source initialization overrides are not "
                              "connected";
@@ -498,11 +499,18 @@ public:
                     "class SIR execution adapter: observation or formatting is not connected";
                 return;
             }
+        }
+        // Sample defaults are installed before the first process can
+        // initialize the heap lazily.
+        if (classes || std::ranges::any_of(d_.sampledInputs, [&](const auto& input) {
+                return sir::isContainer(d_.slot(input.source.slot).type);
+            })) {
             auto plan = detail::HeapPlan::compile(heap_, d_, heap_.memoryResource());
             if (!plan) {
                 if (plan.status.error == kernel::HeapError::ResourceLimit)
                     throw StorageFailure{kernel::ActivationError::ResourceLimit};
-                loadError_ = "class SIR execution adapter: unsupported storage";
+                loadError_ = classes ? "class SIR execution adapter: unsupported storage"
+                                     : "unsupported sampled container storage";
                 return;
             }
             heapPlan_.emplace(std::move(plan.value));
@@ -1027,19 +1035,37 @@ public:
             const auto& source = d_.slot(src.slot);
             std::vector<std::uint64_t> words;
             const auto count = sir::elementCount(source);
-            for (std::size_t element = 0; element < count; ++element) {
-                const auto id =
-                    input.elementInitials.empty() ? input.initial : input.elementInitials[element];
-                const auto& initial = d_.constant(id);
-                for (std::size_t i = 0; i < initial.aWords.size(); ++i) {
-                    const auto value = consts_[constOff_[id.index()] + i];
-                    words.push_back(value.a);
-                    if (sir::isFourState(initial.type)) words.push_back(value.b);
+            if (sir::isContainer(source.type)) {
+                std::vector<W4> initial;
+                for (const auto id : input.elementInitials) {
+                    const auto offset = constOff_[id.index()];
+                    for (std::size_t j = 0; j < d_.constant(id).aWords.size(); ++j)
+                        initial.push_back(consts_[offset + j]);
+                }
+                const auto value =
+                    heap_.fromValues(heapPlan().containers()[source.type.detail.index()], initial);
+                if (!value)
+                    return {value.status.error == kernel::HeapError::ResourceLimit
+                                ? kernel::EndReason::ResourceLimit
+                                : kernel::EndReason::Internal,
+                            "sampled container initialization failed"};
+                words.push_back(value.value.bits);
+            } else {
+                for (std::size_t element = 0; element < count; ++element) {
+                    const auto id = input.elementInitials.empty() ? input.initial
+                                                                  : input.elementInitials[element];
+                    const auto& initial = d_.constant(id);
+                    for (std::size_t i = 0; i < initial.aWords.size(); ++i) {
+                        const auto value = consts_[constOff_[id.index()] + i];
+                        words.push_back(value.a);
+                        if (sir::isFourState(initial.type)) words.push_back(value.b);
+                    }
                 }
             }
             if (sched_.addSampledInput({kernelSlot(src.slot), src.firstElem, src.lsb, src.width},
                                        kernelSlot(input.current), words, history,
-                                       !source.dims.empty()) != kernel::ClockingError::None)
+                                       !source.dims.empty(), sir::isContainer(source.type)) !=
+                kernel::ClockingError::None)
                 return {sched_.ending() ? sched_.reason() : kernel::EndReason::Internal,
                         "sampled input registration failed"};
         }

@@ -149,7 +149,23 @@ const sir::SampledInput& Lowerer::sampledInput(const ast::ValueSymbol& source,
     row.source = {physical};
     row.clock = clock;
     const auto* init = source.kind == ast::SymbolKind::Net ? nullptr : declaredInitializer(source);
-    if (init) {
+    if (sir::isContainer(type)) {
+        row.initial = constant(type, 0).op.asConst();
+        if (init) {
+            const auto cv = constantValue(*init);
+            if (!cv || (!cv->isQueue() && !cv->isUnpacked()))
+                unsupported(sl, "nonconstant sampled container initializer");
+            const auto element = design_.typeEntry(type.detail).value;
+            const auto append = [&](const auto& values) {
+                for (const auto& part : values)
+                    row.elementInitials.push_back(constantFrom(part, element, sl).op.asConst());
+            };
+            if (cv->isQueue())
+                append(*cv->queue());
+            else
+                append(cv->elements());
+        }
+    } else if (init) {
         auto cv = constantValue(*init);
         if (!cv) unsupported(sl, "nonconstant sampled declaration initializer");
         if (design_.slot(physical).dims.empty()) {
@@ -300,8 +316,17 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                         unsupported(at, "effectful sampled operand");
                     break;
                 case ast::ExpressionKind::IntegerLiteral:
-                case ast::ExpressionKind::UnbasedUnsizedIntegerLiteral:
+                case ast::ExpressionKind::UnbasedUnsizedIntegerLiteral: break;
                 case ast::ExpressionKind::Conversion:
+                    if (indexed) {
+                        if (const auto* value = singleElementCast(e)) {
+                            if (value->kind != ast::ExpressionKind::NamedValue &&
+                                value->kind != ast::ExpressionKind::HierarchicalValue)
+                                unsupported(at, "a sampled container without static storage");
+                            bases.insert(value);
+                        }
+                    }
+                    break;
                 case ast::ExpressionKind::MemberAccess:
                 case ast::ExpressionKind::BinaryOp:
                 case ast::ExpressionKind::ConditionalOp:
@@ -335,9 +360,12 @@ Val Lowerer::lowerSampled(const ast::CallExpression& call) {
     SampleReads reads;
     bindSampleReads(expression, clock, &reads);
     sampleReads_ = &reads;
-    auto current = lowerExpr(expression);
-    if (!clock) return current;
+    if (!clock) return lowerExpr(expression);
     const auto name = call.getSubroutineName();
+    // An expression inside $past is evaluated at the requested tick.
+    // A cast at the current tick could have a different bit-stream size.
+    Val current{};
+    if (name != "$past") current = lowerExpr(expression);
     // $past(e, n) reads the sample n clock events back; each row keeps that
     // many (16.9.3).
     unsigned depth = 1;

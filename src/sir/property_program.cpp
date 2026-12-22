@@ -3,6 +3,7 @@
 
 #include "kirimasim/sir/property_program.h"
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <utility>
@@ -11,6 +12,30 @@
 #include "kirimasim/sir/static_condition.h"
 
 namespace kirimasim::sir {
+
+bool propertyContainerCast(const Subroutine& guard) {
+    std::vector<TempId> values;
+    for (const auto& block : guard.blocks)
+        for (const auto& in : block.instrs)
+            if (in.op == Op::Load &&
+                (in.type.kind == TypeKind::Queue || in.type.kind == TypeKind::DynArray))
+                values.push_back(in.result);
+    if (values.empty()) return false;
+    bool checked = false, read = false;
+    for (const auto& block : guard.blocks) {
+        for (const auto& in : block.instrs) {
+            if (in.op != Op::ContainerSize && in.op != Op::ContainerRead) continue;
+            if (in.operands.empty() || in.operands.front().kind != Operand::Kind::Temp ||
+                !std::ranges::contains(values, in.operands.front().asTemp()))
+                return false;
+            if (in.op == Op::ContainerSize)
+                checked = true;
+            else
+                read = true;
+        }
+    }
+    return checked && read;
+}
 
 bool propertyFunction(const Design& design, SubroutineId root) {
     // Inspect the transitive body, without expanding recursive calls.

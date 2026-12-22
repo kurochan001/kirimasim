@@ -72,6 +72,10 @@ inline bool propertyBitCount(const Instr& in) {
            in.operands.front().text == "$countbits";
 }
 
+/// A predicate may inspect a sampled bit stream. The verifier also
+/// checks that every load belongs to the predicate's sampled inputs.
+bool propertyContainerCast(const Subroutine& guard);
+
 /// An automatic predicate helper may only compute from its own inputs,
 /// including through calls to other helpers (16.5.1, 16.6).
 bool propertyFunction(const Design& design, SubroutineId root);

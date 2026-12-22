@@ -515,8 +515,8 @@ public:
     void detachSampleConditions(void* owner) noexcept;
     ClockingError addSampledInput(SlotBits source, SlotId current,
                                   std::span<const std::uint64_t> initial,
-                                  std::optional<SampleHistory> history,
-                                  bool wholeArray = false) noexcept;
+                                  std::optional<SampleHistory> history, bool wholeArray = false,
+                                  bool snapshotContainer = false) noexcept;
 
     /// Internal VPI work is not a user process or fork child.
     void vpiSchedule(Region, std::uint32_t id, std::uint64_t generation, std::uint64_t delay);

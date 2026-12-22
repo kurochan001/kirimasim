@@ -294,7 +294,11 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
         if (i == 6 || i == 7 || ops[i].kind != Operand::Kind::Subroutine) continue;
         if (i >= 8 && calls[i - 8]) continue;
         const auto& deps = depsOf(bodyOf(ops[i].asSubroutine()));
-        if (deps.heap || deps.events || !deps.frames.empty() || !deps.refs.empty()) return false;
+        if (deps.events || !deps.frames.empty() || !deps.refs.empty()) return false;
+        // A verified bit-stream cast reads private snapshots. It has no
+        // sensitivity to writes on the live heap.
+        if (deps.heap && (i == 5 || !sir::propertyContainerCast(d_.subroutines[ops[i].id])))
+            return false;
         for (const auto& read : deps.reads) {
             if (i == 5)
                 binding.disableInputs.push_back(kernelSlot(read.slot));
