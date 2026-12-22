@@ -9,9 +9,7 @@
 #include <sv_vpi_user.h>
 #include <vpi_user.h>
 
-/* Annex K numbers that kirimasim does not define, as it implements none
-   of their relations. */
-#define CONDITION 71
+/* Annex K: the delay relation is still unsupported. */
 #define DELAY 72
 
 /* Whether the last call was refused with an error. */
@@ -56,7 +54,12 @@ static void show_path(vpiHandle path) {
     path_terms(path, vpiModPathOut, "out");
     path_terms(path, vpiModDataPathIn, "data");
     int name = vpi_get_str(vpiName, path) == 0 && refused();
-    int condition = vpi_handle(CONDITION, path) == 0 && refused();
+    vpiHandle condition = vpi_handle(vpiCondition, path);
+    if (condition)
+        printf("  condition=%d %s\n", (int)vpi_get(vpiType, condition),
+               vpi_get_str(vpiFullName, condition));
+    else
+        printf("  condition=%s\n", refused() ? "refused" : "none");
     int delay = vpi_handle(DELAY, path) == 0 && refused();
     vpi_get(vpiSize, path);
     int size = refused();
@@ -65,8 +68,7 @@ static void show_path(vpiHandle path) {
     value.format = vpiIntVal;
     vpi_get_value(path, &value);
     int failed = refused();
-    printf("  refuses name=%d condition=%d delay=%d size=%d value=%d\n", name, condition, delay,
-           size, failed);
+    printf("  refuses name=%d delay=%d size=%d value=%d\n", name, delay, size, failed);
 }
 
 static void check_term(const char* role, vpiHandle term, vpiHandle check) {
@@ -92,7 +94,7 @@ static void show_check(vpiHandle check) {
         printf("  data %s\n", refused() ? "refused" : "none");
     int it = vpi_iterate(vpiExpr, check) == 0 && refused();
     int delay = vpi_handle(DELAY, check) == 0 && refused();
-    int condition = vpi_handle(CONDITION, reference) == 0 && refused();
+    int condition = vpi_handle(vpiCondition, reference) == 0 && refused();
     int name = vpi_get_str(vpiFullName, check) == 0 && refused();
     vpi_get(vpiDirection, reference);
     int direction = refused();

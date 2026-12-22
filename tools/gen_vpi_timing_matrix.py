@@ -57,6 +57,7 @@ class ModPath:
     data: Term | None = None
     data_polarity: int = UNKNOWN
     ifnone: bool = False
+    condition: Term | None = None
 
 
 @dataclass
@@ -118,7 +119,7 @@ def paths():
         # A net that is no port.
         ModPath('(posedge ck => (o14 : iw)) = 1;', PARALLEL, [I('ck', edge=POSEDGE)], [O('o14')],
                    data=D('iw', direction=NO_DIRECTION)),
-        ModPath('if (s) (i6 => o9) = 2;', PARALLEL, [I('i6')], [O('o9')]),
+        ModPath('if (s) (i6 => o9) = 2;', PARALLEL, [I('i6')], [O('o9')], condition=I('s')),
         ModPath('ifnone (i6 => o9) = 3;', PARALLEL, [I('i6')], [O('o9')], ifnone=True),
         ModPath('(io => o10) = 1;', PARALLEL, [Term('io', None, INOUT)], [O('o10')]),
         ModPath('(i7 *> ow2[0]) = 1;', FULL, [I('i7')], [O('ow2', 0)]),
@@ -185,7 +186,9 @@ def objects(inst, path_lines, check_lines, checked=True):
         out += [term_line('out', t, inst) for t in p.outputs]
         if p.data:
             out.append(term_line('data', p.data, inst))
-        out.append('  refuses name=1 condition=1 delay=1 size=1 value=1')
+        condition = p.condition.expr(inst) if p.condition else 'none'
+        out.append(f'  condition={condition}')
+        out.append('  refuses name=1 delay=1 size=1 value=1')
     for c, line in zip(checks(), check_lines):
         out.append(f'check line={line} type={c.kind} '
                    f'notifier={inst + ".n" if c.notifier else "none"} module={inst}')

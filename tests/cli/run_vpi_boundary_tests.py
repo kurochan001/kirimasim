@@ -83,11 +83,11 @@ endmodule
 
 
 def scope_cases():
-    # 37.42: arguments may name scopes and primitives. Preserve the
-    # diagnostic boundary until the host can expose a non-value argument.
+    # 37.42: module and generate scope arguments are non-value handles.
+    # Primitive arguments still require a diagnostic.
     for name in ("u", "g", "g.leaf", "group[1]", "driver"):
         for call in ("$check_status({})", "$display(\"%0f\", $check_result({}))"):
-            yield name, f"""module cell_unit; bit data; endmodule
+            yield name, call, f"""module cell_unit; bit data; endmodule
 module top;
   cell_unit u();
   if (1) begin : g cell_unit leaf(); end
@@ -265,14 +265,20 @@ def main():
         checked += evaluation_cases(executable, root, plugin, failures)
         checked += override_cases(executable, root, args.cc, failures)
         checked += index_cases(executable, root, plugin, failures)
-        for name, program in scope_cases():
+        for name, call, program in scope_cases():
             source = root / "symbol.sv"
             source.write_text(program)
             r = bounded_run.run([executable, "--vpi=" + str(plugin), source.name],
                                 cwd=root, timeout=60)
-            if (r.returncode != 2 or "symbol.sv:8:" not in r.stderr or
-                    "error: unsupported: VPI scope or primitive argument" not in r.stderr):
-                failures.append((name, r.returncode, r.stderr))
+            if name == "driver":
+                if (r.returncode != 2 or "symbol.sv:8:" not in r.stderr or
+                        "error: unsupported: VPI scope or primitive argument" not in r.stderr):
+                    failures.append((name, r.returncode, r.stderr))
+            else:
+                expected = ("status 1 1\n" if call.startswith("$check_status")
+                            else "result error 3\n3.250000\n")
+                if r.returncode != 0 or r.stdout != expected:
+                    failures.append((name, r.returncode, r.stdout, r.stderr))
             checked += 1
         programs = [(name, f"module top;\n{body}\nendmodule\n", expected)
                     for name, body, expected in cases()]

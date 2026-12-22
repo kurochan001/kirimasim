@@ -13,6 +13,7 @@ tests/cli/run_vpi_object_tests.py runs the cases."""
 
 import argparse
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -79,7 +80,7 @@ def declarations():
 
 
 def describe(full, decl):
-    size = abs(decl.unpacked[0][0] - decl.unpacked[0][1]) + 1 if decl.unpacked else decl.width
+    size = math.prod(abs(l - r) + 1 for l, r in decl.unpacked) if decl.unpacked else decl.width
     return f'{decl.kind} {full} size={size}'
 
 
@@ -148,14 +149,15 @@ def iteration_cases():
         return [f'iter {scope} {relation} level={level}', *(f'  {i}' for i in sorted(items))]
     yield 'scopes', design(body), [
         *listed('top', R_INTERNAL_SCOPE, f'{GEN_SCOPE} top.g', f'{NAMED_BEGIN} top.blk',
-                f'{MODULE} top.c', f'{NAMED_FORK} top.fk', f'{TASK} top.tk', f'{FUNCTION} top.fn'),
+                f'{MODULE} top.c', f'{NAMED_FORK} top.fk', f'{TASK} top.tk', f'{FUNCTION} top.fn',
+                f'{TASK} top.none', f'{TASK} top.unused'),
         *listed('top', R_MODULE, f'{MODULE} top.c'),
         *listed('top', R_GEN_SCOPE, f'{GEN_SCOPE} top.g'),
         *listed('top', R_NAMED_BEGIN, f'{NAMED_BEGIN} top.blk'),
         *listed('top', NAMED_FORK, f'{NAMED_FORK} top.fk'),
-        *listed('top', TASK, f'{TASK} top.tk'),
+        *listed('top', TASK, f'{TASK} top.tk', f'{TASK} top.none', f'{TASK} top.unused'),
         *listed('top', FUNCTION, f'{FUNCTION} top.fn'),
-        *listed('top', 34, level=FAILS),  # vpiNamedEvent: not in the table
+        *listed('top', 34),  # vpiNamedEvent is a valid relation with no matches here
         *listed('top', R_PARAMETER, f'{PARAMETER} top.P size=32'),
         *listed('-', R_MODULE, f'{MODULE} top'),
         *listed('-', R_INSTANCE, f'{MODULE} top'),
@@ -188,7 +190,8 @@ def structure_cases():
         d = decls[name]
         body += f'    $vo_iter("top.{name}", {R_BIT}, 1);\n'
         expected.append(f'iter top.{name} {R_BIT} level=0')
-        if d.packed:
+        # 37.17, note 12: a predefined integer is not a vector for vpiBit.
+        if d.packed and (d.net or d.kind in (LOGIC, BIT)):
             kind = NET_BIT if d.net else VAR_BIT
             expected += [f'  {kind} top.{name}[{i}] size=1' for i in walk(*d.packed)]
     for name, relation in (('mem', R_MEMORY_WORD), ('mem', R_REG), ('ia', R_REG), ('dm', R_MEMORY_WORD),
