@@ -525,6 +525,8 @@ Reactive. The `assertion.*` counters in `--stats=json` report attempts, nonvacuo
 vacuous successes, failures, disabled attempts, and attempts still open at the end. See the [scheduler](spec/SCHEDULER_SPEC.md)
 and [clocking subset](notes/clocking-input-1step-proposal.md).
 
+When an `int` formal of a sequence or property receives `int q[$]`, the cast uses the queue sampled at the clock. The queue must contain one element. An empty or longer queue raises a size error when the cast is evaluated. Changing `q[0]` later in that time slot leaves the sample intact. This also works for one-dimensional dynamic arrays and other integral elements as wide as the target.
+
 The assertion control tasks of 20.11 (`$assertcontrol`, `$asserton`, `$assertoff`,
 `$assertkill` and the six action tasks) turn assertions and the reports of `unique`,
 `unique0` and `priority` off and on, kill pending attempts, and enable or disable pass and
