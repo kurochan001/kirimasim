@@ -67,11 +67,13 @@ struct Vpi::Impl {
         std::unique_ptr<Timing> timing;
     };
     struct Routine {
+        vpiHandle handle = nullptr;
         s_vpi_systf_data data{};
         VpiRoutine description;
     };
     struct Site {
         vpiHandle handle = nullptr;
+        void* userData = nullptr;
         std::uint32_t routine = 0;
         std::vector<VpiArgument> arguments;
         std::vector<vpiHandle> handles;
@@ -91,6 +93,7 @@ struct Vpi::Impl {
         std::vector<s_vpi_strengthval> strengths;
     };
     struct Callback {
+        vpiHandle handle = nullptr;
         std::uint32_t ordinal = 0;
         s_cb_data data{};
         s_vpi_time time{};
@@ -133,6 +136,8 @@ struct Vpi::Impl {
     std::vector<Site> sites;
     std::vector<Invocation*> stack;
     std::vector<std::unique_ptr<Callback>> callbacks;
+    s_vpi_time queryTime{};
+    s_vpi_value queryValue{};
     /// The value-change callbacks not removed, in the order they were
     /// registered. One removed while they are being told of a change leaves
     /// the list when the telling ends.

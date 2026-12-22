@@ -19,6 +19,7 @@
 namespace {
 using Host = kirimasim::kernel::Vpi::Impl;
 using Kind = Host::Kind;
+bool sameReference(Host& host, vpiHandle left, vpiHandle right);
 Host::Object* namedObject(Host& h, std::string_view name) {
     const auto found = h.firstNamed.find(std::string(name));
     return found == h.firstNamed.end() ? nullptr : h.objects[found->second].get();
@@ -232,6 +233,7 @@ extern "C" vpiHandle vpi_register_systf(const s_vpi_systf_data* data) {
             switch (data->sysfunctype) {
                 case vpiIntFunc: break;
                 case vpiRealFunc: type = {64, false, false, true}; break;
+                case vpiTimeFunc: type = {.width = 64, .four = true}; break;
                 case vpiSizedFunc:
                 case vpiSizedSignedFunc: {
                     type.signedValue = data->sysfunctype == vpiSizedSignedFunc;
@@ -261,7 +263,72 @@ extern "C" vpiHandle vpi_register_systf(const s_vpi_systf_data* data) {
         Host::Object object;
         object.kind = Kind::Routine;
         object.site = id;
-        return h.add(std::move(object));
+        h.routines.back().handle = h.add(std::move(object));
+        return h.routines.back().handle;
+    });
+}
+namespace {
+Host::Site* systemCallSite(Host& h, vpiHandle handle) {
+    const auto* object = h.get(handle);
+    if (!object) return nullptr;
+    if (object->kind != Kind::Call || object->site >= h.sites.size()) {
+        h.fail("VPI user data requires a system task or function call");
+        return nullptr;
+    }
+    return &h.sites[object->site];
+}
+}  // namespace
+
+extern "C" void* vpi_get_userdata(vpiHandle handle) {
+    return checked<void*>(nullptr, [&](Host& h) {
+        const auto* site = systemCallSite(h, handle);
+        return site ? site->userData : nullptr;
+    });
+}
+extern "C" PLI_INT32 vpi_put_userdata(vpiHandle handle, void* data) {
+    return checked<PLI_INT32>(0, [&](Host& h) {
+        auto* site = systemCallSite(h, handle);
+        if (!site) return 0;
+        site->userData = data;
+        return 1;
+    });
+}
+extern "C" void vpi_get_systf_info(vpiHandle handle, p_vpi_systf_data data) {
+    checked<int>(0, [&](Host& h) {
+        const auto* object = h.get(handle);
+        if (!object) return 0;
+        if (!data || (object->kind != Kind::Routine && object->kind != Kind::Call)) {
+            h.fail("VPI system routine query needs a registration or call and an output record");
+            return 0;
+        }
+        const auto index =
+            object->kind == Kind::Call ? h.sites[object->site].routine : object->site;
+        *data = h.routines[index].data;
+        return 1;
+    });
+}
+extern "C" void vpi_get_cb_info(vpiHandle handle, p_cb_data data) {
+    checked<int>(0, [&](Host& h) {
+        const auto* object = h.get(handle);
+        if (!object) return 0;
+        if (!data || object->kind != Kind::Callback || object->site >= h.callbacks.size()) {
+            h.fail("VPI callback query needs a callback and an output record");
+            return 0;
+        }
+        const auto& cb = *h.callbacks[object->site];
+        // The registering application's descriptors can be out of scope.
+        // Expose a copy that cannot change subsequent callback delivery.
+        *data = cb.data;
+        if (cb.data.time) {
+            h.queryTime = cb.time;
+            data->time = &h.queryTime;
+        }
+        if (cb.data.value) {
+            h.queryValue = {};
+            h.queryValue.format = cb.value.format;
+            data->value = &h.queryValue;
+        }
+        return 1;
     });
 }
 extern "C" vpiHandle vpi_handle_by_name(PLI_BYTE8* name, vpiHandle scope) {
@@ -306,6 +373,8 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
         if (reference) {
             const auto* object = h.get(reference);
             if (!object) return vpiHandle{};
+            if (relation == vpiUserSystf && object->kind == Kind::Call)
+                return h.routines[h.sites[object->site].routine].handle;
             if (object->timing) return timingHandle(h, relation, *object);
         }
         if (relation == vpiLeftRange || relation == vpiRightRange || relation == vpiIndex) {
@@ -379,7 +448,21 @@ extern "C" vpiHandle vpi_iterate(PLI_INT32 kind, vpiHandle parent) {
             h.fail("unsupported VPI iteration for this parent");
             return vpiHandle{};
         };
-        if (source && source->timing) {
+        if (kind == vpiUserSystf && !source) {
+            for (const auto& routine : h.routines)
+                if (routine.handle) iterator.items.push_back(routine.handle);
+        } else if (kind == vpiSysTfCall && source && source->kind == Kind::Routine) {
+            for (const auto& site : h.sites)
+                if (site.handle && site.routine == source->site)
+                    iterator.items.push_back(site.handle);
+        } else if (kind == vpiCallback) {
+            for (const auto& cb : h.callbacks) {
+                if (!cb->live || !cb->handle) continue;
+                const auto target = cb->data.obj;
+                if (parent ? target && sameReference(h, parent, target) : !target)
+                    iterator.items.push_back(cb->handle);
+            }
+        } else if (source && source->timing) {
             // The terms of a path (37.39); nothing else iterates from a
             // path, a check or a term.
             const auto& timing = *source->timing;
@@ -584,7 +667,14 @@ extern "C" PLI_INT32 vpi_get(PLI_INT32 property, vpiHandle handle) {
             if (property == vpiLocalParam) return int(object->parameter->local);
             if (property == vpiConstType) return object->parameter->constantType;
         }
+        if (object->kind == Kind::Call) {
+            if (property == vpiUserDefn) return 1;
+            if (property == vpiFuncType && object->info.kind == vpiSysFuncCall)
+                return h.routines[h.sites[object->site].routine].data.sysfunctype;
+        }
         if (object->kind == Kind::Routine || object->kind == Kind::Callback) {
+            if (property == vpiType)
+                return object->kind == Kind::Routine ? vpiUserSystf : vpiCallback;
             h.fail("properties of VPI registration handles are unsupported");
             return 0;
         }
@@ -625,6 +715,12 @@ extern "C" PLI_BYTE8* vpi_get_str(PLI_INT32 property, vpiHandle handle) {
     return checked<PLI_BYTE8*>(nullptr, [&](Host& h) {
         auto* object = h.get(handle);
         if (!object) return static_cast<char*>(nullptr);
+        if (property == vpiName && (object->kind == Kind::Routine || object->kind == Kind::Call)) {
+            const auto index =
+                object->kind == Kind::Call ? h.sites[object->site].routine : object->site;
+            h.scratch = h.routines[index].description.name;
+            return h.scratch.data();
+        }
         if (object->kind == Kind::Routine || object->kind == Kind::Callback ||
             object->kind == Kind::Event) {
             h.fail("properties of VPI registration handles are unsupported");
@@ -1208,11 +1304,16 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                               ? h.info(h.sites[h.stack.back()->site].handle).unit
                               : h.precision;
         cb->data = *data;
-        if (data->time) cb->time = *data->time;
+        if (data->time) {
+            cb->time = *data->time;
+            cb->data.time = &cb->time;
+        }
         if (timed)
             cb->data.value = nullptr;
-        else if (data->value)
-            cb->value = *data->value;
+        else if (data->value) {
+            cb->value.format = data->value->format;
+            cb->data.value = &cb->value;
+        }
         if (data->obj && !h.get(data->obj)) return vpiHandle{};
         if (data->obj) {
             cb->target = h.info(data->obj);
@@ -1309,7 +1410,8 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
         handle.site = id;
         if (ticks && h.runtime && data->reason != cbNextSimTime)
             h.context.scheduler().vpiSchedule(region, id, 1, *ticks);
-        return h.add(std::move(handle));
+        h.callbacks[id]->handle = h.add(std::move(handle));
+        return h.callbacks[id]->handle;
     });
 }
 extern "C" PLI_INT32 vpi_remove_cb(vpiHandle handle) {

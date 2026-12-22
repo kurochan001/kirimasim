@@ -151,6 +151,10 @@ typedef struct t_vpi_vlog_info {
 #define vpiVarSelect 68
 #define vpiBitSelect 106
 #define vpiSysTfCall 85
+#define vpiUserSystf 67
+#define vpiUserDefn 45
+#define vpiFuncType 44
+#define vpiCallback 107
 #define vpiSysFuncCall 56
 #define vpiSysTaskCall 57
 #define vpiScope 84
@@ -288,7 +292,11 @@ typedef struct t_vpi_vlog_info {
 #define vpiSystem 4
 #define vpiInternal 5
 vpiHandle vpi_register_systf(const s_vpi_systf_data*);
+void vpi_get_systf_info(vpiHandle, p_vpi_systf_data);
+void* vpi_get_userdata(vpiHandle);
+PLI_INT32 vpi_put_userdata(vpiHandle, void*);
 vpiHandle vpi_register_cb(p_cb_data);
+void vpi_get_cb_info(vpiHandle, p_cb_data);
 PLI_INT32 vpi_remove_cb(vpiHandle);
 vpiHandle vpi_handle(PLI_INT32, vpiHandle);
 vpiHandle vpi_handle_by_name(PLI_BYTE8*, vpiHandle);

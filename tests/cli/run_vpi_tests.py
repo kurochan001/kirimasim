@@ -59,7 +59,32 @@ def main():
   end
 endmodule
 """
+        registration = root / 'registration.vpi'
+        build_plugin(args.cc, ROOT / 'tests/probes/vpi/registration.c', registration)
+        registration_source = """module top;
+  int signal;
+  initial begin
+    repeat (2) $ticket();
+    $ticket();
+    signal = 19;
+  end
+endmodule
+"""
+        time_source = """module top;
+  logic [64:0] wide;
+  initial begin
+    wide = $stamp(0);
+    $display("%h", wide);
+    $display("%b", $stamp(1) === {62'h2000000000000000, 2'bxz});
+  end
+endmodule
+"""
         for tier in ('vm', 'native'):
+            cases.append(('time_function_' + tier, time_source, '08000000200000014\n1\n',
+                          registration, ('--tier=' + tier,)))
+            cases.append(('registration_' + tier, registration_source,
+                          'ticket 1\nticket 2\nclear\nticket 1\nchange 19\n',
+                          registration, ('--tier=' + tier,)))
             cases.append(('channels_' + tier, channel_source, '/end\nn=42\ncomplete\n',
                           channels, ('--tier=' + tier, '--logfile', 'current.log')))
         for name,source,expected,selected,options in cases:
