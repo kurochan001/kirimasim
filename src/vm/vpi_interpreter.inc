@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // Private Interpreter methods. All stored bindings are numeric capabilities.
 static kernel::VpiType foreignType(sir::Type type) {
+    if (type.kind == sir::TypeKind::ShortReal) return {.width = 32, .real = true};
     return {type.kind == sir::TypeKind::Real ? 64U : type.width, sir::isFourState(type),
             sir::isSigned(type), type.kind == sir::TypeKind::Real};
 }
@@ -371,8 +372,8 @@ bool prepareVpi() {
         info.binding.writable = slot.kind == sir::SlotKind::Var;
         info.binding.net = slot.kind != sir::SlotKind::Var;
         info.binding.netWritable = declaration.netWritable;
-        info.binding.slot = {kernelSlot(declaration.slot), 0, 0, slot.type.width};
-        info.binding.rootWidth = slot.type.width;
+        info.binding.slot = {kernelSlot(declaration.slot), 0, 0, info.type.width};
+        info.binding.rootWidth = info.type.width;
         for (const auto& dim : slot.dims)
             info.dimensions.emplace_back(dim.left, dim.right);
         vpi_.object(std::move(info));

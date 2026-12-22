@@ -753,6 +753,16 @@ extern "C" PLI_BYTE8* vpi_get_str(PLI_INT32 property, vpiHandle handle) {
         return h.scratch.data();
     });
 }
+extern "C" void vpi_get_value_array(vpiHandle handle, p_vpi_arrayvalue values, PLI_INT32* indices,
+                                    PLI_UINT32 count) {
+    const bool ok = checked(
+        false, [&](Host& h) { return h.transferArray(handle, values, indices, count, false); });
+    if (!ok && values) values->value.rawvals = nullptr;
+}
+extern "C" void vpi_put_value_array(vpiHandle handle, p_vpi_arrayvalue values, PLI_INT32* indices,
+                                    PLI_UINT32 count) {
+    checked(false, [&](Host& h) { return h.transferArray(handle, values, indices, count, true); });
+}
 extern "C" void vpi_get_value(vpiHandle handle, p_vpi_value value) {
     checked(0, [&](Host& h) {
         if (value && (value->format == vpiObjTypeVal || value->format == vpiStringVal)) {

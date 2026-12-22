@@ -5338,7 +5338,8 @@ std::vector<VerifyError> verify(const Design& design) {
             errors.push_back({"foreign objects", "local parameter flag requires a parameter"});
         if (object.slot != kNone && object.slot.index() < design.slots.size() &&
             !isIntegral(design.slot(object.slot).type) &&
-            design.slot(object.slot).type.kind != TypeKind::Real)
+            design.slot(object.slot).type.kind != TypeKind::Real &&
+            design.slot(object.slot).type.kind != TypeKind::ShortReal)
             errors.push_back({"foreign objects", "reflected value requires numeric storage"});
         if (object.netWritable && !isNetWriteSlot(design, object.slot))
             errors.push_back({"foreign objects",

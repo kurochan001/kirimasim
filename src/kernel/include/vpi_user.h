@@ -310,6 +310,8 @@ PLI_INT32 vpi_free_object(vpiHandle);
 PLI_INT32 vpi_get(PLI_INT32, vpiHandle);
 PLI_BYTE8* vpi_get_str(PLI_INT32, vpiHandle);
 void vpi_get_value(vpiHandle, p_vpi_value);
+void vpi_get_value_array(vpiHandle, p_vpi_arrayvalue, PLI_INT32*, PLI_UINT32);
+void vpi_put_value_array(vpiHandle, p_vpi_arrayvalue, PLI_INT32*, PLI_UINT32);
 vpiHandle vpi_put_value(vpiHandle, p_vpi_value, p_vpi_time, PLI_INT32);
 void vpi_get_time(vpiHandle, p_vpi_time);
 void vpi_get_delays(vpiHandle, p_vpi_delay);

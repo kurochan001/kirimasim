@@ -155,6 +155,17 @@ struct Vpi::Impl {
     std::string channelName;
     bool errorPending = false, resourceFailure = false;
     ValueStorage values;
+    // Kept apart from scalar query results and callback conversion buffers.
+    struct ArrayStorage {
+        std::vector<PLI_INT16> shorts;
+        std::vector<PLI_INT32> integers;
+        std::vector<PLI_INT64> longs;
+        std::vector<PLI_BYTE8> bytes;
+        std::vector<s_vpi_vecval> vectors;
+        std::vector<s_vpi_time> times;
+        std::vector<double> reals;
+        std::vector<float> floats;
+    } arrayValues;
     std::vector<std::uint32_t> strengthDue;
     bool observing = true;
     int precision = -9;
@@ -173,6 +184,8 @@ struct Vpi::Impl {
     static bool contains(const SlotLayout& layout, SlotBits at, std::uint32_t width) noexcept;
     VpiValue read(vpiHandle);
     VpiValue read(const VpiObjectInfo&);
+    bool transferArray(vpiHandle, p_vpi_arrayvalue, const PLI_INT32* indices, PLI_UINT32 count,
+                       bool writing);
     bool write(const VpiObjectInfo&, const VpiValue&, int flag);
     bool convert(p_vpi_value, const VpiValue&, ValueStorage&, const VpiObjectInfo&);
     void strengths(const VpiObjectInfo&, const VpiValue&, std::vector<StrengthRange>&);

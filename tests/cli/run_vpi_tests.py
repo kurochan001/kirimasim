@@ -70,6 +70,31 @@ endmodule
   end
 endmodule
 """
+        sections = root / 'sections.vpi'
+        build_plugin(args.cc, ROOT / 'tests/probes/vpi/array_sections.c', sections)
+        section_source = """module top;
+  logic [68:0] palette [1:0][-2:0];
+  time clocks [2:1];
+  shortreal samples [4:5];
+  byte pair [0:1];
+  longint counts [0:1];
+  real levels [0:1];
+  wire [5:0] wires [0:1];
+  assign wires[0] = 6'bxz1001;
+  assign wires[1] = 33;
+  initial begin
+    palette[1][-2] = 7;
+    palette[0][0] = 8;
+    clocks[2] = 4;
+    clocks[1] = 5;
+    #1 $sections();
+    $display("%0d %b %b %0d", palette[1][-2], palette[1][-1][7:0],
+             palette[0][-1][7:0], palette[0][0]);
+    $display("%0d %0d %.2f %.2f", clocks[2], clocks[1], samples[4], samples[5]);
+    $display("%0d %0d %0d %.2f", pair[0], counts[0], counts[1], levels[0]);
+  end
+endmodule
+"""
         time_source = """module top;
   logic [64:0] wide;
   initial begin
@@ -80,6 +105,10 @@ endmodule
 endmodule
 """
         for tier in ('vm', 'native'):
+            cases.append(('array_sections_' + tier, section_source,
+                          'sections ok\n7 001000xz 001011xz 8\n4294967305 4294967305 -1.25 0.50\n'
+                          '-12 -1 4294967297 1.25\n',
+                          sections, ('--tier=' + tier,)))
             cases.append(('time_function_' + tier, time_source, '08000000200000014\n1\n',
                           registration, ('--tier=' + tier,)))
             cases.append(('registration_' + tier, registration_source,

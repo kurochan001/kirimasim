@@ -156,6 +156,13 @@ VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
                 out.words[bit / 64].b |= ((words[(b / 64) * stride + 1] >> (b % 64)) & 1U)
                                          << (bit % 64);
         }
+        // VPI represents floating-point scalar values as doubles. A
+        // shortreal slot holds only its IEEE 754 binary32 bits.
+        if (info.type.real && info.type.width == 32) {
+            const auto bits = static_cast<std::uint32_t>(out.words.front().a);
+            const double number = std::bit_cast<float>(bits);
+            out.words.front().a = std::bit_cast<std::uint64_t>(number);
+        }
     } else if (binding.read) {
         if (!binding.read(binding, out.words)) {
             fail("expired VPI argument binding");
@@ -209,9 +216,8 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
         fail("VPI writes are not allowed during compilation");
         return false;
     }
-    // A write in the read-only part is refused by vpi_put_value, the only
-    // entry that can reach here there (VPI_SPEC.md, "Writes in the read-only
-    // part"); delayed writes run in the Active region.
+    // Both scalar and array writes reject the read-only region at entry.
+    // Delayed writes run in the Active region.
     const auto& binding = target.binding;
     if (binding.net) {
         // A bit of a writable net takes a deposit, not a force or a release
@@ -263,6 +269,10 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
         for (const auto w : value.words) {
             words.push_back(w.a);
             if (layout.domain == Domain::Four) words.push_back(w.b);
+        }
+        if (value.type.real && value.type.width == 32) {
+            const auto number = std::bit_cast<double>(words.front());
+            words.front() = std::bit_cast<std::uint32_t>(static_cast<float>(number));
         }
         if (flag == vpiNoDelay)
             scheduler.write(at, words.data());

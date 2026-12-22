@@ -44,7 +44,9 @@ sir::ForeignVariableKind variableKind(const ast::Type& type) {
 }
 DeclarationShape declarationShape(const ast::Type& source, sir::Type value) {
     DeclarationShape shape;
-    shape.left = value.kind == sir::TypeKind::Real ? 63 : value.width - 1;
+    shape.left = value.kind == sir::TypeKind::Real        ? 63
+                 : value.kind == sir::TypeKind::ShortReal ? 31
+                                                          : value.width - 1;
     const ast::Type* type = &source.getCanonicalType();
     while (type->kind == ast::SymbolKind::FixedSizeUnpackedArrayType)
         type = &type->as<ast::FixedSizeUnpackedArrayType>().elementType.getCanonicalType();
@@ -221,7 +223,9 @@ void Lowerer::buildForeignReflection() {
         if (found == symbols.end()) continue;
         const auto& symbol = found->second->as<ast::ValueSymbol>();
         const auto& slot = design_.slot(name.slot);
-        if (!sir::isIntegral(slot.type) && slot.type.kind != sir::TypeKind::Real) continue;
+        if (!sir::isIntegral(slot.type) && slot.type.kind != sir::TypeKind::Real &&
+            slot.type.kind != sir::TypeKind::ShortReal)
+            continue;
         sir::ForeignObject row;
         row.name = name.path;
         row.leafName = symbol.name;
