@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Diagnostics identify the enclosing fixed array or structure member when a container of unpacked structures cannot be represented (#299).
 - `svdpi.h` supplies the default `XXTERN` and `EETERN` macros during inclusion and respects prototype qualifiers supplied by the application (#271).
 - DPI imports reject dynamic arrays and queues passed to an unsized `output` at the call site (7.7, #342). Use a fixed-size actual, or use `inout` to update the existing elements.
 - A dynamic enum cast matches a declared value with X or Z bits exactly (#335). Constant evaluation preserves one-bit storage across postfix updates (#336).
