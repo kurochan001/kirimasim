@@ -214,7 +214,7 @@ record CodeTerm codeTerm constant fourState maySkip
 record CodeFsm codeFsm slot first states arcs other unknown
 record CodeArc codeArc from to
 record Instance instance scopeName definition parent kind
-record TypeEntry typeEntry kind name value items fields element dims inputs sequential rows initial maxElements fixedRow keyLayout keyParts ?elementDefault
+record TypeEntry typeEntry kind name value items fields element dims inputs sequential rows initial maxElements fixedRow keyLayout keyParts ?elementDefault ?userDefault
 record InterfaceSpecialization interfaceSpecialization definition specialization instances members
 record InterfaceMember interfaceMember name type slots
 record FixedRow fixedRow left right leaf
@@ -322,7 +322,7 @@ variant TypeEntry TypeEntryKind::PackedUnion packedUnion name value fields
 variant TypeEntry TypeEntryKind::UnpackedStruct unpackedStruct name fields
 variant TypeEntry TypeEntryKind::Array array name element dims
 variant TypeEntry TypeEntryKind::DynArray dynArray name value fixedRow elementDefault
-variant TypeEntry TypeEntryKind::Assoc assoc name value keyLayout keyParts elementDefault
+variant TypeEntry TypeEntryKind::Assoc assoc name value keyLayout keyParts elementDefault userDefault
 variant TypeEntry TypeEntryKind::Queue queue name value maxElements fixedRow elementDefault
 variant TypeEntry TypeEntryKind::Udp udp name inputs sequential initial rows
 
