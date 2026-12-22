@@ -171,8 +171,9 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
                     const auto& leaf = arrayElement(*l.type, leafDims);
                     const auto declared = memoryDeclType(leaf, leafDims, property.location);
                     fields.push_back({std::string(property.name) + l.path,
-                                      typeOf(leaf, property.location), std::move(leafDims),
-                                      declared, property.flags.has(ast::VariableFlags::Const),
+                                      storageLeafType(leaf, leafDims, l.path, property.location),
+                                      std::move(leafDims), declared,
+                                      property.flags.has(ast::VariableFlags::Const),
                                       property.getInitializer() != nullptr || l.initialized ||
                                           leaf.getCanonicalType().isEvent()});
                 }
@@ -183,7 +184,7 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
                     design_.classes[id.index()].fields.push_back(std::move(field));
                 continue;
             }
-            const auto value = typeOf(element, property.location);
+            const auto value = storageLeafType(element, dims, {}, property.location);
             const auto declared = memoryDeclType(element, dims, property.location);
             const auto index =
                 static_cast<std::uint32_t>(design_.classes[id.index()].fields.size());

@@ -150,6 +150,34 @@ const ast::Expression* Lowerer::associativeDefault(const ast::ValueSymbol& v) {
     return pattern->defaultSetter;
 }
 
+// An outer array or structure still expects one type per storage leaf.
+// A container of records needs one column per record leaf (SIR_SPEC 4.2).
+// Diagnose that boundary before typeOf can lose the enclosing declaration.
+sir::Type Lowerer::storageLeafType(const ast::Type& element, std::span<const sir::ArrayDim> dims,
+                                   std::string_view member, slang::SourceLocation sl) {
+    if (!member.empty() || !dims.empty()) {
+        std::vector<ContainerLevel> levels;
+        if (structContainer(element, &levels)) {
+            std::string why;
+            if (!member.empty()) {
+                if (member.starts_with('.')) member.remove_prefix(1);
+                why = "unpacked structure member '" + std::string(member) + "' containing ";
+            } else {
+                why = "a fixed-size array of ";
+            }
+            for (const auto& level : levels) {
+                switch (level.kind) {
+                    case ContainerLevel::Kind::Queue: why += "queues of "; break;
+                    case ContainerLevel::Kind::DynArray: why += "dynamic arrays of "; break;
+                    case ContainerLevel::Kind::Assoc: why += "associative arrays of "; break;
+                }
+            }
+            unsupported(sl, why + "unpacked structures");
+        }
+    }
+    return typeOf(element, sl);
+}
+
 std::vector<sir::Type> Lowerer::structContainerTypes(const ast::ValueSymbol& v,
                                                      std::vector<Leaf>& leaves,
                                                      slang::SourceLocation sl) {
@@ -209,7 +237,7 @@ sir::FrameVarId Lowerer::structFrameVars(const ast::VariableSymbol& v, slang::So
         // front (SIR_SPEC.md 4.2).
         std::vector<sir::ArrayDim> dims = l.dims;
         const ast::Type& element = arrayElement(*l.type, dims);
-        const sir::Type t = typeOf(element, sl);
+        const sir::Type t = storageLeafType(element, dims, l.path, sl);
         frameVars().push_back({std::string(v.name) + l.path,
                                t,
                                memoryDeclType(element, dims, sl),

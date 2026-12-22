@@ -301,6 +301,8 @@ public:
     /// The SIR value type of a slang type; unsupported for anything other
     /// than integral types of 1 to 64 bits.
     sir::Type typeOf(const ast::Type& t, slang::SourceLocation sl);
+    sir::Type storageLeafType(const ast::Type& element, std::span<const sir::ArrayDim> dims,
+                              std::string_view member, slang::SourceLocation sl);
     // Canonical class discovery precedes executable lowering.
     // A class without a place in the source is reported at `use`.
     sir::ClassId classOf(const ast::Type& type, slang::SourceLocation use = {});

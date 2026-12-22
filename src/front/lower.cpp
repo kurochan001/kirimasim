@@ -1054,7 +1054,7 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
     s.name += member;
     if (const std::uint32_t n = ++slotNames_[s.name]; n > 1) s.name += "~" + std::to_string(n);
     // A member container of a container of structures has its own type.
-    s.type = memberType != nullptr ? *memberType : typeOf(*t, sl);
+    s.type = memberType != nullptr ? *memberType : storageLeafType(*t, dims, member, sl);
     s.kind = kind;
     if (initValues_ && defaultEligible && kind == sir::SlotKind::Var && sir::isFourState(s.type) &&
         isVariable(v)) {
@@ -1113,7 +1113,7 @@ sir::FrameVarId Lowerer::frameVarOf(const ast::VariableSymbol& v, slang::SourceL
     if ((et.isUnpackedArray() && !isDynamicContainer(et) && !et.isAssociativeArray()) ||
         (!dims.empty() && unpackedStruct(et) != nullptr))
         unsupported(sl, "automatic variable of type '" + v.getType().toString() + "'");
-    const sir::Type t = typeOf(et, sl);
+    const sir::Type t = storageLeafType(et, dims, {}, sl);
     const auto id = static_cast<sir::FrameVarId>(frameVars().size());
     frameVars().push_back(
         {std::string(v.name), t, memoryDeclType(et, dims, sl), std::move(dims), {}});

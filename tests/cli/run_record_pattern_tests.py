@@ -132,12 +132,39 @@ def watched():
     ]
 
 
+def nested_diagnostics(exe, work):
+    """The unsupported layer surrounds a supported container of records (SIR_SPEC 4.2)."""
+    source = work / 'nested.sv'
+    for dim, description in (('[$]', 'queues'), ('[]', 'dynamic arrays'),
+                             ('[string]', 'associative arrays'),
+                             ('[$][]', 'queues of dynamic arrays')):
+        for member in (False, True):
+            if member:
+                prefix = f'typedef struct {{item held{dim}; int tail;}} bucket; '
+                decl = 'bucket b;'
+                outer = "unpacked structure member 'held' containing "
+            else:
+                prefix = ''
+                decl = f'item b[3:1]{dim};'
+                outer = 'a fixed-size array of '
+            for body in (prefix + decl, f'initial begin {prefix}automatic {decl} end',
+                         f'class box; {prefix}{decl} endclass box obj; initial obj = new;'):
+                source.write_text('module top;\n  typedef struct {int id; string label;} item;\n'
+                                  f'  {body}\nendmodule\n')
+                result = subprocess.run([exe, '--dump-sir=1', source.name], cwd=work, text=True,
+                                        capture_output=True, timeout=15)
+                why = outer + description + ' of unpacked structures'
+                if result.returncode != 2 or why not in result.stderr or 'nested.sv:3:' not in result.stderr:
+                    raise AssertionError((body, result.returncode, why, result.stderr[:450]))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--kirimasim', type=Path, required=True)
     exe = parser.parse_args().kirimasim.resolve()
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
+        nested_diagnostics(exe, work)
         sources, expected, instances = [], [], []
         for width in (1, 7, 32, 63, 64, 65, 129, 257):
             for container in ('[$]', '[]', '[$:2]'):
