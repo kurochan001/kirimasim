@@ -4,6 +4,7 @@
 // Procedural sampled values, IEEE 1800-2023 16.5.1 and 16.9.3.
 #include <algorithm>
 
+#include "kirimasim/sir/static_condition.h"
 #include "lowerer.h"
 #include "slang/analysis/DataFlowAnalysis.h"
 #include "slang/ast/ASTVisitor.h"
@@ -205,8 +206,26 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                     const auto& called = e.template as<ast::CallExpression>();
                     const auto name = called.getSubroutineName();
                     if (property && called.isSystemCall() &&
-                        (name == "$isunknown" || name == "$onehot0" || name == "$onehot"))
+                        (name == "$isunknown" || name == "$onehot0" || name == "$onehot" ||
+                         name == "$countones" || name == "$countbits"))
                         break;
+                    if (property && !called.isSystemCall()) {
+                        // The actual arguments are visited below and read their
+                        // Preponed samples. The body runs on those values when
+                        // the attempt evaluates this predicate (16.5.1, 16.6).
+                        const ast::SubroutineSymbol& fn = *std::get<0>(called.subroutine);
+                        if (called.thisClass() || fn.flags.has(ast::MethodFlags::DPIImport) ||
+                            fn.defaultLifetime != ast::VariableLifetime::Automatic)
+                            unsupported(at, "a sampled call other than an automatic function");
+                        for (const auto* arg : fn.getArguments())
+                            if (arg->direction != ast::ArgumentDirection::In ||
+                                !arg->getType().isIntegral())
+                                unsupported(
+                                    at, "a sampled function argument other than an integral input");
+                        if (!sir::propertyFunction(design_, subroutineOf(fn, at)))
+                            unsupported(at, "a sampled function outside the pure integral subset");
+                        break;
+                    }
                     // End points of sequences are current values (16.13.6);
                     // the simulation time is that of the match.
                     if (property && (sequenceMethods_.contains(&e) ||

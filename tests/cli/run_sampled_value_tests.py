@@ -76,7 +76,68 @@ module top;
 endmodule""", None
 
 
+def sampled_function_cases():
+    # Procedural writes on the edge must not change the arguments. Include
+    # a call through another function and an argument from a previous edge.
+    for width in (1, 4, 32, 65, 129):
+        steps = []
+        previous = 0
+        for n in (0, 1, 3, 7, (1 << width) - 1, 1 << (width - 1)):
+            bits = n & ((1 << width) - 1)
+            count = bits.bit_count()
+            steps.append(f"    d={width}'h{bits:x}; want={count}; prior={previous}; "
+                         "#1 clk=1; #1 clk=0;")
+            previous = count
+        yield f'predicate_calls_{width}', f"""
+module top;
+  bit clk;
+  bit [{width - 1}:0] d;
+  int want, prior, n;
+  function automatic int ones(input bit [{width - 1}:0] word);
+    return $countones(word);
+  endfunction
+  function automatic bit odd(input bit [{width - 1}:0] word);
+    int c = ones(word);
+    return c[0];
+  endfunction
+  always @(posedge clk) d = ~d;
+  assert property (@(posedge clk)
+    !odd('0) && odd(d) == want[0] && $countones(d) == want &&
+    $countbits(d, 1'b0) == {width}-want && ones($past(d)) == prior)
+      n++; else $fatal(1,"sampled argument");
+  initial begin
+{chr(10).join(steps)}
+    if (n!={len(steps)}) $fatal(1,"attempts");
+    $display("ok");
+  end
+endmodule""", None
+    yield 'predicate_four_state', """
+module top;
+  bit clk;
+  logic [7:0] d;
+  int n;
+  function automatic bit mixed(logic [7:0] a);
+    return $countbits(a,1'bx,1'bz)==3 && $countones(a)==2;
+  endfunction
+  always @(posedge clk) d='1;
+  assert property (@(posedge clk) mixed(d)) n++; else $fatal(1,"mixed");
+  initial begin
+    d=8'b0x1z_010x; #1 clk=1; #1;
+    if (n!=1) $fatal(1,"attempts");
+    $display("ok");
+  end
+endmodule""", None
+    yield 'predicate_live_read', """
+module top;
+  bit clk, d, other;
+  function automatic bit live(bit value); return value ^ other; endfunction
+  function automatic bit wrap(bit value); return live(value); endfunction
+  assert property (@(posedge clk) wrap(d));
+endmodule""", 'sampled function outside the pure integral subset'
+
+
 def cases():
+    yield from sampled_function_cases()
     yield from gated_cases()
     yield from sampled_unary_cases()
     for width in [4, 65, 129]:

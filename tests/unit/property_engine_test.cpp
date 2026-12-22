@@ -19,6 +19,7 @@
 
 #include "kirimasim/kernel/property_engine.h"
 #include "kirimasim/sir/property_program.h"
+#include "kirimasim/sir/static_condition.h"
 
 namespace {
 
@@ -43,6 +44,45 @@ std::string why(std::string_view text, std::uint32_t predicates, std::uint32_t l
     std::string error;
     EXPECT_FALSE(parsePropertyProgram(text, predicates, &error, locals)) << text;
     return error;
+}
+
+TEST(PropertyFunction, ChecksTheWholeCallGraphWithoutExpandingRecursion) {
+    namespace s = kirimasim::sir;
+    s::Design d;
+    d.subroutines.resize(2);
+    for (auto& helper : d.subroutines) {
+        helper.automatic = true;
+        helper.returnType = s::u2(1);
+        helper.blocks.emplace_back();
+    }
+    const s::SubroutineId root{0};
+    auto& first = d.subroutines[0].blocks[0].instrs.emplace_back();
+    first.op = s::Op::Call;
+    first.operands.push_back(s::Operand::subroutine(s::SubroutineId{1}));
+    auto& nested = d.subroutines[1];
+    auto& op = nested.blocks[0].instrs.emplace_back();
+    op.op = s::Op::Call;
+    op.operands.push_back(s::Operand::subroutine(root));
+    EXPECT_TRUE(s::propertyFunction(d, root));
+    op.operands[0] = s::Operand::subroutine(s::SubroutineId{2});
+    EXPECT_FALSE(s::propertyFunction(d, root));
+    op.operands.clear();
+    EXPECT_FALSE(s::propertyFunction(d, root));
+    for (const auto forbidden :
+         {s::Op::Load, s::Op::LoadElem, s::Op::Store, s::Op::Syscall, s::Op::CallTask}) {
+        op.op = forbidden;
+        EXPECT_FALSE(s::propertyFunction(d, root));
+    }
+    op.op = s::Op::Fstore;
+    EXPECT_TRUE(s::propertyFunction(d, root));
+    nested.automatic = false;
+    EXPECT_FALSE(s::propertyFunction(d, root));
+    nested.automatic = true;
+    auto& param = nested.params.emplace_back();
+    param.type = s::u2(1);
+    EXPECT_TRUE(s::propertyFunction(d, root));
+    param.dir = s::Direction::Ref;
+    EXPECT_FALSE(s::propertyFunction(d, root));
 }
 
 TEST(PropertyProgram, TimingWordsOfTheFirstForm) {

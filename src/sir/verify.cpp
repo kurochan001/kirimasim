@@ -4387,11 +4387,12 @@ private:
                             }
                             for (const auto& block : d_.subroutines[op.id].blocks) {
                                 for (const auto& ins : block.instrs) {
-                                    const bool countBits =
-                                        ins.op == Op::Syscall && !ins.operands.empty() &&
-                                        ins.operands.front().kind == Operand::Kind::Text &&
-                                        ins.operands.front().text == "$countbits";
-                                    if (!staticIntegralConditionOp(ins.op) && !countBits)
+                                    const bool call =
+                                        ins.op == Op::Call && !ins.operands.empty() &&
+                                        ins.operands.front().kind == Operand::Kind::Subroutine &&
+                                        propertyFunction(d_, ins.operands.front().asSubroutine());
+                                    if (!staticIntegralConditionOp(ins.op) &&
+                                        !propertyBitCount(ins) && !call)
                                         bad("concurrent property guard must be a pure integral "
                                             "expression");
                                     if (i >= 8 && (ins.op == Op::Load || ins.op == Op::LoadElem) &&

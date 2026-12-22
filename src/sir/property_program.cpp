@@ -6,8 +6,48 @@
 #include <array>
 #include <charconv>
 #include <utility>
+#include <vector>
+
+#include "kirimasim/sir/static_condition.h"
 
 namespace kirimasim::sir {
+
+bool propertyFunction(const Design& design, SubroutineId root) {
+    // Inspect the transitive body, without expanding recursive calls.
+    std::vector<SubroutineId> pending{root};
+    std::vector<bool> seen(design.subroutines.size());
+    while (!pending.empty()) {
+        const auto id = pending.back();
+        pending.pop_back();
+        if (id.index() >= seen.size()) return false;
+        if (seen[id.index()]) continue;
+        seen[id.index()] = true;
+        const auto& fn = design.subroutine(id);
+        if (fn.kind != SubroutineKind::Function || !fn.automatic || fn.mayWait ||
+            !isIntegral(fn.returnType) || fn.classRole != ClassRole::None)
+            return false;
+        for (const auto& param : fn.params)
+            if (param.dir != Direction::Input || !isIntegral(param.type)) return false;
+        for (const auto& var : fn.frame)
+            if (!isIntegral(var.type) || var.home != FrameHome::Ordinary) return false;
+        for (const auto& block : fn.blocks) {
+            for (const auto& ins : block.instrs) {
+                if (ins.op == Op::Call) {
+                    if (ins.operands.empty() ||
+                        ins.operands.front().kind != Operand::Kind::Subroutine)
+                        return false;
+                    pending.push_back(ins.operands.front().asSubroutine());
+                } else if (ins.op == Op::Load || ins.op == Op::LoadElem ||
+                           (!staticIntegralConditionOp(ins.op) && ins.op != Op::Fload &&
+                            ins.op != Op::Fstore && ins.op != Op::CodeHit &&
+                            ins.op != Op::CodeExpr && !propertyBitCount(ins))) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
 
 namespace {
 

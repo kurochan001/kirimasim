@@ -65,4 +65,14 @@ inline bool staticIntegralConditionOp(Op op) {
         default: return false;
     }
 }
+
+inline bool propertyBitCount(const Instr& in) {
+    return in.op == Op::Syscall && !in.operands.empty() &&
+           in.operands.front().kind == Operand::Kind::Text &&
+           in.operands.front().text == "$countbits";
+}
+
+/// An automatic predicate helper may only compute from its own inputs,
+/// including through calls to other helpers (16.5.1, 16.6).
+bool propertyFunction(const Design& design, SubroutineId root);
 }  // namespace kirimasim::sir
