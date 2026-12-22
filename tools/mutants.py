@@ -4616,6 +4616,13 @@ MUTANTS = [
     ("front: an element of a row is a ref argument", "src/front/lower_sub.cpp",
      "if (isRow(element->value()))", "if (false && isRow(element->value()))"),
     # Member defaults in containers of structures (tools/gen_struct_container_default_matrix.py).
+    ("string defaults: drop an initialized member", "src/front/lower_container.cpp",
+     "return stringConstant(value.str()).op.asConst();", "return sir::kNone;"),
+    ("string defaults: start every heap cell with empty text", "src/vm/heap_plan.cpp",
+     "shape.back().initial = {strings->intern(preset->bytes), 0};",
+     "shape.back().initial = {0, 0};"),
+    ("string defaults: trace only allocated cells", "src/kernel/heap.cpp",
+     "if (stringDefaults_) {", "if (false) {"),
     ("front: member containers hold no element default", "src/front/lower_container.cpp",
      "    sir::ConstId preset = memberElementDefault(leaf, t, sl);\n",
      "    sir::ConstId preset = sir::kNone;\n    (void)memberElementDefault(leaf, t, sl);\n"),

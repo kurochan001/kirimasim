@@ -505,7 +505,7 @@ public:
         if (classes || std::ranges::any_of(d_.sampledInputs, [&](const auto& input) {
                 return sir::isContainer(d_.slot(input.source.slot).type);
             })) {
-            auto plan = detail::HeapPlan::compile(heap_, d_, heap_.memoryResource());
+            auto plan = detail::HeapPlan::compile(heap_, d_, heap_.memoryResource(), &strings_);
             if (!plan) {
                 if (plan.status.error == kernel::HeapError::ResourceLimit)
                     throw StorageFailure{kernel::ActivationError::ResourceLimit};
@@ -5161,12 +5161,17 @@ private:
         publishedRoots_.swap(roots_);
     }
 
+    // One source operation can touch several member containers (7.2.2).
+    // Report a heap warning once at its source site (UNSPECIFIED_BEHAVIOR 4).
+    void warnHeapOnce(const sir::Instr& in, std::string_view text) {
+        if (diagnostics_.firstHeap({in.loc.file, in.loc.line, in.loc.column})) warnOnce(in, text);
+    }
+
     bool reportStatus(Frame& f, const sir::Instr& in, kernel::RuntimeDiagnostic diagnostic) {
         using A = kernel::DiagnosticAction;
         if (diagnostic.action == A::Quiet) return true;
         if (diagnostic.action == A::Warn) {
-            if (diagnostics_.firstHeap({in.loc.file, in.loc.line, in.loc.column}))
-                warnOnce(in, diagnostic.text);
+            warnHeapOnce(in, diagnostic.text);
             return true;
         }
         const std::string text(diagnostic.text);
@@ -5430,7 +5435,7 @@ private:
     bool prepareHeap(Frame& f, const sir::Instr& in) {
         if (heapReady_) return true;
         try {
-            auto plan = detail::HeapPlan::compile(heap_, d_, heap_.memoryResource());
+            auto plan = detail::HeapPlan::compile(heap_, d_, heap_.memoryResource(), &strings_);
             if (!heapStatus(f, in, plan.status)) return false;
             heapPlan_.emplace(std::move(plan.value));
             heapReady_ = true;
@@ -5595,9 +5600,9 @@ private:
         const auto pos = result.value;
         if (!pos.valid || (!write && !pos.found)) {
             if (!pos.valid)
-                warnOnce(in, "associative array index contains X or Z");
+                warnHeapOnce(in, "associative array index contains X or Z");
             else if (!desc.userDefault)
-                warnOnce(in, "read of a nonexistent associative array entry");
+                warnHeapOnce(in, "read of a nonexistent associative array entry");
             if (!write)
                 return elementDefault(f, in, ht, keyWords,
                                       {&temp(in.result), chunksOf(in.type)});  // 7.8.6
@@ -5663,7 +5668,7 @@ private:
         const auto pos = result.value;
         std::int64_t answer = -1;
         if (!pos.valid) {
-            warnOnce(in, "associative array index contains X or Z");
+            warnHeapOnce(in, "associative array index contains X or Z");
         } else if (in.op == Op::AssocFind) {
             if (pos.found) answer = pos.index;
         } else if (in.op == Op::AssocPrev) {
@@ -5707,7 +5712,7 @@ private:
         const auto flags = (std::uint64_t{1} << 63) | ((std::uint64_t{layout.index()} + 1) << 1) |
                            (std::uint64_t{keyWords} << refWordShift) | (localRef(ref) ? 1U : 0U);
         if (!pos.valid) {
-            warnOnce(in, "associative array index contains X or Z");
+            warnHeapOnce(in, "associative array index contains X or Z");
             temp(in.result) = {0, flags};
             return true;
         }

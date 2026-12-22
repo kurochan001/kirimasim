@@ -1259,7 +1259,7 @@ private:
     }
 
     /// The element default of a container row (SIR_SPEC.md 4.3): held by the innermost row, a
-    /// constant of exactly its element value type, integral, real or shortreal, and held only
+    /// constant of exactly its element value type, integral, real, shortreal or string, held only
     /// where it changes an element: unlike the type's default, or of a four-state element.
     void checkElementDefault(const TypeEntry& t, const std::string& where) {
         if (t.elementDefault == kNone || !typeEntryWrites(t.kind, &TypeEntry::elementDefault))
@@ -1278,12 +1278,15 @@ private:
             error(where, "element default does not have the element type");
             return;
         }
-        if (!(isIntegral(e) && e.width != 0) && !isReal(e)) {
-            error(where, "element default must be integral, real or shortreal");
+        if (!(isIntegral(e) && e.width != 0) && !isReal(e) && e.kind != TypeKind::String) {
+            error(where, "element default must be integral, real, shortreal or string");
             return;
         }
-        if (!isFourState(e) && std::ranges::all_of(c.aWords, [](auto w) { return w == 0; }))
-            error(where, "element default equals the default of its type");
+        const bool redundant =
+            e.kind == TypeKind::String
+                ? c.bytes.empty()
+                : !isFourState(e) && std::ranges::all_of(c.aWords, [](auto w) { return w == 0; });
+        if (redundant) error(where, "element default equals the default of its type");
     }
 
     /// A UDP table (SIR_SPEC.md 4.3): rows of one symbol of table 29-1 per

@@ -4,6 +4,7 @@
 #include "kirimasim/kernel/heap.h"
 
 #include "heap_internal.h"
+#include "kirimasim/kernel/strings.h"
 
 #include <algorithm>
 #include <array>
@@ -240,19 +241,26 @@ bool Heap::copyableElements(const HeapType& src, const HeapType& dst) const noex
                                             layouts_[dst.element.index()].words, false);
 }
 
-HeapResult<HeapLayoutId> Heap::addLayout(std::span<const HeapWord> words) noexcept {
+HeapResult<HeapLayoutId> Heap::addLayout(std::span<const HeapWord> words,
+                                         const Strings* strings) noexcept {
     return protectValue<HeapLayoutId>([&] {
         if (collecting_) throw HeapFault{HeapError::InvalidType};
         if (words.empty()) throw HeapFault{HeapError::InvalidType};
+        bool hasStringDefault = false;
         for (const HeapWord& w : words) {
             if (classesReady_ && w.object != kNone && w.object.index() >= classes_.size())
                 throw HeapFault{HeapError::InvalidType};
             if (w.object != kNone && (w.string || w.nested != kNone || w.mask != UINT64_MAX ||
                                       w.fourState || w.initial.a != 0 || w.initial.b != 0))
                 throw HeapFault{HeapError::InvalidType};
-            if (w.string && (w.nested != kNone || w.mask != UINT64_MAX || w.fourState ||
-                             w.initial.a != 0 || w.initial.b != 0))
+            if (w.string &&
+                (w.nested != kNone || w.mask != UINT64_MAX || w.fourState || w.initial.b != 0))
                 throw HeapFault{HeapError::InvalidType};
+            if (w.string && w.initial.a != 0) {
+                if (!strings || strings->get(w.initial.a).empty())
+                    throw HeapFault{HeapError::InvalidType};
+                hasStringDefault = true;
+            }
             if (w.event &&
                 (w.string || w.object != kNone || w.nested != kNone || w.mask != UINT64_MAX ||
                  w.fourState || w.initial.a != 0 || w.initial.b != 0))
@@ -289,6 +297,7 @@ HeapResult<HeapLayoutId> Heap::addLayout(std::span<const HeapWord> words) noexce
         const bool hasEvents = !l.eventRoots.empty();
         layouts_.push_back(std::move(l));
         eventWords_ = eventWords_ || hasEvents;
+        stringDefaults_ = stringDefaults_ || hasStringDefault;
         return id;
     });
 }
@@ -866,6 +875,18 @@ HeapStatus Heap::collect(std::span<const HeapRoot> roots, HeapStringRoots string
     } collection(collecting_);
     return protect([&] {
         std::uint64_t live = 0;
+        // A missing read or a future allocation can still use a layout's
+        // initial string after every container of that type has died.
+        if (stringDefaults_) {
+            for (const auto& layout : layouts_) {
+                for (const auto i : layout.heapRoots) {
+                    const auto& word = layout.words[i];
+                    if (word.string && word.initial.a != 0 &&
+                        (!strings.mark || !strings.mark(strings.frame, word.initial.a)))
+                        return failure(HeapError::InvalidHandle);
+                }
+            }
+        }
         for (auto& e : containers_.entries)
             e.marked = false;
         for (auto& e : cells_.entries)

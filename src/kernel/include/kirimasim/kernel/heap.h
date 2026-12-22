@@ -214,7 +214,10 @@ public:
     [[nodiscard]] bool lastChangeInBatch() const noexcept { return lastChange_; }
     [[nodiscard]] std::pmr::memory_resource* memoryResource() const noexcept { return memory_; }
 
-    HeapResult<HeapLayoutId> addLayout(std::span<const HeapWord> words) noexcept;
+    /// Nonzero string defaults must name live entries in the collecting
+    /// string table. They are roots even when no cell has this layout.
+    HeapResult<HeapLayoutId> addLayout(std::span<const HeapWord> words,
+                                       const Strings* strings = nullptr) noexcept;
     HeapResult<HeapTypeId> addType(HeapType type) noexcept;
     [[nodiscard]] std::size_t words(HeapLayoutId layout) const noexcept;
     HeapResult<HeapTypeId> actualType(ContainerToken value) const noexcept;
@@ -413,6 +416,7 @@ private:
     Pool<Container> containers_;
     Pool<Cell> cells_;
     bool eventWords_ = false;  ///< Whether a registered layout has an event word.
+    bool stringDefaults_ = false;
     std::pmr::vector<Class> classes_;
     Pool<Object> objects_;
     std::uint64_t nextObjectId_ = 1, nextObjectStage_ = 1;

@@ -52,7 +52,8 @@ public:
     HeapPlan& operator=(HeapPlan&&) = delete;
     static kernel::HeapResult<HeapPlan>
     compile(kernel::Heap& heap, const sir::Design& design,
-            std::pmr::memory_resource* memory = std::pmr::new_delete_resource()) noexcept;
+            std::pmr::memory_resource* memory = std::pmr::new_delete_resource(),
+            kernel::Strings* strings = nullptr) noexcept;
     [[nodiscard]] std::span<const kernel::HeapTypeId> containers() const noexcept {
         return containers_;
     }

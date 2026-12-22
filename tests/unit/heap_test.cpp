@@ -255,6 +255,35 @@ TEST(StringCollection, InternAllocationFailurePreservesPublishedHandles) {
     EXPECT_TRUE(completed);
 }
 
+TEST(Heap, StringDefaultsStayLiveWithoutAnyCells) {
+    Strings strings;
+    Heap heap;
+    HeapWord word;
+    word.string = true;
+    const auto keep = strings.intern("seed");
+    const auto drop = strings.intern("temporary");
+    word.initial = {keep, 0};
+    const auto shape = std::span(&word, 1);
+    EXPECT_EQ(heap.addLayout(shape).status.error, HeapError::InvalidType);
+    const auto layout = heap.addLayout(shape, &strings);
+    ASSERT_TRUE(layout);
+    EXPECT_EQ(heap.collect({}).error, HeapError::InvalidHandle);
+    ASSERT_EQ(strings.beginCollection({}), StringError::None);
+    ASSERT_TRUE(heap.collect({}, {[](void* raw, std::uint64_t value) noexcept {
+                                      return static_cast<Strings*>(raw)->mark(value) ==
+                                             StringError::None;
+                                  },
+                                  &strings}));
+    strings.finishCollection();
+    EXPECT_TRUE(strings.get(drop).empty());
+    word.initial = {drop, 0};
+    EXPECT_EQ(heap.addLayout(shape, &strings).status.error, HeapError::InvalidType);
+    std::array<W4, 1> value{};
+    ASSERT_TRUE(heap.readCell(layout.value, CellToken{}, value));
+    EXPECT_EQ(strings.get(value[0].a), "seed");
+    EXPECT_EQ(value[0].b, 0U);
+}
+
 TEST(Heap, TypedStringLeavesAreMarkedBeforeEitherTableIsSwept) {
     Strings strings;
     Heap heap;

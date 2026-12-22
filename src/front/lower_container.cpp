@@ -358,9 +358,10 @@ sir::ConstId Lowerer::memberElementDefault(const Leaf& leaf, Type member,
     if (sir::isContainer(member))
         unsupported(sl, "container of unpacked structures with a default of a container member");
     if (member.kind == sir::TypeKind::String) {
-        if (value.isString() && value.str().empty()) return sir::kNone;
-        unsupported(
-            sl, "container of unpacked structures with a string member default other than \"\"");
+        if (!value.isString())
+            unsupported(sl, "container of unpacked structures with a nonconstant string default");
+        if (value.str().empty()) return sir::kNone;
+        return stringConstant(value.str()).op.asConst();
     }
     if (!sir::isIntegral(member) && member.kind != sir::TypeKind::Real &&
         member.kind != sir::TypeKind::ShortReal) {

@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "kirimasim/kernel/bits.h"
+#include "kirimasim/kernel/strings.h"
 #include "kirimasim/sir/classes.h"
 #include "object_values.h"
 
@@ -75,7 +76,8 @@ HeapPlan::HeapPlan(HeapPlan&& other) noexcept
       containers_(std::move(other.containers_)), fields_(std::move(other.fields_)) {}
 
 kernel::HeapResult<HeapPlan> HeapPlan::compile(kernel::Heap& heap, const sir::Design& design,
-                                               std::pmr::memory_resource* memory) noexcept {
+                                               std::pmr::memory_resource* memory,
+                                               kernel::Strings* strings) noexcept {
     try {
         // Preflight every schema entry before registering any of it. Event
         // fields are typed event words, whose tokens the VM publishes as
@@ -95,13 +97,15 @@ kernel::HeapResult<HeapPlan> HeapPlan::compile(kernel::Heap& heap, const sir::De
                             !sir::isClass(field));
                 }))
                 return {{}, {Error::InvalidType}};
-            // An element default is a constant of exactly the element type, integral, real or
-            // shortreal (SIR_SPEC.md 4.3); Heap::addLayout checks its bits against each word.
+            // SIR_SPEC 4.3. String defaults require the model's collecting
+            // table. Heap::addLayout checks the handle or bits of each word.
             if (type.elementDefault != sir::kNone &&
                 (type.elementDefault.index() >= design.constants.size() ||
                  design.constant(type.elementDefault).type != type.value ||
                  !(sir::isIntegral(type.value) || type.value.kind == sir::TypeKind::Real ||
-                   type.value.kind == sir::TypeKind::ShortReal)))
+                   type.value.kind == sir::TypeKind::ShortReal ||
+                   (type.value.kind == sir::TypeKind::String && strings &&
+                    !design.constant(type.elementDefault).bytes.empty()))))
                 return {{}, {Error::InvalidType}};
         }
         for (const auto& type : design.classes)
@@ -125,7 +129,9 @@ kernel::HeapResult<HeapPlan> HeapPlan::compile(kernel::Heap& heap, const sir::De
                 type.elementDefault != sir::kNone ? &design.constant(type.elementDefault) : nullptr;
             const auto element = words(type.value, 1, plan.containers_, memory, preset);
             shape.insert(shape.end(), element.begin(), element.end());
-            const auto layout = heap.addLayout(shape);
+            if (preset && type.value.kind == sir::TypeKind::String)
+                shape.back().initial = {strings->intern(preset->bytes), 0};
+            const auto layout = heap.addLayout(shape, strings);
             if (!layout) return {{}, layout.status};
             const auto added = heap.addType(
                 {type.kind != sir::TypeEntryKind::DynArray ? kernel::ContainerKind::Queue

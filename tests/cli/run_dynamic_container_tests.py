@@ -99,6 +99,69 @@ def check_class_receivers(binary, work):
                     design, result.stderr)
 
 
+def check_string_defaults(binary, work):
+    # IEEE 1800-2023 7.2.2, Table 7-1, 7.5.1, 7.8.6-7 and 7.10.2.
+    # Identical member types have distinct defaults, including the implicit "".
+    group = """
+  item a[], q[$], by_key[string], tmp;
+"""
+    steps = """
+    a = new[1];
+    a[0].tag = "set";
+    a = new[2](a);
+    q.push_back(a[0]);
+    tmp = q.pop_front();
+    $display("keep %s %s %s", tmp.tag, tmp.data.name, a[1].tag);
+    tmp = q.pop_back();
+    $display("pop %s %s %0d", tmp.tag, tmp.data.name, tmp.note.len());
+    tmp = a[bad];
+    $display("bad %s %s %0d", tmp.tag, tmp.data.name, tmp.n);
+    by_key["k"].n++;
+    $display("insert %s %s %0d", by_key["k"].tag, by_key["k"].data.name, by_key["k"].n);
+    by_key["k"].tag = "changed";
+    by_key.delete("k");
+    tmp = by_key["k"];
+    $display("missing %s %s %0d", tmp.tag, tmp.data.name, by_key.num());
+"""
+    expected = ('keep set green red1\npop red1 green 0\nbad red1 green 3\n'
+                'insert red1 green 4\nmissing red1 green 0\n')
+    for place in ('module', 'task', 'class'):
+        source = """
+module top;
+  localparam string base = "red";
+  typedef struct { string name = "green"; } inner_t;
+  typedef struct { string tag = {base, "1"}; inner_t data; string note = ""; int n = 3; } item;
+  int bad = -1;
+"""
+        if place == 'class':
+            source += f"""class store;
+{group}
+  function void run();
+{steps}
+  endfunction
+endclass
+store s;
+initial begin s = new; s.run(); end
+"""
+        elif place == 'task':
+            source += f"task automatic run();\n{group}{steps}endtask\ninitial run();\n"
+        else:
+            source += f"{group}initial begin\n{steps}end\n"
+        path = work / f'defaults_{place}.sv'
+        path.write_text(source + 'endmodule\n')
+        saved = path.with_suffix('.sir')
+        dump = bounded_run.run([str(binary), '--dump-sir=1', path.name], cwd=work, timeout=10)
+        assert dump.returncode == 0, (place, dump.stderr)
+        saved.write_text(dump.stdout)
+        for design in (path.name, f'--load-sir={saved.name}'):
+            result = bounded_run.run([str(binary), design], cwd=work, timeout=10)
+            assert result.returncode == 0, (design, result.stderr)
+            assert result.stdout == expected, (design, result.stdout, result.stderr)
+            assert result.stderr.count(': warning:') == 2, (design, result.stderr)
+            for message in ('pop from an empty queue', 'read of a nonexistent associative array entry'):
+                assert result.stderr.count(': warning: ' + message) == 1, (design, result.stderr)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kirimasim', required=True, type=Path)
@@ -109,6 +172,7 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         check_class_receivers(binary, work)
+        check_string_defaults(binary, work)
 
         def check(source, message, position):
             nonlocal checked
