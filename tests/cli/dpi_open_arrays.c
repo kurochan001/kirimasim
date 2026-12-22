@@ -72,7 +72,8 @@ static int audit_elements(int dynamic, int rank, int seed, int mask, int kind, i
             if (p[a] != (char*)svGetArrayPtr(arrays[a]) + pos * stride) return 5;
         }
         if (kind == 0) {
-            if (*(int*)p[0] != seed + pos || *(int*)p[2] != seed - pos || *(int*)p[1] != 0)
+            if (*(int*)p[0] != seed + pos || *(int*)p[2] != seed - pos ||
+                *(int*)p[1] != (dynamic ? -1 : 0))
                 return 6;
             *(int*)p[1] = 300 - pos;
             *(int*)p[2] += 57;
@@ -81,7 +82,10 @@ static int audit_elements(int dynamic, int rank, int seed, int mask, int kind, i
             const svScalar mask_value = four ? 3 : 1;
             const svScalar i = four ? svGetLogicArrElem(input, x[0], x[1], x[2], x[3])
                                     : svGetBitArrElem(input, x[0], x[1], x[2], x[3]);
-            if (i != ((seed + pos) & mask_value) || *(svScalar*)p[1] != (four ? sv_x : sv_0) ||
+            if (i != ((seed + pos) & mask_value) ||
+                *(svScalar*)p[1] != (dynamic ? sv_1
+                                     : four  ? sv_x
+                                             : sv_0) ||
                 *(svScalar*)p[2] != ((seed + pos + 2) & mask_value))
                 return 7;
             if (four)

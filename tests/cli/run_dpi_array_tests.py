@@ -238,11 +238,19 @@ def verify(exe, library, root):
 
     for actual, n, kind in itertools.product(("[]", "[$]", "[$:3]"), (0, 1, 4), range(5)):
         width = (32, 129, 65, 1, 1)[kind]
-        text = check_open(design(1, n, 0, kind, width, actual != "[$]", actual))
+        # 7.7: even a preallocated actual cannot supply an unsized output.
+        # Keep each original call and load the C symbol so linkage cannot mask it.
+        original = design(1, n, 0, kind, width, actual != "[$]", actual)
+        sv.write_text(original)
+        for tier in ("vm", "native"):
+            run("--tier=" + tier, "-sv_lib", library, sv, code=2,
+                error="an unsized DPI output cannot take a dynamic array or queue")
+        text = check_open(original.replace("output element_t o", "inout element_t o"))
     # The last design uses a queue. A fixed formal requires a frame
     # with explicit ranges, and the code must agree with the element.
-    for before, after, diagnostic in (("IbObMb", "rbwbub", "invalid DPI fixed array frame"),
-                                      ("IbObMb", "IiOiMi", "invalid DPI open array frame")):
+    for before, after, diagnostic in (("IbMbMb", "rbwbub", "invalid DPI fixed array frame"),
+                                      ("IbMbMb", "IiMiMi", "invalid DPI open array frame"),
+                                      ("IbMbMb", "IbObMb", "invalid DPI open array frame")):
         assert before in text
         sir.write_text(text.replace(before, after))
         run(load, code=2, error=diagnostic)
@@ -301,4 +309,4 @@ if __name__ == "__main__":
     args = cli.parse_args()
     with tempfile.TemporaryDirectory(prefix="kirimasim dpi arrays ") as temp:
         verify(args.kirimasim.resolve(), args.library.resolve().with_suffix(""), Path(temp))
-    print("48 fixed and 66 open array designs passed")
+    print("48 fixed and 66 open array designs passed; 45 unsized outputs rejected")
