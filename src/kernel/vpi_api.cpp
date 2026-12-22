@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/module_path.h"
+#include "kirimasim/kernel/vpi_host.h"
 #include "kirimasim/kernel/wide.h"
-#include "sv_vpi_user.h"
 #include "vpi_internal.h"
 #include <algorithm>
 #include <bit>

@@ -6,7 +6,7 @@
 #include <type_traits>
 
 #include "dpi_loader.h"
-#include "vpi_user.h"
+#include "kirimasim/kernel/vpi_host.h"
 // Keep VPI first here and DPI first in the separately compiled C probe.
 #include "svdpi.h"
 

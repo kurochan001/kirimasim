@@ -1,8 +1,8 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "uvm_dpi.h"
+#include "kirimasim/kernel/vpi_host.h"
 #include "uvm_hdl.h"
-#include "vpi_user.h"
 #include <map>
 #include <regex.h>
 #include <string>

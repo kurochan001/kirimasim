@@ -59,6 +59,67 @@ def header_probe(cc, cxx, root):
                             "-fsyntax-only", "-I" + str(ROOT / "src/kernel/include"), path], check=True)
 
 
+def linkage_probe(cc, cxx):
+    """K.2. Check that each qualifier reaches its declaration in either header order."""
+    # Each sentinel must be declared by expanding a macro inside the header.
+    qualifiers = """
+#define CUSTOM_QUALIFIERS
+#define PLI_EXTERN extern int api_storage;
+#define PLI_DLLISPEC extern int api_import;
+#define PLI_VEXTERN extern int startup_storage; extern
+#define PLI_DLLESPEC int startup_export; extern
+"""
+    prototypes = """
+#define PLI_PROTOTYPES
+#define XXTERN extern int prefix;
+#define EETERN extern
+#define PROTO_PARAMS(args) args; extern int suffix
+"""
+    checks = """
+#if defined(PLI_EXTERN) || defined(PLI_VEXTERN) || defined(PLI_PROTOTYPES) || defined(PROTO_PARAMS)
+#error leaked prototype helpers
+#endif
+#if defined(XXTERN) || defined(EETERN)
+#error leaked linkage helpers
+#endif
+#if !defined(CUSTOM_QUALIFIERS) && (defined(_MSC_VER) || defined(__MINGW32__) || defined(__CYGWIN__))
+#if defined(PLI_DLLISPEC) || defined(PLI_DLLESPEC)
+#error leaked platform defaults
+#endif
+#elif !defined(PLI_DLLISPEC) || !defined(PLI_DLLESPEC)
+#error missing DLL qualifiers
+#endif
+void (**startup_array)(void) = vlog_startup_routines;
+void (*vlog_startup_routines[])(void) = {0};
+PLI_INT32 (*get_property)(PLI_INT32, vpiHandle) = vpi_get;
+"""
+    cases = [
+        ("", ()),
+        (qualifiers, ("api_storage", "api_import", "startup_storage", "startup_export")),
+        (prototypes, ("prefix", "suffix")),
+        (qualifiers + prototypes, ("prefix", "suffix", "startup_storage", "startup_export")),
+    ]
+    for compiler, lang, std in ((cc, "c", "c11"), (cxx, "c++", "c++20")):
+        command = [compiler, "-x", lang, "-std=" + std, "-Wall", "-Wextra", "-Werror",
+                   "-fsyntax-only", "-I", ROOT / "src/kernel/include", "-"]
+        # The host looks up the symbol in each plugin. Its own namespace
+        # must not declare a process-wide array with that name.
+        host = """#include <kirimasim/kernel/vpi_host.h>
+#ifdef KIRIMASIM_VPI_HOST
+#error leaked host selection
+#endif
+typedef void (*vlog_startup_routines)(void);
+PLI_INT32 (*get_property)(PLI_INT32, vpiHandle) = vpi_get;
+"""
+        subprocess.run(command, input=host, text=True, check=True)
+        for first, second in (("vpi_user", "sv_vpi_user"), ("sv_vpi_user", "vpi_user")):
+            headers = f"#include <{first}.h>\n#include <{second}.h>\n"
+            for prefix, sentinels in cases:
+                source = prefix + headers + checks
+                source += "".join(f"int *seen_{s} = &{s};\n" for s in sentinels)
+                subprocess.run(command, input=source, text=True, check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kirimasim", type=Path, required=True)
@@ -71,9 +132,13 @@ def main():
         lib = root / "scopes.vpi"
         build_plugin(args.cc, ROOT / "tests/probes/vpi/scope_traversal.c", lib)
         header_probe(args.cc, args.cxx, root)
+        linkage_probe(args.cc, args.cxx)
+        hidden = root / "hidden.vpi"
+        build_plugin(args.cc, ROOT / "tests/probes/vpi/scope_traversal.c", hidden,
+                     ("-fvisibility=hidden", '-DPLI_DLLESPEC=__attribute__((visibility("default")))'))
 
-        def run(*command):
-            r = subprocess.run([exe, "--vpi=" + str(lib), "--cache-dir=" + str(root / "cache"),
+        def run(*command, plugin=lib):
+            r = subprocess.run([exe, "--vpi=" + str(plugin), "--cache-dir=" + str(root / "cache"),
                                 *map(str, command)], cwd=root, capture_output=True, text=True, timeout=40)
             assert r.returncode == 0, (command, r.stdout, r.stderr)
             return r.stdout
@@ -87,6 +152,7 @@ def main():
             assert run("--dump-sir=1", saved) == sir.read_text()
             baseline = run("--tier=vm", "--top=top", sv)
             assert sorted(baseline.splitlines()) == expected(depth, children), (depth, children, baseline)
+            assert run("--tier=vm", "--top=top", sv, plugin=hidden) == baseline
             for tier in ("vm", "native"):
                 assert run("--tier=" + tier, "--top=top", sv) == baseline
                 assert run("--tier=" + tier, saved) == baseline

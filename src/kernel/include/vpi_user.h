@@ -291,47 +291,115 @@ typedef struct t_vpi_vlog_info {
 #define vpiError 3
 #define vpiSystem 4
 #define vpiInternal 5
-vpiHandle vpi_register_systf(const s_vpi_systf_data*);
-void vpi_get_systf_info(vpiHandle, p_vpi_systf_data);
-void* vpi_get_userdata(vpiHandle);
-PLI_INT32 vpi_put_userdata(vpiHandle, void*);
-vpiHandle vpi_register_cb(p_cb_data);
-void vpi_get_cb_info(vpiHandle, p_cb_data);
-PLI_INT32 vpi_remove_cb(vpiHandle);
-vpiHandle vpi_handle(PLI_INT32, vpiHandle);
-vpiHandle vpi_handle_by_name(PLI_BYTE8*, vpiHandle);
-vpiHandle vpi_handle_by_index(vpiHandle, PLI_INT32);
-vpiHandle vpi_handle_by_multi_index(vpiHandle, PLI_INT32, PLI_INT32*);
-vpiHandle vpi_iterate(PLI_INT32, vpiHandle);
-vpiHandle vpi_scan(vpiHandle);
-PLI_INT32 vpi_compare_objects(vpiHandle, vpiHandle);
-PLI_INT32 vpi_release_handle(vpiHandle);
-PLI_INT32 vpi_free_object(vpiHandle);
-PLI_INT32 vpi_get(PLI_INT32, vpiHandle);
-PLI_BYTE8* vpi_get_str(PLI_INT32, vpiHandle);
-void vpi_get_value(vpiHandle, p_vpi_value);
-void vpi_get_value_array(vpiHandle, p_vpi_arrayvalue, PLI_INT32*, PLI_UINT32);
-void vpi_put_value_array(vpiHandle, p_vpi_arrayvalue, PLI_INT32*, PLI_UINT32);
-vpiHandle vpi_put_value(vpiHandle, p_vpi_value, p_vpi_time, PLI_INT32);
-void vpi_get_time(vpiHandle, p_vpi_time);
-void vpi_get_delays(vpiHandle, p_vpi_delay);
-void vpi_put_delays(vpiHandle, p_vpi_delay);
-PLI_INT32 vpi_get_vlog_info(p_vpi_vlog_info);
-PLI_INT32 vpi_chk_error(p_vpi_error_info);
-PLI_UINT32 vpi_mcd_open(PLI_BYTE8*);
-PLI_UINT32 vpi_mcd_close(PLI_UINT32);
-PLI_BYTE8* vpi_mcd_name(PLI_UINT32);
-PLI_INT32 vpi_mcd_printf(PLI_UINT32, PLI_BYTE8*, ...);
-PLI_INT32 vpi_mcd_vprintf(PLI_UINT32, PLI_BYTE8*, va_list);
-#ifdef __cplusplus
-PLI_INT32 vpi_printf(const PLI_BYTE8*, ...);
+
+// K.2. Only the plugin imports the API and supplies the startup array.
+#ifdef KIRIMASIM_VPI_HOST
+#define KIRIMASIM_VPI_IMPORT
+#define KIRIMASIM_VPI_PARAMS(args) args
 #else
-PLI_INT32 vpi_printf(PLI_BYTE8*, ...);
+#ifndef PLI_EXTERN
+#define PLI_EXTERN
 #endif
-PLI_INT32 vpi_vprintf(PLI_BYTE8*, va_list);
-PLI_INT32 vpi_flush(void);
-PLI_INT32 vpi_mcd_flush(PLI_UINT32);
-PLI_INT32 vpi_control(PLI_INT32, ...);
+#ifndef PLI_VEXTERN
+#define PLI_VEXTERN extern
+#endif
+#ifndef PLI_DLLISPEC
+#if defined(_MSC_VER) || defined(__CYGWIN__) || defined(__MINGW32__)
+#define KIRIMASIM_OWNS_VPI_IMPORT
+#define PLI_DLLISPEC __declspec(dllimport)
+#else
+#define PLI_DLLISPEC
+#endif
+#endif
+#ifndef PLI_DLLESPEC
+#if defined(_MSC_VER) || defined(__CYGWIN__) || defined(__MINGW32__)
+#define KIRIMASIM_OWNS_VPI_EXPORT
+#define PLI_DLLESPEC __declspec(dllexport)
+#else
+#define PLI_DLLESPEC
+#endif
+#endif
+#if defined(PLI_PROTOTYPES) && defined(XXTERN)
+#define KIRIMASIM_VPI_IMPORT XXTERN
+#else
+#define KIRIMASIM_VPI_IMPORT PLI_EXTERN PLI_DLLISPEC
+#endif
+#if defined(PLI_PROTOTYPES) && defined(PROTO_PARAMS)
+#define KIRIMASIM_VPI_PARAMS(args) PROTO_PARAMS(args)
+#else
+#define KIRIMASIM_VPI_PARAMS(args) args
+#endif
+#endif
+
+KIRIMASIM_VPI_IMPORT vpiHandle vpi_register_systf KIRIMASIM_VPI_PARAMS((const s_vpi_systf_data*));
+KIRIMASIM_VPI_IMPORT void vpi_get_systf_info KIRIMASIM_VPI_PARAMS((vpiHandle, p_vpi_systf_data));
+KIRIMASIM_VPI_IMPORT void* vpi_get_userdata KIRIMASIM_VPI_PARAMS((vpiHandle));
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_put_userdata KIRIMASIM_VPI_PARAMS((vpiHandle, void*));
+KIRIMASIM_VPI_IMPORT vpiHandle vpi_register_cb KIRIMASIM_VPI_PARAMS((p_cb_data));
+KIRIMASIM_VPI_IMPORT void vpi_get_cb_info KIRIMASIM_VPI_PARAMS((vpiHandle, p_cb_data));
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_remove_cb KIRIMASIM_VPI_PARAMS((vpiHandle));
+KIRIMASIM_VPI_IMPORT vpiHandle vpi_handle KIRIMASIM_VPI_PARAMS((PLI_INT32, vpiHandle));
+KIRIMASIM_VPI_IMPORT vpiHandle vpi_handle_by_name KIRIMASIM_VPI_PARAMS((PLI_BYTE8*, vpiHandle));
+KIRIMASIM_VPI_IMPORT vpiHandle vpi_handle_by_index KIRIMASIM_VPI_PARAMS((vpiHandle, PLI_INT32));
+KIRIMASIM_VPI_IMPORT vpiHandle vpi_handle_by_multi_index KIRIMASIM_VPI_PARAMS((vpiHandle, PLI_INT32,
+                                                                               PLI_INT32*));
+KIRIMASIM_VPI_IMPORT vpiHandle vpi_iterate KIRIMASIM_VPI_PARAMS((PLI_INT32, vpiHandle));
+KIRIMASIM_VPI_IMPORT vpiHandle vpi_scan KIRIMASIM_VPI_PARAMS((vpiHandle));
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_compare_objects KIRIMASIM_VPI_PARAMS((vpiHandle, vpiHandle));
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_release_handle KIRIMASIM_VPI_PARAMS((vpiHandle));
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_free_object KIRIMASIM_VPI_PARAMS((vpiHandle));
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_get KIRIMASIM_VPI_PARAMS((PLI_INT32, vpiHandle));
+KIRIMASIM_VPI_IMPORT PLI_BYTE8* vpi_get_str KIRIMASIM_VPI_PARAMS((PLI_INT32, vpiHandle));
+KIRIMASIM_VPI_IMPORT void vpi_get_value KIRIMASIM_VPI_PARAMS((vpiHandle, p_vpi_value));
+KIRIMASIM_VPI_IMPORT void vpi_get_value_array KIRIMASIM_VPI_PARAMS((vpiHandle, p_vpi_arrayvalue,
+                                                                    PLI_INT32*, PLI_UINT32));
+KIRIMASIM_VPI_IMPORT void vpi_put_value_array KIRIMASIM_VPI_PARAMS((vpiHandle, p_vpi_arrayvalue,
+                                                                    PLI_INT32*, PLI_UINT32));
+KIRIMASIM_VPI_IMPORT vpiHandle vpi_put_value KIRIMASIM_VPI_PARAMS((vpiHandle, p_vpi_value,
+                                                                   p_vpi_time, PLI_INT32));
+KIRIMASIM_VPI_IMPORT void vpi_get_time KIRIMASIM_VPI_PARAMS((vpiHandle, p_vpi_time));
+KIRIMASIM_VPI_IMPORT void vpi_get_delays KIRIMASIM_VPI_PARAMS((vpiHandle, p_vpi_delay));
+KIRIMASIM_VPI_IMPORT void vpi_put_delays KIRIMASIM_VPI_PARAMS((vpiHandle, p_vpi_delay));
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_get_vlog_info KIRIMASIM_VPI_PARAMS((p_vpi_vlog_info));
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_chk_error KIRIMASIM_VPI_PARAMS((p_vpi_error_info));
+KIRIMASIM_VPI_IMPORT PLI_UINT32 vpi_mcd_open KIRIMASIM_VPI_PARAMS((PLI_BYTE8*));
+KIRIMASIM_VPI_IMPORT PLI_UINT32 vpi_mcd_close KIRIMASIM_VPI_PARAMS((PLI_UINT32));
+KIRIMASIM_VPI_IMPORT PLI_BYTE8* vpi_mcd_name KIRIMASIM_VPI_PARAMS((PLI_UINT32));
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_mcd_printf KIRIMASIM_VPI_PARAMS((PLI_UINT32, PLI_BYTE8*, ...));
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_mcd_vprintf KIRIMASIM_VPI_PARAMS((PLI_UINT32, PLI_BYTE8*,
+                                                                     va_list));
+#ifdef __cplusplus
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_printf KIRIMASIM_VPI_PARAMS((const PLI_BYTE8*, ...));
+#else
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_printf KIRIMASIM_VPI_PARAMS((PLI_BYTE8*, ...));
+#endif
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_vprintf KIRIMASIM_VPI_PARAMS((PLI_BYTE8*, va_list));
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_flush KIRIMASIM_VPI_PARAMS((void));
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_mcd_flush KIRIMASIM_VPI_PARAMS((PLI_UINT32));
+KIRIMASIM_VPI_IMPORT PLI_INT32 vpi_control KIRIMASIM_VPI_PARAMS((PLI_INT32, ...));
+#undef KIRIMASIM_VPI_IMPORT
+#undef KIRIMASIM_VPI_PARAMS
+
+#ifndef KIRIMASIM_VPI_HOST
+PLI_VEXTERN PLI_DLLESPEC void (*vlog_startup_routines[])(void);
+#undef PLI_EXTERN
+#undef PLI_VEXTERN
+#ifdef PLI_PROTOTYPES
+#undef PROTO_PARAMS
+#undef XXTERN
+#undef EETERN
+#undef PLI_PROTOTYPES
+#endif
+#ifdef KIRIMASIM_OWNS_VPI_IMPORT
+#undef PLI_DLLISPEC
+#undef KIRIMASIM_OWNS_VPI_IMPORT
+#endif
+#ifdef KIRIMASIM_OWNS_VPI_EXPORT
+#undef PLI_DLLESPEC
+#undef KIRIMASIM_OWNS_VPI_EXPORT
+#endif
+#endif
+
 #ifdef __cplusplus
 }
 #endif

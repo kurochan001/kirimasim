@@ -3,7 +3,7 @@
 #pragma once
 #include "kirimasim/kernel/strength_store.h"
 #include "kirimasim/kernel/vpi.h"
-#include "sv_vpi_user.h"
+#include "kirimasim/kernel/vpi_host.h"
 #include <deque>
 #include <optional>
 #include <string>

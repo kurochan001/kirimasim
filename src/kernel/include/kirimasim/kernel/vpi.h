@@ -3,8 +3,8 @@
 #pragma once
 
 #include "kirimasim/kernel/store.h"
+#include "kirimasim/kernel/vpi_host.h"
 #include "kirimasim/kernel/w4.h"
-#include "vpi_user.h"
 #include <array>
 #include <cstdint>
 #include <memory>

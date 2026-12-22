@@ -67,6 +67,7 @@
 #include "kirimasim/kernel/strength_value.h"
 #include "kirimasim/kernel/udp.h"
 #include "kirimasim/kernel/urandom.h"
+#include "kirimasim/kernel/vpi_host.h"
 #include "kirimasim/kernel/w4ops.h"
 #include "kirimasim/kernel/wide.h"
 #include "kirimasim/sir/classes.h"
@@ -82,7 +83,6 @@
 #include "kirimasim/sir/systasks.h"
 #include "kirimasim/sir/timescale.h"
 #include "kirimasim/sir/types.h"
-#include "sv_vpi_user.h"
 #include <memory_resource>
 
 namespace kirimasim::vm {
