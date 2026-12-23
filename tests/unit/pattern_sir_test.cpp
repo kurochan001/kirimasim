@@ -264,6 +264,30 @@ TEST(PatternSir, AssociativeMatrixColumnsRequireMatchingKeysAndWidths) {
     EXPECT_FALSE(validatePatterns(p.d).errors.empty());
 }
 
+TEST(PatternSir, AssociativeArraysOfSingleValuesNeedTheirKeyLayout) {
+    Program p;
+    TypeEntry map;
+    map.kind = TypeEntryKind::Assoc;
+    map.value = u4(4);
+    map.keyParts = {s2(32)};
+    map.keyLayout = p.leaf(s2(32));
+    p.d.types = {map};
+    PatternLayout container;
+    container.kind = Kind::Container;
+    container.value = assocType(TypeId{0});
+    container.element = p.leaf(u4(4));
+    const auto root = p.layout(container);
+    const auto valid = validatePatterns(p.d);
+    ASSERT_TRUE(valid.errors.empty());
+    EXPECT_TRUE(patternArguments(p.d, root, valid.shapes, {assocType(TypeId{0})}));
+    // The element's layout has the element's type, and the key a layout.
+    p.d.patterns[root.index()].element = p.leaf(u4(5));
+    EXPECT_FALSE(validatePatterns(p.d).errors.empty());
+    p.d.patterns[root.index()].element = container.element;
+    p.d.types[0].keyLayout = kNone;
+    EXPECT_FALSE(validatePatterns(p.d).errors.empty());
+}
+
 TEST(PatternSir, RecordColumnsCheckRowShapeAndKeepOneOperandPerMember) {
     Program p;
     const auto part = p.leaf(s4(4));

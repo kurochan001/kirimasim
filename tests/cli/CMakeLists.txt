@@ -828,6 +828,11 @@ add_test(NAME cli/struct_container_pattern
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/struct_container_pattern PROPERTIES LABELS Cli)
 
+add_test(NAME cli/associative_pattern
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_struct_container_pattern_tests.py
+        $<TARGET_FILE:kirimasim> associative_pattern)
+set_tests_properties(cli/associative_pattern PROPERTIES LABELS Cli)
+
 add_test(NAME cli/concurrent_properties
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_concurrent_properties.py
         $<TARGET_FILE:kirimasim>)

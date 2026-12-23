@@ -11723,11 +11723,13 @@ private:
                         kernel::wide::to2(child.raw.data(), child.raw.data(), type.width);
                 } else if (layout.kind == Kind::Container) {
                     const auto type = d_.patterns[childLayout.index()].value;
-                    child.raw.resize(chunksOf(type));
+                    child.raw.resize(at.keyWords + chunksOf(type));
                     if (!heapStatus(f, in,
                                     heap_.read(at.heapType, at.token,
                                                static_cast<std::int64_t>(index), child.raw)))
                         return false;
+                    child.raw.erase(child.raw.begin(),
+                                    child.raw.begin() + static_cast<std::ptrdiff_t>(at.keyWords));
                     // A handle element is read in the heap's form.
                     if (!objectWords(f, in, type, child.raw, false)) return false;
                 }

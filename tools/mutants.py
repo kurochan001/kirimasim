@@ -4879,6 +4879,15 @@ MUTANTS = [
      "src/front/lower_container.cpp",
      "    if (left.type.kind == sir::TypeKind::Assoc) {\n        // Entries have keys",
      "    if (false) {\n        // Entries have keys"),
+    # %p of associative arrays (tools/gen_associative_pattern_matrix.py).
+    ("vm: %p of an associative array prints the words of the key as the value",
+     "src/vm/vm.cpp",
+     "child.raw.begin() + static_cast<std::ptrdiff_t>(at.keyWords));",
+     "child.raw.begin() + static_cast<std::ptrdiff_t>(at.keyWords) * 0);"),
+    ("sir: an associative array is printed without a layout of its keys",
+     "src/sir/pattern.cpp",
+     "if (assoc && t.keyLayout.index() >= d.patterns.size())",
+     "if (false && t.keyLayout.index() >= d.patterns.size())"),
     # The random state of objects (tools/gen_object_randstate_matrix.py).
     ("vm: set_randstate of an object sets a zero state",
      "src/vm/vm.cpp",

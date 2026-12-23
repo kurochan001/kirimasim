@@ -82,6 +82,12 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
         row.kind = Kind::Container;
         row.value = wrapLevels(levels, leaves.front(), sl);
         row.element = patternLayout(*record, sl);
+    } else if (t.isAssociativeArray() && t.getAssociativeIndexType() != nullptr &&
+               !t.getAssociativeIndexType()->isClass()) {
+        // '{key:value, ...} in the order of the keys (SYSTEM_TASKS.md 3.9).
+        row.kind = Kind::Container;
+        row.value = typeOf(t, sl);
+        row.element = patternLayout(*t.getArrayElementType(), sl);
     } else if (isDynamicContainer(t)) {
         row.kind = Kind::Container;
         row.value = withoutRows(typeOf(t, sl), sl);

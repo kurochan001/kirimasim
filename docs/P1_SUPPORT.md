@@ -551,8 +551,9 @@ errors. Existing source bodies and expectations are unchanged.
   gives the element type's default. In queues and dynamic arrays, `%p` and
   `%0p` print the member elements in declaration order (21.2.1.6). The
   [format tests](../tests/cli/run_record_pattern_tests.py) cover 96 shapes,
-  argument snapshots, `$monitor` and `$strobe`. Printing an associative
-  array as a whole remains unsupported.
+  argument snapshots, `$monitor` and `$strobe`. Associative arrays print as
+  `'{key:value, ...}`; the [matrix](../tools/gen_associative_pattern_matrix.py)
+  covers the key and element types. Those with class keys remain unsupported.
 - An element of a fixed-size row can be a `ref` or `const ref` argument.
   A waiting task keeps its reference even when the caller removes the
   element or resizes the array (7.10.3, 13.5.2).

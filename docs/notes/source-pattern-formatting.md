@@ -11,8 +11,9 @@ mode, instruction opcode or C ABI version.
 
 The source bridge covers integral, real/shortreal and string values, enums,
 packed records and first-member packed unions, supported fixed unpacked
-arrays/records, and typed dynamic arrays/queues, including supported nested
-combinations. Declaration order, packed member offsets, signs, state and enum
+arrays/records, typed dynamic arrays/queues, and associative arrays with
+integral, string and structure keys (`'{key:value, ...}` in the order of the keys),
+including supported nested combinations. Declaration order, packed member offsets, signs, state and enum
 names come from slang's elaborated types. `%0p` removes record names recursively.
 The existing kernel defines quoting, escapes, decimal values and X/Z spelling;
 no independent formatter is added in front or VM. Output has no 1,024-character

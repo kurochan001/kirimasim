@@ -163,10 +163,8 @@ PatternValidation validatePatterns(const Design& d) {
                 const auto want = assoc                             ? TypeEntryKind::Assoc
                                   : p.value.kind == TypeKind::Queue ? TypeEntryKind::Queue
                                                                     : TypeEntryKind::DynArray;
-                if (assoc && (t.keyLayout.index() >= d.patterns.size() ||
-                              p.element.index() >= d.patterns.size() ||
-                              d.patterns[p.element.index()].kind != Kind::Record))
-                    bad(i, "associative records need a key layout");
+                if (assoc && t.keyLayout.index() >= d.patterns.size())
+                    bad(i, "associative arrays need a key layout");
                 if (t.kind != want) bad(i, "container descriptor kind differs");
                 if (p.element.index() < d.patterns.size() &&
                     d.patterns[p.element.index()].kind == Kind::Record) {
