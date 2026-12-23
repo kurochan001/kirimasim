@@ -108,3 +108,19 @@ Four functions of `tests/cli/run_static_islands_tests.py` fix today's behaviour.
 2. **`--state=2`.** *Recommended:* run once at time 0, inside and outside islands. The other choice is to keep `always @*` outside islands with `--state=2`. Nothing changes there then, and the 18.0% is not gained.
 3. **Processes with hidden reads.** *Recommended:* keep them outside.
 4. **The four changed expectations** in a separate commit. *Recommended:* yes.
+
+## Result (2026-12-23)
+
+Steps 1 and 2 are done. Host instructions per cycle of the final code, native, against `cc321c7e0`:
+
+| Design | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Ibex CoreMark to its end, `--state=4` | 492,412 | 402,609 | −18.2% |
+| Ibex CoreMark to its end, `--state=2` | 485,517 | 398,078 | −18.0% |
+| CVA6, cycles 1,000 to 3,000, `--state=2` | 3,766,627 | 3,768,235 | none |
+
+- The output is the same in each row. All 77 `always @*` of Ibex are in islands: 910 members in 36 islands, instead of 833 in 242.
+- CVA6 has no candidate `always @*`, so its islands are the same as before.
+- One more test held the earlier rule: the ordinary bodies of `tests/context/run_emitted_island.py`. Its design got one line and its expected values stay. The maintainer approved that change separately.
+- With `--state=2`, a body that accumulates, such as `always @* sum = sum + a`, also runs once more at time 0.
+- Not done: times. The host was busy, so only instruction counts are given. The daily circuits have no `always @*`.
