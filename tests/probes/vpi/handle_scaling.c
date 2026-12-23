@@ -7,16 +7,26 @@
    each registering the next and releasing its handle. +MODE=<m> adds the
    routines of one row of the matrix to every step; with +MODE=9 the design
    calls $scaling_argument every tick. The steps run in 16
-   batches; the plug-in prints the median time per step of batches 1 to 3
-   and of batches 13 to 15, in nanoseconds:
+   batches; the plug-in prints the median cost per step of batches 1 to 3
+   and of batches 13 to 15:
 
-     SCALING <mode> <early> <late>
+     SCALING <mode> <early> <late> <unit>
+
+   The cost is the instructions that the process has run where the system
+   counts them for any process (macOS), as other programs do not change it,
+   and elsewhere the time.
 */
+#ifndef __APPLE__
 #define _POSIX_C_SOURCE 200809L
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#ifdef __APPLE__
+#include <libproc.h>
+#include <unistd.h>
+#endif
 #include "vpi_user.h"
 
 #define BATCHES 16
@@ -24,11 +34,21 @@ static long steps = 16000, count, mode;
 static vpiHandle real_var, vector_var, memory;
 static uint64_t marks[BATCHES + 1];
 
+#ifdef __APPLE__
+static const char unit[] = "instructions";
+static uint64_t now(void) {
+    struct rusage_info_v4 usage = {0};
+    if (proc_pid_rusage(getpid(), RUSAGE_INFO_V4, (rusage_info_t*)&usage) != 0) return 0;
+    return usage.ri_instructions;
+}
+#else
+static const char unit[] = "ns";
 static uint64_t now(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
 }
+#endif
 
 static PLI_INT32 nothing(p_cb_data data) { (void)data; return 0; }
 
@@ -130,8 +150,8 @@ static PLI_INT32 tick(p_cb_data data) {
     (void)data;
     if (count % (steps / BATCHES) == 0) marks[count / (steps / BATCHES)] = now();
     if (count == steps) {
-        vpi_printf("SCALING %ld %llu %llu\n", mode, (unsigned long long)median(1),
-                   (unsigned long long)median(BATCHES - 3));
+        vpi_printf("SCALING %ld %llu %llu %s\n", mode, (unsigned long long)median(1),
+                   (unsigned long long)median(BATCHES - 3), unit);
         vpi_control(vpiFinish, 0);
         return 0;
     }

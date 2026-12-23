@@ -8,10 +8,14 @@ routine whose cost grows with the handles made before it makes a run's time
 grow with the square of its callbacks (#198). The plug-in
 tests/probes/vpi/handle_scaling.c runs a chain of cbAfterDelay callbacks, a
 step a tick, and adds to every step the routines of one row below. It
-prints the median time of a step early in the run and late in it; the late
-one may be at most LIMIT times the early one. Timing is noisy, so a row
-gets up to three runs, and passes when one of them does; a cost that grows
-fails them all, and a run more than twice over the limit is not repeated.
+prints the median cost of a step early in the run and late in it; the late
+one may be at most LIMITS times the early one. On macOS the cost is the
+instructions of the process, which other programs do not change: beside a
+load of 100 and more, the time of a late step of row 8 went from 3 to 32
+microseconds with the same instructions (2026-12-24). Elsewhere it is the
+time. Timing is noisy, so a row gets up to three runs, and passes when one
+of them does; a cost that grows fails them all, and a run more than twice
+over the limit is not repeated.
 """
 import argparse
 from pathlib import Path
@@ -48,10 +52,11 @@ ROWS = {
 STEPS = 48000
 # How much slower a late step may be than an early one. With a cost that
 # grows with the handles made before, the code before #198 gave 4.5 to 11
-# at 48000 steps; a constant cost gives about 1.
-LIMIT = 3.0
-# A median below this many nanoseconds a step counts as this much, as
-# shorter times are too noisy to compare.
+# at 48000 steps; a constant cost gives about 1. Instructions repeat within
+# 5%, so they get a lower limit than the time.
+LIMITS = {'ns': 3.0, 'instructions': 1.5}
+# A median below this many nanoseconds or instructions a step counts as this
+# much, as shorter times are too noisy to compare.
 FLOOR = 2000
 
 
@@ -78,13 +83,14 @@ def main():
                 if ran.returncode != 0 or len(lines) != 1 or diagnostics:
                     tries.append(f'exit {ran.returncode}, {ran.stdout!r}, {diagnostics!r}')
                     break
-                early, late = (int(n) for n in lines[0].split()[2:])
-                tries.append(f'{early} then {late} ns a step')
+                early, late, unit = lines[0].split()[2:]
+                early, late = int(early), int(late)
+                tries.append(f'{early} then {late} {unit} a step')
                 ratio = late / max(early, FLOOR)
-                if ratio <= LIMIT:
+                if ratio <= LIMITS[unit]:
                     passed = True
                     break
-                if ratio > 2 * LIMIT:
+                if ratio > 2 * LIMITS[unit]:
                     break  # far beyond noise: no need to try again
             if not passed:
                 failed.append(mode)
