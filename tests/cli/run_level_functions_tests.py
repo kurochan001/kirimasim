@@ -247,6 +247,16 @@ endmodule
         output, rows = tiers(exe, work, source.name, state)
         assert len(output) > 15 and output[-1].startswith("end"), output
         assert fused(rows) >= {"top.assign0", "top.always_comb0", "top.always_comb1", "top.assign1"}, rows
+        assert all(rows[name]["native_calls"] <= 2 for name in ("top.always_comb1", "top.assign1")), rows
+    # Without the crowd, only d and e are ready while a process waits: too few
+    # for the functions, which changes nothing else.
+    few, count = re.subn(r"  // These wake with d.*?\n  end\n", "", source.read_text(), flags=re.S)
+    assert count == 1
+    (work / "few.sv").write_text(few)
+    for state in (2, 4):
+        _, rows = tiers(exe, work, "few.sv", state)
+        assert fused(rows) >= {"top.assign0", "top.always_comb0"}, rows
+        assert all(rows[name]["native_calls"] >= 4 for name in ("top.always_comb1", "top.assign1")), rows
 
 
 def sizes(exe, work):

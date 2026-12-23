@@ -24,6 +24,12 @@ public:
     Levels(const Levels&) = delete;
     Levels& operator=(const Levels&) = delete;
 
+    /// While other Active work waits, a store cannot mark the members it wakes,
+    /// and each level comes back as a batch of its own. A function then saves
+    /// less than it costs, unless it evaluates several members at once.
+    [[nodiscard]] bool worthwhile(const IslandBatch& batch) const {
+        return activeEmpty() || batch.dirty.size() - batch.first >= 4;
+    }
     /// Takes the members of level functions out of a batch that starts. False
     /// leaves the whole batch on the ordinary path.
     bool enter(std::uint32_t batch);
@@ -37,9 +43,9 @@ public:
         if (!alone && pending.dirty[pending.first].level < functions_[at_].level) return false;
         return run(alone ? nullptr : &pending.dirty[pending.first]);
     }
-    /// Whether a wake-up of p in the running batch is only a bit.
+    /// Whether a wake-up of p in the batch that runs here is only a bit.
     bool wake(ProcessId p) {
-        if (!running_ || p.index() >= rank_.size()) return false;
+        if (p.index() >= rank_.size()) return false;
         const auto rank = rank_[p.index()];
         const auto f = rank / 64;
         if (rank == kNone32 || f < first_ || f >= end_) return false;
@@ -114,7 +120,6 @@ private:
     std::vector<std::uint32_t> direct_;  ///< By slot (kirima_level_batch_v1).
 
     kirima_level_batch_v1 view_{};
-    bool running_ = false;
     std::uint32_t island_ = 0, at_ = 0, first_ = 0, end_ = 0;
 };
 

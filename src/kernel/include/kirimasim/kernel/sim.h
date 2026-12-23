@@ -2283,6 +2283,7 @@ private:
     std::unique_ptr<IslandPool> parallel_;
     class Levels;
     std::unique_ptr<Levels> levels_;
+    Levels* batchLevels_ = nullptr;          ///< levels_ while a batch runs level functions.
     bool runLevels_ = false;                 ///< Not in --tier-check, which only compares them.
     std::vector<std::uint64_t> fusedEvals_;  ///< By process; empty when not counted.
     /// Every structural change of the observers of a slot comes here.

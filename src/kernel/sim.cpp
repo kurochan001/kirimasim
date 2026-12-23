@@ -866,7 +866,7 @@ void Scheduler::freeMonitor(ProcessId p) {
 }
 
 void Scheduler::wake(ProcessId p, bool flushPoint) {
-    if (levels_ && levels_->wake(p)) return;
+    if (batchLevels_ && batchLevels_->wake(p)) return;
     if (processes_[p.index()].hasWaitResources()) freeMonitor(p);
     Process& proc = processes_[p.index()];
     if (tracingRace()) proc.awaitingRaceWake = flushPoint;
@@ -1472,8 +1472,10 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
         parallel_ && !clock && !fusionCheck_.active && parallel_->beginBatch(initial.island)
             ? parallel_.get()
             : nullptr;
-    auto* levels =
-        runLevels_ && !(region && region->mask) && levels_->enter(batch) ? levels_.get() : nullptr;
+    auto* levels = runLevels_ && !(region && region->mask) && levels_->worthwhile(initial) &&
+                           levels_->enter(batch)
+                       ? levels_.get()
+                       : nullptr;
     while (!ending_) {
         if (levels && levels->step(islandBatches_[batch])) {
             if (takeInterrupt()) break;

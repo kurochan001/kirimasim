@@ -320,7 +320,7 @@ bool Scheduler::Levels::enter(std::uint32_t batch) {
         pending.ordered = false;
         std::make_heap(dirty.begin(), dirty.end());
     }
-    running_ = true;
+    s.batchLevels_ = this;
     island_ = pending.island;
     at_ = first_ = first;
     end_ = end;
@@ -401,7 +401,7 @@ void Scheduler::Levels::finish() {
     s.counters_.increment(s.cWrites_, view_.writes);
     s.counters_.increment(s.cChanges_, view_.changes);
     std::fill(ready_.begin() + first_, ready_.begin() + end_, 0);
-    running_ = false;
+    s.batchLevels_ = nullptr;
 }
 
 }  // namespace kirimasim::kernel
