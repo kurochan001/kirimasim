@@ -10,6 +10,17 @@ For 0.7.1, see [installation](USER_MANUAL.md#build-and-version), [design inspect
 
 For the fixed 188 probes, the November 19 slang update brought the dense UDP case into the evaluated set. The dev run evaluated 187 probes with zero required gaps. Only `real_net` was excluded. [Probe comparison](measurements/2026-11-19/slang-e81bcd25-probes.json)
 
+New in 0.7.2:
+
+| Change | Where to read |
+| --- | --- |
+| Native combinational logic takes 35% fewer host instructions on Ibex | [How a static island runs](ARCHITECTURE.md#static-islands), [measurements](BENCHMARKS.md#ibex-2026-12-23) |
+| `fused_evals` in `--report-tier` | [Read the tier report](USER_MANUAL.md#read-the-tier-report) |
+| `always @*` runs in dependency order | [If a result changed](USER_MANUAL.md#always-star-order) |
+| Array access from VPI | [Plugin example](USER_MANUAL.md#read-an-array-from-a-vpi-plugin) |
+| `--logfile` | [Collect output](USER_MANUAL.md#collect-output-and-statistics) |
+| Everything else | [Changelog](../CHANGELOG.md) |
+
 Choose a document by the task you want to complete. A planned interface is not
 necessarily implemented. Save the executable's `--version` output when reproducing
 results. Start with the [FAQ](FAQ.md) or [Glossary](GLOSSARY.md), then use

@@ -9,6 +9,17 @@ P1は11月15日に `241e6aaf` で完了と判定しました。0.7.1 は通常�
 
 固定188プローブでは11月19日のslang更新で密なUDPの例が通り、devビルドで187件を評価しました。必須範囲の不足は0件、対象外は `real_net` のみです。[プローブの比較](measurements/2026-11-19/slang-e81bcd25-probes.json)
 
+0.7.2 の新しい点：
+
+| 変更 | 読むところ |
+| --- | --- |
+| Ibex の組み合わせ回路のネイティブ実行で、ホストの命令数が 35% 減少 | [静的アイランドの動き](ARCHITECTURE.ja.md#static-islands)、[測定結果](BENCHMARKS.ja.md#ibex-2026-12-23) |
+| `--report-tier` の `fused_evals` | [ティアのレポートを読む](USER_MANUAL.ja.md#read-the-tier-report) |
+| `always @*` を依存の順に実行 | [結果が変わったとき](USER_MANUAL.ja.md#always-star-order) |
+| VPI からの配列の読み書き | [プラグインの例](USER_MANUAL.ja.md#vpi-プラグインから配列を読む) |
+| `--logfile` | [出力の取得](USER_MANUAL.ja.md#出力と統計の取得) |
+| そのほか | [変更履歴](../CHANGELOG.ja.md) |
+
 目的に合わせて読む資料を選んでください。計画に載るインターフェースが実装済みとは限りません。
 再現するときは実行ファイルの`--version`を保存します。[FAQ](FAQ.ja.md)・[用語集](GLOSSARY.ja.md)から調べ、
 [機能例](P1_FEATURES.ja.md)で実行できます。

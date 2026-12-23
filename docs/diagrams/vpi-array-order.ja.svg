@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 420" role="img" aria-labelledby="title description" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">VPI が配列を読む順序</title>
+  <desc id="description">int bank [2:1][0:2] を、要素 2, 1 から 4 個読むと、bank[2][1]、bank[2][2]、bank[1][0]、bank[1][1] の順に返ります。値は 21、22、10、11 です。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-size: 17px; fill: #152a37; }
+    .title { font-size: 26px; font-weight: 700; }
+    .label { font-size: 18px; font-weight: 650; text-anchor: middle; }
+    .code { font-family: ui-monospace, Menlo, Consolas, 'Hiragino Sans', monospace; font-size: 16px; text-anchor: middle; }
+    .note { font-size: 16px; fill: #3d5361; }
+    .mid { text-anchor: middle; }
+    .band { fill: #f1f5f7; }
+    .member { fill: #fff; stroke: #7f95a3; stroke-width: 1.5; }
+    .queue { fill: #fff3de; stroke: #c49343; stroke-width: 1.5; }
+    .fn { fill: #e4f5f3; stroke: #68a7a0; stroke-width: 1.5; }
+    .link { stroke: #476274; fill: none; stroke-width: 2.2; marker-end: url(#arrow); }
+    .read { fill: #e4f5f3; stroke: #68a7a0; stroke-width: 1.5; }
+    .order { font-size: 14px; font-weight: 700; fill: #1d665f; }
+  </style>
+  <rect x="1" y="1" width="818" height="418" rx="16" fill="#fff" stroke="#d8e3e8"/>
+
+  <text x="32" y="46" class="title">VPI が配列を読む順序</text>
+  <text x="32" y="78" class="code" style="text-anchor: start">int bank [2:1][0:2]   start = {2, 1}, count = 4</text>
+  <text x="425" y="112" class="note mid">右端の添字</text>
+  <text x="32" y="195" class="note">左の添字</text>
+  <text x="265" y="138" class="code">0</text>
+  <text x="425" y="138" class="code">1</text>
+  <text x="585" y="138" class="code">2</text>
+  <text x="162" y="187" class="code">2</text>
+  <rect x="190" y="150" width="150" height="60" rx="8" class="member"/>
+  <text x="265" y="187" class="code">20</text>
+  <rect x="350" y="150" width="150" height="60" rx="8" class="read"/>
+  <text x="425" y="187" class="code">21</text>
+  <text x="362" y="170" class="order">1</text>
+  <rect x="510" y="150" width="150" height="60" rx="8" class="read"/>
+  <text x="585" y="187" class="code">22</text>
+  <text x="522" y="170" class="order">2</text>
+  <text x="162" y="259" class="code">1</text>
+  <rect x="190" y="222" width="150" height="60" rx="8" class="read"/>
+  <text x="265" y="259" class="code">10</text>
+  <text x="202" y="242" class="order">3</text>
+  <rect x="350" y="222" width="150" height="60" rx="8" class="read"/>
+  <text x="425" y="259" class="code">11</text>
+  <text x="362" y="242" class="order">4</text>
+  <rect x="510" y="222" width="150" height="60" rx="8" class="member"/>
+  <text x="585" y="259" class="code">12</text>
+  <text x="32" y="334" class="code" style="text-anchor: start">values.value.integers</text>
+  <rect x="270" y="306" width="112" height="46" rx="8" class="read"/>
+  <text x="326" y="335" class="code">21</text>
+  <text x="280" y="323" class="order">1</text>
+  <rect x="390" y="306" width="112" height="46" rx="8" class="read"/>
+  <text x="446" y="335" class="code">22</text>
+  <text x="400" y="323" class="order">2</text>
+  <rect x="510" y="306" width="112" height="46" rx="8" class="read"/>
+  <text x="566" y="335" class="code">10</text>
+  <text x="520" y="323" class="order">3</text>
+  <rect x="630" y="306" width="112" height="46" rx="8" class="read"/>
+  <text x="686" y="335" class="code">11</text>
+  <text x="640" y="323" class="order">4</text>
+  <text x="32" y="390" class="note">右端の添字から先に進みます。左の添字は宣言の順に進み、この例では 2 から 1 へ動きます。</text>
+</svg>

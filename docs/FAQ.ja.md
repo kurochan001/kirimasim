@@ -19,7 +19,7 @@
 
 ### 今すぐ自分の設計で使えますか？
 
-0.7.1 では対応範囲の RTL と UVM を含むテストベンチを共通カーネルで実行できます。まず既定の 4 値 VM で試し、対応する RTL では `--tier=native` も試してください。[ユーザーマニュアル](USER_MANUAL.ja.md)、[言語機能の制限](P1_SUPPORT.ja.md)、[UVM の検証記録](notes/p5-uvm-bringup.ja.md)で設計に必要な機能を確認できます。
+0.7.2 では対応範囲の RTL と UVM を含むテストベンチを共通カーネルで実行できます。まず既定の 4 値 VM で試し、対応する RTL では `--tier=native` も試してください。[ユーザーマニュアル](USER_MANUAL.ja.md)、[言語機能の制限](P1_SUPPORT.ja.md)、[UVM の検証記録](notes/p5-uvm-bringup.ja.md)で設計に必要な機能を確認できます。
 
 <a id="what-should-i-record-when-a-result-needs-reproducing"></a>
 
@@ -296,7 +296,7 @@ IEEE 1800-2023を目標とし、slangを`--std=1800-2023`で動かします。�
 
 ### 速くするために 2 値モードにできますか？
 
-0.7.1 では、どちらの実行層でも `--state=2` で 2 状態近似を選べます。X/Z はリセットやエッジの動作に影響します。4 状態の結果を確かめるときは既定の `--state=4` を使ってください。
+0.7.2 では、どちらの実行層でも `--state=2` で 2 状態近似を選べます。X/Z はリセットやエッジの動作に影響します。4 状態の結果を確かめるときは既定の `--state=4` を使ってください。
 [値の型](spec/VALUE_SEMANTICS.ja.md#12-4-値の型と-2-値の型)を参照してください。
 
 <a id="can-i-replace-unknown-initial-values-without-changing-explicit-initializers"></a>
@@ -443,7 +443,7 @@ stderrも残してください。[終了の規則](REFERENCE_MANUAL.ja.md#終了
 
 短い確認は VM から始め、実行が長い場合や同じ設計で試験を繰り返す場合は
 `--tier=native` を試してください。初回とキャッシュ再利用時を計測し、生成 C++ を
-実行したプロセスを `--report-tier` で確認できます。[native の使い方](USER_MANUAL.ja.md#native-workflow)
+実行したプロセスを `--report-tier` で確認できます。[native の使い方](USER_MANUAL.ja.md#native-workflow)・[レポートの読み方](USER_MANUAL.ja.md#read-the-tier-report)
 
 <a id="does-it-use-more-than-one-thread"></a>
 

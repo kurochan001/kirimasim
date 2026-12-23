@@ -198,7 +198,7 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 | `--disable-pass=islands`・`--enable-pass=islands` | アイランド実行を無効化・有効化します。複数回指定すると最後の指定が有効です。 |
 | `--sim-threads=<n>` | シミュレーションを進めるスレッド自身を含む実行スレッド数の上限です。既定は 1、範囲は 1〜4294967295 です。native のアイランド内で独立性を確認できた処理を並列実行できます。VM と層間照合は逐次実行です。ソースか保存 SIR の実行時に 1 回指定します。[スレッドの規則](spec/CLI.ja.md) |
 | `--report-islands=<file>`・`--report-state-opt` | 前者は各プロセスの所属・除外理由をファイルに、後者は記憶域の判定と島の評価回数を標準エラーに出します。 |
-| `--report-tier=<file>` | シミュレーション終了後、各 SIR プロセスの生成 C++ 呼び出し回数、VM への進入回数と実行命令数、生成できなかった理由を JSON Lines に出力します。通常実行での生成呼び出しは `native_calls`、`--tier-check` 中の生成呼び出しは `check_native_calls` です。 |
+| `--report-tier=<file>` | シミュレーション終了後、各 SIR プロセスの生成 C++ 呼び出し回数、VM への進入回数と実行命令数、生成できなかった理由を JSON Lines に出力します。通常実行での生成呼び出しは `native_calls`、`--tier-check` 中の生成呼び出しは `check_native_calls` です。レベル関数や融合した領域の中での評価は `native_calls` に含めず、`fused_evals` に数えます。[レポートの読み方](USER_MANUAL.ja.md#read-the-tier-report) |
 | `--report-fusion=<file>` | 1 回の実行後に、融合領域の実行と通常経路への切り替えを版付きの JSON に記録します。構文解析、SIR の出力、競合探索とは併用できません。 |
 | `--cxx=<実行ファイル>`・`--cache-dir=<ディレクトリ>` | ネイティブコンパイラと生成モジュールのキャッシュを選びます。 |
 | `--public=<パターン>`・`--preserve=none`・`ports`・`all` | 一致する名前を公開するか、保持する信号を選びます。`--preserve=ports` はソースのコンパイル時に指定し、保存済み SIR にその印を残します。 |
@@ -324,6 +324,8 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 2 個のハンドルが現在同じオブジェクトを指すかどうかは `vpi_compare_objects(a, b)` で調べます。たとえば、走査で得たビットと添字で得たビットを比較できます。値が等しいだけでは一致しません。範囲外の要素を指す引数は自身とも一致しません。
 
 `logic [15:0] bank [3:1][-2:2]` の場合、添字の配列 `{2, -1, 9}` を `vpi_handle_by_multi_index(bank_handle, 3, indices)` に渡すと `bank[2][-1]` のビット 9 が得られます。要素全体を得るには個数を 2 にします。`vpi_handle(vpiModule, bit_handle)` で、そのビットを含むモジュールを取得できます。
+
+複数の要素をまとめて読み書きするには、`vpi_get_value_array` と `vpi_put_value_array` を使います。右端の添字から先に進みます。[例と順序](USER_MANUAL.ja.md#vpi-プラグインから配列を読む)
 
 <a id="dpi-scalar-imports"></a>
 

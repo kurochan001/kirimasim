@@ -15,7 +15,7 @@ The [support inventory](P1_SUPPORT.md) lists the tested language forms and their
 
 ### Can I use kirimasim on my project now?
 
-Version 0.7.1 runs supported RTL and testbenches, including UVM, on a shared kernel. Start with the four-state VM. For eligible RTL, try `--tier=native`. Check the [user manual](USER_MANUAL.md), [language limits](P1_SUPPORT.md) and [UVM checks](notes/p5-uvm-bringup.md) against the features your design uses.
+Version 0.7.2 runs supported RTL and testbenches, including UVM, on a shared kernel. Start with the four-state VM. For eligible RTL, try `--tier=native`. Check the [user manual](USER_MANUAL.md), [language limits](P1_SUPPORT.md) and [UVM checks](notes/p5-uvm-bringup.md) against the features your design uses.
 
 ### What should I record when a result needs reproducing?
 
@@ -289,7 +289,7 @@ This is the target contract, not a claim that every standard feature is implemen
 
 ### Is there a two-state mode for speed?
 
-Version 0.7.1 accepts `--state=2` for two-state approximation in either tier. X and Z can affect real designs, including reset and edge behavior. Use the default `--state=4` when checking four-state results. See [value types](spec/VALUE_SEMANTICS.md#12-4-state-and-2-state-types).
+Version 0.7.2 accepts `--state=2` for two-state approximation in either tier. X and Z can affect real designs, including reset and edge behavior. Use the default `--state=4` when checking four-state results. See [value types](spec/VALUE_SEMANTICS.md#12-4-state-and-2-state-types).
 
 ### Can I replace unknown initial values without changing explicit initializers?
 
@@ -429,7 +429,7 @@ See the [SPI UVM timings](BENCHMARKS.md#p7-g6), the [Ibex and CVA6 comparison](B
 Start with the VM for short feedback loops. Try `--tier=native` when long runs
 or repeated tests can reuse a compiled design. Measure the first run and a
 warm-cache run, and inspect `--report-tier` to see which processes ran generated
-C++. [Native workflow](USER_MANUAL.md#native-workflow)
+C++. [Native workflow](USER_MANUAL.md#native-workflow) · [Read the tier report](USER_MANUAL.md#read-the-tier-report)
 
 ### Does it use more than one thread?
 

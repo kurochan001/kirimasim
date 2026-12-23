@@ -213,7 +213,7 @@ The default is the four-state VM with static islands enabled. Source input and a
 | `--disable-pass=islands`, `--enable-pass=islands` | Disable or enable island scheduling. The last explicit setting wins. |
 | `--sim-threads=<n>` | Limit execution threads per simulation, including the simulation thread. Default 1, range 1–4294967295. Eligible independent work in native islands can run in parallel. VM execution and tier checking stay serial. Specify once on a source or saved-SIR run. [Thread rules](spec/CLI.md#211-simulation-threads-p7-parallel-execution-m1) |
 | `--report-islands=<file>`, `--report-state-opt` | Write island membership and exclusion reasons to a file, or report storage decisions and island evaluation counts on stderr. |
-| `--report-tier=<file>` | After simulation, write per-process generated C++ calls, VM entries, VM instructions and code generation fallback reasons to JSON Lines. `native_calls` counts actual generated calls. `check_native_calls` counts generated calls during `--tier-check`. |
+| `--report-tier=<file>` | After simulation, write per-process generated C++ calls, VM entries, VM instructions and code generation fallback reasons to JSON Lines. `native_calls` counts actual generated calls. `fused_evals` counts evaluations inside a level function or a fused region, which `native_calls` leaves out. `check_native_calls` counts generated calls during `--tier-check`. [Reading the report](USER_MANUAL.md#read-the-tier-report) |
 | `--report-fusion=<file>` | Write a versioned JSON report of fused regions and fallback after one simulation. Incompatible with parsing, SIR dumps and race exploration. |
 | `--cxx=<executable>`, `--cache-dir=<directory>` | Select the native compiler and the generated-module cache. |
 | `--public=<pattern>`, `--preserve=none`, `ports` or `all` | Mark matching names or select signals to retain. Apply `--preserve=ports` at source compilation so the saved SIR retains the marks. |
@@ -345,6 +345,8 @@ A plugin loaded with `--vpi=<file>` can include `<sv_vpi_user.h>`. Use `vpi_iter
 Use `vpi_compare_objects(a, b)` to ask whether two handles currently refer to the same object. For instance, a bit returned by iteration can match one found by indexing. Equal values alone do not give a match. An out-of-bounds argument does not match even itself.
 
 For `logic [15:0] bank [3:1][-2:2]`, pass `{2, -1, 9}` as the index list to `vpi_handle_by_multi_index(bank_handle, 3, indices)` to obtain bit 9 of `bank[2][-1]`. Use a count of 2 for the whole element. `vpi_handle(vpiModule, bit_handle)` finds its enclosing module.
+
+To transfer several elements at once, use `vpi_get_value_array` and `vpi_put_value_array`. The rightmost index moves first. [Example and order](USER_MANUAL.md#read-an-array-from-a-vpi-plugin)
 
 <a id="dpi-scalar-imports"></a>
 

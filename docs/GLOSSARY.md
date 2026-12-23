@@ -29,6 +29,7 @@ A definition does not enable an unimplemented interface.
 | <a id="context"></a>Context | The object that owns one simulation's run-time state; independent Contexts can run concurrently |
 | `analysis` | Analyses for tier 2 and tier 1's island execution (P3): X-reachability (where x can never arrive, so values can stay two-state), static islands, levelization (ordering combinational logic by dependence) and observability (what VPI or force can see, which must not be folded away) |
 | static island | A group of eligible RTL processes scheduled together by the kernel and evaluated in dependency order. The VM can execute it directly or tier 2 can generate C++ for it. |
+| <a id="level-function"></a>level function | Generated C++ that evaluates up to 64 processes of one dependency level of a static island in one call. `--report-tier` counts these evaluations in `fused_evals`. [How it runs](ARCHITECTURE.md#static-islands) |
 | slot | A place in the kernel's store for a static variable, a net or an array of them |
 | frame / frame variable | The storage of a process's or a subroutine call's automatic variables |
 | W4 | The kernel's four-state 64-bit word: two planes a and b; 0 is a=0 b=0, 1 is a=1 b=0, z is a=0 b=1, x is a=1 b=1 |
@@ -37,7 +38,7 @@ A definition does not enable an unimplemented interface.
 | <a id="ast"></a>AST | A structured representation of source syntax. Front uses slang’s syntax/semantic objects rather than rewriting source strings. |
 | <a id="sir-verifier"></a>SIR verifier | Checks typed operands, ownership, control flow and restrictions before execution; successful parsing alone does not run these checks. |
 | <a id="format-version"></a>formatVersion | Version of the text format for exchanging a verified SIR design. The current version is 1. Bare `--dump-sir` prints diagnostic format 0. |
-| <a id="abi"></a>ABI | Binary calling and data-layout contract between separately built components. Release 0.7.1 uses C ABI 0.5. Signal service 10 offers version 2 for counted-slot commits in addition to version 1. |
+| <a id="abi"></a>ABI | Binary calling and data-layout contract between separately built components. Release 0.7.2 uses C ABI 0.5. Signal service 10 offers version 2 for counted-slot commits in addition to version 1. |
 | <a id="numeric-id"></a>numeric ID | An identifier for a slot, process, type or other runtime row. Simulation uses numeric identities; names are retained for diagnostics and observation. |
 
 

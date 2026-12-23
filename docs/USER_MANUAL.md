@@ -286,6 +286,32 @@ value in `tiers.jsonl` confirms that the process actually ran generated code.
 Use `--report-islands` to see island membership, or `--tier-check` to compare
 eligible generated effects with the VM. [Native options](REFERENCE_MANUAL.md#p3-execution-options)
 
+<a id="read-the-tier-report"></a>
+
+### Read the tier report
+
+`--report-tier=<file>` writes one JSON line per process after the run. Use it to see which processes run generated code and what keeps the others in the VM.
+
+```sh
+"$KIRIMASIM" --tier=native --report-tier=tiers.jsonl \
+  docs/examples/islands/levels.sv
+```
+
+| Field | Meaning | What to do with it |
+| --- | --- | --- |
+| `native_calls` | Evaluations in the process's own generated function | A high count is good. In an island, it means the ordinary path was taken. |
+| `fused_evals` | Evaluations inside a [level function](ARCHITECTURE.md#static-islands) or a fused region | The fastest path for combinational logic |
+| `vm_entries`, `vm_instructions` | Entries into the VM and the SIR instructions run there | Sort by `vm_instructions` to find what limits a native run |
+| `rejection`, `exclusions` | Why the process has no generated code, or is in no island | Look the construct up in [P1 Support](P1_SUPPORT.md) |
+| `check_native_calls` | Comparison calls under `--tier-check` | Not part of ordinary execution |
+
+In this example, the four combinational processes each show 1,000 in `fused_evals`. The `initial` process shows `native_calls`, because it waits between assignments. To list the processes that spend most in the VM:
+
+```sh
+python3 -c "import json; rows=[json.loads(x) for x in open('tiers.jsonl')]
+for r in sorted(rows, key=lambda r: -r['vm_instructions'])[:10]: print(r['vm_instructions'], r['name'], r['rejection'])"
+```
+
 <a id="code-coverage"></a>
 
 ### Measure code coverage
@@ -320,6 +346,35 @@ without calltf or simulation callbacks. Since 0.5.0, VPI also covers the objects
 values, delay modes and callbacks that cocotb uses, and `-sv_lib` loads DPI-C libraries;
 see the [reference manual](REFERENCE_MANUAL.md#dpi-c-function-imports), [VPI_SPEC](spec/VPI_SPEC.md)
 and the forms left for later in the [P5 exit record](notes/p5-exit.md#left-for-later).
+
+### Read an array from a VPI plugin
+
+`vpi_get_value_array` reads several elements of a static variable array or a net array in one call. `vpi_put_value_array` writes elements of a static variable array at once. This plugin reads four elements of `int bank[2:1][0:2]` and then changes one:
+
+```sh
+cc -std=c11 -fPIC -shared -undefined dynamic_lookup -I"$KIRIMASIM_INCLUDE" \
+  docs/examples/vpi/read_array.c -o read_array.vpi
+"$KIRIMASIM" --vpi=./read_array.vpi docs/examples/vpi/read_array.sv
+```
+
+Set `KIRIMASIM_INCLUDE` to the directory of `vpi_user.h`, which is `src/kernel/include` in the source tree. The release archives do not include this header. On Linux, leave out `-undefined dynamic_lookup`. The design prints:
+
+```text
+21 22 10 11
+bank[1][0] is now 99
+```
+
+[![A read of four elements that starts at bank[2][1] returns bank[2][1], bank[2][2], bank[1][0] and bank[1][1].](diagrams/vpi-array-order.svg)](diagrams/vpi-array-order.svg)
+
+| Step | In the plugin |
+| --- | --- |
+| Choose the element format | `values.format = vpiIntVal` |
+| Name the first element | One index per unpacked dimension, from left to right |
+| Read | `vpi_get_value_array(bank, &values, start, 4)` |
+| Check for an error | `vpi_chk_error(0)` returns 0 |
+| Use the values before the next array read | kirimasim owns the buffer, unless `vpiUserAllocFlag` gives your own |
+
+Net arrays can be read but not written this way. [Sources](examples/vpi/) · [VPI specification](spec/VPI_SPEC.md)
 
 ### Try the latest execution subsets
 
@@ -663,6 +718,14 @@ reader needs to see output while the design is still running.
 "$KIRIMASIM" --autoflush --top=tb -f docs/examples/user_manual/files.f
 ```
 
+To keep a copy of the simulation output while still seeing it, name a new file:
+
+```sh
+"$KIRIMASIM" --logfile=sim.log --top=tb -f docs/examples/user_manual/files.f
+```
+
+The log holds stdout only. kirimasim refuses an existing file, so remove the old log or choose another name first.
+
 ### Get counters
 
 ```sh
@@ -832,6 +895,19 @@ The specifications also describe planned behavior. Options such as
 `--log` and `--diag-format=json` remain planned. Use shell
 redirection for log files. `--help` gives a short list; the sections above
 describe the currently accepted interface, including frontend plus-options.
+
+<a id="always-star-order"></a>
+
+### Results with `always @*` changed after 0.7.1
+
+Since 0.7.2, `always @*` runs in dependency order inside a static island, as `always_comb` already did. Settled values stay the same. What happens on the way to them can differ:
+
+| What you see | 0.7.1 | 0.7.2 | To check |
+| --- | --- | --- | --- |
+| Changes of `y` in [comb_order.sv](examples/islands/comb_order.sv) when `a` rises | 2 | 0 | `--disable-pass=islands` gives 2 again |
+| `always @* y = !(a & b)` with `--state=2`, while `a` and `b` stay 0 | `y=0` | `y=1` | The four-state default leaves `y` as before |
+
+In the first case, `y = a ^ second` runs before or after `second` follows `a`. The standard allows both orders, so a testbench should not count such pulses. Sample after the signals settle, for example on a clock edge or with `$strobe`. In four-state mode, a result that changes with `--disable-pass=islands` depends on the evaluation order.
 
 ### Results differ from another simulator
 

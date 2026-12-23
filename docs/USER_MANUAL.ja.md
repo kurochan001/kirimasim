@@ -279,6 +279,32 @@ find build/native-example/cache -name model.cpp -print
 `--report-islands`、生成コードの効果を VM と照合するには `--tier-check` を使います。
 [実行オプション](REFERENCE_MANUAL.ja.md#p3-の実行オプション)
 
+<a id="read-the-tier-report"></a>
+
+### ティアのレポートを読む
+
+`--report-tier=<file>` は、実行後にプロセスごとの 1 行を JSON で書き出します。どのプロセスが生成コードで動き、残りがなぜ VM に残ったかを調べられます。
+
+```sh
+"$KIRIMASIM" --tier=native --report-tier=tiers.jsonl \
+  docs/examples/islands/levels.sv
+```
+
+| 項目 | 意味 | 見方 |
+| --- | --- | --- |
+| `native_calls` | そのプロセス専用の生成関数で評価した回数 | 多いほど生成コードで動いています。アイランドの中では、通常の経路を通った回数です。 |
+| `fused_evals` | [レベル関数](ARCHITECTURE.ja.md#static-islands)、または融合した領域の中で評価した回数 | 組み合わせ回路で最も速い経路です。 |
+| `vm_entries`、`vm_instructions` | VM に入った回数と、そこで実行した SIR 命令の数 | `vm_instructions` の大きい順に並べると、ネイティブ実行の速さを抑えているプロセスが分かります。 |
+| `rejection`、`exclusions` | 生成コードがない理由、アイランドに入らない理由 | 該当する構文を [P1 の対応範囲](P1_SUPPORT.ja.md)で調べます。 |
+| `check_native_calls` | `--tier-check` で比較のために呼んだ回数 | 通常の実行には含まれません。 |
+
+この例では、組み合わせ回路の 4 つのプロセスの `fused_evals` が、それぞれ 1,000 になります。`initial` は代入の間で待つので、`native_calls` に数えます。VM での実行が多いプロセスは、次のように並べられます。
+
+```sh
+python3 -c "import json; rows=[json.loads(x) for x in open('tiers.jsonl')]
+for r in sorted(rows, key=lambda r: -r['vm_instructions'])[:10]: print(r['vm_instructions'], r['name'], r['rejection'])"
+```
+
 <a id="code-coverage"></a>
 
 ### コードカバレッジを測る
@@ -315,6 +341,35 @@ find build/native-example/cache -name model.cpp -print
 コールバックにも VPI が対応し、`-sv_lib` で DPI-C のライブラリを読み込めます。
 [リファレンスマニュアル](REFERENCE_MANUAL.ja.md)、[VPI_SPEC](spec/VPI_SPEC.ja.md)、
 [P5 終了の記録](notes/p5-exit.ja.md#left-for-later)の後回しにした形を参照してください。
+
+### VPI プラグインから配列を読む
+
+`vpi_get_value_array` は、静的な変数の配列やネットの配列から、複数の要素を 1 回の呼び出しで読みます。`vpi_put_value_array` は、静的な変数の配列の要素をその場で書き換えます。次のプラグインは、`int bank[2:1][0:2]` の要素を 4 つ読み、1 つを書き換えます。
+
+```sh
+cc -std=c11 -fPIC -shared -undefined dynamic_lookup -I"$KIRIMASIM_INCLUDE" \
+  docs/examples/vpi/read_array.c -o read_array.vpi
+"$KIRIMASIM" --vpi=./read_array.vpi docs/examples/vpi/read_array.sv
+```
+
+`KIRIMASIM_INCLUDE` には `vpi_user.h` のあるディレクトリを指定します。ソースツリーでは `src/kernel/include` です。配布アーカイブにはこのヘッダーが入っていません。Linux では `-undefined dynamic_lookup` を外してください。実行結果は次のとおりです。
+
+```text
+21 22 10 11
+bank[1][0] is now 99
+```
+
+[![bank[2][1] から 4 つ読むと、bank[2][1]、bank[2][2]、bank[1][0]、bank[1][1] の順に返ります。](diagrams/vpi-array-order.ja.svg)](diagrams/vpi-array-order.ja.svg)
+
+| 手順 | プラグインでの書き方 |
+| --- | --- |
+| 要素の形式を選ぶ | `values.format = vpiIntVal` |
+| 最初の要素を指定する | unpacked 次元ごとに 1 つの添字を、左から順に並べる |
+| 読む | `vpi_get_value_array(bank, &values, start, 4)` |
+| エラーを調べる | `vpi_chk_error(0)` が 0 を返せば成功 |
+| 次の配列の読み取りより前に値を使う | バッファは kirimasim のもの。`vpiUserAllocFlag` を付けると自分のバッファを渡せる |
+
+ネットの配列は読めますが、この関数では書けません。[ソース](examples/vpi/)・[VPI 仕様](spec/VPI_SPEC.ja.md)
 
 ### 最近の実行範囲を試す
 
@@ -638,6 +693,14 @@ FST は実数を native double とし、`$dumplimit` は圧縮 block 単位の�
 "$KIRIMASIM" --autoflush --top=tb -f docs/examples/user_manual/files.f
 ```
 
+画面で確認しながら出力をファイルにも残すには、新しいファイル名を指定します。
+
+```sh
+"$KIRIMASIM" --logfile=sim.log --top=tb -f docs/examples/user_manual/files.f
+```
+
+ログに入るのは標準出力だけです。既存のファイルは上書きせずエラーにするので、先に古いログを消すか、別の名前を指定してください。
+
 ### 回数カウンタの取得
 
 ```sh
@@ -791,6 +854,19 @@ X以外を選ぶと版の行の次に注記を出します。既定へ戻す指�
 仕様書は予定の動作も含みます。`--log` と `--diag-format=json` は今後の予定です。
 ログの保存には、シェルのリダイレクトを使ってください。`--help`は短い一覧で、この
 マニュアルの各節ではフロントエンド向けのプラス形式も含めて、現在使える指定を説明しています。
+
+<a id="always-star-order"></a>
+
+### 0.7.1 の後で `always @*` の結果が変わった
+
+0.7.2 からは、`always @*` も `always_comb` と同じように、静的アイランドの中で依存の順に実行します。落ち着いた後の値は同じですが、途中の動きが変わることがあります。
+
+| 見えるもの | 0.7.1 | 0.7.2 | 確かめ方 |
+| --- | --- | --- | --- |
+| [comb_order.sv](examples/islands/comb_order.sv) で `a` が立ち上がったときの `y` の変化 | 2 回 | 0 回 | `--disable-pass=islands` を付けると 2 回に戻る |
+| `--state=2` で `a` と `b` が 0 のままのときの `always @* y = !(a & b)` | `y=0` | `y=1` | 既定の 4 値では、`y` は以前のまま |
+
+1 つ目の例では、`second` が `a` に追いつく前に `y = a ^ second` を実行するか、後に実行するかが違います。標準はどちらの順序も認めているので、テストベンチでこのようなパルスを数えないでください。クロックエッジや `$strobe` のように、信号が落ち着いてから値を読みます。4 値で実行して `--disable-pass=islands` の有無で結果が変わるなら、その結果は評価の順序に依存しています。
 
 ### ほかのシミュレータと結果が違う
 

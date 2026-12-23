@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" role="img" aria-labelledby="title description" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">1 つの静的アイランドをレベル順に評価する</title>
+  <desc id="description">4 つのプロセスが 3 つのレベルに分かれます。レベル 0 の sum と mix は a と b を読み、レベル 1 の pick は両方を読み、レベル 2 の parity は pick を読みます。通常の経路では、カーネルがプロセスを 1 つずつ、合計 4 回キューから取り出します。レベル関数では、レベルごとに 1 回、合計 3 回の呼び出しになります。評価の順序はどちらも同じです。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-size: 17px; fill: #152a37; }
+    .title { font-size: 26px; font-weight: 700; }
+    .label { font-size: 18px; font-weight: 650; text-anchor: middle; }
+    .code { font-family: ui-monospace, Menlo, Consolas, 'Hiragino Sans', monospace; font-size: 16px; text-anchor: middle; }
+    .note { font-size: 16px; fill: #3d5361; }
+    .mid { text-anchor: middle; }
+    .band { fill: #f1f5f7; }
+    .member { fill: #fff; stroke: #7f95a3; stroke-width: 1.5; }
+    .queue { fill: #fff3de; stroke: #c49343; stroke-width: 1.5; }
+    .fn { fill: #e4f5f3; stroke: #68a7a0; stroke-width: 1.5; }
+    .link { stroke: #476274; fill: none; stroke-width: 2.2; marker-end: url(#arrow); }
+  </style>
+  <rect x="1" y="1" width="998" height="558" rx="16" fill="#fff" stroke="#d8e3e8"/>
+
+  <text x="32" y="46" class="title">1 つの静的アイランドをレベル順に評価する</text>
+  <text x="32" y="77" class="note">a と b が変わると、前のレベルが終わってから次のレベルを評価します。</text>
+  <rect x="215" y="100" width="225" height="192" rx="10" class="band"/>
+  <text x="327" y="126" class="note mid">レベル 0</text>
+  <rect x="480" y="100" width="225" height="192" rx="10" class="band"/>
+  <text x="592" y="126" class="note mid">レベル 1</text>
+  <rect x="745" y="100" width="225" height="192" rx="10" class="band"/>
+  <text x="857" y="126" class="note mid">レベル 2</text>
+  <rect x="32" y="172" width="110" height="60" rx="10" class="member"/>
+  <text x="87" y="208" class="code">a, b</text>
+  <rect x="227" y="140" width="201" height="58" rx="10" class="member"/>
+  <text x="327" y="175" class="code">sum = a + b</text>
+  <rect x="227" y="220" width="201" height="58" rx="10" class="member"/>
+  <text x="327" y="255" class="code">mix = a ^ b</text>
+  <rect x="492" y="180" width="201" height="58" rx="10" class="member"/>
+  <text x="592" y="215" class="code">pick（大きい方）</text>
+  <rect x="757" y="180" width="201" height="58" rx="10" class="member"/>
+  <text x="857" y="215" class="code">parity = ^pick</text>
+  <path class="link" d="M142 192 L223 171"/>
+  <path class="link" d="M142 212 L223 247"/>
+  <path class="link" d="M428 171 L488 199"/>
+  <path class="link" d="M428 247 L488 219"/>
+  <path class="link" d="M693 209 H753"/>
+  <text x="32" y="333" class="note">通常の経路：カーネルがキューからプロセスを 1 つずつ取り出す</text>
+  <rect x="32" y="348" width="96" height="48" rx="8" class="queue"/>
+  <text x="80" y="378" class="note mid">取り出し</text>
+  <path class="link" d="M128 372 H150"/>
+  <rect x="152" y="348" width="96" height="48" rx="8" class="member"/>
+  <text x="200" y="377" class="code">sum</text>
+  <path class="link" d="M248 372 H270"/>
+  <rect x="272" y="348" width="96" height="48" rx="8" class="queue"/>
+  <text x="320" y="378" class="note mid">取り出し</text>
+  <path class="link" d="M368 372 H390"/>
+  <rect x="392" y="348" width="96" height="48" rx="8" class="member"/>
+  <text x="440" y="377" class="code">mix</text>
+  <path class="link" d="M488 372 H510"/>
+  <rect x="512" y="348" width="96" height="48" rx="8" class="queue"/>
+  <text x="560" y="378" class="note mid">取り出し</text>
+  <path class="link" d="M608 372 H630"/>
+  <rect x="632" y="348" width="96" height="48" rx="8" class="member"/>
+  <text x="680" y="377" class="code">pick</text>
+  <path class="link" d="M728 372 H750"/>
+  <rect x="752" y="348" width="96" height="48" rx="8" class="queue"/>
+  <text x="800" y="378" class="note mid">取り出し</text>
+  <path class="link" d="M848 372 H870"/>
+  <rect x="872" y="348" width="96" height="48" rx="8" class="member"/>
+  <text x="920" y="377" class="code">parity</text>
+  <text x="32" y="438" class="note">レベル関数：レベルごとに 1 回呼び出し、起きたプロセスはビットで渡す</text>
+  <rect x="32" y="453" width="360" height="48" rx="8" class="fn"/>
+  <text x="212" y="482" class="code">レベル 0: sum, mix</text>
+  <path class="link" d="M392 477 H438"/>
+  <rect x="440" y="453" width="240" height="48" rx="8" class="fn"/>
+  <text x="560" y="482" class="code">レベル 1: pick</text>
+  <path class="link" d="M680 477 H726"/>
+  <rect x="728" y="453" width="240" height="48" rx="8" class="fn"/>
+  <text x="848" y="482" class="code">レベル 2: parity</text>
+  <text x="32" y="535" class="note">どちらの経路でも、順序と結果は同じです。</text>
+</svg>

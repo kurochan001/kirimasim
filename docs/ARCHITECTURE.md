@@ -9,7 +9,7 @@ This is a short overview. The detailed specifications live in
 
 The maintainer judged P1 complete at `241e6aaf`. The tier 1 interpreter and shared kernel run the documented P1 subset. P3 completed tier 2 C++ generation and its two Ibex/CoreMark targets in 0.3.0. P4 completed calls between generated C++ and the VM across waits and fused island evaluation in 0.4.0. P5 added the testbench features in 0.5.0, and 0.6.0 completed P6: switch-level modeling, module paths, timing checks and SDF annotation. 0.6.1 added `lib-create`, which wraps a design's model as a DPI-C library for another SystemVerilog host (the `embed` library). 0.7.0 completed [P7](notes/p7-exit.md) with UVM optimizations and the parallel scaling report. [P1 exit report](notes/p1-m8-report.md) · [P3 exit measurements](BENCHMARKS.md#p3-performance-targets) · [P4 exit record](notes/p4-exit.md) · [P5 exit record](notes/p5-exit.md) · [P6 acceptance record](notes/p6-acceptance-execution.md)
 
-[P4](notes/p4-exit.md) added calls that suspend across VM and native frames and preserves observable intermediate signal changes. In 0.7.1, `--sim-threads=N` allows workers to evaluate independent parts of eligible native islands. The simulation thread applies the effects in order. [Worker selection](notes/p6-parallel-execution-plan.md#implementation)
+[P4](notes/p4-exit.md) added calls that suspend across VM and native frames and preserves observable intermediate signal changes. In 0.7.2, `--sim-threads=N` allows workers to evaluate independent parts of eligible native islands. The simulation thread applies the effects in order. [Worker selection](notes/p6-parallel-execution-plan.md#implementation)
 
 ## Pipeline
 
@@ -44,7 +44,7 @@ and pending violation and assertion reports; calls to tasks that can wait
 add call frames chained to it). The shared kernel owns scheduling, value
 operations, object storage and collection, waveforms, and the implemented VPI
 services. It keeps SystemVerilog event regions and effects consistent for VM and
-native processes. P5 added constrained randomization, DPI-C, single-clock concurrent assertions and functional coverage. Version 0.7.1 also records [line, branch, toggle, expression and FSM coverage](USER_MANUAL.md#code-coverage).
+native processes. P5 added constrained randomization, DPI-C, single-clock concurrent assertions and functional coverage. Version 0.7.2 also records [line, branch, toggle, expression and FSM coverage](USER_MANUAL.md#code-coverage).
 
 `kirimasim inspect` follows a shorter path. The driver passes the elaborated design to `introspect`, which builds the static hierarchy without SIR lowering or simulation. [Inspection model](spec/INTROSPECTION_SPEC.md)
 
@@ -67,6 +67,27 @@ Some ideas the design is built on:
   are tested against it.
 - **No global state.** All simulation state lives in a context object, so
   several simulations can run in one process.
+
+<a id="static-islands"></a>
+
+### How a static island runs
+
+A static island groups combinational processes that depend on each other. Each process gets a level: it reads only signals written at lower levels. The kernel evaluates the woken processes in level order, and within a level in source process order. A process then reads settled values instead of running again for each input that changes.
+
+[![Four processes in three levels. The ordinary path takes four processes from a queue. Level functions make three calls.](diagrams/static-island-levels.svg)](diagrams/static-island-levels.svg)
+
+Since 0.7.2, `--tier=native` generates one function for up to 64 processes of a level. A store in a level function marks the processes it wakes in a bit mask, so they do not pass through the queue. The other path stays available, and the kernel chooses for each run of the island:
+
+| Situation | Path |
+| --- | --- |
+| Native run after time 0, with none of the conditions below | Level functions |
+| VM run, or time 0 | One process at a time |
+| VPI plugin, forced value, clocking block, code coverage, `--race-check`, `--max-wall-time` or `--sim-threads` above 1 | One process at a time |
+| Other Active work waits and fewer than four processes of the island are awake | One process at a time |
+| Process with a loop, a call, an array element or a signal wider than 64 bits | That process alone, at its place in the order |
+| `--tier-check` | One process at a time, and each function is compared with the VM |
+
+Values, evaluation order and counters are the same on both paths. The gain grows with the number of processes that wake in one run of the island. Ibex, with 831 processes in one island, gains most. [See which path your design takes](USER_MANUAL.md#read-the-tier-report) · [Rules](spec/CODEGEN_SPEC.md#level-functions-in-a-static-island-p15-m1) · [Measurements](notes/level-functions-proposal.md#result-2026-12-23)
 
 ### Feedback between generated code and the VM
 
