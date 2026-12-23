@@ -287,6 +287,8 @@ void Lowerer::discoverClasses(const ast::RootSymbol& root) {
                     const auto* callee = std::get<0>(node.subroutine);
                     requested.insert(callee);
                     callee->visit(v);
+                } else {
+                    discoverNamedVariables(node);
                 }
             }
         }

@@ -8027,6 +8027,11 @@ private:
             }
             return currentSize(o, id, n);
         };
+        // The variables that the call names, if it does (18.11).
+        const auto inlineId = sir::ConstraintSetId{ops[0].id};
+        const auto* const named = inlineId != sir::kNone && d_.constraintSets[ops[0].id].named
+                                      ? &d_.constraintSets[ops[0].id]
+                                      : nullptr;
         // The objects: the one randomized, then those of active rand handles
         // and arrays of handles that are not null (18.4.1, 18.8), each once.
         const auto gather = [&](Gathered& g) {
@@ -8054,13 +8059,40 @@ private:
                 for (std::size_t depth = 0; depth < chain.size(); ++depth) {
                     const auto c = chain[depth];
                     const auto setId = d_.classes[c].constraints;
-                    if (setId == sir::kNone) continue;
-                    const auto& set = d_.constraintSets[setId.index()];
+                    const auto* const set =
+                        setId == sir::kNone ? nullptr : &d_.constraintSets[setId.index()];
+                    // Its random variables in the call, in declaration order: the
+                    // active ones, or for the object of a call that names some,
+                    // those it names, declared rand or not (18.11).
+                    struct Active {
+                        sir::ClassFieldId id;
+                        std::uint32_t cycle;
+                        sir::ConstraintExprId domain;
+                    };
+                    std::vector<Active> variables;
                     std::vector<W4> modes;
-                    if (!words(o, {sir::ClassId{c}, set.randModeField}, modes)) return false;
-                    for (std::uint32_t k = 0; k < set.variables.size(); ++k) {
-                        if (!bit(modes, k)) continue;  // Inactive: a value of the state.
-                        const sir::ClassFieldId id{sir::ClassId{c}, set.variables[k]};
+                    if (set != nullptr && !words(o, {sir::ClassId{c}, set->randModeField}, modes))
+                        return false;
+                    const bool byName = q == 0 && named != nullptr;
+                    for (std::uint32_t k = 0; set != nullptr && k < set->variables.size(); ++k) {
+                        const sir::ClassFieldId id{sir::ClassId{c}, set->variables[k]};
+                        if (byName ? std::ranges::find(named->fields, id) != named->fields.end()
+                                   : bit(modes, k))
+                            variables.push_back(
+                                {id, set->cycleStorage.empty() ? sir::kNone : set->cycleStorage[k],
+                                 k < set->domains.size() ? set->domains[k]
+                                                         : sir::ConstraintExprId{sir::kNone}});
+                    }
+                    for (std::size_t k = 0; byName && k < named->fields.size(); ++k) {
+                        const auto id = named->fields[k];
+                        if (id.declaring == sir::ClassId{c} && !fieldOf(id).random)
+                            variables.push_back({id, sir::kNone,
+                                                 k < named->domains.size()
+                                                     ? named->domains[k]
+                                                     : sir::ConstraintExprId{sir::kNone}});
+                    }
+                    std::ranges::sort(variables, {}, [](const Active& v) { return v.id.index; });
+                    for (const auto& [id, cycle, domain] : variables) {
                         const auto& field = fieldOf(id);
                         const bool array = !field.dims.empty() || isContainer(field.type);
                         const auto type = array ? elementType(field) : field.type;
@@ -8098,18 +8130,17 @@ private:
                             continue;
                         }
                         if (array) continue;
-                        g.scalars.push_back(
-                            {o, id, -1,
-                             set.cycleStorage.empty() ? sir::kNone : set.cycleStorage[k]});
+                        g.scalars.push_back({o, id, -1, cycle});
                         // An enumeration takes its named values only (18.3).
-                        if (k < set.domains.size() && set.domains[k] != sir::kNone)
-                            g.domains.push_back({o, info.value.identity, set.domains[k]});
+                        if (domain != sir::kNone)
+                            g.domains.push_back({o, info.value.identity, domain});
                     }
+                    if (set == nullptr) continue;
                     std::vector<W4> blockModes;
-                    if (!words(o, {sir::ClassId{c}, set.constraintModeField}, blockModes))
+                    if (!words(o, {sir::ClassId{c}, set->constraintModeField}, blockModes))
                         return false;
-                    for (std::size_t b = 0; b < set.blocks.size(); ++b) {
-                        const auto& name = set.blocks[b].name;
+                    for (std::size_t b = 0; b < set->blocks.size(); ++b) {
+                        const auto& name = set->blocks[b].name;
                         const auto declares = [&](std::size_t at) {
                             const auto other = d_.classes[chain[at]].constraints;
                             if (other == sir::kNone) return std::optional<std::uint32_t>{};
@@ -8123,7 +8154,7 @@ private:
                         for (std::size_t at = depth + 1; at < chain.size() && !hidden; ++at)
                             hidden = declares(at).has_value();
                         if (hidden) continue;
-                        bool active = bit(blockModes, set.blocks[b].modeBit);
+                        bool active = bit(blockModes, set->blocks[b].modeBit);
                         for (std::size_t at = 0; at < depth; ++at)
                             if (const auto first = declares(at)) {
                                 const auto& base =
@@ -8135,12 +8166,12 @@ private:
                                 active = bit(baseModes, *first);
                                 break;
                             }
-                        if (active) g.blocks.push_back({o, info.value.identity, depth, &set, b});
+                        if (active) g.blocks.push_back({o, info.value.identity, depth, set, b});
                     }
                     // Older format-1 class sets have no block ownership for these pairs.
-                    if (!set.orders.empty())
+                    if (!set->orders.empty())
                         g.blocks.push_back(
-                            {o, info.value.identity, depth, &set, set.blocks.size()});
+                            {o, info.value.identity, depth, set, set->blocks.size()});
                 }
             }
             // Soft priorities of the objects (18.5.13.1): a container above
@@ -8732,7 +8763,9 @@ private:
                 if (!names.empty()) names += ", ";
                 names += d_.classes[b.set->owner.index()].name + "::" + b.set->blocks[b.block].name;
             }
-            if (ops[0].id != sir::kNone) names += names.empty() ? "with {...}" : ", with {...}";
+            // The set of a call that only names variables has no block (18.11).
+            if (ops[0].id != sir::kNone && !d_.constraintSets[ops[0].id].blocks.empty())
+                names += names.empty() ? "with {...}" : ", with {...}";
             if (options_.randomizeFailError) {
                 designError(f, in,
                             "randomize() cannot meet the constraints (" + names +

@@ -1360,7 +1360,12 @@ struct ConstraintSet {
     std::uint32_t references = 0;          ///< A variable set: how many variables.
     std::vector<ConstraintBlock> blocks;
     std::vector<ConstraintOrder> orders;
-    /// Per random variable (of variables, or of the references), a
+    /// An inline set of `randomize(v, ...)` (18.11): only these fields of the
+    /// object are random in the call, declared so or not and whatever their
+    /// modes. `randomize(null)` names none.
+    bool named = false;
+    std::vector<ClassFieldId> fields;
+    /// Per random variable (of variables, of fields, or of the references), a
     /// condition row that holds while the variable is active, or kNone: the
     /// named values of an enumeration (18.3). Empty when there is none.
     std::vector<ConstraintExprId> domains;

@@ -1,0 +1,5 @@
+alone 1 1 1/1 h 0/0 g 1/1
+fixed 1 36 1 1/1 h 0/0 g 1/1
+failed 0 99 1 1/0 h 0/0 g 1/0
+null 1 0 1/1 h 0/0 g 0/0
+null_broken 0 99 1 1/0 h 0/0 g 0/0

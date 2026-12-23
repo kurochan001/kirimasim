@@ -344,6 +344,8 @@ public:
     /// (UNSPECIFIED_BEHAVIOR.md K4), reported at its place.
     void reportConstraintUnsupported(slang::SourceLocation sl, std::string_view what);
     [[noreturn]] void constraintUnsupported(slang::SourceLocation sl, std::string_view what);
+    /// What keeps a property from being a random variable, or nothing.
+    static std::string_view randomLimit(const ast::ClassPropertySymbol& property);
     /// Whether a rand property is in the first slice; notes it otherwise.
     bool randomProperty(const ast::ClassPropertySymbol& property, sir::ClassId owner);
     /// A construct outside the first slice in a class, reported when the
@@ -396,7 +398,8 @@ public:
         std::vector<const ast::ForeachConstraint*> loops;
         std::vector<sir::ConstraintLoop> loopPaths;
         std::vector<StateField> inlineStates;
-        std::uint32_t softs = 0;  ///< Soft items so far, their priorities (18.5.13).
+        std::vector<sir::ClassFieldId> named;  ///< Inline: the call's variables (18.11).
+        std::uint32_t softs = 0;               ///< Soft items so far, their priorities (18.5.13).
     };
     void captureArguments(const ConstraintScope& scope, const std::optional<Val>& object,
                           std::vector<sir::Operand>& operands, slang::SourceLocation sl);
@@ -415,6 +418,9 @@ public:
                                                                ConstraintScope& scope);
     std::optional<std::uint32_t> loopRead(const ast::Expression& e, const ConstraintScope& scope);
     bool readsRandom(const ast::Expression& e, ConstraintScope& scope);
+    bool namedRandom(const ast::ClassPropertySymbol& property, const ConstraintScope& scope) const;
+    /// Notes the properties that a call of randomize() names and that are not rand.
+    void discoverNamedVariables(const ast::CallExpression& call);
     /// Checks a constraint of a class's block for what slang does not
     /// (RANDOMIZE_SPEC.md, "Checks of a class's constraint blocks").
     void checkConstraint(const ast::Constraint& c);
@@ -463,10 +469,23 @@ public:
         ConstraintModeAll,  ///< obj.constraint_mode(on_off) (18.9)
         PreRandomize,       ///< pre_randomize, the rand handles', then the state (18.6.2)
         PostRandomize,      ///< post_randomize, then the rand handles' (18.6.2)
+        // The parts of a call that names its variables (18.11):
+        PreRandomizeOwn,   ///< pre_randomize of the object alone
+        PostRandomizeOwn,  ///< post_randomize of the object alone
+        CaptureState,      ///< the state that the constraint blocks read
     };
     sir::VirtualSlotId randomSlot(RandomMethod kind, sir::ClassId of, slang::SourceLocation sl);
     sir::SubroutineId randomMethod(RandomMethod kind, sir::ClassId owner);
     void lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner, slang::SourceLocation sl);
+    /// The type of a random field, or of its elements when it is an array.
+    sir::Type randomElement(sir::ClassFieldId id) const;
+    /// Calls the method on each object that a field of handles holds.
+    void callObjects(RandomMethod kind, sir::ClassFieldId field, slang::function_ref<Val()> object,
+                     slang::SourceLocation sl);
+    void callHooks(bool pre, const Val& object, const sir::ConstraintSet& set,
+                   slang::SourceLocation sl);
+    void nameVariables(std::span<const slang::ast::Expression* const> names, sir::ClassId owner,
+                       sir::ConstraintSet& set);
     /// The nearest user implementation of pre_randomize or post_randomize from
     /// `type` upward, nullptr when no class of the chain has one (18.6.2).
     static const ast::SubroutineSymbol* nearestHook(const ast::ClassType& type,
@@ -2150,6 +2169,9 @@ private:
     std::map<std::pair<std::uint8_t, std::uint32_t>, sir::SubroutineId> randomMethods_;
     /// A class's state fields: the expression, the `this` it names, the field.
     std::map<std::uint32_t, std::vector<StateField>> stateFields_;
+    /// The properties that are not rand and that some randomize() names: a
+    /// constraint block of their class takes them for random variables.
+    std::set<const ast::ClassPropertySymbol*> namedProperties_;
     std::set<std::uint32_t> constraintsLowered_;
     std::map<std::uint32_t, std::vector<std::pair<slang::SourceLocation, std::string>>>
         randomUnsupported_;

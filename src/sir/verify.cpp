@@ -3002,6 +3002,15 @@ private:
                         bad("needs a class value");
                         break;
                     }
+                    if (set != nullptr)
+                        for (const auto field : set->fields) {
+                            auto c = ty(1).object;
+                            while (c != kNone && c.index() < d_.classes.size() &&
+                                   c != field.declaring)
+                                c = d_.classes[c.index()].base;
+                            if (c != field.declaring)
+                                bad("a named variable belongs to another class");
+                        }
                     first = 2;
                 } else {
                     if (set == nullptr || set->owner != kNone) {

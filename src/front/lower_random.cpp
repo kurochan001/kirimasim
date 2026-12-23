@@ -9,6 +9,7 @@
 #include <bit>
 #include <iterator>
 #include <string>
+#include <tuple>
 
 #include "kirimasim/sir/constraints.h"
 #include "lower_expr_helpers.h"
@@ -65,26 +66,22 @@ void Lowerer::constraintUnsupported(slang::SourceLocation sl, std::string_view w
     throw Unsupported{};
 }
 
-bool Lowerer::randomProperty(const ast::ClassPropertySymbol& property, sir::ClassId owner) {
+std::string_view Lowerer::randomLimit(const ast::ClassPropertySymbol& property) {
     const auto& type = property.getType().getCanonicalType();
-    if (property.randMode == ast::RandMode::RandC &&
-        (!type.isIntegral() || type.getBitWidth() > 8)) {
-        noteRandomUnsupported(owner, property.location,
-                              "randc variable outside the scalar eight-bit limit");
-        return false;
-    }
+    if (property.randMode == ast::RandMode::RandC && (!type.isIntegral() || type.getBitWidth() > 8))
+        return "randc variable outside the scalar eight-bit limit";
     const bool array = sequenceArray(type);
     const auto& value = array ? type.getArrayElementType()->getCanonicalType() : type;
-    if ((!value.isIntegral() && !value.isClass()) || (array && value.isEnum())) {
-        noteRandomUnsupported(owner, property.location,
-                              "rand variable of this type in randomization");
-        return false;
-    }
-    if (value.isIntegral() && value.getBitWidth() > 64) {
-        noteRandomUnsupported(owner, property.location, "rand variable wider than 64 bits");
-        return false;
-    }
-    return true;
+    if ((!value.isIntegral() && !value.isClass()) || (array && value.isEnum()))
+        return "rand variable of this type in randomization";
+    if (value.isIntegral() && value.getBitWidth() > 64) return "rand variable wider than 64 bits";
+    return {};
+}
+
+bool Lowerer::randomProperty(const ast::ClassPropertySymbol& property, sir::ClassId owner) {
+    const auto limit = randomLimit(property);
+    if (!limit.empty()) noteRandomUnsupported(owner, property.location, std::string(limit));
+    return limit.empty();
 }
 
 void Lowerer::noteRandomUnsupported(sir::ClassId owner, slang::SourceLocation sl,
@@ -385,6 +382,9 @@ std::string_view randomMethodName(Lowerer::RandomMethod kind) {
         case Lowerer::RandomMethod::ConstraintModeAll: return "$constraint_mode_all";
         case Lowerer::RandomMethod::PreRandomize: return "$pre_randomize_all";
         case Lowerer::RandomMethod::PostRandomize: return "$post_randomize_all";
+        case Lowerer::RandomMethod::PreRandomizeOwn: return "$pre_randomize_own";
+        case Lowerer::RandomMethod::PostRandomizeOwn: return "$post_randomize_own";
+        case Lowerer::RandomMethod::CaptureState: return "$randomize_state";
     }
     return "";
 }
@@ -518,6 +518,59 @@ void Lowerer::callRandomMethod(RandomMethod kind, const Val& receiver, std::vect
     emitVoid(Op::ObjectCall, std::move(ops), sl);
 }
 
+Type Lowerer::randomElement(sir::ClassFieldId id) const {
+    const auto& type = design_.classes[id.declaring.index()].fields[id.index].type;
+    return type.kind == sir::TypeKind::Queue || type.kind == sir::TypeKind::DynArray
+               ? design_.types[type.detail.index()].value
+               : type;
+}
+
+void Lowerer::callObjects(RandomMethod kind, sir::ClassFieldId field,
+                          slang::function_ref<Val()> object, slang::SourceLocation sl) {
+    const auto member = design_.classes[field.declaring.index()].fields[field.index];
+    const bool dynamic =
+        member.type.kind == sir::TypeKind::Queue || member.type.kind == sir::TypeKind::DynArray;
+    const auto handleType = randomElement(field);
+    const auto callPresent = [&](const Val& handle) {
+        const auto present = emit(Op::Ne, sir::u2(1), {handle.op, constant(handleType, 0).op}, sl);
+        const auto call = newBlock(), next = newBlock();
+        terminate(Op::BrIf, {present.op, Operand::block(call), Operand::block(next)}, sl);
+        setBlock(call);
+        callRandomMethod(kind, handle, {}, sl);
+        jump(next, sl);
+        setBlock(next);
+    };
+    const auto fieldId = Operand::classField(field);
+    if (dynamic) {
+        const auto array = emit(Op::ObjectRead, member.type, {fieldId, object().op}, sl);
+        const auto count = emit(Op::ContainerSize, sir::u2(64), {array.op}, sl);
+        countUp(
+            constant(sir::u2(64), 0), count,
+            [&](const Val& pos) {
+                callPresent(emit(Op::ContainerRead, handleType, {array.op, pos.op}, sl));
+            },
+            sl);
+    } else if (!member.dims.empty()) {
+        const auto dim = member.dims.front();
+        const auto count = static_cast<std::uint64_t>(std::int64_t{std::max(dim.left, dim.right)} -
+                                                      std::min(dim.left, dim.right)) +
+                           1;
+        countUp(
+            constant(sir::u2(64), 0), constant(sir::u2(64), count),
+            [&](const Val& pos) {
+                const auto index =
+                    emit(dim.left <= dim.right ? Op::Add : Op::Sub, sir::s2(64),
+                         {constant(sir::s2(64), static_cast<std::uint64_t>(dim.left)).op,
+                          coerce(pos, sir::s2(64), sl).op},
+                         sl);
+                callPresent(emit(Op::ObjectRead, handleType, {fieldId, object().op, index.op}, sl));
+            },
+            sl);
+    } else {
+        callPresent(emit(Op::ObjectRead, handleType, {fieldId, object().op}, sl));
+    }
+}
+
 void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
                                     slang::SourceLocation sl) {
     const auto self = [&] {
@@ -550,8 +603,8 @@ void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
     // Slang adds a built-in placeholder to each class that omits the hook.
     // For randomize(), the nearest user implementation on the object's
     // class chain runs once (18.6.2). Resolve the two hooks independently.
-    const bool pre = kind == RandomMethod::PreRandomize;
-    if (!chain.empty())
+    const bool pre = kind == RandomMethod::PreRandomize || kind == RandomMethod::PreRandomizeOwn;
+    if (kind != RandomMethod::CaptureState && !chain.empty())
         if (const auto* method = nearestHook(*classTypes_[chain.front().index()],
                                              pre ? "pre_randomize" : "post_randomize")) {
             const auto id = subroutineOf(*method, sl);
@@ -560,18 +613,15 @@ void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
         }
     // Then those of the objects of the active rand handles that are not null
     // (18.4.1, 18.6.2, 18.8).
+    const bool all = kind == RandomMethod::PreRandomize || kind == RandomMethod::PostRandomize;
     for (const auto c : chain) {
+        if (!all) break;
         const auto setId = design_.classes[c.index()].constraints;
         if (setId == sir::kNone) continue;
         const auto set = design_.constraintSets[setId.index()];
         for (std::uint32_t k = 0; k < set.variables.size(); ++k) {
-            const auto field = set.variables[k];
-            const auto member = design_.classes[c.index()].fields[field];
-            const bool dynamic = member.type.kind == sir::TypeKind::Queue ||
-                                 member.type.kind == sir::TypeKind::DynArray;
-            const auto handleType =
-                dynamic ? design_.types[member.type.detail.index()].value : member.type;
-            if (!sir::isClass(handleType)) continue;
+            const sir::ClassFieldId field{c, set.variables[k]};
+            if (!sir::isClass(randomElement(field))) continue;
             const auto modes =
                 emit(Op::ObjectRead, design_.classes[c.index()].fields[set.randModeField].type,
                      {Operand::classField({c, set.randModeField}), self().op}, sl);
@@ -580,52 +630,12 @@ void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
             const auto enter = newBlock(), done = newBlock();
             terminate(Op::BrIf, {active.op, Operand::block(enter), Operand::block(done)}, sl);
             setBlock(enter);
-            const auto callPresent = [&](const Val& handle) {
-                const auto present =
-                    emit(Op::Ne, sir::u2(1), {handle.op, constant(handleType, 0).op}, sl);
-                const auto call = newBlock(), next = newBlock();
-                terminate(Op::BrIf, {present.op, Operand::block(call), Operand::block(next)}, sl);
-                setBlock(call);
-                callRandomMethod(kind, handle, {}, sl);
-                jump(next, sl);
-                setBlock(next);
-            };
-            const auto fieldId = Operand::classField({c, field});
-            if (dynamic) {
-                const auto array = emit(Op::ObjectRead, member.type, {fieldId, self().op}, sl);
-                const auto count = emit(Op::ContainerSize, sir::u2(64), {array.op}, sl);
-                countUp(
-                    constant(sir::u2(64), 0), count,
-                    [&](const Val& pos) {
-                        callPresent(emit(Op::ContainerRead, handleType, {array.op, pos.op}, sl));
-                    },
-                    sl);
-            } else if (!member.dims.empty()) {
-                const auto dim = member.dims.front();
-                const auto count =
-                    static_cast<std::uint64_t>(std::int64_t{std::max(dim.left, dim.right)} -
-                                               std::min(dim.left, dim.right)) +
-                    1;
-                countUp(
-                    constant(sir::u2(64), 0), constant(sir::u2(64), count),
-                    [&](const Val& pos) {
-                        const auto index =
-                            emit(dim.left <= dim.right ? Op::Add : Op::Sub, sir::s2(64),
-                                 {constant(sir::s2(64), static_cast<std::uint64_t>(dim.left)).op,
-                                  coerce(pos, sir::s2(64), sl).op},
-                                 sl);
-                        callPresent(
-                            emit(Op::ObjectRead, handleType, {fieldId, self().op, index.op}, sl));
-                    },
-                    sl);
-            } else {
-                callPresent(emit(Op::ObjectRead, handleType, {fieldId, self().op}, sl));
-            }
+            callObjects(kind, field, self, sl);
             jump(done, sl);
             setBlock(done);
         }
     }
-    if (!pre) return;
+    if (kind != RandomMethod::PreRandomize && kind != RandomMethod::CaptureState) return;
     // Last, the values of the state the blocks of the chain read, taken
     // after every pre_randomize (18.5.11, 18.6.2; SIR_SPEC.md 5.11).
     for (const auto c : chain) {
@@ -942,7 +952,7 @@ std::optional<Lowerer::ConstraintName> Lowerer::constraintName(const ast::Expres
         if (field.dims.size() > 1) return {};
         ConstraintName name;
         name.path = {found->second};
-        name.random = field.random;
+        name.random = field.random || namedRandom(property, scope);
         name.type = field.type;
         return name;
     }
@@ -955,7 +965,7 @@ std::optional<Lowerer::ConstraintName> Lowerer::constraintName(const ast::Expres
     if (found == classFields_.end()) return {};
     const auto& field = d.classes[found->second.declaring.index()].fields[found->second.index];
     if (field.dims.size() > 1) return {};
-    const auto random = field.random;
+    const auto random = field.random || namedRandom(property, scope);
     const auto type = field.type;
     auto base = constraintName(access.value(), scope);
     if (base && !base->variable && !base->handleMatch && sir::isClass(base->type) &&
@@ -964,7 +974,8 @@ std::optional<Lowerer::ConstraintName> Lowerer::constraintName(const ast::Expres
         // belongs to the object (18.4.1). A conditional handle is not followed:
         // the next member access has its own base handle to compare (18.7).
         base->path.push_back(found->second);
-        base->random = random;
+        // A name of the call is the object's own property.
+        base->random = field.random || (base->path.size() == 1 && random);
         base->type = type;
         return base;
     }
@@ -1102,6 +1113,27 @@ Row Lowerer::stateRow(const ast::Expression& e, ConstraintScope& scope) {
     presence.index = validIndex;
     return operation(design_, CO::CheckedState, type,
                      {value, addRow(design_, std::move(presence))});
+}
+
+// Whether a property that is not rand can be random, because a randomize()
+// names it (18.11): in a block of its class any call, and in `with` that one.
+bool Lowerer::namedRandom(const ast::ClassPropertySymbol& property,
+                          const ConstraintScope& scope) const {
+    if (scope.kind == ConstraintScope::Kind::Class) return namedProperties_.contains(&property);
+    return std::find(scope.named.begin(), scope.named.end(), classFields_.at(&property)) !=
+           scope.named.end();
+}
+
+void Lowerer::discoverNamedVariables(const ast::CallExpression& call) {
+    const auto& info = std::get<1>(call.subroutine);
+    if (info.subroutine->knownNameId != slang::parsing::KnownSystemName::Randomize) return;
+    for (const auto* name : call.arguments()) {
+        const auto* symbol =
+            name->kind == ast::ExpressionKind::Assignment ? name->getSymbolReference() : nullptr;
+        if (const auto* property = symbol ? symbol->as_if<ast::ClassPropertySymbol>() : nullptr;
+            property != nullptr && property->randMode == ast::RandMode::None)
+            namedProperties_.insert(property);
+    }
 }
 
 Row Lowerer::stateFieldRow(const ast::Expression& e, ConstraintScope& scope, sir::Type type,
@@ -1932,6 +1964,77 @@ void Lowerer::ensureConstraintBlocks(sir::ClassId id) {
 
 namespace kirimasim::front {
 
+// The variables that `randomize(v, ...)` names (18.11): the only random ones of
+// the object in the call. slang has checked that they are properties of it, or
+// one null, which names none.
+void Lowerer::nameVariables(std::span<const ast::Expression* const> names, sir::ClassId owner,
+                            sir::ConstraintSet& set) {
+    set.named = true;
+    std::vector<sir::ConstraintExprId> domains;
+    std::vector<std::tuple<std::uint32_t, sir::ClassFieldId, sir::ConstraintExprId>> found;
+    for (const auto* name : names) {
+        if (name->type->isNull()) continue;
+        const auto sl = name->sourceRange.start();
+        const auto& property = name->getSymbolReference()->as<ast::ClassPropertySymbol>();
+        const auto at = classFields_.find(&property);
+        if (property.lifetime == ast::VariableLifetime::Static || at == classFields_.end())
+            constraintUnsupported(sl, "randomize() of a static property");
+        if (const auto limit = randomLimit(property); !limit.empty())
+            constraintUnsupported(sl, limit);
+        const auto id = at->second;
+        if (std::any_of(found.begin(), found.end(),
+                        [&](const auto& f) { return std::get<1>(f) == id; }))
+            continue;
+        const auto& field = design_.classes[id.declaring.index()].fields[id.index];
+        sir::ConstraintExprId domain{sir::kNone};
+        if (!field.random) {
+            // The class's set has no row for it. Its blocks can have taken it
+            // for a value of the state if the call was not found before.
+            if (!namedProperties_.contains(&property))
+                constraintUnsupported(sl, "randomize() of a property that is not rand here");
+            if (sir::isIntegral(field.type) && field.dims.empty()) {
+                sir::ConstraintExpr variable;
+                variable.kind = RowKind::Random;
+                variable.type = field.type;
+                variable.path = {id};
+                domain = enumDomain(property.getType(), addRow(design_, std::move(variable)), sl);
+            }
+        }
+        std::uint32_t depth = 0;
+        for (auto c = owner; c != id.declaring && c != sir::kNone;
+             c = design_.classes[c.index()].base)
+            ++depth;
+        found.emplace_back(depth, id, domain);
+    }
+    // In the order of the hooks of a call without names, whatever the order here.
+    std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) {
+        return std::pair{std::get<0>(a), std::get<1>(a).index} <
+               std::pair{std::get<0>(b), std::get<1>(b).index};
+    });
+    for (const auto& [depth, id, domain] : found) {
+        set.fields.push_back(id);
+        domains.push_back(domain);
+    }
+    if (std::any_of(domains.begin(), domains.end(), [](const auto id) { return id != sir::kNone; }))
+        set.domains = std::move(domains);
+}
+
+// The hooks of a call (18.6.2): the object's, then those of the objects that its
+// random handles hold, and before the solve the state that its blocks read.
+void Lowerer::callHooks(bool pre, const Val& object, const sir::ConstraintSet& set,
+                        slang::SourceLocation sl) {
+    const auto all = pre ? RandomMethod::PreRandomize : RandomMethod::PostRandomize;
+    if (!set.named) {
+        callRandomMethod(all, object, {}, sl);
+        return;
+    }
+    callRandomMethod(pre ? RandomMethod::PreRandomizeOwn : RandomMethod::PostRandomizeOwn, object,
+                     {}, sl);
+    for (const auto field : set.fields)
+        if (sir::isClass(randomElement(field))) callObjects(all, field, [&] { return object; }, sl);
+    if (pre) callRandomMethod(RandomMethod::CaptureState, object, {}, sl);
+}
+
 std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
                                            slang::SourceLocation sl) {
     if (!call.isSystemCall()) return {};
@@ -1947,11 +2050,10 @@ std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
     if (method) {
         // obj.randomize() or randomize() in a method: the object's own
         // class chain (18.5, 18.6). The first argument is the object when a
-        // handle is given; arguments that name properties are a later slice.
+        // handle is given; the others name its random variables (18.11).
         const bool handle = !args.empty() && args[0]->kind != ast::ExpressionKind::Assignment &&
                             args[0]->type->isClass();
-        if (args.size() > (handle ? 1U : 0U))
-            constraintUnsupported(sl, "randomize() of some variables of an object");
+        const auto names = args.subspan(handle ? 1 : 0);
         const auto object = handle ? lowerExpr(*args[0]) : classReceiver(sl);
         const auto owner = object.type.object;
         // The object is bound once (RandomizeCallInfo): the names of the
@@ -1961,9 +2063,16 @@ std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
             emitVoid(Op::Fstore, {Operand::frame(bound), object.op}, sl);
             b_.frameVars[extra->thisVar] = bound;
         }
-        callRandomMethod(RandomMethod::PreRandomize, object, {}, sl);
-        sir::ConstraintSetId setId{sir::kNone};
-        std::vector<Operand> ops{Operand::constraintSet(setId), object.op};
+        sir::ConstraintSet set;
+        if (!names.empty()) nameVariables(names, owner, set);
+        callHooks(true, object, set, sl);
+        std::vector<Operand> ops{Operand::constraintSet(sir::ConstraintSetId{sir::kNone}),
+                                 object.op};
+        const auto place = [&] {
+            ops[0] = Operand::constraintSet(
+                sir::ConstraintSetId{static_cast<std::uint32_t>(d.constraintSets.size())});
+            d.constraintSets.push_back(set);
+        };
         if (constraints != nullptr) {
             ConstraintScope scope;
             scope.kind = ConstraintScope::Kind::Inline;
@@ -1971,27 +2080,26 @@ std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
             scope.thisVar = extra->thisVar;
             scope.implicitThis = extra->thisVar == nullptr;
             scope.object = object;
+            scope.named = set.fields;
             std::vector<sir::ConstraintItem> items;
             lowerConstraintBlock(*constraints, scope, items);
-            sir::ConstraintSet set;
             set.blocks = {{"", 0, std::move(items)}};
             set.orders = std::move(scope.orders);
-            setId = sir::ConstraintSetId{static_cast<std::uint32_t>(d.constraintSets.size())};
-            d.constraintSets.push_back(std::move(set));
-            ops[0] = Operand::constraintSet(setId);
+            place();
             for (const auto& state : scope.inlineStates)
                 captureLoopState(state, owner, object, sl);
             // The caller's values and handle matches, taken after pre_randomize
             // (18.6.2, 18.7).
             captureArguments(scope, object, ops, sl);
         }
+        if (constraints == nullptr && set.named) place();
         const auto result = emit(Op::Randomize, sir::s2(32), std::move(ops), sl);
         // post_randomize only after a success (18.6.2).
         const auto ok = emit(Op::Ne, sir::u2(1), {result.op, constant(sir::s2(32), 0).op}, sl);
         const auto post = newBlock(), done = newBlock();
         terminate(Op::BrIf, {ok.op, Operand::block(post), Operand::block(done)}, sl);
         setBlock(post);
-        callRandomMethod(RandomMethod::PostRandomize, object, {}, sl);
+        callHooks(false, object, set, sl);
         terminate(Op::Br, {Operand::block(done)}, sl);
         setBlock(done);
         return coerce(result, rt, sl);

@@ -1,0 +1,3 @@
+random_named_warnings.sv:21:9: warning: randomize() cannot meet the constraints (box::c); it returns 0 and changes no variable [kirima-randomize-failed]
+random_named_warnings.sv:22:9: warning: randomize() cannot meet the constraints (box::c); it returns 0 and changes no variable [kirima-randomize-failed]
+random_named_warnings.sv:23:9: warning: randomize() cannot meet the constraints (box::c, with {...}); it returns 0 and changes no variable [kirima-randomize-failed]

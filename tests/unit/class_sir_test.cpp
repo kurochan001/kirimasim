@@ -1251,6 +1251,66 @@ TEST(ClassSir, ConstraintTablesRejectMalformedRows) {
     }
 }
 
+// The inline set of a call that names its variables (18.11).
+TEST(ClassSir, NamedVariablesVerifyAndRoundTrip) {
+    // Field 0 is not rand; the class's block and the domain read it.
+    const auto named = [](RandomFixture& f, std::vector<ClassFieldId> fields) {
+        f.d.classes[4].fields[0].random = false;
+        f.d.constraintSets[0].variables.clear();
+        f.d.classes[4].fields[1].type = u2(1);
+        ConstraintSet set;
+        set.named = true;
+        set.fields = std::move(fields);
+        f.d.constraintSets.push_back(set);
+        f.randomize();
+        for (auto& in : f.d.processes[0].blocks[0].instrs)
+            if (in.op == Op::Randomize) in.operands[0] = Operand::constraintSet(ConstraintSetId{1});
+    };
+    {
+        RandomFixture f;
+        named(f, {{ClassId{4}, 0}});
+        f.d.constraintSets[1].domains = {ConstraintExprId{2}};
+        EXPECT_EQ(errors(f.d), "");
+        const auto verified = verifyDesign(std::move(f.d));
+        if (!verified.verified) FAIL() << "named fixture did not verify";
+        const auto text = print1(*verified.verified);
+        if (!text) FAIL() << "cannot serialize named fixture";
+        EXPECT_NE(text->find("named=true"), std::string::npos);
+        const auto parsed = parse1(*text);
+        if (!parsed.verified) FAIL() << "cannot read back named fixture";
+        const auto& set = parsed.verified->design().constraintSets.at(1);
+        EXPECT_TRUE(set.named);
+        ASSERT_EQ(set.fields.size(), 1U);
+        EXPECT_EQ(set.fields[0], (ClassFieldId{ClassId{4}, 0}));
+        EXPECT_EQ(print1(*parsed.verified), text);
+    }
+    const auto refused = [&](std::vector<ClassFieldId> fields, const auto& change,
+                             std::string_view words) {
+        RandomFixture f;
+        named(f, std::move(fields));
+        change(f);
+        EXPECT_NE(errors(f.d).find(words), std::string::npos) << words << ": " << errors(f.d);
+    };
+    const auto nothing = [](RandomFixture&) {};
+    const ClassFieldId count{ClassId{4}, 0};
+    refused({}, nothing, "rand field");  // The block's row is random in no call.
+    refused({count, count}, nothing, "named once");
+    refused({count, {ClassId{4}, 9}}, nothing, "can be random");
+    refused({count, {ClassId{1}, 0}}, nothing, "belongs to another class");
+    refused(
+        {count}, [](RandomFixture& f) { f.d.constraintSets[1].named = false; },
+        "belong to an inline set");
+    refused(
+        {count}, [](RandomFixture& f) { f.d.constraintSets[1].references = 1; },
+        "belong to an inline set");
+    refused(
+        {count},
+        [](RandomFixture& f) {
+            f.d.constraintSets[1].domains = {ConstraintExprId{2}, ConstraintExprId{2}};
+        },
+        "one entry per random variable");
+}
+
 TEST(ClassSir, RandomizeNeedsAnInlineSetAClassValueAndArgumentsOfTheirTypes) {
     {
         RandomFixture f;  // A class set is not an inline set.
