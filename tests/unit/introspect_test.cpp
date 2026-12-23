@@ -25,8 +25,9 @@ void elaborate(const char* path, bool cache, inspect::Design& result) {
 
 // INTROSPECTION_SPEC 1. Names and locations must outlive the compilation.
 TEST(Introspection, OwnedInstancesAgreeWithAndWithoutCaching) {
-    for (const auto* path : {"plan.sv", "inspection-fixture.sv", "escaped-paths.sv",
-                             "parameter-values.sv", "bound-metadata.sv", "array.sv"}) {
+    for (const auto* path :
+         {"plan.sv", "inspection-fixture.sv", "escaped-paths.sv", "parameter-values.sv",
+          "bound-metadata.sv", "array.sv", "positions.sv"}) {
         SCOPED_TRACE(path);
         inspect::Design cached, uncached;
         ASSERT_NO_FATAL_FAILURE(elaborate(path, true, cached));

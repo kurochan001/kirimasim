@@ -225,7 +225,7 @@ Use `inspect` to find instance paths before choosing a coverage scope. From the 
   --depth=all --format=json
 ```
 
-The JSON lists `tb` and `tb.dut`. To inspect just the counter, use `--instance=tb.dut`. Inspection ends after elaboration, so a successful result does not guarantee that the design can run.
+The JSON lists `tb` and `tb.dut`. To inspect just the counter, use `--instance=tb.dut`. Inspection ends after elaboration, so a successful result does not guarantee that the design can run. `instanceLocation` and the `location` of each port hold the file, line and column where they are written.
 
 
 ### Check lowering and inspect SIR

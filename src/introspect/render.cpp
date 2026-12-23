@@ -45,6 +45,15 @@ void emitType(std::string& output, const TypeSpec& type) {
     output += '}';
 }
 
+void emitPosition(std::string& output, std::string_view name, const Position& position) {
+    output += R"(,")";
+    output += name;
+    output += R"(":{"file":)";
+    appendJsonString(output, position.file);
+    output += R"(,"line":)" + std::to_string(position.line) + R"(,"column":)" +
+              std::to_string(position.column) + '}';
+}
+
 void emitPort(std::string& output, const Port& port, std::size_t index) {
     output += R"({"index":)" + std::to_string(index) + R"(,"kind":)";
     appendJsonString(output, port.kind);
@@ -56,6 +65,7 @@ void emitPort(std::string& output, const Port& port, std::size_t index) {
         output += R"(,"direction":)";
         appendJsonString(output, port.direction);
     }
+    if (port.position) emitPosition(output, "location", *port.position);
     if (port.type) {
         if (port.type->size) output += R"(,"size":)" + std::to_string(*port.type->size);
         if (!port.type->packed.empty() ||
@@ -121,6 +131,7 @@ void emit(std::string& output, const Design& design, const Instance& instance) {
         appendJsonString(output, instance.location->file);
         output += R"(,"line":)" + std::to_string(instance.location->line) + '}';
     }
+    if (instance.position) emitPosition(output, "instanceLocation", *instance.position);
     if (!instance.library.empty()) {
         output += R"(,"library":)";
         appendJsonString(output, instance.library);

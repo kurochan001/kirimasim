@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `inspect --format=json` gives the file, line and column of every port and of every instance below a top.
+
 ## [0.7.2] - 2026-12-24
 
 This release speeds up native simulation of combinational logic, extends VPI, DPI-C and concurrent assertions, and fixes container and diagnostic errors. Check the change to `always @*` below before upgrading a design with races.

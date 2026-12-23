@@ -182,6 +182,77 @@ def additional_cases():
     assert bound[1]["timescale"] == "10ns / 1ps"
 
 
+def positions():
+    # INTROSPECTION_SPEC 1, 2 and 4. 23.2.2.1–2, 23.3.2, 23.3.3.5, 23.11 and 25.3.
+    # A position is checked against the text found there, so the design may move.
+    source = "positions.sv"
+    lines = (HERE / source).read_bytes().split(b"\n")
+    design = {row["path"]: row for row in rows(source, "--depth=all")}
+
+    def at(position, text, line):
+        assert list(position) == ["file", "line", "column"]
+        assert Path(position["file"]).name == source
+        found = lines[position["line"] - 1]
+        assert line in found and found[position["column"] - 1:].startswith(text), position
+
+    top = design["positions"]
+    assert "instanceLocation" not in top and top["location"]["line"] == 35
+    for path, text, line in (
+        ("l", b"l(", b"link l"), ("first", b"first(", b"ansi first"),
+        ("second", b"second(", b"ansi first"), ("third", b"`CELL(third)", b"`CELL"),
+        ("block.row[1]", b"row[1:0]", b"ansi row"), ("block.row[0]", b"row[1:0]", b"ansi row"),
+        ("o", b"o(a", b"older o"), ("tabbed", b"tabbed(", b"ansi tabbed"),
+        ("first.extra", b"extra(", b"bind ansi"), ("block.row[0].extra", b"extra(", b"bind ansi"),
+    ):
+        row = design["positions." + path]
+        at(row["instanceLocation"], text, line)
+        assert list(row["location"]) == ["file", "line"]
+
+    header = b"module ansi"
+    for path in ("first", "block.row[1]"):
+        for port, (text, line) in zip(design["positions." + path]["ports"], (
+                (b"a,", header), (b"b,", header), (b"`PORT(c)", b"`PORT(c)"), (b"q(y)", b".q(y)"))):
+            at(port["location"], text, line)
+    header = b"module older"
+    older = design["positions.o"]["ports"]
+    expected = ((b"a;", b"  input a;"), (b"renamed(", header), (b"same(same)", header),
+                (b"bus[1:0]", header), (b"{left, right}", header), (b"pair(", header), None,
+                (b"up,", b"link.user"), (b"side(", b".side(other)"))
+    assert len(older) == len(expected)
+    for port, place in zip(older, expected):
+        if place:
+            at(port["location"], *place)
+        else:
+            assert port == {"index": 6, "kind": "null"}
+    for port in older[4:6]:
+        for part, (text, line) in zip(port["parts"], ((b"left;", b"input left"),
+                                                      (b"right;", b"        right;"))):
+            at(part["location"], text, line)
+
+    # Text in an included file stays there. Text output shows no position.
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "ports.svh").write_text("  input logic a\n")
+        (root / "cell.svh").write_text("\n  child u(.a(1'b0));\n")
+        (root / "top.sv").write_text("""module child(
+`include "ports.svh"
+);
+endmodule
+module top;
+`include "cell.svh"
+endmodule
+""")
+        child = json.loads(run("--format=json", "--depth=all", "-I.", "top.sv",
+                               cwd=root).stdout)["instances"][1]
+    place = child["ports"][0]["location"]
+    assert (Path(place["file"]).name, place["line"], place["column"]) == ("ports.svh", 1, 15)
+    place = child["instanceLocation"]
+    assert (Path(place["file"]).name, place["line"], place["column"]) == ("cell.svh", 2, 9)
+    listing = run("--depth=all", source).stdout.splitlines()
+    assert len([line for line in listing if line.startswith("  port ")]) == 40
+    assert all(source not in line for line in listing if line.startswith("  "))
+
+
 def string_parameter_bytes():
     # 6.16 and 6.20. Check overrides and local copies across UTF-8 boundaries.
     cases = [
@@ -256,5 +327,6 @@ module ignored; endmodule
 if __name__ == "__main__":
     plan()
     additional_cases()
+    positions()
     string_parameter_bytes()
     commands()

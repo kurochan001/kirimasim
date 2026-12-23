@@ -32,12 +32,19 @@ struct Connection {
     std::string object;
 };
 
+/// Where a port or an instance is written. The column counts bytes from one.
+struct Position {
+    std::string file;
+    std::size_t line, column;
+};
+
 struct Port {
     std::string name, kind, direction, lowKind, low;
     std::optional<TypeSpec> type;
     std::optional<Connection> high;
     std::string interfacePath, modport;
     std::vector<Range> interfaceRanges;
+    std::optional<Position> position;
     std::vector<Port> parts;
 };
 
@@ -60,7 +67,8 @@ struct Instance {
     std::string path;
     std::string definition;
     std::string kind, library, timescale;
-    std::optional<SourceLocation> location;
+    std::optional<SourceLocation> location;  // of the definition
+    std::optional<Position> position;        // of the instance, none on a top
     bool fromBind = false, boundAncestor = false;
     std::optional<std::size_t> parent;
     std::vector<Port> ports;

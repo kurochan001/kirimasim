@@ -18,7 +18,7 @@
 #include "slang/ast/symbols/ParameterSymbols.h"
 #include "slang/ast/symbols/PortSymbols.h"
 #include "slang/ast/types/AllTypes.h"
-#include "slang/syntax/SyntaxNode.h"
+#include "slang/syntax/AllSyntax.h"
 #include "slang/text/SourceManager.h"
 
 namespace kirimasim::introspect {
@@ -121,11 +121,39 @@ std::string interfacePath(const Symbol& target) {
     return element->getHierarchicalPath();
 }
 
+// Text expanded from a macro is placed at the outermost invocation, as in SIR.
+std::optional<Position> position(slang::SourceLocation location, const SourceManager& manager) {
+    if (!location) return std::nullopt;
+    location = manager.getFullyExpandedLoc(location);
+    return Position{std::string(manager.getFileName(location)), manager.getLineNumber(location),
+                    manager.getColumnNumber(location)};
+}
+
+// INTROSPECTION_SPEC 2. slang places a port of a non-ANSI header at its
+// declaration in the body, also when the header names it or only gives an
+// expression. Such a header has one entry for each port, empty ones included.
+slang::SourceLocation portLocation(const InstanceSymbol& instance, const Symbol& port,
+                                   size_t index) {
+    const auto* syntax = instance.getDefinition().getSyntax();
+    const auto* module = syntax ? syntax->as_if<syntax::ModuleDeclarationSyntax>() : nullptr;
+    const auto* list = module && module->header->ports
+                           ? module->header->ports->as_if<syntax::NonAnsiPortListSyntax>()
+                           : nullptr;
+    if (!list || index >= list->ports.size()) return port.location;
+    const auto& entry = *list->ports[index];
+    if (const auto* named = entry.as_if<syntax::ExplicitNonAnsiPortSyntax>())
+        return named->name.location();
+    return port.name.empty() ? entry.getFirstToken().location() : port.location;
+}
+
 Port copyPort(const InstanceSymbol& instance, const Symbol& symbol, const SourceManager& manager,
-              bool external = true) {
+              std::optional<size_t> index) {
     Port result;
     result.name = symbol.name;
     result.kind = "null";
+    if (symbol.kind != SymbolKind::Port || !symbol.as<PortSymbol>().isNullPort)
+        result.position =
+            position(index ? portLocation(instance, symbol, *index) : symbol.location, manager);
     switch (symbol.kind) {
         case SymbolKind::Port: {
             const auto& port = symbol.as<PortSymbol>();
@@ -142,7 +170,7 @@ Port copyPort(const InstanceSymbol& instance, const Symbol& symbol, const Source
                 result.lowKind = port.isNetPort() ? "net" : "variable";
                 result.low = port.internalSymbol->getHierarchicalPath();
             }
-            if (external) result.high = highConnection(instance.getPortConnection(port), manager);
+            if (index) result.high = highConnection(instance.getPortConnection(port), manager);
             break;
         }
         case SymbolKind::MultiPort: {
@@ -151,7 +179,7 @@ Port copyPort(const InstanceSymbol& instance, const Symbol& symbol, const Source
             result.direction = direction(port.direction);
             result.type = copyType(port.getType());
             for (const auto* part : port.ports) {
-                result.parts.push_back(copyPort(instance, *part, manager, false));
+                result.parts.push_back(copyPort(instance, *part, manager, std::nullopt));
                 if (!result.high)
                     result.high = highConnection(instance.getPortConnection(*part), manager, true);
             }
@@ -235,13 +263,14 @@ void walk(const Symbol& symbol, std::optional<std::size_t> parent, std::vector<I
             if (definition.location)
                 row.location = SourceLocation{std::string(manager.getFileName(definition.location)),
                                               manager.getLineNumber(definition.location)};
+            if (parent) row.position = position(instance.location, manager);
             row.library = definition.sourceLibrary.name;
             if (definition.timeScale) row.timescale = definition.timeScale->toString();
             row.fromBind = instance.body.flags.has(InstanceFlags::FromBind);
             row.boundAncestor = instance.body.flags.has(InstanceFlags::ParentFromBind);
             row.parent = parent;
             for (const auto* port : instance.body.getPortList())
-                row.ports.push_back(copyPort(instance, *port, manager));
+                row.ports.push_back(copyPort(instance, *port, manager, row.ports.size()));
             for (const auto* parameter : instance.body.getParameters())
                 row.parameters.push_back(copyParameter(*parameter));
             const auto index = model.size();
