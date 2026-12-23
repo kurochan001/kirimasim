@@ -167,6 +167,8 @@ endmodule
     else y = 3;
   end
   always @* z = y + 2;
+  // What a force may write keeps its writer outside islands.
+  initial if (0) begin force y = 0; force z = 0; end
   initial begin
     #1; $display("%h %h",y,z);
     x=5; #1; $display("%h %h",y,z);

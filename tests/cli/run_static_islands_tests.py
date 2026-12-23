@@ -151,6 +151,8 @@ def ordinary_native(exe, work):
   logic [3:0] data, first, second;
   always @* first = (data ^ 4'hf);
   always @* second <= first + 1'b1;
+  // What a force may write keeps its writer outside islands.
+  initial if (0) begin force first = 0; force second = 0; end
   initial begin
     #1; $display("%h %h",first,second);
     data=3; #1; $display("%h %h",first,second);
@@ -862,7 +864,7 @@ endmodule
 """)
     rows, _ = profile("--tier=native", ordinary)
     generated, = (r for r in rows if r["name"] == "top.always0" and r["native_calls"])
-    assert generated["island"] is None and "kind" in generated["exclusions"]
+    assert generated["island"] == 0 and not generated["exclusions"]
     assert generated["generation"] == "available" and generated["vm_entries"] == 0
     rows, _ = profile("--tier=auto", f"--cxx={work/'missing-compiler'}", ordinary)
     fallback = rows[generated["process_id"]]
@@ -925,11 +927,13 @@ endmodule
     for state in (2, 4):
         flags = (f"--state={state}",)
         ref, row = execute(source, "--tier=vm", *flags)
-        assert row["vm_entries"] == 2
+        # --state=2 adds the evaluation at time 0 (SCHEDULER_SPEC 6.1).
+        entries = 3 if state == 2 else 2
+        assert row["vm_entries"] == entries
         for source_arg, tier, field in ((source, "--tier=native", "native_calls"),
                                         (f"--load-sir={saved}", "--tier-check", "check_native_calls")):
             output, row = execute(source_arg, tier, *flags)
-            assert output == ref and row[field] == 2, row
+            assert output == ref and row[field] == entries, row
 
     changes = []
     for tier in ("--tier=vm", "--tier=native"):
@@ -1666,8 +1670,8 @@ os.execvp("c++", ["c++", *sys.argv[1:]])
 
 
 def ordinary_comb_at_chain(exe, work):
-    # SIR_SPEC 7.1, CODEGEN_SPEC P15 M1. @* arms first, and a 2-state
-    # zero must not cause a synthetic time-zero evaluation.
+    # SIR_SPEC 7.1, CODEGEN_SPEC "Candidates and reasons". @* arms first.
+    # --state=2 adds one evaluation at time 0 (SCHEDULER_SPEC 6.1, step 7).
     src = work / "comb-at.sv"
     saved = work / "comb-at.sir"
     kinds = "--code-coverage=line,branch"
@@ -1707,16 +1711,16 @@ endmodule
             for mode in ("--tier=vm", "--tier=native", "--tier-check"):
                 actual, counts, report, regions = simulate(mode)
                 assert actual == flat, (state, case, mode)
-                if case != "chain":
-                    assert "members 0" in report.splitlines() and not regions, report
-                    continue
                 assert "members 3" in report.splitlines(), report
-                assert actual[0] == (["start 0 0", "1 a", "3 8", "0 5"] if state == 2 else
+                if case != "chain":
+                    assert not regions, regions
+                    continue
+                assert actual[0] == (["start 0 5", "1 a", "3 8", "0 5"] if state == 2 else
                                      ["start x x", "1 a", "3 8", "x x"])
                 logical = [counts[k] for k in ("wait.subscriptions", "island.member_evals",
                                                 "slot.writes", "slot.changes", "sched.events.active")]
                 if mode == "--tier=vm":
-                    assert not regions and counts["island.member_evals"] == 9
+                    assert not regions and counts["island.member_evals"] == (12 if state == 2 else 9)
                     reference = logical
                 else:
                     assert logical == reference
