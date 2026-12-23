@@ -485,11 +485,11 @@ def unsupported():
     # M5 (proposal section 5).
     yield ('inout_array_slice', 'module leaf(inout wire [1:0] p [0:1]);\nendmodule\n\n'
            'module top;\n  wire [1:0] w [0:3];\n  leaf m(w[1:2]);\nendmodule\n', 'inout port')
-    # A multi-port with a part that is not inout has directed parts, which
-    # M5 does not take.
-    yield ('multiport_mixed', 'module leaf(.p({x, y}));\n  inout wire x;\n  input wire y;\n'
-           'endmodule\n\nmodule top;\n  wire [1:0] w;\n  leaf m(w);\nendmodule\n',
-           "module member 'MultiPort'")
+    # A call that changes something cannot give the bits of several signals:
+    # it would run once for each (SIR_SPEC.md 3.5).
+    yield ('multiport_call', 'module leaf(.p({x, y}));\n  input x;\n  input y;\n'
+           'endmodule\n\nmodule top;\n  leaf m($random);\nendmodule\n',
+           'a call that changes something in the connection of a port made of several signals')
 
 
 def errors():
