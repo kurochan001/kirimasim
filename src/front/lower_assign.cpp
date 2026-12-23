@@ -68,7 +68,7 @@ void Lowerer::aggregateValues(const ast::Expression& e, const ast::Type& t, std:
         return;
     }
     if (!isAggregate(ct)) {
-        out.push_back(coerce(lowerExpr(*r), typeOf(ct, sl), sl));
+        out.push_back(coerce(soughtExpr(*r), typeOf(ct, sl), sl));
         return;
     }
     if (unpackedStruct(ct) != nullptr && structContainerPop(*r, out, sl)) return;

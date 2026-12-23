@@ -829,9 +829,9 @@ private:
         const auto words = (std::size_t{width} + 63) / 64;
         if (words > 4096) return false;
         out_ << "  {\n";
-        const auto left = packedOperand(in.operands[0], "left");
+        const auto left = packedOperand(in.operands[0], "left", sir::seeksConstant(in.op, 0));
         const auto right = in.operands.size() == 2 ? packedOperand(in.operands[1], "right",
-                                                                   sir::hasComparisonMask(in.op))
+                                                                   sir::seeksConstant(in.op, 1))
                                                    : "";
         if (equality) out_ << "    W4 result=kW4One;\n";
         out_ << "    for (unsigned i=0;i<" << words * 2 << ";i+=2) { ";
@@ -1171,9 +1171,7 @@ private:
     }
     std::string expression(const sir::Instr& in) const {
         const auto& ops = in.operands;
-        const auto v = [&](std::size_t i) {
-            return value(ops[i], i == 1 && sir::hasComparisonMask(in.op));
-        };
+        const auto v = [&](std::size_t i) { return value(ops[i], sir::seeksConstant(in.op, i)); };
         const auto w = std::to_string(in.type.width);
         const auto inputWidth = std::to_string(type(ops[0]).width);
         const auto signedInput = sir::isSigned(type(ops[0])) ? "true" : "false";

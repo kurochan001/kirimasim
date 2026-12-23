@@ -3104,12 +3104,17 @@ private:
         }
     }
 
-    // The same constant can also be used as data, so keep consts_ normalized
-    // and take the original mask from the design only for this operand.
-    const sir::Constant* comparisonMask(const sir::Instr& in) const {
-        if (!options_.approximateTwoState || !sir::hasComparisonMask(in.op)) return nullptr;
-        const auto& rhs = in.operands[1];
-        return rhs.kind == Operand::Kind::Const ? &d_.constant(rhs.asConst()) : nullptr;
+    // The constant of an operand that says what to look for
+    // (sir::seeksConstant), when consts_ lacks its x and z: the same constant
+    // can also be used as data, so consts_ stays normalized.
+    const sir::Constant* soughtConstant(const Operand& o) const {
+        return options_.approximateTwoState && o.kind == Operand::Kind::Const
+                   ? &d_.constant(o.asConst())
+                   : nullptr;
+    }
+    W4 soughtValue(const Operand& o) const {
+        const auto* constant = soughtConstant(o);
+        return constant ? constantChunk(*constant, 0) : value(o);
     }
 
     /// A delay operand in ticks of the precision (SIR_SPEC.md 1): 0 when
@@ -6179,12 +6184,18 @@ private:
                     code.constantInputs |= static_cast<std::uint8_t>(1U << i);
                 return true;
             };
+            // A constant that keeps its x and z is not the one in consts_.
+            const auto soughtXz = [&](const sir::Instr& at, unsigned i) {
+                return options_.approximateTwoState && sir::seeksConstant(at.op, i) &&
+                       at.operands[i].kind == Operand::Kind::Const &&
+                       constantChunk(*soughtConstant(at.operands[i]), 0).b != 0;
+            };
             const auto plain = [&](ScalarOp op, unsigned count) {
                 if (!scalar(in.type) || in.operands.size() != count) return false;
                 code.op = op;
                 code.count = static_cast<std::uint8_t>(count);
                 for (unsigned i = 0; i < count; ++i)
-                    if (!input(i, in.operands[i])) return false;
+                    if (!input(i, in.operands[i]) || soughtXz(in, i)) return false;
                 return true;
             };
             const auto cacheSlot = [&](sir::SlotId id) {
@@ -9847,12 +9858,13 @@ private:
         };
         const auto compare = [&](auto fn) {
             const unsigned ow = t(0).width;
-            const std::vector<W4> x = get(0);
-            std::vector<W4> y = get(1);
-            if (const auto* mask = comparisonMask(in))
-                for (std::size_t k = 0; k < y.size(); ++k)
-                    y[k] = constantChunk(*mask, k);
-            set1(fn(x.data(), y.data(), ow));
+            std::array<std::vector<W4>, 2> x{get(0), get(1)};
+            for (std::size_t i = 0; i < x.size(); ++i)
+                if (const auto* constant =
+                        sir::seeksConstant(in.op, i) ? soughtConstant(ops[i]) : nullptr)
+                    for (std::size_t k = 0; k < x[i].size(); ++k)
+                        x[i][k] = constantChunk(*constant, k);
+            set1(fn(x[0].data(), x[1].data(), ow));
         };
         switch (in.op) {
             case Op::Store: {
@@ -10676,10 +10688,7 @@ private:
         const sir::Type rt = in.type;
         const unsigned w = rt.width;
         const auto v = [&](std::size_t i) { return value(ops[i]); };
-        const auto pattern = [&] {
-            if (const auto* mask = comparisonMask(in)) return constantChunk(*mask, 0);
-            return v(1);
-        };
+        const auto sought = [&](std::size_t i) { return soughtValue(ops[i]); };
         const auto t = [&](std::size_t i) { return i == 0 ? info.firstType : typeOf(ops[i]); };
         const auto set = [&](W4 r) {
             // A two-state result has no x or z (VALUE_SEMANTICS.md 1.2).
@@ -11293,12 +11302,12 @@ private:
             case Op::Ge: set(kernel::ge4(v(0), v(1), t(0).width, sir::isSigned(t(0)))); return true;
             case Op::Eq: set(kernel::eq4(v(0), v(1))); return true;
             case Op::Ne: set(kernel::ne4(v(0), v(1))); return true;
-            case Op::Ceq: set(kernel::ceq4(v(0), v(1))); return true;
-            case Op::Cne: set(kernel::cne4(v(0), v(1))); return true;
-            case Op::Weq: set(kernel::weq4(v(0), pattern())); return true;
-            case Op::Wne: set(kernel::wne4(v(0), pattern())); return true;
+            case Op::Ceq: set(kernel::ceq4(sought(0), sought(1))); return true;
+            case Op::Cne: set(kernel::cne4(sought(0), sought(1))); return true;
+            case Op::Weq: set(kernel::weq4(v(0), sought(1))); return true;
+            case Op::Wne: set(kernel::wne4(v(0), sought(1))); return true;
             case Op::MatchMask:
-                set(kernel::caseMatch4(v(0), pattern(), info.textFlag));  // casex
+                set(kernel::caseMatch4(v(0), sought(1), info.textFlag));  // casex
                 return true;
             case Op::Lnot: set(kernel::lnot4(v(0))); return true;
             case Op::Truth: set(kernel::truth4(v(0))); return true;
@@ -12477,7 +12486,7 @@ private:
                 // control bits.
                 bool zeros = false, ones = false, zs = false, xs = false;
                 for (std::size_t i = 2; i < ops.size(); ++i) {
-                    const W4 c = value(ops[i]);
+                    const W4 c = soughtValue(ops[i]);
                     const bool a = (c.a & 1U) != 0;
                     const bool b = (c.b & 1U) != 0;
                     zeros = zeros || (!a && !b);

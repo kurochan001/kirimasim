@@ -298,10 +298,13 @@ enum class Op : std::uint8_t {
 #undef KIRIMASIM_SIR_OP
 };
 
-/// A constant on the right is a comparison mask, even in approximate
-/// two-state execution (SIR_SPEC 5.2). The left operand is ordinary data.
-constexpr bool hasComparisonMask(Op op) {
-    return op == Op::MatchMask || op == Op::Weq || op == Op::Wne;
+/// Whether a constant as operand k of a comparison says what to look for, so
+/// that it keeps its x and z in approximate two-state execution (SIR_SPEC 5.2):
+/// the mask on the right of a wildcard match, and either side of === and !==.
+/// The control bits of $countbits are the same. Any other constant is data.
+constexpr bool seeksConstant(Op op, std::size_t k) {
+    if (op == Op::MatchMask || op == Op::Weq || op == Op::Wne) return k == 1;
+    return (op == Op::Ceq || op == Op::Cne) && k < 2;
 }
 
 /// Edge of an event-control item.

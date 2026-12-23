@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A conditional operator with an x or z condition no longer stops with an internal error on queues and dynamic arrays whose elements are associative arrays (#350).
+- With `--state=2`, `$isunknown` is 0 for every value, and `===`, `!==`, `case` and `$countbits` no longer take a known value for an x or z constant. A wildcard item made of parts, such as `casez (op) {2'b01, 2'b??}:`, now matches (#351).
 
 ## [0.7.2] - 2026-12-24
 

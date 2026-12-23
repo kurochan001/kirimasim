@@ -363,6 +363,15 @@ std::optional<slang::ConstantValue> Lowerer::constantValue(const ast::Expression
     return cv;
 }
 
+Val Lowerer::soughtExpr(const ast::Expression& e) {
+    if (e.type->isIntegral() && e.type->isFourState() && !hasConditionChecks(e))
+        if (const auto value = constantValue(e);
+            value && value->isInteger() && value->integer().hasUnknown())
+            return constantFrom(*value, typeOf(*e.type, e.sourceRange.start()),
+                                e.sourceRange.start());
+    return lowerExpr(e);
+}
+
 std::optional<std::int64_t> Lowerer::constInt(const ast::Expression& e) {
     const std::optional<slang::ConstantValue> cv = constantValue(e);
     if (!cv || !cv->isInteger() || cv->integer().hasUnknown()) return std::nullopt;
@@ -1549,7 +1558,7 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
         };
         if (name == "$countbits") {
             for (std::size_t i = 1; i < args.size(); ++i) {
-                Val c = lowerExpr(*args[i]);
+                Val c = soughtExpr(*args[i]);
                 if (!sir::isIntegral(c.type)) unsupported(sl, "control bit of this type");
                 c = coerce(c, integral(sir::isFourState(c.type), false, c.type.width), sl);
                 ops.push_back(coerce(c, sir::u4(1), sl).op);  // its LSB
@@ -1940,7 +1949,7 @@ Val Lowerer::insideMatch(const Val& v, const ast::Expression& e, slang::SourceLo
         }
         return arrayMatch(v, baseOf(*a), a->indices, sl);
     }
-    return memberMatch(v, lowerExpr(e), sl);
+    return memberMatch(v, soughtExpr(e), sl);
 }
 
 Val Lowerer::containerMatch(const Val& v, const Val& container, slang::SourceLocation sl) {
@@ -2022,8 +2031,11 @@ Val Lowerer::lowerBinary(const ast::Expression& e, std::vector<Val>* terms) {
     };
     // Comparisons: both sides in one type; a 1-bit result.
     const auto compare = [&](Op op) {
-        const Val l = lowerExpr(b.left());
-        const Val r = lowerExpr(b.right());
+        const auto side = [&](const ast::Expression& e, std::size_t k) {
+            return sir::seeksConstant(op, k) ? soughtExpr(e) : lowerExpr(e);
+        };
+        const Val l = side(b.left(), 0);
+        const Val r = side(b.right(), 1);
         return coerce(compareValues(op, l, r, sl), rt, sl);
     };
     const auto logical = [&](Op op) {

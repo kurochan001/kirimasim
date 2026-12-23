@@ -330,12 +330,12 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
                                   : (allSigned ? sir::s2(width) : sir::u2(width));
         const auto at = c.expr.sourceRange.start();
         return guardOver(reads, at, [&] {
-            const Val x = coerce(lowerExpr(c.expr), ct, at);
+            const Val x = coerce(soughtExpr(c.expr), ct, at);
             std::optional<Val> any;
             for (const auto* e : group.expressions) {
                 const auto isl = e->sourceRange.start();
                 const Val eq =
-                    emit(sir::Op::Ceq, sir::u2(1), {x.op, coerce(lowerExpr(*e), ct, isl).op}, isl);
+                    emit(sir::Op::Ceq, sir::u2(1), {x.op, coerce(soughtExpr(*e), ct, isl).op}, isl);
                 any = any ? emit(sir::Op::Or, sir::u2(1), {any->op, eq.op}, isl) : eq;
             }
             return *any;

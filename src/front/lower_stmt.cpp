@@ -1945,7 +1945,8 @@ void Lowerer::lowerCaseArms(const ast::Expression& expr, ast::CaseStatementCondi
     if (!inside && !byValue && width == 0) unsupported(sl, "a value of no bits");
     const Type ct = four ? (allSigned ? sir::s4(width) : sir::u4(width))
                          : (allSigned ? sir::s2(width) : sir::u2(width));
-    const Val selector = lowerExpr(expr);
+    const Val selector =
+        condition == ast::CaseStatementCondition::Normal ? soughtExpr(expr) : lowerExpr(expr);
     markCondition(selector, "case", sl);
     const Val x = inside || byValue ? selector : coerce(selector, ct, sl);
     std::vector<sir::BlockId> bodies;
@@ -1959,7 +1960,7 @@ void Lowerer::lowerCaseArms(const ast::Expression& expr, ast::CaseStatementCondi
             return coerce(lowerInside(x, item, isl), sir::u2(1), isl);
         }
         if (byValue) return compareValues(Op::Eq, x, lowerExpr(e), isl);
-        const Val v = coerce(lowerExpr(e), ct, isl);
+        const Val v = coerce(soughtExpr(e), ct, isl);
         if (condition == ast::CaseStatementCondition::Normal)
             return emit(Op::Ceq, sir::u2(1), {x.op, v.op}, isl);
         const bool casex = condition == ast::CaseStatementCondition::WildcardXOrZ;

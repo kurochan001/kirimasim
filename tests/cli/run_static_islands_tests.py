@@ -446,6 +446,85 @@ endmodule
                     assert len(generated) == 3 * len(widths), rows
 
 
+def sought_constants(exe, work):
+    # :issue: 351
+    # 11.4.5, 11.4.6, 11.4.13, 12.5 and 20.9 (SIR_SPEC.md 5.2). The x and z of
+    # a constant that a comparison looks for stay in two-state mode, so both
+    # modes give the same result for a known value: here one that differs
+    # from the constant only where that has x or z.
+    source = work / "sought.sv"
+    saved = work / "sought.sir"
+    report = work / "sought.jsonl"
+    widths = (4, 64, 65, 129)
+    modules = []
+    for width in widths:
+        inner = width - 2
+        spellings = (f"{width}'b1{'x' * inner}0", "P", f"{{1'b1, {inner}'b{'x' * inner}, 1'b0}}",
+                     f"{{1'b1, {{{inner}{{1'bz}}}}, 1'b0}}")
+        forms = [("v === {}", 0), ("v !== {}", 1), ("{} === v", 0), ("{} !== v", 1),
+                 ("v ==? {}", 1), ("v !=? {}", 0), ("v inside {{{}}}", 1)]
+        compared = [(form.format(k), bit) for form, bit in forms for k in spellings]
+        counted = [("$isunknown(v)", 0), ("$countbits(v, 'x) != 0", 0), ("$countbits(v, 'x, 'z) != 0", 0),
+                   ("$countbits(v, {1'b0, 1'bz}) != 0", 0), ("$countbits(v, P[1]) != 0", 0),
+                   (f"$countbits(v, 1'b0) == {width - 1}", 1)]
+        cases = "".join(f"    {word} ({subject}) {item}: r[{i}] = 1; default: r[{i}] = 0; endcase\n"
+                        for i, (word, subject, item) in enumerate(
+                            [("case", "v", k) for k in spellings] + [("case", k, "v") for k in spellings]
+                            + [("casez", "v", spellings[3])] + [("casex", "v", k) for k in spellings]))
+        n, m = len(compared), len(counted)
+        first = ", ".join(e for e, _ in compared)
+        second = ", ".join(e for e, _ in counted)
+        modules.append(f"""module m{width};
+  localparam logic [{width - 1}:0] P = {spellings[0]};
+  typedef struct {{logic [{width - 1}:0] a; logic b;}} pair;
+  logic [{width - 1}:0] v = {width}'b1{'0' * (width - 1)}, stored = P;
+  pair p;
+  logic clk = 0, bad = 0;
+  wire [{n - 1}:0] w1 = {{{first}}};
+  wire [{m - 1}:0] w2 = {{{second}}};
+  logic [{n - 1}:0] c1; logic [{m - 1}:0] c2;
+  always_comb begin c1 = {{{first}}}; c2 = {{{second}}}; end
+  class reader;
+    logic [{width - 1}:0] v;
+    function logic [{n + m - 1}:0] get(); return {{{first}, {second}}}; endfunction
+  endclass
+  function automatic logic [12:0] items(logic [{width - 1}:0] v);
+    logic [12:0] r;
+{cases}    return r;
+  endfunction
+  assert property (@(posedge clk) !$isunknown(v) && v !== P && v !== {spellings[3]}) else bad = 1;
+  initial begin
+    static reader o = new;
+    #1 clk = 1; #1 o.v = v; p = '{{v, 1'b0}};
+    $display("{width} %b %b", w1, w2);
+    $display("{width} %b %b", c1, c2);
+    $display("{width} %b", o.get());
+    $display("{width} %b %b", items(v), bad);
+    $display("{width} %b %b", p === pair'{{P, 1'b0}}, p === pair'{{{spellings[2]}, 1'b0}});
+    $display("{width} data %b %b", v === stored, v === {{v[{width - 1}], {inner}'b{'x' * inner}, 1'b0}});
+  end
+endmodule
+""")
+    source.write_text("".join(modules))
+    saved.write_text(run(exe, work, "--dump-sir=1", source).stdout)
+    one = "".join(str(bit) for _, bit in compared)
+    two = "".join(str(bit) for _, bit in counted)
+    for state in (2, 4):
+        # A variable, and an operand that is not wholly constant, are data.
+        data = "1 1" if state == 2 else "0 0"
+        expected = sorted(f"{width} {text}" for width in widths for text in
+                          (f"{one} {two}", f"{one} {two}", one + two, "1111100000000 0", "0 0",
+                           f"data {data}"))
+        for design in (source, f"--load-sir={saved}"):
+            for tier in ("--tier=vm", "--tier=native", "--tier-check"):
+                got = run(exe, work, f"--state={state}", tier, f"--cache-dir={work}/cache",
+                          f"--report-tier={report}", design)
+                assert sorted(got.stdout.splitlines()) == expected, (state, tier, design, got.stdout)
+                if tier == "--tier=native":
+                    rows = [json.loads(line) for line in report.read_text().splitlines()]
+                    assert sum(1 for r in rows if r["island"] is not None and r["native_calls"]) >= len(widths), rows
+
+
 def wide_indexed_selects(exe, work):
     # 11.5.1. Read the same range from both ends. Check every bit,
     # including words wholly outside the source and a partial last word.
@@ -2040,6 +2119,7 @@ def main():
             run(exe, work, "--report-islands=", code=2)
         if args.group in (None, "native"):
             comparison_masks(exe, work)
+            sought_constants(exe, work)
             wide_indexed_selects(exe, work)
             indexed_native_storage(exe, work)
             native_level_udp(exe, work)

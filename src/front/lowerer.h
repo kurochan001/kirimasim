@@ -1311,6 +1311,10 @@ public:
     /// The value of an expression slang can evaluate as a constant.
     std::optional<slang::ConstantValue> constantValue(const ast::Expression& e,
                                                       const ast::Symbol* scope = nullptr);
+    /// An operand that says what a comparison looks for (SIR_SPEC.md 5.2): a
+    /// constant expression with x or z is one constant, whose x and z
+    /// approximate two-state execution keeps (sir::seeksConstant).
+    Val soughtExpr(const ast::Expression& e);
     /// The same as a 64-bit integer, if it is one without x or z bits.
     std::optional<std::int64_t> constInt(const ast::Expression& e);
     Val constant(sir::Type t, std::uint64_t a, std::uint64_t b = 0);
