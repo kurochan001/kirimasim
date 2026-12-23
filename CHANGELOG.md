@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `inspect --format=json` gives the file, line and column of every port and of every instance below a top.
+- `-G<name>=<value>` overrides a parameter of the top modules from the command line, for a simulation, `parse`, `inspect`, `lib-create` and `--dump-sir`. A name that no top module has is an error.
 - A class can call `pre_randomize` or `post_randomize` also when no class of its chain defines it, as in `super.pre_randomize()` (18.6.2). The call runs the nearest definition, or nothing.
 
 ## [0.7.2] - 2026-12-24

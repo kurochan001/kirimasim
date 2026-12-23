@@ -91,6 +91,13 @@ struct Unsupported {};
 bool chooseConfigTop(slang::driver::Driver& driver, std::string& diagnostics,
                      std::optional<InputError>& firstError);
 
+/// Checks the -G options against the parameters of the top modules (CLI.md
+/// 2.1), as slang lets a name pass that no top module has. Adds one error for
+/// each option at fault and returns their number.
+std::size_t checkParameterOverrides(const slang::driver::Driver& driver,
+                                    slang::ast::Compilation& compilation, std::string& diagnostics,
+                                    std::optional<InputError>& firstError);
+
 /// Gives slang its command line: the files and options in `args`, always
 /// with the IEEE 1800-2023 version (CLI.md 2.1), and all of slang's work
 /// on the calling thread, whose stack the driver sizes, not on slang's

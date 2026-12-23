@@ -226,6 +226,11 @@ add_test(NAME cli/front_options
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/front_options PROPERTIES LABELS Cli)
 
+add_test(NAME cli/parameter_option
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_parameter_option_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/parameter_option PROPERTIES LABELS Cli)
+
 add_test(NAME cli/clocking
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_clocking_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

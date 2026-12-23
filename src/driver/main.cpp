@@ -119,6 +119,7 @@ and requires a source build of kirimasim.
 Source input
   -f <file>   --top=<name> or --top <name>   --single-unit
   -I<dir> or -I <dir>   -D<name>[=<value>] or -D <name>[=<value>]
+  -G<name>=<value> or -G <name>=<value>  Override a parameter of the top modules
   -y<dir> or -y <dir>   --libdir=<dir>   +libext+<ext>
   +incdir+<dir>   +define+<name>[=<value>]   --timescale=<unit>/<precision>
   -W<name>   -Wno-<name>   -Werror[=<name>]   -Wno-error=<name>
@@ -314,7 +315,7 @@ bool isInputArgument(std::string_view arg) {
          {"-f", "--top", "--single-unit", "--help", "-h", "--version"})
         if (arg == exact) return true;
     for (const std::string_view prefix :
-         {"-I", "-D", "-y", "--libdir=", "--top=", "--vpi=", "-W",
+         {"-I", "-D", "-G", "-y", "--libdir=", "--top=", "--vpi=", "-W",
           "--compat=", "--max-hierarchy-depth=", "--max-generate-steps=", "--max-constexpr-depth=",
           "--max-constexpr-steps=", "--error-limit=", "--timescale="})
         if (arg.starts_with(prefix)) return true;
@@ -795,7 +796,7 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
         } else if (arg == "--wave-glitches") {
             o.waveGlitches = true;
         } else if (arg.starts_with("-I") || arg.starts_with("-D") || arg.starts_with("-y") ||
-                   arg.starts_with("--libdir=")) {
+                   arg.starts_with("-G") || arg.starts_with("--libdir=")) {
             const bool longDirectory = arg.starts_with("--libdir=");
             const auto name = longDirectory ? std::string_view("--libdir") : arg.substr(0, 2);
             const bool separate = arg == name;
@@ -807,9 +808,11 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
                 }
                 value = argv[++i];
             }
-            if (value.empty() || (name == "-D" && value.front() == '=')) {
+            if (value.empty() || ((name == "-D" || name == "-G") && value.front() == '=')) {
                 report.error("%.*s needs a nonempty %s", static_cast<int>(name.size()), name.data(),
-                             name == "-D" ? "macro name" : "directory");
+                             name == "-D"   ? "macro name"
+                             : name == "-G" ? "<name>=<value>"
+                                            : "directory");
                 return kExitInputError;
             }
             o.slangArgs.emplace_back(arg);

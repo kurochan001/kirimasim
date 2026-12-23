@@ -521,6 +521,25 @@ their own rules; see [system tasks](spec/SYSTEM_TASKS.md).
 
 The counter example does not use random values, so its samples do not change.
 
+### Override a parameter of the top module
+
+`-G<name>=<value>` or `-G <name>=<value>` gives a parameter of the top module
+another value, without a change of the source:
+
+```sh
+"$KIRIMASIM" inspect --top=counter -GWIDTH=16 docs/examples/user_manual/counter.sv
+```
+
+This shows `parameter WIDTH = 16`. The option works the same way for a
+simulation, `parse`, `lib-create` and `--dump-sir`.
+
+- The value is a constant expression: `16`, `4'b1x0z`, `1.25`, `pkg::FAST`.
+  A string keeps its own quotes, so write `-GNAME='"fast"'` in a shell.
+- Every top module that has the parameter gets the value. Instances below the
+  top do not change.
+- A name that no top module has is an error, and so are a `localparam`, a type
+  parameter, a path such as `top.u.W` and the same name twice.
+
 ## Control simulation time
 
 Simulation time belongs to the design, while wall-clock time measures the wait on your

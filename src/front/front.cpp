@@ -17,6 +17,9 @@
 #include "query_checks.h"
 #include "slang/analysis/AnalysisManager.h"
 #include "slang/ast/Compilation.h"
+#include "slang/ast/symbols/CompilationUnitSymbols.h"
+#include "slang/ast/symbols/InstanceSymbols.h"
+#include "slang/ast/symbols/ParameterSymbols.h"
 #include "slang/diagnostics/AnalysisDiags.h"
 #include "slang/driver/Driver.h"
 #include "slang/syntax/AllSyntax.h"
@@ -173,6 +176,54 @@ bool chooseConfigTop(slang::driver::Driver& driver, std::string& diagnostics,
     return true;
 }
 
+std::size_t checkParameterOverrides(const slang::driver::Driver& driver,
+                                    slang::ast::Compilation& compilation, std::string& diagnostics,
+                                    std::optional<InputError>& firstError) {
+    namespace ast = slang::ast;
+    const auto& options = driver.options.paramOverrides;
+    if (options.empty()) return 0;
+    const auto tops = compilation.getRoot().topInstances;
+
+    // Why -G<name> cannot override a parameter; empty if it can.
+    const auto objection = [&](std::string_view name) -> std::string {
+        bool found = false;
+        for (const auto* top : tops) {
+            for (const auto* parameter : top->body.getParameters()) {
+                if (parameter->symbol.name != name) continue;
+                const bool local = parameter->isLocalParam();
+                if (local || parameter->symbol.kind == ast::SymbolKind::TypeParameter)
+                    return "'" + std::string(name) + "' of top module '" + std::string(top->name) +
+                           "' is a " + (local ? "localparam (6.20.4)" : "type parameter");
+                found = true;
+            }
+        }
+        return found ? "" : "no top module has a parameter '" + std::string(name) + "'";
+    };
+    std::size_t errors = 0;
+    std::vector<std::string_view> seen;
+    for (const std::string& option : options) {
+        const std::string_view text = option;
+        const auto equals = text.find('=');
+        const auto name = text.substr(0, equals);
+        std::string message;
+        if (equals == std::string_view::npos || name.empty() || equals + 1 == text.size())
+            message = "it needs the form -G<name>=<value>";
+        else if (name.find('.') != std::string_view::npos)
+            message = "a path is not allowed; name a parameter of a top module";
+        else if (std::find(seen.begin(), seen.end(), name) != seen.end())
+            message = "'" + std::string(name) + "' is given more than once";
+        else
+            message = objection(name);
+        seen.push_back(name);
+        if (message.empty()) continue;
+        message.insert(0, "-G" + option + ": ");
+        diagnostics.append("kirimasim: error: ").append(message).append("\n");
+        if (!firstError) firstError.emplace(InputError{std::move(message)});
+        ++errors;
+    }
+    return errors;
+}
+
 ParseResult parseAndElaborate(std::span<const std::string> files) {
     return elaborate(files, {}, {});
 }
@@ -206,6 +257,7 @@ ParseResult elaborate(std::span<const std::string> files, std::span<const Foreig
         return result;
     }
     bool compiled = false;
+    std::size_t overrideErrors = 0;
     QueryCheckResult queries;
     if (parsed) {
         auto compilation = driver.createCompilation();
@@ -216,19 +268,21 @@ ParseResult elaborate(std::span<const std::string> files, std::span<const Foreig
             result.numErrors = 1;
             return result;
         }
+        overrideErrors =
+            checkParameterOverrides(driver, *compilation, result.diagnostics, result.firstError);
         driver.reportCompilation(*compilation, /* quiet */ true);
         driver.runAnalysis(*compilation);
         compiled = driver.reportDiagnostics(/* quiet */ true);
-        if (compiled) {
+        if (compiled && overrideErrors == 0) {
             queries = checkElaboratedDeclarations(*compilation);
             if (visit && queries.numErrors == 0) visit(*compilation);
         }
     }
 
     if (!result.firstError) result.firstError = std::move(queries.firstError);
-    result.numErrors = driver.diagEngine.getNumErrors() + queries.numErrors;
+    result.numErrors = driver.diagEngine.getNumErrors() + queries.numErrors + overrideErrors;
     result.numWarnings = driver.diagEngine.getNumWarnings();
-    result.diagnostics = client->getString() + queries.diagnostics;
+    result.diagnostics += client->getString() + queries.diagnostics;
     result.success = parsed && compiled && result.numErrors == 0;
     return result;
 }

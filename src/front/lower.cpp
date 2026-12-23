@@ -4258,13 +4258,15 @@ CompileResult compileWithStartup(std::span<const std::string> args, CompileOptio
         result.numErrors = 1;
         return result;
     }
+    const auto overrideErrors =
+        checkParameterOverrides(driver, *compilation, result.diagnostics, result.firstError);
     driver.reportCompilation(*compilation, /* quiet */ true);
     // slang's analysis checks the writers and drivers of variables and nets
     // (SCHEDULER_SPEC.md 6.4, 12), here as for `kirimasim parse`.
     auto analysis = driver.runAnalysis(*compilation);
-    result.numErrors = driver.diagEngine.getNumErrors();
+    result.numErrors = driver.diagEngine.getNumErrors() + overrideErrors;
     result.numWarnings = driver.diagEngine.getNumWarnings();
-    result.diagnostics = client->getString();
+    result.diagnostics += client->getString();
     if (result.numErrors != 0) return result;
 
     const auto drivers = checkExecutableDrivers(*compilation, *analysis, driver.diagEngine);
