@@ -1222,8 +1222,10 @@ def mutant_failed_names() -> None:
     if skipped != {"suite/c"} or failed != ["suite/b", "Unit.Killed", "suite/d"]:
         failures.append(f"mutants: skipped {skipped}, failed {failed}")
     for large in (False, True):
+        # The one to be stopped lives long enough to be seen on a busy host.
         test = [sys.executable, "-c",
-                "import sys, time; b = b'x' * (160 << 20); time.sleep(1)", "Large.Test"]
+                f"import time; b = b'x' * (160 << 20); time.sleep({1 if large else 60})",
+                "Large.Test"]
         ctest = [sys.executable, "-c",
                  f"import subprocess, sys; sys.exit(subprocess.call({test!r}) != 0)"]
         with mock.patch.object(runner, "LARGE_TESTS_MIB", {"Large.Test": 2048} if large else {}), \
