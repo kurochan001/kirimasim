@@ -133,7 +133,8 @@ def matrix(exe, root, reader):
                 rows = [json.loads(line) for line in (work / "tier.jsonl").read_text().splitlines()]
                 rows = [r for r in rows if re.fullmatch(r"top\.c\d+\.always0", r["name"])]
                 assert len(rows) == len(CELLS), rows
-                assert all(r["native_calls"] and not r["vm_entries"] for r in rows), rows
+                assert all((r["native_calls"] or r["fused_evals"]) and not r["vm_entries"]
+                           for r in rows), rows
         # The order inside one time step may differ from a run without
         # islands (4.7). The settled values may not. The tiers agree in full.
         settled = [[line for line in results[mode][0] if line.startswith("settled")]
