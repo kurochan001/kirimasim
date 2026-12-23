@@ -2,7 +2,7 @@
 
 [日本語](p14-integrated-debug-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-01. Base `d40be856`. Status: approved by the maintainer on 2026-12-23, with M0 first in the order and the decisions recorded in "Approvals"; not started. Written at the maintainer's request of 2026-12-01 for a plan that brings kirimasim, the Surfer waveform viewer and VS Code together into an integrated debug environment, and for how its schematics are made. It follows an investigation of the open-source parts available (see "Sources"). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals" and are made only after a person approves them.
+Date: 2026-12-01. Base `d40be856`. Status: approved by the maintainer on 2026-12-23, with M0 first in the order and the decisions recorded in "Approvals"; M0 is [measured](p14-m0-measurements.md). Written at the maintainer's request of 2026-12-01 for a plan that brings kirimasim, the Surfer waveform viewer and VS Code together into an integrated debug environment, and for how its schematics are made. It follows an investigation of the open-source parts available (see "Sources"). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals" and are made only after a person approves them.
 
 ## Purpose
 

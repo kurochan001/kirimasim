@@ -1,0 +1,506 @@
+{
+ "milestone": "P14 M0",
+ "measured": ["2026-12-23", "2026-12-24"],
+ "prototype": {
+  "repository": "https://github.com/kurochan001/kirimasim-vscode",
+  "branch": "p14-m0",
+  "commit": "68d136ca3438dccfe2e6ed2d8b4bbc955caa9ac4",
+  "directory": "prototype/p14-m0"
+ },
+ "simulator": {
+  "version": "kirimasim 0.7.1 (commit e7a1e0c8ec14), built with AppleClang 21.0.0.21000101",
+  "binary_sha256": "5f9b8ed7b48a59fd836bc0acfe4ce830dd1af6d0350f99f22028ea00ac233982"
+ },
+ "machine": {
+  "cpu": "Apple M5 Max",
+  "logical_cpus": 18,
+  "memory_gib": 128,
+  "os": "macOS 27.3 arm64"
+ },
+ "software": {
+  "elkjs": "0.12.2",
+  "elkjs_integrity": "sha512-YC42gyUwsOeKWB/EVTr1abEnNhDEoz+qeLshCBufNW0qrJPcxk+/s1lih4Sbke4BOgjficJGvJ2D9jL/QTC/ew==",
+  "chrome": "159.0.8154.113",
+  "vscode": "1.151.1",
+  "node": "26.13.1",
+  "yosys": "0.70+post (git sha1 0c11ea098be0)",
+  "netlistsvg": "1.0.2"
+ },
+ "inputs": {
+  "circuits": "../2026-12-12/daily25.json",
+  "ibex": "../2026-11-29/ibex-icarus14-vm-native.json",
+  "without_hardware": ["casez_struct", "dyn_queue", "fork_join", "func_call", "nba_burst", "proc_wait", "string_fmt", "wide_arith", "word_boundary", "wide_divide", "packed_slice", "memory_scatter", "fourstate_arith"],
+  "signals": {
+   "comb_chain": 8,
+   "gate_udp": 2,
+   "mem_rw": 7,
+   "nba_shift": 4,
+   "fourstate_mix": 1,
+   "fifo_stream": 15,
+   "uart_loopback": 18,
+   "bus_fabric": 23,
+   "hierarchy_fanout": 257,
+   "event_fanout": 1,
+   "clock_domains": 6,
+   "resolved_bus": 5,
+   "ibex": 898
+  },
+  "picked_per_design": 200,
+  "seed": 14
+ },
+ "layout": {
+  "raw": "p14-m0-layout.json",
+  "pages_at_a_time": 3,
+  "limit_seconds": 60,
+  "groups": [
+   {"parts": [0, 1, 2], "seconds": 666, "max_load": 7.4, "kept": true},
+   {"parts": [3, 4, 5], "seconds": 501, "max_load": 9.5, "kept": true},
+   {"parts": [6, 7, 8], "seconds": 731, "max_load": 37.9, "kept": false},
+   {"parts": [6, 7, 8], "seconds": 731, "max_load": 27.6, "kept": false},
+   {"slices": [6, 18, 30], "seconds": 207, "max_load": 29.2, "kept": false},
+   {"slices": [6, 18, 30], "seconds": 206, "max_load": 12.5, "kept": false},
+   {"slices": [6, 18, 30], "seconds": 170, "max_load": 5.4, "kept": true},
+   {"slices": [42, 54, 7], "seconds": 136, "max_load": 4.5, "kept": true},
+   {"slices": [19, 31, 43], "seconds": 136, "max_load": 5.9, "kept": true},
+   {"slices": [55, 8, 20], "seconds": 164, "max_load": 6.0, "kept": true},
+   {"slices": [32, 44, 56], "seconds": 150, "max_load": 4.7, "kept": true},
+   {"slices": [9, 21, 33], "seconds": 72, "max_load": 4.3, "kept": true},
+   {"slices": [45, 57, 10], "seconds": 227, "max_load": 7.2, "kept": true},
+   {"slices": [22, 34, 46], "seconds": 94, "max_load": 5.4, "kept": true},
+   {"slices": [58, 11, 23], "seconds": 124, "max_load": 5.9, "kept": true},
+   {"slices": [35, 47, 59], "seconds": 132, "max_load": 8.5, "kept": true}
+  ],
+  "every_graph": {
+   "bk": {"signals": 3014, "graphs": 2188, "failed": {}, "most_nodes": 1538, "median_ms": 0.7, "p95_ms": 460.4, "max_ms": 2148.3, "within_1_s": 2990},
+   "ns": {"signals": 3014, "graphs": 2188, "failed": {"timeout": 2, "stack": 37}, "most_nodes": 1538, "median_ms": 0.7, "p95_ms": 5138.4, "max_ms": 58909.7, "within_1_s": 2682}
+  },
+  "rows": [
+   {"inputs": "circuits", "set": "module", "level": "assign", "placement": "bk", "signals": 18, "graphs": 18, "failed": {}, "most_nodes": 258, "median_ms": 4.5, "p95_ms": 287.9, "max_ms": 287.9, "within_1_s": 18},
+   {"inputs": "circuits", "set": "module", "level": "assign", "placement": "ns", "signals": 18, "graphs": 18, "failed": {}, "most_nodes": 258, "median_ms": 5.1, "p95_ms": 381.8, "max_ms": 381.8, "within_1_s": 18},
+   {"inputs": "circuits", "set": "module", "level": "operator", "placement": "bk", "signals": 18, "graphs": 18, "failed": {}, "most_nodes": 1538, "median_ms": 7.2, "p95_ms": 1385.0, "max_ms": 1385.0, "within_1_s": 17},
+   {"inputs": "circuits", "set": "module", "level": "operator", "placement": "ns", "signals": 18, "graphs": 18, "failed": {}, "most_nodes": 1538, "median_ms": 10.0, "p95_ms": 7738.5, "max_ms": 7738.5, "within_1_s": 17},
+   {"inputs": "circuits", "set": "cone 3", "level": "assign", "placement": "bk", "signals": 290, "graphs": 169, "failed": {}, "most_nodes": 258, "median_ms": 0.3, "p95_ms": 7.0, "max_ms": 300.2, "within_1_s": 290},
+   {"inputs": "circuits", "set": "cone 3", "level": "assign", "placement": "ns", "signals": 290, "graphs": 169, "failed": {}, "most_nodes": 258, "median_ms": 0.3, "p95_ms": 7.1, "max_ms": 390.0, "within_1_s": 290},
+   {"inputs": "circuits", "set": "cone 3", "level": "operator", "placement": "bk", "signals": 290, "graphs": 175, "failed": {}, "most_nodes": 1281, "median_ms": 0.6, "p95_ms": 2.9, "max_ms": 1197.4, "within_1_s": 289},
+   {"inputs": "circuits", "set": "cone 3", "level": "operator", "placement": "ns", "signals": 290, "graphs": 175, "failed": {}, "most_nodes": 1281, "median_ms": 0.6, "p95_ms": 3.0, "max_ms": 4315.1, "within_1_s": 289},
+   {"inputs": "circuits", "set": "cone 5", "level": "assign", "placement": "bk", "signals": 290, "graphs": 167, "failed": {}, "most_nodes": 258, "median_ms": 0.3, "p95_ms": 7.7, "max_ms": 279.9, "within_1_s": 290},
+   {"inputs": "circuits", "set": "cone 5", "level": "assign", "placement": "ns", "signals": 290, "graphs": 167, "failed": {}, "most_nodes": 258, "median_ms": 0.3, "p95_ms": 8.9, "max_ms": 375.9, "within_1_s": 290},
+   {"inputs": "circuits", "set": "cone 5", "level": "operator", "placement": "bk", "signals": 290, "graphs": 175, "failed": {}, "most_nodes": 1538, "median_ms": 0.6, "p95_ms": 7.2, "max_ms": 1433.5, "within_1_s": 289},
+   {"inputs": "circuits", "set": "cone 5", "level": "operator", "placement": "ns", "signals": 290, "graphs": 175, "failed": {}, "most_nodes": 1538, "median_ms": 0.6, "p95_ms": 8.6, "max_ms": 7220.6, "within_1_s": 289},
+   {"inputs": "circuits", "set": "cone 10", "level": "assign", "placement": "bk", "signals": 290, "graphs": 167, "failed": {}, "most_nodes": 258, "median_ms": 0.3, "p95_ms": 7.0, "max_ms": 284.4, "within_1_s": 290},
+   {"inputs": "circuits", "set": "cone 10", "level": "assign", "placement": "ns", "signals": 290, "graphs": 167, "failed": {}, "most_nodes": 258, "median_ms": 0.3, "p95_ms": 8.6, "max_ms": 375.0, "within_1_s": 290},
+   {"inputs": "circuits", "set": "cone 10", "level": "operator", "placement": "bk", "signals": 290, "graphs": 167, "failed": {}, "most_nodes": 1538, "median_ms": 0.6, "p95_ms": 13.8, "max_ms": 1466.4, "within_1_s": 289},
+   {"inputs": "circuits", "set": "cone 10", "level": "operator", "placement": "ns", "signals": 290, "graphs": 167, "failed": {}, "most_nodes": 1538, "median_ms": 0.6, "p95_ms": 19.4, "max_ms": 6790.7, "within_1_s": 289},
+   {"inputs": "ibex", "set": "module", "level": "assign", "placement": "bk", "signals": 19, "graphs": 19, "failed": {}, "most_nodes": 274, "median_ms": 36.1, "p95_ms": 200.5, "max_ms": 200.5, "within_1_s": 19},
+   {"inputs": "ibex", "set": "module", "level": "assign", "placement": "ns", "signals": 19, "graphs": 19, "failed": {}, "most_nodes": 274, "median_ms": 79.6, "p95_ms": 5294.3, "max_ms": 5294.3, "within_1_s": 18},
+   {"inputs": "ibex", "set": "module", "level": "operator", "placement": "bk", "signals": 19, "graphs": 19, "failed": {}, "most_nodes": 403, "median_ms": 61.5, "p95_ms": 244.1, "max_ms": 244.1, "within_1_s": 19},
+   {"inputs": "ibex", "set": "module", "level": "operator", "placement": "ns", "signals": 19, "graphs": 19, "failed": {}, "most_nodes": 403, "median_ms": 272.9, "p95_ms": 6158.2, "max_ms": 6158.2, "within_1_s": 16},
+   {"inputs": "ibex", "set": "cone 3", "level": "assign", "placement": "bk", "signals": 200, "graphs": 195, "failed": {}, "most_nodes": 97, "median_ms": 3.2, "p95_ms": 37.6, "max_ms": 143.4, "within_1_s": 200},
+   {"inputs": "ibex", "set": "cone 3", "level": "assign", "placement": "ns", "signals": 200, "graphs": 195, "failed": {}, "most_nodes": 97, "median_ms": 3.5, "p95_ms": 107.8, "max_ms": 1303.0, "within_1_s": 198},
+   {"inputs": "ibex", "set": "cone 3", "level": "operator", "placement": "bk", "signals": 200, "graphs": 174, "failed": {}, "most_nodes": 131, "median_ms": 3.2, "p95_ms": 35.5, "max_ms": 75.5, "within_1_s": 200},
+   {"inputs": "ibex", "set": "cone 3", "level": "operator", "placement": "ns", "signals": 200, "graphs": 174, "failed": {}, "most_nodes": 131, "median_ms": 3.4, "p95_ms": 53.8, "max_ms": 185.5, "within_1_s": 200},
+   {"inputs": "ibex", "set": "cone 5", "level": "assign", "placement": "bk", "signals": 200, "graphs": 194, "failed": {}, "most_nodes": 270, "median_ms": 20.2, "p95_ms": 174.1, "max_ms": 428.3, "within_1_s": 200},
+   {"inputs": "ibex", "set": "cone 5", "level": "assign", "placement": "ns", "signals": 200, "graphs": 194, "failed": {}, "most_nodes": 270, "median_ms": 37.0, "p95_ms": 2678.2, "max_ms": 18727.9, "within_1_s": 176},
+   {"inputs": "ibex", "set": "cone 5", "level": "operator", "placement": "bk", "signals": 200, "graphs": 174, "failed": {}, "most_nodes": 334, "median_ms": 12.6, "p95_ms": 125.1, "max_ms": 262.0, "within_1_s": 200},
+   {"inputs": "ibex", "set": "cone 5", "level": "operator", "placement": "ns", "signals": 200, "graphs": 174, "failed": {}, "most_nodes": 334, "median_ms": 17.4, "p95_ms": 570.7, "max_ms": 1698.5, "within_1_s": 198},
+   {"inputs": "ibex", "set": "cone 10", "level": "assign", "placement": "bk", "signals": 200, "graphs": 184, "failed": {}, "most_nodes": 683, "median_ms": 553.1, "p95_ms": 1079.1, "max_ms": 2148.3, "within_1_s": 183},
+   {"inputs": "ibex", "set": "cone 10", "level": "assign", "placement": "ns", "signals": 200, "graphs": 184, "failed": {"timeout": 2, "stack": 35}, "most_nodes": 683, "median_ms": 12100.2, "p95_ms": 47847.1, "max_ms": 58909.7, "within_1_s": 36},
+   {"inputs": "ibex", "set": "cone 10", "level": "operator", "placement": "bk", "signals": 200, "graphs": 173, "failed": {}, "most_nodes": 1377, "median_ms": 181.0, "p95_ms": 762.3, "max_ms": 1527.5, "within_1_s": 197},
+   {"inputs": "ibex", "set": "cone 10", "level": "operator", "placement": "ns", "signals": 200, "graphs": 173, "failed": {"stack": 2}, "most_nodes": 1377, "median_ms": 1507.6, "p95_ms": 19097.5, "max_ms": 48573.9, "within_1_s": 68}
+  ],
+  "limits_with_bk": [
+   {"nodes": 300, "graphs": 1987, "over_1_s": 0, "max_ms": 842.2, "ibex_cone_10_assign": {"signals": 98, "of": 200, "p95_ms": 627.5}},
+   {"nodes": 400, "graphs": 2091, "over_1_s": 3, "max_ms": 1170.6, "ibex_cone_10_assign": {"signals": 160, "of": 200, "p95_ms": 906.5}},
+   {"nodes": 500, "graphs": 2143, "over_1_s": 7, "max_ms": 1259.9, "ibex_cone_10_assign": {"signals": 190, "of": 200, "p95_ms": 965.5}},
+   {"nodes": 500, "edges": 1200, "graphs": 2107, "over_1_s": 0, "max_ms": 976.6, "ibex_cone_10_assign": {"signals": 151, "of": 200, "p95_ms": 786.8}},
+   {"nodes": 1000, "graphs": 2180, "over_1_s": 17, "max_ms": 2148.3, "ibex_cone_10_assign": {"signals": 200, "of": 200, "p95_ms": 1079.1}},
+   {"nodes": 2000, "graphs": 2188, "over_1_s": 23, "max_ms": 2148.3, "ibex_cone_10_assign": {"signals": 200, "of": 200, "p95_ms": 1079.1}}
+  ],
+  "chrome_over_vscode": {
+   "bk": {"graphs": 183, "ratio_of_totals": 0.96, "at_least_5_ms": {"graphs": 72, "median_ratio": 1.0, "range": [0.81, 1.11]}},
+   "ns": {"graphs": 175, "ratio_of_totals": 0.93, "at_least_5_ms": {"graphs": 69, "median_ratio": 1.0, "range": [0.76, 1.14]}},
+   "fail_only_in_vscode": [{"nodes": 461, "edges": 1426, "placement": "ns", "vscode": "stack", "chrome_ms": 54519.9}, {"nodes": 429, "edges": 1370, "placement": "ns", "vscode": "stack", "chrome_ms": 41929.3}],
+   "fail_only_in_chrome": []
+  }
+ },
+ "export_seconds": {
+  "casez_struct": {
+   "build assign": 0.0,
+   "build operator": 0.0,
+   "dump-sir": 0.0071,
+   "inspect": 0.0064,
+   "read": 0.0022
+  },
+  "comb_chain": {
+   "build assign": 0.0002,
+   "build operator": 0.0002,
+   "dump-sir": 0.0076,
+   "inspect": 0.0068,
+   "read": 0.0022
+  },
+  "dyn_queue": {
+   "build assign": 0.0,
+   "build operator": 0.0,
+   "dump-sir": 0.0075,
+   "inspect": 0.0067,
+   "read": 0.0016
+  },
+  "fork_join": {
+   "build assign": 0.0,
+   "build operator": 0.0,
+   "dump-sir": 0.0064,
+   "inspect": 0.0062,
+   "read": 0.0012
+  },
+  "func_call": {
+   "build assign": 0.0,
+   "build operator": 0.0,
+   "dump-sir": 0.0067,
+   "inspect": 0.0061,
+   "read": 0.0013
+  },
+  "gate_udp": {
+   "build assign": 0.001,
+   "build operator": 0.0011,
+   "dump-sir": 0.0091,
+   "inspect": 0.0077,
+   "read": 0.0116
+  },
+  "mem_rw": {
+   "build assign": 0.0002,
+   "build operator": 0.0001,
+   "dump-sir": 0.0081,
+   "inspect": 0.0076,
+   "read": 0.0016
+  },
+  "nba_burst": {
+   "build assign": 0.0,
+   "build operator": 0.0,
+   "dump-sir": 0.0064,
+   "inspect": 0.0062,
+   "read": 0.0006
+  },
+  "nba_shift": {
+   "build assign": 0.0006,
+   "build operator": 0.0006,
+   "dump-sir": 0.0084,
+   "inspect": 0.0067,
+   "read": 0.0053
+  },
+  "proc_wait": {
+   "build assign": 0.0,
+   "build operator": 0.0,
+   "dump-sir": 0.0091,
+   "inspect": 0.0072,
+   "read": 0.0192
+  },
+  "string_fmt": {
+   "build assign": 0.0,
+   "build operator": 0.0,
+   "dump-sir": 0.0066,
+   "inspect": 0.0063,
+   "read": 0.001
+  },
+  "wide_arith": {
+   "build assign": 0.0,
+   "build operator": 0.0,
+   "dump-sir": 0.007,
+   "inspect": 0.0062,
+   "read": 0.0012
+  },
+  "fourstate_mix": {
+   "build assign": 0.0001,
+   "build operator": 0.0,
+   "dump-sir": 0.0071,
+   "inspect": 0.0073,
+   "read": 0.0021
+  },
+  "fifo_stream": {
+   "build assign": 0.0003,
+   "build operator": 0.0003,
+   "dump-sir": 0.0073,
+   "inspect": 0.0068,
+   "read": 0.0032
+  },
+  "uart_loopback": {
+   "build assign": 0.0004,
+   "build operator": 0.0004,
+   "dump-sir": 0.0075,
+   "inspect": 0.0065,
+   "read": 0.0037
+  },
+  "bus_fabric": {
+   "build assign": 0.0004,
+   "build operator": 0.0003,
+   "dump-sir": 0.008,
+   "inspect": 0.0071,
+   "read": 0.0058
+  },
+  "hierarchy_fanout": {
+   "build assign": 0.0023,
+   "build operator": 0.0021,
+   "dump-sir": 0.0117,
+   "inspect": 0.0086,
+   "read": 0.0458
+  },
+  "event_fanout": {
+   "build assign": 0.0101,
+   "build operator": 0.0177,
+   "dump-sir": 0.0134,
+   "inspect": 0.0095,
+   "read": 0.0744
+  },
+  "word_boundary": {
+   "build assign": 0.0,
+   "build operator": 0.0,
+   "dump-sir": 0.0067,
+   "inspect": 0.0064,
+   "read": 0.0013
+  },
+  "wide_divide": {
+   "build assign": 0.0,
+   "build operator": 0.0,
+   "dump-sir": 0.0063,
+   "inspect": 0.0061,
+   "read": 0.0013
+  },
+  "packed_slice": {
+   "build assign": 0.0,
+   "build operator": 0.0,
+   "dump-sir": 0.0068,
+   "inspect": 0.0064,
+   "read": 0.0014
+  },
+  "memory_scatter": {
+   "build assign": 0.0,
+   "build operator": 0.0,
+   "dump-sir": 0.0217,
+   "inspect": 0.0214,
+   "read": 0.0015
+  },
+  "clock_domains": {
+   "build assign": 0.0001,
+   "build operator": 0.0001,
+   "dump-sir": 0.0077,
+   "inspect": 0.0067,
+   "read": 0.0014
+  },
+  "fourstate_arith": {
+   "build assign": 0.0,
+   "build operator": 0.0,
+   "dump-sir": 0.0073,
+   "inspect": 0.0067,
+   "read": 0.0021
+  },
+  "resolved_bus": {
+   "build assign": 0.0001,
+   "build operator": 0.0001,
+   "dump-sir": 0.007,
+   "inspect": 0.0064,
+   "read": 0.003
+  },
+  "ibex": {
+   "build assign": 0.0444,
+   "build operator": 0.0607,
+   "dump-sir": 0.0378,
+   "inspect": 0.0236,
+   "read": 0.2188
+  }
+ },
+ "modules": {
+  "comb_chain": [
+   {"definition": "comb_chain", "level": "assign", "nodes": 10, "edges": 18},
+   {"definition": "comb_chain", "level": "operator", "nodes": 24, "edges": 39}
+  ],
+  "gate_udp": [
+   {"definition": "gate_udp", "level": "assign", "nodes": 65, "edges": 160},
+   {"definition": "gate_udp", "level": "operator", "nodes": 97, "edges": 192}
+  ],
+  "mem_rw": [
+   {"definition": "mem_rw", "level": "assign", "nodes": 7, "edges": 23},
+   {"definition": "mem_rw", "level": "operator", "nodes": 18, "edges": 34}
+  ],
+  "nba_shift": [
+   {"definition": "nba_shift", "level": "assign", "nodes": 20, "edges": 73},
+   {"definition": "nba_shift", "level": "operator", "nodes": 51, "edges": 101}
+  ],
+  "fourstate_mix": [
+   {"definition": "fourstate_mix", "level": "assign", "nodes": 3, "edges": 2},
+   {"definition": "fourstate_mix", "level": "operator", "nodes": 4, "edges": 3}
+  ],
+  "fifo_stream": [
+   {"definition": "fifo_stream", "level": "assign", "nodes": 5, "edges": 4},
+   {"definition": "speed_fifo", "level": "assign", "nodes": 17, "edges": 30},
+   {"definition": "fifo_stream", "level": "operator", "nodes": 5, "edges": 4},
+   {"definition": "speed_fifo", "level": "operator", "nodes": 33, "edges": 51}
+  ],
+  "uart_loopback": [
+   {"definition": "uart_loopback", "level": "assign", "nodes": 5, "edges": 5},
+   {"definition": "speed_uart_tx", "level": "assign", "nodes": 8, "edges": 22},
+   {"definition": "speed_uart_rx", "level": "assign", "nodes": 11, "edges": 28},
+   {"definition": "uart_loopback", "level": "operator", "nodes": 5, "edges": 5},
+   {"definition": "speed_uart_tx", "level": "operator", "nodes": 25, "edges": 45},
+   {"definition": "speed_uart_rx", "level": "operator", "nodes": 29, "edges": 62}
+  ],
+  "bus_fabric": [
+   {"definition": "bus_fabric", "level": "assign", "nodes": 6, "edges": 5},
+   {"definition": "speed_bus", "level": "assign", "nodes": 19, "edges": 39},
+   {"definition": "speed_register_bank", "level": "assign", "nodes": 8, "edges": 9},
+   {"definition": "bus_fabric", "level": "operator", "nodes": 6, "edges": 5},
+   {"definition": "speed_bus", "level": "operator", "nodes": 22, "edges": 43},
+   {"definition": "speed_register_bank", "level": "operator", "nodes": 11, "edges": 13}
+  ],
+  "hierarchy_fanout": [
+   {"definition": "hierarchy_fanout", "level": "assign", "nodes": 129, "edges": 128},
+   {"definition": "speed_comb_leaf", "level": "assign", "nodes": 3, "edges": 2},
+   {"definition": "hierarchy_fanout", "level": "operator", "nodes": 129, "edges": 128},
+   {"definition": "speed_comb_leaf", "level": "operator", "nodes": 6, "edges": 6}
+  ],
+  "event_fanout": [
+   {"definition": "event_fanout", "level": "assign", "nodes": 258, "edges": 768},
+   {"definition": "event_fanout", "level": "operator", "nodes": 1538, "edges": 2304}
+  ],
+  "clock_domains": [
+   {"definition": "clock_domains", "level": "assign", "nodes": 6, "edges": 9},
+   {"definition": "clock_domains", "level": "operator", "nodes": 9, "edges": 12}
+  ],
+  "resolved_bus": [
+   {"definition": "resolved_bus", "level": "assign", "nodes": 7, "edges": 12},
+   {"definition": "resolved_bus", "level": "operator", "nodes": 7, "edges": 12}
+  ],
+  "ibex": [
+   {"definition": "top", "level": "assign", "nodes": 24, "edges": 93},
+   {"definition": "ibex_core", "level": "assign", "nodes": 68, "edges": 226},
+   {"definition": "prim_clock_gating", "level": "assign", "nodes": 6, "edges": 7},
+   {"definition": "ibex_if_stage", "level": "assign", "nodes": 100, "edges": 130},
+   {"definition": "ibex_prefetch_buffer", "level": "assign", "nodes": 67, "edges": 149},
+   {"definition": "ibex_fetch_fifo", "level": "assign", "nodes": 66, "edges": 154},
+   {"definition": "ibex_compressed_decoder", "level": "assign", "nodes": 11, "edges": 42},
+   {"definition": "ibex_id_stage", "level": "assign", "nodes": 199, "edges": 335},
+   {"definition": "ibex_decoder", "level": "assign", "nodes": 110, "edges": 292},
+   {"definition": "ibex_controller", "level": "assign", "nodes": 131, "edges": 381},
+   {"definition": "ibex_ex_block", "level": "assign", "nodes": 39, "edges": 55},
+   {"definition": "ibex_alu", "level": "assign", "nodes": 148, "edges": 633},
+   {"definition": "ibex_multdiv_fast", "level": "assign", "nodes": 75, "edges": 171},
+   {"definition": "ibex_load_store_unit", "level": "assign", "nodes": 73, "edges": 192},
+   {"definition": "ibex_wb_stage", "level": "assign", "nodes": 46, "edges": 32},
+   {"definition": "ibex_register_file_ff", "level": "assign", "nodes": 50, "edges": 233},
+   {"definition": "ibex_cs_registers", "level": "assign", "nodes": 274, "edges": 488},
+   {"definition": "ibex_csr", "level": "assign", "nodes": 9, "edges": 9},
+   {"definition": "ibex_counter", "level": "assign", "nodes": 15, "edges": 23},
+   {"definition": "top", "level": "operator", "nodes": 19, "edges": 33},
+   {"definition": "ibex_core", "level": "operator", "nodes": 67, "edges": 225},
+   {"definition": "prim_clock_gating", "level": "operator", "nodes": 9, "edges": 10},
+   {"definition": "ibex_if_stage", "level": "operator", "nodes": 102, "edges": 136},
+   {"definition": "ibex_prefetch_buffer", "level": "operator", "nodes": 118, "edges": 200},
+   {"definition": "ibex_fetch_fifo", "level": "operator", "nodes": 131, "edges": 240},
+   {"definition": "ibex_compressed_decoder", "level": "operator", "nodes": 104, "edges": 225},
+   {"definition": "ibex_id_stage", "level": "operator", "nodes": 309, "edges": 469},
+   {"definition": "ibex_decoder", "level": "operator", "nodes": 362, "edges": 552},
+   {"definition": "ibex_controller", "level": "operator", "nodes": 374, "edges": 628},
+   {"definition": "ibex_ex_block", "level": "operator", "nodes": 47, "edges": 69},
+   {"definition": "ibex_alu", "level": "operator", "nodes": 117, "edges": 297},
+   {"definition": "ibex_multdiv_fast", "level": "operator", "nodes": 182, "edges": 331},
+   {"definition": "ibex_load_store_unit", "level": "operator", "nodes": 220, "edges": 409},
+   {"definition": "ibex_wb_stage", "level": "operator", "nodes": 40, "edges": 26},
+   {"definition": "ibex_register_file_ff", "level": "operator", "nodes": 143, "edges": 354},
+   {"definition": "ibex_cs_registers", "level": "operator", "nodes": 403, "edges": 848},
+   {"definition": "ibex_csr", "level": "operator", "nodes": 11, "edges": 11},
+   {"definition": "ibex_counter", "level": "operator", "nodes": 19, "edges": 26}
+  ]
+ },
+ "left_out": {
+  "mem_rw": {
+   "assign": {"wait.delay": 1},
+   "operator": {"wait.delay": 1}
+  },
+  "nba_shift": {
+   "assign": {"loop": 1, "wait.delay": 1},
+   "operator": {"loop": 1, "wait.delay": 1}
+  },
+  "clock_domains": {
+   "assign": {"wait.delay": 3},
+   "operator": {"wait.delay": 3}
+  },
+  "ibex": {
+   "assign": {"loop": 5, "wait.delay": 1},
+   "operator": {"loop": 5, "wait.delay": 1}
+  }
+ },
+ "source_lines": {
+  "circuits assign": {
+   "assign": {"nodes": 85, "with_line": 85},
+   "comb": {"nodes": 8, "with_line": 8},
+   "instance": {"nodes": 136, "with_line": 136},
+   "port": {"nodes": 31, "with_line": 0},
+   "process": {"nodes": 5, "with_line": 5},
+   "reg": {"nodes": 299, "with_line": 299},
+   "source": {"nodes": 23, "with_line": 0}
+  },
+  "circuits operator": {
+   "case": {"nodes": 7, "with_line": 7},
+   "instance": {"nodes": 136, "with_line": 136},
+   "mux": {"nodes": 304, "with_line": 304},
+   "op": {"nodes": 1211, "with_line": 1211},
+   "port": {"nodes": 31, "with_line": 0},
+   "process": {"nodes": 6, "with_line": 6},
+   "reg": {"nodes": 297, "with_line": 297},
+   "source": {"nodes": 23, "with_line": 0},
+   "write": {"nodes": 4, "with_line": 4}
+  },
+  "ibex assign": {
+   "assign": {"nodes": 578, "with_line": 578},
+   "comb": {"nodes": 224, "with_line": 224},
+   "instance": {"nodes": 33, "with_line": 28},
+   "port": {"nodes": 555, "with_line": 0},
+   "port-expression": {"nodes": 23, "with_line": 23},
+   "process": {"nodes": 1, "with_line": 1},
+   "reg": {"nodes": 95, "with_line": 95},
+   "source": {"nodes": 2, "with_line": 0}
+  },
+  "ibex operator": {
+   "case": {"nodes": 194, "with_line": 194},
+   "instance": {"nodes": 33, "with_line": 28},
+   "latch": {"nodes": 1, "with_line": 1},
+   "mux": {"nodes": 831, "with_line": 831},
+   "op": {"nodes": 893, "with_line": 892},
+   "port": {"nodes": 555, "with_line": 0},
+   "process": {"nodes": 6, "with_line": 6},
+   "reg": {"nodes": 89, "with_line": 89},
+   "source": {"nodes": 2, "with_line": 0},
+   "tie": {"nodes": 135, "with_line": 135},
+   "write": {"nodes": 38, "with_line": 38}
+  }
+ },
+ "drawing": {
+  "window": [846, 699, 2],
+  "seconds": 10,
+  "load_of_the_machine": [23.4, 27.4],
+  "rows": [
+   {"name": "ibex_cs_registers, operator level", "nodes": 403, "edges": 848, "elements": 3151, "frames": 600, "fps": 60.0, "p95_frame_ms": 17.4, "max_frame_ms": 17.7},
+   {"name": "500 connected nodes of the flattened Ibex, operator level", "nodes": 500, "edges": 795, "elements": 3433, "frames": 601, "fps": 60.0, "p95_frame_ms": 17.1, "max_frame_ms": 17.7},
+   {"name": "generated module, assignment level", "nodes": 500, "edges": 1145, "elements": 3435, "frames": 600, "fps": 60.0, "p95_frame_ms": 17.1, "max_frame_ms": 17.7}
+  ]
+ },
+ "yosys": [
+  {"assign": {"edges": 93, "edgesWithoutName": 0, "inWaveform": 29, "missing": ["mem"], "names": 30, "nodes": 24}, "definition": "top", "operator": {"edges": 33, "edgesWithoutName": 0, "inWaveform": 29, "missing": ["mem"], "names": 30, "nodes": 19}},
+  {"assign": {"edges": 226, "edgesWithoutName": 0, "inWaveform": 184, "missing": [], "names": 184, "nodes": 68}, "definition": "ibex_core", "netlistsvg": {"drawn": true, "height": 4704.0, "nodes": 61, "seconds": 2.17, "width": 5028.0}, "operator": {"edges": 225, "edgesWithoutName": 14, "inWaveform": 169, "missing": [], "names": 169, "nodes": 67}, "yosys": {"edges": 211, "inWaveform": 196, "names": 229, "nodes": 57, "public": 199}},
+  {"assign": {"edges": 7, "edgesWithoutName": 0, "inWaveform": 5, "missing": [], "names": 5, "nodes": 6}, "definition": "prim_clock_gating", "netlistsvg": {"drawn": true, "height": 184.0, "nodes": 9, "seconds": 0.8, "width": 573.0}, "operator": {"edges": 10, "edgesWithoutName": 3, "inWaveform": 5, "missing": [], "names": 5, "nodes": 9}, "yosys": {"edges": 9, "inWaveform": 5, "names": 17, "nodes": 9, "public": 5}},
+  {"assign": {"edges": 130, "edgesWithoutName": 0, "inWaveform": 81, "missing": [], "names": 81, "nodes": 100}, "definition": "ibex_if_stage", "netlistsvg": {"drawn": true, "height": 2017.0, "nodes": 112, "seconds": 1.3, "width": 2844.0}, "operator": {"edges": 136, "edgesWithoutName": 27, "inWaveform": 61, "missing": [], "names": 61, "nodes": 102}, "yosys": {"edges": 123, "inWaveform": 89, "names": 154, "nodes": 90, "public": 89}},
+  {"assign": {"edges": 149, "edgesWithoutName": 0, "inWaveform": 59, "missing": [], "names": 59, "nodes": 67}, "definition": "ibex_prefetch_buffer", "netlistsvg": {"drawn": true, "height": 2922.5, "nodes": 128, "seconds": 1.55, "width": 3549.0}, "operator": {"edges": 200, "edgesWithoutName": 63, "inWaveform": 52, "missing": [], "names": 52, "nodes": 118}, "yosys": {"edges": 183, "inWaveform": 61, "names": 154, "nodes": 109, "public": 61}},
+  {"assign": {"edges": 154, "edgesWithoutName": 0, "inWaveform": 40, "missing": [], "names": 40, "nodes": 66}, "definition": "ibex_fetch_fifo", "netlistsvg": {"drawn": true, "height": 3111.5, "nodes": 127, "seconds": 1.5, "width": 2868.0}, "operator": {"edges": 240, "edgesWithoutName": 73, "inWaveform": 39, "missing": [], "names": 39, "nodes": 131}, "yosys": {"edges": 208, "inWaveform": 41, "names": 160, "nodes": 111, "public": 41}},
+  {"assign": {"edges": 42, "edgesWithoutName": 0, "inWaveform": 5, "missing": [], "names": 5, "nodes": 11}, "definition": "ibex_compressed_decoder", "netlistsvg": {"drawn": true, "height": 11524.0, "nodes": 334, "seconds": 4.34, "width": 5283.0}, "operator": {"edges": 225, "edgesWithoutName": 101, "inWaveform": 4, "missing": [], "names": 4, "nodes": 104}, "yosys": {"edges": 381, "inWaveform": 8, "names": 253, "nodes": 230, "public": 8}},
+  {"assign": {"edges": 335, "edgesWithoutName": 0, "inWaveform": 190, "missing": [], "names": 190, "nodes": 199}, "definition": "ibex_id_stage", "netlistsvg": {"drawn": true, "height": 14818.5, "nodes": 420, "seconds": 5.57, "width": 5720.0}, "operator": {"edges": 469, "edgesWithoutName": 190, "inWaveform": 156, "missing": [], "names": 156, "nodes": 309}, "yosys": {"edges": 586, "inWaveform": 199, "names": 649, "nodes": 369, "public": 199}},
+  {"assign": {"edges": 292, "edgesWithoutName": 0, "inWaveform": 61, "missing": [], "names": 61, "nodes": 110}, "definition": "ibex_decoder", "netlistsvg": {"drawn": true, "height": 32732.5, "nodes": 839, "seconds": 13.79, "width": 6185.0}, "operator": {"edges": 552, "edgesWithoutName": 348, "inWaveform": 51, "missing": [], "names": 51, "nodes": 362}, "yosys": {"edges": 1086, "inWaveform": 67, "names": 948, "nodes": 694, "public": 67}},
+  {"assign": {"edges": 381, "edgesWithoutName": 0, "inWaveform": 104, "missing": [], "names": 104, "nodes": 131}, "definition": "ibex_controller", "netlistsvg": {"drawn": true, "height": 34458.5, "nodes": 955, "seconds": 33.83, "width": 13898.0}, "operator": {"edges": 628, "edgesWithoutName": 329, "inWaveform": 99, "missing": [], "names": 99, "nodes": 374}, "yosys": {"edges": 1483, "inWaveform": 105, "names": 1514, "nodes": 871, "public": 107}},
+  {"assign": {"edges": 55, "edgesWithoutName": 0, "inWaveform": 40, "missing": [], "names": 40, "nodes": 39}, "definition": "ibex_ex_block", "netlistsvg": {"drawn": true, "height": 1447.5, "nodes": 44, "seconds": 0.65, "width": 2424.0}, "operator": {"edges": 69, "edgesWithoutName": 14, "inWaveform": 36, "missing": [], "names": 36, "nodes": 47}, "yosys": {"edges": 51, "inWaveform": 42, "names": 50, "nodes": 36, "public": 42}},
+  {"assign": {"edges": 633, "edgesWithoutName": 0, "inWaveform": 73, "missing": [], "names": 73, "nodes": 148}, "definition": "ibex_alu", "netlistsvg": {"drawn": true, "height": 7689.0, "nodes": 224, "seconds": 1.68, "width": 4649.0}, "operator": {"edges": 297, "edgesWithoutName": 75, "inWaveform": 53, "missing": [], "names": 53, "nodes": 117}, "yosys": {"edges": 221, "inWaveform": 78, "names": 200, "nodes": 133, "public": 78}},
+  {"assign": {"edges": 171, "edgesWithoutName": 0, "inWaveform": 63, "missing": [], "names": 63, "nodes": 75}, "definition": "ibex_multdiv_fast", "netlistsvg": {"drawn": true, "height": 10111.0, "nodes": 307, "seconds": 3.25, "width": 5506.0}, "operator": {"edges": 331, "edgesWithoutName": 132, "inWaveform": 56, "missing": [], "names": 56, "nodes": 182}, "yosys": {"edges": 395, "inWaveform": 67, "names": 345, "nodes": 223, "public": 67}},
+  {"assign": {"edges": 192, "edgesWithoutName": 0, "inWaveform": 57, "missing": [], "names": 57, "nodes": 73}, "definition": "ibex_load_store_unit", "netlistsvg": {"drawn": true, "height": 16280.5, "nodes": 450, "seconds": 5.89, "width": 5341.0}, "operator": {"edges": 409, "edgesWithoutName": 174, "inWaveform": 49, "missing": [], "names": 49, "nodes": 220}, "yosys": {"edges": 621, "inWaveform": 57, "names": 537, "nodes": 361, "public": 57}},
+  {"assign": {"edges": 32, "edgesWithoutName": 0, "inWaveform": 27, "missing": ["rf_wdata_wb_mux"], "names": 28, "nodes": 46}, "definition": "ibex_wb_stage", "netlistsvg": {"drawn": true, "height": 663.0, "nodes": 37, "seconds": 0.66, "width": 1060.0}, "operator": {"edges": 26, "edgesWithoutName": 3, "inWaveform": 21, "missing": [], "names": 21, "nodes": 40}, "yosys": {"edges": 19, "inWaveform": 31, "names": 42, "nodes": 33, "public": 33}},
+  {"assign": {"edges": 233, "edgesWithoutName": 0, "inWaveform": 15, "missing": [], "names": 15, "nodes": 50}, "definition": "ibex_register_file_ff", "netlistsvg": {"drawn": false, "error": "ended with an exception", "seconds": 0.52}, "operator": {"edges": 354, "edgesWithoutName": 97, "inWaveform": 13, "missing": [], "names": 13, "nodes": 143}, "yosys": {"edges": 411, "inWaveform": 17, "names": 273, "nodes": 203, "public": 17}},
+  {"assign": {"edges": 488, "edgesWithoutName": 0, "inWaveform": 160, "missing": ["mhpmcounter", "mhpmevent", "pmp_addr_rdata", "pmp_cfg_rdata"], "names": 164, "nodes": 274}, "definition": "ibex_cs_registers", "netlistsvg": {"drawn": false, "error": "timeout of 60 s", "seconds": 60.1}, "operator": {"edges": 848, "edgesWithoutName": 415, "inWaveform": 138, "missing": ["mhpmcounter", "mhpmevent", "pmp_cfg_rdata"], "names": 141, "nodes": 403}, "yosys": {"edges": 5728, "inWaveform": 164, "names": 1752, "nodes": 2824, "public": 262}},
+  {"assign": {"edges": 9, "edgesWithoutName": 0, "inWaveform": 7, "missing": [], "names": 7, "nodes": 9}, "definition": "ibex_csr", "netlistsvg": {"drawn": true, "height": 331.5, "nodes": 11, "seconds": 0.69, "width": 519.0}, "operator": {"edges": 11, "edgesWithoutName": 3, "inWaveform": 6, "missing": [], "names": 6, "nodes": 11}, "yosys": {"edges": 9, "inWaveform": 7, "names": 13, "nodes": 10, "public": 7}},
+  {"assign": {"edges": 23, "edgesWithoutName": 0, "inWaveform": 10, "missing": [], "names": 10, "nodes": 15}, "definition": "ibex_counter", "netlistsvg": {"drawn": true, "height": 600.5, "nodes": 20, "seconds": 0.7, "width": 576.0}, "operator": {"edges": 26, "edgesWithoutName": 10, "inWaveform": 8, "missing": [], "names": 8, "nodes": 19}, "yosys": {"edges": 24, "inWaveform": 13, "names": 36, "nodes": 17, "public": 13}}
+ ]
+}
