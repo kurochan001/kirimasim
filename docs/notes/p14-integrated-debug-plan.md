@@ -2,7 +2,7 @@
 
 [日本語](p14-integrated-debug-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-01. Base `d40be856`. Status: proposed, not yet approved. Written at the maintainer's request of 2026-12-01 for a plan that brings kirimasim, the Surfer waveform viewer and VS Code together into an integrated debug environment, and for how its schematics are made. It follows an investigation of the open-source parts available (see "Sources"). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals this plan needs" and are made only after a person approves them.
+Date: 2026-12-01. Base `d40be856`. Status: approved by the maintainer on 2026-12-23, with M0 first in the order and the decisions recorded in "Approvals"; not started. Written at the maintainer's request of 2026-12-01 for a plan that brings kirimasim, the Surfer waveform viewer and VS Code together into an integrated debug environment, and for how its schematics are made. It follows an investigation of the open-source parts available (see "Sources"). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals" and are made only after a person approves them.
 
 ## Purpose
 
@@ -34,6 +34,7 @@ kirimasim has or plans the layers underneath: the design database of [P8](p8-des
 - P8 (proposed) defines `kirimasim inspect`, a saved design database (JSON with a fingerprint of its inputs, M1b) and a Python library in `python/kirimasim/introspect/`. Drivers and loads inside a module are out of its scope.
 - P9 (proposed) defines the control protocol and its Python library: pause points, reads by name and watches.
 - P13 (approved) reads VCD and FST through wellen, has a Python WCP client `kirimasim.viewer` (M2), lets Surfer follow a paused run (M3) and offers a live view (M4).
+- [kirimasim-vscode](https://github.com/kurochan001/kirimasim-vscode) (V0 to V2 accepted) has the VS Code extension and a Python service on the standard library, which exchange JSON lines over standard input and output. The service opens saved results, designs and coverage, and has a WCP client of its own that opens waveforms in Surfer.
 - SIR keeps the source location of its instructions (SIR_SPEC.md, format 1). How complete these locations are for schematic nodes is checked in M0.
 - Surfer's WCP lets a client ask, in its greeting, for events that Surfer sends when the user acts on a signal: `goto_declaration`, `add_drivers` and `add_loads`. These names were found in third-party issues that quote Surfer's documentation; M3's proposal reads them from Surfer's source, which may be read (P13, decision 6).
 
@@ -44,9 +45,9 @@ kirimasim has or plans the layers underneath: the design database of [P8](p8-des
 3. No synthesis on the main path. A synthesis tool with a SystemVerilog front end and a schematic drawer would give a schematic quickly. But synthesis splits processes and merges logic, so its nets stop matching the waveform's names one to one; parameterized instances become separate modules and generate names and interfaces are flattened; testbench constructs are not read; and it is a second elaboration that can differ from what kirimasim runs. Yosys with netlistsvg is run in M0 only, as a tool to compare with; its source is not read (`CLAUDE.md`, "Code under the GPL or LGPL, and where ideas may come from").
 4. Layout by elkjs, drawing by our own code. The layered algorithm of the Eclipse Layout Kernel (ELK), in its JavaScript build elkjs, places nodes with ports and routes edges orthogonally. The ELK paper puts ELK at about 146,000 lines of Java, about 60,000 of them in the layered algorithm; P14 does not rewrite it. elkjs is offered under the EPL-2.0 or the GPL-3.0-or-later; P14 takes it under the EPL-2.0, unmodified, as a dependency of the VS Code extension only, never of kirimasim. The drawing (symbols, pan, zoom, selection, folding, search) and all the linking are written for P14.
 5. Bounded views. A schematic shows one module, or one cone of fan-in or fan-out of a chosen depth, up to a node limit (a draft of 300 to 500 nodes); beyond it, child instances stay folded. Layout runs in a Web Worker, uses Brandes–Köpf placement by default, and its results are cached. The grounds are third-party measurements of elkjs on other graphs: in one project, network simplex placement took about 11 s on a graph of 1,000 nodes and 2,400 edges, and about 1.3 s with Brandes–Köpf placement and polyline routing. Nothing has been measured on schematics; M0 measures.
-6. A thin extension over a Python service. The VS Code extension, in TypeScript, is the user interface. The work is done by a Python service, `kirimasim.debug` (a draft name), which the extension starts and talks to with JSON over standard input and output. The service opens P8's database, reads waveforms through wellen (P13 M1), speaks WCP to Surfer through `kirimasim.viewer` (P13 M2), and talks to a paused run through P9's library. The extension never parses SystemVerilog or a waveform file, and there is one WCP client, so meaning stays in one place (`CLAUDE.md`, "Decide meaning in one place, and do not fix by the shape of the symptom").
-7. One WCP client at a time. slang-server has a WCP client of its own. Whether Surfer accepts several clients at once is not confirmed; until it is, the kirimasim service is the client, and the user guide says to turn off slang-server's link to waveforms.
-8. A separate repository for the extension, kirimasim-vscode (a proposed name), under the same licence as kirimasim. elkjs's EPL-2.0 notices and the Node.js tool chain then stay out of kirimasim's repository.
+6. A thin extension over a Python service. The VS Code extension, in TypeScript, is the user interface. The work is done by a Python service, which the extension starts and talks to with JSON over standard input and output. Both exist in kirimasim-vscode, and P14 extends them; it makes no second service (corrected on 2026-12-23). The service will also open P8's database, read waveforms through wellen (P13 M1) and talk to a paused run through P9's library. It speaks WCP to Surfer through its own client. Once `kirimasim.viewer` (P13 M2) exists, the two are compared and one of them is kept. The extension never parses SystemVerilog or a waveform file, and there is one WCP client, so meaning stays in one place (`CLAUDE.md`, "Decide meaning in one place, and do not fix by the shape of the symptom").
+7. One WCP client at a time. slang-server has a WCP client of its own. Whether Surfer accepts several clients at once is not confirmed; until it is, the service of kirimasim-vscode is the client, and the user guide says to turn off slang-server's link to waveforms.
+8. A separate repository for the extension, kirimasim-vscode, under the same licence as kirimasim. elkjs's EPL-2.0 notices and the Node.js tool chain then stay out of kirimasim's repository.
 9. Where ideas come from. The rule of `CLAUDE.md` holds: papers, official documents, discussions in issues, and design notes without code. Surfer's source may be read (approved for P13). The source of Vaporview (GPL-3.0 since 1.6.0) is not read, nor that of TerosHDL, whose licence was not confirmed, nor that of any other viewer or synthesis tool; these are only run.
 10. An independent oracle for drivers and loads. slang-netlist (MIT) builds a bit-level dependency graph from slang, with drivers and source locations. It is used only in tests, to cross-check the driver and load sets of P14, and is not a dependency of kirimasim.
 
@@ -55,7 +56,7 @@ kirimasim has or plans the layers underneath: the design database of [P8](p8-des
 | Milestone | Content | Exit criteria |
 | --- | --- | --- |
 | M0 | Prototype and measurements: a small exporter from SIR to a graph in JSON at assignment level; elkjs in a Web Worker inside a VS Code webview; Yosys with netlistsvg on the same modules for comparison | A note records, with the environment and versions, on the fixed 25 circuits and Ibex: the number of nodes and edges per module at both granularities; export time; layout time (median and 95th percentile) per module and per cone of 3, 5 and 10 levels; the frame rate of pan and zoom at 500 nodes; the share of nodes with a source line. From these it chooses the node limit, the default placement and the granularity. Draft targets: layout at most 1 s at the 95th percentile, at least 30 frames per second at 500 nodes, at least 95 % of nodes with a source line |
-| M1 | Module schematics and the extension's skeleton: the graph at assignment level for every module definition, with the differences of each instance after parameters, stored in P8's database; the Python service and the extension; the hierarchy tree; one level at a time, with instances folded and unfolded; a click opens the source | Every module of the fixed 25 circuits and Ibex is drawn, and every node opens its source line. The same database gives the same graph, byte for byte. A generated matrix covers the containers (module, generate, interface, package function, task, class method) as `CLAUDE.md` asks |
+| M1 | Module schematics in the extension: the graph at assignment level for every module definition, with the differences of each instance after parameters, stored in P8's database; the existing Python service reads it; the hierarchy tree; one level at a time, with instances folded and unfolded; a click opens the source | Every module of the fixed 25 circuits and Ibex is drawn, and every node opens its source line. The same database gives the same graph, byte for byte. A generated matrix covers the containers (module, generate, interface, package function, task, class method) as `CLAUDE.md` asks |
 | M2 | Tracing: a table of drivers and loads per signal and bit range; cones of fan-in and fan-out with a depth and a node limit; expansion to operators; symbols for multiplexers, flip-flops and latches | For every signal of the fixed circuits and Ibex, the driver and load sets agree with slang-netlist's, and every difference is classified with its clause of the standard. Expansion to operators keeps every source location of the assignment level |
 | M3 | Waveforms, annotation and cross-probing: values at a chosen time, from the waveform file through wellen, on the schematic and as editor decorations; WCP with Surfer both ways: Surfer's `goto_declaration`, `add_drivers` and `add_loads` open the source, the driver list and the cone; a signal selected in the editor or the schematic is added and focused in Surfer; the time is set from the extension (`set_cursor`); the driver that was active at that time is marked | Every annotated value equals what pywellen reads for that net and time, X and Z included. Each event works in a session with Surfer recorded in a note with its version |
 | M4 | Live values: the values of a run paused through P9 are annotated the same way and follow each step; Surfer follows through P13 M3 | At each pause of P9's example session, the annotated values equal `sim.get()`, on tier 1 and tier 2 |
@@ -64,7 +65,7 @@ kirimasim has or plans the layers underneath: the design database of [P8](p8-des
 ## Order and dependencies
 
 - M0 needs only main. M1 needs P8 M1b (the saved database) and P8 M3 (the Python package). M2 needs M1. M3 needs M2, P13 M1 (wellen) and P13 M2 (`kirimasim.viewer`). M4 needs M3, P9 M5 and P13 M3. M5 needs M3.
-- P14's place in the order of side milestones, one at a time (`HANDOFF.md`, section 5), is the maintainer's choice. Recommended: M0 after P13 M1, as both measure what exists; M1 and M2 after P13 M2; M3 after M2; M4 after P9 M5 and P13 M3; M5 after M4.
+- P14's place in the order of side milestones, one at a time (`HANDOFF.md`, section 5): **M0 goes first, before P13 M1** (chosen on 2026-12-23), as it needs nothing from P13. Then, as recommended: M1 and M2 after P13 M2; M3 after M2; M4 after P9 M5 and P13 M3; M5 after M4. Each milestone starts with its own proposal.
 
 ## What P14 asks of other phases
 
@@ -100,15 +101,17 @@ The extension runs in VS Code on Linux, macOS and Windows. The Python service ru
 - The licences of TerosHDL and of other schematic viewers.
 - Running kirimasim and the service on Windows through remote development (M1).
 
-## Approvals this plan needs
+## Approvals
 
-1. This plan, the P14 row of the README's phase table, and P14's place in the order.
-2. A new repository, kirimasim-vscode, and its licence.
-3. elkjs under the EPL-2.0, as a dependency of the extension only, with the version reviewed in M0.
-4. The `introspect` layer depending on `sir` (the dependency table of `CLAUDE.md`).
-5. pywellen as a dependency of the Python service, beyond the check tool under `tools/` that P13 approved.
-6. slang-netlist as an oracle for tests only, with the version reviewed; and Yosys and netlistsvg as tools run only in M0, for comparison.
-7. The additions to P8's saved database (M1, M2), through their proposals.
+The maintainer approved items 1 to 3 and the first half of item 6 on 2026-12-23. The rest is open, and each is decided with the proposal of the milestone that needs it.
+
+1. This plan, the P14 row of the README's phase table, and P14's place in the order: approved, with M0 first.
+2. The repository kirimasim-vscode and its licence, the same as kirimasim's: approved. The repository already exists.
+3. elkjs under the EPL-2.0, as a dependency of the extension only: approved, on the conditions that it is unmodified, is shipped as a file of its own, and comes with its licence text and the place to get its source. The version is reviewed in M0.
+4. The `introspect` layer depending on `sir` (the dependency table of `CLAUDE.md`): open, for M1.
+5. pywellen as a dependency of the Python service, beyond the check tool under `tools/` that P13 approved: open, for M3.
+6. Yosys and netlistsvg as tools run only in M0, for comparison: approved. slang-netlist as an oracle for tests only, with the version reviewed: open, for M2.
+7. The additions to P8's saved database: open, for M1 and M2.
 
 ## Sources
 

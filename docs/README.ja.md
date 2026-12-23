@@ -88,7 +88,8 @@ P1は11月15日に `241e6aaf` で完了と判定しました。0.7.1 は通常�
 - kirimasim-tests の[未対応を減らす計画](notes/unsupported-reduction-plan.ja.md)に、足りない形を進める順序と、新しいフェーズ P17 があります。その最初のマイルストーン [M1 の提案](notes/p17-m1-proposal.ja.md)は 2026-12-20 に承認され、同じ日に完了しました。アンパック配列の連結を扱う [M2 の提案](notes/p17-m2-proposal.ja.md)も、同じ日に承認され、完了しました。代入先としての代入パターンを扱う [M3 の提案](notes/p17-m3-proposal.ja.md)も、同じ日に承認され、完了しました。アンパック型のビットストリームキャストを扱う [M4 の提案](notes/p17-m4-proposal.ja.md)も、同じ日に承認され、完了しました。どこでも使える配列全体の値と、残りの単独の形を扱う [M5 の提案](notes/p17-m5-proposal.ja.md)も、同じ日に承認され、完了しました。
 - [仕組みと仕組みの間のバグを見つける](notes/composition-proposal.ja.md)は 2026-12-20 に承認されました。乱数で作ったプログラムを毎晩比べること、1 件ずつの修正を止める合図、足りない代入先を 1 つの段階で作ることを含みます。
   - [今後の課題](notes/composition-proposal.ja.md#今後の課題)では、ランダム試験、設計レビュー、段階 T 第 2 部、列挙型への `$cast` の進捗を追います。
-- [Python からのシミュレーション制御（P9）](notes/p9-simulation-control-plan.ja.md)、[チェックポイント（P11）](notes/p11-checkpoint-triage-plan.ja.md)、[VS Code でのデバッグ（P14）](notes/p14-integrated-debug-plan.ja.md)は提案中です。
+- [VS Code でのデバッグ（P14）](notes/p14-integrated-debug-plan.ja.md)は 2026-12-23 に承認されました。その最初のマイルストーン [M0 の提案](notes/p14-m0-proposal.ja.md)は、作り込む前に回路図を測るもので、同じ日に承認されました。
+- [Python からのシミュレーション制御（P9）](notes/p9-simulation-control-plan.ja.md)と[チェックポイント（P11）](notes/p11-checkpoint-triage-plan.ja.md)は提案中です。
 
 制約内の `$countones` に対応し、[SPI 転送試験](notes/p7-uvm-workloads.ja.md#再実行2026-12-11)で MOSI と MISO の照合が各 5 件成功しました。SPI の試験をもとに、[参照の走査を高速化](https://github.com/kurochan001/kirimasim/commit/c6069a4357c905048d8514a5a2cb1bc921a36f9b)し、[大規模な設計のカバレッジ出力を修正](https://github.com/kurochan001/kirimasim/commit/0e6d4da2f79310546eb9ac5f0339f830dbd56787)しました。[P7 の基準測定](notes/p7-uvm-baseline.ja.md)に W1〜W5 の背景を、[ベンチマーク結果](BENCHMARKS.ja.md#p7-spi-avip)に SIR の保存と再利用を含む 5 項目の測定内容をまとめています。
 

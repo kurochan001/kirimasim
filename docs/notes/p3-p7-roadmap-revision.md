@@ -12,7 +12,7 @@ The [P12 plan](p12-code-coverage-plan.md) was approved on 2026-12-13. Version 0.
 
 A plan for working with the Surfer waveform viewer, P13, was proposed and approved on 2026-11-30, with its order: M1 right after P8 M1, M2 after P8 M3, M3 after P9 M5, M4 after M3. [P13 plan](p13-waveform-viewer-plan.md)
 
-A plan for schematics, tracing and an integrated debug view in VS Code, P14, was proposed on 2026-12-01 and is not yet approved; its place in the order is not chosen. [P14 plan](p14-integrated-debug-plan.md)
+A plan for schematics, tracing and an integrated debug view in VS Code, P14, was proposed on 2026-12-01 and approved on 2026-12-23, with its M0 before P13 M1. [P14 plan](p14-integrated-debug-plan.md)
 
 The [P15 plan](p15-fewer-events-plan.md#order-and-dependencies) was approved on 2026-12-12. The [M0 measurements](p15-m0-measurements.md) are published. P15 M2–M4, final RTL tuning and the 1.40% Ibex target are outside the [P7 exit criteria](p7-exit-proposal.md).
 
@@ -119,7 +119,7 @@ The [P12 plan](p12-code-coverage-plan.md) supplies the three kinds of code cover
 
 The [P13 plan](p13-waveform-viewer-plan.md) (working with the Surfer waveform viewer; proposed at the maintainer's request and approved on 2026-11-30) adds: watches added at run time on fused islands, which its live view uses, as P9 already asks (P4); and the cost of a connected viewer or bridge measured on the performance gates, with no cost when none is connected (P7). It also asks P9 for a dump flushed at a pause and for value-change events of watched signals, now planned items of P9 M4 and M3. **Order, chosen by the maintainer on 2026-11-30:** M1 right after P8 M1, M2 after P8 M3, M3 after P9 M5, M4 after M3, one side milestone at a time; M1 comes before P8 M1b because it needs nothing beyond main.
 
-The [P14 plan](p14-integrated-debug-plan.md) (schematics, tracing and an integrated debug view in VS Code; proposed on 2026-12-01 at the maintainer's request, not yet approved) adds nothing to P4 to P7: its schematic graphs are built outside `kernel`, in the layer of P8's `introspect`, and its views cost nothing while no viewer is connected, as P13's. It asks P8 for drivers, loads and schematic graphs in the saved database, and for `introspect` to depend on `sir`. Its place in the order is not chosen; its M0 needs nothing beyond main.
+The [P14 plan](p14-integrated-debug-plan.md) (schematics, tracing and an integrated debug view in VS Code; proposed on 2026-12-01 at the maintainer's request and approved on 2026-12-23) adds nothing to P4 to P7: its schematic graphs are built outside `kernel`, in the layer of P8's `introspect`, and its views cost nothing while no viewer is connected, as P13's. It asks P8 for drivers, loads and schematic graphs in the saved database, and for `introspect` to depend on `sir`; both are still open. **Order, chosen by the maintainer on 2026-12-23:** M0 before P13 M1, because it needs nothing beyond main.
 
 <a id="amendments-2026-11-29"></a>
 
