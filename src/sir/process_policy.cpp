@@ -5,7 +5,7 @@
 #include <algorithm>
 
 namespace kirimasim::sir {
-ProcessPolicy processPolicy(const Design& design, const Process& p) {
+ProcessPolicy processPolicy(const Design& design, const Process& p, bool approximateTwoState) {
     using Start = ProcessStart;
     using Reg = ProcessRegistration;
     const auto group =
@@ -27,6 +27,9 @@ ProcessPolicy processPolicy(const Design& design, const Process& p) {
         case ProcessKind::Ff:
         case ProcessKind::FfPlain:
         case ProcessKind::CombAt: {
+            if (approximateTwoState && p.kind == ProcessKind::CombAt &&
+                !(p.triggers.empty() && p.strengthTriggers.empty() && p.implicitContainers.empty()))
+                return {Start::Combinational, group, true};
             const bool watch = std::any_of(p.triggers.begin(), p.triggers.end(),
                                            [](const Trigger& t) { return t.watch != kNone; });
             if (!watch) return {Start::ArmNow, group, true};

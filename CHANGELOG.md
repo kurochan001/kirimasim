@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - For containers of unpacked structures, select a whole fixed array member by reference, print associative records with `%p` and `%0p`, and use a constant default for missing associative keys (#338). String member defaults now survive allocation, missing reads and empty pops (#230).
 - `vpi_user.h` declares the array value descriptor and its integer types, and shares the Annex K type guards. Use `vpi_get_value_array` for static variable and net arrays and `vpi_put_value_array` for immediate writes to static variable arrays. Net deposits and `vpiPropagateOff` remain unsupported (#283, #265).
 
+### Changed
+
+- `always @*` now runs inside static islands, under the conditions of `always_comb`. Ibex CoreMark takes 18% fewer host instructions. Intermediate values within one time step can differ in designs with races. With `--state=2`, an `always @*` also runs once at time 0, so an output whose inputs stay 0 is no longer left at 0.
+
 ### Fixed
 
 - Diagnostics identify the enclosing fixed array or structure member when a container of unpacked structures cannot be represented (#299).

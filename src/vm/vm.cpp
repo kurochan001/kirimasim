@@ -1085,7 +1085,7 @@ public:
         std::vector<sir::ProcessPolicy> policy;
         policy.reserve(d_.processes.size());
         for (const auto& process : d_.processes)
-            policy.push_back(sir::processPolicy(d_, process));
+            policy.push_back(sir::processPolicy(d_, process, options_.approximateTwoState));
         std::vector<kernel::Rng> procRngs(d_.processes.size());
         for (std::uint32_t p = 0; p < d_.processes.size(); ++p)
             if (policy[p].procedureRng)
@@ -1185,7 +1185,8 @@ public:
             if (start == Start::Child || start == Start::Postponed || start == Start::StaticInit)
                 continue;
             Frame& f = newFrame(sir::ProcessId{p});
-            if (proc.kind == sir::ProcessKind::CombAt && start == Start::ArmNow &&
+            if (proc.kind == sir::ProcessKind::CombAt &&
+                (start == Start::ArmNow || start == Start::Combinational) &&
                 p < options_.combinationalBodies.size())
                 f.ordinaryNative = options_.combinationalBodies[p];
             if (policy[p].procedureRng) {

@@ -753,6 +753,14 @@ foreach(group IN ITEMS simulation native cache)
                 --group ${group})
     set_tests_properties(${island_test} PROPERTIES LABELS Cli)
 endforeach()
+# always @* in islands: one test for each reader of the matrix.
+foreach(group IN ITEMS none always_comb late-event monitor waveform rules)
+    string(REPLACE "-" "_" name ${group})
+    add_test(NAME cli/comb_at_islands_${name}
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_comb_at_islands_tests.py
+                --kirimasim $<TARGET_FILE:kirimasim> --group ${group})
+    set_tests_properties(cli/comb_at_islands_${name} PROPERTIES LABELS Cli)
+endforeach()
 foreach(replay IN ITEMS waiting_task fork_wait cancel_wait process_wait wait_segments comb_observation nba_issue)
     add_test(NAME cli/replay_${replay}
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_p4_${replay}.py

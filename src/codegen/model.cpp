@@ -382,7 +382,7 @@ public:
             const auto op = blocks_[b].instrs.back().op;
             if (mixed && emits(b) && (op == Op::Br || op == Op::BrIf)) checkpoints_ = true;
         }
-        if (loops && loops->slotCounter != sir::kNone &&
+        if (bindCounter_ && loops && loops->slotCounter != sir::kNone &&
             std::ranges::all_of(blocks_, [&](const auto& block) {
                 return block.instrs.size() <= partSize &&
                        std::ranges::all_of(block.instrs, [&](const auto& in) {
@@ -555,6 +555,8 @@ public:
     }
     bool usesCheckpoints() const { return checkpoints_; }
     sir::SlotId countedSlot() const { return countedSlot_; }
+    /// The kernel binds a loop counter only for a body outside islands.
+    void keepCounterInStore() { bindCounter_ = false; }
 
     std::string emitFused(std::uint32_t member, const std::vector<std::uint32_t>& words,
                           bool covered) {
@@ -606,6 +608,7 @@ private:
     std::size_t emittingBlock_ = 0;
     bool waiting_ = false;
     sir::SlotId countedSlot_ = sir::kNone;
+    bool bindCounter_ = true;
     const sir::Design& d_;
     const std::vector<sir::BasicBlock>& blocks_;
     const std::vector<std::uint32_t>& slots_;
@@ -1775,6 +1778,11 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
         }
     FunctionTable functions{options.allowScalarFunctions && !guards, {}};
     std::vector<bool> checkpoints(d.processes.size());
+    // Loops counted in a module variable, inside islands and outside.
+    const bool stars = std::ranges::any_of(
+        d.processes, [](const auto& p) { return p.kind == sir::ProcessKind::CombAt; });
+    const auto slotOwners =
+        stars && !checkBounds ? exclusiveSlotOwners(d) : std::vector<sir::ProcessId>{};
     std::vector<std::string> bodies;
     bodies.reserve(table.members.size());
     std::vector<bool> supported;
@@ -1785,8 +1793,10 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
         if (guard) guard->island = row.island;
         Body generator(d, d.process(row.process), slots, checkBounds, known[row.process.index()],
                        guard ? &guard->inputs : nullptr, options.approximateTwoState, functions);
-        bodies.push_back(generator.emit(row.process, maxSteps, record(row.process),
-                                        options.allowFrameLoops && !guard));
+        generator.keepCounterInStore();
+        bodies.push_back(generator.emit(
+            row.process, maxSteps, record(row.process), options.allowFrameLoops && !guard,
+            guard ? std::span<const sir::ProcessId>{} : std::span{slotOwners}));
         checkpoints[row.process.index()] = generator.usesCheckpoints();
         if (bodies.back().empty()) supported[row.island] = false;
     }
@@ -1818,8 +1828,6 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
         if (checkpoints[p]) result.checkpointBodies.push_back(member.process);
         emitted.push_back(std::move(bodies[i]));
     }
-    const auto slotOwners = (!ordinary.empty() && !checkBounds) ? exclusiveSlotOwners(d)
-                                                                : std::vector<sir::ProcessId>{};
     // The blocks generated for each body that enters its own waits.
     std::map<std::uint32_t, std::vector<bool>> emittedBlocks;
     for (auto id : ordinary) {
@@ -1891,9 +1899,9 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
                 continue;
             const bool ordinaryBody = d.process(id).kind == sir::ProcessKind::CombAt &&
                                       std::ranges::binary_search(ordinary, id);
-            auto source = generator.emit(
-                id, maxSteps, nullptr, !ordinaryBody && options.allowFrameLoops,
-                ordinaryBody ? std::span{slotOwners} : std::span<const sir::ProcessId>{});
+            if (!ordinaryBody) generator.keepCounterInStore();
+            auto source = generator.emit(id, maxSteps, nullptr,
+                                         !ordinaryBody && options.allowFrameLoops, slotOwners);
             if (source.empty()) return {};
             emitted[i] = std::move(source);
             siteBodies.insert(id);

@@ -17,7 +17,7 @@ namespace {
 constexpr char kOptions[] = "static-islands";
 constexpr char kIterationOptions[] = "static-islands-with-scc-v1";
 constexpr char kLayout[] = "logical-slot-range-v1";
-constexpr char kProducer[] = "islands-v1";
+constexpr char kProducer[] = "islands-v2";
 using Graph = std::vector<std::vector<std::uint32_t>>;
 using Index = std::uint32_t;
 
@@ -36,7 +36,10 @@ Graph dependencies(const sir::Design& d, const std::vector<IslandCandidate>& row
         if (!rows[i].reasons.empty()) continue;
         for (auto r : rows[i].immediate)
             for (const auto& reader : readers[r.slot.index()])
-                if (sir::overlaps(d.slot(r.slot), r, reader.range))
+                // An always @* does not wait while it runs, so what it
+                // writes itself does not wake it.
+                if (sir::overlaps(d.slot(r.slot), r, reader.range) &&
+                    (reader.process != i || d.processes[i].kind != sir::ProcessKind::CombAt))
                     next[i].push_back(reader.process);
         std::ranges::sort(next[i]);
         next[i].erase(std::unique(next[i].begin(), next[i].end()), next[i].end());

@@ -29,7 +29,11 @@ struct ProcessPolicy {
     ProcessRegistration registration;
     bool procedureRng;
 };
-ProcessPolicy processPolicy(const Design& design, const Process& process);
+/// With approximateTwoState (--state=2) no input changes from x at time 0,
+/// so an always @* also starts at step 7 (SCHEDULER_SPEC 6.1). One with an
+/// empty sensitivity never starts (UNSPECIFIED_BEHAVIOR A3).
+ProcessPolicy processPolicy(const Design& design, const Process& process,
+                            bool approximateTwoState = false);
 /// Continuous drivers and active procedural overrides track input changes
 /// during execution; other procedures re-arm after executing their body.
 inline bool sensitiveDuringExecution(ProcessKind kind, bool holding) {

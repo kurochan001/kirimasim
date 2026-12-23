@@ -50,7 +50,7 @@ For each circuit, compare 1, 2, 4 and 8 threads against its own one-thread basel
 
 ## Implementation on main (2026-12-14)
 
-**M1.** The [generator](../spec/CODEGEN_SPEC.md#member-level-fallback-in-a-static-island-p15-m1) can select a body independently even when another member of the same feedback loop stays on the VM. The scheduler still checks every iteration. Mixed islands stay unfused. Native execution also supports multiple independent regions, eligible fixed-sensitivity `always @*` chains and consecutive zero-delay NBA issues across clocked members.
+**M1.** The [generator](../spec/CODEGEN_SPEC.md#member-level-fallback-in-a-static-island-p15-m1) can select a body independently even when another member of the same feedback loop stays on the VM. The scheduler still checks every iteration. Mixed islands stay unfused. Native execution also supports multiple independent regions, [`always @*` under the conditions of `always_comb`](comb-at-islands-proposal.md) and consecutive zero-delay NBA issues across clocked members.
 
 **M2.** A [single generated call](../spec/SCHEDULER_SPEC.md#one-generated-entry-for-a-closed-clock-domain-p15-m2) can handle 2–64 clocked copies on the same rising edge and a chain of combinational copies from one NBA target. The limit is 65 members in total and 64 bits per value. If the runtime cannot establish the order of effects or rule out interference, it keeps the event path.
 
