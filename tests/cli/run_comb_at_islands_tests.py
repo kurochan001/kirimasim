@@ -187,6 +187,8 @@ endmodule
                 report = (work / "outside.txt").read_text()
                 row = next(line for line in report.splitlines() if " top.always0 " in line)
                 assert "--disable-pass=islands" in flags or re.search(place, row), (name, row)
+                # What it writes itself does not wake it, so it is no cycle.
+                assert name != "own write" or "scc=" not in row, (name, row)
             assert len(set(seen)) == 1, (name, state, seen)
 
 
@@ -228,6 +230,29 @@ endmodule
         assert output.split() == ["1111", "1111"], (state, flags, output)
 
 
+def own_write(exe, work):
+    """9.4.2.2: always @* does not wait while it runs, so a body that reads
+    and writes the same variable runs once for each change of its input."""
+    source = work / "own.sv"
+    source.write_text("""module top;
+  logic [3:0] a, sum = 0, twice = 0;
+  always @* sum = sum + a;
+  always @* begin twice = twice + a; twice = twice + 4'd1; end
+  initial begin
+    #1; a = 1; #1 $write("%0d %0d", sum, twice);
+    a = 3; #1 $write(", %0d %0d", sum, twice);
+    a = 2; #1 $display(", %0d %0d", sum, twice);
+  end
+endmodule
+""")
+    # The evaluation at time 0 with --state=2 adds a = 0 once more.
+    expected = {4: "1 2, 4 6, 6 9", 2: "1 3, 4 7, 6 10"}
+    for state, flags in itertools.product((2, 4), (
+            ("--tier=vm",), ("--tier=vm", "--disable-pass=islands"), ("--tier=native",), ("--tier-check",))):
+        output = run(exe, work, f"--state={state}", *flags, "--cache-dir=own-cache", source).stdout
+        assert output.strip() == expected[state], (state, flags, output)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kirimasim", type=Path, required=True)
@@ -242,6 +267,7 @@ def main():
         if args.group in (None, "rules"):
             outside(exe, work)
             time_zero(exe, work)
+            own_write(exe, work)
 
 
 if __name__ == "__main__":
