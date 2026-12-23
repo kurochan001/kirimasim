@@ -6,6 +6,12 @@ Elapsed time measures speed under the recorded conditions, while
 [PerfCount](GLOSSARY.md#perfcount) measures operation counts without establishing
 elapsed-time performance.
 
+## Host instructions and parallel work · December 23, 2026
+
+[Ibex and CVA6 counts, Xezim comparison and interactive report](measurements/2026-12-23/native-parallel/README.md)
+
+With up to eight simulation threads, workers received no work on Ibex and performed 0.0054% of island member evaluations in the first 20,000 cycles on CVA6.
+
 <a id="p7-exit"></a>
 
 ## P7 exit · December 19, 2026

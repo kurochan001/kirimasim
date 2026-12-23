@@ -1,0 +1,401 @@
+{
+  "method": {
+    "date": "2026-12-23 JST",
+    "host": "Apple M5 Max, 18 cores, 128 GiB, macOS 27.3 arm64",
+    "compiler": "AppleClang 21.0.0.21000401",
+    "preset": "release",
+    "driver_sha256": "04b45d4acae5b4da7fda8c9ad4cc4a3c4f88ab8cd5211b51380fc59f3e103c9f",
+    "scope": "Counts only on December 23. The benchmark and cva6_s fields are from December 12 and 19 respectively.",
+    "inputs_sha256": {
+      "core.sir": "dc4dfdc46933044766fdc65714d681145ffd8e61a36858e307b901d5357071ba",
+      "ram.hex": "6af83d1f86eec882a9ef5791872d7520b82dc86367bab922d60a8277b8804e98",
+      "observed.sir": "66ca4d5a645f500a5e6395d3d9a1f61845e41d61edce2eaf286959fd7cb78266"
+    },
+    "options": [
+      "--load-sir=<saved SIR>",
+      "--tier=native",
+      "--state=<2 or 4>",
+      "--sim-threads=<1 or 8>",
+      "--max-scc-iter=65536",
+      "--cache-dir=<warm cache>",
+      "--cxx=/usr/bin/clang++",
+      "--stats=json",
+      "+image=<ram.hex>",
+      "+cycles=<cap>"
+    ],
+    "caps": {
+      "ibex": 443198,
+      "cva6": 20000
+    },
+    "additional_release_options": [
+      "--report-tier=<tier.jsonl>",
+      "--report-fusion=<fusion.jsonl>"
+    ],
+    "sha256_scope": "stdout including the JSON counters"
+  },
+  "benchmark": {
+    "native-4": {
+      "full": {
+        "s": 9.696066958,
+        "per_sim_cycle": 491041.22752644285,
+        "ipc": 5.088896575511115,
+        "gips": 21.93859413341729,
+        "us": 22.382529369941686,
+        "cpu_cycles_per_sim": 96492.67188675849
+      },
+      "diff": {
+        "s": 9.611887625,
+        "per_sim_cycle": 488043.7512494316,
+        "ipc": 5.092350240764287,
+        "gips": 21.995584754872745,
+        "us": 22.18825990253857,
+        "cpu_cycles_per_sim": 95838.606571606
+      }
+    },
+    "xezim-4": {
+      "full": {
+        "s": 4.791630959,
+        "per_sim_cycle": 238531.09534670057,
+        "ipc": 4.9895024479361405,
+        "gips": 21.56493150790664,
+        "us": 11.061064360869626,
+        "cpu_cycles_per_sim": 47806.589501798255
+      },
+      "diff": {
+        "s": 4.763593667,
+        "per_sim_cycle": 237512.62916179013,
+        "ipc": 4.9934208058817555,
+        "gips": 21.599188681388426,
+        "us": 10.996368088883349,
+        "cpu_cycles_per_sim": 47565.11385582079
+      }
+    },
+    "native-2": {
+      "full": {
+        "s": 9.534324792,
+        "per_sim_cycle": 484309.8081339249,
+        "ipc": 5.102608891705246,
+        "gips": 22.004918527638093,
+        "us": 22.009161612011134,
+        "cpu_cycles_per_sim": 94914.1543889861
+      },
+      "diff": {
+        "s": 9.4699615,
+        "per_sim_cycle": 481951.9059688779,
+        "ipc": 5.105788147606676,
+        "gips": 22.04656479437641,
+        "us": 21.8606349997807,
+        "cpu_cycles_per_sim": 94393.2439098147
+      }
+    },
+    "vm-4": {
+      "full": {
+        "s": 22.781716042,
+        "per_sim_cycle": 1186329.8501378123,
+        "ipc": 5.231531326455978,
+        "gips": 22.558253183059318,
+        "us": 52.589615007456175,
+        "cpu_cycles_per_sim": 226765.31518381895
+      },
+      "diff": {
+        "s": 22.743857249999998,
+        "per_sim_cycle": 1184824.899147501,
+        "ipc": 5.232650159830591,
+        "gips": 22.56708640905667,
+        "us": 52.50234246774561,
+        "cpu_cycles_per_sim": 226429.22094104992
+      }
+    }
+  },
+  "cva6_s": [
+    211.812719,
+    213.005946333,
+    213.053958625,
+    212.254377209,
+    213.104764208,
+    212.654488834,
+    212.742155834,
+    212.395522958
+  ],
+  "revision": "1ec6d8bbd213cb6705fddfbbf3c705ae28743218",
+  "ibex4": {
+    "members": {
+      "out-non-variable": 581,
+      "no-trigger": 153,
+      "eligible": 7,
+      "multi-block": 82,
+      "out-wide-or-array": 6,
+      "effect-op": 4
+    },
+    "tier_calls": {
+      "out-non-variable": 90079073,
+      "no-trigger": 153,
+      "eligible": 2295188,
+      "multi-block": 34705350,
+      "out-wide-or-array": 1790749,
+      "effect-op": 1466342
+    },
+    "native_island_calls": 130336855,
+    "stats": {
+      "sir.slots": 901,
+      "sir.processes": 914,
+      "sir.subroutines": 8,
+      "sir.blocks": 3148,
+      "sir.instrs": 9833,
+      "sched.time_slots": 866398,
+      "sched.time_advances": 866397,
+      "sched.active_loops": 1299597,
+      "sched.reactive_loops": 0,
+      "sched.events.preponed": 0,
+      "sched.events.pre_active": 0,
+      "sched.events.active": 67333753,
+      "sched.events.inactive": 0,
+      "sched.events.pre_nba": 0,
+      "sched.events.nba": 18184491,
+      "sched.events.post_nba": 0,
+      "sched.events.pre_observed": 0,
+      "sched.events.observed": 0,
+      "sched.events.post_observed": 0,
+      "sched.events.reactive": 0,
+      "sched.events.re_inactive": 0,
+      "sched.events.pre_re_nba": 0,
+      "sched.events.re_nba": 0,
+      "sched.events.post_re_nba": 0,
+      "sched.events.pre_postponed": 0,
+      "sched.events.postponed": 0,
+      "proc.wakeups": 67333753,
+      "proc.created": 323,
+      "proc.finished": 2,
+      "proc.kept_peak": 322,
+      "slot.writes": 421394509,
+      "slot.changes": 198401877,
+      "nba.scheduled": 18184495,
+      "nba.slot_peak": 87,
+      "wait.subscriptions": 500336278,
+      "wait.monitor_evals": 0,
+      "sim.end_time": 43319850,
+      "sim.end_reason": "finish",
+      "island.count": 242,
+      "island.members": 833,
+      "island.evals4": 19387251,
+      "island.evals2": 22063601,
+      "island.member_evals": 130336855,
+      "vm.instrs": 19417577
+    },
+    "activity8": {
+      "dispatches": 0,
+      "workerEvaluations": 0,
+      "committed": 0,
+      "discarded": 0,
+      "fusedCommitted": 0,
+      "searches": 0,
+      "skippedBatches": 0,
+      "certifiedPairs": 0,
+      "workerStarts": 0,
+      "largestGroup": 0
+    },
+    "fusion": {
+      "fused_calls": 0,
+      "fused_member_evals": 0,
+      "heap_pushes": 34222508,
+      "heap_pops": 34222507,
+      "nba_runs": 866392
+    },
+    "plans": 5,
+    "max_members": 3,
+    "counts_agree": true,
+    "stdout_sha256": "daf082553c420426e56e827ed26971208350a039da5e49661ea214f310020581"
+  },
+  "ibex2": {
+    "members": {
+      "out-non-variable": 581,
+      "no-trigger": 153,
+      "eligible": 7,
+      "multi-block": 82,
+      "out-wide-or-array": 6,
+      "effect-op": 4
+    },
+    "tier_calls": {
+      "out-non-variable": 90204047,
+      "no-trigger": 153,
+      "eligible": 2290153,
+      "multi-block": 34707755,
+      "out-wide-or-array": 1800199,
+      "effect-op": 1471596
+    },
+    "native_island_calls": 130473903,
+    "stats": {
+      "sir.slots": 901,
+      "sir.processes": 914,
+      "sir.subroutines": 8,
+      "sir.blocks": 3148,
+      "sir.instrs": 9833,
+      "sched.time_slots": 866398,
+      "sched.time_advances": 866397,
+      "sched.active_loops": 1299596,
+      "sched.reactive_loops": 0,
+      "sched.events.preponed": 0,
+      "sched.events.pre_active": 0,
+      "sched.events.active": 67577682,
+      "sched.events.inactive": 0,
+      "sched.events.pre_nba": 0,
+      "sched.events.nba": 18184404,
+      "sched.events.post_nba": 0,
+      "sched.events.pre_observed": 0,
+      "sched.events.observed": 0,
+      "sched.events.post_observed": 0,
+      "sched.events.reactive": 0,
+      "sched.events.re_inactive": 0,
+      "sched.events.pre_re_nba": 0,
+      "sched.events.re_nba": 0,
+      "sched.events.post_re_nba": 0,
+      "sched.events.pre_postponed": 0,
+      "sched.events.postponed": 0,
+      "proc.wakeups": 67577682,
+      "proc.created": 323,
+      "proc.finished": 2,
+      "proc.kept_peak": 322,
+      "slot.writes": 426247905,
+      "slot.changes": 200803958,
+      "nba.scheduled": 18184408,
+      "nba.slot_peak": 51,
+      "wait.subscriptions": 501472340,
+      "wait.monitor_evals": 0,
+      "sim.end_time": 43319850,
+      "sim.end_reason": "finish",
+      "island.count": 242,
+      "island.members": 833,
+      "island.evals4": 0,
+      "island.evals2": 41593458,
+      "island.member_evals": 130473903,
+      "vm.instrs": 19417577
+    },
+    "activity8": {
+      "dispatches": 0,
+      "workerEvaluations": 0,
+      "committed": 0,
+      "discarded": 0,
+      "fusedCommitted": 0,
+      "searches": 0,
+      "skippedBatches": 0,
+      "certifiedPairs": 0,
+      "workerStarts": 0,
+      "largestGroup": 0
+    },
+    "fusion": {
+      "fused_calls": 0,
+      "fused_member_evals": 0,
+      "heap_pushes": 34222441,
+      "heap_pops": 34222440,
+      "nba_runs": 866392
+    },
+    "plans": 5,
+    "max_members": 3,
+    "counts_agree": true,
+    "stdout_sha256": "0ad71b95673ae13ef9050b504a0046161ab88ea1a608fba52418eda8e9763fe8"
+  },
+  "cva": {
+    "members": {
+      "out-non-variable": 810,
+      "no-trigger": 1972,
+      "not-native": 166,
+      "out-wide-or-array": 1345,
+      "eligible": 4678,
+      "feedback": 2187,
+      "trigger-wide-or-array": 389,
+      "multi-block": 219,
+      "writers": 9,
+      "effect-op": 22,
+      "op": 4
+    },
+    "tier_calls": {
+      "out-non-variable": 832444,
+      "no-trigger": 1972,
+      "not-native": 0,
+      "out-wide-or-array": 1087606,
+      "eligible": 2748009,
+      "feedback": 6027029,
+      "trigger-wide-or-array": 836121,
+      "multi-block": 2010796,
+      "writers": 69650,
+      "effect-op": 23637,
+      "op": 6330
+    },
+    "native_island_calls": 13643594,
+    "stats": {
+      "sir.slots": 6092,
+      "sir.processes": 11849,
+      "sir.subroutines": 66,
+      "sir.blocks": 22240,
+      "sir.instrs": 108256,
+      "sched.time_slots": 40002,
+      "sched.time_advances": 40001,
+      "sched.active_loops": 60002,
+      "sched.reactive_loops": 0,
+      "sched.events.preponed": 0,
+      "sched.events.pre_active": 0,
+      "sched.events.active": 988384,
+      "sched.events.inactive": 0,
+      "sched.events.pre_nba": 0,
+      "sched.events.nba": 5731118,
+      "sched.events.post_nba": 0,
+      "sched.events.pre_observed": 0,
+      "sched.events.observed": 0,
+      "sched.events.post_observed": 0,
+      "sched.events.reactive": 0,
+      "sched.events.re_inactive": 0,
+      "sched.events.pre_re_nba": 0,
+      "sched.events.re_nba": 0,
+      "sched.events.post_re_nba": 0,
+      "sched.events.pre_postponed": 0,
+      "sched.events.postponed": 0,
+      "proc.wakeups": 988384,
+      "proc.created": 307,
+      "proc.finished": 2,
+      "proc.kept_peak": 306,
+      "slot.writes": 32048468,
+      "slot.changes": 10759027,
+      "nba.scheduled": 5731119,
+      "nba.slot_peak": 462,
+      "wait.subscriptions": 43800860,
+      "wait.monitor_evals": 0,
+      "sim.end_time": 2000050,
+      "sim.end_reason": "finish",
+      "island.count": 259,
+      "island.members": 11801,
+      "island.evals4": 0,
+      "island.evals2": 667922,
+      "island.member_evals": 14933569,
+      "vm.instrs": 197814236
+    },
+    "activity8": {
+      "dispatches": 81,
+      "workerEvaluations": 801,
+      "committed": 1593,
+      "discarded": 0,
+      "fusedCommitted": 0,
+      "searches": 24288,
+      "skippedBatches": 531671,
+      "certifiedPairs": 5966,
+      "workerStarts": 81,
+      "largestGroup": 31
+    },
+    "fusion": {
+      "fused_calls": 0,
+      "fused_member_evals": 0,
+      "heap_pushes": 0,
+      "heap_pops": 0,
+      "nba_runs": 0
+    },
+    "plans": 111,
+    "max_members": 4171,
+    "counts_agree": true,
+    "stdout_sha256": "f61d0ca26438b572bec1938ea9e38389813512663867fac6f408cca6ef41e153"
+  },
+  "search": {
+    "small-group": 23517,
+    "light": 771,
+    "maximum": 403,
+    "limit": 512
+  }
+}
