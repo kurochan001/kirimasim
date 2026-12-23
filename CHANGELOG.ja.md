@@ -9,6 +9,10 @@
 
 ## [Unreleased]（未リリース）
 
+## [0.7.3] - 2026-12-24
+
+macOS の実行ファイルを速くし、最上位のパラメータを上書きする `-G` を加え、ランダム化と連想配列の対応範囲を広げました。
+
 ### 追加
 
 - `inspect --format=json` に、ポートと、トップより下のインスタンスのファイル・行・列を加えました。
@@ -910,7 +914,8 @@ P2 が完了し、P3 のネイティブ実行が使えるようになりまし�
 
 - 同時に生きている process を多数作る時間が、その数の 2 乗で増えなくなりました。新しい変数の組を作るたびに、空きの一覧を丸ごと移していました。遅延を待つ子を 4,000,000 個作る場合、release build で 16 秒かかっていたものが 6.7 秒になります。
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.3...HEAD
+[0.7.3]: https://github.com/kurochan001/kirimasim/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/kurochan001/kirimasim/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/kurochan001/kirimasim/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/kurochan001/kirimasim/compare/v0.6.2...v0.7.0

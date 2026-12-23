@@ -16,7 +16,7 @@ and step-by-step workflow.
 For an existing simulator workflow, use the [Porting Guide](PORTING.md).
 The [Documentation Guide](README.md) maps the remaining documents by purpose.
 
-Version 0.7.2 defaults to the tier 1 four-state VM with static islands enabled. Use `--tier=native` to execute eligible RTL as generated C++. Both tiers use the shared kernel. Check the supported forms before using kirimasim on a production design. [P1 support inventory](P1_SUPPORT.md)
+Version 0.7.3 defaults to the tier 1 four-state VM with static islands enabled. Use `--tier=native` to execute eligible RTL as generated C++. Both tiers use the shared kernel. Check the supported forms before using kirimasim on a production design. [P1 support inventory](P1_SUPPORT.md)
 
 ## Contents
 
@@ -66,7 +66,7 @@ hold `bin/unr-targets`, which writes target tables for
 [kirimasim-unr](https://github.com/kurochan001/kirimasim-unr). Use the one from the
 archive of the simulator that measures.
 
-[Download the archive and SHA-256 sums](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.2) together. Use Linux x86-64 with glibc 2.38 or later, or an arm64 Mac running macOS 14 or later. [Verified platforms](VALIDATION.md#p7-checks)
+[Download the archive and SHA-256 sums](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.3) together. Use Linux x86-64 with glibc 2.38 or later, or an arm64 Mac running macOS 14 or later. [Verified platforms](VALIDATION.md#p7-checks)
 
 If you already have a checkout, start with `cmake --preset release` in its
 root directory. `KIRIMASIM` is a shell variable used by this manual; kirimasim
@@ -89,19 +89,19 @@ The remaining examples assume the repository root is your working directory.
 
 A GitHub Actions workflow can install a release's archive with the setup
 action that the same tag carries, and then run `kirimasim` from `PATH`.
-This example runs the counter included in 0.7.2.
+This example runs the counter included in 0.7.3.
 
 ```yaml
 - id: kirimasim
-  uses: kurochan001/kirimasim/setup@v0.7.2
+  uses: kurochan001/kirimasim/setup@v0.7.3
   with:
-    version: '0.7.2'
+    version: '0.7.3'
 - run: |
     EXAMPLE="${{ steps.kirimasim.outputs.path }}/share/kirimasim/examples/user_manual"
     kirimasim --top=tb -I "$EXAMPLE/include" "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv"
 ```
 
-`version` takes a release such as `0.7.2` or `v0.7.2`, or `latest`, the
+`version` takes a release such as `0.7.3` or `v0.7.3`, or `latest`, the
 default. The action runs on Linux x86-64 runners with glibc 2.38 or later,
 such as `ubuntu-24.04`, and on macOS 14 or later on arm64 runners. It checks the archive
 against the release's SHA-256 sums before unpacking it, and gives the version

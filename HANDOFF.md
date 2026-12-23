@@ -5,7 +5,7 @@
 **Status on 2026-12-24.** The dated notes and original November 29 task list below give the background.
 
 - **P7 is complete.** The [exit record](docs/notes/p7-exit.md) gives the result of each gate and the work that continues.
-- **0.7.2 is the latest release.** See the [changelog](CHANGELOG.md) for the fixes and the [follow-up work](docs/notes/composition-proposal.md#follow-up-work) for pending checks.
+- **0.7.3 is the latest release.** See the [changelog](CHANGELOG.md) for the fixes and the [follow-up work](docs/notes/composition-proposal.md#follow-up-work) for pending checks.
 - **P15 is in progress.** The [remaining unclassified instructions](docs/notes/p15-m0-measurements.md#second-pass) account for 0.33% of the generated bodies on Ibex and 0.20% on CVA6. M1 supports mixed feedback loops. M2 handles closed copy chains. [Clock ordering](docs/measurements/2026-12-14/p7-parallel-m0/summary.md) still prevents both CPUs from using the single entry. [M3](docs/notes/p15-fewer-events-plan.md#implementation) starts with integer locals in two-state code. F5 and F6 are undecided. R1–R4 remain tracking metrics.
 
 Written on 2026-11-29 at the maintainer's request, at commit `4c1f6610`, by the session that wrote the review and the three proposals named below (Claude Fable 5.2, working in a cloud workspace without the measurement inputs). It tells the Claude Code session that continues on the maintainer's machine what is approved, what to do next and where to stop. It names no private paths, machines or people.

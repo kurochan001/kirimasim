@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · 開発の進捗</title>
-  <desc id="desc">P0〜P7 は完了しました。0.7.2 では設計照会と、行・分岐・トグル・式・FSM のカバレッジを利用できます。SPI は P7 の全 10 条件で時間基準を満たしました。他のシミュレータとの UVM 速度比較は保留中です。</desc>
+  <desc id="desc">P0〜P7 は完了しました。0.7.3 では設計照会と、行・分岐・トグル・式・FSM のカバレッジを利用できます。SPI は P7 の全 10 条件で時間基準を満たしました。他のシミュレータとの UVM 速度比較は保留中です。</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -28,7 +28,7 @@
   <circle cx="470" cy="93" r="5.5" fill="#007461"/>
   <text x="484" y="99" class="phase">P8</text>
   <text x="644" y="99" class="status active" text-anchor="end">M1 実装済み</text>
-  <text x="25" y="150" class="section">0.7.2 に収録</text>
+  <text x="25" y="150" class="section">0.7.3 に収録</text>
   <path d="M24 162h632" stroke="#bdccce"/>
   <text x="26" y="187" class="name">P8 M1　設計照会</text>
   <text x="654" y="187" class="status" text-anchor="end">kirimasim inspect（テキスト・JSON）</text>
@@ -48,7 +48,7 @@
   <path d="M24 379h632" stroke="#dce4e4"/>
   <text x="25" y="407" class="section">配布と結果ファイル</text>
   <path d="M24 420h632" stroke="#bdccce"/>
-  <text x="26" y="446" class="name">0.7.2 の対応環境</text>
+  <text x="26" y="446" class="name">0.7.3 の対応環境</text>
   <text x="654" y="446" class="status" text-anchor="end">Linux x86-64・macOS arm64</text>
   <path d="M24 456h632" stroke="#dce4e4"/>
   <text x="26" y="480" class="name">GitHub Actions での導入</text>

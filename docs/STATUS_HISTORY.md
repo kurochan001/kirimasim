@@ -12,6 +12,10 @@ support; for that, see the [P1 support inventory](P1_SUPPORT.md) and
 checkpoint is in [P1 progress](notes/p1-icarus-progress.md), and
 user-visible changes are in the [CHANGELOG](../CHANGELOG.md).
 
+## A faster macOS executable and wider randomization (2026-12-24)
+
+[0.7.3](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.3) builds the executable of the macOS archive with [ThinLTO and a recorded profile](notes/release-pgo-proposal.md), overrides top-level parameters with `-G`, and extends `randomize`, `randc` and associative arrays. [Changelog](../CHANGELOG.md)
+
 ## Faster native combinational logic (2026-12-23)
 
 [0.7.2](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.2) runs `always @*` inside static islands and evaluates the members of an island level in [one generated function](notes/level-functions-proposal.md). It extends VPI, DPI-C and concurrent assertions and ships `unr-targets`. [Changelog](../CHANGELOG.md)

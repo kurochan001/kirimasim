@@ -17,7 +17,7 @@ author: The kirimasim Authors
 
 inputs:
   version:
-    description: "A release such as 0.7.2 or v0.7.2, or latest for the newest release"
+    description: "A release such as 0.7.3 or v0.7.3, or latest for the newest release"
     required: false
     default: latest
   token:
@@ -63,7 +63,7 @@ runs:
         fi
         version="${tag#v}"
         if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
-          echo "::error::'$REQUESTED' is not a release version such as 0.7.2, v0.7.2 or latest"
+          echo "::error::'$REQUESTED' is not a release version such as 0.7.3, v0.7.3 or latest"
           exit 1
         fi
         root="kirimasim-$version-$platform"

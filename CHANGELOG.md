@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-24
+
+This release ships a faster macOS executable, adds `-G` for top-level parameters, and extends randomization and associative arrays.
+
 ### Added
 
 - `inspect --format=json` gives the file, line and column of every port and of every instance below a top.
@@ -1511,7 +1515,8 @@ remaining boundaries.
   was moved whole for each new one. With 4,000,000 children that each
   wait for a delay, the release build took 16 s and now takes 6.7 s.
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.3...HEAD
+[0.7.3]: https://github.com/kurochan001/kirimasim/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/kurochan001/kirimasim/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/kurochan001/kirimasim/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/kurochan001/kirimasim/compare/v0.6.2...v0.7.0

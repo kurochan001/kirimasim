@@ -17,13 +17,13 @@ IEEE 1800-2023 time-slot scheduling algorithm, while pursuing practical speed.
 AI assists implementation; people approve specifications, test expectations
 and reviews under the [AI policy](docs/spec/AI_POLICY.md).
 
-[Latest release 0.7.2](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.2) · [P7 complete](#current-status) · [Related repositories and kirima-meta](#related-repositories)
+[Latest release 0.7.3](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.3) · [P7 complete](#current-status) · [Related repositories and kirima-meta](#related-repositories)
 
-**Release 0.7.2 (2026-12-24)** speeds up native simulation of combinational logic and extends VPI, DPI-C and concurrent assertions. [Binary archives and installation](docs/USER_MANUAL.md#build-and-version)
+**Release 0.7.3 (2026-12-24)** ships a faster macOS executable, overrides top-level parameters with `-G`, and extends randomization and associative arrays. [Binary archives and installation](docs/USER_MANUAL.md#build-and-version)
 
 [P7 exit record](docs/notes/p7-exit.md) · [Changelog](CHANGELOG.md) · [Test results](#test-results) · [Simulation speed](#simulation-speed)
 
-[![P0–P7 are complete. Version 0.7.2 includes design inspection and line, branch, toggle, expression and FSM coverage. SPI passed all ten P7 timing checks. External UVM timing remains pending.](docs/diagrams/development-progress.svg)](#current-status)
+[![P0–P7 are complete. Version 0.7.3 includes design inspection and line, branch, toggle, expression and FSM coverage. SPI passed all ten P7 timing checks. External UVM timing remains pending.](docs/diagrams/development-progress.svg)](#current-status)
 
 <details>
 <summary>P2–P6 milestones through 0.6.1</summary>
@@ -152,7 +152,15 @@ In the [exit measurements](docs/measurements/2026-12-19/p7-exit/README.md), all 
 
 [External UVM timing](docs/measurements/2026-12-19/p7-exit/README.md#external-comparison-pending) is pending. Verilator 5.054 rejected two SPI sequence references. Xezim 0.11.7 dev matched the scoreboard but transferred different data at all four widths.
 
-**Changes in 0.7.2** ([changelog](CHANGELOG.md))
+**Changes in 0.7.3** ([changelog](CHANGELOG.md))
+
+- The macOS archive holds an executable built with [ThinLTO and a recorded profile](docs/notes/release-pgo-proposal.md). It takes 7% to 24% fewer host instructions on 28 benchmark circuits, and on Ibex CoreMark 9% fewer with `--tier=native` and 14% fewer on the VM.
+- `-G<name>=<value>` overrides a parameter of the top modules from the command line.
+- `obj.randomize(a, b)` randomizes only the properties it names, and `randc` properties can have up to 16 bits.
+- Associative arrays take assignment patterns with a `default` and print with `%p`.
+- With `--state=2`, `$isunknown`, `===` and `case` no longer take known values for x or z.
+
+**Changes in 0.7.2**
 
 - With `--tier=native`, `always_comb`, `always @*` and continuous assignments of a static island run in shared generated functions. [Ibex CoreMark](#simulation-speed) takes 35% fewer host instructions than in 0.7.1. The first native build of a design takes longer, 24.0 s instead of 16.7 s for CVA6.
 - When upgrading, check designs with races. `always @*` now runs inside static islands, so intermediate values within one time step can differ.

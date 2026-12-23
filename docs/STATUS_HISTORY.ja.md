@@ -10,6 +10,10 @@ kirimasim の現在の状況は[README](../README.ja.md)にあります。この
 各区切りの詳しい記録は[P1の進捗](notes/p1-icarus-progress.ja.md)に、利用者から見た変更は
 [CHANGELOG](../CHANGELOG.ja.md)にあります。
 
+## macOS の実行ファイルの高速化とランダム化の拡張（2026-12-24）
+
+[0.7.3](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.3) では、macOS のアーカイブの実行ファイルを [ThinLTO と実行の記録](notes/release-pgo-proposal.ja.md)で最適化しました。最上位のパラメータを上書きする `-G` を加え、`randomize`、`randc`、連想配列の対応範囲を広げました。[変更履歴](../CHANGELOG.ja.md)
+
 ## 組み合わせ回路のネイティブ実行の高速化（2026-12-23）
 
 [0.7.2](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.2) では `always @*` を静的アイランドの中で実行し、アイランドの同じレベルのメンバーを [1 つの生成関数](notes/level-functions-proposal.ja.md)で評価します。VPI、DPI-C、並行アサーションの対応範囲も広げ、`unr-targets` を収録しました。[変更履歴](../CHANGELOG.ja.md)
