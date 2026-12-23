@@ -82,7 +82,8 @@ void writeTierReport(std::ostream& out, const sir::Design& design, const analysi
                     << ",\"reason\":" << jsonString(segment.reason) << '}';
             }
         out << "],\"vm_entries\":" << c.vmEntries << ",\"vm_instructions\":" << c.vmInstructions
-            << ",\"native_calls\":" << c.nativeCalls << ",\"check_vm_entries\":" << c.checkVmEntries
+            << ",\"native_calls\":" << c.nativeCalls << ",\"fused_evals\":" << c.fusedEvals
+            << ",\"check_vm_entries\":" << c.checkVmEntries
             << ",\"check_vm_instructions\":" << c.checkVmInstructions
             << ",\"check_native_calls\":" << c.checkNativeCalls << "}\n";
     }

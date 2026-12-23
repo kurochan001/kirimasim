@@ -58,7 +58,7 @@ struct KnownIsland {
 };
 
 struct ProcessTierCounts {
-    std::uint64_t vmEntries = 0, vmInstructions = 0, nativeCalls = 0;
+    std::uint64_t vmEntries = 0, vmInstructions = 0, nativeCalls = 0, fusedEvals = 0;
     std::uint64_t checkVmEntries = 0, checkVmInstructions = 0, checkNativeCalls = 0;
 };
 
@@ -71,6 +71,7 @@ struct RunOptions {
     const kirima_fusion_body* combFusion = nullptr;
     const kirima_fusion_body* knownCombFusion = nullptr;
     const kirima_clock_domain_v2* clockDomain = nullptr;
+    const kirima_level_module_v1* levels = nullptr;
     /// Ordinary always @* processes keep their wait-first registration and
     /// re-arm individually. Entries are indexed by the verified process row.
     std::vector<kirima_resume_fn> combinationalBodies;

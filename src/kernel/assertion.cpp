@@ -58,7 +58,7 @@ std::optional<std::uint32_t> Scheduler::addProperty(PropertyBinding binding) {
     for (const auto slot : changes)
         propertiesByInput_[slot.index()].push_back(id);
     for (const auto slot : properties_.back().observed) {
-        subscriptions_[slot.index()].changeObservers();
+        observersChanged(subscriptions_[slot.index()]);
         ++monitorSlot_[slot.index()];
     }
     return id;
@@ -71,7 +71,7 @@ void Scheduler::removeProperty(std::uint32_t id) {
         if (slot.index() < propertiesByInput_.size())
             std::erase(propertiesByInput_[slot.index()], id);
         --monitorSlot_[slot.index()];
-        subscriptions_[slot.index()].changeObservers();
+        observersChanged(subscriptions_[slot.index()]);
     }
     // What names a cover statement stays for the coverage file; the
     // callbacks go with the interpreter that bound them.

@@ -40,6 +40,18 @@ const kirima_clock_domain_v2* attachClock(const sir::Design& d, const kirima_mod
         if (domain.comb[i] != plan->fanout[i].process.index()) return nullptr;
     return &domain;
 }
+
+// The kernel compares the tables with the waits of the run when it first uses
+// them (Scheduler::bindLevels).
+const kirima_level_module_v1* attachLevels(const kirima_module_table* base) {
+    const auto* api = kirima_get_kernel_api();
+    if (base->table_bytes < sizeof(kirima_level_module_v1) || !api->query_service) return nullptr;
+    const auto& ext = *reinterpret_cast<const kirima_level_module_v1*>(base);
+    return ext.service.id == KIRIMA_SERVICE_LEVEL && ext.service.version == KIRIMA_LEVEL_VERSION &&
+                   ext.function_count && ext.functions && ext.first && ext.marks
+               ? &ext
+               : nullptr;
+}
 }  // namespace
 
 std::string attachModule(const sir::VerifiedDesign& verified, const NativeFacts& facts,
@@ -131,7 +143,8 @@ std::string attachModule(const sir::VerifiedDesign& verified, const NativeFacts&
             }
         }
     }
-    out = {descriptor, fusion, sites, sites ? attachClock(verified.design(), descriptor) : nullptr};
+    out = {descriptor, fusion, sites, sites ? attachClock(verified.design(), descriptor) : nullptr,
+           attachLevels(descriptor)};
     return {};
 }
 
@@ -143,6 +156,7 @@ void bindModules(RunOptions& run, const NativeFacts& regular, const AttachedModu
     run.variableModule = four.sites;
     run.clockDomain = four.clock;
     run.combFusion = four.fusion;
+    run.levels = four.levels;
     if (alternate) {
         run.knownCombFusion = two->fusion;
         run.knownIslands.reserve(guards.size());

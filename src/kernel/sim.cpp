@@ -5,6 +5,7 @@
 #include "deep_checks.h"
 #include "island_pool.h"
 #include "kirimasim/kernel/code_coverage_abi.h"
+#include "level.h"
 
 #include <algorithm>
 #include <bit>
@@ -627,7 +628,7 @@ void Scheduler::strobe(ProcessId p, FileTargets to) {
 
 void Scheduler::countMonitorParts(const DisplayMonitor& m, bool add) {
     for (const SlotPart& part : m.parts) {
-        subscriptions_[part.slot.index()].changeObservers();
+        observersChanged(subscriptions_[part.slot.index()]);
         monitorSlot_[part.slot.index()] =
             add ? monitorSlot_[part.slot.index()] + 1 : monitorSlot_[part.slot.index()] - 1;
     }
@@ -865,6 +866,7 @@ void Scheduler::freeMonitor(ProcessId p) {
 }
 
 void Scheduler::wake(ProcessId p, bool flushPoint) {
+    if (levels_ && levels_->wake(p)) return;
     if (processes_[p.index()].hasWaitResources()) freeMonitor(p);
     Process& proc = processes_[p.index()];
     if (tracingRace()) proc.awaitingRaceWake = flushPoint;
@@ -1315,6 +1317,7 @@ void Scheduler::evaluateFusedComb(const kirima_fusion_body& fusion, std::uint64_
         auto& proc = processes_[p.index()];
         if (proc.gen == boundWaits_[p.index()].generation) ++proc.gen;
         proc.flushOnResume = false;
+        if (!fusedEvals_.empty()) ++fusedEvals_[p.index()];
         rearmComb(p);
     }
     if (reportFusion_) {
@@ -1469,7 +1472,13 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
         parallel_ && !clock && !fusionCheck_.active && parallel_->beginBatch(initial.island)
             ? parallel_.get()
             : nullptr;
+    auto* levels =
+        runLevels_ && !(region && region->mask) && levels_->enter(batch) ? levels_.get() : nullptr;
     while (!ending_) {
+        if (levels && levels->step(islandBatches_[batch])) {
+            if (takeInterrupt()) break;
+            continue;
+        }
         // A resume may create another batch and move the batch table.
         auto& pending = islandBatches_[batch];
         auto& dirty = pending.dirty;
@@ -1519,7 +1528,9 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
         }
         activeComponent_ = UINT32_MAX;
         if (takeInterrupt()) break;
+        if (levels && levels->disturbed()) std::exchange(levels, nullptr)->leave(batch);
     }
+    if (levels) levels->finish();
     if (fusionCheck_.active) {
         const auto& check = fusionCheck_;
         if (!ending_ && check.nextHit != check.hits.size()) failFusionHit({});
@@ -2589,7 +2600,7 @@ void Scheduler::bindPreparedWait(ProcessId p, PreparedWait wait) {
     for (std::uint32_t i = 0; i < wait.count; ++i) {
         const auto index = wait.first + i;
         auto& list = subscriptions_[preparedArms_[index].item.part.slot.index()];
-        list.changeObservers();
+        observersChanged(list);
         if (list.dynamicOrder)
             binding.sharedWithDynamic.push_back(index);
         else {
@@ -2639,7 +2650,7 @@ void Scheduler::orderBoundArms(SlotSubscriptions& list) {
 
 void Scheduler::useDynamicOrder(SlotSubscriptions& list) {
     if (list.dynamicOrder) return;
-    list.changeObservers();
+    observersChanged(list);
     list.dynamicOrder = true;
     orderBoundArms(list);
     for (const auto& arm : list.bound) {
@@ -2854,7 +2865,7 @@ void Scheduler::activateMonitor(std::uint32_t id) {
                   [&](const auto& old) { return !live(old); });
     }
     for (const auto& part : spec.slots) {
-        subscriptions_[part.slot.index()].changeObservers();
+        observersChanged(subscriptions_[part.slot.index()]);
         auto& list = slotMonitors_[part.slot.index()];
         if (list.empty() || list.back().id != ref.id || list.back().serial != ref.serial)
             pushSwept(list, slotMonitorLimit_[part.slot.index()], ref,

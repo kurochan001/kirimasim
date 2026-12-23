@@ -1,0 +1,531 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+// Level functions of static islands in the kernel (CODEGEN_SPEC.md, P15 M1;
+// RUNTIME_ABI.md, service 24). Random designs run with every member as its
+// own entry of the batch's heap, and again with level functions. The log of
+// the processes outside, which name every slot each time they run, the
+// counters and the slots at the end must agree.
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <csignal>
+#include <cstdint>
+#include <map>
+#include <random>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <gtest/gtest.h>
+
+#include "fuzz.h"
+#include "kirimasim/kernel/abi.h"
+#include "kirimasim/kernel/bits.h"
+#include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/model_abi.h"
+
+namespace {
+
+namespace k = kirimasim::kernel;
+using k::W4;
+
+struct Range {
+    std::uint32_t slot, lsb, width;
+};
+constexpr std::uint32_t kWidth = 8;
+
+/// Writes the sum of what it reads, plus a constant, to each destination.
+struct Member {
+    std::uint32_t island = 0, level = 0;
+    std::vector<Range> reads, writes;
+    std::uint64_t salt = 0;
+    bool leveled = false;
+    std::uint32_t holds = UINT32_MAX;  ///< The slot that a member outside forces once.
+};
+struct Watcher {
+    std::vector<std::uint32_t> slots;
+    std::uint64_t since = 0;   ///< When it starts to wait.
+    std::uint32_t target = 0;  ///< The input it changes when it has run `after` times.
+    std::uint32_t after = 0;
+};
+struct Plan {
+    std::uint32_t inputs = 0;
+    std::vector<k::Domain> slots;
+    std::vector<Member> members;
+    std::vector<Watcher> watchers;
+    std::vector<std::vector<std::pair<std::uint32_t, W4>>> steps;
+    std::uint64_t interruptAt = 0;  ///< The evaluation of an ordinary member that is interrupted.
+    bool two = false;
+};
+
+struct Run;
+struct Module;
+struct Frame {
+    Run* run = nullptr;
+    std::uint32_t index = 0;
+    k::ProcessId process = k::kNone;
+    k::PreparedWait wait;
+    std::uint32_t count = 0;
+};
+// A context, so that a level function finds the run through its argument.
+struct Run : k::Context {
+    const Plan* plan = nullptr;
+    const Module* module = nullptr;
+    std::uint64_t levelEvaluations = 0;
+    std::vector<k::SlotId> slots;
+    std::vector<Frame> members, watchers;
+    Frame driver;
+    std::string log;
+    volatile std::sig_atomic_t interrupt = 0;
+    std::uint64_t evaluations = 0;
+
+    std::string values() {
+        std::string text;
+        for (const auto slot : slots) {
+            const auto* words = store().element(slot, 0);
+            text += ' ' + std::to_string(words[0]);
+            if (store().layout(slot).domain == k::Domain::Four && words[1])
+                text += '/' + std::to_string(words[1]);
+        }
+        return text;
+    }
+};
+
+template <class Read> W4 evaluate(const Member& m, Read read) {
+    W4 sum{m.salt, 0};
+    for (const auto& range : m.reads) {
+        const W4 word = read(range.slot);
+        sum.a += (word.a >> range.lsb) & k::mask(range.width);
+        sum.b ^= (word.b >> range.lsb) & k::mask(range.width);
+    }
+    return sum;
+}
+
+void writeLive(Run& run, const Range& range, W4 value) {
+    const std::uint64_t words[] = {value.a & k::mask(range.width), value.b & k::mask(range.width)};
+    run.scheduler().write({run.slots[range.slot], 0, range.lsb, range.width}, words);
+}
+
+W4 readLive(Run& run, std::uint32_t slot) {
+    const auto* words = run.store().element(run.slots[slot], 0);
+    return {words[0], run.plan->slots[slot] == k::Domain::Four ? words[1] : 0};
+}
+
+kirima_status resumeMember(kirima_context*, void* raw) {
+    auto& f = *static_cast<Frame*>(raw);
+    auto& run = *f.run;
+    const auto& m = run.plan->members[f.index];
+    auto& s = run.scheduler();
+    if (!m.leveled && ++run.evaluations == run.plan->interruptAt) run.interrupt = 1;
+    if (m.holds != UINT32_MAX && ++f.count == 3) {
+        // A held slot sends the rest of the batch to the ordinary path.
+        const k::SlotPart part{.slot = run.slots[m.holds]};
+        const std::uint64_t words[] = {5, 0};
+        s.markHeld(part.slot, false, false);
+        s.hold(k::Hold::Force, f.process, part);
+        s.writeHeld(k::Hold::Force, f.process, {part.slot, 0, 0, kWidth}, words);
+    }
+    for (const auto& range : m.writes) {
+        writeLive(run, range, evaluate(m, [&](auto slot) { return readLive(run, slot); }));
+        if (s.ending()) return KIRIMA_STOP;
+    }
+    s.waitPrepared(f.process, f.wait);
+    return KIRIMA_WAITING;
+}
+
+// --- The generated side, as emitLevels writes it ------------------------------
+
+struct Module {
+    std::vector<std::vector<std::uint32_t>> rows;
+    std::vector<kirima_level_function_v1> functions;
+    std::vector<std::uint32_t> first;
+    std::vector<kirima_level_mark_v1> marks;
+    kirima_level_module_v1 table{};
+};
+
+bool storeLeveled(kirima_level_batch_v1& b, const Range& range, W4 value) {
+    const auto& run = static_cast<const Run&>(k::fromC(b.ctx));
+    const auto& module = *run.module;
+    const bool four = run.plan->slots[range.slot] == k::Domain::Four;
+    const bool two = !four || run.plan->two;
+    const auto slot = run.slots[range.slot].index();
+    const auto bits = k::mask(range.width) << range.lsb;
+    const auto x = ((four && two ? value.a & ~value.b : value.a) << range.lsb) & bits;
+    const auto y = two ? 0 : (value.b << range.lsb) & bits;
+    auto* words = b.domains[four] + b.offsets[slot];
+    const auto changed = ((x ^ words[0]) & bits) | (four ? (y ^ words[1]) & bits : 0);
+    if (!changed) {
+        ++b.writes;
+        return true;
+    }
+    if (b.direct[slot] != b.island && b.direct[slot] != KIRIMA_LEVEL_UNWATCHED) {
+        const std::uint64_t value4[] = {x >> range.lsb, y >> range.lsb};
+        b.kernel->write(b.ctx, slot, 0, range.lsb, range.width, value4);
+        return !b.kernel->ending(b.ctx);
+    }
+    ++b.writes;
+    ++b.changes;
+    words[0] = (words[0] & ~bits) | x;
+    if (four) words[1] = (words[1] & ~bits) | y;
+    for (auto i = module.first[slot]; i < module.first[slot + 1]; ++i)
+        if (changed & module.marks[i].bits)
+            b.ready[module.marks[i].function] |= module.marks[i].members;
+    return true;
+}
+
+template <std::size_t F> std::uint64_t level(kirima_level_batch_v1* b, std::uint64_t members) {
+    auto& run = static_cast<Run&>(k::fromC(b->ctx));
+    const auto& rows = run.module->rows[F];
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        if (!((members >> i) & 1U)) continue;
+        ++run.levelEvaluations;
+        const auto& m = run.plan->members[rows[i]];
+        const auto read = [&](std::uint32_t slot) {
+            const bool four = run.plan->slots[slot] == k::Domain::Four;
+            const auto* words = b->domains[four] + b->offsets[run.slots[slot].index()];
+            return W4{words[0], four ? words[1] : 0};
+        };
+        for (const auto& range : m.writes)
+            if (!storeLeveled(*b, range, evaluate(m, read))) return members & k::mask(i);
+    }
+    return members;
+}
+template <std::size_t... F> constexpr auto levelTable(std::index_sequence<F...>) {
+    return std::array{&level<F>...};
+}
+constexpr std::size_t kFunctions = 64;
+constexpr auto kLevels = levelTable(std::make_index_sequence<kFunctions>{});
+
+Module moduleFor(const Plan& plan, std::size_t perFunction) {
+    Module module;
+    std::vector<std::uint32_t> order;
+    for (std::uint32_t i = 0; i < plan.members.size(); ++i)
+        if (plan.members[i].leveled) order.push_back(i);
+    std::ranges::stable_sort(order, {}, [&](auto i) {
+        return std::pair{plan.members[i].island, plan.members[i].level};
+    });
+    std::vector<std::map<std::pair<std::uint32_t, std::uint64_t>, std::uint64_t>> marks(
+        plan.slots.size());
+    for (const auto i : order) {
+        const auto& m = plan.members[i];
+        if (module.functions.empty() || module.functions.back().island != m.island ||
+            module.functions.back().level != m.level || module.rows.back().size() == perFunction) {
+            if (module.functions.size() == kFunctions) return {};
+            module.functions.push_back(
+                {m.island, m.level, 0, nullptr, kLevels[module.functions.size()]});
+            module.rows.emplace_back();
+        }
+        const auto f = static_cast<std::uint32_t>(module.functions.size() - 1);
+        const auto bit = UINT64_C(1) << module.rows.back().size();
+        module.rows.back().push_back(i);
+        std::map<std::uint32_t, std::uint64_t> bits;
+        for (const auto& range : m.reads)
+            bits[range.slot] |= k::mask(range.width) << range.lsb;
+        for (const auto& [slot, changed] : bits)
+            marks[slot][{f, changed}] |= bit;
+    }
+    for (std::size_t f = 0; f < module.rows.size(); ++f) {
+        module.functions[f].members = module.rows[f].data();
+        module.functions[f].member_count = static_cast<std::uint32_t>(module.rows[f].size());
+    }
+    // The slots of a run are added in the order of the plan's.
+    for (const auto& slot : marks) {
+        module.first.push_back(static_cast<std::uint32_t>(module.marks.size()));
+        for (const auto& [key, members] : slot)
+            module.marks.push_back({key.second, members, key.first});
+    }
+    module.first.push_back(static_cast<std::uint32_t>(module.marks.size()));
+    return module;
+}
+
+void publish(Module& module) {
+    module.table.function_count = static_cast<std::uint32_t>(module.functions.size());
+    module.table.slot_count = static_cast<std::uint32_t>(module.first.size() - 1);
+    module.table.functions = module.functions.data();
+    module.table.first = module.first.data();
+    module.table.marks = module.marks.data();
+}
+
+// --- Processes outside the islands --------------------------------------------
+
+kirima_status resumeWatcher(kirima_context*, void* raw) {
+    auto& f = *static_cast<Frame*>(raw);
+    auto& run = *f.run;
+    auto& s = run.scheduler();
+    const auto& w = run.plan->watchers[f.index];
+    if (f.count++) {
+        run.log += std::to_string(f.index) + '@' + std::to_string(s.time()) + run.values() + '\n';
+        if (f.count == w.after)
+            writeLive(run, {w.target, 0, kWidth}, {std::uint64_t{f.count} * 3 + s.time(), 0});
+    } else if (s.time() < w.since) {
+        f.count = 0;
+        s.waitDelay(f.process, w.since - s.time());
+        return KIRIMA_WAITING;
+    }
+    std::vector<k::WaitItem> items;
+    items.reserve(w.slots.size());
+    for (const auto slot : w.slots)
+        items.push_back({{.slot = run.slots[slot]}, k::Edge::Any});
+    s.waitEvent(f.process, items);
+    return KIRIMA_WAITING;
+}
+
+kirima_status resumeDriver(kirima_context*, void* raw) {
+    auto& f = *static_cast<Frame*>(raw);
+    auto& run = *f.run;
+    if (f.count) {
+        if (f.count > run.plan->steps.size()) return KIRIMA_DONE;
+        for (const auto& [slot, value] : run.plan->steps[f.count - 1])
+            writeLive(run, {slot, 0, kWidth}, value);
+    }
+    ++f.count;
+    run.scheduler().waitDelay(f.process, 1);
+    return KIRIMA_WAITING;
+}
+
+struct Result {
+    std::string log, counters, values;
+    std::uint64_t leveled = 0;
+    bool agrees = true;
+    k::EndReason end{};
+};
+
+Result simulate(const Plan& plan, const Module* module) {
+    Run run;
+    run.plan = &plan;
+    run.module = module;
+    auto& s = run.scheduler();
+    run.store().setApproximateTwoState(plan.two);
+    for (const auto domain : plan.slots)
+        run.slots.push_back(run.store().add(domain, kWidth, 1, k::Init::Zero));
+    run.members.resize(plan.members.size());
+    run.watchers.resize(plan.watchers.size());
+    if (plan.interruptAt) s.setInterruptFlag(&run.interrupt);
+    std::vector<k::ProcessId> rows;
+    for (std::uint32_t i = 0; i < plan.members.size(); ++i) {
+        const auto& m = plan.members[i];
+        auto& f = run.members[i];
+        f = {&run, i, k::kNone, {}, 0};
+        f.process = s.addIslandMember(&resumeMember, &f, m.island, m.level, false, false);
+        std::vector<k::WaitItem> items;
+        items.reserve(m.reads.size());
+        for (const auto& range : m.reads)
+            items.push_back({{run.slots[range.slot], 0, 1, range.lsb, range.width}, k::Edge::Any});
+        f.wait = s.prepareWait(items);
+        s.bindPreparedWait(f.process, f.wait);
+        rows.push_back(f.process);
+    }
+    for (std::uint32_t i = 0; i < plan.watchers.size(); ++i) {
+        auto& f = run.watchers[i];
+        f = {&run, i, k::kNone, {}, 0};
+        f.process = s.addProcess(&resumeWatcher, &f, k::Group::Active);
+        s.start(f.process);
+    }
+    run.driver = {&run, 0, k::kNone, {}, 0};
+    run.driver.process = s.addProcess(&resumeDriver, &run.driver, k::Group::Active);
+    s.start(run.driver.process);
+    for (const auto& f : run.members)
+        s.start(f.process);
+    Result result;
+    if (module) {
+        s.bindLevels(module->table, rows, [](void*) { return true; }, nullptr, true);
+        s.enableFusedEvals();
+    }
+    result.end = s.run();
+    if (module) result.agrees = s.levelsAgree();
+    std::uint64_t counted = 0;
+    for (const auto& f : run.members)
+        counted += s.fusedEvals(f.process);
+    EXPECT_EQ(counted, run.levelEvaluations);
+    result.leveled = run.levelEvaluations;
+    result.log = run.log;
+    result.counters = run.counters().toJson();
+    result.values = run.values();
+    return result;
+}
+
+Plan randomPlan(std::mt19937_64& random) {
+    const auto below = [&](std::uint64_t n) { return static_cast<std::uint32_t>(random() % n); };
+    Plan plan;
+    plan.two = below(3) == 0;
+    plan.inputs = 2 + below(3);
+    const auto addSlot = [&] {
+        plan.slots.push_back(below(3) ? k::Domain::Four : k::Domain::Two);
+        return static_cast<std::uint32_t>(plan.slots.size() - 1);
+    };
+    for (std::uint32_t i = 0; i < plan.inputs; ++i)
+        addSlot();
+    const auto islands = 1 + below(2);
+    const auto count = 4 + below(24);
+    // The level of the member that writes a slot, by slot, and its island.
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> written(plan.slots.size(),
+                                                                 {0, UINT32_MAX});
+    std::vector<Range> halves;  // Upper halves whose slot has a writer of the lower one.
+    for (std::uint32_t i = 0; i < count; ++i) {
+        Member m;
+        m.island = below(islands);
+        m.salt = random() & 0xff;
+        m.leveled = below(4) != 0;
+        for (auto n = 1 + below(3); n; --n) {
+            const auto slot = below(plan.slots.size());
+            const auto lsb = below(3) ? 0 : below(kWidth);
+            m.reads.push_back({slot, lsb, lsb ? 1 + below(kWidth - lsb) : kWidth});
+            if (written[slot].second == m.island)
+                m.level = std::max(m.level, written[slot].first + 1);
+        }
+        const auto write = [&](Range range) {
+            m.writes.push_back(range);
+            written.resize(plan.slots.size(), {0, UINT32_MAX});
+            written[range.slot] = {m.level, m.island};
+        };
+        const auto half = halves.empty() || below(2) ? halves.end() : halves.begin();
+        // The two writers of a slot are of one level, and the second reads only
+        // older slots: no design has a loop.
+        if (half != halves.end() && written[half->slot].second == m.island &&
+            written[half->slot].first == m.level &&
+            std::ranges::all_of(m.reads, [&](const auto& r) { return r.slot < half->slot; })) {
+            write(*half);
+            halves.erase(half);
+        } else if (below(3)) {
+            write({addSlot(), 0, kWidth});
+        } else {
+            const auto slot = addSlot();
+            write({slot, 0, 4});
+            halves.push_back({slot, 4, 4});
+        }
+        if (below(4) == 0) write({addSlot(), below(4), 3});
+        plan.members.push_back(std::move(m));
+    }
+    for (auto& m : plan.members)
+        if (!m.leveled && below(12) == 0) m.holds = below(plan.slots.size());
+    for (auto n = below(4); n; --n) {
+        Watcher w;
+        for (auto r = 1 + below(3); r; --r)
+            w.slots.push_back(below(plan.slots.size()));
+        w.since = below(3) ? 0 : 1 + below(12);
+        w.target = below(plan.inputs);
+        w.after = below(2) ? 0 : 2 + below(6);
+        plan.watchers.push_back(std::move(w));
+    }
+    for (auto n = 6 + below(14); n; --n) {
+        auto& step = plan.steps.emplace_back();
+        for (auto writes = 1 + below(3); writes; --writes)
+            step.push_back(
+                {below(plan.inputs), W4{random() & 0xff, below(3) ? 0 : random() & 0xff}});
+    }
+    if (below(8) == 0) plan.interruptAt = 1 + below(30);
+    return plan;
+}
+
+TEST(LevelFunctions, RandomDesignsMatchTheHeap) {
+    std::mt19937_64 random(kirimasim::test::fuzzSeed(20261223));
+    const auto rounds = 1500 * kirimasim::test::fuzzScale();
+    std::uint64_t used = 0, events = 0;
+    for (std::uint64_t round = 0; round < rounds; ++round) {
+        SCOPED_TRACE(round);
+        const auto plan = randomPlan(random);
+        auto module = moduleFor(plan, 1 + random() % 64);
+        if (module.functions.empty()) continue;
+        publish(module);
+        const auto heap = simulate(plan, nullptr);
+        const auto levels = simulate(plan, &module);
+        EXPECT_TRUE(levels.agrees);
+        EXPECT_EQ(heap.end, levels.end);
+        ASSERT_EQ(heap.log, levels.log);
+        ASSERT_EQ(heap.counters, levels.counters);
+        ASSERT_EQ(heap.values, levels.values);
+        used += levels.leveled > 0;
+        events += static_cast<std::uint64_t>(std::ranges::count(heap.log, '\n'));
+    }
+    // The comparison would say nothing about designs that never got there.
+    EXPECT_GT(used * 10, rounds * 7);
+    EXPECT_GT(events, rounds);
+}
+
+/// in -> a, b (level 0) -> c (level 1), all in one island.
+Plan smallPlan() {
+    Plan plan;
+    plan.inputs = 1;
+    plan.slots.assign(4, k::Domain::Four);
+    plan.members = {{0, 0, {{0, 0, 8}}, {{1, 0, 8}}, 1, true},
+                    {0, 0, {{0, 2, 3}}, {{2, 0, 8}}, 2, true},
+                    {0, 1, {{1, 0, 8}, {2, 0, 4}}, {{3, 0, 8}}, 3, true}};
+    plan.watchers = {{{3}, 0, 0, 0}};
+    for (std::uint64_t i = 1; i < 6; ++i)
+        plan.steps.push_back({{0, W4{i * 37 % 256, 0}}});
+    return plan;
+}
+
+TEST(LevelFunctions, DisagreeingTablesKeepTheOrdinaryEntries) {
+    const auto plan = smallPlan();
+    const auto heap = simulate(plan, nullptr);
+    using Change = void (*)(Module&);
+    const std::pair<const char*, Change> changes[] = {
+        {"mark missing", [](Module& m) { m.marks[0].members = 0; }},
+        {"mark of another member", [](Module& m) { m.marks[0].members ^= 3; }},
+        {"mark of other bits", [](Module& m) { m.marks[0].bits >>= 1; }},
+        {"mark of an unknown function", [](Module& m) { m.marks[0].function = 9; }},
+        {"positions out of order", [](Module& m) { m.first[0] = 5; }},
+        {"level", [](Module& m) { m.functions[0].level = 1; }},
+        {"island", [](Module& m) { m.functions[0].island = 4; }},
+        {"order of members", [](Module& m) { std::swap(m.rows[0][0], m.rows[0][1]); }},
+        {"member twice", [](Module& m) { m.rows[0][1] = m.rows[0][0]; }},
+        {"unknown member", [](Module& m) { m.rows[0][0] = 77; }},
+        {"no members", [](Module& m) { m.functions[1].member_count = 0; }},
+        {"too many members", [](Module& m) { m.functions[1].member_count = 65; }},
+        {"no entry", [](Module& m) { m.functions[1].evaluate = nullptr; }},
+        {"order of functions", [](Module& m) { std::swap(m.functions[0], m.functions[1]); }},
+        {"slots", [](Module& m) { m.table.slot_count = 1000; }},
+        {"no functions", [](Module& m) { m.table.function_count = 0; }},
+    };
+    auto same = moduleFor(plan, 64);
+    publish(same);
+    const auto levels = simulate(plan, &same);
+    EXPECT_TRUE(levels.agrees);
+    EXPECT_GT(levels.leveled, 0U);
+    EXPECT_EQ(levels.log, heap.log);
+    for (const auto& [name, change] : changes) {
+        SCOPED_TRACE(name);
+        auto module = moduleFor(plan, 64);
+        publish(module);
+        change(module);
+        const auto result = simulate(plan, &module);
+        EXPECT_FALSE(result.agrees);
+        EXPECT_EQ(result.leveled, 0U);
+        EXPECT_EQ(result.log, heap.log);
+        EXPECT_EQ(result.counters, heap.counters);
+    }
+}
+
+// An island whose table disagrees leaves the other islands their functions.
+TEST(LevelFunctions, IslandsAreDeclinedOneByOne) {
+    auto plan = smallPlan();
+    auto second = plan.members;
+    for (auto& m : second) {
+        m.island = 1;
+        for (auto& range : m.reads)
+            if (range.slot) range.slot += 3;
+        for (auto& range : m.writes)
+            range.slot += 3;
+        plan.members.push_back(m);
+    }
+    plan.slots.resize(7, k::Domain::Two);
+    auto module = moduleFor(plan, 64);
+    publish(module);
+    const auto both = simulate(plan, &module);
+    // The last mark belongs to the second island.
+    module.marks.back().bits = 1;
+    const auto one = simulate(plan, &module);
+    const auto heap = simulate(plan, nullptr);
+    EXPECT_TRUE(both.agrees);
+    EXPECT_FALSE(one.agrees);
+    EXPECT_GT(one.leveled, 0U);
+    EXPECT_EQ(one.leveled * 2, both.leveled);
+    EXPECT_EQ(one.log, heap.log);
+    EXPECT_EQ(one.counters, heap.counters);
+}
+
+}  // namespace

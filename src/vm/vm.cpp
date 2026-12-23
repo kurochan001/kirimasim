@@ -13,6 +13,7 @@
 #include "frame_layout.h"
 #include "frame_value.h"
 #include "heap_plan.h"
+#include "level_check.h"
 #include "native_check.h"
 #include "object_values.h"
 #include "scoped_reference.h"
@@ -1267,7 +1268,9 @@ public:
             }
         }
         prepareCombGroup();
+        prepareLevels();
         prepareClockedRuns();
+        if (!options_.tierCounts.empty()) sched_.enableFusedEvals();
         dump_.setup(dumpSetup());
         {
             // The sites of the assertion control tasks (SIR_SPEC.md 5.12).
@@ -1318,6 +1321,8 @@ public:
     RunResult finalize() {
         sweepCallbackOrigins();
         sched_.runFinal(finals_);
+        for (const auto& f : frames_)
+            if (f.island && f.tierCounts) f.tierCounts->fusedEvals += sched_.fusedEvals(f.kernelId);
         if (Frame* last = std::exchange(finalCaller_, nullptr)) finishProcessHandle(*last);
         if (vpi_.enabled()) vpi_.finish();
         const auto bounds = diagnostics_.counts(kernel::SourceCheck::Bounds);
@@ -1637,6 +1642,10 @@ public:
                                                 vm.siteElements_.size());
                     else
                         check->setVariableSites(nullptr, {}, 0);
+                    const bool leveled =
+                        f->island && vm.levelCheck_ && vm.levelCheck_->covers(f->process);
+                    std::vector<std::uint64_t> sampled;
+                    if (leveled) sampled = vm.levelCheck_->sample(f->process);
                     {
                         struct Restore {
                             detail::NativeCheck*& active;
@@ -1661,12 +1670,19 @@ public:
                                  f->vars, vm.nativeBudgets_[f->process.index()].checkBranches))
                         vm.sched_.fail("tier-check frame or branch mismatch in process " +
                                        std::to_string(f->process.index()));
-                    else if (auto slot = check->mismatch())
-                        vm.sched_.fail(
-                            (f->island ? "tier-check island=" + std::to_string(f->island->island)
-                                       : std::string{"tier-check ordinary process"}) +
-                            " member=" + std::to_string(f->process.index()) + " time=" +
-                            std::to_string(vm.sched_.time()) + " slot=" + std::to_string(*slot));
+                    else {
+                        auto slot = check->mismatch();
+                        if (!slot && leveled && !vm.sched_.ending())
+                            slot = vm.levelCheck_->mismatch(f->process, sampled, *check);
+                        if (slot)
+                            vm.sched_.fail(
+                                (f->island
+                                     ? "tier-check island=" + std::to_string(f->island->island)
+                                     : std::string{"tier-check ordinary process"}) +
+                                " member=" + std::to_string(f->process.index()) +
+                                " time=" + std::to_string(vm.sched_.time()) +
+                                " slot=" + std::to_string(*slot));
+                    }
                     vm.idleNativeCheck_ = std::move(check);
                 } else {
                     const bool early =
@@ -1747,6 +1763,7 @@ private:
     std::deque<PropertyRuntime> propertyBindings_;
     detail::NativeCheck* nativeCheck_ = nullptr;
     std::unique_ptr<detail::NativeCheck> idleNativeCheck_;
+    std::optional<detail::LevelCheck> levelCheck_;
     std::vector<detail::NativeCheck::Budget> nativeBudgets_;
     /// For each process with a generated body bound to its activation, the
     /// wait each continuation block follows (RUNTIME_ABI.md 4.3).
@@ -2104,6 +2121,34 @@ private:
         // If there is such work, let it run with its normal process context.
         sched_.bindCombGroup(std::move(members), &readyForFusion, this, options_.combFusion,
                              options_.knownCombFusion);
+    }
+
+    // The level functions of the module (CODEGEN_SPEC, P15 M1). --tier-check
+    // compares them with the VM and leaves the run on the ordinary path.
+    void prepareLevels() {
+        if (!options_.levels) return;
+        std::vector<kernel::ProcessId> rows(d_.processes.size(), kernel::kNone);
+        for (const auto& f : frames_)
+            if (f.island && f.island->native) rows[f.process.index()] = f.kernelId;
+        sched_.bindLevels(*options_.levels, std::move(rows), &readyForFusion, this,
+                          !options_.tierCheck);
+        if (!options_.tierCheck) return;
+        if (!sched_.levelsAgree()) {
+            sched_.fail("tier-check: the level functions disagree with the registered waits");
+            return;
+        }
+        std::vector<std::vector<kernel::SlotId>> slots(d_.processes.size());
+        for (const auto& row : options_.islands) {
+            auto& named = slots[row.process.index()];
+            for (const auto& block : d_.process(row.process).blocks)
+                for (const auto& in : block.instrs)
+                    for (const auto& arg : in.operands)
+                        if (arg.kind == Operand::Kind::Slot)
+                            named.push_back(kernelSlot(arg.asSlot()));
+            std::ranges::sort(named);
+            named.erase(std::unique(named.begin(), named.end()), named.end());
+        }
+        levelCheck_.emplace(*options_.levels, store_, std::move(slots));
     }
 
     void prepareKnownIslands() {

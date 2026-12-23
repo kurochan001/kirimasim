@@ -761,6 +761,16 @@ foreach(group IN ITEMS none always_comb late-event monitor waveform rules)
                 --kirimasim $<TARGET_FILE:kirimasim> --group ${group})
     set_tests_properties(cli/comb_at_islands_${name} PROPERTIES LABELS Cli)
 endforeach()
+# Level functions of islands: one test for each reader of the matrix, and one
+# for each other group.
+foreach(group IN ITEMS none inside outside clocked feedback late-event monitor waveform order sizes
+                       ordinary tables)
+    string(REPLACE "-" "_" name ${group})
+    add_test(NAME cli/level_functions_${name}
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_level_functions_tests.py
+                --kirimasim $<TARGET_FILE:kirimasim> --group ${group})
+    set_tests_properties(cli/level_functions_${name} PROPERTIES LABELS Cli)
+endforeach()
 foreach(replay IN ITEMS waiting_task fork_wait cancel_wait process_wait wait_segments comb_observation nba_issue)
     add_test(NAME cli/replay_${replay}
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_p4_${replay}.py

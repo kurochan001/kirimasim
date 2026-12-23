@@ -58,6 +58,7 @@ struct Model {
     bool hasClock = false;
     bool codeCoverage = false;        ///< This module emits service 23 probes.
     bool expressionCoverage = false;  ///< Its probes need version 2.
+    bool hasLevels = false;           ///< It carries level functions (service 24).
     /// Bodies the VM binds to a process activation: callers of a waiting task
     /// (service 22) and bodies that enter their own waits (RUNTIME_ABI 4.3).
     std::vector<sir::ProcessId> waitingCallers;

@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `always @*` now runs inside static islands, under the conditions of `always_comb`. Ibex CoreMark takes 18% fewer host instructions. Intermediate values within one time step can differ in designs with races. With `--state=2`, an `always @*` also runs once at time 0, so an output whose inputs stay 0 is no longer left at 0.
+- With `--tier=native`, the `always_comb`, `always @*` and continuous assignments of one level of a static island now run in one generated function. Ibex CoreMark takes 21% fewer host instructions. Results and their order do not change. `--report-tier` counts these evaluations in the new field `fused_evals`, and the first build of a design takes longer.
 
 ### Fixed
 

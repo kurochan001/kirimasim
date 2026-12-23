@@ -98,7 +98,7 @@ bool Scheduler::addCoverageClock(Coverage::Handle handle, CoverageRead clock, bo
     auto& registered = coverageClocks_.emplace(handle, std::move(state)).first->second;
     at->push_back(handle);
     for (const auto slot : registered.observedSlots) {
-        subscriptions_[slot.index()].changeObservers();
+        observersChanged(subscriptions_[slot.index()]);
         ++monitorSlot_[slot.index()];
     }
     if (cell) {
@@ -122,7 +122,7 @@ void Scheduler::removeCoverageClock(Coverage::Handle handle) {
         std::erase(coverageSlotClocks_[std::get<SlotId>(state.clock.storage).index()], handle);
     }
     for (const auto slot : state.observedSlots) {
-        subscriptions_[slot.index()].changeObservers();
+        observersChanged(subscriptions_[slot.index()]);
         --monitorSlot_[slot.index()];
     }
     coverageClocks_.erase(it);

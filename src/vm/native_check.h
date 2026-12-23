@@ -65,6 +65,13 @@ public:
     void read(kernel::SlotId slot, std::uint32_t ordinal);
     void observe(kernel::SlotBits at, const std::uint64_t* value, std::optional<Nba> nba);
     [[nodiscard]] std::optional<std::uint32_t> mismatch() const;
+    /// The immediate stores of the reference run, in order.
+    template <class Visit> void eachStore(Visit visit) const {
+        for (const auto& e : expected_)
+            if (!e.nba)
+                visit(kernel::SlotBits{kernel::SlotId{e.slot}, e.element, e.lsb, e.width},
+                      values_.data() + e.valueOffset);
+    }
 
 private:
     struct Hit {

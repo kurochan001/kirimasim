@@ -1,0 +1,449 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+"""Level functions of static islands (4.4.2, 4.6, 4.7, 9.2.2.2, 10.3.2).
+
+The matrix crosses the destination of a member, its body, its place beside
+a member of the same level outside the functions, and the reader of its
+result. Every design runs without islands, on the VM, natively and with
+--tier-check, in both state modes. CODEGEN_SPEC "Level functions in a static
+island" gives the rules, and RUNTIME_ABI service 24 the tables."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import itertools
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+from run_vpi_tests import build_plugin
+
+# T is the destination, S its source of the same width, and in the input.
+BODIES = {
+    "one": "T = S + in[0];",
+    "if": "if (in[0]) T = S; else T = ~S;",
+    "case": "case (in[1:0]) 2'd0: T = S; 2'd1: T = ~S; default: T = S ^ {in[2], in[3]}; endcase",
+}
+NETS = {
+    "one": "S + in[0]",
+    "if": "in[0] ? S : ~S",
+    "case": "in[1:0] == 0 ? S : in[1:0] == 1 ? ~S : S ^ {in[2], in[3]}",
+}
+DESTINATIONS = ("variable", "variable-part", "net", "net-part")
+PLACES = {"before": "OLH", "between": "LOH", "after": "LHO"}
+# Members that no function holds: one with an entry of its own, one in the VM.
+OUTSIDE = ("always_comb begin cells = '{in, ~in, 4'd3, 4'd9}; cells[in[1:0]] = 4'd6; x = cells[in[3:2]]; end",
+           "always_comb begin x = in; while (x[3] === 1'b0 && x != 0) x = x << 1; end")
+READERS = ("none", "inside", "outside", "clocked", "feedback", "late-event", "monitor", "waveform")
+CELLS = list(itertools.product(DESTINATIONS, BODIES, PLACES))
+STEPS = ["4'd1", "4'd3", "4'bx01z", "4'd3", "4'd0", "4'd0", "4'd7", "4'bzzzz", "4'd9", "4'd1"]
+
+VPI = r'''#include <string.h>
+#include "vpi_user.h"
+
+static PLI_INT32 changed(p_cb_data data) {
+    vpi_printf("vpi y %s\n", data->value->value.str);
+    return 0;
+}
+
+static PLI_INT32 start(p_cb_data data) {
+    static s_vpi_time when = {vpiSuppressTime, 0, 0, 0};
+    static s_vpi_value format = {vpiBinStrVal, {0}};
+    s_cb_data cb;
+    (void)data;
+    memset(&cb, 0, sizeof cb);
+    cb.reason = cbValueChange;
+    cb.cb_rtn = changed;
+    cb.obj = vpi_handle_by_name("top.y", 0);
+    cb.time = &when;
+    cb.value = &format;
+    vpi_register_cb(&cb);
+    return 0;
+}
+
+static void load(void) {
+    s_cb_data cb;
+    memset(&cb, 0, sizeof cb);
+    cb.reason = cbStartOfSimulation;
+    cb.cb_rtn = start;
+    vpi_register_cb(&cb);
+}
+
+void (*vlog_startup_routines[])(void) = {load, 0};
+'''
+
+
+def run(exe, cwd, *args, code=0):
+    result = subprocess.run([exe, *args], cwd=cwd, capture_output=True, text=True, timeout=100)
+    if result.returncode != code:
+        raise AssertionError((args, result.returncode, result.stdout[-2000:], result.stderr[-2000:]))
+    return result
+
+
+def members(destination, body):
+    """The two members of the level that go into a function."""
+    whole = not destination.endswith("part")
+    halves = (("o", "in"), ("p", "in")) if whole else (("o[1:0]", "in[3:2]"), ("o[3:2]", "in[1:0]"))
+    text = []
+    for target, source in halves:
+        if destination.startswith("net"):
+            text.append(f"assign {target} = {NETS[body].replace('S', source)};")
+        else:
+            text.append("always_comb begin " +
+                        re.sub(r"\b[TS]\b", lambda m: target if m[0] == "T" else source, BODIES[body]) + " end")
+    return text
+
+
+def design(reader):
+    text = []
+    for n, (destination, body, place) in enumerate(CELLS):
+        low, high = members(destination, body)
+        lines = {"L": low, "H": high, "O": OUTSIDE[n % 2]}
+        kind = "wire" if destination.startswith("net") else "logic"
+        second = "p" if not destination.endswith("part") else "4'd0"
+        text.append(f"""module cell{n}(input logic [3:0] in, back, output logic [3:0] out);
+  // {destination}, {body}, {place}
+  {kind} [3:0] o, p;
+  logic [3:0] x, cells [4], mid;
+  {chr(10).join('  ' + lines[letter] for letter in PLACES[place]).strip()}
+  always_comb mid = (o ^ {second}) + back;
+  assign out = mid ^ x;
+endmodule""")
+    text.append("module top;\n  logic [3:0] in;")
+    for n in range(len(CELLS)):
+        text.append(f"  logic [3:0] r{n}, back{n} = 0; cell{n} c{n}(.in(in), .back(back{n}), .out(r{n}));")
+    values = ", ".join(f"r{n}" for n in range(len(CELLS)))
+    shape = " ".join(["%b"] * len(CELLS))
+    extra = ""
+    for n in range(len(CELLS)):
+        # Each prints what the island has done when the process runs.
+        event = f'$display("event {n} %0t %b %b %b %b", $time, c{n}.o, c{n}.x, c{n}.mid, r{n});'
+        if reader == "inside":
+            text.append(f"  logic [3:0] seen{n}; always_comb seen{n} = c{n}.o ^ 4'd6;")
+        elif reader == "outside":
+            text += [f"  always @(c{n}.o) {event}", f"  always @(r{n}) {event}"]
+        elif reader == "clocked":
+            text.append(f"  logic [3:0] seen{n} = 0; always_ff @(posedge c{n}.o[0]) seen{n} <= seen{n} + in;")
+        elif reader == "feedback":
+            text.append(f"  always @(c{n}.o) begin {event} back{n} = c{n}.o >> 2; end")
+        elif reader == "late-event":
+            text.append(f"  initial begin #5; forever @(c{n}.o) {event} end")
+    if reader in ("inside", "clocked"):
+        extra = f' $display("settled seen {shape}", {", ".join(f"seen{n}" for n in range(len(CELLS)))});'
+    elif reader == "monitor":
+        text.append(f'  initial #3 $monitor("monitor %0t {shape}", $time, {values.replace("r", "c").replace(",", ".o,")}.o);')
+    elif reader == "waveform":
+        text.append('  initial begin $dumpfile("wave.vcd"); $dumpvars(0, top); end')
+    show = f'$display("settled %0t {shape}", $time, {values});' + extra
+    text.append(f"  initial begin\n    #1 {show}")
+    text += [f"    in = {value}; #1 {show}" for value in STEPS]
+    text.append("    $finish;\n  end\nendmodule")
+    return "\n".join(text) + "\n"
+
+
+def tiers(exe, work, source, state, *flags, reference=()):
+    """The output of the VM, native and checked runs, which must agree with
+    their counters, and the rows of the native tier report by name."""
+    seen = {}
+    for mode, tier in (("vm", "--tier=vm"), ("native", "--tier=native"), ("check", "--tier-check")):
+        for wave in work.glob("*.vcd"):
+            wave.rename(work / f"last-{wave.name}.txt")
+        got = run(exe, work, f"--state={state}", tier, *flags, "--stats=json", "--cache-dir=cache",
+                  f"--report-tier={mode}.jsonl", source)
+        output, counts = got.stdout.rstrip("\n").rsplit("\n", 1)
+        counts = json.loads(counts)
+        # Which path a batch took is no logical count.
+        counts["island.evals"] = counts.pop("island.evals4", 0) + counts.pop("island.evals2", 0)
+        if mode == "native":
+            counts.pop("vm.instrs")
+            seen["vm"][1].pop("vm.instrs")
+        elif mode == "check":
+            counts.pop("vm.instrs")
+        waves = [re.sub(r"\$date.*?\$end", "", w.read_text(), flags=re.S) for w in work.glob("*.vcd")]
+        seen[mode] = [output, counts, waves]
+    assert seen["vm"] == seen["native"], (source, state, difference(seen["vm"], seen["native"]))
+    assert seen["vm"] == seen["check"], (source, state, difference(seen["vm"], seen["check"]))
+    rows = [json.loads(line) for line in (work / "native.jsonl").read_text().splitlines()]
+    return seen["vm"][0].splitlines(), {row["name"]: row for row in rows}
+
+
+def difference(a, b):
+    lines = zip(a[0].splitlines(), b[0].splitlines())
+    first = next(((x, y) for x, y in lines if x != y), None)
+    counts = {k: (v, b[1].get(k)) for k, v in a[1].items() if b[1].get(k) != v}
+    return first, counts, a[2] == b[2]
+
+
+def matrix(exe, root, reader):
+    def one(state):
+        work = root / f"{reader}-{state}"
+        work.mkdir()
+        (work / "model.sv").write_text(design(reader))
+        flat = run(exe, work, f"--state={state}", "--disable-pass=islands", "model.sv").stdout.splitlines()
+        output, rows = tiers(exe, work, "model.sv", state)
+        # The order inside one time step may differ from a run without
+        # islands (4.7). The settled values may not.
+        settled = [[line for line in lines if line.startswith("settled")] for lines in (flat, output)]
+        assert settled[0] == settled[1] and len(settled[0]) > len(STEPS), (reader, state, settled)
+        assert reader not in ("outside", "feedback", "late-event") or any("event" in l for l in output)
+        for n, (destination, body, place) in enumerate(CELLS):
+            own = [row for name, row in rows.items()
+                   if name.startswith(f"top.c{n}.") and "$port" not in name]
+            fused = [row["fused_evals"] > 0 for row in own]
+            position = PLACES[place].index("O")
+            expected = [i != position for i in range(3)] + [True, True]
+            # The report lists the processes in their order in the module.
+            assert fused == expected, (reader, state, CELLS[n], own)
+        return len(CELLS)
+    with ThreadPoolExecutor(2) as pool:
+        return sum(pool.map(one, (2, 4)))
+
+
+def fused(rows):
+    return {name for name, row in rows.items() if row["fused_evals"]}
+
+
+def order(exe, work):
+    """The Active region keeps the order of the VM (4.7 leaves it open, and
+    the tiers agree in full): a process that waited before the island runs
+    before it, one woken by a member runs after the island, and members that
+    a queued process has overtaken keep their place."""
+    source = work / "order.sv"
+    source.write_text("""module top;
+  logic [3:0] a = 0, b, c, d, e, late;
+  logic go = 0;
+  // Waits before every member, reads what they write, and wakes one again.
+  always @(a) begin $display("first %b %b %b %b", a, b, c, d); late = a; end
+  assign b = a + 1;
+  always_comb c = b ^ late;
+  always @(b) $display("on b %b %b %b %b", a, b, c, d);
+  always_comb if (c[0]) d = ~c; else d = c;
+  assign e = d ^ b;
+  always @(c or d) $display("on c or d %b %b %b", b, c, d);
+  always @(e) begin $display("on e %b", e); if (go) begin go = 0; a = a + 5; end end
+  initial begin
+    #1 a = 3; b_event;
+    #1 a = 4; go = 1;
+    #1 a = 9;
+    #1 a <= 2; a <= 7;
+    #1 $display("end %b %b %b %b %b", a, b, c, d, e); $finish;
+  end
+  task b_event; #0 $display("inactive %b %b", c, d); endtask
+endmodule
+""")
+    for state in (2, 4):
+        output, rows = tiers(exe, work, source.name, state)
+        assert len(output) > 15 and output[-1].startswith("end"), output
+        assert fused(rows) >= {"top.assign0", "top.always_comb0", "top.always_comb1", "top.assign1"}, rows
+
+
+def sizes(exe, work):
+    """More than one function in a level, and more than one island."""
+    count = 150
+    text = ["module chain(input logic [7:0] in, output logic [7:0] out);"]
+    text += [f"  logic [7:0] p{i}, q{i};" for i in range(count)]
+    text += [f"  always_comb p{i} = in + 8'd{i};\n"
+             f"  always_comb q{i} = p{i} ^ p{(i * 7 + 1) % count};" for i in range(count)]
+    text += [f"  assign out = {' ^ '.join(f'q{i}' for i in range(count))} ^ in;", "endmodule",
+             "module top;\n  logic [7:0] a, b, x, y;", "  chain m(a, x);\n  chain n(b, y);",
+             "  always @(x) $display(\"x %b %b\", x, y);",
+             "  initial begin a = 0; b = 0;",
+             "    for (int i = 0; i < 20; i++) begin #1 a = a + 8'd37; if (i[0]) b = a ^ b; end",
+             "    #1 $display(\"%b %b\", x, y); $finish; end\nendmodule"]
+    source = work / "sizes.sv"
+    source.write_text("\n".join(text) + "\n")
+    for state in (2, 4):
+        output, rows = tiers(exe, work, source.name, state)
+        # x at time 0 shows only with four states.
+        assert len(output) == 21 + (state == 4), output
+        assert len({n for n in fused(rows) if "always_comb" in n}) == 4 * count
+        assert len({rows[n]["island"] for n in fused(rows)}) == 2
+
+
+def ordinary(exe, work):
+    """Members and runs that keep the ordinary path."""
+    base = """module top;
+  logic [3:0] a, y, z, last, y1;
+  logic clk = 0;
+{0}
+  always_comb z = a + 1;
+  assign last = y ^ z;
+  always_ff @(posedge clk) y1 <= y;
+  initial begin
+    #1 $display("%b %b", y, last);
+    a = 1; clk = 1; #2 $display("%b %b", y, last);
+    a = 6; clk = 0; #2 $display("%b %b", y, last);
+    a = 6; clk = 1; #2 $display("%b %b %b", y, last, y1);
+    a = 9; #2 $display("%b %b", y, last);
+    $finish;
+  end
+endmodule
+"""
+    held = "  always_comb y = ~a;\n  initial begin #4 {0} y = 3; #2 {1} y; end"
+    # The name of the first member and whether the others may run together.
+    cases = (
+        ("neighbour", "  always_comb y = ~a;", (), {"always_comb0", "always_comb1", "assign0"}),
+        ("loop", "  always_comb begin y = a; while (y[3] === 0 && y != 0) y = y << 1; end", (),
+         {"always_comb1", "assign0"}),
+        ("element", "  logic [3:0] m [4];\n  always_comb begin m = '{a, 1, 2, 3}; m[a[1:0]] = a; y = m[0]; end",
+         (), {"always_comb1", "assign0"}),
+        ("wide", "  logic [64:0] w;\n  always_comb begin w = {5{a, 9'd3}}; y = w[63:60]; end", (),
+         {"always_comb1", "assign0"}),
+        ("call", "  function automatic [3:0] f(input [3:0] v); f = v; f[0] = ~v[0]; endfunction\n"
+         "  always_comb y = f(a);", (), None),
+        ("loop of members", "  logic [3:0] p, q;\n  assign p = a ^ (q & 4'd0);\n  assign q = ~p;\n"
+         "  always_comb y = q;", (), {"always_comb0", "always_comb1", "assign2"}),
+        # The resolution of the two drivers runs outside every island.
+        ("two drivers", "  wire [3:0] w;\n  assign w = a;\n  assign w = a;\n  always_comb y = ~w;", (),
+         {"assign0", "assign1", "always_comb0", "always_comb1", "assign2"}),
+        ("force", held.format("force", "release"), (), None),
+        ("glitches", "  always_comb y = ~a;\n  initial begin $dumpfile(\"g.vcd\"); $dumpvars; end",
+         ("--wave-glitches",), set()),
+        ("wall time", "  always_comb y = ~a;", ("--max-wall-time=100",), set()),
+        ("threads", "  always_comb y = ~a;", ("--sim-threads=2",), set()),
+        ("coverage", "  always_comb y = ~a;", ("--coverage=c.json", "--code-coverage=line"), set()),
+        ("bounds", "  always_comb y = ~a;", ("--bounds-check=warn",), set()),
+        ("clocking", "  always_comb y = ~a;\n  clocking cb @(posedge clk); input y; endclocking\n"
+         "  always @(cb) $display(\"cb %b\", cb.y);", (), set()),
+        ("property", "  always_comb y = ~a;\n  p: assert property (@(posedge clk) y == ~a)"
+         " $display(\"pass %b\", y); else $display(\"fail\");", (), None),
+        ("late property input", "  always_comb y = ~a;\n  always @(posedge clk) #1 @(z) $display(\"z %b\", z);",
+         (), {"always_comb0", "always_comb1", "assign0"}),
+    )
+    def one(case):
+        name, text, flags, expected = case
+        place = work / name.replace(" ", "-")
+        place.mkdir()
+        (place / "model.sv").write_text(base.format(text))
+        for state in (2, 4):
+            _, rows = tiers(exe, place, "model.sv", state, *flags)
+            found = {n.removeprefix("top.") for n in fused(rows)}
+            assert expected is None or found == expected, (name, state, found, expected)
+    with ThreadPoolExecutor(3) as pool:
+        list(pool.map(one, cases))
+    # A loaded design can have two processes that store in one net.
+    (work / "writers.sv").write_text("""module top;
+  logic [3:0] a = 0, y;
+  wire [3:0] w, v;
+  assign w = a;
+  assign v = a + 1;
+  always_comb y = ~w ^ v;
+  initial begin #1 a = 1; #1 a = 2; #1 $display("%b %b %b", w, v, y); end
+endmodule
+""")
+    sir = run(exe, work, "--dump-sir=1", "writers.sv").stdout
+    v = re.search(r'path="top.v";slot=(\d+);', sir)[1]
+    w = re.search(r'path="top.w";slot=(\d+);', sir)[1]
+    first = sir.index('process{name="top.assign1"')
+    last = sir.index("process{", first + 1)
+    second, count = re.subn(rf"(slot=|slot{{id=){v};", rf"\g<1>{w};", sir[first:last])
+    assert count == 3, sir[first:last]
+    for name, text, expected in (("one", sir, {"assign0", "assign1", "always_comb0"}),
+                                 ("two", sir[:first] + second + sir[last:], set())):
+        (work / f"{name}.sir").write_text(text)
+        _, rows = tiers(exe, work, f"--load-sir={name}.sir", 4)
+        assert {n.removeprefix("top.") for n in fused(rows)} == expected, (name, rows)
+    # An application may look at any object, and put a value on it.
+    (work / "vpi.c").write_text(VPI)
+    build_plugin("cc", work / "vpi.c", work / "level.vpi")
+    (work / "vpi.sv").write_text(base.format("  always_comb y = ~a;"))
+    output, rows = tiers(exe, work, "vpi.sv", 4, "--vpi=./level.vpi")
+    assert not fused(rows) and sum(line.startswith("vpi y") for line in output) == 3, (output, rows)
+
+
+def tables(exe, work):
+    """RUNTIME_ABI, service 24: an old, short or unknown table keeps the
+    ordinary entries, and so does an island whose table disagrees with the
+    registered waits. --tier-check reports a disagreement, a wrong mark, a
+    wrong value and a wrong order of stores."""
+    source = work / "table.sv"
+    source.write_text("""module top;
+  logic [3:0] a, b, c, d, e;
+  always_comb begin b = a + 1; c = ~a; c[1:0] = b[3:2]; end
+  always_comb d = b ^ 4'd9;
+  assign e = d ^ {c[1:0], 2'b01};
+  initial begin
+    for (int i = 0; i < 9; i++) begin #1 a = 4'(i * 5); end
+    #1 $display("%b %b %b %b", b, c, d, e); $finish;
+  end
+endmodule
+""")
+    size = "sizeof(kirima_level_module_v1),KIRIMA_ABI_MAJOR"
+    service = "{KIRIMA_SERVICE_LEVEL,KIRIMA_LEVEL_VERSION}"
+    row = r"\{(\d+)ULL,(\d+)ULL,(\d+)\},"
+    cases = (  # Name, pattern, replacement, whether functions run, message of the check.
+        ("same", re.escape(size), size, True, None),
+        ("old", re.escape(size), size.replace("level_module_v1", "clock_module_v2"), False, None),
+        ("short", re.escape(size), size.replace("),", ")-1,"), False, None),
+        ("version", re.escape(service), "{KIRIMA_SERVICE_LEVEL,2}", False, None),
+        ("no functions", r"sizeof\(level_functions\)/sizeof\(\*level_functions\)", "0", False, None),
+        ("mark bits", "level_marks\\[\\]=\\{\n" + row, r"level_marks[]={\n{1ULL,\2ULL,\3},", False, "disagree"),
+        ("mark member", "level_marks\\[\\]=\\{\n" + row, r"level_marks[]={\n{\1ULL,0ULL,\3},", False, "disagree"),
+        ("mark function", "level_marks\\[\\]=\\{\n" + row, r"level_marks[]={\n{\1ULL,\2ULL,99},", False, "disagree"),
+        ("level", r"level_functions\[\]=\{\n\{0,0,", "level_functions[]={\\n{0,7,", False, "disagree"),
+        ("island", r"level_functions\[\]=\{\n\{0,", "level_functions[]={\\n{9,", False, "disagree"),
+        ("store mark", r"if \(changed\) \{if \(changed&", "if (changed) {if (0&changed&", None, "slot="),
+        ("store value", r"words\[0\] = \(words\[0\] & ~bits\) \| x;", "words[0] = (words[0] & ~bits) | (x ^ bits);",
+         None, "slot="),
+        ("kernel value", r"value\[\] = \{x >> lsb,", "value[] = {(x >> lsb) ^ 1,", None, "slot="),
+        ("unchanged count", r"if \(!differ\) \{\s*\+\+b\.writes;", "if (!differ) {", None, "slot="),
+        ("changed count", r"\+\+b\.changes;", "", None, "slot="),
+        ("completed", r"  return members;", "  return 0;", None, "slot="),
+    )
+    reference = run(exe, work, "--tier=vm", source.name).stdout
+
+    def one(case):
+        name, pattern, text, runs, message = case
+        place = work / f"table-{name.replace(' ', '-')}"
+        place.mkdir()
+        compiler = place / "cxx"
+        compiler.write_text(f"#!{sys.executable}\n" + f"""
+from pathlib import Path
+import os, re, sys
+for arg in sys.argv[1:]:
+    if arg.endswith("model.cpp"):
+        path = Path(arg)
+        text = path.read_text()
+        if "kirima_level_module_v1 extension" not in text:
+            continue  # The module for known inputs has no level functions.
+        text, count = re.subn({pattern!r}, {text!r}, text, count=1)
+        assert count == 1
+        path.write_text(text)
+os.execvp("c++", ["c++", *sys.argv[1:]])
+""")
+        compiler.chmod(0o700)
+        flags = (f"--cxx={compiler}", "--cache-dir=cache", work / source.name)
+        if runs is not None:
+            got = run(exe, place, "--tier=native", "--report-tier=tier.jsonl", *flags)
+            rows = [json.loads(line) for line in (place / "tier.jsonl").read_text().splitlines()]
+            assert got.stdout == reference and any(r["fused_evals"] for r in rows) == runs, (name, rows)
+        got = run(exe, place, "--tier-check", *flags, code=3 if message else 0)
+        assert message in got.stderr if message else got.stdout == reference, (name, got.stderr)
+    with ThreadPoolExecutor(3) as pool:
+        list(pool.map(one, cases))
+
+
+GROUPS = {"order": order, "sizes": sizes, "ordinary": ordinary, "tables": tables}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--kirimasim", type=Path, required=True)
+    parser.add_argument("--group", choices=(*READERS, *GROUPS))
+    args = parser.parse_args()
+    exe = args.kirimasim.resolve()
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp).resolve()
+        for reader in READERS:
+            if args.group in (None, reader):
+                print(f"{reader}: {matrix(exe, work, reader)} cells")
+        for name, check in GROUPS.items():
+            if args.group in (None, name):
+                check(exe, work)
+
+
+if __name__ == "__main__":
+    main()

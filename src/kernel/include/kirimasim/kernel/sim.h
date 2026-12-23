@@ -675,6 +675,20 @@ public:
     void checkFusionHit(std::uint32_t point, std::span<const std::uint64_t> states = {});
     void checkFusionWrite(SlotBits target, const std::uint64_t* value);
     void enableFusionReport() { reportFusion_ = true; }
+    /// The level functions of a generated module (service 24), whose table
+    /// outlives the run. `rows` gives the process of each SIR process, or
+    /// kNone. Tables that disagree with an island's processes and waits leave
+    /// that island on the ordinary path.
+    void bindLevels(const kirima_level_module_v1& module, std::vector<ProcessId> rows,
+                    bool (*ready)(void*), void* host, bool run);
+    /// Whether every island's tables agree with its processes and waits.
+    [[nodiscard]] bool levelsAgree();
+    /// Counts the evaluations of each process inside a fused or level
+    /// function, for --report-tier. Called once all processes are registered.
+    void enableFusedEvals() { fusedEvals_.assign(processes_.size(), 0); }
+    [[nodiscard]] std::uint64_t fusedEvals(ProcessId p) const {
+        return p.index() < fusedEvals_.size() ? fusedEvals_[p.index()] : 0;
+    }
     struct FusionRegion {
         std::uint32_t island;
         std::uint64_t mask;  ///< Zero for a clocked region with no combinational ranks.
@@ -2267,6 +2281,12 @@ private:
     };
     class IslandPool;
     std::unique_ptr<IslandPool> parallel_;
+    class Levels;
+    std::unique_ptr<Levels> levels_;
+    bool runLevels_ = false;                 ///< Not in --tier-check, which only compares them.
+    std::vector<std::uint64_t> fusedEvals_;  ///< By process; empty when not counted.
+    /// Every structural change of the observers of a slot comes here.
+    void observersChanged(SlotSubscriptions& list);
     ParallelActivity parallelActivity_;
     bool parallelPending_ = false;
     struct ClockDomain {

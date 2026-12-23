@@ -572,9 +572,29 @@ public:
         return out_.str();
     }
 
+    // One member of a level function, with its branches. False from the
+    // generated function reports that a write through the kernel ended the run.
+    std::string emitLevel(sir::ProcessId id, const std::vector<std::uint32_t>& words,
+                          const std::vector<std::string>& marks) {
+        if (!acyclic(std::nullopt)) return {};
+        fusedWords_ = &words;
+        levelMarks_ = &marks;
+        planRepeatedReads();
+        out_ << "inline bool level_member" << id.index() << "(kirima_level_batch_v1& batch) {\n";
+        declareTemps();
+        for (std::size_t b = 0; b < blocks_.size(); ++b) {
+            if (blocks_.size() > 1) out_ << "b" << b << ":;\n";
+            for (const auto& in : blocks_[b].instrs)
+                if (!instruction(in)) return {};
+        }
+        out_ << "}\n";
+        return out_.str();
+    }
+
 private:
-    std::vector<bool> emitted_;  ///< By block; empty emits every block.
-    std::vector<bool> tokens_;   ///< By token; empty serves every entry.
+    const std::vector<std::string>* levelMarks_ = nullptr;  ///< By kernel slot.
+    std::vector<bool> emitted_;                             ///< By block; empty emits every block.
+    std::vector<bool> tokens_;                              ///< By token; empty serves every entry.
     std::vector<std::pair<std::uint32_t, std::string>> failed_;
     bool emits(std::size_t b) const { return emitted_.empty() || emitted_[b]; }
 
@@ -1008,6 +1028,15 @@ private:
                 loadField(in.result.index(), target, 0, target.lsb, width, !fourResult(in.type),
                           "batch.domains[" + std::string(1, plane) + "]+batch.offsets[" +
                               std::to_string(index) + "]");
+            } else if (levelMarks_) {
+                // A constant part keeps its position; the marks depend only
+                // on the bits that changed.
+                const auto& marks = (*levelMarks_)[index];
+                out_ << "  {\n    uint64_t changed=0;\n    if (!level_store<"
+                     << sir::isFourState(slot.type) << ',' << approximateTwo_ << ">(batch," << index
+                     << ',' << target.lsb << ',' << width << ',' << value(in.operands.back())
+                     << ",changed)) return false;\n"
+                     << (marks.empty() ? "" : "    if (changed) {" + marks + "}\n") << "  }\n";
             } else {
                 out_ << "  fused_store<" << width << ',' << sir::isFourState(slot.type) << ','
                      << approximateTwo_ << ">(batch," << index << ',' << fusedMember_ << ','
@@ -1432,7 +1461,9 @@ private:
                      << "; f.kernel->wait_event(ctx,f.process,&item,1); return KIRIMA_WAITING; }\n";
                 return true;
             }
-            case Op::Ret: out_ << "  return KIRIMA_DONE;\n"; return true;
+            case Op::Ret:
+                out_ << (levelMarks_ ? "  return true;\n" : "  return KIRIMA_DONE;\n");
+                return true;
             case Op::Br: return jump(in, 0);
             case Op::BrIf:
                 out_ << "  if ((" << value(in.operands[0]) << ".a & ~" << value(in.operands[0])
@@ -1675,6 +1706,229 @@ void fused_store(kirima_fusion_batch& batch, unsigned slot, unsigned member, W4 
                "    }\n";
     }
     out << "}\n";
+    return out.str();
+}
+
+std::uint64_t lowBits(std::uint32_t width) {
+    return width >= 64 ? UINT64_MAX : (std::uint64_t{1} << width) - 1;
+}
+
+// The physical writes of every process, by slot, for the rule that a
+// net has no other writer of the same bits (CODEGEN_SPEC, level functions).
+class NetWriters {
+public:
+    explicit NetWriters(const sir::Design& d) : d_(d), writes_(d.slots.size()) {
+        for (std::uint32_t p = 0; p < d.processes.size(); ++p)
+            for (const auto& write : d.processes[p].writes) {
+                const auto range = sir::physicalRange(d, write);
+                writes_[range.slot.index()].emplace_back(p, range);
+            }
+    }
+    bool sole(sir::ProcessId p, const sir::SlotRange& range) const {
+        return std::ranges::all_of(writes_[range.slot.index()], [&](const auto& write) {
+            return write.first == p.index() ||
+                   !sir::overlaps(d_.slot(range.slot), write.second, range);
+        });
+    }
+
+private:
+    const sir::Design& d_;
+    std::vector<std::vector<std::pair<std::uint32_t, sir::SlotRange>>> writes_;
+};
+
+// Whether a member may enter a level function (CODEGEN_SPEC, level functions
+// in a static island). The body generator rejects a loop.
+bool levelMember(const sir::Design& d, const sir::Process& p, sir::ProcessId id,
+                 std::span<const sir::Trigger> triggers, const NetWriters& writers) {
+    if ((p.kind != sir::ProcessKind::Cont && p.kind != sir::ProcessKind::Comb &&
+         p.kind != sir::ProcessKind::CombAt) ||
+        !p.frame.empty() || triggers.empty())
+        return false;
+    for (const auto& trigger : triggers) {
+        if (trigger.edge != sir::Edge::Any || trigger.guard != sir::kNone ||
+            trigger.watch != sir::kNone)
+            return false;
+        const auto wait = sir::physicalRange(d, trigger.range);
+        for (const auto& write : p.writes) {
+            const auto range = sir::physicalRange(d, write);
+            if (range.slot == wait.slot && sir::overlaps(d.slot(wait.slot), range, wait))
+                return false;
+        }
+    }
+    const auto plainSlot = [&](const Operand& o) {
+        const auto& slot = d.slot(o.asSlot());
+        return sir::isIntegral(slot.type) && slot.dims.empty() && slot.viewOf == sir::kNone &&
+               o.firstElem == 0 && o.numElems <= 1;
+    };
+    std::size_t size = 0;
+    for (const auto& block : p.blocks) {
+        if (!std::ranges::all_of(block.params, [](const auto& q) { return scalar(q.type); }))
+            return false;
+        for (const auto& in : block.instrs) {
+            if (++size > 4 * partSize) return false;
+            if (in.op == Op::Ret || in.op == Op::Br || in.op == Op::BrIf) continue;
+            if (in.op == Op::Load) {
+                if (!scalar(in.type) || !plainSlot(in.operands.front())) return false;
+                continue;
+            }
+            if (in.op == Op::Store) {
+                const auto& target = in.operands.front();
+                if (!plainSlot(target)) return false;
+                const auto& slot = d.slot(target.asSlot());
+                if (!scalar(slot.type)) return false;
+                if (slot.kind == sir::SlotKind::Var) continue;
+                if (slot.kind != sir::SlotKind::Wire ||
+                    !writers.sole(
+                        id, sir::physicalRange(d, {target.asSlot(), 0, 1, target.lsb,
+                                                   target.width ? target.width : slot.type.width})))
+                    return false;
+                continue;
+            }
+            if (in.result == sir::kNone || !scalar(in.type) ||
+                !std::ranges::all_of(in.operands, [&](const auto& arg) {
+                    return arg.kind == Operand::Kind::Temp ||
+                           (arg.kind == Operand::Kind::Const &&
+                            scalar(d.constant(arg.asConst()).type));
+                }))
+                return false;
+        }
+    }
+    return true;
+}
+
+// The level functions of the static islands and the marks of their members,
+// or nothing when no member qualifies (CODEGEN_SPEC, P15 M1; service 24).
+std::string emitLevels(const sir::Design& d, const analysis::TableData& table,
+                       std::span<const analysis::IterationRow> iterations,
+                       std::span<const sir::ProcessId> generated,
+                       const std::vector<std::uint32_t>& slots,
+                       const std::vector<std::vector<bool>>& known, bool approximateTwo,
+                       FunctionTable& functions) {
+    if (iterations.size() != d.processes.size()) return {};
+    struct Candidate {
+        const analysis::IslandMember* row;
+        std::vector<sir::Trigger> triggers;
+    };
+    const NetWriters writers(d);
+    const auto slotCount = slots.empty() ? 0 : *std::ranges::max_element(slots) + 1;
+    const std::vector<std::string> unmarked(slotCount);
+    // A member without an entry of its own stays outside, in the VM.
+    std::vector<bool> entered(d.processes.size());
+    for (const auto id : generated)
+        entered[id.index()] = true;
+    std::vector<Candidate> members;
+    for (const auto& row : table.members) {
+        if (!entered[row.process.index()] ||
+            iterations[row.process.index()].component != UINT32_MAX)
+            continue;
+        const auto& p = d.process(row.process);
+        auto triggers = analysis::islandSensitivity(d, p);
+        // The body generator decides about every instruction, as it does for
+        // the member's ordinary entry. The marks do not matter for that.
+        if (levelMember(d, p, row.process, triggers, writers) &&
+            !Body(d, p, slots, false, known[row.process.index()], nullptr, approximateTwo,
+                  functions)
+                 .emitLevel(row.process, slots, unmarked)
+                 .empty())
+            members.push_back({&row, std::move(triggers)});
+    }
+    // As for whole-design fusion: one member alone has no other to wake here.
+    if (members.size() < 2) return {};
+    std::ranges::sort(members, {}, [](const auto& m) {
+        return std::tuple{m.row->island, m.row->level, m.row->process};
+    });
+    struct Function {
+        std::uint32_t island, level;
+        std::vector<sir::ProcessId> rows;
+    };
+    std::vector<Function> levels;
+    // For each slot, the members that a change of these bits wakes.
+    std::vector<std::map<std::uint64_t, std::map<std::size_t, std::uint64_t>>> wakes(slotCount);
+    for (const auto& m : members) {
+        if (levels.empty() || levels.back().island != m.row->island ||
+            levels.back().level != m.row->level || levels.back().rows.size() == 64)
+            levels.push_back({m.row->island, m.row->level, {}});
+        const auto member = std::uint64_t{1} << levels.back().rows.size();
+        levels.back().rows.push_back(m.row->process);
+        std::map<std::uint32_t, std::uint64_t> bits;
+        for (const auto& trigger : m.triggers) {
+            const auto range = sir::physicalRange(d, trigger.range);
+            const auto& slot = d.slot(range.slot);
+            if (!scalar(slot.type) || !slot.dims.empty()) continue;  // No level function writes it.
+            const auto width = range.width ? range.width : slot.type.width;
+            bits[slots[range.slot.index()]] |= lowBits(width) << range.lsb;
+        }
+        for (const auto& [slot, changed] : bits)
+            wakes[slot][changed][levels.size() - 1] |= member;
+    }
+    std::vector<std::string> marks(slotCount);
+    std::ostringstream first, rows;
+    std::size_t count = 0;
+    for (std::uint32_t s = 0; s < slotCount; ++s) {
+        first << count << ',';
+        for (const auto& [bits, targets] : wakes[s]) {
+            std::string set;
+            for (const auto& [function, woken] : targets) {
+                rows << '{' << bits << "ULL," << woken << "ULL," << function << "},\n";
+                ++count;
+                set += "batch.ready[" + std::to_string(function) + "]|=" + std::to_string(woken) +
+                       "ULL;";
+            }
+            marks[s] += "if (changed&" + std::to_string(bits) + "ULL) {" + set + "}";
+        }
+    }
+    first << count;
+    std::ostringstream out;
+    out << R"(template<bool Four, bool Approximate>
+inline bool level_store(kirima_level_batch_v1& b, unsigned slot, unsigned lsb, unsigned width,
+                        W4 v, uint64_t& changed) {
+    const auto bits = mask(width) << lsb;
+    const auto x = ((Four && !Approximate ? v.a : to2(v).a) << lsb) & bits;
+    const auto y = Four && !Approximate ? (v.b << lsb) & bits : 0;
+    auto* words = b.domains[Four] + b.offsets[slot];
+    const auto differ = ((x ^ words[0]) & bits) | (Four ? (y ^ words[1]) & bits : 0);
+    if (!differ) {
+        ++b.writes;
+        return true;
+    }
+    if (b.direct[slot] != b.island && b.direct[slot] != KIRIMA_LEVEL_UNWATCHED) {
+        const uint64_t value[] = {x >> lsb, y >> lsb};
+        b.kernel->write(b.ctx,slot,0,lsb,width,value);
+        return !b.kernel->ending(b.ctx);
+    }
+    ++b.writes;
+    ++b.changes;
+    words[0] = (words[0] & ~bits) | x;
+    if constexpr (Four) words[1] = (words[1] & ~bits) | y;
+    changed = differ;
+    return true;
+}
+)";
+    for (const auto& level : levels)
+        for (const auto id : level.rows) {
+            Body generator(d, d.process(id), slots, false, known[id.index()], nullptr,
+                           approximateTwo, functions);
+            out << generator.emitLevel(id, slots, marks);
+        }
+    for (std::size_t i = 0; i < levels.size(); ++i) {
+        out << "constexpr uint32_t level_rows" << i << "[]={";
+        for (const auto id : levels[i].rows)
+            out << id.index() << ',';
+        out << "};\nuint64_t level" << i << "(kirima_level_batch_v1* b,uint64_t members) {\n";
+        for (std::size_t m = 0; m < levels[i].rows.size(); ++m) {
+            const auto bit = std::uint64_t{1} << m;
+            out << "  if ((members & " << bit << "ULL) && !level_member"
+                << levels[i].rows[m].index() << "(*b)) return members & " << bit - 1 << "ULL;\n";
+        }
+        out << "  return members;\n}\n";
+    }
+    out << "constexpr kirima_level_function_v1 level_functions[]={\n";
+    for (std::size_t i = 0; i < levels.size(); ++i)
+        out << '{' << levels[i].island << ',' << levels[i].level << ',' << levels[i].rows.size()
+            << ",level_rows" << i << ",level" << i << "},\n";
+    out << "};\nconstexpr uint32_t level_first[]={" << first.str()
+        << "};\nconstexpr kirima_level_mark_v1 level_marks[]={\n"
+        << rows.str() << "{0,0,0}};\n";
     return out.str();
 }
 
@@ -2150,43 +2404,61 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
         for (auto id : result.bodies)
             out << (siteBodies.contains(id) ? "body_sites" + std::to_string(id.index()) : "nullptr")
                 << ',';
-        if (result.hasClock)
-            out << "};\nconstexpr kirima_clock_module_v2 extension{{{{KIRIMA_MODULE_DESCRIPTOR,"
-                   "sizeof(kirima_clock_module_v2),";
-        else
-            out << "};\nconstexpr kirima_site_module_v1 extension{{{KIRIMA_MODULE_DESCRIPTOR,"
-                   "sizeof(kirima_site_module_v1),";
-    } else if (result.hasFusion)
-        out << "constexpr kirima_fusion_module extension{{KIRIMA_MODULE_DESCRIPTOR,"
-               "sizeof(kirima_fusion_module),";
-    else
-        out << "constexpr kirima_module_table "
-               "model{KIRIMA_MODULE_DESCRIPTOR,sizeof(kirima_module_table),";
-    out << "KIRIMA_ABI_MAJOR,KIRIMA_ABI_MINOR,{1,KIRIMA_MODEL_LAYOUT_64_V1,{";
+        out << "};\n";
+    }
+    if (!checkBounds && !result.hasFusion && !result.hasClock && !guards && d.codeKinds.empty()) {
+        const auto levels = emitLevels(d, table, options.iterations, result.bodies, slots, known,
+                                       options.approximateTwoState, functions);
+        result.hasLevels = !levels.empty();
+        out << levels;
+    }
+    // Each optional tail embeds the descriptor before it, with zero fields for
+    // a service the module does not use (RUNTIME_ABI, services 19, 20 and 24).
+    const char* type = result.hasLevels      ? "kirima_level_module_v1"
+                       : result.hasClock     ? "kirima_clock_module_v2"
+                       : !siteBodies.empty() ? "kirima_site_module_v1"
+                       : result.hasFusion    ? "kirima_fusion_module"
+                                             : "kirima_module_table";
+    std::ostringstream descriptor;
+    descriptor << "{KIRIMA_MODULE_DESCRIPTOR,sizeof(" << type
+               << "),KIRIMA_ABI_MAJOR,KIRIMA_ABI_MINOR,{1,KIRIMA_MODEL_LAYOUT_64_V1,{";
     // makeModel matched the table, so its key carries the design digest.
     for (auto byte : *table.key.design)
-        out << static_cast<unsigned>(byte) << ",";
-    out << "}}," << result.bodies.size() << "," << serviceCount
-        << (serviceCount ? ",bodies,services" : ",bodies,nullptr");
-    if (result.hasFusion)
-        out << "},{KIRIMA_SERVICE_FUSION,KIRIMA_FUSION_VERSION},"
-               "{sizeof(fused_slots)/sizeof(*fused_slots),"
-               "sizeof(fused_members)/sizeof(*fused_members),fused_slots,fused_members,"
-               "fused_evaluate}";
-    else if (!siteBodies.empty())
-        out << "},{},{}";
-    if (!siteBodies.empty()) {
-        out << "},{KIRIMA_SERVICE_VARIABLE_SITE,KIRIMA_VARIABLE_SITE_VERSION},"
-               "sizeof(sites)/sizeof(*sites),sites,site_entries}";
-        if (result.hasClock)
-            out << ",{KIRIMA_SERVICE_FUSION,KIRIMA_CLOCK_VERSION},1,clock_domains};\n"
-                   "constexpr const auto& model=extension.prefix.prefix.base;\n";
-        else
-            out << ";\nconstexpr const auto& model=extension.prefix.base;\n";
-    } else if (result.hasFusion)
-        out << "};\nconstexpr const auto& model=extension.base;\n";
-    else
-        out << "};\n";
+        descriptor << static_cast<unsigned>(byte) << ",";
+    descriptor << "}}," << result.bodies.size() << "," << serviceCount
+               << (serviceCount ? ",bodies,services}" : ",bodies,nullptr}");
+    std::string model = descriptor.str(), base = "extension";
+    const auto wrap = [&](std::string_view tail) {
+        model = "{" + model + "," + std::string(tail) + "}";
+    };
+    const bool sites = !siteBodies.empty() || result.hasLevels;
+    if (result.hasFusion || sites) {
+        wrap(result.hasFusion ? "{KIRIMA_SERVICE_FUSION,KIRIMA_FUSION_VERSION},"
+                                "{sizeof(fused_slots)/sizeof(*fused_slots),"
+                                "sizeof(fused_members)/sizeof(*fused_members),fused_slots,"
+                                "fused_members,fused_evaluate}"
+                              : "{},{}");
+        base += ".base";
+    }
+    if (sites) {
+        wrap(siteBodies.empty() ? "{},0,nullptr,nullptr"
+                                : "{KIRIMA_SERVICE_VARIABLE_SITE,KIRIMA_VARIABLE_SITE_VERSION},"
+                                  "sizeof(sites)/sizeof(*sites),sites,site_entries");
+        base.insert(std::string_view("extension").size(), ".prefix");
+    }
+    if (result.hasClock || result.hasLevels) {
+        wrap(result.hasClock ? "{KIRIMA_SERVICE_FUSION,KIRIMA_CLOCK_VERSION},1,clock_domains"
+                             : "{},0,nullptr");
+        base.insert(std::string_view("extension").size(), ".prefix");
+    }
+    if (result.hasLevels) {
+        wrap("{KIRIMA_SERVICE_LEVEL,KIRIMA_LEVEL_VERSION},"
+             "sizeof(level_functions)/sizeof(*level_functions),"
+             "sizeof(level_first)/sizeof(*level_first)-1,level_functions,level_first,level_marks");
+        base.insert(std::string_view("extension").size(), ".prefix");
+    }
+    out << "constexpr " << type << " extension" << model
+        << ";\nconstexpr const auto& model=" << base << ";\n";
     out << "}\n"
            "extern \"C\" KIRIMA_MODULE_EXPORT const kirima_module_table* "
            "kirima_get_module_table(uint32_t major,uint32_t minor) {\n"

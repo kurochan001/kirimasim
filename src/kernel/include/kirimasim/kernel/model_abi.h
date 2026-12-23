@@ -163,6 +163,45 @@ typedef struct kirima_clock_module_v2 {
     const kirima_clock_domain_v2* domains;
 } kirima_clock_module_v2;
 
+/* Optional service 24: the level functions of the static islands. One
+ * function evaluates up to 64 members of one island and level. */
+#define KIRIMA_SERVICE_LEVEL 24u
+#define KIRIMA_LEVEL_VERSION 1u
+#define KIRIMA_LEVEL_KERNEL 0u
+#define KIRIMA_LEVEL_UNWATCHED UINT32_MAX
+#define KIRIMA_LEVEL_QUEUED (UINT32_MAX - 1u)
+typedef struct kirima_level_api_v1 {
+    uint32_t table_bytes;
+} kirima_level_api_v1;
+typedef struct kirima_level_batch_v1 {
+    uint64_t* domains[2];
+    const uint64_t* offsets; /* By kernel slot, as is direct. */
+    const uint32_t* direct;  /* KERNEL, UNWATCHED or one plus an island. */
+    uint64_t* ready;         /* One word per function. */
+    uint64_t writes, changes;
+    kirima_context* ctx;
+    const kirima_kernel_api* kernel;
+    uint32_t island; /* One plus the running island, or QUEUED. */
+} kirima_level_batch_v1;
+typedef struct kirima_level_function_v1 {
+    uint32_t island, level, member_count;
+    const uint32_t* members;
+    /* Returns the members that completed. */
+    uint64_t (*evaluate)(kirima_level_batch_v1*, uint64_t members);
+} kirima_level_function_v1;
+typedef struct kirima_level_mark_v1 {
+    uint64_t bits, members;
+    uint32_t function;
+} kirima_level_mark_v1;
+typedef struct kirima_level_module_v1 {
+    kirima_clock_module_v2 prefix;
+    kirima_service_requirement service;
+    uint32_t function_count, slot_count;
+    const kirima_level_function_v1* functions;
+    const uint32_t* first; /* slot_count + 1 positions in marks. */
+    const kirima_level_mark_v1* marks;
+} kirima_level_module_v1;
+
 typedef const kirima_module_table* (*kirima_module_query_fn)(uint32_t, uint32_t);
 const kirima_module_table* kirima_get_module_table(uint32_t kernel_major, uint32_t kernel_minor);
 enum kirima_module_status {

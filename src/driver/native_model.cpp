@@ -246,6 +246,11 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
         append(options.check ? "check" : "execute");
     }
     if (model.ownWaits) append("own-wait-emitter-v2");
+    if (model.hasLevels) {
+        append("level-emitter-v1");
+        append(std::to_string(KIRIMA_SERVICE_LEVEL));
+        append(std::to_string(KIRIMA_LEVEL_VERSION));
+    }
     if (model.hasFusion || !model.variableSites.empty() || !model.waitingCallers.empty()) {
         append("fusion-emitter-v1");
         append(hex(digest));
