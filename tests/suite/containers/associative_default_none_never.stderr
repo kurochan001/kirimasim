@@ -1,0 +1,1 @@
+associative_default_none_never.sv:20:21: warning: read of a nonexistent associative array entry

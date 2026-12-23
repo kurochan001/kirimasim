@@ -85,7 +85,7 @@ Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
 // containers of an associative array of structures (SIR_SPEC.md 4.2), with
 // their element default (4.3).
 Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::SourceLocation sl,
-                             sir::ConstId preset, bool userDefault) {
+                             sir::ConstId preset) {
     const auto& key = index.getCanonicalType();
     if (!sir::isIntegral(element) && element.kind != sir::TypeKind::String &&
         element.kind != sir::TypeKind::VirtualInterface && !sir::isClass(element) &&
@@ -109,7 +109,7 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
     // is also bit signed [7:0].
     for (const auto& [id, known] : associativeKeys_) {
         const auto& row = design_.typeEntry(id);
-        if (row.value == element && row.userDefault == userDefault && key.isEquivalent(*known) &&
+        if (row.value == element && key.isEquivalent(*known) &&
             sir::sameConstant(design_, row.elementDefault, preset))
             return sir::assocType(id);
     }
@@ -118,7 +118,6 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
     row.name = index.toString();
     row.value = element;
     row.elementDefault = preset;
-    row.userDefault = userDefault;
     // A class key has one part, the handle, and no pattern layout: its order
     // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).
     if (!key.isClass()) row.keyLayout = patternLayout(key, sl);
@@ -127,6 +126,84 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
     design_.types.push_back(std::move(row));
     associativeKeys_.emplace_back(id, &key);
     return sir::assocType(id);
+}
+
+// The value of an assignment pattern for an associative array: the entries it
+// names, and what a missing key reads, which no entry holds (7.9.11). A
+// container of structures has one array for each member (SIR_SPEC.md 4.2), in
+// the order of `rows`.
+std::vector<Val> Lowerer::associativePattern(const ast::Expression& e,
+                                             const ast::UnpackedStructType* record,
+                                             const std::vector<Type>& rows) {
+    const auto sl = e.sourceRange.start();
+    const auto& pattern = e.as<ast::StructuredAssignmentPatternExpression>();
+    const auto& element = *e.type->getArrayElementType();
+    const auto elementOf = [&](const ast::Expression& item) {
+        if (record != nullptr) return elementMembers(item, element, *record, rows, sl);
+        const Type value = design_.typeEntry(rows.front().detail).value;
+        return std::vector<Val>{snapshotValue(elementValue(item, element, value, sl), sl)};
+    };
+    std::vector<AssociativeEntry> entries;
+    entries.reserve(pattern.indexSetters.size());
+    for (const auto& setter : pattern.indexSetters) {
+        auto key = associativeKey(*setter.index, sl);
+        entries.push_back({std::move(key), elementOf(*setter.expr)});
+    }
+    return associativeArrays(rows, entries,
+                             pattern.defaultSetter != nullptr ? elementOf(*pattern.defaultSetter)
+                                                              : std::vector<Val>{},
+                             sl);
+}
+
+// slang's constant of an associative array, such as a parameter's.
+Val Lowerer::associativeConstant(const slang::AssociativeArray& array, Type t,
+                                 slang::SourceLocation sl) {
+    const auto parts = design_.typeEntry(t.detail).keyParts;
+    const Type element = design_.typeEntry(t.detail).value;
+    std::vector<AssociativeEntry> entries;
+    entries.reserve(array.size());
+    for (const auto& [key, value] : array) {
+        std::vector<Operand> operands;
+        operands.reserve(parts.size());
+        for (std::size_t k = 0; k < parts.size(); ++k)
+            operands.push_back(
+                constantFrom(key.isUnpacked() ? key.elements()[k] : key, parts[k], sl).op);
+        entries.push_back({std::move(operands), {constantFrom(value, element, sl)}});
+    }
+    std::vector<Val> fallback;
+    if (!array.defaultValue.bad())
+        fallback.push_back(constantFrom(array.defaultValue, element, sl));
+    return associativeArrays({t}, entries, fallback, sl).front();
+}
+
+// The arrays with these entries and this default, one for each row. They are
+// built in variables of their own, after every value is known, so that a
+// pattern can read the array that it is assigned to.
+std::vector<Val> Lowerer::associativeArrays(const std::vector<Type>& rows,
+                                            const std::vector<AssociativeEntry>& entries,
+                                            const std::vector<Val>& fallback,
+                                            slang::SourceLocation sl) {
+    std::vector<Val> result;
+    result.reserve(rows.size());
+    for (std::size_t k = 0; k < rows.size(); ++k) {
+        const Operand row = Operand::typeRow(rows[k].detail);
+        const auto made = newFrameVar(rows[k]);
+        emitVoid(Op::Fstore, {Operand::frame(made), constant(rows[k], 0).op}, sl);
+        const auto receiver =
+            emit(Op::RefMake, sir::refType(rows[k].detail), {Operand::frame(made)}, sl).op;
+        for (const auto& [key, values] : entries) {
+            std::vector<Operand> operands{row, receiver};
+            operands.insert(operands.end(), key.begin(), key.end());
+            operands.push_back(values[k].op);
+            emitVoid(Op::ContainerWrite, std::move(operands), sl);
+        }
+        // Last, and also without a default: the array then has the type's (7.8.6).
+        std::vector<Operand> operands{row, receiver};
+        if (!fallback.empty()) operands.push_back(fallback[k].op);
+        emitVoid(Op::AssocDefault, std::move(operands), sl);
+        result.push_back(emit(Op::Fload, rows[k], {Operand::frame(made)}, sl));
+    }
+    return result;
 }
 
 Val Lowerer::newArraySize(const ast::NewArrayExpression& e, slang::SourceLocation sl) {
@@ -294,7 +371,7 @@ const ast::UnpackedStructType* structContainer(const ast::Type& type,
 // holds the member's default, so every element that a member container makes
 // or reads without a value takes it, at every nesting (4.2, 4.3).
 Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& leaf,
-                         slang::SourceLocation sl, bool userDefault) {
+                         slang::SourceLocation sl) {
     std::vector<sir::ArrayDim> dims = leaf.dims;
     const auto& element = arrayElement(*leaf.type, dims);
     const auto row = packedRow(*leaf.type, sl);
@@ -309,7 +386,7 @@ Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& 
     sir::ConstId preset = memberElementDefault(leaf, t, sl);
     for (auto it = levels.rbegin(); it != levels.rend(); ++it) {
         if (it->kind == ContainerLevel::Kind::Assoc)
-            t = associativeRow(*it->key, t, sl, preset, userDefault);
+            t = associativeRow(*it->key, t, sl, preset);
         else
             t = containerRow(it->kind == ContainerLevel::Kind::Queue, t,
                              it->bound == 0 ? 0 : std::uint64_t{it->bound} + 1, fixed, preset, sl);

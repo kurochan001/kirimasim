@@ -957,6 +957,36 @@ TEST(ContainerSir, ExplicitMissingKeyDefaultsBelongToAssociativeRows) {
               std::string::npos);
 }
 
+TEST(ContainerSir, AssocDefaultTakesAnElementOrNothing) {
+    const auto errors = [](std::vector<Operand> more, TypeId row = TypeId{5}) {
+        Design d = elementDefaults();
+        d.sources = {"map.sv"};
+        d.instances = {{"top", "top", kNone}};
+        Process p;
+        p.kind = ProcessKind::Initial;
+        p.blocks.resize(1);
+        p.loc = {0, 1, 1};
+        p.frame.push_back({"map", assocType(TypeId{5}), {}});
+        p.numTemps = 1;
+        std::vector<Operand> operands{Operand::typeRow(row), Operand::temp(TempId{0})};
+        operands.insert(operands.end(), more.begin(), more.end());
+        p.blocks[0].instrs = {
+            make(Op::RefMake, refType(TypeId{5}), TempId{0}, {Operand::frame(FrameVarId{0})}),
+            none(Op::AssocDefault, std::move(operands)), none(Op::Ret)};
+        d.processes.push_back(std::move(p));
+        return errorsOf(d);
+    };
+    // !5 is an associative row of u2<8> whose element default is constant 0.
+    EXPECT_EQ(errors({}), "");
+    EXPECT_EQ(errors({Operand::constant(ConstId{0})}), "");
+    EXPECT_NE(errors({Operand::constant(ConstId{1})}).find("invalid associative element"),
+              std::string::npos);
+    EXPECT_NE(errors({Operand::constant(ConstId{0}), Operand::constant(ConstId{0})}), "");
+    EXPECT_NE(errors({}, TypeId{2}), "");
+    EXPECT_TRUE(isContainerOp(Op::AssocDefault));
+    EXPECT_TRUE(isContainerMutation(Op::AssocDefault));
+}
+
 TEST(ContainerSir, ElementDefaultsVerifyOnlyOnInnermostRowsOfTheirElementType) {
     const Design good = elementDefaults();
     ASSERT_EQ(errorsOf(good), "");

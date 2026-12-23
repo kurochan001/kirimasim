@@ -410,9 +410,6 @@ void Lowerer::refArguments(const ast::Expression& actual, const ast::Type& forma
         if (!st) unsupported(sl, "a container of structures argument of this actual");
         for (std::uint32_t k = 0; k < leafCount(*record); ++k) {
             const auto member = leafAt(*st, k);
-            const auto type = storageType(member);
-            if (type.kind == sir::TypeKind::Assoc && design_.typeEntry(type.detail).userDefault)
-                unsupported(sl, "a reference to a whole associative array with a declared default");
             ops.push_back(referencePlace(storagePlace(member), isConst, sl).op);
         }
         return;

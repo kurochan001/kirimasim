@@ -483,8 +483,6 @@ void Lowerer::storeMembers(const Storage& dst, const ast::UnpackedStructType& re
 Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
     const slang::SourceLocation sl = a.sourceRange.start();
     if (a.isNonBlocking()) checkNonblockingTargets(a.left());
-    if (a.left().type->isAssociativeArray() && isPattern(a.right()))
-        unsupported(sl, "associative array assignment pattern or user-defined default");
     if (const auto option = coverageOptionAccess(a.left()))
         return lowerCoverageOptionStore(*option, a);
     if (const auto* clockvar = drivenClockvar(a.left())) return lowerClockingDrive(a, *clockvar);

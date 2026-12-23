@@ -888,7 +888,7 @@ MUTANTS = [
     ('NBA bridge: an internal wrapper consumes source call depth', 'src/vm/vm.cpp', '&wide, FunctionEntry::NbaCallback);', '&wide, FunctionEntry::Language);'),
     ('NBA bridge: callbacks use the triggering frame', 'src/vm/vm.cpp', 'vm.callWith(*invocation.origin, *invocation.site,', 'vm.callWith(vm.running_ != nullptr ? *vm.running_ : *invocation.origin, *invocation.site,'),
     ('NBA bridge: repeat signedness is lost', 'src/vm/vm.cpp', 'countType.width, sir::isSigned(countType),', 'countType.width, false,'),
-    ('NBA bridge: destinations share a container snapshot', 'src/vm/vm.cpp', 'data[0] = {copy.value.bits, 0};', 'static_cast<void>(copy);'),
+    ('NBA bridge: destinations share a container snapshot', 'src/vm/vm.cpp', 'value = {made.value.bits, 0};', 'static_cast<void>(value);'),
     ('NBA bridge: wide callback return is not transported', 'src/vm/vm.cpp', 'if (wideResult != nullptr && chunksOf(sub.returnType) > 1)', 'if (false && wideResult != nullptr && chunksOf(sub.returnType) > 1)'),
     ('NBA bridge: invalid leaf lacks a design diagnostic', 'src/vm/vm.cpp', 'designError(origin, in, "event-NBA reference leaf is out of range");', 'static_cast<void>(origin);'),
     ('NBA bridge: a child bit selection escapes its parent', 'src/vm/vm.cpp', 'd_.slot(slot).type.width,\n                                                          target.parent.lsb, target.parent.width)', 'd_.slot(slot).type.width, 0, 0)'),
@@ -1426,8 +1426,9 @@ MUTANTS = [
      'job.count = t.maxElements;\n            tx.truncated = true;',
      'job.count = t.maxElements;\n            tx.truncated = false;'),
     ('heap conversion: snapshots borrow mutable values', "src/kernel/heap.cpp",
-     'return copy(c->type, source);',
-     'return {(static_cast<void>(c), source), {}};'),
+     "const auto result = withDefault(tx, type, made, fallback, pattern);",
+     "const auto result = (static_cast<void>(made), static_cast<void>(fallback),\n"
+     "                             static_cast<void>(pattern), static_cast<void>(type), source);"),
     ('heap conversion: element writes drop conversion warnings', "src/kernel/heap.cpp",
      'cells_.get(cell.bits)->words.swap(copied);\n        tx.committed = true;\n        return HeapStatus{HeapError::None, tx.warning()};',
      'cells_.get(cell.bits)->words.swap(copied);\n        tx.committed = true;\n        return HeapStatus{};'),
@@ -1435,8 +1436,9 @@ MUTANTS = [
      'return {at ? c->cells[*at] : CellToken{}, {}};',
      'return {at ? c->cells.front() : CellToken{}, {}};'),
     ('typed heap: nested assignments share mutable containers', "src/kernel/heap.cpp",
-     'out[i] = {clone(tx, w.nested, old, count).bits, 0};',
-     'out[i] = {(static_cast<void>(tx), static_cast<void>(count), old.bits), 0};'),
+     'out[i] = {placed(tx, w.nested, value, c != nullptr ? c->cells.size() : 0, place).bits,\n'
+     '                      0};',
+     'out[i] = {(static_cast<void>(tx), static_cast<void>(c), value.bits), 0};'),
     ('typed heap: failed allocation leaks new cells', "src/kernel/heap.cpp",
      'heap.cells_.release(i);',
      'static_cast<void>(i);'),
@@ -1483,8 +1485,8 @@ MUTANTS = [
      "nbaSlotWide(f, ops[0].asSlot(), e, at->lo, at->n, part.data(), delay);",
      "nbaSlotWide(f, ops[0].asSlot(), e, at->lo, at->n, part.data(), delay + 1);"),
     ("delayed NBA: narrow array element updates one tick late", "src/vm/vm.cpp",
-     "nbaSlot(f, ops[0].asSlot(), *e, 0, 0, v(valueAt), *delay);",
-     "nbaSlot(f, ops[0].asSlot(), *e, 0, 0, v(valueAt), *delay + 1);"),
+     "nbaSlot(f, ops[0].asSlot(), *e, 0, 0, x, *delay);",
+     "nbaSlot(f, ops[0].asSlot(), *e, 0, 0, x, *delay + 1);"),
     ("kernel and4: x & 0 is x", "src/kernel/include/kirimasim/kernel/w4.h",
      "(~x.a & ~x.b) | (~y.a & ~y.b);  // either side is a known 0",
      "(~x.a & ~x.b) & (~y.a & ~y.b);  // either side is a known 0"),
@@ -1755,8 +1757,8 @@ MUTANTS = [
      "            ops.push_back(scope.kind == Operand::Kind::Name ? scope\n",
      "            ops.push_back(scope.kind == Operand::Kind::Name ? Operand::name(std::string())\n"),
     ("vm: nba.delay updates in the current time step", "src/vm/vm.cpp",
-     "nbaSlot(f, o.asSlot(), o.firstElem, o.lsb, o.width, v(1), *d);",
-     "nbaSlot(f, o.asSlot(), o.firstElem, o.lsb, o.width, v(1), 0);"),
+     "nbaSlot(f, o.asSlot(), o.firstElem, o.lsb, o.width, x, *d);",
+     "nbaSlot(f, o.asSlot(), o.firstElem, o.lsb, o.width, x, 0);"),
     ("kernel: $test$plusargs wants the whole plusarg", "src/kernel/include/kirimasim/kernel/scan.h",
      "if (text.starts_with(prefix)) {",
      "if (text == prefix) {"),
@@ -4035,8 +4037,8 @@ MUTANTS = [
      "                           (std::uint64_t{keyWords} << refWordShift) | (localRef(ref) ? 1U : 0U);\n",
      "                           (std::uint64_t{0} << refWordShift) | (localRef(ref) ? 1U : 0U);\n"),
     ("vm: assoc.cell does not create a missing entry", "src/vm/vm.cpp",
-     "        if (!pos.found) {\n            // The element's default after the key (7.8.7).\n",
-     "        if (false) {\n            // The element's default after the key (7.8.7).\n"),
+     "        if (!pos.found) {\n            // The array's default or the element's after the key (7.8.7, 7.9.11).\n",
+     "        if (false) {\n            // The array's default or the element's after the key (7.8.7, 7.9.11).\n"),
     # Unpacked-structure arguments of virtual methods
     # (tools/gen_virtual_struct_argument_matrix.py).
     ("front: a pure virtual call takes one parameter per structure argument", "src/front/lower_sub.cpp",
@@ -4570,11 +4572,11 @@ MUTANTS = [
     # Equivalent index types (tools/gen_associative_key_type_matrix.py).
     ("front: associative arrays share a type only for one key type object",
      "src/front/lower_container.cpp",
-     "row.value == element && row.userDefault == userDefault && key.isEquivalent(*known) &&",
-     "row.value == element && row.userDefault == userDefault && &key == known &&"),
+     "row.value == element && key.isEquivalent(*known) &&",
+     "row.value == element && &key == known &&"),
     ("front: associative arrays share a type whatever their keys", "src/front/lower_container.cpp",
-     "row.value == element && row.userDefault == userDefault && key.isEquivalent(*known) &&",
-     "row.value == element && row.userDefault == userDefault && known != nullptr &&"),
+     "row.value == element && key.isEquivalent(*known) &&",
+     "row.value == element && known != nullptr &&"),
     # An index class that leads to an array of the same type
     # (tools/gen_associative_recursive_key_matrix.py).
     ("front: the index class of an associative array is registered after the search for its type",
@@ -4597,7 +4599,7 @@ MUTANTS = [
      "    // is also bit signed [7:0].\n"
      "    for (const auto& [id, known] : associativeKeys_) {\n"
      "        const auto& row = design_.typeEntry(id);\n"
-     "        if (row.value == element && row.userDefault == userDefault && key.isEquivalent(*known) &&\n"
+     "        if (row.value == element && key.isEquivalent(*known) &&\n"
      "            sir::sameConstant(design_, row.elementDefault, preset))\n"
      "            return sir::assocType(id);\n"
      "    }\n"
@@ -4606,7 +4608,6 @@ MUTANTS = [
      "    row.name = index.toString();\n"
      "    row.value = element;\n"
      "    row.elementDefault = preset;\n"
-     "    row.userDefault = userDefault;\n"
      "    // A class key has one part, the handle, and no pattern layout: its order\n"
      "    // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).\n"
      "    if (!key.isClass()) row.keyLayout = patternLayout(key, sl);\n",
@@ -4617,7 +4618,7 @@ MUTANTS = [
      "    // is also bit signed [7:0].\n"
      "    for (const auto& [id, known] : associativeKeys_) {\n"
      "        const auto& row = design_.typeEntry(id);\n"
-     "        if (row.value == element && row.userDefault == userDefault && key.isEquivalent(*known) &&\n"
+     "        if (row.value == element && key.isEquivalent(*known) &&\n"
      "            sir::sameConstant(design_, row.elementDefault, preset))\n"
      "            return sir::assocType(id);\n"
      "    }\n"
@@ -4626,7 +4627,6 @@ MUTANTS = [
      "    row.name = index.toString();\n"
      "    row.value = element;\n"
      "    row.elementDefault = preset;\n"
-     "    row.userDefault = userDefault;\n"
      "    // A class key has one part, the handle, and no pattern layout: its order\n"
      "    // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).\n"
      "    if (!key.isClass()) row.keyLayout = patternLayout(key, sl);\n"
@@ -4888,6 +4888,35 @@ MUTANTS = [
      "src/sir/pattern.cpp",
      "if (assoc && t.keyLayout.index() >= d.patterns.size())",
      "if (false && t.keyLayout.index() >= d.patterns.size())"),
+    # Defaults of associative arrays (tools/gen_associative_default_matrix.py).
+    ("heap: another array gives its default to the array it is assigned to (7.9.9)",
+     "src/kernel/heap.cpp",
+     "    if (from != nullptr && from->pattern)\n",
+     "    if (from != nullptr)\n"),
+    ("heap: a pattern without a default leaves the old one (7.9.11)",
+     "src/kernel/heap.cpp",
+     "    if (from != nullptr && from->pattern)\n",
+     "    if (from != nullptr && from->pattern && from->fallback.bits != 0)\n"),
+    ("heap: delete() takes the default away (7.9.2)",
+     "src/kernel/heap.cpp",
+     "    if (c == nullptr || c->fallback.bits == 0) {",
+     "    if (c == nullptr || c->fallback.bits != 0 || c->fallback.bits == 0) {"),
+    ("heap: collection frees the default of an array",
+     "src/kernel/heap.cpp",
+     "                if (c->fallback.bits != 0) traceCell(c->fallback, 0);\n",
+     ""),
+    ("vm: a nonblocking assignment gives the source's default to its target",
+     "src/vm/vm.cpp",
+     "heap_.assigned(type, {readSlot(s, elem, 0, 0).a}, {value.a});",
+     "heap_.snapshot({value.a});"),
+    ("vm: a missing key with a default of the array gives a warning",
+     "src/vm/vm.cpp",
+     "else if (!own.value && !desc.userDefault)",
+     "else if (!desc.userDefault)"),
+    ("front: the default of a parameter's associative array is lost",
+     "src/front/lower_container.cpp",
+     "    if (!array.defaultValue.bad())",
+     "    if (false)"),
     # The random state of objects (tools/gen_object_randstate_matrix.py).
     ("vm: set_randstate of an object sets a zero state",
      "src/vm/vm.cpp",

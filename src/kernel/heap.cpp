@@ -388,8 +388,11 @@ ContainerToken Heap::clone(Transaction& tx, HeapTypeId type, ContainerToken sour
             sizeof(Entry<Cell>) + sizeof(CellToken) + l.words.size() * sizeof(W4);
         if (job.count > std::numeric_limits<std::size_t>::max() / bytes) throw std::bad_alloc{};
         ContainerToken made;
-        if (job.count != 0) {
-            Container c{job.type, std::pmr::vector<CellToken>(memory_)};
+        const Container* from = containers_.get(job.source.bits);
+        const CellToken fallback =
+            job.parent.bits != 0 && from != nullptr ? from->fallback : CellToken{};
+        if (job.count != 0 || fallback.bits != 0) {
+            Container c{job.type, std::pmr::vector<CellToken>(memory_), fallback};
             c.cells.reserve(static_cast<std::size_t>(job.count));
             made.bits = containers_.add(std::move(c), tx.containers);
             const Container* src = containers_.get(job.source.bits);
@@ -426,21 +429,50 @@ ContainerToken Heap::clone(Transaction& tx, HeapTypeId type, ContainerToken sour
     }
     return result;
 }
+ContainerToken Heap::placed(Transaction& tx, HeapTypeId type, ContainerToken source,
+                            std::uint64_t count, ContainerToken current) {
+    const ContainerToken made = clone(tx, type, source, count);
+    const Container* from = containers_.get(source.bits);
+    const Container* old = containers_.get(current.bits);
+    CellToken fallback;
+    if (from != nullptr && from->pattern)
+        fallback = from->fallback;
+    else if (old != nullptr)
+        fallback = old->fallback;
+    return withDefault(tx, type, made, fallback, false);
+}
+ContainerToken Heap::withDefault(Transaction& tx, HeapTypeId type, ContainerToken value,
+                                 CellToken fallback, bool pattern) {
+    if (fallback.bits == 0 && !pattern) return value;
+    if (value.bits == 0)
+        value.bits =
+            containers_.add(Container{type, std::pmr::vector<CellToken>(memory_)}, tx.containers);
+    Container& c = *containers_.get(value.bits);
+    c.fallback = fallback;
+    c.pattern = pattern;
+    return value;
+}
 std::pmr::vector<W4> Heap::cloneWords(Transaction& tx, HeapLayoutId layout,
-                                      std::span<const W4> data) {
+                                      std::span<const W4> data, std::span<const W4> current) {
     if (const HeapError e = checkData(layout, data); e != HeapError::None) throw HeapFault{e};
     const auto& ws = layouts_[layout.index()].words;
-    return cloneWordValues(tx, ws, data);
+    return cloneWordValues(tx, ws, data, current);
 }
 std::pmr::vector<W4> Heap::cloneWordValues(Transaction& tx, std::span<const HeapWord> ws,
-                                           std::span<const W4> data) {
+                                           std::span<const W4> data, std::span<const W4> current) {
     std::pmr::vector<W4> out(data.begin(), data.end(), memory_);
+    // The arrays of the place, taken before the first allocation of a cell.
+    std::pmr::vector<W4> places(memory_);
     for (std::size_t i = 0; i < ws.size(); ++i) {
         const HeapWord& w = ws[i];
-        if (w.nested != kNone && out[i].a != 0) {
-            const ContainerToken old{out[i].a};
-            const std::size_t count = containers_.get(old.bits)->cells.size();
-            out[i] = {clone(tx, w.nested, old, count).bits, 0};
+        if (w.nested != kNone) {
+            if (places.empty()) places.assign(current.begin(), current.end());
+            const ContainerToken value{out[i].a};
+            const ContainerToken place{i < places.size() ? places[i].a : 0};
+            if (value.bits == 0 && place.bits == 0) continue;
+            const Container* c = containers_.get(value.bits);
+            out[i] = {placed(tx, w.nested, value, c != nullptr ? c->cells.size() : 0, place).bits,
+                      0};
         } else if (w.object != kNone) {
             // Object-valued leaves copy their handles, preserving aliasing.
         } else if (w.fourState) {
@@ -452,8 +484,9 @@ std::pmr::vector<W4> Heap::cloneWordValues(Transaction& tx, std::span<const Heap
     }
     return out;
 }
-CellToken Heap::cloneCell(Transaction& tx, HeapLayoutId layout, std::span<const W4> data) {
-    auto words = cloneWords(tx, layout, data);
+CellToken Heap::cloneCell(Transaction& tx, HeapLayoutId layout, std::span<const W4> data,
+                          std::span<const W4> current) {
+    auto words = cloneWords(tx, layout, data, current);
     return {cells_.add(Cell{layout, std::move(words)}, tx.cells)};
 }
 HeapResult<ContainerToken> Heap::construct(HeapTypeId type, std::optional<std::int64_t> size,
@@ -491,6 +524,10 @@ HeapResult<ContainerToken> Heap::construct(HeapTypeId type, std::optional<std::i
     return result;
 }
 HeapResult<ContainerToken> Heap::copy(HeapTypeId destination, ContainerToken source) noexcept {
+    return assigned(destination, {}, source);
+}
+HeapResult<ContainerToken> Heap::assigned(HeapTypeId destination, ContainerToken current,
+                                          ContainerToken source) noexcept {
     std::uint64_t count = 0;
     const HeapType* dst = typeOf(destination);
     if (!dst) return {{}, failure(HeapError::InvalidType)};
@@ -500,10 +537,12 @@ HeapResult<ContainerToken> Heap::copy(HeapTypeId destination, ContainerToken sou
             return {{}, failure(HeapError::InvalidHandle)};
         count = src->cells.size();
     }
+    if (current.bits != 0 && !containers_.get(current.bits))
+        return {{}, failure(HeapError::InvalidHandle)};
     bool truncated = false;
     auto out = protectValue<ContainerToken>([&] {
         Transaction tx(*this);
-        const ContainerToken result = clone(tx, destination, source, count);
+        const ContainerToken result = placed(tx, destination, source, count, current);
         truncated = tx.truncated;
         tx.committed = true;
         return result;
@@ -515,7 +554,16 @@ HeapResult<ContainerToken> Heap::snapshot(ContainerToken source) noexcept {
     if (source.bits == 0) return {};
     const Container* c = containers_.get(source.bits);
     if (!c) return {{}, failure(HeapError::InvalidHandle)};
-    return copy(c->type, source);
+    return protectValue<ContainerToken>([&] {
+        Transaction tx(*this);
+        const auto type = c->type;
+        const auto fallback = c->fallback;
+        const bool pattern = c->pattern;
+        const auto made = clone(tx, type, source, c->cells.size());
+        const auto result = withDefault(tx, type, made, fallback, pattern);
+        tx.committed = true;
+        return result;
+    });
 }
 HeapResult<ContainerToken> Heap::fromValues(HeapTypeId type, std::span<const W4> values) noexcept {
     bool truncated = false;
@@ -541,7 +589,7 @@ HeapResult<ContainerToken> Heap::fromValues(HeapTypeId type, std::span<const W4>
             c.cells.reserve(keep);
             result.bits = containers_.add(std::move(c), tx.containers);
             for (std::size_t i = 0; i < keep; ++i) {
-                const CellToken cell = cloneCell(tx, t->element, values.subspan(i * n, n));
+                const CellToken cell = cloneCell(tx, t->element, values.subspan(i * n, n), {});
                 containers_.get(result.bits)->cells.push_back(cell);
             }
         }
@@ -640,7 +688,7 @@ HeapStatus Heap::writeCell(HeapLayoutId layout, CellToken cell, std::span<const 
         const Cell* c = cells_.get(cell.bits);
         if (!c || c->layout != layout) return failure(HeapError::InvalidHandle);
         Transaction tx(*this);
-        auto copied = cloneWords(tx, layout, data);
+        auto copied = cloneWords(tx, layout, data, cells_.get(cell.bits)->words);
         const auto& old = cells_.get(cell.bits)->words;
         different = !std::equal(old.begin(), old.end(), copied.begin(),
                                 [](W4 a, W4 b) { return a.a == b.a && a.b == b.b; });
@@ -744,7 +792,11 @@ HeapStatus Heap::insert(HeapTypeId type, ContainerToken& value, std::optional<st
         } else {
             c->cells.reserve(count + 1);
         }
-        const CellToken added = cloneCell(tx, t.element, data);
+        // A new entry begins as the array's default (7.9.11), whose arrays it keeps.
+        const Cell* fallback = c ? cells_.get(c->fallback.bits) : nullptr;
+        const CellToken added =
+            cloneCell(tx, t.element, data,
+                      fallback ? std::span<const W4>(fallback->words) : std::span<const W4>());
         auto& elements = containers_.get(destination.bits)->cells;
         elements.insert(elements.begin() + static_cast<std::ptrdiff_t>(at), added);
         const bool truncated = t.maxElements != 0 && elements.size() > t.maxElements;
@@ -781,7 +833,8 @@ HeapStatus Heap::pop(HeapTypeId type, ContainerToken& value, bool front,
         }
         const CellToken old = front ? c->cells.front() : c->cells.back();
         Transaction tx(*this);
-        const auto copied = cloneWords(tx, t.element, cells_.get(old.bits)->words);
+        const auto& words = cells_.get(old.bits)->words;
+        const auto copied = cloneWords(tx, t.element, words, words);
         auto& elements = containers_.get(value.bits)->cells;
         if (front)
             elements.erase(elements.begin());
@@ -812,8 +865,38 @@ HeapStatus Heap::clear(HeapTypeId type, ContainerToken& value) noexcept {
     if (collecting_) return failure(HeapError::InvalidType);
     if (const HeapError e = check(type, value); e != HeapError::None) return failure(e);
     changed_ = changed_ || value.bits != 0;
-    value = {};
-    return {};
+    const Container* c = containers_.get(value.bits);
+    if (c == nullptr || c->fallback.bits == 0) {
+        value = {};
+        return {};
+    }
+    return protect([&] {
+        Transaction tx(*this);
+        value = withDefault(tx, type, {}, c->fallback, false);
+        tx.committed = true;
+        return HeapStatus{};
+    });
+}
+HeapStatus Heap::setDefault(HeapTypeId type, ContainerToken& value,
+                            std::span<const W4> element) noexcept {
+    if (collecting_) return failure(HeapError::InvalidType);
+    if (const HeapError e = check(type, value); e != HeapError::None) return failure(e);
+    return protect([&] {
+        Transaction tx(*this);
+        CellToken fallback;
+        if (!element.empty()) fallback = cloneCell(tx, types_[type.index()].element, element, {});
+        value = withDefault(tx, type, value, fallback, true);
+        tx.committed = true;
+        return HeapStatus{HeapError::None, tx.warning()};
+    });
+}
+HeapResult<bool> Heap::missing(HeapTypeId type, ContainerToken value,
+                               std::span<W4> out) const noexcept {
+    if (const HeapError e = check(type, value); e != HeapError::None) return {{}, failure(e)};
+    const Container* c = containers_.get(value.bits);
+    const Cell* own = c != nullptr ? cells_.get(c->fallback.bits) : nullptr;
+    if (own == nullptr) return {false, readCell(types_[type.index()].element, {}, out)};
+    return {true, readCell(own->layout, c->fallback, out)};
 }
 HeapResult<bool> Heap::reaches(std::span<const HeapRoot> roots, HeapRoot target) const noexcept {
     return protectValue<bool>([&] {
@@ -836,6 +919,7 @@ HeapResult<bool> Heap::reaches(std::span<const HeapRoot> roots, HeapRoot target)
                 if (root == target) return true;
                 for (const auto childCell : c->cells)
                     work.push_back(HeapRoot::cell(childCell));
+                work.push_back(HeapRoot::cell(c->fallback));
             } else if (root.kind == HeapRoot::Kind::Object) {
                 if (checkObject({root.bits, root.owner}) != ObjectError::None)
                     throw HeapFault{HeapError::InvalidHandle};
@@ -948,6 +1032,7 @@ HeapStatus Heap::collect(std::span<const HeapRoot> roots, HeapStringRoots string
                 ++live;
                 for (const CellToken cell : c->cells)
                     traceCell(cell, 0);
+                if (c->fallback.bits != 0) traceCell(c->fallback, 0);
             } else if (root.kind == HeapRoot::Kind::Cell) {
                 const Cell* c = cells_.get(root.bits);
                 if (!c) return failure(HeapError::InvalidHandle);

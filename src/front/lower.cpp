@@ -3961,7 +3961,6 @@ void Lowerer::checkStaticInitOrder() {
 
 void Lowerer::lowerStaticInit(const ast::VariableSymbol& v, sir::SlotId slot,
                               slang::SourceLocation sl, bool membersOnly) {
-    if (structContainer(v.getType()) && associativeDefault(v)) return;
     ensureStaticInit(v, sl);
     Body saved = std::move(b_);
     b_ = std::move(staticBody_[instance_]);

@@ -267,7 +267,7 @@ std::uint64_t Heap::makeObject(Transaction& tx, ObjectClassId type, ObjectToken 
             data.resize(words(layout));
             defaults(layout, data);
         }
-        const auto cell = cloneCell(tx, layout, data);
+        const auto cell = cloneCell(tx, layout, data, data);
         cells_.get(cell.bits)->objectOwner = made;
         objects_.get(made)->fields.push_back(cell);
     }
@@ -561,7 +561,7 @@ ObjectError Heap::writeObject(ObjectRef ref, std::span<const W4> input,
         Transaction tx(*this);
         auto normalized = cloneWordValues(
             tx, std::span(layouts_[descriptor.layout.index()].words).subspan(ref.first, ref.count),
-            input);
+            input, std::span<const W4>(old).subspan(ref.first, ref.count));
         // Reacquire after nested allocations into the cell pool.
         auto& target = cells_.get(cell.bits)->words;
         const bool different =

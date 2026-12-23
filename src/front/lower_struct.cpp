@@ -136,20 +136,6 @@ std::vector<std::int64_t> Lowerer::fixedIndices(const Storage& s, slang::SourceL
     return s.constIdx;
 }
 
-// The declaration gives every member container its own part of the
-// missing-key value. Only a constant default with no entries can be lowered
-// entirely into the descriptor, without a run-time initializer (7.8.6).
-const ast::Expression* Lowerer::associativeDefault(const ast::ValueSymbol& v) {
-    if (v.kind != ast::SymbolKind::Variable || !v.getType().isAssociativeArray()) return nullptr;
-    const auto* init = v.getInitializer();
-    if (init == nullptr) return nullptr;
-    const auto* pattern = init->as_if<ast::StructuredAssignmentPatternExpression>();
-    if (!pattern || !pattern->indexSetters.empty() || !pattern->typeSetters.empty() ||
-        !pattern->memberSetters.empty())
-        return nullptr;
-    return pattern->defaultSetter;
-}
-
 // An outer array or structure still expects one type per storage leaf.
 // A container of records needs one column per record leaf (SIR_SPEC 4.2).
 // Diagnose that boundary before typeOf can lose the enclosing declaration.
@@ -182,20 +168,11 @@ std::vector<sir::Type> Lowerer::structContainerTypes(const ast::ValueSymbol& v,
                                                      std::vector<Leaf>& leaves,
                                                      slang::SourceLocation sl) {
     std::vector<ContainerLevel> levels;
-    const auto* record = structContainer(v.getType(), &levels);
-    std::optional<slang::ConstantValue> preset;
-    if (const auto* expr = associativeDefault(v)) {
-        if (levels.size() == 1 && expr->type->isEquivalent(*record))
-            preset = constantValue(*expr, &v);
-        if (!preset)
-            unsupported(expr->sourceRange.start(),
-                        "a default other than a constant associative record");
-    }
-    structLeaves(*record, "", leaves, {}, preset.has_value(), preset ? &*preset : nullptr);
+    structLeaves(*structContainer(v.getType(), &levels), "", leaves);
     std::vector<sir::Type> types;
     types.reserve(leaves.size());
     for (auto& leaf : leaves) {
-        types.push_back(wrapLevels(levels, leaf, sl, preset.has_value()));
+        types.push_back(wrapLevels(levels, leaf, sl));
         leaf.value = nullptr;
     }
     return types;

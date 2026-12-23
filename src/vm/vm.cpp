@@ -3272,6 +3272,21 @@ private:
                       l.domain == kernel::Domain::Four);
     }
 
+    // The array that an NBA stores in an element of a slot: made when the
+    // statement runs, with the default for missing keys that the element
+    // holds then (SIR_SPEC.md 4.3).
+    bool nbaArray(Frame& f, const sir::Instr& in, sir::SlotId s, std::uint32_t elem, W4& value) {
+        if (!prepareHeap(f, in)) return false;
+        const auto type = heapPlan().containers()[d_.slot(s).type.detail.index()];
+        const auto made = heap_.assigned(type, {readSlot(s, elem, 0, 0).a}, {value.a});
+        if (!heapStatus(f, in, made.status)) return false;
+        value = {made.value.bits, 0};
+        return true;
+    }
+    // Whether the front's snapshot is not yet the array to store: only an
+    // associative array has a default of its own.
+    bool keepsDefault(sir::SlotId s) const { return d_.slot(s).type.kind == sir::TypeKind::Assoc; }
+
     void nbaSlotWide(const Frame& f, sir::SlotId s, std::uint32_t elem, std::uint32_t lsb,
                      std::uint32_t width, const W4* v, std::uint64_t delay = 0) {
         const kernel::SlotLayout& l = store_.layout(kernelSlot(s));
@@ -3539,15 +3554,10 @@ private:
         bool valid = true;
         const auto add = [&](sir::SlotId slot, std::uint32_t element, std::uint32_t lsb,
                              std::uint32_t width, sir::Type type, std::vector<W4> data) {
-            if (sir::isContainer(type)) {
-                // Assignment conversion and ownership use the existing typed heap copy.
-                const auto copy = heap_.copy(
-                    heapPlan().containers()[d_.slot(slot).type.detail.index()], {data[0].a});
-                if (!heapStatus(origin, in, copy.status)) {
-                    valid = false;
-                    return;
-                }
-                data[0] = {copy.value.bits, 0};
+            // Assignment conversion and ownership use the existing typed heap copy.
+            if (sir::isContainer(type) && !nbaArray(origin, in, slot, element, data[0])) {
+                valid = false;
+                return;
             }
             const auto& target = store_.layout(kernelSlot(slot));
             const auto bits = width == 0 ? target.width : width;
@@ -5595,19 +5605,17 @@ private:
     }
 
     // The element that heap type `type` gives where it has none: the initial words of its
-    // layout after the `keyWords` words of an associative key, which hold the row's element
-    // default or else its type's (SIR_SPEC.md 4.3; Heap::readCell of no cell). Two-state
-    // under --state=2, as fillDefault gives it.
+    // layout, which hold the row's element default or else its type's (SIR_SPEC.md 4.3;
+    // Heap::readCell of no cell). Two-state under --state=2, as fillDefault gives it.
     bool elementDefault(Frame& f, const sir::Instr& in, kernel::HeapTypeId type,
-                        std::size_t keyWords, std::span<W4> out) {
+                        std::span<W4> out) {
         const auto described = heap_.describeType(type);
         if (!heapStatus(f, in, described.status)) return false;
         const auto layout = described.value.element;
         std::vector<W4> cell(heap_.words(layout));
         if (!heapStatus(f, in, heap_.readCell(layout, kernel::CellToken{}, cell))) return false;
-        if (keyWords > cell.size() || out.size() > cell.size() - keyWords)
-            return heapStatus(f, in, {kernel::HeapError::InvalidType});
-        std::copy_n(cell.begin() + static_cast<std::ptrdiff_t>(keyWords), out.size(), out.begin());
+        if (out.size() > cell.size()) return heapStatus(f, in, {kernel::HeapError::InvalidType});
+        std::copy_n(cell.begin(), out.size(), out.begin());
         if (options_.approximateTwoState)
             for (auto& word : out)
                 word = kernel::to2(word);
@@ -5645,14 +5653,19 @@ private:
         if (!heapStatus(f, in, result.status)) return false;
         const auto pos = result.value;
         if (!pos.valid || (!write && !pos.found)) {
+            const auto own = heap_.missing(ht, handle, cell);  // 7.8.6, 7.9.11
+            if (!heapStatus(f, in, own.status)) return false;
             if (!pos.valid)
                 warnHeapOnce(in, "associative array index contains X or Z");
-            else if (!desc.userDefault)
+            else if (!own.value && !desc.userDefault)
                 warnHeapOnce(in, "read of a nonexistent associative array entry");
-            if (!write)
-                return elementDefault(f, in, ht, keyWords,
-                                      {&temp(in.result), chunksOf(in.type)});  // 7.8.6
-            return true;
+            if (write) return true;
+            const std::span<W4> out{&temp(in.result), chunksOf(in.type)};
+            std::copy_n(cell.data() + keyWords, out.size(), out.begin());
+            if (options_.approximateTwoState && !own.value)
+                for (auto& word : out)
+                    word = kernel::to2(word);
+            return objectWords(f, in, in.type, out, false);
         }
         if (!write) {
             std::copy_n(cell.data() + keyWords, chunksOf(in.type), &temp(in.result));
@@ -5763,8 +5776,8 @@ private:
             return true;
         }
         if (!pos.found) {
-            // The element's default after the key (7.8.7).
-            if (!heapStatus(f, in, heap_.readCell(layout, kernel::CellToken{}, cell))) return false;
+            // The array's default or the element's after the key (7.8.7, 7.9.11).
+            if (!heapStatus(f, in, heap_.missing(ht, handle, cell).status)) return false;
             std::ranges::copy(key, cell.begin());
             std::size_t offset = 0;
             for (const auto part : desc.keyParts) {
@@ -5880,13 +5893,33 @@ private:
                 // A pop through a missing parent gives the receiver's element default
                 // (7.4.5, 7.10.2).
                 if (in.result != sir::kNone)
-                    return elementDefault(f, in, t.value, 0, {&temp(in.result), chunksOf(in.type)});
+                    return elementDefault(f, in, t.value, {&temp(in.result), chunksOf(in.type)});
                 return true;  // Invalid element writes leave storage unchanged.
             }
             if (in.op == Op::ContainerAssign) {
-                const auto result = heap_.copy(t.value, token(2));
+                const auto result = heap_.assigned(t.value, current, token(2));
                 if (!heapStatus(f, in, result.status)) return false;
                 return storeReceiver(f, in, ref, result.value);
+            }
+            if (in.op == Op::AssocDefault) {
+                const auto& row = d_.typeEntry(ops[0].asType());
+                std::size_t keyWords = 0;
+                for (const auto part : row.keyParts)
+                    keyWords += chunksOf(part);
+                std::vector<W4> cell;
+                if (ops.size() == 3) {
+                    // A whole cell, whose key is not used.
+                    cell.resize(heap_.words(desc.value.element));
+                    if (keyWords + chunksOf(row.value) != cell.size())
+                        return heapStatus(f, in, {kernel::HeapError::InvalidType});
+                    if (!heapStatus(f, in, heap_.missing(t.value, {}, cell).status)) return false;
+                    readOperand(ops[2], cell.data() + keyWords, chunksOf(row.value));
+                    if (!objectWords(f, in, row.value,
+                                     {cell.data() + keyWords, chunksOf(row.value)}, true))
+                        return false;
+                }
+                return heapStatus(f, in, heap_.setDefault(t.value, current, cell)) &&
+                       storeReceiver(f, in, ref, current);
             }
             HeapStatus status;
             if (in.op == Op::ContainerClear)
@@ -8735,7 +8768,7 @@ private:
                 if (!heapStatus(f, in, now.status)) return Exit::Error;
                 // New elements take the row's element default (SIR_SPEC.md 4.3).
                 std::vector<W4> fill(chunksOf(elementType(field)));
-                if (!elementDefault(f, in, t, 0, fill)) return Exit::Error;
+                if (!elementDefault(f, in, t, fill)) return Exit::Error;
                 for (std::uint64_t k = now.value; k < n; ++k)
                     if (!heapStatus(f, in, heap_.push(t, token, false, fill))) return Exit::Error;
                 for (std::uint64_t k = n; k < now.value; ++k)
@@ -10366,14 +10399,9 @@ private:
             designError(origin, in, "delayed NBA reference target differs from its value type");
             return false;
         }
-        if (sir::isContainer(type) && !prepareHeap(origin, in)) return false;
         auto data = chunks(ops[valueAt]);
-        if (sir::isContainer(type)) {
-            const auto ownedValue =
-                heap_.copy(heapPlan().containers()[target.type.detail.index()], {data[0].a});
-            if (!heapStatus(origin, in, ownedValue.status)) return false;
-            data[0] = {ownedValue.value.bits, 0};
-        }
+        if (sir::isContainer(type) && !nbaArray(origin, in, slot, refElem(reference), data[0]))
+            return false;
         nbaSlotWide(origin, slot, refElem(reference), 0, 0, data.data(), *delay);
         return !sched_.ending();
     } catch (const std::bad_alloc&) {
@@ -10460,12 +10488,8 @@ private:
         }
         if (property)
             return issuePropertyNba(origin, in, reference, formal.target, lsb, width, data, *delay);
-        if (sir::isContainer(type)) {
-            const auto owned =
-                heap_.copy(heapPlan().containers()[d_.slot(slot).type.detail.index()], {data[0].a});
-            if (!heapStatus(origin, in, owned.status)) return false;
-            data[0] = {owned.value.bits, 0};
-        }
+        if (sir::isContainer(type) && !nbaArray(origin, in, slot, base + *selected, data[0]))
+            return false;
         nbaSlotWide(origin, slot, base + *selected, lsb, width, data.data(), *delay);
         return !sched_.ending();
     } catch (const std::bad_alloc&) {
@@ -10829,10 +10853,13 @@ private:
             case Op::Store:
             case Op::Nba: {
                 const Operand& o = ops[0];
+                W4 x = v(1);
                 if (in.op == Op::Store)
-                    writeSlot(o.asSlot(), o.firstElem, o.lsb, o.width, v(1));
+                    writeSlot(o.asSlot(), o.firstElem, o.lsb, o.width, x);
+                else if (keepsDefault(o.asSlot()) && !nbaArray(f, in, o.asSlot(), o.firstElem, x))
+                    return false;
                 else
-                    nbaSlot(f, o.asSlot(), o.firstElem, o.lsb, o.width, v(1));
+                    nbaSlot(f, o.asSlot(), o.firstElem, o.lsb, o.width, x);
                 return true;
             }
             case Op::NbaDelay: {
@@ -10844,7 +10871,10 @@ private:
                     designError(f, in, "the delay takes the time past the largest time");
                     return false;
                 }
-                nbaSlot(f, o.asSlot(), o.firstElem, o.lsb, o.width, v(1), *d);
+                W4 x = v(1);
+                if (keepsDefault(o.asSlot()) && !nbaArray(f, in, o.asSlot(), o.firstElem, x))
+                    return false;
+                nbaSlot(f, o.asSlot(), o.firstElem, o.lsb, o.width, x, *d);
                 return true;
             }
             case Op::LoadElem: {
@@ -10873,13 +10903,15 @@ private:
                                     : d_.slot(ops[0].asSlot()).dims,
                               ops, 1);
                 if (!e) return true;  // an invalid index writes nothing
-                const std::size_t valueAt = ops.size() - (delayedTarget ? 2 : 1);
+                W4 x = v(ops.size() - (delayedTarget ? 2 : 1));
                 if (frame)
-                    writeFrame(ops[0].asFrame(), v(valueAt), *e);
+                    writeFrame(ops[0].asFrame(), x, *e);
                 else if (in.op == Op::StoreElem)
-                    writeSlot(ops[0].asSlot(), *e, 0, 0, v(valueAt));
+                    writeSlot(ops[0].asSlot(), *e, 0, 0, x);
+                else if (keepsDefault(ops[0].asSlot()) && !nbaArray(f, in, ops[0].asSlot(), *e, x))
+                    return false;
                 else
-                    nbaSlot(f, ops[0].asSlot(), *e, 0, 0, v(valueAt), *delay);
+                    nbaSlot(f, ops[0].asSlot(), *e, 0, 0, x, *delay);
                 return true;
             }
             case Op::StoreBits:
@@ -11083,7 +11115,7 @@ private:
                                        refElem(r), 0, 0));
                     return true;
                 }
-                const W4 x = v(ops.size() - 1);
+                W4 x = v(ops.size() - 1);
                 if (isFrameRef(r)) {
                     if (in.op == Op::NbaRef) {
                         fail(p, "nonblocking assignment to an automatic variable through a ref");
@@ -11094,8 +11126,9 @@ private:
                     writeSlot(leafSlot(refSlot(r), static_cast<std::uint32_t>(k)), refElem(r), 0, 0,
                               x);
                 } else {
-                    nbaSlot(f, leafSlot(refSlot(r), static_cast<std::uint32_t>(k)), refElem(r), 0,
-                            0, x);
+                    const auto slot = leafSlot(refSlot(r), static_cast<std::uint32_t>(k));
+                    if (keepsDefault(slot) && !nbaArray(f, in, slot, refElem(r), x)) return false;
+                    nbaSlot(f, slot, refElem(r), 0, 0, x);
                 }
                 return true;
             }

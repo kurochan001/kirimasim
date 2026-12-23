@@ -236,7 +236,15 @@ public:
     HeapResult<ContainerToken> construct(HeapTypeId type, std::optional<std::int64_t> size,
                                          ContainerToken initializer = {},
                                          HeapFreshInit fresh = {}) noexcept;
+    /// A copy for a new variable: assigned() with no array there yet.
     HeapResult<ContainerToken> copy(HeapTypeId destination, ContainerToken source) noexcept;
+    /// A copy for a variable that holds `current`. The default for missing keys
+    /// of an associative array comes along when `source` is the value of an
+    /// assignment pattern (IEEE 7.9.11); any other array gives its entries only
+    /// (7.9.9), and the variable keeps the default it has. Elements and fields
+    /// that are such arrays follow the same rule when they are written.
+    HeapResult<ContainerToken> assigned(HeapTypeId destination, ContainerToken current,
+                                        ContainerToken source) noexcept;
     /// Capture the actual source type and bounds, without a destination-type
     /// conversion. Used before later expression side effects can replace it.
     HeapResult<ContainerToken> snapshot(ContainerToken source) noexcept;
@@ -297,7 +305,17 @@ public:
     HeapStatus pop(HeapTypeId type, ContainerToken& value, bool front, std::span<W4> out) noexcept;
     HeapStatus erase(HeapTypeId type, ContainerToken& value,
                      std::optional<std::int64_t> index) noexcept;
+    /// Removes the elements; the default for missing keys stays (7.9.2).
     HeapStatus clear(HeapTypeId type, ContainerToken& value) noexcept;
+    /// Makes `value` the value of an assignment pattern. A missing key gives
+    /// `element`, a whole cell whose key words are ignored, or, when it is
+    /// empty, the default of the type (7.9.11).
+    HeapStatus setDefault(HeapTypeId type, ContainerToken& value,
+                          std::span<const W4> element) noexcept;
+    /// The cell that a missing key gives; true when the array has a default of
+    /// its own, false when it is the one of the type.
+    HeapResult<bool> missing(HeapTypeId type, ContainerToken value,
+                             std::span<W4> out) const noexcept;
 
     /// Exchange values without changing element-cell identities or size.
     /// Nested owned values move intact. Invalid/equal indices do nothing.
@@ -352,6 +370,8 @@ private:
     struct Container {
         HeapTypeId type;
         std::pmr::vector<CellToken> cells;
+        CellToken fallback{};  ///< What a missing key gives; never changed in place, so shared.
+        bool pattern = false;  ///< The value of an assignment pattern, not yet in a variable.
     };
     struct Class {
         explicit Class(std::pmr::memory_resource* memory)
@@ -451,12 +471,22 @@ private:
     HeapError checkData(HeapLayoutId layout, std::span<const W4> data) const noexcept;
     HeapStatus readCellWords(HeapLayoutId layout, CellToken cell, std::size_t first,
                              std::span<W4> out) const noexcept;
-    CellToken cloneCell(Transaction& tx, HeapLayoutId layout, std::span<const W4> data);
+    /// `current` in these: the words of the place that the copy goes to, whose
+    /// arrays keep their defaults; none for a new place.
+    CellToken cloneCell(Transaction& tx, HeapLayoutId layout, std::span<const W4> data,
+                        std::span<const W4> current);
+    std::pmr::vector<W4> cloneWords(Transaction& tx, HeapLayoutId layout, std::span<const W4> data,
+                                    std::span<const W4> current);
+    std::pmr::vector<W4> cloneWordValues(Transaction& tx, std::span<const HeapWord> words,
+                                         std::span<const W4> data, std::span<const W4> current);
+    /// The elements; the default of the outermost array is the caller's.
     ContainerToken clone(Transaction& tx, HeapTypeId type, ContainerToken source,
                          std::uint64_t count);
-    std::pmr::vector<W4> cloneWords(Transaction& tx, HeapLayoutId layout, std::span<const W4> data);
-    std::pmr::vector<W4> cloneWordValues(Transaction& tx, std::span<const HeapWord> words,
-                                         std::span<const W4> data);
+    /// The one place of the rule of assigned().
+    ContainerToken placed(Transaction& tx, HeapTypeId type, ContainerToken source,
+                          std::uint64_t count, ContainerToken current);
+    ContainerToken withDefault(Transaction& tx, HeapTypeId type, ContainerToken value,
+                               CellToken fallback, bool pattern);
     void defaults(HeapLayoutId layout, std::span<W4> out) const noexcept;
     ObjectError checkObject(ObjectToken value) const noexcept;
     ObjectResult<std::size_t> objectField(ObjectToken value, ObjectFieldId field) const noexcept;

@@ -3226,6 +3226,7 @@ private:
             case Op::QueuePopFront:
             case Op::QueuePopBack:
             case Op::QueueErase:
+            case Op::AssocDefault:
             case Op::AssocCell: {
                 const bool indexed = in.op == Op::ContainerCell || in.op == Op::ContainerWrite ||
                                      in.op == Op::QueueInsert || in.op == Op::QueueErase;
@@ -3251,6 +3252,12 @@ private:
                             bad("incompatible associative source");
                     } else if (in.op == Op::ContainerClear) {
                         if (!nOps(2)) break;
+                    } else if (in.op == Op::AssocDefault) {
+                        // The element that a missing key gives, or none for the type's default.
+                        if (ops.size() != 2 && !nOps(3)) break;
+                        if (ops.size() == 3 &&
+                            (!isValue(2) || !equivalentValueTypes(d_, ty(2), assoc.value)))
+                            bad("invalid associative element");
                     } else if (in.op == Op::AssocCell) {
                         // The element of an entry, created when missing (SIR_SPEC.md 5.8).
                         if (!nOps(2 + assoc.keyParts.size())) break;

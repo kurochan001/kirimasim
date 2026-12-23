@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `-G<name>=<value>` overrides a parameter of the top modules from the command line, for a simulation, `parse`, `inspect`, `lib-create` and `--dump-sir`. A name that no top module has is an error.
 - A class can call `pre_randomize` or `post_randomize` also when no class of its chain defines it, as in `super.pre_randomize()` (18.6.2). The call runs the nearest definition, or nothing.
 - `%p` and `%0p` print associative arrays with integral, string and structure keys as `'{key:value, ...}` in the order of the keys (21.2.1.6), in `$display`, `$sformatf`, `$monitor` and the other tasks.
+- Assignment patterns for associative arrays, such as `'{"a":1, default:7}`, run wherever an array value can stand (7.9.11). An array holds the default itself, so assignments change it, and `ref` arguments and class properties see it. Assigning another array copies the entries only: the target keeps its own default (7.9.9).
 
 ### Fixed
 

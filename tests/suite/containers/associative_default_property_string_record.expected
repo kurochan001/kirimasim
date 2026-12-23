@@ -1,0 +1,9 @@
+default 0 0 5/r5 5/r5
+entries 2 0 2/r2 1/r1 6/r6
+array 1 0 3/r3 6/r6 6/r6
+delete_key 0 0 6/r6 6/r6
+delete 0 0 6/r6 6/r6
+part 1 70/r6
+no_default 2 0 8/r8 7/r7
+self 1 0 8/r8 7/r7
+foreach 1

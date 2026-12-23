@@ -800,6 +800,29 @@ std::vector<Type> Lowerer::containerRows(const ast::Type& t, slang::SourceLocati
     return rows;
 }
 
+// One element of a container of structures, taken apart into the elements of
+// the member containers `rows`.
+std::vector<Val> Lowerer::elementMembers(const ast::Expression& item, const ast::Type& element,
+                                         const ast::UnpackedStructType& record,
+                                         const std::vector<Type>& rows, slang::SourceLocation sl) {
+    std::vector<Type> inner;
+    inner.reserve(rows.size());
+    for (const auto& row : rows)
+        inner.push_back(design_.typeEntry(row.detail).value);
+    std::vector<Val> members;
+    if (structContainer(element) != nullptr) {
+        members = memberContainers(item, record, inner, sl);
+    } else {
+        aggregateValues(item, element, members, sl);
+        packMemberRows(record, members, sl);
+    }
+    if (members.size() != rows.size())
+        unsupported(sl, "container of unpacked structures used as a whole here");
+    for (std::size_t k = 0; k < rows.size(); ++k)
+        members[k] = snapshotValue(coerce(members[k], inner[k], sl), sl);
+    return members;
+}
+
 std::vector<Val> Lowerer::memberContainers(const ast::Expression& e,
                                            const ast::UnpackedStructType& record,
                                            const std::vector<Type>& rows,
@@ -843,30 +866,16 @@ std::vector<Val> Lowerer::memberContainers(const ast::Expression& e,
         values = joinedElements(*r, *e.type->getArrayElementType(), leaves, sl);
         for (std::size_t k = 0; k < rows.size(); ++k)
             values[k] = coerce(values[k], rows[k], sl);
+    } else if (isPattern(*r) && r->type->isAssociativeArray()) {
+        values = associativePattern(*r, &record, rows);
     } else if (isPattern(*r) && isDynamicContainer(*r->type)) {
         // Each element of the pattern taken apart into its members.
         const auto& element = *r->type->getArrayElementType();
         std::vector<std::vector<Operand>> leaves(rows.size());
-        const auto elements = patternElements(*r);
-        for (const auto* item : elements) {
-            std::vector<Val> members;
-            if (structContainer(element) != nullptr) {
-                std::vector<Type> inner;
-                inner.reserve(rows.size());
-                for (const auto& row : rows)
-                    inner.push_back(design_.typeEntry(row.detail).value);
-                members = memberContainers(*item, record, inner, sl);
-            } else {
-                aggregateValues(*item, element, members, sl);
-                packMemberRows(record, members, sl);
-            }
-            if (members.size() != rows.size())
-                unsupported(sl, "container of unpacked structures used as a whole here");
+        for (const auto* item : patternElements(*r)) {
+            const auto members = elementMembers(*item, element, record, rows, sl);
             for (std::size_t k = 0; k < rows.size(); ++k)
-                leaves[k].push_back(
-                    snapshotValue(coerce(members[k], design_.typeEntry(rows[k].detail).value, sl),
-                                  sl)
-                        .op);
+                leaves[k].push_back(members[k].op);
         }
         for (std::size_t k = 0; k < rows.size(); ++k)
             values.push_back(emit(Op::ContainerPack, rows[k], std::move(leaves[k]), sl));

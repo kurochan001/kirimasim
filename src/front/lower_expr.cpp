@@ -418,6 +418,7 @@ Val Lowerer::stringConstant(std::string bytes) {
 Val Lowerer::constantFrom(const slang::ConstantValue& cv, Type t, slang::SourceLocation sl) {
     if (sir::isClass(t) && cv.isNullHandle()) return constant(t, 0);
     if (sir::isContainer(t)) {
+        if (cv.isMap()) return associativeConstant(*cv.map(), t, sl);
         const auto element = design_.types[t.detail.index()].value;
         std::vector<Operand> values;
         if (cv.isUnpacked()) {
@@ -956,7 +957,7 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
         if (const auto it = onceIndices_.find(&e); it != onceIndices_.end())
             return emit(Op::Fload, it->second.second, {Operand::frame(it->second.first)}, sl);
     if (e.type->isAssociativeArray() && isPattern(e))
-        unsupported(sl, "associative array assignment pattern or user-defined default");
+        return associativePattern(e, nullptr, {typeOf(*e.type, sl)}).front();
     if (auto property = classPlace(e, sl)) return loadPlace(*property, sl);
     // slang's constant, unless something in the expression is not pure.
     // The walks over the whole expression come last, only for a constant:

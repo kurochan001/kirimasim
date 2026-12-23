@@ -540,6 +540,11 @@ public:
     std::vector<Val> memberContainers(const ast::Expression& e,
                                       const ast::UnpackedStructType& record,
                                       const std::vector<sir::Type>& rows, slang::SourceLocation sl);
+    /// One element of such a container, taken apart into the elements of the
+    /// member containers `rows`.
+    std::vector<Val> elementMembers(const ast::Expression& item, const ast::Type& element,
+                                    const ast::UnpackedStructType& record,
+                                    const std::vector<sir::Type>& rows, slang::SourceLocation sl);
     /// Whether two containers are equal, each given as its value or as its
     /// member containers (VALUE_SEMANTICS.md 3.14).
     Val compareContainerValues(const std::vector<Val>& left, const std::vector<Val>& right,
@@ -563,7 +568,19 @@ public:
                            std::optional<sir::FixedRow> fixed, sir::ConstId preset,
                            slang::SourceLocation sl);
     sir::Type associativeRow(const ast::Type& index, sir::Type element, slang::SourceLocation sl,
-                             sir::ConstId preset = sir::kNone, bool userDefault = false);
+                             sir::ConstId preset = sir::kNone);
+    /// The arrays, one for each of `rows`, that an assignment pattern for an
+    /// associative array gives (7.9.11); `record` for one of structures.
+    std::vector<Val> associativePattern(const ast::Expression& e,
+                                        const ast::UnpackedStructType* record,
+                                        const std::vector<sir::Type>& rows);
+    Val associativeConstant(const slang::AssociativeArray& array, sir::Type t,
+                            slang::SourceLocation sl);
+    /// The parts of a key, and the element for each row.
+    using AssociativeEntry = std::pair<std::vector<sir::Operand>, std::vector<Val>>;
+    std::vector<Val> associativeArrays(const std::vector<sir::Type>& rows,
+                                       const std::vector<AssociativeEntry>& entries,
+                                       const std::vector<Val>& fallback, slang::SourceLocation sl);
     /// The associative rows made so far, each with its key type.
     std::vector<std::pair<sir::TypeId, const ast::Type*>> associativeKeys_;
     /// The type of a member container of a container of structures: the
@@ -571,7 +588,7 @@ public:
     /// row holds the leaf's default (SIR_SPEC.md 4.2, 4.3). Every place that
     /// makes a member container's type comes here.
     sir::Type wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& leaf,
-                         slang::SourceLocation sl, bool userDefault = false);
+                         slang::SourceLocation sl);
     /// The element default of a member container of type `member` that holds
     /// `leaf`, or none: the leaf's default (7.2.2), held only where it changes
     /// what an element holds (SIR_SPEC.md 4.3).
@@ -1693,7 +1710,6 @@ public:
     /// 1", and slang keeps it there (23.2.2.1, 23.2.2.2); an input port's
     /// is its default value, not an initial value (23.2.2.4).
     static const ast::Expression* declaredInitializer(const ast::ValueSymbol& v);
-    static const ast::Expression* associativeDefault(const ast::ValueSymbol& v);
     std::vector<sir::Type> structContainerTypes(const ast::ValueSymbol& v,
                                                 std::vector<Leaf>& leaves,
                                                 slang::SourceLocation sl);

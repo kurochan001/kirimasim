@@ -1,0 +1,9 @@
+default 0 0 5 5
+entries 2 0 2 1 6
+array 1 0 3 6 6
+delete_key 0 0 6 6
+delete 0 0 6 6
+increment 2 0 7 16 6
+no_default 2 0 8 7
+self 1 0 8 7
+foreach 1
