@@ -114,7 +114,7 @@ TEST(ConstraintProblem, CircularOrderingConsumesNeitherRandomBitsNorCycleHistory
         b.variable(width);
         b.p.orders = {{0, 1}, {1, 0}};
         CycleHistory history;
-        history.used[0] = 1;
+        history.used = {1, 0, 0, 0};
         history.constraints = "previous";
         b.p.variables[0].cycle = &history;
         Rng rng{781};
@@ -122,7 +122,7 @@ TEST(ConstraintProblem, CircularOrderingConsumesNeitherRandomBitsNorCycleHistory
         EXPECT_EQ(result.status, Choice::Status::CircularOrder);
         EXPECT_TRUE(result.values.empty());
         EXPECT_EQ(rng.state, 781U);
-        EXPECT_EQ(history.used[0], 1U);
+        EXPECT_EQ(history.used, (CycleMask{1, 0, 0, 0}));
         EXPECT_EQ(history.constraints, "previous");
     }
 }

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `inspect --format=json` gives the file, line and column of every port and of every instance below a top.
+- `randc` properties can have up to 16 bits instead of 8 (18.4.2). The history of a wider one is made at its first draw.
 - `obj.randomize(a, b)` randomizes only the properties it names, also those that are not `rand` or whose `rand_mode` is 0, and `obj.randomize(null)` checks the constraints without changing anything (18.11).
 - `-G<name>=<value>` overrides a parameter of the top modules from the command line, for a simulation, `parse`, `inspect`, `lib-create` and `--dump-sir`. A name that no top module has is an error.
 - A class can call `pre_randomize` or `post_randomize` also when no class of its chain defines it, as in `super.pre_randomize()` (18.6.2). The call runs the nearest definition, or nothing.

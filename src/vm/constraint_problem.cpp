@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <limits>
 #include <map>
@@ -415,27 +416,86 @@ void includeValue(CycleMask& mask, std::uint64_t value) {
     mask[value / 64] |= std::uint64_t{1} << (value % 64);
 }
 
+CycleMask allValues(std::uint32_t width) {
+    CycleMask all(cycleWords(width), 0);
+    const auto count = std::uint64_t{1} << width;
+    if (count < 64)
+        all[0] = (std::uint64_t{1} << count) - 1;
+    else
+        std::fill_n(all.begin(), count / 64, ~std::uint64_t{0});
+    return all;
+}
+
+/// One of the values in `from` and not in `without`, each alike, or none.
+std::optional<std::uint64_t> drawValue(const CycleMask& from, const CycleMask& without,
+                                       kernel::Rng& rng) {
+    std::uint64_t count = 0;
+    for (std::size_t i = 0; i < from.size(); ++i)
+        count += static_cast<std::uint64_t>(std::popcount(from[i] & ~without[i]));
+    if (count == 0) return std::nullopt;
+    auto left = uniformIndex(rng, count);
+    for (std::size_t i = 0;; ++i) {
+        auto word = from[i] & ~without[i];
+        const auto here = static_cast<std::uint64_t>(std::popcount(word));
+        if (left >= here) {
+            left -= here;
+            continue;
+        }
+        for (; left != 0; --left)
+            word &= word - 1;
+        return i * 64 + static_cast<std::uint64_t>(std::countr_zero(word));
+    }
+}
+
 std::uint64_t chooseCyclic(CycleHistory& history, const CycleMask& domain,
                            const CycleMask& possible, kernel::Rng& rng) {
     if (history.domain != domain) {
         history.domain = domain;
-        history.used = {};
+        history.used.assign(domain.size(), 0);
     }
-    CycleMask candidates{};
-    for (std::size_t i = 0; i < candidates.size(); ++i)
-        candidates[i] = possible[i] & ~history.used[i];
-    if (candidates == CycleMask{}) {
-        history.used = {};
-        candidates = possible;
-    }
-    std::array<std::uint8_t, 256> values{};
-    std::size_t count = 0;
-    for (std::size_t i = 0; i < 256; ++i)
-        if (((candidates[i / 64] >> (i % 64)) & 1U) != 0)
-            values[count++] = static_cast<std::uint8_t>(i);
-    const auto value = values[uniformIndex(rng, count)];
+    // When every possible value is used, a new permutation begins.
+    if (std::ranges::equal(possible, history.used,
+                           [](auto from, auto used) { return (from & ~used) == 0; }))
+        history.used.assign(domain.size(), 0);
+    const auto value = drawValue(possible, history.used, rng).value_or(0);
     includeValue(history.used, value);
     return value;
+}
+
+/// The same choice for a variable of more than eight bits whose values only
+/// the solver can judge: one value of the permutation at a time, drawn alike
+/// from those not yet refused, so the first that can be completed is uniform
+/// among those that can. The domain keeps the values not refused by the
+/// constraints alone, so that a permutation asks for each value once.
+/// `alone`: no variable has its value yet. None when nothing can be completed;
+/// an error of the solver ends the search through `ask`.
+template <class Ask>
+std::optional<std::uint64_t> searchCyclic(CycleHistory& history, std::uint32_t width, bool alone,
+                                          kernel::Rng& rng, const Ask& ask) {
+    if (history.domain.empty()) {
+        history.domain = allValues(width);
+        history.used.assign(history.domain.size(), 0);
+    }
+    auto without = history.used;
+    for (bool renewed = false;;) {
+        const auto value = drawValue(history.domain, without, rng);
+        if (!value) {
+            if (renewed) return std::nullopt;
+            renewed = true;  // A new permutation; the refused values stay out.
+            for (std::size_t i = 0; i < without.size(); ++i)
+                without[i] &= ~history.used[i];
+            history.used.assign(history.used.size(), 0);
+            continue;
+        }
+        const auto allowed = ask(*value);
+        if (!allowed) return std::nullopt;
+        if (*allowed) {
+            includeValue(history.used, *value);
+            return value;
+        }
+        includeValue(without, *value);
+        if (alone) history.domain[*value / 64] &= ~(std::uint64_t{1} << (*value % 64));
+    }
 }
 
 /// The sets of variables chosen in turn before the rest (18.5.9): each
@@ -600,7 +660,7 @@ std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p
     for (const auto& set : *sets) {
         const auto v = set.front();
         if (auto* cycle = set.size() == 1 ? p.variables[v].cycle : nullptr) {
-            CycleMask domain{}, possible{};
+            CycleMask domain(cycleWords(p.variables[v].width), 0), possible = domain;
             for (const auto i : original)
                 includeValue(domain, decode(legal[i])[v]);
             for (const auto i : alive)
@@ -864,7 +924,16 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
         const std::uint64_t top = mask(width);
         std::uint64_t lo = 0, hi = p.variables[v].limit != 0 ? p.variables[v].limit - 1 : top;
         if (auto* cycle = p.variables[v].cycle) {
-            CycleMask domain{}, possible{};
+            if (width > 8) {
+                const auto x = searchCyclic(*cycle, width, chosen.empty(), rng, [&](auto value) {
+                    return can(std::array{terms.between(v, value, value)});
+                });
+                if (!x) return result;
+                result.values[v] = *x;
+                chosen.push_back({terms.variable(v), *x});
+                continue;
+            }
+            CycleMask domain(cycleWords(width), 0), possible = domain;
             for (std::uint64_t x = 0; x <= hi; ++x) {
                 const std::array test{terms.between(v, x, x)};
                 const auto legal = answer(s.check({}, test));
@@ -875,7 +944,7 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
                 if (!allowed) return result;
                 if (*allowed) includeValue(possible, x);
             }
-            if (possible == CycleMask{}) return result;
+            if (possible == CycleMask(possible.size(), 0)) return result;
             const auto x = chooseCyclic(*cycle, domain, possible, rng);
             result.values[v] = x;
             chosen.push_back({terms.variable(v), x});
@@ -1093,7 +1162,8 @@ std::string cycleConstraints(const ConstraintProblem& p) {
 
 void bindCycle(CycleHistory& cycle, std::string_view description) {
     if (cycle.constraints == description) return;
-    cycle.used = {};
+    cycle.used.clear();
+    cycle.domain.clear();
     cycle.constraints = description;
 }
 
@@ -1297,9 +1367,7 @@ Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solv
         const auto& var = p.variables[v];
         if (var.cycle) {
             bindCycle(*var.cycle, {});
-            CycleMask all{};
-            for (std::uint64_t x = 0; x < (std::uint64_t{1} << var.width); ++x)
-                includeValue(all, x);
+            const auto all = allValues(var.width);
             result.values[v] = chooseCyclic(*var.cycle, all, all, rng);
             continue;
         }

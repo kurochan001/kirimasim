@@ -68,8 +68,9 @@ void Lowerer::constraintUnsupported(slang::SourceLocation sl, std::string_view w
 
 std::string_view Lowerer::randomLimit(const ast::ClassPropertySymbol& property) {
     const auto& type = property.getType().getCanonicalType();
-    if (property.randMode == ast::RandMode::RandC && (!type.isIntegral() || type.getBitWidth() > 8))
-        return "randc variable outside the scalar eight-bit limit";
+    if (property.randMode == ast::RandMode::RandC &&
+        (!type.isIntegral() || type.getBitWidth() > 16))
+        return "randc variable outside the scalar sixteen-bit limit";
     const bool array = sequenceArray(type);
     const auto& value = array ? type.getArrayElementType()->getCanonicalType() : type;
     if ((!value.isIntegral() && !value.isClass()) || (array && value.isEnum()))
@@ -235,7 +236,11 @@ void Lowerer::declareRandomization(const ast::ClassType& type, sir::ClassId id) 
         set.cycleStorage[static_cast<std::size_t>(found - variables.begin())] =
             static_cast<std::uint32_t>(cls.fields.size());
         const auto suffix = std::to_string(field->second.index);
-        cls.fields.push_back({"$randc." + suffix, sir::u2(512), {}, sir::kNone});
+        // The history of more than eight bits is made at the first draw.
+        const auto width = cls.fields[field->second.index].type.width;
+        const auto history =
+            width <= 8 ? sir::u2(512) : queueOf(sir::u2(2U << width), property.location);
+        cls.fields.push_back({"$randc." + suffix, history, {}, sir::kNone});
         cls.fields.push_back(
             {"$randc.constraints." + suffix, sir::Type{sir::TypeKind::String, 0}, {}, sir::kNone});
     }

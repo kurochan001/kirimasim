@@ -409,15 +409,26 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                 const auto storage = s.cycleStorage[k];
                 if (storage == kNone) continue;
                 const auto variable = s.variables[k];
-                if (variable >= cls.fields.size() || !mode(storage, 512) ||
+                const auto width =
+                    variable < cls.fields.size() ? cls.fields[variable].type.width : 0;
+                // Two sets of its values: in the field up to eight bits, else
+                // in the one element of a queue.
+                const auto history = [&] {
+                    if (width <= 8) return mode(storage, 512);
+                    if (width > 16 || storage >= cls.fields.size()) return false;
+                    const auto& f = cls.fields[storage];
+                    return f.dims.empty() && !f.random && f.type.kind == TypeKind::Queue &&
+                           f.type.detail.index() < d.types.size() &&
+                           d.types[f.type.detail.index()].value == u2(2U << width);
+                };
+                if (variable >= cls.fields.size() || !history() ||
                     storage + 1U >= cls.fields.size() ||
                     cls.fields[storage + 1].type != Type{TypeKind::String, 0} ||
                     !cls.fields[storage + 1].dims.empty() || cls.fields[storage + 1].random ||
                     cls.fields[storage + 1].name !=
                         "$randc.constraints." + std::to_string(variable) ||
                     !cls.fields[variable].dims.empty() ||
-                    !randomFieldType(cls.fields[variable].type) ||
-                    cls.fields[variable].type.width > 8 || storage == s.randModeField ||
+                    !randomFieldType(cls.fields[variable].type) || storage == s.randModeField ||
                     storage == s.constraintModeField ||
                     cls.fields[storage].name != "$randc." + std::to_string(variable))
                     bad(where, "invalid cyclic variable or history field");

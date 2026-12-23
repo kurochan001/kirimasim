@@ -8739,12 +8739,21 @@ private:
                 if (var.cycleField == sir::kNone) continue;
                 if (cycles.empty()) cycles.resize(variables.size());
                 std::vector<W4> stored;
-                if (!words(var.object, {var.field.declaring, var.cycleField}, stored))
-                    return Exit::Error;
-                for (std::size_t i = 0; i < 4; ++i) {
-                    cycles[v].used[i] = stored[i].a;
-                    cycles[v].domain[i] = stored[4 + i].a;
+                const sir::ClassFieldId storage{var.field.declaring, var.cycleField};
+                if (!words(var.object, storage, stored)) return Exit::Error;
+                if (isContainer(fieldOf(storage).type)) {
+                    // More than eight bits: one element, made at the first draw.
+                    const kernel::ContainerToken token{stored[0].a};
+                    const auto t = heapType(fieldOf(storage));
+                    const auto made = heap_.size(t, token);
+                    if (!heapStatus(f, in, made.status)) return Exit::Error;
+                    stored.assign(made.value * chunksOf(elementType(fieldOf(storage))), {});
+                    if (made.value != 0 && !heapStatus(f, in, heap_.read(t, token, 0, stored)))
+                        return Exit::Error;
                 }
+                for (std::size_t i = 0; i < stored.size(); ++i)
+                    (i < stored.size() / 2 ? cycles[v].used : cycles[v].domain)
+                        .push_back(stored[i].a);
                 if (!words(var.object, {var.field.declaring, var.cycleField + 1}, stored))
                     return Exit::Error;
                 cycles[v].constraints = strings_.get(stored[0].a);
@@ -8845,15 +8854,27 @@ private:
         for (std::size_t v = 0; v < cycles.size(); ++v) {
             const auto& var = variables[v];
             if (var.cycleField == sir::kNone) continue;
-            std::array<W4, 8> stored{};
-            for (std::size_t i = 0; i < 4; ++i) {
-                stored[i].a = cycles[v].used[i];
-                stored[4 + i].a = cycles[v].domain[i];
+            std::vector<W4> stored;
+            for (const auto* set : {&cycles[v].used, &cycles[v].domain})
+                for (const auto word : *set)
+                    stored.push_back({word, 0});
+            const sir::ClassFieldId storage{var.field.declaring, var.cycleField};
+            auto property = heapPlan().property(var.object, storage);
+            if (!objectStatus(f, in, property.error)) return Exit::Error;
+            if (isContainer(fieldOf(storage).type)) {
+                std::vector<W4> held;
+                if (!words(var.object, storage, held)) return Exit::Error;
+                kernel::ContainerToken token{held[0].a};
+                const auto t = heapType(fieldOf(storage));
+                const auto made = heap_.size(t, token);
+                if (!heapStatus(f, in, made.status) ||
+                    !heapStatus(f, in,
+                                made.value != 0 ? heap_.write(t, token, 0, stored)
+                                                : heap_.push(t, token, false, stored)))
+                    return Exit::Error;
+                stored.assign(1, {token.bits, 0});
             }
-            auto property = heapPlan().property(var.object, {var.field.declaring, var.cycleField});
-            if (!objectStatus(f, in, property.error) ||
-                !objectStatus(f, in, property.value.write(stored)))
-                return Exit::Error;
+            if (!objectStatus(f, in, property.value.write(stored))) return Exit::Error;
             auto signature =
                 heapPlan().property(var.object, {var.field.declaring, var.cycleField + 1});
             const W4 text{strings_.intern(cycles[v].constraints), 0};

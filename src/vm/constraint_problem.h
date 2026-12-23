@@ -40,10 +40,19 @@ struct ConstraintNode {
     std::uint64_t element = UINT64_MAX;
 };
 
-using CycleMask = std::array<std::uint64_t, 4>;
+/// A set of the values of a randc variable, one bit for each.
+using CycleMask = std::vector<std::uint64_t>;
+
+/// The words of such a set: four for up to eight bits (SIR_SPEC.md 5.11).
+constexpr std::size_t cycleWords(std::uint32_t width) {
+    return width <= 8 ? 4 : std::size_t{1} << (width - 6);
+}
+
+/// The permutation of a randc variable; both sets are empty before its first
+/// draw under these constraints.
 struct CycleHistory {
-    CycleMask used{};
-    CycleMask domain{};
+    CycleMask used;
+    CycleMask domain;  ///< The values that the constraints allow, or can allow.
     std::string constraints;
 };
 

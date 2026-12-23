@@ -1251,6 +1251,36 @@ TEST(ClassSir, ConstraintTablesRejectMalformedRows) {
     }
 }
 
+// The history of a randc variable (18.4.2): in the hidden field up to eight
+// bits, and else in the one element of a queue.
+TEST(ClassSir, CyclicHistoriesHaveTheSizeOfTheirVariable) {
+    const auto cyclic = [](std::uint32_t width, std::uint32_t element) {
+        RandomFixture f;
+        auto& cls = f.d.classes[4];
+        cls.fields[0].type = u2(width);
+        f.d.constraintSets[0].blocks.clear();
+        f.d.constraintExprs.clear();
+        auto history = u2(512);
+        if (element != 0) {
+            TypeEntry row;
+            row.kind = TypeEntryKind::Queue;
+            row.value = u2(element);
+            history = queueType(TypeId{static_cast<std::uint32_t>(f.d.types.size())});
+            f.d.types.push_back(row);
+        }
+        cls.fields.push_back({"$randc.0", history});
+        cls.fields.push_back({"$randc.constraints.0", Type{TypeKind::String, 0}});
+        f.d.constraintSets[0].cycleStorage = {3};
+        return errors(f.d);
+    };
+    EXPECT_EQ(cyclic(8, 0), "");
+    EXPECT_EQ(cyclic(9, 1024), "");
+    EXPECT_EQ(cyclic(16, 131072), "");
+    for (const auto& [width, element] : {std::pair{9U, 0U}, {8U, 512U}, {9U, 512U}, {17U, 262144U}})
+        EXPECT_NE(cyclic(width, element).find("history field"), std::string::npos)
+            << width << ' ' << element << ": " << cyclic(width, element);
+}
+
 // The inline set of a call that names its variables (18.11).
 TEST(ClassSir, NamedVariablesVerifyAndRoundTrip) {
     // Field 0 is not rand; the class's block and the domain read it.
