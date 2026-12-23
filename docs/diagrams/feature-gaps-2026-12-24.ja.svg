@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 670" role="img" aria-labelledby="title description" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">ほかのシミュレータが通し、kirimasim が通せないテスト</title>
+  <desc id="description">機能ごとの棒グラフ。並行アサーション 114 / 144; tagged union とパターン 97 / 98; 信号をまとめたポート 74 / 76; checker 72 / 104; 制約付きランダム化 69 / 73; 連想配列 58 / 59; VPI のオブジェクトと定数 51 / 407; mailbox、弱参照、union 47 / 55; covergroup 31 / 36; nettype、interconnect 27 / 45; $coverage_… の関数 18 / 28; $dumpports 17 / 24; DPI-C の型 17 / 18; with 付きの streaming 7 / 78.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #162f42; }
+    .title { font-size: 25px; font-weight: 700; }
+    .sub { font-size: 16px; fill: #3c5365; }
+    .label { font-size: 17px; font-weight: 500; text-anchor: end; }
+    .num { font-size: 16px; font-weight: 650; }
+    .tick { font-size: 14px; fill: #40596b; text-anchor: middle; }
+    .note { font-size: 14px; fill: #3c5365; }
+    .grid { stroke: #d7e2e8; stroke-width: 1; }
+  </style>
+  <rect x="1" y="1" width="998" height="668" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <text class="title" x="30" y="42">ほかのシミュレータが通し、kirimasim が通せないテスト</text>
+  <text class="sub" x="970" y="40" text-anchor="end">2026-12-24</text>
+  <text class="sub" x="30" y="69">kirimasim 0.7.2 が通せないテスト（最初に不足した機能で分類）</text>
+  <rect x="30" y="84" width="16" height="16" rx="3" fill="#285fb5"/><text class="sub" x="54" y="98">4 つのうち 1 つ以上が合格</text>
+  <rect x="330" y="84" width="16" height="16" rx="3" fill="#c3d3e6"/><text class="sub" x="354" y="98">4 つとも合格しない</text>
+  <text class="tick" x="318" y="123">0</text>
+  <path class="grid" d="M318 129 V598"/>
+  <text class="tick" x="454" y="123">100</text>
+  <path class="grid" d="M454 129 V598"/>
+  <text class="tick" x="590" y="123">200</text>
+  <path class="grid" d="M590 129 V598"/>
+  <text class="tick" x="726" y="123">300</text>
+  <path class="grid" d="M726 129 V598"/>
+  <text class="tick" x="862" y="123">400</text>
+  <path class="grid" d="M862 129 V598"/>
+  <text class="label" x="306" y="157">並行アサーション</text>
+  <rect x="318" y="142" width="155.0" height="20" fill="#285fb5"/>
+  <rect x="475.0" y="142" width="38.8" height="20" rx="3" fill="#c3d3e6"/>
+  <text class="num" x="523" y="158">114 / 144</text>
+  <text class="label" x="306" y="190">tagged union とパターン</text>
+  <rect x="318" y="175" width="131.9" height="20" fill="#285fb5"/>
+  <text class="num" x="460" y="191">97 / 98</text>
+  <text class="label" x="306" y="223">信号をまとめたポート</text>
+  <rect x="318" y="208" width="100.6" height="20" fill="#285fb5"/>
+  <rect x="420.6" y="208" width="0.7" height="20" rx="3" fill="#c3d3e6"/>
+  <text class="num" x="430" y="224">74 / 76</text>
+  <text class="label" x="306" y="256">checker</text>
+  <rect x="318" y="241" width="97.9" height="20" fill="#285fb5"/>
+  <rect x="417.9" y="241" width="41.5" height="20" rx="3" fill="#c3d3e6"/>
+  <text class="num" x="468" y="257">72 / 104</text>
+  <text class="label" x="306" y="289">制約付きランダム化</text>
+  <rect x="318" y="274" width="93.8" height="20" fill="#285fb5"/>
+  <rect x="413.8" y="274" width="3.4" height="20" rx="3" fill="#c3d3e6"/>
+  <text class="num" x="426" y="290">69 / 73</text>
+  <text class="label" x="306" y="322">連想配列</text>
+  <rect x="318" y="307" width="78.9" height="20" fill="#285fb5"/>
+  <text class="num" x="407" y="323">58 / 59</text>
+  <text class="label" x="306" y="355">VPI のオブジェクトと定数</text>
+  <rect x="318" y="340" width="69.4" height="20" fill="#285fb5"/>
+  <rect x="389.4" y="340" width="482.2" height="20" rx="3" fill="#c3d3e6"/>
+  <text class="num" x="881" y="356">51 / 407</text>
+  <text class="label" x="306" y="388">mailbox、弱参照、union</text>
+  <rect x="318" y="373" width="63.9" height="20" fill="#285fb5"/>
+  <rect x="383.9" y="373" width="8.9" height="20" rx="3" fill="#c3d3e6"/>
+  <text class="num" x="402" y="389">47 / 55</text>
+  <text class="label" x="306" y="421">covergroup</text>
+  <rect x="318" y="406" width="42.2" height="20" fill="#285fb5"/>
+  <rect x="362.2" y="406" width="4.8" height="20" rx="3" fill="#c3d3e6"/>
+  <text class="num" x="376" y="422">31 / 36</text>
+  <text class="label" x="306" y="454">nettype、interconnect</text>
+  <rect x="318" y="439" width="36.7" height="20" fill="#285fb5"/>
+  <rect x="356.7" y="439" width="22.5" height="20" rx="3" fill="#c3d3e6"/>
+  <text class="num" x="388" y="455">27 / 45</text>
+  <text class="label" x="306" y="487">$coverage_… の関数</text>
+  <rect x="318" y="472" width="24.5" height="20" fill="#285fb5"/>
+  <rect x="344.5" y="472" width="11.6" height="20" rx="3" fill="#c3d3e6"/>
+  <text class="num" x="365" y="488">18 / 28</text>
+  <text class="label" x="306" y="520">$dumpports</text>
+  <rect x="318" y="505" width="23.1" height="20" fill="#285fb5"/>
+  <rect x="343.1" y="505" width="7.5" height="20" rx="3" fill="#c3d3e6"/>
+  <text class="num" x="360" y="521">17 / 24</text>
+  <text class="label" x="306" y="553">DPI-C の型</text>
+  <rect x="318" y="538" width="23.1" height="20" fill="#285fb5"/>
+  <text class="num" x="351" y="554">17 / 18</text>
+  <text class="label" x="306" y="586">with 付きの streaming</text>
+  <rect x="318" y="571" width="9.5" height="20" fill="#285fb5"/>
+  <rect x="329.5" y="571" width="94.6" height="20" rx="3" fill="#c3d3e6"/>
+  <text class="num" x="433" y="587">7 / 78</text>
+  <text class="note" x="30" y="626">対象は Icarus Verilog、Verilator、Lyra、Xezim。数字は「1 つ以上が合格した本数 / kirimasim が通せない本数」です。</text>
+  <text class="note" x="30" y="648">残りの 8 分類は省きました。合計 146 本で、うち 87 本はほかのシミュレータが合格しています。</text>
+</svg>

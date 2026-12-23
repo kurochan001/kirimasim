@@ -22,6 +22,7 @@ renderer, external fonts or scripts.
 - [Execution tiers and the shared kernel](execution-tiers.svg) shows the source and saved-SIR entry points, the cache and VM fallback.
 - [Timing VM and native runs](native-cache-runs.svg) shows how to include the first build when comparing one run or a series of runs in the [User Manual](../USER_MANUAL.md#native-workflow).
 - [Levels of a static island](static-island-levels.svg) compares the ordinary path with level functions in [Architecture](../ARCHITECTURE.md#static-islands).
+- [Tests that another simulator passes and kirimasim does not](feature-gaps-2026-12-24.svg) counts them by feature in the [comparison of features](../notes/feature-gaps.md).
 - [The order of a VPI array read](vpi-array-order.svg) numbers the elements that the example plugin in the [User Manual](../USER_MANUAL.md#read-an-array-from-a-vpi-plugin) reads.
 - [Observing a nonblocking assignment](nba-observation.svg) follows a captured value through Active, NBA and Postponed in the [Reference Manual](../REFERENCE_MANUAL.md#hierarchy-procedures-and-scheduling).
 - [Checking a fused island](fusion-tier-check.svg) follows the generated write trace and the live VM reference in [Architecture](../ARCHITECTURE.md#checking-correctness-and-performance).
