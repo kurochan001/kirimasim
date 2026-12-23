@@ -31,12 +31,12 @@ The first rule was approved on 2026-10-19, the rest on 2026-11-14 ([proposal](..
 ### Candidates and reasons
 
 - Candidates are the processes SIR_SPEC.md 7.1 names: of the kinds `cont`, `comb`, `latch`, `ff` and `ff-plain`, with no delay, no event control other than at the start, and no call with side effects.
-- P15 M1 also permits a top-level `comb-at` with fixed, unguarded slot triggers in an acyclic group. Prove the original wait, disarm, re-arm and notification order before admitting it. Start with chains of blocking assignments with one writer per output and no competing reader of an intermediate. Exclude uncertain aliases, feedback, external synchronous observations, dynamic waits and side effects. On a failed proof retain ordinary dispatch, including the ordinary native entry when available. Use the same membership decision on all tiers. Keep the original full sensitivity and never add a time-zero evaluation.
+- A top-level `comb-at` whose triggers are all fixed slot ranges without a guard or an edge is also a candidate. It arms at step 3 of SCHEDULER_SPEC 6.1 and is evaluated in level order. It is not sensitive while it runs, so its own writes make no edge to itself. Leave it out, with the reason `kind`, when it or a subroutine it calls reads a slot outside its sensitivity that another process writes. Use the same decision on all tiers (approved 2026-12-23, [proposal](../notes/comb-at-islands-proposal.md); it replaces the proof of the notification order of P15 M1).
 - The first version leaves a process out of islands for any of the reasons below, and the analysis table records, for each process, its island or its reason codes. The codes are stable names. Widening the range later removes a reason; narrowing it would change expected values.
 
 | Code | The process is left out because |
 | --- | --- |
-| `kind` | its kind is ineligible or an ordinary `comb-at` lacks the proof above |
+| `kind` | its kind is ineligible, or a `comb-at` does not meet the conditions above |
 | `delay` | it has a delay |
 | `mid-event-control` | it has an event control other than at its start |
 | `side-effect-call` | it calls a subroutine with side effects |

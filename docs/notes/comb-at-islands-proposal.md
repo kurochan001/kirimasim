@@ -2,7 +2,7 @@
 
 [日本語](comb-at-islands-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-23. Base `cc321c7e0`. Status: **proposed, waiting for approval**. It extends M1 of the [P15 plan](p15-fewer-events-plan.md). Clauses are those of IEEE 1800-2023, in our own words.
+Date: 2026-12-23. Base `cc321c7e0`. Status: **approved on 2026-12-23**, with the recommended answer to each question. It extends M1 of the [P15 plan](p15-fewer-events-plan.md). Clauses are those of IEEE 1800-2023, in our own words.
 
 **What ran.** kirimasim at the base, and a prototype of this proposal that is not on `main`, on macOS (arm64). The host was busy, so this note compares host instructions and gives no times. Linux was not run.
 
@@ -69,7 +69,7 @@ Two details follow from the meaning of `always @*`:
 
   The table's entry for `kind` becomes "its kind is ineligible, or a `comb-at` does not meet the conditions above".
 - **SIR_SPEC 7.1**, the sentence on `comb-at` as a candidate: "A top-level `comb-at` may also be a candidate under the conditions of CODEGEN_SPEC. It does not run at time zero, except with `--state=2` (SCHEDULER_SPEC 6.1)."
-- **SCHEDULER_SPEC 6.1, step 7**, added at the end: "With `--state=2`, `always @*` is put in Active here too, to run once, as no change from x can wake it." The row of 6.2 refers to this step.
+- **SCHEDULER_SPEC 6.1, step 7**, added at the end: "With `--state=2`, `always @*` is put in Active here too, to run once, as no change from x can wake it." One with an empty sensitivity still never starts (UNSPECIFIED_BEHAVIOR A3). The row of 6.2 refers to this step.
 - **UNSPECIFIED_BEHAVIOR D6**, a new row: "With `--state=2`, `always @*` also runs once at time 0; written as a difference".
 
 ## Tests

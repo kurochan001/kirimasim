@@ -282,12 +282,12 @@ Approved 2026-10-19 (it replaces the order approved on 2026-10-14). The standard
 4. Continuous assignments, net declaration assignments, the implicit continuous assignments of ports, gates and UDP instances (the process kind `cont` of SIR_SPEC.md 7.1) are put in Active, to be evaluated once (checked: 4.9.1). The solving of every network of step 2 is put in after them, so the procedures of steps 5 to 7 read what these processes drive (added 2026-12-20, approved; #329).
 5. The other `always` procedures (those whose first statement is not an event control) are put in Active.
 6. `initial` procedures are put in Active. An `initial` of a program goes into Reactive from time 0 (checked: 24.3.1; handled in P5).
-7. `always_comb` and `always_latch` are put in Active, to run once (checked: 9.2.2.2, 9.2.2.3). `always @*` does not run at time 0 (6.2).
+7. `always_comb` and `always_latch` are put in Active, to run once (checked: 9.2.2.2, 9.2.2.3). `always @*` does not run at time 0 (6.2). With `--state=2`, `always @*` is put in Active here too, to run once, as no change from x can wake it; it does not wait at step 3, and one with an empty sensitivity still never starts (added 2026-12-23, approved).
 
 - Within each step, processes go in the order of SIR's process numbers (depth-first over the instance tree, and within each instance the order of appearance in the source; SIR_SPEC.md 1). How processes are numbered does not change.
 - Active takes events out in the order they were put in (4.3), so steps 4 to 7 run in that order, with the events they make in between.
 - Race exploration mode (11) perturbs the order of steps 4 to 7.
-- Static islands (P3) do not change these steps: a `cont` member is first evaluated at step 4, and a `comb` or `latch` member at step 7 (approved 2026-11-14; CODEGEN_SPEC.md "Static islands").
+- Static islands (P3) do not change these steps: a `cont` member is first evaluated at step 4, a `comb` or `latch` member at step 7, and a `comb-at` member as an `always @*` outside islands (approved 2026-11-14, `comb-at` 2026-12-23; CODEGEN_SPEC.md "Static islands").
 - Processes of the kinds `override`, `postponed` and `final` (SIR_SPEC.md 7.1) start by their own rules (14, SYSTEM_TASKS.md 4, 6.2).
 - Why this order: an `always` waiting on the falling edge of a reset does not miss it when an `initial` lowers the reset from x to 0 at time 0; an `initial` reads at time 0 the values continuous assignments give; and the result does not depend on the order in which procedures are written. Each is a choice the standard allows (4.7). Since the processes of step 3 wait before anything runs, every change of value at time 0 reaches the edge and event waits, in line with a change from x being an edge in 4 states (VALUE_SEMANTICS.md 4.3).
 
@@ -300,7 +300,7 @@ Approved 2026-10-19 (it replaces the order approved on 2026-10-14). The standard
 | `always_comb` | Starts once at time 0, and afterwards whenever any of its implicit sensitivity changes. Controls that block the block (time waits, event waits, fork-join) cannot be used inside | Checked: 9.2.2.2, 9.2.2.2.2 |
 | `always_latch` | The same starting rule as `always_comb` (the only difference is the warning checks tools do) | Checked: 9.2.2.3 |
 | `always_ff` | Has exactly one event control, and no control that blocks for time | Checked: 9.2.2.4 |
-| `always @*` | Not started at time 0; waits until any of its sensitivity changes | Checked: 9.2.2.2.2 |
+| `always @*` | Not started at time 0; waits until any of its sensitivity changes. With `--state=2` it also runs once at time 0 (step 7 of 6.1) | Checked: 9.2.2.2.2 |
 | `final` | Runs at the end of simulation, with no delays. It runs not as an independent process but as a sequence of function calls from one process. The order of several `final`s is not set by the standard (kirimasim uses the order of appearance in the source). After every `final` has run, remaining events are not run. `final` runs before the PLI callback marking the end of simulation (`cbEndOfSimulation`). `$finish` and `vpi_control(vpiFinish)` inside a `final` end the simulation on the spot. `final` is started only once. The standard does not set the order of `final`s but requires the same order on every run (kirimasim's source order satisfies this) | Checked: 9.2.3 |
 
 ### 6.3 The implicit sensitivity of `always_comb`

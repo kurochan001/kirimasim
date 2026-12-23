@@ -736,7 +736,7 @@ typed instructions of 5.8 rather than embedded heap objects.
 | `cont` | Continuous assignments (including the implicit ones of ports), built-in gates, UDP instances (approved 2026-10-17) | When an operand of the right side changes. Once at time 0 (5, 6.1, 12) |
 | `comb` | `always_comb` | Once at time 0, and on changes of the implicit sensitivity (6.2, 6.3) |
 | `latch` | `always_latch` | The same as `comb`; distinguished as a latch |
-| `comb-at` | `always @*` | Not started at time 0. Sensitivity by the rules of 9.2 |
+| `comb-at` | `always @*` | Not started at time 0, except with `--state=2` (SCHEDULER_SPEC 6.1). Sensitivity by the rules of 9.2 |
 | `ff` | `always_ff` | Waits for an edge. The restrictions of 9.2.2.4 (no other process writes, exactly one event control) apply |
 | `ff-plain` | An ordinary `always` that starts with only an edge wait and has no other wait. Excluded if it calls a task that may wait (then `general`) | Waits for an edge. The restrictions of 9.2.2.4 do not apply (ordinary `always` has none; 9.2.2.1) |
 | `initial`, `final` | `initial`, `final` | 6.2 |
@@ -759,7 +759,7 @@ typed instructions of 5.8 rather than embedded heap objects.
   partial format-0 dump omits it; the future complete format must preserve it.
 - Telling `ff` from `ff-plain` by whether `always_ff` was written is to apply the restrictions of the standard to exactly the right range. Optimization (static islands) may treat `ff-plain` the same as `ff`.
 - Whether a called task's body has a wait is decided when SIR is made, by examining the task's body. Functions contain no waits, so function calls do not affect the kind.
-- Candidates for static islands (among `cont`, `comb`, `latch`, `ff` and `ff-plain`, those with no delays, no event controls in the middle and no calls with side effects) are decided by analysis. A top-level `comb-at` may also be a candidate when CODEGEN_SPEC proves its fixed sensitivity and notification order. It still arms before its first execution and does not run automatically at time zero. SIR does not flag candidates (they are held separately as results of analysis).
+- Candidates for static islands (among `cont`, `comb`, `latch`, `ff` and `ff-plain`, those with no delays, no event controls in the middle and no calls with side effects) are decided by analysis. A top-level `comb-at` may also be a candidate under the conditions of CODEGEN_SPEC. It does not run at time zero, except with `--state=2` (SCHEDULER_SPEC 6.1; amended 2026-12-23, approved). SIR does not flag candidates (they are held separately as results of analysis).
 
 **Typed implicit containers (approved 2026-11-06):** the process table also carries
 `implicitContainers`, each naming one static scalar container slot and its exact
