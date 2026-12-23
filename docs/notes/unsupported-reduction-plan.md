@@ -95,6 +95,7 @@ The last column is arithmetic on first forms: it is what remains if no test stop
 
 - **Step 1:** 1,306 tests less the 55 that still stop. The test suite also changed between the two nightly runs, so 3,678 less 1,251 is not exactly 2,431.
 - **Step 2 changes the order of P16.** Its M2 and M7 no longer wait for P12 M4 and M5. Neither depends on the other milestones of P16, and neither touches the assertion engine. Each still begins with a proposal of its own.
+- **Before step 4 (approved 2026-12-24):** the forms that stop UVM, ports made of several signals, and tagged unions with patterns come first, in the [order](feature-gaps.md#order-of-work) of the comparison with other simulators. VPI follows step 4.
 - **Step 4 counts 131 tests for P16 M1 today.** The [plan of P16](p16-assertions-language-plan.md) has 128, from its survey at `84430350`.
 
 ## The C tests that fail

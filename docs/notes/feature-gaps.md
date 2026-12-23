@@ -2,12 +2,12 @@
 
 [日本語](feature-gaps.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-24. kirimasim 0.7.2 (`67fd1147f`). This is a survey. The [order of work](#proposed-order) at the end is **proposed** and not approved.
+Date: 2026-12-24. kirimasim 0.7.2 (`67fd1147f`). This is a survey. The [order of work](#order-of-work) at the end was **approved on 2026-12-24**.
 
 ## Summary
 
 - **Language and VPI.** kirimasim passes more tests of [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests) than Icarus Verilog, Verilator, Lyra or Xezim. Still, **786 tests pass on at least one of them and not on kirimasim**. Most need assertions, tagged unions, ports made of several signals, checkers or constraints.
-- **UVM.** Lyra (2,359) and Verilator (2,351) pass slightly more tests than kirimasim (2,316). Two missing forms explain 57 of the 58 unsupported tests that Verilator or Xezim passes.
+- **UVM.** Lyra (2,359) and Verilator (2,351) pass slightly more tests than kirimasim (2,316). 57 of the 58 unsupported tests that Verilator or Xezim passes stop first at one of two missing forms.
 - **Tool features.** Others override a top-level parameter from the command line, save and restore a run, stop a run and inspect it, read power intent (UPF), write SAIF, or make a standalone executable. kirimasim does none of these today.
 
 ## Test results
@@ -75,7 +75,7 @@ Verilator or Xezim passes 58 of the 132 tests that kirimasim reports as unsuppor
 
 | Feature | Who has it | kirimasim |
 | --- | --- | --- |
-| Override a top-level parameter from the command line | Icarus Verilog (`-Pt.W=5`), Verilator (`-GW=5`), Xezim (`-gW=5`) | No option and no plan |
+| Override a top-level parameter from the command line | Icarus Verilog (`-Pt.W=5`), Verilator (`-GW=5`), Xezim (`-gW=5`) | No option; [proposed](parameter-override-proposal.md) |
 | Read a file with an older set of keywords, so that `bit` can be a name | Icarus Verilog (`-g2005`), Verilator (`--default-language 1364-2005`), Xezim (`.v` files, `--keywords`) | Only with `` `begin_keywords `` in the source |
 | Save a run and restore it later | Xezim ([checkpoints](https://github.com/aionhw/xezim/blob/7fdc1905d1ade920fa5c52fb148d969f4c395dc8/docs/user-guide.md#checkpoints)), Verilator ([`--savable`](https://verilator.org/guide/latest/simulating.html)) | [P11](p11-checkpoint-triage-plan.md), proposed. `$save` is unsupported |
 | Stop a run and inspect values | Icarus Verilog (a prompt: [`$stop`, `vvp -s`](https://steveicarus.github.io/iverilog/usage/vvp_debug.html)), Xezim (a socket: [`--control`](https://github.com/aionhw/xezim/blob/7fdc1905d1ade920fa5c52fb148d969f4c395dc8/docs/command-line.md)) | [P9](p9-simulation-control-plan.md), proposed: control from Python |
@@ -88,17 +88,17 @@ Verilator or Xezim passes 58 of the 132 tests that kirimasim reports as unsuppor
 
 **Speed** is not a feature, but it matters for the choice. In two-state mode, Verilator runs one CoreMark iteration on Ibex in 0.10 s and kirimasim native in 5.96 s ([results](../BENCHMARKS.md#ibex-2026-12-23)). `--sim-threads` moved almost no work to other threads on [Ibex and CVA6](../measurements/2026-12-23/native-parallel/README.md).
 
-## Proposed order
+## Order of work
 
-1. **The two forms that stop UVM.** The causes are known and small, and 57 UVM tests go on.
+1. **The two forms that stop UVM.** 57 UVM tests go on. Later on 2026-12-24 a closer look showed that `uvm_sequence_library` needs three more forms ([proposal](uvm-library-forms-proposal.md)).
 2. **Ports made of several signals** (67 tests). Icarus Verilog, Lyra and Xezim have them.
 3. **Tagged unions and pattern matching** (98 tests), one mechanism.
 4. **The rest of P16:** assertions and checkers (248 tests). Its plan is approved.
 5. **VPI,** split along #265 to #273.
 
-The option to override a parameter is small and depends on none of these, so it can go in at any time. It needs an amendment of [CLI.md](../spec/CLI.md).
+The option to override a parameter is small and depends on none of these, so it can go in at any time. It needs an amendment of [CLI.md](../spec/CLI.md) ([proposal](parameter-override-proposal.md)).
 
-This order puts 1 to 3 before P16, which the [plan](unsupported-reduction-plan.md#steps) has first. Streaming with a `with` clause and UPF can wait until somebody needs them. Each step begins with a proposal of its own.
+This order puts 1 to 3 before P16, which the [plan](unsupported-reduction-plan.md#steps) had first. Streaming with a `with` clause and UPF can wait until somebody needs them. Each step begins with a proposal of its own.
 
 A test that goes on may stop again at a later form, so these numbers are not a promise that the tests pass.
 

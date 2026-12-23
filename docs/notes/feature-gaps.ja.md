@@ -2,12 +2,12 @@
 
 [English](feature-gaps.md) · 英語版が正本です。日本語版はそれに従い、食い違うときは英語版が優先します。
 
-日付：2026-12-24。対象は kirimasim 0.7.2（`67fd1147f`）。これは調査の記録です。最後の[進める順序](#進める順序の提案)は**提案**で、まだ承認されていません。
+日付：2026-12-24。対象は kirimasim 0.7.2（`67fd1147f`）。これは調査の記録です。最後の[進める順序](#進める順序)は **2026-12-24 に承認**されました。
 
 ## 概要
 
 - **言語機能と VPI：** kirimasim は、[kirimasim-tests](https://github.com/kurochan001/kirimasim-tests) の合格数で Icarus Verilog、Verilator、Lyra、Xezim を上回ります。それでも、**4 つのどれかが合格し、kirimasim が合格しないテストが 786 本**あります。多いのは、アサーション、tagged union、複数の信号をまとめたポート、checker、制約です。
-- **UVM：** 合格数は Lyra（2,359）と Verilator（2,351）が kirimasim（2,316）を少し上回ります。Verilator か Xezim が合格し、kirimasim が未対応で止まるテストは 58 本です。うち 57 本の原因は、足りない書き方 2 つです。
+- **UVM：** 合格数は Lyra（2,359）と Verilator（2,351）が kirimasim（2,316）を少し上回ります。Verilator か Xezim が合格し、kirimasim が未対応で止まるテストは 58 本です。うち 57 本は、足りない 2 つの書き方のどちらかで最初に止まります。
 - **ツールの機能：** ほかのツールには、コマンドラインからのパラメータの上書き、シミュレーションの保存と再開、途中で止めて値を調べる操作、電源設計（UPF）、SAIF の出力、単体で動く実行ファイルの作成があります。今の kirimasim には、どれもありません。
 
 ## テストの結果
@@ -75,7 +75,7 @@ kirimasim が未対応とする 132 本のうち、58 本は Verilator か Xezim
 
 | 機能 | 持っているシミュレータ | kirimasim |
 | --- | --- | --- |
-| コマンドラインから最上位のパラメータを上書き | Icarus Verilog（`-Pt.W=5`）、Verilator（`-GW=5`）、Xezim（`-gW=5`） | オプションも計画もなし |
+| コマンドラインから最上位のパラメータを上書き | Icarus Verilog（`-Pt.W=5`）、Verilator（`-GW=5`）、Xezim（`-gW=5`） | オプションなし。[提案](parameter-override-proposal.ja.md)あり |
 | 古い予約語の範囲でファイルを読む（`bit` を名前に使えるようにする） | Icarus Verilog（`-g2005`）、Verilator（`--default-language 1364-2005`）、Xezim（`.v` ファイル、`--keywords`） | ソースに `` `begin_keywords `` を書いた場合だけ |
 | シミュレーションの保存と再開 | Xezim（[チェックポイント](https://github.com/aionhw/xezim/blob/7fdc1905d1ade920fa5c52fb148d969f4c395dc8/docs/user-guide.md#checkpoints)）、Verilator（[`--savable`](https://verilator.org/guide/latest/simulating.html)） | [P11](p11-checkpoint-triage-plan.ja.md) で提案中。`$save` は未対応 |
 | 途中で止めて値を調べる | Icarus Verilog（対話式：[`$stop`、`vvp -s`](https://steveicarus.github.io/iverilog/usage/vvp_debug.html)）、Xezim（ソケット経由：[`--control`](https://github.com/aionhw/xezim/blob/7fdc1905d1ade920fa5c52fb148d969f4c395dc8/docs/command-line.md)） | [P9](p9-simulation-control-plan.ja.md) で提案中（Python からの制御） |
@@ -88,17 +88,17 @@ kirimasim が未対応とする 132 本のうち、58 本は Verilator か Xezim
 
 **速度**は機能ではありませんが、選ぶときには重要です。Ibex で CoreMark を 1 回実行する時間は、2 値で Verilator が 0.10 秒、kirimasim の native が 5.96 秒です（[結果](../BENCHMARKS.ja.md#ibex-2026-12-23)）。`--sim-threads` を使っても、[Ibex と CVA6](../measurements/2026-12-23/native-parallel/README.ja.md) では、ほかのスレッドに移った処理はほとんどありませんでした。
 
-## 進める順序の提案
+## 進める順序
 
-1. **UVM を止めている 2 つの書き方。** 原因が分かっていて範囲も小さく、UVM のテスト 57 本が先へ進みます。
+1. **UVM を止めている 2 つの書き方。** UVM のテスト 57 本が先へ進みます。同じ日にさらに調べると、`uvm_sequence_library` にはあと 3 つの書き方も必要でした（[提案](uvm-library-forms-proposal.ja.md)）。
 2. **複数の信号をまとめたポート**（67 本）。Icarus Verilog、Lyra、Xezim は対応しています。
 3. **tagged union とパターン照合**（98 本）。1 つの仕組みです。
 4. **P16 の残り：** アサーションと checker（248 本）。計画は承認済みです。
 5. **VPI。** #265〜#273 に分けて進めます。
 
-パラメータを上書きするオプションは小さく、上のどれにも依存しないので、いつでも入れられます。[CLI.ja.md](../spec/CLI.ja.md) の改定が必要です。
+パラメータを上書きするオプションは小さく、上のどれにも依存しないので、いつでも入れられます。[CLI.ja.md](../spec/CLI.ja.md) の改定が必要です（[提案](parameter-override-proposal.ja.md)）。
 
-[計画](unsupported-reduction-plan.ja.md#手順)では P16 が先ですが、この順序では 1〜3 を P16 より先に進めます。`with` 付きの streaming と UPF は、必要とする人が現れるまで待てます。どの段階も、それぞれの提案から始めます。
+[計画](unsupported-reduction-plan.ja.md#手順)では P16 が先でしたが、この順序では 1〜3 を P16 より先に進めます。`with` 付きの streaming と UPF は、必要とする人が現れるまで待てます。どの段階も、それぞれの提案から始めます。
 
 先へ進んだテストが別の書き方で再び止まることもあるので、これらの本数は合格を約束するものではありません。
 

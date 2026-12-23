@@ -2,7 +2,7 @@
 
 [日本語](release-pgo-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-24. Base `866d4aac7`. Status: **proposed**; nothing is implemented. It answers the open question of the [Ibex and Xezim analysis](ibex-xezim-analysis.md) on compiler options.
+Date: 2026-12-24. Base `866d4aac7`. Status: **approved on 2026-12-24**, all four [questions](#questions) as recommended; nothing is implemented yet. It answers the open question of the [Ibex and Xezim analysis](ibex-xezim-analysis.md) on compiler options.
 
 **What ran.** Trial builds with Apple Clang 21 on macOS (arm64). Linux and GCC were not run.
 
