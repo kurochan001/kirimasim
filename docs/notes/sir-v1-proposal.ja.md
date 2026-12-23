@@ -600,7 +600,7 @@ ID/statusの小さなアクセサ6行もその結果です。新しいcompiler�
 続いて、[P5.1 のセマフォとメールボックスの提案](p5-semaphore-mailbox-proposal.ja.md)から、`process.srandom` の後に 8 つの `semaphore.*` と `mailbox.*` の命令を足しました（191 件）。
 続いて、[P5.1 の動的なストリーミングの提案](p5-dynamic-streaming-proposal.ja.md)から `design.error`（192 件）、[P5.3 のランダム化の提案](p5-randomization-proposal.ja.md)から `object.randstate` と `object.randstate.set`（194 件）、[P5.3 の SIR の提案](p5-randomization-sir-proposal.ja.md)から `randomize` と `randomize.vars`（196 件）、RUNTIME_ABI 9.6 により `wait.dpi`（197 件）、[P5.4 のクロッキングブロックの提案](p5-clocking-vif-proposal.ja.md)から `clocking.drive`（198 件）を足しました。
 P12 M1 で、行と分岐を計測する `code.hit` を追加しました（199 件）。
-P12 M4 で式の計測に `code.expr` を追加し、現在は 201 件です。
+P12 M4 で式の計測に `code.expr` を、連想配列の既定値に `assoc.default` を追加し、現在は 202 件です。
 
 result onlyは必要な文字列internや不変値の確保を含み、状態のある操作は個別に記載します。
 待つ条件はこの命令が呼び出し元を止めるかを表します。constructorや非待機呼び出しは、
@@ -654,6 +654,7 @@ SIRの待ち境界にならずに呼び出し先を実行できます。
 | `AssocNext` / `assoc.next` | 連想配列の値, キーの部分... | キーの部分は行のキーの部分と同じ型、結果 s2<64> | いいえ | いいえ | 結果のみ：キーより後の最初の要素の位置、なければ -1 | 5.8（P5.1）; Verifier::checkInstr、[P5.1 連想配列](p5-associative-arrays-proposal.ja.md) |
 | `AssocPrev` / `assoc.prev` | 連想配列の値, キーの部分... | キーの部分は行のキーの部分と同じ型、結果 s2<64> | いいえ | いいえ | 結果のみ：キーより前の最後の要素の位置、なければ -1 | 5.8（P5.1）; Verifier::checkInstr、[P5.1 連想配列](p5-associative-arrays-proposal.ja.md) |
 | `AssocCell` / `assoc.cell` | 連想配列 !T, 受け手の ref, キーの部分... | ref<!T>、キーの部分は行のキーの部分と同じ型、結果は要素についての container.cell と同じ、クラスの要素は不可 | いいえ | いいえ | 存在しないエントリを要素の既定値で作る。結果：その要素への参照 | 5.8（P5.1）; Verifier::checkInstr、[P5.1 エントリへの参照](p5-associative-entry-references-proposal.ja.md) |
+| `AssocDefault` / `assoc.default` | 連想配列 !T, 受け手の ref, 要素またはなし | ref<!T>と、要素の値の型 | いいえ | いいえ | 配列を代入パターンの値とする。未登録のキーはその要素を、なければ行の既定値を読む | 4.3、5.8; Verifier::checkInstr、[ライブラリの書き方](uvm-library-forms-proposal.ja.md) |
 | `AssocErase` / `assoc.erase` | 連想配列 !T, 受け手の ref, 位置 | ref<!T>と整数の位置 | いいえ | いいえ | その位置の要素を消す。ほかの位置では何もしない | 5.8（P5.1）; Verifier::checkInstr、[P5.1 連想配列](p5-associative-arrays-proposal.ja.md) |
 | `Add` / `add` | x, y | operandと結果は同じ整数型または実数型 | いいえ | いいえ | 結果のみ | 5.2; 1450 |
 | `Sub` / `sub` | x, y | operandと結果は同じ整数型または実数型 | いいえ | いいえ | 結果のみ | 5.2; 1451 |

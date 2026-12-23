@@ -763,7 +763,8 @@ from the [P5.1 semaphore and mailbox proposal](p5-semaphore-mailbox-proposal.md)
 `wait.dpi` (197 entries), by RUNTIME_ABI 9.6; and `clocking.drive` (198 entries), from the
 [P5.4 clocking-block proposal](p5-clocking-vif-proposal.md).
 P12 M1 adds `code.hit` for line and branch coverage (199 entries).
-With `code.expr` for P12 M4 expression coverage the table now has 201 entries.
+With `code.expr` for P12 M4 expression coverage and `assoc.default` for the
+defaults of associative arrays the table now has 202 entries.
 
 “result only” allows allocation of kernel-interned strings or immutable values
 where needed; read/create/write effects are listed for stateful instructions.
@@ -818,6 +819,7 @@ separate policy change.
 | `AssocNext` / `assoc.next` | associative value, key parts... | key parts equal the row's key parts; result s2<64> | no | no | result only: the position of the first entry after the key, or -1 | 5.8 (P5.1); Verifier::checkInstr, [P5.1 associative arrays](p5-associative-arrays-proposal.md) |
 | `AssocPrev` / `assoc.prev` | associative value, key parts... | key parts equal the row's key parts; result s2<64> | no | no | result only: the position of the last entry before the key, or -1 | 5.8 (P5.1); Verifier::checkInstr, [P5.1 associative arrays](p5-associative-arrays-proposal.md) |
 | `AssocCell` / `assoc.cell` | associative !T, receiver ref, key parts... | ref<!T>; key parts equal the row's key parts; result as container.cell's for the element; no class element | no | no | creates a missing entry with the element's default; result: the reference to its element | 5.8 (P5.1); Verifier::checkInstr, [P5.1 entry references](p5-associative-entry-references-proposal.md) |
+| `AssocDefault` / `assoc.default` | associative !T, receiver ref, an element or nothing | ref<!T>; the element's value type | no | no | makes the array the value of an assignment pattern: a missing key reads the element, or without it the row's default | 4.3, 5.8; Verifier::checkInstr, [library forms](uvm-library-forms-proposal.md) |
 | `AssocErase` / `assoc.erase` | associative !T, receiver ref, position | ref<!T>; integral position | no | no | removes the entry at the position; another position does nothing | 5.8 (P5.1); Verifier::checkInstr, [P5.1 associative arrays](p5-associative-arrays-proposal.md) |
 | `Add` / `add` | x, y | same integral or real type for operands/result | no | no | result only | 5.2; 1450 |
 | `Sub` / `sub` | x, y | same integral or real type for operands/result | no | no | result only | 5.2; 1451 |
