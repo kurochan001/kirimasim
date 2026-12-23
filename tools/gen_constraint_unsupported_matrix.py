@@ -18,9 +18,10 @@ The axes: the construct (randc, static and non-integral rand variables,
 static blocks, foreach, unique, disable soft, a function call, a select at
 a random position, a power, a variable or an expression wider than 64 bits) x how the randomization reaches it
 (obj.randomize() of its class, of a class derived from it, of a class
-holding it in a rand handle, or never). Two call forms outside the slice,
-randomize() of some variables and randomization through an interface
-class handle, are one design each. The designs and expected.json are in
+holding it in a rand handle, or never). Three call forms
+are one design each: randomize() of some variables, which runs, and
+randomize() of a static property and randomization through an interface
+class handle, which are outside the slice. The designs and expected.json are in
 tests/cli/constraint_unsupported/; run_constraint_unsupported_tests.py
 runs them (unsupported constructs are judged there, not in the suite).
 """
@@ -35,7 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests" / "cli" / "constraint_unsupported"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 5
+VERSION = 6
 
 # The construct: declarations of the class holding it, with @ before the
 # place of the error, and the error's words.
@@ -116,8 +117,13 @@ def files():
             table[name] = {"errors": [], "stdout": ""}
     subset = ["class item;", "  rand bit [3:0] a, b;", "endclass", "module top;",
               "  item o = new;", "  initial void'(@o.randomize(a));", "endmodule"]
-    out["some_variables.sv"], table["some_variables"] = cell(
-        subset, "randomize() of some variables of an object")
+    # It runs since a call can name its variables (18.11).
+    out["some_variables.sv"], _ = cell(subset, "")
+    table["some_variables"] = {"errors": [], "stdout": ""}
+    static = ["class item;", "  static bit [3:0] s;", "endclass", "module top;",
+              "  item o = new;", "  initial void'(o.randomize(@s));", "endmodule"]
+    out["static_variable.sv"], table["static_variable"] = cell(
+        static, "randomize() of a static property")
     through = ["interface class shape;", "endclass", "class item implements shape;",
                "  rand bit [3:0] a;", "endclass", "module top;", "  item o = new;",
                "  shape s = o;", "  initial void'(@s.randomize());", "endmodule"]

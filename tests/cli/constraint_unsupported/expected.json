@@ -229,13 +229,8 @@
    "stdout": "0\n"
   },
   "some_variables": {
-   "errors": [
-    {
-     "column": 17,
-     "line": 9,
-     "message": "unsupported: randomize() of some variables of an object (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "static_block_derived": {
    "errors": [
@@ -298,6 +293,15 @@
   "static_rand_unreached": {
    "errors": [],
    "stdout": "0\n"
+  },
+  "static_variable": {
+   "errors": [
+    {
+     "column": 29,
+     "line": 9,
+     "message": "unsupported: randomize() of a static property (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
   },
   "unique_derived": {
    "errors": [],
@@ -378,5 +382,5 @@
    "stdout": "0\n"
   }
  },
- "generator": "gen_constraint_unsupported_matrix.py@5"
+ "generator": "gen_constraint_unsupported_matrix.py@6"
 }
