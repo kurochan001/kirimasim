@@ -277,6 +277,33 @@ Compare ordered effects and coverage with the VM at the same island
 setting. Require actual fused member evaluations in each eligible
 region and verify the fallback counts for negative controls.
 
+### Level functions in a static island (P15 M1)
+
+When whole-design fusion does not apply, group the qualifying members of
+one island and level, in process order, into generated functions of at
+most 64 members. A qualifying member is an acyclic `cont`, `comb` or
+`comb-at` without a frame, a call, a loop or an array element access,
+whose scalars have at most 64 bits, whose triggers are fixed ranges
+without an edge or a guard, and which writes no range it waits for. Its
+destinations are variables, or nets that verified SIR writes with an
+ordinary store, whole or in a constant part.
+
+Keep the reference order of members, levels and waits. Evaluate members
+outside the functions at their own place. A store in a level function may
+update the slot and mark the woken members itself only while the Active
+queue is empty and every wait on the slot belongs to a level function of
+the same island. Any other changed value goes through the kernel at that
+point. When another observer registers on a slot, use the kernel for that
+slot from then on.
+
+Use the ordinary path at time zero and whenever an observer, a held
+value, race exploration, parallel evaluation, code coverage or a
+wall-clock limit is active. Keep every logical counter. Look at an
+interrupt before each level function; its members are complete when the
+run stops. With `--tier-check`, run the function on a private copy,
+compare each write, value and mark in order with the VM, and publish only
+the VM's effects.
+
 ### First generated caller of an interpreted waiting task (case 1a)
 
 Version 1 of service 22 (RUNTIME_ABI 4.3) covers a verified ordinary
@@ -449,6 +476,8 @@ name, the number of writer processes alone or an unset multi-driver flag.
   resolvers, implicit drivers and dynamic or overlapping destinations must be
   accounted for. Reject multiple drivers even if their bit ranges are disjoint.
   A part-select of a wider net or a dynamic index is ineligible.
+  In a level function a constant part is eligible when verified SIR writes
+  it with an ordinary store and no other process writes the same bits.
 - Require ordinary default drive strength and no strength observation or
   propagation, strength edge, resistive path, charge or separate resolution
   state. The stored value and the outcome of driving Z must equal ordinary

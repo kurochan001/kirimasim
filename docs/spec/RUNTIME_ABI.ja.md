@@ -560,6 +560,51 @@ fatal、文面が同じ明示的・暗黙の error、取り消された遅延ア
 
 版 2 は版 1 の先頭部分の後に `kirima_status (*expr)(kirima_context*, uint32_t expression, const uint64_t* states)` を追加する。`states` は最下位の側から項ごとに 2 ビットずつ詰め、0 は偽、1 は真、2 は不定とする。評価されなかった項の値は無視する。カーネルが分類して飽和加算し、`KIRIMA_DONE` を返す。不正な番号では加算せず `KIRIMA_ERROR` を返す。`code.expr` を生成するモジュールだけが版 2 を要求する。検査用の再実行では隔離した記録にだけ加える。
 
+#### 静的アイランドのレベル関数（P15 M1、サービス 24、版 1）
+
+```c
+#define KIRIMA_SERVICE_LEVEL 24u
+#define KIRIMA_LEVEL_VERSION 1u
+#define KIRIMA_LEVEL_KERNEL 0u
+#define KIRIMA_LEVEL_UNWATCHED UINT32_MAX
+#define KIRIMA_LEVEL_QUEUED (UINT32_MAX - 1u)
+typedef struct kirima_level_api_v1 { uint32_t table_bytes; } kirima_level_api_v1;
+typedef struct kirima_level_batch_v1 {
+    uint64_t *domains[2];
+    const uint64_t *offsets;
+    const uint32_t *direct;
+    uint64_t *ready;
+    uint64_t writes, changes;
+    kirima_context *ctx;
+    const kirima_kernel_api *kernel;
+    uint32_t island;
+} kirima_level_batch_v1;
+typedef struct kirima_level_function_v1 {
+    uint32_t island, level, member_count;
+    const uint32_t *members;
+    uint64_t (*evaluate)(kirima_level_batch_v1 *, uint64_t members);
+} kirima_level_function_v1;
+typedef struct kirima_level_mark_v1 {
+    uint64_t bits, members;
+    uint32_t function;
+} kirima_level_mark_v1;
+typedef struct kirima_level_module_v1 {
+    kirima_clock_module_v2 prefix;
+    kirima_service_requirement service;
+    uint32_t function_count, slot_count;
+    const kirima_level_function_v1 *functions;
+    const uint32_t *first;
+    const kirima_level_mark_v1 *marks;
+} kirima_level_module_v1;
+```
+
+版 2 のクロック記述子の後に置く、省略できる末尾部分とする。使わない前方の項目は 0 とする。必須サービスには載せない。古いモジュール、短い表、対応しない版では通常の入口を使う。
+
+- **関数。** それぞれ、一つの島の同じレベルにある最大 64 メンバーのプロセス行をプロセス順に持つ。一つの島の関数は隣り合わせに置き、レベル順、同じレベルでは先頭のメンバー順に並べる。`evaluate` は、渡されたビットのメンバーを行の順に実行し、完了したメンバーのビットを返す。カーネルを通した書き込みの後で `kernel->ending` が真なら、すぐに戻る。
+- **印。** `first` はカーネルのスロット番号で引く `slot_count` + 1 個の値とする。スロットの印は、`bits` の変化が起こす `function` の `members` を示す。ホストは準備のときに、印を登録済みの待ちと、行をメンバーの島・レベル・順序と比べ、違えばその島では使わない。64 ビットを超えるスロットと要素が複数のスロットは、レベル関数が書かないので印を持たない。
+- **書き込み。** `domains` と `offsets` でスロットの語の位置を求める。`direct` はスロットごとに、`KIRIMA_LEVEL_KERNEL`、待つものがなければ `KIRIMA_LEVEL_UNWATCHED`、一つの島のレベル関数だけが待つならその島の番号に 1 を足した値を持つ。`island` は、Active の待ち行列が空の間は実行中の島の番号に 1 を足した値、それ以外では `KIRIMA_LEVEL_QUEUED` とする。値が変わらない書き込みは `writes` に 1 を足す。変わる値は、`direct` が `KIRIMA_LEVEL_UNWATCHED` か `island` と等しければ直接書き、`writes` と `changes` に 1 を足し、関数ごとに 1 語の `ready` に印を付ける。それ以外の変わる値は `kernel->write` に渡す。その回数はカーネルが数え、`island` が変わることもある。
+- **寿命。** ポインタはすべて呼び出しの間だけ借りる。ホストは渡すビットを呼び出し前に `ready` から消し、呼び出し後にそのメンバーを待ち状態に戻す。
+
 ### 4.3 再開関数とフレーム
 
 ```c

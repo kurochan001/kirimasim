@@ -2,7 +2,7 @@
 
 [日本語](level-functions-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-23. Base `69fdd8643`. Status: **proposed**. It extends M1 of the [P15 plan](p15-fewer-events-plan.md) and follows [`always @*` in static islands](comb-at-islands-proposal.md).
+Date: 2026-12-23. Base `69fdd8643`. Status: **approved on 2026-12-23**, with the recommended answer to each question. It extends M1 of the [P15 plan](p15-fewer-events-plan.md) and follows [`always @*` in static islands](comb-at-islands-proposal.md).
 
 **What ran.** kirimasim at the base, and a prototype that is not on `main`, on macOS (arm64). The host was busy, so this note compares host instructions and gives no times. Linux was not run.
 

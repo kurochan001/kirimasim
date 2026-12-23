@@ -2,7 +2,7 @@
 
 [English](level-functions-proposal.md) · この文書は英語版に従います。違いがあるときは英語版が正です。
 
-日付: 2026-12-23。基点 `69fdd8643`。状態: **提案中**。[P15 の計画](p15-fewer-events-plan.ja.md)の M1 を広げるもので、[静的アイランドの `always @*`](comb-at-islands-proposal.ja.md) の続きです。
+日付: 2026-12-23。基点 `69fdd8643`。状態: **2026-12-23 に承認済み**（どの質問もおすすめどおり）。[P15 の計画](p15-fewer-events-plan.ja.md)の M1 を広げるもので、[静的アイランドの `always @*`](comb-at-islands-proposal.ja.md) の続きです。
 
 **実行したもの**　基点の kirimasim と試作（`main` にはありません）を macOS（arm64）で動かしました。PC の負荷が高かったため、時間は示さず、ホストの命令数で比べます。Linux では動かしていません。
 

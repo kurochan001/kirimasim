@@ -745,6 +745,77 @@ saturation, and returns `KIRIMA_DONE`, or `KIRIMA_ERROR` without a count
 for an invalid index. Require version 2 only in modules emitting
 `code.expr`. A check replay adds only to its isolated record.
 
+#### Level functions of a static island (P15 M1, service 24, version 1)
+
+```c
+#define KIRIMA_SERVICE_LEVEL 24u
+#define KIRIMA_LEVEL_VERSION 1u
+#define KIRIMA_LEVEL_KERNEL 0u
+#define KIRIMA_LEVEL_UNWATCHED UINT32_MAX
+#define KIRIMA_LEVEL_QUEUED (UINT32_MAX - 1u)
+typedef struct kirima_level_api_v1 { uint32_t table_bytes; } kirima_level_api_v1;
+typedef struct kirima_level_batch_v1 {
+    uint64_t *domains[2];
+    const uint64_t *offsets;
+    const uint32_t *direct;
+    uint64_t *ready;
+    uint64_t writes, changes;
+    kirima_context *ctx;
+    const kirima_kernel_api *kernel;
+    uint32_t island;
+} kirima_level_batch_v1;
+typedef struct kirima_level_function_v1 {
+    uint32_t island, level, member_count;
+    const uint32_t *members;
+    uint64_t (*evaluate)(kirima_level_batch_v1 *, uint64_t members);
+} kirima_level_function_v1;
+typedef struct kirima_level_mark_v1 {
+    uint64_t bits, members;
+    uint32_t function;
+} kirima_level_mark_v1;
+typedef struct kirima_level_module_v1 {
+    kirima_clock_module_v2 prefix;
+    kirima_service_requirement service;
+    uint32_t function_count, slot_count;
+    const kirima_level_function_v1 *functions;
+    const uint32_t *first;
+    const kirima_level_mark_v1 *marks;
+} kirima_level_module_v1;
+```
+
+An optional tail after the version 2 clock descriptor, whose fields and
+those before it are zero when unused. Do not list it as a mandatory
+service. An old module, a short table or an unsupported version uses the
+ordinary entries.
+
+- **Functions.** Each lists the process rows of at most 64 members of one
+  island and level, in process order. The functions of an island are
+  adjacent and ordered by level, then by their first member. `evaluate`
+  runs the members named by its bits, in row order, and returns those
+  that completed. It returns at once when `kernel->ending` is true after a
+  write through the kernel.
+- **Marks.** `first` has `slot_count` + 1 entries, indexed by kernel slot.
+  The marks of a slot name, for a change in `bits`, the `members` of a
+  `function` that it wakes. At setup the host compares them with the
+  registered waits, and the rows with the members' islands, levels and
+  order. It declines the island when they differ. A slot wider than 64
+  bits or with several elements has no marks, as no level function
+  writes it.
+- **Stores.** `domains` and `offsets` locate the words of a slot. `direct`
+  holds, by slot, `KIRIMA_LEVEL_KERNEL`, `KIRIMA_LEVEL_UNWATCHED` when
+  nothing waits for the slot, or the number of the only island whose
+  level functions wait for it, plus one. `island` holds the number of the
+  running island plus one while the Active queue is empty, and
+  `KIRIMA_LEVEL_QUEUED` otherwise. A store with an unchanged value adds
+  one to `writes`. A changed value is stored directly when `direct` is
+  `KIRIMA_LEVEL_UNWATCHED` or equals `island`: it adds one to `writes` and
+  `changes` and sets the marks in `ready`, one word per function. Any
+  other changed value is passed to `kernel->write`, which counts it and
+  may change `island`.
+- **Lifetime.** All pointers are borrowed for the call. The host clears
+  the bits it passes from `ready` before the call, and arms the members
+  again after it.
+
 ### 4.3 Resume functions and frames
 
 ```c
