@@ -298,11 +298,13 @@ slot from then on.
 
 Use the ordinary path at time zero and whenever an observer, a held
 value, race exploration, parallel evaluation, code coverage or a
-wall-clock limit is active. Keep every logical counter. Look at an
-interrupt before each level function; its members are complete when the
-run stops. With `--tier-check`, run the function on a private copy,
-compare each write, value and mark in order with the VM, and publish only
-the VM's effects.
+wall-clock limit is active. Do the same for a batch that starts while
+other Active work waits and fewer than four of the island's members are
+awake; this choice changes no value, order or logical counter. Keep
+every logical counter. Look at an interrupt before each level function;
+its members are complete when the run stops. With `--tier-check`, run
+the function on a private copy, compare each write, value and mark in
+order with the VM, and publish only the VM's effects.
 
 ### First generated caller of an interpreted waiting task (case 1a)
 
