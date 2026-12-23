@@ -75,7 +75,7 @@ Verilator or Xezim passes 58 of the 132 tests that kirimasim reports as unsuppor
 
 | Feature | Who has it | kirimasim |
 | --- | --- | --- |
-| Override a top-level parameter from the command line | Icarus Verilog (`-Pt.W=5`), Verilator (`-GW=5`), Xezim (`-gW=5`) | No option; [proposed](parameter-override-proposal.md) |
+| Override a top-level parameter from the command line | Icarus Verilog (`-Pt.W=5`), Verilator (`-GW=5`), Xezim (`-gW=5`) | No option in 0.7.2; [approved](parameter-override-proposal.md) for the next version |
 | Read a file with an older set of keywords, so that `bit` can be a name | Icarus Verilog (`-g2005`), Verilator (`--default-language 1364-2005`), Xezim (`.v` files, `--keywords`) | Only with `` `begin_keywords `` in the source |
 | Save a run and restore it later | Xezim ([checkpoints](https://github.com/aionhw/xezim/blob/7fdc1905d1ade920fa5c52fb148d969f4c395dc8/docs/user-guide.md#checkpoints)), Verilator ([`--savable`](https://verilator.org/guide/latest/simulating.html)) | [P11](p11-checkpoint-triage-plan.md), proposed. `$save` is unsupported |
 | Stop a run and inspect values | Icarus Verilog (a prompt: [`$stop`, `vvp -s`](https://steveicarus.github.io/iverilog/usage/vvp_debug.html)), Xezim (a socket: [`--control`](https://github.com/aionhw/xezim/blob/7fdc1905d1ade920fa5c52fb148d969f4c395dc8/docs/command-line.md)) | [P9](p9-simulation-control-plan.md), proposed: control from Python |

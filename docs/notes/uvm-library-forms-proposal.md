@@ -2,7 +2,7 @@
 
 [日本語](uvm-library-forms-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-24. Base `6b29ebac3`. Status: **proposed**. Part A was tried in a prototype; nothing is on `main`. It is the first step of the [order approved on 2026-12-24](feature-gaps.md#order-of-work).
+Date: 2026-12-24. Base `6b29ebac3`. Status: **approved on 2026-12-24**, all four [questions](#questions) as recommended. It is the first step of the [order approved on 2026-12-24](feature-gaps.md#order-of-work).
 
 ## Summary
 

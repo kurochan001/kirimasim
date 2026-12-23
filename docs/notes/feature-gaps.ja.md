@@ -75,7 +75,7 @@ kirimasim が未対応とする 132 本のうち、58 本は Verilator か Xezim
 
 | 機能 | 持っているシミュレータ | kirimasim |
 | --- | --- | --- |
-| コマンドラインから最上位のパラメータを上書き | Icarus Verilog（`-Pt.W=5`）、Verilator（`-GW=5`）、Xezim（`-gW=5`） | オプションなし。[提案](parameter-override-proposal.ja.md)あり |
+| コマンドラインから最上位のパラメータを上書き | Icarus Verilog（`-Pt.W=5`）、Verilator（`-GW=5`）、Xezim（`-gW=5`） | 0.7.2 にはなし。次の版に入れることを[承認済み](parameter-override-proposal.ja.md) |
 | 古い予約語の範囲でファイルを読む（`bit` を名前に使えるようにする） | Icarus Verilog（`-g2005`）、Verilator（`--default-language 1364-2005`）、Xezim（`.v` ファイル、`--keywords`） | ソースに `` `begin_keywords `` を書いた場合だけ |
 | シミュレーションの保存と再開 | Xezim（[チェックポイント](https://github.com/aionhw/xezim/blob/7fdc1905d1ade920fa5c52fb148d969f4c395dc8/docs/user-guide.md#checkpoints)）、Verilator（[`--savable`](https://verilator.org/guide/latest/simulating.html)） | [P11](p11-checkpoint-triage-plan.ja.md) で提案中。`$save` は未対応 |
 | 途中で止めて値を調べる | Icarus Verilog（対話式：[`$stop`、`vvp -s`](https://steveicarus.github.io/iverilog/usage/vvp_debug.html)）、Xezim（ソケット経由：[`--control`](https://github.com/aionhw/xezim/blob/7fdc1905d1ade920fa5c52fb148d969f4c395dc8/docs/command-line.md)） | [P9](p9-simulation-control-plan.ja.md) で提案中（Python からの制御） |

@@ -2,7 +2,7 @@
 
 [日本語](parameter-override-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-24. Base `6b29ebac3`. Status: **proposed**. The option was tried in a prototype; nothing is on `main`.
+Date: 2026-12-24. Base `6b29ebac3`. Status: **approved on 2026-12-24**, both [questions](#questions) as recommended.
 
 ## Summary
 
