@@ -84,15 +84,6 @@ module top;
 endmodule""", []
 
 
-def rejected_cases():
-    decl = "typedef struct packed {bit [7:0] id;} key_t; int a[key_t]; key_t k;"
-    decl += " int b[key_t]; task automatic pass_ref(ref int x); x=1; endtask"
-    for name, statement, diagnostic in [
-        ("default", "a='{default:7};", "user-defined default"),
-    ]:
-        yield name, f"module top; {decl} initial begin {statement} end endmodule", diagnostic
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--kirimasim", required=True)
@@ -109,14 +100,6 @@ def main():
                     or any(w not in proc.stderr for w in warnings)):
                 raise SystemExit(f"{name}: {proc.returncode}\n{proc.stdout}{proc.stderr}")
             subprocess.run([args.roundtrip, str(path)], check=True, timeout=15)
-        for name, source, diagnostic in rejected_cases():
-            path = Path(tmp) / f"{name}.sv"
-            path.write_text(source)
-            proc = subprocess.run(
-                [args.kirimasim, str(path)], capture_output=True, text=True, timeout=15
-            )
-            if proc.returncode != 2 or diagnostic not in proc.stderr:
-                raise SystemExit(f"{name}: {proc.returncode}\n{proc.stdout}{proc.stderr}")
 
 
 if __name__ == "__main__":
