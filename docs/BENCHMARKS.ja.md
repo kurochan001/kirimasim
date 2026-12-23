@@ -37,6 +37,27 @@ Apple M5 Max 上で `8ebbc67a0c9c` を使い、`spi_avip` の 5 試験でソー�
 
 <a id="p15-coremark-2026-12-13"></a>
 
+<a id="ibex-2026-12-23"></a>
+
+## アイランドの変更後の Ibex / CoreMark（2026-12-23）
+
+[12 月 12 日の測定](#p7-ibex-2026-12-12)のうち kirimasim の条件を、[`866d4aac`](https://github.com/kurochan001/kirimasim/commit/866d4aac7663ed7bb246045010afa634cdd09098) で測り直しました。この版は `always @*` を[静的アイランドの中で](notes/comb-at-islands-proposal.ja.md)実行し、アイランドの同じレベルを [1 つの生成関数](notes/level-functions-proposal.ja.md)で評価します。PC、入力、オプション、手順は同じです。macOS は 27.2.1 から 27.3 に、Apple Clang のビルドは 2100.4.1.1 から 2100.5.3.3 に変わっています。
+
+Icarus と Verilator は、12 月 12 日と同じファイルを対照として実行しました。所要時間は当時よりそれぞれ 7.4%、7.0% 長く、測定中の PC は当時より遅い状態でした。kirimasim の時間は、この差で補正していません。対照の 2 つは、図では 12 月 12 日の時間のままです。Xezim は再実行していません。採用した各実行の前後の 1 分間負荷は 3.39〜8.84 でした。負荷が 9 を超えた 3 回は測り直しました。計時した完走 42 回のすべてで、5 つの CRC、ファームウェアの終了コード 0、最終サイクル 433,198 が一致しました。
+
+| エンジン | 状態数 | 12 月 12 日（秒） | 12 月 23 日（秒） | 変化 | 1 サイクル実行の中央値（秒） | 1 サイクルあたりのホスト命令数 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| kirimasim native | 4 | 9.6961 | 6.0164 | −37.9% | 0.0706 | 317,973 |
+| kirimasim VM | 4 | 22.7817 | 19.1529 | −15.9% | 0.0261 | 839,885 |
+| kirimasim native | 2 | 9.5343 | 5.9578 | −37.5% | 0.0597 | 313,067 |
+| kirimasim VM | 2 | 23.0442 | 19.2112 | −16.6% | 0.0270 | 839,136 |
+| Icarus 14.0 devel | 4 | 48.4059 | 51.9807 | +7.4% | 0.0279 | 2,635,480 |
+| Verilator 5.054 | 2 | 0.1015 | 0.1086 | +7.0% | 0.0175 | 6,492 |
+
+[![Ibex 上での CoreMark 1 反復の完走時間の中央値。2026 年 12 月 12 日の測定に、kirimasim の 12 月 23 日の測定を加えました。4 値は Xezim 0.11.7 dev（12-12）4.7916 秒、kirimasim native（12-23）6.0164 秒、kirimasim native（12-12）9.6961 秒、kirimasim VM（12-23）19.1529 秒、kirimasim VM（12-12）22.7817 秒、Icarus 14.0 devel（12-12）48.4059 秒。2 値は Verilator 5.054（12-12）0.1015 秒、kirimasim native（12-23）5.9578 秒、kirimasim native（12-12）9.5343 秒、kirimasim VM（12-23）19.2112 秒、kirimasim VM（12-12）23.0442 秒。](diagrams/ibex-coremark-2026-12-23.ja.svg)](diagrams/ibex-coremark-2026-12-23.ja.svg)
+
+[各実行の値、負荷、ハッシュ](measurements/2026-12-23/ibex-coremark.json)
+
 ## CVA6 と Ibex の CoreMark（P15 M1、2026-12-13）
 
 同じ保存 SIR とファームウェアを使い、[`ea3dbd31`](https://github.com/kurochan001/kirimasim/commit/ea3dbd31191f10150ce5fbf489e30a0285202a37) と [`1dfb0c6b`](https://github.com/kurochan001/kirimasim/commit/1dfb0c6b5a5a2770ce7e9e13bb94db97ed7f9bc9) を比較しました。変更後の native では、同じ循環成分に VM が必要な処理があっても、ほかの処理を個別に生成できます。各処理をいつ実行するかは引き続きスケジューラが決めます。[実装状況](notes/p15-fewer-events-plan.ja.md#implementation) · [各回の測定値、オプション、ハッシュ](measurements/2026-12-13/p15-m1-feedback/results.json)

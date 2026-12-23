@@ -25,6 +25,7 @@ renderer, external fonts or scripts.
 - [Checking a fused island](fusion-tier-check.svg) follows the generated write trace and the live VM reference in [Architecture](../ARCHITECTURE.md#checking-correctness-and-performance).
 - [Ibex / CoreMark runtime](ibex-coremark-2026-12-12.svg) shows the medians of [seven configurations](../BENCHMARKS.md#p7-ibex-2026-12-12), including Xezim, grouped by state mode.
 - [Xezim and kirimasim native](daily25-xezim-2026-12-12.svg) compares four-state speed on the [fixed workloads](../BENCHMARKS.md#p7-daily-2026-12-12) where both engines matched the expected output.
+- [Ibex / CoreMark runtime on December 12 and 23](ibex-coremark-2026-12-23.svg) adds the [December 23 runs](../BENCHMARKS.md#ibex-2026-12-23) of kirimasim to the figure below.
 - [Ibex/CoreMark wall time](ibex-coremark-p3-exit.svg) compares the VM and native with Icarus in four-state mode and single-threaded Verilator in two-state mode. [Conditions and P3 exit measurements](../BENCHMARKS.md#ibex-coremark-replay)
 - [Ibex/CoreMark on Linux with Lyra](ibex-coremark-linux-lyra.svg) adds Lyra at its defaults and with `-O3` to Icarus, Verilator and kirimasim, measured in one Linux session on December 1. [Conditions and samples](../BENCHMARKS.md#ibex-coremark-linux-lyra-single-unit)
 - [VM and native on 25 fixed workloads in 0.3.0](simulation-speed-0.3.0-vm-native-daily25.svg) shows warm speed and generated-code participation relative to the default VM.

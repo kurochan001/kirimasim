@@ -363,13 +363,13 @@ and [Validation](docs/VALIDATION.md).
 
 ## Simulation speed
 
-**Simulator comparison on Ibex / CoreMark (2026-12-12)**
+**Simulator comparison on Ibex / CoreMark (2026-12-12, kirimasim again on 2026-12-23)**
 
-In four-state mode, kirimasim native ran at **4.99×** the speed of Icarus Verilog. Xezim ran at **2.02×** the speed of kirimasim native. In two-state mode, Verilator finished in 0.102 s and kirimasim native in 9.534 s.
+On December 23, kirimasim native finished in 6.016 s in four-state mode and 5.958 s in two-state mode, both about 38% less than on December 12. Against the December 12 times of the other simulators, four-state native ran at **8.05×** the speed of Icarus Verilog, and Xezim ran at **1.26×** the speed of kirimasim native. In two-state mode, Verilator finished in 0.102 s.
 
-[![Median wall time for one CoreMark iteration on Ibex. Four-state results were Xezim 0.11.7 dev 4.7916 s, kirimasim native 9.6961 s, kirimasim VM 22.7817 s, Icarus 14.0 devel 48.4059 s. Two-state results were Verilator 5.054 0.1015 s, kirimasim native 9.5343 s, kirimasim VM 23.0442 s.](docs/diagrams/ibex-coremark-2026-12-12.svg)](docs/BENCHMARKS.md#p7-ibex-2026-12-12)
+[![Median wall time for one CoreMark iteration on Ibex, measured on December 12 and, for kirimasim, again on December 23, 2026. Four-state results were Xezim 0.11.7 dev (12-12) 4.7916 s, kirimasim native (12-23) 6.0164 s, kirimasim native (12-12) 9.6961 s, kirimasim VM (12-23) 19.1529 s, kirimasim VM (12-12) 22.7817 s, Icarus 14.0 devel (12-12) 48.4059 s. Two-state results were Verilator 5.054 (12-12) 0.1015 s, kirimasim native (12-23) 5.9578 s, kirimasim native (12-12) 9.5343 s, kirimasim VM (12-23) 19.2112 s, kirimasim VM (12-12) 23.0442 s.](docs/diagrams/ibex-coremark-2026-12-23.svg)](docs/BENCHMARKS.md#ibex-2026-12-23)
 
-We compared median times for seven runs per configuration on an Apple M5 Max, from process start to exit with builds excluded. All seven configurations matched the five CRCs and finished at cycle 433,198. [Method and simulator versions](docs/BENCHMARKS.md#p7-ibex-2026-12-12)
+We compared median times for seven runs per configuration on an Apple M5 Max, from process start to exit with builds excluded. All runs matched the five CRCs and finished at cycle 433,198. Method and versions: [December 12](docs/BENCHMARKS.md#p7-ibex-2026-12-12) and [December 23](docs/BENCHMARKS.md#ibex-2026-12-23)
 
 **CoreMark runtimes on Ibex and CVA6 (2026-12-19)**
 

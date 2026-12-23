@@ -39,6 +39,27 @@ The totals estimate one run of each test. A separate series measured functional,
 
 <a id="p15-coremark-2026-12-13"></a>
 
+<a id="ibex-2026-12-23"></a>
+
+## Ibex / CoreMark after the island changes (2026-12-23)
+
+We repeated the [December 12 runs](#p7-ibex-2026-12-12) of kirimasim with [`866d4aac`](https://github.com/kurochan001/kirimasim/commit/866d4aac7663ed7bb246045010afa634cdd09098), which runs `always @*` [inside static islands](notes/comb-at-islands-proposal.md) and evaluates an island level in [one generated function](notes/level-functions-proposal.md). The host, inputs, options and method were the same. macOS was 27.3 instead of 27.2.1, and Apple Clang was build 2100.5.3.3 instead of 2100.4.1.1.
+
+Icarus and Verilator ran as controls, with the same files as on December 12. They took 7.4% and 7.0% longer than then, so the host was slower during these runs. The kirimasim times are not adjusted for this. The figure keeps the December 12 times of the controls. Xezim did not run again. The one-minute load at the start and end of each accepted sample ranged from 3.39 to 8.84. Three rounds with a load above 9 were repeated. All 42 timed full runs matched the five CRCs, firmware exit code 0 and final cycle 433,198.
+
+| Engine | States | December 12 (s) | December 23 (s) | Change | One-cycle median (s) | Host instructions per cycle |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| kirimasim native | 4 | 9.6961 | 6.0164 | −37.9% | 0.0706 | 317,973 |
+| kirimasim VM | 4 | 22.7817 | 19.1529 | −15.9% | 0.0261 | 839,885 |
+| kirimasim native | 2 | 9.5343 | 5.9578 | −37.5% | 0.0597 | 313,067 |
+| kirimasim VM | 2 | 23.0442 | 19.2112 | −16.6% | 0.0270 | 839,136 |
+| Icarus 14.0 devel | 4 | 48.4059 | 51.9807 | +7.4% | 0.0279 | 2,635,480 |
+| Verilator 5.054 | 2 | 0.1015 | 0.1086 | +7.0% | 0.0175 | 6,492 |
+
+[![Median wall time for one CoreMark iteration on Ibex, measured on December 12 and, for kirimasim, again on December 23, 2026. Four-state results were Xezim 0.11.7 dev (12-12) 4.7916 s, kirimasim native (12-23) 6.0164 s, kirimasim native (12-12) 9.6961 s, kirimasim VM (12-23) 19.1529 s, kirimasim VM (12-12) 22.7817 s, Icarus 14.0 devel (12-12) 48.4059 s. Two-state results were Verilator 5.054 (12-12) 0.1015 s, kirimasim native (12-23) 5.9578 s, kirimasim native (12-12) 9.5343 s, kirimasim VM (12-23) 19.2112 s, kirimasim VM (12-12) 23.0442 s.](diagrams/ibex-coremark-2026-12-23.svg)](diagrams/ibex-coremark-2026-12-23.svg)
+
+[Samples, loads and hashes](measurements/2026-12-23/ibex-coremark.json)
+
 ## CoreMark on CVA6 and Ibex (P15 M1, 2026-12-13)
 
 We compared [`ea3dbd31`](https://github.com/kurochan001/kirimasim/commit/ea3dbd31191f10150ce5fbf489e30a0285202a37) with [`1dfb0c6b`](https://github.com/kurochan001/kirimasim/commit/1dfb0c6b5a5a2770ce7e9e13bb94db97ed7f9bc9) on the same saved SIR and firmware. The change lets native execution call eligible members of a feedback loop even when a peer needs the VM. The scheduler still decides when each member runs. [Implementation](notes/p15-fewer-events-plan.md#implementation) · [Samples, flags and hashes](measurements/2026-12-13/p15-m1-feedback/results.json)

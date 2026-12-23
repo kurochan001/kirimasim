@@ -334,13 +334,13 @@ kernel がスケジューリングと値演算を持ち、全実行層で共有�
 
 ## シミュレーション速度
 
-**Ibex / CoreMark でのシミュレータ比較（2026-12-12）**
+**Ibex / CoreMark でのシミュレータ比較（2026-12-12、kirimasim は 2026-12-23 にも測定）**
 
-4 値では、kirimasim native は Icarus Verilog の **4.99 倍**、Xezim は kirimasim native の **2.02 倍**の速度でした。2 値では、Verilator が 0.102 秒、kirimasim native が 9.534 秒で完走しました。
+12 月 23 日の kirimasim native は、4 値で 6.016 秒、2 値で 5.958 秒で完走しました。どちらも 12 月 12 日より約 38% 短い時間です。ほかのシミュレータの 12 月 12 日の時間と比べると、4 値の native は Icarus Verilog の **8.05 倍**、Xezim は kirimasim native の **1.26 倍**の速度です。2 値の Verilator は 0.102 秒でした。
 
-[![Ibex 上での CoreMark 1 反復の完走時間の中央値。4 値は Xezim 0.11.7 dev 4.7916 秒、kirimasim native 9.6961 秒、kirimasim VM 22.7817 秒、Icarus 14.0 devel 48.4059 秒。2 値は Verilator 5.054 0.1015 秒、kirimasim native 9.5343 秒、kirimasim VM 23.0442 秒。](docs/diagrams/ibex-coremark-2026-12-12.ja.svg)](docs/BENCHMARKS.ja.md#p7-ibex-2026-12-12)
+[![Ibex 上での CoreMark 1 反復の完走時間の中央値。2026 年 12 月 12 日の測定に、kirimasim の 12 月 23 日の測定を加えました。4 値は Xezim 0.11.7 dev（12-12）4.7916 秒、kirimasim native（12-23）6.0164 秒、kirimasim native（12-12）9.6961 秒、kirimasim VM（12-23）19.1529 秒、kirimasim VM（12-12）22.7817 秒、Icarus 14.0 devel（12-12）48.4059 秒。2 値は Verilator 5.054（12-12）0.1015 秒、kirimasim native（12-23）5.9578 秒、kirimasim native（12-12）9.5343 秒、kirimasim VM（12-23）19.2112 秒、kirimasim VM（12-12）23.0442 秒。](docs/diagrams/ibex-coremark-2026-12-23.ja.svg)](docs/BENCHMARKS.ja.md#ibex-2026-12-23)
 
-Apple M5 Max で、ビルドを除く起動から終了までの時間を各条件で 7 回測り、中央値を比較しました。全 7 条件で 5 つの CRC が一致し、433,198 サイクルで完走しました。[測定条件と各シミュレータの版](docs/BENCHMARKS.ja.md#p7-ibex-2026-12-12)
+Apple M5 Max で、ビルドを除く起動から終了までの時間を各条件で 7 回測り、中央値を比較しました。すべての実行で 5 つの CRC が一致し、433,198 サイクルで完走しました。測定条件と版：[12 月 12 日](docs/BENCHMARKS.ja.md#p7-ibex-2026-12-12)、[12 月 23 日](docs/BENCHMARKS.ja.md#ibex-2026-12-23)
 
 **Ibex と CVA6 での CoreMark 実行時間（2026-12-19）**
 
