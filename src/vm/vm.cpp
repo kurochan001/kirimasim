@@ -1763,7 +1763,6 @@ private:
     std::deque<PropertyRuntime> propertyBindings_;
     detail::NativeCheck* nativeCheck_ = nullptr;
     std::unique_ptr<detail::NativeCheck> idleNativeCheck_;
-    std::optional<detail::LevelCheck> levelCheck_;
     std::vector<detail::NativeCheck::Budget> nativeBudgets_;
     /// For each process with a generated body bound to its activation, the
     /// wait each continuation block follows (RUNTIME_ABI.md 4.3).
@@ -12937,6 +12936,7 @@ private:
         fail(p, "system task " + ops[0].text + " is not supported by the VM yet");
         return false;
     }
+    std::optional<detail::LevelCheck> levelCheck_;
 };
 
 template <typename F> RunResult guardedRun(F&& execute) {

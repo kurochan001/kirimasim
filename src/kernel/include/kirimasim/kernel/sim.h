@@ -2282,10 +2282,6 @@ private:
     class IslandPool;
     std::unique_ptr<IslandPool> parallel_;
     class Levels;
-    std::unique_ptr<Levels> levels_;
-    Levels* batchLevels_ = nullptr;          ///< levels_ while a batch runs level functions.
-    bool runLevels_ = false;                 ///< Not in --tier-check, which only compares them.
-    std::vector<std::uint64_t> fusedEvals_;  ///< By process; empty when not counted.
     /// Every structural change of the observers of a slot comes here.
     void observersChanged(SlotSubscriptions& list);
     ParallelActivity parallelActivity_;
@@ -2501,6 +2497,13 @@ private:
     std::vector<AssertionSite> sites_;
     std::vector<AssertionScope> siteScopes_;
     std::vector<std::uint8_t> siteStates_;
+
+    // Last, so that the members above keep the short offsets that the
+    // interpreter reaches in one instruction.
+    std::unique_ptr<Levels> levels_;
+    Levels* batchLevels_ = nullptr;          ///< levels_ while a batch runs level functions.
+    bool runLevels_ = false;                 ///< Not in --tier-check, which only compares them.
+    std::vector<std::uint64_t> fusedEvals_;  ///< By process; empty when not counted.
 };
 
 /// Where a Context writes (RUNTIME_ABI.md 9.3.10): the design's output,
