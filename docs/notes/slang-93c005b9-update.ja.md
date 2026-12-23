@@ -63,3 +63,11 @@ kirimasim-tests の `c4e6f66d7`（数える対象 22,862 本、macOS arm64）で
 
 - [#336](https://github.com/kurochan001/kirimasim/issues/336) では、定数関数の後置演算が 1 ビットの幅を超えました。変数全体と選択した部分の両方で、更新前の値と更新後の格納幅を検査します。
 - [#337](https://github.com/kurochan001/kirimasim/issues/337) では、シーケンスとプロパティの型付き仮引数に渡す和が上位の桁を失いました。仮引数の幅が和に伝わり、外側の比較の幅が伝わらないことを検査します。
+
+## タグ kirimasim-93c005b9-6（2026-12-24）
+
+上流の基準は `93c005b9` のままです。[修正 59 と 60](slang-patches.ja.md) を加え、固定版を [`fb7324e7`](https://github.com/kurochan001/slang/commit/fb7324e76b723cfc815ef46615f2281f342e1fe6) に更新しました。両件とも上流への報告は保留中です。
+
+- [#352](https://github.com/kurochan001/kirimasim/issues/352) では、複数の信号をまとめた `inout` ポートが、幅の狭い接続とインスタンス配列で違うビットにつながりました。同じ修正で `input` と `output` のポートも正しいビットを受け取り、フロントエンドが実行できるようになりました（[提案](multi-signal-ports-proposal.ja.md)）。
+- [#353](https://github.com/kurochan001/kirimasim/issues/353) では、定数関数で packed の tagged union をパターンと照合すると、内部エラーで停止しました。
+- 2 件を加えた slang の単体テストはすべて通りました（3,174 ケース、macOS arm64）。うち 2 つは新しいテストです。既存のテスト 1 つには警告を 1 件加えました。複数の信号をまとめたポートの接続にも、普通のポートと同じ幅の警告が出るようになったためです。

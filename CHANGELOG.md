@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A constant function can match a packed tagged union against patterns, which stopped with an internal error (12.6, #353).
+
 ## [0.7.3] - 2026-12-24
 
 This release ships a faster macOS executable, adds `-G` for top-level parameters, and extends randomization and associative arrays.

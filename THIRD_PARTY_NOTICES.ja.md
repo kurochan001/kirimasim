@@ -10,7 +10,7 @@ kirimasim のリリースは、ビルドした実行ファイルのアーカイ�
 
 | 部品 | 版 | ライセンス | 著作権 | 取得元 |
 | --- | --- | --- | --- | --- |
-| slang | `56f69139b47d1f5de7c266ef33d608c260361f57`（上流の基準 `93c005b97e2b1b1898c65fb9f6259ca58bbbde87`） | MIT | Copyright (c) 2015-2026 Michael Popoloski | https://github.com/kurochan001/slang |
+| slang | `fb7324e76b723cfc815ef46615f2281f342e1fe6`（上流の基準 `93c005b97e2b1b1898c65fb9f6259ca58bbbde87`） | MIT | Copyright (c) 2015-2026 Michael Popoloski | https://github.com/kurochan001/slang |
 | {fmt}（slang が取得する） | 12.2.1（`208219daff58f2a7438f6931cc2ddc358acf33ef`） | MIT | Copyright (c) 2012 - present, Victor Zverovich and {fmt} contributors | https://github.com/fmtlib/fmt |
 | mimalloc（slang が取得する） | v3.7.2（`d152301e379fd5040408a9a1f60b4b0db9811ab4`） | MIT | Copyright (c) 2018-2025 Microsoft Corporation, Daan Leijen | https://github.com/microsoft/mimalloc |
 | toml++（slang が取得する） | v3.5.1（`efd80e03356af65c7d4e61c56ffb326b34f8d0f4`） | MIT | Copyright (c) Mark Gillard <mark.gillard@outlook.com.au> | https://github.com/marzer/tomlplusplus |

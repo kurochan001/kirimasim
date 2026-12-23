@@ -63,3 +63,11 @@ The upstream base stays at `93c005b9`. [Patches 57 and 58](slang-patches.md) mov
 
 - In [#336](https://github.com/kurochan001/kirimasim/issues/336) a postfix update in a constant function stored more than one bit. The tests check the previous value and the width after the update for whole variables and selections.
 - In [#337](https://github.com/kurochan001/kirimasim/issues/337) a sum passed to a typed sequence or property formal lost its carry. The tests check that the formal supplies the width and the surrounding comparison cannot change it.
+
+## Tag kirimasim-93c005b9-6 (2026-12-24)
+
+The upstream base stays at `93c005b9`. [Patches 59 and 60](slang-patches.md) move the pin to [`fb7324e7`](https://github.com/kurochan001/slang/commit/fb7324e76b723cfc815ef46615f2281f342e1fe6). Both reports are held.
+
+- In [#352](https://github.com/kurochan001/kirimasim/issues/352) an `inout` port made of several signals took the wrong bits from a narrow connection and in an array of instances. The same patch gives the right bits to `input` and `output` ports, which the front end now runs ([proposal](multi-signal-ports-proposal.md)).
+- In [#353](https://github.com/kurochan001/kirimasim/issues/353) a constant function that matched a packed tagged union against a pattern stopped with an internal error.
+- slang's unit tests pass with the two patches (3,174 cases, macOS arm64). Two of them are new, and one existing test expects one more warning: the connection of a port made of several signals now gets the width warnings of an ordinary port.
