@@ -2,7 +2,7 @@
 
 [日本語](p14-integrated-debug-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-01. Base `d40be856`. Status: approved by the maintainer on 2026-12-23, with M0 first in the order and the decisions recorded in "Approvals"; M0 is [measured](p14-m0-measurements.md). Written at the maintainer's request of 2026-12-01 for a plan that brings kirimasim, the Surfer waveform viewer and VS Code together into an integrated debug environment, and for how its schematics are made. It follows an investigation of the open-source parts available (see "Sources"). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals" and are made only after a person approves them.
+Date: 2026-12-01. Base `d40be856`. Status: approved by the maintainer on 2026-12-23, with M0 first in the order and the decisions recorded in "Approvals"; M0 is [measured](p14-m0-measurements.md), and the [M1 proposal](p14-m1-proposal.md) was approved on 2026-12-24. Written at the maintainer's request of 2026-12-01 for a plan that brings kirimasim, the Surfer waveform viewer and VS Code together into an integrated debug environment, and for how its schematics are made. It follows an investigation of the open-source parts available (see "Sources"). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals" and are made only after a person approves them.
 
 ## Purpose
 
@@ -64,8 +64,8 @@ kirimasim has or plans the layers underneath: the design database of [P8](p8-des
 
 ## Order and dependencies
 
-- M0 needs only main. M1 needs P8 M1b (the saved database) and P8 M3 (the Python package). M2 needs M1. M3 needs M2, P13 M1 (wellen) and P13 M2 (`kirimasim.viewer`). M4 needs M3, P9 M5 and P13 M3. M5 needs M3.
-- P14's place in the order of side milestones, one at a time (`HANDOFF.md`, section 5): **M0 goes first, before P13 M1** (chosen on 2026-12-23), as it needs nothing from P13. Then, as recommended: M1 and M2 after P13 M2; M3 after M2; M4 after P9 M5 and P13 M3; M5 after M4. Each milestone starts with its own proposal.
+- M0 needs only main. M1 needs M0 only: it uses the run records of kirimasim-vscode in place of P8 M1b (the saved database) and P8 M3 (the Python package), as its [proposal](p14-m1-proposal.md#what-m1-builds-on) explains (changed on 2026-12-24). M2 needs M1. M3 needs M2, P13 M1 (wellen) and P13 M2 (`kirimasim.viewer`). M4 needs M3, P9 M5 and P13 M3. M5 needs M3.
+- P14's place in the order of side milestones, one at a time (`HANDOFF.md`, section 5): **M0 goes first, before P13 M1** (chosen on 2026-12-23), as it needs nothing from P13. M1 follows it directly (chosen on 2026-12-24). Then, as recommended: M2 after P13 M2; M3 after M2; M4 after P9 M5 and P13 M3; M5 after M4. Each milestone starts with its own proposal.
 
 ## What P14 asks of other phases
 
@@ -103,15 +103,15 @@ The extension runs in VS Code on Linux, macOS and Windows. The Python service ru
 
 ## Approvals
 
-The maintainer approved items 1 to 3 and the first half of item 6 on 2026-12-23. The rest is open, and each is decided with the proposal of the milestone that needs it.
+The maintainer approved items 1 to 3 and the first half of item 6 on 2026-12-23, and item 4 and M1's part of item 7 on 2026-12-24 with the [M1 proposal](p14-m1-proposal.md). The rest is open, and each is decided with the proposal of the milestone that needs it.
 
 1. This plan, the P14 row of the README's phase table, and P14's place in the order: approved, with M0 first.
 2. The repository kirimasim-vscode and its licence, the same as kirimasim's: approved. The repository already exists.
-3. elkjs under the EPL-2.0, as a dependency of the extension only: approved, on the conditions that it is unmodified, is shipped as a file of its own, and comes with its licence text and the place to get its source. The version is reviewed in M0.
-4. The `introspect` layer depending on `sir` (the dependency table of `CLAUDE.md`): open, for M1.
+3. elkjs under the EPL-2.0, as a dependency of the extension only: approved, on the conditions that it is unmodified, is shipped as a file of its own, and comes with its licence text and the place to get its source. M0 used version 0.12.2, which becomes a pinned runtime dependency of the extension in M1.
+4. The `introspect` layer depending on `sir` (the dependency table of `CLAUDE.md`): approved. The table changes with step 2 of M1.
 5. pywellen as a dependency of the Python service, beyond the check tool under `tools/` that P13 approved: open, for M3.
 6. Yosys and netlistsvg as tools run only in M0, for comparison: approved. slang-netlist as an oracle for tests only, with the version reviewed: open, for M2.
-7. The additions to P8's saved database: open, for M1 and M2.
+7. The additions to P8's saved database: approved for M1, as additions to the JSON of `inspect` whose specification text is approved step by step; open for M2.
 
 ## Sources
 

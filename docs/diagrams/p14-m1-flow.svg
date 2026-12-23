@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="430" viewBox="0 0 960 430" role="img" aria-labelledby="title desc" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">From RTL to a schematic that opens its source</title>
+  <desc id="desc">kirimasim inspect --schematic elaborates the RTL, takes positions and ports from slang and the logic from SIR, and writes one JSON document. The extension keeps it in the run directory with the hashes of its inputs. The Python service checks it and hands one graph at a time to a webview, where elkjs places it in a Web Worker and the extension draws it as SVG. A click opens the source line after the hash of the file is checked. Opening an instance shows the schematic of that instance.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans CJK JP", sans-serif; fill: #1e293b; }
+    .heading { font-size: 21px; font-weight: 650; }
+    .subtitle { font-size: 14px; fill: #475569; }
+    .node-title { font-size: 16px; font-weight: 650; }
+    .body { font-size: 14px; }
+    .label { font-size: 13px; fill: #475569; }
+    .panel { font-size: 15px; font-weight: 650; fill: #334155; }
+    .new { font-size: 12px; font-weight: 650; fill: #ffffff; }
+    .arrow { fill: none; stroke: #475569; stroke-width: 1.6; }
+  </style>
+  <rect width="960" height="430" fill="#ffffff"/>
+  <text x="24" y="30" class="heading" text-anchor="start">From RTL to a schematic that opens its source</text>
+  <text x="24" y="54" class="subtitle" text-anchor="start">P14 M1 (approved 2026-12-24): one new option of inspect, one new view in the extension</text>
+  <rect x="24" y="76" width="392" height="330" rx="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+  <text x="40" y="100" class="panel" text-anchor="start">kirimasim</text>
+  <text x="400" y="100" class="label" text-anchor="end">C++, this repository</text>
+  <rect x="456" y="76" width="480" height="330" rx="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+  <text x="472" y="100" class="panel" text-anchor="start">kirimasim-vscode</text>
+  <text x="920" y="100" class="label" text-anchor="end">TypeScript and Python</text>
+  <rect x="40" y="124" width="150" height="76" rx="7" fill="#ecfdf5" stroke="#137269" stroke-width="1.3"/>
+  <text x="115.0" y="147" class="node-title" text-anchor="middle">slang</text>
+  <text x="115.0" y="169" class="body" text-anchor="middle">positions, ports,</text>
+  <text x="115.0" y="188" class="body" text-anchor="middle">instances</text>
+  <rect x="40" y="300" width="150" height="76" rx="7" fill="#ecfdf5" stroke="#137269" stroke-width="1.3"/>
+  <text x="115.0" y="323" class="node-title" text-anchor="middle">SIR</text>
+  <text x="115.0" y="345" class="body" text-anchor="middle">drivers and reads</text>
+  <text x="115.0" y="364" class="body" text-anchor="middle">of each process</text>
+  <rect x="246" y="212" width="154" height="76" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="323.0" y="235" class="node-title" text-anchor="middle">introspect</text>
+  <text x="323.0" y="257" class="body" text-anchor="middle">one graph per</text>
+  <text x="323.0" y="276" class="body" text-anchor="middle">different instance</text>
+  <rect x="326" y="201" width="70" height="18" rx="9" fill="#3b6f9e"/>
+  <text x="361" y="214.5" class="new" text-anchor="middle">new in M1</text>
+  <rect x="472" y="212" width="190" height="76" rx="7" fill="#fffbeb" stroke="#b7791f" stroke-width="1.3"/>
+  <text x="567.0" y="235" class="node-title" text-anchor="middle">design.json</text>
+  <text x="567.0" y="257" class="body" text-anchor="middle">in the run directory,</text>
+  <text x="567.0" y="276" class="body" text-anchor="middle">with input hashes</text>
+  <rect x="472" y="300" width="190" height="76" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="567.0" y="323" class="node-title" text-anchor="middle">Python service</text>
+  <text x="567.0" y="345" class="body" text-anchor="middle">checks, one graph</text>
+  <text x="567.0" y="364" class="body" text-anchor="middle">at a time</text>
+  <rect x="740" y="300" width="180" height="76" rx="7" fill="#eff6ff" stroke="#3b6f9e" stroke-width="1.3"/>
+  <text x="830.0" y="323" class="node-title" text-anchor="middle">Schematic webview</text>
+  <text x="830.0" y="345" class="body" text-anchor="middle">elkjs in a worker,</text>
+  <text x="830.0" y="364" class="body" text-anchor="middle">our own SVG</text>
+  <rect x="846" y="289" width="70" height="18" rx="9" fill="#3b6f9e"/>
+  <text x="881" y="302.5" class="new" text-anchor="middle">new in M1</text>
+  <rect x="740" y="124" width="180" height="76" rx="7" fill="#ecfdf5" stroke="#137269" stroke-width="1.3"/>
+  <text x="830.0" y="147" class="node-title" text-anchor="middle">Editor</text>
+  <text x="830.0" y="169" class="body" text-anchor="middle">the source line,</text>
+  <text x="830.0" y="188" class="body" text-anchor="middle">hash checked first</text>
+  <path d="M 190 162 L 218 162 L 218 238 L 242 238" class="arrow"/>
+  <polygon points="246,238 236,233 236,243" fill="#475569"/>
+  <path d="M 190 338 L 218 338 L 218 262 L 242 262" class="arrow"/>
+  <polygon points="246,262 236,257 236,267" fill="#475569"/>
+  <path d="M 400 250 L 468 250" class="arrow"/>
+  <polygon points="472,250 462,245 462,255" fill="#475569"/>
+  <path d="M 567 288 L 567 296" class="arrow"/>
+  <polygon points="567,300 562,290 572,290" fill="#475569"/>
+  <path d="M 662 338 L 736 338" class="arrow"/>
+  <polygon points="740,338 730,333 730,343" fill="#475569"/>
+  <path d="M 830 300 L 830 204" class="arrow"/>
+  <polygon points="830,200 825,210 835,210" fill="#475569"/>
+  <text x="472" y="196" class="label" text-anchor="start">inspect --schematic</text>
+  <text x="701" y="328" class="label" text-anchor="middle">JSON lines</text>
+  <text x="840" y="254" class="label" text-anchor="start">click</text>
+  <path d="M 790 376 L 790 392 L 870 392 L 870 380" class="arrow"/>
+  <polygon points="870,376 865,386 875,386" fill="#475569"/>
+  <text x="782" y="396" class="label" text-anchor="end">open an instance</text>
+</svg>

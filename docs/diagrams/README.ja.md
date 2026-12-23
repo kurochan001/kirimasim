@@ -45,6 +45,7 @@ P5 と P8〜P14 の計画の図は、各計画が提案している、または�
 - [コードカバレッジの流れ](p12-coverage-flow.ja.svg)：[P12 計画](../notes/p12-code-coverage-plan.ja.md)の、点を決める所と数える所、1 つのカバレッジのファイル。
 - [kirimasim と Surfer](p13-surfer-links.ja.svg)：[P13 計画](../notes/p13-waveform-viewer-plan.ja.md)の波形ファイル、WCP のクライアント、CDSP のブリッジ。
 - [統合デバッグ表示](p14-debug-architecture.ja.svg)：[P14 計画](../notes/p14-integrated-debug-plan.ja.md)の VS Code の拡張機能、Python のサービスと、そのつなぎ先。
+- [VS Code の回路図](p14-m1-flow.ja.svg)：[P14 M1 の提案](../notes/p14-m1-proposal.ja.md)での、RTL から `inspect --schematic` を経て、ソースを開ける表示までの流れ。
 
 - [生成コードと VM の間のフィードバック](p15-mixed-feedback.ja.svg)は、[構成資料](../ARCHITECTURE.ja.md#生成コードと-vm-の間のフィードバック)の 2 ビットの例が収束する過程を示します。
 - [同じエッジで動く 2 つのフリップフロップ](p15-clock-edge.ja.svg)は、[P15 計画](../notes/p15-fewer-events-plan.ja.md#m2-で-2-つのフリップフロップを動かす例)の例で Active と NBA の値を追います。

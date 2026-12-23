@@ -48,6 +48,7 @@ Figures of the plans P5 and P8 to P14 show what each plan proposes or has approv
 - [Code coverage flow](p12-coverage-flow.svg): where points are decided and counted, and the one coverage file, in the [P12 plan](../notes/p12-code-coverage-plan.md).
 - [kirimasim and Surfer](p13-surfer-links.svg): waveform files, the WCP client and the CDSP bridge of the [P13 plan](../notes/p13-waveform-viewer-plan.md).
 - [Integrated debug view](p14-debug-architecture.svg): the VS Code extension, the Python service and what it reaches, in the [P14 plan](../notes/p14-integrated-debug-plan.md).
+- [Schematics in VS Code](p14-m1-flow.svg): from RTL through `inspect --schematic` to a view that opens the source, in the [P14 M1 proposal](../notes/p14-m1-proposal.md).
 
 - [Feedback between generated code and the VM](p15-mixed-feedback.svg) traces a two-bit loop in [Architecture](../ARCHITECTURE.md#feedback-between-generated-code-and-the-vm).
 - [Two flip-flops on the same edge](p15-clock-edge.svg) follows the sampled values through Active and NBA in the [P15 plan](../notes/p15-fewer-events-plan.md#m2-example-with-two-flip-flops).
