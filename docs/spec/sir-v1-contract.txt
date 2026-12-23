@@ -267,7 +267,7 @@ record ConstraintItem constraintItem expr soft priority ?loops
 record ConstraintLoop constraintLoop path
 record ConstraintBlock constraintBlock name modeBit items ?orders
 record ConstraintOrder constraintOrder before after
-record ConstraintSet constraintSet owner base randModeField constraintModeField variables references blocks orders domains variableTypes ?cycleStorage
+record ConstraintSet constraintSet owner base randModeField constraintModeField variables references blocks orders domains variableTypes ?cycleStorage ?named ?fields
 record ForeignPort foreignPort name direction width index
 record ForeignAttribute foreignAttribute name value
 record ForeignUdp foreignUdp process state driver
