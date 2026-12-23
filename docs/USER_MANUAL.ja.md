@@ -61,6 +61,8 @@ export KIRIMASIM="$PWD/build/release/src/driver/kirimasim"
 展開して `bin/kirimasim` を実行してください。VM にコンパイラは要らず、`--tier=native` には
 `c++` という名前の C++20 コンパイラ（または `--cxx=` で与えるもの）が要ります。
 `kirimasim lib-create` にはソースからのビルドが要ります。
+0.7.1 より後のアーカイブには、[kirimasim-unr](https://github.com/kurochan001/kirimasim-unr) の対応表を作る
+`bin/unr-targets` も入ります。測定に使うシミュレータと同じアーカイブのものを使ってください。
 
 [アーカイブと SHA-256 一覧](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.1)は一緒に取得してください。対象は glibc 2.38 以降の Linux x86-64 と macOS arm64（配布対象の下限 14.0）です。[検証環境](VALIDATION.ja.md#p7-checks)
 

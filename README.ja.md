@@ -257,7 +257,8 @@ Linux x86-64（glibc 2.38 以降）と macOS 14 以降（arm64）向けのバイ
 アーカイブから動きます。`--tier=native` には `c++` という名前の C++20 コンパイラ（または `--cxx=` で
 与えるもの）が要ります。`kirimasim lib-create` にはソースからのビルドが要ります。
 GitHub Actions のワークフローは、`setup/` の setup action でアーカイブを入れられます
-（[ユーザーマニュアル](docs/USER_MANUAL.ja.md#ci-でリリースを使う)）。
+（[ユーザーマニュアル](docs/USER_MANUAL.ja.md#ci-でリリースを使う)）。0.7.1 より後のアーカイブには、
+[kirimasim-unr](https://github.com/kurochan001/kirimasim-unr) の対応表を作る `bin/unr-targets` も入ります。
 
 ## 使い方
 

@@ -34,6 +34,7 @@ kirimasim-<version>-SHA256SUMS
 | パス | そこにある理由 |
 | --- | --- |
 | `bin/kirimasim` | ドライバ。strip する。リリースビルドのシンボルは利用者が読むものではない。macOS では `strip -x` でローカルの記号だけを除く。DPI-C のライブラリと VPI のプラグインが、ドライバの公開する関数を呼ぶため（2026-12-19 に訂正、[#289](https://github.com/kurochan001/kirimasim/issues/289)） |
+| `bin/unr-targets` | kirimasim-unr の対応表を作る。隣のシミュレータに合わせる必要がある（2026-12-23 に承認、追加。[文書](unr-targets-proposal.ja.md)） |
 | `include/svdpi.h` | 利用者は DPI-C のコードを 1800-2023 H.7 の型に対してコンパイルする |
 | `share/kirimasim/examples/user_manual/` | カウンタの例。受け入れが動かし、ユーザーマニュアルが説明する |
 | `LICENSE` | Apache-2.0 with LLVM exceptions |

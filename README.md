@@ -280,7 +280,9 @@ Binary archives for Linux x86-64 (glibc 2.38 or later) and macOS 14 or later (ar
 `--tier=native` needs a C++20 compiler named `c++`, or one given by `--cxx=`.
 `kirimasim lib-create` needs a source build. A GitHub Actions workflow can
 install an archive with the setup action in `setup/`
-([User Manual](docs/USER_MANUAL.md#use-a-release-in-ci)).
+([User Manual](docs/USER_MANUAL.md#use-a-release-in-ci)). Archives after 0.7.1 also
+hold `bin/unr-targets`, which writes tables for
+[kirimasim-unr](https://github.com/kurochan001/kirimasim-unr).
 
 ## Usage
 

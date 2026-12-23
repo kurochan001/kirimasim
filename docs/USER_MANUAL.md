@@ -61,7 +61,10 @@ export KIRIMASIM="$PWD/build/release/src/driver/kirimasim"
 A release carries the same executable in an archive with `svdpi.h` and the
 counter example (D1). Unpack it and run `bin/kirimasim`; the VM needs no
 compiler, and `--tier=native` needs a C++20 compiler named `c++` (or one given
-by `--cxx=`). `kirimasim lib-create` needs a source build.
+by `--cxx=`). `kirimasim lib-create` needs a source build. Archives after 0.7.1 also
+hold `bin/unr-targets`, which writes target tables for
+[kirimasim-unr](https://github.com/kurochan001/kirimasim-unr). Use the one from the
+archive of the simulator that measures.
 
 [Download the archive and SHA-256 sums](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.1) together. Use Linux x86-64 with glibc 2.38 or later, or an arm64 Mac running macOS 14 or later. [Verified platforms](VALIDATION.md#p7-checks)
 

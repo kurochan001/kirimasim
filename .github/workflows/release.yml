@@ -8,9 +8,11 @@ name: Release binaries
 # release builds them from its tag and attaches them; a manual run with
 # `upload` off builds the same archives and runs the acceptance on them.
 #
-# What an archive holds: the driver, svdpi.h, the counter example, LICENSE and
-# THIRD_PARTY_NOTICES.md. The driver runs both tiers; --tier=native needs a
-# C++20 compiler named `c++` on the user's machine, which the VM does not.
+# What an archive holds: the driver, unr-targets, svdpi.h, the counter example,
+# LICENSE and THIRD_PARTY_NOTICES.md. The driver runs both tiers; --tier=native
+# needs a C++20 compiler named `c++` on the user's machine, which the VM does
+# not. unr-targets writes tables for kirimasim-unr, which must follow the
+# simulator of the same archive (docs/notes/unr-targets-proposal.md).
 
 on:
   release:
@@ -85,6 +87,7 @@ jobs:
           mkdir -p "dist/$ROOT/bin" "dist/$ROOT/include" \
                    "dist/$ROOT/share/kirimasim/examples"
           cp build/release/src/driver/kirimasim "dist/$ROOT/bin/kirimasim"
+          cp build/release/src/driver/unr-targets "dist/$ROOT/bin/unr-targets"
           # DPI-C libraries and VPI plugins call back into the executable, so
           # it must go on exporting what it exported when it was built. On
           # macOS only strip -x, which takes the local symbols alone, keeps
@@ -98,13 +101,15 @@ jobs:
           }
           exported "dist/$ROOT/bin/kirimasim" > exported-built.txt
           if [ "$(uname)" = Darwin ]; then
-            strip -x "dist/$ROOT/bin/kirimasim"
-            # strip moves the bytes that the linker's ad-hoc signature covers.
-            codesign --force --sign - "dist/$ROOT/bin/kirimasim"
-            codesign --verify --strict "dist/$ROOT/bin/kirimasim"
-            test "$(otool -l "dist/$ROOT/bin/kirimasim" | awk '$1 == "minos" {print $2}')" = 14.0
+            for tool in kirimasim unr-targets; do
+              strip -x "dist/$ROOT/bin/$tool"
+              # strip moves the bytes that the linker's ad-hoc signature covers.
+              codesign --force --sign - "dist/$ROOT/bin/$tool"
+              codesign --verify --strict "dist/$ROOT/bin/$tool"
+              test "$(otool -l "dist/$ROOT/bin/$tool" | awk '$1 == "minos" {print $2}')" = 14.0
+            done
           else
-            strip "dist/$ROOT/bin/kirimasim"
+            strip "dist/$ROOT/bin/kirimasim" "dist/$ROOT/bin/unr-targets"
           fi
           exported "dist/$ROOT/bin/kirimasim" > exported-staged.txt
           grep -q 'svGetArrElemPtr1$' exported-staged.txt
@@ -226,6 +231,35 @@ jobs:
           "$EXE" --tier=native --top=tb -I "$EXAMPLE/include" \
             "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv" > native.txt
           grep -q '^t=50 ns q=4$' native.txt
+
+      # The table names the points that the simulator of the archive counts:
+      # each statement and arm of the design has a row in both.
+      - name: Write a target table
+        run: |
+          BIN="$PWD/dist/kirimasim-${TAG#v}-${{ matrix.platform }}/bin"
+          mkdir targets
+          cd targets
+          cat > dut.sv <<'END'
+          module dut(input logic clk, en, output logic q = 1'b0);
+            always_ff @(posedge clk)
+              if (en) q <= 1'b1;
+          endmodule
+          END
+          "$BIN/unr-targets" dut clk dut.sv > table.json
+          "$BIN/kirimasim" --top=dut --code-coverage=line,branch --coverage=c.json dut.sv
+          python3 - <<'END'
+          import json
+          rows = json.load(open("table.json"))["targets"]
+          table = {(r["kind"], r["line"], r["column"], r["ordinal"], r["arm"]) for r in rows}
+          rows = json.load(open("c.json"))["code"]["points"]
+          points = {(r["kind"], *r["source"][1:], r["ordinal"], r["arm"]) for r in rows}
+          assert len(table) == 4 and table <= points, (table, points)
+          END
+          # A design outside the subset gives no table.
+          status=0
+          "$BIN/unr-targets" dut q dut.sv > refused.json || status=$?
+          test "$status" = 2
+          test ! -s refused.json
 
       # A library that calls the functions of svdpi.h finds them in the
       # executable (IEEE 1800-2023 35.5.6.1 and Annex H; #289).
