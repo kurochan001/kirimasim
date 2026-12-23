@@ -25,6 +25,7 @@ Dependencies go only in the directions of the table below. Do not add to `target
 | `valsem` | Reference implementation of value semantics (slow but plainly correct) | Nothing | Value instructions, edges, net resolution with strengths, UDP tables, integral-container cell model |
 | `embed` | The library that `lib-create` makes: its C entries over the model, and their generator | `sir`, `kernel`, `vm` | Made in P6 (embedding M1, approved 2026-12-06) |
 | `introspect` | Static elaboration model and its builder | slang | P8 M1 static inspection |
+| `targets` | The conditions of the line and branch points, for kirimasim-unr | slang, `analysis` (SHA-256) | The separate executable `unr-targets` |
 | `driver` | The executable `kirimasim` | Everything | Compile and run, `parse`, `--version`, and the options of CLI.md 2 implemented so far (`--dump-sir`, `--stats=json`, the run limits and others) |
 
 - `kernel` is linked together with the user's design, so it must not depend on slang or LLVM.

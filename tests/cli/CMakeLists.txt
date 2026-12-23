@@ -129,6 +129,11 @@ add_test(NAME cli/simulation_threads
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/simulation_threads PROPERTIES LABELS Cli TIMEOUT 300)
 
+add_test(NAME cli/unr_targets
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/unr_targets.py
+            $<TARGET_FILE:kirimasim> $<TARGET_FILE:unr-targets>)
+set_tests_properties(cli/unr_targets PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/toggle_coverage
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_toggle_coverage_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

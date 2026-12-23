@@ -231,6 +231,7 @@ Contextが所有する型付きオブジェクト記憶域とVMのルートが�
 | `valsem` | 値の意味論の参照実装 | なし | 値演算命令、エッジ、駆動強度を考慮したネット値の解決、UDPの表、整数コンテナのセルのモデル |
 | `embed` | DPI-C ライブラリの生成 | `sir`、`kernel`、`vm` | `lib-create` でライブラリ、ヘッダー、SystemVerilog のラッパーを出力 |
 | `introspect` | 設計の静的な照会 | slang | `inspect` が表示するモデルを作成 |
+| `targets` | 行と分岐の測定点の条件 | slang、`analysis` | 独立した実行ファイル `unr-targets` の対応表を作成 |
 | `driver` | `kirimasim` のコマンドライン | すべて | コンパイルと実行、`parse`、`--version`、入力のオプション、`--dump-sir`、`--stats=json`、実行の上限、SIGINT での停止 |
 
 同じ向きを図にしたもの（矢印は「依存する」。表と食い違ったときは表に従います）：
@@ -250,10 +251,13 @@ flowchart TD
     fiber["fiber_backend (P5)"]
     driver --> embed
     driver --> introspect
+    driver --> targets
     embed --> sir
     embed --> kernel
     embed --> vm
     introspect --> slang
+    targets --> slang
+    targets --> analysis
     vm -.-> solver
     driver --> front
     driver --> vm

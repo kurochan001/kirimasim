@@ -1,0 +1,21 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+#pragma once
+
+#include <string>
+#include <string_view>
+
+namespace kirimasim::targets {
+
+// The target table of one design as JSON, or the reason why there is none.
+struct Table {
+    std::string json;
+    std::string error;
+};
+
+// Reads the text of one self-contained design whose only top is `top`, clocked by the rising
+// edge of its input `clock`. A design outside the checked subset gives an error and no table.
+Table generate(std::string_view top, std::string_view clock, std::string_view text);
+
+}  // namespace kirimasim::targets

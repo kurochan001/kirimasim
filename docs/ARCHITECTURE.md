@@ -293,6 +293,7 @@ Dependencies run only in the directions listed here.
 | `valsem` | Reference implementations of value semantics | nothing | Value instructions, edges, net resolution with strengths, UDP tables, integral-container cell model |
 | `embed` | DPI-C library generation | `sir`, `kernel`, `vm` | `lib-create` writes libraries, a header and a SystemVerilog wrapper |
 | `introspect` | Static design inspection | slang | Builds the model printed by `inspect` |
+| `targets` | Conditions of the line and branch points | slang, `analysis` | Writes the table of the separate executable `unr-targets` |
 | `driver` | The `kirimasim` command line | everything | Compile and run, `parse`, `--version`, the input options, `--dump-sir`, `--stats=json`, the run limits, stopping on SIGINT |
 
 The same directions as a picture (an arrow means "depends on"; where it
@@ -313,10 +314,13 @@ flowchart TD
     fiber["fiber_backend (P5)"]
     driver --> embed
     driver --> introspect
+    driver --> targets
     embed --> sir
     embed --> kernel
     embed --> vm
     introspect --> slang
+    targets --> slang
+    targets --> analysis
     vm -.-> solver
     driver --> front
     driver --> vm

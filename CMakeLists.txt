@@ -72,6 +72,7 @@ add_subdirectory(src/embed)
 add_subdirectory(src/codegen)
 add_subdirectory(src/front)
 add_subdirectory(src/introspect)
+add_subdirectory(src/targets)
 add_subdirectory(src/driver)
 
 enable_testing()

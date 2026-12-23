@@ -98,3 +98,7 @@ if(KIRIMASIM_WITH_DPI)
     target_link_libraries(kirimasim PRIVATE kirimasim_ffi)
     target_compile_definitions(kirimasim PRIVATE KIRIMASIM_WITH_DPI=1)
 endif()
+
+# A separate executable: the simulator does not need the tables that it writes.
+add_executable(unr-targets unr_targets.cpp)
+target_link_libraries(unr-targets PRIVATE kirimasim_targets)

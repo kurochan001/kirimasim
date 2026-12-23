@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `unr-targets TOP CLOCK DUT.sv` writes the condition of each line and branch point of a small synchronous module, as the target table that kirimasim-unr reads (ASSERTION_COVERAGE_SPEC, "Code points in the coverage file").
 - VPI applications can inspect callbacks and system task and function registrations, store data per call site and register functions returning `time` (#265).
 - With `--wave-digest=sha256` and `--result`, verify a VCD or FST file against the bytes published by that run (#314). Leave the option off for live reading.
 - VPI applications can print, flush and share multichannel files with `$fopen` (#265). Use `--logfile=<file>` to mirror simulation output, including channel 1, to a new file. Existing files are preserved.

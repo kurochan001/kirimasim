@@ -25,6 +25,7 @@ kirimasim は、オープンソースの SystemVerilog シミュレータです�
 | `valsem` | 値の意味論の参照実装（遅いが明らかに正しい） | なし | 値演算命令、エッジ、駆動強度を考慮したネット値の解決、UDPの表、整数コンテナのセルのモデル |
 | `embed` | `lib-create` が作るライブラリ：モデルの上の C の入口と、その生成器 | `sir`、`kernel`、`vm` | P6（埋め込みの M1、2026-12-06 承認）で作った |
 | `introspect` | 静的な設計モデルとそのビルダー | slang | P8 M1 の調査 |
+| `targets` | 行と分岐の測定点の条件（kirimasim-unr 用） | slang、`analysis`（SHA-256） | 独立した実行ファイル `unr-targets` |
 | `driver` | 実行ファイル `kirimasim` | すべて | コンパイルと実行、`parse`、`--version`、CLI.md の 2 節のうち実装済みのオプション（`--dump-sir`、`--stats=json`、実行の上限など） |
 
 - `kernel` は利用者の設計と一緒にリンクされるので、slang や LLVM に依存させない。
