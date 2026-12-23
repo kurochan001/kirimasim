@@ -137,6 +137,14 @@ a='{ '{65'bx}}; b=a; r=c?a:b; $display("unknown_row %0d",r[0].size());
 a='{ '{}}; b=a; r=c?a:b; $display("empty_row %0d %0d",r.size(),r[0].size());
 c=1; r=c?a:b; r[0].push_back(12); $display("known_copy %0d %0d",a[0].size(),r[0].size());''',
          'nested 3 2 1 0 0\ndeep_copy 1\nunknown_row 0\nempty_row 1 0\nknown_copy 0 1\n'),
+        ('associative_element', 'typedef int table_t[string];',
+         'table_t a[$],b[$],r[$],one,two,other; logic c;', '',
+         '''one["k"]=1; two["k"]=1; two["m"]=2; other["k"]=3;
+a='{one,two,one}; b='{one,one,other}; c='x; r=c?a:b;
+$display("tables %0d %0d %0d %0d %0d",r.size(),r[0].size(),r[0]["k"],r[1].size(),r[2].size());
+r[0]["k"]=9; $display("table_copy %0d",a[0]["k"]);
+c=1; r=c?a:b; $display("known_table %0d",r[1]["m"]);''',
+         'tables 3 1 1 0 0\ntable_copy 1\nknown_table 2\n'),
         ('string', '', 'string a[$],b[$],r[$]; logic c;', '',
          '''a='{"alpha","left",""}; b='{"alpha","right",""}; c='x; r=c?a:b;
 $display("strings %0d %s %0d %0d",r.size(),r[0],r[1].len(),r[2].len());

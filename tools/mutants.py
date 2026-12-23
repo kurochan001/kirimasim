@@ -4875,6 +4875,10 @@ MUTANTS = [
      "src/vm/vm.cpp",
      "const auto& member = (*at.row->members)[at.row->leaf++];",
      "const auto& member = (*at.row->members)[at.row->leaf++ % 1];"),
+    ("front: elements that are associative arrays are compared by position (11.4.11, #350)",
+     "src/front/lower_container.cpp",
+     "    if (left.type.kind == sir::TypeKind::Assoc) {\n        // Entries have keys",
+     "    if (false) {\n        // Entries have keys"),
     # The random state of objects (tools/gen_object_randstate_matrix.py).
     ("vm: set_randstate of an object sets a zero state",
      "src/vm/vm.cpp",

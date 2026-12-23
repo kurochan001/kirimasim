@@ -622,6 +622,11 @@ Val Lowerer::definitelyEqualValues(const Val& left, const Val& right, slang::Sou
             caseEquality && sir::isIntegral(left.type) ? Op::Ceq : Op::Eq, left, right, sl);
         return emit(Op::Ceq, sir::u2(1), {equal.op, constant(equal.type, 1).op}, sl);
     }
+    if (left.type.kind == sir::TypeKind::Assoc) {
+        // Entries have keys, not positions: the comparison of whole arrays reads them.
+        const auto whole = compareContainerValues({left}, {right}, caseEquality, sl);
+        return emit(Op::Ceq, sir::u2(1), {whole.op, constant(whole.type, 1).op}, sl);
+    }
     const auto element = design_.types[left.type.detail.index()].value;
     const auto indexType = sir::u2(64);
     const auto count = emit(Op::ContainerSize, indexType, {left.op}, sl);

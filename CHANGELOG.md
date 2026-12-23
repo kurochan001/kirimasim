@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `-G<name>=<value>` overrides a parameter of the top modules from the command line, for a simulation, `parse`, `inspect`, `lib-create` and `--dump-sir`. A name that no top module has is an error.
 - A class can call `pre_randomize` or `post_randomize` also when no class of its chain defines it, as in `super.pre_randomize()` (18.6.2). The call runs the nearest definition, or nothing.
 
+### Fixed
+
+- A conditional operator with an x or z condition no longer stops with an internal error on queues and dynamic arrays whose elements are associative arrays (#350).
+
 ## [0.7.2] - 2026-12-24
 
 This release speeds up native simulation of combinational logic, extends VPI, DPI-C and concurrent assertions, and fixes container and diagnostic errors. Check the change to `always @*` below before upgrading a design with races.
