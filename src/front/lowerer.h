@@ -460,6 +460,16 @@ public:
     sir::VirtualSlotId randomSlot(RandomMethod kind, sir::ClassId of, slang::SourceLocation sl);
     sir::SubroutineId randomMethod(RandomMethod kind, sir::ClassId owner);
     void lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner, slang::SourceLocation sl);
+    /// The nearest user implementation of pre_randomize or post_randomize from
+    /// `type` upward, nullptr when no class of the chain has one (18.6.2).
+    static const ast::SubroutineSymbol* nearestHook(const ast::ClassType& type,
+                                                    std::string_view name);
+    /// slang's empty stand-in for a hook that a class does not define.
+    static bool isHookPlaceholder(const ast::SubroutineSymbol& sym);
+    /// The method that an explicit call of `sym` runs: for the stand-in of a
+    /// hook, the nearest user implementation, or the stand-in itself, which
+    /// does nothing, when there is none (18.6.2). Any other `sym` unchanged.
+    static const ast::SubroutineSymbol* calledMethod(const ast::SubroutineSymbol* sym);
     /// The virtual call of one of them on a class value.
     void callRandomMethod(RandomMethod kind, const Val& receiver, std::vector<sir::Operand> actuals,
                           slang::SourceLocation sl);

@@ -8,6 +8,10 @@ add_test(NAME tools/gen_matching_specialization_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_matching_specialization_matrix.py --check)
 set_tests_properties(tools/gen_matching_specialization_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_random_hook_call_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_random_hook_call_matrix.py --check)
+set_tests_properties(tools/gen_random_hook_call_matrix PROPERTIES LABELS Tools)
+
 add_test(NAME tools/fuzz_corpus
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_fuzz_corpus.py)
 set_tests_properties(tools/fuzz_corpus PROPERTIES LABELS Tools)

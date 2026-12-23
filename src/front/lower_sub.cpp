@@ -326,7 +326,9 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
             beginClassConstructor(*classType, sym.location);
         }
         lowerStatement(sym.getBody());
-        if (!b_.dead) lowerReturn(nullptr, sym.location);
+        // slang's stand-in for a hook is at its class, which has a place.
+        if (!b_.dead)
+            lowerReturn(nullptr, isHookPlaceholder(sym) ? classType->location : sym.location);
         finishLexical();
     } catch (const Unsupported&) {
         b_ = std::move(saved);
@@ -959,12 +961,12 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
     if (callee == nullptr && !construction && call.thisClass() != nullptr &&
         call.thisClass()->type->isVirtualInterface())
         return lowerInterfaceCall(call, retTo);
-    const auto& sym = callee != nullptr ? *callee : *std::get<0>(call.subroutine);
+    const auto& sym = *calledMethod(callee != nullptr ? callee : std::get<0>(call.subroutine));
     if (sym.flags.has(ast::MethodFlags::DPIImport)) {
         if (auto signature = dpiSignature(sym); !signature.empty())
             return lowerDpiCall(call, sym, std::move(signature));
     }
-    if (sym.flags.has(ast::MethodFlags::BuiltIn)) {
+    if (sym.flags.has(ast::MethodFlags::BuiltIn) && !isHookPlaceholder(sym)) {
         if (const auto* owner = sym.getParentScope();
             owner != nullptr && owner->asSymbol().kind == ast::SymbolKind::ClassType) {
             const auto& type = owner->asSymbol().as<ast::ClassType>();

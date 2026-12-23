@@ -481,6 +481,33 @@ sir::SubroutineId Lowerer::randomMethod(RandomMethod kind, sir::ClassId owner) {
     return id;
 }
 
+const ast::SubroutineSymbol* Lowerer::nearestHook(const ast::ClassType& type,
+                                                  std::string_view name) {
+    for (const ast::Type* c = &type; c != nullptr;) {
+        const auto& owner = c->getCanonicalType().as<ast::ClassType>();
+        if (const auto* hook = owner.find(name);
+            hook != nullptr && hook->kind == ast::SymbolKind::Subroutine &&
+            !hook->as<ast::SubroutineSymbol>().flags.has(ast::MethodFlags::BuiltIn))
+            return &hook->as<ast::SubroutineSymbol>();
+        c = owner.getBaseClass();
+    }
+    return nullptr;
+}
+
+bool Lowerer::isHookPlaceholder(const ast::SubroutineSymbol& sym) {
+    const auto* owner = sym.getParentScope();
+    return sym.flags.has(ast::MethodFlags::BuiltIn) && owner != nullptr &&
+           owner->asSymbol().kind == ast::SymbolKind::ClassType &&
+           (sym.name == "pre_randomize" || sym.name == "post_randomize");
+}
+
+const ast::SubroutineSymbol* Lowerer::calledMethod(const ast::SubroutineSymbol* sym) {
+    if (!isHookPlaceholder(*sym)) return sym;
+    const auto& owner = sym->getParentScope()->asSymbol().as<ast::ClassType>();
+    const auto* hook = nearestHook(owner, sym->name);
+    return hook != nullptr ? hook : sym;
+}
+
 void Lowerer::callRandomMethod(RandomMethod kind, const Val& receiver, std::vector<Operand> actuals,
                                slang::SourceLocation sl) {
     const auto slot = randomSlot(kind, receiver.type.object, sl);
@@ -524,16 +551,13 @@ void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
     // For randomize(), the nearest user implementation on the object's
     // class chain runs once (18.6.2). Resolve the two hooks independently.
     const bool pre = kind == RandomMethod::PreRandomize;
-    for (const auto c : chain) {
-        const auto* hook = classTypes_[c.index()]->find(pre ? "pre_randomize" : "post_randomize");
-        if (!hook || hook->kind != ast::SymbolKind::Subroutine) continue;
-        const auto& method = hook->as<ast::SubroutineSymbol>();
-        if (method.flags.has(ast::MethodFlags::BuiltIn)) continue;
-        const auto id = subroutineOf(method, sl);
-        callees_.add(b_, id);
-        emitVoid(Op::ObjectCallDirect, {Operand::subroutine(id), self().op}, sl);
-        break;
-    }
+    if (!chain.empty())
+        if (const auto* method = nearestHook(*classTypes_[chain.front().index()],
+                                             pre ? "pre_randomize" : "post_randomize")) {
+            const auto id = subroutineOf(*method, sl);
+            callees_.add(b_, id);
+            emitVoid(Op::ObjectCallDirect, {Operand::subroutine(id), self().op}, sl);
+        }
     // Then those of the objects of the active rand handles that are not null
     // (18.4.1, 18.6.2, 18.8).
     for (const auto c : chain) {
