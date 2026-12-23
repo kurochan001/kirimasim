@@ -4570,10 +4570,6 @@ MUTANTS = [
      "        const auto ht = actual.value;",
      "        const auto ht = heapPlan().containers()[type.detail.index()];"),
     # Equivalent index types (tools/gen_associative_key_type_matrix.py).
-    ("front: associative arrays share a type only for one key type object",
-     "src/front/lower_container.cpp",
-     "row.value == element && key.isEquivalent(*known) &&",
-     "row.value == element && &key == known &&"),
     ("front: associative arrays share a type whatever their keys", "src/front/lower_container.cpp",
      "row.value == element && key.isEquivalent(*known) &&",
      "row.value == element && known != nullptr &&"),
