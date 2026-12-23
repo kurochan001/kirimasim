@@ -26,6 +26,20 @@ ctest --preset dev -N
 ```
 
 `-N` lists tests without running them. Each preset has a separate build tree.
+
+The macOS release archive holds an executable optimized with a recorded profile
+and ThinLTO ([note](notes/release-pgo-proposal.md)). To build the same with Clang:
+
+```sh
+cmake --preset release -B build/record -DKIRIMASIM_PROFILE_GENERATE=ON
+cmake --build build/record --target kirimasim
+python3 tools/record_profile.py --kirimasim build/record/src/driver/kirimasim --output build/kirimasim.profdata
+cmake --preset release -B build/optimized -DKIRIMASIM_PROFILE_USE=build/kirimasim.profdata
+cmake --build build/optimized
+```
+
+A profile fits the sources and the compiler that recorded it; record again after a change.
+
 The default VM interprets SIR. Use `--tier=native --tier-check` to check eligible generated C++ bodies against the VM. Use [Architecture](ARCHITECTURE.md) for library boundaries and
 the [phase mapping](notes/phase-renumbering.md) for historical phase labels.
 

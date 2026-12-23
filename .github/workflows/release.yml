@@ -9,7 +9,10 @@ name: Release binaries
 # `upload` off builds the same archives and runs the acceptance on them.
 #
 # What an archive holds: the driver, unr-targets, svdpi.h, the counter example,
-# LICENSE and THIRD_PARTY_NOTICES.md. The driver runs both tiers; --tier=native
+# LICENSE and THIRD_PARTY_NOTICES.md. The macOS driver is optimized with a
+# profile that its job records first, and with ThinLTO; Linux keeps the plain
+# build until the gain with GCC is measured
+# (docs/notes/release-pgo-proposal.md). The driver runs both tiers; --tier=native
 # needs a C++20 compiler named `c++` on the user's machine, which the VM does
 # not. unr-targets writes tables for kirimasim-unr, which must follow the
 # simulator of the same archive (docs/notes/unr-targets-proposal.md).
@@ -51,6 +54,7 @@ jobs:
           - os: macos-26
             platform: macos-arm64
             cmake_flags: -DKIRIMASIM_WERROR=ON -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
+            profile: true
     runs-on: ${{ matrix.os }}
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
@@ -71,14 +75,35 @@ jobs:
           cmake --version
           ninja --version
 
+      # A build that writes down what runs, on designs of this repository.
+      - name: Record a profile
+        if: matrix.profile
+        run: |
+          cmake --preset release -B build/record ${{ matrix.cmake_flags }} \
+            -DKIRIMASIM_PROFILE_GENERATE=ON
+          cmake --build build/record --target kirimasim
+          python3 tools/check_release_flags.py \
+            --compile-commands build/record/compile_commands.json
+          python3 tools/record_profile.py \
+            --kirimasim build/record/src/driver/kirimasim \
+            --output build/kirimasim.profdata
+
       - name: Configure
-        run: cmake --preset release ${{ matrix.cmake_flags }}
+        run: |
+          PROFILE="${{ matrix.profile && '-DKIRIMASIM_PROFILE_USE=build/kirimasim.profdata' || '' }}"
+          cmake --preset release ${{ matrix.cmake_flags }} $PROFILE
 
       - name: Build
         run: cmake --build --preset release
 
       - name: Check release optimization flags
         run: python3 tools/check_release_flags.py
+
+      # CI tests the plain build, so the whole suite runs here on the
+      # executable that goes into the archive.
+      - name: Test the optimized executable
+        if: matrix.profile
+        run: ctest --preset release --output-on-failure
 
       - name: Stage the archive
         run: |
@@ -100,6 +125,13 @@ jobs:
             fi | awk '{print $NF}' | grep -E '^_?(sv[A-Z]|vpi_)' | sort
           }
           exported "dist/$ROOT/bin/kirimasim" > exported-built.txt
+          # ThinLTO removes the functions that nothing in the executable calls
+          # unless the linker is told to export them. The recording build is
+          # linked without it and exports what the plain build does.
+          if [ -x build/record/src/driver/kirimasim ]; then
+            exported build/record/src/driver/kirimasim > exported-plain.txt
+            diff exported-plain.txt exported-built.txt
+          fi
           if [ "$(uname)" = Darwin ]; then
             for tool in kirimasim unr-targets; do
               strip -x "dist/$ROOT/bin/$tool"

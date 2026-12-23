@@ -74,6 +74,15 @@ file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/lib_toolchain.h
 
 add_executable(kirimasim main.cpp result.cpp wave_capture.cpp coverage_file.cpp native_model.cpp race_files.cpp race_trace.cpp tier_report.cpp vpi_loader.cpp dpi_loader.cpp lib_create.cpp child_process.cpp)
 set_target_properties(kirimasim PROPERTIES ENABLE_EXPORTS ON)
+# DPI-C libraries and VPI plugins call these functions, and nothing in the
+# executable does, so ThinLTO on macOS removes them unless the linker is told
+# to export them (docs/notes/release-pgo-proposal.md, section 2).
+if(APPLE AND KIRIMASIM_PROFILE_USE)
+    target_link_options(kirimasim PRIVATE
+        "LINKER:-exported_symbol,_main"
+        "LINKER:-exported_symbol,_sv[A-Z]*"
+        "LINKER:-exported_symbol,_vpi_*")
+endif()
 target_link_libraries(kirimasim PRIVATE ${CMAKE_DL_LIBS})
 target_include_directories(kirimasim PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 # sir and analysis come in through front, vm and codegen.

@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `%p` and `%0p` print associative arrays with integral, string and structure keys as `'{key:value, ...}` in the order of the keys (21.2.1.6), in `$display`, `$sformatf`, `$monitor` and the other tasks.
 - Assignment patterns for associative arrays, such as `'{"a":1, default:7}`, run wherever an array value can stand (7.9.11). An array holds the default itself, so assignments change it, and `ref` arguments and class properties see it. Assigning another array copies the entries only: the target keeps its own default (7.9.9).
 
+### Changed
+
+- The macOS release archive holds an executable optimized with ThinLTO and a recorded profile. It takes 7% to 24% fewer host instructions on the 28 daily circuits. A build from source changes only with `-DKIRIMASIM_PROFILE_USE=<file>` ([Development Guide](docs/DEVELOPMENT.md#prepare-a-development-checkout)).
+
 ### Fixed
 
 - A conditional operator with an x or z condition no longer stops with an internal error on queues and dynamic arrays whose elements are associative arrays (#350).

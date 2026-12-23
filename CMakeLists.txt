@@ -28,6 +28,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # only after a full build, into compile_commands.json; clang-tidy then fails.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
+include(cmake/ReleaseProfile.cmake)
 include(cmake/Dependencies.cmake)
 
 # Commit of the kirimasim sources, reported by `kirimasim --version`.

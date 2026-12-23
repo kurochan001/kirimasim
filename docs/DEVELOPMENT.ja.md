@@ -24,6 +24,20 @@ ctest --preset dev -N
 ```
 
 `-N`はテストを実行せず一覧を表示します。構成ごとにビルド先は別です。
+
+macOS の配布ファイルには、実行の記録と ThinLTO で最適化した実行ファイルが入ります
+（[説明](notes/release-pgo-proposal.ja.md)）。同じものを Clang で作る手順は次のとおりです。
+
+```sh
+cmake --preset release -B build/record -DKIRIMASIM_PROFILE_GENERATE=ON
+cmake --build build/record --target kirimasim
+python3 tools/record_profile.py --kirimasim build/record/src/driver/kirimasim --output build/kirimasim.profdata
+cmake --preset release -B build/optimized -DKIRIMASIM_PROFILE_USE=build/kirimasim.profdata
+cmake --build build/optimized
+```
+
+記録は、それを作ったソースとコンパイラにだけ合います。どちらかを変えたら記録し直してください。
+
 既定の VM は SIR を解釈します。`--tier=native --tier-check` で、対応する生成 C++ の実行を VM と照合できます。
 ライブラリの境界は[アーキテクチャ](ARCHITECTURE.ja.md)、古い段階名は
 [段階の対応表](notes/phase-renumbering.ja.md)を参照してください。

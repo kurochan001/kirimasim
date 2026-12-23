@@ -2,7 +2,7 @@
 
 [日本語](release-pgo-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-24. Base `866d4aac7`. Status: **approved on 2026-12-24**, all four [questions](#questions) as recommended; nothing is implemented yet. It answers the open question of the [Ibex and Xezim analysis](ibex-xezim-analysis.md) on compiler options.
+Date: 2026-12-24. Base `866d4aac7`. Status: **approved on 2026-12-24**, all four [questions](#questions) as recommended, and in the release workflow for macOS since then. Linux keeps the plain build until it is measured. It answers the open question of the [Ibex and Xezim analysis](ibex-xezim-analysis.md) on compiler options.
 
 **What ran.** Trial builds with Apple Clang 21 on macOS (arm64). Linux and GCC were not run.
 
@@ -70,6 +70,20 @@ The profile belongs to one compiler and one state of the sources. It is made in 
 - The full test suite passes with the optimized executable on each platform. CI today tests the plain build, so the release job runs the suite on the executable that it ships.
 - No design of the daily circuits takes more instructions than with the plain build.
 - The exported DPI-C and VPI functions are the same as before. The workflow compares them only before and after `strip`, so it would not have seen the loss above. It must also compare them with the plain build.
+
+## 6. Checked with the implementation (2026-12-24)
+
+macOS (arm64), Apple Clang 21, the profile of `tools/record_profile.py`: 24 runs of `bench/` and 548 tests of the suite, 9 seconds.
+
+| Condition of section 5 | Result |
+| --- | --- |
+| Full test suite on the optimized build | 26,485 of 26,487 passed. The two failures were not of the executable: the README counts of a branch in work, and a control of the test tools that a busy host outran (fixed since) |
+| Daily circuits, native, host instructions | All 28 take fewer: −6.7% (`gate_udp`) to −23.9% (`fork_join`) |
+| Exported DPI-C and VPI functions | The same 222 in the plain, the recording and the optimized build |
+
+Host instructions a cycle: Ibex `--state=4` −9.0% native and −13.7% on the VM; CVA6 `--state=2` −7.7% native and −7.9% on the VM. The output is the same in every row. Run times were not measured again: the host was busy.
+
+The workflow compares the exports with the recording build, which is linked without ThinLTO, instead of making a third, plain build.
 
 ## Not confirmed
 

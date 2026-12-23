@@ -12,6 +12,10 @@ add_test(NAME tools/gen_random_hook_call_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_random_hook_call_matrix.py --check)
 set_tests_properties(tools/gen_random_hook_call_matrix PROPERTIES LABELS Tools)
 
+# The designs that the release build's profile is recorded with.
+add_test(NAME tools/record_profile_designs
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/record_profile.py --check)
+set_tests_properties(tools/record_profile_designs PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_random_named_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_random_named_matrix.py --check)
 set_tests_properties(tools/gen_random_named_matrix PROPERTIES LABELS Tools)
