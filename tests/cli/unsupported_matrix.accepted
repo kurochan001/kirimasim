@@ -7,6 +7,7 @@ argument_ref_struct
 argument_struct_array
 array_method_property
 array_slice
+associative_display_p
 automatic_in_fork
 automatic_struct_array
 bitstream_cast_literal
