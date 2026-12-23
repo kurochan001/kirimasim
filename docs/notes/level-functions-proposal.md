@@ -106,6 +106,52 @@ If the full run shows another one, it is put to the maintainer first.
 2. The implementation with its tests. The changed expectation goes in a separate commit.
 3. Measurements on Ibex, CVA6 and the daily circuits on a quiet host, with times and build times.
 
+## Result (2026-12-23)
+
+Steps 1 and 2 are done. Host instructions per cycle of the first pushed version (`a19094eec`), native, against `69fdd8643`:
+
+| Design | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Ibex CoreMark to its end, `--state=4` | 402,495 | 318,782 | −20.8% |
+| Ibex CoreMark to its end, `--state=2` | 397,966 | 313,944 | −21.1% |
+| CVA6, cycles 1,000 to 3,000, `--state=2` | 3,761,593 | 3,759,222 | none |
+
+- The output is the same in each row. On the first 5,000 cycles of Ibex and on CVA6, so are the numbers of evaluations, writes, changes and waits.
+- The gain is a little smaller than the prototype's 22%. The difference was not broken down.
+- One condition is not in the proposal: a design has level functions only when at least two of its members qualify. One member alone has no other to wake inside a function.
+- `--tier-check` runs each function on copies of the member's signals and compares the values, the order of the stores and the marked readers with the VM's.
+- Random designs that run with and without the functions are now a unit test. Thirteen known mistakes, among them one for each order rule, were each caught by a test.
+
+### Small islands
+
+The 28 daily circuits showed a loss that the prototype had not. Host instructions, native, against `69fdd8643` for the first column and `cc321c7e0` for the second. These two differ by less than 0.1% on the circuits listed.
+
+| Circuit | `a19094eec` | `866d4aac7` |
+| --- | ---: | ---: |
+| `hierarchy_fanout` | +11.8% | +1.5% |
+| `gate_udp` | +9.5% | +1.6% |
+| `uart_loopback` | +5.4% | +2.1% |
+| `large_memory` | +1.8% | 0.0% |
+| `large_hierarchy` | −8.1% | −8.3% |
+| `bus_fabric` | −7.9% | −7.8% |
+| Geometric mean of all 28 | +0.7% | −0.4% |
+
+There were two causes:
+
+- In `hierarchy_fanout`, 128 islands of three processes wake together. While other islands wait, a store cannot mark the member it wakes, so each level came back as a batch of its own and paid for entering the functions again. A batch with fewer than four awake members now takes the ordinary path in that case. The maintainer approved the rule on December 23.
+- `large_memory` has no island. The new members of two classes had pushed others out of the reach of one load instruction, which lengthened the VM's main loop. They now stand last.
+
+Every circuit still prints the expected result. [Run times of Ibex on December 23](../BENCHMARKS.md#ibex-2026-12-23).
+
+### Build cost
+
+Building the generated code for the first time takes longer, also for CVA6, whose run does not get faster. Medians of two builds with two at a time, against `cc321c7e0`:
+
+| Design | Build before (s) | Build now (s) | Library before (bytes) | Library now (bytes) |
+| --- | ---: | ---: | ---: | ---: |
+| Ibex, `--state=4` | 2.6 | 3.3 | 687,784 | 934,648 |
+| CVA6, `--state=2` | 16.7 | 24.0 | 7,428,728 | 9,747,176 |
+
 ## Not proposed now
 
 - Flip-flops, members of combinational loops and values above 64 bits in the functions.
