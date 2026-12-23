@@ -9,6 +9,10 @@
 
 ## [Unreleased]（未リリース）
 
+## [0.7.2] - 2026-12-24
+
+組み合わせ回路のネイティブ実行を速くし、VPI、DPI-C、並行アサーションの対応範囲を広げ、コンテナーと診断の誤りを直しました。競合のある設計では、更新する前に下の `always @*` の変更を確認してください。
+
 ### 追加
 
 - `unr-targets TOP CLOCK DUT.sv` が、小さな同期回路のモジュールについて、行と分岐の測定点ごとの条件を kirimasim-unr の対応表として出力します（ASSERTION_COVERAGE_SPEC の「カバレッジファイルのコード計測点」）。
@@ -23,7 +27,7 @@
 ### 変更
 
 - `always @*` を、`always_comb` と同じ条件で静的アイランドの中で実行します。Ibex の CoreMark で、ホストの命令数が 18% 減ります。競合のある設計では、同じ時刻の途中の値が変わることがあります。`--state=2` では時刻 0 にも 1 回実行し、入力が 0 のまま変わらないときに出力が 0 のまま残ることをなくします。
-- `--tier=native` で、静的アイランドの同じレベルにある `always_comb`、`always @*`、継続的代入を、1 つの生成関数で実行します。Ibex の CoreMark で、ホストの命令数が 21% 減ります。結果と順序は変わりません。`--report-tier` は、この評価の回数を新しい項目 `fused_evals` に示します。設計の最初のビルドは、これまでより長くかかります。
+- `--tier=native` で、静的アイランドの同じレベルにある `always_comb`、`always @*`、継続的代入を、1 つの生成関数で実行します。Ibex の CoreMark で、ホストの命令数が 21% 減ります。結果と順序は変わりません。`--report-tier` は、この評価の回数を新しい項目 `fused_evals` に示します。設計の最初のビルドは、これまでより長くかかります（Ibex は 2.6 秒から 3.3 秒、CVA6 は 16.7 秒から 24.0 秒）。
 
 ### 修正
 
@@ -887,7 +891,8 @@ P2 が完了し、P3 のネイティブ実行が使えるようになりまし�
 
 - 同時に生きている process を多数作る時間が、その数の 2 乗で増えなくなりました。新しい変数の組を作るたびに、空きの一覧を丸ごと移していました。遅延を待つ子を 4,000,000 個作る場合、release build で 16 秒かかっていたものが 6.7 秒になります。
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/kurochan001/kirimasim/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/kurochan001/kirimasim/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/kurochan001/kirimasim/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/kurochan001/kirimasim/compare/v0.6.1...v0.6.2

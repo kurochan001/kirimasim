@@ -17,13 +17,13 @@ IEEE 1800-2023 time-slot scheduling algorithm, while pursuing practical speed.
 AI assists implementation; people approve specifications, test expectations
 and reviews under the [AI policy](docs/spec/AI_POLICY.md).
 
-[Latest release 0.7.1](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.1) · [P7 complete](#current-status) · [Related repositories and kirima-meta](#related-repositories)
+[Latest release 0.7.2](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.2) · [P7 complete](#current-status) · [Related repositories and kirima-meta](#related-repositories)
 
-**Release 0.7.1 (2026-12-22)** adds expression and FSM coverage, extends array and clocking support, and fixes crashes in testbenches. [Binary archives and installation](docs/USER_MANUAL.md#build-and-version)
+**Release 0.7.2 (2026-12-24)** speeds up native simulation of combinational logic and extends VPI, DPI-C and concurrent assertions. [Binary archives and installation](docs/USER_MANUAL.md#build-and-version)
 
 [P7 exit record](docs/notes/p7-exit.md) · [Changelog](CHANGELOG.md) · [Test results](#test-results) · [Simulation speed](#simulation-speed)
 
-[![P0–P7 are complete. Version 0.7.1 includes design inspection and line, branch, toggle, expression and FSM coverage. SPI passed all ten P7 timing checks. External UVM timing remains pending.](docs/diagrams/development-progress.svg)](#current-status)
+[![P0–P7 are complete. Version 0.7.2 includes design inspection and line, branch, toggle, expression and FSM coverage. SPI passed all ten P7 timing checks. External UVM timing remains pending.](docs/diagrams/development-progress.svg)](#current-status)
 
 <details>
 <summary>P2–P6 milestones through 0.6.1</summary>
@@ -151,6 +151,15 @@ In the [exit measurements](docs/measurements/2026-12-19/p7-exit/README.md), all 
 
 [External UVM timing](docs/measurements/2026-12-19/p7-exit/README.md#external-comparison-pending) is pending. Verilator 5.054 rejected two SPI sequence references. Xezim 0.11.7 dev matched the scoreboard but transferred different data at all four widths.
 
+**Changes in 0.7.2** ([changelog](CHANGELOG.md))
+
+- With `--tier=native`, `always_comb`, `always @*` and continuous assignments of a static island run in shared generated functions. [Ibex CoreMark](#simulation-speed) takes 35% fewer host instructions than in 0.7.1. The first native build of a design takes longer, 24.0 s instead of 16.7 s for CVA6.
+- When upgrading, check designs with races. `always @*` now runs inside static islands, so intermediate values within one time step can differ.
+- VPI applications can read and write arrays, inspect callbacks and system task registrations, and share multichannel files with `$fopen`.
+- DPI-C imports accept fixed-size unpacked formals, also from dynamic arrays and queues.
+- Concurrent assertions can sample run-time selects and fixed arrays and call pure integral functions.
+- The archives add `unr-targets`, which writes tables for [kirimasim-unr](https://github.com/kurochan001/kirimasim-unr).
+
 **Changes in 0.7.1** ([changelog](CHANGELOG.md))
 
 - Measure [logical terms and FSM states and transitions](docs/USER_MANUAL.md#code-coverage) with `--code-coverage=expression,fsm`. Use `--coverage-root` to set the base directory for source paths.
@@ -218,7 +227,7 @@ See also the [runnable examples](docs/P1_FEATURES.md) and the [reference manual]
 
 ### What does not work yet
 
-- In 0.7.1, nonblocking assignments to [class instance properties](docs/P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary), such as `obj.count <= n`, are limited to integral, `real` and `shortreal` properties.
+- In 0.7.2, nonblocking assignments to [class instance properties](docs/P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary), such as `obj.count <= n`, are limited to integral, `real` and `shortreal` properties.
 - [VPI](docs/P1_SUPPORT.md#first-vpi-execution-subset) can `force` and `release` a whole net. These operations are unavailable on individual net bits.
 
 See [remaining work and scope](docs/P1_SUPPORT.md#remaining-work-and-scope) for other limits.
@@ -280,7 +289,7 @@ Binary archives for Linux x86-64 (glibc 2.38 or later) and macOS 14 or later (ar
 `--tier=native` needs a C++20 compiler named `c++`, or one given by `--cxx=`.
 `kirimasim lib-create` needs a source build. A GitHub Actions workflow can
 install an archive with the setup action in `setup/`
-([User Manual](docs/USER_MANUAL.md#use-a-release-in-ci)). Archives after 0.7.1 also
+([User Manual](docs/USER_MANUAL.md#use-a-release-in-ci)). Archives from 0.7.2 on also
 hold `bin/unr-targets`, which writes tables for
 [kirimasim-unr](https://github.com/kurochan001/kirimasim-unr).
 

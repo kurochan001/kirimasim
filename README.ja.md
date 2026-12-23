@@ -16,13 +16,13 @@ kirimasim は、開発初期のオープンソース SystemVerilog シミュレ�
 実用的な速さを目指します。実装に AI を使い、仕様・期待値・レビューは人が承認します。
 [AI 方針](docs/spec/AI_POLICY.ja.md)を参照してください。
 
-[最新リリース 0.7.1](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.1) · [P7 完了](#現在の状態) · [関連リポジトリと kirima-meta](#関連リポジトリ)
+[最新リリース 0.7.2](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.2) · [P7 完了](#現在の状態) · [関連リポジトリと kirima-meta](#関連リポジトリ)
 
-**0.7.1（2026-12-22）** では式と FSM のカバレッジを追加し、配列とクロッキングの対応範囲を広げました。テストベンチが異常終了する問題も修正しました。[バイナリと導入手順](docs/USER_MANUAL.ja.md#ビルドとバージョンの確認)
+**0.7.2（2026-12-24）** では組み合わせ回路のネイティブ実行を速くし、VPI、DPI-C、並行アサーションの対応範囲を広げました。[バイナリと導入手順](docs/USER_MANUAL.ja.md#ビルドとバージョンの確認)
 
 [P7 完了記録](docs/notes/p7-exit.ja.md) · [変更履歴](CHANGELOG.ja.md) · [テスト結果](#テスト結果) · [シミュレーション速度](#シミュレーション速度)
 
-[![P0〜P7 は完了しました。0.7.1 では設計照会と、行・分岐・トグル・式・FSM のカバレッジを利用できます。SPI は P7 の全 10 条件で時間基準を満たしました。他のシミュレータとの UVM 速度比較は保留中です。](docs/diagrams/development-progress.ja.svg)](#現在の状態)
+[![P0〜P7 は完了しました。0.7.2 では設計照会と、行・分岐・トグル・式・FSM のカバレッジを利用できます。SPI は P7 の全 10 条件で時間基準を満たしました。他のシミュレータとの UVM 速度比較は保留中です。](docs/diagrams/development-progress.ja.svg)](#現在の状態)
 
 <details>
 <summary>P2〜P6 の完了時の記録（0.6.1 まで）</summary>
@@ -148,6 +148,15 @@ C の `context` インポートタスクから、エクスポートした SV タ
 
 [他のシミュレータとの UVM 速度比較](docs/measurements/2026-12-19/p7-exit/README.ja.md#外部との速度比較は保留)は保留中です。Verilator 5.054 は SPI のシーケンス参照 2 か所を受け付けませんでした。Xezim 0.11.7 dev ではスコアボードの結果は一致しましたが、4 種類の転送幅すべてでデータが異なりました。
 
+**0.7.2 の変更**（[変更履歴](CHANGELOG.ja.md)）
+
+- `--tier=native` では、静的アイランドの `always_comb`、`always @*`、継続的代入を、まとめて生成した関数で実行します。[Ibex の CoreMark](#シミュレーション速度) で、ホストの命令数が 0.7.1 より 35% 減りました。設計の最初のネイティブビルドは長くなり、CVA6 では 16.7 秒から 24.0 秒になりました。
+- 更新時には、競合のある設計を確認してください。`always @*` を静的アイランドの中で実行するようになり、同じ時刻の途中の値が変わることがあります。
+- VPI アプリケーションから、配列の読み書き、コールバックとシステムタスクの登録の照会、`$fopen` とのマルチチャネルファイルの共有ができます。
+- DPI-C のインポートで、固定長の unpacked 仮引数を使えます。動的配列とキューも渡せます。
+- 並行アサーションで、実行時の選択と固定長配列をサンプリングし、整数を返す純粋な関数を呼べます。
+- アーカイブに、[kirimasim-unr](https://github.com/kurochan001/kirimasim-unr) の対応表を作る `unr-targets` を加えました。
+
 **0.7.1 の変更**（[変更履歴](CHANGELOG.ja.md)）
 
 - `--code-coverage=expression,fsm` で[論理式の項と FSM の状態・遷移](docs/USER_MANUAL.ja.md#code-coverage)を計測できます。ソースの相対パスの基準は `--coverage-root` で指定します。
@@ -201,7 +210,7 @@ C の `context` インポートタスクから、エクスポートした SV タ
 
 ### まだ動かないもの
 
-- 0.7.1 で `obj.count <= n` のようなノンブロッキング代入ができる[クラスのインスタンスプロパティ](docs/P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)は、整数型、`real`、`shortreal` に限ります。
+- 0.7.2 で `obj.count <= n` のようなノンブロッキング代入ができる[クラスのインスタンスプロパティ](docs/P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)は、整数型、`real`、`shortreal` に限ります。
 - [VPI](docs/P1_SUPPORT.ja.md#vpiの最初の実行範囲) では、ネット全体を `force`・`release` できますが、個々のビットには適用できません。
 
 その他の制限は[対応表の「残っている作業と対象範囲」](docs/P1_SUPPORT.ja.md#残っている作業と対象範囲)にあります。
@@ -257,7 +266,7 @@ Linux x86-64（glibc 2.38 以降）と macOS 14 以降（arm64）向けのバイ
 アーカイブから動きます。`--tier=native` には `c++` という名前の C++20 コンパイラ（または `--cxx=` で
 与えるもの）が要ります。`kirimasim lib-create` にはソースからのビルドが要ります。
 GitHub Actions のワークフローは、`setup/` の setup action でアーカイブを入れられます
-（[ユーザーマニュアル](docs/USER_MANUAL.ja.md#ci-でリリースを使う)）。0.7.1 より後のアーカイブには、
+（[ユーザーマニュアル](docs/USER_MANUAL.ja.md#ci-でリリースを使う)）。0.7.2 以降のアーカイブには、
 [kirimasim-unr](https://github.com/kurochan001/kirimasim-unr) の対応表を作る `bin/unr-targets` も入ります。
 
 ## 使い方

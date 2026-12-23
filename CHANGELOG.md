@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-24
+
+This release speeds up native simulation of combinational logic, extends VPI, DPI-C and concurrent assertions, and fixes container and diagnostic errors. Check the change to `always @*` below before upgrading a design with races.
+
 ### Added
 
 - `unr-targets TOP CLOCK DUT.sv` writes the condition of each line and branch point of a small synchronous module, as the target table that kirimasim-unr reads (ASSERTION_COVERAGE_SPEC, "Code points in the coverage file").
@@ -23,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `always @*` now runs inside static islands, under the conditions of `always_comb`. Ibex CoreMark takes 18% fewer host instructions. Intermediate values within one time step can differ in designs with races. With `--state=2`, an `always @*` also runs once at time 0, so an output whose inputs stay 0 is no longer left at 0.
-- With `--tier=native`, the `always_comb`, `always @*` and continuous assignments of one level of a static island now run in one generated function. Ibex CoreMark takes 21% fewer host instructions. Results and their order do not change. `--report-tier` counts these evaluations in the new field `fused_evals`, and the first build of a design takes longer.
+- With `--tier=native`, the `always_comb`, `always @*` and continuous assignments of one level of a static island now run in one generated function. Ibex CoreMark takes 21% fewer host instructions. Results and their order do not change. `--report-tier` counts these evaluations in the new field `fused_evals`, and the first build of a design takes longer: 3.3 s instead of 2.6 s for Ibex, 24.0 s instead of 16.7 s for CVA6.
 
 ### Fixed
 
@@ -1488,7 +1492,8 @@ remaining boundaries.
   was moved whole for each new one. With 4,000,000 children that each
   wait for a delay, the release build took 16 s and now takes 6.7 s.
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/kurochan001/kirimasim/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/kurochan001/kirimasim/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/kurochan001/kirimasim/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/kurochan001/kirimasim/compare/v0.6.1...v0.6.2
