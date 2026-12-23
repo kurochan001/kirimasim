@@ -691,24 +691,22 @@ void Lowerer::prepareModulePaths() {
                     bool port = found.throughInterfacePort;
                     auto written = writtenTerminal(expr, found.declaration);
                     written.direction = sir::TerminalDirection::InOut;
-                    for (const auto* p : cell.body.getPortList())
-                        if (p->kind == ast::SymbolKind::Port) {
-                            const auto& ps = p->as<ast::PortSymbol>();
-                            // A variable leaves through a port that names it.
-                            const auto* inner = ps.getInternalExpr();
-                            if (variable && inner != nullptr &&
-                                inner->kind != ast::ExpressionKind::NamedValue)
-                                continue;
-                            if (port || ps.internalSymbol != symbol ||
-                                (ps.direction != direction &&
-                                 ps.direction != ast::ArgumentDirection::InOut))
-                                continue;
-                            port = true;
-                            written.direction = ps.direction == ast::ArgumentDirection::InOut
-                                                    ? sir::TerminalDirection::InOut
-                                                : output ? sir::TerminalDirection::Output
-                                                         : sir::TerminalDirection::Input;
-                        }
+                    for (const auto* p : connectedPorts(cell.body)) {
+                        // A variable leaves through a port that names it.
+                        const auto* inner = p->getInternalExpr();
+                        if (variable && inner != nullptr &&
+                            inner->kind != ast::ExpressionKind::NamedValue)
+                            continue;
+                        if (port || p->internalSymbol != symbol ||
+                            (p->direction != direction &&
+                             p->direction != ast::ArgumentDirection::InOut))
+                            continue;
+                        port = true;
+                        written.direction = p->direction == ast::ArgumentDirection::InOut
+                                                ? sir::TerminalDirection::InOut
+                                            : output ? sir::TerminalDirection::Output
+                                                     : sir::TerminalDirection::Input;
+                    }
                     if (!port)
                         unsupported(
                             expr.sourceRange.start(),
@@ -835,22 +833,21 @@ void Lowerer::prepareModulePaths() {
                     // Its direction is that of the port it names, if any
                     // (VPI_SPEC.md, "Module paths, timing checks and their
                     // delays"); a net that is no port has none.
-                    if (named != nullptr)
-                        for (const auto* p : cell.body.getPortList())
-                            if (p->kind == ast::SymbolKind::Port &&
-                                p->as<ast::PortSymbol>().internalSymbol == named)
-                                switch (p->as<ast::PortSymbol>().direction) {
-                                    case ast::ArgumentDirection::In:
-                                        declared.data->direction = sir::TerminalDirection::Input;
-                                        break;
-                                    case ast::ArgumentDirection::Out:
-                                        declared.data->direction = sir::TerminalDirection::Output;
-                                        break;
-                                    case ast::ArgumentDirection::InOut:
-                                        declared.data->direction = sir::TerminalDirection::InOut;
-                                        break;
-                                    default: break;
-                                }
+                    for (const auto* p : connectedPorts(cell.body)) {
+                        if (named == nullptr || p->internalSymbol != named) continue;
+                        switch (p->direction) {
+                            case ast::ArgumentDirection::In:
+                                declared.data->direction = sir::TerminalDirection::Input;
+                                break;
+                            case ast::ArgumentDirection::Out:
+                                declared.data->direction = sir::TerminalDirection::Output;
+                                break;
+                            case ast::ArgumentDirection::InOut:
+                                declared.data->direction = sir::TerminalDirection::InOut;
+                                break;
+                            default: break;
+                        }
+                    }
                     declared.dataPolarity = polarity(path.edgePolarity);
                     if (named != nullptr) dataSources.emplace_back(pathDeclarations_.size(), named);
                 }

@@ -9,9 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `input` and `output` ports made of several signals, such as `module m(.p({a, b[5:2]}))`, run, also with signals of different directions in one port (23.2.2.1). A connection of another width is extended or cut as for one port. A call that changes something, in a connection that goes to several signals, is reported as unsupported.
+
 ### Fixed
 
 - A constant function can match a packed tagged union against patterns, which stopped with an internal error (12.6, #353).
+- `inout` ports made of several signals join the right bits when the connection is narrower than the port or the instance is one of an array (23.3.3, 23.3.3.5, #352).
 
 ## [0.7.3] - 2026-12-24
 

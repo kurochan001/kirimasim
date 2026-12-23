@@ -2057,9 +2057,8 @@ void Lowerer::preservePortSlots() {
     for (const auto* sym : instanceSyms_) {
         const auto* cell = sym->as_if<ast::InstanceSymbol>();
         if (!cell) continue;
-        for (const auto* port : cell->body.getPortList()) {
-            const auto* ps = port->as_if<ast::PortSymbol>();
-            if (!ps || !ps->internalSymbol) continue;
+        for (const auto* ps : connectedPorts(cell->body)) {
+            if (!ps->internalSymbol) continue;
             if (const auto it = slots_.find(ps->internalSymbol); it != slots_.end())
                 mark(it->second);
             if (const auto it = structSlots_.find(ps->internalSymbol); it != structSlots_.end()) {
@@ -2841,15 +2840,8 @@ void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
                 continue;
             case ast::SymbolKind::MultiPort:
                 // slang connects each part of a multi-port, ".p({a, b})", as
-                // a port of its own. Inout parts are joined bit by bit (P6
-                // M5 step 4, lowerPorts); parts of other directions are not
-                // supported yet.
-                if (std::ranges::all_of(member.as<ast::MultiPortSymbol>().ports,
-                                        [](const ast::PortSymbol* part) {
-                                            return part->direction == ast::ArgumentDirection::InOut;
-                                        }))
-                    continue;
-                report(member.location, kindWords("module member", ast::toString(member.kind)));
+                // a port of its own, to its own bits of the connection, so
+                // the parent connects them as any other port (lowerPorts).
                 continue;
             default:
                 report(member.location, kindWords("module member", ast::toString(member.kind)));
@@ -2862,6 +2854,20 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
     // input from the parent's expression to the port's net or variable,
     // an output the other way (SIR_SPEC.md 3.5; folding is P3).
     const std::string scope = design_.instance(instanceIds_.at(&child)).scopeName;
+    // slang divides the connection of a multi-port among its parts. That is
+    // one continuous assignment (23.3.3), so a call that changes something
+    // must not run again for each part that takes bits of its result.
+    const bool divided = std::ranges::contains(child.body.getPortList(), ast::SymbolKind::MultiPort,
+                                               &ast::Symbol::kind);
+    std::map<const ast::CallExpression*, unsigned> calls;
+    const auto repeatsCall = [&](const ast::Expression& e) {
+        bool repeats = false;
+        e.visit(ast::makeVisitor([&](auto& visitor, const ast::CallExpression& call) {
+            if (expressionHasSideEffects(call, &effects_) && ++calls[&call] == 2) repeats = true;
+            visitor.visitDefault(call);
+        }));
+        return repeats;
+    };
     for (const ast::PortConnection* conn : child.getPortConnections()) {
         const ast::Symbol& port = conn->port;
         // An interface port connects no value; names through it reach the
@@ -2879,6 +2885,12 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
             // expression also represents an explicit .port(), which must
             // stay unconnected even when the port has a default (23.3.2.2).
             pullUnconnected(child, ps);
+            continue;
+        }
+        if (divided && repeatsCall(*ext)) {
+            report(ext->sourceRange.start(),
+                   "a call that changes something in the connection of a port made of several "
+                   "signals");
             continue;
         }
         // An inout port declared by a port expression, ".p(v[5:2])", joins
@@ -2900,7 +2912,9 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
             continue;
         }
         const slang::SourceLocation sl = ext->sourceRange.start();
-        const std::string name = scope + ".$port." + std::string(ps.name);
+        // A part of a multi-port has no name of its own.
+        const std::string name =
+            scope + ".$port." + std::string(ps.name.empty() ? internal->name : ps.name);
         // A port expression that selects a part of a vector, ".q(v[5:2])"
         // or "module m(v[5:2])", connects those bits alone (23.2.2.1).
         if (const ast::Expression* inner = ps.getInternalExpr();
@@ -2955,6 +2969,15 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
                     const ast::Expression& place = *outputPlace(ext);
                     Val v = emit(sir::Op::Load, design_.slot(s).type, {sir::Operand::slot(s)}, sl);
                     noteRead({s, 0, 0, 0, 0});
+                    // A part of a multi-port is one of a concatenation, whose
+                    // value is unsigned (11.8.1): slang connects it so.
+                    if (const auto* given = outputValueType(*ext);
+                        given != nullptr && given->isIntegral() && !given->isSigned() &&
+                        sir::isSigned(v.type))
+                        v = coerce(v,
+                                   sir::isFourState(v.type) ? sir::u4(v.type.width)
+                                                            : sir::u2(v.type.width),
+                                   sl);
                     // A module path delays the variable where it leaves
                     // through this port, and the delayed value has four
                     // states (O12): it starts unknown (specify contract 2).
@@ -4336,15 +4359,36 @@ const sir::Design& CompileResult::design() const {
     return verified->design();
 }
 
+namespace {
+/// What stands for the port's value in the assignment that slang makes of
+/// an output connection, or null when `e` is not one.
+const ast::Expression* outputValue(const ast::Expression& e) {
+    if (e.kind != ast::ExpressionKind::Assignment) return nullptr;
+    const ast::Expression* r = &e.as<ast::AssignmentExpression>().right();
+    while (r->kind == ast::ExpressionKind::Conversion)
+        r = &r->as<ast::ConversionExpression>().operand();
+    return r->kind == ast::ExpressionKind::EmptyArgument ? r : nullptr;
+}
+}  // namespace
+
 const ast::Expression* outputPlace(const ast::Expression* e) {
-    if (e->kind == ast::ExpressionKind::Assignment) {
-        const auto& a = e->as<ast::AssignmentExpression>();
-        const ast::Expression* r = &a.right();
-        while (r->kind == ast::ExpressionKind::Conversion)
-            r = &r->as<ast::ConversionExpression>().operand();
-        if (r->kind == ast::ExpressionKind::EmptyArgument) return &a.left();
-    }
-    return e;
+    return outputValue(*e) != nullptr ? &e->as<ast::AssignmentExpression>().left() : e;
+}
+
+const ast::Type* outputValueType(const ast::Expression& e) {
+    const ast::Expression* value = outputValue(e);
+    return value != nullptr ? value->type.get() : nullptr;
+}
+
+std::vector<const ast::PortSymbol*> connectedPorts(const ast::InstanceBodySymbol& body) {
+    std::vector<const ast::PortSymbol*> ports;
+    for (const ast::Symbol* port : body.getPortList())
+        if (port->kind == ast::SymbolKind::Port)
+            ports.push_back(&port->as<ast::PortSymbol>());
+        else if (port->kind == ast::SymbolKind::MultiPort)
+            ports.insert(ports.end(), port->as<ast::MultiPortSymbol>().ports.begin(),
+                         port->as<ast::MultiPortSymbol>().ports.end());
+    return ports;
 }
 
 }  // namespace kirimasim::front

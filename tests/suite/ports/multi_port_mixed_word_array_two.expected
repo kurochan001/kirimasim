@@ -1,0 +1,10 @@
+u1[0][1] a=0z00 b=1 v=zz1x00zz
+u1[0][0] a=100z b=0 v=zzzx0zzz
+u1[1][1] a=1x0x b=1 v=zz1x0xzz
+u1[1][0] a=1z01 b=0 v=zzxz10zz
+x=1z010xz101x0x11x0x100z0zx0z0z0011x00
+u1[0][1] a=1x00 b=0 v=zzxx00zz
+u1[0][0] a=100z b=1 v=zz0x0zzz
+u1[1][1] a=x10x b=0 v=zz1x01zz
+u1[1][0] a=xx01 b=1 v=zzzx10zz
+x=xx011zx10x10x01x01100z10x0z1x000xx00

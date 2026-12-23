@@ -225,7 +225,7 @@ MUTANTS = [
     # slang reports a terminal select that is not constant first (since
     # ee345d42), so no test reaches kirimasim's check behind it.
     ('vector module path: a parallel edge-sensitive path ends at one bit', 'src/front/lower_module_path.cpp', 'if (!full && path.edgeIdentifier != ast::EdgeKind::None)', 'if (false)'),
-    ('inout module path: an inout port is a source and a destination', 'src/front/lower_module_path.cpp', '(ps.direction != direction &&\n                                 ps.direction != ast::ArgumentDirection::InOut))', '(ps.direction != direction))'),
+    ('inout module path: an inout port is a source and a destination', 'src/front/lower_module_path.cpp', '(p->direction != direction &&\n                             p->direction != ast::ArgumentDirection::InOut))', '(p->direction != direction))'),
     ('interface module path: a terminal may be named through an interface port', 'src/front/lower_module_path.cpp', 'specifyTerminal(expr, "specify terminal", true, variable);', 'specifyTerminal(expr, "specify terminal", false, variable);'),
     ('variable module path: the port loads the delayed value', 'src/front/lower_module_path.cpp', '                    continue;\n                in.operands[0].id = privateNet.index();', '                    continue;\n                in.operands[0].id = variable.index();'),
     ('variable module path: the port wakes on the delayed value', 'src/front/lower_module_path.cpp', 'if (trigger.range.slot == variable) trigger.range.slot = privateNet;', 'if (trigger.range.slot == variable) static_cast<void>(privateNet);'),
@@ -320,7 +320,11 @@ MUTANTS = [
     ('inout join: a forced port net is joined', 'src/front/lower_net_ports.cpp', '(!inout && port.load == nullptr && forced.contains(inner))', '(port.load == nullptr && forced.contains(inner))'),
     ('inout join: sides of different widths are joined', 'src/front/lower_net_ports.cpp', '(!inout && bits->size() != innerBits.size())', '(bits->size() != innerBits.size())'),
     ('inout join: port expressions are joined', 'src/front/lower.cpp', 'ps.direction == ast::ArgumentDirection::InOut && inner != nullptr &&', 'false && inner != nullptr &&'),
-    ('inout join: multi-ports of inout parts are joined', 'src/front/lower.cpp', 'if (std::ranges::all_of(member.as<ast::MultiPortSymbol>().ports,', 'if (false && std::ranges::all_of(member.as<ast::MultiPortSymbol>().ports,'),
+    # Ports made of several signals (SIR_SPEC.md 3.5; 23.2.2.1, 23.3.3).
+    ('multi-port: an output part is extended with zeros', 'src/front/lower.cpp', 'given != nullptr && given->isIntegral() && !given->isSigned() &&', 'false && given->isIntegral() && !given->isSigned() &&'),
+    ('multi-port: a call whose result is divided is reported', 'src/front/lower.cpp', 'if (divided && repeatsCall(*ext)) {', 'if (false && repeatsCall(*ext)) {'),
+    ('multi-port: a call that one part takes is accepted', 'src/front/lower.cpp', '++calls[&call] == 2) repeats = true;', '++calls[&call] == 1) repeats = true;'),
+    ('multi-port: its signals are ports of the module', 'src/front/lower.cpp', 'else if (port->kind == ast::SymbolKind::MultiPort)\n            ports.insert', 'else if (false)\n            ports.insert'),
     ('inout join: a trireg bit on the outer side keeps its own node', 'src/front/lower_net_ports.cpp', 'if (kinds[b] == sir::SlotKind::Trireg)\n            kinds[b] = kinds[a];\n        else if (kinds[a] != sir::SlotKind::Trireg)', 'if (kinds[a] != sir::SlotKind::Trireg)'),
     ('inout join: a trireg bit on the inner side keeps its own node', 'src/front/lower_net_ports.cpp', 'else if (kinds[a] != sir::SlotKind::Trireg)\n', 'else\n'),
     ('inout join: a trireg bit does not own implicit drivers', 'src/front/lower_net_ports.cpp', 'if (owners[root] == root && ownKind(root) == sir::SlotKind::Trireg &&', 'if (false &&'),
@@ -338,7 +342,7 @@ MUTANTS = [
     ('network delay: the verifier admits no edge on the net', 'src/sir/module_path.cpp', 'if (onNet(edge.first) || onNet(edge.second)) bad("net with a delay joined by a switch");', 'static_cast<void>(edge);'),
     # P6 M7 step 1 (VPI_SPEC.md, "Module paths, timing checks and their delays").
     ('VPI paths: a part-select terminal names no object', 'src/front/lower_module_path.cpp', '    } else if (key->kind != 0) {\n        written.select = sir::TerminalSelect::Part;', '    } else if (false) {\n        written.select = sir::TerminalSelect::Part;'),
-    ('VPI paths: a terminal has the direction of its port', 'src/front/lower_module_path.cpp', '                                                    ? sir::TerminalDirection::InOut\n', '                                                    ? sir::TerminalDirection::Input\n'),
+    ('VPI paths: a terminal has the direction of its port', 'src/front/lower_module_path.cpp', '                                                ? sir::TerminalDirection::InOut\n', '                                                ? sir::TerminalDirection::Input\n'),
     ('VPI paths: a data source has the direction of its port', 'src/front/lower_module_path.cpp', 'declared.data->direction = sir::TerminalDirection::Input;', 'declared.data->direction = sir::TerminalDirection::None;'),
     ('VPI paths: a data source of no port has no direction', 'src/vm/vpi_interpreter.inc', '                                                                               : vpiNoDirection;', '                                                                               : 0;'),
     ('VPI paths: a data source has its polarity', 'src/front/lower_module_path.cpp', 'declared.dataPolarity = polarity(path.edgePolarity);', 'static_cast<void>(path.edgePolarity);'),
@@ -2513,8 +2517,8 @@ MUTANTS = [
      "        endedProgramProcesses_.push_back({p, processes_[p.index()].serial});\n        (void)p;"),
     ("front: an output argument converted to its actual's type is not seen as one",
      "src/front/lower.cpp",
-     "        while (r->kind == ast::ExpressionKind::Conversion)\n"
-     "            r = &r->as<ast::ConversionExpression>().operand();\n", ""),
+     "    while (r->kind == ast::ExpressionKind::Conversion)\n"
+     "        r = &r->as<ast::ConversionExpression>().operand();\n", ""),
     ("front: a bit position is computed in 64 bits whatever the index's width",
      "src/front/lower_select.cpp", "index.width <= 32 ? 64 : index.width + 32", "64"),
     ("vm: an element index is read from its low word only", "src/vm/vm.cpp",

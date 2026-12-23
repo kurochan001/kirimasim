@@ -164,6 +164,14 @@ std::vector<const ast::Expression*> netLvalueParts(const ast::Expression& e);
 /// returned as it is.
 const ast::Expression* outputPlace(const ast::Expression* e);
 
+/// The type of the value that an output connection takes from the port, or
+/// null when `e` is not the assignment that slang makes of one.
+const ast::Type* outputValueType(const ast::Expression& e);
+
+/// The signals that the ports of a module connect, in order: a port made of
+/// several, ".p({a, b})", gives each of them (23.2.2.1).
+std::vector<const ast::PortSymbol*> connectedPorts(const ast::InstanceBodySymbol& body);
+
 /// An unpacked-array element access: the array (a variable, a net or a
 /// member of an unpacked structure) and the index expressions, outermost
 /// dimension first.
