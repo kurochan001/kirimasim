@@ -1176,7 +1176,9 @@ set_tests_properties(tools/gen_relaxed_diagnostic_matrix PROPERTIES LABELS Tools
 add_test(NAME tools/sir_determinism
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_sir_determinism.py
         --kirimasim $<TARGET_FILE:kirimasim>)
-set_tests_properties(tools/sir_determinism PROPERTIES LABELS Tools)
+# It samples the whole suite and grows with it: 263 s under AddressSanitizer on
+# the macOS runner on 2026-12-21, and over the 300 s of the preset two days later.
+set_tests_properties(tools/sir_determinism PROPERTIES LABELS Tools TIMEOUT 600)
 
 add_test(NAME tools/sir_schema_drift
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_sir_schema_drift.py)
