@@ -507,12 +507,17 @@ TEST(LevelFunctions, IslandsAreDeclinedOneByOne) {
     for (auto& m : second) {
         m.island = 1;
         for (auto& range : m.reads)
-            if (range.slot) range.slot += 3;
+            range.slot += 4;
         for (auto& range : m.writes)
-            range.slot += 3;
+            range.slot += 4;
         plan.members.push_back(m);
     }
-    plan.slots.resize(7, k::Domain::Two);
+    plan.slots.resize(8, k::Domain::Two);
+    // The islands wake one after the other.
+    for (const auto steps = plan.steps; auto step : steps) {
+        step[0].first = 4;
+        plan.steps.push_back(step);
+    }
     auto module = moduleFor(plan, 64);
     publish(module);
     const auto both = simulate(plan, &module);

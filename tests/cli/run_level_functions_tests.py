@@ -112,9 +112,9 @@ def design(reader):
   always_comb mid = (o ^ {second}) + back;
   assign out = mid ^ x;
 endmodule""")
-    text.append("module top;\n  logic [3:0] in;")
+    text.append("module top;")
     for n in range(len(CELLS)):
-        text.append(f"  logic [3:0] r{n}, back{n} = 0; cell{n} c{n}(.in(in), .back(back{n}), .out(r{n}));")
+        text.append(f"  logic [3:0] in{n}, r{n}, back{n} = 0; cell{n} c{n}(.in(in{n}), .back(back{n}), .out(r{n}));")
     values = ", ".join(f"r{n}" for n in range(len(CELLS)))
     shape = " ".join(["%b"] * len(CELLS))
     extra = ""
@@ -126,7 +126,7 @@ endmodule""")
         elif reader == "outside":
             text += [f"  always @(c{n}.o) {event}", f"  always @(r{n}) {event}"]
         elif reader == "clocked":
-            text.append(f"  logic [3:0] seen{n} = 0; always_ff @(posedge c{n}.o[0]) seen{n} <= seen{n} + in;")
+            text.append(f"  logic [3:0] seen{n} = 0; always_ff @(posedge c{n}.o[0]) seen{n} <= seen{n} + in{n};")
         elif reader == "feedback":
             text.append(f"  always @(c{n}.o) begin {event} back{n} = c{n}.o >> 2; end")
         elif reader == "late-event":
@@ -139,7 +139,10 @@ endmodule""")
         text.append('  initial begin $dumpfile("wave.vcd"); $dumpvars(0, top); end')
     show = f'$display("settled %0t {shape}", $time, {values});' + extra
     text.append(f"  initial begin\n    #1 {show}")
-    text += [f"    in = {value}; #1 {show}" for value in STEPS]
+    # First each island wakes alone, then all of them in one time step.
+    for delay in ("#1 ", ""):
+        for value in STEPS:
+            text.append("    " + "".join(f"in{n} = {value}; {delay}" for n in range(len(CELLS))) + f"#1 {show}")
     text.append("    $finish;\n  end\nendmodule")
     return "\n".join(text) + "\n"
 
@@ -187,7 +190,7 @@ def matrix(exe, root, reader):
         # The order inside one time step may differ from a run without
         # islands (4.7). The settled values may not.
         settled = [[line for line in lines if line.startswith("settled")] for lines in (flat, output)]
-        assert settled[0] == settled[1] and len(settled[0]) > len(STEPS), (reader, state, settled)
+        assert settled[0] == settled[1] and len(settled[0]) > 2 * len(STEPS), (reader, state, settled)
         assert reader not in ("outside", "feedback", "late-event") or any("event" in l for l in output)
         for n, (destination, body, place) in enumerate(CELLS):
             own = [row for name, row in rows.items()
@@ -222,6 +225,12 @@ def order(exe, work):
   always @(b) $display("on b %b %b %b %b", a, b, c, d);
   always_comb if (c[0]) d = ~c; else d = c;
   assign e = d ^ b;
+  // These wake with d, so that several members are ready at once.
+  for (genvar i = 0; i < 3; i++) begin : more
+    logic [3:0] g;
+    always_comb g = c + i;
+    always @(g) $display("on g%0d %b %b", i, d, g);
+  end
   always @(c or d) $display("on c or d %b %b %b", b, c, d);
   always @(e) begin $display("on e %b", e); if (go) begin go = 0; a = a + 5; end end
   initial begin
@@ -297,7 +306,9 @@ endmodule
         ("loop of members", "  logic [3:0] p, q;\n  assign p = a ^ (q & 4'd0);\n  assign q = ~p;\n"
          "  always_comb y = q;", (), {"always_comb0", "always_comb1", "assign2"}),
         # The resolution of the two drivers runs outside every island.
-        ("two drivers", "  wire [3:0] w;\n  assign w = a;\n  assign w = a;\n  always_comb y = ~w;", (),
+        # Each driver is an island of its own, and they wake one after the other.
+        ("two drivers", "  wire [3:0] w;\n  logic [3:0] a0, a1;\n  always @(z) begin #0 a0 = a; #1 a1 = a; end\n"
+         "  assign w = a0;\n  assign w = a1;\n  always_comb y = ~w;", (),
          {"assign0", "assign1", "always_comb0", "always_comb1", "assign2"}),
         ("force", held.format("force", "release"), (), None),
         ("glitches", "  always_comb y = ~a;\n  initial begin $dumpfile(\"g.vcd\"); $dumpvars; end",
