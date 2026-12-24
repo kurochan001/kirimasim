@@ -11,7 +11,8 @@ docs/notes/p16-m3-procedural-assertions-proposal.md) in tests/suite/proc/.
 `sva_expect_*`: one process runs an `expect` again and again. Its attempt
 begins at the first clock event after the statement is reached, so an `expect`
 reached in the time step of a clock event does not begin there. The statement
-after it, and its action, run in the time step in which the attempt ends.
+after it, and its action, run in the time step in which the attempt ends. The control tasks that turn
+assertions off or end their attempts do not reach it.
 
 `sva_sequence_event_*`: a process waits for each end point of a sequence, by
 an event control, by a `wait` for `triggered`, or in a program that reads
@@ -75,6 +76,14 @@ READS = {
 }
 
 
+# Control tasks that another process calls after each clock event (20.11).
+CONTROLS = {
+    "off": "$assertoff;",
+    "kill": "$assertkill;",
+    "control": "$assertcontrol(5, 16);",
+}
+
+
 def trace_of(name):
     rng = random.Random(zlib.crc32(name.encode()))
     return [(rng.randrange(4), rng.randrange(4)) for _ in range(STEPS)]
@@ -103,9 +112,10 @@ def design(steps, inside, negedge, program):
     return head + start + ["    " + line for line in run] + ["    $finish;", "  end", "endmodule"]
 
 
-def expect_test(place, prop, clock, aligned=False, action="both"):
+def expect_test(place, prop, clock, aligned=False, action="both", control=None):
     name = f"sva_expect_{place}_{prop}_{clock}" + ("_aligned" if aligned else "")
     name += "" if action == "both" else "_" + action
+    name += "" if control is None else "_" + control
     steps = trace_of(name)
     text, program = PROPERTIES[prop]
     argument = place in ("task", "method")
@@ -133,8 +143,11 @@ def expect_test(place, prop, clock, aligned=False, action="both"):
     inside = [declared] if declared else []
     for line in around + runs:
         inside += ["    " + s for s in statement] if line == "{body}" else [line]
-    text = header(name, f"an expect in place {place}, property {prop}, clock {clock}",
-                  "16.17 14.12 14.13")
+    if control is not None:
+        inside.append(f"always @(negedge clk) {CONTROLS[control]}")
+    text = header(name, f"an expect in place {place}, property {prop}, clock {clock}" +
+                  ("" if control is None else f", with {CONTROLS[control][:-1]}"),
+                  "16.17 14.12 14.13" + ("" if control is None else " 20.11"))
     text += design(steps, inside, clock in ("negedge", "default"), place == "program")
     return {name + ".sv": "\n".join(text) + "\n", name + ".expected": "".join(lines)}
 
@@ -166,6 +179,8 @@ def files():
                 out |= expect_test(place, "delay", clock, aligned=True)
     for action in ("pass", "fail"):
         out |= expect_test("initial", "implies", "posedge", action=action)
+    for control in CONTROLS:
+        out |= expect_test("initial", "delay", "posedge", control=control)
     for read in READS:
         for sequence in SEQUENCES:
             for edge in ("posedge", "negedge"):
