@@ -24,7 +24,25 @@ inline std::string_view fullName(std::string_view name) {
 
 namespace kirimasim::kernel {
 Context* vpiContext() noexcept;
-constexpr bool netType(int kind) noexcept { return kind == vpiNet || kind == vpiIntNet; }
+constexpr bool netType(int kind) noexcept {
+    switch (kind) {
+        case vpiNet:
+        case vpiBitNet:
+        case vpiByteNet:
+        case vpiShortIntNet:
+        case vpiIntNet:
+        case vpiLongIntNet:
+        case vpiIntegerNet:
+        case vpiTimeNet:
+        case vpiRealNet:
+        case vpiShortRealNet:
+        case vpiEnumNet:
+        case vpiStructNet:
+        case vpiUnionNet:
+        case vpiPackedArrayNet: return true;
+        default: return false;
+    }
+}
 /// A type of variable that a declaration gives (VPI_SPEC.md, "Objects and
 /// iteration"); arrays, nets, bits and scopes are not.
 constexpr bool variableType(int kind) noexcept {
@@ -42,6 +60,9 @@ constexpr bool variableType(int kind) noexcept {
         case vpiTimeVar:
         case vpiRealVar:
         case vpiShortRealVar:
+        case vpiStructVar:
+        case vpiUnionVar:
+        case vpiPackedArrayVar:
         case vpiEnumVar: return true;
         default: return false;
     }
@@ -108,8 +129,9 @@ struct Vpi::Impl {
         std::vector<vpiHandle> items;
         std::size_t cursor = 0;
         std::int64_t constant = 0;
-        std::uint32_t row = UINT32_MAX;  ///< Of the object model.
-        std::vector<PLI_INT32> indices;  ///< That a select in items stands for.
+        std::uint32_t row = UINT32_MAX;     ///< Of the object model.
+        std::uint32_t member = UINT32_MAX;  ///< The row of its vpiTypespecMember.
+        std::vector<PLI_INT32> indices;     ///< That a select in items stands for.
         std::uint64_t ticks = 0;
         std::unique_ptr<Parameter> parameter;
         std::unique_ptr<Timing> timing;
@@ -220,6 +242,28 @@ struct Vpi::Impl {
     std::optional<std::string> modelText(const Object&, PLI_INT32 property);
     /// One of the like objects that a row stands for, such as a bit.
     vpiHandle modelCopy(std::uint32_t row, vpiHandle owner, std::uint32_t position);
+    // Structures, unions and packed arrays (vpi_aggregate.cpp).
+    /// The row of the typespec of an object, UINT32_MAX without one.
+    std::uint32_t typeOf(vpiHandle);
+    /// That of the type without its leftmost dimension.
+    std::uint32_t elementOf(vpiHandle);
+    /// The ranges or the members of a typespec, in order.
+    std::vector<std::uint32_t> typeParts(std::uint32_t type, int kind) const;
+    /// What an object is a member as, UINT32_MAX for any other object.
+    std::uint32_t typespecMember(const Object&);
+    bool fourState(std::uint32_t type) const;
+    /// The kind and the bounds of a packed part, whose width is known.
+    void shape(VpiObjectInfo&, std::uint32_t type);
+    /// What a part of an object has as its parent: an argument is that of this
+    /// call only, so its parts follow its storage.
+    vpiHandle lasting(vpiHandle);
+    vpiHandle packedMember(vpiHandle whole, std::uint32_t field);
+    vpiHandle storedMember(vpiHandle whole, std::size_t position, std::uint32_t field);
+    /// The members, or the one of a name; nothing for what can have none.
+    std::optional<std::vector<vpiHandle>> members(vpiHandle, std::string_view only = {});
+    std::optional<std::vector<vpiHandle>> elements(vpiHandle);
+    std::vector<vpiHandle> ranges(vpiHandle);
+    std::optional<PLI_INT32> aggregateNumber(vpiHandle, PLI_INT32 property);
     /// Where a net or a variable, or a part of one, meets an assignment, a
     /// primitive or a port (VPI_SPEC.md, "Connections").
     struct Use {

@@ -231,8 +231,13 @@ private:
             row = make(type, symbol.location, kNoRow);
             // Its storage has a name of its own (SIR_SPEC.md 3.1).
             const auto slot = l_.slots_.find(&symbol);
+            const auto structure = l_.structSlots_.find(&symbol);
+            const auto* value = symbol.as_if<ast::ValueSymbol>();
             rows_[row].declared = slot != l_.slots_.end() ? l_.design_.slot(slot->second).name
-                                                          : symbol.getHierarchicalPath();
+                                  : structure != l_.structSlots_.end() && value != nullptr &&
+                                          recordElement(value->getType()).has_value()
+                                      ? l_.structureName(*value, structure->second)
+                                      : symbol.getHierarchicalPath();
         } else
             row = declared(symbol.getHierarchicalPath(), type, symbol.location);
         rows_[row].name = symbol.name;
@@ -426,6 +431,12 @@ private:
                        : field.randMode == ast::RandMode::RandC ? vpi::RandC
                                                                 : vpi::NotRand);
                 link(member, vpi::Typespec, typespec(field.getType()));
+                if (shape.isIntegral()) {
+                    // Where a variable of the type has the member, from the LSB.
+                    number(member, vpi::Offset, static_cast<std::int64_t>(field.bitOffset));
+                    number(member, vpi::Size, field.getType().getBitWidth());
+                    number(member, vpi::Signed, field.getType().isSigned());
+                }
                 if (const auto* value = field.getInitializer())
                     link(member, vpi::Expr, expression(*value, rows_[row].scope));
                 link(row, 0, member);

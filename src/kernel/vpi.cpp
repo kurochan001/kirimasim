@@ -138,7 +138,13 @@ VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
             result.kind = elementType(result);
             result.dimensions.clear();
         }
+        // Without a declared range, the type of the operand has the bounds.
+        if (arg->binding.read && result.type.width > 1 &&
+            !sites[object->site].arguments[object->argument].declaration)
+            shape(result, typeOf(handle));
         if (!arg->name.empty()) result.name = arg->name;
+        // The variable of a call has no path before its name.
+        if (arg->binding.read && result.leafName.empty()) result.leafName = arg->name;
         result.kind = arg->kind != 0              ? arg->kind
                       : arg->name.empty()         ? vpiConstant
                       : arg->binding.net          ? (netType(result.kind) ? result.kind : vpiNet)
@@ -181,6 +187,10 @@ std::optional<std::uint64_t> Vpi::Impl::containerSize(const VpiObjectInfo& info)
 VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
     if (!info.dimensions.empty()) {
         fail("VPI memory value requires an element handle");
+        return {};
+    }
+    if (info.structure) {
+        fail("an unpacked structure or union has no value of its own");
         return {};
     }
     VpiValue out{info.type, std::vector<W4>(wide::chunks(info.type.width))};
@@ -239,6 +249,11 @@ VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
         fail("VPI object has no live value binding");
         return {};
     }
+    // 7.2.1: a two-state member of a four-state packed structure is converted
+    // when it is read.
+    if (!info.type.four && !info.type.real)
+        for (auto& word : out.words)
+            word = {word.a & ~word.b, 0};
     return out;
 }
 VpiValue Vpi::Impl::read(vpiHandle handle) {
@@ -454,7 +469,7 @@ void Vpi::configure(std::vector<std::string> argv, std::string version, int prec
 vpiHandle Vpi::object(VpiObjectInfo info) {
     Impl::Object row;
     row.info = std::move(info);
-    row.named = !row.info.name.empty();
+    row.named = !row.info.name.empty() && !row.info.inArray;
     auto& host = implementation();
     const auto handle = host.add(std::move(row));
     const auto& made = host.get(handle)->info;
@@ -542,12 +557,10 @@ bool Vpi::compileCall(std::uint32_t site, std::uint32_t routine, std::string sco
         return false;
     }
     for (const auto& argument : arguments) {
-        if (argument.scope) {
+        if (argument.reflected) {
             const auto found = host.firstNamed.find(argument.name);
-            if (found == host.firstNamed.end() ||
-                (host.objects[found->second]->info.kind != vpiModule &&
-                 host.objects[found->second]->info.kind != vpiGenScope)) {
-                host.fail("VPI scope argument requires a reflected module or generate scope");
+            if (found == host.firstNamed.end()) {
+                host.fail("VPI argument requires a reflected object");
                 return false;
             }
         }
@@ -586,7 +599,7 @@ bool Vpi::compileCall(std::uint32_t site, std::uint32_t routine, std::string sco
         host.modelHandles[host.modelSites[site]] = row.handle;
     }
     for (std::uint32_t i = 0; i < arguments.size(); ++i) {
-        if (arguments[i].scope) {
+        if (arguments[i].reflected) {
             const auto index = host.firstNamed.at(arguments[i].name);
             row.handles.push_back(reinterpret_cast<vpiHandle>(host.objects[index].get()));
             continue;
@@ -635,7 +648,7 @@ bool Vpi::acceptsArguments(std::uint32_t site,
     if (declared.size() != supplied.size()) return false;
     for (std::size_t i = 0; i < declared.size(); ++i)
         if (declared[i].value.type != supplied[i].value.type ||
-            declared[i].scope != supplied[i].scope)
+            declared[i].reflected != supplied[i].reflected)
             return false;
     return true;
 }

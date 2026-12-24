@@ -1481,6 +1481,9 @@ enum class ForeignVariableKind : std::uint8_t {
     Real,
     ShortReal,
     Enum,
+    Struct,
+    Union,
+    PackedArray,  ///< Of enumerations, structures or unions (IEEE 1800-2023 37.18).
 };
 struct ForeignPort {
     std::string name;
@@ -1526,6 +1529,13 @@ struct ForeignObject {
     std::int32_t generateIndex = 0;
     bool virtualMethod = false;
     std::optional<ForeignUdp> udp;
+    /// An unpacked structure or tagged union has no storage of its own: the
+    /// row of each member in declared order, UINT32_MAX for one that holds
+    /// nothing, and the dimensions of the array that it is an element of,
+    /// those around it included. The rows of members carry the name of the
+    /// declaration, without an index.
+    std::vector<std::uint32_t> members;
+    std::vector<ArrayDim> dims;
 };
 /// Declaration metadata for a whole integral actual, independent of storage
 /// lifetime. Call arguments keep their existing numeric access capabilities.

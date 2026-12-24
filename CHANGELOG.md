@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every constant of Annexes K and M of IEEE 1800-2023 is in `vpi_user.h` and `sv_vpi_user.h`, so that applications that name any of them compile. A name alone does not mean that its operation is provided ([VPI_SPEC](docs/spec/VPI_SPEC.md)).
 - VPI gives the behaviour of a design: processes, statements, continuous assignments, primitives with their terminals, arrays of instances, expressions, constants, selects and calls, with their relations and properties, and `vpiDecompile` (37.10 to 37.12, 37.35, 37.47, 37.58 to 37.79). Selects with variable indices can be read and written. The packages are instances too, and every declared task and function is given ([VPI_SPEC](docs/spec/VPI_SPEC.md#the-object-model)).
 - VPI gives the types of a design: typespecs of nets, variables, ports, arguments and expressions, with their ranges, elements, members and enumeration constants, and the defaults and assignments of parameters (37.25, 37.26, 37.28) ([VPI_SPEC](docs/spec/VPI_SPEC.md#types)).
+- VPI gives the members of structures and unions and the elements of packed arrays, of variables and nets, with their names, values, writes and value-change callbacks, and dynamic arrays and queues their ranges (37.16 to 37.18, 37.22, 37.26). A whole static array, structure or string can be an argument of a system task of an application ([VPI_SPEC](docs/spec/VPI_SPEC.md#structures-unions-and-packed-arrays)).
 - VPI gives the connections of a design: ports with both sides and their bits, the declarations of ports and arguments, the drivers and loads of nets and variables, also through the hierarchy, and the properties of net declarations (37.13 to 37.17, 37.21, 37.46) ([VPI_SPEC](docs/spec/VPI_SPEC.md#connections)).
 
 - `input` and `output` ports made of several signals, such as `module m(.p({a, b[5:2]}))`, run, also with signals of different directions in one port (23.2.2.1). A connection of another width is extended or cut as for one port. A call that changes something, in a connection that goes to several signals, is reported as unsupported.
@@ -29,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- VPI gives a packed structure, a packed union and a packed array of them as `vpiStructVar`, `vpiUnionVar` and `vpiPackedArrayVar`, not as `vpiLogicVar` or `vpiBitVar`, and a net the type of its data type, such as `vpiStructNet` or `vpiEnumNet` (37.16, 37.17). `vpiParent` of an array that is no part of another object is NULL.
 - `vpiFullName` of a package ends with `::` (37.10), so that it differs from a module of the same name.
 - Reading or writing a member of a packed tagged union that its tag does not name ends the run with an error (11.9). It returned the bits of the other member.
 

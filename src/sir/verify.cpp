@@ -58,13 +58,13 @@ bool keyFits(Type operand, Type part) {
 bool variableFits(ForeignVariableKind kind, const Type& type, bool integer) {
     using K = ForeignVariableKind;
     if (kind == K::None) return true;
-    if (kind > K::Enum || (kind == K::Int || kind == K::Integer) != integer) return false;
+    if (kind > K::PackedArray || (kind == K::Int || kind == K::Integer) != integer) return false;
     if (kind == K::Real || kind == K::ShortReal)
         return type.kind == TypeKind::Real || type.kind == TypeKind::ShortReal;
     if (!isIntegral(type) || type.width == 0) return false;
     // logic, integer and time are four-state; bit, byte, shortint, int and
-    // longint two-state; an enumeration takes either.
-    if (kind != K::Enum &&
+    // longint two-state; an enumeration and what is made of parts take either.
+    if (kind < K::Enum &&
         isFourState(type) != (kind == K::Logic || kind == K::Integer || kind == K::Time))
         return false;
     switch (kind) {
@@ -4945,7 +4945,8 @@ private:
                                                 access == "function" || access == "operation" ||
                                                 access == "select";
                         const bool literal = access == "string-literal" || access == "parameter" ||
-                                             access == "container" || access == "scope";
+                                             access == "container" || access == "scope" ||
+                                             access == "object";
                         if (access == "scope" &&
                             (!isValue(i) || ty(i) != u2(1) ||
                              !std::ranges::any_of(d_.foreignObjects, [&](const auto& row) {
@@ -4954,6 +4955,13 @@ private:
                                          row.scopeKind == ForeignScopeKind::Generate);
                              })))
                             bad("VPI scope argument requires a reflected module or generate scope");
+                        if (access == "object" &&
+                            (!isValue(i) || ty(i) != u2(1) ||
+                             !std::ranges::any_of(d_.foreignObjects, [&](const auto& row) {
+                                 return row.name == ops[i + 3].text &&
+                                        (row.slot != kNone || !row.members.empty());
+                             })))
+                            bad("VPI object argument requires a reflected net or variable");
                         if (!bound && !expression && !literal && access != "value")
                             bad("invalid VPI argument access kind");
                         if (unbound == bound || deferred != expression)
@@ -5701,6 +5709,7 @@ std::vector<VerifyError> verify(const Design& design) {
         if (object.scopeKind == ForeignScopeKind::GenerateArray)
             generateArrays.emplace(object.name, object.scope);
     std::set<std::string> foreignNames;
+    std::set<std::uint32_t> foreignMembers;
     for (const auto& object : design.foreignObjects) {
         if (!object.generateArray.empty()) {
             const auto owner = generateArrays.find(object.generateArray);
@@ -5724,8 +5733,33 @@ std::vector<VerifyError> verify(const Design& design) {
             (object.left < INT32_MIN || object.left > INT32_MAX || object.right < INT32_MIN ||
              object.right > INT32_MAX || std::abs(object.left - object.right) >= INT32_MAX ||
              (object.scalar && object.left != object.right) ||
-             object.variable > ForeignVariableKind::Enum))
+             object.variable > ForeignVariableKind::PackedArray))
             errors.push_back({"foreign objects", "invalid automatic declaration"});
+        const bool structure = !object.members.empty();
+        if (structure) {
+            // A member's row follows, belongs to no other structure, and has
+            // the dimensions around it before its own.
+            const auto row = static_cast<std::size_t>(&object - design.foreignObjects.data());
+            for (const auto member : object.members) {
+                if (member == UINT32_MAX) continue;
+                if (member <= row || member >= design.foreignObjects.size() ||
+                    !foreignMembers.insert(member).second) {
+                    errors.push_back({"foreign objects", "invalid member of a structure"});
+                    continue;
+                }
+                const auto& part = design.foreignObjects[member];
+                const auto& dims = part.slot != kNone && part.slot.index() < design.slots.size()
+                                       ? design.slot(part.slot).dims
+                                       : part.dims;
+                if (part.scope != object.scope || dims.size() < object.dims.size() ||
+                    !std::equal(object.dims.begin(), object.dims.end(), dims.begin()))
+                    errors.push_back({"foreign objects", "a member is not of its structure"});
+            }
+            if (object.variable != ForeignVariableKind::Struct &&
+                object.variable != ForeignVariableKind::Union)
+                errors.push_back({"foreign objects", "only a structure or a union has members"});
+        } else if (!object.dims.empty())
+            errors.push_back({"foreign objects", "dimensions without a structure"});
         if (!object.packedRanges.empty()) {
             Type type{};
             if (object.slot != kNone && object.slot.index() < design.slots.size())
@@ -5780,7 +5814,7 @@ std::vector<VerifyError> verify(const Design& design) {
                 static_cast<unsigned>(ForeignScopeKind::ClassParameter) ||
             (int(object.slot != kNone) + int(object.scopeKind != ForeignScopeKind::None) +
                  int(object.parameter != kNone) + int(automaticDeclaration) +
-                 int(object.udp.has_value()) !=
+                 int(object.udp.has_value()) + int(structure) !=
              1))
             errors.push_back({"foreign objects", "reflected scope kind does not match storage"});
         const Constant* parameter = nullptr;
@@ -5819,10 +5853,8 @@ std::vector<VerifyError> verify(const Design& design) {
             (object.integer || !valueType || !isIntegral(*valueType) || valueType->width != 1))
             errors.push_back(
                 {"foreign objects", "reflected scalar requires one-bit integral storage"});
-        if (!automaticDeclaration && object.variable != ForeignVariableKind::None &&
+        if (!automaticDeclaration && !structure && object.variable != ForeignVariableKind::None &&
             (!valueType || object.slot == kNone ||
-             (design.slot(object.slot).kind != SlotKind::Var &&
-              object.variable != ForeignVariableKind::Int) ||
              !variableFits(object.variable, *valueType, object.integer)))
             errors.push_back({"foreign objects", "declared variable type does not fit storage"});
         if (object.scale.unit < kMinTimeExponent || object.scale.unit > kMaxTimeExponent ||

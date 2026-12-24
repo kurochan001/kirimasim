@@ -272,7 +272,7 @@ record ConstraintSet constraintSet owner base randModeField constraintModeField 
 record ForeignPort foreignPort name direction width index
 record ForeignAttribute foreignAttribute name value
 record ForeignUdp foreignUdp process state driver
-record ForeignObject foreignObject name scope leafName scopeKind slot location scale left right integer scalar netWritable ?parameter ?localParameter ?variable ?cell ?automatic ?expanded ?ports ?attributes ?packedRanges ?generateArray ?generateIndex ?virtualMethod ?udp
+record ForeignObject foreignObject name scope leafName scopeKind slot location scale left right integer scalar netWritable ?parameter ?localParameter ?variable ?cell ?automatic ?expanded ?ports ?attributes ?packedRanges ?generateArray ?generateIndex ?virtualMethod ?udp ?members ?dims
 record ForeignArgument foreignArgument site argument left right scalar integer ?variable ?partSelect
 record ModelNumber modelNumber property value
 record ModelText modelText property value

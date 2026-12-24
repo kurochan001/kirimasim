@@ -14,6 +14,17 @@ int dataWidth(vpiHandle object) {
     switch (vpi_get(vpiType, object)) {
         case vpiReg:
         case vpiNet:
+        case vpiBitNet:
+        case vpiByteNet:
+        case vpiShortIntNet:
+        case vpiIntNet:
+        case vpiLongIntNet:
+        case vpiIntegerNet:
+        case vpiTimeNet:
+        case vpiEnumNet:
+        case vpiStructNet:
+        case vpiUnionNet:
+        case vpiPackedArrayNet:
         case vpiMemoryWord:
         case vpiIntegerVar:
         case vpiBitVar:
@@ -23,8 +34,12 @@ int dataWidth(vpiHandle object) {
         case vpiLongIntVar:
         case vpiTimeVar:
         case vpiEnumVar:
+        case vpiPackedArrayVar:
         case vpiRegBit:
         case vpiNetBit: return vpi_get(vpiSize, object);
+        // An unpacked one has no value of its own.
+        case vpiStructVar:
+        case vpiUnionVar: return vpi_get(vpiVector, object) ? vpi_get(vpiSize, object) : 0;
         default: return 0;
     }
 }

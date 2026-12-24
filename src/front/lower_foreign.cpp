@@ -23,10 +23,8 @@ struct DeclarationShape {
     bool scalar = false, integer = false;
     sir::ForeignVariableKind variable = sir::ForeignVariableKind::None;
 };
-// The declared data type that gives a variable its VPI type (37.17, Annex
-// M; VPI_SPEC.md, "Objects and iteration"). Packed structures, unions and
-// arrays of more than one dimension are the logic or bit vector they are
-// stored as until their members are reflected.
+// The declared data type that gives a variable or a net its VPI type (37.16,
+// 37.17, Annex M; VPI_SPEC.md, "Structures, unions and packed arrays").
 sir::ForeignVariableKind variableKind(const ast::Type& type) {
     using V = sir::ForeignVariableKind;
     switch (type.kind) {
@@ -45,10 +43,16 @@ sir::ForeignVariableKind variableKind(const ast::Type& type) {
                        ? V::ShortReal
                        : V::Real;
         case ast::SymbolKind::EnumType: return V::Enum;
-        case ast::SymbolKind::ScalarType:
-        case ast::SymbolKind::PackedArrayType:
-        case ast::SymbolKind::PackedStructType:
-        case ast::SymbolKind::PackedUnionType: return type.isFourState() ? V::Logic : V::Bit;
+        case ast::SymbolKind::ScalarType: return type.isFourState() ? V::Logic : V::Bit;
+        case ast::SymbolKind::PackedArrayType: {
+            // Bits with any number of dimensions keep their own type.
+            const auto* element = &type;
+            while (element->isPackedArray())
+                element = &element->getArrayElementType()->getCanonicalType();
+            return element->isScalar() ? variableKind(*element) : V::PackedArray;
+        }
+        case ast::SymbolKind::PackedStructType: return V::Struct;
+        case ast::SymbolKind::PackedUnionType: return V::Union;
         default: return V::None;
     }
 }
@@ -441,17 +445,24 @@ void Lowerer::buildForeignReflection() {
         if (unit || (block && storage.name.starts_with(path + "~"))) path = storage.name;
         symbols.emplace(std::move(path), symbol);
     }
+    // The declarations whose members have storage, by their first slot.
+    std::map<sir::SlotId, const ast::ValueSymbol*> structures;
+    for (const auto& [symbol, slot] : structSlots_) {
+        const auto* value = symbol->as_if<ast::ValueSymbol>();
+        if (value == nullptr || !recordElement(value->getType()).has_value() ||
+            design_.instance(design_.slot(slot).instance).kind == sir::InstanceKind::Checker)
+            continue;
+        structures.emplace(slot, value);
+    }
     for (const auto& name : design_.names) {
         const auto found = symbols.find(name.path);
-        if (found == symbols.end()) continue;
-        const auto& symbol = found->second->as<ast::ValueSymbol>();
-        const auto& slot = design_.slot(name.slot);
-        if (!sir::isIntegral(slot.type) && slot.type.kind != sir::TypeKind::Real &&
-            slot.type.kind != sir::TypeKind::ShortReal && slot.type.kind != sir::TypeKind::Class &&
-            slot.type.kind != sir::TypeKind::Event &&
-            slot.type.kind != sir::TypeKind::VirtualInterface &&
-            slot.type.kind != sir::TypeKind::String && !sir::isContainer(slot.type))
+        const auto whole = found == symbols.end() ? structures.find(name.slot) : structures.end();
+        if (found == symbols.end() &&
+            (whole == structures.end() || design_.slot(name.slot).name != name.path))
             continue;
+        const auto& symbol =
+            whole == structures.end() ? found->second->as<ast::ValueSymbol>() : *whole->second;
+        const auto& slot = design_.slot(name.slot);
         sir::ForeignObject row;
         row.name = name.path;
         row.leafName = symbol.name;
@@ -483,33 +494,97 @@ void Lowerer::buildForeignReflection() {
             else
                 existing->value = id;
         }
-        if (symbol.kind == ast::SymbolKind::Net)
-            row.expanded = symbol.as<ast::NetSymbol>().expansionHint == ast::NetSymbol::Scalared;
         row.location = loc(symbol.location);
         row.scale = timeScaleOf(*symbol.getParentScope());
-        const auto shape = declarationShape(symbol.getType(), slot.type);
-        const ast::Type* packed = &symbol.getType().getCanonicalType();
-        while (packed->kind == ast::SymbolKind::FixedSizeUnpackedArrayType ||
-               packed->kind == ast::SymbolKind::DynamicArrayType ||
-               packed->kind == ast::SymbolKind::QueueType) {
-            packed = &packed->getArrayElementType()->getCanonicalType();
+        if (whole != structures.end()) {
+            row.slot = sir::kNone;
+            row.netWritable = false;
+            reflectStructure(row, symbol.getType(), structureName(symbol, name.slot), {},
+                             name.slot);
+            continue;
         }
-        while (packed->kind == ast::SymbolKind::PackedArrayType) {
-            const auto& dimension = packed->as<ast::PackedArrayType>();
-            row.packedRanges.push_back({dimension.range.left, dimension.range.right});
-            packed = &dimension.elementType.getCanonicalType();
-        }
-        if (!row.packedRanges.empty() && packed->getBitWidth() > 1)
-            row.packedRanges.push_back({packed->getBitWidth() - 1, 0});
-        if (row.packedRanges.size() == 1 && !sir::isContainer(slot.type)) row.packedRanges.clear();
-        row.left = shape.left;
-        row.right = shape.right;
-        row.scalar = shape.scalar;
-        row.integer = shape.integer;
-        if (slot.kind == sir::SlotKind::Var || shape.variable == sir::ForeignVariableKind::Int)
-            row.variable = shape.variable;
-        reflect(std::move(row));
+        if (symbol.kind == ast::SymbolKind::Net)
+            row.expanded = symbol.as<ast::NetSymbol>().expansionHint == ast::NetSymbol::Scalared;
+        if (reflectShape(row, symbol.getType())) reflect(std::move(row));
     }
+}
+/// The name of a variable whose members have the storage, the first of them
+/// `first`: "<variable>.<member>", and "~2" and so on for a later variable of
+/// the same full name (SIR_SPEC.md 3.1).
+std::string Lowerer::structureName(const ast::ValueSymbol& symbol, sir::SlotId first) const {
+    std::vector<Leaf> leaves;
+    structLeaves(symbol.getType(), "", leaves);
+    auto name = design_.slot(first).name;
+    const auto& member = leaves.front().path;
+    return name.erase(name.rfind(member), member.size());
+}
+/// Whether a VPI object can stand for storage of a type.
+bool Lowerer::reflectable(const sir::Type& type) {
+    using K = sir::TypeKind;
+    return sir::isIntegral(type) || sir::isContainer(type) || type.kind == K::Real ||
+           type.kind == K::ShortReal || type.kind == K::Class || type.kind == K::Event ||
+           type.kind == K::VirtualInterface || type.kind == K::String;
+}
+/// The bounds and the kind of a declaration that has a slot; false for one
+/// that no VPI object can stand for.
+bool Lowerer::reflectShape(sir::ForeignObject& row, const ast::Type& type) {
+    const auto& slot = design_.slot(row.slot);
+    if (!reflectable(slot.type)) return false;
+    const auto shape = declarationShape(type, slot.type);
+    const ast::Type* packed = &type.getCanonicalType();
+    while (packed->kind == ast::SymbolKind::FixedSizeUnpackedArrayType ||
+           packed->kind == ast::SymbolKind::DynamicArrayType ||
+           packed->kind == ast::SymbolKind::QueueType) {
+        packed = &packed->getArrayElementType()->getCanonicalType();
+    }
+    while (packed->kind == ast::SymbolKind::PackedArrayType) {
+        const auto& dimension = packed->as<ast::PackedArrayType>();
+        row.packedRanges.push_back({dimension.range.left, dimension.range.right});
+        packed = &dimension.elementType.getCanonicalType();
+    }
+    if (!row.packedRanges.empty() && packed->getBitWidth() > 1)
+        row.packedRanges.push_back({packed->getBitWidth() - 1, 0});
+    if (row.packedRanges.size() == 1 && !sir::isContainer(slot.type)) row.packedRanges.clear();
+    row.left = shape.left;
+    row.right = shape.right;
+    row.scalar = shape.scalar;
+    row.integer = shape.integer;
+    row.variable = shape.variable;
+    return true;
+}
+/// The rows of an unpacked structure or tagged union and of its members
+/// (37.26). `place` says what they share: the scope, the position and the
+/// time scale. Gives the number of the row, UINT32_MAX without one.
+std::uint32_t Lowerer::reflectStructure(const sir::ForeignObject& place, const ast::Type& type,
+                                        const std::string& name, std::vector<sir::ArrayDim> dims,
+                                        sir::SlotId first) {
+    auto row = place;
+    row.name = name;
+    const auto index = static_cast<std::uint32_t>(design_.foreignObjects.size());
+    const auto record = recordOf(arrayElement(type, dims));
+    if (!record) {
+        row.slot = first;
+        if (!reflectShape(row, type)) return UINT32_MAX;
+        reflect(std::move(row));
+        return index;
+    }
+    row.variable = record->tag() != nullptr ? sir::ForeignVariableKind::Union
+                                            : sir::ForeignVariableKind::Struct;
+    row.dims = dims;
+    reflect(std::move(row));
+    std::vector<std::uint32_t> members;
+    auto part = place;
+    part.attributes.clear();
+    for (const auto* field : record->fields()) {
+        part.leafName = field->name;
+        members.push_back(
+            field->getType().isVoid()
+                ? UINT32_MAX
+                : reflectStructure(part, field->getType(), name + "." + std::string(field->name),
+                                   dims, sir::SlotId{first.index() + leafOffset(*record, *field)}));
+    }
+    design_.foreignObjects[index].members = std::move(members);
+    return index;
 }
 void Lowerer::reflectBlocks(const ast::Scope& scope, const std::string& parent,
                             sir::TimeScale scale) {
@@ -531,6 +606,23 @@ void Lowerer::reflectBlocks(const ast::Scope& scope, const std::string& parent,
         reflect(std::move(row));
         reflectBlocks(block, name, scale);
     }
+}
+/// The full name of a static array, structure or string, which has a VPI object
+/// and no packed value; empty for any other declaration.
+std::string Lowerer::wholeObject(const ast::Symbol& symbol) const {
+    const auto* value = symbol.as_if<ast::ValueSymbol>();
+    if (value == nullptr) return {};
+    const auto& type = value->getType();
+    if (!isAggregate(type) && !isDynamicContainer(type) && !type.isString()) return {};
+    const auto slot = slots_.find(value), first = structSlots_.find(value);
+    const auto id = slot != slots_.end()          ? slot->second
+                    : first != structSlots_.end() ? first->second
+                                                  : sir::SlotId{};
+    if (id == sir::kNone ||
+        design_.instance(design_.slot(id).instance).kind == sir::InstanceKind::Checker)
+        return {};
+    if (first != structSlots_.end()) return structureName(*value, id);
+    return reflectable(design_.slot(id).type) ? design_.slot(id).name : std::string{};
 }
 std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
                                              slang::SourceLocation sl) {
@@ -607,10 +699,15 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
         Val value;
         std::string spelling, kind = "value";
         using E = ast::ExpressionKind;
-        // A container may be passed for its handle. Do not load the
-        // container or expose a packed representation of a heap reference.
-        if (symbol && expression == root && isVariable(*symbol) &&
-            (isDynamicContainer(*expression->type) || expression->type->isString())) {
+        if (const auto whole = expression == root && symbol ? wholeObject(*symbol) : std::string{};
+            !whole.empty()) {
+            kind = "object";
+            spelling = whole;
+            value = constant(sir::u2(1), 0);
+        } else if (symbol && expression == root && isVariable(*symbol) &&
+                   (isDynamicContainer(*expression->type) || expression->type->isString())) {
+            // A container of a call may be passed for its handle. Do not load the
+            // container or expose a packed representation of a heap reference.
             kind = "container";
             spelling = symbol->getHierarchicalPath();
             value = constant(sir::u2(1), expression->type->isString() ? 1 : 0);

@@ -21,8 +21,8 @@ def parts(*rows):
     return [Part(*row) for row in rows]
 
 
-# name: (dimensions before and after the name, the selects that uses have,
-# what the application asks for).
+# name: (dimensions or a type before the name and dimensions after it, the
+# selects that uses have, what the application asks for).
 SHAPES = {
     'scalar': ('', '', parts(('x', 0, 1)), parts(('x', 0, 1))),
     'vector': ('[3:0]', '', parts(('x', 0, 4), ('x[2]', 2, 1), ('x[2:1]', 1, 2),
@@ -37,9 +37,19 @@ SHAPES = {
                      ('x[1][0]', 2, 1))),
     'array': ('[1:0]', '[2:1]', parts(('x[1]', 0, 2), ('x[2][0]', 2, 1), ('x[2]', 2, 2)),
               parts(('x[1]', 0, 2), ('x[2]', 2, 2), ('x[1][1]', 1, 1), ('x[2][0]', 2, 1))),
+    'members': ('pair_t', '', parts(('x', 0, 4), ('x.hi', 2, 2), ('x.lo[0]', 0, 1)),
+                parts(('x', 0, 4), ('x.hi', 2, 2), ('x.hi[1]', 3, 1), ('x.lo', 0, 2),
+                      ('x.lo[1]', 1, 1))),
+    # A net of this type is unsupported.
+    'record': ('record_t', '', parts(('x.lo', 0, 2), ('x.hi', 2, 2), ('x.lo[0]', 0, 1)),
+               parts(('x', 0, 4), ('x.hi', 2, 2), ('x.hi[1]', 3, 1), ('x.lo', 0, 2),
+                     ('x.lo[1]', 1, 1))),
 }
+NET_SHAPES = [shape for shape in SHAPES if shape != 'record']
 
 LEAVES = '''\
+typedef struct packed { logic [1:0] hi, lo; } pair_t;
+typedef struct { logic [1:0] hi, lo; } record_t;
 module drive #(W = 1)(output wire [W-1:0] q);
   assign q = '0;
 endmodule
@@ -130,6 +140,8 @@ def body(shape, forms, variable):
         for i, part in enumerate(SHAPES[shape][2]):
             if FORMS[form].scalar and part.width != 1:
                 continue
+            if form == 'both' and '.' in part.text:
+                continue  # An inout port on a member of a net is unsupported.
             text, own = use(form, part, f'{form}{i}', variable)
             texts.append(text)
             rows += own
@@ -142,6 +154,8 @@ def ask(shape):
 
 def declare(shape, kind):
     before, after = SHAPES[shape][:2]
+    if before.endswith('_t') and kind == 'logic':
+        kind = 'var'
     return f'{kind} {before} x {after}'.replace('  ', ' ').rstrip()
 
 
@@ -158,7 +172,7 @@ def whole(shape):
 
 
 def net_cases():
-    for shape in SHAPES:
+    for shape in NET_SHAPES:
         texts, rows = body(shape, FORMS, False)
         lines = [*COMMON, declare(shape, 'wire') + ';', *texts, ask(shape)]
         expected = answer(shape, rows, False)

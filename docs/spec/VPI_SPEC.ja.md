@@ -80,7 +80,7 @@ P1 VPI 提案の第 2、3 節の該当箇所に優先します。登録により
 
 ### ハンドルの解放とスコープの走査
 
-システム呼び出しの引数が反映済みのモジュールまたは generate スコープを指す場合、`vpiArgument` でそのスコープのハンドルを取得できます。データ値は持ちません。プリミティブの引数は引き続き未対応です。
+システム呼び出しの引数が反映済みのモジュールまたは generate スコープを指す場合、`vpiArgument` でそのスコープのハンドルを取得できます。データ値は持ちません。同じように、静的な配列、構造体、文字列の全体を渡すと、その宣言のオブジェクトになります（2026-12-24 に改定）。automatic 変数の配列や構造体の全体は未対応です。プリミティブの引数は引き続き未対応です。
 
 **オブジェクトの同一性（37.2.2、38.3）。** `vpi_compare_objects` は、
 現在の Context で有効な 2 個の参照が、実在する同じオブジェクトを指すときに 1 を返す。
@@ -162,11 +162,11 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **スライス 3 の範囲。** 提案は、cocotb と UVM が届くオブジェクトをまず確かめるよう求めています。cocotb 2.1.0 の VPI 層（BSD ライセンスの GPI のソース、2026-12-05 に読んだもの）は、スコープの関係を反復してオブジェクトを見つけ、範囲を `vpiRange`、または `vpiLeftRange` と `vpiRightRange` で読み、ベクトルと配列を `vpi_handle_by_index` で添字付けし、ハンドルを 37 章と Annex M の型で分けます。ポート、部分選択、typespec は使いません。UVM は kirimasim の `uvm_hdl` ルーチン（`--uvm-dpi`）を通して設計に届き、それらは名前、サイズ、値、force、release を使います。そのためスライス 3 は、オブジェクトに型を与え、cocotb が使う範囲と反復の関係を加え、`sv_vpi_user.h` を同梱します。ポート、部分選択、`vpi_handle_by_multi_index`、文字列の変数、構造体と共用体のメンバー、typespec、インターフェースとパッケージのスコープは P5 の範囲外で、終了記録に載せます。
 
-**変数の型。** 変数は、宣言したデータ型が与える型を持ちます（37.17、Annex M）。`logic` と `reg` は `vpiLogicVar`（`vpiReg` と同じ番号）、`bit` は `vpiBitVar`、`byte` は `vpiByteVar`、`shortint` は `vpiShortIntVar`、`int` は `vpiIntVar`、`longint` は `vpiLongIntVar`、`integer` は `vpiIntegerVar`、`time` は `vpiTimeVar`、`real` と `realtime` は `vpiRealVar`、`shortreal` は `vpiShortRealVar`、列挙は `vpiEnumVar` です。packed 構造体、packed 共用体、2 次元以上の packed 配列は、メンバーと次元が反映される（P5 の範囲外）まで、格納されているベクトルの型、`vpiLogicVar`（2 状態なら `vpiBitVar`）のままです。タスクと関数の引数も同じ規則に従います。`shortreal` の変数はまだ反映されず、`shortreal` の引数は、このスライスの前と同じく設計のコンパイル時に拒否されます。それらの反映は P5 の範囲外で、終了記録に挙げます。SystemVerilog では `int` 型のネットを `vpiIntNet` として返します。それ以外の対応済みネットと Verilog の互換モードでは `vpiNet` を返します。`vpiNet` の列挙には両方を含めます。`vpiScalar`、`vpiVector`、`vpiSize`、`vpiSigned` の意味は変わりません。
+**変数の型。** 変数は、宣言したデータ型が与える型を持ちます（37.17、Annex M）。`logic` と `reg` は `vpiLogicVar`（`vpiReg` と同じ番号）、`bit` は `vpiBitVar`、`byte` は `vpiByteVar`、`shortint` は `vpiShortIntVar`、`int` は `vpiIntVar`、`longint` は `vpiLongIntVar`、`integer` は `vpiIntegerVar`、`time` は `vpiTimeVar`、`real` と `realtime` は `vpiRealVar`、`shortreal` は `vpiShortRealVar`、列挙は `vpiEnumVar` です。構造体は `vpiStructVar`、共用体は `vpiUnionVar`、要素が列挙、構造体、共用体の packed 配列は `vpiPackedArrayVar` です（[後述](#構造体共用体packed-配列)）。ビットだけの型は、packed 次元がいくつあっても `vpiLogicVar` か `vpiBitVar` です（2026-12-24 に改定）。タスクと関数の引数も同じ規則に従います。`shortreal` の変数はまだ反映されず、`shortreal` の引数は、このスライスの前と同じく設計のコンパイル時に拒否されます。それらの反映は P5 の範囲外で、終了記録に挙げます。ネットも、データ型から同じ規則でネットの型を持ちます。`logic` は `vpiNet`（`vpiLogicNet`）で、ほかに `vpiIntNet`、`vpiTimeNet`、`vpiEnumNet`、`vpiStructNet` などがあります（37.16、2026-12-24 に改定）。Verilog の互換モードでは、どれも `vpiNet` です。`vpiNet` の列挙にはすべてを含めます。`vpiScalar`、`vpiVector`、`vpiSize`、`vpiSigned` の意味は変わりません。
 
 **配列とその要素。** 変数の unpacked 配列は型 `vpiArrayVar`（`vpiRegArray` と同じ番号）を、ネットの unpacked 配列は `vpiNetArray` を持ちます（36.12.1、C.4.3）。`vpiMemory` は関係としてだけ残ります。`vpi_handle_by_index` や反復から得た要素は、要素型の変数の型（上記）か `vpiNet` を持ちます。`vpiMemoryWord` は関係としてだけ残ります。
 
-**範囲。** `vpi_iterate(vpiRange, object)` は、ベクトルの packed 次元の範囲、または配列の unpacked 次元の範囲を左から、型 `vpiRange` のオブジェクトとして返します。`vpi_handle(vpiLeftRange, range)` と `vpi_handle(vpiRightRange, range)` はその境界を定数として、`vpi_get(vpiSize, range)` は添字の数を返します。スカラーには範囲がなく、呼び出しはエラーなしに NULL を返します。オブジェクト自身への `vpiLeftRange` と `vpiRightRange` の意味は変わりません。
+**範囲。** `vpi_iterate(vpiRange, object)` は、ベクトルの packed 次元の範囲、または配列の unpacked 次元の範囲を左から、型 `vpiRange` のオブジェクトとして返します。`vpi_handle(vpiLeftRange, range)` と `vpi_handle(vpiRightRange, range)` はその境界を定数として、`vpi_get(vpiSize, range)` は添字の数を返します。スカラーには範囲がなく、呼び出しはエラーなしに NULL を返します。packed 次元が複数ある変数は、そのすべてを返します。範囲の決まっていない次元を持つ配列は「[構造体、共用体、packed 配列](#構造体共用体packed-配列)」に従います（2026-12-24 に改定）。オブジェクト自身への `vpiLeftRange` と `vpiRightRange` の意味は変わりません。
 
 **反復。** `vpi_iterate(relation, parent)` は、親の種類と関係の組を一つの表で引き、その行が示すオブジェクトを反映の行の順に返します。表にない組は理由とともに失敗し、表にあって返すものがない組はエラーなしに NULL を返します。スコープとは、モジュールのインスタンス、generate スコープ、名前付きの `begin` と `fork` のブロック、タスク、関数のことです。タスクと関数は、設計がそれを呼び、かつ波形のスコープと同じく（WAVEFORM.md 2）静的変数を持つか、登録されたシステムタスク・関数の呼び出しを含むときに反映の行を持ちます。kirimasim は呼ばれるサブルーチンだけを lowering し、そのような行のないものはどの関係も返しません。ほかのものは、下のオブジェクトモデルが返します。表は次のとおりです。
 
@@ -314,6 +314,30 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 **関数。** `vpiFuncType` は、`integer` か `int` を返す関数で `vpiIntFunc`、`time` で `vpiTimeFunc`、実数の型で `vpiRealFunc`、そのほかの整数的な型で `vpiSizedFunc` か `vpiSizedSignedFunc`、残りの、文字列や unpacked 構造体などで `vpiOtherFunc` です。`vpiIntFunc` の説明は Verilog の `integer` の時代のものなので、`int` をこれとする解釈は確認できていません。
 
 **式。** どの演算が typespec を持つかを、37.59 は実装に任せています。kirimasim では、キャストと代入パターンが持ちます。
+
+### 構造体、共用体、packed 配列
+
+*2026-12-24、推奨どおりの選択に対するメンテナーの常設の承認のもとで承認（[提案](../notes/vpi-object-model-proposal.ja.md)の V4）。「オブジェクトと反復」と「型」に加わります。*
+
+| オブジェクト | 一つ | 複数 | 箇条 |
+| --- | --- | --- | --- |
+| `vpiStructVar`、`vpiStructNet`、`vpiUnionVar`、`vpiUnionNet` | `vpiTypespec`、`vpiParent` | `vpiMember`（宣言の順） | 37.16、37.17、37.26 |
+| `vpiPackedArrayVar`、`vpiPackedArrayNet` | `vpiTypespec`、`vpiParent`、`vpiLeftRange`、`vpiRightRange` | `vpiElement`（左の端から）、`vpiRange` | 37.16、37.18 |
+| `vpiArrayVar` | `vpiTypespec`、`vpiParent`、`vpiLeftRange`、`vpiRightRange` | `vpiVarSelect`、`vpiRange` | 37.17、37.22 |
+
+**メンバー。** メンバーは、自分の型を持つネットまたは変数です。名前、`top.s.a` のような完全な名前、値、値の変化のコールバックを持ち、変数のメンバーには `vpi_put_value` で書けます。`vpi_handle_by_name` で得られます。`top.a[1].b.c[0]` のように添字の後ろにあっても構いません。データのないメンバー（`void`）にはオブジェクトがありません。スコープの列挙に、構造体のメンバーは現れません。共用体のメンバーはビットを共有します。一つに書くとほかも変わり、それぞれに付けたコールバックが呼ばれます。
+
+**全体と部分。** packed の構造体、共用体、配列は、自分のビットの値を持ちます。unpacked の構造体と共用体には値がありません。読み書きは理由を付けて失敗し、`vpiSize` はメンバーの数です（37.17、37.26）。4 状態の packed 構造体にある 2 状態のメンバーは、X と Z を 0 と読みます（7.2.1）。構造体と、それと同じビットを持つメンバーは、`vpi_compare_objects` では別のオブジェクトです。
+
+**packed 配列の要素。** 要素が列挙、構造体、共用体の packed 配列は、`vpiElement` または `vpi_handle_by_index` で、要素を 1 次元ずつ返します。その要素もこのような配列なら、やはり `vpiPackedArrayVar` または `vpiPackedArrayNet` です。
+
+**親（37.16、37.17）。** メンバーの `vpiParent` は、それを持つ構造体または共用体です。packed 配列の要素では、それを囲む最も大きい packed 配列、unpacked 配列の要素では、最も大きい unpacked 配列です。ほかのオブジェクトの部分でない宣言には、配列も含めて親がなく、NULL を返します。
+
+**プロパティ。** `vpiStructUnionMember` は、メンバーで 1 です。`vpiPackedArrayMember` は、packed 配列の要素で、列挙、構造体、共用体、packed 配列であるものについて 1 です。`vpiPacked`、`vpiTagged`、`vpiSoft` は構造体と共用体の性質を表します。packed 配列とその要素の `vpiPacked` は 1 です。`vpiArrayType` は unpacked 配列の種類です。列挙は、基底の型に従ってスカラーかベクトルになり、その型の範囲を持ちます。
+
+**範囲。** 構造体と共用体には範囲がありません。packed 配列の範囲は自分の次元だけで、要素の次元を含みません。動的配列とキューの最初の範囲は、いまある要素の範囲、0 から「要素数 − 1」までです。要素のない次元、連想配列、2 番目以降の範囲の決まっていない次元は、サイズが 0 で両端が NULL の範囲になります。
+
+**まだないもの。** 動的配列とキューの要素は、読めますが書けません。文字列に `vpi_put_value` で書くことはできません。packed でもタグ付きでもない共用体と、unpacked 構造体のネットは、言語として未対応です。
 
 ### モジュールパス、タイミングチェックとその遅延（P6 の M7）
 

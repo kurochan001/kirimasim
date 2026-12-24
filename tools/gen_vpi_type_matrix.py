@@ -17,6 +17,7 @@ class Type:
         self.kind, self.base, self.dims, self.after = kind, base, dims, after
         self.name = self.alias = self.element = self.index = self.range = None
         self.packed = self.unpacked = False
+        self.members = []
         self.lines, self.typedefs = [], []
         for name, value in parts.items():
             setattr(self, name, value)
@@ -39,7 +40,7 @@ def plain(word):
 def typedef(name, inner):
     made = Type(inner.kind, name)
     for part in ('element', 'index', 'range', 'packed', 'unpacked', 'lines', 'integral', 'array',
-                 'flags'):
+                 'flags', 'members'):
         if hasattr(inner, part):
             setattr(made, part, getattr(inner, part))
     made.name = name
@@ -88,6 +89,7 @@ def fields(word, *members, packed=0, tagged=0, soft=0):
     made = Type('Struct' if word == 'struct' else 'Union', f'{word} {flags}{{{body}}}',
                 typedefs=[d for _, t, *_ in members for d in t.typedefs], integral=bool(packed))
     made.flags = f' packed {packed} tagged {tagged} soft {soft}'
+    made.members = [(name, t) for name, t, *_ in members]
     made.lines = [(f'member {name}{"".join(f" = {v}" for v in value)} ', t)
                   for name, t, *value in members]
     return made

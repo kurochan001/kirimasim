@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Run a matrix of the object model of VPI in the VM, with generated code and
 from a saved design: that of tools/gen_vpi_model_matrix.py, the connections of
-tools/gen_vpi_connection_matrix.py or the types of tools/gen_vpi_type_matrix.py."""
+tools/gen_vpi_connection_matrix.py, the types of tools/gen_vpi_type_matrix.py or
+the structures and packed arrays of tools/gen_vpi_aggregate_matrix.py."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import difflib
@@ -19,7 +20,8 @@ WAYS = ('vm', 'native', 'saved')
 # matrix: its generator and the application that asks a design.
 MATRICES = {'model': ('gen_vpi_model_matrix.py', 'object_model.c'),
             'connection': ('gen_vpi_connection_matrix.py', 'connections.c'),
-            'type': ('gen_vpi_type_matrix.py', 'types.c')}
+            'type': ('gen_vpi_type_matrix.py', 'types.c'),
+            'aggregate': ('gen_vpi_aggregate_matrix.py', 'aggregates.c')}
 
 
 def load(generator):

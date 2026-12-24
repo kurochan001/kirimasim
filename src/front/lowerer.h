@@ -331,6 +331,13 @@ public:
     /// Every row of `foreignObjects` goes in by reflect(), which keeps the first
     /// of each name for reflected().
     void reflect(sir::ForeignObject row);
+    bool reflectShape(sir::ForeignObject& row, const ast::Type& type);
+    std::uint32_t reflectStructure(const sir::ForeignObject& place, const ast::Type& type,
+                                   const std::string& name, std::vector<sir::ArrayDim> dims,
+                                   sir::SlotId first);
+    std::string structureName(const ast::ValueSymbol& symbol, sir::SlotId first) const;
+    std::string wholeObject(const ast::Symbol& symbol) const;
+    static bool reflectable(const sir::Type& type);
     sir::ForeignObject* reflected(const std::string& name);
     void reflectBlocks(const ast::Scope& scope, const std::string& parent, sir::TimeScale scale);
     /// The rows of the VPI object model (object_model.cpp).

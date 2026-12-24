@@ -1187,6 +1187,80 @@ TEST(VpiFront, DeclaredVariableTypesMustFitTheirStorage) {
     }
 }
 
+// IEEE 1800-2023 37.26: a structure whose members have the storage is a row
+// that names theirs, also through the text form, and the verifier refuses rows
+// that are not of one structure.
+TEST(VpiFront, StructuresNameTheRowsOfTheirMembers) {
+    Capture out;
+    k::Context context({out.file, out.file});
+    Calls calls;
+    const auto routines = registration(context, calls);
+    Source source("module top;typedef struct {byte c;logic [1:0] m[0:1];} in_t;"
+                  "struct {int n;in_t in[2:1];union tagged {void none;real r;} u;} x;"
+                  "int other;initial $test_vpi();endmodule\n");
+    auto compiled = compile(source, routines);
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    const auto tree = [](const s::Design& design) {
+        std::vector<std::string> lines;
+        for (const auto& row : design.foreignObjects) {
+            if (row.members.empty()) continue;
+            auto line = row.name + (row.variable == s::ForeignVariableKind::Union ? " union" : "") +
+                        " dims " + std::to_string(row.dims.size()) + ":";
+            for (const auto member : row.members)
+                line += " " + (member == UINT32_MAX ? "-" : design.foreignObjects[member].name);
+            lines.push_back(std::move(line));
+        }
+        return lines;
+    };
+    const std::vector<std::string> expected{"top.x dims 0: top.x.n top.x.in top.x.u",
+                                            "top.x.in dims 1: top.x.in.c top.x.in.m",
+                                            "top.x.u union dims 0: - top.x.u.r"};
+    EXPECT_EQ(tree(compiled.design()), expected);
+    auto checked = s::verifyDesign(compiled.design());
+    if (!checked.verified) FAIL() << "the design does not verify";
+    const auto printed = s::print1(*checked.verified);
+    if (!printed) FAIL() << "the design cannot be printed";
+    const auto parsed = s::parse1(*printed);
+    if (!parsed.verified) FAIL() << "the design cannot be read back";
+    EXPECT_EQ(tree(parsed.verified->design()), expected);
+
+    const auto rowOf = [](const s::Design& design, std::string_view name) {
+        const auto found = std::ranges::find(design.foreignObjects, name, &s::ForeignObject::name);
+        return static_cast<std::uint32_t>(found - design.foreignObjects.begin());
+    };
+    using Change =
+        void (*)(s::Design&, std::uint32_t whole, std::uint32_t inner, std::uint32_t other);
+    const std::pair<const char*, Change> faults[] = {
+        {"invalid member of a structure",
+         [](auto& d, auto whole, auto, auto) { d.foreignObjects[whole].members[0] = whole; }},
+        {"invalid member of a structure",
+         [](auto& d, auto whole, auto, auto) {
+             d.foreignObjects[whole].members[0] =
+                 static_cast<std::uint32_t>(d.foreignObjects.size());
+         }},
+        {"invalid member of a structure",
+         [](auto& d, auto whole, auto inner, auto) { d.foreignObjects[whole].members[0] = inner; }},
+        {"a member is not of its structure",
+         [](auto& d, auto, auto inner, auto) { d.foreignObjects[inner].dims.push_back({3, 4}); }},
+        {"a member is not of its structure",
+         [](auto& d, auto, auto inner, auto) { d.foreignObjects[inner].dims[0] = {7, 6}; }},
+        {"only a structure or a union has members",
+         [](auto& d, auto whole, auto, auto) {
+             d.foreignObjects[whole].variable = s::ForeignVariableKind::Int;
+         }},
+        {"dimensions without a structure",
+         [](auto& d, auto, auto, auto other) { d.foreignObjects[other].dims.push_back({1, 0}); }},
+        {"reflected scope kind does not match storage",
+         [](auto& d, auto, auto, auto other) { d.foreignObjects[other].members = {UINT32_MAX}; }}};
+    for (const auto& [message, change] : faults) {
+        auto design = compiled.design();
+        change(design, rowOf(design, "top.x"), rowOf(design, "top.x.in"),
+               rowOf(design, "top.other"));
+        const auto errors = s::verify(design);
+        EXPECT_TRUE(std::ranges::contains(errors, message, &s::VerifyError::message)) << message;
+    }
+}
+
 // A force and a release from VPI act on a variable as the statements do
 // (10.6.2, SCHEDULER_SPEC.md 14.4): one that a continuous assignment drives
 // takes the driver's value again when released, and one without a driver

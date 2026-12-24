@@ -4,7 +4,7 @@
 // 37.21, 37.46): what drives and what loads a net, a variable or a part of
 // one. The rows of the object model say where each is written and read; the
 // opposite direction is made of them here, once an application asks.
-#include "kirimasim/kernel/sim.h"
+#include "kirimasim/kernel/context.h"
 #include "vpi_internal.h"
 #include <algorithm>
 #include <cstdlib>
@@ -22,9 +22,7 @@ constexpr bool selectType(int type) noexcept {
 /// A net, a variable or a part of one, as a row or as an object.
 constexpr bool referenceType(int type) noexcept {
     return selectType(type) || netType(type) || variableType(type) || type == vpiNetBit ||
-           type == vpiRegBit || type == vpiNetArray || type == vpiRegArray ||
-           type == vpiStructVar || type == vpiUnionVar || type == vpiPackedArrayVar ||
-           type == vpiChandleVar || type == vpiStructNet || type == vpiPackedArrayNet;
+           type == vpiRegBit || type == vpiNetArray || type == vpiRegArray || type == vpiChandleVar;
 }
 constexpr bool statement(int type) noexcept { return type == vpiForce || type == vpiAssignStmt; }
 std::uint32_t linked(const VpiModelObject& row, int relation) {
@@ -49,8 +47,12 @@ struct Vpi::Impl::Place {
     SlotId slot{0};
     std::uint32_t elem = 0, elems = 1, lsb = 0, width = 0;
     std::optional<std::uint32_t> dynamicIndex;
+    /// The slots of a structure, and how many elements the declaration has:
+    /// one of an array of structures is several of a member that is an array.
+    std::uint32_t slots = 1;
+    std::uint64_t total = 1;
 
-    void take(const VpiObjectInfo& info) {
+    void take(const VpiObjectInfo& info, const Store& store) {
         net = isNet(info);
         slot = info.binding.slot.slot;
         elem = info.binding.slot.elem;
@@ -60,21 +62,33 @@ struct Vpi::Impl::Place {
         elems = 1;
         for (const auto& [left, right] : info.dimensions)
             elems *= static_cast<std::uint32_t>(std::abs(left - right)) + 1;
+        if (info.structure) {
+            slots = info.structure->slots;
+            total = info.structure->elements;
+            width = kEvery;
+        } else if (slot.index() < store.size())
+            total = store.layout(slot).elements;
     }
+    static constexpr std::uint32_t kEvery = 1U << 31U;  ///< More bits than an object has.
     bool bit() const noexcept { return elems == 1 && width == 1; }
     SlotPart part() const noexcept { return {slot, elem, elems, lsb, width}; }
     bool meets(const Place& other) const noexcept {
         if (root != other.root) return false;
         if (whole || other.whole) return true;
-        return slot == other.slot && dynamicIndex == other.dynamicIndex &&
-               elem < other.elem + other.elems && other.elem < elem + elems &&
-               lsb < other.lsb + other.width && other.lsb < lsb + width;
+        return slot.index() < other.slot.index() + other.slots &&
+               other.slot.index() < slot.index() + slots && dynamicIndex == other.dynamicIndex &&
+               elem * other.total < (other.elem + other.elems) * total &&
+               other.elem * total < (elem + elems) * other.total && lsb < other.lsb + other.width &&
+               other.lsb < lsb + width;
     }
     bool covers(const Place& other) const noexcept {
         if (root != other.root || (!whole && other.whole)) return false;
-        return whole || (slot == other.slot && dynamicIndex == other.dynamicIndex &&
-                         elem <= other.elem && other.elem + other.elems <= elem + elems &&
-                         lsb <= other.lsb && other.lsb + other.width <= lsb + width);
+        return whole ||
+               (slot.index() <= other.slot.index() &&
+                other.slot.index() + other.slots <= slot.index() + slots &&
+                dynamicIndex == other.dynamicIndex && elem * other.total <= other.elem * total &&
+                (other.elem + other.elems) * total <= (elem + elems) * other.total &&
+                lsb <= other.lsb && other.lsb + other.width <= lsb + width);
     }
 };
 
@@ -239,7 +253,7 @@ Vpi::Impl::Place Vpi::Impl::placeOf(std::uint32_t row) {
     }
     if (const auto handle = modelHandle(row)) {
         errorPending = false;
-        place.take(info(handle));
+        place.take(info(handle), context.store());
         // A select whose index is outside selects nothing now.
         if (errorPending) place.width = 0;
     }
@@ -374,7 +388,7 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::connections(vpiHandle reference
     const auto subject = info(reference);
     if (errorPending || !referenceType(subject.kind)) return std::nullopt;
     Place place;
-    place.take(subject);
+    place.take(subject, context.store());
     // 37.21: what is local is a question for a net.
     if (!place.net && (relation == vpiLocalDriver || relation == vpiLocalLoad)) return std::nullopt;
     // 37.16, detail 5: which primitives and assignments a vector net meets is

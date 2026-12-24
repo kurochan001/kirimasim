@@ -536,6 +536,8 @@ KIRIMASIM_SIR_FIELD(ForeignObject, generateArray, optional)
 KIRIMASIM_SIR_FIELD(ForeignObject, generateIndex, optional)
 KIRIMASIM_SIR_FIELD(ForeignObject, virtualMethod, optional)
 KIRIMASIM_SIR_FIELD(ForeignObject, udp, optional)
+KIRIMASIM_SIR_FIELD(ForeignObject, members, optional)
+KIRIMASIM_SIR_FIELD(ForeignObject, dims, optional)
 
 KIRIMASIM_SIR_RECORD(ForeignArgument, "foreignArgument")
 KIRIMASIM_SIR_FIELD(ForeignArgument, site, value)

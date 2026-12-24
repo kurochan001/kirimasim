@@ -188,8 +188,7 @@ bool from(From set, int only, int type) {
         case From::TaskCall: return type == vpiTaskCall || type == vpiMethodTaskCall;
         case From::Port: return type == vpiPort || type == vpiPortBit;
         case From::Variable:
-            return variableType(type) || type == vpiArrayVar || type == vpiStructVar ||
-                   type == vpiUnionVar || type == vpiPackedArrayVar || type == vpiChandleVar;
+            return variableType(type) || type == vpiArrayVar || type == vpiChandleVar;
         case From::Typed:
             return from(From::Variable, only, type) || netType(type) || type == vpiNetArray ||
                    type == vpiRegBit || type == vpiNetBit || type == vpiParameter ||
@@ -510,9 +509,13 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
     const auto* object = get(reference);
     const auto* source = object ? modelOf(*object) : nullptr;
     if (!source) {
+        if (relation != vpiTypespec || !object || !object->parent) return std::nullopt;
+        if (const auto field = typespecMember(*object); field != UINT32_MAX) {
+            const auto types = modelTargets(model[field], reference, vpiTypespec);
+            return types.empty() ? vpiHandle{} : types.front();
+        }
         // An element has the type of its array or vector without a dimension.
-        if (relation != vpiTypespec || !object || !object->parent || !object->info.indexed)
-            return std::nullopt;
+        if (!object->info.indexed) return std::nullopt;
         const auto whole = modelRelation(object->parent, vpiTypespec);
         return whole && *whole ? modelRelation(*whole, vpiElemTypespec) : whole;
     }
@@ -597,6 +600,20 @@ std::optional<VpiObjectInfo> Vpi::Impl::modelSelect(vpiHandle handle) {
     const auto type = object->info.kind;
     const bool part = type == vpiPartSelect || type == vpiIndexedPartSelect;
     const auto& source = model[object->row];
+    if (source.declared.empty() && !source.name.empty() && variableType(type) &&
+        std::ranges::contains(source.links, vpiParent, &VpiModelLink::relation)) {
+        // A member of an element that is selected while the design runs.
+        const auto above = modelTargets(source, handle, vpiParent);
+        auto whole = above.empty() ? nullptr : above.front();
+        if (whole && get(whole)->kind == Kind::Model) {
+            if (!modelSelect(whole)) return std::nullopt;
+            whole = get(whole)->items.empty() ? nullptr : get(whole)->items.front();
+        }
+        const auto found = whole ? members(whole, source.name) : std::nullopt;
+        if (!found || found->empty()) return std::nullopt;
+        get(handle)->items = *found;
+        return info(found->front());
+    }
     if (!part && type != vpiBitSelect && type != vpiVarSelect &&
         (!netType(type) ||
          std::ranges::find(source.links, vpiIndex, &VpiModelLink::relation) == source.links.end()))

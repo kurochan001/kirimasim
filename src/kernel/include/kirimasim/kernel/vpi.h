@@ -59,12 +59,27 @@ struct VpiArgument {
     void* context = nullptr;
     std::uint32_t evaluator = 0;
     bool (*evaluate)(void*, std::uint32_t, std::span<W4>) = nullptr;
-    bool scope = false;  ///< Use the existing named scope handle as the argument.
+    /// The argument is the object of that name, a scope or a declaration
+    /// without one value.
+    bool reflected = false;
 };
 struct VpiUdpDriver {
     SlotBits output;
     std::uint32_t delayed = UINT32_MAX;
 };
+/// An unpacked structure or tagged union, whose members have the storage
+/// (SIR_SPEC.md 4.2): the declared object of each, NULL for one that holds
+/// nothing; the dimensions and elements of the array that the declaration
+/// is, those of arrays around it included; and the number of its slots.
+struct VpiStructure {
+    std::vector<vpiHandle> members;
+    std::size_t dimensions = 0;
+    std::uint64_t elements = 1;
+    std::uint32_t slots = 0;
+};
+/// The VPI type of a variable or a net of a type, by the number of its
+/// typespec (IEEE 1800-2023 37.16, 37.17).
+[[nodiscard]] int vpiDeclaredType(int typespec, bool net) noexcept;
 struct VpiObjectInfo {
     std::string name, file, scopeName, parentName, leafName;
     std::uint32_t line = 0;
@@ -91,6 +106,10 @@ struct VpiObjectInfo {
     std::string generateArray;
     std::int32_t generateIndex = 0;
     std::optional<VpiUdpDriver> udp;
+    std::optional<VpiStructure> structure;
+    /// A member of the structures in an array: the name has no index, and the
+    /// object is reached through an element only.
+    bool inArray = false;
 };
 /// P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays"): a
 /// terminal as written: the full name of the object it names and the bits.
@@ -183,6 +202,8 @@ public:
                    bool observe = true);
     vpiHandle object(VpiObjectInfo);
     void attribute(vpiHandle owner, std::string name, VpiValue value);
+    /// The declared members of a structure, after all of them are objects.
+    void structure(vpiHandle whole, std::vector<vpiHandle> members);
     vpiHandle parameter(VpiObjectInfo, VpiValue, int constantType, bool local, std::string text);
     /// A path declaration or a timing check, with its terms (P6 M7).
     vpiHandle timingObject(VpiTimingObject);

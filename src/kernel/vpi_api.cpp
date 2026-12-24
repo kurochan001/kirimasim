@@ -72,7 +72,7 @@ struct ScopeRow {
 bool sameType(PLI_INT32 relation, const VpiObjectInfo& o) {
     return o.kind == relation && !array(o);
 }
-constexpr std::array<ScopeRow, 41> scopeRows{{
+constexpr std::array<ScopeRow, 57> scopeRows{{
     {vpiPropertyDecl, false, sameType},
     {vpiAssertion, false, sameType},
     {vpiClassDefn, false, sameType},
@@ -101,7 +101,19 @@ constexpr std::array<ScopeRow, 41> scopeRows{{
      [](PLI_INT32, const VpiObjectInfo& o) { return o.kind == vpiTask || o.kind == vpiFunction; }},
     {vpiInternalScope, false, [](PLI_INT32, const VpiObjectInfo& o) { return scopeType(o.kind); }},
     {vpiNet, false, [](PLI_INT32, const VpiObjectInfo& o) { return !array(o) && netType(o.kind); }},
+    {vpiBitNet, false, sameType},
+    {vpiByteNet, false, sameType},
+    {vpiShortIntNet, false, sameType},
     {vpiIntNet, false, sameType},
+    {vpiLongIntNet, false, sameType},
+    {vpiIntegerNet, false, sameType},
+    {vpiTimeNet, false, sameType},
+    {vpiRealNet, false, sameType},
+    {vpiShortRealNet, false, sameType},
+    {vpiEnumNet, false, sameType},
+    {vpiStructNet, false, sameType},
+    {vpiUnionNet, false, sameType},
+    {vpiPackedArrayNet, false, sameType},
     {vpiNetArray, false,
      [](PLI_INT32, const VpiObjectInfo& o) { return array(o) && o.binding.net; }},
     {vpiReg, false, sameType},
@@ -115,11 +127,18 @@ constexpr std::array<ScopeRow, 41> scopeRows{{
     {vpiRealVar, false, sameType},
     {vpiShortRealVar, false, sameType},
     {vpiEnumVar, false, sameType},
-    {vpiRegArray, false, [](PLI_INT32, const VpiObjectInfo& o) { return variableArray(o); }},
+    {vpiStructVar, false, sameType},
+    {vpiUnionVar, false, sameType},
+    {vpiPackedArrayVar, false, sameType},
+    {vpiStringVar, false, sameType},
+    // A dynamic array, a queue and an associative array are array variables too.
+    {vpiRegArray, false,
+     [](PLI_INT32, const VpiObjectInfo& o) { return variableArray(o) || o.kind == vpiArrayVar; }},
     {vpiMemory, false, [](PLI_INT32, const VpiObjectInfo& o) { return memory(o); }},
     {vpiVariables, false,
      [](PLI_INT32, const VpiObjectInfo& o) {
-         return variableArray(o) || (!array(o) && kirimasim::kernel::variableType(o.kind));
+         return variableArray(o) || o.kind == vpiArrayVar ||
+                (!array(o) && kirimasim::kernel::variableType(o.kind));
      }},
     {vpiParameter, false, sameType},
     // P6 M7: of a module instance only (VPI_SPEC.md, "Module paths, timing
@@ -415,7 +434,8 @@ extern "C" vpiHandle vpi_handle_by_name(PLI_BYTE8* name, vpiHandle scope) {
         if (auto* object = namedObject(h, path))
             return object->info.unitScope ? vpiHandle{} : reinterpret_cast<vpiHandle>(object);
         if (const auto made = h.modelNamed(path)) return made;
-        // Resolve declared array indices only after exact (including escaped) names.
+        // Resolve members and declared array indices only after exact (including
+        // escaped) names.
         const auto bracket = path.rfind('[');
         if (bracket != std::string::npos && path.back() == ']') {
             const auto digits =
@@ -428,6 +448,14 @@ extern "C" vpiHandle vpi_handle_by_name(PLI_BYTE8* name, vpiHandle scope) {
                 const auto base = vpi_handle_by_name(path.data(), nullptr);
                 if (base) return vpi_handle_by_index(base, index);
             }
+            return vpiHandle{};
+        }
+        if (const auto dot = path.rfind('.'); dot != std::string::npos && dot + 1 < path.size()) {
+            const auto member = path.substr(dot + 1);
+            path.resize(dot);
+            const auto base = vpi_handle_by_name(path.data(), nullptr);
+            const auto found = base ? h.members(base, member) : std::nullopt;
+            if (found && !found->empty()) return found->front();
         }
         return vpiHandle{};
     });
@@ -468,6 +496,12 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
         if (relation == vpiLeftRange || relation == vpiRightRange || relation == vpiIndex) {
             if (!h.get(reference)) return vpiHandle{};
             const auto info = h.info(reference);
+            if (relation != vpiIndex && info.managed && info.dimensions.empty() &&
+                info.kind == vpiArrayVar) {
+                // 37.17, detail 6: those of the leftmost dimension, if any.
+                const auto ranges = h.ranges(reference);
+                return ranges.empty() ? vpiHandle{} : vpi_handle(relation, ranges.front());
+            }
             if (relation == vpiIndex && !info.indexed) {
                 h.fail("VPI index requires an element handle");
                 return vpiHandle{};
@@ -524,7 +558,8 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
                 }
                 return owner;
             }
-            if (netType(object->info.kind) || kirimasim::kernel::variableType(object->info.kind))
+            if (netType(object->info.kind) || kirimasim::kernel::variableType(object->info.kind) ||
+                object->info.kind == vpiArrayVar || object->info.kind == vpiNetArray)
                 return vpiHandle{};
         }
         auto name = h.info(reference).name;
@@ -569,7 +604,7 @@ bool legacyVariable(int kind) {
 }
 int editionType(Edition edition, const VpiObjectInfo& info) {
     if (edition == Edition::SV) return info.kind;
-    if (info.kind == vpiIntNet) return vpiNet;
+    if (netType(info.kind)) return vpiNet;
     if (variableArray(info) && legacyVariable(info.elementKind)) return info.elementKind;
     if (edition == Edition::V1995 || edition == Edition::V2001) {
         if (memory(info)) return vpiMemory;
@@ -670,35 +705,31 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                 (source->kind != Kind::Object && source->kind != Kind::Bound &&
                  source->kind != Kind::Argument))
                 return unsupported();
-            std::vector<std::pair<std::int64_t, std::int64_t>> ranges = info.dimensions;
-            if (ranges.empty() && !info.scalar && !info.type.real && info.type.width > 0)
-                ranges.emplace_back(info.left, info.right);
-            for (const auto& [left, right] : ranges) {
-                Host::Object range;
-                range.kind = Kind::Bound;
-                range.named = false;
-                range.parent = parent;
-                range.info.kind = vpiRange;
-                range.selector = static_cast<std::uint32_t>(iterator.items.size());
-                range.info.left = left;
-                range.info.right = right;
-                range.info.scopeName = info.scopeName;
-                iterator.items.push_back(h.add(std::move(range)));
-            }
+            iterator.items = h.ranges(parent);
+        } else if (kind == vpiMember || kind == vpiElement) {
+            // The members of a structure or a union, and the elements of a
+            // packed array by one dimension (37.26, 37.18).
+            auto parts = kind == vpiMember ? h.members(parent) : h.elements(parent);
+            if (h.errorPending) return vpiHandle{};
+            if (!parts) return unsupported();
+            iterator.items = *std::move(parts);
         } else if (kind == vpiBit) {
             // The bits of a vector net or variable from the left bound.
             if (!source || array(info) || scopeType(info.kind) || info.kind == vpiParameter ||
                 info.type.real || info.kind == vpiRange)
                 return unsupported();
-            if (info.scalar || !info.type.width ||
-                (!info.binding.net && info.kind != vpiReg && info.kind != vpiBitVar))
+            // 37.17, detail 12.
+            if (info.scalar || !info.type.width || info.structure ||
+                (!info.binding.net && info.kind != vpiReg && info.kind != vpiBitVar &&
+                 info.kind != vpiStructVar && info.kind != vpiUnionVar &&
+                 info.kind != vpiPackedArrayVar))
                 return vpiHandle{};
-            auto ranges = info.packedRanges;
-            if (ranges.empty()) ranges.emplace_back(info.left, info.right);
             std::vector<vpiHandle> level{parent};
-            for (const auto& [left, right] : ranges) {
+            while (!packedBit(h.info(level.front()))) {
                 iterator.items.clear();
                 for (const auto container : level) {
+                    const auto [left, right] =
+                        std::pair{h.info(container).left, h.info(container).right};
                     for (auto i = left;; i += left <= right ? 1 : -1) {
                         const auto bit = vpi_handle_by_index(container, static_cast<PLI_INT32>(i));
                         if (!bit) return vpiHandle{};
@@ -709,10 +740,12 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                 level.swap(iterator.items);
             }
             iterator.items = std::move(level);
-        } else if (kind == vpiMemoryWord || (array(info) && (kind == vpiReg || kind == vpiNet))) {
+        } else if (kind == vpiMemoryWord || kind == vpiVarSelect ||
+                   (array(info) && (kind == vpiReg || kind == vpiNet))) {
             // Walk in declaration order with the rightmost dimension fastest.
             if (!source || !array(info) || (kind == vpiMemoryWord && info.dimensions.size() != 1) ||
-                (kind == vpiReg && info.binding.net) || (kind == vpiNet && !info.binding.net))
+                (kind != vpiNet && kind != vpiMemoryWord && info.binding.net) ||
+                (kind == vpiNet && !info.binding.net))
                 return unsupported();
             std::vector<vpiHandle> level{parent};
             for (const auto& [left, right] : info.dimensions) {
@@ -727,6 +760,18 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                 }
                 level.swap(iterator.items);
             }
+            if (kind == vpiVarSelect)
+                for (auto& item : level) {
+                    // The same element, as what 37.19 calls it.
+                    Host::Object select;
+                    select.kind = Kind::Bound;
+                    select.named = false;
+                    select.parent = h.get(item)->parent;
+                    select.member = h.get(item)->member;
+                    select.info = h.get(item)->info;
+                    select.info.kind = vpiVarSelect;
+                    item = h.add(std::move(select));
+                }
             iterator.items = std::move(level);
         } else {
             const bool generateMembers = kind == vpiGenScope && info.kind == vpiGenScopeArray;
@@ -742,6 +787,8 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                     (generateMembers ? o.info.generateArray : o.info.scopeName) != info.name)
                     continue;
                 if (o.row < h.model.size() && h.modelHidden(h.model[o.row])) continue;
+                // A member of a structure is in the structure (37.26).
+                if (o.parent) continue;
                 if (kind == vpiVirtualInterfaceVar && array(o.info) && o.info.elementKind == kind) {
                     const auto root = reinterpret_cast<vpiHandle>(h.objects[i].get());
                     auto items = vpi_iterate(vpiMemoryWord, root);
@@ -822,15 +869,12 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
                 info.dynamicIndex = static_cast<std::uint32_t>(index);
                 info.type = info.dynamicType;
                 info.binding.rootWidth = info.binding.slot.width = info.type.width;
-                info.kind = info.type.four ? vpiReg : vpiBitVar;
                 info.indexed = true;
                 info.index = index;
                 info.parentName = info.name;
                 info.name += "[" + std::to_string(index) + "]";
                 info.leafName += "[" + std::to_string(index) + "]";
-                info.left = info.packedRanges.empty() ? info.type.width - 1
-                                                      : info.packedRanges.front().first;
-                info.right = info.packedRanges.empty() ? 0 : info.packedRanges.front().second;
+                h.shape(info, h.elementOf(handle));
                 Host::Object element;
                 element.kind = Kind::Bound;
                 element.parent = handle;
@@ -840,6 +884,7 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
             }
             if (info.scalar) return vpiHandle{};
             const auto count = static_cast<std::uint64_t>(std::abs(info.left - info.right)) + 1;
+            const bool parts = info.kind == vpiPackedArrayVar || info.kind == vpiPackedArrayNet;
             if (info.type.real ||
                 (!info.binding.isSlot && !info.binding.read && !info.dynamicIndex) ||
                 !info.type.width || info.type.width % count ||
@@ -849,14 +894,7 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
             }
             if (index < std::min(info.left, info.right) || index > std::max(info.left, info.right))
                 return vpiHandle{};
-            auto parent = handle;
-            if (source->kind == Kind::Argument) {
-                Host::Object snapshot;
-                snapshot.kind = Kind::Bound;
-                snapshot.info = info;
-                snapshot.named = false;
-                parent = h.add(std::move(snapshot));
-            }
+            const auto parent = h.lasting(handle);
             info.parentName = info.name;
             info.name += "[" + std::to_string(index) + "]";
             info.index = index;
@@ -882,6 +920,7 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
                 info.left = info.packedRanges.front().first;
                 info.right = info.packedRanges.front().second;
             }
+            if (parts) h.shape(info, h.elementOf(handle));
             Host::Object object;
             object.kind = Kind::Bound;
             object.parent = parent;
@@ -978,6 +1017,7 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
             object->info.kind == vpiFunction)
             if (const auto number = h.modelNumber(*object, property)) return *number;
         if (const auto usual = h.modelUsual(handle, property)) return *usual;
+        if (const auto number = h.aggregateNumber(handle, property)) return *number;
         if (object->kind == Kind::Model) {
             h.fail("unsupported VPI property");
             return 0;
@@ -1038,7 +1078,9 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
             case vpiTimeUnit: return info.unit;
             case vpiTimePrecision: return info.precision;
             case vpiScalar: return int(info.scalar);
-            case vpiVector: return int(!info.type.real && !info.scalar && info.type.width > 0);
+            case vpiVector:
+                return int(!info.type.real && !info.scalar && !info.structure &&
+                           info.type.width > 0);
             default: h.fail("unsupported VPI property"); return 0;
         }
     });
@@ -1096,6 +1138,18 @@ constexpr ConstantName constantNames[] = {
     KIRIMASIM_VPI_NAME(vpiType, vpiUdp),
     KIRIMASIM_VPI_NAME(vpiType, vpiNet),
     KIRIMASIM_VPI_NAME(vpiType, vpiIntNet),
+    KIRIMASIM_VPI_NAME(vpiType, vpiBitNet),
+    KIRIMASIM_VPI_NAME(vpiType, vpiByteNet),
+    KIRIMASIM_VPI_NAME(vpiType, vpiShortIntNet),
+    KIRIMASIM_VPI_NAME(vpiType, vpiLongIntNet),
+    KIRIMASIM_VPI_NAME(vpiType, vpiIntegerNet),
+    KIRIMASIM_VPI_NAME(vpiType, vpiTimeNet),
+    KIRIMASIM_VPI_NAME(vpiType, vpiRealNet),
+    KIRIMASIM_VPI_NAME(vpiType, vpiShortRealNet),
+    KIRIMASIM_VPI_NAME(vpiType, vpiEnumNet),
+    KIRIMASIM_VPI_NAME(vpiType, vpiStructNet),
+    KIRIMASIM_VPI_NAME(vpiType, vpiUnionNet),
+    KIRIMASIM_VPI_NAME(vpiType, vpiPackedArrayNet),
     KIRIMASIM_VPI_NAME(vpiType, vpiNetArray),
     KIRIMASIM_VPI_NAME(vpiType, vpiMemory),
     KIRIMASIM_VPI_NAME(vpiType, vpiMemoryWord),
@@ -1656,6 +1710,15 @@ bool sameReference(Host& host, vpiHandle left, vpiHandle right) {
         if (!a || !b) return false;
         if (a->kind == Kind::Model && b->kind == Kind::Model && a->row == b->row)
             return a->constant == b->constant;
+        // A member can have the bits of the whole, and an element of a packed
+        // array those of the array.
+        const auto declared = [](const Host::Object& o) {
+            return o.kind == Kind::Object || o.kind == Kind::Bound;
+        };
+        if (declared(*a) && declared(*b) &&
+            (host.typespecMember(*a) != host.typespecMember(*b) ||
+             a->info.packedRanges.size() != b->info.packedRanges.size()))
+            return false;
         if (a->info.dynamicIndex || b->info.dynamicIndex) {
             const auto& x = a->info.binding.slot;
             const auto& y = b->info.binding.slot;
@@ -1677,7 +1740,14 @@ bool sameReference(Host& host, vpiHandle left, vpiHandle right) {
         const auto x = currentView(host, *a);
         const auto y = currentView(host, *b);
         if (!x.binding || !y.binding || x.dimensions != y.dimensions) return false;
+        if (a->info.structure && b->info.structure)
+            return a->info.structure->members == b->info.structure->members &&
+                   x.binding->slot.elem == y.binding->slot.elem;
         const auto& storage = *x.binding;
+        // A handle in a slot, such as a string, is never read as bits.
+        if (a->info.managed && b->info.managed && declared(*a) && declared(*b))
+            return storage.slot.slot == y.binding->slot.slot &&
+                   storage.slot.elem == y.binding->slot.elem;
         if (storage.isSlot || storage.read || storage.rootWidth != 0) {
             if (!sameStorage(storage, *y.binding)) return false;
             if (!storage.isSlot) return true;

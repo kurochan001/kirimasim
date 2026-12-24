@@ -57,8 +57,8 @@ inline constexpr N Size = 4, DefName = 9, Direction = 20, TermIndex = 30, Streng
                    Scalar = 17, Vector = 18, Signed = 65, PortIndex = 29, PortType = 611,
                    ConnByName = 21, ExplicitName = 19, Generic = 653, NetType = 22,
                    ExplicitScalared = 23, ExplicitVectored = 24, ImplicitDecl = 26,
-                   ChargeStrength = 27, Packed = 630, Tagged = 632, Soft = 639, ArrayType = 606,
-                   RandType = 610, IsModPort = 669, LocalParam = 70, FuncType = 44;
+                   ChargeStrength = 27, Packed = 630, Offset = 60, Tagged = 632, Soft = 639,
+                   ArrayType = 606, RandType = 610, IsModPort = 669, LocalParam = 70, FuncType = 44;
 // Values of properties.
 inline constexpr N Input = 1, Output = 2, Inout = 3, PosIndexed = 1, NegIndexed = 2, CaseExact = 1,
                    CaseX = 2, CaseZ = 3, AlwaysComb = 2, AlwaysFF = 3, AlwaysLatch = 4,

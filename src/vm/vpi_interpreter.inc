@@ -52,8 +52,8 @@ static bool evaluateArgument(void* context, std::uint32_t id, std::span<W4> out)
     return true;
 }
 static void argumentMetadata(kernel::VpiArgument& arg, const std::string& kind) {
-    if (kind == "scope") {
-        arg.scope = true;
+    if (kind == "scope" || kind == "object") {
+        arg.reflected = true;
         arg.available = false;
     } else if (kind == "container") {
         arg.kind = arg.value.words.front().a != 0 ? vpiStringVar : vpiArrayVar;
@@ -131,25 +131,34 @@ std::vector<kernel::VpiArgument> foreignArguments(const sir::Instr& in, Argument
     }
     return arguments;
 }
-// The VPI type of a declared variable (VPI_SPEC.md, "Objects and
+// The VPI type of a declared variable or net (VPI_SPEC.md, "Objects and
 // iteration"); a row without a declared type keeps the older reading.
-static int variableType(sir::ForeignVariableKind kind, bool integer, bool real) {
+static int declaredType(sir::ForeignVariableKind kind, bool integer, bool real, bool net = false) {
     using V = sir::ForeignVariableKind;
-    switch (kind) {
-        case V::Logic: return vpiLogicVar;
-        case V::Bit: return vpiBitVar;
-        case V::Byte: return vpiByteVar;
-        case V::ShortInt: return vpiShortIntVar;
-        case V::Int: return vpiIntVar;
-        case V::LongInt: return vpiLongIntVar;
-        case V::Integer: return vpiIntegerVar;
-        case V::Time: return vpiTimeVar;
-        case V::Real: return vpiRealVar;
-        case V::ShortReal: return vpiShortRealVar;
-        case V::Enum: return vpiEnumVar;
-        case V::None: break;
-    }
-    return real ? vpiRealVar : integer ? vpiIntegerVar : vpiReg;
+    const auto type = [&] {
+        switch (kind) {
+            case V::Logic: return vpiLogicTypespec;
+            case V::Bit: return vpiBitTypespec;
+            case V::Byte: return vpiByteTypespec;
+            case V::ShortInt: return vpiShortIntTypespec;
+            case V::Int: return vpiIntTypespec;
+            case V::LongInt: return vpiLongIntTypespec;
+            case V::Integer: return vpiIntegerTypespec;
+            case V::Time: return vpiTimeTypespec;
+            case V::Real: return vpiRealTypespec;
+            case V::ShortReal: return vpiShortRealTypespec;
+            case V::Enum: return vpiEnumTypespec;
+            case V::Struct: return vpiStructTypespec;
+            case V::Union: return vpiUnionTypespec;
+            case V::PackedArray: return vpiPackedArrayTypespec;
+            case V::None: break;
+        }
+        return net       ? vpiLogicTypespec
+               : real    ? vpiRealTypespec
+               : integer ? vpiIntegerTypespec
+                         : vpiLogicTypespec;
+    }();
+    return kernel::vpiDeclaredType(type, net);
 }
 // P6 M7: the path declarations and timing checks of each instance, with
 // their terms (VPI_SPEC.md, "Module paths, timing checks and their delays").
@@ -377,7 +386,15 @@ bool prepareVpi() {
             info.scopeName = info.parentName = d_.instances[instance.parent.index()].scopeName;
         vpi_.object(std::move(info));
     }
-    for (const auto& declaration : d_.foreignObjects) {
+    // The objects with a place for a value, and which of them are parts of an
+    // element of an array of structures.
+    std::vector<vpiHandle> declared(d_.foreignObjects.size());
+    std::vector<bool> inArray(d_.foreignObjects.size());
+    for (std::size_t i = 0; i < d_.foreignObjects.size(); ++i)
+        for (const auto member : d_.foreignObjects[i].members)
+            if (member != UINT32_MAX) inArray[member] = inArray[i] || !d_.foreignObjects[i].dims.empty();
+    for (std::size_t row = 0; row < d_.foreignObjects.size(); ++row) {
+        const auto& declaration = d_.foreignObjects[row];
         if (declaration.slot == sir::kNone) {
             kernel::VpiObjectInfo info;
             info.name = declaration.name;
@@ -464,8 +481,17 @@ bool prepareVpi() {
                 case sir::ForeignScopeKind::Assertion: info.kind = vpiAssertion; break;
                 case sir::ForeignScopeKind::Nettype: info.kind = vpiNettypeDecl; break;
                 case sir::ForeignScopeKind::None:
+                    if (!declaration.members.empty()) {
+                        info.elementKind = declaredType(declaration.variable, false, false);
+                        info.kind = declaration.dims.empty() ? info.elementKind : vpiArrayVar;
+                        for (const auto& dim : declaration.dims)
+                            info.dimensions.emplace_back(dim.left, dim.right);
+                        info.inArray = inArray[row];
+                        declared[row] = vpi_.object(std::move(info));
+                        continue;
+                    }
                     if (!declaration.automatic) return false;
-                    info.kind = variableType(declaration.variable, declaration.integer, false);
+                    info.kind = declaredType(declaration.variable, declaration.integer, false);
                     info.left = declaration.left;
                     info.right = declaration.right;
                     info.scalar = declaration.scalar;
@@ -487,8 +513,8 @@ bool prepareVpi() {
         info.scalar = declaration.scalar;
         const bool net = slot.kind != sir::SlotKind::Var;
         info.elementKind =
-            net ? (declaration.variable == sir::ForeignVariableKind::Int ? vpiIntNet : vpiNet)
-                : variableType(declaration.variable, declaration.integer, info.type.real);
+            declaredType(declaration.variable, declaration.integer, info.type.real, net);
+        info.inArray = inArray[row];
         // Managed handles expose identity and relations, never their raw storage as bits.
         const bool opaque = slot.type.kind == sir::TypeKind::Event ||
                             slot.type.kind == sir::TypeKind::Class ||
@@ -526,13 +552,21 @@ bool prepareVpi() {
         info.binding.rootWidth = info.type.width;
         for (const auto& dim : slot.dims)
             info.dimensions.emplace_back(dim.left, dim.right);
-        const auto owner = vpi_.object(std::move(info));
+        const auto owner = declared[row] = vpi_.object(std::move(info));
         for (const auto& attribute : declaration.attributes) {
             const auto& constant = d_.constant(attribute.value);
             vpi_.attribute(
                 owner, attribute.name,
                 {foreignType(constant.type), chunks(Operand::constant(attribute.value))});
         }
+    }
+    // Inner structures first: their rows come after those around them.
+    for (auto row = d_.foreignObjects.size(); row-- > 0;) {
+        if (d_.foreignObjects[row].members.empty()) continue;
+        std::vector<vpiHandle> members;
+        for (const auto member : d_.foreignObjects[row].members)
+            members.push_back(member == UINT32_MAX ? nullptr : declared[member]);
+        vpi_.structure(declared[row], std::move(members));
     }
     vpi_.model(
         [](void* owner, auto& rows, auto& files) {
@@ -587,7 +621,7 @@ bool prepareVpi() {
                                 declaration.partSelect ? vpiPartSelect
                                 : declaration.variable == sir::ForeignVariableKind::None
                                     ? 0
-                                    : variableType(declaration.variable, declaration.integer,
+                                    : declaredType(declaration.variable, declaration.integer,
                                                    false)};
                     if (ops[i].kind == Operand::Kind::Const) {
                         arg.value.words = chunks(ops[i]);
