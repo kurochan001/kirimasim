@@ -149,7 +149,7 @@ TEST(PatternSir, FixedShapesNamedPositionalAndFirstUnionMember) {
     tagged.tag = "tag";
     p.print(p.format(p.layout(tagged), {values[0], values[1]}));
     p.end();
-    expectOutput(p, "'{a:'{7, 9}, \\int :11}\n'{'{7, 9}, 11}\n'{first:'{7, 9}}\ntag:'{7, 9}\n");
+    expectOutput(p, "'{a:'{7, 9}, \\int :11}\n'{'{7, 9}, 11}\n'{first:'{7, 9}}\n'{tag:'{7, 9}}\n");
 }
 
 TEST(PatternSir, TaggedUnionsPrintTheMemberThatTheirTagNames) {
@@ -189,8 +189,8 @@ TEST(PatternSir, TaggedUnionsPrintTheMemberThatTheirTagNames) {
     const auto checked = validatePatterns(p.d);
     ASSERT_TRUE(checked.errors.empty());
     EXPECT_EQ(checked.shapes[root.index()].leaves, 5U);
-    expectOutput(p, "None\nNum:7\nTwo:'{8, 9}\n\\end :X\nTwo:'{8, 9}\nx\n"
-                    "A:9\nB\nC:-1\n3\nOnly:9\n");
+    expectOutput(p, "'{None}\n'{Num:7}\n'{Two:'{8, 9}}\n'{\\end :X}\n'{Two:'{8, 9}}\nx\n"
+                    "'{A:9}\n'{B}\n'{C:-1}\n3\n'{Only:9}\n");
     const auto rejected = [&](PatternId id, const auto& change) {
         const auto saved = p.d.patterns[id.index()];
         change(p.d.patterns[id.index()]);

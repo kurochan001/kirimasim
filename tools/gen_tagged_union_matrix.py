@@ -309,7 +309,8 @@ def shown(value, names=True):
     if isinstance(value, dict):
         return "'{" + ", ".join((f"{f}:" if names else "") + str(value[f]) for f in FIELDS) + "}"
     if isinstance(value, tuple):
-        return value[0] if value[1] is None else f"{value[0]}:{shown(value[1], names)}"
+        inner = "" if value[1] is None else ":" + shown(value[1], names)
+        return "'{" + value[0] + inner + "}"
     return str(value)
 
 
@@ -445,15 +446,15 @@ module top;
 endmodule
 """, """
 x x
-Go:X
-Pair:'{a:1, b:2} Pair:'{1, 2}
-Stop
-'{Num:-4, x, Cmd:Go:3}
-'{Idle, Num:5, Cmd:Stop}
-'{"a":Cmd:Pair:'{a:0, b:3}, "b":Num:1}
-'{id:7, it:Num:8}
-'{7, Num:8}
-'{'{id:7, it:Num:8}, '{id:9, it:Idle}}
+'{Go:X}
+'{Pair:'{a:1, b:2}} '{Pair:'{1, 2}}
+'{Stop}
+'{'{Num:-4}, x, '{Cmd:'{Go:3}}}
+'{'{Idle}, '{Num:5}, '{Cmd:'{Stop}}}
+'{"a":'{Cmd:'{Pair:'{a:0, b:3}}}, "b":'{Num:1}}
+'{id:7, it:'{Num:8}}
+'{7, '{Num:8}}
+'{'{id:7, it:'{Num:8}}, '{id:9, it:'{Idle}}}
 """),
     "dynamic": ("""
 class cell_t;
@@ -481,14 +482,14 @@ module top;
 endmodule
 """, """
 x
-Text:"one" Text:"one"
-List:'{1, 2, 3}
-Bytes:'{0, 7}
-Real:0.25
-Cell:null
-Cell:cell_t@1
-Named:'{name:"n", counts:'{4, 5}} Named:'{"n", '{4, 5}}
-Empty
+'{Text:"one"} '{Text:"one"}
+'{List:'{1, 2, 3}}
+'{Bytes:'{0, 7}}
+'{Real:0.25}
+'{Cell:null}
+'{Cell:cell_t@1}
+'{Named:'{name:"n", counts:'{4, 5}}} '{Named:'{"n", '{4, 5}}}
+'{Empty}
 """),
 }
 

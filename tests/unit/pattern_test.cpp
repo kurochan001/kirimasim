@@ -223,10 +223,10 @@ TEST(Pattern, UnionOnlyFirstDeclaredMemberAndTaggedPayload) {
     value.kind = Kind::TaggedUnion;
     value.tag = {"payload"};
     value.children = std::span(members).first(1);
-    EXPECT_EQ(formatPattern(value).text, "payload:7");
-    EXPECT_EQ(formatPattern(value, true).text, "payload:7");
+    EXPECT_EQ(formatPattern(value).text, "'{payload:7}");
+    EXPECT_EQ(formatPattern(value, true).text, "'{payload:7}");
     value.children = {};  // A void member.
-    EXPECT_EQ(formatPattern(value).text, "payload");
+    EXPECT_EQ(formatPattern(value).text, "'{payload}");
 }
 
 TEST(Pattern, AssociativeEntriesFollowProvidedSemanticKeyOrder) {
