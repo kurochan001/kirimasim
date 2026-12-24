@@ -426,6 +426,45 @@ def aborts():
           ["1000", "0001", "0010"], ["fail@1", "fail@1", "vacuous@2"])
 
 
+def asynchronous_aborts():
+    # 16.12.14, F.5.1: the time steps are the letters, and the clock ticks at
+    # 0, 2 and 4. a holds at 0 and 4, b at 4, and c only at 1.
+    rows = trace(["1000", "0010", "0000", "0000", "1100"])
+    ticks = [{0}, set(), {0}, set(), {0}]
+    operand = "(weak (delay 1 1 (b 0) (b 1))))"
+    for name, program, expected in (
+            # accept_on reads c at 1, before b decides at 2.
+            ("accept_on between ticks", "(aaccept 2 " + operand, "vacuous@1"),
+            ("reject_on between ticks", "(areject 2 " + operand, "fail@1"),
+            # sync_accept_on reads it at ticks only: b fails at 2.
+            ("sync_accept_on between ticks", "(accept 2 " + operand, "fail@2")):
+        text, made = sva_oracle.rewrite_clocks(program, 4)
+        result = show(sva_oracle.evaluate(text, sva_oracle.clocked_trace(rows, ticks, made)))
+        # From 2, a is missing at once; from 4, b would come later.
+        if [result[t] for t in (0, 2, 4)] != [expected, "fail@2", "pending"]:
+            failures.append(f"{name}: {result}")
+
+
+def recursion():
+    # 16.12.17, F.7: p is a and (1 |=> p), which is `always a` (16.12.11).
+    always = "(prop 0 (pand (weak (b 0)) (novl true (rec 0))))"
+    check("recursive always", always, ["1", "1", "0", "1"],
+          ["fail@2", "fail@2", "fail@2", "pending"])
+    # b or (a and (1 |=> p)) is `a until b` (16.12.12).
+    check("recursive weak until", "(prop 0 (por (weak (b 1)) (pand (weak (b 0))"
+          " (novl true (rec 0)))))", ["10", "10", "01", "10", "00"],
+          ["pass@2", "pass@2", "pass@2", "fail@4", "fail@4"])
+    # An abort inside the recursion belongs to every instance: from 0, that
+    # of the first ends the whole at 2.
+    check("abort in a recursion", "(prop 0 (accept 1 (pand (weak (b 0)) (novl true (rec 0)))))",
+          ["10", "10", "01", "00"], ["vacuous@2", "vacuous@2", "vacuous@2", "fail@3"])
+    # The properties of two numbers, one inside the other: from 0, `always b`
+    # begins at 1 and at 2, and b is missing at 3.
+    check("two recursions", "(prop 0 (pand (prop 1 (pand (weak (b 1)) (novl true (rec 1))))"
+          " (novl (b 0) (rec 0))))", ["11", "11", "01", "00"],
+          ["fail@3", "fail@3", "fail@3", "fail@3"])
+
+
 def disables():
     # 16.12 disable iff, F.5.3.1: the attempt from 0 failed at 1, before the
     # disable at 2; the one from 1 was undecided at 2; the one from 2 starts
@@ -788,7 +827,9 @@ def errors():
                     "(rep 3 1 (b 0))", "(salways 0 $ (weak (b 0)))", "(b 0) (b 1)", "(b 0",
                     "(assign)", "(scope 2 1 (b 0))", "(weak (detect (b 0) (b 1)))",
                     "(detect (weak (b 0)) (b 1))",
-                    "(pand (detect (b 0) (weak (b 1))) (weak (b 0)))"):
+                    "(pand (detect (b 0) (weak (b 1))) (weak (b 0)))",
+                    "(novl (b 0) (rec 0))", "(prop 0 (novl (b 0) (rec 1)))",
+                    "(prop 0 (novl (b 0) (prop 0 (weak (b 0)))))"):
         try:
             sva_oracle.parse(program)
         except sva_oracle.ProgramError:
@@ -944,6 +985,8 @@ def main():
     properties()
     temporal()
     aborts()
+    asynchronous_aborts()
+    recursion()
     disables()
     free_future()
     local_variables()

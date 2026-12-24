@@ -135,6 +135,10 @@ constexpr std::array kShapes{
     Shape{"suntilw", W::Suntilw, "pp"},
     Shape{"accept", W::Accept, "kp"},
     Shape{"reject", W::Reject, "kp"},
+    Shape{"aaccept", W::Aaccept, "kp"},
+    Shape{"areject", W::Areject, "kp"},
+    Shape{"prop", W::Prop, "np"},
+    Shape{"rec", W::Rec, "n"},
     Shape{"detect", W::Detect, "llsx"},
     Shape{"detecton", W::Detect, "cllsx"},
 };
@@ -269,11 +273,28 @@ private:
                     if (!v) return std::nullopt;
                     n.lo = n.hi = *v;
                 } else {
+                    if (n.word == W::Prop) {
+                        if (std::ranges::contains(props_, n.lo, &Prop::number))
+                            return fail("property program number used twice");
+                        props_.push_back({n.lo, true, advance_});
+                    }
+                    const auto before = advance_;
+                    if (arg == 'p') advance_ += advance(program, n);
                     const auto child = node(program, depth + 1, arg);
+                    advance_ = before;
                     if (!child) return std::nullopt;
                     (firstChild ? n.left : n.right) = *child;
                     firstChild = false;
+                    if (n.word == W::Prop)
+                        std::ranges::find(props_, n.lo, &Prop::number)->open = false;
                 }
+            }
+            if (n.word == W::Rec) {
+                const auto of = std::ranges::find(props_, n.lo, &Prop::number);
+                if (of == props_.end() || !of->open)
+                    return fail("a recursive instance stands outside its property");
+                if (advance_ == of->advance)
+                    return fail("a recursive property needs an advance in time");
             }
             if (!close()) return std::nullopt;
         }
@@ -292,6 +313,47 @@ private:
         program.nodes.push_back(n);
         return static_cast<std::uint32_t>(program.nodes.size() - 1);
     }
+    // The ticks from the beginning of a property to that of its operand that
+    // comes next, at least (16.12.17, F.7).
+    static std::uint64_t advance(const PropertyProgram& p, const PropertyProgramNode& n) {
+        switch (n.word) {
+            case W::Novl:
+            case W::Nfol: return least(p, n.left);
+            // The operand begins at the last tick of the match.
+            case W::Ovl:
+            case W::Fol: return less1(least(p, n.left));
+            case W::Next:
+            case W::Snext:
+            case W::Always:
+            case W::Salways:
+            case W::Event:
+            case W::Sevent: return std::min(n.lo, kManyTicks);
+            default: return 0;
+        }
+    }
+    // The ticks of the shortest match of a sequence, or fewer.
+    static std::uint64_t least(const PropertyProgram& p, std::uint32_t i) {
+        const auto& n = p.nodes[i];
+        const auto l = [&] { return least(p, n.left); };
+        const auto r = [&] { return least(p, n.right); };
+        std::uint64_t ticks = 1;
+        switch (n.word) {
+            case W::Delay: ticks = less1(l() + r() + std::min(n.lo, kManyTicks)); break;
+            case W::Rep: ticks = l() * std::min(n.lo, kManyTicks); break;
+            case W::Goto:
+            case W::Ncons: ticks = n.lo; break;
+            case W::And:
+            case W::Isect:
+            case W::Within: ticks = std::max(l(), r()); break;
+            case W::Or: ticks = std::min(l(), r()); break;
+            case W::Thru:
+            case W::First:
+            case W::Scope: ticks = l(); break;
+            default: break;
+        }
+        return std::min(ticks, kManyTicks);
+    }
+    static std::uint64_t less1(std::uint64_t n) { return n == 0 ? 0 : n - 1; }
     // Whether a sequence can match only empty, or not at all (16.12.22).
     static bool onlyEmpty(const PropertyProgram& p, std::uint32_t i) {
         const auto& n = p.nodes[i];
@@ -318,6 +380,14 @@ private:
     std::string_view text_;
     std::uint32_t predicates_, locals_, clocks_;
     std::uint32_t clock_ = 0;  ///< Of the node being parsed.
+    struct Prop {
+        std::uint64_t number = 0;
+        bool open = false;  ///< The node being parsed is inside it.
+        std::uint64_t advance = 0;
+    };
+    std::vector<Prop> props_;
+    std::uint64_t advance_ = 0;  ///< Ticks before the node being parsed, at least.
+    static constexpr std::uint64_t kManyTicks = 1U << 20;
     std::size_t at_ = 0;
     std::string error_;
 };

@@ -1064,3 +1064,15 @@ sampled values that it reads, and whether it is disabled or off. In Observed,
 after a global tick, it takes the steps of the time steps before this one, in
 their order, and the actions run in Reactive as usual. A disable or a kill
 that finds steps in the queue goes behind them.
+
+### Asynchronous aborts (P16 M6)
+
+A property with `accept_on` or `reject_on` (16.12.14) can take a step in a
+time step without a tick of its clocks. When a time step has been sampled
+and the property has an attempt that has not ended, the kernel schedules an
+evaluation in Observed. If the property has an instant to evaluate in that
+region, that evaluation does nothing more. If not, it reads the conditions
+of the aborts, and if one of them is true the property takes a step in which
+no clock ticks. No attempt begins in it, and the actions run in Reactive as
+usual. A time step in which every condition is false needs no step, as
+nothing but an abort moves without a tick.

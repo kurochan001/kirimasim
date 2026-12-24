@@ -1,0 +1,830 @@
+{
+ "sva_abort_always_accept": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 23,
+  "program": "(always 0 $ (novl (b 0) (aaccept 2 (weak (b 4)))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_abort_always_reject": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 17,
+  "pending": 6,
+  "program": "(always 0 $ (novl (b 0) (areject 2 (weak (b 4)))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_abort_and_accept": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 10,
+  "pending": 1,
+  "program": "(novl (b 0) (pand (aaccept 2 (weak (delay 1 1 (b 1) (b 0)))) (weak (delay 2 2 (b 1) (b 1)))))",
+  "successes": 3,
+  "vacuous": 11
+ },
+ "sva_abort_and_reject": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 17,
+  "pending": 0,
+  "program": "(novl (b 0) (pand (areject 2 (weak (delay 1 1 (b 1) (b 0)))) (weak (delay 2 2 (b 1) (b 1)))))",
+  "successes": 0,
+  "vacuous": 10
+ },
+ "sva_abort_around_always_accept": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 1,
+  "program": "(aaccept 2 (always 0 $ (weak (b 4))))",
+  "successes": 0,
+  "vacuous": 24
+ },
+ "sva_abort_around_always_reject": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 23,
+  "pending": 0,
+  "program": "(areject 2 (always 0 $ (weak (b 4))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_abort_around_eventually_accept": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 2,
+  "program": "(aaccept 2 (sevent 0 $ (weak (b 5))))",
+  "successes": 1,
+  "vacuous": 20
+ },
+ "sva_abort_around_eventually_reject": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 18,
+  "pending": 0,
+  "program": "(areject 2 (sevent 0 $ (weak (b 5))))",
+  "successes": 7,
+  "vacuous": 0
+ },
+ "sva_abort_around_implication_accept": {
+  "attempts": 28,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 0,
+  "program": "(aaccept 2 (novl (b 0) (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 0,
+  "vacuous": 25
+ },
+ "sva_abort_around_implication_reject": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 20,
+  "pending": 1,
+  "program": "(areject 2 (novl (b 0) (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 1,
+  "vacuous": 3
+ },
+ "sva_abort_around_nexttime_accept": {
+  "attempts": 22,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 1,
+  "program": "(aaccept 2 (next 2 (weak (b 1))))",
+  "successes": 4,
+  "vacuous": 15
+ },
+ "sva_abort_around_nexttime_reject": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 1,
+  "program": "(areject 2 (next 2 (weak (b 1))))",
+  "successes": 10,
+  "vacuous": 0
+ },
+ "sva_abort_around_sync_accept": {
+  "attempts": 26,
+  "disabled": 0,
+  "failures": 19,
+  "pending": 0,
+  "program": "(aaccept 2 (reject 3 (weak (delay 1 1 (delay 1 1 (b 0) (b 1)) (b 0)))))",
+  "successes": 2,
+  "vacuous": 5
+ },
+ "sva_abort_around_sync_reject": {
+  "attempts": 21,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 0,
+  "program": "(areject 2 (accept 3 (weak (delay 1 1 (delay 1 1 (b 0) (b 1)) (b 0)))))",
+  "successes": 0,
+  "vacuous": 8
+ },
+ "sva_abort_around_until_accept": {
+  "attempts": 26,
+  "disabled": 0,
+  "failures": 8,
+  "pending": 0,
+  "program": "(aaccept 2 (until (weak (b 4)) (weak (b 5))))",
+  "successes": 5,
+  "vacuous": 13
+ },
+ "sva_abort_around_until_reject": {
+  "attempts": 22,
+  "disabled": 0,
+  "failures": 20,
+  "pending": 2,
+  "program": "(areject 2 (until (weak (b 4)) (weak (b 5))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_abort_assume_accept": {
+  "attempts": 22,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 1,
+  "program": "(novl (delay 1 1 (b 0) (b 1)) (aaccept 2 (weak (delay 1 1 (rep 1 2 (b 1)) (b 0)))))",
+  "successes": 3,
+  "vacuous": 16
+ },
+ "sva_abort_assume_reject": {
+  "attempts": 30,
+  "disabled": 0,
+  "failures": 10,
+  "pending": 1,
+  "program": "(novl (delay 1 1 (b 0) (b 1)) (areject 2 (weak (delay 1 1 (rep 1 2 (b 1)) (b 0)))))",
+  "successes": 2,
+  "vacuous": 17
+ },
+ "sva_abort_clock_antecedent_accept": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 1,
+  "program": "(novl (delay 1 1 (b 0) (clk 1 (b 1))) (clk 1 (aaccept 2 (clk 0 (weak (b 1))))))",
+  "successes": 5,
+  "vacuous": 17
+ },
+ "sva_abort_clock_antecedent_reject": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 12,
+  "pending": 1,
+  "program": "(novl (delay 1 1 (b 0) (clk 1 (b 1))) (clk 1 (areject 2 (clk 0 (weak (b 1))))))",
+  "successes": 0,
+  "vacuous": 11
+ },
+ "sva_abort_clock_inside_accept": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 5,
+  "pending": 0,
+  "program": "(novl (b 0) (aaccept 2 (clk 1 (weak (delay 1 1 (b 1) (b 0))))))",
+  "successes": 3,
+  "vacuous": 21
+ },
+ "sva_abort_clock_inside_reject": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 19,
+  "pending": 0,
+  "program": "(novl (b 0) (areject 2 (clk 1 (weak (delay 1 1 (b 1) (b 0))))))",
+  "successes": 2,
+  "vacuous": 8
+ },
+ "sva_abort_clock_outside_accept": {
+  "attempts": 31,
+  "disabled": 0,
+  "failures": 7,
+  "pending": 1,
+  "program": "(novl (b 0) (clk 1 (aaccept 2 (weak (delay 1 1 (b 1) (clk 0 (b 0)))))))",
+  "successes": 1,
+  "vacuous": 22
+ },
+ "sva_abort_clock_outside_reject": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 1,
+  "program": "(novl (b 0) (clk 1 (areject 2 (weak (delay 1 1 (b 1) (clk 0 (b 0)))))))",
+  "successes": 1,
+  "vacuous": 12
+ },
+ "sva_abort_clocks_around_accept": {
+  "attempts": 31,
+  "disabled": 0,
+  "failures": 5,
+  "pending": 0,
+  "program": "(aaccept 2 (pand (novl (b 0) (clk 1 (weak (b 1)))) (novl (b 1) (weak (b 0)))))",
+  "successes": 8,
+  "vacuous": 18
+ },
+ "sva_abort_clocks_around_reject": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 1,
+  "program": "(areject 2 (pand (novl (b 0) (clk 1 (weak (b 1)))) (novl (b 1) (weak (b 0)))))",
+  "successes": 5,
+  "vacuous": 4
+ },
+ "sva_abort_condition_expression_accept": {
+  "attempts": 28,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 1,
+  "program": "(novl (b 0) (aaccept 5 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 5,
+  "vacuous": 19
+ },
+ "sva_abort_condition_expression_reject": {
+  "attempts": 31,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 0,
+  "program": "(novl (b 0) (areject 5 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 3,
+  "vacuous": 13
+ },
+ "sva_abort_condition_number_accept": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 1,
+  "pending": 1,
+  "program": "(novl (b 0) (aaccept 5 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 1,
+  "vacuous": 21
+ },
+ "sva_abort_condition_number_reject": {
+  "attempts": 26,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 0,
+  "program": "(novl (b 0) (areject 5 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 1,
+  "vacuous": 11
+ },
+ "sva_abort_condition_past_accept": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 1,
+  "program": "(novl (b 0) (aaccept 5 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 1,
+  "vacuous": 13
+ },
+ "sva_abort_condition_past_reject": {
+  "attempts": 28,
+  "disabled": 0,
+  "failures": 10,
+  "pending": 2,
+  "program": "(novl (b 0) (areject 5 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 8,
+  "vacuous": 8
+ },
+ "sva_abort_condition_rose_accept": {
+  "attempts": 26,
+  "disabled": 0,
+  "failures": 7,
+  "pending": 1,
+  "program": "(novl (b 0) (aaccept 5 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 2,
+  "vacuous": 16
+ },
+ "sva_abort_condition_rose_reject": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 1,
+  "program": "(novl (b 0) (areject 5 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 6,
+  "vacuous": 7
+ },
+ "sva_abort_condition_sampled_accept": {
+  "attempts": 21,
+  "disabled": 0,
+  "failures": 1,
+  "pending": 0,
+  "program": "(novl (b 0) (aaccept 5 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 2,
+  "vacuous": 18
+ },
+ "sva_abort_condition_sampled_reject": {
+  "attempts": 21,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 0,
+  "program": "(novl (b 0) (areject 5 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 2,
+  "vacuous": 6
+ },
+ "sva_abort_cover_accept": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 0,
+  "program": "(novl (delay 1 1 (b 0) (b 1)) (aaccept 2 (strong (delay 1 1 (rep 1 2 (b 1)) (b 0)))))",
+  "successes": 2,
+  "vacuous": 21
+ },
+ "sva_abort_cover_reject": {
+  "attempts": 26,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 2,
+  "program": "(novl (delay 1 1 (b 0) (b 1)) (areject 2 (strong (delay 1 1 (rep 1 2 (b 1)) (b 0)))))",
+  "successes": 1,
+  "vacuous": 9
+ },
+ "sva_abort_disable_around_implication_accept": {
+  "attempts": 24,
+  "disabled": 3,
+  "failures": 2,
+  "pending": 1,
+  "program": "(aaccept 2 (novl (b 0) (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 2,
+  "vacuous": 16
+ },
+ "sva_abort_disable_around_implication_reject": {
+  "attempts": 26,
+  "disabled": 5,
+  "failures": 11,
+  "pending": 2,
+  "program": "(areject 2 (novl (b 0) (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 4,
+  "vacuous": 4
+ },
+ "sva_abort_disable_nonoverlap_longer_accept": {
+  "attempts": 20,
+  "disabled": 4,
+  "failures": 3,
+  "pending": 1,
+  "program": "(novl (delay 1 1 (b 0) (b 1)) (aaccept 2 (weak (delay 1 1 (rep 1 2 (b 1)) (b 0)))))",
+  "successes": 3,
+  "vacuous": 9
+ },
+ "sva_abort_disable_nonoverlap_longer_reject": {
+  "attempts": 20,
+  "disabled": 3,
+  "failures": 6,
+  "pending": 0,
+  "program": "(novl (delay 1 1 (b 0) (b 1)) (areject 2 (weak (delay 1 1 (rep 1 2 (b 1)) (b 0)))))",
+  "successes": 0,
+  "vacuous": 11
+ },
+ "sva_abort_disable_overlap_accept": {
+  "attempts": 23,
+  "disabled": 1,
+  "failures": 4,
+  "pending": 0,
+  "program": "(ovl (b 0) (aaccept 2 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 2,
+  "vacuous": 16
+ },
+ "sva_abort_disable_overlap_reject": {
+  "attempts": 27,
+  "disabled": 1,
+  "failures": 12,
+  "pending": 0,
+  "program": "(ovl (b 0) (areject 2 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 1,
+  "vacuous": 13
+ },
+ "sva_abort_followed_accept": {
+  "attempts": 26,
+  "disabled": 0,
+  "failures": 12,
+  "pending": 0,
+  "program": "(fol (b 0) (aaccept 2 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 9,
+  "vacuous": 5
+ },
+ "sva_abort_followed_reject": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 21,
+  "pending": 0,
+  "program": "(fol (b 0) (areject 2 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 4,
+  "vacuous": 0
+ },
+ "sva_abort_if_else_accept": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 12,
+  "pending": 0,
+  "program": "(ifelse 0 (aaccept 2 (weak (delay 1 1 (b 1) (b 0)))) (weak (delay 1 1 (b 1) (b 1))))",
+  "successes": 8,
+  "vacuous": 7
+ },
+ "sva_abort_if_else_reject": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 0,
+  "program": "(ifelse 0 (areject 2 (weak (delay 1 1 (b 1) (b 0)))) (weak (delay 1 1 (b 1) (b 1))))",
+  "successes": 10,
+  "vacuous": 0
+ },
+ "sva_abort_iff_accept": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 2,
+  "program": "(iff (aaccept 2 (weak (delay 1 1 (b 0) (b 1)))) (weak (delay 2 2 (b 1) (b 0))))",
+  "successes": 12,
+  "vacuous": 0
+ },
+ "sva_abort_iff_reject": {
+  "attempts": 30,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 2,
+  "program": "(iff (areject 2 (weak (delay 1 1 (b 0) (b 1)))) (weak (delay 2 2 (b 1) (b 0))))",
+  "successes": 13,
+  "vacuous": 0
+ },
+ "sva_abort_implies_accept": {
+  "attempts": 26,
+  "disabled": 0,
+  "failures": 11,
+  "pending": 1,
+  "program": "(implies (aaccept 2 (weak (delay 1 1 (b 0) (b 1)))) (weak (delay 2 2 (b 1) (b 0))))",
+  "successes": 5,
+  "vacuous": 9
+ },
+ "sva_abort_implies_reject": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 5,
+  "pending": 0,
+  "program": "(implies (areject 2 (weak (delay 1 1 (b 0) (b 1)))) (weak (delay 2 2 (b 1) (b 0))))",
+  "successes": 1,
+  "vacuous": 18
+ },
+ "sva_abort_in_sync_accept": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 22,
+  "pending": 0,
+  "program": "(reject 3 (aaccept 2 (weak (delay 1 1 (delay 1 1 (b 0) (b 1)) (b 0)))))",
+  "successes": 0,
+  "vacuous": 7
+ },
+ "sva_abort_in_sync_reject": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 1,
+  "program": "(accept 3 (areject 2 (weak (delay 1 1 (delay 1 1 (b 0) (b 1)) (b 0)))))",
+  "successes": 1,
+  "vacuous": 9
+ },
+ "sva_abort_later_always_accept": {
+  "attempts": 22,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 15,
+  "program": "(novl (b 0) (always 0 $ (aaccept 2 (weak (b 4)))))",
+  "successes": 0,
+  "vacuous": 7
+ },
+ "sva_abort_later_always_reject": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 3,
+  "program": "(novl (b 0) (always 0 $ (areject 2 (weak (b 4)))))",
+  "successes": 0,
+  "vacuous": 9
+ },
+ "sva_abort_later_nexttime_accept": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 1,
+  "program": "(novl (b 0) (next 0 (aaccept 2 (weak (b 1)))))",
+  "successes": 10,
+  "vacuous": 11
+ },
+ "sva_abort_later_nexttime_reject": {
+  "attempts": 21,
+  "disabled": 0,
+  "failures": 8,
+  "pending": 0,
+  "program": "(novl (b 0) (next 0 (areject 2 (weak (b 1)))))",
+  "successes": 4,
+  "vacuous": 9
+ },
+ "sva_abort_later_until_accept": {
+  "attempts": 28,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 0,
+  "program": "(novl (b 0) (until (aaccept 2 (weak (b 4))) (aaccept 3 (weak (delay 1 1 (b 0) (b 1))))))",
+  "successes": 11,
+  "vacuous": 13
+ },
+ "sva_abort_later_until_reject": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 8,
+  "pending": 5,
+  "program": "(novl (b 0) (until (areject 2 (weak (b 4))) (areject 3 (weak (delay 1 1 (b 0) (b 1))))))",
+  "successes": 2,
+  "vacuous": 12
+ },
+ "sva_abort_local_accept": {
+  "attempts": 30,
+  "disabled": 0,
+  "failures": 5,
+  "pending": 1,
+  "program": "(novl (delay 0 0 (b 0) (assign 0)) (aaccept 2 (weak (delay 1 1 (b 5) (b 6)))))",
+  "successes": 2,
+  "vacuous": 22
+ },
+ "sva_abort_local_reject": {
+  "attempts": 22,
+  "disabled": 0,
+  "failures": 11,
+  "pending": 0,
+  "program": "(novl (delay 0 0 (b 0) (assign 0)) (areject 2 (weak (delay 1 1 (b 5) (b 6)))))",
+  "successes": 4,
+  "vacuous": 7
+ },
+ "sva_abort_matched_accept": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 11,
+  "pending": 0,
+  "program": "(novl (b 0) (aaccept 2 (weak (delay 1 1 (b 7) (b 1)))))",
+  "successes": 1,
+  "vacuous": 12
+ },
+ "sva_abort_matched_reject": {
+  "attempts": 30,
+  "disabled": 0,
+  "failures": 21,
+  "pending": 1,
+  "program": "(novl (b 0) (areject 2 (weak (delay 1 1 (b 7) (b 1)))))",
+  "successes": 1,
+  "vacuous": 7
+ },
+ "sva_abort_named_accept": {
+  "attempts": 22,
+  "disabled": 0,
+  "failures": 7,
+  "pending": 1,
+  "program": "(novl (b 0) (aaccept 2 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 5,
+  "vacuous": 9
+ },
+ "sva_abort_named_reject": {
+  "attempts": 21,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 0,
+  "program": "(novl (b 0) (areject 2 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 1,
+  "vacuous": 6
+ },
+ "sva_abort_nested_accept": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 0,
+  "program": "(aaccept 2 (areject 3 (weak (delay 1 1 (delay 1 1 (b 0) (b 1)) (b 0)))))",
+  "successes": 1,
+  "vacuous": 8
+ },
+ "sva_abort_nested_later_accept": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 2,
+  "program": "(aaccept 2 (novl (b 0) (areject 3 (weak (delay 1 1 (b 1) (b 0))))))",
+  "successes": 1,
+  "vacuous": 16
+ },
+ "sva_abort_nested_later_reject": {
+  "attempts": 18,
+  "disabled": 0,
+  "failures": 11,
+  "pending": 0,
+  "program": "(areject 2 (novl (b 0) (aaccept 3 (weak (delay 1 1 (b 1) (b 0))))))",
+  "successes": 0,
+  "vacuous": 7
+ },
+ "sva_abort_nested_reject": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 12,
+  "pending": 0,
+  "program": "(areject 2 (aaccept 3 (weak (delay 1 1 (delay 1 1 (b 0) (b 1)) (b 0)))))",
+  "successes": 1,
+  "vacuous": 12
+ },
+ "sva_abort_nested_same_condition_accept": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 5,
+  "pending": 0,
+  "program": "(aaccept 2 (areject 2 (weak (delay 1 1 (delay 1 1 (b 0) (b 1)) (b 0)))))",
+  "successes": 2,
+  "vacuous": 16
+ },
+ "sva_abort_nested_same_condition_reject": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 24,
+  "pending": 0,
+  "program": "(areject 2 (aaccept 2 (weak (delay 1 1 (delay 1 1 (b 0) (b 1)) (b 0)))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_abort_nexttime_accept": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 8,
+  "pending": 2,
+  "program": "(next 2 (aaccept 2 (weak (b 1))))",
+  "successes": 11,
+  "vacuous": 4
+ },
+ "sva_abort_nexttime_reject": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 8,
+  "pending": 2,
+  "program": "(next 2 (areject 2 (weak (b 1))))",
+  "successes": 13,
+  "vacuous": 0
+ },
+ "sva_abort_nonoverlap_accept": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 0,
+  "program": "(novl (b 0) (aaccept 2 (weak (b 1))))",
+  "successes": 8,
+  "vacuous": 18
+ },
+ "sva_abort_nonoverlap_followed_accept": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 11,
+  "pending": 2,
+  "program": "(nfol (b 0) (aaccept 2 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 1,
+  "vacuous": 9
+ },
+ "sva_abort_nonoverlap_followed_reject": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 25,
+  "pending": 1,
+  "program": "(nfol (b 0) (areject 2 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 1,
+  "vacuous": 0
+ },
+ "sva_abort_nonoverlap_longer_accept": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 1,
+  "pending": 3,
+  "program": "(novl (delay 1 1 (b 0) (b 1)) (aaccept 2 (weak (delay 1 1 (rep 1 2 (b 1)) (b 0)))))",
+  "successes": 3,
+  "vacuous": 16
+ },
+ "sva_abort_nonoverlap_longer_reject": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 7,
+  "pending": 1,
+  "program": "(novl (delay 1 1 (b 0) (b 1)) (areject 2 (weak (delay 1 1 (rep 1 2 (b 1)) (b 0)))))",
+  "successes": 1,
+  "vacuous": 14
+ },
+ "sva_abort_nonoverlap_reject": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 8,
+  "pending": 1,
+  "program": "(novl (b 0) (areject 2 (weak (b 1))))",
+  "successes": 4,
+  "vacuous": 11
+ },
+ "sva_abort_not_accept": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 0,
+  "program": "(not (aaccept 2 (weak (delay 1 1 (b 0) (b 1)))))",
+  "successes": 16,
+  "vacuous": 0
+ },
+ "sva_abort_not_reject": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 5,
+  "pending": 0,
+  "program": "(not (areject 2 (weak (delay 1 1 (b 0) (b 1)))))",
+  "successes": 8,
+  "vacuous": 12
+ },
+ "sva_abort_or_accept": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 0,
+  "program": "(novl (b 0) (por (aaccept 2 (weak (delay 1 1 (b 1) (b 0)))) (weak (delay 2 2 (b 1) (b 1)))))",
+  "successes": 8,
+  "vacuous": 13
+ },
+ "sva_abort_or_reject": {
+  "attempts": 21,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 0,
+  "program": "(novl (b 0) (por (areject 2 (weak (delay 1 1 (b 1) (b 0)))) (weak (delay 2 2 (b 1) (b 1)))))",
+  "successes": 4,
+  "vacuous": 13
+ },
+ "sva_abort_overlap_accept": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 10,
+  "pending": 1,
+  "program": "(ovl (b 0) (aaccept 2 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 4,
+  "vacuous": 12
+ },
+ "sva_abort_overlap_reject": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 0,
+  "program": "(ovl (b 0) (areject 2 (weak (delay 1 1 (b 1) (b 0)))))",
+  "successes": 3,
+  "vacuous": 7
+ },
+ "sva_abort_sequence_accept": {
+  "attempts": 28,
+  "disabled": 0,
+  "failures": 10,
+  "pending": 1,
+  "program": "(aaccept 2 (weak (delay 1 1 (b 0) (rep 2 2 (b 1)))))",
+  "successes": 4,
+  "vacuous": 13
+ },
+ "sva_abort_sequence_reject": {
+  "attempts": 30,
+  "disabled": 0,
+  "failures": 26,
+  "pending": 1,
+  "program": "(areject 2 (weak (delay 1 1 (b 0) (rep 2 2 (b 1)))))",
+  "successes": 3,
+  "vacuous": 0
+ },
+ "sva_abort_triggered_accept": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 8,
+  "pending": 1,
+  "program": "(novl (b 0) (aaccept 2 (weak (delay 1 1 (b 6) (b 1)))))",
+  "successes": 1,
+  "vacuous": 15
+ },
+ "sva_abort_triggered_reject": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 0,
+  "program": "(novl (b 0) (areject 2 (weak (delay 1 1 (b 6) (b 1)))))",
+  "successes": 3,
+  "vacuous": 6
+ },
+ "sva_abort_until_accept": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 1,
+  "program": "(until (weak (b 4)) (aaccept 2 (weak (delay 1 1 (b 0) (b 1)))))",
+  "successes": 23,
+  "vacuous": 0
+ },
+ "sva_abort_until_reject": {
+  "attempts": 26,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 6,
+  "program": "(until (weak (b 4)) (areject 2 (weak (delay 1 1 (b 0) (b 1)))))",
+  "successes": 16,
+  "vacuous": 0
+ }
+}

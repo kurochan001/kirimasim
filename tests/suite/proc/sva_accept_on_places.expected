@@ -1,0 +1,15 @@
+7 loop 1
+8 checker holds
+10 expect rejected
+10 goes on
+10 checker rejected
+10 accepted 4
+10 accepted 8
+10 loop 0
+12 checker holds
+16 checker holds
+20 checker holds
+22 expect accepted
+22 at the end
+24 checker holds
+28 checker holds

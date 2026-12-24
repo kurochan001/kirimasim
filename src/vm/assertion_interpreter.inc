@@ -202,6 +202,16 @@ propertyProgram(const sir::PropertyProgram& program) {
                 break;
             case W::Accept: k.op = O::AcceptOn; break;
             case W::Reject: k.op = O::RejectOn; break;
+            case W::Aaccept:
+                k.op = O::AcceptOn;
+                k.async = true;
+                break;
+            case W::Areject:
+                k.op = O::RejectOn;
+                k.async = true;
+                break;
+            case W::Prop: k.op = O::Named; break;
+            case W::Rec: k.op = O::Again; break;
             case W::Assign: k.op = O::Assign; break;
             case W::Call: k.op = O::Call; break;
             case W::Scope: k.op = O::Scope; break;

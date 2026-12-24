@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""The forms of local variables, match items and sequence methods outside
-P5.4 slice 2 are diagnosed at their place (ASSERTION_COVERAGE_SPEC,
+"""The forms of local variables, match items, sequence methods, recursive
+properties and asynchronous aborts outside P5.4 and P16 M6 are diagnosed at their place (ASSERTION_COVERAGE_SPEC,
 "Sequences and properties"), and the verifier rejects saved SIR whose
 property names a local out of range, gives a local a value of another
 type or reads the matches of a local that is no detector's end point
@@ -17,6 +17,7 @@ BASE = """module top;
   bit clk, a, b;
   bit [3:0] v;
   int t;
+  global clocking @(posedge clk); endclocking
   function automatic void note(int x); $display("%0d %0d", t, x); endfunction
   function automatic void bump(ref int x); x++; endfunction
   task automatic slow(int x); #1 $display("%0d", x); endtask
@@ -31,9 +32,6 @@ endmodule
 # Declarations, the property, the text on the line diagnosed, and the
 # diagnostic.
 CASES = [
-    ("  sequence s(local output bit [3:0] x);\n    (a, x = v) ##1 b;\n  endsequence\n"
-     "  property p;\n    bit [3:0] y;\n    (a, y = v) |-> s(y);\n  endproperty",
-     "p", "|-> s(y)", "an output or inout local variable argument"),
     ("  property p;\n    real r;\n    (a, r = 1.0) |-> b;\n  endproperty",
      "p", "(posedge clk) p", "an assertion local variable of this type"),
     ("  property p;\n    bit [3:0] x;\n    (a, x[0] = b) |-> b;\n  endproperty",
@@ -45,6 +43,21 @@ CASES = [
     ("", "a |-> (b, slow(1))", "slow(1)", "a match item call of a task that may wait"),
     ("  property p;\n    bit x = a;\n    a until b;\n  endproperty",
      "p", "a until b", "a local variable declaration assignment in this property form"),
+    # Recursive properties and asynchronous aborts (P16 M6).
+    ("  property r(x, y, z);\n    x and (1'b1 |=> r(y, z, x));\n  endproperty",
+     "r(a, b, t == 1)", "|=> r(y, z, x)",
+     "a recursive property with more than two forms of its arguments"),
+    ("  property r(x, y, local input int n);\n    x and (n > 0 |=> r(y, x, n - 1));\n  endproperty",
+     "r(a, b, 3)", "|=> r(y, x, n - 1)",
+     "local variable arguments of a recursive property whose other arguments change"),
+    ("  property r(x, y = x);\n    (x or y) and (1'b1 |=> r(x));\n  endproperty",
+     "r(a, b)", "|=> r(x)",
+     "a default argument that reads another argument in a recursive property"),
+    ("  checker k(event c, logic d);\n    rand bit f;\n    assume property (@c accept_on (d) f);\n"
+     "  endchecker\n  k free(posedge clk, a);", "a", "accept_on (d) f",
+     "asynchronous accept_on or reject_on in an assumption on free variables"),
+    ("", "accept_on (a) $future_gclk(b)", "accept_on (a)",
+     "asynchronous accept_on or reject_on beside a function of the next global tick"),
     ("  property p;\n    bit " + ", ".join(f"l{i}" for i in range(65)) + ";\n    a |-> b;\n"
      "  endproperty", "p", "(posedge clk) p", "local variables and sequence methods in one property"),
 ]

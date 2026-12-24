@@ -1674,6 +1674,45 @@ endmodule
 
 出力は `45 answered` と `75 sent without an answer` です。クロックは後に続くものへ流れますが、括弧と名前付きシーケンスの外へは出ません。`@(posedge c) a ##1 @(posedge d) b |=> x` の `x` のクロックは `d` です。1 つのタイムステップの中で前後して動いたクロックは、同時とみなします。[規則](spec/ASSERTION_COVERAGE_SPEC.ja.md#複数のクロックp16-m5)
 
+### エッジの間の打ち切り、再帰、シーケンスの結果
+
+`accept_on (e) p` は、`e` が真になるとすぐに `p` の検査を成功で終え、`reject_on (e) p` は失敗で終えます。`sync_accept_on` と `sync_reject_on` と違い、クロックのエッジを待ちません（16.12.14）。プロパティは、1 ティック以上後に自分自身をインスタンスにできます（16.12.17）。シーケンスは、`local output` と `local inout` の引数で値を返せます（16.8.2）。
+
+```systemverilog
+module top;
+  bit clk, rst, start, valid;
+  bit [7:0] data;
+
+  // 今から後、p が成り立ち続ける。インスタンスは p を調べ、次のものを始める
+  property stays(p); p and (1'b1 |=> stays(p)); endproperty
+  // 転送のデータを呼び出し側へ渡す
+  sequence transfer(local output bit [7:0] got);
+    start ##[1:3] (valid, got = data);
+  endsequence
+  property kept;
+    bit [7:0] first;
+    @(posedge clk) transfer(first) |=> accept_on (rst) stays(data == first);
+  endproperty
+  hold: assert property (kept) else $display("%0t data changed", $time);
+
+  always #5 clk = !clk;
+  task send(bit [7:0] value);
+    start = 1; #10 start = 0;
+    valid = 1; data = value; #10 valid = 0;
+  endtask
+  initial begin
+    #1 send(7);
+    #20 rst = 1;           // clk の 2 つのエッジの間
+    #1 rst = 0; data = 0;  // データが変わってもエラーにならない
+    #9 send(9);
+    #20 data = 8;
+    #10 $finish;
+  end
+endmodule
+```
+
+出力は `95 data changed` です。`accept_on` がなければ、最初の転送も 45 で失敗します。再帰プロパティのインスタンスには、自分の引数をどの順で渡してもよく、新しい値も渡せます。[規則](spec/ASSERTION_COVERAGE_SPEC.ja.md#非同期の打ち切り再帰出力の引数p16-m6)
+
 ## 手続きが始めるアサーション
 
 | 形 | 動作 |

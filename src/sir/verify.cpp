@@ -4548,6 +4548,12 @@ private:
                                     ends.push_back(n.lo);
                                     ends.push_back(n.hi);
                                 }
+                            if (future && std::ranges::any_of(program->nodes, [](const auto& n) {
+                                    return n.word == PropertyWord::Aaccept ||
+                                           n.word == PropertyWord::Areject;
+                                }))
+                                bad("a concurrent property with an asynchronous abort reads no "
+                                    "future samples");
                             for (const auto& n : program->nodes) {
                                 std::uint8_t r = 0;
                                 if (n.word == PropertyWord::Ends &&
@@ -4561,7 +4567,9 @@ private:
                                     case PropertyWord::If:
                                     case PropertyWord::IfElse:
                                     case PropertyWord::Accept:
-                                    case PropertyWord::Reject: r = 1; break;
+                                    case PropertyWord::Reject:
+                                    case PropertyWord::Aaccept:
+                                    case PropertyWord::Areject: r = 1; break;
                                     case PropertyWord::Assign:
                                         r = 2;
                                         if (role[n.pred] == 2 && assigned[n.pred] != n.lo)

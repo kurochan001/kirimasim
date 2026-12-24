@@ -238,6 +238,51 @@ TEST(PropertyProgram, ClockWords) {
     EXPECT_EQ(why("(not (clk 1 (b 0)))", 1, 0, 2), "property program needs a property here");
 }
 
+// `prop N p` is p, which `rec N` inside it begins again (16.12.17). The
+// instance begins at a later tick than its property, whatever each operand
+// before it matches.
+TEST(PropertyProgram, RecursiveWords) {
+    const auto p =
+        parsePropertyProgram("(prop 3 (pand (weak (b 0)) (novl true (aaccept 1 (rec 3)))))", 2);
+    ASSERT_TRUE(p.has_value());
+    EXPECT_FALSE(held(p).sequence);
+    const auto& nodes = held(p).nodes;
+    EXPECT_EQ(nodes.back().word, PropertyWord::Prop);
+    EXPECT_EQ(nodes.back().lo, 3U);
+    std::size_t again = 0, aborts = 0;
+    for (const auto& n : nodes) {
+        again += n.word == PropertyWord::Rec && n.lo == 3;
+        aborts += n.word == PropertyWord::Aaccept && n.pred == 1;
+    }
+    EXPECT_EQ(again, 1U);
+    EXPECT_EQ(aborts, 1U);
+
+    for (const char* advances :
+         {"(novl (b 0) (rec 0))", "(nfol (b 0) (rec 0))", "(ovl (delay 1 1 (b 0) (b 0)) (rec 0))",
+          "(fol (delay 0 $ (rep 2 3 (b 0)) (b 0)) (rec 0))", "(next 1 (rec 0))",
+          "(always 1 2 (rec 0))", "(snext 2 (not (rec 0)))", "(ovl (goto 2 2 0) (rec 0))",
+          "(ovl (isect (b 0) (delay 1 2 (b 0) (b 0))) (rec 0))",
+          "(novl (b 0) (ovl (b 0) (rec 0)))"})
+        EXPECT_TRUE(parsePropertyProgram("(prop 0 " + std::string(advances) + ")", 2)) << advances;
+    for (const char* stays :
+         {"(ovl (b 0) (rec 0))", "(rec 0)", "(next 0 (rec 0))", "(always 0 1 (rec 0))",
+          "(ovl (rep 0 2 (b 0)) (rec 0))", "(ovl (or (b 0) (delay 1 1 (b 0) (b 0))) (rec 0))",
+          "(pand (novl (b 0) (weak (b 0))) (rec 0))", "(until (weak (b 0)) (rec 0))",
+          "(ovl (delay 0 3 (b 0) (b 0)) (rec 0))", "(ovl (goto 1 2 0) (rec 0))"})
+        EXPECT_EQ(why("(prop 0 " + std::string(stays) + ")", 2),
+                  "a recursive property needs an advance in time")
+            << stays;
+    // What an outer property advances does not count for an inner one.
+    EXPECT_EQ(why("(prop 0 (novl (b 0) (prop 1 (rec 1))))", 1),
+              "a recursive property needs an advance in time");
+    EXPECT_EQ(why("(novl (b 0) (rec 0))", 1), "a recursive instance stands outside its property");
+    EXPECT_EQ(why("(pand (prop 0 (weak (b 0))) (novl (b 0) (rec 0)))", 1),
+              "a recursive instance stands outside its property");
+    EXPECT_EQ(why("(pand (prop 0 (weak (b 0))) (prop 0 (weak (b 0))))", 1),
+              "property program number used twice");
+    EXPECT_EQ(why("(prop 0 (b 0))", 1), "property program needs a property here");
+}
+
 TEST(PropertyEngine, AttemptsShareResiduals) {
     const std::vector<PropertyNode> program{
         {.op = PropertyOp::Bool, .pred = 0},
@@ -685,6 +730,115 @@ TEST(PropertyEngine, MatchedLastsUntilItsClockReadsIt) {
     }
     using O = PropertyEngine::Outcome;
     EXPECT_EQ(read, (std::vector{O::Pass, O::Fail, O::Pass}));
+}
+
+// accept_on (c) (a ##1 b), stepped with no tick at a time step in which c
+// holds (16.12.14): a and b wait, and only the abort is read.
+TEST(PropertyEngine, AsynchronousAbortNeedsNoTick) {
+    const std::vector<PropertyNode> program{
+        {.op = PropertyOp::Bool, .pred = 0},
+        {.op = PropertyOp::Bool, .pred = 1},
+        {.op = PropertyOp::Delay, .left = 0, .right = 1, .lo = 1, .hi = 1},
+        {.op = PropertyOp::Sequence, .left = 2},
+        {.op = PropertyOp::AcceptOn, .pred = 2, .left = 3, .async = true},
+    };
+    auto engine = PropertyEngine::compile(program, 3, false);
+    ASSERT_TRUE(engine.has_value());
+    const auto conditions = held(engine).asyncAborts();
+    ASSERT_EQ(conditions.size(), 1U);
+    EXPECT_EQ(conditions[0], 2U);
+    // An attempt, a time step that decides nothing, and one that aborts it.
+    Trace trace;
+    trace.ticks = {{true, false, false},
+                   {false, false, false},
+                   {false, false, true},
+                   {true, false, false},
+                   {false, false, false}};
+    const bool clocked[] = {true, false, false, true, true};
+    const std::size_t resolved[] = {0, 0, 1, 0, 2};
+    std::vector<PropertyEngine::Outcome> outcomes;
+    for (trace.at = 0; trace.at < 5; ++trace.at) {
+        const bool tick = clocked[trace.at];
+        const PropertyEngine::Hooks hooks{
+            .test = Trace::test, .context = &trace, .ticks = tick ? 1U : 0U};
+        std::vector<PropertyEngine::Resolved> out;
+        ASSERT_TRUE(held(engine).step(hooks, PropertyEngine::Starts{tick ? 1U : 0U}, out, nullptr));
+        EXPECT_EQ(out.size(), resolved[trace.at]) << trace.at;
+        for (const auto& r : out)
+            outcomes.push_back(r.outcome);
+    }
+    using O = PropertyEngine::Outcome;
+    EXPECT_EQ(outcomes, (std::vector{O::Vacuous, O::Fail, O::Fail}));
+}
+
+// p: a and (1 |=> p). The attempts of all ticks wait for the same instance,
+// so the graph does not grow with the trace (16.12.17).
+TEST(PropertyEngine, RecursionUnfoldsAsItGoes) {
+    const std::vector<PropertyNode> program{
+        {.op = PropertyOp::Bool, .pred = 0},
+        {.op = PropertyOp::Sequence, .left = 0},
+        {.op = PropertyOp::True},
+        {.op = PropertyOp::Again, .lo = 7},
+        {.op = PropertyOp::NonOverlapped, .left = 2, .right = 3},
+        {.op = PropertyOp::PropAnd, .left = 1, .right = 4},
+        {.op = PropertyOp::Named, .left = 5, .lo = 7},
+    };
+    auto engine = PropertyEngine::compile(program, 1, false, 256);
+    ASSERT_TRUE(engine.has_value());
+    Locals trace;
+    trace.ticks.assign(5001, {true, false, 0});
+    trace.ticks.back() = {false, false, 0};
+    std::vector<PropertyEngine::Resolved> out;
+    for (trace.at = 0; trace.at < trace.ticks.size(); ++trace.at) {
+        EXPECT_TRUE(out.empty());
+        ASSERT_TRUE(held(engine).step(trace.hooks(), PropertyEngine::Starts{1}, out, nullptr))
+            << trace.at;
+    }
+    ASSERT_EQ(out.size(), trace.ticks.size());
+    for (const auto& resolved : out)
+        EXPECT_EQ(resolved.outcome, PropertyEngine::Outcome::Fail);
+    // An instance of a property that is not there.
+    auto other = program;
+    other[3].lo = 8;
+    EXPECT_FALSE(PropertyEngine::compile(other, 1, false));
+}
+
+// not not a and p, where p is b and (1 |=> (1, x = v) |-> p): each instance has
+// another x, so that the nodes of the ones before it are collected. With them
+// goes `not a`, which nothing holds, and the property that `Again` begins gets
+// another number.
+TEST(PropertyEngine, RecursionOutlivesACollection) {
+    const std::vector<PropertyNode> program{
+        {.op = PropertyOp::Bool, .pred = 0},
+        {.op = PropertyOp::Sequence, .left = 0},
+        {.op = PropertyOp::Not, .left = 1},
+        {.op = PropertyOp::Not, .left = 2},
+        {.op = PropertyOp::Bool, .pred = 1},
+        {.op = PropertyOp::Sequence, .left = 4},
+        {.op = PropertyOp::True},
+        {.op = PropertyOp::Assign, .pred = 1, .lo = 0},
+        {.op = PropertyOp::Again},
+        {.op = PropertyOp::Overlapped, .left = 7, .right = 8},
+        {.op = PropertyOp::NonOverlapped, .left = 6, .right = 9},
+        {.op = PropertyOp::PropAnd, .left = 5, .right = 10},
+        {.op = PropertyOp::Named, .left = 11},
+        {.op = PropertyOp::PropAnd, .left = 3, .right = 12},
+    };
+    const std::uint32_t chunks[] = {1};
+    auto engine = PropertyEngine::compile(program, 2, false, 128, chunks);
+    ASSERT_TRUE(engine.has_value());
+    Locals trace;
+    for (std::uint64_t t = 0; t <= 2000; ++t)
+        trace.ticks.push_back({true, t < 2000, t});
+    std::vector<PropertyEngine::Resolved> out;
+    for (trace.at = 0; trace.at < trace.ticks.size(); ++trace.at) {
+        EXPECT_TRUE(out.empty());
+        ASSERT_TRUE(held(engine).step(
+            trace.hooks(), PropertyEngine::Starts{trace.at == 0 ? 1U : 0U}, out, nullptr))
+            << trace.at;
+    }
+    ASSERT_EQ(out.size(), 1U);
+    EXPECT_EQ(out[0].outcome, PropertyEngine::Outcome::Fail);
 }
 
 TEST(PropertyEngine, MalformedPrograms) {

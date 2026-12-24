@@ -1,0 +1,407 @@
+{
+ "sva_instance_argument_clocks": {
+  "attempts": 28,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 2,
+  "program": "(novl (delay 1 1 (b 0) (clk 1 (delay 0 0 (b 1) (assign 0)))) (weak (b 5)))",
+  "successes": 8,
+  "vacuous": 12
+ },
+ "sva_instance_argument_declared": {
+  "attempts": 18,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 2,
+  "program": "(novl (scope 1 1 (delay 1 1 (delay 0 0 (assign 1) (b 4)) (delay 0 0 (b 1) (assign 0)))) (weak (b 5)))",
+  "successes": 8,
+  "vacuous": 6
+ },
+ "sva_instance_argument_inout": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 2,
+  "program": "(novl (delay 0 0 (assign 0) (delay 1 1 (delay 0 0 (b 0) (assign 1)) (b 1))) (weak (b 5)))",
+  "successes": 9,
+  "vacuous": 13
+ },
+ "sva_instance_argument_inout_repeated": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 2,
+  "program": "(novl (delay 0 0 (assign 0) (rep 2 2 (delay 0 0 (b 4) (assign 1)))) (weak (b 5)))",
+  "successes": 17,
+  "vacuous": 6
+ },
+ "sva_instance_argument_item_clocks": {
+  "attempts": 26,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 1,
+  "program": "(novl (delay 1 1 (b 0) (clk 1 (delay 0 0 (b 1) (assign 0)))) (weak (b 5)))",
+  "successes": 4,
+  "vacuous": 21
+ },
+ "sva_instance_argument_nested": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 3,
+  "program": "(novl (delay 1 1 (delay 1 1 (delay 0 0 (b 1) (assign 0)) (b 4)) (b 0)) (weak (b 5)))",
+  "successes": 7,
+  "vacuous": 16
+ },
+ "sva_instance_argument_or": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 2,
+  "program": "(novl (or (delay 1 1 (delay 0 0 (b 0) (assign 0)) (b 1)) (delay 2 2 (b 0) (delay 0 0 (b 1) (assign 1)))) (weak (b 5)))",
+  "successes": 7,
+  "vacuous": 10
+ },
+ "sva_instance_argument_output": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 1,
+  "program": "(novl (delay 1 1 (b 0) (delay 0 0 (b 1) (assign 0))) (weak (b 5)))",
+  "successes": 10,
+  "vacuous": 13
+ },
+ "sva_instance_argument_output_matches": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 5,
+  "pending": 3,
+  "program": "(novl (delay 1 2 (b 0) (delay 0 0 (b 4) (assign 0))) (weak (b 5)))",
+  "successes": 11,
+  "vacuous": 6
+ },
+ "sva_instance_argument_two": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 1,
+  "program": "(novl (delay 0 0 (assign 0) (delay 1 1 (delay 0 0 (b 0) (assign 1)) (delay 0 0 (b 1) (assign 2)))) (weak (b 6)))",
+  "successes": 15,
+  "vacuous": 10
+ },
+ "sva_instance_argument_types": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 1,
+  "program": "(novl (delay 0 0 (assign 0) (delay 1 1 (delay 0 0 (b 0) (assign 1)) (delay 0 0 (b 1) (assign 2)))) (weak (b 7)))",
+  "successes": 6,
+  "vacuous": 15
+ },
+ "sva_instance_recursive_accept_on": {
+  "attempts": 21,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 1,
+  "program": "(novl (b 0) (prop 0 (aaccept 5 (pand (weak (b 4)) (novl true (rec 0))))))",
+  "successes": 0,
+  "vacuous": 16
+ },
+ "sva_instance_recursive_always": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 6,
+  "program": "(novl (b 0) (prop 0 (pand (weak (b 4)) (novl true (rec 0)))))",
+  "successes": 0,
+  "vacuous": 8
+ },
+ "sva_instance_recursive_antecedent": {
+  "attempts": 22,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 2,
+  "program": "(prop 0 (ovl (delay 1 1 (b 0) (b 1)) (pand (weak (b 5)) (rec 0))))",
+  "successes": 3,
+  "vacuous": 11
+ },
+ "sva_instance_recursive_case": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 2,
+  "program": "(novl (b 0) (prop 0 (ifelse 5 (novl true (rec 0)) (ifelse 6 (weak (b 4)) (weak (delay 1 1 (b 1) (b 7)))))))",
+  "successes": 6,
+  "vacuous": 11
+ },
+ "sva_instance_recursive_clock_inside": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 19,
+  "program": "(novl (b 0) (clk 1 (prop 0 (pand (weak (b 4)) (novl true (rec 0))))))",
+  "successes": 0,
+  "vacuous": 6
+ },
+ "sva_instance_recursive_clocks": {
+  "attempts": 22,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 11,
+  "program": "(prop 0 (novl (b 0) (clk 1 (pand (weak (b 5)) (novl true (clk 0 (rec 0)))))))",
+  "successes": 5,
+  "vacuous": 6
+ },
+ "sva_instance_recursive_constant": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 3,
+  "program": "(novl (b 0) (pand (weak (b 5)) (novl true (prop 0 (pand (weak (b 4)) (novl true (rec 0)))))))",
+  "successes": 0,
+  "vacuous": 8
+ },
+ "sva_instance_recursive_cover": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 7,
+  "program": "(novl (b 0) (prop 0 (por (strong (b 5)) (pand (strong (b 4)) (novl true (rec 0))))))",
+  "successes": 0,
+  "vacuous": 11
+ },
+ "sva_instance_recursive_default": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 3,
+  "program": "(novl (b 0) (pand (weak (b 5)) (novl true (prop 0 (pand (weak (b 4)) (novl true (rec 0)))))))",
+  "successes": 0,
+  "vacuous": 13
+ },
+ "sva_instance_recursive_disable": {
+  "attempts": 25,
+  "disabled": 13,
+  "failures": 0,
+  "pending": 2,
+  "program": "(novl (b 0) (prop 0 (por (weak (b 5)) (pand (weak (b 4)) (novl true (rec 0))))))",
+  "successes": 3,
+  "vacuous": 7
+ },
+ "sva_instance_recursive_if_else": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 11,
+  "pending": 1,
+  "program": "(novl (b 0) (prop 0 (ifelse 0 (novl true (rec 0)) (weak (b 1)))))",
+  "successes": 5,
+  "vacuous": 10
+ },
+ "sva_instance_recursive_in_accept_on": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 0,
+  "program": "(aaccept 2 (novl (b 0) (prop 0 (pand (weak (b 4)) (novl true (rec 0))))))",
+  "successes": 0,
+  "vacuous": 21
+ },
+ "sva_instance_recursive_leading_delay": {
+  "attempts": 28,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 1,
+  "program": "(prop 0 (ovl (delay 1 1 true (b 0)) (pand (weak (b 5)) (rec 0))))",
+  "successes": 8,
+  "vacuous": 10
+ },
+ "sva_instance_recursive_local_actual": {
+  "attempts": 26,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 5,
+  "program": "(novl (delay 0 0 (b 0) (assign 0)) (prop 0 (pand (weak (b 5)) (novl true (rec 0)))))",
+  "successes": 0,
+  "vacuous": 12
+ },
+ "sva_instance_recursive_local_clocks": {
+  "attempts": 26,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 1,
+  "program": "(ovl (assign 0) (novl (b 0) (clk 1 (pand (weak (b 5)) (novl true (clk 0 (ovl (assign 1) (prop 0 (pand (weak (b 5)) (novl true (ovl (assign 1) (rec 0))))))))))))",
+  "successes": 0,
+  "vacuous": 12
+ },
+ "sva_instance_recursive_local_count": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 2,
+  "program": "(novl (b 0) (ovl (assign 0) (prop 0 (ovl (b 5) (pand (weak (b 4)) (novl true (ovl (assign 1) (rec 0))))))))",
+  "successes": 9,
+  "vacuous": 12
+ },
+ "sva_instance_recursive_local_declared": {
+  "attempts": 20,
+  "disabled": 0,
+  "failures": 10,
+  "pending": 2,
+  "program": "(novl (b 0) (prop 0 (ovl (assign 0) (pand (weak (b 4)) (novl true (pand (weak (b 5)) (rec 0)))))))",
+  "successes": 0,
+  "vacuous": 8
+ },
+ "sva_instance_recursive_local_item": {
+  "attempts": 21,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 0,
+  "program": "(prop 0 (novl (delay 0 0 (b 0) (assign 0)) (pand (weak (b 5)) (rec 0))))",
+  "successes": 6,
+  "vacuous": 6
+ },
+ "sva_instance_recursive_local_same": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 8,
+  "program": "(novl (b 0) (ovl (assign 0) (prop 0 (pand (weak (b 5)) (novl true (rec 0))))))",
+  "successes": 0,
+  "vacuous": 9
+ },
+ "sva_instance_recursive_local_together": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 6,
+  "program": "(novl (b 0) (ovl (assign 0) (prop 0 (pand (weak (b 5)) (novl true (ovl (assign 1) (rec 0)))))))",
+  "successes": 0,
+  "vacuous": 8
+ },
+ "sva_instance_recursive_local_top": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 1,
+  "program": "(ovl (assign 0) (prop 0 (ovl (b 5) (pand (weak (b 4)) (novl true (ovl (assign 1) (rec 0)))))))",
+  "successes": 14,
+  "vacuous": 6
+ },
+ "sva_instance_recursive_mutual": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 19,
+  "pending": 0,
+  "program": "(novl (b 0) (prop 0 (pand (weak (b 5)) (novl true (pand (weak (b 6)) (novl true (rec 0)))))))",
+  "successes": 0,
+  "vacuous": 6
+ },
+ "sva_instance_recursive_mutual_swapped": {
+  "attempts": 21,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 1,
+  "program": "(novl (b 0) (prop 0 (pand (weak (b 5)) (novl true (pand (weak (b 5)) (novl true (pand (weak (b 6)) (novl true (pand (weak (b 6)) (novl true (rec 0)))))))))))",
+  "successes": 0,
+  "vacuous": 5
+ },
+ "sva_instance_recursive_named_arguments": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 4,
+  "program": "(novl (b 0) (prop 0 (pand (weak (b 5)) (novl true (pand (weak (b 6)) (novl true (rec 0)))))))",
+  "successes": 0,
+  "vacuous": 8
+ },
+ "sva_instance_recursive_nexttime": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 11,
+  "program": "(novl (b 0) (prop 0 (pand (weak (b 4)) (next 2 (rec 0)))))",
+  "successes": 0,
+  "vacuous": 14
+ },
+ "sva_instance_recursive_no_arguments": {
+  "attempts": 22,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 0,
+  "program": "(novl (b 0) (prop 0 (pand (weak (b 4)) (novl true (rec 0)))))",
+  "successes": 0,
+  "vacuous": 8
+ },
+ "sva_instance_recursive_sequence_property": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 2,
+  "program": "(prop 0 (novl (delay 1 1 (b 0) (b 1)) (pand (ovl (b 3) (weak (b 0))) (rec 0))))",
+  "successes": 1,
+  "vacuous": 26
+ },
+ "sva_instance_recursive_swapped": {
+  "attempts": 21,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 7,
+  "program": "(novl (b 0) (prop 0 (pand (weak (b 5)) (novl true (pand (weak (b 6)) (novl true (rec 0)))))))",
+  "successes": 0,
+  "vacuous": 5
+ },
+ "sva_instance_recursive_sync_reject_on": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 3,
+  "program": "(novl (b 0) (prop 0 (reject 5 (pand (weak (b 4)) (novl true (rec 0))))))",
+  "successes": 0,
+  "vacuous": 6
+ },
+ "sva_instance_recursive_top": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 19,
+  "pending": 8,
+  "program": "(prop 0 (pand (weak (b 4)) (novl true (rec 0))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_instance_recursive_top_clock_inside": {
+  "attempts": 21,
+  "disabled": 0,
+  "failures": 12,
+  "pending": 9,
+  "program": "(prop 0 (pand (weak (b 4)) (novl true (rec 0))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_instance_recursive_two_instances": {
+  "attempts": 26,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 0,
+  "program": "(novl (b 0) (prop 0 (pand (pand (weak (b 4)) (novl (b 2) (rec 0))) (novl (delay 1 1 (b 3) (b 0)) (rec 0)))))",
+  "successes": 17,
+  "vacuous": 7
+ },
+ "sva_instance_recursive_typed": {
+  "attempts": 28,
+  "disabled": 0,
+  "failures": 20,
+  "pending": 1,
+  "program": "(novl (b 0) (prop 0 (pand (weak (b 5)) (novl true (rec 0)))))",
+  "successes": 0,
+  "vacuous": 7
+ },
+ "sva_instance_recursive_weak_until": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 17,
+  "pending": 2,
+  "program": "(novl (b 0) (prop 0 (por (weak (b 5)) (pand (weak (b 4)) (novl true (rec 0))))))",
+  "successes": 0,
+  "vacuous": 8
+ }
+}

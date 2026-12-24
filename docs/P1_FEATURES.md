@@ -1763,6 +1763,45 @@ endmodule
 
 It prints `45 answered` and `75 sent without an answer`. A clock goes on to what follows it, except out of parentheses and named sequences: in `@(posedge c) a ##1 @(posedge d) b |=> x`, `x` is on `d`. Clocks that tick one after the other in one time step count as simultaneous. [Rules](spec/ASSERTION_COVERAGE_SPEC.md#several-clocks-p16-m5)
 
+### Aborts between clock edges, recursion and results of sequences
+
+`accept_on (e) p` ends the check of `p` with success as soon as `e` is true, and `reject_on (e) p` with failure. Unlike `sync_accept_on` and `sync_reject_on` they need no clock edge (16.12.14). A property may instantiate itself, one tick later or more (16.12.17), and a sequence gives values back through `local output` and `local inout` arguments (16.8.2):
+
+```systemverilog
+module top;
+  bit clk, rst, start, valid;
+  bit [7:0] data;
+
+  // p holds from now on. Each instance checks p, and begins the next one.
+  property stays(p); p and (1'b1 |=> stays(p)); endproperty
+  // Gives the caller the data of the transfer.
+  sequence transfer(local output bit [7:0] got);
+    start ##[1:3] (valid, got = data);
+  endsequence
+  property kept;
+    bit [7:0] first;
+    @(posedge clk) transfer(first) |=> accept_on (rst) stays(data == first);
+  endproperty
+  hold: assert property (kept) else $display("%0t data changed", $time);
+
+  always #5 clk = !clk;
+  task send(bit [7:0] value);
+    start = 1; #10 start = 0;
+    valid = 1; data = value; #10 valid = 0;
+  endtask
+  initial begin
+    #1 send(7);
+    #20 rst = 1;           // between two edges of clk
+    #1 rst = 0; data = 0;  // so the change of data is no error
+    #9 send(9);
+    #20 data = 8;
+    #10 $finish;
+  end
+endmodule
+```
+
+It prints `95 data changed`. Without `accept_on` the first transfer fails too, at 45. An instance of a recursive property passes its arguments on, in any order, or new values. [Rules](spec/ASSERTION_COVERAGE_SPEC.md#asynchronous-aborts-recursion-and-output-arguments-p16-m6)
+
 ## Assertions started by procedures
 
 | Form | What it does |

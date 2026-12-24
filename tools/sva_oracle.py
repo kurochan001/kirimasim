@@ -41,7 +41,7 @@ trace; M and N are non-negative integers; an upper bound N may be `$`):
               (nfol S P)  (if K P)  (ifelse K P Q)  (next N P)  (snext N P)
               (always M N P)  (salways M N P)  (event M N P)
               (sevent M N P)  (until P Q)  (suntil P Q)  (untilw P Q)
-              (suntilw P Q)  (accept K P)  (reject K P)
+              (suntilw P Q)  (accept K P)  (reject K P)  (prop N P)  (rec N)
   top level   (detect S X)
 
 `(delay M N S1 S2)` is S1 ##[M:N] S2 and a leading delay is written with
@@ -53,8 +53,12 @@ rewrite_clocks() makes for a Boolean on a clock. `ovl`, `novl`, `fol` and `nfol`
 |=>, #-# and #=#; `next`/`snext` are nexttime[N]/s_nexttime[N]; `always`,
 `salways`, `event` and `sevent` are always, s_always, eventually and
 s_eventually over [M:N]; `untilw` is until_with; `accept`/`reject` are
-sync_accept_on/sync_reject_on. A program whose root is a sequence is the
-cover-sequence form.
+sync_accept_on/sync_reject_on. `(prop N P)` is P, and `(rec N)` inside it is
+the same property again, a recursive instance (16.12.17). F.7 defines it by
+unfolding: since a recursive instance begins at a later tick than its
+property, an unfolding to the length of the trace has the meaning of the
+whole, and the evaluator unfolds as it goes. A program whose root is a
+sequence is the cover-sequence form.
 
 Local variables, subroutine calls and sequence methods (16.10, 16.11,
 16.13.6; F.5.4 to F.5.6, F.6.1). These words come after the front end's
@@ -158,7 +162,7 @@ PROPERTY_OPS = {
     "nfol": "sp", "if": "kp", "ifelse": "kpp", "next": "np", "snext": "np",
     "always": "nup", "salways": "nnp", "event": "nnp", "sevent": "nup",
     "until": "pp", "suntil": "pp", "untilw": "pp", "suntilw": "pp",
-    "accept": "kp", "reject": "kp",
+    "accept": "kp", "reject": "kp", "prop": "np", "rec": "n",
 }
 TOP_OPS = {"detect": "sx"}
 LOCAL_OPS = ("assign", "call", "scope", "detect")
@@ -172,9 +176,10 @@ class ProgramError(ValueError):
 class Node:
     """One operator of a parsed program."""
 
-    __slots__ = ("op", "args", "uid", "is_sequence")
+    __slots__ = ("op", "args", "uid", "is_sequence", "prop")
 
     def __init__(self, op, args, uid, is_sequence):
+        self.prop = None  # Of `rec`, the `prop` around it.
         self.op = op
         self.args = args
         self.uid = uid
@@ -226,6 +231,7 @@ def parse(text):
     if pos != len(tokens):
         raise ProgramError("text after the end of the program")
     counter = [0]
+    around = {}  # The `rec` nodes met in each `prop` being built.
 
     def build(item, want):
         if isinstance(item, str):
@@ -255,6 +261,10 @@ def parse(text):
             raise ProgramError(f"{op} takes {len(spec)} operands, got {len(raw)}")
         args = []
         for kind, value in zip(spec, raw):
+            if op == "prop" and kind == "p":
+                if args[0] in around:
+                    raise ProgramError(f"prop {args[0]} stands inside itself")
+                around[args[0]] = []
             if kind in "kni":
                 args.append(_number(value, False))
             elif kind == "u":
@@ -266,7 +276,15 @@ def parse(text):
             if hi is not None and lo > hi:
                 raise ProgramError(f"{op}: the lower bound {lo} exceeds the upper bound {hi}")
         counter[0] += 1
-        return Node(op, tuple(args), counter[0], is_sequence)
+        node = Node(op, tuple(args), counter[0], is_sequence)
+        if op == "prop":
+            for rec in around.pop(args[0]):
+                rec.prop = node
+        elif op == "rec":
+            if args[0] not in around:
+                raise ProgramError(f"rec {args[0]} is in no prop {args[0]}")
+            around[args[0]].append(node)
+        return node
 
     return build(tree, None)
 
@@ -1327,6 +1345,11 @@ def _or(a, b):
 # --------------------------------------------------------------- evaluator
 
 
+def _unfolded(node):
+    """The property that a `prop` or a `rec` stands for."""
+    return (node if node.op == "prop" else node.prop).args[1]
+
+
 class _Evaluator:
     def __init__(self, root, n, seqs, shortcut=True):
         self.root = root
@@ -1442,6 +1465,8 @@ class _Evaluator:
             if before is not None:
                 return before
             return op == "accept"
+        if op in ("prop", "rec"):
+            return self.value(_unfolded(node), i, T, ctx)
         raise AssertionError(op)
 
     def _abort(self, k, i, T, ctx):
@@ -1535,6 +1560,8 @@ class _Evaluator:
             end = self.decision(node, i, d, ctx)
             last = d if end is None else end
             return self._abort(a[0], i, last, ctx) is None
+        if op in ("prop", "rec"):
+            return nv(_unfolded(node), i)
         raise AssertionError(op)
 
     # Attempts.
@@ -1610,6 +1637,8 @@ class _Evaluator:
             # F.5.6.1: from an abort at tick j, the operand sees ticks before j.
             hit = self._abort(a[0], i, bound, ctx)
             sub(a[1], i, b=bound if hit is None else hit - 1)
+        elif op in ("prop", "rec"):
+            sub(_unfolded(node), i)
         else:
             raise AssertionError(op)
 
@@ -1775,7 +1804,10 @@ def rewrite_clocks(program_text, first):
     """Rewrites a program with clocks (F.5.1).
 
     Besides the grammar above, a program has (clk N X): X is on clock N; what
-    is in no clk is on clock 0. Predicates below `first` are the program's own.
+    is in no clk is on clock 0. (aaccept K P) and (areject K P) are accept_on
+    and reject_on, whose condition is read at every instant, also one at which
+    no clock ticks (16.12.14); the instants are then the time steps.
+    Predicates below `first` are the program's own.
     Returns the program without clocks and the columns that its new
     predicates, first and up, need at each instant: ("off", c), clock c does
     not tick; ("on", c, k), it ticks and predicate k holds; ("on_not", c, k),
@@ -1896,6 +1928,12 @@ def rewrite_clocks(program_text, first):
             return f"({word} {at_tick(c, left)} {at_tick_too(c, right)})"
         if op in ("accept", "reject"):
             return f"({op} {column('on', c, int(args[0]))} {prop(args[1], c)})"
+        if op in ("aaccept", "areject"):
+            return f"({op[1:]} {args[0]} {prop(args[1], c)})"
+        if op == "prop":
+            return f"(prop {args[0]} {prop(args[1], c)})"
+        if op == "rec":
+            return f"(rec {args[0]})"
         raise ProgramError(f"{op} has no clocked form")
 
     tokens = program_text.replace("(", " ( ").replace(")", " ) ").split()

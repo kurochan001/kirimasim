@@ -1144,9 +1144,11 @@ front は、作る Design ごとに、どのビルドでも SIR の検証器を�
 プログラムはテキストとする（P5.4、2026-12-05 承認）。最初の形式の時点の語はそのまま有効である：`now` は述語を順に結ぶ同一クロックの含意の連鎖（末尾が後件。一述語は真偽式のプロパティ）を、`next` は二つの述語を結ぶ一段の次クロックの含意を表す。それ以外のプログラムは前置形 `(語 引数...)` で、述語の番号 `K`（ガードの順に 0 から）、範囲 `M` と `N`（許される所では `$` が上限なし）、子のノードを引数にとる：
 
 - シーケンス：`(b K)`、`true`、`(delay M N S S)`（`##[M:N]`、`$` 可。先頭の `##[M:N] R` は、F.3.4.2.2 の定義どおり `(delay 1 1 (rep M N true) R)`）、`(rep M N S)`（`[*M:N]`、`$` 可）、`(goto M N K)` と `(ncons M N K)`（`[->M:N]` と `[=M:N]`、`$` 可）、`(and S S)`、`(or S S)`、`(isect S S)`、`(within S S)`、`(thru K S)`、`(first S)`。
-- プロパティ：`(weak S)`、`(strong S)`、`(not P)`、`(pand P P)`、`(por P P)`、`(implies P P)`、`(iff P P)`、`(ovl S P)`、`(novl S P)`、`(fol S P)`、`(nfol S P)`、`(if K P)`、`(ifelse K P P)`、`(next N P)`、`(snext N P)`、`(always M N P)`（`$` 可）、`(salways M N P)`、`(event M N P)`、`(sevent M N P)`（`$` 可）、`(until P P)`、`(suntil P P)`、`(untilw P P)`、`(suntilw P P)`、`(accept K P)`、`(reject K P)`。
+- プロパティ：`(weak S)`、`(strong S)`、`(not P)`、`(pand P P)`、`(por P P)`、`(implies P P)`、`(iff P P)`、`(ovl S P)`、`(novl S P)`、`(fol S P)`、`(nfol S P)`、`(if K P)`、`(ifelse K P P)`、`(next N P)`、`(snext N P)`、`(always M N P)`（`$` 可）、`(salways M N P)`、`(event M N P)`、`(sevent M N P)`（`$` 可）、`(until P P)`、`(suntil P P)`、`(untilw P P)`、`(suntilw P P)`、`(accept K P)`、`(reject K P)`、`(aaccept K P)`、`(areject K P)`、`(prop N P)`、`(rec N)`。
 
 `(clk N X)` は、記述子のクロック `N` の上の `X` とする。0 は最初のクロックで、最後に置いた組が 1 から続く（P16 M5、2026-12-24 承認）。`X` を置ける所ならどこにでも置け、別の `clk` に達するまで `X` の中のすべての語に及ぶ。プログラムはクロック 0 から始まる。語がクロックを待つ規則は[アサーションの仕様](ASSERTION_COVERAGE_SPEC.ja.md#複数のクロックp16-m5)に書く。クロックが 1 つなら front は `clk` を書かないので、プログラムはこれまでと同じになる。
+
+`(aaccept K P)` と `(areject K P)` は、条件 `K` をすべてのタイムステップで読む `accept` と `reject` とする（16.12.14）。これを含むプログラムの記述子には、テキスト `future` を置けない。`(prop N P)` は `P` で、その中にだけ置ける `(rec N)` は、同じプロパティをもう一度始める（16.12.17、F.7）。述語は `P` のものを使い、置かれた所のローカルの値で始まる。1 つの `N` を持つ `prop` は、プログラムに 1 つとする。`rec` は `prop` より 1 ティック以上後に始まらなければならない。検証器は、そこまでの道の、各前件の最短の一致のティック数（`ovl` と `fol` では 1 を引く）と、`next`、`snext`、`always`、`salways`、`event`、`sevent` の下限を足して調べる（P16 M6、2026-12-24 承認）。
 
 `assert` のプログラムの根はプロパティとする。`cover` のプログラムの根はプロパティか、`cover sequence` ではシーケンスとする。検証器はプログラムを解析し、各述語の番号、各範囲の順、各子の種類、`weak`、`strong`、`ovl`、`fol` のシーケンスが空でない一致を持ちうること（16.12.22）を確かめる。プログラムの入れ子は 256 段までとする。
 

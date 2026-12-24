@@ -2930,7 +2930,8 @@ private:
         sir::InstanceId checker{sir::kNone};
         sir::Operand site;
         std::vector<sir::SlotRange> reads;
-        const ast::CallExpression* future = nullptr;  ///< One of the next global tick.
+        /// What an assume set cannot have, and where.
+        std::optional<std::pair<slang::SourceLocation, std::string_view>> outside;
     };
     std::vector<Assumption> assumptions_;
     static bool isFreeVariable(const ast::ValueSymbol& v);

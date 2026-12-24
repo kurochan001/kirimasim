@@ -13,12 +13,14 @@
 #include "lowerer.h"
 #include "slang/ast/ASTVisitor.h"
 #include "slang/ast/Compilation.h"
+#include "slang/ast/Lookup.h"
 #include "slang/ast/TimingControl.h"
 #include "slang/ast/expressions/AssertionExpr.h"
 #include "slang/ast/expressions/MiscExpressions.h"
 #include "slang/ast/statements/MiscStatements.h"
 #include "slang/ast/symbols/MemberSymbols.h"
 #include "slang/ast/symbols/VariableSymbols.h"
+#include "slang/syntax/AllSyntax.h"
 #include "slang/syntax/SyntaxNode.h"
 
 namespace kirimasim::front {
@@ -128,6 +130,34 @@ bool isInferred(const ast::Expression& e, std::string_view name) {
 
 bool isInferredClock(const ast::SignalEventControl& event) {
     return isInferred(event.expr, "$inferred_clock");
+}
+
+// The formal arguments that a piece of a property declaration names.
+std::vector<const ast::AssertionPortSymbol*> formalsIn(const slang::syntax::SyntaxNode& node,
+                                                       const ast::PropertySymbol& property) {
+    using slang::syntax::SyntaxKind;
+    std::vector<const ast::AssertionPortSymbol*> formals;
+    if (node.kind == SyntaxKind::IdentifierName) {
+        const auto name = node.as<slang::syntax::IdentifierNameSyntax>().identifier.valueText();
+        const auto* symbol = ast::Lookup::unqualified(property, name);
+        if (const auto* port = symbol ? symbol->as_if<ast::AssertionPortSymbol>() : nullptr)
+            formals.push_back(port);
+        return formals;
+    }
+    // Only the first name of `a.b` is looked up here.
+    if (node.kind == SyntaxKind::ScopedName)
+        return formalsIn(*node.as<slang::syntax::ScopedNameSyntax>().left, property);
+    for (std::size_t i = 0; i < node.getChildCount(); ++i)
+        if (const auto* child = node.childNode(i))
+            for (const auto* port : formalsIn(*child, property))
+                formals.push_back(port);
+    return formals;
+}
+
+bool isInside(const slang::syntax::SyntaxNode* node, const slang::syntax::SyntaxNode* outer) {
+    while (node && node != outer)
+        node = node->parent;
+    return node != nullptr;
 }
 
 // Whether the body of a named property begins with a clock or a disable iff,
@@ -813,8 +843,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             // clock (14.3); slang reports another clock around it (16.16).
             if (const auto declared = blockClock(inst)) clock = *declared;
             if (!opensProperty(inst.body)) break;
-            if (inst.isRecursiveProperty) unsupported(where(*expr), "a recursive property");
-            if (!inst.localVars.empty()) peeled.push_back(&inst);
+            peeled.push_back(&inst);
             expr = &inst.body;
         } else {
             break;
@@ -1051,6 +1080,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         return written ? clockPlace(*written) : flowing;
     };
     const char* strength = cover ? "strong" : "weak";  // 16.12.2
+    std::optional<slang::SourceLocation> asyncAbort;   // 16.12.14
 
     // Local variables (16.10, F.4.3). An item (1, v = e) is a sequence of
     // length one; items attached to a sequence follow it fused (##0).
@@ -1144,9 +1174,10 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     // The items run at the first tick of the instance's semantic leading clock
     // (16.10): for each of these clocks, their program on it.
     using Items = std::map<std::uint32_t, std::string>;
+    using Values = std::vector<std::pair<std::uint32_t, const ast::Expression*>>;
     struct InstanceLocals {
         std::size_t first = 0, end = 0;
-        Items items;
+        Values formals, declared;
     };
     const auto withMore = [&](Items items, const Items& more) {
         for (const auto& [place, text] : more) {
@@ -1162,11 +1193,17 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         if (it == items.end()) return {};
         return onClock(place, [&] { return it->second; });
     };
+    const auto actualOf = [&](const ast::AssertionInstanceExpression& inst,
+                              const ast::AssertionPortSymbol& formal) -> const ast::Expression& {
+        for (const auto& [port, arg] : inst.arguments)
+            if (port == &formal)
+                if (const auto* e = std::get_if<const ast::Expression*>(&arg)) return **e;
+        unsupported(inst.sourceRange.start(), "a local variable argument without a value");
+    };
     const auto instanceLocals = [&](const ast::AssertionInstanceExpression& inst) {
         const auto at = inst.sourceRange.start();
         InstanceLocals out;
         out.first = locals.size();
-        std::vector<std::pair<std::uint32_t, const ast::Expression*>> inits;
         const auto declare = [&](const ast::LocalAssertionVarSymbol& var) {
             const auto& type = var.getType();
             if (!type.isIntegral()) unsupported(at, "an assertion local variable of this type");
@@ -1198,36 +1235,75 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         };
         for (const auto* var : inst.localVars) {
             if (!var->formalPort) continue;
-            if (var->formalPort->direction != ast::ArgumentDirection::In)
-                unsupported(at, "an output or inout local variable argument");
-            const ast::Expression* actual = nullptr;
-            for (const auto& [formal, arg] : inst.arguments)
-                if (formal == var->formalPort)
-                    if (const auto* e = std::get_if<const ast::Expression*>(&arg)) actual = *e;
-            if (!actual) unsupported(at, "a local variable argument without a value");
-            inits.emplace_back(declare(*var), actual);
+            const auto local = declare(*var);
+            // An output begins without a value (16.8.2).
+            if (var->formalPort->direction != ast::ArgumentDirection::Out)
+                out.formals.emplace_back(local, &actualOf(inst, *var->formalPort));
         }
         for (const auto* var : inst.localVars) {
             if (var->formalPort) continue;
             const auto local = declare(*var);
-            if (const auto* init = var->getInitializer()) inits.emplace_back(local, init);
+            if (const auto* init = var->getInitializer()) out.declared.emplace_back(local, init);
         }
         out.end = locals.size();
-        if (inits.empty()) return out;
-        for (const auto& leading : leadingClocks(inst.body)) {
-            auto& text = out.items[placeOf(leading)];
+        return out;
+    };
+    const auto itemsOf = [&](const Values& values, const ast::AssertionExpr& body) {
+        Items items;
+        if (values.empty()) return items;
+        for (const auto& leading : leadingClocks(body)) {
+            auto& text = items[placeOf(leading)];
             if (!text.empty()) continue;
             onClock(placeOf(leading), [&] {
-                for (const auto& [local, value] : inits)
+                for (const auto& [local, value] : values)
                     text = fuse(text, initItem(local, *value));
                 return text;
             });
         }
-        return out;
+        return items;
+    };
+    const auto allItems = [&](const InstanceLocals& own, const ast::AssertionExpr& body) {
+        auto values = own.formals;
+        values.insert(values.end(), own.declared.begin(), own.declared.end());
+        return itemsOf(values, body);
+    };
+    const auto placeOfLocal = [&](const ast::LocalAssertionVarSymbol& var) {
+        const auto at = std::ranges::find(locals, assertionLocals_.at(&var));
+        return static_cast<std::uint32_t>(at - locals.begin());
+    };
+    // The value of one local assigned to another.
+    const auto copyItem = [&](std::uint32_t from, std::uint32_t to, slang::SourceLocation at) {
+        const auto type = design_.slot(locals[from]).type;
+        return assignWord(to, {}, at, [&] {
+            noteRead({locals[from]});
+            const auto value = emit(sir::Op::Load, type, {sir::Operand::slot(locals[from])}, at);
+            return coerce(value, design_.slot(locals[to]).type, at);
+        });
+    };
+    // The formals of a direction other than input give their values to the
+    // locals of the caller at each match (16.8.2).
+    const auto withOutputs = [&](const ast::AssertionInstanceExpression& inst, std::string body) {
+        const auto at = inst.sourceRange.start();
+        const auto isOutput = [](const auto* var) {
+            return var->formalPort && var->formalPort->direction != ast::ArgumentDirection::In;
+        };
+        if (std::ranges::none_of(inst.localVars, isOutput)) return body;
+        return fuse(
+            body, onClock(placeOf(sequenceClocks(inst.body).back()), [&] {
+                std::string items;
+                for (const auto* var : inst.localVars | std::views::filter(isOutput))
+                    items =
+                        fuse(items, copyItem(placeOfLocal(*var),
+                                             localIndex(actualOf(inst, *var->formalPort), at), at));
+                return items;
+            }));
     };
     const auto admitsEmpty = [](const ast::AssertionExpr& s) {
         return s.checkNondegeneracy().status.has(ast::NondegeneracyStatus::AdmitsEmpty);
     };
+    // An instance of a property, begun after the items (below).
+    std::function<std::string(const ast::AssertionInstanceExpression&, const Items&)>
+        propertyInstance;
     // Declaration assignments of a property pushed down to where they run
     // (F.4.3, push).
     const auto pushInto = [&](const auto& self, const auto& push, const ast::AssertionExpr& e,
@@ -1248,11 +1324,10 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             case K::Simple: {
                 const auto& simple = e.as<ast::SimpleAssertionExpr>();
                 const auto* inst = simple.expr.as_if<ast::AssertionInstanceExpression>();
-                if (!inst || simple.repetition || inst->isRecursiveProperty) break;
-                return onClock(placeOf(blockClock(*inst)), [&] {
-                    const auto more = instanceLocals(*inst);
-                    return push(self, push, inst->body, withMore(items, more.items));
-                });
+                if (!inst || simple.repetition) break;
+                if (inst->symbol.kind == ast::SymbolKind::Property)
+                    return propertyInstance(*inst, items);
+                return push(self, push, inst->body, items);
             }
             case K::Binary: {
                 const auto& b = e.as<ast::BinaryAssertionExpr>();
@@ -1324,14 +1399,15 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     // them once per attempt and pushes its items down (F.4.3).
     const auto instanceText = [&](const auto& self, const ast::AssertionInstanceExpression& inst,
                                   bool property) -> std::string {
-        if (inst.isRecursiveProperty) unsupported(inst.sourceRange.start(), "a recursive property");
+        if (inst.symbol.kind == ast::SymbolKind::Property &&
+            (inst.isRecursiveProperty || !isSequence(inst.body, *propertyClock_)))
+            return propertyInstance(inst, {});
         return onClock(placeOf(blockClock(inst)), [&]() -> std::string {
             if (inst.localVars.empty()) return self(self, inst.body, property);
             const auto own = instanceLocals(inst);
-            if (!isSequence(inst.body, *propertyClock_))
-                return pushInto(self, pushInto, inst.body, own.items);
-            const auto first = itemsBefore(own.items, inst.body);
+            const auto first = itemsBefore(allItems(own, inst.body), inst.body);
             auto body = self(self, inst.body, false);
+            body = withOutputs(inst, std::move(body));
             if (!first.empty()) {
                 body = fuse(first, body);
                 if (admitsEmpty(inst.body)) body = "(or " + body + " (rep 0 0 true))";
@@ -1490,11 +1566,17 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             }
             case K::Abort: {
                 const auto& abort = e.as<ast::AbortAssertionExpr>();
-                if (!abort.isSync) unsupported(where(e), "asynchronous accept_on or reject_on");
+                if (!abort.isSync) {
+                    asyncAbort = where(e);
+                    if (future != nullptr)
+                        unsupported(where(e), "asynchronous accept_on or reject_on beside a "
+                                              "function of the next global tick");
+                }
                 const auto guard = predicate(abort.condition);
-                return std::string(abort.action == ast::AbortAssertionExpr::Accept ? "(accept "
-                                                                                   : "(reject ") +
-                       guard + " " + self(self, abort.expr, true) + ")";
+                const bool accept = abort.action == ast::AbortAssertionExpr::Accept;
+                const char* word = abort.isSync ? (accept ? "accept" : "reject")
+                                                : (accept ? "aaccept" : "areject");
+                return programForm({word, guard, self(self, abort.expr, true)});
             }
             case K::Conditional: {
                 const auto& cond = e.as<ast::ConditionalAssertionExpr>();
@@ -1525,6 +1607,198 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             default: break;
         }
         unsupported(where(e), "this property form");
+    };
+    // The instances of properties around the place being lowered, the
+    // outermost first. An instance inside of the same property with the same
+    // arguments begins it again (16.12.17, F.7): it is `rec` of that `prop`.
+    using Actual = ast::AssertionInstanceExpression::ActualArg;
+    struct Expansion {
+        const ast::AssertionInstanceExpression* inst;
+        std::vector<Actual> actuals;  ///< Of its formals, except the local variables.
+        std::uint32_t place;          ///< The clock that flows to it.
+        std::optional<std::uint32_t> number;
+    };
+    std::vector<Expansion> around;
+    std::uint32_t recursive = 0;
+    // An actual argument without what a reference to its formal adds: the
+    // instance that stands for the formal, and a cast to its type.
+    const auto bare = [](Actual actual, const ast::Type& formal) {
+        while (true) {
+            if (const auto* e = std::get_if<const ast::Expression*>(&actual)) {
+                if (const auto* cast = (*e)->as_if<ast::ConversionExpression>();
+                    cast && (cast->type->isMatching(*cast->operand().type) ||
+                             cast->type->isMatching(formal))) {
+                    actual = &cast->operand();
+                    continue;
+                }
+                if (const auto* inst = (*e)->as_if<ast::AssertionInstanceExpression>();
+                    inst && inst->symbol.kind == ast::SymbolKind::AssertionPort) {
+                    actual = &inst->body;
+                    continue;
+                }
+            } else if (const auto* a = std::get_if<const ast::AssertionExpr*>(&actual)) {
+                if (const auto* simple = (*a)->as_if<ast::SimpleAssertionExpr>();
+                    simple && !simple->repetition) {
+                    actual = &simple->expr;
+                    continue;
+                }
+            }
+            return actual;
+        }
+    };
+    const auto sameActual = [](const Actual& a, const Actual& b) {
+        return a == b || std::visit(
+                             [&](const auto* x) {
+                                 const auto* y = std::get_if<decltype(x)>(&b);
+                                 return y != nullptr && x->isEquivalentTo(**y);
+                             },
+                             a);
+    };
+    // slang expands an instance inside its own property once, and leaves the
+    // next one without arguments. Those are the arguments of the same call
+    // where it is expanded, with the actuals of the property around it in
+    // place of its formals (16.12.17, restriction 4).
+    const auto actualsOf = [&](const ast::AssertionInstanceExpression& inst) {
+        const auto& ports = inst.symbol.as<ast::PropertySymbol>().ports;
+        const auto at = inst.sourceRange.start();
+        const auto* call = &inst;
+        const Expansion* caller = nullptr;
+        if (inst.isRecursiveProperty) {
+            const ast::AssertionInstanceExpression* expanded = nullptr;
+            auto visitor =
+                ast::makeVisitor([&](auto& v, const ast::AssertionInstanceExpression& e) {
+                    if (e.syntax == inst.syntax && !e.isRecursiveProperty)
+                        expanded = &e;
+                    else
+                        v.visitDefault(e);
+                });
+            for (const auto& outer : around)
+                if (!expanded) outer.inst->body.visit(visitor);
+            const slang::syntax::SyntaxNode* text = inst.syntax;
+            while (text && text->kind != slang::syntax::SyntaxKind::PropertyDeclaration)
+                text = text->parent;
+            for (const auto& outer : around)
+                if (outer.inst->symbol.getSyntax() == text) caller = &outer;
+            if (!expanded || !caller) unsupported(at, "a recursive property instance of this form");
+            call = expanded;
+        }
+        std::vector<Actual> actuals;
+        for (const auto* port : ports) {
+            if (port->isLocalVar()) {
+                if (inst.isRecursiveProperty)
+                    unsupported(at, "local variable arguments of a recursive property whose other "
+                                    "arguments change");
+                continue;
+            }
+            const Actual* given = nullptr;
+            for (const auto& [formal, arg] : call->arguments)
+                if (formal == port) given = &arg;
+            if (!given) unsupported(at, "a property argument without a value");
+            actuals.push_back(bare(*given, port->declaredType.getType()));
+            if (!caller) continue;
+            const auto* text = std::visit(
+                [](const auto* e) -> const slang::syntax::SyntaxNode* { return e->syntax; },
+                *given);
+            const auto& owner = caller->inst->symbol.as<ast::PropertySymbol>();
+            if (port->defaultValueSyntax && isInside(text, port->defaultValueSyntax)) {
+                if (!formalsIn(*text, inst.symbol.as<ast::PropertySymbol>()).empty())
+                    unsupported(at, "a default argument that reads another argument in a "
+                                    "recursive property");
+                continue;
+            }
+            const auto passed = formalsIn(*text, owner);
+            if (passed.empty()) continue;
+            std::size_t index = 0;
+            for (const auto* own : owner.ports) {
+                if (own == passed.front()) actuals.back() = caller->actuals[index];
+                index += own->isLocalVar() ? 0 : 1;
+            }
+        }
+        return actuals;
+    };
+    // Whether a property holds an instance of itself.
+    const auto beginsAgain = [](const ast::AssertionInstanceExpression& inst) {
+        bool found = false;
+        auto visitor = ast::makeVisitor([&](auto& v, const ast::AssertionInstanceExpression& e) {
+            found = found || &e.symbol == &inst.symbol;
+            if (!found) v.visitDefault(e);
+        });
+        inst.body.visit(visitor);
+        return found;
+    };
+    // The property again, with new values of its local variable arguments: all
+    // are computed from the old ones (F.4.1).
+    const auto again = [&](Expansion& outer, const ast::AssertionInstanceExpression& inst,
+                           const Items& items) {
+        if (!outer.number) outer.number = recursive++;
+        const auto text = programForm({"rec", std::to_string(*outer.number)});
+        const auto at = inst.sourceRange.start();
+        const auto place = placeOf(leadingClocks(outer.inst->body).front());
+        std::vector<std::pair<std::uint32_t, const ast::Expression*>> values;
+        for (const auto* var : outer.inst->localVars) {
+            if (!var->formalPort) continue;
+            const auto& value = actualOf(inst, *var->formalPort);
+            const auto* named = value.as_if<ast::NamedValueExpression>();
+            if (!named || &named->symbol != var) values.emplace_back(placeOfLocal(*var), &value);
+        }
+        std::string first = itemsBefore(items, outer.inst->body);
+        if (!values.empty())
+            first = fuse(first, onClock(place, [&]() -> std::string {
+                             if (values.size() == 1)
+                                 return initItem(values[0].first, *values[0].second);
+                             const auto begin = locals.size();
+                             for (const auto& [local, value] : values)
+                                 newLocal(design_.slot(locals[local]).type, nullptr);
+                             std::string steps;
+                             for (std::size_t i = 0; i < values.size(); ++i)
+                                 steps = fuse(steps, initItem(static_cast<std::uint32_t>(begin + i),
+                                                              *values[i].second));
+                             for (std::size_t i = 0; i < values.size(); ++i)
+                                 steps = fuse(steps, copyItem(static_cast<std::uint32_t>(begin + i),
+                                                              values[i].first, at));
+                             return programForm({"scope", std::to_string(begin),
+                                                 std::to_string(begin + values.size() - 1), steps});
+                         }));
+        return first.empty() ? text : programForm({"ovl", first, text});
+    };
+    // Lowers an instance with `body`, which takes the items that run before
+    // it. The arguments of a property that begins again are assigned outside
+    // of what does.
+    const auto expand = [&](const ast::AssertionInstanceExpression& inst, const Items& items,
+                            const auto& body) -> std::string {
+        if (inst.symbol.kind != ast::SymbolKind::Property)
+            return body(withMore(items, allItems(instanceLocals(inst), inst.body)));
+        auto actuals = actualsOf(inst);
+        for (auto& outer : around | std::views::reverse)
+            if (&outer.inst->symbol == &inst.symbol && outer.place == flowing &&
+                std::ranges::equal(outer.actuals, actuals, sameActual))
+                return again(outer, inst, items);
+        if (inst.isRecursiveProperty)
+            unsupported(inst.sourceRange.start(),
+                        "a recursive property with more than two forms of its arguments");
+        const auto own = instanceLocals(inst);
+        const auto depth = around.size();
+        around.push_back({&inst, std::move(actuals), flowing, {}});
+        std::string text;
+        if (!beginsAgain(inst)) {
+            text = body(withMore(items, allItems(own, inst.body)));
+        } else {
+            const auto first =
+                itemsBefore(withMore(items, itemsOf(own.formals, inst.body)), inst.body);
+            text = body(itemsOf(own.declared, inst.body));
+            if (const auto number = around[depth].number)
+                text = programForm({"prop", std::to_string(*number), text});
+            if (!first.empty()) text = programForm({"ovl", first, text});
+        }
+        around.pop_back();
+        return text;
+    };
+    propertyInstance = [&](const ast::AssertionInstanceExpression& inst, const Items& items) {
+        return onClock(placeOf(blockClock(inst)), [&] {
+            return expand(inst, items, [&](const Items& all) {
+                return pushInto(lower, pushInto, inst.body, all);
+            });
+        });
     };
     // A sequence method reads the end points of a detector of its sequence,
     // lowered before the guard that reads it (16.13.6).
@@ -1570,12 +1844,15 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     propertyClock_ = &clocks[flowing];
     if (coverSequence && !isSequence(*expr, *propertyClock_))
         unsupported(sl, "cover sequence of a property");
-    Items topItems;
-    for (const auto* inst : peeled)
-        topItems = withMore(topItems, instanceLocals(*inst).items);
-    const auto first = coverSequence ? itemsBefore(topItems, *expr) : std::string();
-    auto program = coverSequence ? fuse(first, lower(lower, *expr, false))
-                                 : pushInto(lower, pushInto, *expr, topItems);
+    const auto within = [&](const auto& self, std::size_t i, const Items& items) -> std::string {
+        if (i < peeled.size())
+            return expand(*peeled[i], items,
+                          [&](const Items& all) { return self(self, i + 1, all); });
+        if (!coverSequence) return pushInto(lower, pushInto, *expr, items);
+        const auto first = itemsBefore(items, *expr);
+        return fuse(first, lower(lower, *expr, false));
+    };
+    auto program = within(within, 0, {});
     if (flowing != 0) program = programForm({"clk", std::to_string(flowing), program});
     for (auto it = detectors.rbegin(); it != detectors.rend(); ++it) {
         program.insert(0, *it);
@@ -1624,7 +1901,10 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             auto& row = assumptions_.emplace_back();
             row.checker = instanceIds_.at(checker->parentInstance);
             row.site = site->op;
-            row.future = future;
+            if (future != nullptr)
+                row.outside = {future->sourceRange.start(), "a function of the next global tick"};
+            else if (asyncAbort)
+                row.outside = {*asyncAbort, "asynchronous accept_on or reject_on"};
             propertyReads(statement.property,
                           [&](const sir::SlotRange& range) { row.reads.push_back(range); });
         }
@@ -1757,10 +2037,9 @@ void Lowerer::lowerFreeVariables() {
             bool reads = false;
             for (const auto& range : row.reads)
                 each(range, [&](bool element) { reads = reads || element; });
-            if (reads && row.future != nullptr)
-                unsupported(
-                    row.future->sourceRange.start(),
-                    "a function of the next global tick in an assumption on free variables");
+            if (reads && row.outside)
+                unsupported(row.outside->first, std::string(row.outside->second) +
+                                                    " in an assumption on free variables");
             if (reads) operands.push_back(row.site);
         }
         sir::Process p;

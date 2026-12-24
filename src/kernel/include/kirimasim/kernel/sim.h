@@ -2189,6 +2189,7 @@ private:
     std::vector<std::uint32_t> freePropertyCalls_;
     std::vector<Property> properties_;
     std::vector<std::vector<std::uint32_t>> propertiesByInput_, propertiesByEvent_;
+    std::vector<std::uint32_t> abortable_;  ///< The properties with asynchronous aborts.
     /// Free variables of checkers (17.7.2).
     struct FreeSet {
         FreeSetBinding binding;
@@ -2325,6 +2326,9 @@ private:
     void keepStep(Property& state, Property::Step step);
     void takeKeptSteps(std::uint32_t id);
     void takeStep(std::uint32_t id, const Property::Step& step);
+    /// The step of a property at a time step in which none of its clocks
+    /// ticks and the condition of an asynchronous abort holds (16.12.14).
+    void abortProperty(std::uint32_t id);
     void endAttempts(Property& property);
     static std::uint64_t pendingAttempts(const Property& property);
     /// How many events of a clocking block with this event are not published.

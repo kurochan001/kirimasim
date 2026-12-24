@@ -2,14 +2,16 @@
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Check the assertion counters of the operator matrix (P5.4) and of the
-matrices of several clocks and of the next global tick (P16 M5).
+matrices of several clocks, of the next global tick (P16 M5), of asynchronous
+aborts and of recursive and output instances (P16 M6).
 
-tools/gen_sva_operator_matrix.py, tools/gen_sva_multiclock_matrix.py and
-tools/gen_sva_future_matrix.py write one suite test per cell and, in
-sva_operator_counts.json, sva_multiclock_counts.json and
-sva_future_counts.json, the counters the Annex F oracle expects: attempts,
-successes, vacuous successes, failures, disabled and pending attempts
-(16.14.3, 16.14.8; UNSPECIFIED_BEHAVIOR L4 and L7). The suite test compares
+tools/gen_sva_operator_matrix.py and the generators of the other matrices,
+gen_sva_multiclock_matrix.py, gen_sva_future_matrix.py,
+gen_sva_abort_matrix.py and gen_sva_instance_matrix.py, write one suite test
+per cell and, in sva_operator_counts.json and its like, the counters the
+Annex F oracle expects: attempts, successes, vacuous successes, failures,
+disabled and pending attempts (16.14.3, 16.14.8; UNSPECIFIED_BEHAVIOR L4 and
+L7). The suite test compares
 the action lines; this runs every cell with --stats=json on the VM, every
 fourth also on the native tier and from saved SIR, and compares the
 counters. It also dumps each cell's SIR and checks that the program numbers
@@ -26,10 +28,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SUITE = ROOT / "tests/suite/proc"
 COUNTS = Path(__file__).resolve().parent
-# A program in prefix form, and the guard numbers in it: after b, accept,
-# reject, thru, if and ifelse, and after the range of ncons and goto.
+# A program in prefix form, and the guard numbers in it: after b, the
+# aborts, thru, if and ifelse, and after the range of ncons and goto.
 PROGRAM = re.compile(r'"(\((?:[a-z]+) [^"]*\))"')
-GUARD = re.compile(r'\((?:b|accept|reject|thru|if|ifelse) (\d+)|\((?:ncons|goto) \d+ (?:\d+|\$) (\d+)')
+GUARD = re.compile(r'\((?:b|a?accept|a?reject|thru|if|ifelse) (\d+)|\((?:ncons|goto) \d+ (?:\d+|\$) (\d+)')
 
 
 def parts(program):

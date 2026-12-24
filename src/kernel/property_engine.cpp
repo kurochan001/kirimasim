@@ -559,6 +559,10 @@ std::uint32_t PropertyEngine::startProperty(std::uint32_t code, std::uint32_t en
             m.a = p(n.a);
             r = make(std::move(m));
             break;
+        case Kind::PAgain:
+            m.env = env;
+            r = make(std::move(m));
+            break;
         default: break;
     }
     started_.emplace(key, r);
@@ -1040,7 +1044,7 @@ std::optional<std::uint32_t> PropertyEngine::lowerProperty(std::span<const Prope
     // With several clocks, a begins at the tick of this one that is `by`
     // ticks later, also when a is on another clock.
     const auto shift = [&](std::uint32_t a, std::uint64_t by) {
-        if (by == 0 && clocks_ == 1) return a;
+        if (by == 0 && any_ == 0) return a;
         Node m;
         m.kind = Kind::PShift;
         m.a = a;
@@ -1136,7 +1140,18 @@ std::optional<std::uint32_t> PropertyEngine::lowerProperty(std::span<const Prope
             m.kind = n.op == PropertyOp::AcceptOn ? Kind::PAccept : Kind::PReject;
             m.a = *l;
             m.pred = n.pred;
-            m.clock = n.clock;
+            m.clock = n.async ? kAnyClock : n.clock;
+            return make(std::move(m));
+        }
+        case PropertyOp::Named: {
+            const auto l = prop(n.left);
+            if (!l || !named_.emplace(n.lo, *l).second) return {};
+            return l;
+        }
+        case PropertyOp::Again: {
+            Node m;
+            m.kind = Kind::PAgain;
+            m.lo = n.lo;
             return make(std::move(m));
         }
         default: return {};
@@ -1170,11 +1185,18 @@ std::optional<PropertyEngine> PropertyEngine::compile(std::span<const PropertyNo
             return {};
     }
     PropertyEngine e;
+    for (const auto& n : program) {
+        if (n.async) e.asyncAborts_.push_back(n.pred);
+        if (n.op == PropertyOp::Again && std::ranges::none_of(program, [&](const auto& other) {
+                return other.op == PropertyOp::Named && other.lo == n.lo;
+            }))
+            return {};
+    }
     e.nodeLimit_ = nodeLimit;
     e.predicates_ = predicates;
     e.matches_ = matches;
     e.clocks_ = clocks;
-    e.any_ = clocks == 1 ? 0 : kAnyClock;
+    e.any_ = clocks == 1 && e.asyncAborts_.empty() ? 0 : kAnyClock;
     e.locals_ = locals != 0;
     e.statusLocals_ = status;
     std::size_t words = 1;
@@ -1521,7 +1543,7 @@ std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
             if (!ticks(n.clock)) break;
             if (n.lo == 0)
                 r = progress(n.a);
-            else if (n.lo == 1 && clocks_ == 1)
+            else if (n.lo == 1 && any_ == 0)
                 r = n.a;
             else {
                 Node m = n;
@@ -1575,6 +1597,7 @@ std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
             r = make(std::move(m));
             break;
         }
+        case Kind::PAgain: r = progress(startProperty(named_.find(n.lo)->second, n.env)); break;
         default: break;
     }
     return r;
@@ -1718,6 +1741,8 @@ bool PropertyEngine::disable(std::uint64_t attempt) {
 void PropertyEngine::collect() {
     std::vector<bool> live(nodes_.size(), false);
     std::vector<std::uint32_t> stack{code_, root_, empty_, eps_, trueV_, trueN_, falseV_, falseN_};
+    for (const auto& [number, property] : named_)
+        stack.push_back(property);
     for (const auto& a : attempts_)
         stack.push_back(a.node);
     for (const auto& d : detectors_) {
@@ -1828,6 +1853,8 @@ void PropertyEngine::collect() {
     }
     for (auto* c : {&code_, &root_, &empty_, &eps_, &trueV_, &trueN_, &falseV_, &falseN_})
         *c = renumber[*c];
+    for (auto& [number, property] : named_)
+        property = renumber[property];
     for (auto& a : attempts_) {
         a.node = renumber[a.node];
         a.env = envNumber[a.env];

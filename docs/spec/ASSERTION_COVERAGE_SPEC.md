@@ -46,7 +46,7 @@ The [P5.4 proposal](../notes/p5-sva-proposal.md) extends the subset above, under
 - **Local variables (16.10, slice 2):** declared in named sequences and properties, of integral types, with or without a declaration assignment, and `local input` formal arguments. Match items assign them with `v = e`, an operator assignment, or an increment or decrement, in the order of the list, at the end of the sequence they are attached to; Booleans, later items and calls read them. Declaration assignments and local arguments are rewritten as F.4.3 says: in a named sequence, `(1, v = e) ##0 r`, with `or 1[*0]` when `r` admits an empty match; in a named property, pushed down into a sequence property, the antecedent of `|->`, the antecedent of `|=>` when it admits no empty match, an `if`/`else` (as `(1, v = e) |-> if ...`), and the operands of `not`, `and` and `or`. Values flow through the operators as F.5.4 says, and a named instance's own locals are scoped to it (F.5.5).
 - **Calls in match items (16.11):** void functions, tasks that cannot wait and system tasks, with input arguments, which use Preponed samples except for locals and `$time` and `$stime`. Each call runs in Reactive, before the actions of that clock event, once for each point at which a thread of an attempt reaches it with a distinct valuation of the locals (L9).
 - **Sequence methods (16.13.6):** `triggered` and `matched` of a named sequence instance on the property's clock, read in a Boolean. Each such sequence has a detector, started at every clock event of the clock whatever `disable iff` and the assertion controls say: `triggered` is whether it matched nonempty at this event, `matched` whether it did at the previous one (F.6.1 with one clock). The sequence of a detector may have locals and may read other methods; it holds no calls. A method of an instance that takes a local variable of the property as an entire actual argument, read as a whole Boolean of a sequence (alone, or repeated with `[*]`), lets the locals that flow out of the instance's end flow out of the method: its thread forks into one for each distinct valuation of those locals among the matches that end at this event (`triggered`) or ended at the previous one (`matched`), and each replaces the values the locals had before. Read inside a larger Boolean, the method gives only whether there was a match (16.10; amended 2026-12-15, #191).
-- Diagnosed at their place: output, inout and `ref` local arguments and `ref` call arguments, locals of other types, items that assign a part of a local or a variable that is no local, calls in a detector's sequence, more than 64 locals and methods in one property, recursive properties (16.12.17), and asynchronous `accept_on` and `reject_on` (16.12.14). Assertions inside procedures came with P16 M3 (below).
+- Diagnosed at their place: `ref` arguments of calls, locals of other types, items that assign a part of a local or a variable that is no local, calls in a detector's sequence, and more than 64 locals and methods in one property. Assertions inside procedures came with P16 M3, and asynchronous aborts, recursive properties and `output` and `inout` local arguments with P16 M6 (below).
 
 **The engine.** Each property has one set of attempts in the kernel. An attempt is a residual property, what remains to be shown from the next clock event, and each clock event in Observed rewrites every live residual with the sampled values of that event: a sequence by its derivative, a property by progression, with the rules of 16.9, 16.12 and Annex F. Residuals are nodes of one graph per property, made unique by their structure, so attempts that reach the same residual share it and each Boolean is evaluated at most once per clock event. A residual that becomes true succeeds, one that becomes false fails, and the others stay pending. A sequence residual that could not match even with every later Boolean true and each `first_match` taken as its operand is no match from that event (L7): so `(a ##1 b) intersect c[*3]` fails at its first event. Such a judgment never ends an attempt that some continuation of the trace would let match; a residual that only contradictory later Booleans or `first_match` rule out stays pending until the values rule it out; attempts that resolve at one event take their actions in Reactive in the order they started. In `cover sequence` each match of each attempt counts and runs the pass action (16.14.3), with its multiplicity (UNSPECIFIED_BEHAVIOR L18): the derivative of a `cover sequence` attempt is a weighted sum of residuals, each with the number of ways it is reached, and the number of matches at an event is the sum of the weights of the residuals that match. A property whose residuals pass 65,536 nodes, or an attempt of `cover sequence` with more than 65,536 matches at one clock event, ends the run with the design error `kirima-assert-limit`, which names the property (amended 2026-12-15, #190).
 
@@ -485,6 +485,59 @@ the reasons.
   operators than `##0` and `##1` between two clocks, an empty match beside
   another clock, `triggered` of a sequence that ends on another clock, and an
   assertion without a unique leading clock.
+
+### Asynchronous aborts, recursion and output arguments (P16 M6)
+
+[Proposal](../notes/p16-m6-aborts-recursion-proposal.md), approved on
+2026-12-24.
+
+**`accept_on` and `reject_on` (16.12.14)** look at the sampled value of
+their condition in every time step from the one in which they begin, and
+not only at the ticks of a clock.
+
+- In the first time step in which the condition is true, the abort decides
+  its operand: `accept_on` as true, `reject_on` as false. It comes before
+  what the operand itself gives in that time step, and an outer abort before
+  an inner one. The attempt that this decides runs its action in that time
+  step (UNSPECIFIED_BEHAVIOR L21).
+- A change of the condition is seen in the time step after it, as for every
+  sampled value (16.5.1). A pulse inside one time step is not seen.
+- An operand of `|=>` or `#=#` begins in the time step after the last tick
+  of the antecedent, and not at the next tick (F.5.1). An abort there sees
+  the time steps between the two.
+- A sampled-value function in the condition, other than `$sampled`, needs a
+  clock argument, as no clock reaches the condition. slang reports one
+  without it.
+
+**Recursive properties (16.12.17, F.7).** A named property may instantiate
+itself, or one that leads back to it. Each such instance begins at a later
+tick than its property, and the attempt unfolds it as it goes, so that there
+is no limit of depth.
+
+- An instance passes its formal arguments on, in any order, or gives a value
+  that reads none of them, as 16.12.17 asks.
+- `local input` arguments take their new values from the old ones all at
+  once: `r(v, u + v)` reads the `u` and the `v` of the instance that begins
+  it. The locals that the property declares are new in each instance.
+- slang reports what 16.12.17 excludes: an instance without an advance in
+  time, under `not` or a strong operator, or in a property with
+  `disable iff`.
+
+**`local output` and `local inout` arguments of a sequence (16.8.2).** The
+formal is a variable of the instance, which begins with the value of its
+actual (`inout`) or with none (`output`). At each match of the instance its
+value goes to the actual, a local variable of the caller, cast to the type
+of that variable, and flows on with that match.
+
+A match item runs, and an output argument gets its value, at the tick at
+which the sequence before it ends, also when that is a tick of another clock
+than the one around it.
+
+Unsupported: an asynchronous abort beside a function of the next global tick
+or in an assumption on free variables; a recursive property that takes its
+arguments in more than two forms, as in a rotation of three; `local input`
+arguments of a recursive property whose other arguments change; and in a
+recursive property a default argument that reads another argument.
 
 ### Assertions started by procedures (P16 M3)
 

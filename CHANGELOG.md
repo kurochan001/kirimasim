@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Checkers, in modules, interfaces, programs, packages, generate blocks and procedures, with output arguments, inferred clocks and disable conditions, and sampled reads in `always_ff` (clause 17). Free variables (`rand`) take random values, chosen so that the `assume` properties hold.
 - `$future_gclk`, `$rising_gclk`, `$falling_gclk`, `$steady_gclk` and `$changing_gclk`, the functions that read the next tick of the global clock (16.9.4).
 - Sequences and properties on several clocks, with the flow of the clock across `##1`, `|->` and `|=>`, and `matched` of a sequence that ends on another clock (16.13, 16.16).
+- `accept_on` and `reject_on`, whose condition ends an assertion between two clock edges too, recursive properties, and `local output` and `local inout` arguments of sequences (16.8.2, 16.12.14, 16.12.17).
 - `dist` in an assertion, which means `inside` there, ranges of `inside`, and string arguments of calls in match items (16.11, 16.14.2).
 
 - `input` and `output` ports made of several signals, such as `module m(.p({a, b[5:2]}))`, run, also with signals of different directions in one port (23.2.2.1). A connection of another width is extended or cut as for one port. A call that changes something, in a connection that goes to several signals, is reported as unsupported.

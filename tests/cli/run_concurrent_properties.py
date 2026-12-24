@@ -233,6 +233,12 @@ endmodule
         bad.write_text(sir.replace(tail[0], tail[0].replace(old, new, 1)))
         result = run("--load-sir=" + str(bad), code=2)
         assert diagnostic in result.stderr, (old, new, result.stderr)
+    # Such a step is taken later, when an abort would be too late (16.12.14).
+    assert "(ovl (b 0) (weak (b 1)))" in sir, sir
+    bad = work / "bad-future.sir"
+    bad.write_text(sir.replace("(weak (b 1))", "(aaccept 0 (weak (b 1)))"))
+    result = run("--load-sir=" + str(bad), code=2)
+    assert "with an asynchronous abort reads no future samples" in result.stderr, result.stderr
     clock = "$future_gclk(b)"
     for old, new, diagnostic in [
             ("assert property (@(posedge c) a |-> $future_gclk(b))",

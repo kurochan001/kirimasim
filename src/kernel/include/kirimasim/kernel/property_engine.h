@@ -42,8 +42,10 @@ enum class PropertyOp : std::uint8_t {
     Always,                   ///< always[lo:hi] left
     Eventually,               ///< eventually[lo:hi] left
     Until,                    ///< left until right; `with` for until_with
-    AcceptOn,                 ///< sync_accept_on(pred) left
-    RejectOn,                 ///< sync_reject_on(pred) left
+    AcceptOn,                 ///< sync_accept_on(pred) left; `async` for accept_on
+    RejectOn,                 ///< sync_reject_on(pred) left; `async` for reject_on
+    Named,                    ///< left, which Again of the same `lo` begins again
+    Again,                    ///< the property Named `lo` around it (16.12.17)
     // Local variables (16.10, 16.11, 16.13.6; F.5.4, F.5.5).
     Assign,  ///< (1, local lo = item pred): a sequence of length one
     Call,    ///< (1, call pred): a sequence of length one that calls
@@ -68,13 +70,16 @@ struct PropertyNode {
     bool negated = false;
     bool strong = false;
     bool with = false;
+    bool async = false;
     std::uint64_t lo = 0, hi = 0;
     std::uint32_t clock = 0;  ///< Its clock; for Detect, the one that reads the matches.
 };
 
 /// The attempts of one concurrent property, stepped once per clock event.
 /// A program on several clocks is stepped at each instant at which one of them
-/// ticks, and a node waits while its own does not (16.13, F.5.1).
+/// ticks, and a node waits while its own does not (16.13, F.5.1). With an
+/// asynchronous abort, it is also stepped with no tick at a time step in which
+/// a condition of `asyncAborts` holds (16.12.14).
 /// An attempt is a residual property, rewritten with the sampled values of
 /// each event (ASSERTION_COVERAGE_SPEC, "Sequences and properties").
 /// Attempts that reach the same residual share it.
@@ -157,6 +162,8 @@ public:
     /// Ends one attempt; false when it is not live.
     bool disable(std::uint64_t attempt);
     bool detects() const { return !detectors_.empty(); }
+    /// The conditions of the asynchronous aborts.
+    std::span<const std::uint32_t> asyncAborts() const { return asyncAborts_; }
     std::size_t live() const { return attempts_.size(); }
     /// The attempt number the next attempt started takes.
     std::uint64_t nextAttempt() const { return serial_; }
@@ -198,6 +205,7 @@ private:
         PUntil,
         PAccept,
         PReject,
+        PAgain,  ///< The code of the property lo, begun with env
         PMark,
         PThen,
         PElse,
@@ -320,14 +328,16 @@ private:
     std::uint32_t code_ = 0;  ///< The property or sequence, not begun.
     std::uint32_t root_ = 0;  ///< Begun without captured values.
     std::uint32_t predicates_ = 0;
-    /// With one clock, every instant is one of its ticks.
+    /// With one clock and no asynchronous abort, every instant is a tick.
     std::uint32_t clocks_ = 1, any_ = 0;
+    std::map<std::uint64_t, std::uint32_t> named_;  ///< The code of each Named.
     bool matches_ = false;
     bool locals_ = false, calls_ = false, inDetector_ = false;
     std::vector<std::uint32_t> chunks_, offsets_;
     std::vector<std::vector<std::uint64_t>> envs_;
     std::map<std::vector<std::uint64_t>, std::uint32_t> envIds_;
     std::vector<Detector> detectors_;
+    std::vector<std::uint32_t> asyncAborts_;
     std::uint64_t statusLocals_ = 0;
     std::vector<std::uint32_t> zero_{0};
     // Until the next collection: begun code, flows and contexts of matches.

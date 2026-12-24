@@ -26,6 +26,12 @@ add_test(NAME cli/sva_future_counts
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_sva_operator_counts.py
         --kirimasim $<TARGET_FILE:kirimasim> --counts sva_future_counts.json)
 set_tests_properties(cli/sva_future_counts PROPERTIES LABELS Cli TIMEOUT 600)
+foreach(matrix IN ITEMS abort instance)
+    add_test(NAME cli/sva_${matrix}_counts
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_sva_operator_counts.py
+            --kirimasim $<TARGET_FILE:kirimasim> --counts sva_${matrix}_counts.json)
+    set_tests_properties(cli/sva_${matrix}_counts PROPERTIES LABELS Cli TIMEOUT 600)
+endforeach()
 
 add_test(NAME cli/vif_matrix_tiers
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vif_matrix_tiers.py

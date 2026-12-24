@@ -2159,6 +2159,9 @@ void Scheduler::openSlot() {
     if (time_ != 0)
         for (const auto set : unclockedFreeSets_)
             freeSetDue(set);
+    for (const auto id : abortable_)
+        if (const auto& engine = properties_[id].engine; engine && engine->live() != 0)
+            schedule(Region::Observed, {Kind::PropertyEvaluate, Region::Observed, id, 4}, 0);
     counters_.increment(cTimeSlots_);
     movesThisSlot_ = 0;
     eventsThisSlot_ = 0;
@@ -2499,6 +2502,8 @@ void Scheduler::execute(const Event& e) {
                 endDisabledExpects(e.id);
             else if (e.gen == 3)
                 takeKeptSteps(e.id);
+            else if (e.gen == 4)
+                abortProperty(e.id);
             else
                 evaluateProperty(e.id, e.gen != 0);
             return;

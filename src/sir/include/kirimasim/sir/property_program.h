@@ -59,6 +59,10 @@ enum class PropertyWord : std::uint8_t {
     Accept,
     Reject,
     Detect,
+    Aaccept,
+    Areject,
+    Prop,
+    Rec,
 };
 
 inline constexpr std::uint64_t kPropertyUnbounded = UINT64_MAX;
@@ -71,7 +75,7 @@ inline constexpr std::uint32_t kPropertyMaxClocks = 64;
 
 /// One node; children are indices of earlier nodes, and the last node is the
 /// root. `pred` is a predicate guard or item index; `lo` and `hi` are bounds
-/// or local indices.
+/// or local indices, and `lo` of Prop and Rec the number of the property.
 struct PropertyProgramNode {
     PropertyWord word = PropertyWord::True;
     std::uint32_t pred = 0;

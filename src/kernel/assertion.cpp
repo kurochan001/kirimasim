@@ -83,6 +83,7 @@ std::optional<std::uint32_t> Scheduler::addProperty(PropertyBinding binding) {
         auto& entries = propertiesByEvent_[event.index()];
         entries.reserve(entries.size() + 1);
     }
+    abortable_.reserve(abortable_.size() + 1);
     for (const auto slot : changes) {
         auto& entries = propertiesByInput_[slot.index()];
         entries.reserve(entries.size() + 1);
@@ -101,6 +102,7 @@ std::optional<std::uint32_t> Scheduler::addProperty(PropertyBinding binding) {
         propertiesByEvent_[event.index()].push_back(id);
     for (const auto slot : changes)
         propertiesByInput_[slot.index()].push_back(id);
+    if (!state.engine->asyncAborts().empty()) abortable_.push_back(id);
     for (const auto slot : properties_.back().observed) {
         observersChanged(subscriptions_[slot.index()]);
         ++monitorSlot_[slot.index()];
@@ -120,6 +122,7 @@ void Scheduler::removeProperty(std::uint32_t id) {
     for (const auto& clock : state.binding.clocks)
         if (clock.event && clock.event->index() < propertiesByEvent_.size())
             std::erase(propertiesByEvent_[clock.event->index()], id);
+    std::erase(abortable_, id);
     if (const auto& future = state.binding.future;
         future && future->tick.index() < propertiesByEvent_.size())
         std::erase(propertiesByEvent_[future->tick.index()], id);
@@ -157,6 +160,7 @@ std::uint64_t Scheduler::pendingPropertyAttempts() const {
 // A disable or a kill. With steps that wait, it reaches what does not end at
 // them, which is known when they are taken (16.9.4).
 void Scheduler::endAttempts(Property& property) {
+    if (!property.engine) return;
     if (property.steps.empty()) {
         property.counts.disabled += property.engine->disableAll();
         return;
@@ -318,13 +322,29 @@ void Scheduler::evaluateProperty(std::uint32_t id, bool late) {
         takeStep(id, step);
 }
 
+// A tick of the same time step reads the conditions itself. Without a true one
+// nothing changes: whatever is not an abort waits for its clock, and what
+// begins at the next instant may begin at a later one.
+void Scheduler::abortProperty(std::uint32_t id) {
+    const auto& state = properties_[id];
+    const auto& binding = state.binding;
+    if (!binding.test || !state.engine || !state.instants.empty()) return;
+    if (std::ranges::none_of(state.engine->asyncAborts(), [&](std::uint32_t condition) {
+            return binding.test(binding.frame, condition);
+        }))
+        return;
+    Property::Step step;
+    step.site = assertionSite(binding.site);
+    takeStep(id, step);
+}
+
 // A property with functions of the next global tick (16.9.4): the step waits
 // for it with the sampled values, the disable condition and the attempts of
 // its own clock event.
 void Scheduler::keepStep(Property& state, Property::Step step) {
     const auto& binding = state.binding;
     const auto begun = step.plain + step.captured.size();
-    if (step.late && begun == 0) return;
+    if (!binding.future || (step.late && begun == 0)) return;
     state.counts.attempts += begun;
     step.time = time_;
     step.disabled = binding.disable && binding.test(binding.frame, binding.predicates);
@@ -346,7 +366,7 @@ void Scheduler::keepStep(Property& state, Property::Step step) {
 // taken, in the order of their clock events.
 void Scheduler::takeKeptSteps(std::uint32_t id) {
     auto& state = properties_[id];
-    if (!state.engine) return;
+    if (!state.engine || !state.binding.future) return;
     // An end after them needs no further tick.
     while (!state.steps.empty() && (state.steps.front().time < time_ || state.steps.front().ends)) {
         const auto step = std::move(state.steps.front());
@@ -368,6 +388,7 @@ void Scheduler::takeKeptSteps(std::uint32_t id) {
 
 void Scheduler::takeStep(std::uint32_t id, const Property::Step& step) {
     auto& state = properties_[id];
+    if (!state.engine) return;
     const auto& binding = state.binding;
     auto& counts = state.counts;
     auto& engine = *state.engine;
