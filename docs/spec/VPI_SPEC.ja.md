@@ -362,7 +362,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **オブジェクトのスコープ。** `vpiScope` は、オブジェクトを宣言する最も近いスコープです。インスタンス、パッケージ、generate ブロック、タスクと関数、名前付きのブロック、何かを宣言する名前のないブロック、clocking ブロックのどれかになります。generate ブロック、clocking ブロック、インターフェース、プログラムの中のオブジェクトは、`vpi_handle(vpiGenScope, object)` のように、そのスコープを型でも返します。スコープの型が違えば NULL です。
 
-**clocking ブロック。** `vpiInputSkew` と `vpiOutputSkew` は遅延制御を返し、その `vpiDelay` は書いたとおりの定数です。`#1step` の定数の型は `vpiOneStepConst` です。`vpiInputEdge` と `vpiOutputEdge` は、skew のエッジです。どれも宣言を表します。自分の skew を持たない信号は NULL と `vpiNoEdge` を返し、既定値はブロックが返します。`vpiDefaultClocking` と `vpiDefaultDisableIff` は、そのインスタンスで効くものです（14.12、16.15）。`vpiGlobalClocking` は、14.14 に従ってそのインスタンスか上の階層に見つかる clocking ブロックです。
+**clocking ブロック。** 名前のないもの（14.3）は `vpiName` も `vpiFullName` も持たず、それを宣言するスコープからたどります。`vpiInputSkew` と `vpiOutputSkew` は遅延制御を返し、その `vpiDelay` は書いたとおりの定数です。`#1step` の定数の型は `vpiOneStepConst` です。`vpiInputEdge` と `vpiOutputEdge` は、skew のエッジです。どれも宣言を表します。自分の skew を持たない信号は NULL と `vpiNoEdge` を返し、既定値はブロックが返します。`vpiDefaultClocking` と `vpiDefaultDisableIff` は、そのインスタンスで効くものです（14.12、16.15）。`vpiGlobalClocking` は、14.14 に従ってそのインスタンスか上の階層に見つかる clocking ブロックです。
 
 **generate ブロック。** ループのブロックは `vpiGenScopeArray` を作り、その `vpiSize` はブロックの数です。それぞれの `vpiArrayMember` は 1 で、添字を持ちます。宣言した `genvar` を使うループは、同じものを使うほかのループとそれを共有します。ループの見出しで宣言した `genvar` は、そのループだけのものです。名前のないブロックは、27.6 の名前を持ち、`vpiImplicitDecl` が 1 です。
 

@@ -318,9 +318,19 @@ private:
                    path.substr(around.size());
         return path;
     }
+    /// A declaration without a name, as a clocking block may have none (14.3).
+    /// Its path is that of the scope around it, unlike the one of an element of
+    /// an array or of a generate block (27.6), which have a name from elsewhere.
+    static bool unnamed(const ast::Symbol& symbol) {
+        const auto* around = symbol.getParentScope();
+        return symbol.name.empty() && around != nullptr &&
+               symbol.getHierarchicalPath() == around->asSymbol().getHierarchicalPath();
+    }
     Row declare(const ast::Symbol& symbol, vpi::N type) {
         auto row = kNoRow;
-        if (inUnnamedBlock(symbol)) {
+        if (unnamed(symbol)) {
+            row = make(type, symbol.location, kNoRow);
+        } else if (inUnnamedBlock(symbol)) {
             row = make(type, symbol.location, kNoRow);
             // Its storage has a name of its own (SIR_SPEC.md 3.1).
             const auto slot = l_.slots_.find(&symbol);
@@ -3060,6 +3070,7 @@ private:
     /// 37.48.
     void clocking(const ast::ClockingBlockSymbol& symbol, Row scope) {
         const auto row = within(symbol, scope, vpi::ClockingBlock);
+        link(scope, 0, row);
         link(row, vpi::ClockingEvent, control(symbol.getEvent(), scope));
         skews(row, symbol.getDefaultInputSkew(), symbol.getDefaultOutputSkew(), scope);
         for (const auto& member : symbol.members()) {

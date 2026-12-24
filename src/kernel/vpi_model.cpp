@@ -351,6 +351,7 @@ constexpr Arrow arrows[] = {
     {From::Scope, vpiTypedef, kMany},
     {From::Scope, vpiImport, kMany},
     {From::Scope, vpiLetDecl, kMany},
+    {From::Scope, vpiClockingBlock, kMany},
     {From::Scope, vpiSequenceDecl, kMany},
     {From::Scope, vpiPropertyDecl, kMany},
     {From::Scope, vpiAliasStmt, kMany},

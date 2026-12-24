@@ -23,6 +23,7 @@ static const char* text(PLI_INT32 property, vpiHandle h) {
 /* A name without the first component, which every design has. */
 static const char* local(vpiHandle h) {
     const char* full = text(vpiFullName, h);
+    if (vpi_get(vpiType, h) == vpiClockingBlock && !vpi_get_str(vpiName, h)) return "no name";
     return strncmp(full, "top.", 4) ? full : full + 4;
 }
 enum { MOD = 1, IFACE = 2, PROG = 4, INST = 7, GEN = 8, BLOCK = 16, PACK = 32, CLOCK = 64, MODPORT = 128 };
@@ -200,7 +201,7 @@ static void describe(vpiHandle h, vpiHandle scope) {
         vpi_printf(" !module");
     vpi_chk_error(NULL);
     if (type != vpiAliasStmt && type != vpiClockingIODecl && type != vpiIODecl &&
-        type != vpiTypedef && kind(h) != PACK &&
+        type != vpiTypedef && kind(h) != PACK && strcmp(local(h), "no name") &&
         !(type >= vpiLongIntTypespec && type <= vpiPackedArrayTypespec)) {
         char full[256];
         snprintf(full, sizeof full, "%s", text(vpiFullName, h));

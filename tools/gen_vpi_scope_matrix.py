@@ -221,6 +221,22 @@ def inherited(design, scope):
     lower.defaults = ('NULL', scope.local('gc'), 'NULL')
 
 
+def nameless(design, scope):
+    """A clocking block may have no name (14.3): it has no full name either,
+    and no path finds it."""
+    scope.source.append('logic clk, rst; logic [1:0] w;')
+    none = 'NULL at {} skews -1 -1 edges 0 0'
+    scope.add('clocking', none.format('posedge clk'),
+              'default clocking @(posedge clk); endclocking', Scope('clocking', ''))
+    wide = scope.kind in ('module', 'interface')
+    if wide:
+        scope.add('clocking', none.format('negedge clk'),
+                  'global clocking @(negedge clk); endclocking', Scope('clocking', ''))
+    scope.defaults = ('no name', 'no name' if wide else 'NULL', 'NULL')
+    if scope.kind == 'generate':
+        design.top.defaults = ('no name', 'NULL', 'NULL')
+
+
 BUS = '''interface bus #(parameter int W = 2);
 logic [W-1:0] d; logic r;
 modport m (input d, output r, input .low(d[0]));
@@ -378,6 +394,7 @@ CONTENTS = {declarations: MODULES + ('package', 'begin', 'task'),
             aliases: ('module', 'interface', 'generate'),
             clocking: MODULES,
             inherited: ('module',),
+            nameless: MODULES,
             views: ('module', 'generate', 'begin', 'task', 'program'),
             instances: ('module', 'interface', 'generate'),
             imports: MODULES + ('begin', 'task'),
