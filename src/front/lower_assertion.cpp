@@ -53,6 +53,7 @@ sir::Operand Lowerer::propertyAction(const ast::Statement* action, bool defaultE
         else
             emitVoid(sir::Op::Syscall, defaultFailure(), sl, sir::ErrorOrigin::DefaultAssertion);
         if (!b_.dead) terminate(sir::Op::Ret, {}, sl);
+        finishLexical();
     } catch (const Unsupported&) {
         b_ = std::move(saved);
         throw;
