@@ -2647,6 +2647,14 @@ private:
         const ast::NetSymbol* symbol = nullptr;
     };
     std::vector<DelayedNet> delayedNets_;
+    /// The nets that inout ports collapse with others, each with the net whose
+    /// delay the collapsed net takes, or null (23.3.3.7). Known before any net
+    /// has a slot, as what a port becomes depends on it.
+    std::map<const ast::NetSymbol*, const ast::NetSymbol*> collapsedDelays_;
+    void collapseDelays(const ast::RootSymbol& root);
+    /// The net whose delay a net has, its own or that of the net that it is
+    /// collapsed with, or null.
+    const ast::NetSymbol* delayOf(const ast::NetSymbol& net) const;
     /// The drivers of each delayed net drive a private net, and a relay
     /// publishes its resolved value through a net-delay row.
     void delayNets();

@@ -1096,7 +1096,7 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
         const auto& n = v.as<ast::NetSymbol>();
         const std::optional<sir::SlotKind> k = netKindOf(n);
         if (!k) unsupported(sl, "net of kind '" + std::string(n.netType.name) + "'");
-        if (netHasOwnDelay(n)) delayed = &n;
+        delayed = delayOf(n);
         kind = *k;
     }
     const ast::Type* t = &type.getCanonicalType();
@@ -1309,6 +1309,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     declarePackages(root);
     if (std::ranges::contains(codeKinds_, std::string_view{"expression"}) && !numErrors_)
         beginCodeCoverage();
+    collapseDelays(root);
     for (const ast::InstanceSymbol* top : root.topInstances)
         declareInstance(*top, sir::kNone);
     instancesDeclared_ = true;
@@ -2241,6 +2242,69 @@ void Lowerer::declareInstance(const ast::InstanceSymbol& inst, sir::InstanceId p
     instance_ = saved;
 }
 
+void Lowerer::collapseDelays(const ast::RootSymbol& root) {
+    // An inout port between whole nets of one type collapses them, and the
+    // collapsed net takes the delay of the dominating net, the one whose kind
+    // Table 23-1 gives (23.3.3.7; SIR_SPEC.md 3.5, "Delay of a collapsed net").
+    // The nets meet in the order in which mergePorts merges them.
+    struct Find : ast::ASTVisitor<Find, ast::VisitFlags::Symbols> {
+        std::vector<const ast::InstanceSymbol*> instances;
+        bool delays = false;
+        void handle(const ast::NetSymbol& net) { delays = delays || netHasOwnDelay(net); }
+        void handle(const ast::InstanceSymbol& instance) {
+            instances.push_back(&instance);
+            visitDefault(instance);
+        }
+        void handle(const ast::GenerateBlockSymbol& block) {
+            if (!block.isUninstantiated) visitDefault(block);
+        }
+    } find;
+    root.visit(find);
+    if (!find.delays) return;
+    struct Net {
+        sir::SlotKind kind;
+        const ast::NetSymbol* delay = nullptr;
+    };
+    std::vector<Net> nets;
+    std::map<const ast::NetSymbol*, std::size_t> netOf;
+    for (const auto* child : find.instances)
+        for (const auto* conn : child->getPortConnections()) {
+            const auto* port = conn->port.as_if<ast::PortSymbol>();
+            const auto* ext = conn->getExpression();
+            if (port == nullptr || port->direction != ast::ArgumentDirection::InOut ||
+                ext == nullptr || port->internalSymbol == nullptr)
+                continue;
+            const auto* inner = port->internalSymbol->as_if<ast::NetSymbol>();
+            const auto& actual = *outputPlace(ext);
+            if (inner == nullptr || (actual.kind != ast::ExpressionKind::NamedValue &&
+                                     actual.kind != ast::ExpressionKind::HierarchicalValue))
+                continue;
+            const auto* named = namedSymbol(actual);
+            const auto* outer = named != nullptr ? named->as_if<ast::NetSymbol>() : nullptr;
+            // The delay of a net declaration assignment is its assignment's.
+            if (outer == nullptr || (inner->getDelay() != nullptr && !netHasOwnDelay(*inner)) ||
+                !sameIntegralType(inner->getType(), outer->getType()))
+                continue;
+            const auto innerKind = netKindOf(*inner);
+            const auto outerKind = netKindOf(*outer);
+            if (!innerKind || !outerKind || netOf.contains(inner)) continue;
+            const auto [at, first] = netOf.try_emplace(outer, nets.size());
+            if (first) nets.push_back({*outerKind, netHasOwnDelay(*outer) ? outer : nullptr});
+            auto& net = nets[at->second];
+            const auto merged = mergeNetKinds(*innerKind, net.kind);
+            if (merged != net.kind) net = {merged, netHasOwnDelay(*inner) ? inner : nullptr};
+            netOf.emplace(inner, at->second);
+        }
+    for (const auto& [symbol, net] : netOf)
+        collapsedDelays_.emplace(symbol, nets[net].delay);
+}
+
+const ast::NetSymbol* Lowerer::delayOf(const ast::NetSymbol& net) const {
+    if (const auto known = collapsedDelays_.find(&net); known != collapsedDelays_.end())
+        return known->second;
+    return netHasOwnDelay(net) ? &net : nullptr;
+}
+
 void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
     // A port between whole nets of the same type is one net: the child's
     // net shares the parent's slot, whatever the direction (SIR_SPEC.md
@@ -2285,7 +2349,7 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
                                         : nullptr;
             const std::optional<sir::SlotKind> innerKind = netKindOf(inner);
             if (bs == nullptr || bs->kind != ast::SymbolKind::Net || !innerKind ||
-                inner.getDelay() != nullptr || netHasOwnDelay(bs->as<ast::NetSymbol>()))
+                inner.getDelay() != nullptr || delayOf(bs->as<ast::NetSymbol>()) != nullptr)
                 continue;
             try {
                 std::vector<sir::ArrayDim> dims;
@@ -2305,12 +2369,11 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
             continue;
         const ast::Symbol* os = namedSymbol(*outer);
         if (os == nullptr || os->kind != ast::SymbolKind::Net) continue;
-        // A net with a delay of its own stays a net of its own at an input
-        // or output port, a continuous assignment to it or from it (23.3.3,
-        // 28.16, O13). An inout port collapses the two nets, and the
-        // collapsed net takes the delay of the dominating one (23.3.3.7;
-        // SIR_SPEC.md 3.5, "Delay of a collapsed net").
-        const bool delayed = netHasOwnDelay(os->as<ast::NetSymbol>()) || netHasOwnDelay(inner);
+        // A net with a delay stays a net of its own at an input or output
+        // port, a continuous assignment to it or from it (23.3.3, 28.16,
+        // O13). An inout port collapses the two nets, whose delay
+        // collapseDelays has found.
+        const bool delayed = delayOf(os->as<ast::NetSymbol>()) != nullptr || netHasOwnDelay(inner);
         if (delayed && ps.direction != ast::ArgumentDirection::InOut) continue;
         const std::optional<sir::SlotKind> innerKind = netKindOf(inner);
         // The delay of a net declaration assignment is its assignment's.
@@ -2348,14 +2411,6 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
             // slang gives the warnings of table 23-1 (-Wnet-inconsistent).
             const auto outerKind = design_.slot(root).kind;
             design_.slot(root).kind = mergeNetKinds(*innerKind, outerKind);
-            // The delay is the dominating net's: the inner one's only when
-            // Table 23-1 gives its kind over another (23.3.3.7).
-            if (design_.slot(root).kind != outerKind) {
-                std::erase_if(delayedNets_, [&](const DelayedNet& net) {
-                    return sir::physicalSlot(design_, net.slot) == root;
-                });
-                if (netHasOwnDelay(inner)) delayedNets_.push_back({root, &inner});
-            }
             // P6 M5: a trireg that dominates gives the merged net its charge,
             // the external one when both are triregs (23.3.3.7).
             if (design_.slot(root).kind != sir::SlotKind::Trireg)
@@ -2457,12 +2512,12 @@ void Lowerer::aliasNets(const ast::NetAliasSymbol& alias) {
         std::optional<sir::SlotId> shared;
         bool whole = true;
         for (const ast::Expression* e : refs) {
-            // A net with a delay of its own keeps its own slot: its readers
+            // A net with a delay keeps its own slot: its readers
             // see its delayed value, and the other members do not (O16).
             const ast::Symbol* s = namedSymbol(*e);
             if (s == nullptr || s->kind != ast::SymbolKind::Net ||
                 s->as<ast::NetSymbol>().getType().getCanonicalType().isUnpackedArray() ||
-                netHasOwnDelay(s->as<ast::NetSymbol>())) {
+                delayOf(s->as<ast::NetSymbol>()) != nullptr) {
                 whole = false;
                 break;
             }

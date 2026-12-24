@@ -253,7 +253,11 @@ void Lowerer::connectPartialNetPorts() {
         const bool inout = port.inout != nullptr;
         const ast::Expression* outerExpr = port.outer;
         const auto reject = [&] {
-            if (inout) report(port.inout->location, "inout port");
+            // Without the join nothing carries a value out of the port, also
+            // of one that was to be a load point.
+            const auto* joins = inout ? port.inout : port.load;
+            if (joins != nullptr && joins->direction == ast::ArgumentDirection::InOut)
+                report(joins->location, "inout port");
         };
         const auto eligibleKind = [](sir::SlotKind kind) {
             return kind != sir::SlotKind::Var && kind != sir::SlotKind::Uwire;

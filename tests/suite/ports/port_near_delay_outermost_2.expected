@@ -1,0 +1,93 @@
+input below outermost 2:01 12:11 22:01
+input below innermost 2:01 12:11 22:01
+input below port 2:01 12:11 22:01
+input before outermost 2:01 12:11 22:01
+input before innermost 2:01 12:11 22:01
+input before port 2:01 12:11 22:01
+input after outermost 2:01 12:11 22:01
+input after innermost 2:01 12:11 22:01
+input after port 2:01 12:11 22:01
+output below outermost 2:01 12:11 22:01
+output below innermost 2:01 12:11 22:01
+output below port 10:11 20:01
+output below path outermost 3:01 13:11 23:01
+output below path innermost 3:01 13:11 23:01
+output below path port 1:01 11:11 21:01
+output before outermost 2:01 12:11 22:01
+output before innermost 2:01 12:11 22:01
+output before port 10:11 20:01
+output before path outermost 3:01 13:11 23:01
+output before path innermost 3:01 13:11 23:01
+output before path port 1:01 11:11 21:01
+output after outermost 2:01 12:11 22:01
+output after innermost 2:01 12:11 22:01
+output after port 10:11 20:01
+output after path outermost 3:01 13:11 23:01
+output after path innermost 3:01 13:11 23:01
+output after path port 1:01 11:11 21:01
+inout below outermost 2:01 12:11 22:01
+inout below innermost 2:01 12:11 22:01
+inout below port 2:01 12:11 22:01
+inout below path outermost 3:01 13:11 23:01
+inout below path innermost 3:01 13:11 23:01
+inout below path port 3:01 13:11 23:01
+inout before outermost 2:01 12:11 22:01
+inout before innermost 2:01 12:11 22:01
+inout before port 2:01 12:11 22:01
+inout before path outermost 3:01 13:11 23:01
+inout before path innermost 3:01 13:11 23:01
+inout before path port 3:01 13:11 23:01
+inout after outermost 2:01 12:11 22:01
+inout after innermost 2:01 12:11 22:01
+inout after port 2:01 12:11 22:01
+inout after path outermost 3:01 13:11 23:01
+inout after path innermost 3:01 13:11 23:01
+inout after path port 3:01 13:11 23:01
+input_bit below outermost 2:01 12:11 22:01
+input_bit below innermost 2:01 12:11 22:01
+input_bit below port 2:0 12:1 22:0
+input_bit before outermost 2:01 12:11 22:01
+input_bit before innermost 2:01 12:11 22:01
+input_bit before port 2:0 12:1 22:0
+input_bit after outermost 2:01 12:11 22:01
+input_bit after innermost 2:01 12:11 22:01
+input_bit after port 2:0 12:1 22:0
+output_bit below outermost 2:0z 12:1z 22:0z
+output_bit below innermost 2:0z 12:1z 22:0z
+output_bit below port 10:1 20:0
+output_bit below path outermost 3:0z 13:1z 23:0z
+output_bit below path innermost 3:0z 13:1z 23:0z
+output_bit below path port 1:0 11:1 21:0
+output_bit before outermost 2:0z 12:1z 22:0z
+output_bit before innermost 2:0z 12:1z 22:0z
+output_bit before port 10:1 20:0
+output_bit before path outermost 3:0z 13:1z 23:0z
+output_bit before path innermost 3:0z 13:1z 23:0z
+output_bit before path port 1:0 11:1 21:0
+output_bit after outermost 2:0z 12:1z 22:0z
+output_bit after innermost 2:0z 12:1z 22:0z
+output_bit after port 10:1 20:0
+output_bit after path outermost 3:0z 13:1z 23:0z
+output_bit after path innermost 3:0z 13:1z 23:0z
+output_bit after path port 1:0 11:1 21:0
+inout_bit below outermost 2:0z 12:1z 22:0z
+inout_bit below innermost 2:0z 12:1z 22:0z
+inout_bit below port 10:1 20:0
+inout_bit below path outermost 3:0z 13:1z 23:0z
+inout_bit below path innermost 3:0z 13:1z 23:0z
+inout_bit below path port 1:0 11:1 21:0
+inout_bit before outermost 2:0z 12:1z 22:0z
+inout_bit before innermost 2:0z 12:1z 22:0z
+inout_bit before port 10:1 20:0
+inout_bit before path outermost 3:0z 13:1z 23:0z
+inout_bit before path innermost 3:0z 13:1z 23:0z
+inout_bit before path port 1:0 11:1 21:0
+inout_bit after outermost 2:0z 12:1z 22:0z
+inout_bit after innermost 2:0z 12:1z 22:0z
+inout_bit after port 10:1 20:0
+inout_bit after path outermost 3:0z 13:1z 23:0z
+inout_bit after path innermost 3:0z 13:1z 23:0z
+inout_bit after path port 1:0 11:1 21:0
+alias below outermost 2:0 12:1 22:0
+alias below innermost 2:0 12:1 22:0
+alias below port 10:1 20:0
