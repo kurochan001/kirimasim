@@ -1,4 +1,58 @@
 {
+ "sva_operator_case_default_first_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 0,
+  "program": "(ifelse 4 (novl (b 1) (weak (b 0))) (ifelse 5 (weak (delay 1 1 (b 0) (b 3))) (weak (b 3))))",
+  "successes": 12,
+  "vacuous": 7
+ },
+ "sva_operator_case_default_first_assert_disable": {
+  "attempts": 32,
+  "disabled": 5,
+  "failures": 10,
+  "pending": 0,
+  "program": "(ifelse 4 (novl (b 1) (weak (b 0))) (ifelse 5 (weak (delay 1 1 (b 0) (b 3))) (weak (b 3))))",
+  "successes": 9,
+  "vacuous": 8
+ },
+ "sva_operator_case_first_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 17,
+  "pending": 0,
+  "program": "(ifelse 4 (weak (delay 1 1 (b 1) (b 3))) (ifelse 5 (weak (delay 1 1 (b 0) (b 0))) (weak (b 3))))",
+  "successes": 15,
+  "vacuous": 0
+ },
+ "sva_operator_case_first_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 19,
+  "pending": 0,
+  "program": "(ifelse 4 (weak (delay 1 1 (b 1) (b 3))) (ifelse 5 (weak (delay 1 1 (b 0) (b 0))) (weak (b 3))))",
+  "successes": 9,
+  "vacuous": 0
+ },
+ "sva_operator_case_list_assert": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 1,
+  "program": "(ifelse 4 (novl (b 0) (weak (b 3))) (if 5 (weak (b 1))))",
+  "successes": 9,
+  "vacuous": 16
+ },
+ "sva_operator_case_list_assert_disable": {
+  "attempts": 32,
+  "disabled": 4,
+  "failures": 7,
+  "pending": 0,
+  "program": "(ifelse 4 (novl (b 0) (weak (b 3))) (if 5 (weak (b 1))))",
+  "successes": 13,
+  "vacuous": 8
+ },
  "sva_operator_prop_accept_on_imp_assert": {
   "attempts": 32,
   "disabled": 0,

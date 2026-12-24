@@ -150,6 +150,25 @@ SAMPLED = [
 ]
 
 
+def _equal(*pairs):
+    return lambda ticks: [any(t[x] == t[y] for x, y in pairs) for t in ticks]
+
+
+# The first item equal to the expression gives the property, also where a later
+# one is equal too (16.12.16). Predicates 4 and 5 are the comparisons.
+CASES = [
+    ("first", "case ({z}) {x}: {y} ##1 {w}; {y}: {x} ##1 {x}; default: {w}; endcase",
+     "(ifelse 4 (weak (delay 1 1 (b 1) (b 3))) (ifelse 5 (weak (delay 1 1 (b 0) (b 0)))"
+     " (weak (b 3))))", [_equal((2, 0)), _equal((2, 1))]),
+    ("list", "case ({z}) {x}, {y}: {x} |=> {w}; {w}: {y}; endcase",
+     "(ifelse 4 (novl (b 0) (weak (b 3))) (if 5 (weak (b 1))))",
+     [_equal((2, 0), (2, 1)), _equal((2, 3))]),
+    ("default_first", "case ({z}) default: {w}; {x}: {y} |=> {x}; {y}: {x} ##1 {w}; endcase",
+     "(ifelse 4 (novl (b 1) (weak (b 0))) (ifelse 5 (weak (delay 1 1 (b 0) (b 3)))"
+     " (weak (b 3))))", [_equal((2, 0)), _equal((2, 1))]),
+]
+
+
 def operand(table, shape, x, y, strength):
     sv, prog = table[shape]
     fields = {"x": SIGNALS[x], "y": SIGNALS[y], "X": x, "Y": y, "S": strength}
@@ -266,9 +285,10 @@ def cells():
             text, program = cell(sv, prog, "vneg", "weak")
             yield f"prop_not_{op}_vneg_assert", "assert property", f"not ({text})", \
                 f"(not {program})", []
-    for name, sv, program, columns in SAMPLED:
-        text = sv.format(x="a", y="b", z="c", w="d")
-        yield f"sampled_{name}_assert", "assert property", text, program, columns
+    for kind, forms in (("sampled", SAMPLED), ("case", CASES)):
+        for name, sv, program, columns in forms:
+            text = sv.format(x="a", y="b", z="c", w="d")
+            yield f"{kind}_{name}_assert", "assert property", text, program, columns
 
 
 def main():

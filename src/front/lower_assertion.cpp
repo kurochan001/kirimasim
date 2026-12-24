@@ -1507,15 +1507,17 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
                 // Nested if-else in the order of the items; without a
                 // default, no match is a vacuous success (16.12.16).
                 const auto& c = e.as<ast::CaseAssertionExpr>();
-                std::vector<std::string> guards;
-                for (const auto& group : c.items)
-                    guards.push_back(caseMatch(c, group));
-                std::string tail = c.defaultCase ? self(self, *c.defaultCase, true) : std::string();
-                for (std::size_t i = c.items.size(); i-- > 0;) {
-                    const auto body = self(self, *c.items[i].body, true);
-                    tail = tail.empty() ? programForm({"if", guards[i], body})
-                                        : programForm({"ifelse", guards[i], body, tail});
+                // Guards and bodies in the order of the source: they number the
+                // guards (SIR_SPEC 1, NFR-6).
+                std::vector<std::pair<std::string, std::string>> parts;
+                for (const auto& group : c.items) {
+                    auto guard = caseMatch(c, group);
+                    parts.emplace_back(std::move(guard), self(self, *group.body, true));
                 }
+                std::string tail = c.defaultCase ? self(self, *c.defaultCase, true) : std::string();
+                for (const auto& [guard, body] : parts | std::views::reverse)
+                    tail = tail.empty() ? programForm({"if", guard, body})
+                                        : programForm({"ifelse", guard, body, tail});
                 if (tail.empty()) unsupported(where(e), "an empty case property");
                 return tail;
             }
