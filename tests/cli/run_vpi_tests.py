@@ -59,7 +59,7 @@ def string_arguments():
         'parameter': ('$edge_args(P);', text('vpiParameter', 'param', 'top.P')),
         'automatic': ('run("in");', text('vpiStringVar', 'in', 'x') + text('vpiStringVar', 'inl', 'l')),
         'member_of_structure': ('r.m="field";$edge_args(r.m);', text('vpiStringVar', 'field', 'top.r.m')),
-        'member_of_object': ('$edge_args(h.m);', text('vpiStringVar', 'member', 'top.h.m')),
+        'member_of_object': ('$edge_args(h.m);', text('vpiStringVar', 'member')),
         'method': ('h.own();', text('vpiStringVar', 'member', 'm') + text('vpiStringVar', 'member', 'm')
                    + text('vpiStringVar', 'shared', 'top.c#("def")::z')
                    + text('vpiParameter', 'def', 'top.c#("def")::D')),
@@ -99,7 +99,7 @@ EDGE_CASES = [
      'vpiClassVar top.h - - -\nvpiNamedEvent top.e - - -\nvpiVirtualInterfaceVar top.b - - -\n'),
     ('storage_without_object', 'module top;class c;int n=4;real x=2.5;byte b=5;bit[7:0] v=8\'h5a;function void own();$edge_args(n,this.n,b,v,x);endfunction endclass c h=new;int q[$]=\'{7,8};int m[string];initial begin m["k"]=9;h.own();$edge_args(h.n,h.v,h.v[3:0],q[1],m["k"]);end endmodule',
      "vpiIntVar n 4 '\x04' 4\nvpiIntVar n 4 '\x04' 4\nvpiByteVar b f9 '\x05' 5\nvpiBitVar v f9 'Z' 90\nvpiRealVar x f7 '2.5' 3\n"
-     "vpiIntVar top.h.n 4 '\x04' 4\nvpiBitVar top.h.v f9 'Z' 90\nvpiPartSelect f9 '\n' 10\nvpiIntVar 8 '\x08' 8\nvpiIntVar 9 '\t' 9\n"),
+     "vpiIntVar 4 '\x04' 4\nvpiBitVar f9 'Z' 90\nvpiPartSelect f9 '\n' 10\nvpiIntVar 8 '\x08' 8\nvpiIntVar 9 '\t' 9\n"),
     ('real_function', 'module top;initial $display("%.2f",$edge_real());endmodule', '2.25\n'),
     ('automatic_scope', 'module top;task automatic run();$edge_scope();endtask initial run();endmodule', 'scope ok\n'),
     ('unit_function_scope', 'function automatic void inner();$edge_scope();endfunction module top;initial inner();endmodule', 'scope ok\n'),
