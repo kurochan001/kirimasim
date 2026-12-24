@@ -35,11 +35,11 @@ kirimasim の外部 sv-tests は Linux が 2026-12-19、macOS が 2026-12-19、�
 
 | テスト群 | テスト数 | kirimasim | Icarus Verilog | Verilator |
 | --- | --- | --- | --- | --- |
-| このリポジトリのテスト（CTest、dev の構成） | 28,152 | 28,152件パス、0件スキップ | — | — |
+| このリポジトリのテスト（CTest、dev の構成） | 28,239 | 28,239件パス、0件スキップ | — | — |
 | [sv-tests](https://github.com/chipsalliance/sv-tests) のシミュレーションのテスト | 344 | 269 | 213 | 321 |
 | 独自テストスイートのP1評価対象テスト群 | 1,466 | 1,466 | 1,274 | 1,329 |
 
-テスト種別ごとの件数：ユニットテスト（GoogleTest）1,818、`tests/suite/` 25,687（`tools/` の481個のテストジェネレータで生成）、ツール 470、`tests/dump_sir/` 33、状態とContext 28、コマンドラインとイベントカウント 196。
+テスト種別ごとの件数：ユニットテスト（GoogleTest）1,821、`tests/suite/` 25,687（`tools/` の482個のテストジェネレータで生成）、ツール 470、`tests/dump_sir/` 33、状態とContext 28、コマンドラインとイベントカウント 200。
 
 P1対象外：`real_net` — Icarusのwire real拡張への依存を確認。P1では任意。方針確認日2026-11-01。過去の観測の範囲分類だけを見直し、再測定やPASSへの変更はしていません。
 <!-- counts:end -->
