@@ -197,14 +197,39 @@ static PLI_INT32 put_here(PLI_BYTE8* unused) {
     return 0;
 }
 
+/* $vv_error: a call that has an error. */
+static PLI_INT32 make_error(PLI_BYTE8* unused) {
+    (void)unused;
+    vpi_get(vpiSize, NULL);
+    return 0;
+}
+
+/* A callback of the tag 9 ends with a call that has an error. */
 static PLI_INT32 changed(p_cb_data data) {
-    vpi_printf("%u watch%d", now(), (int)(intptr_t)data->user_data);
-    if (data->value->format == vpiStrengthVal)
-        vpi_printf(" [%d %x %x]", data->value->value.strength[0].logic,
-                   data->value->value.strength[0].s0, data->value->value.strength[0].s1);
-    else
-        vpi_printf(" %d", data->value->value.integer);
+    const s_vpi_value* v = data->value;
+    const int tag = (int)(intptr_t)data->user_data;
+    vpi_printf("%u watch%d", now(), tag);
+    switch (v->format) {
+        case vpiStrengthVal:
+            vpi_printf(" [%d %x %x]", v->value.strength[0].logic, v->value.strength[0].s0,
+                       v->value.strength[0].s1);
+            break;
+        case vpiBinStrVal:
+        case vpiOctStrVal:
+        case vpiDecStrVal:
+        case vpiHexStrVal:
+        case vpiStringVal: vpi_printf(" %s", v->value.str); break;
+        case vpiScalarVal: vpi_printf(" %d", v->value.scalar); break;
+        case vpiRealVal: vpi_printf(" %g", v->value.real); break;
+        case vpiVectorVal:
+            vpi_printf(" %x/%x", v->value.vector[0].aval, v->value.vector[0].bval);
+            break;
+        case vpiTimeVal: vpi_printf(" %u", v->value.time->low); break;
+        case vpiIntVal: vpi_printf(" %d", v->value.integer); break;
+        default: vpi_printf(" no value"); break;
+    }
     vpi_printf("\n");
+    if (tag == 9) make_error(NULL);
     return 0;
 }
 
@@ -248,6 +273,7 @@ static void startup(void) {
     task("$vv_put_time", put_time);
     task("$vv_put_strength", put_strength);
     task("$vv_watch", watch);
+    task("$vv_error", make_error);
     task("$vv_put_here", put_here);
 }
 

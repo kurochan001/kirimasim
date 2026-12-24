@@ -1186,11 +1186,14 @@ void Vpi::Impl::invoke(Callback& cb, vpiHandle object, char* unresolved) {
     if (data.reason == cbValueChange && cb.target.kind == vpiClassVar) data.value = nullptr;
     if (data.value) {
         if (value.format != vpiSuppressVal) {
+            // An error of the application's last call is not one of this value.
+            const bool earlier = std::exchange(errorPending, false);
             const auto snapshot = cb.data.reason == cbValueChange || cb.data.reason == cbSizeChange
                                       ? cb.last
                                       : read(*target);
             if (errorPending || !convert(&value, snapshot, cb.storage, *target))
                 value.format = vpiSuppressVal;
+            errorPending = errorPending || earlier;
         }
         data.value = &value;
     }

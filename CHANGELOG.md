@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A checker can pass an inferred clock or an automatic variable on to a nested checker (16.14.7, 17.2, 17.3, #365).
 - A sequence, property or checker can pass an event on through an untyped argument, also the name of a clocking block (16.8, #366).
 - A `fork` in the action of a concurrent assertion can use an automatic variable of the action. It stopped with an internal error (6.21, 9.3.2, 16.14.1, #368).
+- A value-change callback gets the value also after a VPI call of the application that had an error. It got none before (38.36.1, #369).
 
 ## [0.7.3] - 2026-12-24
 

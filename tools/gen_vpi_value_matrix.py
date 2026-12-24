@@ -213,6 +213,25 @@ def watch_cases():
                  ['1 watch4 level=3'])
 
 
+def error_cases():
+    """An error of the application's last call is not one of the value that a
+    callback gets (38.2, 38.36.1.1): format x where that call was."""
+    # The readings of 65 and of 3 in each format, but a scalar's of 1 and 0.
+    formats = {'binary': (1, '1000001', '0000011'), 'octal': (2, '101', '003'), 'decimal': (3, '65', '3'),
+               'hexadecimal': (4, '41', '03'), 'scalar': (5, '1', '0'), 'integer': (6, '65', '3'),
+               'real': (7, '65', '3'), 'string': (8, 'A', '\x03'), 'vector': (9, '41/0', '3/0'),
+               'strength': (10, '[1 0 40]', '[0 40 0]'), 'time': (11, '65', '3')}
+    for name, (code, first, second) in formats.items():
+        scalar = name in ('scalar', 'strength')
+        declarations = ['logic x = 0;'] if scalar else ['logic [6:0] x = 0;']
+        writes = ('x = 1;', 'x = 0;') if scalar else ('x = 65;', 'x = 3;')
+        for where, tag, steps in (('no_call', 1, ('', '')), ('the_design', 1, ('$vv_error;', '$vv_error;')),
+                                  ('the_callback', 9, ('', ''))):
+            yield simple(f'error_in_{where}_{name}', declarations,
+                         [f'#1 $vv_watch("top.x", {code}, {tag});', steps[0], f'#1 {writes[0]}', steps[1],
+                          f'#1 {writes[1]}'], [f'2 watch{tag} {first}', f'3 watch{tag} {second}'])
+
+
 def bit_cases():
     """Force and release of a bit of a net stay refused."""
     net = ['logic [3:0] a = 0;', 'wire [3:0] n;', 'assign n = a;', 'initial #2 $strobe("%0t %0d", $time, n);']
@@ -234,6 +253,7 @@ def cases():
     yield from event_cases()
     yield from format_cases()
     yield from watch_cases()
+    yield from error_cases()
     yield from bit_cases()
 
 
