@@ -1,0 +1,2 @@
+late_uwire_inout.sv:6:32: error: unsupported: inout port (not implemented yet)
+late_uwire_inout.sv:9:38: error: unsupported: inout port (not implemented yet)

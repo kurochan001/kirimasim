@@ -46,7 +46,7 @@ FLAG_MATRIX = HERE / "format_flag_matrix.sv"
 FLAG_UNSUPPORTED = HERE / "format_flag_unsupported.sv"
 BUILTIN_CALLS = HERE / "builtin_call_matrix.sv"
 ERROR_DESIGNS = [HERE / "later_work_matrix.sv", HERE / "later_work_override.sv",
-                 HERE / "deferred_write_matrix.sv"]
+                 HERE / "deferred_write_matrix.sv", HERE / "late_uwire_inout.sv"]
 TASK_WRITES = HERE / "task_write_matrix.sv"
 BLOCK_POSITIONS = HERE / "block_position_matrix.sv"
 LIFETIME = HERE.parent / "suite" / "sched" / "process_lifetime.sv"
@@ -725,7 +725,9 @@ endmodule''')
     # of the Postponed region that stops the design in which other processes
     # write, through the actions of deferred assertions, what an always_comb,
     # always_latch or always_ff writes, legal in itself (SCHEDULER_SPEC.md
-    # 2.2, 6.4; tools/gen_deferred_write_matrix.py).
+    # 2.2, 6.4; tools/gen_deferred_write_matrix.py); and an inout port that
+    # cannot be joined, so that the value of a driver inside would be lost
+    # (23.3.3.7).
     for design in ERROR_DESIGNS:
         proc = bounded_run.run([args.kirimasim, design.name], cwd=HERE)
         want = design.with_suffix(".stderr").read_text(encoding="utf-8").splitlines()
