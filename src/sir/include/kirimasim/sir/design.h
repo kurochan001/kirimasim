@@ -1462,7 +1462,7 @@ enum class ForeignScopeKind : std::uint8_t {
     Clocking,
     Nettype,
     Property,
-    Assertion,
+    Assertion,  ///< Of earlier versions; the object model has the assertions now.
     Class,
     ClassParameter,
     Interface,

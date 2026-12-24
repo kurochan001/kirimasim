@@ -16,6 +16,14 @@
 
 namespace kirimasim::kernel {
 namespace {
+// 37.50 and 37.55: the assertion statements.
+constexpr bool concurrentType(int type) noexcept {
+    return type == vpiAssert || type == vpiAssume || type == vpiCover || type == vpiRestrict;
+}
+constexpr bool assertionType(int type) noexcept {
+    return concurrentType(type) || type == vpiImmediateAssert || type == vpiImmediateAssume ||
+           type == vpiImmediateCover;
+}
 constexpr bool statementType(int type) noexcept {
     switch (type) {
         case vpiBegin:
@@ -54,10 +62,8 @@ constexpr bool statementType(int type) noexcept {
         case vpiFuncCall:
         case vpiSysFuncCall:
         case vpiMethodFuncCall:
-        case vpiImmediateAssert:
-        case vpiImmediateAssume:
-        case vpiImmediateCover: return true;
-        default: return false;
+        case vpiExpectStmt: return true;
+        default: return assertionType(type);
     }
 }
 constexpr bool callType(int type) noexcept {
@@ -121,6 +127,7 @@ bool gives(PLI_INT32 relation, int type) {
     if (relation == type) return true;
     switch (relation) {
         case vpiStmt: return statementType(type);
+        case vpiConcurrentAssertion: return concurrentType(type);
         // The conditions of a case item are expressions, ranges or patterns
         // (37.72).
         case vpiExpr: return expressionType(type) || patternType(type) || type == vpiRange;
@@ -150,6 +157,8 @@ enum class From : std::uint8_t {
     Conditional,
     Wait,
     Check,
+    Concurrent,
+    Matched,
     Changing,
     Selection,
     Element,
@@ -182,9 +191,12 @@ bool from(From set, int only, int type) {
             return type == vpiIf || type == vpiIfElse || type == vpiWhile || type == vpiRepeat ||
                    type == vpiDoWhile || type == vpiWait || type == vpiFor;
         case From::Wait: return type == vpiIfElse || type == vpiOrderedWait;
-        case From::Check:
-            return type == vpiImmediateAssert || type == vpiImmediateAssume ||
-                   type == vpiImmediateCover;
+        case From::Check: return assertionType(type) || type == vpiExpectStmt;
+        case From::Concurrent: return concurrentType(type);
+        // 37.54: an expression where a sequence can be, or a formal argument.
+        case From::Matched:
+            return expressionType(type) || type == vpiSequenceInst || type == vpiSeqFormalDecl ||
+                   type == vpiPropFormalDecl;
         case From::Changing:
             return type == vpiContAssign || type == vpiAssignment || type == vpiAssignStmt ||
                    type == vpiForce || type == vpiDeassign || type == vpiRelease;
@@ -276,7 +288,47 @@ constexpr Arrow arrows[] = {
     {From::Conditional, vpiCondition, kOne},
     {From::Conditional, vpiStmt, kOne},
     {From::Wait, vpiElseStmt, kOne},
-    {From::Check, vpiExpr, kOne},
+    {From::One, vpiExpr, kOne, vpiImmediateAssert},
+    {From::One, vpiExpr, kOne, vpiImmediateAssume},
+    {From::One, vpiExpr, kOne, vpiImmediateCover},
+    {From::Concurrent, vpiClockingEvent, kOne},
+    {From::Concurrent, vpiClockingBlock, kOne},
+    {From::Concurrent, vpiProperty, kOne},
+    {From::Concurrent, vpiPropertySpec, kOne},
+    {From::Concurrent, vpiPropertyInst, kOne},
+    {From::One, vpiPropertySpec, kOne, vpiExpectStmt},
+    {From::One, vpiPropertySpec, kOne, vpiPropertyDecl},
+    {From::One, vpiVariables, kMany, vpiPropertyDecl},
+    {From::One, vpiPropFormalDecl, kMany, vpiPropertyDecl},
+    {From::One, vpiExpr, kOne, vpiPropFormalDecl},
+    {From::One, vpiTypespec, kOne, vpiPropFormalDecl},
+    {From::One, vpiPropertyDecl, kOne, vpiPropertyInst},
+    {From::One, vpiDisableCondition, kOne, vpiPropertyInst},
+    {From::One, vpiArgument, kMany, vpiPropertyInst},
+    {From::One, vpiClockingEvent, kOne, vpiPropertySpec},
+    {From::One, vpiDisableCondition, kOne, vpiPropertySpec},
+    {From::One, vpiPropertyExpr, kOne, vpiPropertySpec},
+    {From::One, vpiClockingEvent, kOne, vpiClockedProp},
+    {From::One, vpiPropertyExpr, kOne, vpiClockedProp},
+    {From::One, vpiCondition, kOne, vpiCaseProperty},
+    {From::One, vpiCasePropertyItem, kMany, vpiCaseProperty},
+    {From::One, vpiExpr, kMany, vpiCasePropertyItem},
+    {From::One, vpiPropertyExpr, kOne, vpiCasePropertyItem},
+    {From::One, vpiExpr, kOne, vpiSequenceDecl},
+    {From::One, vpiVariables, kMany, vpiSequenceDecl},
+    {From::One, vpiSeqFormalDecl, kMany, vpiSequenceDecl},
+    {From::One, vpiExpr, kOne, vpiSeqFormalDecl},
+    {From::One, vpiTypespec, kOne, vpiSeqFormalDecl},
+    {From::One, vpiSequenceDecl, kOne, vpiSequenceInst},
+    {From::One, vpiArgument, kMany, vpiSequenceInst},
+    {From::One, vpiClockedSeq, kMany, vpiMulticlockSequenceExpr},
+    {From::One, vpiClockingEvent, kOne, vpiClockedSeq},
+    {From::One, vpiExpr, kOne, vpiClockedSeq},
+    {From::Matched, vpiMatchItem, kMany},
+    {From::One, vpiExpr, kOne | kMany, vpiLetDecl},
+    {From::One, vpiSeqFormalDecl, kMany, vpiLetDecl},
+    {From::One, vpiLetDecl, kOne, vpiLetExpr},
+    {From::One, vpiArgument, kMany, vpiLetExpr},
     {From::Check, vpiStmt, kOne},
     {From::Check, vpiElseStmt, kOne},
     {From::Changing, vpiLhs, kOne},
@@ -300,6 +352,7 @@ constexpr Arrow arrows[] = {
     {From::Scope, vpiImport, kMany},
     {From::Scope, vpiLetDecl, kMany},
     {From::Scope, vpiSequenceDecl, kMany},
+    {From::Scope, vpiPropertyDecl, kMany},
     {From::Scope, vpiAliasStmt, kMany},
     {From::Instance, vpiClassDefn, kMany},
     {From::One, vpiClassDefn, kMany, vpiPackage},
@@ -346,7 +399,6 @@ constexpr Arrow arrows[] = {
     {From::One, vpiInputSkew, kOne, vpiClockingBlock},
     {From::One, vpiOutputSkew, kOne, vpiClockingBlock},
     {From::One, vpiClockingIODecl, kMany, vpiClockingBlock},
-    {From::One, vpiPropertyDecl, kMany, vpiClockingBlock},
     {From::One, vpiInputSkew, kOne, vpiClockingIODecl},
     {From::One, vpiOutputSkew, kOne, vpiClockingIODecl},
     {From::One, vpiExpr, kOne, vpiClockingIODecl},
@@ -518,9 +570,33 @@ bool Vpi::Impl::modelHidden(const VpiModelObject& source) const {
     return source.scope < model.size() && unnamedScope(model[source.scope].type);
 }
 
+bool Vpi::Impl::occurrence(std::uint32_t row) const {
+    return row < model.size() && model[row].reads < model.size() &&
+           model[model[row].reads].type == model[row].type;
+}
+
+vpiHandle Vpi::Impl::modelWhole(vpiHandle handle) {
+    const auto* object = get(handle);
+    return object && occurrence(object->row) ? modelHandle(model[object->row].reads) : handle;
+}
+
 vpiHandle Vpi::Impl::modelMake(std::uint32_t row) {
     const auto& source = model[row];
     Object made;
+    if (occurrence(row))
+        if (const auto whole = modelHandle(source.reads)) {
+            const auto& object = *get(whole);
+            made.kind = object.kind;
+            made.info = object.info;
+            made.named = false;
+            made.parent = object.parent;
+            made.items = object.items;
+            made.member = object.member;
+            made.indices = object.indices;
+            if (object.parameter) made.parameter = std::make_unique<Parameter>(*object.parameter);
+            made.row = row;
+            return add(std::move(made));
+        }
     made.kind = Kind::Model;
     made.named = false;
     made.row = row;
@@ -562,7 +638,7 @@ vpiHandle Vpi::Impl::modelNamed(std::string_view path) {
     if (!member && type != vpiClassDefn && !primitiveType(type) && !primitiveArrayType(type) &&
         !instanceArrayType(type) && type != vpiTypeParameter && type != vpiModport &&
         type != vpiLetDecl && type != vpiSequenceDecl && type != vpiPropertyDecl &&
-        type != vpiSpecParam)
+        type != vpiSpecParam && !assertionType(type))
         return nullptr;
     auto& made = modelHandles[found->second];
     if (!made) made = modelMake(found->second);
@@ -613,6 +689,44 @@ vpiHandle Vpi::Impl::modelClass(vpiHandle reference, const VpiModelObject& sourc
     return nullptr;
 }
 
+std::optional<std::vector<vpiHandle>> Vpi::Impl::modelAssertions(vpiHandle reference,
+                                                                 bool concurrent) {
+    // A saved design of an earlier version may have no rows.
+    if (model.empty() || (reference ? !scopeRow(get(reference)->info.kind) : concurrent))
+        return std::nullopt;
+    if (!modelAssertionsKnown) {
+        modelAssertionsKnown = true;
+        for (std::uint32_t row = 0; row < model.size(); ++row)
+            if (const int type = model[row].type; assertionType(type))
+                modelAssertionRows.push_back(row);
+            else if ((type == vpiPropertyInst || type == vpiSequenceInst) &&
+                     model[row].scope < model.size() &&
+                     model[model[row].scope].type != vpiPropertyDecl &&
+                     model[model[row].scope].type != vpiSequenceDecl)
+                // 37.49: what an assertion uses, but not what a declaration does.
+                modelAssertionRows.push_back(row);
+    }
+    const auto* object = reference ? get(reference) : nullptr;
+    const auto place = object ? object->row : UINT32_MAX;
+    std::vector<vpiHandle> items;
+    for (const auto row : modelAssertionRows) {
+        auto scope = model[row].scope;
+        if (concurrent) {
+            // 37.12: those that the scope itself has.
+            if (scope == place && concurrentType(model[row].type))
+                items.push_back(modelHandle(row));
+            continue;
+        }
+        // 39.3.1: all in the design, or all in an instance or another scope,
+        // but not those of the instances in it.
+        while (reference && scope != place && scope < model.size() &&
+               !instanceType(model[scope].type))
+            scope = model[scope].scope;
+        if (!reference || scope == place) items.push_back(modelHandle(row));
+    }
+    return items;
+}
+
 std::vector<vpiHandle> Vpi::Impl::modelAll(PLI_INT32 type) {
     // 37.31, 37.34: from NULL, the classes and the constraints that they define.
     std::vector<vpiHandle> items;
@@ -641,7 +755,8 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
     const auto* object = get(reference);
     if (object && object->info.kind == vpiVirtualInterfaceVar && relation == vpiActual)
         return heldInterface(reference);
-    if (object && scopeOnly(relation) && object->kind != Kind::Iterator) {
+    if (object && scopeOnly(relation) && object->kind != Kind::Iterator &&
+        (arrowsOf(object->info.kind, relation) & kOne) == 0) {
         // 37.6, 37.48, 37.85: what a scope holds has an arrow back to it.
         const auto scope = vpi_handle(vpiScope, reference);
         return scope && get(scope)->info.kind == relation ? scope : vpiHandle{};
@@ -949,6 +1064,7 @@ bool Vpi::Impl::unlabelled(const Object& object) const {
     // 37.25, detail 1: nor a type without a typedef.
     return object.kind == Kind::Model &&
            (statementType(object.info.kind) || object.info.kind == vpiPortBit ||
+            object.info.kind == vpiPropertyInst || object.info.kind == vpiSequenceInst ||
             typespecType(object.info.kind));
 }
 }  // namespace kirimasim::kernel

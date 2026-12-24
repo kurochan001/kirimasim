@@ -4,6 +4,7 @@
 // model"): what each construct of the elaborated design is, in rows that the
 // kernel hands to an application without knowing the constructs.
 #include "lowerer.h"
+#include "slang/ast/ASTVisitor.h"
 #include "slang/ast/Constraints.h"
 #include "slang/ast/Patterns.h"
 #include "slang/ast/expressions/AssignmentExpressions.h"
@@ -222,6 +223,20 @@ private:
     const ast::ClassType* definition_ = nullptr;
     // kirimasim: unordered-ok looked up only
     std::unordered_map<const ast::Symbol*, Row> defined_;
+    /// The scope and the procedure that are being given, for the names in the
+    /// bounds of delays and for the clock that an assertion infers.
+    const ast::Scope* place_ = nullptr;
+    const ast::ProceduralBlockSymbol* procedure_ = nullptr;
+    /// The clock around a part of a property, and the formal arguments of the
+    /// declaration that is being given.
+    const ast::TimingControl* clock_ = nullptr;
+    std::map<std::string_view, Row> formals_;
+    std::map<const ast::AssertionExpr*, const slang::syntax::SyntaxNode*> behind_;
+    static bool isAssertion(vpi::N type) {
+        return type == vpi::Assert || type == vpi::Assume || type == vpi::Cover ||
+               type == vpi::Restrict || type == vpi::ImmediateAssert ||
+               type == vpi::ImmediateAssume || type == vpi::ImmediateCover;
+    }
 
     Row make(vpi::N type, slang::SourceLocation at, Row scope) {
         sir::ModelObject row;
@@ -444,12 +459,17 @@ private:
             }
             case K::ClassType:
             case K::GenericClassDef: link(scope, 0, classRow(member)); return true;
+            case K::Property:
             case K::Sequence:
-            case K::LetDecl:
-                link(scope, 0,
-                     within(member, scope,
-                            member.kind == K::LetDecl ? vpi::LetDecl : vpi::SequenceDecl));
+            case K::LetDecl: {
+                const auto row = within(member, scope,
+                                        member.kind == K::LetDecl    ? vpi::LetDecl
+                                        : member.kind == K::Property ? vpi::PropertyDecl
+                                                                     : vpi::SequenceDecl);
+                link(scope, 0, row);
+                assertionItem(member, row);
                 return true;
+            }
             default: return false;
         }
     }
@@ -832,6 +852,11 @@ private:
                        decompile(op.max()) + ")";
             }
             case E::EmptyArgument: return {};
+            case E::Invalid:
+                // One with a formal argument of a declaration.
+                if (const auto* inner = e.as<ast::InvalidExpression>().child)
+                    return decompile(*inner, least);
+                break;
             default: break;
         }
         if (e.syntax != nullptr) return spelled(*e.syntax);
@@ -842,6 +867,8 @@ private:
     std::string decompile(const ast::TimingControl& timing) {
         using T = ast::TimingControlKind;
         std::string out;
+        if (const auto* bad = timing.as_if<ast::InvalidTimingControl>())
+            return bad->child != nullptr ? decompile(*bad->child) : out;
         if (const auto* list = timing.as_if<ast::EventListControl>()) {
             for (const auto* event : list->events)
                 out += (out.empty() ? "" : " or ") + decompile(*event);
@@ -1002,6 +1029,92 @@ private:
     }
     Row expression(const ast::Expression& given, Row scope) {
         const auto& e = written(given);
+        if (const auto* let = expandedLet(e)) return letExpression(*let, e, scope);
+        return plain(e, scope);
+    }
+    /// The let that slang put this expression in place of (11.12).
+    const ast::LetDeclSymbol* expandedLet(const ast::Expression& e) const {
+        namespace S = slang::syntax;
+        using K = S::SyntaxKind;
+        const auto* syntax = e.syntax;
+        if (syntax == nullptr || place_ == nullptr) return nullptr;
+        const auto named = [&](const ast::Symbol* found) {
+            return found != nullptr ? found->as_if<ast::LetDeclSymbol>() : nullptr;
+        };
+        if (const auto* from = syntax->parent != nullptr
+                                   ? syntax->parent->as_if<S::LetDeclarationSyntax>()
+                                   : nullptr) {
+            // One with arguments keeps the syntax of the declaration.
+            const auto name = from->identifier.valueText();
+            const auto* let = named(ast::Lookup::unqualified(*place_, name));
+            if (let != nullptr && let->exprSyntax == syntax) return let;
+            const auto* owner = from->parent != nullptr
+                                    ? from->parent->as_if<S::ModuleDeclarationSyntax>()
+                                    : nullptr;
+            const auto* package =
+                owner != nullptr
+                    ? place_->getCompilation().getPackage(owner->header->name.valueText())
+                    : nullptr;
+            let = package != nullptr ? named(package->find(name)) : nullptr;
+            return let != nullptr && let->exprSyntax == syntax ? let : nullptr;
+        }
+        const auto* scoped = syntax->as_if<S::ScopedNameSyntax>();
+        const auto* name =
+            (scoped != nullptr && scoped->separator.kind == slang::parsing::TokenKind::DoubleColon
+                 ? static_cast<const S::SyntaxNode*>(scoped->right)
+                 : syntax)
+                ->as_if<S::IdentifierNameSyntax>();
+        using E = ast::ExpressionKind;
+        if (name == nullptr || syntax->kind == K::EmptyIdentifierName || e.kind == E::Call ||
+            e.kind == E::AssertionInstance || e.kind == E::Invalid)
+            return nullptr;
+        if (const auto* symbol = symbolOf(e);
+            symbol != nullptr && symbol->name == name->identifier.valueText())
+            return nullptr;
+        ast::LookupResult result;
+        ast::Lookup::name(syntax->as<S::NameSyntax>(),
+                          ast::ASTContext(*place_, ast::LookupLocation::max),
+                          ast::LookupFlags::None, result);
+        return named(result.found);
+    }
+    /// 37.57. What a formal argument stands for is where the declaration
+    /// names it. One that the declaration does not name leaves no trace, and
+    /// there are no arguments then.
+    Row letExpression(const ast::LetDeclSymbol& let, const ast::Expression& e, Row scope) {
+        const auto row = make(vpi::LetExpr, e.sourceRange.start(), scope);
+        link(row, 0, declared(let, vpi::LetDecl));
+        const auto* place = std::exchange(place_, &static_cast<const ast::Scope&>(let));
+        rows_[row].reads = plain(e, scope);
+        place_ = place;
+        if (e.type->isIntegral() || e.type->isFloating())
+            number(row, vpi::Size, e.type->getBitWidth());
+        std::map<std::string_view, const ast::Expression*> actuals;
+        auto visitor = ast::makeVisitor([&](auto& v, const auto& node) {
+            if constexpr (std::is_base_of_v<ast::Expression, std::decay_t<decltype(node)>>) {
+                const auto* name =
+                    node.syntax != nullptr
+                        ? node.syntax->template as_if<slang::syntax::IdentifierNameSyntax>()
+                        : nullptr;
+                const slang::syntax::SyntaxNode* above = name;
+                while (above != nullptr && above != let.exprSyntax)
+                    above = above->parent;
+                if (above != nullptr)
+                    for (const auto* port : let.ports)
+                        if (port->name == name->identifier.valueText())
+                            actuals.try_emplace(port->name, &node);
+            }
+            v.visitDefault(node);
+        });
+        e.visit(visitor);
+        if (actuals.size() != let.ports.size()) return row;
+        for (const auto* port : let.ports) {
+            const auto& actual = written(*actuals.at(port->name));
+            if (port == let.ports.front()) rows_[row].location = l_.loc(actual.sourceRange.start());
+            link(row, vpi::Argument, plain(actual, scope));
+        }
+        return row;
+    }
+    Row plain(const ast::Expression& e, Row scope) {
         const auto at = e.sourceRange.start();
         using E = ast::ExpressionKind;
         switch (e.kind) {
@@ -1044,6 +1157,9 @@ private:
                 const auto* symbol = symbolOf(e);
                 if (symbol == nullptr || symbol->name.empty()) return kNoRow;
                 if (e.kind == E::ArbitrarySymbol) return interfaceExpression(e, scope);
+                if (const auto* own = symbol->as_if<ast::LocalAssertionVarSymbol>();
+                    own != nullptr && own->formalPort != nullptr)
+                    return formal(symbol->name);
                 return declared(*symbol, typeOfValue(*symbol));
             }
             case E::ElementSelect: return element(e, scope);
@@ -1182,6 +1298,18 @@ private:
                 return converting(vpi::MultiAssignmentPatternOp, e, at, scope, operands);
             }
             case E::EmptyArgument: return operation(vpi::NullOp, nullptr, at, scope, {});
+            case E::Dist: return distribution(e.as<ast::DistExpression>(), scope);
+            case E::AssertionInstance: return used(e.as<ast::AssertionInstanceExpression>(), scope);
+            case E::Invalid: {
+                // A formal argument of a property, a sequence or a let has no
+                // meaning in its declaration but its name.
+                if (const auto* inner = e.as<ast::InvalidExpression>().child)
+                    return expression(*inner, scope);
+                const auto* name = e.syntax != nullptr
+                                       ? e.syntax->as_if<slang::syntax::IdentifierNameSyntax>()
+                                       : nullptr;
+                return name != nullptr ? formal(name->identifier.valueText()) : kNoRow;
+            }
             case E::Call: return call(e.as<ast::CallExpression>(), scope);
             case E::Assignment: return assignment(e.as<ast::AssignmentExpression>(), scope);
             default: return kNoRow;
@@ -1222,7 +1350,7 @@ private:
 
     // Calls (37.42).
     Row call(const ast::CallExpression& e, Row scope) {
-        const bool task = e.type->isVoid() || e.getSubroutineKind() == ast::SubroutineKind::Task;
+        const bool task = e.getSubroutineKind() == ast::SubroutineKind::Task;
         const bool method = e.thisClass() != nullptr;
         const auto name = callName(e);
         const bool system = name.starts_with('$');
@@ -1263,9 +1391,558 @@ private:
         return row;
     }
 
+    // Assertions (37.49 to 37.57, 37.73). slang keeps their expressions in a
+    // tree of its own. It gives the bounds of delays and repeats as numbers;
+    // the source has expressions there, which are rows as any other.
+
+    /// Where an assertion is written (37.49), from its label to its end.
+    void place(Row row, const slang::syntax::SyntaxNode* syntax) {
+        if (syntax == nullptr) return;
+        const auto range = syntax->sourceRange();
+        const auto first = l_.loc(range.start()), last = l_.loc(range.end());
+        number(row, vpi::StartLine, first.line);
+        number(row, vpi::Column, first.column);
+        number(row, vpi::EndLine, last.line);
+        number(row, vpi::EndColumn, std::int64_t{last.column} - 1);
+    }
+    void strength(Row row, bool strong) {
+        auto& numbers = rows_[row].numbers;
+        std::erase_if(numbers, [](const auto& n) { return n.property == vpi::OpStrong; });
+        number(row, vpi::OpStrong, strong);
+    }
+    /// Where an expression is written, without the parentheses around it. slang
+    /// keeps the place of one with formal arguments apart from it.
+    const slang::syntax::SyntaxNode* syntaxOf(const ast::AssertionExpr& e) const {
+        namespace S = slang::syntax;
+        const auto* syntax = e.syntax;
+        if (syntax == nullptr)
+            if (const auto found = behind_.find(&e); found != behind_.end()) syntax = found->second;
+        while (syntax != nullptr) {
+            const S::SyntaxNode* inner = nullptr;
+            if (const auto* spec = syntax->as_if<S::PropertySpecSyntax>())
+                inner = spec->expr;
+            else if (const auto* simple = syntax->as_if<S::SimplePropertyExprSyntax>())
+                inner = simple->expr;
+            else if (const auto* group = syntax->as_if<S::ParenthesizedPropertyExprSyntax>();
+                     group != nullptr && group->matchList == nullptr)
+                inner = group->expr;
+            else if (const auto* sequence = syntax->as_if<S::ParenthesizedSequenceExprSyntax>();
+                     sequence != nullptr && sequence->matchList == nullptr &&
+                     sequence->repetition == nullptr)
+                inner = sequence->expr;
+            if (inner == nullptr) break;
+            syntax = inner;
+        }
+        return syntax;
+    }
+    /// The expression that slang keeps in one with formal arguments, which has
+    /// no meaning of its own.
+    const ast::AssertionExpr* behind(const ast::AssertionExpr& e) {
+        const auto* bad = e.as_if<ast::InvalidAssertionExpr>();
+        if (bad == nullptr || bad->child == nullptr) return nullptr;
+        if (const auto* syntax = syntaxOf(e)) behind_.try_emplace(bad->child, syntax);
+        return bad->child;
+    }
+    slang::SourceLocation startOf(const ast::AssertionExpr& e) const {
+        const auto* syntax = syntaxOf(e);
+        return syntax != nullptr ? syntax->sourceRange().start() : slang::SourceLocation{};
+    }
+    Row combined(vpi::N op, const ast::AssertionExpr& e, Row scope,
+                 std::initializer_list<Row> operands, std::optional<bool> strong = {}) {
+        const auto row = operation(op, nullptr, startOf(e), scope, {});
+        for (const auto operand : operands)
+            link(row, vpi::Operand, operand);
+        if (strong) strength(row, *strong);
+        return row;
+    }
+    /// What an expression names is one object, wherever it is named. An object
+    /// for this place alone holds what only this place has.
+    Row occurrence(Row row) {
+        const auto type = rows_[row].type;
+        if (rows_[row].declared.empty() && type != vpi::SeqFormalDecl &&
+            type != vpi::PropFormalDecl)
+            return row;
+        auto here = rows_[row];
+        if (!here.declared.empty())
+            here.texts.push_back({vpi::FullName, std::exchange(here.declared, {})});
+        here.reads = row;
+        rows_.push_back(std::move(here));
+        return static_cast<Row>(rows_.size() - 1);
+    }
+    /// One bound, as it is written, or else its value.
+    Row bound(const slang::syntax::ExpressionSyntax* syntax, std::optional<std::uint32_t> value,
+              slang::SourceLocation at, Row scope) {
+        if (syntax != nullptr &&
+            syntax->kind != slang::syntax::SyntaxKind::WildcardLiteralExpression)
+            if (const auto row =
+                    expression(ast::Expression::bind(
+                                   *syntax, ast::ASTContext(*place_, ast::LookupLocation::max)),
+                               scope);
+                row != kNoRow)
+                return row;
+        return value ? integer(*value, at, scope)
+                     : constant(vpi::UnboundedConst, sir::kNone, "$", at, scope);
+    }
+    /// The operands that bound a delay or a repeat (37.52, detail 2; 37.54,
+    /// detail 3). `known` is false where a formal argument is a bound, which
+    /// has no value.
+    void bounds(Row row, const slang::syntax::SyntaxNode* syntax, const ast::SequenceRange& range,
+                bool known, bool both, Row scope) {
+        namespace S = slang::syntax;
+        const auto at = syntax != nullptr ? syntax->sourceRange().start() : slang::SourceLocation{};
+        const S::ExpressionSyntax *low = nullptr, *high = nullptr;
+        if (syntax != nullptr) {
+            if (const auto* bit = syntax->as_if<S::BitSelectSyntax>())
+                low = bit->expr;
+            else if (const auto* part = syntax->as_if<S::RangeSelectSyntax>()) {
+                low = part->left;
+                high = part->right;
+            } else
+                low = syntax->as_if<S::ExpressionSyntax>();
+        }
+        link(row, vpi::Operand, bound(low, range.min, at, scope));
+        if (low != nullptr && high == nullptr) return;
+        if (both || !known || range.max != range.min)
+            link(row, vpi::Operand, bound(high, range.max, at, scope));
+    }
+    Row repeated(Row what, const ast::AssertionExpr& e, const ast::SequenceRepetition& times,
+                 const slang::syntax::SequenceRepetitionSyntax* syntax, bool known, Row scope) {
+        using T = ast::SequenceRepetition;
+        const auto row = combined(times.kind == T::Consecutive      ? vpi::ConsecutiveRepeatOp
+                                  : times.kind == T::Nonconsecutive ? vpi::RepeatOp
+                                                                    : vpi::GotoRepeatOp,
+                                  e, scope, {what}, false);
+        bounds(row, syntax != nullptr ? syntax->selector : nullptr, times.range, known, false,
+               scope);
+        return row;
+    }
+    /// Whether a sequence has clocks of its own, outside its operands that
+    /// are sequences themselves.
+    static bool clocked(const ast::AssertionExpr& e) {
+        if (const auto* bad = e.as_if<ast::InvalidAssertionExpr>())
+            return bad->child != nullptr && clocked(*bad->child);
+        if (const auto* parts = e.as_if<ast::SequenceConcatExpr>())
+            return std::ranges::any_of(parts->elements,
+                                       [](const auto& part) { return clocked(*part.sequence); });
+        return e.kind == ast::AssertionExprKind::Clocking;
+    }
+    using Elements = std::span<const ast::SequenceConcatExpr::Element>;
+    /// `a ##1 b ##2 c` is the delay of c after that of b after a. The delay
+    /// before the first element counts unless it joins two clocks.
+    Row delayed(const ast::SequenceConcatExpr& e, Elements elements, bool joined, bool known,
+                Row scope) {
+        const auto* at = syntaxOf(e);
+        const auto* syntax =
+            at != nullptr ? at->as_if<slang::syntax::DelayedSequenceExprSyntax>() : nullptr;
+        auto left = kNoRow;
+        for (const auto& element : elements) {
+            const auto right = assertion(*element.sequence, scope, false, known);
+            const bool first = left == kNoRow;
+            if (first && (joined || !element.delayRange.start().valid())) {
+                left = right;
+                continue;
+            }
+            const auto row = first ? combined(vpi::UnaryCycleDelayOp, e, scope, {right}, false)
+                                   : combined(vpi::CycleDelayOp, e, scope, {left, right}, false);
+            const slang::syntax::SyntaxNode* written = nullptr;
+            if (syntax != nullptr) {
+                const auto place = static_cast<std::size_t>(&element - e.elements.data());
+                const auto& part = *syntax->elements[place - (syntax->first != nullptr ? 1 : 0)];
+                if (part.delayVal != nullptr)
+                    written = part.delayVal;
+                else
+                    written = part.range;
+            }
+            bounds(row, written, element.delay, known, false, scope);
+            left = row;
+        }
+        return left;
+    }
+    /// 37.56: the parts of a sequence, each with its clock.
+    void clockedParts(const ast::AssertionExpr& e, Row whole, bool known, Row scope) {
+        if (e.bad()) {
+            if (const auto* inner = behind(e)) clockedParts(*inner, whole, false, scope);
+            return;
+        }
+        if (const auto* timed = e.as_if<ast::ClockingAssertionExpr>()) {
+            const auto* around = std::exchange(clock_, &timed->clocking);
+            clockedParts(timed->expr, whole, known, scope);
+            clock_ = around;
+            return;
+        }
+        const auto part = [&](Row sequence) {
+            const auto row = make(vpi::ClockedSeq, startOf(e), scope);
+            if (clock_ != nullptr) link(row, vpi::ClockingEvent, condition(*clock_, scope));
+            link(row, vpi::Expr, sequence);
+            link(whole, 0, row);
+        };
+        const auto* parts = e.as_if<ast::SequenceConcatExpr>();
+        if (parts == nullptr || !clocked(e)) {
+            part(assertion(e, scope, false, known));
+            return;
+        }
+        const Elements elements = parts->elements;
+        std::size_t first = 0;
+        const auto close = [&](std::size_t end) {
+            if (first < end)
+                part(delayed(*parts, elements.subspan(first, end - first), first != 0, known,
+                             scope));
+            first = end + 1;
+        };
+        for (std::size_t i = 0; i < elements.size(); ++i)
+            if (clocked(*elements[i].sequence)) {
+                close(i);
+                clockedParts(*elements[i].sequence, whole, known, scope);
+            }
+        close(elements.size());
+    }
+    static std::optional<std::pair<vpi::N, bool>> strengthOf(ast::UnaryAssertionOperator op) {
+        using U = ast::UnaryAssertionOperator;
+        switch (op) {
+            case U::Not: break;
+            case U::NextTime: return std::pair{vpi::NexttimeOp, false};
+            case U::SNextTime: return std::pair{vpi::NexttimeOp, true};
+            case U::Always: return std::pair{vpi::AlwaysOp, false};
+            case U::SAlways: return std::pair{vpi::AlwaysOp, true};
+            case U::Eventually: return std::pair{vpi::EventuallyOp, false};
+            case U::SEventually: return std::pair{vpi::EventuallyOp, true};
+        }
+        return std::nullopt;
+    }
+    Row binary(const ast::BinaryAssertionExpr& e, Row scope, bool property, bool known) {
+        using B = ast::BinaryAssertionOperator;
+        struct Form {
+            vpi::N op;
+            bool left, right;  ///< Whether an operand is a property.
+            std::optional<bool> strong = {};
+        };
+        const auto form = [&]() -> Form {
+            const std::optional<bool> sequence = property ? std::optional<bool>{} : false;
+            switch (e.op) {
+                case B::And: return {vpi::CompAndOp, property, property, sequence};
+                case B::Or: return {vpi::CompOrOp, property, property, sequence};
+                case B::Intersect: return {vpi::IntersectOp, false, false, false};
+                case B::Throughout: return {vpi::ThroughoutOp, false, false, false};
+                case B::Within: return {vpi::WithinOp, false, false, false};
+                case B::Iff: return {vpi::IffOp, true, true};
+                case B::Until: return {vpi::UntilOp, true, true, false};
+                case B::SUntil: return {vpi::UntilOp, true, true, true};
+                case B::UntilWith: return {vpi::UntilWithOp, true, true, false};
+                case B::SUntilWith: return {vpi::UntilWithOp, true, true, true};
+                case B::Implies: return {vpi::ImpliesOp, true, true};
+                case B::OverlappedImplication: return {vpi::OverlapImplyOp, false, true};
+                case B::NonOverlappedImplication: return {vpi::NonOverlapImplyOp, false, true};
+                case B::OverlappedFollowedBy: return {vpi::OverlapFollowedByOp, false, true};
+                case B::NonOverlappedFollowedBy: return {vpi::NonOverlapFollowedByOp, false, true};
+            }
+            return {vpi::NullOp, property, property};
+        }();
+        const auto left = assertion(e.left, scope, form.left, known);
+        const auto right = assertion(e.right, scope, form.right, known);
+        return combined(form.op, e, scope, {left, right}, form.strong);
+    }
+    /// A property expression, or a sequence where only one can be.
+    Row assertion(const ast::AssertionExpr& e, Row scope, bool property, bool known = true) {
+        using K = ast::AssertionExprKind;
+        switch (e.kind) {
+            case K::Invalid: {
+                // What a formal argument of a declaration is part of.
+                const auto* inner = behind(e);
+                return inner != nullptr ? assertion(*inner, scope, property, false) : kNoRow;
+            }
+            case K::Simple: {
+                const auto& simple = e.as<ast::SimpleAssertionExpr>();
+                const auto row = expression(simple.expr, scope);
+                if (!simple.repetition) return row;
+                const auto* at = syntaxOf(e);
+                const auto* syntax =
+                    at != nullptr ? at->as_if<slang::syntax::SimpleSequenceExprSyntax>() : nullptr;
+                return repeated(row, e, *simple.repetition,
+                                syntax != nullptr ? syntax->repetition : nullptr, known, scope);
+            }
+            case K::SequenceConcat: {
+                const auto& parts = e.as<ast::SequenceConcatExpr>();
+                if (!clocked(e)) return delayed(parts, parts.elements, false, known, scope);
+                const auto row = make(vpi::MulticlockSequenceExpr, startOf(e), scope);
+                clockedParts(e, row, known, scope);
+                return row;
+            }
+            case K::Clocking: {
+                const auto& timed = e.as<ast::ClockingAssertionExpr>();
+                if (!property) {
+                    const auto row = make(vpi::MulticlockSequenceExpr, startOf(e), scope);
+                    clockedParts(e, row, known, scope);
+                    return row;
+                }
+                const auto row = make(vpi::ClockedProp, startOf(e), scope);
+                link(row, vpi::ClockingEvent, condition(timed.clocking, scope));
+                const auto* around = std::exchange(clock_, &timed.clocking);
+                link(row, vpi::PropertyExpr, assertion(timed.expr, scope, true, known));
+                clock_ = around;
+                return row;
+            }
+            case K::SequenceWithMatch: {
+                const auto& matched = e.as<ast::SequenceWithMatchExpr>();
+                const auto row = withItems(assertion(matched.expr, scope, false, known),
+                                           matched.matchItems, scope);
+                if (!matched.repetition || row == kNoRow) return row;
+                const auto* at = syntaxOf(e);
+                const auto* syntax =
+                    at != nullptr ? at->as_if<slang::syntax::ParenthesizedSequenceExprSyntax>()
+                                  : nullptr;
+                return repeated(row, e, *matched.repetition,
+                                syntax != nullptr ? syntax->repetition : nullptr, known, scope);
+            }
+            case K::FirstMatch: {
+                const auto& first = e.as<ast::FirstMatchAssertionExpr>();
+                return combined(
+                    vpi::FirstMatchOp, e, scope,
+                    {withItems(assertion(first.seq, scope, false, known), first.matchItems, scope)},
+                    false);
+            }
+            case K::Unary: {
+                const auto& unary = e.as<ast::UnaryAssertionExpr>();
+                const auto operand = assertion(unary.expr, scope, true, known);
+                const auto form = strengthOf(unary.op);
+                if (!form) return combined(vpi::NotOp, e, scope, {operand});
+                const auto row = combined(form->first, e, scope, {operand}, form->second);
+                const auto* at = syntaxOf(e);
+                const auto* syntax = at != nullptr
+                                         ? at->as_if<slang::syntax::UnarySelectPropertyExprSyntax>()
+                                         : nullptr;
+                const bool next = form->first == vpi::NexttimeOp;
+                if (unary.range && !(next && known && unary.range->min == 1))
+                    bounds(row, syntax != nullptr ? syntax->selector : nullptr, *unary.range, known,
+                           !next, scope);
+                return row;
+            }
+            case K::Binary: return binary(e.as<ast::BinaryAssertionExpr>(), scope, property, known);
+            case K::StrongWeak: {
+                const auto& said = e.as<ast::StrongWeakAssertionExpr>();
+                const auto sequence = assertion(said.expr, scope, false, known);
+                if (sequence == kNoRow) return kNoRow;
+                const auto row = occurrence(sequence);
+                strength(row, said.strength == ast::StrongWeakAssertionExpr::Strong);
+                return row;
+            }
+            case K::Abort: {
+                const auto& abort = e.as<ast::AbortAssertionExpr>();
+                const bool accept = abort.action == ast::AbortAssertionExpr::Accept;
+                return combined(accept ? (abort.isSync ? vpi::SyncAcceptOnOp : vpi::AcceptOnOp)
+                                       : (abort.isSync ? vpi::SyncRejectOnOp : vpi::RejectOnOp),
+                                e, scope,
+                                {expression(abort.condition, scope),
+                                 assertion(abort.expr, scope, true, known)});
+            }
+            case K::Conditional: {
+                const auto& choice = e.as<ast::ConditionalAssertionExpr>();
+                const auto row =
+                    combined(choice.elseExpr != nullptr ? vpi::IfElseOp : vpi::IfOp, e, scope,
+                             {expression(choice.condition, scope),
+                              assertion(choice.ifExpr, scope, true, known)});
+                if (choice.elseExpr != nullptr)
+                    link(row, vpi::Operand, assertion(*choice.elseExpr, scope, true, known));
+                return row;
+            }
+            case K::Case: {
+                const auto& choice = e.as<ast::CaseAssertionExpr>();
+                const auto row = make(vpi::CaseProperty, startOf(e), scope);
+                link(row, vpi::ConditionR, expression(choice.expr, scope));
+                const auto item = [&](std::span<const ast::Expression* const> values,
+                                      const ast::AssertionExpr& body) {
+                    const auto one = make(vpi::CasePropertyItem, startOf(body), scope);
+                    for (const auto* value : values)
+                        link(one, vpi::Expr, expression(*value, scope));
+                    link(one, vpi::PropertyExpr, assertion(body, scope, true, known));
+                    link(row, 0, one);
+                };
+                for (const auto& group : choice.items)
+                    item(group.expressions, *group.body);
+                if (choice.defaultCase != nullptr) item({}, *choice.defaultCase);
+                return row;
+            }
+            case K::DisableIff:
+                return assertion(e.as<ast::DisableIffAssertionExpr>().expr, scope, property, known);
+        }
+        return kNoRow;
+    }
+    /// What a match of a sequence assigns and calls (16.10, 16.11).
+    Row withItems(Row sequence, std::span<const ast::Expression* const> items, Row scope) {
+        if (items.empty() || sequence == kNoRow) return sequence;
+        const auto row = occurrence(sequence);
+        for (const auto* item : items)
+            link(row, vpi::MatchItem, step(*item, scope));
+        return row;
+    }
+    /// 37.52. The clock and the disable condition that begin a property.
+    Row specification(const ast::AssertionExpr& given, Row scope) {
+        const auto row = make(vpi::PropertySpec, startOf(given), scope);
+        const auto* around = clock_;
+        const auto* e = &given;
+        bool known = true, timed = false, disabled = false;
+        for (;;) {
+            if (const auto* inner = behind(*e)) {
+                e = inner;
+                known = false;
+            } else if (const auto* clocking = e->as_if<ast::ClockingAssertionExpr>();
+                       clocking != nullptr && !timed && !disabled) {
+                timed = true;
+                clock_ = &clocking->clocking;
+                link(row, vpi::ClockingEvent, condition(*clock_, scope));
+                e = &clocking->expr;
+            } else if (const auto* disable = e->as_if<ast::DisableIffAssertionExpr>();
+                       disable != nullptr && !disabled) {
+                disabled = true;
+                link(row, vpi::DisableCondition, expression(disable->condition, scope));
+                e = &disable->expr;
+            } else
+                break;
+        }
+        link(row, vpi::PropertyExpr, assertion(*e, scope, true, known));
+        clock_ = around;
+        return row;
+    }
+    /// 37.51, 37.54: a property or a sequence that is used.
+    Row used(const ast::AssertionInstanceExpression& e, Row scope) {
+        using K = ast::SymbolKind;
+        if (e.symbol.kind == K::AssertionPort) return formal(e.symbol.name);
+        const bool sequence = e.symbol.kind == K::Sequence;
+        const auto row =
+            make(sequence ? vpi::SequenceInst : vpi::PropertyInst, e.sourceRange.start(), scope);
+        link(row, 0, declared(e.symbol, sequence ? vpi::SequenceDecl : vpi::PropertyDecl));
+        for (const auto& [port, actual] : e.arguments)
+            link(row, vpi::Argument, argument(actual, scope));
+        place(row, e.syntax);
+        if (sequence) strength(row, false);
+        const auto* body = &e.body;
+        if (const auto* timed = body->as_if<ast::ClockingAssertionExpr>()) body = &timed->expr;
+        if (const auto* disable = body->as_if<ast::DisableIffAssertionExpr>();
+            disable != nullptr && !sequence)
+            link(row, vpi::DisableCondition, expression(disable->condition, scope));
+        return row;
+    }
+    Row formal(std::string_view name) const {
+        const auto found = formals_.find(name);
+        return found == formals_.end() ? kNoRow : found->second;
+    }
+    /// 37.51, 37.53, 37.57: the declaration of a property, a sequence or a
+    /// let, with its formal arguments in place of what an instance gives.
+    void assertionItem(const ast::Symbol& symbol, Row row) {
+        using K = ast::SymbolKind;
+        const bool property = symbol.kind == K::Property, let = symbol.kind == K::LetDecl;
+        const auto ports = property ? symbol.as<ast::PropertySymbol>().ports
+                           : let    ? symbol.as<ast::LetDeclSymbol>().ports
+                                    : symbol.as<ast::SequenceSymbol>().ports;
+        const auto* instance = property ? &symbol.as<ast::PropertySymbol>().getDefaultInstance()
+                               : let    ? nullptr
+                                        : &symbol.as<ast::SequenceSymbol>().getDefaultInstance();
+        const auto& scope = symbol.as<ast::Scope>();
+        auto formals = std::exchange(formals_, {});
+        const auto* place = std::exchange(place_, &scope);
+        const auto* clock = std::exchange(clock_, nullptr);
+        for (const auto* port : ports) {
+            const auto item =
+                make(property ? vpi::PropFormalDecl : vpi::SeqFormalDecl, port->location, row);
+            rows_[item].name = port->name;
+            number(item, vpi::Direction,
+                   port->direction ? directionNumber(*port->direction) : vpi::N(vpi::NoDirection));
+            const auto& type = port->declaredType.getType();
+            if (type.getCanonicalType().kind != K::UntypedType && !type.isError())
+                link(item, vpi::Typespec, typespec(type));
+            if (const auto* initial = port->defaultValueSyntax) {
+                ast::ASTContext context(scope, ast::LookupLocation::after(*port),
+                                        ast::ASTFlags::AssertionDefaultArg);
+                ast::AssertionInstanceExpression::ActualArg value;
+                ast::AssertionInstanceExpression::checkAssertionArg(*initial, *port, context, value,
+                                                                    false);
+                link(item, vpi::Expr, argument(value, row));
+            }
+            link(row, 0, item);
+            formals_.emplace(port->name, item);
+        }
+        if (instance != nullptr) {
+            for (const auto* variable : instance->localVars)
+                if (variable->formalPort == nullptr) link(row, 0, local(*variable, row));
+            if (property)
+                link(row, 0, specification(instance->body, row));
+            else
+                link(row, vpi::Expr, assertion(instance->body, row, false));
+        } else
+            // slang gives the expression of a let in place of an instance.
+            link(row, vpi::Expr,
+                 plain(written(ast::AssertionInstanceExpression::makeDefault(symbol)), row));
+        formals_ = std::move(formals);
+        place_ = place;
+        clock_ = clock;
+    }
+    /// 37.50, and the expect statement (37.73).
+    Row concurrent(const ast::ConcurrentAssertionStatement& s, Row scope) {
+        using A = ast::AssertionKind;
+        const auto kind = s.assertionKind;
+        const auto type = kind == A::Assert     ? vpi::Assert
+                          : kind == A::Assume   ? vpi::Assume
+                          : kind == A::Restrict ? vpi::Restrict
+                          : kind == A::Expect   ? vpi::ExpectStmt
+                                                : vpi::Cover;
+        const auto row = make(type, s.sourceRange.start(), scope);
+        if (type != vpi::Restrict) {
+            body(row, 0, s.ifTrue, scope);
+            body(row, vpi::ElseStmt, s.ifFalse, scope);
+        }
+        if (type == vpi::ExpectStmt) {
+            link(row, 0, specification(s.propertySpec, scope));
+            return row;
+        }
+        place(row, s.syntax);
+        const auto* bare = s.propertySpec.as_if<ast::SimpleAssertionExpr>();
+        const auto* instance = bare != nullptr && !bare->repetition
+                                   ? bare->expr.as_if<ast::AssertionInstanceExpression>()
+                                   : nullptr;
+        link(row, vpi::PropertyR,
+             instance != nullptr && instance->symbol.kind == ast::SymbolKind::Property
+                 ? used(*instance, scope)
+                 : specification(s.propertySpec, scope));
+        if (type == vpi::Cover) number(row, vpi::IsCoverSequence, kind == A::CoverSequence);
+        // Detail 1: the clock that the assertion has, written or not.
+        const ast::TimingControl* event = nullptr;
+        const ast::ClockingBlockSymbol* block = nullptr;
+        const auto clocks = l_.leadingClocks(s.propertySpec);
+        const auto* written = !clocks.empty() && clocks.front() ? &*clocks.front() : nullptr;
+        if (written != nullptr) {
+            event = &written->event();
+            block = written->block;
+            // `@(cb)` names the block for its event.
+            if (const auto* signal = event->as_if<ast::SignalEventControl>();
+                signal != nullptr && block == nullptr)
+                if (const auto* named = signal->expr.getSymbolReference())
+                    block = named->as_if<ast::ClockingBlockSymbol>();
+        } else {
+            if (procedure_ != nullptr) event = l_.inferredClock(procedure_);
+            if (event == nullptr)
+                if (const auto* usual = place_->getCompilation().getDefaultClocking(*place_)) {
+                    block = &usual->as<ast::ClockingBlockSymbol>();
+                    event = &block->getEvent();
+                }
+        }
+        number(row, vpi::IsClockInferred, !written);
+        if (event != nullptr) link(row, vpi::ClockingEvent, condition(*event, scope));
+        if (block != nullptr) link(row, 0, declared(*block, vpi::ClockingBlock));
+        return row;
+    }
+    Row argument(const ast::AssertionInstanceExpression::ActualArg& actual, Row scope) {
+        if (const auto* const* value = std::get_if<const ast::Expression*>(&actual))
+            return *value != nullptr ? expression(**value, scope) : kNoRow;
+        if (const auto* const* part = std::get_if<const ast::AssertionExpr*>(&actual))
+            return assertion(**part, scope, true);
+        return condition(*std::get<const ast::TimingControl*>(actual), scope);
+    }
+
     // Events and delays (37.62, 37.65, 37.68, 37.69).
     Row condition(const ast::TimingControl& timing, Row scope) {
         using T = ast::TimingControlKind;
+        // One of a formal argument.
+        if (const auto* bad = timing.as_if<ast::InvalidTimingControl>())
+            return bad->child != nullptr ? condition(*bad->child, scope) : kNoRow;
         if (timing.kind == T::SignalEvent) {
             const auto& event = timing.as<ast::SignalEventControl>();
             const auto at = event.sourceRange.start();
@@ -1399,6 +2076,10 @@ private:
                     syntax->kind != K::ParallelBlockStatement) {
                     auto inner = kNoRow;
                     each(block.body, scope, [&](Row part) { inner = part; });
+                    // The label of an assertion is its name (39.3.1).
+                    if (inner != kNoRow && isAssertion(rows_[inner].type) &&
+                        classAround(*block.blockSymbol) == nullptr)
+                        rows_[inner].declared = block.blockSymbol->getHierarchicalPath();
                     return inner;
                 }
                 const bool fork = block.blockKind != ast::StatementBlockKind::Sequential;
@@ -1426,7 +2107,10 @@ private:
                             if (const auto* variable = member.as_if<ast::VariableSymbol>())
                                 link(row, 0, local(*variable, row));
                 if (block.blockSymbol != nullptr) imports(*block.blockSymbol, row);
+                const auto* around = place_;
+                if (block.blockSymbol != nullptr) place_ = block.blockSymbol;
                 body(row, 0, &block.body, block.blockSymbol != nullptr ? row : scope);
+                place_ = around;
                 return row;
             }
             case S::ExpressionStatement: {
@@ -1631,6 +2315,7 @@ private:
                                       : cover                          ? vpi::ImmediateCover
                                                                        : vpi::ImmediateAssert,
                                       at, scope);
+                place(row, s.syntax);
                 number(row, vpi::IsDeferred, check.isDeferred);
                 number(row, vpi::IsFinal, check.isFinal);
                 link(row, 0, expression(check.cond, scope));
@@ -1638,6 +2323,8 @@ private:
                 body(row, vpi::ElseStmt, check.ifFalse, scope);
                 return row;
             }
+            case S::ConcurrentAssertion:
+                return concurrent(s.as<ast::ConcurrentAssertionStatement>(), scope);
             default: return kNoRow;
         }
     }
@@ -2384,9 +3071,7 @@ private:
                 if (const auto* joined = signal->getInitializer())
                     link(item, vpi::Expr, expression(*joined, scope));
                 link(row, 0, item);
-            } else if (member.kind == ast::SymbolKind::Property)
-                link(row, 0, within(member, row, vpi::PropertyDecl));
-            else
+            } else
                 (void)declares(member, row);
         }
     }
@@ -2914,6 +3599,7 @@ private:
     }
     void members(const ast::Scope& owner, Row scope) {
         using K = ast::SymbolKind;
+        const auto* around = std::exchange(place_, &owner);
         imports(owner, scope);
         for (const auto& member : owner.members()) {
             switch (member.kind) {
@@ -2956,7 +3642,11 @@ private:
                 }
                 case K::ProceduralBlock: {
                     const auto& block = member.as<ast::ProceduralBlockSymbol>();
-                    if (block.isFromAssertion) break;
+                    if (block.isFromAssertion) {
+                        // An assertion of a module has no process there.
+                        each(block.getBody(), scope, [](Row) {});
+                        break;
+                    }
                     using P = ast::ProceduralBlockKind;
                     const auto kind = block.procedureKind;
                     const auto row = make(kind == P::Initial ? vpi::Initial
@@ -2969,7 +3659,9 @@ private:
                                : kind == P::AlwaysFF    ? vpi::AlwaysFF
                                : kind == P::AlwaysLatch ? vpi::AlwaysLatch
                                                         : vpi::Always);
+                    procedure_ = &block;
                     body(row, 0, &block.getBody(), scope);
+                    procedure_ = nullptr;
                     link(scope, 0, row);
                     break;
                 }
@@ -3000,6 +3692,7 @@ private:
                 default: (void)declares(member, scope); break;
             }
         }
+        place_ = around;
     }
 };
 void Lowerer::buildObjectModel(const ast::RootSymbol& root) {

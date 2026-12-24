@@ -274,7 +274,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Names of values.** `vpi_get_str` gives the constant's name for `vpiType`, `vpiOpType`, `vpiConstType`, `vpiPrimType`, `vpiNetType`, `vpiAlwaysType`, `vpiCaseType`, `vpiJoinType`, `vpiDirection`, `vpiStrength0`, `vpiStrength1`, `vpiIndexedPartSelectType`, `vpiArrayType`, `vpiRandType` and `vpiFuncType`.
 
-**What is not provided yet.** The value of an operation, of a continuous assignment and of its bits fails with a reason (part V8 of the proposal). So do the objects of classes (V7) and of assertions (V6).
+**What is not provided yet.** The value of an operation, of a continuous assignment and of its bits fails with a reason (part V8 of the proposal). So do the objects of classes (V7).
 
 ### Connections
 
@@ -404,7 +404,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Packages and the compilation unit (37.10).** Every package except `std` is an object, whatever it declares. The compilation unit scope is the `vpiInstance` of its items, a package with `vpiUnit` 1; no iteration gives it, and its items have no name for `vpi_handle_by_name`.
 
-**Not provided yet.** The static variables of a task or function that nothing calls have no object, as kirimasim lowers only the subroutines that are called. The bodies of `let`, sequence and property declarations come with part V6.
+**Not provided yet.** The static variables of a task or function that nothing calls have no object, as kirimasim lowers only the subroutines that are called.
 
 ### Classes and constraints
 
@@ -437,6 +437,49 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 **Allocation.** `vpiAllocScheme` of a variable outside classes is `vpiAutomaticScheme` when it is automatic and `vpiOtherScheme` when not (37.3.7).
 
 **Not provided yet.** Class objects (`vpiClassObj`) with their members and values, and what `vpi_handle_by_name` finds through a class variable, are part V7.
+
+### Assertions
+
+*Approved 2026-12-24 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-object-model-proposal.md), the static half of part V6). It adds to "The object model" and "Scopes". Where they differ, this section holds.*
+
+| Object | One | Many | Clause |
+| --- | --- | --- | --- |
+| `vpiAssert`, `vpiAssume`, `vpiCover`, `vpiRestrict` | `vpiProperty`, `vpiPropertySpec`, `vpiPropertyInst`, `vpiClockingEvent`, `vpiClockingBlock`, `vpiStmt`, `vpiElseStmt` | | 37.50 |
+| `vpiExpectStmt` | `vpiPropertySpec`, `vpiStmt`, `vpiElseStmt` | | 37.73 |
+| `vpiPropertyDecl` | `vpiPropertySpec` | `vpiPropFormalDecl`, `vpiVariables` | 37.51 |
+| `vpiPropertyInst` | `vpiPropertyDecl`, `vpiDisableCondition` | `vpiArgument` | 37.51 |
+| `vpiPropertySpec` | `vpiClockingEvent`, `vpiDisableCondition`, `vpiPropertyExpr` | | 37.52 |
+| `vpiClockedProp` | `vpiClockingEvent`, `vpiPropertyExpr` | | 37.52 |
+| `vpiCaseProperty` | `vpiCondition` | `vpiCasePropertyItem` | 37.52 |
+| `vpiCasePropertyItem` | `vpiPropertyExpr` | `vpiExpr` | 37.52 |
+| `vpiSequenceDecl` | `vpiExpr` | `vpiSeqFormalDecl`, `vpiVariables` | 37.53 |
+| `vpiSequenceInst` | `vpiSequenceDecl` | `vpiArgument` | 37.54 |
+| `vpiPropFormalDecl`, `vpiSeqFormalDecl` | `vpiTypespec`, `vpiExpr` | | 37.51, 37.53 |
+| An expression in a sequence, `vpiSequenceInst`, a formal argument | | `vpiMatchItem` | 37.54 |
+| `vpiMulticlockSequenceExpr` | | `vpiClockedSeq` | 37.56 |
+| `vpiClockedSeq` | `vpiClockingEvent`, `vpiExpr` | | 37.56 |
+| `vpiLetDecl` | `vpiExpr` | `vpiSeqFormalDecl`, `vpiExpr` | 37.57 |
+| `vpiLetExpr` | `vpiLetDecl` | `vpiArgument` | 37.57 |
+
+**Which assertions (37.49, 39.3.1).** `vpi_iterate(vpiAssertion, NULL)` gives every assertion statement of the design, concurrent and immediate, and every instance of a property or a sequence that such a statement or an `expect` statement uses. An instance inside a declaration is not given, since it belongs to no assertion of its own. From a module, an interface, a program or another scope the iteration gives what is inside it, but not what is in the instances below it. `vpiConcurrentAssertion` gives the concurrent assertions that the scope itself has. An `expect` statement is a statement and no assertion. A label names an assertion, and `vpi_handle_by_name` finds it; it is not a scope. An assertion without a label has the name NULL. The assertions of checkers are not given yet.
+
+**Places.** `vpiStartLine`, `vpiColumn`, `vpiEndLine` and `vpiEndColumn` tell where an assertion or an instance is written, from its label to its last character.
+
+**The property.** `vpiProperty` is a `vpiPropertyInst` when the assertion has a declared property and nothing more, and a `vpiPropertySpec` otherwise. A `disable iff` belongs to the object that has it: the spec, or the instance whose declaration says so. A `default disable iff` is the `vpiDefaultDisableIff` of the instance.
+
+**The clock.** `vpiClockingEvent` of an assertion is its leading clock, whether it is written in the assertion or in what it instantiates, or taken from the process or the default clocking. `vpiIsClockInferred` is 1 in the last two cases. `vpiClockingBlock` is the clocking block that the clock comes from. A `vpiPropertySpec` has a clocking event only when it begins with one. An event `@(cb)` is the clocking block.
+
+**Operations.** A sequence and a property are operations with the `vpiOpType` of Annex M. `a ##1 b ##2 c` is the delay of `c` after the delay of `b` after `a`. The bounds of a delay or a repeat are operands after the others: the expression as written, one for a single number and two for a range; `$`, `*` and `+` give an unbounded constant for what has no end. `vpiOpStrong` is 1 for an operator or a sequence that is written as strong, and 0 for others, also where the statement makes a sequence strong or weak (16.12.2). An operation of sequences or properties has no `vpiDecompile`, and its operands have one when they are expressions.
+
+**Several clocks (37.56).** A sequence that has clocks of its own is a `vpiMulticlockSequenceExpr` with one `vpiClockedSeq` for each part that has one clock, so one with a single leading clock has one part. The `##0` or `##1` between two parts is what joins them and has no object. A clock inside a property makes a `vpiClockedProp`.
+
+**Match items and strength.** What an expression names is one object, wherever it is named. The items that a match executes and `vpiOpStrong` belong to one place, so the expression there is an object of its own that `vpi_compare_objects` finds equal to the named one.
+
+**Declarations.** A declaration describes itself with its formal arguments in place of what an instance gives: an operand that names one is the `vpiPropFormalDecl` or the `vpiSeqFormalDecl`. The direction of an argument is `vpiNoDirection` unless it is a local variable argument. Its `vpiExpr` is the default. `vpiVariables` gives the variables of the body.
+
+**Let (37.57).** The operand that uses a `let` is a `vpiLetExpr`. Its arguments are what the declaration's expression has in the places of the formal arguments, with defaults. When the expression does not name every formal argument there are no arguments. The value of a `vpiLetExpr` is that of its expression, so it needs part V8 when that is an operation.
+
+**Not provided yet.** The callbacks, the attempts and the control of assertions (clause 39) are the second half of part V6.
 
 ### Module paths, timing checks and their delays (P6 M7)
 

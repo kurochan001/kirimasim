@@ -244,7 +244,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **値の名前。** `vpi_get_str` は、`vpiType`、`vpiOpType`、`vpiConstType`、`vpiPrimType`、`vpiNetType`、`vpiAlwaysType`、`vpiCaseType`、`vpiJoinType`、`vpiDirection`、`vpiStrength0`、`vpiStrength1`、`vpiIndexedPartSelectType`、`vpiArrayType`、`vpiRandType`、`vpiFuncType` に定数の名前を返します。
 
-**まだ提供しないもの。** 演算、継続的代入、そのビットの値は、理由とともに失敗します（提案の V8）。クラスのオブジェクト（V7）とアサーションのオブジェクト（V6）も同じです。
+**まだ提供しないもの。** 演算、継続的代入、そのビットの値は、理由とともに失敗します（提案の V8）。クラスのオブジェクト（V7）も同じです。
 
 ### 接続
 
@@ -374,7 +374,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **パッケージとコンパイル単位（37.10）。** `std` を除くすべてのパッケージが、何を宣言していてもオブジェクトです。コンパイル単位のスコープは、その要素の `vpiInstance` で、`vpiUnit` が 1 のパッケージです。どの列挙にも現れず、その要素には `vpi_handle_by_name` に渡せる名前がありません。
 
-**まだないもの。** どこからも呼ばれないタスクと関数の static 変数には、オブジェクトがありません。kirimasim は、呼ばれるものだけを下ろすからです。`let`、シーケンス、プロパティの宣言の中身は V6 で扱います。
+**まだないもの。** どこからも呼ばれないタスクと関数の static 変数には、オブジェクトがありません。kirimasim は、呼ばれるものだけを下ろすからです。
 
 ### クラスと制約
 
@@ -407,6 +407,49 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 **割り当て。** クラスの外の変数の `vpiAllocScheme` は、automatic なら `vpiAutomaticScheme`、そうでなければ `vpiOtherScheme` です（37.3.7）。
 
 **まだないもの。** クラスのオブジェクト（`vpiClassObj`）とそのメンバーや値、クラス変数を通した `vpi_handle_by_name` は V7 で扱います。
+
+### アサーション
+
+*2026-12-24、推奨どおりの選択に対するメンテナーの常設の承認のもとで承認（[提案](../notes/vpi-object-model-proposal.ja.md)の V6 の、静的な前半）。「オブジェクトモデル」と「スコープ」に加わります。異なるときは、この節に従います。*
+
+| オブジェクト | 一つ | 複数 | 条項 |
+| --- | --- | --- | --- |
+| `vpiAssert`、`vpiAssume`、`vpiCover`、`vpiRestrict` | `vpiProperty`、`vpiPropertySpec`、`vpiPropertyInst`、`vpiClockingEvent`、`vpiClockingBlock`、`vpiStmt`、`vpiElseStmt` | | 37.50 |
+| `vpiExpectStmt` | `vpiPropertySpec`、`vpiStmt`、`vpiElseStmt` | | 37.73 |
+| `vpiPropertyDecl` | `vpiPropertySpec` | `vpiPropFormalDecl`、`vpiVariables` | 37.51 |
+| `vpiPropertyInst` | `vpiPropertyDecl`、`vpiDisableCondition` | `vpiArgument` | 37.51 |
+| `vpiPropertySpec` | `vpiClockingEvent`、`vpiDisableCondition`、`vpiPropertyExpr` | | 37.52 |
+| `vpiClockedProp` | `vpiClockingEvent`、`vpiPropertyExpr` | | 37.52 |
+| `vpiCaseProperty` | `vpiCondition` | `vpiCasePropertyItem` | 37.52 |
+| `vpiCasePropertyItem` | `vpiPropertyExpr` | `vpiExpr` | 37.52 |
+| `vpiSequenceDecl` | `vpiExpr` | `vpiSeqFormalDecl`、`vpiVariables` | 37.53 |
+| `vpiSequenceInst` | `vpiSequenceDecl` | `vpiArgument` | 37.54 |
+| `vpiPropFormalDecl`、`vpiSeqFormalDecl` | `vpiTypespec`、`vpiExpr` | | 37.51、37.53 |
+| シーケンスの中の式、`vpiSequenceInst`、仮引数 | | `vpiMatchItem` | 37.54 |
+| `vpiMulticlockSequenceExpr` | | `vpiClockedSeq` | 37.56 |
+| `vpiClockedSeq` | `vpiClockingEvent`、`vpiExpr` | | 37.56 |
+| `vpiLetDecl` | `vpiExpr` | `vpiSeqFormalDecl`、`vpiExpr` | 37.57 |
+| `vpiLetExpr` | `vpiLetDecl` | `vpiArgument` | 37.57 |
+
+**どのアサーションか（37.49、39.3.1）。** `vpi_iterate(vpiAssertion, NULL)` は、設計のすべてのアサーション文（並行と即時）と、それらや `expect` 文が使うプロパティとシーケンスのインスタンスを返します。宣言の中のインスタンスは返しません。それ自身のアサーションに属さないからです。モジュール、インターフェース、プログラム、その他のスコープからは、その中にあるものを返しますが、下のインスタンスの中のものは返しません。`vpiConcurrentAssertion` は、そのスコープ自身が持つ並行アサーションを返します。`expect` 文は文であって、アサーションではありません。ラベルはアサーションの名前で、`vpi_handle_by_name` で見つかります。スコープではありません。ラベルのないアサーションの名前は NULL です。チェッカーのアサーションはまだ返しません。
+
+**位置。** `vpiStartLine`、`vpiColumn`、`vpiEndLine`、`vpiEndColumn` は、アサーションやインスタンスが書かれた場所を、ラベルから最後の文字まで表します。
+
+**プロパティ。** `vpiProperty` は、アサーションが宣言済みのプロパティだけを持つとき `vpiPropertyInst`、それ以外は `vpiPropertySpec` です。`disable iff` は、それを持つオブジェクトに属します。spec か、宣言に `disable iff` があるインスタンスです。`default disable iff` は、モジュールなどのインスタンスの `vpiDefaultDisableIff` です。
+
+**クロック。** アサーションの `vpiClockingEvent` は、その先頭のクロックです。アサーションに書いたもの、使っている宣言に書いたもの、プロセスや既定の clocking から得たもののどれでもかまいません。後の二つ（プロセスと既定の clocking）では `vpiIsClockInferred` が 1 です。`vpiClockingBlock` は、クロックの元の clocking ブロックです。`vpiPropertySpec` は、クロックで始まるときだけ clocking event を持ちます。イベント `@(cb)` は、clocking ブロックそのものです。
+
+**演算。** シーケンスとプロパティは、Annex M の `vpiOpType` を持つ演算です。`a ##1 b ##2 c` は、`a` の後の `b` の遅延の、さらに後の `c` の遅延です。遅延と繰り返しの範囲は、ほかのオペランドの後に続くオペランドです。書いたとおりの式で、一つの数なら一つ、範囲なら二つです。`$`、`*`、`+` で終わりがないところは、上限のない定数になります。`vpiOpStrong` は、strong と書いた演算子やシーケンスで 1、それ以外で 0 です。文の種類によってシーケンスが strong や weak になるところ（16.12.2）でも 0 です。シーケンスやプロパティの演算に `vpiDecompile` はありません。オペランドが式なら、その式にはあります。
+
+**複数のクロック（37.56）。** 自分のクロックを持つシーケンスは `vpiMulticlockSequenceExpr` で、クロックが一つの部分ごとに `vpiClockedSeq` を持ちます。したがって、先頭のクロックが一つだけのものは、部分も一つです。二つの部分の間の `##0` や `##1` は両者をつなぐもので、オブジェクトはありません。プロパティの中のクロックは `vpiClockedProp` になります。
+
+**match item と strong。** 式が指す名前は、どこで使っても一つのオブジェクトです。一致したときに実行する項目と `vpiOpStrong` は一つの場所に属するので、そこの式は別のオブジェクトになります。`vpi_compare_objects` は、それを名前のオブジェクトと等しいとします。
+
+**宣言。** 宣言は、インスタンスが与えるものの代わりに仮引数を置いて、自分自身を表します。仮引数を指すオペランドは、`vpiPropFormalDecl` か `vpiSeqFormalDecl` です。引数の向きは、ローカル変数の引数でなければ `vpiNoDirection` です。`vpiExpr` は既定値です。`vpiVariables` は、本体の変数を返します。
+
+**let（37.57）。** `let` を使うオペランドは `vpiLetExpr` です。引数は、宣言の式の中で仮引数の場所にあるもので、既定値も含みます。式がすべての仮引数を使っていないときは、引数がありません。`vpiLetExpr` の値はその式の値なので、式が演算のときは V8 が必要です。
+
+**まだないもの。** アサーションのコールバック、試行、制御（39 章）は、V6 の後半です。
 
 ### モジュールパス、タイミングチェックとその遅延（P6 の M7）
 

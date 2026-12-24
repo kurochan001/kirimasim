@@ -306,6 +306,15 @@ struct Vpi::Impl {
     vpiHandle heldInterface(vpiHandle);
     vpiHandle modelClass(vpiHandle, const VpiModelObject&, PLI_INT32 relation);
     std::vector<vpiHandle> modelAll(PLI_INT32 type);
+    /// Whether a row is the object that it reads, at one place that names it,
+    /// and the handle of the object itself.
+    bool occurrence(std::uint32_t row) const;
+    vpiHandle modelWhole(vpiHandle handle);
+    /// The assertions of the design or of a scope (37.12, 37.49), or nothing
+    /// from another object.
+    std::optional<std::vector<vpiHandle>> modelAssertions(vpiHandle reference, bool concurrent);
+    std::vector<std::uint32_t> modelAssertionRows;
+    bool modelAssertionsKnown = false;
     /// A statement, whose name is its label if it has one.
     bool unlabelled(const Object&) const;
     std::deque<Routine> routines;

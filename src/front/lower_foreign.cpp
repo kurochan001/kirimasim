@@ -15,9 +15,18 @@
 #include "slang/ast/symbols/ParameterSymbols.h"
 #include "slang/ast/symbols/PortSymbols.h"
 #include "slang/ast/symbols/SubroutineSymbols.h"
+#include "slang/syntax/AllSyntax.h"
 #include <algorithm>
 namespace kirimasim::front {
 namespace {
+// slang makes a block for the label of an assertion.
+bool assertionLabel(const ast::Symbol& symbol) {
+    const auto* syntax =
+        symbol.kind == ast::SymbolKind::StatementBlock ? symbol.getSyntax() : nullptr;
+    return syntax != nullptr &&
+           (slang::syntax::ConcurrentAssertionStatementSyntax::isKind(syntax->kind) ||
+            slang::syntax::ImmediateAssertionStatementSyntax::isKind(syntax->kind));
+}
 struct DeclarationShape {
     std::int64_t left = 0, right = 0;
     bool scalar = false, integer = false;
@@ -350,7 +359,8 @@ void Lowerer::buildForeignReflection() {
         hidden[i] =
             (parent != sir::kNone && hidden[parent]) ||
             (found != scopes.end() && found->second->kind == ast::SymbolKind::CheckerInstance);
-        if (found == scopes.end() || hidden[i]) continue;
+        // The object model has the assertions, and their labels are no scopes.
+        if (found == scopes.end() || hidden[i] || assertionLabel(*found->second)) continue;
         const auto& symbol = *found->second;
         const auto& scope = design_.dumpScopes[i];
         sir::ForeignObject row;
@@ -364,7 +374,11 @@ void Lowerer::buildForeignReflection() {
                            ? unnamed->getExternalName()
                            : std::string(symbol.name);
         row.location = loc(symbol.location);
-        if (scope.parent != sir::kNone) row.scope = design_.dumpScopes[scope.parent].path;
+        auto around = scope.parent;
+        while (around != sir::kNone && scopes.contains(around) &&
+               assertionLabel(*scopes.at(around)))
+            around = design_.dumpScopes[around].parent;
+        if (around != sir::kNone) row.scope = design_.dumpScopes[around].path;
         if (symbol.kind == ast::SymbolKind::Instance) {
             const auto& instance = symbol.as<ast::InstanceSymbol>();
             row.scale = timeScaleOf(instance.body);
@@ -409,7 +423,6 @@ void Lowerer::buildForeignReflection() {
                 row.scopeKind = sir::ForeignScopeKind::Function;
                 break;
         }
-        if (labelSites_.contains(&symbol)) row.scopeKind = sir::ForeignScopeKind::Assertion;
         if (reflected(row.name) == nullptr) reflect(std::move(row));
         if (symbol.kind == ast::SymbolKind::Instance) {
             const auto& body = symbol.as<ast::InstanceSymbol>().body;
@@ -440,18 +453,6 @@ void Lowerer::buildForeignReflection() {
             udp.driver = drive->target;
             reflect(std::move(row));
         }
-    }
-    std::vector<bool> labelled(design_.assertionSites.size());
-    for (const auto& [label, id] : labelSites_)
-        labelled[id] = true;
-    for (std::size_t i = 0; i < design_.assertionSites.size(); ++i) {
-        const auto& site = design_.assertionSites[i];
-        if (labelled[i] || site.directive == 0 || site.scope == sir::kNone || hidden[site.scope])
-            continue;
-        sir::ForeignObject row;
-        row.scopeKind = sir::ForeignScopeKind::Assertion;
-        row.scope = design_.dumpScopes[site.scope].path;
-        reflect(std::move(row));
     }
     std::map<std::string, const ast::Symbol*> symbols;
     for (const auto& [symbol, slot] : slots_) {
@@ -612,7 +613,7 @@ std::uint32_t Lowerer::reflectStructure(const sir::ForeignObject& place, const a
 void Lowerer::reflectBlocks(const ast::Scope& scope, const std::string& parent,
                             sir::TimeScale scale) {
     for (const auto& block : scope.membersOfType<ast::StatementBlockSymbol>()) {
-        if (block.name.empty()) {
+        if (block.name.empty() || assertionLabel(block)) {
             reflectBlocks(block, parent, scale);
             continue;
         }

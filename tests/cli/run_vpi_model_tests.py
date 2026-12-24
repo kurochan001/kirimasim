@@ -5,8 +5,9 @@
 from a saved design: that of tools/gen_vpi_model_matrix.py, the connections of
 tools/gen_vpi_connection_matrix.py, the types of tools/gen_vpi_type_matrix.py,
 the structures and packed arrays of tools/gen_vpi_aggregate_matrix.py, the
-scopes of tools/gen_vpi_scope_matrix.py or the classes of
-tools/gen_vpi_class_matrix.py."""
+scopes of tools/gen_vpi_scope_matrix.py, the classes of
+tools/gen_vpi_class_matrix.py or the assertions of
+tools/gen_vpi_assertion_matrix.py."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import difflib
@@ -25,7 +26,8 @@ MATRICES = {'model': ('gen_vpi_model_matrix.py', 'object_model.c'),
             'type': ('gen_vpi_type_matrix.py', 'types.c'),
             'aggregate': ('gen_vpi_aggregate_matrix.py', 'aggregates.c'),
             'scope': ('gen_vpi_scope_matrix.py', 'scopes.c'),
-            'class': ('gen_vpi_class_matrix.py', 'classes.c')}
+            'class': ('gen_vpi_class_matrix.py', 'classes.c'),
+            'assertion': ('gen_vpi_assertion_matrix.py', 'assertions.c')}
 
 
 def load(generator):

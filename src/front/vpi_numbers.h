@@ -38,6 +38,10 @@ inline constexpr N Port = 44, PortBit = 45, IODecl = 28, Modport = 606, RefObj =
 inline constexpr N ClassDefn = 652, Constraint = 653, ConstraintOrdering = 654, DistItem = 645,
                    Extends = 677, Distribution = 678, Implication = 749, ConstrIf = 738,
                    ConstrIfElse = 739, ConstrForEach = 736, SoftDisable = 733;
+inline constexpr N Assert = 686, Assume = 687, Cover = 688, Restrict = 901, ExpectStmt = 674,
+                   PropertySpec = 656, MulticlockSequenceExpr = 658, ClockedSeq = 659,
+                   PropertyInst = 660, CaseProperty = 662, SequenceInst = 664, SeqFormalDecl = 679,
+                   PropFormalDecl = 699, ClockedProp = 902, LetExpr = 904, CasePropertyItem = 905;
 inline constexpr N LongIntTypespec = 625, ShortRealTypespec = 626, ByteTypespec = 627,
                    ShortIntTypespec = 628, IntTypespec = 629, ClassTypespec = 630,
                    StringTypespec = 631, ChandleTypespec = 632, EnumTypespec = 633,
@@ -57,7 +61,8 @@ inline constexpr N ConditionR = 71, DelayR = 72, ElseStmt = 73, ForIncStmt = 74,
                    DefaultDisableIff = 710, ClockingEvent = 690, Methods = 730, InternalScope = 92,
                    DerivedClasses = 727, ConstraintItem = 746, ConstraintExpr = 747,
                    ElseConst = 748, ValueRange = 720, Weight = 722, SolveBefore = 731,
-                   SolveAfter = 732;
+                   SolveAfter = 732, PropertyR = 718, PropertyExpr = 657, DisableCondition = 689,
+                   MatchItem = 741;
 // Properties.
 inline constexpr N Size = 4, DefName = 9, Direction = 20, TermIndex = 30, Strength0 = 31,
                    Strength1 = 32, PrimType = 33, OpType = 39, ConstType = 40, Blocking = 41,
@@ -72,7 +77,9 @@ inline constexpr N Size = 4, DefName = 9, Direction = 20, TermIndex = 30, Streng
                    ArrayType = 606, RandType = 610, IsModPort = 669, LocalParam = 70, FuncType = 44,
                    InputEdge = 651, OutputEdge = 652, UserDefn = 45, Import = 726, Virtual = 635,
                    Automatic = 50, Visibility = 620, AccessType = 604, AllocScheme = 658,
-                   ConstantVariable = 612, Method = 645, ClassKind = 640, DistType = 625;
+                   ConstantVariable = 612, Method = 645, ClassKind = 640, DistType = 625,
+                   IsClockInferred = 649, IsCoverSequence = 659, OpStrong = 656, StartLine = 661,
+                   Column = 662, EndLine = 663, EndColumn = 664;
 // Values of properties.
 inline constexpr N Input = 1, Output = 2, Inout = 3, PosIndexed = 1, NegIndexed = 2, CaseExact = 1,
                    CaseX = 2, CaseZ = 3, AlwaysComb = 2, AlwaysFF = 3, AlwaysLatch = 4,
@@ -90,7 +97,7 @@ inline constexpr N Undefined = -1, Ref = 6, InterfacePort = 1, ModportPort = 2, 
                    NoEdge = 0, Posedge = 13, Negedge = 50, AnyEdge = 63, PublicVis = 1,
                    ProtectedVis = 2, LocalVis = 3, ExternAcc = 2, OtherScheme = 3, MailboxClass = 1,
                    SemaphoreClass = 2, UserDefinedClass = 3, ProcessClass = 4, EqualDist = 1,
-                   DivDist = 2;
+                   DivDist = 2, NoDirection = 5;
 // Kinds of nets.
 inline constexpr N Wire = 1, Wand = 2, Wor = 3, Tri = 4, Tri0 = 5, Tri1 = 6, TriReg = 7, TriAnd = 8,
                    TriOr = 9, Supply1 = 10, Supply0 = 11, Uwire = 13, NettypeNet = 14,
@@ -115,4 +122,12 @@ inline constexpr N MinusOp = 1, PlusOp = 2, NotOp = 3, BitNegOp = 4, UnaryAndOp 
                    PreDecOp = 65, CastOp = 67, IffOp = 68, WildEqOp = 69, WildNeqOp = 70,
                    StreamLROp = 71, StreamRLOp = 72, AssignmentPatternOp = 75,
                    MultiAssignmentPatternOp = 76, AssignmentOp = 82, ImplyOp = 50, InsideOp = 95;
+// Operators of properties and sequences.
+inline constexpr N NonOverlapImplyOp = 51, OverlapImplyOp = 52, UnaryCycleDelayOp = 53,
+                   CycleDelayOp = 54, IntersectOp = 55, FirstMatchOp = 56, ThroughoutOp = 57,
+                   WithinOp = 58, RepeatOp = 59, ConsecutiveRepeatOp = 60, GotoRepeatOp = 61,
+                   IfOp = 77, IfElseOp = 78, CompAndOp = 79, CompOrOp = 80, AcceptOnOp = 83,
+                   RejectOnOp = 84, SyncAcceptOnOp = 85, SyncRejectOnOp = 86,
+                   OverlapFollowedByOp = 87, NonOverlapFollowedByOp = 88, NexttimeOp = 89,
+                   AlwaysOp = 90, EventuallyOp = 91, UntilOp = 92, UntilWithOp = 93, ImpliesOp = 94;
 }  // namespace kirimasim::front::vpi

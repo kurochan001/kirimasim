@@ -642,6 +642,8 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
         };
         auto modelled = source ? h.modelItems(parent, kind) : std::nullopt;
         if (source && !modelled) modelled = h.connections(parent, kind);
+        if (!modelled && (kind == vpiAssertion || kind == vpiConcurrentAssertion))
+            modelled = h.modelAssertions(parent, kind == vpiConcurrentAssertion);
         if (h.errorPending) return vpiHandle{};
         source = parent ? h.get(parent) : nullptr;
         if (source && source->kind == Kind::Model && !modelled) return unsupported();
@@ -1143,6 +1145,22 @@ constexpr ConstantName constantNames[] = {
     KIRIMASIM_VPI_NAME(vpiType, vpiSoftDisable),
     KIRIMASIM_VPI_NAME(vpiType, vpiPropertyDecl),
     KIRIMASIM_VPI_NAME(vpiType, vpiAssertion),
+    KIRIMASIM_VPI_NAME(vpiType, vpiAssert),
+    KIRIMASIM_VPI_NAME(vpiType, vpiAssume),
+    KIRIMASIM_VPI_NAME(vpiType, vpiCover),
+    KIRIMASIM_VPI_NAME(vpiType, vpiRestrict),
+    KIRIMASIM_VPI_NAME(vpiType, vpiExpectStmt),
+    KIRIMASIM_VPI_NAME(vpiType, vpiPropertySpec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiPropertyInst),
+    KIRIMASIM_VPI_NAME(vpiType, vpiPropFormalDecl),
+    KIRIMASIM_VPI_NAME(vpiType, vpiClockedProp),
+    KIRIMASIM_VPI_NAME(vpiType, vpiCaseProperty),
+    KIRIMASIM_VPI_NAME(vpiType, vpiCasePropertyItem),
+    KIRIMASIM_VPI_NAME(vpiType, vpiSequenceInst),
+    KIRIMASIM_VPI_NAME(vpiType, vpiSeqFormalDecl),
+    KIRIMASIM_VPI_NAME(vpiType, vpiMulticlockSequenceExpr),
+    KIRIMASIM_VPI_NAME(vpiType, vpiClockedSeq),
+    KIRIMASIM_VPI_NAME(vpiType, vpiLetExpr),
     KIRIMASIM_VPI_NAME(vpiType, vpiPartSelect),
     KIRIMASIM_VPI_NAME(vpiType, vpiAttribute),
     KIRIMASIM_VPI_NAME(vpiType, vpiClockingBlock),
@@ -1753,6 +1771,8 @@ View currentView(Host& host, Host::Object& object) {
 }
 
 bool sameReference(Host& host, vpiHandle left, vpiHandle right) {
+    left = host.modelWhole(left);
+    right = host.modelWhole(right);
     for (;;) {
         auto* a = host.get(left);
         auto* b = host.get(right);
