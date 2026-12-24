@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A constant function can match a packed tagged union against patterns, which stopped with an internal error (12.6, #353).
 - `inout` ports made of several signals join the right bits when the connection is narrower than the port or the instance is one of an array (23.3.3, 23.3.3.5, #352).
 - Run-time messages, coverage files and VPI name the file that a `` `line `` directive gives, along with its line numbers (22.12, #358).
+- A static initializer can give a virtual interface an instance that the design declares later, which was reported as unsupported (25.9, 23.6, #359).
 
 ## [0.7.3] - 2026-12-24
 

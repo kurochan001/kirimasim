@@ -1312,6 +1312,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     for (const ast::InstanceSymbol* top : root.topInstances)
         declareInstance(*top, sir::kNone);
     instancesDeclared_ = true;
+    numberLaterInterfaces();
     if (!codeKinds_.empty() && !numErrors_) prepareCodeCoverage();
     bindInterfaceInstances();
     // Preserve the existing diagnostic walk when declarations already

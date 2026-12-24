@@ -597,6 +597,7 @@ public:
     Val integralKey(const ast::Expression& key, sir::Type part, slang::SourceLocation sl);
     sir::Type interfaceType(const ast::Type& type, slang::SourceLocation sl);
     void bindInterfaceInstances();
+    void numberLaterInterfaces();
     sir::Type containerType(const ast::Type& t, slang::SourceLocation sl);
     Val copyValue(const Val& value, sir::Type destination, slang::SourceLocation sl);
     Val copyContainer(const Val& value, sir::Type want, slang::SourceLocation sl);
@@ -2407,6 +2408,14 @@ private:
     std::vector<const ast::Symbol*> instanceSyms_;
     std::vector<const ast::InstanceBodySymbol*> interfaceBodies_;
     bool instancesDeclared_ = false;
+    /// An instance that a static initializer names before its own declaration,
+    /// and the constant that is to hold its number.
+    struct LaterInterface {
+        sir::ConstId value;
+        const ast::InstanceSymbolBase* instance;
+        slang::SourceLocation at;
+    };
+    std::vector<LaterInterface> laterInterfaces_;
     /// Packages and compilation units -> their rows (SIR_SPEC.md 2).
     std::map<const ast::Symbol*, sir::InstanceId> scopeRows_;
     std::uint32_t units_ = 0;  ///< Compilation units with rows so far.

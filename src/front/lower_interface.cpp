@@ -34,6 +34,18 @@ sir::Type Lowerer::interfaceType(const ast::Type& type, slang::SourceLocation sl
     return {sir::TypeKind::VirtualInterface, 0, id};
 }
 
+void Lowerer::numberLaterInterfaces() {
+    // 23.6: a hierarchical name does not depend on the order of the instances.
+    for (const auto& [value, instance, at] : laterInterfaces_) {
+        const auto found = instanceIds_.find(instance);
+        if (found != instanceIds_.end())
+            design_.constant(value).aWords[0] = std::uint64_t{found->second.index()} + 1;
+        else
+            report(at, "symbol used as a value");
+    }
+    laterInterfaces_.clear();
+}
+
 void Lowerer::bindInterfaceInstances() {
     for (std::size_t i = 0; i < interfaceBodies_.size(); ++i) {
         auto& ids = design_.interfaces[i].instances;

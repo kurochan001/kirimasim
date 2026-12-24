@@ -6598,6 +6598,14 @@ MUTANTS = [
     ("source positions: `line changes the line only", "src/front/lower.cpp",
      "file{sl.buffer().getId(), sm_.getFileName(sl)}",
      "file{sl.buffer().getId(), sm_.getRawFileName(sl.buffer())}"),
+    # Instances declared later (tools/gen_virtual_interface_order_matrix.py, #359).
+    ("VIF order: an instance declared later leaves the handle null",
+     "src/front/lower_interface.cpp",
+     "design_.constant(value).aWords[0] = std::uint64_t{found->second.index()} + 1;",
+     "static_cast<void>(value);"),
+    ("VIF order: an instance declared later gives its index", "src/front/lower_interface.cpp",
+     "design_.constant(value).aWords[0] = std::uint64_t{found->second.index()} + 1;",
+     "design_.constant(value).aWords[0] = found->second.index();"),
     # Writes through virtual interfaces (tools/gen_vif_writer_matrix.py, #326).
     ("VIF writes: a member written through a handle is written for certain",
      "src/front/lower_interface.cpp",

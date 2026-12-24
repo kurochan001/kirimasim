@@ -1042,6 +1042,11 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
                 if (found != instanceIds_.end())
                     return constant(interfaceType(*vi, sl),
                                     std::uint64_t{found->second.index()} + 1);
+                if (!instancesDeclared_) {
+                    auto value = constant(interfaceType(*vi, sl), 0);
+                    laterInterfaces_.push_back({value.op.asConst(), &vi->iface, sl});
+                    return value;
+                }
             }
             unsupported(sl, "symbol used as a value");
         }
