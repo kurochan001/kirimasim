@@ -573,7 +573,7 @@ public:
     /// events that are no longer live before it chooses the next time.
     void vpiCanceled() noexcept { vpiStale_ = true; }
     void observeVpiContainers();
-    void vpiForce(SlotBits, const std::uint64_t* value, bool release);
+    void forceFromVpi(SlotBits, const std::uint64_t* value, bool release);
     bool vpiCallbackPoint(Region, bool cleanup = false);
     [[nodiscard]] Region executingRegion() const noexcept { return executingRegion_; }
     struct IslandStateCounts {

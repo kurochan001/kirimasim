@@ -1629,7 +1629,7 @@ bool Scheduler::vpiCallbackPoint(Region region, bool cleanup) {
     counters_.increment(cEvents_[static_cast<int>(region)]);
     return true;
 }
-void Scheduler::vpiForce(SlotBits target, const std::uint64_t* value, bool releasing) {
+void Scheduler::forceFromVpi(SlotBits target, const std::uint64_t* value, bool releasing) {
     constexpr ProcessId owner{UINT32_MAX - 1};
     markHeld(target.slot, false, false);
     SlotPart part{target.slot, target.elem, 1, target.lsb, target.width};

@@ -369,7 +369,7 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
                 fail("partial variable VPI force is unsupported");
                 return false;
             }
-            scheduler.vpiForce(at, words.data(), flag == vpiReleaseFlag);
+            scheduler.forceFromVpi(at, words.data(), flag == vpiReleaseFlag);
         } else {
             fail("unsupported VPI write flag");
             return false;

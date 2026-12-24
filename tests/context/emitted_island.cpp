@@ -109,9 +109,9 @@ bool exerciseVariableSites(const kirimasim::sir::VerifiedDesign& design,
     if (grow)
         live.store().add(k::Domain::Two, 64, 1024, k::Init::Zero);
     else
-        live.scheduler().vpiForce({slot}, &forced, false);
+        live.scheduler().forceFromVpi({slot}, &forced, false);
     if (!step(*left, 2, grow ? 0 : 7) || !step(*right, 2, 0)) return false;
-    if (!grow) live.scheduler().vpiForce({slot}, &forced, true);
+    if (!grow) live.scheduler().forceFromVpi({slot}, &forced, true);
     if (!step(*left, 3, 1) || !step(*right, 3, 1)) return false;
     return left->finish().reason == k::EndReason::Quiescent &&
            right->finish().reason == k::EndReason::Quiescent;
@@ -169,7 +169,7 @@ bool exerciseFusionHost(const kirimasim::sir::VerifiedDesign& design,
     };
     const Word forced{0b0101, 0};
     const auto force = [&](Run& run, bool release) {
-        run.live->scheduler().vpiForce({k::SlotId{mid->index()}}, forced.data(), release);
+        run.live->scheduler().forceFromVpi({k::SlotId{mid->index()}}, forced.data(), release);
     };
     const auto counts = [](const Run& run) { return run.live->scheduler().fusionCounts(); };
     const Word zero{0, 0}, one{1, 0}, unknown{0b1011, 0b1010};
