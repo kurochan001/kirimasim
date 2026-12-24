@@ -432,6 +432,7 @@
                                ? d_.sources[in.loc.file].c_str() : nullptr;
         DpiActivation activation{*this, frame, p, in, steps, info.dpiScope != nullptr, task, false, returnedStrings};
         DpiValue result;
+        const At at(*this, here(frame, in));
         if (task && info.dpiScope && hasDpiTaskExport_ && kernel::DpiTask::supported()) {
             if (!callForeignTask(activation, info, file, storage.values, result)) return Exit::Error;
         } else {

@@ -722,6 +722,10 @@ add_test(NAME cli/vpi_statement_callbacks
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_model_tests.py
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER} --matrix statement)
 set_tests_properties(cli/vpi_statement_callbacks PROPERTIES LABELS Cli TIMEOUT 900)
+add_test(NAME cli/vpi_threads
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_model_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER} --matrix thread)
+set_tests_properties(cli/vpi_threads PROPERTIES LABELS Cli TIMEOUT 900)
 
 add_test(NAME cli/vpi_timing
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_timing_tests.py

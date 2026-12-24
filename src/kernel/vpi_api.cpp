@@ -232,10 +232,6 @@ PLI_INT32 timingProperty(Host& h, PLI_INT32 property, const Host::Object& object
     h.fail("unsupported VPI property");
     return 0;
 }
-void releaseIterator(Host::Object& object) {
-    object.live = false;
-    std::vector<vpiHandle>{}.swap(object.items);
-}
 Host* host() noexcept {
     auto* c = kirimasim::kernel::vpiContext();
     if (!c) return nullptr;
@@ -478,9 +474,14 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
             }
             return h.sites[h.stack.back()->site].handle;
         }
+        if (const auto target = h.runningRelation(reference, relation)) return *target;
         if (reference) {
             const auto* object = h.get(reference);
             if (!object) return vpiHandle{};
+            if (object->kind == Kind::Running) {
+                h.fail("unsupported VPI handle relation");
+                return vpiHandle{};
+            }
             if (relation == vpiUserSystf && object->kind == Kind::Call)
                 return h.routines[h.sites[object->site].routine].handle;
             if (relation == vpiUse && object->kind == Kind::Iterator) return object->parent;
@@ -639,7 +640,9 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
             h.fail("unsupported VPI iteration for this parent");
             return vpiHandle{};
         };
-        auto modelled = source ? h.modelItems(parent, kind) : std::nullopt;
+        auto modelled = h.runningItems(parent, kind);
+        if (source && source->kind == Kind::Running && !modelled) return unsupported();
+        if (source && !modelled) modelled = h.modelItems(parent, kind);
         if (source && !modelled) modelled = h.connections(parent, kind);
         if (!modelled && (kind == vpiAssertion || kind == vpiConcurrentAssertion))
             modelled = h.modelAssertions(parent, kind == vpiConcurrentAssertion);
@@ -798,6 +801,13 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                 (kind == vpiVirtualInterfaceVar && info.kind == vpiClassDefn) ||
                 ((kind == vpiModPath || kind == vpiTchk) && !instanceType(info.kind)))
                 return unsupported();
+            const auto asked = [&](const VpiObjectInfo& member) {
+                if (edition == Edition::SV || (kind != vpiVariables && kind != vpiRegArray &&
+                                               kind != vpiIntNet && !legacyVariable(kind)))
+                    return row->gives(kind, member);
+                const auto type = editionType(edition, member);
+                return kind == vpiVariables ? legacyVariable(type) : kind == type;
+            };
             for (const auto i : h.designObjects) {
                 const auto& o = *h.objects[i];
                 if (!o.live ||
@@ -816,14 +826,14 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                     }
                     continue;
                 }
-                if (edition != Edition::SV && (kind == vpiVariables || kind == vpiRegArray ||
-                                               kind == vpiIntNet || legacyVariable(kind))) {
-                    const auto type = editionType(edition, o.info);
-                    if (kind == vpiVariables ? !legacyVariable(type) : kind != type) continue;
-                } else if (!row->gives(kind, o.info))
-                    continue;
-                iterator.items.push_back(reinterpret_cast<vpiHandle>(h.objects[i].get()));
+                if (asked(o.info))
+                    iterator.items.push_back(reinterpret_cast<vpiHandle>(h.objects[i].get()));
             }
+            if (const auto held = h.modelAutomatics.find(source ? h.get(parent)->row : UINT32_MAX);
+                held != h.modelAutomatics.end())
+                for (const auto variable : held->second)
+                    if (const auto item = h.modelHandle(variable); asked(h.get(item)->info))
+                        iterator.items.push_back(item);
             // The tops of the hierarchy come before the packages.
             if (!source && kind == vpiInstance)
                 std::ranges::stable_partition(iterator.items, [&](vpiHandle item) {
@@ -845,7 +855,7 @@ extern "C" vpiHandle vpi_scan(vpiHandle iterator) {
             return vpiHandle{};
         }
         if (object->cursor == object->items.size()) {
-            releaseIterator(*object);
+            h.release(iterator);
             return vpiHandle{};
         }
         return object->items[object->cursor++];
@@ -855,9 +865,9 @@ extern "C" PLI_INT32 vpi_release_handle(vpiHandle handle) {
     return checked<PLI_INT32>(0, [&](Host& h) {
         auto* object = h.get(handle);
         if (!object) return 0;
-        if (object->kind == Kind::Iterator) releaseIterator(*object);
         // The handle goes; the write it names stays scheduled (38.34).
         if (object->kind == Kind::Event) object->live = false;
+        if (object->kind == Kind::Iterator) h.release(handle);
         return 1;
     });
 }
@@ -965,7 +975,8 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
         info.index = index;
         info.indexed = true;
         info.leafName += "[" + std::to_string(index) + "]";
-        if (const auto found = h.firstOfName.find(info.name); found != h.firstOfName.end())
+        if (const auto found = h.firstOfName.find(info.name);
+            found != h.firstOfName.end() && source->frame == 0)
             return reinterpret_cast<vpiHandle>(h.objects[found->second].get());
         Host::Object object;
         object.kind = Kind::Bound;
@@ -1032,6 +1043,11 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
             return 0;
         }
         if (object->timing) return timingProperty(h, property, *object);
+        if (object->kind == Kind::Running) {
+            const auto number = h.runningNumber(*object, property);
+            if (!number) h.fail("unsupported VPI property");
+            return number.value_or(0);
+        }
         // The number of inputs of a primitive is not the width of its output, and
         // the size of a function is that of its result.
         if (object->kind == Kind::Model || property != vpiSize || object->info.kind == vpiUdp ||
@@ -1570,12 +1586,14 @@ PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, Edition edition)
             return h.scratch.data();
         }
         if (object->kind == Kind::Routine || object->kind == Kind::Callback ||
-            object->kind == Kind::Event) {
+            object->kind == Kind::Event || object->kind == Kind::Running) {
             if (property == vpiType) {
                 h.scratch = constantName(vpiType, propertyOf(vpiType, handle, edition));
                 return h.scratch.data();
             }
-            h.fail("properties of VPI registration handles are unsupported");
+            h.fail(object->kind == Kind::Running
+                       ? "unsupported VPI string property"
+                       : "properties of VPI registration handles are unsupported");
             return static_cast<char*>(nullptr);
         }
         if (object->timing && property != vpiType) {
@@ -1724,9 +1742,10 @@ extern "C" void vpi_get_value(vpiHandle handle, p_vpi_value value) {
                     return 0;
                 }
                 const auto at = source->info.binding.slot;
+                const bool automatic = source->info.binding.read != nullptr;
                 h.values.text = h.context.strings().get(*bits);
                 for (auto it = h.changingStrings.rbegin(); it != h.changingStrings.rend(); ++it)
-                    if (it->slot.slot == at.slot && it->slot.elem == at.elem) {
+                    if (!automatic && it->slot.slot == at.slot && it->slot.elem == at.elem) {
                         h.values.text = it->oldValue;
                         break;
                     }
@@ -1842,7 +1861,8 @@ bool sameReference(Host& host, vpiHandle left, vpiHandle right) {
                    x.binding->slot.elem == y.binding->slot.elem;
         const auto& storage = *x.binding;
         // A handle in a slot, such as a string, is never read as bits.
-        if (a->info.managed && b->info.managed && declared(*a) && declared(*b))
+        if (a->info.managed && b->info.managed && declared(*a) && declared(*b) && !storage.read &&
+            !y.binding->read)
             return storage.slot.slot == y.binding->slot.slot &&
                    storage.slot.elem == y.binding->slot.elem;
         if (storage.isSlot || storage.read || storage.rootWidth != 0) {
@@ -1958,7 +1978,7 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
             const auto& b = target.binding;
             const bool net = b.net && b.netWritable && b.isSlot &&
                              (netType(target.kind) || target.kind == vpiNetBit);
-            if (!b.isSlot && b.write) {
+            if ((!b.isSlot && b.write) || object->frame != 0) {
                 h.fail("vpi_put_value cannot delay a write to an automatic variable");
                 return vpiHandle{};
             }
@@ -2353,6 +2373,7 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                             Host::assertionSystemReason(data->reason);
         const bool timed = data->reason == cbNextSimTime || Host::callbackRegion(data->reason);
         const bool statement = h.aboutStatement(*data);
+        if (h.aboutRunning(*data)) return h.registerRunning(*data);
         if (!timed && !action && data->reason != cbStmt && data->value) {
             switch (data->value->format) {
                 case vpiBinStrVal:
@@ -2458,7 +2479,8 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                     return vpiHandle{};
                 }
                 cb->target = h.info(data->obj);
-                if (cb->target.binding.read && !cb->target.binding.isSlot) {
+                if ((cb->target.binding.read && !cb->target.binding.isSlot) ||
+                    h.get(data->obj)->frame != 0) {
                     h.fail("vpi_register_cb cannot monitor an automatic variable");
                     return vpiHandle{};
                 }
@@ -2563,6 +2585,10 @@ extern "C" PLI_INT32 vpi_remove_cb(vpiHandle handle) {
         }
         if (cb.onStatements) {
             h.removeStatement(object->site);
+            return 1;
+        }
+        if (cb.onRunning) {
+            std::erase(h.runningCallbacks[cb.data.reason], object->site);
             return 1;
         }
         if (cb.data.reason == cbSignal) h.releaseSignal(cb.data.index);

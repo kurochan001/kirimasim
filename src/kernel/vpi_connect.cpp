@@ -363,7 +363,7 @@ std::vector<vpiHandle> Vpi::Impl::timingTerms(vpiHandle reference, const VpiObje
     const auto net = subject.indexed ? vpi_handle(vpiParent, reference) : reference;
     std::vector<vpiHandle> terms;
     for (const auto& object : objects) {
-        if (object->info.kind != relation || !object->timing) continue;
+        if (!object || object->info.kind != relation || !object->timing) continue;
         const auto& term = object->timing->term;
         const auto named = firstNamed.find(term.object);
         if (named == firstNamed.end() ||
@@ -508,10 +508,17 @@ std::optional<PLI_INT32> Vpi::Impl::modelUsual(vpiHandle handle, PLI_INT32 prope
         if (property == vpiVisibility) return vpiPublicVis;
         if (property == vpiMethod && routine) return 0;
         if (property == vpiConstantVariable && !routine) return 0;
-        // 37.3.7; no object holds what a definition only describes.
-        if (property == vpiAllocScheme && !routine && !object->info.name.empty())
-            return object->info.automatic ? vpiAutomaticScheme : vpiOtherScheme;
     }
+    // 37.3.7; no object holds what a definition only describes.
+    if (property == vpiAllocScheme && !object->info.name.empty() &&
+        (variableType(kind) || kind == vpiArrayVar || kind == vpiNamedEvent ||
+         kind == vpiNamedEventArray))
+        return object->info.automatic ? vpiAutomaticScheme : vpiOtherScheme;
+    // 37.3.8: what a routine declares has a value only in a frame of it.
+    if (property == vpiHasActual && object->kind != Kind::Argument && !object->info.name.empty() &&
+        (variableType(kind) || kind == vpiArrayVar || kind == vpiNamedEvent ||
+         kind == vpiNamedEventArray))
+        return int(object->frame != 0 || !object->info.automatic);
     if (property == vpiSoft && object->kind == Kind::Model &&
         (kind == vpiOperation || kind == vpiDistribution))
         return 0;

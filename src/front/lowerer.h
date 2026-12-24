@@ -710,6 +710,7 @@ public:
 
     // Statements (lower_stmt.cpp).
     void lowerStatement(const ast::Statement& s);
+    void lowerExecuted(const ast::Statement& s);
     void lowerIf(const ast::ConditionalStatement& s);
     void lowerImmediateAssertion(const ast::ImmediateAssertionStatement& s);
     /// A new site of the assertion control tasks, as a u2(32) constant.
@@ -1494,6 +1495,7 @@ public:
     void setBlock(sir::BlockId b) {
         b_.block = b;
         b_.dead = false;
+        if (!b_.statements.empty()) placeStatement(b_.statements.back(), Mark::Resume);
     }
     Val emit(sir::Op op, sir::Type t, std::vector<sir::Operand> ops, slang::SourceLocation sl);
     void emitVoid(sir::Op op, std::vector<sir::Operand> ops, slang::SourceLocation sl,
@@ -2161,6 +2163,10 @@ public:
 
     static std::vector<sir::SlotRange> readsOf(const std::vector<NotedRead>& reads,
                                                bool throughHandle);
+    /// What happens to a statement, block or routine at an instruction
+    /// (SIR_SPEC.md, "Object model rows"): it executes, has executed, goes on,
+    /// has initialized its declarations, or is called.
+    enum class Mark : std::uint8_t { Start, End, Resume, Begin, Call };
     struct Body {
         // A previous choice matched. The remaining comparisons only check uniqueness.
         std::optional<Val> checkOnly;
@@ -2187,6 +2193,7 @@ public:
             sir::ActivationScopeId scope = sir::kNone;
             std::optional<std::uint32_t> control;
             std::vector<sir::FrameVarId> fields;
+            const void* statement = nullptr;  ///< The block that this scope is.
         };
         struct LexicalEdit {
             sir::BlockId block;
@@ -2201,11 +2208,15 @@ public:
         /// after as many of them.
         struct Place {
             const void* statement;
-            bool end;
+            Mark mark;
             sir::BlockId block;
             std::size_t position, edits;
         };
         std::vector<Place> places;
+        /// The statements around the current point, innermost last, and the
+        /// block or routine whose declarations come next.
+        std::vector<const void*> statements;
+        const void* beginning = nullptr;
         std::vector<Loop> loops;
         /// The named blocks around the current point, innermost last, for
         /// disable (9.6.2): the block, its end once a disable jumps there,
@@ -2282,8 +2293,8 @@ public:
     // real fork extends an automatic scope; unchanged bodies keep their text.
     void ensureLexical();
     void initLexical(bool automatic);
-    void pushLexical(bool automatic, std::optional<std::uint32_t> control,
-                     slang::SourceLocation sl);
+    void pushLexical(bool automatic, std::optional<std::uint32_t> control, slang::SourceLocation sl,
+                     const void* block = nullptr);
     void popLexical(slang::SourceLocation sl);
     void ownFrame(const ast::VariableSymbol& symbol, sir::FrameVarId first,
                   std::uint32_t count = 1);
@@ -2291,7 +2302,18 @@ public:
     void qualifyReferenceBindings();
     void unwindLexical(std::size_t depth, slang::SourceLocation sl);
     void finishLexical();
-    void placeStatement(const void* statement, bool end = false);
+    void placeStatement(const void* statement, Mark mark = Mark::Start);
+    /// The declarations of the block or routine that waits for it are done.
+    void beginDeclared();
+    /// Makes the instructions of a statement. The one around it goes on after
+    /// them.
+    template <typename Make> void executing(const void* statement, const Make& make) {
+        const auto around = b_.statements.size();
+        b_.statements.push_back(statement);
+        make();
+        b_.statements.resize(around);
+        if (around != 0) placeStatement(b_.statements.back(), Mark::Resume);
+    }
     void endFixedControl(const ast::Statement& control, slang::SourceLocation at);
     /// `waits`: the parent waits for the child, so that it can use variables
     /// that the parent has only by reference.
@@ -3064,9 +3086,15 @@ private:
     /// expression or variable. And where those that VPI is told of afterwards
     /// have executed (38.36.1).
     struct Executions {
-        std::vector<sir::ModelPlace> starts, ends;
+        std::array<std::vector<sir::ModelPlace>, 5> marks;
+        std::vector<sir::ModelPlace>& operator[](Mark mark) { return marks[std::size_t(mark)]; }
+        const std::vector<sir::ModelPlace>& operator[](Mark mark) const {
+            return marks[std::size_t(mark)];
+        }
     };
     std::map<const void*, Executions> statementPlaces_;
+    /// The frame variables that a source variable is, in every body that has it.
+    std::map<const ast::Symbol*, std::vector<sir::ModelHome>> homes_;
     /// The scope name of each assertion site, the site of each assertion
     /// label, and the operands of $assertcontrol that name a label.
     std::vector<std::string> siteScopes_;

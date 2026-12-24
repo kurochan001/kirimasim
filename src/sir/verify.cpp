@@ -5607,25 +5607,47 @@ void verifyObjectModel(const Design& design, std::vector<VerifyError>& errors) {
             if (!std::ranges::all_of(assertion.predicates, known))
                 fail(i, "the row of a predicate out of range");
         }
-        const auto exists = [&](const ModelPlace& place) {
-            const auto* blocks =
-                place.body.kind == Owner::Kind::Process && place.body.id < design.processes.size()
-                    ? &design.process(place.body.asProcess()).blocks
-                : place.body.kind == Owner::Kind::Subroutine &&
-                        place.body.id < design.subroutines.size()
-                    ? &design.subroutine(place.body.asSubroutine()).blocks
-                    : nullptr;
-            return blocks != nullptr && place.block.index() < blocks->size() &&
-                   place.instr < (*blocks)[place.block.index()].instrs.size();
-        };
-        const auto starts = [&](const ModelPlace& place) {
-            return place.instr == ModelPlace::kStart
-                       ? place.body.kind == Owner::Kind::Process &&
-                             place.body.id < design.processes.size() && place.block == kEntryBlock
-                       : exists(place);
-        };
-        if (!std::ranges::all_of(row.places, starts) || !std::ranges::all_of(row.ends, exists))
-            fail(i, "a statement at an instruction that does not exist");
+    }
+    const auto exists = [&](const ModelPlace& place) {
+        const auto* blocks =
+            place.body.kind == Owner::Kind::Process && place.body.id < design.processes.size()
+                ? &design.process(place.body.asProcess()).blocks
+            : place.body.kind == Owner::Kind::Subroutine &&
+                    place.body.id < design.subroutines.size()
+                ? &design.subroutine(place.body.asSubroutine()).blocks
+                : nullptr;
+        return blocks != nullptr && place.block.index() < blocks->size() &&
+               place.instr < (*blocks)[place.block.index()].instrs.size();
+    };
+    const auto starts = [&](const ModelPlace& place) {
+        return place.instr == ModelPlace::kStart
+                   ? place.body.kind == Owner::Kind::Process &&
+                         place.body.id < design.processes.size() && place.block == kEntryBlock
+                   : exists(place);
+    };
+    const auto held = [&](const ModelHome& home) {
+        const auto* frame =
+            home.body.kind == Owner::Kind::Process && home.body.id < design.processes.size()
+                ? &design.process(home.body.asProcess()).frame
+            : home.body.kind == Owner::Kind::Subroutine && home.body.id < design.subroutines.size()
+                ? &design.subroutine(home.body.asSubroutine()).frame
+                : nullptr;
+        return frame != nullptr && home.variable.index() < frame->size();
+    };
+    for (std::size_t i = 0; i < design.modelExecutions.size(); ++i) {
+        const auto& execution = design.modelExecutions[i];
+        if (execution.row >= rows.size() ||
+            (i != 0 && design.modelExecutions[i - 1].row >= execution.row)) {
+            errors.push_back(
+                {"object model", "the executions are not in the order of the rows", {}});
+            break;
+        }
+        const auto all = [&](const auto& places) { return std::ranges::all_of(places, exists); };
+        if (!std::ranges::all_of(execution.places, starts) || !all(execution.ends) ||
+            !all(execution.resumes) || !all(execution.begins) || !all(execution.calls))
+            fail(execution.row, "a statement at an instruction that does not exist");
+        if (!std::ranges::all_of(execution.homes, held))
+            fail(execution.row, "a variable that no frame has");
     }
     if (!whole) return;
     for (const auto next : {&ModelObject::scope, &ModelObject::reads}) {

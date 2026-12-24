@@ -694,6 +694,14 @@ def behaviours():
     # Two with the same data are two callbacks.
     yield ('placed_twice', design('top/first:sim;top/first:sim', ('initial {}', tree)),
            [x for x in lines_of(tree.go, told=lambda s: s is tree) for _ in range(2)])
+    # One of them is taken away, and the other stays on the same statements.
+    away = Statement('SysTaskCall', '$remove;')
+    twice = loop_while('n < 3', block(assign(), when('n == 1', away), assign('n + 0')))
+    source = design('top:sim;top:sim', ('initial {}', twice))
+    lines = lines_of(twice.go)
+    until_away = next(k for k, line in enumerate(lines) if 'vpiSysTaskCall' in line) + 1
+    yield ('placed_twice_and_removed_once', source,
+           [x for k, x in enumerate(lines) for _ in range(2 if k < until_away else 1)])
     yield ('instance_and_statement', design('top:sim;top/first:sim', ('initial {}', tree)),
            [x for x in lines_of(tree.go) for _ in range(2 if 'vpiBegin' in x else 1)])
     # A callback that takes itself away, or that places another on the

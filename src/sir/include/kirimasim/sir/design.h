@@ -1592,6 +1592,11 @@ struct ModelPlace {
     BlockId block{0};
     std::uint32_t instr = 0;
 };
+/// Where an automatic variable is in the frame variables of a body.
+struct ModelHome {
+    Owner body;
+    FrameVarId variable{0};
+};
 struct ModelObject {
     std::int32_t type = 0;
     /// The hierarchical name of an object that reflection knows by its name;
@@ -1610,10 +1615,22 @@ struct ModelObject {
     std::vector<ModelText> texts;
     std::vector<ModelLink> links;
     std::vector<ModelAssertion> asserts;  ///< The sites that this assertion is.
-    std::vector<ModelPlace> places;       ///< Where this statement executes.
-    /// Where this event trigger or this assign, deassign, force or release has
-    /// executed. For a disable, the instruction that ends the block or task.
+};
+/// Where a row of the object model is in the bodies: a statement, a scope, a
+/// call or an automatic variable.
+struct ModelExecution {
+    std::uint32_t row = 0;
+    std::vector<ModelPlace> places;  ///< Where the statement executes.
+    /// Where an event trigger or an assign, deassign, force or release has
+    /// executed, or the block ends. For a disable, the instruction that ends
+    /// the block or task.
     std::vector<ModelPlace> ends;
+    /// Where the statement goes on after one in it, or in another block.
+    std::vector<ModelPlace> resumes;
+    /// Where the procedure, routine or block has initialized its declarations.
+    std::vector<ModelPlace> begins;
+    std::vector<ModelPlace> calls;  ///< The instructions that are the call.
+    std::vector<ModelHome> homes;   ///< Where the automatic variable is.
 };
 /// A source coverage point. Counts live in the executing Context.
 struct CodePoint {
@@ -1663,6 +1680,8 @@ struct Design {
     std::vector<ForeignObject> foreignObjects;
     std::vector<ForeignArgument> foreignArguments;
     std::vector<ModelObject> objectModel;  ///< With reflection on.
+    /// Of the rows that are in a body, in their order.
+    std::vector<ModelExecution> modelExecutions;
     std::vector<PatternLayout> patterns;
     std::vector<NbaLayout> nbaLayouts;
     /// The global time precision, as a power of ten of a second (-9 is

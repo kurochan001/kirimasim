@@ -556,15 +556,25 @@ std::string toText(const Design& d) {
                                                   : std::to_string(assertion.predicates[p]));
             out += ')';
         }
+        out += '\n';
+    }
+    for (const auto& execution : d.modelExecutions) {
+        out += "foreign.execution " + std::to_string(execution.row);
+        const auto body = [](const Owner& owner) {
+            return (owner.kind == Owner::Kind::Process ? " p" : " s") + std::to_string(owner.id);
+        };
         const auto places = [&](const char* word, const std::vector<ModelPlace>& at) {
             for (const auto& place : at)
-                out += word + std::string(place.body.kind == Owner::Kind::Process ? " p" : " s") +
-                       std::to_string(place.body.id) + ":bb" + std::to_string(place.block.index()) +
-                       ":" +
+                out += word + body(place.body) + ":bb" + std::to_string(place.block.index()) + ":" +
                        (place.instr == ModelPlace::kStart ? "start" : std::to_string(place.instr));
         };
-        places(" at", row.places);
-        places(" after", row.ends);
+        places(" at", execution.places);
+        places(" after", execution.ends);
+        places(" resumes", execution.resumes);
+        places(" begins", execution.begins);
+        places(" calls", execution.calls);
+        for (const auto& home : execution.homes)
+            out += " home" + body(home.body) + ":" + std::to_string(home.variable.index());
         out += '\n';
     }
     for (std::size_t i = 0; i < d.instances.size(); ++i) {

@@ -72,11 +72,22 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
         b_.classPrologueDeclarations.end())
         return;
     if (b_.dead) return;  // unreachable code is dropped
+    // A list is no statement of the source, and a declaration belongs to its block.
+    const bool executes =
+        s.kind != ast::StatementKind::List && s.kind != ast::StatementKind::VariableDeclaration;
+    if (executes) beginDeclared();
     // Table 38-6: these two execute where each of their iterations begins, and
     // a for loop before what its header declares.
     if (s.kind != ast::StatementKind::WhileLoop && s.kind != ast::StatementKind::ForeverLoop &&
         !(s.kind == ast::StatementKind::ForLoop && !s.as<ast::ForLoopStatement>().loopVars.empty()))
         placeStatement(&s);
+    if (executes)
+        executing(&s, [&] { lowerExecuted(s); });
+    else
+        lowerExecuted(s);
+}
+
+void Lowerer::lowerExecuted(const ast::Statement& s) {
     if (lineCoverage_ && (b_.isSub || !proc().armBeforeStart || b_.block != sir::kEntryBlock))
         hitStatement(s);
     const slang::SourceLocation sl = startOf(s);
@@ -134,7 +145,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                 }
                 b_.named.push_back(n);
             }
-            pushLexical(automatic, named ? b_.named.back().scope : std::nullopt, sl);
+            pushLexical(automatic, named ? b_.named.back().scope : std::nullopt, sl, &s);
             const auto outerReportIdentity = b_.reportIdentity;
             if (assertionLabels_.contains(b.blockSymbol))
                 b_.reportIdentity = scopeOf(*b.blockSymbol);
@@ -144,7 +155,9 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                                            b.body.kind == ast::StatementKind::ConcurrentAssertion)
                                      ? b.blockSymbol
                                      : nullptr);
+            b_.beginning = &s;
             lowerStatement(b.body);
+            beginDeclared();
             assertionLabel_ = outerLabel;
             b_.reportIdentity = outerReportIdentity;
             popLexical(sl);
@@ -367,7 +380,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                 frameVarOf(*v, sl);
             for (const ast::Expression* init : f.initializers) {
                 placeStatement(init);
-                lowerExpr(*init);
+                executing(init, [&] { lowerExpr(*init); });
             }
             const sir::BlockId cond = newBlock();
             jump(cond, sl);
@@ -394,7 +407,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                 placeStatement(&s);
                 for (const ast::Expression* step : f.steps) {
                     placeStatement(step);
-                    lowerExpr(*step);
+                    executing(step, [&] { lowerExpr(*step); });
                 }
                 jump(cond, sl);
             }
@@ -550,7 +563,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
             std::vector<Operand> ops{eventOperand(et.target, sl)};
             if (!et.isNonBlocking) {
                 emitVoid(Op::Trigger, std::move(ops), sl);
-                placeStatement(&s, true);
+                placeStatement(&s, Mark::End);
                 return;
             }
             if (et.timing != nullptr) {
@@ -559,7 +572,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                 ops.push_back(delayValue(et.timing->as<ast::DelayControl>().expr, sl).op);
             }
             emitVoid(Op::TriggerNb, std::move(ops), sl);
-            placeStatement(&s, true);
+            placeStatement(&s, Mark::End);
             return;
         }
         case ast::StatementKind::Disable: lowerDisable(s.as<ast::DisableStatement>()); return;
@@ -573,7 +586,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
         }
         case ast::StatementKind::ProceduralAssign:
             lowerOverride(s.as<ast::ProceduralAssignStatement>());
-            placeStatement(&s, true);
+            placeStatement(&s, Mark::End);
             return;
         case ast::StatementKind::ProceduralDeassign: {
             // deassign and release end the holds of their level on the
@@ -583,7 +596,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
             for (const HeldTarget& h : heldTargets(d.lvalue, sl))
                 ops.push_back(h.range);
             emitVoid(Op::OverrideStop, std::move(ops), sl);
-            placeStatement(&s, true);
+            placeStatement(&s, Mark::End);
             return;
         }
         case ast::StatementKind::Break: {
@@ -1000,7 +1013,7 @@ void Lowerer::lowerFork(const ast::BlockStatement& b) {
         exit = newBlock();
         emitVoid(Op::ScopeEnter, {Operand::scope(*control), Operand::block(*exit)}, sl);
     }
-    pushLexical(automatic, control, sl);
+    pushLexical(automatic, control, sl, &b);
     const sir::Owner parent = bodyOwner();
     const std::uint32_t forkNumber = b_.forks++;
     // Children not waited for may outlive the named blocks around the fork.
@@ -1017,6 +1030,7 @@ void Lowerer::lowerFork(const ast::BlockStatement& b) {
     for (const ast::Statement* stmt : stmts)
         if (stmt->kind == ast::StatementKind::VariableDeclaration) lowerStatement(*stmt);
     b_.scope = outerScope;
+    placeStatement(&b, Mark::Begin);
     // The parent is the process, or the task, whose body holds the fork.
     const std::string owner = b_.isSub ? design().subroutine(b_.sub).name : proc().name;
     const sir::InstanceId instance =
@@ -1089,7 +1103,7 @@ void Lowerer::lowerDisable(const ast::DisableStatement& d) {
     if (sym->kind == ast::SymbolKind::Subroutine) {
         // Every call of the task ends (9.6.2).
         const sir::SubroutineId id = subroutineOf(sym->as<ast::SubroutineSymbol>(), sl);
-        placeStatement(&d, true);
+        placeStatement(&d, Mark::End);
         emitVoid(Op::DisableTask, {Operand::subroutine(id)}, sl);
         return;
     }
@@ -1107,12 +1121,12 @@ void Lowerer::lowerDisable(const ast::DisableStatement& d) {
         Body::Named& n = b_.named[at];
         unwindLexical(n.lexicalDepth, sl);
         if (!n.exit) n.exit = newBlock();
-        placeStatement(&d, true);
+        placeStatement(&d, Mark::End);
         terminate(Op::Br, {Operand::block(*n.exit)}, sl);
         return;
     }
     const auto scope = scopeOf(*sym);
-    placeStatement(&d, true);
+    placeStatement(&d, Mark::End);
     emitVoid(Op::DisableScope, {Operand::scope(scope)}, sl);
     // A block around it ends here; the kernel goes on at its exit.
     if (at == b_.named.size()) return;

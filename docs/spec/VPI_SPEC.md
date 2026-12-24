@@ -272,7 +272,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Selects.** The element of an unpacked array of variables is a `vpiVarSelect` with one `vpiIndex` for each dimension; a bit of a vector is a `vpiBitSelect`; the element of a net array is a net. `vpiConstantSelect` is 1 when all indices are constant and all that the select stands on keeps its place during the run: a static variable or a net, without a dynamic array, queue, associative array or string on the way. A select whose indices can be read has a value, and can be written when its parent can. The indices are read at each access.
 
-**Scopes of statements (37.12).** A block without a name is a scope when it declares something, and a `for` or `foreach` statement when it declares its variables. Such a scope adds nothing to full names. When several of them give one name to their variables, `vpi_handle_by_name` finds the first, and `vpi_iterate(vpiVariables, block)` each. A named block of a task or function belongs to that task or function. An automatic variable is reached from the statements and expressions that name it, and has no value outside a call.
+**Scopes of statements (37.12).** A block without a name is a scope when it declares something, and a `for` or `foreach` statement when it declares its variables. Such a scope adds nothing to full names. When several of them give one name to their variables, `vpi_handle_by_name` finds the first, and `vpi_iterate(vpiVariables, block)` each. A named block of a task or function belongs to that task or function. An automatic variable, also an argument or the result of a routine, is listed after the static ones and found by its name. This declaration has no value ([threads and frames](#threads-and-frames)). A routine that is never called has no storage, and lists at most its automatic integral variables.
 
 **Tasks, functions and packages (37.10, 37.41).** Every task and function that a module, a generate block or a package declares is given, called or not. `vpi_iterate(vpiTaskFunc, scope)` gives both kinds. `vpi_iterate(vpiInstance, NULL)` gives the packages after the top-level instances. The full name of a package ends with `::`, and `vpi_handle_by_name` takes it with and without. For the compilation unit scope, see ["Scopes"](#scopes).
 
@@ -572,7 +572,63 @@ An assignment in the header of a `for` is a statement of its own.
 
 **The run.** Generated code does not stop at statements. The first of these callbacks therefore leaves the rest of the run to the VM, where only an instruction with a callback pays for it.
 
-**Not provided yet.** The statements inside `randcase` and `randsequence` have no objects, and so no callbacks. `vpiStmt` of a frame is part V7b.
+**Not provided yet.** The statements inside `randcase` and `randsequence` have no objects, and so no callbacks.
+
+### Threads and frames
+
+*Approved 2026-12-24 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-running-objects-proposal.md), part V7b).*
+
+A thread is a process that exists now: an `initial`, `always` or `final` procedure, or a branch of a `fork` (37.44). A frame is a scope that a thread has entered and not left (37.43). An example, stopped at `$show`:
+
+```
+initial begin : main            thread ─ vpiOrigin ─▶ begin : main
+  automatic int a = 1;            │
+  t(a + 1);                       ├─ frame of the initial    vpiStmt ─▶ begin : main
+end                               ├─ frame of main {a = 1}   vpiStmt ─▶ t(a + 1);
+task automatic t(input int b);    └─ frame of t    {b = 2}   vpiStmt ─▶ $show;      (vpiActive)
+  $show;
+endtask
+```
+
+**What has a frame.** Every procedure, every activation of a task, function or method, and every block with a name or a declaration, including the scope of the variable of a `for` or `foreach`. A block with neither is no scope and has no frame, so a branch of a `fork` that is such a block, or one statement, is a thread without a frame until it enters a scope.
+
+| From | Relation | Gives |
+| --- | --- | --- |
+| NULL | `vpi_iterate(vpiThread, …)` | All threads |
+| NULL | `vpiFrame` | The innermost frame of the running thread, or NULL |
+| Thread | `vpiParent`, `vpi_iterate(vpiThread, …)` | The thread that made it, while that one exists, and those that it made |
+| Thread | `vpiOrigin` | The outermost statement of its body |
+| Thread | `vpiFrame` | Its innermost frame |
+| Frame | `vpiThread`, `vpiParent` | Its thread, and the frame around it |
+| Frame | `vpiOrigin` | The call that activated it, the block, or for a procedure the instance or generate scope that has it |
+| Frame | `vpiStmt` | The statement that executes in it or waits. For a frame with others inside it, that is the call or the block that activated the next one. While a frame begins or ends, it is the block, or NULL for a procedure or a routine |
+| Frame | `vpi_iterate(vpiAutomatics, …)` | Its automatic variables, events and arrays of events, in the order of their declarations, with the arguments and the variable of a function's result |
+| Automatic variable | `vpiFrame` | Its frame |
+
+`vpiActive` is 1 for the running thread, and for the innermost frame of any thread.
+
+**When threads exist.** The procedures are threads from the start of the simulation, before any of them executes. A `final` procedure is one from its execution on. The frame of a procedure begins with its execution, or at the start when the procedure first waits at its list of triggers. A branch is a thread from the execution of the `fork` on, and one of an ended thread has no parent.
+
+**Automatic variables.** A variable of a frame has the type, name and properties of its declaration, `vpiHasActual` 1, and `vpiAllocScheme` `vpiAutomaticScheme`. Its value and its bits, elements and members can be read, and written with `vpiNoDelay`. A `ref` argument is the variable that it refers to. The declaration alone, as `vpi_handle_by_name` gives it, has no value (37.3.8). A value-change callback and a put with a delay are refused (37.43, details 2 and 3).
+
+**Callbacks (38.36.1).** `obj` in the call is the thread or the frame, and `value` is NULL.
+
+| Reason | When | Object of the registration |
+| --- | --- | --- |
+| `cbStartOfThread` | A thread has been made, before it executes | NULL |
+| `cbEnterThread` | A thread goes on after it was suspended; its first execution is not told | NULL for all, or a thread |
+| `cbEndOfThread` | A thread ends, after its frames | NULL for all, or a thread |
+| `cbStartOfFrame` | The declarations of a scope are initialized, before its first statement | NULL |
+| `cbEndOfFrame` | A scope is left; its variables can still be read | NULL for all, or a frame |
+| `cbEndOfObject` | A thread or a frame ends, after the callback above | A thread or a frame |
+
+When a jump, a `return` or a `disable` leaves several scopes, their frames end from the innermost out. A `disable` that ends threads ends the frames of each before the thread, and a thread before those that it made.
+
+**Handles.** A thread and a frame have one handle each, also when they are reached in different ways. When one ends, its handle, those of its variables and of their parts, and the iterators over them become invalid, and an operation on one fails with a reason. The value of such a handle is not used again.
+
+**The run.** Nothing is noted until an application asks for a thread or a frame or registers one of these callbacks. From then on the VM executes the rest of the run, as for the callbacks on statements.
+
+**Not provided.** An automatic variable of an unpacked structure type is not listed. A `ref` argument that refers to an element of a dynamic array, queue or associative array or to a property has no value. An application that asks for the first time inside a value-change callback of the running thread learns the frames of this thread when the thread next stops. The activation of a user-defined resolution function has no frame.
 
 ### Module paths, timing checks and their delays (P6 M7)
 

@@ -77,6 +77,28 @@ std::string Vpi::error() const {
 vpiHandle Vpi::Impl::add(Object object) {
     if (objects.size() >= std::numeric_limits<std::uint32_t>::max() - 1)
         throw std::length_error("VPI object identifiers exhausted");
+    if (object.thread == 0 && object.parent && object.kind != Kind::Callback)
+        if (const auto whole = handles.find(object.parent); whole != handles.end()) {
+            object.thread = objects[whole->second]->thread;
+            object.frame = objects[whole->second]->frame;
+        }
+    if (object.thread != 0 || object.kind == Kind::Iterator) {
+        // Its place is used again, so its handle is a number, which is odd as
+        // no address of an object is.
+        const auto handle = std::bit_cast<vpiHandle>(passing += 2);
+        if (object.thread != 0)
+            runningParts[object.frame != 0 ? object.frame : object.thread].push_back(handle);
+        auto made = std::make_unique<Object>(std::move(object));
+        if (freePlaces.empty()) {
+            handles.emplace(handle, static_cast<std::uint32_t>(objects.size()));
+            objects.push_back(std::move(made));
+        } else {
+            handles.emplace(handle, freePlaces.back());
+            objects[freePlaces.back()] = std::move(made);
+            freePlaces.pop_back();
+        }
+        return handle;
+    }
     const auto index = static_cast<std::uint32_t>(objects.size());
     objects.push_back(std::make_unique<Object>(std::move(object)));
     const Object& made = *objects.back();
@@ -90,6 +112,23 @@ vpiHandle Vpi::Impl::add(Object object) {
     }
     if (made.kind == Kind::Object) designObjects.push_back(index);
     return handle;
+}
+/// Ends an object whose handle is a number.
+void Vpi::Impl::release(vpiHandle handle) {
+    const auto found = handles.find(handle);
+    if (found == handles.end()) return;
+    auto& object = objects[found->second];
+    if (object->thread != 0)
+        if (const auto parts =
+                runningParts.find(object->frame != 0 ? object->frame : object->thread);
+            parts != runningParts.end())
+            // Most go soon after they came.
+            if (const auto part = std::find(parts->second.rbegin(), parts->second.rend(), handle);
+                part != parts->second.rend())
+                parts->second.erase(std::next(part).base());
+    freePlaces.push_back(found->second);
+    object.reset();
+    handles.erase(found);
 }
 Vpi::Impl::Object* Vpi::Impl::get(vpiHandle handle) {
     const auto found = handles.find(handle);
@@ -166,6 +205,16 @@ bool Vpi::Impl::contains(const SlotLayout& layout, SlotBits at, std::uint32_t wi
            width <= layout.width - at.lsb;
 }
 std::optional<std::uint64_t> Vpi::Impl::handleWord(const VpiObjectInfo& info) {
+    if (info.managed && info.binding.read) {
+        // The handle itself, of which an element may have its own width.
+        auto whole = info.binding;
+        whole.slot.lsb = 0;
+        whole.rootWidth = whole.slot.width = 64;
+        std::array<W4, 1> held{};
+        if (whole.read(whole, held)) return held[0].a;
+        fail("expired VPI argument binding");
+        return std::nullopt;
+    }
     const auto& store = context.store();
     const auto& at = info.binding.slot;
     if (!info.managed || at.slot.index() >= store.size() ||
@@ -253,14 +302,7 @@ VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
                 out.words[bit / 64].b |= ((words[(b / 64) * stride + 1] >> (b % 64)) & 1U)
                                          << (bit % 64);
         }
-        // VPI represents floating-point scalar values as doubles. A
-        // shortreal slot holds only its IEEE 754 binary32 bits.
-        if (info.type.real && info.type.width == 32) {
-            const auto bits = static_cast<std::uint32_t>(out.words.front().a);
-            const double number = std::bit_cast<float>(bits);
-            out.words.front().a = std::bit_cast<std::uint64_t>(number);
-        }
-    } else if (binding.read) {
+    } else if (binding.read && !info.managed) {
         if (!binding.read(binding, out.words)) {
             fail("expired VPI argument binding");
             return {};
@@ -268,6 +310,13 @@ VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
     } else {
         fail("VPI object has no live value binding");
         return {};
+    }
+    // VPI represents floating-point scalar values as doubles. A shortreal
+    // variable holds only its IEEE 754 binary32 bits.
+    if (info.type.real && info.type.width == 32) {
+        const auto bits = static_cast<std::uint32_t>(out.words.front().a);
+        const double number = std::bit_cast<float>(bits);
+        out.words.front().a = std::bit_cast<std::uint64_t>(number);
     }
     // 7.2.1: a two-state member of a four-state packed structure is converted
     // when it is read.
@@ -320,6 +369,12 @@ VpiValue Vpi::Impl::read(vpiHandle handle) {
     }
     return read(object->info);
 }
+namespace {
+/// The bits of a shortreal variable for a value, which VPI has as a double.
+std::uint64_t binary32(std::uint64_t number) {
+    return std::bit_cast<std::uint32_t>(static_cast<float>(std::bit_cast<double>(number)));
+}
+}  // namespace
 bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int flag) {
     if (!target.dimensions.empty()) {
         fail("VPI memory write requires an element handle");
@@ -406,10 +461,7 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
             words.push_back(w.a);
             if (layout.domain == Domain::Four) words.push_back(w.b);
         }
-        if (value.type.real && value.type.width == 32) {
-            const auto number = std::bit_cast<double>(words.front());
-            words.front() = std::bit_cast<std::uint32_t>(static_cast<float>(number));
-        }
+        if (value.type.real && value.type.width == 32) words.front() = binary32(words.front());
         if (flag == vpiNoDelay)
             scheduler.write(at, words.data());
         else if (flag == vpiForceFlag || flag == vpiReleaseFlag) {
@@ -428,7 +480,9 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
         fail("unsupported write to transient VPI binding");
         return false;
     }
-    if (!binding.write(binding, value.words)) {
+    auto words = value.words;
+    if (value.type.real && value.type.width == 32) words.front().a = binary32(words.front().a);
+    if (!binding.write(binding, words)) {
         fail("expired or readonly VPI binding");
         return false;
     }
@@ -719,8 +773,14 @@ void Vpi::detachBindings(void* owner) noexcept {
             binding.writable = false;
         }
     };
+    if (impl_->running.owner == owner) {
+        // The threads are gone with who ran them.
+        impl_->running = {};
+        while (!impl_->runningParts.empty())
+            impl_->releaseRunning(impl_->runningParts.begin()->first);
+    }
     for (auto& object : impl_->objects)
-        detach(object->info.binding);
+        if (object) detach(object->info.binding);
     for (auto& site : impl_->sites)
         for (auto& argument : site.arguments)
             detach(argument.binding);
@@ -766,6 +826,7 @@ void Vpi::start() {
     const auto count = impl_->callbacks.size();
     for (std::uint32_t i = 0; i < count; ++i)
         if (impl_->callbacks[i]->data.reason == cbStartOfSimulation) dispatch(i, 1);
+    if (impl_->runningWanted) impl_->watchRunning();
     impl_->startAssertions();
 }
 void Vpi::finish() {
@@ -1124,7 +1185,8 @@ void Vpi::dispatch(std::uint32_t id, std::uint64_t generation) {
 }
 void Vpi::Impl::invoke(Callback& cb, vpiHandle object, char* unresolved) {
     if (cb.data.reason == cbValueChange || cb.data.reason == cbSizeChange || cb.onStatements ||
-        cb.data.reason == cbStartOfSimulation || cb.data.reason == cbEndOfSimulation) {
+        cb.onRunning || cb.data.reason == cbStartOfSimulation ||
+        cb.data.reason == cbEndOfSimulation) {
         const auto region = cb.data.reason == cbStartOfSimulation ? Region::PreActive
                             : cb.data.reason == cbEndOfSimulation
                                 ? Region::Postponed
@@ -1136,7 +1198,7 @@ void Vpi::Impl::invoke(Callback& cb, vpiHandle object, char* unresolved) {
     auto data = cb.data;
     if (unresolved) data.user_data = unresolved;
     if (object) data.obj = object;
-    if (cb.onStatements) {
+    if (cb.onStatements || cb.onRunning) {
         // What is not used at the registration has no value here (38.36.1.1).
         data.index = 0;
         if (cb.time.type == vpiSuppressTime) data.time = nullptr;

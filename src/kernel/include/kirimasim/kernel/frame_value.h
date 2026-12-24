@@ -68,6 +68,15 @@ public:
         return kernel::ActivationError::None;
     }
 
+    /// Whether two accesses are to one place.
+    [[nodiscard]] bool same(const FrameValue& other) const noexcept {
+        if (width_ == 0 || isReference_ || other.isReference_) return false;
+        if (store_ == nullptr) return !words_.empty() && words_.data() == other.words_.data();
+        return store_ == other.store_ && binding_.token() == other.binding_.token() &&
+               binding_.field() == other.binding_.field() && element_ == other.element_ &&
+               physicalLsb_ == other.physicalLsb_;
+    }
+
 private:
     static std::uint32_t chunks(std::uint32_t width) noexcept {
         return width / 64 + (width % 64 != 0 ? 1U : 0U);

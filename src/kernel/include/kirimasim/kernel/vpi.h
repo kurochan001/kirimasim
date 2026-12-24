@@ -67,6 +67,45 @@ struct VpiArgument {
     /// It is a variable, also without a name or a binding.
     bool variable = false;
 };
+/// What the interpreter knows of a frame (IEEE 1800-2023 37.43), by the rows
+/// of the object model, UINT32_MAX without one.
+struct VpiFrameView {
+    std::uint32_t scope = UINT32_MAX;      ///< Its procedure, routine or block.
+    std::uint32_t origin = UINT32_MAX;     ///< The call, block or scope that activated it.
+    std::uint32_t statement = UINT32_MAX;  ///< Its active statement.
+    bool known = true;                     ///< Whether that is known here.
+    std::vector<std::uint32_t> automatics;
+};
+/// And of a thread (37.44). Threads and frames have numbers that are never
+/// used again, and are not 0.
+struct VpiThreadView {
+    std::uint64_t parent = 0;
+    std::uint32_t origin = UINT32_MAX;  ///< Its outermost statement.
+    bool active = false;
+    bool known = true;                  ///< Whether its frames are known here.
+    std::vector<std::uint64_t> frames;  ///< The outermost first.
+};
+/// The storage of an automatic variable of a frame.
+struct VpiVariableView {
+    VpiType type;
+    VpiBinding binding;
+    std::vector<std::pair<std::int64_t, std::int64_t>> dimensions;
+    int kind = 0;     ///< The VPI type of one that is a handle.
+    VpiType element;  ///< Of a dynamic array or a queue of numbers.
+};
+enum class VpiThreadEvent : std::uint8_t { Created, Entered, Ends, FrameBegins, FrameEnds };
+/// How the kernel asks the interpreter for them. `watch` comes first.
+struct VpiThreads {
+    void* owner = nullptr;
+    void (*watch)(void*) = nullptr;
+    std::uint64_t (*running)(void*) = nullptr;
+    /// The threads that one started, or all from 0.
+    std::vector<std::uint64_t> (*threads)(void*, std::uint64_t parent) = nullptr;
+    std::optional<VpiThreadView> (*thread)(void*, std::uint64_t) = nullptr;
+    std::optional<VpiFrameView> (*frame)(void*, std::uint64_t thread, std::uint64_t) = nullptr;
+    std::optional<VpiVariableView> (*variable)(void*, std::uint64_t thread, std::uint64_t frame,
+                                               std::uint32_t row) = nullptr;
+};
 struct VpiUdpDriver {
     SlotBits output;
     std::uint32_t delayed = UINT32_MAX;
@@ -236,6 +275,9 @@ public:
                void* owner);
     /// The statement of a row is about to execute, or has executed (38.36.1).
     void atStatement(std::uint32_t row, bool after);
+    /// Who knows the threads, and what happens to one or to a frame of it.
+    void threads(const VpiThreads& source);
+    void atThread(VpiThreadEvent event, std::uint64_t thread, std::uint64_t frame);
     bool compileCall(std::uint32_t site, std::uint32_t routine, std::string scope,
                      std::span<const VpiArgument>, VpiType result, int unit = -9,
                      int precision = -9, std::string file = {}, std::uint32_t line = 0);

@@ -466,6 +466,27 @@ struct Frame {
     /// go on after the call it ends.
     using Unwind = kernel::UnwindPoint<sir::BlockId>;
     std::optional<Unwind> unwind;
+
+    /// A procedural scope that the thread has activated, as VPI sees it
+    /// (37.43): its procedure, a routine or a block. They are noted once an
+    /// application asks for a thread (thread_interpreter.inc).
+    struct Record {
+        std::uint64_t id = 0;
+        std::uint32_t scope = 0;  ///< Its row in the object model.
+        VarsId vars{sir::kNone};
+        BodyId body{0};
+        /// What the thread held with it: calls of tasks, calls on the C++
+        /// stack, and scopes that a disable can end.
+        std::uint32_t calls = 0, sync = 0, scopes = 0;
+        bool block = false;
+        bool begun = false;                ///< Its declarations are initialized.
+        const sir::Instr* site = nullptr;  ///< The call, in the caller.
+        const sir::Instr* at = nullptr;    ///< Where its last statement began.
+    };
+    std::vector<Record> records;
+    std::uint64_t thread = 0;  ///< Its number for VPI, never used again.
+    bool noted = false;        ///< The records are complete.
+    bool begun = false;        ///< It has executed, or waits at its triggers.
 };
 // The numbers that count forks over a whole run stay 64 bits (#36).
 static_assert(sizeof(kernel::ChildBirth::order) == 8 && sizeof(kernel::ChildBirth::group) == 8);
@@ -1295,6 +1316,9 @@ public:
                 case Start::StaticInit: break;
             }
         }
+        if (threadRows_)
+            for (auto& f : frames_)
+                if (!f.finished && !f.released && !isFinal(f) && !sched_.ending()) threadCreated(f);
         for (const auto p : freeSets)
             if (!bindFreeSet(d_.processes[p]))
                 return {kernel::EndReason::Internal, "registration of free variables failed"};
@@ -1327,6 +1351,7 @@ public:
         // Steps 4 to 7 of SCHEDULER_SPEC.md 6.1, in that order, however the
         // source orders the procedures. The networks of strengths are first
         // solved at the end of step 4, from what its processes drive.
+        startThreads();
         startStatements();
         kernel::startTimeZero(
             conts, alwayses, initials, combs, [&](kernel::ProcessId k) { sched_.start(k); },
@@ -2734,6 +2759,7 @@ private:
         Frame& f = *place;
         f.vm = this;
         f.process = process;
+        f.thread = ++lastThread_;
         if (!options_.tierCounts.empty()) f.tierCounts = &options_.tierCounts[process.index()];
         try {
             f.vars = newVars(bodyOfProcess(process));
@@ -2763,6 +2789,8 @@ private:
     /// be waiting for it at a join or wait fork.
     void ended(Frame& c, bool killed = false) {
         if (c.finished) return;
+        if (threadRows_) [[unlikely]]
+            endThread(c);
         c.finished = true;
         // Ended by disable (SCHEDULER_SPEC.md 10.6): killed, or unwound by a
         // disable to where its body ends.
@@ -3039,6 +3067,9 @@ private:
             child->place = static_cast<std::uint32_t>(f.children.size());
             f.children.push_back(child);
         }
+        if (threadRows_) [[unlikely]]
+            for (Frame* child : storage)
+                if (!sched_.ending()) threadCreated(*child);
     }
 
     /// disable fork: ends every descendant, also those of children that
@@ -3914,6 +3945,8 @@ private:
         const sir::Process& p = d_.process(f.process);
         // Woken at a join or wait fork: wait again until it is satisfied.
         if (f.forkState.waiting() && waitJoin(f)) return kernel::Status::Waiting;
+        if (threadRows_) [[unlikely]]
+            if (const auto stop = enterThread(f)) return *stop;
         const bool early = sir::sensitiveDuringExecution(p.kind, f.holding);
         if (early && !waitTriggers(f, p)) return kernel::Status::Stop;
         W4 ret{0, 0};
@@ -4237,6 +4270,8 @@ private:
     /// The end of a task called with call.task: outputs and inouts back to
     /// the caller's places (4.9.7), then the call is gone.
     bool returnFromTask(Frame& f, std::uint64_t& steps) {
+        if (threadRows_) [[unlikely]]
+            if (!leaveRoutine(f)) return false;
         CollectionHold transport{*this};
         Frame::TaskCall c = std::move(f.calls.back());
         f.calls.pop_back();
@@ -4331,6 +4366,8 @@ private:
         }
         resumeAt(f) = ops.back().asBlock();
         f.calls.push_back(std::move(c));
+        if (threadRows_) [[unlikely]]
+            enterRoutine(f, f.calls.back().body, f.calls.back().varsId, takeCall(in));
         return Exit::Entered;
     }
 
@@ -5453,6 +5490,7 @@ private:
             invocation->operands[0] = Operand::subroutine(sir::SubroutineId{method});
             const bool task = in.op == Op::ObjectCallTask || in.op == Op::ObjectCallTaskDirect;
             invocation->op = task ? Op::CallTask : Op::Call;
+            calling_ = &in;
             if (task) {
                 const auto* site = invocation.get();
                 return enterTask(f, *site, std::move(invocation));
@@ -9318,6 +9356,8 @@ private:
             if (g.dpiReturn) cancelDpi(g, g.dpiReturn);
             if (task && to.calls < g.calls.size() && g.calls[to.calls].body == taskBody)
                 g.dpiReturn = std::move(g.calls[to.calls].importer);
+            if (threadRows_) [[unlikely]]
+                endFrames(g, to.calls, to.sync, plan->keep);
             g.scopes.resize(plan->keep);
             killChildren(g, plan->children);
             if (storage) unwindValues(storage->first, storage->second);
@@ -9383,7 +9423,7 @@ private:
         const sir::Subroutine& s = d_.subroutine(ops[0].asSubroutine());
         if (tooDeep(f, in)) return Exit::Error;
         const auto returned = returnedInputs_[ops[0].id];
-        if (returned && !sched_.inPostponed() && in.result != sir::kNone &&
+        if (returned && !threadRows_ && !sched_.inPostponed() && in.result != sir::kNone &&
             typeOf(ops[*returned + 1]) == s.returnType) {
             const auto count = s.blocks.front().instrs.size();
             if (kernel::stepsFit(steps, count, options_.maxSteps)) {
@@ -9410,6 +9450,8 @@ private:
         f.syncCalls.push_back({body, f.forkState.births(), &in, act_.varsId});
         if (const auto bound = bindArgs(f, body, s, args, act_.varsId); bound != Exit::Ret)
             return bound;
+        if (threadRows_) [[unlikely]]
+            enterRoutine(f, body, act_.varsId, takeCall(in));
         inputPins.clear();
         objectInputs.clear();
         W4 ret{0, 0};
@@ -9419,6 +9461,8 @@ private:
         const Exit e = runBody(f, sir::kEntryBlock, steps, ret,
                                s.returnType.kind == sir::TypeKind::Event ? &returnPin : nullptr,
                                sir::isClass(s.returnType) ? &objectReturn : nullptr);
+        if (threadRows_ && e == Exit::Ret) [[unlikely]]
+            if (!leaveRoutine(f)) return Exit::Stop;
         transport.acquire();
         std::vector<W4> wide;
         if (in.result != sir::kNone && chunksOf(in.type) > 1) wide = std::move(retWide_);
@@ -9485,6 +9529,8 @@ private:
                                entry == FunctionEntry::NbaCallback});
         if (const auto bound = bindArgs(f, body, sub, args, act_.varsId); bound != Exit::Ret)
             return bound;
+        if (threadRows_) [[unlikely]]
+            enterRoutine(f, body, act_.varsId, nullptr);
         inputPins.clear();
         objectInputs.clear();
         W4 ret{0, 0};
@@ -9492,6 +9538,8 @@ private:
         kernel::ObjectPin objectReturn;
         const Exit e = runBody(f, sir::kEntryBlock, steps, ret, nullptr,
                                sir::isClass(sub.returnType) ? &objectReturn : nullptr);
+        if (threadRows_ && e == Exit::Ret) [[unlikely]]
+            if (!leaveRoutine(f)) return Exit::Stop;
         transport.acquire();
         if (e == Exit::Ret) {
             if (outputs) *outputs = readOuts(body, sub, act_.varsId);
@@ -12498,6 +12546,8 @@ private:
 #include "sdf_interpreter.inc"
 #include "vpi_interpreter.inc"
 
+#include "thread_interpreter.inc"
+
 #include "assertion_interpreter.inc"
 #include "coverage_interpreter.inc"
 
@@ -12555,6 +12605,7 @@ private:
                 const auto site = static_cast<std::uint32_t>(value(ops[3]).a);
                 ArgumentEvaluation call{f, act_.varsId, steps};
                 auto arguments = foreignArguments(in, call);
+                const At at(*this, here(f, in));
                 const auto result = vpi_.call(site, arguments);
                 if (call.failed) return false;
                 if (in.result != sir::kNone) {

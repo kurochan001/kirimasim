@@ -174,7 +174,8 @@ struct Vpi::Impl {
         Constant,
         Event,
         TimeQueue,
-        Model
+        Model,
+        Running  ///< A thread or a frame.
     };
     struct Parameter {
         VpiValue value;
@@ -205,6 +206,7 @@ struct Vpi::Impl {
         std::uint32_t member = UINT32_MAX;  ///< The row of its vpiTypespecMember.
         std::vector<PLI_INT32> indices;     ///< That a select in items stands for.
         std::uint64_t ticks = 0;
+        std::uint64_t thread = 0, frame = 0;  ///< What it is, or is a part of.
         std::unique_ptr<Parameter> parameter;
         std::unique_ptr<Timing> timing;
     };
@@ -263,6 +265,8 @@ struct Vpi::Impl {
         std::optional<Assertion> assertion;
         bool onStatements = false;
         std::vector<std::uint32_t> statements;  ///< Their rows.
+        bool onRunning = false;
+        std::uint64_t running = 0;  ///< The one thread or frame, or 0 for all.
     };
     struct Pending {
         VpiObjectInfo target;
@@ -276,9 +280,12 @@ struct Vpi::Impl {
     std::vector<std::unique_ptr<Object>> objects;
     /// Where each object is in objects, by the handle the application gives
     /// back, so that a routine's cost does not grow with the handles made
-    /// before it.
+    /// before it. An object that goes before the end of the run leaves its
+    /// place to another, but its handle is never used again.
     // kirimasim: unordered-ok looked up by handle, never iterated
     std::unordered_map<vpiHandle, std::uint32_t> handles;
+    std::vector<std::uint32_t> freePlaces;
+    std::uintptr_t passing = 1;  ///< The last handle of such an object.
     /// The first variable or bound object of each name, and the first named
     /// one, for the lookups by name. Such objects are never released.
     // kirimasim: unordered-ok looked up by name, never iterated
@@ -295,7 +302,10 @@ struct Vpi::Impl {
     std::vector<VpiModelObject> model;
     std::vector<std::string> modelFiles;
     std::vector<vpiHandle> modelHandles;
-    std::vector<std::uint32_t> modelSites;   ///< The row of each call site.
+    std::vector<std::uint32_t> modelSites;  ///< The row of each call site.
+    /// The automatic variables of each scope with a name, of which reflection
+    /// knows nothing, as they have no storage of their own.
+    std::map<std::uint32_t, std::vector<std::uint32_t>> modelAutomatics;
     std::vector<std::uint32_t> modelOwners;  ///< The row that holds each row, once asked.
     // kirimasim: unordered-ok looked up by name, never iterated
     std::unordered_map<std::string, std::uint32_t> modelNames;
@@ -408,6 +418,24 @@ struct Vpi::Impl {
     void removeStatement(std::uint32_t callback);
     /// The row whose arrow leads to a statement, for a statement that has one.
     std::uint32_t holderOf(std::uint32_t row);
+    // The threads and their frames (vpi_running.cpp).
+    VpiThreads running;
+    bool runningWanted = false, runningWatched = false;
+    /// The handles of a thread or a frame, with UINT32_MAX, and of the
+    /// variables of a frame, by their rows.
+    std::map<std::pair<std::uint64_t, std::uint32_t>, vpiHandle> runningHandles;
+    /// All that goes with a thread or a frame.
+    std::map<std::uint64_t, std::vector<vpiHandle>> runningParts;
+    std::map<int, std::vector<std::uint32_t>> runningCallbacks;  ///< By reason, in order.
+    bool aboutRunning(const s_cb_data& data);
+    void watchRunning();
+    vpiHandle runningHandle(std::uint64_t thread, std::uint64_t frame);
+    vpiHandle runningVariable(std::uint64_t thread, std::uint64_t frame, std::uint32_t row);
+    void releaseRunning(std::uint64_t id);
+    vpiHandle registerRunning(const s_cb_data& data);
+    std::optional<vpiHandle> runningRelation(vpiHandle, PLI_INT32 relation);
+    std::optional<std::vector<vpiHandle>> runningItems(vpiHandle, PLI_INT32 relation);
+    std::optional<PLI_INT32> runningNumber(const Object&, PLI_INT32 property);
     // The callbacks and controls of assertions (vpi_assertion.cpp).
     /// By site, the callbacks on the assertion that it is, in order.
     std::vector<std::vector<std::uint32_t>> assertionCallbacks;
@@ -504,6 +532,7 @@ struct Vpi::Impl {
     void runtimeFailure(std::string text, const VpiObjectInfo* site = nullptr);
     void registrationError(std::string);
     vpiHandle add(Object);
+    void release(vpiHandle);
     Object* get(vpiHandle);
     VpiObjectInfo info(vpiHandle);
     const VpiArgument* argument(Object&);

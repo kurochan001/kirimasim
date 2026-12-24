@@ -4445,6 +4445,9 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                 if (!b_.dead) terminate(sir::Op::Ret, {}, pb.location);
                 break;
         }
+        if (foreignEnabled_)
+            statementPlaces_[&pb][Mark::Begin].push_back(
+                {sir::Owner::of(b_.proc), sir::kEntryBlock, 0});
         finishLexical();
     } catch (const Unsupported&) {
         dropProcesses(first);

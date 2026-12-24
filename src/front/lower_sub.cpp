@@ -325,7 +325,9 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
             }
             beginClassConstructor(*classType, sym.location);
         }
+        b_.beginning = &sym;
         lowerStatement(sym.getBody());
+        beginDeclared();
         // slang's stand-in for a hook is at its class, which has a place.
         if (!b_.dead)
             lowerReturn(nullptr, isHookPlaceholder(sym) ? classType->location : sym.location);
@@ -1314,6 +1316,7 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
             ops.push_back(Operand::frame(leafAt(*retTo, k).var));
     }
     Val result{Operand::temp(sir::TempId{0}), sir::voidType()};
+    placeStatement(&call, Mark::Call);
     if (construction) {
         if (baseConstruction)
             emitVoid(Op::ObjectBaseInit, std::move(ops), sl);

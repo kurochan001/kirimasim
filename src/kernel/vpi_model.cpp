@@ -433,11 +433,11 @@ unsigned arrowsOf(int type, PLI_INT32 relation) {
     for (const auto& arrow : arrows)
         if (arrow.relation == relation && from(arrow.set, arrow.only, type)) ways |= arrow.ways;
     if ((unnamedScope(type) || classType(type)) &&
-        (relation == vpiVariables || relation == vpiNamedEvent ||
+        (relation == vpiVariables || relation == vpiNamedEvent || relation == vpiNamedEventArray ||
          (variableType(relation) && relation != vpiVirtualInterfaceVar)))
         ways |= kMany;
-    if (classType(type) && (relation == vpiNamedEventArray || relation == vpiTaskFunc ||
-                            relation == vpiTask || relation == vpiFunction))
+    if (classType(type) &&
+        (relation == vpiTaskFunc || relation == vpiTask || relation == vpiFunction))
         ways |= kMany;
     return ways;
 }
@@ -492,6 +492,11 @@ void Vpi::Impl::modelLoad() {
         modelNames.emplace(declared, i);
         if (const auto known = reflected.find(declared); known != reflected.end())
             attach(i, known->second);
+        else if (model[i].scope < model.size() && !modelHidden(model[i]) &&
+                 std::ranges::contains(model[i].numbers, vpiAutomatic, &VpiModelNumber::property) &&
+                 (variableType(model[i].type) || model[i].type == vpiArrayVar ||
+                  model[i].type == vpiNamedEvent || model[i].type == vpiNamedEventArray))
+            modelAutomatics[model[i].scope].push_back(i);
     }
 }
 
@@ -579,8 +584,12 @@ vpiHandle Vpi::Impl::modelNamed(std::string_view path) {
     if (!member && type != vpiClassDefn && !primitiveType(type) && !primitiveArrayType(type) &&
         !instanceArrayType(type) && type != vpiTypeParameter && type != vpiModport &&
         type != vpiLetDecl && type != vpiSequenceDecl && type != vpiPropertyDecl &&
-        type != vpiSpecParam && !assertionType(type))
-        return nullptr;
+        type != vpiSpecParam && !assertionType(type)) {
+        const auto automatics = modelAutomatics.find(scope);
+        if (automatics == modelAutomatics.end() ||
+            !std::ranges::contains(automatics->second, found->second))
+            return nullptr;
+    }
     auto& made = modelHandles[found->second];
     if (!made) made = modelMake(found->second);
     return made;
@@ -717,7 +726,7 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
     // A call and a variable of a loop are in a scope that need not have a name.
     if (relation == vpiScope && source->scope < model.size() &&
         (object->kind == Kind::Call || object->kind == Kind::Object ||
-         object->kind == Kind::Argument))
+         object->kind == Kind::Argument || object->frame != 0))
         return modelHandle(source->scope);
     if (relation == vpiProcess && statementType(source->type)) return modelProcess(*source);
     if (classType(relation) && (arrowsOf(object->info.kind, relation) & kOne) == 0)

@@ -730,7 +730,7 @@ MUTANTS = [
     ('class front: virtual methods use their dynamic slot', 'src/front/lower_sub.cpp', 'bool dynamic = method && isVirtualMethod(sym) && !qualified;', 'bool dynamic = method && isVirtualMethod(sym) && !qualified && false;'),
     ('class front: super and explicit qualifiers select direct calls', 'src/front/lower_sub.cpp', 'bool dynamic = method && isVirtualMethod(sym) && !qualified;', 'bool dynamic = method && isVirtualMethod(sym);\n    static_cast<void>(qualified);'),
     ('class front: shallow copy is distinct from a compatible view', 'src/front/lower_expr.cpp', 'return emit(Op::ObjectCopy, typeOf(*e.type, sl),', 'return emit(Op::ObjectView, typeOf(*e.type, sl),'),
-    ('class front: receivers remain captured through argument effects', 'src/front/lower_sub.cpp', '    Val result{Operand::temp(sir::TempId{0}), sir::voidType()};\n    if (construction)', '    if (method && call.thisClass()) ops[1] = lowerExpr(*call.thisClass()).op;\n    Val result{Operand::temp(sir::TempId{0}), sir::voidType()};\n    if (construction)'),
+    ('class front: receivers remain captured through argument effects', 'src/front/lower_sub.cpp', '    Val result{Operand::temp(sir::TempId{0}), sir::voidType()};\n    placeStatement(&call, Mark::Call);', '    if (method && call.thisClass()) ops[1] = lowerExpr(*call.thisClass()).op;\n    Val result{Operand::temp(sir::TempId{0}), sir::voidType()};\n    placeStatement(&call, Mark::Call);'),
     ('class front: cast destinations are captured before the source', 'src/front/lower_class.cpp', '    const auto target = captureTarget(destination, sl);\n    if (impossibleCast(call)) return lowerImpossibleCast(call, required);\n    const auto source = lowerExpr(*call.arguments()[1]);', '    if (impossibleCast(call)) return lowerImpossibleCast(call, required);\n    const auto source = lowerExpr(*call.arguments()[1]);\n    const auto target = captureTarget(destination, sl);'),
     ('class front: virtual tasks share a waiting ABI', 'src/front/lower_sub.cpp', 's.kind == sir::SubroutineKind::Task && (isVirtualMethod(sym) || mayWait(sym.getBody()))', 's.kind == sir::SubroutineKind::Task && mayWait(sym.getBody())'),
     ("class front: a virtual task call ignores the slot suspension contract", "src/front/lower_sub.cpp",
@@ -2204,7 +2204,8 @@ MUTANTS = [
      'bool hasReusableObject() const noexcept { return true; }'),
     ('event instruction collection: deferred input pins end before publication', 'src/vm/vm.cpp',
      'if (const auto bound = bindArgs(f, body, sub, args, act_.varsId); bound != Exit::Ret)\n'
-     '            return bound;\n        inputPins.clear();',
+     '            return bound;\n        if (threadRows_) [[unlikely]]\n'
+     '            enterRoutine(f, body, act_.varsId, nullptr);\n        inputPins.clear();',
      'inputPins.clear();\n'
      '        if (const auto bound = bindArgs(f, body, sub, args, act_.varsId); bound != Exit::Ret)\n'
      '            return bound;'),
@@ -3901,7 +3902,8 @@ MUTANTS = [
      "    return nullptr;"),
     ("kernel: a VPI element is found by walking every handle made (#198)",
      "src/kernel/vpi_api.cpp",
-     "        if (const auto found = h.firstOfName.find(info.name); found != h.firstOfName.end())\n"
+     "        if (const auto found = h.firstOfName.find(info.name);\n"
+     "            found != h.firstOfName.end() && source->frame == 0)\n"
      "            return reinterpret_cast<vpiHandle>(h.objects[found->second].get());",
      "        for (std::size_t i = 0; i < h.objects.size(); ++i)\n"
      "            if (h.objects[i]->live &&\n"

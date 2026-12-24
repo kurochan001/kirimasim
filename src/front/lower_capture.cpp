@@ -27,16 +27,19 @@ void Lowerer::ensureLexical() {
     initLexical(b_.isSub && design_.subroutine(b_.sub).automatic);
 }
 void Lowerer::pushLexical(bool automatic, std::optional<std::uint32_t> control,
-                          slang::SourceLocation sl) {
+                          slang::SourceLocation sl, const void* statement) {
     ensureLexical();
     if (b_.lexicalStack.empty()) return;
     const auto index = b_.lexical.size();
-    b_.lexical.push_back({b_.lexicalStack.back(), automatic, automatic, sir::kNone, control});
+    b_.lexical.push_back(
+        {b_.lexicalStack.back(), automatic, automatic, sir::kNone, control, {}, statement});
     b_.lexicalStack.push_back(index);
     b_.lexicalEdits.push_back({b_.block, block(b_.block).instrs.size(), index, true, loc(sl)});
 }
 void Lowerer::popLexical(slang::SourceLocation sl) {
     if (b_.lexicalStack.size() <= 1) return;
+    if (const auto* statement = b_.lexical[b_.lexicalStack.back()].statement)
+        placeStatement(statement, Mark::End);
     if (!b_.dead)
         b_.lexicalEdits.push_back(
             {b_.block, block(b_.block).instrs.size(), b_.lexicalStack.back(), false, loc(sl)});
@@ -112,6 +115,8 @@ void Lowerer::qualifyReferenceBindings() {
 void Lowerer::unwindLexical(std::size_t depth, slang::SourceLocation sl) {
     for (std::size_t i = b_.lexicalStack.size(); i-- > depth;) {
         const auto index = b_.lexicalStack[i];
+        if (const auto* statement = b_.lexical[index].statement)
+            placeStatement(statement, Mark::End);
         if (index != 0)
             b_.lexicalEdits.push_back(
                 {b_.block, block(b_.block).instrs.size(), index, false, loc(sl)});
@@ -119,28 +124,48 @@ void Lowerer::unwindLexical(std::size_t depth, slang::SourceLocation sl) {
             emitVoid(sir::Op::ScopeLeave, {sir::Operand::scope(*control)}, sl);
     }
 }
-void Lowerer::placeStatement(const void* statement, bool end) {
-    if (foreignEnabled_ && !b_.dead)
-        b_.places.push_back(
-            {statement, end, b_.block, block(b_.block).instrs.size(), b_.lexicalEdits.size()});
+void Lowerer::placeStatement(const void* statement, Mark mark) {
+    if (!foreignEnabled_ || b_.dead) return;
+    b_.places.push_back(
+        {statement, mark, b_.block, block(b_.block).instrs.size(), b_.lexicalEdits.size()});
+}
+void Lowerer::beginDeclared() {
+    if (const auto* scope = std::exchange(b_.beginning, nullptr))
+        placeStatement(scope, Mark::Begin);
 }
 /// Ends the body of an always procedure whose event control is its triggers:
 /// the process waits at it from the start and after each round.
 void Lowerer::endFixedControl(const ast::Statement& control, slang::SourceLocation at) {
     if (lineCoverage_) hitFixedControl(control);
     if (foreignEnabled_)
-        statementPlaces_[&control].starts.push_back(
+        statementPlaces_[&control][Mark::Start].push_back(
             {sir::Owner::of(b_.proc), sir::kEntryBlock, sir::ModelPlace::kStart});
     placeStatement(&control);
     if (!b_.dead) terminate(sir::Op::Ret, {}, at);
 }
 void Lowerer::finishLexical() {
     const auto body = b_.isSub ? sir::Owner::of(b_.sub) : sir::Owner::of(b_.proc);
+    // Nothing executes where a statement went on only for the next to begin.
+    std::vector<sir::ModelPlace>* resumed = nullptr;
     const auto place = [&](const Body::Place& p, std::size_t at) {
-        auto& known = statementPlaces_[p.statement];
-        (p.end ? known.ends : known.starts)
-            .push_back({body, p.block, static_cast<std::uint32_t>(at)});
+        const sir::ModelPlace here{body, p.block, static_cast<std::uint32_t>(at)};
+        auto& places = statementPlaces_[p.statement][p.mark];
+        if (p.mark == Mark::Start || p.mark == Mark::Resume) {
+            if (resumed != nullptr && resumed->back().block == here.block &&
+                resumed->back().instr == here.instr)
+                resumed->pop_back();
+            resumed = p.mark == Mark::Resume ? &places : nullptr;
+        }
+        places.push_back(here);
     };
+    if (foreignEnabled_ && !(b_.isSub && sir::readsWaiterFrame(design_.subroutine(b_.sub).kind)))
+        for (const auto& [symbol, field] : b_.frameVars)
+            if (frameVar(field).captureSource == sir::kNone)
+                homes_[symbol].push_back({body, field});
+    const auto before = [](const auto& a, const auto& b) {
+        return std::pair{a.block.index(), a.position} < std::pair{b.block.index(), b.position};
+    };
+    std::ranges::stable_sort(b_.places, before);
     if (activationInfo().scopes.empty()) {
         for (const auto& p : b_.places)
             place(p, p.position);
@@ -148,15 +173,11 @@ void Lowerer::finishLexical() {
     }
     // Edits refer to original instruction positions. Stable order preserves
     // empty scopes and interleaves automatic exits with named control exits.
-    const auto before = [](const auto& a, const auto& b) {
-        return std::pair{a.block.index(), a.position} < std::pair{b.block.index(), b.position};
-    };
     std::vector<std::size_t> order(b_.lexicalEdits.size());
     std::iota(order.begin(), order.end(), std::size_t{0});
     std::ranges::stable_sort(order, [&](std::size_t a, std::size_t b) {
         return before(b_.lexicalEdits[a], b_.lexicalEdits[b]);
     });
-    std::ranges::stable_sort(b_.places, before);
     std::size_t next = 0;
     std::size_t placed = 0;
     for (std::size_t i = 0; i < blocks().size(); ++i) {

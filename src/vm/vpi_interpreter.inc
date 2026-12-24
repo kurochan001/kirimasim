@@ -11,24 +11,33 @@ static kernel::VpiType foreignType(sir::Type type) {
 // refPlace. No read, write, evaluation or retention of the activation.
 static bool sameForeignActivation(const kernel::VpiBinding& a, const kernel::VpiBinding& b) {
     const auto& vm = *static_cast<const Interpreter*>(a.owner);
-    const W4 left{a.first, a.second}, right{b.first, b.second};
-    if (isScopedRef(left) != isScopedRef(right)) return false;
-    if (!isScopedRef(left))
-        return left.a == right.a && vm.liveOrdinary(left) && vm.liveOrdinary(right);
-    const auto x = vm.references_.resolve(left.a, 0, a.rootWidth);
-    const auto y = vm.references_.resolve(right.a, 0, b.rootWidth);
-    return x && y && x.value.binding.token() == y.value.binding.token() &&
-           x.value.binding.field() == y.value.binding.field() &&
-           x.value.element == y.value.element && x.value.lsb == y.value.lsb;
+    return vm.foreignPlace(a).same(vm.foreignPlace(b));
+}
+/// The storage of a binding that is not to a slot: what a reference to a
+/// variable of an activation leads to, or a variable of a frame by its row.
+detail::FrameValue foreignPlace(const kernel::VpiBinding& binding) const {
+    const auto element = std::uint64_t{binding.slot.elem};
+    if (binding.read != &readFrameVariable)
+        return refPlace({binding.first, binding.second},
+                        element * kernel::wide::chunks(binding.rootWidth), binding.rootWidth);
+    const VarsId vars{static_cast<std::uint32_t>(binding.first >> 32U)};
+    if (vars.index() >= varSets_.size() || !varSets_[vars.index()].live ||
+        varSets_[vars.index()].referenceGeneration != binding.generation)
+        return {{}, 0};
+    return framePlace(varSets_[vars.index()].body, vars,
+                      sir::FrameVarId{static_cast<std::uint32_t>(binding.first)}, element);
 }
 static bool readForeignBinding(const kernel::VpiBinding& binding, std::span<W4> out) {
-    auto& vm = *static_cast<Interpreter*>(binding.owner);
-    return vm.refPlace({binding.first, binding.second}, 0, binding.rootWidth)
+    return static_cast<const Interpreter*>(binding.owner)
+               ->foreignPlace(binding)
                .read(out, binding.slot.lsb, binding.slot.width) == kernel::ActivationError::None;
 }
+static bool readFrameVariable(const kernel::VpiBinding& binding, std::span<W4> out) {
+    return readForeignBinding(binding, out);
+}
 static bool writeForeignBinding(const kernel::VpiBinding& binding, std::span<const W4> value) {
-    auto& vm = *static_cast<Interpreter*>(binding.owner);
-    return vm.refPlace({binding.first, binding.second}, 0, binding.rootWidth)
+    return static_cast<const Interpreter*>(binding.owner)
+               ->foreignPlace(binding)
                .write(value, binding.slot.lsb, binding.slot.width) == kernel::ActivationError::None;
 }
 struct ArgumentEvaluation {
@@ -373,9 +382,17 @@ void vpiModel(std::vector<kernel::VpiModelObject>& rows, std::vector<std::string
         row.asserts.reserve(source.asserts.size());
         for (const auto& assertion : source.asserts)
             row.asserts.push_back({assertion.site, assertion.predicates});
-        row.executes = !source.places.empty();
     }
+    for (const auto& execution : d_.modelExecutions)
+        rows[execution.row].executes = !execution.places.empty();
 }
+/// Where a row of the object model is in the bodies.
+const sir::ModelExecution& executionOf(std::uint32_t row) const {
+    const auto found =
+        std::ranges::lower_bound(d_.modelExecutions, row, {}, &sir::ModelExecution::row);
+    return found != d_.modelExecutions.end() && found->row == row ? *found : nowhere_;
+}
+const sir::ModelExecution nowhere_;
 bool vpiInEffect(std::uint32_t row, const kernel::SlotPart* part) const {
     return std::ranges::any_of(d_.objectModel[row].overrides, [&](const auto process) {
         const auto* frame =
@@ -388,10 +405,15 @@ bool vpiInEffect(std::uint32_t row, const kernel::SlotPart* part) const {
 /// instruction before which they are about to execute or have executed. For a
 /// disable, that is the instruction that does it. The instruction itself
 /// says that it is watched, so that no other pays for the question.
+/// What happens to a scope at an instruction.
+enum class ScopeMark : std::uint8_t { Start, Begin, End };
 struct Watched {
     std::vector<std::uint32_t> ended;  ///< Those that have executed.
     std::vector<std::uint32_t> rows;   ///< In order: a statement before those in it.
-    ScalarCode* word = nullptr;        ///< Its decoded word, and what that does.
+    /// The scopes that begin or end here, while the threads are watched.
+    std::vector<std::pair<std::uint32_t, ScopeMark>> scopes;
+    bool kept = false;           ///< Watched also without any of these.
+    ScalarCode* word = nullptr;  ///< Its decoded word, and what that does.
     ScalarOp op = ScalarOp::Watched;
 };
 std::map<const sir::Instr*, Watched> watched_;
@@ -400,8 +422,8 @@ std::set<std::uint32_t> watchedStarts_;
 bool interpretsAll_ = false;
 
 void watchStatement(std::uint32_t row, bool after, bool on) {
-    const auto& object = d_.objectModel[row];
-    for (const auto& place : after ? object.ends : object.places) {
+    const auto& execution = executionOf(row);
+    for (const auto& place : after ? execution.ends : execution.places) {
         if (place.instr == sir::ModelPlace::kStart) {
             if (on)
                 watchedStarts_.insert(row);
@@ -409,34 +431,19 @@ void watchStatement(std::uint32_t row, bool after, bool on) {
                 watchedStarts_.erase(row);
             continue;
         }
-        const auto body = place.body.kind == sir::Owner::Kind::Process
-                              ? bodyOfProcess(place.body.asProcess())
-                              : bodyOf(place.body.asSubroutine());
+        const auto body = bodyAt(place.body);
         const auto b = place.block.index();
-        const auto& in = bodyBlocks(body)[b].instrs[place.instr];
-        auto& info = info_[body.index()][b][place.instr];
-        auto& entry = watched_[&in];
-        auto& rows = after ? entry.ended : entry.rows;
         if (on) {
+            auto& entry = watchInstruction(body, b, place.instr);
+            auto& rows = after ? entry.ended : entry.rows;
             rows.insert(std::ranges::lower_bound(rows, row), row);
-            if ((info.apart & InstrInfo::kWatched) != 0) continue;
-            info.apart |= InstrInfo::kWatched;
-            // A copy of a slot has no instructions of its own to stop at.
-            transfers_[body.index()] = nullptr;
-            auto& words = scalarBlocks_[body.index()][b];
-            const auto word = std::ranges::find(words, &in, &ScalarCode::source);
-            if (word == words.end()) continue;
-            // Words that run as one are apart again.
-            for (auto at = word; word - at < 3; --at) {
-                if (at->op == ScalarOp::ScaledOffset) at->op = ScalarOp::Move;
-                if (at == words.begin()) break;
-            }
-            entry.word = &*word;
-            entry.op = std::exchange(word->op, ScalarOp::Watched);
         } else {
-            std::erase(rows, row);
-            if (!entry.rows.empty() || !entry.ended.empty()) continue;
-            info.apart &= static_cast<std::uint8_t>(~InstrInfo::kWatched);
+            const auto& in = instrAt(place);
+            auto& entry = watched_[&in];
+            std::erase(after ? entry.ended : entry.rows, row);
+            if (entry.kept || !entry.rows.empty() || !entry.ended.empty()) continue;
+            info_[body.index()][b][place.instr].apart &=
+                static_cast<std::uint8_t>(~InstrInfo::kWatched);
             if (entry.word) entry.word->op = entry.op;
             watched_.erase(&in);
         }
@@ -446,6 +453,26 @@ void watchStatement(std::uint32_t row, bool after, bool on) {
     if (on && !std::exchange(interpretsAll_, true))
         for (auto& f : frames_)
             interpretFrame(f);
+}
+Watched& watchInstruction(BodyId body, std::size_t b, std::size_t k) {
+    const auto& in = bodyBlocks(body)[b].instrs[k];
+    auto& info = info_[body.index()][b][k];
+    auto& entry = watched_[&in];
+    if ((info.apart & InstrInfo::kWatched) != 0) return entry;
+    info.apart |= InstrInfo::kWatched;
+    // A copy of a slot has no instructions of its own to stop at.
+    transfers_[body.index()] = nullptr;
+    auto& words = scalarBlocks_[body.index()][b];
+    const auto word = std::ranges::find(words, &in, &ScalarCode::source);
+    if (word == words.end()) return entry;
+    // Words that run as one are apart again.
+    for (auto at = word; word - at < 3; --at) {
+        if (at->op == ScalarOp::ScaledOffset) at->op = ScalarOp::Move;
+        if (at == words.begin()) break;
+    }
+    entry.word = &*word;
+    entry.op = std::exchange(word->op, ScalarOp::Watched);
+    return entry;
 }
 static void interpretFrame(Frame& f) {
     f.island = nullptr;
@@ -460,16 +487,40 @@ static bool endsActivity(const sir::Instr& in) {
 [[gnu::noinline]] std::optional<Exit> statementsAt(Frame& f, const sir::Instr& in, bool wasStopped,
                                                    bool wasFinished) {
     // A callback may take any of them away.
-    const auto [ended, rows, word, op] = watched_.at(&in);
+    const auto [ended, rows, noted, kept, word, op] = watched_.at(&in);
+    auto scopes = noted;
+    const auto tell = [&](std::uint32_t row, bool after) {
+        const bool watching = threadRows_ != nullptr;
+        const At at(*this, here(f, in, row));
+        vpi_.atStatement(row, after);
+        if (watching || threadRows_ == nullptr) return !sched_.ending();
+        // The callback asked for a thread: from this statement on, what begins
+        // here is noted as it does.
+        scopes = watched_.at(&in).scopes;
+        std::erase_if(scopes, [&](const auto& scope) {
+            return after ? scope.second == ScopeMark::End : scope.first < row;
+        });
+        return !sched_.ending();
+    };
     for (const auto row : ended) {
         if (endsActivity(in) && d_.objectModel[row].type == vpiDisable) continue;
-        vpi_.atStatement(row, true);
+        if (!tell(row, true)) return Exit::Stop;
+    }
+    auto next = rows.begin();
+    for (std::size_t i = 0; i < scopes.size(); ++i) {
+        const auto [scope, mark] = scopes[i];
+        // A block starts after its statement, and ends after those in it.
+        while (next != rows.end() &&
+               (mark == ScopeMark::End ? rowIn(*next, scope) : *next <= scope))
+            if (!tell(*next++, false)) return Exit::Stop;
+        const At at(*this, here(f, in));
+        scopeAt(f, scope, mark, in);
         if (sched_.ending()) return Exit::Stop;
     }
-    for (const auto row : rows) {
-        vpi_.atStatement(row, false);
-        if (sched_.ending()) return Exit::Stop;
-    }
+    while (next != rows.end())
+        if (!tell(*next++, false)) return Exit::Stop;
+    if (&f == running_ && !f.records.empty() && f.records.back().body == act_.body)
+        f.records.back().at = &in;
     if (!wasStopped && sched_.programStopped(f.kernelId)) return Exit::Killed;
     if (!wasFinished && f.finished) return Exit::Killed;
     return std::nullopt;
@@ -715,6 +766,7 @@ bool prepareVpi() {
                    static_cast<Interpreter*>(owner)->watchStatement(row, after, on);
                },
                this);
+    vpi_.threads(vpiThreads());
     if (!prepareVpiTiming()) return false;
     const auto routines = vpi_.routines();
     for (std::uint32_t b = 0; b < info_.size(); ++b) {

@@ -2,7 +2,7 @@
 
 [日本語](vpi-running-objects-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-24. Status: **approved 2026-12-24** under the maintainer's standing approval of recommended options. V7a is implemented (2026-12-24, [what it found](#what-v7a-found)); the other steps are not. This is part V7 of the [object model of VPI](vpi-object-model-proposal.md) and plans [#265](https://github.com/kurochan001/kirimasim/issues/265) and the rest of [#267](https://github.com/kurochan001/kirimasim/issues/267). Clauses are those of IEEE 1800-2023.
+Date: 2026-12-24. Status: **approved 2026-12-24** under the maintainer's standing approval of recommended options. V7a and V7b are implemented (2026-12-24, [V7a](#what-v7a-found), [V7b](#what-v7b-found)); the other steps are not. This is part V7 of the [object model of VPI](vpi-object-model-proposal.md) and plans [#265](https://github.com/kurochan001/kirimasim/issues/265) and the rest of [#267](https://github.com/kurochan001/kirimasim/issues/267). Clauses are those of IEEE 1800-2023.
 
 ## What is missing
 
@@ -90,3 +90,35 @@ The cost was measured against the version before, in instructions retired on an 
 | The same with a library that does nothing | +8.3%, and 35 MB more memory |
 
 The last row is the time to list the places of about 16,000 statements of UVM and does not grow with the length of the run.
+
+## What V7b found
+
+The rules are in [VPI_SPEC, "Threads and frames"](../spec/VPI_SPEC.md#threads-and-frames).
+
+| Point | Result |
+| --- | --- |
+| Where the statement of a frame is | The last place at or before the instruction is not enough. After a statement inside it, a loop or a block goes on without a new start, so the rows have a third list, `resumes` |
+| What identifies a thread and a frame | Numbers of their own that are never used again. The numbers of the VM's records and variables are used again |
+| Blocks | They have no activation of their own in the VM, which knows only calls. The VM notes the frames while an application looks, from the places where blocks begin and end. The first request in the middle of a run finds them from where each thread stands |
+| Variables that were removed as unused | None are, with a library loaded. Every automatic variable of a type that VPI can show has its storage |
+| Memory of the rows | The places are now a list of their own. 16,000 of the 128,000 rows of a small UVM test are in a body, and the others paid for six empty lists each |
+| Handles | The objects of threads, frames and iterators gave their memory back only at the end of the run. Their places are now used again, and their handles are numbers that are not |
+
+The matrix `cli/vpi_threads` compares 867 designs with a model of the scheduler, in both tiers and from a saved design. It found these faults before the part was finished.
+
+| Found | Cause |
+| --- | --- |
+| A second frame for each iteration of a `for` | The scope of its variable begins again at the step |
+| A `shortreal` variable read as a nonsense value | Only variables with static storage were converted |
+| The wrong origin of a thread whose first block is named elsewhere | The first row of a body was taken, not the outermost |
+| A waiting thread shown at the `fork` before the wait | A place of resumption was hidden behind the end of a scope |
+| The first statement of a block shown as executing while its frame begins | A frame that begins or ends had no rule of its own |
+| Automatic variables, arguments and results missing among the variables of their scope and from the search by name | Only declarations with static storage were listed (37.12) |
+
+The cost, against V7a, in instructions retired on an Arm machine:
+
+| Run | Change |
+| --- | ---: |
+| Five circuits on the VM, no library, for each cycle | +0.04% to +0.7% |
+| A small UVM test, no library | −0.5%, and 10 MB less memory |
+| The same with a library that does nothing | +1.7%, and 6 MB less memory |

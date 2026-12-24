@@ -205,11 +205,26 @@ public:
             }
         for (const auto& [name, method] : methods_)
             finish(method);
+        std::map<Source, std::vector<sir::ModelHome>> homes;
+        for (const auto& [symbol, places] : l_.homes_)
+            if (classAround(*symbol) != nullptr) homes[origin(*symbol)].append_range(places);
+        for (const auto& [row, source] : variables_)
+            if (const auto known = homes.find(source); known != homes.end())
+                execution(row).homes = known->second;
+        l_.design_.modelExecutions.reserve(executions_.size());
+        for (auto& [row, one] : executions_)
+            l_.design_.modelExecutions.push_back(std::move(one));
     }
 
 private:
     using Row = std::uint32_t;
     Lowerer& l_;
+    std::map<Row, sir::ModelExecution> executions_;
+    sir::ModelExecution& execution(Row row) {
+        auto& one = executions_[row];
+        one.row = row;
+        return one;
+    }
     std::vector<sir::ModelObject>& rows_;
     // kirimasim: unordered-ok looked up only
     std::unordered_map<std::string, Row> declared_;
@@ -234,11 +249,15 @@ private:
     /// A method of a class: its statements belong to the definition, as it is
     /// written once, and execute where any specialization of it does.
     using Source = std::pair<const slang::syntax::SyntaxNode*, int>;
+    /// Which of the instructions of a source become those of a row.
+    enum class Part : std::uint8_t { Statement, Scope, Call };
     struct Method {
         Row body = kNoRow;
-        std::vector<std::pair<Row, Source>> statements;
+        std::vector<std::tuple<Row, Source, Part>> parts;
         std::vector<std::pair<Row, const ast::SubroutineSymbol*>> made;  ///< By specializations.
     };
+    /// The automatic variables of the methods, whose rows are the definition's too.
+    std::vector<std::pair<Row, Source>> variables_;
     std::map<std::pair<Row, std::string_view>, Method> methods_;
     Method* method_ = nullptr;  ///< The one whose statements are being given.
     /// The scope and the procedure that are being given, for the names in the
@@ -289,7 +308,34 @@ private:
         if (!added) return found->second;
         const auto row = declare(symbol, type);
         known[&symbol] = row;
+        home(symbol, row);
         return row;
+    }
+    /// Where an automatic variable is while its scope is active (37.43).
+    void home(const ast::Symbol& symbol, Row row) {
+        const auto* variable = symbol.as_if<ast::VariableSymbol>();
+        if (variable == nullptr || variable->kind == ast::SymbolKind::ClassProperty ||
+            variable->lifetime != ast::VariableLifetime::Automatic)
+            return;
+        if (classAround(symbol) != nullptr) {
+            const auto source = origin(symbol);
+            if (definition_ == nullptr || source.first == nullptr) return;
+            variables_.emplace_back(row, source);
+        } else if (const auto known = l_.homes_.find(&symbol); known != l_.homes_.end())
+            execution(row).homes = known->second;
+        else
+            return;
+        number(row, vpi::Automatic, 1);
+        number(row, vpi::AllocScheme, vpi::AutomaticScheme);
+        if (rows_[row].scope == kNoRow) rows_[row].scope = holder(symbol);
+    }
+    /// Where a variable of a method is declared: by a declaration of its own, or
+    /// by the function whose result it is.
+    static Source origin(const ast::Symbol& symbol) {
+        if (const auto* syntax = symbol.getSyntax()) return {syntax, -1};
+        const auto* routine = symbol.getParentScope()->asSymbol().as_if<ast::SubroutineSymbol>();
+        if (routine == nullptr || routine->returnValVar != &symbol) return {nullptr, -1};
+        return {routine->getSyntax(), -2};
     }
     /// The class that something is in, at any depth.
     static const ast::ClassType* classAround(const ast::Symbol& symbol) {
@@ -457,7 +503,9 @@ private:
              scope = scope->asSymbol().getParentScope()) {
             const auto& owner = scope->asSymbol();
             using K = ast::SymbolKind;
-            if (&owner == definition_) return defined_.at(definition_);
+            if (definition_ != nullptr)
+                if (const auto known = defined_.find(&owner); known != defined_.end())
+                    return known->second;
             // One that no full name shows is known once its statement is.
             if (const auto known = symbols_.find(&owner); known != symbols_.end())
                 return known->second;
@@ -1425,6 +1473,7 @@ private:
         }
         if (const auto site = l_.foreignSiteOf_.find(&e); site != l_.foreignSiteOf_.end())
             rows_[row].site = site->second;
+        places(row, e, Part::Call);
         return row;
     }
 
@@ -1994,21 +2043,42 @@ private:
     }
     /// Where the statement of a row executes, for 38.36.1: a statement, or an
     /// assignment in the header of a loop by its expression or variable.
-    void places(Row row, const auto& statement) {
+    /// For 37.43 and 37.44 also where a block begins and ends, and what calls.
+    void places(Row row, const auto& part, Part what = Part::Statement) {
         if (method_ != nullptr)
-            method_->statements.emplace_back(row, sourceOf(statement));
-        else if (const auto known = l_.statementPlaces_.find(&statement);
-                 known != l_.statementPlaces_.end() && rows_[row].places.empty())
-            place(row, known->second);
+            method_->parts.emplace_back(row, sourceOf(part), what);
+        else if (const auto known = l_.statementPlaces_.find(&part);
+                 known != l_.statementPlaces_.end())
+            place(row, known->second, what);
     }
-    void place(Row row, const Lowerer::Executions& known) {
-        rows_[row].places = known.starts;
-        rows_[row].ends = known.ends;
+    void place(Row row, const Lowerer::Executions& known, Part what) {
+        using Mark = Lowerer::Mark;
+        auto& to = execution(row);
+        const auto take = [&](std::vector<sir::ModelPlace>& places, Mark mark) {
+            if (places.empty()) places = known[mark];
+        };
+        switch (what) {
+            case Part::Statement:
+                take(to.places, Mark::Start);
+                take(to.resumes, Mark::Resume);
+                if (!isBlock(rows_[row].type)) take(to.ends, Mark::End);
+                break;
+            case Part::Scope:
+                take(to.begins, Mark::Begin);
+                take(to.ends, Mark::End);
+                break;
+            case Part::Call: take(to.calls, Mark::Call); break;
+        }
+    }
+    static bool isBlock(vpi::N type) {
+        return type == vpi::Begin || type == vpi::NamedBegin || type == vpi::Fork ||
+               type == vpi::NamedFork;
     }
     static Source sourceOf(const ast::Statement& s) { return {s.syntax, static_cast<int>(s.kind)}; }
     static Source sourceOf(const ast::Expression& e) { return {e.syntax, -1}; }
     static Source sourceOf(const ast::VariableSymbol& v) { return {v.getSyntax(), -1}; }
     static Source sourceOf(const ast::SubroutineSymbol& r) { return {r.getSyntax(), -1}; }
+    static Source sourceOf(const ast::ProceduralBlockSymbol& p) { return {p.getSyntax(), -1}; }
     void finish(const Method& method) {
         std::map<Source, Lowerer::Executions> places;
         std::map<Source, std::vector<sir::ModelAssertion>> sites;  ///< Of immediate assertions.
@@ -2016,9 +2086,9 @@ private:
             const auto take = [&](const Source& source, const void* part) {
                 if (const auto known = l_.statementPlaces_.find(part);
                     known != l_.statementPlaces_.end() && source.first != nullptr) {
-                    auto& all = places[source];
-                    all.starts.append_range(known->second.starts);
-                    all.ends.append_range(known->second.ends);
+                    auto& all = places[source].marks;
+                    for (std::size_t mark = 0; mark < all.size(); ++mark)
+                        all[mark].append_range(known->second.marks[mark]);
                 }
             };
             const auto add = [&](const auto& part) { take(sourceOf(part), &part); };
@@ -2038,17 +2108,23 @@ private:
                             add(*e);
                     }
                     v.visitDefault(node);
+                } else if constexpr (std::is_base_of_v<ast::Expression,
+                                                       std::decay_t<decltype(node)>>) {
+                    if constexpr (std::is_same_v<ast::CallExpression, std::decay_t<decltype(node)>>)
+                        add(node);
+                    v.visitDefault(node);
                 }
             });
             symbol->getBody().visit(visitor);
             take(sourceOf(*symbol), &symbol->getBody());  // Its unwritten begin.
+            take(sourceOf(*symbol), symbol);
             link(row, 0, method.body);
         }
-        for (const auto& [row, statement] : method.statements) {
-            if (const auto known = places.find(statement);
-                known != places.end() && rows_[row].places.empty())
-                place(row, known->second);
-            if (const auto known = sites.find(statement); known != sites.end())
+        for (const auto& [row, source, what] : method.parts) {
+            if (const auto known = places.find(source); known != places.end())
+                place(row, known->second, what);
+            if (const auto known = sites.find(source);
+                known != sites.end() && what == Part::Statement)
                 rows_[row].asserts = known->second;
         }
     }
@@ -2223,6 +2299,9 @@ private:
                     if (inner != kNoRow && isAssertion(rows_[inner].type) &&
                         classAround(*block.blockSymbol) == nullptr)
                         rows_[inner].declared = l_.foreignPath(*block.blockSymbol);
+                    // 37.12, detail 2: a loop with variables of its own is a scope.
+                    if (inner != kNoRow && !block.blockSymbol->empty())
+                        places(inner, s, Part::Scope);
                     return inner;
                 }
                 const bool fork = block.blockKind != ast::StatementBlockKind::Sequential;
@@ -2254,6 +2333,7 @@ private:
                 if (block.blockSymbol != nullptr) place_ = block.blockSymbol;
                 body(row, 0, &block.body, block.blockSymbol != nullptr ? row : scope);
                 place_ = around;
+                if (block.blockSymbol != nullptr) places(row, s, Part::Scope);
                 return row;
             }
             case S::ExpressionStatement: {
@@ -2361,6 +2441,8 @@ private:
                         link(first, vpi::Rhs, expression(*e, inside));
                     link(row, vpi::ForInitStmt, first);
                 }
+                for (const auto* variable : loop.loopVars)
+                    link(row, 0, local(*variable, inside));
                 const auto header = [&](const ast::Expression& e) {
                     const auto made = step(e, inside);
                     places(made, e);
@@ -2743,6 +2825,8 @@ private:
             text(reference, vpi::FullName, inner.getHierarchicalPath());
             link(reference, 0, row);
             link(row, vpi::Expr, reference);
+            // In a frame it is a variable (37.43).
+            declared(inner, typeOfValue(inner));
         } else
             link(row, vpi::Expr, declared(inner, typeOfValue(inner)));
         link(owner, 0, row);
@@ -3649,6 +3733,7 @@ private:
         }
         const auto* around = std::exchange(place_, &symbol);
         method_ = &known;
+        places(row, symbol, Part::Scope);
         known.body = routineBody(symbol, row);
         link(row, 0, known.body);
         method_ = nullptr;
@@ -3672,7 +3757,7 @@ private:
         const bool several = statementsIn(routine.getBody()) > 1;
         auto made = several ? make(vpi::Begin, routine.location, row) : kNoRow;
         if (several && method_ != nullptr)
-            method_->statements.emplace_back(made, sourceOf(routine));
+            method_->parts.emplace_back(made, sourceOf(routine), Part::Statement);
         else if (several)
             places(made, routine.getBody());
         each(routine.getBody(), row, [&](Row part) {
@@ -3854,6 +3939,7 @@ private:
                                : kind == P::AlwaysFF    ? vpi::AlwaysFF
                                : kind == P::AlwaysLatch ? vpi::AlwaysLatch
                                                         : vpi::Always);
+                    places(row, block, Part::Scope);
                     procedure_ = &block;
                     body(row, 0, &block.getBody(), scope);
                     procedure_ = nullptr;
@@ -3865,6 +3951,7 @@ private:
                     if (routine.name.empty() || routine.flags.has(ast::MethodFlags::DPIImport))
                         break;
                     const auto row = within(routine, scope);
+                    places(row, routine, Part::Scope);
                     result(row, routine);
                     for (const auto* argument : routine.getArguments())
                         declaration(row, *argument, argument->direction);

@@ -77,9 +77,9 @@ inline constexpr N Size = 4, DefName = 9, Direction = 20, TermIndex = 30, Streng
                    ArrayType = 606, RandType = 610, IsModPort = 669, LocalParam = 70, FuncType = 44,
                    InputEdge = 651, OutputEdge = 652, UserDefn = 45, Import = 726, Virtual = 635,
                    Automatic = 50, Visibility = 620, AccessType = 604, AllocScheme = 658,
-                   ConstantVariable = 612, Method = 645, ClassKind = 640, DistType = 625,
-                   IsClockInferred = 649, IsCoverSequence = 659, OpStrong = 656, StartLine = 661,
-                   Column = 662, EndLine = 663, EndColumn = 664;
+                   AutomaticScheme = 1, ConstantVariable = 612, Method = 645, ClassKind = 640,
+                   DistType = 625, IsClockInferred = 649, IsCoverSequence = 659, OpStrong = 656,
+                   StartLine = 661, Column = 662, EndLine = 663, EndColumn = 664;
 // Values of properties.
 inline constexpr N Input = 1, Output = 2, Inout = 3, PosIndexed = 1, NegIndexed = 2, CaseExact = 1,
                    CaseX = 2, CaseZ = 3, AlwaysComb = 2, AlwaysFF = 3, AlwaysLatch = 4,
