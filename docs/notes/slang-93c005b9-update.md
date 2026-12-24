@@ -75,3 +75,7 @@ The upstream base stays at `93c005b9`. [Patches 59 and 60](slang-patches.md) mov
 ## Tag kirimasim-93c005b9-7 (2026-12-24)
 
 The upstream base stays at `93c005b9`. [Patches 61 and 62](slang-patches.md) move the pin to [`7be3e515`](https://github.com/kurochan001/slang/commit/7be3e51508ad7046dea054c790005a9d4c1e3021). Both reports are held. Patch 61 changes one expected result of slang's unit tests: "Clock resolution tests 15" has a property that its own comment calls illegal, and slang now reports it. With that change, slang's unit tests pass with the two patches (3,176 cases, macOS arm64); two of them are new.
+
+## Tag kirimasim-93c005b9-8 (2026-12-24)
+
+The upstream base stays at `93c005b9`. [Patches 63 to 65](slang-patches.md) move the pin to [`0de79fe0`](https://github.com/kurochan001/slang/commit/0de79fe02e46aab1e1197f26461aa53818959f76). The three reports are held. No expected result of slang's unit tests changes, and all 3,182 cases pass, 6 of them new.

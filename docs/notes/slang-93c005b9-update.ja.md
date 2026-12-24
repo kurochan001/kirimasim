@@ -75,3 +75,7 @@ kirimasim-tests の `c4e6f66d7`（数える対象 22,862 本、macOS arm64）で
 ## タグ kirimasim-93c005b9-7（2026-12-24）
 
 上流の基準は `93c005b9` のままです。[修正 61 と 62](slang-patches.ja.md) を加え、固定版を [`7be3e515`](https://github.com/kurochan001/slang/commit/7be3e51508ad7046dea054c790005a9d4c1e3021) に更新しました。両件とも上流への報告は保留中です。修正 61 により、slang の単体試験の期待値が 1 つ変わります。「Clock resolution tests 15」の中で、コメントが不正と書いているプロパティを、報告するようになりました。この変更を加えて、slang の単体試験は 2 件の修正で通ります（3,176 件、macOS arm64）。うち 2 件は新しい試験です。
+
+## タグ kirimasim-93c005b9-8（2026-12-24）
+
+上流の基準は `93c005b9` のままです。[修正 63 から 65](slang-patches.ja.md) を加え、固定版を [`0de79fe0`](https://github.com/kurochan001/slang/commit/0de79fe02e46aab1e1197f26461aa53818959f76) に更新しました。3 件とも上流への報告は保留中です。slang の単体試験の期待値は変わりません。新しい 6 件を含む 3,182 件がすべて成功しました。

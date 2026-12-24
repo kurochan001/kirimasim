@@ -38,11 +38,11 @@ set(FETCHCONTENT_TRY_FIND_PACKAGE_MODE NEVER)
 set(KIRIMASIM_SLANG_REPOSITORY https://github.com/kurochan001/slang.git)
 # The upstream commit that the pin is, or that its patches sit on.
 set(KIRIMASIM_SLANG_UPSTREAM_BASE 93c005b97e2b1b1898c65fb9f6259ca58bbbde87)
-set(KIRIMASIM_SLANG_PIN 7be3e51508ad7046dea054c790005a9d4c1e3021)
+set(KIRIMASIM_SLANG_PIN 0de79fe02e46aab1e1197f26461aa53818959f76)
 FetchContent_Declare(
     slang
     GIT_REPOSITORY ${KIRIMASIM_SLANG_REPOSITORY}
-    GIT_TAG ${KIRIMASIM_SLANG_PIN} # kirimasim-93c005b9-7
+    GIT_TAG ${KIRIMASIM_SLANG_PIN} # kirimasim-93c005b9-8
 )
 
 # GoogleTest v1.18.0 (released 2026-08-10). Used only by the unit tests.

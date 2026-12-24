@@ -1758,3 +1758,11 @@ set_tests_properties(tools/gen_clock_name_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_clock_condition_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_clock_condition_matrix.py --check)
 set_tests_properties(tools/gen_clock_condition_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_checker_nesting_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_checker_nesting_matrix.py --check)
+set_tests_properties(tools/gen_checker_nesting_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_event_argument_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_event_argument_matrix.py --check)
+set_tests_properties(tools/gen_event_argument_matrix PROPERTIES LABELS Tools)

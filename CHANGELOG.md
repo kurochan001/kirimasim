@@ -53,6 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--code-coverage=line` has no point for a concurrent assertion that is an item of a module, an interface, a program or a generate block. Its count was always 0 (#357). The action of a deferred assertion now counts.
 - A sequence or property that a clocking block declares can use one declared outside only with the block's clock, also when no assertion uses the declaration (16.16, #356).
 - A clock written with a hierarchical name is the same clock as the one with the variable's simple name (16.16.1, 23.6, #363).
+- A hierarchical name into an element of an array of checkers gets a diagnostic. It ended kirimasim with a segmentation fault (17.3, 23.6, #364).
+- A checker can pass an inferred clock or an automatic variable on to a nested checker (16.14.7, 17.2, 17.3, #365).
+- A sequence, property or checker can pass an event on through an untyped argument, also the name of a clocking block (16.8, #366).
 
 ## [0.7.3] - 2026-12-24
 
