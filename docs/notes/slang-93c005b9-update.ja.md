@@ -71,3 +71,7 @@ kirimasim-tests の `c4e6f66d7`（数える対象 22,862 本、macOS arm64）で
 - [#352](https://github.com/kurochan001/kirimasim/issues/352) では、複数の信号をまとめた `inout` ポートが、幅の狭い接続とインスタンス配列で違うビットにつながりました。同じ修正で `input` と `output` のポートも正しいビットを受け取り、フロントエンドが実行できるようになりました（[提案](multi-signal-ports-proposal.ja.md)）。
 - [#353](https://github.com/kurochan001/kirimasim/issues/353) では、定数関数で packed の tagged union をパターンと照合すると、内部エラーで停止しました。
 - 2 件を加えた slang の単体テストはすべて通りました（3,174 ケース、macOS arm64）。うち 2 つは新しいテストです。既存のテスト 1 つには警告を 1 件加えました。複数の信号をまとめたポートの接続にも、普通のポートと同じ幅の警告が出るようになったためです。
+
+## タグ kirimasim-93c005b9-7（2026-12-24）
+
+上流の基準は `93c005b9` のままです。[修正 61 と 62](slang-patches.ja.md) を加え、固定版を [`7be3e515`](https://github.com/kurochan001/slang/commit/7be3e51508ad7046dea054c790005a9d4c1e3021) に更新しました。両件とも上流への報告は保留中です。修正 61 により、slang の単体試験の期待値が 1 つ変わります。「Clock resolution tests 15」の中で、コメントが不正と書いているプロパティを、報告するようになりました。

@@ -8,7 +8,7 @@ Updated 2026-12-17 for `main` at `8ebbc67a0c9c`. Each project selects its own re
 
 | What | Revision | Where it is set |
 | --- | --- | --- |
-| slang, the front end | The fork `kurochan001/slang` at tag `kirimasim-93c005b9-6` (`fb7324e7`): upstream `93c005b9` with sixty patches | `cmake/Dependencies.cmake`; the [patch ledger](notes/slang-patches.md) |
+| slang, the front end | The fork `kurochan001/slang` at tag `kirimasim-93c005b9-7` (`7be3e515`): upstream `93c005b9` with sixty-two patches | `cmake/Dependencies.cmake`; the [patch ledger](notes/slang-patches.md) |
 | kirimasim-tests, the P1 gate population | `41085fe3432b` | `tests/gates/p1_population.txt`, read by `nightly.yml` |
 | sv-tests | `15490e95fd97` | `nightly.yml`: the sv-tests gate and the fuzz seeds |
 

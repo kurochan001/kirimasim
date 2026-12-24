@@ -4,7 +4,7 @@
 
 2026-12-02 に承認した規則（[提案](slang-fork-proposal.ja.md)、CLAUDE.md「slang へのパッチ」）のもとで、上流を待つ間、固定した slang に当てるパッチの一覧です。ピンを更新するたびに、この台帳も最新にします。
 
-**現在（2026-12-24）**　上流の基準 `93c005b97e2b1b1898c65fb9f6259ca58bbbde87`（2026-12-17 の master）に修正 60 件を加えたものです。57 件は上流への報告を保留中です。4 番と 48 番は上流が変更を見送った後も独自に維持しています。仮想インターフェース型の式に対する通常のメンバー選択には上流の修正を使い、49 番は `get().cb.sig` のようにクロッキングブロックを経由する参照に絞りました。50 番から 54 番は 2026-12-19、55 番と 56 番は 2026-12-20、57 番と 58 番は 2026-12-22、59 番と 60 番は 2026-12-24 に入れました。タグは [`kirimasim-93c005b9-6`](https://github.com/kurochan001/slang/releases/tag/kirimasim-93c005b9-6) です。変わった点は[更新の記録](slang-93c005b9-update.ja.md)にあります。
+**現在（2026-12-24）**　上流の基準 `93c005b97e2b1b1898c65fb9f6259ca58bbbde87`（2026-12-17 の master）に修正 62 件を加えたものです。59 件は上流への報告を保留中です。4 番と 48 番は上流が変更を見送った後も独自に維持しています。仮想インターフェース型の式に対する通常のメンバー選択には上流の修正を使い、49 番は `get().cb.sig` のようにクロッキングブロックを経由する参照に絞りました。50 番から 54 番は 2026-12-19、55 番と 56 番は 2026-12-20、57 番と 58 番は 2026-12-22、59 番から 62 番は 2026-12-24 に入れました。タグは [`kirimasim-93c005b9-7`](https://github.com/kurochan001/slang/releases/tag/kirimasim-93c005b9-7) です。変わった点は[更新の記録](slang-93c005b9-update.ja.md)にあります。
 
 2026-12-03 の上流コミット `54666003` はこの固定版に入っており、別プロセスがタスクを経由して `always_comb`、`always_latch`、`always_ff` の変数に書き込む場合も診断します（SCHEDULER_SPEC.md 6.4）。`--compat=all` では解析のみを許容し、実行または SIR 出力ではドライバの衝突を診断します。 [slang 54666003](https://github.com/MikePopoloski/slang/commit/54666003e0fb2adb8ff65fa34798ba62a3ba6dee)
 
@@ -82,6 +82,8 @@ python3 tools/mutants.py --near slang
 | 58 | [`56f69139`](https://github.com/kurochan001/slang/commit/56f69139b47d1f5de7c266ef33d608c260361f57) | §16.8.1、16.12.18、10.8。型付きのシーケンスとプロパティで、変数左辺でない整数の実引数に仮引数の型の幅を伝え、置換先の幅の伝播を止める。 | [#337](https://github.com/kurochan001/kirimasim/issues/337) · [`assertion_formals`](../../tools/gen_assertion_formals_matrix.py) | 保留（2026-12-22） | 2026-12-22 | 報告を保留中 | 報告から 90 日 |
 | 59 | [`be163794`](https://github.com/kurochan001/slang/commit/be16379457f51ca36ab0aa10d1c0497dd1f8ab27) | §23.2.2.1、23.3.3、23.3.3.5、23.3.3.8。複数の信号を連結したポートの接続を、ポート全体への 1 つの接続として扱う。入力の値は、各信号がビットを受け取る前にポートの幅になる。配列の各インスタンスは自分の部分を受け取り、ポートより狭い接続の端を越えたビットは選ばない。 | [#352](https://github.com/kurochan001/kirimasim/issues/352) · [`multi_port`](../../tools/gen_multi_port_matrix.py) | 保留（2026-12-24） | 2026-12-24 | 報告を保留中 | 報告から 90 日 |
 | 60 | [`fb7324e7`](https://github.com/kurochan001/slang/commit/fb7324e76b723cfc815ef46615f2281f342e1fe6) | §12.6、7.3.2。定数評価で、packed の tagged union の値を、タグのビットとメンバーのビットでパターンと照合する（これまでは内部エラーで停止した）。packed 構造体のフィールドに束縛した名前は、フィールドの符号を保つ。メンバーが 1 つの union のタグ付きの式を定数として扱う。 | [#353](https://github.com/kurochan001/kirimasim/issues/353) · [`tagged_union`](../../tools/gen_tagged_union_matrix.py) | 保留（2026-12-24） | 2026-12-24 | 報告を保留中 | 報告から 90 日 |
+| 61 | [`7f81325b`](https://github.com/kurochan001/slang/commit/7f81325bba0bc50905d6b10ee357caedf9843637) | §16.16。クロッキングブロックの中で宣言したシーケンスとプロパティは、外で宣言したものを、ブロックと同じクロックのときだけ使える。アサーションが使うかどうかによらない。これまでは、設計のアサーションから届く宣言のクロックだけを調べていた。 | [#356](https://github.com/kurochan001/kirimasim/issues/356) · [`clocking_declaration`](../../tools/gen_clocking_declaration_matrix.py) | 保留（2026-12-24） | 2026-12-24 | 報告を保留中 | 報告から 90 日 |
+| 62 | [`7be3e515`](https://github.com/kurochan001/slang/commit/7be3e51508ad7046dea054c790005a9d4c1e3021) | §23.6、16.13.5、16.16、16.16.1。1 つの変数の単純名と階層名は、同じ式である。階層名どうしは、もともと等しかった。階層名で書いたクロックを別のクロックとみなし、正しいアサーションを拒否していた。 | [#363](https://github.com/kurochan001/kirimasim/issues/363) · [`clock_name`](../../tools/gen_clock_name_matrix.py) | 保留（2026-12-24） | 2026-12-24 | 報告を保留中 | 報告から 90 日 |
 
 ## 断られた後、または期限を過ぎて残すパッチ
 

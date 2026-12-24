@@ -71,3 +71,7 @@ The upstream base stays at `93c005b9`. [Patches 59 and 60](slang-patches.md) mov
 - In [#352](https://github.com/kurochan001/kirimasim/issues/352) an `inout` port made of several signals took the wrong bits from a narrow connection and in an array of instances. The same patch gives the right bits to `input` and `output` ports, which the front end now runs ([proposal](multi-signal-ports-proposal.md)).
 - In [#353](https://github.com/kurochan001/kirimasim/issues/353) a constant function that matched a packed tagged union against a pattern stopped with an internal error.
 - slang's unit tests pass with the two patches (3,174 cases, macOS arm64). Two of them are new, and one existing test expects one more warning: the connection of a port made of several signals now gets the width warnings of an ordinary port.
+
+## Tag kirimasim-93c005b9-7 (2026-12-24)
+
+The upstream base stays at `93c005b9`. [Patches 61 and 62](slang-patches.md) move the pin to [`7be3e515`](https://github.com/kurochan001/slang/commit/7be3e51508ad7046dea054c790005a9d4c1e3021). Both reports are held. Patch 61 changes one expected result of slang's unit tests: "Clock resolution tests 15" has a property that its own comment calls illegal, and slang now reports it.

@@ -1746,3 +1746,11 @@ set_tests_properties(tools/gen_uwire_bidirectional_matrix PROPERTIES LABELS Tool
 add_test(NAME tools/gen_floating_context_propagation_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_floating_context_propagation_matrix.py --check)
 set_tests_properties(tools/gen_floating_context_propagation_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_clocking_declaration_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_clocking_declaration_matrix.py --check)
+set_tests_properties(tools/gen_clocking_declaration_matrix PROPERTIES LABELS Tools)
+
+add_test(NAME tools/gen_clock_name_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_clock_name_matrix.py --check)
+set_tests_properties(tools/gen_clock_name_matrix PROPERTIES LABELS Tools)

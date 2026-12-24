@@ -50,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An argument of a system task or function of a VPI application can be left out, `null`, a string expression, a property of an object, an element of a dynamic array, a queue or an associative array, an event, a class variable or a virtual interface (#348).
 - A `cbValueChange` callback on a class variable accepts every value format, and its `value` is NULL (#346).
 - `--code-coverage=line` has no point for a concurrent assertion that is an item of a module, an interface, a program or a generate block. Its count was always 0 (#357). The action of a deferred assertion now counts.
+- A sequence or property that a clocking block declares can use one declared outside only with the block's clock, also when no assertion uses the declaration (16.16, #356).
+- A clock written with a hierarchical name is the same clock as the one with the variable's simple name (16.16.1, 23.6, #363).
 
 ## [0.7.3] - 2026-12-24
 
