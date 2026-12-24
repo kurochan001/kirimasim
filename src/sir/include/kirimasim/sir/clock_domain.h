@@ -46,8 +46,7 @@ inline std::optional<ClockDomain> directClockDomain(const Design& d) {
     SlotId clock = kNone;
     for (std::uint32_t i = 0; i < d.processes.size(); ++i) {
         const auto& p = d.processes[i];
-        if (p.parent.kind != Owner::Kind::None ||
-            isReactive(d.instance(p.instance).kind))
+        if (p.parent.kind != Owner::Kind::None || isReactive(d.instance(p.instance).kind))
             return {};
         if (p.kind == ProcessKind::Initial) {
             if (driver) return {};

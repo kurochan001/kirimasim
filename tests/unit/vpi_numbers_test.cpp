@@ -4,7 +4,7 @@
 // those of the public headers (VPI_SPEC.md, "The object model").
 #include "../../src/front/vpi_numbers.h"
 #include <gtest/gtest.h>
-#include <sv_vpi_user.h>
+#include <kirimasim/kernel/vpi_host.h>
 namespace vpi = kirimasim::front::vpi;
 #define SAME(front, name) static_assert(vpi::front == (name))
 // clang-format off
