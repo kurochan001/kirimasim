@@ -179,7 +179,7 @@ TEST(NetWrites, PassiveForceUsesTheExistingNetworkAndRejectsDepositsWithoutMutat
 }
 TEST(NetWrites, DepositOnSomeBitsKeepsTheOthers) {
     // VPI_SPEC.md, "Bits of a net": a deposit on bits 1 and 2 of a net
-    // driven strong 0 replaces only those bits; force and release take all.
+    // driven strong 0 replaces only those bits, and so do force and release.
     k::Context ctx;
     const auto slot = point(ctx, 4);
     const auto result = ctx.scheduler().writeNet({slot, 0, 1, 2}, value(2, 1), K::Deposit);
@@ -188,10 +188,12 @@ TEST(NetWrites, DepositOnSomeBitsKeepsTheOthers) {
     EXPECT_EQ(ranges(ctx, slot, 4), (std::vector<R>{{-6, -6}, {6, 6}, {6, 6}, {-6, -6}}));
     EXPECT_EQ(ctx.scheduler().writeNet({slot, 0, 1, 2}, value(65, 1), K::Deposit).error,
               E::InvalidShape);
-    for (const auto kind : {K::Force, K::Release})
-        EXPECT_EQ(ctx.scheduler().writeNet({slot, 0, 1, 2}, value(2, 0), kind).error,
-                  E::InvalidTarget);
     EXPECT_EQ(ranges(ctx, slot, 4), (std::vector<R>{{-6, -6}, {6, 6}, {6, 6}, {-6, -6}}));
+    ASSERT_EQ(ctx.scheduler().writeNet({slot, 0, 2, 2}, value(2, 1), K::Force).error, E::None);
+    EXPECT_EQ(ranges(ctx, slot, 4), (std::vector<R>{{-6, -6}, {6, 6}, {6, 6}, {6, 6}}));
+    // The force ended the deposit under it, and that on bit 1 is left.
+    ASSERT_EQ(ctx.scheduler().writeNet({slot, 0, 2, 2}, value(2, 0), K::Release).error, E::None);
+    EXPECT_EQ(ranges(ctx, slot, 4), (std::vector<R>{{-6, -6}, {6, 6}, {-6, -6}, {-6, -6}}));
 }
 TEST(NetWrites, InvalidUnregisteredPartialAndWrongShapesPreserveState) {
     k::Context ctx;
@@ -199,11 +201,11 @@ TEST(NetWrites, InvalidUnregisteredPartialAndWrongShapesPreserveState) {
     const auto plain = ctx.store().add(k::Domain::Four, 1, 1, k::Init::Zero);
     for (const auto kind : {K::Deposit, K::Force, K::Release}) {
         EXPECT_EQ(ctx.scheduler().writeNet({plain}, value(1, 1), kind).error, E::InvalidTarget);
-        // A deposit may name some bits of the net, force and release only all
-        // of them (VPI_SPEC.md, "Bits of a net"); bits beyond the net fail.
-        if (kind != K::Deposit) {
-            EXPECT_EQ(ctx.scheduler().writeNet({slot, 0, 1, 32}, value(33, 1), kind).error,
-                      E::InvalidTarget);
+        // A write may name some bits of the net (VPI_SPEC.md, "Bits of a
+        // net"), of which it needs the values; bits beyond the net fail.
+        if (kind != K::Release) {
+            EXPECT_EQ(ctx.scheduler().writeNet({slot, 0, 1, 32}, value(65, 1), kind).error,
+                      E::InvalidShape);
         }
         EXPECT_EQ(ctx.scheduler().writeNet({slot, 0, 1, 33}, value(33, 1), kind).error,
                   E::InvalidTarget);
@@ -333,13 +335,14 @@ TEST(HeldNetWrites, DepositOnSomeBitsAndUndrivenNets) {
     EXPECT_EQ(bits(ctx, slot, 4), "0110");
     drive(ctx, slot, 4, 0);
     EXPECT_EQ(bits(ctx, slot, 4), "0110");
-    // Force and release take the whole net.
-    for (const auto kind : {K::Force, K::Release})
-        EXPECT_EQ(ctx.scheduler().writeNet({slot, 0, 1, 2}, value(2, 0), kind).error,
-                  E::InvalidTarget);
     EXPECT_EQ(ctx.scheduler().writeNet({slot, 0, 1, 2}, value(65, 1), K::Deposit).error,
               E::InvalidShape);
     EXPECT_EQ(bits(ctx, slot, 4), "0110");
+    // Force and release take some bits too, and end the deposit on them.
+    ASSERT_EQ(ctx.scheduler().writeNet({slot, 0, 2, 2}, value(2, 1), K::Force).error, E::None);
+    EXPECT_EQ(bits(ctx, slot, 4), "0111");
+    ASSERT_EQ(ctx.scheduler().writeNet({slot, 0, 2, 2}, value(2, 0), K::Release).error, E::None);
+    EXPECT_EQ(bits(ctx, slot, 4), "0100");
     // An undriven net keeps a deposit until another write replaces it.
     const auto undriven = held(ctx, 2);
     EXPECT_EQ(bits(ctx, undriven, 2), "zz");

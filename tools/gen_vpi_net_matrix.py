@@ -78,19 +78,20 @@ def cases():
                      'reentry calls=2 errors=0 now=0\n'+op(6,'0'*width))
         yield record(f'ignored_time_{width}',source+'initial begin #1;$net_ignored_time(n);end endmodule\n',
                      'time mode=1 error=0 now=1\ntime mode=5 error=0 now=0\ntime mode=6 error=0 now=0\n')
-        # A deposit on a bit of a writable net is taken; force and release
-        # of a bit stay refused (VPI_SPEC.md, "Bits of a net").
+        # A bit of a writable net takes a deposit, a force and a release as the
+        # net does (VPI_SPEC.md, "Parts of nets, elements and strengths").
         yield record(f'index_deposit_{width}',source+'initial begin #1;$net_index(n,0,1);end endmodule\n',
                      'indexed error=0 now=1\n')
-        for flag in (5,6):
-            yield record(f'index_rejection_{width}_{flag}',source+f'initial begin #1;$net_index(n,0,{flag});end endmodule\n',
-                         'indexed error=3 now=0\n',category='expected-api-rejection')
+        for flag,now in ((5,1),(6,0)):
+            yield record(f'index_{"force" if flag==5 else "release"}_{width}',
+                         source+f'initial begin #1;$net_index(n,0,{flag});end endmodule\n',
+                         f'indexed error=0 now={now}\n')
         for flag in (2,3,4,999):
             yield record(f'flag_rejection_{width}_{flag}',source+f'initial begin #1;$net_op(n,1\'b1,{flag});end endmodule\n',
                          f'op {flag} error=3 event=0 now='+('0'*width)+'\n',category='expected-api-rejection')
-    yield record('selected_one_bit_declaration_rejected',
+    yield record('selected_one_bit_declaration',
                  'module top;logic a=0;wire [0:0] n;assign n=a;initial begin #1;$net_op(n[0],1\'b1,5);end endmodule\n',
-                 'op 5 error=3 event=0 now=0\n',category='expected-api-rejection')
+                 op(5,'1'))
     yield record('release_format_preflight',
                  'module top;wire n=0;initial begin #1;$net_bad_release(n);$net_op(n,0,6);end endmodule\n',
                  'bad-release error=3 format=999 payload=123 now=1\n'+op(6,'0'),category='expected-api-rejection')

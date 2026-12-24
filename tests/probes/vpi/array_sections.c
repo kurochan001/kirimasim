@@ -116,8 +116,12 @@ static int numbers(void) {
     vpi_get_value_array(wires, &data, &at, 2);
     if (!data.value.integers || data.value.integers[0] != 9 || data.value.integers[1] != 33)
         return 0;
+    PLI_INT32 deposited[] = {3, 34};
+    data.value.integers = deposited;
     vpi_put_value_array(wires, &data, &at, 2);
-    return vpi_chk_error(NULL) == vpiError;
+    if (vpi_chk_error(NULL)) return 0;
+    vpi_get_value_array(wires, &data, &at, 2);
+    return data.value.integers && data.value.integers[0] == 3 && data.value.integers[1] == 34;
 }
 
 static PLI_INT32 exercise(PLI_BYTE8* data) {

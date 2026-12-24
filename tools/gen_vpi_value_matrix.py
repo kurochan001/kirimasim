@@ -193,7 +193,7 @@ def format_cases():
         yield simple(f'strength_{name}', declarations, ['#1 $vv_get("top.n", 10);'], [f'1 get top.n {reading}'])
     yield simple('strength_writes', ['wire n = 1\'b0;', "logic [1:0] v = 0;"],
                  ['#1 $vv_put_strength("top.n");', '$vv_put_strength("top.v");'],
-                 ['1 put-strength level=3', '1 put-strength level=3'])
+                 ['1 put-strength level=0', '1 put-strength level=3'])
 
 
 def watch_cases():
@@ -233,15 +233,13 @@ def error_cases():
 
 
 def bit_cases():
-    """Force and release of a bit of a net stay refused."""
+    """A bit of a net takes what the net does (38.34)."""
     net = ['logic [3:0] a = 0;', 'wire [3:0] n;', 'assign n = a;', 'initial #2 $strobe("%0t %0d", $time, n);']
-    for flag, name in ((FORCE, 'force'), (RELEASE, 'release')):
-        yield simple(f'net_bit_{name}', net, [f'#1 $vv_put("top.n", 2, 1, 0, {flag}, 0);'],
-                     ['1 put level=3', '2 0'])
-    # The same bits as arguments are bit-selects (37.58): one of a net stays
-    # read-only, and one of a variable is written.
+    for flag, name, left in ((FORCE, 'force', ['2 4']), (RELEASE, 'release', ['2 0'])):
+        yield simple(f'net_bit_{name}', net, [f'#1 $vv_put("top.n", 2, 1, 0, {flag}, 0);'], left)
+    # The same bits as arguments are bit-selects (37.58), and are written too.
     yield simple('net_bit_argument', net, ['#1 $vv_put_here(n[2], 1);'],
-                 ['1 put-here type=106 level=3', '2 0'])
+                 ['1 put-here type=106 level=0', '2 4'])
     yield simple('variable_bit_argument', ['logic [3:0] v = 0;', 'initial #2 $strobe("%0t %0d", $time, v);'],
                  ['#1 $vv_put_here(v[2], 1);'], ['1 put-here type=106 level=0', '2 4'])
     yield simple('net_bit_no_delay', net, [f'#1 $vv_put("top.n", 2, 1, 0, {NO_DELAY}, 0);', "#2 a = 4'b0001;"],

@@ -348,7 +348,7 @@ with: VPI value of this object is unavailable
 random: VPI value of this object is unavailable
 null handle: null class handle access
 class definition: VPI value of this object is unavailable
-write: missing VPI value or writable type
+write: an expression takes no value from VPI
 text: a value callback on a string
 sized: a value callback on an expression that reads more than variables and nets
 top.m[i] of top.m[i]
