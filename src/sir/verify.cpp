@@ -4951,7 +4951,7 @@ private:
                             (!isValue(i) || ty(i) != u2(1) ||
                              !std::ranges::any_of(d_.foreignObjects, [&](const auto& row) {
                                  return row.name == ops[i + 3].text &&
-                                        (row.scopeKind == ForeignScopeKind::Module ||
+                                        (isInstance(row.scopeKind) ||
                                          row.scopeKind == ForeignScopeKind::Generate);
                              })))
                             bad("VPI scope argument requires a reflected module or generate scope");
@@ -5792,12 +5792,12 @@ std::vector<VerifyError> verify(const Design& design) {
         }
         for (std::size_t p = 0; p < object.ports.size(); ++p) {
             const auto& port = object.ports[p];
-            if (object.scopeKind != ForeignScopeKind::Module || port.direction > Direction::Inout ||
+            if (!isInstance(object.scopeKind) || port.direction > Direction::Inout ||
                 port.width > INT32_MAX || port.index > INT32_MAX ||
                 (p && object.ports[p - 1].index >= port.index))
                 errors.push_back({"foreign objects", "invalid reflected port"});
         }
-        if ((object.cell && object.scopeKind != ForeignScopeKind::Module) ||
+        if ((object.cell && !isInstance(object.scopeKind)) ||
             (object.expanded &&
              (object.slot == kNone || object.slot.index() >= design.slots.size() ||
               design.slot(object.slot).kind == SlotKind::Var)))
@@ -5811,7 +5811,7 @@ std::vector<VerifyError> verify(const Design& design) {
         if (object.slot != kNone && object.slot.index() >= design.slots.size())
             errors.push_back({"foreign objects", "reflected slot is out of range"});
         if (static_cast<unsigned>(object.scopeKind) >
-                static_cast<unsigned>(ForeignScopeKind::ClassParameter) ||
+                static_cast<unsigned>(ForeignScopeKind::Program) ||
             (int(object.slot != kNone) + int(object.scopeKind != ForeignScopeKind::None) +
                  int(object.parameter != kNone) + int(automaticDeclaration) +
                  int(object.udp.has_value()) + int(structure) !=

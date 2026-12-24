@@ -119,10 +119,12 @@ void Lowerer::reflectParameters(const ast::Scope& scope, const std::string& name
         const auto& value = symbol.getValue();
         if (!value.isInteger() && !value.isReal() && !value.isShortReal() && !value.isString())
             continue;
+        auto path = symbol.getHierarchicalPath();
+        if (reflected(path) != nullptr) continue;
         const auto& declared = symbol.getType();
         const auto type = typeOf(declared, symbol.location);
         sir::ForeignObject row;
-        row.name = symbol.getHierarchicalPath();
+        row.name = std::move(path);
         row.leafName = symbol.name;
         row.scope = name;
         row.scale = scale;
@@ -244,7 +246,11 @@ void Lowerer::buildForeignReflection() {
     const auto reflectMembers = [&](const ast::Scope& owner, const std::string& parent,
                                     sir::TimeScale scale) {
         for (const auto& member : owner.members()) {
-            if (member.name.empty()) continue;
+            // 27.6: a generate block without a name has one all the same.
+            const auto* loop = member.as_if<ast::GenerateBlockArraySymbol>();
+            const auto leaf = loop != nullptr && loop->isUnnamed ? loop->getExternalName()
+                                                                 : std::string(member.name);
+            if (leaf.empty()) continue;
             sir::ForeignObject row;
             switch (member.kind) {
                 case ast::SymbolKind::ClassType:
@@ -281,7 +287,7 @@ void Lowerer::buildForeignReflection() {
                 default: continue;
             }
             row.name = member.getHierarchicalPath();
-            row.leafName = member.name;
+            row.leafName = leaf;
             row.scope = parent;
             row.scale = scale;
             row.location = loc(member.location);
@@ -309,6 +315,7 @@ void Lowerer::buildForeignReflection() {
                                     : sir::ForeignScopeKind::Function;
                 row.automatic = automatic;
                 reflect(std::move(row));
+                reflectParameters(sub, name, scale);
                 reflectBlocks(sub, name, scale);
             }
             for (const auto& local : sub.membersOfType<ast::VariableSymbol>()) {
@@ -355,7 +362,10 @@ void Lowerer::buildForeignReflection() {
             row.generateArray = it->second.first;
             row.generateIndex = it->second.second;
         }
-        row.leafName = symbol.name;
+        const auto* unnamed = symbol.as_if<ast::GenerateBlockSymbol>();
+        row.leafName = unnamed != nullptr && unnamed->isUnnamed && row.generateArray.empty()
+                           ? unnamed->getExternalName()
+                           : std::string(symbol.name);
         row.location = loc(symbol.location);
         if (scope.parent != sir::kNone) row.scope = design_.dumpScopes[scope.parent].path;
         if (symbol.kind == ast::SymbolKind::Instance) {
@@ -379,7 +389,18 @@ void Lowerer::buildForeignReflection() {
         } else if (symbol.isScope())
             row.scale = timeScaleOf(symbol.as<ast::Scope>());
         switch (scope.kind) {
-            case sir::DumpScopeKind::Module: row.scopeKind = sir::ForeignScopeKind::Module; break;
+            case sir::DumpScopeKind::Module: {
+                // A dump calls each of them a module (21.7.2.1); VPI does not.
+                using D = ast::DefinitionKind;
+                const auto kind =
+                    symbol.kind == ast::SymbolKind::Instance
+                        ? symbol.as<ast::InstanceSymbol>().getDefinition().definitionKind
+                        : D::Module;
+                row.scopeKind = kind == D::Interface ? sir::ForeignScopeKind::Interface
+                                : kind == D::Program ? sir::ForeignScopeKind::Program
+                                                     : sir::ForeignScopeKind::Module;
+                break;
+            }
             case sir::DumpScopeKind::Begin:
                 row.scopeKind = symbol.kind == ast::SymbolKind::GenerateBlock
                                     ? sir::ForeignScopeKind::Generate
@@ -403,12 +424,16 @@ void Lowerer::buildForeignReflection() {
             reflectParameters(block, scope.path, timeScaleOf(block));
             reflectMembers(block, scope.path, timeScaleOf(block));
             reflectSubroutines(block, scope.path, timeScaleOf(block));
-        }
+        } else if (symbol.isScope())
+            reflectParameters(symbol.as<ast::Scope>(), scope.path,
+                              timeScaleOf(symbol.as<ast::Scope>()));
     }
     for (std::size_t i = 0; i < design_.instances.size() && i < instanceSyms_.size(); ++i)
         if (design_.instances[i].kind == sir::InstanceKind::Package) {
             const auto& package = instanceSyms_[i]->as<ast::PackageSymbol>();
-            reflectSubroutines(package, design_.instances[i].scopeName, timeScaleOf(package));
+            const auto& name = design_.instances[i].scopeName;
+            reflectParameters(package, name, timeScaleOf(package));
+            reflectSubroutines(package, name, timeScaleOf(package));
         }
 
     for (auto& row : foreignUdps_) {
@@ -604,6 +629,7 @@ void Lowerer::reflectBlocks(const ast::Scope& scope, const std::string& parent,
                             : sir::ForeignScopeKind::Fork;
         const auto name = row.name;
         reflect(std::move(row));
+        reflectParameters(block, name, scale);
         reflectBlocks(block, name, scale);
     }
 }
@@ -648,8 +674,10 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
                               ? sir::ForeignScopeKind::Task
                               : sir::ForeignScopeKind::Function;
         reflect(std::move(scope));
-        if (const auto* routine = b_.subSymbol->as_if<ast::SubroutineSymbol>())
+        if (const auto* routine = b_.subSymbol->as_if<ast::SubroutineSymbol>()) {
+            reflectParameters(*routine, path, timeScale());
             reflectBlocks(*routine, path, timeScale());
+        }
     }
     const auto id = static_cast<std::uint32_t>(found - foreignRoutines_.begin());
     const auto site = foreignSites_++;

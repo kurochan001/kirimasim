@@ -25,6 +25,7 @@ Host::Object* namedObject(Host& h, std::string_view name) {
     const auto found = h.firstNamed.find(std::string(name));
     return found == h.firstNamed.end() ? nullptr : h.objects[found->second].get();
 }
+using kirimasim::kernel::instanceType;
 using kirimasim::kernel::modulePathDelays;
 using kirimasim::kernel::ModulePathTransitionLimits;
 using kirimasim::kernel::netType;
@@ -32,7 +33,7 @@ using kirimasim::kernel::StrengthError;
 using kirimasim::kernel::VpiObjectInfo;
 constexpr bool scopeType(int kind) noexcept {
     return kind == vpiClassDefn || kind == vpiPropertyDecl || kind == vpiPackage ||
-           kind == vpiClockingBlock || kind == vpiModule || kind == vpiGenScope ||
+           kind == vpiClockingBlock || instanceType(kind) || kind == vpiGenScope ||
            kind == vpiNamedBegin || kind == vpiNamedFork || kind == vpiTask || kind == vpiFunction;
 }
 PLI_INT64 classIdentity(Host& h, const Host::Object& object) {
@@ -53,7 +54,9 @@ PLI_INT64 classIdentity(Host& h, const Host::Object& object) {
     return static_cast<PLI_INT64>(identity.value);
 }
 bool array(const VpiObjectInfo& o) noexcept { return !o.dimensions.empty(); }
-bool variableArray(const VpiObjectInfo& o) noexcept { return array(o) && !o.binding.net; }
+bool variableArray(const VpiObjectInfo& o) noexcept {
+    return array(o) && !o.binding.net && o.kind != vpiNamedEventArray;
+}
 bool memory(const VpiObjectInfo& o) noexcept {
     return variableArray(o) && o.dimensions.size() == 1 &&
            kirimasim::kernel::elementType(o) == vpiReg;
@@ -72,24 +75,28 @@ struct ScopeRow {
 bool sameType(PLI_INT32 relation, const VpiObjectInfo& o) {
     return o.kind == relation && !array(o);
 }
-constexpr std::array<ScopeRow, 57> scopeRows{{
+constexpr std::array<ScopeRow, 60> scopeRows{{
     {vpiPropertyDecl, false, sameType},
     {vpiAssertion, false, sameType},
     {vpiClassDefn, false, sameType},
     {vpiMethods, false,
      [](PLI_INT32, const VpiObjectInfo& o) { return o.kind == vpiTask || o.kind == vpiFunction; }},
     {vpiNamedEvent, false, sameType},
+    {vpiNamedEventArray, false,
+     [](PLI_INT32, const VpiObjectInfo& o) { return o.kind == vpiNamedEventArray; }},
     {vpiClassVar, false, sameType},
     {vpiVirtualInterfaceVar, false, sameType},
     {vpiPackage, true, sameType},
     {vpiGenScopeArray, false, sameType},
     {vpiClockingBlock, false, sameType},
     {vpiNettypeDecl, false, sameType},
-    {vpiModule, true, [](PLI_INT32, const VpiObjectInfo& o) { return o.kind == vpiModule; }},
+    {vpiModule, true, sameType},
+    {vpiInterface, true, sameType},
+    {vpiProgram, true, sameType},
     // 37.5: a package is an instance too, but not of a design's hierarchy.
     {vpiInstance, true,
      [](PLI_INT32, const VpiObjectInfo& o) {
-         return o.kind == vpiModule || (o.kind == vpiPackage && !o.unitScope);
+         return instanceType(o.kind) || (o.kind == vpiPackage && !o.unitScope);
      }},
     {vpiGenScope, false, sameType},
     {vpiPort, false, sameType},
@@ -155,6 +162,8 @@ vpiHandle timingHandle(Host& h, PLI_INT32 relation, const Host::Object& object) 
     if ((type == vpiModPath || type == vpiTchk) &&
         (relation == vpiModule || relation == vpiInstance)) {
         auto* instance = namedObject(h, object.info.scopeName);
+        if (instance && relation == vpiModule && instance->info.kind != vpiModule)
+            return vpi_handle(vpiModule, reinterpret_cast<vpiHandle>(instance));
         return instance ? reinterpret_cast<vpiHandle>(instance) : vpiHandle{};
     }
     if ((type == vpiPathTerm && relation == vpiModPath) ||
@@ -527,7 +536,9 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
             for (std::size_t i = 0; i < h.objects.size() && !scope.empty(); ++i) {
                 auto* enclosing = namedObject(h, scope);
                 if (!enclosing) break;
-                if (enclosing->info.kind == vpiModule)
+                if (relation == vpiModule
+                        ? enclosing->info.kind == vpiModule
+                        : instanceType(enclosing->info.kind) || enclosing->info.kind == vpiPackage)
                     return reinterpret_cast<vpiHandle>(enclosing);
                 scope = enclosing->info.scopeName;
             }
@@ -741,11 +752,12 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
             }
             iterator.items = std::move(level);
         } else if (kind == vpiMemoryWord || kind == vpiVarSelect ||
-                   (array(info) && (kind == vpiReg || kind == vpiNet))) {
+                   (array(info) && (kind == vpiReg || kind == vpiNet || kind == vpiNamedEvent))) {
             // Walk in declaration order with the rightmost dimension fastest.
             if (!source || !array(info) || (kind == vpiMemoryWord && info.dimensions.size() != 1) ||
                 (kind != vpiNet && kind != vpiMemoryWord && info.binding.net) ||
-                (kind == vpiNet && !info.binding.net))
+                (kind == vpiNet && !info.binding.net) ||
+                (kind == vpiNamedEvent) != (info.kind == vpiNamedEventArray))
                 return unsupported();
             std::vector<vpiHandle> level{parent};
             for (const auto& [left, right] : info.dimensions) {
@@ -779,7 +791,7 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
             if (row == scopeRows.end() || (!source && !row->top) ||
                 (source && !generateMembers && !scopeType(info.kind)) ||
                 (kind == vpiMethods && info.kind != vpiClassDefn) ||
-                ((kind == vpiModPath || kind == vpiTchk) && info.kind != vpiModule))
+                ((kind == vpiModPath || kind == vpiTchk) && !instanceType(info.kind)))
                 return unsupported();
             for (const auto i : h.designObjects) {
                 const auto& o = *h.objects[i];
@@ -1014,7 +1026,7 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
         // The number of inputs of a primitive is not the width of its output, and
         // the size of a function is that of its result.
         if (object->kind == Kind::Model || property != vpiSize || object->info.kind == vpiUdp ||
-            object->info.kind == vpiFunction)
+            object->info.kind == vpiFunction || object->info.kind == vpiGenScopeArray)
             if (const auto number = h.modelNumber(*object, property)) return *number;
         if (const auto usual = h.modelUsual(handle, property)) return *usual;
         if (const auto number = h.aggregateNumber(handle, property)) return *number;
@@ -1035,6 +1047,7 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
                 return property == vpiDirection ? info.portDirection : info.portIndex;
             case vpiVirtual: return int(info.virtualMethod);
             case vpiLocalParam: return int(info.localParameter);
+            case vpiUnit: return int(info.unitScope);
             case vpiTopModule: return int(info.kind == vpiModule && info.scopeName.empty());
             case vpiCellInstance: return int(info.cell);
             case vpiAutomatic:
@@ -1247,6 +1260,10 @@ constexpr ConstantName constantNames[] = {
     KIRIMASIM_VPI_NAME(vpiType, vpiDefParam),
     KIRIMASIM_VPI_NAME(vpiType, vpiInterModPath),
     KIRIMASIM_VPI_NAME(vpiType, vpiAliasStmt),
+    KIRIMASIM_VPI_NAME(vpiType, vpiSpecParam),
+    KIRIMASIM_VPI_NAME(vpiType, vpiLetDecl),
+    KIRIMASIM_VPI_NAME(vpiType, vpiSequenceDecl),
+    KIRIMASIM_VPI_NAME(vpiType, vpiClockingIODecl),
     KIRIMASIM_VPI_NAME(vpiType, vpiPortBit),
     KIRIMASIM_VPI_NAME(vpiType, vpiRefObj),
     KIRIMASIM_VPI_NAME(vpiType, vpiModport),
@@ -1492,6 +1509,10 @@ PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, Edition edition)
         }
         if (object->kind == Kind::Routine || object->kind == Kind::Callback ||
             object->kind == Kind::Event) {
+            if (property == vpiType) {
+                h.scratch = constantName(vpiType, propertyOf(vpiType, handle, edition));
+                return h.scratch.data();
+            }
             h.fail("properties of VPI registration handles are unsupported");
             return static_cast<char*>(nullptr);
         }
@@ -2036,7 +2057,7 @@ void writtenDelays(Host& h, vpiHandle handle, const std::vector<double>& delays,
         h.fail("this object has no such number of delays");
         return;
     }
-    const auto owner = vpi_handle(vpiModule, handle);
+    const auto owner = vpi_handle(vpiInstance, handle);
     const int unit = owner ? h.info(owner).unit : h.precision;
     for (int i = 0; i < count; ++i) {
         // 28.16: one value is every delay, and of two the smaller turns off.
@@ -2579,7 +2600,7 @@ PLI_INT32 control(PLI_INT32 operation, va_list& args) {
             const auto scope = va_arg(args, vpiHandle);
             auto* selected = x.get(scope);
             if (!selected || selected->kind != Kind::Object ||
-                (selected->info.kind != vpiModule && selected->info.kind != vpiGenScope)) {
+                (!instanceType(selected->info.kind) && selected->info.kind != vpiGenScope)) {
                 x.fail("VPI interactive scope requires a module or generate scope");
                 return 0;
             }

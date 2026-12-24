@@ -190,6 +190,9 @@ private:
     std::unordered_map<const ast::Symbol*, Row> symbols_;
     // kirimasim: unordered-ok looked up only
     std::unordered_map<const ast::Type*, Row> types_;
+    /// The name of an interface port inside its module.
+    // kirimasim: unordered-ok looked up only
+    std::unordered_map<const ast::InterfacePortSymbol*, Row> references_;
     /// The array types without a typedef: what an element and an index are,
     /// the kind of array, and its bounds.
     std::map<std::tuple<Row, Row, ast::SymbolKind, std::int32_t, std::int32_t>, Row> arrays_;
@@ -324,11 +327,18 @@ private:
             default: return vpi::Undefined;
         }
     }
-    /// The instance or the package that declares something.
+    /// The scope that declares something.
     Row holder(const ast::Symbol& symbol) {
         for (const auto* scope = symbol.getParentScope(); scope != nullptr;
              scope = scope->asSymbol().getParentScope()) {
             const auto& owner = scope->asSymbol();
+            using K = ast::SymbolKind;
+            // One that no full name shows is known once its statement is.
+            if (const auto known = symbols_.find(&owner); known != symbols_.end())
+                return known->second;
+            if (owner.kind == K::Subroutine || owner.kind == K::GenerateBlock ||
+                (owner.kind == K::StatementBlock && !owner.name.empty()))
+                return declared(owner, scopeType(owner));
             if (const auto* body = owner.as_if<ast::InstanceBodySymbol>())
                 return body->parentInstance != nullptr
                            ? declared(*body->parentInstance, scopeType(*body->parentInstance))
@@ -336,6 +346,61 @@ private:
             if (owner.kind == ast::SymbolKind::Package) return declared(owner, vpi::Package);
         }
         return kNoRow;
+    }
+    /// The declarations that every scope can have (37.12).
+    bool declares(const ast::Symbol& member, Row scope) {
+        using K = ast::SymbolKind;
+        switch (member.kind) {
+            case K::Parameter: parameter(member.as<ast::ParameterSymbol>(), scope); return true;
+            case K::TypeParameter:
+                parameter(member.as<ast::TypeParameterSymbol>(), scope);
+                return true;
+            case K::TypeAlias: {
+                const auto type = typespec(member.as<ast::Type>());
+                if (type == kNoRow) return true;
+                // 37.10, detail 1, and 37.25; the second has no label.
+                link(scope, vpi::Typedef, type);
+                link(scope, vpi::Typespec, type);
+                return true;
+            }
+            case K::Sequence:
+            case K::LetDecl:
+                link(scope, 0,
+                     within(member, scope,
+                            member.kind == K::LetDecl ? vpi::LetDecl : vpi::SequenceDecl));
+                return true;
+            default: return false;
+        }
+    }
+    /// 37.12, detail 4: what a scope uses of the packages it imports from.
+    void imports(const ast::Scope& owner, Row scope) {
+        std::vector<const ast::Symbol*> used;
+        for (const auto& item : owner.membersOfType<ast::ExplicitImportSymbol>())
+            if (const auto* syntax = item.getSyntax();
+                syntax != nullptr && owner.getCompilation().isReferenced(*syntax).first)
+                used.push_back(item.importedSymbol());
+        if (const auto* wildcard = owner.getWildcardImportData())
+            for (const auto& [name, symbol] : wildcard->importedSymbols)
+                used.push_back(symbol);
+        std::erase(used, nullptr);
+        std::ranges::sort(used, {}, &ast::Symbol::name);
+        used.erase(std::ranges::unique(used).begin(), used.end());
+        for (const auto* symbol : used) {
+            using K = ast::SymbolKind;
+            Row item = kNoRow;
+            if (symbol->kind == K::Subroutine)
+                item = declared(*symbol, scopeType(*symbol));
+            else if (symbol->kind == K::LetDecl || symbol->kind == K::Sequence)
+                item = declared(*symbol,
+                                symbol->kind == K::LetDecl ? vpi::LetDecl : vpi::SequenceDecl);
+            else if (symbol->kind == K::TypeParameter)
+                item = declared(*symbol, vpi::TypeParameter);
+            else if (symbol->isType())
+                item = typespec(symbol->as<ast::Type>());
+            else if (symbol->isValue())
+                item = declared(*symbol, typeOfValue(*symbol));
+            link(scope, vpi::Import, item);
+        }
     }
     /// One dimension; without a range, an empty one (37.22).
     Row dimension(const ast::Type& type) {
@@ -447,6 +512,36 @@ private:
             text(row, vpi::DefName,
                  std::string(view->modport != nullptr ? view->modport->name
                                                       : view->iface.getDefinition().name));
+            // 37.30, details 2 and 3.
+            auto whole = row;
+            if (view->modport != nullptr) {
+                whole = make(vpi::InterfaceTypespec, type.location, kNoRow);
+                rows_[whole].scope = rows_[row].scope;
+                number(whole, vpi::IsModPort, 0);
+                text(whole, vpi::DefName, std::string(view->iface.getDefinition().name));
+                link(row, vpi::Parent, whole);
+            }
+            for (const auto* parameter : view->iface.body.getParameters()) {
+                const auto* value = parameter->symbol.as_if<ast::ParameterSymbol>();
+                const auto* assigned = parameter->symbol.as_if<ast::TypeParameterSymbol>();
+                if (value != nullptr ? !value->isOverridden()
+                                     : assigned == nullptr || !assigned->isOverridden())
+                    continue;
+                for (const auto given : {row, whole}) {
+                    const auto assign = make(vpi::ParamAssign, type.location, given);
+                    link(given, 0, assign);
+                    link(assign, vpi::InterfaceTypespec, given);
+                    if (value != nullptr) {
+                        link(assign, vpi::Lhs, declared(*value, vpi::Parameter));
+                        if (const auto* e = value->getInitializer(); e != nullptr && !e->bad())
+                            link(assign, vpi::Rhs, expression(*e, rows_[row].scope));
+                    } else {
+                        link(assign, vpi::Lhs, declared(*assigned, vpi::TypeParameter));
+                        link(assign, vpi::Rhs, typespec(assigned->targetType.getType()));
+                    }
+                    if (row == whole) break;
+                }
+            }
         }
         return row;
     }
@@ -463,6 +558,9 @@ private:
                                    .op.asConst();
             number(row, vpi::Size, shape.getBitWidth());
         }
+        if (const auto* view =
+                value->getType().getCanonicalType().as_if<ast::VirtualInterfaceType>())
+            number(row, vpi::IsModPort, view->modport != nullptr);
     }
 
     // Expressions (37.58, 37.59).
@@ -470,8 +568,8 @@ private:
         using K = ast::SymbolKind;
         switch (symbol.kind) {
             case K::Net: return vpi::Net;
-            case K::Parameter:
-            case K::Specparam: return vpi::Parameter;
+            case K::Parameter: return vpi::Parameter;
+            case K::Specparam: return vpi::SpecParam;
             case K::EnumValue: return vpi::EnumConst;
             case K::Genvar: return vpi::GenVar;
             default: break;
@@ -850,9 +948,9 @@ private:
             case E::HierarchicalValue:
             case E::ArbitrarySymbol: {
                 const auto* symbol = symbolOf(e);
-                return symbol != nullptr && !symbol->name.empty()
-                           ? declared(*symbol, typeOfValue(*symbol))
-                           : kNoRow;
+                if (symbol == nullptr || symbol->name.empty()) return kNoRow;
+                if (e.kind == E::ArbitrarySymbol) return interfaceExpression(e, scope);
+                return declared(*symbol, typeOfValue(*symbol));
             }
             case E::ElementSelect: return element(e, scope);
             case E::RangeSelect: {
@@ -1061,7 +1159,11 @@ private:
                                        : vpi::Function));
         }
         // 37.42: a system call has a name; another call only its label.
-        if (system) rows_[row].name = name;
+        if (system) {
+            rows_[row].name = name;
+            number(row, vpi::UserDefn,
+                   std::ranges::contains(l_.foreignRoutines_, name, &ForeignRoutine::name));
+        }
         if (const auto site = l_.foreignSiteOf_.find(&e); site != l_.foreignSiteOf_.end())
             rows_[row].site = site->second;
         return row;
@@ -1111,6 +1213,12 @@ private:
                 link(row, vpi::DelayR, expression(timing.as<ast::DelayControl>().expr, scope));
                 return row;
             }
+            case T::OneStepDelay: {
+                // 14.4: `1step` is a delay without a number of time units.
+                const auto row = make(vpi::DelayControl, at, scope);
+                link(row, vpi::DelayR, constant(vpi::OneStepConst, sir::kNone, "1step", at, scope));
+                return row;
+            }
             case T::SignalEvent:
             case T::EventList:
             case T::ImplicitEvent: {
@@ -1139,7 +1247,10 @@ private:
     }
     /// A scope that another one declares.
     Row within(const ast::Symbol& symbol, Row scope) {
-        const auto row = declared(symbol, scopeType(symbol));
+        return within(symbol, scope, scopeType(symbol));
+    }
+    Row within(const ast::Symbol& symbol, Row scope, vpi::N type) {
+        const auto row = declared(symbol, type);
         rows_[row].scope = scope;
         return row;
     }
@@ -1206,6 +1317,7 @@ private:
                 const auto row =
                     named ? declared(*block.blockSymbol, fork ? vpi::NamedFork : vpi::NamedBegin)
                           : make(fork ? vpi::Fork : vpi::Begin, start, scope);
+                if (block.blockSymbol != nullptr) symbols_.try_emplace(block.blockSymbol, row);
                 rows_[row].scope = scope;
                 if (fork)
                     number(row, vpi::JoinType,
@@ -1214,10 +1326,12 @@ private:
                                                                                   : vpi::Join);
                 // 37.12, detail 1: without a name, only a declaration in it
                 // makes a block a scope; slang has a symbol for just those.
-                if (block.blockSymbol != nullptr && !named)
-                    for (const auto& variable :
-                         block.blockSymbol->membersOfType<ast::VariableSymbol>())
-                        link(row, 0, local(variable, row));
+                if (block.blockSymbol != nullptr)
+                    for (const auto& member : block.blockSymbol->members())
+                        if (!declares(member, row) && !named)
+                            if (const auto* variable = member.as_if<ast::VariableSymbol>())
+                                link(row, 0, local(*variable, row));
+                if (block.blockSymbol != nullptr) imports(*block.blockSymbol, row);
                 body(row, 0, &block.body, block.blockSymbol != nullptr ? row : scope);
                 return row;
             }
@@ -1665,7 +1779,16 @@ private:
                 link(element, vpi::IndexR, integer(*index, array.location, scope));
             link(element, 0, row);
             link(row, 0, element);
+            // 37.35: the delay is that of each primitive.
+            if (i == 0 && gate != nullptr) {
+                const auto& links = rows_[element].links;
+                if (const auto delay =
+                        std::ranges::find(links, vpi::DelayR, &sir::ModelLink::relation);
+                    delay != links.end())
+                    link(row, vpi::DelayR, delay->rows.front());
+            }
         }
+        if (const auto* one = first.as_if<ast::InstanceSymbol>()) assignedParameters(row, *one);
         link(scope, 0, row);
     }
     // Ports and the declarations inside that they lead to (37.13 to 37.15).
@@ -1696,6 +1819,24 @@ private:
         } else
             link(row, vpi::Expr, declared(inner, typeOfValue(inner)));
         link(owner, 0, row);
+    }
+    /// 37.29: an interface or a modport where a virtual interface can be. The
+    /// name of a port of the module stands for what the port joins.
+    Row interfaceExpression(const ast::Expression& e, Row scope) {
+        const auto& path = e.as<ast::ArbitrarySymbolExpression>().hierRef.path;
+        const auto* port =
+            path.empty() ? nullptr : path.front().symbol->as_if<ast::InterfacePortSymbol>();
+        const auto* symbol = symbolOf(e);
+        if (port == nullptr) {
+            const auto row =
+                declared(*symbol, symbol->kind == ast::SymbolKind::Modport ? vpi::N(vpi::Modport)
+                                                                           : scopeType(*symbol));
+            return row;
+        }
+        if (path.size() == 1)
+            if (const auto known = references_.find(port); known != references_.end())
+                return known->second;
+        return reference(decompile(e), *port, e.sourceRange.start(), scope);
     }
     /// 37.15: a name that stands for an interface or one of its modports.
     Row reference(std::string name, const ast::InterfacePortSymbol& port, slang::SourceLocation at,
@@ -1822,6 +1963,14 @@ private:
                 text(low, vpi::FullName, view->getHierarchicalPath());
                 link(low, 0, port);
                 link(port, vpi::LowConn, low);
+                references_.emplace(view, low);
+                // 37.13, details 2 and 3.
+                const auto inner = make(vpi::IODecl, view->location, row);
+                rows_[inner].name = view->name;
+                number(inner, vpi::Direction, vpi::Undefined);
+                link(inner, vpi::Expr, low);
+                link(low, 0, inner);
+                link(row, 0, inner);
                 if (connection == nullptr) continue;
                 if (named) number(port, vpi::ConnByName, 1);
                 const auto at = outer != nullptr ? outer->sourceRange.start() : symbol.location;
@@ -1990,6 +2139,17 @@ private:
                 link(assign, vpi::Rhs, expression(*e, rows_[row].scope));
         }
     }
+    void specparam(const ast::SpecparamSymbol& symbol, Row scope) {
+        const auto row = within(symbol, scope, vpi::SpecParam);
+        const auto& value = symbol.getValue();
+        const auto& type = symbol.getType();
+        if (value.isInteger() || value.isReal())
+            rows_[row].value =
+                l_.constantFrom(value, l_.typeOf(type, symbol.location), symbol.location)
+                    .op.asConst();
+        number(row, vpi::ConstType, value.isReal() ? vpi::RealConst : vpi::BinaryConst);
+        link(scope, 0, row);
+    }
     void defparam(const ast::DefParamSymbol& symbol, Row scope) {
         const auto* target = symbol.getTarget();
         if (target == nullptr) return;
@@ -2088,6 +2248,7 @@ private:
         definition(row, *child);
         assignedParameters(row, *child);
         ports(row, *child);
+        defaults(row, child->body);
         members(child->body, row);
         return row;
     }
@@ -2097,8 +2258,137 @@ private:
         if (at.file < l_.design_.sources.size())
             text(row, vpi::DefFile, l_.design_.sources[at.file]);
     }
+    /// The clocking blocks and the condition that an instance uses where the
+    /// source names none (14.12, 14.14, 16.15).
+    void defaults(Row row, const ast::InstanceBodySymbol& body) {
+        const auto& compilation = body.getCompilation();
+        if (const auto* block = compilation.getDefaultClocking(body))
+            link(row, vpi::DefaultClocking, declared(*block, vpi::ClockingBlock));
+        if (const auto* disable = compilation.getDefaultDisable(body))
+            link(row, vpi::DefaultDisableIff, expression(*disable, row));
+        for (const ast::Scope* at = &body; at != nullptr;
+             at = at->asSymbol().getHierarchicalParent())
+            for (const auto& block : at->membersOfType<ast::ClockingBlockSymbol>())
+                if (block.isGlobal) {
+                    link(row, vpi::GlobalClocking, declared(block, vpi::ClockingBlock));
+                    return;
+                }
+    }
+    /// 37.48.
+    void clocking(const ast::ClockingBlockSymbol& symbol, Row scope) {
+        const auto row = within(symbol, scope, vpi::ClockingBlock);
+        link(row, vpi::ClockingEvent, control(symbol.getEvent(), scope));
+        skews(row, symbol.getDefaultInputSkew(), symbol.getDefaultOutputSkew(), scope);
+        for (const auto& member : symbol.members()) {
+            if (const auto* signal = member.as_if<ast::ClockVarSymbol>()) {
+                const auto item = make(vpi::ClockingIODecl, signal->location, row);
+                rows_[item].name = signal->name;
+                number(item, vpi::Direction, directionNumber(signal->direction));
+                skews(item, signal->inputSkew, signal->outputSkew, scope);
+                if (const auto* joined = signal->getInitializer())
+                    link(item, vpi::Expr, expression(*joined, scope));
+                link(row, 0, item);
+            } else if (member.kind == ast::SymbolKind::Property)
+                link(row, 0, within(member, row, vpi::PropertyDecl));
+            else
+                (void)declares(member, row);
+        }
+    }
+    void skews(Row row, const ast::ClockingSkew& input, const ast::ClockingSkew& output,
+               Row scope) {
+        const auto edge = [](ast::EdgeKind kind) {
+            return kind == ast::EdgeKind::PosEdge     ? vpi::Posedge
+                   : kind == ast::EdgeKind::NegEdge   ? vpi::Negedge
+                   : kind == ast::EdgeKind::BothEdges ? vpi::AnyEdge
+                                                      : vpi::NoEdge;
+        };
+        if (input.delay != nullptr) link(row, vpi::InputSkew, control(*input.delay, scope));
+        if (output.delay != nullptr) link(row, vpi::OutputSkew, control(*output.delay, scope));
+        number(row, vpi::InputEdge, edge(input.edge));
+        number(row, vpi::OutputEdge, edge(output.edge));
+    }
+    /// 37.7, 37.13.
+    void modport(const ast::ModportSymbol& symbol, Row scope) {
+        const auto row = within(symbol, scope, vpi::Modport);
+        for (const auto& port : symbol.membersOfType<ast::ModportPortSymbol>()) {
+            const auto item = make(vpi::IODecl, port.location, row);
+            rows_[item].name = port.name;
+            number(item, vpi::Direction, directionNumber(port.direction));
+            link(item, vpi::Typespec, typespec(port.getType()));
+            if (port.explicitConnection != nullptr)
+                link(item, vpi::Expr, expression(*port.explicitConnection, scope));
+            else if (port.internalSymbol != nullptr)
+                link(item, vpi::Expr,
+                     declared(*port.internalSymbol, typeOfValue(*port.internalSymbol)));
+            link(row, 0, item);
+        }
+        link(scope, 0, row);
+    }
+    /// 37.76: one statement for each name but the last, which is its other side.
+    void alias(const ast::NetAliasSymbol& symbol, Row scope) {
+        const auto nets = symbol.getNetReferences();
+        for (std::size_t i = 0; i + 1 < nets.size(); ++i) {
+            const auto row = make(vpi::AliasStmt, symbol.location, scope);
+            link(row, vpi::Lhs, expression(*nets[i], scope));
+            link(row, vpi::Rhs, expression(*nets.back(), scope));
+            link(scope, 0, row);
+        }
+    }
+    // Generates (37.85).
+    void generateBlock(const ast::GenerateBlockSymbol& block, Row scope) {
+        const auto row = within(block, scope);
+        number(row, vpi::ArrayMember, 0);
+        number(row, vpi::Array, 0);
+        number(row, vpi::ImplicitDecl, block.isUnnamed);
+        members(block, row);
+    }
+    void generateArray(const ast::GenerateBlockArraySymbol& array, Row scope) {
+        const auto row = within(array, scope, vpi::GenScopeArray);
+        if (rows_[row].name.empty()) rows_[row].name = array.getExternalName();
+        const auto variable = generateVariable(array, scope);
+        link(row, 0, variable);
+        std::int64_t size = 0;
+        for (const auto* block : array.entries) {
+            if (block->isUninstantiated) continue;
+            ++size;
+            const auto element = within(*block, scope);
+            number(element, vpi::ArrayMember, 1);
+            number(element, vpi::Array, 1);
+            number(element, vpi::ImplicitDecl, array.isUnnamed);
+            link(element, 0, row);
+            if (const auto* index = block->getArrayIndex())
+                if (const auto value = index->as<std::int32_t>())
+                    link(element, vpi::IndexR, integer(*value, block->location, scope));
+            members(*block, element);
+        }
+        number(row, vpi::Size, size);
+        if (variable != kNoRow) link(variable, 0, row);
+    }
+    /// The genvar of a loop: one that a declaration gives, which several loops
+    /// can share, or that of the loop alone (27.4).
+    Row generateVariable(const ast::GenerateBlockArraySymbol& array, Row scope) {
+        const auto* syntax = array.getSyntax();
+        if (syntax == nullptr || syntax->kind != slang::syntax::SyntaxKind::LoopGenerate)
+            return kNoRow;
+        const auto name = syntax->as<slang::syntax::LoopGenerateSyntax>().identifier.valueText();
+        for (const ast::Scope* at = &array; at != nullptr; at = at->asSymbol().getParentScope()) {
+            const auto* found = at->find(name);
+            if (found == nullptr || found->kind != ast::SymbolKind::Genvar) continue;
+            const auto [known, added] = symbols_.try_emplace(found, kNoRow);
+            if (!added) return known->second;
+            const auto row = make(vpi::GenVar, found->location, scope);
+            symbols_[found] = row;
+            rows_[row].name = name;
+            const auto* owner = at == &array ? array.getParentScope() : at;
+            const auto around = owner->asSymbol().getHierarchicalPath();
+            text(row, vpi::FullName, around + "." + std::string(name));
+            return row;
+        }
+        return kNoRow;
+    }
     void members(const ast::Scope& owner, Row scope) {
         using K = ast::SymbolKind;
+        imports(owner, scope);
         for (const auto& member : owner.members()) {
             switch (member.kind) {
                 case K::Instance: (void)instance(member, scope); break;
@@ -2108,30 +2398,28 @@ private:
                 case K::PrimitiveInstance:
                     link(scope, 0, primitive(member.as<ast::PrimitiveInstanceSymbol>(), scope));
                     break;
-                case K::GenerateBlock: {
-                    const auto& block = member.as<ast::GenerateBlockSymbol>();
-                    if (!block.isUninstantiated) members(block, within(block, scope));
+                case K::GenerateBlock:
+                    if (const auto& block = member.as<ast::GenerateBlockSymbol>();
+                        !block.isUninstantiated)
+                        generateBlock(block, scope);
                     break;
-                }
                 case K::GenerateBlockArray:
-                    for (const auto* block : member.as<ast::GenerateBlockArraySymbol>().entries)
-                        if (!block->isUninstantiated) members(*block, within(*block, scope));
+                    generateArray(member.as<ast::GenerateBlockArraySymbol>(), scope);
+                    break;
+                case K::ClockingBlock:
+                    clocking(member.as<ast::ClockingBlockSymbol>(), scope);
+                    break;
+                case K::Modport: modport(member.as<ast::ModportSymbol>(), scope); break;
+                case K::NetAlias: alias(member.as<ast::NetAliasSymbol>(), scope); break;
+                case K::Specparam: specparam(member.as<ast::SpecparamSymbol>(), scope); break;
+                case K::SpecifyBlock:
+                    for (const auto& one :
+                         member.as<ast::Scope>().membersOfType<ast::SpecparamSymbol>())
+                        specparam(one, scope);
                     break;
                 case K::Net: net(member.as<ast::NetSymbol>(), scope); break;
-                case K::Parameter: parameter(member.as<ast::ParameterSymbol>(), scope); break;
-                case K::TypeParameter:
-                    parameter(member.as<ast::TypeParameterSymbol>(), scope);
-                    break;
                 case K::DefParam: defparam(member.as<ast::DefParamSymbol>(), scope); break;
                 case K::Variable: variable(member.as<ast::VariableSymbol>(), scope); break;
-                case K::TypeAlias: {
-                    const auto type = typespec(member.as<ast::Type>());
-                    if (type == kNoRow) break;
-                    // 37.10, detail 1, and 37.25; the second has no label.
-                    link(scope, vpi::Typedef, type);
-                    link(scope, vpi::Typespec, type);
-                    break;
-                }
                 case K::ContinuousAssign: {
                     const auto& assign = member.as<ast::ContinuousAssignSymbol>();
                     if (const auto* e = assign.getAssignment().as_if<ast::AssignmentExpression>())
@@ -2167,6 +2455,9 @@ private:
                     result(row, routine);
                     for (const auto* argument : routine.getArguments())
                         declaration(row, *argument, argument->direction);
+                    for (const auto& item : routine.members())
+                        (void)declares(item, row);
+                    imports(routine, row);
                     // 37.12, detail 5: several statements make an unnamed begin.
                     std::vector<Row> parts;
                     each(routine.getBody(), row, [&](Row part) { parts.push_back(part); });
@@ -2180,7 +2471,7 @@ private:
                     }
                     break;
                 }
-                default: break;
+                default: (void)declares(member, scope); break;
             }
         }
     }

@@ -268,13 +268,13 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Scopes of statements (37.12).** A block without a name is a scope when it declares something, and a `for` or `foreach` statement when it declares its variables. Such a scope adds nothing to full names. When several of them give one name to their variables, `vpi_handle_by_name` finds the first, and `vpi_iterate(vpiVariables, block)` each. A named block of a task or function belongs to that task or function. An automatic variable is reached from the statements and expressions that name it, and has no value outside a call.
 
-**Tasks, functions and packages (37.10, 37.41).** Every task and function that a module, a generate block or a package declares is given, called or not. `vpi_iterate(vpiTaskFunc, scope)` gives both kinds. `vpi_iterate(vpiInstance, NULL)` gives the packages after the top-level instances. The full name of a package ends with `::`, and `vpi_handle_by_name` takes it with and without. The compilation unit scope is not given yet.
+**Tasks, functions and packages (37.10, 37.41).** Every task and function that a module, a generate block or a package declares is given, called or not. `vpi_iterate(vpiTaskFunc, scope)` gives both kinds. `vpi_iterate(vpiInstance, NULL)` gives the packages after the top-level instances. The full name of a package ends with `::`, and `vpi_handle_by_name` takes it with and without. For the compilation unit scope, see ["Scopes"](#scopes).
 
 **Delays (38.10).** `vpi_get_delays` on a continuous assignment, a primitive or a delay control gives the delays as written, in the order rise, fall, turn-off, when they are constant. `vpi_put_delays` on them is an error.
 
 **Names of values.** `vpi_get_str` gives the constant's name for `vpiType`, `vpiOpType`, `vpiConstType`, `vpiPrimType`, `vpiNetType`, `vpiAlwaysType`, `vpiCaseType`, `vpiJoinType`, `vpiDirection`, `vpiStrength0`, `vpiStrength1`, `vpiIndexedPartSelectType`, `vpiArrayType`, `vpiRandType` and `vpiFuncType`.
 
-**What is not provided yet.** The value of an operation, of a continuous assignment and of its bits fails with a reason (part V8 of the proposal). So do the objects of interfaces, programs, classes and assertions (V5, V6).
+**What is not provided yet.** The value of an operation, of a continuous assignment and of its bits fails with a reason (part V8 of the proposal). So do the objects of classes and assertions (V5, V6).
 
 ### Connections
 
@@ -368,6 +368,43 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 **Ranges.** A structure and a union have no range. The ranges of a packed array are its own dimensions, without those of its elements. For a dynamic array or a queue, the first range has the elements that it has now, 0 to size − 1. A range of size 0 with NULL bounds stands for a dimension without elements, for an associative array, and for any later dimension without fixed bounds.
 
 **Not provided yet.** The elements of a dynamic array or a queue can be read and not written. A string takes no value by `vpi_put_value`. Untagged unions that are not packed and nets of unpacked structures are not supported in the language.
+
+### Scopes
+
+*Approved 2026-12-24 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-object-model-proposal.md), part V5, without classes and constraints). It adds to "Objects and iteration" and "The object model". Where they differ, this section holds.*
+
+**Instances.** An instance of an interface is a `vpiInterface` and one of a program a `vpiProgram`; both were `vpiModule` before. All three are instances: `vpiInstance` gives them and the packages, and every relation that this document gives a module instance they have too. `vpi_handle(vpiModule, object)` gives the nearest module around an object, so an item of an interface at the top of the design has none.
+
+| Object | One | Many | Clause |
+| --- | --- | --- | --- |
+| A scope | | `vpiParameter`, `vpiTypedef`, `vpiLetDecl`, `vpiSequenceDecl`, `vpiNamedEvent`, `vpiNamedEventArray`, `vpiVirtualInterfaceVar`, `vpiAliasStmt`, `vpiClockingBlock`, `vpiGenScopeArray`, `vpiInterface`, `vpiProgram`, `vpiImport` | 37.10, 37.12 |
+| An instance | `vpiDefaultClocking`, `vpiDefaultDisableIff`; `vpiGlobalClocking` of a module or an interface | `vpiSpecParam`; `vpiModport` of an interface | 37.5, 37.6, 37.9 |
+| `vpiModport` | | `vpiIODecl` | 37.7 |
+| `vpiClockingBlock` | `vpiClockingEvent`, `vpiInputSkew`, `vpiOutputSkew` | `vpiClockingIODecl`, `vpiSequenceDecl`, `vpiPropertyDecl` | 37.48 |
+| `vpiClockingIODecl` | `vpiExpr`, `vpiInputSkew`, `vpiOutputSkew` | | 37.48 |
+| `vpiAliasStmt` | `vpiLhs`, `vpiRhs` | | 37.76 |
+| `vpiGenScopeArray` | `vpiGenVar` | `vpiGenScope` | 37.85 |
+| `vpiGenVar` | | `vpiGenScopeArray` | 37.85 |
+| `vpiGenScope` in an array | `vpiIndex`, `vpiGenScopeArray` | `vpiIndex` | 37.85 |
+| `vpiNamedEventArray` | `vpiLeftRange`, `vpiRightRange` | `vpiNamedEvent`, `vpiRange` | 37.27 |
+| `vpiVirtualInterfaceVar` | `vpiExpr`, `vpiActual`, `vpiTypespec` | | 37.29 |
+| `vpiInterfaceTypespec` | `vpiParent` | `vpiParamAssign` | 37.30 |
+
+**The scope of an object.** `vpiScope` is the nearest scope that declares the object: an instance, a package, a generate block, a task or function, a named block, a block without a name that declares something, or a clocking block. An object in a generate block, a clocking block, an interface or a program also gives that scope by its type, for example `vpi_handle(vpiGenScope, object)`; NULL when its scope is of another type.
+
+**Clocking blocks.** `vpiInputSkew` and `vpiOutputSkew` give a delay control, whose `vpiDelay` is the constant as written; `#1step` has the constant type `vpiOneStepConst`. `vpiInputEdge` and `vpiOutputEdge` give the edge of a skew. They describe the declaration: a signal without a skew of its own gives NULL and `vpiNoEdge`, and the block gives its default. `vpiDefaultClocking` and `vpiDefaultDisableIff` give what holds in the instance (14.12, 16.15), and `vpiGlobalClocking` the clocking block that 14.14 finds, in the instance or above it.
+
+**Generate blocks.** The blocks of a loop form a `vpiGenScopeArray`, whose `vpiSize` is their number. Each has `vpiArrayMember` 1 and its index. A loop that uses a declared `genvar` shares it with the other loops that do; a `genvar` in the loop's own header belongs to that loop. A block without a name has the name of 27.6 and `vpiImplicitDecl` 1.
+
+**Virtual interfaces.** `vpiActual` is the instance that the variable holds now, or its modport when the type names one, and NULL while it is null. `vpiExpr` is the initializer of the declaration. `vpiIsModPort` tells whether the type names a modport. The typespec of a type with a modport has as `vpiParent` the typespec without it, and `vpiParamAssign` gives the parameters whose values differ from the defaults.
+
+**Net aliases (37.76).** `alias a = b = c` gives one `vpiAliasStmt` for each name but the last, `a = c` and `b = c`.
+
+**Imports (37.12, detail 4).** `vpiImport` gives, by name, what the scope uses of the packages it imports from: parameters, variables, events, tasks, functions, typedefs, enumeration constants, `let` and sequence declarations. What an import only makes visible is not given.
+
+**Packages and the compilation unit (37.10).** Every package except `std` is an object, whatever it declares. The compilation unit scope is the `vpiInstance` of its items, a package with `vpiUnit` 1; no iteration gives it, and its items have no name for `vpi_handle_by_name`.
+
+**Not provided yet.** Classes and constraints are the second half of part V5. The static variables of a task or function that nothing calls have no object, as kirimasim lowers only the subroutines that are called. The bodies of `let`, sequence and property declarations come with part V6.
 
 ### Module paths, timing checks and their delays (P6 M7)
 

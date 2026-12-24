@@ -189,7 +189,7 @@ ENUM_ITEMS(ForeignScopeKind, ENUM_VALUE(None), ENUM_VALUE(Module), ENUM_VALUE(Be
            ENUM_VALUE(Fork), ENUM_VALUE(Task), ENUM_VALUE(Function), ENUM_VALUE(Generate),
            ENUM_VALUE(GenerateArray), ENUM_VALUE(Clocking), ENUM_VALUE(Nettype),
            ENUM_VALUE(Property), ENUM_VALUE(Assertion), ENUM_VALUE(Class),
-           ENUM_VALUE(ClassParameter))
+           ENUM_VALUE(ClassParameter), ENUM_VALUE(Interface), ENUM_VALUE(Program))
 ENUM_ITEMS(ForeignVariableKind, ENUM_VALUE(None), ENUM_VALUE(Logic), ENUM_VALUE(Bit),
            ENUM_VALUE(Byte), ENUM_VALUE(ShortInt), ENUM_VALUE(Int), ENUM_VALUE(LongInt),
            ENUM_VALUE(Integer), ENUM_VALUE(Time), ENUM_VALUE(Real), ENUM_VALUE(ShortReal),

@@ -1464,8 +1464,15 @@ enum class ForeignScopeKind : std::uint8_t {
     Property,
     Assertion,
     Class,
-    ClassParameter
+    ClassParameter,
+    Interface,
+    Program
 };
+/// An instance of a definition: a module, an interface or a program.
+constexpr bool isInstance(ForeignScopeKind kind) noexcept {
+    return kind == ForeignScopeKind::Module || kind == ForeignScopeKind::Interface ||
+           kind == ForeignScopeKind::Program;
+}
 /// The declared data type of a reflected variable, which gives its VPI type
 /// (VPI_SPEC.md, "Objects and iteration"); None keeps the older meaning.
 enum class ForeignVariableKind : std::uint8_t {

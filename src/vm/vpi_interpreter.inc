@@ -317,8 +317,7 @@ std::pair<kernel::VpiValue, int> foreignConstant(sir::ConstId id) {
         constant.type.kind == sir::TypeKind::Real) {
         auto bits = constant.aWords.front();
         if (constant.type.kind == sir::TypeKind::ShortReal)
-            bits = std::bit_cast<std::uint64_t>(
-                double(std::bit_cast<float>(std::uint32_t(bits))));
+            bits = std::bit_cast<std::uint64_t>(double(std::bit_cast<float>(std::uint32_t(bits))));
         made.type = {64, false, true, true};
         made.words.push_back({bits, 0});
         return {std::move(made), vpiRealConst};
@@ -392,7 +391,8 @@ bool prepareVpi() {
     std::vector<bool> inArray(d_.foreignObjects.size());
     for (std::size_t i = 0; i < d_.foreignObjects.size(); ++i)
         for (const auto member : d_.foreignObjects[i].members)
-            if (member != UINT32_MAX) inArray[member] = inArray[i] || !d_.foreignObjects[i].dims.empty();
+            if (member != UINT32_MAX)
+                inArray[member] = inArray[i] || !d_.foreignObjects[i].dims.empty();
     for (std::size_t row = 0; row < d_.foreignObjects.size(); ++row) {
         const auto& declaration = d_.foreignObjects[row];
         if (declaration.slot == sir::kNone) {
@@ -443,8 +443,13 @@ bool prepareVpi() {
                 continue;
             }
             switch (declaration.scopeKind) {
-                case sir::ForeignScopeKind::Module: {
-                    info.kind = vpiModule;
+                case sir::ForeignScopeKind::Module:
+                case sir::ForeignScopeKind::Interface:
+                case sir::ForeignScopeKind::Program: {
+                    using S = sir::ForeignScopeKind;
+                    info.kind = declaration.scopeKind == S::Interface ? vpiInterface
+                                : declaration.scopeKind == S::Program ? vpiProgram
+                                                                      : vpiModule;
                     const auto instance = std::ranges::find(d_.instances, declaration.name,
                                                             &sir::Instance::scopeName);
                     if (instance != d_.instances.end()) info.definition = instance->definition;
@@ -535,7 +540,10 @@ bool prepareVpi() {
                                : slot.type.kind == sir::TypeKind::Class  ? vpiClassVar
                                                                          : vpiVirtualInterfaceVar;
         }
-        info.kind = slot.dims.empty() ? info.elementKind : net ? vpiNetArray : vpiArrayVar;
+        info.kind = slot.dims.empty()                        ? info.elementKind
+                    : net                                    ? vpiNetArray
+                    : slot.type.kind == sir::TypeKind::Event ? vpiNamedEventArray
+                                                             : vpiArrayVar;
         info.file = declaration.location.file < d_.sources.size()
                         ? d_.sources[declaration.location.file]
                         : std::string{};
@@ -568,14 +576,19 @@ bool prepareVpi() {
             members.push_back(member == UINT32_MAX ? nullptr : declared[member]);
         vpi_.structure(declared[row], std::move(members));
     }
-    vpi_.model(
-        [](void* owner, auto& rows, auto& files) {
-            static_cast<Interpreter*>(owner)->vpiModel(rows, files);
-        },
-        [](void* owner, std::uint32_t row, const kernel::SlotPart* part) {
-            return static_cast<Interpreter*>(owner)->vpiInEffect(row, part);
-        },
-        this);
+    vpi_.model([](void* owner, auto& rows,
+                  auto& files) { static_cast<Interpreter*>(owner)->vpiModel(rows, files); },
+               [](void* owner, std::uint32_t row, const kernel::SlotPart* part) {
+                   return static_cast<Interpreter*>(owner)->vpiInEffect(row, part);
+               },
+               [](void* owner, std::uint64_t handle) -> std::string {
+                   // 25.9: the value of a virtual interface is null or an instance.
+                   const auto& instances = static_cast<Interpreter*>(owner)->d_.instances;
+                   return handle == 0 || handle > instances.size()
+                              ? std::string{}
+                              : instances[handle - 1].scopeName;
+               },
+               this);
     if (!prepareVpiTiming()) return false;
     const auto routines = vpi_.routines();
     for (std::uint32_t b = 0; b < info_.size(); ++b) {

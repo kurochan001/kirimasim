@@ -238,13 +238,13 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **文のスコープ（37.12）。** 名前のないブロックは宣言を持つとき、`for` 文と `foreach` 文は変数を宣言するときにスコープになります。このスコープは完全な名前に何も加えません。複数のブロックが変数に同じ名前を付けるとき、`vpi_handle_by_name` は最初のものを、`vpi_iterate(vpiVariables, block)` はそれぞれを返します。タスクや関数の中の名前付きブロックは、そのタスクや関数に属します。自動変数は、それを使う文や式からたどれ、呼び出しの外では値を持ちません。
 
-**タスク、関数、パッケージ（37.10、37.41）。** モジュール、generate ブロック、パッケージが宣言するすべてのタスクと関数を、呼び出しの有無によらず返します。`vpi_iterate(vpiTaskFunc, scope)` は両方を返します。`vpi_iterate(vpiInstance, NULL)` は、最上位のインスタンスの後にパッケージを返します。パッケージの完全な名前は `::` で終わり、`vpi_handle_by_name` は付けても付けなくても受け付けます。コンパイル単位のスコープはまだ返しません。
+**タスク、関数、パッケージ（37.10、37.41）。** モジュール、generate ブロック、パッケージが宣言するすべてのタスクと関数を、呼び出しの有無によらず返します。`vpi_iterate(vpiTaskFunc, scope)` は両方を返します。`vpi_iterate(vpiInstance, NULL)` は、最上位のインスタンスの後にパッケージを返します。パッケージの完全な名前は `::` で終わり、`vpi_handle_by_name` は付けても付けなくても受け付けます。コンパイル単位のスコープは「[スコープ](#スコープ)」に従います。
 
 **遅延（38.10）。** 継続的代入、プリミティブ、遅延制御の `vpi_get_delays` は、定数の遅延を書いたとおり、立ち上がり、立ち下がり、ターンオフの順に返します。`vpi_put_delays` はエラーです。
 
 **値の名前。** `vpi_get_str` は、`vpiType`、`vpiOpType`、`vpiConstType`、`vpiPrimType`、`vpiNetType`、`vpiAlwaysType`、`vpiCaseType`、`vpiJoinType`、`vpiDirection`、`vpiStrength0`、`vpiStrength1`、`vpiIndexedPartSelectType`、`vpiArrayType`、`vpiRandType`、`vpiFuncType` に定数の名前を返します。
 
-**まだ提供しないもの。** 演算、継続的代入、そのビットの値は、理由とともに失敗します（提案の V8）。インターフェース、プログラム、クラス、アサーションのオブジェクト（V5、V6）も同じです。
+**まだ提供しないもの。** 演算、継続的代入、そのビットの値は、理由とともに失敗します（提案の V8）。クラスとアサーションのオブジェクト（V5、V6）も同じです。
 
 ### 接続
 
@@ -338,6 +338,43 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 **範囲。** 構造体と共用体には範囲がありません。packed 配列の範囲は自分の次元だけで、要素の次元を含みません。動的配列とキューの最初の範囲は、いまある要素の範囲、0 から「要素数 − 1」までです。要素のない次元、連想配列、2 番目以降の範囲の決まっていない次元は、サイズが 0 で両端が NULL の範囲になります。
 
 **まだないもの。** 動的配列とキューの要素は、読めますが書けません。文字列に `vpi_put_value` で書くことはできません。packed でもタグ付きでもない共用体と、unpacked 構造体のネットは、言語として未対応です。
+
+### スコープ
+
+*2026-12-24、推奨どおりの選択に対するメンテナーの常設の承認のもとで承認（[提案](../notes/vpi-object-model-proposal.ja.md)の V5 のうち、クラスと制約を除く部分）。「オブジェクトと反復」と「オブジェクトモデル」に加わります。異なるときは、この節に従います。*
+
+**インスタンス。** インターフェースのインスタンスは `vpiInterface`、プログラムのインスタンスは `vpiProgram` です。以前はどちらも `vpiModule` でした。モジュールを含む三つがインスタンスです。`vpiInstance` は、これらとパッケージを返します。この文書でモジュールのインスタンスが持つとした関係は、ほかの二つも持ちます。`vpi_handle(vpiModule, object)` は、オブジェクトを囲む最も近いモジュールを返します。設計の最上位にあるインターフェースの要素には、それがありません。
+
+| オブジェクト | 一つ | 複数 | 箇条 |
+| --- | --- | --- | --- |
+| スコープ | | `vpiParameter`、`vpiTypedef`、`vpiLetDecl`、`vpiSequenceDecl`、`vpiNamedEvent`、`vpiNamedEventArray`、`vpiVirtualInterfaceVar`、`vpiAliasStmt`、`vpiClockingBlock`、`vpiGenScopeArray`、`vpiInterface`、`vpiProgram`、`vpiImport` | 37.10、37.12 |
+| インスタンス | `vpiDefaultClocking`、`vpiDefaultDisableIff`。モジュールとインターフェースは `vpiGlobalClocking` も | `vpiSpecParam`。インターフェースは `vpiModport` も | 37.5、37.6、37.9 |
+| `vpiModport` | | `vpiIODecl` | 37.7 |
+| `vpiClockingBlock` | `vpiClockingEvent`、`vpiInputSkew`、`vpiOutputSkew` | `vpiClockingIODecl`、`vpiSequenceDecl`、`vpiPropertyDecl` | 37.48 |
+| `vpiClockingIODecl` | `vpiExpr`、`vpiInputSkew`、`vpiOutputSkew` | | 37.48 |
+| `vpiAliasStmt` | `vpiLhs`、`vpiRhs` | | 37.76 |
+| `vpiGenScopeArray` | `vpiGenVar` | `vpiGenScope` | 37.85 |
+| `vpiGenVar` | | `vpiGenScopeArray` | 37.85 |
+| 配列の中の `vpiGenScope` | `vpiIndex`、`vpiGenScopeArray` | `vpiIndex` | 37.85 |
+| `vpiNamedEventArray` | `vpiLeftRange`、`vpiRightRange` | `vpiNamedEvent`、`vpiRange` | 37.27 |
+| `vpiVirtualInterfaceVar` | `vpiExpr`、`vpiActual`、`vpiTypespec` | | 37.29 |
+| `vpiInterfaceTypespec` | `vpiParent` | `vpiParamAssign` | 37.30 |
+
+**オブジェクトのスコープ。** `vpiScope` は、オブジェクトを宣言する最も近いスコープです。インスタンス、パッケージ、generate ブロック、タスクと関数、名前付きのブロック、何かを宣言する名前のないブロック、clocking ブロックのどれかになります。generate ブロック、clocking ブロック、インターフェース、プログラムの中のオブジェクトは、`vpi_handle(vpiGenScope, object)` のように、そのスコープを型でも返します。スコープの型が違えば NULL です。
+
+**clocking ブロック。** `vpiInputSkew` と `vpiOutputSkew` は遅延制御を返し、その `vpiDelay` は書いたとおりの定数です。`#1step` の定数の型は `vpiOneStepConst` です。`vpiInputEdge` と `vpiOutputEdge` は、skew のエッジです。どれも宣言を表します。自分の skew を持たない信号は NULL と `vpiNoEdge` を返し、既定値はブロックが返します。`vpiDefaultClocking` と `vpiDefaultDisableIff` は、そのインスタンスで効くものです（14.12、16.15）。`vpiGlobalClocking` は、14.14 に従ってそのインスタンスか上の階層に見つかる clocking ブロックです。
+
+**generate ブロック。** ループのブロックは `vpiGenScopeArray` を作り、その `vpiSize` はブロックの数です。それぞれの `vpiArrayMember` は 1 で、添字を持ちます。宣言した `genvar` を使うループは、同じものを使うほかのループとそれを共有します。ループの見出しで宣言した `genvar` は、そのループだけのものです。名前のないブロックは、27.6 の名前を持ち、`vpiImplicitDecl` が 1 です。
+
+**仮想インターフェース。** `vpiActual` は、変数がいま指しているインスタンスです。型が modport を指定していれば、その modport です。null の間は NULL です。`vpiExpr` は、宣言の初期値です。`vpiIsModPort` は、型が modport を指定しているかを表します。modport を指定した型の typespec は、指定のない typespec を `vpiParent` に持ちます。`vpiParamAssign` は、値が既定値と違うパラメータを返します。
+
+**ネットの alias（37.76）。** `alias a = b = c` は、最後の名前を除く名前ごとに一つ、`a = c` と `b = c` の `vpiAliasStmt` になります。
+
+**import（37.12 の詳細 4）。** `vpiImport` は、import 元のパッケージのうち、そのスコープが使うものを名前の順に返します。パラメータ、変数、イベント、タスク、関数、typedef、列挙定数、`let` とシーケンスの宣言です。import で見えるようになっただけのものは返しません。
+
+**パッケージとコンパイル単位（37.10）。** `std` を除くすべてのパッケージが、何を宣言していてもオブジェクトです。コンパイル単位のスコープは、その要素の `vpiInstance` で、`vpiUnit` が 1 のパッケージです。どの列挙にも現れず、その要素には `vpi_handle_by_name` に渡せる名前がありません。
+
+**まだないもの。** クラスと制約は V5 の後半です。どこからも呼ばれないタスクと関数の static 変数には、オブジェクトがありません。kirimasim は、呼ばれるものだけを下ろすからです。`let`、シーケンス、プロパティの宣言の中身は V6 で扱います。
 
 ### モジュールパス、タイミングチェックとその遅延（P6 の M7）
 

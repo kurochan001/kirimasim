@@ -360,6 +360,8 @@ PORTS_OUTPUT = '''\
   views:
     0 b none size 0 interface above i->top.i below b->top.i
     1 c none size 0 modport above i->top.i.view below c->top.i.view
+    declares none b reference
+    declares none c reference
   shapes:
     0 u in size 3 vector above {s, t, a} below u
       bit above a below u[2]

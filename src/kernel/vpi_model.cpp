@@ -76,13 +76,11 @@ constexpr bool primitiveArrayType(int type) noexcept {
 constexpr bool instanceArrayType(int type) noexcept {
     return type == vpiModuleArray || type == vpiInterfaceArray || type == vpiProgramArray;
 }
-constexpr bool instanceType(int type) noexcept {
-    return type == vpiModule || type == vpiInterface || type == vpiProgram;
-}
 constexpr bool scopeRow(int type) noexcept {
     return instanceType(type) || type == vpiPackage || type == vpiGenScope || type == vpiBegin ||
            type == vpiNamedBegin || type == vpiFork || type == vpiNamedFork || type == vpiTask ||
-           type == vpiFunction || type == vpiFor || type == vpiForeachStmt;
+           type == vpiFunction || type == vpiFor || type == vpiForeachStmt ||
+           type == vpiClockingBlock;
 }
 // A scope without a name, which no full name shows.
 constexpr bool unnamedScope(int type) noexcept {
@@ -104,6 +102,12 @@ constexpr bool typespecType(int type) noexcept {
 }
 constexpr bool patternType(int type) noexcept {
     return type == vpiAnyPattern || type == vpiTaggedPattern || type == vpiStructPattern;
+}
+
+// The scopes that what they hold can ask for by their type.
+constexpr bool scopeOnly(PLI_INT32 relation) noexcept {
+    return relation == vpiGenScope || relation == vpiClockingBlock || relation == vpiInterface ||
+           relation == vpiProgram;
 }
 
 // 37.3.1: an arrow without a label is followed by the type of its target, or
@@ -255,6 +259,7 @@ constexpr Arrow arrows[] = {
     {From::Array, vpiRightRange, kOne},
     {From::Array, vpiDelay, kOne},
     {From::Array, vpiExpr, kOne},
+    {From::Array, vpiParamAssign, kMany},
     {From::Body, vpiStmt, kOne},
     {From::Block, vpiStmt, kMany},
     {From::Conditional, vpiCondition, kOne},
@@ -280,11 +285,38 @@ constexpr Arrow arrows[] = {
     {From::One, vpiRightRange, kOne, vpiIODecl},
     {From::Typed, vpiTypespec, kOne},
     {From::Variable, vpiExpr, kOne},
-    {From::Instance, vpiTypedef, kMany},
+    {From::Scope, vpiTypedef, kMany},
+    {From::Scope, vpiImport, kMany},
+    {From::Scope, vpiLetDecl, kMany},
+    {From::Scope, vpiSequenceDecl, kMany},
+    {From::Scope, vpiAliasStmt, kMany},
+    {From::Instance, vpiSpecParam, kMany},
+    {From::Instance, vpiDefaultClocking, kOne},
+    {From::Instance, vpiDefaultDisableIff, kOne},
+    {From::One, vpiGlobalClocking, kOne, vpiModule},
+    {From::One, vpiGlobalClocking, kOne, vpiInterface},
+    {From::One, vpiModport, kMany, vpiInterface},
+    {From::One, vpiIODecl, kMany, vpiModport},
+    {From::One, vpiClockingEvent, kOne, vpiClockingBlock},
+    {From::One, vpiInputSkew, kOne, vpiClockingBlock},
+    {From::One, vpiOutputSkew, kOne, vpiClockingBlock},
+    {From::One, vpiClockingIODecl, kMany, vpiClockingBlock},
+    {From::One, vpiPropertyDecl, kMany, vpiClockingBlock},
+    {From::One, vpiInputSkew, kOne, vpiClockingIODecl},
+    {From::One, vpiOutputSkew, kOne, vpiClockingIODecl},
+    {From::One, vpiExpr, kOne, vpiClockingIODecl},
+    {From::One, vpiLhs, kOne, vpiAliasStmt},
+    {From::One, vpiRhs, kOne, vpiAliasStmt},
+    {From::One, vpiGenVar, kOne, vpiGenScopeArray},
+    {From::One, vpiGenScopeArray, kMany, vpiGenVar},
+    {From::One, vpiGenScopeArray, kOne, vpiGenScope},
+    {From::One, vpiIndex, kOne | kMany, vpiGenScope},
+    {From::One, vpiExpr, kOne, vpiVirtualInterfaceVar},
+    {From::One, vpiParent, kOne, vpiInterfaceTypespec},
+    {From::One, vpiParamAssign, kMany, vpiInterfaceTypespec},
+    {From::One, vpiInterfaceTypespec, kOne, vpiParamAssign},
     {From::Instance, vpiTypespec, kMany},
-    {From::One, vpiTypedef, kMany, vpiPackage},
     {From::One, vpiTypespec, kMany, vpiPackage},
-    {From::One, vpiTypedef, kMany, vpiGenScope},
     {From::Scope, vpiParameter, kMany},
     {From::Instance, vpiParamAssign, kMany},
     {From::Instance, vpiDefParam, kMany},
@@ -369,9 +401,10 @@ unsigned arrowsOf(int type, PLI_INT32 relation) {
 }
 }  // namespace
 
-void Vpi::model(ModelSource source, ModelEffect effect, void* owner) {
+void Vpi::model(ModelSource source, ModelEffect effect, ModelInstance instance, void* owner) {
     implementation().modelSource = source;
     implementation().modelEffect = effect;
+    implementation().modelInstance = instance;
     implementation().modelOwner = owner;
 }
 
@@ -476,7 +509,8 @@ vpiHandle Vpi::Impl::modelNamed(std::string_view path) {
     if (found == modelNames.end()) return nullptr;
     const int type = model[found->second].type;
     if (!primitiveType(type) && !primitiveArrayType(type) && !instanceArrayType(type) &&
-        type != vpiTypeParameter)
+        type != vpiTypeParameter && type != vpiModport && type != vpiLetDecl &&
+        type != vpiSequenceDecl && type != vpiPropertyDecl && type != vpiSpecParam)
         return nullptr;
     auto& made = modelHandles[found->second];
     if (!made) made = modelMake(found->second);
@@ -505,8 +539,34 @@ std::vector<vpiHandle> Vpi::Impl::modelTargets(const VpiModelObject& source, vpi
     return items;
 }
 
+std::optional<bool> Vpi::Impl::holdsArray(const VpiModelObject& source, vpiHandle target) {
+    const auto* array = get(target);
+    if (!instanceArrayType(array->info.kind) || !scopeRow(source.type)) return std::nullopt;
+    return &model[model[array->row].scope] == &source;
+}
+
+vpiHandle Vpi::Impl::heldInterface(vpiHandle reference) {
+    // 37.29: the interface or the modport that a variable stands for now.
+    const auto at = info(reference);
+    const auto held = handleWord(at);
+    if (!held || !modelInstance) return nullptr;
+    auto name = modelInstance(modelOwner, *held);
+    if (name.empty()) return nullptr;
+    const auto type = modelRelation(reference, vpiTypespec);
+    if (type && *type && modelNumber(*get(*type), vpiIsModPort) == 1)
+        name += "." + modelText(*get(*type), vpiDefName).value_or(std::string{});
+    return vpi_handle_by_name(name.data(), nullptr);
+}
+
 std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32 relation) {
     const auto* object = get(reference);
+    if (object && object->info.kind == vpiVirtualInterfaceVar && relation == vpiActual)
+        return heldInterface(reference);
+    if (object && scopeOnly(relation) && object->kind != Kind::Iterator) {
+        // 37.6, 37.48, 37.85: what a scope holds has an arrow back to it.
+        const auto scope = vpi_handle(vpiScope, reference);
+        return scope && get(scope)->info.kind == relation ? scope : vpiHandle{};
+    }
     const auto* source = object ? modelOf(*object) : nullptr;
     if (!source) {
         if (relation != vpiTypespec || !object || !object->parent) return std::nullopt;
@@ -549,7 +609,8 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
         const auto type = modelTargets(*source, reference, vpiTypespec);
         return type.empty() ? vpiHandle{} : modelRelation(type.front(), relation);
     }
-    const auto items = modelTargets(*source, reference, relation);
+    auto items = modelTargets(*source, reference, relation);
+    std::erase_if(items, [&](vpiHandle item) { return holdsArray(*source, item) == true; });
     return items.empty() ? vpiHandle{} : items.front();
 }
 
@@ -567,7 +628,9 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::modelItems(vpiHandle reference,
         const auto type = modelTargets(*source, reference, vpiTypespec);
         return type.empty() ? std::vector<vpiHandle>{} : modelItems(type.front(), relation);
     }
-    return modelTargets(*source, reference, relation);
+    auto items = modelTargets(*source, reference, relation);
+    std::erase_if(items, [&](vpiHandle item) { return holdsArray(*source, item) == false; });
+    return items;
 }
 
 vpiHandle Vpi::Impl::modelProcess(const VpiModelObject& statement) {

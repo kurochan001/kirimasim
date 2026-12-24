@@ -473,7 +473,7 @@ vpiHandle Vpi::object(VpiObjectInfo info) {
     auto& host = implementation();
     const auto handle = host.add(std::move(row));
     const auto& made = host.get(handle)->info;
-    if (made.kind == vpiModule || made.kind == vpiGenScope)
+    if (instanceType(made.kind) || made.kind == vpiGenScope)
         context_.dpiScopes().reflect(made.name, handle);
     return handle;
 }

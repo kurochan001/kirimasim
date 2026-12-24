@@ -215,7 +215,10 @@ public:
     /// Whether the procedural assign or force of a row holds a target now, or
     /// a bit of the part of it.
     using ModelEffect = bool (*)(void* owner, std::uint32_t row, const SlotPart* part);
-    void model(ModelSource source, ModelEffect effect, void* owner);
+    /// The full name of the instance that a virtual interface holds; none for
+    /// null.
+    using ModelInstance = std::string (*)(void* owner, std::uint64_t handle);
+    void model(ModelSource source, ModelEffect effect, ModelInstance instance, void* owner);
     bool compileCall(std::uint32_t site, std::uint32_t routine, std::string scope,
                      std::span<const VpiArgument>, VpiType result, int unit = -9,
                      int precision = -9, std::string file = {}, std::uint32_t line = 0);

@@ -24,6 +24,10 @@ inline std::string_view fullName(std::string_view name) {
 
 namespace kirimasim::kernel {
 Context* vpiContext() noexcept;
+/// An instance of a module, an interface or a program (37.10).
+constexpr bool instanceType(int kind) noexcept {
+    return kind == vpiModule || kind == vpiInterface || kind == vpiProgram;
+}
 constexpr bool netType(int kind) noexcept {
     switch (kind) {
         case vpiNet:
@@ -209,6 +213,7 @@ struct Vpi::Impl {
     /// declared object.
     ModelSource modelSource = nullptr;  ///< Until the rows are here.
     ModelEffect modelEffect = nullptr;
+    ModelInstance modelInstance = nullptr;
     void* modelOwner = nullptr;
     std::vector<VpiModelObject> model;
     std::vector<std::string> modelFiles;
@@ -222,6 +227,9 @@ struct Vpi::Impl {
     vpiHandle modelHandle(std::uint32_t row);
     vpiHandle modelNamed(std::string_view path);
     std::vector<vpiHandle> modelTargets(const VpiModelObject&, vpiHandle self, PLI_INT32 relation);
+    /// 37.11: an instance has arrows both to the arrays of instances that it
+    /// holds and to the one that it is an element of; which one `target` is.
+    std::optional<bool> holdsArray(const VpiModelObject& source, vpiHandle target);
     /// The object at the end of an arrow, NULL for none, or nothing when the
     /// object has no such arrow; the same for many objects.
     std::optional<vpiHandle> modelRelation(vpiHandle, PLI_INT32 relation);
@@ -295,6 +303,7 @@ struct Vpi::Impl {
     /// The value of a property that a net or a port has without a row or
     /// a number of its own.
     std::optional<PLI_INT32> modelUsual(vpiHandle, PLI_INT32 property);
+    vpiHandle heldInterface(vpiHandle);
     /// A statement, whose name is its label if it has one.
     bool unlabelled(const Object&) const;
     std::deque<Routine> routines;

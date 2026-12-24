@@ -229,8 +229,7 @@ struct Vpi::Impl::Connections {
 };
 
 vpiHandle Vpi::Impl::moduleOf(std::uint32_t row) {
-    while (row < model.size() && model[row].type != vpiModule && model[row].type != vpiInterface &&
-           model[row].type != vpiProgram)
+    while (row < model.size() && !instanceType(model[row].type))
         row = model[row].scope;
     return row < model.size() ? modelHandle(row) : nullptr;
 }
@@ -420,7 +419,7 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::connections(vpiHandle reference
     if (place.root == UINT32_MAX) return std::vector<vpiHandle>{};
     useLoad();
     Connections request{*this, relation, {}, {}, {place}, place.bit(), nullptr};
-    if (request.local()) request.module = vpi_handle(vpiModule, reference);
+    if (request.local()) request.module = vpi_handle(vpiInstance, reference);
     request.run();
     return std::move(request.found);
 }

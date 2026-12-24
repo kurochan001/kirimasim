@@ -1292,6 +1292,8 @@ An uppercase direction `I`, `O` or `M` in a DPI signature denotes an input, outp
 
 For an imported DPI-C subroutine with all unpacked dimensions fixed, `r`, `w` and `u` denote input, output and inout arrays (2026-12-22). The operand is an entire array frame with the formal ranges. The same element codes and copy rules apply as for open arrays. For a given C symbol the rank, extent of each fixed dimension, element code and packed width must agree. The driver passes the address of the first element of the normalized data buffer. See RUNTIME_ABI 9.6.
 
+The scope kind of a named foreign object row tells an instance of an interface or a program from one of a module by `Interface` and `Program` (2026-12-24). Older rows give `Module` for all three. An array of events is a slot of event type with dimensions, as before.
+
 Reflected value parameters carry the identifier of their elaborated constant and a localparam flag in their named foreign object row. They have neither a storage slot nor a scope kind. Older format-1 rows that omit the two fields retain their original meaning.
 
 <a id="object-model-rows"></a>

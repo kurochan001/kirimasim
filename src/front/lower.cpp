@@ -2042,7 +2042,8 @@ void Lowerer::declarePackages(const ast::RootSymbol& root) {
     // nets first, in source order: a package where it is declared, a
     // compilation unit at its first static storage, including class data.
     // Static return variables with member defaults also need an initializer.
-    // Other subroutine-only scopes get their rows on first use (rowFor).
+    // Other subroutine-only scopes get their rows on first use (rowFor), but
+    // every package is an object of VPI (37.10).
     const auto holds = [&](const ast::Symbol& m) {
         if (m.kind == ast::SymbolKind::GenericClassDef)
             return hasGenericClassStatics(m.as<ast::GenericClassDefSymbol>());
@@ -2061,7 +2062,7 @@ void Lowerer::declarePackages(const ast::RootSymbol& root) {
     for (const ast::CompilationUnitSymbol* unit : root.compilationUnits) {
         for (const ast::Symbol& m : unit->members()) {
             if (m.kind == ast::SymbolKind::Package &&
-                holdsAny(m.as<ast::PackageSymbol>(), holdsAny))
+                (foreignEnabled_ || holdsAny(m.as<ast::PackageSymbol>(), holdsAny)))
                 order.push_back(&m);
             else if ((holds(m) || (m.kind == ast::SymbolKind::AnonymousProgram &&
                                    holdsAny(m.as<ast::AnonymousProgramSymbol>(), holdsAny))) &&
