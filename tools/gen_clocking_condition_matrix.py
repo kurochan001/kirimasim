@@ -336,18 +336,34 @@ endmodule
     assert run(exe, work, '--tier-check', '--code-coverage=expression',
                '--coverage=report.json', source.name) == '6\n'
 
-    for expr in ('gate[index]', 'f()', 'child.gate'):
+    # A condition reads any static signal, here with a run-time index and in
+    # another instance, when the clock changes (9.4.2.3, 14.3). A call is
+    # unsupported.
+    for expr, status in (('gate[index]', 0), ('child.gate', 0), ('f()', 2)):
         source.write_text(f"""module leaf; bit gate; endmodule
 module top;
   bit clk;
   logic [1:0] gate;
-  int index;
+  int index, seen;
   leaf child();
   function automatic logic f(); return gate[0]; endfunction
   clocking cb @(posedge clk iff {expr}); endclocking
+  always @(cb) seen += 1 << $time;
+  initial begin
+    #1 clk = 1;
+    #1 clk = 0; gate = 2'b01; child.gate = 1;
+    #1 clk = 1;
+    #1 clk = 0; index = 1; child.gate = 0;
+    #1 clk = 1;
+    #1 clk = 0; gate = 2'b11; child.gate = 1;
+    #1 clk = 1;
+    #1 $display("%0d", seen);
+  end
 endmodule
 """)
-        run(exe, work, source.name, status=2)
+        for options in (('--tier-check',), ()):
+            printed = run(exe, work, *options, source.name, status=status)
+            assert status or printed == f'{(1 << 3) + (1 << 7)}\n', (expr, printed)
 
 
 # Distinguish static initialization, the start of each slot, the
