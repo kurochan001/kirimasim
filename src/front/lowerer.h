@@ -2351,7 +2351,8 @@ private:
     std::size_t numErrors_ = 0;
     std::size_t numWarnings_ = 0;
     std::vector<slang::SourceLocation> warned_;
-    std::map<std::uint32_t, std::uint32_t> fileIds_;  // slang buffer id -> SIR file number
+    /// slang's number of a buffer and the name in force there -> SIR file number.
+    std::map<std::pair<std::uint32_t, std::string_view>, std::uint32_t> fileIds_;
     std::map<const ast::ClassType*, sir::ClassId> classIds_;
     std::vector<const ast::ClassType*> classTypes_;
     std::map<const ast::ClassPropertySymbol*, sir::ClassFieldId> classFields_;

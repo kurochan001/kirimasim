@@ -110,7 +110,7 @@ The SIR of one design consists of the following.
 | Process table | Each process's kind, starting condition, write ranges, table of frame variables, and sequence of basic blocks (7) |
 | Subroutine table | Arguments of functions and tasks, return type, table of frame variables, sequence of basic blocks (8) |
 | Constant table | Values of large constants, reals and strings (4-state included; 6) |
-| Source table | File number → file path. One entry for each file buffer that `front` read, each inclusion of a file being a buffer of its own; a macro expansion adds none (1; approved 2026-12-14) |
+| Source table | File number → file path. One entry for each file buffer that `front` read, each inclusion of a file being a buffer of its own; a macro expansion adds none (1; approved 2026-12-14). A name that a `` `line `` directive gives the text after it is an entry of its own (22.12; 2026-12-24) |
 | Dump table (added 2026-10-21, approved) | For WAVEFORM.md only: the scopes a dump can name, each with its hierarchical name, its kind (module, begin, fork, task, function) and the scope around it; and the variables, each with its scope, its name, its VCD type, width and reference range, and the slot (and the leaf of an unpacked structure) that holds it. front makes it from slang's model (WAVEFORM.md 2). It is read when dumping starts, to choose what to dump; nothing is looked up by name while the design runs (1). The arguments of `$dumpvars` that name scopes or variables are given to `syscall` as numbers of its rows. The current format-0 dump (9) leaves it out; the selected complete format 1 must preserve it |
 
 How the tables refer to each other:

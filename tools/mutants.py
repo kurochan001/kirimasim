@@ -6594,6 +6594,10 @@ MUTANTS = [
     ("VIF dispatch: an access lowers when the type has no instance",
      "src/front/lower_interface.cpp",
      "    jump(join, sl);\n    setBlock(join);", "    jump(b_.block, sl);\n    setBlock(join);"),
+    # Names given by `line (tools/gen_source_position_matrix.py, #358).
+    ("source positions: `line changes the line only", "src/front/lower.cpp",
+     "file{sl.buffer().getId(), sm_.getFileName(sl)}",
+     "file{sl.buffer().getId(), sm_.getRawFileName(sl.buffer())}"),
     # Writes through virtual interfaces (tools/gen_vif_writer_matrix.py, #326).
     ("VIF writes: a member written through a handle is written for certain",
      "src/front/lower_interface.cpp",

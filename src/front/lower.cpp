@@ -725,14 +725,15 @@ sir::SourceLoc Lowerer::loc(slang::SourceLocation sl) {
     // Text expanded from a macro, its arguments included, is placed at the
     // outermost invocation, in the file where that is written; included text
     // stays in its file. So every number of the table names a file buffer,
-    // and the line and the column are of one place in it.
+    // and the line and the column are of one place in it. `line gives what
+    // follows it in the buffer another name, along with the line (22.12).
     sl = sm_.getFullyExpandedLoc(sl);
-    const std::uint32_t buf = sl.buffer().getId();
-    auto it = fileIds_.find(buf);
+    const std::pair file{sl.buffer().getId(), sm_.getFileName(sl)};
+    auto it = fileIds_.find(file);
     if (it == fileIds_.end()) {
         const auto id = static_cast<std::uint32_t>(design_.sources.size());
-        design_.sources.emplace_back(sm_.getFileName(sl));
-        it = fileIds_.emplace(buf, id).first;
+        design_.sources.emplace_back(file.second);
+        it = fileIds_.emplace(file, id).first;
     }
     return {it->second, static_cast<std::uint32_t>(sm_.getLineNumber(sl)),
             static_cast<std::uint32_t>(sm_.getColumnNumber(sl))};

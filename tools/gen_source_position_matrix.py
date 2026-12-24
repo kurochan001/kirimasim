@@ -16,8 +16,9 @@ source table). Text expanded from a macro, its arguments and the macros
 it invokes included, is placed at the grave accent of the outermost
 invocation, in the file where that invocation is written; text of an
 included file is placed in that file (ASSERTION_COVERAGE_SPEC, "Code
-points in the coverage file", states it for code points). The table
-names each file once, and a file that holds only macro definitions has
+points in the coverage file", states it for code points). A `line
+directive gives the text after it another file name and line (22.12).
+The table names each file once, and a file that holds only macro definitions has
 no entry. Lowerer::loc applies the rule to every position that front
 gives SIR, so every row of the coverage file and every message that
 names a position follows it.
@@ -36,9 +37,11 @@ The axes:
   invoked in an included file, and in a macro defined in an included
   file and invoked in the main file;
 - the container: a module, an interface, a class and a package
-  (`cover property` and `cover sequence` only in the first two).
+  (`cover property` and `cover sequence` only in the first two);
+- the name of the file: its own, or two names that `line directives give
+  its items and its statements before a third returns to its own.
 
-Each container is one design. The expected positions follow from the
+Each container is one design for each name. The expected positions follow from the
 rule above and from where this generator writes each line: for text
 written where it stands, the column of the token that names the row (a
 label, the first token of a statement, the `if`, the start of the
@@ -163,6 +166,12 @@ class File:
     def __init__(self, name, design):
         self.name, self.design = name, design
         self.lines = []
+        self.shown, self.offset = name, 1
+
+    def rename(self, name, line):
+        """`line: the next line has this name and this number (22.12)."""
+        self.add(f'`line {line} "{name}" 0')
+        self.shown, self.offset = name, line - len(self.lines)
 
     def add(self, line):
         self.lines.append(line)
@@ -186,23 +195,24 @@ class File:
             rows.append({"what": what, "key": key.format(p=placement),
                          "column": indent + 1 + offset})
         self.design["lines"].append({
-            "construct": construct, "placement": placement, "file": self.name,
-            "line": len(self.lines) + 1, "expanded": expanded, "rows": rows})
+            "construct": construct, "placement": placement, "file": self.shown,
+            "line": len(self.lines) + self.offset, "expanded": expanded, "rows": rows})
         self.add(" " * indent + line)
 
     def text(self):
         return "\n".join(self.lines) + "\n"
 
 
-def design(container):
+def design(container, renamed=False):
     """The files of one container's design, and what to expect of it."""
+    stem = container + ("_renamed" if renamed else "")
     constructs = CONTAINERS[container]
     items = [c for c in constructs if c in ITEMS]
     statements = [c for c in constructs if c in STATEMENTS]
-    expect = {"design": f"{container}.sv", "lines": []}
-    main = File(f"{container}.sv", expect)
-    item_file = File(f"{container}_items.svh", expect)
-    statement_file = File(f"{container}_stmts.svh", expect)
+    expect = {"design": f"{stem}.sv", "lines": []}
+    main = File(f"{stem}.sv", expect)
+    item_file = File(f"{stem}_items.svh", expect)
+    statement_file = File(f"{stem}_stmts.svh", expect)
     item_file.add(HEAD)
     statement_file.add(HEAD)
     item_indent = 2
@@ -215,6 +225,8 @@ def design(container):
             statement_file.place(statement_indent, c, p)
 
     def put_items():
+        if renamed:
+            main.rename("items.v", 1000)
         for c in items:
             for p in PLACEMENTS:
                 if p in INCLUDED:
@@ -223,12 +235,16 @@ def design(container):
         main.add(f'  `include "{item_file.name}"')
 
     def put_statements():
+        if renamed:
+            main.rename("statements.v", 7)
         for c in statements:
             for p in PLACEMENTS:
                 if p in INCLUDED:
                     continue
                 main.place(statement_indent, c, p)
         main.add(f'    `include "{statement_file.name}"')
+        if renamed:
+            main.rename(main.name, len(main.lines) + 2)
 
     def samples(prefix, value="a"):
         """The calls that sample each covergroup of the design."""
@@ -342,8 +358,8 @@ def design(container):
 def files():
     out = {DEFS: defs_file()}
     designs = []
-    for container in CONTAINERS:
-        texts, expect = design(container)
+    for renamed, container in ((r, c) for r in (True, False) for c in CONTAINERS):
+        texts, expect = design(container, renamed)
         out.update(texts)
         expect["container"] = container
         designs.append(expect)
