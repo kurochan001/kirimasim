@@ -13,8 +13,7 @@ CodeScopes selectCodeScopes(const Design& design, std::span<const std::string> p
     std::set<std::string_view> pending(paths.begin(), paths.end());
     for (const auto& instance : design.instances) {
         // Code of checkers is not covered (ASSERTION_COVERAGE_SPEC, "Checkers").
-        const bool eligible =
-            inHierarchy(instance.kind) && instance.kind != InstanceKind::Checker;
+        const bool eligible = inHierarchy(instance.kind) && instance.kind != InstanceKind::Checker;
         const bool inherited = instance.parent != kNone &&
                                instance.parent.index() < result.selected.size() &&
                                result.selected[instance.parent.index()];
