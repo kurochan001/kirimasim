@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - VPI gives an instance of an interface as `vpiInterface` and one of a program as `vpiProgram`, not as `vpiModule` (37.5, 37.6, 37.9). `vpi_iterate(vpiModule, scope)` does not give them; `vpi_iterate(vpiInstance, scope)` gives all three.
 - VPI gives a packed structure, a packed union and a packed array of them as `vpiStructVar`, `vpiUnionVar` and `vpiPackedArrayVar`, not as `vpiLogicVar` or `vpiBitVar`, and a net the type of its data type, such as `vpiStructNet` or `vpiEnumNet` (37.16, 37.17). `vpiParent` of an array that is no part of another object is NULL.
+- VPI gives a call of a built-in method, such as `q.size()`, as a `vpiMethodFuncCall` with the object in `vpiPrefix`, and not as a `vpiFuncCall` with the object as an argument. `vpiWith` gives the expression after `with` (37.42).
 - `vpiFullName` of a package ends with `::` (37.10), so that it differs from a module of the same name.
 - Reading or writing a member of a packed tagged union that its tag does not name ends the run with an error (11.9). It returned the bits of the other member.
 - The `obj` that a `cbForce` callback gets is the `force` statement, not the signal, as 38.36.1 says. The left-hand side is its `vpiLhs`.
@@ -69,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A port of a net that an `inout` port above, beside or below collapses with a delayed net meets the delayed net. An `output` port there showed its own value with the delay of the net, and in a design that calls `$sdf_annotate` an `inout` port could lose its driver without a message (23.3.3.7, 28.16, #367).
 - A system task or function of a VPI application takes an input of a clocking block as an argument, which stopped with an internal error (14.13, #370).
 - `vpiDecompile` keeps what is before a select of a hierarchical name, as in `b0.d[2]`, and before a member of an element. A property of an object has no `vpiFullName` (37.17, 37.59, #371).
+- `vpiDecompile` gives an output argument as written, as in `$sscanf(s, "%d", v)`, and `std::randomize(v)` with its scope (37.42).
 - VPI resolves a signal that is named through a modport, as in `p.data` of a port `bus.master p`, also a modport expression. It gave an object that does not exist, so connections, drivers and loads through a modport were missing (25.5, 37.16, #372).
 - A design that calls `$sdf_annotate` runs with an inout port whose net a port further inside joins to a net of another kind, such as `trireg` or `wand`, and with a port made of several signals, such as `.p({a, b})`. Both stopped with an internal error (23.3.3.7, 23.2.2.1, 32.4.4, #373).
 

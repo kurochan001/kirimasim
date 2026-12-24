@@ -163,6 +163,14 @@ const ast::Expression& written(const ast::Expression& e) {
 }
 /// What a select chooses from. One that slang makes from a part-select has the
 /// indices of the vector, whose bit or part it is.
+/// An actual argument as written: slang has that of an output as an assignment.
+const ast::Expression& actual(const ast::Expression* argument) {
+    const auto* out = argument->as_if<ast::AssignmentExpression>();
+    // Between types there is a conversion.
+    return out != nullptr && written(out->right()).kind == ast::ExpressionKind::EmptyArgument
+               ? out->left()
+               : *argument;
+}
 const ast::Expression& chosenFrom(const ast::Expression& select, const ast::Expression& value) {
     const auto* inner = &written(value);
     while (select.syntax == nullptr && inner->kind == ast::ExpressionKind::RangeSelect &&
@@ -860,7 +868,7 @@ private:
             std::string out;
             for (const auto* item : items) {
                 if (!out.empty()) out += ", ";
-                out += decompile(*item);
+                out += decompile(actual(item));
             }
             return out;
         };
@@ -918,14 +926,30 @@ private:
             }
             case E::MemberAccess: {
                 const auto& access = e.as<ast::MemberAccessExpression>();
-                return decompile(access.value(), kPrimary) + "." + std::string(access.member.name);
+                std::string name(access.member.name);
+                // In h.randomize(x), slang finds x in a variable of its own.
+                const auto* object = access.value().as_if<ast::NamedValueExpression>();
+                const auto* variable =
+                    object != nullptr ? object->symbol.as_if<ast::VariableSymbol>() : nullptr;
+                if (variable != nullptr &&
+                    variable->flags.has(ast::VariableFlags::CompilerGenerated))
+                    return name;
+                return decompile(access.value(), kPrimary) + "." + name;
             }
             case E::Call: {
                 const auto& call = e.as<ast::CallExpression>();
                 std::string out = callName(call);
-                if (call.thisClass() != nullptr)
-                    out = decompile(*call.thisClass(), kPrimary) + "." + out;
-                return out + "(" + list(call.arguments()) + ")";
+                if (object != nullptr)
+                    out = decompile(*object, kPrimary) + "." + out;
+                else if (out == "randomize" && !given.empty() &&
+                         given.front()->kind == ast::ExpressionKind::Assignment)
+                    out = "std::" + out;  // 18.12: its arguments are outputs.
+                // 15.5.3, 16.13.6: these have no argument list.
+                const bool bare =
+                    object != nullptr && (out.ends_with(".triggered") || out.ends_with(".matched"));
+                if (!bare) out += "(" + list(given) + ")";
+                if (const auto* with = withOf(call)) out += " with (" + decompile(*with) + ")";
+                return out;
             }
             case E::Assignment: {
                 const auto& assign = e.as<ast::AssignmentExpression>();
@@ -935,6 +959,7 @@ private:
                        decompile(assignedValue(assign));
             }
             case E::Inside: {
+                const auto [object, given] = appliedTo(call);
                 const auto& op = e.as<ast::InsideExpression>();
                 return wrap(decompile(op.left(), kRelation) + " inside {" + list(op.rangeList()) +
                                 "}",
@@ -1005,6 +1030,25 @@ private:
     Row operation(vpi::N op, const ast::Expression* e, slang::SourceLocation at, Row scope,
                   std::span<const ast::Expression* const> operands) {
         const auto row = make(vpi::Operation, at, scope);
+    /// The object that a method is applied to, and the arguments. slang keeps
+    /// the object of a built-in method as its first argument.
+    static std::pair<const ast::Expression*, std::span<const ast::Expression* const>>
+    appliedTo(const ast::CallExpression& call) {
+        auto given = call.arguments();
+        if (call.thisClass() != nullptr || !call.isSystemCall() || given.empty() ||
+            callName(call).starts_with('$'))
+            return {call.thisClass(), given};
+        // std::randomize has no object, and slang names none for that of `this`.
+        const auto* random = std::get_if<ast::CallExpression::RandomizeCallInfo>(
+            &std::get<1>(call.subroutine).extraInfo);
+        if (callName(call) == "randomize" && (random == nullptr || random->thisVar == nullptr))
+            return {nullptr, given};
+        return {given.front(), given.subspan(1)};
+    }
+    /// The expression after `with` of an array method (7.12).
+    static const ast::Expression* withOf(const ast::CallExpression& call) {
+        return call.isSystemCall() ? std::get<1>(call.subroutine).getIteratorInfo().first : nullptr;
+    }
         number(row, vpi::OpType, op);
         if (e != nullptr) {
             if (e->type->isIntegral() || e->type->isFloating())
@@ -1497,8 +1541,8 @@ private:
     Row call(const ast::CallExpression& e, Row scope) {
         const bool task = e.getSubroutineKind() == ast::SubroutineKind::Task;
         // 37.42: a task that an interface has is no method.
-        const bool prefixed = e.thisClass() != nullptr;
-        const bool method = prefixed && !e.thisClass()->type->isVirtualInterface();
+        const auto [object, given] = appliedTo(e);
+        const bool method = object != nullptr && !object->type->isVirtualInterface();
         const auto name = callName(e);
         const bool system = name.starts_with('$');
         const auto row = make(system   ? (task ? vpi::SysTaskCall : vpi::SysFuncCall)
@@ -1509,17 +1553,15 @@ private:
         if (!task && (e.type->isIntegral() || e.type->isFloating()))
             number(row, vpi::Size, e.type->getBitWidth());
         // Each keeps its place, which a handle of the running call goes by.
-        for (const auto* argument : e.arguments()) {
-            // slang writes an actual of an output as an assignment to it.
-            const auto* actual = argument;
-            if (const auto* out = actual->as_if<ast::AssignmentExpression>()) actual = &out->left();
-            const auto given = expression(*actual, scope);
+        for (const auto* argument : given) {
+            const auto written = expression(actual(argument), scope);
             link(row, vpi::Argument,
-                 given != kNoRow
-                     ? given
+                 written != kNoRow
+                     ? written
                      : operation(vpi::NullOp, argument, argument->sourceRange.start(), scope, {}));
         }
-        if (prefixed) link(row, vpi::Prefix, expression(*e.thisClass(), scope));
+        if (object != nullptr) link(row, vpi::Prefix, expression(*object, scope));
+        if (const auto* with = withOf(e)) link(row, vpi::With, expression(*with, scope));
         if (!e.isSystemCall()) {
             const auto& routine = *std::get<0>(e.subroutine);
             link(row, 0,
