@@ -338,6 +338,27 @@ def strengths():
             yield (f'strength_{name}_{"force" if mode == FORCE else "deposit"}', text, expected)
 
 
+def members():
+    """A member of a packed structure that is an argument is the object that
+    its name finds (37.16, 37.17)."""
+    inner = 'struct packed {logic [1:0][1:0] m; bit signed [2:0] n;}'
+    fields = {'logic a': 'a', 'logic [3:0] b': 'b', 'logic signed [3:0] c': 'c',
+              'enum logic [1:0] {A, B} d': 'd', f'{inner} e': 'e', 'bit f': 'f',
+              'union packed {logic [3:0] x; struct packed {logic [2:0] y; logic z;} w;} g': 'g'}
+    paths = [*fields.values(), 'e.m', 'e.n', 'g.x', 'g.w', 'g.w.y', 'g.w.z']
+    declared = 'typedef struct packed {' + ' '.join(f'{f};' for f in fields) + '} whole;'
+    places = {'variable': ('whole o;', 'o'), 'net': ('wire whole o;', 'o'),
+              'element': ('whole o[2:1];', 'o[1]'), 'net_element': ('wire whole o[2];', 'o[1]'),
+              'field': ('struct {whole p; int n;} o;', 'o.p'),
+              'union': ('typedef union packed {whole p; logic [$bits(whole)-1:0] q;} both; '
+                        'both o;', 'o.p')}
+    for name, (body, path) in places.items():
+        lines = [f'force {path} = \'1;' if 'net' in name else f'{path} = \'1;', '#1;',
+                 *(f'$type({path}.{part}, "top.{path}.{part}");' for part in paths)]
+        yield (f'member_{name}', '\n'.join(['module top;', declared, body, 'initial begin', *lines,
+                                            'end', 'endmodule', '']), [f'same {len(paths)}'])
+
+
 def scalars():
     """H and L in a scalar value (38.15, 38.34), and what a variable keeps."""
     yield ('scalar_weak', '''module top; logic d = 1, v = 1; wire n = d; wire [3:0] m = {4{d}};
@@ -498,6 +519,7 @@ def cases():
                 yield f'deposit_{shape}_{drivers}', *both(deposited(shape, drivers))
     yield from layered()
     yield from strengths()
+    yield from members()
     yield from scalars()
     yield from followed()
     yield from arrays()

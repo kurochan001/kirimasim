@@ -819,7 +819,8 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
             const auto place = placeOf(*expression, sl);
             if (place.home == Place::Home::Heap || place.home == Place::Home::Object)
                 unsupported(sl, "VPI binding to this storage");
-            value = loadPlace(place, sl);
+            // A member can be signed (11.8.1), and the bits at its place are not.
+            value = coerce(loadPlace(place, sl), typeOf(*expression->type, sl), sl);
             const bool frame = place.kind == Place::Kind::Frame || place.kind == Place::Kind::Ref ||
                                place.home == Place::Home::Frame || place.home == Place::Home::Ref;
             if (place.leaf != 0 && frame)

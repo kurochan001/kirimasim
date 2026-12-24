@@ -222,15 +222,30 @@ static PLI_INT32 port(PLI_BYTE8* unused) {
     failed();
     return 0;
 }
+static void type(const char* who, vpiHandle h) {
+    vpi_printf("%s type %d size %d scalar %d vector %d signed %d value %d %s\n", who,
+               vpi_get(vpiType, h), vpi_get(vpiSize, h), vpi_get(vpiScalar, h),
+               vpi_get(vpiVector, h), vpi_get(vpiSigned, h), number(h), spelled(h, vpiDecStrVal));
+}
+/* $type(object, "name"): what the argument and the object with the name are. */
+static PLI_INT32 types(PLI_BYTE8* unused) {
+    (void)unused;
+    arguments();
+    type("vpi", args[0]);
+    type("sv", by_name(spelled(args[1], vpiStringVal), NULL));
+    failed();
+    return 0;
+}
 
 static void startup(void) {
     static const struct {
         const char* name;
         PLI_INT32 (*call)(PLI_BYTE8*);
-    } tasks[] = {
-        {"$put", put},     {"$strength", strength}, {"$scalar", scalar}, {"$strengths", strengths},
-        {"$watch", watch}, {"$fill", fill},         {"$late", late},     {"$driver", driver},
-        {"$port", port}};
+    } tasks[] = {{"$put", put},       {"$strength", strength},
+                 {"$scalar", scalar}, {"$strengths", strengths},
+                 {"$watch", watch},   {"$fill", fill},
+                 {"$late", late},     {"$type", types},
+                 {"$driver", driver}, {"$port", port}};
     unsigned i;
     for (i = 0; i < sizeof tasks / sizeof *tasks; ++i) {
         s_vpi_systf_data task = {0};

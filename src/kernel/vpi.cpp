@@ -195,6 +195,11 @@ VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
                         written->type == vpiIndexedPartSelect ||
                         (arg->kind != 0 && written->type != vpiVarSelect)))
             result.kind = written->type;
+        // A member of a packed structure has a type of its own (37.17).
+        else if (arg->binding.isSlot && !result.structure &&
+                 (result.kind == vpiStructVar || result.kind == vpiStructNet ||
+                  result.kind == vpiUnionVar || result.kind == vpiUnionNet))
+            shape(result, typeOf(handle));
     }
     return result;
 }
