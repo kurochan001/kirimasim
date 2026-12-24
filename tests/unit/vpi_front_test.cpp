@@ -1149,7 +1149,7 @@ TEST(VpiFront, DeclaredVariableTypesMustFitTheirStorage) {
     using V = s::ForeignVariableKind;
     const auto expected = std::vector<std::pair<std::string, V>>{
         {"top.y", V::Byte}, {"top.i", V::Int},   {"top.t", V::Time},
-        {"top.r", V::Real}, {"top.l", V::Logic}, {"top.w", V::None}};
+        {"top.r", V::Real}, {"top.l", V::Logic}, {"top.w", V::Logic}};
     for (const auto& [name, kind] : expected) {
         bool found = false;
         for (const auto& object : compiled.design().foreignObjects)
@@ -1174,7 +1174,7 @@ TEST(VpiFront, DeclaredVariableTypesMustFitTheirStorage) {
     const auto misfits = std::vector<std::pair<std::string, V>>{
         {"top.y", V::ShortInt}, {"top.i", V::LongInt}, {"top.i", V::Integer},
         {"top.t", V::Int},      {"top.r", V::Logic},   {"top.l", V::Real},
-        {"top.l", V::Int},      {"top.w", V::Logic},   {"top.l", static_cast<V>(99)},
+        {"top.l", V::Int},      {"top.w", V::Bit},     {"top.l", static_cast<V>(99)},
         {"top.b", V::Int}};
     for (const auto& [name, kind] : misfits) {
         auto design = compiled.design();

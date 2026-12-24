@@ -19,6 +19,7 @@ from pathlib import Path
 
 # Annex K and M numbers.
 LOGIC, BIT, BYTE, SHORTINT, INT, LONGINT, INTEGER, TIME = 48, 620, 614, 611, 612, 610, 25, 63
+STRUCT = 618
 REAL, ENUM, NET, NET_ARRAY, ARRAY_VAR = 47, 617, 36, 114, 116
 NET_BIT, VAR_BIT, MODULE, GEN_SCOPE, NAMED_BEGIN, PARAMETER = 37, 49, 32, 134, 33, 41
 R_NET, R_NET_ARRAY, R_REG, R_REG_ARRAY, R_MEMORY, R_VARIABLES = 36, 114, 48, 116, 29, 100
@@ -65,9 +66,9 @@ def declarations():
         Decl('rt', 'realtime rt;', REAL),
         Decl('e', 'enum {E0, E1} e;', ENUM, (31, 0)),
         Decl('f', 'enum logic [1:0] {F0, F1} f;', ENUM, (1, 0)),
-        Decl('ps', 'struct packed {logic [3:0] a; logic b;} ps;', LOGIC, (4, 0)),
+        Decl('ps', 'struct packed {logic [3:0] a; logic b;} ps;', STRUCT, (4, 0)),
         Decl('bp', 'bit [1:0][2:0] bp;', BIT, (5, 0)),
-        Decl('bs', 'struct packed {bit a; bit [2:0] b;} bs;', BIT, (3, 0)),
+        Decl('bs', 'struct packed {bit a; bit [2:0] b;} bs;', STRUCT, (3, 0)),
         Decl('mem', 'logic [7:0] mem [0:3];', ARRAY_VAR, (7, 0), [(0, 3)], LOGIC),
         Decl('ia', 'int ia [2];', ARRAY_VAR, (31, 0), [(0, 1)], INT),
         Decl('ba', 'bit [3:0] ba [1:2][0:1];', ARRAY_VAR, (3, 0), [(1, 2), (0, 1)], BIT),
