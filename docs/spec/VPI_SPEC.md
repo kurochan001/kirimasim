@@ -83,7 +83,7 @@ the original activation and reject expired access, including frame reuse.
 
 Static reflection, argument-time values and writable bindings, conversions,
 Context ownership, handle/iterator lifetimes and errors follow sections 3–5.
-The [whole-net amendment](../notes/vpi-net-write-execution.md) connects writes to the physical net's capabilities. [Delay modes and net bits](#values-delay-modes-and-scheduled-events-p56-slice-2) cover immediate and delayed deposits on writable whole nets and on their `vpiNetBit` handles from `vpi_handle_by_index`. Bit force and release fail. Net selects passed as system task arguments are read-only. Part-select writes and passive deposits remain outside this subset.
+The [whole-net amendment](../notes/vpi-net-write-execution.md) connects writes to the physical net's capabilities. [Delay modes and net bits](#values-delay-modes-and-scheduled-events-p56-slice-2) cover immediate and delayed deposits on writable whole nets and on their `vpiNetBit` handles from `vpi_handle_by_index`. [Parts of nets, elements and strengths](#parts-of-nets-elements-and-strengths) has the writes to other parts, and force and release of them. Passive deposits remain outside this subset.
 
 ## Callbacks and their regions
 
@@ -169,7 +169,7 @@ With VPI reflection enabled, a module or generate scope exposes its directly dec
 
 **Time values.** `vpi_get_value` with `vpiTimeVal` reads an integral object of at most 64 bits as a `vpiSimTime` time: `high` and `low` hold the upper and lower 32 bits of its value, read unsigned, with x and z bits as 0, as `vpiIntVal` reads them. `vpi_put_value` with `vpiTimeVal` takes a `vpiSimTime` time and writes the 64-bit number, cut to the object's width. A real object, an object wider than 64 bits, or a time of another type fails with a reason. IEEE 1800-2023 38.15 and 38.34. Icarus Verilog 13.0 stops with an internal error on this format (probe of 2026-12-05), so the rule comes from the standard alone. `vpiObjTypeVal` gives `vpiTimeVal` for `time` variables once the reflection records the declared kind (slice 3).
 
-**Strength values.** `vpi_get_value` with `vpiStrengthVal` gives one `s_vpi_strengthval` per bit, the least significant bit first, in storage the host owns until the next call. For a net, `logic` is the bit's four-state value (`vpi0`, `vpi1`, `vpiX`, `vpiZ`; never `vpiH` or `vpiL`); `s0` is the strength of the 0 end of the bit's strength range when the range reaches 0, and `s1` the strength of its 1 end when the range reaches 1, each as one of the codes `vpiSupplyDrive` to `vpiHiZ`; an end at highz gives `vpiHiZ`, and a side the range does not reach gives 0. A variable reads as strong. Icarus Verilog 13.0 gives the same readings on the cases of the probe of 2026-12-05 (St0, St1, HiZ, We0, Pu1, Su1, StX, `35X`, StL, PuH, WeX). Writing with `vpiStrengthVal` fails with a reason: on a vector the standard forbids it (38.34), and on a scalar P5 does not provide it. A `cbValueChange` with `vpiStrengthVal` is registered only on a scalar object, and on a net it is called whenever the strength changes, with or without a change of value (38.36.1); on a vector the registration fails. A `cbValueChange` of any other format is called only when the value changes; Icarus Verilog 13.0 also calls it on a change of strength alone (probe of 2026-12-05).
+**Strength values.** `vpi_get_value` with `vpiStrengthVal` gives one `s_vpi_strengthval` per bit, the least significant bit first, in storage the host owns until the next call. For a net, `logic` is the bit's four-state value (`vpi0`, `vpi1`, `vpiX`, `vpiZ`; never `vpiH` or `vpiL`); `s0` is the strength of the 0 end of the bit's strength range when the range reaches 0, and `s1` the strength of its 1 end when the range reaches 1, each as one of the codes `vpiSupplyDrive` to `vpiHiZ`; an end at highz gives `vpiHiZ`, and a side the range does not reach gives 0. A variable reads as strong. Icarus Verilog 13.0 gives the same readings on the cases of the probe of 2026-12-05 (St0, St1, HiZ, We0, Pu1, Su1, StX, `35X`, StL, PuH, WeX). [Writing](#parts-of-nets-elements-and-strengths) with `vpiStrengthVal` is for scalars, and on a vector it fails with a reason (38.34; amended 2026-12-25). A `cbValueChange` with `vpiStrengthVal` is registered only on a scalar object, and on a net it is called whenever the strength changes, with or without a change of value (38.36.1); on a vector the registration fails. A `cbValueChange` of any other format is called only when the value changes; Icarus Verilog 13.0 also calls it on a change of strength alone (probe of 2026-12-05).
 
 **Formats of the array routines.** `vpiShortIntVal`, `vpiLongIntVal`, `vpiShortRealVal`, `vpiRawTwoStateVal` and `vpiRawFourStateVal` are formats of `vpi_get_value_array` and `vpi_put_value_array` (38.16, 38.35), not of `vpi_get_value`; the proposal listed them by mistake. The five formats fail as unsupported in `vpi_get_value` and `vpi_put_value`.
 
@@ -178,7 +178,7 @@ With VPI reflection enabled, a module or generate scope exposes its directly dec
 **Contiguous array transfers (38.16, 38.35).** For a static unpacked array exposed through VPI, supply one starting index per remaining unpacked dimension. Advance from each declared left bound toward its right bound, changing the rightmost index fastest. The section must contain at least one element and fit in the array. Validate its range, element type, format, flags and storage before transferring any elements.
 
 - `vpi_get_value_array` reads variable or net arrays. Its buffer belongs to the Context and may be reused on the next array read. With `vpiUserAllocFlag` the caller supplies a buffer large enough for the requested elements. On error the result pointer becomes null and `vpi_chk_error` reports the error.
-- `vpi_put_value_array` updates writable variable arrays immediately. It accepts the default flags (zero), `vpiNoDelay` and `vpiOneValue`. The last flag repeats the first input element. A read-only simulation region, net deposits and `vpiPropagateOff` are outside this write subset and fail before any update.
+- `vpi_put_value_array` updates writable arrays immediately, of nets by deposits. It accepts the default flags (zero), `vpiNoDelay`, `vpiOneValue`, which repeats the first input element, and `vpiPropagateOff` for arrays of variables ([details](#parts-of-nets-elements-and-strengths); amended 2026-12-25). In a read-only simulation region it fails before any update.
 - Each integral element takes one group of `ceil(width / 32)` A/B pairs for `vpiVectorVal`. In raw format each group has `ceil(width / 8)` bytes in increasing significance. `vpiRawFourStateVal` places the B group after the A group of each element. `vpiRawTwoStateVal` transfers A only. Raw writes to two-state elements ignore B.
 - Use `vpiIntVal` for integral elements up to 32 bits (map X and Z bits to zero on read), `vpiShortIntVal` for `byte` or `shortint`, `vpiLongIntVal` for `byte`, `shortint` or `longint`, `vpiTimeVal` for `time`, `vpiRealVal` for `real` and `vpiShortRealVal` for `shortreal`. Use `vpiSimTime` for time inputs. Each value occupies one entry in the corresponding typed buffer.
 
@@ -190,7 +190,7 @@ With VPI reflection enabled, a module or generate scope exposes its directly dec
 
 **Scheduled events.** With `vpiReturnEvent` added to one of the three delay modes, `vpi_put_value` returns a handle of type `vpiSchedEvent` for the write it scheduled; with no delay, force or release it returns NULL and is not an error (38.34). `vpi_get(vpiScheduled, event)` is 1 while the write is pending and 0 once it has happened or been removed. `vpi_put_value(event, NULL, NULL, vpiCancelEvent)` removes the write if it is still pending, is not an error if it is not, and frees the handle; later use of the handle fails. Writes that the cancelled one removed when it was scheduled stay removed. `vpi_release_handle` frees the handle and leaves the write scheduled. `vpiCancelEvent` on any other object, and any other flag on a `vpiSchedEvent`, fail with a reason.
 
-**Bits of a net.** `vpi_put_value` with no delay or a delay mode on a bit-select (`vpiNetBit`) of a net whose whole declaration accepts VPI writes deposits that bit: its value replaces the resolved value of that bit until a driver of the net changes, as a whole-net deposit does (38.34; the physical-network contract), and the other bits keep their resolved values. Force and release of a bit-select fail with a reason, as before. This applies to a bit-select handle from `vpi_handle_by_index`. A select written as an argument of a system task has the type of its object, `vpiNet` for a net, and for a net it is read-only: writing it fails with a reason (for a variable it is written, as before). Part-selects, and selects of their own type as arguments, are outside P5 (slice 3).
+**Bits of a net.** `vpi_put_value` with no delay or a delay mode on a bit-select (`vpiNetBit`) of a net whose whole declaration accepts VPI writes deposits that bit: its value replaces the resolved value of that bit until a driver of the net changes, as a whole-net deposit does (38.34; the physical-network contract), and the other bits keep their resolved values. Force, release and the other parts of a net follow [Parts of nets, elements and strengths](#parts-of-nets-elements-and-strengths) (amended 2026-12-25).
 
 ### Objects and iteration (P5.6 slice 3)
 
@@ -301,6 +301,35 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 **Uses (37.58).** `vpi_iterate(vpiUse, object)` on a net, a variable, a parameter, a specparam or a part of one gives the statements, assertions, continuous assignments, terminals and ports with an expression that names it, or that names a part which overlaps it. Each is given once. The terminals of module paths and timing checks follow.
 
 **Built-in methods (37.42).** A call of a built-in method, such as `q.size()`, is a `vpiMethodFuncCall`. `vpiPrefix` gives the object that the method is applied to, and `vpiWith` the expression after `with` of an array method. `vpiFunction` is NULL (detail 11). `std::randomize` has no object and is a `vpiFuncCall`. The constraints of `randomize() with {…}` are not provided. An output argument is given as written.
+
+### Parts of nets, elements and strengths
+
+*Approved 2026-12-25 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-values-proposal.md), part V8b).*
+
+**What takes a write (38.34, 10.6.2).** The object can come from its name, an index, an iteration or an argument of a system task. A net has to accept writes as a whole declaration does.
+
+| Object | Deposit, also with a delay mode | Force and release |
+| --- | --- | --- |
+| A net, an element of an array of nets, a bit, a part-select or a member of a packed structure | Yes | Yes |
+| A variable or an element of an array of variables | Yes | Yes |
+| A bit, a part-select or a member of a packed variable | Yes | No: the statement takes none either |
+| A string variable, element or property | Yes. With a delay mode, only a variable of the design | No |
+| A concatenation of nets and whole variables | No | Yes |
+| Any other expression, or an argument that has only the value of a string | No | No |
+
+**A deposit on a part** replaces the value of its bits until a driver of the net changes, whichever bits the driver changes. Each element of an array is a net of its own.
+
+**A force on a part** holds its bits only, with the rule of the `force` statement. The two take bits from each other, and either can release what the other forced. A force ends the deposits on its bits. A release returns the value that the object has afterwards.
+
+**A concatenation** takes the leftmost bits of the value in its first part. All parts are checked before the first is written.
+
+**Strengths.** `vpiStrengthVal` writes to a scalar: a net or variable with no packed dimension, or one bit. `s0` and `s1` have the codes that a read gives, and a write whose `logic` does not fit them fails with a reason. A bit written without strengths is strong. `vpiH` and `vpiL` stand for a bit between highz and 1 or 0, also in the format `vpiScalarVal`: a read of a scalar net in that format gives them, and a write of them is strong on that side. A variable keeps the value only.
+
+**Callbacks on an array (38.36.1).** `cbValueChange` on an array or subarray of nets or variables reports each element that changes. `value` is the value of the element, and `index` its index in the rightmost dimension. Arrays of strings, class handles and other arrays are refused, and so is `vpiStrengthVal`.
+
+**Arrays at once (38.35).** `vpi_put_value_array` deposits on arrays of nets, element by element. With `vpiPropagateOff`, an array of variables has the new values for later reads, and nothing that waits for a change hears of them: no process, no continuous assignment, no callback and no waveform. A forced element keeps the value of the force. Arrays of nets refuse this flag.
+
+**What stays outside.** A net joined to another by a switch takes no deposit, as before.
 
 ### Connections
 

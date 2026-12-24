@@ -278,7 +278,7 @@ Scheduler::setStrengthForces(std::span<const StrengthForceUpdate> updates) noexc
             W4 packed;
             if (!makeStrengthValue({&packed, 1}, 1, {&*update.value, 1}, 6, 6))
                 return {StrengthError::InvalidValue};
-            range = strengthRangeAt({&packed, 1}, 0);
+            range = update.strength ? update.strength : strengthRangeAt({&packed, 1}, 0);
         }
         different = different || bank.forces_[update.node] != range;
         bank.savedForces_[update.node] = bank.forces_[update.node];
@@ -299,7 +299,8 @@ Scheduler::setStrengthForces(std::span<const StrengthForceUpdate> updates) noexc
         bank.setDeposit(update.node, {});
         W4 packed;
         static_cast<void>(makeStrengthValue({&packed, 1}, 1, {&*update.value, 1}, 6, 6));
-        bank.forces_[update.node] = strengthRangeAt({&packed, 1}, 0);
+        bank.forces_[update.node] =
+            update.strength ? update.strength : strengthRangeAt({&packed, 1}, 0);
     }
     const auto rollback = [&] {
         for (const auto& update : updates) {

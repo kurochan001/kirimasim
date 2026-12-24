@@ -900,6 +900,9 @@ public:
     /// from bit 0, and wakes the processes whose subscriptions and monitors
     /// see a change. Returns whether the value changed.
     bool write(SlotBits at, const std::uint64_t* value);
+    /// Writes a variable without waking or telling anybody (38.35,
+    /// vpiPropagateOff): the next write that changes it is compared with this.
+    void writeQuietly(SlotBits at, const std::uint64_t* value);
     void bindCountedSlot(ProcessId process, SlotId slot);
     [[nodiscard]] bool canPrepareCountedSlot(ProcessId process, SlotId slot) const;
     std::uint64_t prepareCountedSlot(ProcessId process, SlotId slot, W4& initial);
@@ -915,9 +918,14 @@ public:
     /// A resource failure reports whether the whole snapshot had committed;
     /// never retry it after commitment. No partial snapshot is published.
     StrengthPublication publishStrengths(std::span<const StrengthUpdate> updates) noexcept;
-    /// Verified whole-net writes share physical publication and force ownership.
-    StrengthPublication writeNet(SlotBits target, std::span<const W4> value,
-                                 NetWriteKind kind) noexcept;
+    /// Writes from VPI to a net, some of its bits or an element of an array of
+    /// nets share physical publication and force ownership. The bit of a scalar
+    /// may have a strength of its own; the others are strong.
+    StrengthPublication writeNet(SlotBits target, std::span<const W4> value, NetWriteKind kind,
+                                 std::optional<StrengthRange> strength = std::nullopt) noexcept;
+    /// Lays the strengths given with such writes over those of the values, for
+    /// the bits of a net outside the strength network that still have them.
+    void heldStrengths(SlotBits at, std::span<StrengthRange> out) const noexcept;
 
     /// Copies a static node/origin/passive-edge bank once. No writes,
     /// resolution, notifications or processes on registration. Implicit roots
@@ -1737,6 +1745,9 @@ private:
         std::vector<std::uint64_t> base;
         std::vector<std::uint64_t> value[2];
         std::vector<ProcessId> owner[2];
+        /// By bit, the strength that VPI gave with the value of a level, once
+        /// it has given one.
+        std::vector<std::optional<StrengthRange>> given[2];
     };
     /// A delayed driver: where it writes and its pending update, if any;
     /// gen numbers the update, so a dropped one is stale when it comes. It
@@ -1756,10 +1767,13 @@ private:
     std::vector<DelayedDriver> drivers_;
     static constexpr std::uint32_t kNotHeld = UINT32_MAX;
     static constexpr ProcessId kNoHolder = kNone;
-    /// The holder of a deposited bit of a net; UINT32_MAX - 1 is VPI's force.
+    /// The holder of a bit that VPI forces.
+    static constexpr ProcessId kVpiHolder{UINT32_MAX - 1};
+    /// The holder of a deposited bit of a net.
     static constexpr ProcessId kDepositHolder{UINT32_MAX - 2};
-    StrengthPublication writeHeldNet(SlotBits target, std::span<const W4> value,
-                                     NetWriteKind kind) noexcept;
+    StrengthPublication writeHeldNet(SlotBits target, std::span<const W4> value, NetWriteKind kind,
+                                     std::optional<StrengthRange> strength) noexcept;
+    static void give(Held& h, Hold level, std::uint64_t bit, std::optional<StrengthRange> strength);
 
     static constexpr std::uint64_t kWheel = 256;
 

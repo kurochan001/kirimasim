@@ -237,7 +237,6 @@ See also the [runnable examples](docs/P1_FEATURES.md) and the [reference manual]
 ### What does not work yet
 
 - In 0.7.2, nonblocking assignments to [class instance properties](docs/P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary), such as `obj.count <= n`, are limited to integral, `real` and `shortreal` properties.
-- [VPI](docs/P1_SUPPORT.md#first-vpi-execution-subset) can `force` and `release` a whole net. These operations are unavailable on individual net bits.
 
 See [remaining work and scope](docs/P1_SUPPORT.md#remaining-work-and-scope) for other limits.
 

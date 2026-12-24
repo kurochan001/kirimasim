@@ -35,6 +35,8 @@ struct StrengthOriginSpec {
 struct StrengthForceUpdate {
     std::uint32_t node = 0;
     std::optional<W4> value;  ///< Scalar a/b fields, each exactly 0 or 1.
+    /// Of the force, which is strong unless it says otherwise (38.34).
+    std::optional<StrengthRange> strength{};
 };
 enum class NetWriteKind : std::uint8_t { Deposit, Force, Release };
 

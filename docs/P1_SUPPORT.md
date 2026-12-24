@@ -889,9 +889,9 @@ that selected type; the parent declaration and neighboring bits are preserved.
 tasks/functions, static numeric reflection, variable writes/force/release and
 supported callbacks. [Whole-net writes](notes/vpi-net-write-execution.md) add
 immediate point-net deposits and registered-net force/release. [Immediate and delayed deposits](spec/VPI_SPEC.md#values-delay-modes-and-scheduled-events-p56-slice-2)
-apply to writable whole nets and individual bits obtained with `vpi_handle_by_index`.
-Bit force/release, part-select writes, passive deposits and additional object, callback
-and API forms remain outside this subset. The VPI used by cocotb 2.1.0 runs since P5.
+apply to writable nets and, as force and release do, to their
+[parts and elements](spec/VPI_SPEC.md#parts-of-nets-elements-and-strengths).
+Passive deposits and additional API forms remain outside this subset. The VPI used by cocotb 2.1.0 runs since P5.
 
 [Variable release results](notes/vpi-release-results.md) fill caller output after successful release. Supported whole-net release also returns the current value in the requested format.
 

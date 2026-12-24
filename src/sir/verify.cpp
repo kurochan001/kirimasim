@@ -296,7 +296,8 @@ bool readOnlyForeignNetReference(const Body& body, const Instr& in) {
                     args[0].kind != Operand::Kind::Text || args[0].text != "$vpi.call" || i < 8 ||
                     (i - 8) % 5 != 0 || i + 3 >= args.size() ||
                     args[i + 3].kind != Operand::Kind::Text ||
-                    (args[i + 3].text != "net" && args[i + 3].text != "net-whole"))
+                    (args[i + 3].text != "net" && args[i + 3].text != "net-whole" &&
+                     args[i + 3].text != "net-part"))
                     return false;
             }
     return true;
@@ -2216,6 +2217,11 @@ private:
                         storage.kind == TypeKind::Ref)
                         storage = (*body.frame)[base.id].target;
                     const auto value = operandType(body, in.operands[i], tempType);
+                    if (in.operands[i + 4].text == "net-part" &&
+                        (base.kind != Operand::Kind::Slot || !isNetWriteSlot(d_, base.asSlot()) ||
+                         source->operands.back().text != "foreign" || !isFourState(value)))
+                        error(bw(b), "VPI net-part capability differs from physical storage",
+                              in.loc);
                     if (in.operands[i + 4].text == "net-whole") {
                         const auto& offset = in.operands[i + 2];
                         const bool zero = offset.kind == Operand::Kind::Const &&
@@ -4944,8 +4950,8 @@ private:
                             ops[i + 4].kind != Operand::Kind::Text)
                             bad("invalid VPI argument offset or metadata");
                         const auto& access = ops[i + 4].text;
-                        const bool bound =
-                            access == "variable" || access == "net" || access == "net-whole";
+                        const bool bound = access == "variable" || access == "net" ||
+                                           access == "net-whole" || access == "net-part";
                         const bool expression = access == "system-function" ||
                                                 access == "function" || access == "operation" ||
                                                 access == "select" || access == "variable-value" ||
@@ -5009,7 +5015,9 @@ private:
                                     held.width == 0 || span != held.width - 1 ||
                                     unbound != property ||
                                     (!property && ops[i + 4].text != "variable" &&
-                                     !(declaration.partSelect && ops[i + 4].text == "net")) ||
+                                     !(declaration.partSelect &&
+                                       (ops[i + 4].text == "net" ||
+                                        ops[i + 4].text == "net-part"))) ||
                                     (!property && ops[i + 3].text.empty()) || !offset ||
                                     offset->aWords.empty() ||
                                     (!declaration.partSelect && offset->aWords[0] != 0) ||

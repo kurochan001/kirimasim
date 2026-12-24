@@ -389,6 +389,97 @@ std::uint64_t binary32(std::uint64_t number) {
     return std::bit_cast<std::uint32_t>(static_cast<float>(std::bit_cast<double>(number)));
 }
 }  // namespace
+/// Why VPI cannot force or release an object, as the statements of 10.6.2
+/// cannot, or nothing.
+const char* Vpi::Impl::unforceable(const VpiObjectInfo& target) {
+    const auto& binding = target.binding;
+    if (binding.net)
+        return binding.netWritable && binding.isSlot && writableNet(target.kind)
+                   ? nullptr
+                   : "VPI writes no net through this object";
+    if (!binding.isSlot || !binding.writable || target.managed)
+        return "VPI forces only a net or a variable of the design";
+    const auto& at = binding.slot;
+    if (at.lsb != 0 || (at.width != 0 && at.slot.index() < context.store().size() &&
+                        at.width != context.store().layout(at.slot).width))
+        return "a part of a variable takes no force";
+    return nullptr;
+}
+/// 38.34: a concatenation takes the force and the release that the statement
+/// gives it. Nothing is written when one of its parts takes none.
+void Vpi::Impl::writeConcatenation(vpiHandle handle, p_vpi_value given, PLI_INT32 mode) {
+    if (mode != vpiForceFlag && mode != vpiReleaseFlag) {
+        fail("an expression takes no value from VPI");
+        return;
+    }
+    std::vector<VpiObjectInfo> parts;
+    const auto collect = [&](const auto& self, vpiHandle part) -> bool {
+        auto now = info(part);
+        const auto* object = errorPending ? nullptr : get(part);
+        if (!object) return false;
+        if (now.kind == vpiOperation) {
+            const auto* source = modelOf(*object);
+            if (!source || modelNumber(*object, vpiOpType) != vpiConcatOp) {
+                fail("VPI forces no operation but a concatenation");
+                return false;
+            }
+            return std::ranges::all_of(modelTargets(*source, part, vpiOperand),
+                                       [&](vpiHandle operand) { return self(self, operand); });
+        }
+        if (const auto* why = unforceable(now)) {
+            fail(why);
+            return false;
+        }
+        parts.push_back(std::move(now));
+        return true;
+    };
+    if (!collect(collect, handle)) return;
+    VpiType type{0, true, false, false};
+    for (const auto& part : parts)
+        type.width += part.type.width;
+    std::optional<VpiValue> whole = VpiValue{type, std::vector<W4>(wide::chunks(type.width))};
+    if (mode == vpiForceFlag) whole = decode(given, type);
+    if (!whole) return;
+    // Its last part is in the lowest bits (11.4.12).
+    auto above = type.width;
+    for (const auto& part : parts) {
+        above -= part.type.width;
+        VpiValue one{part.type, std::vector<W4>(wide::chunks(part.type.width))};
+        for (std::uint32_t bit = 0; bit < part.type.width; ++bit) {
+            const auto& from = whole->words[(above + bit) / 64];
+            const auto shift = (above + bit) % 64;
+            const auto b = part.type.four ? (from.b >> shift) & 1U : 0;
+            const auto a =
+                part.type.four ? (from.a >> shift) & 1U : ((from.a & ~from.b) >> shift) & 1U;
+            one.words[bit / 64].a |= a << (bit % 64);
+            one.words[bit / 64].b |= b << (bit % 64);
+        }
+        if (!write(part, one, mode)) return;
+    }
+    if (mode == vpiReleaseFlag && given) {
+        const auto released = read(handle);
+        if (errorPending || !convert(given, released, values, info(handle)))
+            given->format = vpiSuppressVal;
+    }
+}
+/// vpiPropagateOff (38.35): what the design reads later, of which nothing
+/// that waits for a change hears.
+bool Vpi::Impl::writeQuietly(const VpiObjectInfo& target, const VpiValue& value) {
+    const auto& at = target.binding.slot;
+    if (target.binding.net) {
+        fail("vpiPropagateOff is for arrays of variables");
+        return false;
+    }
+    std::vector<std::uint64_t> words;
+    const bool four = context.store().layout(at.slot).domain == Domain::Four;
+    for (const auto word : value.words) {
+        words.push_back(word.a);
+        if (four) words.push_back(word.b);
+    }
+    if (value.type.real && value.type.width == 32) words.front() = binary32(words.front());
+    context.scheduler().writeQuietly({at.slot, at.elem, at.lsb, value.type.width}, words.data());
+    return true;
+}
 bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int flag) {
     if (!target.dimensions.empty()) {
         fail("VPI memory write requires an element handle");
@@ -424,19 +515,34 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
         scheduler.write(udp->output, words);
         return true;
     }
+    if (target.type.text) {
+        // The handle of the text takes the place of the one that is there.
+        if (flag != vpiNoDelay) {
+            fail("a string takes no force from VPI");
+            return false;
+        }
+        if (!target.managed && !binding.read) {
+            fail("this argument has only the value of a string: VPI writes the variable");
+            return false;
+        }
+        if (!handleWord(target)) return false;
+        auto whole = binding;
+        whole.slot.lsb = 0;
+        whole.rootWidth = whole.slot.width = 64;
+        if (!binding.read)
+            context.scheduler().write(whole.slot, &value.words.front().a);
+        else if (!binding.writable || !binding.write || !binding.write(whole, value.words)) {
+            fail("expired or readonly VPI binding");
+            return false;
+        }
+        return !context.scheduler().ending();
+    }
+    if (binding.net || flag == vpiForceFlag || flag == vpiReleaseFlag)
+        if (const auto* why = unforceable(target)) {
+            fail(why);
+            return false;
+        }
     if (binding.net) {
-        // A bit of a writable net takes a deposit, not a force or a release
-        // (VPI_SPEC.md, "Bits of a net").
-        const bool bit = target.kind == vpiNetBit;
-        if (!binding.netWritable || !binding.isSlot || (!netType(target.kind) && !bit) ||
-            (target.indexed && !bit)) {
-            fail("VPI net write requires a verified whole physical declaration");
-            return false;
-        }
-        if (bit && flag != vpiNoDelay) {
-            fail("VPI force and release of a net bit are unsupported");
-            return false;
-        }
         const auto kind = flag == vpiNoDelay     ? NetWriteKind::Deposit
                           : flag == vpiForceFlag ? NetWriteKind::Force
                                                  : NetWriteKind::Release;
@@ -446,7 +552,7 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
         }
         auto& scheduler = context.scheduler();
         const bool wasEnding = scheduler.ending();
-        const auto result = scheduler.writeNet(binding.slot, value.words, kind);
+        const auto result = scheduler.writeNet(binding.slot, value.words, kind, value.strength);
         if (result.error != StrengthError::None) {
             fail("unsupported or failed VPI physical net write");
             return false;
@@ -478,13 +584,9 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
         if (value.type.real && value.type.width == 32) words.front() = binary32(words.front());
         if (flag == vpiNoDelay)
             scheduler.write(at, words.data());
-        else if (flag == vpiForceFlag || flag == vpiReleaseFlag) {
-            if (at.lsb != 0 || (at.width != 0 && at.width != layout.width)) {
-                fail("partial variable VPI force is unsupported");
-                return false;
-            }
+        else if (flag == vpiForceFlag || flag == vpiReleaseFlag)
             scheduler.forceFromVpi(at, words.data(), flag == vpiReleaseFlag);
-        } else {
+        else {
             fail("unsupported VPI write flag");
             return false;
         }
@@ -1006,23 +1108,15 @@ bool Vpi::watches(SlotId slot) const noexcept {
     }
     return false;
 }
+namespace {
+bool sameWords(std::span<const W4> a, std::span<const W4> b) {
+    return std::ranges::equal(a, b, [](W4 x, W4 y) { return x.a == y.a && x.b == y.b; });
+}
+}  // namespace
 void Vpi::changed(SlotId slot, std::uint32_t element, const std::uint64_t* words) {
     if (!impl_) return;
     auto& host = *impl_;
-    // A callback removed while the list is walked leaves it afterwards; one
-    // registered meanwhile hears of the next change.
-    struct Telling {
-        Impl& host;
-        explicit Telling(Impl& h) : host(h) { ++host.notifying; }
-        Telling(const Telling&) = delete;
-        Telling& operator=(const Telling&) = delete;
-        ~Telling() {
-            if (--host.notifying != 0 || !host.valueChangesStale) return;
-            host.valueChangesStale = false;
-            std::erase_if(host.valueChanges,
-                          [&](std::uint32_t id) { return !host.callbacks[id]->live; });
-        }
-    } telling(host);
+    const Impl::Telling telling(host);
     const auto count = host.valueChanges.size();
     const auto sizes = host.sizeChanges.size();
     for (std::size_t k = 0; k < sizes; ++k) {
@@ -1037,19 +1131,55 @@ void Vpi::changed(SlotId slot, std::uint32_t element, const std::uint64_t* words
             continue;
         }
         // A watched strength callback hears of the change from its watch.
-        if (!cb.live || cb.target.binding.slot.slot != slot ||
-            cb.target.binding.slot.elem != element || cb.watch)
+        const auto& at = cb.target.binding.slot;
+        if (!cb.live || at.slot != slot || element - at.elem >= cb.elements || cb.watch) continue;
+        if (cb.range) {
+            const auto [left, right] = *cb.range;
+            const auto place = static_cast<std::int64_t>(
+                (element - at.elem) % static_cast<std::uint64_t>(std::abs(left - right) + 1));
+            cb.target.index = left <= right ? left + place : left - place;
+            cb.last = host.slotValue(cb.target, words);
+            if (!cb.told.empty()) {
+                const auto size = cb.last.words.size();
+                const auto old = std::span(cb.told).subspan((element - at.elem) * size, size);
+                if (sameWords(old, cb.last.words)) continue;
+                std::ranges::copy(cb.last.words, old.begin());
+            }
+            host.invoke(cb);
             continue;
+        }
         if (cb.target.kind == vpiClassVar) {
             if (std::exchange(cb.lastHandle, words[0]) != words[0]) host.invoke(cb);
             continue;
         }
         auto value = host.slotValue(cb.target, words);
-        if (std::equal(value.words.begin(), value.words.end(), cb.last.words.begin(),
-                       cb.last.words.end(), [](W4 a, W4 b) { return a.a == b.a && a.b == b.b; }))
-            continue;
-        cb.last = std::move(value);
-        host.invoke(cb);
+        const bool same = sameWords(value.words, cb.last.words);
+        if (!cb.strengths.empty())
+            host.tellStrengths(cb, std::move(value));
+        else if (!same) {
+            cb.last = std::move(value);
+            host.invoke(cb);
+        }
+    }
+}
+void Vpi::Impl::tellStrengths(Callback& cb, VpiValue value) {
+    std::vector<StrengthRange> now;
+    strengths(cb.target, value, now);
+    if (now == cb.strengths) return;
+    cb.strengths = std::move(now);
+    cb.last = std::move(value);
+    invoke(cb);
+}
+void Vpi::strengthsChanged(SlotId slot, std::uint32_t element) {
+    if (!impl_) return;
+    auto& host = *impl_;
+    const Impl::Telling telling(host);
+    const auto count = host.valueChanges.size();
+    for (std::size_t k = 0; k < count; ++k) {
+        auto& cb = *host.callbacks[host.valueChanges[k]];
+        const auto& at = cb.target.binding.slot;
+        if (cb.live && !cb.strengths.empty() && !cb.watch && at.slot == slot && at.elem == element)
+            host.tellStrengths(cb, host.read(cb.target));
     }
 }
 void Vpi::Impl::strengthNotice(void* frame, SlotBits, std::span<const StrengthRange>,
@@ -1072,13 +1202,7 @@ void Vpi::strengthsPublished() {
         auto& cb = *host.callbacks[id];
         cb.strengthDue = false;
         if (!cb.live) continue;
-        auto value = host.read(cb.target);
-        std::vector<StrengthRange> now;
-        host.strengths(cb.target, value, now);
-        if (now == cb.strengths) continue;
-        cb.strengths = std::move(now);
-        cb.last = std::move(value);
-        host.invoke(cb);
+        host.tellStrengths(cb, host.read(cb.target));
     }
 }
 bool Vpi::scheduledLive(std::uint32_t id, std::uint64_t generation) const noexcept {

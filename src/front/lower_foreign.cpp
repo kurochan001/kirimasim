@@ -115,7 +115,7 @@ void Lowerer::prepareForeignNets() {
         (void)name;
         const auto root = sir::physicalSlot(design_, declaration.first);
         const auto& slot = design_.slot(root);
-        if (slot.kind != sir::SlotKind::Var && slot.driverOf == sir::kNone && slot.dims.empty() &&
+        if (slot.kind != sir::SlotKind::Var && slot.driverOf == sir::kNone &&
             sir::isIntegral(slot.type) && sir::isFourState(slot.type) && resolved(root))
             strengthNets_.try_emplace(root, declaration.second);
     }
@@ -851,9 +851,9 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
                 spelling = sir::reflectedName(design_, place.slot);
                 kind = design_.slot(place.slot).kind == sir::SlotKind::Var ? "variable" : "net";
                 // Both held and resolved whole-net writes require four-state storage.
-                if (kind == "net" && expression == root && design_.slot(place.slot).dims.empty() &&
-                    sir::isIntegral(value.type) && sir::isFourState(value.type))
-                    kind = "net-whole";
+                if (kind == "net" && sir::isIntegral(value.type) && sir::isFourState(value.type))
+                    kind = expression == root && design_.slot(place.slot).dims.empty() ? "net-whole"
+                                                                                       : "net-part";
                 noteRead(rangeOf(place));
                 if (kind == "variable") noteWrite(rangeOf(place));
             } else {

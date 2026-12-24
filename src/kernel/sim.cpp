@@ -1630,14 +1630,13 @@ bool Scheduler::vpiCallbackPoint(Region region, bool cleanup) {
     return true;
 }
 void Scheduler::forceFromVpi(SlotBits target, const std::uint64_t* value, bool releasing) {
-    constexpr ProcessId owner{UINT32_MAX - 1};
     markHeld(target.slot, false, false);
     SlotPart part{target.slot, target.elem, 1, target.lsb, target.width};
     if (releasing)
         release(Hold::Force, part);
     else {
-        hold(Hold::Force, owner, part);
-        writeHeld(Hold::Force, owner, target, value);
+        hold(Hold::Force, kVpiHolder, part);
+        writeHeld(Hold::Force, kVpiHolder, target, value);
     }
 }
 
@@ -3070,6 +3069,7 @@ void Scheduler::hold(Hold level, ProcessId owner, const SlotPart& part) {
     for (std::uint32_t e = part.firstElem; e < part.firstElem + n; ++e)
         for (std::uint32_t i = lsb; i < lsb + width; ++i) {
             who[std::uint64_t{e} * l.width + i] = owner;
+            give(h, level, std::uint64_t{e} * l.width + i, std::nullopt);
             // A force on a net takes the place of the deposits under it,
             // with no effect after release (net-write contract 3).
             if (level == Hold::Force && h.net && h.deposited)
@@ -3254,7 +3254,10 @@ bool Scheduler::showHeld(SlotId s, std::uint32_t elem, std::uint32_t lsb, std::u
         for (unsigned plane = 0; plane < stride; ++plane)
             copyBits(shown_.data() + plane, stride, i, from + plane, stride, lsb + i, 1);
     }
-    return writeRaw(s, elem, lsb, width, shown_.data());
+    const bool given = !h.given[0].empty() || !h.given[1].empty();
+    const bool changed = writeRaw(s, elem, lsb, width, shown_.data());
+    if (given && ctx_.vpi().enabled()) ctx_.vpi().strengthsChanged(s, elem);
+    return changed;
 }
 
 bool Scheduler::writeRaw(SlotId s, std::uint32_t elem, std::uint32_t lsb, std::uint32_t width,

@@ -13,8 +13,9 @@ tools/gen_vpi_statement_callback_matrix.py, the threads and frames of
 tools/gen_vpi_thread_matrix.py, the objects of classes of
 tools/gen_vpi_class_object_matrix.py, the processes that wait of
 tools/gen_vpi_waiting_matrix.py, the paths between modules of
-tools/gen_vpi_intermodule_matrix.py or the values of expressions of
-tools/gen_vpi_expression_matrix.py."""
+tools/gen_vpi_intermodule_matrix.py, the values of expressions of
+tools/gen_vpi_expression_matrix.py or the writes to nets of
+tools/gen_vpi_write_matrix.py."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import difflib
@@ -44,7 +45,8 @@ MATRICES = {'model': ('gen_vpi_model_matrix.py', 'object_model.c'),
             'object': ('gen_vpi_class_object_matrix.py', 'class_objects.c'),
             'waiting': ('gen_vpi_waiting_matrix.py', 'class_objects.c'),
             'path': ('gen_vpi_intermodule_matrix.py', 'intermodule.c'),
-            'expression': ('gen_vpi_expression_matrix.py', 'expressions.c')}
+            'expression': ('gen_vpi_expression_matrix.py', 'expressions.c'),
+            'write': ('gen_vpi_write_matrix.py', 'writes.c')}
 
 
 def load(generator):

@@ -1600,7 +1600,7 @@ numeric reflection, variable writes and supported callbacks. Build plugins again
 the independent public `vpi_user.h`. See [execution and boundaries](notes/vpi-execution.md)
 for loading, commands and parse/compiletf behavior. [Whole-net writes](notes/vpi-net-write-execution.md)
 add immediate point-net deposits and force/release on registered scalar/packed nets.
-[Immediate and delayed deposits](spec/VPI_SPEC.md#values-delay-modes-and-scheduled-events-p56-slice-2) work on writable whole nets and individual bits obtained with `vpi_handle_by_index`. Bit force/release, part-select writes and passive deposits remain outside this subset. The [cocotb 2.1.0 tests](notes/p5-uvm-bringup.md#foreign-integration) exercise a broader subset added in P5.
+[Immediate and delayed deposits](spec/VPI_SPEC.md#values-delay-modes-and-scheduled-events-p56-slice-2) work on writable nets and, as force and release do, on their [parts and elements](spec/VPI_SPEC.md#parts-of-nets-elements-and-strengths). Passive deposits remain outside this subset. The [cocotb 2.1.0 tests](notes/p5-uvm-bringup.md#foreign-integration) exercise a broader subset added in P5.
 
 ## Captured strength output
 

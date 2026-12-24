@@ -40,6 +40,7 @@
 - VPI のアプリケーションが、名前付きイベント、セマフォ、メールボックスを待っているスレッド（`vpiWaitingProcesses`）と、メールボックスにある整数型のメッセージ（`vpiMessages`）を見ることができます（37.27、37.33）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#待っているプロセス)）。
 - VPI がモジュール間のパスを返します。`vpi_handle_multi` は、output のポートから input のポートまでのパスを、階層をまたいだものも、ポートのビットの間のものも見つけます。`vpi_get_delays` でその遅延を読めます。新しいオプション `--vpi-path-delays` を付けると、`vpi_put_delays` で書けます（37.37、38.10、38.22、38.32）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#モジュール間のパス)）。
 - VPI が式と継続的代入の値を返し、値の変化のコールバックも受け付けます。演算、呼び出し、添字の変わる選択、ポートの接続、代入のビットが対象です。null のハンドルなどで失敗した問い合わせは、実行を終わらせません。`vpi_iterate(vpiUse, object)` は、オブジェクトを名指す文、代入、端子、ポートを返します（37.3.5、37.47、37.58、37.59、38.36.1）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#式の値)）。
+- `vpi_put_value` で、ネットの一部、ネットの配列の要素、パック構造体のメンバー、連結への書き込みと force、release ができます。文字列にも書け、スカラーのネットには `vpiStrengthVal` で強度を付けられます。`vpi_put_value_array` はネットの配列にも書け、`vpiPropagateOff` を受け付けます。配列への値変化コールバックは、変わった要素ごとに呼ばれます（10.6.2、38.34、38.35、38.36.1）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#ネットの一部要素強度)）。
 
 ### 変更
 

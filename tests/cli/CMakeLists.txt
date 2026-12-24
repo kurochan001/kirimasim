@@ -744,6 +744,13 @@ add_test(NAME cli/vpi_expressions
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER} --matrix expression)
 set_tests_properties(cli/vpi_expressions PROPERTIES LABELS Cli TIMEOUT 900)
 
+# P5 V8b (IEEE 1800-2023 10.6.2, 38.34, 38.35, 38.36.1): writes to nets, their
+# parts and elements, strengths, and callbacks on whole arrays.
+add_test(NAME cli/vpi_writes
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_model_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER} --matrix write)
+set_tests_properties(cli/vpi_writes PROPERTIES LABELS Cli TIMEOUT 900)
+
 # P5 V7e (IEEE 1800-2023 37.37, 38.22): the paths between modules, their
 # delays, and what --vpi-path-delays alone changes, which is nothing.
 add_test(NAME cli/vpi_paths

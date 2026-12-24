@@ -46,19 +46,19 @@ bool isWholeNetWriteSlot(const Design& d, SlotId id) {
     const auto& root = d.slot(rootId);
     if (slot.kind == SlotKind::Var || root.kind == SlotKind::Var || slot.driverOf != kNone ||
         root.driverOf != kNone || slot.subroutine != kNone || root.subroutine != kNone ||
-        !slot.dims.empty() || !root.dims.empty() || !isIntegral(slot.type) ||
+        elementCount(slot) != elementCount(root) || !isIntegral(slot.type) ||
         !isFourState(slot.type) || slot.type.width != root.type.width ||
         (root.flags & kNeedsStrength) == 0)
         return false;
     std::optional<std::uint32_t> component;
-    std::uint32_t covered = 0;
+    std::uint64_t covered = 0;
     for (const auto& node : d.strengthNodes)
         if (node.target.slot == rootId) {
             if (component && *component != node.component) return false;
             component = node.component;
             ++covered;
         }
-    return covered == root.type.width;
+    return covered == elementCount(root) * root.type.width;
 }
 
 bool isHeldNetWriteSlot(const Design& d, SlotId id) {
@@ -74,7 +74,7 @@ bool isHeldNetWriteSlot(const Design& d, SlotId id) {
     };
     return plain(slot.kind) && plain(root.kind) && slot.driverOf == kNone &&
            root.driverOf == kNone && slot.subroutine == kNone && root.subroutine == kNone &&
-           slot.dims.empty() && root.dims.empty() && isIntegral(slot.type) &&
+           elementCount(slot) == elementCount(root) && isIntegral(slot.type) &&
            isFourState(slot.type) && slot.type.width == root.type.width &&
            (root.flags & (kNeedsStrength | kMultiDriver)) == 0;
 }

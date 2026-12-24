@@ -184,10 +184,11 @@ bool Vpi::Impl::transferArray(vpiHandle handle, p_vpi_arrayvalue data, const PLI
         return reject("invalid VPI static array section");
     if (!supports(target, data->format))
         return reject("VPI array format does not match the element type");
-    if (writing && (!runtime || !target.binding.writable || target.binding.net ||
-                    context.scheduler().inPostponed()))
+    const bool writable = target.binding.writable || target.binding.netWritable;
+    if (writing && (!runtime || !writable || context.scheduler().inPostponed()))
         return reject("VPI array is not writable in this region");
-    const PLI_UINT32 allowed = writing ? vpiNoDelay | vpiOneValue : vpiUserAllocFlag;
+    const PLI_UINT32 allowed =
+        writing ? vpiNoDelay | vpiOneValue | vpiPropagateOff : vpiUserAllocFlag;
     if ((data->flags & ~allowed) != 0) return reject("unsupported VPI array flags");
     const auto step = stride(data->format, target.type.width);
     const auto n = (data->flags & vpiOneValue) != 0 ? 1U : count;
@@ -207,7 +208,10 @@ bool Vpi::Impl::transferArray(vpiHandle handle, p_vpi_arrayvalue data, const PLI
     }
     for (std::uint32_t i = 0; i < count; ++i) {
         if (writing) {
-            if (!write(target, inputs[n == 1 ? 0 : i], vpiNoDelay)) return false;
+            const auto& value = inputs[n == 1 ? 0 : i];
+            if ((data->flags & vpiPropagateOff) != 0 ? !writeQuietly(target, value)
+                                                     : !write(target, value, vpiNoDelay))
+                return false;
         } else {
             const auto value = read(target);
             if (errorPending) return false;

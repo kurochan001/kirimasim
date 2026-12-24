@@ -907,9 +907,6 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
             info.binding.slot.width = width;
             info.packedSelection = true;
             if (!info.packedRanges.empty()) info.packedRanges.erase(info.packedRanges.begin());
-            // A bit of a writable net takes deposits (VPI_SPEC.md, "Bits of a
-            // net"); a bit of anything else stays as it was.
-            if (!info.binding.net) info.binding.netWritable = false;
             info.type.width = width;
             info.type.signedValue = false;
             info.scalar = info.packedRanges.empty();
@@ -941,7 +938,6 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
         // (VPI_SPEC.md, "Arrays and their elements").
         const int element = kirimasim::kernel::elementType(info);
         info.dimensions.erase(info.dimensions.begin());
-        info.binding.netWritable = false;
         if (info.dimensions.empty()) info.kind = element;
         info.parentName = info.name;
         info.name += "[" + std::to_string(index) + "]";
@@ -1781,10 +1777,13 @@ extern "C" void vpi_get_value(vpiHandle handle, p_vpi_value value) {
         }
         auto input = h.read(handle);
         // The object's kind picks vpiObjTypeVal's format, and its binding
-        // the strengths of a net.
+        // the strengths of a net, which tell an H or an L from an x.
+        const bool x =
+            !input.words.empty() && (input.words.front().a & input.words.front().b & 1U) != 0;
         const auto object =
             !h.errorPending && value &&
-                    (value->format == vpiObjTypeVal || value->format == vpiStrengthVal)
+                    (value->format == vpiObjTypeVal || value->format == vpiStrengthVal ||
+                     (value->format == vpiScalarVal && x))
                 ? h.info(handle)
                 : kirimasim::kernel::VpiObjectInfo{};
         if ((h.errorPending || !h.convert(value, input, h.values, object)) && value)
@@ -1971,6 +1970,11 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
                 h.fail("VPI named event could not be triggered");
             return vpiHandle{};
         }
+        if (target.kind == vpiOperation) {
+            h.writeConcatenation(handle, value, mode);
+            return vpiHandle{};
+        }
+        if (target.kind == vpiStringVar) target.type.text = true;
         auto decoded =
             mode == vpiReleaseFlag
                 ? std::optional{kirimasim::kernel::VpiValue{
@@ -1978,6 +1982,11 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
                                        kirimasim::kernel::wide::chunks(target.type.width))}}
                 : h.decode(value, target.type);
         if (!decoded) return vpiHandle{};
+        if (mode != vpiReleaseFlag && value && value->format == vpiStrengthVal && !target.scalar &&
+            target.kind != vpiBitSelect) {
+            h.fail("vpiStrengthVal writes a scalar only");
+            return vpiHandle{};
+        }
         if (mode == vpiReleaseFlag && target.binding.net && value) {
             // Validate the requested output format without modifying caller storage.
             auto checkedValue = *value;
@@ -1989,15 +1998,15 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
         if (mode == vpiInertialDelay || mode == vpiTransportDelay ||
             mode == vpiPureTransportDelay) {
             const auto& b = target.binding;
-            const bool net = b.net && b.netWritable && b.isSlot &&
-                             (netType(target.kind) || target.kind == vpiNetBit);
+            const bool net = b.netWritable && kirimasim::kernel::writableNet(target.kind);
             if ((!b.isSlot && b.write) || object->holder() != 0) {
                 h.fail(object->instance != 0
                            ? "vpi_put_value cannot delay a write to a property of an object"
                            : "vpi_put_value cannot delay a write to an automatic variable");
                 return vpiHandle{};
             }
-            if (!h.runtime || !(net || (!b.net && b.writable))) {
+            const bool string = target.type.text && target.managed && !b.read;
+            if (!h.runtime || !(net || string || (!b.net && b.writable))) {
                 h.fail("unsupported delayed VPI target or phase");
                 return vpiHandle{};
             }
@@ -2028,7 +2037,13 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
                 return vpiHandle{};
             }
             const auto id = static_cast<std::uint32_t>(h.pending.size());
-            h.pending.push_back({std::move(target), std::move(*decoded), due});
+            kirimasim::kernel::Strings::Pin text;
+            if (target.type.text && h.context.strings().pin(decoded->words.front().a, text) !=
+                                        kirimasim::kernel::StringError::None) {
+                h.context.scheduler().outOfMemory();
+                return vpiHandle{};
+            }
+            h.pending.push_back({std::move(target), std::move(*decoded), due, std::move(text)});
             h.waiting.push_back(id);
             h.context.scheduler().vpiSchedule(kirimasim::kernel::Region::Active, id + 0x80000000U,
                                               1, *ticks);
@@ -2585,9 +2600,32 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                     cb->lastHandle = *bits;
                     break;
                 }
-                if (!cb->target.binding.isSlot || !cb->target.dimensions.empty()) {
+                if (!cb->target.binding.isSlot ||
+                    (!cb->target.dimensions.empty() && cb->target.managed)) {
                     h.fail("value callback target has no stable slot");
                     return vpiHandle{};
+                }
+                if (auto& ranges = cb->target.dimensions; !ranges.empty()) {
+                    if (data->value && data->value->format == vpiStrengthVal) {
+                        h.fail("strength value callback requires a scalar object");
+                        return vpiHandle{};
+                    }
+                    cb->range = ranges.back();
+                    for (const auto& [left, right] : ranges)
+                        cb->elements *= static_cast<std::uint64_t>(std::abs(left - right)) + 1;
+                    cb->target.kind = kirimasim::kernel::elementType(cb->target);
+                    cb->target.indexed = true;
+                    ranges.clear();
+                    if (cb->target.binding.net) {
+                        auto one = cb->target;
+                        for (std::uint64_t i = 0; i < cb->elements; ++i) {
+                            const auto now = h.read(one);
+                            if (h.errorPending) return vpiHandle{};
+                            cb->told.insert(cb->told.end(), now.words.begin(), now.words.end());
+                            ++one.binding.slot.elem;
+                        }
+                    }
+                    break;
                 }
                 cb->last = h.read(data->obj);
                 if (h.errorPending) return vpiHandle{};

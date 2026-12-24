@@ -58,6 +58,7 @@ Each step measures Ibex with an idle library, as before.
 | Step | Date | Checked | Tests of kirimasim-tests that pass, of 426 | Cost of an idle library on Ibex |
 | --- | --- | --- | ---: | --- |
 | V8a | 2026-12-25 | 97 forms of expression and 26 places, each with its parts: the value during a call and at the end of the time step, and a callback on each change, against what the design prints; the formats, side effects, uses, calls, strengths of drivers, and what a request must leave alone: 343 cases in both tiers and from a saved design (`cli/vpi_expressions`) | 266 (before: 256) | +6.9% instructions, +3% memory |
+| V8b | 2026-12-25 | 10 shapes of nets with 13 kinds of drivers, each part by every way to its handle: forces, releases and deposits, 13,910 comparisons of values, strengths and events with a net that the statements write; strengths written and read, callbacks on strengths and arrays, strings, concatenations, arrays at once, and what is refused: 138 designs in both tiers and from a saved design (`cli/vpi_writes`) | 281 (before: 266) | No change |
 
 An expression whose evaluation cannot fail shares one function with its parts. On Ibex, 1,709 functions serve 2,277 objects.
 

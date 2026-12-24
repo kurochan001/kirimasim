@@ -4,6 +4,7 @@
 #include "kirimasim/kernel/format.h"
 #include "kirimasim/kernel/sim.h"
 #include "kirimasim/kernel/strength_store.h"
+#include "kirimasim/kernel/strings.h"
 #include "kirimasim/kernel/vpi.h"
 #include "kirimasim/kernel/vpi_host.h"
 #include <algorithm>
@@ -55,6 +56,12 @@ constexpr bool netType(int kind) noexcept {
         case vpiPackedArrayNet: return true;
         default: return false;
     }
+}
+/// An object of a net, or of a part of one, that vpi_put_value writes. A port,
+/// a terminal or a driver has the binding of its net too, but is none (38.34).
+constexpr bool writableNet(int kind) noexcept {
+    return netType(kind) || kind == vpiNetBit || kind == vpiBitSelect || kind == vpiPartSelect ||
+           kind == vpiIndexedPartSelect;
 }
 /// A type of variable that a declaration gives (VPI_SPEC.md, "Objects and
 /// iteration"); arrays, nets, bits and scopes are not.
@@ -296,6 +303,13 @@ struct Vpi::Impl {
         std::uint64_t running = 0;        ///< The one thread, frame or object, or 0 for all.
         std::uint32_t type = UINT32_MAX;  ///< The row of the class of the objects.
         std::uint64_t cell = 0;           ///< Of the property whose changes it hears of.
+        /// Of an array, of which each element that changes is told (38.36.1):
+        /// the range on the right of its declaration, and how many elements.
+        std::optional<std::pair<std::int64_t, std::int64_t>> range;
+        std::uint64_t elements = 1;
+        /// The last values of the elements of an array of nets: the resolution
+        /// of a net tells of each of its bits.
+        std::vector<W4> told;
         /// Of an expression: what computes it, its handle, and the parts of
         /// the design that it reads.
         std::optional<Computed> expression;
@@ -305,6 +319,7 @@ struct Vpi::Impl {
         VpiObjectInfo target;
         VpiValue value;
         std::uint64_t due = 0;  ///< the time the write is for
+        Strings::Pin text{};    ///< Of the value of a string.
         bool live = true;
         std::uint64_t generation = 1;
     };
@@ -614,6 +629,20 @@ struct Vpi::Impl {
     std::vector<StringChange> changingStrings;
     std::uint32_t notifying = 0;
     bool valueChangesStale = false;
+    /// A callback removed while the list is walked leaves it afterwards; one
+    /// registered meanwhile hears of the next change.
+    struct Telling {
+        Impl& host;
+        explicit Telling(Impl& h) : host(h) { ++host.notifying; }
+        Telling(const Telling&) = delete;
+        Telling& operator=(const Telling&) = delete;
+        ~Telling() {
+            if (--host.notifying != 0 || !host.valueChangesStale) return;
+            host.valueChangesStale = false;
+            std::erase_if(host.valueChanges,
+                          [&](std::uint32_t id) { return !host.callbacks[id]->live; });
+        }
+    };
     std::vector<std::uint32_t> nextTimeCallbacks;
     std::vector<Pending> pending;
     /// The pending writes that may still be live, in the order they were
@@ -665,8 +694,13 @@ struct Vpi::Impl {
     bool transferArray(vpiHandle, p_vpi_arrayvalue, const PLI_INT32* indices, PLI_UINT32 count,
                        bool writing);
     bool write(const VpiObjectInfo&, const VpiValue&, int flag);
+    const char* unforceable(const VpiObjectInfo&);
+    void writeConcatenation(vpiHandle, p_vpi_value, PLI_INT32 mode);
+    bool writeQuietly(const VpiObjectInfo&, const VpiValue&);
     bool convert(p_vpi_value, const VpiValue&, ValueStorage&, const VpiObjectInfo&);
     void strengths(const VpiObjectInfo&, const VpiValue&, std::vector<StrengthRange>&);
+    /// Tells a strength callback of a new value if the strengths are others.
+    void tellStrengths(Callback&, VpiValue);
     static void strengthNotice(void* frame, SlotBits, std::span<const StrengthRange>,
                                std::span<const StrengthRange>) noexcept;
     std::optional<VpiValue> decode(p_vpi_value, VpiType);

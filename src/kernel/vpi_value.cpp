@@ -32,9 +32,44 @@ s_vpi_strengthval strengthOf(StrengthRange range) {
             : range.hi == 0 ? vpiHiZ
                             : 0};
 }
+/// The range that an application gives, the same table read backwards: the
+/// strength of the side that the value is on, both for x. H and L reach from
+/// highz to one side.
+std::optional<StrengthRange> rangeOf(const s_vpi_strengthval& given) {
+    const auto level = [](PLI_INT32 code) -> std::optional<int> {
+        for (int i = 0; i < 8; ++i)
+            if (code == 1 << i) return i;
+        return std::nullopt;
+    };
+    const auto low = level(given.s0), high = level(given.s1);
+    const auto range = [](int lo, int hi) {
+        return StrengthRange{static_cast<std::int8_t>(-lo), static_cast<std::int8_t>(hi)};
+    };
+    switch (given.logic) {
+        case vpiZ: return StrengthRange{};
+        case vpi0:
+            if (low.value_or(0) != 0) return range(*low, -*low);
+            break;
+        case vpi1:
+            if (high.value_or(0) != 0) return range(-*high, *high);
+            break;
+        case vpiX:
+            if (low && high && *low + *high != 0) return range(*low, *high);
+            break;
+        case vpiL:
+            if (low.value_or(0) != 0) return range(*low, 0);
+            break;
+        case vpiH:
+            if (high.value_or(0) != 0) return range(0, *high);
+            break;
+        default: break;
+    }
+    return std::nullopt;
+}
 }  // namespace
 // The strength range of each bit: from the strength network for a net in
-// it, else strong for 0, 1 and x and highz for z, as a variable reads.
+// it, else strong for 0, 1 and x and highz for z, as a variable reads, or
+// what VPI gave a net together with its value.
 void Vpi::Impl::strengths(const VpiObjectInfo& object, const VpiValue& value,
                           std::vector<StrengthRange>& out) {
     const auto width = value.type.width;
@@ -51,6 +86,7 @@ void Vpi::Impl::strengths(const VpiObjectInfo& object, const VpiValue& value,
         out[bit] = b ? (a ? StrengthRange{-strong, strong} : StrengthRange{})
                      : (a ? StrengthRange{strong, strong} : StrengthRange{-strong, -strong});
     }
+    if (object.binding.net && object.binding.isSlot) context.scheduler().heldStrengths(at, out);
 }
 bool Vpi::Impl::convert(p_vpi_value target, const VpiValue& input, ValueStorage& storage,
                         const VpiObjectInfo& object) {
@@ -136,6 +172,13 @@ bool Vpi::Impl::convert(p_vpi_value target, const VpiValue& input, ValueStorage&
     if (target->format == vpiScalarVal) {
         const auto a = value.words[0].a & 1U, b = value.words[0].b & 1U;
         target->value.scalar = b ? (a ? vpiX : vpiZ) : (a ? vpi1 : vpi0);
+        if (target->value.scalar == vpiX && object.binding.net) {
+            // An x that reaches from highz to one side only (28.11).
+            std::vector<StrengthRange> ranges;
+            strengths(object, input, ranges);
+            if (ranges.front().lo == 0) target->value.scalar = vpiH;
+            if (ranges.front().hi == 0) target->value.scalar = vpiL;
+        }
         return true;
     }
     if (target->format == vpiVectorVal) {
@@ -171,14 +214,33 @@ bool Vpi::Impl::convert(p_vpi_value target, const VpiValue& input, ValueStorage&
     return true;
 }
 std::optional<VpiValue> Vpi::Impl::decode(p_vpi_value input, VpiType type) {
+    if (type.text) {
+        // The only value of a string is its text (38.15).
+        if (!input || input->format != vpiStringVal || !input->value.str) {
+            fail("a string takes a value of vpiStringVal");
+            return std::nullopt;
+        }
+        return VpiValue{type, {{context.strings().intern(input->value.str), 0}}};
+    }
     if (!input || type.width == 0) {
         fail("missing VPI value or writable type");
         return std::nullopt;
     }
     VpiValue out{type, std::vector<W4>(wide::chunks(type.width))};
     if (input->format == vpiStrengthVal) {
-        fail("VPI strength writes are unsupported");
-        return std::nullopt;
+        // 38.34: not of a vector.
+        if (type.real || type.width != 1 || !input->value.strength) {
+            fail("vpiStrengthVal writes a scalar only");
+            return std::nullopt;
+        }
+        out.strength = rangeOf(*input->value.strength);
+        if (!out.strength) {
+            fail("the value and the strengths of a vpiStrengthVal do not agree");
+            return std::nullopt;
+        }
+        out.words[0] = strengthValue(*out.strength);
+        if (!type.four) out.words[0] = {out.words[0].a & ~out.words[0].b, 0};
+        return out;
     }
     if (input->format == vpiTimeVal) {
         // A vpiSimTime number cut to the object's width (VPI_SPEC.md,
@@ -218,12 +280,15 @@ std::optional<VpiValue> Vpi::Impl::decode(p_vpi_value input, VpiType type) {
         }
         case vpiScalarVal: {
             const auto v = input->value.scalar;
-            if (v != vpi0 && v != vpi1 && v != vpiX && v != vpiZ) {
+            const bool weak = v == vpiH || v == vpiL;
+            if (v != vpi0 && v != vpi1 && v != vpiX && v != vpiZ && !weak) {
                 fail("invalid VPI scalar encoding");
                 return std::nullopt;
             }
-            out.words[0] = {static_cast<std::uint64_t>(v == vpi1 || v == vpiX),
-                            static_cast<std::uint64_t>(v == vpiX || v == vpiZ)};
+            out.words[0] = {static_cast<std::uint64_t>(v == vpi1 || v == vpiX || weak),
+                            static_cast<std::uint64_t>(v == vpiX || v == vpiZ || weak)};
+            if (weak && type.width == 1)
+                out.strength = rangeOf({v, vpiStrongDrive, vpiStrongDrive});
             break;
         }
         case vpiVectorVal: {

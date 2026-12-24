@@ -741,8 +741,8 @@ packedビットのviewで読み取りと許可された即時書込みを行え�
 `--vpi=<file>`で[承認済み範囲を実行](notes/vpi-execution.ja.md)できます。登録task/関数、
 静的な数値reflection、変数の書込み・force/release、対応callbackを接続済みです。
 [net全体の書込み](notes/vpi-net-write-execution.ja.md)で、point netの即時depositと登録netの
-force/releaseにも対応しました。[即時・遅延付き deposit](spec/VPI_SPEC.ja.md#値遅延モード予定されたイベントp56-スライス-2) は書き込み可能なネット全体と `vpi_handle_by_index` で取得した各ビットに使えます。
-ビット単位の force/release、範囲選択への書き込み、受動接続への deposit、その他のオブジェクト・コールバック・API は対象外です。cocotb 2.1.0 が使う VPI は P5 で動きます。
+force/releaseにも対応しました。[即時・遅延付き deposit](spec/VPI_SPEC.ja.md#値遅延モード予定されたイベントp56-スライス-2) は書き込み可能なネットに使えます。
+force/release と同じく、ネットの[一部や要素](spec/VPI_SPEC.ja.md#ネットの一部要素強度)にも使えます。受動接続への deposit とその他の API は対象外です。cocotb 2.1.0 が使う VPI は P5 で動きます。
 
 [変数releaseの結果](notes/vpi-release-results.ja.md)を、解除成功後に呼出し元へ返します。対応するnet全体のreleaseも、現在の値を指定formatで返します。
 

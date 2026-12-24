@@ -97,6 +97,11 @@ static void argumentMetadata(kernel::VpiArgument& arg, const std::string& kind) 
         arg.kind = vpiOperation;
     }
 }
+/// Whether an argument of this access is a net, or a part of one, that VPI
+/// may write (sir::isNetWriteSlot).
+static bool netWrites(std::string_view access) {
+    return access == "net-whole" || access == "net-part";
+}
 std::vector<kernel::VpiArgument> foreignArguments(const sir::Instr& in, ArgumentEvaluation& call) {
     const auto& ops = in.operands;
     const auto site = static_cast<std::uint32_t>(value(ops[3]).a);
@@ -122,8 +127,8 @@ std::vector<kernel::VpiArgument> foreignArguments(const sir::Instr& in, Argument
             if (position.b == 0 && position.a <= UINT32_MAX) {
                 auto& b = arg.binding;
                 b.writable = ops[i + 4].text == "variable" && !readonlyRef(r);
-                b.net = ops[i + 4].text == "net" || ops[i + 4].text == "net-whole";
-                b.netWritable = ops[i + 4].text == "net-whole";
+                b.netWritable = netWrites(ops[i + 4].text);
+                b.net = b.netWritable || ops[i + 4].text == "net";
                 b.slot.lsb = static_cast<std::uint32_t>(position.a);
                 b.slot.width = arg.value.type.width;
                 if (!isFrameRef(r) && !isHeapRef(r)) {
@@ -926,9 +931,9 @@ bool prepareVpi() {
                                         kernelSlot(target.asSlot()), 0,
                                         static_cast<std::uint32_t>(value(ops[i + 2]).a),
                                         type.width};
+                                    arg.binding.netWritable = netWrites(ops[i + 4].text);
                                     arg.binding.net =
-                                        ops[i + 4].text == "net" || ops[i + 4].text == "net-whole";
-                                    arg.binding.netWritable = ops[i + 4].text == "net-whole";
+                                        arg.binding.netWritable || ops[i + 4].text == "net";
                                     arg.binding.rootWidth = rootWidth;
                                 }
                             }

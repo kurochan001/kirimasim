@@ -49,22 +49,26 @@ kernel::ObjectResult<kernel::ObjectRef> propertyOf(const kernel::VpiBinding& bin
     found.value.count = chunks;
     return found;
 }
+/// Text, handles and events are whole words.
+bool wholeWords(kernel::ObjectFieldId field) const {
+    return managedKind(d_.classes[field.declaring.index()].fields[field.index].type) != 0;
+}
 static bool readProperty(const kernel::VpiBinding& binding, std::span<W4> out) {
     const auto& vm = *static_cast<const Interpreter*>(binding.owner);
     const auto at = vm.propertyOf(binding);
     if (!at) return false;
-    const auto field = at.value.field;
-    // Text, handles and events are whole words.
-    if (managedKind(vm.d_.classes[field.declaring.index()].fields[field.index].type) != 0)
-        return vm.heap_.readObject(at.value, out) == kernel::ObjectError::None;
+    if (vm.wholeWords(at.value.field)) return vm.heap_.readObject(at.value, out) == kernel::ObjectError::None;
     return vm.heap_.readObject({at.value, binding.slot.lsb, binding.slot.width}, out) ==
            kernel::ObjectError::None;
 }
 static bool writeProperty(const kernel::VpiBinding& binding, std::span<const W4> value) {
     auto& vm = *static_cast<Interpreter*>(binding.owner);
     const auto at = vm.propertyOf(binding);
-    return at && vm.heap_.writeObject({at.value, binding.slot.lsb, binding.slot.width}, value) ==
-                     kernel::ObjectError::None;
+    if (!at) return false;
+    if (vm.wholeWords(at.value.field))
+        return vm.heap_.writeObject(at.value, value) == kernel::ObjectError::None;
+    return vm.heap_.writeObject({at.value, binding.slot.lsb, binding.slot.width}, value) ==
+           kernel::ObjectError::None;
 }
 static bool sameProperty(const kernel::VpiBinding& a, const kernel::VpiBinding& b) {
     return a.first == b.first && a.second == b.second;

@@ -915,6 +915,8 @@ P6 M6 (approved 2026-12-06, [proposal](../notes/p6-sdf-proposal.md) sections 2, 
 
 [Native execution and checks](../notes/vpi-net-write-execution.md) implement this amendment; the direct 2023 edition text audit remains unconfirmed.
 
+Since 2026-12-25 the same rules hold for the parts of a net and the elements of an array of nets, and a deposit or a force can give the strengths of a scalar ([VPI_SPEC](VPI_SPEC.md#parts-of-nets-elements-and-strengths)).
+
 ## Approved module-scope concurrent properties (2026-12-04)
 
 For the supported module-scope concurrent properties, register clock and disable-condition observers before procedural execution. Each matching clock transition schedules an evaluation in Observed. Sampled operands use the existing Preponed input snapshot. At a committed change of a disable-condition input, cancel active attempts if the current disable condition is true. Deliver selected action blocks in Reactive. The clock and the disable inputs are observation boundaries for fused code.

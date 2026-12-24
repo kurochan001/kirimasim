@@ -536,7 +536,7 @@ kernel::VpiVariableView storageView(const sir::Type& type, std::span<const sir::
     for (const auto& dim : dims)
         view.dimensions.emplace_back(dim.left, dim.right);
     auto& b = view.binding;
-    b.writable = !readonly && view.kind == 0;
+    b.writable = !readonly && (view.kind == 0 || type.kind == sir::TypeKind::String);
     // Text, handles and events are words of the VM.
     b.rootWidth = b.slot.width = view.kind != 0 ? 64 : view.type.width;
     b.owner = this;

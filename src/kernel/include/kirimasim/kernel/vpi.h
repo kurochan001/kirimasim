@@ -4,6 +4,7 @@
 
 #include "kirimasim/kernel/managed_event.h"
 #include "kirimasim/kernel/store.h"
+#include "kirimasim/kernel/strength.h"
 #include "kirimasim/kernel/vpi_host.h"
 #include "kirimasim/kernel/w4.h"
 #include <array>
@@ -29,6 +30,8 @@ struct VpiType {
 struct VpiValue {
     VpiType type;
     std::vector<W4> words;
+    /// Of a scalar that an application writes with a strength (38.34).
+    std::optional<StrengthRange> strength{};
 };
 /// Captured access capability behind opaque public handles; no SIR/slang type.
 struct VpiBinding {
@@ -39,7 +42,7 @@ struct VpiBinding {
     std::uint64_t first = 0, second = 0;
     bool (*read)(const VpiBinding&, std::span<W4>) = nullptr;
     bool (*write)(const VpiBinding&, std::span<const W4>) = nullptr;
-    bool netWritable = false;      ///< Verified whole physical declaration, never a language ref.
+    bool netWritable = false;      ///< A net, or a part or an element of one, that VPI may write.
     std::uint64_t generation = 0;  ///< Owner-checked activation generation for transient views.
     /// Compare live activation locations without evaluating an argument or reading the value.
     bool (*sameActivation)(const VpiBinding&, const VpiBinding&) = nullptr;
@@ -351,6 +354,9 @@ public:
     /// callbacks whose net's strengths it changed (VPI_SPEC.md, "Strength
     /// values").
     void strengthsPublished();
+    /// The same for an element of a net outside the strength network, whose
+    /// strengths only VPI gives.
+    void strengthsChanged(SlotId, std::uint32_t element);
     void nextTime();
     [[nodiscard]] bool scheduledLive(std::uint32_t, std::uint64_t) const noexcept;
     void dispatch(std::uint32_t id, std::uint64_t generation);

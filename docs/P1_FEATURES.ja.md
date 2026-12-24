@@ -1512,8 +1512,8 @@ activeなオブジェクトメソッド内で合法に読み取れる、対応�
 変数の書込みと対応callbackを使えます。pluginは独立した公開`vpi_user.h`でビルドします。
 [実行と境界](notes/vpi-execution.ja.md)にコマンド、loader、parse/compiletfの動作を記載しています。
 [net全体の書込み](notes/vpi-net-write-execution.ja.md)は、point netの即時depositと、登録済みの
-scalar/packed netのforce/releaseに対応します。[即時・遅延付き deposit](spec/VPI_SPEC.ja.md#値遅延モード予定されたイベントp56-スライス-2) は書き込み可能なネット全体と、`vpi_handle_by_index` で取得した各ビットに使えます。
-ビット単位の force/release、範囲選択への書き込み、受動接続への deposit は対象外です。
+scalar/packed netのforce/releaseに対応します。[即時・遅延付き deposit](spec/VPI_SPEC.ja.md#値遅延モード予定されたイベントp56-スライス-2) は書き込み可能なネットに使えます。
+force/release と同じく、ネットの[一部や要素](spec/VPI_SPEC.ja.md#ネットの一部要素強度)にも使えます。受動接続への deposit は対象外です。
 P5 で VPI の対応範囲が広がり、[cocotb 2.1.0 の試験](notes/p5-uvm-bringup.ja.md#foreign-integration)が動きます。
 
 ## 捕捉した強度の出力

@@ -201,7 +201,6 @@ vpiHandle Vpi::Impl::packedMember(vpiHandle whole, std::uint32_t field) {
     part.type.width = part.binding.slot.width = static_cast<std::uint32_t>(*size);
     part.type.signedValue = numbered(row, vpiSigned).value_or(0) != 0;
     part.type.four = fourState(linked(row, vpiTypespec));
-    part.binding.netWritable = false;
     part.indexed = part.packedSelection = false;
     shape(part, linked(row, vpiTypespec));
     Object made;
