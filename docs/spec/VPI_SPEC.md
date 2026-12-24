@@ -280,7 +280,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Names of values.** `vpi_get_str` gives the constant's name for `vpiType`, `vpiOpType`, `vpiConstType`, `vpiPrimType`, `vpiNetType`, `vpiAlwaysType`, `vpiCaseType`, `vpiJoinType`, `vpiDirection`, `vpiStrength0`, `vpiStrength1`, `vpiIndexedPartSelectType`, `vpiArrayType`, `vpiRandType` and `vpiFuncType`.
 
-**What is not provided yet.** The value of an operation, of a continuous assignment and of its bits fails with a reason (part V8 of the proposal). So do the objects of classes (V7).
+**What is not provided yet.** The value of an operation, of a continuous assignment and of its bits fails with a reason (part V8 of the proposal).
 
 ### Connections
 
@@ -671,7 +671,35 @@ A class typespec stands for the objects created with exactly this class, and not
 
 **The run.** Nothing is noted until an application asks for an object or registers one of these callbacks. Generated code goes on executing.
 
-**Not provided yet.** A property of an unpacked structure type is not listed. A class handle in an element, a structure or an object cannot be an argument of an application's system task. The messages of a mailbox and the processes that wait at it or at a semaphore are part V7d. An expression with a prefix has no value where it stands in the source, only as an argument of a running call.
+**Not provided yet.** A property of an unpacked structure type is not listed. A class handle in an element, a structure or an object cannot be an argument of an application's system task. An expression with a prefix has no value where it stands in the source, only as an argument of a running call.
+
+### Waiting processes
+
+*Approved 2026-12-25 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-running-objects-proposal.md), part V7d).*
+
+`vpi_iterate(vpiWaitingProcesses, …)` gives the threads that wait at a synchronization object at the time of the call, and `vpi_iterate(vpiMessages, …)` what a mailbox holds:
+
+```
+          vpiWaitingProcesses                      vpiMessages
+event ──────────┐                        mailbox ─────────────▶ message 1, message 2, …
+semaphore ──────┼──▶ thread, thread, …     (object)              in the order in which get takes them
+mailbox ────────┘
+```
+
+| From | Relation | Gives |
+| --- | --- | --- |
+| Named event | `vpiWaitingProcesses` | The threads that the next `->` of the event would wake or whose condition it would look at: `@e`, `@(e or f)`, `@(e iff c)`, `wait (e.triggered)`, `wait_order`, an assignment with `@e`, and a procedure with `e` in its list of triggers (37.27, detail 1) |
+| Object of a semaphore | `vpiWaitingProcesses` | The threads in `get` (37.33, detail 3) |
+| Object of a mailbox | `vpiWaitingProcesses` | The threads in `get` and `peek`, and those in `put` while the mailbox is full (37.33, detail 3) |
+| Object of a mailbox | `vpiMessages` | Its messages (37.33, detail 4) |
+
+A thread is that of "Threads and frames" above. When no thread waits, when the mailbox is empty, when the event is null, and for an object that is neither a semaphore nor a mailbox, there is nothing to iterate and `vpi_iterate` gives NULL without an error. A thread that has been ended while it waits, by `disable` or by `process::kill`, waits no longer. What a nonblocking assignment with an event control waits for is not a thread. The threads that wait at one object are given in no fixed order.
+
+**After an assignment to an event.** An event variable that has been given another event stands for that event (15.5.5.1), so both names give the same threads.
+
+**Messages.** A message is a variable of the type that the mailbox was declared with. Its value, its typespec and its bits can be read. It has no name, no index and no parent, since the source names nothing that holds it. A handle stands for a place in the mailbox, counted from the one that `get` takes next. After a `get` it therefore gives the message that has moved to this place, and the default value of the type when there is none, as an element beyond the end of a queue does (7.4.5).
+
+**Not provided yet.** Messages of a type that is not integral, such as class handles, strings, reals and unpacked structures, are refused with a reason, as the elements of a dynamic array or queue of these types are. The mailbox needs the type of its messages, so that of an untyped `mailbox` is unsupported in the design itself. A message cannot be written and takes no value-change callback.
 
 ### Module paths, timing checks and their delays (P6 M7)
 

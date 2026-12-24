@@ -245,9 +245,45 @@ std::optional<PLI_INT32> Vpi::Impl::prefixedNumber(vpiHandle handle, PLI_INT32 p
     return whole && *whole ? std::optional(vpi_get(property, *whole)) : std::nullopt;
 }
 
+std::vector<vpiHandle> Vpi::Impl::messages(std::uint64_t token, std::uint32_t type) {
+    std::vector<vpiHandle> items;
+    for (const auto one : classChain(type)) {
+        const auto& numbers = model[one].numbers;
+        const auto kind = std::ranges::find(numbers, vpiClassType, &VpiModelNumber::property);
+        if (kind == numbers.end() || kind->value != vpiMailboxClass) continue;
+        const auto row = linked(model[one], vpiMessages);
+        const auto queue = row != UINT32_MAX ? objectMember(token, row, nullptr) : nullptr;
+        if (!queue || info(queue).dynamicType.width == 0) {
+            fail("messages of this type have no VPI object");
+            return items;
+        }
+        const auto count = containerSize(info(queue));
+        for (std::uint64_t i = 0; i < count.value_or(0); ++i) {
+            // One handle for each place, however often an application asks.
+            auto& known = runningHandles[{ofObject(token), row, i + 1}];
+            if (!known) known = vpi_handle_by_index(queue, static_cast<PLI_INT32>(i));
+            items.push_back(known);
+        }
+    }
+    return items;
+}
+
+bool Vpi::Impl::isMessage(const Object& object) {
+    const auto* whole = object.instance != 0 && object.parent ? get(object.parent) : nullptr;
+    return whole && whole->row < model.size() && model[whole->row].name.empty();
+}
+bool Vpi::Impl::nameless(const Object& object) {
+    for (const auto* at = &object; at; at = at->parent ? get(at->parent) : nullptr)
+        if (isMessage(*at)) return true;
+    return false;
+}
+
 std::optional<std::vector<vpiHandle>> Vpi::Impl::objectItems(std::uint64_t token,
                                                              PLI_INT32 relation) {
     const auto type = classes.type ? classes.type(classes.owner, token) : UINT32_MAX;
+    if (relation == vpiWaitingProcesses)
+        return threadHandles(classes.waiting(classes.owner, token));
+    if (relation == vpiMessages) return messages(token, type);
     if (relation != vpiVariables && relation != vpiMethods && relation != vpiConstraint &&
         relation != vpiParameter && relation != vpiVirtualInterfaceVar &&
         relation != vpiNamedEvent && relation != vpiNamedEventArray &&

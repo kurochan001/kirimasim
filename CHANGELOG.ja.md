@@ -37,6 +37,7 @@
 - VPI のアプリケーションが、実行中のスレッドとそのフレームを見ることができます。実行中のスレッド、その親と子、入っているスコープとその起点、それぞれで実行中の文、automatic 変数が得られ、変数は読み書きできます。`cbStartOfThread`、`cbEnterThread`、`cbEndOfThread`、`cbStartOfFrame`、`cbEndOfFrame`、`cbEndOfObject` で、開始や終了を知ることができます。automatic 変数の宣言も、スコープの変数の一覧に出て、名前で見つかります（37.12、37.43、37.44、38.36.1）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#スレッドとフレーム)）。
 - `inspect --schematic` で、選択した各モジュールのグラフを出力できるようになりました。ポート、子インスタンス、代入、レジスタ、ラッチと、それらをつなぐ信号を表します。
 - VPI のアプリケーションが、クラスのオブジェクトを見ることができます。クラス変数が指すオブジェクト、そのクラス、プロパティとその値、メソッドと制約、`rand_mode` や `constraint_mode` で有効なままかどうかが得られます。`vpi_handle_by_name` はクラス変数の先のメンバーを見つけ、`vpiPrefix` はメンバーの前にある変数を返します。`cbCreateObj`、`cbReclaimObj`、`cbEndOfObject` と、プロパティへの `cbValueChange` で、変化を知ることができます（37.33、37.61、38.36.1）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#クラスのオブジェクト)）。
+- VPI のアプリケーションが、名前付きイベント、セマフォ、メールボックスを待っているスレッド（`vpiWaitingProcesses`）と、メールボックスにある整数型のメッセージ（`vpiMessages`）を見ることができます（37.27、37.33）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#待っているプロセス)）。
 
 ### 変更
 

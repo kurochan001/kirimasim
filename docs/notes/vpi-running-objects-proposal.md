@@ -2,7 +2,7 @@
 
 [日本語](vpi-running-objects-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-24. Status: **approved 2026-12-24** under the maintainer's standing approval of recommended options. V7a, V7b and V7c are implemented (2026-12-25, [V7a](#what-v7a-found), [V7b](#what-v7b-found), [V7c](#what-v7c-found)); the other steps are not. This is part V7 of the [object model of VPI](vpi-object-model-proposal.md) and plans [#265](https://github.com/kurochan001/kirimasim/issues/265) and the rest of [#267](https://github.com/kurochan001/kirimasim/issues/267). Clauses are those of IEEE 1800-2023.
+Date: 2026-12-24. Status: **approved 2026-12-24** under the maintainer's standing approval of recommended options. V7a to V7d are implemented (2026-12-25, [V7a](#what-v7a-found), [V7b](#what-v7b-found), [V7c](#what-v7c-found), [V7d](#what-v7d-found)); V7e is not. This is part V7 of the [object model of VPI](vpi-object-model-proposal.md) and plans [#265](https://github.com/kurochan001/kirimasim/issues/265) and the rest of [#267](https://github.com/kurochan001/kirimasim/issues/267). Clauses are those of IEEE 1800-2023.
 
 ## What is missing
 
@@ -135,7 +135,7 @@ The rules are in [VPI_SPEC, "Objects of classes"](../spec/VPI_SPEC.md#objects-of
 | Members behind a class variable | They had the path of a declaration, such as `top.p.f`, so a handle would have stayed with the object of the first request. A row behind a class variable or a virtual interface now has no path, and says what is before it (`vpiPrefix`) |
 | Which storage a row is | The names of a derived class can hide those of its base, so names do not tell. The design has a list of the fields and constraint blocks by row |
 
-The matrix `cli/vpi_class_objects` compares 1,290 designs with a model of the classes, in both tiers and from a saved design. It found these faults before the part was finished.
+The matrix `cli/vpi_class_objects` compares 1,293 designs with a model of the classes, in both tiers and from a saved design. It found these faults before the part was finished.
 
 | Found | Cause |
 | --- | --- |
@@ -151,3 +151,19 @@ The cost, against V7b, in instructions retired on an Arm machine:
 | --- | ---: |
 | A small UVM test, no library | −0.4% |
 | The same with a library that does nothing | −0.3% |
+
+## What V7d found
+
+The rules are in [VPI_SPEC, "Waiting processes"](../spec/VPI_SPEC.md#waiting-processes).
+
+| Point | Result |
+| --- | --- |
+| Where the waiting threads are known | The scheduler has the waiters of each event. A semaphore and a mailbox have theirs in the VM: a queue of `get` calls, and one event that every change of a mailbox triggers. All three are read only when an application asks, so a run without such a request does nothing more |
+| What the messages are | A mailbox is lowered as a class with one field, a queue. The object model has a row without a name for it, which only `vpiMessages` of an object reaches. The kernel therefore compares no name of a class while a design runs |
+| Handles of messages | One for each place in the mailbox, so an application that asks at each clock makes no new objects |
+
+The matrix `cli/vpi_waiting` has 193 designs, in both tiers and from a saved design: 13 ways to wait × 9 places of an event, the calls of a semaphore and a mailbox × 6 places of the object, three ways to end a thread that waits, and 12 types of messages.
+
+| Found | Cause |
+| --- | --- |
+| The elements at the same place of two queues of an object compared as the same object | Their index was compared, but not the queue |

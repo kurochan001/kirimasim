@@ -449,6 +449,7 @@ struct Vpi::Impl {
     bool aboutRunning(const s_cb_data& data);
     void watchRunning();
     vpiHandle runningHandle(std::uint64_t thread, std::uint64_t frame);
+    std::vector<vpiHandle> threadHandles(const std::vector<std::uint64_t>& threads);
     vpiHandle runningVariable(std::uint64_t thread, std::uint64_t frame, std::uint32_t row);
     /// A variable with the declaration of a row and the storage of a view.
     vpiHandle storedVariable(std::uint32_t row, const VpiVariableView& view, Object made);
@@ -489,6 +490,13 @@ struct Vpi::Impl {
     /// How the source writes a variable, a net or a part of one in its scope.
     std::string expressionText(vpiHandle);
     std::optional<std::vector<vpiHandle>> objectItems(std::uint64_t token, PLI_INT32 relation);
+    /// What a mailbox holds, each by its place in the queue (37.33, detail 4).
+    std::vector<vpiHandle> messages(std::uint64_t token, std::uint32_t type);
+    /// Whether the object is a message. The source does not name the queue that
+    /// has it, so nothing is said of that queue or of the place in it.
+    bool isMessage(const Object&);
+    /// A message or a part of one.
+    bool nameless(const Object&);
     std::optional<PLI_INT32> objectNumber(const Object&, PLI_INT32 property);
     vpiHandle registerObject(const s_cb_data& data, const Object& object);
     vpiHandle addRunning(const s_cb_data& data, std::uint64_t id, std::uint32_t type);

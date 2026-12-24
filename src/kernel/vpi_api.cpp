@@ -490,7 +490,7 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
                 const auto ranges = h.ranges(reference);
                 return ranges.empty() ? vpiHandle{} : vpi_handle(relation, ranges.front());
             }
-            if (relation == vpiIndex && !info.indexed) {
+            if (relation == vpiIndex && (!info.indexed || h.isMessage(*h.get(reference)))) {
                 h.fail("VPI index requires an element handle");
                 return vpiHandle{};
             }
@@ -690,7 +690,7 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
             // Start with the rightmost selection, including a packed bit.
             for (auto current = parent; current;) {
                 const auto* selected = h.get(current);
-                if (!selected || !selected->info.indexed) break;
+                if (!selected || !selected->info.indexed || h.isMessage(*selected)) break;
                 iterator.items.push_back(vpi_handle(vpiIndex, current));
                 current = selected->parent;
             }
@@ -1066,7 +1066,8 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
                 return int(info.automatic || (info.binding.read && !info.binding.isSlot));
             case vpiExpanded: return int(info.expanded);
             case vpiArrayMember:
-                return int(info.indexed && !info.packedSelection && !packedBit(info));
+                return int(info.indexed && !info.packedSelection && !packedBit(info) &&
+                           !h.isMessage(*object));
             case vpiConstantSelect:
                 // 37.16, detail 23, and 37.17, detail 27.
                 return int(!info.dynamicIndex && !info.automatic &&
@@ -1642,6 +1643,10 @@ PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, Edition edition)
                 return static_cast<char*>(nullptr);
             }
         }
+        if ((property == vpiName || property == vpiDecompile) && h.nameless(*object)) {
+            h.fail("a message of a mailbox has no name");
+            return static_cast<char*>(nullptr);
+        }
         auto info = h.info(handle);
         if (object->kind == Kind::Argument && info.name.empty())
             if (const auto* source = h.modelOf(*object)) {
@@ -1829,10 +1834,14 @@ bool sameReference(Host& host, vpiHandle left, vpiHandle right) {
              a->info.packedRanges.size() != b->info.packedRanges.size()))
             return false;
         if (a->info.dynamicIndex || b->info.dynamicIndex) {
-            const auto& x = a->info.binding.slot;
-            const auto& y = b->info.binding.slot;
-            return a->info.dynamicIndex == b->info.dynamicIndex && x.slot == y.slot &&
-                   x.elem == y.elem && x.lsb == y.lsb && x.width == y.width;
+            const auto& x = a->info.binding;
+            const auto& y = b->info.binding;
+            // A queue of the design is known by its slot, one of a frame or an
+            // object by its owner.
+            return a->info.dynamicIndex == b->info.dynamicIndex && x.owner == y.owner &&
+                   x.slot.slot == y.slot.slot && x.slot.elem == y.slot.elem &&
+                   x.slot.lsb == y.slot.lsb && x.slot.width == y.slot.width &&
+                   (!x.owner || sameStorage(x, y));
         }
         if (a->kind == Kind::TimeQueue || b->kind == Kind::TimeQueue)
             return a->kind == b->kind && a->ticks == b->ticks;

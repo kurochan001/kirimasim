@@ -359,6 +359,12 @@ def compared():
         yield (f'compared_{name}',
                design(classes_of(['rand bit a;', 'constraint c { a; }'], []), ['Base x;'],
                       ['o = new(4);', change, '$apart("top.o", "top.x");']), ['same:' + shown])
+    for name, right, shown in (('element', 'o.q', 'same'), ('queue', 'o.r', 'different'),
+                               ('element_of_two', 'x.q', 'different')):
+        yield (f'compared_{name}',
+               design(classes_of(['int q[$] = \'{1};', 'int r[$] = \'{1};'], []), ['Base x;'],
+                      ['o = new(4);', 'x = new(4);', f'$elements("top.o.q", "top.{right}");']),
+               [shown])
 
 
 def refused():

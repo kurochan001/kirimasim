@@ -396,6 +396,82 @@ static PLI_INT32 apart(PLI_BYTE8* data) {
     return 0;
 }
 
+/* The first elements of two queues. */
+static PLI_INT32 elements(PLI_BYTE8* data) {
+    vpiHandle left = vpi_handle_by_index(named(text(0)), 0);
+    vpiHandle right = vpi_handle_by_index(named(text(1)), 0);
+    (void)data;
+    vpi_printf("%s\n", vpi_compare_objects(left, right) ? "same" : "different");
+    if (!left || !right || failed()) ++wrong;
+    return 0;
+}
+
+/* The event, or the object that a variable refers to, that has a name. */
+static vpiHandle resource(void) {
+    vpiHandle item = named(text(0));
+    return vpi_get(vpiType, item) == vpiClassVar ? vpi_handle(vpiClassObj, item) : item;
+}
+static int by_text(const void* left, const void* right) { return strcmp(left, right); }
+/* The threads that wait, each by the name of its first block, in the order of
+   the names. */
+static PLI_INT32 waiting(PLI_BYTE8* data) {
+    char names[8][32];
+    int count = 0;
+    vpiHandle items = vpi_iterate(vpiWaitingProcesses, resource()), thread;
+    (void)data;
+    while (items && (thread = vpi_scan(items))) {
+        const char* name = vpi_get_str(vpiName, vpi_handle(vpiOrigin, thread));
+        if (vpi_get(vpiType, thread) != vpiThread || vpi_get(vpiActive, thread)) ++wrong;
+        snprintf(names[count++], sizeof *names, "%s", name ? name : "?");
+    }
+    qsort(names, (size_t)count, sizeof *names, by_text);
+    vpi_printf("%s:%s", text(0), count ? "" : " nobody");
+    for (int i = 0; i < count; ++i)
+        vpi_printf(" %s", names[i]);
+    vpi_printf("\n");
+    if (failed()) ++wrong;
+    return 0;
+}
+/* The handle of a first message stands for the first place of the mailbox. */
+static vpiHandle place, mailbox;
+static PLI_INT32 first(PLI_BYTE8* data) {
+    s_vpi_value value = {vpiIntVal, {0}};
+    (void)data;
+    vpi_get_value(place, &value);
+    vpi_printf("first %d\n", value.value.integer);
+    if (failed()) ++wrong;
+    return 0;
+}
+static PLI_INT32 messages(PLI_BYTE8* data) {
+    vpiHandle whole = resource(), items = vpi_iterate(vpiMessages, whole), item, last = NULL, part;
+    const int refused = failed();
+    (void)data;
+    vpi_printf("%s%s", text(0), refused ? " refused" : items ? " holds" : " is empty");
+    for (; items && (item = vpi_scan(items)); last = item) {
+        if (!last) {
+            /* It is the first message of the same mailbox, or of another one. */
+            if (place && vpi_compare_objects(place, item) != (whole == mailbox)) ++wrong;
+            if (whole == mailbox && place != item) ++wrong;
+            place = item;
+            mailbox = whole;
+        }
+        vpi_printf(" %s", vpi_get_str(vpiType, item) + 3);
+        print_value(item);
+        if (vpi_handle(vpiParent, item) || (last && vpi_compare_objects(last, item))) ++wrong;
+        if (vpi_get(vpiArrayMember, item) || vpi_iterate(vpiIndex, item)) ++wrong;
+        if (vpi_handle(vpiIndex, item) || !failed()) ++wrong;
+        if (!vpi_handle(vpiTypespec, item) || failed()) ++wrong;
+        if (vpi_get_str(vpiName, item) || !failed()) ++wrong;
+        if ((part = vpi_handle_by_index(item, 0))) {
+            if (!vpi_compare_objects(vpi_handle(vpiParent, part), item)) ++wrong;
+            if (failed() || vpi_get_str(vpiName, part) || !failed()) ++wrong;
+        }
+        (void)failed();
+    }
+    vpi_printf("\n");
+    return 0;
+}
+
 static PLI_INT32 refuse(PLI_BYTE8* data) {
     vpiHandle variable = named(text(0)), object = vpi_handle(vpiClassObj, variable);
     vpiHandle type = vpi_handle(vpiClassTypespec, object);
@@ -443,7 +519,9 @@ static void install(void) {
     } tasks[] = {{"$members", members}, {"$field", field}, {"$given", argument},
                  {"$set", set},         {"$watch", watch}, {"$hear", hear},
                  {"$mourn", mourn},     {"$retain", hold}, {"$left", left},
-                 {"$refuse", refuse},   {"$apart", apart}};
+                 {"$refuse", refuse},   {"$apart", apart},
+                 {"$waiting", waiting}, {"$messages", messages}, {"$first", first},
+                 {"$elements", elements}};
     s_cb_data data = {0};
     for (unsigned i = 0; i < sizeof tasks / sizeof *tasks; ++i) {
         s_vpi_systf_data task = {vpiSysTask, 0, NULL, NULL, NULL, NULL, NULL};

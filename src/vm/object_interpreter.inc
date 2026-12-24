@@ -108,6 +108,19 @@ std::optional<bool> memberActive(std::uint64_t object, std::uint32_t row) {
         return std::nullopt;
     return mode.a != 0;
 }
+/// 15.3, 15.4: who waits for a key, for a message or for room.
+std::vector<std::uint64_t> waitingOn(std::uint64_t object) {
+    watchThreads();
+    std::vector<std::uint64_t> threads;
+    const auto identity = heap_.objectId({object, &heap_});
+    const auto state = identity ? syncStates_.find(identity.value) : syncStates_.end();
+    if (state == syncStates_.end()) return threads;
+    for (const auto& waiter : state->second.waiters)
+        if (isThread(*waiter.frame)) threads.push_back(waiter.frame->thread);
+    if (state->second.changed != kernel::kNone)
+        threads.append_range(threadsWaiting(state->second.changed));
+    return threads;
+}
 /// The run has made an object, or a copy of one.
 [[gnu::noinline, gnu::cold]] bool objectMade(Frame& f, const sir::Instr& in, std::uint64_t object) {
     const At at(*this, here(f, in));
@@ -126,5 +139,8 @@ kernel::VpiClasses vpiClasses() {
             .active =
                 [](void* vm, std::uint64_t id, std::uint32_t row) {
                     return static_cast<Interpreter*>(vm)->memberActive(id, row);
-                }};
+                },
+            .waiting = [](void* vm, std::uint64_t id) {
+                return static_cast<Interpreter*>(vm)->waitingOn(id);
+            }};
 }

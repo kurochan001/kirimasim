@@ -1202,6 +1202,9 @@ public:
     /// Whether e was triggered in the current time slot (15.5.3).
     [[nodiscard]] bool triggered(EventId e) const;
     [[nodiscard]] ManagedEventResult<EventId> resolveEventValue(EventValue value) const noexcept;
+    /// The processes that wait for a named event, in the order in which it
+    /// would wake them (IEEE 1800-2023 37.27).
+    [[nodiscard]] std::vector<ProcessId> waitingFor(EventId e) const;
     ManagedEventError triggerValue(EventValue value) noexcept;
     ManagedEventError triggerNbValue(ProcessId p, EventValue value, std::uint64_t delay) noexcept;
     /// An unrepresentable normalized delay overflows only for a nonnull target.

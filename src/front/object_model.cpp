@@ -3619,6 +3619,19 @@ private:
                     continue;
                 one.fields.emplace_back(row, field->second.index);
             }
+            // A mailbox has its messages in a queue that the source does not
+            // name, which those of an unpacked structure have for each member.
+            if (const auto* element = mailboxElement(*type);
+                element != nullptr && l_.design_.classes[id].fields.size() == 1) {
+                const auto queue = make(vpi::RegArray, type->location, known->second);
+                const auto shape = make(vpi::ArrayTypespec, type->location, kNoRow);
+                number(queue, vpi::Automatic, 1);
+                number(shape, vpi::ArrayType, vpi::QueueArray);
+                link(shape, vpi::ElemTypespec, typespec(*element));
+                link(queue, vpi::Typespec, shape);
+                link(known->second, vpi::Messages, queue);
+                one.fields.emplace_back(queue, 0);
+            }
             if (const auto held = constraints.find(id); held != constraints.end())
                 one.constraints = held->second;
             l_.design_.modelClasses.push_back(std::move(one));

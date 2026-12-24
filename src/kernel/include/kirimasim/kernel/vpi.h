@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #pragma once
 
+#include "kirimasim/kernel/managed_event.h"
 #include "kirimasim/kernel/store.h"
 #include "kirimasim/kernel/vpi_host.h"
 #include "kirimasim/kernel/w4.h"
@@ -105,6 +106,8 @@ struct VpiThreads {
     std::optional<VpiFrameView> (*frame)(void*, std::uint64_t thread, std::uint64_t) = nullptr;
     std::optional<VpiVariableView> (*variable)(void*, std::uint64_t thread, std::uint64_t frame,
                                                std::uint32_t row) = nullptr;
+    /// The threads that wait for a named event (37.27).
+    std::vector<std::uint64_t> (*waiting)(void*, EventId) = nullptr;
 };
 /// How the kernel asks the interpreter for the objects of classes (37.33),
 /// each by its token in the heap.
@@ -122,6 +125,8 @@ struct VpiClasses {
     /// Whether a random property or a constraint is active (18.8, 18.9), or
     /// nothing for one that has no mode.
     std::optional<bool> (*active)(void*, std::uint64_t object, std::uint32_t row) = nullptr;
+    /// The threads that wait on a mailbox or a semaphore (37.33, detail 3).
+    std::vector<std::uint64_t> (*waiting)(void*, std::uint64_t object) = nullptr;
 };
 struct VpiUdpDriver {
     SlotBits output;

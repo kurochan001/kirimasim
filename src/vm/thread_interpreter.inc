@@ -47,6 +47,16 @@ Position here(const Frame& f, const sir::Instr& in, std::uint32_t row = sir::kNo
     return {&f, act_.body, &in, row};
 }
 
+/// The threads that wait for an event.
+std::vector<std::uint64_t> threadsWaiting(kernel::EventId event) {
+    watchThreads();
+    std::vector<std::uint64_t> threads;
+    for (const auto process : sched_.waitingFor(event))
+        for (const auto& [number, frame] : threadRows_->threads)
+            if (frame->kernelId == process) threads.push_back(number);
+    return threads;
+}
+
 /// The instruction of a call, of which `site` may be a copy.
 const sir::Instr* takeCall(const sir::Instr& site) {
     const auto* in = std::exchange(calling_, nullptr);
@@ -606,5 +616,8 @@ kernel::VpiThreads vpiThreads() {
         .variable =
             [](void* vm, std::uint64_t thread, std::uint64_t frame, std::uint32_t row) {
                 return static_cast<Interpreter*>(vm)->variableView(thread, frame, row);
-            }};
+            },
+        .waiting = [](void* vm, kernel::EventId event) {
+            return static_cast<Interpreter*>(vm)->threadsWaiting(event);
+        }};
 }

@@ -245,6 +245,7 @@ std::optional<vpiHandle> Vpi::Impl::runningRelation(vpiHandle reference, PLI_INT
         if (!whole && object->kind != Kind::Iterator) {
             // 37.17, detail 26, 37.34 and 37.61: what led to it.
             if (relation == vpiPrefix) return prefixOf(reference);
+            if (relation == vpiParent && isMessage(*object)) return vpiHandle{};
             if (relation == vpiParent && !object->parent)
                 return object->info.kind == vpiConstraint ? classObject(object->instance)
                                                           : object->prefix;
@@ -287,9 +288,23 @@ std::optional<vpiHandle> Vpi::Impl::runningRelation(vpiHandle reference, PLI_INT
     }
 }
 
+std::vector<vpiHandle> Vpi::Impl::threadHandles(const std::vector<std::uint64_t>& threads) {
+    std::vector<vpiHandle> items;
+    for (const auto id : threads)
+        items.push_back(runningHandle(id, 0));
+    return items;
+}
+
 std::optional<std::vector<vpiHandle>> Vpi::Impl::runningItems(vpiHandle reference,
                                                               PLI_INT32 relation) {
     const auto* object = reference ? get(reference) : nullptr;
+    if (object && relation == vpiWaitingProcesses && info(reference).kind == vpiNamedEvent) {
+        // 37.27, detail 1. An event that is null has nobody.
+        const auto word = handleWord(info(reference));
+        const auto event = context.scheduler().resolveEventValue({word.value_or(0)});
+        return event && running.waiting ? threadHandles(running.waiting(running.owner, event.value))
+                                        : std::vector<vpiHandle>{};
+    }
     if (reference ? !object || object->kind != Kind::Running : relation != vpiThread)
         return std::nullopt;
     if (object && object->instance != 0) return objectItems(object->instance, relation);
@@ -297,9 +312,7 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::runningItems(vpiHandle referenc
     const auto thread = object ? object->thread : 0, frame = object ? object->frame : 0;
     if (relation == vpiThread && frame == 0) {
         watchRunning();
-        if (running.threads)
-            for (const auto id : running.threads(running.owner, thread))
-                items.push_back(runningHandle(id, 0));
+        if (running.threads) return threadHandles(running.threads(running.owner, thread));
         return items;
     }
     if (relation != vpiAutomatics || frame == 0) return std::nullopt;

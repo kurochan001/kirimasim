@@ -10,8 +10,9 @@ tools/gen_vpi_class_matrix.py, the assertions of
 tools/gen_vpi_assertion_matrix.py, their callbacks and controls of
 tools/gen_vpi_assertion_callback_matrix.py, the callbacks on statements of
 tools/gen_vpi_statement_callback_matrix.py, the threads and frames of
-tools/gen_vpi_thread_matrix.py or the objects of classes of
-tools/gen_vpi_class_object_matrix.py."""
+tools/gen_vpi_thread_matrix.py, the objects of classes of
+tools/gen_vpi_class_object_matrix.py or the processes that wait of
+tools/gen_vpi_waiting_matrix.py."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import difflib
@@ -35,7 +36,8 @@ MATRICES = {'model': ('gen_vpi_model_matrix.py', 'object_model.c'),
             'callback': ('gen_vpi_assertion_callback_matrix.py', 'assertion_callbacks.c'),
             'statement': ('gen_vpi_statement_callback_matrix.py', 'statement_callbacks.c'),
             'thread': ('gen_vpi_thread_matrix.py', 'threads.c'),
-            'object': ('gen_vpi_class_object_matrix.py', 'class_objects.c')}
+            'object': ('gen_vpi_class_object_matrix.py', 'class_objects.c'),
+            'waiting': ('gen_vpi_waiting_matrix.py', 'class_objects.c')}
 
 
 def load(generator):

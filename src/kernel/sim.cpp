@@ -4321,6 +4321,21 @@ void Scheduler::triggerNb(ProcessId p, EventId e, std::uint64_t delay) {
     schedule(r, {Kind::TriggerNb, r, e.index(), 0}, delay);
 }
 
+std::vector<ProcessId> Scheduler::waitingFor(EventId e) const {
+    std::vector<ProcessId> found;
+    const auto add = [&](ProcessId p) {
+        if (!std::ranges::contains(found, p)) found.push_back(p);
+    };
+    const NamedEvent& event = events_[e.index()];
+    for (const Waiter& w : event.waiters)
+        if (processes_[w.process.index()].gen == w.gen) add(w.process);
+    // The event control of a nonblocking assignment holds no process.
+    for (const MonitorRef ref : event.monitors)
+        if (observesEvent(ref, e) && monitors_[ref.id].control == kNone)
+            add(monitors_[ref.id].process);
+    return found;
+}
+
 bool Scheduler::triggered(EventId e) const {
     const auto& event = events_[e.index()];
     return event.wasTriggered && event.triggeredAt == time_;
