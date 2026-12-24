@@ -36,7 +36,7 @@
 namespace kirimasim::front {
 
 bool Lowerer::isAggregate(const ast::Type& t) {
-    return unpackedStruct(t) != nullptr ||
+    return recordOf(t).has_value() ||
            t.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType;
 }
 
@@ -50,13 +50,13 @@ void Lowerer::aggregateValues(const ast::Expression& e, const ast::Type& t, std:
            isAggregate(*r->as<ast::ConversionExpression>().operand().type))
         r = &r->as<ast::ConversionExpression>().operand();
     const ast::Type& ct = t.getCanonicalType();
-    const ast::UnpackedStructType* st = unpackedStruct(ct);
+    const auto st = recordOf(ct);
     if (isAggregate(ct) && isPattern(*r) && !appliesBounds(*r)) {
         const std::vector<const ast::Expression*> elems = patternElements(*r);
-        if (st != nullptr) {
-            if (elems.size() != st->fields.size()) unsupported(sl, "pattern of this size");
+        if (st) {
+            if (elems.size() != st->fields().size()) unsupported(sl, "pattern of this size");
             for (std::size_t i = 0; i < elems.size(); ++i)
-                aggregateValues(*elems[i], st->fields[i]->getType(), out, sl);
+                aggregateValues(*elems[i], st->fields()[i]->getType(), out, sl);
             return;
         }
         if (ct.kind != ast::SymbolKind::FixedSizeUnpackedArrayType)
@@ -67,12 +67,13 @@ void Lowerer::aggregateValues(const ast::Expression& e, const ast::Type& t, std:
             aggregateValues(*el, at.elementType, out, sl);
         return;
     }
+    if (r->kind == ast::ExpressionKind::TaggedUnion && st) return assignedValues(*r, ct, out, sl);
     if (!isAggregate(ct)) {
         out.push_back(coerce(soughtExpr(*r), typeOf(ct, sl), sl));
         return;
     }
-    if (unpackedStruct(ct) != nullptr && structContainerPop(*r, out, sl)) return;
-    if (structElement(ct) != nullptr) {
+    if (recordOf(ct).has_value() && structContainerPop(*r, out, sl)) return;
+    if (recordElement(ct).has_value()) {
         const std::optional<Storage> src =
             r->kind == ast::ExpressionKind::ConditionalOp ? std::nullopt : storageOf(*r, sl, true);
         if (!src) return assignedValues(*r, ct, out, sl);
@@ -154,7 +155,7 @@ Val Lowerer::compareContainers(const ast::BinaryExpression& b, slang::SourceLoca
     const bool caseEq = b.op == BO::CaseEquality || b.op == BO::CaseInequality;
     const auto side = [&](const ast::Expression& e) {
         std::vector<Val> values;
-        if (const auto* record = structContainer(*e.type))
+        if (const auto record = recordContainer(*e.type))
             values = memberContainers(e, *record, containerRows(*e.type, sl), sl);
         else
             values = {lowerExpr(e)};
@@ -440,8 +441,8 @@ Val Lowerer::lowerDelayedAssignment(const ast::AssignmentExpression& a) {
         sizes.whenFits(sl, [&] { flushStores(resumed, false, sl); });
         return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
     }
-    if (a.isCompound() || unpackedStruct(*a.left().type) != nullptr ||
-        isAggregate(*a.left().type) || a.left().kind == ast::ExpressionKind::Streaming)
+    if (a.isCompound() || recordOf(*a.left().type).has_value() || isAggregate(*a.left().type) ||
+        a.left().kind == ast::ExpressionKind::Streaming)
         unsupported(sl, "intra-assignment timing control on this assignment");
     const Type lt = typeOf(*a.left().type, sl);
     SizeCheck sizes(*this, a.right(), sl);
@@ -466,16 +467,16 @@ Val Lowerer::lowerDelayedAssignment(const ast::AssignmentExpression& a) {
     return later;
 }
 
-void Lowerer::storeMembers(const Storage& dst, const ast::UnpackedStructType& record,
-                           const ast::Expression& rhs, slang::SourceLocation sl) {
+void Lowerer::storeMembers(const Storage& dst, const Record& record, const ast::Expression& rhs,
+                           slang::SourceLocation sl) {
     std::vector<Type> rows;
-    rows.reserve(leafCount(record));
-    for (std::uint32_t k = 0; k < leafCount(record); ++k)
+    rows.reserve(leafCount(record.type()));
+    for (std::uint32_t k = 0; k < leafCount(record.type()); ++k)
         rows.push_back(storageType(leafAt(dst, k)));
     SizeCheck sizes(*this, rhs, sl);
     const auto values = memberContainers(rhs, record, rows, sl);
     sizes.whenFits(sl, [&] {
-        for (std::uint32_t k = 0; k < leafCount(record); ++k)
+        for (std::uint32_t k = 0; k < leafCount(record.type()); ++k)
             storePlace(storagePlace(leafAt(dst, k)), values[k], false, sl);
     });
 }
@@ -487,7 +488,7 @@ Val Lowerer::lowerAssignment(const ast::AssignmentExpression& a) {
         return lowerCoverageOptionStore(*option, a);
     if (const auto* clockvar = drivenClockvar(a.left())) return lowerClockingDrive(a, *clockvar);
     if (a.timingControl != nullptr) return lowerDelayedAssignment(a);
-    if (const auto* record = structContainer(*a.left().type)) {
+    if (const auto record = recordContainer(*a.left().type)) {
         // A whole container of structures, member container by member
         // container (SIR_SPEC.md 4.2): d = new[n], d = new[n](e), and a copy
         // of another container of the same structure (7.5.1, 7.6, 7.9.9).
@@ -564,7 +565,7 @@ std::optional<Lowerer::ArrayTarget> Lowerer::arrayTarget(const ast::Expression& 
     }
     // An array member of an element of an array of structures is the
     // sub-array of its slot at the element's indices.
-    if (!e.type->getCanonicalType().isUnpackedArray() || structElement(*e.type) != nullptr)
+    if (!e.type->getCanonicalType().isUnpackedArray() || recordElement(*e.type).has_value())
         return std::nullopt;
     const std::optional<Storage> st = storageOf(e, e.sourceRange.start());
     if (!st || st->dynamic || !isArrayLeaf(*st)) return std::nullopt;

@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `input` and `output` ports made of several signals, such as `module m(.p({a, b[5:2]}))`, run, also with signals of different directions in one port (23.2.2.1). A connection of another width is extended or cut as for one port. A call that changes something, in a connection that goes to several signals, is reported as unsupported.
+- Tagged unions and pattern matching run everywhere: `tagged M value`, unpacked tagged unions with members of any type, `case … matches`, and `matches` in `if` and `?:` (7.3.2, 11.9, 12.6). `%p` prints them as `tag:value`. Unpacked tagged unions are not in waveforms.
+
+### Changed
+
+- Reading or writing a member of a packed tagged union that its tag does not name ends the run with an error (11.9). It returned the bits of the other member.
 
 ### Fixed
 

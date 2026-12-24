@@ -166,12 +166,12 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                                                    : allXConstant(t);
                 return constant(t, 0);
             };
-            if (structContainer(v.getType()) != nullptr) {
+            if (const auto record = recordContainer(v.getType())) {
                 // One member container each, empty at first (SIR_SPEC.md 4.2).
                 if (v.lifetime == ast::VariableLifetime::Static) {
                     const sir::SlotId first = structContainerSlots(v, sl);
                     std::vector<Leaf> leaves;
-                    structLeaves(*structContainer(v.getType()), "", leaves);
+                    structLeaves(record->type(), "", leaves);
                     for (std::uint32_t k = 0; k < leaves.size(); ++k)
                         b_.locals.insert(
                             sir::physicalSlot(design_, sir::SlotId{first.index() + k}));
@@ -180,7 +180,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                 }
                 const sir::FrameVarId first = structContainerFrameVars(v, sl);
                 std::vector<Leaf> leaves;
-                structLeaves(*structContainer(v.getType()), "", leaves);
+                structLeaves(record->type(), "", leaves);
                 for (std::uint32_t k = 0; k < leaves.size(); ++k) {
                     const sir::FrameVarId leaf{first.index() + k};
                     emitVoid(Op::Fstore, {Operand::frame(leaf), initial(frameVar(leaf).type).op},
@@ -190,11 +190,11 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                     Storage dst;
                     dst.frame = true;
                     dst.var = first;
-                    storeMembers(dst, *structContainer(v.getType()), *v.getInitializer(), sl);
+                    storeMembers(dst, *record, *v.getInitializer(), sl);
                 }
                 return;
             }
-            if (structElement(v.getType()) != nullptr) {
+            if (recordElement(v.getType()).has_value()) {
                 // One slot or frame variable per member (SIR_SPEC.md 4.2),
                 // set from the initializer or else the members' defaults
                 // (7.2.2).
@@ -330,6 +330,9 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
             lowerImmediateAssertion(s.as<ast::ImmediateAssertionStatement>());
             return;
         case ast::StatementKind::Case: lowerCase(s.as<ast::CaseStatement>()); return;
+        case ast::StatementKind::PatternCase:
+            lowerPatternCase(s.as<ast::PatternCaseStatement>());
+            return;
         case ast::StatementKind::RandSequence:
             lowerRandSequence(s.as<ast::RandSequenceStatement>());
             return;
@@ -555,8 +558,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
 
 sir::FrameVarId Lowerer::foreachKey(const ast::VariableSymbol& iterator, slang::SourceLocation sl) {
     // A structure key has one frame variable per member, in key-part order.
-    return unpackedStruct(iterator.getType()) ? structFrameVars(iterator, sl)
-                                              : frameVarOf(iterator, sl);
+    return recordOf(iterator.getType()) ? structFrameVars(iterator, sl) : frameVarOf(iterator, sl);
 }
 
 Val Lowerer::foreachElement(const Val& container, const ast::VariableSymbol& iterator,
@@ -1552,6 +1554,7 @@ void Lowerer::lowerUniqueIf(const ast::ConditionalStatement& s) {
     // (SCHEDULER_SPEC.md 15.1, 12.4.2).
     const bool priority = s.check == ast::UniquePriorityCheck::Priority;
     std::vector<const ast::Statement*> bodies;
+    std::vector<PatternNames> names;
     std::vector<Val> trues;
     std::vector<sir::BlockId> blocks;
     const ast::Statement* elseStmt = nullptr;
@@ -1559,16 +1562,18 @@ void Lowerer::lowerUniqueIf(const ast::ConditionalStatement& s) {
     const ast::ConditionalStatement* cur = &s;
     const auto outerCheck = b_.checkOnly;
     for (;;) {
-        if (cur->conditions.size() != 1 || cur->conditions[0].pattern != nullptr)
-            unsupported(sl, "if with a pattern");
+        const auto clauses = clausesOf(cur->conditions);
         if (expressionCoverage_ && !priority && !trues.empty())
             b_.checkOnly = b_.checkOnly
                                ? emit(Op::Or, sir::u2(1), {b_.checkOnly->op, trues.back().op}, sl)
                                : trues.back();
-        const Val c = lowerCondition(*cur->conditions[0].expr, "if", cur->sourceRange.start());
+        const auto at = cur->sourceRange.start();
+        const Val c = clauses.empty() ? lowerCondition(*cur->conditions[0].expr, "if", at)
+                                      : lowerPredicate(clauses, "if", at);
         // Only a known 1 is true; x counts as false here too.
         trues.push_back(emit(Op::Ceq, sir::u2(1), {c.op, constant(c.type, 1).op}, sl));
         bodies.push_back(&cur->ifTrue);
+        names.push_back(namesOf(clauses));
         if (branchCoverage_ || lineCoverage_) decisions.push_back(cur);
         if (priority) {
             blocks.push_back(newBlock());
@@ -1604,7 +1609,7 @@ void Lowerer::lowerUniqueIf(const ast::ConditionalStatement& s) {
     for (std::size_t i = 0; i < bodies.size(); ++i) {
         setBlock(blocks[i]);
         if (branchCoverage_) hitStatement(*decisions[i], 0);
-        lowerStatement(*bodies[i]);
+        lowerMatched(names[i], *bodies[i]);
         if (!b_.dead) ends.push_back(b_.block);
     }
     if (ends.empty()) {
@@ -1623,15 +1628,15 @@ void Lowerer::lowerIf(const ast::ConditionalStatement& s) {
         lowerUniqueIf(s);
         return;
     }
-    if (s.conditions.size() != 1 || s.conditions[0].pattern != nullptr)
-        unsupported(sl, "if with a pattern");
-    const Val c = lowerCondition(*s.conditions[0].expr, "if", sl);
+    const auto clauses = clausesOf(s.conditions);
+    const Val c = clauses.empty() ? lowerCondition(*s.conditions[0].expr, "if", sl)
+                                  : lowerPredicate(clauses, "if", sl);
     const sir::BlockId tb = newBlock();
     const sir::BlockId fb = newBlock();
     terminate(Op::BrIf, {c.op, Operand::block(tb), Operand::block(fb)}, sl);
     setBlock(tb);
     if (branchCoverage_) hitStatement(s, 0);
-    lowerStatement(s.ifTrue);
+    lowerMatched(namesOf(clauses), s.ifTrue);
     const bool thenLive = !b_.dead;
     const sir::BlockId thenEnd = b_.block;
     setBlock(fb);
@@ -1949,10 +1954,6 @@ void Lowerer::lowerCaseArms(const ast::Expression& expr, ast::CaseStatementCondi
         condition == ast::CaseStatementCondition::Normal ? soughtExpr(expr) : lowerExpr(expr);
     markCondition(selector, "case", sl);
     const Val x = inside || byValue ? selector : coerce(selector, ct, sl);
-    std::vector<sir::BlockId> bodies;
-    bodies.reserve(arms.size());
-    for (std::size_t g = 0; g < arms.size(); ++g)
-        bodies.push_back(newBlock());
     const auto match = [&](const ast::Expression& e) {
         const slang::SourceLocation isl = e.sourceRange.start();
         if (inside) {
@@ -1960,22 +1961,34 @@ void Lowerer::lowerCaseArms(const ast::Expression& expr, ast::CaseStatementCondi
             return coerce(lowerInside(x, item, isl), sir::u2(1), isl);
         }
         if (byValue) return compareValues(Op::Eq, x, lowerExpr(e), isl);
-        const Val v = coerce(soughtExpr(e), ct, isl);
-        if (condition == ast::CaseStatementCondition::Normal)
-            return emit(Op::Ceq, sir::u2(1), {x.op, v.op}, isl);
-        const bool casex = condition == ast::CaseStatementCondition::WildcardXOrZ;
-        return emit(Op::MatchMask, sir::u2(1),
-                    {x.op, v.op, Operand::str(casex ? "casex" : "casez")}, isl);
+        return matchBits(x, coerce(soughtExpr(e), ct, isl), condition, isl);
     };
+    std::vector<ChoiceArm> choice;
+    choice.reserve(arms.size());
+    for (const auto& arm : arms) {
+        ChoiceArm& item = choice.emplace_back();
+        item.body = arm.body;
+        for (const ast::Expression* e : arm.expressions)
+            item.tests.emplace_back(e->sourceRange.start(), [&match, e] { return match(*e); });
+    }
+    lowerChoice(check, choice, otherwise, hasDefault, sl);
+}
+
+void Lowerer::lowerChoice(ast::UniquePriorityCheck check, const std::vector<ChoiceArm>& arms,
+                          const std::function<void()>& otherwise, bool hasDefault,
+                          slang::SourceLocation sl) {
+    std::vector<sir::BlockId> bodies;
+    bodies.reserve(arms.size());
+    for (std::size_t g = 0; g < arms.size(); ++g)
+        bodies.push_back(newBlock());
     if (check == ast::UniquePriorityCheck::None || check == ast::UniquePriorityCheck::Priority) {
         // The items in order until one matches (12.5). A priority case acts
         // on the first match only (12.5.3), and checks when none does.
         for (std::size_t g = 0; g < arms.size(); ++g) {
-            for (const ast::Expression* e : arms[g].expressions) {
-                const Val m = match(*e);
+            for (const auto& [at, test] : arms[g].tests) {
+                const Val m = test();
                 const sir::BlockId next = newBlock();
-                terminate(Op::BrIf, {m.op, Operand::block(bodies[g]), Operand::block(next)},
-                          e->sourceRange.start());
+                terminate(Op::BrIf, {m.op, Operand::block(bodies[g]), Operand::block(next)}, at);
                 setBlock(next);
             }
         }
@@ -1989,8 +2002,8 @@ void Lowerer::lowerCaseArms(const ast::Expression& expr, ast::CaseStatementCondi
         const auto outerCheck = b_.checkOnly;
         for (const auto& g : arms) {
             std::optional<Val> any;
-            for (const ast::Expression* e : g.expressions) {
-                const Val m = match(*e);
+            for (const auto& [at, test] : g.tests) {
+                const Val m = test();
                 if (expressionCoverage_)
                     b_.checkOnly =
                         b_.checkOnly ? emit(Op::Or, sir::u2(1), {b_.checkOnly->op, m.op}, sl) : m;

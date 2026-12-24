@@ -1,0 +1,15 @@
+num 5
+num -7
+num -3
+pair 1 9
+same 1
+same 0, 1 and 2
+idle 1
+same 0
+returned 9
+given abc
+go 6
+stopped 1
+still 1
+num 8
+num 11

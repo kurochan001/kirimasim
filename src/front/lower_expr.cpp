@@ -272,7 +272,8 @@ bool mayDiagnose(const ast::Expression& e) {
                 v.visitDefault(call);
         },
         [&](auto& v, const ast::MemberAccessExpression& m) {
-            if (m.value().type->isClass())
+            // A null handle, or a union whose tag names another member (11.9).
+            if (m.value().type->isClass() || m.value().type->isTaggedUnion())
                 found = true;
             else
                 v.visitDefault(m);
@@ -340,7 +341,8 @@ std::vector<const ast::Expression*> patternElements(const ast::Expression& e) {
 
 bool isVariable(const ast::Symbol& s) {
     return s.kind == ast::SymbolKind::Variable || s.kind == ast::SymbolKind::FormalArgument ||
-           s.kind == ast::SymbolKind::ClassProperty || s.kind == ast::SymbolKind::ClockVar;
+           s.kind == ast::SymbolKind::ClassProperty || s.kind == ast::SymbolKind::ClockVar ||
+           s.kind == ast::SymbolKind::PatternVar;
 }
 
 bool expressionHasSideEffects(const ast::Expression& e, SubroutineEffects* effects) {
@@ -581,6 +583,14 @@ Val Lowerer::lowerCondition(const ast::Expression& e, std::string_view construct
                 e.sourceRange.start());
 }
 
+Val Lowerer::conditionalPredicate(const ast::ConditionalExpression& e) {
+    if (const auto clauses = clausesOf(e.conditions); !clauses.empty())
+        return lowerPredicate(clauses, "?:", e.opLoc);
+    const Val v = lowerExpr(*e.conditions[0].expr);
+    markCondition(v, "?:", e.opLoc);
+    return v;
+}
+
 Val Lowerer::eventIsSet(const Val& event, bool set, slang::SourceLocation sl) {
     // An event used as a condition is 0 when it is null and 1 otherwise
     // (15.5.5.3).
@@ -594,7 +604,7 @@ std::optional<sir::SlotRange> Lowerer::eventSlot(const ast::Expression& e) {
     // constant position (an element, a bit, a part or a member), whose
     // bits a subscription watches (SCHEDULER_SPEC.md 9.5). Anything else,
     // a run-time index included, is an expression.
-    if (unpackedStruct(*e.type) != nullptr || e.type->isUnpackedArray()) return std::nullopt;
+    if (recordOf(*e.type).has_value() || e.type->isUnpackedArray()) return std::nullopt;
     const ast::Expression* x = &e;
     for (;;) {
         if (x->kind == ast::ExpressionKind::ElementSelect) {
@@ -611,7 +621,9 @@ std::optional<sir::SlotRange> Lowerer::eventSlot(const ast::Expression& e) {
             // 8.4): an expression, decided here before its place is
             // lowered, so that the question leaves no code and no write.
             x = &x->as<ast::MemberAccessExpression>().value();
-            if (x->type->isVirtualInterface() || x->type->isClass()) return std::nullopt;
+            // A member of a tagged union is read after a check (11.9).
+            if (x->type->isVirtualInterface() || x->type->isClass() || x->type->isTaggedUnion())
+                return std::nullopt;
         } else {
             break;
         }
@@ -831,8 +843,7 @@ std::optional<std::vector<sir::SlotRange>> Lowerer::sensitivityOf(const ast::Exp
         } else if (isUnpackedMember(*cur)) {
             const auto& m = cur->as<ast::MemberAccessExpression>();
             if (m.member.kind != ast::SymbolKind::Field) return std::nullopt;
-            members +=
-                leafOffset(*unpackedStruct(*m.value().type), m.member.as<ast::FieldSymbol>());
+            members += leafOffset(theRecord(*m.value().type), m.member.as<ast::FieldSymbol>());
             cur = &m.value();
         } else {
             break;
@@ -898,9 +909,25 @@ std::optional<std::vector<sir::SlotRange>> Lowerer::sensitivityOf(const ast::Exp
     return ranges;
 }
 
+bool Lowerer::throughTag(const ast::Expression& e) {
+    for (const ast::Expression* x = &e;;) {
+        if (const auto* element = x->as_if<ast::ElementSelectExpression>())
+            x = &element->value();
+        else if (const auto* range = x->as_if<ast::RangeSelectExpression>())
+            x = &range->value();
+        else if (const auto* member = x->as_if<ast::MemberAccessExpression>()) {
+            x = &member->value();
+            if (x->type->isTaggedUnion()) return true;
+        } else
+            return false;
+    }
+}
+
 void Lowerer::narrowRead(const ast::Expression& e, const ast::Expression& base,
                          std::size_t firstRead) {
     if (b_.reads.size() == firstRead || evalSymbol_ == nullptr) return;
+    // A member of a tagged union is read with the tag (11.9).
+    if (throughTag(e)) return;
     // Only comb/latch consume longest-static-prefix reads. Keep function
     // reads precise for their eventual comb caller, independent of which
     // caller first caused the function to be lowered.
@@ -966,7 +993,7 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
         if (const auto it = onceIndices_.find(&e); it != onceIndices_.end())
             return emit(Op::Fload, it->second.second, {Operand::frame(it->second.first)}, sl);
     if (e.type->isAssociativeArray() && isPattern(e))
-        return associativePattern(e, nullptr, {typeOf(*e.type, sl)}).front();
+        return associativePattern(e, std::nullopt, {typeOf(*e.type, sl)}).front();
     if (auto property = classPlace(e, sl)) return loadPlace(*property, sl);
     // slang's constant, unless something in the expression is not pure.
     // The walks over the whole expression come last, only for a constant:
@@ -1081,7 +1108,7 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
                 if (c == nullptr) unsupported(sl, "modport port with no connection");
                 return coerce(lowerExpr(*c), typeOf(*e.type, sl), sl);
             }
-            if (unpackedStruct(*e.type) != nullptr)
+            if (recordOf(*e.type).has_value())
                 unsupported(sl, "unpacked structure used as a whole here");
             if (const std::optional<sir::FrameVarId> f = findFrameVar(sym)) {
                 const sir::FrameVar& fv = frameVar(*f);
@@ -1144,7 +1171,7 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             if (isUnpackedMember(e)) {
                 // A member of an unpacked structure: its own slot or frame
                 // variable (SIR_SPEC.md 4.2).
-                if (structElement(*e.type) != nullptr)
+                if (recordElement(*e.type).has_value())
                     unsupported(sl, "unpacked structure used as a whole here");
                 const std::optional<Storage> st = storageOf(e, sl);
                 if (!st) unsupported(sl, "expression 'MemberAccess'");
@@ -1155,10 +1182,13 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
             // field's offset (0 in a union).
             const auto& m = e.as<ast::MemberAccessExpression>();
             const ast::Type& vt = m.value().type->getCanonicalType();
-            if (!vt.isIntegral() || m.member.kind != ast::SymbolKind::Field || vt.isTaggedUnion())
+            if (!vt.isIntegral() || m.member.kind != ast::SymbolKind::Field)
                 unsupported(sl, "expression 'MemberAccess'");
             const auto firstRead = b_.reads.size();
             const Val v = lowerExpr(m.value());
+            if (vt.isTaggedUnion())
+                if (const auto tag = packedTag(v, vt.as<ast::PackedUnionType>(), sl))
+                    checkTag(*tag, m.member.as<ast::FieldSymbol>(), sl);
             narrowRead(e, m.value(), firstRead);
             const std::uint32_t w = e.type->getBitWidth();
             const std::uint64_t lsb =
@@ -1178,17 +1208,16 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
         }
         case ast::ExpressionKind::Streaming:
             return lowerStream(e.as<ast::StreamingConcatenationExpression>(), sl);
+        case ast::ExpressionKind::TaggedUnion:
+            return lowerTagged(e.as<ast::TaggedUnionExpression>());
         case ast::ExpressionKind::UnaryOp: return lowerUnary(e);
         case ast::ExpressionKind::BinaryOp: return lowerBinary(e);
         case ast::ExpressionKind::ConditionalOp: {
             const auto& c = e.as<ast::ConditionalExpression>();
             if (isDynamicContainer(*e.type) || e.type->isAssociativeArray())
                 return lowerContainerConditional(c, sl);
-            if (c.conditions.size() != 1 || c.conditions[0].pattern != nullptr)
-                unsupported(sl, "conditional operator with a pattern");
             const Type resultType = typeOf(*e.type, sl);
-            Val cond = lowerExpr(*c.conditions[0].expr);
-            markCondition(cond, "?:", c.opLoc);
+            Val cond = conditionalPredicate(c);
             // An x or z condition merges integral sides bit by bit, and the
             // bits that differ are x (11.4.11): the result is 4-state when
             // the condition is, also where both sides have one 2-state type

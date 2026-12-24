@@ -11567,6 +11567,40 @@ private:
             std::size_t partOffset = 0;  ///< Next field of an unpacked key.
             bool keyReady = false;
         };
+        // A leaf: the element of its member container at the row.
+        const auto readColumn = [&](Row& row, std::pmr::vector<W4>& raw) {
+            const auto& member = (*row.members)[row.leaf++];
+            const auto type = member.cell;
+            raw.resize(row.keyWords + chunksOf(type));
+            if (!heapStatus(f, in, heap_.read(member.heapType, member.token, row.index, raw)))
+                return false;
+            raw.erase(raw.begin(), raw.begin() + static_cast<std::ptrdiff_t>(row.keyWords));
+            return objectWords(f, in, type, raw, false);
+        };
+        // A tagged union shows the member that its tag names, or the tag
+        // itself when it names none (SYSTEM_TASKS.md 3.9).
+        const auto selectMember = [](Node& node, const sir::PatternLayout& layout) {
+            const auto width = sir::patternTagWidth(layout);
+            W4 tag{0, 0};
+            if (layout.kind == Kind::Tagged)
+                tag = node.raw.front();
+            else if (width != 0)
+                kernel::wide::bits(&tag, width, node.raw.data(), layout.value.width,
+                                   layout.value.width - width);
+            node.view.names = {};  // Only the member that the tag names is shown.
+            if (tag.b != 0 || tag.a >= layout.members.size()) {
+                node.view.children = {};
+                node.words.assign({tag.a, tag.b});
+                node.view.kind = View::Kind::Integral;
+                node.view.integral = {node.words.data(), std::max(width, 1U), true, false};
+                return;
+            }
+            const auto& member = layout.members[tag.a];
+            node.view.kind = View::Kind::TaggedUnion;
+            node.view.tag = {member.name, member.escaped};
+            node.view.children =
+                std::span(node.children).subspan(tag.a, member.layout == sir::kNone ? 0U : 1U);
+        };
         try {
             auto* memory = heap_.memoryResource();
             std::pmr::deque<Node> nodes(memory);
@@ -11583,7 +11617,9 @@ private:
                 const auto projection = sir::projectPattern(layout);
                 if (!at.opened) {
                     at.opened = true;
-                    if (projection.operand && node.raw.empty()) {
+                    if (layout.kind == Kind::Tagged && at.row != nullptr) {
+                        if (!readColumn(*at.row, node.raw)) return false;
+                    } else if (projection.operand && node.raw.empty()) {
                         const auto data = chunks(in.operands[input++]);
                         node.raw.assign(data.begin(), data.end());
                     }
@@ -11600,6 +11636,8 @@ private:
                             node.view.text = strings_.get(node.raw.front().a);
                             break;
                         case Kind::Enumeration: node.view.kind = View::Kind::Enumeration; break;
+                        case Kind::Tagged:
+                        case Kind::PackedTagged:  // Until its tag is looked at.
                         case Kind::PackedRecord:
                         case Kind::Record: node.view.kind = View::Kind::Record; break;
                         case Kind::PackedUnion:
@@ -11650,7 +11688,7 @@ private:
                             const auto actual = valueHeapType(layout.value, at.token);
                             if (!heapStatus(f, in, actual.status)) return false;
                             at.heapType = actual.value;
-                            if (d_.patterns[layout.element.index()].kind == Kind::Record) {
+                            if (sir::patternOfColumns(d_.patterns[layout.element.index()])) {
                                 // The other member containers follow the first.
                                 auto& members = sources.emplace_back();
                                 members.push_back({at.heapType, at.token,
@@ -11663,12 +11701,11 @@ private:
                                     const auto id = pending.back();
                                     pending.pop_back();
                                     const auto& part = d_.patterns[id.index()];
-                                    if (part.kind != Kind::Record) {
-                                        ++leaves;
-                                        continue;
-                                    }
+                                    if (part.kind != Kind::Record) ++leaves;  // Also a tag.
+                                    if (!sir::patternOfColumns(part)) continue;
                                     for (const auto& member : part.members)
-                                        pending.push_back(member.layout);
+                                        if (member.layout != sir::kNone)
+                                            pending.push_back(member.layout);
                                 }
                                 for (std::size_t k = 1; k < leaves; ++k) {
                                     const auto& operand = in.operands[input++];
@@ -11732,6 +11769,8 @@ private:
                     }
                 }
                 if (at.next == node.children.size()) {
+                    if (layout.kind == Kind::Tagged || layout.kind == Kind::PackedTagged)
+                        selectMember(node, layout);
                     const View completed = node.view;
                     work.pop_back();
                     if (!work.empty()) {
@@ -11762,6 +11801,7 @@ private:
                 const auto index = at.next++;
                 const auto childLayout =
                     projection.members ? layout.members[index].layout : layout.element;
+                if (childLayout == sir::kNone) continue;  // A void member.
                 nodes.emplace_back(memory);
                 Node& child = nodes.back();
                 Row* row = nullptr;
@@ -11770,22 +11810,10 @@ private:
                     rows.push_back({at.members, static_cast<std::int64_t>(index), at.keyWords});
                     row = &rows.back();
                 } else if (at.row != nullptr &&
-                           d_.patterns[childLayout.index()].kind == Kind::Record) {
+                           sir::patternOfColumns(d_.patterns[childLayout.index()])) {
                     row = at.row;  // A record inside the record: the same row.
                 } else if (at.row != nullptr) {
-                    // A leaf: the element of its member container at the row.
-                    const auto& member = (*at.row->members)[at.row->leaf++];
-                    const auto type = member.cell;
-                    child.raw.resize(at.row->keyWords + chunksOf(type));
-                    if (!heapStatus(
-                            f, in,
-                            heap_.read(member.heapType, member.token, at.row->index, child.raw)))
-                        return false;
-                    if (at.row->keyWords)
-                        child.raw.erase(child.raw.begin(),
-                                        child.raw.begin() +
-                                            static_cast<std::ptrdiff_t>(at.row->keyWords));
-                    if (!objectWords(f, in, type, child.raw, false)) return false;
+                    if (!readColumn(*at.row, child.raw)) return false;
                 }
                 if (row != nullptr || at.row != nullptr) {
                     work.push_back(

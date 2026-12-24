@@ -37,25 +37,28 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
         row.kind = Kind::Array;
         row.count = array.range.width();
         row.element = patternLayout(array.elementType, sl);
-    } else if (t.kind == ast::SymbolKind::UnpackedStructType) {
-        row.kind = Kind::Record;
-        for (const auto* field : t.as<ast::UnpackedStructType>().fields)
-            row.members.push_back({std::string(field->name), patternLayout(field->getType(), sl),
-                                   escapedName(*field)});
+    } else if (const auto parts = recordOf(t)) {
+        // The parts in the order of their leaves; a void member has none.
+        row.kind = parts->tag() != nullptr ? Kind::Tagged : Kind::Record;
+        for (const auto* field : parts->fields())
+            row.members.push_back(
+                {std::string(field->name),
+                 field->getType().isVoid() ? sir::kNone : patternLayout(field->getType(), sl),
+                 escapedName(*field)});
     } else if (t.kind == ast::SymbolKind::PackedStructType || t.isPackedUnion()) {
-        const bool isUnion = t.isPackedUnion();
-        if (isUnion && t.as<ast::PackedUnionType>().isTagged)
-            unsupported(sl, "assignment-pattern formatting of a tagged union");
-        row.kind = isUnion ? Kind::PackedUnion : Kind::PackedRecord;
+        const bool isUnion = t.isPackedUnion(), isTagged = t.isTaggedUnion();
+        row.kind = isTagged ? Kind::PackedTagged : isUnion ? Kind::PackedUnion : Kind::PackedRecord;
         row.value = typeOf(t, sl);
         const auto fields = [&](const auto& scope) {
             for (const auto& field : scope.template membersOfType<ast::FieldSymbol>()) {
                 if (field.bitOffset > std::numeric_limits<std::uint32_t>::max())
                     unsupported(sl, "assignment-pattern field offset of this size");
-                row.members.push_back({std::string(field.name), patternLayout(field.getType(), sl),
-                                       escapedName(field),
-                                       isUnion ? 0 : static_cast<std::uint32_t>(field.bitOffset)});
-                if (isUnion) break;
+                row.members.push_back(
+                    {std::string(field.name),
+                     field.getType().isVoid() ? sir::kNone : patternLayout(field.getType(), sl),
+                     escapedName(field),
+                     isUnion ? 0 : static_cast<std::uint32_t>(field.bitOffset)});
+                if (isUnion && !isTagged) break;
             }
         };
         if (isUnion)
@@ -63,14 +66,14 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
         else
             fields(t.as<ast::PackedStructType>());
     } else if (std::vector<ContainerLevel> levels;
-               const auto* record = structContainer(t, &levels)) {
+               const auto record = recordContainer(t, &levels)) {
         // A container of structures: one operand per member
         // container, the first described by the value (SIR_SPEC.md 5.9).
         if (levels.size() != 1 ||
             (levels.front().kind == ContainerLevel::Kind::Assoc && levels.front().key->isClass()))
             unsupported(sl, "assignment-pattern formatting of this type");
         std::vector<Leaf> leaves;
-        structLeaves(*record, "", leaves);
+        structLeaves(record->type(), "", leaves);
         // A fixed integral row stored in one cell is one column too.
         // Keep its array layout for the renderer (SIR_SPEC 5.9).
         for (const auto& leaf : leaves) {
@@ -81,7 +84,7 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
         }
         row.kind = Kind::Container;
         row.value = wrapLevels(levels, leaves.front(), sl);
-        row.element = patternLayout(*record, sl);
+        row.element = patternLayout(record->type(), sl);
     } else if (t.isAssociativeArray() && t.getAssociativeIndexType() != nullptr &&
                !t.getAssociativeIndexType()->isClass()) {
         // '{key:value, ...} in the order of the keys (SYSTEM_TASKS.md 3.9).
@@ -142,12 +145,12 @@ Lowerer::PatternArgument Lowerer::capturePatternArgument(const ast::Expression& 
                                                          bool strength) {
     const auto sl = expression.sourceRange.start();
     PatternArgument argument;
-    if (const auto* record = structContainer(*expression.type)) {
+    if (const auto record = recordContainer(*expression.type)) {
         // Its member containers, each captured now (SIR_SPEC.md 5.9).
         argument.layout = patternLayout(*expression.type, sl);
         const std::optional<Storage> st = storageOf(expression, sl);
         if (!st) unsupported(sl, "assignment-pattern formatting of this expression");
-        for (std::uint32_t k = 0; k < leafCount(*record); ++k)
+        for (std::uint32_t k = 0; k < leafCount(record->type()); ++k)
             argument.values.push_back(snapshotValue(loadStorage(leafAt(*st, k), sl), sl));
         return argument;
     }

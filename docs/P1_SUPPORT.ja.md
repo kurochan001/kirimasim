@@ -98,12 +98,12 @@ automatic scalar/固定配列 event の既定値、task/fork の保持範囲、�
 | 構成とモジュールの時間処理 | ソース内のconfigによるトップ選択と束縛、specparam、[最初のスカラーspecify module path範囲](notes/specify-execution.ja.md)。辺の資格、12遷移の遅延、force中の継続、[単純な条件付き・既定パス](notes/specify-state-execution.ja.md)を含む | P6 でベクトル端子、条件付きエッジ依存パス、パルス制御、タイミングチェック、[SDF の反映](notes/p6-sdf-execution.ja.md)に対応しました。ライブラリマップファイルと受動接続のパスは未対応です。 |
 | 整数値 | 任意の幅の 2 値・4 値、符号付き・符号なしの演算、X/Z の伝播と変換 | 実際にはメモリと実行量の制約を受ける |
 | その他の単一値 | `real`、`shortreal`、`realtime`、`string`、名前付きイベント、スカラー DPI-C import で受け渡す `chandle` と null | DPI-C の import、export、import タスクは P5 で動く（[リファレンス](REFERENCE_MANUAL.ja.md#dpi-scalar-imports)）。後回しにした形は [P5 の終了記録](notes/p5-exit.ja.md#left-for-later)にある |
-| 複合型 | packed/unpacked 構造体、packed 共用体、固定長の unpacked 配列、多次元配列、static と automatic な構造体配列、unpacked 配列のパラメータ。固定長配列のスライス（`a[l:r]`、`a[b+:w]`、`a[b-:w]`）の読み書き、比較、input/output/inout への受け渡し | 動的配列・キューは下記の範囲に対応。連想配列は動く（[SIR_SPEC](spec/SIR_SPEC.ja.md)、[変更履歴](../CHANGELOG.ja.md)）。unpacked 共用体は未対応。スライスは `ref` の実引数、配列のメソッド、ストリーミングには使えない |
+| 複合型 | packed/unpacked 構造体、packed 共用体、packed と unpacked のタグ付き共用体（[規則](notes/tagged-unions-proposal.ja.md)）、固定長の unpacked 配列、多次元配列、static と automatic な構造体配列、unpacked 配列のパラメータ。固定長配列のスライス（`a[l:r]`、`a[b+:w]`、`a[b-:w]`）の読み書き、比較、input/output/inout への受け渡し | 動的配列・キューは下記の範囲に対応。連想配列は動く（[SIR_SPEC](spec/SIR_SPEC.ja.md)、[変更履歴](../CHANGELOG.ja.md)）。タグのない unpacked 共用体は未対応。スライスは `ref` の実引数、配列のメソッド、ストリーミングには使えない |
 | 列挙型 | 列挙値と `first`、`last`、`num`、`name`、`next`、`prev` | 実行時の `next(n)` / `prev(n)` の移動数は 32 ビット符号なしに変換する。使用例を参照 |
-| 式 | 算術、ビット、論理、リダクション、比較、シフト、三項式、連結、反復、キャスト、`inside`、ワイルドカード等価、代入演算子、増減、代入パターン | `matches` によるパターン付きの `if` と三項式は未対応 |
+| 式 | 算術、ビット、論理、リダクション、比較、シフト、三項式、連結、反復、キャスト、`inside`、ワイルドカード等価、代入演算子、増減、代入パターン、`tagged` の式、三項式の `matches` | パターンの中の定数は整数型に限る（12.6） |
 | 選択 | packedのビット・部分範囲・indexed-part選択、packedの次元、固定unpacked配列の添字、構造体メンバー。静的な親範囲内の実行時の書き込み・複合読み取り（NBA・遅延付きNBAを含む） | 親の位置も実行時に変わる入れ子、親の定数範囲自体が格納先をはみ出す実行時の子選択は未対応 |
 | ストリーミング | 定数のスライス幅による `>>`・`<<`。動的な大きさの部分を含むものも含めて、すべてのビットストリーム型の入力。64 ビット超を含む整数値・固定長配列・構造体への分解と、ストリーミングを含む代入先への分解（それぞれが自分の分を並べ替える）。ブロッキング代入とNBA、ストリーミング対象への遅延付きNBA | `with`、文字列の代入先は未対応（P5。VALUE_SEMANTICS.md の 8 節）。automatic な代入先への NBA は不可 |
-| 分岐とループ | `if`、`case`、`casez`、`casex`、`case inside`、`randcase`。`unique`・`unique0`・`priority` の違反報告。`for`（`for (;;)` も）、`while`、`do`、`repeat`、`forever`、`foreach`、`break`、`continue`、`return`。`wait_order`。`rand join`・引数・戻り値・再帰を含む `randsequence`（P16 M7） | `randsequence` のうち、`ref` 引数を持つ生成規則や自分自身の `rand join`。自分自身を生成する生成規則では、文の外側の自動変数を使ったまま残るプロセスと、関数の中で文の外側のブロックを終わらせる `disable` |
+| 分岐とループ | `if`、`case`、`casez`、`casex`、`case inside`、`case … matches` と `if` の `matches`、`randcase`。`unique`・`unique0`・`priority` の違反報告。`for`（`for (;;)` も）、`while`、`do`、`repeat`、`forever`、`foreach`、`break`、`continue`、`return`。`wait_order`。`rand join`・引数・戻り値・再帰を含む `randsequence`（P16 M7） | `randsequence` のうち、`ref` 引数を持つ生成規則や自分自身の `rand join`。自分自身を生成する生成規則では、文の外側の自動変数を使ったまま残るプロセスと、関数の中で文の外側のブロックを終わらせる `disable` |
 | 手続き | `initial`、`always`、`always_comb`、`always_latch`、`always_ff`、`final`、名前付きprogram、anonymous programのサブルーチン | programはReactive・Re-Inactive・Re-NBAとprogramの終了規則を使う。`final` は待てない |
 | 代入と遅延 | ブロッキング代入と NBA、対応する代入内遅延、単一値・集約値全体のブロッキング代入内遅延・イベント・repeat、`#`、時間単位・精度と丸め、min/typ/max の選択。実行時に選ぶ固定配列要素・packedのビット/部分範囲・連結、固定配列・unpacked構造体全体、静的記憶域を指すスカラー／固定配列ref経由の遅延付き・遅延なしのNBA（packed選択も含む）。値/回数/対象を保持するソースevent-NBA、信号/名前付き/式の制御とguard。遅延・イベント制御の有無によらない文字列の文字へのNBA（変数、文字列配列の要素、`ref static`の文字列。反映時の文字列に書く。SCHEDULER_SPEC.md 13節）。実行時に選ぶpacked要素の中で実行時に選ぶビット・要素への書き込み（NBAも含む。無効な添字は何も書かない） | event-NBAのmanaged-event値の形は未対応または未確認。automaticな対象へのNBAは禁止。実行時に選ぶpacked要素の中の実行時の部分選択は未対応 |
 | イベント制御 | 信号エッジ、整数の式、`iff`、`wait (式)`、信号・式と混ぜた名前付きイベント、項ごとの名前付きイベントの `iff`、`->`、`->>`、`.triggered`、実行時indexでの固定配列event選択、値としてのイベント：代入、比較、条件、引数、戻り値、構造体とクラスのメンバ、`null`（15.5.5） | イベント式・`iff`・wait条件の変数書き込みに関する制約は従来どおり。イベント制御付き `->>` は未対応。`always_ff`の整数の式・実行時選択は下記の型付きwatchの範囲で対応。動的配列・キュー・連想配列の要素やキーとしてのイベント、イベントの `%p`、クラスのイベントのプロパティを渡す `ref` 引数は未対応 |
@@ -582,7 +582,7 @@ min/maxは独立した上限なしキューを返し、空入力なら0要素、
 [ソースの`%p`・`%0p`](notes/source-pattern-formatting.ja.md)は共有の描画処理と型付きSIRへ接続済みです。
 対応済みのスカラー・列挙型・固定配列/構造体・動的配列/キューを、定数/実行時の書式、
 ファイル/文字列への出力、合法な遅延表示で扱います。[クラスハンドル](spec/SYSTEM_TASKS.ja.md#39-p-と-0p)は `Item@1` のようにオブジェクトのクラス名と生成順の番号で表示します。
-同じオブジェクトを指すハンドルは同じ識別子になります。null のクラスハンドルは `null` と表示します。連想配列の格納形式と一部のタグ付き共用体・unpacked 共用体には制限が残ります。
+同じオブジェクトを指すハンドルは同じ識別子になります。null のクラスハンドルは `null` と表示します。連想配列の格納形式とタグのない unpacked 共用体には制限が残ります。
 
 [固定集約値へのビット問い合わせ](notes/aggregate-bit-queries.ja.md)は、整数の末端要素を持つ
 固定配列・構造体・構造体配列を既存のストリーミング処理へ通します（新規ソース136件）。

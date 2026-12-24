@@ -113,7 +113,7 @@ bool valid(const PatternValue& value) {
                 if (!validIdentifier(name)) return false;
             return true;
         case Kind::Associative: return value.keys.size() == value.children.size();
-        case Kind::TaggedUnion: return value.children.size() == 1 && validIdentifier(value.tag);
+        case Kind::TaggedUnion: return value.children.size() <= 1 && validIdentifier(value.tag);
     }
     return false;
 }
@@ -176,7 +176,7 @@ PatternFormatResult formatPattern(const PatternValue& value, bool positional,
                 frame.opened = true;
                 if (current.kind == Kind::TaggedUnion) {
                     identifier(out, current.tag);
-                    out += ':';
+                    if (!current.children.empty()) out += ':';
                 } else {
                     out += "'{";
                 }

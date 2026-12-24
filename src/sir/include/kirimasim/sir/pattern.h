@@ -21,6 +21,13 @@ struct PatternProjection {
     std::uint64_t fixedChildren;
 };
 PatternProjection projectPattern(const PatternLayout&);
+/// The tag of a tagged union of these members: its bits in a packed one, and
+/// the operand in front of an unpacked one's members, which has at least one.
+std::uint32_t patternTagWidth(const PatternLayout& layout);
+Type patternTagType(const PatternLayout& layout);
+/// Whether a container of such elements has one column for each of their
+/// leaves.
+bool patternOfColumns(const PatternLayout& layout);
 /// Type of one value or the integral cell of a fixed array member (5.9).
 Type patternCellType(const Design& design, PatternId layout);
 struct PatternValidation {

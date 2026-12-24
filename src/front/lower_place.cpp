@@ -158,7 +158,7 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
                 return p;
             }
             if (element && base.type->isUnpackedArray()) {
-                if (structElement(*lhs.type) != nullptr)
+                if (recordElement(*lhs.type).has_value())
                     unsupported(sl, "unpacked structure used as a whole here");
                 const std::optional<ArrayAccess> acc = arrayAccess(lhs);
                 if (!acc) {
@@ -279,7 +279,7 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
             if (isUnpackedMember(lhs)) {
                 // A member of an unpacked structure: its own slot or frame
                 // variable (SIR_SPEC.md 4.2).
-                if (structElement(*lhs.type) != nullptr)
+                if (recordElement(*lhs.type).has_value())
                     unsupported(sl, "unpacked structure used as a whole here");
                 const std::optional<Storage> st = storageOf(lhs, sl);
                 if (!st) unsupported(sl, "assignment to a member of this structure");
@@ -290,13 +290,22 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
             // 7.3.1; SIR_SPEC.md 4.2).
             const auto& m = lhs.as<ast::MemberAccessExpression>();
             const ast::Type& vt = m.value().type->getCanonicalType();
-            if (!vt.isIntegral() || m.member.kind != ast::SymbolKind::Field || vt.isTaggedUnion())
+            if (!vt.isIntegral() || m.member.kind != ast::SymbolKind::Field)
                 unsupported(sl, "assignment to a member of this type");
+            Place whole = placeOf(m.value(), sl);
+            if (vt.isTaggedUnion()) {
+                // The tag is checked, not read by the statement: it adds
+                // nothing to an implicit sensitivity.
+                const auto reads = b_.reads.size();
+                const auto tag = packedTag(loadPlace(whole, sl), vt.as<ast::PackedUnionType>(), sl);
+                b_.reads.resize(reads);
+                if (tag) checkTag(*tag, m.member.as<ast::FieldSymbol>(), sl);
+            }
             const std::int64_t lsb =
                 vt.isPackedUnion()
                     ? 0
                     : static_cast<std::int64_t>(m.member.as<ast::FieldSymbol>().bitOffset);
-            return narrow(placeOf(m.value(), sl), lsb, lhs.type->getBitWidth(), sl);
+            return narrow(std::move(whole), lsb, lhs.type->getBitWidth(), sl);
         }
         case ast::ExpressionKind::Concatenation: {
             // One packed vector (11.4.12): the parts from the most
@@ -411,7 +420,7 @@ void Lowerer::assignTarget(const TargetCapture& capture, const ast::Expression& 
     capturedKeys_.insert(capture.keys.begin(), capture.keys.end());
     const auto& target = *capture.target;
     SizeCheck sizes(*this, e, sl);
-    if (const auto* record = structContainer(*target.type)) {
+    if (const auto record = recordContainer(*target.type)) {
         const auto st = storageOf(target, sl);
         if (!st) unsupported(sl, "container of unpacked structures used as a whole here");
         storeMembers(*st, *record, e, sl);
@@ -443,7 +452,7 @@ void Lowerer::discardValue(const ast::Expression& e, slang::SourceLocation sl) {
     if (isAggregate(*e.type)) {
         Stores stores;
         assignAggregate(tempStorage(*e.type, sl), *e.type, e, stores, sl);
-    } else if (structContainer(*e.type) == nullptr) {
+    } else if (!recordContainer(*e.type).has_value()) {
         lowerExpr(e);
     } else {
         unsupported(sl, "container of unpacked structures used as a whole here");
@@ -574,6 +583,7 @@ Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {
         for (const sir::SlotRange& r : p.reads)
             noteRead(r);
     };
+    noteTags(p.tags);
     if (p.virtualMember && p.kind != Place::Kind::Concat) noteVirtual(p.frame, false, sl);
     if (p.home == Place::Home::Object) {
         if (!p.receiver) throw std::logic_error("missing class receiver in lowering");

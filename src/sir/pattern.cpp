@@ -4,6 +4,7 @@
 #include "kirimasim/sir/pattern.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -13,8 +14,13 @@
 namespace kirimasim::sir {
 namespace {
 using Kind = PatternLayout::Kind;
-bool packed(Kind k) { return k == Kind::PackedRecord || k == Kind::PackedUnion; }
-bool record(Kind k) { return k == Kind::Record || k == Kind::Union || packed(k); }
+bool tagged(Kind k) { return k == Kind::Tagged || k == Kind::PackedTagged; }
+bool packed(Kind k) {
+    return k == Kind::PackedRecord || k == Kind::PackedUnion || k == Kind::PackedTagged;
+}
+bool record(Kind k) {
+    return k == Kind::Record || k == Kind::Union || k == Kind::Tagged || packed(k);
+}
 bool oneValue(Kind k) {
     return k == Kind::Integral || k == Kind::Real || k == Kind::String || k == Kind::Enumeration ||
            k == Kind::Container || k == Kind::Handle || packed(k);
@@ -77,9 +83,10 @@ std::vector<RecordLeaf> recordLeaves(const Design& d, PatternId id) {
         stack.pop_back();
         if (at.index() >= d.patterns.size()) return {};
         const auto& p = d.patterns[at.index()];
-        if (p.kind == Kind::Record) {
+        if (patternOfColumns(p)) {
+            if (p.kind == Kind::Tagged) leaves.push_back({patternTagType(p)});
             for (auto i = p.members.rbegin(); i != p.members.rend(); ++i)
-                stack.push_back(i->layout);
+                if (!tagged(p.kind) || i->layout != kNone) stack.push_back(i->layout);
             continue;
         }
         if (p.kind == Kind::Array) {
@@ -96,14 +103,30 @@ std::vector<RecordLeaf> recordLeaves(const Design& d, PatternId id) {
 std::vector<PatternId> children(const PatternLayout& layout) {
     std::vector<PatternId> result;
     if (record(layout.kind))
-        for (const auto& member : layout.members)
+        for (const auto& member : layout.members) {
+            if (tagged(layout.kind) && member.layout == kNone) continue;
             result.push_back(member.layout);
+        }
     else if (layout.kind == Kind::Array || layout.kind == Kind::TaggedUnion ||
              layout.kind == Kind::Container)
         result.push_back(layout.element);
     return result;
 }
 }  // namespace
+
+std::uint32_t patternTagWidth(const PatternLayout& layout) {
+    return layout.members.empty()
+               ? 0
+               : static_cast<std::uint32_t>(std::bit_width(layout.members.size() - 1));
+}
+
+Type patternTagType(const PatternLayout& layout) {
+    return u4(std::max(1U, patternTagWidth(layout)));
+}
+
+bool patternOfColumns(const PatternLayout& layout) {
+    return layout.kind == Kind::Record || layout.kind == Kind::Tagged;
+}
 
 Type patternCellType(const Design& d, PatternId id) {
     const auto& p = d.patterns[id.index()];
@@ -114,6 +137,8 @@ PatternProjection projectPattern(const PatternLayout& layout) {
     std::uint64_t count = 0;
     switch (layout.kind) {
         case Kind::PackedRecord:
+        case Kind::Tagged:
+        case Kind::PackedTagged:
         case Kind::Record: count = layout.members.size(); break;
         case Kind::PackedUnion:
         case Kind::TaggedUnion:
@@ -121,7 +146,8 @@ PatternProjection projectPattern(const PatternLayout& layout) {
         case Kind::Array: count = layout.count; break;
         default: break;
     }
-    return {oneValue(layout.kind), packed(layout.kind), record(layout.kind), count};
+    return {oneValue(layout.kind) || layout.kind == Kind::Tagged, packed(layout.kind),
+            record(layout.kind), count};
 }
 
 PatternValidation validatePatterns(const Design& d) {
@@ -167,7 +193,7 @@ PatternValidation validatePatterns(const Design& d) {
                     bad(i, "associative arrays need a key layout");
                 if (t.kind != want) bad(i, "container descriptor kind differs");
                 if (p.element.index() < d.patterns.size() &&
-                    d.patterns[p.element.index()].kind == Kind::Record) {
+                    patternOfColumns(d.patterns[p.element.index()])) {
                     // A container of records: one member container per leaf,
                     // the first described by the layout's value (SIR_SPEC.md 5.9).
                     const auto leaves = recordLeaves(d, p.element);
@@ -199,11 +225,16 @@ PatternValidation validatePatterns(const Design& d) {
             case Kind::PackedUnion:
             case Kind::TaggedUnion:
             case Kind::Container:
+            case Kind::Tagged:
+            case Kind::PackedTagged:
             case Kind::Handle: break;
             default: bad(i, "unknown layout kind"); break;
         }
         if ((p.kind == Kind::Union || p.kind == Kind::PackedUnion) && p.members.empty())
             bad(i, "union needs a first member");
+        if (tagged(p.kind) && p.members.empty()) bad(i, "tagged union needs a member");
+        const auto tagBits = p.kind == Kind::PackedTagged ? patternTagWidth(p) : 0;
+        if (tagBits > p.value.width) bad(i, "tagged union needs a wider value");
         if (p.kind == Kind::TaggedUnion && !nameOk(p.tag, p.tagEscaped)) bad(i, "invalid tag");
         for (const auto& e : p.enumerators) {
             if (!nameOk(e.name, e.escaped)) bad(i, "invalid enumerator name");
@@ -213,6 +244,7 @@ PatternValidation validatePatterns(const Design& d) {
         }
         for (const auto& m : p.members) {
             if (!nameOk(m.name, m.escaped)) bad(i, "invalid member name");
+            if (tagged(p.kind) && m.layout == kNone) continue;
             if (m.layout.index() >= d.patterns.size()) {
                 bad(i, "member layout out of range");
             } else if (packed(p.kind)) {
@@ -220,7 +252,8 @@ PatternValidation validatePatterns(const Design& d) {
                 if ((!isIntegral(child.value) ||
                      (child.kind != Kind::Integral && child.kind != Kind::Enumeration &&
                       !packed(child.kind))) ||
-                    m.lsb > p.value.width || child.value.width > p.value.width - m.lsb)
+                    m.lsb > p.value.width ||
+                    child.value.width > p.value.width - m.lsb - std::min(tagBits, p.value.width))
                     bad(i, "packed member needs an in-range integral layout");
             } else if (m.lsb != 0) {
                 bad(i, "unpacked member has a packed offset");
@@ -251,10 +284,10 @@ PatternValidation validatePatterns(const Design& d) {
             }
             const auto id = at.id;
             const auto& p = d.patterns[id];
-            PatternShape shape{oneValue(p.kind) ? 1U : 0U, 1, p.kind == Kind::Container};
+            PatternShape shape{projectPattern(p).operand ? 1U : 0U, 1, p.kind == Kind::Container};
             // A container of records takes one operand per member container.
             if (p.kind == Kind::Container && p.element.index() < d.patterns.size() &&
-                d.patterns[p.element.index()].kind == Kind::Record)
+                patternOfColumns(d.patterns[p.element.index()]))
                 shape.leaves = recordLeaves(d, p.element).size();
             const auto add = [&](std::uint64_t& target, std::uint64_t value, std::uint64_t count) {
                 const auto max = std::numeric_limits<std::uint64_t>::max();
@@ -303,7 +336,7 @@ bool patternArguments(const Design& d, PatternId root, const std::vector<Pattern
         if (item.count > 1) stack.push_back({item.id, item.count - 1});
         const auto& p = d.patterns[item.id.index()];
         if (p.kind == Kind::Container && p.element.index() < d.patterns.size() &&
-            d.patterns[p.element.index()].kind == Kind::Record) {
+            patternOfColumns(d.patterns[p.element.index()])) {
             // Member containers of the layout's kind, each of its leaf's type.
             for (const auto& leaf : recordLeaves(d, p.element)) {
                 if (next >= actual.size()) return false;
@@ -326,8 +359,11 @@ bool patternArguments(const Design& d, PatternId root, const std::vector<Pattern
         } else if (p.kind == Kind::Union) {
             stack.push_back({p.members.front().layout, 1});
         } else {
+            if (p.kind == Kind::Tagged &&
+                (next >= actual.size() || actual[next++] != patternTagType(p)))
+                return false;
             for (auto i = p.members.rbegin(); i != p.members.rend(); ++i)
-                stack.push_back({i->layout, 1});
+                if (p.kind != Kind::Tagged || i->layout != kNone) stack.push_back({i->layout, 1});
         }
     }
     return next == actual.size();

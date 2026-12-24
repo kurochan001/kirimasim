@@ -171,11 +171,11 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
             std::vector<sir::ArrayDim> dims;
             const ast::Type& et = arrayElement(a->getType(), dims);
             std::vector<ContainerLevel> levels;
-            if (const auto* record = structContainer(a->getType(), &levels)) {
+            if (const auto record = recordContainer(a->getType(), &levels)) {
                 // A container of structures: one argument per member
                 // container, with the formal's direction (SIR_SPEC.md 8).
                 std::vector<Leaf> leaves;
-                structLeaves(*record, "", leaves);
+                structLeaves(record->type(), "", leaves);
                 const auto at = static_cast<std::uint32_t>(design_.subroutine(id).params.size());
                 const auto count = static_cast<std::uint32_t>(leaves.size());
                 const bool automatic = a->lifetime == ast::VariableLifetime::Automatic;
@@ -199,7 +199,7 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
                 shape.emplace_back(at, count);
                 continue;
             }
-            if (unpackedStruct(et) != nullptr) {
+            if (recordOf(et).has_value()) {
                 // A structure, or an array of them whose leaves have its
                 // dimensions in front (SIR_SPEC.md 4.2, 8).
                 shape.push_back(leafParams(*a, prm.name, prm.dir));
@@ -225,7 +225,7 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
             const ast::VariableSymbol& rv = *sym.returnValVar;
             const bool automatic = design_.subroutine(id).automatic;
             // A structure, or an array of them, per leaf (SIR_SPEC.md 4.2).
-            const bool isStruct = structElement(ret) != nullptr;
+            const bool isStruct = recordElement(ret).has_value();
             Storage held;
             held.frame = rv.lifetime == ast::VariableLifetime::Automatic;
             if (held.frame)
@@ -376,24 +376,23 @@ std::pair<std::uint32_t, std::uint32_t> Lowerer::refParams(const ast::VariableSy
     std::vector<sir::ArrayDim> outer;
     const ast::Type& et = arrayElement(v.getType(), outer);
     std::vector<ContainerLevel> levels;
-    const auto* record = structContainer(v.getType(), &levels);
-    if (record == nullptr && unpackedStruct(et) == nullptr) {
+    const auto record = recordContainer(v.getType(), &levels);
+    if (!record && !recordOf(et).has_value()) {
         add("", typeOf(et, v.location), outer, et);
         b_.frameVars.insert_or_assign(&v, first);
         ownFrame(v, first);
         return {at, 1};
     }
     std::vector<Leaf> leaves;
-    structLeaves(record != nullptr ? *record : v.getType(), "", leaves);
+    structLeaves(record ? record->type() : v.getType(), "", leaves);
     for (const Leaf& l : leaves) {
         std::vector<sir::ArrayDim> dims = l.dims;
         const ast::Type& element = arrayElement(*l.type, dims);
         // The dimensions of a member row belong to the element. The
         // argument is the single container that holds those rows (4.2).
-        if (record != nullptr) dims.clear();
-        add(l.path,
-            record != nullptr ? wrapLevels(levels, l, v.location) : typeOf(element, v.location),
-            dims, element);
+        if (record) dims.clear();
+        add(l.path, record ? wrapLevels(levels, l, v.location) : typeOf(element, v.location), dims,
+            element);
     }
     const auto count = static_cast<std::uint32_t>(leaves.size());
     b_.structFrames.insert_or_assign(&v, first);
@@ -403,18 +402,18 @@ std::pair<std::uint32_t, std::uint32_t> Lowerer::refParams(const ast::VariableSy
 
 void Lowerer::refArguments(const ast::Expression& actual, const ast::Type& formal, bool isConst,
                            std::vector<Operand>& ops, slang::SourceLocation sl) {
-    if (const auto* record = structContainer(formal)) {
+    if (const auto record = recordContainer(formal)) {
         // A container of structures: a reference to each member container
         // (SIR_SPEC.md 8).
         const std::optional<Storage> st = storageOf(actual, sl);
         if (!st) unsupported(sl, "a container of structures argument of this actual");
-        for (std::uint32_t k = 0; k < leafCount(*record); ++k) {
+        for (std::uint32_t k = 0; k < leafCount(record->type()); ++k) {
             const auto member = leafAt(*st, k);
             ops.push_back(referencePlace(storagePlace(member), isConst, sl).op);
         }
         return;
     }
-    if (structElement(formal) != nullptr) {
+    if (recordElement(formal).has_value()) {
         // A reference to each leaf of the actual, whose indices are
         // evaluated once (SIR_SPEC.md 8).
         const std::optional<Storage> st = storageOf(actual, sl);
@@ -626,7 +625,7 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
                          field.type,
                          design_.typeEntry(field.type.detail).value});
     const ast::Type& messageType = *mailboxElement(owner);
-    const bool structure = unpackedStruct(messageType) != nullptr;
+    const bool structure = recordOf(messageType).has_value();
     // classOf has reported the type of the messages.
     if (parts.empty()) unsupported(sl, "mailbox of this type of message");
     const auto keep = [&](const Val& v) {
@@ -1046,9 +1045,9 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
         for (const auto* formal : sym.getArguments()) {
             std::uint32_t count = 1;
             std::vector<sir::ArrayDim> outer;
-            if (const auto* record = structContainer(formal->getType())) {
-                count = leafCount(*record);  // One per member container.
-            } else if (unpackedStruct(arrayElement(formal->getType(), outer)) != nullptr) {
+            if (const auto record = recordContainer(formal->getType())) {
+                count = leafCount(record->type());  // One per member container.
+            } else if (recordOf(arrayElement(formal->getType(), outer)).has_value()) {
                 std::vector<Leaf> leaves;
                 structLeaves(formal->getType(), "", leaves);
                 count = static_cast<std::uint32_t>(leaves.size());
@@ -1183,7 +1182,7 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
             refArguments(*outputPlace(args[i]), ft, prm.dir == sir::Direction::ConstRef, ops, sl);
             continue;
         }
-        if (structContainer(ft) != nullptr) {
+        if (recordContainer(ft).has_value()) {
             // A container of structures: one operand per member container
             // (SIR_SPEC.md 8): a copy of each, or a frame variable copied
             // back to each on return.
@@ -1208,7 +1207,7 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
             }
             continue;
         }
-        if (structElement(ft) != nullptr) {
+        if (recordElement(ft).has_value()) {
             // One operand per leaf (SIR_SPEC.md 8): the values of an input,
             // frame variables for an output or inout, copied back after.
             Storage tmp = tempStorage(ft, sl);

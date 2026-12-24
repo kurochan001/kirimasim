@@ -34,6 +34,7 @@
 #include "randsequence.h"
 #include "slang/ast/Compilation.h"
 #include "slang/ast/EvalContext.h"
+#include "slang/ast/Patterns.h"
 #include "slang/ast/Statement.h"
 #include "slang/ast/TimingControl.h"
 #include "slang/ast/expressions/AssignmentExpressions.h"
@@ -184,11 +185,46 @@ std::optional<ArrayAccess> arrayAccess(const ast::Expression& e);
 /// Table 23-1, shared by whole-net collapse and partial identity components.
 sir::SlotKind mergeNetKinds(sir::SlotKind internal, sir::SlotKind external);
 
-/// The unpacked structure type that a type is, or nullptr.
-const ast::UnpackedStructType* unpackedStruct(const ast::Type& t);
-/// The unpacked structure type that a type is, or that a fixed-size
-/// unpacked array (of any dimensions) has as its elements, or nullptr.
-const ast::UnpackedStructType* structElement(const ast::Type& t);
+/// An unpacked structure, or an unpacked tagged union, whose storage is that
+/// of a structure of its tag and its members (SIR_SPEC.md 4.8): the one
+/// place that says what parts they have, and in which order.
+class Record {
+public:
+    struct Part {
+        const ast::FieldSymbol* field = nullptr;  ///< Null for the tag.
+        const ast::Type* type = nullptr;
+        const ast::Type& getType() const { return *type; }
+        std::string_view name() const { return field != nullptr ? field->name : "$tag"; }
+        /// A member's own initial value, which only structures have (7.2.2).
+        const ast::Expression* getInitializer() const {
+            return field != nullptr ? field->getInitializer() : nullptr;
+        }
+    };
+
+    explicit Record(const ast::UnpackedStructType& type) : type_(&type), fields_(type.fields) {}
+    explicit Record(const ast::UnpackedUnionType& type);
+
+    /// The tag, if any, then the members that hold a value, in declaration
+    /// order.
+    std::vector<Part> parts() const;
+    /// The members as they are declared, void ones too.
+    std::span<const ast::FieldSymbol* const> fields() const { return fields_; }
+    /// The tag's type, in the first leaf; null for a structure.
+    const ast::Type* tag() const { return tag_; }
+    const ast::Type& type() const { return *type_; }
+
+private:
+    const ast::Type* type_;
+    std::span<const ast::FieldSymbol* const> fields_;
+    const ast::Type* tag_ = nullptr;
+};
+/// The unpacked structure or tagged union that a type is.
+std::optional<Record> recordOf(const ast::Type& t);
+/// The unpacked structure or tagged union that a type is, or that a
+/// fixed-size unpacked array (of any dimensions) has as its elements.
+std::optional<Record> recordElement(const ast::Type& t);
+/// The same of a type that is known to have one.
+Record theRecord(const ast::Type& t);
 /// Whether a value contains an event, including array and unpacked-structure leaves.
 bool hasEventLeaves(const ast::Type& t);
 /// An innermost member of an unpacked structure: its path from the
@@ -220,7 +256,7 @@ const ast::Type& arrayElement(const ast::Type& type, std::vector<sir::ArrayDim>&
 /// or an array of them.
 std::uint32_t leafCount(const ast::Type& t);
 /// The number of leaves before member f of a structure.
-std::uint32_t leafOffset(const ast::UnpackedStructType& st, const ast::FieldSymbol& f);
+std::uint32_t leafOffset(const Record& st, const ast::FieldSymbol& f);
 /// Whether an unpacked structure type gives some member a default value
 /// (7.2.2), itself or in a nested structure.
 bool hasMemberDefaults(const ast::Type& t);
@@ -234,9 +270,12 @@ struct ContainerLevel {
     std::uint32_t bound = 0;         ///< A queue's bound; 0 for none.
 };
 /// The structure of a dynamic container of unpacked structures, with the
-/// containers around it; nullptr for any other type.
-const ast::UnpackedStructType* structContainer(const ast::Type& t,
-                                               std::vector<ContainerLevel>* levels = nullptr);
+/// containers around it; nothing for any other type.
+std::optional<Record> recordContainer(const ast::Type& t,
+                                      std::vector<ContainerLevel>* levels = nullptr);
+/// How many leaves the structure or tagged union in a container has, which
+/// is one container each; 1 for a container of anything else.
+std::uint32_t containerLeaves(const ast::Type& t);
 bool isProcessClass(const ast::Type& t);
 /// std::semaphore, and the element type of a typed std::mailbox (else nullptr),
 /// built-in classes of SIR_SPEC.md 7.8; isRuntimeClass is any of the three.
@@ -541,8 +580,7 @@ public:
                           slang::function_ref<std::vector<Val>(const ast::Expression&)> evaluate,
                           const std::vector<Val>& defaults, slang::SourceLocation sl);
     std::vector<Val> conditionalMembers(const ast::ConditionalExpression& expression,
-                                        const ast::UnpackedStructType& record,
-                                        const std::vector<sir::Type>& rows,
+                                        const Record& record, const std::vector<sir::Type>& rows,
                                         slang::SourceLocation sl);
     void appendContainerSequence(sir::Type buffer, const Val& receiver, const Val& source,
                                  slang::SourceLocation sl);
@@ -564,14 +602,13 @@ public:
     /// The values of an expression that is a container of unpacked
     /// structures, one for each member container, for a target with these
     /// rows: the one place that says what such a container is as a value.
-    std::vector<Val> memberContainers(const ast::Expression& e,
-                                      const ast::UnpackedStructType& record,
+    std::vector<Val> memberContainers(const ast::Expression& e, const Record& record,
                                       const std::vector<sir::Type>& rows, slang::SourceLocation sl);
     /// One element of such a container, taken apart into the elements of the
     /// member containers `rows`.
     std::vector<Val> elementMembers(const ast::Expression& item, const ast::Type& element,
-                                    const ast::UnpackedStructType& record,
-                                    const std::vector<sir::Type>& rows, slang::SourceLocation sl);
+                                    const Record& record, const std::vector<sir::Type>& rows,
+                                    slang::SourceLocation sl);
     /// Whether two containers are equal, each given as its value or as its
     /// member containers (VALUE_SEMANTICS.md 3.14).
     Val compareContainerValues(const std::vector<Val>& left, const std::vector<Val>& right,
@@ -599,7 +636,7 @@ public:
     /// The arrays, one for each of `rows`, that an assignment pattern for an
     /// associative array gives (7.9.11); `record` for one of structures.
     std::vector<Val> associativePattern(const ast::Expression& e,
-                                        const ast::UnpackedStructType* record,
+                                        const std::optional<Record>& record,
                                         const std::vector<sir::Type>& rows);
     Val associativeConstant(const slang::AssociativeArray& array, sir::Type t,
                             slang::SourceLocation sl);
@@ -681,6 +718,17 @@ public:
     /// two-state match of each item or condition (SCHEDULER_SPEC.md 15.1).
     void reportViolations(const std::vector<Val>& matches, ast::UniquePriorityCheck check,
                           bool hasElse, bool isCase, slang::SourceLocation sl);
+    /// An item of a case: its tests, each a 1-bit two-state value at the
+    /// position it is written, and what runs when one of them is 1.
+    struct ChoiceArm {
+        std::vector<std::pair<slang::SourceLocation, std::function<Val()>>> tests;
+        std::function<void()> body;
+    };
+    /// The choice among items (12.5, 12.6.1), with the checks of unique,
+    /// unique0 and priority (SCHEDULER_SPEC.md 15.1).
+    void lowerChoice(ast::UniquePriorityCheck check, const std::vector<ChoiceArm>& arms,
+                     const std::function<void()>& otherwise, bool hasDefault,
+                     slang::SourceLocation sl);
     void lowerCase(const ast::CaseStatement& s);
     /// One item of a case: its expressions, and what runs when one matches.
     struct CaseArm {
@@ -693,6 +741,7 @@ public:
                        ast::UniquePriorityCheck check, const std::vector<CaseArm>& arms,
                        const std::function<void()>& otherwise, bool hasDefault,
                        slang::SourceLocation sl);
+    void lowerPatternCase(const ast::PatternCaseStatement& s);
     /// randcase (18.16, SYSTEM_TASKS.md 13.3).
     void lowerRandCase(const ast::RandCaseStatement& s);
     Val lowerSampled(const ast::CallExpression& call);
@@ -826,6 +875,8 @@ public:
     /// Narrow the base value's read to its static storage prefix, without
     /// changing the emitted value operations or selector reads.
     void narrowRead(const ast::Expression& e, const ast::Expression& base, std::size_t firstRead);
+    /// Whether an expression selects a part of a member of a tagged union.
+    static bool throughTag(const ast::Expression& e);
     /// The read of a leaf of an unpacked variable in slots, selected by
     /// indices and members, taken by its longest static prefix (11.5.3):
     /// the element a static path selects, or every leaf under the prefix
@@ -888,6 +939,31 @@ public:
     /// lowerExpr, then the truth value as a 1-bit value for br.if.
     Val lowerCondition(const ast::Expression& e, std::string_view construct = {},
                        slang::SourceLocation at = {});
+    /// A clause of the predicate of an if or a conditional operator (12.6.2,
+    /// 12.6.3): a filter, or an expression and the pattern it is matched with.
+    struct Clause {
+        const ast::Expression* expr;
+        const ast::Pattern* pattern;
+    };
+    /// The clauses of a predicate that is more than one condition, or none.
+    template <class Conditions> static std::vector<Clause> clausesOf(const Conditions& conditions) {
+        std::vector<Clause> out;
+        if (conditions.size() == 1 && conditions[0].pattern == nullptr) return out;
+        for (const auto& c : conditions)
+            out.push_back({c.expr, c.pattern});
+        return out;
+    }
+    /// The value of such a predicate, in one bit; its names are bound where
+    /// it is not 0.
+    Val lowerPredicate(const std::vector<Clause>& clauses, std::string_view construct,
+                       slang::SourceLocation at);
+    /// The condition of a conditional operator, before its truth value.
+    Val conditionalPredicate(const ast::ConditionalExpression& e);
+    using PatternNames = std::vector<const ast::PatternVarSymbol*>;
+    static PatternNames namesOf(const std::vector<Clause>& clauses);
+    /// The statement that runs after a match, with the names of its patterns
+    /// as variables of its own.
+    void lowerMatched(const PatternNames& names, const ast::Statement& body);
     /// Only runtime-evaluated language conditions are marked, before truth conversion.
     void markCondition(const Val& value, std::string_view construct, slang::SourceLocation at);
     /// Whether runtime folding would erase an instrumented conditional subtree.
@@ -900,6 +976,12 @@ public:
     /// nonblocking assignment.
     void lowerStore(const ast::Expression& lhs, const Val& v, bool nonblocking,
                     slang::SourceLocation sl);
+    /// The state of the procedure being lowered.
+    /// A read, and whether a virtual interface leads to it: the variable is
+    /// then one of any instance's (SIR_SPEC.md 3.4).
+    struct NotedRead : sir::SlotRange {
+        bool throughHandle = false;
+    };
     /// An assignment target with its indices and positions evaluated, so
     /// that it can be read and written without evaluating them again
     /// (11.4.1, 11.4.2).
@@ -943,6 +1025,9 @@ public:
         /// Slot: what a read adds in place of its own range, when the place
         /// comes from a Storage that has it (sensitivityOf).
         std::vector<sir::SlotRange> reads;
+        /// The tags of the tagged unions around it, which a read of it
+        /// reads as well (11.9) and a write does not.
+        std::vector<NotedRead> tags;
         /// The frame variable, or ref argument, that an Element or Bits
         /// place of home Frame or Ref lives in.
         [[nodiscard]] sir::FrameVarId frameHome() const { return frame; }
@@ -1452,14 +1537,17 @@ public:
         /// In slots: what a read of any of its leaves adds to the implicit
         /// sensitivity, when not each leaf's own range (sensitivityOf).
         std::vector<sir::SlotRange> reads;
+        /// The tags of the tagged unions around it, which a read of it
+        /// reads as well (11.9) and a write does not.
+        std::vector<NotedRead> tags;
     };
     /// Frame variables with a reference to each single variable that a
     /// member is stored in, in the instance that the handle names.
     Storage interfaceStorage(const ast::MemberAccessExpression& member, slang::SourceLocation sl);
     /// Writes the member containers of a container of structures, its
     /// initial value or the value of an assignment.
-    void storeMembers(const Storage& dst, const ast::UnpackedStructType& record,
-                      const ast::Expression& rhs, slang::SourceLocation sl);
+    void storeMembers(const Storage& dst, const Record& record, const ast::Expression& rhs,
+                      slang::SourceLocation sl);
     /// What the iterator of a with clause stands for: a value, or where the
     /// leaves of a structure or fixed array are.
     using ArrayItem = std::variant<Val, Storage>;
@@ -1537,6 +1625,45 @@ public:
     /// Frame variables of the running body that hold a value of an
     /// unpacked structure or array type, made now.
     Storage tempStorage(const ast::Type& t, slang::SourceLocation sl);
+    /// What a pattern is matched with: a value, or the storage of an unpacked
+    /// structure or array (lower_match.cpp).
+    struct Subject {
+        const ast::Type* type;
+        std::variant<Val, Storage> at;
+    };
+    /// The parts that the names of a pattern take.
+    using Bindings = std::vector<std::pair<const ast::PatternVarSymbol*, Subject>>;
+    /// The expression, evaluated once, before the patterns.
+    Subject matchSubject(const ast::Expression& e, ast::CaseStatementCondition condition);
+    Subject fieldOf(const Subject& whole, const ast::FieldSymbol& field, slang::SourceLocation sl);
+    Val matchBits(const Val& value, const Val& item, ast::CaseStatementCondition condition,
+                  slang::SourceLocation sl);
+    Val matchPattern(const ast::Pattern& p, const Subject& subject,
+                     ast::CaseStatementCondition condition, Bindings& names);
+    Val matchItem(const Subject& subject, const ast::Pattern& pattern,
+                  const ast::Expression* filter, ast::CaseStatementCondition condition);
+    Storage nameStorage(const ast::PatternVarSymbol& name, slang::SourceLocation sl);
+    void bindNames(const Bindings& names, slang::SourceLocation sl);
+    std::optional<Val> packedTag(const Val& value, const ast::PackedUnionType& type,
+                                 slang::SourceLocation sl);
+    /// A tagged union expression (11.9).
+    Val lowerTagged(const ast::TaggedUnionExpression& e);
+    /// A run-time error unless the tag names the member that is accessed.
+    void checkTag(const Val& tag, const ast::FieldSymbol& member, slang::SourceLocation sl);
+    /// The same for an unpacked one, before a member of it is read or
+    /// written there.
+    void checkTag(Storage& whole, const ast::FieldSymbol& member, slang::SourceLocation sl);
+    /// The values that a tagged union expression, or a constant, gives the
+    /// leaves of an unpacked tagged union (SIR_SPEC.md 4.8).
+    void assignTagged(const Storage& dst, const ast::TaggedUnionExpression& e, Stores& out,
+                      slang::SourceLocation sl);
+    void assignTaggedConstant(const Storage& dst, const Record& type,
+                              const slang::ConstantValue& value, Stores& out,
+                              slang::SourceLocation sl);
+    /// Stores in the leaves of `type` what they hold while the tag names
+    /// another member.
+    void clearIdle(const Storage& dst, const ast::Type& type, Stores& out,
+                   slang::SourceLocation sl);
     /// The call itself; `ret` receives an aggregate return value.
     /// A call of an interface's task or function through a handle.
     Val lowerInterfaceCall(const ast::CallExpression& call, const Storage* retTo);
@@ -1623,8 +1750,7 @@ public:
                                slang::SourceLocation sl,
                                const std::vector<Storage>* members = nullptr);
     /// The methods of a queue or dynamic array of structures, per member.
-    Val lowerStructQueueMethod(const ast::CallExpression& call,
-                               const ast::UnpackedStructType& record,
+    Val lowerStructQueueMethod(const ast::CallExpression& call, const Record& record,
                                const std::vector<Storage>& members, slang::SourceLocation sl);
     /// object.ref for a variable field, including references across waits.
     Val objectReference(const Place& place, slang::SourceLocation sl);
@@ -1827,8 +1953,7 @@ public:
                    slang::SourceLocation sl);
     /// One value per member container (4.2), including a fixed row as a
     /// single packed value (5.8). Aggregate expressions supply each leaf.
-    void packMemberRows(const ast::UnpackedStructType& record, std::vector<Val>& values,
-                        slang::SourceLocation sl);
+    void packMemberRows(const Record& record, std::vector<Val>& values, slang::SourceLocation sl);
     /// Whether an expression is such an array as an element of a container
     /// (SIR_SPEC.md 5.8): its values, and its places as a target.
     static bool isRow(const ast::Expression& e);
@@ -1946,13 +2071,14 @@ public:
     void dumpVariable(const ast::ValueSymbol& v, std::uint32_t row);
     /// An unpacked structure variable: a fork scope of its members.
     void dumpStruct(const ast::VariableSymbol& v, std::uint32_t row);
-    void dumpFields(const ast::UnpackedStructType& st, sir::SlotId first, std::uint32_t row);
+    void dumpFields(const Record& st, sir::SlotId first, std::uint32_t row);
     /// The text of a range of the source as written, or "" when it is not
     /// in one file.
     std::string sourceText(slang::SourceRange r) const;
 
     void noteWrite(const sir::SlotRange& r);
     void noteRead(const sir::SlotRange& r);
+    void noteTags(const std::vector<NotedRead>& tags);
     /// An expression of a timing control, such as a delay value or the
     /// count of a repeat event control: its value, with nothing it reads
     /// taken for an implicit sensitivity (9.2.2.2.1, 9.4.2.2).
@@ -1967,12 +2093,6 @@ public:
         std::optional<std::size_t> breakOwner;  ///< All dimensions of one foreach share its exit.
     };
 
-    /// The state of the procedure being lowered.
-    /// A read, and whether a virtual interface leads to it: the variable is
-    /// then one of any instance's (SIR_SPEC.md 3.4).
-    struct NotedRead : sir::SlotRange {
-        bool throughHandle = false;
-    };
     static std::vector<sir::SlotRange> readsOf(const std::vector<NotedRead>& reads,
                                                bool throughHandle);
     struct Body {

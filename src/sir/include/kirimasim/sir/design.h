@@ -257,7 +257,7 @@ struct Constant {
 /// presentation layouts, independent of the storage/type table.
 struct PatternMember {
     std::string name;
-    PatternId layout = kNone;
+    PatternId layout = kNone;  ///< None for a void member of a tagged union.
     bool escaped = false;
     std::uint32_t lsb = 0;  ///< Used only by packed record/union layouts.
 };
@@ -279,7 +279,12 @@ struct PatternLayout {
         PackedUnion,
         TaggedUnion,
         Container,
-        Handle  ///< A class handle: `<class name>@<ordinal>` or null (SIR_SPEC.md 5.9).
+        Handle,  ///< A class handle: `<class name>@<ordinal>` or null (SIR_SPEC.md 5.9).
+        /// A tagged union of which the tag says the member at run time: an
+        /// unpacked one, its tag and every member, and a packed one, one
+        /// vector with the tag in its upper bits (SIR_SPEC.md 5.9).
+        Tagged,
+        PackedTagged
     };
     Kind kind = Kind::Integral;
     Type value;

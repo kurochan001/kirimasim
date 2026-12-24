@@ -15,6 +15,7 @@
 // (VALUE_SEMANTICS.md 3.13).
 
 #include <cstdint>
+#include <deque>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -45,16 +46,16 @@ const ast::Expression& unwrapAggregate(const ast::Expression& e) {
 }  // namespace
 
 bool hasMemberDefaults(const ast::Type& t) {
-    const ast::UnpackedStructType* st = structElement(t);
-    if (st == nullptr) return false;
-    for (const ast::FieldSymbol* f : st->fields)
-        if (f->getInitializer() != nullptr || hasMemberDefaults(f->getType())) return true;
+    const auto st = recordElement(t);
+    if (!st) return false;
+    for (const auto& f : st->parts())
+        if (f.getInitializer() != nullptr || hasMemberDefaults(f.getType())) return true;
     return false;
 }
 
 bool Lowerer::isUnpackedMember(const ast::Expression& e) {
     return e.kind == ast::ExpressionKind::MemberAccess &&
-           unpackedStruct(*e.as<ast::MemberAccessExpression>().value().type) != nullptr;
+           recordOf(*e.as<ast::MemberAccessExpression>().value().type).has_value();
 }
 
 Lowerer::Storage Lowerer::leafAt(Storage s, std::uint32_t off) {
@@ -143,7 +144,7 @@ sir::Type Lowerer::storageLeafType(const ast::Type& element, std::span<const sir
                                    std::string_view member, slang::SourceLocation sl) {
     if (!member.empty() || !dims.empty()) {
         std::vector<ContainerLevel> levels;
-        if (structContainer(element, &levels)) {
+        if (recordContainer(element, &levels)) {
             std::string why;
             if (!member.empty()) {
                 if (member.starts_with('.')) member.remove_prefix(1);
@@ -168,7 +169,8 @@ std::vector<sir::Type> Lowerer::structContainerTypes(const ast::ValueSymbol& v,
                                                      std::vector<Leaf>& leaves,
                                                      slang::SourceLocation sl) {
     std::vector<ContainerLevel> levels;
-    structLeaves(*structContainer(v.getType(), &levels), "", leaves);
+    if (const auto record = recordContainer(v.getType(), &levels))
+        structLeaves(record->type(), "", leaves);
     std::vector<sir::Type> types;
     types.reserve(leaves.size());
     for (auto& leaf : leaves) {
@@ -254,7 +256,7 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
         return callAggregate(c);
     }
     if (e.kind == ast::ExpressionKind::Call) return arrayMethodStorage(e, sl);
-    if (regroupsBits(e) && (isAggregate(*e.type) || structContainer(*e.type) != nullptr))
+    if (regroupsBits(e) && (isAggregate(*e.type) || recordContainer(*e.type).has_value()))
         return castStorage(e);
     if (isAggregate(*e.type) && appliesBounds(e)) {
         // A fixed-size array of bounded queues, held in variables of its type.
@@ -279,12 +281,14 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
         if (m.member.kind != ast::SymbolKind::Field) return std::nullopt;
         std::optional<Storage> base = storageOf(m.value(), sl);
         if (!base) return std::nullopt;
-        return leafAt(std::move(*base), leafOffset(*unpackedStruct(*m.value().type),
-                                                   m.member.as<ast::FieldSymbol>()));
+        const auto& field = m.member.as<ast::FieldSymbol>();
+        const Record whole = theRecord(*m.value().type);
+        if (whole.tag() != nullptr) checkTag(*base, field, sl);
+        return leafAt(std::move(*base), leafOffset(whole, field));
     }
     if (e.kind == ast::ExpressionKind::ElementSelect) {
         std::vector<ContainerLevel> levels;
-        if (structContainer(*e.as<ast::ElementSelectExpression>().value().type, &levels)) {
+        if (recordContainer(*e.as<ast::ElementSelectExpression>().value().type, &levels)) {
             // An element of a container of structures: the same select in
             // every member container (SIR_SPEC.md 4.2), evaluated now.
             const auto& es = e.as<ast::ElementSelectExpression>();
@@ -302,7 +306,7 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
                 select = {lowerExpr(es.selector()).op};
             if (base->selects.empty()) {
                 base->selectsAt = sl;
-                base->family = leafCount(*structContainer(*es.value().type));
+                base->family = containerLeaves(*es.value().type);
                 base->familyFirst = base->object  ? base->field.index
                                     : base->frame ? base->var.index()
                                                   : base->slot.index();
@@ -379,7 +383,7 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
     if (named != nullptr && named->kind == ast::SymbolKind::ClassProperty &&
         named->as<ast::ClassPropertySymbol>().lifetime != ast::VariableLifetime::Static &&
         (isAggregate(named->as<ast::ClassPropertySymbol>().getType()) ||
-         structContainer(named->as<ast::ClassPropertySymbol>().getType()) != nullptr)) {
+         recordContainer(named->as<ast::ClassPropertySymbol>().getType()).has_value())) {
         // A structure or a fixed-size array held by a class property: its
         // field, or its leaf fields, in the object the expression names, or
         // in this object inside a method.
@@ -419,12 +423,12 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
         return std::nullopt;
     const auto& v = sym->as<ast::ValueSymbol>();
     Storage st;
-    if (structElement(v.getType()) != nullptr) {
+    if (recordElement(v.getType()).has_value()) {
         if (!inSlot(*sym)) unsupported(sl, "automatic variable '" + std::string(v.name) + "' here");
         st.slot = structSlots(v, sl);
         return st;
     }
-    if (structContainer(v.getType()) != nullptr) {
+    if (recordContainer(v.getType()).has_value()) {
         if (!inSlot(*sym)) unsupported(sl, "automatic variable '" + std::string(v.name) + "' here");
         st.slot = structContainerSlots(v, sl);
         return st;
@@ -498,6 +502,7 @@ Lowerer::Place Lowerer::storagePlace(Storage st) {
         return chain(std::move(st));
     }
     Place p;
+    p.tags = std::move(st.tags);
     if (st.object) {
         p.home = Place::Home::Object;
         p.kind = Place::Kind::Element;
@@ -544,15 +549,17 @@ Lowerer::Place Lowerer::storagePlace(Storage st) {
 
 void Lowerer::assignStruct(Storage dst, const ast::Type& t, const ast::Expression& rhs, Stores& out,
                            slang::SourceLocation sl) {
-    const ast::UnpackedStructType& st = *unpackedStruct(t);
+    const Record st = theRecord(t);
     const ast::Expression& r = unwrapAggregate(rhs);
+    if (r.kind == ast::ExpressionKind::TaggedUnion)
+        return assignTagged(dst, r.as<ast::TaggedUnionExpression>(), out, sl);
     if (isPattern(r)) {
         // One element per member, in declaration order (10.9.2).
         const std::vector<const ast::Expression*> elems = patternElements(r);
-        if (elems.size() != st.fields.size()) unsupported(sl, "assignment pattern of this size");
+        if (elems.size() != st.fields().size()) unsupported(sl, "assignment pattern of this size");
         std::uint32_t off = 0;
         for (std::size_t i = 0; i < elems.size(); ++i) {
-            const ast::Type& ft = st.fields[i]->getType();
+            const ast::Type& ft = st.fields()[i]->getType();
             assignAggregate(leafAt(dst, off), ft, *elems[i], out, sl);
             off += leafCount(ft);
         }
@@ -571,7 +578,7 @@ void Lowerer::assignStruct(Storage dst, const ast::Type& t, const ast::Expressio
     }
     // Another structure of the same type (6.22.2): leaf by leaf.
     const std::optional<Storage> src =
-        unpackedStruct(*r.type) != nullptr ? storageOf(r, sl) : std::nullopt;
+        recordOf(*r.type).has_value() ? storageOf(r, sl) : std::nullopt;
     if (!src) unsupported(sl, "assignment of this unpacked structure value");
     copyAggregate(std::move(dst), *src, t, out, sl);
 }
@@ -589,14 +596,11 @@ void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expres
     if (regroupsBits(expression) && castToPlaces(dst, expression, out)) return;
     // A structure is one element of its own: with an X condition and
     // unequal branches it takes its type's default (11.4.11, Table 7-1).
-    const bool record = unpackedStruct(t) != nullptr;
+    const bool record = recordOf(t).has_value();
     if ((t.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType || record) &&
         expression.kind == ast::ExpressionKind::ConditionalOp) {
         const auto& conditional = expression.as<ast::ConditionalExpression>();
-        if (conditional.conditions.size() != 1 || conditional.conditions[0].pattern != nullptr)
-            unsupported(sl, "aggregate conditional with a pattern");
-        Val condition = lowerExpr(*conditional.conditions[0].expr);
-        markCondition(condition, "?:", conditional.opLoc);
+        Val condition = conditionalPredicate(conditional);
         if (condition.type.width != 1 || sir::isSigned(condition.type))
             condition =
                 emit(sir::Op::Truth, sir::isFourState(condition.type) ? sir::u4(1) : sir::u2(1),
@@ -650,6 +654,7 @@ void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expres
         // including those of nested structures and fixed arrays.
         const auto defaultValue = elementType.getDefaultValue();
         std::vector<const slang::ConstantValue*> defaults;
+        std::deque<slang::ConstantValue> initial;
         const auto flattenDefault = [&](const ast::Type& type, const slang::ConstantValue& value,
                                         auto& self) -> void {
             const auto& canonical = type.getCanonicalType();
@@ -657,10 +662,16 @@ void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expres
                 const auto& element = canonical.as<ast::FixedSizeUnpackedArrayType>().elementType;
                 for (const auto& child : value.elements())
                     self(element, child, self);
-            } else if (const auto* structure = unpackedStruct(canonical)) {
+            } else if (const auto structure = recordOf(canonical)) {
+                // A tagged union's default has no member (7.3.2): the
+                // values its leaves have at first.
                 std::size_t field = 0;
-                for (const auto* member : structure->fields)
-                    self(member->getType(), value.elements()[field++], self);
+                for (const auto& member : structure->parts())
+                    if (structure->tag() == nullptr)
+                        self(member.getType(), value.elements()[field++], self);
+                    else
+                        self(member.getType(),
+                             initial.emplace_back(member.getType().getDefaultValue()), self);
             } else {
                 defaults.push_back(&value);
             }
@@ -702,7 +713,7 @@ void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expres
         setBlock(join);
         return;
     }
-    if (unpackedStruct(t) != nullptr) {
+    if (recordOf(t).has_value()) {
         assignStruct(std::move(dst), t, rhs, out, sl);
         return;
     }
@@ -729,15 +740,15 @@ void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expres
 void Lowerer::copyAggregate(Storage dst, const Storage& src, const ast::Type& t, Stores& out,
                             slang::SourceLocation sl) {
     const ast::Type& ct = t.getCanonicalType();
-    if (const ast::UnpackedStructType* st = unpackedStruct(ct)) {
+    if (const auto st = recordOf(ct)) {
         std::uint32_t off = 0;
-        for (const ast::FieldSymbol* f : st->fields) {
-            copyAggregate(leafAt(dst, off), leafAt(src, off), f->getType(), out, sl);
-            off += leafCount(f->getType());
+        for (const auto& f : st->parts()) {
+            copyAggregate(leafAt(dst, off), leafAt(src, off), f.getType(), out, sl);
+            off += leafCount(f.getType());
         }
         return;
     }
-    if (structElement(ct) != nullptr) {
+    if (recordElement(ct).has_value()) {
         // Assignment-compatible arrays can have different declared bounds.
         // Match their elements by position, preserving runtime prefixes (7.6).
         const auto& at = ct.as<ast::FixedSizeUnpackedArrayType>();
@@ -796,15 +807,15 @@ void Lowerer::copyArrayStorage(Storage dst, const Storage& src, Stores& out,
 void Lowerer::storageValues(const Storage& s, const ast::Type& t, std::vector<Val>& out,
                             slang::SourceLocation sl) {
     const ast::Type& ct = t.getCanonicalType();
-    if (const ast::UnpackedStructType* st = unpackedStruct(ct)) {
+    if (const auto st = recordOf(ct)) {
         std::uint32_t off = 0;
-        for (const ast::FieldSymbol* f : st->fields) {
-            storageValues(leafAt(s, off), f->getType(), out, sl);
-            off += leafCount(f->getType());
+        for (const auto& f : st->parts()) {
+            storageValues(leafAt(s, off), f.getType(), out, sl);
+            off += leafCount(f.getType());
         }
         return;
     }
-    if (structElement(ct) != nullptr ||
+    if (recordElement(ct).has_value() ||
         ((s.slice || s.dynamic) && ct.kind == ast::SymbolKind::FixedSizeUnpackedArrayType)) {
         const auto& at = ct.as<ast::FixedSizeUnpackedArrayType>();
         for (std::int64_t k = 0; k < lengthAt(s); ++k)
@@ -812,6 +823,7 @@ void Lowerer::storageValues(const Storage& s, const ast::Type& t, std::vector<Va
         return;
     }
     if (ct.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
+        noteTags(s.tags);
         if (!s.selects.empty()) {
             const auto row = packedRow(ct, sl);
             if (!row) unsupported(sl, "array member of this type");
@@ -844,11 +856,11 @@ void Lowerer::storagePlaces(const Storage& s, const ast::Type& t, std::vector<Pl
                             slang::SourceLocation sl) {
     // The single places of the leaves at s, in the order of storageValues.
     const ast::Type& ct = t.getCanonicalType();
-    if (const ast::UnpackedStructType* st = unpackedStruct(ct)) {
+    if (const auto st = recordOf(ct)) {
         std::uint32_t off = 0;
-        for (const ast::FieldSymbol* f : st->fields) {
-            storagePlaces(leafAt(s, off), f->getType(), out, sl);
-            off += leafCount(f->getType());
+        for (const auto& f : st->parts()) {
+            storagePlaces(leafAt(s, off), f.getType(), out, sl);
+            off += leafCount(f.getType());
         }
         return;
     }
@@ -871,7 +883,7 @@ void Lowerer::memberDefaults(const Storage& dst, const ast::Type& t, Stores& out
     // structure that has none get theirs; in an array of structures, in
     // every element.
     const ast::Type& ct = t.getCanonicalType();
-    if (structElement(ct) != nullptr && unpackedStruct(ct) == nullptr) {
+    if (recordElement(ct).has_value() && !recordOf(ct).has_value()) {
         const auto& at = ct.as<ast::FixedSizeUnpackedArrayType>();
         const std::int64_t step = at.range.left <= at.range.right ? 1 : -1;
         for (std::int64_t i = at.range.left;; i += step) {
@@ -880,21 +892,21 @@ void Lowerer::memberDefaults(const Storage& dst, const ast::Type& t, Stores& out
         }
         return;
     }
-    const ast::UnpackedStructType* st = unpackedStruct(ct);
-    if (st == nullptr) return;
+    const auto st = recordOf(ct);
+    if (!st) return;
     std::uint32_t off = 0;
-    for (const ast::FieldSymbol* f : st->fields) {
+    for (const auto& f : st->parts()) {
         const Storage at = leafAt(dst, off);
-        if (const ast::Expression* init = f->getInitializer()) {
+        if (const ast::Expression* init = f.getInitializer()) {
             // These expressions are constant (7.2.2). Keep their elaborated
             // value even when a function's runtime defaults are overridden.
             if (initValues_ && init->getConstant() != nullptr)
-                assignConstantAggregate(at, f->getType(), *init->getConstant(), out, sl);
+                assignConstantAggregate(at, f.getType(), *init->getConstant(), out, sl);
             else
-                assignAggregate(at, f->getType(), *init, out, sl);
+                assignAggregate(at, f.getType(), *init, out, sl);
         } else
-            memberDefaults(at, f->getType(), out, sl);
-        off += leafCount(f->getType());
+            memberDefaults(at, f.getType(), out, sl);
+        off += leafCount(f.getType());
     }
 }
 
@@ -912,13 +924,15 @@ void Lowerer::assignConstantAggregate(const Storage& dst, const ast::Type& t,
         }
         return;
     }
-    if (const auto* st = unpackedStruct(ct)) {
+    const auto st = recordOf(ct);
+    if (st && st->tag() != nullptr) return assignTaggedConstant(dst, *st, value, out, sl);
+    if (st) {
         std::uint32_t off = 0;
         std::size_t field = 0;
-        for (const auto* member : st->fields) {
-            assignConstantAggregate(leafAt(dst, off), member->getType(), value.elements()[field++],
+        for (const auto& member : st->parts()) {
+            assignConstantAggregate(leafAt(dst, off), member.getType(), value.elements()[field++],
                                     out, sl);
-            off += leafCount(member->getType());
+            off += leafCount(member.getType());
         }
         return;
     }

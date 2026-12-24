@@ -186,7 +186,7 @@ Val Lowerer::lowerFreadMemory(const ast::CallExpression& call, Type rt, slang::S
         m->as<ast::AssignmentExpression>().isLValueArg())
         m = &m->as<ast::AssignmentExpression>().left();
     const ast::Type& mt = m->type->getCanonicalType();
-    const bool structs = structElement(mt) != nullptr;
+    const bool structs = recordElement(mt).has_value();
     std::optional<Storage> base;
     std::vector<sir::ArrayDim> remaining;
     sir::ArrayDim d;
@@ -196,7 +196,7 @@ Val Lowerer::lowerFreadMemory(const ast::CallExpression& call, Type rt, slang::S
         const auto* at = mt.kind == ast::SymbolKind::FixedSizeUnpackedArrayType
                              ? &mt.as<ast::FixedSizeUnpackedArrayType>()
                              : nullptr;
-        if (at == nullptr || unpackedStruct(at->elementType) == nullptr)
+        if (at == nullptr || !recordOf(at->elementType).has_value())
             unsupported(sl, "$fread into a memory of this kind");
         base = storageOf(*m, sl);
         if (!base || !base->elem.empty()) unsupported(sl, "$fread into a memory of this kind");

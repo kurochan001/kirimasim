@@ -64,7 +64,7 @@ Legal scalar field reads in active object methods also use this bridge.
 Object-property dependency observation remains unsupported, including through
 ordinary calls. Formatting an unrelated supported value no longer rejects a
 whole design merely because it also allocates objects. Whole class/event/chandle
-identities, associative storage and unsupported tagged/unpacked-union storage
+identities, associative storage and unsupported untagged unpacked-union storage
 remain implementation boundaries; this change does not claim full `%p` or P1.
 
 ## Verification and expectation migration

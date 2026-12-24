@@ -152,6 +152,62 @@ TEST(PatternSir, FixedShapesNamedPositionalAndFirstUnionMember) {
     expectOutput(p, "'{a:'{7, 9}, \\int :11}\n'{'{7, 9}, 11}\n'{first:'{7, 9}}\ntag:'{7, 9}\n");
 }
 
+TEST(PatternSir, TaggedUnionsPrintTheMemberThatTheirTagNames) {
+    Program p;
+    const auto integer = p.leaf(s2(32));
+    const auto nibble = p.leaf(u4(4));
+    PatternLayout arr;
+    arr.kind = Kind::Array;
+    arr.element = integer;
+    arr.count = 2;
+    PatternLayout tagged;
+    tagged.kind = Kind::Tagged;
+    tagged.members = {{"None"}, {"Num", integer}, {"Two", p.layout(arr)}, {"end", nibble, true}};
+    const auto root = p.layout(tagged);
+    const auto value = [&](std::uint64_t a, std::uint64_t b) {
+        // The tag, then the operands of every member that is not void.
+        return std::vector<Operand>{p.constant(u4(2), {a}, {b}), p.constant(s2(32), {7}),
+                                    p.constant(s2(32), {8}), p.constant(s2(32), {9}),
+                                    p.constant(u4(4), {5}, {1})};
+    };
+    for (const std::uint64_t tag : {0, 1, 2, 3})
+        p.print(p.format(root, value(tag, 0)));
+    p.print(p.format(root, value(2, 0), true));
+    p.print(p.format(root, value(3, 3)));
+    PatternLayout packed;
+    packed.kind = Kind::PackedTagged;
+    packed.value = u4(6);
+    packed.members = {{"A", nibble}, {"B"}, {"C", p.leaf(s4(3))}};
+    const auto vector = p.layout(packed);
+    for (const std::uint64_t bits : {0x09, 0x1f, 0x27, 0x30})
+        p.print(p.format(vector, {p.constant(u4(6), {bits}, {0})}));
+    // One member: no bits for its tag.
+    packed.value = u4(4);
+    packed.members = {{"Only", nibble}};
+    p.print(p.format(p.layout(packed), {p.constant(u4(4), {9}, {0})}));
+    p.end();
+    const auto checked = validatePatterns(p.d);
+    ASSERT_TRUE(checked.errors.empty());
+    EXPECT_EQ(checked.shapes[root.index()].leaves, 5U);
+    expectOutput(p, "None\nNum:7\nTwo:'{8, 9}\n\\end :X\nTwo:'{8, 9}\nx\n"
+                    "A:9\nB\nC:-1\n3\nOnly:9\n");
+    const auto rejected = [&](PatternId id, const auto& change) {
+        const auto saved = p.d.patterns[id.index()];
+        change(p.d.patterns[id.index()]);
+        EXPECT_FALSE(verify(p.d).empty());
+        p.d.patterns[id.index()] = saved;
+    };
+    ASSERT_TRUE(verify(p.d).empty());
+    rejected(root, [](auto& l) { l.members.clear(); });
+    rejected(root, [](auto& l) { l.members.push_back({"Five"}); });  // A tag of three bits.
+    rejected(root, [](auto& l) { l.kind = Kind::Record; });          // Which has no void member.
+    rejected(vector, [](auto& l) {
+        l.members[0].layout = l.members[2].layout;
+        l.value.width = 4;
+    });
+    rejected(vector, [](auto& l) { l.members[0].lsb = 1; });
+}
+
 TEST(PatternSir, PackedMembersUseTheirOffsetsWidthsStatesAndSigns) {
     Program p;
     const auto high = p.leaf(s4(32));

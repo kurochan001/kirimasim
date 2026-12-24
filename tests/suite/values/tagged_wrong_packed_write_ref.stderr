@@ -1,0 +1,1 @@
+tagged_wrong_packed_write_ref.sv:45: error: the tag of the union does not name its member 'Pair' [top @ 0ns]

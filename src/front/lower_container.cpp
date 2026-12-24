@@ -75,8 +75,8 @@ Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
     const auto& array = type.getCanonicalType().as<ast::AssociativeArrayType>();
     if (!array.indexType) unsupported(sl, "wildcard associative index");
     const auto& key = array.indexType->getCanonicalType();
-    if (key.kind != ast::SymbolKind::PackedStructType && !unpackedStruct(key) &&
-        !key.isIntegral() && !key.isString() && !key.isClass())
+    if (key.kind != ast::SymbolKind::PackedStructType && !recordOf(key) && !key.isIntegral() &&
+        !key.isString() && !key.isClass())
         unsupported(sl, "variable of type '" + type.toString() + "'");
     return associativeRow(*array.indexType, typeOf(array.elementType, sl), sl);
 }
@@ -94,9 +94,10 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
     // The parts of the key before the search: an index class is registered
     // with its properties, and one of them can make the row searched for.
     std::vector<Type> keyParts;
-    if (const auto* record = unpackedStruct(key)) {
-        for (const auto* field : record->fields) {
-            const auto part = typeOf(field->getType(), sl);
+    if (const auto record = recordOf(key)) {
+        if (record->tag() != nullptr) unsupported(sl, "a tagged union as an associative key");
+        for (const auto& field : record->parts()) {
+            const auto part = typeOf(field.getType(), sl);
             if (!sir::isIntegral(part) && part.kind != sir::TypeKind::String)
                 unsupported(sl, "associative key field of this type");
             keyParts.push_back(part);
@@ -133,13 +134,13 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
 // container of structures has one array for each member (SIR_SPEC.md 4.2), in
 // the order of `rows`.
 std::vector<Val> Lowerer::associativePattern(const ast::Expression& e,
-                                             const ast::UnpackedStructType* record,
+                                             const std::optional<Record>& record,
                                              const std::vector<Type>& rows) {
     const auto sl = e.sourceRange.start();
     const auto& pattern = e.as<ast::StructuredAssignmentPatternExpression>();
     const auto& element = *e.type->getArrayElementType();
     const auto elementOf = [&](const ast::Expression& item) {
-        if (record != nullptr) return elementMembers(item, element, *record, rows, sl);
+        if (record) return elementMembers(item, element, *record, rows, sl);
         const Type value = design_.typeEntry(rows.front().detail).value;
         return std::vector<Val>{snapshotValue(elementValue(item, element, value, sl), sl)};
     };
@@ -215,7 +216,7 @@ Val Lowerer::newArraySize(const ast::NewArrayExpression& e, slang::SourceLocatio
 
 std::vector<Operand> Lowerer::associativeKey(const ast::Expression& key, slang::SourceLocation sl) {
     if (const auto it = capturedKeys_.find(&key); it != capturedKeys_.end()) return it->second;
-    if (!unpackedStruct(*key.type)) {
+    if (!recordOf(*key.type)) {
         const Type part = typeOf(*key.type, sl);
         return {(sir::isIntegral(part) ? integralKey(key, part, sl) : lowerExpr(key)).op};
     }
@@ -341,8 +342,7 @@ Type Lowerer::queueOf(Type element, slang::SourceLocation sl, sir::ConstId prese
     return containerRow(true, element, 0, std::nullopt, preset, sl);
 }
 
-const ast::UnpackedStructType* structContainer(const ast::Type& type,
-                                               std::vector<ContainerLevel>* levels) {
+std::optional<Record> recordContainer(const ast::Type& type, std::vector<ContainerLevel>* levels) {
     const ast::Type* t = &type.getCanonicalType();
     std::vector<ContainerLevel> found;
     for (;;) {
@@ -355,15 +355,20 @@ const ast::UnpackedStructType* structContainer(const ast::Type& type,
             t = &t->as<ast::DynamicArrayType>().elementType.getCanonicalType();
         } else if (t->kind == ast::SymbolKind::AssociativeArrayType) {
             const auto& a = t->as<ast::AssociativeArrayType>();
-            if (a.indexType == nullptr) return nullptr;
+            if (a.indexType == nullptr) return std::nullopt;
             found.push_back({ContainerLevel::Kind::Assoc, a.indexType, 0});
             t = &a.elementType.getCanonicalType();
         } else
             break;
     }
-    const auto* st = found.empty() ? nullptr : unpackedStruct(*t);
-    if (st != nullptr && levels != nullptr) *levels = std::move(found);
+    auto st = found.empty() ? std::nullopt : recordOf(*t);
+    if (st && levels != nullptr) *levels = std::move(found);
     return st;
+}
+
+std::uint32_t containerLeaves(const ast::Type& t) {
+    const auto record = recordContainer(t);
+    return record ? leafCount(record->type()) : 1;
 }
 
 // A member's type in the containers around a structure, innermost first
@@ -601,7 +606,7 @@ Val Lowerer::containerReference(const ast::Expression& e, bool isConst, slang::S
 }
 
 Val Lowerer::indexContainer(const ast::Expression& e, slang::SourceLocation sl) {
-    if (!structContainer(*e.type)) return lowerExpr(e);
+    if (!recordContainer(*e.type)) return lowerExpr(e);
     // The first member has the same indices and keys as every other member.
     const auto members = storageOf(e, sl);
     if (!members) unsupported(sl, "indices of this container of unpacked structures");
@@ -823,10 +828,7 @@ std::vector<Val> Lowerer::conditionalContainers(
     const ast::ConditionalExpression& expression, const std::vector<Type>& types,
     slang::function_ref<std::vector<Val>(const ast::Expression&)> evaluate,
     const std::vector<Val>& defaults, slang::SourceLocation sl) {
-    if (expression.conditions.size() != 1 || expression.conditions[0].pattern != nullptr)
-        unsupported(sl, "conditional operator with a pattern");
-    auto condition = lowerExpr(*expression.conditions[0].expr);
-    markCondition(condition, "?:", expression.opLoc);
+    auto condition = conditionalPredicate(expression);
     condition = emit(Op::Truth, sir::isFourState(condition.type) ? sir::u4(1) : sir::u2(1),
                      {condition.op}, sl);
     if (branchCoverage_) hitConditional(expression, condition);
@@ -894,13 +896,12 @@ Val Lowerer::lowerContainerConditional(const ast::ConditionalExpression& express
 }
 
 std::vector<Val> Lowerer::conditionalMembers(const ast::ConditionalExpression& expression,
-                                             const ast::UnpackedStructType& record,
-                                             const std::vector<Type>& rows,
+                                             const Record& record, const std::vector<Type>& rows,
                                              slang::SourceLocation sl) {
     // The default of an element includes its members' own (7.2.2).
     std::vector<Val> defaults;
     const auto& element = *expression.type->getArrayElementType();
-    if (structContainer(element) == nullptr) {
+    if (!recordContainer(element).has_value()) {
         Stores stores;
         assignConstantAggregate(tempStorage(element, sl), element, element.getDefaultValue(),
                                 stores, sl);
@@ -995,13 +996,13 @@ std::optional<Val> Lowerer::lowerContainerMethod(const ast::CallExpression& call
     if (builtin.subroutine.get() !=
         builtin.scope->getCompilation().getSystemMethod(self.type->getCanonicalType().kind, name))
         return std::nullopt;
-    if (const auto* record = structContainer(*self.type)) {
+    if (const auto record = recordContainer(*self.type)) {
         // A container of structures: its member containers (SIR_SPEC.md 4.2).
         const auto st = storageOf(self, sl);
         if (!st) unsupported(sl, "method of this container of unpacked structures");
         std::vector<Storage> members;
-        members.reserve(leafCount(*record));
-        for (std::uint32_t k = 0; k < leafCount(*record); ++k)
+        members.reserve(leafCount(record->type()));
+        for (std::uint32_t k = 0; k < leafCount(record->type()); ++k)
             members.push_back(leafAt(*st, k));
         if (associative) return lowerAssociativeMethod(call, self, sl, &members);
         return lowerStructQueueMethod(call, *record, members, sl);
@@ -1076,7 +1077,7 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
     // assoc.find with the receiver's value and the key an argument gives.
     const auto find = [&](const ast::Expression& key) {
         std::vector<Operand> operands{selfValue().op};
-        if (unpackedStruct(index)) {
+        if (recordOf(index)) {
             for (const auto& part : associativeKey(key, sl))
                 operands.push_back(part);
         } else
@@ -1166,8 +1167,7 @@ Type Lowerer::storageType(const Storage& st) {
 // The methods of a queue or dynamic array of structures (7.5.2, 7.10.2),
 // applied to every member container (SIR_SPEC.md 4.2); size answers from the
 // first. An element argument is taken apart into its members first.
-Val Lowerer::lowerStructQueueMethod(const ast::CallExpression& call,
-                                    const ast::UnpackedStructType& record,
+Val Lowerer::lowerStructQueueMethod(const ast::CallExpression& call, const Record& record,
                                     const std::vector<Storage>& members, slang::SourceLocation sl) {
     const auto args = call.arguments();
     const std::string_view name = call.getSubroutineName();
@@ -1191,7 +1191,7 @@ Val Lowerer::lowerStructQueueMethod(const ast::CallExpression& call,
             coerce(containerIndex(*args[1], receivers.front(), rows.front(), sl), sir::s4(32), sl);
     std::vector<Val> values;
     if (name == "insert" || name == "push_front" || name == "push_back") {
-        aggregateValues(*args[name == "insert" ? 2 : 1], record, values, sl);
+        aggregateValues(*args[name == "insert" ? 2 : 1], record.type(), values, sl);
         packMemberRows(record, values, sl);
         if (values.size() != members.size())
             throw std::logic_error("structure value of another shape");
@@ -1229,12 +1229,11 @@ bool Lowerer::structContainerPop(const ast::Expression& e, std::vector<Val>& out
         (name != "pop_front" && name != "pop_back"))
         return false;
     const auto& self = *methodReceiver(call.arguments()[0]);
-    const auto* record = structContainer(*self.type);
-    if (record == nullptr || self.type->getCanonicalType().kind != ast::SymbolKind::QueueType)
-        return false;
+    const auto record = recordContainer(*self.type);
+    if (!record || self.type->getCanonicalType().kind != ast::SymbolKind::QueueType) return false;
     const auto st = storageOf(self, sl);
     if (!st) unsupported(sl, "method of this container of unpacked structures");
-    for (std::uint32_t k = 0; k < leafCount(*record); ++k) {
+    for (std::uint32_t k = 0; k < leafCount(record->type()); ++k) {
         const Storage member = leafAt(*st, k);
         const Type row = storageType(member);
         const auto receiver = referencePlace(storagePlace(member), false, sl);

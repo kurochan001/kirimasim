@@ -50,7 +50,8 @@ struct PatternValue {
     PatternName tag;
     std::span<const PatternEnumName> enumerators;
     /// Record/union names correspond to children, both in declaration order.
-    /// A tagged union has one child (the selected payload) and uses tag.
+    /// A tagged union uses tag and has one child, the selected payload, or
+    /// none when the member is void.
     std::span<const PatternName> names;
     std::span<const PatternValue> children;
     /// Associative keys correspond to children, already in language key order.

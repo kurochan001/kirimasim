@@ -220,10 +220,10 @@ void Lowerer::unpackRow(const Val& value, const sir::FixedRow& row, std::vector<
     }
 }
 
-void Lowerer::packMemberRows(const ast::UnpackedStructType& record, std::vector<Val>& values,
+void Lowerer::packMemberRows(const Record& record, std::vector<Val>& values,
                              slang::SourceLocation sl) {
     std::vector<Leaf> leaves;
-    structLeaves(record, "", leaves);
+    structLeaves(record.type(), "", leaves);
     std::size_t first = 0;
     std::vector<Val> members;
     members.reserve(leaves.size());
@@ -248,7 +248,7 @@ bool Lowerer::isRow(const ast::Expression& e) {
         while (isUnpackedMember(*base))
             base = &base->as<ast::MemberAccessExpression>().value();
         const auto* selected = base->as_if<ast::ElementSelectExpression>();
-        return selected && structContainer(*selected->value().type);
+        return selected && recordContainer(*selected->value().type);
     }
     if (e.kind == ast::ExpressionKind::Call && e.as<ast::CallExpression>().isSystemCall()) {
         const auto name = e.as<ast::CallExpression>().getSubroutineName();
@@ -336,7 +336,7 @@ Lowerer::SourceItem Lowerer::sourceItem(const ast::Expression& e, const ast::Typ
         item.count =
             static_cast<std::int64_t>(source.type->getCanonicalType().getFixedRange().width());
     if (const auto* slice = fixedSlice(source); slice != nullptr && item.count) {
-        if (structContainer(*slice->value().type) != nullptr)
+        if (recordContainer(*slice->value().type).has_value())
             unsupported(sl, "a slice of a dynamic array of structures");
         const bool down = slice->getSelectionKind() == ast::RangeSelectionKind::IndexedDown;
         item.first =
@@ -355,7 +355,7 @@ Lowerer::SourceItem Lowerer::sourceItem(const ast::Expression& e, const ast::Typ
         }
         return item;
     }
-    if (const auto* record = structContainer(*source.type)) {
+    if (const auto record = recordContainer(*source.type)) {
         if (source.type->isAssociativeArray())
             unsupported(sl, "an associative array of structures in an unpacked concatenation");
         item.containers = memberContainers(source, *record, containerRows(*source.type, sl), sl);
@@ -460,7 +460,7 @@ std::vector<Val> Lowerer::joinedElements(const ast::Expression& source, const as
             sourceValues(item, at, element, values, sl);
             if (rows)
                 values = {packRow(values, leaves.front(), sl)};
-            else if (const auto* record = unpackedStruct(element))
+            else if (const auto record = recordOf(element))
                 packMemberRows(*record, values, sl);
             sameLeaves(values.size());
             for (std::size_t k = 0; k < buffers.size(); ++k)
@@ -500,7 +500,7 @@ void Lowerer::assignElements(const Storage& dst, const ast::Type& t, const ast::
         // Another array, or a slice of one.
         const auto from = storageOf(source, sl, true);
         if (!from)
-            unsupported(sl, structElement(t) != nullptr
+            unsupported(sl, recordElement(t).has_value()
                                 ? "assignment of this array of structures"
                                 : "assignment of this unpacked array value");
         copyAggregate(dst, *from, t, out, sl);
@@ -545,9 +545,9 @@ void Lowerer::assignElements(const Storage& dst, const ast::Type& t, const ast::
     // The source has one container per member. The fixed destination
     // has one place per scalar, including each element of a row (7.6).
     std::vector<std::optional<PackedRow>> rows;
-    if (const auto* record = unpackedStruct(element)) {
+    if (const auto record = recordOf(element)) {
         std::vector<Leaf> members;
-        structLeaves(*record, "", members);
+        structLeaves(record->type(), "", members);
         for (const auto& leaf : members)
             rows.push_back(packedRow(*leaf.type, sl));
     } else if (const auto row = packedRow(element, sl)) {

@@ -192,7 +192,7 @@ void Lowerer::unpackParts(const ast::StreamingConcatenationExpression& s, const 
 void Lowerer::bitstreamPlaces(const ast::Expression& e, std::vector<Place>& out,
                               slang::SourceLocation sl) {
     // The single places of a target, in the order of bitstreamOf.
-    if (structElement(*e.type) != nullptr) {
+    if (recordElement(*e.type).has_value()) {
         const std::optional<Storage> st = storageOf(e, sl);
         if (!st) unsupported(sl, "unpacking into this target");
         storagePlaces(*st, *e.type, out, sl);

@@ -58,9 +58,9 @@ private:
         } else if (t.isString()) {
             cut();
             unit_ = std::gcd(unit_, std::uint64_t{kByte});
-        } else if (const auto* record = unpackedStruct(t)) {
-            for (const auto* field : record->fields)
-                walk(field->getType().getCanonicalType());
+        } else if (const auto record = recordOf(t)) {
+            for (const auto& field : record->parts())
+                walk(field.getType().getCanonicalType());
         } else if (t.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
             // Twice: the end of an element and the start of the next one are
             // one run.
@@ -91,9 +91,9 @@ void layOut(const ast::Type& type, Layout& out) {
     const auto& t = type.getCanonicalType();
     if (t.isFixedSize()) {
         out.fixed += t.getBitstreamWidth();
-    } else if (const auto* record = unpackedStruct(t)) {
-        for (const auto* field : record->fields)
-            layOut(field->getType(), out);
+    } else if (const auto record = recordOf(t)) {
+        for (const auto& field : record->parts())
+            layOut(field.getType(), out);
     } else if (t.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
         for (std::uint64_t k = 0; k < t.getFixedRange().width(); ++k)
             layOut(*t.getArrayElementType(), out);
@@ -140,12 +140,11 @@ public:
             // Also a fixed-size array that an element of a container packs.
             run_.push_back(lower_.coerce(
                 *value, integral(sir::isFourState(value->type), false, value->type.width), sl_));
-        } else if (const auto* record = unpackedStruct(t)) {
+        } else if (const auto record = recordOf(t)) {
             std::uint32_t leaf = 0;
-            for (const auto* field : record->fields) {
-                add(field->getType(),
-                    part(leafAt(std::get<Storage>(item), leaf), field->getType()));
-                leaf += leafCount(field->getType());
+            for (const auto& field : record->parts()) {
+                add(field.getType(), part(leafAt(std::get<Storage>(item), leaf), field.getType()));
+                leaf += leafCount(field.getType());
             }
         } else if (t.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
             const auto& element = *t.getArrayElementType();
@@ -182,7 +181,7 @@ public:
 
 private:
     ArrayItem part(Storage at, const ast::Type& type) {
-        if (isAggregate(type) || structContainer(type) != nullptr) return at;
+        if (isAggregate(type) || recordContainer(type).has_value()) return at;
         return lower_.loadStorage(at, sl_);
     }
 
@@ -296,7 +295,7 @@ Lowerer::ArrayWalk Lowerer::arrayWalk(const ast::Type& type, const ArrayItem& it
         walk.container = *value;
     } else {
         const auto& from = std::get<Storage>(item);
-        const auto count = leafCount(*structContainer(type));
+        const auto count = containerLeaves(type);
         std::vector<Val> values;
         values.reserve(count);
         for (std::uint32_t k = 0; k < count; ++k)
@@ -319,9 +318,9 @@ Lowerer::ArrayWalk Lowerer::arrayWalk(const ast::Type& type, const ArrayItem& it
 }
 
 Lowerer::ArrayItem Lowerer::bitOperand(const ast::Expression& e, slang::SourceLocation sl) {
-    if (!isAggregate(*e.type) && structContainer(*e.type) == nullptr) return lowerExpr(e);
+    if (!isAggregate(*e.type) && !recordContainer(*e.type).has_value()) return lowerExpr(e);
     if (auto at = storageOf(e, sl, true)) return *at;
-    if (const auto* record = structContainer(*e.type)) {
+    if (const auto record = recordContainer(*e.type)) {
         // The elements that a method or a concatenation gives.
         const auto rows = containerRows(*e.type, sl);
         const auto values = memberContainers(e, *record, rows, sl);
@@ -405,11 +404,11 @@ public:
         const auto& t = type.getCanonicalType();
         if (t.isFixedSize()) {
             lower_.storagePlaces(at, t, run_, sl_);
-        } else if (const auto* record = unpackedStruct(t)) {
+        } else if (const auto record = recordOf(t)) {
             std::uint32_t leaf = 0;
-            for (const auto* field : record->fields) {
-                fill(field->getType(), leafAt(at, leaf));
-                leaf += leafCount(field->getType());
+            for (const auto& field : record->parts()) {
+                fill(field.getType(), leafAt(at, leaf));
+                leaf += leafCount(field.getType());
             }
         } else if (t.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
             for (std::int64_t k = 0; k < std::int64_t{t.getFixedRange().width()}; ++k)
@@ -594,10 +593,10 @@ private:
 
     /// The types of the values that an element of a container has.
     std::vector<Type> elementRows(const ast::Type& t) {
-        if (const auto* record = unpackedStruct(t)) {
+        if (const auto record = recordOf(t)) {
             std::vector<Type> rows;
-            for (const auto* field : record->fields)
-                for (const auto& row : elementRows(field->getType().getCanonicalType()))
+            for (const auto& field : record->parts())
+                for (const auto& row : elementRows(field.getType().getCanonicalType()))
                     rows.push_back(row);
             return rows;
         }
@@ -612,7 +611,7 @@ private:
     /// The single values of an element of a container, given its bits.
     std::vector<Val> split(const ast::Type& t, const Val& bits) {
         std::vector<Leaf> leaves;
-        if (unpackedStruct(t) == nullptr) return {bits};
+        if (!recordOf(t).has_value()) return {bits};
         structLeaves(t, "", leaves);
         std::vector<Val> values;
         std::uint32_t low = bits.type.width;
@@ -908,17 +907,17 @@ Val Lowerer::bitCount(const ast::Type& type, const ArrayItem& item, slang::Sourc
         return emit(Op::Mul, kSize, {coerce(length, kSize, sl).op, constant(kSize, kByte).op}, sl);
     }
     const auto part = [&](Storage at, const ast::Type& of) -> ArrayItem {
-        if (of.isFixedSize() || isAggregate(of) || structContainer(of) != nullptr) return at;
+        if (of.isFixedSize() || isAggregate(of) || recordContainer(of).has_value()) return at;
         return loadStorage(at, sl);
     };
     Val sum = constant(kSize, 0);
     const auto add = [&](const Val& more) { sum = emit(Op::Add, kSize, {sum.op, more.op}, sl); };
-    if (const auto* record = unpackedStruct(t)) {
+    if (const auto record = recordOf(t)) {
         std::uint32_t leaf = 0;
-        for (const auto* field : record->fields) {
-            add(bitCount(field->getType(),
-                         part(leafAt(std::get<Storage>(item), leaf), field->getType()), sl));
-            leaf += leafCount(field->getType());
+        for (const auto& field : record->parts()) {
+            add(bitCount(field.getType(),
+                         part(leafAt(std::get<Storage>(item), leaf), field.getType()), sl));
+            leaf += leafCount(field.getType());
         }
         return sum;
     }

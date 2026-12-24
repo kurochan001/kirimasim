@@ -36,6 +36,9 @@ TYPES = """package types;
   typedef struct packed { logic [3:0] hi, lo; } pair;
   typedef struct { logic [7:0] t; int n; pair p; } flat;
   typedef struct { logic [7:0] t; int n; pair p; logic [3:0] a[2]; } row;
+  typedef union tagged { void None; logic [7:0] B; pair P; } some;
+  typedef union tagged packed { void None; logic [7:0] B; } word;
+  typedef struct { logic [7:0] t; int n; pair p; some u; word w; } choice;
 endpackage
 """
 BUS = "interface bus; import types::*; {T} m; {T} w[3]; endinterface"
@@ -94,10 +97,10 @@ def member(name):
     return lambda s: s[name], lambda s, v: s.__setitem__(name, v)
 
 
-T, N, P, A = (member(m) for m in "tnpa")
+T, N, P, A, U, W = (member(m) for m in "tnpauw")
 # name: (the text, its width, the value that statements give, its accessors).
-# i is 2 and j is 1. The array member is in the second half of the designs,
-# as some places refuse a structure with one.
+# i is 2 and j is 1. The array member and the tagged unions are in designs of
+# their own, as some places refuse a structure with one.
 SELECTIONS = {
     "member": (".t", 8, 0xC3, T), "part": (".t[3:0]", 4, 7, bits(T, 0, 4)),
     "bit at i": (".t[i]", 1, 1, bits(T, 2, 1)), "part at i": (".t[i+:4]", 4, 9, bits(T, 2, 4)),
@@ -107,8 +110,18 @@ SELECTIONS = {
     "array element": (".a[1]", 4, 6, A), "array element at j": (".a[j]", 4, 6, A),
     "part of element": (".a[j][2:1]", 2, 1, bits(A, 1, 2)),
     "bit of element": (".a[j][i]", 1, 0, bits(A, 2, 1)),
+    "tagged member": (".u.B", 8, 0xC3, U), "part of tagged member": (".u.B[3:0]", 4, 7, bits(U, 0, 4)),
+    "packed tagged member": (".w.B", 8, 0xC3, W),
+    "part of packed tagged": (".w.B[i+:4]", 4, 6, bits(W, 2, 4)),
 }
-START = {"t": 0x5A, "n": 100, "p": 0x96, "a": 0xC}
+START = {"t": 0x5A, "n": 100, "p": 0x96, "a": 0xC, "u": 0x3C, "w": 0xA5}
+# The type of the variable: its start, and the members that a case shows.
+KINDS = {
+    "flat": ("'{8'h5a, 100, 8'h96}", ["t", "n", "p"]),
+    "row": ("'{8'h5a, 100, 8'h96, '{4'h3, 4'hc}}", ["t", "n", "p", "a[0]", "a[1]"]),
+    "choice": ("'{8'h5a, 100, 8'h96, tagged B 8'h3c, tagged B 8'ha5}",
+               ["t", "n", "p", "u.B", "w.B"]),
+}
 
 
 def same(old, value, mask):
@@ -154,13 +167,13 @@ AUTOMATIC = "automatic|automatic array|ref argument|inout argument"
 PROPERTY = "property|array property|structure property|object of an (object|array)|method"
 HANDLE = "(array of a )?virtual interface( property)?"
 PARTS = ("part|bit at i|part at i|part of int|packed member|part of packed|part of element|"
-         "bit of element")
+         "bit of element|part of tagged member|packed tagged member|part of packed tagged")
 UPDATES = "<=|<= #1|concatenation <="
 # (the places, the selections, the statements, the rule).
 ILLEGAL = [
     (".*", PARTS, "ref|ref int", "13.5.2: no part of a packed value"),
     (".*", "int", "ref", "13.5.2: another type"),
-    (".*", "member|packed|array element.*", "ref int", "13.5.2: another type"),
+    (".*", "(tagged )?member|packed|array element.*", "ref int", "13.5.2: another type"),
     (DYNAMIC, ".*", f"{UPDATES}|force", "10.4.2, 10.6.2: an element of a dynamically sized array"),
     (AUTOMATIC, ".*", f"{UPDATES}|force", "6.21: an automatic variable"),
     (f"{PROPERTY}|{HANDLE}", ".*", "force", "10.6.2: no object and no handle"),
@@ -181,7 +194,8 @@ def covers(table, case):
 class Case:
     def __init__(self, place, selection, statement, number):
         self.name, self.number = (place, selection, statement), number
-        self.array = selection.endswith(("element", "at j")) or selection == "whole row"
+        self.kind = ("row" if selection.endswith(("element", "at j", "row"))
+                     else "choice" if "tagged" in selection else "flat")
         path, self.declared, self.first = PLACES[place]
         table = ROW_SELECTIONS if selection == "whole row" else SELECTIONS
         suffix, width, value, (get, put) = table[selection]
@@ -195,20 +209,21 @@ class Case:
                   "W": str(width), "H": f"{value:x}"}
         text = re.sub(r"(?<![A-Za-z0-9_$])[LVO](?![A-Za-z0-9_])|(?<=_)W(?=\()|(?<=\")H(?=\")",
                       lambda m: values[m.group()], text)
-        start = "'{8'h5a, 100, 8'h96" + (", '{4'h3, 4'hc}}" if self.array else "}")
-        members = ["t", "n", "p", "a[0]", "a[1]"] if self.array else ["t", "n", "p"]
+        start, members = KINDS[self.kind]
         self.body = f"r = 0; {self.first} {path} = {start}; {text}"
         self.show = (f'$display("{number}:{" %h" * len(members)} %h", '
                      + ", ".join(f"{path}.{m}" for m in members) + ", r);")
         stored = [f"{state['t']:02x}", f"{state['n'] & 0xFFFFFFFF:08x}", f"{state['p']:02x}"]
-        if self.array:
+        if self.kind == "row":
             stored += ["3", f"{state['a']:x}"]
+        elif self.kind == "choice":
+            stored += [f"{state['u']:02x}", f"{state['w']:02x}"]
         self.expected = f"{number}: {' '.join(stored)} {result & 0xFFFFFFFF:08x}"
 
 
 def design(place, cases):
     """The text, and the case of each line that holds one."""
-    kind = "row" if cases[0].array else "flat"
+    kind = cases[0].kind
     methods, tasks, calls = [], [], []
     for c in cases:
         name, declared = f"case_{c.number}", c.declared.format(T=kind)
@@ -313,7 +328,7 @@ def main():
                 number += 1
                 if re.fullmatch(args.places, place):
                     case = Case(place, selection, statement, number)
-                    groups[place, case.array].append(case)
+                    groups[place, case.kind].append(case)
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         found = {}
         for part in pool.map(lambda g: run(args.kirimasim, args.flags, g), groups.values()):

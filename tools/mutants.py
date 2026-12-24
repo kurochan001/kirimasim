@@ -325,6 +325,18 @@ MUTANTS = [
     ('multi-port: a call whose result is divided is reported', 'src/front/lower.cpp', 'if (divided && repeatsCall(*ext)) {', 'if (false && repeatsCall(*ext)) {'),
     ('multi-port: a call that one part takes is accepted', 'src/front/lower.cpp', '++calls[&call] == 2) repeats = true;', '++calls[&call] == 1) repeats = true;'),
     ('multi-port: its signals are ports of the module', 'src/front/lower.cpp', 'else if (port->kind == ast::SymbolKind::MultiPort)\n            ports.insert', 'else if (false)\n            ports.insert'),
+    # Tagged unions and patterns (SIR_SPEC.md 4.4; 7.3.2, 11.9, 12.6).
+    ('tagged union: an access to a member is not checked against the tag', 'src/front/lower_match.cpp', '    terminate(Op::BrIf, {same.op, Operand::block(next), Operand::block(wrong)}, sl);\n    setBlock(wrong);\n    emitVoid(Op::DesignError,\n             {Operand::str("the tag of the union', '    terminate(Op::BrIf, {same.op, Operand::block(next), Operand::block(next)}, sl);\n    setBlock(wrong);\n    emitVoid(Op::DesignError,\n             {Operand::str("the tag of the union'),
+    ('tagged union: a read of a member is not sensitive to the tag', 'src/front/lower_place.cpp', '    noteTags(p.tags);', '    static_cast<void>(p.tags);'),
+    ('tagged union: the members that the tag does not name keep their value', 'src/front/lower_match.cpp', '        else\n            clearIdle(at, part.getType(), out, sl);\n    }\n}\n\nvoid Lowerer::assignTaggedConstant(', '        else\n            static_cast<void>(at);\n    }\n}\n\nvoid Lowerer::assignTaggedConstant('),
+    ('tagged union: the undefined bits of a packed one are zeros', 'src/front/lower_match.cpp', 'parts.push_back((four ? allXConstant(unused) : constant(unused, 0)).op);', 'parts.push_back(constant(unused, 0).op);'),
+    ('tagged union: a constant with an undefined tag has the first tag', 'src/front/lower_match.cpp', 'member == nullptr ? allXConstant(tag.type)', 'member == nullptr ? constant(tag.type, 0)'),
+    ('pattern: a tagged pattern matches any tag', 'src/front/lower_match.cpp', 'matchBits(*tag, constant(tag->type, tagged.member.fieldIndex), condition, sl);', 'matchBits(*tag, *tag, condition, sl);'),
+    ('pattern: casez does not reach the inside of a pattern', 'src/front/lower_match.cpp', 'fieldOf(subject, tagged.member, sl), condition, names));', 'fieldOf(subject, tagged.member, sl), ast::CaseStatementCondition::Normal, names));'),
+    ('pattern: a matched value is the variable, not a copy', 'src/front/lower_match.cpp', '        assignAggregate(held, *e.type, e, stores, sl);\n        flushStores(stores, false, sl);\n        return {e.type, held};', '        if (auto whole = storageOf(e, sl)) return {e.type, *whole};\n        assignAggregate(held, *e.type, e, stores, sl);\n        flushStores(stores, false, sl);\n        return {e.type, held};'),
+    ('pattern: the names keep no value of their own in a statement', 'src/front/lower_match.cpp', '    if (names.empty()) {\n        lowerStatement(body);', '    if (true) {\n        lowerStatement(body);'),
+    ('pattern: the names of a clause not reached hold no default', 'src/front/lower_match.cpp', '            if (!unknown) {', '            if (false) {'),
+    ('pattern format: a tagged union shows its first member', 'src/vm/vm.cpp', 'const auto& member = layout.members[tag.a];\n            node.view.kind = View::Kind::TaggedUnion;', 'tag.a = 0;\n            const auto& member = layout.members[tag.a];\n            node.view.kind = View::Kind::TaggedUnion;'),
     ('inout join: a trireg bit on the outer side keeps its own node', 'src/front/lower_net_ports.cpp', 'if (kinds[b] == sir::SlotKind::Trireg)\n            kinds[b] = kinds[a];\n        else if (kinds[a] != sir::SlotKind::Trireg)', 'if (kinds[a] != sir::SlotKind::Trireg)'),
     ('inout join: a trireg bit on the inner side keeps its own node', 'src/front/lower_net_ports.cpp', 'else if (kinds[a] != sir::SlotKind::Trireg)\n', 'else\n'),
     ('inout join: a trireg bit does not own implicit drivers', 'src/front/lower_net_ports.cpp', 'if (owners[root] == root && ownKind(root) == sir::SlotKind::Trireg &&', 'if (false &&'),
@@ -1714,11 +1726,8 @@ MUTANTS = [
      "o.firstElem = elementNumber(slot, indices);",
      "o.firstElem = static_cast<std::uint32_t>(sir::elementCount(slot)) - 1 -\n"
      "                      elementNumber(slot, indices);"),
-    ("front: every member of a structure starts at its first leaf", "src/front/lower.cpp",
-     "        n += leafCount(g->getType());", "        n += 0;"),
-    ("front: members take no default values", "src/front/lower_struct.cpp",
-     "if (const ast::Expression* init = f->getInitializer())",
-     "if (const ast::Expression* init = nullptr)"),
+    ('front: every member of a structure starts at its first leaf', 'src/front/lower.cpp', '        n += leafCount(g.getType());', '        n += 0;'),
+    ('front: members take no default values', 'src/front/lower_struct.cpp', 'if (const ast::Expression* init = f.getInitializer())', 'if (const ast::Expression* init = nullptr)'),
     ("front: a structure copy skips array members", "src/front/lower_struct.cpp",
      "        copyArrayStorage(std::move(dst), src, out, sl);",
      "        (void)src;"),
@@ -2445,17 +2454,9 @@ MUTANTS = [
     ('front array of structures: an automatic one is rejected', 'src/front/lower_struct.cpp',
      '        // front (SIR_SPEC.md 4.2).\n        std::vector<sir::ArrayDim> dims = l.dims;\n',
      '        // front (SIR_SPEC.md 4.2).\n        if (!l.dims.empty()) unsupported(sl, "automatic array of structures");\n        std::vector<sir::ArrayDim> dims = l.dims;\n'),
-    ("front array of structures: an argument passes its first member only",
-     "src/front/lower_sub.cpp",
-     "        if (structElement(ft) != nullptr) {\n            // One operand per leaf",
-     "        if (unpackedStruct(ft) != nullptr) {\n            // One operand per leaf"),
-    ("front array of structures: a ref argument loses the array's dimensions",
-     "src/front/lower_sub.cpp",
-     "structLeaves(record != nullptr ? *record : v.getType(), \"\", leaves);",
-     "structLeaves(record != nullptr ? *record : et, \"\", leaves);"),
-    ("front array of structures: a function's value is not per member", "src/front/lower_sub.cpp",
-     "            const bool isStruct = structElement(ret) != nullptr;",
-     "            const bool isStruct = unpackedStruct(ret) != nullptr;"),
+    ('front array of structures: an argument passes its first member only', 'src/front/lower_sub.cpp', '        if (recordElement(ft).has_value()) {\n            // One operand per leaf', '        if (recordOf(ft).has_value()) {\n            // One operand per leaf'),
+    ("front array of structures: a ref argument loses the array's dimensions", 'src/front/lower_sub.cpp', 'structLeaves(record ? record->type() : v.getType(), "", leaves);', 'structLeaves(record ? record->type() : et, "", leaves);'),
+    ("front array of structures: a function's value is not per member", 'src/front/lower_sub.cpp', '            const bool isStruct = recordElement(ret).has_value();', '            const bool isStruct = recordOf(ret).has_value();'),
     ("front array slice: a constant slice starts at the array's left bound",
      "src/front/lower_struct.cpp",
      "    if (!slice.leftAt) return withIndex(std::move(s), slice.left + step);",
@@ -2544,10 +2545,7 @@ MUTANTS = [
     # The unknown-primitive fallback has no negative control: all 26 gate
     # kinds registered by pinned slang now have explicit lowering paths.
     # Removing that fallback diagnostic changes no accepted input.
-    ("front: an if with a pattern runs as a plain if", "src/front/lower_stmt.cpp",
-     "    if (s.conditions.size() != 1 || s.conditions[0].pattern != nullptr)\n"
-     "        unsupported(sl, \"if with a pattern\");",
-     "    if (s.conditions.size() != 1) unsupported(sl, \"if with a pattern\");"),
+    ('front: an if with a pattern takes only its first clause', 'src/front/lower_match.cpp', '        const bool last = k + 1 == clauses.size();', '        const bool last = true;'),
     ("front: a join whose branches start processes starts none", "src/front/lower_stmt.cpp",
      "if (b.blockKind != ast::StatementBlockKind::JoinAll || spawns != before) spawn();",
      "if (b.blockKind != ast::StatementBlockKind::JoinAll || (spawns != before && false)) spawn();"),
@@ -2944,9 +2942,7 @@ MUTANTS = [
      "else if (ops.size() < task->minOperands)", "else if (false)"),
     ("verify: a builtin may name any method", "src/sir/verify.cpp",
      'bad("names no method of systasks.def");', '(void)0;'),
-    ("front: a skipped operand reads through a null handle", "src/front/lower_expr.cpp",
-     "if (m.value().type->isClass())\n                found = true;",
-     "if (m.value().type->isClass())\n                found = false;"),
+    ('front: a skipped operand reads through a null handle', 'src/front/lower_expr.cpp', 'if (m.value().type->isClass() || m.value().type->isTaggedUnion())', 'if (m.value().type->isTaggedUnion())'),
     ("vm: a real beside a wide operand is false", "src/vm/vm.cpp",
      "if (isRealType(t(i))) return truthOf(value(ops[i]), t(i));",
      "if (isRealType(t(i))) return W4{0, 0};"),
@@ -3915,8 +3911,7 @@ MUTANTS = [
     ("front: the variables of an unnamed block are dumped", "src/front/lower_dump.cpp",
      "    if (named)\n        for (const ast::Symbol& m : scope.members())",
      "    if (named || row != sir::kNone)\n        for (const ast::Symbol& m : scope.members())"),
-    ("front: every member of a structure is dumped from its first slot", "src/front/lower_dump.cpp",
-     "const sir::SlotId s{first.index() + leafOffset(st, *f)};", "const sir::SlotId s{first};"),
+    ('front: every member of a structure is dumped from its first slot', 'src/front/lower_dump.cpp', 'const sir::SlotId s{first.index() + leafOffset(st, *f.field)};', 'const sir::SlotId s{first};'),
     ("front: $fread puts every structure it reads into the first element", "src/front/lower_scan.cpp",
      "        e.elem.push_back(at2.op);",
      "        e.elem.push_back(constant(i64, static_cast<std::uint64_t>(lo)).op);"),
@@ -4115,9 +4110,7 @@ MUTANTS = [
     ("front: a pure virtual call takes one parameter per structure argument", "src/front/lower_sub.cpp",
      "                count = static_cast<std::uint32_t>(leaves.size());\n",
      "                count = 1;\n"),
-    ("front: a virtual slot lists a structure argument as one parameter", "src/front/lower_class.cpp",
-     "        if (unpackedStruct(arrayElement(argument->getType(), outer)) != nullptr) {\n",
-     "        if (false) {\n"),
+    ('front: a virtual slot lists a structure argument as one parameter', 'src/front/lower_class.cpp', '        if (recordOf(arrayElement(argument->getType(), outer)).has_value()) {\n', '        if (false) {\n'),
     # Unpacked structures held by class properties
     # (tools/gen_class_struct_property_matrix.py).
     ("front: the leaves of a structure property share its first field", "src/front/lower_struct.cpp",
@@ -4168,9 +4161,7 @@ MUTANTS = [
      "    for (std::size_t k = 0; k < members.size(); ++k) {\n        std::vector<Operand> operands{Operand::typeRow(rows[k].detail), receivers[k].op};\n",
      "    for (std::size_t k = 0; k < 1; ++k) {\n        std::vector<Operand> operands{Operand::typeRow(rows[k].detail), receivers[k].op};\n"),
     # Virtual methods that return aggregates (tools/gen_virtual_aggregate_return_matrix.py).
-    ('front: a virtual slot leaves out the hidden $return arguments', 'src/front/lower_class.cpp',
-     '    if (aggregateRet) {\n        std::vector<Leaf> leaves;\n        if (structElement(ret) != nullptr)\n',
-     '    if (false) {\n        std::vector<Leaf> leaves;\n        if (structElement(ret) != nullptr)\n'),
+    ('front: a virtual slot leaves out the hidden $return arguments', 'src/front/lower_class.cpp', '    if (aggregateRet) {\n        std::vector<Leaf> leaves;\n        if (recordElement(ret).has_value())\n', '    if (false) {\n        std::vector<Leaf> leaves;\n        if (recordElement(ret).has_value())\n'),
     # Static properties of parameterized classes
     # (tools/gen_generic_class_statics_matrix.py).
     ("front: the initializers of a specialization's static properties are left out",
@@ -4646,66 +4637,7 @@ MUTANTS = [
      "row.value == element && known != nullptr &&"),
     # An index class that leads to an array of the same type
     # (tools/gen_associative_recursive_key_matrix.py).
-    ("front: the index class of an associative array is registered after the search for its type",
-     "src/front/lower_container.cpp",
-     "    // The parts of the key before the search: an index class is registered\n"
-     "    // with its properties, and one of them can make the row searched for.\n"
-     "    std::vector<Type> keyParts;\n"
-     "    if (const auto* record = unpackedStruct(key)) {\n"
-     "        for (const auto* field : record->fields) {\n"
-     "            const auto part = typeOf(field->getType(), sl);\n"
-     "            if (!sir::isIntegral(part) && part.kind != sir::TypeKind::String)\n"
-     '                unsupported(sl, "associative key field of this type");\n'
-     "            keyParts.push_back(part);\n"
-     "        }\n"
-     "    } else\n"
-     "        keyParts.push_back(typeOf(key, sl));\n"
-     "    // Arrays have one row when the standard makes their types equivalent, so\n"
-     "    // that one can be assigned to the other (7.9.9, 6.22.2): slang keeps a\n"
-     '    // type object for each declaration that writes "byte unsigned", and byte\n'
-     "    // is also bit signed [7:0].\n"
-     "    for (const auto& [id, known] : associativeKeys_) {\n"
-     "        const auto& row = design_.typeEntry(id);\n"
-     "        if (row.value == element && key.isEquivalent(*known) &&\n"
-     "            sir::sameConstant(design_, row.elementDefault, preset))\n"
-     "            return sir::assocType(id);\n"
-     "    }\n"
-     "    sir::TypeEntry row;\n"
-     "    row.kind = sir::TypeEntryKind::Assoc;\n"
-     "    row.name = index.toString();\n"
-     "    row.value = element;\n"
-     "    row.elementDefault = preset;\n"
-     "    // A class key has one part, the handle, and no pattern layout: its order\n"
-     "    // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).\n"
-     "    if (!key.isClass()) row.keyLayout = patternLayout(key, sl);\n",
-     "    std::vector<Type> keyParts;\n"
-     "    // Arrays have one row when the standard makes their types equivalent, so\n"
-     "    // that one can be assigned to the other (7.9.9, 6.22.2): slang keeps a\n"
-     '    // type object for each declaration that writes "byte unsigned", and byte\n'
-     "    // is also bit signed [7:0].\n"
-     "    for (const auto& [id, known] : associativeKeys_) {\n"
-     "        const auto& row = design_.typeEntry(id);\n"
-     "        if (row.value == element && key.isEquivalent(*known) &&\n"
-     "            sir::sameConstant(design_, row.elementDefault, preset))\n"
-     "            return sir::assocType(id);\n"
-     "    }\n"
-     "    sir::TypeEntry row;\n"
-     "    row.kind = sir::TypeEntryKind::Assoc;\n"
-     "    row.name = index.toString();\n"
-     "    row.value = element;\n"
-     "    row.elementDefault = preset;\n"
-     "    // A class key has one part, the handle, and no pattern layout: its order\n"
-     "    // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).\n"
-     "    if (!key.isClass()) row.keyLayout = patternLayout(key, sl);\n"
-     "    if (const auto* record = unpackedStruct(key)) {\n"
-     "        for (const auto* field : record->fields) {\n"
-     "            const auto part = typeOf(field->getType(), sl);\n"
-     "            if (!sir::isIntegral(part) && part.kind != sir::TypeKind::String)\n"
-     '                unsupported(sl, "associative key field of this type");\n'
-     "            keyParts.push_back(part);\n"
-     "        }\n"
-     "    } else\n"
-     "        keyParts.push_back(typeOf(key, sl));\n"),
+    ('front: the index class of an associative array is registered after the search for its type', 'src/front/lower_container.cpp', '    // The parts of the key before the search: an index class is registered\n    // with its properties, and one of them can make the row searched for.\n    std::vector<Type> keyParts;\n    if (const auto record = recordOf(key)) {\n        if (record->tag() != nullptr) unsupported(sl, "a tagged union as an associative key");\n        for (const auto& field : record->parts()) {\n            const auto part = typeOf(field.getType(), sl);\n            if (!sir::isIntegral(part) && part.kind != sir::TypeKind::String)\n                unsupported(sl, "associative key field of this type");\n            keyParts.push_back(part);\n        }\n    } else\n        keyParts.push_back(typeOf(key, sl));\n    // Arrays have one row when the standard makes their types equivalent, so\n    // that one can be assigned to the other (7.9.9, 6.22.2): slang keeps a\n    // type object for each declaration that writes "byte unsigned", and byte\n    // is also bit signed [7:0].\n    for (const auto& [id, known] : associativeKeys_) {\n        const auto& row = design_.typeEntry(id);\n        if (row.value == element && key.isEquivalent(*known) &&\n            sir::sameConstant(design_, row.elementDefault, preset))\n            return sir::assocType(id);\n    }\n    sir::TypeEntry row;\n    row.kind = sir::TypeEntryKind::Assoc;\n    row.name = index.toString();\n    row.value = element;\n    row.elementDefault = preset;\n    // A class key has one part, the handle, and no pattern layout: its order\n    // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).\n    if (!key.isClass()) row.keyLayout = patternLayout(key, sl);\n', '    std::vector<Type> keyParts;\n    // Arrays have one row when the standard makes their types equivalent, so\n    // that one can be assigned to the other (7.9.9, 6.22.2): slang keeps a\n    // type object for each declaration that writes "byte unsigned", and byte\n    // is also bit signed [7:0].\n    for (const auto& [id, known] : associativeKeys_) {\n        const auto& row = design_.typeEntry(id);\n        if (row.value == element && key.isEquivalent(*known) &&\n            sir::sameConstant(design_, row.elementDefault, preset))\n            return sir::assocType(id);\n    }\n    sir::TypeEntry row;\n    row.kind = sir::TypeEntryKind::Assoc;\n    row.name = index.toString();\n    row.value = element;\n    row.elementDefault = preset;\n    // A class key has one part, the handle, and no pattern layout: its order\n    // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).\n    if (!key.isClass()) row.keyLayout = patternLayout(key, sl);\n    if (const auto record = recordOf(key)) {\n        if (record->tag() != nullptr) unsupported(sl, "a tagged union as an associative key");\n        for (const auto& field : record->parts()) {\n            const auto part = typeOf(field.getType(), sl);\n            if (!sir::isIntegral(part) && part.kind != sir::TypeKind::String)\n                unsupported(sl, "associative key field of this type");\n            keyParts.push_back(part);\n        }\n    } else\n        keyParts.push_back(typeOf(key, sl));\n'),
     # $cast between types that can never be cast (tools/gen_impossible_cast_matrix.py).
     ("front: a cast to a class does not look at the type of its source",
      "src/front/lower_class.cpp",
@@ -4793,14 +4725,9 @@ MUTANTS = [
      'property.getInitializer() != nullptr || l.initialized ||',
      'property.getInitializer() != nullptr ||'),
     # Whole copies of containers of structures (tools/gen_struct_container_copy_matrix.py).
-    ('front: a copy of a container of structures writes only its first member',
-     'src/front/lower_assign.cpp',
-     '        for (std::uint32_t k = 0; k < leafCount(record); ++k)\n            storePlace(storagePlace(leafAt(dst, k)), values[k], false, sl);',
-     '        for (std::uint32_t k = 0; k < 1; ++k)\n            storePlace(storagePlace(leafAt(dst, k)), values[k], false, sl);'),
+    ('front: a copy of a container of structures writes only its first member', 'src/front/lower_assign.cpp', '        for (std::uint32_t k = 0; k < leafCount(record.type()); ++k)\n            storePlace(storagePlace(leafAt(dst, k)), values[k], false, sl);', '        for (std::uint32_t k = 0; k < 1; ++k)\n            storePlace(storagePlace(leafAt(dst, k)), values[k], false, sl);'),
     # The conditional operator on unpacked structures (tools/gen_struct_conditional_matrix.py).
-    ("front: a conditional of structures is not an aggregate conditional", "src/front/lower_struct.cpp",
-     "    const bool record = unpackedStruct(t) != nullptr;\n    if ((t.getCanonicalType()",
-     "    const bool record = false;\n    if ((t.getCanonicalType()"),
+    ('front: a conditional of structures is not an aggregate conditional', 'src/front/lower_struct.cpp', '    const bool record = recordOf(t).has_value();\n    if ((t.getCanonicalType()', '    const bool record = false;\n    if ((t.getCanonicalType()'),
     # Time literals in expressions (tools/gen_time_literal_matrix.py).
     # %p of class handles (tools/gen_pattern_handle_matrix.py).
     ("vm: a handle's number counts every object", "src/vm/vm.cpp",
@@ -4938,10 +4865,7 @@ MUTANTS = [
     ("front: a locator's item is bound to the first element", 'src/front/lower_array.cpp',
      '        element.selects.push_back(select(lower, position, sl));\n',
      '        element.selects.push_back(select(lower, lower.constant(position.type, 0), sl));\n'),
-    ("vm: a record's leaves of a container of records all read the first member container",
-     "src/vm/vm.cpp",
-     "const auto& member = (*at.row->members)[at.row->leaf++];",
-     "const auto& member = (*at.row->members)[at.row->leaf++ % 1];"),
+    ("vm: a record's leaves of a container of records all read the first member container", 'src/vm/vm.cpp', 'const auto& member = (*row.members)[row.leaf++];', 'const auto& member = (*row.members)[row.leaf++ % 1];'),
     ("front: elements that are associative arrays are compared by position (11.4.11, #350)",
      "src/front/lower_container.cpp",
      "    if (left.type.kind == sir::TypeKind::Assoc) {\n        // Entries have keys",

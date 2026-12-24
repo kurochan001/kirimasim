@@ -1,0 +1,1 @@
+tagged_union_stale_packed_member.sv:20: error: the tag of the union does not name its member 'A' [top @ 1ns]

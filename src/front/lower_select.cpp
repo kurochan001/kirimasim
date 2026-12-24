@@ -195,7 +195,7 @@ Val Lowerer::lowerElementSelect(const ast::Expression& e) {
         return coerce(emit(Op::IdxPartsel, bits, {row.op, pos.op}, sl), leaf, sl);
     }
     if (vt.isUnpackedArray()) {
-        if (structElement(*e.type) != nullptr)
+        if (recordElement(*e.type).has_value())
             unsupported(sl, "unpacked structure used as a whole here");
         const std::optional<ArrayAccess> acc = arrayAccess(e);
         if (!acc) {

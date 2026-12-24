@@ -166,7 +166,7 @@ public:
         }
         if (method_.kind == MethodKind::Reduction) return reduce();
         if (isFixed(*method_.call->type)) lower_.unsupported(sl_, "an unpacked array as a value");
-        if (structContainer(*method_.call->type) != nullptr)
+        if (recordContainer(*method_.call->type).has_value())
             lower_.unsupported(sl_, "container of unpacked structures used as a whole here");
         return containers().front();
     }
@@ -253,11 +253,11 @@ private:
         const bool keep =
             !ordering && method_.with != nullptr && lower_.effects_.mayWrite(*method_.with);
         walk_.type = method_.type;
-        if (const auto* record = structContainer(*method_.type)) {
+        if (const auto record = recordContainer(*method_.type)) {
             const auto from = lower_.storageOf(*method_.self, sl_);
             if (ordering || !from)
                 lower_.unsupported(sl_, "container of unpacked structures used as a whole here");
-            captureMembers(*from, leafCount(*record), keep);
+            captureMembers(*from, leafCount(record->type()), keep);
         } else if (isFixed(*method_.type)) {
             walk_.fixed = lower_.storageOf(*method_.self, sl_);
             if (!walk_.fixed) lower_.unsupported(sl_, "array method on this source representation");
@@ -574,7 +574,7 @@ private:
     /// the leaves of its type.
     std::vector<Val> clauseValues(const ArrayItem& item, const Val& position) {
         const auto& type = *method_.with->type;
-        if (structContainer(type) != nullptr)
+        if (recordContainer(type).has_value())
             lower_.unsupported(sl_, "container of unpacked structures used as a whole here");
         std::vector<Val> values;
         bound(walk_, item, position, [&] {
@@ -789,10 +789,10 @@ std::optional<Val> Lowerer::lowerIteratorIndex(const ast::CallExpression& call,
 
 std::vector<Type> Lowerer::containerRows(const ast::Type& t, slang::SourceLocation sl) {
     std::vector<ContainerLevel> levels;
-    const auto* record = structContainer(t, &levels);
-    if (record == nullptr) return {typeOf(t, sl)};
+    const auto record = recordContainer(t, &levels);
+    if (!record) return {typeOf(t, sl)};
     std::vector<Leaf> leaves;
-    structLeaves(*record, "", leaves);
+    structLeaves(record->type(), "", leaves);
     std::vector<Type> rows;
     rows.reserve(leaves.size());
     for (const auto& leaf : leaves)
@@ -803,14 +803,14 @@ std::vector<Type> Lowerer::containerRows(const ast::Type& t, slang::SourceLocati
 // One element of a container of structures, taken apart into the elements of
 // the member containers `rows`.
 std::vector<Val> Lowerer::elementMembers(const ast::Expression& item, const ast::Type& element,
-                                         const ast::UnpackedStructType& record,
-                                         const std::vector<Type>& rows, slang::SourceLocation sl) {
+                                         const Record& record, const std::vector<Type>& rows,
+                                         slang::SourceLocation sl) {
     std::vector<Type> inner;
     inner.reserve(rows.size());
     for (const auto& row : rows)
         inner.push_back(design_.typeEntry(row.detail).value);
     std::vector<Val> members;
-    if (structContainer(element) != nullptr) {
+    if (recordContainer(element).has_value()) {
         members = memberContainers(item, record, inner, sl);
     } else {
         aggregateValues(item, element, members, sl);
@@ -823,8 +823,7 @@ std::vector<Val> Lowerer::elementMembers(const ast::Expression& item, const ast:
     return members;
 }
 
-std::vector<Val> Lowerer::memberContainers(const ast::Expression& e,
-                                           const ast::UnpackedStructType& record,
+std::vector<Val> Lowerer::memberContainers(const ast::Expression& e, const Record& record,
                                            const std::vector<Type>& rows,
                                            slang::SourceLocation sl) {
     const ast::Expression* r = &e;
@@ -833,9 +832,13 @@ std::vector<Val> Lowerer::memberContainers(const ast::Expression& e,
                ast::ConversionKind::BitstreamCast &&
            r->as<ast::ConversionExpression>().operand().type->getCanonicalType().isUnpackedArray())
         r = &r->as<ast::ConversionExpression>().operand();
+    const auto sameRecord = [&](const ast::Type& type) {
+        const auto other = recordContainer(type);
+        return other && &other->type() == &record.type();
+    };
     const auto sourceOf = [&](const ast::Expression& source) {
         std::optional<Storage> from;
-        if (structContainer(*source.type) == &record) from = storageOf(source, sl);
+        if (sameRecord(*source.type)) from = storageOf(source, sl);
         if (!from) unsupported(sl, "container of unpacked structures used as a whole here");
         return *from;
     };
@@ -845,13 +848,13 @@ std::vector<Val> Lowerer::memberContainers(const ast::Expression& e,
         for (std::uint32_t k = 0; k < rows.size(); ++k)
             values.push_back(coerce(loadStorage(leafAt(from, k), sl), rows[k], sl));
     } else if (r->kind == ast::ExpressionKind::Conversion && appliesBounds(*r) &&
-               structContainer(*r->type) == &record) {
+               sameRecord(*r->type)) {
         const auto bounded = containerRows(*r->type, sl);
         values =
             memberContainers(r->as<ast::ConversionExpression>().operand(), record, bounded, sl);
         for (std::size_t k = 0; k < rows.size(); ++k)
             values[k] = coerce(coerce(values[k], bounded[k], sl), rows[k], sl);
-    } else if (const auto method = methodCall(*r); method && structContainer(*r->type) == &record) {
+    } else if (const auto method = methodCall(*r); method && sameRecord(*r->type)) {
         // The elements that an array method gives (VALUE_SEMANTICS.md 7.9).
         values = ArrayMethod(*this, *method, r->sourceRange.start()).containers();
         for (std::size_t k = 0; k < rows.size(); ++k)
@@ -867,7 +870,7 @@ std::vector<Val> Lowerer::memberContainers(const ast::Expression& e,
         for (std::size_t k = 0; k < rows.size(); ++k)
             values[k] = coerce(values[k], rows[k], sl);
     } else if (isPattern(*r) && r->type->isAssociativeArray()) {
-        values = associativePattern(*r, &record, rows);
+        values = associativePattern(*r, record, rows);
     } else if (isPattern(*r) && isDynamicContainer(*r->type)) {
         // Each element of the pattern taken apart into its members.
         const auto& element = *r->type->getArrayElementType();

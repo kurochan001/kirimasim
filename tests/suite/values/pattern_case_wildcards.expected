@@ -1,0 +1,7 @@
+01011: A 1011, A 10zz, A 10xx
+00111: A 0111, A 0111, A 0111
+010zz: A 10zz, A 10zz, A 10xx
+01x01: A 1x01, A 1x01, A 10xx
+110z1: B 10z1, B 10z1, B 10z1
+z1000: nothing, A 10zz, A 10xx
+x0100: nothing, nothing, A 0100

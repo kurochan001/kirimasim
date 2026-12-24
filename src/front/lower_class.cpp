@@ -135,11 +135,11 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
             std::vector<sir::ArrayDim> dims;
             const auto& element = arrayElement(property.getType(), dims);
             std::vector<ContainerLevel> levels;
-            if (const auto* record = structContainer(property.getType(), &levels)) {
+            if (const auto record = recordContainer(property.getType(), &levels)) {
                 // A container of structures: one member container per leaf
                 // (SIR_SPEC.md 4.2), each a field of its own.
                 std::vector<Leaf> leaves;
-                structLeaves(*record, "", leaves);
+                structLeaves(record->type(), "", leaves);
                 std::vector<sir::ClassField> fields;
                 fields.reserve(leaves.size());
                 for (const Leaf& l : leaves)
@@ -156,7 +156,7 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
                     design_.classes[id.index()].fields.push_back(std::move(field));
                 continue;
             }
-            if (structElement(property.getType()) != nullptr) {
+            if (recordElement(property.getType()).has_value()) {
                 // One field per leaf, named <property>.<member>, as a structure
                 // in slots or frame variables has one per leaf (SIR_SPEC.md 4.2).
                 // A leaf has an initializer when the property has one, when
@@ -243,10 +243,9 @@ void Lowerer::discoverClasses(const ast::RootSymbol& root) {
             return;
         }
         if (t.isUnpackedArray()) self(t.getArrayElementType()->getCanonicalType(), sl, self);
-        if (t.kind == ast::SymbolKind::UnpackedStructType)
-            for (const auto& field : t.as<ast::UnpackedStructType>().members())
-                if (field.kind == ast::SymbolKind::Field)
-                    self(field.template as<ast::FieldSymbol>().getType(), sl, self);
+        if (const auto record = recordOf(t))
+            for (const auto* field : record->fields())
+                self(field->getType(), sl, self);
     };
     VisitRandSequenceBlocks visitCode;
     auto visitor = ast::makeVisitor([&](auto& v, const auto& node) {
@@ -360,11 +359,11 @@ sir::VirtualSlotId Lowerer::virtualSlotOf(const ast::SubroutineSymbol& method) {
         parameter.refStatic = argument->flags.has(ast::VariableFlags::RefStatic);
         std::vector<sir::ArrayDim> outer;
         std::vector<ContainerLevel> levels;
-        if (const auto* record = structContainer(argument->getType(), &levels)) {
+        if (const auto record = recordContainer(argument->getType(), &levels)) {
             // One parameter per member container, as the method's own are
             // (SIR_SPEC.md 8).
             std::vector<Leaf> leaves;
-            structLeaves(*record, "", leaves);
+            structLeaves(record->type(), "", leaves);
             for (const Leaf& l : leaves) {
                 sir::ClassParameter leaf = parameter;
                 leaf.type = wrapLevels(levels, l, argument->location);
@@ -372,7 +371,7 @@ sir::VirtualSlotId Lowerer::virtualSlotOf(const ast::SubroutineSymbol& method) {
             }
             continue;
         }
-        if (unpackedStruct(arrayElement(argument->getType(), outer)) != nullptr) {
+        if (recordOf(arrayElement(argument->getType(), outer)).has_value()) {
             // One parameter per leaf, as the method's own parameters are
             // (SIR_SPEC.md 8), so that overrides compare leaf by leaf.
             std::vector<Leaf> leaves;
@@ -394,7 +393,7 @@ sir::VirtualSlotId Lowerer::virtualSlotOf(const ast::SubroutineSymbol& method) {
     }
     if (aggregateRet) {
         std::vector<Leaf> leaves;
-        if (structElement(ret) != nullptr)
+        if (recordElement(ret).has_value())
             structLeaves(ret, "", leaves);
         else
             leaves.push_back({"", &ret, {}});
@@ -423,9 +422,9 @@ void Lowerer::lowerClassMembers(std::size_t i) {
         const auto& property = member.as<ast::ClassPropertySymbol>();
         if (property.lifetime != ast::VariableLifetime::Static) continue;
         try {
-            const auto slot = structElement(property.getType()) != nullptr
+            const auto slot = recordElement(property.getType()).has_value()
                                   ? structSlots(property, property.location)
-                              : structContainer(property.getType()) != nullptr
+                              : recordContainer(property.getType()).has_value()
                                   ? structContainerSlots(property, property.location)
                                   : slotOf(property, property.location);
             design_.classes[i].statics.push_back({std::string(property.name), slot});
@@ -632,7 +631,7 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
         const auto& field = member.as<ast::ClassPropertySymbol>();
         if (field.lifetime == ast::VariableLifetime::Static) continue;
         const ast::Expression* init = field.getInitializer();
-        const bool structure = structElement(field.getType()) != nullptr;
+        const bool structure = recordElement(field.getType()).has_value();
         // An event without an initializer gets an event of its own when the
         // object is made (15.5, 6.8): a property, each element of an array
         // and each member of a structure.
@@ -653,7 +652,7 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
             continue;
         }
         const auto id = classFields_.at(&field);
-        if (const auto* record = structContainer(field.getType())) {
+        if (const auto record = recordContainer(field.getType())) {
             const auto values = memberContainers(
                 *init, *record, containerRows(field.getType(), field.location), field.location);
             for (std::uint32_t k = 0; k < values.size(); ++k)
@@ -798,8 +797,8 @@ std::optional<Lowerer::Place> Lowerer::classPlace(const ast::Expression& express
         return storagePlace(*storage);
     }
     // A structure property is its leaves (storageOf), not one place.
-    if (structElement(property->getType()) != nullptr ||
-        structContainer(property->getType()) != nullptr)
+    if (recordElement(property->getType()).has_value() ||
+        recordContainer(property->getType()).has_value())
         return {};
     const auto id = classFields_.at(property);
     const auto& field = design_.classes[id.declaring.index()].fields[id.index];

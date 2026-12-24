@@ -101,9 +101,9 @@ void Lowerer::qualifyReferenceBindings() {
         if (symbol->kind != ast::SymbolKind::FormalArgument) continue;
         const auto& type = symbol->as<ast::FormalArgumentSymbol>().getType();
         // A container of structures has one binding per member container.
-        const auto* record = structContainer(type);
+        const auto record = recordContainer(type);
         std::vector<Leaf> leaves;
-        structLeaves(record != nullptr ? *record : type, "", leaves);
+        structLeaves(record ? record->type() : type, "", leaves);
         for (std::uint32_t k = 0; k < leaves.size(); ++k)
             qualify(*symbol, sir::FrameVarId{first.index() + k});
     }
@@ -178,8 +178,8 @@ void Lowerer::captureForkEnvironment(const ast::Statement& stmt, sir::Process& c
         // The references to an unpacked structure are one per leaf, those to
         // a container of structures one per member container (SIR_SPEC.md 8).
         if (const auto found = b_.structFrames.find(&symbol); found != b_.structFrames.end()) {
-            const auto* record = structContainer(*e.type);
-            const auto count = leafCount(record != nullptr ? *record : *e.type);
+            const auto record = recordContainer(*e.type);
+            const auto count = leafCount(record ? record->type() : *e.type);
             for (std::uint32_t k = 0; k < count; ++k)
                 use(sir::FrameVarId{found->second.index() + k});
         }

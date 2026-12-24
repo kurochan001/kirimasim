@@ -135,7 +135,7 @@ const sir::SampledInput& Lowerer::sampledInput(const ast::ValueSymbol& source,
     storage.slot = fields.empty() ? slotOf(source, sl) : structSlots(source, sl);
     const auto* parent = &source.getType();
     for (const auto* field : fields) {
-        storage = leafAt(std::move(storage), leafOffset(*structElement(*parent), *field));
+        storage = leafAt(std::move(storage), leafOffset(theRecord(*parent), *field));
         parent = &field->getType();
     }
     const auto slot = storage.slot;

@@ -745,8 +745,7 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
             const bool value = s->kind == ast::SymbolKind::Variable ||
                                s->kind == ast::SymbolKind::Net ||
                                s->kind == ast::SymbolKind::FormalArgument;
-            const bool scope =
-                !value || unpackedStruct(s->as<ast::ValueSymbol>().getType()) != nullptr;
+            const bool scope = !value || recordOf(s->as<ast::ValueSymbol>().getType()).has_value();
             const Val row = constant(sir::u2(32), 0);
             dumpRefs_.push_back({row.op.asConst(), s, scope});
             ops.push_back(Operand::str(scope ? "scope" : "var"));

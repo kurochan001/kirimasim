@@ -439,6 +439,12 @@ bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen, b
                 if (mayWaitIn(*g.stmt, seen, checkDpi)) return true;
             return c.defaultCase != nullptr && mayWaitIn(*c.defaultCase, seen, checkDpi);
         }
+        case ast::StatementKind::PatternCase: {
+            const auto& c = s.as<ast::PatternCaseStatement>();
+            for (const auto& g : c.items)
+                if (mayWaitIn(*g.stmt, seen, checkDpi)) return true;
+            return c.defaultCase != nullptr && mayWaitIn(*c.defaultCase, seen, checkDpi);
+        }
         case ast::StatementKind::ForLoop:
             return mayWaitIn(s.as<ast::ForLoopStatement>().body, seen, checkDpi);
         case ast::StatementKind::ForeachLoop:
@@ -503,25 +509,56 @@ const ast::Symbol* ownSymbol(const ast::Expression& e) {
     return &member->member;
 }
 
-const ast::UnpackedStructType* unpackedStruct(const ast::Type& t) {
-    const ast::Type& c = t.getCanonicalType();
-    return c.kind == ast::SymbolKind::UnpackedStructType ? &c.as<ast::UnpackedStructType>()
-                                                         : nullptr;
+Record::Record(const ast::UnpackedUnionType& type) : type_(&type), fields_(type.fields) {
+    // Four states also for a union of one member, as its tag too is
+    // undefined at first (11.9).
+    const auto width = std::max(1, std::bit_width(type.fields.size() - 1));
+    tag_ = &type.getCompilation().getType(static_cast<slang::bitwidth_t>(width),
+                                          ast::IntegralFlags::FourState);
 }
 
-const ast::UnpackedStructType* structElement(const ast::Type& t) {
+std::vector<Record::Part> Record::parts() const {
+    std::vector<Part> parts;
+    parts.reserve(fields_.size() + 1);
+    if (tag_ != nullptr) parts.push_back({nullptr, tag_});
+    for (const auto* field : fields_)
+        if (!field->getType().isVoid()) parts.push_back({field, &field->getType()});
+    return parts;
+}
+
+std::optional<Record> recordOf(const ast::Type& t) {
+    const ast::Type& c = t.getCanonicalType();
+    if (const auto* structure = c.as_if<ast::UnpackedStructType>()) return Record(*structure);
+    if (const auto* tagged = c.as_if<ast::UnpackedUnionType>(); tagged && tagged->isTagged)
+        return Record(*tagged);
+    return std::nullopt;
+}
+
+namespace {
+
+const ast::Type& elementOfArrays(const ast::Type& t) {
     const ast::Type* c = &t.getCanonicalType();
     while (c->kind == ast::SymbolKind::FixedSizeUnpackedArrayType)
         c = &c->as<ast::FixedSizeUnpackedArrayType>().elementType.getCanonicalType();
-    return unpackedStruct(*c);
+    return *c;
+}
+
+}  // namespace
+
+std::optional<Record> recordElement(const ast::Type& t) { return recordOf(elementOfArrays(t)); }
+
+Record theRecord(const ast::Type& t) {
+    const ast::Type& c = elementOfArrays(t);
+    if (const auto* tagged = c.as_if<ast::UnpackedUnionType>()) return Record(*tagged);
+    return Record(c.as<ast::UnpackedStructType>());
 }
 
 bool hasEventLeaves(const ast::Type& t) {
     if (t.isEvent()) return true;
     if (t.isArray()) return hasEventLeaves(*t.getArrayElementType());
-    if (const auto* structure = unpackedStruct(t))
-        for (const auto* field : structure->fields)
-            if (hasEventLeaves(field->getType())) return true;
+    if (const auto structure = recordOf(t))
+        for (const auto& field : structure->parts())
+            if (hasEventLeaves(field.getType())) return true;
     return false;
 }
 
@@ -530,7 +567,7 @@ void structLeaves(const ast::Type& t, const std::string& prefix, std::vector<Lea
                   const slang::ConstantValue* value) {
     // An array of structures adds its dimensions to every leaf of the
     // structure (SIR_SPEC.md 4.2).
-    if (structElement(t) == nullptr) {
+    if (!recordElement(t).has_value()) {
         out.push_back({prefix, &t, outer, initialized, initialized ? value : nullptr});
         return;
     }
@@ -546,35 +583,37 @@ void structLeaves(const ast::Type& t, const std::string& prefix, std::vector<Lea
     // UnpackedStructType::getDefaultValue composes it (7.2.2): an enclosing
     // member's initializer wins over the defaults inside it, and a member's
     // own initializer gives its folded constant.
-    const auto& fields = unpackedStruct(*c)->fields;
-    const bool parts = value != nullptr && value->isUnpacked() && value->size() == fields.size();
-    for (std::size_t k = 0; k < fields.size(); ++k) {
-        const ast::FieldSymbol* f = fields[k];
-        const ast::Expression* init = f->getInitializer();
+    const auto parts = theRecord(*c).parts();
+    // A tagged union's value has another shape: no leaf of it is known to be
+    // one value.
+    const bool known = value != nullptr && value->isUnpacked() && value->size() == parts.size();
+    for (std::size_t k = 0; k < parts.size(); ++k) {
+        const auto& f = parts[k];
+        const ast::Expression* init = f.getInitializer();
         const slang::ConstantValue* member = nullptr;
         if (initialized)
-            member = parts ? &value->elements()[k] : nullptr;
+            member = known ? &value->elements()[k] : nullptr;
         else if (init != nullptr && init->getConstant() != nullptr && !init->getConstant()->bad())
             member = init->getConstant();
-        structLeaves(f->getType(), prefix + "." + std::string(f->name), out, dims,
+        structLeaves(f.getType(), prefix + "." + std::string(f.name()), out, dims,
                      initialized || init != nullptr, member);
     }
 }
 
 std::uint32_t leafCount(const ast::Type& t) {
-    const ast::UnpackedStructType* st = structElement(t);
-    if (st == nullptr) return 1;
+    const auto st = recordElement(t);
+    if (!st) return 1;
     std::uint32_t n = 0;
-    for (const ast::FieldSymbol* f : st->fields)
-        n += leafCount(f->getType());
+    for (const auto& f : st->parts())
+        n += leafCount(f.getType());
     return n;
 }
 
-std::uint32_t leafOffset(const ast::UnpackedStructType& st, const ast::FieldSymbol& f) {
+std::uint32_t leafOffset(const Record& st, const ast::FieldSymbol& f) {
     std::uint32_t n = 0;
-    for (const ast::FieldSymbol* g : st.fields) {
-        if (g == &f) break;
-        n += leafCount(g->getType());
+    for (const auto& g : st.parts()) {
+        if (g.field == &f) break;
+        n += leafCount(g.getType());
     }
     return n;
 }
@@ -863,7 +902,7 @@ sir::SlotId Lowerer::slotOf(const ast::ValueSymbol& v, slang::SourceLocation sl)
         owner = subroutineOf(*sub, sl);
         if (auto it = slots_.find(&v); it != slots_.end()) return it->second;
     }
-    if (structElement(v.getType()) != nullptr || structContainer(v.getType()) != nullptr)
+    if (recordElement(v.getType()).has_value() || recordContainer(v.getType()).has_value())
         unsupported(sl, "unpacked structure used as a whole here");
     const sir::SlotId id = newSlot(v, "", v.getType(), {}, sl);
     if (owner) design_.slot(id).subroutine = *owner;
@@ -897,7 +936,7 @@ std::optional<sir::InstanceId> Lowerer::declaringInstance(const ast::Symbol& s) 
 sir::SlotId Lowerer::paramSlot(const ast::ParameterSymbol& p, slang::SourceLocation sl) {
     if (auto it = slots_.find(&p); it != slots_.end()) return it->second;
     if (auto it = structSlots_.find(&p); it != structSlots_.end()) return it->second;
-    const bool record = structElement(p.getType()) != nullptr;
+    const bool record = recordElement(p.getType()).has_value();
     std::vector<sir::ArrayDim> dims;
     const ast::Type& et = arrayElement(p.getType(), dims);
     if (et.isUnpackedArray())
@@ -1112,7 +1151,7 @@ sir::FrameVarId Lowerer::frameVarOf(const ast::VariableSymbol& v, slang::SourceL
     std::vector<sir::ArrayDim> dims;
     const ast::Type& et = arrayElement(v.getType(), dims);
     if ((et.isUnpackedArray() && !isDynamicContainer(et) && !et.isAssociativeArray()) ||
-        (!dims.empty() && unpackedStruct(et) != nullptr))
+        (!dims.empty() && recordOf(et).has_value()))
         unsupported(sl, "automatic variable of type '" + v.getType().toString() + "'");
     const sir::Type t = storageLeafType(et, dims, {}, sl);
     const auto id = static_cast<sir::FrameVarId>(frameVars().size());
@@ -1160,6 +1199,10 @@ void Lowerer::noteRead(const sir::SlotRange& r) {
     if (b_.timingControls != 0) return;
     if (b_.actions == 0 && b_.classReferenceDepth == 0)
         b_.reads.push_back({sir::physicalRange(design_, r), b_.throughHandle});
+}
+
+void Lowerer::noteTags(const std::vector<NotedRead>& tags) {
+    b_.reads.insert(b_.reads.end(), tags.begin(), tags.end());
 }
 
 std::vector<sir::SlotRange> Lowerer::readsOf(const std::vector<NotedRead>& reads,
@@ -2617,14 +2660,14 @@ void Lowerer::declareScope(const ast::Scope& scope) {
             case ast::SymbolKind::Net: {
                 const auto& v = member.as<ast::ValueSymbol>();
                 try {
-                    if (structContainer(v.getType()) != nullptr) {
+                    if (recordContainer(v.getType()).has_value()) {
                         // One member container each, empty at first.
                         const sir::SlotId first = structContainerSlots(v, v.location);
                         if (declaredInitializer(v) != nullptr)
                             lowerStaticInit(member.as<ast::VariableSymbol>(), first, v.location);
                         break;
                     }
-                    if (structElement(v.getType()) != nullptr) {
+                    if (recordElement(v.getType()).has_value()) {
                         // One slot per member; the initial value or the
                         // members' defaults (7.2.2) in static-init.
                         const sir::SlotId first = structSlots(v, v.location);
@@ -3996,11 +4039,11 @@ void Lowerer::lowerStaticInit(const ast::VariableSymbol& v, sir::SlotId slot,
         evalSymbol_ = savedEval;
     };
     try {
-        if (const auto* record = structContainer(v.getType())) {
+        if (const auto record = recordContainer(v.getType())) {
             Storage dst;
             dst.slot = slot;
             storeMembers(dst, *record, *declaredInitializer(v), sl);
-        } else if (structElement(v.getType()) != nullptr) {
+        } else if (recordElement(v.getType()).has_value()) {
             // The initializer, or else the members' defaults (7.2.2).
             Stores stores;
             Storage dst;

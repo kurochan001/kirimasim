@@ -92,7 +92,7 @@ kirimasim が未対応とする 132 本のうち、58 本は Verilator か Xezim
 
 1. **UVM を止めている 2 つの書き方。** UVM のテスト 57 本が先へ進みます。同じ日にさらに調べると、`uvm_sequence_library` にはあと 3 つの書き方も必要でした（[提案](uvm-library-forms-proposal.ja.md)）。
 2. **複数の信号をまとめたポート**（67 本）。Icarus Verilog、Lyra、Xezim は対応しています。2026-12-24 に対応しました（[提案と結果](multi-signal-ports-proposal.ja.md)）。
-3. **tagged union とパターン照合**（98 本）。1 つの仕組みです。
+3. **tagged union とパターン照合**（98 本）。1 つの仕組みです。2026-12-24 に対応しました（[提案と結果](tagged-unions-proposal.ja.md)）。
 4. **P16 の残り：** アサーションと checker（248 本）。計画は承認済みです。
 5. **VPI。** #265〜#273 に分けて進めます。
 

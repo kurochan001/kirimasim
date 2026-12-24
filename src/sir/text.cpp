@@ -433,6 +433,8 @@ std::string patternLayoutText(const Design& d, const PatternLayout& p) {
         case Kind::TaggedUnion: out = "tagged-union"; break;
         case Kind::Container: out = "container"; break;
         case Kind::Handle: out = "handle"; break;
+        case Kind::Tagged: out = "tagged"; break;
+        case Kind::PackedTagged: out = "packed-tagged"; break;
     }
     if (p.value != voidType()) out += " " + toString(p.value);
     if (p.element != kNone) out += " !p" + std::to_string(p.element.index());
@@ -443,9 +445,12 @@ std::string patternLayoutText(const Design& d, const PatternLayout& p) {
         out +=
             e.value.index() < d.constants.size() ? constantText(d.constants[e.value.index()]) : "?";
     }
-    for (const auto& m : p.members)
-        out += " member " + quoted(m.name) + (m.escaped ? " escaped:" : ":") + "!p" +
-               std::to_string(m.layout.index()) + "@" + std::to_string(m.lsb);
+    for (const auto& m : p.members) {
+        out += " member " + quoted(m.name) + (m.escaped ? " escaped:" : ":");
+        out += m.layout == kNone
+                   ? std::string("void")
+                   : "!p" + std::to_string(m.layout.index()) + "@" + std::to_string(m.lsb);
+    }
     return out;
 }
 

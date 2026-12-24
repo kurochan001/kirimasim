@@ -1181,6 +1181,7 @@ private:
                     const auto& key = d_.patterns[t.keyLayout.index()];
                     std::vector<Type> expected;
                     if (key.kind == PatternLayout::Kind::PackedRecord ||
+                        key.kind == PatternLayout::Kind::PackedTagged ||
                         key.kind == PatternLayout::Kind::Integral ||
                         key.kind == PatternLayout::Kind::Enumeration ||
                         key.kind == PatternLayout::Kind::String)

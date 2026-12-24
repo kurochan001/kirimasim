@@ -1,0 +1,11 @@
+0: idle
+1: zero
+2: negative -5
+3: number 7
+4: word abc
+5: a word
+6: pair with hi 0
+7: pair lo -3 hi 200
+8: pair with hi 9
+9: stop
+10: go -9

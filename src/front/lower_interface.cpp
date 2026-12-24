@@ -172,10 +172,10 @@ Lowerer::Storage Lowerer::interfaceStorage(const ast::MemberAccessExpression& me
     const auto interface = receiver.type.detail.index();
     // One binding for each single variable the member is stored in, as a
     // static reference has (SIR_SPEC.md 3.2.3, 4.2).
-    const ast::UnpackedStructType* record = structContainer(type);
+    const auto record = recordContainer(type);
     std::vector<Leaf> leaves;
-    if (record != nullptr)
-        structLeaves(*record, "", leaves);
+    if (record)
+        structLeaves(record->type(), "", leaves);
     else
         structLeaves(type, "", leaves);
     const auto found = [&] {
@@ -195,9 +195,9 @@ Lowerer::Storage Lowerer::interfaceStorage(const ast::MemberAccessExpression& me
                 decl = b->as<ast::ClockingBlockSymbol>().find(target->name);
             if (!decl || !decl->isValue()) unsupported(sl, "unbound virtual interface member");
             const auto& value = decl->as<ast::ValueSymbol>();
-            firsts.push_back(record != nullptr                ? structContainerSlots(value, sl)
-                             : structElement(type) != nullptr ? structSlots(value, sl)
-                                                              : slotOf(value, sl));
+            firsts.push_back(record                            ? structContainerSlots(value, sl)
+                             : recordElement(type).has_value() ? structSlots(value, sl)
+                                                               : slotOf(value, sl));
         }
         for (std::uint32_t k = 0; k < leaves.size(); ++k) {
             sir::InterfaceMember m{name + leaves[k].path, {}, {}};
@@ -206,7 +206,7 @@ Lowerer::Storage Lowerer::interfaceStorage(const ast::MemberAccessExpression& me
             std::vector<sir::ArrayDim> dims;
             if (!m.slots.empty())
                 m.type = design_.slot(m.slots.front()).type;
-            else if (record == nullptr)
+            else if (!record)
                 m.type = typeOf(arrayElement(*leaves[k].type, dims), sl);
             else
                 unsupported(sl, "unbound virtual interface member");

@@ -428,7 +428,7 @@ private:
     }
     void declare(ast::VariableSymbol& v, const ast::Expression* init) {
         // A container of structures takes no initializer.
-        const bool assigned = init != nullptr && structContainer(v.getType()) != nullptr;
+        const bool assigned = init != nullptr && recordContainer(v.getType()).has_value();
         if (init != nullptr && !assigned) v.setInitializer(*init);
         declare(v);
         if (assigned) assign(name(v), *init, v.location);
@@ -1391,9 +1391,9 @@ void Lowerer::lowerProductionReturn(const ast::Expression* e, SourceLocation sl)
 }
 
 void Lowerer::reserveFrame(const ast::VariableSymbol& v, SourceLocation sl) {
-    if (structContainer(v.getType()) != nullptr)
+    if (recordContainer(v.getType()).has_value())
         structContainerFrameVars(v, sl);
-    else if (structElement(v.getType()) != nullptr)
+    else if (recordElement(v.getType()).has_value())
         structFrameVars(v, sl);
     else
         frameVarOf(v, sl);

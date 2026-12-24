@@ -139,6 +139,14 @@ struct Survey {
                 self.visitDefault(s);
                 path.conditions.resize(size);
             },
+            [&](auto& self, const ast::PatternCaseStatement& s) {
+                // Its items are not values of a state: they only make the
+                // writes depend on the expression.
+                const auto size = path.conditions.size();
+                path.conditions.push_back(&s.expr);
+                self.visitDefault(s);
+                path.conditions.resize(size);
+            },
             [&](auto& self, const ast::CaseStatement& s) {
                 const auto [symbol, part] = target(s.expr);
                 if (symbol) {

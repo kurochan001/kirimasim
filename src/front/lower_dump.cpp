@@ -164,7 +164,7 @@ void Lowerer::dumpMembers(const ast::Scope& scope, std::uint32_t row, bool named
     // no scope, and its variables have no hierarchical name.
     if (named)
         for (const ast::Symbol& m : scope.members())
-            if (isValueMember(m) && unpackedStruct(m.as<ast::ValueSymbol>().getType()) == nullptr)
+            if (isValueMember(m) && !recordOf(m.as<ast::ValueSymbol>().getType()).has_value())
                 dumpVariable(m.as<ast::ValueSymbol>(), row);
     const auto instances = [&](const ast::InstanceArraySymbol& a, const auto& self) -> void {
         for (const ast::Symbol* e : a.elements) {
@@ -177,7 +177,7 @@ void Lowerer::dumpMembers(const ast::Scope& scope, std::uint32_t row, bool named
     for (const ast::Symbol& m : scope.members()) {
         switch (m.kind) {
             case ast::SymbolKind::Variable:
-                if (named && unpackedStruct(m.as<ast::VariableSymbol>().getType()) != nullptr)
+                if (named && recordOf(m.as<ast::VariableSymbol>().getType()).has_value())
                     dumpStruct(m.as<ast::VariableSymbol>(), row);
                 break;
             case ast::SymbolKind::Instance: dumpInstance(m.as<ast::InstanceSymbol>(), row); break;
@@ -255,24 +255,28 @@ void Lowerer::dumpStruct(const ast::VariableSymbol& v, std::uint32_t row) {
     // A fork scope with the members as its variables (21.7.5).
     const auto it = structSlots_.find(&v);
     if (!inSlot(v) || it == structSlots_.end()) return;
+    // The members of a tagged union have a value only while the tag names
+    // them, which a variable of a waveform cannot say: it is left out here
+    // and as a member (WAVEFORM.md 2).
+    const Record type = theRecord(v.getType());
+    if (type.tag() != nullptr) return;
     const std::string path = v.getHierarchicalPath();
-    dumpFields(*unpackedStruct(v.getType()), it->second,
-               addDumpScope(v, path, sir::DumpScopeKind::Fork, row));
+    dumpFields(type, it->second, addDumpScope(v, path, sir::DumpScopeKind::Fork, row));
 }
 
-void Lowerer::dumpFields(const ast::UnpackedStructType& st, sir::SlotId first, std::uint32_t row) {
-    for (const ast::FieldSymbol* f : st.fields) {
-        const sir::SlotId s{first.index() + leafOffset(st, *f)};
-        std::optional<DumpShape> shape = dumpShape(f->getType());
-        if (unpackedStruct(f->getType()) != nullptr || !shape || !design_.slot(s).dims.empty())
-            continue;
+void Lowerer::dumpFields(const Record& st, sir::SlotId first, std::uint32_t row) {
+    for (const auto& f : st.parts()) {
+        const sir::SlotId s{first.index() + leafOffset(st, *f.field)};
+        std::optional<DumpShape> shape = dumpShape(f.getType());
+        if (recordOf(f.getType()).has_value() || !shape || !design_.slot(s).dims.empty()) continue;
         design_.dumpVars.push_back(
-            {row, std::string(f->name), std::move(shape->range), shape->type, shape->width, s});
+            {row, std::string(f.name()), std::move(shape->range), shape->type, shape->width, s});
     }
-    for (const ast::FieldSymbol* f : st.fields)
-        if (const ast::UnpackedStructType* inner = unpackedStruct(f->getType()))
-            dumpFields(*inner, sir::SlotId{first.index() + leafOffset(st, *f)},
-                       addDumpScope(*f, design_.dumpScopes[row].path + "." + std::string(f->name),
+    for (const auto& f : st.parts())
+        if (const auto inner = recordOf(f.getType()); inner && inner->tag() == nullptr)
+            dumpFields(*inner, sir::SlotId{first.index() + leafOffset(st, *f.field)},
+                       addDumpScope(*f.field,
+                                    design_.dumpScopes[row].path + "." + std::string(f.name()),
                                     sir::DumpScopeKind::Fork, row));
 }
 

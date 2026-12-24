@@ -193,9 +193,13 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
                 sites.decisions.emplace(&s, point(sl, "branch", "true"));
                 point(sl, "branch", "false");
                 break;
-            case K::Case: {
+            case K::Case:
+            case K::PatternCase: {
                 sites.decisions.emplace(&s, static_cast<std::uint32_t>(design_.codePoints.size()));
-                for (std::size_t i = 0; i < s.as<ast::CaseStatement>().items.size(); ++i)
+                const auto items = s.kind == K::Case
+                                       ? s.as<ast::CaseStatement>().items.size()
+                                       : s.as<ast::PatternCaseStatement>().items.size();
+                for (std::size_t i = 0; i < items; ++i)
                     point(sl, "branch", std::to_string(i));
                 point(sl, "branch", "default");
                 break;
