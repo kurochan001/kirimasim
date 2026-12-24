@@ -450,7 +450,7 @@ instance $unit
 subroutine used
 subroutine unused
 subroutine of the package helper
-argument by name: 0
+argument by name: 1
 argument outside a call: none
 target is the variable: 1
 target is itself again: 1
