@@ -151,20 +151,12 @@ void Lowerer::finishEventNba(EventNbaCapture& capture, const ast::TimingControl&
     const auto& control = timing.kind == ast::TimingControlKind::RepeatedEvent
                               ? timing.as<ast::RepeatedEventControl>().event
                               : timing;
-    std::vector<const ast::TimingControl*> items;
-    if (control.kind == ast::TimingControlKind::SignalEvent)
-        items.push_back(&control);
-    else if (control.kind == ast::TimingControlKind::EventList)
-        for (const auto* item : control.as<ast::EventListControl>().events)
-            items.push_back(item);
-    else
-        unsupported(sl, "this nonblocking event control");
+    const auto items = eventTerms(control);
+    if (items.empty()) unsupported(sl, "this nonblocking event control");
     bool needsBinding = false;
     std::vector<std::vector<const ast::Expression*>> indices;
     for (const auto* item : items) {
-        if (item->kind != ast::TimingControlKind::SignalEvent)
-            unsupported(sl, "this nonblocking event control");
-        const auto& expr = item->as<ast::SignalEventControl>().expr;
+        const auto& expr = item->expr;
         indices.push_back(clockvarIndices(expr));
         needsBinding = needsBinding || isNamedEvent(expr) || !indices.back().empty();
     }
@@ -182,7 +174,7 @@ void Lowerer::finishEventNba(EventNbaCapture& capture, const ast::TimingControl&
         setBlock(bind);
     }
     for (std::size_t i = 0; i < items.size(); ++i) {
-        const auto& subject = items[i]->as<ast::SignalEventControl>();
+        const auto& subject = *items[i];
         const auto at = subject.expr.sourceRange.start();
         if (readsAutomatic(subject.expr) ||
             (subject.iffCondition != nullptr && readsAutomatic(*subject.iffCondition)))

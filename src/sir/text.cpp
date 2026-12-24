@@ -519,6 +519,7 @@ std::string toText(const Design& d) {
                (inst.kind == InstanceKind::Package   ? " package"
                 : inst.kind == InstanceKind::Unit    ? " unit"
                 : inst.kind == InstanceKind::Program ? " program"
+                : inst.kind == InstanceKind::Checker ? " checker"
                                                      : "") +
                "\n";
     }

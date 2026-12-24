@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Generate the matrix of concurrent assertions in procedures (IEEE 1800-2023
 9.2.2.2.1, 16.14.6 and 16.14.6.1; P16 M3,
-docs/notes/p16-m3-procedural-assertions-proposal.md) in tests/suite/proc/.
+docs/notes/p16-m3-procedural-assertions-proposal.md) in tests/suite/proc/, and
+the same assertions in a checker that the procedure instantiates (17.3).
 
   tools/gen_procedural_assertion_matrix.py           # writes the files
   tools/gen_procedural_assertion_matrix.py --check   # exit 1 if a file differs
@@ -29,6 +30,9 @@ import sva_oracle  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "tests/suite/proc"
 PREFIX = "sva_procedure_"
+# A static assertion of a checker in a procedure is as if it stood there (17.3):
+# the same steps and the same output as the test of PREFIX with this name.
+CHECKER = "checker_procedure_"
 VERSION = 1
 STEPS = 40
 
@@ -49,6 +53,9 @@ PROCEDURES = {
     # The program runs after the Observed region of the clock event.
     "program": ("initial forever @(posedge clk) if (en)", "posedge clk", False),
 }
+# The clock that a checker with a checker inside gets, where the assertion
+# writes none.
+NESTED_CLOCKS = {name: "posedge clk" for name in PROCEDURES} | {"iff": "posedge clk iff en"}
 # name: (declaration or loop, the two operands, the value kept or None).
 OPERANDS = {
     "fixed": ("", "a[1]", "b[1]", None),
@@ -143,7 +150,32 @@ def lines_of(procedure, operands, prop, steps, disabled, cover):
     return "".join(line + "\n" for _, _, line in sorted(lines))
 
 
-def test(procedure, operands, prop, disable=False, cover=False):
+def in_checker(assertion, actuals, how, clock, disable):
+    """The checker with the assertion, and the statement that instantiates it.
+
+    The clock and the disable condition are actual arguments, or the defaults
+    $inferred_clock and $inferred_disable (16.14.7, 17.4)."""
+    formals = [f"untyped {name}" for name in actuals]
+    formals += ["event tick = $inferred_clock", "untyped off = $inferred_disable"]
+    given = list(actuals.values())
+    if clock:
+        given.append(f".tick({clock})")
+    if disable:
+        given.append(".off(r)")
+    text = [f"checker watch({', '.join(formals)});", *("  " + line for line in assertion),
+            "endchecker"]
+    if how == "nested":
+        names = [*actuals, "tick", "off"]
+        text += [f"checker outer({', '.join(formals)});", f"  watch w({', '.join(names)});",
+                 "endchecker"]
+    positional = [x for x in given if not x.startswith(".")]
+    named = [x for x in given if x.startswith(".")]
+    if named:
+        positional = [f".{name}({x})" for name, x in actuals.items()]
+    return text, [f"{'outer' if how == 'nested' else 'watch'} c({', '.join(positional + named)});"]
+
+
+def test(procedure, operands, prop, disable=False, cover=False, how=None):
     name = PREFIX + procedure + "_" + operands + "_" + prop
     name += "_disable" if disable else "_cover" if cover else ""
     rng = random.Random(zlib.crc32(name.encode()))
@@ -160,8 +192,19 @@ def test(procedure, operands, prop, disable=False, cover=False):
 
     before, clock, default = PROCEDURES[procedure]
     around, x, y, value = OPERANDS[operands]
+    checkers = []
+    if how:
+        name = CHECKER + name.removeprefix(PREFIX) + ("" if how == "args" else "_" + how)
+        actuals = {"x": x, "y": y, "t": "t"}
+        # An implicit sensitivity has no name for a default disable iff.
+        given = disable and (procedure in ("comb", "latch") or how == "nested")
+        written, clock = clock or (how == "nested" and NESTED_CLOCKS.get(procedure)), "tick"
+        # An action of a checker cannot name an automatic variable (17.3).
+        x, y, value = "x", "y", None
+        expected = "".join(" ".join(line.split()[:2]) + "\n" for line in expected.splitlines())
     body = PROPERTIES[prop][0].format(x=x, y=y)
-    body = ("disable iff (r) " if disable else "") + body
+    if disable:
+        body = f"disable iff ({'off' if how else 'r'}) {body}"
     body = f"@({clock}) {body}" if clock else body
     shown = f', {value}' if value else ""
     form = "%0d {}" + (" %0d" if value else "")
@@ -171,6 +214,8 @@ def test(procedure, operands, prop, disable=False, cover=False):
     label = "check: " if operands == "fixed" else ""
     directive = "cover" if cover else "assume" if prop == "delay" else "assert"
     lines = [f"{label}{directive} property ({body})", *("  " + line for line in actions)]
+    if how:
+        checkers, lines = in_checker(lines, actuals, how, written, given)
     if around:
         lines = [around, *("  " + line for line in lines)]
         if operands == "local":
@@ -182,6 +227,8 @@ def test(procedure, operands, prop, disable=False, cover=False):
     lines = [before, *("  " + line for line in lines)]
     if default:
         lines.insert(0, "default clocking @(posedge clk); endclocking")
+    if how and disable and not given:
+        lines.insert(0, "default disable iff (r);")
     run = [f"#4 t = {k}; r = {int(k in disabled)}; "
            f"{{a, b, sel, en}} = 11'b{s['a']:04b}_{s['b']:04b}_{s['sel']:02b}_{int(s['en'])}; "
            "#3 clk = 1; #3 clk = 0;" for k, s in enumerate(steps)]
@@ -192,11 +239,14 @@ def test(procedure, operands, prop, disable=False, cover=False):
                   "endprogram", "module top;", "  import data::*;", "  checks i();"]
     else:
         design = ["module top;", *("  " + line for line in [*signals, *lines])]
+    design = checkers + design
+    held = f" of a checker ({how})" if how else ""
     header = ["/*", f":name: {name}",
-              f":description: an assertion in a procedure, form {procedure}, operands {operands}, "
-              "against a model of the queue and the Annex F oracle",
+              f":description: an assertion{held} in a procedure, form {procedure}, "
+              f"operands {operands}, against a model of the queue and the Annex F oracle",
               ":tags: proc assert", ":type: simulation",
-              ":lrm: 1800-2023 9.2.2.2.1 16.14.6 16.14.6.1", ":oracle: spec", ":spec_check: ai",
+              f":lrm: 1800-2023 9.2.2.2.1 16.14.6 16.14.6.1{' 17.3' if how else ''}",
+              ":oracle: spec", ":spec_check: ai",
               ":fourstate: no", ":nondeterministic: no",
               f":generator: gen_procedural_assertion_matrix.py@{VERSION}", ":top_module: top",
               f":expected_stdout: @{name}.expected", "*/"]
@@ -218,6 +268,16 @@ def files():
         for prop in ("bool", "delay", "past"):
             out |= test("always", operands, prop)
         out |= test("always", operands, "delay", cover=True)
+    # Checkers cannot be instantiated in a fork (17.3).
+    for procedure in (name for name in PROCEDURES if name != "fork"):
+        for prop in PROPERTIES:
+            out |= test(procedure, "fixed", prop, how="args")
+        out |= test(procedure, "fixed", "next", disable=True, how="args")
+        out |= test(procedure, "fixed", "delay", cover=True, how="args")
+        for operands in ("loop", "loop_const", "foreach", "local"):
+            out |= test(procedure, operands, "next", how="args")
+        out |= test(procedure, "fixed", "next", how="nested")
+        out |= test(procedure, "fixed", "next", disable=True, how="nested")
     return out
 
 
@@ -226,7 +286,8 @@ def main():
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
     written = files()
-    stale = {p.name for p in OUT.glob(PREFIX + "*")} - written.keys()
+    stale = {p.name for prefix in (PREFIX, CHECKER) for p in OUT.glob(prefix + "*")}
+    stale -= written.keys()
     for name, text in written.items():
         path = OUT / name
         if not path.exists() or path.read_text(encoding="utf-8") != text:

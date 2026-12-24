@@ -65,7 +65,7 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
         const auto* event = args[clockArgument]->as_if<ast::ClockingEventExpression>();
         if (event) timing = &event->timingControl;
     } else {
-        timing = inferredClock();
+        timing = inferredClock(b_.procedure);
     }
     // A procedural clock wins over a lexical default, even when we
     // cannot lower the inferred expression (14.12, 16.9.3).
@@ -78,29 +78,27 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
     return qualified(historyClock(*timing, sl));
 }
 
-const ast::TimingControl* Lowerer::inferredClock() {
-    if (!b_.procedure) return nullptr;
+const ast::TimingControl* Lowerer::inferredClock(const ast::ProceduralBlockSymbol* procedure) {
+    if (!procedure) return nullptr;
     // Resolve the actual elaborated instance; canonical analysis of a
     // sibling can name a different clock and different port storage.
-    auto [it, fresh] = inferredClocks_.try_emplace(b_.procedure, nullptr);
+    auto [it, fresh] = inferredClocks_.try_emplace(procedure, nullptr);
     if (fresh) {
         slang::analysis::AnalysisContext context(analysis_);
-        slang::analysis::DefaultDFA dfa(context, *b_.procedure, false);
+        slang::analysis::DefaultDFA dfa(context, *procedure, false);
         dfa.run();
-        ast::EvalContext eval(*b_.procedure);
+        ast::EvalContext eval(*procedure);
         // 16.14.6 requires a unique eligible event, not a list of
         // length one. inferClock excludes signals read in the body
         // (for example the asynchronous reset in always_ff).
-        it->second = dfa.inferClock(context, *b_.procedure, eval, nullptr);
+        it->second = dfa.inferClock(context, *procedure, eval, nullptr);
     }
     return it->second;
 }
 
 // The clock of a sample history: the terms of a clocking event (16.9.3).
 sir::SampleClock Lowerer::historyClock(const ast::TimingControl& timing, slang::SourceLocation sl) {
-    const auto bind = [&](const ast::TimingControl& control, auto& target) {
-        const auto* event = control.as_if<ast::SignalEventControl>();
-        if (!event) unsupported(sl, "this sample history clock");
+    const auto bind = [&](const ast::SignalEventControl* event, auto& target) {
         if (const auto block = clockingEvent(event->expr)) {
             // 14.10: the named event fires at publication, when a gate
             // may have a different value from the one at the signal edge.
@@ -121,14 +119,11 @@ sir::SampleClock Lowerer::historyClock(const ast::TimingControl& timing, slang::
         if (const auto* iff = event->iffCondition) target.guards.push_back(historyGuard(*iff));
     };
     sir::SampleClock result;
-    if (const auto* list = timing.as_if<ast::EventListControl>()) {
-        if (list->events.empty()) unsupported(sl, "empty sample history clock");
-        bind(*list->events.front(), result);
-        for (const auto* term : list->events.subspan(1))
-            bind(*term, result.alternatives.emplace_back());
-    } else {
-        bind(timing, result);
-    }
+    const auto terms = eventTerms(timing);
+    if (terms.empty()) unsupported(sl, "this sample history clock");
+    bind(terms.front(), result);
+    for (const auto* term : std::span(terms).subspan(1))
+        bind(term, result.alternatives.emplace_back());
     return result;
 }
 
@@ -258,6 +253,143 @@ std::optional<sir::SlotId> Lowerer::boundSampleSlot(const ast::Expression& e) co
     return depth == 1 ? row.clock->previous : row.clock->earlier[depth - 2];
 }
 
+void Lowerer::bindSampledName(const ast::Expression& e,
+                              const std::map<const ast::Expression*, const ast::Expression*>& bases,
+                              const std::optional<sir::SampleClock>& clock, SampleReads& reads) {
+    const auto* binding = &e;
+    std::vector<const ast::FieldSymbol*> fields;
+    for (auto* part = &e; bases.contains(part);) {
+        part = bases.at(part);
+        if (!isUnpackedMember(*part)) continue;
+        binding = part;
+        const auto& member = part->as<ast::MemberAccessExpression>().member;
+        fields.push_back(&member.as<ast::FieldSymbol>());
+    }
+    const auto& symbol = e.as<ast::ValueExpressionBase>().symbol.as<ast::ValueSymbol>();
+    const auto& row = sampledInput(symbol, fields, clock, e.sourceRange.start());
+    reads.bindings.emplace(binding, static_cast<std::size_t>(&row - design_.sampledInputs.data()));
+}
+
+void Lowerer::bindCheckerReads(const ast::Statement& body, SampleReads& reads) {
+    using Expr = ast::Expression;
+    // The names of static variables and nets that the statements read. What
+    // they write, automatic variables and concurrent assertions, which sample
+    // by themselves, are left as they are.
+    struct Reads
+        : ast::ASTVisitor<Reads, ast::VisitFlags::Statements | ast::VisitFlags::Expressions> {
+        Reads(Lowerer& lowerer, SampleReads& reads) : lowerer(lowerer), reads(reads) {}
+        Lowerer& lowerer;
+        SampleReads& reads;
+        std::set<const ast::Symbol*> current;  ///< Variables of the event control.
+        std::map<const Expr*, const Expr*> bases;
+
+        void handle(const ast::TimedStatement& s) {
+            auto names = ast::makeVisitor(
+                [&](auto&, const ast::NamedValueExpression& e) { current.insert(&e.symbol); },
+                [&](auto&, const ast::HierarchicalValueExpression& e) {
+                    current.insert(&e.symbol);
+                });
+            s.timing.visit(names);
+            s.stmt.visit(*this);
+        }
+        void handle(const ast::ConcurrentAssertionStatement&) {}
+        void handle(const ast::ProceduralCheckerStatement&) {}
+        void handle(const ast::AssertionInstanceExpression&) {}
+        void handle(const ast::AssignmentExpression& e) {
+            target(e.left());
+            e.right().visit(*this);
+        }
+        void handle(const ast::CallExpression& e) {
+            if (!sampledFunction(e).empty()) return;  // It samples by itself (16.9.3).
+            if (isInferredDisable(e)) {
+                if (const auto* condition = lowerer.inferredDisable(e)) condition->visit(*this);
+                return;
+            }
+            const auto args = e.arguments();
+            const auto* const* called = std::get_if<const ast::SubroutineSymbol*>(&e.subroutine);
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                const bool ref = called != nullptr && (*called)->getArguments()[i]->direction ==
+                                                          ast::ArgumentDirection::Ref;
+                ref ? target(*args[i]) : args[i]->visit(*this);
+            }
+        }
+        void handle(const ast::ElementSelectExpression& e) {
+            if (!e.value().type->isIntegral()) bases.emplace(&e.value(), &e);
+            visitDefault(e);
+        }
+        void handle(const ast::MemberAccessExpression& e) {
+            if (isUnpackedMember(e)) bases.emplace(&e.value(), &e);
+            visitDefault(e);
+        }
+        void handle(const ast::NamedValueExpression& e) { name(e); }
+        void handle(const ast::HierarchicalValueExpression& e) { name(e); }
+
+        // The place an assignment writes: only its indices are read.
+        void target(const Expr& e) {
+            switch (e.kind) {
+                case ast::ExpressionKind::NamedValue:
+                case ast::ExpressionKind::HierarchicalValue: return;
+                case ast::ExpressionKind::ElementSelect: {
+                    const auto& select = e.as<ast::ElementSelectExpression>();
+                    target(select.value());
+                    select.selector().visit(*this);
+                    return;
+                }
+                case ast::ExpressionKind::RangeSelect: {
+                    const auto& select = e.as<ast::RangeSelectExpression>();
+                    target(select.value());
+                    select.left().visit(*this);
+                    select.right().visit(*this);
+                    return;
+                }
+                case ast::ExpressionKind::MemberAccess:
+                    target(e.as<ast::MemberAccessExpression>().value());
+                    return;
+                case ast::ExpressionKind::Conversion:
+                    target(e.as<ast::ConversionExpression>().operand());
+                    return;
+                case ast::ExpressionKind::Concatenation:
+                    for (const auto* part : e.as<ast::ConcatenationExpression>().operands())
+                        target(*part);
+                    return;
+                case ast::ExpressionKind::Streaming:
+                    for (const auto& part : e.as<ast::StreamingConcatenationExpression>().streams())
+                        target(*part.operand);
+                    return;
+                case ast::ExpressionKind::SimpleAssignmentPattern:
+                    for (const auto* part :
+                         e.as<ast::SimpleAssignmentPatternExpression>().elements())
+                        part->visit(*this);  // Each one is an assignment.
+                    return;
+                default: e.visit(*this); return;
+            }
+        }
+        void name(const ast::ValueExpressionBase& e) {
+            const auto& symbol = e.symbol;
+            if ((symbol.kind != ast::SymbolKind::Variable && symbol.kind != ast::SymbolKind::Net &&
+                 symbol.kind != ast::SymbolKind::FormalArgument) ||
+                !inSlot(symbol) || lowerer.findFrameVar(symbol) || current.contains(&symbol))
+                return;
+            // The whole of what is read: an integral part, or an array.
+            const Expr* whole = &e;
+            bool member = false;
+            for (auto it = bases.find(whole); it != bases.end(); it = bases.find(whole)) {
+                whole = it->second;
+                member = member || isUnpackedMember(*whole);
+            }
+            const auto* type = whole->type.get();
+            while (!member &&
+                   type->getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType)
+                type = type->getArrayElementType();
+            if (type->isEvent()) return;
+            if (!type->isIntegral())
+                lowerer.unsupported(e.sourceRange.start(), "nonintegral sampled operand");
+            lowerer.bindSampledName(e, bases, std::nullopt, reads);
+        }
+    } visitor(*this, reads);
+    body.visit(visitor);
+}
+
 void Lowerer::bindSampleReads(const ast::Expression& expression,
                               const std::optional<sir::SampleClock>& clock, SampleReads* reads,
                               bool property) {
@@ -308,19 +440,7 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                         !inSlot(sym) || findFrameVar(sym))
                         unsupported(at, "sampled operand without static packed storage");
                     if (!reads) break;
-                    const auto* binding = &e;
-                    std::vector<const ast::FieldSymbol*> fields;
-                    for (auto* part = &e; bases.contains(part);) {
-                        part = bases.at(part);
-                        if (!isUnpackedMember(*part)) continue;
-                        binding = part;
-                        const auto& member = part->as<ast::MemberAccessExpression>().member;
-                        fields.push_back(&member.as<ast::FieldSymbol>());
-                    }
-                    const auto& row =
-                        sampledInput(sym.template as<ast::ValueSymbol>(), fields, clock, at);
-                    reads->bindings.emplace(
-                        binding, static_cast<std::size_t>(&row - design_.sampledInputs.data()));
+                    bindSampledName(e, bases, clock, *reads);
                     break;
                 }
                 case ast::ExpressionKind::ElementSelect: {
@@ -363,6 +483,10 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                         if (!sir::propertyFunction(design_, subroutineOf(fn, at)))
                             unsupported(at, "a sampled function outside the pure integral subset");
                         break;
+                    }
+                    if (property && isInferredDisable(called)) {
+                        if (const auto* condition = inferredDisable(called)) condition->visit(v);
+                        return;
                     }
                     // End points of sequences are current values (16.13.6);
                     // the simulation time is that of the match.

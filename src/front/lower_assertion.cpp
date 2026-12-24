@@ -156,9 +156,21 @@ bool isInferred(const ast::Expression& e, std::string_view name) {
     return call && call->isSystemCall() && call->getSubroutineName() == name;
 }
 
-bool isInferredClock(const ast::TimingControl& timing) {
-    const auto* event = timing.as_if<ast::SignalEventControl>();
-    return event && isInferred(event->expr, "$inferred_clock");
+bool isInferredClock(const ast::SignalEventControl& event) {
+    return isInferred(event.expr, "$inferred_clock");
+}
+
+// Whether the body of a named property begins with a clock or a disable iff,
+// also through a body that is only another instance, as that of a property
+// formal is (16.12).
+bool opensProperty(const ast::AssertionExpr& body) {
+    if (body.kind == ast::AssertionExprKind::Clocking ||
+        body.kind == ast::AssertionExprKind::DisableIff)
+        return true;
+    const auto* simple = body.as_if<ast::SimpleAssertionExpr>();
+    if (!simple || simple->repetition) return false;
+    const auto* inst = simple->expr.as_if<ast::AssertionInstanceExpression>();
+    return inst && !inst->isRecursiveProperty && opensProperty(inst->body);
 }
 
 std::string bound(std::optional<std::uint32_t> max) {
@@ -171,13 +183,114 @@ std::string range(const ast::SequenceRange& r) {
 
 }  // namespace
 
+bool Lowerer::isInferredDisable(const ast::Expression& e) {
+    return isInferred(e, "$inferred_disable");
+}
+
+// The checker instance whose formal has the call, `$inferred_clock` or
+// `$inferred_disable`, as its default argument. The call can come through the
+// arguments of the checkers inside that one, so the search goes outwards from
+// the place being lowered. Null when it is the default of a property's or a
+// sequence's formal.
+const ast::CheckerInstanceBodySymbol* Lowerer::checkerOfDefault(const ast::Expression& e) const {
+    const ast::Expression* inner = &e;
+    while (const auto* cast = inner->as_if<ast::ConversionExpression>())
+        inner = &cast->operand();
+    const auto& call = std::get<1>(inner->as<ast::CallExpression>().subroutine);
+    const ast::Scope* scope = evalSymbol_ ? evalSymbol_->getParentScope() : nullptr;
+    while (scope != nullptr) {
+        const auto& at = scope->asSymbol();
+        if (const auto* body = at.as_if<ast::CheckerInstanceBodySymbol>();
+            body != nullptr && &body->checker == &call.scope->asSymbol())
+            return body;
+        scope = at.getHierarchicalParent();
+    }
+    return nullptr;
+}
+
+std::vector<const ast::SignalEventControl*> Lowerer::eventTerms(const ast::TimingControl& timing) {
+    std::vector<const ast::SignalEventControl*> terms;
+    const auto add = [&](const auto& self, const ast::TimingControl& control,
+                         const ast::Expression* gate) -> bool {
+        if (const auto* list = control.as_if<ast::EventListControl>())
+            return std::ranges::all_of(list->events,
+                                       [&](const auto* item) { return self(self, *item, gate); });
+        const auto* event = control.as_if<ast::SignalEventControl>();
+        if (event == nullptr) return false;
+        if (gate != nullptr) {
+            if (event->iffCondition != nullptr)
+                unsupported(gate->sourceRange.start(), "an iff on an event that has one");
+            event = &gatedEvents_.emplace_back(event->edge, event->expr, gate, event->sourceRange);
+        }
+        const auto* body = isInferredClock(*event) ? checkerOfDefault(event->expr) : nullptr;
+        if (body == nullptr) {
+            terms.push_back(event);
+            return true;
+        }
+        const auto* clock = clockAround(*body);
+        if (clock == nullptr)
+            unsupported(event->expr.sourceRange.start(), "$inferred_clock without a clock");
+        return self(self, *clock, event->iffCondition);
+    };
+    if (!add(add, timing, nullptr)) terms.clear();
+    return terms;
+}
+
+const ast::TimingControl* Lowerer::clockAround(const ast::CheckerInstanceBodySymbol& checker) {
+    if (checker.isProcedural)
+        if (const auto* clock = inferredClock(checkerProcedures_.at(&checker))) return clock;
+    const auto* scope = checker.getHierarchicalParent();
+    if (scope == nullptr) return nullptr;
+    const auto* clocking = scope->getCompilation().getDefaultClocking(*scope);
+    return clocking ? &clocking->as<ast::ClockingBlockSymbol>().getEvent() : nullptr;
+}
+
+const ast::CheckerInstanceBodySymbol* Lowerer::checkerAround(const ast::Scope& scope) {
+    for (const auto* at = &scope; at != nullptr; at = at->asSymbol().getHierarchicalParent()) {
+        if (const auto* body = at->asSymbol().as_if<ast::CheckerInstanceBodySymbol>()) return body;
+        if (at->asSymbol().kind == ast::SymbolKind::InstanceBody) return nullptr;
+    }
+    return nullptr;
+}
+
+bool Lowerer::inProcedure(const ast::Scope& scope) {
+    for (const auto* body = checkerAround(scope); body != nullptr;) {
+        if (body->isProcedural) return true;
+        const auto* around = body->getHierarchicalParent();
+        body = around ? checkerAround(*around) : nullptr;
+    }
+    return false;
+}
+
+const ast::Expression* Lowerer::disableAt(const ast::Scope* scope) {
+    while (scope != nullptr) {
+        const auto* condition = scope->getCompilation().getDefaultDisable(*scope);
+        if (condition == nullptr || !isInferredDisable(*condition)) return condition;
+        const auto* body = checkerOfDefault(*condition);
+        if (body == nullptr) return condition;
+        scope = body->getHierarchicalParent();
+    }
+    return nullptr;
+}
+
+const ast::Expression* Lowerer::inferredDisable(const ast::Expression& call) {
+    const auto* body = checkerOfDefault(call);
+    return disableAt(body ? body->getHierarchicalParent()
+                          : (evalSymbol_ ? evalSymbol_->getParentScope() : nullptr));
+}
+
 // A concurrent assertion at module scope (16.14) becomes one property
 // process: a clock, an optional disable, actions, and a program over
 // predicate guards (SIR_SPEC, "A module-scope concurrent property").
-bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
-    const auto* stmt = &body;
+const ast::Statement& Lowerer::moduleAssertion(const ast::Statement& body) {
+    // A label makes a block around the statement (16.4.3, 16.14.5).
     const auto* block = body.as_if<ast::BlockStatement>();
-    if (block) stmt = &block->body;
+    return block ? block->body : body;
+}
+
+bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
+    const auto* stmt = &moduleAssertion(body);
+    const auto* block = body.as_if<ast::BlockStatement>();
     const auto* assertion = stmt->as_if<ast::ConcurrentAssertionStatement>();
     if (!assertion) return false;
     const ast::Symbol* label = block && block->blockSymbol && !block->blockSymbol->name.empty()
@@ -198,6 +311,26 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
     return true;
 }
 
+Lowerer::Aside::Aside(Lowerer& lowerer)
+    : lowerer_(lowerer), body_(std::exchange(lowerer.b_, Body{})),
+      clock_(std::exchange(lowerer.propertyClock_, std::nullopt)),
+      locals_(std::exchange(lowerer.assertionLocals_, {})),
+      methods_(std::exchange(lowerer.sequenceMethods_, {})),
+      casts_(std::exchange(lowerer.capturedCasts_, {})),
+      reads_(std::exchange(lowerer.sampleReads_, nullptr)), eval_(lowerer.evalSymbol_),
+      instance_(lowerer.instance_) {}
+
+Lowerer::Aside::~Aside() {
+    std::swap(lowerer_.b_, body_);
+    std::swap(lowerer_.propertyClock_, clock_);
+    std::swap(lowerer_.assertionLocals_, locals_);
+    std::swap(lowerer_.sequenceMethods_, methods_);
+    std::swap(lowerer_.capturedCasts_, casts_);
+    std::swap(lowerer_.sampleReads_, reads_);
+    lowerer_.evalSymbol_ = eval_;
+    lowerer_.instance_ = instance_;
+}
+
 sir::Operand Lowerer::declareProperty(const PropertyStatement& statement, Captures* captures) {
     sir::Process p;
     p.instance = b_.isSub ? design_.subroutine(b_.sub).instance : proc().instance;
@@ -208,36 +341,12 @@ sir::Operand Lowerer::declareProperty(const PropertyStatement& statement, Captur
     p.blocks.resize(1);
     const auto id = static_cast<sir::ProcessId>(design_.processes.size());
     design_.processes.push_back(std::move(p));
-    // The body and the property being lowered, if this one stands in an
-    // action of that one.
-    struct Around {
-        Lowerer& lowerer;
-        Body body;
-        std::optional<PropertyClock> clock;
-        decltype(assertionLocals_) locals;
-        decltype(sequenceMethods_) methods;
-        decltype(capturedCasts_) casts;
-        const SampleReads* reads;
-        ~Around() {
-            std::swap(lowerer.b_, body);
-            std::swap(lowerer.propertyClock_, clock);
-            std::swap(lowerer.assertionLocals_, locals);
-            std::swap(lowerer.sequenceMethods_, methods);
-            std::swap(lowerer.capturedCasts_, casts);
-            std::swap(lowerer.sampleReads_, reads);
-        }
-    } around{*this,
-             std::exchange(b_, Body{}),
-             std::exchange(propertyClock_, std::nullopt),
-             std::exchange(assertionLocals_, {}),
-             std::exchange(sequenceMethods_, {}),
-             std::exchange(capturedCasts_, {}),
-             std::exchange(sampleReads_, nullptr)};
+    const Aside around(*this);
     b_.proc = id;
-    b_.procedure = around.body.procedure;
-    b_.scale = around.body.scale;
-    b_.scope = around.body.scope;
-    if (captures) captures->procedure = &around.body;
+    b_.procedure = around.body().procedure;
+    b_.scale = around.body().scale;
+    b_.scope = around.body().scope;
+    if (captures) captures->procedure = &around.body();
     const auto site = lowerProperty(statement, captures);
     terminate(sir::Op::Ret, {}, statement.at);
     return site;
@@ -273,6 +382,74 @@ void Lowerer::lowerProceduralProperty(const ast::ConcurrentAssertionStatement& s
     notePropertyReads(s.propertySpec);
     captureOperands(captures, ops, sl);
     emitVoid(sir::Op::Syscall, std::move(ops), sl);
+}
+
+// What a checker in a procedure holds exists once and at all times, as that of
+// a static instance does. Its static assertions are the exception: they start
+// when the procedure reaches the instance, as if they stood there (17.3).
+void Lowerer::lowerProceduralChecker(const ast::ProceduralCheckerStatement& s) {
+    const auto lower = [&](const ast::CheckerInstanceSymbol& inst) {
+        if (checkerProcedures_.emplace(&inst.body, b_.procedure).second) {
+            const Aside aside(*this);
+            declareChecker(inst, instance_);
+            lowerChecker(inst);
+        }
+        lowerStaticAssertions(inst.body, design_.instance(instanceIds_.at(&inst)).scopeName);
+    };
+    for (const auto* symbol : s.instances) {
+        if (const auto* inst = symbol->as_if<ast::CheckerInstanceSymbol>())
+            lower(*inst);
+        else
+            forEachArrayElement<ast::CheckerInstanceSymbol>(symbol->as<ast::InstanceArraySymbol>(),
+                                                            lower);
+    }
+}
+
+void Lowerer::lowerStaticAssertions(const ast::Scope& scope, const std::string& prefix) {
+    const auto checker = [&](const ast::CheckerInstanceSymbol& inst) {
+        lowerStaticAssertions(inst.body, design_.instance(instanceIds_.at(&inst)).scopeName);
+    };
+    for (const auto& member : scope.members()) {
+        switch (member.kind) {
+            case ast::SymbolKind::ProceduralBlock: {
+                const auto& block = member.as<ast::ProceduralBlockSymbol>();
+                if (!block.isFromAssertion) break;
+                // Names, times and defaults are those of the checker.
+                struct Place {
+                    Lowerer& lowerer;
+                    const ast::Symbol* eval;
+                    std::string scope;
+                    decltype(Body::scale) scale;
+                    ~Place() {
+                        lowerer.evalSymbol_ = eval;
+                        std::swap(lowerer.b_.scope, scope);
+                        lowerer.b_.scale = scale;
+                    }
+                } place{*this, std::exchange(evalSymbol_, &block), std::exchange(b_.scope, prefix),
+                        std::exchange(b_.scale, timeScaleOf(scope))};
+                lowerStatement(block.getBody());
+                break;
+            }
+            case ast::SymbolKind::GenerateBlock:
+                if (const auto& block = member.as<ast::GenerateBlockSymbol>();
+                    !block.isUninstantiated)
+                    lowerStaticAssertions(block, block.getHierarchicalPath());
+                break;
+            case ast::SymbolKind::GenerateBlockArray:
+                for (const auto* block : member.as<ast::GenerateBlockArraySymbol>().entries)
+                    if (!block->isUninstantiated)
+                        lowerStaticAssertions(*block, block->getHierarchicalPath());
+                break;
+            case ast::SymbolKind::CheckerInstance:
+                checker(member.as<ast::CheckerInstanceSymbol>());
+                break;
+            case ast::SymbolKind::InstanceArray:
+                forEachArrayElement<ast::CheckerInstanceSymbol>(
+                    member.as<ast::InstanceArraySymbol>(), checker);
+                break;
+            default: break;
+        }
+    }
 }
 
 // An expect (16.17): the process waits for one attempt of the property and
@@ -357,7 +534,7 @@ void Lowerer::notePropertyReads(const ast::AssertionExpr& property) {
 Lowerer::PropertyClock Lowerer::clockFrom(const PropertyClock* around, bool procedural) {
     if (around) return {.timing = around->timing, .block = around->block};
     if (procedural)
-        if (const auto* timing = inferredClock()) return {.timing = timing};
+        if (const auto* timing = inferredClock(b_.procedure)) return {.timing = timing};
     if (const auto* scope = evalSymbol_ ? evalSymbol_->getParentScope() : nullptr)
         if (const auto* defaults = scope->getCompilation().getDefaultClocking(*scope))
             return {.block = &defaults->as<ast::ClockingBlockSymbol>()};
@@ -384,7 +561,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         return clockFrom(statement.around, statement.use != PropertyUse::Static);
     };
     const ast::Expression* disableCondition = nullptr;
-    bool inferredDisable = false;
+    bool disables = false;
     // Named properties around the clock or disable whose locals the property
     // declares (16.10).
     std::vector<const ast::AssertionInstanceExpression*> peeled;
@@ -392,15 +569,19 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         if (const auto* timed = expr->as_if<ast::ClockingAssertionExpr>()) {
             if (clocked()) unsupported(where(*expr), "a multiply clocked property");
             clock.timing = &timed->clocking;
-            if (isInferredClock(*clock.timing)) clock = unwritten();
+            // That of a checker's formal is the clock of the instance's place
+            // (eventTerms).
+            if (const auto* event = clock.timing->as_if<ast::SignalEventControl>();
+                event && isInferredClock(*event) && !checkerOfDefault(event->expr))
+                clock = unwritten();
             if (!clocked()) unsupported(where(*expr), "$inferred_clock without a clock");
             expr = &timed->expr;
         } else if (const auto* guard = expr->as_if<ast::DisableIffAssertionExpr>()) {
-            if (disableCondition) unsupported(where(*expr), "a second disable iff");
-            if (isInferred(guard->condition, "$inferred_disable"))
-                inferredDisable = true;
-            else
-                disableCondition = &guard->condition;
+            if (disables) unsupported(where(*expr), "a second disable iff");
+            disables = true;
+            disableCondition = isInferredDisable(guard->condition)
+                                   ? inferredDisable(guard->condition)
+                                   : &guard->condition;
             expr = &guard->expr;
         } else if (const auto* simple = expr->as_if<ast::SimpleAssertionExpr>();
                    simple && !simple->repetition &&
@@ -411,10 +592,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             const auto* declared = inst.symbol.getParentScope();
             if (declared && declared->asSymbol().kind == ast::SymbolKind::ClockingBlock)
                 clock = {.block = &declared->asSymbol().as<ast::ClockingBlockSymbol>()};
-            const auto bodyKind = inst.body.kind;
-            if (bodyKind != ast::AssertionExprKind::Clocking &&
-                bodyKind != ast::AssertionExprKind::DisableIff)
-                break;
+            if (!opensProperty(inst.body)) break;
             if (inst.isRecursiveProperty) unsupported(where(*expr), "a recursive property");
             if (!inst.localVars.empty()) peeled.push_back(&inst);
             expr = &inst.body;
@@ -426,8 +604,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     // The default is for concurrent assertions, which an expect and a sequence
     // in an event control are not (16.15).
     const auto* scope = evalSymbol_ ? evalSymbol_->getParentScope() : nullptr;
-    if (!disableCondition && scope && (inferredDisable || (!detects && !waits)))
-        disableCondition = scope->getCompilation().getDefaultDisable(*scope);
+    if (!disables && !detects && !waits) disableCondition = disableAt(scope);
     if (!clocked()) unsupported(sl, "a concurrent property without a clock");
     clock.at = clock.timing != nullptr && clock.timing->sourceRange.start().valid()
                    ? clock.timing->sourceRange.start()
@@ -606,12 +783,15 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     };
     // A nested clock must be the property's own (16.13 is outside this form).
     const auto sameClock = [&](const ast::ClockingAssertionExpr& nested) {
-        if (nested.clocking.isEquivalentTo(active.event()) || isInferredClock(nested.clocking))
+        const auto* written = nested.clocking.as_if<ast::SignalEventControl>();
+        if (nested.clocking.isEquivalentTo(active.event()) ||
+            (written && isInferredClock(*written) && !checkerOfDefault(written->expr)))
             return;
         const auto slotOfEdge = [&](const ast::TimingControl& timing)
             -> std::optional<std::pair<sir::SlotRange, ast::EdgeKind>> {
-            const auto* event = timing.as_if<ast::SignalEventControl>();
-            if (event == nullptr || event->iffCondition != nullptr) return {};
+            const auto terms = eventTerms(timing);
+            if (terms.size() != 1 || terms.front()->iffCondition != nullptr) return {};
+            const auto* event = terms.front();
             if (const auto block = clockingEvent(event->expr))
                 return std::pair{sir::SlotRange{*block}, event->edge};
             const auto range = eventSlot(event->expr);
@@ -1126,8 +1306,9 @@ Val Lowerer::assertionSite(std::uint32_t type, std::uint32_t directive, const as
 std::pair<sir::Operand, std::string_view> Lowerer::propertyClockOperands(const PropertyClock& clock,
                                                                          bool direct) {
     const auto& timing = clock.event();
-    const auto* event = timing.as_if<ast::SignalEventControl>();
-    if (event != nullptr && event->iffCondition != nullptr) event = nullptr;
+    const auto terms = eventTerms(timing);
+    const auto* event =
+        terms.size() == 1 && terms.front()->iffCondition == nullptr ? terms.front() : nullptr;
     if (direct && event != nullptr && event->edge == ast::EdgeKind::PosEdge)
         if (const auto range = eventSlot(event->expr)) {
             const auto& slot = design_.slot(range->slot);

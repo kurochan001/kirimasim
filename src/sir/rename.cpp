@@ -9,10 +9,6 @@
 namespace kirimasim::sir {
 namespace {
 
-bool inHierarchy(InstanceKind kind) {
-    return kind == InstanceKind::Module || kind == InstanceKind::Program;
-}
-
 bool inSubtree(std::string_view name, std::string_view top) {
     return name.starts_with(top) && (name.size() == top.size() || name[top.size()] == '.');
 }

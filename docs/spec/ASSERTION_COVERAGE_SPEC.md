@@ -463,3 +463,42 @@ connection) is unsupported.
 formal argument that a named property or sequence uses as its clock or its
 disable condition. The clock is taken as for a sequence without one.
 `$inferred_disable` is the condition of `default disable iff`, or false.
+
+### Checkers (P16 M4)
+
+[Proposal](../notes/p16-m4-checkers-proposal.md), approved on 2026-12-24.
+
+A checker instance is an instance of its own below the instance that holds it
+(SIR_SPEC 7.6). Its variables, functions, generate blocks, covergroups and
+procedures exist once for each instance, also when the instance stands in a
+procedure (17.3).
+
+- **Arguments (17.3, 17.4).** The actual of an input replaces the formal
+  (F.4.2). An output is a variable of the checker, assigned to its actual by a
+  continuous assignment of the checker. `$inferred_clock` and
+  `$inferred_disable` as defaults are the clock of the procedure that holds
+  the instance, else the `default clocking`, and the `default disable iff`, of
+  the place of the instance.
+- **Regions (17.7.3).** `initial`, `always_comb`, `always_latch`, `always_ff`,
+  `final` and continuous assignments of a checker run as those of a program
+  do, and nonblocking assignments update in Re-NBA. A checker never ends the
+  simulation.
+- **Sampled reads (17.5).** In `always_ff`, a static variable or net has its
+  sampled value (16.5.1), in assertions, conditions, indices and arguments
+  too. The variables that the event control names, automatic variables and
+  what a called function reads by itself have the current value. A read of a
+  nonintegral value is unsupported.
+- **Static assertions (17.3).** They are as if they stood at the instance. A
+  concurrent one has attempts at each clock event, and a deferred one runs
+  as in an `always_comb` (16.4.3) of the instance around the checkers. When the
+  instance is in a procedure, each queues one instance, or defers one report,
+  when the procedure reaches the statement. Those of checkers inside follow, in
+  the order of the source.
+- **Names.** `%m` and waveforms show the instance as a module scope. An
+  assertion control task that names a scope around the instance reaches its
+  assertions; names of what a checker holds are illegal. Checkers are not in
+  the VPI object model, and the code of a checker is not in line, branch,
+  toggle, expression or FSM coverage.
+
+Free variables (`rand`, 17.7) are not implemented yet and are reported as
+unsupported.

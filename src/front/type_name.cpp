@@ -54,10 +54,7 @@ std::string prefixOf(const ast::Scope& ns) {
     const ast::Symbol& s = ns.asSymbol();
     if (s.kind == ast::SymbolKind::Package) return std::string(s.name) + "::";
     if (s.kind == ast::SymbolKind::CompilationUnit) return "$unit::";
-    if (s.kind == ast::SymbolKind::InstanceBody) {
-        const ast::InstanceSymbol* inst = s.as<ast::InstanceBodySymbol>().parentInstance;
-        if (inst != nullptr) return inst->getHierarchicalPath() + ".";
-    }
+    if (const auto* inst = instanceOfBody(s)) return inst->getHierarchicalPath() + ".";
     return s.getHierarchicalPath() + ".";
 }
 

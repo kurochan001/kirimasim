@@ -1,0 +1,11 @@
+5 top.c.w
+10 top.c.w
+10 top.c.w.inner
+20 top.g[0].w
+25 top.g[0].w
+25 top.g[0].w.inner
+35 top.g[1].w
+40 top.g[1].w
+40 top.g[1].w.inner
+60 top.g[0].w
+60 top.g[0].w.inner

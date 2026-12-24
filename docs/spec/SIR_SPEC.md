@@ -902,6 +902,15 @@ children and owns dynamic origin, completion and `$exit`. The
 [program matrix](../../tools/gen_program_execution_matrix.py) checks these
 rules across scopes, placements, entries and widths.
 
+**Checkers (P16 M4, approved 2026-12-24).** A checker instance has instance kind
+`checker`, below the instance that holds it, with its own variables, functions
+and processes. All its processes and those they start use the reactive set
+(17.7.3), its continuous assignments and the assignment of each output argument
+included. They have no originating program and take no part in its completion.
+The deferred assertions that are items of a checker belong to the nearest
+instance around it that is not a checker (17.3). Checkers have no code points
+and no foreign objects.
+
 ### 7.7 The process class (approved 2026-12-02)
 
 As the [process-class proposal](../notes/p5-process-class-proposal.md) gives it (SCHEDULER_SPEC 10.6), `std::process` is a class descriptor with no fields that only the runtime constructs, and its built-in methods are these instructions, added to format 1 by the rule of section 1:

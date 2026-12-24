@@ -1,0 +1,77 @@
+/*
+:name: checker_static_comb_arguments_default
+:description: comb of a checker whose arguments are given: default
+:tags: proc
+:type: simulation
+:lrm: 1800-2023 17.5, 17.7.3, 17.4
+:oracle: spec
+:spec_check: ai
+:fourstate: no
+:nondeterministic: no
+:generator: gen_checker_matrix.py@1
+:top_module: top
+:expected_stdout: @checker_static_comb_arguments_default.expected
+*/
+checker watch(bit [1:0] a, bit [1:0] b, event clk = posedge top.clk, bit rst = 1'b1, output bit [1:0] seen);
+  bit [1:0] x;
+  always_comb begin
+    x = a ^ b;
+    $display("%0d %0d %0d %0d", $time, a, b, x);
+  end
+endchecker
+module top;
+  bit clk, rst = 1;
+  bit [1:0] a, b, seen;
+  watch w(a, b, , , seen);
+  initial begin
+    #5 a = 3; clk = 1; b <= 2; rst = 0;
+    #5 a = 2; clk = 0; b <= 1; rst = 1;
+    #5 a = 2; clk = 1; b <= 0; rst = 0;
+    #5 a = 1; clk = 0; b <= 3; rst = 0;
+    #5 a = 3; clk = 1; b <= 2; rst = 0;
+    #5 a = 2; clk = 0; b <= 3; rst = 1;
+    #5 a = 0; clk = 1; b <= 1; rst = 0;
+    #5 a = 1; clk = 0; b <= 1; rst = 0;
+    #5 a = 1; clk = 1; b <= 2; rst = 1;
+    #5 a = 0; clk = 0; b <= 2; rst = 1;
+    #5 a = 3; clk = 1; b <= 1; rst = 1;
+    #5 a = 3; clk = 0; b <= 2; rst = 1;
+    #5 a = 2; clk = 1; b <= 0; rst = 0;
+    #5 a = 2; clk = 0; b <= 0; rst = 0;
+    #5 a = 2; clk = 1; b <= 0; rst = 0;
+    #5 a = 1; clk = 0; b <= 0; rst = 1;
+    #5 a = 1; clk = 1; b <= 2; rst = 1;
+    #5 a = 0; clk = 0; b <= 2; rst = 1;
+    #5 a = 1; clk = 1; b <= 2; rst = 1;
+    #5 a = 2; clk = 0; b <= 2; rst = 1;
+    #5 a = 0; clk = 1; b <= 2; rst = 1;
+    #5 a = 0; clk = 0; b <= 2; rst = 1;
+    #5 a = 2; clk = 1; b <= 3; rst = 1;
+    #5 a = 1; clk = 0; b <= 2; rst = 1;
+    #5 a = 3; clk = 1; b <= 0; rst = 1;
+    #5 a = 1; clk = 0; b <= 3; rst = 1;
+    #5 a = 3; clk = 1; b <= 1; rst = 1;
+    #5 a = 2; clk = 0; b <= 1; rst = 1;
+    #5 a = 1; clk = 1; b <= 0; rst = 0;
+    #5 a = 2; clk = 0; b <= 2; rst = 0;
+    #5 a = 0; clk = 1; b <= 1; rst = 0;
+    #5 a = 0; clk = 0; b <= 2; rst = 0;
+    #5 a = 3; clk = 1; b <= 3; rst = 1;
+    #5 a = 0; clk = 0; b <= 1; rst = 1;
+    #5 a = 2; clk = 1; b <= 1; rst = 0;
+    #5 a = 0; clk = 0; b <= 3; rst = 1;
+    #5 a = 3; clk = 1; b <= 1; rst = 1;
+    #5 a = 3; clk = 0; b <= 0; rst = 0;
+    #5 a = 1; clk = 1; b <= 1; rst = 1;
+    #5 a = 1; clk = 0; b <= 2; rst = 1;
+    #5 a = 3; clk = 1; b <= 0; rst = 0;
+    #5 a = 2; clk = 0; b <= 1; rst = 0;
+    #5 a = 1; clk = 1; b <= 2; rst = 1;
+    #5 a = 1; clk = 0; b <= 2; rst = 1;
+    #5 a = 3; clk = 1; b <= 0; rst = 1;
+    #5 a = 0; clk = 0; b <= 1; rst = 0;
+    #5 a = 1; clk = 1; b <= 3; rst = 1;
+    #5 a = 1; clk = 0; b <= 3; rst = 1;
+    #1 $finish;
+  end
+endmodule

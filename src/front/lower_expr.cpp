@@ -597,9 +597,23 @@ Val Lowerer::eventIsSet(const Val& event, bool set, slang::SourceLocation sl) {
     return emit(set ? Op::Ne : Op::Eq, sir::u2(1), {event.op, constant(event.type, 0).op}, sl);
 }
 
+const ast::Expression& Lowerer::keptValue(const ast::Expression& e) {
+    const auto* cast = e.as_if<ast::ConversionExpression>();
+    if (cast == nullptr) return e;
+    const auto& from = *cast->operand().type;
+    const auto& to = *e.type;
+    if (!from.isIntegral() || !to.isIntegral() || from.getBitWidth() != to.getBitWidth() ||
+        (from.isFourState() && !to.isFourState()))
+        return e;
+    return keptValue(cast->operand());
+}
+
 std::optional<sir::SlotRange> Lowerer::eventSlot(const ast::Expression& e) {
     // A named event is waited on, not watched for changes (SCHEDULER_SPEC.md 9.5).
     if (isNamedEvent(e) || hasConditionChecks(e)) return std::nullopt;
+    // A cast that keeps every value, as that of a checker's typed formal can
+    // be, has the changes of its operand.
+    if (const auto& operand = keptValue(e); &operand != &e) return eventSlot(operand);
     // A fixed signal: a static variable or net, or a part of one at a
     // constant position (an element, a bit, a part or a member), whose
     // bits a subscription watches (SCHEDULER_SPEC.md 9.5). Anything else,
@@ -1587,6 +1601,12 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
         if (name != "$bits" && name != "$isunbounded")
             return lowerArrayQuery(*args[0], args.size() == 2 ? args[1] : nullptr, name, rt, sl);
         unsupported(sl, "system function " + name + " on this argument");
+    }
+    if (name == "$inferred_disable") {
+        // 16.14.7: the condition of the default disable iff, or false.
+        const auto* condition = inferredDisable(e);
+        if (condition == nullptr) return constant(rt, 0);
+        return coerce(lowerCondition(*condition), rt, sl);
     }
     if (name == "$countbits" || name == "$countones" || name == "$onehot" || name == "$onehot0" ||
         name == "$isunknown") {

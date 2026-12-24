@@ -52,7 +52,7 @@ std::vector<sir::Type> tempTypes(const auto& body) {
 // new one, also in an initial block reached through delays or loop back edges.
 void collect(const sir::Design& d, sir::ProcessId pid, Sites& sites) {
     const auto& proc = d.process(pid);
-    if (d.instance(proc.instance).kind == sir::InstanceKind::Program || proc.blocks.empty()) return;
+    if (sir::isReactive(d.instance(proc.instance).kind) || proc.blocks.empty()) return;
     using State = std::tuple<std::uint32_t, std::uint32_t, std::optional<Clock>>;
     std::vector<State> pending;
     std::set<State> visited;

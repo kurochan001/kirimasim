@@ -1656,3 +1656,30 @@ endmodule
 `always_comb` のように、同じタイムスロットで手続きが 2 回動くと、2 回目が 1 回目のアサーションを取り除きます。そのため、グリッチでは失敗しません。アサーションの名前を指す `disable` でも取り除けます。
 
 整数型でない自動変数、`disable iff` の中の自動変数、`always_comb`・継続代入・ポートの接続の中のシーケンスの `triggered` には対応していません。[規則](spec/ASSERTION_COVERAGE_SPEC.ja.md)
+
+## チェッカー
+
+| 書き方 | 動作 |
+| --- | --- |
+| `checker … endchecker` と、モジュール、インターフェース、プログラム、パッケージ、generate ブロック、別のチェッカーの中のインスタンス（17.2、17.3） | 設計と並んで、各タイムスロットで設計の後に動く |
+| 手続きの中のインスタンス（17.3） | 手続きがインスタンスに達したときに、その中のアサーションが始まる。それ以外の内容は常にある |
+| `output` の引数、変数、関数、`always_ff`、`always_comb`、`always_latch`、`initial`、`final`、カバーグループ（17.2、17.5、17.6） | モジュールと同じ。`always_ff` は、タイムスロットの前に変数が持っていた値を読む |
+| `event clk = $inferred_clock`、`logic rst = $inferred_disable`（17.4） | インスタンスのある場所のクロックと無効化の条件 |
+
+```systemverilog
+checker handshake(logic req, logic ack, event clk = $inferred_clock,
+                  output int answered = 0);
+  always_ff @clk if (req && ack) answered <= answered + 1;
+  reply: assert property (@clk req |-> ##[0:3] ack)
+    else $display("%0t no answer", $time);
+endchecker
+
+module top;
+  bit clk, req, ack;
+  int count;
+  default clocking @(posedge clk); endclocking
+  handshake h(req, ack, , count);
+endmodule
+```
+
+自由変数（`rand`）は未対応です。チェッカーはコードカバレッジに含まれず、VPI からも見えません。

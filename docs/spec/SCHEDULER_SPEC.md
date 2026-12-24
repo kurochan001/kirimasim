@@ -473,6 +473,7 @@ flowchart TD
 - The region a woken process is put in is decided by **which set the woken process's thread belongs to**, not by the region running the event that woke it (checked: 24.3.1).
   - Design threads (`initial`, `always` and continuous assignments of modules and interfaces, and those forked from them) go into Active.
   - Threads started from an `initial` of a program (and those forked from them) go into Reactive (P5).
+  - Every procedure and continuous assignment of a checker goes into Reactive too, from time 0 on (checked: 17.7.3; P16 M4, approved 2026-12-24).
   - Subroutines take over the set of the calling thread. Even a task declared in a module or package runs in the reactive set when called from a program thread (checked: 24.3.1).
   - Example: when a write by program code running in Reactive wakes an `always` of a module, that `always` does not run in Reactive but in Active of the next iteration (checked: 24.3.1).
 - A thread's set is decided when the thread is made and kept in its frame. Where `#0` resumes (Inactive or Re-Inactive) and where NBAs go (NBA or Re-NBA) are decided by this set too.

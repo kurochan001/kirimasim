@@ -323,9 +323,15 @@ void Lowerer::buildForeignReflection() {
     std::map<std::uint32_t, const ast::Symbol*> scopes;
     for (const auto& [symbol, row] : dumpScopeRows_)
         if (!symbol->isValue()) scopes.emplace(row, symbol);
+    // A checker and what it holds are no objects of VPI yet.
+    std::vector<bool> hidden(design_.dumpScopes.size());
     for (std::uint32_t i = 0; i < design_.dumpScopes.size(); ++i) {
         const auto found = scopes.find(i);
-        if (found == scopes.end()) continue;
+        const auto parent = design_.dumpScopes[i].parent;
+        hidden[i] =
+            (parent != sir::kNone && hidden[parent]) ||
+            (found != scopes.end() && found->second->kind == ast::SymbolKind::CheckerInstance);
+        if (found == scopes.end() || hidden[i]) continue;
         const auto& symbol = *found->second;
         const auto& scope = design_.dumpScopes[i];
         sir::ForeignObject row;
@@ -397,7 +403,8 @@ void Lowerer::buildForeignReflection() {
         labelled[id] = true;
     for (std::size_t i = 0; i < design_.assertionSites.size(); ++i) {
         const auto& site = design_.assertionSites[i];
-        if (labelled[i] || site.directive == 0 || site.scope == sir::kNone) continue;
+        if (labelled[i] || site.directive == 0 || site.scope == sir::kNone || hidden[site.scope])
+            continue;
         sir::ForeignObject row;
         row.scopeKind = sir::ForeignScopeKind::Assertion;
         row.scope = design_.dumpScopes[site.scope].path;
@@ -407,6 +414,7 @@ void Lowerer::buildForeignReflection() {
     for (const auto& [symbol, slot] : slots_) {
         if (!symbol->isValue()) continue;
         const auto& storage = design_.slot(slot);
+        if (design_.instance(storage.instance).kind == sir::InstanceKind::Checker) continue;
         const bool unit = design_.instance(storage.instance).kind == sir::InstanceKind::Unit;
         symbols.emplace(unit ? storage.name : symbol->getHierarchicalPath(), symbol);
     }

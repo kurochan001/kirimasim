@@ -156,7 +156,16 @@ struct NameEntry {
 
 /// What a row of the instance table is: an instance, or a package or a
 /// compilation unit with variables or static subroutines (SIR_SPEC.md 2).
-enum class InstanceKind : std::uint8_t { Module, Package, Unit, Program };
+enum class InstanceKind : std::uint8_t { Module, Package, Unit, Program, Checker };
+/// Whether the processes of such an instance belong to the reactive region set:
+/// those of a program (24.3.1) and of a checker (17.7.3).
+constexpr bool isReactive(InstanceKind kind) {
+    return kind == InstanceKind::Program || kind == InstanceKind::Checker;
+}
+/// Whether it stands in the hierarchy, with a path of its own.
+constexpr bool inHierarchy(InstanceKind kind) {
+    return kind == InstanceKind::Module || isReactive(kind);
+}
 
 /// A row of the instance table.
 struct Instance {

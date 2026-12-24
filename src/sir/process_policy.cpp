@@ -8,8 +8,8 @@ namespace kirimasim::sir {
 ProcessPolicy processPolicy(const Design& design, const Process& p, bool approximateTwoState) {
     using Start = ProcessStart;
     using Reg = ProcessRegistration;
-    const auto group =
-        design.instance(p.instance).kind == InstanceKind::Program ? Reg::Reactive : Reg::Active;
+    const auto kind = design.instance(p.instance).kind;
+    const auto group = isReactive(kind) ? Reg::Reactive : Reg::Active;
     if (p.parent.kind != Owner::Kind::None) return {Start::Child, group, false};
     switch (p.kind) {
         case ProcessKind::StaticInit: return {Start::StaticInit, Reg::Active, false};
@@ -19,7 +19,7 @@ ProcessPolicy processPolicy(const Design& design, const Process& p, bool approxi
                     p.netResolver ? Reg::NetResolver : group, false};
         case ProcessKind::Initial:
             return {p.armBeforeStart ? Start::RunEntryBeforeStart : Start::Initial,
-                    group == Reg::Reactive ? Reg::ProgramInitial : group, true};
+                    kind == InstanceKind::Program ? Reg::ProgramInitial : group, true};
         case ProcessKind::General:
             return {p.armBeforeStart ? Start::RunEntryBeforeStart : Start::Always, group, true};
         case ProcessKind::Comb:

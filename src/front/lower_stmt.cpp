@@ -333,6 +333,9 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
         case ast::StatementKind::ConcurrentAssertion:
             lowerProceduralProperty(s.as<ast::ConcurrentAssertionStatement>());
             return;
+        case ast::StatementKind::ProceduralChecker:
+            lowerProceduralChecker(s.as<ast::ProceduralCheckerStatement>());
+            return;
         case ast::StatementKind::Case: lowerCase(s.as<ast::CaseStatement>()); return;
         case ast::StatementKind::PatternCase:
             lowerPatternCase(s.as<ast::PatternCaseStatement>());
@@ -1661,8 +1664,6 @@ void Lowerer::lowerIf(const ast::ConditionalStatement& s) {
 
 void Lowerer::lowerImmediateAssertion(const ast::ImmediateAssertionStatement& s) {
     const slang::SourceLocation sl = s.sourceRange.start();
-    if (s.isDeferred && b_.fromAssertion)
-        unsupported(sl, "deferred assertion written as a module item");
     // Its site for the assertion control tasks (20.11), read when it runs:
     // a site that is off evaluates nothing, and each action runs only when
     // its control allows it (ASSERTION_COVERAGE_SPEC, "Assertion control").
@@ -2083,17 +2084,11 @@ void Lowerer::lowerTiming(const ast::TimingControl& t) {
         }
         case ast::TimingControlKind::SignalEvent:
         case ast::TimingControlKind::EventList: {
-            std::vector<const ast::TimingControl*> items;
-            if (t.kind == ast::TimingControlKind::SignalEvent)
-                items.push_back(&t);
-            else
-                for (const ast::TimingControl* i : t.as<ast::EventListControl>().events)
-                    items.push_back(i);
+            const auto items = eventTerms(t);
+            if (items.empty()) unsupported(sl, "this event control");
             std::vector<Operand> ops;
-            for (const ast::TimingControl* i : items) {
-                if (i->kind != ast::TimingControlKind::SignalEvent)
-                    unsupported(sl, "this event control");
-                const auto& se = i->as<ast::SignalEventControl>();
+            for (const auto* item : items) {
+                const auto& se = *item;
                 if (const auto* m = se.expr.as_if<ast::MemberAccessExpression>();
                     m && m->value().type->isVirtualInterface() &&
                     (m->member.kind == ast::SymbolKind::ClockingBlock ||

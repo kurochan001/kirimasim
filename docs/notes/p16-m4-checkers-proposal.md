@@ -8,6 +8,13 @@ Date: 2026-12-24. Status: **approved on 2026-12-24** with the recommended answer
 
 Every checker instance is reported as unsupported, in a module and in a procedure. It is the first blocker of 104 kirimasim-tests tests, more than any other form of P16. About 20 of them have free variables (`rand`).
 
+## Result of steps 1 and 2 (2026-12-24)
+
+Checkers run in every place of the matrix, with the design below. Two points came out of the work:
+
+- A typed formal in an event control is a cast of its actual. A cast that keeps every value has the changes of its operand, so an event control looks through it, in modules too (`Lowerer::keptValue`). One from a 4-state type to a 2-state type does not keep them, and its own changes count.
+- slang gives each element of an array of checker instances the whole actual. Whether 17.3 asks for a slice, as with modules, is not confirmed.
+
 ## What a checker is made of
 
 | Part | Rule | What runs it already |

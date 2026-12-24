@@ -48,6 +48,7 @@
 #include "slang/ast/statements/LoopStatements.h"
 #include "slang/ast/statements/MiscStatements.h"
 #include "slang/ast/symbols/BlockSymbols.h"
+#include "slang/ast/symbols/CheckerSymbols.h"
 #include "slang/ast/symbols/ClassSymbols.h"
 #include "slang/ast/symbols/CoverSymbols.h"
 #include "slang/ast/symbols/InstanceSymbols.h"
@@ -172,6 +173,10 @@ const ast::Expression* outputPlace(const ast::Expression* e);
 /// null when `e` is not the assignment that slang makes of one.
 const ast::Type* outputValueType(const ast::Expression& e);
 
+/// The instance whose body `scope` is: of a module, interface or program, or
+/// of a checker (clause 17). Null for any other scope.
+const ast::InstanceSymbolBase* instanceOfBody(const ast::Symbol& scope);
+
 /// The signals that the ports of a module connect, in order: a port made of
 /// several, ".p({a, b})", gives each of them (23.2.2.1).
 std::vector<const ast::PortSymbol*> connectedPorts(const ast::InstanceBodySymbol& body);
@@ -291,6 +296,19 @@ struct Val {
     sir::Operand op;
     sir::Type type;
 };
+
+/// Calls f on every element of type T (an instance or a primitive
+/// instance) of an array of instances, the elements of nested arrays
+/// included, in order (23.3.2, 28.3.6).
+template <typename T, typename F>
+void forEachArrayElement(const ast::InstanceArraySymbol& a, F&& f) {
+    for (const ast::Symbol* e : a.elements) {
+        if (e->kind == ast::SymbolKind::InstanceArray)
+            forEachArrayElement<T>(e->as<ast::InstanceArraySymbol>(), f);
+        else if (T::isKind(e->kind))
+            f(e->as<T>());
+    }
+}
 
 class Lowerer {
 public:
@@ -752,6 +770,21 @@ public:
     /// one of the global clocking past functions, which are the same on
     /// `@$global_clock` (16.9.4). Empty for any other call.
     static std::string_view sampledFunction(const ast::CallExpression& call);
+    /// The one place that reads an event control: its terms, those of lists
+    /// inside it too (an event formal of a checker can stand for a list), and
+    /// in place of a checker's `$inferred_clock` those of the clock in effect
+    /// where the checker is instantiated (16.14.7, 17.3). Empty when a term is
+    /// not an event.
+    std::vector<const ast::SignalEventControl*> eventTerms(const ast::TimingControl& timing);
+    std::deque<ast::SignalEventControl> gatedEvents_;  ///< Those made with an `iff` of a list.
+    const ast::CheckerInstanceBodySymbol* checkerOfDefault(const ast::Expression& e) const;
+    static bool isInferredDisable(const ast::Expression& e);
+    /// The default disable condition of a scope (16.15), or null.
+    const ast::Expression* disableAt(const ast::Scope* scope);
+    /// What `$inferred_disable` stands for, or null when it is false.
+    const ast::Expression* inferredDisable(const ast::Expression& call);
+    /// The assertion that is a module item, under its label.
+    static const ast::Statement& moduleAssertion(const ast::Statement& body);
     bool lowerConcurrentModule(const ast::Statement& body);
     sir::Operand propertyAction(const ast::Statement* action, bool defaultFailure,
                                 slang::SourceLocation sl);
@@ -2042,6 +2075,8 @@ public:
     /// (a static variable or net, or an element, bit, part or member of
     /// one at a constant position), if it is one.
     std::optional<sir::SlotRange> eventSlot(const ast::Expression& e);
+    /// The operand of the casts around `e` that keep every value and bit.
+    static const ast::Expression& keptValue(const ast::Expression& e);
     /// A compact static slot element or a loaded typed named-event value.
     sir::Operand eventOperand(const ast::Expression& e, slang::SourceLocation sl);
     /// `ev.triggered` (15.5.3).
@@ -2072,7 +2107,8 @@ public:
     /// Adds a scope row for s, named by its path below `parent`'s.
     std::uint32_t addDumpScope(const ast::Symbol& s, std::string path, sir::DumpScopeKind kind,
                                std::uint32_t parent);
-    void dumpInstance(const ast::InstanceSymbol& inst, std::uint32_t parent);
+    void dumpInstance(const ast::InstanceSymbolBase& inst, const ast::Scope& body,
+                      std::uint32_t parent);
     /// The members of a scope at `row`: its variables (unless it is an
     /// unnamed block, `named` false), then the scopes in it.
     void dumpMembers(const ast::Scope& scope, std::uint32_t row, bool named);
@@ -2340,7 +2376,7 @@ private:
     class ArrayMethod;
     std::map<std::string, std::uint32_t> slotNames_;  ///< Uses of each slot name.
     sir::InstanceId instance_{0};
-    std::map<const ast::InstanceSymbol*, sir::InstanceId> instanceIds_;
+    std::map<const ast::InstanceSymbolBase*, sir::InstanceId> instanceIds_;
     /// Row of the instance table -> its symbol: an instance, a package or
     /// a compilation unit.
     std::vector<const ast::Symbol*> instanceSyms_;
@@ -2767,6 +2803,14 @@ private:
     void bindSampleReads(const ast::Expression&, const std::optional<sir::SampleClock>&,
                          SampleReads*, bool property = false);
     const SampleReads* sampleReads_ = nullptr;
+    /// Adds the sample that `e` reads, a variable or net under the selects in
+    /// `bases`, to `reads`.
+    void bindSampledName(const ast::Expression& e,
+                         const std::map<const ast::Expression*, const ast::Expression*>& bases,
+                         const std::optional<sir::SampleClock>& clock, SampleReads& reads);
+    /// The reads of an always_ff of a checker, which are of sampled values
+    /// but for the variables of its event control (17.5).
+    void bindCheckerReads(const ast::Statement& body, SampleReads& reads);
     /// The clock of the concurrent property being lowered: a clocking event,
     /// or the event of a clocking block. Sampled-value functions in the
     /// property count on it (16.9.3).
@@ -2836,8 +2880,42 @@ private:
     /// Adds what a property reads to the reads of the procedure that holds
     /// it, as the conditions of an immediate assertion are (9.2.2.2.1).
     void notePropertyReads(const ast::AssertionExpr& property);
-    /// The clock that the procedure being lowered gives (16.14.6), or null.
-    const ast::TimingControl* inferredClock();
+    /// The clock that a procedure gives (16.14.6), or null.
+    const ast::TimingControl* inferredClock(const ast::ProceduralBlockSymbol* procedure);
+    /// That of the place of a checker instance: of the procedure that holds
+    /// it, or the default clocking (16.14.7).
+    const ast::TimingControl* clockAround(const ast::CheckerInstanceBodySymbol& checker);
+    std::map<const ast::CheckerInstanceBodySymbol*, const ast::ProceduralBlockSymbol*>
+        checkerProcedures_;
+    /// The innermost checker that a scope is in, or null.
+    static const ast::CheckerInstanceBodySymbol* checkerAround(const ast::Scope& scope);
+    /// Whether the scope is in a checker that a procedure instantiates,
+    /// whatever the checkers between.
+    static bool inProcedure(const ast::Scope& scope);
+    void lowerProceduralChecker(const ast::ProceduralCheckerStatement& s);
+    /// The static assertions of a checker, where a procedure instantiates it.
+    void lowerStaticAssertions(const ast::Scope& scope, const std::string& prefix);
+    /// Puts the body and the property being lowered aside, to lower a process
+    /// of its own in the middle of them.
+    class Aside {
+    public:
+        explicit Aside(Lowerer& lowerer);
+        ~Aside();
+        Aside(const Aside&) = delete;
+        Aside& operator=(const Aside&) = delete;
+        const Body& body() const { return body_; }
+
+    private:
+        Lowerer& lowerer_;
+        Body body_;
+        std::optional<PropertyClock> clock_;
+        std::map<const ast::Symbol*, sir::SlotId> locals_;
+        std::map<const ast::Expression*, sir::SlotId> methods_;
+        std::map<const ast::Expression*, sir::SlotId> casts_;
+        const SampleReads* reads_;
+        const ast::Symbol* eval_;
+        sir::InstanceId instance_;
+    };
     /// The clock and event operands of `$assert.property`. A `direct` clock
     /// is a posedge of a whole signal, which needs no clocking event.
     std::pair<sir::Operand, std::string_view> propertyClockOperands(const PropertyClock& clock,
@@ -2882,7 +2960,11 @@ private:
     // The instance tree is walked twice, depth first and in source order
     // (SIR_SPEC.md 1): first for the instance table, the slots of nets and
     // variables and the static initializers, then for the processes.
+    sir::InstanceId addInstance(const ast::InstanceSymbolBase& inst, std::string_view definition,
+                                sir::InstanceId parent, sir::InstanceKind kind);
     void declareInstance(const ast::InstanceSymbol& inst, sir::InstanceId parent);
+    /// A checker instance has its own variables, as a module instance has (17.3).
+    void declareChecker(const ast::CheckerInstanceSymbol& inst, sir::InstanceId parent);
     /// Reports a program instance or an anonymous program as unsupported.
     /// Program code runs in the reactive region set (24.3.1), which comes
     /// with programs in P4 (SCHEDULER_SPEC.md, part 4); until then a program
@@ -2919,7 +3001,11 @@ private:
     std::optional<std::vector<sir::SlotRange>> aliasBits(const ast::Expression&);
     std::optional<std::pair<sir::SlotId, std::vector<std::uint32_t>>>
     aliasElements(const ast::Expression&);
-    void lowerInstance(const ast::InstanceSymbol& inst);
+    void lowerInstance(const ast::InstanceSymbolBase& inst, const ast::Scope& body);
+    void lowerChecker(const ast::CheckerInstanceSymbol& inst);
+    /// Assigns an output port, or an output argument of a checker, to its connection.
+    void storeOutput(const ast::ValueSymbol& inner, const ast::Expression& ext,
+                     slang::SourceLocation sl);
     void lowerScope(const ast::Scope& scope, const std::string& prefix);
     /// The implicit continuous assignments of a child's port connections
     /// (4.9.6, SIR_SPEC.md 3.5).

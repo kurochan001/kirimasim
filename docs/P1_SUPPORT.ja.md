@@ -718,8 +718,8 @@ P1 完了時点では `--max-scc-iter` は予約されていました。P3 で�
 | 棚卸しする拡張・外部インターフェース | 暗号化IP、古いPLI、ライブラリ対応表、ツール固有の拡張。独自のプローブと互換方針を確認してから対応を判定する |
 | 現在の言語の対象外 | VHDL・言語混在・アナログ・混在信号 |
 
-この分類には[承認済みの範囲](spec/P1_SCOPE.ja.md)を適用します。checker、
-利用者定義nettype、`interconnect` などは未対応です。対話的デバッガと独自のPython APIも今後の予定です。
+この分類には[承認済みの範囲](spec/P1_SCOPE.ja.md)を適用します。
+利用者定義nettype、`interconnect`、チェッカーの自由変数などは未対応です。対話的デバッガと独自のPython APIも今後の予定です。
 
 この一覧の言語機能は VM で実行できます。`--tier=native` では対応する RTL を生成 C++ で
 実行し、同じシミュレーション内の残りのプロセスは VM が担当します。[cocotb の試験](../tools/run_cocotb_checks.py)では P5 で追加した VPI の範囲を検証します。[実行オプション](REFERENCE_MANUAL.ja.md#p3-の実行オプション)

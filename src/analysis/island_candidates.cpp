@@ -297,7 +297,7 @@ std::vector<IslandCandidate> islandCandidates(const sir::Design& d, bool dynamic
             !(k == ProcessKind::CombAt && fixedSensitivity(p)))
             reason(row, Reason::Kind);
         if (p.netResolver) reason(row, Reason::NetResolver);
-        if (d.instance(p.instance).kind == sir::InstanceKind::Program) reason(row, Reason::Program);
+        if (sir::isReactive(d.instance(p.instance).kind)) reason(row, Reason::Program);
         if (!p.implicitContainers.empty()) reason(row, Reason::HeapValue);
         for (auto r : p.writes)
             if (overrideTargets[sir::physicalSlot(d, r.slot).index()])

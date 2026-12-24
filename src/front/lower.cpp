@@ -308,19 +308,6 @@ bool hasNetConversion(const ast::Expression& expression) {
     return false;
 }
 
-/// Calls f on every element of type T (an instance or a primitive
-/// instance) of an array of instances, the elements of nested arrays
-/// included, in order (23.3.2, 28.3.6).
-template <typename T, typename F>
-void forEachArrayElement(const ast::InstanceArraySymbol& a, F&& f) {
-    for (const ast::Symbol* e : a.elements) {
-        if (e->kind == ast::SymbolKind::InstanceArray)
-            forEachArrayElement<T>(e->as<ast::InstanceArraySymbol>(), f);
-        else if (T::isKind(e->kind))
-            f(e->as<T>());
-    }
-}
-
 }  // namespace
 
 /// The kind of the net that a port connection merges (table 23-1): the
@@ -470,6 +457,8 @@ bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen, b
         case ast::StatementKind::ConcurrentAssertion:
             return s.as<ast::ConcurrentAssertionStatement>().assertionKind ==
                    ast::AssertionKind::Expect;
+        // Its static assertions start; the rest is there at all times (17.3).
+        case ast::StatementKind::ProceduralChecker: return false;
         default: return true;
     }
 }
@@ -852,6 +841,13 @@ Val Lowerer::constantWords(sir::Type t, std::vector<std::uint64_t> a,
 
 // --- Variables ---------------------------------------------------------------
 
+const ast::InstanceSymbolBase* instanceOfBody(const ast::Symbol& scope) {
+    if (const auto* body = scope.as_if<ast::InstanceBodySymbol>()) return body->parentInstance;
+    if (const auto* body = scope.as_if<ast::CheckerInstanceBodySymbol>())
+        return body->parentInstance;
+    return nullptr;
+}
+
 std::string Lowerer::scopeNameOf(const ast::Symbol& sym) const {
     // The scope a declaration or assignment is in, for %m and $error
     // (SYSTEM_TASKS.md 3.8): the instance, subroutine, named block or
@@ -860,7 +856,7 @@ std::string Lowerer::scopeNameOf(const ast::Symbol& sym) const {
          sc = sc->asSymbol().getParentScope()) {
         const ast::Symbol& s = sc->asSymbol();
         if (s.kind == ast::SymbolKind::StatementBlock && s.name.empty()) continue;
-        if (s.kind == ast::SymbolKind::InstanceBody || s.kind == ast::SymbolKind::Package ||
+        if (instanceOfBody(s) != nullptr || s.kind == ast::SymbolKind::Package ||
             s.kind == ast::SymbolKind::CompilationUnit)
             break;
         return hierarchicalName(s);
@@ -891,9 +887,8 @@ std::string Lowerer::hierarchicalName(const ast::Symbol& s) {
          sc = sc->asSymbol().getParentScope()) {
         const ast::Symbol& up = sc->asSymbol();
         if (up.kind == ast::SymbolKind::StatementBlock && up.name.empty()) continue;
-        outer = up.kind == ast::SymbolKind::InstanceBody
-                    ? up.as<ast::InstanceBodySymbol>().parentInstance->getHierarchicalPath()
-                    : hierarchicalName(up);
+        const auto* instance = instanceOfBody(up);
+        outer = instance != nullptr ? instance->getHierarchicalPath() : hierarchicalName(up);
         break;
     }
     return outer + (outer.empty() ? "" : ".") + blockName(s.name);
@@ -924,7 +919,7 @@ const ast::SubroutineSymbol* Lowerer::declaringSubroutine(const ast::Symbol& s) 
          sc = sc->asSymbol().getParentScope()) {
         const ast::Symbol& scope = sc->asSymbol();
         if (scope.kind == ast::SymbolKind::Subroutine) return &scope.as<ast::SubroutineSymbol>();
-        if (scope.kind == ast::SymbolKind::InstanceBody) return nullptr;
+        if (instanceOfBody(scope) != nullptr) return nullptr;
     }
     return nullptr;
 }
@@ -933,9 +928,8 @@ std::optional<sir::InstanceId> Lowerer::declaringInstance(const ast::Symbol& s) 
     if (const std::optional<sir::InstanceId> row = rowOf(s)) return row;
     for (const ast::Scope* sc = s.getParentScope(); sc != nullptr;
          sc = sc->asSymbol().getParentScope()) {
-        if (sc->asSymbol().kind != ast::SymbolKind::InstanceBody) continue;
-        const ast::InstanceSymbol* inst =
-            sc->asSymbol().as<ast::InstanceBodySymbol>().parentInstance;
+        const ast::InstanceSymbolBase* inst = instanceOfBody(sc->asSymbol());
+        if (inst == nullptr) continue;
         if (const auto it = instanceIds_.find(inst); it != instanceIds_.end()) return it->second;
         return std::nullopt;
     }
@@ -1009,6 +1003,13 @@ sir::SlotId Lowerer::paramSlot(const ast::ParameterSymbol& p, slang::SourceLocat
 
 const ast::Expression* Lowerer::declaredInitializer(const ast::ValueSymbol& v) {
     if (const ast::Expression* init = v.getInitializer()) return init;
+    if (v.kind == ast::SymbolKind::FormalArgument && v.getParentScope() != nullptr) {
+        // An output argument of a checker is initialized as a variable is (17.2).
+        const auto& scope = v.getParentScope()->asSymbol();
+        if (const auto* body = scope.as_if<ast::CheckerInstanceBodySymbol>())
+            for (const auto& connection : body->parentInstance->getPortConnections())
+                if (&connection.formal == &v) return connection.getOutputInitialExpr();
+    }
     if (v.kind != ast::SymbolKind::Variable) return nullptr;
     for (const auto* ref = v.getFirstPortBackref(); ref != nullptr;
          ref = ref->getNextBackreference())
@@ -1110,7 +1111,8 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
         const auto& variable = v.as<ast::VariableSymbol>();
         s.defaultInit =
             v.kind == ast::SymbolKind::FormalArgument
-                ? v.as<ast::FormalArgumentSymbol>().direction == ast::ArgumentDirection::Out
+                ? v.as<ast::FormalArgumentSymbol>().direction == ast::ArgumentDirection::Out &&
+                      declaredInitializer(variable) == nullptr
                 : declaredInitializer(variable) == nullptr;
     }
     // A member container occupies one slot. Any fixed member dimensions
@@ -1139,7 +1141,7 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
                     sir::readsWaiterFrame(cur.kind) ? cur.frameOf.asSubroutine() : b_.sub;
                 break;
             }
-            if (sc->asSymbol().kind == ast::SymbolKind::InstanceBody) break;
+            if (instanceOfBody(sc->asSymbol()) != nullptr) break;
         }
     }
     const auto id = static_cast<sir::SlotId>(design_.slots.size());
@@ -1301,7 +1303,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     std::vector<std::size_t> filledVirtualSlots;
     lowerClasses(filledVirtualSlots);
     for (const ast::InstanceSymbol* top : root.topInstances)
-        lowerInstance(*top);
+        lowerInstance(*top, top->body);
     lowerDpiExports(root);
     declareLateSpecializationStatics(filledVirtualSlots);
     // The static-init processes end here: the static variables of blocks
@@ -2079,7 +2081,7 @@ const ast::Symbol* Lowerer::packageOf(const ast::Symbol& s) {
     for (const ast::Scope* sc = s.getParentScope(); sc != nullptr;
          sc = sc->asSymbol().getParentScope()) {
         const ast::Symbol& owner = sc->asSymbol();
-        if (owner.kind == ast::SymbolKind::InstanceBody) return nullptr;
+        if (instanceOfBody(owner) != nullptr) return nullptr;
         if (owner.kind == ast::SymbolKind::Package ||
             owner.kind == ast::SymbolKind::CompilationUnit)
             return &owner;
@@ -2155,17 +2157,31 @@ std::vector<TopPort> Lowerer::topPorts(const ast::RootSymbol& root) {
     return ports;
 }
 
+sir::InstanceId Lowerer::addInstance(const ast::InstanceSymbolBase& inst,
+                                     std::string_view definition, sir::InstanceId parent,
+                                     sir::InstanceKind kind) {
+    const auto id = static_cast<sir::InstanceId>(design_.instances.size());
+    design_.instances.push_back(
+        {inst.getHierarchicalPath(), std::string(definition), parent, kind});
+    instanceIds_[&inst] = id;
+    instanceSyms_.push_back(&inst);
+    return id;
+}
+
+void Lowerer::declareChecker(const ast::CheckerInstanceSymbol& inst, sir::InstanceId parent) {
+    const sir::InstanceId saved = instance_;
+    instance_ = addInstance(inst, inst.body.checker.name, parent, sir::InstanceKind::Checker);
+    declareScope(inst.body);
+    instance_ = saved;
+}
+
 void Lowerer::declareInstance(const ast::InstanceSymbol& inst, sir::InstanceId parent) {
     // Every instance comes here: at the top, in a module or a generate
     // block, and as an element of an instance array.
-    const auto id = static_cast<sir::InstanceId>(design_.instances.size());
-    design_.instances.push_back({inst.getHierarchicalPath(), std::string(inst.getDefinition().name),
-                                 parent,
-                                 inst.getDefinition().definitionKind == ast::DefinitionKind::Program
-                                     ? sir::InstanceKind::Program
-                                     : sir::InstanceKind::Module});
-    instanceIds_[&inst] = id;
-    instanceSyms_.push_back(&inst);
+    const auto id = addInstance(inst, inst.getDefinition().name, parent,
+                                inst.getDefinition().definitionKind == ast::DefinitionKind::Program
+                                    ? sir::InstanceKind::Program
+                                    : sir::InstanceKind::Module);
     prescanModulePaths(inst, id);
     mergePorts(inst);  // before the instance's own nets get slots
     const sir::InstanceId saved = instance_;
@@ -2667,9 +2683,14 @@ void Lowerer::declareScope(const ast::Scope& scope) {
                     break;
                 [[fallthrough]];
             case ast::SymbolKind::Variable:
+            case ast::SymbolKind::FormalArgument:  // an output argument of a checker
             case ast::SymbolKind::Net: {
                 const auto& v = member.as<ast::ValueSymbol>();
                 try {
+                    if (const auto* variable = v.as_if<ast::VariableSymbol>();
+                        variable != nullptr &&
+                        variable->flags.has(ast::VariableFlags::CheckerFreeVariable))
+                        unsupported(v.location, "a free variable of a checker");
                     if (recordContainer(v.getType()).has_value()) {
                         // One member container each, empty at first.
                         const sir::SlotId first = structContainerSlots(v, v.location);
@@ -2698,6 +2719,12 @@ void Lowerer::declareScope(const ast::Scope& scope) {
             }
             case ast::SymbolKind::Instance:
                 declareInstance(member.as<ast::InstanceSymbol>(), instance_);
+                break;
+            case ast::SymbolKind::CheckerInstance:
+                // One in a procedure is declared at its statement.
+                if (const auto& inst = member.as<ast::CheckerInstanceSymbol>();
+                    !inst.body.isProcedural)
+                    declareChecker(inst, instance_);
                 break;
             case ast::SymbolKind::Subroutine:
                 // Reserve package/unit initialization before instances (7.1).
@@ -2728,6 +2755,11 @@ void Lowerer::declareScope(const ast::Scope& scope) {
                 forEachArrayElement<ast::InstanceSymbol>(
                     member.as<ast::InstanceArraySymbol>(),
                     [&](const ast::InstanceSymbol& i) { declareInstance(i, instance_); });
+                forEachArrayElement<ast::CheckerInstanceSymbol>(
+                    member.as<ast::InstanceArraySymbol>(),
+                    [&](const ast::CheckerInstanceSymbol& i) {
+                        if (!i.body.isProcedural) declareChecker(i, instance_);
+                    });
                 break;
             case ast::SymbolKind::GenerateBlock:
                 if (!member.as<ast::GenerateBlockSymbol>().isUninstantiated)
@@ -2743,13 +2775,33 @@ void Lowerer::declareScope(const ast::Scope& scope) {
     }
 }
 
-void Lowerer::lowerInstance(const ast::InstanceSymbol& inst) {
+void Lowerer::lowerChecker(const ast::CheckerInstanceSymbol& inst) {
+    // slang has put the actuals of the inputs in the place of the formals
+    // (17.3, F.4.2). An output is assigned to its actual as if by a continuous
+    // assignment, which runs with the statements of the checker (17.7.3).
+    const std::string scope = design_.instance(instanceIds_.at(&inst)).scopeName;
+    for (const auto& connection : inst.getPortConnections()) {
+        const auto* formal = connection.formal.as_if<ast::FormalArgumentSymbol>();
+        const auto* actual = std::get_if<const ast::Expression*>(&connection.actual);
+        if (formal == nullptr || actual == nullptr || *actual == nullptr) continue;
+        if (!slots_.contains(formal) && !structSlots_.contains(formal)) continue;  // reported
+        const auto sl = (*actual)->sourceRange.start();
+        const std::size_t before = design_.processes.size();
+        lowerCont(scope + ".$port." + std::string(formal->name), sl, inst,
+                  [&] { storeOutput(*formal, **actual, sl); });
+        if (design_.processes.size() > before)
+            design_.processes[before].instance = instanceIds_.at(&inst);
+    }
+    lowerInstance(inst, inst.body);
+}
+
+void Lowerer::lowerInstance(const ast::InstanceSymbolBase& inst, const ast::Scope& body) {
     const sir::InstanceId saved = instance_;
     instance_ = instanceIds_.at(&inst);
     // A copy: the first use of a package adds its row to the table while
     // the scope is lowered (rowFor).
     const std::string scope = design_.instance(instance_).scopeName;
-    lowerScope(inst.body, scope);
+    lowerScope(body, scope);
     instance_ = saved;
 }
 
@@ -2808,6 +2860,9 @@ void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
             case ast::SymbolKind::Modport:           // a view of the interface's members (25.5)
             case ast::SymbolKind::AnonymousProgram:  // declarations retain their enclosing scope
             case ast::SymbolKind::StatementBlock:    // scopes inside procedures
+            case ast::SymbolKind::FormalArgument:    // an output argument of a checker
+            case ast::SymbolKind::AssertionPort:     // its input: the actual is in its place
+            case ast::SymbolKind::Checker:           // a copy for each instance (17.3)
             case ast::SymbolKind::Sequence:          // expanded where instanced (16.8)
             case ast::SymbolKind::Property: continue;  // expanded where instanced (16.12)
             case ast::SymbolKind::Subroutine:          // lowered when first called
@@ -2851,7 +2906,11 @@ void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
                 continue;
             }
             case ast::SymbolKind::ProceduralBlock:
-                lowerProcedure(member.as<ast::ProceduralBlockSymbol>(), prefix);
+                // The procedure that instantiates a checker starts its static
+                // assertions (lowerProceduralChecker).
+                if (const auto& block = member.as<ast::ProceduralBlockSymbol>();
+                    !block.isFromAssertion || !inProcedure(scope))
+                    lowerProcedure(block, prefix);
                 continue;
             case ast::SymbolKind::SpecifyBlock: {
                 // Static paths were captured before ports and private
@@ -2863,17 +2922,27 @@ void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
             case ast::SymbolKind::Instance: {
                 const auto& child = member.as<ast::InstanceSymbol>();
                 lowerPorts(child);
-                lowerInstance(child);
+                lowerInstance(child, child.body);
                 continue;
             }
+            case ast::SymbolKind::CheckerInstance:
+                if (const auto& inst = member.as<ast::CheckerInstanceSymbol>();
+                    !inst.body.isProcedural)
+                    lowerChecker(inst);
+                continue;
             case ast::SymbolKind::InstanceArray:
                 // Each element is an instance or a gate; slang gives each its
                 // slice of the connections (23.3.3.5, 28.3.6).
                 forEachArrayElement<ast::InstanceSymbol>(member.as<ast::InstanceArraySymbol>(),
                                                          [&](const ast::InstanceSymbol& i) {
                                                              lowerPorts(i);
-                                                             lowerInstance(i);
+                                                             lowerInstance(i, i.body);
                                                          });
+                forEachArrayElement<ast::CheckerInstanceSymbol>(
+                    member.as<ast::InstanceArraySymbol>(),
+                    [&](const ast::CheckerInstanceSymbol& i) {
+                        if (!i.body.isProcedural) lowerChecker(i);
+                    });
                 forEachArrayElement<ast::PrimitiveInstanceSymbol>(
                     member.as<ast::InstanceArraySymbol>(),
                     [&](const ast::PrimitiveInstanceSymbol& g) { lowerPrimitive(g, prefix); });
@@ -3011,37 +3080,8 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
                 });
                 break;
             case ast::ArgumentDirection::Out:
-                lowerCont(name, sl, child, [&] {
-                    if (!design_.slot(s).dims.empty()) {
-                        Storage src;
-                        src.slot = s;
-                        const ast::Expression& place = *outputPlace(ext);
-                        storeTarget(place, src, *place.type, sl);
-                        return;
-                    }
-                    const ast::Expression& place = *outputPlace(ext);
-                    Val v = emit(sir::Op::Load, design_.slot(s).type, {sir::Operand::slot(s)}, sl);
-                    noteRead({s, 0, 0, 0, 0});
-                    // A part of a multi-port is one of a concatenation, whose
-                    // value is unsigned (11.8.1): slang connects it so.
-                    if (const auto* given = outputValueType(*ext);
-                        given != nullptr && given->isIntegral() && !given->isSigned() &&
-                        sir::isSigned(v.type))
-                        v = coerce(v,
-                                   sir::isFourState(v.type) ? sir::u4(v.type.width)
-                                                            : sir::u2(v.type.width),
-                                   sl);
-                    // A module path delays the variable where it leaves
-                    // through this port, and the delayed value has four
-                    // states (O12): it starts unknown (specify contract 2).
-                    // delayVariablePort loads it here.
-                    if (!sir::isFourState(v.type) &&
-                        std::ranges::any_of(modulePaths_, [&](const auto& path) {
-                            return path.row.destination.slot == s;
-                        }))
-                        v = emit(sir::Op::To4, sir::otherDomain(v.type), {v.op}, sl);
-                    lowerStore(place, coerce(v, typeOf(*place.type, sl), sl), false, sl);
-                });
+                lowerCont(name, sl, child,
+                          [&] { storeOutput(internal->as<ast::ValueSymbol>(), *ext, sl); });
                 if (internal->kind == ast::SymbolKind::Variable && design_.slot(s).dims.empty() &&
                     design_.processes.size() == before + 1)
                     outputVariablePorts_[s].push_back(
@@ -3133,6 +3173,39 @@ void Lowerer::lowerPortExpression(const ast::InstanceSymbol& child, const ast::P
     setProgramOutputOwner(child, ps, before);
 }
 
+void Lowerer::storeOutput(const ast::ValueSymbol& inner, const ast::Expression& ext,
+                          slang::SourceLocation sl) {
+    const ast::Expression& place = *outputPlace(&ext);
+    if (structSlots_.contains(&inner)) {
+        Storage src;
+        src.slot = structSlots(inner, sl);
+        storeTarget(place, src, inner.getType(), sl);
+        return;
+    }
+    const sir::SlotId s = slots_.at(&inner);
+    if (!design_.slot(s).dims.empty()) {
+        Storage src;
+        src.slot = s;
+        storeTarget(place, src, *place.type, sl);
+        return;
+    }
+    Val v = emit(sir::Op::Load, design_.slot(s).type, {sir::Operand::slot(s)}, sl);
+    noteRead({s, 0, 0, 0, 0});
+    // A part of a multi-port is one of a concatenation, whose value is
+    // unsigned (11.8.1): slang connects it so.
+    if (const auto* given = outputValueType(ext);
+        given != nullptr && given->isIntegral() && !given->isSigned() && sir::isSigned(v.type))
+        v = coerce(v, sir::isFourState(v.type) ? sir::u4(v.type.width) : sir::u2(v.type.width), sl);
+    // A module path delays the variable where it leaves through this port,
+    // and the delayed value has four states (O12): it starts unknown (specify
+    // contract 2). delayVariablePort loads it here.
+    if (!sir::isFourState(v.type) && std::ranges::any_of(modulePaths_, [&](const auto& path) {
+            return path.row.destination.slot == s;
+        }))
+        v = emit(sir::Op::To4, sir::otherDomain(v.type), {v.op}, sl);
+    lowerStore(place, coerce(v, typeOf(*place.type, sl), sl), false, sl);
+}
+
 void Lowerer::lowerStructPort(const ast::InstanceSymbol& child, const ast::PortSymbol& ps,
                               const ast::Expression& ext, const std::string& name) {
     const slang::SourceLocation sl = ext.sourceRange.start();
@@ -3150,11 +3223,7 @@ void Lowerer::lowerStructPort(const ast::InstanceSymbol& child, const ast::PortS
             });
             break;
         case ast::ArgumentDirection::Out:
-            lowerCont(name, sl, child, [&] {
-                Storage src;
-                src.slot = structSlots(inner, sl);
-                storeTarget(*outputPlace(&ext), src, inner.getType(), sl);
-            });
+            lowerCont(name, sl, child, [&] { storeOutput(inner, ext, sl); });
             break;
         case ast::ArgumentDirection::InOut: report(ps.location, "inout port"); break;
         case ast::ArgumentDirection::Ref: report(ps.location, "ref port"); break;
@@ -4009,9 +4078,7 @@ void Lowerer::checkStaticInitOrder() {
             if (!inst) return;
             // Another instance's variable: the standard sets no order
             // between instances. Any other: when its own is set later.
-            const bool other =
-                *inst != *own && (design_.instance(*inst).kind == sir::InstanceKind::Module ||
-                                  design_.instance(*inst).kind == sir::InstanceKind::Program);
+            const bool other = *inst != *own && sir::inHierarchy(design_.instance(*inst).kind);
             const auto it = when.find(&s);
             if ((other || (it != when.end() && it->second > mine)) &&
                 std::find(early.begin(), early.end(), &s) == early.end())
@@ -4084,7 +4151,13 @@ void Lowerer::lowerStaticInit(const ast::VariableSymbol& v, sir::SlotId slot,
 }
 
 void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::string& prefix) {
-    const std::string kindName(ast::toString(pb.procedureKind));
+    const ast::Statement& bodyStmt = pb.getBody();
+    // A deferred assertion that no procedure holds is in an always_comb
+    // (16.4.3). slang gives it an always, as it does a concurrent one.
+    const bool deferred = pb.isFromAssertion &&
+                          moduleAssertion(bodyStmt).kind == ast::StatementKind::ImmediateAssertion;
+    const auto kind = deferred ? ast::ProceduralBlockKind::AlwaysComb : pb.procedureKind;
+    const std::string kindName(ast::toString(kind));
     std::string lower = kindName;
     std::transform(lower.begin(), lower.end(), lower.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -4095,6 +4168,11 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
     sir::Process p;
     p.name = processName(prefix, lower);
     p.instance = instance_;
+    // That of a checker is as if it stood where the checker is instantiated
+    // (17.3), not among the statements of the checker.
+    if (deferred)
+        while (design_.instance(p.instance).kind == sir::InstanceKind::Checker)
+            p.instance = design_.instance(p.instance).parent;
     p.loc = loc(pb.location);
     p.blocks.resize(1);
     const auto first = static_cast<sir::ProcessId>(design_.processes.size());
@@ -4107,10 +4185,20 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
     b_.fromAssertion = pb.isFromAssertion;
     evalSymbol_ = &pb;
 
-    const ast::Statement& bodyStmt = pb.getBody();
     associateOutermostScope(bodyStmt);
+    SampleReads sampled;
+    struct RestoreReads {
+        const SampleReads*& context;
+        const SampleReads* saved;
+        ~RestoreReads() { context = saved; }
+    } restoreReads{sampleReads_, sampleReads_};
     try {
-        switch (pb.procedureKind) {
+        if (design_.instance(instance_).kind == sir::InstanceKind::Checker &&
+            kind == ast::ProceduralBlockKind::AlwaysFF) {
+            bindCheckerReads(bodyStmt, sampled);
+            sampleReads_ = &sampled;
+        }
+        switch (kind) {
             case ast::ProceduralBlockKind::Initial:
                 proc().kind = sir::ProcessKind::Initial;
                 lowerStatement(bodyStmt);
@@ -4118,7 +4206,7 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                 break;
             case ast::ProceduralBlockKind::AlwaysComb:
             case ast::ProceduralBlockKind::AlwaysLatch: {
-                proc().kind = pb.procedureKind == ast::ProceduralBlockKind::AlwaysComb
+                proc().kind = kind == ast::ProceduralBlockKind::AlwaysComb
                                   ? sir::ProcessKind::Comb
                                   : sir::ProcessKind::Latch;
                 lowerStatement(bodyStmt);
@@ -4135,37 +4223,25 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
             case ast::ProceduralBlockKind::Always:
             case ast::ProceduralBlockKind::AlwaysFF: {
                 if (b_.fromAssertion && lowerConcurrentModule(bodyStmt)) break;
-                const bool ff = pb.procedureKind == ast::ProceduralBlockKind::AlwaysFF;
+                const bool ff = kind == ast::ProceduralBlockKind::AlwaysFF;
                 // A leading event control on fixed signals followed by a
                 // statement that never waits: ff-plain (or ff), with the
                 // event control as the trigger (SIR_SPEC.md 7.1).
                 std::vector<sir::Trigger> triggers;
                 const ast::Statement* inner = nullptr;
                 const ast::TimedStatement* controlled = nullptr;
-                std::vector<const ast::TimingControl*> items;
+                std::vector<const ast::SignalEventControl*> items;
                 bool expression = false;  // an item on an expression
                 bool instrumentedFixed = false;
                 if (bodyStmt.kind == ast::StatementKind::Timed) {
                     const auto& ts = bodyStmt.as<ast::TimedStatement>();
-                    if (ts.timing.kind == ast::TimingControlKind::SignalEvent)
-                        items.push_back(&ts.timing);
-                    else if (ts.timing.kind == ast::TimingControlKind::EventList)
-                        for (const ast::TimingControl* t :
-                             ts.timing.as<ast::EventListControl>().events)
-                            items.push_back(t);
+                    items = eventTerms(ts.timing);
                     bool fixed = !items.empty() && !mayWait(ts.stmt);
-                    if (fixed && std::all_of(items.begin(), items.end(), [](const auto* item) {
-                            return item->kind == ast::TimingControlKind::SignalEvent;
-                        }))
-                        controlled = &ts;
+                    if (fixed) controlled = &ts;
                     bool instrumentedEvents = false;
-                    for (const ast::TimingControl* t : items) {
+                    for (const auto* item : items) {
                         if (!fixed) break;
-                        if (t->kind != ast::TimingControlKind::SignalEvent) {
-                            fixed = false;
-                            break;
-                        }
-                        const auto& se = t->as<ast::SignalEventControl>();
+                        const auto& se = *item;
                         std::optional<sir::SlotRange> r = eventSlot(se.expr);
                         if (!r && hasConditionChecks(se.expr)) {
                             // Probe the old fixed-signal shape without emitting
@@ -4192,9 +4268,7 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                         // The iff guards, made once the triggers are known
                         // to be fixed (SIR_SPEC.md 7.2).
                         for (std::size_t k = 0; k < items.size(); ++k)
-                            if (const ast::Expression* c =
-                                    items[k]->as<ast::SignalEventControl>().iffCondition;
-                                c != nullptr)
+                            if (const ast::Expression* c = items[k]->iffCondition; c != nullptr)
                                 triggers[k].guard = guardOf(*c, "iff", c->sourceRange.start());
                     } else if (fixed) {
                         // The debug form keeps the accepted fixed-event shape,
@@ -4216,7 +4290,7 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                 if (ff && controlled != nullptr) {
                     proc().kind = sir::ProcessKind::Ff;
                     for (const auto* item : items) {
-                        const auto& event = item->as<ast::SignalEventControl>();
+                        const auto& event = *item;
                         const auto source = signalOperand(event.expr, item->sourceRange.start());
                         sir::Trigger trigger;
                         trigger.edge = edgeOf(event.edge);

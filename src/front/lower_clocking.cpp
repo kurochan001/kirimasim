@@ -55,7 +55,8 @@ sir::SlotRange Lowerer::clockingRange(const ast::Expression& expr, sir::Subrouti
         *expression = staticCondition(expr, expr.sourceRange.start(), ConditionUse::ClockingInput);
         return sir::SlotRange{sir::kNone};
     };
-    auto bits = staticNetBits(expr, false);
+    // An event sees the same changes through a cast that keeps every value.
+    auto bits = staticNetBits(expression ? expr : keptValue(expr), false);
     if (!bits || bits->empty()) return indirect("clocking source without static packed storage");
     if (std::ranges::any_of(*bits,
                             [&](const auto& bit) { return !design_.slot(bit.slot).dims.empty(); }))
@@ -78,10 +79,7 @@ sir::SlotRange Lowerer::clockingRange(const ast::Expression& expr, sir::Subrouti
 // clocking block and for the clock of a property (14.3, 16.5.2).
 void Lowerer::clockingTerms(const ast::TimingControl& timing, slang::SourceLocation at,
                             sir::ClockingBlock& block) {
-    const auto term = [&](const ast::TimingControl& control, auto& target) {
-        if (control.kind != ast::TimingControlKind::SignalEvent)
-            unsupported(at, "this clocking event control");
-        const auto& trigger = control.as<ast::SignalEventControl>();
+    const auto term = [&](const ast::SignalEventControl& trigger, auto& target) {
         if (trigger.expr.type->isEvent())
             unsupported(trigger.expr.sourceRange.start(), "an event as a term of a clocking event");
         target.clock = clockingRange(trigger.expr);
@@ -90,14 +88,11 @@ void Lowerer::clockingTerms(const ast::TimingControl& timing, slang::SourceLocat
             target.condition =
                 staticCondition(*iff, iff->sourceRange.start(), ConditionUse::Clocking);
     };
-    if (const auto* list = timing.as_if<ast::EventListControl>()) {
-        if (list->events.empty()) unsupported(at, "empty clocking event");
-        term(*list->events.front(), block);
-        for (const auto* item : list->events.subspan(1))
-            term(*item, block.alternatives.emplace_back());
-    } else {
-        term(timing, block);
-    }
+    const auto terms = eventTerms(timing);
+    if (terms.empty()) unsupported(at, "this clocking event control");
+    term(*terms.front(), block);
+    for (const auto* item : std::span(terms).subspan(1))
+        term(*item, block.alternatives.emplace_back());
 }
 
 void Lowerer::lowerClocking(const ast::ClockingBlockSymbol& block) {

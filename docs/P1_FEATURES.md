@@ -1745,3 +1745,31 @@ endmodule
 When a procedure runs twice in one time step, as an `always_comb` can, the second run removes the assertions that the first one left, so a glitch does not fail. A `disable` that names the assertion removes them too.
 
 Not supported: automatic variables of a type that is not integral, automatic variables in `disable iff`, and `triggered` of a sequence in `always_comb`, a continuous assignment or a port connection. [Rules](spec/ASSERTION_COVERAGE_SPEC.md)
+
+## Checkers
+
+| Form | What it does |
+| --- | --- |
+| `checker … endchecker` and its instances in modules, interfaces, programs, packages, generate blocks and other checkers (17.2, 17.3) | The checker runs beside the design, after it in each time step |
+| An instance in a procedure (17.3) | Its assertions start when the procedure reaches the instance. Everything else in it is there at all times |
+| `output` arguments, variables, functions, `always_ff`, `always_comb`, `always_latch`, `initial`, `final`, covergroups (17.2, 17.5, 17.6) | As in a module; `always_ff` reads the values that the variables had before the time step |
+| `event clk = $inferred_clock`, `logic rst = $inferred_disable` (17.4) | The clock and the disable condition of the place of the instance |
+
+```systemverilog
+checker handshake(logic req, logic ack, event clk = $inferred_clock,
+                  output int answered = 0);
+  always_ff @clk if (req && ack) answered <= answered + 1;
+  reply: assert property (@clk req |-> ##[0:3] ack)
+    else $display("%0t no answer", $time);
+endchecker
+
+module top;
+  bit clk, req, ack;
+  int count;
+  default clocking @(posedge clk); endclocking
+  handshake h(req, ack, , count);
+endmodule
+```
+
+Free variables (`rand`) are not supported yet. Checkers are not in code coverage
+and not visible through VPI.

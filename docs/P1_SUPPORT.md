@@ -859,8 +859,8 @@ denominators and the unconfirmed direct 2023 edition audit are unchanged.
 | Outside the current language targets | VHDL/mixed-language and analog/mixed-signal designs |
 
 The [approved scope](spec/P1_SCOPE.md) controls this classification. Features
-such as checkers, user-defined nettypes and `interconnect`
-remain unsupported. Other planned tooling includes an interactive debugger and a standalone Python API.
+such as user-defined nettypes, `interconnect` and the free variables of
+checkers remain unsupported. Other planned tooling includes an interactive debugger and a standalone Python API.
 
 The VM executes the language subset in this inventory. With `--tier=native`,
 eligible RTL runs as generated C++ and the other processes use the VM in the

@@ -1,0 +1,24 @@
+5 equal
+15 2 is not 1
+25 1 is not 3
+35 2 is not 3
+45 equal
+55 0 is not 2
+65 3 is not 2
+75 2 is not 0
+85 1 is not 0
+95 0 is not 2
+105 equal
+115 0 is not 2
+125 1 is not 2
+135 1 is not 3
+145 2 is not 1
+155 equal
+165 0 is not 2
+175 0 is not 1
+185 0 is not 3
+195 3 is not 0
+205 1 is not 2
+215 2 is not 1
+225 1 is not 2
+235 0 is not 1

@@ -1563,6 +1563,9 @@ set_tests_properties(tools/gen_procedural_assertion_matrix PROPERTIES LABELS Too
 add_test(NAME tools/gen_expect_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_expect_matrix.py --check)
 set_tests_properties(tools/gen_expect_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_checker_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_checker_matrix.py --check)
+set_tests_properties(tools/gen_checker_matrix PROPERTIES LABELS Tools)
 
 add_test(NAME tools/gen_vif_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_vif_matrix.py --check)

@@ -1332,7 +1332,7 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
             if (found != classFields_.end()) return sir::Operand::classField(found->second);
         }
         if (symbol && symbol->isValue() && symbol->getParentScope() &&
-            symbol->getParentScope()->asSymbol().kind == ast::SymbolKind::InstanceBody) {
+            instanceOfBody(symbol->getParentScope()->asSymbol()) != nullptr) {
             const auto slot = slotOf(symbol->as<ast::ValueSymbol>(), pos);
             if (design_.slot(slot).dims.empty()) return sir::Operand::slot(slot);
         }
@@ -1882,17 +1882,10 @@ void Lowerer::lowerCoverageSample(const ast::CovergroupType& group,
 sir::ProcessId Lowerer::coverageSampler(const ast::CovergroupType& group,
                                         const CoverageLayout& layout,
                                         const ast::TimingControl& event, slang::SourceLocation sl) {
-    std::vector<const ast::TimingControl*> items;
-    if (event.kind == ast::TimingControlKind::SignalEvent)
-        items.push_back(&event);
-    else if (event.kind == ast::TimingControlKind::EventList)
-        for (const auto* item : event.as<ast::EventListControl>().events)
-            items.push_back(item);
-    else
+    if (event.kind == ast::TimingControlKind::BlockEventList)
         unsupported(sl, "a block event of a covergroup (@@)");
-    for (const auto* item : items)
-        if (item->kind != ast::TimingControlKind::SignalEvent)
-            unsupported(sl, "this covergroup sampling event");
+    const auto items = eventTerms(event);
+    if (items.empty()) unsupported(sl, "this covergroup sampling event");
     // A process of its own, not a child of the constructing one: wait fork
     // and disable fork do not reach it (9.6), and it lives with the instance.
     const std::string owner = b_.isSub ? design().subroutine(b_.sub).name : proc().name;
@@ -1930,7 +1923,7 @@ sir::ProcessId Lowerer::coverageSampler(const ast::CovergroupType& group,
     // waits from the construction on and never resumes.
     std::vector<sir::Operand> ops;
     for (const auto* item : items) {
-        const auto& se = item->as<ast::SignalEventControl>();
+        const auto& se = *item;
         const auto at = se.expr.sourceRange.start();
         sir::Operand o;
         if (const auto cb = clockingEvent(se.expr)) {

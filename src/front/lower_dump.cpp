@@ -100,7 +100,7 @@ bool isValueMember(const ast::Symbol& m) {
 
 void Lowerer::buildDumpTable() {
     for (const ast::InstanceSymbol* top : root_->topInstances)
-        dumpInstance(*top, sir::kNone);
+        dumpInstance(*top, top->body, sir::kNone);
     // The rows the arguments of $dumpvars name (SIR_SPEC.md 2, 8); kNone
     // for what is not dumped, an unpacked array for one (21.7.5), which
     // adds nothing. slang takes only module instances and variables there.
@@ -150,13 +150,14 @@ std::uint32_t Lowerer::addDumpScope(const ast::Symbol& s, std::string path, sir:
     return row;
 }
 
-void Lowerer::dumpInstance(const ast::InstanceSymbol& inst, std::uint32_t parent) {
-    // A module, interface or program instance: a module scope, a level of
-    // instances for $dumpvars (WAVEFORM.md 2).
+void Lowerer::dumpInstance(const ast::InstanceSymbolBase& inst, const ast::Scope& body,
+                           std::uint32_t parent) {
+    // A module, interface, program or checker instance: a module scope, a
+    // level of instances for $dumpvars (WAVEFORM.md 2).
     if (!instanceIds_.contains(&inst)) return;
     const std::uint32_t row =
         addDumpScope(inst, inst.getHierarchicalPath(), sir::DumpScopeKind::Module, parent);
-    dumpMembers(inst.body, row, true);
+    dumpMembers(body, row, true);
 }
 
 void Lowerer::dumpMembers(const ast::Scope& scope, std::uint32_t row, bool named) {
@@ -166,12 +167,15 @@ void Lowerer::dumpMembers(const ast::Scope& scope, std::uint32_t row, bool named
         for (const ast::Symbol& m : scope.members())
             if (isValueMember(m) && !recordOf(m.as<ast::ValueSymbol>().getType()).has_value())
                 dumpVariable(m.as<ast::ValueSymbol>(), row);
+    const auto instance = [&](const auto& i) { dumpInstance(i, i.body, row); };
     const auto instances = [&](const ast::InstanceArraySymbol& a, const auto& self) -> void {
         for (const ast::Symbol* e : a.elements) {
             if (e->kind == ast::SymbolKind::InstanceArray)
                 self(e->as<ast::InstanceArraySymbol>(), self);
             else if (e->kind == ast::SymbolKind::Instance)
-                dumpInstance(e->as<ast::InstanceSymbol>(), row);
+                instance(e->as<ast::InstanceSymbol>());
+            else if (e->kind == ast::SymbolKind::CheckerInstance)
+                instance(e->as<ast::CheckerInstanceSymbol>());
         }
     };
     for (const ast::Symbol& m : scope.members()) {
@@ -180,7 +184,10 @@ void Lowerer::dumpMembers(const ast::Scope& scope, std::uint32_t row, bool named
                 if (named && recordOf(m.as<ast::VariableSymbol>().getType()).has_value())
                     dumpStruct(m.as<ast::VariableSymbol>(), row);
                 break;
-            case ast::SymbolKind::Instance: dumpInstance(m.as<ast::InstanceSymbol>(), row); break;
+            case ast::SymbolKind::Instance: instance(m.as<ast::InstanceSymbol>()); break;
+            case ast::SymbolKind::CheckerInstance:
+                instance(m.as<ast::CheckerInstanceSymbol>());
+                break;
             case ast::SymbolKind::InstanceArray:
                 instances(m.as<ast::InstanceArraySymbol>(), instances);
                 break;

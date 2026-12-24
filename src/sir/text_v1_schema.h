@@ -136,7 +136,7 @@ ENUM_ITEMS(SlotKind, ENUM_VALUE(Var), ENUM_VALUE(Wire), ENUM_VALUE(Tri), ENUM_VA
            ENUM_VALUE(Tri1), ENUM_VALUE(Supply0), ENUM_VALUE(Supply1), ENUM_VALUE(Uwire),
            ENUM_VALUE(Trireg))
 ENUM_ITEMS(InstanceKind, ENUM_VALUE(Module), ENUM_VALUE(Package), ENUM_VALUE(Unit),
-           ENUM_VALUE(Program))
+           ENUM_VALUE(Program), ENUM_VALUE(Checker))
 ENUM_ITEMS(PatternLayout::Kind, ENUM_VALUE(Integral), ENUM_VALUE(Real), ENUM_VALUE(String),
            ENUM_VALUE(Enumeration), ENUM_VALUE(Record), ENUM_VALUE(PackedRecord), ENUM_VALUE(Array),
            ENUM_VALUE(Union), ENUM_VALUE(PackedUnion), ENUM_VALUE(TaggedUnion),

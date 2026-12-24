@@ -47,7 +47,7 @@ inline std::optional<ClockDomain> directClockDomain(const Design& d) {
     for (std::uint32_t i = 0; i < d.processes.size(); ++i) {
         const auto& p = d.processes[i];
         if (p.parent.kind != Owner::Kind::None ||
-            d.instance(p.instance).kind == InstanceKind::Program)
+            isReactive(d.instance(p.instance).kind))
             return {};
         if (p.kind == ProcessKind::Initial) {
             if (driver) return {};
