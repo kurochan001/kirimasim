@@ -586,9 +586,10 @@ private:
                     bad("invalid clock edge");
                 if (term.condition != kNone) {
                     if (term.condition.index() >= d_.subroutines.size() ||
-                        d_.subroutine(term.condition).kind != SubroutineKind::PathCondition ||
+                        d_.subroutine(term.condition).kind != SubroutineKind::ClockingSource ||
+                        d_.subroutine(term.condition).returnType != u4(1) ||
                         d_.subroutine(term.condition).instance != block.instance) {
-                        bad("clocking iff needs a static condition of its instance");
+                        bad("clocking iff needs its instance's one-bit source evaluator");
                     } else {
                         addReads(d_.subroutine(term.condition));
                     }

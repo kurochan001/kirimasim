@@ -10,7 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+
 - Concurrent properties run on any clocking event: `negedge`, `edge`, a value change, `iff`, lists of terms, a named event, a clocking block and `$global_clock`. Their operands can be `#1step` inputs of a clocking block, and a clocking block can declare properties and sequences (14.3, 14.14, 16.5, 16.16, 16.18).
+- The `iff` condition of a clock can read variables and nets of other scopes, also by hierarchical names, and select bits with run-time indices. This holds for assertions, clocking blocks and checkers (9.4.2.3, 14.3).
 - Global clocking, `$global_clock`, and the past functions such as `$past_gclk` and `$rose_gclk` (14.14, 16.9.4).
 - Concurrent assertions in procedures, with the clock inferred from the procedure, the values of automatic variables and `const'(…)` kept from the moment the statement is reached, and the queue that a second activation in the time step empties (16.14.6).
 - `expect`, sequences in event controls such as `@(seq)`, `seq.triggered` in procedures, `$inferred_clock` and `$inferred_disable` (9.4.2.4, 16.13.6, 16.14.7, 16.17).
@@ -29,7 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VPI gives the assertions of a design and what they are made of: concurrent assertions with their property, clock, disable condition and actions, the instances of properties and sequences, the declarations with their formal arguments and variables, every operator of sequences and properties with its bounds and strength, match items, sequences of several clocks, `expect` and `let`. The operand that uses a `let` is a `vpiLetExpr` now, the label of an immediate assertion is its name and no longer a named block, and an assertion without a label is given too (37.49 to 37.57, 37.73) ([VPI_SPEC](docs/spec/VPI_SPEC.md#assertions)).
 - VPI applications hear of what happens to assertions and control them: `vpi_register_assertion_cb` for the start, success, failure, disabling, killing and steps of attempts, with the failing expression, the callbacks on the assertion system, and the controls of `vpi_control` for one assertion, a scope or the whole design (39.4, 39.5, 20.11) ([VPI_SPEC](docs/spec/VPI_SPEC.md#callbacks-and-controls-of-assertions)).
 - VPI gives the connections of a design: ports with both sides and their bits, the declarations of ports and arguments, the drivers and loads of nets and variables, also through the hierarchy, and the properties of net declarations (37.13 to 37.17, 37.21, 37.46) ([VPI_SPEC](docs/spec/VPI_SPEC.md#connections)).
-
 - `input` and `output` ports made of several signals, such as `module m(.p({a, b[5:2]}))`, run, also with signals of different directions in one port (23.2.2.1). A connection of another width is extended or cut as for one port. A call that changes something, in a connection that goes to several signals, is reported as unsupported.
 - Tagged unions and pattern matching run everywhere: `tagged M value`, unpacked tagged unions with members of any type, `case … matches`, and `matches` in `if` and `?:` (7.3.2, 11.9, 12.6). `%p` prints them as `'{tag:value}`. Unpacked tagged unions are not in waveforms.
 

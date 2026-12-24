@@ -62,10 +62,12 @@ sir::SubroutineId Lowerer::staticCondition(const ast::Expression& expression,
             switch (e.kind) {
                 case ast::ExpressionKind::HierarchicalValue:
                 case ast::ExpressionKind::NamedValue: {
-                    // A clocking input admits resolved hierarchical references
-                    // (14.5). Conditions retain their local binding rules.
+                    // A clocking block and the clock of a property read any
+                    // static variable or net, also one of an enclosing or
+                    // another instance (9.4.2.3, 14.5). A path condition is
+                    // about the names of its own module (30.4.4.1).
                     const bool hierarchical = e.kind == ast::ExpressionKind::HierarchicalValue;
-                    if (hierarchical && !input)
+                    if (hierarchical && !clocking)
                         unsupported(e.sourceRange.start(), name + " expression of this form");
                     const auto& value = e.template as<ast::ValueExpressionBase>().symbol;
                     if (value.kind == ast::SymbolKind::Parameter ||
@@ -74,13 +76,13 @@ sir::SubroutineId Lowerer::staticCondition(const ast::Expression& expression,
                         break;
                     if ((value.kind != ast::SymbolKind::Variable &&
                          value.kind != ast::SymbolKind::Net) ||
-                        !inSlot(value) ||
-                        (!hierarchical && declaringInstance(value) != instance_) ||
+                        !inSlot(value) || (!clocking && declaringInstance(value) != instance_) ||
                         !value.getType().isIntegral() || !slots_.contains(&value))
                         unsupported(e.sourceRange.start(),
                                     "nonlocal or nonintegral " + name + " binding");
                     const auto old = slots_.at(&value);
-                    if (!hierarchical && design_.slot(old).instance != instance_) {
+                    if (!hierarchical && declaringInstance(value) == instance_ &&
+                        design_.slot(old).instance != instance_) {
                         // A collapsed input still has a local declaration. Preserve
                         // that read-only identity as a view of the same physical net.
                         static_cast<void>(modulePathDeclaration(value));
@@ -88,13 +90,13 @@ sir::SubroutineId Lowerer::staticCondition(const ast::Expression& expression,
                     break;
                 }
                 case ast::ExpressionKind::ElementSelect:
-                    if (!input &&
+                    if (!clocking &&
                         !constInt(e.template as<ast::ElementSelectExpression>().selector()))
                         unsupported(e.sourceRange.start(), "runtime selection in a " + name);
                     break;
                 case ast::ExpressionKind::RangeSelect: {
                     const auto& range = e.template as<ast::RangeSelectExpression>();
-                    if (!input && (!constInt(range.left()) || !constInt(range.right())))
+                    if (!clocking && (!constInt(range.left()) || !constInt(range.right())))
                         unsupported(e.sourceRange.start(), "runtime selection in a " + name);
                     break;
                 }
@@ -141,7 +143,7 @@ sir::SubroutineId Lowerer::staticCondition(const ast::Expression& expression,
     condition.name = design_.instance(instance_).scopeName + (clocking ? ".$clock" : ".$path") +
                      std::to_string(design_.subroutines.size());
     condition.kind =
-        input ? sir::SubroutineKind::ClockingSource : sir::SubroutineKind::PathCondition;
+        clocking ? sir::SubroutineKind::ClockingSource : sir::SubroutineKind::PathCondition;
     condition.instance = instance_;
     const auto result = input ? typeOf(*expression.type, sl) : sir::u4(1);
     condition.returnType = result;
