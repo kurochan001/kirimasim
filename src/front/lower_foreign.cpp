@@ -187,6 +187,8 @@ void Lowerer::buildForeignReflection() {
     design_.pathDeclarations = std::move(pathDeclarations_);
     // Declarations exist independently of call sites and activation records.
     std::map<const ast::Symbol*, std::pair<std::string, std::int32_t>> generateElements;
+    // The calls to an application's tasks have made the rows of their scopes.
+    const auto called = design_.foreignObjects.size();
     // One definition per declaring scope. Specializations share the
     // declaration's parameters and methods, not the values of its parameters.
     const auto reflectClass = [&](const ast::ClassType& type, const std::string& owner,
@@ -213,6 +215,15 @@ void Lowerer::buildForeignReflection() {
             row.leafName = item.name;
             row.scope = owner;
             row.name = owner + "::" + row.leafName;
+            const auto first = design_.foreignObjects.begin();
+            const auto end = first + static_cast<std::ptrdiff_t>(called);
+            const auto present = std::find_if(
+                first, end, [&](const auto& object) { return object.name == row.name; });
+            if (present != end) {
+                present->virtualMethod = row.virtualMethod;
+                present->automatic = row.automatic;
+                continue;
+            }
             row.location = loc(item.location);
             row.scale = scale;
             design_.foreignObjects.push_back(std::move(row));

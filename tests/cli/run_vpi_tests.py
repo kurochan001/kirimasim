@@ -23,6 +23,26 @@ def build_plugin(compiler,source,output,extra=()):
     if built.returncode:raise AssertionError(f'original plugin build: {built.stdout}\n{built.stderr}')
 
 
+def method_scopes():
+    """A method calls a task of an application (37.41): kind of method x what
+    declares its class."""
+    kinds = {'function': ('class c;', 'function void', 'c h=new;initial h.f();'),
+             'task': ('class c;', 'task', 'c h=new;initial h.f();'),
+             'static': ('class c;', 'static function void', 'initial c::f();'),
+             'virtual': ('class c;', 'virtual function void', 'c h=new;initial h.f();'),
+             'parameterized': ('class c#(int W=1);', 'function void', 'c#(2) h=new;initial h.f();')}
+    places = {'module': 'module top;{0} {1} endmodule',
+              'interface': 'interface i;{0} {1} endinterface module top;i u();endmodule',
+              'program': 'program i;{0} {1} endprogram module top;i u();endmodule',
+              'generate': 'module top;if(1) begin:g {0} {1} end endmodule',
+              'package': 'package p;{0} endpackage module top;import p::*;{1} endmodule',
+              'unit': '{0} module top;{1} endmodule'}
+    for kind, (head, method, use) in kinds.items():
+        body = f'{head}{method} f();$edge_scope();end{method.split()[-1].replace("void", "function")} endclass'
+        for place, design in places.items():
+            yield f'{kind}_method_of_{place}', design.format(body, use), 'scope ok\n'
+
+
 EDGE_CASES = [
     ('real_function', 'module top;initial $display("%.2f",$edge_real());endmodule', '2.25\n'),
     ('automatic_scope', 'module top;task automatic run();$edge_scope();endtask initial run();endmodule', 'scope ok\n'),
@@ -45,7 +65,7 @@ def main():
         root=Path(tmp);plugin=root/'original plugin.vpi'
         build_plugin(args.cc,ROOT/'tests/probes/vpi/inventory.c',plugin)
         edge=root/'edge plugin.vpi';build_plugin(args.cc,ROOT/'tests/probes/vpi/native_edges.c',edge)
-        cases=[(name,source,expected,plugin,()) for name,source,expected,_ in CASES]+[(name,source,expected,plugin,()) for name,source,expected in programs()]+[(name,source,expected,edge,()) for name,source,expected in EDGE_CASES]
+        cases=[(name,source,expected,plugin,()) for name,source,expected,_ in CASES]+[(name,source,expected,plugin,()) for name,source,expected in programs()]+[(name,source,expected,edge,()) for name,source,expected in [*EDGE_CASES,*method_scopes()]]
         cases.extend([('parse_compile_only','module top;initial $edge_compile(7);endmodule','compile\n',edge,('parse',)),('dump_compile_only','module top;initial $edge_compile(7);endmodule','compile\n',edge,('--dump-sir',))])
         channels = root / 'channels.vpi'
         build_plugin(args.cc, ROOT / 'tests/probes/vpi/channels.c', channels)
