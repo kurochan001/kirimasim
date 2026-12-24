@@ -1560,6 +1560,9 @@ set_tests_properties(tools/gen_sva_clock_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_sva_multiclock_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sva_multiclock_matrix.py --check)
 set_tests_properties(tools/gen_sva_multiclock_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_sva_future_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sva_future_matrix.py --check)
+set_tests_properties(tools/gen_sva_future_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_procedural_assertion_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_procedural_assertion_matrix.py --check)
 set_tests_properties(tools/gen_procedural_assertion_matrix PROPERTIES LABELS Tools)

@@ -790,7 +790,7 @@ public:
                                 slang::SourceLocation sl);
     sir::Operand matchItemCall(const ast::CallExpression& call, slang::SourceLocation sl);
     sir::SlotId sampleStorage(sir::SlotId source, sir::InstanceId);
-    std::optional<sir::SlotId> boundSampleSlot(const ast::Expression& e) const;
+    std::optional<sir::SlotId> boundSampleSlot(const ast::Expression& e);
     const sir::SampledInput& sampledInput(const ast::ValueSymbol& source,
                                           std::span<const ast::FieldSymbol* const> fields,
                                           const std::optional<sir::SampleClock>& clock,
@@ -2798,11 +2798,18 @@ private:
     struct SampleReads {
         std::map<const ast::Expression*, std::size_t> bindings;
         unsigned depth = 0;
+        bool future = false;  ///< Those of the next tick of the global clock (16.9.4).
     };
     sir::SubroutineId historyGuard(const ast::Expression& e);
     void bindSampleReads(const ast::Expression&, const std::optional<sir::SampleClock>&,
                          SampleReads*, bool property = false);
     const SampleReads* sampleReads_ = nullptr;
+    /// While an operand of a property with a function of the next global tick
+    /// (16.9.4) is lowered: the slot where the property keeps each sample, as
+    /// its steps are taken at that tick.
+    std::map<sir::SlotId, sir::SlotId>* keptSamples_ = nullptr;
+    /// A function of the next global tick in a property, or none.
+    static const ast::CallExpression* futureFunction(const ast::AssertionExpr& property);
     /// Adds the sample that `e` reads, a variable or net under the selects in
     /// `bases`, to `reads`.
     void bindSampledName(const ast::Expression& e,
@@ -2923,6 +2930,7 @@ private:
         sir::InstanceId checker{sir::kNone};
         sir::Operand site;
         std::vector<sir::SlotRange> reads;
+        const ast::CallExpression* future = nullptr;  ///< One of the next global tick.
     };
     std::vector<Assumption> assumptions_;
     static bool isFreeVariable(const ast::ValueSymbol& v);
@@ -2959,6 +2967,7 @@ private:
         std::map<std::pair<const ast::Expression*, const PropertyClock*>, sir::SlotId> methods_;
         std::map<const ast::Expression*, sir::SlotId> casts_;
         const SampleReads* reads_;
+        std::map<sir::SlotId, sir::SlotId>* kept_;
         const ast::Symbol* eval_;
         sir::InstanceId instance_;
     };

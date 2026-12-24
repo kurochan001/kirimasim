@@ -407,8 +407,37 @@ the property is declared.
 
 `$past_gclk(e)`, `$rose_gclk(e)`, `$fell_gclk(e)`, `$stable_gclk(e)` and
 `$changed_gclk(e)` are `$past`, `$rose`, `$fell`, `$stable` and
-`$changed` on `@$global_clock` (16.9.4). The functions that read the next
-global tick, such as `$future_gclk`, remain unsupported.
+`$changed` on `@$global_clock` (16.9.4).
+
+**The next global tick (P16 M5).** Five functions of a property or a
+sequence read the sampled value that `e` has at the next global tick, which
+is the first one in a later time step:
+
+| Function | Value |
+| --- | --- |
+| `$future_gclk(e)` | The value at the next global tick |
+| `$rising_gclk(e)` | 1 if the least significant bit goes to 1 from another value |
+| `$falling_gclk(e)` | 1 if it goes to 0 from another value |
+| `$steady_gclk(e)` | 1 if the two values are the same (`===`) |
+| `$changing_gclk(e)` | 1 if they are not |
+
+They need no more than the value at that tick, so the property takes the
+step of each clock event at the next global tick, with the other sampled
+values, the disable condition and the assertion control of the clock event.
+
+- An attempt still ends at a clock event, and not at the global tick that
+  tells its result. A disable condition or an `$assertkill` in a later time
+  step than that clock event does not reach the attempt. One that comes
+  earlier ends it.
+- The actions run at the global tick (16.9.4).
+- The attempts that begin after the last global tick are pending at the end
+  of the simulation.
+- Where 16.9.4 does not allow these functions slang reports an error: outside
+  properties and sequences, in each other, in a disable condition and beside
+  match items. They are unsupported in `expect`, in the sequence of an event
+  control or of `triggered` in a procedure, in an assumption on free
+  variables, beside an input of a clocking block, and around a sampled-value
+  function.
 
 ### Several clocks (P16 M5)
 

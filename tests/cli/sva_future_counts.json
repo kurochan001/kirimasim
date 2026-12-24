@@ -1,0 +1,1272 @@
+{
+ "sva_future_abort_global": {
+  "attempts": 42,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 1,
+  "program": "(accept 2 (novl (b 0) (weak (b 1))))",
+  "successes": 0,
+  "vacuous": 41
+ },
+ "sva_future_abort_late": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 2,
+  "program": "(accept 2 (novl (b 0) (weak (b 1))))",
+  "successes": 0,
+  "vacuous": 27
+ },
+ "sva_future_and_global": {
+  "attempts": 40,
+  "disabled": 0,
+  "failures": 18,
+  "pending": 2,
+  "program": "(pand (weak (delay 1 1 (b 0) (b 2))) (ovl (b 1) (weak (b 3))))",
+  "successes": 20,
+  "vacuous": 0
+ },
+ "sva_future_and_late": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 2,
+  "program": "(pand (weak (delay 1 1 (b 0) (b 2))) (ovl (b 1) (weak (b 3))))",
+  "successes": 12,
+  "vacuous": 0
+ },
+ "sva_future_antecedent_global": {
+  "attempts": 41,
+  "disabled": 0,
+  "failures": 18,
+  "pending": 1,
+  "program": "(ovl (b 2) (weak (b 1)))",
+  "successes": 17,
+  "vacuous": 5
+ },
+ "sva_future_antecedent_late": {
+  "attempts": 34,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 3,
+  "program": "(ovl (b 2) (weak (b 1)))",
+  "successes": 15,
+  "vacuous": 2
+ },
+ "sva_future_antecedent_next_global": {
+  "attempts": 47,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 3,
+  "program": "(novl (delay 1 1 (b 0) (b 2)) (weak (b 1)))",
+  "successes": 12,
+  "vacuous": 17
+ },
+ "sva_future_antecedent_next_late": {
+  "attempts": 35,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 5,
+  "program": "(novl (delay 1 1 (b 0) (b 2)) (weak (b 1)))",
+  "successes": 6,
+  "vacuous": 11
+ },
+ "sva_future_assume_global": {
+  "attempts": 44,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 1,
+  "program": "(novl (b 0) (weak (b 2)))",
+  "successes": 21,
+  "vacuous": 16
+ },
+ "sva_future_assume_late": {
+  "attempts": 30,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 4,
+  "program": "(novl (b 0) (weak (b 2)))",
+  "successes": 16,
+  "vacuous": 8
+ },
+ "sva_future_both_global": {
+  "attempts": 45,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 3,
+  "program": "(novl (b 2) (weak (delay 1 1 (b 3) (b 2))))",
+  "successes": 21,
+  "vacuous": 6
+ },
+ "sva_future_both_late": {
+  "attempts": 30,
+  "disabled": 0,
+  "failures": 12,
+  "pending": 4,
+  "program": "(novl (b 2) (weak (delay 1 1 (b 3) (b 2))))",
+  "successes": 11,
+  "vacuous": 3
+ },
+ "sva_future_clocks_antecedent_early": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 6,
+  "program": "(novl (delay 1 1 (b 2) (clk 1 (b 0))) (clk 1 (weak (b 3))))",
+  "successes": 11,
+  "vacuous": 13
+ },
+ "sva_future_clocks_antecedent_late": {
+  "attempts": 34,
+  "disabled": 0,
+  "failures": 1,
+  "pending": 4,
+  "program": "(novl (delay 1 1 (b 2) (clk 1 (b 0))) (clk 1 (weak (b 3))))",
+  "successes": 25,
+  "vacuous": 4
+ },
+ "sva_future_clocks_early": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 4,
+  "program": "(novl (b 0) (clk 1 (weak (b 2))))",
+  "successes": 14,
+  "vacuous": 6
+ },
+ "sva_future_clocks_late": {
+  "attempts": 34,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 2,
+  "program": "(novl (b 0) (clk 1 (weak (b 2))))",
+  "successes": 22,
+  "vacuous": 6
+ },
+ "sva_future_consequent_next_global": {
+  "attempts": 38,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 2,
+  "program": "(novl (b 0) (weak (b 2)))",
+  "successes": 22,
+  "vacuous": 11
+ },
+ "sva_future_consequent_next_late": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 4,
+  "program": "(novl (b 0) (weak (b 2)))",
+  "successes": 19,
+  "vacuous": 3
+ },
+ "sva_future_cover_global": {
+  "attempts": 40,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 2,
+  "program": "(strong (delay 1 1 (b 0) (b 2)))",
+  "successes": 24,
+  "vacuous": 0
+ },
+ "sva_future_cover_late": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 10,
+  "pending": 4,
+  "program": "(strong (delay 1 1 (b 0) (b 2)))",
+  "successes": 18,
+  "vacuous": 0
+ },
+ "sva_future_cover_sequence_global": {
+  "attempts": 44,
+  "program": "(delay 0 1 (delay 1 2 (b 0) (b 2)) (b 3))",
+  "successes": 75
+ },
+ "sva_future_cover_sequence_late": {
+  "attempts": 35,
+  "program": "(delay 0 1 (delay 1 2 (b 0) (b 2)) (b 3))",
+  "successes": 51
+ },
+ "sva_future_disable_consequent_next_early": {
+  "attempts": 30,
+  "disabled": 10,
+  "failures": 0,
+  "pending": 3,
+  "program": "(novl (b 0) (weak (b 2)))",
+  "successes": 10,
+  "vacuous": 7
+ },
+ "sva_future_disable_consequent_next_global": {
+  "attempts": 44,
+  "disabled": 9,
+  "failures": 1,
+  "pending": 2,
+  "program": "(novl (b 0) (weak (b 2)))",
+  "successes": 23,
+  "vacuous": 9
+ },
+ "sva_future_disable_consequent_next_late": {
+  "attempts": 35,
+  "disabled": 10,
+  "failures": 1,
+  "pending": 3,
+  "program": "(novl (b 0) (weak (b 2)))",
+  "successes": 12,
+  "vacuous": 9
+ },
+ "sva_future_disable_consequent_next_subset": {
+  "attempts": 31,
+  "disabled": 8,
+  "failures": 2,
+  "pending": 1,
+  "program": "(novl (b 0) (weak (b 2)))",
+  "successes": 13,
+  "vacuous": 7
+ },
+ "sva_future_disable_range_early": {
+  "attempts": 29,
+  "disabled": 9,
+  "failures": 7,
+  "pending": 3,
+  "program": "(weak (delay 1 2 (b 0) (b 2)))",
+  "successes": 10,
+  "vacuous": 0
+ },
+ "sva_future_disable_range_global": {
+  "attempts": 48,
+  "disabled": 12,
+  "failures": 14,
+  "pending": 1,
+  "program": "(weak (delay 1 2 (b 0) (b 2)))",
+  "successes": 21,
+  "vacuous": 0
+ },
+ "sva_future_disable_range_late": {
+  "attempts": 36,
+  "disabled": 8,
+  "failures": 8,
+  "pending": 4,
+  "program": "(weak (delay 1 2 (b 0) (b 2)))",
+  "successes": 16,
+  "vacuous": 0
+ },
+ "sva_future_disable_range_subset": {
+  "attempts": 27,
+  "disabled": 9,
+  "failures": 8,
+  "pending": 2,
+  "program": "(weak (delay 1 2 (b 0) (b 2)))",
+  "successes": 8,
+  "vacuous": 0
+ },
+ "sva_future_disable_repeat_early": {
+  "attempts": 35,
+  "disabled": 14,
+  "failures": 11,
+  "pending": 2,
+  "program": "(weak (delay 1 1 (rep 1 2 (b 2)) (b 1)))",
+  "successes": 8,
+  "vacuous": 0
+ },
+ "sva_future_disable_repeat_global": {
+  "attempts": 45,
+  "disabled": 12,
+  "failures": 16,
+  "pending": 2,
+  "program": "(weak (delay 1 1 (rep 1 2 (b 2)) (b 1)))",
+  "successes": 15,
+  "vacuous": 0
+ },
+ "sva_future_disable_repeat_late": {
+  "attempts": 31,
+  "disabled": 10,
+  "failures": 10,
+  "pending": 3,
+  "program": "(weak (delay 1 1 (rep 1 2 (b 2)) (b 1)))",
+  "successes": 8,
+  "vacuous": 0
+ },
+ "sva_future_disable_repeat_subset": {
+  "attempts": 24,
+  "disabled": 9,
+  "failures": 9,
+  "pending": 0,
+  "program": "(weak (delay 1 1 (rep 1 2 (b 2)) (b 1)))",
+  "successes": 6,
+  "vacuous": 0
+ },
+ "sva_future_disable_until_early": {
+  "attempts": 38,
+  "disabled": 5,
+  "failures": 3,
+  "pending": 3,
+  "program": "(suntil (weak (b 0)) (weak (b 2)))",
+  "successes": 27,
+  "vacuous": 0
+ },
+ "sva_future_disable_until_global": {
+  "attempts": 40,
+  "disabled": 7,
+  "failures": 1,
+  "pending": 1,
+  "program": "(suntil (weak (b 0)) (weak (b 2)))",
+  "successes": 31,
+  "vacuous": 0
+ },
+ "sva_future_disable_until_late": {
+  "attempts": 34,
+  "disabled": 5,
+  "failures": 0,
+  "pending": 4,
+  "program": "(suntil (weak (b 0)) (weak (b 2)))",
+  "successes": 25,
+  "vacuous": 0
+ },
+ "sva_future_disable_until_subset": {
+  "attempts": 27,
+  "disabled": 3,
+  "failures": 1,
+  "pending": 0,
+  "program": "(suntil (weak (b 0)) (weak (b 2)))",
+  "successes": 23,
+  "vacuous": 0
+ },
+ "sva_future_eventually_global": {
+  "attempts": 41,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 1,
+  "program": "(sevent 0 $ (weak (b 2)))",
+  "successes": 40,
+  "vacuous": 0
+ },
+ "sva_future_eventually_late": {
+  "attempts": 35,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 2,
+  "program": "(sevent 0 $ (weak (b 2)))",
+  "successes": 33,
+  "vacuous": 0
+ },
+ "sva_future_first_match_global": {
+  "attempts": 46,
+  "disabled": 0,
+  "failures": 19,
+  "pending": 3,
+  "program": "(novl (first (delay 1 2 (b 0) (b 2))) (weak (b 1)))",
+  "successes": 11,
+  "vacuous": 13
+ },
+ "sva_future_first_match_late": {
+  "attempts": 37,
+  "disabled": 0,
+  "failures": 10,
+  "pending": 5,
+  "program": "(novl (first (delay 1 2 (b 0) (b 2))) (weak (b 1)))",
+  "successes": 12,
+  "vacuous": 10
+ },
+ "sva_future_fn_changing_early": {
+  "attempts": 35,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 15,
+  "vacuous": 11
+ },
+ "sva_future_fn_changing_global": {
+  "attempts": 42,
+  "disabled": 0,
+  "failures": 12,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 22,
+  "vacuous": 7
+ },
+ "sva_future_fn_changing_late": {
+  "attempts": 30,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 2,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 14,
+  "vacuous": 10
+ },
+ "sva_future_fn_changing_subset": {
+  "attempts": 28,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 11,
+  "vacuous": 10
+ },
+ "sva_future_fn_changing_vector_early": {
+  "attempts": 31,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 20,
+  "vacuous": 8
+ },
+ "sva_future_fn_changing_vector_global": {
+  "attempts": 40,
+  "disabled": 0,
+  "failures": 1,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 26,
+  "vacuous": 12
+ },
+ "sva_future_fn_changing_vector_late": {
+  "attempts": 33,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 2,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 20,
+  "vacuous": 11
+ },
+ "sva_future_fn_changing_vector_subset": {
+  "attempts": 24,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 15,
+  "vacuous": 8
+ },
+ "sva_future_fn_falling_early": {
+  "attempts": 31,
+  "disabled": 0,
+  "failures": 17,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 4,
+  "vacuous": 7
+ },
+ "sva_future_fn_falling_global": {
+  "attempts": 46,
+  "disabled": 0,
+  "failures": 27,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 7,
+  "vacuous": 11
+ },
+ "sva_future_fn_falling_late": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 6,
+  "vacuous": 10
+ },
+ "sva_future_fn_falling_subset": {
+  "attempts": 23,
+  "disabled": 0,
+  "failures": 10,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 2,
+  "vacuous": 10
+ },
+ "sva_future_fn_falling_vector_early": {
+  "attempts": 33,
+  "disabled": 0,
+  "failures": 16,
+  "pending": 2,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 3,
+  "vacuous": 12
+ },
+ "sva_future_fn_falling_vector_global": {
+  "attempts": 41,
+  "disabled": 0,
+  "failures": 19,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 6,
+  "vacuous": 15
+ },
+ "sva_future_fn_falling_vector_late": {
+  "attempts": 36,
+  "disabled": 0,
+  "failures": 17,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 4,
+  "vacuous": 12
+ },
+ "sva_future_fn_falling_vector_subset": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 3,
+  "vacuous": 7
+ },
+ "sva_future_fn_future_early": {
+  "attempts": 33,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 15,
+  "vacuous": 9
+ },
+ "sva_future_fn_future_expression_early": {
+  "attempts": 28,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 10,
+  "vacuous": 9
+ },
+ "sva_future_fn_future_expression_global": {
+  "attempts": 44,
+  "disabled": 0,
+  "failures": 22,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 11,
+  "vacuous": 10
+ },
+ "sva_future_fn_future_expression_late": {
+  "attempts": 38,
+  "disabled": 0,
+  "failures": 19,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 6,
+  "vacuous": 10
+ },
+ "sva_future_fn_future_expression_subset": {
+  "attempts": 26,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 8,
+  "vacuous": 4
+ },
+ "sva_future_fn_future_global": {
+  "attempts": 40,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 16,
+  "vacuous": 10
+ },
+ "sva_future_fn_future_late": {
+  "attempts": 36,
+  "disabled": 0,
+  "failures": 11,
+  "pending": 2,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 11,
+  "vacuous": 12
+ },
+ "sva_future_fn_future_not_early": {
+  "attempts": 36,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 8,
+  "vacuous": 10
+ },
+ "sva_future_fn_future_not_global": {
+  "attempts": 40,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 11,
+  "vacuous": 13
+ },
+ "sva_future_fn_future_not_late": {
+  "attempts": 26,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 10,
+  "vacuous": 10
+ },
+ "sva_future_fn_future_not_subset": {
+  "attempts": 31,
+  "disabled": 0,
+  "failures": 8,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 14,
+  "vacuous": 8
+ },
+ "sva_future_fn_future_now_early": {
+  "attempts": 38,
+  "disabled": 0,
+  "failures": 16,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 9,
+  "vacuous": 10
+ },
+ "sva_future_fn_future_now_global": {
+  "attempts": 33,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 4,
+  "vacuous": 15
+ },
+ "sva_future_fn_future_now_late": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 19,
+  "pending": 2,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 1,
+  "vacuous": 7
+ },
+ "sva_future_fn_future_now_subset": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 0,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 5,
+  "vacuous": 7
+ },
+ "sva_future_fn_future_select_early": {
+  "attempts": 33,
+  "disabled": 0,
+  "failures": 18,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 6,
+  "vacuous": 6
+ },
+ "sva_future_fn_future_select_global": {
+  "attempts": 48,
+  "disabled": 0,
+  "failures": 18,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 13,
+  "vacuous": 16
+ },
+ "sva_future_fn_future_select_late": {
+  "attempts": 36,
+  "disabled": 0,
+  "failures": 18,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 6,
+  "vacuous": 9
+ },
+ "sva_future_fn_future_select_subset": {
+  "attempts": 28,
+  "disabled": 0,
+  "failures": 11,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 5,
+  "vacuous": 11
+ },
+ "sva_future_fn_future_subset": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 12,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 9,
+  "vacuous": 5
+ },
+ "sva_future_fn_future_vector_early": {
+  "attempts": 31,
+  "disabled": 0,
+  "failures": 18,
+  "pending": 2,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 1,
+  "vacuous": 10
+ },
+ "sva_future_fn_future_vector_global": {
+  "attempts": 41,
+  "disabled": 0,
+  "failures": 25,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 2,
+  "vacuous": 13
+ },
+ "sva_future_fn_future_vector_late": {
+  "attempts": 36,
+  "disabled": 0,
+  "failures": 20,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 5,
+  "vacuous": 8
+ },
+ "sva_future_fn_future_vector_subset": {
+  "attempts": 34,
+  "disabled": 0,
+  "failures": 21,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 5,
+  "vacuous": 7
+ },
+ "sva_future_fn_past_early": {
+  "attempts": 30,
+  "disabled": 0,
+  "failures": 16,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 6,
+  "vacuous": 5
+ },
+ "sva_future_fn_past_global": {
+  "attempts": 42,
+  "disabled": 0,
+  "failures": 17,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 11,
+  "vacuous": 13
+ },
+ "sva_future_fn_past_late": {
+  "attempts": 33,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 2,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 5,
+  "vacuous": 12
+ },
+ "sva_future_fn_past_subset": {
+  "attempts": 21,
+  "disabled": 0,
+  "failures": 10,
+  "pending": 0,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 8,
+  "vacuous": 3
+ },
+ "sva_future_fn_rising_early": {
+  "attempts": 30,
+  "disabled": 0,
+  "failures": 19,
+  "pending": 2,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 5,
+  "vacuous": 4
+ },
+ "sva_future_fn_rising_global": {
+  "attempts": 45,
+  "disabled": 0,
+  "failures": 27,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 7,
+  "vacuous": 10
+ },
+ "sva_future_fn_rising_late": {
+  "attempts": 33,
+  "disabled": 0,
+  "failures": 12,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 4,
+  "vacuous": 14
+ },
+ "sva_future_fn_rising_subset": {
+  "attempts": 30,
+  "disabled": 0,
+  "failures": 18,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 5,
+  "vacuous": 6
+ },
+ "sva_future_fn_rising_vector_early": {
+  "attempts": 33,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 2,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 6,
+  "vacuous": 12
+ },
+ "sva_future_fn_rising_vector_global": {
+  "attempts": 44,
+  "disabled": 0,
+  "failures": 25,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 5,
+  "vacuous": 13
+ },
+ "sva_future_fn_rising_vector_late": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 22,
+  "pending": 2,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 1,
+  "vacuous": 7
+ },
+ "sva_future_fn_rising_vector_subset": {
+  "attempts": 30,
+  "disabled": 0,
+  "failures": 17,
+  "pending": 0,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 5,
+  "vacuous": 8
+ },
+ "sva_future_fn_rose_early": {
+  "attempts": 31,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 2,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 16,
+  "vacuous": 7
+ },
+ "sva_future_fn_rose_global": {
+  "attempts": 46,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 16,
+  "vacuous": 20
+ },
+ "sva_future_fn_rose_late": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 6,
+  "vacuous": 6
+ },
+ "sva_future_fn_rose_subset": {
+  "attempts": 31,
+  "disabled": 0,
+  "failures": 7,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 14,
+  "vacuous": 9
+ },
+ "sva_future_fn_steady_early": {
+  "attempts": 26,
+  "disabled": 0,
+  "failures": 7,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 9,
+  "vacuous": 7
+ },
+ "sva_future_fn_steady_global": {
+  "attempts": 46,
+  "disabled": 0,
+  "failures": 16,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 13,
+  "vacuous": 16
+ },
+ "sva_future_fn_steady_late": {
+  "attempts": 36,
+  "disabled": 0,
+  "failures": 15,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 7,
+  "vacuous": 11
+ },
+ "sva_future_fn_steady_subset": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 12,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 8,
+  "vacuous": 8
+ },
+ "sva_future_fn_steady_vector_early": {
+  "attempts": 37,
+  "disabled": 0,
+  "failures": 24,
+  "pending": 2,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 3,
+  "vacuous": 8
+ },
+ "sva_future_fn_steady_vector_global": {
+  "attempts": 43,
+  "disabled": 0,
+  "failures": 24,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 3,
+  "vacuous": 15
+ },
+ "sva_future_fn_steady_vector_late": {
+  "attempts": 41,
+  "disabled": 0,
+  "failures": 25,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 3,
+  "vacuous": 10
+ },
+ "sva_future_fn_steady_vector_subset": {
+  "attempts": 28,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 1,
+  "vacuous": 13
+ },
+ "sva_future_fn_two_early": {
+  "attempts": 36,
+  "disabled": 0,
+  "failures": 1,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 20,
+  "vacuous": 12
+ },
+ "sva_future_fn_two_global": {
+  "attempts": 42,
+  "disabled": 0,
+  "failures": 11,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 16,
+  "vacuous": 14
+ },
+ "sva_future_fn_two_late": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 3,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 9,
+  "vacuous": 9
+ },
+ "sva_future_fn_two_subset": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 6,
+  "pending": 1,
+  "program": "(ovl (b 0) (weak (b 2)))",
+  "successes": 8,
+  "vacuous": 12
+ },
+ "sva_future_goto_global": {
+  "attempts": 41,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 3,
+  "program": "(novl (b 0) (weak (delay 1 1 (goto 1 1 2) (b 0))))",
+  "successes": 14,
+  "vacuous": 15
+ },
+ "sva_future_goto_late": {
+  "attempts": 37,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 6,
+  "program": "(novl (b 0) (weak (delay 1 1 (goto 1 1 2) (b 0))))",
+  "successes": 29,
+  "vacuous": 2
+ },
+ "sva_future_if_global": {
+  "attempts": 39,
+  "disabled": 0,
+  "failures": 10,
+  "pending": 1,
+  "program": "(ifelse 2 (weak (b 0)) (weak (b 1)))",
+  "successes": 28,
+  "vacuous": 0
+ },
+ "sva_future_if_late": {
+  "attempts": 36,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 3,
+  "program": "(ifelse 2 (weak (b 0)) (weak (b 1)))",
+  "successes": 24,
+  "vacuous": 0
+ },
+ "sva_future_intersect_global": {
+  "attempts": 41,
+  "disabled": 0,
+  "failures": 24,
+  "pending": 2,
+  "program": "(weak (isect (delay 1 1 (b 2) (b 0)) (delay 1 1 (b 0) (b 3))))",
+  "successes": 15,
+  "vacuous": 0
+ },
+ "sva_future_intersect_late": {
+  "attempts": 34,
+  "disabled": 0,
+  "failures": 22,
+  "pending": 4,
+  "program": "(weak (isect (delay 1 1 (b 2) (b 0)) (delay 1 1 (b 0) (b 3))))",
+  "successes": 8,
+  "vacuous": 0
+ },
+ "sva_future_local_global": {
+  "attempts": 46,
+  "disabled": 0,
+  "failures": 40,
+  "pending": 2,
+  "program": "(weak (delay 1 1 (delay 0 0 (assign 0) (b 0)) (b 5)))",
+  "successes": 4,
+  "vacuous": 0
+ },
+ "sva_future_local_late": {
+  "attempts": 36,
+  "disabled": 0,
+  "failures": 31,
+  "pending": 4,
+  "program": "(weak (delay 1 1 (delay 0 0 (assign 0) (b 0)) (b 5)))",
+  "successes": 1,
+  "vacuous": 0
+ },
+ "sva_future_named_global": {
+  "attempts": 43,
+  "disabled": 0,
+  "failures": 5,
+  "pending": 2,
+  "program": "(novl (b 0) (weak (b 2)))",
+  "successes": 26,
+  "vacuous": 10
+ },
+ "sva_future_named_late": {
+  "attempts": 27,
+  "disabled": 0,
+  "failures": 2,
+  "pending": 4,
+  "program": "(novl (b 0) (weak (b 2)))",
+  "successes": 15,
+  "vacuous": 6
+ },
+ "sva_future_nexttime_global": {
+  "attempts": 44,
+  "disabled": 0,
+  "failures": 1,
+  "pending": 2,
+  "program": "(next 1 (weak (b 2)))",
+  "successes": 41,
+  "vacuous": 0
+ },
+ "sva_future_nexttime_late": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 5,
+  "pending": 3,
+  "program": "(next 1 (weak (b 2)))",
+  "successes": 21,
+  "vacuous": 0
+ },
+ "sva_future_nonconsecutive_global": {
+  "attempts": 45,
+  "disabled": 0,
+  "failures": 8,
+  "pending": 2,
+  "program": "(novl (b 0) (weak (delay 1 1 (ncons 1 1 2) (b 0))))",
+  "successes": 23,
+  "vacuous": 12
+ },
+ "sva_future_nonconsecutive_late": {
+  "attempts": 36,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 4,
+  "program": "(novl (b 0) (weak (delay 1 1 (ncons 1 1 2) (b 0))))",
+  "successes": 19,
+  "vacuous": 10
+ },
+ "sva_future_not_global": {
+  "attempts": 42,
+  "disabled": 0,
+  "failures": 21,
+  "pending": 2,
+  "program": "(not (weak (delay 1 1 (b 0) (b 2))))",
+  "successes": 19,
+  "vacuous": 0
+ },
+ "sva_future_not_late": {
+  "attempts": 33,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 3,
+  "program": "(not (weak (delay 1 1 (b 0) (b 2))))",
+  "successes": 16,
+  "vacuous": 0
+ },
+ "sva_future_or_global": {
+  "attempts": 43,
+  "disabled": 0,
+  "failures": 1,
+  "pending": 2,
+  "program": "(por (novl (b 0) (weak (b 2))) (ovl (b 1) (weak (b 3))))",
+  "successes": 16,
+  "vacuous": 24
+ },
+ "sva_future_or_late": {
+  "attempts": 38,
+  "disabled": 0,
+  "failures": 0,
+  "pending": 2,
+  "program": "(por (novl (b 0) (weak (b 2))) (ovl (b 1) (weak (b 3))))",
+  "successes": 11,
+  "vacuous": 25
+ },
+ "sva_future_range_global": {
+  "attempts": 38,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 2,
+  "program": "(weak (delay 1 2 (b 0) (b 2)))",
+  "successes": 23,
+  "vacuous": 0
+ },
+ "sva_future_range_late": {
+  "attempts": 36,
+  "disabled": 0,
+  "failures": 12,
+  "pending": 4,
+  "program": "(weak (delay 1 2 (b 0) (b 2)))",
+  "successes": 20,
+  "vacuous": 0
+ },
+ "sva_future_reject_global": {
+  "attempts": 42,
+  "disabled": 0,
+  "failures": 39,
+  "pending": 1,
+  "program": "(reject 2 (novl (b 0) (weak (b 0))))",
+  "successes": 0,
+  "vacuous": 2
+ },
+ "sva_future_reject_late": {
+  "attempts": 37,
+  "disabled": 0,
+  "failures": 34,
+  "pending": 3,
+  "program": "(reject 2 (novl (b 0) (weak (b 0))))",
+  "successes": 0,
+  "vacuous": 0
+ },
+ "sva_future_repeat_global": {
+  "attempts": 40,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 2,
+  "program": "(weak (delay 1 1 (rep 1 2 (b 2)) (b 1)))",
+  "successes": 25,
+  "vacuous": 0
+ },
+ "sva_future_repeat_late": {
+  "attempts": 33,
+  "disabled": 0,
+  "failures": 13,
+  "pending": 4,
+  "program": "(weak (delay 1 1 (rep 1 2 (b 2)) (b 1)))",
+  "successes": 16,
+  "vacuous": 0
+ },
+ "sva_future_sequence_global": {
+  "attempts": 49,
+  "disabled": 0,
+  "failures": 18,
+  "pending": 1,
+  "program": "(novl (delay 1 1 (b 2) (b 0)) (weak (b 1)))",
+  "successes": 16,
+  "vacuous": 14
+ },
+ "sva_future_sequence_late": {
+  "attempts": 36,
+  "disabled": 0,
+  "failures": 11,
+  "pending": 5,
+  "program": "(novl (delay 1 1 (b 2) (b 0)) (weak (b 1)))",
+  "successes": 10,
+  "vacuous": 10
+ },
+ "sva_future_strong_global": {
+  "attempts": 39,
+  "disabled": 0,
+  "failures": 14,
+  "pending": 2,
+  "program": "(strong (delay 1 1 (b 0) (b 2)))",
+  "successes": 23,
+  "vacuous": 0
+ },
+ "sva_future_strong_late": {
+  "attempts": 29,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 2,
+  "program": "(strong (delay 1 1 (b 0) (b 2)))",
+  "successes": 18,
+  "vacuous": 0
+ },
+ "sva_future_throughout_global": {
+  "attempts": 41,
+  "disabled": 0,
+  "failures": 10,
+  "pending": 2,
+  "program": "(ovl (b 0) (weak (thru 2 (delay 1 2 (b 0) (b 0)))))",
+  "successes": 17,
+  "vacuous": 12
+ },
+ "sva_future_throughout_late": {
+  "attempts": 31,
+  "disabled": 0,
+  "failures": 9,
+  "pending": 4,
+  "program": "(ovl (b 0) (weak (thru 2 (delay 1 2 (b 0) (b 0)))))",
+  "successes": 10,
+  "vacuous": 8
+ },
+ "sva_future_until_global": {
+  "attempts": 40,
+  "disabled": 0,
+  "failures": 1,
+  "pending": 1,
+  "program": "(suntil (weak (b 0)) (weak (b 2)))",
+  "successes": 38,
+  "vacuous": 0
+ },
+ "sva_future_until_late": {
+  "attempts": 32,
+  "disabled": 0,
+  "failures": 4,
+  "pending": 2,
+  "program": "(suntil (weak (b 0)) (weak (b 2)))",
+  "successes": 26,
+  "vacuous": 0
+ }
+}

@@ -333,10 +333,16 @@ PropertyOperands propertyOperands(std::span<const Operand> operands) {
     while (is(at.locals, K::Subroutine))
         ++at.locals;
     at.site = at.locals;
+    const auto future = [&](std::size_t i) {
+        return is(i, K::Text) && operands[i].text == "future";
+    };
     // The slot of a clock has its event after it.
-    while (is(at.site, K::Slot) && !is(at.site + 1, K::Text))
+    while (is(at.site, K::Slot) && (future(at.site + 1) || !is(at.site + 1, K::Text)))
         ++at.site;
     at.clocks = at.site + (is(at.site, K::Const) ? 1 : 0);
+    at.future = at.clocks;
+    while (at.future < operands.size() && !future(at.future))
+        ++at.future;
     return at;
 }
 

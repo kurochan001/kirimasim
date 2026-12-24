@@ -287,7 +287,8 @@ Lowerer::Aside::Aside(Lowerer& lowerer)
       locals_(std::exchange(lowerer.assertionLocals_, {})),
       methods_(std::exchange(lowerer.sequenceMethods_, {})),
       casts_(std::exchange(lowerer.capturedCasts_, {})),
-      reads_(std::exchange(lowerer.sampleReads_, nullptr)), eval_(lowerer.evalSymbol_),
+      reads_(std::exchange(lowerer.sampleReads_, nullptr)),
+      kept_(std::exchange(lowerer.keptSamples_, nullptr)), eval_(lowerer.evalSymbol_),
       instance_(lowerer.instance_) {}
 
 Lowerer::Aside::~Aside() {
@@ -297,6 +298,7 @@ Lowerer::Aside::~Aside() {
     std::swap(lowerer_.sequenceMethods_, methods_);
     std::swap(lowerer_.capturedCasts_, casts_);
     std::swap(lowerer_.sampleReads_, reads_);
+    std::swap(lowerer_.keptSamples_, kept_);
     lowerer_.evalSymbol_ = eval_;
     lowerer_.instance_ = instance_;
 }
@@ -955,6 +957,15 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
                   : propertyAction(statement.ifTrue, false, sl),
         waits || detects ? none : propertyAction(statement.ifFalse, !cover, sl)};
 
+    // With a function of the next global tick (16.9.4) every step waits for
+    // that tick, and the operands read the samples kept for it.
+    const auto* future = futureFunction(statement.property);
+    if (future != nullptr && (waits || detects))
+        unsupported(future->sourceRange.start(),
+                    waits ? "a function of the next global tick in an expect"
+                          : "a function of the next global tick in the sequence of an event");
+    std::map<sir::SlotId, sir::SlotId> kept;
+
     // The detectors of the sequence methods, those they read first.
     std::vector<std::string> detectors;
     std::function<void(const ast::Expression&)> detectMethods;
@@ -971,13 +982,19 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             detectMethods(*e);
         }
         SampleReads bound;
+        struct Restore {
+            Lowerer& lowerer;
+            const SampleReads* reads;
+            std::map<sir::SlotId, sir::SlotId>* kept;
+            ~Restore() {
+                lowerer.sampleReads_ = reads;
+                lowerer.keptSamples_ = kept;
+            }
+        } restore{*this, sampleReads_, keptSamples_};
+        keptSamples_ = future ? &kept : nullptr;
         for (const auto* e : reads)
             bindSampleReads(*e, std::nullopt, &bound, true);
-        struct Restore {
-            const SampleReads*& context;
-            const SampleReads* saved;
-            ~Restore() { context = saved; }
-        } restore{sampleReads_, std::exchange(sampleReads_, &bound)};
+        sampleReads_ = &bound;
         operands.push_back(
             sir::Operand::subroutine(waiterWith(kind, type, "property", at, false, value)));
         return std::to_string(operands.size() - 9);
@@ -1577,6 +1594,17 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             operands.push_back(sir::Operand::str(std::string(event)));
         }
     }
+    if (future != nullptr) {
+        const auto at = future->sourceRange.start();
+        const auto* global = globalClocking();
+        if (global == nullptr) unsupported(at, "global clocking that is not found here");
+        operands.push_back(sir::Operand::str("future"));
+        operands.push_back(propertyClockOperands({.block = global, .at = at}, false).first);
+        for (const auto& [sample, storage] : kept) {
+            operands.push_back(sir::Operand::slot(sample));
+            operands.push_back(sir::Operand::slot(storage));
+        }
+    }
     emitVoid(sir::Op::Syscall, std::move(operands), sl);
     // An assumption with a const cast or an automatic variable is not one of an
     // assume set, which exists once for the whole run (17.7.2).
@@ -1591,6 +1619,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             auto& row = assumptions_.emplace_back();
             row.checker = instanceIds_.at(checker->parentInstance);
             row.site = site->op;
+            row.future = future;
             propertyReads(statement.property,
                           [&](const sir::SlotRange& range) { row.reads.push_back(range); });
         }
@@ -1723,6 +1752,10 @@ void Lowerer::lowerFreeVariables() {
             bool reads = false;
             for (const auto& range : row.reads)
                 each(range, [&](bool element) { reads = reads || element; });
+            if (reads && row.future != nullptr)
+                unsupported(
+                    row.future->sourceRange.start(),
+                    "a function of the next global tick in an assumption on free variables");
             if (reads) operands.push_back(row.site);
         }
         sir::Process p;

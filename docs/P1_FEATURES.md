@@ -1704,7 +1704,34 @@ module top;
 endmodule
 ```
 
-`cb.ack` in a property is the value that the block sampled, which must be sampled with `#1step`; another skew is an error. Not supported: a sampled-value function of such an input, and `$future_gclk` and the like. [Rules](spec/ASSERTION_COVERAGE_SPEC.md)
+`cb.ack` in a property is the value that the block sampled, which must be sampled with `#1step`; another skew is an error. Not supported: a sampled-value function of such an input. [Rules](spec/ASSERTION_COVERAGE_SPEC.md)
+
+### The next tick of the global clock
+
+`$future_gclk(e)` is the value that `e` will have at the next tick of the global clock. `$rising_gclk`, `$falling_gclk`, `$steady_gclk` and `$changing_gclk` compare it with the value now (16.9.4). They make a check of stability shorter than one that looks back:
+
+```systemverilog
+module top;
+  bit fast, clk;
+  bit [7:0] data;
+  global clocking @(posedge fast); endclocking
+
+  // The data change only just before a rising edge of clk.
+  stable: assert property (@$global_clock $changing_gclk(data) |-> $rising_gclk(clk))
+    else $display("%0t data changed", $time);
+
+  always #5 fast = !fast;
+  initial begin
+    #12 clk = 1; data = 1;
+    #10 clk = 0;
+    #10 clk = 1; data = 2;
+    #10 data = 3;
+    #20 $finish;
+  end
+endmodule
+```
+
+It prints `45 data changed`: the tick at 35 has the last sample before the change, and the one at 45 shows it. The result and the action come at that later tick. These functions stand only in properties and sequences, and not beside match items. [Rules](spec/ASSERTION_COVERAGE_SPEC.md#global-clocking-p16-m1)
 
 ### Several clocks
 

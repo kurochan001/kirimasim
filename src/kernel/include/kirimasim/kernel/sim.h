@@ -287,6 +287,14 @@ struct PropertyBinding {
     /// Attempts begin at the ticks of the first one, the leading clock
     /// (16.16.1). The program names the others by their place (16.13).
     std::vector<Clock> clocks;
+    /// The functions that read the next tick of the global clock (16.9.4). A
+    /// step of the property waits for it, and reads what the first slot of
+    /// each pair had at its own clock event in the second one.
+    struct Future {
+        EventId tick;  ///< kNone for one that never occurs.
+        std::vector<std::pair<SlotId, SlotId>> kept;
+    };
+    std::optional<Future> future;
     std::vector<SlotId> disableInputs, sampledInputs;
     std::uint32_t predicates = 0;
     /// The property or, with `matches`, the sequence of `cover sequence`.
@@ -2142,6 +2150,20 @@ private:
         /// and how many of them were evaluated.
         std::uint64_t evaluatedAt = UINT64_MAX;
         std::uint64_t ticks = 0, evaluated = 0;
+        /// One instant: the clocks that tick, and the attempts that begin.
+        struct Step {
+            std::uint64_t ticks = 0;
+            std::size_t plain = 0;
+            std::vector<std::vector<std::uint64_t>> captured;
+            std::uint8_t site = 0;  ///< The state of its site.
+            bool late = false;      ///< Only for the instances that matured late.
+            // Of a step that waits for the next tick of the global clock.
+            bool disabled = false;  ///< The disable condition held (16.12).
+            bool ends = false;      ///< Only the end of every attempt: a disable or a kill.
+            std::uint64_t time = 0;
+            std::vector<std::uint64_t> kept;
+        };
+        std::deque<Step> steps;  ///< Those that wait, the oldest first.
         /// The assume sets it is in (17.7.2), and the predicates it tests.
         std::vector<std::uint32_t> freeSets, guards;
         /// A process in an `expect` (16.17).
@@ -2300,6 +2322,11 @@ private:
     void matureProperty(std::uint32_t, std::vector<std::uint64_t>);
     /// A clock event of a property, evaluated in Observed (16.5.2).
     void tickProperty(std::uint32_t id, std::uint32_t clock);
+    void keepStep(Property& state, Property::Step step);
+    void takeKeptSteps(std::uint32_t id);
+    void takeStep(std::uint32_t id, const Property::Step& step);
+    void endAttempts(Property& property);
+    static std::uint64_t pendingAttempts(const Property& property);
     /// How many events of a clocking block with this event are not published.
     std::uint64_t unpublished(EventId event) const;
     /// Resumes the processes whose attempts a disable has ended.

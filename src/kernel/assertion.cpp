@@ -53,6 +53,17 @@ std::optional<std::uint32_t> Scheduler::addProperty(PropertyBinding binding) {
         else if (*clock.event != kNone)
             occurs.push_back(*clock.event);
     }
+    if (binding.future) {
+        if (binding.future->tick != kNone) {
+            if (binding.future->tick.index() >= events_.size()) return {};
+            occurs.push_back(binding.future->tick);
+        }
+        for (const auto& [from, to] : binding.future->kept)
+            if (from.index() >= store_.size() || to.index() >= store_.size() ||
+                store_.layout(from).elements != store_.layout(to).elements ||
+                store_.layout(from).elemWords != store_.layout(to).elemWords)
+                return {};
+    }
     unique(changes);
     unique(occurs);
     auto observed = changes;
@@ -109,6 +120,9 @@ void Scheduler::removeProperty(std::uint32_t id) {
     for (const auto& clock : state.binding.clocks)
         if (clock.event && clock.event->index() < propertiesByEvent_.size())
             std::erase(propertiesByEvent_[clock.event->index()], id);
+    if (const auto& future = state.binding.future;
+        future && future->tick.index() < propertiesByEvent_.size())
+        std::erase(propertiesByEvent_[future->tick.index()], id);
     // What names a cover statement stays for the coverage file; the
     // callbacks go with the interpreter that bound them.
     PropertyBinding kept;
@@ -118,17 +132,39 @@ void Scheduler::removeProperty(std::uint32_t id) {
     kept.matches = state.binding.matches;
     state.binding = std::move(kept);
     if (state.engine) {
-        state.counts.pendingAtRemoval = state.engine->live();
+        state.counts.pendingAtRemoval = pendingAttempts(state);
         state.counts.residualsPeak = state.engine->residualsPeak();
     }
     state.engine.reset();
 }
 
+// Those that began at a step still waiting for the global clock are pending too.
+std::uint64_t Scheduler::pendingAttempts(const Property& property) {
+    if (!property.engine) return property.counts.pendingAtRemoval;
+    std::uint64_t pending = property.engine->live();
+    for (const auto& step : property.steps)
+        pending += step.plain + step.captured.size();
+    return pending;
+}
+
 std::uint64_t Scheduler::pendingPropertyAttempts() const {
     std::uint64_t pending = 0;
     for (const auto& property : properties_)
-        pending += property.engine ? property.engine->live() : property.counts.pendingAtRemoval;
+        pending += pendingAttempts(property);
     return pending;
+}
+
+// A disable or a kill. With steps that wait, it reaches what does not end at
+// them, which is known when they are taken (16.9.4).
+void Scheduler::endAttempts(Property& property) {
+    if (property.steps.empty()) {
+        property.counts.disabled += property.engine->disableAll();
+        return;
+    }
+    if (property.steps.back().ends) return;
+    auto& step = property.steps.emplace_back();
+    step.ends = true;
+    step.time = time_;
 }
 
 std::vector<CoverResult> Scheduler::coverResults() const {
@@ -168,10 +204,10 @@ void Scheduler::propertyInputChanged(SlotId slot) {
     for (const auto id : propertiesByInput_[slot.index()]) {
         auto& state = properties_[id];
         const auto& binding = state.binding;
-        if (state.engine && state.engine->live() &&
+        if (state.engine && (state.engine->live() || !state.steps.empty()) &&
             std::ranges::binary_search(binding.disableInputs, slot) &&
             binding.test(binding.frame, binding.predicates)) {
-            state.counts.disabled += state.engine->disableAll();
+            endAttempts(state);
             // A process goes on after the Observed region (16.17).
             if (binding.expect)
                 schedule(Region::Observed, {Kind::PropertyEvaluate, Region::Observed, id, 2}, 0);
@@ -241,10 +277,105 @@ void Scheduler::evaluateProperty(std::uint32_t id, bool late) {
     }
     const bool leads = (ticks & 1) != 0;
     if (leads) state.leading = ticks;
+    if (!late && leads) {
+        state.evaluatedAt = time_;
+        ++state.evaluated;
+    }
+    // A site that is off starts no attempt; the live ones go on (20.11).
+    // The instances of a queued property were let in when it was reached.
+    Property::Step step;
+    step.ticks = ticks;
+    step.site = assertionSite(binding.site);
+    step.late = late;
+    if (binding.expect)
+        std::erase_if(state.expects, [&](const Property::Expect& e) {
+            if (processes_[e.process.index()].gen == e.gen) return false;
+            // Its process has ended or left the statement.
+            if (e.attempt && state.engine->disable(*e.attempt)) ++state.counts.disabled;
+            return true;
+        });
+    if (!leads) {
+        // Nothing begins.
+    } else if (binding.queued) {
+        step.captured = std::exchange(state.maturedWith, {});
+        step.plain = std::exchange(state.matured, 0);
+    } else if (binding.expect) {
+        auto attempt = state.engine->nextAttempt();
+        for (auto& e : state.expects) {
+            if (e.attempt || e.after >= state.evaluated) continue;
+            e.attempt = attempt++;
+            if (binding.localChunks.empty() || e.captured.empty())
+                ++step.plain;
+            else
+                step.captured.push_back(std::move(e.captured));
+        }
+    } else if ((step.site & kSiteOn) != 0) {
+        step.plain = 1;
+    }
+    if (binding.future)
+        keepStep(state, std::move(step));
+    else
+        takeStep(id, step);
+}
+
+// A property with functions of the next global tick (16.9.4): the step waits
+// for it with the sampled values, the disable condition and the attempts of
+// its own clock event.
+void Scheduler::keepStep(Property& state, Property::Step step) {
+    const auto& binding = state.binding;
+    const auto begun = step.plain + step.captured.size();
+    if (step.late && begun == 0) return;
+    state.counts.attempts += begun;
+    step.time = time_;
+    step.disabled = binding.disable && binding.test(binding.frame, binding.predicates);
+    if (step.disabled) {
+        state.counts.disabled += begun;
+        step.plain = 0;
+        step.captured.clear();
+    }
+    for (const auto& kept : binding.future->kept) {
+        const auto& layout = store_.layout(kept.first);
+        const auto* words = store_.element(kept.first, 0);
+        step.kept.insert(step.kept.end(), words,
+                         words + std::size_t{layout.elements} * layout.elemWords);
+    }
+    state.steps.push_back(std::move(step));
+}
+
+// The global clock ticks: the steps of the time steps before this one are
+// taken, in the order of their clock events.
+void Scheduler::takeKeptSteps(std::uint32_t id) {
+    auto& state = properties_[id];
+    if (!state.engine) return;
+    // An end after them needs no further tick.
+    while (!state.steps.empty() && (state.steps.front().time < time_ || state.steps.front().ends)) {
+        const auto step = std::move(state.steps.front());
+        state.steps.pop_front();
+        if (step.ends) {
+            state.counts.disabled += state.engine->disableAll();
+            continue;
+        }
+        const auto* words = step.kept.data();
+        for (const auto& kept : state.binding.future->kept) {
+            const auto& layout = store_.layout(kept.second);
+            const auto count = std::size_t{layout.elements} * layout.elemWords;
+            std::copy_n(words, count, store_.element(kept.second, 0));
+            words += count;
+        }
+        takeStep(id, step);
+    }
+}
+
+void Scheduler::takeStep(std::uint32_t id, const Property::Step& step) {
+    auto& state = properties_[id];
+    const auto& binding = state.binding;
     auto& counts = state.counts;
     auto& engine = *state.engine;
+    const bool late = step.late;
+    const std::uint8_t site = step.site;
+    const PropertyEngine::Starts starts{step.plain, step.captured, late};
     const PropertyEngine::Hooks hooks{binding.test, binding.testIn, binding.apply, binding.frame,
-                                      ticks};
+                                      step.ticks};
     const auto overLimit = [&] {
         engine.disableAll();
         runtimeError("kirima-assert-limit: concurrent property " + binding.name +
@@ -252,41 +383,6 @@ void Scheduler::evaluateProperty(std::uint32_t id, bool late) {
                      " residual nodes, or an attempt with more than that many matches at "
                      "one clock event");
     };
-    if (!late && leads) {
-        state.evaluatedAt = time_;
-        ++state.evaluated;
-    }
-    // A site that is off starts no attempt; the live ones go on (20.11).
-    // The instances of a queued property were let in when it was reached.
-    const std::uint8_t site = assertionSite(binding.site);
-    PropertyEngine::Starts starts;
-    std::vector<std::vector<std::uint64_t>> captured;
-    if (binding.expect)
-        std::erase_if(state.expects, [&](const Property::Expect& e) {
-            if (processes_[e.process.index()].gen == e.gen) return false;
-            // Its process has ended or left the statement.
-            if (e.attempt && engine.disable(*e.attempt)) ++counts.disabled;
-            return true;
-        });
-    if (!leads) {
-        // Nothing begins.
-    } else if (binding.queued) {
-        captured = std::exchange(state.maturedWith, {});
-        starts = {std::exchange(state.matured, 0), captured, late};
-    } else if (binding.expect) {
-        auto attempt = engine.nextAttempt();
-        for (auto& e : state.expects) {
-            if (e.attempt || e.after >= state.evaluated) continue;
-            e.attempt = attempt++;
-            if (binding.localChunks.empty() || e.captured.empty())
-                ++starts.plain;
-            else
-                captured.push_back(std::move(e.captured));
-        }
-        starts.captured = captured;
-    } else if ((site & kSiteOn) != 0) {
-        starts.plain = 1;
-    }
     if (starts.count() == 0 && (late || !engine.live())) {
         if (late) return;
         if (engine.detects() && !engine.idle(hooks)) overLimit();
@@ -295,11 +391,12 @@ void Scheduler::evaluateProperty(std::uint32_t id, bool late) {
     constexpr std::uint8_t kActions = kSitePass | kSiteVacuousPass | kSiteFail;
     auto& actions = state.actions;
     if (starts.count() != 0) {
-        counts.attempts += starts.count();
+        if (!binding.future) counts.attempts += starts.count();
         if (actions.empty() || actions.back().second != (site & kActions))
             actions.emplace_back(engine.nextAttempt(), static_cast<std::uint8_t>(site & kActions));
     }
-    if (binding.disable && binding.test(binding.frame, binding.predicates)) {
+    if (binding.future ? step.disabled
+                       : binding.disable && binding.test(binding.frame, binding.predicates)) {
         counts.disabled += starts.count() + engine.disableAll();
         if (binding.expect) endDisabledExpects(id);
         if (!late && engine.detects() && !engine.idle(hooks)) overLimit();
@@ -476,7 +573,7 @@ bool Scheduler::assertControl(std::uint32_t control, std::uint32_t types, std::u
                 state &= static_cast<std::uint8_t>(~kSiteOn);
                 for (auto& property : properties_)
                     if (property.binding.site == s && property.engine) {
-                        property.counts.disabled += property.engine->disableAll();
+                        endAttempts(property);
                         property.matured = 0;
                         property.maturedWith.clear();
                     }

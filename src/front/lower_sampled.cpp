@@ -26,8 +26,20 @@ sir::SubroutineId Lowerer::historyGuard(const ast::Expression& e) {
 std::string_view Lowerer::sampledFunction(const ast::CallExpression& call) {
     std::string_view name = call.getSubroutineName();
     if (name.ends_with("_gclk")) name.remove_suffix(5);
-    constexpr std::array names{"$sampled", "$past", "$rose", "$fell", "$stable", "$changed"};
+    constexpr std::array names{"$sampled", "$past",   "$rose",    "$fell",   "$stable",  "$changed",
+                               "$future",  "$rising", "$falling", "$steady", "$changing"};
     return call.isSystemCall() && std::ranges::contains(names, name) ? name : std::string_view{};
+}
+
+const ast::CallExpression* Lowerer::futureFunction(const ast::AssertionExpr& property) {
+    const ast::CallExpression* found = nullptr;
+    auto visitor = ast::makeVisitor([&](auto& v, const ast::CallExpression& call) {
+        if (ast::SemanticFacts::isGlobalFutureSampledValueFunc(call.getKnownSystemName()))
+            found = &call;
+        v.visitDefault(call);
+    });
+    property.visit(visitor);
+    return found;
 }
 
 std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& call) {
@@ -243,14 +255,22 @@ const sir::SampledInput& Lowerer::sampledInput(const ast::ValueSymbol& source,
     return design_.sampledInputs.back();
 }
 
-std::optional<sir::SlotId> Lowerer::boundSampleSlot(const ast::Expression& e) const {
+std::optional<sir::SlotId> Lowerer::boundSampleSlot(const ast::Expression& e) {
     if (!sampleReads_) return std::nullopt;
     const auto it = sampleReads_->bindings.find(&e);
     if (it == sampleReads_->bindings.end()) return std::nullopt;
     const auto& row = design_.sampledInputs[it->second];
     const auto depth = sampleReads_->depth;
-    if (depth == 0 || !row.clock) return row.current;
-    return depth == 1 ? row.clock->previous : row.clock->earlier[depth - 2];
+    const auto sample = depth == 0 || !row.clock ? row.current
+                        : depth == 1             ? row.clock->previous
+                                                 : row.clock->earlier[depth - 2];
+    if (!keptSamples_ || sampleReads_->future) return sample;
+    if (!sir::isIntegral(design_.slot(sample).type))
+        unsupported(e.sourceRange.start(),
+                    "a sampled container beside a function of the next global tick");
+    const auto [kept, fresh] = keptSamples_->try_emplace(sample, sample);
+    if (fresh) kept->second = sampleStorage(sample, row.instance);
+    return kept->second;
 }
 
 void Lowerer::bindSampledName(const ast::Expression& e,
@@ -427,6 +447,9 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                         // checked (16.5.1, 16.18): its value is the
                         // clockvar's, which a history does not keep.
                         if (clock) unsupported(at, "a history of a clocking block input");
+                        if (keptSamples_)
+                            unsupported(at, "a clocking block input beside a function of the next "
+                                            "global tick");
                         propertyClock_->readsClockvar = true;
                         break;
                     }
@@ -554,12 +577,40 @@ Val Lowerer::lowerSampled(const ast::CallExpression& call) {
         const SampleReads* saved;
         ~RestoreReads() { context = saved; }
     } restore{sampleReads_, std::exchange(sampleReads_, nullptr)};
-    const auto clock = sampleClock(call);
+    const auto name = sampledFunction(call);
+    // Whether the value goes from `before` to `after` as the name says.
+    const auto compared = [&](bool changesTo, bool one, bool same, const Val& before,
+                              const Val& after) {
+        if (!changesTo)
+            return emit(same ? sir::Op::Ceq : sir::Op::Cne, sir::u2(1), {after.op, before.op}, sl);
+        // The least significant bit changed to 1 (or 0) from any other value.
+        const auto lsb = [&](const Val& v) {
+            return emit(sir::Op::Partsel, sir::isFourState(v.type) ? sir::u4(1) : sir::u2(1),
+                        {v.op, constant(sir::u2(32), 0).op}, sl);
+        };
+        const auto bit =
+            constant(sir::isFourState(after.type) ? sir::u4(1) : sir::u2(1), one ? 1 : 0);
+        const auto now = emit(sir::Op::Ceq, sir::u2(1), {lsb(after).op, bit.op}, sl);
+        const auto was = emit(sir::Op::Cne, sir::u2(1), {lsb(before).op, bit.op}, sl);
+        return emit(sir::Op::And, sir::u2(1), {now.op, was.op}, sl);
+    };
     SampleReads reads;
+    if (ast::SemanticFacts::isGlobalFutureSampledValueFunc(call.getKnownSystemName())) {
+        if (!keptSamples_) unsupported(sl, "a function of the next global tick here");
+        bindSampleReads(expression, std::nullopt, &reads);
+        sampleReads_ = &reads;
+        reads.future = true;
+        auto next = lowerExpr(expression);
+        if (name == "$future") return next;
+        reads.future = false;
+        const bool rising = name == "$rising";
+        return compared(rising || name == "$falling", rising, name == "$steady",
+                        lowerExpr(expression), next);
+    }
+    const auto clock = sampleClock(call);
     bindSampleReads(expression, clock, &reads);
     sampleReads_ = &reads;
     if (!clock) return lowerExpr(expression);
-    const auto name = sampledFunction(call);
     // An expression inside $past is evaluated at the requested tick.
     // A cast at the current tick could have a different bit-stream size.
     Val current{};
@@ -584,20 +635,8 @@ Val Lowerer::lowerSampled(const ast::CallExpression& call) {
     reads.depth = depth;
     auto previous = lowerExpr(expression);
     if (name == "$past") return previous;
-    if (name == "$rose" || name == "$fell") {
-        // The least significant bit changed to 1 (or 0) from any other value.
-        const auto lsb = [&](const Val& v) {
-            return emit(sir::Op::Partsel, sir::isFourState(v.type) ? sir::u4(1) : sir::u2(1),
-                        {v.op, constant(sir::u2(32), 0).op}, sl);
-        };
-        const auto bit = constant(sir::isFourState(current.type) ? sir::u4(1) : sir::u2(1),
-                                  name == "$rose" ? 1 : 0);
-        const auto now = emit(sir::Op::Ceq, sir::u2(1), {lsb(current).op, bit.op}, sl);
-        const auto before = emit(sir::Op::Cne, sir::u2(1), {lsb(previous).op, bit.op}, sl);
-        return emit(sir::Op::And, sir::u2(1), {now.op, before.op}, sl);
-    }
-    return emit(name == "$stable" ? sir::Op::Ceq : sir::Op::Cne, sir::u2(1),
-                {current.op, previous.op}, sl);
+    return compared(name == "$rose" || name == "$fell", name == "$rose", name == "$stable",
+                    previous, current);
 }
 
 }  // namespace kirimasim::front

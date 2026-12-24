@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Concurrent assertions in procedures, with the clock inferred from the procedure, the values of automatic variables and `const'(…)` kept from the moment the statement is reached, and the queue that a second activation in the time step empties (16.14.6).
 - `expect`, sequences in event controls such as `@(seq)`, `seq.triggered` in procedures, `$inferred_clock` and `$inferred_disable` (9.4.2.4, 16.13.6, 16.14.7, 16.17).
 - Checkers, in modules, interfaces, programs, packages, generate blocks and procedures, with output arguments, inferred clocks and disable conditions, and sampled reads in `always_ff` (clause 17). Free variables (`rand`) take random values, chosen so that the `assume` properties hold.
+- `$future_gclk`, `$rising_gclk`, `$falling_gclk`, `$steady_gclk` and `$changing_gclk`, the functions that read the next tick of the global clock (16.9.4).
 - Sequences and properties on several clocks, with the flow of the clock across `##1`, `|->` and `|=>`, and `matched` of a sequence that ends on another clock (16.13, 16.16).
 - `dist` in an assertion, which means `inside` there, ranges of `inside`, and string arguments of calls in match items (16.11, 16.14.2).
 

@@ -2,11 +2,12 @@
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Check the assertion counters of the operator matrix (P5.4) and of the
-matrix of several clocks (P16 M5).
+matrices of several clocks and of the next global tick (P16 M5).
 
-tools/gen_sva_operator_matrix.py and tools/gen_sva_multiclock_matrix.py write
-one suite test per cell and, in sva_operator_counts.json and
-sva_multiclock_counts.json, the counters the Annex F oracle expects: attempts,
+tools/gen_sva_operator_matrix.py, tools/gen_sva_multiclock_matrix.py and
+tools/gen_sva_future_matrix.py write one suite test per cell and, in
+sva_operator_counts.json, sva_multiclock_counts.json and
+sva_future_counts.json, the counters the Annex F oracle expects: attempts,
 successes, vacuous successes, failures, disabled and pending attempts
 (16.14.3, 16.14.8; UNSPECIFIED_BEHAVIOR L4 and L7). The suite test compares
 the action lines; this runs every cell with --stats=json on the VM, every

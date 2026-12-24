@@ -1057,3 +1057,10 @@ same instant, and a clock that ticks twice there gives two
 clocking block among the clocks has occurred and is not yet published goes
 to the end of the region, and takes that tick with it. Attempts begin, and
 queued instances mature, at the instants with a tick of the leading clock.
+
+A property that reads the next tick of the global clock (16.9.4) keeps the
+steps of its instants in a queue: the ticks, the attempts that begin, the
+sampled values that it reads, and whether it is disabled or off. In Observed,
+after a global tick, it takes the steps of the time steps before this one, in
+their order, and the actions run in Reactive as usual. A disable or a kill
+that finds steps in the queue goes behind them.

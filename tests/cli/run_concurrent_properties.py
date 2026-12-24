@@ -200,6 +200,60 @@ endmodule
         result = run("--load-sir=" + str(bad), code=2)
         assert diagnostic in result.stderr, (old, new, result.stderr)
 
+    # The functions of the next global tick (16.9.4): after `future` stand the
+    # event of the global clock and the pairs of kept samples.
+    future = work / "future.sv"
+    future.write_text("""module top;
+  bit g, c, a, b;
+  global clocking @(posedge g); endclocking
+  assert property (@(posedge c) a |-> $future_gclk(b)) else $display("%0t", $time);
+  initial begin
+    a = 1;
+    #10 c = 1;
+    #10 a = 0;
+    #10 g = 1;
+    #10 $finish;
+  end
+endmodule
+""")
+    for _, args in variants(future):
+        assert run(*args).stdout.splitlines()[0] == "30"
+    sir = (work / "future.sir").read_text()
+    slot = r'slot\{[^}]*\}'
+    tail = re.search(r',text\{text="future";\},(' + slot + '),(' + slot + '),(' + slot + r')\]', sir)
+    assert tail, sir
+    event, sample, kept = tail.groups()
+    whole = "a static event and pairs of whole slots"
+    edits = [("," + event, "", whole), (event, sample, whole), ("," + kept, "", whole),
+             (sample, kept, "keeps an integral sample"),
+             (kept, sample, "private storage of the type of the sample"),
+             (kept, event, "private storage of the type of the sample")]
+    for old, new, diagnostic in edits:
+        bad = work / "bad-future.sir"
+        bad.write_text(sir.replace(tail[0], tail[0].replace(old, new, 1)))
+        result = run("--load-sir=" + str(bad), code=2)
+        assert diagnostic in result.stderr, (old, new, result.stderr)
+    clock = "$future_gclk(b)"
+    for old, new, diagnostic in [
+            ("assert property (@(posedge c) a |-> $future_gclk(b))",
+             "initial expect (@(posedge c) a |-> $future_gclk(b))",
+             "a function of the next global tick in an expect"),
+            ("assert property (@(posedge c) a |-> $future_gclk(b)) else",
+             "sequence s; @(posedge c) $future_gclk(b); endsequence\n  always @s",
+             "a function of the next global tick in the sequence of an event"),
+            (clock, "$future_gclk($past(b))", "sampled operand of this form"),
+            ("assert property (@(posedge c) a ",
+             "clocking cb @(posedge c); input a; endclocking\n  assert property (@cb cb.a ",
+             "a clocking block input beside a function of the next global tick"),
+            ("assert property (@(posedge c) a |-> $future_gclk(b)) else $display(\"%0t\", $time);",
+             "k i();\n  checker k; rand bit v; assume property (@(posedge c) v == $future_gclk(b)); "
+             "endchecker", "a function of the next global tick in an assumption on free variables")]:
+        assert old in future.read_text(), old
+        bad = work / "bad-future.sv"
+        bad.write_text(future.read_text().replace(old, new))
+        result = run("--dump-sir=1", bad, code=2)
+        assert diagnostic in result.stderr, (new, result.stderr)
+
     # The operations that begin attempts from a process (SIR_SPEC.md 5.12).
     starts = work / "starts.sv"
     starts.write_text("""module top;

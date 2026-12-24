@@ -2497,6 +2497,8 @@ void Scheduler::execute(const Event& e) {
         case Kind::PropertyEvaluate:
             if (e.gen == 2)
                 endDisabledExpects(e.id);
+            else if (e.gen == 3)
+                takeKeptSteps(e.id);
             else
                 evaluateProperty(e.id, e.gen != 0);
             return;
@@ -4266,9 +4268,11 @@ void Scheduler::trigger(EventId e) {
     // The clock of a property (16.5.2): evaluated in Observed.
     if (e.index() < propertiesByEvent_.size())
         for (const auto id : propertiesByEvent_[e.index()]) {
-            const auto& clocks = properties_[id].binding.clocks;
-            for (std::uint32_t k = 0; k < clocks.size(); ++k)
-                if (clocks[k].event == e) tickProperty(id, k);
+            const auto& binding = properties_[id].binding;
+            for (std::uint32_t k = 0; k < binding.clocks.size(); ++k)
+                if (binding.clocks[k].event == e) tickProperty(id, k);
+            if (binding.future && binding.future->tick == e)
+                schedule(Region::Observed, {Kind::PropertyEvaluate, Region::Observed, id, 3}, 0);
         }
     if (ctx_.dump().glitches()) ctx_.dump().triggered(e.index(), time_);  // --wave-glitches
     notifyNbaNamed(e);

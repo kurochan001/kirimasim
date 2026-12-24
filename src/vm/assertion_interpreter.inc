@@ -336,18 +336,32 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
     const auto& ops = site.operands;
     kernel::PropertyBinding binding;
     const auto parts = sir::propertyOperands(ops);
+    // A null event never occurs (15.5.5.1).
+    const auto eventOf = [&](kernel::SlotId slot) {
+        const auto handle = *store_.element(slot, 0);
+        return handle == 0 ? kernel::EventId{kernel::kNone}
+                           : kernel::EventId{static_cast<std::uint32_t>(handle - 1)};
+    };
     const auto addClock = [&](std::size_t i) {
         auto& clock = binding.clocks.emplace_back();
         clock.slot = kernelSlot(ops[i].asSlot());
-        if (ops[i + 1].text != "event") return;
-        // A null event never occurs (15.5.5.1).
-        const auto handle = *store_.element(clock.slot, 0);
-        clock.event = handle == 0 ? kernel::EventId{kernel::kNone}
-                                  : kernel::EventId{static_cast<std::uint32_t>(handle - 1)};
+        if (ops[i + 1].text == "event") clock.event = eventOf(clock.slot);
     };
     addClock(1);
-    for (std::size_t i = parts.clocks; i < ops.size(); i += 2)
+    for (std::size_t i = parts.clocks; i < parts.future; i += 2)
         addClock(i);
+    // The samples that wait for the next tick of the global clock (16.9.4), by
+    // the slot where the predicates read them.
+    std::map<sir::SlotId, sir::SlotId> kept;
+    if (parts.future < ops.size()) {
+        auto& future = binding.future.emplace();
+        future.tick = eventOf(kernelSlot(ops[parts.future + 1].asSlot()));
+        for (std::size_t i = parts.future + 2; i + 1 < ops.size(); i += 2) {
+            const auto from = ops[i].asSlot(), to = ops[i + 1].asSlot();
+            future.kept.emplace_back(kernelSlot(from), kernelSlot(to));
+            kept.emplace(to, from);
+        }
+    }
     const bool hasSite = parts.site != parts.clocks;
     if (hasSite) binding.site = static_cast<std::uint32_t>(value(ops[parts.site]).a);
     const std::size_t end = parts.site, locals = parts.locals;
@@ -412,11 +426,12 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
             else if (std::ranges::contains(localSlots, kernelSlot(read.slot))) {
                 continue;
             } else {
+                const auto from = kept.find(read.slot);
+                const auto slot = from == kept.end() ? read.slot : from->second;
                 const auto row = std::ranges::find_if(d_.sampledInputs, [&](const auto& sample) {
-                    return sample.current == read.slot ||
-                           (sample.clock &&
-                            (sample.clock->previous == read.slot ||
-                             std::ranges::contains(sample.clock->earlier, read.slot)));
+                    return sample.current == slot ||
+                           (sample.clock && (sample.clock->previous == slot ||
+                                             std::ranges::contains(sample.clock->earlier, slot)));
                 });
                 if (row != d_.sampledInputs.end())
                     binding.sampledInputs.push_back(kernelSlot(row->source.slot));

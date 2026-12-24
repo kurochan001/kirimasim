@@ -89,11 +89,13 @@ struct PropertyProgram {
 
 /// Where the operands of `$assert.property` after the first eight begin: from
 /// 8 its guards and items, then the slots of its local variables, the optional
-/// site, and a pair for each clock after the leading one (SIR_SPEC.md 5.12).
+/// site, a pair for each clock after the leading one, and `future` with the
+/// event of the global clock and the pairs of kept samples (SIR_SPEC.md 5.12).
 struct PropertyOperands {
     std::size_t locals = 8;
     std::size_t site = 8;    ///< The same as `clocks` without a site.
-    std::size_t clocks = 8;  ///< Up to the end, a slot and its event each.
+    std::size_t clocks = 8;  ///< A slot and its event each.
+    std::size_t future = 8;  ///< The text `future`, or the end.
 };
 PropertyOperands propertyOperands(std::span<const Operand> operands);
 

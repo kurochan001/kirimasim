@@ -514,6 +514,46 @@ private:
         return s.type.kind == TypeKind::Event && s.dims.empty() && s.subroutine == kNone;
     }
 
+    // The samples that a property keeps until the global clock ticks (16.9.4):
+    // each has storage of its own, which only the property writes.
+    void keepSamples(std::set<SlotId>& targets) {
+        const auto samples = targets;
+        const auto whole = [&](const Operand& o) {
+            return o.kind == Operand::Kind::Slot && o.id < d_.slots.size() && !o.lsb && !o.width &&
+                   !o.firstElem && !o.numElems;
+        };
+        for (const auto& process : d_.processes) {
+            const auto* property = propertyOf(process);
+            if (property == nullptr) continue;
+            const auto all = std::span(property->operands);
+            const auto ops = all.subspan(propertyOperands(all).future);
+            if (ops.empty()) continue;
+            const auto bad = [&](const char* message) {
+                error("concurrent property", message, property->loc);
+            };
+            if (ops.size() < 2 || ops.size() % 2 != 0 ||
+                !std::ranges::all_of(ops.subspan(1), whole) || !staticEvent(ops[1].asSlot())) {
+                bad("`future` needs a static event and pairs of whole slots");
+                continue;
+            }
+            for (std::size_t i = 2; i < ops.size(); i += 2) {
+                const auto from = ops[i].asSlot(), to = ops[i + 1].asSlot();
+                const auto &source = d_.slot(from), &kept = d_.slot(to);
+                if (!samples.contains(from) || !isIntegral(source.type))
+                    bad("a concurrent property keeps an integral sample");
+                if (kept.type != source.type || kept.dims != source.dims ||
+                    kept.instance != process.instance || kept.kind != SlotKind::Var ||
+                    kept.flags != 0 || kept.subroutine != kNone || kept.driverOf != kNone ||
+                    kept.viewOf != kNone || kept.defaultInit || !targets.insert(to).second ||
+                    std::ranges::any_of(d_.names, [&](const auto& name) {
+                        return name.slot.index() < d_.slots.size() &&
+                               physicalSlot(d_, name.slot) == to;
+                    }))
+                    bad("a kept sample needs private storage of the type of the sample");
+            }
+        }
+    }
+
     void checkClocking() {
         std::set<SlotId> targets, events;
         std::set<SlotId> sources, outputs;
@@ -735,6 +775,7 @@ private:
                     checkTerm(term);
             }
         }
+        keepSamples(targets);
         targets.insert(events.begin(), events.end());
         for (const auto output : outputs)
             if (targets.contains(output))
@@ -4432,13 +4473,13 @@ private:
                     };
                     clockAt(1);
                     const auto parts = propertyOperands(ops);
-                    if ((ops.size() - parts.clocks) % 2 != 0) {
+                    if ((parts.future - parts.clocks) % 2 != 0) {
                         bad("concurrent property local must be a whole integral slot");
                         break;
                     }
-                    for (std::size_t i = parts.clocks; i < ops.size(); i += 2)
+                    for (std::size_t i = parts.clocks; i < parts.future; i += 2)
                         clockAt(i);
-                    const auto clocks = 1 + (ops.size() - parts.clocks) / 2;
+                    const auto clocks = 1 + (parts.future - parts.clocks) / 2;
                     if (clocks > kPropertyMaxClocks) bad("concurrent property has too many clocks");
                     const auto directive = [&](std::string_view text) {
                         return word(3, text) || word(3, "queued " + std::string(text));
@@ -4454,11 +4495,19 @@ private:
                         (detects && (!word(7, "none") || ops[6].kind != Operand::Kind::Slot ||
                                      !staticEvent(ops[6].asSlot()))))
                         bad("invalid result of a concurrent property");
+                    // The global clock, and where the samples of the clock
+                    // event stay until it ticks (16.9.4).
+                    const bool future = parts.future < ops.size();
+                    if (future && (waits || detects))
+                        bad("a concurrent property of this kind reads no future samples");
                     // Guards and items, then the slots of the local variables
                     // (16.10), then an optional constant site (5.12).
                     const std::size_t end = parts.site;
                     if (sited && !assertionSite(ops[parts.site]))
                         bad("concurrent property names no assertion site");
+                    std::vector<SlotId> kept;
+                    for (std::size_t i = parts.future + 3; i < ops.size(); i += 2)
+                        if (ops[i].kind == Operand::Kind::Slot) kept.push_back(ops[i].asSlot());
                     const std::size_t localsAt = parts.locals;
                     const auto subroutines = static_cast<std::uint32_t>(localsAt - 8);
                     std::vector<SlotId> locals;
@@ -4572,6 +4621,7 @@ private:
                                          ins.operands[0].kind != Operand::Kind::Slot ||
                                          (!std::ranges::contains(locals,
                                                                  ins.operands[0].asSlot()) &&
+                                          !std::ranges::contains(kept, ins.operands[0].asSlot()) &&
                                           !isClockingInput(d_, ins.operands[0].asSlot()) &&
                                           std::ranges::none_of(
                                               d_.sampledInputs, [&](const auto& sample) {

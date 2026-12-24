@@ -1615,7 +1615,34 @@ module top;
 endmodule
 ```
 
-プロパティの中の `cb.ack` は、ブロックがサンプルした値です。`#1step` でサンプルする必要があり、ほかのスキューはエラーになります。そのような入力のサンプル値関数と、`$future_gclk` など次のティックを読む関数には対応していません。[規則](spec/ASSERTION_COVERAGE_SPEC.ja.md)
+プロパティの中の `cb.ack` は、ブロックがサンプルした値です。`#1step` でサンプルする必要があり、ほかのスキューはエラーになります。そのような入力のサンプル値関数には対応していません。[規則](spec/ASSERTION_COVERAGE_SPEC.ja.md)
+
+### グローバルクロックの次のティック
+
+`$future_gclk(e)` は、グローバルクロックの次のティックでの `e` の値です。`$rising_gclk`、`$falling_gclk`、`$steady_gclk`、`$changing_gclk` は、それを今の値と比べます（16.9.4）。値が安定しているかの検査を、過去を見る書き方より短く書けます。
+
+```systemverilog
+module top;
+  bit fast, clk;
+  bit [7:0] data;
+  global clocking @(posedge fast); endclocking
+
+  // データは clk の立ち上がりと同時にだけ変わる
+  stable: assert property (@$global_clock $changing_gclk(data) |-> $rising_gclk(clk))
+    else $display("%0t data changed", $time);
+
+  always #5 fast = !fast;
+  initial begin
+    #12 clk = 1; data = 1;
+    #10 clk = 0;
+    #10 clk = 1; data = 2;
+    #10 data = 3;
+    #20 $finish;
+  end
+endmodule
+```
+
+出力は `45 data changed` です。35 のティックが変化の前の最後のサンプルで、45 のティックで変化が見えます。結果が決まり、アクションが動くのは、この後のティックです。これらの関数はプロパティとシーケンスの中だけで使え、一致の項目を持つアサーションでは使えません。[規則](spec/ASSERTION_COVERAGE_SPEC.ja.md#グローバルクロッキングp16-m1)
 
 ### 複数のクロック
 

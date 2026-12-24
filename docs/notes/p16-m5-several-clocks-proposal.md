@@ -13,7 +13,19 @@ Properties on several clocks run as "One engine, more than one clock" below says
 - **A variable declared around several leading clocks** has a copy for each, initialized at the first tick of its clock (16.10).
 - **A clocking block among the clocks** publishes its event in Observed. The property waits for it, so that the tick belongs to the same instant.
 
-The matrix has 208 tests: 104 properties, over the operators, named declarations, forms of the clock, methods, sampled value functions and local variables, each with clocks that tick apart and with clocks that also tick together. The future functions are step 2.
+The matrix has 208 tests: 104 properties, over the operators, named declarations, forms of the clock, methods, sampled value functions and local variables, each with clocks that tick apart and with clocks that also tick together.
+
+## Result of step 2 (2026-12-24)
+
+The functions of the next global tick run as "The future functions" below says, and M5 is complete. Details that the tests made exact:
+
+- **The next tick is in a later time step.** With the clock of the property and the global clock in one time step, whichever ticks first there, the functions read the global tick after it.
+- **An attempt ends at its last clock event.** The global tick that tells the result comes later, and a disable condition or a kill between the two does not reach the attempt.
+- **All operands of such a property are kept**, also those of the other clocks and the histories of `$past`, so that the predicates need no second form.
+
+`tools/gen_sva_future_matrix.py` makes 144 tests: 17 forms of the functions and 24 places in a property, on the global clock itself, on a clock that ticks with some of its ticks and on a clock of its own. They found no difference. Two tests by hand cover the assertion control between the ticks, and procedures, checkers and instances with a global clocking of their own.
+
+Five uses are reported as unsupported: `expect`, the sequence of an event, assumptions on free variables, inputs of clocking blocks beside these functions, and a sampled-value function as the argument.
 
 ## What stops today
 
