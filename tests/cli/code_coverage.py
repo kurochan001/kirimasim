@@ -389,6 +389,98 @@ def check_properties(exe, work, run):
                              for k, v in expected.items()}, found
 
 
+def check_assertion_lines(exe, work, run):
+    # ASSERTION_COVERAGE_SPEC "Code points in the coverage file" (#357). The
+    # statements of the scope's items are lines of their own; ACT marks an
+    # action. The clock has four rising edges and the values hold at each.
+    concurrent = {
+        'assert': 'assert property (@(posedge clk) a |-> b)',
+        'assume': 'assume property (@(posedge clk) b)',
+        'cover': 'cover property (@(posedge clk) a && b)',
+        'sequence': 'cover sequence (@(posedge clk) a)',
+        'restrict': 'restrict property (@(posedge clk) b);',
+    }
+    text, expected = [], {}
+    kinds = {'module': '{}', 'interface': '{}', 'program': '{}', 'generate': 'if (1) begin : g {} end'}
+    top = ['module top;']
+    for kind, form in kinds.items():
+        container = 'module' if kind == 'generate' else kind
+        # A program has neither an always nor a deferred assertion item (24.3, A.1.7).
+        procedures = [] if kind == 'program' else [
+            'always @(posedge clk) assert property (a |-> b);', 'd: assert #0 (a);']
+        for name, statement in concurrent.items():
+            for label in ('', 'l: '):
+                unit = f'{kind}_{name}{len(label)}'
+                top.append(f'  {unit} i_{unit}(clk);')
+                body = label + statement
+                body += '' if name == 'restrict' else ' /*ACT*/ hits();'
+                text += [f'{container} {unit}(input bit clk);', '  bit a = 1, b = 1;',
+                         '  function automatic void hits(); endfunction', '  ' + form.format(body),
+                         *procedures, '  initial assert property (@(posedge clk) a);',
+                         f'end{container}']
+                want = [('initial', [1])]
+                if procedures:
+                    want += [('always', [5, 4]), ('#0', [1])]
+                if name != 'restrict':
+                    want.append(('ACT', [4]))
+                expected[f'top.i_{unit}'] = sorted(want)
+    top = ['module top;', '  bit clk;', *top[1:], '  always #1 clk = !clk;',
+           '  initial #8 $finish;', 'endmodule']
+    text = top + text
+    (work/'items.sv').write_text('\n'.join(text) + '\n')
+    line = '--code-coverage=line'
+    (work/'code.sir').write_text(run([exe, line, '--dump-sir=1', 'items.sv'], work).stdout)
+    for args in (['--tier=vm', 'items.sv'], ['--tier=native', 'items.sv'], [SAVED]):
+        run([exe, '--cache-dir=items-cache', line, OUT, *args], work)
+        code = json.loads((work/'code.json').read_bytes())['code']
+        found = {}
+        for row in code['points']:
+            if row['instance'] == 'top':
+                continue
+            source = text[row['source'][1] - 1]
+            what = next((k for k in ('initial', 'always', '#0', 'ACT') if k in source), source)
+            found.setdefault(row['instance'], {}).setdefault(what, []).append(row['count'])
+        assert {k: sorted(v.items()) for k, v in found.items()} == expected, found
+
+
+def check_assertion_actions(exe, work, run):
+    # The action of an assertion of each kind, an item and in a procedure,
+    # runs where the kind says (16.3, 16.4) and counts there. a is 1, b is 0.
+    actions = {
+        'simple': ('initial assert (a)', 'hits();', 'hits();', (1, 0)),
+        'observed': ('assert #0 (a)', 'hits();', 'hits();', (1, 0)),
+        'final': ('assert final (b)', 'hits();', 'hits();', (0, 1)),
+        'cover': ('l: cover #0 (a)', 'hits();', None, (1,)),
+        'observed_body': ('initial assert #0 (b)', 'hits();', 'hits();', (0, 1)),
+        'final_body': ('initial assert final (a)', 'hits();', 'hits();', (1, 0)),
+        'task': ('initial assume #0 (b)', '$info("t");', '$info("f");', (0, 1)),
+        'method': ('initial assert #0 (a)', 'h.hits();', 'hits();', (1, 0)),
+        'expect': ('initial expect (@(posedge clk) a)', 'hits();', 'hits();', (1, 0)),
+        'concurrent': ('l: assert property (@(posedge clk) b)', 'hits();', 'hits();', (0, 4)),
+    }
+    top, text = ['module top;', '  bit clk;'], []
+    for name, (head, first, other, _) in actions.items():
+        top.append(f'  m_{name} i_{name}(clk);')
+        text += [f'module m_{name}(input bit clk);', '  bit a = 1, b;',
+                 '  class c; function void hits(); endfunction endclass', '  c h = new;',
+                 '  function automatic void hits(); endfunction', '  ' + head,
+                 f'    /*0*/ {first}', *([f'    else /*1*/ {other}'] if other else []), 'endmodule']
+    text = top + ['  always #1 clk = !clk;', '  initial #8 $finish;', 'endmodule'] + text
+    (work/'actions.sv').write_text('\n'.join(text) + '\n')
+    line = '--code-coverage=line'
+    (work/'code.sir').write_text(run([exe, line, '--dump-sir=1', 'actions.sv'], work).stdout)
+    for args in (['--tier=vm', 'actions.sv'], ['--tier=native', 'actions.sv'], [SAVED]):
+        run([exe, '--cache-dir=items-cache', line, OUT, *args], work)
+        code = json.loads((work/'code.json').read_bytes())['code']
+        found = {name: {} for name in actions}
+        for row in code['points']:
+            source = text[row['source'][1] - 1]
+            if '/*' in source:
+                arm = int(source[source.index('/*') + 2])
+                found[row['instance'].removeprefix('top.i_')][arm] = row['count']
+        assert found == {n: dict(enumerate(a[3])) for n, a in actions.items()}, found
+
+
 def check_tiers(exe, work, run):
     # TEST_SUITE P12 M2. Keep the scheduling pass fixed when comparing
     # evaluations. The matrix, short circuit and sequence also run flat.
@@ -603,6 +695,8 @@ def check_code(exe, work, run):
     check_merge(exe, work, run)
     check_short_circuit(exe, work, run)
     check_properties(exe, work, run)
+    check_assertion_lines(exe, work, run)
+    check_assertion_actions(exe, work, run)
     check_tiers(exe, work, run)
     check_reconverging_paths(exe, work, run)
     check_probed_calls_and_loops(exe, work, run)

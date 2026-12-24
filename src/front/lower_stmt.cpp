@@ -1840,6 +1840,7 @@ void Lowerer::deferAction(const ast::Statement* action, bool final, slang::Sourc
         for (std::size_t i = 0; i < passed.size(); ++i)
             substitutions_[passed[i]] = emit(Op::Fload, values[i].type,
                                              {Operand::frame(static_cast<sir::FrameVarId>(i))}, sl);
+        if (lineCoverage_ && action != nullptr) hitStatement(*action);
         if (call == nullptr)
             emitVoid(Op::Syscall, defaultFailure(), sl, sir::ErrorOrigin::DefaultAssertion);
         else if (call->isSystemCall())

@@ -175,6 +175,9 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
             !var.flags.has(ast::VariableFlags::CompilerGenerated) && var.getInitializer())
             point(var.location, "line", {}, "initializer");
     };
+    // No procedure enters a concurrent assertion that is an item of a scope
+    // (16.14.5); the engine evaluates it.
+    const ast::Statement* item = nullptr;
     const auto statement = [&](const ast::Statement& s) {
         using K = ast::StatementKind;
         if (s.kind == K::VariableDeclaration) {
@@ -186,7 +189,7 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
         const auto sl = startOf(s);
         checkStack(sl);
         if (!sl.valid()) return;
-        if (lineCoverage_) sites.lines.emplace(&s, point(sl, "line"));
+        if (lineCoverage_ && &s != item) sites.lines.emplace(&s, point(sl, "line"));
         if (!branchCoverage_) return;
         switch (s.kind) {
             case K::Conditional:
@@ -323,9 +326,15 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
                 collectCode(member.as<ast::Scope>(), {}, detached);
                 break;
             }
-            case S::ProceduralBlock:
-                member.as<ast::ProceduralBlockSymbol>().getBody().visit(visitor);
+            case S::ProceduralBlock: {
+                const auto& block = member.as<ast::ProceduralBlockSymbol>();
+                item = block.isFromAssertion ? moduleAssertion(block.getBody())
+                                                   ->as_if<ast::ConcurrentAssertionStatement>()
+                                             : nullptr;
+                block.getBody().visit(visitor);
+                item = nullptr;
                 break;
+            }
             case S::Subroutine: {
                 const auto& sub = member.as<ast::SubroutineSymbol>();
                 if (toggleCoverage_)

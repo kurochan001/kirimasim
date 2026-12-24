@@ -224,7 +224,11 @@ of `count`. A non-instance body uses the empty instance path and
   a call, jump, wait or timing control. Each statement on a line has its
   own point. Count a suspended statement once on entry, a loop statement
   once on entry and its body on each execution. Exclude empty statements,
-  grouping blocks and compiler-generated actions. Set `arm` to the empty
+  grouping blocks and compiler-generated actions. A concurrent assertion
+  that is an item of a module, an interface, a program or a generate block
+  is not a procedural statement (16.14.5) and has no row; its actions, a
+  concurrent assertion in a procedure and a deferred assertion have theirs
+  (amended 2026-12-24, approved; #357). Set `arm` to the empty
   string. Report continuous assignments and declaration initializers as
   `continuous` and `initializer` in `unmeasured`.
 - `branch` counts the chosen `true` or `false` arm of each procedural

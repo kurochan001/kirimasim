@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A static initializer can give a virtual interface an instance that the design declares later, which was reported as unsupported (25.9, 23.6, #359).
 - An argument of a system task or function of a VPI application can be left out, `null`, a string expression, a property of an object, an element of a dynamic array, a queue or an associative array, an event, a class variable or a virtual interface (#348).
 - A `cbValueChange` callback on a class variable accepts every value format, and its `value` is NULL (#346).
+- `--code-coverage=line` has no point for a concurrent assertion that is an item of a module, an interface, a program or a generate block. Its count was always 0 (#357). The action of a deferred assertion now counts.
 
 ## [0.7.3] - 2026-12-24
 
