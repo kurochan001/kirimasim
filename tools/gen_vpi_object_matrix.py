@@ -161,7 +161,8 @@ def iteration_cases():
         *listed('top', 34),  # vpiNamedEvent is a valid relation with no matches here
         *listed('top', R_PARAMETER, f'{PARAMETER} top.P size=32'),
         *listed('-', R_MODULE, f'{MODULE} top'),
-        *listed('-', R_INSTANCE, f'{MODULE} top'),
+        # The compilation unit is an instance too (3.12.1, 37.10).
+        *listed('-', R_INSTANCE, f'{MODULE} top', '600 $unit:: size=0'),
         *listed('-', R_NET, level=FAILS), *listed('top.l4', R_NET, level=FAILS),
         *listed('top.c', R_INTERNAL_SCOPE)]
 

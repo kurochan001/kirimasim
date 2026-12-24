@@ -27,7 +27,8 @@ def design(depth, children):
 def expected(depth, children):
     # Compare a multiset. The traversal order within one design is separately
     # checked across source and saved SIR and the two execution tiers.
-    lines = ["module top", "net top.bus"]
+    # The compilation unit is an instance too, here with nothing declared (3.12.1).
+    lines = ["module top", "net top.bus", "module $unit::"]
     for var in ("flag", "count", "gain", "mem"):
         lines.extend(["variable top." + var, "owner top"])
     modules = ["top.child" + str(i) for i in range(children)]

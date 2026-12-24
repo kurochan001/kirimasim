@@ -446,6 +446,7 @@ endmodule
 RULES_OUTPUT = '''\
 instance top
 instance pack
+instance $unit
 subroutine used
 subroutine unused
 subroutine of the package helper
