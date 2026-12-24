@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #ifndef KIRIMASIM_TESTS_VPI_BY_NAME_H
 #define KIRIMASIM_TESTS_VPI_BY_NAME_H
+#include "sv_vpi_user.h"
 #include <stdlib.h>
 #include <string.h>
-#include "sv_vpi_user.h"
 
 /* A compilation unit of the design, counting from 1 (IEEE 1800-2023 3.12.1). */
 static vpiHandle unit_at(int n) {
