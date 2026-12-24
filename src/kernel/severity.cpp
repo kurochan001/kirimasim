@@ -32,6 +32,11 @@ void Scheduler::runtimeError(std::string_view message, ReportSite site) {
 
 void Context::report(kirima_report_kind kind, unsigned fatalLevel, ReportSite site,
                      std::string_view message, bool knownErrorOrigin) {
+    if (requestError_ != nullptr &&
+        (kind == KIRIMA_REPORT_RUNTIME || kind == KIRIMA_REPORT_FATAL)) {
+        *requestError_ = message;
+        return;
+    }
     const auto ticks = scheduler_.time();
     const char* label = "error";
     switch (kind) {

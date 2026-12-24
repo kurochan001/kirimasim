@@ -341,7 +341,12 @@ VpiValue Vpi::Impl::read(vpiHandle handle) {
     if (object->kind == Kind::Model) {
         const auto& source = model[object->row];
         if (source.value) return *source.value;
-        if (const auto selected = modelSelect(handle)) return read(*selected);
+        if (const auto computes = computed(handle)) {
+            auto now = evaluate(*computes);
+            if (now && now->value.type.text) fail("VPI value of a string needs vpiStringVal");
+            return now && !now->value.type.text ? std::move(now->value) : VpiValue{};
+        }
+        if (const auto selected = modelSelect(handle, true)) return read(*selected);
         if (errorPending) return {};
         if (const auto from = source.reads < model.size() ? modelHandle(source.reads) : nullptr)
             return read(from);
@@ -995,7 +1000,9 @@ bool Vpi::watches(SlotId slot) const noexcept {
     }
     for (const auto id : impl_->valueChanges) {
         const auto& cb = *impl_->callbacks[id];
-        if (cb.live && cb.target.binding.slot.slot == slot) return true;
+        if (cb.live &&
+            (!cb.expression ? cb.target.binding.slot.slot == slot : Impl::reads(cb, slot)))
+            return true;
     }
     return false;
 }
@@ -1025,6 +1032,10 @@ void Vpi::changed(SlotId slot, std::uint32_t element, const std::uint64_t* words
     }
     for (std::size_t k = 0; k < count; ++k) {
         auto& cb = *host.callbacks[host.valueChanges[k]];
+        if (cb.live && cb.expression) {
+            host.expressionChanged(cb, slot, element);
+            continue;
+        }
         // A watched strength callback hears of the change from its watch.
         if (!cb.live || cb.target.binding.slot.slot != slot ||
             cb.target.binding.slot.elem != element || cb.watch)

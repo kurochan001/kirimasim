@@ -1610,6 +1610,12 @@ struct ModelObject {
     /// holds a target while the statement is in effect.
     std::vector<ProcessId> overrides;
     ConstId value = kNone;
+    /// The function without arguments that gives the value now (37.3.5): what
+    /// it returns, or else a temporary of its entry block. Whether evaluating
+    /// the expression, with this or without it, changes something.
+    SubroutineId evaluator = kNone;
+    TempId temporary = kNone;
+    bool effects = false;
     SourceLoc location;
     std::vector<ModelNumber> numbers;
     std::vector<ModelText> texts;

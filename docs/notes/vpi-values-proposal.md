@@ -53,6 +53,22 @@ The arguments of an application's system task have such functions already, and s
 
 Each step measures Ibex with an idle library, as before.
 
+## Results
+
+| Step | Date | Checked | Tests of kirimasim-tests that pass, of 426 | Cost of an idle library on Ibex |
+| --- | --- | --- | ---: | --- |
+| V8a | 2026-12-25 | 97 forms of expression and 26 places, each with its parts: the value during a call and at the end of the time step, and a callback on each change, against what the design prints; the formats, side effects, uses, calls, strengths of drivers, and what a request must leave alone: 343 cases in both tiers and from a saved design (`cli/vpi_expressions`) | 266 (before: 256) | +6.9% instructions, +3% memory |
+
+An expression whose evaluation cannot fail shares one function with its parts. On Ibex, 1,709 functions serve 2,277 objects.
+
+**What V8a found**
+
+| Found | Cause |
+| --- | --- |
+| A value-change callback gave a `shortreal` and a two-state member a wrong value (#374) | The bits of the change were laid over a value that was already converted |
+| A request on a null handle ended the run, and a function called for a request counted as covered | A request ran as a part of the design. It now has a mark that these places look at |
+| A select with an index that changes followed one element only | It was the object of an element. It is now an expression |
+
 ## Not in this part
 
 - The definitions and tables of UDPs (37.36), attributes (37.83), the names of the library, cell and configuration of an instance, and the devices of interconnect delays. These are objects, not values. A part of their own (V10) follows V9.

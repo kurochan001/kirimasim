@@ -737,6 +737,13 @@ add_test(NAME cli/vpi_waiting
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER} --matrix waiting)
 set_tests_properties(cli/vpi_waiting PROPERTIES LABELS Cli TIMEOUT 900)
 
+# P5 V8a (IEEE 1800-2023 37.3.5, 37.47, 37.59, 38.36.1): the values of
+# expressions and of continuous assignments.
+add_test(NAME cli/vpi_expressions
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_model_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER} --matrix expression)
+set_tests_properties(cli/vpi_expressions PROPERTIES LABELS Cli TIMEOUT 900)
+
 # P5 V7e (IEEE 1800-2023 37.37, 38.22): the paths between modules, their
 # delays, and what --vpi-path-delays alone changes, which is nothing.
 add_test(NAME cli/vpi_paths

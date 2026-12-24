@@ -150,6 +150,8 @@ bool appliesBounds(const ast::Expression& e);
 bool changesOnlyBounds(const ast::Expression& e);
 bool expressionHasSideEffects(const ast::Expression& expression,
                               SubroutineEffects* effects = nullptr);
+/// Whether an expression changes something itself, its operands aside.
+bool changesItself(const ast::Expression& expression, SubroutineEffects* effects);
 /// The elements of an assignment pattern of any of its three forms, in
 /// order: slang expands the defaults and the names of a structured one;
 /// a replicated one repeats its elements its constant count of times
@@ -315,6 +317,7 @@ void forEachArrayElement(const ast::InstanceArraySymbol& a, F&& f) {
 
 class Lowerer {
     friend class ObjectModel;
+    friend class ExpressionJudge;
 
 public:
     Lowerer(const slang::SourceManager& sm, slang::analysis::AnalysisManager& analysis,
@@ -343,8 +346,40 @@ public:
     static bool reflectable(const sir::Type& type);
     sir::ForeignObject* reflected(const std::string& name);
     void reflectBlocks(const ast::Scope& scope, const std::string& parent, sir::TimeScale scale);
+    /// What the parts of an expression are in the function of the whole.
+    // kirimasim: unordered-ok looked up only
+    using Parts = std::unordered_map<const ast::Expression*, Val>;
     /// The rows of the VPI object model (object_model.cpp).
     void buildObjectModel(const ast::RootSymbol& root);
+    /// What an expression that an application reaches is.
+    struct Judgement {
+        /// The state of the design alone gives it, outside any process: it
+        /// names nothing automatic, no property of `this` and nothing of an
+        /// attempt of an assertion.
+        bool state = true;
+        /// All of it may be evaluated whenever a part of it is wanted: that
+        /// changes nothing, executes no statement and cannot fail.
+        bool harmless = true;
+        /// Evaluating it also changes something (37.3.5).
+        bool effects = false;
+    };
+    // kirimasim: unordered-ok looked up only
+    using Judgements = std::unordered_map<const ast::Expression*, Judgement>;
+    /// Judges an expression and every part of it, in one walk.
+    void judge(const ast::Expression& e, Judgements& into);
+    /// The instance, or the row of the package, that a scope is in.
+    std::optional<sir::InstanceId> instanceAround(const ast::Scope& scope) const;
+    /// The function that gives this value, for a complete design; none for an
+    /// expression without one (lower_vpi_value.cpp).
+    sir::SubroutineId stateFunction(const ast::Expression& e, const ast::Scope& scope,
+                                    sir::InstanceId instance, Parts* parts);
+    sir::SubroutineId valueFunction(sir::Type type, slang::SourceLocation at,
+                                    const ast::Scope& scope, sir::InstanceId instance, Parts* parts,
+                                    slang::function_ref<Val()> value);
+    /// The function of what a continuous assignment with a delay drives now
+    /// (37.47): what its process has written to the target.
+    sir::SubroutineId drivenFunction(const ast::Symbol& assign, const ast::Expression* target,
+                                     const ast::Scope& scope, sir::InstanceId instance);
     void reflectParameters(const ast::Scope& scope, const std::string& name, sir::TimeScale scale);
     void prepareForeignNets();
     void setForeignRoutines(std::span<const ForeignRoutine> routines, bool enabled = false) {
@@ -933,6 +968,8 @@ public:
 
     // Expressions (lower_expr.cpp and the files listed at the top).
     Val lowerExpr(const ast::Expression& e);
+    /// The value itself, which lowerExpr also keeps for VPI.
+    Val lowerValue(const ast::Expression& e);
     /// The `Call` case of lowerExpr, kept out of its frame.
     Val lowerCallExpression(const ast::Expression& e, slang::SourceLocation sl);
     /// Array queries retain declared ranges; only a selected dynamic first dimension reads storage.
@@ -2391,6 +2428,13 @@ private:
     std::vector<slang::SourceLocation> warned_;
     /// slang's number of a buffer and the name in force there -> SIR file number.
     std::map<std::pair<std::uint32_t, std::string_view>, std::uint32_t> fileIds_;
+    /// The line of a file buffer that loc gave last: its text and its place.
+    struct Line {
+        std::uint32_t buffer = 0;
+        std::size_t begin = 0, end = 0;
+        std::uint32_t file = 0, number = 0;
+    };
+    Line line_;
     std::map<const ast::ClassType*, sir::ClassId> classIds_;
     std::vector<const ast::ClassType*> classTypes_;
     std::map<const ast::ClassPropertySymbol*, sir::ClassFieldId> classFields_;
@@ -2428,13 +2472,6 @@ private:
     std::vector<const ast::GenericClassDefSymbol*> genericClassStatics_;
     /// The row whose static-init initializes a generic class's specializations.
     std::map<const ast::GenericClassDefSymbol*, sir::InstanceId> genericRows_;
-    /// The line of a file buffer that loc gave last: its text and its place.
-    struct Line {
-        std::uint32_t buffer = 0;
-        std::size_t begin = 0, end = 0;
-        std::uint32_t file = 0, number = 0;
-    };
-    Line line_;
     /// The values of the iterators of the with clauses being lowered, and
     /// where in their arrays those of array methods are.
     std::map<const ast::Symbol*, ArrayItem> iterators_;
@@ -2452,6 +2489,12 @@ private:
     std::vector<const ast::Symbol*> instanceSyms_;
     std::vector<const ast::InstanceBodySymbol*> interfaceBodies_;
     bool instancesDeclared_ = false;
+    /// The design is complete: what it does not have already is not made.
+    bool complete_ = false;
+    /// The processes of the continuous assignments with a delay, for VPI.
+    std::map<const ast::Symbol*, sir::ProcessId> delayedAssigns_;
+    std::vector<std::uint32_t> writers_;  ///< How many processes write each slot.
+    Parts* parts_ = nullptr;              ///< The parts of an expression, while they are wanted.
     /// An instance that a static initializer names before its own declaration,
     /// and the constant that is to hold its number.
     struct LaterInterface {

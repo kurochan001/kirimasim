@@ -370,6 +370,8 @@ void vpiModel(std::vector<kernel::VpiModelObject>& rows, std::vector<std::string
                 row.string = constant.bytes;
             row.value = foreignConstant(source.value).first;
         }
+        row.computes = source.evaluator != sir::kNone;
+        row.effects = source.effects;
         row.numbers.reserve(source.numbers.size());
         for (const auto& number : source.numbers)
             row.numbers.push_back({number.property, number.value});
@@ -385,6 +387,76 @@ void vpiModel(std::vector<kernel::VpiModelObject>& rows, std::vector<std::string
     }
     for (const auto& execution : d_.modelExecutions)
         rows[execution.row].executes = !execution.places.empty();
+}
+/// The value now of a row that is an expression (37.3.5). The function for it
+/// runs apart from every process; the first or the running one only answers
+/// for errors, as for a static condition (UNSPECIFIED_BEHAVIOR.md O8).
+bool vpiEvaluate(std::uint32_t row, kernel::VpiValue& out, std::string& text) {
+    const auto& source = d_.objectModel[row];
+    const auto* owner = running_ != nullptr ? running_
+                        : frames_.empty()   ? nullptr
+                                            : &frames_.front();
+    if (owner == nullptr || sched_.ending()) return false;
+    const auto& function = d_.subroutine(source.evaluator);
+    const auto body = bodyOf(source.evaluator);
+    const auto type = source.temporary == sir::kNone
+                          ? function.returnType
+                          : tempTypes_[body.index()][source.temporary.index()];
+    CollectionHold callback{*this};
+    Frame scratch;
+    scratch.vm = this;
+    scratch.process = owner->process;
+    scratch.kernelId = owner->kernelId;
+    sir::Instr site;
+    site.loc = function.loc;
+    std::uint64_t steps = 0;
+    const auto caller = act_;
+    const auto base = caller.base + bodyTemps(caller.body);
+    bool ok = false;
+    std::string error;
+    struct Asked {
+        kernel::Context& context;
+        std::string* outer;
+        ~Asked() { context.setRequestError(outer); }
+    } asked{context_, context_.setRequestError(&error)};
+    try {
+        std::vector<W4> words(chunksOf(type)), wide;
+        ok = callWith(scratch, site, source.evaluator, {}, steps, &words.front(), &wide) ==
+             Exit::Ret;
+        if (ok && source.temporary != sir::kNone)
+            std::copy_n(tempStack_.begin() +
+                            static_cast<std::ptrdiff_t>(
+                                base + tempOff_[body.index()][source.temporary.index()]),
+                        words.size(), words.begin());
+        else if (ok && words.size() > 1)
+            words = std::move(wide);
+        out.type = foreignType(type);
+        if (out.type.text) text = strings_.get(words.front().a);
+        if (type.kind == sir::TypeKind::ShortReal) {
+            // VPI has every real value as a double.
+            const auto bits = static_cast<std::uint32_t>(words.front().a);
+            words.front().a = std::bit_cast<std::uint64_t>(double(std::bit_cast<float>(bits)));
+            out.type.width = 64;
+        }
+        out.words = std::move(words);
+    } catch (const StorageFailure& failure) {
+        frameStatus(failure.error);
+        ok = false;
+    }
+    act_ = caller;
+    counters_.increment(cInstrs_, steps);
+    if (ok) return true;
+    text = std::move(error);
+    return false;
+}
+/// The parts of slots that the value of such a row depends on.
+bool vpiReads(std::uint32_t row, std::vector<kernel::SlotPart>& parts) {
+    const auto& deps = depsOf(bodyOf(d_.objectModel[row].evaluator));
+    if (deps.strength || deps.heap || deps.events || !deps.privateContainers.empty() ||
+        !deps.refs.empty())
+        return false;
+    parts = deps.slots;
+    return true;
 }
 /// Where a row of the object model is in the bodies.
 const sir::ModelExecution& executionOf(std::uint32_t row) const {
@@ -772,6 +844,14 @@ bool prepareVpi() {
                            auto& self = *static_cast<Interpreter*>(vm);
                            return self.d_.loadPoints.empty() ? nullptr : &self.sdfDesign();
                        }});
+    vpi_.expressions(
+        {this,
+         [](void* owner, std::uint32_t row, kernel::VpiValue& value, std::string& text) {
+             return static_cast<Interpreter*>(owner)->vpiEvaluate(row, value, text);
+         },
+         [](void* owner, std::uint32_t row, std::vector<kernel::SlotPart>& parts) {
+             return static_cast<Interpreter*>(owner)->vpiReads(row, parts);
+         }});
     if (!prepareVpiTiming()) return false;
     const auto routines = vpi_.routines();
     for (std::uint32_t b = 0; b < info_.size(); ++b) {

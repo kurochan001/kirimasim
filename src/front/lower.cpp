@@ -4017,6 +4017,7 @@ void Lowerer::lowerCont(const std::string& name, slang::SourceLocation sl,
         return;
     }
     if (strength != std::pair<std::uint8_t, std::uint8_t>{6, 6}) strengths_[first] = strength;
+    if (foreignEnabled_ && delay != nullptr) delayedAssigns_.emplace(&evalAt, first);
     // Evaluated again whenever an operand of the right-hand side changes
     // (10.3.2).
     triggerOnReads(sl);

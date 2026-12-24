@@ -1724,6 +1724,24 @@ extern "C" void vpi_get_value(vpiHandle handle, p_vpi_value value) {
                 value->value.str = h.values.text.data();
                 return 0;
             }
+        if (const auto row = value ? h.computed(handle) : std::nullopt) {
+            // One evaluation for each request, whatever the format (37.3.5).
+            auto now = h.evaluate(*row);
+            const bool text = now && now->value.type.text;
+            if (text && value->format != vpiObjTypeVal && value->format != vpiStringVal)
+                h.fail("VPI value of a string needs vpiStringVal");
+            else if (text) {
+                h.values.text = std::move(now->text);
+                value->format = vpiStringVal;
+                value->value.str = h.values.text.data();
+                return 0;
+            }
+            auto object = h.get(handle)->info;
+            object.scalar = now && now->value.type.width == 1;
+            if (!now || text || !h.convert(value, now->value, h.values, object))
+                value->format = vpiSuppressVal;
+            return 0;
+        }
         if (value && (value->format == vpiObjTypeVal || value->format == vpiStringVal)) {
             auto* source = h.get(handle);
             if (source && source->info.managed && source->info.kind == vpiStringVar) {
@@ -1935,6 +1953,7 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
             return vpiHandle{};
         }
         auto target = h.info(handle);
+        if (h.errorPending) return vpiHandle{};
         if (target.kind == vpiUdp && (mode != vpiNoDelay || returnEvent)) {
             // This is a PLI error (38.34), not a simulation $error.
             h.fail("vpi_put_value on a sequential UDP requires vpiNoDelay");
@@ -2523,6 +2542,12 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                 if (!data->obj) {
                     h.fail("value callback requires an object");
                     return vpiHandle{};
+                }
+                if (const auto row = h.computed(data->obj)) {
+                    if (!h.watchExpression(*cb, *row)) return vpiHandle{};
+                    // The expression is no storage that a copy could stand for.
+                    cb->data.obj = data->obj;
+                    break;
                 }
                 cb->target = h.info(data->obj);
                 if (const auto token = h.get(data->obj)->instance;

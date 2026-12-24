@@ -245,6 +245,17 @@ struct VpiModelObject {
     std::vector<VpiModelLink> links;
     std::vector<VpiModelAssertion> asserts;  ///< The sites that it is.
     bool executes = false;                   ///< It is a statement with code.
+    bool computes = false;  ///< It is an expression that the design can evaluate now.
+    bool effects = false;   ///< Evaluating it changes something (37.3.5).
+};
+/// Who evaluates the expressions among the rows of the object model.
+struct VpiExpressions {
+    void* owner = nullptr;
+    /// Its value now, and the text of one that is a string.
+    bool (*evaluate)(void*, std::uint32_t row, VpiValue& value, std::string& text) = nullptr;
+    /// The parts of the design that its value depends on; false when it
+    /// depends on something else too, such as an element of a queue.
+    bool (*reads)(void*, std::uint32_t row, std::vector<SlotPart>& parts) = nullptr;
 };
 struct VpiRoutine {
     std::string name;
@@ -310,6 +321,7 @@ public:
     void threads(const VpiThreads& source);
     void classes(const VpiClasses& source);
     void interconnect(const VpiInterconnect& source);
+    void expressions(const VpiExpressions& source);
     /// An object has been constructed or copied.
     void objectMade(std::uint64_t object);
     /// Tells of the objects that the last collection found unused, if there

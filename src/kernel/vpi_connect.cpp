@@ -559,6 +559,38 @@ vpiHandle Vpi::Impl::pathBetween(vpiHandle from, vpiHandle to) {
     return known = add(std::move(made));
 }
 
+void Vpi::Impl::namedLoad() {
+    if (std::exchange(namedKnown, true)) return;
+    const auto walk = [&](const auto& self, std::uint32_t row, std::uint32_t owner,
+                          bool itself) -> void {
+        const auto& expression = model[row];
+        if (!inExpression(expression.type)) return;
+        if (itself && (referenceType(expression.type) || expression.type == vpiParameter ||
+                       expression.type == vpiSpecParam)) {
+            auto root = row;
+            for (auto above = linked(model[root], vpiParent); above != UINT32_MAX;
+                 above = linked(model[root], vpiParent))
+                root = above;
+            named.push_back({root, row, owner});
+        }
+        // What a declaration is made of is not used where it is named.
+        if (!expression.declared.empty()) return;
+        for (const auto& link : expression.links)
+            for (const auto inner : link.rows)
+                self(self, inner, owner, link.relation != vpiParent);
+    };
+    for (std::uint32_t i = 0; i < model.size(); ++i) {
+        const auto type = model[i].type;
+        if (type != vpiContAssign && type != vpiPrimTerm && type != vpiPort &&
+            !statementType(type) && !concurrentType(type))
+            continue;
+        for (const auto& link : model[i].links)
+            for (const auto row : link.rows)
+                walk(walk, row, i, true);
+    }
+    std::ranges::stable_sort(named, {}, &Named::root);
+}
+
 std::vector<vpiHandle> Vpi::Impl::timingTerms(vpiHandle reference, const VpiObjectInfo& subject,
                                               PLI_INT32 relation) {
     const auto net = subject.indexed ? vpi_handle(vpiParent, reference) : reference;
@@ -583,12 +615,14 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::connections(vpiHandle reference
         (relation != vpiDriver && relation != vpiLoad && relation != vpiLocalDriver &&
          relation != vpiLocalLoad && relation != vpiPorts && relation != vpiPortInst &&
          relation != vpiPrimTerm && relation != vpiContAssign && relation != vpiPathTerm &&
-         relation != vpiTchkTerm))
+         relation != vpiTchkTerm && relation != vpiUse))
         return std::nullopt;
     const auto subject = info(reference);
-    if (errorPending || !referenceType(subject.kind)) return std::nullopt;
+    const bool fixed = subject.kind == vpiParameter || subject.kind == vpiSpecParam;
+    if (errorPending || (!referenceType(subject.kind) && (!fixed || relation != vpiUse)))
+        return std::nullopt;
     Place place;
-    place.take(subject, context.store());
+    if (!fixed) place.take(subject, context.store());
     // 37.21: what is local is a question for a net.
     if (!place.net && (relation == vpiLocalDriver || relation == vpiLocalLoad)) return std::nullopt;
     // 37.16, detail 5: which primitives and assignments a vector net meets is
@@ -618,6 +652,21 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::connections(vpiHandle reference
         return timingTerms(reference, subject, relation);
     // Nothing in the source names an object without a row.
     if (place.root == UINT32_MAX) return std::vector<vpiHandle>{};
+    if (relation == vpiUse) {
+        namedLoad();
+        std::vector<vpiHandle> found;
+        std::uint32_t last = UINT32_MAX;
+        for (const auto& use : std::ranges::equal_range(named, place.root, {}, &Named::root)) {
+            if (use.owner == last || (!fixed && !place.meets(placeOf(use.expression)))) continue;
+            last = use.owner;
+            found.push_back(modelHandle(last));
+        }
+        if (!fixed)
+            for (const auto terms : {vpiPathTerm, vpiTchkTerm})
+                std::ranges::copy(timingTerms(reference, subject, terms),
+                                  std::back_inserter(found));
+        return found;
+    }
     useLoad();
     Connections request{*this, relation, {}, {}, {place}, place.bit(), nullptr};
     if (request.local()) request.module = vpi_handle(vpiInstance, reference);

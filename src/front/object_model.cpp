@@ -154,15 +154,15 @@ std::string spelled(const slang::syntax::SyntaxNode& given) {
 const ast::Expression& written(const ast::Expression& e) {
     const auto* inner = &e;
     for (;;) {
-        if (inner->kind == ast::ExpressionKind::Conversion &&
-            inner->as<ast::ConversionExpression>().isImplicit())
-            inner = &inner->as<ast::ConversionExpression>().operand();
-        else
+        const auto* conversion = inner->as_if<ast::ConversionExpression>();
+        // That of a stream to the type that it is assigned to is one (11.4.14).
+        if (conversion == nullptr ||
+            (!conversion->isImplicit() &&
+             conversion->conversionKind != ast::ConversionKind::StreamingConcat))
             return *inner;
+        inner = &conversion->operand();
     }
 }
-/// What a select chooses from. One that slang makes from a part-select has the
-/// indices of the vector, whose bit or part it is.
 /// An actual argument as written: slang has that of an output as an assignment.
 const ast::Expression& actual(const ast::Expression* argument) {
     const auto* out = argument->as_if<ast::AssignmentExpression>();
@@ -171,6 +171,8 @@ const ast::Expression& actual(const ast::Expression* argument) {
                ? out->left()
                : *argument;
 }
+/// What a select chooses from. One that slang makes from a part-select has the
+/// indices of the vector, whose bit or part it is.
 const ast::Expression& chosenFrom(const ast::Expression& select, const ast::Expression& value) {
     const auto* inner = &written(value);
     while (select.syntax == nullptr && inner->kind == ast::ExpressionKind::RangeSelect &&
@@ -272,6 +274,17 @@ private:
     /// The scope and the procedure that are being given, for the names in the
     /// bounds of delays and for the clock that an assertion infers.
     const ast::Scope* place_ = nullptr;
+    /// The expressions with a value in the one that is being made, and what
+    /// the functions made for it have of them.
+    struct Computed {
+        Row row;
+        const ast::Expression* e;
+        const ast::Scope* place;
+    };
+    std::vector<Computed> computed_;
+    std::map<const ast::Expression*, std::pair<sir::SubroutineId, sir::TempId>> parts_;
+    Lowerer::Judgements judgements_;
+    int depth_ = 0;
     const ast::ProceduralBlockSymbol* procedure_ = nullptr;
     /// The clock around a part of a property, and the formal arguments of the
     /// declaration that is being given.
@@ -938,6 +951,7 @@ private:
             }
             case E::Call: {
                 const auto& call = e.as<ast::CallExpression>();
+                const auto [object, given] = appliedTo(call);
                 std::string out = callName(call);
                 if (object != nullptr)
                     out = decompile(*object, kPrimary) + "." + out;
@@ -959,7 +973,6 @@ private:
                        decompile(assignedValue(assign));
             }
             case E::Inside: {
-                const auto [object, given] = appliedTo(call);
                 const auto& op = e.as<ast::InsideExpression>();
                 return wrap(decompile(op.left(), kRelation) + " inside {" + list(op.rangeList()) +
                                 "}",
@@ -1017,19 +1030,6 @@ private:
         if (out.starts_with('@')) out.front() = '$';
         return out;
     }
-    /// The right side as written: slang spells `a += b` as `a = a + b`.
-    static const ast::Expression& assignedValue(const ast::AssignmentExpression& assign) {
-        const auto* right = &assign.right();
-        while (right->kind == ast::ExpressionKind::Conversion &&
-               right->as<ast::ConversionExpression>().isImplicit())
-            right = &right->as<ast::ConversionExpression>().operand();
-        if (assign.op && right->kind == ast::ExpressionKind::BinaryOp)
-            return right->as<ast::BinaryExpression>().right();
-        return assign.right();
-    }
-    Row operation(vpi::N op, const ast::Expression* e, slang::SourceLocation at, Row scope,
-                  std::span<const ast::Expression* const> operands) {
-        const auto row = make(vpi::Operation, at, scope);
     /// The object that a method is applied to, and the arguments. slang keeps
     /// the object of a built-in method as its first argument.
     static std::pair<const ast::Expression*, std::span<const ast::Expression* const>>
@@ -1049,6 +1049,19 @@ private:
     static const ast::Expression* withOf(const ast::CallExpression& call) {
         return call.isSystemCall() ? std::get<1>(call.subroutine).getIteratorInfo().first : nullptr;
     }
+    /// The right side as written: slang spells `a += b` as `a = a + b`.
+    static const ast::Expression& assignedValue(const ast::AssignmentExpression& assign) {
+        const auto* right = &assign.right();
+        while (right->kind == ast::ExpressionKind::Conversion &&
+               right->as<ast::ConversionExpression>().isImplicit())
+            right = &right->as<ast::ConversionExpression>().operand();
+        if (assign.op && right->kind == ast::ExpressionKind::BinaryOp)
+            return right->as<ast::BinaryExpression>().right();
+        return assign.right();
+    }
+    Row operation(vpi::N op, const ast::Expression* e, slang::SourceLocation at, Row scope,
+                  std::span<const ast::Expression* const> operands) {
+        const auto row = make(vpi::Operation, at, scope);
         number(row, vpi::OpType, op);
         if (e != nullptr) {
             if (e->type->isIntegral() || e->type->isFloating())
@@ -1185,7 +1198,17 @@ private:
     Row expression(const ast::Expression& given, Row scope) {
         const auto& e = written(given);
         if (const auto* let = expandedLet(e)) return letExpression(*let, e, scope);
-        return plain(e, scope);
+        return plain(e, scope, e.kind == ast::ExpressionKind::Streaming ? &assigned(given) : &e);
+    }
+    /// A stream with the conversion around it: it has a value only in the type
+    /// that it is assigned to (11.4.14).
+    static const ast::Expression& assigned(const ast::Expression& given) {
+        const auto* at = &given;
+        while (const auto* conversion = at->as_if<ast::ConversionExpression>()) {
+            if (conversion->operand().kind == ast::ExpressionKind::Streaming) break;
+            at = &conversion->operand();
+        }
+        return *at;
     }
     /// The let that slang put this expression in place of (11.12).
     const ast::LetDeclSymbol* expandedLet(const ast::Expression& e) const {
@@ -1269,7 +1292,83 @@ private:
         }
         return row;
     }
-    Row plain(const ast::Expression& e, Row scope) {
+    /// Whether an object of this type is an expression that computes its value
+    /// (37.42, 37.59), and names no storage that has it.
+    static bool computes(std::int32_t type) {
+        return type == vpi::Operation || type == vpi::FuncCall || type == vpi::SysFuncCall ||
+               type == vpi::MethodFuncCall || type == vpi::ContAssign;
+    }
+    /// A select whose index can change is an expression too: another index
+    /// gives another value, and one that selects nothing gives that of 11.5.1.
+    bool moves(Row row) const {
+        const auto& at = rows_[row];
+        const auto constant =
+            std::ranges::find(at.numbers, vpi::N(vpi::ConstantSelect), &sir::ModelNumber::property);
+        return constant != at.numbers.end() && constant->value == 0;
+    }
+    bool computed(Row row) const {
+        for (; row != kNoRow; row = linkedTo(row, vpi::Parent)) {
+            const auto type = rows_[row].type;
+            if (computes(type) || moves(row)) return true;
+            if (type != vpi::BitSelect && type != vpi::PartSelect &&
+                type != vpi::IndexedPartSelect && type != vpi::VarSelect)
+                return false;
+        }
+        return false;
+    }
+    /// The expression of a row, with the function that gives its value.
+    Row plain(const ast::Expression& e, Row scope) { return plain(e, scope, &e); }
+    Row plain(const ast::Expression& e, Row scope, const ast::Expression* value) {
+        ++depth_;
+        const auto row = structure(e, scope);
+        --depth_;
+        // 37.31, detail 2: what a class definition holds has no value.
+        if (row != kNoRow && definition_ == nullptr && place_ != nullptr &&
+            e.kind != ast::ExpressionKind::NamedValue)
+            computed_.push_back({row, value, place_});
+        if (depth_ == 0) giveValues();
+        return row;
+    }
+    /// Gives the rows of an expression and of its parts their values. A part
+    /// that the function of the whole computes on every call needs none of its
+    /// own, unless the rest of the whole could be noticed.
+    static bool valued(const ast::Type& type) {
+        return type.isIntegral() || type.isFloating() || type.isString();
+    }
+    void giveValues() {
+        // The whole comes after its parts.
+        for (const auto& [row, e, place] : std::views::reverse(computed_)) {
+            if (!judgements_.contains(e)) l_.judge(*e, judgements_);
+            const auto known = judgements_.find(e);
+            if (known == judgements_.end()) continue;
+            const auto judged = known->second;
+            auto& at = rows_[row];
+            at.effects = judged.effects;
+            if (!judged.state || !computed(row) || !valued(*e->type) || at.evaluator != sir::kNone)
+                continue;
+            if (const auto part = parts_.find(e); part != parts_.end()) {
+                std::tie(at.evaluator, at.temporary) = part->second;
+                continue;
+            }
+            const auto instance = l_.instanceAround(*place);
+            if (!instance) continue;
+            Lowerer::Parts parts;
+            at.evaluator =
+                l_.stateFunction(*e, *place, *instance, judged.harmless ? &parts : nullptr);
+            if (at.evaluator == sir::kNone || parts.empty()) continue;
+            // In the order of the rows, not of the table.
+            for (const auto& other : computed_)
+                if (const auto part = parts.find(other.e);
+                    part != parts.end() && part->second.op.kind == sir::Operand::Kind::Temp &&
+                    valued(*other.e->type) &&
+                    part->second.type == l_.typeOf(*other.e->type, other.e->sourceRange.start()))
+                    parts_.try_emplace(other.e, at.evaluator, part->second.op.asTemp());
+        }
+        computed_.clear();
+        parts_.clear();
+        judgements_.clear();
+    }
+    Row structure(const ast::Expression& e, Row scope) {
         const auto at = e.sourceRange.start();
         using E = ast::ExpressionKind;
         switch (e.kind) {
@@ -2705,12 +2804,27 @@ private:
     void continuous(
         Row target, const ast::Type& type, const ast::Expression& value, slang::SourceLocation at,
         std::pair<std::optional<ast::DriveStrength>, std::optional<ast::DriveStrength>> strength,
-        const ast::TimingControl* delay, bool declaration, Row scope) {
+        const ast::TimingControl* delay, bool declaration, Row scope, const ast::Symbol& source,
+        const ast::Expression* left) {
         const auto row = make(vpi::ContAssign, at, scope);
         assigned(row, strength, delay, scope);
         number(row, vpi::NetDeclAssign, declaration);
         link(row, vpi::Lhs, target);
-        link(row, vpi::Rhs, expression(value, scope));
+        ++depth_;
+        const auto right = expression(value, scope);
+        --depth_;
+        link(row, vpi::Rhs, right);
+        // 37.47: its value is what it drives. Without a delay that is the
+        // right side, in the type of the left one.
+        if (delay != nullptr) {
+            const auto instance = l_.instanceAround(*place_);
+            if (instance && valued(type))
+                rows_[row].evaluator = l_.drivenFunction(source, left, *place_, *instance);
+        } else if (&written(value) == &value && right != kNoRow)
+            rows_[row].reads = right;
+        else
+            computed_.push_back({row, &value, place_});
+        if (depth_ == 0) giveValues();
         const auto width = type.isIntegral() ? type.getBitWidth() : 0;
         if (width != 0) {
             const auto bit = make(vpi::ContAssignBit, at, scope);
@@ -2730,6 +2844,9 @@ private:
                strength.first ? strengthNumber(*strength.first) : vpi::N(vpi::StrongDrive));
         number(row, vpi::Strength1,
                strength.second ? strengthNumber(*strength.second) : vpi::N(vpi::StrongDrive));
+        delayed(row, delay, scope);
+    }
+    void delayed(Row row, const ast::TimingControl* delay, Row scope) {
         if (delay == nullptr) return;
         if (const auto* one = delay->as_if<ast::DelayControl>())
             link(row, vpi::DelayR, expression(one->expr, scope));
@@ -3330,6 +3447,7 @@ private:
                    charge == ast::ChargeStrength::Small   ? vpi::SmallCharge
                    : charge == ast::ChargeStrength::Large ? vpi::LargeCharge
                                                           : vpi::MediumCharge);
+        delayed(row, symbol.getDelay(), scope);
         if (initial == nullptr) return;
         number(row, vpi::NetDeclAssign, 1);
         number(row, vpi::Strength0,
@@ -3338,7 +3456,7 @@ private:
                strength.second ? strengthNumber(*strength.second) : vpi::N(vpi::StrongDrive));
         // 10.3.1: a net declaration may assign to its net.
         continuous(row, symbol.getType(), *initial, symbol.location, strength, symbol.getDelay(),
-                   true, scope);
+                   true, scope, symbol, nullptr);
     }
     static vpi::N netNumber(ast::NetType::NetKind kind) {
         using K = ast::NetType;
@@ -4070,7 +4188,7 @@ private:
                     if (const auto* e = assign.getAssignment().as_if<ast::AssignmentExpression>())
                         continuous(expression(e->left(), scope), *e->left().type, e->right(),
                                    assign.location, assign.getDriveStrength(), assign.getDelay(),
-                                   false, scope);
+                                   false, scope, assign, &e->left());
                     break;
                 }
                 case K::ProceduralBlock: {

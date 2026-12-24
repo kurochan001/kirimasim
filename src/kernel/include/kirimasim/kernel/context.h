@@ -14,6 +14,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <memory_resource>
+#include <string>
+#include <utility>
 
 #include "kirimasim/kernel/activation.h"
 #include "kirimasim/kernel/counters.h"
@@ -79,6 +81,14 @@ public:
     const SeverityReports& reports() const { return reports_; }
     void report(kirima_report_kind kind, unsigned fatalLevel, ReportSite site,
                 std::string_view message, bool knownErrorOrigin = true);
+    /// While an application asks for a value, evaluating it is no part of the
+    /// run (VPI_SPEC.md, "Values of expressions"): an error that would end the
+    /// run ends the request, and is kept here for its reason. Gives what it
+    /// replaces.
+    std::string* setRequestError(std::string* kept) noexcept {
+        return std::exchange(requestError_, kept);
+    }
+    [[nodiscard]] bool requested() const noexcept { return requestError_ != nullptr; }
     Files& files() { return files_; }
     Dump& dump() { return dump_; }
     Store& store() { return store_; }
@@ -116,6 +126,7 @@ private:
     friend class Scheduler;
     SeverityReports reports_;
     int reportPrecision_ = -9;
+    std::string* requestError_ = nullptr;
     Collection collection_ = Collection::Pressure;
     Counters counters_;
     Output output_;

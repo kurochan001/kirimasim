@@ -536,6 +536,10 @@ std::string toText(const Design& d) {
         for (const auto process : row.overrides)
             out += " override " + std::to_string(process.index());
         if (row.value != kNone) out += " value #c" + std::to_string(row.value.index());
+        if (row.evaluator != kNone)
+            out += " evaluator @" + std::to_string(row.evaluator.index()) +
+                   (row.temporary != kNone ? " %t" + std::to_string(row.temporary.index()) : "");
+        if (row.effects) out += " effects";
         out += " loc " + std::to_string(row.location.file) + ":" +
                std::to_string(row.location.line) + ":" + std::to_string(row.location.column);
         for (const auto& number : row.numbers)

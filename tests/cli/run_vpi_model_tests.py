@@ -12,11 +12,13 @@ tools/gen_vpi_assertion_callback_matrix.py, the callbacks on statements of
 tools/gen_vpi_statement_callback_matrix.py, the threads and frames of
 tools/gen_vpi_thread_matrix.py, the objects of classes of
 tools/gen_vpi_class_object_matrix.py, the processes that wait of
-tools/gen_vpi_waiting_matrix.py or the paths between modules of
-tools/gen_vpi_intermodule_matrix.py."""
+tools/gen_vpi_waiting_matrix.py, the paths between modules of
+tools/gen_vpi_intermodule_matrix.py or the values of expressions of
+tools/gen_vpi_expression_matrix.py."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import difflib
+import json
 import importlib.util
 from pathlib import Path
 import sys
@@ -26,6 +28,8 @@ from run_vpi_tests import ROOT, build_plugin
 import bounded_run
 
 WAYS = ('vm', 'native', 'saved')
+# The options that a run from a saved design needs again (CLI.md).
+OF_THE_RUN = ('--bounds-check=', '--cond-x=', '--coverage=', '--code-coverage=')
 # matrix: its generator and the application that asks a design.
 MATRICES = {'model': ('gen_vpi_model_matrix.py', 'object_model.c'),
             'connection': ('gen_vpi_connection_matrix.py', 'connections.c'),
@@ -39,7 +43,8 @@ MATRICES = {'model': ('gen_vpi_model_matrix.py', 'object_model.c'),
             'thread': ('gen_vpi_thread_matrix.py', 'threads.c'),
             'object': ('gen_vpi_class_object_matrix.py', 'class_objects.c'),
             'waiting': ('gen_vpi_waiting_matrix.py', 'class_objects.c'),
-            'path': ('gen_vpi_intermodule_matrix.py', 'intermodule.c')}
+            'path': ('gen_vpi_intermodule_matrix.py', 'intermodule.c'),
+            'expression': ('gen_vpi_expression_matrix.py', 'expressions.c')}
 
 
 def load(generator):
@@ -47,6 +52,14 @@ def load(generator):
     matrix = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(matrix)
     return matrix
+
+
+def covered(report):
+    """The points of code coverage that were hit."""
+    points = json.loads(report.read_text())['code']['points']
+    return [f'points of coverage: {len(points)}'] + [
+        f'covered {p["kind"]} {p["arm"]} at line {p["source"][1]}: {p["count"]}'.replace('  ', ' ')
+        for p in points if p['count']]
 
 
 def main():
@@ -91,11 +104,15 @@ def main():
             if way == 'saved':
                 saved = start('--dump-sir=1', *design)
                 (folder / 'design.sir').write_text(saved.stdout)
-                ran = start('--load-sir=design.sir')
+                ran = start('--load-sir=design.sir', *(
+                    option for option in options if option.startswith(OF_THE_RUN)))
             else:
                 ran = start('--tier=' + way, *design)
             errors = [s for s in ran.stderr.splitlines() if not s.startswith('kirimasim: info:')]
-            actual = getattr(matrix, 'arrange', list)(ran.stdout.splitlines())
+            lines = ran.stdout.splitlines()
+            if (folder / 'coverage.json').exists():
+                lines += covered(folder / 'coverage.json')
+            actual = getattr(matrix, 'arrange', list)(lines)
             if ran.returncode == 0 and actual == expected and not errors:
                 return None
             difference = difflib.unified_diff(expected, actual, 'expected', 'actual', n=0,

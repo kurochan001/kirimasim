@@ -279,6 +279,7 @@ constexpr Arrow arrows[] = {
     {From::Element, vpiIndex, kOne | kMany},
     {From::Call, vpiArgument, kMany},
     {From::Prefixed, vpiPrefix, kOne},
+    {From::One, vpiWith, kOne, vpiMethodFuncCall},
     {From::FunctionCall, vpiFunction, kOne},
     {From::TaskCall, vpiTask, kOne},
     {From::Instance, vpiPort, kMany},
@@ -393,6 +394,7 @@ constexpr Arrow arrows[] = {
     {From::One, vpiIODecl, kOne, vpiRefObj},
     {From::One, vpiRhs, kOne, vpiContAssign},
     {From::One, vpiDelay, kOne, vpiContAssign},
+    {From::One, vpiDelay, kOne, vpiContAssignBit},
     {From::One, vpiBit, kMany, vpiContAssign},
     {From::One, vpiParent, kOne, vpiContAssignBit},
     {From::One, vpiExpr, kOne, vpiPrimTerm},
@@ -734,6 +736,14 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
          object->kind == Kind::Argument || object->holder() != 0))
         return modelHandle(source->scope);
     if (relation == vpiProcess && statementType(source->type)) return modelProcess(*source);
+    // 37.47: the bits of an assignment have its delay.
+    if (relation == vpiDelay && source->type == vpiContAssignBit)
+        return object->parent ? modelRelation(object->parent, relation) : std::nullopt;
+    // 37.16: a net has the delay of its declaration.
+    if (relation == vpiDelay && netType(object->info.kind)) {
+        const auto delay = modelTargets(*source, reference, relation);
+        return delay.empty() ? vpiHandle{} : delay.front();
+    }
     if (classType(relation) && (arrowsOf(object->info.kind, relation) & kOne) == 0)
         return modelClass(reference, *source, relation);
     if (object->kind == Kind::Model) {
@@ -772,7 +782,10 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::modelItems(vpiHandle reference,
                                                             PLI_INT32 relation) {
     const auto* object = get(reference);
     const auto* source = object ? modelOf(*object) : nullptr;
-    if (!source || (arrowsOf(object->info.kind, relation) & kMany) == 0 ||
+    // An argument is what the source has there.
+    if (!source ||
+        (arrowsOf(object->kind == Kind::Argument ? source->type : object->info.kind, relation) &
+         kMany) == 0 ||
         (netType(object->info.kind) && object->kind != Kind::Model))
         return std::nullopt;
     // The arguments of a call that is running are its own handles: they follow
@@ -818,7 +831,7 @@ vpiHandle Vpi::Impl::modelProcess(const VpiModelObject& statement) {
     return nullptr;
 }
 
-std::optional<VpiObjectInfo> Vpi::Impl::modelSelect(vpiHandle handle) {
+std::optional<VpiObjectInfo> Vpi::Impl::modelSelect(vpiHandle handle, bool effects) {
     auto* object = get(handle);
     if (!object || object->kind != Kind::Model) return std::nullopt;
     const auto type = object->info.kind;
@@ -830,7 +843,7 @@ std::optional<VpiObjectInfo> Vpi::Impl::modelSelect(vpiHandle handle) {
         const auto above = modelTargets(source, handle, vpiParent);
         auto whole = above.empty() ? nullptr : above.front();
         if (whole && get(whole)->kind == Kind::Model) {
-            if (!modelSelect(whole)) return std::nullopt;
+            if (!modelSelect(whole, effects)) return std::nullopt;
             whole = get(whole)->items.empty() ? nullptr : get(whole)->items.front();
         }
         const auto found = whole ? members(whole, source.name) : std::nullopt;
@@ -846,6 +859,11 @@ std::optional<VpiObjectInfo> Vpi::Impl::modelSelect(vpiHandle handle) {
     if (parents.empty()) return std::nullopt;
     // An index without a value now selects nothing now.
     const auto number = [&](vpiHandle expression) -> std::optional<PLI_INT32> {
+        const auto* index = get(expression);
+        if (!effects && index && index->kind == Kind::Model && model[index->row].effects) {
+            fail("the index of this select has side effects: only its value can be asked for");
+            return std::nullopt;
+        }
         const auto value = read(expression);
         if (errorPending || value.words.empty() || value.type.real) return std::nullopt;
         for (const auto& word : value.words)
@@ -867,7 +885,7 @@ std::optional<VpiObjectInfo> Vpi::Impl::modelSelect(vpiHandle handle) {
         auto selected = parents.front();
         // A bit of a selected element: that element first.
         if (get(selected)->kind == Kind::Model) {
-            if (!modelSelect(selected)) return std::nullopt;
+            if (!modelSelect(selected, effects)) return std::nullopt;
             selected = get(selected)->items.empty() ? nullptr : get(selected)->items.front();
         }
         std::vector<PLI_INT32> now;
@@ -1009,6 +1027,20 @@ std::optional<std::string> Vpi::Impl::modelText(const Object& object, PLI_INT32 
         if (property == vpiFile) return object.info.file;
         if (property == vpiName && !source->name.empty()) return source->name;
         if (property == vpiFullName && !source->declared.empty()) return fullName(source->declared);
+        // 37.58: a select has the full name of what it selects from, with the
+        // indices that its own name has.
+        if (property == vpiFullName && !source->name.empty() &&
+            (source->type == vpiBitSelect || source->type == vpiVarSelect)) {
+            const auto* whole = source;
+            for (auto above = linked(*whole, vpiParent); above != UINT32_MAX;
+                 above = linked(*whole, vpiParent))
+                whole = &model[above];
+            const std::string_view path = whole->declared;
+            for (std::size_t at = 0; at < path.size(); ++at)
+                if ((at == 0 || path[at - 1] == '.' || path[at - 1] == ':') &&
+                    source->name.starts_with(path.substr(at)))
+                    return fullName(std::string(path.substr(0, at)) + source->name);
+        }
     }
     const auto found = std::ranges::find(source->texts, property, &VpiModelText::property);
     // 37.59: the name of an expression that is one. expressionText has that of
@@ -1018,6 +1050,13 @@ std::optional<std::string> Vpi::Impl::modelText(const Object& object, PLI_INT32 
         return source->name;
     if (found == source->texts.end()) return std::nullopt;
     return property == vpiFullName ? fullName(found->value) : found->value;
+}
+
+bool Vpi::Impl::inExpression(int type) noexcept {
+    return expressionType(type) || patternType(type) || type == vpiRange || type == vpiCaseItem ||
+           type == vpiPropertySpec || type == vpiClockedProp || type == vpiClockedSeq ||
+           type == vpiPropertyInst || type == vpiSequenceInst || type == vpiCasePropertyItem ||
+           type == vpiSpecParam;
 }
 
 bool Vpi::Impl::simple(int kind) noexcept {

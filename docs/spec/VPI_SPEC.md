@@ -257,12 +257,12 @@ With VPI reflection enabled, a module or generate scope exposes its directly dec
 | `vpiEventStmt`, `vpiDisable`, `vpiReturnStmt` | `vpiNamedEvent`; `vpiExpr`; `vpiCondition` | | 37.63, 37.73, 37.79 |
 | `vpiOrderedWait` | `vpiStmt`, `vpiElseStmt` | `vpiCondition` | 37.67 |
 | An immediate assertion | `vpiExpr`, `vpiStmt`, `vpiElseStmt` | | 37.55 |
-| A call | `vpiFunction`, `vpiTask`, `vpiPrefix` | `vpiArgument` | 37.42 |
+| A call | `vpiFunction`, `vpiTask`, `vpiPrefix`, `vpiWith` | `vpiArgument` | 37.42 |
 | `vpiOperation` | | `vpiOperand` | 37.59 |
 | A select | `vpiParent`; `vpiIndex`; `vpiLeftRange` and `vpiRightRange`; `vpiBaseExpr` and `vpiWidthExpr` | `vpiIndex` | 37.58, 37.59 |
 | A pattern | `vpiPattern` | `vpiPattern` | 37.72 |
 
-Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a statement its `vpiProcess`. `vpi_iterate(vpiUse, object)` and the relations of clause 37 that are missing here belong to later parts of the proposal.
+Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a statement its `vpiProcess`. The relations of clause 37 that are missing here belong to later parts of the proposal.
 
 **Identity.** An operand, a target or an argument that names a declared net, variable, parameter or event is that object, so `vpi_compare_objects` finds it equal to the handle from `vpi_handle_by_name`. Everything else is an object of its own at each place in the source.
 
@@ -270,17 +270,37 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Constants.** `vpiConstType` follows the spelling: a based literal gives its base, an unbased one such as `'1` gives `vpiBinaryConst`, and other numbers give `vpiDecConst`, `vpiRealConst` or `vpiTimeConst`. `vpiSize` is the number of bits, 8 for each character of a string.
 
-**Selects.** The element of an unpacked array of variables is a `vpiVarSelect` with one `vpiIndex` for each dimension; a bit of a vector is a `vpiBitSelect`; the element of a net array is a net. `vpiConstantSelect` is 1 when all indices are constant and all that the select stands on keeps its place during the run: a static variable or a net, without a dynamic array, queue, associative array or string on the way. A select whose indices can be read has a value, and can be written when its parent can. The indices are read at each access.
+**Selects.** The element of an unpacked array of variables is a `vpiVarSelect` with one `vpiIndex` for each dimension; a bit of a vector is a `vpiBitSelect`; the element of a net array is a net. `vpiConstantSelect` is 1 when all indices are constant and all that the select stands on keeps its place during the run: a static variable or a net, without a dynamic array, queue, associative array or string on the way. A select can be written when its parent can and its indices select something. The indices are read at each access. The full name of a bit-select or a var-select is that of what it selects from, followed by the indices as written (37.58). For its value, see ["Values of expressions"](#values-of-expressions).
 
 **Scopes of statements (37.12).** A block without a name is a scope when it declares something, and a `for` or `foreach` statement when it declares its variables. Such a scope adds nothing to full names. When several of them give one name to their variables, `vpi_handle_by_name` finds the first, and `vpi_iterate(vpiVariables, block)` each. A named block of a task or function belongs to that task or function. An automatic variable, also an argument or the result of a routine, is listed after the static ones and found by its name. This declaration has no value ([threads and frames](#threads-and-frames)). A routine that is never called has no storage, and lists at most its automatic integral variables.
 
 **Tasks, functions and packages (37.10, 37.41).** Every task and function that a module, a generate block or a package declares is given, called or not. `vpi_iterate(vpiTaskFunc, scope)` gives both kinds. `vpi_iterate(vpiInstance, NULL)` gives the packages after the top-level instances. The full name of a package ends with `::`, and `vpi_handle_by_name` takes it with and without. For the compilation unit scope, see ["Scopes"](#scopes).
 
-**Delays (38.10).** `vpi_get_delays` on a continuous assignment, a primitive or a delay control gives the delays as written, in the order rise, fall, turn-off, when they are constant. `vpi_put_delays` on them is an error.
+**Delays (38.10).** `vpi_get_delays` on a continuous assignment, a primitive or a delay control gives the delays as written, in the order rise, fall, turn-off, when they are constant. `vpi_put_delays` on them is an error. A net with a delay in its declaration gives the expression of this delay by `vpiDelay` (37.16), and a bit of a continuous assignment that of the assignment (37.47).
 
 **Names of values.** `vpi_get_str` gives the constant's name for `vpiType`, `vpiOpType`, `vpiConstType`, `vpiPrimType`, `vpiNetType`, `vpiAlwaysType`, `vpiCaseType`, `vpiJoinType`, `vpiDirection`, `vpiStrength0`, `vpiStrength1`, `vpiIndexedPartSelectType`, `vpiArrayType`, `vpiRandType` and `vpiFuncType`.
 
-**What is not provided yet.** The value of an operation, of a continuous assignment and of its bits fails with a reason (part V8 of the proposal).
+### Values of expressions
+
+*Approved 2026-12-25 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-values-proposal.md), part V8a).*
+
+**What has a value (37.3.5, 37.59).** An operation, a call of a function, a stream, and a select whose indices can change have the value that the design would compute at this moment, in the type that the expression has at its place. Each request evaluates the expression once, with its side effects. A string needs the format `vpiStringVal` or `vpiObjTypeVal`, and any other format fails with a reason. A select whose index is out of range or unknown has the value that the design reads there ([VALUE_SEMANTICS](VALUE_SEMANTICS.md)).
+
+**What has none.** A request fails with a reason for these expressions, unless they are arguments of the running call:
+
+- one that names an automatic variable, a property of `this`, a local variable of an assertion or the variable of a `with` clause;
+- one that calls a function of an application, `randomize`, `triggered`, `matched` or a sampled value function (16.9.3, 16.9.4);
+- one in the definition of a class (37.31, detail 2).
+
+**A request is no part of the run.** Side effects apart, asking for a value changes nothing. An error that would end the run, such as a null handle or `$fatal`, ends the request, and `vpi_chk_error` gives its text. Code coverage does not count what a request executes, and `--cond-x`, `--bounds-check` and the warnings of the run do not report it. The arguments of a running call are evaluated for the call, and follow the rules of the run.
+
+**Continuous assignments (37.47).** The value of an assignment is what it drives. Without a delay, this is the right side in the type of the left side. With a delay, it is the last value that has passed the delay. Each driver of a net has its own value, whatever the net has. A bit of an assignment has the bit of this value. When a delayed assignment is the only driver of a net and the design also forces the net, the assignment has no value.
+
+**Callbacks (38.36.1).** `cbValueChange` on an expression, a continuous assignment, one of its bits, or a terminal of a primitive reports each change of its value. A request is refused for a string, for an expression with side effects, which each look for a change would have, and for an expression that reads an object, a dynamic array, a queue, an associative array or the strength of a net.
+
+**Uses (37.58).** `vpi_iterate(vpiUse, object)` on a net, a variable, a parameter, a specparam or a part of one gives the statements, assertions, continuous assignments, terminals and ports with an expression that names it, or that names a part which overlaps it. Each is given once. The terminals of module paths and timing checks follow.
+
+**Built-in methods (37.42).** A call of a built-in method, such as `q.size()`, is a `vpiMethodFuncCall`. `vpiPrefix` gives the object that the method is applied to, and `vpiWith` the expression after `with` of an array method. `vpiFunction` is NULL (detail 11). `std::randomize` has no object and is a `vpiFuncCall`. The constraints of `randomize() with {…}` are not provided. An output argument is given as written.
 
 ### Connections
 

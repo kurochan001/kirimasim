@@ -3105,6 +3105,7 @@ private:
     /// The same, given the process that runs.
     void designErrorWithResultIn(const sir::Process& p, const sir::Instr& in,
                                  const std::string& what) {
+        if (context_.requested()) return;
         context_.report(KIRIMA_REPORT_ERROR, 0,
                         reportSite(in.loc, d_.instance(instanceOf(p)).scopeName), what);
     }
@@ -10508,6 +10509,7 @@ private:
     }
 
     void invalidBounds(const sir::Instr& in) {
+        if (context_.requested()) return;
         if (diagnostics_.occurrence(kernel::SourceCheck::Bounds,
                                     {in.loc.file, in.loc.line, in.loc.column}))
             warnOnce(in, "index or packed selection is out of range or contains X/Z bits "
@@ -10515,7 +10517,7 @@ private:
     }
 
     bool checkConditionX(Frame& f, const sir::Instr& in) {
-        if (options_.condX == CondXMode::Off) return true;
+        if (options_.condX == CondXMode::Off || context_.requested()) return true;
         const auto& ops = in.operands;
         const sir::Type type = typeOf(ops[1]);
         if (!sir::isFourState(type)) return true;
@@ -10777,6 +10779,8 @@ private:
         }
 #endif
         if (in.op == Op::CondX) return checkConditionX(f, in);
+        // What an application asks for executes nothing of the design.
+        if ((in.op == Op::CodeExpr || in.op == Op::CodeHit) && context_.requested()) return true;
         if (in.op == Op::CodeExpr) {
             const auto& args = in.operands;
             const auto index = static_cast<std::uint32_t>(value(args.front()).a);
@@ -12313,6 +12317,7 @@ private:
     /// A run-time warning at in's place, given once for each place
     /// (UNSPECIFIED_BEHAVIOR.md 4).
     void warnOnce(const sir::Instr& in, std::string_view text) {
+        if (context_.requested()) return;
         if (!diagnostics_.firstInstruction(reinterpret_cast<std::uintptr_t>(&in))) return;
         std::string line = in.loc.file < d_.sources.size() ? d_.sources[in.loc.file] : "?";
         line += ":" + std::to_string(in.loc.line) + ":" + std::to_string(in.loc.column);
@@ -12655,7 +12660,7 @@ private:
                     task == SysTask::Fatal ? static_cast<unsigned>(value(ops[2]).a) : 0;
                 context_.report(kind, level, reportSite(in.loc, ops[1].text), *message,
                                 in.errorOrigin != sir::ErrorOrigin::Unknown);
-                return true;
+                return task != SysTask::Fatal || !context_.requested();
             }
             case SysTask::CountBits: {
                 // $countbits (20.9): the values to count are those of the

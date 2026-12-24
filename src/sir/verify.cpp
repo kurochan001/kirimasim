@@ -5591,6 +5591,27 @@ void verifyObjectModel(const Design& design, std::vector<VerifyError>& errors) {
         }
         if (row.value != kNone && row.value.index() >= design.constants.size())
             fail(i, "a constant out of range");
+        if (row.evaluator == kNone) {
+            if (row.temporary != kNone) fail(i, "a value without an evaluator");
+        } else if (row.evaluator.index() >= design.subroutines.size()) {
+            fail(i, "an evaluator out of range");
+        } else {
+            const auto& body = design.subroutine(row.evaluator);
+            const auto valued = [](Type type) {
+                return isIntegral(type) || type.kind == TypeKind::Real ||
+                       type.kind == TypeKind::ShortReal || type.kind == TypeKind::String;
+            };
+            if (body.kind != SubroutineKind::Function || !body.automatic || !body.params.empty() ||
+                body.classOwner != kNone || !valued(body.returnType))
+                fail(i, "an evaluator that is no function of a value without arguments");
+            // Every call defines the temporaries of the entry block.
+            if (row.temporary != kNone &&
+                (row.effects || body.blocks.empty() ||
+                 std::ranges::none_of(body.blocks.front().instrs, [&](const Instr& in) {
+                     return in.result == row.temporary && valued(in.type);
+                 })))
+                fail(i, "a value that its evaluator does not have after each call");
+        }
         if (row.site != UINT32_MAX && !sites.insert(row.site).second)
             fail(i, "a second row for one call");
         for (const auto process : row.overrides)

@@ -257,6 +257,12 @@ struct Vpi::Impl {
         s_vpi_time time{};
         std::vector<s_vpi_strengthval> strengths;
     };
+    /// A row that computes a value, or a bit of what a continuous assignment
+    /// drives.
+    struct Computed {
+        std::uint32_t row = UINT32_MAX;
+        std::optional<std::uint32_t> bit;
+    };
     struct Callback {
         vpiHandle handle = nullptr;
         std::uint32_t ordinal = 0;
@@ -290,6 +296,10 @@ struct Vpi::Impl {
         std::uint64_t running = 0;        ///< The one thread, frame or object, or 0 for all.
         std::uint32_t type = UINT32_MAX;  ///< The row of the class of the objects.
         std::uint64_t cell = 0;           ///< Of the property whose changes it hears of.
+        /// Of an expression: what computes it, its handle, and the parts of
+        /// the design that it reads.
+        std::optional<Computed> expression;
+        std::vector<SlotPart> parts;
     };
     struct Pending {
         VpiObjectInfo target;
@@ -347,7 +357,9 @@ struct Vpi::Impl {
     std::optional<vpiHandle> modelRelation(vpiHandle, PLI_INT32 relation);
     std::optional<std::vector<vpiHandle>> modelItems(vpiHandle, PLI_INT32 relation);
     /// What a select reads and writes now, or nothing for another object.
-    std::optional<VpiObjectInfo> modelSelect(vpiHandle);
+    /// The object that a select is now. Only a value may be asked for of one
+    /// whose index has side effects (37.3.5).
+    std::optional<VpiObjectInfo> modelSelect(vpiHandle, bool effects = false);
     /// Whether an object is in a scope that its full name does not show.
     void modelLoad();
     bool modelHidden(const VpiModelObject&) const;
@@ -399,6 +411,16 @@ struct Vpi::Impl {
         std::uint32_t offset = 0, width = 0;
     };
     std::vector<Use> uses;  ///< By root, once asked.
+    /// An expression of a statement, an assignment, a terminal or a port that
+    /// names an object or a part of one (37.58).
+    struct Named {
+        std::uint32_t root = 0, expression = 0, owner = 0;
+    };
+    std::vector<Named> named;  ///< By root, once asked.
+    bool namedKnown = false;
+    void namedLoad();
+    /// Whether a row of this type is a part of an expression.
+    static bool inExpression(int type) noexcept;
     bool usesKnown = false;
     struct Place;
     struct Connections;
@@ -416,6 +438,19 @@ struct Vpi::Impl {
         std::uint32_t row = UINT32_MAX, first = 0, width = 0;
     };
     VpiInterconnect interconnect;
+    VpiExpressions expressions;
+    struct Evaluated {
+        VpiValue value;
+        std::string text;  ///< Of a string.
+    };
+    std::optional<Computed> computed(vpiHandle);
+    /// The value now of an expression among the rows (vpi_expression.cpp).
+    std::optional<Evaluated> evaluate(const Computed&);
+    /// The parts of the design whose changes can change the value.
+    bool watched(std::uint32_t row, std::vector<SlotPart>& parts);
+    bool watchExpression(Callback&, const Computed&);
+    static bool reads(const Callback&, SlotId) noexcept;
+    void expressionChanged(Callback&, SlotId, std::uint32_t element);
     std::map<std::array<std::uint32_t, 5>, vpiHandle> pathHandles;
     std::optional<PortBits> portBits(vpiHandle);
     bool reaches(const PortBits& from, const PortBits& to);
@@ -625,6 +660,8 @@ struct Vpi::Impl {
     void sizeChanged(Callback&);
     VpiValue read(vpiHandle);
     VpiValue read(const VpiObjectInfo&);
+    VpiValue slotValue(const VpiObjectInfo&, const std::uint64_t* words);
+    static void present(const VpiObjectInfo&, VpiValue&);
     bool transferArray(vpiHandle, p_vpi_arrayvalue, const PLI_INT32* indices, PLI_UINT32 count,
                        bool writing);
     bool write(const VpiObjectInfo&, const VpiValue&, int flag);
@@ -645,5 +682,3 @@ inline std::uint32_t linked(const VpiModelObject& row, int relation) {
     return found == row.links.end() ? UINT32_MAX : found->rows.front();
 }
 }  // namespace kirimasim::kernel
-    VpiValue slotValue(const VpiObjectInfo&, const std::uint64_t* words);
-    static void present(const VpiObjectInfo&, VpiValue&);

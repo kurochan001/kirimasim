@@ -210,27 +210,17 @@ bool untrustedConstant(const ast::Expression& e) {
 /// 3.9).
 bool sideEffects(const ast::Expression& e, SubroutineEffects* effects = nullptr) {
     bool found = false;
-    auto finder = ast::makeVisitor(
-        [&](auto&, const ast::AssignmentExpression&) { found = true; },
-        [&](auto&, const ast::NewClassExpression&) { found = true; },  // runs a constructor
-        [&](auto& v, const ast::CallExpression& c) {
-            if (c.isSystemCall()
-                    ? !isPureSystemFunction(c.getSubroutineName())
-                    : !effects ||
-                          forbiddenEffect(effects->of(*std::get<0>(c.subroutine)), false, false))
-                found = true;
-            else
-                v.visitDefault(c);
-        },
-        [&](auto& v, const ast::UnaryExpression& u) {
-            switch (u.op) {
-                case ast::UnaryOperator::Preincrement:
-                case ast::UnaryOperator::Predecrement:
-                case ast::UnaryOperator::Postincrement:
-                case ast::UnaryOperator::Postdecrement: found = true; break;
-                default: v.visitDefault(u);
-            }
-        });
+    const auto visit = [&](auto& v, const auto& at) {
+        if (changesItself(at, effects))
+            found = true;
+        else
+            v.visitDefault(at);
+    };
+    auto finder =
+        ast::makeVisitor([&](auto& v, const ast::AssignmentExpression& a) { visit(v, a); },
+                         [&](auto& v, const ast::NewClassExpression& n) { visit(v, n); },
+                         [&](auto& v, const ast::CallExpression& c) { visit(v, c); },
+                         [&](auto& v, const ast::UnaryExpression& u) { visit(v, u); });
     e.visit(finder);
     return found;
 }
@@ -347,6 +337,29 @@ bool isVariable(const ast::Symbol& s) {
 
 bool expressionHasSideEffects(const ast::Expression& e, SubroutineEffects* effects) {
     return sideEffects(e, effects);
+}
+
+bool changesItself(const ast::Expression& e, SubroutineEffects* effects) {
+    switch (e.kind) {
+        case ast::ExpressionKind::Assignment:
+        case ast::ExpressionKind::NewClass: return true;  // The latter runs a constructor.
+        case ast::ExpressionKind::Call: {
+            const auto& c = e.as<ast::CallExpression>();
+            return c.isSystemCall() ? !isPureSystemFunction(c.getSubroutineName())
+                                    : effects == nullptr ||
+                                          forbiddenEffect(effects->of(*std::get<0>(c.subroutine)),
+                                                          false, false) != nullptr;
+        }
+        case ast::ExpressionKind::UnaryOp:
+            switch (e.as<ast::UnaryExpression>().op) {
+                case ast::UnaryOperator::Preincrement:
+                case ast::UnaryOperator::Predecrement:
+                case ast::UnaryOperator::Postincrement:
+                case ast::UnaryOperator::Postdecrement: return true;
+                default: return false;
+            }
+        default: return false;
+    }
 }
 
 // --- Constants and conversions -----------------------------------------------
@@ -1002,6 +1015,14 @@ void Lowerer::zeroReplicationEffects(const ast::Expression& e) {
 }
 
 Val Lowerer::lowerExpr(const ast::Expression& e) {
+    const auto value = lowerValue(e);
+    // What a function for VPI has computed by here, in a block that each call
+    // executes, is the value of this part of its expression too.
+    if (parts_ != nullptr && b_.block == sir::kEntryBlock) (*parts_)[&e] = value;
+    return value;
+}
+
+Val Lowerer::lowerValue(const ast::Expression& e) {
     const slang::SourceLocation sl = e.sourceRange.start();
     checkStack(sl);
     if (!substitutions_.empty())
