@@ -300,6 +300,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | K9 | Soft priorities the standard leaves open (18.5.13.1): an object held through a rand handle ranks together with all it holds, so the objects held by a later handle's object rank above an earlier handle's object; the handles of a class chain count in declaration order from the base class, so a derived class's handle is later than its base classes'; the elements of an array of handles count in index order | — | 18.5.13.1 | P7 | approved 2026-12-15 (#213; RANDOMIZE_SPEC.md, "Soft constraints") |
 | K10 | `randsequence`: the order of its draws, and the probabilities of `rand join` for each bias | — | 18.17, 18.17.5 | P16 | approved 2026-12-19 (SYSTEM_TASKS.md 13.3) |
 | K10 | `shuffle`: the order of its draws and exchanges | — | 7.12.2 | P16 | approved 2026-12-19 (SYSTEM_TASKS.md 13.3) |
+| K11 | The values of the free variables of checkers: drawn, then searched completely up to 12 bits or drawn again up to 1,024 times; with an empty assume set, new values in every time step after the first | — | 17.7.2 | P16 | approved 2026-12-24 (ASSERTION_COVERAGE_SPEC.md, "Checkers") |
 
 ### 6.12 L: assertions
 

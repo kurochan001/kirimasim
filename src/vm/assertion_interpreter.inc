@@ -308,6 +308,28 @@ bool expectProperty(Frame& f, const sir::Process& p, const sir::Instr& in) {
     return true;
 }
 
+// The free variables of a checker instance and its assume set (17.7.2).
+bool bindFreeSet(const sir::Process& p) {
+    const auto& ops = p.blocks[0].instrs[0].operands;
+    kernel::FreeSetBinding binding;
+    binding.random = &initRngs_[p.instance.index()];
+    std::size_t i = 1;
+    for (; i < ops.size() && ops[i].kind == Operand::Kind::Slot; ++i) {
+        const auto count = ops[i].numElems != 0
+                               ? ops[i].numElems
+                               : static_cast<std::uint32_t>(sir::elementCount(d_.slot(ops[i].asSlot())));
+        for (std::uint32_t k = 0; k < count; ++k)
+            binding.variables.push_back({kernelSlot(ops[i].asSlot()), ops[i].firstElem + k});
+    }
+    for (; i < ops.size(); ++i) {
+        const auto site = static_cast<std::uint32_t>(value(ops[i]).a);
+        const auto* found = site < propertyOfSite_.size() ? propertyOfSite_[site] : nullptr;
+        if (!found) return false;
+        binding.assumptions.push_back(*found->id);
+    }
+    return sched_.addFreeSet(std::move(binding));
+}
+
 bool bindProperty(Frame& frame, const sir::Instr& site) {
     const auto& ops = site.operands;
     kernel::PropertyBinding binding;

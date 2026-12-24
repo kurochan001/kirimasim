@@ -256,6 +256,11 @@ ITEMS = [
      "bit ck;\n  initial begin\n    automatic bit off = 0;\n"
      "    check: assert property (@(posedge ck) disable iff («»off) 1);\n  end",
      "a disable condition that reads a value of the procedure"),
+    ("checker_free_enumeration",
+     "bit ck;\n  typedef enum bit [1:0] {IDLE, BUSY, DONE} state_t;\n"
+     "  checker watch(event clk);\n    rand state_t «»a;\n"
+     "    assume property (@clk a != IDLE);\n  endchecker\n  watch w(posedge ck);",
+     "a free variable of a checker of this type"),
     ("sequence_triggered_implicit",
      "bit ck, a;\n  logic y;\n  sequence done; @(posedge ck) a; endsequence\n"
      "  always_comb y = «»done.triggered;",

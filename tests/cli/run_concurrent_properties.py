@@ -197,6 +197,37 @@ endmodule
         result = run("--load-sir=" + str(bad), code=2)
         assert diagnostic in result.stderr, (old, new, result.stderr)
 
+    # The free variables of a checker instance (SIR_SPEC.md 5.12).
+    free = work / "free.sv"
+    free.write_text("""module top;
+  bit clk;
+  always #5 clk = !clk;
+  checker pick(event clk);
+    rand bit [3:0] v;
+    int fixed = 1;
+    set: assume property (@clk v inside {3, 9});
+    seen: assert property (@clk v inside {3, 9}) $display("%0d", v inside {3, 9});
+  endchecker
+  pick p(posedge clk);
+  initial #12 $finish;
+endmodule
+""")
+    for _, args in variants(free):
+        assert run(*args).stdout.splitlines()[:1] == ["1"]
+    sir = (work / "free.sir").read_text()
+    row = re.search(r'text="\$checker\.free";\},(slot\{[^}]*\},)(const\{[^}]*\})\]', sir)
+    assert row, sir
+    edits = [(row[1], row[1].replace("width=0", "width=1"), "whole elements of an integral variable"),
+             (row[1], "", "names no free variable"),
+             (row[2], row[2] + "," + row[1][:-1], "an assume set is of assumptions"),
+             ('"assume"', '"assert"', "an assume set is of assumptions")]
+    for old, new, diagnostic in edits:
+        bad = work / "bad-free.sir"
+        bad.write_text(sir.replace(row[0], row[0].replace(old, new)) if old in row[0]
+                       else sir.replace(old, new))
+        result = run("--load-sir=" + str(bad), code=2)
+        assert diagnostic in result.stderr, (old, new, result.stderr)
+
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:

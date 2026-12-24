@@ -506,8 +506,43 @@ sir::SlotId Lowerer::sequenceEvent(const ast::AssertionInstanceExpression& insta
     return event;
 }
 
+std::pair<sir::SlotId, std::uint32_t> Lowerer::slotsOf(const ast::ValueSymbol& v) const {
+    if (const auto it = slots_.find(&v); it != slots_.end()) return {it->second, 1};
+    const auto it = structSlots_.find(&v);
+    if (it == structSlots_.end()) return {sir::SlotId{0}, 0};
+    std::vector<Leaf> leaves;
+    structLeaves(v.getType(), "", leaves);
+    return {it->second, static_cast<std::uint32_t>(leaves.size())};
+}
+
+template <class Note> void Lowerer::staticPrefix(const ast::Expression& e, const Note& note) {
+    const auto* x = &e;
+    for (;;) {
+        if (const auto range = eventSlot(*x)) return note(*range);
+        if (const auto* element = x->as_if<ast::ElementSelectExpression>())
+            x = &element->value();
+        else if (const auto* part = x->as_if<ast::RangeSelectExpression>())
+            x = &part->value();
+        else if (const auto* member = x->as_if<ast::MemberAccessExpression>())
+            x = &member->value();
+        else
+            break;
+    }
+    // A whole array or structure.
+    const auto* symbol = namedSymbol(*x);
+    const auto* value = symbol ? symbol->as_if<ast::ValueSymbol>() : nullptr;
+    if (value == nullptr || findFrameVar(*value)) return;
+    const auto [first, count] = slotsOf(*value);
+    for (std::uint32_t i = 0; i < count; ++i)
+        note(sir::SlotRange{sir::SlotId{first.index() + i}});
+}
+
 void Lowerer::notePropertyReads(const ast::AssertionExpr& property) {
-    // The longest static prefix of each name or select (11.5.3).
+    propertyReads(property, [&](const sir::SlotRange& range) { noteRead(range); });
+}
+
+template <class Note>
+void Lowerer::propertyReads(const ast::AssertionExpr& property, const Note& note) {
     auto visitor = ast::makeVisitor([&](auto& v, const auto& node) {
         using T = std::remove_cvref_t<decltype(node)>;
         if constexpr (std::is_same_v<T, ast::ClockingAssertionExpr>) {
@@ -520,9 +555,24 @@ void Lowerer::notePropertyReads(const ast::AssertionExpr& property) {
                                     std::is_same_v<T, ast::RangeSelectExpression> ||
                                     std::is_same_v<T, ast::MemberAccessExpression>;
             if constexpr (select || std::is_base_of_v<ast::ValueExpressionBase, T>) {
-                if (const auto range = eventSlot(node)) {
-                    noteRead(*range);
-                    return;
+                staticPrefix(node, note);
+                // The indices are names of their own.
+                for (const ast::Expression* x = &node;;) {
+                    if (const auto* element = x->as_if<ast::ElementSelectExpression>()) {
+                        element->selector().visit(v);
+                        x = &element->value();
+                    } else if (const auto* part = x->as_if<ast::RangeSelectExpression>()) {
+                        part->left().visit(v);
+                        part->right().visit(v);
+                        x = &part->value();
+                    } else if (const auto* member = x->as_if<ast::MemberAccessExpression>()) {
+                        x = &member->value();
+                    } else {
+                        if (!x->as_if<ast::NamedValueExpression>() &&
+                            !x->as_if<ast::HierarchicalValueExpression>())
+                            x->visit(v);
+                        return;
+                    }
                 }
             }
         }
@@ -1285,7 +1335,166 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         operands[2] = sir::Operand::str(std::string(clockEvent));
     }
     emitVoid(sir::Op::Syscall, std::move(operands), sl);
+    // An assumption with a const cast or an automatic variable is not one of an
+    // assume set, which exists once for the whole run (17.7.2).
+    bool single = !captures || captures->values.empty();
+    auto casts = ast::makeVisitor([&](auto& v, const ast::ConversionExpression& node) {
+        single = single && !node.isConstCast;
+        v.visitDefault(node);
+    });
+    statement.property.visit(casts);
+    if (assume && site && single && scope)
+        if (const auto* checker = checkerAround(*scope)) {
+            auto& row = assumptions_.emplace_back();
+            row.checker = instanceIds_.at(checker->parentInstance);
+            row.site = site->op;
+            propertyReads(statement.property,
+                          [&](const sir::SlotRange& range) { row.reads.push_back(range); });
+        }
     return site ? site->op : sir::Operand{};
+}
+
+bool Lowerer::isFreeVariable(const ast::ValueSymbol& v) {
+    const auto* variable = v.as_if<ast::VariableSymbol>();
+    return variable != nullptr && variable->flags.has(ast::VariableFlags::CheckerFreeVariable);
+}
+
+// A free variable without an initial value begins with a random one, also when
+// it is const or assigned (17.7.2). The draws are those of $urandom, the least
+// significant 32 bits first.
+void Lowerer::randomInitial(const ast::VariableSymbol& v, slang::SourceLocation sl) {
+    const auto [first, count] = slotsOf(v);
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const sir::SlotId id{first.index() + i};
+        const auto type = design_.slot(id).type;
+        const auto dims = design_.slot(id).dims;
+        const auto elements = static_cast<std::uint32_t>(sir::elementCount(design_.slot(id)));
+        for (std::uint32_t elem = 0; elem < elements; ++elem) {
+            std::vector<sir::Operand> words;
+            for (std::uint32_t bit = 0; bit < type.width; bit += 32)
+                words.push_back(
+                    emit(sir::Op::Syscall, sir::u2(32), {sir::Operand::str("$urandom")}, sl).op);
+            Val value{words.front(), sir::u2(32)};
+            if (words.size() > 1) {
+                std::ranges::reverse(words);
+                const auto width = static_cast<std::uint32_t>(32 * words.size());
+                value = emit(sir::Op::Concat, sir::u2(width), std::move(words), sl);
+            }
+            Place place;
+            place.slot = id;
+            place.type = type;
+            if (!dims.empty()) {
+                place.kind = Place::Kind::Element;
+                place.elem = elem;
+                auto rest = std::int64_t{elem};
+                for (const auto& dim : std::views::reverse(dims)) {
+                    const auto size = std::abs(dim.left - dim.right) + 1;
+                    const auto offset = rest % size;
+                    rest /= size;
+                    const auto index =
+                        dim.left <= dim.right ? dim.left + offset : dim.left - offset;
+                    place.indices.insert(
+                        place.indices.begin(),
+                        constant(sir::s2(64), static_cast<std::uint64_t>(index)).op);
+                }
+            }
+            storePlace(place, coerce(value, type, sl), false, sl);
+        }
+    }
+}
+
+// The assume sets (17.7.2): for each checker instance, the elements of its
+// free variables that no statement of it assigns, and the assumptions in it
+// and in the checkers inside it that read one of them.
+void Lowerer::lowerFreeVariables() {
+    for (std::size_t at = 0; at < freeVariables_.size();) {
+        const auto checker = freeVariables_[at].first;
+        const auto& instance = instanceSyms_[checker.index()]->as<ast::CheckerInstanceSymbol>();
+        const auto sl = freeVariables_[at].second->location;
+        // An element for each bit, by slot.
+        std::map<sir::SlotId, std::vector<bool>> active;
+        for (; at < freeVariables_.size() && freeVariables_[at].first == checker; ++at) {
+            const auto& v = *freeVariables_[at].second;
+            if (v.flags.has(ast::VariableFlags::Const)) continue;
+            const auto [first, count] = slotsOf(v);
+            for (std::uint32_t i = 0; i < count; ++i) {
+                const sir::SlotId id{first.index() + i};
+                active[id].assign(sir::elementCount(design_.slot(id)), true);
+            }
+        }
+        const auto each = [&](const sir::SlotRange& range, const auto& visit) {
+            const auto found = active.find(range.slot);
+            if (found == active.end()) return;
+            const auto end = range.endElem(found->second.size());
+            for (std::uint64_t i = range.firstElem; i < end; ++i)
+                visit(found->second[i]);
+        };
+        auto assigned = ast::makeVisitor([&](auto& v, const ast::AssignmentExpression& e) {
+            // The parts of a pattern are assignments of their own.
+            const auto target = [&](const auto& self, const ast::Expression& left) -> void {
+                if (const auto* parts = left.as_if<ast::ConcatenationExpression>()) {
+                    for (const auto* part : parts->operands())
+                        self(self, *part);
+                    return;
+                }
+                if (const auto* stream = left.as_if<ast::StreamingConcatenationExpression>()) {
+                    for (const auto& part : stream->streams())
+                        self(self, *part.operand);
+                    return;
+                }
+                staticPrefix(left, [&](const sir::SlotRange& range) {
+                    each(range, [](auto&& element) { element = false; });
+                });
+            };
+            target(target, e.left());
+            v.visitDefault(e);
+        });
+        instance.body.visit(assigned);
+
+        std::vector<sir::Operand> operands{sir::Operand::str("$checker.free")};
+        for (const auto& [slot, elements] : active)
+            for (std::uint32_t i = 0; i < elements.size();) {
+                if (!elements[i]) {
+                    ++i;
+                    continue;
+                }
+                auto end = i + 1;
+                while (end < elements.size() && elements[end])
+                    ++end;
+                auto range = sir::Operand::slot(slot);
+                if (!design_.slot(slot).dims.empty()) {
+                    range.firstElem = i;
+                    range.numElems = end - i;
+                }
+                operands.push_back(range);
+                i = end;
+            }
+        if (operands.size() == 1) continue;  // Every one of them is const or assigned.
+        const auto inside = [&](sir::InstanceId id) {
+            while (id != checker && design_.instance(id).kind == sir::InstanceKind::Checker)
+                id = design_.instance(id).parent;
+            return id == checker;
+        };
+        for (const auto& row : assumptions_) {
+            if (!inside(row.checker)) continue;
+            bool reads = false;
+            for (const auto& range : row.reads)
+                each(range, [&](bool element) { reads = reads || element; });
+            if (reads) operands.push_back(row.site);
+        }
+        sir::Process p;
+        p.name = processName(design_.instance(checker).scopeName, "$free");
+        p.instance = checker;
+        p.kind = sir::ProcessKind::Initial;
+        p.loc = loc(sl);
+        p.blocks.resize(1);
+        const auto id = static_cast<sir::ProcessId>(design_.processes.size());
+        design_.processes.push_back(std::move(p));
+        b_ = Body{};
+        b_.proc = id;
+        emitVoid(sir::Op::Syscall, std::move(operands), sl);
+        terminate(sir::Op::Ret, {}, sl);
+    }
 }
 
 // The sites of the assertion control tasks (20.11; ASSERTION_COVERAGE_SPEC,

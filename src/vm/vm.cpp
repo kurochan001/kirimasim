@@ -1177,6 +1177,7 @@ public:
         std::vector<kernel::ProcessId> initials;
         std::vector<kernel::ProcessId> combs;
         std::vector<Frame*> arms;
+        std::vector<std::uint32_t> freeSets;
         std::size_t islandMember = 0;
         for (std::uint32_t p = 0; p < d_.processes.size(); ++p) {
             const sir::Process& proc = d_.processes[p];
@@ -1245,6 +1246,12 @@ public:
                     return {kernel::EndReason::Internal, "concurrent property registration failed"};
                 continue;
             }
+            if (proc.kind == sir::ProcessKind::Initial && !proc.blocks[0].instrs.empty() &&
+                info_[p][0][0].task == SysTask::CheckerFree &&
+                proc.blocks[0].instrs[0].op == Op::Syscall) {
+                freeSets.push_back(p);
+                continue;
+            }
             if (waiting) bindWaitingCaller(f, *waiting);
             if (!options_.islands.empty()) sched_.bindPreparedWait(f.kernelId, triggerWaits_[p]);
             if (f.ordinaryNative && p < options_.countedLoopSlots.size()) {
@@ -1268,6 +1275,9 @@ public:
                 case Start::StaticInit: break;
             }
         }
+        for (const auto p : freeSets)
+            if (!bindFreeSet(d_.processes[p]))
+                return {kernel::EndReason::Internal, "registration of free variables failed"};
         prepareCombGroup();
         prepareLevels();
         prepareClockedRuns();
@@ -12448,6 +12458,9 @@ private:
         switch (task) {
             case SysTask::AssertProperty:
                 fail(p, "concurrent property descriptor executed outside setup");
+                return false;
+            case SysTask::CheckerFree:
+                fail(p, "descriptor of free variables executed outside setup");
                 return false;
             case SysTask::AssertQueue: return queueProperty(f, p, in);
             case SysTask::AssertSite:

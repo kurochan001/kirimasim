@@ -15,6 +15,15 @@ Checkers run in every place of the matrix, with the design below. Two points cam
 - A typed formal in an event control is a cast of its actual. A cast that keeps every value has the changes of its operand, so an event control looks through it, in modules too (`Lowerer::keptValue`). One from a 4-state type to a 2-state type does not keep them, and its own changes count.
 - slang gives each element of an array of checker instances the whole actual. Whether 17.3 asks for a slice, as with modules, is not confirmed.
 
+## Result of step 3 (2026-12-24)
+
+Free variables run as "Free variables" below says, with two parts left out:
+
+- **The constraint solver above 12 bits** (step 3 of the search). Up to 1,024 draws take its place, so that a value that few of the possible ones satisfy is seldom found. Its predicates read sampled values, which the constraints of `std::randomize` cannot name yet.
+- **Enumerations.** Whether a free variable of an enumeration can take a value without a name is not confirmed. They are reported as unsupported.
+
+Three rules were made exact while the tests were written: the first time step keeps the initial values (17.7), an assumption with a `const'` cast or an automatic variable is in no set, and the sets that share an assumption are solved together.
+
 ## What a checker is made of
 
 | Part | Rule | What runs it already |

@@ -474,6 +474,7 @@ flowchart TD
   - Design threads (`initial`, `always` and continuous assignments of modules and interfaces, and those forked from them) go into Active.
   - Threads started from an `initial` of a program (and those forked from them) go into Reactive (P5).
   - Every procedure and continuous assignment of a checker goes into Reactive too, from time 0 on (checked: 17.7.3; P16 M4, approved 2026-12-24).
+  - The free variables of a checker get their values by an event of the Pre-Observed region (checked: 17.7.2, before the Observed region begins; which region holds the event is a rule of this document). A clock event of their assume set schedules it, or for an empty set the start of each time step after the first (17.7). A clock event in the Reactive region set schedules it again.
   - Subroutines take over the set of the calling thread. Even a task declared in a module or package runs in the reactive set when called from a program thread (checked: 24.3.1).
   - Example: when a write by program code running in Reactive wakes an `always` of a module, that `always` does not run in Reactive but in Active of the next iteration (checked: 24.3.1).
 - A thread's set is decided when the thread is made and kept in its frame. Where `#0` resumes (Inactive or Re-Inactive) and where NBAs go (NBA or Re-NBA) are decided by this set too.

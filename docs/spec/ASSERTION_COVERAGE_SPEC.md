@@ -500,5 +500,33 @@ procedure (17.3).
   the VPI object model, and the code of a checker is not in line, branch,
   toggle, expression or FSM coverage.
 
-Free variables (`rand`, 17.7) are not implemented yet and are reported as
-unsupported.
+**Free variables (`rand`, 17.7).** They are integral variables, arrays of fixed
+size and structures of them. Other types, enumerations among them, are reported
+as unsupported.
+
+- **Initial values.** A free variable without an initializer starts with a
+  random value, also when it is `const` or assigned (17.7.2).
+- **Active elements.** Each singular element that is not `const` and that no
+  statement of the checker assigns. An assignment to a part of a packed element
+  counts for the whole element, and one at an index known only at run time for
+  every element.
+- **The assume set.** The assumptions of the checker and of the checkers inside
+  it whose property reads an active element. An assumption with a `const'` cast
+  or an automatic variable is in no set. The others of an instance in a procedure
+  are in their sets at every time step, whether the procedure reaches the
+  instance or not.
+- **When.** At a clock event of an assumption of the set, or in every time step
+  after the first when the set is empty, the active elements get new values before the Observed
+  region. They keep them until the next such event.
+- **Which values.** Values with which no assumption that is clocked fails in
+  this time step, with the attempts in progress and the present values of all
+  else. The sets that share an assumption are solved together. The first values
+  are drawn. If an assumption fails with them, up to 12 bits are searched
+  completely from a random value on, and more bits are drawn up to 1,024 times.
+  If nothing is found, the first values stay, and the assumption fails.
+- **Reads.** The sampled value of an active element is its current value
+  (16.5.1), in assertions, in `always_ff` and in `$past`.
+
+The values of a set that few combinations of more than 12 bits satisfy are
+often not found. The standard allows this (17.7.2). A search with the constraint
+solver is left for later.

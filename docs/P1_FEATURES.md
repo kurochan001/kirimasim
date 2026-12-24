@@ -1754,6 +1754,7 @@ Not supported: automatic variables of a type that is not integral, automatic var
 | An instance in a procedure (17.3) | Its assertions start when the procedure reaches the instance. Everything else in it is there at all times |
 | `output` arguments, variables, functions, `always_ff`, `always_comb`, `always_latch`, `initial`, `final`, covergroups (17.2, 17.5, 17.6) | As in a module; `always_ff` reads the values that the variables had before the time step |
 | `event clk = $inferred_clock`, `logic rst = $inferred_disable` (17.4) | The clock and the disable condition of the place of the instance |
+| Free variables: `rand` and `rand const` (17.7) | Random values. Before each check, those that no statement assigns get new values for which the `assume` properties hold, if they are found |
 
 ```systemverilog
 checker handshake(logic req, logic ack, event clk = $inferred_clock,
@@ -1771,5 +1772,18 @@ module top;
 endmodule
 ```
 
-Free variables (`rand`) are not supported yet. Checkers are not in code coverage
-and not visible through VPI.
+A free variable stands for any value. Here `slot` names any of 16 places, and the
+assumption keeps the places apart that are not in use:
+
+```systemverilog
+checker any_slot(bit clk, bit [15:0] used, output bit [3:0] chosen);
+  rand bit [3:0] slot;
+  in_use: assume property (@(posedge clk) used != 0 |-> used[slot]);
+  assign chosen = slot;
+endchecker
+```
+
+For up to 12 bits, values are found whenever they exist. With more bits, up to
+1,024 random values are tried, so that `wide == sum + 1` for a `rand int wide` is
+likely to fail. Free variables of enumerations and of types that are not integral
+are not supported. Checkers are not in code coverage and not visible through VPI.

@@ -598,6 +598,7 @@ The standard leaves the generator of `$urandom` and the default seed to the impl
 - **Procedures:** before time 0, each `initial`, `always` (of every kind) and `final` procedure of an instance gets an RNG whose state is the next seed of the instance's initialization RNG, in the order of their declaration in the instance, the procedures of generate blocks in place (checked: 18.14.1, thread stability; the order is a rule of this document). The procedures take their seeds before any static initializer runs. Tasks and functions draw from the RNG of the process that calls them.
 - **Fork branches:** when a `fork` starts, each branch, in order, gets an RNG whose state is the next seed of the RNG of the process that forks (checked: 18.14.2, hierarchical seeding).
 - **Elsewhere:** a `$urandom` evaluated outside a procedure (in a static variable's initializer, a continuous assignment, or the arguments of `$strobe` and `$monitor`) draws from the initialization RNG of its instance or package (rule of this document; 18.14.1 makes the initialization RNG seed static initializers).
+- **Checkers (approved 2026-12-24, P16 M4):** a checker instance has an initialization RNG as a module instance has. The free variables (17.7) draw from it, 32 bits at a time, the least significant first: at the start in the place of an initializer, and then whenever they get new values, in the order of declaration (rule of this document).
 
 ### 13.3 The functions
 

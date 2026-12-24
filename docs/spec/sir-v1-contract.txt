@@ -399,6 +399,7 @@ task $assert.property AssertProperty 9 0
 task $assertcontrol AssertControl 5 0
 task $assert.queue AssertQueue 2 0
 task $assert.site AssertSite 2 0
+task $checker.free CheckerFree 2 0
 task $coverage.new CoverageNew 11 0
 task $coverage.owner CoverageOwner 2 0
 task $coverage.sample CoverageSample 4 0
@@ -512,6 +513,7 @@ signature AssertProperty Void Special
 signature AssertControl Void Special
 signature AssertQueue Void Special
 signature AssertSite Integral Fixed U32
+signature CheckerFree Void Special
 signature CoverageNew U64 Special
 signature CoverageOwner Class Fixed U64
 signature CoverageSample Void Special

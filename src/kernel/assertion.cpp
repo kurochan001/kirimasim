@@ -163,6 +163,8 @@ void Scheduler::propertyInputChanged(SlotId slot) {
 
 void Scheduler::tickProperty(std::uint32_t id) {
     ++properties_[id].ticks;
+    for (const auto set : properties_[id].freeSets)
+        freeSetDue(set);
     schedule(Region::Observed, {Kind::PropertyEvaluate, Region::Observed, id}, 0);
 }
 

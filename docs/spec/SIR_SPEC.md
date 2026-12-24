@@ -911,6 +911,14 @@ The deferred assertions that are items of a checker belong to the nearest
 instance around it that is not a checker (17.3). Checkers have no code points
 and no foreign objects.
 
+The free variables of a checker instance that take new values during the run
+(17.7.2) are given by `syscall "$checker.free"`, alone in a static `initial`
+process of the instance, as `$assert.property` is. Its operands are slot
+operands, each naming whole elements of an integral variable, and then the
+`u2<32>` constants of the assertion sites of the instance's assume set, which
+may be empty. Each site is that of an `assume` or `queued assume` property. The
+runtime writes these elements; no process does.
+
 ### 7.7 The process class (approved 2026-12-02)
 
 As the [process-class proposal](../notes/p5-process-class-proposal.md) gives it (SCHEDULER_SPEC 10.6), `std::process` is a class descriptor with no fields that only the runtime constructs, and its built-in methods are these instructions, added to format 1 by the rule of section 1:

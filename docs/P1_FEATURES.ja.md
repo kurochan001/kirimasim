@@ -1665,6 +1665,7 @@ endmodule
 | 手続きの中のインスタンス（17.3） | 手続きがインスタンスに達したときに、その中のアサーションが始まる。それ以外の内容は常にある |
 | `output` の引数、変数、関数、`always_ff`、`always_comb`、`always_latch`、`initial`、`final`、カバーグループ（17.2、17.5、17.6） | モジュールと同じ。`always_ff` は、タイムスロットの前に変数が持っていた値を読む |
 | `event clk = $inferred_clock`、`logic rst = $inferred_disable`（17.4） | インスタンスのある場所のクロックと無効化の条件 |
+| 自由変数：`rand` と `rand const`（17.7） | 乱数の値を取る。どの文も代入しない変数は、検査の前に、`assume` のプロパティが成り立つ新しい値を取る（見つかった場合） |
 
 ```systemverilog
 checker handshake(logic req, logic ack, event clk = $inferred_clock,
@@ -1682,4 +1683,14 @@ module top;
 endmodule
 ```
 
-自由変数（`rand`）は未対応です。チェッカーはコードカバレッジに含まれず、VPI からも見えません。
+自由変数は「任意の値」を表します。次の `slot` は 16 か所のどれかを指し、`assume` が、使っていない場所を除きます。
+
+```systemverilog
+checker any_slot(bit clk, bit [15:0] used, output bit [3:0] chosen);
+  rand bit [3:0] slot;
+  in_use: assume property (@(posedge clk) used != 0 |-> used[slot]);
+  assign chosen = slot;
+endchecker
+```
+
+12 ビットまでなら、満たす値があれば必ず見つかります。それより多いときは乱数の値を 1,024 個まで試すので、`rand int wide` に対する `wide == sum + 1` のような条件は、たいてい失敗します。列挙型と、整数型でない型の自由変数は未対応です。チェッカーはコードカバレッジに含まれず、VPI からも見えません。

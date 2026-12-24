@@ -314,6 +314,20 @@ struct PropertyBinding {
     /// the valuation of its end point (16.11).
     void (*call)(void*, std::uint32_t, std::span<const std::uint64_t>) = nullptr;
 };
+/// The active free variables of one checker instance and its assume set
+/// (17.7.2; ASSERTION_COVERAGE_SPEC, "Checkers").
+struct FreeSetBinding {
+    /// A singular element of an integral slot.
+    struct Variable {
+        SlotId slot{0};
+        std::uint32_t elem = 0;
+    };
+    std::vector<Variable> variables;
+    /// The assumptions of the set, as addProperty numbers them.
+    std::vector<std::uint32_t> assumptions;
+    /// The generator of the instance (SYSTEM_TASKS.md 13.2).
+    Rng* random = nullptr;
+};
 /// A site of the assertion control tasks (20.11; ASSERTION_COVERAGE_SPEC,
 /// "Assertion control"), as SIR gives it.
 struct AssertionSite {
@@ -504,6 +518,8 @@ public:
 
     std::optional<std::uint32_t> addProperty(PropertyBinding);
     void removeProperty(std::uint32_t);
+    /// After its assumptions. False for a set that is not well formed.
+    [[nodiscard]] bool addFreeSet(FreeSetBinding);
     [[nodiscard]] std::uint64_t pendingPropertyAttempts() const;
     /// The cover statements bound so far, ordered by name, then source.
     [[nodiscard]] std::vector<CoverResult> coverResults() const;
@@ -1366,6 +1382,7 @@ private:
         ClockingDrive,
         PropertyEvaluate,
         PropertyCall,
+        FreeSolve,
         Postponed,
         Deferred,
         Vpi,
@@ -2115,6 +2132,8 @@ private:
         std::uint64_t evaluatedAt = UINT64_MAX;  ///< The time of the last clock event.
         /// Clock events so far, and how many of them were evaluated.
         std::uint64_t ticks = 0, evaluated = 0;
+        /// The assume sets it is in (17.7.2), and the predicates it tests.
+        std::vector<std::uint32_t> freeSets, guards;
         /// A process in an `expect` (16.17).
         struct Expect {
             ProcessId process;
@@ -2138,6 +2157,21 @@ private:
     std::vector<std::uint32_t> freePropertyCalls_;
     std::vector<Property> properties_;
     std::vector<std::vector<std::uint32_t>> propertiesByInput_, propertiesByEvent_;
+    /// Free variables of checkers (17.7.2).
+    struct FreeSet {
+        FreeSetBinding binding;
+        /// The first of the sets that are solved with it, as an assumption of
+        /// one is in the other: those of a checker and of the checkers in it.
+        std::uint32_t group = 0;
+        bool due = false;        ///< A clock event of the set occurred.
+        bool scheduled = false;  ///< Of the first set: the group will be solved.
+    };
+    std::vector<FreeSet> freeSets_;
+    std::vector<std::uint32_t> unclockedFreeSets_;  ///< Those without assumptions.
+    void freeSetDue(std::uint32_t set);
+    void solveFreeSets(std::uint32_t group);
+    class FreeTrial;
+    void readSample(SampleState& row);
     bool hasPropertyInput(SlotId slot) const {
         return slot.index() < propertiesByInput_.size() &&
                !propertiesByInput_[slot.index()].empty();

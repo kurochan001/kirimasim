@@ -2155,6 +2155,10 @@ void Scheduler::openSlot() {
     slotBegun_ = true;
     if (!clocking_.empty()) sampleClocking();
     if (!sampled_.empty()) sampleInputs();
+    // The first time step has the initial values (17.7).
+    if (time_ != 0)
+        for (const auto set : unclockedFreeSets_)
+            freeSetDue(set);
     counters_.increment(cTimeSlots_);
     movesThisSlot_ = 0;
     eventsThisSlot_ = 0;
@@ -2497,6 +2501,7 @@ void Scheduler::execute(const Event& e) {
                 evaluateProperty(e.id, e.gen != 0);
             return;
         case Kind::PropertyCall: propertyCall(e.id); return;
+        case Kind::FreeSolve: solveFreeSets(e.id); return;
         case Kind::Drive: {
             DelayedDriver& d = drivers_[e.id];
             if (!d.pending || d.gen != e.gen) return;  // dropped

@@ -2578,6 +2578,14 @@ private:
             if (ops.size() != n) bad("expects " + std::to_string(n) + " operands");
             return ops.size() == n;
         };
+        // Whether the instruction is all that a static initial process holds:
+        // what it says is bound before the run (5.12).
+        const auto descriptor = [&] {
+            const auto* p = body.process;
+            return p && p->kind == ProcessKind::Initial && p->blocks.size() == 1 &&
+                   p->blocks[0].instrs.size() == 2 && &p->blocks[0].instrs[0] == &in &&
+                   p->blocks[0].instrs[1].op == Op::Ret && p->parent.kind == Owner::Kind::None;
+        };
         // A u2(32) constant naming a row of the assertion sites (5.12).
         const auto assertionSite = [&](const Operand& o) {
             if (o.kind != Operand::Kind::Const || o.id >= d_.constants.size() ||
@@ -4399,11 +4407,7 @@ private:
                     ops[0].text[0] != '$') {
                     bad("first operand must be the system task name");
                 } else if (ops[0].text == "$assert.property") {
-                    const auto* p = body.process;
-                    if (ops.size() < 9 || !p || p->kind != ProcessKind::Initial ||
-                        p->blocks.size() != 1 || p->blocks[0].instrs.size() != 2 ||
-                        &p->blocks[0].instrs[0] != &in || p->blocks[0].instrs[1].op != Op::Ret ||
-                        p->parent.kind != Owner::Kind::None) {
+                    if (ops.size() < 9 || !descriptor()) {
                         bad("concurrent property needs a dedicated static initial process");
                         break;
                     }
@@ -4573,7 +4577,7 @@ private:
                             fn.frameOf.kind != Owner::Kind::None || fn.returnType != voidType() ||
                             !fn.params.empty() || !fn.automatic ||
                             fn.classRole != ClassRole::None || fn.mayWait ||
-                            fn.instance != p->instance || (i == 7 && directive("cover")))
+                            fn.instance != body.process->instance || (i == 7 && directive("cover")))
                             bad(r == 3 ? "invalid concurrent property call item"
                                        : "invalid concurrent property action");
                     }
@@ -5000,6 +5004,34 @@ private:
                     std::size_t at = 2;
                     if (at < ops.size() && ops[at].kind == Operand::Kind::Scope) ++at;
                     propertyInstance(1, at, ops.size(), "queued ");
+                    if (in.result != kNone) bad("is a task");
+                } else if (ops[0].text == "$checker.free") {
+                    // The active free variables of a checker instance, then
+                    // the sites of its assume set (5.12; 17.7.2).
+                    if (!descriptor()) {
+                        bad("the free variables of a checker need a dedicated static initial "
+                            "process");
+                        break;
+                    }
+                    std::size_t i = 1;
+                    for (; i < ops.size() && ops[i].kind == Operand::Kind::Slot; ++i) {
+                        const auto& op = ops[i];
+                        if (op.id >= d_.slots.size() || op.lsb || op.width ||
+                            !isIntegral(d_.slots[op.id].type) || d_.slots[op.id].type.width == 0 ||
+                            d_.slots[op.id].subroutine != kNone ||
+                            d_.slots[op.id].kind != SlotKind::Var)
+                            bad("a free variable is whole elements of an integral variable");
+                    }
+                    if (i == 1) bad("names no free variable");
+                    for (; i < ops.size(); ++i) {
+                        const auto found =
+                            assertionSite(ops[i])
+                                ? propertyOfSite_.find(d_.constants[ops[i].id].aWords[0])
+                                : propertyOfSite_.end();
+                        if (found == propertyOfSite_.end() ||
+                            !found->second->operands[3].text.ends_with("assume"))
+                            bad("an assume set is of assumptions");
+                    }
                     if (in.result != kNone) bad("is a task");
                 } else if (ops[0].text == "$assert.site") {
                     if (nOps(2) && !assertionSite(ops[1])) bad("names no assertion site");

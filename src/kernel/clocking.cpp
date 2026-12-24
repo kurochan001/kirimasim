@@ -318,6 +318,21 @@ void Scheduler::publishSampleChanges(std::pmr::vector<LateChange>& changes, std:
     }
 }
 
+// The value of an integral source as it is now, into the row's scratch.
+void Scheduler::readSample(SampleState& row) {
+    const auto& layout = store_.layout(row.current);
+    if (layout.elements > 1) {
+        // Whole arrays occupy consecutive words in declaration order.
+        std::copy_n(store_.element(row.source.slot, 0), row.scratch.size(), row.scratch.data());
+        return;
+    }
+    const auto stride = store_.layout(row.source.slot).domain == Domain::Four ? 2U : 1U;
+    for (unsigned plane = 0; plane < stride; ++plane)
+        copyBits(row.scratch.data() + plane, stride, 0,
+                 store_.element(row.source.slot, row.source.elem) + plane, stride, row.source.lsb,
+                 layout.width);
+}
+
 void Scheduler::sampleInputs() {
     if (sampledTime_ == time_) return;
     sampledTime_ = time_;
@@ -358,16 +373,8 @@ void Scheduler::sampleInputs() {
                     return;
                 }
                 row.scratch[0] = value.value.bits;
-            } else if (layout.elements > 1) {
-                // Whole arrays occupy consecutive words in declaration order.
-                std::copy_n(store_.element(row.source.slot, 0), row.scratch.size(),
-                            row.scratch.data());
             } else {
-                const auto stride = store_.layout(row.source.slot).domain == Domain::Four ? 2U : 1U;
-                for (unsigned plane = 0; plane < stride; ++plane)
-                    copyBits(row.scratch.data() + plane, stride, 0,
-                             store_.element(row.source.slot, row.source.elem) + plane, stride,
-                             row.source.lsb, layout.width);
+                readSample(row);
             }
             prepareSampleChange(changes, row.current, row.scratch);
             row.ticked = false;

@@ -2889,6 +2889,25 @@ private:
         checkerProcedures_;
     /// The innermost checker that a scope is in, or null.
     static const ast::CheckerInstanceBodySymbol* checkerAround(const ast::Scope& scope);
+    /// The free variables of checkers (17.7), as they are declared, and what
+    /// the assumptions in checkers name (17.7.2).
+    std::vector<std::pair<sir::InstanceId, const ast::VariableSymbol*>> freeVariables_;
+    struct Assumption {
+        sir::InstanceId checker{sir::kNone};
+        sir::Operand site;
+        std::vector<sir::SlotRange> reads;
+    };
+    std::vector<Assumption> assumptions_;
+    static bool isFreeVariable(const ast::ValueSymbol& v);
+    void declareFreeVariable(const ast::VariableSymbol& v);
+    /// Its slots: one, or one for each leaf of a structure.
+    std::pair<sir::SlotId, std::uint32_t> slotsOf(const ast::ValueSymbol& v) const;
+    void randomInitial(const ast::VariableSymbol& v, slang::SourceLocation sl);
+    void lowerFreeVariables();
+    /// The longest static prefix of a name or select (11.5.3), as it lies in slots.
+    template <class Note> void staticPrefix(const ast::Expression& e, const Note& note);
+    /// The same of every name that a property reads, except in its clocks.
+    template <class Note> void propertyReads(const ast::AssertionExpr& property, const Note& note);
     /// Whether the scope is in a checker that a procedure instantiates,
     /// whatever the checkers between.
     static bool inProcedure(const ast::Scope& scope);

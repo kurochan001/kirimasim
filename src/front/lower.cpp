@@ -1001,6 +1001,25 @@ sir::SlotId Lowerer::paramSlot(const ast::ParameterSymbol& p, slang::SourceLocat
     return id;
 }
 
+void Lowerer::declareFreeVariable(const ast::VariableSymbol& v) {
+    const auto integral = [](const auto& self, const ast::Type& type) -> bool {
+        if (const auto record = recordOf(type)) {
+            if (type.isTaggedUnion()) return false;
+            return std::ranges::all_of(
+                record->fields(), [&](const auto* field) { return self(self, field->getType()); });
+        }
+        if (type.isUnpackedArray()) {
+            const auto* element = type.getArrayElementType();
+            return type.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType &&
+                   self(self, *element);
+        }
+        return type.isIntegral() && !type.isEnum();
+    };
+    if (!integral(integral, v.getType()))
+        unsupported(v.location, "a free variable of a checker of this type");
+    freeVariables_.emplace_back(instance_, &v);
+}
+
 const ast::Expression* Lowerer::declaredInitializer(const ast::ValueSymbol& v) {
     if (const ast::Expression* init = v.getInitializer()) return init;
     if (v.kind == ast::SymbolKind::FormalArgument && v.getParentScope() != nullptr) {
@@ -1304,6 +1323,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     lowerClasses(filledVirtualSlots);
     for (const ast::InstanceSymbol* top : root.topInstances)
         lowerInstance(*top, top->body);
+    lowerFreeVariables();
     lowerDpiExports(root);
     declareLateSpecializationStatics(filledVirtualSlots);
     // The static-init processes end here: the static variables of blocks
@@ -2687,10 +2707,7 @@ void Lowerer::declareScope(const ast::Scope& scope) {
             case ast::SymbolKind::Net: {
                 const auto& v = member.as<ast::ValueSymbol>();
                 try {
-                    if (const auto* variable = v.as_if<ast::VariableSymbol>();
-                        variable != nullptr &&
-                        variable->flags.has(ast::VariableFlags::CheckerFreeVariable))
-                        unsupported(v.location, "a free variable of a checker");
+                    if (isFreeVariable(v)) declareFreeVariable(v.as<ast::VariableSymbol>());
                     if (recordContainer(v.getType()).has_value()) {
                         // One member container each, empty at first.
                         const sir::SlotId first = structContainerSlots(v, v.location);
@@ -2703,14 +2720,16 @@ void Lowerer::declareScope(const ast::Scope& scope) {
                         // members' defaults (7.2.2) in static-init.
                         const sir::SlotId first = structSlots(v, v.location);
                         if (member.kind != ast::SymbolKind::Net &&
-                            (declaredInitializer(v) != nullptr || hasMemberDefaults(v.getType())))
+                            (declaredInitializer(v) != nullptr || hasMemberDefaults(v.getType()) ||
+                             isFreeVariable(v)))
                             lowerStaticInit(member.as<ast::VariableSymbol>(), first, v.location);
                         break;
                     }
                     const sir::SlotId s = slotOf(v, v.location);
                     // A net's initializer is a continuous assignment
                     // (10.3.1), lowered with the processes.
-                    if (member.kind != ast::SymbolKind::Net && declaredInitializer(v) != nullptr)
+                    if (member.kind != ast::SymbolKind::Net &&
+                        (declaredInitializer(v) != nullptr || isFreeVariable(v)))
                         lowerStaticInit(member.as<ast::VariableSymbol>(), s, v.location);
                 } catch (const Unsupported&) {
                     continue;  // already reported
@@ -4116,7 +4135,9 @@ void Lowerer::lowerStaticInit(const ast::VariableSymbol& v, sir::SlotId slot,
         evalSymbol_ = savedEval;
     };
     try {
-        if (const auto record = recordContainer(v.getType())) {
+        if (isFreeVariable(v) && declaredInitializer(v) == nullptr) {
+            randomInitial(v, sl);
+        } else if (const auto record = recordContainer(v.getType())) {
             Storage dst;
             dst.slot = slot;
             storeMembers(dst, *record, *declaredInitializer(v), sl);
