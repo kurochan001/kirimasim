@@ -4487,7 +4487,9 @@ CompileResult compileWithStartup(std::span<const std::string> args, CompileOptio
         return result;
     }
     lowerer.buildForeignReflection();
-    lowerer.buildObjectModel(compilation->getRoot());
+    // Reflection alone, as for what UVM reads and writes by name, needs no rows.
+    if (options.foreignEnabled || options.dpiLibrary)
+        lowerer.buildObjectModel(compilation->getRoot());
     // The one gate of SIR (docs/notes/verified-design.md): the verifier,
     // activation scopes and pattern layouts, reported as before.
     auto design = lowerer.takeDesign();

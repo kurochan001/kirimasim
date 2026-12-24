@@ -146,6 +146,29 @@ TEST(VpiFront, UnresolvedTaskNotificationPreservesRegisteredUserData) {
     EXPECT_EQ(copy.user_data, marker);
 }
 
+// VPI_SPEC.md, "The object model": a design that only DPI-C reflects has no
+// rows, as nothing can ask for them.
+TEST(VpiFront, ObjectModelNeedsALibraryThatCanAsk) {
+    Source source(R"(
+module top;
+    export "DPI-C" function given;
+    function int given(); return 1; endfunction
+    initial $display("%0d", given());
+endmodule
+)");
+    const std::vector<std::string> files{source.file};
+    const auto alone = f::compile(files, {});
+    ASSERT_TRUE(alone.success) << alone.diagnostics << alone.verifyErrors;
+    EXPECT_TRUE(alone.design().foreignReflection);
+    EXPECT_TRUE(alone.design().objectModel.empty());
+    const auto dpi = f::compile(files, {.dpiLibrary = true});
+    ASSERT_TRUE(dpi.success) << dpi.diagnostics << dpi.verifyErrors;
+    EXPECT_FALSE(dpi.design().objectModel.empty());
+    const auto vpi = f::compile(files, {.foreignEnabled = true});
+    ASSERT_TRUE(vpi.success) << vpi.diagnostics << vpi.verifyErrors;
+    EXPECT_EQ(vpi.design().objectModel.size(), dpi.design().objectModel.size());
+}
+
 TEST(VpiFront, DeclarationMetadataSurvivesInterchange) {
     Capture out;
     k::Context context({out.file, out.file});

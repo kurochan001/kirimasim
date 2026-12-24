@@ -145,6 +145,8 @@ struct PulseOptions {
 struct CompileOptions {
     std::span<const ForeignRoutine> foreignRoutines;
     bool foreignEnabled = false;
+    /// A DPI-C library is loaded, whose context imports can call VPI (35.5.3).
+    bool dpiLibrary = false;
     bool unresolvedTasks = false;  ///< A VPI callback observes unregistered system task calls.
     /// Preserve and mark runtime conditions for --cond-x diagnostics.
     bool condX = false;
