@@ -475,11 +475,11 @@ force {p[1], {q[3:2], y[0]}, w} = 13'b1x01z10100101; show("now"); a = 9; b = 5; 
 $display("sv released %b", {p[1], {q[3:2], y[0]}, w}); show("released"); v = 4; w = 4;
 #1 show("after"); end endmodule
 ''', ['same 6'])
-    bad = [('$put({n, v[1]}, "11", 5);', 'a part of a variable takes no force'),
-           ('$put({n, m} + 1, "11", 5);', 'VPI forces no operation but a concatenation'),
+    bad = [('$put({n, v[1]}, "01", 5);', 'a part of a variable takes no force'),
+           ('$put({n, m} + 1, "00", 5);', 'VPI forces no operation but a concatenation'),
            ('$put({n, m}, "11", 1);', 'an expression takes no value from VPI'),
-           ('$put({n, {2{m}}}, "11", 5);', 'VPI forces no operation but a concatenation'),
-           ('$put({n, k}, "11", 5);', 'VPI forces only a net or a variable of the design'),
+           ('$put({n, {2{m}}}, "001", 5);', 'VPI forces no operation but a concatenation'),
+           ('$put({n, k}, "01", 5);', 'VPI forces only a net or a variable of the design'),
            ('$put(v[2], "1", 5);', 'a part of a variable takes no force'),
            ('$put(v[2:1], "1", 6);', 'a part of a variable takes no force'),
            ('$put(mem, "1", 1);', 'VPI memory write requires an element handle'),

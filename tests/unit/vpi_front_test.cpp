@@ -1045,6 +1045,52 @@ TEST(VpiFront, MalformedHeldNetCapabilitiesFailBeforeRuntimeAllocation) {
         EXPECT_FALSE(outcome.errors.empty());
     }
 }
+TEST(VpiFront, MalformedCapabilitiesOfPartsFailBeforeRuntimeAllocation) {
+    // VPI_SPEC.md, "Parts of nets, elements and strengths": an argument that
+    // is a part of a net has the capability of that net.
+    Capture out;
+    k::Context compileContext({out.file, out.file});
+    Calls compileCalls;
+    const auto routines = registration(compileContext, compileCalls);
+    Source source("module top;logic[32:0]a=0,b=0;wire[32:0]n=a;"
+                  "initial #1 $display(\"%0d\",$test_vpi(n[4:1]));endmodule\n");
+    auto compiled = compile(source, routines);
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    ASSERT_TRUE(s::verify(compiled.design()).empty());
+    for (unsigned fault = 0; fault < 4; ++fault) {
+        SCOPED_TRACE(fault);
+        auto design = compiled.design();
+        const auto object =
+            std::ranges::find(design.foreignObjects, "top.n", &s::ForeignObject::name);
+        ASSERT_NE(object, design.foreignObjects.end());
+        const auto other = std::ranges::find(design.slots, "top.b", &s::Slot::name);
+        ASSERT_NE(other, design.slots.end());
+        s::Instr* reference = nullptr;
+        s::Instr* callSite = nullptr;
+        for (auto& process : design.processes)
+            for (auto& block : process.blocks)
+                for (auto& in : block.instrs) {
+                    if (in.op == s::Op::Syscall && !in.operands.empty() &&
+                        in.operands[0].text == "$vpi.call")
+                        callSite = &in;
+                    if (in.op == s::Op::RefMake) reference = &in;
+                }
+        ASSERT_NE(reference, nullptr);
+        ASSERT_NE(callSite, nullptr);
+        ASSERT_EQ(callSite->operands[11].text, "net-part");
+        switch (fault) {
+            case 0:
+                reference->operands[0] = s::Operand::slot(
+                    s::SlotId{static_cast<std::uint32_t>(other - design.slots.begin())});
+                break;
+            case 1: reference->operands.pop_back(); break;
+            case 2: callSite->operands[11] = s::Operand::str("net-half"); break;
+            case 3: design.slot(object->slot).kind = s::SlotKind::Var; break;
+            default: FAIL();
+        }
+        EXPECT_FALSE(s::verify(design).empty());
+    }
+}
 TEST(VpiFront, WholeAutomaticArgumentDeclarationsKeepSourceShapes) {
     Capture out;
     k::Context context({out.file, out.file});
