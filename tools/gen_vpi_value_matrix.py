@@ -219,13 +219,12 @@ def bit_cases():
     for flag, name in ((FORCE, 'force'), (RELEASE, 'release')):
         yield simple(f'net_bit_{name}', net, [f'#1 $vv_put("top.n", 2, 1, 0, {flag}, 0);'],
                      ['1 put level=3', '2 0'])
-    # The same bits as arguments: a select of a net is reflected as its net
-    # until slice 3 gives selects their kinds, and stays read-only; one of a
-    # variable is written.
+    # The same bits as arguments are bit-selects (37.58): one of a net stays
+    # read-only, and one of a variable is written.
     yield simple('net_bit_argument', net, ['#1 $vv_put_here(n[2], 1);'],
-                 ['1 put-here type=36 level=3', '2 0'])
+                 ['1 put-here type=106 level=3', '2 0'])
     yield simple('variable_bit_argument', ['logic [3:0] v = 0;', 'initial #2 $strobe("%0t %0d", $time, v);'],
-                 ['#1 $vv_put_here(v[2], 1);'], ['1 put-here type=48 level=0', '2 4'])
+                 ['#1 $vv_put_here(v[2], 1);'], ['1 put-here type=106 level=0', '2 4'])
     yield simple('net_bit_no_delay', net, [f'#1 $vv_put("top.n", 2, 1, 0, {NO_DELAY}, 0);', "#2 a = 4'b0001;"],
                  ['2 4'])
 
