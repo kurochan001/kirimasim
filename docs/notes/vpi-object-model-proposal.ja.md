@@ -2,7 +2,7 @@
 
 [English](vpi-object-model-proposal.md) · 英語版が正本です。この日本語版は英語版に合わせてあり、違いがあれば英語版が優先します。
 
-日付：2026-12-24。状態：**2026-12-24 承認済み**（推奨案はすべて承認、というメンテナーの包括承認による）。[作業の順序](feature-gaps.ja.md#作業の順序)の「VPI」にあたり、[#265](https://github.com/kurochan001/kirimasim/issues/265) 〜 [#273](https://github.com/kurochan001/kirimasim/issues/273) の計画です。条番号は IEEE 1800-2023 のものです。
+日付：2026-12-24。状態：**2026-12-24 承認済み**（推奨案はすべて承認、というメンテナーの包括承認による）。[作業の順序](feature-gaps.ja.md#進める順序)の「VPI」にあたり、[#265](https://github.com/kurochan001/kirimasim/issues/265) 〜 [#273](https://github.com/kurochan001/kirimasim/issues/273) の計画です。条番号は IEEE 1800-2023 のものです。
 
 ## 理由
 
