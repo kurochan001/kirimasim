@@ -69,7 +69,7 @@ def string_arguments():
         'element_of_queue': ('$edge_args(q[$]);', text('vpiStringVar', 'q1')),
         'element_of_associative_array': ('t["k"]="v";$edge_args(t["k"]);', text('vpiStringVar', 'v')),
         'function': ('$edge_args(f("x"));', text('vpiFuncCall', 'x!', 'f')),
-        'method_of_string': ('$edge_args(s.toupper());', text('vpiFuncCall', 'STATIC', 'toupper')),
+        'method_of_string': ('$edge_args(s.toupper());', text('vpiMethodFuncCall', 'STATIC', 'toupper')),
         'concatenation': ('$edge_args({s,"-",P});', text('vpiOperation', 'static-param')),
         'condition': ('$edge_args(i?s:P);', text('vpiOperation', 'static')),
         'empty_text': ('s="";$edge_args(s);', text('vpiStringVar', '', 'top.s'))}
