@@ -50,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `vpiFullName` of a package ends with `::` (37.10), so that it differs from a module of the same name.
 - Reading or writing a member of a packed tagged union that its tag does not name ends the run with an error (11.9). It returned the bits of the other member.
 - The `obj` that a `cbForce` callback gets is the `force` statement, not the signal, as 38.36.1 says. The left-hand side is its `vpiLhs`.
+- The start of a run and `inspect` take much less time for a flat netlist of many cells. For 12,000 cells with a `specify` block, `--dump-sir=1` took 35 s of CPU time on a Mac and takes 0.5 s, with the same output.
 
 ### Fixed
 

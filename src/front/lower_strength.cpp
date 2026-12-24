@@ -35,8 +35,27 @@ Range initialPoint(sir::SlotKind kind) {
     }
     return {};
 }
-std::vector<Range> initialRanges(const sir::Design& design, sir::SlotId id,
-                                 const std::vector<sir::SlotRange>& unknown) {
+/// Calls visit with the place of each bit of the net in the range.
+template <class Visit>
+void eachBit(const sir::Slot& slot, const sir::SlotRange& range, const Visit& visit) {
+    const std::uint64_t width = slot.type.width;
+    const auto elements = sir::elementCount(slot);
+    const auto lastElem = std::min(range.endElem(elements), elements);
+    const auto lastBit = std::min(range.endBit(slot.type.width), width);
+    for (std::uint64_t e = range.firstElem; e < lastElem; ++e)
+        for (std::uint64_t bit = range.lsb; bit < lastBit; ++bit)
+            visit(e * width + bit);
+}
+/// The ranges that sir::unknownAtStart lists, by physical net.
+std::map<sir::SlotId, std::vector<sir::SlotRange>> unknownByNet(const sir::Design& design) {
+    std::map<sir::SlotId, std::vector<sir::SlotRange>> result;
+    for (const auto& range : sir::unknownAtStart(design))
+        result[sir::physicalSlot(design, range.slot)].push_back(range);
+    return result;
+}
+std::vector<Range>
+initialRanges(const sir::Design& design, sir::SlotId id,
+              const std::map<sir::SlotId, std::vector<sir::SlotRange>>& unknown) {
     const auto& slot = design.slot(id);
     // P6 M5: a trireg starts as x at its charge strength (6.7.1).
     const auto start =
@@ -44,12 +63,9 @@ std::vector<Range> initialRanges(const sir::Design& design, sir::SlotId id,
             ? Range{static_cast<std::int8_t>(-slot.charge), static_cast<std::int8_t>(slot.charge)}
             : initialPoint(slot.kind);
     std::vector<Range> result(sir::elementCount(slot) * slot.type.width, start);
-    for (const auto& w : unknown) {
-        if (sir::physicalSlot(design, w.slot) != id) continue;
-        for (std::uint32_t e = 0; e < sir::elementCount(slot); ++e)
-            for (std::uint32_t bit = 0; bit < slot.type.width; ++bit)
-                if (coversBit(slot, w, e, bit)) result[e * slot.type.width + bit] = {-6, 6};
-    }
+    if (const auto found = unknown.find(id); found != unknown.end())
+        for (const auto& w : found->second)
+            eachBit(slot, w, [&](std::uint64_t at) { result[at] = {-6, 6}; });
     return result;
 }
 }  // namespace
@@ -68,7 +84,15 @@ void Lowerer::noteHighzDrivers() {
 
 void Lowerer::prepareStrengthNets() {
     if (strengthNets_.empty()) return;
-    const auto unknown = sir::unknownAtStart(design_);
+    const auto unknown = unknownByNet(design_);
+    // The continuous writes of each net, in the order of their processes.
+    std::map<sir::SlotId, std::vector<std::pair<sir::ProcessId, sir::SlotRange>>> writes;
+    for (std::uint32_t i = 0; i < design_.processes.size(); ++i) {
+        const auto& process = design_.processes[i];
+        if (process.kind != sir::ProcessKind::Cont) continue;
+        for (const auto& range : process.writes)
+            writes[sir::physicalSlot(design_, range.slot)].push_back({sir::ProcessId{i}, range});
+    }
     for (const auto& [net, where] : strengthNets_) {
         const auto& slot = design_.slot(net);
         const auto reject = [&](const std::string& reason) { reportUnsupportedNet(where, reason); };
@@ -80,22 +104,15 @@ void Lowerer::prepareStrengthNets() {
         auto initial = initialRanges(design_, net, unknown);
         // Before forcing a previously unresolved driver into private storage,
         // retain its initial X at its own static ranks, including highz sides.
-        for (const auto& p : design_.processes) {
-            if (p.kind != sir::ProcessKind::Cont) continue;
-            const auto id =
-                sir::ProcessId{static_cast<std::uint32_t>(&p - design_.processes.data())};
-            const auto it = strengths_.find(id);
-            const auto one = it == strengths_.end() ? 6 : it->second.first;
-            const auto zero = it == strengths_.end() ? 6 : it->second.second;
-            for (const auto& w : p.writes) {
-                if (sir::physicalSlot(design_, w.slot) != net) continue;
-                for (std::uint32_t e = 0; e < sir::elementCount(slot); ++e)
-                    for (std::uint32_t bit = 0; bit < slot.type.width; ++bit)
-                        if (coversBit(slot, w, e, bit))
-                            initial[e * slot.type.width + bit] = {static_cast<std::int8_t>(-zero),
-                                                                  static_cast<std::int8_t>(one)};
+        if (const auto found = writes.find(net); found != writes.end())
+            for (const auto& [id, range] : found->second) {
+                const auto it = strengths_.find(id);
+                const auto one = it == strengths_.end() ? 6 : it->second.first;
+                const auto zero = it == strengths_.end() ? 6 : it->second.second;
+                eachBit(slot, range, [&](std::uint64_t at) {
+                    initial[at] = {static_cast<std::int8_t>(-zero), static_cast<std::int8_t>(one)};
+                });
             }
-        }
         strengthInitial_[net] = std::move(initial);
     }
 }
@@ -135,7 +152,7 @@ void Lowerer::addStrengthSideValidity(sir::ProcessId process, sir::SlotId driver
 
 void Lowerer::finishStrengthNets() {
     if (strengthNets_.empty() || numErrors_ != 0) return;
-    const auto unknown = sir::unknownAtStart(design_);
+    const auto unknown = unknownByNet(design_);
     std::map<sir::SlotId, std::uint32_t> firstNode;
     std::uint32_t component = 0;
     // A module-path relay starts as the drivers inside its cell do, bit by
@@ -143,6 +160,17 @@ void Lowerer::finishStrengthNets() {
     // its X startup until the path first publishes (specify contract 2).
     std::map<sir::ProcessId, std::vector<Range>> relayStart;
     std::map<sir::SlotId, std::vector<std::vector<Range>>> relayTargets;
+    std::map<sir::SlotId, std::vector<std::uint32_t>> connectedBits;
+    if (!pathRelays_.empty()) {
+        for (const auto& [id, output] : mosOutputs_)
+            connectedBits[output.target.slot].push_back(output.target.lsb);
+        for (const auto& edge : passiveConnections_)
+            for (const auto& end : {edge.first, edge.second})
+                connectedBits[end.slot].push_back(end.lsb);
+    }
+    std::set<sir::SlotId> relayed;
+    for (const auto& [id, inner] : pathRelays_)
+        relayed.insert(inner.target);
     for (const auto& [relay, at] : pathRelays_) {
         // A variable's relay starts unknown at strong strength, as the
         // variable does until it is first written.
@@ -159,16 +187,12 @@ void Lowerer::finishStrengthNets() {
                                    ? Range{static_cast<std::int8_t>(-inside.charge),
                                            static_cast<std::int8_t>(inside.charge)}
                                    : initialPoint(inside.kind);
-        for (const auto& [id, output] : mosOutputs_)
-            if (output.target.slot == at.inside && start[output.target.lsb] == unwritten)
-                start[output.target.lsb] = {-6, 6};
-        for (const auto& [id, inner] : pathRelays_)
-            if (inner.target == at.inside)
-                for (auto& bit : start)
-                    if (bit == unwritten) bit = {-6, 6};
-        for (const auto& edge : passiveConnections_)
-            for (const auto& end : {edge.first, edge.second})
-                if (end.slot == at.inside && start[end.lsb] == unwritten) start[end.lsb] = {-6, 6};
+        if (const auto bits = connectedBits.find(at.inside); bits != connectedBits.end())
+            for (const auto bit : bits->second)
+                if (start[bit] == unwritten) start[bit] = {-6, 6};
+        if (relayed.contains(at.inside))
+            for (auto& bit : start)
+                if (bit == unwritten) bit = {-6, 6};
         relayTargets[at.target].push_back(start);
         relayStart[relay] = std::move(start);
     }
@@ -382,10 +406,13 @@ void Lowerer::finishStrengthNets() {
                 const auto zero =
                     static_cast<std::int8_t>(design_.constant(rankZero.asConst()).aWords[0]);
                 const auto valid = initialSideValidity_.find(driver);
+                const auto writes = unknown.find(sir::physicalSlot(design_, driver));
                 for (std::uint32_t bit = 0; bit < shape.type.width; ++bit) {
-                    const bool written = std::ranges::any_of(unknown, [&](const auto& w) {
-                        return w.slot == driver && coversBit(shape, w, source.firstElem, bit);
-                    });
+                    const bool written =
+                        writes != unknown.end() &&
+                        std::ranges::any_of(writes->second, [&](const auto& w) {
+                            return w.slot == driver && coversBit(shape, w, source.firstElem, bit);
+                        });
                     if (!written) continue;  // no physical driver on uncovered bits.
                     auto slice = source;
                     slice.lsb = bit;

@@ -296,6 +296,27 @@ bool hasError(const s::Design& d, const std::string& message) {
         if (error.message == message) return true;
     return false;
 }
+// Each driver of the private net outside the cell is an error of its own, by
+// the slot that it writes or by the origin that it owns.
+TEST(ModulePathSir, DriversOfThePrivateNetOutsideItsCellFail) {
+    const auto count = [](const s::Design& d) {
+        return std::ranges::count_if(s::verify(d), [](const auto& error) {
+            return error.message == "module-path private net driven from outside its cell";
+        });
+    };
+    Model m;
+    m.d.instances.push_back({"other", "other", s::kNone});
+    EXPECT_EQ(count(m.d), 0);
+    auto owner = m.d;
+    owner.processes[3].instance = s::InstanceId{1};
+    EXPECT_EQ(count(owner), 1);
+    auto writer = m.d;
+    writer.processes[2].instance = s::InstanceId{1};
+    writer.processes[2].writes.push_back({s::SlotId{2}});
+    EXPECT_EQ(count(writer), 1);
+    writer.processes[3].instance = s::InstanceId{1};
+    EXPECT_EQ(count(writer), 2);
+}
 TEST(ModulePathSir, DestinationOfAnotherNetKindFailsWithOrWithoutEdges) {
     // P6 M8 step 1 keeps M1's rule (O12): the destination is a wire or tri
     // net, whether or not an edge joins it to another net.

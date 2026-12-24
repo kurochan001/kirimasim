@@ -183,6 +183,84 @@ TEST(AnalysisTables, KnownBitsFollowVerifiedOperandsAndPreserveFourStateStorage)
     EXPECT_EQ(result(4), nullptr);
 }
 
+// Every range of a small array, read by a process of its own, beside one
+// writer: the predecessors are those of a comparison of every pair.
+TEST(AnalysisTables, WritersReachEveryReaderThatSharesABit) {
+    s::Design d;
+    d.sources = {"design.sv"};
+    d.instances = {{"top", "top", s::kNone}};
+    s::Slot array;
+    array.name = "top.q";
+    array.type = s::u2(4);
+    array.instance = s::InstanceId{0};
+    array.dims = {{0, 2}};
+    auto source = array;
+    source.name = "top.d";
+    source.dims.clear();
+    d.slots = {array, source};
+    const s::SourceLoc loc{0, 1, 1};
+    std::vector<s::SlotRange> ranges;
+    for (std::uint32_t first = 0; first < 3; ++first)
+        for (std::uint32_t elements = 0; first + elements <= 3; ++elements)
+            for (std::uint32_t lsb = 0; lsb < 4; ++lsb)
+                for (std::uint32_t width = 0; lsb + width <= 4; ++width)
+                    if ((elements != 0 || first == 0) && (width != 0 || lsb == 0))
+                        ranges.push_back({s::SlotId{0}, first, elements, lsb, width});
+    s::Process p;
+    p.instance = s::InstanceId{0};
+    p.kind = s::ProcessKind::Comb;
+    p.loc = loc;
+    p.blocks = {{{}, {{s::Op::Ret, s::voidType(), s::kNone, {}, loc}}}};
+    for (const auto& range : ranges) {
+        p.name = "top.reader" + std::to_string(d.processes.size());
+        p.triggers = {{range, s::Edge::Any}};
+        d.processes.push_back(p);
+    }
+    const auto writer = static_cast<std::uint32_t>(d.processes.size());
+    std::size_t edges = 0;
+    for (std::uint32_t element = 0; element < 3; ++element)
+        for (std::uint32_t lsb = 0; lsb < 4; ++lsb)
+            for (std::uint32_t width = 1; lsb + width <= 4; ++width) {
+                SCOPED_TRACE(testing::Message() << element << ' ' << lsb << ' ' << width);
+                const s::SlotRange written{s::SlotId{0}, element, 1, lsb, width};
+                auto design = d;
+                design.constants = {{s::s2(32), {element}}, {s::s2(32), {lsb}}};
+                p.name = "top.writer";
+                p.triggers = {{{s::SlotId{1}}, s::Edge::Any}};
+                p.writes = {written};
+                p.numTemps = 1;
+                p.blocks[0].instrs = {
+                    {s::Op::Load,
+                     s::u2(width),
+                     s::TempId{0},
+                     {s::Operand::slot(s::SlotId{1}, 0, width)},
+                     loc},
+                    {s::Op::StoreBits,
+                     s::voidType(),
+                     s::kNone,
+                     {s::Operand::slot(s::SlotId{0}), s::Operand::constant(s::ConstId{0}),
+                      s::Operand::constant(s::ConstId{1}), s::Operand::temp(s::TempId{0})},
+                     loc},
+                    {s::Op::Ret, s::voidType(), s::kNone, {}, loc}};
+                design.processes.push_back(p);
+                const auto verified = s::verifyDesign(std::move(design));
+                for (const auto& error : verified.errors)
+                    ADD_FAILURE() << error.where << ": " << error.message;
+                if (!verified.verified) return;
+                const auto table = a::analyzeIslands(*verified.verified, nullptr, std::nullopt);
+                ASSERT_EQ(table.members.size(), ranges.size() + 1);
+                for (std::size_t i = 0; i < ranges.size(); ++i) {
+                    const bool shared = s::overlaps(d.slots[0], written, ranges[i]);
+                    edges += shared ? 1 : 0;
+                    EXPECT_EQ(table.members[i].dependencies, shared
+                                                                 ? std::vector{s::ProcessId{writer}}
+                                                                 : std::vector<s::ProcessId>{})
+                        << "reader " << i;
+                }
+            }
+    EXPECT_GT(edges, 0U);
+}
+
 // The design digest (CODEGEN_SPEC, P7 W3): SHA-256 in pieces, write1 with no
 // limit, the key with or without the digest, and bind against a run's digest.
 TEST(AnalysisTables, ShaInPiecesEqualsShaAtOnce) {

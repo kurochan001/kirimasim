@@ -514,6 +514,18 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
     // P6 M2 (O15): the style and showcancelled setting of each destination
     // bit, from its first row.
     std::map<std::tuple<SlotId, std::uint32_t, std::uint32_t>, std::pair<bool, bool>> pulseFlags;
+    // The instances whose processes write each slot, and those that own an
+    // origin on it.
+    std::map<SlotId, std::vector<InstanceId>> writers, owners;
+    if (!d.modulePaths.empty()) {
+        for (const auto& process : d.processes)
+            for (const auto& w : process.writes)
+                writers[w.slot].push_back(process.instance);
+        for (const auto& root : d.strengthOrigins)
+            if (root.node < d.strengthNodes.size() && root.owner.index() < d.processes.size())
+                owners[d.strengthNodes[root.node].target.slot].push_back(
+                    d.process(root.owner).instance);
+    }
     for (std::size_t i = 0; i < d.modulePaths.size(); ++i) {
         const auto& path = d.modulePaths[i];
         const auto bad = [&](const std::string& message) {
@@ -780,17 +792,11 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
         // Every driver of the private net is inside the cell. A variable
         // keeps its procedural meaning, and its writers stay where they are.
         if (variable) continue;
-        for (const auto& process : d.processes)
-            for (const auto& w : process.writes)
-                if (w.slot == path.functional.slot &&
-                    !insideInstance(d, process.instance, path.instance))
-                    bad("module-path private net driven from outside its cell");
-        for (const auto& root : d.strengthOrigins)
-            if (root.node < d.strengthNodes.size() &&
-                d.strengthNodes[root.node].target.slot == path.functional.slot &&
-                root.owner.index() < d.processes.size() &&
-                !insideInstance(d, d.process(root.owner).instance, path.instance))
-                bad("module-path private net driven from outside its cell");
+        for (const auto* drivers : {&writers, &owners})
+            if (const auto found = drivers->find(path.functional.slot); found != drivers->end())
+                for (const auto instance : found->second)
+                    if (!insideInstance(d, instance, path.instance))
+                        bad("module-path private net driven from outside its cell");
     }
     return errors;
 }

@@ -10,6 +10,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -36,8 +37,11 @@ sir::SlotId Lowerer::modulePathDeclaration(const ast::ValueSymbol& value) {
     design_.slot(view).instance = instance_;
     design_.names.resize(names);
     const auto name = value.getHierarchicalPath();
-    for (auto& entry : design_.names)
-        if (entry.path == name) entry.slot = view;
+    const std::hash<std::string> hash;
+    for (; namesRead_ < design_.names.size(); ++namesRead_)
+        namePlaces_.emplace(hash(design_.names[namesRead_].path), namesRead_);
+    for (auto [at, end] = namePlaces_.equal_range(hash(name)); at != end; ++at)
+        if (auto& entry = design_.names[at->second]; entry.path == name) entry.slot = view;
     slots_[&value] = view;
     modulePathDeclarations_.emplace(std::pair{instance_, &value}, view);
     return view;
@@ -960,6 +964,21 @@ void Lowerer::checkModulePathDrivers() {
         const auto net = sir::physicalSlot(design_, row.destination.slot);
         groups[{SIZE_MAX - depth(row.instance), row.instance.index(), net.index()}].push_back(i);
     }
+    // The drivers of each net in order. The loop below only moves a driver
+    // to a private net, which no group names, and adds relays.
+    std::map<sir::SlotId, std::vector<sir::ProcessId>> writersOf, devicesOf, relaysOf;
+    for (std::uint32_t i = 0; i < design_.processes.size(); ++i) {
+        const auto& process = design_.processes[i];
+        if (process.kind == sir::ProcessKind::Override) continue;
+        for (const auto& range : process.writes) {
+            auto& ids = writersOf[sir::physicalSlot(design_, range.slot)];
+            if (ids.empty() || ids.back() != sir::ProcessId{i}) ids.push_back(sir::ProcessId{i});
+        }
+    }
+    for (const auto& [id, output] : mosOutputs_)
+        devicesOf[output.target.slot].push_back(id);
+    for (const auto& [id, relay] : pathRelays_)
+        relaysOf[relay.target].push_back(id);
     for (const auto& [key, members] : groups) {
         const auto cell = sir::InstanceId{std::get<1>(key)};
         const auto net = sir::SlotId{std::get<2>(key)};
@@ -976,29 +995,27 @@ void Lowerer::checkModulePathDrivers() {
             // drivers of it are one driver of that network, delayed as one;
             // the network resolves it with the others.
             std::vector<sir::ProcessId> writers;
-            for (std::uint32_t i = 0; i < design_.processes.size(); ++i) {
-                const auto& process = design_.processes[i];
-                if (process.kind == sir::ProcessKind::Override ||
-                    !sir::insideInstance(design_, process.instance, cell) ||
+            for (const auto id : writersOf[net]) {
+                const auto& process = design_.process(id);
+                if (!sir::insideInstance(design_, process.instance, cell) ||
                     std::ranges::none_of(process.writes, [&](const auto& w) {
                         return sir::physicalSlot(design_, w.slot) == net;
                     }))
                     continue;
                 if (process.kind != sir::ProcessKind::Cont ||
-                    process.parent.kind != sir::Owner::Kind::None ||
-                    netPorts_.contains(sir::ProcessId{i}))
+                    process.parent.kind != sir::Owner::Kind::None || netPorts_.contains(id))
                     unsupported(at, "specify destination with a port connection or procedure "
                                     "driving it inside its cell");
-                writers.push_back(sir::ProcessId{i});
+                writers.push_back(id);
             }
             std::vector<sir::ProcessId> devices, relays;
-            for (const auto& [id, output] : mosOutputs_)
-                if (output.target.slot == net &&
+            for (const auto id : devicesOf[net])
+                if (mosOutputs_.at(id).target.slot == net &&
                     sir::insideInstance(design_, design_.process(id).instance, cell))
                     devices.push_back(id);
             // A nested cell's relay is a driver inside this one.
-            for (const auto& [id, relay] : pathRelays_)
-                if (relay.target == net &&
+            for (const auto id : relaysOf[net])
+                if (pathRelays_.at(id).target == net &&
                     sir::insideInstance(design_, design_.process(id).instance, cell))
                     relays.push_back(id);
             // With no driver inside the cell, the paths have nothing to
@@ -1061,6 +1078,7 @@ void Lowerer::checkModulePathDrivers() {
             const auto id = sir::ProcessId{static_cast<std::uint32_t>(design_.processes.size())};
             design_.processes.push_back(std::move(relay));
             pathRelays_[id] = {privateNet, net, where};
+            relaysOf[net].push_back(id);
             strengthNets_.try_emplace(privateNet, where);
             strengthNets_.try_emplace(net, where);
             for (const auto i : members) {
@@ -1335,6 +1353,21 @@ void Lowerer::delayVariablePort(sir::InstanceId cell, sir::SlotId variable,
 
 void Lowerer::finishModulePaths() {
     if (numErrors_ != 0) return;
+    std::map<sir::ProcessId, std::uint32_t> firstOrigin;
+    for (std::uint32_t i = 0; i < design_.strengthOrigins.size(); ++i)
+        firstOrigin.try_emplace(design_.strengthOrigins[i].owner, i);
+    const auto ends = [](const sir::ModulePath& row) {
+        const auto range = [](const sir::SlotRange& r) {
+            return std::tuple{r.slot, r.firstElem, r.numElems, r.lsb, r.width};
+        };
+        return std::tuple{row.instance, row.sourceDeclaration, row.destinationDeclaration,
+                          range(row.source), range(row.destination)};
+    };
+    std::set<decltype(ends(std::declval<const sir::ModulePath&>()))> unconditional;
+    for (const auto& pending : modulePaths_)
+        if (pending.row.enable == sir::ModulePathEnable::Always &&
+            pending.row.edge == sir::Edge::Any)
+            unconditional.insert(ends(pending.row));
     for (auto& pending : modulePaths_) {
         auto row = pending.row;
         const auto at = pending.symbol->location;
@@ -1342,11 +1375,9 @@ void Lowerer::finishModulePaths() {
             if (row.functionalOwner == sir::kNone) continue;
             // The relay's origins are one per bit of its private net, from
             // the least significant.
-            for (std::uint32_t i = 0; i < design_.strengthOrigins.size(); ++i)
-                if (design_.strengthOrigins[i].owner == row.functionalOwner) {
-                    row.origin = sir::StrengthOriginId{i + row.functional.lsb};
-                    break;
-                }
+            if (const auto first = firstOrigin.find(row.functionalOwner);
+                first != firstOrigin.end())
+                row.origin = sir::StrengthOriginId{first->second + row.functional.lsb};
             if (row.origin == sir::kNone)
                 unsupported(at, "specify destination without its original physical origin");
             // A path declared twice is two paths (O12). 30.4.4.4: the
@@ -1354,16 +1385,7 @@ void Lowerer::finishModulePaths() {
             // edge-sensitive. An unconditional simple path beside it is
             // illegal; an unconditional edge-sensitive one does not turn it
             // off (O12).
-            if (row.enable == sir::ModulePathEnable::IfNone &&
-                std::ranges::any_of(modulePaths_, [&](const auto& other) {
-                    return other.row.instance == row.instance &&
-                           other.row.sourceDeclaration == row.sourceDeclaration &&
-                           other.row.destinationDeclaration == row.destinationDeclaration &&
-                           other.row.source == row.source &&
-                           other.row.destination == row.destination &&
-                           other.row.enable == sir::ModulePathEnable::Always &&
-                           other.row.edge == sir::Edge::Any;
-                }))
+            if (row.enable == sir::ModulePathEnable::IfNone && unconditional.contains(ends(row)))
                 declarationError(at, "ifnone path with an unconditional simple path for the same "
                                      "input and output (IEEE 1800-2023 30.4.4.4)");
             design_.modulePaths.push_back(row);

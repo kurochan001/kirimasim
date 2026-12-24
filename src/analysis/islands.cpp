@@ -21,26 +21,51 @@ constexpr char kProducer[] = "islands-v2";
 using Graph = std::vector<std::vector<std::uint32_t>>;
 using Index = std::uint32_t;
 
+// The places of a range in its slot, counted bit by bit and element by element:
+// from the first to past the last. Ranges that share a bit share a place.
+std::pair<std::uint64_t, std::uint64_t> places(const sir::Slot& slot, const sir::SlotRange& r) {
+    const std::uint64_t width = slot.type.width;
+    const auto end = r.endElem(sir::elementCount(slot));
+    const auto first = r.firstElem * width + r.lsb;
+    return {first, end == 0 ? first : (end - 1) * width + r.endBit(slot.type.width)};
+}
+
 Graph dependencies(const sir::Design& d, const std::vector<IslandCandidate>& rows) {
     struct Reader {
         Index process;
         sir::SlotRange range;
+        std::uint64_t first, end;  ///< end: the furthest of this reader and those before it.
     };
     std::vector<std::vector<Reader>> readers(d.slots.size());
     for (Index i = 0; i < rows.size(); ++i)
         if (rows[i].reasons.empty())
-            for (const auto r : rows[i].inputs)
-                readers[r.slot.index()].push_back({i, r});
+            for (const auto r : rows[i].inputs) {
+                const auto [first, end] = places(d.slot(r.slot), r);
+                readers[r.slot.index()].push_back({i, r, first, end});
+            }
+    for (auto& list : readers) {
+        std::ranges::sort(list, {}, &Reader::first);
+        for (std::size_t i = 1; i < list.size(); ++i)
+            list[i].end = std::max(list[i].end, list[i - 1].end);
+    }
     Graph next(rows.size());
     for (Index i = 0; i < rows.size(); ++i) {
         if (!rows[i].reasons.empty()) continue;
-        for (auto r : rows[i].immediate)
-            for (const auto& reader : readers[r.slot.index()])
+        for (auto r : rows[i].immediate) {
+            // A netlist can read and write each bit of a wide vector on its
+            // own, so only the readers near the written bits are compared.
+            const auto [first, end] = places(d.slot(r.slot), r);
+            const auto& list = readers[r.slot.index()];
+            for (auto at = std::ranges::lower_bound(list, end, {}, &Reader::first);
+                 at != list.begin() && std::prev(at)->end > first; --at) {
+                const auto& reader = *std::prev(at);
                 // An always @* does not wait while it runs, so what it
                 // writes itself does not wake it.
                 if (sir::overlaps(d.slot(r.slot), r, reader.range) &&
                     (reader.process != i || d.processes[i].kind != sir::ProcessKind::CombAt))
                     next[i].push_back(reader.process);
+            }
+        }
         std::ranges::sort(next[i]);
         next[i].erase(std::unique(next[i].begin(), next[i].end()), next[i].end());
     }

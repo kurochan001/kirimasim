@@ -2580,6 +2580,9 @@ private:
     std::map<NetBit, PortBit> portBits_;
     std::optional<std::vector<sir::SlotRange>> staticNetBits(const ast::Expression&,
                                                              bool netsOnly = true);
+    /// The same for count bits from the bit at first alone.
+    std::optional<std::vector<sir::SlotRange>>
+    staticNetBits(const ast::Expression&, bool netsOnly, std::uint64_t first, std::uint64_t count);
     std::map<const ast::Symbol*, sir::SlotId> clockingEvents_;
     std::map<const ast::ProceduralBlockSymbol*, const ast::TimingControl*> inferredClocks_;
     using HistoryTermKey = std::tuple<sir::SlotId, std::uint32_t, std::uint32_t, sir::Edge,
@@ -2690,6 +2693,11 @@ private:
     /// reached through ports of several modules has one in each.
     std::map<std::pair<sir::InstanceId, const ast::ValueSymbol*>, sir::SlotId>
         modulePathDeclarations_;
+    /// The places in the design's names by the hash of the path, as far as
+    /// they were read. Names are only added.
+    // kirimasim: unordered-ok looked up only, and every match gets the same slot
+    std::unordered_multimap<std::size_t, std::size_t> namePlaces_;
+    std::size_t namesRead_ = 0;
     sir::SlotId modulePathDeclaration(const ast::ValueSymbol&);
     void prescanModulePaths(const ast::InstanceSymbol&, sir::InstanceId);
     void prepareModulePaths();
