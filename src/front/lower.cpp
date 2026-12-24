@@ -722,6 +722,14 @@ void Lowerer::report(slang::SourceLocation sl, std::string_view what, std::strin
 
 sir::SourceLoc Lowerer::loc(slang::SourceLocation sl) {
     if (!sl.valid()) return {};
+    // Most of what is made after each other is written on one line.
+    const auto onLine = [&](slang::SourceLocation at) -> sir::SourceLoc {
+        return {line_.file, line_.number,
+                static_cast<std::uint32_t>(at.offset() - line_.begin) + 1};
+    };
+    if (sl.buffer().getId() == line_.buffer && sl.offset() >= line_.begin &&
+        sl.offset() < line_.end)
+        return onLine(sl);
     // Text expanded from a macro, its arguments included, is placed at the
     // outermost invocation, in the file where that is written; included text
     // stays in its file. So every number of the table names a file buffer,
@@ -735,8 +743,16 @@ sir::SourceLoc Lowerer::loc(slang::SourceLocation sl) {
         design_.sources.emplace_back(file.second);
         it = fileIds_.emplace(file, id).first;
     }
-    return {it->second, static_cast<std::uint32_t>(sm_.getLineNumber(sl)),
-            static_cast<std::uint32_t>(sm_.getColumnNumber(sl))};
+    const auto text = sm_.getSourceText(sl.buffer());
+    const auto offset = std::min<std::size_t>(sl.offset(), text.size());
+    const auto before = text.substr(0, offset).find_last_of("\r\n");
+    const auto after = text.find_first_of("\r\n", offset);
+    line_ = {.buffer = sl.buffer().getId(),
+             .begin = before == std::string_view::npos ? 0 : before + 1,
+             .end = after == std::string_view::npos ? text.size() : after,
+             .file = it->second,
+             .number = static_cast<std::uint32_t>(sm_.getLineNumber(sl))};
+    return onLine(sl);
 }
 
 sir::Type Lowerer::typeOf(const ast::Type& type, slang::SourceLocation sl) {

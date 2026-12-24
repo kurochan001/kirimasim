@@ -323,6 +323,8 @@ public:
     Dominators(const std::vector<std::vector<Block>>& successors, const std::vector<bool>& waits)
         : order_(successors.size(), kOutside), first_(successors.size()), last_(successors.size()),
           waited_(successors.size()) {
+        // A block of its own is asked about no other.
+        if (successors.size() < 2) return;
         const auto blocks = reversePostorder(successors);
         std::vector<std::vector<std::uint32_t>> before(blocks.size());
         for (std::uint32_t k = 0; k < blocks.size(); ++k)
@@ -2244,13 +2246,14 @@ private:
 
         for (std::size_t b = 0; b < nb; ++b) {
             const auto& instrs = blocks[b].instrs;
+            const auto where = bw(b);
             for (std::size_t k = 0; k < instrs.size(); ++k) {
                 const Instr& in = instrs[k];
                 for (const Operand& o : in.operands) {
                     if (o.kind != Operand::Kind::Temp) continue;
-                    const std::string t = "temp %t" + std::to_string(o.id);
+                    const auto t = [&] { return "temp %t" + std::to_string(o.id); };
                     if (o.id >= nt || defBlock[o.id] < 0) {
-                        error(bw(b), "use of undefined " + t, in.loc);
+                        error(where, "use of undefined " + t(), in.loc);
                         continue;
                     }
                     const auto from = static_cast<Block>(defBlock[o.id]);
@@ -2258,13 +2261,13 @@ private:
                     const bool ok =
                         from == to ? defIndex[o.id] < static_cast<long>(k) : dominates(from, to);
                     if (!ok) {
-                        error(bw(b), t + " is not defined before use", in.loc);
+                        error(where, t() + " is not defined before use", in.loc);
                     } else if (from != to && dominates.crossesWait(from, to)) {
                         // SIR_SPEC.md 5.1
-                        error(bw(b), t + " is used after a wait", in.loc);
+                        error(where, t() + " is used after a wait", in.loc);
                     }
                 }
-                checkInstr(body, bw(b), in, tempType, k ? &instrs[k - 1] : nullptr);
+                checkInstr(body, where, in, tempType, k ? &instrs[k - 1] : nullptr);
             }
         }
     }

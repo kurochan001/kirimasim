@@ -2428,6 +2428,13 @@ private:
     std::vector<const ast::GenericClassDefSymbol*> genericClassStatics_;
     /// The row whose static-init initializes a generic class's specializations.
     std::map<const ast::GenericClassDefSymbol*, sir::InstanceId> genericRows_;
+    /// The line of a file buffer that loc gave last: its text and its place.
+    struct Line {
+        std::uint32_t buffer = 0;
+        std::size_t begin = 0, end = 0;
+        std::uint32_t file = 0, number = 0;
+    };
+    Line line_;
     /// The values of the iterators of the with clauses being lowered, and
     /// where in their arrays those of array methods are.
     std::map<const ast::Symbol*, ArrayItem> iterators_;
