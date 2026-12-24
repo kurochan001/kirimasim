@@ -93,8 +93,8 @@ Verilator or Xezim passes 58 of the 132 tests that kirimasim reports as unsuppor
 1. **The two forms that stop UVM.** 57 UVM tests go on. Later on 2026-12-24 a closer look showed that `uvm_sequence_library` needs three more forms ([proposal](uvm-library-forms-proposal.md)).
 2. **Ports made of several signals** (67 tests). Icarus Verilog, Lyra and Xezim have them. Done on 2026-12-24 ([proposal and result](multi-signal-ports-proposal.md)).
 3. **Tagged unions and pattern matching** (98 tests), one mechanism. Done on 2026-12-24 ([proposal and result](tagged-unions-proposal.md)).
-4. **The rest of P16:** assertions and checkers (248 tests). Its plan is approved.
-5. **VPI,** split along #265 to #273, with the [object model](vpi-object-model-proposal.md) as its base.
+4. **The rest of P16:** assertions and checkers (248 tests). Done on 2026-12-24 ([exit record](p16-exit.md)).
+5. **VPI,** split along #265 to #273, with the [object model](vpi-object-model-proposal.md) as its base. Its first two parts were done on 2026-12-24.
 
 The option to override a parameter is small and depends on none of these, so it can go in at any time. It needs an amendment of [CLI.md](../spec/CLI.md) ([proposal](parameter-override-proposal.md)).
 

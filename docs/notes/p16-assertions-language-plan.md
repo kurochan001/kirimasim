@@ -2,7 +2,7 @@
 
 [日本語](p16-assertions-language-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-14. Base `84430350`. Status: **approved on 2026-12-14**, with the recommended answer to each question. It was written at the maintainer's request: item A3 of the [handoff of 2026-12-14](claude-code-handoff-2026-12-14.md), step 2. The number P16 was approved with it (question 1). Nothing in `docs/spec/`, `CLAUDE.md`, the tests or the code changes with this note; the README's phase table gained the line below. The amendments it needs are listed in "Places of the specifications" and in "Approvals this plan needs". Clauses are those of IEEE 1800-2023.
+Date: 2026-12-14. Base `84430350`. Status: **complete on 2026-12-24** ([exit record](p16-exit.md)); approved on 2026-12-14, with the recommended answer to each question. It was written at the maintainer's request: item A3 of the [handoff of 2026-12-14](claude-code-handoff-2026-12-14.md), step 2. The number P16 was approved with it (question 1). Nothing in `docs/spec/`, `CLAUDE.md`, the tests or the code changes with this note; the README's phase table gained the line below. The amendments it needs are listed in "Places of the specifications" and in "Approvals this plan needs". Clauses are those of IEEE 1800-2023.
 
 ## Purpose
 

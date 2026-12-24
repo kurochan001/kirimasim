@@ -1,0 +1,334 @@
+{
+ "purpose": "P16 M8: the cost of the forms of P16 (docs/notes/p16-exit.md, \"Speed\").",
+ "method": "p16_speed.py: host instructions retired, the least of three runs, (+cycles=110000 less +cycles=10000) over the difference of the cycles.",
+ "host": "macOS-27.3-arm64-arm-64bit-Mach-O; other work ran at the same time",
+ "builds": {
+  "before": {
+   "version": "kirimasim 0.7.3 (commit 3f1a113806b9), built with AppleClang 21.0.0.21000503",
+   "sha256": "1d75ee595044f52a0c0afc42e8cb4dab0c009c000b337ecbdd0aded0dbd72635"
+  },
+  "after": {
+   "version": "kirimasim 0.7.3 (commit 8f2bb21a827d), built with AppleClang 21.0.0.21000503",
+   "sha256": "bb9d7e966aa47912d0b9a100d3b6dd8169736e7c63c535eaf249a0e86d4302af"
+  }
+ },
+ "forms": {
+  "vm": {
+   "NONE": {
+    "before": {
+     "instructions_per_cycle": 14387.2,
+     "of_the_form": 0.0
+    },
+    "after": {
+     "instructions_per_cycle": 14521.8,
+     "of_the_form": 0.0
+    }
+   },
+   "POSEDGE": {
+    "before": {
+     "instructions_per_cycle": 24045.1,
+     "of_the_form": 9657.9
+    },
+    "after": {
+     "instructions_per_cycle": 24790.7,
+     "of_the_form": 10268.9
+    }
+   },
+   "PAST": {
+    "before": {
+     "instructions_per_cycle": 24733.2,
+     "of_the_form": 10346.1
+    },
+    "after": {
+     "instructions_per_cycle": 25453.7,
+     "of_the_form": 10931.9
+    }
+   },
+   "SYNC_ABORT": {
+    "before": {
+     "instructions_per_cycle": 25579.9,
+     "of_the_form": 11192.8
+    },
+    "after": {
+     "instructions_per_cycle": 26470.4,
+     "of_the_form": 11948.6
+    }
+   },
+   "UNBOUNDED": {
+    "before": {
+     "instructions_per_cycle": 23119.3,
+     "of_the_form": 8732.1
+    },
+    "after": {
+     "instructions_per_cycle": 23895.8,
+     "of_the_form": 9374.0
+    }
+   },
+   "RANDCASE": {
+    "before": {
+     "instructions_per_cycle": 17689.1,
+     "of_the_form": 3302.0
+    },
+    "after": {
+     "instructions_per_cycle": 17807.3,
+     "of_the_form": 3285.5
+    }
+   },
+   "RANDSEQUENCE": {
+    "before": {
+     "instructions_per_cycle": 16893.0,
+     "of_the_form": 2505.9
+    },
+    "after": {
+     "instructions_per_cycle": 17005.9,
+     "of_the_form": 2484.1
+    }
+   },
+   "NEGEDGE": {
+    "after": {
+     "instructions_per_cycle": 25369.7,
+     "of_the_form": 10847.9
+    }
+   },
+   "IFF": {
+    "after": {
+     "instructions_per_cycle": 22303.1,
+     "of_the_form": 7781.3
+    }
+   },
+   "CHANGE": {
+    "after": {
+     "instructions_per_cycle": 32629.0,
+     "of_the_form": 18107.2
+    }
+   },
+   "CLOCKING": {
+    "after": {
+     "instructions_per_cycle": 21344.2,
+     "of_the_form": 6822.3
+    }
+   },
+   "PAST_GATED": {
+    "after": {
+     "instructions_per_cycle": 25853.6,
+     "of_the_form": 11331.8
+    }
+   },
+   "IN_ALWAYS": {
+    "after": {
+     "instructions_per_cycle": 26684.1,
+     "of_the_form": 12162.3
+    }
+   },
+   "IN_CHECKER": {
+    "after": {
+     "instructions_per_cycle": 24818.6,
+     "of_the_form": 10296.8
+    }
+   },
+   "TWO_CLOCKS": {
+    "after": {
+     "instructions_per_cycle": 32479.4,
+     "of_the_form": 17957.5
+    }
+   },
+   "FUTURE": {
+    "after": {
+     "instructions_per_cycle": 26356.1,
+     "of_the_form": 11834.3
+    }
+   },
+   "ASYNC_ABORT": {
+    "after": {
+     "instructions_per_cycle": 28214.9,
+     "of_the_form": 13693.1
+    }
+   },
+   "RECURSIVE": {
+    "after": {
+     "instructions_per_cycle": 23075.9,
+     "of_the_form": 8554.1
+    }
+   },
+   "OUTPUT_ARGUMENT": {
+    "after": {
+     "instructions_per_cycle": 41789.2,
+     "of_the_form": 27267.4
+    }
+   }
+  },
+  "native": {
+   "NONE": {
+    "before": {
+     "instructions_per_cycle": 13254.7,
+     "of_the_form": 0.0
+    },
+    "after": {
+     "instructions_per_cycle": 13372.8,
+     "of_the_form": 0.0
+    }
+   },
+   "POSEDGE": {
+    "before": {
+     "instructions_per_cycle": 22864.2,
+     "of_the_form": 9609.5
+    },
+    "after": {
+     "instructions_per_cycle": 23628.8,
+     "of_the_form": 10256.0
+    }
+   },
+   "PAST": {
+    "before": {
+     "instructions_per_cycle": 23545.0,
+     "of_the_form": 10290.3
+    },
+    "after": {
+     "instructions_per_cycle": 24313.9,
+     "of_the_form": 10941.1
+    }
+   },
+   "SYNC_ABORT": {
+    "before": {
+     "instructions_per_cycle": 24415.1,
+     "of_the_form": 11160.4
+    },
+    "after": {
+     "instructions_per_cycle": 25293.1,
+     "of_the_form": 11920.3
+    }
+   },
+   "UNBOUNDED": {
+    "before": {
+     "instructions_per_cycle": 21958.6,
+     "of_the_form": 8703.9
+    },
+    "after": {
+     "instructions_per_cycle": 22735.6,
+     "of_the_form": 9362.8
+    }
+   },
+   "RANDCASE": {
+    "before": {
+     "instructions_per_cycle": 16529.9,
+     "of_the_form": 3275.2
+    },
+    "after": {
+     "instructions_per_cycle": 16649.2,
+     "of_the_form": 3276.4
+    }
+   },
+   "RANDSEQUENCE": {
+    "before": {
+     "instructions_per_cycle": 15724.9,
+     "of_the_form": 2470.2
+    },
+    "after": {
+     "instructions_per_cycle": 15839.8,
+     "of_the_form": 2467.0
+    }
+   },
+   "NEGEDGE": {
+    "after": {
+     "instructions_per_cycle": 24224.4,
+     "of_the_form": 10851.5
+    }
+   },
+   "IFF": {
+    "after": {
+     "instructions_per_cycle": 21170.5,
+     "of_the_form": 7797.7
+    }
+   },
+   "CHANGE": {
+    "after": {
+     "instructions_per_cycle": 31468.5,
+     "of_the_form": 18095.7
+    }
+   },
+   "CLOCKING": {
+    "after": {
+     "instructions_per_cycle": 20177.2,
+     "of_the_form": 6804.4
+    }
+   },
+   "PAST_GATED": {
+    "after": {
+     "instructions_per_cycle": 24689.6,
+     "of_the_form": 11316.8
+    }
+   },
+   "IN_ALWAYS": {
+    "after": {
+     "instructions_per_cycle": 25505.4,
+     "of_the_form": 12132.6
+    }
+   },
+   "IN_CHECKER": {
+    "after": {
+     "instructions_per_cycle": 23639.3,
+     "of_the_form": 10266.5
+    }
+   },
+   "TWO_CLOCKS": {
+    "after": {
+     "instructions_per_cycle": 31311.8,
+     "of_the_form": 17939.0
+    }
+   },
+   "FUTURE": {
+    "after": {
+     "instructions_per_cycle": 25210.5,
+     "of_the_form": 11837.6
+    }
+   },
+   "ASYNC_ABORT": {
+    "after": {
+     "instructions_per_cycle": 27094.5,
+     "of_the_form": 13721.6
+    }
+   },
+   "RECURSIVE": {
+    "after": {
+     "instructions_per_cycle": 21903.7,
+     "of_the_form": 8530.9
+    }
+   },
+   "OUTPUT_ARGUMENT": {
+    "after": {
+     "instructions_per_cycle": 40609.1,
+     "of_the_form": 27236.2
+    }
+   }
+  }
+ },
+ "without_assertions": {
+  "design": "Ibex running CoreMark, as in docs/measurements/2026-12-23/ibex-coremark.json, core.sir and ram.hex by its hashes",
+  "input_sha256": {
+   "core.sir": "dc4dfdc46933044766fdc65714d681145ffd8e61a36858e307b901d5357071ba",
+   "ram.hex": "6af83d1f86eec882a9ef5791872d7520b82dc86367bab922d60a8277b8804e98"
+  },
+  "instructions_per_cycle": {
+   "vm-2": {
+    "before": 840915,
+    "after": 841517,
+    "same_output": true
+   },
+   "vm-4": {
+    "before": 841138,
+    "after": 843049,
+    "same_output": true
+   },
+   "native-2": {
+    "before": 308600,
+    "after": 309175,
+    "same_output": true
+   },
+   "native-4": {
+    "before": 313528,
+    "after": 313778,
+    "same_output": true
+   }
+  }
+ }
+}
