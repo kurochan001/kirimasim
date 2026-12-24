@@ -295,6 +295,7 @@ PLACES = {'module': ('', '', 'top.', 'top'),
           'interface': ('interface held;', 'endinterface', 'top.u.', 'top.u'),
           'program': ('program held;', 'endprogram', 'top.u.', 'top.u'),
           'package': ('package pack;', 'endpackage', 'pack::', 'pack::'),
+          'unit': ('', '', '$unit::', '$unit::'),
           'generate': ('if (1) begin : g', 'end', 'top.g.', 'top.g'),
           'class': ('class outer;', 'endclass', 'top.outer::', 'top.outer')}
 
@@ -326,7 +327,7 @@ def cases():
             if place == 'class' and outside:
                 continue  # A class in a class has no bodies outside (8.24).
             body = '\n'.join([head, *text, *([] if place == 'class' else outside), tail])
-            wide = place in ('interface', 'program', 'package')
+            wide = place in ('interface', 'program', 'package', 'unit')
             names = [f'{path}{within + "::" if within else ""}{c.name}' for c, within in classes]
             probe = f'initial #1 $classes({", ".join(chr(34) + n + chr(34) for n in names)});'
             unit = 'held u();' if place in ('interface', 'program') else ''

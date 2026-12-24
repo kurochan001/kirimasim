@@ -46,6 +46,12 @@ def method_scopes():
 EDGE_CASES = [
     ('real_function', 'module top;initial $display("%.2f",$edge_real());endmodule', '2.25\n'),
     ('automatic_scope', 'module top;task automatic run();$edge_scope();endtask initial run();endmodule', 'scope ok\n'),
+    ('unit_function_scope', 'function automatic void inner();$edge_scope();endfunction module top;initial inner();endmodule', 'scope ok\n'),
+    ('unit_block_scope', 'task run();begin:b $edge_scope();end endtask module top;initial run();endmodule', 'scope ok\n'),
+    ('package_names', 'package p;int g=1;localparam int P=5;function automatic void f(ref int r);static int s=3;$edge_names(g,P,s,r);endfunction class c;static int n=9;function void show();$edge_names(n);endfunction endclass endpackage module top;import p::*;c h=new;initial begin p::f(g);h.show();end endmodule',
+     'p::f of p::: p::g=1 p::P=5 p::f.s=3 p::g=1\np::c::show of p::: p::c::n=9\n'),
+    ('unit_names', 'int g=1;localparam int P=5;function automatic void f(ref int r);static int s=3;begin:b $edge_names(g,P,s,r);end endfunction class c;static int n=9;function void show();$edge_names(n);endfunction endclass module top;c h=new;initial begin f(g);h.show();end endmodule',
+     '$unit::f.b of $unit::: $unit::g=1 $unit::P=5 $unit::f.s=3 $unit::g=1\n$unit::c::show of $unit::: $unit::c::n=9\n'),
     ('nested_function_scope', 'module top;function automatic void inner();$edge_scope();endfunction function automatic void outer();inner();endfunction initial outer();endmodule', 'scope ok\n'),
     ('readonly_expression', 'module top;initial $edge_errors(1+2);endmodule', 'errors ok\n'),
     ('descriptor_copy', 'module top;int a=3;initial begin $edge_later(a);a=9;end endmodule', 'later 9\n'),

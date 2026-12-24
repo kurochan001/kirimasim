@@ -93,10 +93,11 @@ constexpr std::array<ScopeRow, 60> scopeRows{{
     {vpiModule, true, sameType},
     {vpiInterface, true, sameType},
     {vpiProgram, true, sameType},
-    // 37.5: a package is an instance too, but not of a design's hierarchy.
+    // 37.5 and 37.10: a package is an instance too, but not of a design's
+    // hierarchy, and so is a compilation unit.
     {vpiInstance, true,
      [](PLI_INT32, const VpiObjectInfo& o) {
-         return instanceType(o.kind) || (o.kind == vpiPackage && !o.unitScope);
+         return instanceType(o.kind) || o.kind == vpiPackage;
      }},
     {vpiGenScope, false, sameType},
     {vpiPort, false, sameType},
@@ -421,6 +422,34 @@ extern "C" void vpi_get_cb_info(vpiHandle handle, p_cb_data data) {
         return 1;
     });
 }
+vpiHandle Host::handleOf(std::string path) {
+    // The full name of a package.
+    if (path.size() > 2 && path.ends_with("::")) path.resize(path.size() - 2);
+    if (auto* object = namedObject(*this, path)) return reinterpret_cast<vpiHandle>(object);
+    if (const auto made = modelNamed(path)) return made;
+    // Resolve members and declared array indices only after exact (including
+    // escaped) names.
+    const auto bracket = path.rfind('[');
+    if (bracket != std::string::npos && path.back() == ']') {
+        const auto digits = std::string_view(path).substr(bracket + 1, path.size() - bracket - 2);
+        PLI_INT32 index = 0;
+        const auto parsed = std::from_chars(digits.data(), digits.data() + digits.size(), index);
+        if (parsed.ec == std::errc{} && parsed.ptr == digits.data() + digits.size()) {
+            path.resize(bracket);
+            if (const auto base = handleOf(std::move(path)))
+                return vpi_handle_by_index(base, index);
+        }
+        return nullptr;
+    }
+    if (const auto dot = path.rfind('.'); dot != std::string::npos && dot + 1 < path.size()) {
+        const auto member = path.substr(dot + 1);
+        path.resize(dot);
+        const auto base = handleOf(std::move(path));
+        const auto found = base ? members(base, member) : std::nullopt;
+        if (found && !found->empty()) return found->front();
+    }
+    return nullptr;
+}
 extern "C" vpiHandle vpi_handle_by_name(PLI_BYTE8* name, vpiHandle scope) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {
         if (!name) {
@@ -428,45 +457,15 @@ extern "C" vpiHandle vpi_handle_by_name(PLI_BYTE8* name, vpiHandle scope) {
             return vpiHandle{};
         }
         std::string path = name;
-        if (scope) {
-            if (!h.get(scope)) return vpiHandle{};
-            const auto prefix = h.info(scope).name;
-            if (!prefix.empty())
-                path = prefix +
-                       ((h.info(scope).kind == vpiPackage || h.info(scope).kind == vpiClassDefn)
-                            ? "::"
-                            : ".") +
-                       path;
-        }
-        // The full name of a package.
-        if (path.size() > 2 && path.ends_with("::")) path.resize(path.size() - 2);
-        if (auto* object = namedObject(h, path))
-            return object->info.unitScope ? vpiHandle{} : reinterpret_cast<vpiHandle>(object);
-        if (const auto made = h.modelNamed(path)) return made;
-        // Resolve members and declared array indices only after exact (including
-        // escaped) names.
-        const auto bracket = path.rfind('[');
-        if (bracket != std::string::npos && path.back() == ']') {
-            const auto digits =
-                std::string_view(path).substr(bracket + 1, path.size() - bracket - 2);
-            PLI_INT32 index = 0;
-            const auto parsed =
-                std::from_chars(digits.data(), digits.data() + digits.size(), index);
-            if (parsed.ec == std::errc{} && parsed.ptr == digits.data() + digits.size()) {
-                path.resize(bracket);
-                const auto base = vpi_handle_by_name(path.data(), nullptr);
-                if (base) return vpi_handle_by_index(base, index);
-            }
-            return vpiHandle{};
-        }
-        if (const auto dot = path.rfind('.'); dot != std::string::npos && dot + 1 < path.size()) {
-            const auto member = path.substr(dot + 1);
-            path.resize(dot);
-            const auto base = vpi_handle_by_name(path.data(), nullptr);
-            const auto found = base ? h.members(base, member) : std::nullopt;
-            if (found && !found->empty()) return found->front();
-        }
-        return vpiHandle{};
+        // 3.12.1: nothing outside a compilation unit names what it declares.
+        // The handle of the unit, or of what is in it, tells which one is meant.
+        if (!scope) return path.starts_with("$unit") ? vpiHandle{} : h.handleOf(std::move(path));
+        if (!h.get(scope)) return vpiHandle{};
+        const auto around = h.info(scope);
+        if (!around.name.empty())
+            path = around.name +
+                   (around.kind == vpiPackage || around.kind == vpiClassDefn ? "::" : ".") + path;
+        return h.handleOf(std::move(path));
     });
 }
 extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
@@ -1654,7 +1653,7 @@ PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, Edition edition)
                     return static_cast<char*>(nullptr);
                 const auto dot = info.name.rfind('.');
                 h.scratch = !info.leafName.empty()     ? info.leafName
-                            : dot == std::string::npos ? info.name
+                            : dot == std::string::npos ? fullName(info.name)
                                                        : info.name.substr(dot + 1);
                 break;
             }

@@ -15,12 +15,16 @@
 
 /// The full name of an object as the source has it. The storage of variables
 /// that share one, in blocks without a name, adds "~2", "~3" to it
-/// (SIR_SPEC.md 3.1), which no identifier ends with.
-inline std::string_view fullName(std::string_view name) {
+/// (SIR_SPEC.md 3.1), which no identifier ends with. The second and later
+/// compilation units are "$unit#2", "$unit#3" (7.1), and have one name for an
+/// application (IEEE 1800-2023 37.10, detail 5).
+inline std::string fullName(std::string_view name) {
     const auto end = name.find_last_not_of("0123456789");
-    return end != std::string_view::npos && end + 1 < name.size() && name[end] == '~'
-               ? name.substr(0, end)
-               : name;
+    if (end != std::string_view::npos && end + 1 < name.size() && name[end] == '~')
+        name = name.substr(0, end);
+    if (!name.starts_with("$unit#")) return std::string(name);
+    const auto rest = name.find("::");
+    return "$unit" + std::string(rest == std::string_view::npos ? "" : name.substr(rest));
 }
 
 namespace kirimasim::kernel {
@@ -249,6 +253,8 @@ struct Vpi::Impl {
     vpiHandle modelMake(std::uint32_t row);
     vpiHandle modelHandle(std::uint32_t row);
     vpiHandle modelNamed(std::string_view path);
+    /// The object that a full name stands for, NULL without one.
+    vpiHandle handleOf(std::string path);
     std::vector<vpiHandle> modelTargets(const VpiModelObject&, vpiHandle self, PLI_INT32 relation);
     /// 37.11: an instance has arrows both to the arrays of instances that it
     /// holds and to the one that it is an element of; which one `target` is.

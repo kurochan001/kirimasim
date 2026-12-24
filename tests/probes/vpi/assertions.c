@@ -1,5 +1,6 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include "by_name.h"
 #include "sv_vpi_user.h"
 #include <stdio.h>
 #include <string.h>
@@ -82,7 +83,9 @@ static vpiHandle found(vpiHandle h, PLI_INT32 type) {
             if (!strcmp(text(vpiName, one), text(vpiName, h))) formal = one;
         return formal;
     }
-    return vpi_get_str(vpiFullName, h) ? vpi_handle_by_name(vpi_get_str(vpiFullName, h), NULL) : h;
+    return vpi_get_str(vpiFullName, h)
+               ? by_name(text(vpiFullName, h), vpi_handle(vpiInstance, h))
+               : h;
 }
 static void print(vpiHandle h) {
     vpiHandle it, one, whole;
@@ -269,7 +272,7 @@ static PLI_INT32 assertions(PLI_BYTE8* data) {
         unsigned i;
         v.format = vpiStringVal;
         vpi_get_value(arg, &v);
-        scope = vpi_handle_by_name(v.value.str, NULL);
+        scope = by_name(v.value.str, NULL);
         vpi_printf("%s\n", text(vpiFullName, scope));
         if (vpi_get(vpiType, scope) == vpiTask) {
             one = vpi_handle(vpiStmt, scope);

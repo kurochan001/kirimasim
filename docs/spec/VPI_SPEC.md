@@ -402,7 +402,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Imports (37.12, detail 4).** `vpiImport` gives, by name, what the scope uses of the packages it imports from: parameters, variables, events, tasks, functions, typedefs, enumeration constants, `let` and sequence declarations. What an import only makes visible is not given.
 
-**Packages and the compilation unit (37.10).** Every package except `std` is an object, whatever it declares. The compilation unit scope is the `vpiInstance` of its items, a package with `vpiUnit` 1; no iteration gives it, and its items have no name for `vpi_handle_by_name`.
+**Packages and compilation units (3.12.1, 37.10).** Every package except `std` is an object, whatever it declares, and so is every compilation unit: a package with the name `$unit` and `vpiUnit` 1. `vpi_iterate(vpiInstance, NULL)` gives them after the top-level instances, a unit without declarations too; each file is a unit of its own, or all of them are one with `--single-unit`. A unit has the relations of a package, and the full names of what it declares begin with `$unit::` (detail 5). Two units can give one full name to two objects, so `vpi_handle_by_name` finds none of them without a scope; with a unit, or something in it, as the scope it finds what that unit declares.
 
 **Not provided yet.** The static variables of a task or function that nothing calls have no object, as kirimasim lowers only the subroutines that are called.
 

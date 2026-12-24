@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include <stdio.h>
 #include <string.h>
+#include "by_name.h"
 #include "sv_vpi_user.h"
 
 /* What the scopes of a design hold (IEEE 1800-2023 37.5 to 37.9, 37.10, 37.12,
@@ -26,7 +27,7 @@ static const char* local(vpiHandle h) {
     if (vpi_get(vpiType, h) == vpiClockingBlock && !vpi_get_str(vpiName, h)) return "no name";
     return strncmp(full, "top.", 4) ? full : full + 4;
 }
-enum { MOD = 1, IFACE = 2, PROG = 4, INST = 7, GEN = 8, BLOCK = 16, PACK = 32, CLOCK = 64, MODPORT = 128 };
+enum { MOD = 1, IFACE = 2, PROG = 4, INST = 7, GEN = 8, BLOCK = 16, PACK = 32, CLOCK = 64, MODPORT = 128, UNIT = 256 };
 static int kind(vpiHandle h) {
     switch (vpi_get(vpiType, h)) {
         case vpiModule: return MOD;
@@ -37,7 +38,7 @@ static int kind(vpiHandle h) {
         case vpiNamedFork:
         case vpiTask:
         case vpiFunction: return BLOCK;
-        case vpiPackage: return PACK;
+        case vpiPackage: return vpi_get(vpiUnit, h) ? PACK | UNIT : PACK;
         case vpiClockingBlock: return CLOCK;
         case vpiModport: return MODPORT;
         default: return 0;
@@ -53,6 +54,9 @@ static const struct {
                  {vpiLetDecl, INST | GEN | BLOCK | PACK, "let"},
                  {vpiSequenceDecl, INST | GEN | PACK | CLOCK, "sequence"},
                  {vpiPropertyDecl, CLOCK, "property"},
+                 {vpiClassDefn, UNIT, "class"},
+                 {vpiIntVar, UNIT, "variable"},
+                 {vpiContAssign, MOD, "assign"},
                  {vpiNamedEvent, INST | GEN | BLOCK | PACK, "event"},
                  {vpiNamedEventArray, INST | GEN | BLOCK | PACK, "event array"},
                  {vpiVirtualInterfaceVar, INST | GEN | BLOCK, "virtual interface"},
@@ -98,6 +102,7 @@ static void describe(vpiHandle h, vpiHandle scope) {
     switch (type) {
         case vpiParameter:
         case vpiSpecParam:
+        case vpiIntVar:
             vpi_printf(" = ");
             number(h);
             break;
@@ -119,6 +124,23 @@ static void describe(vpiHandle h, vpiHandle scope) {
             one = vpi_handle(vpiActual, h);
             vpi_printf(", holds %s %s", text(vpiType, one), one ? local(one) : "NULL");
             break;
+        case vpiClassDefn:
+            it = vpi_iterate(vpiVariables, h);
+            while (it && (one = vpi_scan(it))) vpi_printf(" has %s", text(vpiFullName, one));
+            break;
+        case vpiContAssign: {
+            /* Which of the objects with one name an expression stands for. */
+            int unit;
+            it = vpi_iterate(vpiOperand, vpi_handle(vpiRhs, h));
+            while (it && (one = vpi_scan(it))) {
+                vpi_printf(" %s = ", text(vpiFullName, one));
+                number(one);
+                for (unit = 1; unit_at(unit); ++unit)
+                    if (vpi_compare_objects(unit_at(unit), vpi_handle(vpiInstance, one)))
+                        vpi_printf(" of unit %d", unit);
+            }
+            break;
+        }
         case vpiAliasStmt:
             vpi_printf(" %s = %s", text(vpiDecompile, vpi_handle(vpiLhs, h)),
                        text(vpiDecompile, vpi_handle(vpiRhs, h)));
@@ -201,11 +223,11 @@ static void describe(vpiHandle h, vpiHandle scope) {
         vpi_printf(" !module");
     vpi_chk_error(NULL);
     if (type != vpiAliasStmt && type != vpiClockingIODecl && type != vpiIODecl &&
-        type != vpiTypedef && kind(h) != PACK && strcmp(local(h), "no name") &&
+        type != vpiTypedef && type != vpiContAssign && strcmp(local(h), "no name") &&
         !(type >= vpiLongIntTypespec && type <= vpiPackedArrayTypespec)) {
         char full[256];
         snprintf(full, sizeof full, "%s", text(vpiFullName, h));
-        one = vpi_handle_by_name(full, NULL);
+        one = by_name(full, vpi_handle(vpiInstance, h));
         if (!one || !vpi_compare_objects(one, h)) vpi_printf(" !name %s", full);
     }
     vpi_chk_error(NULL);
@@ -225,7 +247,8 @@ static void walk(vpiHandle scope, int depth) {
                            text(vpiFullName, vpi_handle(vpiInstance, one)));
                 continue;
             }
-            if (relations[i].relation != vpiAliasStmt) vpi_printf(" %s", text(vpiName, one));
+            if (relations[i].relation != vpiAliasStmt && relations[i].relation != vpiContAssign)
+                vpi_printf(" %s", text(vpiName, one));
             describe(one, scope);
             if (kind(one)) walk(one, depth + 1);
         }
@@ -250,7 +273,7 @@ static PLI_INT32 scopes(PLI_BYTE8* data) {
         v.format = vpiStringVal;
         vpi_get_value(arg, &v);
         snprintf(name, sizeof name, "%s", v.value.str);
-        at = vpi_handle_by_name(name, NULL);
+        at = by_name(name, NULL);
         vpi_printf("%s %s\n", name, text(vpiType, at));
         if (at) walk(at, 1);
     }

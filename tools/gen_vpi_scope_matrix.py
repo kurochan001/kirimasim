@@ -9,7 +9,8 @@ come from the same tree (IEEE 1800-2023 37.5 to 37.10, 37.12, 37.27, 37.29,
 37.48, 37.76, 37.85). tests/probes/vpi/scopes.c walks a design."""
 
 # The relations in the order in which the application asks them.
-ORDER = ['parameter', 'specparam', 'typedef', 'let', 'sequence', 'property', 'event',
+ORDER = ['parameter', 'specparam', 'typedef', 'let', 'sequence', 'property', 'class', 'variable',
+         'assign', 'event',
          'event array', 'virtual interface', 'alias', 'import', 'clocking', 'modport', 'signal', 'io',
          'instance array', 'gates', 'module', 'interface', 'program', 'loop', 'block', 'begin', 'routine']
 
@@ -23,7 +24,7 @@ class Scope:
 
     def local(self, name):
         """The full name without the first component `top.`."""
-        if self.kind == 'package':
+        if self.kind in ('package', 'unit'):
             return f'{self.path}::{name}'
         return f'{self.path}.{name}' if self.path else name
 
@@ -60,7 +61,7 @@ class Design:
         self.top.source.append(f'initial #1 $scopes({names});')
         lines = []
         for name, scope in self.asked:
-            kind = 'vpiPackage' if scope.kind == 'package' else 'vpiModule'
+            kind = 'vpiPackage' if scope.kind in ('package', 'unit') else 'vpiModule'
             lines += [f'{name} {kind}', *scope.lines(1)]
         # A loop without a name is what one of the cases is about.
         return ('`pragma diagnostic ignore="-Wunnamed-generate"\n' +
@@ -96,6 +97,13 @@ def in_package(design):
     scope = Scope('package', 'pack', 'package pack;', 'endpackage')
     design.definitions.append(scope)
     design.asked.append(('pack', scope))
+    return scope
+
+
+def in_unit(design):
+    scope = Scope('unit', '$unit')
+    design.definitions.append(scope)
+    design.asked.append(('$unit', scope))
     return scope
 
 
@@ -138,7 +146,7 @@ def in_task(design):
     return scope
 
 
-CONTAINERS = [in_top, in_module, in_interface, in_program, in_package, in_block, in_loop,
+CONTAINERS = [in_top, in_module, in_interface, in_program, in_package, in_unit, in_block, in_loop,
               in_begin, in_task]
 
 
@@ -157,8 +165,8 @@ def declarations(design, scope):
 
 
 def sequences(design, scope):
-    where = 'logic a, b;' if scope.kind != 'package' else ''
-    formal = '(a, b)' if scope.kind == 'package' else ''
+    shared = scope.kind in ('package', 'unit')
+    where, formal = ('', '(a, b)') if shared else ('logic a, b;', '')
     scope.add('sequence', 'after', f'{where} sequence after{formal}; a ##1 b; endsequence')
     scope.add('sequence', 'other', f'sequence other{formal}; a and b; endsequence')
 
@@ -328,8 +336,14 @@ def imports(design, scope):
     use = 'sum = a + b + P + f() + half(4) + ON; -> ev;'
     if scope.kind == 'program':
         use += ' #5;'  # The end of the last program ends the simulation (24.7).
-    scope.source.append(f'{text} {use}' if held else f'{text} initial begin : doing\n{use} end')
-    if not held:
+    if scope.kind == 'unit':
+        scope.source.append(f'{text} function void doing();\n{use} endfunction')
+        scope.items.append(('routine', 'doing', Scope('task', '')))
+        scope.add('variable', 'sum = 0')
+    else:
+        scope.source.append(f'{text} {use}' if held else
+                            f'{text} initial begin : doing\n{use} end')
+    if not held and scope.kind != 'unit':
         scope.items.append(('begin', 'doing', Scope('begin', '')))
     # By name. An enumeration constant belongs to its type, not to a scope.
     for kind, name in (('EnumConst', 'ON'), ('Parameter', 'P'), ('IntVar', 'a'), ('IntVar', 'b'),
@@ -388,8 +402,8 @@ def generates(design, scope):
 
 
 MODULES = ('module', 'interface', 'program', 'generate')
-CONTENTS = {declarations: MODULES + ('package', 'begin', 'task'),
-            sequences: MODULES + ('package',),
+CONTENTS = {declarations: MODULES + ('package', 'unit', 'begin', 'task'),
+            sequences: MODULES + ('package', 'unit'),
             specparams: ('module',),
             aliases: ('module', 'interface', 'generate'),
             clocking: MODULES,
@@ -397,11 +411,41 @@ CONTENTS = {declarations: MODULES + ('package', 'begin', 'task'),
             nameless: MODULES,
             views: ('module', 'generate', 'begin', 'task', 'program'),
             instances: ('module', 'interface', 'generate'),
-            imports: MODULES + ('begin', 'task'),
+            imports: MODULES + ('unit', 'begin', 'task'),
             generates: MODULES}
 
 
+def units():
+    """Three files, each a compilation unit of its own (3.12.1). Two declare
+    the same names, which an expression finds in its own file, and the last
+    declares nothing."""
+    texts, lines = [], []
+    for k in (1, 2):
+        first = 10 * k
+        texts.append(f'''class box; static int n; endclass
+int marker = {first}; localparam int P = {first + 1};
+typedef enum {{OFF{k}, ON{k}}} mode; let more(x) = x + P; event e;
+function int get(int x); static int s = 1; localparam int L = {first + 2};
+begin : held localparam int M = {first + 3}; s += M; end return s; endfunction
+module user{k}(output int o); assign o = marker + P; endmodule
+''')
+        lines += ['$unit vpiPackage' if k == 1 else '$unit 2 vpiPackage', f' parameter P = {first + 1}',
+                  ' typedef mode', ' let more', ' class box has $unit::box::n', f' variable marker = {first}', ' event e',
+                  ' routine get', f'  parameter L = {first + 2}', '  begin held',
+                  f'   parameter M = {first + 3}']
+    texts.append('''module top; int x, y; user1 a(x); user2 b(y);
+initial #1 $scopes("$unit", "$unit 2", "$unit 3", "top"); endmodule
+''')
+    lines += ['$unit 3 vpiPackage', 'top vpiModule']
+    for k, name in ((1, 'a'), (2, 'b')):
+        lines += [f' instance {name} vpiModule of user{k} index none',
+                  f'  assign $unit::marker = {10 * k} of unit {k} '
+                  f'$unit::P = {10 * k + 1} of unit {k}']
+    return 'units', texts, lines
+
+
 def cases():
+    yield units()
     for content, kinds in CONTENTS.items():
         for container in CONTAINERS:
             design = Design()
@@ -419,4 +463,5 @@ def cases():
 
 if __name__ == '__main__':
     for name, source, expected in cases():
+        source = source if isinstance(source, str) else '// The next file.\n'.join(source)
         print(f'// {name}\n{source}/*\n' + '\n'.join(expected) + '\n*/')

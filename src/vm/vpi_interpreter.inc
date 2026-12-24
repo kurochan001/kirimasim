@@ -105,7 +105,7 @@ std::vector<kernel::VpiArgument> foreignArguments(const sir::Instr& in, Argument
                 b.slot.width = arg.value.type.width;
                 if (!isFrameRef(r) && !isHeapRef(r)) {
                     const auto source = refSlot(r);
-                    arg.name = d_.slot(source).name;
+                    arg.name = sir::reflectedName(d_, source);
                     b.isSlot = true;
                     b.slot.slot = kernelSlot(source);
                     b.slot.elem = refElem(r);

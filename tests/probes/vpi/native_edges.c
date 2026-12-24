@@ -3,7 +3,7 @@
 /* Original host acceptance cases. No simulator implementation is included. */
 #include <stdlib.h>
 #include <string.h>
-#include <vpi_user.h>
+#include <sv_vpi_user.h>
 
 static vpiHandle argument(void) {
     vpiHandle it = vpi_iterate(vpiArgument, vpi_handle(vpiSysTfCall, NULL));
@@ -47,6 +47,22 @@ static PLI_INT32 scope_call(PLI_BYTE8* unused) {
     vpiHandle scope = vpi_handle(vpiScope, call);
     vpi_printf("scope %s\n",
                scope && vpi_get(vpiLineNo, call) > 0 && vpi_get_str(vpiFile, call) ? "ok" : "BAD");
+    return 0;
+}
+/* The full names of the scope and the instance of a call and of its arguments. */
+static PLI_INT32 names_call(PLI_BYTE8* unused) {
+    (void)unused;
+    vpiHandle call = vpi_handle(vpiSysTfCall, NULL), it = vpi_iterate(vpiArgument, call), arg;
+    vpi_printf("%s", vpi_get_str(vpiFullName, vpi_handle(vpiScope, call)));
+    vpi_printf(" of %s:", vpi_get_str(vpiFullName, vpi_handle(vpiInstance, call)));
+    while (it && (arg = vpi_scan(it))) {
+        s_vpi_value value = {0};
+        value.format = vpiIntVal;
+        vpi_get_value(arg, &value);
+        vpi_printf(" %s", vpi_get_str(vpiFullName, arg));
+        vpi_printf("=%d", (int)value.value.integer);
+    }
+    vpi_printf("\n");
     return 0;
 }
 static PLI_INT32 errors(PLI_BYTE8* unused) {
@@ -138,7 +154,8 @@ static void startup(void) {
         {"$edge_real", real_function, NULL}, {"$edge_scope", scope_call, NULL},
         {"$edge_errors", errors, NULL},      {"$edge_later", timer, "later"},
         {"$edge_expire", timer, "expire"},   {"$edge_lifecycle", lifecycle, NULL},
-        {"$edge_finish", finish_call, NULL}, {"$edge_sync", sync_call, NULL}};
+        {"$edge_finish", finish_call, NULL}, {"$edge_sync", sync_call, NULL},
+        {"$edge_names", names_call, NULL}};
     for (unsigned i = 0; i < sizeof(entries) / sizeof(entries[0]); ++i) {
         s_vpi_systf_data data = {0};
         data.type = i == 2 ? vpiSysFunc : vpiSysTask;

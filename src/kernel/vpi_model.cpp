@@ -606,9 +606,7 @@ vpiHandle Vpi::Impl::modelHandle(std::uint32_t row) {
     if (!source.declared.empty() && !modelHidden(source)) {
         // An object that reflection knows is the same object here.
         const Quiet quiet(*this);
-        std::string path = source.declared;
-        if (const auto known = vpi_handle_by_name(path.data(), nullptr))
-            return modelHandles[row] = known;
+        if (const auto known = handleOf(source.declared)) return modelHandles[row] = known;
     }
     return modelHandles[row] = modelMake(row);
 }
@@ -734,7 +732,7 @@ vpiHandle Vpi::Impl::heldInterface(vpiHandle reference) {
     const auto type = modelRelation(reference, vpiTypespec);
     if (type && *type && modelNumber(*get(*type), vpiIsModPort) == 1)
         name += "." + modelText(*get(*type), vpiDefName).value_or(std::string{});
-    return vpi_handle_by_name(name.data(), nullptr);
+    return handleOf(std::move(name));
 }
 
 std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32 relation) {
@@ -1029,8 +1027,7 @@ std::optional<std::string> Vpi::Impl::modelText(const Object& object, PLI_INT32 
     if (object.kind == Kind::Model) {
         if (property == vpiFile) return object.info.file;
         if (property == vpiName && !source->name.empty()) return source->name;
-        if (property == vpiFullName && !source->declared.empty())
-            return std::string(fullName(source->declared));
+        if (property == vpiFullName && !source->declared.empty()) return fullName(source->declared);
     }
     const auto found = std::ranges::find(source->texts, property, &VpiModelText::property);
     // 37.59: the name of an expression that is one.
@@ -1038,7 +1035,7 @@ std::optional<std::string> Vpi::Impl::modelText(const Object& object, PLI_INT32 
         !source->name.empty())
         return source->name;
     if (found == source->texts.end()) return std::nullopt;
-    return found->value;
+    return property == vpiFullName ? fullName(found->value) : found->value;
 }
 
 bool Vpi::Impl::simple(int kind) noexcept {

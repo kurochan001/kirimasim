@@ -62,14 +62,17 @@ def main():
             name, source, expected, way = row
             folder = root / (name + '_' + way)
             folder.mkdir()
-            (folder / 'design.sv').write_text(source)
+            files = {f'design{i or ""}.sv': text
+                     for i, text in enumerate([source] if isinstance(source, str) else source)}
+            for file, text in files.items():
+                (folder / file).write_text(text)
 
             def start(*options):
                 return bounded_run.run([exe, '--vpi=' + str(plugin), *options], cwd=folder,
                                        timeout=60)
 
             # A net of the matrix can have an output port and other drivers.
-            design = ('--top=top', '-Wno-port-coercion', 'design.sv')
+            design = ('--top=top', '-Wno-port-coercion', *files)
             if way == 'saved':
                 saved = start('--dump-sir=1', *design)
                 (folder / 'design.sir').write_text(saved.stdout)

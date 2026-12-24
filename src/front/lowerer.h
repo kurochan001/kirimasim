@@ -335,6 +335,7 @@ public:
     std::uint32_t reflectStructure(const sir::ForeignObject& place, const ast::Type& type,
                                    const std::string& name, std::vector<sir::ArrayDim> dims,
                                    sir::SlotId first);
+    /// The name in VPI of a variable of a structure type, by its first slot.
     std::string structureName(const ast::ValueSymbol& symbol, sir::SlotId first) const;
     std::string wholeObject(const ast::Symbol& symbol) const;
     static bool reflectable(const sir::Type& type);
@@ -3088,6 +3089,11 @@ private:
     std::optional<sir::InstanceId> rowOf(const ast::Symbol& s);
     /// The row of a package or compilation unit, made on first use.
     sir::InstanceId rowFor(const ast::Symbol& scope);
+    /// The full name that reflection has for a declaration, as
+    /// sir::reflectedName is that of storage. A compilation unit gives no name
+    /// to what it declares (3.12.1), so two of them can declare one name: here
+    /// that of the unit's row comes first (37.10, detail 5).
+    std::string foreignPath(const ast::Symbol& symbol);
     void declareScope(const ast::Scope& scope);
     bool hasClassStatics(const ast::ClassType& type);
     bool hasGenericClassStatics(const ast::GenericClassDefSymbol& type);

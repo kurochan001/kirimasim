@@ -110,8 +110,7 @@ void Lowerer::prepareForeignNets() {
     std::map<std::string, std::pair<sir::SlotId, sir::SourceLoc>> declarations;
     for (const auto& [symbol, id] : slots_)
         if (symbol->kind == ast::SymbolKind::Net)
-            declarations.emplace(symbol->getHierarchicalPath(),
-                                 std::pair{id, loc(symbol->location)});
+            declarations.emplace(foreignPath(*symbol), std::pair{id, loc(symbol->location)});
     for (const auto& [name, declaration] : declarations) {
         (void)name;
         const auto root = sir::physicalSlot(design_, declaration.first);
@@ -128,7 +127,7 @@ void Lowerer::reflectParameters(const ast::Scope& scope, const std::string& name
         const auto& value = symbol.getValue();
         if (!value.isInteger() && !value.isReal() && !value.isShortReal() && !value.isString())
             continue;
-        auto path = symbol.getHierarchicalPath();
+        auto path = foreignPath(symbol);
         if (reflected(path) != nullptr) continue;
         const auto& declared = symbol.getType();
         const auto type = typeOf(declared, symbol.location);
@@ -210,8 +209,6 @@ void Lowerer::buildForeignReflection() {
     design_.pathDeclarations = std::move(pathDeclarations_);
     // Declarations exist independently of call sites and activation records.
     std::map<const ast::Symbol*, std::pair<std::string, std::int32_t>> generateElements;
-    // The calls to an application's tasks have made the rows of their scopes.
-    const auto called = design_.foreignObjects.size();
     // One definition per declaring scope. Specializations share the
     // declaration's parameters and methods, not the values of its parameters.
     const auto reflectClass = [&](const ast::ClassType& type, const std::string& owner,
@@ -235,11 +232,8 @@ void Lowerer::buildForeignReflection() {
             row.leafName = item.name;
             row.scope = owner;
             row.name = owner + "::" + row.leafName;
-            const auto first = design_.foreignObjects.begin();
-            const auto end = first + static_cast<std::ptrdiff_t>(called);
-            const auto present = std::find_if(
-                first, end, [&](const auto& object) { return object.name == row.name; });
-            if (present != end) {
+            // A call to a task of an application made the row of its method.
+            if (auto* present = reflected(row.name)) {
                 present->virtualMethod = row.virtualMethod;
                 present->automatic = row.automatic;
                 continue;
@@ -261,14 +255,14 @@ void Lowerer::buildForeignReflection() {
             switch (member.kind) {
                 case ast::SymbolKind::ClassType:
                     row.scopeKind = sir::ForeignScopeKind::Class;
-                    reflectClass(member.as<ast::ClassType>(), member.getHierarchicalPath(), scale);
+                    reflectClass(member.as<ast::ClassType>(), foreignPath(member), scale);
                     break;
                 case ast::SymbolKind::GenericClassDef: {
                     row.scopeKind = sir::ForeignScopeKind::Class;
                     const auto types = member.as<ast::GenericClassDefSymbol>().specializations();
                     if (!types.empty() && types.front()->kind == ast::SymbolKind::ClassType)
-                        reflectClass(types.front()->as<ast::ClassType>(),
-                                     member.getHierarchicalPath(), scale);
+                        reflectClass(types.front()->as<ast::ClassType>(), foreignPath(member),
+                                     scale);
                     break;
                 }
                 case ast::SymbolKind::Property:
@@ -287,12 +281,12 @@ void Lowerer::buildForeignReflection() {
                         if (const auto* index = block->getArrayIndex())
                             if (const auto number = index->as<std::int32_t>())
                                 generateElements.emplace(
-                                    block, std::make_pair(member.getHierarchicalPath(), *number));
+                                    block, std::make_pair(foreignPath(member), *number));
                     }
                     break;
                 default: continue;
             }
-            row.name = member.getHierarchicalPath();
+            row.name = foreignPath(member);
             row.leafName = leaf;
             row.scope = parent;
             row.scale = scale;
@@ -304,7 +298,7 @@ void Lowerer::buildForeignReflection() {
                                         sir::TimeScale scale) {
         for (const auto& sub : owner.membersOfType<ast::SubroutineSymbol>()) {
             if (sub.name.empty()) continue;
-            const auto name = sub.getHierarchicalPath();
+            const auto name = foreignPath(sub);
             auto* present = reflected(name);
             const bool automatic = sub.defaultLifetime == ast::VariableLifetime::Automatic;
             if (present != nullptr) {
@@ -333,7 +327,7 @@ void Lowerer::buildForeignReflection() {
                 const auto shape = declarationShape(local.getType(), type);
                 if (shape.variable == sir::ForeignVariableKind::None) continue;
                 sir::ForeignObject row;
-                row.name = local.getHierarchicalPath();
+                row.name = foreignPath(local);
                 row.scope = name;
                 row.leafName = local.name;
                 row.location = loc(local.location);
@@ -439,9 +433,10 @@ void Lowerer::buildForeignReflection() {
                               timeScaleOf(symbol.as<ast::Scope>()));
     }
     for (std::size_t i = 0; i < design_.instances.size() && i < instanceSyms_.size(); ++i)
-        if (design_.instances[i].kind == sir::InstanceKind::Package) {
-            const auto& package = instanceSyms_[i]->as<ast::PackageSymbol>();
-            const auto& name = design_.instances[i].scopeName;
+        if (design_.instances[i].kind == sir::InstanceKind::Package ||
+            design_.instances[i].kind == sir::InstanceKind::Unit) {
+            const auto& package = instanceSyms_[i]->as<ast::Scope>();
+            const auto name = design_.instances[i].scopeName;
             reflectParameters(package, name, timeScaleOf(package));
             reflectMembers(package, name, timeScaleOf(package));
             reflectSubroutines(package, name, timeScaleOf(package));
@@ -488,12 +483,10 @@ void Lowerer::buildForeignReflection() {
             whole == structures.end() ? found->second->as<ast::ValueSymbol>() : *whole->second;
         const auto& slot = design_.slot(name.slot);
         sir::ForeignObject row;
-        row.name = name.path;
+        const bool unit = design_.instance(slot.instance).kind == sir::InstanceKind::Unit;
+        row.name = unit ? sir::reflectedName(design_, name.slot) : name.path;
         row.leafName = symbol.name;
-        const auto& owner = design_.instance(slot.instance);
-        row.scope = owner.kind == sir::InstanceKind::Unit
-                        ? owner.scopeName
-                        : symbol.getParentScope()->asSymbol().getHierarchicalPath();
+        row.scope = foreignPath(symbol.getParentScope()->asSymbol());
         row.slot = name.slot;
         row.netWritable = sir::isNetWriteSlot(design_, name.slot);
         const auto& compilation = symbol.getParentScope()->getCompilation();
@@ -538,7 +531,7 @@ void Lowerer::buildForeignReflection() {
 std::string Lowerer::structureName(const ast::ValueSymbol& symbol, sir::SlotId first) const {
     std::vector<Leaf> leaves;
     structLeaves(symbol.getType(), "", leaves);
-    auto name = design_.slot(first).name;
+    auto name = sir::reflectedName(design_, first);
     const auto& member = leaves.front().path;
     return name.erase(name.rfind(member), member.size());
 }
@@ -618,7 +611,7 @@ void Lowerer::reflectBlocks(const ast::Scope& scope, const std::string& parent,
             continue;
         }
         sir::ForeignObject row;
-        row.name = block.getHierarchicalPath();
+        row.name = foreignPath(block);
         row.leafName = block.name;
         row.scope = parent;
         row.location = loc(block.location);
@@ -647,7 +640,7 @@ std::string Lowerer::wholeObject(const ast::Symbol& symbol) const {
         design_.instance(design_.slot(id).instance).kind == sir::InstanceKind::Checker)
         return {};
     if (first != structSlots_.end()) return structureName(*value, id);
-    return reflectable(design_.slot(id).type) ? design_.slot(id).name : std::string{};
+    return reflectable(design_.slot(id).type) ? sir::reflectedName(design_, id) : std::string{};
 }
 std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
                                              slang::SourceLocation sl) {
@@ -660,13 +653,12 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
         });
     if (found == foreignRoutines_.end()) return std::nullopt;
     const auto& name = found->name;
-    if (const auto path =
-            b_.isSub && b_.subSymbol ? b_.subSymbol->getHierarchicalPath() : std::string{};
+    if (const auto path = b_.isSub && b_.subSymbol ? foreignPath(*b_.subSymbol) : std::string{};
         !path.empty() && reflected(path) == nullptr) {
         sir::ForeignObject scope;
         scope.name = path;
         scope.leafName = b_.subSymbol->name;
-        scope.scope = b_.subSymbol->getParentScope()->asSymbol().getHierarchicalPath();
+        scope.scope = foreignPath(b_.subSymbol->getParentScope()->asSymbol());
         scope.location = loc(b_.subSymbol->location);
         scope.scale = timeScale();
         scope.scopeKind = design_.subroutine(b_.sub).kind == sir::SubroutineKind::Task
@@ -678,6 +670,10 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
             reflectBlocks(*routine, path, timeScale());
         }
     }
+    // Where the call is; `%m` has no name for a unit (SYSTEM_TASKS.md 3.8).
+    auto from = scopeOperand();
+    if (const auto& owner = design_.instance(instance_); owner.kind == sir::InstanceKind::Unit)
+        from.text = owner.scopeName + "::" + from.text;
     const auto id = static_cast<std::uint32_t>(found - foreignRoutines_.begin());
     const auto site = foreignSites_++;
     foreignSiteOf_.emplace(&call, site);
@@ -686,7 +682,7 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
         constant(sir::u2(32), id).op,
         sir::Operand::str(std::string(name)),
         constant(sir::u2(32), site).op,
-        scopeOperand(),
+        std::move(from),
         constant(sir::s2(32), static_cast<std::uint64_t>(timeScale().unit)).op,
         constant(sir::s2(32), static_cast<std::uint64_t>(timeScale().precision)).op};
     for (const auto* actual : call.arguments()) {
@@ -736,7 +732,7 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
             // A container of a call may be passed for its handle. Do not load the
             // container or expose a packed representation of a heap reference.
             kind = "container";
-            spelling = symbol->getHierarchicalPath();
+            spelling = foreignPath(*symbol);
             value = constant(sir::u2(1), expression->type->isString() ? 1 : 0);
         } else if (symbol && (isVariable(*symbol) || symbol->kind == ast::SymbolKind::Net) &&
                    (expression == root || !expressionHasSideEffects(*expression, &effects_)) &&
@@ -773,7 +769,7 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
                 }
             }
             if (!frame) {
-                spelling = design_.slot(place.slot).name;
+                spelling = sir::reflectedName(design_, place.slot);
                 kind = design_.slot(place.slot).kind == sir::SlotKind::Var ? "variable" : "net";
                 // Both held and resolved whole-net writes require four-state storage.
                 if (kind == "net" && expression == root && design_.slot(place.slot).dims.empty() &&
@@ -799,7 +795,7 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
             }
         } else if (expression == root && symbol && symbol->kind == ast::SymbolKind::Parameter) {
             kind = "parameter";
-            spelling = symbol->getHierarchicalPath();
+            spelling = foreignPath(*symbol);
             value = lowerExpr(*actual);
         } else if (expression->kind == E::StringLiteral || expression->kind == E::IntegerLiteral ||
                    expression->kind == E::RealLiteral ||

@@ -2045,7 +2045,8 @@ void Lowerer::declarePackages(const ast::RootSymbol& root) {
     // compilation unit at its first static storage, including class data.
     // Static return variables with member defaults also need an initializer.
     // Other subroutine-only scopes get their rows on first use (rowFor), but
-    // every package is an object of VPI (37.10).
+    // every package and every compilation unit is an object of VPI (3.12.1,
+    // 37.10). The units without storage come last, so that it changes no name.
     const auto holds = [&](const ast::Symbol& m) {
         if (m.kind == ast::SymbolKind::GenericClassDef)
             return hasGenericClassStatics(m.as<ast::GenericClassDefSymbol>());
@@ -2075,6 +2076,9 @@ void Lowerer::declarePackages(const ast::RootSymbol& root) {
     for (const ast::PackageSymbol* pkg : root.getCompilation().getPackages())
         if (std::find(order.begin(), order.end(), pkg) == order.end() && holdsAny(*pkg, holdsAny))
             order.push_back(pkg);
+    if (foreignEnabled_)
+        for (const ast::CompilationUnitSymbol* unit : root.compilationUnits)
+            if (std::find(order.begin(), order.end(), unit) == order.end()) order.push_back(unit);
     for (const ast::Symbol* sym : order)
         rowFor(*sym);
     // Then their slots and static initializers, in the same order.
@@ -2100,6 +2104,18 @@ sir::InstanceId Lowerer::rowFor(const ast::Symbol& scope) {
     return id;
 }
 
+std::string Lowerer::foreignPath(const ast::Symbol& symbol) {
+    if (symbol.kind == ast::SymbolKind::CompilationUnit)
+        return design_.instance(rowFor(symbol)).scopeName;
+    // Packages and definitions are seen from every unit (3.12.1).
+    const bool shared =
+        symbol.kind == ast::SymbolKind::Package || instanceOfBody(symbol) != nullptr;
+    const auto* scope = shared ? nullptr : packageOf(symbol);
+    auto path = symbol.getHierarchicalPath();
+    return scope != nullptr && scope->kind == ast::SymbolKind::CompilationUnit
+               ? foreignPath(*scope) + "::" + path
+               : path;
+}
 const ast::Symbol* Lowerer::packageOf(const ast::Symbol& s) {
     for (const ast::Scope* sc = s.getParentScope(); sc != nullptr;
          sc = sc->asSymbol().getParentScope()) {

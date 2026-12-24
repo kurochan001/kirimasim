@@ -1737,6 +1737,9 @@ std::vector<SlotRange> unknownAtStart(const Design& d);
 std::uint64_t elementCount(const Slot& s);
 /// Physical storage of a verified slot; views point directly to a root.
 SlotId physicalSlot(const Design& d, SlotId s);
+/// The full name of a slot in reflection: that of what a compilation unit
+/// declares, at any depth, begins with the name of the unit (SIR_SPEC.md 7.1).
+std::string reflectedName(const Design& d, SlotId s);
 /// Canonicalize a range without changing declaration-order ordinals.
 SlotRange physicalRange(const Design& d, SlotRange r);
 /// Number of elements of a frame variable (1 if it is not an array).

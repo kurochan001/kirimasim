@@ -145,6 +145,14 @@ std::uint64_t elementCount(const Slot& s) { return checkedElements(s.dims); }
 std::uint64_t elementCount(const FrameVar& f) { return checkedElements(f.dims); }
 std::uint64_t elementCount(const ClassField& f) { return checkedElements(f.dims); }
 
+std::string reflectedName(const Design& d, SlotId s) {
+    const auto& slot = d.slot(s);
+    const auto& owner = d.instance(slot.instance);
+    // Only what the unit itself declares has its name already.
+    return owner.kind == InstanceKind::Unit && !slot.name.starts_with(owner.scopeName + "::")
+               ? owner.scopeName + "::" + slot.name
+               : slot.name;
+}
 SlotId physicalSlot(const Design& d, SlotId s) {
     return d.slot(s).viewOf == kNone ? s : d.slot(s).viewOf;
 }

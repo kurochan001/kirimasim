@@ -1,5 +1,6 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include "by_name.h"
 #include "sv_vpi_user.h"
 #include <stdio.h>
 #include <string.h>
@@ -202,7 +203,7 @@ static void member(PLI_INT32 relation, vpiHandle h, vpiHandle owner, vpiHandle d
         vpi_printf(" !name %s", text(vpiFullName, h));
     if (same(owner, definition) && (relation == vpiMethods || relation == vpiParameter || relation == vpiConstraint ||
          relation == vpiClassDefn) &&
-        !same(vpi_handle_by_name(path, NULL), h))
+        !same(by_name(path, vpi_handle(vpiInstance, definition)), h))
         vpi_printf(" !by name");
     vpi_chk_error(NULL);
 }

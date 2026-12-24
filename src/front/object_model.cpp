@@ -179,6 +179,12 @@ public:
     void build(const ast::RootSymbol& root) {
         for (const auto* top : root.topInstances)
             (void)instance(*top, kNoRow);
+        // 3.12.1 and 37.10: a compilation unit is a package that says so.
+        for (const auto* unit : root.compilationUnits) {
+            const auto row = declared(*unit, vpi::Package);
+            number(row, vpi::Automatic, false);
+            members(*unit, row);
+        }
         for (const auto* package : root.getCompilation().getPackages())
             if (package->name != "std") {
                 const auto row = declared(*package, vpi::Package);
@@ -303,17 +309,17 @@ private:
             variable != nullptr && variable->lifetime == ast::VariableLifetime::Static;
         if (fixed && definition_ == nullptr)
             if (const auto slot = l_.slots_.find(&symbol); slot != l_.slots_.end())
-                rows_[row].declared = l_.design_.slot(slot->second).name;
+                rows_[row].declared = sir::reflectedName(l_.design_, slot->second);
         // 37.33, detail 9: a property of an object has no full name.
         if (routine || parameter || fixed || constraint) text(row, vpi::FullName, path);
         return row;
     }
     /// The full name of what a class declares. In the definition it goes
     /// through the class as the source names it, without parameters.
-    std::string memberPath(const ast::Symbol& symbol) const {
-        auto path = symbol.getHierarchicalPath();
+    std::string memberPath(const ast::Symbol& symbol) {
+        auto path = l_.foreignPath(symbol);
         if (definition_ == nullptr) return path;
-        const auto around = definition_->getHierarchicalPath();
+        const auto around = l_.foreignPath(*definition_);
         const auto* generic = definition_->genericClass;
         if (path.starts_with(around))
             path = (generic != nullptr ? classPath(*generic) : classPath(*definition_)) +
@@ -330,7 +336,8 @@ private:
     }
     Row declare(const ast::Symbol& symbol, vpi::N type) {
         auto row = kNoRow;
-        if (unnamed(symbol)) {
+        const bool unit = symbol.kind == ast::SymbolKind::CompilationUnit;
+        if (!unit && unnamed(symbol)) {
             row = make(type, symbol.location, kNoRow);
         } else if (inUnnamedBlock(symbol)) {
             row = make(type, symbol.location, kNoRow);
@@ -338,16 +345,17 @@ private:
             const auto slot = l_.slots_.find(&symbol);
             const auto structure = l_.structSlots_.find(&symbol);
             const auto* value = symbol.as_if<ast::ValueSymbol>();
-            rows_[row].declared = slot != l_.slots_.end() ? l_.design_.slot(slot->second).name
+            rows_[row].declared = slot != l_.slots_.end()
+                                      ? sir::reflectedName(l_.design_, slot->second)
                                   : structure != l_.structSlots_.end() && value != nullptr &&
                                           recordElement(value->getType()).has_value()
                                       ? l_.structureName(*value, structure->second)
-                                      : symbol.getHierarchicalPath();
+                                      : l_.foreignPath(symbol);
         } else if (classAround(symbol) != nullptr)
             row = classMember(symbol, type);
         else
-            row = declared(symbol.getHierarchicalPath(), type, symbol.location);
-        rows_[row].name = symbol.name;
+            row = declared(l_.foreignPath(symbol), type, symbol.location);
+        rows_[row].name = unit ? "$unit" : symbol.name;
         typed(row, symbol);
         // Reflection has the shape of what has storage outside a call.
         if (const auto* value = symbol.as_if<ast::ValueSymbol>();
@@ -449,7 +457,8 @@ private:
                 return body->parentInstance != nullptr
                            ? declared(*body->parentInstance, scopeType(*body->parentInstance))
                            : kNoRow;
-            if (owner.kind == ast::SymbolKind::Package) return declared(owner, vpi::Package);
+            if (owner.kind == K::Package || owner.kind == K::CompilationUnit)
+                return declared(owner, vpi::Package);
         }
         return kNoRow;
     }
@@ -2134,7 +2143,7 @@ private:
                     // The label of an assertion is its name (39.3.1).
                     if (inner != kNoRow && isAssertion(rows_[inner].type) &&
                         classAround(*block.blockSymbol) == nullptr)
-                        rows_[inner].declared = block.blockSymbol->getHierarchicalPath();
+                        rows_[inner].declared = l_.foreignPath(*block.blockSymbol);
                     return inner;
                 }
                 const bool fork = block.blockKind != ast::StatementBlockKind::Sequential;
@@ -3228,11 +3237,11 @@ private:
     /// The definition of a class, one for all its specializations; none of a
     /// class that the language has built in.
     /// A class in one with parameters has one definition as well.
-    static std::string classPath(const ast::Symbol& symbol) {
+    std::string classPath(const ast::Symbol& symbol) {
         const auto* around = classAround(symbol);
         return around != nullptr && around->genericClass != nullptr
                    ? classPath(*around->genericClass) + "::" + std::string(symbol.name)
-                   : symbol.getHierarchicalPath();
+                   : l_.foreignPath(symbol);
     }
     Row classRow(const ast::Symbol& symbol) {
         if (const auto* type = symbol.as_if<ast::ClassType>();

@@ -357,6 +357,7 @@ PLACES = {'module': ('', '', 'top'),
           'interface': ('interface held;', 'endinterface', 'top.u'),
           'program': ('program held;', 'endprogram', 'top.u'),
           'package': ('package pack;', 'endpackage', 'pack::'),
+          'unit': ('', '', '$unit::'),
           'generate': ('if (1) begin : g', 'end', 'top.g')}
 
 
@@ -373,11 +374,11 @@ def cases():
     for make in CONTENTS:
         for place, (head, tail, path) in PLACES.items():
             c = make()
-            if place == 'package' and not c.package or place == 'program' and any(
+            if place in ('package', 'unit') and not c.package or place == 'program' and any(
                     line.startswith('always') for line in c.source):
                 continue
             body = '\n'.join([head, *c.setup, *c.source, tail])
-            wide = place in ('interface', 'program', 'package')
+            wide = place in ('interface', 'program', 'package', 'unit')
             design = '\n'.join(([body] if wide else []) + ['module top;'] +
                                (['held u();'] if place in ('interface', 'program') else []) +
                                (['import pack::*;'] if place == 'package' else []) +
