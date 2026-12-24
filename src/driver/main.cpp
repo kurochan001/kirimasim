@@ -29,6 +29,7 @@
 
 #include "../front/elaborate.h"
 #include "../introspect/builder.h"
+#include "../introspect/schematic.h"
 #include "build_info.h"
 #include "coverage_file.h"
 #include "kirimasim/analysis/islands.h"
@@ -105,7 +106,7 @@ void printUsage(std::FILE* out) {
        kirimasim --load-sir=<file> [simulation options] [+plusarg]...
        kirimasim parse [options] <file>...
        kirimasim inspect [input options] <file>... [--instance=<path>]
-                [--depth=<n>|all] [--format=text|json]
+                [--depth=<n>|all] [--format=text|json] [--schematic]
        kirimasim lib-create [input options] [--tier=vm|native] [--state=2|4]
                 [--seed=<n>] [waveform options] [--lib-name=<name>]
                 --out-dir=<dir> <file>...
@@ -217,7 +218,7 @@ enum class IncompletePolicy { Ignore, Warn, Fail };
 struct Options {
     std::string command;  // Empty for compile and run.
     kirimasim::introspect::Query inspection;
-    bool inspectJson = false;
+    bool inspectJson = false, inspectSchematic = false;
     kirimasim::driver::LibCreateOptions libCreate;  // lib-create's own options (CLI.md 1)
     bool uvmDpi = false;
     std::vector<std::string> vpiFiles;
@@ -339,6 +340,8 @@ bool inspectOption(std::string_view arg, Options& o, RunResult& report) {
         return true;
     } else if (arg == "--format=json" || arg == "--format=text") {
         o.inspectJson = arg == "--format=json";
+    } else if (arg == "--schematic") {
+        o.inspectSchematic = true;
     } else {
         report.error("invalid inspect option '%.*s' (CLI.md 2.9)", static_cast<int>(arg.size()),
                      arg.data());
@@ -1012,16 +1015,35 @@ int runInspect(kirimasim::kernel::Context& context, const Options& o, RunResult&
         report.error("inspect needs at least one file");
         return kExitInputError;
     }
+    if (o.inspectSchematic && !o.inspectJson) {
+        report.error("--schematic needs --format=json (CLI.md 2.9)");
+        return kExitInputError;
+    }
     report.stage = "elaboration";
     kirimasim::introspect::Design design;
     const auto declarations = foreignDeclarations(context);
-    const auto result =
-        kirimasim::front::elaborate(o.slangArgs, declarations, [&](auto& compilation) {
-            design = kirimasim::introspect::build(compilation);
-        });
-    report.observe(result);
-    std::fputs(result.diagnostics.c_str(), stderr);
-    if (!result.success) return kExitInputError;
+    if (o.inspectSchematic) {
+        const auto compiled = kirimasim::front::compileWithStartup(
+            o.slangArgs, {.foreignRoutines = declarations, .foreignEnabled = !o.vpiFiles.empty()},
+            {},
+            [&](auto& compilation) { design = kirimasim::introspect::build(compilation, true); });
+        report.observe(compiled);
+        std::fputs(compiled.diagnostics.c_str(), stderr);
+        if (!compiled.verifyErrors.empty()) {
+            std::fputs(compiled.verifyErrors.c_str(), stderr);
+            return kExitInternalError;
+        }
+        if (!compiled.success) return kExitInputError;
+        kirimasim::introspect::addSchematics(design, compiled.design());
+    } else {
+        const auto result =
+            kirimasim::front::elaborate(o.slangArgs, declarations, [&](auto& compilation) {
+                design = kirimasim::introspect::build(compilation);
+            });
+        report.observe(result);
+        std::fputs(result.diagnostics.c_str(), stderr);
+        if (!result.success) return kExitInputError;
+    }
     const auto error = kirimasim::introspect::renderTo(
         design, o.inspection, o.inspectJson,
         {kirimasim::driver::kVersion, kirimasim::driver::kSlangPin}, [](std::string_view chunk) {

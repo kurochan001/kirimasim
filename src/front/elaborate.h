@@ -25,7 +25,9 @@ ParseResult elaborate(std::span<const std::string> files, std::span<const Foreig
 using DpiExports = std::map<std::string, std::string>;
 DpiExports discoverDpiExports(slang::ast::Compilation& compilation);
 using ForeignStartup = std::function<bool(const DpiExports&, CompileOptions&)>;
+/// `visit` sees the elaborated design before it is lowered.
 CompileResult compileWithStartup(std::span<const std::string> args, CompileOptions options,
-                                 const ForeignStartup& startup);
+                                 const ForeignStartup& startup,
+                                 const std::function<void(slang::ast::Compilation&)>& visit = {});
 
 }  // namespace kirimasim::front

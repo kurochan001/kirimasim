@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tagged unions and pattern matching run everywhere: `tagged M value`, unpacked tagged unions with members of any type, `case … matches`, and `matches` in `if` and `?:` (7.3.2, 11.9, 12.6). `%p` prints them as `'{tag:value}`. Unpacked tagged unions are not in waveforms.
 - VPI applications hear of statements: `cbStmt` before a statement executes, on one statement or on everything in a process, a scope or an instance, `cbForce`, `cbRelease`, `cbAssign` and `cbDeassign` with the value of the left-hand side, `cbDisable`, and `cbValueChange` on an event trigger (38.36.1) ([VPI_SPEC](docs/spec/VPI_SPEC.md#callbacks-on-statements)).
 - VPI applications see the threads of a run and their frames: the running thread, its parent and children, the scopes that it is in with their origin, the statement that executes in each, and their automatic variables, which can be read and written. `cbStartOfThread`, `cbEnterThread`, `cbEndOfThread`, `cbStartOfFrame`, `cbEndOfFrame` and `cbEndOfObject` tell of them. The declarations of automatic variables are among the variables of their scope and are found by name (37.12, 37.43, 37.44, 38.36.1) ([VPI_SPEC](docs/spec/VPI_SPEC.md#threads-and-frames)).
+- `inspect --schematic` adds a graph of each selected module: its ports, child instances, assignments, registers and latches, and the signals between them.
 
 ### Changed
 

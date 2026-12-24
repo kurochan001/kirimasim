@@ -35,6 +35,7 @@
 - tagged union とパターン照合を、どこでも実行できます。`tagged M 値`、どの型のメンバーでも持てる unpacked の tagged union、`case … matches`、`if` と `?:` の `matches` に対応しました（7.3.2、11.9、12.6）。`%p` は `'{タグ:値}` の形で表示します。unpacked の tagged union は波形に出ません。
 - VPI のアプリケーションが、文の実行を知ることができます。文を実行する直前の `cbStmt` は、一つの文にも、プロセス、スコープ、インスタンスの中のすべての文にも登録できます。`cbForce`、`cbRelease`、`cbAssign`、`cbDeassign` は左辺の値を渡します。`cbDisable` と、イベントの起動への `cbValueChange` も使えます（38.36.1）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#文のコールバック)）。
 - VPI のアプリケーションが、実行中のスレッドとそのフレームを見ることができます。実行中のスレッド、その親と子、入っているスコープとその起点、それぞれで実行中の文、automatic 変数が得られ、変数は読み書きできます。`cbStartOfThread`、`cbEnterThread`、`cbEndOfThread`、`cbStartOfFrame`、`cbEndOfFrame`、`cbEndOfObject` で、開始や終了を知ることができます。automatic 変数の宣言も、スコープの変数の一覧に出て、名前で見つかります（37.12、37.43、37.44、38.36.1）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#スレッドとフレーム)）。
+- `inspect --schematic` で、選択した各モジュールのグラフを出力できるようになりました。ポート、子インスタンス、代入、レジスタ、ラッチと、それらをつなぐ信号を表します。
 
 ### 変更
 

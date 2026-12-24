@@ -28,7 +28,7 @@
 ```text
 kirimasim [options] <file>... [+plusarg]...
 kirimasim parse [options] <file>...
-kirimasim inspect [入力オプション] <file>... [--instance=<path>] [--depth=<n>|all] [--format=text|json]
+kirimasim inspect [入力オプション] <file>... [--instance=<path>] [--depth=<n>|all] [--format=text|json] [--schematic]
 kirimasim --load-sir=<file> [実行オプション] [+plusarg]...
 kirimasim lib-create [options] --out-dir=<dir> <file>...
 kirimasim --help | -h
@@ -39,7 +39,7 @@ kirimasim --version
 | --- | --- |
 | サブコマンドなし | 設計をコンパイルして検証し、選んだ層で実行します。既定は 4 値の VM です。 |
 | `parse` | 前処理・構文解析・型検査・エラボレーション。SIRへの変換とシミュレーションは行わない |
-| `inspect` | ソースをエラボレートし、SIR への変換やシミュレーションを行わずに階層を表示します。`--instance` 省略時はすべてのトップが起点です。`--instance=<path>` は複数指定できます。`--depth=0`（既定）は起点のみ、`--depth=all` は子孫もすべて表示します。既定はテキストで、`--format=json` は標準出力に [`kirimasim.introspect/1`](spec/INTROSPECTION_SPEC.ja.md) を書きます。実行オプションや存在しないパスを渡すと終了コードは 2 です。 トップ以外では、選択範囲の外でも親インスタンスを `parentPath` で示します。文字列パラメータは `valueHex` があれば 16 進数から元のバイト列を復元し、なければ `value` を UTF-8 に符号化します。 |
+| `inspect` | ソースをエラボレートし、SIR への変換やシミュレーションを行わずに階層を表示します。`--instance` 省略時はすべてのトップが起点です。`--instance=<path>` は複数指定できます。`--depth=0`（既定）は起点のみ、`--depth=all` は子孫もすべて表示します。既定はテキストで、`--format=json` は標準出力に [`kirimasim.introspect/1`](spec/INTROSPECTION_SPEC.ja.md) を書きます。`--schematic` は、選択した各インスタンスの[グラフ](spec/INTROSPECTION_SPEC.ja.md#5-回路図のグラフ)を加えます。`--format=json` と、SIR に変換できる設計が必要です。実行オプションや存在しないパスを渡すと終了コードは 2 です。 トップ以外では、選択範囲の外でも親インスタンスを `parentPath` で示します。文字列パラメータは `valueHex` があれば 16 進数から元のバイト列を復元し、なければ `value` を UTF-8 に符号化します。 |
 | `--load-sir=<file>` | ソースの代わりに[形式 1 の設計](#saved-sir)を読み込み、検証します。 |
 | サブコマンドなしで`--dump-sir` | SIRを生成・検証し、テキストを出力してシミュレーション前に終了 |
 | `lib-create` | ソースからのビルドで、1 つのトップモジュールをコンパイルし、その DPI-C のライブラリを `--out-dir` に書く。SystemVerilog のホストがトップの代わりにコンパイルするラッパーのモジュール `<name>.sv`、`<name>.h`、共有ライブラリ `lib<name>.so`（Linux）または `lib<name>.dylib`（macOS）、`lib<name>.a`。入力オプション、`--state`、`--tier=vm\|native`、`--seed`、波形のオプション、`--lib-name` を受け付け、そのほかの実行のオプションは受け付けない。ライブラリに入れられない構文は、その位置のエラーで、終了コード 2（[CLI.md 1](spec/CLI.ja.md)、[LIB_EXPORT_SPEC](spec/LIB_EXPORT_SPEC.ja.md)） |

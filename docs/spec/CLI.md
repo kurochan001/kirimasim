@@ -424,6 +424,7 @@ kirimasim inspect [input options] <file>...
     --instance=<hierarchical path>
     --depth=<n>|all
     --format=text|json
+    --schematic
 ```
 
 Use the input options of 2.1 to elaborate. Inspection takes no run options.
@@ -433,6 +434,14 @@ A nonexistent path or invalid option is an input error (exit code 2).
 The text or JSON result goes to standard output and diagnostics go to
 standard error. [INTROSPECTION_SPEC](INTROSPECTION_SPEC.md) defines
 the result. Saved databases and `-o` belong to M1b.
+
+`--schematic` (P14 M1, approved 2026-12-24) adds the
+[graph](INTROSPECTION_SPEC.md#5-schematic-graphs) of each selected instance.
+It needs `--format=json`. Without that format it is an input error. The
+option lowers the design to SIR after elaboration, without starting
+simulation. A design that cannot be lowered gives the diagnostics and the
+exit code of a run (2) and nothing on standard output. Without the option,
+inspection still ends after elaboration.
 
 ### 2.10 Code coverage (P12 M1–M5, P10 M2a)
 

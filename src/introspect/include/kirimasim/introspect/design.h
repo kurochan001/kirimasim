@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -38,6 +39,12 @@ struct Position {
     std::size_t line, column;
 };
 
+/// The bits of a variable or net that a port written as an expression is.
+struct Selection {
+    std::string path;
+    std::uint64_t lsb = 0, width = 0;
+};
+
 struct Port {
     std::string name, kind, direction, lowKind, low;
     std::optional<TypeSpec> type;
@@ -45,6 +52,7 @@ struct Port {
     std::string interfacePath, modport;
     std::vector<Range> interfaceRanges;
     std::optional<Position> position;
+    std::optional<Selection> internal;
     std::vector<Port> parts;
 };
 
@@ -73,12 +81,45 @@ struct Instance {
     std::optional<std::size_t> parent;
     std::vector<Port> ports;
     std::vector<Parameter> parameters;
+    std::size_t switches = 0;          // Bidirectional ones, such as `tran`.
+    std::optional<std::size_t> graph;  // Row of Design::graphs.
+};
+
+/// The declaration of a variable or net. `range` holds the bounds of its only
+/// packed dimension.
+struct Signal {
+    std::optional<Position> position;
+    std::optional<Range> range;
+    bool inBlock = false;  // Of a procedure or subroutine.
+};
+
+/// INTROSPECTION_SPEC 5. Names are relative to the instance.
+struct SchematicNode {
+    std::string kind, name, definition, direction, value;
+    std::optional<Position> position;
+    bool incomplete = false;
+};
+struct SchematicEdge {
+    std::size_t from = 0, to = 0;  // Rows of Schematic::nodes.
+    std::string fromPin, toPin, signal, select;
+    std::uint32_t width = 0;
+};
+struct Schematic {
+    std::string definition;
+    std::vector<SchematicNode> nodes;
+    std::vector<SchematicEdge> edges;
+    std::map<std::string, std::size_t> omitted;
 };
 
 struct Design {
     // Preorder. Each parent index precedes all of its children.
     std::vector<Instance> instances;
+    std::map<std::string, Signal, std::less<>> signals;  // By path, when asked for.
+    // Each different one once, when asked for.
+    std::optional<std::vector<Schematic>> graphs;
 };
+
+void renderSchematic(const Schematic& graph, std::string& output);
 
 struct Query {
     std::vector<std::string> paths;

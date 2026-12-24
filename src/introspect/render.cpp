@@ -115,7 +115,8 @@ void emitPort(std::string& output, const Port& port, std::size_t index) {
     output += '}';
 }
 
-void emit(std::string& output, const Design& design, const Instance& instance) {
+void emit(std::string& output, const Design& design, const Instance& instance,
+          std::optional<std::size_t> graph) {
     output += R"({"path":)";
     appendJsonString(output, instance.path);
     if (instance.parent) {
@@ -132,6 +133,7 @@ void emit(std::string& output, const Design& design, const Instance& instance) {
         output += R"(,"line":)" + std::to_string(instance.location->line) + '}';
     }
     if (instance.position) emitPosition(output, "instanceLocation", *instance.position);
+    if (graph) output += R"(,"graph":)" + std::to_string(*graph);
     if (!instance.library.empty()) {
         output += R"(,"library":)";
         appendJsonString(output, instance.library);
@@ -240,6 +242,52 @@ void textInstance(std::string& out, const Instance& instance) {
 
 }  // namespace
 
+void renderSchematic(const Schematic& graph, std::string& output) {
+    const auto text = [&](std::string_view name, const std::string& value) {
+        if (value.empty()) return;
+        output += R"(,")";
+        output += name;
+        output += R"(":)";
+        appendJsonString(output, value);
+    };
+    output += R"({"definition":)";
+    appendJsonString(output, graph.definition);
+    output += R"(,"nodes":[)";
+    for (std::size_t i = 0; i < graph.nodes.size(); ++i) {
+        const auto& node = graph.nodes[i];
+        output += i ? R"(,{"kind":)" : R"({"kind":)";
+        appendJsonString(output, node.kind);
+        text("name", node.name);
+        text("definition", node.definition);
+        text("direction", node.direction);
+        text("value", node.value);
+        if (node.position) emitPosition(output, "location", *node.position);
+        if (node.incomplete) output += R"(,"incomplete":true)";
+        output += '}';
+    }
+    output += R"(],"edges":[)";
+    for (std::size_t i = 0; i < graph.edges.size(); ++i) {
+        const auto& edge = graph.edges[i];
+        output += i ? R"(,{"from":)" : R"({"from":)";
+        output += std::to_string(edge.from) + R"(,"to":)" + std::to_string(edge.to);
+        text("fromPin", edge.fromPin);
+        text("toPin", edge.toPin);
+        text("signal", edge.signal);
+        text("select", edge.select);
+        if (edge.width) output += R"(,"width":)" + std::to_string(edge.width);
+        output += '}';
+    }
+    output += R"(],"omitted":{)";
+    bool first = true;
+    for (const auto& [why, count] : graph.omitted) {
+        if (!first) output += ',';
+        first = false;
+        appendJsonString(output, why);
+        output += ':' + std::to_string(count);
+    }
+    output += "}}";
+}
+
 std::string renderTo(const Design& design, const Query& query, bool json, Tool tool,
                      const std::function<bool(std::string_view)>& sink) {
     const auto& instances = design.instances;
@@ -269,17 +317,34 @@ std::string renderTo(const Design& design, const Query& query, bool json, Tool t
         appendJsonString(output, tool.slang);
         output += R"(},"instances":[)";
     }
+    // Number the graphs in the order in which the selected instances use them.
+    std::vector<std::size_t> graphs;
+    const auto number = [&](std::optional<std::size_t> graph) -> std::optional<std::size_t> {
+        if (!graph) return std::nullopt;
+        const std::size_t row = std::ranges::find(graphs, *graph) - graphs.begin();
+        if (row == graphs.size()) graphs.push_back(*graph);
+        return row;
+    };
     bool first = true;
     for (std::size_t i = 0; i < instances.size(); ++i) {
         if (!remaining[i]) continue;
         if (json) {
             if (!first) output += ',';
-            emit(output, design, instances[i]);
+            emit(output, design, instances[i], number(instances[i].graph));
             first = false;
         } else
             textInstance(output, instances[i]);
         if (!sink(output)) return "cannot write inspection output";
         output.clear();
+    }
+    if (json && design.graphs) {
+        output += R"(],"graphs":[)";
+        for (std::size_t i = 0; i < graphs.size(); ++i) {
+            if (i) output += ',';
+            renderSchematic((*design.graphs)[graphs[i]], output);
+            if (!sink(output)) return "cannot write inspection output";
+            output.clear();
+        }
     }
     if (json) output += "]}\n";
     if (!output.empty() && !sink(output)) return "cannot write inspection output";

@@ -11,6 +11,7 @@ class Compilation;
 
 namespace kirimasim::introspect {
 
-Design build(slang::ast::Compilation& compilation);
+/// `signals` also collects the declarations of all variables and nets.
+Design build(slang::ast::Compilation& compilation, bool signals = false);
 
 }  // namespace kirimasim::introspect

@@ -4459,7 +4459,8 @@ CompileResult compile(std::span<const std::string> args, const CompileOptions& o
 }
 
 CompileResult compileWithStartup(std::span<const std::string> args, CompileOptions options,
-                                 const ForeignStartup& startup) {
+                                 const ForeignStartup& startup,
+                                 const std::function<void(ast::Compilation&)>& visit) {
     CompileResult result;
     slang::driver::Driver driver;
     driver.diagEngine.addClient(std::make_shared<ResultDiagnosticClient>(result.firstError));
@@ -4527,6 +4528,7 @@ CompileResult compileWithStartup(std::span<const std::string> args, CompileOptio
     result.numErrors += queries.numErrors;
     result.diagnostics += queries.diagnostics;
     if (result.numErrors != 0) return result;
+    if (visit) visit(*compilation);
 
     Lowerer lowerer(*compilation->getSourceManager(), *analysis, globalPrecision(*compilation),
                     options);

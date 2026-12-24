@@ -929,3 +929,8 @@ add_test(NAME cli/inspect
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_inspect_tests.py
             $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/inspect PROPERTIES LABELS Cli)
+
+add_test(NAME cli/schematic
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_schematic_tests.py
+            $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/schematic PROPERTIES LABELS Cli)

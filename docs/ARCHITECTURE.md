@@ -46,7 +46,7 @@ operations, object storage and collection, waveforms, and the implemented VPI
 services. It keeps SystemVerilog event regions and effects consistent for VM and
 native processes. P5 added constrained randomization, DPI-C, single-clock concurrent assertions and functional coverage. Version 0.7.2 also records [line, branch, toggle, expression and FSM coverage](USER_MANUAL.md#code-coverage).
 
-`kirimasim inspect` follows a shorter path. The driver passes the elaborated design to `introspect`, which builds the static hierarchy without SIR lowering or simulation. [Inspection model](spec/INTROSPECTION_SPEC.md)
+`kirimasim inspect` follows a shorter path. The driver passes the elaborated design to `introspect`, which builds the static hierarchy without SIR lowering or simulation. With `--schematic` the driver also lowers the design, and `introspect` makes a graph of each instance from the SIR. [Inspection model](spec/INTROSPECTION_SPEC.md)
 
 Some ideas the design is built on:
 
@@ -313,7 +313,7 @@ Dependencies run only in the directions listed here.
 | `fiber_backend` | Suspend and resume DPI-C tasks | Fiber implementation only | The kernel builds the stack switch on supported targets. |
 | `valsem` | Reference implementations of value semantics | nothing | Value instructions, edges, net resolution with strengths, UDP tables, integral-container cell model |
 | `embed` | DPI-C library generation | `sir`, `kernel`, `vm` | `lib-create` writes libraries, a header and a SystemVerilog wrapper |
-| `introspect` | Static design inspection | slang | Builds the model printed by `inspect` |
+| `introspect` | Static design inspection | slang, `sir` | Builds the model printed by `inspect`, and its schematic graphs |
 | `targets` | Conditions of the line and branch points | slang, `analysis` | Writes the table of the separate executable `unr-targets` |
 | `driver` | The `kirimasim` command line | everything | Compile and run, `parse`, `--version`, the input options, `--dump-sir`, `--stats=json`, the run limits, stopping on SIGINT |
 
@@ -340,6 +340,7 @@ flowchart TD
     embed --> kernel
     embed --> vm
     introspect --> slang
+    introspect --> sir
     targets --> slang
     targets --> analysis
     vm -.-> solver

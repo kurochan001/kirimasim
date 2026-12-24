@@ -8,10 +8,13 @@
 #include <utility>
 
 #include "slang/ast/Compilation.h"
+#include "slang/ast/EvalContext.h"
+#include "slang/ast/ValuePath.h"
 #include "slang/ast/expressions/AssignmentExpressions.h"
 #include "slang/ast/expressions/ConversionExpression.h"
 #include "slang/ast/expressions/SelectExpressions.h"
 #include "slang/ast/symbols/BlockSymbols.h"
+#include "slang/ast/symbols/ClassSymbols.h"
 #include "slang/ast/symbols/CompilationUnitSymbols.h"
 #include "slang/ast/symbols/InstanceSymbols.h"
 #include "slang/ast/symbols/MemberSymbols.h"
@@ -164,6 +167,11 @@ Port copyPort(const InstanceSymbol& instance, const Symbol& symbol, const Source
             if (const auto* expr = port.getInternalExpr()) {
                 result.lowKind = "expression";
                 result.low = sourceText(expr->sourceRange, manager);
+                EvalContext context(instance.body);
+                const ValuePath path(*expr, context);
+                if (const auto* root = path.rootSymbol(); root && path.isFullyStatic())
+                    result.internal = Selection{root->getHierarchicalPath(), path.lspBounds.first,
+                                                path.lspBounds.second - path.lspBounds.first + 1};
                 if (result.low.empty() && port.getSyntax())
                     result.low = sourceText(port.getSyntax()->sourceRange(), manager);
             } else if (port.internalSymbol) {
@@ -292,6 +300,13 @@ void walk(const Symbol& symbol, std::optional<std::size_t> parent, std::vector<I
             }
             break;
         }
+        case SymbolKind::PrimitiveInstance:
+            // `tran`, `tranif0`, `rtranif1` and the others of their kind.
+            if (const auto& type = symbol.as<PrimitiveInstanceSymbol>().primitiveType;
+                parent && type.primitiveKind != PrimitiveSymbol::UserDefined &&
+                type.name.contains("tran"))
+                ++model[*parent].switches;
+            break;
         case SymbolKind::GenerateBlock: {
             const auto& block = symbol.as<GenerateBlockSymbol>();
             if (!block.isUninstantiated)
@@ -311,9 +326,63 @@ void walk(const Symbol& symbol, std::optional<std::size_t> parent, std::vector<I
     }
 }
 
+using Signals = decltype(Design::signals);
+
+void collectSignals(const Scope& scope, const SourceManager& manager, Signals& signals,
+                    bool inBlock = false) {
+    for (const auto& member : scope.members()) {
+        switch (member.kind) {
+            case SymbolKind::Variable:
+            case SymbolKind::FormalArgument:
+            case SymbolKind::Net: {
+                Signal signal{.position = position(member.location, manager), .inBlock = inBlock};
+                const auto type = copyType(member.as<ValueSymbol>().getType());
+                if (type.packed.size() == 1 && type.size) {
+                    const auto [left, right] = type.packed.front();
+                    if (static_cast<std::uint64_t>(std::abs(left - right)) + 1 == *type.size)
+                        signal.range = type.packed.front();
+                }
+                signals.emplace(member.getHierarchicalPath(), std::move(signal));
+                break;
+            }
+            case SymbolKind::Parameter:
+            case SymbolKind::ClassProperty:
+            case SymbolKind::ClockVar:
+                signals.emplace(member.getHierarchicalPath(),
+                                Signal{.position = position(member.location, manager)});
+                break;
+            case SymbolKind::ClockingBlock:
+                signals.emplace(member.getHierarchicalPath(),
+                                Signal{.position = position(member.location, manager)});
+                collectSignals(member.as<Scope>(), manager, signals);
+                break;
+            case SymbolKind::Instance:
+                collectSignals(member.as<InstanceSymbol>().body, manager, signals);
+                break;
+            case SymbolKind::GenerateBlock:
+                if (member.as<GenerateBlockSymbol>().isUninstantiated) break;
+                [[fallthrough]];
+            case SymbolKind::ClassType:
+            case SymbolKind::GenerateBlockArray:
+            case SymbolKind::InstanceArray:
+            case SymbolKind::Subroutine:
+                collectSignals(member.as<Scope>(), manager, signals);
+                break;
+            case SymbolKind::StatementBlock:
+                collectSignals(member.as<Scope>(), manager, signals, true);
+                break;
+            case SymbolKind::GenericClassDef:
+                for (const auto* type : member.as<GenericClassDefSymbol>().specializations())
+                    collectSignals(type->getCanonicalType().as<ClassType>(), manager, signals);
+                break;
+            default: break;
+        }
+    }
+}
+
 }  // namespace
 
-Design build(slang::ast::Compilation& compilation) {
+Design build(slang::ast::Compilation& compilation, bool signals) {
     Design result;
     std::set<std::string> overrides;
     for (const auto* top : compilation.getRoot().topInstances)
@@ -325,6 +394,24 @@ Design build(slang::ast::Compilation& compilation) {
         for (auto& instance : result.instances)
             for (auto& parameter : instance.parameters)
                 if (overrides.contains(parameter.path)) parameter.origin = "defparam";
+    }
+    if (signals) {
+        const auto& manager = *compilation.getSourceManager();
+        for (const auto* package : compilation.getPackages())
+            collectSignals(*package, manager, result.signals);
+        for (const auto* unit : compilation.getCompilationUnits()) {
+            Signals own;
+            collectSignals(*unit, manager, own);
+            // SIR numbers the units by their first use. A name that two of them
+            // declare stays without a position.
+            for (auto& [name, signal] : own) {
+                const auto [at, added] = result.signals.emplace("$unit::" + name, signal);
+                if (!added) at->second = {};
+            }
+            result.signals.merge(own);
+        }
+        for (const auto* top : compilation.getRoot().topInstances)
+            collectSignals(top->body, manager, result.signals);
     }
     return result;
 }

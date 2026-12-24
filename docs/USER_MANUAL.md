@@ -227,6 +227,8 @@ Use `inspect` to find instance paths before choosing a coverage scope. From the 
 
 The JSON lists `tb` and `tb.dut`. To inspect just the counter, use `--instance=tb.dut`. Inspection ends after elaboration, so a successful result does not guarantee that the design can run. `instanceLocation` and the `location` of each port hold the file, line and column where they are written.
 
+Add `--schematic` to get a graph of each selected module: which assignment, register or child instance drives which signal. This lowers the design, so it fails like a run when a construct is not supported.
+
 
 ### Check lowering and inspect SIR
 

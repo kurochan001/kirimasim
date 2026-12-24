@@ -3,7 +3,7 @@
 [日本語](INTROSPECTION_SPEC.ja.md) · The English text is the primary version.
 
 Approved for P8 M1 on 2026-12-13. Positions were added for P14 M1 and
-approved on 2026-12-24.
+approved on 2026-12-24, and so was section 5.
 
 ## 1. Model
 
@@ -130,7 +130,114 @@ distinction.
 Validate every selected path before writing anything. Streaming preserves
 declaration order and the single JSON document.
 
-## 5. M1 boundary
+## 5. Schematic graphs
+
+`--schematic` adds to each selected instance a graph of its module: what is
+written there, and which value depends on which. The hierarchy, the ports
+and all positions come from the model of section 1, the logic from SIR
+after lowering. The graph says nothing about time, strength or the order of
+execution.
+
+With the option, the top object also has `graphs`, an array, and every
+instance has `graph`, an index into it. Equal graphs appear once. They are
+numbered from zero in the order in which the selected instances first use
+them. Names are relative to the instance, so instances of one definition
+usually share a graph. They do not when parameters or outside connections
+make a difference inside.
+
+| Object | Fields |
+| --- | --- |
+| Graph | `definition`, `nodes`, `edges` and `omitted` |
+| Node | `kind`, `name`, `location` where the source has one, `direction` of a port, `definition` of an instance, `value` of a constant and `incomplete` when true |
+| Edge | `from` and `to` as indices into `nodes`, `fromPin`, `toPin`, `signal`, `select` and `width`. The pins, the selection and the width appear only when they apply |
+| Omitted | Counts of the processes and switches without a node, by reason |
+
+### 5.1 Nodes
+
+First come the ports, then the child instances, each in declaration order,
+then the logic in the order of SIR, then the nets, and at the end the signals
+that only appear as sources, both again in declaration order.
+
+| `kind` | Stands for | `location` |
+| --- | --- | --- |
+| `port` | A data port of the module | The port |
+| `interface` | An interface port. Its pins are the members that the module uses | The port |
+| `instance` | A child instance. The name includes generate scopes and array indices | `instanceLocation` of the child |
+| `assign` | A continuous assignment, a gate, a MOS switch, a user-defined primitive or an expression in a port connection | The assignment, gate or expression |
+| `comb` | `always_comb`, `always @*` or an `always` with a list of signals and no edge that writes the target for all known values of its conditions | The first write of the target |
+| `latch` | `always_latch`, or a process like those of `comb` that leaves the target unchanged for some known value | The first write of the target |
+| `register` | `always_ff`, or an `always` that starts with an event list with an edge and has no other wait | The first write of the target |
+| `process` | Any other `always` | The first write of the target |
+| `net` | The bits of a net where several assignments and instances of this module meet | The declaration |
+| `signal` | A value that nothing in this graph drives, such as a variable of a package or one that only an `initial` sets | The declaration |
+
+A process has one node for each place that it writes, named by the variable
+and the selection (IEEE 1800-2023, 9.2.2 and 10.3). An assignment to `q[7:4]`
+and one to `q[3:0]` are two nodes. Places that overlap share a node for all
+that lies between their ends. `value` is present when the target gets only
+one integral constant or a part of it, in the form `4'ha`, or in binary with
+X or Z.
+
+A `case` or a chain of `if` that names every known value of what it tests
+writes on all of them, even without a default (12.4 and 12.5). A loop is taken
+to run at least once, and to write all of a variable that it writes at an
+index that is not constant.
+
+Code that a constant switches off has no node and no edge. A variable that a
+block or a static function or task declares has a node only when something
+can read what an earlier run or call left in it. Otherwise its value is
+followed to its sources.
+
+A `net` stands between its drivers and all that reads these bits. An `inout`
+port of an instance counts as a driver. A port of the module itself does not
+make a `net`, but goes through it.
+
+A connection that only passes signals to a port, alone or in a concatenation,
+is an edge and has no node. A constant in it is an `assign` of its own.
+Storage that lowering adds, such as the state of a primitive, never appears.
+What reads it depends on what its writer reads. Strengths, net delays, module
+paths and SDF annotation do not change the graph, with one exception. Ports
+of an instance that are connected to one net appear inside it as one signal
+with one of their names, unless a delay keeps them apart.
+
+`omitted` counts processes by these reasons: `initial`, `final`,
+`declaration` (an initializer), `override` (`assign` or `force` in a
+procedure), `postponed` (`$strobe` and `$monitor`), `forked` and `no_output`
+(a process that writes no variable, such as one that only displays). It also
+counts under `switch` the bidirectional switches of the module, `tran`,
+`rtranif1` and the others of 28.8. They have no direction, so no edge shows
+what they connect.
+
+### 5.2 Edges
+
+An edge leads from the node that drives a signal to a node whose value
+depends on it. That includes conditions, indices and selectors. A variable
+that a process sets and then reads is followed to its sources. A register
+or latch that keeps its value has no edge to itself for that. A node that
+reads its own previous value, such as a counter, has one.
+
+`signal` is the name as this module sees it, and `select` the bits or
+elements in the numbers of the declaration, such as `[15:12]` or `[3][1]`
+(IEEE 1800-2023, 7.4 and 11.5). An index that is not constant selects
+everything that it can reach. `width` counts the bits. The connection of an
+interface has no width.
+
+`fromPin` and `toPin` name the port of an instance or the member of an
+interface. What the event list of an `always` waits for ends at the pin
+`event`, with what its `iff` conditions read. In a list without an edge, that
+is only what the process does not read itself.
+
+Functions and tasks belong to the process that calls them. In a process with
+a loop that is not unrolled, a wait or an operation that is not followed,
+every written place depends on everything that the process reads. These
+edges can be too many, never too few, and the nodes have the position of the
+process. A process that uses class objects has
+`incomplete` on its nodes, because fields and virtual methods are not
+followed and edges can be missing.
+
+The same inputs, options and version give the same bytes.
+
+## 6. M1 boundary
 
 M1 writes text or JSON to standard output. Saved design databases, input
 fingerprints, C++ reads of saved files, VPI object handles and run-time

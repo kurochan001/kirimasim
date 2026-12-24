@@ -36,7 +36,7 @@ P2 は `241e6aaf` を基準に SIR 形式 1 と実行時の C ABI 0.5 を確定�
 
 どの層も、プロセスを同じ形で**実行カーネル**に登録します。再開関数と、プロセスの状態（automatic変数、再開位置、待機をまたいで保持する一時値、保留している違反とアサーションの報告）を持つフレームです。待機を伴う可能性があるタスク呼び出しでは、そこに呼び出しフレームを連結します。共有カーネルはスケジューリング、値演算、オブジェクトの記憶域と回収、波形、実装済みの VPI サービスを担当します。VM と native のプロセスが、SystemVerilog のイベントリージョンと効果の処理を共有します。P5 では制約付きランダム化、DPI-C、単一クロックの並行アサーションと機能カバレッジに対応しました。0.7.2 では[行・分岐・トグル・式・FSM のカバレッジ](USER_MANUAL.ja.md#code-coverage)も記録できます。
 
-`kirimasim inspect` はより短い経路を通ります。ドライバはエラボレーション後の設計を `introspect` に渡し、SIR への変換やシミュレーションを行わずに静的な階層を組み立てます。[設計照会のモデル](spec/INTROSPECTION_SPEC.ja.md)
+`kirimasim inspect` はより短い経路を通ります。ドライバはエラボレーション後の設計を `introspect` に渡し、SIR への変換やシミュレーションを行わずに静的な階層を組み立てます。`--schematic` を付けるとドライバは設計を SIR にも変換し、`introspect` がそこから各インスタンスのグラフを作ります。[設計照会のモデル](spec/INTROSPECTION_SPEC.ja.md)
 
 設計のもとにある考え：
 
@@ -251,7 +251,7 @@ Contextが所有する型付きオブジェクト記憶域とVMのルートが�
 | `fiber_backend` | DPI-C タスクの中断と再開 | ファイバーの実装だけ | 対応環境ではカーネルがスタックの切り替え処理をビルドする |
 | `valsem` | 値の意味論の参照実装 | なし | 値演算命令、エッジ、駆動強度を考慮したネット値の解決、UDPの表、整数コンテナのセルのモデル |
 | `embed` | DPI-C ライブラリの生成 | `sir`、`kernel`、`vm` | `lib-create` でライブラリ、ヘッダー、SystemVerilog のラッパーを出力 |
-| `introspect` | 設計の静的な照会 | slang | `inspect` が表示するモデルを作成 |
+| `introspect` | 設計の静的な照会 | slang、`sir` | `inspect` が表示するモデルと、回路図のグラフを作成 |
 | `targets` | 行と分岐の測定点の条件 | slang、`analysis` | 独立した実行ファイル `unr-targets` の対応表を作成 |
 | `driver` | `kirimasim` のコマンドライン | すべて | コンパイルと実行、`parse`、`--version`、入力のオプション、`--dump-sir`、`--stats=json`、実行の上限、SIGINT での停止 |
 
@@ -277,6 +277,7 @@ flowchart TD
     embed --> kernel
     embed --> vm
     introspect --> slang
+    introspect --> sir
     targets --> slang
     targets --> analysis
     vm -.-> solver
