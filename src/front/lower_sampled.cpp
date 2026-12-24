@@ -513,10 +513,13 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                     }
                     // End points of sequences are current values (16.13.6);
                     // the simulation time is that of the match.
-                    if (property && (sequenceMethods_.contains({&e, propertyClock_}) ||
-                                     (called.isSystemCall() && called.arguments().empty() &&
-                                      (name == "$time" || name == "$stime"))))
+                    if (property && sequenceMethods_.contains({&e, propertyClock_})) return;
+                    if (property && called.isSystemCall() && called.arguments().empty() &&
+                        (name == "$time" || name == "$stime")) {
+                        if (keptSamples_)
+                            unsupported(at, "$time beside a function of the next global tick");
                         return;
+                    }
                     // A sampled-value function binds its own reads when it is
                     // lowered (lowerSampled), on the property's clock.
                     if (property && propertyClock_ && !sampledFunction(called).empty()) {

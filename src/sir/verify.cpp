@@ -4621,9 +4621,14 @@ private:
                                                                       ins.op == Op::ContainerSize ||
                                                                       ins.op == Op::DesignError);
                                     if (!staticIntegralConditionOp(ins.op) &&
-                                        !propertyBitCount(ins) && !call && !cast)
+                                        !propertyBitCount(ins) && !propertyTime(ins) && !call &&
+                                        !cast)
                                         bad("concurrent property guard must be a pure integral "
                                             "expression");
+                                    // Such a property takes a step later.
+                                    if (future && propertyTime(ins))
+                                        bad("a concurrent property with the time of its step "
+                                            "reads no future samples");
                                     if (i >= 8 && (ins.op == Op::Load || ins.op == Op::LoadElem) &&
                                         (ins.operands.empty() ||
                                          ins.operands[0].kind != Operand::Kind::Slot ||

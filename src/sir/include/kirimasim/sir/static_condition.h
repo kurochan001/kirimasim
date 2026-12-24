@@ -72,6 +72,14 @@ inline bool propertyBitCount(const Instr& in) {
            in.operands.front().text == "$countbits";
 }
 
+/// The simulation time, which an operand of a property has when it is
+/// evaluated: a function is called then, and only its arguments are sampled
+/// (16.5.1).
+inline bool propertyTime(const Instr& in) {
+    return in.op == Op::Syscall && !in.operands.empty() &&
+           in.operands.front().kind == Operand::Kind::Text && in.operands.front().text == "$time";
+}
+
 /// A predicate may inspect a sampled bit stream. The verifier also
 /// checks that every load belongs to the predicate's sampled inputs.
 bool propertyContainerCast(const Subroutine& guard);

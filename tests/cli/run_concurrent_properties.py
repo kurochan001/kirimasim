@@ -239,6 +239,13 @@ endmodule
     bad.write_text(sir.replace("(weak (b 1))", "(aaccept 0 (weak (b 1)))"))
     result = run("--load-sir=" + str(bad), code=2)
     assert "with an asynchronous abort reads no future samples" in result.stderr, result.stderr
+    load = re.search(r"instr\{op=load;.*?operands=\[[^]]*\](;loc=loc\{[^}]*\};)\}", sir[sir.index("kind=Guard;"):])
+    assert load, sir
+    time = ('instr{op=syscall;type=type{kind=U4;width=64;detail=none;object=none;readOnlyRef=false;};'
+            'result=none;operands=[text{text="$time";},const{id=0;}]' + load[1] + "}")
+    bad.write_text(sir.replace(load[0], time + "," + load[0], 1))
+    result = run("--load-sir=" + str(bad), code=2)
+    assert "with the time of its step reads no future samples" in result.stderr, result.stderr
     clock = "$future_gclk(b)"
     for old, new, diagnostic in [
             ("assert property (@(posedge c) a |-> $future_gclk(b))",
@@ -248,6 +255,8 @@ endmodule
              "sequence s; @(posedge c) $future_gclk(b); endsequence\n  always @s",
              "a function of the next global tick in the sequence of an event"),
             (clock, "$future_gclk($past(b))", "sampled operand of this form"),
+            (clock, "$future_gclk(b) && $time > 0",
+             "$time beside a function of the next global tick"),
             ("assert property (@(posedge c) a ",
              "clocking cb @(posedge c); input a; endclocking\n  assert property (@cb cb.a ",
              "a clocking block input beside a function of the next global tick"),
