@@ -22,6 +22,7 @@ enum class Region : std::uint8_t;
 struct VpiType {
     std::uint32_t width = 0;
     bool four = false, signedValue = false, real = false;
+    bool text = false;  ///< A string: the value is its handle, and the width 0.
     friend bool operator==(VpiType, VpiType) = default;
 };
 struct VpiValue {
@@ -54,6 +55,7 @@ struct VpiArgument {
     bool available = true;
     std::optional<VpiDeclaration> declaration;
     int kind = 0, constantType = 0;
+    int operation = 0;  ///< The operator of one left out of the call, vpiNullOp.
     // Only the current call owns this evaluation context. It is neither
     // a writable binding nor a capability for a callback to retain.
     void* context = nullptr;
@@ -62,6 +64,8 @@ struct VpiArgument {
     /// The argument is the object of that name, a scope or a declaration
     /// without one value.
     bool reflected = false;
+    /// It is a variable, also without a name or a binding.
+    bool variable = false;
 };
 struct VpiUdpDriver {
     SlotBits output;

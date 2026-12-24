@@ -1264,13 +1264,22 @@ An integral string literal retains its bytes and has constant kind
 `vpiStringConst`. A `container` argument may describe a string, queue
 or dynamic array as an object without a packed value. An `object`
 argument (2026-12-24) names a static array, structure or string and is
-the reflected object of that name. A request for an
+the reflected object of that name, also a static event, class variable or
+virtual interface. An `empty` argument was left out of the call and a
+`null` one is the null handle; both have a one-bit constant as value
+operand and no other data. A `variable-value` is a variable without a
+binding, as a property of an object, an element of a container or an
+automatic string, and a `parameter-value` a string parameter
+(2026-12-24). A request for an
 unsupported value conversion reports a VPI error.
 
 The value operand may instead name a `vpi-argument` subroutine, with
 `frameOf` the process or subroutine owning the call. Like a watch, it
 uses that live frame. It cannot wait, has no formal parameters and returns
-the argument's value. Unlike a watch it can have side effects. Each
+the argument's value, which is integral, real or a string. The value of a
+`variable-value` and a `parameter-value` is always one, and the
+declaration row of the argument gives the bounds and the kind of an
+integral `variable-value`. Unlike a watch it can have side effects. Each
 request for the value invokes it once, including repeated requests in
 one call. Registration, metadata queries and a refused write do not
 invoke it. A selection with a side effect in its index has no writable

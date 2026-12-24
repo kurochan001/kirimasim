@@ -65,6 +65,40 @@ static PLI_INT32 names_call(PLI_BYTE8* unused) {
     vpi_printf("\n");
     return 0;
 }
+/* Every argument of a call: its type and name, and its value in its own format,
+   as text and as a number, or that there is none. */
+static void one_value(vpiHandle arg, PLI_INT32 format) {
+    s_vpi_value value = {0};
+    value.format = format;
+    vpi_get_value(arg, &value);
+    if (vpi_chk_error(NULL)) {
+        vpi_printf(value.format == vpiSuppressVal ? " -" : " ?");
+    } else if (value.format == vpiStringVal) {
+        vpi_printf(" '%s'", value.value.str);
+    } else if (value.format == vpiIntVal) {
+        vpi_printf(" %d", (int)value.value.integer);
+    } else {
+        vpi_printf(" f%d", (int)value.format);
+    }
+}
+static PLI_INT32 args_call(PLI_BYTE8* unused) {
+    vpiHandle it = vpi_iterate(vpiArgument, vpi_handle(vpiSysTfCall, NULL)), arg;
+    (void)unused;
+    while (it && (arg = vpi_scan(it))) {
+        const char* name;
+        vpi_printf("%s", vpi_get_str(vpiType, arg));
+        name = vpi_get_str(vpiFullName, arg);
+        if (name && *name) vpi_printf(" %s", name);
+        if (vpi_get(vpiOpType, arg) == vpiNullOp) vpi_printf(" empty");
+        if (vpi_get(vpiConstType, arg) == vpiNullConst) vpi_printf(" null");
+        vpi_chk_error(NULL);
+        one_value(arg, vpiObjTypeVal);
+        one_value(arg, vpiStringVal);
+        one_value(arg, vpiIntVal);
+        vpi_printf("\n");
+    }
+    return 0;
+}
 /* A callback on the argument for each format: what it gets when the value changes. */
 static PLI_INT32 class_changed(p_cb_data data) {
     vpi_printf("%s value %s\n", data->user_data, data->value ? "given" : "NULL");
@@ -185,6 +219,7 @@ static void startup(void) {
         {"$edge_expire", timer, "expire"},   {"$edge_lifecycle", lifecycle, NULL},
         {"$edge_finish", finish_call, NULL}, {"$edge_sync", sync_call, NULL},
         {"$edge_names", names_call, NULL},
+        {"$edge_args", args_call, NULL},
         {"$edge_class", class_call, NULL}};
     for (unsigned i = 0; i < sizeof(entries) / sizeof(entries[0]); ++i) {
         s_vpi_systf_data data = {0};

@@ -1203,6 +1203,10 @@ private:
             }
             case E::MemberAccess: {
                 const auto& access = e.as<ast::MemberAccessExpression>();
+                // `this.m` is the property m (8.11).
+                if (const auto* from = symbolOf(access.value());
+                    from != nullptr && from->name == "this")
+                    return declared(access.member, typeOfValue(access.member));
                 const auto base = expression(access.value(), scope);
                 if (base == kNoRow) return kNoRow;
                 if (!rows_[base].declared.empty()) {

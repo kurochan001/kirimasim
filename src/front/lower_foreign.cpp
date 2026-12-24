@@ -625,23 +625,50 @@ void Lowerer::reflectBlocks(const ast::Scope& scope, const std::string& parent,
         reflectBlocks(block, name, scale);
     }
 }
-/// The full name of a static array, structure or string, which has a VPI object
-/// and no packed value; empty for any other declaration.
+/// The full name of a static array, structure, string, event, class variable or
+/// virtual interface, which has a VPI object and no packed value; empty for any
+/// other declaration.
 std::string Lowerer::wholeObject(const ast::Symbol& symbol) const {
     const auto* value = symbol.as_if<ast::ValueSymbol>();
     if (value == nullptr) return {};
     const auto& type = value->getType();
-    if (!isAggregate(type) && !isDynamicContainer(type) && !type.isString()) return {};
+    if (!isAggregate(type) && !isDynamicContainer(type) && !type.isString() && !type.isClass() &&
+        !type.isEvent() && !type.isVirtualInterface())
+        return {};
     const auto slot = slots_.find(value), first = structSlots_.find(value);
     const auto id = slot != slots_.end()          ? slot->second
                     : first != structSlots_.end() ? first->second
-                                                  : sir::SlotId{};
+                                                  : sir::SlotId{sir::kNone};
     if (id == sir::kNone ||
         design_.instance(design_.slot(id).instance).kind == sir::InstanceKind::Checker)
         return {};
     if (first != structSlots_.end()) return structureName(*value, id);
     return reflectable(design_.slot(id).type) ? sir::reflectedName(design_, id) : std::string{};
 }
+namespace {
+/// Whether an expression selects from a class object, a container or a string,
+/// whose storage no VPI object has.
+bool inObject(const ast::Expression& expression) {
+    for (const auto* at = &expression;;) {
+        const auto* base = at->kind == ast::ExpressionKind::ElementSelect
+                               ? &at->as<ast::ElementSelectExpression>().value()
+                           : at->kind == ast::ExpressionKind::RangeSelect
+                               ? &at->as<ast::RangeSelectExpression>().value()
+                           : at->kind == ast::ExpressionKind::MemberAccess
+                               ? &at->as<ast::MemberAccessExpression>().value()
+                               : nullptr;
+        if (base == nullptr) {
+            const auto* symbol = namedSymbol(*at);
+            const auto* property = symbol ? symbol->as_if<ast::ClassPropertySymbol>() : nullptr;
+            return property && property->lifetime != ast::VariableLifetime::Static;
+        }
+        if (base->type->isClass() || base->type->isString() || base->type->isAssociativeArray() ||
+            isDynamicContainer(*base->type))
+            return true;
+        at = base;
+    }
+}
+}  // namespace
 std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
                                              slang::SourceLocation sl) {
     // Restore the registered name for overridden system calls (foreign.cpp).
@@ -685,6 +712,10 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
         std::move(from),
         constant(sir::s2(32), static_cast<std::uint64_t>(timeScale().unit)).op,
         constant(sir::s2(32), static_cast<std::uint64_t>(timeScale().precision)).op};
+    const auto valued = [](const sir::Type& type) {
+        return sir::isIntegral(type) || type.kind == sir::TypeKind::Real ||
+               type.kind == sir::TypeKind::String;
+    };
     for (const auto* actual : call.arguments()) {
         if (actual->kind == ast::ExpressionKind::ArbitrarySymbol) {
             const auto* symbol = actual->as<ast::ArbitrarySymbolExpression>().symbol.get();
@@ -705,6 +736,22 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
         while (expression->kind == ast::ExpressionKind::Conversion &&
                expression->as<ast::ConversionExpression>().isImplicit())
             expression = &expression->as<ast::ConversionExpression>().operand();
+        // An argument that has no value of its own (37.42, detail 8).
+        const auto bare = [&](const char* what) {
+            operands.push_back(constant(sir::u2(1), 0).op);
+            operands.push_back(sir::Operand::str(""));
+            operands.push_back(constant(sir::u4(64), 0).op);
+            operands.push_back(sir::Operand::str(""));
+            operands.push_back(sir::Operand::str(what));
+        };
+        if (expression->kind == ast::ExpressionKind::EmptyArgument) {
+            bare("empty");
+            continue;
+        }
+        if (expression->kind == ast::ExpressionKind::NullLiteral) {
+            bare("null");
+            continue;
+        }
         const ast::Expression* root = expression;
         for (;;) {
             if (root->kind == ast::ExpressionKind::ElementSelect)
@@ -717,6 +764,35 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
                 break;
         }
         const auto* symbol = namedSymbol(*root);
+        if (const auto* access = expression->as_if<ast::MemberAccessExpression>();
+            access != nullptr && symbol != nullptr && root == &access->value() &&
+            symbol->name == "this") {
+            // `this.m` is the property m (8.11).
+            root = expression;
+            symbol = &access->member;
+        }
+        // A variable: a declared one, an element of an array or a member (37.17).
+        const bool variable = [&] {
+            if (expression == root) return symbol != nullptr && isVariable(*symbol);
+            if (expression->kind == ast::ExpressionKind::MemberAccess)
+                return !expression->as<ast::MemberAccessExpression>().value().type->isIntegral();
+            if (expression->kind != ast::ExpressionKind::ElementSelect) return false;
+            const auto& from = *expression->as<ast::ElementSelectExpression>().value().type;
+            return !from.isIntegral() && !from.isString();
+        }();
+        // The bounds and the kind of the declaration that the argument is.
+        const auto declare = [&](const sir::Type& type) {
+            const auto shape = declarationShape(*expression->type, type);
+            const auto span = shape.left >= shape.right
+                                  ? std::uint64_t(shape.left) - std::uint64_t(shape.right)
+                                  : std::uint64_t(shape.right) - std::uint64_t(shape.left);
+            // Keep multidimensional packed selections outside the
+            // existing one-dimensional VPI bit-view contract.
+            if (span == type.width - 1)
+                design_.foreignArguments.push_back(
+                    {site, static_cast<std::uint32_t>((operands.size() - 7) / 5), shape.left,
+                     shape.right, shape.scalar, shape.integer, shape.variable});
+        };
         sir::Operand reference = sir::Operand::str("");
         Val offset = constant(sir::u4(64), 0);
         Val value;
@@ -728,13 +804,14 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
             spelling = whole;
             value = constant(sir::u2(1), 0);
         } else if (symbol && expression == root && isVariable(*symbol) &&
-                   (isDynamicContainer(*expression->type) || expression->type->isString())) {
+                   isDynamicContainer(*expression->type)) {
             // A container of a call may be passed for its handle. Do not load the
             // container or expose a packed representation of a heap reference.
             kind = "container";
             spelling = foreignPath(*symbol);
-            value = constant(sir::u2(1), expression->type->isString() ? 1 : 0);
-        } else if (symbol && (isVariable(*symbol) || symbol->kind == ast::SymbolKind::Net) &&
+            value = constant(sir::u2(1), 0);
+        } else if (symbol && !expression->type->isString() && !inObject(*expression) &&
+                   (isVariable(*symbol) || symbol->kind == ast::SymbolKind::Net) &&
                    (expression == root || !expressionHasSideEffects(*expression, &effects_)) &&
                    !isAggregate(*expression->type) && !isDynamicContainer(*expression->type)) {
             const auto place = placeOf(*expression, sl);
@@ -780,20 +857,10 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
             } else {
                 spelling = std::string(symbol->name);
                 kind = "variable";
-                if (expression == root && sir::isIntegral(value.type)) {
-                    const auto shape = declarationShape(*expression->type, value.type);
-                    const auto span = shape.left >= shape.right
-                                          ? std::uint64_t(shape.left) - std::uint64_t(shape.right)
-                                          : std::uint64_t(shape.right) - std::uint64_t(shape.left);
-                    // Keep multidimensional packed selections outside the
-                    // existing one-dimensional VPI bit-view contract.
-                    if (span == value.type.width - 1)
-                        design_.foreignArguments.push_back(
-                            {site, static_cast<std::uint32_t>((operands.size() - 7) / 5),
-                             shape.left, shape.right, shape.scalar, shape.integer, shape.variable});
-                }
+                if (expression == root && sir::isIntegral(value.type)) declare(value.type);
             }
-        } else if (expression == root && symbol && symbol->kind == ast::SymbolKind::Parameter) {
+        } else if (expression == root && symbol && symbol->kind == ast::SymbolKind::Parameter &&
+                   !expression->type->isString()) {
             kind = "parameter";
             spelling = foreignPath(*symbol);
             value = lowerExpr(*actual);
@@ -809,18 +876,24 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
                 const auto& callee = expression->as<ast::CallExpression>();
                 spelling = callee.getSubroutineName();
                 kind = callee.isSystemCall() ? "system-function" : "function";
+            } else if (variable) {
+                // One that no VPI object stands for, read as it is then.
+                kind = "variable-value";
+                if (symbol != nullptr && expression == root) spelling = std::string(symbol->name);
+            } else if (expression == root && symbol && symbol->kind == ast::SymbolKind::Parameter) {
+                kind = "parameter-value";
+                spelling = foreignPath(*symbol);
             } else {
                 kind = expression == root ? "operation" : "select";
             }
             const auto type = typeOf(*actual->type, sl);
-            if (!sir::isIntegral(type) && type.kind != sir::TypeKind::Real)
-                unsupported(sl, "VPI argument of this type");
+            if (!valued(type)) unsupported(sl, "VPI argument of this type");
+            if (kind == "variable-value" && sir::isIntegral(type)) declare(type);
             const auto evaluator = waiterOf(sir::SubroutineKind::VpiArgument, *actual, "argument",
                                             actual->sourceRange.start(), false);
             value = Val{sir::Operand::subroutine(evaluator), type};
         }
-        if (!sir::isIntegral(value.type) && value.type.kind != sir::TypeKind::Real)
-            unsupported(sl, "VPI argument of this type");
+        if (!valued(value.type)) unsupported(sl, "VPI argument of this type");
         operands.push_back(value.op);
         operands.push_back(std::move(reference));
         operands.push_back(offset.op);

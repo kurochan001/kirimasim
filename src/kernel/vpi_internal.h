@@ -447,6 +447,8 @@ struct Vpi::Impl {
     const VpiArgument* argument(Object&);
     static bool contains(const SlotLayout& layout, SlotBits at, std::uint32_t width) noexcept;
     std::optional<std::uint64_t> handleWord(const VpiObjectInfo&);
+    /// The value of an argument that is a string without storage of its own.
+    std::optional<std::string> argumentText(const VpiArgument&);
     std::optional<std::uint64_t> containerSize(const VpiObjectInfo&);
     void sizeChanged(Callback&);
     VpiValue read(vpiHandle);

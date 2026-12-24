@@ -145,12 +145,19 @@ VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
         if (!arg->name.empty()) result.name = arg->name;
         // The variable of a call has no path before its name.
         if (arg->binding.read && result.leafName.empty()) result.leafName = arg->name;
-        result.kind = arg->kind != 0              ? arg->kind
-                      : arg->name.empty()         ? vpiConstant
+        result.kind = arg->kind != 0                        ? arg->kind
+                      : arg->name.empty() && !arg->variable ? vpiConstant
                       : arg->binding.net          ? (netType(result.kind) ? result.kind : vpiNet)
                       : variableType(result.kind) ? result.kind
                       : arg->value.type.real      ? vpiRealVar
                                                   : vpiReg;
+        // What the source has there tells which select or other expression it is;
+        // a variable, also an element of an array, has the type of its declaration.
+        if (const auto* written = modelOf(*object);
+            written && (written->type == vpiBitSelect || written->type == vpiPartSelect ||
+                        written->type == vpiIndexedPartSelect ||
+                        (arg->kind != 0 && written->type != vpiVarSelect)))
+            result.kind = written->type;
     }
     return result;
 }
@@ -168,6 +175,19 @@ std::optional<std::uint64_t> Vpi::Impl::handleWord(const VpiObjectInfo& info) {
         return std::nullopt;
     }
     return store.element(at.slot, at.elem)[0];
+}
+std::optional<std::string> Vpi::Impl::argumentText(const VpiArgument& argument) {
+    if (!argument.evaluate) {
+        fail("VPI expression value is unavailable outside its invocation");
+        return std::nullopt;
+    }
+    // As for a number, every read evaluates the expression (37.3.5).
+    std::array<W4, 1> held{};
+    if (!argument.evaluate(argument.context, argument.evaluator, held)) {
+        fail("VPI argument evaluation failed");
+        return std::nullopt;
+    }
+    return std::string(context.strings().get(held[0].a));
 }
 std::optional<std::uint64_t> Vpi::Impl::containerSize(const VpiObjectInfo& info) {
     const auto bits = handleWord(info);
@@ -277,7 +297,8 @@ VpiValue Vpi::Impl::read(vpiHandle handle) {
         if (!arg) return {};
         if (arg->binding.isSlot || arg->binding.read) return read(info(handle));
         if (!arg->available) {
-            fail(arg->kind == vpiStringVar || arg->kind == vpiArrayVar
+            fail(arg->constantType == vpiNullConst ? "null has no VPI value"
+                 : arg->kind == vpiStringVar || arg->kind == vpiArrayVar
                      ? "VPI container value conversion is unsupported"
                      : "VPI expression value is unavailable outside its invocation");
             return {};

@@ -73,6 +73,8 @@ public:
         }
         return SystemSubroutine::bindArgument(index, context, syntax, bound);
     }
+    /// 37.42, detail 8: an argument can be left out of a call.
+    bool allowEmptyArgument(std::size_t) const override { return true; }
     const slang::ast::Type& checkArguments(const slang::ast::ASTContext&, const Args&,
                                            slang::SourceRange,
                                            const slang::ast::Expression*) const override {

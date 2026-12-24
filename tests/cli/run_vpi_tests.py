@@ -43,10 +43,60 @@ def method_scopes():
             yield f'{kind}_method_of_{place}', design.format(body, use), 'scope ok\n'
 
 
+def string_arguments():
+    """A string argument (37.42): what holds it x what selects it."""
+    declared = ('package p;string g="pack";endpackage interface bus;endinterface '
+                'module top;string s="static";localparam string P="param";typedef struct{string m;int n;}rec;rec r;'
+                'string a[2]=\'{"e0","e1"};string d[];string q[$]=\'{"q0","q1"};string t[string];int i=1;'
+                'class c#(string D="def");string m="member";static string z="shared";'
+                'function void own();$edge_args(m,this.m,z,D);endfunction endclass c h=new;'
+                'function string f(string x);return {x,"!"};endfunction '
+                'task automatic run(input string x);string l;l={x,"l"};$edge_args(x,l);endtask ')
+    text = lambda kind, value, name='': (f'{kind}{" " + name if name else ""} \'{value}\' \'{value}\' -\n')
+    cases = {
+        'static': ('$edge_args(s);', text('vpiStringVar', 'static', 'top.s')),
+        'package': ('$edge_args(p::g);', text('vpiStringVar', 'pack', 'p::g')),
+        'parameter': ('$edge_args(P);', text('vpiParameter', 'param', 'top.P')),
+        'automatic': ('run("in");', text('vpiStringVar', 'in', 'x') + text('vpiStringVar', 'inl', 'l')),
+        'member_of_structure': ('r.m="field";$edge_args(r.m);', text('vpiStringVar', 'field', 'top.r.m')),
+        'member_of_object': ('$edge_args(h.m);', text('vpiStringVar', 'member', 'top.h.m')),
+        'method': ('h.own();', text('vpiStringVar', 'member', 'm') + text('vpiStringVar', 'member', 'm')
+                   + text('vpiStringVar', 'shared', 'top.c#("def")::z')
+                   + text('vpiParameter', 'def', 'top.c#("def")::D')),
+        'element_of_array': ('$edge_args(a[1]);', text('vpiStringVar', 'e1')),
+        'element_at_index': ('$edge_args(a[i]);', text('vpiStringVar', 'e1')),
+        'element_of_dynamic_array': ('d=new[2];d[1]="d1";$edge_args(d[1]);', text('vpiStringVar', 'd1')),
+        'element_of_queue': ('$edge_args(q[$]);', text('vpiStringVar', 'q1')),
+        'element_of_associative_array': ('t["k"]="v";$edge_args(t["k"]);', text('vpiStringVar', 'v')),
+        'function': ('$edge_args(f("x"));', text('vpiFuncCall', 'x!', 'f')),
+        'method_of_string': ('$edge_args(s.toupper());', text('vpiFuncCall', 'STATIC', 'toupper')),
+        'concatenation': ('$edge_args({s,"-",P});', text('vpiOperation', 'static-param')),
+        'condition': ('$edge_args(i?s:P);', text('vpiOperation', 'static')),
+        'empty_text': ('s="";$edge_args(s);', text('vpiStringVar', '', 'top.s'))}
+    for name, (body, expected) in cases.items():
+        yield f'string_{name}', f'{declared}initial begin {body}end endmodule', expected
+
+
 EDGE_CASES = [
+    # 37.42, detail 8, and arguments without a value.
+    ('empty_arguments', 'module top;int v=3;initial begin $edge_args(v,"",,null,);$edge_args(,);$edge_args();$edge_args;end endmodule',
+     "vpiIntVar top.v 3 '\x03' 3\nvpiConstant '' '' 0\nvpiOperation empty - - -\nvpiConstant null - - -\nvpiOperation empty - - -\n"
+     'vpiOperation empty - - -\nvpiOperation empty - - -\n'),
+    # The object model has no row for a call in a method.
+    ('empty_arguments_in_method', 'module top;class c;function void f();$edge_args(,null);endfunction endclass c h=new;initial h.f();endmodule',
+     'vpiOperation empty - - -\nvpiConstant null - - -\n'),
+    # 37.58: a select tells which it is; an element of an array is a variable.
+    ('select_arguments', 'module top;logic[7:0] v=8\'h5a;wire[7:0] w=v;int i=1;logic[7:0] m[2]=\'{1,2};initial #1 $edge_args(v[1],v[i],v[3:0],v[i+:3],w[1],w[3:0],m[1],m[i]);endmodule',
+     "vpiBitSelect top.v f9 '\x01' 1\nvpiBitSelect top.v f9 '\x01' 1\nvpiPartSelect top.v f9 '\n' 10\nvpiIndexedPartSelect top.v f9 '\x05' 5\n"
+     "vpiBitSelect top.w f9 '\x01' 1\nvpiPartSelect top.w f9 '\n' 10\nvpiReg top.m f9 '\x02' 2\nvpiReg top.m f9 '\x02' 2\n"),
     # 38.36.1: the value of a class variable cannot be obtained.
     ('class_callbacks', 'module top;class c;endclass c h,a=new;initial begin $edge_class(h);#1 h=a;#1 h=a;#1 h=null;end endmodule',
      'own value NULL\nnone value NULL\nint value NULL\nunasked value NULL\n' * 2),
+    ('object_arguments', 'interface bus;endinterface module top;class c;endclass c h=new;event e;virtual interface bus b;bus u();initial $edge_args(h,e,b);endmodule',
+     'vpiClassVar top.h - - -\nvpiNamedEvent top.e - - -\nvpiVirtualInterfaceVar top.b - - -\n'),
+    ('storage_without_object', 'module top;class c;int n=4;real x=2.5;byte b=5;bit[7:0] v=8\'h5a;function void own();$edge_args(n,this.n,b,v,x);endfunction endclass c h=new;int q[$]=\'{7,8};int m[string];initial begin m["k"]=9;h.own();$edge_args(h.n,h.v,h.v[3:0],q[1],m["k"]);end endmodule',
+     "vpiIntVar n 4 '\x04' 4\nvpiIntVar n 4 '\x04' 4\nvpiByteVar b f9 '\x05' 5\nvpiBitVar v f9 'Z' 90\nvpiRealVar x f7 '2.5' 3\n"
+     "vpiIntVar top.h.n 4 '\x04' 4\nvpiBitVar top.h.v f9 'Z' 90\nvpiPartSelect f9 '\n' 10\nvpiIntVar 8 '\x08' 8\nvpiIntVar 9 '\t' 9\n"),
     ('real_function', 'module top;initial $display("%.2f",$edge_real());endmodule', '2.25\n'),
     ('automatic_scope', 'module top;task automatic run();$edge_scope();endtask initial run();endmodule', 'scope ok\n'),
     ('unit_function_scope', 'function automatic void inner();$edge_scope();endfunction module top;initial inner();endmodule', 'scope ok\n'),
@@ -74,7 +124,7 @@ def main():
         root=Path(tmp);plugin=root/'original plugin.vpi'
         build_plugin(args.cc,ROOT/'tests/probes/vpi/inventory.c',plugin)
         edge=root/'edge plugin.vpi';build_plugin(args.cc,ROOT/'tests/probes/vpi/native_edges.c',edge)
-        cases=[(name,source,expected,plugin,()) for name,source,expected,_ in CASES]+[(name,source,expected,plugin,()) for name,source,expected in programs()]+[(name,source,expected,edge,()) for name,source,expected in [*EDGE_CASES,*method_scopes()]]
+        cases=[(name,source,expected,plugin,()) for name,source,expected,_ in CASES]+[(name,source,expected,plugin,()) for name,source,expected in programs()]+[(name,source,expected,edge,()) for name,source,expected in [*EDGE_CASES,*method_scopes(),*string_arguments()]]
         cases.extend([('parse_compile_only','module top;initial $edge_compile(7);endmodule','compile\n',edge,('parse',)),('dump_compile_only','module top;initial $edge_compile(7);endmodule','compile\n',edge,('--dump-sir',))])
         channels = root / 'channels.vpi'
         build_plugin(args.cc, ROOT / 'tests/probes/vpi/channels.c', channels)

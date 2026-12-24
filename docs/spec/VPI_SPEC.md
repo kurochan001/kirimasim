@@ -63,7 +63,13 @@ the live calling activation, including its side effects. An unused
 expression has no effects. Metadata queries do not evaluate expressions.
 A parameter, system function call, operation or string literal retains
 its own object kind and, for a literal, its constant kind. A select with
-an effectful index is not writable. These rules apply to source and
+an effectful index is not writable. A property of an object, an element of a
+dynamic array, a queue or an associative array, and an automatic string are
+variables of their type that can be read and not written. The value of a string
+is its text (`vpiStringVal`), and other formats fail with a reason. An argument
+left out of the call is a `vpiOperation` with the operator `vpiNullOp`, and
+`null` a `vpiConstant` of the type `vpiNullConst` (37.42, detail 8); neither
+has a value (amended 2026-12-24). These rules apply to source and
 saved designs in both tiers. Unsupported argument forms require a
 positioned unsupported diagnostic. [SIR_SPEC](SIR_SPEC.md#vpi-argument-evaluation-364-3735-3742) defines the approved representation. The [implementation](https://github.com/kurochan001/kirimasim/commit/2b9be11277c4) is on `main` after 0.6.2.
 
@@ -106,7 +112,7 @@ Source input, saved SIR and the two execution tiers use the same boundary. Succe
 
 ### Releasing handles and traversing reflected scopes
 
-A system call argument that denotes a reflected module or generate scope yields the scope handle through `vpiArgument`. It has no data value. In the same way a whole static array, structure or string gives the object of its declaration (amended 2026-12-24); a whole array or structure of an automatic variable is unsupported. Primitive arguments remain unsupported.
+A system call argument that denotes a reflected module or generate scope yields the scope handle through `vpiArgument`. It has no data value. In the same way a whole static array, structure, string, event, class variable or virtual interface gives the object of its declaration (amended 2026-12-24); a whole array or structure of an automatic variable is unsupported. Primitive arguments remain unsupported.
 
 **Object identity (37.2.2, 38.3).** `vpi_compare_objects` returns 1 for
 two live references to the same existing object in the active Context.

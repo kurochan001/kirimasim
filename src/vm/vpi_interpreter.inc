@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // Private Interpreter methods. All stored bindings are numeric capabilities.
 static kernel::VpiType foreignType(sir::Type type) {
+    if (type.kind == sir::TypeKind::String) return {.text = true};
     if (type.kind == sir::TypeKind::ShortReal) return {.width = 32, .real = true};
     return {type.kind == sir::TypeKind::Real ? 64U : type.width, sir::isFourState(type),
             sir::isSigned(type), type.kind == sir::TypeKind::Real};
@@ -58,6 +59,19 @@ static void argumentMetadata(kernel::VpiArgument& arg, const std::string& kind) 
     } else if (kind == "container") {
         arg.kind = arg.value.words.front().a != 0 ? vpiStringVar : vpiArrayVar;
         arg.available = false;
+    } else if (kind == "empty" || kind == "null") {
+        // 37.42, detail 8.
+        arg.kind = kind == "empty" ? vpiOperation : vpiConstant;
+        arg.constantType = kind == "null" ? vpiNullConst : 0;
+        arg.operation = kind == "empty" ? vpiNullOp : 0;
+        arg.available = false;
+    } else if (kind == "variable-value") {
+        // The declaration of an integral one says which it is.
+        arg.kind = arg.value.type.text ? vpiStringVar : arg.value.type.real ? vpiRealVar : 0;
+        arg.variable = true;
+    } else if (kind == "parameter-value") {
+        arg.kind = vpiParameter;
+        arg.constantType = vpiStringConst;
     } else if (kind == "string-literal") {
         arg.kind = vpiConstant;
         arg.constantType = vpiStringConst;

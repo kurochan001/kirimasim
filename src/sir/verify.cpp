@@ -1861,7 +1861,8 @@ private:
                 error(where, "a watch returns an integral value", s.loc);
             if (s.kind == SubroutineKind::VpiArgument &&
                 (!s.frame.empty() ||
-                 (!isIntegral(s.returnType) && s.returnType.kind != TypeKind::Real)))
+                 (!isIntegral(s.returnType) && s.returnType.kind != TypeKind::Real &&
+                  s.returnType.kind != TypeKind::String)))
                 error(where, "a VPI argument must return a value and use only its caller's frame",
                       s.loc);
             const Owner& o = s.frameOf;
@@ -4943,10 +4944,12 @@ private:
                             access == "variable" || access == "net" || access == "net-whole";
                         const bool expression = access == "system-function" ||
                                                 access == "function" || access == "operation" ||
-                                                access == "select";
+                                                access == "select" || access == "variable-value" ||
+                                                access == "parameter-value";
                         const bool literal = access == "string-literal" || access == "parameter" ||
                                              access == "container" || access == "scope" ||
-                                             access == "object";
+                                             access == "object" || access == "empty" ||
+                                             access == "null";
                         if (access == "scope" &&
                             (!isValue(i) || ty(i) != u2(1) ||
                              !std::ranges::any_of(d_.foreignObjects, [&](const auto& row) {
@@ -4978,6 +4981,15 @@ private:
                                 if (declaration.site != d_.constants[ops[3].id].aWords[0] ||
                                     declaration.argument != (i - 7) / 5)
                                     continue;
+                                // A variable without a binding is read by its evaluator.
+                                const bool property = access == "variable-value" && deferred &&
+                                                      ops[i].id < d_.subroutines.size();
+                                if (!property && !isValue(i)) {
+                                    bad("VPI argument declaration needs a variable");
+                                    continue;
+                                }
+                                const Type held =
+                                    property ? d_.subroutines[ops[i].id].returnType : ty(i);
                                 const auto span = declaration.left >= declaration.right
                                                       ? std::uint64_t(declaration.left) -
                                                             std::uint64_t(declaration.right)
@@ -4989,12 +5001,13 @@ private:
                                                          : nullptr;
                                 if (declaration.left < INT32_MIN || declaration.left > INT32_MAX ||
                                     declaration.right < INT32_MIN ||
-                                    declaration.right > INT32_MAX || !isValue(i) ||
-                                    !isIntegral(ty(i)) || ty(i).width == 0 ||
-                                    span != ty(i).width - 1 || unbound ||
-                                    (ops[i + 4].text != "variable" &&
+                                    declaration.right > INT32_MAX || !isIntegral(held) ||
+                                    held.width == 0 || span != held.width - 1 ||
+                                    unbound != property ||
+                                    (!property && ops[i + 4].text != "variable" &&
                                      !(declaration.partSelect && ops[i + 4].text == "net")) ||
-                                    ops[i + 3].text.empty() || !offset || offset->aWords.empty() ||
+                                    (!property && ops[i + 3].text.empty()) || !offset ||
+                                    offset->aWords.empty() ||
                                     (!declaration.partSelect && offset->aWords[0] != 0) ||
                                     (declaration.partSelect &&
                                      (declaration.scalar || declaration.integer ||
@@ -5002,9 +5015,9 @@ private:
                                     std::ranges::any_of(offset->bWords,
                                                         [](auto w) { return w != 0; }) ||
                                     (declaration.scalar &&
-                                     (declaration.integer || ty(i).width != 1)) ||
-                                    (declaration.integer && ty(i).width != 32) ||
-                                    !variableFits(declaration.variable, ty(i), declaration.integer))
+                                     (declaration.integer || held.width != 1)) ||
+                                    (declaration.integer && held.width != 32) ||
+                                    !variableFits(declaration.variable, held, declaration.integer))
                                     bad("invalid VPI argument declaration metadata");
                             }
                     }

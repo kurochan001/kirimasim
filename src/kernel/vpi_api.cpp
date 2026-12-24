@@ -1002,6 +1002,10 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
             const auto* arg = h.argument(*object);
             if (arg && arg->constantType) return arg->constantType;
         }
+        if (property == vpiOpType && object->kind == Kind::Argument) {
+            const auto* arg = h.argument(*object);
+            if (arg && arg->operation) return arg->operation;
+        }
         if (object->parameter) {
             if (property == vpiLocalParam) return int(object->parameter->local);
             if (property == vpiConstType) return object->parameter->constantType;
@@ -1066,6 +1070,19 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
                            (info.binding.isSlot || !info.binding.read));
             case vpiIsMemory: return int(memory(info));
             case vpiSize: {
+                if (const auto* arg =
+                        object->kind == Kind::Argument ? h.argument(*object) : nullptr;
+                    arg && arg->value.type.text) {
+                    // The characters of a variable, the bits of a constant (37.17, 37.59).
+                    if (info.kind != vpiStringVar && info.kind != vpiParameter) {
+                        h.fail("VPI size of a string expression is unavailable");
+                        return 0;
+                    }
+                    const auto text = h.argumentText(*arg);
+                    return text ? static_cast<int>(text->size()) *
+                                      (info.kind == vpiStringVar ? 1 : 8)
+                                : 0;
+                }
                 if (info.managed && !array(info) &&
                     (info.kind == vpiArrayVar || info.kind == vpiStringVar)) {
                     const auto size = h.containerSize(info);
@@ -1686,6 +1703,18 @@ extern "C" void vpi_put_value_array(vpiHandle handle, p_vpi_arrayvalue values, P
 }
 extern "C" void vpi_get_value(vpiHandle handle, p_vpi_value value) {
     checked(0, [&](Host& h) {
+        if (auto* source = h.get(handle); value && source && source->kind == Kind::Argument)
+            if (const auto* arg = h.argument(*source); arg && arg->value.type.text) {
+                // The only value of a string is its text (38.15).
+                const bool own = value->format == vpiObjTypeVal || value->format == vpiStringVal;
+                auto text = own ? h.argumentText(*arg) : std::nullopt;
+                if (!own) h.fail("VPI value of a string needs vpiStringVal");
+                value->format = text ? vpiStringVal : vpiSuppressVal;
+                if (!text) return 0;
+                h.values.text = *std::move(text);
+                value->value.str = h.values.text.data();
+                return 0;
+            }
         if (value && (value->format == vpiObjTypeVal || value->format == vpiStringVal)) {
             auto* source = h.get(handle);
             if (source && source->info.managed && source->info.kind == vpiStringVar) {
