@@ -126,7 +126,8 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                 b_.reportIdentity = scopeOf(*b.blockSymbol);
             // A labeled assertion's label names its site (20.11).
             const auto outerLabel = std::exchange(
-                assertionLabel_, named && b.body.kind == ast::StatementKind::ImmediateAssertion
+                assertionLabel_, named && (b.body.kind == ast::StatementKind::ImmediateAssertion ||
+                                           b.body.kind == ast::StatementKind::ConcurrentAssertion)
                                      ? b.blockSymbol
                                      : nullptr);
             lowerStatement(b.body);
@@ -328,6 +329,9 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
         case ast::StatementKind::Conditional: lowerIf(s.as<ast::ConditionalStatement>()); return;
         case ast::StatementKind::ImmediateAssertion:
             lowerImmediateAssertion(s.as<ast::ImmediateAssertionStatement>());
+            return;
+        case ast::StatementKind::ConcurrentAssertion:
+            lowerProceduralProperty(s.as<ast::ConcurrentAssertionStatement>());
             return;
         case ast::StatementKind::Case: lowerCase(s.as<ast::CaseStatement>()); return;
         case ast::StatementKind::PatternCase:
@@ -1130,8 +1134,9 @@ void Lowerer::scanDisables(const ast::RootSymbol& root) {
         [&](auto& v, const ast::BlockStatement& b) {
             if (b.blockKind == ast::StatementBlockKind::Sequential) {
                 const bool named = b.blockSymbol != nullptr && !b.blockSymbol->name.empty();
-                if (named && b.body.kind == ast::StatementKind::ImmediateAssertion &&
-                    b.body.as<ast::ImmediateAssertionStatement>().isDeferred)
+                if (named && (b.body.kind == ast::StatementKind::ConcurrentAssertion ||
+                              (b.body.kind == ast::StatementKind::ImmediateAssertion &&
+                               b.body.as<ast::ImmediateAssertionStatement>().isDeferred)))
                     assertionLabels_.insert(b.blockSymbol);
                 if (named) bodies.back().blocks.push_back(b.blockSymbol);
                 v.visitDefault(b);
@@ -2102,7 +2107,7 @@ void Lowerer::lowerTiming(const ast::TimingControl& t) {
                 }
                 Operand o;
                 const auto cb = clockingEvent(se.expr);
-                if (cb || se.expr.type->isEvent()) {
+                if (cb || isNamedEvent(se.expr)) {
                     // Keep the compact single, unguarded form. Lists and
                     // iff items share the wait.event subscription generation.
                     if (cb && se.edge != ast::EdgeKind::None)

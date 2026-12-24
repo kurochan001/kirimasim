@@ -64,21 +64,8 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
     if (given(clockArgument)) {
         const auto* event = args[clockArgument]->as_if<ast::ClockingEventExpression>();
         if (event) timing = &event->timingControl;
-    } else if (b_.procedure) {
-        // Resolve the actual elaborated instance; canonical analysis of a
-        // sibling can name a different clock and different port storage.
-        auto [it, fresh] = inferredClocks_.try_emplace(b_.procedure, nullptr);
-        if (fresh) {
-            slang::analysis::AnalysisContext context(analysis_);
-            slang::analysis::DefaultDFA dfa(context, *b_.procedure, false);
-            dfa.run();
-            ast::EvalContext eval(*b_.procedure);
-            // 16.14.6 requires a unique eligible event, not a list of
-            // length one. inferClock excludes signals read in the body
-            // (for example the asynchronous reset in always_ff).
-            it->second = dfa.inferClock(context, *b_.procedure, eval, nullptr);
-        }
-        timing = it->second;
+    } else {
+        timing = inferredClock();
     }
     // A procedural clock wins over a lexical default, even when we
     // cannot lower the inferred expression (14.12, 16.9.3).
@@ -89,6 +76,24 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
     }
     if (!timing) unsupported(sl, "sample history without a clock");
     return qualified(historyClock(*timing, sl));
+}
+
+const ast::TimingControl* Lowerer::inferredClock() {
+    if (!b_.procedure) return nullptr;
+    // Resolve the actual elaborated instance; canonical analysis of a
+    // sibling can name a different clock and different port storage.
+    auto [it, fresh] = inferredClocks_.try_emplace(b_.procedure, nullptr);
+    if (fresh) {
+        slang::analysis::AnalysisContext context(analysis_);
+        slang::analysis::DefaultDFA dfa(context, *b_.procedure, false);
+        dfa.run();
+        ast::EvalContext eval(*b_.procedure);
+        // 16.14.6 requires a unique eligible event, not a list of
+        // length one. inferClock excludes signals read in the body
+        // (for example the asynchronous reset in always_ff).
+        it->second = dfa.inferClock(context, *b_.procedure, eval, nullptr);
+    }
+    return it->second;
 }
 
 // The clock of a sample history: the terms of a clocking event (16.9.3).
@@ -283,7 +288,8 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                 case ast::ExpressionKind::NamedValue:
                 case ast::ExpressionKind::HierarchicalValue: {
                     const auto& sym = e.template as<ast::ValueExpressionBase>().symbol;
-                    // Local variables of a property are not sampled (16.10).
+                    // Local variables of a property are not sampled (16.10),
+                    // nor are the values an instance keeps (16.14.6.1).
                     if (propertyClock_ && sym.kind == ast::SymbolKind::ClockVar) {
                         // The block samples it, with #1step as slang has
                         // checked (16.5.1, 16.18): its value is the
@@ -294,8 +300,7 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                     }
                     if (sym.kind == ast::SymbolKind::Parameter ||
                         sym.kind == ast::SymbolKind::Specparam ||
-                        sym.kind == ast::SymbolKind::EnumValue ||
-                        (property && assertionLocals_.contains(&sym)))
+                        sym.kind == ast::SymbolKind::EnumValue || assertionLocals_.contains(&sym))
                         break;
                     if ((sym.kind != ast::SymbolKind::Variable &&
                          sym.kind != ast::SymbolKind::Net &&
@@ -382,6 +387,7 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                 case ast::ExpressionKind::IntegerLiteral:
                 case ast::ExpressionKind::UnbasedUnsizedIntegerLiteral: break;
                 case ast::ExpressionKind::Conversion:
+                    if (capturedCasts_.contains(&e)) return;
                     if (indexed) {
                         if (const auto* value = singleElementCast(e)) {
                             if (value->kind != ast::ExpressionKind::NamedValue &&

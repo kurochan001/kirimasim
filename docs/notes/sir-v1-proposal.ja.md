@@ -756,6 +756,7 @@ SIRの待ち境界にならずに呼び出し先を実行できます。
 | `WaitNamed` / `wait.named` | event の slot, 継続先 | event slot、継続blockは引数なし | はい | 停止しうる | 名前付き event 待機の登録 | 7.2; 1973 |
 | `WaitOrder` / `wait.order` | event の slot か event の値..., 成功の継続先, 失敗の継続先 | event は1つ以上、継続blockは引数なし | はい | 停止しうる | すべての event の名前付き待機の登録 | 7.2 |
 | `Fork` / `fork` | 子プロセス..., join 種別, 継続先 | 子は呼出元が所有、join/join_any/join_none、継続blockは引数なし | はい | join_none以外。直ちに完了する場合もある | 子と join 状態 | 7.2; 7.5; 1979 |
+| `WaitExpect` / `wait.expect` | assertion の site, （ローカル変数, 値）..., 成功の継続先, 失敗の継続先, 結果がない場合の継続先 | `expect` のプロパティの site、各値はそのローカル変数の型、継続blockは引数なし | はい | 停止しうる | プロパティの試行の開始と、終わりを待つ登録 | 5.12; 7.2 |
 | `WaitFork` / `wait.fork` | 継続先 | 継続blockは引数なし | はい | 生きた直接の子があれば | join 状態 | 7.2; 7.5; 2001 |
 | `CallTask` / `call.task` | task, 引数..., 継続先 | taskはmayWait=true、引数一致、継続blockは引数なし | はい | 停止しうる | call frame と callee の副作用 | 7.2; 8; 2005 |
 | `DefaultInit` / `default.init` | なし | 幅が正の4値整数の結果 | いいえ | いいえ | 選択されたソース初期化方針を新しく評価 | 3.3; CLI init-values; Verifier::checkInstr (241e6aaf) |

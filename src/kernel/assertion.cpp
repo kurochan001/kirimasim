@@ -148,14 +148,22 @@ void Scheduler::propertyInputChanged(SlotId slot) {
         const auto& binding = state.binding;
         if (state.engine && state.engine->live() &&
             std::ranges::binary_search(binding.disableInputs, slot) &&
-            binding.test(binding.frame, binding.predicates))
+            binding.test(binding.frame, binding.predicates)) {
             state.counts.disabled += state.engine->disableAll();
+            // A process goes on after the Observed region (16.17).
+            if (binding.expect)
+                schedule(Region::Observed, {Kind::PropertyEvaluate, Region::Observed, id, 2}, 0);
+        }
         if (!binding.event && slot == binding.clock) {
             const auto level = propertyClockLevel(slot);
-            if (isPosedge(std::exchange(state.level, level), level))
-                schedule(Region::Observed, {Kind::PropertyEvaluate, Region::Observed, id}, 0);
+            if (isPosedge(std::exchange(state.level, level), level)) tickProperty(id);
         }
     }
+}
+
+void Scheduler::tickProperty(std::uint32_t id) {
+    ++properties_[id].ticks;
+    schedule(Region::Observed, {Kind::PropertyEvaluate, Region::Observed, id}, 0);
 }
 
 // One clock event of a property: a disable ends every attempt and this one
@@ -163,7 +171,12 @@ void Scheduler::propertyInputChanged(SlotId slot) {
 // (ASSERTION_COVERAGE_SPEC, "Sequences and properties"). The detectors of
 // sequence methods step at every event (16.13.6). Calls of match items and
 // then actions run in Reactive, oldest attempt first (16.11).
-void Scheduler::evaluateProperty(std::uint32_t id) {
+//
+// The attempts of a queued property begin with the instances that matured
+// (16.14.6): at a clock event, or `late`, alone, when they matured after the
+// clock event of this time slot. Those of an `expect` begin with the processes
+// that reached it before the event (16.17).
+void Scheduler::evaluateProperty(std::uint32_t id, bool late) {
     auto& state = properties_[id];
     const auto& binding = state.binding;
     if (!binding.test || !state.engine) return;
@@ -177,45 +190,68 @@ void Scheduler::evaluateProperty(std::uint32_t id) {
                      " residual nodes, or an attempt with more than that many matches at "
                      "one clock event");
     };
+    if (!late) {
+        state.evaluatedAt = time_;
+        ++state.evaluated;
+    }
     // A site that is off starts no attempt; the live ones go on (20.11).
+    // The instances of a queued property were let in when it was reached.
     const std::uint8_t site = assertionSite(binding.site);
-    const bool start = (site & kSiteOn) != 0;
-    if (!start && !engine.live()) {
+    PropertyEngine::Starts starts;
+    std::vector<std::vector<std::uint64_t>> captured;
+    if (binding.queued) {
+        captured = std::exchange(state.maturedWith, {});
+        starts = {std::exchange(state.matured, 0), captured, late};
+    } else if (binding.expect) {
+        std::erase_if(state.expects, [&](const Property::Expect& e) {
+            if (processes_[e.process.index()].gen == e.gen) return false;
+            // Its process has ended or left the statement.
+            if (e.attempt && engine.disable(*e.attempt)) ++counts.disabled;
+            return true;
+        });
+        auto attempt = engine.nextAttempt();
+        for (auto& e : state.expects) {
+            if (e.attempt || e.after >= state.evaluated) continue;
+            e.attempt = attempt++;
+            if (binding.localChunks.empty() || e.captured.empty())
+                ++starts.plain;
+            else
+                captured.push_back(std::move(e.captured));
+        }
+        starts.captured = captured;
+    } else if ((site & kSiteOn) != 0) {
+        starts.plain = 1;
+    }
+    if (starts.count() == 0 && (late || !engine.live())) {
+        if (late) return;
         if (engine.detects() && !engine.idle(hooks)) overLimit();
         return;
     }
     constexpr std::uint8_t kActions = kSitePass | kSiteVacuousPass | kSiteFail;
     auto& actions = state.actions;
-    if (start) {
-        ++counts.attempts;
+    if (starts.count() != 0) {
+        counts.attempts += starts.count();
         if (actions.empty() || actions.back().second != (site & kActions))
             actions.emplace_back(engine.nextAttempt(), static_cast<std::uint8_t>(site & kActions));
     }
     if (binding.disable && binding.test(binding.frame, binding.predicates)) {
-        counts.disabled += (start ? 1U : 0U) + engine.disableAll();
-        if (engine.detects() && !engine.idle(hooks)) overLimit();
+        counts.disabled += starts.count() + engine.disableAll();
+        if (binding.expect) endDisabledExpects(id);
+        if (!late && engine.detects() && !engine.idle(hooks)) overLimit();
         return;
     }
     propertyResolved_.clear();
     propertyCalls_.clear();
-    if (!engine.step(hooks, start, propertyResolved_, &propertyCalls_)) {
+    if (!engine.step(hooks, starts, propertyResolved_, &propertyCalls_)) {
         overLimit();
         return;
     }
-    for (auto& call : propertyCalls_) {
-        std::uint32_t slot = 0;
-        if (!freePropertyCalls_.empty()) {
-            slot = freePropertyCalls_.back();
-            freePropertyCalls_.pop_back();
-        } else {
-            slot = static_cast<std::uint32_t>(pendingPropertyCalls_.size());
-            pendingPropertyCalls_.emplace_back();
-        }
-        pendingPropertyCalls_[slot] = {id, call.item, std::move(call.valuation)};
-        schedule(Region::Reactive, {Kind::PropertyCall, Region::Reactive, slot}, 0);
-    }
-    for (const auto& resolved : propertyResolved_) {
+    for (auto& call : propertyCalls_)
+        schedulePropertyCall({id, call.item, std::move(call.valuation), {}});
+    bool matched = false;
+    for (auto& resolved : propertyResolved_) {
         const bool pass = resolved.outcome != PropertyEngine::Outcome::Fail;
+        matched = matched || pass;
         if (!pass)
             ++counts.failures;
         else if (resolved.outcome == PropertyEngine::Outcome::Vacuous)
@@ -231,9 +267,20 @@ void Scheduler::evaluateProperty(std::uint32_t id) {
             std::upper_bound(actions.begin(), actions.end(), resolved.attempt,
                              [](std::uint64_t n, const auto& entry) { return n < entry.first; });
         const std::uint8_t controls = from == actions.begin() ? site : std::prev(from)->second;
-        if ((pass ? binding.passAction : binding.failAction) && (controls & allowed))
-            schedule(Region::Reactive, {Kind::PropertyAction, Region::Reactive, id, pass}, 0);
+        if (binding.expect) {
+            const auto waiting = std::ranges::find(state.expects, std::optional(resolved.attempt),
+                                                   &Property::Expect::attempt);
+            if (waiting != state.expects.end()) {
+                endExpect(*waiting, !(controls & allowed) ? ExpectEnd::None
+                                    : pass                ? ExpectEnd::Pass
+                                                          : ExpectEnd::Fail);
+                state.expects.erase(waiting);
+            }
+        } else if ((pass ? binding.passAction : binding.failAction) && (controls & allowed)) {
+            schedulePropertyCall({id, 0, std::move(resolved.captured), pass});
+        }
     }
+    if (matched && binding.matchEvent) trigger(*binding.matchEvent);
     // Only the entry of the oldest live attempt and those after it are read
     // again.
     const auto oldest = engine.oldestAttempt();
@@ -241,6 +288,63 @@ void Scheduler::evaluateProperty(std::uint32_t id) {
     while (drop + 1 < actions.size() && actions[drop + 1].first <= oldest)
         ++drop;
     actions.erase(actions.begin(), actions.begin() + static_cast<std::ptrdiff_t>(drop));
+}
+
+void Scheduler::queueProperty(ProcessId p, std::uint32_t property,
+                              std::vector<std::uint64_t> captured, std::uint32_t assertion) {
+    const auto site = properties_[property].binding.site;
+    if ((assertionSite(site) & kSiteOn) == 0) return;
+    PendingReport r;
+    r.property = property;
+    r.captured = std::move(captured);
+    r.assertion = assertion;
+    r.site = site;
+    addPending(p, std::move(r));
+}
+
+void Scheduler::expectProperty(ProcessId p, std::uint32_t property,
+                               std::vector<std::uint64_t> captured, void (*ended)(void*, ExpectEnd),
+                               void* frame) {
+    auto& state = properties_[property];
+    std::erase_if(state.expects, [&](const Property::Expect& e) {
+        return !e.attempt && processes_[e.process.index()].gen != e.gen;
+    });
+    // The clock events of this time step that Observed has yet to evaluate
+    // came before the statement; so did an event that its clocking block has
+    // yet to publish.
+    auto after = state.ticks;
+    if (const auto event = state.binding.event)
+        for (const auto& block : clocking_)
+            if (block.event == *event) after += block.occurred - block.count;
+    state.expects.push_back(
+        {p, processes_[p.index()].gen, after, std::move(captured), ended, frame});
+}
+
+void Scheduler::endExpect(Property::Expect& e, ExpectEnd how) {
+    if (processes_[e.process.index()].gen != e.gen) return;
+    e.ended(e.frame, how);
+    wake(e.process, true);
+}
+
+void Scheduler::endDisabledExpects(std::uint32_t id) {
+    auto& state = properties_[id];
+    std::erase_if(state.expects, [&](Property::Expect& e) {
+        if (!e.attempt || (state.engine && state.engine->live(*e.attempt))) return false;
+        endExpect(e, ExpectEnd::None);
+        return true;
+    });
+}
+
+void Scheduler::matureProperty(std::uint32_t id, std::vector<std::uint64_t> captured) {
+    auto& state = properties_[id];
+    const bool first = state.matured == 0 && state.maturedWith.empty();
+    if (captured.empty())
+        ++state.matured;
+    else
+        state.maturedWith.push_back(std::move(captured));
+    // One event starts all that mature together after the clock.
+    if (first && state.evaluatedAt == time_)
+        schedule(Region::Observed, {Kind::PropertyEvaluate, Region::Observed, id, 1}, 0);
 }
 
 void Scheduler::setAssertionSites(std::vector<AssertionSite> sites,
@@ -274,8 +378,10 @@ bool Scheduler::assertControl(std::uint32_t control, std::uint32_t types, std::u
     bool ok = true;
     for (std::uint32_t s = 0; s < sites_.size(); ++s) {
         const AssertionSite& site = sites_[s];
-        const bool report = site.directive == 0;
-        if ((site.type & types) == 0 || (!report && (site.directive & directives) == 0)) continue;
+        const bool expect = site.type == 16;
+        const bool report = site.directive == 0 && !expect;
+        if ((site.type & types) == 0 || (site.directive != 0 && (site.directive & directives) == 0))
+            continue;
         bool placed = false;
         if (targets.empty()) {
             if (site.scope >= n) {
@@ -296,8 +402,9 @@ bool Scheduler::assertControl(std::uint32_t control, std::uint32_t types, std::u
             continue;
         }
         if (state & kSiteLocked) continue;
-        // The action controls do not reach violation reports.
-        if (report && control >= 6) continue;
+        // The action controls do not reach violation reports; On, Off and
+        // Kill do not reach an expect.
+        if ((report && control >= 6) || (expect && control < 6 && control > 2)) continue;
         switch (control) {
             case 1: state |= kSiteLocked; break;
             case 3: state |= kSiteOn; break;
@@ -305,8 +412,11 @@ bool Scheduler::assertControl(std::uint32_t control, std::uint32_t types, std::u
             case 5: {
                 state &= static_cast<std::uint8_t>(~kSiteOn);
                 for (auto& property : properties_)
-                    if (property.binding.site == s && property.engine)
+                    if (property.binding.site == s && property.engine) {
                         property.counts.disabled += property.engine->disableAll();
+                        property.matured = 0;
+                        property.maturedWith.clear();
+                    }
                 ok = discardDeferredAssertions(std::nullopt, kNone, s) && ok;
                 break;
             }
@@ -322,9 +432,17 @@ bool Scheduler::assertControl(std::uint32_t control, std::uint32_t types, std::u
     return ok;
 }
 
-void Scheduler::propertyAction(std::uint32_t id, bool pass) {
-    const auto& binding = properties_[id].binding;
-    if (binding.action) binding.action(binding.frame, pass);
+void Scheduler::schedulePropertyCall(PendingPropertyCall call) {
+    std::uint32_t slot = 0;
+    if (!freePropertyCalls_.empty()) {
+        slot = freePropertyCalls_.back();
+        freePropertyCalls_.pop_back();
+        pendingPropertyCalls_[slot] = std::move(call);
+    } else {
+        slot = static_cast<std::uint32_t>(pendingPropertyCalls_.size());
+        pendingPropertyCalls_.push_back(std::move(call));
+    }
+    schedule(Region::Reactive, {Kind::PropertyCall, Region::Reactive, slot}, 0);
 }
 
 void Scheduler::propertyCall(std::uint32_t slot) {
@@ -332,7 +450,11 @@ void Scheduler::propertyCall(std::uint32_t slot) {
     pendingPropertyCalls_[slot] = {};
     freePropertyCalls_.push_back(slot);
     const auto& binding = properties_[call.property].binding;
-    if (binding.call) binding.call(binding.frame, call.item, call.valuation);
+    if (call.pass) {
+        if (binding.action) binding.action(binding.frame, *call.pass, call.valuation);
+    } else if (binding.call) {
+        binding.call(binding.frame, call.item, call.valuation);
+    }
 }
 
 }  // namespace kirimasim::kernel

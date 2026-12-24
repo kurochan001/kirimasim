@@ -423,7 +423,7 @@ TEST(PropertyEngine, ContextsShareResiduals) {
         // v repeats each value twice, so every second attempt passes.
         trace.ticks.push_back({true, false, (i / 2) % 4});
         trace.at = trace.ticks.size() - 1;
-        ASSERT_TRUE(held(engine).step(hooks, true, out, nullptr));
+        ASSERT_TRUE(held(engine).step(hooks, PropertyEngine::Starts{1}, out, nullptr));
         largest = std::max(largest, held(engine).nodes());
     }
     EXPECT_LT(largest, 64U);
@@ -456,7 +456,7 @@ TEST(PropertyEngine, CallsPerContext) {
     trace.ticks.push_back({false, false, 0});
     std::vector<PropertyEngine::Resolved> out;
     std::vector<PropertyEngine::Call> calls;
-    ASSERT_TRUE(held(engine).step(trace.hooks(), true, out, &calls));
+    ASSERT_TRUE(held(engine).step(trace.hooks(), PropertyEngine::Starts{1}, out, &calls));
     ASSERT_EQ(out.size(), 1U);
     EXPECT_EQ(out[0].outcome, PropertyEngine::Outcome::Pass);
     ASSERT_EQ(calls.size(), 2U);
@@ -490,7 +490,7 @@ TEST(PropertyEngine, DetectorEndPoints) {
     trace.at = 0;
     ASSERT_TRUE(held(engine).idle(trace.hooks()));  // no attempt: the detector still starts
     for (trace.at = 1; trace.at < 4; ++trace.at)
-        ASSERT_TRUE(held(engine).step(trace.hooks(), true, out, nullptr));
+        ASSERT_TRUE(held(engine).step(trace.hooks(), PropertyEngine::Starts{1}, out, nullptr));
     ASSERT_EQ(out.size(), 3U);
     EXPECT_EQ(out[0].outcome, PropertyEngine::Outcome::Fail);  // matched at a ##1 b: not yet
     EXPECT_EQ(out[1].outcome, PropertyEngine::Outcome::Pass);  // the event after it
@@ -520,7 +520,7 @@ TEST(PropertyEngine, DetectorEndsGiveTheirLocals) {
     std::vector<PropertyEngine::Resolved> out;
     std::vector<PropertyEngine::Call> calls;
     for (trace.at = 0; trace.at < 3; ++trace.at)
-        ASSERT_TRUE(held(engine).step(trace.hooks(), true, out, &calls));
+        ASSERT_TRUE(held(engine).step(trace.hooks(), PropertyEngine::Starts{1}, out, &calls));
     ASSERT_EQ(calls.size(), 2U);
     for (std::size_t i = 0; i < 2; ++i) {
         EXPECT_EQ(calls[i].attempt, 2U);
@@ -528,6 +528,67 @@ TEST(PropertyEngine, DetectorEndsGiveTheirLocals) {
         EXPECT_EQ(calls[i].valuation[0] & 1, 1U);
         EXPECT_EQ(calls[i].valuation[1], 10 * (i + 1));
     }
+}
+
+// v == x, with x given to each attempt: the values a procedural assertion had
+// when it was reached (16.14.6.1). An attempt keeps them to its result.
+TEST(PropertyEngine, StartsWithValues) {
+    const std::vector<PropertyNode> program{
+        {.op = PropertyOp::True},
+        {.op = PropertyOp::Bool, .pred = 2},
+        {.op = PropertyOp::Delay, .left = 0, .right = 1, .lo = 1, .hi = 1},
+        {.op = PropertyOp::Sequence, .left = 2},
+    };
+    const std::uint32_t chunks[] = {1};
+    auto engine = PropertyEngine::compile(program, 3, false, PropertyEngine::kNodeLimit, chunks);
+    ASSERT_TRUE(engine.has_value());
+    Locals trace;
+    trace.ticks = {{false, false, 7}, {false, false, 9}};
+    const std::vector<std::vector<std::uint64_t>> values{{1, 9, 0}, {1, 7, 0}, {1, 9, 0}};
+    std::vector<PropertyEngine::Resolved> out;
+    const PropertyEngine::Starts starts{0, values};
+    EXPECT_EQ(starts.count(), 3U);
+    ASSERT_TRUE(held(engine).step(trace.hooks(), starts, out, nullptr));
+    EXPECT_TRUE(out.empty());
+    trace.at = 1;
+    ASSERT_TRUE(held(engine).step(trace.hooks(), PropertyEngine::Starts{}, out, nullptr));
+    ASSERT_EQ(out.size(), 3U);
+    for (std::size_t i = 0; i < 3; ++i) {
+        EXPECT_EQ(out[i].attempt, i);
+        EXPECT_EQ(out[i].outcome,
+                  i == 1 ? PropertyEngine::Outcome::Fail : PropertyEngine::Outcome::Pass);
+        EXPECT_EQ(out[i].captured, values[i]);
+    }
+}
+
+// Attempts that begin after the clock event of their time step step alone
+// (16.14.6), and one attempt ends without the others (16.17).
+TEST(PropertyEngine, LateStartsAndOneEnd) {
+    const std::vector<PropertyNode> program{
+        {.op = PropertyOp::Bool, .pred = 0},
+        {.op = PropertyOp::Bool, .pred = 1},
+        {.op = PropertyOp::Delay, .left = 0, .right = 1, .lo = 1, .hi = 1},
+        {.op = PropertyOp::Sequence, .left = 2},
+    };
+    auto engine = PropertyEngine::compile(program, 2, false);
+    ASSERT_TRUE(engine.has_value());
+    Locals trace;
+    trace.ticks = {{true, false, 0}, {true, true, 0}};
+    std::vector<PropertyEngine::Resolved> out;
+    ASSERT_TRUE(held(engine).step(trace.hooks(), PropertyEngine::Starts{1}, out, nullptr));
+    ASSERT_TRUE(
+        held(engine).step(trace.hooks(), PropertyEngine::Starts{2, {}, true}, out, nullptr));
+    EXPECT_TRUE(out.empty());  // the first attempt did not step a second time
+    EXPECT_TRUE(held(engine).live(0) && held(engine).live(1) && held(engine).live(2));
+    EXPECT_TRUE(held(engine).disable(1));
+    EXPECT_FALSE(held(engine).disable(1));
+    EXPECT_FALSE(held(engine).live(1));
+    trace.at = 1;
+    ASSERT_TRUE(held(engine).step(trace.hooks(), PropertyEngine::Starts{}, out, nullptr));
+    ASSERT_EQ(out.size(), 2U);
+    EXPECT_EQ(out[0].attempt, 0U);
+    EXPECT_EQ(out[1].attempt, 2U);
+    EXPECT_EQ(out[1].outcome, PropertyEngine::Outcome::Pass);
 }
 
 TEST(PropertyEngine, MalformedPrograms) {

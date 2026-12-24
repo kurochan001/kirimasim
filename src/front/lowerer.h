@@ -116,6 +116,9 @@ bool hasWaitingDpiExport(ast::Compilation& compilation);
 /// The symbol a simple or hierarchical name refers to, or nullptr for any
 /// other expression.
 const ast::Symbol* namedSymbol(const ast::Expression& e);
+/// A named event (15.5), or a sequence instance, whose end points are one
+/// (9.4.2.4).
+bool isNamedEvent(const ast::Expression& e);
 /// The symbol of a variable an expression names, as namedSymbol, and also a
 /// property of the object a method runs on written `this.property` (8.11),
 /// which names the same variable as the property's own name.
@@ -2778,6 +2781,63 @@ private:
         const ast::TimingControl& event() const { return block ? block->getEvent() : *timing; }
     };
     std::optional<PropertyClock> propertyClock_;
+    /// The values that an instance of a procedural assertion takes when it
+    /// is reached: automatic variables of the procedure and const casts
+    /// (16.14.6.1). Each has a hidden slot among the property's locals.
+    struct Captures {
+        struct Value {
+            const ast::Expression* value;
+            sir::SlotId slot;
+            std::uint32_t local;  ///< Its place among the property's locals.
+        };
+        const Body* procedure = nullptr;
+        std::vector<Value> values;
+    };
+    std::map<const ast::Expression*, sir::SlotId> capturedCasts_;
+    /// What starts the attempts of a property, and what their ends do.
+    enum class PropertyUse : std::uint8_t {
+        Static,  ///< Each clock event; the actions (16.14.5).
+        Queued,  ///< Each instance that a procedure queues; the actions (16.14.6).
+        Expect,  ///< Each process that waits, which goes on (16.17).
+        Detect,  ///< Each clock event; every match triggers an event (9.4.2.4).
+    };
+    struct PropertyStatement {
+        const ast::AssertionExpr& property;
+        ast::AssertionKind kind;
+        slang::SourceLocation at;
+        PropertyUse use = PropertyUse::Static;
+        const ast::Statement* ifTrue = nullptr;
+        const ast::Statement* ifFalse = nullptr;
+        const ast::Symbol* label = nullptr;
+        sir::SlotId event{};  ///< Of a detector.
+        /// The clock of the property whose action holds this one, if any.
+        const PropertyClock* around = nullptr;
+    };
+    /// The clock of a property or sequence that writes none, and the value of
+    /// `$inferred_clock` (16.14.7): that of the property around it, that of
+    /// the procedure, or the default clocking.
+    PropertyClock clockFrom(const PropertyClock* around, bool procedural);
+    /// One `$assert.property` in the process being lowered; returns the
+    /// constant of its site, which has no meaning for a detector. With
+    /// `captures`, a procedure starts the attempts.
+    sir::Operand lowerProperty(const PropertyStatement& statement, Captures* captures);
+    /// The same in a static process of its own beside the body being lowered.
+    sir::Operand declareProperty(const PropertyStatement& statement, Captures* captures);
+    /// The operands of the values an attempt takes from the procedure.
+    void captureOperands(const Captures& captures, std::vector<sir::Operand>& ops,
+                         slang::SourceLocation sl);
+    void lowerProceduralProperty(const ast::ConcurrentAssertionStatement& s);
+    void lowerExpect(const ast::ConcurrentAssertionStatement& s);
+    /// The hidden event that the end points of a sequence instance trigger,
+    /// for event controls and `triggered` in procedures (9.4.2.4, 16.13.6).
+    sir::SlotId sequenceEvent(const ast::AssertionInstanceExpression& instance);
+    std::map<std::tuple<sir::InstanceId, const void*, const void*, const void*>, sir::SlotId>
+        sequenceEvents_;
+    /// Adds what a property reads to the reads of the procedure that holds
+    /// it, as the conditions of an immediate assertion are (9.2.2.2.1).
+    void notePropertyReads(const ast::AssertionExpr& property);
+    /// The clock that the procedure being lowered gives (16.14.6), or null.
+    const ast::TimingControl* inferredClock();
     /// The clock and event operands of `$assert.property`. A `direct` clock
     /// is a posedge of a whole signal, which needs no clocking event.
     std::pair<sir::Operand, std::string_view> propertyClockOperands(const PropertyClock& clock,

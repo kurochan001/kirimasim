@@ -2490,8 +2490,12 @@ void Scheduler::execute(const Event& e) {
         case Kind::StrengthDecay: deliverStrengthDecay(e.id, e.gen); return;
         case Kind::ClockingPublish: publishClocking(e.id); return;
         case Kind::ClockingDrive: applyClocking(e.id); return;
-        case Kind::PropertyEvaluate: evaluateProperty(e.id); return;
-        case Kind::PropertyAction: propertyAction(e.id, e.gen != 0); return;
+        case Kind::PropertyEvaluate:
+            if (e.gen == 2)
+                endDisabledExpects(e.id);
+            else
+                evaluateProperty(e.id, e.gen != 0);
+            return;
         case Kind::PropertyCall: propertyCall(e.id); return;
         case Kind::Drive: {
             DelayedDriver& d = drivers_[e.id];
@@ -3600,7 +3604,7 @@ void Scheduler::notify(SlotId s, std::uint32_t elem, std::uint32_t lsb, std::uin
                 return item && slotEventMatches(*item, s, l, elem, lsb, width, old, now);
             });
         for (std::uint32_t i = 0; i < clocking_.size(); ++i) {
-            const auto& block = clocking_[i];
+            auto& block = clocking_[i];
             // 9.4.2.1: one event for this change even if several terms
             // qualify. Only publication waits until Observed.
             if (block.anyTrigger([&](const ClockingTrigger& trigger) {
@@ -3608,8 +3612,10 @@ void Scheduler::notify(SlotId s, std::uint32_t elem, std::uint32_t lsb, std::uin
                         return false;
                     const auto& condition = trigger.condition;
                     return !condition || clockConditionMatches(condition->evaluator, condition->id);
-                }))
+                })) {
+                ++block.occurred;
                 schedule(Region::Observed, {Kind::ClockingPublish, Region::Observed, i}, 0);
+            }
         }
     } catch (const std::bad_alloc&) {
         outOfMemory();
@@ -4255,7 +4261,7 @@ void Scheduler::trigger(EventId e) {
     // The clock of a property (16.5.2): evaluated in Observed.
     if (e.index() < propertiesByEvent_.size())
         for (const auto id : propertiesByEvent_[e.index()])
-            schedule(Region::Observed, {Kind::PropertyEvaluate, Region::Observed, id}, 0);
+            tickProperty(id);
     if (ctx_.dump().glitches()) ctx_.dump().triggered(e.index(), time_);  // --wave-glitches
     notifyNbaNamed(e);
     if (ending_) {
@@ -4357,7 +4363,7 @@ bool Scheduler::discardDeferredAssertions(std::optional<ProcessId> owner, std::u
         // only deferred assertion calls go.
         const auto matches = [&](const PendingReport& r) {
             if (site != UINT32_MAX) return r.site == site;
-            return r.fn != nullptr && (assertion == kNone || r.assertion == assertion);
+            return r.cancellable() && (assertion == kNone || r.assertion == assertion);
         };
         const std::size_t first = owner ? owner->index() : 0;
         const std::size_t end = owner ? first + 1 : processes_.size();
@@ -4421,6 +4427,8 @@ void Scheduler::confirmReports() {
         for (PendingReport& r : processes_[p.index()].pending) {
             if (r.final) {
                 finals.push_back(std::move(r));
+            } else if (r.property != UINT32_MAX) {
+                matureProperty(r.property, std::move(r.captured));
             } else if (r.fn == nullptr) {
                 ctx_.output().message(r.line);
             } else {

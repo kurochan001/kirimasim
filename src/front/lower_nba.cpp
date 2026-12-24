@@ -166,7 +166,7 @@ void Lowerer::finishEventNba(EventNbaCapture& capture, const ast::TimingControl&
             unsupported(sl, "this nonblocking event control");
         const auto& expr = item->as<ast::SignalEventControl>().expr;
         indices.push_back(clockvarIndices(expr));
-        needsBinding = needsBinding || expr.type->isEvent() || !indices.back().empty();
+        needsBinding = needsBinding || isNamedEvent(expr) || !indices.back().empty();
     }
     const auto beforeEvents = capture.values.size();
     sir::BlockId skip = sir::kNone, done = sir::kNone;
@@ -191,7 +191,7 @@ void Lowerer::finishEventNba(EventNbaCapture& capture, const ast::TimingControl&
         if (subject.iffCondition != nullptr)
             guard = waiterOf(sir::SubroutineKind::Guard, *subject.iffCondition, "iff", at, true);
         const auto edge = edgeOf(subject.edge);
-        if (subject.expr.type->isEvent()) {
+        if (isNamedEvent(subject.expr)) {
             const auto value = captureNbaValue(
                 capture, {eventOperand(subject.expr, at), {sir::TypeKind::Event, 0}}, at);
             capture.layout.events.push_back(sir::NbaNamedEvent{value, guard});

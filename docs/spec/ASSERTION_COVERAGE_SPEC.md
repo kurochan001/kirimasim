@@ -46,7 +46,7 @@ The [P5.4 proposal](../notes/p5-sva-proposal.md) extends the subset above, under
 - **Local variables (16.10, slice 2):** declared in named sequences and properties, of integral types, with or without a declaration assignment, and `local input` formal arguments. Match items assign them with `v = e`, an operator assignment, or an increment or decrement, in the order of the list, at the end of the sequence they are attached to; Booleans, later items and calls read them. Declaration assignments and local arguments are rewritten as F.4.3 says: in a named sequence, `(1, v = e) ##0 r`, with `or 1[*0]` when `r` admits an empty match; in a named property, pushed down into a sequence property, the antecedent of `|->`, the antecedent of `|=>` when it admits no empty match, an `if`/`else` (as `(1, v = e) |-> if ...`), and the operands of `not`, `and` and `or`. Values flow through the operators as F.5.4 says, and a named instance's own locals are scoped to it (F.5.5).
 - **Calls in match items (16.11):** void functions, tasks that cannot wait and system tasks, with input arguments, which use Preponed samples except for locals and `$time` and `$stime`. Each call runs in Reactive, before the actions of that clock event, once for each point at which a thread of an attempt reaches it with a distinct valuation of the locals (L9).
 - **Sequence methods (16.13.6):** `triggered` and `matched` of a named sequence instance on the property's clock, read in a Boolean. Each such sequence has a detector, started at every clock event of the clock whatever `disable iff` and the assertion controls say: `triggered` is whether it matched nonempty at this event, `matched` whether it did at the previous one (F.6.1 with one clock). The sequence of a detector may have locals and may read other methods; it holds no calls. A method of an instance that takes a local variable of the property as an entire actual argument, read as a whole Boolean of a sequence (alone, or repeated with `[*]`), lets the locals that flow out of the instance's end flow out of the method: its thread forks into one for each distinct valuation of those locals among the matches that end at this event (`triggered`) or ended at the previous one (`matched`), and each replaces the values the locals had before. Read inside a larger Boolean, the method gives only whether there was a match (16.10; amended 2026-12-15, #191).
-- Diagnosed at their place: output, inout and `ref` local arguments and `ref` call arguments, locals of other types, items that assign a part of a local or a variable that is no local, calls in a detector's sequence, more than 64 locals and methods in one property, recursive properties (16.12.17), multiple clocks (16.13), asynchronous `accept_on` and `reject_on` (16.12.14), and assertions inside procedures (16.14.6).
+- Diagnosed at their place: output, inout and `ref` local arguments and `ref` call arguments, locals of other types, items that assign a part of a local or a variable that is no local, calls in a detector's sequence, more than 64 locals and methods in one property, recursive properties (16.12.17), multiple clocks (16.13), and asynchronous `accept_on` and `reject_on` (16.12.14). Assertions inside procedures came with P16 M3 (below).
 
 **The engine.** Each property has one set of attempts in the kernel. An attempt is a residual property, what remains to be shown from the next clock event, and each clock event in Observed rewrites every live residual with the sampled values of that event: a sequence by its derivative, a property by progression, with the rules of 16.9, 16.12 and Annex F. Residuals are nodes of one graph per property, made unique by their structure, so attempts that reach the same residual share it and each Boolean is evaluated at most once per clock event. A residual that becomes true succeeds, one that becomes false fails, and the others stay pending. A sequence residual that could not match even with every later Boolean true and each `first_match` taken as its operand is no match from that event (L7): so `(a ##1 b) intersect c[*3]` fails at its first event. Such a judgment never ends an attempt that some continuation of the trace would let match; a residual that only contradictory later Booleans or `first_match` rule out stays pending until the values rule it out; attempts that resolve at one event take their actions in Reactive in the order they started. In `cover sequence` each match of each attempt counts and runs the pass action (16.14.3), with its multiplicity (UNSPECIFIED_BEHAVIOR L18): the derivative of a `cover sequence` attempt is a weighted sum of residuals, each with the number of ways it is reached, and the number of matches at an event is the sum of the weights of the residuals that match. A property whose residuals pass 65,536 nodes, or an attempt of `cover sequence` with more than 65,536 matches at one clock event, ends the run with the design error `kirima-assert-limit`, which names the property (amended 2026-12-15, #190).
 
@@ -63,7 +63,7 @@ The [P5.4 proposal](../notes/p5-sva-proposal.md) extends the subset above, under
 
 The system tasks of 20.11, slice 3 of the [P5.4 proposal](../notes/p5-sva-proposal.md).
 
-- **Sites.** Each immediate assertion (`assert`, `assume` or `cover`, simple, `#0` or `final`), each concurrent assertion at module scope (`assert`, `assume`, `cover property`, `cover sequence`) and each `unique`, `unique0` or `priority` `if` or `case` is a site. A site has its assertion type of Table 20-6 (concurrent 1, simple immediate 2, `#0` 4, `final` 8, `unique` 32, `unique0` 64, `priority` 128), its directive type of Table 20-7 (assert 1, cover 2, assume 4; none for a violation report), and its place: the innermost module instance, generate block or named block of the dump table (WAVEFORM 2) that holds it. A site in a class or package has no place. `restrict` is no site, as it is not checked; `expect` (16.17) is outside P5, so Expect (16) selects nothing.
+- **Sites.** Each immediate assertion (`assert`, `assume` or `cover`, simple, `#0` or `final`), each concurrent assertion at module scope (`assert`, `assume`, `cover property`, `cover sequence`) and each `unique`, `unique0` or `priority` `if` or `case` is a site. A site has its assertion type of Table 20-6 (concurrent 1, simple immediate 2, `#0` 4, `final` 8, `unique` 32, `unique0` 64, `priority` 128), its directive type of Table 20-7 (assert 1, cover 2, assume 4; none for a violation report), and its place: the innermost module instance, generate block or named block of the dump table (WAVEFORM 2) that holds it. A site in a class or package has no place. `restrict` is no site, as it is not checked. An `expect` (16.17) has the type Expect (16) and no directive (P16 M3, below).
 - **State.** A site starts on, with its pass action enabled for nonvacuous and for vacuous successes, its fail action enabled, and unlocked.
 - **The tasks.** `$assertcontrol(control_type[, assertion_type[, directive_type[, levels[, list]]]])`, with the defaults 255, 7 and 0, and the nine tasks that 20.11 defines through it (`$asserton`, `$assertoff` and `$assertkill` with assertion type 15; the six action tasks with 31). The four values are read when the task runs. A value with x or z bits, a negative value or a control_type outside 1 to 11 makes the call do nothing, with a warning at the call (L8).
 - **Which sites a call reaches.** Those whose type is in assertion_type and, for assertions, whose directive is in directive_type (violation reports are selected by type alone), at a place the call names: without a list, the top scopes taken with levels, and every site without a place; with a list, each scope named, taken with levels, and each assertion named by its label. Levels count as `$dumpvars` counts them (WAVEFORM 4): the scope is level 1, each module instance below adds one, other scopes go with their module, and 0 takes every level. A list item that is no module instance, generate block, named block or assertion label is diagnosed as unsupported.
@@ -409,3 +409,57 @@ the property is declared.
 `$changed_gclk(e)` are `$past`, `$rose`, `$fell`, `$stable` and
 `$changed` on `@$global_clock` (16.9.4). The functions that read the next
 global tick, such as `$future_gclk`, remain unsupported.
+
+### Assertions started by procedures (P16 M3)
+
+[Proposal](../notes/p16-m3-procedural-assertions-proposal.md), approved on 2026-12-24.
+
+**Procedural concurrent assertions (16.14.6).** `assert`, `assume`,
+`cover property` and `cover sequence` run in the procedures of a module, an
+interface or a program. The property is one property record, as at module
+scope. A procedure that reaches the statement puts an instance on its
+queue. An instance still there in Observed matures, and one attempt begins
+at the next clock event, or at the clock event of this time step. An
+instance that matures after the clock event of its time step begins
+alone: the attempts already pending do not step again.
+
+- **Queue.** It is the queue of the deferred assertions (SCHEDULER_SPEC
+  15.3), with the same points that empty it. `disable` with the label of
+  the assertion takes only its instances. A matured instance stays.
+- **Clock.** The one written, else the one inferred from the procedure
+  (16.14.6), else the default clocking.
+- **Values kept (16.14.6.1).** An automatic variable of the procedure and
+  `const'(e)` have the value they had when the statement was reached, in the
+  property, in `$past` and in the actions. They must be integral. In
+  `disable iff`, which is read as it is now, they are unsupported.
+- **Sensitivity (9.2.2.2.1).** What the property reads, `disable iff`
+  included, is in the sensitivity of an `always_comb` or `always_latch`.
+  What only the clock or an action reads is not.
+- **Assertion control (20.11).** Off lets no new instance on the queue, and
+  those on it still begin. Kill also removes the queued and the matured
+  instances.
+
+**Expect (16.17).** The process waits for one attempt of the property. The
+attempt begins at the first clock event after the statement is reached; an
+event earlier in the same time step does not count. The process goes on after
+the Observed region in which the attempt ends, with the action that belongs
+to the result. Automatic variables have the value they had when the statement
+was reached. An `expect` has assertion type 16 in `$assertcontrol`, and On,
+Off and Kill do not reach it. `default disable iff` does not apply. An attempt
+that a written `disable iff` ends lets the process go on without an action
+(UNSPECIFIED_BEHAVIOR L19). When the process is disabled, the attempt ends
+too.
+
+**Sequences as events (9.4.2.4, 16.13.6).** An event control on a sequence
+instance waits for its next end point. `s.triggered` in a procedure is true
+from the Observed region with an end point to the end of the time step. One
+detector runs for each sequence and clock, only in a design with such a use.
+A sequence that writes no clock takes the clock of the assertion whose action
+holds it, else that of the procedure, else the default clocking. `triggered`
+under an implicit sensitivity (`always_comb`, a continuous assignment, a port
+connection) is unsupported.
+
+**`$inferred_clock` and `$inferred_disable` (16.14.7).** The default of a
+formal argument that a named property or sequence uses as its clock or its
+disable condition. The clock is taken as for a sequence without one.
+`$inferred_disable` is the condition of `default disable iff`, or false.

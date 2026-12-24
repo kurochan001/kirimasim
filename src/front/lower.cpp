@@ -465,6 +465,11 @@ bool mayWaitIn(const ast::Statement& s, std::vector<const ast::Symbol*>& seen, b
             return (a.ifTrue != nullptr && mayWaitIn(*a.ifTrue, seen, checkDpi)) ||
                    (a.ifFalse != nullptr && mayWaitIn(*a.ifFalse, seen, checkDpi));
         }
+        // A concurrent assertion is queued; its property and its actions run in
+        // processes of their own (16.14.6).
+        case ast::StatementKind::ConcurrentAssertion:
+            return s.as<ast::ConcurrentAssertionStatement>().assertionKind ==
+                   ast::AssertionKind::Expect;
         default: return true;
     }
 }
@@ -483,6 +488,10 @@ bool hasWaitingDpiExport(ast::Compilation& compilation) {
 bool mayWait(const ast::Statement& s) {
     std::vector<const ast::Symbol*> seen;
     return mayWaitIn(s, seen, true);
+}
+
+bool isNamedEvent(const ast::Expression& e) {
+    return e.type->isEvent() || e.kind == ast::ExpressionKind::AssertionInstance;
 }
 
 const ast::Symbol* namedSymbol(const ast::Expression& e) {

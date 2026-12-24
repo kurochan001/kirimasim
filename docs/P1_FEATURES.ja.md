@@ -1615,4 +1615,44 @@ module top;
 endmodule
 ```
 
-プロパティの中の `cb.ack` は、ブロックがサンプルした値です。`#1step` でサンプルする必要があり、ほかのスキューはエラーになります。そのような入力のサンプル値関数、`$future_gclk` など次のティックを読む関数、イベントとしてのシーケンス、複数のクロックを持つプロパティには対応していません。[規則](spec/ASSERTION_COVERAGE_SPEC.ja.md)
+プロパティの中の `cb.ack` は、ブロックがサンプルした値です。`#1step` でサンプルする必要があり、ほかのスキューはエラーになります。そのような入力のサンプル値関数、`$future_gclk` など次のティックを読む関数、複数のクロックを持つプロパティには対応していません。[規則](spec/ASSERTION_COVERAGE_SPEC.ja.md)
+
+## 手続きが始めるアサーション
+
+| 形 | 動作 |
+| --- | --- |
+| 手続きの中の、プロパティの `assert`、`assume`、`cover`（16.14.6） | 文に達するたびに、次のクロックのイベントで試行が 1 つ始まる。クロックは、プロパティ、手続き、`default clocking` の順に決まる |
+| その中の自動変数と `const'(e)` | 文に達したときの値を保つ |
+| `expect`（16.17） | 試行 1 つが成功または失敗するまで、プロセスが待つ |
+| `@(seq)`、`seq.triggered`（9.4.2.4、16.13.6） | シーケンスの一致の終わりを待つ。または、このタイムスロットで一致が終わったかを調べる |
+| `$inferred_clock`、`$inferred_disable`（16.14.7） | プロパティとシーケンスの仮引数の既定値 |
+
+```systemverilog
+module top;
+  bit clk, req, ack, stop;
+  bit [3:0] data;
+  sequence handshake; @(posedge clk) req ##1 ack; endsequence
+
+  always @(posedge clk)
+    for (int i = 0; i < 2; i++)
+      if (req) sent: assert property (data[i] |=> ack)
+        $display("%0t bit %0d", $time, i);
+
+  initial begin
+    expect (@(posedge clk) disable iff (stop) req ##[1:3] ack) $display("%0t answered", $time);
+      else $display("%0t no answer", $time);
+    @handshake $display("%0t handshake", $time);
+  end
+
+  always #5 clk = !clk;
+  initial begin
+    #2 req = 1; data = 3;
+    #10 ack = 1;
+    #20 $finish;
+  end
+endmodule
+```
+
+`always_comb` のように、同じタイムスロットで手続きが 2 回動くと、2 回目が 1 回目のアサーションを取り除きます。そのため、グリッチでは失敗しません。アサーションの名前を指す `disable` でも取り除けます。
+
+整数型でない自動変数、`disable iff` の中の自動変数、`always_comb`・継続代入・ポートの接続の中のシーケンスの `triggered` には対応していません。[規則](spec/ASSERTION_COVERAGE_SPEC.ja.md)

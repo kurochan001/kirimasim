@@ -921,6 +921,7 @@ separate policy change.
 | `WaitNamed` / `wait.named` | event slot, continuation | event slot; continuation no arguments | yes | may | named wait registration | 7.2; 1973 |
 | `WaitOrder` / `wait.order` | event slot or event value..., done, failed | one or more events; continuations no arguments | yes | may | named wait registration of every event | 7.2 |
 | `Fork` / `fork` | child process..., join kind, continuation | children owned by caller; join/join_any/join_none; no continuation args | yes | except join_none; can complete immediately | children + join state | 7.2; 7.5; 1979 |
+| `WaitExpect` / `wait.expect` | assertion site, (local, value)..., passed, failed, no result | the site of an `expect` property; each value has the type of its local; continuations no arguments | yes | may | an attempt of the property + a wait for its end | 5.12; 7.2 |
 | `WaitFork` / `wait.fork` | continuation | no continuation args | yes | while live direct children | join state | 7.2; 7.5; 2001 |
 | `CallTask` / `call.task` | task, args..., continuation | task mayWait=true; matching args; no continuation args | yes | may | call frame + callee effects | 7.2; 8; 2005 |
 | `DefaultInit` / `default.init` | none | four-state integral result with positive width | no | no | evaluate selected source-initialization policy afresh | 3.3; CLI init-values; Verifier::checkInstr (241e6aaf) |

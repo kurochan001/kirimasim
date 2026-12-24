@@ -1704,4 +1704,44 @@ module top;
 endmodule
 ```
 
-`cb.ack` in a property is the value that the block sampled, which must be sampled with `#1step`; another skew is an error. Not supported: a sampled-value function of such an input, `$future_gclk` and the like, a sequence as an event, and properties on several clocks. [Rules](spec/ASSERTION_COVERAGE_SPEC.md)
+`cb.ack` in a property is the value that the block sampled, which must be sampled with `#1step`; another skew is an error. Not supported: a sampled-value function of such an input, `$future_gclk` and the like, and properties on several clocks. [Rules](spec/ASSERTION_COVERAGE_SPEC.md)
+
+## Assertions started by procedures
+
+| Form | What it does |
+| --- | --- |
+| `assert`, `assume` or `cover` of a property in a procedure (16.14.6) | Each time the statement is reached, one attempt begins at the next clock event. The clock comes from the property, the procedure or `default clocking` |
+| Automatic variables and `const'(e)` in such a property | They keep the value they had when the statement was reached |
+| `expect` (16.17) | The process waits until one attempt succeeds or fails |
+| `@(seq)`, `seq.triggered` (9.4.2.4, 16.13.6) | Waits for the end of a match of a sequence, or asks whether one ended in this time step |
+| `$inferred_clock`, `$inferred_disable` (16.14.7) | Defaults of formal arguments of properties and sequences |
+
+```systemverilog
+module top;
+  bit clk, req, ack, stop;
+  bit [3:0] data;
+  sequence handshake; @(posedge clk) req ##1 ack; endsequence
+
+  always @(posedge clk)
+    for (int i = 0; i < 2; i++)
+      if (req) sent: assert property (data[i] |=> ack)
+        $display("%0t bit %0d", $time, i);
+
+  initial begin
+    expect (@(posedge clk) disable iff (stop) req ##[1:3] ack) $display("%0t answered", $time);
+      else $display("%0t no answer", $time);
+    @handshake $display("%0t handshake", $time);
+  end
+
+  always #5 clk = !clk;
+  initial begin
+    #2 req = 1; data = 3;
+    #10 ack = 1;
+    #20 $finish;
+  end
+endmodule
+```
+
+When a procedure runs twice in one time step, as an `always_comb` can, the second run removes the assertions that the first one left, so a glitch does not fail. A `disable` that names the assertion removes them too.
+
+Not supported: automatic variables of a type that is not integral, automatic variables in `disable iff`, and `triggered` of a sequence in `always_comb`, a continuous assignment or a port connection. [Rules](spec/ASSERTION_COVERAGE_SPEC.md)

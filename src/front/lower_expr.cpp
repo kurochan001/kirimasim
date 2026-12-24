@@ -599,7 +599,7 @@ Val Lowerer::eventIsSet(const Val& event, bool set, slang::SourceLocation sl) {
 
 std::optional<sir::SlotRange> Lowerer::eventSlot(const ast::Expression& e) {
     // A named event is waited on, not watched for changes (SCHEDULER_SPEC.md 9.5).
-    if (e.type->isEvent() || hasConditionChecks(e)) return std::nullopt;
+    if (isNamedEvent(e) || hasConditionChecks(e)) return std::nullopt;
     // A fixed signal: a static variable or net, or a part of one at a
     // constant position (an element, a bit, a part or a member), whose
     // bits a subscription watches (SCHEDULER_SPEC.md 9.5). Anything else,
@@ -650,6 +650,9 @@ std::optional<sir::SlotRange> Lowerer::eventSlot(const ast::Expression& e) {
 }
 
 Operand Lowerer::eventOperand(const ast::Expression& e, slang::SourceLocation sl) {
+    // A sequence instance: the event of its end points (9.4.2.4).
+    if (const auto* sequence = e.as_if<ast::AssertionInstanceExpression>())
+        return Operand::slot(sequenceEvent(*sequence));
     // Keep compact slot operands for constant static selections. Anything
     // else is read as a value, as every other use of an event is.
     const auto loaded = [&] { return coerce(lowerExpr(e), {sir::TypeKind::Event, 0}, sl).op; };
@@ -992,6 +995,11 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
     if (!onceIndices_.empty())
         if (const auto it = onceIndices_.find(&e); it != onceIndices_.end())
             return emit(Op::Fload, it->second.second, {Operand::frame(it->second.first)}, sl);
+    if (!capturedCasts_.empty())
+        if (const auto it = capturedCasts_.find(&e); it != capturedCasts_.end()) {
+            noteRead({it->second});
+            return emit(Op::Load, design_.slot(it->second).type, {Operand::slot(it->second)}, sl);
+        }
     if (e.type->isAssociativeArray() && isPattern(e))
         return associativePattern(e, std::nullopt, {typeOf(*e.type, sl)}).front();
     if (auto property = classPlace(e, sl)) return loadPlace(*property, sl);
@@ -1079,7 +1087,8 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
                 noteRead({*id});
                 return emit(Op::Load, design_.slot(*id).type, {Operand::slot(*id)}, sl);
             }
-            // A local variable of a concurrent assertion (16.10).
+            // A local variable of a concurrent assertion (16.10), or a value that
+            // an instance of a procedural one keeps (16.14.6.1).
             if (const auto it = assertionLocals_.find(&sym); it != assertionLocals_.end()) {
                 noteRead({it->second});
                 return emit(Op::Load, design_.slot(it->second).type, {Operand::slot(it->second)},
@@ -1467,7 +1476,7 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
     if (auto foreign = lowerForeignCall(call, sl)) return *foreign;
     if (auto mode = lowerModeMethod(call, sl)) return *mode;
     if (auto random = lowerRandomize(call, sl)) return *random;
-    if (name == "triggered" && call.arguments().size() == 1 && call.arguments()[0]->type->isEvent())
+    if (name == "triggered" && call.arguments().size() == 1 && isNamedEvent(*call.arguments()[0]))
         return lowerTriggered(*call.arguments()[0], typeOf(*e.type, sl), sl);
     if ((name == "$signed" || name == "$unsigned") && call.arguments().size() == 1)
         return coerce(lowerExpr(*call.arguments()[0]), typeOf(*e.type, sl), sl);

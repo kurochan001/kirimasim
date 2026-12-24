@@ -165,6 +165,38 @@ endmodule
     assert bad.name + ":3:" in result.stderr and "multiply clocked property" in result.stderr, \
         result.stderr
 
+    # The operations that begin attempts from a process (SIR_SPEC.md 5.12).
+    starts = work / "starts.sv"
+    starts.write_text("""module top;
+  bit clk, a;
+  always #5 clk = !clk;
+  initial begin
+    automatic bit [3:0] v = 5;
+    expect (@(posedge clk) a ##1 v == 5) $display("pass"); else $display("fail");
+    assert property (@(posedge clk) v == 5) $display("queued");
+    #20 $finish;
+  end
+  sequence s; @(posedge clk) a; endsequence
+  initial @s a = 0;
+  initial a = 1;
+endmodule
+""")
+    for _, args in variants(starts):
+        assert run(*args).stdout.splitlines()[:2] == ["pass", "queued"]
+    sir = (work / "starts.sir").read_text()
+    waits = re.search(r"op=wait\.expect;", sir)
+    assert waits and "queued assert" in sir and '"detect"' in sir, sir
+    kinds = [('"expect"', '"queued assert"', "the site of a property that such instances start"),
+             ('"queued assert"', '"expect"', "the site of a property that such instances start"),
+             ('"detect"', '"expect"', "invalid result of a concurrent property"),
+             ('"detect"', '"other"', "invalid concurrent property kind")]
+    for old, new, diagnostic in kinds:
+        bad = work / "bad-start.sir"
+        assert old in sir, (old, sir)
+        bad.write_text(sir.replace(old, new, 1))
+        result = run("--load-sir=" + str(bad), code=2)
+        assert diagnostic in result.stderr, (old, new, result.stderr)
+
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:

@@ -287,6 +287,14 @@ struct PropertyBinding {
     /// The property or, with `matches`, the sequence of `cover sequence`.
     std::vector<PropertyNode> program;
     bool matches = false, disable = false, passAction = false, failAction = false;
+    /// Attempts begin with the instances a procedure queues, not at each
+    /// clock event (16.14.6).
+    bool queued = false;
+    /// Attempts begin with the processes that wait in an `expect` (16.17).
+    bool expect = false;
+    /// An event triggered in Observed at each match: the end points of a
+    /// sequence for procedures (9.4.2.4, 16.13.6).
+    std::optional<EventId> matchEvent{};
     std::uint32_t site = UINT32_MAX;  ///< Its assertion site, or none.
     std::string name;                 ///< For diagnostics and the coverage file.
     /// A cover statement (16.14.3), with the source table index, line and
@@ -295,7 +303,8 @@ struct PropertyBinding {
     std::array<std::uint32_t, 3> source{};
     void* frame = nullptr;
     bool (*test)(void*, std::uint32_t) = nullptr;
-    void (*action)(void*, bool) = nullptr;
+    /// With the valuation the attempt began with, or none.
+    void (*action)(void*, bool, std::span<const std::uint64_t>) = nullptr;
     /// With local variables (16.10): the 64-bit chunks of each, and the
     /// predicates and assignment items under a valuation of them.
     std::vector<std::uint32_t> localChunks;
@@ -308,8 +317,9 @@ struct PropertyBinding {
 /// A site of the assertion control tasks (20.11; ASSERTION_COVERAGE_SPEC,
 /// "Assertion control"), as SIR gives it.
 struct AssertionSite {
-    std::uint32_t type = 0;            ///< 1, 2, 4, 8, 32, 64 or 128 (Table 20-6).
-    std::uint32_t directive = 0;       ///< 1, 2 or 4 (Table 20-7); 0 for a violation report.
+    std::uint32_t type = 0;            ///< 1, 2, 4, 8, 16, 32, 64 or 128 (Table 20-6).
+    std::uint32_t directive = 0;       ///< 1, 2 or 4 (Table 20-7); 0 for a violation report
+                                       ///< or an expect.
     std::uint32_t scope = UINT32_MAX;  ///< A row of the dump table, or none.
 };
 /// A row of the dump table as the selection of sites by levels reads it.
@@ -1143,6 +1153,22 @@ public:
     void deferCall(ProcessId p, bool final, DeferredFn fn, void* frame, std::uint32_t token,
                    std::uint32_t assertion = kNone, std::uint32_t site = UINT32_MAX);
 
+    /// $assert.queue (SIR_SPEC.md 5.12): puts an instance of a procedural
+    /// concurrent assertion on the same queue, unless its site is off. It
+    /// matures when the reports are confirmed, and its attempt begins at the
+    /// next clock event or at that of this time slot (16.14.6). `captured`
+    /// is a valuation of the property's locals, or empty.
+    /// How the attempt of an `expect` ended (16.17): None when a disable ended
+    /// it, or its action is off (20.11).
+    enum class ExpectEnd : std::uint8_t { Pass, Fail, None };
+    /// Process p waits for one attempt of the property, which begins at its
+    /// next clock event. `ended` tells the frame how it ended before p resumes
+    /// (16.17). An attempt ends with the wait of its process.
+    void expectProperty(ProcessId p, std::uint32_t property, std::vector<std::uint64_t> captured,
+                        void (*ended)(void* frame, ExpectEnd), void* frame);
+    void queueProperty(ProcessId p, std::uint32_t property, std::vector<std::uint64_t> captured,
+                       std::uint32_t assertion = kNone);
+
     /// The assertion sites and the rows of the dump table (20.11;
     /// ASSERTION_COVERAGE_SPEC, "Assertion control"), given before the run.
     void setAssertionSites(std::vector<AssertionSite> sites, std::vector<AssertionScope> scopes);
@@ -1339,7 +1365,6 @@ private:
         ClockingPublish,
         ClockingDrive,
         PropertyEvaluate,
-        PropertyAction,
         PropertyCall,
         Postponed,
         Deferred,
@@ -1367,6 +1392,10 @@ private:
         bool final = false;
         std::uint32_t assertion = kNone;
         std::uint32_t site = UINT32_MAX;  ///< For Kill (20.11).
+        /// An instance of this queued property, with its captured values.
+        std::uint32_t property = UINT32_MAX;
+        std::vector<std::uint64_t> captured{};
+        bool cancellable() const { return fn != nullptr || property != UINT32_MAX; }
     };
     struct Event {
         Event() = default;
@@ -1763,8 +1792,9 @@ private:
                 if (test(trigger)) return true;
             return false;
         }
-        std::uint64_t count = 0;  ///< Clocking events published so far.
-        std::uint64_t last = 0;   ///< The time of the latest one, if count > 0.
+        std::uint64_t occurred = 0;  ///< Clocking events so far, published or not.
+        std::uint64_t count = 0;     ///< Those published.
+        std::uint64_t last = 0;      ///< The time of the latest one, if count > 0.
     };
     std::pmr::vector<ClockingState> clocking_;
     /// One drive's bits: its order of execution, position and value words.
@@ -2078,12 +2108,31 @@ private:
         /// The action controls of the attempts from each number on: an
         /// attempt keeps those its site had when it started (20.11).
         std::vector<std::pair<std::uint64_t, std::uint8_t>> actions;
+        /// The instances that matured and wait for the clock (16.14.6): how
+        /// many have no captured values, and the values of the others.
+        std::size_t matured = 0;
+        std::vector<std::vector<std::uint64_t>> maturedWith;
+        std::uint64_t evaluatedAt = UINT64_MAX;  ///< The time of the last clock event.
+        /// Clock events so far, and how many of them were evaluated.
+        std::uint64_t ticks = 0, evaluated = 0;
+        /// A process in an `expect` (16.17).
+        struct Expect {
+            ProcessId process;
+            std::uint64_t gen;    ///< Of its wait.
+            std::uint64_t after;  ///< It begins at the clock event after this many.
+            std::vector<std::uint64_t> captured;
+            void (*ended)(void*, ExpectEnd);
+            void* frame;
+            std::optional<std::uint64_t> attempt{};
+        };
+        std::vector<Expect> expects;
     };
     std::vector<PropertyEngine::Resolved> propertyResolved_;
     std::vector<PropertyEngine::Call> propertyCalls_;
     struct PendingPropertyCall {
         std::uint32_t property = 0, item = 0;
         std::vector<std::uint64_t> valuation;
+        std::optional<bool> pass;  ///< An action, not the call of an item.
     };
     std::vector<PendingPropertyCall> pendingPropertyCalls_;
     std::vector<std::uint32_t> freePropertyCalls_;
@@ -2203,8 +2252,14 @@ private:
     void publishTimingCounts();
     unsigned propertyClockLevel(SlotId) const;
     void propertyInputChanged(SlotId);
-    void evaluateProperty(std::uint32_t);
-    void propertyAction(std::uint32_t, bool);
+    void evaluateProperty(std::uint32_t, bool late);
+    void matureProperty(std::uint32_t, std::vector<std::uint64_t>);
+    /// A clock event of a property, evaluated in Observed (16.5.2).
+    void tickProperty(std::uint32_t);
+    /// Resumes the processes whose attempts a disable has ended.
+    void endDisabledExpects(std::uint32_t);
+    void endExpect(Property::Expect&, ExpectEnd);
+    void schedulePropertyCall(PendingPropertyCall);
     void propertyCall(std::uint32_t);
     std::vector<std::vector<Coverage::Handle>> coverageSlotClocks_;
     std::map<std::uint64_t, std::vector<Coverage::Handle>> coverageCellClocks_;

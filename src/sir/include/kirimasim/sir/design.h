@@ -1417,7 +1417,7 @@ enum class DumpType : std::uint8_t {
 /// one, and its fail action runs.
 inline constexpr std::uint64_t kSiteOn = 1, kSitePass = 2, kSiteVacuousPass = 4, kSiteFail = 8;
 struct AssertionSite {
-    std::uint32_t type = 0;       ///< 1, 2, 4, 8, 32, 64 or 128 (Table 20-6).
+    std::uint32_t type = 0;       ///< 1, 2, 4, 8, 16, 32, 64 or 128 (Table 20-6).
     std::uint32_t directive = 0;  ///< 1, 2 or 4 (Table 20-7); 0 for a violation report.
     std::uint32_t scope = kNone;  ///< The innermost row of the dump table holding it.
 };

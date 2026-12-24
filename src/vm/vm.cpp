@@ -362,6 +362,7 @@ struct Frame {
     kernel::ProcessId kernelId = kernel::kNone;  ///< Id in the kernel, once registered.
     sir::BlockId block{0};                       ///< Block to resume at.
     sir::BlockId orderFailed{0};                 ///< That after a failed wait_order.
+    const sir::Instr* expecting = nullptr;       ///< The expect it waits in.
     std::vector<W4> vars;                        ///< Frame variables (SIR_SPEC.md 7.4).
     VarsId varsId{sir::kNone};                   ///< Their number for refs (Interpreter::enroll).
 
@@ -1761,6 +1762,8 @@ private:
         std::vector<std::uint64_t> loaded;
     };
     std::deque<PropertyRuntime> propertyBindings_;
+    /// The property of each assertion site, null for a site of another kind.
+    std::vector<const PropertyRuntime*> propertyOfSite_;
     detail::NativeCheck* nativeCheck_ = nullptr;
     std::unique_ptr<detail::NativeCheck> idleNativeCheck_;
     std::vector<detail::NativeCheck::Budget> nativeBudgets_;
@@ -7265,6 +7268,9 @@ private:
                         resumeAt(f) = ops[1].asBlock();
                         return Exit::Waiting;
                     }
+                    case Op::WaitExpect:
+                        noteWait(f, in.loc);
+                        return expectProperty(f, p, in) ? Exit::Waiting : Exit::Error;
                     case Op::WaitOrder: {
                         noteWait(f, in.loc);
                         const auto done = ops[ops.size() - 2].asBlock();
@@ -12443,6 +12449,7 @@ private:
             case SysTask::AssertProperty:
                 fail(p, "concurrent property descriptor executed outside setup");
                 return false;
+            case SysTask::AssertQueue: return queueProperty(f, p, in);
             case SysTask::AssertSite:
                 temp(in.result) = {
                     sched_.assertionSite(static_cast<std::uint32_t>(value(ops[1]).a)), 0};

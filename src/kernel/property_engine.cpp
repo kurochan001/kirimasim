@@ -1187,6 +1187,7 @@ std::optional<PropertyEngine> PropertyEngine::compile(std::span<const PropertyNo
     }
     const auto lowered = matches ? e.lowerSequence(program, root) : e.lowerProperty(program, root);
     if (!lowered) return {};
+    e.code_ = *lowered;
     e.root_ = matches ? e.start(*lowered, 0) : e.startProperty(*lowered, 0);
     e.scheduleCollect();
     return e;
@@ -1549,12 +1550,13 @@ std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
 // The detectors of the sequence methods step at every clock event, before
 // the attempts read them: each is 1[*0:$] ##1 s with an empty context, and
 // a match that ends at this event is an end point (16.13.6, F.6.1).
-void PropertyEngine::begin(const Hooks& hooks) {
+void PropertyEngine::begin(const Hooks& hooks, bool detect) {
     hooks_ = hooks;
     values_.assign(predicates_, -1);
     valuesIn_.clear();
     ++event_;
     collecting_ = nullptr;
+    if (!detect) return;
     for (auto& d : detectors_) {
         const auto r = derive(orOf({d.residual, start(d.code, 0)}, Kind::SOr));
         d.before = d.now;
@@ -1571,23 +1573,30 @@ void PropertyEngine::begin(const Hooks& hooks) {
     }
 }
 
-bool PropertyEngine::step(const Hooks& hooks, bool start, std::vector<Resolved>& out,
+bool PropertyEngine::step(const Hooks& hooks, const Starts& starts, std::vector<Resolved>& out,
                           std::vector<Call>* calls) {
-    begin(hooks);
-    if (start) attempts_.push_back({serial_++, root_});
-    std::size_t kept = 0, distinct = 0;
-    const auto keep = [&](std::uint64_t serial, std::uint32_t node) {
+    begin(hooks, !starts.late);
+    const std::size_t first = starts.late ? attempts_.size() : 0;
+    for (std::size_t i = 0; i < starts.plain; ++i)
+        attempts_.push_back({serial_++, root_, 0});
+    for (const auto& valuation : starts.captured) {
+        const auto env = intern(valuation);
+        attempts_.push_back(
+            {serial_++, matches_ ? this->start(code_, env) : startProperty(code_, env), env});
+    }
+    std::size_t kept = first, distinct = 0;
+    const auto keep = [&](std::uint64_t serial, std::uint32_t node, std::uint32_t env) {
         if (keptAt_.size() <= node) keptAt_.resize(nodes_.size(), UINT64_MAX);
         if (keptAt_[node] != event_) {
             keptAt_[node] = event_;
             ++distinct;
         }
-        attempts_[kept++] = {serial, node};
+        attempts_[kept++] = {serial, node, env};
     };
     std::vector<Effect> mine;
     bool over = false;
-    for (std::size_t i = 0; i < attempts_.size(); ++i) {
-        const auto [serial, node] = attempts_[i];
+    for (std::size_t i = first; i < attempts_.size(); ++i) {
+        const auto [serial, node, env] = attempts_[i];
         mine.clear();
         collecting_ = calls_ && calls ? &mine : nullptr;
         std::optional<Outcome> outcome;
@@ -1627,10 +1636,14 @@ bool PropertyEngine::step(const Hooks& hooks, bool start, std::vector<Resolved>&
             return envs_[x.first] < envs_[y.first];
         });
         mine.erase(std::unique(mine.begin(), mine.end()), mine.end());
-        for (const auto& [env, item] : mine)
-            calls->push_back({serial, item, valuation(env)});
-        if (outcome) out.insert(out.end(), passes, {serial, *outcome});
-        if (next != kNone) keep(serial, next);
+        for (const auto& [at, item] : mine)
+            calls->push_back({serial, item, valuation(at)});
+        if (outcome) {
+            Resolved resolved{serial, *outcome};
+            if (env != 0) resolved.captured = envs_[env];
+            out.insert(out.end(), passes, resolved);
+        }
+        if (next != kNone) keep(serial, next, env);
     }
     attempts_.resize(kept);
     residualsPeak_ = std::max(residualsPeak_, distinct);
@@ -1650,11 +1663,20 @@ std::size_t PropertyEngine::disableAll() {
     return n;
 }
 
+bool PropertyEngine::live(std::uint64_t attempt) const {
+    return std::ranges::find(attempts_, attempt, &Attempt::serial) != attempts_.end();
+}
+
+bool PropertyEngine::disable(std::uint64_t attempt) {
+    return std::erase_if(attempts_, [&](const Attempt& a) { return a.serial == attempt; }) != 0;
+}
+
 // Keeps the nodes the live attempts and the root reach. Children have smaller
 // identities than their parents, so one ascending pass renumbers them.
 void PropertyEngine::collect() {
     std::vector<bool> live(nodes_.size(), false);
-    std::vector<std::uint32_t> stack{root_, empty_, eps_, true_, trueV_, trueN_, falseV_, falseN_};
+    std::vector<std::uint32_t> stack{code_,  root_,  empty_,  eps_,   true_,
+                                     trueV_, trueN_, falseV_, falseN_};
     for (const auto& a : attempts_)
         stack.push_back(a.node);
     for (const auto& d : detectors_) {
@@ -1663,6 +1685,8 @@ void PropertyEngine::collect() {
     }
     std::vector<bool> liveEnv(envs_.size(), false);
     liveEnv[0] = true;
+    for (const auto& a : attempts_)
+        liveEnv[a.env] = true;
     while (!stack.empty()) {
         const auto id = stack.back();
         stack.pop_back();
@@ -1761,10 +1785,12 @@ void PropertyEngine::collect() {
         }
         renumber[id] = make(std::move(n));
     }
-    for (auto* c : {&root_, &empty_, &eps_, &true_, &trueV_, &trueN_, &falseV_, &falseN_})
+    for (auto* c : {&code_, &root_, &empty_, &eps_, &true_, &trueV_, &trueN_, &falseV_, &falseN_})
         *c = renumber[*c];
-    for (auto& a : attempts_)
+    for (auto& a : attempts_) {
         a.node = renumber[a.node];
+        a.env = envNumber[a.env];
+    }
     for (auto& d : detectors_) {
         d.code = renumber[d.code];
         d.residual = renumber[d.residual];

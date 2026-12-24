@@ -208,6 +208,7 @@ KIRIMASIM_SIR_OP(WaitCond, "wait.cond", None, Wait, Custom, Other, Local)  ///< 
 KIRIMASIM_SIR_OP(WaitNamed, "wait.named", None, Wait, Custom, Other, Local)  ///< wait.named <event slot | event value>, bbN
 KIRIMASIM_SIR_OP(WaitOrder, "wait.order", None, Wait, Custom, Other, Local)  ///< wait.order <event slot | event value>..., bbDone, bbFailed
 KIRIMASIM_SIR_OP(Fork, "fork", None, Fork, Custom, Other, External)  ///< fork @P..., "join" | "join_any" | "join_none", bbN
+KIRIMASIM_SIR_OP(WaitExpect, "wait.expect", None, Wait, Custom, Other, Local)  ///< wait.expect <site>, (<local>, <value>)..., bbPass, bbFail, bbNone
 KIRIMASIM_SIR_OP(WaitFork, "wait.fork", None, Wait, Custom, Other, Local)  ///< wait.fork bbN
 KIRIMASIM_SIR_OP(CallTask, "call.task", None, Wait, Custom, Other, Local)  ///< call.task @N, <argument>..., bbN
 /// %r = default.init <4-state integral type>: the selected source

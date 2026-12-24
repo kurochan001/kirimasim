@@ -246,6 +246,20 @@ ITEMS = [
      "bit ck, a;\n  clocking cb @(negedge ck); input a; endclocking\n"
      "  check: assert property (@(cb) $past(«»cb.a));",
      "a history of a clocking block input"),
+    # Assertions started by procedures (ASSERTION_COVERAGE_SPEC.md, the
+    # section of that name).
+    ("property_captured_real",
+     "bit ck;\n  initial begin\n    automatic real r = 1;\n"
+     "    check: assert property (@(posedge ck) «»r > 0);\n  end",
+     "a value of this type kept by a procedural assertion"),
+    ("property_captured_disable",
+     "bit ck;\n  initial begin\n    automatic bit off = 0;\n"
+     "    check: assert property (@(posedge ck) disable iff («»off) 1);\n  end",
+     "a disable condition that reads a value of the procedure"),
+    ("sequence_triggered_implicit",
+     "bit ck, a;\n  logic y;\n  sequence done; @(posedge ck) a; endsequence\n"
+     "  always_comb y = «»done.triggered;",
+     "triggered in a function or under an implicit sensitivity"),
     # A built-in class has no place in the source; the report names the
     # variable.
     ("process_variable", "process «»pv;", "type 'std::process'"),

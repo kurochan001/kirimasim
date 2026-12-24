@@ -53,7 +53,7 @@
 | キューと成熟 | `src/kernel/assertion.cpp`。破棄する時点は、遅延アサーションの報告を破棄している 1 か所のまま |
 | 値を持つ開始 | `PropertyEngine::step`。フラグの代わりに開始の一覧を受け取る |
 
-SIR には、プロパティの種類 `queued`、`expect`、`detect` と、文 `$assert.queue`、`$assert.expect` を足します。これらを含む手続きを、native コードは VM に任せます。
+SIR には、プロパティの種類 `queued`、`expect`、`detect` と、文 `$assert.queue`、`wait.expect` を足します。これらを含む手続きを、native コードは VM に任せます。
 
 **仕様の改定：** SIR_SPEC 5.12、SCHEDULER_SPEC（キューと破棄する時点、シーケンスのイベントがプロセスを再開する時点）、ASSERTION_COVERAGE_SPEC（「手続きから始まるアサーション」）。キューを持つプロセスを native で動かすときは RUNTIME_ABI も。
 

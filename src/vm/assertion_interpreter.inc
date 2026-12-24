@@ -101,14 +101,15 @@ static void runPropertyCall(void* raw, std::uint32_t item,
     vm.counters_.increment(vm.cInstrs_, steps);
 }
 
-static void runPropertyAction(void* raw, bool pass) {
-    const auto& binding = *static_cast<const PropertyRuntime*>(raw);
+static void runPropertyAction(void* raw, bool pass, std::span<const std::uint64_t> captured) {
+    auto& binding = *static_cast<PropertyRuntime*>(raw);
     auto& frame = *binding.frame;
     auto& vm = *frame.vm;
     std::uint64_t steps = 0;
     const auto& site = *binding.descriptor;
     CollectionHold hold{vm};
     try {
+        if (!captured.empty()) vm.loadPropertyLocals(binding, captured);
         vm.callWith(frame, site, site.operands[pass ? 6 : 7].asSubroutine(), {}, steps);
     } catch (const StorageFailure& failure) {
         vm.frameStatus(failure.error);
@@ -241,6 +242,72 @@ bool assertControl(const sir::Instr& in) {
     return sched_.assertControl(values[0], values[1], values[2], values[3], targets);
 }
 
+// The property of a site, and the values that one attempt of it keeps from
+// the pairs of a local and a value in [at, end) (16.14.6.1).
+const PropertyRuntime* propertyInstance(const sir::Process& p, const sir::Instr& in,
+                                        std::size_t site, std::size_t at, std::size_t end,
+                                        std::vector<std::uint64_t>& captured) {
+    const auto& ops = in.operands;
+    const auto wanted = static_cast<std::uint32_t>(value(ops[site]).a);
+    const auto* found = wanted < propertyOfSite_.size() ? propertyOfSite_[wanted] : nullptr;
+    if (!found) {
+        fail(p, "an instance of no property");
+        return nullptr;
+    }
+    if (at < end) {
+        std::size_t words = 1;
+        for (const auto chunks : found->chunks)
+            words += 2 * std::size_t{chunks};
+        captured.assign(words, 0);
+    }
+    for (; at < end; at += 2) {
+        const auto local = static_cast<std::uint32_t>(value(ops[at]).a);
+        if (local >= found->chunks.size()) {
+            fail(p, "a value of no local of its property");
+            return nullptr;
+        }
+        std::size_t word = 1;
+        for (std::uint32_t i = 0; i < local; ++i)
+            word += 2 * std::size_t{found->chunks[i]};
+        std::vector<W4> kept(found->chunks[local]);
+        readOperand(ops[at + 1], kept.data(), found->chunks[local]);
+        for (const W4& w : kept) {
+            captured[word++] = w.a;
+            captured[word++] = w.b;
+        }
+        captured[0] |= std::uint64_t{1} << local;
+    }
+    return found;
+}
+
+bool queueProperty(Frame& f, const sir::Process& p, const sir::Instr& in) {
+    const auto& ops = in.operands;
+    std::size_t at = 2;
+    std::uint32_t assertion = kernel::kNone;
+    if (at < ops.size() && ops[at].kind == Operand::Kind::Scope) assertion = ops[at++].id;
+    std::vector<std::uint64_t> captured;
+    const auto* property = propertyInstance(p, in, 1, at, ops.size(), captured);
+    if (!property) return false;
+    sched_.queueProperty(f.kernelId, *property->id, std::move(captured), assertion);
+    return true;
+}
+
+// The process waits for one attempt, and goes on at the block of its result
+// (16.17).
+bool expectProperty(Frame& f, const sir::Process& p, const sir::Instr& in) {
+    std::vector<std::uint64_t> captured;
+    const auto* property = propertyInstance(p, in, 0, 1, in.operands.size() - 3, captured);
+    if (!property) return false;
+    f.expecting = &in;
+    const auto ended = [](void* frame, kernel::Scheduler::ExpectEnd how) {
+        auto& waiting = *static_cast<Frame*>(frame);
+        const auto& ops = waiting.expecting->operands;
+        resumeAt(waiting) = ops[ops.size() - 3 + static_cast<std::size_t>(how)].asBlock();
+    };
+    sched_.expectProperty(f.kernelId, *property->id, std::move(captured), ended, &f);
+    return true;
+}
+
 bool bindProperty(Frame& frame, const sir::Instr& site) {
     const auto& ops = site.operands;
     kernel::PropertyBinding binding;
@@ -284,7 +351,15 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
     binding.program = std::move(*nodes);
     binding.matches = program->sequence;
     binding.name = d_.processes[frame.process.index()].name;
-    binding.cover = ops[3].text == "cover";
+    const std::string_view directive = ops[3].text;
+    binding.queued = directive.starts_with("queued ");
+    binding.expect = directive == "expect";
+    binding.cover = directive.ends_with("cover");
+    if (directive == "detect") {
+        const auto handle = *store_.element(kernelSlot(ops[6].asSlot()), 0);
+        if (handle == 0) return false;
+        binding.matchEvent = kernel::EventId{static_cast<std::uint32_t>(handle - 1)};
+    }
     binding.source = {site.loc.file, site.loc.line, site.loc.column};
     binding.disable = ops[5].kind == Operand::Kind::Subroutine;
     binding.passAction = ops[6].kind == Operand::Kind::Subroutine;
@@ -330,6 +405,10 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
     }
     auto& runtime = propertyBindings_.emplace_back(PropertyRuntime{
         &frame, &site, {}, binding.predicates, std::move(localSlots), std::move(chunks), {}});
+    if (hasSite && binding.site < d_.assertionSites.size()) {
+        propertyOfSite_.resize(d_.assertionSites.size(), nullptr);
+        propertyOfSite_[binding.site] = &runtime;
+    }
     binding.frame = &runtime;
     runtime.id = sched_.addProperty(std::move(binding));
     return runtime.id.has_value();

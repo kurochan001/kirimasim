@@ -1557,6 +1557,12 @@ set_tests_properties(tools/gen_sva_operator_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_sva_clock_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sva_clock_matrix.py --check)
 set_tests_properties(tools/gen_sva_clock_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_procedural_assertion_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_procedural_assertion_matrix.py --check)
+set_tests_properties(tools/gen_procedural_assertion_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_expect_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_expect_matrix.py --check)
+set_tests_properties(tools/gen_expect_matrix PROPERTIES LABELS Tools)
 
 add_test(NAME tools/gen_vif_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_vif_matrix.py --check)

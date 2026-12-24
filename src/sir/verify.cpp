@@ -470,6 +470,14 @@ public:
                     item);
             }
         checkDump();
+        // Subroutines and processes start instances of these.
+        for (const auto& process : d_.processes)
+            if (const auto* property = propertyOf(process)) {
+                const auto& site = property->operands.back();
+                if (site.kind == Operand::Kind::Const && site.id < d_.constants.size() &&
+                    !d_.constants[site.id].aWords.empty())
+                    propertyOfSite_.try_emplace(d_.constants[site.id].aWords[0], property);
+            }
         for (std::size_t i = 0; i < d_.subroutines.size(); ++i)
             checkSubroutine(d_.subroutines[i], static_cast<SubroutineId>(i));
         for (std::size_t i = 0; i < d_.processes.size(); ++i)
@@ -484,6 +492,18 @@ private:
     const Design& d_;
     std::vector<VerifyError> errors_;
     std::map<std::string_view, DpiSignature> dpiSignatures_;
+    // The concurrent properties that a site names (5.12).
+    std::map<std::uint64_t, const Instr*> propertyOfSite_;
+
+    static const Instr* propertyOf(const Process& p) {
+        if (p.blocks.empty() || p.blocks[0].instrs.empty()) return nullptr;
+        const Instr& in = p.blocks[0].instrs[0];
+        return in.op == Op::Syscall && in.operands.size() >= 9 &&
+                       in.operands[0].kind == Operand::Kind::Text &&
+                       in.operands[0].text == "$assert.property"
+                   ? &in
+                   : nullptr;
+    }
 
     bool staticEvent(SlotId id) const {
         if (id.index() >= d_.slots.size()) return false;
@@ -1577,7 +1597,8 @@ private:
         for (std::size_t i = 0; i < d_.assertionSites.size(); ++i) {
             const AssertionSite& s = d_.assertionSites[i];
             const std::string where = "assertion site " + std::to_string(i);
-            const bool report = s.type == 32 || s.type == 64 || s.type == 128;
+            // Neither a violation report nor an expect has a directive.
+            const bool report = s.type == 16 || s.type == 32 || s.type == 64 || s.type == 128;
             const bool assertion = s.type == 1 || s.type == 2 || s.type == 4 || s.type == 8;
             if (!report && !assertion) error(where, "type is no value of Table 20-6");
             if (report ? s.directive != 0
@@ -2780,6 +2801,34 @@ private:
                 return;
             }
             blockArgs(ops.size() - 1, true);
+        };
+        // The site of a property and the values one attempt of it keeps:
+        // pairs of a local and its value in [at, end).
+        const auto propertyInstance = [&](std::size_t site, std::size_t at, std::size_t end,
+                                          std::string_view kind) {
+            if (site >= ops.size() || !assertionSite(ops[site]) || at > end ||
+                (end - at) % 2 != 0) {
+                bad("needs an assertion site and pairs of a local and a value");
+                return;
+            }
+            const auto found = propertyOfSite_.find(d_.constants[ops[site].id].aWords[0]);
+            if (found == propertyOfSite_.end() ||
+                !found->second->operands[3].text.starts_with(kind)) {
+                bad("needs the site of a property that such instances start");
+                return;
+            }
+            std::vector<SlotId> locals;
+            for (std::size_t i = 8; i < found->second->operands.size(); ++i)
+                if (const auto& o = found->second->operands[i]; o.kind == Operand::Kind::Slot)
+                    locals.push_back(o.asSlot());
+            for (; at < end; at += 2) {
+                const bool constant = ops[at].kind == Operand::Kind::Const && ty(at) == u2(32) &&
+                                      !d_.constants[ops[at].id].aWords.empty();
+                const auto local = constant ? d_.constants[ops[at].id].aWords[0] : locals.size();
+                if (local >= locals.size() || locals[local].index() >= d_.slots.size() ||
+                    !isIntegral(ty(at + 1)) || d_.slot(locals[local]).type != ty(at + 1))
+                    bad("needs pairs of a local of the property and a value of its type");
+            }
         };
         const auto implicitReceivers = classes_.receivers(body.owner);
         const auto receiverTarget = [&](const Operand& operand) {
@@ -4369,8 +4418,20 @@ private:
                                              : word(2, "event") && staticEvent(clock.asSlot())))
                         bad("concurrent property needs a whole one-bit posedge clock or a "
                             "static event");
-                    if (!word(3, "cover") && !word(3, "assert") && !word(3, "assume"))
+                    const auto directive = [&](std::string_view text) {
+                        return word(3, text) || word(3, "queued " + std::string(text));
+                    };
+                    // The attempts of `expect` belong to processes that wait
+                    // (16.17); the matches of `detect` trigger an event.
+                    const bool waits = word(3, "expect"), detects = word(3, "detect");
+                    if (!directive("cover") && !directive("assert") && !directive("assume") &&
+                        !waits && !detects)
                         bad("invalid concurrent property kind");
+                    if ((waits && (!word(6, "none") || !word(7, "none") ||
+                                   ops.back().kind != Operand::Kind::Const)) ||
+                        (detects && (!word(7, "none") || ops[6].kind != Operand::Kind::Slot ||
+                                     !staticEvent(ops[6].asSlot()))))
+                        bad("invalid result of a concurrent property");
                     // Guards and items, then the slots of the local variables
                     // (16.10), then an optional constant site (5.12).
                     const std::size_t end =
@@ -4409,8 +4470,9 @@ private:
                         if (!program) {
                             bad("invalid concurrent property program: " + why);
                         } else {
-                            if (program->sequence && !word(3, "cover"))
-                                bad("only a cover directive takes a sequence program");
+                            if (detects ? !program->sequence
+                                        : program->sequence && !directive("cover"))
+                                bad("a sequence program is for a cover directive or a detector");
                             std::vector<std::uint64_t> ends;
                             for (const auto& n : program->nodes)
                                 if (n.word == PropertyWord::Detect) {
@@ -4453,7 +4515,7 @@ private:
                         }
                     }
                     for (std::size_t i = 5; i < localsAt; ++i) {
-                        if (i < 8 && word(i, "none")) continue;
+                        if (i < 8 && (word(i, "none") || (i == 6 && detects))) continue;
                         const auto& op = ops[i];
                         if (op.kind != Operand::Kind::Subroutine ||
                             op.id >= d_.subroutines.size()) {
@@ -4511,7 +4573,7 @@ private:
                             fn.frameOf.kind != Owner::Kind::None || fn.returnType != voidType() ||
                             !fn.params.empty() || !fn.automatic ||
                             fn.classRole != ClassRole::None || fn.mayWait ||
-                            fn.instance != p->instance || (i == 7 && word(3, "cover")))
+                            fn.instance != p->instance || (i == 7 && directive("cover")))
                             bad(r == 3 ? "invalid concurrent property call item"
                                        : "invalid concurrent property action");
                     }
@@ -4932,6 +4994,13 @@ private:
                         }
                     }
                     if (in.result != kNone) bad("is a task");
+                } else if (ops[0].text == "$assert.queue") {
+                    // The site of a queued property, an optional identity for
+                    // `disable`, then pairs of a local and its value (5.12).
+                    std::size_t at = 2;
+                    if (at < ops.size() && ops[at].kind == Operand::Kind::Scope) ++at;
+                    propertyInstance(1, at, ops.size(), "queued ");
+                    if (in.result != kNone) bad("is a task");
                 } else if (ops[0].text == "$assert.site") {
                     if (nOps(2) && !assertionSite(ops[1])) bad("names no assertion site");
                     if (in.result == kNone || rt != u2(4)) bad("returns the site's state as u2(4)");
@@ -5096,6 +5165,18 @@ private:
                 break;
             case Op::WaitNamed:
                 if (nOps(2) && !eventTarget(0)) bad("needs an event slot");
+                continuation();
+                break;
+            case Op::WaitExpect:
+                // The site and the values its attempt keeps, then the blocks
+                // after a success, a failure and neither (16.17).
+                if (ops.size() < 4) {
+                    bad("needs an assertion site and three blocks");
+                    break;
+                }
+                propertyInstance(0, 1, ops.size() - 3, "expect");
+                blockArgs(ops.size() - 3, true);
+                blockArgs(ops.size() - 2, true);
                 continuation();
                 break;
             case Op::WaitOrder:

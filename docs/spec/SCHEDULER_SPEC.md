@@ -917,6 +917,14 @@ P6 M6 (approved 2026-12-06, [proposal](../notes/p6-sdf-proposal.md) sections 2, 
 
 For the supported module-scope concurrent properties, register clock and disable-condition observers before procedural execution. Each matching clock transition schedules an evaluation in Observed. Sampled operands use the existing Preponed input snapshot. At a committed change of a disable-condition input, cancel active attempts if the current disable condition is true. Deliver selected action blocks in Reactive. The clock and the disable inputs are observation boundaries for fused code.
 
+## Approved assertions started by procedures (2026-12-24)
+
+[P16 M3](../notes/p16-m3-procedural-assertions-proposal.md): an instance of a procedural concurrent assertion is one more kind of report on the pending queue of 15.3, with the same flush points (checked: IEEE 1800-2023 16.14.6.2). Observed settles the queues first, which matures the instances, and then evaluates the properties whose clock event has occurred. An instance that matures in a later pass of Observed, after the evaluation of this time slot, is evaluated at once, alone.
+
+An `expect` suspends its process as a `wait` does (checked: 16.17). The kernel counts the clock events of the property when they occur, those that Observed has yet to evaluate or a clocking block has yet to publish included, and the attempt begins at the first event after that count. When the attempt ends, the process resumes in Active, or in Reactive for a program.
+
+The end point of a sequence that a procedure waits for triggers a hidden named event in Observed, where the detector is evaluated. The processes that wait for it resume as for any named event (checked: 9.4.2.4, 16.13.6).
+
 ## Approved clocking blocks (2026-12-05)
 
 [The P5.4 clocking and virtual interface proposal](../notes/p5-clocking-vif-proposal.md) completes the clocking part of part 4 for the forms it lists; the [input contract](../notes/clocking-input-1step-proposal.md) keeps its rules for `#1step` inputs and for publication (checked: IEEE 1800-2023 14.3, 14.4, 14.10, 14.11, 14.12, 14.13, 14.16).

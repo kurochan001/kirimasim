@@ -147,6 +147,7 @@ op WaitCond wait.cond None Wait Custom Other Local
 op WaitNamed wait.named None Wait Custom Other Local
 op WaitOrder wait.order None Wait Custom Other Local
 op Fork fork None Fork Custom Other External
+op WaitExpect wait.expect None Wait Custom Other Local
 op WaitFork wait.fork None Wait Custom Other Local
 op CallTask call.task None Wait Custom Other Local
 op DefaultInit default.init Required Next Custom Other Local
@@ -396,6 +397,7 @@ task $sformatf SFormatF 1 1
 task $sformatf.runtime SFormatRuntime 5 0
 task $assert.property AssertProperty 9 0
 task $assertcontrol AssertControl 5 0
+task $assert.queue AssertQueue 2 0
 task $assert.site AssertSite 2 0
 task $coverage.new CoverageNew 11 0
 task $coverage.owner CoverageOwner 2 0
@@ -508,6 +510,7 @@ signature Clog2 Integer Fixed Integral
 signature SFormatRuntime StringOrBits Format Scope Text U64 StringOrBits
 signature AssertProperty Void Special
 signature AssertControl Void Special
+signature AssertQueue Void Special
 signature AssertSite Integral Fixed U32
 signature CoverageNew U64 Special
 signature CoverageOwner Class Fixed U64

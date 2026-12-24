@@ -53,7 +53,7 @@ procedure reaches the assertion        Observed                     tick of the 
 | Queue and maturing | `src/kernel/assertion.cpp`; the flush points stay in the one place that flushes deferred reports |
 | Start with values | `PropertyEngine::step`, with a list of starts in place of a flag |
 
-SIR gets the property kinds `queued`, `expect` and `detect`, and the statements `$assert.queue` and `$assert.expect`. Native code calls the VM for a procedure that holds one of them.
+SIR gets the property kinds `queued`, `expect` and `detect`, and the statements `$assert.queue` and `wait.expect`. Native code calls the VM for a procedure that holds one of them.
 
 **Amendments:** SIR_SPEC 5.12, SCHEDULER_SPEC (the queue and its flush points; when a sequence event resumes a process), ASSERTION_COVERAGE_SPEC ("Assertions started by procedures"), RUNTIME_ABI if a process with a queue runs natively.
 

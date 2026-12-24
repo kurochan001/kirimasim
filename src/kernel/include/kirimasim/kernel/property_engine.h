@@ -83,6 +83,19 @@ public:
     struct Resolved {
         std::uint64_t attempt = 0;
         Outcome outcome = Outcome::Pass;
+        /// The valuation the attempt began with; empty for one without.
+        std::vector<std::uint64_t> captured{};
+    };
+    /// The attempts that begin at a clock event.
+    struct Starts {
+        std::size_t plain = 0;  ///< Without captured values.
+        /// One attempt for each: the valuation it begins with, the values a
+        /// procedural assertion had when it was reached (16.14.6.1).
+        std::span<const std::vector<std::uint64_t>> captured{};
+        /// Only these attempts step. Their instances matured after the
+        /// clock event of the same time step (16.14.6).
+        bool late = false;
+        std::size_t count() const { return plain + captured.size(); }
     };
     using Test = bool (*)(void*, std::uint32_t);
     /// A predicate under a valuation.
@@ -117,20 +130,24 @@ public:
                                                  std::size_t nodeLimit = kNodeLimit,
                                                  std::span<const std::uint32_t> localChunks = {});
 
-    /// One clock event: starts an attempt if `start`, steps every live
+    /// One clock event: begins the attempts of `starts`, steps every live
     /// attempt with the predicates `test` gives, and appends what resolves,
     /// oldest attempt first. False when the live residuals pass the limit.
     bool step(Test test, void* context, bool start, std::vector<Resolved>& out) {
-        return step(Hooks{test, nullptr, nullptr, context}, start, out, nullptr);
+        return step(Hooks{test, nullptr, nullptr, context}, Starts{start ? 1U : 0U}, out, nullptr);
     }
     /// The same with local variables; appends the calls the attempts reach,
     /// oldest attempt first.
-    bool step(const Hooks& hooks, bool start, std::vector<Resolved>& out, std::vector<Call>* calls);
+    bool step(const Hooks& hooks, const Starts& starts, std::vector<Resolved>& out,
+              std::vector<Call>* calls);
     /// A clock event at which no attempt steps: only the detectors of the
     /// sequence methods do (16.13.6).
     bool idle(const Hooks& hooks);
     /// Ends every live attempt; returns how many there were.
     std::size_t disableAll();
+    bool live(std::uint64_t attempt) const;
+    /// Ends one attempt; false when it is not live.
+    bool disable(std::uint64_t attempt);
     bool detects() const { return !detectors_.empty(); }
     std::size_t live() const { return attempts_.size(); }
     /// The attempt number the next attempt started takes.
@@ -201,6 +218,7 @@ private:
     struct Attempt {
         std::uint64_t serial = 0;
         std::uint32_t node = 0;
+        std::uint32_t env = 0;  ///< The captured values it began with.
     };
     struct Flow {
         std::uint64_t flow = 0, block = 0, sample = 0;
@@ -253,7 +271,7 @@ private:
     const std::vector<std::uint64_t>& valuation(std::uint32_t env);
     void note(std::uint32_t n);
     void keepEffects(std::uint32_t n, std::vector<Effect>&& mine);
-    void begin(const Hooks& hooks);
+    void begin(const Hooks& hooks, bool detect = true);
     std::uint32_t deriveNode(std::uint32_t n, bool top);
     std::uint32_t progressNode(std::uint32_t n);
     bool nullable(std::uint32_t n) const;
@@ -279,7 +297,8 @@ private:
     std::map<Node, std::uint32_t> unique_;
     std::uint32_t empty_ = 0, eps_ = 0, true_ = 0;
     std::uint32_t trueV_ = 0, trueN_ = 0, falseV_ = 0, falseN_ = 0;
-    std::uint32_t root_ = 0;
+    std::uint32_t code_ = 0;  ///< The property or sequence, not begun.
+    std::uint32_t root_ = 0;  ///< Begun without captured values.
     std::uint32_t predicates_ = 0;
     bool matches_ = false;
     bool locals_ = false, calls_ = false, inDetector_ = false;
