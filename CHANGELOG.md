@@ -63,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `fork` in the action of a concurrent assertion can use an automatic variable of the action. It stopped with an internal error (6.21, 9.3.2, 16.14.1, #368).
 - A value-change callback gets the value also after a VPI call of the application that had an error. It got none before (38.36.1, #369).
 - A port of a net that an `inout` port above, beside or below collapses with a delayed net meets the delayed net. An `output` port there showed its own value with the delay of the net, and in a design that calls `$sdf_annotate` an `inout` port could lose its driver without a message (23.3.3.7, 28.16, #367).
+- A system task or function of a VPI application takes an input of a clocking block as an argument, which stopped with an internal error (14.13, #370).
 
 ## [0.7.3] - 2026-12-24
 

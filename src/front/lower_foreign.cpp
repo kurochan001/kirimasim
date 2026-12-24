@@ -811,6 +811,8 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
             spelling = foreignPath(*symbol);
             value = constant(sir::u2(1), 0);
         } else if (symbol && !expression->type->isString() && !inObject(*expression) &&
+                   // 14.13: nothing but its clocking event gives one a value.
+                   symbol->kind != ast::SymbolKind::ClockVar &&
                    (isVariable(*symbol) || symbol->kind == ast::SymbolKind::Net) &&
                    (expression == root || !expressionHasSideEffects(*expression, &effects_)) &&
                    !isAggregate(*expression->type) && !isDynamicContainer(*expression->type)) {
@@ -879,7 +881,10 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
             } else if (variable) {
                 // One that no VPI object stands for, read as it is then.
                 kind = "variable-value";
-                if (symbol != nullptr && expression == root) spelling = std::string(symbol->name);
+                if (symbol != nullptr && expression == root)
+                    spelling = symbol->kind == ast::SymbolKind::ClockVar
+                                   ? foreignPath(*symbol)
+                                   : std::string(symbol->name);
             } else if (expression == root && symbol && symbol->kind == ast::SymbolKind::Parameter) {
                 kind = "parameter-value";
                 spelling = foreignPath(*symbol);

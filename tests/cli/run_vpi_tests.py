@@ -89,6 +89,9 @@ EDGE_CASES = [
     ('select_arguments', 'module top;logic[7:0] v=8\'h5a;wire[7:0] w=v;int i=1;logic[7:0] m[2]=\'{1,2};initial #1 $edge_args(v[1],v[i],v[3:0],v[i+:3],w[1],w[3:0],m[1],m[i]);endmodule',
      "vpiBitSelect top.v f9 '\x01' 1\nvpiBitSelect top.v f9 '\x01' 1\nvpiPartSelect top.v f9 '\n' 10\nvpiIndexedPartSelect top.v f9 '\x05' 5\n"
      "vpiBitSelect top.w f9 '\x01' 1\nvpiPartSelect top.w f9 '\n' 10\nvpiReg top.m f9 '\x02' 2\nvpiReg top.m f9 '\x02' 2\n"),
+    # 14.13: an input of a clocking block has its sample, which nothing else writes.
+    ('clocking_argument', 'module top;logic k=0;logic[7:0] v=8\'h5a;int n=3;clocking cb@(posedge k);input v,n;endclocking interface_of_it u();initial begin #1 k=1;#1 v=0;$edge_args(cb.v,cb.v[1],cb.v[3:0],u.cb.w);$edge_errors(cb.n);end endmodule interface interface_of_it;int w=7;clocking cb@(top.k);input w;endclocking endinterface',
+     "vpiReg top.cb.v f9 'Z' 90\nvpiBitSelect f9 '\x01' 1\nvpiPartSelect f9 '\n' 10\nvpiIntVar top.u.cb.w 7 '\x07' 7\nerrors ok\n"),
     # 38.36.1: the value of a class variable cannot be obtained.
     ('class_callbacks', 'module top;class c;endclass c h,a=new;initial begin $edge_class(h);#1 h=a;#1 h=a;#1 h=null;end endmodule',
      'own value NULL\nnone value NULL\nint value NULL\nunasked value NULL\n' * 2),
