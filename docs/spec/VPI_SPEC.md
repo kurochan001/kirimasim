@@ -274,7 +274,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Names of values.** `vpi_get_str` gives the constant's name for `vpiType`, `vpiOpType`, `vpiConstType`, `vpiPrimType`, `vpiNetType`, `vpiAlwaysType`, `vpiCaseType`, `vpiJoinType`, `vpiDirection`, `vpiStrength0`, `vpiStrength1`, `vpiIndexedPartSelectType`, `vpiArrayType`, `vpiRandType` and `vpiFuncType`.
 
-**What is not provided yet.** The value of an operation, of a continuous assignment and of its bits fails with a reason (part V8 of the proposal). So do the objects of classes and assertions (V5, V6).
+**What is not provided yet.** The value of an operation, of a continuous assignment and of its bits fails with a reason (part V8 of the proposal). So do the objects of classes (V7) and of assertions (V6).
 
 ### Connections
 
@@ -404,7 +404,39 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Packages and the compilation unit (37.10).** Every package except `std` is an object, whatever it declares. The compilation unit scope is the `vpiInstance` of its items, a package with `vpiUnit` 1; no iteration gives it, and its items have no name for `vpi_handle_by_name`.
 
-**Not provided yet.** Classes and constraints are the second half of part V5. The static variables of a task or function that nothing calls have no object, as kirimasim lowers only the subroutines that are called. The bodies of `let`, sequence and property declarations come with part V6.
+**Not provided yet.** The static variables of a task or function that nothing calls have no object, as kirimasim lowers only the subroutines that are called. The bodies of `let`, sequence and property declarations come with part V6.
+
+### Classes and constraints
+
+*Approved 2026-12-24 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-object-model-proposal.md), the second half of part V5). It adds to "The object model" and "Scopes". Where they differ, this section holds.*
+
+**Two objects for a class.** A `vpiClassDefn` is a class as the source defines it, and a `vpiClassTypespec` is a class whose parameters have values. A class without parameters has one of each; a class with parameters has one definition and a typespec for each specialization that the design uses. `vpi_iterate(vpiClassDefn, scope)` gives the classes that a scope declares, and from NULL those of the whole design. Classes of `std` have no definition: the typespec of a `mailbox`, a `semaphore` or a `process` says so by `vpiClassType`.
+
+| Object | One | Many | Clause |
+| --- | --- | --- | --- |
+| `vpiClassDefn`, `vpiClassTypespec` | `vpiExtends` | `vpiVariables`, `vpiNamedEvent`, `vpiNamedEventArray`, `vpiMethods`, `vpiConstraint`, `vpiParameter`, `vpiTypedef`, `vpiInternalScope` | 37.31, 37.32 |
+| `vpiClassDefn` | | `vpiClassTypespec`, `vpiDerivedClasses`, `vpiClassDefn` | 37.31 |
+| `vpiClassTypespec` | `vpiClassDefn` | `vpiParamAssign`, `vpiVirtualInterfaceVar` | 37.32 |
+| `vpiExtends` | `vpiClassTypespec` | `vpiArgument` | 37.31 |
+| `vpiConstraint` | | `vpiConstraintItem` | 37.34 |
+| `vpiConstraintOrdering` | | `vpiSolveBefore`, `vpiSolveAfter` | 37.34 |
+| `vpiDistribution` | `vpiExpr` | `vpiDistItem` | 37.34 |
+| `vpiDistItem` | `vpiValueRange`, `vpiWeight` | | 37.34 |
+| `vpiImplication`, `vpiConstrIf`, `vpiConstrIfElse` | `vpiCondition` | `vpiConstraintExpr`; `vpiElseConst` of `vpiConstrIfElse` | 37.38 |
+| `vpiConstrForEach` | `vpiVariables` | `vpiLoopVars`, `vpiConstraintExpr` | 37.38 |
+| `vpiSoftDisable` | `vpiExpr` | | 37.38 |
+
+**What a definition says.** The definition of a class with parameters describes its default specialization, or one that the design has when the parameters have no defaults. Its members have no values. The types that it gives are as the source writes them: a base `base#(N * 2)` has a `vpiParamAssign` whose right side is the operation `N * 2`, while the typespec of the specialization gives the base with its value. A class declared in a class with parameters has one definition too, and a typespec for each specialization around it.
+
+**Members.** `vpiVisibility`, `vpiRandType`, `vpiConstantVariable` and `vpiAutomatic` tell how a property is declared, and `vpiVisibility`, `vpiVirtual`, `vpiMethod` and `vpiAccessType` a method. `vpiAccessType` is `vpiExternAcc` when the body is outside the class. The methods that a class has without a declaration are not given. `vpi_handle(vpiClassDefn, member)` and `vpi_handle(vpiClassTypespec, member)` give the class back. A static property of a specialization is the variable itself, with its value; one that is not static has a value only in an object.
+
+**Names.** A method, a parameter, a constraint and a static property have the full name `<class>::<name>`. In a specialization the class is written with its values, as in `top.box#(7,byte)::one`. `vpi_handle_by_name` finds the members of definitions by the name without values, and the static properties of specializations.
+
+**Constraints.** `vpiConstraint` gives the constraint blocks in the order of the source, an `extern` one at its prototype, and from NULL those of all definitions. The items are objects of the kinds above, distributions or plain expressions. `vpiSoft` is 1 of a soft one. An item of a distribution without a weight has the weight 1 and `vpiEqualDist` (18.5.3); its `default` has no `vpiValueRange`. A constraint `unique {…}` has no object, since clause 37 has none for it. In-line constraints are not given (37.31, detail 3).
+
+**Allocation.** `vpiAllocScheme` of a variable outside classes is `vpiAutomaticScheme` when it is automatic and `vpiOtherScheme` when not (37.3.7).
+
+**Not provided yet.** Class objects (`vpiClassObj`) with their members and values, and what `vpi_handle_by_name` finds through a class variable, are part V7.
 
 ### Module paths, timing checks and their delays (P6 M7)
 

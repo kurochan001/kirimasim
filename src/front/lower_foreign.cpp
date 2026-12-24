@@ -221,9 +221,6 @@ void Lowerer::buildForeignReflection() {
             } else if (const auto* parameter = item.as_if<ast::ParameterSymbol>()) {
                 row.scopeKind = sir::ForeignScopeKind::ClassParameter;
                 row.localParameter = parameter->isLocalParam();
-            } else if (const auto* typeParam = item.as_if<ast::TypeParameterSymbol>()) {
-                row.scopeKind = sir::ForeignScopeKind::ClassParameter;
-                row.localParameter = typeParam->isLocalParam();
             } else
                 continue;
             row.leafName = item.name;
@@ -433,6 +430,7 @@ void Lowerer::buildForeignReflection() {
             const auto& package = instanceSyms_[i]->as<ast::PackageSymbol>();
             const auto& name = design_.instances[i].scopeName;
             reflectParameters(package, name, timeScaleOf(package));
+            reflectMembers(package, name, timeScaleOf(package));
             reflectSubroutines(package, name, timeScaleOf(package));
         }
 

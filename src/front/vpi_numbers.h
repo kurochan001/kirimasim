@@ -35,6 +35,9 @@ inline constexpr N Port = 44, PortBit = 45, IODecl = 28, Modport = 606, RefObj =
                    ClockingBlock = 650, ClockingIODecl = 651, PropertyDecl = 655,
                    SequenceDecl = 661, LetDecl = 903, AliasStmt = 646, GenScopeArray = 133,
                    SpecParam = 54;
+inline constexpr N ClassDefn = 652, Constraint = 653, ConstraintOrdering = 654, DistItem = 645,
+                   Extends = 677, Distribution = 678, Implication = 749, ConstrIf = 738,
+                   ConstrIfElse = 739, ConstrForEach = 736, SoftDisable = 733;
 inline constexpr N LongIntTypespec = 625, ShortRealTypespec = 626, ByteTypespec = 627,
                    ShortIntTypespec = 628, IntTypespec = 629, ClassTypespec = 630,
                    StringTypespec = 631, ChandleTypespec = 632, EnumTypespec = 633,
@@ -51,7 +54,10 @@ inline constexpr N ConditionR = 71, DelayR = 72, ElseStmt = 73, ForIncStmt = 74,
                    LowConn = 80, Actual = 700, Typespec = 605, Typedef = 725, TypedefAlias = 701,
                    IndexTypespec = 702, BaseTypespec = 703, ElemTypespec = 704, Return = 666,
                    InputSkew = 706, OutputSkew = 707, GlobalClocking = 708, DefaultClocking = 709,
-                   DefaultDisableIff = 710, ClockingEvent = 690;
+                   DefaultDisableIff = 710, ClockingEvent = 690, Methods = 730, InternalScope = 92,
+                   DerivedClasses = 727, ConstraintItem = 746, ConstraintExpr = 747,
+                   ElseConst = 748, ValueRange = 720, Weight = 722, SolveBefore = 731,
+                   SolveAfter = 732;
 // Properties.
 inline constexpr N Size = 4, DefName = 9, Direction = 20, TermIndex = 30, Strength0 = 31,
                    Strength1 = 32, PrimType = 33, OpType = 39, ConstType = 40, Blocking = 41,
@@ -64,7 +70,9 @@ inline constexpr N Size = 4, DefName = 9, Direction = 20, TermIndex = 30, Streng
                    ExplicitScalared = 23, ExplicitVectored = 24, ImplicitDecl = 26,
                    ChargeStrength = 27, Packed = 630, Offset = 60, Tagged = 632, Soft = 639,
                    ArrayType = 606, RandType = 610, IsModPort = 669, LocalParam = 70, FuncType = 44,
-                   InputEdge = 651, OutputEdge = 652, UserDefn = 45, Import = 726;
+                   InputEdge = 651, OutputEdge = 652, UserDefn = 45, Import = 726, Virtual = 635,
+                   Automatic = 50, Visibility = 620, AccessType = 604, AllocScheme = 658,
+                   ConstantVariable = 612, Method = 645, ClassKind = 640, DistType = 625;
 // Values of properties.
 inline constexpr N Input = 1, Output = 2, Inout = 3, PosIndexed = 1, NegIndexed = 2, CaseExact = 1,
                    CaseX = 2, CaseZ = 3, AlwaysComb = 2, AlwaysFF = 3, AlwaysLatch = 4,
@@ -79,7 +87,10 @@ inline constexpr N Undefined = -1, Ref = 6, InterfacePort = 1, ModportPort = 2, 
                    MediumCharge = 0x04, SmallCharge = 0x02, StaticArray = 1, DynamicArray = 2,
                    AssocArray = 3, QueueArray = 4, NotRand = 1, Rand = 2, RandC = 3, IntFunc = 1,
                    RealFunc = 2, TimeFunc = 3, SizedFunc = 4, SizedSignedFunc = 5, OtherFunc = 6,
-                   NoEdge = 0, Posedge = 13, Negedge = 50, AnyEdge = 63;
+                   NoEdge = 0, Posedge = 13, Negedge = 50, AnyEdge = 63, PublicVis = 1,
+                   ProtectedVis = 2, LocalVis = 3, ExternAcc = 2, OtherScheme = 3, MailboxClass = 1,
+                   SemaphoreClass = 2, UserDefinedClass = 3, ProcessClass = 4, EqualDist = 1,
+                   DivDist = 2;
 // Kinds of nets.
 inline constexpr N Wire = 1, Wand = 2, Wor = 3, Tri = 4, Tri0 = 5, Tri1 = 6, TriReg = 7, TriAnd = 8,
                    TriOr = 9, Supply1 = 10, Supply0 = 11, Uwire = 13, NettypeNet = 14,

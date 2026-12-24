@@ -80,7 +80,12 @@ constexpr bool scopeRow(int type) noexcept {
     return instanceType(type) || type == vpiPackage || type == vpiGenScope || type == vpiBegin ||
            type == vpiNamedBegin || type == vpiFork || type == vpiNamedFork || type == vpiTask ||
            type == vpiFunction || type == vpiFor || type == vpiForeachStmt ||
-           type == vpiClockingBlock;
+           type == vpiClockingBlock || type == vpiClassDefn || type == vpiClassTypespec ||
+           type == vpiConstrForEach;
+}
+// 37.31, 37.32: a class as the source defines it, and one with its parameters.
+constexpr bool classType(int type) noexcept {
+    return type == vpiClassDefn || type == vpiClassTypespec;
 }
 // A scope without a name, which no full name shows.
 constexpr bool unnamedScope(int type) noexcept {
@@ -156,6 +161,8 @@ enum class From : std::uint8_t {
     Variable,
     Typed,
     Type,
+    Class,
+    ConstraintItem,
     One,  ///< Only the type that the row names.
 };
 bool from(From set, int only, int type) {
@@ -201,6 +208,10 @@ bool from(From set, int only, int type) {
                    type == vpiPort || type == vpiIODecl || type == vpiTaggedPattern ||
                    type == vpiTypespecMember || type == vpiTypeParameter;
         case From::Type: return typespecType(type);
+        case From::Class: return classType(type);
+        case From::ConstraintItem:
+            return type == vpiImplication || type == vpiConstrIf || type == vpiConstrIfElse ||
+                   type == vpiConstrForEach;
         case From::One: return type == only;
     }
     return false;
@@ -290,6 +301,40 @@ constexpr Arrow arrows[] = {
     {From::Scope, vpiLetDecl, kMany},
     {From::Scope, vpiSequenceDecl, kMany},
     {From::Scope, vpiAliasStmt, kMany},
+    {From::Instance, vpiClassDefn, kMany},
+    {From::One, vpiClassDefn, kMany, vpiPackage},
+    {From::One, vpiClassDefn, kMany, vpiGenScope},
+    {From::One, vpiClassDefn, kMany, vpiClassDefn},
+    {From::Class, vpiMethods, kMany},
+    {From::Class, vpiConstraint, kMany},
+    {From::Class, vpiInternalScope, kMany},
+    {From::One, vpiVirtualInterfaceVar, kMany, vpiClassTypespec},
+    {From::Class, vpiExtends, kOne},
+    {From::One, vpiClassTypespec, kMany, vpiClassDefn},
+    {From::One, vpiDerivedClasses, kMany, vpiClassDefn},
+    {From::One, vpiClassTypespec, kOne, vpiExtends},
+    {From::One, vpiArgument, kMany, vpiExtends},
+    {From::One, vpiClassDefn, kOne, vpiClassTypespec},
+    {From::One, vpiParamAssign, kMany, vpiClassTypespec},
+    {From::One, vpiClassTypespec, kOne, vpiParamAssign},
+    {From::One, vpiParent, kOne, vpiVirtualInterfaceVar},
+    {From::One, vpiIndex, kOne | kMany, vpiVirtualInterfaceVar},
+    {From::One, vpiConstraintItem, kMany, vpiConstraint},
+    {From::One, vpiSolveBefore, kMany, vpiConstraintOrdering},
+    {From::One, vpiSolveAfter, kMany, vpiConstraintOrdering},
+    {From::One, vpiExpr, kOne, vpiDistribution},
+    {From::One, vpiDistItem, kMany, vpiDistribution},
+    {From::One, vpiDistribution, kOne, vpiDistItem},
+    {From::One, vpiValueRange, kOne, vpiDistItem},
+    {From::One, vpiWeight, kOne, vpiDistItem},
+    {From::ConstraintItem, vpiConstraintExpr, kMany},
+    {From::One, vpiCondition, kOne, vpiImplication},
+    {From::One, vpiCondition, kOne, vpiConstrIf},
+    {From::One, vpiCondition, kOne, vpiConstrIfElse},
+    {From::One, vpiElseConst, kMany, vpiConstrIfElse},
+    {From::One, vpiVariables, kOne, vpiConstrForEach},
+    {From::One, vpiLoopVars, kMany, vpiConstrForEach},
+    {From::One, vpiExpr, kOne, vpiSoftDisable},
     {From::Instance, vpiSpecParam, kMany},
     {From::Instance, vpiDefaultClocking, kOne},
     {From::Instance, vpiDefaultDisableIff, kOne},
@@ -394,8 +439,12 @@ unsigned arrowsOf(int type, PLI_INT32 relation) {
     unsigned ways = kNoArrow;
     for (const auto& arrow : arrows)
         if (arrow.relation == relation && from(arrow.set, arrow.only, type)) ways |= arrow.ways;
-    if (unnamedScope(type) &&
-        (relation == vpiVariables || relation == vpiNamedEvent || variableType(relation)))
+    if ((unnamedScope(type) || classType(type)) &&
+        (relation == vpiVariables || relation == vpiNamedEvent ||
+         (variableType(relation) && relation != vpiVirtualInterfaceVar)))
+        ways |= kMany;
+    if (classType(type) && (relation == vpiNamedEventArray || relation == vpiTaskFunc ||
+                            relation == vpiTask || relation == vpiFunction))
         ways |= kMany;
     return ways;
 }
@@ -503,14 +552,17 @@ vpiHandle Vpi::Impl::modelHandle(std::uint32_t row) {
 }
 
 vpiHandle Vpi::Impl::modelNamed(std::string_view path) {
-    // Primitives, arrays and type parameters have a full name and no other
-    // reflection.
+    // Primitives, arrays, type parameters and what a class declares have a full
+    // name and no other reflection.
     const auto found = modelNames.find(std::string(path));
     if (found == modelNames.end()) return nullptr;
     const int type = model[found->second].type;
-    if (!primitiveType(type) && !primitiveArrayType(type) && !instanceArrayType(type) &&
-        type != vpiTypeParameter && type != vpiModport && type != vpiLetDecl &&
-        type != vpiSequenceDecl && type != vpiPropertyDecl && type != vpiSpecParam)
+    const auto scope = model[found->second].scope;
+    const bool member = scope < model.size() && model[scope].type == vpiClassDefn;
+    if (!member && type != vpiClassDefn && !primitiveType(type) && !primitiveArrayType(type) &&
+        !instanceArrayType(type) && type != vpiTypeParameter && type != vpiModport &&
+        type != vpiLetDecl && type != vpiSequenceDecl && type != vpiPropertyDecl &&
+        type != vpiSpecParam)
         return nullptr;
     auto& made = modelHandles[found->second];
     if (!made) made = modelMake(found->second);
@@ -543,6 +595,33 @@ std::optional<bool> Vpi::Impl::holdsArray(const VpiModelObject& source, vpiHandl
     const auto* array = get(target);
     if (!instanceArrayType(array->info.kind) || !scopeRow(source.type)) return std::nullopt;
     return &model[model[array->row].scope] == &source;
+}
+
+vpiHandle Vpi::Impl::modelClass(vpiHandle reference, const VpiModelObject& source,
+                                PLI_INT32 relation) {
+    // 37.33: the class that a variable was declared with. The class of what a
+    // class holds is an arrow back (37.31, 37.32).
+    if (source.type == vpiClassVar && relation == vpiClassTypespec)
+        return modelRelation(reference, vpiTypespec).value_or(nullptr);
+    for (auto row = source.scope; row < model.size(); row = model[row].scope) {
+        const auto& scope = model[row];
+        if (scope.type == relation) return modelHandle(row);
+        if (scope.type != vpiClassTypespec) continue;
+        const auto definition = modelTargets(scope, nullptr, vpiClassDefn);
+        return definition.empty() ? vpiHandle{} : definition.front();
+    }
+    return nullptr;
+}
+
+std::vector<vpiHandle> Vpi::Impl::modelAll(PLI_INT32 type) {
+    // 37.31, 37.34: from NULL, the classes and the constraints that they define.
+    std::vector<vpiHandle> items;
+    for (std::uint32_t row = 0; row < model.size(); ++row)
+        if (model[row].type == type &&
+            (type == vpiClassDefn ||
+             (model[row].scope < model.size() && model[model[row].scope].type == vpiClassDefn)))
+            items.push_back(modelHandle(row));
+    return items;
 }
 
 vpiHandle Vpi::Impl::heldInterface(vpiHandle reference) {
@@ -585,6 +664,8 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
          object->kind == Kind::Argument))
         return modelHandle(source->scope);
     if (relation == vpiProcess && statementType(source->type)) return modelProcess(*source);
+    if (classType(relation) && (arrowsOf(object->info.kind, relation) & kOne) == 0)
+        return modelClass(reference, *source, relation);
     if (object->kind == Kind::Model) {
         if (relation == vpiScope || relation == vpiModule || relation == vpiInstance ||
             (relation == vpiTaskFunc && (source->type == vpiRefObj || source->type == vpiIODecl))) {
@@ -851,6 +932,10 @@ std::optional<std::string> Vpi::Impl::modelText(const Object& object, PLI_INT32 
             return std::string(fullName(source->declared));
     }
     const auto found = std::ranges::find(source->texts, property, &VpiModelText::property);
+    // 37.59: the name of an expression that is one.
+    if (found == source->texts.end() && property == vpiDecompile && simple(object.info.kind) &&
+        !source->name.empty())
+        return source->name;
     if (found == source->texts.end()) return std::nullopt;
     return found->value;
 }

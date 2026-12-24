@@ -647,6 +647,8 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
         if (source && source->kind == Kind::Model && !modelled) return unsupported();
         if (modelled) {
             iterator.items = *modelled;
+        } else if (!source && (kind == vpiClassDefn || kind == vpiConstraint)) {
+            iterator.items = h.modelAll(kind);
         } else if (kind == vpiUserSystf && !source) {
             for (const auto& routine : h.routines)
                 if (routine.handle) iterator.items.push_back(routine.handle);
@@ -791,6 +793,8 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
             if (row == scopeRows.end() || (!source && !row->top) ||
                 (source && !generateMembers && !scopeType(info.kind)) ||
                 (kind == vpiMethods && info.kind != vpiClassDefn) ||
+                // 37.12, detail 7: not in a lexical context.
+                (kind == vpiVirtualInterfaceVar && info.kind == vpiClassDefn) ||
                 ((kind == vpiModPath || kind == vpiTchk) && !instanceType(info.kind)))
                 return unsupported();
             for (const auto i : h.designObjects) {
@@ -1127,6 +1131,16 @@ constexpr ConstantName constantNames[] = {
     KIRIMASIM_VPI_NAME(vpiType, vpiModPath),
     KIRIMASIM_VPI_NAME(vpiType, vpiPathTerm),
     KIRIMASIM_VPI_NAME(vpiType, vpiClassDefn),
+    KIRIMASIM_VPI_NAME(vpiType, vpiExtends),
+    KIRIMASIM_VPI_NAME(vpiType, vpiConstraint),
+    KIRIMASIM_VPI_NAME(vpiType, vpiConstraintOrdering),
+    KIRIMASIM_VPI_NAME(vpiType, vpiDistribution),
+    KIRIMASIM_VPI_NAME(vpiType, vpiDistItem),
+    KIRIMASIM_VPI_NAME(vpiType, vpiImplication),
+    KIRIMASIM_VPI_NAME(vpiType, vpiConstrIf),
+    KIRIMASIM_VPI_NAME(vpiType, vpiConstrIfElse),
+    KIRIMASIM_VPI_NAME(vpiType, vpiConstrForEach),
+    KIRIMASIM_VPI_NAME(vpiType, vpiSoftDisable),
     KIRIMASIM_VPI_NAME(vpiType, vpiPropertyDecl),
     KIRIMASIM_VPI_NAME(vpiType, vpiAssertion),
     KIRIMASIM_VPI_NAME(vpiType, vpiPartSelect),
@@ -1310,6 +1324,19 @@ constexpr ConstantName constantNames[] = {
     KIRIMASIM_VPI_NAME(vpiRandType, vpiNotRand),
     KIRIMASIM_VPI_NAME(vpiRandType, vpiRand),
     KIRIMASIM_VPI_NAME(vpiRandType, vpiRandC),
+    KIRIMASIM_VPI_NAME(vpiVisibility, vpiPublicVis),
+    KIRIMASIM_VPI_NAME(vpiVisibility, vpiProtectedVis),
+    KIRIMASIM_VPI_NAME(vpiVisibility, vpiLocalVis),
+    KIRIMASIM_VPI_NAME(vpiClassType, vpiMailboxClass),
+    KIRIMASIM_VPI_NAME(vpiClassType, vpiSemaphoreClass),
+    KIRIMASIM_VPI_NAME(vpiClassType, vpiUserDefinedClass),
+    KIRIMASIM_VPI_NAME(vpiClassType, vpiProcessClass),
+    KIRIMASIM_VPI_NAME(vpiDistType, vpiEqualDist),
+    KIRIMASIM_VPI_NAME(vpiDistType, vpiDivDist),
+    KIRIMASIM_VPI_NAME(vpiAccessType, vpiExternAcc),
+    KIRIMASIM_VPI_NAME(vpiAllocScheme, vpiAutomaticScheme),
+    KIRIMASIM_VPI_NAME(vpiAllocScheme, vpiDynamicScheme),
+    KIRIMASIM_VPI_NAME(vpiAllocScheme, vpiOtherScheme),
     KIRIMASIM_VPI_NAME(vpiStrength0, vpiSupplyDrive),
     KIRIMASIM_VPI_NAME(vpiStrength0, vpiStrongDrive),
     KIRIMASIM_VPI_NAME(vpiStrength0, vpiPullDrive),
@@ -1483,6 +1510,7 @@ constexpr ConstantName constantNames[] = {
     KIRIMASIM_VPI_NAME(vpiDirection, vpiInput),
     KIRIMASIM_VPI_NAME(vpiDirection, vpiOutput),
     KIRIMASIM_VPI_NAME(vpiDirection, vpiInout),
+    KIRIMASIM_VPI_NAME(vpiDirection, vpiRef),
     KIRIMASIM_VPI_NAME(vpiDirection, vpiMixedIO),
     KIRIMASIM_VPI_NAME(vpiDirection, vpiNoDirection),
 };

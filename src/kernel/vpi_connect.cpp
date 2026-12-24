@@ -502,6 +502,19 @@ std::optional<PLI_INT32> Vpi::Impl::modelUsual(vpiHandle handle, PLI_INT32 prope
                    ? std::optional(vpi_get(property, declared))
                    : std::nullopt;
     }
+    // What a declaration outside a class has.
+    if (kind == vpiTask || kind == vpiFunction || variableType(kind) || kind == vpiArrayVar) {
+        const bool routine = kind == vpiTask || kind == vpiFunction;
+        if (property == vpiVisibility) return vpiPublicVis;
+        if (property == vpiMethod && routine) return 0;
+        if (property == vpiConstantVariable && !routine) return 0;
+        // 37.3.7; no object holds what a definition only describes.
+        if (property == vpiAllocScheme && !routine && !object->info.name.empty())
+            return object->info.automatic ? vpiAutomaticScheme : vpiOtherScheme;
+    }
+    if (property == vpiSoft && object->kind == Kind::Model &&
+        (kind == vpiOperation || kind == vpiDistribution))
+        return 0;
     if (!netType(kind) && kind != vpiNetBit) return std::nullopt;
     switch (property) {
         case vpiNetType:

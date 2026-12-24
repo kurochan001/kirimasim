@@ -244,7 +244,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **値の名前。** `vpi_get_str` は、`vpiType`、`vpiOpType`、`vpiConstType`、`vpiPrimType`、`vpiNetType`、`vpiAlwaysType`、`vpiCaseType`、`vpiJoinType`、`vpiDirection`、`vpiStrength0`、`vpiStrength1`、`vpiIndexedPartSelectType`、`vpiArrayType`、`vpiRandType`、`vpiFuncType` に定数の名前を返します。
 
-**まだ提供しないもの。** 演算、継続的代入、そのビットの値は、理由とともに失敗します（提案の V8）。クラスとアサーションのオブジェクト（V5、V6）も同じです。
+**まだ提供しないもの。** 演算、継続的代入、そのビットの値は、理由とともに失敗します（提案の V8）。クラスのオブジェクト（V7）とアサーションのオブジェクト（V6）も同じです。
 
 ### 接続
 
@@ -374,7 +374,39 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **パッケージとコンパイル単位（37.10）。** `std` を除くすべてのパッケージが、何を宣言していてもオブジェクトです。コンパイル単位のスコープは、その要素の `vpiInstance` で、`vpiUnit` が 1 のパッケージです。どの列挙にも現れず、その要素には `vpi_handle_by_name` に渡せる名前がありません。
 
-**まだないもの。** クラスと制約は V5 の後半です。どこからも呼ばれないタスクと関数の static 変数には、オブジェクトがありません。kirimasim は、呼ばれるものだけを下ろすからです。`let`、シーケンス、プロパティの宣言の中身は V6 で扱います。
+**まだないもの。** どこからも呼ばれないタスクと関数の static 変数には、オブジェクトがありません。kirimasim は、呼ばれるものだけを下ろすからです。`let`、シーケンス、プロパティの宣言の中身は V6 で扱います。
+
+### クラスと制約
+
+*2026-12-24、推奨どおりの選択に対するメンテナーの常設の承認のもとで承認（[提案](../notes/vpi-object-model-proposal.ja.md)の V5 の後半）。「オブジェクトモデル」と「スコープ」に加わります。異なるときは、この節に従います。*
+
+**クラスの二つのオブジェクト。** `vpiClassDefn` はソースが定義したままのクラス、`vpiClassTypespec` はパラメータの値が決まったクラスです。パラメータのないクラスは、それぞれを一つずつ持ちます。パラメータのあるクラスは、定義を一つと、設計が使う特殊化ごとの typespec を持ちます。`vpi_iterate(vpiClassDefn, scope)` はスコープが宣言するクラスを、NULL からは設計全体のクラスを返します。`std` のクラスには定義がありません。`mailbox`、`semaphore`、`process` の typespec は、`vpiClassType` でそれと分かります。
+
+| オブジェクト | 一つ | 複数 | 条項 |
+| --- | --- | --- | --- |
+| `vpiClassDefn`、`vpiClassTypespec` | `vpiExtends` | `vpiVariables`、`vpiNamedEvent`、`vpiNamedEventArray`、`vpiMethods`、`vpiConstraint`、`vpiParameter`、`vpiTypedef`、`vpiInternalScope` | 37.31、37.32 |
+| `vpiClassDefn` | | `vpiClassTypespec`、`vpiDerivedClasses`、`vpiClassDefn` | 37.31 |
+| `vpiClassTypespec` | `vpiClassDefn` | `vpiParamAssign`、`vpiVirtualInterfaceVar` | 37.32 |
+| `vpiExtends` | `vpiClassTypespec` | `vpiArgument` | 37.31 |
+| `vpiConstraint` | | `vpiConstraintItem` | 37.34 |
+| `vpiConstraintOrdering` | | `vpiSolveBefore`、`vpiSolveAfter` | 37.34 |
+| `vpiDistribution` | `vpiExpr` | `vpiDistItem` | 37.34 |
+| `vpiDistItem` | `vpiValueRange`、`vpiWeight` | | 37.34 |
+| `vpiImplication`、`vpiConstrIf`、`vpiConstrIfElse` | `vpiCondition` | `vpiConstraintExpr`。`vpiConstrIfElse` は `vpiElseConst` も | 37.38 |
+| `vpiConstrForEach` | `vpiVariables` | `vpiLoopVars`、`vpiConstraintExpr` | 37.38 |
+| `vpiSoftDisable` | `vpiExpr` | | 37.38 |
+
+**定義が示すもの。** パラメータのあるクラスの定義は、既定の特殊化を示します。パラメータに既定値がないときは、設計にある特殊化の一つを示します。そのメンバーに値はありません。定義が示す型は、ソースに書いたとおりです。基底クラス `base#(N * 2)` は、右辺が演算 `N * 2` の `vpiParamAssign` を持ちます。特殊化の typespec は、値の決まった基底クラスを返します。パラメータのあるクラスの中で宣言したクラスも定義は一つで、囲む特殊化ごとに typespec を持ちます。
+
+**メンバー。** `vpiVisibility`、`vpiRandType`、`vpiConstantVariable`、`vpiAutomatic` はプロパティの宣言を、`vpiVisibility`、`vpiVirtual`、`vpiMethod`、`vpiAccessType` はメソッドの宣言を表します。本体がクラスの外にあるとき、`vpiAccessType` は `vpiExternAcc` です。宣言なしでクラスが持つメソッドは返しません。`vpi_handle(vpiClassDefn, member)` と `vpi_handle(vpiClassTypespec, member)` は、クラスへ戻ります。特殊化の static プロパティは変数そのもので、値を持ちます。static でないものの値は、オブジェクトの中にだけあります。
+
+**名前。** メソッド、パラメータ、制約、static プロパティの完全な名前は `<クラス>::<名前>` です。特殊化では、`top.box#(7,byte)::one` のように、クラスを値とともに書きます。`vpi_handle_by_name` は、定義のメンバーを値のない名前で見つけ、特殊化の static プロパティも見つけます。
+
+**制約。** `vpiConstraint` は制約ブロックをソースの順に返します。`extern` のものの位置は、プロトタイプの位置です。NULL からは、すべての定義の制約を返します。項目は、上の表の種類、分布、または単なる式です。soft のものの `vpiSoft` は 1 です。重みのない分布の項目は、重み 1 と `vpiEqualDist` を持ちます（18.5.3）。`default` の項目に `vpiValueRange` はありません。`unique {…}` の制約にはオブジェクトがありません。37 章にそのためのものがないからです。インラインの制約は返しません（37.31、詳細 3）。
+
+**割り当て。** クラスの外の変数の `vpiAllocScheme` は、automatic なら `vpiAutomaticScheme`、そうでなければ `vpiOtherScheme` です（37.3.7）。
+
+**まだないもの。** クラスのオブジェクト（`vpiClassObj`）とそのメンバーや値、クラス変数を通した `vpi_handle_by_name` は V7 で扱います。
 
 ### モジュールパス、タイミングチェックとその遅延（P6 の M7）
 

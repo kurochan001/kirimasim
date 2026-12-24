@@ -4,6 +4,7 @@
 // model"): what each construct of the elaborated design is, in rows that the
 // kernel hands to an application without knowing the constructs.
 #include "lowerer.h"
+#include "slang/ast/Constraints.h"
 #include "slang/ast/Patterns.h"
 #include "slang/ast/expressions/AssignmentExpressions.h"
 #include "slang/ast/expressions/CallExpression.h"
@@ -16,6 +17,7 @@
 #include "slang/ast/statements/LoopStatements.h"
 #include "slang/ast/statements/MiscStatements.h"
 #include "slang/ast/symbols/BlockSymbols.h"
+#include "slang/ast/symbols/ClassSymbols.h"
 #include "slang/ast/symbols/CompilationUnitSymbols.h"
 #include "slang/ast/symbols/InstanceSymbols.h"
 #include "slang/ast/symbols/MemberSymbols.h"
@@ -177,7 +179,23 @@ public:
         for (const auto* top : root.topInstances)
             (void)instance(*top, kNoRow);
         for (const auto* package : root.getCompilation().getPackages())
-            if (package->name != "std") members(*package, declared(*package, vpi::Package));
+            if (package->name != "std") {
+                const auto row = declared(*package, vpi::Package);
+                // 37.3.7: the default lifetime of what its routines declare.
+                number(row, vpi::Automatic,
+                       package->defaultLifetime == ast::VariableLifetime::Automatic);
+                members(*package, row);
+            }
+        // What a class names adds more classes.
+        for (std::size_t made = 0, defined = 0;
+             made < specializations_.size() || defined < definitions_.size();)
+            if (made < specializations_.size()) {
+                const auto [type, row] = specializations_[made++];
+                specialization(*type, row);
+            } else {
+                const auto [symbol, row] = definitions_[defined++];
+                classDefinition(*symbol, row);
+            }
     }
 
 private:
@@ -196,6 +214,14 @@ private:
     /// The array types without a typedef: what an element and an index are,
     /// the kind of array, and its bounds.
     std::map<std::tuple<Row, Row, ast::SymbolKind, std::int32_t, std::int32_t>, Row> arrays_;
+    /// The classes and their specializations, in the order of their rows.
+    std::vector<std::pair<const ast::Symbol*, Row>> definitions_;
+    std::vector<std::pair<const ast::ClassType*, Row>> specializations_;
+    /// The class whose definition is being given, and the rows that its
+    /// members have there. They have no values (37.31, detail 2).
+    const ast::ClassType* definition_ = nullptr;
+    // kirimasim: unordered-ok looked up only
+    std::unordered_map<const ast::Symbol*, Row> defined_;
 
     Row make(vpi::N type, slang::SourceLocation at, Row scope) {
         sir::ModelObject row;
@@ -222,11 +248,60 @@ private:
                scope->asSymbol().name.empty();
     }
     Row declared(const ast::Symbol& symbol, vpi::N type) {
-        const auto [found, added] = symbols_.try_emplace(&symbol, kNoRow);
+        auto& known =
+            definition_ != nullptr && classAround(symbol) == definition_ ? defined_ : symbols_;
+        const auto [found, added] = known.try_emplace(&symbol, kNoRow);
         if (!added) return found->second;
         const auto row = declare(symbol, type);
-        symbols_[&symbol] = row;
+        known[&symbol] = row;
         return row;
+    }
+    /// The class that something is in, at any depth.
+    static const ast::ClassType* classAround(const ast::Symbol& symbol) {
+        for (const auto* scope = symbol.getParentScope(); scope != nullptr;
+             scope = scope->asSymbol().getParentScope()) {
+            const auto& owner = scope->asSymbol();
+            using K = ast::SymbolKind;
+            if (const auto* type = owner.as_if<ast::ClassType>()) return type;
+            if (owner.kind != K::Subroutine && owner.kind != K::MethodPrototype &&
+                owner.kind != K::StatementBlock && owner.kind != K::ConstraintBlock)
+                return nullptr;
+        }
+        return nullptr;
+    }
+    /// What a class declares: the specializations have one path, so only the
+    /// definition is known by it, and a static property by its storage.
+    Row classMember(const ast::Symbol& symbol, vpi::N type) {
+        using K = ast::SymbolKind;
+        const bool routine = symbol.kind == K::Subroutine;
+        const bool parameter = symbol.kind == K::Parameter || symbol.kind == K::TypeParameter;
+        const bool constraint = symbol.kind == K::ConstraintBlock;
+        const auto path = memberPath(symbol);
+        if (definition_ != nullptr && (routine || parameter || constraint) &&
+            classAround(symbol) == definition_)
+            return declared(path, type, symbol.location);
+        const auto row = make(type, symbol.location, kNoRow);
+        const auto* variable = symbol.as_if<ast::VariableSymbol>();
+        const bool fixed =
+            variable != nullptr && variable->lifetime == ast::VariableLifetime::Static;
+        if (fixed && definition_ == nullptr)
+            if (const auto slot = l_.slots_.find(&symbol); slot != l_.slots_.end())
+                rows_[row].declared = l_.design_.slot(slot->second).name;
+        // 37.33, detail 9: a property of an object has no full name.
+        if (routine || parameter || fixed || constraint) text(row, vpi::FullName, path);
+        return row;
+    }
+    /// The full name of what a class declares. In the definition it goes
+    /// through the class as the source names it, without parameters.
+    std::string memberPath(const ast::Symbol& symbol) const {
+        auto path = symbol.getHierarchicalPath();
+        if (definition_ == nullptr) return path;
+        const auto around = definition_->getHierarchicalPath();
+        const auto* generic = definition_->genericClass;
+        if (path.starts_with(around))
+            path = (generic != nullptr ? classPath(*generic) : classPath(*definition_)) +
+                   path.substr(around.size());
+        return path;
     }
     Row declare(const ast::Symbol& symbol, vpi::N type) {
         auto row = kNoRow;
@@ -241,7 +316,9 @@ private:
                                           recordElement(value->getType()).has_value()
                                       ? l_.structureName(*value, structure->second)
                                       : symbol.getHierarchicalPath();
-        } else
+        } else if (classAround(symbol) != nullptr)
+            row = classMember(symbol, type);
+        else
             row = declared(symbol.getHierarchicalPath(), type, symbol.location);
         rows_[row].name = symbol.name;
         typed(row, symbol);
@@ -333,9 +410,11 @@ private:
              scope = scope->asSymbol().getParentScope()) {
             const auto& owner = scope->asSymbol();
             using K = ast::SymbolKind;
+            if (&owner == definition_) return defined_.at(definition_);
             // One that no full name shows is known once its statement is.
             if (const auto known = symbols_.find(&owner); known != symbols_.end())
                 return known->second;
+            if (const auto* type = owner.as_if<ast::ClassType>()) return typespec(*type);
             if (owner.kind == K::Subroutine || owner.kind == K::GenerateBlock ||
                 (owner.kind == K::StatementBlock && !owner.name.empty()))
                 return declared(owner, scopeType(owner));
@@ -363,6 +442,8 @@ private:
                 link(scope, vpi::Typespec, type);
                 return true;
             }
+            case K::ClassType:
+            case K::GenericClassDef: link(scope, 0, classRow(member)); return true;
             case K::Sequence:
             case K::LetDecl:
                 link(scope, 0,
@@ -449,8 +530,22 @@ private:
             if (target.isAlias() ||
                 (!array && !type.isEnum() && !shape.isStruct() && !shape.isUnion()))
                 link(row, vpi::TypedefAlias, typespec(target));
-        } else if (type.isClass())
-            rows_[row].name = type.name;
+        }
+        if (const auto* target = shape.as_if<ast::ClassType>()) {
+            classTypespec(row, *target);
+            if (type.isAlias()) {
+                const auto& named = type.as<ast::TypeAliasType>();
+                assignedIn(row, named.targetType.getTypeSyntax(), *type.getParentScope(), *target);
+            } else {
+                rows_[row].name = specializedName(*target);
+                symbols_[target] = row;
+                specializations_.emplace_back(target, row);
+                // One with parameters gives them in the order of the names.
+                if (target->genericClass == nullptr)
+                    if (const auto definition = classRow(*target); definition != kNoRow)
+                        link(definition, vpi::ClassTypespec, row);
+            }
+        }
         if (array) {
             // Details 8 to 10.
             const bool packed = shape.isPackedArray();
@@ -549,8 +644,7 @@ private:
     void typed(Row row, const ast::Symbol& symbol) {
         const auto* value = symbol.as_if<ast::ValueSymbol>();
         if (value == nullptr || symbol.kind == ast::SymbolKind::Genvar) return;
-        const auto type = typespec(value->getType());
-        link(row, vpi::Typespec, type);
+        link(row, vpi::Typespec, declaredType(*value));
         if (const auto* constant = symbol.as_if<ast::EnumValueSymbol>()) {
             const auto& shape = value->getType();
             rows_[row].value = l_.constantFrom(constant->getValue(),
@@ -1458,11 +1552,7 @@ private:
             case S::ForeachLoop: {
                 const auto& loop = s.as<ast::ForeachLoopStatement>();
                 const auto row = make(vpi::ForeachStmt, at, scope);
-                link(row, 0, expression(loop.arrayRef, scope));
-                for (const auto& dim : loop.loopDims)
-                    link(row, vpi::LoopVars,
-                         dim.loopVar != nullptr ? local(*dim.loopVar, row)
-                                                : operation(vpi::NullOp, nullptr, at, scope, {}));
+                loopHeader(row, loop.arrayRef, loop.loopDims, at, scope);
                 body(row, 0, &loop.body, row);
                 return row;
             }
@@ -2058,7 +2148,13 @@ private:
         // Detail 5: only a range that the declaration has.
         const bool open = implicitType(type.getTypeSyntax());
         if (!open) bounds(row, typespec(symbol.getType()));
-        // Detail 3: the default is what the declaration says.
+        const auto* initial = defaultValue(symbol);
+        if (initial != nullptr && !initial->bad())
+            link(row, vpi::Expr, expression(*initial, scope));
+    }
+    /// 37.28, detail 3: the default is what the declaration says.
+    static const ast::Expression* defaultValue(const ast::ParameterSymbol& symbol) {
+        const bool open = implicitType(symbol.getDeclaredType()->getTypeSyntax());
         const auto* initial = symbol.getInitializer();
         const auto* written =
             symbol.defaultValSyntax != nullptr
@@ -2076,8 +2172,7 @@ private:
                                                               context);
             }
         }
-        if (initial != nullptr && !initial->bad())
-            link(row, vpi::Expr, expression(*initial, scope));
+        return initial;
     }
     void parameter(const ast::TypeParameterSymbol& symbol, Row scope) {
         const auto row = declared(symbol, vpi::TypeParameter);
@@ -2185,6 +2280,7 @@ private:
     /// 37.17: a variable, with the value that its declaration gives.
     void variable(const ast::VariableSymbol& symbol, Row scope) {
         const auto row = declared(symbol, typeOfVariable(symbol.getType()));
+        if (symbol.flags.has(ast::VariableFlags::Const)) number(row, vpi::ConstantVariable, 1);
         if (const auto* initial = symbol.getInitializer())
             link(row, vpi::Expr, expression(*initial, scope));
     }
@@ -2385,6 +2481,436 @@ private:
             return row;
         }
         return kNoRow;
+    }
+    // Classes (37.31, 37.32, 37.34, 37.38).
+    /// The definition of a class, one for all its specializations; none of a
+    /// class that the language has built in.
+    /// A class in one with parameters has one definition as well.
+    static std::string classPath(const ast::Symbol& symbol) {
+        const auto* around = classAround(symbol);
+        return around != nullptr && around->genericClass != nullptr
+                   ? classPath(*around->genericClass) + "::" + std::string(symbol.name)
+                   : symbol.getHierarchicalPath();
+    }
+    Row classRow(const ast::Symbol& symbol) {
+        if (const auto* type = symbol.as_if<ast::ClassType>();
+            type != nullptr && type->genericClass != nullptr)
+            return classRow(*type->genericClass);
+        if (symbol.getSyntax() == nullptr) return kNoRow;
+        const auto rows = rows_.size();
+        const auto row = declared(classPath(symbol), vpi::ClassDefn, symbol.location);
+        if (rows_.size() != rows) {
+            rows_[row].name = symbol.name;
+            definitions_.emplace_back(&symbol, row);
+            // A class holds it by its definition, not by a specialization.
+            const auto* around = classAround(symbol);
+            const auto scope = around != nullptr ? classRow(*around) : holder(symbol);
+            rows_[row].scope = scope;
+        }
+        return row;
+    }
+    void classTypespec(Row row, const ast::ClassType& type) {
+        const auto definition = classRow(type);
+        number(row, vpi::ClassKind,
+               definition != kNoRow       ? vpi::UserDefinedClass
+               : type.name == "mailbox"   ? vpi::MailboxClass
+               : type.name == "semaphore" ? vpi::SemaphoreClass
+               : type.name == "process"   ? vpi::ProcessClass
+                                          : vpi::Undefined);
+        number(row, vpi::Automatic, 1);
+        link(row, vpi::ClassDefn, definition);
+    }
+    /// 37.32, detail 4.
+    static std::string specializedName(const ast::ClassType& type) {
+        std::string name(type.name);
+        for (const auto* symbol : type.genericParameters) {
+            const auto* value = symbol->as_if<ast::ParameterSymbol>();
+            const auto* given = symbol->as_if<ast::TypeParameterSymbol>();
+            name += symbol == type.genericParameters.front() ? "#(" : ",";
+            name += value != nullptr   ? value->getValue().toString()
+                    : given != nullptr ? given->targetType.getType().toString()
+                                       : std::string{};
+        }
+        return type.genericParameters.empty() ? name : name + ")";
+    }
+    /// The type that a declaration gives. 37.32, detail 1: a class in the
+    /// definition of a class is what the source says there, and elsewhere the
+    /// specialization, also when a typedef names it.
+    Row declaredType(const ast::ValueSymbol& symbol) {
+        const auto& type = symbol.getType();
+        if (!type.isClass()) return typespec(type);
+        if (definition_ == nullptr || classAround(symbol) != definition_)
+            return typespec(type.getCanonicalType());
+        return classAsWritten(type, symbol.getDeclaredType()->getTypeSyntax(),
+                              *symbol.getParentScope());
+    }
+    Row classAsWritten(const ast::Type& type, const slang::syntax::SyntaxNode* syntax,
+                       const ast::Scope& scope) {
+        if (const auto* named = type.as_if<ast::TypeAliasType>();
+            named != nullptr && named->getSyntax() != nullptr)
+            return classAsWritten(named->targetType.getType(), named->targetType.getTypeSyntax(),
+                                  *named->getParentScope());
+        const auto& target = type.getCanonicalType().as<ast::ClassType>();
+        // One object is both when the class has no parameters.
+        if (target.genericClass == nullptr) return typespec(target);
+        const auto at = syntax != nullptr ? syntax->getFirstToken().location() : target.location;
+        const auto row = make(vpi::ClassTypespec, at, defined_.at(definition_));
+        rows_[row].name = target.name;
+        classTypespec(row, target);
+        assignedIn(row, syntax, scope, target);
+        return row;
+    }
+    /// 37.32, detail 3: what the source gives the parameters of a class, or
+    /// else their defaults.
+    void assignedIn(Row row, const slang::syntax::SyntaxNode* syntax, const ast::Scope& scope,
+                    const ast::ClassType& target) {
+        namespace X = slang::syntax;
+        if (const auto* named = syntax != nullptr ? syntax->as_if<X::NamedTypeSyntax>() : nullptr)
+            syntax = named->name;
+        while (syntax != nullptr && syntax->kind == X::SyntaxKind::ScopedName)
+            syntax = syntax->as<X::ScopedNameSyntax>().right;
+        const auto* name = syntax != nullptr ? syntax->as_if<X::ClassNameSyntax>() : nullptr;
+        std::size_t place = 0;
+        for (const auto* symbol : target.genericParameters) {
+            const auto* type = symbol->as_if<ast::TypeParameterSymbol>();
+            const auto* value = symbol->as_if<ast::ParameterSymbol>();
+            if (type != nullptr ? type->isLocalParam() : value == nullptr || value->isLocalParam())
+                continue;
+            const X::ExpressionSyntax* given = nullptr;
+            bool byName = false;
+            if (name != nullptr) {
+                std::size_t at = 0;
+                for (const auto* one : name->parameters->parameters) {
+                    if (const auto* pair = one->as_if<X::NamedParamAssignmentSyntax>()) {
+                        byName = true;
+                        if (pair->name.valueText() == symbol->name) given = pair->expr;
+                    } else if (at++ == place)
+                        given = one->as<X::OrderedParamAssignmentSyntax>().expr;
+                }
+            }
+            ++place;
+            // A mailbox without a type has no parameter to give (15.4.9).
+            if (given == nullptr && target.getSyntax() == nullptr) continue;
+            const auto assign = assignedParameter(row, *symbol, byName);
+            if (type != nullptr) {
+                link(assign, vpi::Rhs, typespec(type->targetType.getType()));
+                continue;
+            }
+            const auto* e = given != nullptr
+                                ? &ast::Expression::bind(
+                                      *given, ast::ASTContext(scope, ast::LookupLocation::max))
+                                : defaultValue(*value);
+            if (e != nullptr && !e->bad()) link(assign, vpi::Rhs, expression(*e, rows_[row].scope));
+        }
+    }
+    Row assignedParameter(Row row, const ast::Symbol& symbol, bool byName) {
+        const auto assign = make(vpi::ParamAssign, symbol.location, row);
+        number(assign, vpi::ConnByName, byName);
+        link(row, 0, assign);
+        link(assign, vpi::ClassTypespec, row);
+        link(assign, vpi::Lhs,
+             declared(symbol, symbol.kind == ast::SymbolKind::Parameter ? vpi::Parameter
+                                                                        : vpi::TypeParameter));
+        return assign;
+    }
+    static const ast::ClassType* baseOf(const ast::ClassType& type) {
+        const auto* base = type.getBaseClass();
+        return base != nullptr ? base->getCanonicalType().as_if<ast::ClassType>() : nullptr;
+    }
+    /// 37.32: a class with all its parameters known.
+    void specialization(const ast::ClassType& type, Row row) {
+        if (const auto* base = baseOf(type)) link(row, vpi::Extends, typespec(*base));
+        if (type.getSyntax() == nullptr) return;
+        for (const auto* symbol : type.genericParameters) {
+            const auto assign = assignedParameter(row, *symbol, false);
+            const auto* given = symbol->as_if<ast::TypeParameterSymbol>();
+            link(assign, vpi::Rhs,
+                 given != nullptr ? typespec(given->targetType.getType())
+                                  : declared(*symbol, vpi::Parameter));
+        }
+        classMembers(type, row);
+    }
+    /// 37.31: a class as the source defines it. One with parameters is
+    /// described by its default specialization, or by one that the design has.
+    void classDefinition(const ast::Symbol& symbol, Row row) {
+        const auto* type = symbol.as_if<ast::ClassType>();
+        if (type != nullptr)
+            (void)typespec(*type);
+        else {
+            const auto& generic = symbol.as<ast::GenericClassDefSymbol>();
+            std::map<std::string, const ast::ClassType*> all;
+            for (const auto* one : generic.specializations())
+                if (const auto* made = one->as_if<ast::ClassType>())
+                    all.emplace(specializedName(*made), made);
+            for (const auto& [name, made] : all)
+                link(row, vpi::ClassTypespec, typespec(*made));
+            const auto* usual = generic.getDefaultSpecialization(*generic.getParentScope());
+            type = usual != nullptr ? usual->as_if<ast::ClassType>() : nullptr;
+            if (type == nullptr)
+                type = all.empty() ? generic.getInvalidSpecialization().as_if<ast::ClassType>()
+                                   : all.begin()->second;
+            if (type == nullptr) return;
+        }
+        definition_ = type;
+        defined_.clear();
+        defined_.emplace(type, row);
+        number(row, vpi::Virtual, type->isAbstract);
+        number(row, vpi::Automatic, 1);
+        const auto& syntax = type->getSyntax()->as<slang::syntax::ClassDeclarationSyntax>();
+        if (const auto* base = baseOf(*type); base != nullptr && syntax.extendsClause != nullptr) {
+            const auto extends =
+                make(vpi::Extends, syntax.extendsClause->getFirstToken().location(), row);
+            link(row, 0, extends);
+            link(extends, vpi::ClassTypespec,
+                 classAsWritten(*base, syntax.extendsClause->baseName, *type));
+            // Detail 6.
+            const auto* made = type->getBaseConstructorCall();
+            if (const auto* object =
+                    made != nullptr ? made->as_if<ast::NewClassExpression>() : nullptr)
+                made = object->constructorCall();
+            if (const auto* call = made != nullptr ? made->as_if<ast::CallExpression>() : nullptr)
+                for (const auto* argument : call->arguments())
+                    link(extends, vpi::Argument, expression(*argument, row));
+            if (const auto from = classRow(*base); from != kNoRow)
+                link(from, vpi::DerivedClasses, row);
+        }
+        classMembers(*type, row);
+        definition_ = nullptr;
+    }
+    static vpi::N visibilityNumber(ast::Visibility visibility) {
+        return visibility == ast::Visibility::Local       ? vpi::LocalVis
+               : visibility == ast::Visibility::Protected ? vpi::ProtectedVis
+                                                          : vpi::PublicVis;
+    }
+    void classMembers(const ast::ClassType& type, Row scope) {
+        using K = ast::SymbolKind;
+        for (const auto& item : type.members()) {
+            switch (item.kind) {
+                case K::ClassProperty: property(item.as<ast::ClassPropertySymbol>(), scope); break;
+                case K::Subroutine: method(item.as<ast::SubroutineSymbol>(), scope, false); break;
+                case K::MethodPrototype:
+                    if (const auto& prototype = item.as<ast::MethodPrototypeSymbol>();
+                        const auto* made = prototype.getSubroutine())
+                        method(*made, scope, !prototype.flags.has(ast::MethodFlags::Pure));
+                    break;
+                case K::ConstraintBlock:
+                    constraint(item.as<ast::ConstraintBlockSymbol>(), scope);
+                    break;
+                case K::Parameter:
+                case K::TypeParameter: {
+                    (void)declares(item, scope);
+                    const auto* value = item.as_if<ast::ParameterSymbol>();
+                    const auto row =
+                        declared(item, value != nullptr ? vpi::Parameter : vpi::TypeParameter);
+                    rows_[row].scope = scope;
+                    if (value == nullptr) break;
+                    number(row, vpi::LocalParam, value->isLocalParam());
+                    if (definition_ == nullptr) valued(row, *value);
+                    break;
+                }
+                case K::TypeAlias: {
+                    const auto& named = item.as<ast::TypeAliasType>();
+                    const auto* target = named.getCanonicalType().as_if<ast::ClassType>();
+                    if (definition_ == nullptr || target == nullptr) {
+                        (void)declares(item, scope);
+                        break;
+                    }
+                    const auto row = classAsWritten(named, nullptr, type);
+                    link(scope, vpi::Typedef,
+                         target->genericClass != nullptr ? row : typespec(named));
+                    if (target->genericClass != nullptr) rows_[row].name = named.name;
+                    break;
+                }
+                // 37.32 gives a specialization no classes of its own.
+                case K::ClassType:
+                case K::GenericClassDef:
+                    if (definition_ == nullptr) {
+                        // Yet each of them has its own of a class inside.
+                        if (const auto* inner = item.as_if<ast::ClassType>())
+                            (void)typespec(*inner);
+                        break;
+                    }
+                    (void)declares(item, scope);
+                    link(scope, vpi::InternalScope, classRow(item));
+                    break;
+                default: (void)declares(item, scope); break;
+            }
+        }
+    }
+    void valued(Row row, const ast::ParameterSymbol& symbol) {
+        const auto& value = symbol.getValue();
+        const auto& type = symbol.getType();
+        if (type.isIntegral() || type.isFloating() || type.isString())
+            rows_[row].value =
+                l_.constantFrom(value, l_.typeOf(type, symbol.location), symbol.location)
+                    .op.asConst();
+    }
+    void property(const ast::ClassPropertySymbol& symbol, Row scope) {
+        if (symbol.flags.has(ast::VariableFlags::CompilerGenerated)) return;
+        const auto& type = symbol.getType();
+        const auto row = within(symbol, scope, typeOfVariable(type));
+        const bool fixed = symbol.lifetime == ast::VariableLifetime::Static;
+        number(row, vpi::Visibility, visibilityNumber(symbol.visibility));
+        number(row, vpi::RandType,
+               symbol.randMode == ast::RandMode::Rand    ? vpi::Rand
+               : symbol.randMode == ast::RandMode::RandC ? vpi::RandC
+                                                         : vpi::NotRand);
+        number(row, vpi::Automatic, !fixed);
+        if (symbol.flags.has(ast::VariableFlags::Const)) number(row, vpi::ConstantVariable, 1);
+        if (const auto* initial = symbol.getInitializer())
+            link(row, vpi::Expr, expression(*initial, scope));
+        link(scope, 0, row);
+        // 37.32, detail 11.
+        elements(row, type.getCanonicalType(), scope,
+                 [&](Row element) { link(scope, vpi::VirtualInterfaceVar, element); });
+    }
+    /// The virtual interfaces of a variable: itself or its elements.
+    void elements(Row row, const ast::Type& type, Row scope, auto&& use) {
+        if (type.isVirtualInterface()) return use(row);
+        const auto* array = type.as_if<ast::FixedSizeUnpackedArrayType>();
+        if (array == nullptr) return;
+        const auto* leaf = &type;
+        while (leaf->kind == ast::SymbolKind::FixedSizeUnpackedArrayType)
+            leaf = &leaf->getArrayElementType()->getCanonicalType();
+        if (!leaf->isVirtualInterface()) return;
+        const auto& inner = array->elementType.getCanonicalType();
+        const int step = array->range.left <= array->range.right ? 1 : -1;
+        for (auto i = array->range.left;; i += step) {
+            const auto element =
+                make(typeOfVariable(inner), l_.sm_.getFullyExpandedLoc(type.location), scope);
+            rows_[element].location = rows_[row].location;
+            rows_[element].name = rows_[row].name + "[" + std::to_string(i) + "]";
+            link(element, vpi::Parent, row);
+            link(element, vpi::IndexR, integer(i, slang::SourceLocation(), scope));
+            link(element, vpi::Typespec, typespec(array->elementType));
+            elements(element, inner, scope, use);
+            if (i == array->range.right) break;
+        }
+    }
+    void method(const ast::SubroutineSymbol& symbol, Row scope, bool outside) {
+        // Detail 1: not those that the class has without a declaration.
+        if (symbol.getSyntax() == nullptr || symbol.flags.has(ast::MethodFlags::BuiltIn)) return;
+        const auto row = within(symbol, scope);
+        number(row, vpi::Method, 1);
+        number(row, vpi::Visibility, visibilityNumber(symbol.visibility));
+        number(row, vpi::Virtual, symbol.isVirtual());
+        number(row, vpi::Automatic, 1);
+        number(row, vpi::AccessType, outside ? vpi::ExternAcc : 0);
+        link(scope, vpi::Methods, row);
+        link(scope, vpi::InternalScope, row);
+        link(scope, 0, row);
+        if (!symbol.flags.has(ast::MethodFlags::Constructor)) result(row, symbol);
+        for (const auto* argument : symbol.getArguments())
+            declaration(row, *argument, argument->direction);
+    }
+    void constraint(const ast::ConstraintBlockSymbol& symbol, Row scope) {
+        const auto row = within(symbol, scope, vpi::Constraint);
+        using F = ast::ConstraintBlockFlags;
+        number(row, vpi::Virtual, symbol.flags.has(F::Pure));
+        number(row, vpi::Automatic, !symbol.flags.has(F::Static));
+        number(row, vpi::AllocScheme, vpi::OtherScheme);
+        number(row, vpi::AccessType,
+               !symbol.flags.has(F::Pure) && symbol.flags.has(F::Extern | F::ExplicitExtern)
+                   ? vpi::ExternAcc
+                   : 0);
+        link(scope, 0, row);
+        constraints(row, vpi::ConstraintItem, symbol.getConstraints(), scope);
+    }
+    void constraints(Row row, vpi::N relation, const ast::Constraint& given, Row scope) {
+        if (const auto* list = given.as_if<ast::ConstraintList>())
+            for (const auto* one : list->list)
+                constraints(row, relation, *one, scope);
+        else
+            link(row, relation, constraintRow(given, scope));
+    }
+    Row constraintRow(const ast::Constraint& given, Row scope) {
+        const auto at = given.syntax != nullptr ? given.syntax->getFirstToken().location()
+                                                : slang::SourceLocation();
+        using C = ast::ConstraintKind;
+        switch (given.kind) {
+            case C::Expression: {
+                const auto& item = given.as<ast::ExpressionConstraint>();
+                const auto* weighted = item.expr.as_if<ast::DistExpression>();
+                const auto row = weighted != nullptr ? distribution(*weighted, scope)
+                                                     : expression(item.expr, scope);
+                if (row != kNoRow && item.isSoft) number(row, vpi::Soft, 1);
+                return row;
+            }
+            case C::Implication: {
+                const auto& item = given.as<ast::ImplicationConstraint>();
+                const auto row = make(vpi::Implication, at, scope);
+                link(row, vpi::ConditionR, expression(item.predicate, scope));
+                constraints(row, vpi::ConstraintExpr, item.body, scope);
+                return row;
+            }
+            case C::Conditional: {
+                const auto& item = given.as<ast::ConditionalConstraint>();
+                const auto row =
+                    make(item.elseBody != nullptr ? vpi::ConstrIfElse : vpi::ConstrIf, at, scope);
+                link(row, vpi::ConditionR, expression(item.predicate, scope));
+                constraints(row, vpi::ConstraintExpr, item.ifBody, scope);
+                if (item.elseBody != nullptr)
+                    constraints(row, vpi::ElseConst, *item.elseBody, scope);
+                return row;
+            }
+            case C::Foreach: {
+                const auto& loop = given.as<ast::ForeachConstraint>();
+                const auto row = make(vpi::ConstrForEach, at, scope);
+                loopHeader(row, loop.arrayRef, loop.loopDims, at, scope);
+                constraints(row, vpi::ConstraintExpr, loop.body, row);
+                return row;
+            }
+            case C::DisableSoft: {
+                const auto row = make(vpi::SoftDisable, at, scope);
+                link(row, vpi::Expr,
+                     expression(given.as<ast::DisableSoftConstraint>().target, scope));
+                return row;
+            }
+            case C::SolveBefore: {
+                const auto& order = given.as<ast::SolveBeforeConstraint>();
+                const auto row = make(vpi::ConstraintOrdering, at, scope);
+                for (const auto* e : order.solve)
+                    link(row, vpi::SolveBefore, expression(*e, scope));
+                for (const auto* e : order.after)
+                    link(row, vpi::SolveAfter, expression(*e, scope));
+                return row;
+            }
+            // Clause 37 has no object for a uniqueness constraint.
+            default: return kNoRow;
+        }
+    }
+    Row distribution(const ast::DistExpression& e, Row scope) {
+        const auto at = e.sourceRange.start();
+        const auto row = make(vpi::Distribution, at, scope);
+        link(row, vpi::Expr, expression(e.left(), scope));
+        const auto item = [&](const ast::Expression* value,
+                              const ast::DistExpression::DistWeight* weight) {
+            const auto start = value != nullptr ? value->sourceRange.start() : at;
+            const auto one = make(vpi::DistItem, start, scope);
+            link(row, 0, one);
+            link(one, vpi::Distribution, row);
+            if (value != nullptr) link(one, vpi::ValueRange, expression(*value, scope));
+            // 18.5.3: without a weight it is := 1.
+            const bool each =
+                weight == nullptr || weight->kind == ast::DistExpression::DistWeight::PerValue;
+            number(one, vpi::DistType, each ? vpi::EqualDist : vpi::DivDist);
+            link(one, vpi::Weight,
+                 weight != nullptr ? expression(*weight->expr, scope) : integer(1, start, scope));
+        };
+        for (const auto& one : e.items())
+            item(&one.value, one.weight ? &*one.weight : nullptr);
+        if (const auto* rest = e.defaultWeight()) item(nullptr, rest);
+        return row;
+    }
+    /// The array of a foreach and its variables, a skipped one as no operand.
+    void loopHeader(Row row, const ast::Expression& array,
+                    std::span<const ast::ForeachLoopStatement::LoopDim> dims,
+                    slang::SourceLocation at, Row scope) {
+        link(row, 0, expression(array, scope));
+        for (const auto& dim : dims)
+            link(row, vpi::LoopVars,
+                 dim.loopVar != nullptr ? local(*dim.loopVar, row)
+                                        : operation(vpi::NullOp, nullptr, at, scope, {}));
     }
     void members(const ast::Scope& owner, Row scope) {
         using K = ast::SymbolKind;

@@ -304,6 +304,8 @@ struct Vpi::Impl {
     /// a number of its own.
     std::optional<PLI_INT32> modelUsual(vpiHandle, PLI_INT32 property);
     vpiHandle heldInterface(vpiHandle);
+    vpiHandle modelClass(vpiHandle, const VpiModelObject&, PLI_INT32 relation);
+    std::vector<vpiHandle> modelAll(PLI_INT32 type);
     /// A statement, whose name is its label if it has one.
     bool unlabelled(const Object&) const;
     std::deque<Routine> routines;

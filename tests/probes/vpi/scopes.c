@@ -181,6 +181,9 @@ static void describe(vpiHandle h, vpiHandle scope) {
                     vpi_printf(" of %s", text(vpiName, one));
             break;
     }
+    /* 37.3.7: nothing here lives in a call. */
+    if (type == vpiVirtualInterfaceVar && vpi_get(vpiAllocScheme, h) != vpiOtherScheme)
+        vpi_printf(" !alloc scheme");
     if (vpi_chk_error(NULL)) vpi_printf(" !error");
     if (strncmp(text(vpiType, h), "vpi", 3)) vpi_printf(" !type %d", (int)type);
     /* The way back. */
