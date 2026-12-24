@@ -1,0 +1,72 @@
+# The object model of VPI
+
+[日本語](vpi-object-model-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
+
+Date: 2026-12-24. Status: **approved 2026-12-24** under the maintainer's standing approval of recommended options. It is the step "VPI" of the [order of work](feature-gaps.md#order-of-work) and plans issues [#265](https://github.com/kurochan001/kirimasim/issues/265) to [#273](https://github.com/kurochan001/kirimasim/issues/273). Clauses are those of IEEE 1800-2023.
+
+## Why
+
+A C program can find the instances, nets and variables of a design through kirimasim's VPI. It cannot ask what drives a net, walk the statements of a process, or read the type of a variable. In [kirimasim-tests](https://github.com/kurochan001/kirimasim-tests), 421 tests of the nightly run of 2026-12-23 did not match, nearly all of them for that reason:
+
+| What stops the test | Tests |
+| --- | ---: |
+| A name of Annex K or M that the headers lack (the C file does not compile) | 347 |
+| The output differs | 70 |
+| An error that is reported another way | 4 |
+
+With every name defined, 20 of the 421 match, 58 stop at a construct that kirimasim reports as unsupported, and about 300 ask for objects, callbacks or values that it does not provide. They ask for many things: half of these tests use four or more names that the kernel does not know. Adding one object kind at a time by hand would put a branch for each into the kernel. This proposal adds one mechanism instead.
+
+## The design
+
+**One graph, made in one place.** The front end describes the design as rows. A row is one object of clause 37: its type, its name, its place in the source, its properties, and its relations to other rows or to declared objects. One builder in `front` makes them from slang's tree. The kernel stores the rows and answers `vpi_get`, `vpi_get_str`, `vpi_handle` and `vpi_iterate` from them, without knowing what an `if` statement or a gate is.
+
+```
+slang's tree ──▶ front: object_model.cpp ──▶ SIR: model rows ──▶ kernel: one reader ──▶ vpi_get, vpi_handle, vpi_iterate
+                 (what each construct is)     (types, numbers,     (no case per kind)
+                                               links)
+```
+
+| Question | Answer |
+| --- | --- |
+| What does a row hold? | The type and the properties by the numbers of Annexes K and M, texts (`vpiName`, `vpiDecompile`), links (a relation and its objects in source order), and for a constant its value. |
+| What of the objects that exist today? | They stay. A row can stand beside a declared object, found by its hierarchical name, and adds relations and properties to it, such as `vpiDriver` of a net. |
+| How does an expression name a declared object? | By the object's hierarchical name, with its constant selects: `top.u1.bus[3]`. So `vpiLhs` gives the same net that `vpi_handle_by_name` gives, and `vpi_compare_objects` says so. |
+| When is a missing relation an error? | The kernel holds the relations of each type that kirimasim provides. One in the table with nothing to give returns NULL without an error. One outside it fails with a reason. |
+| What about the value of an expression? | A constant and a declared object have values. The value of an operation needs an evaluator, which a later part adds. Until then the read fails with a reason. |
+| Do the tiers differ? | No. The rows are data that no generated code reads. |
+| And saved SIR? | `--dump-sir` writes the rows when the design is compiled with `--vpi`, so a saved design answers the same way. |
+
+**Cost.** The rows exist only when a VPI library is loaded. A run without one makes none and pays nothing. With one, the rows grow with the statements and expressions of the elaborated design. The first part measures the time and memory on Ibex and CVA6 with an idle library. If elaboration grows by more than 10%, the rows of an instance body are shared between the instances of the same definition and parameters.
+
+## The parts
+
+Each part has a matrix of its own, places × kinds of objects × relations, and records the tests that it changes.
+
+| Part | Content | Issues | Clauses |
+| --- | --- | --- | --- |
+| V1 | **Names.** Every constant of Annexes K and M in `vpi_user.h` and `sv_vpi_user.h`, checked against the numbers of the annexes. VPI_SPEC already allows a name before its operation. | #266, #267 | K, M |
+| V2 | **The graph, and the behaviour of a module.** Continuous assignments and their bits, primitives and their terminals, arrays of instances and primitives, processes, statements, expressions and constants, `vpiDecompile`. | #266 | 37.10, 37.11, 37.35, 37.36, 37.47, 37.58 to 37.79 |
+| V3 | **Connections.** Ports with their high and low sides, `vpiDriver` and `vpiLoad` and their local forms, and the properties of nets. | #266 | 37.13 to 37.16, 37.21, 37.46 |
+| V4 | **Types.** Typespecs, members of structures and unions, packed arrays, enumeration constants, parameters with their defaults. | #267 | 37.17 to 37.19, 37.25, 37.26, 37.28 |
+| V5 | **SystemVerilog's scopes.** Interfaces, modports, programs, clocking blocks, reference objects, classes and constraints. | #267 | 37.5 to 37.9, 37.15, 37.29 to 37.32, 37.34, 37.48 |
+| V6 | **Assertions.** Declarations and instances of properties and sequences, the callbacks and controls of clause 39. | #268 | 37.49 to 37.57, 39 |
+| V7 | **Running objects.** Threads and frames, callbacks on statements, objects of classes. | #265, #267 | 37.33, 37.43, 37.44, 38.36.1 |
+| V8 | **Values and writes** of #273, among them strings as arguments of system tasks, force and release of selects, and strengths. The bugs [#346](https://github.com/kurochan001/kirimasim/issues/346), [#347](https://github.com/kurochan001/kirimasim/issues/347) and [#348](https://github.com/kurochan001/kirimasim/issues/348). | #273 | 38.15, 38.34 |
+| V9 | **Coverage** (clause 40) and the **compatibility modes** (36.12). | #269, #272 | 36.12, 40 |
+
+Saving and restarting (#270) needs the checkpoint of P11 and waits for it. `svdpi.h` (#271) is done but for [three tests](#outside-this-plan).
+
+## Decisions
+
+| Question | Recommendation, approved |
+| --- | --- |
+| Where do the numbers of the types live? | In `front` as named constants, compared with the public headers by a unit test. `front` does not depend on `kernel`. |
+| Rows for every design, or on request? | Whenever a VPI library is loaded. An option would hide objects that the standard says are there. |
+| Which text does `vpiDecompile` give? | The text that 37.59 describes: operators with one space around binary ones, parentheses only where the meaning needs them. |
+| Do implicit conversions appear? | No. An expression appears as the source wrote it. |
+
+## Outside this plan
+
+- The value of `vpiProtected` objects: kirimasim reads no encrypted source.
+- `SV_MASK` and the two macros beside it: three tests compare the tokens of the macros with those of the annex. kirimasim's macros give the same values with its own text, as the project does not copy text of the standard.
+- An optimized design that drops objects. kirimasim keeps every declared object when a VPI library is loaded.

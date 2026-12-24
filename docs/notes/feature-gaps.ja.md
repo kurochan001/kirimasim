@@ -94,7 +94,7 @@ kirimasim が未対応とする 132 本のうち、58 本は Verilator か Xezim
 2. **複数の信号をまとめたポート**（67 本）。Icarus Verilog、Lyra、Xezim は対応しています。2026-12-24 に対応しました（[提案と結果](multi-signal-ports-proposal.ja.md)）。
 3. **tagged union とパターン照合**（98 本）。1 つの仕組みです。2026-12-24 に対応しました（[提案と結果](tagged-unions-proposal.ja.md)）。
 4. **P16 の残り：** アサーションと checker（248 本）。計画は承認済みです。
-5. **VPI。** #265〜#273 に分けて進めます。
+5. **VPI。** #265〜#273 に分けて進めます。[オブジェクトモデル](vpi-object-model-proposal.ja.md)を土台にします。
 
 パラメータを上書きするオプションは小さく、上のどれにも依存しないので、いつでも入れられます。[CLI.ja.md](../spec/CLI.ja.md) の改定が必要です（[提案](parameter-override-proposal.ja.md)）。
 
