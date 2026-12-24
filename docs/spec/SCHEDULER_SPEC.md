@@ -1022,3 +1022,16 @@ A failed evaluation stops publication. The value keeps its width,
 sign and state domain. Calls, writes and reads of clockvars in the
 expression are outside this step. Outputs and inouts still require
 a writable target.
+
+## Clocks of concurrent properties (P16 M1)
+
+A property whose clock is a named event or the event of a clocking block
+is evaluated in Observed after each trigger of that event (IEEE 1800-2023
+14.10, 14.13, 16.14.1). A block updates its inputs and triggers its event
+before that evaluation, which therefore reads the values that the block
+sampled. Any other clocking event acts as the event of a clocking block
+without inputs and outputs, under "Clocking events with a condition". The
+`posedge` of a whole one-bit signal schedules the evaluation directly at
+the change, as before; a property on it that reads an input of a clocking
+block uses the event instead. Two occurrences of the event in one time
+step are two clock ticks.

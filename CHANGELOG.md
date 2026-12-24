@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Concurrent properties run on any clocking event: `negedge`, `edge`, a value change, `iff`, lists of terms, a named event, a clocking block and `$global_clock`. Their operands can be `#1step` inputs of a clocking block, and a clocking block can declare properties and sequences (14.3, 14.14, 16.5, 16.16, 16.18).
+- Global clocking, `$global_clock`, and the past functions such as `$past_gclk` and `$rose_gclk` (14.14, 16.9.4).
+- `dist` in an assertion, which means `inside` there, ranges of `inside`, and string arguments of calls in match items (16.11, 16.14.2).
 
 - `input` and `output` ports made of several signals, such as `module m(.p({a, b[5:2]}))`, run, also with signals of different directions in one port (23.2.2.1). A connection of another width is extended or cut as for one port. A call that changes something, in a connection that goes to several signals, is reported as unsupported.
 - Tagged unions and pattern matching run everywhere: `tagged M value`, unpacked tagged unions with members of any type, `case … matches`, and `matches` in `if` and `?:` (7.3.2, 11.9, 12.6). `%p` prints them as `tag:value`. Unpacked tagged unions are not in waveforms.

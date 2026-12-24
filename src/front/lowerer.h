@@ -745,6 +745,10 @@ public:
     /// randcase (18.16, SYSTEM_TASKS.md 13.3).
     void lowerRandCase(const ast::RandCaseStatement& s);
     Val lowerSampled(const ast::CallExpression& call);
+    /// The sampled-value function of 16.9.3 that a call is, also when it is
+    /// one of the global clocking past functions, which are the same on
+    /// `@$global_clock` (16.9.4). Empty for any other call.
+    static std::string_view sampledFunction(const ast::CallExpression& call);
     bool lowerConcurrentModule(const ast::Statement& body);
     sir::Operand propertyAction(const ast::Statement* action, bool defaultFailure,
                                 slang::SourceLocation sl);
@@ -756,6 +760,7 @@ public:
                                           const std::optional<sir::SampleClock>& clock,
                                           slang::SourceLocation sl);
     std::optional<sir::SampleClock> sampleClock(const ast::CallExpression& call);
+    sir::SampleClock historyClock(const ast::TimingControl& timing, slang::SourceLocation sl);
     void lowerRandSequence(const ast::RandSequenceStatement& s);
     /// A production of a randsequence statement that is a subroutine: one
     /// that generates itself, or that has a ref argument. Its parameters are
@@ -2426,7 +2431,11 @@ private:
     /// among the block's outputs (SIR_SPEC.md 5.13).
     std::map<const ast::Symbol*, std::pair<sir::SlotId, std::uint32_t>> clockingOutputs_;
     void declareClocking(const ast::ClockingBlockSymbol&);
+    /// The global clocking in effect at the place being lowered (14.14).
+    const ast::ClockingBlockSymbol* globalClocking() const;
     void lowerClocking(const ast::ClockingBlockSymbol&);
+    sir::SlotRange clockingRange(const ast::Expression&, sir::SubroutineId* expression = nullptr);
+    void clockingTerms(const ast::TimingControl&, slang::SourceLocation, sir::ClockingBlock&);
     std::optional<sir::SlotId> clockingEvent(const ast::Expression&) const;
     /// The output or inout clockvar a write names, through selects.
     static const ast::ClockVarSymbol* drivenClockvar(const ast::Expression&);
@@ -2751,12 +2760,33 @@ private:
         std::map<const ast::Expression*, std::size_t> bindings;
         unsigned depth = 0;
     };
+    sir::SubroutineId historyGuard(const ast::Expression& e);
     void bindSampleReads(const ast::Expression&, const std::optional<sir::SampleClock>&,
                          SampleReads*, bool property = false);
     const SampleReads* sampleReads_ = nullptr;
-    /// The clock of the concurrent property being lowered: sampled-value
-    /// functions in it count on that clock (16.9.3).
-    std::optional<sir::SampleClock> propertyClock_;
+    /// The clock of the concurrent property being lowered: a clocking event,
+    /// or the event of a clocking block. Sampled-value functions in the
+    /// property count on it (16.9.3).
+    struct PropertyClock {
+        const ast::TimingControl* timing = nullptr;
+        const ast::ClockingBlockSymbol* block = nullptr;
+        slang::SourceLocation at;
+        std::optional<sir::SampleClock> history;  ///< Made for the first such function.
+        /// An operand that a clocking block samples, which it updates in
+        /// Observed (14.13, 16.18).
+        bool readsClockvar = false;
+        const ast::TimingControl& event() const { return block ? block->getEvent() : *timing; }
+    };
+    std::optional<PropertyClock> propertyClock_;
+    /// The clock and event operands of `$assert.property`. A `direct` clock
+    /// is a posedge of a whole signal, which needs no clocking event.
+    std::pair<sir::Operand, std::string_view> propertyClockOperands(const PropertyClock& clock,
+                                                                    bool direct);
+    /// The named events that clock a property: the property follows the
+    /// event object that each names at the start.
+    std::vector<std::pair<sir::SlotId, slang::SourceLocation>> propertyEvents_;
+    void checkPropertyEvents();
+    sir::SlotId staticEvent(const ast::Expression& e, slang::SourceLocation at);
     /// The hidden slots of the local variables of the property being
     /// lowered (16.10), and of the end points of its sequence methods
     /// (16.13.6), which its guards and items read unsampled.

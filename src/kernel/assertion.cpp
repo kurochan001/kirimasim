@@ -22,38 +22,50 @@ std::optional<std::uint32_t> Scheduler::addProperty(PropertyBinding binding) {
     if (clockingSealed_ || !binding.test || !binding.predicates ||
         ((binding.passAction || binding.failAction) && !binding.action) ||
         (!binding.localChunks.empty() && (!binding.testIn || !binding.apply)) ||
-        binding.clock.index() >= store_.size() || properties_.size() == UINT32_MAX)
+        (binding.event ? *binding.event != kNone && binding.event->index() >= events_.size()
+                       : binding.clock.index() >= store_.size()) ||
+        properties_.size() == UINT32_MAX)
         return {};
     auto engine = PropertyEngine::compile(binding.program, binding.predicates, binding.matches,
                                           PropertyEngine::kNodeLimit, binding.localChunks);
     if (!engine) return {};
-    const auto& clock = store_.layout(binding.clock);
-    if ((clock.domain != Domain::Two && clock.domain != Domain::Four) || clock.width != 1 ||
-        clock.elements != 1)
-        return {};
+    if (!binding.event) {
+        const auto& clock = store_.layout(binding.clock);
+        if ((clock.domain != Domain::Two && clock.domain != Domain::Four) || clock.width != 1 ||
+            clock.elements != 1)
+            return {};
+    }
     const auto unique = [](auto& slots) {
         std::ranges::sort(slots);
         slots.erase(std::unique(slots.begin(), slots.end()), slots.end());
     };
     unique(binding.disableInputs);
     auto changes = binding.disableInputs;
-    changes.push_back(binding.clock);
+    if (!binding.event) changes.push_back(binding.clock);
     unique(changes);
     auto observed = changes;
     observed.insert(observed.end(), binding.sampledInputs.begin(), binding.sampledInputs.end());
     unique(observed);
-    if (observed.back().index() >= store_.size()) return {};
+    if (!observed.empty() && observed.back().index() >= store_.size()) return {};
     ensureSlotTables();
     // Reserve all observer links before assigning an identity. A failed
     // allocation leaves no subscribed callbacks or incremented observer counts.
-    propertiesByInput_.resize(
-        std::max(propertiesByInput_.size(), std::size_t{changes.back().index()} + 1));
+    if (!changes.empty())
+        propertiesByInput_.resize(
+            std::max(propertiesByInput_.size(), std::size_t{changes.back().index()} + 1));
+    const bool occurs = binding.event && *binding.event != kNone;
+    if (occurs) {
+        const std::size_t event = binding.event->index();
+        propertiesByEvent_.resize(std::max(propertiesByEvent_.size(), event + 1));
+        propertiesByEvent_[event].reserve(propertiesByEvent_[event].size() + 1);
+    }
     for (const auto slot : changes) {
         auto& entries = propertiesByInput_[slot.index()];
         entries.reserve(entries.size() + 1);
     }
     const auto id = static_cast<std::uint32_t>(properties_.size());
-    const auto level = propertyClockLevel(binding.clock);
+    const auto level = binding.event ? 0U : propertyClockLevel(binding.clock);
+    if (occurs) propertiesByEvent_[binding.event->index()].push_back(id);
     properties_.push_back({std::move(binding), {}, std::move(observed), level, std::move(engine)});
     for (const auto slot : changes)
         propertiesByInput_[slot.index()].push_back(id);
@@ -73,6 +85,8 @@ void Scheduler::removeProperty(std::uint32_t id) {
         --monitorSlot_[slot.index()];
         observersChanged(subscriptions_[slot.index()]);
     }
+    if (const auto event = state.binding.event; event && event->index() < propertiesByEvent_.size())
+        std::erase(propertiesByEvent_[event->index()], id);
     // What names a cover statement stays for the coverage file; the
     // callbacks go with the interpreter that bound them.
     PropertyBinding kept;
@@ -136,7 +150,7 @@ void Scheduler::propertyInputChanged(SlotId slot) {
             std::ranges::binary_search(binding.disableInputs, slot) &&
             binding.test(binding.frame, binding.predicates))
             state.counts.disabled += state.engine->disableAll();
-        if (slot == binding.clock) {
+        if (!binding.event && slot == binding.clock) {
             const auto level = propertyClockLevel(slot);
             if (isPosedge(std::exchange(state.level, level), level))
                 schedule(Region::Observed, {Kind::PropertyEvaluate, Region::Observed, id}, 0);

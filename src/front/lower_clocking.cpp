@@ -6,11 +6,17 @@
 #include <algorithm>
 
 namespace kirimasim::front {
+namespace {
+// A let, a property or a sequence, which its uses expand (11.12, 14.3).
+bool clockingDeclaration(const ast::Symbol& member) {
+    return member.kind == ast::SymbolKind::LetDecl || member.kind == ast::SymbolKind::Property ||
+           member.kind == ast::SymbolKind::Sequence;
+}
+}  // namespace
 
 void Lowerer::declareClocking(const ast::ClockingBlockSymbol& block) {
-    if (block.isGlobal) unsupported(block.location, "global clocking block");
     sir::Slot event;
-    event.name = block.getHierarchicalPath() + ".$event";
+    event.name = block.getHierarchicalPath() + (block.isGlobal ? ".$global_clock" : ".$event");
     event.type = {sir::TypeKind::Event, 0};
     event.instance = instance_;
     const auto id = sir::SlotId{static_cast<std::uint32_t>(design_.slots.size())};
@@ -18,7 +24,7 @@ void Lowerer::declareClocking(const ast::ClockingBlockSymbol& block) {
     design_.slots.push_back(std::move(event));
     std::uint32_t outputs = 0;
     for (const auto& member : block.members()) {
-        if (member.kind == ast::SymbolKind::LetDecl) continue;  // 11.12, 14.3
+        if (clockingDeclaration(member)) continue;
         if (member.kind != ast::SymbolKind::ClockVar)
             unsupported(member.location, "this clocking block member");
         const auto& var = member.as<ast::ClockVarSymbol>();
@@ -39,37 +45,64 @@ void Lowerer::declareClocking(const ast::ClockingBlockSymbol& block) {
     clockingEvents_.emplace(&block, id);
 }
 
+// The storage of a clocking event's signal, a clocking input or a clocking
+// output. An input can be an expression instead (14.5).
+sir::SlotRange Lowerer::clockingRange(const ast::Expression& expr, sir::SubroutineId* expression) {
+    // A signal used as an input may instead be an expression
+    // (14.5). Clocks and writable targets still require storage.
+    const auto indirect = [&](const char* reason) {
+        if (!expression) unsupported(expr.sourceRange.start(), reason);
+        *expression = staticCondition(expr, expr.sourceRange.start(), ConditionUse::ClockingInput);
+        return sir::SlotRange{sir::kNone};
+    };
+    auto bits = staticNetBits(expr, false);
+    if (!bits || bits->empty()) return indirect("clocking source without static packed storage");
+    if (std::ranges::any_of(*bits,
+                            [&](const auto& bit) { return !design_.slot(bit.slot).dims.empty(); }))
+        unsupported(expr.sourceRange.start(), "clocking source without static packed storage");
+    auto part = bits->front();
+    for (std::size_t i = 0; i < bits->size(); ++i)
+        if ((*bits)[i].slot != part.slot || (*bits)[i].lsb != part.lsb + i)
+            return indirect("noncontiguous clocking source");
+    part.width = static_cast<std::uint32_t>(bits->size());
+    if (expr.kind == ast::ExpressionKind::NamedValue ||
+        expr.kind == ast::ExpressionKind::HierarchicalValue)
+        part.width = 0;  // Whole reads retain signedness; packed selections are unsigned.
+    if (expression && part.width != 0 && expr.type->isSigned())
+        return indirect("signed clocking selection");
+    part.numElems = 0;  // Scalar SIR ranges use no unpacked-element selector.
+    return part;
+}
+
+// The terms of a clocking event: the one place that reads them, for a
+// clocking block and for the clock of a property (14.3, 16.5.2).
+void Lowerer::clockingTerms(const ast::TimingControl& timing, slang::SourceLocation at,
+                            sir::ClockingBlock& block) {
+    const auto term = [&](const ast::TimingControl& control, auto& target) {
+        if (control.kind != ast::TimingControlKind::SignalEvent)
+            unsupported(at, "this clocking event control");
+        const auto& trigger = control.as<ast::SignalEventControl>();
+        if (trigger.expr.type->isEvent())
+            unsupported(trigger.expr.sourceRange.start(), "an event as a term of a clocking event");
+        target.clock = clockingRange(trigger.expr);
+        target.edge = edgeOf(trigger.edge);
+        if (const auto* iff = trigger.iffCondition)
+            target.condition =
+                staticCondition(*iff, iff->sourceRange.start(), ConditionUse::Clocking);
+    };
+    if (const auto* list = timing.as_if<ast::EventListControl>()) {
+        if (list->events.empty()) unsupported(at, "empty clocking event");
+        term(*list->events.front(), block);
+        for (const auto* item : list->events.subspan(1))
+            term(*item, block.alternatives.emplace_back());
+    } else {
+        term(timing, block);
+    }
+}
+
 void Lowerer::lowerClocking(const ast::ClockingBlockSymbol& block) {
     const auto event = clockingEvents_.find(&block);
     if (event == clockingEvents_.end()) return;  // Declaration already diagnosed.
-    const auto range = [&](const ast::Expression& expr, sir::SubroutineId* expression = nullptr) {
-        // A signal used as an input may instead be an expression
-        // (14.5). Clocks and writable targets still require storage.
-        const auto indirect = [&](const char* reason) {
-            if (!expression) unsupported(expr.sourceRange.start(), reason);
-            *expression =
-                staticCondition(expr, expr.sourceRange.start(), ConditionUse::ClockingInput);
-            return sir::SlotRange{sir::kNone};
-        };
-        auto bits = staticNetBits(expr, false);
-        if (!bits || bits->empty())
-            return indirect("clocking source without static packed storage");
-        if (std::ranges::any_of(
-                *bits, [&](const auto& bit) { return !design_.slot(bit.slot).dims.empty(); }))
-            unsupported(expr.sourceRange.start(), "clocking source without static packed storage");
-        auto part = bits->front();
-        for (std::size_t i = 0; i < bits->size(); ++i)
-            if ((*bits)[i].slot != part.slot || (*bits)[i].lsb != part.lsb + i)
-                return indirect("noncontiguous clocking source");
-        part.width = static_cast<std::uint32_t>(bits->size());
-        if (expr.kind == ast::ExpressionKind::NamedValue ||
-            expr.kind == ast::ExpressionKind::HierarchicalValue)
-            part.width = 0;  // Whole reads retain signedness; packed selections are unsigned.
-        if (expression && part.width != 0 && expr.type->isSigned())
-            return indirect("signed clocking selection");
-        part.numElems = 0;  // Scalar SIR ranges use no unpacked-element selector.
-        return part;
-    };
     // A skew in ticks of the design precision, from the block's time unit
     // and rounded as delays are. With no explicit skew (14.3, 14.4)
     // an input takes #1step and an output #0.
@@ -94,27 +127,9 @@ void Lowerer::lowerClocking(const ast::ClockingBlockSymbol& block) {
     result.event = event->second;
     result.instance = instance_;
     result.loc = loc(block.location);
-    const auto term = [&](const ast::TimingControl& timing, auto& target) {
-        if (timing.kind != ast::TimingControlKind::SignalEvent)
-            unsupported(block.location, "this clocking event control");
-        const auto& trigger = timing.as<ast::SignalEventControl>();
-        target.clock = range(trigger.expr);
-        target.edge = edgeOf(trigger.edge);
-        if (const auto* iff = trigger.iffCondition)
-            target.condition =
-                staticCondition(*iff, iff->sourceRange.start(), ConditionUse::Clocking);
-    };
-    const auto& timing = block.getEvent();
-    if (const auto* list = timing.as_if<ast::EventListControl>()) {
-        if (list->events.empty()) unsupported(block.location, "empty clocking event");
-        term(*list->events.front(), result);
-        for (const auto* item : list->events.subspan(1))
-            term(*item, result.alternatives.emplace_back());
-    } else {
-        term(timing, result);
-    }
+    clockingTerms(block.getEvent(), block.location, result);
     for (const auto& member : block.members()) {
-        if (member.kind == ast::SymbolKind::LetDecl) continue;
+        if (clockingDeclaration(member)) continue;
         const auto& var = member.as<ast::ClockVarSymbol>();
         const auto* source = var.getInitializer();
         if (source == nullptr) unsupported(var.location, "clockvar without a signal");
@@ -122,7 +137,7 @@ void Lowerer::lowerClocking(const ast::ClockingBlockSymbol& block) {
         if (var.direction == ast::ArgumentDirection::In ||
             var.direction == ast::ArgumentDirection::InOut) {
             sir::ClockingInput input;
-            input.source = range(
+            input.source = clockingRange(
                 *source, var.direction == ast::ArgumentDirection::In ? &input.expression : nullptr);
             // Static callbacks use a process for cancellation and
             // diagnostics even when the design has no user processes.
@@ -140,7 +155,7 @@ void Lowerer::lowerClocking(const ast::ClockingBlockSymbol& block) {
             skewOf(var.outputSkew.hasValue() ? var.outputSkew : block.getDefaultOutputSkew(), false,
                    sl)
                 .value_or(0);
-        auto target = range(*source);
+        auto target = clockingRange(*source);
         if (design_.slot(target.slot).kind == sir::SlotKind::Var) {
             result.outputs.push_back({target, skew, loc(sl)});
             continue;
@@ -317,9 +332,23 @@ void Lowerer::lowerCycleDelay(const ast::CycleDelayControl& delay, slang::Source
     setBlock(done);
 }
 
+// The nearest one from here up the hierarchy of instances.
+const ast::ClockingBlockSymbol* Lowerer::globalClocking() const {
+    const ast::Scope* scope = evalSymbol_ ? evalSymbol_->getParentScope() : nullptr;
+    for (; scope != nullptr; scope = scope->asSymbol().getHierarchicalParent())
+        for (const auto& block : scope->membersOfType<ast::ClockingBlockSymbol>())
+            if (block.isGlobal) return &block;
+    return nullptr;
+}
+
 std::optional<sir::SlotId> Lowerer::clockingEvent(const ast::Expression& expr) const {
-    if (expr.kind != ast::ExpressionKind::ArbitrarySymbol) return std::nullopt;
-    const auto* symbol = expr.as<ast::ArbitrarySymbolExpression>().symbol.get();
+    const ast::Symbol* symbol = nullptr;
+    if (const auto* call = expr.as_if<ast::CallExpression>();
+        call != nullptr && call->getSubroutineName() == "$global_clock")
+        symbol = globalClocking();
+    else if (expr.kind == ast::ExpressionKind::ArbitrarySymbol)
+        symbol = expr.as<ast::ArbitrarySymbolExpression>().symbol.get();
+    if (symbol == nullptr) return std::nullopt;
     const auto found = clockingEvents_.find(symbol);
     return found == clockingEvents_.end() ? std::nullopt : std::optional(found->second);
 }

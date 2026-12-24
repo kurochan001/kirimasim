@@ -1554,6 +1554,9 @@ set_tests_properties(tools/gen_sequence_method_local_matrix PROPERTIES LABELS To
 add_test(NAME tools/gen_sva_operator_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sva_operator_matrix.py --check)
 set_tests_properties(tools/gen_sva_operator_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_sva_clock_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sva_clock_matrix.py --check)
+set_tests_properties(tools/gen_sva_clock_matrix PROPERTIES LABELS Tools)
 
 add_test(NAME tools/gen_vif_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_vif_matrix.py --check)

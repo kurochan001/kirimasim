@@ -1206,6 +1206,14 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
                 if (sideEffects(*m)) unsupported(sl, "set member with side effects");
             return coerce(lowerInside(v, in.rangeList(), sl), typeOf(*e.type, sl), sl);
         }
+        case ast::ExpressionKind::Dist: {
+            // In an assertion, `inside` without the weights (16.14.2).
+            const auto& dist = e.as<ast::DistExpression>();
+            std::vector<const ast::Expression*> values;
+            for (const auto& item : dist.items())
+                values.push_back(&item.value);
+            return coerce(lowerInside(lowerExpr(dist.left()), values, sl), typeOf(*e.type, sl), sl);
+        }
         case ast::ExpressionKind::Streaming:
             return lowerStream(e.as<ast::StreamingConcatenationExpression>(), sl);
         case ast::ExpressionKind::TaggedUnion:
@@ -1505,9 +1513,7 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
     if (name == "$cast" && call.arguments().size() == 2)
         return call.arguments()[0]->type->isClass() ? lowerClassCast(call, false)
                                                     : lowerValueCast(call, false);
-    if (name == "$sampled" || name == "$stable" || name == "$changed" || name == "$rose" ||
-        name == "$fell" || name == "$past")
-        return lowerSampled(call);
+    if (!sampledFunction(call).empty()) return lowerSampled(call);
     const auto args = call.arguments();
     const Type real{sir::TypeKind::Real, 0};
     const auto arg = [&](std::size_t i, Type t) { return coerce(lowerExpr(*args[i]), t, sl); };

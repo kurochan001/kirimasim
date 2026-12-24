@@ -3,6 +3,7 @@
 
 // Procedural sampled values, IEEE 1800-2023 16.5.1 and 16.9.3.
 #include <algorithm>
+#include <array>
 #include <map>
 
 #include "kirimasim/sir/static_condition.h"
@@ -17,9 +18,26 @@ namespace {
 constexpr std::int64_t kMaxPastTicks = 1024;
 }  // namespace
 
+sir::SubroutineId Lowerer::historyGuard(const ast::Expression& e) {
+    bindSampleReads(e, std::nullopt, nullptr);
+    return guardOf(e, "history", e.sourceRange.start());
+}
+
+std::string_view Lowerer::sampledFunction(const ast::CallExpression& call) {
+    std::string_view name = call.getSubroutineName();
+    if (name.ends_with("_gclk")) name.remove_suffix(5);
+    constexpr std::array names{"$sampled", "$past", "$rose", "$fell", "$stable", "$changed"};
+    return call.isSystemCall() && std::ranges::contains(names, name) ? name : std::string_view{};
+}
+
 std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& call) {
     if (call.getSubroutineName() == "$sampled") return std::nullopt;
     const auto sl = call.sourceRange.start();
+    if (call.getSubroutineName().ends_with("_gclk")) {
+        const auto* global = globalClocking();
+        if (global == nullptr) unsupported(sl, "global clocking that is not found here");
+        return historyClock(global->getEvent(), sl);
+    }
     const ast::TimingControl* timing = nullptr;
     // $past(e, n, gate, clock) takes its clock fourth; the others second.
     const bool past = call.getSubroutineName() == "$past";
@@ -27,14 +45,10 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
     const auto given = [&](std::size_t i) {
         return args.size() > i && args[i]->kind != ast::ExpressionKind::EmptyArgument;
     };
-    const auto guard = [&](const ast::Expression& e) {
-        bindSampleReads(e, std::nullopt, nullptr);
-        return guardOf(e, "history", e.sourceRange.start());
-    };
     // 16.9.3: a $past gate applies to the entire event expression.
     const auto qualified = [&](sir::SampleClock clock) {
         if (past && given(2)) {
-            const auto id = guard(*args[2]);
+            const auto id = historyGuard(*args[2]);
             clock.guards.push_back(id);
             for (auto& term : clock.alternatives)
                 term.guards.push_back(id);
@@ -42,7 +56,11 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
         return clock;
     };
     const auto clockArgument = past ? 3U : 1U;
-    if (propertyClock_ && !given(clockArgument)) return qualified(*propertyClock_);
+    if (propertyClock_ && !given(clockArgument)) {
+        auto& clock = *propertyClock_;
+        if (!clock.history) clock.history = historyClock(clock.event(), clock.at);
+        return qualified(*clock.history);
+    }
     if (given(clockArgument)) {
         const auto* event = args[clockArgument]->as_if<ast::ClockingEventExpression>();
         if (event) timing = &event->timingControl;
@@ -70,6 +88,11 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
                 timing = &block->as<ast::ClockingBlockSymbol>().getEvent();
     }
     if (!timing) unsupported(sl, "sample history without a clock");
+    return qualified(historyClock(*timing, sl));
+}
+
+// The clock of a sample history: the terms of a clocking event (16.9.3).
+sir::SampleClock Lowerer::historyClock(const ast::TimingControl& timing, slang::SourceLocation sl) {
     const auto bind = [&](const ast::TimingControl& control, auto& target) {
         const auto* event = control.as_if<ast::SignalEventControl>();
         if (!event) unsupported(sl, "this sample history clock");
@@ -79,6 +102,9 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
             if (event->edge != ast::EdgeKind::None)
                 unsupported(sl, "edge qualifier on a clocking block event");
             target.range = {*block};
+        } else if (event->expr.type->isEvent() && propertyClock_) {
+            if (event->edge != ast::EdgeKind::None) unsupported(sl, "an edge of an event");
+            target.range = {staticEvent(event->expr, sl)};
         } else {
             const auto range = eventSlot(event->expr);
             if (!event->expr.type->isIntegral() || !range ||
@@ -87,18 +113,18 @@ std::optional<sir::SampleClock> Lowerer::sampleClock(const ast::CallExpression& 
             target.range = sir::physicalRange(design_, *range);
         }
         target.edge = edgeOf(event->edge);
-        if (const auto* iff = event->iffCondition) target.guards.push_back(guard(*iff));
+        if (const auto* iff = event->iffCondition) target.guards.push_back(historyGuard(*iff));
     };
     sir::SampleClock result;
-    if (const auto* list = timing->as_if<ast::EventListControl>()) {
+    if (const auto* list = timing.as_if<ast::EventListControl>()) {
         if (list->events.empty()) unsupported(sl, "empty sample history clock");
         bind(*list->events.front(), result);
         for (const auto* term : list->events.subspan(1))
             bind(*term, result.alternatives.emplace_back());
     } else {
-        bind(*timing, result);
+        bind(timing, result);
     }
-    return qualified(std::move(result));
+    return result;
 }
 
 // Private storage of one sample (SIR_SPEC, "Sampled inputs").
@@ -247,13 +273,25 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
             const ast::Expression& e = node;
             const auto at = e.sourceRange.start();
             checkStack(at);
-            if (!e.type->isIntegral() && !bases.contains(&e))
+            // A string that a match item passes to its call (16.11).
+            if (property && e.type->isString() && constantValue(e)) return;
+            if (e.kind == ast::ExpressionKind::UnboundedLiteral) return;  // [9:$]
+            if (!e.type->isIntegral() && !bases.contains(&e) &&
+                e.kind != ast::ExpressionKind::ValueRange)
                 unsupported(at, "nonintegral sampled operand");
             switch (e.kind) {
                 case ast::ExpressionKind::NamedValue:
                 case ast::ExpressionKind::HierarchicalValue: {
                     const auto& sym = e.template as<ast::ValueExpressionBase>().symbol;
                     // Local variables of a property are not sampled (16.10).
+                    if (propertyClock_ && sym.kind == ast::SymbolKind::ClockVar) {
+                        // The block samples it, with #1step as slang has
+                        // checked (16.5.1, 16.18): its value is the
+                        // clockvar's, which a history does not keep.
+                        if (clock) unsupported(at, "a history of a clocking block input");
+                        propertyClock_->readsClockvar = true;
+                        break;
+                    }
                     if (sym.kind == ast::SymbolKind::Parameter ||
                         sym.kind == ast::SymbolKind::Specparam ||
                         sym.kind == ast::SymbolKind::EnumValue ||
@@ -301,7 +339,8 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                     const auto name = called.getSubroutineName();
                     if (property && called.isSystemCall() &&
                         (name == "$isunknown" || name == "$onehot0" || name == "$onehot" ||
-                         name == "$countones" || name == "$countbits"))
+                         name == "$countones" || name == "$countbits" || name == "$signed" ||
+                         name == "$unsigned"))
                         break;
                     if (property && !called.isSystemCall()) {
                         // The actual arguments are visited below and read their
@@ -328,9 +367,7 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                         return;
                     // A sampled-value function binds its own reads when it is
                     // lowered (lowerSampled), on the property's clock.
-                    if (property && propertyClock_ && called.isSystemCall() &&
-                        (name == "$sampled" || name == "$rose" || name == "$fell" ||
-                         name == "$stable" || name == "$changed" || name == "$past")) {
+                    if (property && propertyClock_ && !sampledFunction(called).empty()) {
                         bindSampleReads(*called.arguments()[0], std::nullopt, nullptr, true);
                         return;
                     }
@@ -361,6 +398,7 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                 case ast::ExpressionKind::BinaryOp:
                 case ast::ExpressionKind::ConditionalOp:
                 case ast::ExpressionKind::Inside:
+                case ast::ExpressionKind::Dist:
                 case ast::ExpressionKind::ValueRange:
                 case ast::ExpressionKind::Concatenation:
                 case ast::ExpressionKind::Replication: break;
@@ -391,7 +429,7 @@ Val Lowerer::lowerSampled(const ast::CallExpression& call) {
     bindSampleReads(expression, clock, &reads);
     sampleReads_ = &reads;
     if (!clock) return lowerExpr(expression);
-    const auto name = call.getSubroutineName();
+    const auto name = sampledFunction(call);
     // An expression inside $past is evaluated at the requested tick.
     // A cast at the current tick could have a different bit-stream size.
     Val current{};

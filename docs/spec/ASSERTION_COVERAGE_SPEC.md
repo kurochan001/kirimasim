@@ -372,3 +372,40 @@ event and one inferred from an enclosing procedure under 16.14.6. A
 block event can appear with a term-local `iff` or as one term of an
 event list. It takes no edge qualifier. Virtual handles and event
 variables remain outside this addition.
+
+### Clocks of concurrent properties (P16 M1)
+
+The clock of a module-scope concurrent property is a clocking event: a
+value change, `posedge`, `negedge` or `edge` of static packed storage or a
+fixed range, with an optional `iff`, or a list of such terms (9.4.2,
+16.5.2, 16.16). It may also be a static named event or a clocking block of
+the same instance, each alone and without `iff`. It is written in the
+property, in a named property, or in the scope's `default clocking`. A
+property or a sequence declared in a clocking block has the event of that
+block as its clock (14.3). Sampled-value functions in the property use the
+same clock (16.9.3).
+
+An operand that names an input of a clocking block has the value that the
+block sampled (16.5.1, 16.18). The input must be sampled with `#1step`;
+another skew is an error at the operand. A sampled-value function of such
+an operand is unsupported.
+
+A named event stands for the event object that it names before time zero.
+An event variable that the design assigns is unsupported as a clock.
+Sequences as events and properties on several clocks remain outside this
+addition.
+
+### Global clocking (P16 M1)
+
+A global clocking declares the event of a clocking block without inputs
+and outputs. `$global_clock` names that event wherever a clocking block
+may be named: in an event control, as the clock of a property and as the
+clock of a sample history (14.14). It is the global clocking of the
+nearest instance scope, from the instance of the reference upwards. For a
+property or a sequence this is the instance of the assertion, wherever
+the property is declared.
+
+`$past_gclk(e)`, `$rose_gclk(e)`, `$fell_gclk(e)`, `$stable_gclk(e)` and
+`$changed_gclk(e)` are `$past`, `$rose`, `$fell`, `$stable` and
+`$changed` on `@$global_clock` (16.9.4). The functions that read the next
+global tick, such as `$future_gclk`, remain unsupported.

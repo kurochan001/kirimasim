@@ -278,7 +278,10 @@ struct ClockedCoverageItem {
 /// Module-scope property predicates read Preponed snapshots. The optional
 /// disable predicate (index predicates) instead reads current storage.
 struct PropertyBinding {
-    SlotId clock;
+    /// The clock: each posedge of a whole one-bit slot, or, when `event` is
+    /// given, each trigger of that event (kNone for one that never occurs).
+    SlotId clock{0};
+    std::optional<EventId> event{};
     std::vector<SlotId> disableInputs, sampledInputs;
     std::uint32_t predicates = 0;
     /// The property or, with `matches`, the sequence of `cover sequence`.
@@ -2085,7 +2088,7 @@ private:
     std::vector<PendingPropertyCall> pendingPropertyCalls_;
     std::vector<std::uint32_t> freePropertyCalls_;
     std::vector<Property> properties_;
-    std::vector<std::vector<std::uint32_t>> propertiesByInput_;
+    std::vector<std::vector<std::uint32_t>> propertiesByInput_, propertiesByEvent_;
     bool hasPropertyInput(SlotId slot) const {
         return slot.index() < propertiesByInput_.size() &&
                !propertiesByInput_[slot.index()].empty();

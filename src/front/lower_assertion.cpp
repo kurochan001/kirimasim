@@ -185,16 +185,17 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
     // The clock and disable: written at the top of the property, inside a
     // named property, or taken from the scope's defaults (14.12, 16.15).
     const ast::AssertionExpr* expr = &assertion->propertySpec;
-    const ast::TimingControl* clocking = nullptr;
+    PropertyClock clock;
+    const auto clocked = [&] { return clock.timing != nullptr || clock.block != nullptr; };
     const ast::Expression* disableCondition = nullptr;
     // Named properties around the clock or disable whose locals the property
     // declares (16.10).
     std::vector<const ast::AssertionInstanceExpression*> peeled;
     for (;;) {
-        if (const auto* clocked = expr->as_if<ast::ClockingAssertionExpr>()) {
-            if (clocking) unsupported(where(*expr), "a multiply clocked property");
-            clocking = &clocked->clocking;
-            expr = &clocked->expr;
+        if (const auto* timed = expr->as_if<ast::ClockingAssertionExpr>()) {
+            if (clocked()) unsupported(where(*expr), "a multiply clocked property");
+            clock.timing = &timed->clocking;
+            expr = &timed->expr;
         } else if (const auto* guard = expr->as_if<ast::DisableIffAssertionExpr>()) {
             if (disableCondition) unsupported(where(*expr), "a second disable iff");
             disableCondition = &guard->condition;
@@ -203,6 +204,11 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
                    simple && !simple->repetition &&
                    simple->expr.kind == ast::ExpressionKind::AssertionInstance) {
             const auto& inst = simple->expr.as<ast::AssertionInstanceExpression>();
+            // What a clocking block declares has the block's event as its
+            // clock (14.3); slang reports another clock around it (16.16).
+            const auto* declared = inst.symbol.getParentScope();
+            if (declared && declared->asSymbol().kind == ast::SymbolKind::ClockingBlock)
+                clock = {.block = &declared->asSymbol().as<ast::ClockingBlockSymbol>()};
             const auto bodyKind = inst.body.kind;
             if (bodyKind != ast::AssertionExprKind::Clocking &&
                 bodyKind != ast::AssertionExprKind::DisableIff)
@@ -215,21 +221,17 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
         }
     }
     const auto* scope = evalSymbol_ ? evalSymbol_->getParentScope() : nullptr;
-    if (!clocking && scope) {
+    if (!clocked() && scope) {
         if (const auto* defaults = scope->getCompilation().getDefaultClocking(*scope))
-            clocking = &defaults->as<ast::ClockingBlockSymbol>().getEvent();
+            clock.block = &defaults->as<ast::ClockingBlockSymbol>();
     }
     if (!disableCondition && scope)
         disableCondition = scope->getCompilation().getDefaultDisable(*scope);
-    if (!clocking) unsupported(sl, "a concurrent property without a clock");
-    const auto* event = clocking->as_if<ast::SignalEventControl>();
-    if (!event || event->iffCondition || event->edge != ast::EdgeKind::PosEdge)
-        unsupported(sl, "this concurrent property clock");
-    const auto clock = eventSlot(event->expr);
-    if (!clock || !design_.slot(clock->slot).dims.empty() ||
-        design_.slot(clock->slot).type.width != 1)
-        unsupported(sl, "a concurrent property clock without a static one-bit slot");
-    propertyClock_ = sir::SampleClock{sir::physicalRange(design_, *clock), sir::Edge::Pos};
+    if (!clocked()) unsupported(sl, "a concurrent property without a clock");
+    clock.at = clock.timing != nullptr && clock.timing->sourceRange.start().valid()
+                   ? clock.timing->sourceRange.start()
+                   : sl;
+    PropertyClock& active = propertyClock_.emplace(clock);
     struct ClearClock {
         Lowerer& lowerer;
         ~ClearClock() {
@@ -238,6 +240,7 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
             lowerer.sequenceMethods_.clear();
         }
     } clearClock{*this};
+    auto [clockSlot, clockEvent] = propertyClockOperands(active, true);
     auto disable = sir::Operand::str("none");
     if (disableCondition) {
         bindSampleReads(*disableCondition, std::nullopt, nullptr, true);
@@ -251,8 +254,8 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
     const bool assume = kind == ast::AssertionKind::Assume;
     const Val site = assertionSite(1, cover ? 2 : assume ? 4 : 1, label);
     std::vector<sir::Operand> operands{sir::Operand::str("$assert.property"),
-                                       sir::Operand::slot(clock->slot),
-                                       sir::Operand::str("posedge"),
+                                       clockSlot,
+                                       sir::Operand::str(std::string(clockEvent)),
                                        sir::Operand::str(cover    ? "cover"
                                                          : assume ? "assume"
                                                                   : "assert"),
@@ -343,11 +346,22 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
     };
     // A nested clock must be the property's own (16.13 is outside this form).
     const auto sameClock = [&](const ast::ClockingAssertionExpr& nested) {
-        const auto* inner = nested.clocking.as_if<ast::SignalEventControl>();
-        if (!inner || inner->iffCondition || inner->edge != event->edge)
-            unsupported(where(nested), "a multiply clocked property");
-        const auto slot = eventSlot(inner->expr);
-        if (!slot || slot->slot != clock->slot || slot->lsb != clock->lsb)
+        if (nested.clocking.isEquivalentTo(active.event())) return;
+        const auto slotOfEdge = [&](const ast::TimingControl& timing)
+            -> std::optional<std::pair<sir::SlotRange, ast::EdgeKind>> {
+            const auto* event = timing.as_if<ast::SignalEventControl>();
+            if (event == nullptr || event->iffCondition != nullptr) return {};
+            if (const auto block = clockingEvent(event->expr))
+                return std::pair{sir::SlotRange{*block}, event->edge};
+            const auto range = eventSlot(event->expr);
+            if (!range) return {};
+            return std::pair{*range, event->edge};
+        };
+        const auto inner = slotOfEdge(nested.clocking);
+        const auto* block = active.block;
+        const bool named = block != nullptr && clockingEvents_.contains(block) && inner &&
+                           inner->first == sir::SlotRange{clockingEvents_.at(block)};
+        if (!named && (!inner || inner != slotOfEdge(active.event())))
             unsupported(where(nested), "a multiply clocked property");
     };
     const char* strength = cover ? "strong" : "weak";  // 16.12.2
@@ -822,6 +836,13 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
     for (const auto local : locals)
         operands.push_back(sir::Operand::slot(local));
     operands.push_back(site.op);
+    // A block updates its clockvars in Observed: only an evaluation that
+    // follows the block's event, or a later one, reads the new values.
+    if (active.readsClockvar && clockEvent != "event") {
+        std::tie(clockSlot, clockEvent) = propertyClockOperands(active, false);
+        operands[1] = clockSlot;
+        operands[2] = sir::Operand::str(std::string(clockEvent));
+    }
     emitVoid(sir::Op::Syscall, std::move(operands), sl);
     terminate(sir::Op::Ret, {}, sl);
     return true;
@@ -836,6 +857,74 @@ Val Lowerer::assertionSite(std::uint32_t type, std::uint32_t directive, const as
     siteScopes_.push_back(b_.scope);
     if (label) labelSites_[label] = site;
     return constant(sir::u2(32), site);
+}
+
+// The clock of a property (16.5.2, 16.16), decided here for every place that
+// gives one: the posedge of a whole one-bit signal, an event, or else the
+// event of a clocking block without members, which has the rules of clocking
+// events (SCHEDULER_SPEC.md, "Clocking events with a condition").
+std::pair<sir::Operand, std::string_view> Lowerer::propertyClockOperands(const PropertyClock& clock,
+                                                                         bool direct) {
+    const auto& timing = clock.event();
+    const auto* event = timing.as_if<ast::SignalEventControl>();
+    if (event != nullptr && event->iffCondition != nullptr) event = nullptr;
+    if (direct && event != nullptr && event->edge == ast::EdgeKind::PosEdge)
+        if (const auto range = eventSlot(event->expr)) {
+            const auto& slot = design_.slot(range->slot);
+            if (slot.dims.empty() && sir::isIntegral(slot.type) && slot.type.width == 1)
+                return {sir::Operand::slot(range->slot), "posedge"};
+        }
+    if (clock.block != nullptr) {
+        const auto found = clockingEvents_.find(clock.block);
+        if (found == clockingEvents_.end())
+            unsupported(clock.at, "the clocking block of another instance as a property's clock");
+        return {sir::Operand::slot(found->second), "event"};
+    }
+    if (event != nullptr && event->edge == ast::EdgeKind::None) {
+        if (const auto block = clockingEvent(event->expr))
+            return {sir::Operand::slot(*block), "event"};
+        if (event->expr.type->isEvent()) {
+            const auto named = staticEvent(event->expr, clock.at);
+            propertyEvents_.emplace_back(named, clock.at);
+            return {sir::Operand::slot(named), "event"};
+        }
+    }
+    sir::ClockingBlock block;
+    clockingTerms(timing, clock.at, block);
+    sir::Slot storage;
+    storage.name = "$clock." + std::to_string(design_.slots.size());
+    storage.type = {sir::TypeKind::Event, 0};
+    storage.instance = instance_;
+    block.event = sir::SlotId{static_cast<std::uint32_t>(design_.slots.size())};
+    block.instance = instance_;
+    block.loc = loc(clock.at);
+    design_.slots.push_back(std::move(storage));
+    design_.clockingBlocks.push_back(std::move(block));
+    return {sir::Operand::slot(design_.clockingBlocks.back().event), "event"};
+}
+
+// The slot of a named event that is a static variable.
+sir::SlotId Lowerer::staticEvent(const ast::Expression& e, slang::SourceLocation at) {
+    const ast::Symbol* symbol = namedSymbol(e);
+    if (symbol == nullptr || findFrameVar(*symbol) || !inSlot(*symbol))
+        unsupported(at, "a clock that is not a static event");
+    const auto slot = slotOf(symbol->as<ast::ValueSymbol>(), at);
+    if (!design_.slot(slot).dims.empty()) unsupported(at, "a clock that is not a static event");
+    return slot;
+}
+
+// An event variable that is assigned names another event from then on
+// (15.5.5.1), which a property's clock does not follow.
+void Lowerer::checkPropertyEvents() {
+    const auto writes = [](const auto& ranges, sir::SlotId slot) {
+        return std::ranges::any_of(ranges, [&](const auto& r) { return r.slot == slot; });
+    };
+    for (const auto& [slot, at] : propertyEvents_)
+        if (std::ranges::any_of(design_.processes,
+                                [&](const auto& p) { return writes(p.writes, slot); }) ||
+            std::ranges::any_of(subWrites_,
+                                [&](const auto& sub) { return writes(sub.second, slot); }))
+            report(at, "a clock that is an event variable with assignments");
 }
 
 void Lowerer::resolveAssertionSites() {

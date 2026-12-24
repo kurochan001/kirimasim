@@ -1670,3 +1670,38 @@ the seven-tick fallback applies only when every condition for that declared
 source/destination pair is disabled. Conditions are read at changed functional
 arrival. A condition-only change does not retime pending output. A local static
 integral expression and constant selections are supported. P6 added vector terminals, conditional edge-sensitive paths, pulse control, SDF annotation and timing checks. Passive paths remain unsupported. [P6 limits](notes/p6-timing-plan.md)
+
+## Clocks of concurrent properties
+
+A concurrent property can be clocked by any clocking event of one kind (16.5, 16.16):
+
+| Clock | Example |
+| --- | --- |
+| An edge or any change, also of a vector or a bit | `@(negedge clk)`, `@(edge clk)`, `@(state)` |
+| A condition | `@(posedge clk iff en)`: `en` has its value at the edge |
+| Several terms | `@(posedge clk or negedge rst_n)` |
+| A named event | `@(sampled)` |
+| A clocking block | `@(cb)`, or its name in `default clocking` |
+| The global clock | `@$global_clock`, with `global clocking @(clk1 or clk2); endclocking` |
+
+```systemverilog
+module top;
+  logic clk = 0, req = 0, ack = 0;
+  clocking cb @(negedge clk);
+    input req, ack;
+    property answered; req |=> ack; endproperty
+  endclocking
+  assert property (cb.answered) $display("%0t pass", $time);
+    else $display("%0t fail", $time);
+  assert property (@(cb) cb.ack |-> $past(req));
+  always #5 clk = !clk;
+  initial begin
+    #7 req = 1;
+    #10 req = 0; ack = 1;
+    #10 ack = 0;
+    #10 $finish;
+  end
+endmodule
+```
+
+`cb.ack` in a property is the value that the block sampled, which must be sampled with `#1step`; another skew is an error. Not supported: a sampled-value function of such an input, `$future_gclk` and the like, a sequence as an event, and properties on several clocks. [Rules](spec/ASSERTION_COVERAGE_SPEC.md)

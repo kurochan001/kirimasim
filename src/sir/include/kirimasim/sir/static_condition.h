@@ -79,4 +79,8 @@ bool propertyContainerCast(const Subroutine& guard);
 /// An automatic predicate helper may only compute from its own inputs,
 /// including through calls to other helpers (16.5.1, 16.6).
 bool propertyFunction(const Design& design, SubroutineId root);
+
+/// Whether the slot is a clockvar that a clocking block samples: a property
+/// reads it as it is in Observed (16.5.1, 16.18).
+bool isClockingInput(const Design& design, SlotId slot);
 }  // namespace kirimasim::sir

@@ -250,6 +250,17 @@ ITEMS = [
     ("fixed_rows_associative", "int «»x[string][2];", "type 'int$[0:1]'"),
     ("sequence_declaration", "logic sa, sb;\n  sequence «»sq; sa ##1 sb; endsequence",
      "sequence declaration"),
+    # Clocks of concurrent properties (ASSERTION_COVERAGE_SPEC.md, "Clocks of
+    # concurrent properties").
+    ("property_clock_assigned_event",
+     "event e, f;\n  initial e = f;\n  check: assert property (@(«»e) 1);",
+     "a clock that is an event variable with assignments"),
+    ("property_clock_event_iff", "event e;\n  bit en;\n  check: assert property (@(«»e iff en) 1);",
+     "an event as a term of a clocking event"),
+    ("property_clockvar_history",
+     "bit ck, a;\n  clocking cb @(negedge ck); input a; endclocking\n"
+     "  check: assert property (@(cb) $past(«»cb.a));",
+     "a history of a clocking block input"),
     # A built-in class has no place in the source; the report names the
     # variable.
     ("process_variable", "process «»pv;", "type 'std::process'"),

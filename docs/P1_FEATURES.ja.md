@@ -1581,3 +1581,38 @@ endmodule
 組について、条件がすべて無効なら7 tickの既定パスを使います。条件は、変化した機能値が到着する
 時点で読みます。条件だけの変化では予約済みの出力期限を変えません。ローカルなstatic整数式と
 定数選択に対応します。P6 ではベクトル端子、条件付きエッジ依存パス、パルス制御、SDF の反映、タイミングチェックを追加しました。受動接続のパスは未対応です。[P6 の範囲](notes/p6-timing-plan.ja.md)
+
+## 並行プロパティのクロック
+
+並行プロパティのクロックに、次のどのクロッキングイベントでも使えます（16.5、16.16）。
+
+| クロック | 例 |
+| --- | --- |
+| エッジまたは値の変化。ベクタやその 1 ビットでもよい | `@(negedge clk)`、`@(edge clk)`、`@(state)` |
+| 条件付き | `@(posedge clk iff en)`。`en` はエッジの時点の値 |
+| 複数の項 | `@(posedge clk or negedge rst_n)` |
+| 名前付きイベント | `@(sampled)` |
+| クロッキングブロック | `@(cb)`、または `default clocking` に指定した名前 |
+| グローバルクロック | `@$global_clock`。宣言は `global clocking @(clk1 or clk2); endclocking` |
+
+```systemverilog
+module top;
+  logic clk = 0, req = 0, ack = 0;
+  clocking cb @(negedge clk);
+    input req, ack;
+    property answered; req |=> ack; endproperty
+  endclocking
+  assert property (cb.answered) $display("%0t pass", $time);
+    else $display("%0t fail", $time);
+  assert property (@(cb) cb.ack |-> $past(req));
+  always #5 clk = !clk;
+  initial begin
+    #7 req = 1;
+    #10 req = 0; ack = 1;
+    #10 ack = 0;
+    #10 $finish;
+  end
+endmodule
+```
+
+プロパティの中の `cb.ack` は、ブロックがサンプルした値です。`#1step` でサンプルする必要があり、ほかのスキューはエラーになります。そのような入力のサンプル値関数、`$future_gclk` など次のティックを読む関数、イベントとしてのシーケンス、複数のクロックを持つプロパティには対応していません。[規則](spec/ASSERTION_COVERAGE_SPEC.ja.md)

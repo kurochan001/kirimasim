@@ -244,6 +244,15 @@ unsupported_matrix/net_unpacked_init.sv:3:8: error: unsupported: assignment to a
 unsupported_matrix/net_unpacked_init.sv:7:8: error: unsupported: assignment to a whole unpacked array (not implemented yet)
 unsupported_matrix/net_unpacked_init.sv:9:10: error: unsupported: assignment to a whole unpacked array (not implemented yet)
 unsupported_matrix/port_ref.sv:2:24: error: unsupported: ref port (not implemented yet)
+unsupported_matrix/property_clock_assigned_event.sv:11:29: error: unsupported: a clock that is an event variable with assignments (not implemented yet)
+unsupported_matrix/property_clock_assigned_event.sv:15:31: error: unsupported: a clock that is an event variable with assignments (not implemented yet)
+unsupported_matrix/property_clock_assigned_event.sv:5:29: error: unsupported: a clock that is an event variable with assignments (not implemented yet)
+unsupported_matrix/property_clock_event_iff.sv:11:29: error: unsupported: an event as a term of a clocking event (not implemented yet)
+unsupported_matrix/property_clock_event_iff.sv:15:31: error: unsupported: an event as a term of a clocking event (not implemented yet)
+unsupported_matrix/property_clock_event_iff.sv:5:29: error: unsupported: an event as a term of a clocking event (not implemented yet)
+unsupported_matrix/property_clockvar_history.sv:11:39: error: unsupported: a history of a clocking block input (not implemented yet)
+unsupported_matrix/property_clockvar_history.sv:15:41: error: unsupported: a history of a clocking block input (not implemented yet)
+unsupported_matrix/property_clockvar_history.sv:5:39: error: unsupported: a history of a clocking block input (not implemented yet)
 unsupported_matrix/sformat_const_too_many.sv:11:23: error: too many arguments for the format
 unsupported_matrix/sformat_const_too_many.sv:14:23: error: too many arguments for the format
 unsupported_matrix/sformat_const_too_many.sv:17:23: error: too many arguments for the format

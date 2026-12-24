@@ -13,6 +13,13 @@
 
 namespace kirimasim::sir {
 
+bool isClockingInput(const Design& design, SlotId slot) {
+    return std::ranges::any_of(design.clockingBlocks, [&](const ClockingBlock& block) {
+        return std::ranges::any_of(block.inputs,
+                                   [&](const ClockingInput& in) { return in.target == slot; });
+    });
+}
+
 bool propertyContainerCast(const Subroutine& guard) {
     std::vector<TempId> values;
     for (const auto& block : guard.blocks)

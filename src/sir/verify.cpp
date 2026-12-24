@@ -485,6 +485,12 @@ private:
     std::vector<VerifyError> errors_;
     std::map<std::string_view, DpiSignature> dpiSignatures_;
 
+    bool staticEvent(SlotId id) const {
+        if (id.index() >= d_.slots.size()) return false;
+        const Slot& s = d_.slot(id);
+        return s.type.kind == TypeKind::Event && s.dims.empty() && s.subroutine == kNone;
+    }
+
     void checkClocking() {
         std::set<SlotId> targets, events;
         std::set<SlotId> sources, outputs;
@@ -689,9 +695,9 @@ private:
                             }
                     }
                     const auto& c = term.range;
-                    if (events.contains(c.slot)) {
+                    if (events.contains(c.slot) || staticEvent(c.slot)) {
                         if (term.edge != Edge::Any || c != SlotRange{c.slot})
-                            bad("history needs a whole unqualified clocking block event");
+                            bad("history needs a whole unqualified event");
                         return;
                     }
                     if (!validSlotRange(d_, c) || !isIntegral(d_.slot(c.slot).type) ||
@@ -4358,9 +4364,11 @@ private:
                     const auto& clock = ops[1];
                     if (clock.kind != Operand::Kind::Slot || clock.id >= d_.slots.size() ||
                         clock.lsb || clock.width || clock.firstElem || clock.numElems ||
-                        !d_.slots[clock.id].dims.empty() || !isIntegral(ty(1)) ||
-                        ty(1).width != 1 || !word(2, "posedge"))
-                        bad("concurrent property needs a whole one-bit posedge clock");
+                        !d_.slots[clock.id].dims.empty() ||
+                        !(word(2, "posedge") ? isIntegral(ty(1)) && ty(1).width == 1
+                                             : word(2, "event") && staticEvent(clock.asSlot())))
+                        bad("concurrent property needs a whole one-bit posedge clock or a "
+                            "static event");
                     if (!word(3, "cover") && !word(3, "assert") && !word(3, "assume"))
                         bad("invalid concurrent property kind");
                     // Guards and items, then the slots of the local variables
@@ -4482,6 +4490,7 @@ private:
                                          ins.operands[0].kind != Operand::Kind::Slot ||
                                          (!std::ranges::contains(locals,
                                                                  ins.operands[0].asSlot()) &&
+                                          !isClockingInput(d_, ins.operands[0].asSlot()) &&
                                           std::ranges::none_of(
                                               d_.sampledInputs, [&](const auto& sample) {
                                                   const auto slot = ins.operands[0].asSlot();

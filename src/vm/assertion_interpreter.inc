@@ -244,7 +244,14 @@ bool assertControl(const sir::Instr& in) {
 bool bindProperty(Frame& frame, const sir::Instr& site) {
     const auto& ops = site.operands;
     kernel::PropertyBinding binding;
-    binding.clock = kernelSlot(ops[1].asSlot());
+    if (ops[2].text == "event") {
+        // A null event never occurs (15.5.5.1).
+        const auto handle = *store_.element(kernelSlot(ops[1].asSlot()), 0);
+        binding.event = handle == 0 ? kernel::EventId{kernel::kNone}
+                                    : kernel::EventId{static_cast<std::uint32_t>(handle - 1)};
+    } else {
+        binding.clock = kernelSlot(ops[1].asSlot());
+    }
     // Guards and items, then the slots of the local variables, then an
     // optional constant site (SIR_SPEC.md 5.12).
     const bool hasSite = ops.back().kind == Operand::Kind::Const;
@@ -311,8 +318,13 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
                             (sample.clock->previous == read.slot ||
                              std::ranges::contains(sample.clock->earlier, read.slot)));
                 });
-                if (row == d_.sampledInputs.end()) return false;
-                binding.sampledInputs.push_back(kernelSlot(row->source.slot));
+                if (row != d_.sampledInputs.end())
+                    binding.sampledInputs.push_back(kernelSlot(row->source.slot));
+                else if (sir::isClockingInput(d_, read.slot))
+                    // The block samples it (16.18); read as it is now.
+                    binding.sampledInputs.push_back(kernelSlot(read.slot));
+                else
+                    return false;
             }
         }
     }
