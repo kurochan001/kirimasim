@@ -556,6 +556,15 @@ std::string toText(const Design& d) {
                                                   : std::to_string(assertion.predicates[p]));
             out += ')';
         }
+        const auto places = [&](const char* word, const std::vector<ModelPlace>& at) {
+            for (const auto& place : at)
+                out += word + std::string(place.body.kind == Owner::Kind::Process ? " p" : " s") +
+                       std::to_string(place.body.id) + ":bb" + std::to_string(place.block.index()) +
+                       ":" +
+                       (place.instr == ModelPlace::kStart ? "start" : std::to_string(place.instr));
+        };
+        places(" at", row.places);
+        places(" after", row.ends);
         out += '\n';
     }
     for (std::size_t i = 0; i < d.instances.size(); ++i) {

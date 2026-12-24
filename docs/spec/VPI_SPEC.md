@@ -534,6 +534,46 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Not provided yet.** The assertions of checkers have no objects, and so neither callbacks nor controls by a handle. The coverage of assertions (40.5) is part V9.
 
+### Callbacks on statements
+
+*Approved 2026-12-24 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-running-objects-proposal.md), part V7a).*
+
+`vpi_register_cb` takes these reasons of 38.36.1. The object of the call names the statements, which are chosen when the callback is registered. One callback stands for all of them, behind one handle.
+
+| Reason | When | Object of the registration | `obj` in the call | `value` |
+| --- | --- | --- | --- | --- |
+| `cbStmt` | A statement is about to execute | A statement, a process, a scope or an instance | The statement | NULL |
+| `cbForce`, `cbRelease` | A `force` or `release` has executed | The statement, a whole variable or net, a bit of a net, or NULL for all in the design | The statement | That of the left-hand side |
+| `cbAssign`, `cbDeassign` | A procedural `assign` or `deassign` has executed | The statement, or a whole variable | The statement | That of the left-hand side |
+| `cbDisable` | A `disable` has ended the activity of what it names | A named block, a task, a function, or the call of a system task or function inside one of these | The registered object | NULL |
+| `cbValueChange` | An event has been triggered | A `->` or `->>` statement | The statement | NULL |
+
+**What a scope holds (38.36.1.3).** A callback on a process or a scope hears of every statement in it, also in the blocks inside it. That on an instance does not hear of the instances below it. A routine or a class has its own statements, wherever it is called: a callback on a module hears of the call, and one on the routine of what the routine does. The statements of a class belong to its definition, and one callback hears of every specialization.
+
+**Order.** A statement is told before the statements in it, and a callback runs in the process that executes the statement. A callback that is placed on a statement during a callback of that statement hears of the next execution. After a callback that ends the simulation or the process, the statement does not execute.
+
+**Loops (Table 38-6).**
+
+| Loop | Told |
+| --- | --- |
+| `while` | Before each evaluation of the condition |
+| `for` | Before the header is evaluated, and then before the step of each iteration |
+| `repeat`, `forever` | At the start, and before each later iteration |
+| `do`-`while` | At the start, and before each evaluation of the condition (the table does not name it) |
+| `foreach` | At the start only (the table does not name it) |
+
+An assignment in the header of a `for` is a statement of its own.
+
+**An event control that starts a process.** The `@` of `always @(posedge clk)` is a statement, and the process waits at it from the start of the simulation. A callback that is registered by then is called at the start, and again each time the process comes back to it.
+
+**Left-hand sides.** A callback on a signal hears of the statements whose left-hand side has a bit in common with it. The value of a concatenation is that of all its parts. The format of the value follows the registration, as for `cbValueChange`. A force by `vpi_put_value` is no statement and is not told.
+
+**What is refused.** The registration fails with a reason for an object of another kind, for a bit-select of a variable (38.36.1), and for a statement that never has the reason.
+
+**The run.** Generated code does not stop at statements. The first of these callbacks therefore leaves the rest of the run to the VM, where only an instruction with a callback pays for it.
+
+**Not provided yet.** The statements inside `randcase` and `randsequence` have no objects, and so no callbacks. `vpiStmt` of a frame is part V7b.
+
 ### Module paths, timing checks and their delays (P6 M7)
 
 *Approved 2026-12-06 under the maintainer's standing approval of the recommended choices ([M7 proposal](../notes/p6-vpi-delays-proposal.md), sections 2 to 4, which give the full rules). Where this section and the proposal differ, this section holds. The objects are implemented in M7 step 1 and `vpi_get_delays` in step 2 (2026-12-06, [record](../notes/p6-vpi-delays-execution.md)); `vpi_put_delays` on module paths in step 3 and on timing checks in step 4 (same day, same record), which ends M7.*

@@ -278,7 +278,8 @@ record ModelNumber modelNumber property value
 record ModelText modelText property value
 record ModelLink modelLink relation rows ?copies
 record ModelAssertion modelAssertion site ?predicates
-record ModelObject modelObject type ?declared ?name ?scope ?reads ?site ?value location ?numbers ?texts ?links ?overrides ?asserts
+record ModelPlace modelPlace body block instr
+record ModelObject modelObject type ?declared ?name ?scope ?reads ?site ?value location ?numbers ?texts ?links ?overrides ?asserts ?places ?ends
 record StrengthRange strengthRange lo hi
 record StrengthNode strengthNode target kind component initial loc
 record StrengthOrigin strengthOrigin node owner initial kind loc

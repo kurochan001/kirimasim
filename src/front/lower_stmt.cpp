@@ -72,6 +72,11 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
         b_.classPrologueDeclarations.end())
         return;
     if (b_.dead) return;  // unreachable code is dropped
+    // Table 38-6: these two execute where each of their iterations begins, and
+    // a for loop before what its header declares.
+    if (s.kind != ast::StatementKind::WhileLoop && s.kind != ast::StatementKind::ForeverLoop &&
+        !(s.kind == ast::StatementKind::ForLoop && !s.as<ast::ForLoopStatement>().loopVars.empty()))
+        placeStatement(&s);
     if (lineCoverage_ && (b_.isSub || !proc().armBeforeStart || b_.block != sir::kEntryBlock))
         hitStatement(s);
     const slang::SourceLocation sl = startOf(s);
@@ -79,8 +84,17 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
     switch (s.kind) {
         case ast::StatementKind::Empty: return;
         case ast::StatementKind::List:
-            for (const ast::Statement* item : s.as<ast::StatementList>().list)
+            for (const auto list = s.as<ast::StatementList>().list; const auto* item : list) {
+                if (const auto* v = item->as_if<ast::VariableDeclStatement>())
+                    // A for loop executes before the variables that its header
+                    // declares are set, though they are statements before it.
+                    for (const auto* loop : list)
+                        if (const auto* f = loop->as_if<ast::ForLoopStatement>();
+                            f != nullptr && !f->loopVars.empty() &&
+                            f->loopVars.front() == &v->symbol)
+                            placeStatement(f);
                 lowerStatement(*item);
+            }
             return;
         case ast::StatementKind::Block: {
             const auto& b = s.as<ast::BlockStatement>();
@@ -157,6 +171,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
         }
         case ast::StatementKind::VariableDeclaration: {
             const auto& v = s.as<ast::VariableDeclStatement>().symbol;
+            placeStatement(&v);
             // The default initial value (6.8, table 6-7): x, 0, 0.0 or "".
             const auto initial = [&](Type t, bool eligible = true) {
                 if (t.kind == sir::TypeKind::String) return stringConstant("");
@@ -350,8 +365,10 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
             // statements of their own just before the loop, which set them.
             for (const ast::VariableSymbol* v : f.loopVars)
                 frameVarOf(*v, sl);
-            for (const ast::Expression* init : f.initializers)
+            for (const ast::Expression* init : f.initializers) {
+                placeStatement(init);
                 lowerExpr(*init);
+            }
             const sir::BlockId cond = newBlock();
             jump(cond, sl);
             setBlock(cond);
@@ -374,8 +391,11 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
             if (!b_.dead) jump(continueTarget(loop), sl);
             if (b_.loops[loop].continueTo != sir::kNone) {
                 setBlock(b_.loops[loop].continueTo);
-                for (const ast::Expression* step : f.steps)
+                placeStatement(&s);
+                for (const ast::Expression* step : f.steps) {
+                    placeStatement(step);
                     lowerExpr(*step);
+                }
                 jump(cond, sl);
             }
             endLoop(loop);
@@ -434,12 +454,15 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                 Loop{.named = b_.named.size(), .lexicalDepth = b_.lexicalStack.size()});
             // A negative, x or z count runs the body no times: gt gives 0
             // or x, and br.if takes x as false.
-            const Val left = emit(Op::Fload, n.type, {Operand::frame(fv)}, sl);
-            const Type bt = sir::isFourState(n.type) ? sir::u4(1) : sir::u2(1);
-            const Val more = emit(Op::Gt, bt, {left.op, constant(n.type, 0).op}, sl);
+            const auto whileLeft = [&](sir::BlockId next) {
+                const Val left = emit(Op::Fload, n.type, {Operand::frame(fv)}, sl);
+                const Type bt = sir::isFourState(n.type) ? sir::u4(1) : sir::u2(1);
+                const Val more = emit(Op::Gt, bt, {left.op, constant(n.type, 0).op}, sl);
+                terminate(Op::BrIf,
+                          {more.op, Operand::block(next), Operand::block(breakTarget(loop))}, sl);
+            };
             const sir::BlockId body = newBlock();
-            terminate(Op::BrIf, {more.op, Operand::block(body), Operand::block(breakTarget(loop))},
-                      sl);
+            whileLeft(body);
             setBlock(body);
             const Val left2 = emit(Op::Fload, n.type, {Operand::frame(fv)}, sl);
             const Val dec = emit(Op::Sub, n.type, {left2.op, constant(n.type, 1).op}, sl);
@@ -448,7 +471,16 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
             if (!b_.dead) jump(continueTarget(loop), sl);
             if (b_.loops[loop].continueTo != sir::kNone) {
                 setBlock(b_.loops[loop].continueTo);
-                jump(cond, sl);
+                if (foreignEnabled_) {
+                    // Table 38-6: every iteration after the first is a place of
+                    // its own, and the count that runs out is none.
+                    const sir::BlockId again = newBlock();
+                    whileLeft(again);
+                    setBlock(again);
+                    placeStatement(&s);
+                    jump(body, sl);
+                } else
+                    jump(cond, sl);
             }
             endLoop(loop);
             return;
@@ -458,6 +490,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
             const sir::BlockId cond = newBlock();
             jump(cond, sl);
             setBlock(cond);
+            placeStatement(&s);
             const std::size_t loop = b_.loops.size();
             b_.loops.push_back(
                 Loop{.named = b_.named.size(), .lexicalDepth = b_.lexicalStack.size()});
@@ -484,6 +517,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
             if (!b_.dead) jump(continueTarget(loop), sl);
             if (b_.loops[loop].continueTo != sir::kNone) {
                 setBlock(b_.loops[loop].continueTo);
+                placeStatement(&s);
                 const Val c = lowerCondition(w.cond);
                 terminate(Op::BrIf, {c.op, Operand::block(body), Operand::block(breakTarget(loop))},
                           sl);
@@ -497,6 +531,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
             const sir::BlockId body = newBlock();
             jump(body, sl);
             setBlock(body);
+            placeStatement(&s);
             const std::size_t loop = b_.loops.size();
             b_.loops.push_back(
                 Loop{.named = b_.named.size(), .lexicalDepth = b_.lexicalStack.size()});
@@ -515,6 +550,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
             std::vector<Operand> ops{eventOperand(et.target, sl)};
             if (!et.isNonBlocking) {
                 emitVoid(Op::Trigger, std::move(ops), sl);
+                placeStatement(&s, true);
                 return;
             }
             if (et.timing != nullptr) {
@@ -523,6 +559,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
                 ops.push_back(delayValue(et.timing->as<ast::DelayControl>().expr, sl).op);
             }
             emitVoid(Op::TriggerNb, std::move(ops), sl);
+            placeStatement(&s, true);
             return;
         }
         case ast::StatementKind::Disable: lowerDisable(s.as<ast::DisableStatement>()); return;
@@ -536,6 +573,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
         }
         case ast::StatementKind::ProceduralAssign:
             lowerOverride(s.as<ast::ProceduralAssignStatement>());
+            placeStatement(&s, true);
             return;
         case ast::StatementKind::ProceduralDeassign: {
             // deassign and release end the holds of their level on the
@@ -545,6 +583,7 @@ void Lowerer::lowerStatement(const ast::Statement& s) {
             for (const HeldTarget& h : heldTargets(d.lvalue, sl))
                 ops.push_back(h.range);
             emitVoid(Op::OverrideStop, std::move(ops), sl);
+            placeStatement(&s, true);
             return;
         }
         case ast::StatementKind::Break: {
@@ -1050,6 +1089,7 @@ void Lowerer::lowerDisable(const ast::DisableStatement& d) {
     if (sym->kind == ast::SymbolKind::Subroutine) {
         // Every call of the task ends (9.6.2).
         const sir::SubroutineId id = subroutineOf(sym->as<ast::SubroutineSymbol>(), sl);
+        placeStatement(&d, true);
         emitVoid(Op::DisableTask, {Operand::subroutine(id)}, sl);
         return;
     }
@@ -1067,10 +1107,13 @@ void Lowerer::lowerDisable(const ast::DisableStatement& d) {
         Body::Named& n = b_.named[at];
         unwindLexical(n.lexicalDepth, sl);
         if (!n.exit) n.exit = newBlock();
+        placeStatement(&d, true);
         terminate(Op::Br, {Operand::block(*n.exit)}, sl);
         return;
     }
-    emitVoid(Op::DisableScope, {Operand::scope(scopeOf(*sym))}, sl);
+    const auto scope = scopeOf(*sym);
+    placeStatement(&d, true);
+    emitVoid(Op::DisableScope, {Operand::scope(scope)}, sl);
     // A block around it ends here; the kernel goes on at its exit.
     if (at == b_.named.size()) return;
     if (const std::optional<sir::BlockId> exit = b_.named[at].exit)
@@ -1840,6 +1883,7 @@ void Lowerer::deferAction(const ast::Statement* action, bool final, slang::Sourc
         for (std::size_t i = 0; i < passed.size(); ++i)
             substitutions_[passed[i]] = emit(Op::Fload, values[i].type,
                                              {Operand::frame(static_cast<sir::FrameVarId>(i))}, sl);
+        if (action != nullptr) placeStatement(action);
         if (lineCoverage_ && action != nullptr) hitStatement(*action);
         if (call == nullptr)
             emitVoid(Op::Syscall, defaultFailure(), sl, sir::ErrorOrigin::DefaultAssertion);
@@ -1848,6 +1892,7 @@ void Lowerer::deferAction(const ast::Statement* action, bool final, slang::Sourc
         else
             lowerCall(*call);
         terminate(Op::Ret, {}, sl);
+        finishLexical();
     } catch (const Unsupported&) {
         substitutions_.clear();
         b_ = std::move(saved);

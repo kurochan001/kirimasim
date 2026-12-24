@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VPI gives the connections of a design: ports with both sides and their bits, the declarations of ports and arguments, the drivers and loads of nets and variables, also through the hierarchy, and the properties of net declarations (37.13 to 37.17, 37.21, 37.46) ([VPI_SPEC](docs/spec/VPI_SPEC.md#connections)).
 - `input` and `output` ports made of several signals, such as `module m(.p({a, b[5:2]}))`, run, also with signals of different directions in one port (23.2.2.1). A connection of another width is extended or cut as for one port. A call that changes something, in a connection that goes to several signals, is reported as unsupported.
 - Tagged unions and pattern matching run everywhere: `tagged M value`, unpacked tagged unions with members of any type, `case … matches`, and `matches` in `if` and `?:` (7.3.2, 11.9, 12.6). `%p` prints them as `'{tag:value}`. Unpacked tagged unions are not in waveforms.
+- VPI applications hear of statements: `cbStmt` before a statement executes, on one statement or on everything in a process, a scope or an instance, `cbForce`, `cbRelease`, `cbAssign` and `cbDeassign` with the value of the left-hand side, `cbDisable`, and `cbValueChange` on an event trigger (38.36.1) ([VPI_SPEC](docs/spec/VPI_SPEC.md#callbacks-on-statements)).
 
 ### Changed
 
@@ -40,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VPI gives a packed structure, a packed union and a packed array of them as `vpiStructVar`, `vpiUnionVar` and `vpiPackedArrayVar`, not as `vpiLogicVar` or `vpiBitVar`, and a net the type of its data type, such as `vpiStructNet` or `vpiEnumNet` (37.16, 37.17). `vpiParent` of an array that is no part of another object is NULL.
 - `vpiFullName` of a package ends with `::` (37.10), so that it differs from a module of the same name.
 - Reading or writing a member of a packed tagged union that its tag does not name ends the run with an error (11.9). It returned the bits of the other member.
+- The `obj` that a `cbForce` callback gets is the `force` statement, not the signal, as 38.36.1 says. The left-hand side is its `vpiLhs`.
 
 ### Fixed
 

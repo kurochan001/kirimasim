@@ -16,54 +16,9 @@
 
 namespace kirimasim::kernel {
 namespace {
-constexpr bool statementType(int type) noexcept {
-    switch (type) {
-        case vpiBegin:
-        case vpiNamedBegin:
-        case vpiFork:
-        case vpiNamedFork:
-        case vpiIf:
-        case vpiIfElse:
-        case vpiCase:
-        case vpiFor:
-        case vpiForeachStmt:
-        case vpiWhile:
-        case vpiRepeat:
-        case vpiDoWhile:
-        case vpiForever:
-        case vpiWait:
-        case vpiWaitFork:
-        case vpiOrderedWait:
-        case vpiDelayControl:
-        case vpiEventControl:
-        case vpiEventStmt:
-        case vpiAssignment:
-        case vpiAssignStmt:
-        case vpiDeassign:
-        case vpiForce:
-        case vpiRelease:
-        case vpiDisable:
-        case vpiDisableFork:
-        case vpiNullStmt:
-        case vpiReturnStmt:
-        case vpiBreak:
-        case vpiContinue:
-        case vpiTaskCall:
-        case vpiSysTaskCall:
-        case vpiMethodTaskCall:
-        case vpiFuncCall:
-        case vpiSysFuncCall:
-        case vpiMethodFuncCall:
-        case vpiExpectStmt: return true;
-        default: return assertionType(type);
-    }
-}
 constexpr bool callType(int type) noexcept {
     return type == vpiTaskCall || type == vpiSysTaskCall || type == vpiMethodTaskCall ||
            type == vpiFuncCall || type == vpiSysFuncCall || type == vpiMethodFuncCall;
-}
-constexpr bool processType(int type) noexcept {
-    return type == vpiInitial || type == vpiAlways || type == vpiFinal;
 }
 constexpr bool primitiveType(int type) noexcept {
     return type == vpiGate || type == vpiSwitch || type == vpiUdp;
@@ -488,10 +443,12 @@ unsigned arrowsOf(int type, PLI_INT32 relation) {
 }
 }  // namespace
 
-void Vpi::model(ModelSource source, ModelEffect effect, ModelInstance instance, void* owner) {
+void Vpi::model(ModelSource source, ModelEffect effect, ModelInstance instance, ModelWatch watch,
+                void* owner) {
     implementation().modelSource = source;
     implementation().modelEffect = effect;
     implementation().modelInstance = instance;
+    implementation().modelWatch = watch;
     implementation().modelOwner = owner;
 }
 
@@ -813,26 +770,33 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::modelItems(vpiHandle reference,
     return items;
 }
 
-vpiHandle Vpi::Impl::modelProcess(const VpiModelObject& statement) {
+std::uint32_t Vpi::Impl::holderOf(std::uint32_t row) {
     if (modelOwners.empty()) {
         modelOwners.assign(model.size(), UINT32_MAX);
         for (std::uint32_t i = 0; i < model.size(); ++i)
             for (const auto& link : model[i].links) {
                 // A disable statement names a block, and does not hold it.
                 if (link.relation == vpiExpr) continue;
+                // The specializations of a class name the statements of its
+                // definition, and neither hold them.
                 for (const auto row : link.rows)
                     if (modelOwners[row] == UINT32_MAX &&
+                        (model[row].scope == i || model[row].scope == model[i].scope) &&
                         (statementType(model[row].type) || model[row].type == vpiCaseItem ||
                          model[row].type == vpiRepeatControl))
                         modelOwners[row] = i;
             }
     }
+    return modelOwners[row];
+}
+
+vpiHandle Vpi::Impl::modelProcess(const VpiModelObject& statement) {
     // A statement of a task or a function is in no process. No design is
     // deeper than it has rows.
-    auto row = modelOwners[static_cast<std::size_t>(&statement - model.data())];
+    auto row = holderOf(static_cast<std::uint32_t>(&statement - model.data()));
     for (std::size_t steps = 0; row < model.size() && steps < model.size(); ++steps) {
         if (processType(model[row].type)) return modelHandle(row);
-        row = modelOwners[row];
+        row = holderOf(row);
     }
     return nullptr;
 }

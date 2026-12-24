@@ -215,7 +215,8 @@ enum class ScalarOp : std::uint8_t {
     WaitDelay,
     Br,
     BrIf,
-    Ret
+    Ret,
+    Watched,  ///< Left to runBody, as a statement with a callback is here.
 };
 
 /// A decoded, one-word instruction. Offsets stay valid when callbacks grow temps.
@@ -225,7 +226,7 @@ struct ScalarCode {
     std::array<std::uint32_t, 3> inputs{};
     std::uint32_t result = 0;
     std::uint32_t slot = 0, element = 0, lsb = 0;
-    std::uint16_t runLength = 0;  ///< On the first word of a consecutive decoded run.
+    std::uint16_t runLength = 0;  ///< The words from here to the end of a consecutive run.
     ScalarOp op = ScalarOp::Ret;
     std::array<std::uint8_t, 3> inputWidths{};
     std::uint8_t width = 0, count = 0, partWidth = 0, constantInputs = 0;
@@ -284,7 +285,13 @@ struct InstrInfo {
     bool wide = false;
     /// Whether all value types are integral, ignoring a void result.
     bool integralOnly = false;
-    bool objectOp : 1 = false;
+    /// What the loop does before or instead of the instruction's own case. One
+    /// question for all of them, as most instructions have none.
+    enum Apart : std::uint8_t {
+        kObjectOp = 1,
+        kWatched = 2,  ///< A statement with a callback is about to execute, or has.
+    };
+    std::uint8_t apart = 0;
     bool containerOp : 1 = false;
     bool containerMutation : 1 = false;
     sir::PostponedAccess postponed = sir::PostponedAccess::Local;
@@ -1291,6 +1298,9 @@ public:
         for (const auto p : freeSets)
             if (!bindFreeSet(d_.processes[p]))
                 return {kernel::EndReason::Internal, "registration of free variables failed"};
+        if (interpretsAll_)
+            for (auto& f : frames_)
+                interpretFrame(f);
         prepareCombGroup();
         prepareLevels();
         prepareClockedRuns();
@@ -1317,6 +1327,7 @@ public:
         // Steps 4 to 7 of SCHEDULER_SPEC.md 6.1, in that order, however the
         // source orders the procedures. The networks of strengths are first
         // solved at the end of step 4, from what its processes drive.
+        startStatements();
         kernel::startTimeZero(
             conts, alwayses, initials, combs, [&](kernel::ProcessId k) { sched_.start(k); },
             [&] {
@@ -2577,7 +2588,7 @@ private:
     InstrInfo decode(const sir::Instr& in) {
         InstrInfo info;
         info.postponed = sir::postponedAccess(d_, in);
-        info.objectOp = sir::isObjectOp(in.op);
+        info.apart = sir::isObjectOp(in.op) ? InstrInfo::kObjectOp : 0;
         info.containerOp = sir::isContainerOp(in.op);
         info.containerMutation = sir::isContainerMutation(in.op);
         if (in.op == Op::Resolve && !in.operands.empty()) {
@@ -3971,6 +3982,7 @@ private:
         Error = static_cast<std::uint8_t>(kernel::Status::Error),
         Stop = static_cast<std::uint8_t>(kernel::Status::Stop),
         Killed = static_cast<std::uint8_t>(kernel::Status::Killed),
+        Watched = 0xfc,   ///< The words stop before watchedWord_.
         Disabled = 0xfd,  ///< A disable sends the frame to f.unwind.
         Entered = 0xfe,   ///< call.task made a new innermost call.
         Ret = 0xff,
@@ -6172,8 +6184,8 @@ private:
         std::size_t first = 0;
         const auto finishRun = [&] {
             if (first == result.size()) return;
-            result[first].runLength = static_cast<std::uint16_t>(result.size() - first);
-            first = result.size();
+            for (; first < result.size(); ++first)
+                result[first].runLength = static_cast<std::uint16_t>(result.size() - first);
         };
         for (const auto& in : instructions) {
             ScalarCode code;
@@ -6708,6 +6720,11 @@ private:
                 case ScalarOp::Ret:
                     if (word.count != 0) ret = v(0);
                     return Exit::Ret;
+                case ScalarOp::Watched:
+                    // The instruction itself takes the step that was taken here.
+                    --steps;
+                    watchedWord_ = &word;
+                    return Exit::Watched;
             }
             if (!word.checkSchedulerAfter) continue;
             if (sched_.ending()) return Exit::Stop;
@@ -6732,6 +6749,15 @@ private:
         return !sched_.ending();
     }
 
+    const ScalarCode* watchedWord_ = nullptr;
+    /// Goes on at the instruction of that word, in a block that is all words.
+    [[gnu::noinline, gnu::cold]] Exit runWatched(Frame& f, sir::BlockId b, std::uint64_t& steps,
+                                                 W4& ret) {
+        first_ = static_cast<std::size_t>(watchedWord_ -
+                                          scalarBlocks_[act_.body.index()][b.index()].data());
+        return runBody(f, b, steps, ret);
+    }
+    std::size_t first_ = 0;  ///< Where the next block to run begins.
     Exit runTransfer(Frame& f, const ScalarCode* copy, std::uint64_t& steps, bool wasStopped,
                      bool wasFinished) {
         const auto& load = copy[0];
@@ -6795,6 +6821,8 @@ private:
             result = runScalarBlock(f, proc, scalarBlocks_[index].front(), steps, stopped, finished,
                                     bodyCollects_[index], next, ret)
                          .value_or(Exit::Error);
+            if (result == Exit::Watched) [[unlikely]]
+                result = runWatched(f, sir::kEntryBlock, steps, ret);
         }
         return result == Exit::Ret ? kernel::Status::Waiting : static_cast<kernel::Status>(result);
     }
@@ -6817,7 +6845,10 @@ private:
             sir::BlockId next = sir::kNone;
             const auto result = runScalarBlock(f, p, blocks[b.index()], steps, wasStopped,
                                                wasFinished, collects, next, ret);
-            if (result) return *result;
+            if (result) {
+                if (*result != Exit::Watched) return *result;
+                return runWatched(f, b, steps, ret);
+            }
             b = next;
         }
     }
@@ -6900,15 +6931,24 @@ private:
             const auto& instrs = blocks[b.index()].instrs;
             const auto& blockInfo = metadata[b.index()];
             bool jumped = false;
-            for (std::size_t k = 0; k < instrs.size() && !jumped; ++k) {
+            std::size_t k = 0;
+            if (first_ != 0) [[unlikely]]
+                scalar = scalar.subspan(k = std::exchange(first_, 0));
+            for (; k < instrs.size() && !jumped; ++k) {
                 const sir::Instr& in = instrs[k];
                 if (!scalar.empty() && scalar.front().source == &in) {
                     const auto count = scalar.front().runLength;
                     sir::BlockId next = sir::kNone;
                     if (const auto result =
                             runScalarBlock(f, p, scalar.first(count), steps, wasStopped,
-                                           wasFinished, collectsValues, next, ret))
-                        return *result;
+                                           wasFinished, collectsValues, next, ret)) {
+                        if (*result != Exit::Watched) return *result;
+                        // On to that instruction, and then the words after it.
+                        const auto done = static_cast<std::size_t>(watchedWord_ - scalar.data());
+                        scalar = scalar.subspan(done + 1);
+                        k += done - 1;
+                        continue;
+                    }
                     if (next != sir::kNone) {
                         b = next;
                         jumped = true;
@@ -6929,7 +6969,11 @@ private:
                     return Exit::Error;
                 }
                 const auto& ops = in.operands;
-                if (blockInfo[k].objectOp) {
+                const auto apart = blockInfo[k].apart;
+                if (apart > InstrInfo::kObjectOp) [[unlikely]]
+                    if (const auto stop = statementsAt(f, in, wasStopped, wasFinished))
+                        return *stop;
+                if ((apart & InstrInfo::kObjectOp) != 0) {
                     const auto result = objectInstruction(f, in, steps);
                     if (result == Exit::Disabled && unwindsHere(f)) {
                         b = goOn(f, b, jumped);
@@ -7028,7 +7072,12 @@ private:
                     case Op::ScopeLeave: leaveScope(f, ops[0].id); break;
                     case Op::DisableScope:
                     case Op::DisableTask: {
-                        const Exit e = disable(f, in);
+                        bool any = false;
+                        const Exit e = disable(f, in, any);
+                        if (any && (blockInfo[k].apart & InstrInfo::kWatched) != 0) {
+                            toldOfDisable(in);
+                            if (sched_.ending()) return Exit::Stop;
+                        }
                         if (e == Exit::Ret) break;
                         if (e == Exit::Disabled && unwindsHere(f)) {
                             b = goOn(f, b, jumped);
@@ -9196,8 +9245,8 @@ private:
     /// after the task's call. Returns Ret when the running frame goes on
     /// after the instruction, Disabled when it goes on at f.unwind, Killed
     /// when it ended itself, or Error for a disable from a function of
-    /// what is outside it.
-    Exit disable(Frame& f, const sir::Instr& in) {
+    /// what is outside it. `any`: something ended.
+    Exit disable(Frame& f, const sir::Instr& in, bool& any) {
         const bool task = in.op == Op::DisableTask;
         // The task's body, or the scope's number (#N).
         const BodyId taskBody = task ? bodyOf(in.operands[0].asSubroutine()) : BodyId{};
@@ -9239,6 +9288,7 @@ private:
                 return Exit::Error;
             }
             if (activity == kernel::DisableActivity::EndTree) {
+                any = true;
                 if (!sched_.flushDeferredAssertions(g.kernelId)) return Exit::Stop;
                 if (!g.finished) {
                     sched_.kill(g.kernelId);
@@ -9259,6 +9309,7 @@ private:
             if (to.calls == 0 && to.exit != sir::kNone && endsAt(bodyOfProcess(g.process), to.exit))
                 g.endsByDisable = true;
             sched_.cancelWait(g.kernelId);
+            any = true;
             std::optional<std::pair<VarsId, std::size_t>> storage;
             if (plan->scope) {
                 const auto& a = g.scopes[plan->keep];

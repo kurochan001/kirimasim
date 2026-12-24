@@ -3066,9 +3066,6 @@ void Scheduler::hold(Hold level, ProcessId owner, const SlotPart& part) {
     const std::uint32_t n = part.numElems == 0 ? l.elements : part.numElems;
     const std::uint32_t lsb = part.width == 0 ? 0 : part.lsb;
     const std::uint32_t width = part.width == 0 ? l.width : part.width;
-    if (level == Hold::Force && ctx_.vpi().enabled())
-        for (std::uint32_t e = part.firstElem; e < part.firstElem + n; ++e)
-            ctx_.vpi().forceStarted(part.slot, e);
     std::vector<ProcessId>& who = h.owner[static_cast<int>(level)];
     for (std::uint32_t e = part.firstElem; e < part.firstElem + n; ++e)
         for (std::uint32_t i = lsb; i < lsb + width; ++i) {
@@ -3134,7 +3131,6 @@ void Scheduler::writeHeld(Hold level, ProcessId owner, SlotBits at, const std::u
     } else {
         showHeld(s, elem, lsb, width);
     }
-    if (level == Hold::Force && ctx_.vpi().enabled()) ctx_.vpi().forceWritten(s, elem);
 }
 
 void Scheduler::release(Hold level, const SlotPart& part) {

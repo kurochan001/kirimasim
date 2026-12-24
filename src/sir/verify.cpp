@@ -5607,6 +5607,25 @@ void verifyObjectModel(const Design& design, std::vector<VerifyError>& errors) {
             if (!std::ranges::all_of(assertion.predicates, known))
                 fail(i, "the row of a predicate out of range");
         }
+        const auto exists = [&](const ModelPlace& place) {
+            const auto* blocks =
+                place.body.kind == Owner::Kind::Process && place.body.id < design.processes.size()
+                    ? &design.process(place.body.asProcess()).blocks
+                : place.body.kind == Owner::Kind::Subroutine &&
+                        place.body.id < design.subroutines.size()
+                    ? &design.subroutine(place.body.asSubroutine()).blocks
+                    : nullptr;
+            return blocks != nullptr && place.block.index() < blocks->size() &&
+                   place.instr < (*blocks)[place.block.index()].instrs.size();
+        };
+        const auto starts = [&](const ModelPlace& place) {
+            return place.instr == ModelPlace::kStart
+                       ? place.body.kind == Owner::Kind::Process &&
+                             place.body.id < design.processes.size() && place.block == kEntryBlock
+                       : exists(place);
+        };
+        if (!std::ranges::all_of(row.places, starts) || !std::ranges::all_of(row.ends, exists))
+            fail(i, "a statement at an instruction that does not exist");
     }
     if (!whole) return;
     for (const auto next : {&ModelObject::scope, &ModelObject::reads}) {

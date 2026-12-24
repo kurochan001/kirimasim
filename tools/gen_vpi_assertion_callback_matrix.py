@@ -637,7 +637,7 @@ def removed():
 
 
 # Assertions here have no object yet (VPI_SPEC.md, "Assertions").
-MISSING = ('checker', 'class')
+MISSING = ('checker',)
 # place: the text before the module and inside it, around {}.
 CONCURRENT = {'module': ('', '{}'), 'generate': ('', 'if (1) begin : g {} end'),
               'loop': ('', 'for (genvar i = 0; i < 1; i++) begin : g {} end'),
@@ -652,6 +652,9 @@ IMMEDIATE = {'always': ('', 'always @(posedge clk) begin {} end'),
              'static_task': ('', 'task t(); {} endtask always @(posedge clk) t();'),
              'class': ('class C; function void f(); {} endfunction endclass',
                        'C c = new; always @(posedge clk) c.f();'),
+             'classes': ('class C #(int W = 1); function void f(); {} endfunction endclass',
+                         'C #(2) c = new; C #(3) d = new; '
+                         'always @(posedge clk) if (tick % 2) c.f(); else d.f();'),
              'package': ('package p; function automatic void f(bit v); {} endfunction endpackage',
                          'always @(posedge clk) p::f(a);'),
              'fork': ('', 'always @(posedge clk) fork begin {} end join_none'),

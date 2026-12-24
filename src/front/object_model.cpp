@@ -203,6 +203,8 @@ public:
                 const auto [symbol, row] = definitions_[defined++];
                 classDefinition(*symbol, row);
             }
+        for (const auto& [name, method] : methods_)
+            finish(method);
     }
 
 private:
@@ -229,6 +231,16 @@ private:
     const ast::ClassType* definition_ = nullptr;
     // kirimasim: unordered-ok looked up only
     std::unordered_map<const ast::Symbol*, Row> defined_;
+    /// A method of a class: its statements belong to the definition, as it is
+    /// written once, and execute where any specialization of it does.
+    using Source = std::pair<const slang::syntax::SyntaxNode*, int>;
+    struct Method {
+        Row body = kNoRow;
+        std::vector<std::pair<Row, Source>> statements;
+        std::vector<std::pair<Row, const ast::SubroutineSymbol*>> made;  ///< By specializations.
+    };
+    std::map<std::pair<Row, std::string_view>, Method> methods_;
+    Method* method_ = nullptr;  ///< The one whose statements are being given.
     /// The scope and the procedure that are being given, for the names in the
     /// bounds of delays and for the clock that an assertion infers.
     const ast::Scope* place_ = nullptr;
@@ -1980,6 +1992,66 @@ private:
             rows_[row].asserts.push_back(std::move(assertion));
         }
     }
+    /// Where the statement of a row executes, for 38.36.1: a statement, or an
+    /// assignment in the header of a loop by its expression or variable.
+    void places(Row row, const auto& statement) {
+        if (method_ != nullptr)
+            method_->statements.emplace_back(row, sourceOf(statement));
+        else if (const auto known = l_.statementPlaces_.find(&statement);
+                 known != l_.statementPlaces_.end() && rows_[row].places.empty())
+            place(row, known->second);
+    }
+    void place(Row row, const Lowerer::Executions& known) {
+        rows_[row].places = known.starts;
+        rows_[row].ends = known.ends;
+    }
+    static Source sourceOf(const ast::Statement& s) { return {s.syntax, static_cast<int>(s.kind)}; }
+    static Source sourceOf(const ast::Expression& e) { return {e.syntax, -1}; }
+    static Source sourceOf(const ast::VariableSymbol& v) { return {v.getSyntax(), -1}; }
+    static Source sourceOf(const ast::SubroutineSymbol& r) { return {r.getSyntax(), -1}; }
+    void finish(const Method& method) {
+        std::map<Source, Lowerer::Executions> places;
+        std::map<Source, std::vector<sir::ModelAssertion>> sites;  ///< Of immediate assertions.
+        for (const auto& [row, symbol] : method.made) {
+            const auto take = [&](const Source& source, const void* part) {
+                if (const auto known = l_.statementPlaces_.find(part);
+                    known != l_.statementPlaces_.end() && source.first != nullptr) {
+                    auto& all = places[source];
+                    all.starts.append_range(known->second.starts);
+                    all.ends.append_range(known->second.ends);
+                }
+            };
+            const auto add = [&](const auto& part) { take(sourceOf(part), &part); };
+            auto visitor = ast::makeVisitor([&](auto& v, const auto& node) {
+                if constexpr (std::is_base_of_v<ast::Statement, std::decay_t<decltype(node)>>) {
+                    add(node);
+                    if (const auto known = l_.loweredAssertions_.find(&node);
+                        known != l_.loweredAssertions_.end())
+                        for (const auto& assertion : known->second)
+                            sites[sourceOf(node)].push_back({.site = assertion.site});
+                    if (const auto* loop = node.template as_if<ast::ForLoopStatement>()) {
+                        for (const auto* e : loop->initializers)
+                            add(*e);
+                        for (const auto* variable : loop->loopVars)
+                            add(*variable);
+                        for (const auto* e : loop->steps)
+                            add(*e);
+                    }
+                    v.visitDefault(node);
+                }
+            });
+            symbol->getBody().visit(visitor);
+            take(sourceOf(*symbol), &symbol->getBody());  // Its unwritten begin.
+            link(row, 0, method.body);
+        }
+        for (const auto& [row, statement] : method.statements) {
+            if (const auto known = places.find(statement);
+                known != places.end() && rows_[row].places.empty())
+                place(row, known->second);
+            if (const auto known = sites.find(statement); known != sites.end())
+                rows_[row].asserts = known->second;
+        }
+    }
     /// The row of the instance that is the whole of a property.
     Row wholeInstance(const ast::AssertionExpr& property) const {
         const auto* e = &property;
@@ -2123,6 +2195,9 @@ private:
     Row statement(const ast::Statement& s, Row scope) {
         const auto row = statementRow(s, scope);
         if (s.kind != ast::StatementKind::Block) label(row, s);
+        // A block that slang made has the row of the statement in it, which
+        // knows its places already.
+        if (row != kNoRow) places(row, s);
         return row;
     }
     Row statementRow(const ast::Statement& s, Row scope) {
@@ -2278,6 +2353,7 @@ private:
                 const auto inside = loop.loopVars.empty() ? scope : row;
                 for (const auto* variable : loop.loopVars) {
                     const auto first = make(vpi::Assignment, variable->location, inside);
+                    places(first, *variable);
                     number(first, vpi::OpType, vpi::AssignmentOp);
                     number(first, vpi::Blocking, 1);
                     link(first, vpi::Lhs, local(*variable, inside));
@@ -2285,12 +2361,17 @@ private:
                         link(first, vpi::Rhs, expression(*e, inside));
                     link(row, vpi::ForInitStmt, first);
                 }
+                const auto header = [&](const ast::Expression& e) {
+                    const auto made = step(e, inside);
+                    places(made, e);
+                    return made;
+                };
                 for (const auto* e : loop.initializers)
-                    link(row, vpi::ForInitStmt, step(*e, inside));
+                    link(row, vpi::ForInitStmt, header(*e));
                 if (loop.stopExpr != nullptr)
                     link(row, vpi::ConditionR, expression(*loop.stopExpr, inside));
                 for (const auto* e : loop.steps)
-                    link(row, vpi::ForIncStmt, step(*e, inside));
+                    link(row, vpi::ForIncStmt, header(*e));
                 body(row, 0, &loop.body, inside);
                 return row;
             }
@@ -3557,6 +3638,50 @@ private:
         if (!symbol.flags.has(ast::MethodFlags::Constructor)) result(row, symbol);
         for (const auto* argument : symbol.getArguments())
             declaration(row, *argument, argument->direction);
+        if (symbol.flags.has(ast::MethodFlags::Pure | ast::MethodFlags::DPIImport)) return;
+        const auto* type = classAround(symbol);
+        const auto definition = type != nullptr ? classRow(*type) : kNoRow;
+        if (definition == kNoRow) return;
+        auto& known = methods_[{definition, symbol.name}];
+        if (definition_ == nullptr) {
+            known.made.emplace_back(row, &symbol);
+            return;
+        }
+        const auto* around = std::exchange(place_, &symbol);
+        method_ = &known;
+        known.body = routineBody(symbol, row);
+        link(row, 0, known.body);
+        method_ = nullptr;
+        place_ = around;
+    }
+    static std::size_t statementsIn(const ast::Statement& s) {
+        if (s.kind == ast::StatementKind::VariableDeclaration) return 0;
+        const auto* parts = s.as_if<ast::StatementList>();
+        if (parts == nullptr) return 1;
+        std::size_t count = 0;
+        for (const auto* part : parts->list)
+            count += statementsIn(*part);
+        return count;
+    }
+    /// What a routine declares, and its statement. 37.12, detail 5: several
+    /// make an unnamed begin. Its row comes before theirs, as it executes first.
+    Row routineBody(const ast::SubroutineSymbol& routine, Row row) {
+        for (const auto& item : routine.members())
+            (void)declares(item, row);
+        imports(routine, row);
+        const bool several = statementsIn(routine.getBody()) > 1;
+        auto made = several ? make(vpi::Begin, routine.location, row) : kNoRow;
+        if (several && method_ != nullptr)
+            method_->statements.emplace_back(made, sourceOf(routine));
+        else if (several)
+            places(made, routine.getBody());
+        each(routine.getBody(), row, [&](Row part) {
+            if (several)
+                link(made, 0, part);
+            else
+                made = part;
+        });
+        return made;
     }
     void constraint(const ast::ConstraintBlockSymbol& symbol, Row scope) {
         const auto row = within(symbol, scope, vpi::Constraint);
@@ -3743,20 +3868,8 @@ private:
                     result(row, routine);
                     for (const auto* argument : routine.getArguments())
                         declaration(row, *argument, argument->direction);
-                    for (const auto& item : routine.members())
-                        (void)declares(item, row);
-                    imports(routine, row);
-                    // 37.12, detail 5: several statements make an unnamed begin.
-                    std::vector<Row> parts;
-                    each(routine.getBody(), row, [&](Row part) { parts.push_back(part); });
-                    if (parts.size() == 1)
-                        link(row, 0, parts.front());
-                    else if (!parts.empty()) {
-                        const auto begin = make(vpi::Begin, routine.location, row);
-                        for (const auto part : parts)
-                            link(begin, 0, part);
-                        link(row, 0, begin);
-                    }
+                    if (const auto body = routineBody(routine, row); body != kNoRow)
+                        link(row, 0, body);
                     break;
                 }
                 default: (void)declares(member, scope); break;

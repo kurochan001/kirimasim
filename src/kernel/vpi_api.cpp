@@ -2352,7 +2352,8 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                             data->reason == cbUnresolvedSystf ||
                             Host::assertionSystemReason(data->reason);
         const bool timed = data->reason == cbNextSimTime || Host::callbackRegion(data->reason);
-        if (!timed && !action && data->value) {
+        const bool statement = h.aboutStatement(*data);
+        if (!timed && !action && data->reason != cbStmt && data->value) {
             switch (data->value->format) {
                 case vpiBinStrVal:
                 case vpiOctStrVal:
@@ -2370,9 +2371,9 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                 default: h.fail("unsupported VPI callback value format"); return vpiHandle{};
             }
         }
-        if ((data->reason == cbValueChange || data->reason == cbForce ||
-             data->reason == cbSizeChange) &&
-            data->time && data->time->type != vpiSuppressTime && data->time->type != vpiSimTime &&
+        if (statement) return h.registerStatement(*data);
+        if ((data->reason == cbValueChange || data->reason == cbSizeChange) && data->time &&
+            data->time->type != vpiSuppressTime && data->time->type != vpiSimTime &&
             data->time->type != vpiScaledRealTime) {
             h.fail("invalid value callback time format");
             return vpiHandle{};
@@ -2431,14 +2432,6 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
             case cbEndOfSimulation:
                 if (data->reason == cbStartOfSimulation && h.runtime) {
                     h.fail("start callback registered after simulation started");
-                    return vpiHandle{};
-                }
-                break;
-            case cbForce:
-                if (data->obj && (!cb->target.binding.isSlot || array(cb->target) ||
-                                  packedBit(cb->target) || cb->target.binding.slot.lsb != 0 ||
-                                  cb->target.binding.slot.width != cb->target.binding.rootWidth)) {
-                    h.fail("VPI force callback requires a whole signal");
                     return vpiHandle{};
                 }
                 break;
@@ -2536,7 +2529,6 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
         if (data->reason == cbNextSimTime) h.nextTimeCallbacks.push_back(id);
         if (data->reason == cbValueChange) h.valueChanges.push_back(id);
         if (data->reason == cbSizeChange) h.sizeChanges.push_back(id);
-        if (data->reason == cbForce) h.hasForceCallbacks = true;
         Host::Object handle;
         handle.kind = Kind::Callback;
         handle.site = id;
@@ -2567,6 +2559,10 @@ extern "C" PLI_INT32 vpi_remove_cb(vpiHandle handle) {
         if (cb.assertion) {
             for (const auto& known : h.model[cb.assertion->row].asserts)
                 h.watchAssertion(known.site);
+            return 1;
+        }
+        if (cb.onStatements) {
+            h.removeStatement(object->site);
             return 1;
         }
         if (cb.data.reason == cbSignal) h.releaseSignal(cb.data.index);

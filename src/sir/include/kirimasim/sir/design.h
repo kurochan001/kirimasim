@@ -1582,6 +1582,16 @@ struct ModelAssertion {
     std::vector<std::uint32_t> predicates;  ///< UINT32_MAX for one without a row.
     bool operator==(const ModelAssertion&) const = default;
 };
+/// An instruction before which a statement is about to execute, or has just
+/// executed (38.36.1).
+struct ModelPlace {
+    /// Instead of an instruction, for an event control that is the triggers of
+    /// its process: the start of the simulation, where the process waits at it.
+    static constexpr std::uint32_t kStart = UINT32_MAX;
+    Owner body;
+    BlockId block{0};
+    std::uint32_t instr = 0;
+};
 struct ModelObject {
     std::int32_t type = 0;
     /// The hierarchical name of an object that reflection knows by its name;
@@ -1600,6 +1610,10 @@ struct ModelObject {
     std::vector<ModelText> texts;
     std::vector<ModelLink> links;
     std::vector<ModelAssertion> asserts;  ///< The sites that this assertion is.
+    std::vector<ModelPlace> places;       ///< Where this statement executes.
+    /// Where this event trigger or this assign, deassign, force or release has
+    /// executed. For a disable, the instruction that ends the block or task.
+    std::vector<ModelPlace> ends;
 };
 /// A source coverage point. Counts live in the executing Context.
 struct CodePoint {

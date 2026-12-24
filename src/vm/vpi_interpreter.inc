@@ -373,6 +373,7 @@ void vpiModel(std::vector<kernel::VpiModelObject>& rows, std::vector<std::string
         row.asserts.reserve(source.asserts.size());
         for (const auto& assertion : source.asserts)
             row.asserts.push_back({assertion.site, assertion.predicates});
+        row.executes = !source.places.empty();
     }
 }
 bool vpiInEffect(std::uint32_t row, const kernel::SlotPart* part) const {
@@ -382,6 +383,111 @@ bool vpiInEffect(std::uint32_t row, const kernel::SlotPart* part) const {
         return frame != nullptr && frame->holding &&
                sched_.holdsAny(frame->level, frame->kernelId, part);
     });
+}
+/// The rows of the statements that have a callback (38.36.1), by the
+/// instruction before which they are about to execute or have executed. For a
+/// disable, that is the instruction that does it. The instruction itself
+/// says that it is watched, so that no other pays for the question.
+struct Watched {
+    std::vector<std::uint32_t> ended;  ///< Those that have executed.
+    std::vector<std::uint32_t> rows;   ///< In order: a statement before those in it.
+    ScalarCode* word = nullptr;        ///< Its decoded word, and what that does.
+    ScalarOp op = ScalarOp::Watched;
+};
+std::map<const sir::Instr*, Watched> watched_;
+/// The rows of the event controls that processes wait at from the start.
+std::set<std::uint32_t> watchedStarts_;
+bool interpretsAll_ = false;
+
+void watchStatement(std::uint32_t row, bool after, bool on) {
+    const auto& object = d_.objectModel[row];
+    for (const auto& place : after ? object.ends : object.places) {
+        if (place.instr == sir::ModelPlace::kStart) {
+            if (on)
+                watchedStarts_.insert(row);
+            else
+                watchedStarts_.erase(row);
+            continue;
+        }
+        const auto body = place.body.kind == sir::Owner::Kind::Process
+                              ? bodyOfProcess(place.body.asProcess())
+                              : bodyOf(place.body.asSubroutine());
+        const auto b = place.block.index();
+        const auto& in = bodyBlocks(body)[b].instrs[place.instr];
+        auto& info = info_[body.index()][b][place.instr];
+        auto& entry = watched_[&in];
+        auto& rows = after ? entry.ended : entry.rows;
+        if (on) {
+            rows.insert(std::ranges::lower_bound(rows, row), row);
+            if ((info.apart & InstrInfo::kWatched) != 0) continue;
+            info.apart |= InstrInfo::kWatched;
+            // A copy of a slot has no instructions of its own to stop at.
+            transfers_[body.index()] = nullptr;
+            auto& words = scalarBlocks_[body.index()][b];
+            const auto word = std::ranges::find(words, &in, &ScalarCode::source);
+            if (word == words.end()) continue;
+            // Words that run as one are apart again.
+            for (auto at = word; word - at < 3; --at) {
+                if (at->op == ScalarOp::ScaledOffset) at->op = ScalarOp::Move;
+                if (at == words.begin()) break;
+            }
+            entry.word = &*word;
+            entry.op = std::exchange(word->op, ScalarOp::Watched);
+        } else {
+            std::erase(rows, row);
+            if (!entry.rows.empty() || !entry.ended.empty()) continue;
+            info.apart &= static_cast<std::uint8_t>(~InstrInfo::kWatched);
+            if (entry.word) entry.word->op = entry.op;
+            watched_.erase(&in);
+        }
+    }
+    // Generated code does not stop at a statement. It has no wait of its own
+    // in a design with a VPI library, so the VM takes over at any activation.
+    if (on && !std::exchange(interpretsAll_, true))
+        for (auto& f : frames_)
+            interpretFrame(f);
+}
+static void interpretFrame(Frame& f) {
+    f.island = nullptr;
+    f.ordinaryNative = nullptr;
+}
+/// Whether the instruction is a disable that the interpreter tells about itself:
+/// only when it has ended something.
+static bool endsActivity(const sir::Instr& in) {
+    return in.op == Op::DisableScope || in.op == Op::DisableTask;
+}
+/// Statements have executed, or are about to, at an instruction.
+[[gnu::noinline]] std::optional<Exit> statementsAt(Frame& f, const sir::Instr& in, bool wasStopped,
+                                                   bool wasFinished) {
+    // A callback may take any of them away.
+    const auto [ended, rows, word, op] = watched_.at(&in);
+    for (const auto row : ended) {
+        if (endsActivity(in) && d_.objectModel[row].type == vpiDisable) continue;
+        vpi_.atStatement(row, true);
+        if (sched_.ending()) return Exit::Stop;
+    }
+    for (const auto row : rows) {
+        vpi_.atStatement(row, false);
+        if (sched_.ending()) return Exit::Stop;
+    }
+    if (!wasStopped && sched_.programStopped(f.kernelId)) return Exit::Killed;
+    if (!wasFinished && f.finished) return Exit::Killed;
+    return std::nullopt;
+}
+/// The always procedures whose event control is their list of triggers wait at
+/// it from the start of the simulation.
+void startStatements() {
+    const auto rows = watchedStarts_;
+    for (const auto row : rows)
+        if (!sched_.ending()) vpi_.atStatement(row, false);
+}
+/// A disable has ended something (38.36.1).
+[[gnu::noinline]] void toldOfDisable(const sir::Instr& in) {
+    const auto found = watched_.find(&in);
+    if (found == watched_.end()) return;
+    const auto ended = found->second.ended;
+    for (const auto row : ended)
+        if (d_.objectModel[row].type == vpiDisable && !sched_.ending()) vpi_.atStatement(row, true);
 }
 bool prepareVpi() {
     // The time scale of each reflected scope, by its name.
@@ -604,6 +710,9 @@ bool prepareVpi() {
                    return handle == 0 || handle > instances.size()
                               ? std::string{}
                               : instances[handle - 1].scopeName;
+               },
+               [](void* owner, std::uint32_t row, bool after, bool on) {
+                   static_cast<Interpreter*>(owner)->watchStatement(row, after, on);
                },
                this);
     if (!prepareVpiTiming()) return false;

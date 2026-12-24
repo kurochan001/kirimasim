@@ -33,6 +33,7 @@
 - VPI が設計の接続を返します。両側とビットを持つポート、ポートと引数の宣言、階層をまたいだネットと変数のドライバーとロード、ネットの宣言のプロパティです（37.13 から 37.17、37.21、37.46）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#接続)）。
 - `module m(.p({a, b[5:2]}))` のように複数の信号をまとめた `input` と `output` のポートを実行できます。1 つのポートに向きの違う信号があってもかまいません（23.2.2.1）。幅の違う接続は、1 つのポートとして拡張または切り詰めます。接続が複数の信号に分かれ、その中に何かを変える呼び出しがあるときは、未対応として報告します。
 - tagged union とパターン照合を、どこでも実行できます。`tagged M 値`、どの型のメンバーでも持てる unpacked の tagged union、`case … matches`、`if` と `?:` の `matches` に対応しました（7.3.2、11.9、12.6）。`%p` は `'{タグ:値}` の形で表示します。unpacked の tagged union は波形に出ません。
+- VPI のアプリケーションが、文の実行を知ることができます。文を実行する直前の `cbStmt` は、一つの文にも、プロセス、スコープ、インスタンスの中のすべての文にも登録できます。`cbForce`、`cbRelease`、`cbAssign`、`cbDeassign` は左辺の値を渡します。`cbDisable` と、イベントの起動への `cbValueChange` も使えます（38.36.1）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#文のコールバック)）。
 
 ### 変更
 
@@ -40,6 +41,7 @@
 - VPI は、packed 構造体、packed 共用体、それらの packed 配列を、`vpiLogicVar` や `vpiBitVar` ではなく、`vpiStructVar`、`vpiUnionVar`、`vpiPackedArrayVar` として返します。ネットは、`vpiStructNet` や `vpiEnumNet` のように、データ型に応じた型を持ちます（37.16、37.17）。ほかのオブジェクトの部分でない配列の `vpiParent` は NULL です。
 - パッケージの `vpiFullName` は `::` で終わります（37.10）。同じ名前のモジュールと区別できます。
 - packed の tagged union で、タグが指していないメンバーを読み書きすると、エラーで実行を終えます（11.9）。これまでは別のメンバーのビットを返していました。
+- `cbForce` のコールバックが受け取る `obj` は、38.36.1 のとおり、信号ではなく `force` 文になりました。信号はその `vpiLhs` です。
 
 ### 修正
 

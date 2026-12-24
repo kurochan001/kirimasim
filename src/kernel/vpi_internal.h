@@ -7,6 +7,7 @@
 #include "kirimasim/kernel/vpi.h"
 #include "kirimasim/kernel/vpi_host.h"
 #include <deque>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -96,6 +97,52 @@ constexpr bool concurrentType(int type) noexcept {
 constexpr bool assertionType(int type) noexcept {
     return concurrentType(type) || type == vpiImmediateAssert || type == vpiImmediateAssume ||
            type == vpiImmediateCover;
+}
+constexpr bool processType(int type) noexcept {
+    return type == vpiInitial || type == vpiAlways || type == vpiFinal;
+}
+/// The statements of 37.60, but for a randsequence.
+constexpr bool statementType(int type) noexcept {
+    switch (type) {
+        case vpiBegin:
+        case vpiNamedBegin:
+        case vpiFork:
+        case vpiNamedFork:
+        case vpiIf:
+        case vpiIfElse:
+        case vpiCase:
+        case vpiFor:
+        case vpiForeachStmt:
+        case vpiWhile:
+        case vpiRepeat:
+        case vpiDoWhile:
+        case vpiForever:
+        case vpiWait:
+        case vpiWaitFork:
+        case vpiOrderedWait:
+        case vpiDelayControl:
+        case vpiEventControl:
+        case vpiEventStmt:
+        case vpiAssignment:
+        case vpiAssignStmt:
+        case vpiDeassign:
+        case vpiForce:
+        case vpiRelease:
+        case vpiDisable:
+        case vpiDisableFork:
+        case vpiNullStmt:
+        case vpiReturnStmt:
+        case vpiBreak:
+        case vpiContinue:
+        case vpiTaskCall:
+        case vpiSysTaskCall:
+        case vpiMethodTaskCall:
+        case vpiFuncCall:
+        case vpiSysFuncCall:
+        case vpiMethodFuncCall:
+        case vpiExpectStmt: return true;
+        default: return assertionType(type);
+    }
 }
 struct Vpi::Impl {
     /// Keeps the error of the request at hand from one made on the way.
@@ -214,6 +261,8 @@ struct Vpi::Impl {
             std::uint32_t row = UINT32_MAX;
         };
         std::optional<Assertion> assertion;
+        bool onStatements = false;
+        std::vector<std::uint32_t> statements;  ///< Their rows.
     };
     struct Pending {
         VpiObjectInfo target;
@@ -241,6 +290,7 @@ struct Vpi::Impl {
     ModelSource modelSource = nullptr;  ///< Until the rows are here.
     ModelEffect modelEffect = nullptr;
     ModelInstance modelInstance = nullptr;
+    ModelWatch modelWatch = nullptr;
     void* modelOwner = nullptr;
     std::vector<VpiModelObject> model;
     std::vector<std::string> modelFiles;
@@ -344,6 +394,20 @@ struct Vpi::Impl {
     std::optional<std::vector<vpiHandle>> modelAssertions(vpiHandle reference, bool concurrent);
     std::vector<std::uint32_t> modelAssertionRows;
     bool modelAssertionsKnown = false;
+    // The callbacks on statements (vpi_statement.cpp).
+    /// By row, the callbacks before or after a statement, in order.
+    std::map<std::pair<std::uint32_t, bool>, std::vector<std::uint32_t>> statementCallbacks;
+    /// A reason of 38.36.1 that is about statements: cbValueChange is about one
+    /// when its object is an event statement.
+    bool aboutStatement(const s_cb_data& data);
+    vpiHandle registerStatement(const s_cb_data& data);
+    std::optional<std::vector<std::uint32_t>> statementsOf(const s_cb_data& data);
+    bool statementIn(std::uint32_t row, std::uint32_t whole);
+    std::vector<vpiHandle> leftSide(std::uint32_t statement);
+    std::pair<VpiObjectInfo, VpiValue> leftValue(std::uint32_t statement);
+    void removeStatement(std::uint32_t callback);
+    /// The row whose arrow leads to a statement, for a statement that has one.
+    std::uint32_t holderOf(std::uint32_t row);
     // The callbacks and controls of assertions (vpi_assertion.cpp).
     /// By site, the callbacks on the assertion that it is, in order.
     std::vector<std::vector<std::uint32_t>> assertionCallbacks;
@@ -399,8 +463,6 @@ struct Vpi::Impl {
     /// the list when the telling ends.
     std::vector<std::uint32_t> valueChanges;
     std::vector<std::uint32_t> sizeChanges;
-    std::vector<std::pair<SlotId, std::uint32_t>> pendingForces;
-    bool hasForceCallbacks = false;
     struct StringChange {
         SlotBits slot;
         std::string oldValue;

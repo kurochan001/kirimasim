@@ -887,37 +887,6 @@ void Vpi::Impl::notifyError(int reason, std::string_view text, std::string_view 
         invoke(cb);
     }
 }
-// A force installs a driver once. Later reevaluations of its RHS are
-// ordinary value changes. Notify after that driver's first publication.
-void Vpi::forceStarted(SlotId slot, std::uint32_t element) {
-    if (!impl_ || !impl_->hasForceCallbacks) return;
-    impl_->pendingForces.emplace_back(slot, element);
-}
-void Vpi::forceWritten(SlotId slot, std::uint32_t element) {
-    if (!impl_ || impl_->pendingForces.empty()) return;
-    auto& h = *impl_;
-    const auto at = std::ranges::find(h.pendingForces, std::pair{slot, element});
-    if (at == h.pendingForces.end()) return;
-    h.pendingForces.erase(at);
-    vpiHandle target = nullptr;
-    for (const auto index : h.designObjects) {
-        auto& object = *h.objects[index];
-        const auto& binding = object.info.binding;
-        if (binding.isSlot && binding.slot.slot == slot && binding.slot.elem == element &&
-            object.info.dimensions.empty()) {
-            target = reinterpret_cast<vpiHandle>(&object);
-            break;
-        }
-    }
-    const auto count = h.callbacks.size();
-    for (std::size_t i = 0; i < count; ++i) {
-        auto& cb = *h.callbacks[i];
-        if (!cb.live || cb.data.reason != cbForce) continue;
-        const auto& selected = cb.target.binding.slot;
-        if (cb.data.obj && (selected.slot != slot || selected.elem != element)) continue;
-        if (cb.data.obj || target) h.invoke(cb, cb.data.obj ? cb.data.obj : target);
-    }
-}
 void Vpi::Impl::sizeChanged(Callback& cb) {
     const auto size = containerSize(cb.target);
     if (!size) return;
@@ -1154,9 +1123,8 @@ void Vpi::dispatch(std::uint32_t id, std::uint64_t generation) {
     host.invoke(cb);
 }
 void Vpi::Impl::invoke(Callback& cb, vpiHandle object, char* unresolved) {
-    if (cb.data.reason == cbValueChange || cb.data.reason == cbSizeChange ||
-        cb.data.reason == cbForce || cb.data.reason == cbStartOfSimulation ||
-        cb.data.reason == cbEndOfSimulation) {
+    if (cb.data.reason == cbValueChange || cb.data.reason == cbSizeChange || cb.onStatements ||
+        cb.data.reason == cbStartOfSimulation || cb.data.reason == cbEndOfSimulation) {
         const auto region = cb.data.reason == cbStartOfSimulation ? Region::PreActive
                             : cb.data.reason == cbEndOfSimulation
                                 ? Region::Postponed
@@ -1168,7 +1136,11 @@ void Vpi::Impl::invoke(Callback& cb, vpiHandle object, char* unresolved) {
     auto data = cb.data;
     if (unresolved) data.user_data = unresolved;
     if (object) data.obj = object;
-    const auto* target = data.reason == cbForce && object ? &get(object)->info : &cb.target;
+    if (cb.onStatements) {
+        // What is not used at the registration has no value here (38.36.1.1).
+        data.index = 0;
+        if (cb.time.type == vpiSuppressTime) data.time = nullptr;
+    }
     if (data.reason == cbValueChange && cb.target.indexed)
         data.index = static_cast<PLI_INT32>(cb.target.index);
     auto time = cb.time;
@@ -1181,6 +1153,8 @@ void Vpi::Impl::invoke(Callback& cb, vpiHandle object, char* unresolved) {
                         std::pow(10.0, precision - cb.target.unit);
         data.time = &time;
     }
+    // The value may be that of a select, which looks its object up.
+    Entry entry(context);
     // The value of a class variable cannot be obtained, whatever the format of
     // the registration (38.36.1).
     if (data.reason == cbValueChange && cb.target.kind == vpiClassVar) data.value = nullptr;
@@ -1188,16 +1162,19 @@ void Vpi::Impl::invoke(Callback& cb, vpiHandle object, char* unresolved) {
         if (value.format != vpiSuppressVal) {
             // An error of the application's last call is not one of this value.
             const bool earlier = std::exchange(errorPending, false);
-            const auto snapshot = cb.data.reason == cbValueChange || cb.data.reason == cbSizeChange
-                                      ? cb.last
-                                      : read(*target);
-            if (errorPending || !convert(&value, snapshot, cb.storage, *target))
+            // Of an assign, deassign, force or release, that of its left side.
+            const auto [target, now] =
+                cb.onStatements ? leftValue(get(object)->row)
+                                : std::pair{cb.target, cb.data.reason == cbValueChange ||
+                                                               cb.data.reason == cbSizeChange
+                                                           ? cb.last
+                                                           : read(cb.target)};
+            if (errorPending || !convert(&value, now, cb.storage, target))
                 value.format = vpiSuppressVal;
             errorPending = errorPending || earlier;
         }
         data.value = &value;
     }
-    Entry entry(context);
     // A start-of-time-slot callback may ask for another in its own region.
     const int starting = data.reason == cbAtStartOfSimTime ? 1 : 0;
     startCallbacks += starting;

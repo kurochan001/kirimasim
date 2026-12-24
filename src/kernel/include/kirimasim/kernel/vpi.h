@@ -174,6 +174,7 @@ struct VpiModelObject {
     std::vector<VpiModelText> texts;
     std::vector<VpiModelLink> links;
     std::vector<VpiModelAssertion> asserts;  ///< The sites that it is.
+    bool executes = false;                   ///< It is a statement with code.
 };
 struct VpiRoutine {
     std::string name;
@@ -227,7 +228,14 @@ public:
     /// The full name of the instance that a virtual interface holds; none for
     /// null.
     using ModelInstance = std::string (*)(void* owner, std::uint64_t handle);
-    void model(ModelSource source, ModelEffect effect, ModelInstance instance, void* owner);
+    /// The statement of a row has a callback from now on, or no longer: one
+    /// before it executes, or one after. While it has one, whoever runs it
+    /// says so each time.
+    using ModelWatch = void (*)(void* owner, std::uint32_t row, bool after, bool on);
+    void model(ModelSource source, ModelEffect effect, ModelInstance instance, ModelWatch watch,
+               void* owner);
+    /// The statement of a row is about to execute, or has executed (38.36.1).
+    void atStatement(std::uint32_t row, bool after);
     bool compileCall(std::uint32_t site, std::uint32_t routine, std::string scope,
                      std::span<const VpiArgument>, VpiType result, int unit = -9,
                      int precision = -9, std::string file = {}, std::uint32_t line = 0);
@@ -244,8 +252,6 @@ public:
     void timingViolation(std::uint32_t check) noexcept;
     void errorReport(std::string_view message, std::string_view file, std::uint32_t line);
     [[nodiscard]] bool watches(SlotId) const noexcept;
-    void forceStarted(SlotId, std::uint32_t element);
-    void forceWritten(SlotId, std::uint32_t element);
     void containerChanged(std::uint64_t token);
     void changed(SlotId, std::uint32_t element, const std::uint64_t* words);
     /// After a strength publication: the vpiStrengthVal value-change

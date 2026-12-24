@@ -2,7 +2,7 @@
 
 [日本語](vpi-running-objects-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-24. Status: **approved 2026-12-24** under the maintainer's standing approval of recommended options. Not implemented yet. This is part V7 of the [object model of VPI](vpi-object-model-proposal.md) and plans [#265](https://github.com/kurochan001/kirimasim/issues/265) and the rest of [#267](https://github.com/kurochan001/kirimasim/issues/267). Clauses are those of IEEE 1800-2023.
+Date: 2026-12-24. Status: **approved 2026-12-24** under the maintainer's standing approval of recommended options. V7a is implemented (2026-12-24, [what it found](#what-v7a-found)); the other steps are not. This is part V7 of the [object model of VPI](vpi-object-model-proposal.md) and plans [#265](https://github.com/kurochan001/kirimasim/issues/265) and the rest of [#267](https://github.com/kurochan001/kirimasim/issues/267). Clauses are those of IEEE 1800-2023.
 
 ## What is missing
 
@@ -56,8 +56,8 @@ An operation on a handle whose object has ended fails with a reason. `vpi_releas
 
 | Step | Content | Done when |
 | --- | --- | --- |
-| V7a | Places of statements, `cbStmt`, `vpiStmt` of a frame | A matrix of the kinds of statement × containers × the object of the callback, in both tiers and from a saved design |
-| V7b | Threads and frames with their callbacks | A matrix of forks, tasks, functions and methods × relations; handles after the end |
+| V7a | Places of statements, `cbStmt` and the other callbacks on statements | A matrix of the kinds of statement × containers × the object of the callback, in both tiers and from a saved design |
+| V7b | Threads and frames with their callbacks, `vpiStmt` of a frame | A matrix of forks, tasks, functions and methods × relations; handles after the end |
 | V7c | Objects of classes | A matrix of the kinds of property × inheritance × the place of the variable; reclaiming with and without a handle |
 | V7d | Waiting processes | Events, mailboxes, semaphores × one or several waiters × killed waiters |
 | V7e | Paths between modules | The matrix of `$sdf_annotate INTERCONNECT` read and written through VPI |
@@ -69,3 +69,24 @@ Each step measures Ibex with an idle library, as parts V2 to V6 did. A step that
 - That the first instruction of a statement survives the passes that run on SIR after lowering. V7a begins by checking each pass. A pass that moves or removes instructions must update the table, in one function.
 - That a fused static island can leave one process to the VM after the start of the simulation. If not, the processes of a design with a library that registers `cbStmt` at run time must not be fused, and the cost of that has to be measured.
 - The number of tests that will match: some of the 37 also ask for objects of other parts.
+
+## What V7a found
+
+The rules are in [VPI_SPEC, "Callbacks on statements"](../spec/VPI_SPEC.md#callbacks-on-statements). These points differ from the plan above or settle its questions.
+
+| Point | Result |
+| --- | --- |
+| Passes after lowering | One edits bodies: it inserts the entries and exits of scopes. `Lowerer::finishLexical` moves the places with them. Every body passes through it, and the assertion actions that did not were a bug of their own ([#368](https://github.com/kurochan001/kirimasim/issues/368)) |
+| A second copy of the VM's loop | Not needed. The VM marks the instruction itself, and the loops ask nothing new: a marked instruction takes a path that already existed for instructions that need more |
+| Leaving one process of a fused island to the VM | All generated code leaves the run together at the first of these callbacks. This is simpler, and a design with such a callback runs at the speed of the VM |
+| After a statement | `cbForce` and the others need the place after the statement, so a row has a second list of places, `ends` |
+
+The cost was measured against the version before, in instructions retired on an Arm machine:
+
+| Run | Change |
+| --- | ---: |
+| Four circuits on the VM, no library, for each cycle | −0.9% to +0.1% |
+| A small UVM test, no library | −3.2% |
+| The same with a library that does nothing | +8.3%, and 35 MB more memory |
+
+The last row is the time to list the places of about 16,000 statements of UVM and does not grow with the length of the run.

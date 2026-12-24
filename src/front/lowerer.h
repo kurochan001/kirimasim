@@ -2197,6 +2197,15 @@ public:
         std::vector<Lexical> lexical;
         std::vector<std::size_t> lexicalStack;
         std::vector<LexicalEdit> lexicalEdits;
+        /// Where a statement executes, or has executed: like an edit, and
+        /// after as many of them.
+        struct Place {
+            const void* statement;
+            bool end;
+            sir::BlockId block;
+            std::size_t position, edits;
+        };
+        std::vector<Place> places;
         std::vector<Loop> loops;
         /// The named blocks around the current point, innermost last, for
         /// disable (9.6.2): the block, its end once a disable jumps there,
@@ -2282,6 +2291,8 @@ public:
     void qualifyReferenceBindings();
     void unwindLexical(std::size_t depth, slang::SourceLocation sl);
     void finishLexical();
+    void placeStatement(const void* statement, bool end = false);
+    void endFixedControl(const ast::Statement& control, slang::SourceLocation at);
     /// `waits`: the parent waits for the child, so that it can use variables
     /// that the parent has only by reference.
     void captureForkEnvironment(const ast::Statement& stmt, sir::Process& child, Body& next,
@@ -3040,6 +3051,14 @@ private:
         std::vector<const ast::Expression*> predicates;
     };
     std::map<const void*, std::vector<LoweredAssertion>> loweredAssertions_;
+    /// With reflection on, the places where each statement executes: of a
+    /// statement, or of an assignment in the header of a for loop by its
+    /// expression or variable. And where those that VPI is told of afterwards
+    /// have executed (38.36.1).
+    struct Executions {
+        std::vector<sir::ModelPlace> starts, ends;
+    };
+    std::map<const void*, Executions> statementPlaces_;
     /// The scope name of each assertion site, the site of each assertion
     /// label, and the operands of $assertcontrol that name a label.
     std::vector<std::string> siteScopes_;

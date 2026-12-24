@@ -4321,8 +4321,7 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                     proc().kind = ff ? sir::ProcessKind::Ff : sir::ProcessKind::FfPlain;
                     proc().triggers = std::move(triggers);
                     lowerStatement(*inner);
-                    if (lineCoverage_) hitFixedControl(bodyStmt);
-                    if (!b_.dead) terminate(sir::Op::Ret, {}, pb.location);
+                    endFixedControl(bodyStmt, pb.location);
                     break;
                 }
                 // Keep the ff restrictions while sharing the ordinary event
@@ -4347,8 +4346,7 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                         proc().triggers.push_back(trigger);
                     }
                     lowerStatement(controlled->stmt);
-                    if (lineCoverage_) hitFixedControl(bodyStmt);
-                    if (!b_.dead) terminate(sir::Op::Ret, {}, pb.location);
+                    endFixedControl(bodyStmt, pb.location);
                     break;
                 }
                 if (ff)
@@ -4365,8 +4363,7 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                     // and not what the functions it calls read inside.
                     proc().kind = sir::ProcessKind::CombAt;
                     lowerStatement(bodyStmt.as<ast::TimedStatement>().stmt);
-                    if (lineCoverage_) hitFixedControl(bodyStmt);
-                    if (!b_.dead) terminate(sir::Op::Ret, {}, pb.location);
+                    endFixedControl(bodyStmt, pb.location);
                     triggerOnReads(pb.location);
                     break;
                 }

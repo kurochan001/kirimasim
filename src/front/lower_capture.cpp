@@ -6,6 +6,7 @@
 #include "lowerer.h"
 
 #include <algorithm>
+#include <numeric>
 #include <set>
 #include <utility>
 
@@ -118,23 +119,62 @@ void Lowerer::unwindLexical(std::size_t depth, slang::SourceLocation sl) {
             emitVoid(sir::Op::ScopeLeave, {sir::Operand::scope(*control)}, sl);
     }
 }
+void Lowerer::placeStatement(const void* statement, bool end) {
+    if (foreignEnabled_ && !b_.dead)
+        b_.places.push_back(
+            {statement, end, b_.block, block(b_.block).instrs.size(), b_.lexicalEdits.size()});
+}
+/// Ends the body of an always procedure whose event control is its triggers:
+/// the process waits at it from the start and after each round.
+void Lowerer::endFixedControl(const ast::Statement& control, slang::SourceLocation at) {
+    if (lineCoverage_) hitFixedControl(control);
+    if (foreignEnabled_)
+        statementPlaces_[&control].starts.push_back(
+            {sir::Owner::of(b_.proc), sir::kEntryBlock, sir::ModelPlace::kStart});
+    placeStatement(&control);
+    if (!b_.dead) terminate(sir::Op::Ret, {}, at);
+}
 void Lowerer::finishLexical() {
-    if (activationInfo().scopes.empty()) return;
+    const auto body = b_.isSub ? sir::Owner::of(b_.sub) : sir::Owner::of(b_.proc);
+    const auto place = [&](const Body::Place& p, std::size_t at) {
+        auto& known = statementPlaces_[p.statement];
+        (p.end ? known.ends : known.starts)
+            .push_back({body, p.block, static_cast<std::uint32_t>(at)});
+    };
+    if (activationInfo().scopes.empty()) {
+        for (const auto& p : b_.places)
+            place(p, p.position);
+        return;
+    }
     // Edits refer to original instruction positions. Stable order preserves
     // empty scopes and interleaves automatic exits with named control exits.
-    std::stable_sort(
-        b_.lexicalEdits.begin(), b_.lexicalEdits.end(), [](const auto& a, const auto& b) {
-            return std::pair{a.block.index(), a.position} < std::pair{b.block.index(), b.position};
-        });
+    const auto before = [](const auto& a, const auto& b) {
+        return std::pair{a.block.index(), a.position} < std::pair{b.block.index(), b.position};
+    };
+    std::vector<std::size_t> order(b_.lexicalEdits.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::ranges::stable_sort(order, [&](std::size_t a, std::size_t b) {
+        return before(b_.lexicalEdits[a], b_.lexicalEdits[b]);
+    });
+    std::ranges::stable_sort(b_.places, before);
     std::size_t next = 0;
+    std::size_t placed = 0;
     for (std::size_t i = 0; i < blocks().size(); ++i) {
         auto& original = blocks()[i].instrs;
         std::vector<sir::Instr> result;
         result.reserve(original.size());
         for (std::size_t at = 0; at <= original.size(); ++at) {
-            while (next < b_.lexicalEdits.size() && b_.lexicalEdits[next].block.index() == i &&
-                   b_.lexicalEdits[next].position == at) {
-                const auto& edit = b_.lexicalEdits[next++];
+            // The statements here, but for those that began after an edit.
+            const auto statements = [&](std::size_t edits) {
+                for (; placed < b_.places.size() && b_.places[placed].block.index() == i &&
+                       b_.places[placed].position == at && b_.places[placed].edits <= edits;
+                     ++placed)
+                    place(b_.places[placed], result.size());
+            };
+            while (next < order.size() && b_.lexicalEdits[order[next]].block.index() == i &&
+                   b_.lexicalEdits[order[next]].position == at) {
+                statements(order[next]);
+                const auto& edit = b_.lexicalEdits[order[next++]];
                 const auto scope = b_.lexical[edit.lexical].scope;
                 if (scope == sir::kNone) continue;
                 result.push_back({edit.enter ? sir::Op::ActivationEnter : sir::Op::ActivationLeave,
@@ -143,6 +183,7 @@ void Lowerer::finishLexical() {
                                   {sir::Operand::activation(scope)},
                                   edit.loc});
             }
+            statements(b_.lexicalEdits.size());
             if (at < original.size()) result.push_back(std::move(original[at]));
         }
         original = std::move(result);
