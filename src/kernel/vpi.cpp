@@ -291,15 +291,7 @@ VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
             fail("VPI selection is outside its object");
             return out;
         }
-        const auto* words = context.store().element(binding.slot.slot, binding.slot.elem);
-        const std::size_t stride = layout.domain == Domain::Four ? 2 : 1;
-        for (std::uint32_t bit = 0; bit < info.type.width; ++bit) {
-            const auto b = bit + binding.slot.lsb;
-            out.words[bit / 64].a |= ((words[(b / 64) * stride] >> (b % 64)) & 1U) << (bit % 64);
-            if (stride == 2)
-                out.words[bit / 64].b |= ((words[(b / 64) * stride + 1] >> (b % 64)) & 1U)
-                                         << (bit % 64);
-        }
+        return slotValue(info, context.store().element(binding.slot.slot, binding.slot.elem));
     } else if (binding.read && !info.managed) {
         if (!binding.read(binding, out.words)) {
             fail("expired VPI argument binding");
@@ -309,6 +301,26 @@ VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
         fail("VPI object has no live value binding");
         return {};
     }
+    present(info, out);
+    return out;
+}
+/// The value of an object of a slot, from the words of its element.
+VpiValue Vpi::Impl::slotValue(const VpiObjectInfo& info, const std::uint64_t* words) {
+    VpiValue out{info.type, std::vector<W4>(wide::chunks(info.type.width))};
+    const auto at = info.binding.slot;
+    const std::size_t stride = context.store().layout(at.slot).domain == Domain::Four ? 2 : 1;
+    for (std::uint32_t bit = 0; bit < info.type.width; ++bit) {
+        const auto b = bit + at.lsb;
+        out.words[bit / 64].a |= ((words[(b / 64) * stride] >> (b % 64)) & 1U) << (bit % 64);
+        if (stride == 2)
+            out.words[bit / 64].b |= ((words[(b / 64) * stride + 1] >> (b % 64)) & 1U)
+                                     << (bit % 64);
+    }
+    present(info, out);
+    return out;
+}
+/// Makes the bits that an object holds the value that VPI has of it.
+void Vpi::Impl::present(const VpiObjectInfo& info, VpiValue& out) {
     // VPI represents floating-point scalar values as doubles. A shortreal
     // variable holds only its IEEE 754 binary32 bits.
     if (info.type.real && info.type.width == 32) {
@@ -321,7 +333,6 @@ VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
     if (!info.type.four && !info.type.real)
         for (auto& word : out.words)
             word = {word.a & ~word.b, 0};
-    return out;
 }
 VpiValue Vpi::Impl::read(vpiHandle handle) {
     auto* object = get(handle);
@@ -1022,19 +1033,7 @@ void Vpi::changed(SlotId slot, std::uint32_t element, const std::uint64_t* words
             if (std::exchange(cb.lastHandle, words[0]) != words[0]) host.invoke(cb);
             continue;
         }
-        auto value = host.read(cb.target);
-        const auto& layout = context_.store().layout(slot);
-        const std::size_t stride = layout.domain == Domain::Four ? 2U : 1U;
-        for (std::uint32_t b = 0; b < value.type.width; ++b) {
-            const auto at = b + cb.target.binding.slot.lsb;
-            const auto mask = std::uint64_t{1} << (b % 64);
-            value.words[b / 64].a = (value.words[b / 64].a & ~mask) |
-                                    (((words[(at / 64) * stride] >> (at % 64)) & 1U) << (b % 64));
-            value.words[b / 64].b =
-                (value.words[b / 64].b & ~mask) |
-                (stride == 2 ? (((words[(at / 64) * stride + 1] >> (at % 64)) & 1U) << (b % 64))
-                             : 0);
-        }
+        auto value = host.slotValue(cb.target, words);
         if (std::equal(value.words.begin(), value.words.end(), cb.last.words.begin(),
                        cb.last.words.end(), [](W4 a, W4 b) { return a.a == b.a && a.b == b.b; }))
             continue;

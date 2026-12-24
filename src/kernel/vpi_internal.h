@@ -645,3 +645,5 @@ inline std::uint32_t linked(const VpiModelObject& row, int relation) {
     return found == row.links.end() ? UINT32_MAX : found->rows.front();
 }
 }  // namespace kirimasim::kernel
+    VpiValue slotValue(const VpiObjectInfo&, const std::uint64_t* words);
+    static void present(const VpiObjectInfo&, VpiValue&);
