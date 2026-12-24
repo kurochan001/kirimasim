@@ -456,14 +456,14 @@ target is the variable: 1
 target is itself again: 1
 two places: 0
 one place: 1
-operation: none
+operation: xx
 no such relation: unsupported VPI iteration for this parent
 no else: unsupported VPI handle relation
 element: 11 constant 0
 after the index changed: 22
 write: no error
 the array: 5a
-outside: none
+outside: xx
 bit: 1 constant 1
 the vector: 3X
 dynamic: constant 0
