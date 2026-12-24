@@ -290,6 +290,7 @@ std::optional<vpiHandle> Vpi::Impl::runningRelation(vpiHandle reference, PLI_INT
 
 std::vector<vpiHandle> Vpi::Impl::threadHandles(const std::vector<std::uint64_t>& threads) {
     std::vector<vpiHandle> items;
+    items.reserve(threads.size());
     for (const auto id : threads)
         items.push_back(runningHandle(id, 0));
     return items;
