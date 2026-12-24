@@ -44,6 +44,9 @@ def method_scopes():
 
 
 EDGE_CASES = [
+    # 38.36.1: the value of a class variable cannot be obtained.
+    ('class_callbacks', 'module top;class c;endclass c h,a=new;initial begin $edge_class(h);#1 h=a;#1 h=a;#1 h=null;end endmodule',
+     'own value NULL\nnone value NULL\nint value NULL\nunasked value NULL\n' * 2),
     ('real_function', 'module top;initial $display("%.2f",$edge_real());endmodule', '2.25\n'),
     ('automatic_scope', 'module top;task automatic run();$edge_scope();endtask initial run();endmodule', 'scope ok\n'),
     ('unit_function_scope', 'function automatic void inner();$edge_scope();endfunction module top;initial inner();endmodule', 'scope ok\n'),

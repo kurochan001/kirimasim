@@ -2441,10 +2441,6 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                     return vpiHandle{};
                 }
                 if (cb->target.kind == vpiClassVar) {
-                    if (data->value && data->value->format != vpiSuppressVal) {
-                        h.fail("class reference callbacks require suppressed values");
-                        return vpiHandle{};
-                    }
                     const auto bits = h.handleWord(cb->target);
                     if (!bits) return vpiHandle{};
                     cb->lastHandle = *bits;

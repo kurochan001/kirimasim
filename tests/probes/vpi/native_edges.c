@@ -65,6 +65,35 @@ static PLI_INT32 names_call(PLI_BYTE8* unused) {
     vpi_printf("\n");
     return 0;
 }
+/* A callback on the argument for each format: what it gets when the value changes. */
+static PLI_INT32 class_changed(p_cb_data data) {
+    vpi_printf("%s value %s\n", data->user_data, data->value ? "given" : "NULL");
+    return 0;
+}
+static PLI_INT32 class_call(PLI_BYTE8* unused) {
+    static const struct {
+        PLI_INT32 format;
+        const char* name;
+    } formats[] = {{vpiObjTypeVal, "own"}, {vpiSuppressVal, "none"}, {vpiIntVal, "int"}};
+    vpiHandle it = vpi_iterate(vpiArgument, vpi_handle(vpiSysTfCall, NULL));
+    vpiHandle object = vpi_scan(it);
+    size_t i;
+    (void)unused;
+    vpi_release_handle(it);
+    for (i = 0; i <= sizeof formats / sizeof *formats; ++i) {
+        s_vpi_value value = {0};
+        s_cb_data data = {0};
+        const int last = i == sizeof formats / sizeof *formats;
+        value.format = last ? 0 : formats[i].format;
+        data.reason = cbValueChange;
+        data.cb_rtn = class_changed;
+        data.obj = object;
+        data.value = last ? NULL : &value;
+        data.user_data = (PLI_BYTE8*)(last ? "unasked" : formats[i].name);
+        if (!vpi_register_cb(&data)) vpi_printf("%s refused\n", data.user_data);
+    }
+    return 0;
+}
 static PLI_INT32 errors(PLI_BYTE8* unused) {
     (void)unused;
     vpiHandle arg = argument();
@@ -155,7 +184,8 @@ static void startup(void) {
         {"$edge_errors", errors, NULL},      {"$edge_later", timer, "later"},
         {"$edge_expire", timer, "expire"},   {"$edge_lifecycle", lifecycle, NULL},
         {"$edge_finish", finish_call, NULL}, {"$edge_sync", sync_call, NULL},
-        {"$edge_names", names_call, NULL}};
+        {"$edge_names", names_call, NULL},
+        {"$edge_class", class_call, NULL}};
     for (unsigned i = 0; i < sizeof(entries) / sizeof(entries[0]); ++i) {
         s_vpi_systf_data data = {0};
         data.type = i == 2 ? vpiSysFunc : vpiSysTask;

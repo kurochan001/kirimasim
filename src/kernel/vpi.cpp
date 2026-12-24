@@ -1160,6 +1160,9 @@ void Vpi::Impl::invoke(Callback& cb, vpiHandle object, char* unresolved) {
                         std::pow(10.0, precision - cb.target.unit);
         data.time = &time;
     }
+    // The value of a class variable cannot be obtained, whatever the format of
+    // the registration (38.36.1).
+    if (data.reason == cbValueChange && cb.target.kind == vpiClassVar) data.value = nullptr;
     if (data.value) {
         if (value.format != vpiSuppressVal) {
             const auto snapshot = cb.data.reason == cbValueChange || cb.data.reason == cbSizeChange
