@@ -158,12 +158,12 @@ endmodule
     result = run("--load-sir=" + str(bad), code=2)
     assert "Preponed sampled input" in result.stderr, result.stderr
 
-    for expr, diagnostic in [("@(negedge clk) ok", "concurrent property clock"),
-                             ("@(posedge clk) ok ##1 @(negedge clk) ok", "multiply clocked property")]:
-        bad = work / "unsupported.sv"
-        bad.write_text(error.read_text().replace("@(posedge clk) ok", expr))
-        result = run("--dump-sir=1", bad, code=2)
-        assert bad.name + ":3:" in result.stderr and diagnostic in result.stderr, result.stderr
+    bad = work / "unsupported.sv"
+    bad.write_text(error.read_text().replace("@(posedge clk) ok",
+                                             "@(posedge clk) ok ##1 @(negedge clk) ok"))
+    result = run("--dump-sir=1", bad, code=2)
+    assert bad.name + ":3:" in result.stderr and "multiply clocked property" in result.stderr, \
+        result.stderr
 
 
 if __name__ == "__main__":

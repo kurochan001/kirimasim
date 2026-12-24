@@ -676,7 +676,7 @@ TEST(ClockingSir, AllTermsKeepTheirRangesAndCheckPrivateStorage) {
     }
 }
 
-TEST(SampledValuesSir, OnlyWholePublishedEventsCanClockAHistory) {
+TEST(SampledValuesSir, OnlyWholeEventsCanClockAHistory) {
     auto good = clockingDesign();
     const auto event = good.clockingBlocks.front().event;
     good.names = {{"top.d", s::SlotId{1}}};
@@ -689,9 +689,20 @@ TEST(SampledValuesSir, OnlyWholePublishedEventsCanClockAHistory) {
     good.sampledInputs.push_back(
         {s::InstanceId{0}, 0, {s::SlotId{1}}, s::ConstId{0}, s::SlotId{4}, clock});
     ASSERT_TRUE(s::verify(good).empty());
+    // A named event is a clock as the event of a clocking block is (16.9.3).
+    const s::SlotId named{6};
+    for (const auto clocks : {event, named}) {
+        auto other = good;
+        auto& binding = other.sampledInputs.front().clock;
+        if (!binding) FAIL() << "missing history";
+        binding->alternatives.front() = {{clocks}, s::Edge::Any};
+        EXPECT_TRUE(s::verify(other).empty());
+    }
     for (const auto& invalid :
-         {s::SampleEvent{{s::SlotId{6}}, s::Edge::Any}, s::SampleEvent{{event}, s::Edge::Both},
+         {s::SampleEvent{{named}, s::Edge::Both}, s::SampleEvent{{event}, s::Edge::Both},
+          s::SampleEvent{{named, 0, 0, 0, 1}, s::Edge::Any},
           s::SampleEvent{{event, 0, 0, 0, 1}, s::Edge::Any},
+          s::SampleEvent{{named, 0, 1, 0, 0}, s::Edge::Any},
           s::SampleEvent{{event, 0, 1, 0, 0}, s::Edge::Any}}) {
         auto bad = good;
         auto& binding = bad.sampledInputs.front().clock;

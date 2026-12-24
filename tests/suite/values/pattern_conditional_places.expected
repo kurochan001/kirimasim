@@ -1,0 +1,15 @@
+match narrowed 1
+match wildcard 0
+match and 0
+match and false 1
+match cast -1
+match if 7
+1111 10 1
+other narrowed 0
+other wildcard 0
+other and 0
+other and false 1
+other cast 0
+other if 8
+0100 20 2
+fork 3

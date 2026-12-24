@@ -89,21 +89,6 @@ PROC = [
 # (name, module declarations, statement, message, has a timing control);
 # {c} in the statement is the container's name, for names that would clash.
 STATEMENTS = [
-    ("cond_matches", "  int x = 5, y;\n", "y = «»x matches 5 ? 1 : 0;",
-     "conditional operator with a pattern", False),
-    # Narrowed or cast, where slang v12.0 recorded a wrong constant (slang
-    # issue #2029, fixed in the pinned commit).
-    ("cond_matches_narrowed", "  int x = 5;\n  logic y1;\n", "y1 = «»x matches 5 ? 1 : 0;",
-     "conditional operator with a pattern", False),
-    ("cond_matches_cast", "  int x = 5, y;\n", "y = 1'(«»x matches 5 ? 1 : 0);",
-     "conditional operator with a pattern", False),
-    # A wildcard, which slang v12.0 folded to the true side, and the &&& form
-    # (slang issue #2029).
-    ("cond_matches_wildcard", "  int x = 5;\n  logic y1;\n", "y1 = «»x matches .* ? 0 : 2;",
-     "conditional operator with a pattern", False),
-    ("cond_matches_and", "  int x = 5;\n  logic y1;\n", "y1 = «»x matches 5 &&& x == 5 ? 0 : 2;",
-     "conditional operator with a pattern", False),
-    ("if_matches", "  int x = 5, y;\n", "«»if (x matches 5) y = 1;", "if with a pattern", False),
     ("display_p", "  logic [3:0] v = 4'h5;\n", "$display(«»\"%p\", v);", "format specifier %p",
      False),
     ("display_d_string", "  string s = \"ab\";\n", "$display(\"%d\", «»s);", "%d of a string",
@@ -291,10 +276,6 @@ ITEMS = [
      "an alias of nets of different types or kinds"),
     ("alias_apart", "wire a, b, c, d;\n  alias a = b;\n  alias c = d;\n  «»alias a = c;",
      "an alias of nets that other aliases or ports joined apart"),
-    ("cond_matches_items",
-     "int x = 5;\n  wire z, o;\n  assign z = «»x matches 5 ? 1 : 0;\n"
-     "  wire n = «»x matches 5 ? 1 : 0;\n  logic v = «»x matches 5 ? 1 : 0;\n"
-     "  and a(o, «»x matches 5 ? 1 : 0, 1'b1);", "conditional operator with a pattern"),
     # The iff of an always and an always_ff whose event control becomes the
     # process's triggers.
     ("iff_writes_trigger",
