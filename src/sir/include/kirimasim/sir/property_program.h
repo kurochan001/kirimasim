@@ -4,9 +4,12 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "kirimasim/sir/design.h"
 
 namespace kirimasim::sir {
 
@@ -63,6 +66,8 @@ inline constexpr std::uint64_t kPropertyUnbounded = UINT64_MAX;
 /// one property program names (SIR_SPEC, "A module-scope concurrent
 /// property").
 inline constexpr std::uint32_t kPropertyMaxLocals = 64;
+/// The most clocks of one property program (16.13).
+inline constexpr std::uint32_t kPropertyMaxClocks = 64;
 
 /// One node; children are indices of earlier nodes, and the last node is the
 /// root. `pred` is a predicate guard or item index; `lo` and `hi` are bounds
@@ -72,6 +77,9 @@ struct PropertyProgramNode {
     std::uint32_t pred = 0;
     std::uint64_t lo = 0, hi = 0;
     std::uint32_t left = 0, right = 0;
+    /// The clock of the innermost `clk` around it; of a detector, the clock of
+    /// the place that reads its matches.
+    std::uint32_t clock = 0;
 };
 
 struct PropertyProgram {
@@ -79,14 +87,26 @@ struct PropertyProgram {
     bool sequence = false;  ///< The root is a sequence: `cover sequence`.
 };
 
+/// Where the operands of `$assert.property` after the first eight begin: from
+/// 8 its guards and items, then the slots of its local variables, the optional
+/// site, and a pair for each clock after the leading one (SIR_SPEC.md 5.12).
+struct PropertyOperands {
+    std::size_t locals = 8;
+    std::size_t site = 8;    ///< The same as `clocks` without a site.
+    std::size_t clocks = 8;  ///< Up to the end, a slot and its event each.
+};
+PropertyOperands propertyOperands(std::span<const Operand> operands);
+
 /// The words of sequences, B to Ends.
 bool isSequenceWord(PropertyWord);
 
 /// Parses the program operand of `$assert.property` over `predicates` guards
-/// and items and `locals` local variables: the timing words `now` and `next`
-/// or a program text. On failure returns nullopt and sets `error`.
+/// and items, `locals` local variables and `clocks` clocks: the timing words
+/// `now` and `next` or a program text. On failure returns nullopt and sets
+/// `error`.
 std::optional<PropertyProgram> parsePropertyProgram(std::string_view text, std::uint32_t predicates,
                                                     std::string* error = nullptr,
-                                                    std::uint32_t locals = 0);
+                                                    std::uint32_t locals = 0,
+                                                    std::uint32_t clocks = 1);
 
 }  // namespace kirimasim::sir

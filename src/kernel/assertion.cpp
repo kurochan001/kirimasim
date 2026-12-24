@@ -22,27 +22,39 @@ std::optional<std::uint32_t> Scheduler::addProperty(PropertyBinding binding) {
     if (clockingSealed_ || !binding.test || !binding.predicates ||
         ((binding.passAction || binding.failAction) && !binding.action) ||
         (!binding.localChunks.empty() && (!binding.testIn || !binding.apply)) ||
-        (binding.event ? *binding.event != kNone && binding.event->index() >= events_.size()
-                       : binding.clock.index() >= store_.size()) ||
-        properties_.size() == UINT32_MAX)
+        binding.clocks.empty() || properties_.size() == UINT32_MAX)
         return {};
-    auto engine = PropertyEngine::compile(binding.program, binding.predicates, binding.matches,
-                                          PropertyEngine::kNodeLimit, binding.localChunks);
-    if (!engine) return {};
-    if (!binding.event) {
-        const auto& clock = store_.layout(binding.clock);
-        if ((clock.domain != Domain::Two && clock.domain != Domain::Four) || clock.width != 1 ||
-            clock.elements != 1)
+    // A clock is an event, also one that never occurs, or a one-bit slot.
+    for (const auto& clock : binding.clocks) {
+        if (clock.event) {
+            if (*clock.event != kNone && clock.event->index() >= events_.size()) return {};
+            continue;
+        }
+        if (clock.slot.index() >= store_.size()) return {};
+        const auto& layout = store_.layout(clock.slot);
+        if ((layout.domain != Domain::Two && layout.domain != Domain::Four) || layout.width != 1 ||
+            layout.elements != 1)
             return {};
     }
+    auto engine = PropertyEngine::compile(binding.program, binding.predicates, binding.matches,
+                                          PropertyEngine::kNodeLimit, binding.localChunks,
+                                          static_cast<std::uint32_t>(binding.clocks.size()));
+    if (!engine) return {};
     const auto unique = [](auto& slots) {
         std::ranges::sort(slots);
         slots.erase(std::unique(slots.begin(), slots.end()), slots.end());
     };
     unique(binding.disableInputs);
     auto changes = binding.disableInputs;
-    if (!binding.event) changes.push_back(binding.clock);
+    std::vector<EventId> occurs;
+    for (const auto& clock : binding.clocks) {
+        if (!clock.event)
+            changes.push_back(clock.slot);
+        else if (*clock.event != kNone)
+            occurs.push_back(*clock.event);
+    }
     unique(changes);
+    unique(occurs);
     auto observed = changes;
     observed.insert(observed.end(), binding.sampledInputs.begin(), binding.sampledInputs.end());
     unique(observed);
@@ -53,20 +65,29 @@ std::optional<std::uint32_t> Scheduler::addProperty(PropertyBinding binding) {
     if (!changes.empty())
         propertiesByInput_.resize(
             std::max(propertiesByInput_.size(), std::size_t{changes.back().index()} + 1));
-    const bool occurs = binding.event && *binding.event != kNone;
-    if (occurs) {
-        const std::size_t event = binding.event->index();
-        propertiesByEvent_.resize(std::max(propertiesByEvent_.size(), event + 1));
-        propertiesByEvent_[event].reserve(propertiesByEvent_[event].size() + 1);
+    if (!occurs.empty())
+        propertiesByEvent_.resize(
+            std::max(propertiesByEvent_.size(), std::size_t{occurs.back().index()} + 1));
+    for (const auto event : occurs) {
+        auto& entries = propertiesByEvent_[event.index()];
+        entries.reserve(entries.size() + 1);
     }
     for (const auto slot : changes) {
         auto& entries = propertiesByInput_[slot.index()];
         entries.reserve(entries.size() + 1);
     }
     const auto id = static_cast<std::uint32_t>(properties_.size());
-    const auto level = binding.event ? 0U : propertyClockLevel(binding.clock);
-    if (occurs) propertiesByEvent_[binding.event->index()].push_back(id);
-    properties_.push_back({std::move(binding), {}, std::move(observed), level, std::move(engine)});
+    std::vector<unsigned> levels;
+    levels.reserve(binding.clocks.size());
+    for (const auto& clock : binding.clocks)
+        levels.push_back(clock.event ? 0U : propertyClockLevel(clock.slot));
+    auto& state = properties_.emplace_back();
+    state.binding = std::move(binding);
+    state.observed = std::move(observed);
+    state.levels = std::move(levels);
+    state.engine = std::move(engine);
+    for (const auto event : occurs)
+        propertiesByEvent_[event.index()].push_back(id);
     for (const auto slot : changes)
         propertiesByInput_[slot.index()].push_back(id);
     for (const auto slot : properties_.back().observed) {
@@ -85,8 +106,9 @@ void Scheduler::removeProperty(std::uint32_t id) {
         --monitorSlot_[slot.index()];
         observersChanged(subscriptions_[slot.index()]);
     }
-    if (const auto event = state.binding.event; event && event->index() < propertiesByEvent_.size())
-        std::erase(propertiesByEvent_[event->index()], id);
+    for (const auto& clock : state.binding.clocks)
+        if (clock.event && clock.event->index() < propertiesByEvent_.size())
+            std::erase(propertiesByEvent_[clock.event->index()], id);
     // What names a cover statement stays for the coverage file; the
     // callbacks go with the interpreter that bound them.
     PropertyBinding kept;
@@ -154,25 +176,44 @@ void Scheduler::propertyInputChanged(SlotId slot) {
             if (binding.expect)
                 schedule(Region::Observed, {Kind::PropertyEvaluate, Region::Observed, id, 2}, 0);
         }
-        if (!binding.event && slot == binding.clock) {
+        for (std::uint32_t k = 0; k < binding.clocks.size(); ++k) {
+            if (binding.clocks[k].event || slot != binding.clocks[k].slot) continue;
             const auto level = propertyClockLevel(slot);
-            if (isPosedge(std::exchange(state.level, level), level)) tickProperty(id);
+            if (isPosedge(std::exchange(state.levels[k], level), level)) tickProperty(id, k);
         }
     }
 }
 
-void Scheduler::tickProperty(std::uint32_t id) {
-    ++properties_[id].ticks;
-    for (const auto set : properties_[id].freeSets)
+// The clocks that tick before the same Observed region tick at one instant
+// (UNSPECIFIED_BEHAVIOR.md L20).
+void Scheduler::tickProperty(std::uint32_t id, std::uint32_t clock) {
+    auto& state = properties_[id];
+    if (clock == 0) ++state.ticks;
+    for (const auto set : state.freeSets)
         freeSetDue(set);
+    const auto bit = std::uint64_t{1} << clock;
+    for (auto& instant : state.instants)
+        if ((instant & bit) == 0) {
+            instant |= bit;
+            return;
+        }
+    state.instants.push_back(bit);
     schedule(Region::Observed, {Kind::PropertyEvaluate, Region::Observed, id}, 0);
 }
 
-// One clock event of a property: a disable ends every attempt and this one
+std::uint64_t Scheduler::unpublished(EventId event) const {
+    std::uint64_t count = 0;
+    for (const auto& block : clocking_)
+        if (block.event == event) count += block.occurred - block.count;
+    return count;
+}
+
+// One instant of a property: a disable ends every attempt and this one
 // (16.12.13); otherwise a new attempt starts and every live attempt steps
 // (ASSERTION_COVERAGE_SPEC, "Sequences and properties"). The detectors of
-// sequence methods step at every event (16.13.6). Calls of match items and
-// then actions run in Reactive, oldest attempt first (16.11).
+// sequence methods step at every instant (16.13.6). Calls of match items and
+// then actions run in Reactive, oldest attempt first (16.11). Attempts begin
+// only when the leading clock ticks.
 //
 // The attempts of a queued property begin with the instances that matured
 // (16.14.6): at a clock event, or `late`, alone, when they matured after the
@@ -182,9 +223,28 @@ void Scheduler::evaluateProperty(std::uint32_t id, bool late) {
     auto& state = properties_[id];
     const auto& binding = state.binding;
     if (!binding.test || !state.engine) return;
+    if (!late) {
+        // An event that a clocking block publishes later in this region is of
+        // the same instant.
+        if (binding.clocks.size() > 1 && std::ranges::any_of(binding.clocks, [&](const auto& c) {
+                return c.event && unpublished(*c.event) != 0;
+            })) {
+            schedule(Region::Observed, {Kind::PropertyEvaluate, Region::Observed, id}, 0);
+            return;
+        }
+    }
+    // What matures late belongs to the last instant of the leading clock.
+    std::uint64_t ticks = state.leading;
+    if (!late) {
+        ticks = state.instants.front();
+        state.instants.erase(state.instants.begin());
+    }
+    const bool leads = (ticks & 1) != 0;
+    if (leads) state.leading = ticks;
     auto& counts = state.counts;
     auto& engine = *state.engine;
-    const PropertyEngine::Hooks hooks{binding.test, binding.testIn, binding.apply, binding.frame};
+    const PropertyEngine::Hooks hooks{binding.test, binding.testIn, binding.apply, binding.frame,
+                                      ticks};
     const auto overLimit = [&] {
         engine.disableAll();
         runtimeError("kirima-assert-limit: concurrent property " + binding.name +
@@ -192,7 +252,7 @@ void Scheduler::evaluateProperty(std::uint32_t id, bool late) {
                      " residual nodes, or an attempt with more than that many matches at "
                      "one clock event");
     };
-    if (!late) {
+    if (!late && leads) {
         state.evaluatedAt = time_;
         ++state.evaluated;
     }
@@ -201,16 +261,19 @@ void Scheduler::evaluateProperty(std::uint32_t id, bool late) {
     const std::uint8_t site = assertionSite(binding.site);
     PropertyEngine::Starts starts;
     std::vector<std::vector<std::uint64_t>> captured;
-    if (binding.queued) {
-        captured = std::exchange(state.maturedWith, {});
-        starts = {std::exchange(state.matured, 0), captured, late};
-    } else if (binding.expect) {
+    if (binding.expect)
         std::erase_if(state.expects, [&](const Property::Expect& e) {
             if (processes_[e.process.index()].gen == e.gen) return false;
             // Its process has ended or left the statement.
             if (e.attempt && engine.disable(*e.attempt)) ++counts.disabled;
             return true;
         });
+    if (!leads) {
+        // Nothing begins.
+    } else if (binding.queued) {
+        captured = std::exchange(state.maturedWith, {});
+        starts = {std::exchange(state.matured, 0), captured, late};
+    } else if (binding.expect) {
         auto attempt = engine.nextAttempt();
         for (auto& e : state.expects) {
             if (e.attempt || e.after >= state.evaluated) continue;
@@ -315,9 +378,7 @@ void Scheduler::expectProperty(ProcessId p, std::uint32_t property,
     // came before the statement; so did an event that its clocking block has
     // yet to publish.
     auto after = state.ticks;
-    if (const auto event = state.binding.event)
-        for (const auto& block : clocking_)
-            if (block.event == *event) after += block.occurred - block.count;
+    if (const auto event = state.binding.clocks.front().event) after += unpublished(*event);
     state.expects.push_back(
         {p, processes_[p.index()].gen, after, std::move(captured), ended, frame});
 }

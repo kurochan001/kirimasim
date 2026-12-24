@@ -40,9 +40,10 @@ template <typename T> const T& held(const std::optional<T>& o) {
     return *o;
 }
 
-std::string why(std::string_view text, std::uint32_t predicates, std::uint32_t locals = 0) {
+std::string why(std::string_view text, std::uint32_t predicates, std::uint32_t locals = 0,
+                std::uint32_t clocks = 1) {
     std::string error;
-    EXPECT_FALSE(parsePropertyProgram(text, predicates, &error, locals)) << text;
+    EXPECT_FALSE(parsePropertyProgram(text, predicates, &error, locals, clocks)) << text;
     return error;
 }
 
@@ -208,6 +209,35 @@ struct Trace {
 
 // req |-> ##[1:$] ack: every pending attempt waits for the same residual, so
 // the graph stays small however many attempts are live.
+// `clk N x` is no node, and gives its clock to the nodes of x up to another
+// one; `detecton` names the clock that reads `matched` (16.13).
+TEST(PropertyProgram, ClockWords) {
+    const auto two =
+        parsePropertyProgram("(clk 1 (novl (b 0) (weak (clk 0 (b 1)))))", 2, nullptr, 0, 2);
+    ASSERT_TRUE(two.has_value());
+    const auto& nodes = held(two).nodes;
+    ASSERT_EQ(nodes.size(), 4U);
+    EXPECT_EQ(nodes[0].clock, 1U);
+    EXPECT_EQ(nodes[1].clock, 0U);
+    EXPECT_EQ(nodes[2].word, PropertyWord::Weak);
+    EXPECT_EQ(nodes[2].clock, 1U);
+    EXPECT_EQ(nodes[3].clock, 1U);
+    const auto detector =
+        parsePropertyProgram("(detecton 1 0 1 (b 0) (weak (b 1)))", 2, nullptr, 2, 2);
+    ASSERT_TRUE(detector.has_value());
+    EXPECT_EQ(held(detector).nodes.back().word, PropertyWord::Detect);
+    EXPECT_EQ(held(detector).nodes.back().clock, 1U);
+    EXPECT_EQ(held(detector).nodes.front().clock, 0U);
+
+    EXPECT_EQ(why("(clk 2 (weak (b 0)))", 1, 0, 2), "property program clock out of range");
+    EXPECT_EQ(why("(clk 1 (weak (b 0)))", 1), "property program clock out of range");
+    EXPECT_EQ(why("(detecton 2 0 1 (b 0) (weak (b 0)))", 1, 2, 2),
+              "property program clock out of range");
+    EXPECT_EQ(why("(clk 1 (weak (b 0))", 1, 0, 2), "property program word needs ')'");
+    EXPECT_EQ(why("(clk 1 (weak (b 0)) (b 0))", 1, 0, 2), "property program word needs ')'");
+    EXPECT_EQ(why("(not (clk 1 (b 0)))", 1, 0, 2), "property program needs a property here");
+}
+
 TEST(PropertyEngine, AttemptsShareResiduals) {
     const std::vector<PropertyNode> program{
         {.op = PropertyOp::Bool, .pred = 0},
@@ -589,6 +619,72 @@ TEST(PropertyEngine, LateStartsAndOneEnd) {
     EXPECT_EQ(out[0].attempt, 0U);
     EXPECT_EQ(out[1].attempt, 2U);
     EXPECT_EQ(out[1].outcome, PropertyEngine::Outcome::Pass);
+}
+
+// a |=> @(clock 1) b: what follows |=> begins at the next instant and waits
+// there for the first tick of its clock (16.13.2, F.5.1).
+TEST(PropertyEngine, PartsWaitForTheirClock) {
+    const std::vector<PropertyNode> program{
+        {.op = PropertyOp::Bool, .pred = 0},
+        {.op = PropertyOp::Bool, .pred = 1, .clock = 1},
+        {.op = PropertyOp::Sequence, .left = 1, .clock = 1},
+        {.op = PropertyOp::NonOverlapped, .left = 0, .right = 2},
+    };
+    EXPECT_FALSE(PropertyEngine::compile(program, 2, false));  // it names a second clock
+    auto engine = PropertyEngine::compile(program, 2, false, PropertyEngine::kNodeLimit, {}, 2);
+    ASSERT_TRUE(engine.has_value());
+    Locals trace;
+    // Both clocks, clock 0 twice, then clock 1: b is read at the last one.
+    trace.ticks = {{true, true, 0}, {false, false, 0}, {false, false, 0}, {false, true, 0}};
+    const std::uint64_t clocks[] = {3, 1, 1, 2};
+    std::vector<PropertyEngine::Resolved> out;
+    for (trace.at = 0; trace.at < 4; ++trace.at) {
+        auto hooks = trace.hooks();
+        hooks.ticks = clocks[trace.at];
+        out.clear();
+        ASSERT_TRUE(held(engine).step(hooks, PropertyEngine::Starts{trace.at == 0 ? 1U : 0U}, out,
+                                      nullptr));
+        EXPECT_EQ(out.size(), trace.at == 3 ? 1U : 0U) << trace.at;
+    }
+    ASSERT_EQ(out.size(), 1U);
+    EXPECT_EQ(out[0].outcome, PropertyEngine::Outcome::Pass);
+}
+
+// The detector of b, `matched` of which clock 1 reads: a match lasts until the
+// first tick of clock 1 after it, and one at a tick of clock 1 until the next
+// (16.13.5).
+TEST(PropertyEngine, MatchedLastsUntilItsClockReadsIt) {
+    const std::vector<PropertyNode> program{
+        {.op = PropertyOp::Bool, .pred = 1},
+        {.op = PropertyOp::Bool, .pred = 5, .clock = 1},
+        {.op = PropertyOp::Sequence, .left = 1, .clock = 1},
+        {.op = PropertyOp::Detect, .left = 0, .right = 2, .lo = 0, .hi = 1, .clock = 1},
+    };
+    const std::uint32_t chunks[] = {1, 1};
+    auto engine = PropertyEngine::compile(program, 6, false, PropertyEngine::kNodeLimit, chunks, 2);
+    ASSERT_TRUE(engine.has_value());
+    Locals trace;
+    // b matches at 0, and clock 1 reads it at 2 and not again at 3; the match
+    // of 3 is read at 4.
+    trace.ticks = {{false, true, 0},
+                   {false, false, 0},
+                   {false, false, 0},
+                   {false, true, 0},
+                   {false, false, 0}};
+    const std::uint64_t clocks[] = {1, 1, 2, 3, 3};
+    std::vector<PropertyEngine::Outcome> read;
+    for (trace.at = 0; trace.at < 5; ++trace.at) {
+        auto hooks = trace.hooks();
+        hooks.ticks = clocks[trace.at];
+        const bool reads = (hooks.ticks & 2) != 0;
+        std::vector<PropertyEngine::Resolved> out;
+        ASSERT_TRUE(
+            held(engine).step(hooks, PropertyEngine::Starts{reads ? 1U : 0U}, out, nullptr));
+        ASSERT_EQ(out.size(), reads ? 1U : 0U) << trace.at;
+        if (reads) read.push_back(out[0].outcome);
+    }
+    using O = PropertyEngine::Outcome;
+    EXPECT_EQ(read, (std::vector{O::Pass, O::Fail, O::Pass}));
 }
 
 TEST(PropertyEngine, MalformedPrograms) {

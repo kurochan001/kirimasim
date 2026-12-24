@@ -4265,8 +4265,11 @@ void Scheduler::trigger(EventId e) {
         });
     // The clock of a property (16.5.2): evaluated in Observed.
     if (e.index() < propertiesByEvent_.size())
-        for (const auto id : propertiesByEvent_[e.index()])
-            tickProperty(id);
+        for (const auto id : propertiesByEvent_[e.index()]) {
+            const auto& clocks = properties_[id].binding.clocks;
+            for (std::uint32_t k = 0; k < clocks.size(); ++k)
+                if (clocks[k].event == e) tickProperty(id, k);
+        }
     if (ctx_.dump().glitches()) ctx_.dump().triggered(e.index(), time_);  // --wave-glitches
     notifyNbaNamed(e);
     if (ending_) {

@@ -37,8 +37,9 @@ std::uint64_t mulWeights(std::uint64_t x, std::uint64_t y) {
 }  // namespace
 
 bool PropertyEngine::Node::operator<(const Node& o) const {
-    return std::tie(kind, a, b, pred, flag, lo, hi, env, list, weights) <
-           std::tie(o.kind, o.a, o.b, o.pred, o.flag, o.lo, o.hi, o.env, o.list, o.weights);
+    return std::tie(kind, a, b, pred, flag, lo, hi, env, clock, list, weights) <
+           std::tie(o.kind, o.a, o.b, o.pred, o.flag, o.lo, o.hi, o.env, o.clock, o.list,
+                    o.weights);
 }
 
 std::uint32_t PropertyEngine::make(Node n) {
@@ -67,6 +68,14 @@ std::uint32_t PropertyEngine::make(Node n) {
 }
 
 // A begun sequence: the simplifications keep its matches and their contexts.
+// A sequence of length one that every tick of the clock matches.
+std::uint32_t PropertyEngine::tick(std::uint32_t clock) {
+    Node n;
+    n.kind = Kind::STrue;
+    n.clock = clock;
+    return make(std::move(n));
+}
+
 std::uint32_t PropertyEngine::seq(Kind k, std::uint32_t a, std::uint32_t b) {
     switch (k) {
         case Kind::SCat: return cat(a, b);
@@ -894,13 +903,13 @@ std::optional<std::uint32_t> PropertyEngine::lowerSequence(std::span<const Prope
         b.kind = Kind::SBool;
         b.pred = n.pred;
         b.flag = negated;
+        b.clock = n.clock;
         return make(std::move(b));
     };
-    const auto anyTail = [&] { return rep(true_, 0, kInf); };
     const bool ranged = n.lo <= n.hi;
     switch (n.op) {
         case PropertyOp::Bool: return boolean(n.negated);
-        case PropertyOp::True: return true_;
+        case PropertyOp::True: return tick(n.clock);
         case PropertyOp::Delay: {
             const auto l = child(n.left), r = child(n.right);
             if (!l || !r || !ranged) return {};
@@ -908,7 +917,7 @@ std::optional<std::uint32_t> PropertyEngine::lowerSequence(std::span<const Prope
             std::vector<std::uint32_t> parts;
             if (n.lo == 0) parts.push_back(code(Kind::SFuse, *l, *r));
             if (n.hi >= 1) {
-                const auto gap = rep(true_, n.lo == 0 ? 0 : n.lo - 1, less1(n.hi));
+                const auto gap = rep(tick(n.clock), n.lo == 0 ? 0 : n.lo - 1, less1(n.hi));
                 parts.push_back(code(Kind::SCat, *l, code(Kind::SCat, gap, *r)));
             }
             return orOf(parts, Kind::SOr);
@@ -933,9 +942,11 @@ std::optional<std::uint32_t> PropertyEngine::lowerSequence(std::span<const Prope
             if (!l || !r) return {};
             // The composite ends at the later of the two ends (16.9.5): the
             // pairs where r ends last or with l, then those where l ends
-            // last, so that each pair is one match (L18).
-            return orOf({code(Kind::SIsect, code(Kind::SCat, *l, anyTail()), *r),
-                         code(Kind::SIsect, *l, code(Kind::SCat, *r, rep(true_, 1, kInf)))},
+            // last, so that each pair is one match (L18). What follows the end
+            // of one operand waits for no clock.
+            const auto after = [&](std::uint64_t least) { return rep(tick(any_), least, kInf); };
+            return orOf({code(Kind::SIsect, code(Kind::SCat, *l, after(0)), *r),
+                         code(Kind::SIsect, *l, code(Kind::SCat, *r, after(1)))},
                         Kind::SOr);
         }
         case PropertyOp::Or: {
@@ -953,8 +964,8 @@ std::optional<std::uint32_t> PropertyEngine::lowerSequence(std::span<const Prope
         case PropertyOp::Within: {
             const auto l = child(n.left), r = child(n.right);
             if (!l || !r) return {};
-            return code(Kind::SIsect, code(Kind::SCat, anyTail(), code(Kind::SCat, *l, anyTail())),
-                        *r);
+            const auto gap = rep(tick(n.clock), 0, kInf);
+            return code(Kind::SIsect, code(Kind::SCat, gap, code(Kind::SCat, *l, gap)), *r);
         }
         case PropertyOp::Throughout: {
             const auto b = boolean(false), r = child(n.right);
@@ -976,6 +987,7 @@ std::optional<std::uint32_t> PropertyEngine::lowerSequence(std::span<const Prope
             m.pred = n.pred;
             m.flag = call;
             m.lo = call ? 0 : n.lo;
+            m.clock = n.clock;
             return make(std::move(m));
         }
         case PropertyOp::Ends:
@@ -987,6 +999,7 @@ std::optional<std::uint32_t> PropertyEngine::lowerSequence(std::span<const Prope
                     m.pred = d;
                     m.flag = detectors_[d].matched == n.lo;
                     m.lo = detectors_[d].outs;
+                    m.clock = n.clock;
                     return make(std::move(m));
                 }
             return {};
@@ -1024,12 +1037,15 @@ std::optional<std::uint32_t> PropertyEngine::lowerProperty(std::span<const Prope
         m.b = b;
         return make(std::move(m));
     };
+    // With several clocks, a begins at the tick of this one that is `by`
+    // ticks later, also when a is on another clock.
     const auto shift = [&](std::uint32_t a, std::uint64_t by) {
-        if (by == 0) return a;
+        if (by == 0 && clocks_ == 1) return a;
         Node m;
         m.kind = Kind::PShift;
         m.a = a;
         m.lo = by;
+        m.clock = n.clock;
         return make(std::move(m));
     };
     const auto binary = [&](auto&& f) -> std::optional<std::uint32_t> {
@@ -1061,10 +1077,11 @@ std::optional<std::uint32_t> PropertyEngine::lowerProperty(std::span<const Prope
             auto s = sequence(n.left);
             const auto q = prop(n.right);
             if (!s || !q) return {};
-            // s |=> p is (s ##1 1) |-> p; s #-# p is not (s |-> not p) (F.3.4.3).
+            // s |=> p is (s ##1 @(1) 1) |-> p: p begins at the next instant, and
+            // waits for its clock; s #-# p is not (s |-> not p) (F.3.4.3).
             const bool next =
                 n.op == PropertyOp::NonOverlapped || n.op == PropertyOp::NonOverlappedFollowedBy;
-            if (next) s = code(Kind::SCat, *s, true_);
+            if (next) s = code(Kind::SCat, *s, tick(any_));
             const bool follows =
                 n.op == PropertyOp::FollowedBy || n.op == PropertyOp::NonOverlappedFollowedBy;
             if (!follows) return unary(Kind::PImp, *s, *q);
@@ -1081,6 +1098,7 @@ std::optional<std::uint32_t> PropertyEngine::lowerProperty(std::span<const Prope
             m.a = *l;
             m.b = *r;
             m.flag = n.hasRight;
+            m.clock = n.clock;
             return make(std::move(m));
         }
         case PropertyOp::Nexttime: {
@@ -1096,6 +1114,7 @@ std::optional<std::uint32_t> PropertyEngine::lowerProperty(std::span<const Prope
             m.kind = n.op == PropertyOp::Always ? Kind::PAlways : Kind::PEventually;
             m.a = *l;
             m.lo = n.hi == kInf ? kInf : n.hi - n.lo;
+            m.clock = n.clock;
             return shift(make(std::move(m)), n.lo);
         }
         case PropertyOp::Until: {
@@ -1106,6 +1125,7 @@ std::optional<std::uint32_t> PropertyEngine::lowerProperty(std::span<const Prope
             m.a = *l;
             m.b = *r;
             m.flag = n.with;
+            m.clock = n.clock;
             return make(std::move(m));
         }
         case PropertyOp::AcceptOn:
@@ -1116,6 +1136,7 @@ std::optional<std::uint32_t> PropertyEngine::lowerProperty(std::span<const Prope
             m.kind = n.op == PropertyOp::AcceptOn ? Kind::PAccept : Kind::PReject;
             m.a = *l;
             m.pred = n.pred;
+            m.clock = n.clock;
             return make(std::move(m));
         }
         default: return {};
@@ -1125,8 +1146,12 @@ std::optional<std::uint32_t> PropertyEngine::lowerProperty(std::span<const Prope
 std::optional<PropertyEngine> PropertyEngine::compile(std::span<const PropertyNode> program,
                                                       std::uint32_t predicates, bool matches,
                                                       std::size_t nodeLimit,
-                                                      std::span<const std::uint32_t> localChunks) {
-    if (program.empty() || program.size() >= kNone || localChunks.size() > kMaxLocals) return {};
+                                                      std::span<const std::uint32_t> localChunks,
+                                                      std::uint32_t clocks) {
+    if (program.empty() || program.size() >= kNone || localChunks.size() > kMaxLocals ||
+        clocks == 0 || clocks > kPropertyMaxClocks ||
+        std::ranges::any_of(program, [&](const auto& n) { return n.clock >= clocks; }))
+        return {};
     const auto locals = static_cast<std::uint32_t>(localChunks.size());
     // The end points of the detectors are read, never assigned or scoped.
     std::uint64_t status = 0;
@@ -1148,6 +1173,8 @@ std::optional<PropertyEngine> PropertyEngine::compile(std::span<const PropertyNo
     e.nodeLimit_ = nodeLimit;
     e.predicates_ = predicates;
     e.matches_ = matches;
+    e.clocks_ = clocks;
+    e.any_ = clocks == 1 ? 0 : kAnyClock;
     e.locals_ = locals != 0;
     e.statusLocals_ = status;
     std::size_t words = 1;
@@ -1166,7 +1193,6 @@ std::optional<PropertyEngine> PropertyEngine::compile(std::span<const PropertyNo
     };
     e.empty_ = constant(Kind::SEmpty);
     e.eps_ = constant(Kind::SEps);
-    e.true_ = constant(Kind::STrue);
     e.trueV_ = constant(Kind::TrueV);
     e.trueN_ = constant(Kind::TrueN);
     e.falseV_ = constant(Kind::FalseV);
@@ -1182,6 +1208,7 @@ std::optional<PropertyEngine> PropertyEngine::compile(std::span<const PropertyNo
         if (!detector) return {};
         e.detectors_.push_back({*detector, e.empty_, static_cast<std::uint32_t>(d.lo),
                                 static_cast<std::uint32_t>(d.hi)});
+        e.detectors_.back().clock = d.clock;
         e.detectors_.back().outs = e.flowFrom(0, *detector) & ~status;
         root = d.right;
     }
@@ -1268,9 +1295,13 @@ std::uint32_t PropertyEngine::deriveNode(std::uint32_t id, bool top) {
     const Node n = nodes_[id];  // copy: make() may grow nodes_
     const bool weighted = weighted_ && !top;
     switch (n.kind) {
-        case Kind::SBool: return top || value(n.pred, n.env) != n.flag ? eps(n.env) : empty_;
-        case Kind::STrue: return eps(n.env);
+        // A leaf waits for its clock; that every one comes is taken for `top`.
+        case Kind::SBool:
+            if (!top && !ticks(n.clock)) return id;
+            return top || value(n.pred, n.env) != n.flag ? eps(n.env) : empty_;
+        case Kind::STrue: return top || ticks(n.clock) ? eps(n.env) : id;
         case Kind::SEnds: {
+            if (!top && !ticks(n.clock)) return id;
             // One thread per valuation of the matches of the detector, its
             // locals replacing those of the thread (16.10).
             if (top) return eps(n.env);
@@ -1283,6 +1314,7 @@ std::uint32_t PropertyEngine::deriveNode(std::uint32_t id, bool top) {
         case Kind::SItem:
             // A call is made when its thread reaches it (16.11).
             if (top) return eps(n.env);
+            if (!ticks(n.clock)) return id;
             if (n.flag) {
                 if (collecting_) collecting_->emplace_back(n.env, n.pred);
                 return eps(n.env);
@@ -1479,17 +1511,21 @@ std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
             break;
         }
         case Kind::PIf:
+            // Both branches begin at the tick that reads the condition
+            // (16.13.2).
+            if (!ticks(n.clock)) break;
             // Without an else, a false condition is a vacuous success (16.14.8 g).
             r = value(n.pred, n.env) ? progress(n.a) : n.flag ? progress(n.b) : trueV_;
             break;
         case Kind::PShift:
-            if (n.lo <= 1)
+            if (!ticks(n.clock)) break;
+            if (n.lo == 0)
+                r = progress(n.a);
+            else if (n.lo == 1 && clocks_ == 1)
                 r = n.a;
             else {
-                Node m;
-                m.kind = Kind::PShift;
-                m.a = n.a;
-                m.lo = n.lo - 1;
+                Node m = n;
+                --m.lo;
                 r = make(std::move(m));
             }
             break;
@@ -1499,12 +1535,11 @@ std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
             // vacuity looks at later events only while p has not failed
             // (16.14.8 p, q, r). eventually looks only while p has not held
             // (16.14.8 s, t, u).
+            if (!ticks(n.clock)) break;
             const bool always = n.kind == Kind::PAlways;
             std::uint32_t rest = always ? trueV_ : falseV_;
             if (n.lo > 0) {
-                Node m;
-                m.kind = n.kind;
-                m.a = n.a;
+                Node m = n;
                 m.lo = less1(n.lo);
                 rest = make(std::move(m));
             }
@@ -1516,6 +1551,7 @@ std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
             // p until q is q now, or p now and p until q from the next event;
             // until_with is p now, and q now or the same from the next event
             // (16.12.12; vacuity 16.14.8 v to y).
+            if (!ticks(n.clock)) break;
             r = untilStep(progress(n.b), progress(n.a), id, n.flag);
             break;
         case Kind::PThen: r = then(progress(n.a), progress(n.b), n.flag); break;
@@ -1525,7 +1561,7 @@ std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
             break;
         case Kind::PAccept:
         case Kind::PReject: {
-            if (value(n.pred, n.env)) {
+            if (ticks(n.clock) && value(n.pred, n.env)) {
                 r = n.kind == Kind::PAccept ? trueV_ : falseV_;
                 break;
             }
@@ -1534,11 +1570,8 @@ std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
                 r = p;
                 break;
             }
-            Node m;
-            m.kind = n.kind;
+            Node m = n;
             m.a = p;
-            m.pred = n.pred;
-            m.env = n.env;
             r = make(std::move(m));
             break;
         }
@@ -1547,9 +1580,10 @@ std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
     return r;
 }
 
-// The detectors of the sequence methods step at every clock event, before
-// the attempts read them: each is 1[*0:$] ##1 s with an empty context, and
-// a match that ends at this event is an end point (16.13.6, F.6.1).
+// The detectors of the sequence methods step at every instant, before the
+// attempts read them: each is 1[*0:$] ##1 s with an empty context, and a match
+// that ends at this instant is an end point (16.13.6, F.6.1). `matched` keeps
+// the matches until the first tick after them of the clock that reads it.
 void PropertyEngine::begin(const Hooks& hooks, bool detect) {
     hooks_ = hooks;
     values_.assign(predicates_, -1);
@@ -1559,15 +1593,23 @@ void PropertyEngine::begin(const Hooks& hooks, bool detect) {
     if (!detect) return;
     for (auto& d : detectors_) {
         const auto r = derive(orOf({d.residual, start(d.code, 0)}, Kind::SOr));
-        d.before = d.now;
+        if (ticks(d.clock)) {
+            d.before = std::exchange(d.held, false);
+            d.beforeEnds = std::exchange(d.heldEnds, {});
+        }
         d.now = nullable_[r];
-        d.beforeEnds = std::move(d.nowEnds);
+        d.held |= d.now;
         d.nowEnds.clear();
         if (d.outs != 0 && d.now) {
+            const auto sorted = [](auto& ends) {
+                std::ranges::sort(ends);
+                ends.erase(std::unique(ends.begin(), ends.end()), ends.end());
+            };
             for (const auto e : nullEnvs(r))
                 d.nowEnds.push_back(envs_[narrow(e, d.outs)]);
-            std::ranges::sort(d.nowEnds);
-            d.nowEnds.erase(std::unique(d.nowEnds.begin(), d.nowEnds.end()), d.nowEnds.end());
+            sorted(d.nowEnds);
+            d.heldEnds.insert(d.heldEnds.end(), d.nowEnds.begin(), d.nowEnds.end());
+            sorted(d.heldEnds);
         }
         d.residual = finished(r) ? empty_ : r;
     }
@@ -1675,8 +1717,7 @@ bool PropertyEngine::disable(std::uint64_t attempt) {
 // identities than their parents, so one ascending pass renumbers them.
 void PropertyEngine::collect() {
     std::vector<bool> live(nodes_.size(), false);
-    std::vector<std::uint32_t> stack{code_,  root_,  empty_,  eps_,   true_,
-                                     trueV_, trueN_, falseV_, falseN_};
+    std::vector<std::uint32_t> stack{code_, root_, empty_, eps_, trueV_, trueN_, falseV_, falseN_};
     for (const auto& a : attempts_)
         stack.push_back(a.node);
     for (const auto& d : detectors_) {
@@ -1785,7 +1826,7 @@ void PropertyEngine::collect() {
         }
         renumber[id] = make(std::move(n));
     }
-    for (auto* c : {&code_, &root_, &empty_, &eps_, &true_, &trueV_, &trueN_, &falseV_, &falseN_})
+    for (auto* c : {&code_, &root_, &empty_, &eps_, &trueV_, &trueN_, &falseV_, &falseN_})
         *c = renumber[*c];
     for (auto& a : attempts_) {
         a.node = renumber[a.node];

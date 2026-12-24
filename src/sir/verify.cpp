@@ -473,7 +473,10 @@ public:
         // Subroutines and processes start instances of these.
         for (const auto& process : d_.processes)
             if (const auto* property = propertyOf(process)) {
-                const auto& site = property->operands.back();
+                const auto& operands = property->operands;
+                const auto parts = propertyOperands(operands);
+                if (parts.site == parts.clocks) continue;
+                const auto& site = operands[parts.site];
                 if (site.kind == Operand::Kind::Const && site.id < d_.constants.size() &&
                     !d_.constants[site.id].aWords.empty())
                     propertyOfSite_.try_emplace(d_.constants[site.id].aWords[0], property);
@@ -2826,9 +2829,9 @@ private:
                 return;
             }
             std::vector<SlotId> locals;
-            for (std::size_t i = 8; i < found->second->operands.size(); ++i)
-                if (const auto& o = found->second->operands[i]; o.kind == Operand::Kind::Slot)
-                    locals.push_back(o.asSlot());
+            const auto parts = propertyOperands(found->second->operands);
+            for (auto i = parts.locals; i < parts.site; ++i)
+                locals.push_back(found->second->operands[i].asSlot());
             for (; at < end; at += 2) {
                 const bool constant = ops[at].kind == Operand::Kind::Const && ty(at) == u2(32) &&
                                       !d_.constants[ops[at].id].aWords.empty();
@@ -4414,14 +4417,29 @@ private:
                     const auto word = [&](std::size_t i, std::string_view text) {
                         return ops[i].kind == Operand::Kind::Text && ops[i].text == text;
                     };
-                    const auto& clock = ops[1];
-                    if (clock.kind != Operand::Kind::Slot || clock.id >= d_.slots.size() ||
-                        clock.lsb || clock.width || clock.firstElem || clock.numElems ||
-                        !d_.slots[clock.id].dims.empty() ||
-                        !(word(2, "posedge") ? isIntegral(ty(1)) && ty(1).width == 1
-                                             : word(2, "event") && staticEvent(clock.asSlot())))
-                        bad("concurrent property needs a whole one-bit posedge clock or a "
-                            "static event");
+                    // The leading clock, and those of the other parts at the end
+                    // (16.13): a slot and the event of it that ticks.
+                    const auto clockAt = [&](std::size_t i) {
+                        const auto& clock = ops[i];
+                        if (clock.kind != Operand::Kind::Slot || clock.id >= d_.slots.size() ||
+                            clock.lsb || clock.width || clock.firstElem || clock.numElems ||
+                            !d_.slots[clock.id].dims.empty() ||
+                            !(word(i + 1, "posedge")
+                                  ? isIntegral(ty(i)) && ty(i).width == 1
+                                  : word(i + 1, "event") && staticEvent(clock.asSlot())))
+                            bad("concurrent property needs a whole one-bit posedge clock or a "
+                                "static event");
+                    };
+                    clockAt(1);
+                    const auto parts = propertyOperands(ops);
+                    if ((ops.size() - parts.clocks) % 2 != 0) {
+                        bad("concurrent property local must be a whole integral slot");
+                        break;
+                    }
+                    for (std::size_t i = parts.clocks; i < ops.size(); i += 2)
+                        clockAt(i);
+                    const auto clocks = 1 + (ops.size() - parts.clocks) / 2;
+                    if (clocks > kPropertyMaxClocks) bad("concurrent property has too many clocks");
                     const auto directive = [&](std::string_view text) {
                         return word(3, text) || word(3, "queued " + std::string(text));
                     };
@@ -4431,20 +4449,17 @@ private:
                     if (!directive("cover") && !directive("assert") && !directive("assume") &&
                         !waits && !detects)
                         bad("invalid concurrent property kind");
-                    if ((waits && (!word(6, "none") || !word(7, "none") ||
-                                   ops.back().kind != Operand::Kind::Const)) ||
+                    const bool sited = parts.site != parts.clocks;
+                    if ((waits && (!word(6, "none") || !word(7, "none") || !sited)) ||
                         (detects && (!word(7, "none") || ops[6].kind != Operand::Kind::Slot ||
                                      !staticEvent(ops[6].asSlot()))))
                         bad("invalid result of a concurrent property");
                     // Guards and items, then the slots of the local variables
                     // (16.10), then an optional constant site (5.12).
-                    const std::size_t end =
-                        ops.back().kind == Operand::Kind::Const ? ops.size() - 1 : ops.size();
-                    if (end != ops.size() && !assertionSite(ops.back()))
+                    const std::size_t end = parts.site;
+                    if (sited && !assertionSite(ops[parts.site]))
                         bad("concurrent property names no assertion site");
-                    std::size_t localsAt = 8;
-                    while (localsAt < end && ops[localsAt].kind == Operand::Kind::Subroutine)
-                        ++localsAt;
+                    const std::size_t localsAt = parts.locals;
                     const auto subroutines = static_cast<std::uint32_t>(localsAt - 8);
                     std::vector<SlotId> locals;
                     for (std::size_t i = localsAt; i < end; ++i) {
@@ -4470,7 +4485,8 @@ private:
                         std::string why;
                         const auto program =
                             parsePropertyProgram(ops[4].text, subroutines, &why,
-                                                 static_cast<std::uint32_t>(locals.size()));
+                                                 static_cast<std::uint32_t>(locals.size()),
+                                                 static_cast<std::uint32_t>(clocks));
                         if (!program) {
                             bad("invalid concurrent property program: " + why);
                         } else {

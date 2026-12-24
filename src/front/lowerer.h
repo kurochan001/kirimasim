@@ -2824,7 +2824,8 @@ private:
         bool readsClockvar = false;
         const ast::TimingControl& event() const { return block ? block->getEvent() : *timing; }
     };
-    std::optional<PropertyClock> propertyClock_;
+    /// Of the part of a property that is being lowered (16.13.3), or none.
+    PropertyClock* propertyClock_ = nullptr;
     /// The values that an instance of a procedural assertion takes when it
     /// is reached: automatic variables of the procedure and const casts
     /// (16.14.6.1). Each has a hidden slot among the property's locals.
@@ -2861,6 +2862,32 @@ private:
     /// `$inferred_clock` (16.14.7): that of the property around it, that of
     /// the procedure, or the default clocking.
     PropertyClock clockFrom(const PropertyClock* around, bool procedural);
+    /// Whether two clocks of a property are one: written alike, or the same
+    /// edge of the same signal.
+    bool sameClock(const PropertyClock& a, const PropertyClock& b);
+    /// The clock that a clocking event of a property names, or none when it
+    /// keeps the one that flows to it ($inferred_clock).
+    std::optional<PropertyClock> writtenClock(const ast::ClockingAssertionExpr& e) const;
+    /// The semantic leading clocks of a sequence or property (16.16.1), where
+    /// none is the inherited one.
+    std::vector<std::optional<PropertyClock>> leadingClocks(const ast::AssertionExpr& e) const;
+    /// The clock of a sequence or property that a clocking block declares,
+    /// the block's event (14.3).
+    static std::optional<PropertyClock> blockClock(const ast::AssertionInstanceExpression& inst);
+    /// Clocks where `clock` is the inherited one.
+    static std::vector<std::optional<PropertyClock>>
+    inheriting(std::vector<std::optional<PropertyClock>> clocks,
+               const std::optional<PropertyClock>& clock);
+    std::vector<std::optional<PropertyClock>> sequenceClocks(const ast::AssertionExpr& e) const;
+    /// Whether an assertion expression to which `clock` flows is a sequence
+    /// rather than a property (16.9, 16.12): Booleans, concatenation,
+    /// repetition, first_match and the sequence operators, through named
+    /// sequences and properties.
+    bool isSequence(const ast::AssertionExpr& e, const PropertyClock& clock);
+    /// The clock that flows out of the end of the left operand of an
+    /// implication or a followed-by to the right one (16.13.3), or none when
+    /// it is the one that flows in.
+    std::optional<PropertyClock> clockAfter(const ast::AssertionExpr& e) const;
     /// One `$assert.property` in the process being lowered; returns the
     /// constant of its site, which has no meaning for a detector. With
     /// `captures`, a procedure starts the attempts.
@@ -2927,9 +2954,9 @@ private:
     private:
         Lowerer& lowerer_;
         Body body_;
-        std::optional<PropertyClock> clock_;
+        PropertyClock* clock_;
         std::map<const ast::Symbol*, sir::SlotId> locals_;
-        std::map<const ast::Expression*, sir::SlotId> methods_;
+        std::map<std::pair<const ast::Expression*, const PropertyClock*>, sir::SlotId> methods_;
         std::map<const ast::Expression*, sir::SlotId> casts_;
         const SampleReads* reads_;
         const ast::Symbol* eval_;
@@ -2948,7 +2975,8 @@ private:
     /// lowered (16.10), and of the end points of its sequence methods
     /// (16.13.6), which its guards and items read unsampled.
     std::map<const ast::Symbol*, sir::SlotId> assertionLocals_;
-    std::map<const ast::Expression*, sir::SlotId> sequenceMethods_;
+    /// Where a property reads the method of a call, on each clock.
+    std::map<std::pair<const ast::Expression*, const PropertyClock*>, sir::SlotId> sequenceMethods_;
     std::vector<Val> queueLast_;  ///< The current queue selector's $ value.
     const ast::RootSymbol* root_ = nullptr;
     /// An argument of $dumpvars: the constant that gets its row of the dump

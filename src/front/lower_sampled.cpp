@@ -396,7 +396,7 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
     // Unpacked bases are allowed only along the path to an integral
     // leaf. Keep the selects in order without evaluating any index here:
     // each index expression gets its own sampled reads (16.5.1).
-    const bool indexed = property || propertyClock_.has_value();
+    const bool indexed = property || propertyClock_ != nullptr;
     std::map<const ast::Expression*, const ast::Expression*> bases;
     const auto selectBase = [&](const ast::Expression& base, const ast::Expression& select) {
         if (base.kind != ast::ExpressionKind::NamedValue &&
@@ -490,7 +490,7 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
                     }
                     // End points of sequences are current values (16.13.6);
                     // the simulation time is that of the match.
-                    if (property && (sequenceMethods_.contains(&e) ||
+                    if (property && (sequenceMethods_.contains({&e, propertyClock_}) ||
                                      (called.isSystemCall() && called.arguments().empty() &&
                                       (name == "$time" || name == "$stime"))))
                         return;

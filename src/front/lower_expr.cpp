@@ -1477,7 +1477,7 @@ Val Lowerer::lowerExpr(const ast::Expression& e) {
                                                    const slang::SourceLocation sl) {
     const auto& call = e.as<ast::CallExpression>();
     // An end point of a sequence (16.13.6), as its detector keeps it.
-    if (const auto it = sequenceMethods_.find(&e); it != sequenceMethods_.end()) {
+    if (const auto it = sequenceMethods_.find({&e, propertyClock_}); it != sequenceMethods_.end()) {
         noteRead({it->second});
         return coerce(
             emit(Op::Load, design_.slot(it->second).type, {Operand::slot(it->second)}, sl),

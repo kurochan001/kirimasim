@@ -35,7 +35,7 @@ trace; M and N are non-negative integers; an upper bound N may be `$`):
   sequences   (b K)  true  (delay M N S1 S2)  (rep M N S)  (goto M N K)
               (ncons M N K)  (and S1 S2)  (or S1 S2)  (isect S1 S2)
               (within S1 S2)  (thru K S)  (first S)  (assign K)  (call K)
-              (scope M N S)
+              (scope M N S)  (wait K1 K2)
   properties  (weak S)  (strong S)  (not P)  (pand P Q)  (por P Q)
               (implies P Q)  (iff P Q)  (ovl S P)  (novl S P)  (fol S P)
               (nfol S P)  (if K P)  (ifelse K P Q)  (next N P)  (snext N P)
@@ -48,7 +48,8 @@ trace; M and N are non-negative integers; an upper bound N may be `$`):
 `true` as S1; `(rep M N S)` is S[*M:N]; `(goto M N K)` and `(ncons M N K)`
 are the goto and nonconsecutive repetitions of predicate K; `(isect ...)` is
 intersect, `(within S1 S2)` is S1 within S2, `(thru K S)` is K throughout S
-and `(first S)` is first_match. `ovl`, `novl`, `fol` and `nfol` are |->,
+and `(first S)` is first_match. `(wait K1 K2)` is K1[*0:$] ##1 K2, which
+rewrite_clocks() makes for a Boolean on a clock. `ovl`, `novl`, `fol` and `nfol` are |->,
 |=>, #-# and #=#; `next`/`snext` are nexttime[N]/s_nexttime[N]; `always`,
 `salways`, `event` and `sevent` are always, s_always, eventually and
 s_eventually over [M:N]; `untilw` is until_with; `accept`/`reject` are
@@ -149,6 +150,7 @@ SEQUENCE_OPS = {
     "b": "k", "true": "", "delay": "nuss", "rep": "nus", "goto": "nuk",
     "ncons": "nuk", "and": "ss", "or": "ss", "isect": "ss", "within": "ss",
     "thru": "ks", "first": "s", "assign": "i", "call": "i", "scope": "nns",
+    "wait": "kk",
 }
 PROPERTY_OPS = {
     "weak": "s", "strong": "s", "not": "p", "pand": "pp", "por": "pp",
@@ -316,7 +318,7 @@ def _bound(node):
     Locals do not change it: after the cut no predicate reads them.
     """
     op, a = node.op, node.args
-    if op in ("b", "true", "assign", "call"):
+    if op in ("b", "true", "assign", "call", "wait"):
         return 2
     if op == "delay":
         return _bound(a[2]) + _bound(a[3]) + _finite(a[0], a[1]) + 2
@@ -393,6 +395,23 @@ def _goto_ends(lo, hi, s, horizon, holds):
     return ry, rm
 
 
+def _wait_ends(s, horizon, off, on):
+    # !c[*0:$] ##1 b: ticks at which `off` holds, then one at which `on` does.
+    ry = rm = 0
+    sure = True
+    for t in range(s, horizon):
+        yes, may = on(t)
+        if may:
+            rm |= _bit(t)
+        if yes and sure:
+            ry |= _bit(t)
+        yes, may = off(t)
+        if not may:
+            break
+        sure = sure and yes
+    return ry, rm
+
+
 def _ncons_ends(lo, hi, s, horizon, holds):
     # 16.9.2: like goto, but the match may extend past the last occurrence
     # while the predicate does not hold: the number of ticks in [s, end] at
@@ -447,6 +466,12 @@ class _Matcher:
             return v, v
         return False, t < self.horizon
 
+    def waits(self, k, t):
+        """The same for the first predicate of `wait`. After the cut, each
+        clock may tick at every instant: an instant without a tick changes
+        nothing, so that no other way to end exists only with one."""
+        return self.holds(k, t) if t <= self.cut else (False, False)
+
     def ends(self, node, s):
         key = (node.uid, s)
         hit = self.memo.get(key)
@@ -473,6 +498,8 @@ class _Matcher:
                     self._repeat(a[2], a[0], a[1], s, 1))
         if op == "goto":
             return _goto_ends(a[0], a[1], s, H, lambda t: self.holds(a[2], t))
+        if op == "wait":
+            return _wait_ends(s, H, lambda t: self.waits(a[0], t), lambda t: self.holds(a[1], t))
         if op == "ncons":
             return _ncons_ends(a[0], a[1], s, H, lambda t: self.holds(a[2], t))
         if op in ("or", "isect", "and"):
@@ -674,7 +701,7 @@ class _Flow:
 
     def _sample(self, node):
         op, a = node.op, node.args
-        if op in ("b", "true", "call", "goto", "ncons"):
+        if op in ("b", "true", "call", "goto", "ncons", "wait"):
             return _NO_LOCALS
         if op == "assign":
             return self.assigns[a[0]]
@@ -696,7 +723,7 @@ class _Flow:
 
     def _block(self, node):
         op, a = node.op, node.args
-        if op in ("b", "true", "call", "goto", "ncons", "assign"):
+        if op in ("b", "true", "call", "goto", "ncons", "wait", "assign"):
             return _NO_LOCALS
         if op == "delay":
             # Both ##0 and ##1 (with the `true` repetitions, which block and
@@ -722,7 +749,7 @@ class _Flow:
 
     def _flow(self, x, node):
         op, a = node.op, node.args
-        if op in ("b", "true", "call", "goto", "ncons"):
+        if op in ("b", "true", "call", "goto", "ncons", "wait"):
             return x
         if op == "assign":
             return x | self.assigns[a[0]]
@@ -860,6 +887,11 @@ class _ContextMatcher:
             # F.3.4.2.3: repetitions of Booleans; the context passes through.
             scan = _goto_ends if op == "goto" else _ncons_ends
             yes, may = scan(a[0], a[1], s, H, lambda t: self.holds(a[2], t, ctx))
+            return _with_context(yes, ctx), _with_context(may, ctx)
+        if op == "wait":
+            yes, may = _wait_ends(
+                s, H, lambda t: self.holds(a[0], t, ctx) if t <= self.cut else (False, False),
+                lambda t: self.holds(a[1], t, ctx))
             return _with_context(yes, ctx), _with_context(may, ctx)
         if op == "or":
             # F.5.5: each operand's context, restricted to what flows out.
@@ -1020,7 +1052,7 @@ class _ContextMatcher:
         op, a = node.op, node.args
         if op == "call":
             return frozenset([(a[0], s, ctx)])
-        if op in ("b", "true", "assign", "goto", "ncons"):
+        if op in ("b", "true", "assign", "goto", "ncons", "wait"):
             return _NO_MATCHES
         if op == "delay":
             # A call in S2 is reached after a whole match of S1.
@@ -1729,6 +1761,168 @@ def evaluate(program_text, trace, disable=None, *, predicates=None, items=None, 
                      assigns=assigns)
 
 
+# --------------------------------------------------------- several clocks
+# Annex F gives a clocked program its meaning by rewriting it to one without
+# clocks, which is then evaluated at every instant (F.5.1). rewrite_clocks()
+# carries that out. A Boolean b on clock c waits for the clock,
+# (!c[*0:$] ##1 c && b), and what is written with `1` or b first takes its
+# derived form (F.3.4). The property operators that begin operands at ticks are
+# written with |-> and #-# from the next tick of c, and with `implies`, so that
+# their vacuity stays that of 16.14.8 at the ticks of c.
+
+
+def rewrite_clocks(program_text, first):
+    """Rewrites a program with clocks (F.5.1).
+
+    Besides the grammar above, a program has (clk N X): X is on clock N; what
+    is in no clk is on clock 0. Predicates below `first` are the program's own.
+    Returns the program without clocks and the columns that its new
+    predicates, first and up, need at each instant: ("off", c), clock c does
+    not tick; ("on", c, k), it ticks and predicate k holds; ("on_not", c, k),
+    it ticks and k does not hold; ("tick", c), it ticks."""
+    columns = {}
+
+    def column(*key):
+        return columns.setdefault(key, first + len(columns))
+
+    def leaf(c, *key):
+        return f"(wait {column('off', c)} {column(*key)})"
+
+    def tick(c):
+        return leaf(c, "tick", c)
+
+    def ticks(c, lo, hi):
+        """`1` on clock c, from lo to hi times."""
+        return f"(rep {lo} {hi} {tick(c)})"
+
+    def goto(c, lo, hi, k):  # b[->1] is !b[*0:$] ##1 b (F.3.4.2.3)
+        one = f"(delay 1 1 (rep 0 $ {leaf(c, 'on_not', c, k)}) {leaf(c, 'on', c, k)})"
+        return f"(rep {lo} {hi} {one})"
+
+    def seq(n, c):
+        if n == "true" or n == ["true"]:
+            return tick(c)
+        op, *args = n
+        if op == "clk":
+            return seq(args[1], int(args[0]))
+        if op == "b":
+            return leaf(c, "on", c, int(args[0]))
+        if op == "delay":
+            lo, hi, left, right = args
+            x, y = seq(left, c), seq(right, c)
+            parts = [f"(delay 0 0 {x} {y})"] if lo == "0" else []
+            if hi != "0":
+                least = max(int(lo), 1) - 1
+                most = "$" if hi == "$" else int(hi) - 1
+                gap = x if most == 0 else f"(delay 1 1 {x} {ticks(c, least, most)})"
+                parts.append(f"(delay 1 1 {gap} {y})")
+            return parts[0] if len(parts) == 1 else f"(or {parts[0]} {parts[1]})"
+        if op == "rep":
+            return f"(rep {args[0]} {args[1]} {seq(args[2], c)})"
+        if op == "goto":
+            return goto(c, *args[:2], int(args[2]))
+        if op == "ncons":  # b[=m:n] is b[->m:n] ##1 !b[*0:$]
+            k = int(args[2])
+            return (f"(delay 1 1 {goto(c, args[0], args[1], k)}"
+                    f" (rep 0 $ {leaf(c, 'on_not', c, k)}))")
+        if op in ("and", "or", "isect"):
+            return f"({op} {seq(args[0], c)} {seq(args[1], c)})"
+        if op == "within":
+            some = ticks(c, 0, "$")
+            inner = f"(delay 1 1 (delay 1 1 {some} {seq(args[0], c)}) {some})"
+            return f"(isect {inner} {seq(args[1], c)})"
+        if op == "thru":
+            held = f"(rep 0 $ {leaf(c, 'on', c, int(args[0]))})"
+            return f"(isect {held} {seq(args[1], c)})"
+        if op == "first":
+            return f"(first {seq(args[0], c)})"
+        if op in ("assign", "call"):
+            return f"(delay 0 0 {tick(c)} ({op} {args[0]}))"
+        if op == "scope":
+            return f"(scope {args[0]} {args[1]} {seq(args[2], c)})"
+        raise ProgramError(f"{op} has no clocked form")
+
+    def after(c, n, body, strong):
+        """body at the tick of c that is n ticks after the next one."""
+        return f"({'fol' if strong else 'ovl'} {ticks(c, n + 1, n + 1)} {body})"
+
+    def chain(c, lo, hi, body, word, strong):
+        """pand or por of body at the ticks lo to hi."""
+        text = after(c, hi, body, strong)
+        for n in range(hi - 1, lo - 1, -1):
+            text = f"({word} {after(c, n, body, strong)} {text})"
+        return text
+
+    def at_tick(c, body):  # c implies body
+        return f"(implies (weak (b {column('tick', c)})) {body})"
+
+    def at_tick_too(c, body):  # c and body
+        return f"(not {at_tick(c, f'(not {body})')})"
+
+    def prop(n, c):
+        op, *args = n
+        if op == "clk":
+            return prop(args[1], int(args[0]))
+        if op in ("weak", "strong"):
+            return f"({op} {seq(args[0], c)})"
+        if op == "not":
+            return f"(not {prop(args[0], c)})"
+        if op in ("pand", "por", "implies", "iff"):
+            return f"({op} {prop(args[0], c)} {prop(args[1], c)})"
+        if op in ("ovl", "novl", "fol", "nfol"):
+            return f"({op} {seq(args[0], c)} {prop(args[1], c)})"
+        if op in ("if", "ifelse"):  # q begins where b is read (16.13.2)
+            k = int(args[0])
+            text = f"(ovl {leaf(c, 'on', c, k)} {prop(args[1], c)})"
+            if op == "if":
+                return text
+            return f"(pand {text} (ovl {leaf(c, 'on_not', c, k)} {prop(args[2], c)}))"
+        if op in ("next", "snext"):
+            return after(c, int(args[0]), prop(args[1], c), op == "snext")
+        if op in ("always", "salways", "event", "sevent"):
+            lo, hi, body = args[0], args[1], prop(args[2], c)
+            every = op.endswith("always")
+            strong = op.startswith("s")
+            if hi != "$":
+                return chain(c, int(lo), int(hi), body, "pand" if every else "por", strong)
+            rest = (f"(always 0 $ {at_tick(c, body)})" if every
+                    else f"(sevent 0 $ {at_tick_too(c, body)})")
+            return rest if lo == "0" else after(c, int(lo), rest, strong)
+        if op in ("until", "suntil", "untilw", "suntilw"):
+            left, right = prop(args[0], c), prop(args[1], c)
+            if op.endswith("w"):  # p until (p and q)
+                right = f"(pand {left} {right})"
+            word = "suntil" if op.startswith("s") else "until"
+            return f"({word} {at_tick(c, left)} {at_tick_too(c, right)})"
+        if op in ("accept", "reject"):
+            return f"({op} {column('on', c, int(args[0]))} {prop(args[1], c)})"
+        raise ProgramError(f"{op} has no clocked form")
+
+    tokens = program_text.replace("(", " ( ").replace(")", " ) ").split()
+    tree, pos = _read(tokens, 0)
+    if pos != len(tokens):
+        raise ProgramError("text after the end of the program")
+    inner = tree
+    while inner[0] == "clk":
+        inner = inner[2]
+    text = (seq if inner == "true" or inner[0] in SEQUENCE_OPS else prop)(tree, 0)
+    parse(text)
+    return text, list(columns)
+
+
+def clocked_trace(trace, ticks, columns):
+    """The rows of a trace with the columns of rewrite_clocks(); ticks[t] is
+    the set of the clocks that tick at instant t."""
+    def value(column, row, now):
+        kind, clock, *k = column
+        if kind == "off":
+            return clock not in now
+        return clock in now and (kind == "tick" or bool(row[k[0]]) == (kind == "on"))
+
+    return [list(row) + [value(column, row, now) for column in columns]
+            for row, now in zip(trace, ticks)]
+
+
 # ------------------------------------------------------ match multiplicity
 # 16.9 counts matches with multiplicity where it gives examples (16.9.5: and,
 # 16.9.7: or, 16.9.8: first_match), and 16.14.3 runs the pass statement of
@@ -1815,6 +2009,10 @@ class _Counts:
                 lo, hi, s, H, lambda t: (self._holds(k, t),) * 2)
             for e in _ends_of(ry):
                 add(e, 1)
+        elif op == "wait":
+            for e in _ends_of(_wait_ends(s, H, lambda t: (self._holds(a[0], t),) * 2,
+                                         lambda t: (self._holds(a[1], t),) * 2)[0]):
+                add(e, 1)
         elif op in ("or", "isect", "and"):
             x, y = self.ends(a[0], s), self.ends(a[1], s)
             for e1, n1 in x.items():
@@ -1852,7 +2050,7 @@ class _Counts:
     def _nullable(self, node):
         # Whether the sequence can match the empty sequence on any trace.
         op, a = node.op, node.args
-        if op in ("true", "b"):
+        if op in ("true", "wait", "b"):
             return False
         if op == "delay":
             # Only through ##1 (or the ##1 of ##[0:n]) between two empty

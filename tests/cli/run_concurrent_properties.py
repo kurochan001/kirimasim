@@ -159,11 +159,46 @@ endmodule
     assert "Preponed sampled input" in result.stderr, result.stderr
 
     bad = work / "unsupported.sv"
-    bad.write_text(error.read_text().replace("@(posedge clk) ok",
-                                             "@(posedge clk) ok ##1 @(negedge clk) ok"))
+    bad.write_text(error.read_text().replace("@(posedge clk) ok", "@(posedge (clk & ok)) ok"))
     result = run("--dump-sir=1", bad, code=2)
-    assert bad.name + ":3:" in result.stderr and "multiply clocked property" in result.stderr, \
-        result.stderr
+    assert bad.name + ":3:" in result.stderr and "clocking source" in result.stderr, result.stderr
+
+    # The clocks after the first stand at the end of the operands (SIR_SPEC.md
+    # 5.12), and `clk` and `detecton` name them.
+    clocks = work / "clocks.sv"
+    clocks.write_text("""module top;
+  bit c, d, e, a, b;
+  sequence s; @(posedge d) b; endsequence
+  assert property (@(posedge c) a |=> @(posedge d) b ##1 @(posedge e) s.matched)
+    $display("%0t", $time);
+  initial begin
+    a = 1; b = 1;
+    #10 c = 1;
+    #10 d = 1; a = 0;
+    #10 e = 1;
+    #10 $finish;
+  end
+endmodule
+""")
+    for _, args in variants(clocks):
+        assert run(*args).stdout.splitlines()[0] == "30"
+    sir = (work / "clocks.sir").read_text()
+    pair = r'slot\{[^}]*\},text\{text="posedge";\}'
+    tail = re.search(r'(const\{id=\d+;\}),(' + pair + '),(' + pair + r')\]', sir)
+    assert tail and "(detecton 2 " in sir and "(clk 1 " in sir, sir
+    edits = [("(clk 1 ", "(clk 3 ", "property program clock out of range"),
+             ("(detecton 2 ", "(detecton 3 ", "property program clock out of range"),
+             (tail[2], tail[2].replace("posedge", "negedge"), "posedge clock or a static event"),
+             ("," + tail[3] + "]", "]", "property program clock out of range"),
+             ("," + tail[3] + "]", "," + tail[3].split(",text")[0] + "]", "concurrent property"),
+             (tail[3] + "]", ",".join([tail[3]] * 63) + "]", "too many clocks")]
+    for old, new, diagnostic in edits:
+        bad = work / "bad-clock.sir"
+        assert old in sir, (old, sir)
+        bad.write_text(sir.replace(old, new, 1) if old[0] == "(" else
+                       sir.replace(tail[0], tail[0].replace(old, new, 1)))
+        result = run("--load-sir=" + str(bad), code=2)
+        assert diagnostic in result.stderr, (old, new, result.stderr)
 
     # The operations that begin attempts from a process (SIR_SPEC.md 5.12).
     starts = work / "starts.sv"

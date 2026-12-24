@@ -36,7 +36,7 @@ Schedule each selected action once in Reactive. Its ordinary variable reads see 
 
 ### Sequences and properties (P5.4, approved 2026-12-05)
 
-The [P5.4 proposal](../notes/p5-sva-proposal.md) extends the subset above, under the maintainer's standing approval of recommended options for P5. A concurrent assertion at module scope of a module, interface or program may be `assert`, `assume` (checked as an assertion, 16.14.2), `cover property`, `cover sequence` or `restrict` (accepted and not checked, 16.14.4). Its clock is a single posedge of a statically bound one-bit signal, written at the top of the property, inside a named property, or taken from the scope's `default clocking` (14.12); `default disable iff` applies when the property has none (16.15).
+The [P5.4 proposal](../notes/p5-sva-proposal.md) extends the subset above, under the maintainer's standing approval of recommended options for P5. A concurrent assertion at module scope of a module, interface or program may be `assert`, `assume` (checked as an assertion, 16.14.2), `cover property`, `cover sequence` or `restrict` (accepted and not checked, 16.14.4). Its clock is a single posedge of a statically bound one-bit signal, written at the top of the property, inside a named property, or taken from the scope's `default clocking` (14.12); `default disable iff` applies when the property has none (16.15). P16 M1 and M5 extend the clocks (below).
 
 - **Sequences (16.7 to 16.9):** Booleans; `##n`, `##[m:n]`, `##[m:$]` and a leading delay; `[*n]`, `[*m:n]`, `[*]`, `[+]` of a Boolean or a sequence; `[->m:n]` and `[=m:n]` of a Boolean; `and`, `or`, `intersect`, `within`, `throughout` and `first_match`; named sequences with arguments.
 - **Properties (16.12):** a sequence (weak in `assert` and `assume`, strong in `cover`, 16.12.2), `strong`, `weak`, `not`, `and`, `or`, `implies`, `iff`, `|->`, `|=>`, `#-#`, `#=#`, `if`/`else`, `case` (items matched with `===`, 16.12.16), `nexttime`, `s_nexttime`, `always`, `s_always`, `eventually`, `s_eventually`, `until`, `s_until`, `until_with`, `s_until_with`, `sync_accept_on`, `sync_reject_on`, and named properties with arguments.
@@ -46,7 +46,7 @@ The [P5.4 proposal](../notes/p5-sva-proposal.md) extends the subset above, under
 - **Local variables (16.10, slice 2):** declared in named sequences and properties, of integral types, with or without a declaration assignment, and `local input` formal arguments. Match items assign them with `v = e`, an operator assignment, or an increment or decrement, in the order of the list, at the end of the sequence they are attached to; Booleans, later items and calls read them. Declaration assignments and local arguments are rewritten as F.4.3 says: in a named sequence, `(1, v = e) ##0 r`, with `or 1[*0]` when `r` admits an empty match; in a named property, pushed down into a sequence property, the antecedent of `|->`, the antecedent of `|=>` when it admits no empty match, an `if`/`else` (as `(1, v = e) |-> if ...`), and the operands of `not`, `and` and `or`. Values flow through the operators as F.5.4 says, and a named instance's own locals are scoped to it (F.5.5).
 - **Calls in match items (16.11):** void functions, tasks that cannot wait and system tasks, with input arguments, which use Preponed samples except for locals and `$time` and `$stime`. Each call runs in Reactive, before the actions of that clock event, once for each point at which a thread of an attempt reaches it with a distinct valuation of the locals (L9).
 - **Sequence methods (16.13.6):** `triggered` and `matched` of a named sequence instance on the property's clock, read in a Boolean. Each such sequence has a detector, started at every clock event of the clock whatever `disable iff` and the assertion controls say: `triggered` is whether it matched nonempty at this event, `matched` whether it did at the previous one (F.6.1 with one clock). The sequence of a detector may have locals and may read other methods; it holds no calls. A method of an instance that takes a local variable of the property as an entire actual argument, read as a whole Boolean of a sequence (alone, or repeated with `[*]`), lets the locals that flow out of the instance's end flow out of the method: its thread forks into one for each distinct valuation of those locals among the matches that end at this event (`triggered`) or ended at the previous one (`matched`), and each replaces the values the locals had before. Read inside a larger Boolean, the method gives only whether there was a match (16.10; amended 2026-12-15, #191).
-- Diagnosed at their place: output, inout and `ref` local arguments and `ref` call arguments, locals of other types, items that assign a part of a local or a variable that is no local, calls in a detector's sequence, more than 64 locals and methods in one property, recursive properties (16.12.17), multiple clocks (16.13), and asynchronous `accept_on` and `reject_on` (16.12.14). Assertions inside procedures came with P16 M3 (below).
+- Diagnosed at their place: output, inout and `ref` local arguments and `ref` call arguments, locals of other types, items that assign a part of a local or a variable that is no local, calls in a detector's sequence, more than 64 locals and methods in one property, recursive properties (16.12.17), and asynchronous `accept_on` and `reject_on` (16.12.14). Assertions inside procedures came with P16 M3 (below).
 
 **The engine.** Each property has one set of attempts in the kernel. An attempt is a residual property, what remains to be shown from the next clock event, and each clock event in Observed rewrites every live residual with the sampled values of that event: a sequence by its derivative, a property by progression, with the rules of 16.9, 16.12 and Annex F. Residuals are nodes of one graph per property, made unique by their structure, so attempts that reach the same residual share it and each Boolean is evaluated at most once per clock event. A residual that becomes true succeeds, one that becomes false fails, and the others stay pending. A sequence residual that could not match even with every later Boolean true and each `first_match` taken as its operand is no match from that event (L7): so `(a ##1 b) intersect c[*3]` fails at its first event. Such a judgment never ends an attempt that some continuation of the trace would let match; a residual that only contradictory later Booleans or `first_match` rule out stays pending until the values rule it out; attempts that resolve at one event take their actions in Reactive in the order they started. In `cover sequence` each match of each attempt counts and runs the pass action (16.14.3), with its multiplicity (UNSPECIFIED_BEHAVIOR L18): the derivative of a `cover sequence` attempt is a weighted sum of residuals, each with the number of ways it is reached, and the number of matches at an event is the sum of the weights of the residuals that match. A property whose residuals pass 65,536 nodes, or an attempt of `cover sequence` with more than 65,536 matches at one clock event, ends the run with the design error `kirima-assert-limit`, which names the property (amended 2026-12-15, #190).
 
@@ -56,7 +56,7 @@ The [P5.4 proposal](../notes/p5-sva-proposal.md) extends the subset above, under
 
 **Locals in the engine.** A residual is closed with a context, the values of the locals assigned so far; a program part not yet begun stays code, closed when it begins. Contexts are interned, so residuals still share by structure. An `or` whose operands assign different locals masks each to what flows out of both; `intersect`, `and` and `within` join the two contexts as F.5.4 says. A property attempt starts its consequent once for each distinct context of its antecedent's matches. Calls are gathered per attempt at each event.
 
-**Testing.** tools/gen_sva_operator_matrix.py generates the operator matrix, checked against tools/sva_oracle.py, an evaluator written from Annex F independently of the engine (TEST_SUITE, "Sampling by people", rules of generators). tools/gen_sva_local_matrix.py generates the matrix of slice 2 (where a local is assigned × how it is written and read × the declaration that holds the clock), against the same oracle with locals, calls and detectors.
+**Testing.** tools/gen_sva_operator_matrix.py generates the operator matrix, checked against tools/sva_oracle.py, an evaluator written from Annex F independently of the engine (TEST_SUITE, "Sampling by people", rules of generators). tools/gen_sva_local_matrix.py generates the matrix of slice 2 (where a local is assigned × how it is written and read × the declaration that holds the clock), against the same oracle with locals, calls and detectors. tools/gen_sva_multiclock_matrix.py generates that of several clocks: the operator between the clocks × the form of the clocks × clocks that tick apart or together. The oracle takes the instants as its clock events, after the rewriting of F.5.1.
 
 
 ### Assertion control (P5.4, approved 2026-12-05)
@@ -392,8 +392,8 @@ an operand is unsupported.
 
 A named event stands for the event object that it names before time zero.
 An event variable that the design assigns is unsupported as a clock.
-Sequences as events and properties on several clocks remain outside this
-addition.
+Sequences as events came with P16 M3 and properties on several clocks with
+P16 M5 (below).
 
 ### Global clocking (P16 M1)
 
@@ -409,6 +409,53 @@ the property is declared.
 `$changed_gclk(e)` are `$past`, `$rose`, `$fell`, `$stable` and
 `$changed` on `@$global_clock` (16.9.4). The functions that read the next
 global tick, such as `$future_gclk`, remain unsupported.
+
+### Several clocks (P16 M5)
+
+The parts of a sequence and of a property may be on different clocks, at
+most 64 in one property (16.13), each a clock of "Clocks of concurrent
+properties". The [proposal](../notes/p16-m5-several-clocks-proposal.md) has
+the reasons.
+
+- **Where a clock reaches (16.13.3).** A clocking event is the clock of what
+  is written after it, and of the named sequences and properties in it that
+  have none of their own. In `@(posedge c) a ##1 @(posedge d) b ##1 x` the
+  clock of `x` is `d`. The clock that is reached at the end of an antecedent
+  goes on into the consequent of `|->`, `|=>`, `#-#` and `#=#`. No clock
+  flows out of parentheses or out of a named instance.
+- **The leading clock (16.16.1)** is the clock on which the property begins.
+  An attempt begins at each of its ticks. The disable condition, the calls
+  and the actions are those of the assertion, as with one clock.
+- **An instant** is a set of ticks that are seen at once: those of one time
+  step that come before the property is evaluated in Observed
+  (UNSPECIFIED_BEHAVIOR L20). At each instant the property takes one step, in
+  which a part whose clock does not tick stays as it is. This is the
+  rewriting of F.5.1, carried out as the property runs.
+
+| Part | What it does |
+| --- | --- |
+| Boolean, match item, `if`, `case`, `sync_accept_on`, `sync_reject_on` | Reads the values at the first tick of its clock, from the instant on at which it begins |
+| `##1`, `\|=>`, `#=#` before a part on another clock | The part begins at the next instant, whatever clock ticks there |
+| `##0`, `\|->`, `#-#` before a part on another clock | The part begins at this instant, so that a tick of its clock now is the first one |
+| `##n`, `[*n]`, `nexttime`, `always`, `eventually`, `until` and the like | Count the ticks of their own clock |
+| `and`, `or`, `not`, `implies`, `iff` | Each operand goes on by itself |
+
+- **Values.** Every operand has the sampled value of the time step in which
+  its clock ticks. A sampled-value function without a clock argument uses the
+  clock that reaches it (16.9.3).
+- **Local variables (16.10)** keep their values from one clock to the next.
+  With several leading clocks, as in `(@(c) p) and (@(d) q)`, each part has
+  its own copy of a variable declared around them, initialized at the first
+  tick of its clock.
+- **Sequence methods (16.13.5, 16.13.6).** `triggered` is whether the
+  sequence matched at this instant. `matched` can be read on another clock
+  than that of the end of the sequence. It is true at a tick of the reading
+  clock if the sequence matched at the previous tick of that clock or after
+  it, and before this one.
+- What 16.13 and 16.16 exclude is an error, which slang reports: other
+  operators than `##0` and `##1` between two clocks, an empty match beside
+  another clock, `triggered` of a sequence that ends on another clock, and an
+  assertion without a unique leading clock.
 
 ### Assertions started by procedures (P16 M3)
 

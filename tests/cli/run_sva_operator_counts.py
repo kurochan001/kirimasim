@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Check the assertion counters of the operator matrix (P5.4).
+"""Check the assertion counters of the operator matrix (P5.4) and of the
+matrix of several clocks (P16 M5).
 
-tools/gen_sva_operator_matrix.py writes one suite test per cell and, in
-sva_operator_counts.json, the counters the Annex F oracle expects: attempts,
+tools/gen_sva_operator_matrix.py and tools/gen_sva_multiclock_matrix.py write
+one suite test per cell and, in sva_operator_counts.json and
+sva_multiclock_counts.json, the counters the Annex F oracle expects: attempts,
 successes, vacuous successes, failures, disabled and pending attempts
 (16.14.3, 16.14.8; UNSPECIFIED_BEHAVIOR L4 and L7). The suite test compares
 the action lines; this runs every cell with --stats=json on the VM, every
@@ -22,19 +24,34 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SUITE = ROOT / "tests/suite/proc"
-COUNTS = Path(__file__).resolve().parent / "sva_operator_counts.json"
+COUNTS = Path(__file__).resolve().parent
 # A program in prefix form, and the guard numbers in it: after b, accept,
 # reject, thru, if and ifelse, and after the range of ncons and goto.
 PROGRAM = re.compile(r'"(\((?:[a-z]+) [^"]*\))"')
 GUARD = re.compile(r'\((?:b|accept|reject|thru|if|ifelse) (\d+)|\((?:ncons|goto) \d+ (?:\d+|\$) (\d+)')
 
 
+def parts(program):
+    """The sequences of the detectors at the head of a program, and the rest. A
+    detector stands before the place that reads it, which its guards follow."""
+    while head := re.match(r"\((?:detect|detecton \d+) \d+ \d+ ", program):
+        depth = 0
+        for end in range(head.end(), len(program)):
+            depth += {"(": 1, ")": -1}.get(program[end], 0)
+            if depth == 0:
+                break
+        yield program[head.end():end + 1]
+        program = program[end + 1:].strip()
+    yield program
+
+
 def guards_in_order(sir):
     """The first program whose guards are not numbered left to right, or None."""
     for program in PROGRAM.findall(sir):
-        numbers = [int(a or b) for a, b in GUARD.findall(program)]
-        if numbers != sorted(set(numbers)):
-            return program
+        for part in parts(program):
+            numbers = [int(a or b) for a, b in GUARD.findall(part)]
+            if numbers != sorted(set(numbers)):
+                return program
     return None
 
 
@@ -54,8 +71,9 @@ def counters(command, cwd):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kirimasim", required=True)
+    parser.add_argument("--counts", default="sva_operator_counts.json")
     args = parser.parse_args()
-    expected = json.loads(COUNTS.read_text())
+    expected = json.loads((COUNTS / args.counts).read_text())
     failures = 0
     with tempfile.TemporaryDirectory() as work:
         for index, (name, want) in enumerate(sorted(expected.items())):

@@ -85,9 +85,10 @@ namespace {
 
 using W = PropertyWord;
 
-// The arguments of each word: 'k' a predicate or item, 'l' a local, 'n' a
-// bound, '$' a bound that may be unbounded, 's' a sequence, 'p' a property,
-// 'x' what may be at the top: a sequence, a property or a detector.
+// The arguments of each word: 'k' a predicate or item, 'l' a local, 'c' a
+// clock, 'n' a bound, '$' a bound that may be unbounded, 's' a sequence, 'p' a
+// property, 'x' what may be at the top: a sequence, a property or a detector.
+// `clk N x` is no node: it gives the nodes of x the clock N.
 struct Shape {
     std::string_view name;
     W word;
@@ -135,6 +136,7 @@ constexpr std::array kShapes{
     Shape{"accept", W::Accept, "kp"},
     Shape{"reject", W::Reject, "kp"},
     Shape{"detect", W::Detect, "llsx"},
+    Shape{"detecton", W::Detect, "cllsx"},
 };
 
 // Deep enough for any program a design writes; bounds the recursion.
@@ -142,8 +144,9 @@ constexpr unsigned kMaxDepth = 256;
 
 class Parser {
 public:
-    Parser(std::string_view text, std::uint32_t predicates, std::uint32_t locals)
-        : text_(text), predicates_(predicates), locals_(locals) {}
+    Parser(std::string_view text, std::uint32_t predicates, std::uint32_t locals,
+           std::uint32_t clocks)
+        : text_(text), predicates_(predicates), locals_(locals), clocks_(clocks) {}
 
     std::optional<PropertyProgram> run(std::string* error) {
         PropertyProgram program;
@@ -191,11 +194,27 @@ private:
             return fail("invalid bound in a property program");
         return value;
     }
+    std::optional<std::uint32_t> clock() {
+        const auto n = number(false);
+        if (!n) return std::nullopt;
+        if (*n >= clocks_) return fail("property program clock out of range");
+        return static_cast<std::uint32_t>(*n);
+    }
+    bool close() {
+        skip();
+        if (at_ >= text_.size() || text_[at_] != ')') {
+            fail("property program word needs ')'");
+            return false;
+        }
+        ++at_;
+        return true;
+    }
     // Parses one node; returns its index, with `want` 's' or 'p' for its kind.
     std::optional<std::uint32_t> node(PropertyProgram& program, unsigned depth, char want = 0) {
         if (depth > kMaxDepth) return fail("property program nested too deeply");
         skip();
         PropertyProgramNode n;
+        n.clock = clock_;
         if (at_ < text_.size() && text_[at_] != '(') {
             if (atom() != "true") return fail("unknown atom in a property program");
             n.word = W::True;
@@ -203,6 +222,14 @@ private:
             if (at_ >= text_.size()) return fail("property program ends early");
             ++at_;
             const auto name = atom();
+            if (name == "clk") {
+                const auto inner = clock();
+                if (!inner) return std::nullopt;
+                const auto outer = std::exchange(clock_, *inner);
+                const auto child = node(program, depth + 1, want);
+                clock_ = outer;
+                return child && close() ? child : std::nullopt;
+            }
             const auto* shape = static_cast<const Shape*>(nullptr);
             for (const auto& s : kShapes)
                 if (s.name == name) shape = &s;
@@ -223,6 +250,10 @@ private:
                     if (*v >= locals_) return fail("property program local out of range");
                     (firstLocal ? n.lo : n.hi) = *v;
                     firstLocal = false;
+                } else if (arg == 'c') {
+                    const auto reads = clock();
+                    if (!reads) return std::nullopt;
+                    n.clock = *reads;
                 } else if (arg == 'n' && i + 1 < args.size() &&
                            (args[i + 1] == 'n' || args[i + 1] == '$')) {
                     // A range: lo, then hi ('$' allows unbounded).
@@ -244,10 +275,7 @@ private:
                     firstChild = false;
                 }
             }
-            skip();
-            if (at_ >= text_.size() || text_[at_] != ')')
-                return fail("property program word needs ')'");
-            ++at_;
+            if (!close()) return std::nullopt;
         }
         if (want == 's' && !isSequenceWord(n.word))
             return fail("property program needs a sequence here");
@@ -288,17 +316,35 @@ private:
     }
 
     std::string_view text_;
-    std::uint32_t predicates_, locals_;
+    std::uint32_t predicates_, locals_, clocks_;
+    std::uint32_t clock_ = 0;  ///< Of the node being parsed.
     std::size_t at_ = 0;
     std::string error_;
 };
 
 }  // namespace
 
+PropertyOperands propertyOperands(std::span<const Operand> operands) {
+    using K = Operand::Kind;
+    const auto is = [&](std::size_t i, K kind) {
+        return i < operands.size() && operands[i].kind == kind;
+    };
+    PropertyOperands at;
+    while (is(at.locals, K::Subroutine))
+        ++at.locals;
+    at.site = at.locals;
+    // The slot of a clock has its event after it.
+    while (is(at.site, K::Slot) && !is(at.site + 1, K::Text))
+        ++at.site;
+    at.clocks = at.site + (is(at.site, K::Const) ? 1 : 0);
+    return at;
+}
+
 bool isSequenceWord(PropertyWord word) { return word <= PropertyWord::Ends; }
 
 std::optional<PropertyProgram> parsePropertyProgram(std::string_view text, std::uint32_t predicates,
-                                                    std::string* error, std::uint32_t locals) {
+                                                    std::string* error, std::uint32_t locals,
+                                                    std::uint32_t clocks) {
     // The timing words of the first form: a chain of overlapped implications
     // over the predicates in order, or one nonoverlapped implication.
     if (text == "now" || text == "next") {
@@ -320,7 +366,7 @@ std::optional<PropertyProgram> parsePropertyProgram(std::string_view text, std::
         }
         return program;
     }
-    return Parser(text, predicates, locals).run(error);
+    return Parser(text, predicates, locals, clocks).run(error);
 }
 
 }  // namespace kirimasim::sir

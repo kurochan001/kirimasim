@@ -1045,3 +1045,15 @@ without inputs and outputs, under "Clocking events with a condition". The
 the change, as before; a property on it that reads an input of a clocking
 block uses the event instead. Two occurrences of the event in one time
 step are two clock ticks.
+
+### Several clocks (P16 M5)
+
+A property on several clocks (16.13) has one evaluation for each instant.
+A tick joins the first instant not yet evaluated in which its clock has no
+tick, or opens another one, which schedules an evaluation in Observed. So
+ticks that come one after the other before the Observed region are of the
+same instant, and a clock that ticks twice there gives two
+(UNSPECIFIED_BEHAVIOR L20). An evaluation that comes while the event of a
+clocking block among the clocks has occurred and is not yet published goes
+to the end of the region, and takes that tick with it. Attempts begin, and
+queued instances mature, at the instants with a tick of the leading clock.

@@ -4,6 +4,17 @@
 
 Date: 2026-12-24. Status: **approved on 2026-12-24** with the recommended answer to each question, under the maintainer's approval of recommended options of that day. It is M5 of [P16](p16-assertions-language-plan.md). Clauses are those of IEEE 1800-2023.
 
+## Result of step 1 (2026-12-24)
+
+Properties on several clocks run as "One engine, more than one clock" below says. Four rules were made exact while the tests were written:
+
+- **`and` and `or` of sequences on different clocks** are the operators of properties. slang gives both the same form, so front looks at the clocks of the operands.
+- **The clock flows out of an antecedent** (16.13.3). slang's tree gives the consequent the clock around the implication, so front finds the flowing clock itself.
+- **A variable declared around several leading clocks** has a copy for each, initialized at the first tick of its clock (16.10).
+- **A clocking block among the clocks** publishes its event in Observed. The property waits for it, so that the tick belongs to the same instant.
+
+The matrix has 208 tests: 104 properties, over the operators, named declarations, forms of the clock, methods, sampled value functions and local variables, each with clocks that tick apart and with clocks that also tick together. The future functions are step 2.
+
 ## What stops today
 
 | Form | Report | Tests of kirimasim-tests it stops first |

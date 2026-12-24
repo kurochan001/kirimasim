@@ -1615,7 +1615,37 @@ module top;
 endmodule
 ```
 
-プロパティの中の `cb.ack` は、ブロックがサンプルした値です。`#1step` でサンプルする必要があり、ほかのスキューはエラーになります。そのような入力のサンプル値関数、`$future_gclk` など次のティックを読む関数、複数のクロックを持つプロパティには対応していません。[規則](spec/ASSERTION_COVERAGE_SPEC.ja.md)
+プロパティの中の `cb.ack` は、ブロックがサンプルした値です。`#1step` でサンプルする必要があり、ほかのスキューはエラーになります。そのような入力のサンプル値関数と、`$future_gclk` など次のティックを読む関数には対応していません。[規則](spec/ASSERTION_COVERAGE_SPEC.ja.md)
+
+### 複数のクロック
+
+プロパティとシーケンスの部分は、異なるクロックを持てます。64 個まで使えます（16.13）。`##1` と `|=>` は、今より後にある次のクロックの最初のエッジを待ちます。`##0` と `|->` では、同時に来たエッジも使います。`matched` は、別のクロックのシーケンスが、読む側の前のエッジ以降に一致したかを返します（16.13.5）。
+
+```systemverilog
+module top;
+  bit fast, slow, req, ack;
+  sequence sent; @(posedge fast) req ##1 !req; endsequence
+
+  // fast での要求の後、slow の次のエッジで応答がある
+  cover property (@(posedge fast) $rose(req) ##1 @(posedge slow) ack)
+    $display("%0t answered", $time);
+  // slow の前のエッジ以降に、fast で sent が終わった
+  assert property (@(posedge slow) sent.matched |-> ack)
+    else $display("%0t sent without an answer", $time);
+
+  always #5 fast = !fast;
+  always #15 slow = !slow;
+  initial begin
+    #12 req = 1;
+    #10 req = 0; ack = 1;
+    #30 ack = 0; req = 1;
+    #10 req = 0;
+    #50 $finish;
+  end
+endmodule
+```
+
+出力は `45 answered` と `75 sent without an answer` です。クロックは後に続くものへ流れますが、括弧と名前付きシーケンスの外へは出ません。`@(posedge c) a ##1 @(posedge d) b |=> x` の `x` のクロックは `d` です。1 つのタイムステップの中で前後して動いたクロックは、同時とみなします。[規則](spec/ASSERTION_COVERAGE_SPEC.ja.md#複数のクロックp16-m5)
 
 ## 手続きが始めるアサーション
 

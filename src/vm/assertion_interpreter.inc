@@ -136,6 +136,7 @@ propertyProgram(const sir::PropertyProgram& program) {
         k.hi = n.hi;
         k.left = n.left;
         k.right = n.right;
+        k.clock = n.clock;
         switch (n.word) {
             case W::B: k.op = O::Bool; break;
             case W::True: k.op = O::True; break;
@@ -334,22 +335,22 @@ bool bindFreeSet(const sir::Process& p) {
 bool bindProperty(Frame& frame, const sir::Instr& site) {
     const auto& ops = site.operands;
     kernel::PropertyBinding binding;
-    if (ops[2].text == "event") {
+    const auto parts = sir::propertyOperands(ops);
+    const auto addClock = [&](std::size_t i) {
+        auto& clock = binding.clocks.emplace_back();
+        clock.slot = kernelSlot(ops[i].asSlot());
+        if (ops[i + 1].text != "event") return;
         // A null event never occurs (15.5.5.1).
-        const auto handle = *store_.element(kernelSlot(ops[1].asSlot()), 0);
-        binding.event = handle == 0 ? kernel::EventId{kernel::kNone}
-                                    : kernel::EventId{static_cast<std::uint32_t>(handle - 1)};
-    } else {
-        binding.clock = kernelSlot(ops[1].asSlot());
-    }
-    // Guards and items, then the slots of the local variables, then an
-    // optional constant site (SIR_SPEC.md 5.12).
-    const bool hasSite = ops.back().kind == Operand::Kind::Const;
-    if (hasSite) binding.site = static_cast<std::uint32_t>(value(ops.back()).a);
-    const std::size_t end = ops.size() - (hasSite ? 1 : 0);
-    std::size_t locals = 8;
-    while (locals < end && ops[locals].kind == Operand::Kind::Subroutine)
-        ++locals;
+        const auto handle = *store_.element(clock.slot, 0);
+        clock.event = handle == 0 ? kernel::EventId{kernel::kNone}
+                                  : kernel::EventId{static_cast<std::uint32_t>(handle - 1)};
+    };
+    addClock(1);
+    for (std::size_t i = parts.clocks; i < ops.size(); i += 2)
+        addClock(i);
+    const bool hasSite = parts.site != parts.clocks;
+    if (hasSite) binding.site = static_cast<std::uint32_t>(value(ops[parts.site]).a);
+    const std::size_t end = parts.site, locals = parts.locals;
     binding.predicates = static_cast<std::uint32_t>(locals - 8);
     std::vector<kernel::SlotId> localSlots;
     std::vector<std::uint32_t> chunks;
@@ -362,8 +363,9 @@ bool bindProperty(Frame& frame, const sir::Instr& site) {
         localSlots.push_back(slot);
         chunks.push_back(kernel::wordsFor(layout.width));
     }
-    const auto program = sir::parsePropertyProgram(ops[4].text, binding.predicates, nullptr,
-                                                   static_cast<std::uint32_t>(localSlots.size()));
+    const auto program = sir::parsePropertyProgram(
+        ops[4].text, binding.predicates, nullptr, static_cast<std::uint32_t>(localSlots.size()),
+        static_cast<std::uint32_t>(binding.clocks.size()));
     if (!program) return false;
     // The items that call: they run as actions do, not as guards.
     std::vector<bool> calls(binding.predicates, false);

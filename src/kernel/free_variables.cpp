@@ -52,8 +52,7 @@ public:
             places_.push_back(std::move(place));
         }
         for (const auto id : set.assumptions) {
-            const auto& property = s_.properties_[id];
-            const bool clocked = property.ticks != property.evaluated;
+            const bool clocked = !s_.properties_[id].instants.empty();
             if (clocked && !std::ranges::contains(clocked_, id, &Assumption::property))
                 clocked_.push_back({id, {}});
         }
@@ -175,8 +174,9 @@ private:
         if (!property.engine) return true;
         // The set exists at every time step, also that of a checker in a
         // procedure: an attempt begins in each (17.7.2).
+        const auto ticks = property.instants.front();
         PropertyEngine::Starts starts;
-        starts.plain = (s_.assertionSite(binding.site) & kSiteOn) != 0 ? 1 : 0;
+        starts.plain = (ticks & 1) != 0 && (s_.assertionSite(binding.site) & kSiteOn) != 0 ? 1 : 0;
         if (starts.plain == 0 && property.engine->live() == 0) return true;
         if (binding.disable && binding.test(binding.frame, binding.predicates)) return true;
         const auto attempt = [&](const PropertyEngine::Hooks& hooks) {
@@ -187,7 +187,7 @@ private:
                 resolved, [](const auto& r) { return r.outcome == PropertyEngine::Outcome::Fail; });
         };
         if (!binding.localChunks.empty())
-            return attempt({binding.test, binding.testIn, binding.apply, binding.frame});
+            return attempt({binding.test, binding.testIn, binding.apply, binding.frame, ticks});
         std::vector<bool> truth(binding.predicates);
         for (const auto guard : property.guards)
             truth[guard] = binding.test(binding.frame, guard);
@@ -196,7 +196,7 @@ private:
             found->second = attempt({[](void* values, std::uint32_t k) {
                                          return bool{(*static_cast<std::vector<bool>*>(values))[k]};
                                      },
-                                     nullptr, nullptr, &truth});
+                                     nullptr, nullptr, &truth, ticks});
         return found->second;
     }
 

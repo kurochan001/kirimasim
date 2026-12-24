@@ -55,6 +55,8 @@ enum class PropertyOp : std::uint8_t {
 };
 
 inline constexpr std::uint64_t kPropertyUnbounded = UINT64_MAX;
+/// The most clocks of one program (16.13).
+inline constexpr std::uint32_t kPropertyMaxClocks = 64;
 
 /// One node of a program. Children are indices of earlier nodes; the last
 /// node is the root.
@@ -67,9 +69,12 @@ struct PropertyNode {
     bool strong = false;
     bool with = false;
     std::uint64_t lo = 0, hi = 0;
+    std::uint32_t clock = 0;  ///< Its clock; for Detect, the one that reads the matches.
 };
 
 /// The attempts of one concurrent property, stepped once per clock event.
+/// A program on several clocks is stepped at each instant at which one of them
+/// ticks, and a node waits while its own does not (16.13, F.5.1).
 /// An attempt is a residual property, rewritten with the sampled values of
 /// each event (ASSERTION_COVERAGE_SPEC, "Sequences and properties").
 /// Attempts that reach the same residual share it.
@@ -109,6 +114,8 @@ public:
         TestIn testIn = nullptr;
         Apply apply = nullptr;
         void* context = nullptr;
+        /// The clocks that tick at this instant, a bit for each.
+        std::uint64_t ticks = ~std::uint64_t{0};
     };
     /// A subroutine call of a match item that an attempt reached at this
     /// event, with the valuation its arguments read (16.11).
@@ -128,7 +135,8 @@ public:
     static std::optional<PropertyEngine> compile(std::span<const PropertyNode> program,
                                                  std::uint32_t predicates, bool matches,
                                                  std::size_t nodeLimit = kNodeLimit,
-                                                 std::span<const std::uint32_t> localChunks = {});
+                                                 std::span<const std::uint32_t> localChunks = {},
+                                                 std::uint32_t clocks = 1);
 
     /// One clock event: begins the attempts of `starts`, steps every live
     /// attempt with the predicates `test` gives, and appends what resolves,
@@ -211,6 +219,7 @@ private:
         bool flag = false;
         std::uint64_t lo = 0, hi = 0;  ///< SIsect: the masks of a and b
         std::uint32_t env = 0;         ///< The context of a begun leaf
+        std::uint32_t clock = 0;       ///< The clock it waits for, or kAnyClock
         std::vector<std::uint32_t> list;
         std::vector<std::uint64_t> weights;  ///< SSum: the weight of each of list
         bool operator<(const Node& o) const;
@@ -225,15 +234,26 @@ private:
     };
     struct Detector {
         std::uint32_t code = 0, residual = 0, triggered = 0, matched = 0;
-        bool now = false, before = false;
+        /// The clock of the place that reads the matches.
+        std::uint32_t clock = 0;
+        /// Whether a match ends at this instant; whether one did since the
+        /// tick of `clock` before; and what that was at its last tick, which
+        /// `matched` gives (16.13.5).
+        bool now = false, held = false, before = false;
         /// The locals that flow out of the sequence's end (F.5.4), and the
-        /// distinct valuations of them that its matches ended with at this
-        /// event and at the previous one (16.10).
+        /// distinct valuations of them that these matches ended with (16.10).
         std::uint64_t outs = 0;
-        std::vector<std::vector<std::uint64_t>> nowEnds, beforeEnds;
+        std::vector<std::vector<std::uint64_t>> nowEnds, heldEnds, beforeEnds;
     };
     using Effect = std::pair<std::uint32_t, std::uint32_t>;    ///< env, item
     using Weighted = std::pair<std::uint32_t, std::uint64_t>;  ///< node or env, weight
+    /// Of a node that waits for no clock: it steps at every instant.
+    static constexpr std::uint32_t kAnyClock = UINT32_MAX;
+
+    bool ticks(std::uint32_t clock) const {
+        return clock == kAnyClock || ((hooks_.ticks >> clock) & 1) != 0;
+    }
+    std::uint32_t tick(std::uint32_t clock);
 
     std::uint32_t make(Node n);
     std::uint32_t seq(Kind k, std::uint32_t a, std::uint32_t b = 0);
@@ -295,11 +315,13 @@ private:
     std::vector<Node> nodes_;
     std::vector<bool> nullable_;
     std::map<Node, std::uint32_t> unique_;
-    std::uint32_t empty_ = 0, eps_ = 0, true_ = 0;
+    std::uint32_t empty_ = 0, eps_ = 0;
     std::uint32_t trueV_ = 0, trueN_ = 0, falseV_ = 0, falseN_ = 0;
     std::uint32_t code_ = 0;  ///< The property or sequence, not begun.
     std::uint32_t root_ = 0;  ///< Begun without captured values.
     std::uint32_t predicates_ = 0;
+    /// With one clock, every instant is one of its ticks.
+    std::uint32_t clocks_ = 1, any_ = 0;
     bool matches_ = false;
     bool locals_ = false, calls_ = false, inDetector_ = false;
     std::vector<std::uint32_t> chunks_, offsets_;

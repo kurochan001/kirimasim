@@ -1704,7 +1704,37 @@ module top;
 endmodule
 ```
 
-`cb.ack` in a property is the value that the block sampled, which must be sampled with `#1step`; another skew is an error. Not supported: a sampled-value function of such an input, `$future_gclk` and the like, and properties on several clocks. [Rules](spec/ASSERTION_COVERAGE_SPEC.md)
+`cb.ack` in a property is the value that the block sampled, which must be sampled with `#1step`; another skew is an error. Not supported: a sampled-value function of such an input, and `$future_gclk` and the like. [Rules](spec/ASSERTION_COVERAGE_SPEC.md)
+
+### Several clocks
+
+The parts of a property or a sequence can be on different clocks, up to 64 (16.13). `##1` and `|=>` then wait for the first edge of the next clock after this one, and `##0` and `|->` also take an edge at the same time. `matched` tells one clock what a sequence on another did since its last edge (16.13.5):
+
+```systemverilog
+module top;
+  bit fast, slow, req, ack;
+  sequence sent; @(posedge fast) req ##1 !req; endsequence
+
+  // A request on `fast`, then an answer at the next edge of `slow`.
+  cover property (@(posedge fast) $rose(req) ##1 @(posedge slow) ack)
+    $display("%0t answered", $time);
+  // `sent` has ended on `fast` since the last edge of `slow`.
+  assert property (@(posedge slow) sent.matched |-> ack)
+    else $display("%0t sent without an answer", $time);
+
+  always #5 fast = !fast;
+  always #15 slow = !slow;
+  initial begin
+    #12 req = 1;
+    #10 req = 0; ack = 1;
+    #30 ack = 0; req = 1;
+    #10 req = 0;
+    #50 $finish;
+  end
+endmodule
+```
+
+It prints `45 answered` and `75 sent without an answer`. A clock goes on to what follows it, except out of parentheses and named sequences: in `@(posedge c) a ##1 @(posedge d) b |=> x`, `x` is on `d`. Clocks that tick one after the other in one time step count as simultaneous. [Rules](spec/ASSERTION_COVERAGE_SPEC.md#several-clocks-p16-m5)
 
 ## Assertions started by procedures
 

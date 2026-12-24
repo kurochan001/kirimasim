@@ -1,8 +1,10 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include <deque>
 #include <functional>
 #include <initializer_list>
+#include <map>
 #include <span>
 #include <string>
 #include <string_view>
@@ -111,38 +113,6 @@ std::string programForm(std::initializer_list<std::string_view> parts) {
     }
     out += ')';
     return out;
-}
-
-// Whether an assertion expression is a sequence rather than a property
-// (16.9, 16.12): Booleans, concatenation, repetition, first_match and the
-// sequence operators, through named sequence and property instances.
-bool isSequenceShape(const ast::AssertionExpr& e) {
-    switch (e.kind) {
-        case ast::AssertionExprKind::Simple: {
-            const auto& simple = e.as<ast::SimpleAssertionExpr>();
-            if (const auto* inst = simple.expr.as_if<ast::AssertionInstanceExpression>())
-                return isSequenceShape(inst->body);
-            return true;
-        }
-        case ast::AssertionExprKind::SequenceConcat:
-        case ast::AssertionExprKind::SequenceWithMatch:
-        case ast::AssertionExprKind::FirstMatch: return true;
-        case ast::AssertionExprKind::Binary: {
-            const auto& binary = e.as<ast::BinaryAssertionExpr>();
-            switch (binary.op) {
-                case ast::BinaryAssertionOperator::And:
-                case ast::BinaryAssertionOperator::Or:
-                    return isSequenceShape(binary.left) && isSequenceShape(binary.right);
-                case ast::BinaryAssertionOperator::Intersect:
-                case ast::BinaryAssertionOperator::Throughout:
-                case ast::BinaryAssertionOperator::Within: return true;
-                default: return false;
-            }
-        }
-        case ast::AssertionExprKind::Clocking:
-            return isSequenceShape(e.as<ast::ClockingAssertionExpr>().expr);
-        default: return false;
-    }
 }
 
 // A clock or a condition given by $inferred_clock or $inferred_disable
@@ -313,7 +283,7 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
 
 Lowerer::Aside::Aside(Lowerer& lowerer)
     : lowerer_(lowerer), body_(std::exchange(lowerer.b_, Body{})),
-      clock_(std::exchange(lowerer.propertyClock_, std::nullopt)),
+      clock_(std::exchange(lowerer.propertyClock_, nullptr)),
       locals_(std::exchange(lowerer.assertionLocals_, {})),
       methods_(std::exchange(lowerer.sequenceMethods_, {})),
       casts_(std::exchange(lowerer.capturedCasts_, {})),
@@ -483,7 +453,7 @@ sir::SlotId Lowerer::sequenceEvent(const ast::AssertionInstanceExpression& insta
     const void* sequence = instance.arguments.empty() ? static_cast<const void*>(&instance.symbol)
                                                       : static_cast<const void*>(&instance);
     // One that writes no clock, or $inferred_clock, takes it from its place.
-    const PropertyClock* around = propertyClock_ ? &*propertyClock_ : nullptr;
+    const PropertyClock* around = propertyClock_;
     const auto clock = clockFrom(around, true);
     const auto key = std::tuple{instance_, sequence, static_cast<const void*>(clock.timing),
                                 static_cast<const void*>(clock.block)};
@@ -591,6 +561,207 @@ Lowerer::PropertyClock Lowerer::clockFrom(const PropertyClock* around, bool proc
     return {};
 }
 
+namespace {
+
+// The clocking block that declares a named sequence or property, whose clock
+// is the block's event (14.3).
+const ast::ClockingBlockSymbol* declaringBlock(const ast::AssertionInstanceExpression& inst) {
+    const auto* scope = inst.symbol.getParentScope();
+    return scope ? scope->asSymbol().as_if<ast::ClockingBlockSymbol>() : nullptr;
+}
+
+}  // namespace
+
+std::optional<Lowerer::PropertyClock>
+Lowerer::blockClock(const ast::AssertionInstanceExpression& inst) {
+    const auto* block = declaringBlock(inst);
+    if (!block) return {};
+    return PropertyClock{.block = block, .at = inst.sourceRange.start()};
+}
+
+std::vector<std::optional<Lowerer::PropertyClock>>
+Lowerer::inheriting(std::vector<std::optional<PropertyClock>> clocks,
+                    const std::optional<PropertyClock>& clock) {
+    for (auto& c : clocks)
+        if (!c) c = clock;
+    return clocks;
+}
+
+bool Lowerer::sameClock(const PropertyClock& a, const PropertyClock& b) {
+    if (a.event().isEquivalentTo(b.event())) return true;
+    using Edge = std::optional<std::pair<sir::SlotRange, ast::EdgeKind>>;
+    const auto written = [&](const PropertyClock& clock) -> Edge {
+        const auto terms = eventTerms(clock.event());
+        if (terms.size() != 1 || terms.front()->iffCondition != nullptr) return {};
+        const auto* event = terms.front();
+        if (const auto block = clockingEvent(event->expr))
+            return std::pair{sir::SlotRange{*block}, event->edge};
+        const auto range = eventSlot(event->expr);
+        if (!range) return {};
+        return std::pair{*range, event->edge};
+    };
+    // A clocking block, named by its own event.
+    const auto named = [&](const PropertyClock& block, const Edge& edge) {
+        const auto found = block.block ? clockingEvents_.find(block.block) : clockingEvents_.end();
+        return found != clockingEvents_.end() && edge &&
+               edge->first == sir::SlotRange{found->second};
+    };
+    const auto x = written(a), y = written(b);
+    return (x && x == y) || named(a, y) || named(b, x);
+}
+
+std::optional<Lowerer::PropertyClock>
+Lowerer::writtenClock(const ast::ClockingAssertionExpr& e) const {
+    const auto* event = e.clocking.as_if<ast::SignalEventControl>();
+    if (event && isInferredClock(*event) && !checkerOfDefault(event->expr)) return {};
+    return PropertyClock{.timing = &e.clocking, .at = e.clocking.sourceRange.start()};
+}
+
+std::vector<std::optional<Lowerer::PropertyClock>>
+Lowerer::leadingClocks(const ast::AssertionExpr& e) const {
+    using K = ast::AssertionExprKind;
+    using B = ast::BinaryAssertionOperator;
+    switch (e.kind) {
+        case K::Clocking: {
+            const auto& timed = e.as<ast::ClockingAssertionExpr>();
+            return inheriting(leadingClocks(timed.expr), writtenClock(timed));
+        }
+        case K::Simple: {
+            const auto& simple = e.as<ast::SimpleAssertionExpr>();
+            const auto* inst = simple.expr.as_if<ast::AssertionInstanceExpression>();
+            if (!inst || inst->isRecursiveProperty) break;
+            return inheriting(leadingClocks(inst->body), blockClock(*inst));
+        }
+        case K::SequenceConcat: {
+            const auto& first = e.as<ast::SequenceConcatExpr>().elements.front();
+            // ##[m:n] R is 1[*m:n] ##1 R (F.3.4.2.2).
+            if (first.delay.min != 0 || first.delay.max != 0U) break;
+            return leadingClocks(*first.sequence);
+        }
+        case K::SequenceWithMatch: return leadingClocks(e.as<ast::SequenceWithMatchExpr>().expr);
+        case K::FirstMatch: return leadingClocks(e.as<ast::FirstMatchAssertionExpr>().seq);
+        case K::StrongWeak: return leadingClocks(e.as<ast::StrongWeakAssertionExpr>().expr);
+        case K::DisableIff: return leadingClocks(e.as<ast::DisableIffAssertionExpr>().expr);
+        case K::Unary: {
+            const auto& unary = e.as<ast::UnaryAssertionExpr>();
+            if (unary.op != ast::UnaryAssertionOperator::Not) break;
+            return leadingClocks(unary.expr);
+        }
+        case K::Abort: {
+            const auto& abort = e.as<ast::AbortAssertionExpr>();
+            if (abort.isSync) break;
+            return leadingClocks(abort.expr);
+        }
+        case K::Binary: {
+            const auto& binary = e.as<ast::BinaryAssertionExpr>();
+            switch (binary.op) {
+                case B::Until:
+                case B::SUntil:
+                case B::UntilWith:
+                case B::SUntilWith:
+                case B::Throughout: return {std::nullopt};
+                case B::OverlappedImplication:
+                case B::NonOverlappedImplication:
+                case B::OverlappedFollowedBy:
+                case B::NonOverlappedFollowedBy: return leadingClocks(binary.left);
+                default: {
+                    auto both = leadingClocks(binary.left);
+                    for (auto& clock : leadingClocks(binary.right))
+                        both.push_back(std::move(clock));
+                    return both;
+                }
+            }
+        }
+        default: break;
+    }
+    return {std::nullopt};
+}
+
+// Of the leaves of a sequence, whatever it is on.
+std::vector<std::optional<Lowerer::PropertyClock>>
+Lowerer::sequenceClocks(const ast::AssertionExpr& e) const {
+    using K = ast::AssertionExprKind;
+    using Clocks = std::vector<std::optional<PropertyClock>>;
+    const auto joined = [](Clocks clocks, Clocks more) {
+        std::ranges::move(more, std::back_inserter(clocks));
+        return clocks;
+    };
+    switch (e.kind) {
+        case K::Clocking: {
+            const auto& timed = e.as<ast::ClockingAssertionExpr>();
+            return inheriting(sequenceClocks(timed.expr), writtenClock(timed));
+        }
+        case K::Simple: {
+            const auto& simple = e.as<ast::SimpleAssertionExpr>();
+            const auto* inst = simple.expr.as_if<ast::AssertionInstanceExpression>();
+            if (!inst || inst->isRecursiveProperty) break;
+            return inheriting(sequenceClocks(inst->body), blockClock(*inst));
+        }
+        case K::SequenceConcat: {
+            Clocks clocks;
+            for (const auto& element : e.as<ast::SequenceConcatExpr>().elements)
+                clocks = joined(std::move(clocks), sequenceClocks(*element.sequence));
+            return clocks;
+        }
+        case K::SequenceWithMatch: return sequenceClocks(e.as<ast::SequenceWithMatchExpr>().expr);
+        case K::FirstMatch: return sequenceClocks(e.as<ast::FirstMatchAssertionExpr>().seq);
+        case K::Binary: {
+            const auto& binary = e.as<ast::BinaryAssertionExpr>();
+            return joined(sequenceClocks(binary.left), sequenceClocks(binary.right));
+        }
+        default: break;
+    }
+    return {std::nullopt};
+}
+
+bool Lowerer::isSequence(const ast::AssertionExpr& e, const PropertyClock& clock) {
+    using B = ast::BinaryAssertionOperator;
+    switch (e.kind) {
+        case ast::AssertionExprKind::Simple: {
+            const auto& simple = e.as<ast::SimpleAssertionExpr>();
+            const auto* inst = simple.expr.as_if<ast::AssertionInstanceExpression>();
+            return !inst || isSequence(inst->body, blockClock(*inst).value_or(clock));
+        }
+        case ast::AssertionExprKind::SequenceConcat:
+        case ast::AssertionExprKind::SequenceWithMatch:
+        case ast::AssertionExprKind::FirstMatch: return true;
+        case ast::AssertionExprKind::Clocking: {
+            const auto& timed = e.as<ast::ClockingAssertionExpr>();
+            return isSequence(timed.expr, writtenClock(timed).value_or(clock));
+        }
+        case ast::AssertionExprKind::Binary: break;
+        default: return false;
+    }
+    const auto& binary = e.as<ast::BinaryAssertionExpr>();
+    if (binary.op == B::Intersect || binary.op == B::Throughout || binary.op == B::Within)
+        return true;
+    if ((binary.op != B::And && binary.op != B::Or) || !isSequence(binary.left, clock) ||
+        !isSequence(binary.right, clock))
+        return false;
+    // Only sequences on one clock join in a sequence (16.13.1): with more, the
+    // operator is that of properties (16.13.3).
+    const auto leaves = sequenceClocks(e);
+    const auto first = leaves.front().value_or(clock);
+    return std::ranges::all_of(leaves, [&](const auto& leaf) {
+        return (!leaf && !leaves.front()) || sameClock(leaf.value_or(clock), first);
+    });
+}
+
+std::optional<Lowerer::PropertyClock> Lowerer::clockAfter(const ast::AssertionExpr& e) const {
+    // No clock flows out of parentheses, or out of a named instance.
+    using S = slang::syntax::SyntaxKind;
+    if (e.syntax && (e.syntax->kind == S::ParenthesizedSequenceExpr ||
+                     e.syntax->kind == S::ParenthesizedPropertyExpr))
+        return {};
+    if (const auto* timed = e.as_if<ast::ClockingAssertionExpr>()) {
+        auto inner = clockAfter(timed->expr);
+        return inner ? inner : writtenClock(*timed);
+    }
+    if (const auto* concat = e.as_if<ast::SequenceConcatExpr>())
+        return clockAfter(*concat->elements.back().sequence);
+    return {};
+}
+
 sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures* captures) {
     const auto sl = statement.at;
     const auto kind = statement.kind;
@@ -617,12 +788,11 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     std::vector<const ast::AssertionInstanceExpression*> peeled;
     for (;;) {
         if (const auto* timed = expr->as_if<ast::ClockingAssertionExpr>()) {
-            if (clocked()) unsupported(where(*expr), "a multiply clocked property");
-            clock.timing = &timed->clocking;
-            // That of a checker's formal is the clock of the instance's place
-            // (eventTerms).
-            if (const auto* event = clock.timing->as_if<ast::SignalEventControl>();
-                event && isInferredClock(*event) && !checkerOfDefault(event->expr))
+            // One inside another takes its place (16.13.3). That of a checker's
+            // formal is the clock of the instance's place (eventTerms).
+            if (const auto written = writtenClock(*timed))
+                clock = *written;
+            else if (!clocked())
                 clock = unwritten();
             if (!clocked()) unsupported(where(*expr), "$inferred_clock without a clock");
             expr = &timed->expr;
@@ -639,9 +809,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             const auto& inst = simple->expr.as<ast::AssertionInstanceExpression>();
             // What a clocking block declares has the block's event as its
             // clock (14.3); slang reports another clock around it (16.16).
-            const auto* declared = inst.symbol.getParentScope();
-            if (declared && declared->asSymbol().kind == ast::SymbolKind::ClockingBlock)
-                clock = {.block = &declared->asSymbol().as<ast::ClockingBlockSymbol>()};
+            if (const auto declared = blockClock(inst)) clock = *declared;
             if (!opensProperty(inst.body)) break;
             if (inst.isRecursiveProperty) unsupported(where(*expr), "a recursive property");
             if (!inst.localVars.empty()) peeled.push_back(&inst);
@@ -655,21 +823,42 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     // in an event control are not (16.15).
     const auto* scope = evalSymbol_ ? evalSymbol_->getParentScope() : nullptr;
     if (!disables && !detects && !waits) disableCondition = disableAt(scope);
-    if (!clocked()) unsupported(sl, "a concurrent property without a clock");
-    clock.at = clock.timing != nullptr && clock.timing->sourceRange.start().valid()
-                   ? clock.timing->sourceRange.start()
-                   : sl;
-    PropertyClock& active = propertyClock_.emplace(clock);
+    // The clocks, each at its place in the program. The leading one, at whose
+    // ticks the attempts begin, is the first (16.16.1); slang has checked that
+    // it is unique.
+    std::deque<PropertyClock> clocks;
+    std::vector<std::pair<sir::Operand, std::string_view>> clockOperands;
+    const auto clockPlace = [&](PropertyClock wanted) {
+        for (std::uint32_t i = 0; i < clocks.size(); ++i)
+            if (sameClock(clocks[i], wanted)) return i;
+        if (clocks.size() == sir::kPropertyMaxClocks)
+            unsupported(sl, "more than " + std::to_string(sir::kPropertyMaxClocks) +
+                                " clocks in one property");
+        wanted.at = wanted.timing != nullptr && wanted.timing->sourceRange.start().valid()
+                        ? wanted.timing->sourceRange.start()
+                        : sl;
+        clocks.push_back(std::move(wanted));
+        clockOperands.push_back(propertyClockOperands(clocks.back(), true));
+        return static_cast<std::uint32_t>(clocks.size() - 1);
+    };
+    {
+        const auto leading = leadingClocks(*expr).front();
+        if (!leading && !clocked()) unsupported(sl, "a concurrent property without a clock");
+        clockPlace(leading ? *leading : clock);
+    }
+    propertyClock_ = &clocks.front();
     struct ClearClock {
         Lowerer& lowerer;
         ~ClearClock() {
-            lowerer.propertyClock_.reset();
+            lowerer.propertyClock_ = nullptr;
             lowerer.assertionLocals_.clear();
             lowerer.sequenceMethods_.clear();
             lowerer.capturedCasts_.clear();
         }
     } clearClock{*this};
-    auto [clockSlot, clockEvent] = propertyClockOperands(active, true);
+    // The place of the clock that flows to the part being lowered.
+    std::uint32_t flowing = clocked() ? clockPlace(clock) : 0;
+    propertyClock_ = &clocks.front();
     // The hidden slots of the local variables (16.10), of the end points of
     // sequence methods (16.13.6) and of captured values, after the guards
     // and items.
@@ -756,8 +945,8 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     const auto none = sir::Operand::str("none");
     std::vector<sir::Operand> operands{
         sir::Operand::str("$assert.property"),
-        clockSlot,
-        sir::Operand::str(std::string(clockEvent)),
+        clockOperands.front().first,
+        sir::Operand::str(std::string(clockOperands.front().second)),
         sir::Operand::str(directive()),
         sir::Operand::str(""),
         disable,
@@ -831,29 +1020,18 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             return *any;
         });
     };
-    // A nested clock must be the property's own (16.13 is outside this form).
-    const auto sameClock = [&](const ast::ClockingAssertionExpr& nested) {
-        const auto* written = nested.clocking.as_if<ast::SignalEventControl>();
-        if (nested.clocking.isEquivalentTo(active.event()) ||
-            (written && isInferredClock(*written) && !checkerOfDefault(written->expr)))
-            return;
-        const auto slotOfEdge = [&](const ast::TimingControl& timing)
-            -> std::optional<std::pair<sir::SlotRange, ast::EdgeKind>> {
-            const auto terms = eventTerms(timing);
-            if (terms.size() != 1 || terms.front()->iffCondition != nullptr) return {};
-            const auto* event = terms.front();
-            if (const auto block = clockingEvent(event->expr))
-                return std::pair{sir::SlotRange{*block}, event->edge};
-            const auto range = eventSlot(event->expr);
-            if (!range) return {};
-            return std::pair{*range, event->edge};
-        };
-        const auto inner = slotOfEdge(nested.clocking);
-        const auto* block = active.block;
-        const bool named = block != nullptr && clockingEvents_.contains(block) && inner &&
-                           inner->first == sir::SlotRange{clockingEvents_.at(block)};
-        if (!named && (!inner || inner != slotOfEdge(active.event())))
-            unsupported(where(nested), "a multiply clocked property");
+    // The program of a part on the clock that flows to it (16.13.3).
+    const auto onClock = [&](std::uint32_t place, const auto& text) -> std::string {
+        if (place == flowing) return text();
+        const auto outer = std::exchange(flowing, place);
+        propertyClock_ = &clocks[place];
+        const std::string part = text();
+        flowing = outer;
+        propertyClock_ = &clocks[outer];
+        return programForm({"clk", std::to_string(place), part});
+    };
+    const auto placeOf = [&](const std::optional<PropertyClock>& written) {
+        return written ? clockPlace(*written) : flowing;
     };
     const char* strength = cover ? "strong" : "weak";  // 16.12.2
 
@@ -943,9 +1121,27 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     // The locals of a named instance, consecutive, and the items of its
     // local formal arguments and declaration assignments, in that order
     // (F.4.1, F.4.3).
+    //
+    // The items run at the first tick of the instance's semantic leading clock
+    // (16.10): for each of these clocks, their program on it.
+    using Items = std::map<std::uint32_t, std::string>;
     struct InstanceLocals {
         std::size_t first = 0, end = 0;
-        std::string items;
+        Items items;
+    };
+    const auto withMore = [&](Items items, const Items& more) {
+        for (const auto& [place, text] : more) {
+            auto& all = items[place];
+            all = fuse(all, text);
+        }
+        return items;
+    };
+    // They go before a sequence, or a property that begins at one tick.
+    const auto itemsBefore = [&](const Items& items, const ast::AssertionExpr& e) -> std::string {
+        const auto place = placeOf(leadingClocks(e).front());
+        const auto it = items.find(place);
+        if (it == items.end()) return {};
+        return onClock(place, [&] { return it->second; });
     };
     const auto instanceLocals = [&](const ast::AssertionInstanceExpression& inst) {
         const auto at = inst.sourceRange.start();
@@ -998,8 +1194,16 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             if (const auto* init = var->getInitializer()) inits.emplace_back(local, init);
         }
         out.end = locals.size();
-        for (const auto& [local, value] : inits)
-            out.items = fuse(out.items, initItem(local, *value));
+        if (inits.empty()) return out;
+        for (const auto& leading : leadingClocks(inst.body)) {
+            auto& text = out.items[placeOf(leading)];
+            if (!text.empty()) continue;
+            onClock(placeOf(leading), [&] {
+                for (const auto& [local, value] : inits)
+                    text = fuse(text, initItem(local, *value));
+                return text;
+            });
+        }
         return out;
     };
     const auto admitsEmpty = [](const ast::AssertionExpr& s) {
@@ -1008,24 +1212,28 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     // Declaration assignments of a property pushed down to where they run
     // (F.4.3, push).
     const auto pushInto = [&](const auto& self, const auto& push, const ast::AssertionExpr& e,
-                              const std::string& items) -> std::string {
+                              const Items& items) -> std::string {
         if (items.empty()) return self(self, e, true);
-        if (isSequenceShape(e))
-            return std::string("(") + strength + " " + fuse(items, self(self, e, false)) + ")";
+        if (isSequence(e, *propertyClock_)) {
+            const auto first = itemsBefore(items, e);
+            return std::string("(") + strength + " " + fuse(first, self(self, e, false)) + ")";
+        }
         using K = ast::AssertionExprKind;
         using B = ast::BinaryAssertionOperator;
         switch (e.kind) {
             case K::Clocking: {
                 const auto& nested = e.as<ast::ClockingAssertionExpr>();
-                sameClock(nested);
-                return push(self, push, nested.expr, items);
+                return onClock(placeOf(writtenClock(nested)),
+                               [&] { return push(self, push, nested.expr, items); });
             }
             case K::Simple: {
                 const auto& simple = e.as<ast::SimpleAssertionExpr>();
                 const auto* inst = simple.expr.as_if<ast::AssertionInstanceExpression>();
                 if (!inst || simple.repetition || inst->isRecursiveProperty) break;
-                const auto more = instanceLocals(*inst);
-                return push(self, push, inst->body, fuse(items, more.items));
+                return onClock(placeOf(blockClock(*inst)), [&] {
+                    const auto more = instanceLocals(*inst);
+                    return push(self, push, inst->body, withMore(items, more.items));
+                });
             }
             case K::Binary: {
                 const auto& b = e.as<ast::BinaryAssertionExpr>();
@@ -1037,8 +1245,10 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
                         // Operands in source order: they number guards and
                         // locals (SIR_SPEC 1, NFR-6), and the operands of + are
                         // unsequenced.
-                        const auto left = fuse(items, self(self, b.left, false));
-                        const auto right = self(self, b.right, true);
+                        const auto first = itemsBefore(items, b.left);
+                        const auto left = fuse(first, self(self, b.left, false));
+                        const auto right = onClock(placeOf(clockAfter(b.left)),
+                                                   [&] { return self(self, b.right, true); });
                         return (overlapped ? "(ovl " : "(novl ") + left + " " + right + ")";
                     }
                     case B::And:
@@ -1057,7 +1267,10 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
                     return "(not " + push(self, push, unary.expr, items) + ")";
                 break;
             }
-            case K::Conditional: return "(ovl " + items + " " + self(self, e, true) + ")";
+            case K::Conditional: {
+                const auto first = itemsBefore(items, e);
+                return "(ovl " + first + " " + self(self, e, true) + ")";
+            }
             default: break;
         }
         unsupported(where(e), "a local variable declaration assignment in this property form");
@@ -1083,7 +1296,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         }
         if (!local) return std::nullopt;
         detectMethods(e);
-        const auto at = std::ranges::find(locals, sequenceMethods_.at(call));
+        const auto at = std::ranges::find(locals, sequenceMethods_.at({call, propertyClock_}));
         return "(ends " + std::to_string(at - locals.begin()) + ")";
     };
 
@@ -1093,18 +1306,22 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     const auto instanceText = [&](const auto& self, const ast::AssertionInstanceExpression& inst,
                                   bool property) -> std::string {
         if (inst.isRecursiveProperty) unsupported(inst.sourceRange.start(), "a recursive property");
-        if (inst.localVars.empty()) return self(self, inst.body, property);
-        const auto own = instanceLocals(inst);
-        if (!isSequenceShape(inst.body)) return pushInto(self, pushInto, inst.body, own.items);
-        auto body = self(self, inst.body, false);
-        if (!own.items.empty()) {
-            body = fuse(own.items, body);
-            if (admitsEmpty(inst.body)) body = "(or " + body + " (rep 0 0 true))";
-        }
-        if (own.end > own.first)
-            body = "(scope " + std::to_string(own.first) + " " + std::to_string(own.end - 1) + " " +
-                   body + ")";
-        return property ? std::string("(") + strength + " " + body + ")" : body;
+        return onClock(placeOf(blockClock(inst)), [&]() -> std::string {
+            if (inst.localVars.empty()) return self(self, inst.body, property);
+            const auto own = instanceLocals(inst);
+            if (!isSequence(inst.body, *propertyClock_))
+                return pushInto(self, pushInto, inst.body, own.items);
+            const auto first = itemsBefore(own.items, inst.body);
+            auto body = self(self, inst.body, false);
+            if (!first.empty()) {
+                body = fuse(first, body);
+                if (admitsEmpty(inst.body)) body = "(or " + body + " (rep 0 0 true))";
+            }
+            if (own.end > own.first)
+                body = "(scope " + std::to_string(own.first) + " " + std::to_string(own.end - 1) +
+                       " " + body + ")";
+            return property ? std::string("(") + strength + " " + body + ")" : body;
+        });
     };
 
     // The program in prefix form, one word per operator (16.9, 16.12).
@@ -1112,7 +1329,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     const auto lower = [&](const auto& self, const ast::AssertionExpr& e,
                            bool property) -> std::string {
         checkStack(where(e));
-        if (property && isSequenceShape(e))
+        if (property && isSequence(e, *propertyClock_))
             return std::string("(") + strength + " " + self(self, e, false) + ")";
         using K = ast::AssertionExprKind;
         using B = ast::BinaryAssertionOperator;
@@ -1172,8 +1389,8 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             }
             case K::Clocking: {
                 const auto& nested = e.as<ast::ClockingAssertionExpr>();
-                sameClock(nested);
-                return self(self, nested.expr, property);
+                return onClock(placeOf(writtenClock(nested)),
+                               [&] { return self(self, nested.expr, property); });
             }
             case K::StrongWeak: {
                 const auto& sw = e.as<ast::StrongWeakAssertionExpr>();
@@ -1216,6 +1433,13 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
                     const auto right = self(self, binary.right, rightProperty);
                     return std::string("(") + word + " " + left + " " + right + ")";
                 };
+                // The clock of the left operand flows on to the right one.
+                const auto linear = [&](const char* word) {
+                    const auto left = self(self, binary.left, false);
+                    const auto right = onClock(placeOf(clockAfter(binary.left)),
+                                               [&] { return self(self, binary.right, true); });
+                    return programForm({word, left, right});
+                };
                 switch (binary.op) {
                     case B::And:
                         return property ? words("pand", true, true) : words("and", false, false);
@@ -1237,10 +1461,10 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
                     case B::SUntil: return words("suntil", true, true);
                     case B::UntilWith: return words("untilw", true, true);
                     case B::SUntilWith: return words("suntilw", true, true);
-                    case B::OverlappedImplication: return words("ovl", false, true);
-                    case B::NonOverlappedImplication: return words("novl", false, true);
-                    case B::OverlappedFollowedBy: return words("fol", false, true);
-                    case B::NonOverlappedFollowedBy: return words("nfol", false, true);
+                    case B::OverlappedImplication: return linear("ovl");
+                    case B::NonOverlappedImplication: return linear("novl");
+                    case B::OverlappedFollowedBy: return linear("fol");
+                    case B::NonOverlappedFollowedBy: return linear("nfol");
                 }
                 break;
             }
@@ -1293,7 +1517,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         });
         root.visit(visitor);
         for (const auto* call : found) {
-            if (sequenceMethods_.contains(call)) continue;
+            if (sequenceMethods_.contains({call, propertyClock_})) continue;
             const auto at = call->sourceRange.start();
             const auto* inst =
                 call->arguments().empty()
@@ -1301,24 +1525,36 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
                     : call->arguments()[0]->as_if<ast::AssertionInstanceExpression>();
             if (!inst) unsupported(at, "a sequence method of this operand");
             const bool outer = std::exchange(inDetector, true);
-            const auto sequence = instanceText(lower, *inst, false);
+            auto sequence = instanceText(lower, *inst, false);
             inDetector = outer;
+            // A detector stands outside the parts of the program. `matched`
+            // waits for the clock that reads it (16.13.5).
+            const auto place = std::to_string(flowing);
+            if (flowing != 0) sequence = programForm({"clk", place, sequence});
             const auto triggered = newLocal(sir::u2(1), nullptr);
             const auto matched = newLocal(sir::u2(1), nullptr);
-            sequenceMethods_[call] =
+            sequenceMethods_[{call, propertyClock_}] =
                 locals[call->getSubroutineName() == "triggered" ? triggered : matched];
-            detectors.push_back("(detect " + std::to_string(triggered) + " " +
-                                std::to_string(matched) + " " + sequence + " ");
+            auto& head =
+                detectors.emplace_back(flowing != 0 ? "(detecton " + place + " " : "(detect ");
+            for (const auto& part :
+                 {std::to_string(triggered), std::to_string(matched), sequence}) {
+                head += part;
+                head += ' ';
+            }
         }
     };
-    if (coverSequence && !isSequenceShape(*expr)) unsupported(sl, "cover sequence of a property");
     // The locals of the named properties around the clock or disable.
-    std::string topItems;
+    propertyClock_ = &clocks[flowing];
+    if (coverSequence && !isSequence(*expr, *propertyClock_))
+        unsupported(sl, "cover sequence of a property");
+    Items topItems;
     for (const auto* inst : peeled)
-        topItems = fuse(topItems, instanceLocals(*inst).items);
-    auto program = coverSequence      ? fuse(topItems, lower(lower, *expr, false))
-                   : topItems.empty() ? lower(lower, *expr, true)
-                                      : pushInto(lower, pushInto, *expr, topItems);
+        topItems = withMore(topItems, instanceLocals(*inst).items);
+    const auto first = coverSequence ? itemsBefore(topItems, *expr) : std::string();
+    auto program = coverSequence ? fuse(first, lower(lower, *expr, false))
+                                 : pushInto(lower, pushInto, *expr, topItems);
+    if (flowing != 0) program = programForm({"clk", std::to_string(flowing), program});
     for (auto it = detectors.rbegin(); it != detectors.rend(); ++it) {
         program.insert(0, *it);
         program += ')';
@@ -1329,10 +1565,17 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     if (site) operands.push_back(site->op);
     // A block updates its clockvars in Observed: only an evaluation that
     // follows the block's event, or a later one, reads the new values.
-    if (active.readsClockvar && clockEvent != "event") {
-        std::tie(clockSlot, clockEvent) = propertyClockOperands(active, false);
-        operands[1] = clockSlot;
-        operands[2] = sir::Operand::str(std::string(clockEvent));
+    for (std::size_t i = 0; i < clocks.size(); ++i) {
+        auto& [slot, event] = clockOperands[i];
+        if (clocks[i].readsClockvar && event != "event")
+            std::tie(slot, event) = propertyClockOperands(clocks[i], false);
+        if (i == 0) {
+            operands[1] = slot;
+            operands[2] = sir::Operand::str(std::string(event));
+        } else {
+            operands.push_back(slot);
+            operands.push_back(sir::Operand::str(std::string(event)));
+        }
     }
     emitVoid(sir::Op::Syscall, std::move(operands), sl);
     // An assumption with a const cast or an automatic variable is not one of an

@@ -278,10 +278,15 @@ struct ClockedCoverageItem {
 /// Module-scope property predicates read Preponed snapshots. The optional
 /// disable predicate (index predicates) instead reads current storage.
 struct PropertyBinding {
-    /// The clock: each posedge of a whole one-bit slot, or, when `event` is
+    /// A clock: each posedge of a whole one-bit slot, or, when `event` is
     /// given, each trigger of that event (kNone for one that never occurs).
-    SlotId clock{0};
-    std::optional<EventId> event{};
+    struct Clock {
+        SlotId slot{0};
+        std::optional<EventId> event{};
+    };
+    /// Attempts begin at the ticks of the first one, the leading clock
+    /// (16.16.1). The program names the others by their place (16.13).
+    std::vector<Clock> clocks;
     std::vector<SlotId> disableInputs, sampledInputs;
     std::uint32_t predicates = 0;
     /// The property or, with `matches`, the sequence of `cover sequence`.
@@ -2120,8 +2125,12 @@ private:
         PropertyBinding binding;
         PropertyCounts counts;
         std::vector<SlotId> observed;
-        unsigned level = 0;
+        std::vector<unsigned> levels;  ///< Of the clocks that are slots.
         std::optional<PropertyEngine> engine;
+        /// The instants that Observed has yet to evaluate: the clocks that
+        /// tick at each. Only a clock that ticks again begins another one.
+        std::vector<std::uint64_t> instants;
+        std::uint64_t leading = 0;  ///< Those of the last one that began attempts.
         /// The action controls of the attempts from each number on: an
         /// attempt keeps those its site had when it started (20.11).
         std::vector<std::pair<std::uint64_t, std::uint8_t>> actions;
@@ -2129,8 +2138,9 @@ private:
         /// many have no captured values, and the values of the others.
         std::size_t matured = 0;
         std::vector<std::vector<std::uint64_t>> maturedWith;
-        std::uint64_t evaluatedAt = UINT64_MAX;  ///< The time of the last clock event.
-        /// Clock events so far, and how many of them were evaluated.
+        /// The time of the last event of the leading clock, how many it had,
+        /// and how many of them were evaluated.
+        std::uint64_t evaluatedAt = UINT64_MAX;
         std::uint64_t ticks = 0, evaluated = 0;
         /// The assume sets it is in (17.7.2), and the predicates it tests.
         std::vector<std::uint32_t> freeSets, guards;
@@ -2289,7 +2299,9 @@ private:
     void evaluateProperty(std::uint32_t, bool late);
     void matureProperty(std::uint32_t, std::vector<std::uint64_t>);
     /// A clock event of a property, evaluated in Observed (16.5.2).
-    void tickProperty(std::uint32_t);
+    void tickProperty(std::uint32_t id, std::uint32_t clock);
+    /// How many events of a clocking block with this event are not published.
+    std::uint64_t unpublished(EventId event) const;
     /// Resumes the processes whose attempts a disable has ended.
     void endDisabledExpects(std::uint32_t);
     void endExpect(Property::Expect&, ExpectEnd);
