@@ -767,6 +767,7 @@ bool prepareVpi() {
                },
                this);
     vpi_.threads(vpiThreads());
+    vpi_.classes(vpiClasses());
     if (!prepareVpiTiming()) return false;
     const auto routines = vpi_.routines();
     for (std::uint32_t b = 0; b < info_.size(); ++b) {

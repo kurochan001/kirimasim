@@ -103,7 +103,7 @@ enum class From : std::uint8_t {
     Selection,
     Element,
     Call,
-    MethodCall,
+    Prefixed,
     FunctionCall,
     TaskCall,
     Port,
@@ -146,7 +146,10 @@ bool from(From set, int only, int type) {
         // An element of an array of nets is a net (37.16).
         case From::Element: return type == vpiBitSelect || type == vpiVarSelect || netType(type);
         case From::Call: return callType(type);
-        case From::MethodCall: return type == vpiMethodFuncCall || type == vpiMethodTaskCall;
+        // 37.61.
+        case From::Prefixed:
+            return callType(type) || type == vpiNamedEvent || type == vpiNamedEventArray ||
+                   (expressionType(type) && type != vpiOperation && type != vpiConstant);
         case From::FunctionCall: return type == vpiFuncCall || type == vpiMethodFuncCall;
         case From::TaskCall: return type == vpiTaskCall || type == vpiMethodTaskCall;
         case From::Port: return type == vpiPort || type == vpiPortBit;
@@ -275,7 +278,7 @@ constexpr Arrow arrows[] = {
     {From::Selection, vpiParent, kOne},
     {From::Element, vpiIndex, kOne | kMany},
     {From::Call, vpiArgument, kMany},
-    {From::MethodCall, vpiPrefix, kOne},
+    {From::Prefixed, vpiPrefix, kOne},
     {From::FunctionCall, vpiFunction, kOne},
     {From::TaskCall, vpiTask, kOne},
     {From::Instance, vpiPort, kMany},
@@ -705,6 +708,8 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
     const auto* object = get(reference);
     if (object && object->info.kind == vpiVirtualInterfaceVar && relation == vpiActual)
         return heldInterface(reference);
+    if (object && relation == vpiPrefix && (arrowsOf(object->info.kind, relation) & kOne) != 0)
+        return prefixOf(reference);
     if (object && scopeOnly(relation) && object->kind != Kind::Iterator &&
         (arrowsOf(object->info.kind, relation) & kOne) == 0) {
         // 37.6, 37.48, 37.85: what a scope holds has an arrow back to it.
@@ -726,7 +731,7 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
     // A call and a variable of a loop are in a scope that need not have a name.
     if (relation == vpiScope && source->scope < model.size() &&
         (object->kind == Kind::Call || object->kind == Kind::Object ||
-         object->kind == Kind::Argument || object->frame != 0))
+         object->kind == Kind::Argument || object->holder() != 0))
         return modelHandle(source->scope);
     if (relation == vpiProcess && statementType(source->type)) return modelProcess(*source);
     if (classType(relation) && (arrowsOf(object->info.kind, relation) & kOne) == 0)
@@ -744,6 +749,9 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
             return vpiHandle{};
         }
     }
+    if (relation == vpiParent && !object->parent)
+        if (const auto whole = linked(*source, vpiParent); whole != UINT32_MAX)
+            return modelHandle(whole);
     // What reflection knows about a declared net and its place is there.
     if ((arrowsOf(object->info.kind, relation) & kOne) == 0 ||
         (netType(object->info.kind) && object->kind != Kind::Model && relation != vpiTypespec))
@@ -1003,9 +1011,10 @@ std::optional<std::string> Vpi::Impl::modelText(const Object& object, PLI_INT32 
         if (property == vpiFullName && !source->declared.empty()) return fullName(source->declared);
     }
     const auto found = std::ranges::find(source->texts, property, &VpiModelText::property);
-    // 37.59: the name of an expression that is one.
-    if (found == source->texts.end() && property == vpiDecompile && simple(object.info.kind) &&
-        !source->name.empty())
+    // 37.59: the name of an expression that is one. expressionText has that of
+    // what is not only a row.
+    if (found == source->texts.end() && property == vpiDecompile && object.kind == Kind::Model &&
+        simple(object.info.kind) && !source->name.empty())
         return source->name;
     if (found == source->texts.end()) return std::nullopt;
     return property == vpiFullName ? fullName(found->value) : found->value;

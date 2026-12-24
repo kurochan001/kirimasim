@@ -577,6 +577,16 @@ std::string toText(const Design& d) {
             out += " home" + body(home.body) + ":" + std::to_string(home.variable.index());
         out += '\n';
     }
+    for (const auto& one : d.modelClasses) {
+        out += "foreign.class " + std::to_string(one.row) + " c" + std::to_string(one.type.index());
+        const auto members = [&](const char* word, const std::vector<ModelMember>& held) {
+            for (const auto& member : held)
+                out += word + std::to_string(member.row) + ":" + std::to_string(member.index);
+        };
+        members(" field ", one.fields);
+        members(" constraint ", one.constraints);
+        out += '\n';
+    }
     for (std::size_t i = 0; i < d.instances.size(); ++i) {
         const Instance& inst = d.instances[i];
         out += "instance " + std::to_string(i) + " " + quoted(inst.scopeName) +

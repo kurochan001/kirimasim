@@ -36,23 +36,6 @@ constexpr bool scopeType(int kind) noexcept {
            kind == vpiClockingBlock || instanceType(kind) || kind == vpiGenScope ||
            kind == vpiNamedBegin || kind == vpiNamedFork || kind == vpiTask || kind == vpiFunction;
 }
-PLI_INT64 classIdentity(Host& h, const Host::Object& object) {
-    if (object.info.kind == vpiClassObj) return object.constant;
-    if (object.info.kind != vpiClassVar) {
-        h.fail("VPI object identity requires a class variable or object");
-        return -1;
-    }
-    const auto bits = h.handleWord(object.info);
-    if (!bits) return -1;
-    if (*bits == 0) return 0;
-    auto& heap = h.context.heap();
-    const auto identity = heap.objectId({*bits, &heap});
-    if (!identity) {
-        h.fail("invalid VPI class reference");
-        return -1;
-    }
-    return static_cast<PLI_INT64>(identity.value);
-}
 bool array(const VpiObjectInfo& o) noexcept { return !o.dimensions.empty(); }
 bool variableArray(const VpiObjectInfo& o) noexcept {
     return array(o) && !o.binding.net && o.kind != vpiNamedEventArray;
@@ -441,6 +424,8 @@ vpiHandle Host::handleOf(std::string path) {
         const auto member = path.substr(dot + 1);
         path.resize(dot);
         const auto base = handleOf(std::move(path));
+        // 37.33, detail 9: a member of the object that a variable refers to.
+        if (base && info(base).kind == vpiClassVar) return memberNamed(base, member);
         const auto found = base ? members(base, member) : std::nullopt;
         if (found && !found->empty()) return found->front();
     }
@@ -492,14 +477,8 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
                 return vpiHandle{};
             }
             if (relation == vpiClassObj) {
-                const auto identity = classIdentity(h, *object);
-                if (identity <= 0) return vpiHandle{};
-                Host::Object instance;
-                instance.kind = Kind::Bound;
-                instance.named = false;
-                instance.info.kind = vpiClassObj;
-                instance.constant = identity;
-                return h.add(std::move(instance));
+                const auto held = h.heldObject(reference);
+                return held ? h.classObject(*held) : vpiHandle{};
             }
         }
         if (relation == vpiLeftRange || relation == vpiRightRange || relation == vpiIndex) {
@@ -976,7 +955,7 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
         info.indexed = true;
         info.leafName += "[" + std::to_string(index) + "]";
         if (const auto found = h.firstOfName.find(info.name);
-            found != h.firstOfName.end() && source->frame == 0)
+            found != h.firstOfName.end() && source->holder() == 0)
             return reinterpret_cast<vpiHandle>(h.objects[found->second].get());
         Host::Object object;
         object.kind = Kind::Bound;
@@ -1043,10 +1022,18 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
             return 0;
         }
         if (object->timing) return timingProperty(h, property, *object);
-        if (object->kind == Kind::Running) {
+        if (property == vpiObjId && object->kind != Kind::Model) {
+            const auto identity = h.objectIdentity(handle);
+            if (identity && *identity > INT32_MAX) h.fail("vpiObjId needs vpi_get64");
+            return static_cast<PLI_INT32>(identity.value_or(-1));
+        }
+        if (object->kind == Kind::Running || object->instance != 0) {
             const auto number = h.runningNumber(*object, property);
-            if (!number) h.fail("unsupported VPI property");
-            return number.value_or(0);
+            if (number) return *number;
+            if (object->kind == Kind::Running) {
+                h.fail("unsupported VPI property");
+                return 0;
+            }
         }
         // The number of inputs of a primitive is not the width of its output, and
         // the size of a function is that of its result.
@@ -1146,8 +1133,7 @@ extern "C" PLI_INT64 vpi_get64(PLI_INT32 property, vpiHandle handle) {
             h.fail("unsupported VPI 64-bit property");
             return -1;
         }
-        const auto* object = h.get(handle);
-        return object ? classIdentity(h, *object) : -1;
+        return h.objectIdentity(handle).value_or(-1);
     });
 }
 namespace {
@@ -1671,6 +1657,12 @@ PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, Edition edition)
                 }
                 break;
             case vpiFullName:
+                // 37.17, detail 25.
+                if (object->instance != 0 ||
+                    (info.name.empty() && object->kind == Kind::Argument)) {
+                    h.fail("a member of an object has no full name");
+                    return static_cast<char*>(nullptr);
+                }
                 h.scratch = fullName(info.name);
                 // 37.10, detail 6: a module can have the package's name.
                 if (info.kind == vpiPackage) h.scratch += "::";
@@ -1695,8 +1687,8 @@ PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, Edition edition)
             case vpiFile: h.scratch = info.file; break;
             case vpiDecompile:
                 // 37.59: the name of a net, a variable or a constant with one.
-                if (h.simple(info.kind)) {
-                    h.scratch = info.leafName;
+                if (h.simple(info.kind) || info.kind == vpiArrayVar) {
+                    h.scratch = h.expressionText(handle);
                     break;
                 }
                 [[fallthrough]];
@@ -1824,6 +1816,7 @@ bool sameReference(Host& host, vpiHandle left, vpiHandle right) {
         auto* a = host.get(left);
         auto* b = host.get(right);
         if (!a || !b) return false;
+        if (a->instance != b->instance) return false;
         if (a->kind == Kind::Model && b->kind == Kind::Model && a->row == b->row)
             return a->constant == b->constant;
         // A member can have the bits of the whole, and an element of a packed
@@ -1841,8 +1834,6 @@ bool sameReference(Host& host, vpiHandle left, vpiHandle right) {
             return a->info.dynamicIndex == b->info.dynamicIndex && x.slot == y.slot &&
                    x.elem == y.elem && x.lsb == y.lsb && x.width == y.width;
         }
-        if (a->info.kind == vpiClassObj || b->info.kind == vpiClassObj)
-            return a->info.kind == b->info.kind && a->constant == b->constant;
         if (a->kind == Kind::TimeQueue || b->kind == Kind::TimeQueue)
             return a->kind == b->kind && a->ticks == b->ticks;
         if (a->kind == Kind::Constant || b->kind == Kind::Constant || a->info.kind == vpiRange ||
@@ -1978,8 +1969,10 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
             const auto& b = target.binding;
             const bool net = b.net && b.netWritable && b.isSlot &&
                              (netType(target.kind) || target.kind == vpiNetBit);
-            if ((!b.isSlot && b.write) || object->frame != 0) {
-                h.fail("vpi_put_value cannot delay a write to an automatic variable");
+            if ((!b.isSlot && b.write) || object->holder() != 0) {
+                h.fail(object->instance != 0
+                           ? "vpi_put_value cannot delay a write to a property of an object"
+                           : "vpi_put_value cannot delay a write to an automatic variable");
                 return vpiHandle{};
             }
             if (!h.runtime || !(net || (!b.net && b.writable))) {
@@ -2479,8 +2472,32 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                     return vpiHandle{};
                 }
                 cb->target = h.info(data->obj);
+                if (const auto token = h.get(data->obj)->instance;
+                    token != 0 && cb->target.dimensions.empty() &&
+                    (!cb->target.managed || cb->target.kind == vpiClassVar)) {
+                    // 38.36.1: a property of an object, until the object goes.
+                    const auto& at = cb->target.binding;
+                    auto& heap = h.context.heap();
+                    const auto cell = heap.objectCell(
+                        {token, &heap}, {kirimasim::kernel::ObjectClassId{
+                                             static_cast<std::uint32_t>(at.second >> 32U)},
+                                         static_cast<std::uint32_t>(at.second)});
+                    if (!cell) {
+                        h.fail("the property has no value to watch");
+                        return vpiHandle{};
+                    }
+                    cb->cell = cell.value.cell.bits;
+                    cb->running = Host::ofObject(token);
+                    if (cb->target.kind == vpiClassVar)
+                        cb->lastHandle = h.handleWord(cb->target).value_or(0);
+                    else
+                        cb->last = h.read(data->obj);
+                    if (h.errorPending) return vpiHandle{};
+                    h.context.scheduler().observeVpiContainers();
+                    break;
+                }
                 if ((cb->target.binding.read && !cb->target.binding.isSlot) ||
-                    h.get(data->obj)->frame != 0) {
+                    h.get(data->obj)->holder() != 0) {
                     h.fail("vpi_register_cb cannot monitor an automatic variable");
                     return vpiHandle{};
                 }
@@ -2549,7 +2566,8 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
         cb->ordinal = id;
         h.callbacks.push_back(std::move(cb));
         if (data->reason == cbNextSimTime) h.nextTimeCallbacks.push_back(id);
-        if (data->reason == cbValueChange) h.valueChanges.push_back(id);
+        if (data->reason == cbValueChange)
+            (h.callbacks[id]->cell != 0 ? h.propertyCallbacks : h.valueChanges).push_back(id);
         if (data->reason == cbSizeChange) h.sizeChanges.push_back(id);
         Host::Object handle;
         handle.kind = Kind::Callback;

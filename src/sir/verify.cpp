@@ -5649,6 +5649,26 @@ void verifyObjectModel(const Design& design, std::vector<VerifyError>& errors) {
         if (!std::ranges::all_of(execution.homes, held))
             fail(execution.row, "a variable that no frame has");
     }
+    for (std::size_t i = 0; i < design.modelClasses.size(); ++i) {
+        const auto& one = design.modelClasses[i];
+        if (one.type.index() >= design.classes.size() || one.row >= rows.size() ||
+            (i != 0 && design.modelClasses[i - 1].type.index() >= one.type.index())) {
+            errors.push_back({"object model", "the classes are not in their order", {}});
+            break;
+        }
+        const auto& type = design.classes[one.type.index()];
+        const auto set = type.constraints;
+        const auto blocks = set != kNone && set.index() < design.constraintSets.size()
+                                ? design.constraintSets[set.index()].blocks.size()
+                                : 0;
+        const auto held = [&](const auto& members, std::size_t count) {
+            return std::ranges::all_of(members, [&](const ModelMember& member) {
+                return member.row < rows.size() && member.index < count;
+            });
+        };
+        if (!held(one.fields, type.fields.size()) || !held(one.constraints, blocks))
+            fail(one.row, "a member that the class does not have");
+    }
     if (!whole) return;
     for (const auto next : {&ModelObject::scope, &ModelObject::reads}) {
         // 0: not seen, 1: on the way up from the row at hand, 2: ends.

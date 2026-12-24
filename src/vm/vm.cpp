@@ -4917,8 +4917,9 @@ private:
             ~Collection() { active = false; }
         } scope{collectingValues_};
         collectingValues_ = true;
+        const At at(*this, here(frame, instruction));
         try {
-            collectRoots();
+            collectValues();
         } catch (const std::bad_alloc&) {
             collectionLimit();
         } catch (const std::length_error&) {
@@ -4973,7 +4974,7 @@ private:
                 !(vm.heapReady_ && vm.heap_.underPressure()) &&
                 !(vm.hasStrings_ && vm.strings_.underPressure()))
                 return;
-            vm.collectRoots();
+            vm.collectValues();
         } catch (const std::bad_alloc&) {
             vm.collectionLimit();
         } catch (const std::length_error&) {
@@ -5049,6 +5050,12 @@ private:
             status != kernel::ManagedEventError::None)
             return status;
         return publish(events.subspan(vm.heapEventOffset_));
+    }
+    /// Collects, and again once an application has heard of what goes.
+    void collectValues() {
+        collectRoots();
+        while (vpi_.objectsUnused())
+            collectRoots();
     }
     void collectRoots(bool eventsOnly = false) {
         roots_.clear();
@@ -5366,7 +5373,10 @@ private:
             }
             if (!objectStatus(f, in, allocated.error) || !put(allocated.value.token()))
                 return Exit::Error;
-            if (in.op == Op::ObjectWeakNew) return Exit::Ret;
+            if (in.op == Op::ObjectWeakNew)
+                return !tellsObjects_ || objectMade(f, in, allocated.value.token().bits)
+                           ? Exit::Ret
+                           : Exit::Stop;
             sir::Instr invocation = in;
             invocation.op = Op::Call;
             invocation.type = sir::voidType();
@@ -5375,7 +5385,10 @@ private:
             invocation.operands.insert(
                 invocation.operands.begin(),
                 Operand::subroutine(d_.classes[in.type.object.index()].constructor));
-            return call(f, invocation, steps);
+            const auto constructed = call(f, invocation, steps);
+            if (tellsObjects_ && constructed == Exit::Ret) [[unlikely]]
+                if (!objectMade(f, in, allocated.value.token().bits)) return Exit::Stop;
+            return constructed;
         }
         if (in.op == Op::ObjectBaseInit) {
             const auto object = receiver();
@@ -5501,8 +5514,9 @@ private:
         if (!objectStatus(f, in, object.error)) return Exit::Error;
         if (in.op == Op::ObjectCopy) {
             auto copy = heap_.copyObject(object.value);
-            return objectStatus(f, in, copy.error) && put(copy.value.token()) ? Exit::Ret
-                                                                              : Exit::Error;
+            if (!objectStatus(f, in, copy.error) || !put(copy.value.token())) return Exit::Error;
+            return !tellsObjects_ || objectMade(f, in, copy.value.token().bits) ? Exit::Ret
+                                                                                : Exit::Stop;
         }
         if (in.op == Op::ObjectView) return put(object.value) ? Exit::Ret : Exit::Error;
         if (in.op == Op::ObjectCastCheck || in.op == Op::ObjectCast ||
@@ -12546,6 +12560,7 @@ private:
 #include "sdf_interpreter.inc"
 #include "vpi_interpreter.inc"
 
+#include "object_interpreter.inc"
 #include "thread_interpreter.inc"
 
 #include "assertion_interpreter.inc"

@@ -43,10 +43,6 @@ constexpr bool structured(int kind) noexcept {
            kind == vpiUnionNet;
 }
 constexpr bool enumerated(int kind) noexcept { return kind == vpiEnumVar || kind == vpiEnumNet; }
-std::uint32_t linked(const VpiModelObject& row, int relation) {
-    const auto found = std::ranges::find(row.links, relation, &VpiModelLink::relation);
-    return found == row.links.end() ? UINT32_MAX : found->rows.front();
-}
 std::optional<std::int64_t> numbered(const VpiModelObject& row, int property) {
     const auto found = std::ranges::find(row.numbers, property, &VpiModelNumber::property);
     return found == row.numbers.end() ? std::nullopt : std::optional(found->value);

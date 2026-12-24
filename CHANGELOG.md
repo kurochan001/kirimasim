@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VPI applications hear of statements: `cbStmt` before a statement executes, on one statement or on everything in a process, a scope or an instance, `cbForce`, `cbRelease`, `cbAssign` and `cbDeassign` with the value of the left-hand side, `cbDisable`, and `cbValueChange` on an event trigger (38.36.1) ([VPI_SPEC](docs/spec/VPI_SPEC.md#callbacks-on-statements)).
 - VPI applications see the threads of a run and their frames: the running thread, its parent and children, the scopes that it is in with their origin, the statement that executes in each, and their automatic variables, which can be read and written. `cbStartOfThread`, `cbEnterThread`, `cbEndOfThread`, `cbStartOfFrame`, `cbEndOfFrame` and `cbEndOfObject` tell of them. The declarations of automatic variables are among the variables of their scope and are found by name (37.12, 37.43, 37.44, 38.36.1) ([VPI_SPEC](docs/spec/VPI_SPEC.md#threads-and-frames)).
 - `inspect --schematic` adds a graph of each selected module: its ports, child instances, assignments, registers and latches, and the signals between them.
+- VPI applications see the objects of classes: the object that a class variable refers to, its class, its properties with their values, its methods and constraints, and whether `rand_mode` and `constraint_mode` leave them active. `vpi_handle_by_name` finds a member behind a class variable, and `vpiPrefix` gives the variable before a member. `cbCreateObj`, `cbReclaimObj`, `cbEndOfObject` and `cbValueChange` on a property tell of them (37.33, 37.61, 38.36.1) ([VPI_SPEC](docs/spec/VPI_SPEC.md#objects-of-classes)).
 
 ### Changed
 
@@ -64,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A value-change callback gets the value also after a VPI call of the application that had an error. It got none before (38.36.1, #369).
 - A port of a net that an `inout` port above, beside or below collapses with a delayed net meets the delayed net. An `output` port there showed its own value with the delay of the net, and in a design that calls `$sdf_annotate` an `inout` port could lose its driver without a message (23.3.3.7, 28.16, #367).
 - A system task or function of a VPI application takes an input of a clocking block as an argument, which stopped with an internal error (14.13, #370).
+- `vpiDecompile` keeps what is before a select of a hierarchical name, as in `b0.d[2]`, and before a member of an element. A property of an object has no `vpiFullName` (37.17, 37.59, #371).
 
 ## [0.7.3] - 2026-12-24
 

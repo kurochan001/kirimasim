@@ -108,6 +108,14 @@ struct HeapRoot {
     static HeapRoot object(ObjectToken t) { return {Kind::Object, t.bits, t.owner}; }
     friend bool operator==(HeapRoot, HeapRoot) = default;
 };
+/// Hears of the objects that a collection has not reached. `keeps` may say that
+/// one stays until the next, as somebody has to look at it first; `goes` is
+/// told of each that does not. Neither may change the heap.
+struct HeapObserver {
+    bool (*keeps)(void*, ObjectToken) noexcept = nullptr;
+    void (*goes)(void*, ObjectToken) noexcept = nullptr;
+    void* frame = nullptr;
+};
 /// A container dependency means its element sequence/size; a cell
 /// dependency means its value. Observers do not own or root their tokens.
 /// Callbacks must not throw; allocation failure in an observer belongs to
@@ -209,6 +217,7 @@ public:
     /// Successful allocations, after commit and before caller-visible changes.
     /// Rolled-back objects are never announced. Observers may only inspect.
     HeapHook setAllocationHook(HeapHook hook) noexcept;
+    void setObserver(HeapObserver observer) noexcept { observer_ = observer; }
     /// During a change hook, this is the last root of one committed operation.
     /// A swap announces both cells without treating them as separate writes.
     [[nodiscard]] bool lastChangeInBatch() const noexcept { return lastChange_; }
@@ -447,6 +456,7 @@ private:
     std::uint64_t collectionRevision_ = 0;
     std::uint64_t allocated_ = 0, nextCollection_ = 1024;
     HeapHook readHook_, changeHook_, allocationHook_;
+    HeapObserver observer_;
     mutable bool lastChange_ = true;
     void recordRead(HeapRoot root) const noexcept;
     void recordChange(HeapRoot root) const noexcept;

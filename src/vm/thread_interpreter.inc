@@ -513,6 +513,25 @@ std::optional<kernel::VpiFrameView> frameView(std::uint64_t thread, std::uint64_
         view.known = false;
     return view;
 }
+/// A variable of a type, without its place.
+kernel::VpiVariableView storageView(const sir::Type& type, std::span<const sir::ArrayDim> dims,
+                                    bool readonly) {
+    kernel::VpiVariableView view;
+    view.type = foreignType(type);
+    view.kind = managedKind(type);
+    if (type.kind == sir::TypeKind::DynArray || type.kind == sir::TypeKind::Queue)
+        if (const auto& held = d_.types[type.detail.index()];
+            sir::isIntegral(held.value) && !held.fixedRow)
+            view.element = foreignType(held.value);
+    for (const auto& dim : dims)
+        view.dimensions.emplace_back(dim.left, dim.right);
+    auto& b = view.binding;
+    b.writable = !readonly && view.kind == 0;
+    // Text, handles and events are words of the VM.
+    b.rootWidth = b.slot.width = view.kind != 0 ? 64 : view.type.width;
+    b.owner = this;
+    return view;
+}
 /// The storage of an automatic variable of a frame.
 std::optional<kernel::VpiVariableView> variableView(std::uint64_t thread, std::uint64_t id,
                                                     std::uint32_t row) {
@@ -527,21 +546,9 @@ std::optional<kernel::VpiVariableView> variableView(std::uint64_t thread, std::u
     if (home == homes.end()) return view;  // One without a place.
     const auto& variable = bodyFrame(record->body)[home->variable.index()];
     const bool reference = variable.type.kind == sir::TypeKind::Ref;
-    const auto type = reference ? variable.target : variable.type;
-    view.type = foreignType(type);
-    view.kind = managedKind(type);
-    if (type.kind == sir::TypeKind::DynArray || type.kind == sir::TypeKind::Queue)
-        if (const auto& held = d_.types[type.detail.index()];
-            sir::isIntegral(held.value) && !held.fixedRow)
-            view.element = foreignType(held.value);
-    for (const auto& dim : variable.dims)
-        view.dimensions.emplace_back(dim.left, dim.right);
+    view =
+        storageView(reference ? variable.target : variable.type, variable.dims, variable.readonly);
     auto& b = view.binding;
-    // Text, handles and events are words of the VM.
-    const auto width = view.kind != 0 ? 64 : view.type.width;
-    b.writable = !variable.readonly && view.kind == 0;
-    b.rootWidth = b.slot.width = width;
-    b.owner = this;
     b.write = &writeForeignBinding;
     b.sameActivation = &sameForeignActivation;
     if (!reference) {

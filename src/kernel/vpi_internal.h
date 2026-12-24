@@ -6,11 +6,14 @@
 #include "kirimasim/kernel/strength_store.h"
 #include "kirimasim/kernel/vpi.h"
 #include "kirimasim/kernel/vpi_host.h"
+#include <algorithm>
 #include <deque>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 
@@ -175,7 +178,7 @@ struct Vpi::Impl {
         Event,
         TimeQueue,
         Model,
-        Running  ///< A thread or a frame.
+        Running  ///< A thread, a frame or an object of a class.
     };
     struct Parameter {
         VpiValue value;
@@ -191,6 +194,11 @@ struct Vpi::Impl {
         vpiHandle reference = nullptr;
         VpiTerm term;
     };
+    /// The number under which the parts of an object of a class are kept,
+    /// apart from those of threads and frames.
+    static constexpr std::uint64_t ofObject(std::uint64_t token) noexcept {
+        return token | std::uint64_t{1} << 63U;
+    }
     struct Object {
         Kind kind = Kind::Object;
         VpiObjectInfo info;
@@ -207,6 +215,15 @@ struct Vpi::Impl {
         std::vector<PLI_INT32> indices;     ///< That a select in items stands for.
         std::uint64_t ticks = 0;
         std::uint64_t thread = 0, frame = 0;  ///< What it is, or is a part of.
+        std::uint64_t instance = 0;           ///< The same for an object of a class.
+        vpiHandle prefix = nullptr;           ///< The class variable that led to a property.
+        /// The number of what it ends with, or 0.
+        [[nodiscard]] std::uint64_t holder() const noexcept {
+            return frame != 0      ? frame
+                   : thread != 0   ? thread
+                   : instance != 0 ? ofObject(instance)
+                                   : 0;
+        }
         std::unique_ptr<Parameter> parameter;
         std::unique_ptr<Timing> timing;
     };
@@ -266,7 +283,9 @@ struct Vpi::Impl {
         bool onStatements = false;
         std::vector<std::uint32_t> statements;  ///< Their rows.
         bool onRunning = false;
-        std::uint64_t running = 0;  ///< The one thread or frame, or 0 for all.
+        std::uint64_t running = 0;        ///< The one thread, frame or object, or 0 for all.
+        std::uint32_t type = UINT32_MAX;  ///< The row of the class of the objects.
+        std::uint64_t cell = 0;           ///< Of the property whose changes it hears of.
     };
     struct Pending {
         VpiObjectInfo target;
@@ -421,21 +440,59 @@ struct Vpi::Impl {
     // The threads and their frames (vpi_running.cpp).
     VpiThreads running;
     bool runningWanted = false, runningWatched = false;
-    /// The handles of a thread or a frame, with UINT32_MAX, and of the
-    /// variables of a frame, by their rows.
-    std::map<std::pair<std::uint64_t, std::uint32_t>, vpiHandle> runningHandles;
-    /// All that goes with a thread or a frame.
+    /// The handles of a thread, a frame or an object, with UINT32_MAX, and of
+    /// its variables, by their rows and the variable that led to them.
+    std::map<std::tuple<std::uint64_t, std::uint32_t, std::uintptr_t>, vpiHandle> runningHandles;
+    /// All that goes with a thread, a frame or an object.
     std::map<std::uint64_t, std::vector<vpiHandle>> runningParts;
     std::map<int, std::vector<std::uint32_t>> runningCallbacks;  ///< By reason, in order.
     bool aboutRunning(const s_cb_data& data);
     void watchRunning();
     vpiHandle runningHandle(std::uint64_t thread, std::uint64_t frame);
     vpiHandle runningVariable(std::uint64_t thread, std::uint64_t frame, std::uint32_t row);
+    /// A variable with the declaration of a row and the storage of a view.
+    vpiHandle storedVariable(std::uint32_t row, const VpiVariableView& view, Object made);
     void releaseRunning(std::uint64_t id);
+    /// Calls the callbacks for a reason on this thread, frame or object.
+    void tellRunning(int reason, std::uint64_t id, vpiHandle object, std::uint32_t type);
+    /// Nothing more happens to it.
+    void endRunning(std::uint64_t id, std::initializer_list<int> reasons);
     vpiHandle registerRunning(const s_cb_data& data);
     std::optional<vpiHandle> runningRelation(vpiHandle, PLI_INT32 relation);
     std::optional<std::vector<vpiHandle>> runningItems(vpiHandle, PLI_INT32 relation);
     std::optional<PLI_INT32> runningNumber(const Object&, PLI_INT32 property);
+    // The objects of classes (vpi_class.cpp).
+    VpiClasses classes;
+    bool objectsWatched = false;
+    std::vector<std::uint64_t> unused;  ///< Those to tell of before they go.
+    std::set<std::uint64_t> told;       ///< Those told of, which the next collection takes.
+    std::vector<std::uint32_t> propertyCallbacks;  ///< On the values of properties.
+    void watchObjects();
+    /// The token in a class variable, 0 for null.
+    std::optional<std::uint64_t> heldObject(vpiHandle variable);
+    std::optional<std::int64_t> objectIdentity(vpiHandle);
+    vpiHandle classObject(std::uint64_t token);
+    /// The rows of a class and of those that it extends, the first of them first.
+    std::vector<std::uint32_t> classChain(std::uint32_t type);
+    /// A property or a constraint of an object, or the row itself for what the
+    /// class has once.
+    vpiHandle objectMember(std::uint64_t token, std::uint32_t row, vpiHandle prefix);
+    /// The member that a name behind a class variable stands for.
+    vpiHandle memberNamed(vpiHandle variable, std::string_view name);
+    /// The class variable, the virtual interface or the clocking block before the
+    /// name of an object in the source (37.61).
+    vpiHandle prefixOf(vpiHandle);
+    /// The variable that an expression of members stands for now, or null. There
+    /// is no answer for one with an index that a run gives.
+    std::optional<vpiHandle> standsFor(vpiHandle expression);
+    std::optional<PLI_INT32> prefixedNumber(vpiHandle, PLI_INT32 property);
+    /// How the source writes a variable, a net or a part of one in its scope.
+    std::string expressionText(vpiHandle);
+    std::optional<std::vector<vpiHandle>> objectItems(std::uint64_t token, PLI_INT32 relation);
+    std::optional<PLI_INT32> objectNumber(const Object&, PLI_INT32 property);
+    vpiHandle registerObject(const s_cb_data& data, const Object& object);
+    vpiHandle addRunning(const s_cb_data& data, std::uint64_t id, std::uint32_t type);
+    bool heardUnused(std::uint64_t token);
     // The callbacks and controls of assertions (vpi_assertion.cpp).
     /// By site, the callbacks on the assertion that it is, in order.
     std::vector<std::vector<std::uint32_t>> assertionCallbacks;
@@ -558,4 +615,9 @@ struct Vpi::Impl {
     static std::optional<Region> callbackRegion(int reason) noexcept;
     void invoke(Callback&, vpiHandle object = nullptr, char* unresolved = nullptr);
 };
+/// The first row that an arrow of a row leads to, or UINT32_MAX.
+inline std::uint32_t linked(const VpiModelObject& row, int relation) {
+    const auto found = std::ranges::find(row.links, relation, &VpiModelLink::relation);
+    return found == row.links.end() ? UINT32_MAX : found->rows.front();
+}
 }  // namespace kirimasim::kernel

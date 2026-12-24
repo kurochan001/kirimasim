@@ -77,17 +77,17 @@ std::string Vpi::error() const {
 vpiHandle Vpi::Impl::add(Object object) {
     if (objects.size() >= std::numeric_limits<std::uint32_t>::max() - 1)
         throw std::length_error("VPI object identifiers exhausted");
-    if (object.thread == 0 && object.parent && object.kind != Kind::Callback)
+    if (object.holder() == 0 && object.parent && object.kind != Kind::Callback)
         if (const auto whole = handles.find(object.parent); whole != handles.end()) {
             object.thread = objects[whole->second]->thread;
             object.frame = objects[whole->second]->frame;
+            object.instance = objects[whole->second]->instance;
         }
-    if (object.thread != 0 || object.kind == Kind::Iterator) {
+    if (const auto holder = object.holder(); holder != 0 || object.kind == Kind::Iterator) {
         // Its place is used again, so its handle is a number, which is odd as
         // no address of an object is.
         const auto handle = std::bit_cast<vpiHandle>(passing += 2);
-        if (object.thread != 0)
-            runningParts[object.frame != 0 ? object.frame : object.thread].push_back(handle);
+        if (holder != 0) runningParts[holder].push_back(handle);
         auto made = std::make_unique<Object>(std::move(object));
         if (freePlaces.empty()) {
             handles.emplace(handle, static_cast<std::uint32_t>(objects.size()));
@@ -118,10 +118,8 @@ void Vpi::Impl::release(vpiHandle handle) {
     const auto found = handles.find(handle);
     if (found == handles.end()) return;
     auto& object = objects[found->second];
-    if (object->thread != 0)
-        if (const auto parts =
-                runningParts.find(object->frame != 0 ? object->frame : object->thread);
-            parts != runningParts.end())
+    if (const auto holder = object->holder(); holder != 0)
+        if (const auto parts = runningParts.find(holder); parts != runningParts.end())
             // Most go soon after they came.
             if (const auto part = std::find(parts->second.rbegin(), parts->second.rend(), handle);
                 part != parts->second.rend())
@@ -778,6 +776,10 @@ void Vpi::detachBindings(void* owner) noexcept {
         impl_->running = {};
         while (!impl_->runningParts.empty())
             impl_->releaseRunning(impl_->runningParts.begin()->first);
+    }
+    if (impl_->classes.owner == owner) {
+        impl_->classes = {};
+        context_.heap().setObserver({});
     }
     for (auto& object : impl_->objects)
         if (object) detach(object->info.binding);

@@ -2,7 +2,7 @@
 
 [日本語](vpi-running-objects-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-24. Status: **approved 2026-12-24** under the maintainer's standing approval of recommended options. V7a and V7b are implemented (2026-12-24, [V7a](#what-v7a-found), [V7b](#what-v7b-found)); the other steps are not. This is part V7 of the [object model of VPI](vpi-object-model-proposal.md) and plans [#265](https://github.com/kurochan001/kirimasim/issues/265) and the rest of [#267](https://github.com/kurochan001/kirimasim/issues/267). Clauses are those of IEEE 1800-2023.
+Date: 2026-12-24. Status: **approved 2026-12-24** under the maintainer's standing approval of recommended options. V7a, V7b and V7c are implemented (2026-12-25, [V7a](#what-v7a-found), [V7b](#what-v7b-found), [V7c](#what-v7c-found)); the other steps are not. This is part V7 of the [object model of VPI](vpi-object-model-proposal.md) and plans [#265](https://github.com/kurochan001/kirimasim/issues/265) and the rest of [#267](https://github.com/kurochan001/kirimasim/issues/267). Clauses are those of IEEE 1800-2023.
 
 ## What is missing
 
@@ -122,3 +122,32 @@ The cost, against V7a, in instructions retired on an Arm machine:
 | Five circuits on the VM, no library, for each cycle | +0.04% to +0.7% |
 | A small UVM test, no library | −0.5%, and 10 MB less memory |
 | The same with a library that does nothing | +1.7%, and 6 MB less memory |
+
+## What V7c found
+
+The rules are in [VPI_SPEC, "Objects of classes"](../spec/VPI_SPEC.md#objects-of-classes).
+
+| Point | Result |
+| --- | --- |
+| What identifies an object | Its handle in the heap, which has a generation and is never used again. `vpiObjId` is the number that the heap gives each object |
+| Telling of the end of an object | The callback must run while the members can still be read, and a collection must not run user code. A collection asks an observer about each object that nothing reaches. One with a callback stays, with all that it reaches, until the next collection, and the callback runs in between |
+| Handles that do not keep an object | When a collection releases an object, its handles and those of its parts end. A run that never asked for an object has no observer |
+| Members behind a class variable | They had the path of a declaration, such as `top.p.f`, so a handle would have stayed with the object of the first request. A row behind a class variable or a virtual interface now has no path, and says what is before it (`vpiPrefix`) |
+| Which storage a row is | The names of a derived class can hide those of its base, so names do not tell. The design has a list of the fields and constraint blocks by row |
+
+The matrix `cli/vpi_class_objects` compares 1,290 designs with a model of the classes, in both tiers and from a saved design. It found these faults before the part was finished.
+
+| Found | Cause |
+| --- | --- |
+| An input of a clocking block as an argument stopped with an internal error ([#370](https://github.com/kurochan001/kirimasim/issues/370)) | The argument was bound to the storage of a variable, which such an input does not let anyone write |
+| `vpiDecompile` of `b0.d[2]` gave `d[2]` ([#371](https://github.com/kurochan001/kirimasim/issues/371)) | Only the last part of a hierarchical name was used |
+| `top.p.id` as an argument had a full name | A member of an object has none (37.17, detail 25) |
+| The constraints of two objects compared as the same object | Only their declaration was compared |
+| A task called through a virtual interface was a method call | Anything called through an object was |
+
+The cost, against V7b, in instructions retired on an Arm machine:
+
+| Run | Change |
+| --- | ---: |
+| A small UVM test, no library | −0.4% |
+| The same with a library that does nothing | −0.3% |

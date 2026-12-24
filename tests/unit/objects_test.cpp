@@ -604,6 +604,63 @@ TEST(Objects, FailedMarkKeepsObjectsAndWeakEdgesUntilACompleteCollection) {
     EXPECT_FALSE(heap.lockWeakObject(weak.value.token()).value);
 }
 
+// What an observer keeps stays for one more collection, with all that it
+// reaches, and each object is told of as it goes (38.36.1).
+TEST(Objects, AnObserverKeepsWhatACollectionDoesNotReachUntilTheNext) {
+    Heap heap;
+    const ObjectField next{handle(heap, ObjectClassId{0})};
+    ObjectClass node;
+    node.name = "Node";
+    node.fields = {&next, 1};
+    ASSERT_EQ(heap.addClasses({&node, 1}), ObjectError::None);
+    Rng rng;
+    std::array<ObjectToken, 3> tokens{};
+    {
+        auto first = heap.newObject(ObjectClassId{0}, rng);
+        auto second = heap.newObject(ObjectClassId{0}, rng);
+        auto third = heap.newObject(ObjectClassId{0}, rng);
+        ASSERT_TRUE(first);
+        ASSERT_TRUE(second);
+        ASSERT_TRUE(third);
+        tokens = {first.value.token(), second.value.token(), third.value.token()};
+        const auto link = heap.objectWord(tokens[1]);
+        ASSERT_EQ(heap.writeObject(ref(heap, tokens[0], 0), {&link, 1}), ObjectError::None);
+    }
+    struct Watch {
+        ObjectToken wanted;
+        bool keep = true;
+        std::vector<std::uint64_t> asked, gone;
+    } watch{tokens[0], true, {}, {}};
+    heap.setObserver({[](void* frame, ObjectToken object) noexcept {
+                          auto& w = *static_cast<Watch*>(frame);
+                          w.asked.push_back(object.bits);
+                          return w.keep && object == w.wanted;
+                      },
+                      [](void* frame, ObjectToken object) noexcept {
+                          static_cast<Watch*>(frame)->gone.push_back(object.bits);
+                      },
+                      &watch});
+    ASSERT_TRUE(heap.collect({}));
+    EXPECT_TRUE(heap.objectInfo(tokens[0]));
+    EXPECT_TRUE(heap.objectInfo(tokens[1]));
+    EXPECT_FALSE(heap.objectInfo(tokens[2]));
+    EXPECT_EQ(watch.gone, std::vector{tokens[2].bits});
+    // Nothing has changed since, and yet the next collection has work to do.
+    EXPECT_TRUE(heap.needsCollection());
+    watch.keep = false;
+    watch.asked.clear();
+    ASSERT_TRUE(heap.collect({}));
+    EXPECT_FALSE(heap.needsCollection());
+    EXPECT_EQ(watch.asked, (std::vector{tokens[0].bits, tokens[1].bits}));
+    EXPECT_EQ(watch.gone, (std::vector{tokens[2].bits, tokens[0].bits, tokens[1].bits}));
+    EXPECT_EQ(heap.objectStats().live, 0U);
+    // Without an observer nobody is asked.
+    heap.setObserver({});
+    ASSERT_TRUE(heap.newObject(ObjectClassId{0}, rng));
+    ASSERT_TRUE(heap.collect({}));
+    EXPECT_EQ(watch.gone.size(), 3U);
+}
+
 class FailingObjectMemory final : public std::pmr::memory_resource {
 public:
     std::optional<std::size_t> remaining;

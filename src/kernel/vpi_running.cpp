@@ -18,7 +18,9 @@ bool Vpi::Impl::aboutRunning(const s_cb_data& data) {
         case cbEndOfThread:
         case cbEnterThread:
         case cbStartOfFrame:
-        case cbEndOfFrame: return true;
+        case cbEndOfFrame:
+        case cbCreateObj:
+        case cbReclaimObj: return true;
         case cbEndOfObject: {
             const auto* object = data.obj ? get(data.obj) : nullptr;
             return object && object->kind == Kind::Running;
@@ -37,7 +39,7 @@ void Vpi::Impl::watchRunning() {
 }
 
 vpiHandle Vpi::Impl::runningHandle(std::uint64_t thread, std::uint64_t frame) {
-    auto& known = runningHandles[{frame != 0 ? frame : thread, UINT32_MAX}];
+    auto& known = runningHandles[{frame != 0 ? frame : thread, UINT32_MAX, 0}];
     if (known) return known;
     Object made;
     made.kind = Kind::Running;
@@ -50,49 +52,47 @@ vpiHandle Vpi::Impl::runningHandle(std::uint64_t thread, std::uint64_t frame) {
 
 /// A variable of a frame has the declaration of its row and a value of its own.
 vpiHandle Vpi::Impl::runningVariable(std::uint64_t thread, std::uint64_t frame, std::uint32_t row) {
-    auto& known = runningHandles[{frame, row}];
+    auto& known = runningHandles[{frame, row, 0}];
     if (known) return known;
     const auto view = running.variable(running.owner, thread, frame, row);
     if (!view) return nullptr;
+    Object made;
+    made.thread = thread;
+    made.frame = frame;
+    return known = storedVariable(row, *view, std::move(made));
+}
+
+vpiHandle Vpi::Impl::storedVariable(std::uint32_t row, const VpiVariableView& view, Object made) {
     const auto& source = model[row];
     const auto declared = modelHandle(row);
-    Object made;
     made.info = get(declared)->info;
     made.kind = Kind::Bound;
     made.named = false;
     made.row = row;
-    made.thread = thread;
-    made.frame = frame;
     auto& info = made.info;
     info.leafName = source.name;
     if (info.name.empty()) info.name = source.name;
     info.automatic = true;
-    info.binding = view->binding;
-    info.type = view->type;
-    info.managed = view->kind != 0;
-    info.dynamicType = view->element;
-    info.dimensions = view->dimensions;
+    info.binding = view.binding;
+    info.type = view.type;
+    info.managed = view.kind != 0;
+    info.dynamicType = view.element;
+    info.dimensions = view.dimensions;
     if (info.managed)
-        info.elementKind = view->kind;
+        info.elementKind = view.kind;
     else {
         // The type of an element is below the dimensions of the array.
-        const auto linked = [&](std::uint32_t from, int relation) {
-            if (from >= model.size()) return UINT32_MAX;
-            const auto& links = model[from].links;
-            const auto link = std::ranges::find(links, relation, &VpiModelLink::relation);
-            return link == links.end() || link->rows.empty() ? UINT32_MAX : link->rows.front();
-        };
-        auto type = linked(row, vpiTypespec);
+        auto type = linked(source, vpiTypespec);
         while (type < model.size() && model[type].type == vpiArrayTypespec)
-            type = linked(type, vpiElemTypespec);
+            type = linked(model[type], vpiElemTypespec);
         shape(info, type);
         info.elementKind = info.kind;
     }
     info.kind = info.dimensions.empty() ? info.elementKind : source.type;
-    return known = add(std::move(made));
+    return add(std::move(made));
 }
 
-/// What a thread or a frame has gone with, or every object made of a frame.
+/// What a thread, a frame or an object of a class has gone with.
 void Vpi::Impl::releaseRunning(std::uint64_t id) {
     if (const auto parts = runningParts.find(id); parts != runningParts.end()) {
         const auto gone = std::move(parts->second);
@@ -100,8 +100,40 @@ void Vpi::Impl::releaseRunning(std::uint64_t id) {
         for (const auto handle : gone)
             release(handle);
     }
-    runningHandles.erase(runningHandles.lower_bound({id, 0}),
-                         runningHandles.upper_bound({id, UINT32_MAX}));
+    runningHandles.erase(runningHandles.lower_bound({id, 0, 0}),
+                         runningHandles.upper_bound({id, UINT32_MAX, UINTPTR_MAX}));
+}
+
+void Vpi::Impl::tellRunning(int reason, std::uint64_t id, vpiHandle object, std::uint32_t type) {
+    const auto found = runningCallbacks.find(reason);
+    if (found == runningCallbacks.end()) return;
+    // One that a callback places here waits for the next.
+    const auto placed = found->second;
+    for (const auto number : placed) {
+        auto& cb = *callbacks[number];
+        if (!cb.live || (cb.running != 0 && cb.running != id) ||
+            (cb.type != UINT32_MAX && cb.type != type))
+            continue;
+        invoke(cb, object);
+        if (context.scheduler().ending()) return;
+    }
+}
+
+void Vpi::Impl::endRunning(std::uint64_t id, std::initializer_list<int> reasons) {
+    for (const int reason : reasons)
+        if (const auto found = runningCallbacks.find(reason); found != runningCallbacks.end())
+            std::erase_if(found->second, [&](std::uint32_t number) {
+                auto& cb = *callbacks[number];
+                if (cb.running != id) return !cb.live;
+                cb.live = false;
+                return true;
+            });
+    std::erase_if(propertyCallbacks, [&](std::uint32_t number) {
+        auto& cb = *callbacks[number];
+        if (cb.running == id) cb.live = false;
+        return !cb.live;
+    });
+    releaseRunning(id);
 }
 
 void Vpi::threads(const VpiThreads& source) {
@@ -113,30 +145,13 @@ void Vpi::atThread(VpiThreadEvent event, std::uint64_t thread, std::uint64_t fra
     auto& h = *impl_;
     const auto id = frame != 0 ? frame : thread;
     const auto tell = [&](int reason) {
-        const auto found = h.runningCallbacks.find(reason);
-        if (found == h.runningCallbacks.end()) return;
-        // One that a callback places here waits for the next.
-        const auto placed = found->second;
-        for (const auto number : placed) {
-            auto& cb = *h.callbacks[number];
-            if (!cb.live || (cb.running != 0 && cb.running != id)) continue;
-            h.invoke(cb, h.runningHandle(thread, frame));
-            if (context_.scheduler().ending()) return;
-        }
+        if (h.runningCallbacks.contains(reason))
+            h.tellRunning(reason, id, h.runningHandle(thread, frame), UINT32_MAX);
     };
     const auto end = [&](int reason) {
         tell(reason);
         tell(cbEndOfObject);
-        // Nothing more happens to it.
-        for (const int one : {reason, cbEndOfObject})
-            if (const auto found = h.runningCallbacks.find(one); found != h.runningCallbacks.end())
-                std::erase_if(found->second, [&](std::uint32_t number) {
-                    auto& cb = *h.callbacks[number];
-                    if (cb.running != id) return !cb.live;
-                    cb.live = false;
-                    return true;
-                });
-        h.releaseRunning(id);
+        h.endRunning(id, {reason, cbEndOfObject});
     };
     switch (event) {
         case VpiThreadEvent::Created: tell(cbStartOfThread); break;
@@ -154,9 +169,18 @@ vpiHandle Vpi::Impl::registerRunning(const s_cb_data& data) {
         return nullptr;
     }
     std::uint64_t id = 0;
+    if (data.reason == cbCreateObj || data.reason == cbReclaimObj) {
+        if (!data.obj) {
+            fail("the callback needs a class typespec");
+            return nullptr;
+        }
+        const auto* object = get(data.obj);
+        return object ? registerObject(data, *object) : nullptr;
+    }
     if (data.obj) {
         const auto* object = get(data.obj);
         if (!object) return nullptr;
+        if (object->instance != 0) return registerObject(data, *object);
         const int kind = object->kind == Kind::Running ? object->info.kind : 0;
         const bool ofFrame = data.reason == cbStartOfFrame || data.reason == cbEndOfFrame;
         if (data.reason == cbStartOfThread || data.reason == cbStartOfFrame) {
@@ -167,13 +191,17 @@ vpiHandle Vpi::Impl::registerRunning(const s_cb_data& data) {
             fail(ofFrame ? "the callback needs a frame" : "the callback needs a thread");
             return nullptr;
         }
-        id = object->frame != 0 ? object->frame : object->thread;
+        id = object->holder();
     }
+    watchRunning();
+    return addRunning(data, id, UINT32_MAX);
+}
+
+vpiHandle Vpi::Impl::addRunning(const s_cb_data& data, std::uint64_t id, std::uint32_t type) {
     if (callbacks.size() >= 0x80000000U) {
         context.scheduler().resourceLimit();
         return nullptr;
     }
-    watchRunning();
     const auto number = static_cast<std::uint32_t>(callbacks.size());
     auto cb = std::make_unique<Callback>();
     cb->ordinal = number;
@@ -181,11 +209,13 @@ vpiHandle Vpi::Impl::registerRunning(const s_cb_data& data) {
     cb->data.value = nullptr;
     if (data.time) {
         cb->time = *data.time;
-        cb->data.time = data.reason == cbEndOfObject ? nullptr : &cb->time;
+        cb->data.time =
+            data.reason == cbEndOfObject || data.reason == cbReclaimObj ? nullptr : &cb->time;
     }
     cb->target.unit = precision;
     cb->onRunning = true;
     cb->running = id;
+    cb->type = type;
     callbacks.push_back(std::move(cb));
     runningCallbacks[data.reason].push_back(number);
     Object handle;
@@ -208,6 +238,19 @@ std::optional<vpiHandle> Vpi::Impl::runningRelation(vpiHandle reference, PLI_INT
     }
     const auto* object = get(reference);
     if (!object) return std::nullopt;
+    if (object->instance != 0) {
+        const bool whole = object->kind == Kind::Running;
+        if (whole && relation == vpiClassTypespec)
+            return modelHandle(classes.type(classes.owner, object->instance));
+        if (!whole && object->kind != Kind::Iterator) {
+            // 37.17, detail 26, 37.34 and 37.61: what led to it.
+            if (relation == vpiPrefix) return prefixOf(reference);
+            if (relation == vpiParent && !object->parent)
+                return object->info.kind == vpiConstraint ? classObject(object->instance)
+                                                          : object->prefix;
+        }
+    }
+    if (object->kind == Kind::Running && object->info.kind == vpiClassObj) return std::nullopt;
     if (object->kind != Kind::Running) {
         const int kind = object->info.kind;
         if (relation != vpiFrame || object->kind == Kind::Argument || object->timing ||
@@ -249,6 +292,7 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::runningItems(vpiHandle referenc
     const auto* object = reference ? get(reference) : nullptr;
     if (reference ? !object || object->kind != Kind::Running : relation != vpiThread)
         return std::nullopt;
+    if (object && object->instance != 0) return objectItems(object->instance, relation);
     std::vector<vpiHandle> items;
     const auto thread = object ? object->thread : 0, frame = object ? object->frame : 0;
     if (relation == vpiThread && frame == 0) {
@@ -267,6 +311,7 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::runningItems(vpiHandle referenc
 }
 
 std::optional<PLI_INT32> Vpi::Impl::runningNumber(const Object& object, PLI_INT32 property) {
+    if (object.instance != 0) return objectNumber(object, property);
     if (object.kind != Kind::Running) return std::nullopt;
     if (property == vpiType) return object.info.kind;
     if (property != vpiActive) return std::nullopt;

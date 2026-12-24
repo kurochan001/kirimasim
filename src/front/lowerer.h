@@ -291,6 +291,8 @@ bool isProcessClass(const ast::Type& t);
 bool isSemaphoreClass(const ast::Type& t);
 const ast::Type* mailboxElement(const ast::Type& t);
 bool isRuntimeClass(const ast::Type& t);
+/// The declaration that a constraint block overrides, or itself (18.5.2).
+const ast::ConstraintBlockSymbol& firstDeclaration(const ast::ConstraintBlockSymbol& block);
 
 /// A value: an operand (a temp or a constant) and its type.
 struct Val {

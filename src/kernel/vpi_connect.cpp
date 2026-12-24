@@ -25,10 +25,6 @@ constexpr bool referenceType(int type) noexcept {
            type == vpiRegBit || type == vpiNetArray || type == vpiRegArray || type == vpiChandleVar;
 }
 constexpr bool statement(int type) noexcept { return type == vpiForce || type == vpiAssignStmt; }
-std::uint32_t linked(const VpiModelObject& row, int relation) {
-    const auto found = std::ranges::find(row.links, relation, &VpiModelLink::relation);
-    return found == row.links.end() ? UINT32_MAX : found->rows.front();
-}
 std::optional<std::int64_t> numbered(const VpiModelObject& row, int property) {
     const auto found = std::ranges::find(row.numbers, property, &VpiModelNumber::property);
     return found == row.numbers.end() ? std::nullopt : std::optional(found->value);
@@ -509,6 +505,8 @@ std::optional<PLI_INT32> Vpi::Impl::modelUsual(vpiHandle handle, PLI_INT32 prope
         if (property == vpiMethod && routine) return 0;
         if (property == vpiConstantVariable && !routine) return 0;
     }
+    if (property == vpiAllocScheme || property == vpiHasActual)
+        if (const auto number = prefixedNumber(handle, property)) return number;
     // 37.3.7; no object holds what a definition only describes.
     if (property == vpiAllocScheme && !object->info.name.empty() &&
         (variableType(kind) || kind == vpiArrayVar || kind == vpiNamedEvent ||
@@ -518,7 +516,7 @@ std::optional<PLI_INT32> Vpi::Impl::modelUsual(vpiHandle handle, PLI_INT32 prope
     if (property == vpiHasActual && object->kind != Kind::Argument && !object->info.name.empty() &&
         (variableType(kind) || kind == vpiArrayVar || kind == vpiNamedEvent ||
          kind == vpiNamedEventArray))
-        return int(object->frame != 0 || !object->info.automatic);
+        return int(object->holder() != 0 || !object->info.automatic);
     if (property == vpiSoft && object->kind == Kind::Model &&
         (kind == vpiOperation || kind == vpiDistribution))
         return 0;

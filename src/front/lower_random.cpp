@@ -271,8 +271,6 @@ void Lowerer::initializeModes(sir::ClassId id, slang::SourceLocation sl) {
     }
 }
 
-namespace {
-
 /// The declaration a block overrides, followed to the first one of its name
 /// in the class chain: a block hidden by one of the same name in a derived
 /// class (18.5.2) shares the mode of the one it hides, so that the mode of
@@ -296,8 +294,6 @@ const ast::ConstraintBlockSymbol& firstDeclaration(const ast::ConstraintBlockSym
     }
     return *first;
 }
-
-}  // namespace
 
 std::optional<Val> Lowerer::lowerModeMethod(const ast::CallExpression& call,
                                             slang::SourceLocation sl) {

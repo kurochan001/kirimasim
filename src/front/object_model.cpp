@@ -214,6 +214,7 @@ public:
         l_.design_.modelExecutions.reserve(executions_.size());
         for (auto& [row, one] : executions_)
             l_.design_.modelExecutions.push_back(std::move(one));
+        classes();
     }
 
 private:
@@ -828,6 +829,27 @@ private:
             return e.as<ast::ArbitrarySymbolExpression>().symbol.get();
         return nullptr;
     }
+    /// The name of what a select chooses from, which slang gives no syntax: the
+    /// scopes that led to it and its own.
+    static std::string nameWritten(const ast::Expression& e) {
+        const auto& symbol = *symbolOf(e);
+        std::string out;
+        const auto add = [&](std::string_view name) {
+            if (!out.empty()) out += '.';
+            out += name;
+        };
+        if (const auto* value = e.as_if<ast::HierarchicalValueExpression>())
+            for (const auto& step : value->ref.path) {
+                if (step.symbol == &symbol) break;
+                if (const auto* index = std::get_if<std::int32_t>(&step.selector))
+                    out += "[" + std::to_string(*index) + "]";
+                else if (const auto* name = std::get_if<std::string_view>(&step.selector))
+                    add(*name);
+            }
+        if (symbol.kind == ast::SymbolKind::ClockVar) add(symbol.getParentScope()->asSymbol().name);
+        add(symbol.name);
+        return out;
+    }
     std::string decompile(const ast::Expression& given, int least = 0) {
         const auto& e = written(given);
         using E = ast::ExpressionKind;
@@ -941,7 +963,7 @@ private:
             default: break;
         }
         if (e.syntax != nullptr) return spelled(*e.syntax);
-        if (const auto* symbol = symbolOf(e)) return std::string(symbol->name);
+        if (symbolOf(e) != nullptr) return nameWritten(e);
         const auto value = l_.constInt(e);
         return value ? std::to_string(*value) : std::string{};
     }
@@ -1069,6 +1091,13 @@ private:
     /// An element of an array is a var select, with one index for each
     /// dimension and the array as its parent (37.19); a bit of a vector is a
     /// bit-select (37.58). An element of an array of nets is a net.
+    Row linkedTo(Row row, vpi::N relation) const {
+        const auto& links = rows_[row].links;
+        const auto found = std::ranges::find(links, relation, &sir::ModelLink::relation);
+        return found == links.end() ? kNoRow : found->rows.front();
+    }
+    /// 37.61: a part has the prefix of the whole.
+    void inheritPrefix(Row row, Row whole) { link(row, vpi::Prefix, linkedTo(whole, vpi::Prefix)); }
     Row element(const ast::Expression& e, Row scope) {
         const auto& select = e.as<ast::ElementSelectExpression>();
         const auto at = e.sourceRange.start();
@@ -1102,6 +1131,7 @@ private:
                                                                : vpi::VarSelect,
                               at, scope);
         link(row, vpi::Parent, parent);
+        inheritPrefix(row, parent);
         for (const auto* index : indices)
             link(row, vpi::IndexR, expression(*index, scope));
         rows_[row].name = std::move(name);
@@ -1241,7 +1271,15 @@ private:
                 if (const auto* own = symbol->as_if<ast::LocalAssertionVarSymbol>();
                     own != nullptr && own->formalPort != nullptr)
                     return formal(symbol->name);
-                return declared(*symbol, typeOfValue(*symbol));
+                const auto row = declared(*symbol, typeOfValue(*symbol));
+                // 37.61, detail 1.
+                if (const auto* signal = symbol->as_if<ast::ClockVarSymbol>();
+                    signal != nullptr && linkedTo(row, vpi::Prefix) == kNoRow) {
+                    const auto& block = signal->getParentScope()->asSymbol();
+                    link(row, vpi::Prefix, declared(block, vpi::ClockingBlock));
+                    text(row, vpi::Decompile, nameWritten(e));
+                }
+                return row;
             }
             case E::ElementSelect: return element(e, scope);
             case E::RangeSelect: {
@@ -1249,7 +1287,11 @@ private:
                 const auto kind = select.getSelectionKind();
                 const bool simple = kind == ast::RangeSelectionKind::Simple;
                 const auto row = make(simple ? vpi::PartSelect : vpi::IndexedPartSelect, at, scope);
-                link(row, vpi::Parent, expression(chosenFrom(e, select.value()), scope));
+                if (const auto whole = expression(chosenFrom(e, select.value()), scope);
+                    whole != kNoRow) {
+                    link(row, vpi::Parent, whole);
+                    inheritPrefix(row, whole);
+                }
                 link(row, simple ? vpi::LeftRange : vpi::BaseExpr,
                      expression(select.left(), scope));
                 link(row, simple ? vpi::RightRange : vpi::WidthExpr,
@@ -1267,9 +1309,16 @@ private:
                 if (const auto* from = symbolOf(access.value());
                     from != nullptr && from->name == "this")
                     return declared(access.member, typeOfValue(access.member));
+                // An object of a class has no part in a static property (8.9).
+                if (const auto* property = access.member.as_if<ast::ClassPropertySymbol>();
+                    property != nullptr && property->lifetime == ast::VariableLifetime::Static)
+                    return declared(access.member, typeOfValue(access.member));
                 const auto base = expression(access.value(), scope);
                 if (base == kNoRow) return kNoRow;
-                if (!rows_[base].declared.empty()) {
+                // 37.61: what the variable stands for changes as the design runs.
+                const auto& from = access.value().type->getCanonicalType();
+                const bool prefixed = from.isClass() || from.isVirtualInterface();
+                if (!prefixed && !rows_[base].declared.empty()) {
                     const auto row =
                         declared(rows_[base].declared + "." + std::string(access.member.name),
                                  rows_[base].type == vpi::Net ? vpi::N(vpi::Net)
@@ -1284,8 +1333,12 @@ private:
                 }
                 const auto row = make(typeOfValue(access.member), at, scope);
                 link(row, vpi::Parent, base);
+                if (prefixed)
+                    link(row, vpi::Prefix, base);
+                else
+                    inheritPrefix(row, base);
                 rows_[row].name = access.member.name;
-                text(row, vpi::Decompile, decompile(e));
+                selected(row, e);
                 return row;
             }
             case E::UnaryOp: {
@@ -1436,7 +1489,9 @@ private:
     // Calls (37.42).
     Row call(const ast::CallExpression& e, Row scope) {
         const bool task = e.getSubroutineKind() == ast::SubroutineKind::Task;
-        const bool method = e.thisClass() != nullptr;
+        // 37.42: a task that an interface has is no method.
+        const bool prefixed = e.thisClass() != nullptr;
+        const bool method = prefixed && !e.thisClass()->type->isVirtualInterface();
         const auto name = callName(e);
         const bool system = name.starts_with('$');
         const auto row = make(system   ? (task ? vpi::SysTaskCall : vpi::SysFuncCall)
@@ -1457,7 +1512,7 @@ private:
                      ? given
                      : operation(vpi::NullOp, argument, argument->sourceRange.start(), scope, {}));
         }
-        if (method) link(row, vpi::Prefix, expression(*e.thisClass(), scope));
+        if (prefixed) link(row, vpi::Prefix, expression(*e.thisClass(), scope));
         if (!e.isSystemCall()) {
             const auto& routine = *std::get<0>(e.subroutine);
             link(row, 0,
@@ -3532,6 +3587,42 @@ private:
              declared(symbol, symbol.kind == ast::SymbolKind::Parameter ? vpi::Parameter
                                                                         : vpi::TypeParameter));
         return assign;
+    }
+    /// Which fields and constraint blocks of the objects of a class its rows
+    /// are (37.33).
+    void classes() {
+        const auto rowOf = [&](const ast::Symbol& member) {
+            const auto known = symbols_.find(&member);
+            return known == symbols_.end() ? kNoRow : known->second;
+        };
+        std::map<std::uint32_t, std::vector<sir::ModelMember>> constraints;
+        for (const auto* type : l_.classTypes_)
+            for (const auto& member : type->members())
+                if (const auto* block = member.as_if<ast::ConstraintBlockSymbol>())
+                    // The mode of one that overrides another is that one's (18.9).
+                    if (const auto mode = l_.constraintBlocks_.find(&firstDeclaration(*block));
+                        mode != l_.constraintBlocks_.end() && rowOf(*block) != kNoRow)
+                        constraints[mode->second.first.index()].push_back(
+                            {rowOf(*block), mode->second.second});
+        for (std::uint32_t id = 0; id < l_.classTypes_.size(); ++id) {
+            const auto* type = l_.classTypes_[id];
+            const auto known = types_.find(type);
+            if (known == types_.end()) continue;
+            sir::ModelClass one{sir::ClassId{id}, known->second, {}, {}};
+            for (const auto& member : type->members()) {
+                const auto* property = member.as_if<ast::ClassPropertySymbol>();
+                const auto row = property != nullptr ? rowOf(member) : kNoRow;
+                const auto field = l_.classFields_.find(property);
+                // An unpacked structure has a field for each member instead.
+                if (row == kNoRow || field == l_.classFields_.end() ||
+                    recordElement(property->getType()) || recordContainer(property->getType()))
+                    continue;
+                one.fields.emplace_back(row, field->second.index);
+            }
+            if (const auto held = constraints.find(id); held != constraints.end())
+                one.constraints = held->second;
+            l_.design_.modelClasses.push_back(std::move(one));
+        }
     }
     static const ast::ClassType* baseOf(const ast::ClassType& type) {
         const auto* base = type.getBaseClass();

@@ -442,7 +442,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Allocation.** `vpiAllocScheme` of a variable outside classes is `vpiAutomaticScheme` when it is automatic and `vpiOtherScheme` when not (37.3.7).
 
-**Not provided yet.** Class objects (`vpiClassObj`) with their members and values, and what `vpi_handle_by_name` finds through a class variable, are part V7.
+The objects of classes, with the values of their members, are in "Objects of classes".
 
 ### Assertions
 
@@ -629,6 +629,49 @@ When a jump, a `return` or a `disable` leaves several scopes, their frames end f
 **The run.** Nothing is noted until an application asks for a thread or a frame or registers one of these callbacks. From then on the VM executes the rest of the run, as for the callbacks on statements.
 
 **Not provided.** An automatic variable of an unpacked structure type is not listed. A `ref` argument that refers to an element of a dynamic array, queue or associative array or to a property has no value. An application that asks for the first time inside a value-change callback of the running thread learns the frames of this thread when the thread next stops. The activation of a user-defined resolution function has no frame.
+
+### Objects of classes
+
+*Approved 2026-12-25 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-running-objects-proposal.md), part V7c).*
+
+An object of a class (`vpiClassObj`) exists from its construction until the memory manager reclaims it (37.33). An application reaches it through a class variable:
+
+```
+top.p (declared Packet) ── vpiClassObj ──▶ object ── vpiClassTypespec ──▶ LinkedPacket
+   │                                         │
+   └─ vpiClassTypespec ──▶ Packet            └─ vpiVariables ──▶ the members of Packet, then those of LinkedPacket
+```
+
+| From | Relation or property | Gives |
+| --- | --- | --- |
+| Class variable | `vpiClassObj` | The object that it refers to now, or NULL |
+| Object, class variable | `vpiObjId` | A number that no other object has while this one lives; 0 for a variable that is null. `vpi_get` gives it while it fits in 32 bits, and `vpi_get64` always |
+| Object | `vpiClassTypespec` | The class that it was created with |
+| Object | `vpiVariables`, `vpiNamedEvent`, `vpiNamedEventArray`, `vpiMethods`, `vpiConstraint`, `vpiParameter`, `vpiInternalScope` | The members, static ones too. Those of the first base class come first. A method or constraint that a derived class declares again is given once, as the derived class has it (8.20, 18.5.2). A property that is declared again is another one, and both are given (8.14) |
+| Object | `vpiVirtualInterfaceVar` | The virtual interfaces, each element of an array separately (37.33, detail 7) |
+
+**Members.** A property that is not static is a variable of this object. It has the type, name and properties of its declaration, `vpiHasActual` 1, `vpiAllocScheme` `vpiDynamicScheme`, and no full name (37.17, detail 25). `vpiIsRandomized` tells whether `rand_mode` leaves it active, and `vpiIsConstraintEnabled` of a constraint the same of `constraint_mode` (18.8, 18.9). Its value and its bits, elements and members can be read, and written with `vpiNoDelay` unless the property is `const`. A put with a delay is refused. A static property is the variable itself, with its full name.
+
+**Names.** `vpi_handle_by_name` finds a member behind a class variable, as in `top.p.id` or `top.p.next.id` (37.33, detail 9). The class with which the variable is declared says what the name means (8.15). The member is that of the object to which the variable refers at the time of the call, and stays so when the variable changes. While the variable is null, there is none.
+
+**Prefixes (37.61).** `vpiPrefix` gives the class variable, the virtual interface or the clocking block before a name in the source or in the name given to `vpi_handle_by_name`. It is NULL without one, and for a member that was reached from its object. Behind a class variable or a virtual interface, `vpiAllocScheme` is that of the prefix, and `vpiHasActual` is 1 while the prefix refers to something. `vpiParent` of such a member is the prefix too (37.17, detail 26). `vpiHasActual` is not provided behind an index that the run gives, as in `a[i].m`. A task or function that is called through a virtual interface is a `vpiTaskCall` or `vpiFuncCall` with this prefix, not a call of a method.
+
+**Callbacks (38.36.1).** `obj` in the call is the object, and `value` is NULL.
+
+| Reason | When | Object of the registration |
+| --- | --- | --- |
+| `cbCreateObj` | An object of the class has been constructed, after its constructor has returned, or copied by `new` with an object | A class typespec |
+| `cbReclaimObj` | An object is about to be reclaimed; its members can still be read. `time` is NULL | A class typespec, or an object |
+| `cbEndOfObject` | The same, after the callback above | An object |
+| `cbValueChange` | A property has another value | A property with one value that is not a string, or a class variable in an object |
+
+A class typespec stands for the objects created with exactly this class, and not for those of derived classes. A callback on one object, or on its property, ends with the object.
+
+**When an object is reclaimed.** A handle does not keep an object (37.3.8). An object that the design no longer refers to is reclaimed at some collection, and by default a collection runs only when the memory has grown ([UNSPECIFIED_BEHAVIOR](UNSPECIFIED_BEHAVIOR.md), J10). A small design may therefore end before any object is reclaimed, and the objects that exist at the end of the simulation are not told. `--collect=every-safe-point` collects at each safe point, and an application then hears of an object soon after the design has lost it. When the callbacks have returned, the handles of the object, of its members and of their parts, and the iterators over them are invalid, and an operation on one fails with a reason. The value of such a handle is not used again.
+
+**The run.** Nothing is noted until an application asks for an object or registers one of these callbacks. Generated code goes on executing.
+
+**Not provided yet.** A property of an unpacked structure type is not listed. A class handle in an element, a structure or an object cannot be an argument of an application's system task. The messages of a mailbox and the processes that wait at it or at a semaphore are part V7d. An expression with a prefix has no value where it stands in the source, only as an argument of a running call.
 
 ### Module paths, timing checks and their delays (P6 M7)
 

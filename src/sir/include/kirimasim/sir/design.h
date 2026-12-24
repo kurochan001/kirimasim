@@ -1632,6 +1632,19 @@ struct ModelExecution {
     std::vector<ModelPlace> calls;  ///< The instructions that are the call.
     std::vector<ModelHome> homes;   ///< Where the automatic variable is.
 };
+/// A row and the place, in a class, of what it stands for.
+struct ModelMember {
+    std::uint32_t row = 0;
+    std::uint32_t index = 0;
+};
+/// The row of a class typespec whose objects a run can make, and those of
+/// what each of these objects has of its own.
+struct ModelClass {
+    ClassId type{0};
+    std::uint32_t row = 0;
+    std::vector<ModelMember> fields;       ///< Properties, by their fields.
+    std::vector<ModelMember> constraints;  ///< By the blocks of its constraint set.
+};
 /// A source coverage point. Counts live in the executing Context.
 struct CodePoint {
     std::string kind;
@@ -1682,6 +1695,7 @@ struct Design {
     std::vector<ModelObject> objectModel;  ///< With reflection on.
     /// Of the rows that are in a body, in their order.
     std::vector<ModelExecution> modelExecutions;
+    std::vector<ModelClass> modelClasses;  ///< In the order of the classes.
     std::vector<PatternLayout> patterns;
     std::vector<NbaLayout> nbaLayouts;
     /// The global time precision, as a power of ten of a second (-9 is

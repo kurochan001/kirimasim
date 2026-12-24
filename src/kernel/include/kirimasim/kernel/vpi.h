@@ -106,6 +106,23 @@ struct VpiThreads {
     std::optional<VpiVariableView> (*variable)(void*, std::uint64_t thread, std::uint64_t frame,
                                                std::uint32_t row) = nullptr;
 };
+/// How the kernel asks the interpreter for the objects of classes (37.33),
+/// each by its token in the heap.
+struct VpiClasses {
+    void* owner = nullptr;
+    /// From now on, it tells of each object that is made.
+    void (*watch)(void*) = nullptr;
+    /// The row of the class typespec of an object, UINT32_MAX without one.
+    std::uint32_t (*type)(void*, std::uint64_t object) = nullptr;
+    /// The storage of a property of an object, by the row of the property. In
+    /// its binding, `first` is the object, and `second` the number of the class
+    /// that declares the field, in the upper half, and that of the field.
+    std::optional<VpiVariableView> (*property)(void*, std::uint64_t object,
+                                               std::uint32_t row) = nullptr;
+    /// Whether a random property or a constraint is active (18.8, 18.9), or
+    /// nothing for one that has no mode.
+    std::optional<bool> (*active)(void*, std::uint64_t object, std::uint32_t row) = nullptr;
+};
 struct VpiUdpDriver {
     SlotBits output;
     std::uint32_t delayed = UINT32_MAX;
@@ -277,6 +294,12 @@ public:
     void atStatement(std::uint32_t row, bool after);
     /// Who knows the threads, and what happens to one or to a frame of it.
     void threads(const VpiThreads& source);
+    void classes(const VpiClasses& source);
+    /// An object has been constructed or copied.
+    void objectMade(std::uint64_t object);
+    /// Tells of the objects that the last collection found unused, if there
+    /// are any to tell of. The next collection takes them.
+    [[nodiscard]] bool objectsUnused();
     void atThread(VpiThreadEvent event, std::uint64_t thread, std::uint64_t frame);
     bool compileCall(std::uint32_t site, std::uint32_t routine, std::string scope,
                      std::span<const VpiArgument>, VpiType result, int unit = -9,
@@ -295,6 +318,7 @@ public:
     void errorReport(std::string_view message, std::string_view file, std::uint32_t line);
     [[nodiscard]] bool watches(SlotId) const noexcept;
     void containerChanged(std::uint64_t token);
+    void propertyChanged(std::uint64_t cell);
     void changed(SlotId, std::uint32_t element, const std::uint64_t* words);
     /// After a strength publication: the vpiStrengthVal value-change
     /// callbacks whose net's strengths it changed (VPI_SPEC.md, "Strength
