@@ -193,6 +193,10 @@ struct Vpi::Impl {
         std::vector<vpiHandle> inputs, outputs, data;
         vpiHandle reference = nullptr;
         VpiTerm term;
+        /// Of a path between modules: the load points of its bits, and why
+        /// a bit has none, which is without a delay.
+        std::vector<std::uint32_t> loads;
+        const char* missing = nullptr;
     };
     /// The number under which the parts of an object of a class are kept,
     /// apart from those of threads and frames.
@@ -400,11 +404,23 @@ struct Vpi::Impl {
     struct Connections;
     void useLoad();
     Place placeOf(std::uint32_t row);
-    bool useParts(std::uint32_t row, std::vector<Use>& parts, std::uint32_t& offset);
+    bool useParts(std::uint32_t row, std::vector<Use>& parts, std::uint32_t& offset,
+                  std::vector<std::uint32_t>* others = nullptr);
     std::uint32_t portWidth(std::uint32_t row);
     vpiHandle moduleOf(std::uint32_t row);
     std::optional<std::vector<vpiHandle>> connections(vpiHandle, PLI_INT32 relation);
     std::vector<vpiHandle> timingTerms(vpiHandle, const VpiObjectInfo&, PLI_INT32 relation);
+    /// The path from an output port, or a bit of one, to an input port that
+    /// it reaches through nothing but ports (37.37, 38.22).
+    struct PortBits {
+        std::uint32_t row = UINT32_MAX, first = 0, width = 0;
+    };
+    VpiInterconnect interconnect;
+    std::map<std::array<std::uint32_t, 5>, vpiHandle> pathHandles;
+    std::optional<PortBits> portBits(vpiHandle);
+    bool reaches(const PortBits& from, const PortBits& to);
+    vpiHandle pathBetween(vpiHandle from, vpiHandle to);
+    void findLoads(Timing& path, const PortBits& from, const PortBits& to);
     /// The connection above or below one bit of a port.
     vpiHandle portBitConnection(vpiHandle bit, PLI_INT32 relation);
     vpiHandle portBit(vpiHandle port, std::span<const PLI_INT32> indices);

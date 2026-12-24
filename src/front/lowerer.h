@@ -322,7 +322,7 @@ public:
         : sm_(sm), analysis_(analysis), precision_(precision), codeKinds_(options.codeKinds),
           codeScopes_(options.codeScopes), condX_(options.condX), initValues_(options.initValues),
           timingChecks_(options.timingChecks), negativeTimingChecks_(options.negativeTimingChecks),
-          pulses_(options.pulses) {}
+          pathDelays_(options.pathDelays), pulses_(options.pulses) {}
 
     void lower(const ast::RootSymbol& root);
     void preservePortSlots();
@@ -2352,6 +2352,7 @@ private:
     /// --timing-checks (CLI.md 2.2): until P6 M3, `on` reports each check.
     bool timingChecks_;
     bool negativeTimingChecks_;  ///< --negative-timing-checks=on (31.9, P6 M4)
+    bool pathDelays_;            ///< --vpi-path-delays (37.37, 32.4.4)
     PulseOptions pulses_;        ///< The pulse options (30.7, P6 M2)
     /// The stack of the thread front runs on, read when front starts;
     /// each step of the recursion over the syntax checks what is left

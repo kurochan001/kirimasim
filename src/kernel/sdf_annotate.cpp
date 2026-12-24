@@ -22,6 +22,17 @@
 
 namespace kirimasim::kernel::sdf {
 namespace {
+/// Whether instance `inner` is `outer` or lies inside it.
+bool atOrInside(const Design& d, std::uint32_t inner, std::uint32_t outer) {
+    for (auto at = inner; at < d.instances.size(); at = d.instances[at].parent)
+        if (at == outer) return true;
+    return false;
+}
+/// Whether the port `n` is one of an instance around the load.
+bool isAround(const Design& d, std::uint32_t load, const DesignNetName& n) {
+    const auto instance = d.loads[load].instance;
+    return instance != n.instance && atOrInside(d, instance, n.instance);
+}
 
 char lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
 bool same(std::string_view a, std::string_view b) {
@@ -674,9 +685,7 @@ private:
     }
     /// Whether instance `inner` is `outer` or lies inside it.
     bool atOrInside(std::uint32_t inner, std::uint32_t outer) const {
-        for (auto at = inner; at < d_.instances.size(); at = d_.instances[at].parent)
-            if (at == outer) return true;
-        return false;
+        return sdf::atOrInside(d_, inner, outer);
     }
     /// The load points on the net that `p` names in `instance` (NETDELAY):
     /// of every bit it names, and of the bits inside load points of it.
@@ -812,8 +821,7 @@ private:
             // input port around the load, which stands for what reaches it
             // from above.
             const auto around = [&](std::uint32_t l, const DesignNetName& n) {
-                const auto& load = d_.loads[l];
-                return load.instance != n.instance && atOrInside(load.instance, n.instance);
+                return isAround(d_, l, n);
             };
             const auto notSource = [&]() -> const DesignNetName* {
                 for (std::size_t i = 0; i < loads.size(); ++i) {
@@ -835,27 +843,10 @@ private:
                                "annotated as a PORT delay (IEEE 1800-2023 32.4.4)");
             } else {
                 // P6 M6 step 5: on a bit whose sources are apart, a source
-                // port's delay is its own rows' alone. A source port beside
-                // the load or below it stands for the sources at it or
-                // inside it, whose drivers lie behind it; one around the
-                // load (down the hierarchy) for those outside it and the
-                // drivers behind no source port, which reach the load from
-                // above it (32.4.4).
+                // port's delay is its own rows' alone.
                 std::vector<std::uint32_t> own;
-                for (std::size_t i = 0; i < loads.size(); ++i) {
-                    const auto l = loads[i];
-                    const auto& load = d_.loads[l];
-                    const auto& names = d_.nets[load.net].names;
-                    const auto& n = names[named[i]];
-                    bool mine = load.source == kLoadWhole;
-                    if (!mine && around(l, n))
-                        mine = load.source == kLoadRest ||
-                               !atOrInside(names[load.source].instance, n.instance);
-                    else if (!mine)
-                        mine = load.source != kLoadRest &&
-                               atOrInside(names[load.source].instance, n.instance);
-                    if (mine) own.push_back(l);
-                }
+                for (std::size_t i = 0; i < loads.size(); ++i)
+                    if (publishes(d_, loads[i], named[i])) own.push_back(loads[i]);
                 if (own.empty()) {
                     warn(d.at, itemText(d) + ": the source port drives nothing on the load's "
                                              "net; not annotated");
@@ -896,17 +887,7 @@ private:
         // the file's order (32.5).
         std::vector<std::pair<std::uint32_t, RowWrite>> inside;
         {
-            std::vector<bool> seen(d_.loads.size(), false);
-            for (const auto& [l, w] : writes)
-                seen[l] = true;
-            std::vector<std::uint32_t> pending;
-            for (const auto& [l, w] : writes)
-                for (const auto c : s_.loadPointsInside(l))
-                    pending.push_back(c);
-            for (std::size_t k = 0; k < pending.size(); ++k) {
-                const auto l = pending[k];
-                if (l >= seen.size() || seen[l]) continue;
-                seen[l] = true;
+            for (const auto l : s_.loadPointsBelow(loads)) {
                 const auto order = s_.loadPointPath(l);
                 const auto* spec = order ? s_.modulePathAt(*order) : nullptr;
                 const auto limits = order ? s_.modulePathLimits(*order) : std::nullopt;
@@ -924,8 +905,6 @@ private:
                     return;
                 }
                 inside.emplace_back(l, w);
-                for (const auto c : s_.loadPointsInside(l))
-                    pending.push_back(c);
             }
         }
         for (const auto* list : {&writes, &inside})
@@ -1644,6 +1623,17 @@ std::optional<std::string> readOptions(std::string_view mtm, std::string_view fa
         return "$sdf_annotate: scale_type \"" + std::string(type) +
                "\" is none of FROM_MINIMUM, FROM_TYPICAL, FROM_MAXIMUM and FROM_MTM";
     return std::nullopt;
+}
+
+bool publishes(const Design& design, std::uint32_t load, std::uint32_t name) {
+    const auto& row = design.loads[load];
+    if (row.source == kLoadWhole) return true;
+    const auto& names = design.nets[row.net].names;
+    const auto& port = names[name];
+    if (isAround(design, load, port))
+        return row.source == kLoadRest ||
+               !atOrInside(design, names[row.source].instance, port.instance);
+    return row.source != kLoadRest && atOrInside(design, names[row.source].instance, port.instance);
 }
 
 Result annotate(const Design& design, std::uint32_t scope, const File& file, const Options& options,

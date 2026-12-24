@@ -11,8 +11,9 @@ tools/gen_vpi_assertion_matrix.py, their callbacks and controls of
 tools/gen_vpi_assertion_callback_matrix.py, the callbacks on statements of
 tools/gen_vpi_statement_callback_matrix.py, the threads and frames of
 tools/gen_vpi_thread_matrix.py, the objects of classes of
-tools/gen_vpi_class_object_matrix.py or the processes that wait of
-tools/gen_vpi_waiting_matrix.py."""
+tools/gen_vpi_class_object_matrix.py, the processes that wait of
+tools/gen_vpi_waiting_matrix.py or the paths between modules of
+tools/gen_vpi_intermodule_matrix.py."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import difflib
@@ -37,7 +38,8 @@ MATRICES = {'model': ('gen_vpi_model_matrix.py', 'object_model.c'),
             'statement': ('gen_vpi_statement_callback_matrix.py', 'statement_callbacks.c'),
             'thread': ('gen_vpi_thread_matrix.py', 'threads.c'),
             'object': ('gen_vpi_class_object_matrix.py', 'class_objects.c'),
-            'waiting': ('gen_vpi_waiting_matrix.py', 'class_objects.c')}
+            'waiting': ('gen_vpi_waiting_matrix.py', 'class_objects.c'),
+            'path': ('gen_vpi_intermodule_matrix.py', 'intermodule.c')}
 
 
 def load(generator):
@@ -68,11 +70,14 @@ def main():
                 for way in args.way or WAYS]
 
         def run(row):
-            name, source, expected, way = row
+            # A case can have files of its own, and options.
+            name, source, expected, *more, way = row
+            options = more[0] if more else ()
             folder = root / (name + '_' + way)
             folder.mkdir()
-            files = {f'design{i or ""}.sv': text
-                     for i, text in enumerate([source] if isinstance(source, str) else source)}
+            files = source if isinstance(source, dict) else {
+                f'design{i or ""}.sv': text
+                for i, text in enumerate([source] if isinstance(source, str) else source)}
             for file, text in files.items():
                 (folder / file).write_text(text)
 
@@ -81,7 +86,8 @@ def main():
                                        cwd=folder, timeout=60)
 
             # A net of the matrix can have an output port and other drivers.
-            design = ('--top=top', '-Wno-port-coercion', *files)
+            design = ('--top=top', '-Wno-port-coercion', *options,
+                      *(file for file in files if file.endswith('.sv')))
             if way == 'saved':
                 saved = start('--dump-sir=1', *design)
                 (folder / 'design.sir').write_text(saved.stdout)

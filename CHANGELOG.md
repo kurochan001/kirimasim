@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `inspect --schematic` adds a graph of each selected module: its ports, child instances, assignments, registers and latches, and the signals between them.
 - VPI applications see the objects of classes: the object that a class variable refers to, its class, its properties with their values, its methods and constraints, and whether `rand_mode` and `constraint_mode` leave them active. `vpi_handle_by_name` finds a member behind a class variable, and `vpiPrefix` gives the variable before a member. `cbCreateObj`, `cbReclaimObj`, `cbEndOfObject` and `cbValueChange` on a property tell of them (37.33, 37.61, 38.36.1) ([VPI_SPEC](docs/spec/VPI_SPEC.md#objects-of-classes)).
 - VPI applications see which threads wait at a named event, a semaphore or a mailbox (`vpiWaitingProcesses`), and the messages of an integral type that a mailbox holds (`vpiMessages`) (37.27, 37.33) ([VPI_SPEC](docs/spec/VPI_SPEC.md#waiting-processes)).
+- VPI gives the paths between modules: `vpi_handle_multi` finds the path from an output port to an input port, also through the hierarchy and between bits of ports, and `vpi_get_delays` reads its delays. The new option `--vpi-path-delays` lets `vpi_put_delays` write them (37.37, 38.10, 38.22, 38.32) ([VPI_SPEC](docs/spec/VPI_SPEC.md#paths-between-modules)).
 
 ### Changed
 

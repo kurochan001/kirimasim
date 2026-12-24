@@ -5,10 +5,12 @@
 // one. The rows of the object model say where each is written and read; the
 // opposite direction is made of them here, once an application asks.
 #include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/sdf_annotate.h"
 #include "vpi_internal.h"
 #include <algorithm>
 #include <cstdlib>
 #include <deque>
+#include <functional>
 #include <iterator>
 #include <span>
 #include <utility>
@@ -256,15 +258,24 @@ Vpi::Impl::Place Vpi::Impl::placeOf(std::uint32_t row) {
 }
 
 /// The nets and variables that an expression is made of, from the LSB: false
-/// when it is more than names, selects and concatenations of them.
-bool Vpi::Impl::useParts(std::uint32_t row, std::vector<Use>& parts, std::uint32_t& offset) {
+/// when it is more than names, selects and concatenations of them. With
+/// `others`, the operands of a concatenation can be other expressions.
+bool Vpi::Impl::useParts(std::uint32_t row, std::vector<Use>& parts, std::uint32_t& offset,
+                         std::vector<std::uint32_t>* others) {
     const auto& expression = model[row];
+    const auto operand = [&](std::uint32_t inner) {
+        if (useParts(inner, parts, offset, others)) return true;
+        const auto size = numbered(model[inner], vpiSize);
+        if (!others || !size) return false;
+        others->push_back(inner);
+        offset += static_cast<std::uint32_t>(*size);
+        return true;
+    };
     if (expression.type == vpiOperation && numbered(expression, vpiOpType) == vpiConcatOp) {
         const auto operands =
             std::ranges::find(expression.links, vpiOperand, &VpiModelLink::relation);
         if (operands == expression.links.end()) return false;
-        return std::all_of(operands->rows.rbegin(), operands->rows.rend(),
-                           [&](auto operand) { return useParts(operand, parts, offset); });
+        return std::all_of(operands->rows.rbegin(), operands->rows.rend(), operand);
     }
     if (!referenceType(expression.type)) return false;
     Use part;
@@ -320,11 +331,14 @@ void Vpi::Impl::useLoad() {
                           bool loads) {
         if (row == UINT32_MAX) return;
         std::vector<Use> parts;
+        std::vector<std::uint32_t> others;
         std::uint32_t offset = 0;
-        if (!useParts(row, parts, offset)) {
+        if (!useParts(row, parts, offset, &others)) {
             reads(reads, row, owner, side, drives, loads, true);
             return;
         }
+        for (const auto other : others)
+            reads(reads, other, owner, side, drives, loads, true);
         for (const auto& part : parts) {
             add(part, owner, side, drives, loads);
             reads(reads, part.expression, owner, side, false, true, false);
@@ -352,6 +366,197 @@ void Vpi::Impl::useLoad() {
         }
     }
     std::ranges::stable_sort(uses, {}, &Use::root);
+}
+
+void Vpi::interconnect(const VpiInterconnect& source) {
+    if (impl_) impl_->interconnect = source;
+}
+
+std::optional<Vpi::Impl::PortBits> Vpi::Impl::portBits(vpiHandle handle) {
+    const auto* object = get(handle);
+    if (!object || (object->info.kind != vpiPort && object->info.kind != vpiPortBit))
+        return std::nullopt;
+    const bool bit = object->info.kind == vpiPortBit;
+    const auto* port = bit ? get(object->parent) : object;
+    const auto* source = port ? modelOf(*port) : nullptr;
+    if (!source) return std::nullopt;
+    const auto row = static_cast<std::uint32_t>(source - model.data());
+    if (bit) return PortBits{row, static_cast<std::uint32_t>(object->constant), 1};
+    return PortBits{row, 0, portWidth(row)};
+}
+
+bool Vpi::Impl::reaches(const PortBits& from, const PortBits& to) {
+    useLoad();
+    // A part of a net or a variable that has bits of the path from `at` on.
+    struct Part {
+        Place place;
+        std::uint32_t at;
+    };
+    std::vector<Part> parts;
+    const auto visit = [&](Place place, std::uint32_t lsb, std::uint32_t width, std::uint32_t at) {
+        place.whole = false;
+        place.lsb += lsb;
+        place.width = width;
+        const auto known = [&](const Part& seen) {
+            return seen.place.covers(place) && seen.at + place.lsb - seen.place.lsb == at;
+        };
+        if (std::ranges::none_of(parts, known)) parts.push_back({place, at});
+    };
+    // The bits from low to high of what a port has on a side: of an element
+    // when it is an array, whose elements correspond in their order (23.3.3.5).
+    const auto cross = [&](std::uint32_t port, int side, std::optional<std::uint32_t> element,
+                           std::uint32_t low, std::uint32_t high, std::uint32_t at, bool any) {
+        const auto row = linked(model[port], side);
+        std::vector<Use> pieces;
+        std::vector<std::uint32_t> others;
+        std::uint32_t offset = 0;
+        if (row == UINT32_MAX || !useParts(row, pieces, offset, &others)) return;
+        for (const auto& piece : pieces) {
+            auto place = placeOf(piece.expression);
+            if (!any && !place.net) continue;
+            if (element) {
+                place.elem += *element;
+                place.elems = 1;
+                visit(place, low, high - low, at);
+                continue;
+            }
+            const auto first = std::max(low, piece.offset);
+            const auto last = std::min(high, piece.offset + piece.width);
+            if (first < last) visit(place, first - piece.offset, last - first, at + first - low);
+        }
+    };
+    for (const auto side : {vpiHighConn, vpiLowConn})
+        cross(from.row, side, std::nullopt, from.first, from.first + from.width, 0, true);
+    std::vector<bool> found(to.width, false);
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        const auto [place, start] = parts[i];
+        for (auto use = std::ranges::lower_bound(uses, place.root, {}, &Use::root);
+             use != uses.end() && use->root == place.root; ++use) {
+            if (!use->exact || model[use->owner].type != vpiPort) continue;
+            const auto part = placeOf(use->expression);
+            if (!place.meets(part)) continue;
+            const auto from = std::max(place.lsb, part.lsb);
+            const auto width = std::min(place.lsb + place.width, part.lsb + part.width) - from;
+            const auto element =
+                part.elems != 1 ? std::optional(place.elem - part.elem) : std::nullopt;
+            const auto low = from - part.lsb + (element ? 0 : use->offset), high = low + width;
+            const auto at = start + from - place.lsb;
+            if (use->owner == to.row)
+                for (auto bit = low; bit < high; ++bit)
+                    if (bit >= to.first && bit - to.first < to.width &&
+                        at + bit - low == bit - to.first)
+                        found[bit - to.first] = true;
+            // A value goes through a port in its direction. Two nets are one
+            // net, whatever the direction (23.3.3.7).
+            const auto* port = get(modelHandle(use->owner));
+            const auto direction = numbered(model[use->owner], vpiDirection)
+                                       .value_or(port ? port->info.portDirection : 0);
+            const bool below = use->side == Use::Side::Below;
+            cross(use->owner, below ? vpiHighConn : vpiLowConn, element, low, high, at,
+                  direction != (below ? vpiInput : vpiOutput));
+        }
+    }
+    return to.width != 0 && std::ranges::all_of(found, std::identity{});
+}
+
+void Vpi::Impl::findLoads(Timing& path, const PortBits& from, const PortBits& to) {
+    constexpr auto noLoad = "this port has no delays of its own: with --vpi-path-delays, an input "
+                            "or inout port between nets with no driver inside has them";
+    const auto* design = interconnect.design ? interconnect.design(interconnect.owner) : nullptr;
+    if (!design) {
+        path.missing = noLoad;
+        return;
+    }
+    // The names by which the design knows the bits of a port.
+    struct Named {
+        std::uint32_t instance = UINT32_MAX;
+        std::string port;
+        std::int64_t left = 0, right = 0;
+        std::int64_t index(std::uint32_t bit) const {
+            return left >= right ? right + bit : right - bit;
+        }
+    };
+    const auto name = [&](std::uint32_t row) {
+        Named made{UINT32_MAX, info(modelHandle(row)).leafName};
+        // Its range is that of what it is inside.
+        if (const auto low = linked(model[row], vpiLowConn); low != UINT32_MAX) {
+            const auto& inside = info(modelHandle(low));
+            made.left = inside.left;
+            made.right = inside.right;
+        }
+        const auto module = info(moduleOf(row)).name;
+        const auto found = std::ranges::find(design->instances, module, &sdf::DesignInstance::name);
+        if (found != design->instances.end())
+            made.instance = static_cast<std::uint32_t>(found - design->instances.begin());
+        return made;
+    };
+    const auto source = name(from.row), load = name(to.row);
+    // The name of a net that the bit of the output port is.
+    const auto named = [&](const sdf::DesignNet& net, std::uint32_t bit) {
+        const auto found = std::ranges::find_if(net.names, [&](const sdf::DesignNetName& n) {
+            return n.instance == source.instance && n.name == source.port &&
+                   n.index == source.index(from.first + bit) &&
+                   (n.kind == sdf::NetName::Output || n.kind == sdf::NetName::InOut);
+        });
+        return static_cast<std::uint32_t>(found - net.names.begin());
+    };
+    for (std::uint32_t bit = 0; bit < to.width; ++bit) {
+        const char* missing = noLoad;
+        for (std::uint32_t l = 0; l < design->loads.size(); ++l) {
+            const auto& row = design->loads[l];
+            if (row.instance != load.instance || row.port != load.port ||
+                row.index != load.index(to.first + bit))
+                continue;
+            const auto& net = design->nets[row.net];
+            const auto n = named(net, bit);
+            if (n == net.names.size()) continue;
+            if (row.source == sdf::kLoadWhole && net.sources > 1) {
+                missing = "the drivers of this net are not apart: it is joined to another net by "
+                          "a switch, or of a kind other than wire and tri";
+            } else if (!sdf::publishes(*design, l, n)) {
+                if (missing == noLoad) missing = "this output port drives nothing on the net";
+            } else {
+                missing = nullptr;
+                path.loads.push_back(l);
+                if (const auto row = context.scheduler().loadPointPath(l))
+                    path.object.rows.push_back(*row);
+            }
+        }
+        if (missing) path.missing = missing;
+    }
+}
+
+vpiHandle Vpi::Impl::pathBetween(vpiHandle from, vpiHandle to) {
+    const auto source = portBits(from), load = portBits(to);
+    const auto way = [&](vpiHandle port) { return vpi_get(vpiDirection, port); };
+    const auto packed = [&](const PortBits& bits) {
+        const auto low = linked(model[bits.row], vpiLowConn);
+        if (low == UINT32_MAX || !referenceType(model[low].type)) return true;
+        const auto inside = placeOf(low);
+        return inside.elems == 1 && inside.width != Place::kEvery;
+    };
+    if (!source || !load || way(from) == vpiInput || way(to) == vpiOutput ||
+        source->width != load->width) {
+        fail("VPI intermodule paths need equal-width output and input ports");
+        return nullptr;
+    }
+    if (!packed(*source) || !packed(*load)) {
+        fail("a port of an unpacked type has no path of its own");
+        return nullptr;
+    }
+    if (source->row == load->row) return nullptr;
+    auto& known = pathHandles[{source->row, source->first, load->row, load->first, load->width}];
+    if (known || !reaches(*source, *load)) return known;
+    Object made;
+    made.kind = Kind::Object;
+    made.named = false;
+    made.info.kind = vpiInterModPath;
+    made.info.unit = info(moduleOf(load->row)).unit;
+    made.timing = std::make_unique<Timing>();
+    made.timing->inputs = {to};
+    made.timing->outputs = {from};
+    findLoads(*made.timing, *source, *load);
+    return known = add(std::move(made));
 }
 
 std::vector<vpiHandle> Vpi::Impl::timingTerms(vpiHandle reference, const VpiObjectInfo& subject,

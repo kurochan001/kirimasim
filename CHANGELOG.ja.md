@@ -38,6 +38,7 @@
 - `inspect --schematic` で、選択した各モジュールのグラフを出力できるようになりました。ポート、子インスタンス、代入、レジスタ、ラッチと、それらをつなぐ信号を表します。
 - VPI のアプリケーションが、クラスのオブジェクトを見ることができます。クラス変数が指すオブジェクト、そのクラス、プロパティとその値、メソッドと制約、`rand_mode` や `constraint_mode` で有効なままかどうかが得られます。`vpi_handle_by_name` はクラス変数の先のメンバーを見つけ、`vpiPrefix` はメンバーの前にある変数を返します。`cbCreateObj`、`cbReclaimObj`、`cbEndOfObject` と、プロパティへの `cbValueChange` で、変化を知ることができます（37.33、37.61、38.36.1）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#クラスのオブジェクト)）。
 - VPI のアプリケーションが、名前付きイベント、セマフォ、メールボックスを待っているスレッド（`vpiWaitingProcesses`）と、メールボックスにある整数型のメッセージ（`vpiMessages`）を見ることができます（37.27、37.33）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#待っているプロセス)）。
+- VPI がモジュール間のパスを返します。`vpi_handle_multi` は、output のポートから input のポートまでのパスを、階層をまたいだものも、ポートのビットの間のものも見つけます。`vpi_get_delays` でその遅延を読めます。新しいオプション `--vpi-path-delays` を付けると、`vpi_put_delays` で書けます（37.37、38.10、38.22、38.32）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#モジュール間のパス)）。
 
 ### 変更
 

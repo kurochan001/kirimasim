@@ -2,7 +2,7 @@
 
 [日本語](vpi-running-objects-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-24. Status: **approved 2026-12-24** under the maintainer's standing approval of recommended options. V7a to V7d are implemented (2026-12-25, [V7a](#what-v7a-found), [V7b](#what-v7b-found), [V7c](#what-v7c-found), [V7d](#what-v7d-found)); V7e is not. This is part V7 of the [object model of VPI](vpi-object-model-proposal.md) and plans [#265](https://github.com/kurochan001/kirimasim/issues/265) and the rest of [#267](https://github.com/kurochan001/kirimasim/issues/267). Clauses are those of IEEE 1800-2023.
+Date: 2026-12-24. Status: **approved 2026-12-24** under the maintainer's standing approval of recommended options. V7 is complete (2026-12-25, [V7a](#what-v7a-found), [V7b](#what-v7b-found), [V7c](#what-v7c-found), [V7d](#what-v7d-found), [V7e](#what-v7e-found)). This is part V7 of the [object model of VPI](vpi-object-model-proposal.md) and plans [#265](https://github.com/kurochan001/kirimasim/issues/265) and the rest of [#267](https://github.com/kurochan001/kirimasim/issues/267). Clauses are those of IEEE 1800-2023.
 
 ## What is missing
 
@@ -167,3 +167,20 @@ The matrix `cli/vpi_waiting` has 193 designs, in both tiers and from a saved des
 | Found | Cause |
 | --- | --- |
 | The elements at the same place of two queues of an object compared as the same object | Their index was compared, but not the queue |
+
+## What V7e found
+
+The rules are in [VPI_SPEC, "Paths between modules"](../spec/VPI_SPEC.md#paths-between-modules).
+
+| Point | Result |
+| --- | --- |
+| How a path is found | By a search over the rows of the connections that part V6 made. It starts when an application asks for a path, and the design keeps no list of paths |
+| What the delays are | The load points that `$sdf_annotate` uses. SDF and VPI share the rule that says which sources a delay is for, and the rule that a delay also reaches the loads inside a port |
+| When writing works | With `--vpi-path-delays`, as decided, and also in a design that calls `$sdf_annotate`. The nets of such a design have these delays already, so a refusal would save nothing |
+
+The matrix `cli/vpi_paths` has 156 designs, in both tiers and from a saved design. In 60 random hierarchies, a search written apart from the simulator says which of all pairs of ports have a path. The delay cases run twice, once with the delays written by `INTERCONNECT` and once by `vpi_put_delays`, against one reference. `cli/vpi_path_delay_option` runs the 2,000 designs of the test suite that have ports with the option and without it, and compares the results.
+
+| Found | Cause |
+| --- | --- |
+| A signal named through a modport was an object that does not exist (#372) | The object model took the port of the modport as the signal, not the member of the interface behind it |
+| Internal error for two kinds of ports in a design with load points (#373) | A port inside that joins a net of another kind changes the kind of the net, and this was not looked at. The nets of a port of several names had no name as ports |

@@ -1020,6 +1020,9 @@ public:
     /// whose nearest enclosing load point it is. An item written to a load
     /// point is written to them too (32.4.4; SDF annotation does so).
     std::span<const std::uint32_t> loadPointsInside(std::uint32_t point) const noexcept;
+    /// Those inside the given load points at any depth, without the given
+    /// ones: what else a write to these is a write to.
+    std::vector<std::uint32_t> loadPointsBelow(std::span<const std::uint32_t> points) const;
     /// The one place that writes a load point (32.4.4, 32.5): its row takes
     /// the transition delays and limits, as writeModulePathDelays writes
     /// them; from then on its publications take them, and a change already

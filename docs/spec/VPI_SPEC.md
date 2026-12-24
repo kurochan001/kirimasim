@@ -317,7 +317,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Properties of nets (37.16).** `vpiNetType`, `vpiNetDeclAssign`, `vpiImplicitDecl`, `vpiExplicitScalared`, `vpiExplicitVectored`, `vpiStrength0`, `vpiStrength1` and `vpiChargeStrength` follow the declaration, and a part of a net has those of the net. The strengths are `vpiUndefined` without an assignment in the declaration, and `vpiChargeStrength` for all but `trireg`. An implicit net has the line 0.
 
-**What is not provided yet.** The delays of input ports (part V8) and intermodule paths (V7). A `vpiRefObj` for a generic interface has the interface that is connected.
+**What is not provided yet.** The delays of input ports (part V8). A `vpiRefObj` for a generic interface has the interface that is connected.
 
 ### Types
 
@@ -719,7 +719,44 @@ remains visible. A connected output and a net output retain their rules.
 
 **`vpi_user.h`** gains `s_vpi_delay`, `p_vpi_delay`, the two routines and the numbers of Annex K that M7 implements, written anew and checked at compile time against the standard, as in slice 3.
 
-**Outside M7:** primitive objects and their delays, intermodule paths (they come with SDF in M6), expressions, `min:typ:max` values and `append_flag`.
+**Outside M7:** primitive objects and their delays, intermodule paths ([below](#paths-between-modules)), expressions, `min:typ:max` values and `append_flag`.
+
+### Paths between modules
+
+*Approved 2026-12-24 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-running-objects-proposal.md), part V7e).*
+
+`vpi_handle_multi(vpiInterModPath, from, to)` gives the path from an output or inout port to an input or inout port that it is connected to (37.37, 38.22). Both can also be bits of ports. `vpi_iterate(vpiPort, path)` gives the two ports, and asking again for the same path gives the same handle.
+
+```
+   module a                 module top                module b
+┌────────────┐                                     ┌───────────┐
+│  output y ─┼──────────────── net n ──────────────┼─ input x  │
+└────────────┘                                     └───────────┘
+      from ──────────────  vpiInterModPath  ────────────▶ to
+```
+
+**Which ports have a path.** A path goes through ports and the nets and variables that they connect, up and down the hierarchy, and through nothing else: not through an assignment, a gate, a switch, an alias or a replication. Through a variable it goes only in the direction of the port. Each bit of `from` has to reach the bit of `to` at the same position. When a connection exchanges bits, the paths are those between the single bits.
+
+| Question | Answer |
+| --- | --- |
+| The ports are not connected, or are the same port | NULL, without an error |
+| `from` is an input, `to` is an output, or the widths differ | An error (38.22) |
+| A port of an unpacked type | An error: such a port has no path of its own |
+
+**Delays (38.10, 38.32).** A path takes 2 or 3 delays, rise, fall and turn-off, from the start of simulation. With `pulsere_flag` each comes with its reject and error limits. They are the same delays that `INTERCONNECT` and `PORT` of an SDF file write (32.4.4), and those of the ports inside `to` are written with it. The time unit is that of the module of `to`. A write without limits leaves the limits as they are, also as percentages.
+
+| | Without `--vpi-path-delays` | With it, or in a design that calls `$sdf_annotate` |
+| --- | --- | --- |
+| `vpi_get_delays` | 0 for every path | The delays of the path |
+| `vpi_put_delays` | An error that names the option | The delays count from the next change of the net |
+
+With the option, `vpi_put_delays` still fails with a reason in these cases:
+
+- Something inside `to` drives the net, so that the port is one net with the net outside (23.3.3).
+- `to` is not a `wire` or `tri` net, is an array, is made of several names, or is connected to a concatenation.
+- A switch joins the net to another one, or a net of another kind is one net with it.
+
+When the bits of a path have different delays, reading the whole path is an error. The path between two bits of the ports gives the delays of each.
 
 ### Sequential UDP instances
 

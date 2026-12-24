@@ -196,4 +196,23 @@ std::span<const std::uint32_t> Scheduler::loadPointsInside(std::uint32_t point) 
     return std::span(loadPointChildOrder_).subspan(span.first, span.count);
 }
 
+std::vector<std::uint32_t> Scheduler::loadPointsBelow(std::span<const std::uint32_t> points) const {
+    std::vector<bool> seen(loadPoints_.size(), false);
+    for (const auto point : points)
+        if (point < seen.size()) seen[point] = true;
+    std::vector<std::uint32_t> below;
+    const auto enter = [&](std::uint32_t point) {
+        for (const auto inside : loadPointsInside(point))
+            if (!seen[inside]) {
+                seen[inside] = true;
+                below.push_back(inside);
+            }
+    };
+    for (const auto point : points)
+        enter(point);
+    for (std::size_t k = 0; k < below.size(); ++k)
+        enter(below[k]);
+    return below;
+}
+
 }  // namespace kirimasim::kernel

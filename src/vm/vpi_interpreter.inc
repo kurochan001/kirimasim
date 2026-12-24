@@ -768,6 +768,10 @@ bool prepareVpi() {
                this);
     vpi_.threads(vpiThreads());
     vpi_.classes(vpiClasses());
+    vpi_.interconnect({this, [](void* vm) -> const kernel::sdf::Design* {
+                           auto& self = *static_cast<Interpreter*>(vm);
+                           return self.d_.loadPoints.empty() ? nullptr : &self.sdfDesign();
+                       }});
     if (!prepareVpiTiming()) return false;
     const auto routines = vpi_.routines();
     for (std::uint32_t b = 0; b < info_.size(); ++b) {

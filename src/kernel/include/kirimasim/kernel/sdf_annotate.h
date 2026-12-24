@@ -176,6 +176,14 @@ struct Design {
     std::uint64_t pulseReject = 100, pulseError = 100;
 };
 
+/// Whether the row of a load point publishes what reaches it from the port
+/// that name `name` of its net is (32.4.4). A row for the whole value does.
+/// Of the rows apart, a port beside the load or below it has those of the
+/// sources at it or inside it, whose drivers lie behind it; one around the
+/// load those of the sources outside it, and the one for the drivers behind
+/// no source port, which reach the load from above it.
+bool publishes(const Design& design, std::uint32_t load, std::uint32_t name);
+
 /// A warning or the error, at a place in the SDF file.
 struct Message {
     Position at;

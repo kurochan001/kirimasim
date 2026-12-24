@@ -109,6 +109,15 @@ struct VpiThreads {
     /// The threads that wait for a named event (37.27).
     std::vector<std::uint64_t> (*waiting)(void*, EventId) = nullptr;
 };
+namespace sdf {
+struct Design;
+}
+/// The nets between modules whose loads can have delays of their own
+/// (32.4.4), for the paths between modules (37.37); null without one.
+struct VpiInterconnect {
+    void* owner = nullptr;
+    const sdf::Design* (*design)(void*) = nullptr;
+};
 /// How the kernel asks the interpreter for the objects of classes (37.33),
 /// each by its token in the heap.
 struct VpiClasses {
@@ -300,6 +309,7 @@ public:
     /// Who knows the threads, and what happens to one or to a frame of it.
     void threads(const VpiThreads& source);
     void classes(const VpiClasses& source);
+    void interconnect(const VpiInterconnect& source);
     /// An object has been constructed or copied.
     void objectMade(std::uint64_t object);
     /// Tells of the objects that the last collection found unused, if there

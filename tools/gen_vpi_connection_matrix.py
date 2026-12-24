@@ -84,6 +84,7 @@ FORMS = {
     'compute': Form('wire [{w}-1:0] {n}; assign {n} = {x} + 1;', 'assign {n}', IN, IN, False,
                     False),
     'concat': Form('wire [{w}:0] {n}; assign {n} = {{{x}, one}};', 'assign {n}', IN, IN, 1, False),
+    'mixed': Form('wire [{w}:0] {n}; assign {n} = {{{x}, ~one}};', 'assign {n}', IN, IN, 1, False),
     'cut': Form('wire {n}; assign {n} = {x};', 'assign {n}', IN, IN, True, False),
     'extend': Form('wire [{w}+1:0] {n}; assign {n} = {x};', 'assign {n}', IN, IN, True, False),
     'select': Form('wire {n}; assign {n} = table_of[{x}];', 'assign {n}', IN, IN, False, False),
@@ -125,7 +126,7 @@ def use(form, part, name, variable):
     text = row.source.format(x=part.text, w=part.width, n=name)
     owner = row.owner.format(x=part.text, n=name)
     first = None if row.exact is False else 0 if row.exact is True else row.exact
-    size = part.width + {'concat': 1, 'extend': 2}.get(form, 0)
+    size = part.width + {'concat': 1, 'mixed': 1, 'extend': 2}.get(form, 0)
     if form == 'cut':
         # 37.16, detail 8: the bits that have no place take no part.
         part, size = Part(part.text, part.lsb, 1), 1

@@ -737,6 +737,17 @@ add_test(NAME cli/vpi_waiting
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER} --matrix waiting)
 set_tests_properties(cli/vpi_waiting PROPERTIES LABELS Cli TIMEOUT 900)
 
+# P5 V7e (IEEE 1800-2023 37.37, 38.22): the paths between modules, their
+# delays, and what --vpi-path-delays alone changes, which is nothing.
+add_test(NAME cli/vpi_paths
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_model_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER} --matrix path)
+set_tests_properties(cli/vpi_paths PROPERTIES LABELS Cli TIMEOUT 900)
+add_test(NAME cli/vpi_path_delay_option
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_path_delay_option_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/vpi_path_delay_option PROPERTIES LABELS Cli TIMEOUT 900)
+
 add_test(NAME cli/vpi_timing
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_timing_tests.py
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})

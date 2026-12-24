@@ -569,20 +569,12 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
 }
 extern "C" vpiHandle vpi_handle_multi(PLI_INT32 kind, vpiHandle from, vpiHandle to, ...) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {
-        const auto* output = h.get(from);
-        const auto* input = h.get(to);
-        if (!output || !input) return vpiHandle{};
-        if (kind != vpiInterModPath || output->info.kind != vpiPort ||
-            input->info.kind != vpiPort || output->info.portDirection == vpiInput ||
-            input->info.portDirection == vpiOutput ||
-            output->info.type.width != input->info.type.width) {
-            h.fail("VPI intermodule paths need equal-width output and input ports");
+        if (!h.get(from) || !h.get(to)) return vpiHandle{};
+        if (kind != vpiInterModPath) {
+            h.fail("vpi_handle_multi gives paths between modules only");
             return vpiHandle{};
         }
-        // A pair of compatible ports is insufficient evidence of a path.
-        // The interconnect model does not yet publish intermodule path objects.
-        h.fail("intermodule path reflection is unavailable");
-        return vpiHandle{};
+        return h.pathBetween(from, to);
     });
 }
 namespace {
@@ -673,6 +665,8 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                 iterator.items = timing.outputs;
             else if (info.kind == vpiModPath && kind == vpiModDataPathIn)
                 iterator.items = timing.data;
+            else if (info.kind == vpiInterModPath && kind == vpiPort)
+                iterator.items = {timing.outputs.front(), timing.inputs.front()};
             else
                 return unsupported();
         } else if (kind == vpiAttribute && source && source->kind == Kind::Object) {
@@ -2070,7 +2064,7 @@ std::optional<DelayRequest> delayRequest(Host& h, vpiHandle handle, p_vpi_delay 
     auto* object = h.get(handle);
     if (!object) return std::nullopt;
     const int type = object->timing ? object->info.kind : 0;
-    if (type != vpiModPath && type != vpiTchk) {
+    if (type != vpiModPath && type != vpiTchk && type != vpiInterModPath) {
         h.fail("VPI delays need a module path or a timing check");
         return std::nullopt;
     }
@@ -2118,6 +2112,15 @@ std::optional<DelayRequest> delayRequest(Host& h, vpiHandle handle, p_vpi_delay 
                 variable
                     ? "this module path delays nothing: no transfer from the variable output (O12)"
                     : "this module path delays nothing: no driver in its module (O12)");
+            return std::nullopt;
+        }
+    } else if (type == vpiInterModPath) {
+        if (count != 2 && count != 3) {
+            h.fail("a path between modules takes 2 or 3 delays");
+            return std::nullopt;
+        }
+        if (!h.runtime) {
+            h.fail("a path's delays are given from the start of simulation");
             return std::nullopt;
         }
     } else {
@@ -2190,7 +2193,32 @@ extern "C" void vpi_get_delays(vpiHandle handle, p_vpi_delay delay) {
         // The values in ticks, with their signs: a check's limit as written
         // may be negative.
         std::vector<std::pair<std::uint64_t, bool>> values;
-        if (request->type == vpiModPath) {
+        if (request->type == vpiInterModPath) {
+            const auto& scheduler = h.context.scheduler();
+            if (request->timing->missing)
+                values.resize(static_cast<std::size_t>(count) * (delay->pulsere_flag ? 3 : 1));
+            for (std::size_t r = 0; r < timing.rows.size(); ++r) {
+                std::vector<std::pair<std::uint64_t, bool>> bit;
+                for (unsigned t = 0; t < static_cast<unsigned>(count); ++t) {
+                    const auto* row = scheduler.modulePathAt(timing.rows[r]);
+                    const auto limits = scheduler.modulePathLimitTicks(timing.rows[r], t);
+                    if (!row || !row->delays[t] || !limits) {
+                        h.fail("a delay of 2^64 ticks or more has no VPI value");
+                        return 0;
+                    }
+                    bit.emplace_back(*row->delays[t], false);
+                    if (!delay->pulsere_flag) continue;
+                    bit.emplace_back(limits->first, false);
+                    bit.emplace_back(limits->second, false);
+                }
+                if (!values.empty() && bit != values) {
+                    h.fail("the bits of this path have different delays; a path between two bits "
+                           "of the ports has its own");
+                    return 0;
+                }
+                values = std::move(bit);
+            }
+        } else if (request->type == vpiModPath) {
             const auto& scheduler = h.context.scheduler();
             const auto order = timing.rows.front();
             const auto* row = scheduler.modulePathAt(order);
@@ -2302,6 +2330,10 @@ extern "C" void vpi_put_delays(vpiHandle handle, p_vpi_delay delay) {
             timing.limits = limits;
             return 0;
         }
+        if (request->type == vpiInterModPath && request->timing->missing) {
+            h.fail(request->timing->missing);
+            return 0;
+        }
         const auto per = delay->pulsere_flag ? 3 : 1;
         std::vector<std::uint64_t> given;
         for (int i = 0; i < request->count * per; ++i) {
@@ -2352,9 +2384,21 @@ extern "C" void vpi_put_delays(vpiHandle handle, p_vpi_delay delay) {
                 limits->error[t] = (*error)[t].value_or(0);
             }
         }
+        auto& scheduler = h.context.scheduler();
         const auto& rows = request->timing->object.rows;
-        const auto error =
-            h.context.scheduler().writeModulePathDelays(rows, *spread, limits ? &*limits : nullptr);
+        auto error = StrengthError::None;
+        if (request->type == vpiInterModPath) {
+            // 32.4.4: what is written to a load is written to the loads
+            // inside it. The limits that nobody has given stay percentages.
+            auto points = request->timing->loads;
+            points.append_range(scheduler.loadPointsBelow(points));
+            for (const auto point : points) {
+                const auto had = scheduler.modulePathLimits(*scheduler.loadPointPath(point));
+                error = scheduler.writeLoadPoint(point, *spread, limits ? *limits : *had);
+                if (error != StrengthError::None) break;
+            }
+        } else
+            error = scheduler.writeModulePathDelays(rows, *spread, limits ? &*limits : nullptr);
         if (error == StrengthError::InvalidValue)
             h.fail("the limits of a delay of 2^64 ticks or more have no time to keep");
         else if (error != StrengthError::None)
