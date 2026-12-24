@@ -16,6 +16,8 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -511,6 +513,83 @@ endmodule
         }
         EXPECT_FALSE(s::verify(bad).empty()) << fault;
     }
+}
+
+// 39.4, 39.5: the rows of the assertions name their sites and what their
+// predicates test, and an immediate assertion says what its condition was.
+TEST(VpiFront, AssertionsNameTheirSitesAndPredicates) {
+    Source source(R"(
+module top;
+    logic clk, a, b;
+    property p(x); x |=> b; endproperty
+    whole: assert property (@(posedge clk) disable iff (a) p(a));
+    always @(posedge clk) begin
+        now: assert (a);
+        later: assert #0 (b);
+        last: cover final (a);
+    end
+endmodule
+)");
+    const std::vector<f::ForeignRoutine> routines{{"$inspect", s::voidType()}};
+    auto compiled = compile(source, routines);
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    const auto& design = compiled.design();
+    ASSERT_TRUE(s::verify(design).empty());
+    std::map<std::string, std::size_t> named;
+    std::set<std::uint32_t> sites;
+    for (std::size_t i = 0; i < design.objectModel.size(); ++i) {
+        const auto& row = design.objectModel[i];
+        if (row.asserts.empty()) continue;
+        ASSERT_EQ(row.asserts.size(), 1U);
+        named.emplace(row.name.empty() ? "instance" : row.name, i);
+        sites.insert(row.asserts.front().site);
+    }
+    ASSERT_EQ(named.size(), 5U);
+    EXPECT_EQ(sites.size(), 4U);
+    const auto& whole = design.objectModel[named.at("whole")];
+    EXPECT_EQ(whole.asserts, design.objectModel[named.at("instance")].asserts);
+    ASSERT_GE(whole.asserts.front().predicates.size(), 2U);
+    for (const auto label : {"now", "later", "last"})
+        EXPECT_TRUE(design.objectModel[named.at(label)].asserts.front().predicates.empty());
+    EXPECT_NE(
+        s::toText(design).find(" asserts " + std::to_string(whole.asserts.front().site) + "("),
+        std::string::npos);
+
+    std::vector<std::string> kinds;
+    const auto results = [](s::Design& d) {
+        std::vector<s::Instr*> found;
+        for (auto& process : d.processes)
+            for (auto& block : process.blocks)
+                for (auto& instr : block.instrs)
+                    if (instr.op == s::Op::Syscall && instr.operands[0].text == "$assert.result")
+                        found.push_back(&instr);
+        return found;
+    };
+    auto copy = design;
+    for (const auto* result : results(copy))
+        kinds.push_back(result->operands[2].text);
+    EXPECT_EQ(kinds, (std::vector<std::string>{"simple", "#0", "final"}));
+    for (unsigned fault = 0; fault < 6; ++fault) {
+        auto bad = design;
+        auto& result = *results(bad).front();
+        auto& asserts = bad.objectModel[named.at("whole")].asserts.front();
+        switch (fault) {
+            case 0: asserts.site = static_cast<std::uint32_t>(bad.assertionSites.size()); break;
+            case 1:
+                asserts.predicates.front() = static_cast<std::uint32_t>(bad.objectModel.size());
+                break;
+            case 2: result.operands[2].text = "observed"; break;
+            case 3: result.operands[1] = result.operands[3]; break;
+            case 4: result.operands[3] = result.operands[1]; break;
+            default: result.operands.pop_back(); break;
+        }
+        EXPECT_FALSE(s::verify(bad).empty()) << fault;
+    }
+    // Without a library nothing is said.
+    const auto alone = f::compile(std::vector<std::string>{source.file}, {});
+    ASSERT_TRUE(alone.success);
+    copy = alone.design();
+    EXPECT_TRUE(results(copy).empty());
 }
 
 TEST(VpiFront, ScopeArgumentsKeepIdentityAcrossInterchangeAndCalls) {

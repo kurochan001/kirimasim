@@ -841,6 +841,45 @@ TEST(PropertyEngine, RecursionOutlivesACollection) {
     EXPECT_EQ(out[0].outcome, PropertyEngine::Outcome::Fail);
 }
 
+// 1 |=> (1, x = v) |-> p, over again, with b in each: every step of the attempt
+// begins where the one before ended, also after a collection (39.4.2).
+TEST(PropertyEngine, StepsJoinAcrossACollection) {
+    const std::vector<PropertyNode> program{
+        {.op = PropertyOp::Bool, .pred = 1},
+        {.op = PropertyOp::Sequence, .left = 0},
+        {.op = PropertyOp::True},
+        {.op = PropertyOp::Assign, .pred = 1, .lo = 0},
+        {.op = PropertyOp::Again},
+        {.op = PropertyOp::Overlapped, .left = 3, .right = 4},
+        {.op = PropertyOp::NonOverlapped, .left = 2, .right = 5},
+        {.op = PropertyOp::PropAnd, .left = 1, .right = 6},
+        {.op = PropertyOp::Named, .left = 7},
+    };
+    const std::uint32_t chunks[] = {1};
+    auto engine = PropertyEngine::compile(program, 2, false, 128, chunks);
+    ASSERT_TRUE(engine.has_value());
+    Locals trace;
+    for (std::uint64_t t = 0; t <= 2000; ++t)
+        trace.ticks.push_back({true, t < 2000, t});
+    std::vector<PropertyEngine::Resolved> out;
+    std::vector<PropertyEngine::Step> steps;
+    std::uint32_t last = 0;
+    for (trace.at = 0; trace.at < trace.ticks.size(); ++trace.at) {
+        steps.clear();
+        ASSERT_TRUE(held(engine).step(
+            trace.hooks(), PropertyEngine::Starts{trace.at == 0 ? 1U : 0U}, out, nullptr, &steps))
+            << trace.at;
+        ASSERT_EQ(steps.size(), 1U);
+        ASSERT_EQ(steps[0].from, last) << trace.at;
+        ASSERT_EQ(steps[0].read.size(), 1U);
+        EXPECT_EQ(steps[0].read[0], (std::pair{1U, trace.at < 2000}));
+        last = steps[0].to;
+        if (trace.at < 2000) ASSERT_GT(last, 1U);
+    }
+    ASSERT_EQ(out.size(), 1U);
+    EXPECT_EQ(out[0].outcome, PropertyEngine::Outcome::Fail);
+}
+
 TEST(PropertyEngine, MalformedPrograms) {
     const std::vector<PropertyNode> forward{{.op = PropertyOp::Sequence, .left = 0}};
     EXPECT_FALSE(PropertyEngine::compile(forward, 1, false));

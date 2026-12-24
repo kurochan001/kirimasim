@@ -963,6 +963,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     // block's name.
     const bool assume = kind == ast::AssertionKind::Assume;
     std::optional<Val> site;
+    const auto index = static_cast<std::uint32_t>(design_.assertionSites.size());
     if (waits)
         site = assertionSite(16, 0, statement.label);
     else if (!detects)
@@ -1000,6 +1001,9 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     std::function<void(const ast::Expression&)> detectMethods;
     bool inDetector = false;
 
+    // What each guard tests, for VPI.
+    std::vector<const ast::Expression*> tested;
+
     // Each Boolean leaf is a predicate guard over Preponed samples (16.5.1);
     // an item of a local variable is a guard of its value.
     const auto guardOver = [&](std::span<const ast::Expression* const> reads,
@@ -1026,6 +1030,8 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         sampleReads_ = &bound;
         operands.push_back(
             sir::Operand::subroutine(waiterWith(kind, type, "property", at, false, value)));
+        tested.resize(operands.size() - 8);
+        tested.back() = kind == sir::SubroutineKind::Guard ? reads.back() : nullptr;
         return std::to_string(operands.size() - 9);
     };
     const auto predicate = [&](const ast::Expression& e) {
@@ -1887,6 +1893,8 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         }
     }
     emitVoid(sir::Op::Syscall, std::move(operands), sl);
+    if (foreignEnabled_ && site)
+        loweredAssertions_[&statement.property].push_back({index, std::move(tested)});
     // An assumption with a const cast or an automatic variable is not one of an
     // assume set, which exists once for the whole run (17.7.2).
     bool single = !captures || captures->values.empty();

@@ -26,6 +26,7 @@
 #include <memory>
 #include <memory_resource>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -361,7 +362,50 @@ struct AssertionTarget {
 };
 /// The state of a site, as $assert.site returns it (SIR_SPEC.md 5.12).
 inline constexpr std::uint8_t kSiteOn = 1, kSitePass = 2, kSiteVacuousPass = 4, kSiteFail = 8,
-                              kSiteLocked = 16, kSiteDefault = 15;
+                              kSiteLocked = 16, kSiteEnded = 32, kSiteDefault = 15;
+/// A control of assertions: those of $assertcontrol (Table 20-5), and the two
+/// that only VPI has (39.5).
+enum class AssertionControl : std::uint8_t {
+    None,
+    Lock,
+    Unlock,
+    On,
+    Off,
+    Kill,
+    PassOn,
+    PassOff,
+    FailOn,
+    FailOff,
+    NonvacuousOn,
+    VacuousOff,
+    Reset,  ///< Back to the first state, without the attempts in progress.
+    End,    ///< Off, and no control has an effect any more.
+};
+/// What happens to an assertion or, without a site, to all of them, as VPI
+/// tells it (39.4; VPI_SPEC.md, "Callbacks and controls of assertions").
+struct AssertionEvent {
+    enum class Kind : std::uint8_t {
+        Start,
+        Success,
+        VacuousSuccess,
+        Disabled,
+        Failure,
+        StepSuccess,
+        StepFailure,
+        Kill,
+        Control,
+    };
+    Kind kind = Kind::Control;
+    AssertionControl control{};
+    std::uint32_t site = UINT32_MAX;
+    std::uint64_t time = 0, start = 0;  ///< Of the event, and of the attempt.
+    /// The predicates that matched; after a failure, at last the one that did not.
+    std::vector<std::uint32_t> predicates{};
+    std::uint32_t from = 0, to = 0;  ///< The states of a step.
+};
+using AssertionWatcher = void (*)(void*, const AssertionEvent&);
+/// What VPI wants to know of a site.
+inline constexpr std::uint8_t kWatchEvents = 1, kWatchFailures = 2, kWatchSteps = 4;
 struct PropertyCounts {
     std::uint64_t attempts = 0, successes = 0, vacuous = 0, failures = 0, disabled = 0;
     /// Attempts still open when the property was removed at teardown.
@@ -1198,6 +1242,29 @@ public:
     void queueProperty(ProcessId p, std::uint32_t property, std::vector<std::uint64_t> captured,
                        std::uint32_t assertion = kNone);
 
+    /// VPI's view of the assertions (39.4, 39.5). The watcher is told what
+    /// happens to the sites that it watches, and of every control of all.
+    void watchAssertions(AssertionWatcher watcher, void* context) noexcept {
+        assertionWatcher_ = watcher;
+        assertionWatcherContext_ = context;
+    }
+    void watchAssertion(std::uint32_t site, std::uint8_t what);
+    /// One control of these sites; `all` when it is one of the assertion
+    /// system and not of the assertions named (Table 20-8).
+    [[nodiscard]] bool controlAssertions(AssertionControl control,
+                                         std::span<const std::uint32_t> sites, bool all);
+    /// The sites of these types of Table 20-6.
+    std::vector<std::uint32_t> assertionSitesOf(std::uint32_t types) const;
+    /// Ends the attempts of a site that began at this time (39.5.2).
+    [[nodiscard]] bool killAttempts(std::uint32_t site, std::uint64_t start);
+    /// Whether the steps of the attempts that begin at this time are told.
+    void tellSteps(std::uint32_t site, std::uint64_t start, bool on);
+    /// $assert.result (SIR_SPEC.md 5.12): an immediate assertion that VPI
+    /// may watch evaluated its condition. That of a deferred one waits on
+    /// the queue of its reports.
+    void assertionResult(ProcessId p, std::uint32_t site, bool pass, bool deferred, bool final,
+                         std::uint32_t assertion);
+
     /// The assertion sites and the rows of the dump table (20.11;
     /// ASSERTION_COVERAGE_SPEC, "Assertion control"), given before the run.
     void setAssertionSites(std::vector<AssertionSite> sites, std::vector<AssertionScope> scopes);
@@ -1210,7 +1277,7 @@ public:
     /// the assertion and directive types, the levels, and the list (empty:
     /// the whole design). Kill also ends the attempts and drops the queued
     /// reports of the sites it reaches. Returns false as the report calls do.
-    [[nodiscard]] bool assertControl(std::uint32_t control, std::uint32_t types,
+    [[nodiscard]] bool assertControl(AssertionControl control, std::uint32_t types,
                                      std::uint32_t directives, std::uint32_t levels,
                                      std::span<const AssertionTarget> targets);
     /// A disable of p's outermost scope drops only its unconfirmed deferred
@@ -1425,7 +1492,11 @@ private:
         /// An instance of this queued property, with its captured values.
         std::uint32_t property = UINT32_MAX;
         std::vector<std::uint64_t> captured{};
-        bool cancellable() const { return fn != nullptr || property != UINT32_MAX; }
+        /// Only the result of a deferred assertion, for VPI (39.5.3).
+        std::optional<bool> result{};
+        bool cancellable() const {
+            return fn != nullptr || property != UINT32_MAX || result.has_value();
+        }
     };
     struct Event {
         Event() = default;
@@ -2129,6 +2200,8 @@ private:
         std::vector<CoverageSample> samples;
     };
     std::map<Coverage::Handle, CoverageClock> coverageClocks_;
+    /// Why every attempt of a property ends, as VPI tells it.
+    enum class AttemptEnd : std::uint8_t { None, Disabled, Killed, Discarded };
     struct Property {
         PropertyBinding binding;
         PropertyCounts counts;
@@ -2142,6 +2215,11 @@ private:
         /// The action controls of the attempts from each number on: an
         /// attempt keeps those its site had when it started (20.11).
         std::vector<std::pair<std::uint64_t, std::uint8_t>> actions;
+        /// With VPI: when the attempts from each number on began.
+        std::vector<std::pair<std::uint64_t, std::uint64_t>> begun;
+        /// What happened since the last tick of the global clock, which VPI
+        /// is told at the next one (39.4.2.1).
+        std::vector<AssertionEvent> told;
         /// The instances that matured and wait for the clock (16.14.6): how
         /// many have no captured values, and the values of the others.
         std::size_t matured = 0;
@@ -2159,7 +2237,9 @@ private:
             bool late = false;      ///< Only for the instances that matured late.
             // Of a step that waits for the next tick of the global clock.
             bool disabled = false;  ///< The disable condition held (16.12).
-            bool ends = false;      ///< Only the end of every attempt: a disable or a kill.
+            /// Only the end of every attempt.
+            AttemptEnd ends = AttemptEnd::None;
+            std::optional<std::uint64_t> only{};  ///< Of those that began then.
             std::uint64_t time = 0;
             std::vector<std::uint64_t> kept;
         };
@@ -2180,6 +2260,7 @@ private:
     };
     std::vector<PropertyEngine::Resolved> propertyResolved_;
     std::vector<PropertyEngine::Call> propertyCalls_;
+    std::vector<PropertyEngine::Step> propertySteps_;
     struct PendingPropertyCall {
         std::uint32_t property = 0, item = 0;
         std::vector<std::uint64_t> valuation;
@@ -2329,7 +2410,8 @@ private:
     /// The step of a property at a time step in which none of its clocks
     /// ticks and the condition of an asynchronous abort holds (16.12.14).
     void abortProperty(std::uint32_t id);
-    void endAttempts(Property& property);
+    void endAttempts(Property& property, AttemptEnd how);
+    void killAttempt(Property& property, std::uint64_t start, std::uint64_t time);
     static std::uint64_t pendingAttempts(const Property& property);
     /// How many events of a clocking block with this event are not published.
     std::uint64_t unpublished(EventId event) const;
@@ -2629,6 +2711,31 @@ private:
     [[nodiscard]] bool discardDeferredAssertions(std::optional<ProcessId> owner,
                                                  std::uint32_t assertion,
                                                  std::uint32_t site = UINT32_MAX) noexcept;
+    AssertionWatcher assertionWatcher_ = nullptr;
+    void* assertionWatcherContext_ = nullptr;
+    std::vector<std::uint8_t> watchedSites_;
+    /// By site: the times whose attempts are told step by step.
+    std::map<std::uint32_t, std::set<std::uint64_t>> steppedAttempts_;
+    std::vector<std::uint32_t> siteProperties_;  ///< The property of each site, or kNone.
+    /// What VPI has yet to be told, in the order it happened.
+    std::vector<AssertionEvent> assertionEvents_;
+    bool tellingAssertions_ = false;
+    std::uint8_t watched(std::uint32_t site) const noexcept {
+        return site < watchedSites_.size() ? watchedSites_[site] : std::uint8_t{0};
+    }
+    Property* propertyOf(std::uint32_t site) {
+        const auto id = site < siteProperties_.size() ? siteProperties_[site] : kNone;
+        return id != kNone && properties_[id].engine ? &properties_[id] : nullptr;
+    }
+    void tell(AssertionEvent event);
+    void tellAssertions();
+    void tellLater();
+    void tellEnds(const Property& property, AttemptEnd how, std::uint64_t time);
+    void tellSteps(const Property& property, const Property::Step& taken);
+    void tellBegun(std::uint32_t site, std::size_t attempts, std::uint64_t time, bool disabled);
+    void tellResult(std::uint32_t site, bool pass);
+    [[nodiscard]] bool discardResults(std::uint32_t site, bool kill);
+    [[nodiscard]] bool controlSite(std::uint32_t site, AssertionControl control, bool named);
     std::vector<AssertionSite> sites_;
     std::vector<AssertionScope> siteScopes_;
     std::vector<std::uint8_t> siteStates_;

@@ -66,6 +66,30 @@
 #define cbAssertionDisableFailAction 648
 #define cbAssertionEnableNonvacuousAction 649
 #define cbAssertionDisableVacuousAction 650
+/* Assertions: a callback on one assertion (39.4.2). */
+typedef struct t_vpi_assertion_step_info {
+    PLI_INT32 matched_expression_count;
+    vpiHandle* matched_exprs;
+    PLI_INT32 stateFrom, stateTo;
+} s_vpi_assertion_step_info, *p_vpi_assertion_step_info;
+typedef struct t_vpi_attempt_info {
+    union {
+        vpiHandle failExpr;
+        p_vpi_assertion_step_info step;
+    } detail;
+    s_vpi_time attemptStartTime;
+} s_vpi_attempt_info, *p_vpi_attempt_info;
+typedef PLI_INT32(vpi_assertion_callback_func)(PLI_INT32 reason, p_vpi_time cb_time,
+                                               vpiHandle assertion, p_vpi_attempt_info info,
+                                               PLI_BYTE8* user_data);
+#ifdef __cplusplus
+extern "C" {
+#endif
+vpiHandle vpi_register_assertion_cb(vpiHandle assertion, PLI_INT32 reason,
+                                    vpi_assertion_callback_func* cb_rtn, PLI_BYTE8* user_data);
+#ifdef __cplusplus
+}
+#endif
 /* Assertions: reasons of callbacks on the assertion system. */
 #define cbAssertionSysInitialized 615
 #define cbAssertionSysOn 616

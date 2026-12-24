@@ -232,6 +232,8 @@ private:
     const ast::TimingControl* clock_ = nullptr;
     std::map<std::string_view, Row> formals_;
     std::map<const ast::AssertionExpr*, const slang::syntax::SyntaxNode*> behind_;
+    /// The rows of the Boolean expressions of the assertion being given.
+    std::map<const ast::Expression*, Row> tested_;
     static bool isAssertion(vpi::N type) {
         return type == vpi::Assert || type == vpi::Assume || type == vpi::Cover ||
                type == vpi::Restrict || type == vpi::ImmediateAssert ||
@@ -1662,7 +1664,7 @@ private:
             }
             case K::Simple: {
                 const auto& simple = e.as<ast::SimpleAssertionExpr>();
-                const auto row = expression(simple.expr, scope);
+                const auto row = tested(simple.expr, scope);
                 if (!simple.repetition) return row;
                 const auto* at = syntaxOf(e);
                 const auto* syntax =
@@ -1904,15 +1906,19 @@ private:
             return row;
         }
         place(row, s.syntax);
+        tested_.clear();
         const auto* bare = s.propertySpec.as_if<ast::SimpleAssertionExpr>();
         const auto* instance = bare != nullptr && !bare->repetition
                                    ? bare->expr.as_if<ast::AssertionInstanceExpression>()
                                    : nullptr;
         link(row, vpi::PropertyR,
              instance != nullptr && instance->symbol.kind == ast::SymbolKind::Property
-                 ? used(*instance, scope)
+                 ? tested(bare->expr, scope)
                  : specification(s.propertySpec, scope));
         if (type == vpi::Cover) number(row, vpi::IsCoverSequence, kind == A::CoverSequence);
+        asserts(row, &s.propertySpec, scope);
+        if (const auto whole = wholeInstance(s.propertySpec); whole != kNoRow)
+            rows_[whole].asserts = rows_[row].asserts;
         // Detail 1: the clock that the assertion has, written or not.
         const ast::TimingControl* event = nullptr;
         const ast::ClockingBlockSymbol* block = nullptr;
@@ -1938,6 +1944,45 @@ private:
         if (event != nullptr) link(row, vpi::ClockingEvent, condition(*event, scope));
         if (block != nullptr) link(row, 0, declared(*block, vpi::ClockingBlock));
         return row;
+    }
+    /// A Boolean expression of an assertion, whose row an event of it names.
+    Row tested(const ast::Expression& e, Row scope) {
+        const auto row = expression(e, scope);
+        tested_.emplace(&e, row);
+        return row;
+    }
+    /// The sites that an assertion became, for 39.4 and 39.5. What the body of
+    /// a named property tests has no row in its instance, and gets one here.
+    void asserts(Row row, const void* statement, Row scope) {
+        const auto found = l_.loweredAssertions_.find(statement);
+        if (found == l_.loweredAssertions_.end()) return;
+        for (const auto& [site, predicates] : found->second) {
+            sir::ModelAssertion assertion{.site = site};
+            for (const auto* e : predicates) {
+                const auto known = tested_.find(e);
+                assertion.predicates.push_back(e == nullptr             ? kNoRow
+                                               : known != tested_.end() ? known->second
+                                                                        : tested(*e, scope));
+            }
+            rows_[row].asserts.push_back(std::move(assertion));
+        }
+    }
+    /// The row of the instance that is the whole of a property.
+    Row wholeInstance(const ast::AssertionExpr& property) const {
+        const auto* e = &property;
+        for (;;)
+            if (const auto* timed = e->as_if<ast::ClockingAssertionExpr>())
+                e = &timed->expr;
+            else if (const auto* disable = e->as_if<ast::DisableIffAssertionExpr>())
+                e = &disable->expr;
+            else
+                break;
+        const auto* simple = e->as_if<ast::SimpleAssertionExpr>();
+        if (simple == nullptr || simple->repetition ||
+            simple->expr.kind != ast::ExpressionKind::AssertionInstance)
+            return kNoRow;
+        const auto found = tested_.find(&simple->expr);
+        return found != tested_.end() ? found->second : kNoRow;
     }
     Row argument(const ast::AssertionInstanceExpression::ActualArg& actual, Row scope) {
         if (const auto* const* value = std::get_if<const ast::Expression*>(&actual))
@@ -2329,6 +2374,7 @@ private:
                 number(row, vpi::IsDeferred, check.isDeferred);
                 number(row, vpi::IsFinal, check.isFinal);
                 link(row, 0, expression(check.cond, scope));
+                asserts(row, &check, scope);
                 body(row, 0, check.ifTrue, scope);
                 body(row, vpi::ElseStmt, check.ifFalse, scope);
                 return row;

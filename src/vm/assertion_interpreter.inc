@@ -250,7 +250,8 @@ bool assertControl(const sir::Instr& in) {
     std::vector<kernel::AssertionTarget> targets;
     for (std::size_t i = 5; i + 1 < ops.size(); i += 2)
         targets.push_back({ops[i].text == "site", static_cast<std::uint32_t>(value(ops[i + 1]).a)});
-    return sched_.assertControl(values[0], values[1], values[2], values[3], targets);
+    return sched_.assertControl(static_cast<kernel::AssertionControl>(values[0]), values[1],
+                                values[2], values[3], targets);
 }
 
 // The property of a site, and the values that one attempt of it keeps from

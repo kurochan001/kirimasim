@@ -129,6 +129,19 @@ public:
         std::uint32_t item = 0;
         std::vector<std::uint64_t> valuation;
     };
+    /// What one attempt did at this event, for VPI (39.4.2; VPI_SPEC.md,
+    /// "Callbacks and controls of assertions").
+    struct Step {
+        std::uint64_t attempt = 0;
+        /// The predicates it read, in their order, and whether each let it
+        /// go on.
+        std::vector<std::pair<std::uint32_t, bool>> read;
+        /// 0 before its first event, 1 when it has succeeded, or else the
+        /// number of what is left of it. A failure goes nowhere.
+        std::uint32_t from = 0, to = 0;
+        /// It ended without the match that `cover sequence` looks for.
+        bool unmatched = false;
+    };
 
     static constexpr std::size_t kNodeLimit = 65536;
     static constexpr std::uint32_t kMaxLocals = 64;
@@ -150,9 +163,9 @@ public:
         return step(Hooks{test, nullptr, nullptr, context}, Starts{start ? 1U : 0U}, out, nullptr);
     }
     /// The same with local variables; appends the calls the attempts reach,
-    /// oldest attempt first.
+    /// oldest attempt first, and with `steps` what each attempt did.
     bool step(const Hooks& hooks, const Starts& starts, std::vector<Resolved>& out,
-              std::vector<Call>* calls);
+              std::vector<Call>* calls, std::vector<Step>* steps = nullptr);
     /// A clock event at which no attempt steps: only the detectors of the
     /// sequence methods do (16.13.6).
     bool idle(const Hooks& hooks);
@@ -165,6 +178,7 @@ public:
     /// The conditions of the asynchronous aborts.
     std::span<const std::uint32_t> asyncAborts() const { return asyncAborts_; }
     std::size_t live() const { return attempts_.size(); }
+    std::vector<std::uint64_t> liveAttempts() const;
     /// The attempt number the next attempt started takes.
     std::uint64_t nextAttempt() const { return serial_; }
     /// The number of the oldest live attempt; nextAttempt() with none.
@@ -236,6 +250,7 @@ private:
         std::uint64_t serial = 0;
         std::uint32_t node = 0;
         std::uint32_t env = 0;  ///< The captured values it began with.
+        bool matched = false;   ///< Of `cover sequence`: it has a match.
     };
     struct Flow {
         std::uint64_t flow = 0, block = 0, sample = 0;
@@ -253,7 +268,9 @@ private:
         std::uint64_t outs = 0;
         std::vector<std::vector<std::uint64_t>> nowEnds, heldEnds, beforeEnds;
     };
-    using Effect = std::pair<std::uint32_t, std::uint32_t>;    ///< env, item
+    using Effect = std::pair<std::uint32_t, std::uint32_t>;  ///< env, item
+    /// With this bit, an item is a predicate that was read, and env its result.
+    static constexpr std::uint32_t kRead = 0x80000000U;
     using Weighted = std::pair<std::uint32_t, std::uint64_t>;  ///< node or env, weight
     /// Of a node that waits for no clock: it steps at every instant.
     static constexpr std::uint32_t kAnyClock = UINT32_MAX;
@@ -298,6 +315,10 @@ private:
     std::uint32_t assign(std::uint32_t item, std::uint32_t local, std::uint32_t env);
     const std::vector<std::uint64_t>& valuation(std::uint32_t env);
     void note(std::uint32_t n);
+    /// The value of a predicate that decides how an attempt goes on.
+    bool read(std::uint32_t pred, std::uint32_t env, bool negated);
+    bool keepsEffects() const { return calls_ || reading_; }
+    std::uint32_t stateOf(std::uint32_t n);
     void keepEffects(std::uint32_t n, std::vector<Effect>&& mine);
     void begin(const Hooks& hooks, bool detect = true);
     std::uint32_t deriveNode(std::uint32_t n, bool top);
@@ -360,6 +381,10 @@ private:
     std::vector<std::vector<Effect>> effects_;
     std::vector<std::uint64_t> effectsAt_;
     std::vector<Effect>* collecting_ = nullptr;
+    bool reading_ = false;  ///< Reads are effects too, at this event.
+    /// The numbers of the residuals that a Step has named.
+    std::map<std::uint32_t, std::uint32_t> states_;
+    std::uint32_t nextState_ = 2;
     std::vector<std::uint32_t> derived_, progressed_;
     std::vector<std::uint64_t> derivedAt_, progressedAt_, knownAt_;
     /// The derivatives of a `cover sequence` attempt keep the multiplicity

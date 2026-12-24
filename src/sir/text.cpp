@@ -548,6 +548,14 @@ std::string toText(const Design& d) {
                 out += (r == 0 ? "" : ",") + std::to_string(link.rows[r]);
             if (link.copies != 0) out += "*" + std::to_string(link.copies);
         }
+        for (const auto& assertion : row.asserts) {
+            out += " asserts " + std::to_string(assertion.site) + "(";
+            for (std::size_t p = 0; p < assertion.predicates.size(); ++p)
+                out += (p == 0 ? "" : ",") + (assertion.predicates[p] == UINT32_MAX
+                                                  ? std::string("-")
+                                                  : std::to_string(assertion.predicates[p]));
+            out += ')';
+        }
         out += '\n';
     }
     for (std::size_t i = 0; i < d.instances.size(); ++i) {

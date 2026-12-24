@@ -1575,6 +1575,13 @@ struct ModelLink {
     std::uint32_t copies = 0;  ///< The one row stands for so many like objects.
     bool operator==(const ModelLink&) const = default;
 };
+/// An assertion site that a statement became, for the callbacks and controls
+/// of clause 39, and the rows of what its predicates test.
+struct ModelAssertion {
+    std::uint32_t site = 0;
+    std::vector<std::uint32_t> predicates;  ///< UINT32_MAX for one without a row.
+    bool operator==(const ModelAssertion&) const = default;
+};
 struct ModelObject {
     std::int32_t type = 0;
     /// The hierarchical name of an object that reflection knows by its name;
@@ -1592,6 +1599,7 @@ struct ModelObject {
     std::vector<ModelNumber> numbers;
     std::vector<ModelText> texts;
     std::vector<ModelLink> links;
+    std::vector<ModelAssertion> asserts;  ///< The sites that this assertion is.
 };
 /// A source coverage point. Counts live in the executing Context.
 struct CodePoint {

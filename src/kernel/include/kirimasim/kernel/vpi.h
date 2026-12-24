@@ -154,6 +154,10 @@ struct VpiModelLink {
     std::vector<std::uint32_t> rows;
     std::uint32_t copies = 0;  ///< The one row stands for so many like objects.
 };
+struct VpiModelAssertion {
+    std::uint32_t site = 0;
+    std::vector<std::uint32_t> predicates;  ///< UINT32_MAX: without a row.
+};
 struct VpiModelObject {
     int type = 0;
     std::string declared;  ///< The full name of an object that reflection may know.
@@ -165,6 +169,7 @@ struct VpiModelObject {
     std::vector<VpiModelNumber> numbers;
     std::vector<VpiModelText> texts;
     std::vector<VpiModelLink> links;
+    std::vector<VpiModelAssertion> asserts;  ///< The sites that it is.
 };
 struct VpiRoutine {
     std::string name;

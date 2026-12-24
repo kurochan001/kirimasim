@@ -963,6 +963,18 @@ public:
             return {kernel::EndReason::Error, {}};
         }
         negativeTimingStarted_ = true;
+        {
+            // The sites of the assertion control tasks (SIR_SPEC.md 5.12).
+            std::vector<kernel::AssertionSite> sites;
+            sites.reserve(d_.assertionSites.size());
+            for (const auto& s : d_.assertionSites)
+                sites.push_back({s.type, s.directive, s.scope});
+            std::vector<kernel::AssertionScope> scopes;
+            scopes.reserve(d_.dumpScopes.size());
+            for (const auto& s : d_.dumpScopes)
+                scopes.push_back({s.parent, s.kind == sir::DumpScopeKind::Module});
+            sched_.setAssertionSites(std::move(sites), std::move(scopes));
+        }
         if (vpi_.enabled()) {
             if (!prepareVpi() || !vpi_.endCompile())
                 return {kernel::EndReason::Error, vpi_.error()};
@@ -1284,18 +1296,6 @@ public:
         prepareClockedRuns();
         if (!options_.tierCounts.empty()) sched_.enableFusedEvals();
         dump_.setup(dumpSetup());
-        {
-            // The sites of the assertion control tasks (SIR_SPEC.md 5.12).
-            std::vector<kernel::AssertionSite> sites;
-            sites.reserve(d_.assertionSites.size());
-            for (const auto& s : d_.assertionSites)
-                sites.push_back({s.type, s.directive, s.scope});
-            std::vector<kernel::AssertionScope> scopes;
-            scopes.reserve(d_.dumpScopes.size());
-            for (const auto& s : d_.dumpScopes)
-                scopes.push_back({s.parent, s.kind == sir::DumpScopeKind::Module});
-            sched_.setAssertionSites(std::move(sites), std::move(scopes));
-        }
         // After the kernel's own counters, which the first process registers.
         cInstrs_ = counters_.add("vm.instrs");
         counters_.increment(cInstrs_, initSteps);
@@ -12470,6 +12470,14 @@ private:
                 temp(in.result) = {
                     sched_.assertionSite(static_cast<std::uint32_t>(value(ops[1]).a)), 0};
                 return true;
+            case SysTask::AssertResult: {
+                const bool named = ops[3].kind == Operand::Kind::Scope;
+                sched_.assertionResult(f.kernelId, static_cast<std::uint32_t>(value(ops[1]).a),
+                                       (value(ops[named ? 4 : 3]).a & 1) != 0,
+                                       ops[2].text != "simple", ops[2].text == "final",
+                                       named ? ops[3].id : kernel::kNone);
+                return !sched_.ending();
+            }
             case SysTask::AssertControl: return assertControl(in);
             case SysTask::CoverageNew:
             case SysTask::CoverageOwner:

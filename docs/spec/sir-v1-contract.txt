@@ -277,7 +277,8 @@ record ForeignArgument foreignArgument site argument left right scalar integer ?
 record ModelNumber modelNumber property value
 record ModelText modelText property value
 record ModelLink modelLink relation rows ?copies
-record ModelObject modelObject type ?declared ?name ?scope ?reads ?site ?value location ?numbers ?texts ?links ?overrides
+record ModelAssertion modelAssertion site ?predicates
+record ModelObject modelObject type ?declared ?name ?scope ?reads ?site ?value location ?numbers ?texts ?links ?overrides ?asserts
 record StrengthRange strengthRange lo hi
 record StrengthNode strengthNode target kind component initial loc
 record StrengthOrigin strengthOrigin node owner initial kind loc
@@ -402,6 +403,7 @@ task $sformatf.runtime SFormatRuntime 5 0
 task $assert.property AssertProperty 9 0
 task $assertcontrol AssertControl 5 0
 task $assert.queue AssertQueue 2 0
+task $assert.result AssertResult 4 0
 task $assert.site AssertSite 2 0
 task $checker.free CheckerFree 2 0
 task $coverage.new CoverageNew 11 0
@@ -516,6 +518,7 @@ signature SFormatRuntime StringOrBits Format Scope Text U64 StringOrBits
 signature AssertProperty Void Special
 signature AssertControl Void Special
 signature AssertQueue Void Special
+signature AssertResult Void Special
 signature AssertSite Integral Fixed U32
 signature CheckerFree Void Special
 signature CoverageNew U64 Special

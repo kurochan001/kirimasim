@@ -16,14 +16,6 @@
 
 namespace kirimasim::kernel {
 namespace {
-// 37.50 and 37.55: the assertion statements.
-constexpr bool concurrentType(int type) noexcept {
-    return type == vpiAssert || type == vpiAssume || type == vpiCover || type == vpiRestrict;
-}
-constexpr bool assertionType(int type) noexcept {
-    return concurrentType(type) || type == vpiImmediateAssert || type == vpiImmediateAssume ||
-           type == vpiImmediateCover;
-}
 constexpr bool statementType(int type) noexcept {
     switch (type) {
         case vpiBegin:
@@ -81,13 +73,6 @@ constexpr bool primitiveArrayType(int type) noexcept {
 }
 constexpr bool instanceArrayType(int type) noexcept {
     return type == vpiModuleArray || type == vpiInterfaceArray || type == vpiProgramArray;
-}
-constexpr bool scopeRow(int type) noexcept {
-    return instanceType(type) || type == vpiPackage || type == vpiGenScope || type == vpiBegin ||
-           type == vpiNamedBegin || type == vpiFork || type == vpiNamedFork || type == vpiTask ||
-           type == vpiFunction || type == vpiFor || type == vpiForeachStmt ||
-           type == vpiClockingBlock || type == vpiClassDefn || type == vpiClassTypespec ||
-           type == vpiConstrForEach;
 }
 // 37.31, 37.32: a class as the source defines it, and one with its parameters.
 constexpr bool classType(int type) noexcept {

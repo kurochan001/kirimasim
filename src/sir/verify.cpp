@@ -5120,6 +5120,20 @@ private:
                             bad("an assume set is of assumptions");
                     }
                     if (in.result != kNone) bad("is a task");
+                } else if (ops[0].text == "$assert.result") {
+                    // The site, its timing, an optional identity for `disable`,
+                    // and the condition (5.12).
+                    const std::size_t at =
+                        ops.size() > 3 && ops[3].kind == Operand::Kind::Scope ? 4 : 3;
+                    if (nOps(at + 1)) {
+                        if (!assertionSite(ops[1])) bad("names no assertion site");
+                        if (ops[2].kind != Operand::Kind::Text ||
+                            (ops[2].text != "simple" && ops[2].text != "#0" &&
+                             ops[2].text != "final"))
+                            bad("needs \"simple\", \"#0\" or \"final\"");
+                        if (ty(at) != u2(1)) bad("needs a condition of type u2(1)");
+                    }
+                    if (in.result != kNone) bad("is a task");
                 } else if (ops[0].text == "$assert.site") {
                     if (nOps(2) && !assertionSite(ops[1])) bad("names no assertion site");
                     if (in.result == kNone || rt != u2(4)) bad("returns the site's state as u2(4)");
@@ -5572,6 +5586,12 @@ void verifyObjectModel(const Design& design, std::vector<VerifyError>& errors) {
                 fail(i, "copies need one row");
             if (!std::ranges::all_of(link.rows, [&](auto target) { return target < rows.size(); }))
                 fail(i, "a related row out of range");
+        }
+        for (const auto& assertion : row.asserts) {
+            if (assertion.site >= design.assertionSites.size())
+                fail(i, "an assertion site out of range");
+            if (!std::ranges::all_of(assertion.predicates, known))
+                fail(i, "the row of a predicate out of range");
         }
     }
     if (!whole) return;

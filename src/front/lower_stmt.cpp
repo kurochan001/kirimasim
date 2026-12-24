@@ -1672,6 +1672,7 @@ void Lowerer::lowerImmediateAssertion(const ast::ImmediateAssertionStatement& s)
     const std::uint32_t directive = s.assertionKind == ast::AssertionKind::Assume   ? 4
                                     : s.assertionKind == ast::AssertionKind::Assert ? 1
                                                                                     : 2;
+    const auto index = static_cast<std::uint32_t>(design_.assertionSites.size());
     const Val site = assertionSite(type, directive, std::exchange(assertionLabel_, nullptr));
     const Val state = emit(Op::Syscall, sir::u2(4), {Operand::str("$assert.site"), site.op}, sl);
     const auto allowed = [&](std::uint64_t flag) {
@@ -1689,6 +1690,17 @@ void Lowerer::lowerImmediateAssertion(const ast::ImmediateAssertionStatement& s)
     setBlock(check);
     // The expression is a condition as in if: x, z and 0 fail (16.3).
     const Val c = lowerCondition(s.cond);
+    if (foreignEnabled_) {
+        // What VPI is told of it (39.4).
+        std::vector<Operand> result{Operand::str("$assert.result"), site.op,
+                                    Operand::str(!s.isDeferred ? "simple"
+                                                 : s.isFinal   ? "final"
+                                                               : "#0")};
+        if (s.isDeferred && b_.reportIdentity) result.push_back(Operand::scope(*b_.reportIdentity));
+        result.push_back(coerce(c, sir::u2(1), sl).op);
+        emitVoid(Op::Syscall, std::move(result), sl);
+        loweredAssertions_[&s].push_back({index, {}});
+    }
     terminate(Op::BrIf, {c.op, Operand::block(pass), Operand::block(fail)}, sl);
     // An empty action does nothing; a missing else of assert and assume
     // calls $error. A cover has no failure.

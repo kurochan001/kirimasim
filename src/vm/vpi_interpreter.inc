@@ -356,6 +356,9 @@ void vpiModel(std::vector<kernel::VpiModelObject>& rows, std::vector<std::string
         row.links.reserve(source.links.size());
         for (const auto& link : source.links)
             row.links.push_back({link.relation, link.rows, link.copies});
+        row.asserts.reserve(source.asserts.size());
+        for (const auto& assertion : source.asserts)
+            row.asserts.push_back({assertion.site, assertion.predicates});
     }
 }
 bool vpiInEffect(std::uint32_t row, const kernel::SlotPart* part) const {

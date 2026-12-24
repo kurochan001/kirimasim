@@ -479,7 +479,54 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Let (37.57).** The operand that uses a `let` is a `vpiLetExpr`. Its arguments are what the declaration's expression has in the places of the formal arguments, with defaults. When the expression does not name every formal argument there are no arguments. The value of a `vpiLetExpr` is that of its expression, so it needs part V8 when that is an operation.
 
-**Not provided yet.** The callbacks, the attempts and the control of assertions (clause 39) are the second half of part V6.
+### Callbacks and controls of assertions
+
+*Approved 2026-12-24 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-object-model-proposal.md), the second half of part V6). It adds to "Assertions" and to "Assertion control" of [ASSERTION_COVERAGE_SPEC](ASSERTION_COVERAGE_SPEC.md).*
+
+**Two ways to hear of assertions (39.4).** `vpi_register_assertion_cb` places a callback on one assertion statement. `vpi_register_cb` places one on the assertion system, with a reason of Table 20-8 whose name has `Sys`. Both return a handle for `vpi_remove_cb`.
+
+| Reason of a callback on an assertion | When | `attemptStartTime` | Detail |
+| --- | --- | --- | --- |
+| `cbAssertionStart` | An attempt begins | yes | |
+| `cbAssertionSuccess`, `cbAssertionVacuousSuccess` | An attempt succeeds, not vacuously or vacuously (16.14.8) | yes | |
+| `cbAssertionFailure` | An attempt fails | yes | `failExpr` |
+| `cbAssertionDisabledEvaluation` | `disable iff` ends an attempt | yes | |
+| `cbAssertionStepSuccess`, `cbAssertionStepFailure` | An attempt whose steps are enabled goes on at a clock event; either reason places a callback on both | yes | `step` |
+| `cbAssertionKill` | `vpiAssertionKill` or `$assertkill` ends an attempt, once for each | no | |
+| `cbAssertionLock`, `Unlock`, `Enable`, `Disable`, `Reset` and the six of the actions | A control reaches this assertion by name | no | |
+
+**Which objects.** Every concurrent and immediate assertion statement takes all of these. A `vpiPropertyInst` or a `vpiSequenceInst` takes the first, the success and the failure. It is supported where the instance is the whole property of an assertion, apart from its clock and its disable condition; then its attempts are those of the assertion. A vacuous success is not told to an instance, since it has no reason for it. An instance inside a declaration is accepted and never starts (39.4.2). One that is only a part of the property is refused with an error, since kirimasim gives it no attempts of its own.
+
+**When a callback runs.** That of a concurrent assertion runs in the Observed region, before the actions of the attempts. That of an immediate assertion runs when the statement does, and that of a deferred one has its result when the report matures. A deferred result that is flushed (16.4.2) is not told. `cb_time` is the time of the event. For an assertion with a function of the next tick of the global clock, the callbacks run at that tick and `cb_time` stays the time of the event (39.4.2.1). A callback may do what a system task may, and may add and remove callbacks. One that is placed during an event hears of the next.
+
+**The failing expression.** `failExpr` is the expression that did not match at the last clock event of the attempt. When the attempt reads several there, it is the last one that did not. When no single expression decides, as for a negated property, it is the last one that matched. Without any, it is the property.
+
+**Steps.** `vpi_control(vpiAssertionEnableStep, assertion, start, vpiAssertionClockSteps)` enables the steps of the attempt that begins at `start`, before or after it begins. A step names the expressions that were read, the matched ones first, and after a failure the one that did not match last. The states are 0 for the origin, 1 for success, and other numbers for what is left of the attempt. The same rest has the same number during a run. The numbers say nothing more, and may change between versions. A clock event at which an attempt reads nothing and stays as it is gives no step.
+
+**Controls (39.5).** Each one does what the control task of 20.11 does, and passes through the same place in the kernel.
+
+| Control | One assertion | The assertion system | Task |
+| --- | --- | --- | --- |
+| Lock, unlock | `vpiAssertionLock`, `Unlock` | `vpiAssertionSysLock`, `SysUnlock` | `$assertcontrol` 1, 2 |
+| On, off | `vpiAssertionEnable`, `Disable` | `vpiAssertionSysOn`, `SysOff` | `$asserton`, `$assertoff` |
+| Kill | `vpiAssertionKill` with the start of the attempt | `vpiAssertionSysKill` | `$assertkill` |
+| Actions | six, such as `vpiAssertionDisablePassAction` | six, such as `vpiAssertionSysDisablePassAction` | `$assertpassoff` and the others |
+| Reset | `vpiAssertionReset` | `vpiAssertionSysReset` | none |
+| End | none | `vpiAssertionSysEnd` | none |
+
+- **Scope.** A control of the system takes NULL or a scope. A scope stands for the assertions in it and in the instances below it.
+- **What it reaches.** The kinds of assertion that `$assertoff` without arguments reaches: concurrent, simple immediate and both deferred kinds, but no `expect` and no violation report.
+- **Kill.** `vpiAssertionKill` ends one attempt and leaves the assertion on. `vpiAssertionSysKill` ends all and turns the assertions off, as `$assertkill` does.
+- **Reset.** It discards the attempts without telling of them, and turns the assertion on with all its actions. That of the system also removes the callbacks on steps, of locked assertions too.
+- **End.** It discards the attempts, removes every callback and leaves the assertions off; no later control has an effect. The end of a scope ends only the assertions there.
+- **Locked.** A locked assertion ignores every control but unlock and end.
+- **Too early.** A control of one assertion is refused with an error until `cbAssertionSysInitialized` has returned (39.5.2).
+
+**Who hears of a control (Table 20-8).** A control of one assertion, or a control task with a list, tells each assertion that it reaches. A control of the system without a scope, or a control task without a list, tells the system once. `$assertkill` with a list tells an assertion of the attempts that it kills, then `cbAssertionReset`, then `cbAssertionDisable`.
+
+**The run.** `cbAssertionSysInitialized` follows `cbStartOfSimulation`, and `cbAssertionSysOn` follows it unless the application turned the assertions off. `cbAssertionSysEnd` follows `cbEndOfSimulation`, unless `vpiAssertionSysEnd` came before. After it, a registration fails with an error.
+
+**Not provided yet.** The assertions of checkers have no objects, and so neither callbacks nor controls by a handle. The coverage of assertions (40.5) is part V9.
 
 ### Module paths, timing checks and their delays (P6 M7)
 

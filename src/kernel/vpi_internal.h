@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #pragma once
 #include "kirimasim/kernel/format.h"
+#include "kirimasim/kernel/sim.h"
 #include "kirimasim/kernel/strength_store.h"
 #include "kirimasim/kernel/vpi.h"
 #include "kirimasim/kernel/vpi_host.h"
@@ -75,6 +76,22 @@ constexpr bool variableType(int kind) noexcept {
 /// vpiLogicVar.
 constexpr int elementType(const VpiObjectInfo& array) noexcept {
     return array.elementKind != 0 ? array.elementKind : array.binding.net ? vpiNet : vpiReg;
+}
+/// The scopes of the object model.
+constexpr bool scopeRow(int type) noexcept {
+    return instanceType(type) || type == vpiPackage || type == vpiGenScope || type == vpiBegin ||
+           type == vpiNamedBegin || type == vpiFork || type == vpiNamedFork || type == vpiTask ||
+           type == vpiFunction || type == vpiFor || type == vpiForeachStmt ||
+           type == vpiClockingBlock || type == vpiClassDefn || type == vpiClassTypespec ||
+           type == vpiConstrForEach;
+}
+/// The assertion statements of 37.50 and 37.70.
+constexpr bool concurrentType(int type) noexcept {
+    return type == vpiAssert || type == vpiAssume || type == vpiCover || type == vpiRestrict;
+}
+constexpr bool assertionType(int type) noexcept {
+    return concurrentType(type) || type == vpiImmediateAssert || type == vpiImmediateAssume ||
+           type == vpiImmediateCover;
 }
 struct Vpi::Impl {
     /// Keeps the error of the request at hand from one made on the way.
@@ -187,6 +204,12 @@ struct Vpi::Impl {
         std::optional<StrengthWatchToken> watch;
         std::vector<StrengthRange> strengths;
         bool strengthDue = false;
+        /// Of one assertion (39.4.2), with the row of its object.
+        struct Assertion {
+            vpi_assertion_callback_func* routine = nullptr;
+            std::uint32_t row = UINT32_MAX;
+        };
+        std::optional<Assertion> assertion;
     };
     struct Pending {
         VpiObjectInfo target;
@@ -315,6 +338,29 @@ struct Vpi::Impl {
     std::optional<std::vector<vpiHandle>> modelAssertions(vpiHandle reference, bool concurrent);
     std::vector<std::uint32_t> modelAssertionRows;
     bool modelAssertionsKnown = false;
+    // The callbacks and controls of assertions (vpi_assertion.cpp).
+    /// By site, the callbacks on the assertion that it is, in order.
+    std::vector<std::vector<std::uint32_t>> assertionCallbacks;
+    std::uint32_t tellingAssertion = 0;
+    /// The assertion system tells that it is initialized; it has told so; it
+    /// was turned off; it has ended.
+    bool assertionsReady = false, assertionsBegun = false, assertionsOff = false,
+         assertionsEnded = false;
+    static bool assertionSystemReason(PLI_INT32 reason) noexcept;
+    static void tellAssertion(void* host, const AssertionEvent&);
+    void assertionEvent(const AssertionEvent&);
+    void assertionCallback(const AssertionEvent&, PLI_INT32 reason);
+    void watchAssertion(std::uint32_t site);
+    void startAssertions();
+    void finishAssertions();
+    void endAssertions();
+    /// Of these assertions, the callbacks on steps or, at the end, all.
+    void dropAssertionCallbacks(std::span<const std::uint32_t> sites, bool all);
+    std::vector<std::uint32_t> assertionSites(vpiHandle scope);
+    vpiHandle registerAssertion(vpiHandle, PLI_INT32 reason, vpi_assertion_callback_func*,
+                                PLI_BYTE8* userData);
+    /// What vpi_control returns, or nothing for an operation of something else.
+    std::optional<PLI_INT32> controlAssertion(PLI_INT32 operation, va_list& args);
     /// A statement, whose name is its label if it has one.
     bool unlabelled(const Object&) const;
     std::deque<Routine> routines;

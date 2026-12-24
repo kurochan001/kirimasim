@@ -3031,6 +3031,14 @@ private:
         bool scope = false;
     };
     std::vector<DumpRef> dumpRefs_;
+    /// With reflection on, what the property of a concurrent assertion and the
+    /// statement of an immediate one became: a site for each time it was
+    /// lowered, with the expressions of its predicates.
+    struct LoweredAssertion {
+        std::uint32_t site = 0;
+        std::vector<const ast::Expression*> predicates;
+    };
+    std::map<const void*, std::vector<LoweredAssertion>> loweredAssertions_;
     /// The scope name of each assertion site, the site of each assertion
     /// label, and the operands of $assertcontrol that name a label.
     std::vector<std::string> siteScopes_;

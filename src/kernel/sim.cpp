@@ -2504,8 +2504,9 @@ void Scheduler::execute(const Event& e) {
                 takeKeptSteps(e.id);
             else if (e.gen == 4)
                 abortProperty(e.id);
-            else
+            else if (e.gen != 5)
                 evaluateProperty(e.id, e.gen != 0);
+            tellAssertions();
             return;
         case Kind::PropertyCall: propertyCall(e.id); return;
         case Kind::FreeSolve: solveFreeSets(e.id); return;
@@ -4458,6 +4459,8 @@ void Scheduler::confirmReports() {
                 finals.push_back(std::move(r));
             } else if (r.property != UINT32_MAX) {
                 matureProperty(r.property, std::move(r.captured));
+            } else if (r.result) {
+                tellResult(r.site, *r.result);
             } else if (r.fn == nullptr) {
                 ctx_.output().message(r.line);
             } else {
@@ -4479,6 +4482,7 @@ void Scheduler::confirmReports() {
     }
     pendingOrder_ = std::move(left);
     pendingProcesses_ = 0;
+    tellAssertions();
 }
 
 void Scheduler::sortPending() {
@@ -4494,9 +4498,15 @@ void Scheduler::confirmFinals() {
     for (const ProcessId p : order) {
         const std::vector<PendingReport> calls = std::move(processes_[p.index()].pending);
         processes_[p.index()].pending.clear();
-        for (const PendingReport& r : calls)
-            if (!ending_ && r.fn != nullptr) r.fn(toC(ctx_), r.frame, r.token, 1);
+        for (const PendingReport& r : calls) {
+            if (ending_) break;
+            if (r.result)
+                tellResult(r.site, *r.result);
+            else if (r.fn != nullptr)
+                r.fn(toC(ctx_), r.frame, r.token, 1);
+        }
     }
+    tellAssertions();
 }
 
 // --- Ending ------------------------------------------------------------------

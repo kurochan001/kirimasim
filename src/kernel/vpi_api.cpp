@@ -2321,7 +2321,8 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
         // Time callbacks ignore the value descriptor entirely (38.36.2).
         const bool action = data->reason == cbSignal || data->reason == cbError ||
                             data->reason == cbPLIError || data->reason == cbTchkViolation ||
-                            data->reason == cbUnresolvedSystf;
+                            data->reason == cbUnresolvedSystf ||
+                            Host::assertionSystemReason(data->reason);
         const bool timed = data->reason == cbNextSimTime || Host::callbackRegion(data->reason);
         if (!timed && !action && data->value) {
             switch (data->value->format) {
@@ -2377,6 +2378,10 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
         }
         std::optional<std::uint64_t> ticks;
         kirimasim::kernel::Region region = kirimasim::kernel::Region::PreActive;
+        if (h.assertionsEnded && Host::assertionSystemReason(data->reason)) {
+            h.fail("the assertion system has ended");
+            return vpiHandle{};
+        }
         switch (data->reason) {
             case cbSignal:
                 if (!h.runtime || h.finished || !h.observeSignal(data->index)) {
@@ -2492,7 +2497,10 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                 ticks = h.callbackDelay(data->reason, data->time, cb->target.unit);
                 if (!ticks) return vpiHandle{};
                 break;
-            default: h.fail("unsupported VPI callback reason"); return vpiHandle{};
+            default:
+                if (Host::assertionSystemReason(data->reason)) break;
+                h.fail("unsupported VPI callback reason");
+                return vpiHandle{};
         }
         if (h.callbacks.size() >= 0x80000000U) {
             h.context.scheduler().resourceLimit();
@@ -2514,6 +2522,13 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
         return h.callbacks[id]->handle;
     });
 }
+extern "C" vpiHandle vpi_register_assertion_cb(vpiHandle assertion, PLI_INT32 reason,
+                                               vpi_assertion_callback_func* routine,
+                                               PLI_BYTE8* userData) {
+    return checked<vpiHandle>(nullptr, [&](Host& h) {
+        return h.registerAssertion(assertion, reason, routine, userData);
+    });
+}
 extern "C" PLI_INT32 vpi_remove_cb(vpiHandle handle) {
     return checked<PLI_INT32>(0, [&](Host& h) {
         auto* object = h.get(handle);
@@ -2525,6 +2540,11 @@ extern "C" PLI_INT32 vpi_remove_cb(vpiHandle handle) {
         if (!cb.live) return 0;
         cb.live = false;
         ++cb.generation;
+        if (cb.assertion) {
+            for (const auto& known : h.model[cb.assertion->row].asserts)
+                h.watchAssertion(known.site);
+            return 1;
+        }
         if (cb.data.reason == cbSignal) h.releaseSignal(cb.data.index);
         if (cb.data.reason == cbValueChange) {
             if (h.notifying != 0)
@@ -2655,6 +2675,7 @@ PLI_INT32 control(PLI_INT32 operation, va_list& args) {
             x.interactiveScope = scope;
             return 1;
         }
+        if (const auto done = x.controlAssertion(operation, args)) return *done;
         if (operation != vpiFinish && operation != vpiStop) {
             x.fail("unsupported VPI control operation");
             return 0;

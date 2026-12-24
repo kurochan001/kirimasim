@@ -89,6 +89,11 @@ std::optional<std::uint32_t> Scheduler::addProperty(PropertyBinding binding) {
         entries.reserve(entries.size() + 1);
     }
     const auto id = static_cast<std::uint32_t>(properties_.size());
+    if (binding.site != UINT32_MAX) {
+        if (binding.site >= siteProperties_.size())
+            siteProperties_.resize(std::size_t{binding.site} + 1, kNone);
+        siteProperties_[binding.site] = id;
+    }
     std::vector<unsigned> levels;
     levels.reserve(binding.clocks.size());
     for (const auto& clock : binding.clocks)
@@ -157,18 +162,178 @@ std::uint64_t Scheduler::pendingPropertyAttempts() const {
     return pending;
 }
 
-// A disable or a kill. With steps that wait, it reaches what does not end at
-// them, which is known when they are taken (16.9.4).
-void Scheduler::endAttempts(Property& property) {
+// A disable or a control. With steps that wait, it reaches what does not end
+// at them, which is known when they are taken (16.9.4).
+void Scheduler::endAttempts(Property& property, AttemptEnd how) {
     if (!property.engine) return;
     if (property.steps.empty()) {
+        tellEnds(property, how, time_);
         property.counts.disabled += property.engine->disableAll();
         return;
     }
-    if (property.steps.back().ends) return;
+    if (property.steps.back().ends != AttemptEnd::None && !property.steps.back().only) return;
     auto& step = property.steps.emplace_back();
-    step.ends = true;
+    step.ends = how;
     step.time = time_;
+}
+
+// --- What VPI is told (39.4) ----------------------------------------------------
+
+void Scheduler::watchAssertion(std::uint32_t site, std::uint8_t what) {
+    if (site >= watchedSites_.size()) watchedSites_.resize(std::size_t{site} + 1);
+    watchedSites_[site] = what;
+}
+
+void Scheduler::tellSteps(std::uint32_t site, std::uint64_t start, bool on) {
+    if (on)
+        steppedAttempts_[site].insert(start);
+    else if (const auto found = steppedAttempts_.find(site); found != steppedAttempts_.end())
+        found->second.erase(start);
+}
+
+// The one place that says who hears of an event: of all assertions the
+// watcher always, of one when it is watched, and for one with a function of the
+// next global tick at that tick (39.4.2.1).
+void Scheduler::tell(AssertionEvent event) {
+    if (!assertionWatcher_ || (event.site != UINT32_MAX && !watched(event.site))) return;
+    auto* property = event.site == UINT32_MAX ? nullptr : propertyOf(event.site);
+    auto& to = property && property->binding.future ? property->told : assertionEvents_;
+    to.push_back(std::move(event));
+}
+
+// Calls the watcher from a place where the application may do anything that a
+// system task may. What happens meanwhile is told after it, in order.
+void Scheduler::tellAssertions() {
+    if (assertionEvents_.empty() || tellingAssertions_) return;
+    tellingAssertions_ = true;
+    for (std::size_t i = 0; i < assertionEvents_.size(); ++i) {
+        const auto event = std::move(assertionEvents_[i]);
+        assertionWatcher_(assertionWatcherContext_, event);
+    }
+    assertionEvents_.clear();
+    tellingAssertions_ = false;
+}
+
+// From a place where it may not, the Observed region of this time step tells it.
+void Scheduler::tellLater() {
+    if (!assertionEvents_.empty())
+        schedule(Region::Observed, {Kind::PropertyEvaluate, Region::Observed, 0, 5}, 0);
+}
+
+namespace {
+std::uint64_t startOf(std::span<const std::pair<std::uint64_t, std::uint64_t>> begun,
+                      std::uint64_t attempt) {
+    const auto after =
+        std::upper_bound(begun.begin(), begun.end(), attempt,
+                         [](std::uint64_t n, const auto& entry) { return n < entry.first; });
+    return after == begun.begin() ? 0 : std::prev(after)->second;
+}
+}  // namespace
+
+void Scheduler::tellEnds(const Property& property, AttemptEnd how, std::uint64_t time) {
+    const auto site = property.binding.site;
+    if (!watched(site) || !property.engine ||
+        (how != AttemptEnd::Disabled && how != AttemptEnd::Killed))
+        return;
+    for (const auto attempt : property.engine->liveAttempts())
+        tell({.kind = how == AttemptEnd::Killed ? AssertionEvent::Kind::Kill
+                                                : AssertionEvent::Kind::Disabled,
+              .site = site,
+              .time = time,
+              .start = startOf(property.begun, attempt)});
+}
+
+// What the attempts of a property did at one step: the steps that VPI asked for,
+// and then what ended, with the condition where a failure happened.
+void Scheduler::tellSteps(const Property& property, const Property::Step& taken) {
+    const auto site = property.binding.site;
+    const auto stepped = steppedAttempts_.find(site);
+    const auto found = [&](std::uint64_t attempt) {
+        return std::ranges::find(propertySteps_, attempt, &PropertyEngine::Step::attempt);
+    };
+    // The predicates that matched, and at last the one that did not.
+    const auto matched = [](const PropertyEngine::Step& step, bool failed) {
+        std::vector<std::uint32_t> predicates;
+        std::optional<std::uint32_t> wrong;
+        for (const auto& [predicate, holds] : step.read)
+            if (holds)
+                predicates.push_back(predicate);
+            else
+                wrong = predicate;
+        if (failed && !wrong && !predicates.empty()) wrong = predicates.back();
+        if (failed && wrong) {
+            std::erase(predicates, *wrong);
+            predicates.push_back(*wrong);
+        }
+        return predicates;
+    };
+    const auto fails = [&](const PropertyEngine::Step& step) {
+        return step.unmatched ||
+               std::ranges::any_of(propertyResolved_, [&](const PropertyEngine::Resolved& r) {
+                   return r.attempt == step.attempt && r.outcome == PropertyEngine::Outcome::Fail;
+               });
+    };
+    const auto failure = [&](std::uint64_t attempt) {
+        const auto step = found(attempt);
+        return AssertionEvent{.kind = AssertionEvent::Kind::Failure,
+                              .site = site,
+                              .time = taken.time,
+                              .start = startOf(property.begun, attempt),
+                              .predicates = step == propertySteps_.end()
+                                                ? std::vector<std::uint32_t>{}
+                                                : matched(*step, true)};
+    };
+    for (const auto& step : propertySteps_) {
+        const auto start = startOf(property.begun, step.attempt);
+        if (stepped == steppedAttempts_.end() || !stepped->second.contains(start)) continue;
+        // A step is one at a clock event that the attempt goes on at (39.5.2).
+        if (taken.ticks == 0 || (step.read.empty() && step.from == step.to)) continue;
+        const bool failed = fails(step);
+        tell(
+            {.kind = failed ? AssertionEvent::Kind::StepFailure : AssertionEvent::Kind::StepSuccess,
+             .site = site,
+             .time = taken.time,
+             .start = start,
+             .predicates = matched(step, failed),
+             .from = step.from,
+             .to = step.to});
+    }
+    for (const auto& resolved : propertyResolved_)
+        if (resolved.outcome == PropertyEngine::Outcome::Fail)
+            tell(failure(resolved.attempt));
+        else
+            tell({.kind = resolved.outcome == PropertyEngine::Outcome::Vacuous
+                              ? AssertionEvent::Kind::VacuousSuccess
+                              : AssertionEvent::Kind::Success,
+                  .site = site,
+                  .time = taken.time,
+                  .start = startOf(property.begun, resolved.attempt)});
+    for (const auto& step : propertySteps_)
+        if (step.unmatched) tell(failure(step.attempt));
+}
+
+void Scheduler::assertionResult(ProcessId p, std::uint32_t site, bool pass, bool deferred,
+                                bool final, std::uint32_t assertion) {
+    if (!watched(site)) return;
+    tell({.kind = AssertionEvent::Kind::Start, .site = site, .time = time_, .start = time_});
+    if (deferred) {
+        PendingReport r;
+        r.result = pass;
+        r.final = final;
+        r.assertion = assertion;
+        r.site = site;
+        addPending(p, std::move(r));
+    } else {
+        tellResult(site, pass);
+    }
+    tellAssertions();
+}
+
+void Scheduler::tellResult(std::uint32_t site, bool pass) {
+    tell({.kind = pass ? AssertionEvent::Kind::Success : AssertionEvent::Kind::Failure,
+          .site = site,
+          .time = time_,
+          .start = time_});
 }
 
 std::vector<CoverResult> Scheduler::coverResults() const {
@@ -211,7 +376,8 @@ void Scheduler::propertyInputChanged(SlotId slot) {
         if (state.engine && (state.engine->live() || !state.steps.empty()) &&
             std::ranges::binary_search(binding.disableInputs, slot) &&
             binding.test(binding.frame, binding.predicates)) {
-            endAttempts(state);
+            endAttempts(state, AttemptEnd::Disabled);
+            tellLater();
             // A process goes on after the Observed region (16.17).
             if (binding.expect)
                 schedule(Region::Observed, {Kind::PropertyEvaluate, Region::Observed, id, 2}, 0);
@@ -288,6 +454,7 @@ void Scheduler::evaluateProperty(std::uint32_t id, bool late) {
     // A site that is off starts no attempt; the live ones go on (20.11).
     // The instances of a queued property were let in when it was reached.
     Property::Step step;
+    step.time = time_;
     step.ticks = ticks;
     step.site = assertionSite(binding.site);
     step.late = late;
@@ -334,6 +501,7 @@ void Scheduler::abortProperty(std::uint32_t id) {
         }))
         return;
     Property::Step step;
+    step.time = time_;
     step.site = assertionSite(binding.site);
     takeStep(id, step);
 }
@@ -346,10 +514,10 @@ void Scheduler::keepStep(Property& state, Property::Step step) {
     const auto begun = step.plain + step.captured.size();
     if (!binding.future || (step.late && begun == 0)) return;
     state.counts.attempts += begun;
-    step.time = time_;
     step.disabled = binding.disable && binding.test(binding.frame, binding.predicates);
     if (step.disabled) {
         state.counts.disabled += begun;
+        tellBegun(binding.site, begun, step.time, true);
         step.plain = 0;
         step.captured.clear();
     }
@@ -368,10 +536,16 @@ void Scheduler::takeKeptSteps(std::uint32_t id) {
     auto& state = properties_[id];
     if (!state.engine || !state.binding.future) return;
     // An end after them needs no further tick.
-    while (!state.steps.empty() && (state.steps.front().time < time_ || state.steps.front().ends)) {
+    while (!state.steps.empty() &&
+           (state.steps.front().time < time_ || state.steps.front().ends != AttemptEnd::None)) {
         const auto step = std::move(state.steps.front());
         state.steps.pop_front();
-        if (step.ends) {
+        if (step.only) {
+            killAttempt(state, *step.only, step.time);
+            continue;
+        }
+        if (step.ends != AttemptEnd::None) {
+            tellEnds(state, step.ends, step.time);
             state.counts.disabled += state.engine->disableAll();
             continue;
         }
@@ -383,6 +557,25 @@ void Scheduler::takeKeptSteps(std::uint32_t id) {
             words += count;
         }
         takeStep(id, step);
+    }
+    // 39.4.2.1: what happened strictly before this tick.
+    const auto now = std::ranges::stable_partition(
+        state.told, [&](const AssertionEvent& event) { return event.time < time_; });
+    assertionEvents_.insert(assertionEvents_.end(), std::make_move_iterator(state.told.begin()),
+                            std::make_move_iterator(now.begin()));
+    state.told.erase(state.told.begin(), now.begin());
+}
+
+void Scheduler::tellBegun(std::uint32_t site, std::size_t attempts, std::uint64_t time,
+                          bool disabled) {
+    if (!watched(site)) return;
+    for (; attempts != 0; --attempts) {
+        tell({.kind = AssertionEvent::Kind::Start, .site = site, .time = time, .start = time});
+        if (disabled)
+            tell({.kind = AssertionEvent::Kind::Disabled,
+                  .site = site,
+                  .time = time,
+                  .start = time});
     }
 }
 
@@ -412,22 +605,35 @@ void Scheduler::takeStep(std::uint32_t id, const Property::Step& step) {
     constexpr std::uint8_t kActions = kSitePass | kSiteVacuousPass | kSiteFail;
     auto& actions = state.actions;
     if (starts.count() != 0) {
+        if (assertionWatcher_ && binding.site != UINT32_MAX)
+            state.begun.emplace_back(engine.nextAttempt(), step.time);
         if (!binding.future) counts.attempts += starts.count();
         if (actions.empty() || actions.back().second != (site & kActions))
             actions.emplace_back(engine.nextAttempt(), static_cast<std::uint8_t>(site & kActions));
     }
     if (binding.future ? step.disabled
                        : binding.disable && binding.test(binding.frame, binding.predicates)) {
+        tellEnds(state, AttemptEnd::Disabled, step.time);
+        tellBegun(binding.site, starts.count(), step.time, true);
         counts.disabled += starts.count() + engine.disableAll();
+        state.begun.clear();
         if (binding.expect) endDisabledExpects(id);
         if (!late && engine.detects() && !engine.idle(hooks)) overLimit();
         return;
     }
     propertyResolved_.clear();
     propertyCalls_.clear();
-    if (!engine.step(hooks, starts, propertyResolved_, &propertyCalls_)) {
+    propertySteps_.clear();
+    const auto watching = watched(binding.site);
+    if (!engine.step(hooks, starts, propertyResolved_, &propertyCalls_,
+                     (watching & (kWatchFailures | kWatchSteps)) != 0 ? &propertySteps_
+                                                                      : nullptr)) {
         overLimit();
         return;
+    }
+    if (watching != 0) {
+        tellBegun(binding.site, starts.count(), step.time, false);
+        tellSteps(state, step);
     }
     for (auto& call : propertyCalls_)
         schedulePropertyCall({id, call.item, std::move(call.valuation), {}});
@@ -471,6 +677,10 @@ void Scheduler::takeStep(std::uint32_t id, const Property::Step& step) {
     while (drop + 1 < actions.size() && actions[drop + 1].first <= oldest)
         ++drop;
     actions.erase(actions.begin(), actions.begin() + static_cast<std::ptrdiff_t>(drop));
+    drop = 0;
+    while (drop + 1 < state.begun.size() && state.begun[drop + 1].first <= oldest)
+        ++drop;
+    state.begun.erase(state.begun.begin(), state.begun.begin() + static_cast<std::ptrdiff_t>(drop));
 }
 
 void Scheduler::queueProperty(ProcessId p, std::uint32_t property,
@@ -539,8 +749,10 @@ void Scheduler::setAssertionSites(std::vector<AssertionSite> sites,
 // site is reached by its types and by its place: without a list, from the
 // top scopes; with one, from each scope named (levels as $dumpvars counts
 // them, WAVEFORM.md 4) or as the site named.
-bool Scheduler::assertControl(std::uint32_t control, std::uint32_t types, std::uint32_t directives,
-                              std::uint32_t levels, std::span<const AssertionTarget> targets) {
+bool Scheduler::assertControl(AssertionControl control, std::uint32_t types,
+                              std::uint32_t directives, std::uint32_t levels,
+                              std::span<const AssertionTarget> targets) {
+    std::vector<std::uint32_t> reached;
     const auto n = static_cast<std::uint32_t>(siteScopes_.size());
     // The level of row r below root, or 0 when r is not inside it.
     const auto level = [&](std::uint32_t r, std::uint32_t root) -> std::uint32_t {
@@ -556,11 +768,8 @@ bool Scheduler::assertControl(std::uint32_t control, std::uint32_t types, std::u
         const std::uint32_t l = level(r, root);
         return l != 0 && (levels == 0 || l <= levels);
     };
-    bool ok = true;
     for (std::uint32_t s = 0; s < sites_.size(); ++s) {
         const AssertionSite& site = sites_[s];
-        const bool expect = site.type == 16;
-        const bool report = site.directive == 0 && !expect;
         if ((site.type & types) == 0 || (site.directive != 0 && (site.directive & directives) == 0))
             continue;
         bool placed = false;
@@ -576,40 +785,126 @@ bool Scheduler::assertControl(std::uint32_t control, std::uint32_t types, std::u
         }
         for (const AssertionTarget& t : targets)
             placed = placed || (t.site ? t.id == s : site.scope < n && within(site.scope, t.id));
-        if (!placed) continue;
-        std::uint8_t& state = siteStates_[s];
-        if (control == 2) {
-            state &= static_cast<std::uint8_t>(~kSiteLocked);
-            continue;
-        }
-        if (state & kSiteLocked) continue;
-        // The action controls do not reach violation reports; On, Off and
-        // Kill do not reach an expect.
-        if ((report && control >= 6) || (expect && control < 6 && control > 2)) continue;
-        switch (control) {
-            case 1: state |= kSiteLocked; break;
-            case 3: state |= kSiteOn; break;
-            case 4: state &= static_cast<std::uint8_t>(~kSiteOn); break;
-            case 5: {
-                state &= static_cast<std::uint8_t>(~kSiteOn);
-                for (auto& property : properties_)
-                    if (property.binding.site == s && property.engine) {
-                        endAttempts(property);
-                        property.matured = 0;
-                        property.maturedWith.clear();
-                    }
-                ok = discardDeferredAssertions(std::nullopt, kNone, s) && ok;
-                break;
-            }
-            case 6: state |= kSitePass | kSiteVacuousPass; break;
-            case 7: state &= static_cast<std::uint8_t>(~(kSitePass | kSiteVacuousPass)); break;
-            case 8: state |= kSiteFail; break;
-            case 9: state &= static_cast<std::uint8_t>(~kSiteFail); break;
-            case 10: state |= kSitePass; break;
-            case 11: state &= static_cast<std::uint8_t>(~kSiteVacuousPass); break;
-            default: break;
-        }
+        if (placed) reached.push_back(s);
     }
+    return controlAssertions(control, reached, targets.empty());
+}
+
+std::vector<std::uint32_t> Scheduler::assertionSitesOf(std::uint32_t types) const {
+    std::vector<std::uint32_t> found;
+    for (std::uint32_t site = 0; site < sites_.size(); ++site)
+        if ((sites_[site].type & types) != 0) found.push_back(site);
+    return found;
+}
+
+bool Scheduler::controlAssertions(AssertionControl control, std::span<const std::uint32_t> sites,
+                                  bool all) {
+    bool ok = true;
+    for (const auto site : sites)
+        ok = controlSite(site, control, !all) && ok;
+    // Table 20-8: without a list of assertions, one of the assertion system.
+    if (all) tell({.control = control, .time = time_, .start = time_});
+    tellAssertions();
+    return ok;
+}
+
+// What a control does to one assertion (20.11, 39.5), whoever asks for it.
+bool Scheduler::controlSite(std::uint32_t s, AssertionControl control, bool named) {
+    using C = AssertionControl;
+    std::uint8_t& state = siteStates_[s];
+    const AssertionSite& site = sites_[s];
+    const bool expect = site.type == 16;
+    const bool report = site.directive == 0 && !expect;
+    if (state & kSiteEnded) return true;
+    if ((state & kSiteLocked) && control != C::Unlock && control != C::End) return true;
+    // The action controls do not reach violation reports; On, Off and Kill do
+    // not reach an expect.
+    const bool acts = control >= C::PassOn && control <= C::VacuousOff;
+    if ((report && acts) || (expect && !acts && control != C::Lock && control != C::Unlock))
+        return true;
+    bool ok = true;
+    const auto discard = [&](AttemptEnd how) {
+        if (auto* property = propertyOf(s)) {
+            endAttempts(*property, how);
+            property->matured = 0;
+            property->maturedWith.clear();
+        }
+        ok = discardResults(s, how == AttemptEnd::Killed);
+    };
+    const auto without = [&](unsigned bits) { state = static_cast<std::uint8_t>(state & ~bits); };
+    switch (control) {
+        case C::None: break;
+        case C::Lock: state |= kSiteLocked; break;
+        case C::Unlock: without(kSiteLocked); break;
+        case C::On: state |= kSiteOn; break;
+        case C::Off: without(kSiteOn); break;
+        case C::Kill:
+            without(kSiteOn);
+            discard(AttemptEnd::Killed);
+            break;
+        case C::PassOn: state |= kSitePass | kSiteVacuousPass; break;
+        case C::PassOff: without(kSitePass | kSiteVacuousPass); break;
+        case C::FailOn: state |= kSiteFail; break;
+        case C::FailOff: without(kSiteFail); break;
+        case C::NonvacuousOn: state |= kSitePass; break;
+        case C::VacuousOff: without(kSiteVacuousPass); break;
+        case C::Reset:
+            state = kSiteDefault;
+            steppedAttempts_.erase(s);
+            discard(AttemptEnd::Discarded);
+            break;
+        case C::End:
+            state = kSiteEnded;
+            discard(AttemptEnd::Discarded);
+            break;
+    }
+    if (named) tell({.control = control, .site = s, .time = time_, .start = time_});
+    return ok;
+}
+
+// Drops what a deferred assertion has on the queues (39.5.3). Each result that
+// VPI waits for is an attempt, which began at this time.
+bool Scheduler::discardResults(std::uint32_t site, bool kill) {
+    if (kill && watched(site))
+        for (const auto& process : processes_)
+            for (const auto& report : process.pending)
+                if (report.site == site && report.result)
+                    tell({.kind = AssertionEvent::Kind::Kill,
+                          .site = site,
+                          .time = time_,
+                          .start = time_});
+    return discardDeferredAssertions(std::nullopt, kNone, site);
+}
+
+void Scheduler::killAttempt(Property& property, std::uint64_t start, std::uint64_t time) {
+    if (!property.engine) return;
+    for (const auto attempt : property.engine->liveAttempts())
+        if (startOf(property.begun, attempt) == start && property.engine->disable(attempt)) {
+            ++property.counts.disabled;
+            tell({.kind = AssertionEvent::Kind::Kill,
+                  .site = property.binding.site,
+                  .time = time,
+                  .start = start});
+        }
+}
+
+bool Scheduler::killAttempts(std::uint32_t site, std::uint64_t start) {
+    if (site >= sites_.size() || (siteStates_[site] & (kSiteLocked | kSiteEnded)) != 0) return true;
+    bool ok = true;
+    if (auto* property = propertyOf(site)) {
+        if (property->steps.empty()) {
+            killAttempt(*property, start, time_);
+        } else {
+            // As endAttempts: what does not end at the steps that wait.
+            auto& step = property->steps.emplace_back();
+            step.ends = AttemptEnd::Killed;
+            step.only = start;
+            step.time = time_;
+        }
+    } else if (start == time_) {
+        ok = discardResults(site, true);
+    }
+    tellAssertions();
     return ok;
 }
 

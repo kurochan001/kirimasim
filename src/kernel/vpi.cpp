@@ -728,6 +728,7 @@ void Vpi::beginRuntime() {
     if (!impl_ || impl_->runtime || !endCompile()) return;
     auto& h = *impl_;
     h.runtime = true;
+    context_.scheduler().watchAssertions(&Impl::tellAssertion, &h);
     for (std::uint32_t i = 0; i < h.callbacks.size(); ++i) {
         auto& cb = *h.callbacks[i];
         if (!cb.live) continue;
@@ -744,6 +745,7 @@ void Vpi::start() {
     const auto count = impl_->callbacks.size();
     for (std::uint32_t i = 0; i < count; ++i)
         if (impl_->callbacks[i]->data.reason == cbStartOfSimulation) dispatch(i, 1);
+    impl_->startAssertions();
 }
 void Vpi::finish() {
     if (!impl_ || impl_->finished) return;
@@ -753,6 +755,7 @@ void Vpi::finish() {
     const auto count = impl_->callbacks.size();
     for (std::uint32_t i = 0; i < count; ++i)
         if (impl_->callbacks[i]->data.reason == cbEndOfSimulation) dispatch(i, 1);
+    impl_->finishAssertions();
 }
 void Vpi::timeFormatCall(const TimeFormat& format, bool hasArguments) {
     if (!enabled()) return;

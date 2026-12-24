@@ -1255,8 +1255,21 @@ bool PropertyEngine::value(std::uint32_t pred, std::uint32_t env) {
     return v;
 }
 
+bool PropertyEngine::read(std::uint32_t pred, std::uint32_t env, bool negated) {
+    const bool holds = value(pred, env) != negated;
+    if (reading_ && collecting_) collecting_->emplace_back(holds ? 1U : 0U, pred | kRead);
+    return holds;
+}
+
+std::uint32_t PropertyEngine::stateOf(std::uint32_t n) {
+    const auto [entry, made] = states_.try_emplace(n, nextState_);
+    if (made) ++nextState_;
+    return entry->second;
+}
+
 // The calls a derivation or progression reaches, kept per residual for the
-// event so that each attempt that reaches a residual makes them (16.11).
+// event so that each attempt that reaches a residual makes them (16.11), and
+// the predicates it reads.
 void PropertyEngine::note(std::uint32_t n) {
     if (collecting_ && n < effectsAt_.size() && effectsAt_[n] == event_)
         collecting_->insert(collecting_->end(), effects_[n].begin(), effects_[n].end());
@@ -1282,12 +1295,12 @@ std::uint32_t PropertyEngine::derive(std::uint32_t id, bool top) {
     if (top) {
         if (id < topDerived_.size() && topDerived_[id] != kNone) return topDerived_[id];
     } else if (id < at.size() && at[id] == event_) {
-        if (calls_) note(id);
+        if (keepsEffects()) note(id);
         return cache[id];
     }
     auto* outer = collecting_;
     std::vector<Effect> mine;
-    collecting_ = calls_ && !top ? &mine : nullptr;
+    collecting_ = keepsEffects() && !top ? &mine : nullptr;
     auto r = deriveNode(id, top);
     if (top) {
         collecting_ = outer;
@@ -1305,7 +1318,7 @@ std::uint32_t PropertyEngine::derive(std::uint32_t id, bool top) {
     }
     at[id] = event_;
     cache[id] = r;
-    if (calls_) keepEffects(id, std::move(mine));
+    if (keepsEffects()) keepEffects(id, std::move(mine));
     return r;
 }
 
@@ -1320,7 +1333,7 @@ std::uint32_t PropertyEngine::deriveNode(std::uint32_t id, bool top) {
         // A leaf waits for its clock; that every one comes is taken for `top`.
         case Kind::SBool:
             if (!top && !ticks(n.clock)) return id;
-            return top || value(n.pred, n.env) != n.flag ? eps(n.env) : empty_;
+            return top || read(n.pred, n.env, n.flag) ? eps(n.env) : empty_;
         case Kind::STrue: return top || ticks(n.clock) ? eps(n.env) : id;
         case Kind::SEnds: {
             if (!top && !ticks(n.clock)) return id;
@@ -1432,12 +1445,12 @@ bool PropertyEngine::viable(std::uint32_t id) {
 std::uint32_t PropertyEngine::progress(std::uint32_t id) {
     if (isConst(id)) return id;
     if (id < progressedAt_.size() && progressedAt_[id] == event_) {
-        if (calls_) note(id);
+        if (keepsEffects()) note(id);
         return progressed_[id];
     }
     auto* outer = collecting_;
     std::vector<Effect> mine;
-    if (calls_) collecting_ = &mine;
+    if (keepsEffects()) collecting_ = &mine;
     const auto r = progressNode(id);
     collecting_ = outer;
     if (progressedAt_.size() <= id) {
@@ -1446,7 +1459,7 @@ std::uint32_t PropertyEngine::progress(std::uint32_t id) {
     }
     progressedAt_[id] = event_;
     progressed_[id] = r;
-    if (calls_) keepEffects(id, std::move(mine));
+    if (keepsEffects()) keepEffects(id, std::move(mine));
     return r;
 }
 
@@ -1537,7 +1550,7 @@ std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
             // (16.13.2).
             if (!ticks(n.clock)) break;
             // Without an else, a false condition is a vacuous success (16.14.8 g).
-            r = value(n.pred, n.env) ? progress(n.a) : n.flag ? progress(n.b) : trueV_;
+            r = read(n.pred, n.env, false) ? progress(n.a) : n.flag ? progress(n.b) : trueV_;
             break;
         case Kind::PShift:
             if (!ticks(n.clock)) break;
@@ -1583,7 +1596,7 @@ std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
             break;
         case Kind::PAccept:
         case Kind::PReject: {
-            if (ticks(n.clock) && value(n.pred, n.env)) {
+            if (ticks(n.clock) && read(n.pred, n.env, false)) {
                 r = n.kind == Kind::PAccept ? trueV_ : falseV_;
                 break;
             }
@@ -1639,9 +1652,11 @@ void PropertyEngine::begin(const Hooks& hooks, bool detect) {
 }
 
 bool PropertyEngine::step(const Hooks& hooks, const Starts& starts, std::vector<Resolved>& out,
-                          std::vector<Call>* calls) {
+                          std::vector<Call>* calls, std::vector<Step>* steps) {
+    reading_ = steps != nullptr;
     begin(hooks, !starts.late);
-    const std::size_t first = starts.late ? attempts_.size() : 0;
+    const std::size_t begun = attempts_.size();
+    const std::size_t first = starts.late ? begun : 0;
     for (std::size_t i = 0; i < starts.plain; ++i)
         attempts_.push_back({serial_++, root_, 0});
     for (const auto& valuation : starts.captured) {
@@ -1650,20 +1665,21 @@ bool PropertyEngine::step(const Hooks& hooks, const Starts& starts, std::vector<
             {serial_++, matches_ ? this->start(code_, env) : startProperty(code_, env), env});
     }
     std::size_t kept = first, distinct = 0;
-    const auto keep = [&](std::uint64_t serial, std::uint32_t node, std::uint32_t env) {
+    const auto keep = [&](std::uint64_t serial, std::uint32_t node, std::uint32_t env,
+                          bool matched) {
         if (keptAt_.size() <= node) keptAt_.resize(nodes_.size(), UINT64_MAX);
         if (keptAt_[node] != event_) {
             keptAt_[node] = event_;
             ++distinct;
         }
-        attempts_[kept++] = {serial, node, env};
+        attempts_[kept++] = {serial, node, env, matched};
     };
     std::vector<Effect> mine;
     bool over = false;
     for (std::size_t i = first; i < attempts_.size(); ++i) {
-        const auto [serial, node, env] = attempts_[i];
+        const auto [serial, node, env, matched] = attempts_[i];
         mine.clear();
-        collecting_ = calls_ && calls ? &mine : nullptr;
+        collecting_ = (calls_ && calls) || steps ? &mine : nullptr;
         std::optional<Outcome> outcome;
         std::uint32_t next = kNone;
         std::uint64_t passes = 1;
@@ -1693,6 +1709,20 @@ bool PropertyEngine::step(const Hooks& hooks, const Starts& starts, std::vector<
                 next = r;
         }
         collecting_ = nullptr;
+        if (steps) {
+            Step step{serial, {}, i >= begun ? 0 : stateOf(node)};
+            const auto reads = std::ranges::partition(
+                mine, [](const Effect& effect) { return (effect.second & kRead) == 0; });
+            for (const auto& [holds, item] : reads)
+                step.read.emplace_back(item & ~kRead, holds != 0);
+            std::ranges::sort(step.read);
+            step.read.erase(std::ranges::unique(step.read).begin(), step.read.end());
+            mine.erase(reads.begin(), reads.end());
+            const bool passes = outcome && *outcome != Outcome::Fail;
+            step.to = passes ? 1 : next != kNone ? stateOf(next) : step.from;
+            step.unmatched = matches_ && !outcome && !matched && next == kNone;
+            steps->push_back(std::move(step));
+        }
         // Calls in the order of their items, and for each, of the values of
         // their contexts (UNSPECIFIED.md L9), whatever order they were
         // interned in.
@@ -1702,13 +1732,13 @@ bool PropertyEngine::step(const Hooks& hooks, const Starts& starts, std::vector<
         });
         mine.erase(std::unique(mine.begin(), mine.end()), mine.end());
         for (const auto& [at, item] : mine)
-            calls->push_back({serial, item, valuation(at)});
+            if (calls) calls->push_back({serial, item, valuation(at)});
         if (outcome) {
             Resolved resolved{serial, *outcome};
             if (env != 0) resolved.captured = envs_[env];
             out.insert(out.end(), passes, resolved);
         }
-        if (next != kNone) keep(serial, next, env);
+        if (next != kNone) keep(serial, next, env, matched || outcome);
     }
     attempts_.resize(kept);
     residualsPeak_ = std::max(residualsPeak_, distinct);
@@ -1726,6 +1756,14 @@ std::size_t PropertyEngine::disableAll() {
     const auto n = attempts_.size();
     attempts_.clear();
     return n;
+}
+
+std::vector<std::uint64_t> PropertyEngine::liveAttempts() const {
+    std::vector<std::uint64_t> live;
+    live.reserve(attempts_.size());
+    for (const auto& attempt : attempts_)
+        live.push_back(attempt.serial);
+    return live;
 }
 
 bool PropertyEngine::live(std::uint64_t attempt) const {
@@ -1863,6 +1901,11 @@ void PropertyEngine::collect() {
         d.code = renumber[d.code];
         d.residual = renumber[d.residual];
     }
+    // What is reached again after no attempt had it has a new number.
+    std::map<std::uint32_t, std::uint32_t> states;
+    for (const auto& [node, number] : states_)
+        if (live[node]) states.emplace(renumber[node], number);
+    states_ = std::move(states);
     started_.clear();
     flows_.clear();
     flowKnown_.clear();

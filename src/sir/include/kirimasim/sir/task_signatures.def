@@ -51,6 +51,7 @@ KIRIMASIM_TASK_SIGNATURE(SFormatRuntime, StringOrBits, Format, Scope, Text, U64,
 KIRIMASIM_TASK_SIGNATURE(AssertProperty, Void, Special)
 KIRIMASIM_TASK_SIGNATURE(AssertControl, Void, Special)
 KIRIMASIM_TASK_SIGNATURE(AssertQueue, Void, Special)
+KIRIMASIM_TASK_SIGNATURE(AssertResult, Void, Special)
 KIRIMASIM_TASK_SIGNATURE(AssertSite, Integral, Fixed, U32)
 KIRIMASIM_TASK_SIGNATURE(CheckerFree, Void, Special)
 KIRIMASIM_TASK_SIGNATURE(CoverageNew, U64, Special)
