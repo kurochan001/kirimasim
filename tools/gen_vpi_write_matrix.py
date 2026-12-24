@@ -338,6 +338,26 @@ def strengths():
             yield (f'strength_{name}_{"force" if mode == FORCE else "deposit"}', text, expected)
 
 
+def taken():
+    """A force of VPI takes the net from a statement, whose operands no longer
+    reach it, and a statement takes it back with a strength of its own
+    (10.6.2, 38.34)."""
+    drives = {'held': 'for (genvar i = 0; i < 3; ++i) assign n[i] = d[i];',
+              'network': 'for (genvar i = 0; i < 3; ++i) begin assign n[i] = d[i]; '
+                         'assign n[i] = d[i]; end'}
+    for name, drive in drives.items():
+        yield (f'taken_{name}', f'''module top; logic d[3] = '{{0, 0, 0}}, a = 1, b = 1; wire n[3];
+{drive}
+initial begin #1 force n[0] = a; force n[2] = b; #1 $put(n[2], "0", {FORCE}); #1 b = 0; #1 b = 1;
+#1 $display("%b%b%b", n[0], n[1], n[2]); a = 0; #1 $display("%b%b%b", n[0], n[1], n[2]);
+$put(n[2], "z", {RELEASE}); #1 $display("%b%b%b", n[0], n[1], n[2]);
+$strength(n[2], 1, 1, 8, {FORCE}); $strengths("given", n[2]); #1 force n[2] = b;
+#1 $strengths("stated", n[2]); $strength(n[2], 1, 1, 4, {FORCE}); $strengths("given", n[2]);
+$put(n[2], "1", {FORCE}); $strengths("plain", n[2]); end endmodule
+''', ['100', '000', 'vpi released 0', '000', 'given 1:00:08 scalar 1', 'stated 1:00:40 scalar 1',
+      'given 1:00:04 scalar 1', 'plain 1:00:40 scalar 1'])
+
+
 def members():
     """A member of a packed structure that is an argument is the object that
     its name finds (37.16, 37.17)."""
@@ -519,6 +539,7 @@ def cases():
                 yield f'deposit_{shape}_{drivers}', *both(deposited(shape, drivers))
     yield from layered()
     yield from strengths()
+    yield from taken()
     yield from members()
     yield from scalars()
     yield from followed()
