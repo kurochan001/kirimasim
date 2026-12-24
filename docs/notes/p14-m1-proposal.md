@@ -2,7 +2,7 @@
 
 [日本語](p14-m1-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-24. Base `1a0fe8abd`. Status: **approved on 2026-12-24**, with the recommended answer to each question; not started. It covers milestone M1 of the [P14 plan](p14-integrated-debug-plan.md) and uses the [results of M0](p14-m0-measurements.md). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note. The specification text of each step is shown to the maintainer before it is implemented.
+Date: 2026-12-24. Base `1a0fe8abd`. Status: **approved on 2026-12-24**, with the recommended answer to each question; complete since 2026-12-26, see the [results](p14-m1-measurements.md). It covers milestone M1 of the [P14 plan](p14-integrated-debug-plan.md) and uses the [results of M0](p14-m0-measurements.md). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note. The specification text of each step is shown to the maintainer before it is implemented.
 
 ## Summary
 

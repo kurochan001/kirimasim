@@ -2,7 +2,7 @@
 
 [English](p14-integrated-debug-plan.md) · 英語版が正本で、これはその日本語版です。食い違ったときは英語版に従います。
 
-日付：2026-12-01。基準 `d40be856`。状態：2026-12-23 に保守者が承認。順序は M0 を先にし、決定は「承認」に記録。M0 は[測定済み](p14-m0-measurements.ja.md)で、[M1 の提案書](p14-m1-proposal.ja.md)は 2026-12-24 に承認。kirimasim、波形ビューア Surfer、VS Code を組み合わせて統合デバッグ環境を作る計画と、その回路図の作り方を求める、2026-12-01 の保守者の依頼で書きました。使えるオープンソースの部品の調査（「出典」を参照）に基づいています。このノートでは `docs/spec/`、`CLAUDE.md`、コードのいずれも変更しません。必要な改訂は「承認」に挙げ、人が承認してから行います。
+日付：2026-12-01。基準 `d40be856`。状態：2026-12-23 に保守者が承認。順序は M0 を先にし、決定は「承認」に記録。M0 は[測定済み](p14-m0-measurements.ja.md)で、M1（[提案書](p14-m1-proposal.ja.md)）は 2026-12-26 に完了（[結果](p14-m1-measurements.ja.md)）。kirimasim、波形ビューア Surfer、VS Code を組み合わせて統合デバッグ環境を作る計画と、その回路図の作り方を求める、2026-12-01 の保守者の依頼で書きました。使えるオープンソースの部品の調査（「出典」を参照）に基づいています。このノートでは `docs/spec/`、`CLAUDE.md`、コードのいずれも変更しません。必要な改訂は「承認」に挙げ、人が承認してから行います。
 
 ## 目的
 
@@ -81,7 +81,7 @@ kirimasim には、その下の層があるか、計画があります。[P8](p8
 
 ## プラットフォーム
 
-拡張機能は Linux、macOS、Windows の VS Code で動きます。Python のサービスは kirimasim が動く Linux と macOS で動きます。Windows では、kirimasim とサービスを VS Code のリモート開発（SSH か WSL）で動かし、表示は手元のマシンで行います。M1 で確かめます（未確認）。
+拡張機能は Linux、macOS、Windows の VS Code で動きます。Python のサービスは kirimasim が動く Linux と macOS で動きます。Windows では、kirimasim とサービスを VS Code のリモート開発（SSH か WSL）で動かし、表示は手元のマシンで行います。M1 の回路図は、WSL2 では試験用のシミュレーターだけで確かめました（[結果](p14-m1-measurements.ja.md#残り)）。
 
 ## 対象外
 

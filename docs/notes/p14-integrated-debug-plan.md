@@ -2,7 +2,7 @@
 
 [日本語](p14-integrated-debug-plan.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-01. Base `d40be856`. Status: approved by the maintainer on 2026-12-23, with M0 first in the order and the decisions recorded in "Approvals"; M0 is [measured](p14-m0-measurements.md), and the [M1 proposal](p14-m1-proposal.md) was approved on 2026-12-24. Written at the maintainer's request of 2026-12-01 for a plan that brings kirimasim, the Surfer waveform viewer and VS Code together into an integrated debug environment, and for how its schematics are made. It follows an investigation of the open-source parts available (see "Sources"). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals" and are made only after a person approves them.
+Date: 2026-12-01. Base `d40be856`. Status: approved by the maintainer on 2026-12-23, with M0 first in the order and the decisions recorded in "Approvals"; M0 is [measured](p14-m0-measurements.md), and M1 ([proposal](p14-m1-proposal.md)) is complete since 2026-12-26 ([results](p14-m1-measurements.md)). Written at the maintainer's request of 2026-12-01 for a plan that brings kirimasim, the Surfer waveform viewer and VS Code together into an integrated debug environment, and for how its schematics are made. It follows an investigation of the open-source parts available (see "Sources"). Nothing in `docs/spec/`, `CLAUDE.md` or the code changes with this note; the amendments it needs are listed in "Approvals" and are made only after a person approves them.
 
 ## Purpose
 
@@ -81,7 +81,7 @@ These become part of a phase only through that phase's approved proposal.
 
 ## Platforms
 
-The extension runs in VS Code on Linux, macOS and Windows. The Python service runs where kirimasim runs, on Linux and macOS. On Windows, kirimasim and the service run through VS Code's remote development (SSH or WSL), with the views on the local machine; M1 checks this (not confirmed).
+The extension runs in VS Code on Linux, macOS and Windows. The Python service runs where kirimasim runs, on Linux and macOS. On Windows, kirimasim and the service run through VS Code's remote development (SSH or WSL), with the views on the local machine. M1 ran its schematics over WSL2 with a stand-in for the simulator only ([results](p14-m1-measurements.md#open)).
 
 ## Out of scope
 
