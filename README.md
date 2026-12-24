@@ -62,14 +62,15 @@ describes the motivation and approach to AI-assisted development.
 
 ## Related repositories
 
-[kirima-meta](https://github.com/kurochan001/kirima-meta) tracks revisions across eleven repositories, including kirimasim.
+[kirima-meta](https://github.com/kurochan001/kirima-meta) tracks revisions across 17 repositories, including kirimasim.
 To use kirimasim on its own, follow the [build instructions](#building) in this repository.
 
 To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync --locked` from the root of kirima-meta.
-[Baseline `2026.12.1`](https://github.com/kurochan001/kirima-meta/blob/b0da79695d9199122cf5a9d8840fe8ccd28cb1c6/manifest.lock.json) awaits integration testing.
+[Baseline `2026.12.1`](https://github.com/kurochan001/kirima-meta/blob/b0da79695d9199122cf5a9d8840fe8ccd28cb1c6/manifest.lock.json) awaits integration testing and records 11 of them.
+The [kirima-meta overview](https://github.com/kurochan001/kirima-meta/blob/main/docs/repositories.en.md) lists the stage of each repository and the file formats they exchange.
 [Revisions run together](docs/COMPATIBILITY.md) lists the combinations we have tested.
 
-![The teal outline contains the 11 repositories tracked by kirima-meta. kirimasim uses a slang fork, runs tests and RTL examples, and loads kirimasim-ams through VPI to connect to kirimaspice. FMI integration is planned. Regression and benchmark tools run kirimasim, and UNR reads its results. Upstream slang, three formal verification projects, the VS Code extension, the UVM environment template and the planned kirima-uvm library are outside the outline.](docs/diagrams/related-repositories.svg)
+![The teal outline contains the 17 repositories tracked by kirima-meta. kirimasim uses a slang fork, runs tests and RTL examples, and loads kirimasim-ams through VPI to connect to kirimaspice. FMI integration is planned. Regression and benchmark tools run kirimasim, and UNR reads its results. The two bottom rows show three formal verification projects, the VS Code extension, the UVM environment template and the kirima-uvm library. Upstream slang is outside the outline.](docs/diagrams/related-repositories.svg)
 
 | Repository | What it is | How it relates to kirimasim |
 | --- | --- | --- |
@@ -85,7 +86,7 @@ To reproduce the recorded revisions locally, run `python3 scripts/meta.py sync -
 | [kirimasim-fmi](https://github.com/kurochan001/kirimasim-fmi) | An FMI 3 co-simulation master in Python: it steps FMI 3 Co-Simulation FMUs together, with early return and rollback for events. At its M0 it drives only a mock backend | Not directly: it is to run the FMUs that kirimasim-ams is planned to make (kirimasim-ams M14–M16), with FMUs made by other tools |
 | [kirimasim-bench](https://github.com/kurochan001/kirimasim-bench) | Measures simulator speed and memory use on the same designs | In Ubuntu CI, kirimasim, Icarus Verilog and Verilator produced matching Ibex output. See [performance measurements](docs/BENCHMARKS.md) for existing speed comparisons |
 
-The **kirima family** also includes six repositories outside the `kirima-meta` manifest.
+`kirima-meta` also manages these six repositories for formal verification, VS Code and UVM.
 
 | Repository | Role |
 | --- | --- |
@@ -93,8 +94,8 @@ The **kirima family** also includes six repositories outside the `kirima-meta` m
 | [kirimasim-formal-native](https://github.com/kurochan001/kirimasim-formal-native) | An independent bounded model checker using slang and Z3. |
 | [kirimasim-formal-tests](https://github.com/kurochan001/kirimasim-formal-tests) | Checks both tools against shared expectations and replays counterexamples in kirimasim. |
 | [kirimasim-vscode](https://github.com/kurochan001/kirimasim-vscode) | A VS Code extension whose stages V0 to V2 are accepted. It runs simulations and formal checks, displays saved simulation, formal, coverage, UNR and regression results, and opens waveforms in Surfer. The plan of the integrated debugger (P14) is approved, and its first prototype is measured. |
-| [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template) | A template of a UVM verification environment for blocks of an SoC, from the verification plan to sign-off, using kirimasim and the tools around it. It is under development: the specification of its example design, a small DMA engine, is written, and the environment itself is not there yet. |
-| [kirima-uvm](https://github.com/kurochan001/kirima-uvm) | A planned SystemVerilog UVM library based on Accellera UVM 2020.3.2. It aims to improve IEEE 1800.2-2020 conformance and simulation speed. |
+| [kirimasim-uvm-template](https://github.com/kurochan001/kirimasim-uvm-template) | A template of a UVM verification environment for blocks of an SoC, from the verification plan to sign-off, using kirimasim and the tools around it. The environment of its example design, a small DMA engine, runs on the pinned kirimasim 0.7.1. The current version is the 0.0.0 prerelease. |
+| [kirima-uvm](https://github.com/kurochan001/kirima-uvm) | A SystemVerilog UVM library based on Accellera UVM 2020.3.2 that aims to improve IEEE 1800.2-2020 conformance and simulation speed. A compatible mode behaves like the official library, and a fix mode follows the standard more closely. Fixes are in progress, and there is no release yet. |
 
 ## Phases
 

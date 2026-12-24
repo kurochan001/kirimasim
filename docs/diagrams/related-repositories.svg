@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 893" role="img" aria-labelledby="title description" xml:lang="en">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 902" role="img" aria-labelledby="title description" xml:lang="en">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim and related repositories</title>
-  <desc id="description">The teal outline contains the 11 repositories tracked by kirima-meta. kirimasim uses a slang fork, runs tests and RTL examples, and loads kirimasim-ams through VPI to connect to kirimaspice. FMI integration is planned. Regression and benchmark tools run kirimasim, and UNR reads its results. Upstream slang, three formal verification projects, the VS Code extension, the UVM environment template and the planned kirima-uvm library are outside the outline.</desc>
+  <desc id="description">The teal outline contains the 17 repositories tracked by kirima-meta. kirimasim uses a slang fork, runs tests and RTL examples, and loads kirimasim-ams through VPI to connect to kirimaspice. FMI integration is planned. Regression and benchmark tools run kirimasim, and UNR reads its results. The two bottom rows show three formal verification projects, the VS Code extension, the UVM environment template and the kirima-uvm library. Upstream slang is outside the outline.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
@@ -29,13 +29,13 @@
     .tool { fill: #fdf3e6; stroke: #c58a2e; }
     .sister { fill: #f6edf7; stroke: #9a5ba5; }
   </style>
-  <rect x="1" y="1" width="1038" height="891" rx="18" fill="#fff" stroke="#e0e8ec"/>
+  <rect x="1" y="1" width="1038" height="900" rx="18" fill="#fff" stroke="#e0e8ec"/>
   <text x="35" y="48" class="heading">kirimasim and related repositories</text>
   <text x="35" y="78" class="note">The teal outline marks the repositories managed by kirima-meta. Arrows point to the repositories each one uses or runs.</text>
 
-  <path class="scope" d="M 387 96 H 1009 Q 1026 96 1026 113 V 621 Q 1026 638 1009 638 H 33 Q 16 638 16 621 V 239 Q 16 222 33 222 H 353 Q 370 222 370 205 V 113 Q 370 96 387 96 Z"/>
+  <path class="scope" d="M 387 96 H 1009 Q 1026 96 1026 113 V 868 Q 1026 885 1009 885 H 33 Q 16 885 16 868 V 239 Q 16 222 33 222 H 353 Q 370 222 370 205 V 113 Q 370 96 387 96 Z"/>
   <text x="873.5" y="125" class="label meta">kirima-meta</text>
-  <text x="873.5" y="148" class="detail meta">Revisions, builds and reviews for 11 repos</text>
+  <text x="873.5" y="148" class="detail meta">Revisions, builds and reviews for 17 repos</text>
 
   <path class="link fork" d="M 385 155 H 285"/>
   <path class="link" d="M 520 250 V 198"/>
@@ -106,7 +106,7 @@
   <path class="link" d="M 305 423 H 450 V 350"/>
   <text x="378" y="413" class="edge middle">reads results</text>
 
-  <text x="35" y="677" class="label" style="text-anchor: start">Other projects in the kirima family outside kirima-meta</text>
+  <text x="35" y="677" class="label" style="text-anchor: start">Formal verification, VS Code extension and UVM</text>
   <rect x="24" y="695" width="242" height="83" class="front"/>
   <text x="145" y="729" class="label" style="font-size: 16px">kirimasim-formal</text>
   <text x="145" y="756" class="detail">InFormal fork</text>
@@ -118,11 +118,11 @@
   <text x="645" y="756" class="detail">Compares both and replays traces</text>
   <rect x="774" y="695" width="242" height="83" class="front"/>
   <text x="895" y="729" class="label" style="font-size: 16px">kirimasim-vscode</text>
-  <text x="895" y="756" class="detail">Saved results viewer (V0)</text>
+  <text x="895" y="756" class="detail">Runs tools and shows results</text>
   <rect x="24" y="786" width="492" height="83" class="front"/>
   <text x="270" y="820" class="label" style="font-size: 16px">kirimasim-uvm-template</text>
-  <text x="270" y="847" class="detail">Template of a UVM verification environment (in development)</text>
+  <text x="270" y="847" class="detail">Template of a UVM verification environment (prerelease)</text>
   <rect x="524" y="786" width="492" height="83" class="front"/>
   <text x="770" y="820" class="label" style="font-size: 16px">kirima-uvm</text>
-  <text x="770" y="847" class="detail">SystemVerilog UVM library (planned)</text>
+  <text x="770" y="847" class="detail">UVM library with compatible and fix modes</text>
 </svg>
