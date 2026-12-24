@@ -51,8 +51,9 @@ Each part has a matrix of its own, places × kinds of objects × relations, and 
 | V5 | **SystemVerilog's scopes.** Interfaces, modports, programs, clocking blocks, reference objects, classes and constraints. | #267 | 37.5 to 37.9, 37.15, 37.29 to 37.32, 37.34, 37.48 |
 | V6 | **Assertions.** Declarations and instances of properties and sequences, the callbacks and controls of clause 39. | #268 | 37.49 to 37.57, 39 |
 | V7 | **Running objects.** Threads and frames, callbacks on statements, objects of classes ([proposal](vpi-running-objects-proposal.md)). | #265, #267 | 37.33, 37.43, 37.44, 38.36.1 |
-| V8 | **Values and writes** of #273, among them strings as arguments of system tasks, force and release of selects, and strengths. The bugs [#346](https://github.com/kurochan001/kirimasim/issues/346), [#347](https://github.com/kurochan001/kirimasim/issues/347) and [#348](https://github.com/kurochan001/kirimasim/issues/348). | #273 | 38.15, 38.34 |
+| V8 | **Values and writes** of #273 ([proposal](vpi-values-proposal.md)), among them strings as arguments of system tasks, force and release of selects, and strengths. The bugs [#346](https://github.com/kurochan001/kirimasim/issues/346), [#347](https://github.com/kurochan001/kirimasim/issues/347) and [#348](https://github.com/kurochan001/kirimasim/issues/348). | #273 | 38.15, 38.34 |
 | V9 | **Coverage** (clause 40) and the **compatibility modes** (36.12). | #269, #272 | 36.12, 40 |
+| V10 | **The objects that are left**: definitions and tables of UDPs, attributes, the names of the library, cell and configuration of an instance, and the devices of interconnect delays (added 2026-12-25). | #266, #267 | 37.36, 37.83 |
 
 Saving and restarting (#270) needs the checkpoint of P11 and waits for it. `svdpi.h` (#271) is done but for [three tests](#outside-this-plan).
 

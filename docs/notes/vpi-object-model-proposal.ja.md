@@ -50,8 +50,9 @@ slang の木 ──▶ front: object_model.cpp ──▶ SIR: モデルの行 �
 | V5 | **SystemVerilog のスコープ。** インターフェース、modport、program、クロッキングブロック、参照オブジェクト、クラス、制約。 | #267 | 37.5〜37.9、37.15、37.29〜37.32、37.34、37.48 |
 | V6 | **アサーション。** property と sequence の宣言とインスタンス、39 章のコールバックと制御。 | #268 | 37.49〜37.57、39 |
 | V7 | **動作中のオブジェクト。** スレッドとフレーム、文のコールバック、クラスのオブジェクト（[提案](vpi-running-objects-proposal.ja.md)）。 | #265、#267 | 37.33、37.43、37.44、38.36.1 |
-| V8 | #273 の**値と書き込み**。システムタスクの引数の文字列、選択への force と release、強度など。バグ [#346](https://github.com/kurochan001/kirimasim/issues/346)、[#347](https://github.com/kurochan001/kirimasim/issues/347)、[#348](https://github.com/kurochan001/kirimasim/issues/348) も直します。 | #273 | 38.15、38.34 |
+| V8 | #273 の**値と書き込み**（[提案](vpi-values-proposal.ja.md)）。システムタスクの引数の文字列、選択への force と release、強度など。バグ [#346](https://github.com/kurochan001/kirimasim/issues/346)、[#347](https://github.com/kurochan001/kirimasim/issues/347)、[#348](https://github.com/kurochan001/kirimasim/issues/348) も直します。 | #273 | 38.15、38.34 |
 | V9 | **カバレッジ**（40 章）と**互換モード**（36.12）。 | #269、#272 | 36.12、40 |
+| V10 | **残るオブジェクト**。UDP の定義と表、属性、インスタンスのライブラリ・セル・コンフィギュレーションの名前、相互接続の遅延の素子（2026-12-25 に追加）。 | #266、#267 | 37.36、37.83 |
 
 保存と再開（#270）は P11 のチェックポイントが必要なので、それを待ちます。`svdpi.h`（#271）は、[3 本のテスト](#この計画の外)を除いて済んでいます。
 
