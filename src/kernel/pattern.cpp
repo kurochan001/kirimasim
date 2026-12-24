@@ -174,11 +174,10 @@ PatternFormatResult formatPattern(const PatternValue& value, bool positional,
                 }
                 if (!active.insert(&current).second) return {{}, PatternError::Cycle};
                 frame.opened = true;
+                out += "'{";
                 if (current.kind == Kind::TaggedUnion) {
                     identifier(out, current.tag);
                     if (!current.children.empty()) out += ':';
-                } else {
-                    out += "'{";
                 }
             }
             if (current.kind == Kind::Associative && frame.pendingValue) {
@@ -190,7 +189,7 @@ PatternFormatResult formatPattern(const PatternValue& value, bool positional,
             }
             const auto count = current.kind == Kind::Union ? 1 : current.children.size();
             if (frame.next == count) {
-                if (current.kind != Kind::TaggedUnion) out += '}';
+                out += '}';
                 active.erase(&current);
                 frames.pop_back();
                 continue;

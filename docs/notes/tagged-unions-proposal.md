@@ -57,7 +57,7 @@ This is also the rule for a packed union, and for a continuous assignment at tim
 | `?:` with an x result | Both sides are merged (11.4.11). The names of patterns that were not reached have their type's default value |
 | `unique`, `priority` | The same violation reports as without `matches` (12.5.3) |
 
-`%p` prints `tag:value` (21.2.1.6): `Num:-5`, or `Idle` for a `void` member. A tag that names no member prints as `x`.
+`%p` prints `tag:value` in the braces of an assignment pattern (21.2.1.6): `'{Num:-5}`, or `'{Idle}` for a `void` member. A tag that names no member prints as `x`. The first version printed `Num:-5` without the braces. In a structure that gave `'{it:Num:-5}`, which is no assignment pattern, so it was changed on the same day.
 
 ## Where it is decided
 

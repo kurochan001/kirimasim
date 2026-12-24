@@ -159,7 +159,7 @@ Checked (21.2.1.6): unpacked structures are printed as named assignment patterns
 kirimasim's form (rule of this document):
 
 - Structures: `'{a:1, s:"x"}`. Packed structures too take the same form with member names.
-- Tagged unions, packed and unpacked: `Num:5`, and `Idle` for a `void` member. A tag that names no member is printed as an integral element, so an undefined one is `x` (approved 2026-12-24, [proposal](../notes/tagged-unions-proposal.md)).
+- Tagged unions, packed and unpacked: `'{Num:5}`, and `'{Idle}` for a `void` member. The braces make the output an assignment pattern, as 21.2.1.6 asks, also inside a structure: `'{id:7, it:'{Num:8}}`. A tag that names no member is printed as an integral element, so an undefined one is `x` (approved 2026-12-24, [proposal](../notes/tagged-unions-proposal.md)).
 - Arrays (fixed size, dynamic, queues): `'{1, 2, 3}`. Associative arrays: `'{key:value, ...}` (in key order). Empty dynamic arrays and queues: `'{}`.
 - The separator is `, ` (a comma and one space). No spaces inside the braces.
 - Integral elements are printed in decimal in the smallest width (as `%0d`; x and z are one character by the rule of 3.4). Reals as `%g`.
