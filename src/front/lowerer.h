@@ -24,6 +24,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <unordered_map>
 #include <variant>
 #include <vector>
 
@@ -311,6 +312,8 @@ void forEachArrayElement(const ast::InstanceArraySymbol& a, F&& f) {
 }
 
 class Lowerer {
+    friend class ObjectModel;
+
 public:
     Lowerer(const slang::SourceManager& sm, slang::analysis::AnalysisManager& analysis,
             int precision, const CompileOptions& options)
@@ -324,6 +327,14 @@ public:
     /// The ports of the top-level instances (front.h, TopPort).
     std::vector<TopPort> topPorts(const ast::RootSymbol& root);
     void buildForeignReflection();
+    /// The named blocks of a task or a function, which are scopes (37.12).
+    /// Every row of `foreignObjects` goes in by reflect(), which keeps the first
+    /// of each name for reflected().
+    void reflect(sir::ForeignObject row);
+    sir::ForeignObject* reflected(const std::string& name);
+    void reflectBlocks(const ast::Scope& scope, const std::string& parent, sir::TimeScale scale);
+    /// The rows of the VPI object model (object_model.cpp).
+    void buildObjectModel(const ast::RootSymbol& root);
     void reflectParameters(const ast::Scope& scope, const std::string& name, sir::TimeScale scale);
     void prepareForeignNets();
     void setForeignRoutines(std::span<const ForeignRoutine> routines, bool enabled = false) {
@@ -2319,6 +2330,10 @@ private:
     // Resolve driver destinations after net splitting and port collapse.
     std::vector<sir::ForeignObject> foreignUdps_;
     std::uint32_t foreignSites_ = 0;
+    /// The site of each call to a registered routine, for the object model.
+    // kirimasim: unordered-ok looked up by name only
+    std::unordered_map<std::string, std::size_t> foreignNames_;
+    std::map<const ast::Expression*, std::uint32_t> foreignSiteOf_;
     std::map<const ast::Type*, sir::PatternId> patternLayouts_;
     std::string diags_;
     /// The unsupported diagnostics already given: buffer, offset, text.

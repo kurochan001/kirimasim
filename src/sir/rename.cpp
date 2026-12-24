@@ -83,6 +83,8 @@ std::string renameRoot(Design& design, std::string_view root) {
         rename(object.name);
         rename(object.scope);
     }
+    for (auto& row : design.objectModel)
+        rename(row.declared);
     return {};
 }
 

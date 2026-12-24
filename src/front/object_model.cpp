@@ -1,0 +1,1479 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// The object model of VPI (IEEE 1800-2023 37; VPI_SPEC.md, "The object
+// model"): what each construct of the elaborated design is, in rows that the
+// kernel hands to an application without knowing the constructs.
+#include "lowerer.h"
+#include "slang/ast/Patterns.h"
+#include "slang/ast/expressions/AssignmentExpressions.h"
+#include "slang/ast/expressions/CallExpression.h"
+#include "slang/ast/expressions/ConversionExpression.h"
+#include "slang/ast/expressions/LiteralExpressions.h"
+#include "slang/ast/expressions/MiscExpressions.h"
+#include "slang/ast/expressions/OperatorExpressions.h"
+#include "slang/ast/expressions/SelectExpressions.h"
+#include "slang/ast/statements/ConditionalStatements.h"
+#include "slang/ast/statements/LoopStatements.h"
+#include "slang/ast/statements/MiscStatements.h"
+#include "slang/ast/symbols/BlockSymbols.h"
+#include "slang/ast/symbols/CompilationUnitSymbols.h"
+#include "slang/ast/symbols/InstanceSymbols.h"
+#include "slang/ast/symbols/MemberSymbols.h"
+#include "slang/ast/symbols/ParameterSymbols.h"
+#include "slang/ast/symbols/SubroutineSymbols.h"
+#include "slang/ast/symbols/VariableSymbols.h"
+#include "slang/syntax/AllSyntax.h"
+#include "slang/syntax/SyntaxPrinter.h"
+#include "vpi_numbers.h"
+#include <unordered_map>
+#include <utility>
+namespace kirimasim::front {
+namespace {
+constexpr std::uint32_t kNoRow = UINT32_MAX;
+
+struct OperatorForm {
+    vpi::N number;
+    std::string_view text;
+    int binding;  ///< Table 11-2, the tightest the highest.
+};
+constexpr int kPrimary = 20, kUnary = 14, kRelation = 9, kCondition = 2, kImplication = 1;
+OperatorForm formOf(ast::BinaryOperator op) {
+    using B = ast::BinaryOperator;
+    switch (op) {
+        case B::Add: return {vpi::AddOp, "+", 11};
+        case B::Subtract: return {vpi::SubOp, "-", 11};
+        case B::Multiply: return {vpi::MultOp, "*", 12};
+        case B::Divide: return {vpi::DivOp, "/", 12};
+        case B::Mod: return {vpi::ModOp, "%", 12};
+        case B::BinaryAnd: return {vpi::BitAndOp, "&", 7};
+        case B::BinaryOr: return {vpi::BitOrOp, "|", 5};
+        case B::BinaryXor: return {vpi::BitXorOp, "^", 6};
+        case B::BinaryXnor: return {vpi::BitXNorOp, "~^", 6};
+        case B::Equality: return {vpi::EqOp, "==", 8};
+        case B::Inequality: return {vpi::NeqOp, "!=", 8};
+        case B::CaseEquality: return {vpi::CaseEqOp, "===", 8};
+        case B::CaseInequality: return {vpi::CaseNeqOp, "!==", 8};
+        case B::GreaterThanEqual: return {vpi::GeOp, ">=", 9};
+        case B::GreaterThan: return {vpi::GtOp, ">", 9};
+        case B::LessThanEqual: return {vpi::LeOp, "<=", 9};
+        case B::LessThan: return {vpi::LtOp, "<", 9};
+        case B::WildcardEquality: return {vpi::WildEqOp, "==?", 8};
+        case B::WildcardInequality: return {vpi::WildNeqOp, "!=?", 8};
+        case B::LogicalAnd: return {vpi::LogAndOp, "&&", 4};
+        case B::LogicalOr: return {vpi::LogOrOp, "||", 3};
+        case B::LogicalImplication: return {vpi::ImplyOp, "->", kImplication};
+        case B::LogicalEquivalence: return {vpi::IffOp, "<->", kImplication};
+        case B::LogicalShiftLeft: return {vpi::LShiftOp, "<<", 10};
+        case B::LogicalShiftRight: return {vpi::RShiftOp, ">>", 10};
+        case B::ArithmeticShiftLeft: return {vpi::ArithLShiftOp, "<<<", 10};
+        case B::ArithmeticShiftRight: return {vpi::ArithRShiftOp, ">>>", 10};
+        case B::Power: return {vpi::PowerOp, "**", 13};
+    }
+    return {vpi::NullOp, "?", kPrimary};
+}
+OperatorForm formOf(ast::UnaryOperator op) {
+    using U = ast::UnaryOperator;
+    switch (op) {
+        case U::Plus: return {vpi::PlusOp, "+", kUnary};
+        case U::Minus: return {vpi::MinusOp, "-", kUnary};
+        case U::BitwiseNot: return {vpi::BitNegOp, "~", kUnary};
+        case U::BitwiseAnd: return {vpi::UnaryAndOp, "&", kUnary};
+        case U::BitwiseOr: return {vpi::UnaryOrOp, "|", kUnary};
+        case U::BitwiseXor: return {vpi::UnaryXorOp, "^", kUnary};
+        case U::BitwiseNand: return {vpi::UnaryNandOp, "~&", kUnary};
+        case U::BitwiseNor: return {vpi::UnaryNorOp, "~|", kUnary};
+        case U::BitwiseXnor: return {vpi::UnaryXNorOp, "~^", kUnary};
+        case U::LogicalNot: return {vpi::NotOp, "!", kUnary};
+        case U::Preincrement: return {vpi::PreIncOp, "++", kUnary};
+        case U::Predecrement: return {vpi::PreDecOp, "--", kUnary};
+        case U::Postincrement: return {vpi::PostIncOp, "++", kUnary};
+        case U::Postdecrement: return {vpi::PostDecOp, "--", kUnary};
+    }
+    return {vpi::NullOp, "?", kUnary};
+}
+struct PrimitiveForm {
+    std::string_view name;
+    vpi::N number;
+    bool transistor;
+};
+constexpr PrimitiveForm primitiveForms[] = {
+    {"and", vpi::AndPrim, false},          {"nand", vpi::NandPrim, false},
+    {"nor", vpi::NorPrim, false},          {"or", vpi::OrPrim, false},
+    {"xor", vpi::XorPrim, false},          {"xnor", vpi::XnorPrim, false},
+    {"buf", vpi::BufPrim, false},          {"not", vpi::NotPrim, false},
+    {"bufif0", vpi::Bufif0Prim, false},    {"bufif1", vpi::Bufif1Prim, false},
+    {"notif0", vpi::Notif0Prim, false},    {"notif1", vpi::Notif1Prim, false},
+    {"pullup", vpi::PullupPrim, false},    {"pulldown", vpi::PulldownPrim, false},
+    {"nmos", vpi::NmosPrim, true},         {"pmos", vpi::PmosPrim, true},
+    {"cmos", vpi::CmosPrim, true},         {"rnmos", vpi::RnmosPrim, true},
+    {"rpmos", vpi::RpmosPrim, true},       {"rcmos", vpi::RcmosPrim, true},
+    {"tran", vpi::TranPrim, true},         {"tranif0", vpi::Tranif0Prim, true},
+    {"tranif1", vpi::Tranif1Prim, true},   {"rtran", vpi::RtranPrim, true},
+    {"rtranif0", vpi::Rtranif0Prim, true}, {"rtranif1", vpi::Rtranif1Prim, true},
+};
+int strengthNumber(ast::DriveStrength strength) {
+    switch (strength) {
+        case ast::DriveStrength::Supply: return vpi::SupplyDrive;
+        case ast::DriveStrength::Strong: return vpi::StrongDrive;
+        case ast::DriveStrength::Pull: return vpi::PullDrive;
+        case ast::DriveStrength::Weak: return vpi::WeakDrive;
+        case ast::DriveStrength::HighZ: return vpi::HiZ;
+    }
+    return vpi::StrongDrive;
+}
+int qualifierNumber(ast::UniquePriorityCheck check) {
+    switch (check) {
+        case ast::UniquePriorityCheck::Unique:
+        case ast::UniquePriorityCheck::Unique0: return vpi::UniqueQualifier;
+        case ast::UniquePriorityCheck::Priority: return vpi::PriorityQualifier;
+        case ast::UniquePriorityCheck::None: break;
+    }
+    return vpi::NoQualifier;
+}
+// The text of an expression as the source spells it, without white space.
+std::string spelled(const slang::syntax::SyntaxNode& given) {
+    const auto* inner = &given;
+    while (const auto* e = inner->as_if<slang::syntax::ParenthesizedExpressionSyntax>())
+        inner = e->expression;
+    const auto& node = *inner;
+    slang::syntax::SyntaxPrinter printer;
+    printer.setIncludeTrivia(false).setIncludeComments(false).print(node);
+    return printer.str();
+}
+// 37.59, detail 2, describes an expression as written: conversions that the
+// language adds have no object.
+const ast::Expression& written(const ast::Expression& e) {
+    const auto* inner = &e;
+    for (;;) {
+        if (inner->kind == ast::ExpressionKind::Conversion &&
+            inner->as<ast::ConversionExpression>().isImplicit())
+            inner = &inner->as<ast::ConversionExpression>().operand();
+        else
+            return *inner;
+    }
+}
+}  // namespace
+
+class ObjectModel {
+public:
+    explicit ObjectModel(Lowerer& lowerer) : l_(lowerer), rows_(lowerer.design_.objectModel) {}
+    void build(const ast::RootSymbol& root) {
+        for (const auto* top : root.topInstances)
+            (void)instance(*top, kNoRow);
+        for (const auto* package : root.getCompilation().getPackages())
+            if (package->name != "std") members(*package, declared(*package, vpi::Package));
+    }
+
+private:
+    using Row = std::uint32_t;
+    Lowerer& l_;
+    std::vector<sir::ModelObject>& rows_;
+    // kirimasim: unordered-ok looked up only
+    std::unordered_map<std::string, Row> declared_;
+    // kirimasim: unordered-ok looked up only
+    std::unordered_map<const ast::Symbol*, Row> symbols_;
+
+    Row make(vpi::N type, slang::SourceLocation at, Row scope) {
+        sir::ModelObject row;
+        row.type = type;
+        row.scope = scope;
+        row.location = l_.loc(at);
+        rows_.push_back(std::move(row));
+        return static_cast<Row>(rows_.size() - 1);
+    }
+    /// The row that stands for a declared object, one for each.
+    Row declared(std::string path, vpi::N type, slang::SourceLocation at) {
+        const auto [found, added] = declared_.try_emplace(std::move(path), kNoRow);
+        if (added) {
+            found->second = make(type, at, kNoRow);
+            rows_[found->second].declared = found->first;
+        }
+        return found->second;
+    }
+    /// A block without a name adds nothing to the full names of what it
+    /// declares, so two of them may give one name to two objects.
+    static bool inUnnamedBlock(const ast::Symbol& symbol) {
+        const auto* scope = symbol.getParentScope();
+        return scope != nullptr && scope->asSymbol().kind == ast::SymbolKind::StatementBlock &&
+               scope->asSymbol().name.empty();
+    }
+    Row declared(const ast::Symbol& symbol, vpi::N type) {
+        const auto [found, added] = symbols_.try_emplace(&symbol, kNoRow);
+        if (!added) return found->second;
+        const auto row = declare(symbol, type);
+        symbols_[&symbol] = row;
+        return row;
+    }
+    Row declare(const ast::Symbol& symbol, vpi::N type) {
+        auto row = kNoRow;
+        if (inUnnamedBlock(symbol)) {
+            row = make(type, symbol.location, kNoRow);
+            // Its storage has a name of its own (SIR_SPEC.md 3.1).
+            const auto slot = l_.slots_.find(&symbol);
+            rows_[row].declared = slot != l_.slots_.end() ? l_.design_.slot(slot->second).name
+                                                          : symbol.getHierarchicalPath();
+        } else
+            row = declared(symbol.getHierarchicalPath(), type, symbol.location);
+        rows_[row].name = symbol.name;
+        return row;
+    }
+    void number(Row row, vpi::N property, std::int64_t value) {
+        rows_[row].numbers.push_back({property, value});
+    }
+    void text(Row row, vpi::N property, std::string value) {
+        rows_[row].texts.push_back({property, std::move(value)});
+    }
+    /// An arrow of the diagrams, by its label or, without one, by 0.
+    void link(Row row, vpi::N relation, Row target) {
+        if (target == kNoRow) return;
+        auto& links = rows_[row].links;
+        const auto found = std::ranges::find(links, relation, &sir::ModelLink::relation);
+        if (found != links.end())
+            found->rows.push_back(target);
+        else
+            links.push_back({relation, {target}, 0});
+    }
+
+    // Expressions (37.58, 37.59).
+    static vpi::N typeOfValue(const ast::Symbol& symbol) {
+        using K = ast::SymbolKind;
+        switch (symbol.kind) {
+            case K::Net: return vpi::Net;
+            case K::Parameter:
+            case K::Specparam: return vpi::Parameter;
+            case K::EnumValue: return vpi::EnumConst;
+            case K::Genvar: return vpi::GenVar;
+            default: break;
+        }
+        const auto* value = symbol.as_if<ast::ValueSymbol>();
+        return value != nullptr ? typeOfVariable(value->getType()) : vpi::N(vpi::Reg);
+    }
+    // 37.17: the class of a variable follows its data type.
+    static vpi::N typeOfVariable(const ast::Type& declared) {
+        using K = ast::SymbolKind;
+        const auto& type = declared.getCanonicalType();
+        switch (type.kind) {
+            case K::PredefinedIntegerType:
+                switch (type.as<ast::PredefinedIntegerType>().integerKind) {
+                    case ast::PredefinedIntegerType::ShortInt: return vpi::ShortIntVar;
+                    case ast::PredefinedIntegerType::Int: return vpi::IntVar;
+                    case ast::PredefinedIntegerType::LongInt: return vpi::LongIntVar;
+                    case ast::PredefinedIntegerType::Byte: return vpi::ByteVar;
+                    case ast::PredefinedIntegerType::Integer: return vpi::IntegerVar;
+                    case ast::PredefinedIntegerType::Time: return vpi::TimeVar;
+                }
+                return vpi::IntVar;
+            case K::ScalarType:
+                return type.as<ast::ScalarType>().scalarKind == ast::ScalarType::Bit ? vpi::BitVar
+                                                                                     : vpi::Reg;
+            case K::FloatingType:
+                return type.as<ast::FloatingType>().floatKind == ast::FloatingType::ShortReal
+                           ? vpi::ShortRealVar
+                           : vpi::RealVar;
+            case K::PackedArrayType: {
+                const auto& element =
+                    type.as<ast::PackedArrayType>().elementType.getCanonicalType();
+                return element.kind == K::ScalarType ? typeOfVariable(element)
+                                                     : vpi::N(vpi::PackedArrayVar);
+            }
+            case K::EnumType: return vpi::EnumVar;
+            case K::PackedStructType:
+            case K::UnpackedStructType: return vpi::StructVar;
+            case K::PackedUnionType:
+            case K::UnpackedUnionType: return vpi::UnionVar;
+            case K::FixedSizeUnpackedArrayType: {
+                const ast::Type* element = &type;
+                while (element->isUnpackedArray())
+                    element = &element->getArrayElementType()->getCanonicalType();
+                return element->isEvent() ? vpi::NamedEventArray : vpi::RegArray;
+            }
+            case K::DynamicArrayType:
+            case K::QueueType:
+            case K::AssociativeArrayType: return vpi::RegArray;
+            case K::StringType: return vpi::StringVar;
+            case K::CHandleType: return vpi::ChandleVar;
+            case K::ClassType: return vpi::ClassVar;
+            case K::VirtualInterfaceType: return vpi::VirtualInterfaceVar;
+            case K::EventType: return vpi::NamedEvent;
+            default: return vpi::Reg;
+        }
+    }
+    static const ast::Symbol* symbolOf(const ast::Expression& e) {
+        if (const auto* value = e.as_if<ast::ValueExpressionBase>()) return &value->symbol;
+        if (e.kind == ast::ExpressionKind::ArbitrarySymbol)
+            return e.as<ast::ArbitrarySymbolExpression>().symbol.get();
+        return nullptr;
+    }
+    std::string decompile(const ast::Expression& given, int least = 0) {
+        const auto& e = written(given);
+        using E = ast::ExpressionKind;
+        const auto wrap = [&](const std::string& body, int binding) {
+            return binding < least ? "(" + body + ")" : body;
+        };
+        const auto list = [&](std::span<const ast::Expression* const> items) {
+            std::string out;
+            for (const auto* item : items) {
+                if (!out.empty()) out += ", ";
+                out += decompile(*item);
+            }
+            return out;
+        };
+        switch (e.kind) {
+            case E::BinaryOp: {
+                const auto& op = e.as<ast::BinaryExpression>();
+                const auto form = formOf(op.op);
+                const bool right = form.binding == kImplication;
+                return wrap(decompile(op.left(), form.binding + (right ? 1 : 0)) + " " +
+                                std::string(form.text) + " " +
+                                decompile(op.right(), form.binding + (right ? 0 : 1)),
+                            form.binding);
+            }
+            case E::UnaryOp: {
+                const auto& op = e.as<ast::UnaryExpression>();
+                const auto form = formOf(op.op);
+                const auto operand = decompile(op.operand(), kPrimary);
+                const bool after = op.op == ast::UnaryOperator::Postincrement ||
+                                   op.op == ast::UnaryOperator::Postdecrement;
+                return wrap(after ? operand + std::string(form.text)
+                                  : std::string(form.text) + operand,
+                            form.binding);
+            }
+            case E::ConditionalOp: {
+                const auto& op = e.as<ast::ConditionalExpression>();
+                std::string condition;
+                for (const auto& part : op.conditions) {
+                    if (!condition.empty()) condition += " &&& ";
+                    condition += decompile(*part.expr, kCondition + 1);
+                }
+                return wrap(condition + " ? " + decompile(op.left(), kCondition + 1) + " : " +
+                                decompile(op.right(), kCondition),
+                            kCondition);
+            }
+            case E::Concatenation:
+                return "{" + list(e.as<ast::ConcatenationExpression>().operands()) + "}";
+            case E::Replication: {
+                const auto& op = e.as<ast::ReplicationExpression>();
+                return "{" + decompile(op.count()) + decompile(op.concat()) + "}";
+            }
+            case E::ElementSelect: {
+                const auto& select = e.as<ast::ElementSelectExpression>();
+                return decompile(select.value(), kPrimary) + "[" + decompile(select.selector()) +
+                       "]";
+            }
+            case E::RangeSelect: {
+                const auto& select = e.as<ast::RangeSelectExpression>();
+                const auto kind = select.getSelectionKind();
+                return decompile(select.value(), kPrimary) + "[" + decompile(select.left()) +
+                       (kind == ast::RangeSelectionKind::Simple      ? ":"
+                        : kind == ast::RangeSelectionKind::IndexedUp ? "+:"
+                                                                     : "-:") +
+                       decompile(select.right()) + "]";
+            }
+            case E::MemberAccess: {
+                const auto& access = e.as<ast::MemberAccessExpression>();
+                return decompile(access.value(), kPrimary) + "." + std::string(access.member.name);
+            }
+            case E::Call: {
+                const auto& call = e.as<ast::CallExpression>();
+                std::string out = callName(call);
+                if (call.thisClass() != nullptr)
+                    out = decompile(*call.thisClass(), kPrimary) + "." + out;
+                return out + "(" + list(call.arguments()) + ")";
+            }
+            case E::Assignment: {
+                const auto& assign = e.as<ast::AssignmentExpression>();
+                const auto form = assign.op ? std::string(formOf(*assign.op).text) : std::string{};
+                return decompile(assign.left()) + " " + form +
+                       (assign.isNonBlocking() ? "<=" : "=") + " " +
+                       decompile(assignedValue(assign));
+            }
+            case E::Inside: {
+                const auto& op = e.as<ast::InsideExpression>();
+                return wrap(decompile(op.left(), kRelation) + " inside {" + list(op.rangeList()) +
+                                "}",
+                            kRelation);
+            }
+            case E::ValueRange: {
+                const auto& range = e.as<ast::ValueRangeExpression>();
+                const auto kind = range.rangeKind;
+                return "[" + decompile(range.left()) +
+                       (kind == ast::ValueRangeKind::AbsoluteTolerance   ? "+/-"
+                        : kind == ast::ValueRangeKind::RelativeTolerance ? "+%-"
+                                                                         : ":") +
+                       decompile(range.right()) + "]";
+            }
+            case E::MinTypMax: {
+                const auto& op = e.as<ast::MinTypMaxExpression>();
+                return "(" + decompile(op.min()) + ":" + decompile(op.typ()) + ":" +
+                       decompile(op.max()) + ")";
+            }
+            case E::EmptyArgument: return {};
+            default: break;
+        }
+        if (e.syntax != nullptr) return spelled(*e.syntax);
+        if (const auto* symbol = symbolOf(e)) return std::string(symbol->name);
+        const auto value = l_.constInt(e);
+        return value ? std::to_string(*value) : std::string{};
+    }
+    std::string decompile(const ast::TimingControl& timing) {
+        using T = ast::TimingControlKind;
+        std::string out;
+        if (const auto* list = timing.as_if<ast::EventListControl>()) {
+            for (const auto* event : list->events)
+                out += (out.empty() ? "" : " or ") + decompile(*event);
+        } else if (timing.kind == T::SignalEvent) {
+            const auto& event = timing.as<ast::SignalEventControl>();
+            out = event.edge == ast::EdgeKind::NegEdge     ? "negedge "
+                  : event.edge == ast::EdgeKind::PosEdge   ? "posedge "
+                  : event.edge == ast::EdgeKind::BothEdges ? "edge "
+                                                           : "";
+            out += decompile(event.expr);
+            if (event.iffCondition != nullptr) out += " iff " + decompile(*event.iffCondition);
+        }
+        return out;
+    }
+    static std::string callName(const ast::CallExpression& call) {
+        std::string out(call.getSubroutineName());
+        // The front end renames calls that a library overrides (foreign.cpp).
+        if (out.starts_with('@')) out.front() = '$';
+        return out;
+    }
+    /// The right side as written: slang spells `a += b` as `a = a + b`.
+    static const ast::Expression& assignedValue(const ast::AssignmentExpression& assign) {
+        const auto* right = &assign.right();
+        while (right->kind == ast::ExpressionKind::Conversion &&
+               right->as<ast::ConversionExpression>().isImplicit())
+            right = &right->as<ast::ConversionExpression>().operand();
+        if (assign.op && right->kind == ast::ExpressionKind::BinaryOp)
+            return right->as<ast::BinaryExpression>().right();
+        return assign.right();
+    }
+    Row operation(vpi::N op, const ast::Expression* e, slang::SourceLocation at, Row scope,
+                  std::span<const ast::Expression* const> operands) {
+        const auto row = make(vpi::Operation, at, scope);
+        number(row, vpi::OpType, op);
+        if (e != nullptr) {
+            if (e->type->isIntegral() || e->type->isFloating())
+                number(row, vpi::Size, e->type->getBitWidth());
+            text(row, vpi::Decompile, decompile(*e));
+        }
+        for (const auto* operand : operands)
+            if (operand != nullptr) link(row, vpi::Operand, expression(*operand, scope));
+        return row;
+    }
+    static vpi::N constantBase(const ast::Expression& e) {
+        if (e.syntax == nullptr ||
+            e.syntax->kind != slang::syntax::SyntaxKind::IntegerVectorExpression)
+            return vpi::DecConst;
+        using L = slang::LiteralBase;
+        switch (e.syntax->as<slang::syntax::IntegerVectorExpressionSyntax>()
+                    .base.numericFlags()
+                    .base()) {
+            case L::Binary: return vpi::BinaryConst;
+            case L::Octal: return vpi::OctConst;
+            case L::Hex: return vpi::HexConst;
+            case L::Decimal: break;
+        }
+        return vpi::DecConst;
+    }
+    Row constant(vpi::N kind, sir::ConstId value, std::string spelling, slang::SourceLocation at,
+                 Row scope) {
+        const auto row = make(vpi::Constant, at, scope);
+        number(row, vpi::ConstType, kind);
+        text(row, vpi::Decompile, std::move(spelling));
+        rows_[row].value = value;
+        return row;
+    }
+    Row integer(std::int64_t value, slang::SourceLocation at, Row scope) {
+        const auto row = constant(
+            vpi::DecConst, l_.constant(sir::s2(32), static_cast<std::uint64_t>(value)).op.asConst(),
+            std::to_string(value), at, scope);
+        number(row, vpi::Size, 32);
+        return row;
+    }
+    /// 37.16, 37.17, 37.19, 37.58 and 37.59: whether a select, and all it
+    /// selects from, stays the same object during the run.
+    bool constantSelect(const ast::Expression& given) {
+        const auto& e = written(given);
+        using E = ast::ExpressionKind;
+        const auto fixed = [&](const ast::Expression& base) {
+            return !base.type->isDynamicallySizedArray() && constantSelect(base);
+        };
+        switch (e.kind) {
+            case E::NamedValue:
+            case E::HierarchicalValue: {
+                const auto* variable = symbolOf(e)->as_if<ast::VariableSymbol>();
+                return variable == nullptr || variable->lifetime == ast::VariableLifetime::Static;
+            }
+            case E::ElementSelect: {
+                const auto& select = e.as<ast::ElementSelectExpression>();
+                return l_.constInt(select.selector()).has_value() && fixed(select.value());
+            }
+            case E::RangeSelect: {
+                const auto& select = e.as<ast::RangeSelectExpression>();
+                return l_.constInt(select.left()).has_value() &&
+                       l_.constInt(select.right()).has_value() && fixed(select.value());
+            }
+            case E::MemberAccess:
+                return !e.as<ast::MemberAccessExpression>().value().type->isClass() &&
+                       fixed(e.as<ast::MemberAccessExpression>().value());
+            default: return false;
+        }
+    }
+    void selected(Row row, const ast::Expression& e) {
+        number(row, vpi::ConstantSelect, constantSelect(e));
+        if (e.type->isIntegral() || e.type->isFloating())
+            number(row, vpi::Size, e.type->getBitWidth());
+        text(row, vpi::Decompile, decompile(e));
+    }
+    /// An element of an array is a var select, with one index for each
+    /// dimension and the array as its parent (37.19); a bit of a vector is a
+    /// bit-select (37.58). An element of an array of nets is a net.
+    Row element(const ast::Expression& e, Row scope) {
+        const auto& select = e.as<ast::ElementSelectExpression>();
+        const auto at = e.sourceRange.start();
+        const auto* base = &written(select.value());
+        std::vector<const ast::Expression*> indices{&select.selector()};
+        const bool word = base->type->isUnpackedArray();
+        while (word && base->kind == ast::ExpressionKind::ElementSelect) {
+            const auto& outer = base->as<ast::ElementSelectExpression>();
+            if (!written(outer.value()).type->isUnpackedArray()) break;
+            indices.push_back(&outer.selector());
+            base = &written(outer.value());
+        }
+        const auto parent = expression(*base, scope);
+        if (parent == kNoRow) return kNoRow;
+        std::string name = rows_[parent].name;
+        bool constant = true;
+        for (auto index = indices.rbegin(); index != indices.rend(); ++index) {
+            const auto value = l_.constInt(**index);
+            constant = constant && value;
+            name += value ? "[" + std::to_string(*value) + "]" : "[" + decompile(**index) + "]";
+        }
+        if (word && constant && rows_[parent].type == vpi::Net) {
+            const auto row = declared(
+                rows_[parent].declared + name.substr(rows_[parent].name.size()), vpi::Net, at);
+            rows_[row].name = name;
+            return row;
+        }
+        const auto row = make(word ? vpi::VarSelect : vpi::BitSelect, at, scope);
+        link(row, vpi::Parent, parent);
+        for (const auto* index : indices)
+            link(row, vpi::IndexR, expression(*index, scope));
+        rows_[row].name = std::move(name);
+        selected(row, e);
+        return row;
+    }
+    Row expression(const ast::Expression& given, Row scope) {
+        const auto& e = written(given);
+        const auto at = e.sourceRange.start();
+        using E = ast::ExpressionKind;
+        switch (e.kind) {
+            case E::IntegerLiteral:
+            case E::UnbasedUnsizedIntegerLiteral: {
+                const auto value = e.kind == E::IntegerLiteral
+                                       ? e.as<ast::IntegerLiteral>().getValue()
+                                       : e.as<ast::UnbasedUnsizedIntegerLiteral>().getValue();
+                const auto row = constant(
+                    e.kind == E::IntegerLiteral ? constantBase(e) : vpi::N(vpi::BinaryConst),
+                    l_.constantFrom(slang::ConstantValue(value), l_.typeOf(*e.type, at), at)
+                        .op.asConst(),
+                    decompile(e), at, scope);
+                number(row, vpi::Size, e.type->getBitWidth());
+                return row;
+            }
+            case E::RealLiteral:
+            case E::TimeLiteral: {
+                const auto value = e.kind == E::RealLiteral ? e.as<ast::RealLiteral>().getValue()
+                                                            : e.as<ast::TimeLiteral>().getValue();
+                return constant(
+                    e.kind == E::RealLiteral ? vpi::N(vpi::RealConst) : vpi::N(vpi::TimeConst),
+                    l_.realConstant(sir::Type{sir::TypeKind::Real, 0}, value).op.asConst(),
+                    decompile(e), at, scope);
+            }
+            case E::StringLiteral: {
+                const auto text = e.as<ast::StringLiteral>().getValue();
+                const auto row =
+                    constant(vpi::StringConst, l_.stringConstant(std::string(text)).op.asConst(),
+                             decompile(e), at, scope);
+                number(row, vpi::Size, static_cast<std::int64_t>(text.size()) * 8);
+                return row;
+            }
+            case E::NullLiteral: return constant(vpi::NullConst, sir::kNone, "null", at, scope);
+            case E::UnboundedLiteral:
+                return constant(vpi::UnboundedConst, sir::kNone, "$", at, scope);
+            case E::NamedValue:
+            case E::HierarchicalValue:
+            case E::ArbitrarySymbol: {
+                const auto* symbol = symbolOf(e);
+                return symbol != nullptr && !symbol->name.empty()
+                           ? declared(*symbol, typeOfValue(*symbol))
+                           : kNoRow;
+            }
+            case E::ElementSelect: return element(e, scope);
+            case E::RangeSelect: {
+                const auto& select = e.as<ast::RangeSelectExpression>();
+                const auto kind = select.getSelectionKind();
+                const bool simple = kind == ast::RangeSelectionKind::Simple;
+                const auto row = make(simple ? vpi::PartSelect : vpi::IndexedPartSelect, at, scope);
+                link(row, vpi::Parent, expression(select.value(), scope));
+                link(row, simple ? vpi::LeftRange : vpi::BaseExpr,
+                     expression(select.left(), scope));
+                link(row, simple ? vpi::RightRange : vpi::WidthExpr,
+                     expression(select.right(), scope));
+                if (!simple)
+                    number(row, vpi::IndexedPartSelectType,
+                           kind == ast::RangeSelectionKind::IndexedUp ? vpi::PosIndexed
+                                                                      : vpi::NegIndexed);
+                selected(row, e);
+                return row;
+            }
+            case E::MemberAccess: {
+                const auto& access = e.as<ast::MemberAccessExpression>();
+                const auto base = expression(access.value(), scope);
+                if (base == kNoRow) return kNoRow;
+                if (!rows_[base].declared.empty()) {
+                    const auto row =
+                        declared(rows_[base].declared + "." + std::string(access.member.name),
+                                 rows_[base].type == vpi::Net ? vpi::N(vpi::Net)
+                                                              : typeOfValue(access.member),
+                                 at);
+                    if (rows_[row].name.empty()) {
+                        rows_[row].name = access.member.name;
+                        selected(row, e);
+                    }
+                    return row;
+                }
+                const auto row = make(typeOfValue(access.member), at, scope);
+                link(row, vpi::Parent, base);
+                rows_[row].name = access.member.name;
+                text(row, vpi::Decompile, decompile(e));
+                return row;
+            }
+            case E::UnaryOp: {
+                const auto& op = e.as<ast::UnaryExpression>();
+                const ast::Expression* operands[]{&op.operand()};
+                return operation(formOf(op.op).number, &e, at, scope, operands);
+            }
+            case E::BinaryOp: {
+                const auto& op = e.as<ast::BinaryExpression>();
+                const ast::Expression* operands[]{&op.left(), &op.right()};
+                return operation(formOf(op.op).number, &e, at, scope, operands);
+            }
+            case E::ConditionalOp: {
+                const auto& op = e.as<ast::ConditionalExpression>();
+                const ast::Expression* operands[]{
+                    op.conditions.empty() ? nullptr : &*op.conditions.front().expr, &op.left(),
+                    &op.right()};
+                return operation(vpi::ConditionOp, &e, at, scope, operands);
+            }
+            case E::Concatenation:
+                return operation(vpi::ConcatOp, &e, at, scope,
+                                 e.as<ast::ConcatenationExpression>().operands());
+            case E::Replication: {
+                // 37.59, detail 1: the multiplier, then the expressions inside.
+                const auto& op = e.as<ast::ReplicationExpression>();
+                std::vector<const ast::Expression*> operands{&op.count()};
+                const auto& inner = written(op.concat());
+                if (inner.kind == E::Concatenation)
+                    for (const auto* part : inner.as<ast::ConcatenationExpression>().operands())
+                        operands.push_back(part);
+                else
+                    operands.push_back(&inner);
+                return operation(vpi::MultiConcatOp, &e, at, scope, operands);
+            }
+            case E::Streaming: {
+                const auto& op = e.as<ast::StreamingConcatenationExpression>();
+                std::vector<const ast::Expression*> operands;
+                for (const auto& stream : op.streams())
+                    operands.push_back(&*stream.operand);
+                return operation(op.getSliceSize() == 0 ? vpi::StreamLROp : vpi::StreamRLOp, &e, at,
+                                 scope, operands);
+            }
+            case E::Inside: {
+                const auto& op = e.as<ast::InsideExpression>();
+                std::vector<const ast::Expression*> operands{&op.left()};
+                operands.insert(operands.end(), op.rangeList().begin(), op.rangeList().end());
+                return operation(vpi::InsideOp, &e, at, scope, operands);
+            }
+            case E::MinTypMax: {
+                const auto& op = e.as<ast::MinTypMaxExpression>();
+                const ast::Expression* operands[]{&op.min(), &op.typ(), &op.max()};
+                return operation(vpi::MinTypMaxOp, &e, at, scope, operands);
+            }
+            case E::ValueRange: {
+                const auto& range = e.as<ast::ValueRangeExpression>();
+                const auto row = make(vpi::Range, at, scope);
+                link(row, vpi::LeftRange, expression(range.left(), scope));
+                link(row, vpi::RightRange, expression(range.right(), scope));
+                const auto low = l_.constInt(range.left()), high = l_.constInt(range.right());
+                if (range.rangeKind == ast::ValueRangeKind::Simple && low && high)
+                    number(row, vpi::Size, std::max<std::int64_t>(*high - *low + 1, 0));
+                return row;
+            }
+            case E::Conversion: {
+                const ast::Expression* operands[]{&e.as<ast::ConversionExpression>().operand()};
+                return operation(vpi::CastOp, &e, at, scope, operands);
+            }
+            case E::SimpleAssignmentPattern:
+                return operation(vpi::AssignmentPatternOp, &e, at, scope,
+                                 e.as<ast::SimpleAssignmentPatternExpression>().elements());
+            case E::StructuredAssignmentPattern:
+                return operation(vpi::AssignmentPatternOp, &e, at, scope,
+                                 e.as<ast::StructuredAssignmentPatternExpression>().elements());
+            case E::ReplicatedAssignmentPattern: {
+                const auto& op = e.as<ast::ReplicatedAssignmentPatternExpression>();
+                std::vector<const ast::Expression*> operands{&op.count()};
+                operands.insert(operands.end(), op.elements().begin(), op.elements().end());
+                return operation(vpi::MultiAssignmentPatternOp, &e, at, scope, operands);
+            }
+            case E::EmptyArgument: return operation(vpi::NullOp, nullptr, at, scope, {});
+            case E::Call: return call(e.as<ast::CallExpression>(), scope);
+            case E::Assignment: return assignment(e.as<ast::AssignmentExpression>(), scope);
+            default: return kNoRow;
+        }
+    }
+
+    // Patterns (37.56).
+    Row pattern(const ast::Pattern& p, Row scope) {
+        using P = ast::PatternKind;
+        const auto at = p.sourceRange.start();
+        switch (p.kind) {
+            case P::Invalid: return kNoRow;
+            case P::Wildcard: return make(vpi::AnyPattern, at, scope);
+            case P::Constant: return expression(p.as<ast::ConstantPattern>().expr, scope);
+            case P::Variable: {
+                const auto row = make(vpi::AnyPattern, at, scope);
+                rows_[row].name = p.as<ast::VariablePattern>().variable.name;
+                return row;
+            }
+            case P::Tagged: {
+                const auto& tagged = p.as<ast::TaggedPattern>();
+                const auto row = make(vpi::TaggedPattern, at, scope);
+                rows_[row].name = tagged.member.name;
+                if (tagged.valuePattern != nullptr)
+                    link(row, vpi::PatternR, pattern(*tagged.valuePattern, scope));
+                return row;
+            }
+            case P::Structure: {
+                const auto row = make(vpi::StructPattern, at, scope);
+                for (const auto& field : p.as<ast::StructurePattern>().patterns)
+                    link(row, vpi::PatternR, pattern(*field.pattern, scope));
+                return row;
+            }
+        }
+        return kNoRow;
+    }
+
+    // Calls (37.42).
+    Row call(const ast::CallExpression& e, Row scope) {
+        const bool task = e.type->isVoid() || e.getSubroutineKind() == ast::SubroutineKind::Task;
+        const bool method = e.thisClass() != nullptr;
+        const auto name = callName(e);
+        const bool system = name.starts_with('$');
+        const auto row = make(system   ? (task ? vpi::SysTaskCall : vpi::SysFuncCall)
+                              : method ? (task ? vpi::MethodTaskCall : vpi::MethodFuncCall)
+                                       : (task ? vpi::TaskCall : vpi::FuncCall),
+                              e.sourceRange.start(), scope);
+        text(row, vpi::Decompile, decompile(e));
+        if (!task && (e.type->isIntegral() || e.type->isFloating()))
+            number(row, vpi::Size, e.type->getBitWidth());
+        // Each keeps its place, which a handle of the running call goes by.
+        for (const auto* argument : e.arguments()) {
+            // slang writes an actual of an output as an assignment to it.
+            const auto* actual = argument;
+            if (const auto* out = actual->as_if<ast::AssignmentExpression>()) actual = &out->left();
+            const auto given = expression(*actual, scope);
+            link(row, vpi::Argument,
+                 given != kNoRow
+                     ? given
+                     : operation(vpi::NullOp, argument, argument->sourceRange.start(), scope, {}));
+        }
+        if (method) link(row, vpi::Prefix, expression(*e.thisClass(), scope));
+        if (!e.isSystemCall()) {
+            const auto& routine = *std::get<0>(e.subroutine);
+            link(row, 0,
+                 declared(routine, routine.subroutineKind == ast::SubroutineKind::Task
+                                       ? vpi::Task
+                                       : vpi::Function));
+        }
+        // 37.42: a system call has a name; another call only its label.
+        if (system) rows_[row].name = name;
+        if (const auto site = l_.foreignSiteOf_.find(&e); site != l_.foreignSiteOf_.end())
+            rows_[row].site = site->second;
+        return row;
+    }
+
+    // Events and delays (37.62, 37.65, 37.68, 37.69).
+    Row condition(const ast::TimingControl& timing, Row scope) {
+        using T = ast::TimingControlKind;
+        if (timing.kind == T::SignalEvent) {
+            const auto& event = timing.as<ast::SignalEventControl>();
+            const auto at = event.sourceRange.start();
+            auto row = kNoRow;
+            if (event.edge == ast::EdgeKind::None)
+                row = expression(event.expr, scope);
+            else {
+                const ast::Expression* operands[]{&event.expr};
+                row = operation(event.edge == ast::EdgeKind::NegEdge ? vpi::NegedgeOp
+                                                                     : vpi::PosedgeOp,
+                                nullptr, at, scope, operands);
+                ast::SignalEventControl bare(event.edge, event.expr, nullptr, event.sourceRange);
+                text(row, vpi::Decompile, decompile(bare));
+            }
+            if (event.iffCondition == nullptr) return row;
+            const auto guarded = operation(vpi::IffOp, nullptr, at, scope, {});
+            text(guarded, vpi::Decompile, decompile(timing));
+            link(guarded, vpi::Operand, row);
+            link(guarded, vpi::Operand, expression(*event.iffCondition, scope));
+            return guarded;
+        }
+        if (timing.kind == T::EventList) {
+            const auto& list = timing.as<ast::EventListControl>();
+            const auto row =
+                operation(vpi::EventOrOp, nullptr, timing.sourceRange.start(), scope, {});
+            text(row, vpi::Decompile, decompile(timing));
+            for (const auto* event : list.events)
+                link(row, vpi::Operand, condition(*event, scope));
+            return row;
+        }
+        return kNoRow;
+    }
+    Row control(const ast::TimingControl& timing, Row scope) {
+        using T = ast::TimingControlKind;
+        const auto at = timing.sourceRange.start();
+        switch (timing.kind) {
+            case T::Delay: {
+                const auto row = make(vpi::DelayControl, at, scope);
+                link(row, vpi::DelayR, expression(timing.as<ast::DelayControl>().expr, scope));
+                return row;
+            }
+            case T::SignalEvent:
+            case T::EventList:
+            case T::ImplicitEvent: {
+                const auto row = make(vpi::EventControl, at, scope);
+                link(row, vpi::ConditionR, condition(timing, scope));
+                return row;
+            }
+            case T::RepeatedEvent: {
+                const auto& repeat = timing.as<ast::RepeatedEventControl>();
+                const auto row = make(vpi::RepeatControl, at, scope);
+                link(row, 0, expression(repeat.expr, scope));
+                link(row, 0, control(repeat.event, scope));
+                return row;
+            }
+            default: return kNoRow;
+        }
+    }
+
+    // Statements (37.60 to 37.79).
+    /// A variable that a loop or a block without a name declares: that is its
+    /// scope, which its full name does not say.
+    Row local(const ast::ValueSymbol& variable, Row scope) {
+        const auto row = declared(variable, typeOfValue(variable));
+        rows_[row].scope = scope;
+        return row;
+    }
+    Row assignment(const ast::AssignmentExpression& e, Row scope) {
+        const auto row = make(vpi::Assignment, e.sourceRange.start(), scope);
+        number(row, vpi::OpType, e.op ? formOf(*e.op).number : vpi::N(vpi::AssignmentOp));
+        number(row, vpi::Blocking, e.isBlocking());
+        link(row, vpi::Lhs, expression(e.left(), scope));
+        link(row, vpi::Rhs, expression(assignedValue(e), scope));
+        if (e.timingControl != nullptr) link(row, 0, control(*e.timingControl, scope));
+        return row;
+    }
+    void label(Row row, const ast::Statement& s) {
+        if (row == kNoRow || s.syntax == nullptr ||
+            !slang::syntax::StatementSyntax::isKind(s.syntax->kind))
+            return;
+        const auto* syntax = s.syntax->as<slang::syntax::StatementSyntax>().label;
+        if (syntax != nullptr) rows_[row].name = syntax->name.valueText();
+    }
+    void each(const ast::Statement& s, Row scope, auto&& use) {
+        if (s.kind == ast::StatementKind::List) {
+            for (const auto* part : s.as<ast::StatementList>().list)
+                each(*part, scope, use);
+            return;
+        }
+        if (const auto row = statement(s, scope); row != kNoRow) use(row);
+    }
+    void body(Row row, vpi::N relation, const ast::Statement* s, Row scope) {
+        if (s != nullptr) each(*s, scope, [&](Row part) { link(row, relation, part); });
+    }
+    Row statement(const ast::Statement& s, Row scope) {
+        const auto row = statementRow(s, scope);
+        if (s.kind != ast::StatementKind::Block) label(row, s);
+        return row;
+    }
+    Row statementRow(const ast::Statement& s, Row scope) {
+        using S = ast::StatementKind;
+        const auto at = s.sourceRange.start();
+        switch (s.kind) {
+            case S::Empty: return make(vpi::NullStmt, at, scope);
+            case S::Block: {
+                const auto& block = s.as<ast::BlockStatement>();
+                // slang makes a block for a label, and for a loop that
+                // declares its variables; the source has none there.
+                using K = slang::syntax::SyntaxKind;
+                if (const auto* syntax =
+                        block.blockSymbol != nullptr ? block.blockSymbol->getSyntax() : nullptr;
+                    syntax != nullptr && syntax->kind != K::SequentialBlockStatement &&
+                    syntax->kind != K::ParallelBlockStatement) {
+                    auto inner = kNoRow;
+                    each(block.body, scope, [&](Row part) { inner = part; });
+                    return inner;
+                }
+                const bool fork = block.blockKind != ast::StatementBlockKind::Sequential;
+                // slang gives a block the range of its statements.
+                const auto* written = s.syntax != nullptr
+                                          ? s.syntax->as_if<slang::syntax::BlockStatementSyntax>()
+                                          : nullptr;
+                const auto start = written != nullptr ? written->begin.location() : at;
+                const bool named = block.blockSymbol != nullptr && !block.blockSymbol->name.empty();
+                const auto row =
+                    named ? declared(*block.blockSymbol, fork ? vpi::NamedFork : vpi::NamedBegin)
+                          : make(fork ? vpi::Fork : vpi::Begin, start, scope);
+                rows_[row].scope = scope;
+                if (fork)
+                    number(row, vpi::JoinType,
+                           block.blockKind == ast::StatementBlockKind::JoinAny    ? vpi::JoinAny
+                           : block.blockKind == ast::StatementBlockKind::JoinNone ? vpi::JoinNone
+                                                                                  : vpi::Join);
+                // 37.12, detail 1: without a name, only a declaration in it
+                // makes a block a scope; slang has a symbol for just those.
+                if (block.blockSymbol != nullptr && !named)
+                    for (const auto& variable :
+                         block.blockSymbol->membersOfType<ast::VariableSymbol>())
+                        link(row, 0, local(variable, row));
+                body(row, 0, &block.body, block.blockSymbol != nullptr ? row : scope);
+                return row;
+            }
+            case S::ExpressionStatement: {
+                const auto& e = written(s.as<ast::ExpressionStatement>().expr);
+                if (e.kind == ast::ExpressionKind::UnaryOp) {
+                    // i++ as a statement is an assignment to i (11.4.2).
+                    const auto& op = e.as<ast::UnaryExpression>();
+                    const auto row = make(vpi::Assignment, at, scope);
+                    number(row, vpi::OpType, formOf(op.op).number);
+                    number(row, vpi::Blocking, 1);
+                    link(row, vpi::Lhs, expression(op.operand(), scope));
+                    return row;
+                }
+                return expression(e, scope);
+            }
+            case S::Return: {
+                const auto row = make(vpi::ReturnStmt, at, scope);
+                if (const auto* e = s.as<ast::ReturnStatement>().expr)
+                    link(row, vpi::ConditionR, expression(*e, scope));
+                return row;
+            }
+            case S::Continue: return make(vpi::Continue, at, scope);
+            case S::Break: return make(vpi::Break, at, scope);
+            case S::Disable: {
+                const auto row = make(vpi::Disable, at, scope);
+                const auto* target = symbolOf(s.as<ast::DisableStatement>().target);
+                if (target != nullptr) link(row, vpi::Expr, declared(*target, scopeType(*target)));
+                return row;
+            }
+            case S::DisableFork: return make(vpi::DisableFork, at, scope);
+            case S::Conditional: {
+                const auto& branch = s.as<ast::ConditionalStatement>();
+                const auto row = make(branch.ifFalse != nullptr ? vpi::IfElse : vpi::If, at, scope);
+                number(row, vpi::Qualifier, qualifierNumber(branch.check));
+                for (const auto& part : branch.conditions)
+                    link(row, vpi::ConditionR, expression(*part.expr, scope));
+                body(row, 0, &branch.ifTrue, scope);
+                body(row, vpi::ElseStmt, branch.ifFalse, scope);
+                return row;
+            }
+            case S::Case: {
+                const auto& choice = s.as<ast::CaseStatement>();
+                using C = ast::CaseStatementCondition;
+                const auto row = make(vpi::Case, at, scope);
+                number(row, vpi::CaseType,
+                       choice.condition == C::WildcardXOrZ    ? vpi::CaseX
+                       : choice.condition == C::WildcardJustZ ? vpi::CaseZ
+                                                              : vpi::CaseExact);
+                number(row, vpi::Qualifier,
+                       qualifierNumber(choice.check) |
+                           (choice.condition == C::Inside ? vpi::InsideQualifier : 0));
+                link(row, vpi::ConditionR, expression(choice.expr, scope));
+                for (const auto& group : choice.items) {
+                    const auto item = make(vpi::CaseItem, group.stmt->sourceRange.start(), scope);
+                    for (const auto* e : group.expressions)
+                        link(item, 0, expression(*e, scope));
+                    body(item, 0, group.stmt, scope);
+                    link(row, 0, item);
+                }
+                if (choice.defaultCase != nullptr) {
+                    const auto item =
+                        make(vpi::CaseItem, choice.defaultCase->sourceRange.start(), scope);
+                    body(item, 0, choice.defaultCase, scope);
+                    link(row, 0, item);
+                }
+                return row;
+            }
+            case S::PatternCase: {
+                const auto& choice = s.as<ast::PatternCaseStatement>();
+                using C = ast::CaseStatementCondition;
+                const auto row = make(vpi::Case, at, scope);
+                number(row, vpi::CaseType,
+                       choice.condition == C::WildcardXOrZ    ? vpi::CaseX
+                       : choice.condition == C::WildcardJustZ ? vpi::CaseZ
+                                                              : vpi::CaseExact);
+                number(row, vpi::Qualifier, qualifierNumber(choice.check) | vpi::TaggedQualifier);
+                link(row, vpi::ConditionR, expression(choice.expr, scope));
+                for (const auto& group : choice.items) {
+                    const auto item = make(vpi::CaseItem, group.stmt->sourceRange.start(), scope);
+                    link(item, 0, pattern(*group.pattern, scope));
+                    body(item, 0, group.stmt, scope);
+                    link(row, 0, item);
+                }
+                if (choice.defaultCase != nullptr) {
+                    const auto item =
+                        make(vpi::CaseItem, choice.defaultCase->sourceRange.start(), scope);
+                    body(item, 0, choice.defaultCase, scope);
+                    link(row, 0, item);
+                }
+                return row;
+            }
+            case S::ForLoop: {
+                const auto& loop = s.as<ast::ForLoopStatement>();
+                const auto row = make(vpi::For, at, scope);
+                number(row, vpi::LocalVarDecls, !loop.loopVars.empty());
+                // 37.12, detail 2.
+                const auto inside = loop.loopVars.empty() ? scope : row;
+                for (const auto* variable : loop.loopVars) {
+                    const auto first = make(vpi::Assignment, variable->location, inside);
+                    number(first, vpi::OpType, vpi::AssignmentOp);
+                    number(first, vpi::Blocking, 1);
+                    link(first, vpi::Lhs, local(*variable, inside));
+                    if (const auto* e = variable->getInitializer())
+                        link(first, vpi::Rhs, expression(*e, inside));
+                    link(row, vpi::ForInitStmt, first);
+                }
+                for (const auto* e : loop.initializers)
+                    link(row, vpi::ForInitStmt, step(*e, inside));
+                if (loop.stopExpr != nullptr)
+                    link(row, vpi::ConditionR, expression(*loop.stopExpr, inside));
+                for (const auto* e : loop.steps)
+                    link(row, vpi::ForIncStmt, step(*e, inside));
+                body(row, 0, &loop.body, inside);
+                return row;
+            }
+            case S::RepeatLoop: {
+                const auto& loop = s.as<ast::RepeatLoopStatement>();
+                const auto row = make(vpi::Repeat, at, scope);
+                link(row, vpi::ConditionR, expression(loop.count, scope));
+                body(row, 0, &loop.body, scope);
+                return row;
+            }
+            case S::ForeachLoop: {
+                const auto& loop = s.as<ast::ForeachLoopStatement>();
+                const auto row = make(vpi::ForeachStmt, at, scope);
+                link(row, 0, expression(loop.arrayRef, scope));
+                for (const auto& dim : loop.loopDims)
+                    link(row, vpi::LoopVars,
+                         dim.loopVar != nullptr ? local(*dim.loopVar, row)
+                                                : operation(vpi::NullOp, nullptr, at, scope, {}));
+                body(row, 0, &loop.body, row);
+                return row;
+            }
+            case S::WhileLoop: {
+                const auto& loop = s.as<ast::WhileLoopStatement>();
+                const auto row = make(vpi::While, at, scope);
+                link(row, vpi::ConditionR, expression(loop.cond, scope));
+                body(row, 0, &loop.body, scope);
+                return row;
+            }
+            case S::DoWhileLoop: {
+                const auto& loop = s.as<ast::DoWhileLoopStatement>();
+                const auto row = make(vpi::DoWhile, at, scope);
+                link(row, vpi::ConditionR, expression(loop.cond, scope));
+                body(row, 0, &loop.body, scope);
+                return row;
+            }
+            case S::ForeverLoop: {
+                const auto row = make(vpi::Forever, at, scope);
+                body(row, 0, &s.as<ast::ForeverLoopStatement>().body, scope);
+                return row;
+            }
+            case S::Timed: {
+                const auto& timed = s.as<ast::TimedStatement>();
+                const auto row = control(timed.timing, scope);
+                if (row != kNoRow) body(row, 0, &timed.stmt, scope);
+                return row;
+            }
+            case S::Wait: {
+                const auto& wait = s.as<ast::WaitStatement>();
+                const auto row = make(vpi::Wait, at, scope);
+                link(row, vpi::ConditionR, expression(wait.cond, scope));
+                body(row, 0, &wait.stmt, scope);
+                return row;
+            }
+            case S::WaitFork: return make(vpi::WaitFork, at, scope);
+            case S::WaitOrder: {
+                const auto& wait = s.as<ast::WaitOrderStatement>();
+                const auto row = make(vpi::OrderedWait, at, scope);
+                for (const auto* e : wait.events)
+                    link(row, vpi::ConditionR, expression(*e, scope));
+                body(row, 0, wait.ifTrue, scope);
+                body(row, vpi::ElseStmt, wait.ifFalse, scope);
+                return row;
+            }
+            case S::EventTrigger: {
+                const auto& trigger = s.as<ast::EventTriggerStatement>();
+                const auto row = make(vpi::EventStmt, at, scope);
+                number(row, vpi::Blocking, !trigger.isNonBlocking);
+                link(row, 0, expression(trigger.target, scope));
+                return row;
+            }
+            case S::ProceduralAssign: {
+                const auto& assign = s.as<ast::ProceduralAssignStatement>();
+                const auto row = make(assign.isForce ? vpi::Force : vpi::AssignStmt, at, scope);
+                if (const auto* e = assign.assignment.as_if<ast::AssignmentExpression>()) {
+                    link(row, vpi::Lhs, expression(e->left(), scope));
+                    link(row, vpi::Rhs, expression(e->right(), scope));
+                }
+                return row;
+            }
+            case S::ProceduralDeassign: {
+                const auto& release = s.as<ast::ProceduralDeassignStatement>();
+                const auto row = make(release.isRelease ? vpi::Release : vpi::Deassign, at, scope);
+                link(row, vpi::Lhs, expression(release.lvalue, scope));
+                return row;
+            }
+            case S::ImmediateAssertion: {
+                const auto& check = s.as<ast::ImmediateAssertionStatement>();
+                using A = ast::AssertionKind;
+                const bool cover = check.assertionKind == A::CoverProperty ||
+                                   check.assertionKind == A::CoverSequence;
+                const auto row = make(check.assertionKind == A::Assume ? vpi::ImmediateAssume
+                                      : cover                          ? vpi::ImmediateCover
+                                                                       : vpi::ImmediateAssert,
+                                      at, scope);
+                number(row, vpi::IsDeferred, check.isDeferred);
+                number(row, vpi::IsFinal, check.isFinal);
+                link(row, 0, expression(check.cond, scope));
+                body(row, 0, check.ifTrue, scope);
+                body(row, vpi::ElseStmt, check.ifFalse, scope);
+                return row;
+            }
+            default: return kNoRow;
+        }
+    }
+    /// The initial assignment or the step of a for loop.
+    Row step(const ast::Expression& given, Row scope) {
+        const auto& e = written(given);
+        if (e.kind != ast::ExpressionKind::UnaryOp) return expression(e, scope);
+        const auto& op = e.as<ast::UnaryExpression>();
+        const auto row = make(vpi::Assignment, e.sourceRange.start(), scope);
+        number(row, vpi::OpType, formOf(op.op).number);
+        number(row, vpi::Blocking, 1);
+        link(row, vpi::Lhs, expression(op.operand(), scope));
+        return row;
+    }
+
+    // Scopes and what they hold (37.5, 37.10 to 37.12, 37.35, 37.47, 37.63).
+    static vpi::N scopeType(const ast::Symbol& symbol) {
+        using K = ast::SymbolKind;
+        switch (symbol.kind) {
+            case K::Subroutine:
+                return symbol.as<ast::SubroutineSymbol>().subroutineKind ==
+                               ast::SubroutineKind::Task
+                           ? vpi::Task
+                           : vpi::Function;
+            case K::StatementBlock:
+                return symbol.as<ast::StatementBlockSymbol>().blockKind ==
+                               ast::StatementBlockKind::Sequential
+                           ? vpi::NamedBegin
+                           : vpi::NamedFork;
+            case K::GenerateBlock: return vpi::GenScope;
+            case K::Package: return vpi::Package;
+            case K::Instance:
+                switch (symbol.as<ast::InstanceSymbol>().getDefinition().definitionKind) {
+                    case ast::DefinitionKind::Interface: return vpi::Interface;
+                    case ast::DefinitionKind::Program: return vpi::Program;
+                    case ast::DefinitionKind::Module: break;
+                }
+                return vpi::Module;
+            default: return vpi::Module;
+        }
+    }
+    void continuous(
+        Row target, const ast::Type& type, const ast::Expression& value, slang::SourceLocation at,
+        std::pair<std::optional<ast::DriveStrength>, std::optional<ast::DriveStrength>> strength,
+        const ast::TimingControl* delay, bool declaration, Row scope) {
+        const auto row = make(vpi::ContAssign, at, scope);
+        assigned(row, strength, delay, scope);
+        number(row, vpi::NetDeclAssign, declaration);
+        link(row, vpi::Lhs, target);
+        link(row, vpi::Rhs, expression(value, scope));
+        const auto width = type.isIntegral() ? type.getBitWidth() : 0;
+        if (width != 0) {
+            const auto bit = make(vpi::ContAssignBit, at, scope);
+            number(bit, vpi::Size, 1);
+            link(bit, vpi::Parent, row);
+            link(row, vpi::Bit, bit);
+            rows_[row].links.back().copies = width;
+            number(row, vpi::Size, width);
+        }
+        link(scope, 0, row);
+    }
+    void assigned(
+        Row row,
+        std::pair<std::optional<ast::DriveStrength>, std::optional<ast::DriveStrength>> strength,
+        const ast::TimingControl* delay, Row scope) {
+        number(row, vpi::Strength0,
+               strength.first ? strengthNumber(*strength.first) : vpi::N(vpi::StrongDrive));
+        number(row, vpi::Strength1,
+               strength.second ? strengthNumber(*strength.second) : vpi::N(vpi::StrongDrive));
+        if (delay == nullptr) return;
+        if (const auto* one = delay->as_if<ast::DelayControl>())
+            link(row, vpi::DelayR, expression(one->expr, scope));
+        else if (const auto* three = delay->as_if<ast::Delay3Control>()) {
+            if (three->expr2 == nullptr)
+                link(row, vpi::DelayR, expression(three->expr1, scope));
+            else {
+                const auto list =
+                    operation(vpi::ListOp, nullptr, delay->sourceRange.start(), scope, {});
+                link(list, vpi::Operand, expression(three->expr1, scope));
+                link(list, vpi::Operand, expression(*three->expr2, scope));
+                if (three->expr3 != nullptr)
+                    link(list, vpi::Operand, expression(*three->expr3, scope));
+                link(row, vpi::DelayR, list);
+            }
+        }
+    }
+    /// `element` is the full name that slang does not give to an element of an
+    /// array of primitives.
+    Row primitive(const ast::PrimitiveInstanceSymbol& symbol, Row scope, std::string element = {}) {
+        const auto& definition = symbol.primitiveType;
+        const bool user = definition.primitiveKind == ast::PrimitiveSymbol::UserDefined;
+        const auto* form = std::ranges::find(primitiveForms, definition.name, &PrimitiveForm::name);
+        const auto type = user                                                   ? vpi::Udp
+                          : form != std::end(primitiveForms) && form->transistor ? vpi::Switch
+                                                                                 : vpi::Gate;
+        const bool member = !element.empty();
+        const auto path = member ? std::move(element) : symbol.getHierarchicalPath();
+        // 28.3.4 and 29.8: an instance of a primitive needs no name, and has then
+        // no path of its own.
+        const bool named = member || !symbol.name.empty();
+        const auto row =
+            named ? declared(path, type, symbol.location) : make(type, symbol.location, scope);
+        if (member) {
+            number(row, vpi::ArrayMember, 1);
+            number(row, vpi::Array, 1);
+        }
+        rows_[row].scope = scope;
+        if (named) rows_[row].name = path.substr(path.rfind('.') + 1);
+        number(row, vpi::PrimType,
+               user ? (definition.isSequential ? vpi::SeqPrim : vpi::CombPrim)
+               : form != std::end(primitiveForms) ? form->number
+                                                  : 0);
+        text(row, vpi::DefName, std::string(definition.name));
+        assigned(row, symbol.getDriveStrength(), symbol.getDelay(), scope);
+        const auto terminals = symbol.getPortConnections();
+        using P = ast::PrimitiveSymbol;
+        int inputs = 0;
+        for (std::size_t i = 0; i < terminals.size(); ++i) {
+            const bool last = i + 1 == terminals.size();
+            auto direction = i == 0 ? vpi::Output : vpi::Input;
+            if (definition.primitiveKind == P::NOutput)
+                direction = last ? vpi::Input : vpi::Output;
+            else if (definition.primitiveKind == P::BiDiSwitch)
+                direction = i < 2 ? vpi::Inout : vpi::Input;
+            else if (definition.primitiveKind == P::Fixed && i < definition.ports.size())
+                direction = definition.ports[i]->direction == ast::PrimitivePortDirection::In
+                                ? vpi::Input
+                            : definition.ports[i]->direction == ast::PrimitivePortDirection::InOut
+                                ? vpi::Inout
+                                : vpi::Output;
+            if (direction == vpi::Input) ++inputs;
+            const auto terminal = make(vpi::PrimTerm, symbol.location, scope);
+            number(terminal, vpi::TermIndex, static_cast<std::int64_t>(i));
+            number(terminal, vpi::Direction, direction);
+            number(terminal, vpi::Size, 1);
+            const auto* connected = terminals[i];
+            // slang writes an output terminal as an assignment to its net.
+            if (const auto* out = connected->as_if<ast::AssignmentExpression>())
+                connected = &out->left();
+            const auto e = expression(*connected, scope);
+            link(terminal, 0, e);
+            rows_[terminal].reads = e;
+            link(terminal, 0, row);
+            link(row, 0, terminal);
+        }
+        number(row, vpi::Size, inputs);
+        return row;
+    }
+    // 37.11: an array holds its elements, and each element its index.
+    void instanceArray(const ast::InstanceArraySymbol& array, Row scope) {
+        std::vector<const ast::Symbol*> elements;
+        std::vector<slang::ConstantRange> ranges;
+        std::vector<std::vector<std::int32_t>> indices;
+        const auto collect = [&](const auto& self, const ast::InstanceArraySymbol& level,
+                                 std::size_t depth, const std::vector<std::int32_t>& at) -> void {
+            if (ranges.size() == depth) ranges.push_back(level.range);
+            for (std::size_t i = 0; i < level.elements.size(); ++i) {
+                // From the left bound; slang has the elements from the lower.
+                const auto step = static_cast<std::int32_t>(i);
+                const bool up = level.range.left <= level.range.right;
+                auto index = at;
+                index.push_back(up ? level.range.left + step : level.range.left - step);
+                const auto& element = *level.elements[up ? i : level.elements.size() - 1 - i];
+                if (element.kind == ast::SymbolKind::InstanceArray)
+                    self(self, element.as<ast::InstanceArraySymbol>(), depth + 1, index);
+                else {
+                    elements.push_back(&element);
+                    indices.push_back(std::move(index));
+                }
+            }
+        };
+        collect(collect, array, 0, {});
+        if (elements.empty()) return;
+        const auto& first = *elements.front();
+        const auto path = array.getHierarchicalPath();
+        auto type = vpi::ModuleArray;
+        if (const auto* gate = first.as_if<ast::PrimitiveInstanceSymbol>()) {
+            const auto* form =
+                std::ranges::find(primitiveForms, gate->primitiveType.name, &PrimitiveForm::name);
+            type = gate->primitiveType.primitiveKind == ast::PrimitiveSymbol::UserDefined
+                       ? vpi::UdpArray
+                   : form != std::end(primitiveForms) && form->transistor ? vpi::SwitchArray
+                                                                          : vpi::GateArray;
+        } else if (first.kind == ast::SymbolKind::Instance) {
+            const auto kind = scopeType(first);
+            type = kind == vpi::Interface ? vpi::InterfaceArray
+                   : kind == vpi::Program ? vpi::ProgramArray
+                                          : vpi::ModuleArray;
+        } else
+            return;
+        const auto row = declared(path, type, array.location);
+        rows_[row].scope = scope;
+        rows_[row].name = array.name;
+        number(row, vpi::Size, static_cast<std::int64_t>(elements.size()));
+        for (const auto& range : ranges) {
+            const auto bounds = make(vpi::Range, array.location, scope);
+            link(bounds, vpi::LeftRange, integer(range.left, array.location, scope));
+            link(bounds, vpi::RightRange, integer(range.right, array.location, scope));
+            number(bounds, vpi::Size, range.width());
+            link(row, 0, bounds);
+        }
+        link(row, vpi::LeftRange, integer(ranges.front().left, array.location, scope));
+        link(row, vpi::RightRange, integer(ranges.front().right, array.location, scope));
+        for (std::size_t i = 0; i < elements.size(); ++i) {
+            const auto* gate = elements[i]->as_if<ast::PrimitiveInstanceSymbol>();
+            std::string name = path;
+            for (const auto index : indices[i])
+                name += "[" + std::to_string(index) + "]";
+            const auto element =
+                gate != nullptr ? primitive(*gate, scope, name) : instance(*elements[i], scope);
+            if (element == kNoRow) continue;
+            if (gate == nullptr) number(element, vpi::ArrayMember, 1);
+            // 38.20: the index nearest to the element comes first.
+            for (auto index = indices[i].rbegin(); index != indices[i].rend(); ++index)
+                link(element, vpi::IndexR, integer(*index, array.location, scope));
+            link(element, 0, row);
+            link(row, 0, element);
+        }
+        link(scope, 0, row);
+    }
+    Row instance(const ast::Symbol& symbol, Row) {
+        const auto* child = symbol.as_if<ast::InstanceSymbol>();
+        if (child == nullptr) return kNoRow;
+        const auto row = declared(symbol, scopeType(symbol));
+        definition(row, *child);
+        members(child->body, row);
+        return row;
+    }
+    void definition(Row row, const ast::InstanceSymbol& symbol) {
+        const auto at = l_.loc(symbol.getDefinition().location);
+        number(row, vpi::DefLineNo, at.line);
+        if (at.file < l_.design_.sources.size())
+            text(row, vpi::DefFile, l_.design_.sources[at.file]);
+    }
+    void members(const ast::Scope& owner, Row scope) {
+        using K = ast::SymbolKind;
+        for (const auto& member : owner.members()) {
+            switch (member.kind) {
+                case K::Instance: (void)instance(member, scope); break;
+                case K::InstanceArray:
+                    instanceArray(member.as<ast::InstanceArraySymbol>(), scope);
+                    break;
+                case K::PrimitiveInstance:
+                    link(scope, 0, primitive(member.as<ast::PrimitiveInstanceSymbol>(), scope));
+                    break;
+                case K::GenerateBlock: {
+                    const auto& block = member.as<ast::GenerateBlockSymbol>();
+                    if (!block.isUninstantiated) members(block, declared(block, vpi::GenScope));
+                    break;
+                }
+                case K::GenerateBlockArray:
+                    for (const auto* block : member.as<ast::GenerateBlockArraySymbol>().entries)
+                        if (!block->isUninstantiated)
+                            members(*block, declared(*block, vpi::GenScope));
+                    break;
+                case K::Net: {
+                    // 10.3.1: a net declaration may assign to its net.
+                    const auto& net = member.as<ast::NetSymbol>();
+                    if (const auto* e = net.getInitializer())
+                        continuous(declared(net, vpi::Net), net.getType(), *e, net.location,
+                                   net.getDriveStrength(), net.getDelay(), true, scope);
+                    break;
+                }
+                case K::ContinuousAssign: {
+                    const auto& assign = member.as<ast::ContinuousAssignSymbol>();
+                    if (const auto* e = assign.getAssignment().as_if<ast::AssignmentExpression>())
+                        continuous(expression(e->left(), scope), *e->left().type, e->right(),
+                                   assign.location, assign.getDriveStrength(), assign.getDelay(),
+                                   false, scope);
+                    break;
+                }
+                case K::ProceduralBlock: {
+                    const auto& block = member.as<ast::ProceduralBlockSymbol>();
+                    if (block.isFromAssertion) break;
+                    using P = ast::ProceduralBlockKind;
+                    const auto kind = block.procedureKind;
+                    const auto row = make(kind == P::Initial ? vpi::Initial
+                                          : kind == P::Final ? vpi::Final
+                                                             : vpi::Always,
+                                          block.location, scope);
+                    if (kind != P::Initial && kind != P::Final)
+                        number(row, vpi::AlwaysType,
+                               kind == P::AlwaysComb    ? vpi::AlwaysComb
+                               : kind == P::AlwaysFF    ? vpi::AlwaysFF
+                               : kind == P::AlwaysLatch ? vpi::AlwaysLatch
+                                                        : vpi::Always);
+                    body(row, 0, &block.getBody(), scope);
+                    link(scope, 0, row);
+                    break;
+                }
+                case K::Subroutine: {
+                    const auto& routine = member.as<ast::SubroutineSymbol>();
+                    if (routine.name.empty() || routine.flags.has(ast::MethodFlags::DPIImport))
+                        break;
+                    const auto row = declared(routine, scopeType(routine));
+                    // 37.12, detail 5: several statements make an unnamed begin.
+                    std::vector<Row> parts;
+                    each(routine.getBody(), row, [&](Row part) { parts.push_back(part); });
+                    if (parts.size() == 1)
+                        link(row, 0, parts.front());
+                    else if (!parts.empty()) {
+                        const auto begin = make(vpi::Begin, routine.location, row);
+                        for (const auto part : parts)
+                            link(begin, 0, part);
+                        link(row, 0, begin);
+                    }
+                    break;
+                }
+                default: break;
+            }
+        }
+    }
+};
+void Lowerer::buildObjectModel(const ast::RootSymbol& root) {
+    if (foreignEnabled_) ObjectModel(*this).build(root);
+}
+}  // namespace kirimasim::front

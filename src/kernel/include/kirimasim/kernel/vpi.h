@@ -119,6 +119,33 @@ struct VpiTimingObject {
     bool conditional = false;
     std::string condition;  ///< Reflected signal name, empty for other expressions.
 };
+/// An object of the object model (VPI_SPEC.md, "The object model"): types,
+/// properties and relations by their numbers in the public headers.
+struct VpiModelNumber {
+    int property = 0;
+    std::int64_t value = 0;
+};
+struct VpiModelText {
+    int property = 0;
+    std::string value;
+};
+struct VpiModelLink {
+    int relation = 0;  ///< 0: found by the type of the target, or its class.
+    std::vector<std::uint32_t> rows;
+    std::uint32_t copies = 0;  ///< The one row stands for so many like objects.
+};
+struct VpiModelObject {
+    int type = 0;
+    std::string declared;  ///< The full name of an object that reflection may know.
+    std::string name;
+    std::uint32_t scope = UINT32_MAX, reads = UINT32_MAX, site = UINT32_MAX;
+    std::uint32_t file = 0, line = 0;
+    std::optional<VpiValue> value;
+    std::optional<std::string> string;  ///< The value of a string constant.
+    std::vector<VpiModelNumber> numbers;
+    std::vector<VpiModelText> texts;
+    std::vector<VpiModelLink> links;
+};
 struct VpiRoutine {
     std::string name;
     VpiType result;
@@ -158,6 +185,12 @@ public:
     vpiHandle parameter(VpiObjectInfo, VpiValue, int constantType, bool local, std::string text);
     /// A path declaration or a timing check, with its terms (P6 M7).
     vpiHandle timingObject(VpiTimingObject);
+    /// Who gives the rows of the object model and the names of the source
+    /// files. They are asked for at the first request of an application after
+    /// every object is reflected, so one that never asks pays nothing.
+    using ModelSource = void (*)(void* owner, std::vector<VpiModelObject>& rows,
+                                 std::vector<std::string>& files);
+    void model(ModelSource source, void* owner);
     bool compileCall(std::uint32_t site, std::uint32_t routine, std::string scope,
                      std::span<const VpiArgument>, VpiType result, int unit = -9,
                      int precision = -9, std::string file = {}, std::uint32_t line = 0);

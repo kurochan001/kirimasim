@@ -20,12 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `accept_on` and `reject_on`, whose condition ends an assertion between two clock edges too, recursive properties, and `local output` and `local inout` arguments of sequences (16.8.2, 16.12.14, 16.12.17).
 - `dist` in an assertion, which means `inside` there, ranges of `inside`, and string arguments of calls in match items (16.11, 16.14.2).
 - Every constant of Annexes K and M of IEEE 1800-2023 is in `vpi_user.h` and `sv_vpi_user.h`, so that applications that name any of them compile. A name alone does not mean that its operation is provided ([VPI_SPEC](docs/spec/VPI_SPEC.md)).
+- VPI gives the behaviour of a design: processes, statements, continuous assignments, primitives with their terminals, arrays of instances, expressions, constants, selects and calls, with their relations and properties, and `vpiDecompile` (37.10 to 37.12, 37.35, 37.47, 37.58 to 37.79). Selects with variable indices can be read and written. The packages are instances too, and every declared task and function is given ([VPI_SPEC](docs/spec/VPI_SPEC.md#the-object-model)).
 
 - `input` and `output` ports made of several signals, such as `module m(.p({a, b[5:2]}))`, run, also with signals of different directions in one port (23.2.2.1). A connection of another width is extended or cut as for one port. A call that changes something, in a connection that goes to several signals, is reported as unsupported.
 - Tagged unions and pattern matching run everywhere: `tagged M value`, unpacked tagged unions with members of any type, `case … matches`, and `matches` in `if` and `?:` (7.3.2, 11.9, 12.6). `%p` prints them as `'{tag:value}`. Unpacked tagged unions are not in waveforms.
 
 ### Changed
 
+- `vpiFullName` of a package ends with `::` (37.10), so that it differs from a module of the same name.
 - Reading or writing a member of a packed tagged union that its tag does not name ends the run with an error (11.9). It returned the bits of the other member.
 
 ### Fixed

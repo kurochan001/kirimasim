@@ -685,6 +685,11 @@ add_test(NAME cli/vpi_objects
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_objects PROPERTIES LABELS Cli TIMEOUT 300)
 
+add_test(NAME cli/vpi_model
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_model_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_model PROPERTIES LABELS Cli TIMEOUT 600)
+
 add_test(NAME cli/vpi_timing
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_timing_tests.py
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})

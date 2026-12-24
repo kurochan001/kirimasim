@@ -417,6 +417,64 @@ endmodule
     }
 }
 
+TEST(VpiFront, EveryReferenceOfTheObjectModelIsVerified) {
+    Source source(R"(
+module top;
+    logic a, b;
+    wire [1:0] w;
+    assign w = {a, b};
+    initial begin : outer
+        a = b & 1'b1;
+        $inspect(a);
+        $inspect(b);
+    end
+endmodule
+)");
+    const std::vector<f::ForeignRoutine> routines{{"$inspect", s::voidType()}};
+    auto compiled = compile(source, routines);
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    const auto& rows = compiled.design().objectModel;
+    ASSERT_TRUE(s::verify(compiled.design()).empty());
+    const auto position = [&](auto&& wanted) {
+        return static_cast<std::size_t>(std::ranges::find_if(rows, wanted) - rows.begin());
+    };
+    const auto scoped = position([](const auto& row) { return row.scope != UINT32_MAX; });
+    const auto linked = position([](const auto& row) { return !row.links.empty(); });
+    const auto copied = position([](const auto& row) {
+        return std::ranges::any_of(row.links, [](const auto& link) { return link.copies != 0; });
+    });
+    const auto constant = position([](const auto& row) { return row.value != s::kNone; });
+    const auto call = position([](const auto& row) { return row.site == 1; });
+    for (const auto found : {scoped, linked, copied, constant, call})
+        ASSERT_LT(found, rows.size());
+    const auto count = static_cast<std::uint32_t>(rows.size());
+    for (unsigned fault = 0; fault < 12; ++fault) {
+        auto bad = compiled.design();
+        auto& model = bad.objectModel;
+        switch (fault) {
+            case 0: model[scoped].scope = count; break;
+            case 1: model[scoped].reads = count; break;
+            case 2: model[model[scoped].scope].scope = static_cast<std::uint32_t>(scoped); break;
+            case 3: model[scoped].reads = static_cast<std::uint32_t>(scoped); break;
+            case 4: model[linked].links.front().rows.push_back(count); break;
+            case 5: model[linked].links.front().rows.clear(); break;
+            case 6: model[linked].links.front().relation = -1; break;
+            case 7:
+                for (auto& link : model[copied].links)
+                    if (link.copies != 0) link.rows.push_back(0);
+                break;
+            case 8:
+                model[constant].value =
+                    s::ConstId{static_cast<std::uint32_t>(bad.constants.size())};
+                break;
+            case 9: model[call].site = 0; break;
+            case 10: model[linked].type = 0; break;
+            default: bad.foreignReflection = false; break;
+        }
+        EXPECT_FALSE(s::verify(bad).empty()) << fault;
+    }
+}
+
 TEST(VpiFront, ScopeArgumentsKeepIdentityAcrossInterchangeAndCalls) {
     Capture out;
     k::Context context({out.file, out.file});

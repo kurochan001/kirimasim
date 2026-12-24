@@ -129,7 +129,7 @@ nearest containing module, or returns null if there is none.
 
 `vpi_release_handle` returns 1 when the active Context accepts a live handle and 0 on failure. The legacy spelling `vpi_free_object` performs the same operation. Explicit release and a scan past the end of an iterator release its member list. Releasing a reference to a static object leaves independently obtained references and registered callbacks usable. Removing a callback uses `vpi_remove_cb`. See IEEE 1800-2023 clauses 37.2.2, 38.38 and C.2.4.
 
-The public `sv_vpi_user.h` includes `vpi_user.h`. Its initial SystemVerilog names are `vpiLogicVar` and `vpiLogicNet` for the corresponding register and net kinds, and `vpiInstance` for an instance relationship. Root instance iteration returns the reflected top-level modules. Instance iteration from a module or generate scope visits its immediate reflected module instances. A one-to-one instance query on a reflected value returns its containing module through intervening named scopes. `vpiVariables` iteration from a reflected scope returns its direct register, integer, real and variable-memory declarations. Iteration uses the existing declaration order. See clauses 36.12.1, 37.10 and 37.12 and annexes K and M.
+The public `sv_vpi_user.h` includes `vpi_user.h`. Its initial SystemVerilog names are `vpiLogicVar` and `vpiLogicNet` for the corresponding register and net kinds, and `vpiInstance` for an instance relationship. Root instance iteration returns the reflected top-level modules and then the packages. Instance iteration from a module or generate scope visits its immediate reflected module instances. A one-to-one instance query on a reflected value returns its containing module through intervening named scopes. `vpiVariables` iteration from a reflected scope returns its direct register, integer, real and variable-memory declarations. Iteration uses the existing declaration order. See clauses 36.12.1, 37.10 and 37.12 and annexes K and M.
 
 With a NULL handle, `vpi_get(vpiTimeUnit, NULL)` and `vpi_get(vpiTimePrecision, NULL)` both return the base-10 exponent of the simulation tick in seconds. This is the finest precision of the instantiated design. A module handle continues to report that module's unit and precision. IEEE 1800-2023 37 (module properties) and 38.6.
 
@@ -198,11 +198,12 @@ With VPI reflection enabled, a module or generate scope exposes its directly dec
 
 **Ranges.** `vpi_iterate(vpiRange, object)` gives the range of the packed dimension of a vector, or the ranges of the unpacked dimensions of an array from the leftmost, as objects of type `vpiRange`. `vpi_handle(vpiLeftRange, range)` and `vpi_handle(vpiRightRange, range)` give its bounds as constants, and `vpi_get(vpiSize, range)` its number of indices. A scalar has no range: the call returns NULL without an error. `vpiLeftRange` and `vpiRightRange` on the object itself keep their meaning.
 
-**Iteration.** `vpi_iterate(relation, parent)` looks the pair of the parent's class and the relation up in one table, and gives the objects that the row names, in the order of their reflection rows. A pair that is not in the table fails with a reason; a pair in it with nothing to give returns NULL without an error. A scope is a module instance, a generate scope, a named `begin` or `fork` block, a task or a function. A task or a function has a reflection row when the design calls it and it holds a static variable, as for waveform scopes (WAVEFORM.md 2), or a call of a registered system task or function; kirimasim lowers only the subroutines that are called, and one without such a row is given by no relation. Reflecting every declared subroutine is outside P5 and is listed in the exit record. The table:
+**Iteration.** `vpi_iterate(relation, parent)` looks the pair of the parent's class and the relation up in one table, and gives the objects that the row names, in the order of their reflection rows. A pair that is not in the table fails with a reason; a pair in it with nothing to give returns NULL without an error. A scope is a module instance, a generate scope, a named `begin` or `fork` block, a task or a function. A task or a function has a reflection row when the design calls it and it holds a static variable, as for waveform scopes (WAVEFORM.md 2), or a call of a registered system task or function; kirimasim lowers only the subroutines that are called, and one without such a row is given by no relation. The object model below gives the others too. The table:
 
 | Parent | Relation | Gives |
 | --- | --- | --- |
-| NULL | `vpiModule`, `vpiInstance` | The top-level instances |
+| NULL | `vpiModule` | The top-level instances |
+| NULL | `vpiInstance` | The top-level instances, then the packages |
 | A scope | `vpiModule`, `vpiGenScope`, `vpiNamedBegin`, `vpiNamedFork`, `vpiTask`, `vpiFunction` | The scopes of that type directly inside it |
 | A scope | `vpiInternalScope` | Every scope directly inside it |
 | A scope | `vpiNet` | Its nets that are not arrays |
@@ -221,6 +222,59 @@ With VPI reflection enabled, a module or generate scope exposes its directly dec
 **`sv_vpi_user.h`.** kirimasim ships `sv_vpi_user.h` beside `vpi_user.h`. It includes `vpi_user.h` and defines the numbers of Annex M for the types above (`vpiLongIntVar`, `vpiShortIntVar`, `vpiIntVar`, `vpiShortRealVar`, `vpiByteVar`, `vpiEnumVar`, `vpiBitVar`, `vpiLogicVar`, `vpiArrayVar` and `vpiVarBit`), written anew and checked at compile time against the numbers of the standard. `vpi_user.h` gains `vpiTimeVar`, `vpiNetArray`, `vpiRange`, `vpiRegArray`, `vpiBit` and `vpiInternalScope` with the numbers of Annex K. The headers may define numeric constants from Annexes K and M before the corresponding operations are available. A defined constant alone does not imply support for the operation. Unsupported operations report a VPI error. A supported lookup with no matching object returns an empty result. Declare a routine only with a callable implementation.
 
 **SIR.** The named foreign object rows and the foreign argument rows gain an optional field for the declared type of a variable (SIR_SPEC). A row without it keeps its meaning, `vpiIntegerVar` for an `integer` row and `vpiLogicVar` otherwise, as older format-1 rows do.
+
+### The object model
+
+*Approved 2026-12-24 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-object-model-proposal.md), part V2: the behaviour of a module). It adds to "Objects and iteration" above. Where the two differ, this section holds.*
+
+**What it is.** A row describes each statement, expression, primitive and array of instances of the elaborated design: its type, its properties and its relations to other objects, by the numbers of Annexes K and M. `front` makes the rows in one place (`object_model.cpp`) when a VPI library is loaded, or when `--dump-sir` writes a design compiled with `--vpi`. The kernel answers from the rows and knows no construct of the language. A design run without a VPI library has no rows and pays nothing. The VM, native code and a saved design give the same objects.
+
+**Relations.** "One" is `vpi_handle`, "many" `vpi_iterate` in source order. A relation in the table that leads nowhere in the design gives NULL without an error. A relation that the type does not have in this table or in the one above fails with a reason.
+
+| Object | One | Many | Clause |
+| --- | --- | --- | --- |
+| A scope | | `vpiContAssign`, `vpiProcess`, `vpiInitial`, `vpiAlways`, `vpiFinal`, `vpiPrimitive`, `vpiGate`, `vpiSwitch`, `vpiUdp`, and the arrays `vpiPrimitiveArray`, `vpiGateArray`, `vpiSwitchArray`, `vpiUdpArray`, `vpiInstanceArray`, `vpiModuleArray`, `vpiInterfaceArray`, `vpiProgramArray` | 37.10 |
+| An array of instances or primitives | `vpiLeftRange`, `vpiRightRange`, `vpiDelay` | `vpiRange`, and its elements by their type | 37.11, 37.35 |
+| A primitive | `vpiDelay`, `vpiIndex`, the array that holds it | `vpiPrimTerm` | 37.35 |
+| A terminal of a primitive | `vpiExpr`, `vpiPrimitive`, `vpiGate`, `vpiSwitch`, `vpiUdp` | | 37.35 |
+| `vpiContAssign` | `vpiLhs`, `vpiRhs`, `vpiDelay` | `vpiBit` | 37.47 |
+| A process, a task or a function | `vpiStmt` | | 37.41, 37.60 |
+| `vpiBegin`, `vpiNamedBegin`, `vpiFork`, `vpiNamedFork` | | `vpiStmt`, and the declarations of the block | 37.12, 37.61 |
+| `vpiAssignment`, `vpiAssignStmt`, `vpiForce` | `vpiLhs`, `vpiRhs`; for an assignment also `vpiDelayControl`, `vpiEventControl`, `vpiRepeatControl` | | 37.64, 37.76 to 37.78 |
+| `vpiDeassign`, `vpiRelease` | `vpiLhs` | | 37.77, 37.78 |
+| `vpiIf`, `vpiIfElse`, `vpiWhile`, `vpiDoWhile`, `vpiRepeat`, `vpiForever`, `vpiWait` | `vpiCondition`, `vpiStmt`, `vpiElseStmt` as the statement has them | | 37.66, 37.67, 37.71 |
+| `vpiFor` | `vpiCondition`, `vpiStmt` | `vpiForInitStmt`, `vpiForIncStmt`, and the variables that it declares | 37.74 |
+| `vpiForeachStmt` | `vpiVariables`, `vpiStmt` | `vpiLoopVars` | 37.75 |
+| `vpiCase` | `vpiCondition` | `vpiCaseItem` | 37.72 |
+| `vpiCaseItem` | `vpiStmt` | `vpiExpr`: expressions, ranges and patterns; nothing for `default` | 37.72 |
+| `vpiDelayControl`, `vpiEventControl`, `vpiRepeatControl` | `vpiDelay`; `vpiCondition`; `vpiExpr` and `vpiEventControl`; and `vpiStmt` | | 37.65, 37.68, 37.69 |
+| `vpiEventStmt`, `vpiDisable`, `vpiReturnStmt` | `vpiNamedEvent`; `vpiExpr`; `vpiCondition` | | 37.63, 37.73, 37.79 |
+| `vpiOrderedWait` | `vpiStmt`, `vpiElseStmt` | `vpiCondition` | 37.67 |
+| An immediate assertion | `vpiExpr`, `vpiStmt`, `vpiElseStmt` | | 37.55 |
+| A call | `vpiFunction`, `vpiTask`, `vpiPrefix` | `vpiArgument` | 37.42 |
+| `vpiOperation` | | `vpiOperand` | 37.59 |
+| A select | `vpiParent`; `vpiIndex`; `vpiLeftRange` and `vpiRightRange`; `vpiBaseExpr` and `vpiWidthExpr` | `vpiIndex` | 37.58, 37.59 |
+| A pattern | `vpiPattern` | `vpiPattern` | 37.72 |
+
+Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a statement its `vpiProcess`. `vpi_iterate(vpiUse, object)` and the relations of clause 37 that are missing here belong to later parts of the proposal.
+
+**Identity.** An operand, a target or an argument that names a declared net, variable, parameter or event is that object, so `vpi_compare_objects` finds it equal to the handle from `vpi_handle_by_name`. Everything else is an object of its own at each place in the source.
+
+**Expressions (37.59).** An expression is described as written. A conversion that the language adds has no object. A parenthesis has none either. `a += b` has the operator `vpiAddOp` and the right side `b`. An assignment pattern with keys gives its operands in the order of the elements. `vpiDecompile` writes one space around a binary operator, none after a unary one, and only the parentheses that precedence needs. The implication of expressions, `->`, is `vpiImplyOp`. For the equivalence `<->`, Annex M has no number of its own, and kirimasim gives `vpiIffOp`. Whether another number is meant is not confirmed.
+
+**Constants.** `vpiConstType` follows the spelling: a based literal gives its base, an unbased one such as `'1` gives `vpiBinaryConst`, and other numbers give `vpiDecConst`, `vpiRealConst` or `vpiTimeConst`. `vpiSize` is the number of bits, 8 for each character of a string.
+
+**Selects.** The element of an unpacked array of variables is a `vpiVarSelect` with one `vpiIndex` for each dimension; a bit of a vector is a `vpiBitSelect`; the element of a net array is a net. `vpiConstantSelect` is 1 when all indices are constant and all that the select stands on keeps its place during the run: a static variable or a net, without a dynamic array, queue, associative array or string on the way. A select whose indices can be read has a value, and can be written when its parent can. The indices are read at each access.
+
+**Scopes of statements (37.12).** A block without a name is a scope when it declares something, and a `for` or `foreach` statement when it declares its variables. Such a scope adds nothing to full names. When several of them give one name to their variables, `vpi_handle_by_name` finds the first, and `vpi_iterate(vpiVariables, block)` each. A named block of a task or function belongs to that task or function. An automatic variable is reached from the statements and expressions that name it, and has no value outside a call.
+
+**Tasks, functions and packages (37.10, 37.41).** Every task and function that a module, a generate block or a package declares is given, called or not. `vpi_iterate(vpiTaskFunc, scope)` gives both kinds. `vpi_iterate(vpiInstance, NULL)` gives the packages after the top-level instances. The full name of a package ends with `::`, and `vpi_handle_by_name` takes it with and without. The compilation unit scope is not given yet.
+
+**Delays (38.10).** `vpi_get_delays` on a continuous assignment, a primitive or a delay control gives the delays as written, in the order rise, fall, turn-off, when they are constant. `vpi_put_delays` on them is an error.
+
+**Names of values.** `vpi_get_str` gives the constant's name for `vpiType`, `vpiOpType`, `vpiConstType`, `vpiPrimType`, `vpiNetType`, `vpiAlwaysType`, `vpiCaseType`, `vpiJoinType`, `vpiDirection`, `vpiStrength0`, `vpiStrength1` and `vpiIndexedPartSelectType`.
+
+**What is not provided yet.** The value of an operation, of a continuous assignment and of its bits fails with a reason (part V8 of the proposal). So do the relations of ports, drivers and loads (V3), typespecs (V4), and the objects of interfaces, programs, classes and assertions (V5, V6).
 
 ### Module paths, timing checks and their delays (P6 M7)
 

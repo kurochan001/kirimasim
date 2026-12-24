@@ -511,6 +511,32 @@ std::string toText(const Design& d) {
                 : argument.scalar ? " scalar"
                                   : " vector") +
                variableText(argument.variable) + (argument.partSelect ? " part-select" : "") + "\n";
+    for (std::size_t i = 0; i < d.objectModel.size(); ++i) {
+        const auto& row = d.objectModel[i];
+        const auto reference = [&](const char* word, std::uint32_t target) {
+            if (target != UINT32_MAX) out += word + std::to_string(target);
+        };
+        out += "foreign.model " + std::to_string(i) + " type " + std::to_string(row.type);
+        if (!row.declared.empty()) out += " declared " + quoted(row.declared);
+        if (!row.name.empty()) out += " name " + quoted(row.name);
+        reference(" scope ", row.scope);
+        reference(" reads ", row.reads);
+        reference(" site ", row.site);
+        if (row.value != kNone) out += " value #c" + std::to_string(row.value.index());
+        out += " loc " + std::to_string(row.location.file) + ":" +
+               std::to_string(row.location.line) + ":" + std::to_string(row.location.column);
+        for (const auto& number : row.numbers)
+            out += " " + std::to_string(number.property) + "=" + std::to_string(number.value);
+        for (const auto& text : row.texts)
+            out += " " + std::to_string(text.property) + "=" + quoted(text.value);
+        for (const auto& link : row.links) {
+            out += " " + std::to_string(link.relation) + "->";
+            for (std::size_t r = 0; r < link.rows.size(); ++r)
+                out += (r == 0 ? "" : ",") + std::to_string(link.rows[r]);
+            if (link.copies != 0) out += "*" + std::to_string(link.copies);
+        }
+        out += '\n';
+    }
     for (std::size_t i = 0; i < d.instances.size(); ++i) {
         const Instance& inst = d.instances[i];
         out += "instance " + std::to_string(i) + " " + quoted(inst.scopeName) +

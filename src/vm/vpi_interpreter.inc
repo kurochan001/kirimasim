@@ -155,9 +155,9 @@ static int variableType(sir::ForeignVariableKind kind, bool integer, bool real) 
 // their terms (VPI_SPEC.md, "Module paths, timing checks and their delays").
 bool prepareVpiTiming() {
     const auto scaleOf = [&](const std::string& scope) {
-        for (const auto& row : d_.foreignObjects)
-            if (row.slot == sir::kNone && row.name == scope) return row.scale;
-        return sir::TimeScale{d_.timePrecision, d_.timePrecision};
+        const auto found = vpiScopes_.find(scope);
+        return found != vpiScopes_.end() ? found->second
+                                         : sir::TimeScale{d_.timePrecision, d_.timePrecision};
     };
     const auto place = [&](kernel::VpiObjectInfo& info, sir::InstanceId instance,
                            const sir::SourceLoc& at) {
@@ -292,13 +292,72 @@ bool prepareVpiTiming() {
     }
     return true;
 }
+// The value of a constant as VPI gives it, and its vpiConstType.
+std::pair<kernel::VpiValue, int> foreignConstant(sir::ConstId id) {
+    const auto& constant = d_.constant(id);
+    kernel::VpiValue made;
+    if (constant.type.kind == sir::TypeKind::String) {
+        const auto width =
+            static_cast<std::uint32_t>(std::max<std::size_t>(constant.bytes.size(), 1) * 8);
+        made.type = {width, false, false, false};
+        made.words.resize(kernel::wide::chunks(width));
+        kernel::wide::fromText(made.words.data(), width, constant.bytes);
+        return {std::move(made), vpiStringConst};
+    }
+    if (constant.type.kind == sir::TypeKind::ShortReal ||
+        constant.type.kind == sir::TypeKind::Real) {
+        auto bits = constant.aWords.front();
+        if (constant.type.kind == sir::TypeKind::ShortReal)
+            bits = std::bit_cast<std::uint64_t>(
+                double(std::bit_cast<float>(std::uint32_t(bits))));
+        made.type = {64, false, true, true};
+        made.words.push_back({bits, 0});
+        return {std::move(made), vpiRealConst};
+    }
+    made.type = foreignType(constant.type);
+    made.words = chunks(Operand::constant(id));
+    return {std::move(made), vpiBinaryConst};
+}
+// The rows of the object model for the kernel (VPI_SPEC.md, "The object
+// model"): the same graph, with constants and positions resolved.
+void vpiModel(std::vector<kernel::VpiModelObject>& rows, std::vector<std::string>& files) {
+    files = d_.sources;
+    rows.reserve(d_.objectModel.size());
+    for (const auto& source : d_.objectModel) {
+        auto& row = rows.emplace_back();
+        row.type = source.type;
+        row.declared = source.declared;
+        row.name = source.name;
+        row.scope = source.scope;
+        row.reads = source.reads;
+        row.site = source.site;
+        row.file = source.location.file;
+        row.line = source.location.line;
+        if (source.value != sir::kNone) {
+            if (const auto& constant = d_.constant(source.value);
+                constant.type.kind == sir::TypeKind::String)
+                row.string = constant.bytes;
+            row.value = foreignConstant(source.value).first;
+        }
+        row.numbers.reserve(source.numbers.size());
+        for (const auto& number : source.numbers)
+            row.numbers.push_back({number.property, number.value});
+        row.texts.reserve(source.texts.size());
+        for (const auto& text : source.texts)
+            row.texts.push_back({text.property, text.value});
+        row.links.reserve(source.links.size());
+        for (const auto& link : source.links)
+            row.links.push_back({link.relation, link.rows, link.copies});
+    }
+}
 bool prepareVpi() {
+    // The time scale of each reflected scope, by its name.
+    vpiScopes_.clear();
+    for (const auto& declaration : d_.foreignObjects)
+        if (declaration.slot == sir::kNone)
+            vpiScopes_.try_emplace(declaration.name, declaration.scale);
     for (const auto& instance : d_.instances) {
-        if (std::any_of(
-                d_.foreignObjects.begin(), d_.foreignObjects.end(), [&](const auto& declaration) {
-                    return declaration.slot == sir::kNone && declaration.name == instance.scopeName;
-                }))
-            continue;
+        if (vpiScopes_.contains(instance.scopeName)) continue;
         kernel::VpiObjectInfo info;
         info.unitScope = instance.kind == sir::InstanceKind::Unit;
         info.kind =
@@ -352,28 +411,7 @@ bool prepareVpi() {
                 info.left = declaration.left;
                 info.right = declaration.right;
                 info.scalar = declaration.scalar;
-                kernel::VpiValue effective;
-                int constantType = vpiBinaryConst;
-                if (constant.type.kind == sir::TypeKind::String) {
-                    const auto width = static_cast<std::uint32_t>(
-                        std::max<std::size_t>(constant.bytes.size(), 1) * 8);
-                    effective.type = {width, false, false, false};
-                    effective.words.resize(kernel::wide::chunks(width));
-                    kernel::wide::fromText(effective.words.data(), width, constant.bytes);
-                    constantType = vpiStringConst;
-                } else if (constant.type.kind == sir::TypeKind::ShortReal ||
-                           constant.type.kind == sir::TypeKind::Real) {
-                    auto bits = constant.aWords.front();
-                    if (constant.type.kind == sir::TypeKind::ShortReal)
-                        bits = std::bit_cast<std::uint64_t>(
-                            double(std::bit_cast<float>(std::uint32_t(bits))));
-                    effective.type = {64, false, true, true};
-                    effective.words.push_back({bits, 0});
-                    constantType = vpiRealConst;
-                } else {
-                    effective.type = foreignType(constant.type);
-                    effective.words = chunks(Operand::constant(declaration.parameter));
-                }
+                auto [effective, constantType] = foreignConstant(declaration.parameter);
                 info.type = effective.type;
                 vpi_.parameter(std::move(info), std::move(effective), constantType,
                                declaration.localParameter, constant.bytes);
@@ -487,6 +525,11 @@ bool prepareVpi() {
                 {foreignType(constant.type), chunks(Operand::constant(attribute.value))});
         }
     }
+    vpi_.model(
+        [](void* owner, auto& rows, auto& files) {
+            static_cast<Interpreter*>(owner)->vpiModel(rows, files);
+        },
+        this);
     if (!prepareVpiTiming()) return false;
     const auto routines = vpi_.routines();
     for (std::uint32_t b = 0; b < info_.size(); ++b) {

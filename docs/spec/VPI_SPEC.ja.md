@@ -99,7 +99,7 @@ P1 VPI 提案の第 2、3 節の該当箇所に優先します。登録により
 
 `vpi_release_handle` は現在の Context が有効なハンドルを受理すると 1、失敗すると 0 を返す。従来の名前 `vpi_free_object` でも同じ操作を行う。イテレータを明示的に解放するか、末尾を越えて走査すると、その要素一覧を解放する。静的オブジェクトへの参照を解放しても、別に取得した参照と登録済みコールバックは引き続き使える。コールバックの登録解除には `vpi_remove_cb` を使う。IEEE 1800-2023 の 37.2.2、38.38、C.2.4 を参照。
 
-公開ヘッダ `sv_vpi_user.h` は `vpi_user.h` を取り込む。最初に対応する SystemVerilog の名前は、レジスタとネットの種別を表す `vpiLogicVar` と `vpiLogicNet`、インスタンスの関係を表す `vpiInstance` である。ルートからインスタンスを走査すると公開済みの最上位モジュールを返す。モジュールまたは generate スコープからの走査では、直下の公開済みモジュールインスタンスを返す。公開済みの値からインスタンスを一つ取得すると、途中の名前付きスコープをたどり、値を含むモジュールを返す。公開済みスコープからの `vpiVariables` の走査では、直下に宣言したレジスタ、整数、実数、変数のメモリを返す。順序は既存の宣言順に従う。36.12.1、37.10、37.12 および附属書 K、M を参照。
+公開ヘッダ `sv_vpi_user.h` は `vpi_user.h` を取り込む。最初に対応する SystemVerilog の名前は、レジスタとネットの種別を表す `vpiLogicVar` と `vpiLogicNet`、インスタンスの関係を表す `vpiInstance` である。ルートからインスタンスを走査すると公開済みの最上位モジュールを返し、続けてパッケージを返す。モジュールまたは generate スコープからの走査では、直下の公開済みモジュールインスタンスを返す。公開済みの値からインスタンスを一つ取得すると、途中の名前付きスコープをたどり、値を含むモジュールを返す。公開済みスコープからの `vpiVariables` の走査では、直下に宣言したレジスタ、整数、実数、変数のメモリを返す。順序は既存の宣言順に従う。36.12.1、37.10、37.12 および附属書 K、M を参照。
 
 `vpi_get(vpiTimeUnit, NULL)` と `vpi_get(vpiTimePrecision, NULL)` は、どちらもシミュレーションの 1 tick を秒で表したときの 10 の指数を返します。これはインスタンス化された設計全体で最も細かい時間精度です。モジュールのハンドルを渡した場合はそのモジュールの時間単位と精度を返します。IEEE 1800-2023 37（モジュールのプロパティ）および 38.6。
 
@@ -168,11 +168,12 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **範囲。** `vpi_iterate(vpiRange, object)` は、ベクトルの packed 次元の範囲、または配列の unpacked 次元の範囲を左から、型 `vpiRange` のオブジェクトとして返します。`vpi_handle(vpiLeftRange, range)` と `vpi_handle(vpiRightRange, range)` はその境界を定数として、`vpi_get(vpiSize, range)` は添字の数を返します。スカラーには範囲がなく、呼び出しはエラーなしに NULL を返します。オブジェクト自身への `vpiLeftRange` と `vpiRightRange` の意味は変わりません。
 
-**反復。** `vpi_iterate(relation, parent)` は、親の種類と関係の組を一つの表で引き、その行が示すオブジェクトを反映の行の順に返します。表にない組は理由とともに失敗し、表にあって返すものがない組はエラーなしに NULL を返します。スコープとは、モジュールのインスタンス、generate スコープ、名前付きの `begin` と `fork` のブロック、タスク、関数のことです。タスクと関数は、設計がそれを呼び、かつ波形のスコープと同じく（WAVEFORM.md 2）静的変数を持つか、登録されたシステムタスク・関数の呼び出しを含むときに反映の行を持ちます。kirimasim は呼ばれるサブルーチンだけを lowering し、そのような行のないものはどの関係も返しません。宣言されたすべてのサブルーチンの反映は P5 の範囲外で、終了記録に挙げます。表は次のとおりです。
+**反復。** `vpi_iterate(relation, parent)` は、親の種類と関係の組を一つの表で引き、その行が示すオブジェクトを反映の行の順に返します。表にない組は理由とともに失敗し、表にあって返すものがない組はエラーなしに NULL を返します。スコープとは、モジュールのインスタンス、generate スコープ、名前付きの `begin` と `fork` のブロック、タスク、関数のことです。タスクと関数は、設計がそれを呼び、かつ波形のスコープと同じく（WAVEFORM.md 2）静的変数を持つか、登録されたシステムタスク・関数の呼び出しを含むときに反映の行を持ちます。kirimasim は呼ばれるサブルーチンだけを lowering し、そのような行のないものはどの関係も返しません。ほかのものは、下のオブジェクトモデルが返します。表は次のとおりです。
 
 | 親 | 関係 | 返すもの |
 | --- | --- | --- |
-| NULL | `vpiModule`、`vpiInstance` | 最上位のインスタンス |
+| NULL | `vpiModule` | 最上位のインスタンス |
+| NULL | `vpiInstance` | 最上位のインスタンス、続けてパッケージ |
 | スコープ | `vpiModule`、`vpiGenScope`、`vpiNamedBegin`、`vpiNamedFork`、`vpiTask`、`vpiFunction` | 直下にあるその型のスコープ |
 | スコープ | `vpiInternalScope` | 直下にあるすべてのスコープ |
 | スコープ | `vpiNet` | 配列でないネット |
@@ -191,6 +192,59 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 **`sv_vpi_user.h`。** kirimasim は `vpi_user.h` の隣に `sv_vpi_user.h` を同梱します。これは `vpi_user.h` を取り込み、上記の型（`vpiLongIntVar`、`vpiShortIntVar`、`vpiIntVar`、`vpiShortRealVar`、`vpiByteVar`、`vpiEnumVar`、`vpiBitVar`、`vpiLogicVar`、`vpiArrayVar`、`vpiVarBit`）の Annex M の番号を、新たに書き起こして定義し、コンパイル時に規格の番号と照合します。`vpi_user.h` には、Annex K の番号で `vpiTimeVar`、`vpiNetArray`、`vpiRange`、`vpiRegArray`、`vpiBit`、`vpiInternalScope` を加えます。Annex K と M の数値定数は、対応する操作を実装する前でもヘッダーで定義できます。定数の有無だけで操作の対応を判断できません。未対応の操作は VPI エラーを返し、対応する検索で対象が存在しない場合は空の結果を返します。関数は呼び出せる実装とともに宣言します。
 
 **SIR。** 名前を持つ foreign object 行と foreign argument 行に、変数の宣言した型を表す省略可能なフィールドを加えます（SIR_SPEC）。それを持たない行は、従来の形式 1 の行と同じく、従来の意味（`integer` の行は `vpiIntegerVar`、それ以外は `vpiLogicVar`）を保ちます。
+
+### オブジェクトモデル
+
+*推奨案への包括承認のもとで 2026-12-24 に承認（[提案](../notes/vpi-object-model-proposal.ja.md)の V2：モジュールの動作）。上の「オブジェクトと反復」に加わる節で、異なるところは本節が優先します。*
+
+**内容。** エラボレーション後の設計の文、式、プリミティブ、インスタンスの配列のそれぞれを、一つの行が表します。行は、型、プロパティ、ほかのオブジェクトへの関係を附属書 K と M の番号で持ちます。VPI ライブラリを読み込むとき、または `--vpi` を付けてコンパイルした設計を `--dump-sir` が書くときに、`front` が一か所（`object_model.cpp`）で行を作ります。カーネルは行から答えるだけで、言語の構文を知りません。VPI ライブラリなしの実行には行がなく、費用もかかりません。VM、ネイティブコード、保存した設計は同じオブジェクトを返します。
+
+**関係。** 「一つ」は `vpi_handle`、「複数」はソースの順の `vpi_iterate` です。表にある関係で、設計に行き先がないものは、エラーなしに NULL を返します。この表にも上の表にもない関係は、理由とともに失敗します。
+
+| オブジェクト | 一つ | 複数 | 節 |
+| --- | --- | --- | --- |
+| スコープ | | `vpiContAssign`、`vpiProcess`、`vpiInitial`、`vpiAlways`、`vpiFinal`、`vpiPrimitive`、`vpiGate`、`vpiSwitch`、`vpiUdp`、配列の `vpiPrimitiveArray`、`vpiGateArray`、`vpiSwitchArray`、`vpiUdpArray`、`vpiInstanceArray`、`vpiModuleArray`、`vpiInterfaceArray`、`vpiProgramArray` | 37.10 |
+| インスタンスやプリミティブの配列 | `vpiLeftRange`、`vpiRightRange`、`vpiDelay` | `vpiRange` と、型ごとの要素 | 37.11、37.35 |
+| プリミティブ | `vpiDelay`、`vpiIndex`、それを含む配列 | `vpiPrimTerm` | 37.35 |
+| プリミティブの端子 | `vpiExpr`、`vpiPrimitive`、`vpiGate`、`vpiSwitch`、`vpiUdp` | | 37.35 |
+| `vpiContAssign` | `vpiLhs`、`vpiRhs`、`vpiDelay` | `vpiBit` | 37.47 |
+| プロセス、タスク、関数 | `vpiStmt` | | 37.41、37.60 |
+| `vpiBegin`、`vpiNamedBegin`、`vpiFork`、`vpiNamedFork` | | `vpiStmt` とブロックの宣言 | 37.12、37.61 |
+| `vpiAssignment`、`vpiAssignStmt`、`vpiForce` | `vpiLhs`、`vpiRhs`。代入はさらに `vpiDelayControl`、`vpiEventControl`、`vpiRepeatControl` | | 37.64、37.76 から 37.78 |
+| `vpiDeassign`、`vpiRelease` | `vpiLhs` | | 37.77、37.78 |
+| `vpiIf`、`vpiIfElse`、`vpiWhile`、`vpiDoWhile`、`vpiRepeat`、`vpiForever`、`vpiWait` | 文が持つものに応じて `vpiCondition`、`vpiStmt`、`vpiElseStmt` | | 37.66、37.67、37.71 |
+| `vpiFor` | `vpiCondition`、`vpiStmt` | `vpiForInitStmt`、`vpiForIncStmt` と、文が宣言する変数 | 37.74 |
+| `vpiForeachStmt` | `vpiVariables`、`vpiStmt` | `vpiLoopVars` | 37.75 |
+| `vpiCase` | `vpiCondition` | `vpiCaseItem` | 37.72 |
+| `vpiCaseItem` | `vpiStmt` | `vpiExpr`：式、範囲、パターン。`default` は何も返さない | 37.72 |
+| `vpiDelayControl`、`vpiEventControl`、`vpiRepeatControl` | `vpiDelay`、`vpiCondition`、`vpiExpr` と `vpiEventControl`、および `vpiStmt` | | 37.65、37.68、37.69 |
+| `vpiEventStmt`、`vpiDisable`、`vpiReturnStmt` | `vpiNamedEvent`、`vpiExpr`、`vpiCondition` | | 37.63、37.73、37.79 |
+| `vpiOrderedWait` | `vpiStmt`、`vpiElseStmt` | `vpiCondition` | 37.67 |
+| 即時アサーション | `vpiExpr`、`vpiStmt`、`vpiElseStmt` | | 37.55 |
+| 呼び出し | `vpiFunction`、`vpiTask`、`vpiPrefix` | `vpiArgument` | 37.42 |
+| `vpiOperation` | | `vpiOperand` | 37.59 |
+| 選択 | `vpiParent`、`vpiIndex`、`vpiLeftRange` と `vpiRightRange`、`vpiBaseExpr` と `vpiWidthExpr` | `vpiIndex` | 37.58、37.59 |
+| パターン | `vpiPattern` | `vpiPattern` | 37.72 |
+
+どのオブジェクトも `vpiScope`、`vpiModule`、`vpiInstance` を、文は `vpiProcess` を返します。`vpi_iterate(vpiUse, object)` と、37 章の関係のうちここにないものは、提案の後の部分に属します。
+
+**同一性。** 宣言済みのネット、変数、パラメータ、イベントを指すオペランド、代入先、引数は、そのオブジェクト自身です。`vpi_compare_objects` は、`vpi_handle_by_name` のハンドルと等しいと答えます。ほかはすべて、ソースの場所ごとに別のオブジェクトです。
+
+**式（37.59）。** 式は書いたとおりに表します。言語が加える変換と、括弧にはオブジェクトがありません。`a += b` の演算子は `vpiAddOp`、右辺は `b` です。キーを持つ代入パターンは、要素の順にオペランドを返します。`vpiDecompile` は、二項演算子の前後に空白を一つ置き、単項演算子の後には置かず、優先順位に必要な括弧だけを書きます。式の含意 `->` は `vpiImplyOp` です。等価 `<->` には附属書 M に専用の番号がなく、kirimasim は `vpiIffOp` を返します。別の番号が意図されているかは未確認です。
+
+**定数。** `vpiConstType` は書き方に従います。基数付きのリテラルはその基数、`'1` のような基数もサイズもないものは `vpiBinaryConst`、ほかの数は `vpiDecConst`、`vpiRealConst`、`vpiTimeConst` です。`vpiSize` はビット数で、文字列は 1 文字につき 8 です。
+
+**選択。** 変数の unpacked 配列の要素は、次元ごとに一つの `vpiIndex` を持つ `vpiVarSelect`、ベクトルのビットは `vpiBitSelect`、ネット配列の要素はネットです。`vpiConstantSelect` は、すべての添字が定数で、選択の元が実行中に場所を変えないとき 1 です。静的変数かネットで、途中に動的配列、キュー、連想配列、文字列がない場合です。添字を読める選択には値があり、元に書けるときは書けます。添字はアクセスのたびに読みます。
+
+**文のスコープ（37.12）。** 名前のないブロックは宣言を持つとき、`for` 文と `foreach` 文は変数を宣言するときにスコープになります。このスコープは完全な名前に何も加えません。複数のブロックが変数に同じ名前を付けるとき、`vpi_handle_by_name` は最初のものを、`vpi_iterate(vpiVariables, block)` はそれぞれを返します。タスクや関数の中の名前付きブロックは、そのタスクや関数に属します。自動変数は、それを使う文や式からたどれ、呼び出しの外では値を持ちません。
+
+**タスク、関数、パッケージ（37.10、37.41）。** モジュール、generate ブロック、パッケージが宣言するすべてのタスクと関数を、呼び出しの有無によらず返します。`vpi_iterate(vpiTaskFunc, scope)` は両方を返します。`vpi_iterate(vpiInstance, NULL)` は、最上位のインスタンスの後にパッケージを返します。パッケージの完全な名前は `::` で終わり、`vpi_handle_by_name` は付けても付けなくても受け付けます。コンパイル単位のスコープはまだ返しません。
+
+**遅延（38.10）。** 継続的代入、プリミティブ、遅延制御の `vpi_get_delays` は、定数の遅延を書いたとおり、立ち上がり、立ち下がり、ターンオフの順に返します。`vpi_put_delays` はエラーです。
+
+**値の名前。** `vpi_get_str` は、`vpiType`、`vpiOpType`、`vpiConstType`、`vpiPrimType`、`vpiNetType`、`vpiAlwaysType`、`vpiCaseType`、`vpiJoinType`、`vpiDirection`、`vpiStrength0`、`vpiStrength1`、`vpiIndexedPartSelectType` に定数の名前を返します。
+
+**まだ提供しないもの。** 演算、継続的代入、そのビットの値は、理由とともに失敗します（提案の V8）。ポート、ドライバ、ロードの関係（V3）、typespec（V4）、インターフェース、プログラム、クラス、アサーションのオブジェクト（V5、V6）も同じです。
 
 ### モジュールパス、タイミングチェックとその遅延（P6 の M7）
 

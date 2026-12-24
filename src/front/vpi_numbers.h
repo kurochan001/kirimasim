@@ -1,0 +1,74 @@
+// Copyright (c) 2026 The kirimasim Authors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#pragma once
+#include <cstdint>
+/// The numbers of IEEE 1800-2023 Annexes K and M that the rows of the object
+/// model use (VPI_SPEC.md, "The object model"). front does not depend on
+/// kernel: vpi_numbers_test.cpp compares them with the public headers.
+namespace kirimasim::front::vpi {
+using N = std::int32_t;
+// Objects.
+inline constexpr N Always = 1, AssignStmt = 2, Assignment = 3, Begin = 4, Case = 5, CaseItem = 6,
+                   Constant = 7, ContAssign = 8, Deassign = 9, DelayControl = 11, Disable = 12,
+                   EventControl = 13, EventStmt = 14, For = 15, Force = 16, Forever = 17, Fork = 18,
+                   FuncCall = 19, Function = 20, Gate = 21, If = 22, IfElse = 23, Initial = 24,
+                   Module = 32, NamedBegin = 33, NamedEvent = 34, NamedFork = 35, Net = 36,
+                   NullStmt = 38, Operation = 39, Parameter = 41, PartSelect = 42, PrimTerm = 46,
+                   Reg = 48, Release = 50, Repeat = 51, RepeatControl = 52, Switch = 55,
+                   SysFuncCall = 56, SysTaskCall = 57, Task = 59, TaskCall = 60, Udp = 65,
+                   VarSelect = 68, Wait = 69, While = 70, BitSelect = 106, GateArray = 111,
+                   ModuleArray = 112, Range = 115, SwitchArray = 117, UdpArray = 118,
+                   ContAssignBit = 128, IndexedPartSelect = 130, GenScope = 134, GenVar = 135;
+inline constexpr N Package = 600, Interface = 601, Program = 602, InterfaceArray = 603,
+                   ProgramArray = 604, EnumConst = 634, MethodFuncCall = 648, MethodTaskCall = 649,
+                   DoWhile = 670, OrderedWait = 671, WaitFork = 672, DisableFork = 673,
+                   ForeachStmt = 675, Final = 676, Break = 684, Continue = 685,
+                   ImmediateAssert = 665, ReturnStmt = 691, ImmediateAssume = 694,
+                   ImmediateCover = 695, AnyPattern = 667, TaggedPattern = 668, StructPattern = 669;
+inline constexpr N IntegerVar = 25, RealVar = 47, TimeVar = 63, RegArray = 116,
+                   NamedEventArray = 129, LongIntVar = 610, ShortIntVar = 611, IntVar = 612,
+                   ShortRealVar = 613, ByteVar = 614, ClassVar = 615, StringVar = 616,
+                   EnumVar = 617, StructVar = 618, UnionVar = 619, BitVar = 620, ChandleVar = 622,
+                   PackedArrayVar = 623, VirtualInterfaceVar = 728;
+// Relations.
+inline constexpr N ConditionR = 71, DelayR = 72, ElseStmt = 73, ForIncStmt = 74, ForInitStmt = 75,
+                   IndexR = 78, LeftRange = 79, Lhs = 77, Parent = 81, RightRange = 83, Rhs = 82,
+                   Argument = 89, Operand = 97, Bit = 90, BaseExpr = 131, WidthExpr = 132,
+                   LoopVars = 737, Prefix = 714, PatternR = 721, Expr = 102;
+// Properties.
+inline constexpr N Size = 4, DefName = 9, Direction = 20, TermIndex = 30, Strength0 = 31,
+                   Strength1 = 32, PrimType = 33, OpType = 39, ConstType = 40, Blocking = 41,
+                   CaseType = 42, NetDeclAssign = 43, ConstantSelect = 53, Decompile = 54,
+                   IndexedPartSelectType = 72, LocalVarDecls = 609, AlwaysType = 624,
+                   IsDeferred = 657, Qualifier = 650, IsFinal = 670, JoinType = 603, DefFile = 15,
+                   DefLineNo = 16, Array = 28, ArrayMember = 607;
+// Values of properties.
+inline constexpr N Input = 1, Output = 2, Inout = 3, PosIndexed = 1, NegIndexed = 2, CaseExact = 1,
+                   CaseX = 2, CaseZ = 3, AlwaysComb = 2, AlwaysFF = 3, AlwaysLatch = 4,
+                   NoQualifier = 0, UniqueQualifier = 1, PriorityQualifier = 2,
+                   InsideQualifier = 16, TaggedQualifier = 4, Join = 0, JoinNone = 1, JoinAny = 2;
+inline constexpr N DecConst = 1, RealConst = 2, BinaryConst = 3, OctConst = 4, HexConst = 5,
+                   StringConst = 6, TimeConst = 8, UnboundedConst = 10, NullConst = 11;
+inline constexpr N SupplyDrive = 0x80, StrongDrive = 0x40, PullDrive = 0x20, WeakDrive = 0x08,
+                   HiZ = 0x01;
+// Kinds of primitives.
+inline constexpr N AndPrim = 1, NandPrim = 2, NorPrim = 3, OrPrim = 4, XorPrim = 5, XnorPrim = 6,
+                   BufPrim = 7, NotPrim = 8, Bufif0Prim = 9, Bufif1Prim = 10, Notif0Prim = 11,
+                   Notif1Prim = 12, NmosPrim = 13, PmosPrim = 14, CmosPrim = 15, RnmosPrim = 16,
+                   RpmosPrim = 17, RcmosPrim = 18, RtranPrim = 19, Rtranif0Prim = 20,
+                   Rtranif1Prim = 21, TranPrim = 22, Tranif0Prim = 23, Tranif1Prim = 24,
+                   PullupPrim = 25, PulldownPrim = 26, SeqPrim = 27, CombPrim = 28;
+// Operators.
+inline constexpr N MinusOp = 1, PlusOp = 2, NotOp = 3, BitNegOp = 4, UnaryAndOp = 5,
+                   UnaryNandOp = 6, UnaryOrOp = 7, UnaryNorOp = 8, UnaryXorOp = 9, UnaryXNorOp = 10,
+                   SubOp = 11, DivOp = 12, ModOp = 13, EqOp = 14, NeqOp = 15, CaseEqOp = 16,
+                   CaseNeqOp = 17, GtOp = 18, GeOp = 19, LtOp = 20, LeOp = 21, LShiftOp = 22,
+                   RShiftOp = 23, AddOp = 24, MultOp = 25, LogAndOp = 26, LogOrOp = 27,
+                   BitAndOp = 28, BitOrOp = 29, BitXorOp = 30, BitXNorOp = 31, ConditionOp = 32,
+                   ConcatOp = 33, MultiConcatOp = 34, EventOrOp = 35, NullOp = 36, ListOp = 37,
+                   MinTypMaxOp = 38, PosedgeOp = 39, NegedgeOp = 40, ArithLShiftOp = 41,
+                   ArithRShiftOp = 42, PowerOp = 43, PostIncOp = 62, PreIncOp = 63, PostDecOp = 64,
+                   PreDecOp = 65, CastOp = 67, IffOp = 68, WildEqOp = 69, WildNeqOp = 70,
+                   StreamLROp = 71, StreamRLOp = 72, AssignmentPatternOp = 75,
+                   MultiAssignmentPatternOp = 76, AssignmentOp = 82, ImplyOp = 50, InsideOp = 95;
+}  // namespace kirimasim::front::vpi

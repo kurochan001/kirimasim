@@ -12,6 +12,16 @@
 #include <unordered_map>
 #include <utility>
 
+/// The full name of an object as the source has it. The storage of variables
+/// that share one, in blocks without a name, adds "~2", "~3" to it
+/// (SIR_SPEC.md 3.1), which no identifier ends with.
+inline std::string_view fullName(std::string_view name) {
+    const auto end = name.find_last_not_of("0123456789");
+    return end != std::string_view::npos && end + 1 < name.size() && name[end] == '~'
+               ? name.substr(0, end)
+               : name;
+}
+
 namespace kirimasim::kernel {
 Context* vpiContext() noexcept;
 constexpr bool netType(int kind) noexcept { return kind == vpiNet || kind == vpiIntNet; }
@@ -52,7 +62,8 @@ struct Vpi::Impl {
         Callback,
         Constant,
         Event,
-        TimeQueue
+        TimeQueue,
+        Model
     };
     struct Parameter {
         VpiValue value;
@@ -79,6 +90,8 @@ struct Vpi::Impl {
         std::vector<vpiHandle> items;
         std::size_t cursor = 0;
         std::int64_t constant = 0;
+        std::uint32_t row = UINT32_MAX;  ///< Of the object model.
+        std::vector<PLI_INT32> indices;  ///< That a select in items stands for.
         std::uint64_t ticks = 0;
         std::unique_ptr<Parameter> parameter;
         std::unique_ptr<Timing> timing;
@@ -152,6 +165,41 @@ struct Vpi::Impl {
     std::unordered_map<std::string, std::uint32_t> firstOfName, firstNamed;
     /// The objects of the design, in the order they were made.
     std::vector<std::uint32_t> designObjects;
+    /// The object model, the handles made of its rows, and the row of each
+    /// declared object.
+    ModelSource modelSource = nullptr;  ///< Until the rows are here.
+    void* modelOwner = nullptr;
+    std::vector<VpiModelObject> model;
+    std::vector<std::string> modelFiles;
+    std::vector<vpiHandle> modelHandles;
+    std::vector<std::uint32_t> modelSites;   ///< The row of each call site.
+    std::vector<std::uint32_t> modelOwners;  ///< The row that holds each row, once asked.
+    // kirimasim: unordered-ok looked up by name, never iterated
+    std::unordered_map<std::string, std::uint32_t> modelNames;
+    const VpiModelObject* modelOf(const Object&);
+    vpiHandle modelMake(std::uint32_t row);
+    vpiHandle modelHandle(std::uint32_t row);
+    vpiHandle modelNamed(std::string_view path);
+    std::vector<vpiHandle> modelTargets(const VpiModelObject&, vpiHandle self, PLI_INT32 relation);
+    /// The object at the end of an arrow, NULL for none, or nothing when the
+    /// object has no such arrow; the same for many objects.
+    std::optional<vpiHandle> modelRelation(vpiHandle, PLI_INT32 relation);
+    std::optional<std::vector<vpiHandle>> modelItems(vpiHandle, PLI_INT32 relation);
+    /// What a select reads and writes now, or nothing for another object.
+    std::optional<VpiObjectInfo> modelSelect(vpiHandle);
+    /// Whether an object is in a scope that its full name does not show.
+    void modelLoad();
+    bool modelHidden(const VpiModelObject&) const;
+    /// The process that holds a statement.
+    vpiHandle modelProcess(const VpiModelObject&);
+    /// The delays that a delay control or a continuous assignment has, in
+    /// the time unit of its scope, or nothing for another object.
+    std::optional<std::vector<double>> modelDelays(vpiHandle);
+    vpiHandle modelElement(vpiHandle array, std::span<const PLI_INT32> indices);
+    std::optional<PLI_INT32> modelNumber(const Object&, PLI_INT32 property);
+    std::optional<std::string> modelText(const Object&, PLI_INT32 property);
+    /// A statement, whose name is its label if it has one.
+    bool unlabelled(const Object&) const;
     std::deque<Routine> routines;
     std::vector<Site> sites;
     std::vector<Invocation*> stack;

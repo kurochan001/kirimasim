@@ -5531,6 +5531,58 @@ std::optional<SlotRange> udpTarget(const Design& d, const Instr& in) {
         return {};
     return range;
 }
+// The rows of the object model of VPI (SIR_SPEC.md, "Object model rows"): every
+// reference is to a row or a constant there is, and climbing from a row to its
+// scope or to the row it reads always ends.
+void verifyObjectModel(const Design& design, std::vector<VerifyError>& errors) {
+    const auto& rows = design.objectModel;
+    const auto fail = [&](std::size_t row, const char* what) {
+        errors.push_back({"object model row " + std::to_string(row), what, rows[row].location});
+    };
+    if (!rows.empty() && !design.foreignReflection) fail(0, "an object model without reflection");
+    const auto known = [&](std::uint32_t row) { return row == UINT32_MAX || row < rows.size(); };
+    std::set<std::uint32_t> sites;
+    bool whole = true;
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const auto& row = rows[i];
+        if (row.type <= 0) fail(i, "the type is no type of VPI");
+        if (!known(row.scope) || !known(row.reads)) {
+            fail(i, "a row out of range");
+            whole = false;
+        }
+        if (row.value != kNone && row.value.index() >= design.constants.size())
+            fail(i, "a constant out of range");
+        if (row.site != UINT32_MAX && !sites.insert(row.site).second)
+            fail(i, "a second row for one call");
+        for (const auto& link : row.links) {
+            if (link.relation < 0 || link.rows.empty()) fail(i, "an empty relation");
+            if (link.copies != 0 && (link.rows.size() != 1 || link.copies > INT32_MAX))
+                fail(i, "copies need one row");
+            if (!std::ranges::all_of(link.rows, [&](auto target) { return target < rows.size(); }))
+                fail(i, "a related row out of range");
+        }
+    }
+    if (!whole) return;
+    for (const auto next : {&ModelObject::scope, &ModelObject::reads}) {
+        // 0: not seen, 1: on the way up from the row at hand, 2: ends.
+        std::vector<std::uint8_t> state(rows.size());
+        std::vector<std::uint32_t> way;
+        for (std::uint32_t i = 0; i < rows.size(); ++i) {
+            way.clear();
+            auto at = i;
+            for (; at != UINT32_MAX && state[at] == 0; at = rows[at].*next) {
+                state[at] = 1;
+                way.push_back(at);
+            }
+            if (at != UINT32_MAX && state[at] == 1) {
+                fail(i, "a row that is above itself");
+                return;
+            }
+            for (const auto row : way)
+                state[row] = 2;
+        }
+    }
+}
 }  // namespace
 
 std::optional<UdpDrive> sequentialUdpDrive(const Design& d, ProcessId id, SlotId state) {
@@ -5638,6 +5690,7 @@ std::vector<VerifyError> verify(const Design& design) {
         if (!inserted && it->second != signature)
             errors.push_back({"DPI exports", "invalid or conflicting scoped DPI export"});
     }
+    verifyObjectModel(design, errors);
     std::map<std::string, std::string> generateArrays;
     std::set<std::pair<std::string, std::int32_t>> generateIndices;
     for (const auto& object : design.foreignObjects)

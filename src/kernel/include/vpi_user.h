@@ -377,7 +377,7 @@ typedef struct t_vpi_vlog_info {
 #define vpiBaseExpr 131
 #define vpiWidthExpr 132
 /* Properties of any object, and of an instance. */
-#define vpiUndefined -1
+#define vpiUndefined (-1)
 #define vpiProtected 10
 #define vpiActive 49
 #define vpiCell 51

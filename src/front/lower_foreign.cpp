@@ -137,10 +137,18 @@ void Lowerer::reflectParameters(const ast::Scope& scope, const std::string& name
             row.integer = shape.integer;
             row.parameter = constantFrom(value, type, symbol.location).op.asConst();
         }
-        design_.foreignObjects.push_back(std::move(row));
+        reflect(std::move(row));
     }
 }
 
+void Lowerer::reflect(sir::ForeignObject row) {
+    foreignNames_.try_emplace(row.name, design_.foreignObjects.size());
+    design_.foreignObjects.push_back(std::move(row));
+}
+sir::ForeignObject* Lowerer::reflected(const std::string& name) {
+    const auto found = foreignNames_.find(name);
+    return found != foreignNames_.end() ? &design_.foreignObjects[found->second] : nullptr;
+}
 void Lowerer::buildForeignReflection() {
     if (!foreignEnabled_) {
         // P6 M7: the paths and checks as written exist only with reflection.
@@ -226,7 +234,7 @@ void Lowerer::buildForeignReflection() {
             }
             row.location = loc(item.location);
             row.scale = scale;
-            design_.foreignObjects.push_back(std::move(row));
+            reflect(std::move(row));
         }
     };
     const auto reflectMembers = [&](const ast::Scope& owner, const std::string& parent,
@@ -273,15 +281,17 @@ void Lowerer::buildForeignReflection() {
             row.scope = parent;
             row.scale = scale;
             row.location = loc(member.location);
-            design_.foreignObjects.push_back(std::move(row));
+            reflect(std::move(row));
         }
+    };
+    const auto reflectSubroutines = [&](const ast::Scope& owner, const std::string& parent,
+                                        sir::TimeScale scale) {
         for (const auto& sub : owner.membersOfType<ast::SubroutineSymbol>()) {
             if (sub.name.empty()) continue;
             const auto name = sub.getHierarchicalPath();
-            const auto present =
-                std::ranges::find(design_.foreignObjects, name, &sir::ForeignObject::name);
+            auto* present = reflected(name);
             const bool automatic = sub.defaultLifetime == ast::VariableLifetime::Automatic;
-            if (present != design_.foreignObjects.end()) {
+            if (present != nullptr) {
                 present->automatic = automatic;
             } else {
                 sir::ForeignObject row;
@@ -294,7 +304,8 @@ void Lowerer::buildForeignReflection() {
                                     ? sir::ForeignScopeKind::Task
                                     : sir::ForeignScopeKind::Function;
                 row.automatic = automatic;
-                design_.foreignObjects.push_back(std::move(row));
+                reflect(std::move(row));
+                reflectBlocks(sub, name, scale);
             }
             for (const auto& local : sub.membersOfType<ast::VariableSymbol>()) {
                 if (local.kind != ast::SymbolKind::Variable || local.name.empty() ||
@@ -316,7 +327,7 @@ void Lowerer::buildForeignReflection() {
                 row.right = shape.right;
                 row.scalar = shape.scalar;
                 row.integer = shape.integer;
-                design_.foreignObjects.push_back(std::move(row));
+                reflect(std::move(row));
             }
         }
     };
@@ -377,25 +388,30 @@ void Lowerer::buildForeignReflection() {
                 break;
         }
         if (labelSites_.contains(&symbol)) row.scopeKind = sir::ForeignScopeKind::Assertion;
-        if (std::none_of(design_.foreignObjects.begin(), design_.foreignObjects.end(),
-                         [&](const auto& existing) { return existing.name == row.name; }))
-            design_.foreignObjects.push_back(std::move(row));
+        if (reflected(row.name) == nullptr) reflect(std::move(row));
         if (symbol.kind == ast::SymbolKind::Instance) {
             const auto& body = symbol.as<ast::InstanceSymbol>().body;
             reflectParameters(body, scope.path, timeScaleOf(body));
             reflectMembers(body, scope.path, timeScaleOf(body));
+            reflectSubroutines(body, scope.path, timeScaleOf(body));
         } else if (symbol.kind == ast::SymbolKind::GenerateBlock) {
             const auto& block = symbol.as<ast::Scope>();
             reflectParameters(block, scope.path, timeScaleOf(block));
             reflectMembers(block, scope.path, timeScaleOf(block));
+            reflectSubroutines(block, scope.path, timeScaleOf(block));
         }
     }
+    for (std::size_t i = 0; i < design_.instances.size() && i < instanceSyms_.size(); ++i)
+        if (design_.instances[i].kind == sir::InstanceKind::Package) {
+            const auto& package = instanceSyms_[i]->as<ast::PackageSymbol>();
+            reflectSubroutines(package, design_.instances[i].scopeName, timeScaleOf(package));
+        }
 
     for (auto& row : foreignUdps_) {
         auto& udp = *row.udp;
         if (auto drive = sir::sequentialUdpDrive(design_, udp.process, udp.state)) {
             udp.driver = drive->target;
-            design_.foreignObjects.push_back(std::move(row));
+            reflect(std::move(row));
         }
     }
     std::vector<bool> labelled(design_.assertionSites.size());
@@ -408,7 +424,7 @@ void Lowerer::buildForeignReflection() {
         sir::ForeignObject row;
         row.scopeKind = sir::ForeignScopeKind::Assertion;
         row.scope = design_.dumpScopes[site.scope].path;
-        design_.foreignObjects.push_back(std::move(row));
+        reflect(std::move(row));
     }
     std::map<std::string, const ast::Symbol*> symbols;
     for (const auto& [symbol, slot] : slots_) {
@@ -416,7 +432,14 @@ void Lowerer::buildForeignReflection() {
         const auto& storage = design_.slot(slot);
         if (design_.instance(storage.instance).kind == sir::InstanceKind::Checker) continue;
         const bool unit = design_.instance(storage.instance).kind == sir::InstanceKind::Unit;
-        symbols.emplace(unit ? storage.name : symbol->getHierarchicalPath(), symbol);
+        // Variables of blocks without a name can share one path; the storage of
+        // each has its own name.
+        auto path = symbol->getHierarchicalPath();
+        const auto* parent = symbol->getParentScope();
+        const bool block = parent != nullptr && parent->asSymbol().name.empty() &&
+                           parent->asSymbol().kind == ast::SymbolKind::StatementBlock;
+        if (unit || (block && storage.name.starts_with(path + "~"))) path = storage.name;
+        symbols.emplace(std::move(path), symbol);
     }
     for (const auto& name : design_.names) {
         const auto found = symbols.find(name.path);
@@ -485,7 +508,28 @@ void Lowerer::buildForeignReflection() {
         row.integer = shape.integer;
         if (slot.kind == sir::SlotKind::Var || shape.variable == sir::ForeignVariableKind::Int)
             row.variable = shape.variable;
-        design_.foreignObjects.push_back(std::move(row));
+        reflect(std::move(row));
+    }
+}
+void Lowerer::reflectBlocks(const ast::Scope& scope, const std::string& parent,
+                            sir::TimeScale scale) {
+    for (const auto& block : scope.membersOfType<ast::StatementBlockSymbol>()) {
+        if (block.name.empty()) {
+            reflectBlocks(block, parent, scale);
+            continue;
+        }
+        sir::ForeignObject row;
+        row.name = block.getHierarchicalPath();
+        row.leafName = block.name;
+        row.scope = parent;
+        row.location = loc(block.location);
+        row.scale = scale;
+        row.scopeKind = block.blockKind == ast::StatementBlockKind::Sequential
+                            ? sir::ForeignScopeKind::Begin
+                            : sir::ForeignScopeKind::Fork;
+        const auto name = row.name;
+        reflect(std::move(row));
+        reflectBlocks(block, name, scale);
     }
 }
 std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
@@ -499,11 +543,11 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
         });
     if (found == foreignRoutines_.end()) return std::nullopt;
     const auto& name = found->name;
-    if (b_.isSub && b_.subSymbol &&
-        std::none_of(design_.foreignObjects.begin(), design_.foreignObjects.end(),
-                     [&](const auto& object) { return object.name == b_.scope; })) {
+    if (const auto path =
+            b_.isSub && b_.subSymbol ? b_.subSymbol->getHierarchicalPath() : std::string{};
+        !path.empty() && reflected(path) == nullptr) {
         sir::ForeignObject scope;
-        scope.name = b_.scope;
+        scope.name = path;
         scope.leafName = b_.subSymbol->name;
         scope.scope = b_.subSymbol->getParentScope()->asSymbol().getHierarchicalPath();
         scope.location = loc(b_.subSymbol->location);
@@ -511,10 +555,13 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
         scope.scopeKind = design_.subroutine(b_.sub).kind == sir::SubroutineKind::Task
                               ? sir::ForeignScopeKind::Task
                               : sir::ForeignScopeKind::Function;
-        design_.foreignObjects.push_back(std::move(scope));
+        reflect(std::move(scope));
+        if (const auto* routine = b_.subSymbol->as_if<ast::SubroutineSymbol>())
+            reflectBlocks(*routine, path, timeScale());
     }
     const auto id = static_cast<std::uint32_t>(found - foreignRoutines_.begin());
     const auto site = foreignSites_++;
+    foreignSiteOf_.emplace(&call, site);
     std::vector<sir::Operand> operands{
         sir::Operand::str("$vpi.call"),
         constant(sir::u2(32), id).op,

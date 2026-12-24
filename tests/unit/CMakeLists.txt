@@ -139,7 +139,7 @@ add_executable(kirimasim_vpi_tests vpi_test.cpp vpi_next_time_test.cpp dpi_scope
 target_link_libraries(kirimasim_vpi_tests PRIVATE kirimasim_kernel GTest::gtest_main)
 kirimasim_discover_tests(kirimasim_vpi_tests)
 
-add_executable(kirimasim_vpi_front_tests vpi_front_test.cpp)
+add_executable(kirimasim_vpi_front_tests vpi_front_test.cpp vpi_numbers_test.cpp)
 target_link_libraries(kirimasim_vpi_front_tests PRIVATE kirimasim_front kirimasim_vm GTest::gtest_main)
 kirimasim_discover_tests(kirimasim_vpi_front_tests)
 

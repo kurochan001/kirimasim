@@ -42,6 +42,7 @@
 #include <thread>
 #include <tuple>
 #include <type_traits>
+#include <unordered_map>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -2222,6 +2223,8 @@ private:
 
     kernel::Vpi& vpi_;
     std::vector<std::vector<std::uint32_t>> vpiWidths_;
+    // kirimasim: unordered-ok looked up by name only
+    std::unordered_map<std::string_view, sir::TimeScale> vpiScopes_;
     kernel::Scheduler& sched_;
     kernel::Store& store_;
     kernel::Output& output_;

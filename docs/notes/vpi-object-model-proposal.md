@@ -56,6 +56,17 @@ Each part has a matrix of its own, places × kinds of objects × relations, and 
 
 Saving and restarting (#270) needs the checkpoint of P11 and waits for it. `svdpi.h` (#271) is done but for [three tests](#outside-this-plan).
 
+## Results of the parts
+
+Matching tests are those of the 426 that did not match in kirimasim-tests with 0.7.3 and this plan's names (V1). The cost is that of an idle library, in retired instructions and peak memory of compiling and starting the design.
+
+| Part | Date | Matrix | Tests that match | Cost |
+| --- | --- | --- | ---: | --- |
+| V1 | 2026-12-24 | Each name against the numbers of the annexes (`vpi_names.c`) | 20 | None |
+| V2 | 2026-12-24 | 130 statements in 10 places, 44 items in 3, and the rules of identity, selects, names and delays: 14 cases in the VM, with native code and from a saved design (`cli/vpi_model`) | 63 | Ibex: +8.6% instructions, 37.0 to 45.0 MiB. 4,000 instances of one module: −18% instructions, 226 to 282 MiB |
+
+The instructions of 4,000 instances fall since the search for a reflected name was linear in the design and is now an index. The kernel asks for the rows at the first request of the application, so that an idle library does not hold them twice. With both, sharing the rows of equal instances is not needed for time; the memory of designs with many instances can ask for it later. CVA6 was not measured.
+
 ## Decisions
 
 | Question | Recommendation, approved |

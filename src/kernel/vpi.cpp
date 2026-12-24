@@ -111,6 +111,8 @@ const VpiArgument* Vpi::Impl::argument(Object& object) {
 VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
     auto* object = get(handle);
     if (!object) return {};
+    if (object->kind == Kind::Model)
+        if (auto selected = modelSelect(handle)) return *std::move(selected);
     auto result = object->info;
     if (object->kind == Kind::Argument) {
         const auto* arg = argument(*object);
@@ -243,6 +245,16 @@ VpiValue Vpi::Impl::read(vpiHandle handle) {
     auto* object = get(handle);
     if (!object) return {};
     if (object->parameter) return object->parameter->value;
+    if (object->kind == Kind::Model) {
+        const auto& source = model[object->row];
+        if (source.value) return *source.value;
+        if (const auto selected = modelSelect(handle)) return read(*selected);
+        if (errorPending) return {};
+        if (const auto from = source.reads < model.size() ? modelHandle(source.reads) : nullptr)
+            return read(from);
+        fail("VPI value of this object is unavailable");
+        return {};
+    }
     if (object->kind == Kind::Constant)
         return {{32, false, true, false}, {{static_cast<std::uint64_t>(object->constant), 0}}};
     if (object->kind == Kind::Argument) {
@@ -569,6 +581,10 @@ bool Vpi::compileCall(std::uint32_t site, std::uint32_t routine, std::string sco
     call.info.line = line;
     call.info.kind = host.routines[routine].description.task ? vpiSysTaskCall : vpiSysFuncCall;
     row.handle = host.add(std::move(call));
+    if (site < host.modelSites.size() && host.modelSites[site] < host.model.size()) {
+        host.get(row.handle)->row = host.modelSites[site];
+        host.modelHandles[host.modelSites[site]] = row.handle;
+    }
     for (std::uint32_t i = 0; i < arguments.size(); ++i) {
         if (arguments[i].scope) {
             const auto index = host.firstNamed.at(arguments[i].name);

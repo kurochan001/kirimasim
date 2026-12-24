@@ -1539,6 +1539,40 @@ struct ForeignArgument {
     ForeignVariableKind variable = ForeignVariableKind::None;
     bool partSelect = false;
 };
+/// One object of the VPI object model (VPI_SPEC.md, "The object model"): its
+/// type, properties and relations by their numbers in IEEE 1800-2023 Annexes
+/// K and M. The front end makes the rows, and only VPI reads them.
+struct ModelNumber {
+    std::int32_t property = 0;
+    std::int64_t value = 0;
+    bool operator==(const ModelNumber&) const = default;
+};
+struct ModelText {
+    std::int32_t property = 0;
+    std::string value;
+    bool operator==(const ModelText&) const = default;
+};
+struct ModelLink {
+    std::int32_t relation = 0;  ///< 0: an arrow of the diagram without a label.
+    std::vector<std::uint32_t> rows;
+    std::uint32_t copies = 0;  ///< The one row stands for so many like objects.
+    bool operator==(const ModelLink&) const = default;
+};
+struct ModelObject {
+    std::int32_t type = 0;
+    /// The hierarchical name of an object that reflection knows by its name;
+    /// the row then adds to that object.
+    std::string declared;
+    std::string name;
+    std::uint32_t scope = UINT32_MAX;  ///< The row of the enclosing scope.
+    std::uint32_t reads = UINT32_MAX;  ///< The row whose value this object has.
+    std::uint32_t site = UINT32_MAX;   ///< The `$vpi.call` site that this call is.
+    ConstId value = kNone;
+    SourceLoc location;
+    std::vector<ModelNumber> numbers;
+    std::vector<ModelText> texts;
+    std::vector<ModelLink> links;
+};
 /// A source coverage point. Counts live in the executing Context.
 struct CodePoint {
     std::string kind;
@@ -1586,6 +1620,7 @@ struct CodeExpression {
 struct Design {
     std::vector<ForeignObject> foreignObjects;
     std::vector<ForeignArgument> foreignArguments;
+    std::vector<ModelObject> objectModel;  ///< With reflection on.
     std::vector<PatternLayout> patterns;
     std::vector<NbaLayout> nbaLayouts;
     /// The global time precision, as a power of ten of a second (-9 is

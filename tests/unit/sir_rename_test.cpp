@@ -77,6 +77,15 @@ Design design() {
     object.name = "top::p";
     object.scope = "top";
     d.foreignObjects.push_back(object);
+    ModelObject row;
+    row.type = 21;
+    row.declared = "top.u.g1";
+    row.name = "g1";
+    d.objectModel.push_back(row);
+    row.declared = "top::p";
+    d.objectModel.push_back(row);
+    row.declared.clear();
+    d.objectModel.push_back(row);
     return d;
 }
 
@@ -102,6 +111,8 @@ TEST(SirRename, EveryNameOfTheSubtreeTakesTheRoot) {
     EXPECT_EQ(d.dumpScopes[1].path, root + ".u");
     EXPECT_EQ(d.foreignObjects[0].name, root + ".a");
     EXPECT_EQ(d.foreignObjects[0].scope, root);
+    EXPECT_EQ(d.objectModel[0].declared, root + ".u.g1");
+    EXPECT_EQ(d.objectModel[0].name, "g1");
 }
 
 TEST(SirRename, PackagesTextsAndOtherNamesStay) {
@@ -117,6 +128,8 @@ TEST(SirRename, PackagesTextsAndOtherNamesStay) {
     EXPECT_EQ(d.subroutines[1].dpiScope, "top");
     EXPECT_EQ(d.foreignObjects[1].name, "top::p");
     EXPECT_EQ(d.foreignObjects[1].scope, "top");
+    EXPECT_EQ(d.objectModel[1].declared, "top::p");
+    EXPECT_EQ(d.objectModel[2].declared, "");
     // A name that only begins with the top's characters.
     EXPECT_EQ(d.slots[3].name, "topx.c");
     const auto& ops = d.processes[0].blocks[0].instrs[0].operands;

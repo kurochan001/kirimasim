@@ -208,7 +208,7 @@ op CodeExpr code.expr None Next Custom Other Local
 
 # record struct tag ordered-members (~ means derived, ? optional)
 # variant struct kind tag ordered-members
-record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks ?delayLines ?gateDelays ?interconnectNets ?loadPoints ?netDelays ?pathDeclarations strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?assertionSites ?codeKinds ?codeScopes ?codePoints ?codeToggles ?codeExpressions ?codeFsms
+record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks ?delayLines ?gateDelays ?interconnectNets ?loadPoints ?netDelays ?pathDeclarations ?objectModel strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?assertionSites ?codeKinds ?codeScopes ?codePoints ?codeToggles ?codeExpressions ?codeFsms
 record CodePoint codePoint kind instance loc ordinal arm reason
 record CodeToggle codeToggle slot first
 record CodeExpression codeExpression shape terms first
@@ -274,6 +274,10 @@ record ForeignAttribute foreignAttribute name value
 record ForeignUdp foreignUdp process state driver
 record ForeignObject foreignObject name scope leafName scopeKind slot location scale left right integer scalar netWritable ?parameter ?localParameter ?variable ?cell ?automatic ?expanded ?ports ?attributes ?packedRanges ?generateArray ?generateIndex ?virtualMethod ?udp
 record ForeignArgument foreignArgument site argument left right scalar integer ?variable ?partSelect
+record ModelNumber modelNumber property value
+record ModelText modelText property value
+record ModelLink modelLink relation rows ?copies
+record ModelObject modelObject type ?declared ?name ?scope ?reads ?site ?value location ?numbers ?texts ?links
 record StrengthRange strengthRange lo hi
 record StrengthNode strengthNode target kind component initial loc
 record StrengthOrigin strengthOrigin node owner initial kind loc

@@ -72,7 +72,7 @@ struct ScopeRow {
 bool sameType(PLI_INT32 relation, const VpiObjectInfo& o) {
     return o.kind == relation && !array(o);
 }
-constexpr std::array<ScopeRow, 40> scopeRows{{
+constexpr std::array<ScopeRow, 41> scopeRows{{
     {vpiPropertyDecl, false, sameType},
     {vpiAssertion, false, sameType},
     {vpiClassDefn, false, sameType},
@@ -86,13 +86,19 @@ constexpr std::array<ScopeRow, 40> scopeRows{{
     {vpiClockingBlock, false, sameType},
     {vpiNettypeDecl, false, sameType},
     {vpiModule, true, [](PLI_INT32, const VpiObjectInfo& o) { return o.kind == vpiModule; }},
-    {vpiInstance, true, [](PLI_INT32, const VpiObjectInfo& o) { return o.kind == vpiModule; }},
+    // 37.5: a package is an instance too, but not of a design's hierarchy.
+    {vpiInstance, true,
+     [](PLI_INT32, const VpiObjectInfo& o) {
+         return o.kind == vpiModule || (o.kind == vpiPackage && !o.unitScope);
+     }},
     {vpiGenScope, false, sameType},
     {vpiPort, false, sameType},
     {vpiNamedBegin, false, sameType},
     {vpiNamedFork, false, sameType},
     {vpiTask, false, sameType},
     {vpiFunction, false, sameType},
+    {vpiTaskFunc, false,
+     [](PLI_INT32, const VpiObjectInfo& o) { return o.kind == vpiTask || o.kind == vpiFunction; }},
     {vpiInternalScope, false, [](PLI_INT32, const VpiObjectInfo& o) { return scopeType(o.kind); }},
     {vpiNet, false, [](PLI_INT32, const VpiObjectInfo& o) { return !array(o) && netType(o.kind); }},
     {vpiIntNet, false, sameType},
@@ -232,6 +238,7 @@ Result checked(Result failed, F function, bool clear = true) noexcept {
             explicit ApiCall(Host& h) : host(h) { ++host.apiDepth; }
             ~ApiCall() { --host.apiDepth; }
         } call(*h);
+        if (h->modelSource) h->modelLoad();
         auto result = function(*h);
         if (clear && h->apiDepth == 1 && h->errorPending && !h->notifyingError)
             h->notifyError(cbPLIError, h->message);
@@ -403,8 +410,11 @@ extern "C" vpiHandle vpi_handle_by_name(PLI_BYTE8* name, vpiHandle scope) {
                             : ".") +
                        path;
         }
+        // The full name of a package.
+        if (path.size() > 2 && path.ends_with("::")) path.resize(path.size() - 2);
         if (auto* object = namedObject(h, path))
             return object->info.unitScope ? vpiHandle{} : reinterpret_cast<vpiHandle>(object);
+        if (const auto made = h.modelNamed(path)) return made;
         // Resolve declared array indices only after exact (including escaped) names.
         const auto bracket = path.rfind('[');
         if (bracket != std::string::npos && path.back() == ']') {
@@ -437,7 +447,13 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
             if (!object) return vpiHandle{};
             if (relation == vpiUserSystf && object->kind == Kind::Call)
                 return h.routines[h.sites[object->site].routine].handle;
+            if (relation == vpiUse && object->kind == Kind::Iterator) return object->parent;
             if (object->timing) return timingHandle(h, relation, *object);
+            if (const auto target = h.modelRelation(reference, relation)) return *target;
+            if (object->kind == Kind::Model) {
+                h.fail("unsupported VPI handle relation");
+                return vpiHandle{};
+            }
             if (relation == vpiClassObj) {
                 const auto identity = classIdentity(h, *object);
                 if (identity <= 0) return vpiHandle{};
@@ -568,6 +584,9 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
         Host::Object iterator;
         iterator.kind = Kind::Iterator;
         iterator.info.kind = vpiIterator;
+        // 37.84: what it gives and the object it starts from.
+        iterator.selector = static_cast<std::uint32_t>(kind);
+        iterator.parent = parent;
         const auto* source = parent ? h.get(parent) : nullptr;
         if (parent && !source) return vpiHandle{};
         const auto info = parent ? h.info(parent) : VpiObjectInfo{};
@@ -575,7 +594,11 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
             h.fail("unsupported VPI iteration for this parent");
             return vpiHandle{};
         };
-        if (kind == vpiUserSystf && !source) {
+        const auto modelled = source ? h.modelItems(parent, kind) : std::nullopt;
+        if (source && source->kind == Kind::Model && !modelled) return unsupported();
+        if (modelled) {
+            iterator.items = *modelled;
+        } else if (kind == vpiUserSystf && !source) {
             for (const auto& routine : h.routines)
                 if (routine.handle) iterator.items.push_back(routine.handle);
         } else if (kind == vpiSysTfCall && source && source->kind == Kind::Routine) {
@@ -715,6 +738,7 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                 if (!o.live ||
                     (generateMembers ? o.info.generateArray : o.info.scopeName) != info.name)
                     continue;
+                if (o.row < h.model.size() && h.modelHidden(h.model[o.row])) continue;
                 if (kind == vpiVirtualInterfaceVar && array(o.info) && o.info.elementKind == kind) {
                     const auto root = reinterpret_cast<vpiHandle>(h.objects[i].get());
                     auto items = vpi_iterate(vpiMemoryWord, root);
@@ -733,6 +757,11 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                     continue;
                 iterator.items.push_back(reinterpret_cast<vpiHandle>(h.objects[i].get()));
             }
+            // The tops of the hierarchy come before the packages.
+            if (!source && kind == vpiInstance)
+                std::ranges::stable_partition(iterator.items, [&](vpiHandle item) {
+                    return h.get(item)->info.kind != vpiPackage;
+                });
         }
         return iterator.items.empty() ? vpiHandle{} : h.add(std::move(iterator));
     });
@@ -770,6 +799,7 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {
         const auto* source = h.get(handle);
         if (!source) return vpiHandle{};
+        if (source->kind == Kind::Model) return h.modelElement(handle, {&index, 1});
         auto info = h.info(handle);
         if (info.kind == vpiGenScopeArray) {
             for (const auto i : h.designObjects) {
@@ -888,6 +918,8 @@ extern "C" vpiHandle vpi_handle_by_multi_index(vpiHandle handle, PLI_INT32 count
                                                PLI_INT32* indices) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {
         if (!h.get(handle) || count < 1 || !indices) return vpiHandle{};
+        if (h.get(handle)->kind == Kind::Model)
+            return h.modelElement(handle, {indices, static_cast<std::size_t>(count)});
         auto current = handle;
         for (PLI_INT32 i = 0; i < count && current; ++i)
             current = vpi_handle_by_index(current, indices[i]);
@@ -902,6 +934,8 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
         auto* object = h.get(handle);
         if (!object) return 0;
         if (property == vpiIsProtected) return 0;  // Only unprotected source is elaborated.
+        if (property == vpiIteratorType && object->kind == Kind::Iterator)
+            return static_cast<PLI_INT32>(object->selector);
         if (property == vpiConstType && object->kind == Kind::Argument) {
             const auto* arg = h.argument(*object);
             if (arg && arg->constantType) return arg->constantType;
@@ -932,6 +966,13 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
             return 0;
         }
         if (object->timing) return timingProperty(h, property, *object);
+        // The number of inputs of a primitive is not the width of its output.
+        if (object->kind == Kind::Model || property != vpiSize || object->info.kind == vpiUdp)
+            if (const auto number = h.modelNumber(*object, property)) return *number;
+        if (object->kind == Kind::Model) {
+            h.fail("unsupported VPI property");
+            return 0;
+        }
         const auto info = h.info(handle);
         switch (property) {
             case vpiType: return editionType(edition, info);
@@ -952,7 +993,10 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
             case vpiExpanded: return int(info.expanded);
             case vpiArrayMember:
                 return int(info.indexed && !info.packedSelection && !packedBit(info));
-            case vpiConstantSelect: return int(info.indexed && !info.dynamicIndex);
+            case vpiConstantSelect:
+                // 37.16, detail 23, and 37.17, detail 27.
+                return int(!info.dynamicIndex && !info.automatic &&
+                           (info.binding.isSlot || !info.binding.read));
             case vpiIsMemory: return int(memory(info));
             case vpiSize: {
                 if (info.managed && !array(info) &&
@@ -1005,6 +1049,334 @@ extern "C" PLI_INT64 vpi_get64(PLI_INT32 property, vpiHandle handle) {
     });
 }
 namespace {
+// 38.12: vpi_get_str gives the value of a property that is a named constant
+// as that name, spelled as the public headers do.
+struct ConstantName {
+    PLI_INT32 property;
+    PLI_INT32 value;
+    std::string_view name;
+};
+#define KIRIMASIM_VPI_NAME(property, name) {property, name, #name}
+constexpr ConstantName constantNames[] = {
+    KIRIMASIM_VPI_NAME(vpiType, vpiTchk),
+    KIRIMASIM_VPI_NAME(vpiType, vpiTchkTerm),
+    KIRIMASIM_VPI_NAME(vpiType, vpiModPath),
+    KIRIMASIM_VPI_NAME(vpiType, vpiPathTerm),
+    KIRIMASIM_VPI_NAME(vpiType, vpiClassDefn),
+    KIRIMASIM_VPI_NAME(vpiType, vpiPropertyDecl),
+    KIRIMASIM_VPI_NAME(vpiType, vpiAssertion),
+    KIRIMASIM_VPI_NAME(vpiType, vpiPartSelect),
+    KIRIMASIM_VPI_NAME(vpiType, vpiAttribute),
+    KIRIMASIM_VPI_NAME(vpiType, vpiClockingBlock),
+    KIRIMASIM_VPI_NAME(vpiType, vpiPackage),
+    KIRIMASIM_VPI_NAME(vpiType, vpiNettypeDecl),
+    KIRIMASIM_VPI_NAME(vpiType, vpiGenScopeArray),
+    KIRIMASIM_VPI_NAME(vpiType, vpiGenScope),
+    KIRIMASIM_VPI_NAME(vpiType, vpiClassObj),
+    KIRIMASIM_VPI_NAME(vpiType, vpiClassVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiVirtualInterfaceVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiNamedEvent),
+    KIRIMASIM_VPI_NAME(vpiType, vpiModule),
+    KIRIMASIM_VPI_NAME(vpiType, vpiPort),
+    KIRIMASIM_VPI_NAME(vpiType, vpiNamedBegin),
+    KIRIMASIM_VPI_NAME(vpiType, vpiNamedFork),
+    KIRIMASIM_VPI_NAME(vpiType, vpiTask),
+    KIRIMASIM_VPI_NAME(vpiType, vpiFunction),
+    KIRIMASIM_VPI_NAME(vpiType, vpiParameter),
+    KIRIMASIM_VPI_NAME(vpiType, vpiConstant),
+    KIRIMASIM_VPI_NAME(vpiType, vpiUdp),
+    KIRIMASIM_VPI_NAME(vpiType, vpiNet),
+    KIRIMASIM_VPI_NAME(vpiType, vpiIntNet),
+    KIRIMASIM_VPI_NAME(vpiType, vpiNetArray),
+    KIRIMASIM_VPI_NAME(vpiType, vpiMemory),
+    KIRIMASIM_VPI_NAME(vpiType, vpiMemoryWord),
+    KIRIMASIM_VPI_NAME(vpiType, vpiNetBit),
+    KIRIMASIM_VPI_NAME(vpiType, vpiReg),
+    KIRIMASIM_VPI_NAME(vpiType, vpiRegArray),
+    KIRIMASIM_VPI_NAME(vpiType, vpiRegBit),
+    KIRIMASIM_VPI_NAME(vpiType, vpiIntegerVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiTimeVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiRealVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiShortRealVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiShortIntVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiIntVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiLongIntVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiBitVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiByteVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiEnumVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiStringVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiRange),
+    KIRIMASIM_VPI_NAME(vpiType, vpiSysTaskCall),
+    KIRIMASIM_VPI_NAME(vpiType, vpiSysFuncCall),
+    KIRIMASIM_VPI_NAME(vpiType, vpiContAssign),
+    KIRIMASIM_VPI_NAME(vpiType, vpiContAssignBit),
+    KIRIMASIM_VPI_NAME(vpiType, vpiGate),
+    KIRIMASIM_VPI_NAME(vpiType, vpiSwitch),
+    KIRIMASIM_VPI_NAME(vpiType, vpiPrimTerm),
+    KIRIMASIM_VPI_NAME(vpiType, vpiGateArray),
+    KIRIMASIM_VPI_NAME(vpiType, vpiSwitchArray),
+    KIRIMASIM_VPI_NAME(vpiType, vpiUdpArray),
+    KIRIMASIM_VPI_NAME(vpiType, vpiModuleArray),
+    KIRIMASIM_VPI_NAME(vpiType, vpiInterfaceArray),
+    KIRIMASIM_VPI_NAME(vpiType, vpiProgramArray),
+    KIRIMASIM_VPI_NAME(vpiType, vpiInterface),
+    KIRIMASIM_VPI_NAME(vpiType, vpiProgram),
+    KIRIMASIM_VPI_NAME(vpiType, vpiInitial),
+    KIRIMASIM_VPI_NAME(vpiType, vpiAlways),
+    KIRIMASIM_VPI_NAME(vpiType, vpiFinal),
+    KIRIMASIM_VPI_NAME(vpiType, vpiBegin),
+    KIRIMASIM_VPI_NAME(vpiType, vpiFork),
+    KIRIMASIM_VPI_NAME(vpiType, vpiIf),
+    KIRIMASIM_VPI_NAME(vpiType, vpiIfElse),
+    KIRIMASIM_VPI_NAME(vpiType, vpiCase),
+    KIRIMASIM_VPI_NAME(vpiType, vpiCaseItem),
+    KIRIMASIM_VPI_NAME(vpiType, vpiFor),
+    KIRIMASIM_VPI_NAME(vpiType, vpiForeachStmt),
+    KIRIMASIM_VPI_NAME(vpiType, vpiWhile),
+    KIRIMASIM_VPI_NAME(vpiType, vpiRepeat),
+    KIRIMASIM_VPI_NAME(vpiType, vpiDoWhile),
+    KIRIMASIM_VPI_NAME(vpiType, vpiForever),
+    KIRIMASIM_VPI_NAME(vpiType, vpiWait),
+    KIRIMASIM_VPI_NAME(vpiType, vpiWaitFork),
+    KIRIMASIM_VPI_NAME(vpiType, vpiOrderedWait),
+    KIRIMASIM_VPI_NAME(vpiType, vpiDelayControl),
+    KIRIMASIM_VPI_NAME(vpiType, vpiEventControl),
+    KIRIMASIM_VPI_NAME(vpiType, vpiRepeatControl),
+    KIRIMASIM_VPI_NAME(vpiType, vpiEventStmt),
+    KIRIMASIM_VPI_NAME(vpiType, vpiAssignment),
+    KIRIMASIM_VPI_NAME(vpiType, vpiAssignStmt),
+    KIRIMASIM_VPI_NAME(vpiType, vpiDeassign),
+    KIRIMASIM_VPI_NAME(vpiType, vpiForce),
+    KIRIMASIM_VPI_NAME(vpiType, vpiRelease),
+    KIRIMASIM_VPI_NAME(vpiType, vpiDisable),
+    KIRIMASIM_VPI_NAME(vpiType, vpiDisableFork),
+    KIRIMASIM_VPI_NAME(vpiType, vpiNullStmt),
+    KIRIMASIM_VPI_NAME(vpiType, vpiReturnStmt),
+    KIRIMASIM_VPI_NAME(vpiType, vpiBreak),
+    KIRIMASIM_VPI_NAME(vpiType, vpiContinue),
+    KIRIMASIM_VPI_NAME(vpiType, vpiTaskCall),
+    KIRIMASIM_VPI_NAME(vpiType, vpiFuncCall),
+    KIRIMASIM_VPI_NAME(vpiType, vpiMethodTaskCall),
+    KIRIMASIM_VPI_NAME(vpiType, vpiMethodFuncCall),
+    KIRIMASIM_VPI_NAME(vpiType, vpiImmediateAssert),
+    KIRIMASIM_VPI_NAME(vpiType, vpiImmediateAssume),
+    KIRIMASIM_VPI_NAME(vpiType, vpiImmediateCover),
+    KIRIMASIM_VPI_NAME(vpiType, vpiOperation),
+    KIRIMASIM_VPI_NAME(vpiType, vpiIndexedPartSelect),
+    KIRIMASIM_VPI_NAME(vpiType, vpiBitSelect),
+    KIRIMASIM_VPI_NAME(vpiType, vpiVarSelect),
+    KIRIMASIM_VPI_NAME(vpiType, vpiEnumConst),
+    KIRIMASIM_VPI_NAME(vpiType, vpiGenVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiAnyPattern),
+    KIRIMASIM_VPI_NAME(vpiType, vpiTaggedPattern),
+    KIRIMASIM_VPI_NAME(vpiType, vpiStructPattern),
+    KIRIMASIM_VPI_NAME(vpiType, vpiIterator),
+    KIRIMASIM_VPI_NAME(vpiType, vpiUserSystf),
+    KIRIMASIM_VPI_NAME(vpiType, vpiCallback),
+    KIRIMASIM_VPI_NAME(vpiType, vpiTimeQueue),
+    KIRIMASIM_VPI_NAME(vpiType, vpiUdpDefn),
+    KIRIMASIM_VPI_NAME(vpiType, vpiTableEntry),
+    KIRIMASIM_VPI_NAME(vpiType, vpiIODecl),
+    KIRIMASIM_VPI_NAME(vpiType, vpiSchedEvent),
+    KIRIMASIM_VPI_NAME(vpiType, vpiFrame),
+    KIRIMASIM_VPI_NAME(vpiType, vpiThread),
+    KIRIMASIM_VPI_NAME(vpiType, vpiParamAssign),
+    KIRIMASIM_VPI_NAME(vpiType, vpiDefParam),
+    KIRIMASIM_VPI_NAME(vpiType, vpiInterModPath),
+    KIRIMASIM_VPI_NAME(vpiType, vpiAliasStmt),
+    KIRIMASIM_VPI_NAME(vpiType, vpiPortBit),
+    KIRIMASIM_VPI_NAME(vpiType, vpiStructVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiUnionVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiPackedArrayVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiChandleVar),
+    KIRIMASIM_VPI_NAME(vpiType, vpiNamedEventArray),
+    KIRIMASIM_VPI_NAME(vpiStrength0, vpiSupplyDrive),
+    KIRIMASIM_VPI_NAME(vpiStrength0, vpiStrongDrive),
+    KIRIMASIM_VPI_NAME(vpiStrength0, vpiPullDrive),
+    KIRIMASIM_VPI_NAME(vpiStrength0, vpiWeakDrive),
+    KIRIMASIM_VPI_NAME(vpiStrength0, vpiHiZ),
+    KIRIMASIM_VPI_NAME(vpiStrength1, vpiSupplyDrive),
+    KIRIMASIM_VPI_NAME(vpiStrength1, vpiStrongDrive),
+    KIRIMASIM_VPI_NAME(vpiStrength1, vpiPullDrive),
+    KIRIMASIM_VPI_NAME(vpiStrength1, vpiWeakDrive),
+    KIRIMASIM_VPI_NAME(vpiStrength1, vpiHiZ),
+    KIRIMASIM_VPI_NAME(vpiChargeStrength, vpiLargeCharge),
+    KIRIMASIM_VPI_NAME(vpiChargeStrength, vpiMediumCharge),
+    KIRIMASIM_VPI_NAME(vpiChargeStrength, vpiSmallCharge),
+    KIRIMASIM_VPI_NAME(vpiIndexedPartSelectType, vpiPosIndexed),
+    KIRIMASIM_VPI_NAME(vpiIndexedPartSelectType, vpiNegIndexed),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiMinusOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiPlusOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiNotOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiBitNegOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiUnaryAndOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiUnaryNandOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiUnaryOrOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiUnaryNorOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiUnaryXorOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiUnaryXNorOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiSubOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiDivOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiModOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiEqOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiNeqOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiCaseEqOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiCaseNeqOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiGtOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiGeOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiLtOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiLeOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiLShiftOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiRShiftOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiAddOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiMultOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiLogAndOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiLogOrOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiBitAndOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiBitOrOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiBitXorOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiBitXNorOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiConditionOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiConcatOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiMultiConcatOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiEventOrOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiNullOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiListOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiMinTypMaxOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiPosedgeOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiNegedgeOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiArithLShiftOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiArithRShiftOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiPowerOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiImplyOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiNonOverlapImplyOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiOverlapImplyOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiUnaryCycleDelayOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiCycleDelayOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiIntersectOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiFirstMatchOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiThroughoutOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiWithinOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiRepeatOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiConsecutiveRepeatOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiGotoRepeatOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiPostIncOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiPreIncOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiPostDecOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiPreDecOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiMatchOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiCastOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiIffOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiWildEqOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiWildNeqOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiStreamLROp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiStreamRLOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiMatchedOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiTriggeredOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiAssignmentPatternOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiMultiAssignmentPatternOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiIfOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiIfElseOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiCompAndOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiCompOrOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiTypeOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiAssignmentOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiAcceptOnOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiRejectOnOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiSyncAcceptOnOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiSyncRejectOnOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiOverlapFollowedByOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiNonOverlapFollowedByOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiNexttimeOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiAlwaysOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiEventuallyOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiUntilOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiUntilWithOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiImpliesOp),
+    KIRIMASIM_VPI_NAME(vpiOpType, vpiInsideOp),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiAndPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiNandPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiNorPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiOrPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiXorPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiXnorPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiBufPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiNotPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiBufif0Prim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiBufif1Prim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiNotif0Prim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiNotif1Prim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiNmosPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiPmosPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiCmosPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiRnmosPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiRpmosPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiRcmosPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiRtranPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiRtranif0Prim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiRtranif1Prim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiTranPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiTranif0Prim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiTranif1Prim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiPullupPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiPulldownPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiSeqPrim),
+    KIRIMASIM_VPI_NAME(vpiPrimType, vpiCombPrim),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiWire),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiWand),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiWor),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiTri),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiTri0),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiTri1),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiTriReg),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiTriAnd),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiTriOr),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiSupply1),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiSupply0),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiNone),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiUwire),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiNettypeNet),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiInterconnect),
+    KIRIMASIM_VPI_NAME(vpiConstType, vpiDecConst),
+    KIRIMASIM_VPI_NAME(vpiConstType, vpiRealConst),
+    KIRIMASIM_VPI_NAME(vpiConstType, vpiBinaryConst),
+    KIRIMASIM_VPI_NAME(vpiConstType, vpiOctConst),
+    KIRIMASIM_VPI_NAME(vpiConstType, vpiHexConst),
+    KIRIMASIM_VPI_NAME(vpiConstType, vpiStringConst),
+    KIRIMASIM_VPI_NAME(vpiConstType, vpiIntConst),
+    KIRIMASIM_VPI_NAME(vpiConstType, vpiTimeConst),
+    KIRIMASIM_VPI_NAME(vpiConstType, vpiOneStepConst),
+    KIRIMASIM_VPI_NAME(vpiConstType, vpiUnboundedConst),
+    KIRIMASIM_VPI_NAME(vpiConstType, vpiNullConst),
+    KIRIMASIM_VPI_NAME(vpiConstType, vpiEnumConst),
+    KIRIMASIM_VPI_NAME(vpiConstType, vpiElseConst),
+    KIRIMASIM_VPI_NAME(vpiAlwaysType, vpiAlways),
+    KIRIMASIM_VPI_NAME(vpiAlwaysType, vpiAlwaysComb),
+    KIRIMASIM_VPI_NAME(vpiAlwaysType, vpiAlwaysFF),
+    KIRIMASIM_VPI_NAME(vpiAlwaysType, vpiAlwaysLatch),
+    KIRIMASIM_VPI_NAME(vpiCaseType, vpiCaseExact),
+    KIRIMASIM_VPI_NAME(vpiCaseType, vpiCaseX),
+    KIRIMASIM_VPI_NAME(vpiCaseType, vpiCaseZ),
+    KIRIMASIM_VPI_NAME(vpiJoinType, vpiJoin),
+    KIRIMASIM_VPI_NAME(vpiJoinType, vpiJoinNone),
+    KIRIMASIM_VPI_NAME(vpiJoinType, vpiJoinAny),
+    KIRIMASIM_VPI_NAME(vpiDirection, vpiInput),
+    KIRIMASIM_VPI_NAME(vpiDirection, vpiOutput),
+    KIRIMASIM_VPI_NAME(vpiDirection, vpiInout),
+    KIRIMASIM_VPI_NAME(vpiDirection, vpiMixedIO),
+    KIRIMASIM_VPI_NAME(vpiDirection, vpiNoDirection),
+};
+#undef KIRIMASIM_VPI_NAME
+bool namedConstant(PLI_INT32 property) {
+    return std::ranges::find(constantNames, property, &ConstantName::property) !=
+           std::end(constantNames);
+}
+std::string_view constantName(PLI_INT32 property, PLI_INT32 value) {
+    const auto* found = std::ranges::find_if(constantNames, [&](const auto& row) {
+        return row.property == property && row.value == value;
+    });
+    return found == std::end(constantNames) ? std::string_view{} : found->name;
+}
 PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, Edition edition) {
     return checked<PLI_BYTE8*>(nullptr, [&](Host& h) {
         auto* object = h.get(handle);
@@ -1051,66 +1423,54 @@ PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, Edition edition)
                        : "unsupported VPI string property");
             return static_cast<char*>(nullptr);
         }
-        const auto info = h.info(handle);
+        if (property == vpiType && object->kind == Kind::Model) {
+            h.scratch = constantName(vpiType, object->info.kind);
+            return h.scratch.data();
+        }
+        if (property != vpiType && namedConstant(property)) {
+            const auto value = propertyOf(property, handle, edition);
+            if (h.errorPending) return static_cast<char*>(nullptr);
+            h.scratch = constantName(property, value);
+            return h.scratch.data();
+        }
+        if (property == vpiIteratorType && object->kind == Kind::Iterator) {
+            h.scratch = constantName(vpiType, static_cast<PLI_INT32>(object->selector));
+            return h.scratch.data();
+        }
+        if (property != vpiType) {
+            if (object->kind == Kind::Model || (property != vpiName && property != vpiFullName))
+                if (auto text = h.modelText(*object, property)) {
+                    h.scratch = std::move(*text);
+                    return h.scratch.data();
+                }
+            if (object->kind == Kind::Model) {
+                // 37.60: the name of a statement is its label, and most have none.
+                if (property != vpiName || !h.unlabelled(*object))
+                    h.fail(property == vpiName || property == vpiFullName
+                               ? "this VPI object has no name"
+                               : "unsupported VPI string property");
+                return static_cast<char*>(nullptr);
+            }
+        }
+        auto info = h.info(handle);
+        if (object->kind == Kind::Argument && info.name.empty())
+            if (const auto* source = h.modelOf(*object)) {
+                info.name = source->declared;
+                info.leafName = source->name;
+            }
         switch (property) {
             case vpiType:
-                switch (editionType(edition, info)) {
-                    case vpiTchk: h.scratch = "vpiTchk"; break;
-                    case vpiTchkTerm: h.scratch = "vpiTchkTerm"; break;
-                    case vpiModPath: h.scratch = "vpiModPath"; break;
-                    case vpiPathTerm: h.scratch = "vpiPathTerm"; break;
-                    case vpiClassDefn: h.scratch = "vpiClassDefn"; break;
-                    case vpiPropertyDecl: h.scratch = "vpiPropertyDecl"; break;
-                    case vpiAssertion: h.scratch = "vpiAssertion"; break;
-                    case vpiPartSelect: h.scratch = "vpiPartSelect"; break;
-                    case vpiAttribute: h.scratch = "vpiAttribute"; break;
-                    case vpiClockingBlock: h.scratch = "vpiClockingBlock"; break;
-                    case vpiPackage: h.scratch = "vpiPackage"; break;
-                    case vpiNettypeDecl: h.scratch = "vpiNettypeDecl"; break;
-                    case vpiGenScopeArray: h.scratch = "vpiGenScopeArray"; break;
-                    case vpiGenScope: h.scratch = "vpiGenScope"; break;
-                    case vpiClassObj: h.scratch = "vpiClassObj"; break;
-                    case vpiClassVar: h.scratch = "vpiClassVar"; break;
-                    case vpiVirtualInterfaceVar: h.scratch = "vpiVirtualInterfaceVar"; break;
-                    case vpiNamedEvent: h.scratch = "vpiNamedEvent"; break;
-                    case vpiModule: h.scratch = "vpiModule"; break;
-                    case vpiPort: h.scratch = "vpiPort"; break;
-                    case vpiNamedBegin: h.scratch = "vpiNamedBegin"; break;
-                    case vpiNamedFork: h.scratch = "vpiNamedFork"; break;
-                    case vpiTask: h.scratch = "vpiTask"; break;
-                    case vpiFunction: h.scratch = "vpiFunction"; break;
-                    case vpiParameter: h.scratch = "vpiParameter"; break;
-                    case vpiConstant: h.scratch = "vpiConstant"; break;
-                    case vpiUdp: h.scratch = "vpiUdp"; break;
-                    case vpiNet: h.scratch = "vpiNet"; break;
-                    case vpiIntNet: h.scratch = "vpiIntNet"; break;
-                    case vpiNetArray: h.scratch = "vpiNetArray"; break;
-                    case vpiMemory: h.scratch = "vpiMemory"; break;
-                    case vpiMemoryWord: h.scratch = "vpiMemoryWord"; break;
-                    case vpiNetBit: h.scratch = "vpiNetBit"; break;
-                    case vpiReg: h.scratch = "vpiReg"; break;
-                    case vpiRegArray: h.scratch = "vpiRegArray"; break;
-                    case vpiRegBit: h.scratch = "vpiRegBit"; break;
-                    case vpiIntegerVar: h.scratch = "vpiIntegerVar"; break;
-                    case vpiTimeVar: h.scratch = "vpiTimeVar"; break;
-                    case vpiRealVar: h.scratch = "vpiRealVar"; break;
-                    case vpiShortRealVar: h.scratch = "vpiShortRealVar"; break;
-                    case vpiShortIntVar: h.scratch = "vpiShortIntVar"; break;
-                    case vpiIntVar: h.scratch = "vpiIntVar"; break;
-                    case vpiLongIntVar: h.scratch = "vpiLongIntVar"; break;
-                    case vpiBitVar: h.scratch = "vpiBitVar"; break;
-                    case vpiByteVar: h.scratch = "vpiByteVar"; break;
-                    case vpiEnumVar: h.scratch = "vpiEnumVar"; break;
-                    case vpiStringVar: h.scratch = "vpiStringVar"; break;
-                    case vpiRange: h.scratch = "vpiRange"; break;
-                    case vpiSysTaskCall: h.scratch = "vpiSysTaskCall"; break;
-                    case vpiSysFuncCall: h.scratch = "vpiSysFuncCall"; break;
-                    default:
-                        h.fail("unsupported VPI type name");
-                        return static_cast<char*>(nullptr);
+                h.scratch = constantName(vpiType, editionType(edition, info));
+                if (h.scratch.empty()) {
+                    h.fail("unsupported VPI type name");
+                    return static_cast<char*>(nullptr);
                 }
                 break;
-            case vpiFullName: h.scratch = info.name; break;
+            case vpiFullName:
+                h.scratch = fullName(info.name);
+                // 37.10, detail 6: a module can have the package's name.
+                if (info.kind == vpiPackage) h.scratch += "::";
+                break;
             case vpiDefName:
                 if (info.definition.empty()) {
                     h.fail("VPI definition name unavailable");
@@ -1172,6 +1532,12 @@ extern "C" void vpi_get_value(vpiHandle handle, p_vpi_value value) {
                 const auto* arg = h.argument(*source);
                 if (arg && arg->constantType == vpiStringConst) value->format = vpiStringVal;
             }
+            if (source && source->kind == Kind::Model && h.model[source->row].string) {
+                h.values.text = *h.model[source->row].string;
+                value->format = vpiStringVal;
+                value->value.str = h.values.text.data();
+                return 0;
+            }
             if (source && source->parameter && source->parameter->constantType == vpiStringConst) {
                 h.scratch = source->parameter->text;
                 value->format = vpiStringVal;
@@ -1231,6 +1597,8 @@ bool sameReference(Host& host, vpiHandle left, vpiHandle right) {
         auto* a = host.get(left);
         auto* b = host.get(right);
         if (!a || !b) return false;
+        if (a->kind == Kind::Model && b->kind == Kind::Model && a->row == b->row)
+            return a->constant == b->constant;
         if (a->info.dynamicIndex || b->info.dynamicIndex) {
             const auto& x = a->info.binding.slot;
             const auto& y = b->info.binding.slot;
@@ -1525,8 +1893,50 @@ std::optional<DelayRequest> delayRequest(Host& h, vpiHandle handle, p_vpi_delay 
 // of 30.5.1, with their pulse limits in ticks, or a timing check's limits as
 // written. Every check comes before a value is written, so a call that fails
 // writes nothing.
+namespace {
+// The delays of a delay control and of a continuous assignment are those the
+// source gives (VPI_SPEC.md, "The object model").
+void writtenDelays(Host& h, vpiHandle handle, const std::vector<double>& delays,
+                   p_vpi_delay request) {
+    if (!request || !request->da || request->mtm_flag || request->append_flag ||
+        request->pulsere_flag ||
+        (request->time_type != vpiSimTime && request->time_type != vpiScaledRealTime)) {
+        h.fail("unsupported VPI delay request for this object");
+        return;
+    }
+    const auto count = request->no_of_delays;
+    if (count < 1 || count > (h.get(handle)->info.kind == vpiDelayControl ? 1 : 3)) {
+        h.fail("this object has no such number of delays");
+        return;
+    }
+    const auto owner = vpi_handle(vpiModule, handle);
+    const int unit = owner ? h.info(owner).unit : h.precision;
+    for (int i = 0; i < count; ++i) {
+        // 28.16: one value is every delay, and of two the smaller turns off.
+        const double value = delays.empty()       ? 0.0
+                             : delays.size() == 1 ? delays.front()
+                             : i < static_cast<int>(delays.size())
+                                 ? delays[static_cast<std::size_t>(i)]
+                                 : std::min(delays[0], delays[1]);
+        auto& at = request->da[i];
+        at.type = request->time_type;
+        if (request->time_type == vpiScaledRealTime) {
+            at.real = value;
+            continue;
+        }
+        const auto ticks =
+            static_cast<std::uint64_t>(std::llround(value * std::pow(10.0, unit - h.precision)));
+        at.high = static_cast<PLI_UINT32>(ticks >> 32);
+        at.low = static_cast<PLI_UINT32>(ticks);
+    }
+}
+}  // namespace
 extern "C" void vpi_get_delays(vpiHandle handle, p_vpi_delay delay) {
     checked(0, [&](Host& h) {
+        if (const auto written = h.modelDelays(handle)) {
+            if (!h.errorPending) writtenDelays(h, handle, *written, delay);
+            return 0;
+        }
         const auto request = delayRequest(h, handle, delay);
         if (!request) return 0;
         const auto& timing = request->timing->object;

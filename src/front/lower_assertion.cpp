@@ -1214,8 +1214,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
                 row.scope = inst.symbol.getHierarchicalPath();
                 row.leafName = var.name;
                 row.name = row.scope + "." + row.leafName;
-                if (std::ranges::find(design_.foreignObjects, row.name,
-                                      &sir::ForeignObject::name) == design_.foreignObjects.end()) {
+                if (reflected(row.name) == nullptr) {
                     row.automatic = true;
                     row.scale = timeScale();
                     row.location = loc(var.location);
@@ -1228,7 +1227,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
                         row.variable = sir::ForeignVariableKind::Int;
                         row.integer = true;
                     }
-                    design_.foreignObjects.push_back(std::move(row));
+                    reflect(std::move(row));
                 }
             }
             return newLocal(storage, &var);
