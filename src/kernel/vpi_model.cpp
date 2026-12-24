@@ -95,6 +95,13 @@ bool expressionType(int type) noexcept {
            type == vpiRegBit || type == vpiNetBit || type == vpiGenVar || type == vpiFuncCall ||
            type == vpiSysFuncCall || type == vpiMethodFuncCall;
 }
+// 37.25.
+constexpr bool typespecType(int type) noexcept {
+    return (type >= vpiLongIntTypespec && type <= vpiEnumTypespec) ||
+           (type >= vpiIntegerTypespec && type <= vpiVoidTypespec) ||
+           type == vpiPackedArrayTypespec || type == vpiSequenceTypespec ||
+           type == vpiPropertyTypespec || type == vpiEventTypespec || type == vpiInterfaceTypespec;
+}
 constexpr bool patternType(int type) noexcept {
     return type == vpiAnyPattern || type == vpiTaggedPattern || type == vpiStructPattern;
 }
@@ -117,6 +124,8 @@ bool gives(PLI_INT32 relation, int type) {
         case vpiVariables: return variableType(type) || type == vpiArrayVar;
         case vpiNet: return netType(type);
         case vpiTaskFunc: return type == vpiTask || type == vpiFunction;
+        case vpiTypespec: return typespecType(type);
+        case vpiParameter: return type == vpiTypeParameter;
         default: return false;
     }
 }
@@ -140,6 +149,9 @@ enum class From : std::uint8_t {
     FunctionCall,
     TaskCall,
     Port,
+    Variable,
+    Typed,
+    Type,
     One,  ///< Only the type that the row names.
 };
 bool from(From set, int only, int type) {
@@ -175,6 +187,17 @@ bool from(From set, int only, int type) {
         case From::FunctionCall: return type == vpiFuncCall || type == vpiMethodFuncCall;
         case From::TaskCall: return type == vpiTaskCall || type == vpiMethodTaskCall;
         case From::Port: return type == vpiPort || type == vpiPortBit;
+        case From::Variable:
+            return variableType(type) || type == vpiArrayVar || type == vpiStructVar ||
+                   type == vpiUnionVar || type == vpiPackedArrayVar || type == vpiChandleVar;
+        case From::Typed:
+            return from(From::Variable, only, type) || netType(type) || type == vpiNetArray ||
+                   type == vpiRegBit || type == vpiNetBit || type == vpiParameter ||
+                   type == vpiEnumConst || type == vpiBitSelect || type == vpiVarSelect ||
+                   type == vpiPartSelect || type == vpiIndexedPartSelect || type == vpiOperation ||
+                   type == vpiPort || type == vpiIODecl || type == vpiTaggedPattern ||
+                   type == vpiTypespecMember || type == vpiTypeParameter;
+        case From::Type: return typespecType(type);
         case From::One: return type == only;
     }
     return false;
@@ -253,6 +276,42 @@ constexpr Arrow arrows[] = {
     {From::One, vpiIODecl, kMany, vpiTask},
     {From::One, vpiIODecl, kMany, vpiFunction},
     {From::One, vpiExpr, kOne, vpiIODecl},
+    {From::One, vpiRange, kMany, vpiIODecl},
+    {From::One, vpiLeftRange, kOne, vpiIODecl},
+    {From::One, vpiRightRange, kOne, vpiIODecl},
+    {From::Typed, vpiTypespec, kOne},
+    {From::Variable, vpiExpr, kOne},
+    {From::Instance, vpiTypedef, kMany},
+    {From::Instance, vpiTypespec, kMany},
+    {From::One, vpiTypedef, kMany, vpiPackage},
+    {From::One, vpiTypespec, kMany, vpiPackage},
+    {From::One, vpiTypedef, kMany, vpiGenScope},
+    {From::Scope, vpiParameter, kMany},
+    {From::Instance, vpiParamAssign, kMany},
+    {From::Instance, vpiDefParam, kMany},
+    {From::One, vpiDefParam, kMany, vpiGenScope},
+    {From::One, vpiExpr, kOne, vpiParameter},
+    {From::One, vpiLeftRange, kOne, vpiParameter},
+    {From::One, vpiRightRange, kOne, vpiParameter},
+    {From::One, vpiExpr, kOne, vpiTypeParameter},
+    {From::One, vpiLhs, kOne, vpiParamAssign},
+    {From::One, vpiRhs, kOne, vpiParamAssign},
+    {From::One, vpiLhs, kOne, vpiDefParam},
+    {From::One, vpiRhs, kOne, vpiDefParam},
+    {From::One, vpiReturn, kOne, vpiFunction},
+    {From::One, vpiLeftRange, kOne, vpiFunction},
+    {From::One, vpiRightRange, kOne, vpiFunction},
+    {From::Type, vpiTypedefAlias, kOne},
+    {From::Type, vpiElemTypespec, kOne},
+    {From::Type, vpiLeftRange, kOne},
+    {From::Type, vpiRightRange, kOne},
+    {From::Type, vpiRange, kMany},
+    {From::One, vpiIndexTypespec, kOne, vpiArrayTypespec},
+    {From::One, vpiBaseTypespec, kOne, vpiEnumTypespec},
+    {From::One, vpiEnumConst, kMany, vpiEnumTypespec},
+    {From::One, vpiTypespecMember, kMany, vpiStructTypespec},
+    {From::One, vpiTypespecMember, kMany, vpiUnionTypespec},
+    {From::One, vpiExpr, kOne, vpiTypespecMember},
     {From::Port, vpiHighConn, kOne},
     {From::Port, vpiLowConn, kOne},
     {From::One, vpiBit, kMany, vpiPort},
@@ -412,11 +471,13 @@ vpiHandle Vpi::Impl::modelHandle(std::uint32_t row) {
 }
 
 vpiHandle Vpi::Impl::modelNamed(std::string_view path) {
-    // Primitives and arrays have a full name and no other reflection.
+    // Primitives, arrays and type parameters have a full name and no other
+    // reflection.
     const auto found = modelNames.find(std::string(path));
     if (found == modelNames.end()) return nullptr;
     const int type = model[found->second].type;
-    if (!primitiveType(type) && !primitiveArrayType(type) && !instanceArrayType(type))
+    if (!primitiveType(type) && !primitiveArrayType(type) && !instanceArrayType(type) &&
+        type != vpiTypeParameter)
         return nullptr;
     auto& made = modelHandles[found->second];
     if (!made) made = modelMake(found->second);
@@ -448,7 +509,13 @@ std::vector<vpiHandle> Vpi::Impl::modelTargets(const VpiModelObject& source, vpi
 std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32 relation) {
     const auto* object = get(reference);
     const auto* source = object ? modelOf(*object) : nullptr;
-    if (!source) return std::nullopt;
+    if (!source) {
+        // An element has the type of its array or vector without a dimension.
+        if (relation != vpiTypespec || !object || !object->parent || !object->info.indexed)
+            return std::nullopt;
+        const auto whole = modelRelation(object->parent, vpiTypespec);
+        return whole && *whole ? modelRelation(*whole, vpiElemTypespec) : whole;
+    }
     // A call and a variable of a loop are in a scope that need not have a name.
     if (relation == vpiScope && source->scope < model.size() &&
         (object->kind == Kind::Call || object->kind == Kind::Object ||
@@ -470,10 +537,15 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
     }
     // What reflection knows about a declared net and its place is there.
     if ((arrowsOf(object->info.kind, relation) & kOne) == 0 ||
-        (netType(object->info.kind) && object->kind != Kind::Model))
+        (netType(object->info.kind) && object->kind != Kind::Model && relation != vpiTypespec))
         return std::nullopt;
     if (relation == vpiParent && object->parent) return object->parent;
     if (object->info.kind == vpiPortBit) return portBitConnection(reference, relation);
+    if (object->info.kind == vpiIODecl && (relation == vpiLeftRange || relation == vpiRightRange)) {
+        // 37.13, detail 4.
+        const auto type = modelTargets(*source, reference, vpiTypespec);
+        return type.empty() ? vpiHandle{} : modelRelation(type.front(), relation);
+    }
     const auto items = modelTargets(*source, reference, relation);
     return items.empty() ? vpiHandle{} : items.front();
 }
@@ -488,6 +560,10 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::modelItems(vpiHandle reference,
     // The arguments of a call that is running are its own handles: they follow
     // the storage of that activation.
     if (object->kind == Kind::Call && relation == vpiArgument) return std::nullopt;
+    if (object->info.kind == vpiIODecl && relation == vpiRange) {
+        const auto type = modelTargets(*source, reference, vpiTypespec);
+        return type.empty() ? std::vector<vpiHandle>{} : modelItems(type.front(), relation);
+    }
     return modelTargets(*source, reference, relation);
 }
 
@@ -705,7 +781,9 @@ bool Vpi::Impl::simple(int kind) noexcept {
 
 bool Vpi::Impl::unlabelled(const Object& object) const {
     // 37.14, details 7 and 8: neither has a bit of a port or a null port.
+    // 37.25, detail 1: nor a type without a typedef.
     return object.kind == Kind::Model &&
-           (statementType(object.info.kind) || object.info.kind == vpiPortBit);
+           (statementType(object.info.kind) || object.info.kind == vpiPortBit ||
+            typespecType(object.info.kind));
 }
 }  // namespace kirimasim::kernel

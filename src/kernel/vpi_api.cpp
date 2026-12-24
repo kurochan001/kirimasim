@@ -972,8 +972,10 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
             return 0;
         }
         if (object->timing) return timingProperty(h, property, *object);
-        // The number of inputs of a primitive is not the width of its output.
-        if (object->kind == Kind::Model || property != vpiSize || object->info.kind == vpiUdp)
+        // The number of inputs of a primitive is not the width of its output, and
+        // the size of a function is that of its result.
+        if (object->kind == Kind::Model || property != vpiSize || object->info.kind == vpiUdp ||
+            object->info.kind == vpiFunction)
             if (const auto number = h.modelNumber(*object, property)) return *number;
         if (const auto usual = h.modelUsual(handle, property)) return *usual;
         if (object->kind == Kind::Model) {
@@ -1199,6 +1201,44 @@ constexpr ConstantName constantNames[] = {
     KIRIMASIM_VPI_NAME(vpiType, vpiPackedArrayVar),
     KIRIMASIM_VPI_NAME(vpiType, vpiChandleVar),
     KIRIMASIM_VPI_NAME(vpiType, vpiNamedEventArray),
+    KIRIMASIM_VPI_NAME(vpiType, vpiLongIntTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiShortRealTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiByteTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiShortIntTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiIntTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiClassTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiStringTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiChandleTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiEnumTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiIntegerTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiTimeTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiRealTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiStructTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiUnionTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiBitTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiLogicTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiArrayTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiVoidTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiPackedArrayTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiSequenceTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiPropertyTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiEventTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiInterfaceTypespec),
+    KIRIMASIM_VPI_NAME(vpiType, vpiTypespecMember),
+    KIRIMASIM_VPI_NAME(vpiType, vpiTypeParameter),
+    KIRIMASIM_VPI_NAME(vpiFuncType, vpiIntFunc),
+    KIRIMASIM_VPI_NAME(vpiFuncType, vpiRealFunc),
+    KIRIMASIM_VPI_NAME(vpiFuncType, vpiTimeFunc),
+    KIRIMASIM_VPI_NAME(vpiFuncType, vpiSizedFunc),
+    KIRIMASIM_VPI_NAME(vpiFuncType, vpiSizedSignedFunc),
+    KIRIMASIM_VPI_NAME(vpiFuncType, vpiOtherFunc),
+    KIRIMASIM_VPI_NAME(vpiArrayType, vpiStaticArray),
+    KIRIMASIM_VPI_NAME(vpiArrayType, vpiDynamicArray),
+    KIRIMASIM_VPI_NAME(vpiArrayType, vpiAssocArray),
+    KIRIMASIM_VPI_NAME(vpiArrayType, vpiQueueArray),
+    KIRIMASIM_VPI_NAME(vpiRandType, vpiNotRand),
+    KIRIMASIM_VPI_NAME(vpiRandType, vpiRand),
+    KIRIMASIM_VPI_NAME(vpiRandType, vpiRandC),
     KIRIMASIM_VPI_NAME(vpiStrength0, vpiSupplyDrive),
     KIRIMASIM_VPI_NAME(vpiStrength0, vpiStrongDrive),
     KIRIMASIM_VPI_NAME(vpiStrength0, vpiPullDrive),

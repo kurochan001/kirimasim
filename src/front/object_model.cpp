@@ -23,11 +23,14 @@
 #include "slang/ast/symbols/PortSymbols.h"
 #include "slang/ast/symbols/SubroutineSymbols.h"
 #include "slang/ast/symbols/VariableSymbols.h"
+#include "slang/ast/types/AllTypes.h"
 #include "slang/ast/types/NetType.h"
 #include "slang/syntax/AllSyntax.h"
 #include "slang/syntax/SyntaxPrinter.h"
 #include "vpi_numbers.h"
+#include <map>
 #include <set>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 namespace kirimasim::front {
@@ -185,6 +188,11 @@ private:
     std::unordered_map<std::string, Row> declared_;
     // kirimasim: unordered-ok looked up only
     std::unordered_map<const ast::Symbol*, Row> symbols_;
+    // kirimasim: unordered-ok looked up only
+    std::unordered_map<const ast::Type*, Row> types_;
+    /// The array types without a typedef: what an element and an index are,
+    /// the kind of array, and its bounds.
+    std::map<std::tuple<Row, Row, ast::SymbolKind, std::int32_t, std::int32_t>, Row> arrays_;
 
     Row make(vpi::N type, slang::SourceLocation at, Row scope) {
         sir::ModelObject row;
@@ -228,6 +236,7 @@ private:
         } else
             row = declared(symbol.getHierarchicalPath(), type, symbol.location);
         rows_[row].name = symbol.name;
+        typed(row, symbol);
         // Reflection has the shape of what has storage outside a call.
         if (const auto* value = symbol.as_if<ast::ValueSymbol>();
             value != nullptr && !inSlot(symbol) &&
@@ -256,6 +265,193 @@ private:
             found->rows.push_back(target);
         else
             links.push_back({relation, {target}, 0});
+    }
+
+    // Types (37.25, 37.26, 37.30).
+    static vpi::N typespecNumber(const ast::Type& declared) {
+        using K = ast::SymbolKind;
+        const auto& type = declared.getCanonicalType();
+        switch (type.kind) {
+            case K::PredefinedIntegerType:
+                switch (type.as<ast::PredefinedIntegerType>().integerKind) {
+                    case ast::PredefinedIntegerType::ShortInt: return vpi::ShortIntTypespec;
+                    case ast::PredefinedIntegerType::Int: return vpi::IntTypespec;
+                    case ast::PredefinedIntegerType::LongInt: return vpi::LongIntTypespec;
+                    case ast::PredefinedIntegerType::Byte: return vpi::ByteTypespec;
+                    case ast::PredefinedIntegerType::Integer: return vpi::IntegerTypespec;
+                    case ast::PredefinedIntegerType::Time: return vpi::TimeTypespec;
+                }
+                return vpi::Undefined;
+            case K::ScalarType:
+                return type.as<ast::ScalarType>().scalarKind == ast::ScalarType::Bit
+                           ? vpi::BitTypespec
+                           : vpi::LogicTypespec;
+            case K::FloatingType:
+                return type.as<ast::FloatingType>().floatKind == ast::FloatingType::ShortReal
+                           ? vpi::ShortRealTypespec
+                           : vpi::RealTypespec;
+            case K::PackedArrayType: {
+                // 37.25, detail 8: bits with any number of dimensions keep
+                // their own type.
+                const auto* element = &type;
+                while (element->isPackedArray())
+                    element = &element->getArrayElementType()->getCanonicalType();
+                return element->kind == K::ScalarType ? typespecNumber(*element)
+                                                      : vpi::N(vpi::PackedArrayTypespec);
+            }
+            case K::EnumType: return vpi::EnumTypespec;
+            case K::PackedStructType:
+            case K::UnpackedStructType: return vpi::StructTypespec;
+            case K::PackedUnionType:
+            case K::UnpackedUnionType: return vpi::UnionTypespec;
+            case K::FixedSizeUnpackedArrayType:
+            case K::DynamicArrayType:
+            case K::QueueType:
+            case K::AssociativeArrayType: return vpi::ArrayTypespec;
+            case K::StringType: return vpi::StringTypespec;
+            case K::CHandleType: return vpi::ChandleTypespec;
+            case K::ClassType: return vpi::ClassTypespec;
+            case K::VirtualInterfaceType: return vpi::InterfaceTypespec;
+            case K::EventType: return vpi::EventTypespec;
+            case K::VoidType: return vpi::VoidTypespec;
+            case K::SequenceType: return vpi::SequenceTypespec;
+            case K::PropertyType: return vpi::PropertyTypespec;
+            default: return vpi::Undefined;
+        }
+    }
+    /// The instance or the package that declares something.
+    Row holder(const ast::Symbol& symbol) {
+        for (const auto* scope = symbol.getParentScope(); scope != nullptr;
+             scope = scope->asSymbol().getParentScope()) {
+            const auto& owner = scope->asSymbol();
+            if (const auto* body = owner.as_if<ast::InstanceBodySymbol>())
+                return body->parentInstance != nullptr
+                           ? declared(*body->parentInstance, scopeType(*body->parentInstance))
+                           : kNoRow;
+            if (owner.kind == ast::SymbolKind::Package) return declared(owner, vpi::Package);
+        }
+        return kNoRow;
+    }
+    /// One dimension; without a range, an empty one (37.22).
+    Row dimension(const ast::Type& type) {
+        const auto row = make(vpi::Range, type.location, kNoRow);
+        const bool fixed = type.hasFixedRange();
+        const auto range = type.getFixedRange();
+        number(row, vpi::Size, fixed ? range.fullWidth() : 0);
+        if (fixed) {
+            link(row, vpi::LeftRange, integer(range.left, type.location, kNoRow));
+            link(row, vpi::RightRange, integer(range.right, type.location, kNoRow));
+        }
+        return row;
+    }
+    /// The typespec of a type: one for each typedef, enumeration, structure
+    /// and union, and one for all other types that are the same.
+    Row typespec(const ast::Type& type) {
+        // slang gives a type parameter an alias, which no source declares.
+        if (type.isAlias() && type.getSyntax() == nullptr)
+            return typespec(type.as<ast::TypeAliasType>().targetType.getType());
+        if (const auto known = types_.find(&type); known != types_.end()) return known->second;
+        const auto kind = typespecNumber(type);
+        if (kind == vpi::Undefined) return kNoRow;
+        using K = ast::SymbolKind;
+        const auto& shape = type.getCanonicalType();
+        const bool array = shape.isPackedArray() || shape.isUnpackedArray();
+        const auto element = array ? typespec(*shape.getArrayElementType()) : kNoRow;
+        const auto* keyed = shape.as_if<ast::AssociativeArrayType>();
+        const auto index =
+            keyed != nullptr && keyed->indexType != nullptr ? typespec(*keyed->indexType) : kNoRow;
+        const auto range = shape.getFixedRange();
+        const std::tuple key{element, index, shape.kind, range.left, range.right};
+        if (array && !type.isAlias())
+            if (const auto same = arrays_.find(key); same != arrays_.end())
+                return types_[&type] = same->second;
+        const auto row = make(kind, type.location, kNoRow);
+        types_.emplace(&type, row);
+        if (array && !type.isAlias()) arrays_.emplace(key, row);
+        rows_[row].scope = type.isAlias() || type.isEnum() || shape.isStruct() || shape.isUnion()
+                               ? holder(type)
+                               : kNoRow;
+        // Details 1 and 6: the name of a typedef, and what it is another name
+        // of. What a typedef itself describes has no name of its own.
+        if (type.isAlias()) {
+            rows_[row].name = type.name;
+            const auto& target = type.as<ast::TypeAliasType>().targetType.getType();
+            if (target.isAlias() ||
+                (!array && !type.isEnum() && !shape.isStruct() && !shape.isUnion()))
+                link(row, vpi::TypedefAlias, typespec(target));
+        } else if (type.isClass())
+            rows_[row].name = type.name;
+        if (array) {
+            // Details 8 to 10.
+            const bool packed = shape.isPackedArray();
+            const auto level = [&](const ast::Type& at) {
+                return packed ? at.isPackedArray() : at.isUnpackedArray();
+            };
+            for (const auto* at = &shape; level(*at);
+                 at = &at->getArrayElementType()->getCanonicalType()) {
+                const auto bounds = dimension(*at);
+                link(row, 0, bounds);
+                if (at != &shape) continue;
+                for (const auto side : {vpi::LeftRange, vpi::RightRange})
+                    if (const auto& links = rows_[bounds].links; !links.empty())
+                        link(row, side, links[side == vpi::LeftRange ? 0 : 1].rows.front());
+            }
+            link(row, vpi::ElemTypespec, element);
+            link(row, vpi::IndexTypespec, index);
+            if (!packed)
+                number(row, vpi::ArrayType,
+                       shape.kind == K::DynamicArrayType ? vpi::DynamicArray
+                       : shape.kind == K::QueueType      ? vpi::QueueArray
+                       : keyed != nullptr                ? vpi::AssocArray
+                                                         : vpi::StaticArray);
+        }
+        if (kind == vpi::BitTypespec || kind == vpi::LogicTypespec ||
+            kind == vpi::PackedArrayTypespec)
+            number(row, vpi::Vector, array);
+        if (const auto* list = shape.as_if<ast::EnumType>()) {
+            link(row, vpi::BaseTypespec, typespec(list->baseType));
+            for (const auto& value : list->values())
+                link(row, 0, declared(value, vpi::EnumConst));
+        }
+        if (shape.isStruct() || shape.isUnion()) {
+            const auto* packed = shape.as_if<ast::PackedUnionType>();
+            number(row, vpi::Packed, shape.isIntegral());
+            number(row, vpi::Tagged, shape.isTaggedUnion());
+            number(row, vpi::Soft, packed != nullptr && packed->isSoft);
+            for (const auto& field : shape.as<ast::Scope>().membersOfType<ast::FieldSymbol>()) {
+                const auto member = make(vpi::TypespecMember, field.location, rows_[row].scope);
+                rows_[member].name = field.name;
+                number(member, vpi::RandType,
+                       field.randMode == ast::RandMode::Rand    ? vpi::Rand
+                       : field.randMode == ast::RandMode::RandC ? vpi::RandC
+                                                                : vpi::NotRand);
+                link(member, vpi::Typespec, typespec(field.getType()));
+                if (const auto* value = field.getInitializer())
+                    link(member, vpi::Expr, expression(*value, rows_[row].scope));
+                link(row, 0, member);
+            }
+        }
+        if (const auto* view = shape.as_if<ast::VirtualInterfaceType>()) {
+            number(row, vpi::IsModPort, view->modport != nullptr);
+            text(row, vpi::DefName,
+                 std::string(view->modport != nullptr ? view->modport->name
+                                                      : view->iface.getDefinition().name));
+        }
+        return row;
+    }
+    /// What the declaration of an object says of its type and its value.
+    void typed(Row row, const ast::Symbol& symbol) {
+        const auto* value = symbol.as_if<ast::ValueSymbol>();
+        if (value == nullptr || symbol.kind == ast::SymbolKind::Genvar) return;
+        const auto type = typespec(value->getType());
+        link(row, vpi::Typespec, type);
+        if (const auto* constant = symbol.as_if<ast::EnumValueSymbol>()) {
+            const auto& shape = value->getType();
+            rows_[row].value = l_.constantFrom(constant->getValue(),
+                                               l_.typeOf(shape, symbol.location), symbol.location)
+                                   .op.asConst();
+            number(row, vpi::Size, shape.getBitWidth());
+        }
     }
 
     // Expressions (37.58, 37.59).
@@ -550,6 +746,14 @@ private:
         if (e.type->isIntegral() || e.type->isFloating())
             number(row, vpi::Size, e.type->getBitWidth());
         text(row, vpi::Decompile, decompile(e));
+        link(row, vpi::Typespec, typespec(*e.type));
+    }
+    /// An operation that converts or makes a value of a type (37.59, detail 5).
+    Row converting(vpi::N op, const ast::Expression& e, slang::SourceLocation at, Row scope,
+                   std::span<const ast::Expression* const> operands) {
+        const auto row = operation(op, &e, at, scope, operands);
+        link(row, vpi::Typespec, typespec(*e.type));
+        return row;
     }
     /// An element of an array is a var select, with one index for each
     /// dimension and the array as its parent (37.19); a bit of a vector is a
@@ -743,19 +947,36 @@ private:
             }
             case E::Conversion: {
                 const ast::Expression* operands[]{&e.as<ast::ConversionExpression>().operand()};
-                return operation(vpi::CastOp, &e, at, scope, operands);
+                return converting(vpi::CastOp, e, at, scope, operands);
             }
-            case E::SimpleAssignmentPattern:
-                return operation(vpi::AssignmentPatternOp, &e, at, scope,
-                                 e.as<ast::SimpleAssignmentPatternExpression>().elements());
+            case E::SimpleAssignmentPattern: {
+                const auto elements = e.as<ast::SimpleAssignmentPatternExpression>().elements();
+                // slang repeats the elements of '{n{...}} for a structure.
+                using S = slang::syntax::SyntaxKind;
+                const auto* syntax =
+                    e.syntax != nullptr
+                        ? e.syntax->as_if<slang::syntax::AssignmentPatternExpressionSyntax>()
+                        : nullptr;
+                if (syntax == nullptr || syntax->pattern->kind != S::ReplicatedAssignmentPattern)
+                    return converting(vpi::AssignmentPatternOp, e, at, scope, elements);
+                const auto& given =
+                    syntax->pattern->as<slang::syntax::ReplicatedAssignmentPatternSyntax>();
+                const auto once = given.items.size();
+                const auto row = converting(vpi::MultiAssignmentPatternOp, e, at, scope, {});
+                link(row, vpi::Operand,
+                     integer(static_cast<std::int64_t>(elements.size() / once), at, scope));
+                for (const auto* element : elements.first(once))
+                    link(row, vpi::Operand, expression(*element, scope));
+                return row;
+            }
             case E::StructuredAssignmentPattern:
-                return operation(vpi::AssignmentPatternOp, &e, at, scope,
-                                 e.as<ast::StructuredAssignmentPatternExpression>().elements());
+                return converting(vpi::AssignmentPatternOp, e, at, scope,
+                                  e.as<ast::StructuredAssignmentPatternExpression>().elements());
             case E::ReplicatedAssignmentPattern: {
                 const auto& op = e.as<ast::ReplicatedAssignmentPatternExpression>();
                 std::vector<const ast::Expression*> operands{&op.count()};
                 operands.insert(operands.end(), op.elements().begin(), op.elements().end());
-                return operation(vpi::MultiAssignmentPatternOp, &e, at, scope, operands);
+                return converting(vpi::MultiAssignmentPatternOp, e, at, scope, operands);
             }
             case E::EmptyArgument: return operation(vpi::NullOp, nullptr, at, scope, {});
             case E::Call: return call(e.as<ast::CallExpression>(), scope);
@@ -781,6 +1002,7 @@ private:
                 const auto& tagged = p.as<ast::TaggedPattern>();
                 const auto row = make(vpi::TaggedPattern, at, scope);
                 rows_[row].name = tagged.member.name;
+                link(row, vpi::Typespec, typespec(tagged.member.getType()));
                 if (tagged.valuePattern != nullptr)
                     link(row, vpi::PatternR, pattern(*tagged.valuePattern, scope));
                 return row;
@@ -947,6 +1169,9 @@ private:
         const auto at = s.sourceRange.start();
         switch (s.kind) {
             case S::Empty: return make(vpi::NullStmt, at, scope);
+            case S::VariableDeclaration:
+                variable(s.as<ast::VariableDeclStatement>().symbol, scope);
+                return kNoRow;
             case S::Block: {
                 const auto& block = s.as<ast::BlockStatement>();
                 // slang makes a block for a label, and for a loop that
@@ -1448,6 +1673,8 @@ private:
         const auto row = make(vpi::IODecl, inner.location, owner);
         rows_[row].name = inner.name;
         number(row, vpi::Direction, directionNumber(direction));
+        if (const auto* value = inner.as_if<ast::ValueSymbol>())
+            link(row, vpi::Typespec, typespec(value->getType()));
         if (direction == ast::ArgumentDirection::Ref) {
             // 37.15: what a reference stands for differs from call to call.
             const auto reference = make(vpi::RefObj, inner.location, owner);
@@ -1573,6 +1800,9 @@ private:
             const auto found = connections.find(member);
             const auto* connection = found != connections.end() ? found->second : nullptr;
             const auto* outer = connection != nullptr ? connection->getExpression() : nullptr;
+            if (const auto* one = member->as_if<ast::PortSymbol>();
+                one != nullptr && !one->isNullPort)
+                link(port, vpi::Typespec, typespec(one->getType()));
             if (const auto* view = member->as_if<ast::InterfacePortSymbol>()) {
                 number(port, vpi::PortType,
                        view->modport.empty() ? vpi::InterfacePort : vpi::ModportPort);
@@ -1647,6 +1877,146 @@ private:
             link(port, vpi::HighConn, high);
         }
     }
+    // Parameters (37.28).
+    /// The bounds of the type of a parameter or a function, if it has some.
+    void bounds(Row row, Row type) {
+        if (type == kNoRow) return;
+        for (const auto side : {vpi::LeftRange, vpi::RightRange}) {
+            const auto& links = rows_[type].links;
+            const auto found = std::ranges::find(links, side, &sir::ModelLink::relation);
+            if (found != links.end()) link(row, side, sir::ModelLink(*found).rows.front());
+        }
+    }
+    static bool implicitType(const slang::syntax::SyntaxNode* syntax) {
+        return syntax != nullptr && syntax->kind == slang::syntax::SyntaxKind::ImplicitType &&
+               syntax->as<slang::syntax::ImplicitTypeSyntax>().dimensions.empty();
+    }
+    void parameter(const ast::ParameterSymbol& symbol, Row scope) {
+        const auto row = declared(symbol, vpi::Parameter);
+        link(scope, 0, row);
+        const auto& type = *symbol.getDeclaredType();
+        // Detail 5: only a range that the declaration has.
+        const bool open = implicitType(type.getTypeSyntax());
+        if (!open) bounds(row, typespec(symbol.getType()));
+        // Detail 3: the default is what the declaration says.
+        const auto* initial = symbol.getInitializer();
+        const auto* written =
+            symbol.defaultValSyntax != nullptr
+                ? symbol.defaultValSyntax->as_if<slang::syntax::DeclaratorSyntax>()
+                : nullptr;
+        if (symbol.isOverridden() && written != nullptr) {
+            initial = nullptr;
+            if (written->initializer != nullptr) {
+                const auto& syntax = *written->initializer->expr;
+                const ast::ASTContext context(*symbol.getParentScope(),
+                                              ast::LookupLocation::before(symbol));
+                initial = open ? &ast::Expression::bind(syntax, context)
+                               : &ast::Expression::bindRValue(symbol.getType(), syntax,
+                                                              written->initializer->equals.range(),
+                                                              context);
+            }
+        }
+        if (initial != nullptr && !initial->bad())
+            link(row, vpi::Expr, expression(*initial, scope));
+    }
+    void parameter(const ast::TypeParameterSymbol& symbol, Row scope) {
+        const auto row = declared(symbol, vpi::TypeParameter);
+        rows_[row].scope = scope;
+        link(scope, 0, row);
+        number(row, vpi::LocalParam, symbol.isLocalParam());
+        const auto type = typespec(symbol.targetType.getType());
+        link(row, vpi::Typespec, type);
+        const auto* written = symbol.defaultValSyntax != nullptr
+                                  ? symbol.defaultValSyntax->as_if<slang::syntax::DataTypeSyntax>()
+                                  : nullptr;
+        if (written == nullptr) return;
+        link(row, vpi::Expr,
+             symbol.isOverridden()
+                 ? typespec(symbol.getParentScope()->getCompilation().getType(
+                       *written, ast::ASTContext(*symbol.getParentScope(),
+                                                 ast::LookupLocation::before(symbol))))
+                 : type);
+    }
+    /// The parameters that an instantiation gives values to.
+    void assignedParameters(Row row, const ast::InstanceSymbol& symbol) {
+        const auto* syntax = symbol.getSyntax();
+        using S = slang::syntax::SyntaxKind;
+        if (syntax == nullptr || syntax->kind != S::HierarchicalInstance ||
+            syntax->parent == nullptr || syntax->parent->kind != S::HierarchyInstantiation)
+            return;
+        const auto* list =
+            syntax->parent->as<slang::syntax::HierarchyInstantiationSyntax>().parameters;
+        if (list == nullptr) return;
+        const auto parameters = symbol.body.getParameters();
+        std::size_t next = 0;
+        for (const auto* given : list->parameters) {
+            const auto* named = given->as_if<slang::syntax::NamedParamAssignmentSyntax>();
+            const ast::ParameterSymbolBase* target = nullptr;
+            if (named != nullptr) {
+                if (named->expr == nullptr) continue;
+                const auto found =
+                    std::ranges::find_if(parameters, [&](const ast::ParameterSymbolBase* p) {
+                        return p->symbol.name == named->name.valueText();
+                    });
+                if (found != parameters.end()) target = *found;
+            } else {
+                while (next < parameters.size() && parameters[next]->isLocalParam())
+                    ++next;
+                if (next < parameters.size()) target = parameters[next++];
+            }
+            if (target == nullptr) continue;
+            const auto assign = make(vpi::ParamAssign, given->getFirstToken().location(), row);
+            number(assign, vpi::ConnByName, named != nullptr);
+            link(row, 0, assign);
+            if (const auto* type = target->symbol.as_if<ast::TypeParameterSymbol>()) {
+                link(assign, vpi::Lhs, declared(*type, vpi::TypeParameter));
+                link(assign, vpi::Rhs, typespec(type->targetType.getType()));
+                continue;
+            }
+            const auto& value = target->symbol.as<ast::ParameterSymbol>();
+            link(assign, vpi::Lhs, declared(value, vpi::Parameter));
+            if (const auto* e = value.getInitializer(); e != nullptr && !e->bad())
+                link(assign, vpi::Rhs, expression(*e, rows_[row].scope));
+        }
+    }
+    void defparam(const ast::DefParamSymbol& symbol, Row scope) {
+        const auto* target = symbol.getTarget();
+        if (target == nullptr) return;
+        const auto row = make(vpi::DefParam, symbol.location, scope);
+        link(row, vpi::Lhs, declared(*target, vpi::Parameter));
+        link(row, vpi::Rhs, expression(symbol.getInitializer(), scope));
+        link(scope, 0, row);
+    }
+    /// What a function gives (37.41).
+    void result(Row row, const ast::SubroutineSymbol& routine) {
+        if (routine.subroutineKind == ast::SubroutineKind::Task) return;
+        const auto& type = routine.getReturnType();
+        const auto& shape = type.getCanonicalType();
+        const auto* whole = shape.as_if<ast::PredefinedIntegerType>();
+        using I = ast::PredefinedIntegerType;
+        number(row, vpi::FuncType,
+               shape.isFloating()                                  ? vpi::RealFunc
+               : whole != nullptr && whole->integerKind == I::Time ? vpi::TimeFunc
+               : whole != nullptr &&
+                       (whole->integerKind == I::Integer || whole->integerKind == I::Int)
+                   ? vpi::IntFunc
+               : !shape.isIntegral() ? vpi::OtherFunc
+               : shape.isSigned()    ? vpi::SizedSignedFunc
+                                     : vpi::SizedFunc);
+        number(row, vpi::Signed, shape.isIntegral() ? shape.isSigned() : shape.isFloating());
+        if (shape.isIntegral() || shape.isVoid())
+            number(row, vpi::Size, shape.isVoid() ? 0 : shape.getBitWidth());
+        bounds(row, typespec(type));
+        if (routine.returnValVar != nullptr)
+            link(row, vpi::Return,
+                 declared(*routine.returnValVar, typeOfVariable(routine.returnValVar->getType())));
+    }
+    /// 37.17: a variable, with the value that its declaration gives.
+    void variable(const ast::VariableSymbol& symbol, Row scope) {
+        const auto row = declared(symbol, typeOfVariable(symbol.getType()));
+        if (const auto* initial = symbol.getInitializer())
+            link(row, vpi::Expr, expression(*initial, scope));
+    }
     /// 37.16: what a net was declared to be. The kernel knows the usual
     /// values, those of a wire without more.
     void net(const ast::NetSymbol& symbol, Row scope) {
@@ -1655,9 +2025,6 @@ private:
         const auto charge = symbol.getChargeStrength();
         const auto strength = symbol.getDriveStrength();
         using Hint = ast::NetSymbol::ExpansionHint;
-        if (initial == nullptr && type == vpi::Wire && !symbol.isImplicit && !charge &&
-            symbol.expansionHint == Hint::None)
-            return;
         const auto row = declared(symbol, vpi::Net);
         if (type != vpi::Wire) number(row, vpi::NetType, type);
         if (symbol.isImplicit) {
@@ -1708,6 +2075,7 @@ private:
         const auto row = declared(symbol, scopeType(symbol));
         rows_[row].scope = scope;
         definition(row, *child);
+        assignedParameters(row, *child);
         ports(row, *child);
         members(child->body, row);
         return row;
@@ -1739,6 +2107,20 @@ private:
                         if (!block->isUninstantiated) members(*block, within(*block, scope));
                     break;
                 case K::Net: net(member.as<ast::NetSymbol>(), scope); break;
+                case K::Parameter: parameter(member.as<ast::ParameterSymbol>(), scope); break;
+                case K::TypeParameter:
+                    parameter(member.as<ast::TypeParameterSymbol>(), scope);
+                    break;
+                case K::DefParam: defparam(member.as<ast::DefParamSymbol>(), scope); break;
+                case K::Variable: variable(member.as<ast::VariableSymbol>(), scope); break;
+                case K::TypeAlias: {
+                    const auto type = typespec(member.as<ast::Type>());
+                    if (type == kNoRow) break;
+                    // 37.10, detail 1, and 37.25; the second has no label.
+                    link(scope, vpi::Typedef, type);
+                    link(scope, vpi::Typespec, type);
+                    break;
+                }
                 case K::ContinuousAssign: {
                     const auto& assign = member.as<ast::ContinuousAssignSymbol>();
                     if (const auto* e = assign.getAssignment().as_if<ast::AssignmentExpression>())
@@ -1771,6 +2153,7 @@ private:
                     if (routine.name.empty() || routine.flags.has(ast::MethodFlags::DPIImport))
                         break;
                     const auto row = within(routine, scope);
+                    result(row, routine);
                     for (const auto* argument : routine.getArguments())
                         declaration(row, *argument, argument->direction);
                     // 37.12, detail 5: several statements make an unnamed begin.

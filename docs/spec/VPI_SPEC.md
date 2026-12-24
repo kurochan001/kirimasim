@@ -272,9 +272,9 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Delays (38.10).** `vpi_get_delays` on a continuous assignment, a primitive or a delay control gives the delays as written, in the order rise, fall, turn-off, when they are constant. `vpi_put_delays` on them is an error.
 
-**Names of values.** `vpi_get_str` gives the constant's name for `vpiType`, `vpiOpType`, `vpiConstType`, `vpiPrimType`, `vpiNetType`, `vpiAlwaysType`, `vpiCaseType`, `vpiJoinType`, `vpiDirection`, `vpiStrength0`, `vpiStrength1` and `vpiIndexedPartSelectType`.
+**Names of values.** `vpi_get_str` gives the constant's name for `vpiType`, `vpiOpType`, `vpiConstType`, `vpiPrimType`, `vpiNetType`, `vpiAlwaysType`, `vpiCaseType`, `vpiJoinType`, `vpiDirection`, `vpiStrength0`, `vpiStrength1`, `vpiIndexedPartSelectType`, `vpiArrayType`, `vpiRandType` and `vpiFuncType`.
 
-**What is not provided yet.** The value of an operation, of a continuous assignment and of its bits fails with a reason (part V8 of the proposal). So do typespecs (V4) and the objects of interfaces, programs, classes and assertions (V5, V6).
+**What is not provided yet.** The value of an operation, of a continuous assignment and of its bits fails with a reason (part V8 of the proposal). So do the objects of interfaces, programs, classes and assertions (V5, V6).
 
 ### Connections
 
@@ -312,6 +312,38 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 **Properties of nets (37.16).** `vpiNetType`, `vpiNetDeclAssign`, `vpiImplicitDecl`, `vpiExplicitScalared`, `vpiExplicitVectored`, `vpiStrength0`, `vpiStrength1` and `vpiChargeStrength` follow the declaration, and a part of a net has those of the net. The strengths are `vpiUndefined` without an assignment in the declaration, and `vpiChargeStrength` for all but `trireg`. An implicit net has the line 0.
 
 **What is not provided yet.** The delays of input ports (part V8) and intermodule paths (V7). A `vpiRefObj` for a generic interface has the interface that is connected.
+
+### Types
+
+*Approved 2026-12-24 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-object-model-proposal.md), part V4).*
+
+**Relations.** They add to the table of the object model.
+
+| Object | One | Many | Clause |
+| --- | --- | --- | --- |
+| A net, a variable, a parameter, a port, a `vpiIODecl`, a member, an element of an array, a cast, an assignment pattern | `vpiTypespec` | | 37.13 to 37.17, 37.28, 37.59 |
+| An instance or another scope | | `vpiTypedef`, `vpiTypespec`; an instance also `vpiParamAssign`, `vpiDefParam` | 37.10, 37.12, 37.28 |
+| Any typespec | `vpiTypedefAlias`, `vpiInstance` | | 37.25 |
+| `vpiLogicTypespec`, `vpiBitTypespec`, `vpiPackedArrayTypespec`, `vpiArrayTypespec` | `vpiElemTypespec`, `vpiLeftRange`, `vpiRightRange`; an associative array also `vpiIndexTypespec` | `vpiRange` | 37.25 |
+| `vpiEnumTypespec` | `vpiBaseTypespec` | `vpiEnumConst` | 37.25 |
+| `vpiStructTypespec`, `vpiUnionTypespec` | | `vpiTypespecMember` | 37.25, 37.26 |
+| `vpiTypespecMember` | `vpiTypespec`, `vpiExpr` (its default) | | 37.26 |
+| `vpiParameter`, `vpiTypeParameter` | `vpiExpr` (the default as declared), and the ranges when it is declared with one | | 37.28 |
+| `vpiParamAssign`, `vpiDefParam` | `vpiLhs`, `vpiRhs` | | 37.28 |
+| `vpiFunction` | `vpiReturn`, `vpiLeftRange`, `vpiRightRange` | | 37.41 |
+| `vpiVariables` | `vpiExpr` (its initial value) | | 37.17 |
+
+**One object for one type.** Each `typedef` and each enumeration, structure or union has one typespec, however many objects have the type. Arrays without a name that have the same element, kind and bounds share one. `vpi_compare_objects` therefore tells whether two objects have the same typespec.
+
+**Names (37.25).** Only a typespec that a `typedef` names has a `vpiName`; otherwise the name is NULL. `vpiTypedefAlias` gives the type that a `typedef` renames: another `typedef`, or a built-in type such as `time`. When the `typedef` itself describes an array, an enumeration, a structure or a union, there is nothing to rename, and the relation gives NULL. `vpiInstance` gives the instance or the package that declares the type, and NULL for a built-in type and for an array without a name.
+
+**Arrays.** `vpiElemTypespec` removes one dimension, the leftmost, and `vpiRange` gives all of them from the leftmost, those of a `typedef` in between included. The kind, `vpiArrayType`, is that of the leftmost dimension. A dimension without bounds, such as `[]`, `[$]` or `[string]`, has a `vpiRange` of size 0 whose bounds are NULL.
+
+**Parameters (37.28).** `vpiExpr` of a parameter gives the default of its declaration, also when an instance gives another value; `vpi_get_value` gives the value in effect. `vpiParamAssign` stands for what the instance statement writes, with `vpiConnByName`, and `vpiDefParam` for a `defparam` in the scope that writes it. A parameter declared without a type or a range has the type of its value and no bounds.
+
+**Functions.** `vpiFuncType` gives `vpiIntFunc` for a function that returns `integer` or `int`, `vpiTimeFunc` for `time`, `vpiRealFunc` for the real types, `vpiSizedFunc` or `vpiSizedSignedFunc` for every other integral type, and `vpiOtherFunc` for the rest, such as strings and unpacked structures. That `int` gives `vpiIntFunc`, whose text dates from the `integer` of Verilog, is not confirmed.
+
+**Expressions.** 37.59 leaves it to the implementation which operations have a typespec. In kirimasim these are casts and assignment patterns.
 
 ### Module paths, timing checks and their delays (P6 M7)
 

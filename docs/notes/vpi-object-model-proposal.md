@@ -65,6 +65,7 @@ Matching tests are those of the 426 that did not match in kirimasim-tests with 0
 | V1 | 2026-12-24 | Each name against the numbers of the annexes (`vpi_names.c`) | 20 | None |
 | V2 | 2026-12-24 | 130 statements in 10 places, 44 items in 3, and the rules of identity, selects, names and delays: 14 cases in the VM, with native code and from a saved design (`cli/vpi_model`) | 63 | Ibex: +8.6% instructions, 37.0 to 45.0 MiB. 4,000 instances of one module: −18% instructions, 226 to 282 MiB |
 | V3 | 2026-12-24 | 14 forms of use on 6 shapes of a net or variable, in a module, a generate block, an array of instances and behind ports of each direction; every kind of port and net declaration; `force` and `assign` in and out of effect: 60 cases in the same three ways (`cli/vpi_connections`) | 83 | Ibex: +9.3%, 45.8 MiB. 4,000 instances: −15%, 301 MiB |
+| V4, types and parameters | 2026-12-24 | 40 forms of a type in 9 places: variables, nets, ports, arguments, results, parameters, elements; six ways to give parameters their values: 270 cases in the same three ways (`cli/vpi_types`) | 96 | Ibex: +11.4%, 46.4 MiB. 4,000 instances: −14%, 317 MiB |
 
 The instructions of 4,000 instances fall since the search for a reflected name was linear in the design and is now an index. The kernel asks for the rows at the first request of the application, so that an idle library does not hold them twice. With both, sharing the rows of equal instances is not needed for time; the memory of designs with many instances can ask for it later. CVA6 was not measured.
 

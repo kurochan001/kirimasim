@@ -242,9 +242,9 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **遅延（38.10）。** 継続的代入、プリミティブ、遅延制御の `vpi_get_delays` は、定数の遅延を書いたとおり、立ち上がり、立ち下がり、ターンオフの順に返します。`vpi_put_delays` はエラーです。
 
-**値の名前。** `vpi_get_str` は、`vpiType`、`vpiOpType`、`vpiConstType`、`vpiPrimType`、`vpiNetType`、`vpiAlwaysType`、`vpiCaseType`、`vpiJoinType`、`vpiDirection`、`vpiStrength0`、`vpiStrength1`、`vpiIndexedPartSelectType` に定数の名前を返します。
+**値の名前。** `vpi_get_str` は、`vpiType`、`vpiOpType`、`vpiConstType`、`vpiPrimType`、`vpiNetType`、`vpiAlwaysType`、`vpiCaseType`、`vpiJoinType`、`vpiDirection`、`vpiStrength0`、`vpiStrength1`、`vpiIndexedPartSelectType`、`vpiArrayType`、`vpiRandType`、`vpiFuncType` に定数の名前を返します。
 
-**まだ提供しないもの。** 演算、継続的代入、そのビットの値は、理由とともに失敗します（提案の V8）。typespec（V4）と、インターフェース、プログラム、クラス、アサーションのオブジェクト（V5、V6）も同じです。
+**まだ提供しないもの。** 演算、継続的代入、そのビットの値は、理由とともに失敗します（提案の V8）。インターフェース、プログラム、クラス、アサーションのオブジェクト（V5、V6）も同じです。
 
 ### 接続
 
@@ -282,6 +282,38 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 **ネットのプロパティ（37.16）。** `vpiNetType`、`vpiNetDeclAssign`、`vpiImplicitDecl`、`vpiExplicitScalared`、`vpiExplicitVectored`、`vpiStrength0`、`vpiStrength1`、`vpiChargeStrength` は宣言に従い、ネットの一部はネットの値を持ちます。強度は、宣言に代入がなければ `vpiUndefined` です。`vpiChargeStrength` は、`trireg` 以外では `vpiUndefined` です。暗黙のネットの行番号は 0 です。
 
 **まだ提供しないもの。** 入力ポートの遅延（V8）とモジュール間のパス（V7）です。汎用インターフェースの `vpiRefObj` は、接続されたインターフェースを持ちます。
+
+### 型
+
+*2026-12-24、推奨どおりの選択に対するメンテナーの常設の承認のもとで承認（[提案](../notes/vpi-object-model-proposal.ja.md)の V4）。*
+
+**関係。** オブジェクトモデルの表に加わります。
+
+| オブジェクト | 一つ | 複数 | 箇条 |
+| --- | --- | --- | --- |
+| ネット、変数、パラメータ、ポート、`vpiIODecl`、メンバー、配列の要素、キャスト、代入パターン | `vpiTypespec` | | 37.13 から 37.17、37.28、37.59 |
+| インスタンスとそのほかのスコープ | | `vpiTypedef`、`vpiTypespec`。インスタンスは `vpiParamAssign`、`vpiDefParam` も | 37.10、37.12、37.28 |
+| すべての typespec | `vpiTypedefAlias`、`vpiInstance` | | 37.25 |
+| `vpiLogicTypespec`、`vpiBitTypespec`、`vpiPackedArrayTypespec`、`vpiArrayTypespec` | `vpiElemTypespec`、`vpiLeftRange`、`vpiRightRange`。連想配列は `vpiIndexTypespec` も | `vpiRange` | 37.25 |
+| `vpiEnumTypespec` | `vpiBaseTypespec` | `vpiEnumConst` | 37.25 |
+| `vpiStructTypespec`、`vpiUnionTypespec` | | `vpiTypespecMember` | 37.25、37.26 |
+| `vpiTypespecMember` | `vpiTypespec`、`vpiExpr`（既定値） | | 37.26 |
+| `vpiParameter`、`vpiTypeParameter` | `vpiExpr`（宣言の既定値）。範囲を付けて宣言したものはその範囲も | | 37.28 |
+| `vpiParamAssign`、`vpiDefParam` | `vpiLhs`、`vpiRhs` | | 37.28 |
+| `vpiFunction` | `vpiReturn`、`vpiLeftRange`、`vpiRightRange` | | 37.41 |
+| `vpiVariables` | `vpiExpr`（初期値） | | 37.17 |
+
+**一つの型に一つのオブジェクト。** `typedef`、列挙、構造体、共用体は、その型を持つオブジェクトがいくつあっても、それぞれ一つの typespec を持ちます。名前のない配列は、要素、種類、範囲が同じなら一つを共有します。そのため、二つのオブジェクトの typespec が同じかどうかを `vpi_compare_objects` で調べられます。
+
+**名前（37.25）。** `vpiName` を持つのは、`typedef` が名付けた typespec だけです。ほかは NULL です。`vpiTypedefAlias` は、`typedef` が別の名前を付けた元の型を返します。別の `typedef` か、`time` のような組み込みの型です。`typedef` 自身が配列、列挙、構造体、共用体を記述しているときは、元の型がないので NULL です。`vpiInstance` は、型を宣言したインスタンスかパッケージを返し、組み込みの型と名前のない配列では NULL です。
+
+**配列。** `vpiElemTypespec` は最も左の次元を一つ外します。`vpiRange` は、途中の `typedef` の次元も含めて、すべての次元を左から返します。種類 `vpiArrayType` は、最も左の次元のものです。`[]`、`[$]`、`[string]` のように範囲のない次元の `vpiRange` は、サイズが 0 で、両端は NULL です。
+
+**パラメータ（37.28）。** パラメータの `vpiExpr` は、インスタンスが別の値を与えたときも、宣言の既定値を返します。有効な値は `vpi_get_value` で読みます。`vpiParamAssign` はインスタンス文に書いたものを表し、`vpiConnByName` を持ちます。`vpiDefParam` は、`defparam` を書いたスコープにあります。型も範囲もなく宣言したパラメータは、値の型を持ち、範囲を持ちません。
+
+**関数。** `vpiFuncType` は、`integer` か `int` を返す関数で `vpiIntFunc`、`time` で `vpiTimeFunc`、実数の型で `vpiRealFunc`、そのほかの整数的な型で `vpiSizedFunc` か `vpiSizedSignedFunc`、残りの、文字列や unpacked 構造体などで `vpiOtherFunc` です。`vpiIntFunc` の説明は Verilog の `integer` の時代のものなので、`int` をこれとする解釈は確認できていません。
+
+**式。** どの演算が typespec を持つかを、37.59 は実装に任せています。kirimasim では、キャストと代入パターンが持ちます。
 
 ### モジュールパス、タイミングチェックとその遅延（P6 の M7）
 
