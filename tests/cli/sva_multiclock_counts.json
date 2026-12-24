@@ -967,6 +967,24 @@
   "successes": 1,
   "vacuous": 14
  },
+ "sva_multiclock_local_end_apart": {
+  "attempts": 21,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 5,
+  "program": "(novl (delay 0 0 (delay 1 1 (b 0) (clk 1 (b 1))) (clk 1 (assign 0))) (weak (b 5)))",
+  "successes": 1,
+  "vacuous": 12
+ },
+ "sva_multiclock_local_end_mixed": {
+  "attempts": 25,
+  "disabled": 0,
+  "failures": 3,
+  "pending": 1,
+  "program": "(novl (delay 0 0 (delay 1 1 (b 0) (clk 1 (b 1))) (clk 1 (assign 0))) (weak (b 5)))",
+  "successes": 6,
+  "vacuous": 15
+ },
  "sva_multiclock_local_flow_apart": {
   "attempts": 23,
   "disabled": 0,

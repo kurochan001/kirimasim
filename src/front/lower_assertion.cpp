@@ -1129,10 +1129,12 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         }
         unsupported(at, "this sequence match item");
     };
-    const auto withItems = [&](std::string sequence,
+    // They run at the tick at which the sequence ends, whatever its clocks.
+    const auto withItems = [&](std::string sequence, const ast::AssertionExpr& of,
                                std::span<const ast::Expression* const> items) {
+        const auto place = placeOf(sequenceClocks(of).back());
         for (const auto* item : items)
-            sequence = fuse(sequence, matchItem(*item));
+            sequence = fuse(sequence, onClock(place, [&] { return matchItem(*item); }));
         return sequence;
     };
     // The locals of a named instance, consecutive, and the items of its
@@ -1394,7 +1396,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             }
             case K::SequenceWithMatch: {
                 const auto& with = e.as<ast::SequenceWithMatchExpr>();
-                auto inner = withItems(self(self, with.expr, false), with.matchItems);
+                auto inner = withItems(self(self, with.expr, false), with.expr, with.matchItems);
                 if (!with.repetition) return inner;
                 if (with.repetition->kind != ast::SequenceRepetition::Consecutive)
                     unsupported(where(e), "goto or nonconsecutive repetition of a sequence");
@@ -1402,7 +1404,8 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             }
             case K::FirstMatch: {
                 const auto& first = e.as<ast::FirstMatchAssertionExpr>();
-                return "(first " + withItems(self(self, first.seq, false), first.matchItems) + ")";
+                return "(first " +
+                       withItems(self(self, first.seq, false), first.seq, first.matchItems) + ")";
             }
             case K::Clocking: {
                 const auto& nested = e.as<ast::ClockingAssertionExpr>();

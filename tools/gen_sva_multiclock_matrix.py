@@ -292,6 +292,10 @@ LOCALS = [
      f"(novl {A} (pand {on(1, f'(weak (delay 1 1 (delay 0 0 (assign 0) {B}) (b 5)))')}"
      f" {on(2, f'(weak (delay 1 1 (delay 0 0 (assign 0) {X}) (b 6)))')}))",
      [lambda n, v: n != v, lambda n, v: n >= v]),
+    # An item runs where its sequence ends, on whatever clock.
+    ("local_end", "p", ["property p; int v; @c ((a ##1 @d b), v = n) |=> (n >= v); endproperty"],
+     f"(novl (delay 0 0 (delay 1 1 {A} {on(1, B)}) {on(1, '(assign 0)')}) (weak (b 5)))",
+     [lambda n, v: n >= v]),
     ("local_argument", "@c a |=> s(n)",
      ["sequence s(local input int v); @d b ##1 (n >= v); endsequence"],
      f"(novl {A} {on(1, f'(weak (scope 0 0 (delay 1 1 (delay 0 0 (assign 0) {B}) (b 5))))')})",
