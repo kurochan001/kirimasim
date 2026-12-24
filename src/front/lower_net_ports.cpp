@@ -312,6 +312,16 @@ void Lowerer::connectPartialNetPorts() {
             candidate.pairs.emplace_back(innerBits[bit], (*bits)[bit]);
         candidates.push_back(std::move(candidate));
     }
+    // Nor is a load port a load point where the net inside has become a net
+    // of another kind, by a port that is one net with it (23.3.3.7): the
+    // kind is that of the net outside too.
+    for (const auto& candidate : candidates) {
+        if (candidate.port->load == nullptr && candidate.port->inout == nullptr) continue;
+        for (const auto& [inner, outer] : candidate.pairs) {
+            const auto kind = design_.slot(sir::physicalSlot(design_, inner.slot)).kind;
+            if (kind != sir::SlotKind::Wire && kind != sir::SlotKind::Tri) drive(inner);
+        }
+    }
     // A load port with a driver inside drives the net outside it, and an
     // inout port each side from the other, up through the hierarchy.
     for (bool grew = true; grew;) {
@@ -656,10 +666,8 @@ void Lowerer::finishLoadPoints() {
         const sir::InstanceId id{static_cast<std::uint32_t>(i)};
         for (const auto& net : instance->body.membersOfType<ast::NetSymbol>())
             name(id, net, net.name, sir::TerminalDirection::None);
-        for (const ast::Symbol* port : instance->body.getPortList()) {
-            const auto* ps = port->as_if<ast::PortSymbol>();
-            if (ps == nullptr || ps->internalSymbol == nullptr ||
-                ps->internalSymbol->kind != ast::SymbolKind::Net)
+        for (const auto* ps : connectedPorts(instance->body)) {
+            if (ps->internalSymbol == nullptr || ps->internalSymbol->kind != ast::SymbolKind::Net)
                 continue;
             const auto direction =
                 ps->direction == ast::ArgumentDirection::In      ? sir::TerminalDirection::Input

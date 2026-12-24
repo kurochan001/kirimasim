@@ -1378,6 +1378,9 @@ class Root:
         # place of an assign.
         self.driver, self.module = driver, module
         self.initial = initial or '0' * width
+        # The kind of a net inside a port that is one net with it and gives
+        # it its kind (23.3.3.7).
+        self.inside = None
         self.forces = []  # (start, end, value): force <name> = value
 
     def declaration(self):
@@ -1407,7 +1410,8 @@ class Root:
         for t, v in self.wave:
             v = v[-1 - k]
             if v == 'z':
-                v = {'tri1': '1', 'tri0': '0', 'trireg': out[-1][1]}.get(self.kind, 'z')
+                v = {'tri1': '1', 'tri0': '0', 'trireg': out[-1][1]}.get(
+                    self.inside or self.kind, 'z')
             out.append((t, v))
         for start, end, v in self.forces:
             out = overlay(out, start, end, v[-1 - k])
@@ -2135,6 +2139,49 @@ def load_runs():
         item = load_item('PORT', name, d('3'))
         cells.append((celltype, instance, [('ABSOLUTE', [(item, reference.no_load_point(
             item, 'top.' + instance, name))])]))
+    # Nor is the port of a wire that is one net with a net of another kind
+    # inside it (23.3.3.7), at any depth (#373): that kind is the net's
+    # outside too.
+    for kind in ('wand', 'triand', 'wor', 'trior', 'tri0', 'tri1', 'trireg'):
+        inside = f'module kk(a);\n  inout a;\n  {kind} a;\nendmodule\n'
+        for depth in (1, 2, 3):
+            text, cell = inside, 'kk'
+            for level in range(depth):
+                text += f'module w{level}(inout wire a);\n  {cell} c(a);\nendmodule\n'
+                cell = f'w{level}'
+            net = Root('n', WAVE)
+            net.inside = kind
+            port = load_item('PORT', 'w.' + 'c.' * (depth - 1) + 'a', d('3'))
+            at = 'top.w' + '.c' * (depth - 1)
+            yield load_run(f'kind_inside_{kind}_{depth}', text + LD, [f'{cell} w(n);', 'ld u(n);'],
+                           [net], [(1, [('top', '', [('ABSOLUTE', [
+                               (port, reference.no_load_point(port, at, 'a'))])])])], [],
+                           [('n', [('root', net, 0)]), ('w.a', [('root', net, 0)]),
+                            ('u.a', [('root', net, 0)])], args=['-Wno-net-inconsistent'])
+        # The port inside is connected to a bit of the net, which it joins.
+        net = Root('n', VECTOR_WAVE, width=4)
+        net.inside = kind
+        port = load_item('PORT', 'w.a', d('3'))
+        yield load_run(f'kind_inside_{kind}_bit', inside + 'module wb(inout [3:0] a);\n  '
+                       + '\n  '.join(f'kk c{k}(a[{k}]);' for k in range(4)) + '\nendmodule\n',
+                       ['wb w(n);'], [net],
+                       [(1, [('top', '', [('ABSOLUTE', [
+                           (port, reference.no_load_point(port, 'top.w', 'a'))])])])], [],
+                       [('n', [('root', net, 3 - k) for k in range(4)]),
+                        ('w.a', [('root', net, 3 - k) for k in range(4)])],
+                       args=['-Wno-net-inconsistent'])
+    # A port that is a concatenation has no load point by its name (23.2.2.1,
+    # #373).
+    vector = Root('m', VECTOR_WAVE, width=4)
+    port = load_item('PORT', 'u.p', d('3'))
+    yield load_run('port_concatenation',
+                   'module pc(.p({a, v[3:1]}));\n  input a;\n  input [4:0] v;\nendmodule\n',
+                   ['pc u(m);'], [vector],
+                   [(1, [('top', '', [('ABSOLUTE', [
+                       (port, reference.no_load_point(port, 'top.u', 'p'))])])])], [],
+                   [('m', [('root', vector, 3 - k) for k in range(4)]), ('u.a', [('root', vector, 3)]),
+                    ('u.v[3:1]', [('root', vector, 2 - k) for k in range(3)])])
+
     yield load_run('no_load_point', modules,
                    ['wire ky;', 'ko k(n, ky);', 'ki i(n);', 'ld v(n_r);', 'ld x(~n);', 'kd e(n);',
                     'uwire nu;', 'assign nu = n;', 'ld y(nu);', 'kn t(n);',
