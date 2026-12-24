@@ -9,6 +9,7 @@ assignment of, and which bits it has. What an application must find for the
 whole object and for each of its bits is computed from that (IEEE 1800-2023
 37.14, 37.16, 37.21, 37.46). tests/probes/vpi/connections.c asks a design."""
 from collections import namedtuple
+import re
 
 RELATIONS = ('drivers', 'loads', 'local drivers', 'local loads', 'ports', 'port instances',
              'terminals', 'assigns')
@@ -207,6 +208,33 @@ def net_cases():
             yield f'net_{shape}_{direction}', LEAVES + module(
                 'dut', '(' + declare(shape, direction + ' wire') + ')', inner) + module(
                     'top', '', above), answer(shape, rows_in, False, around)
+
+
+def interface_cases():
+    """The object is in an interface, and a module uses it through a port of
+    that type or of a modport of it (25.5), which has the object or, with a
+    name of its own, an expression (25.5.4)."""
+    ways = {'interface': ('bus', None, 'c.x'), 'modport': ('bus.m', 'x', 'c.x'),
+            'expression': ('bus.m', '.y(x)', 'c.y')}
+    for way, (port, item, name) in ways.items():
+        for kind, shape in ((k, s) for k in ('wire', 'logic') for s in NET_SHAPES):
+            if way == 'expression' and shape == 'array':
+                continue  # Unsupported, as writing to a part of such a name is.
+            variable = kind == 'logic'
+            read = variable or way == 'expression'
+            forms = [f for f in FORMS if '{x}' not in FORMS[f].owner and
+                     not (read and f in DRIVING)]
+            texts, rows = body(shape, forms, variable)
+            # Its uses are in another module than the object.
+            rows = [(owner, part, size, first, {r for r in relations if not r.startswith('local')})
+                    for owner, part, size, first, relations in rows]
+            view = f"  modport m({'input' if read else 'inout'} {item});\n" if item else ''
+            bus = f'interface bus;\n  {declare(shape, kind)};\n  {ask(shape)}\n{view}endinterface\n'
+            user = module('user', f'({port} c)',
+                          [*COMMON, *(re.sub(r'\bx\b', name, text) for text in texts)])
+            yield f'{way}_{kind}_{shape}', \
+                LEAVES + bus + user + module('top', '', ['bus b();', 'user u(b);']), \
+                answer(shape, rows, variable)
 
 
 def variable_cases():
@@ -567,6 +595,7 @@ stage 4
 def cases():
     """(name, source, the expected lines)."""
     yield from net_cases()
+    yield from interface_cases()
     yield from variable_cases()
     yield 'declared_nets', NETS, NETS_OUTPUT.splitlines()
     yield 'ports', PORTS, PORTS_OUTPUT.splitlines()

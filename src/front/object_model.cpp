@@ -1271,6 +1271,13 @@ private:
                 if (const auto* own = symbol->as_if<ast::LocalAssertionVarSymbol>();
                     own != nullptr && own->formalPort != nullptr)
                     return formal(symbol->name);
+                // 25.5: a port of a modport stands for a member of the
+                // interface, or for an expression of its members (25.5.4).
+                if (const auto* port = symbol->as_if<ast::ModportPortSymbol>()) {
+                    if (port->explicitConnection != nullptr)
+                        return expression(*port->explicitConnection, scope);
+                    if (port->internalSymbol != nullptr) symbol = port->internalSymbol;
+                }
                 const auto row = declared(*symbol, typeOfValue(*symbol));
                 // 37.61, detail 1.
                 if (const auto* signal = symbol->as_if<ast::ClockVarSymbol>();
