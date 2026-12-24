@@ -16,6 +16,7 @@
 namespace kirimasim::kernel {
 class Context;
 struct TimeFormat;
+struct SlotPart;
 enum class Region : std::uint8_t;
 
 struct VpiType {
@@ -190,7 +191,10 @@ public:
     /// every object is reflected, so one that never asks pays nothing.
     using ModelSource = void (*)(void* owner, std::vector<VpiModelObject>& rows,
                                  std::vector<std::string>& files);
-    void model(ModelSource source, void* owner);
+    /// Whether the procedural assign or force of a row holds a target now, or
+    /// a bit of the part of it.
+    using ModelEffect = bool (*)(void* owner, std::uint32_t row, const SlotPart* part);
+    void model(ModelSource source, ModelEffect effect, void* owner);
     bool compileCall(std::uint32_t site, std::uint32_t routine, std::string scope,
                      std::span<const VpiArgument>, VpiType result, int unit = -9,
                      int precision = -9, std::string file = {}, std::uint32_t line = 0);

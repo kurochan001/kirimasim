@@ -522,6 +522,8 @@ std::string toText(const Design& d) {
         reference(" scope ", row.scope);
         reference(" reads ", row.reads);
         reference(" site ", row.site);
+        for (const auto process : row.overrides)
+            out += " override " + std::to_string(process.index());
         if (row.value != kNone) out += " value #c" + std::to_string(row.value.index());
         out += " loc " + std::to_string(row.location.file) + ":" +
                std::to_string(row.location.line) + ":" + std::to_string(row.location.column);

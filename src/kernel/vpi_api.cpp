@@ -594,7 +594,10 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
             h.fail("unsupported VPI iteration for this parent");
             return vpiHandle{};
         };
-        const auto modelled = source ? h.modelItems(parent, kind) : std::nullopt;
+        auto modelled = source ? h.modelItems(parent, kind) : std::nullopt;
+        if (source && !modelled) modelled = h.connections(parent, kind);
+        if (h.errorPending) return vpiHandle{};
+        source = parent ? h.get(parent) : nullptr;
         if (source && source->kind == Kind::Model && !modelled) return unsupported();
         if (modelled) {
             iterator.items = *modelled;
@@ -799,6 +802,7 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {
         const auto* source = h.get(handle);
         if (!source) return vpiHandle{};
+        if (source->info.kind == vpiPort) return h.portBit(handle, {&index, 1});
         if (source->kind == Kind::Model) return h.modelElement(handle, {&index, 1});
         auto info = h.info(handle);
         if (info.kind == vpiGenScopeArray) {
@@ -918,6 +922,8 @@ extern "C" vpiHandle vpi_handle_by_multi_index(vpiHandle handle, PLI_INT32 count
                                                PLI_INT32* indices) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {
         if (!h.get(handle) || count < 1 || !indices) return vpiHandle{};
+        if (h.get(handle)->info.kind == vpiPort)
+            return h.portBit(handle, {indices, static_cast<std::size_t>(count)});
         if (h.get(handle)->kind == Kind::Model)
             return h.modelElement(handle, {indices, static_cast<std::size_t>(count)});
         auto current = handle;
@@ -969,6 +975,7 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
         // The number of inputs of a primitive is not the width of its output.
         if (object->kind == Kind::Model || property != vpiSize || object->info.kind == vpiUdp)
             if (const auto number = h.modelNumber(*object, property)) return *number;
+        if (const auto usual = h.modelUsual(handle, property)) return *usual;
         if (object->kind == Kind::Model) {
             h.fail("unsupported VPI property");
             return 0;
@@ -1185,6 +1192,8 @@ constexpr ConstantName constantNames[] = {
     KIRIMASIM_VPI_NAME(vpiType, vpiInterModPath),
     KIRIMASIM_VPI_NAME(vpiType, vpiAliasStmt),
     KIRIMASIM_VPI_NAME(vpiType, vpiPortBit),
+    KIRIMASIM_VPI_NAME(vpiType, vpiRefObj),
+    KIRIMASIM_VPI_NAME(vpiType, vpiModport),
     KIRIMASIM_VPI_NAME(vpiType, vpiStructVar),
     KIRIMASIM_VPI_NAME(vpiType, vpiUnionVar),
     KIRIMASIM_VPI_NAME(vpiType, vpiPackedArrayVar),
@@ -1479,7 +1488,8 @@ PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, Edition edition)
                 h.scratch = info.definition;
                 break;
             case vpiName: {
-                if (info.kind == vpiAssertion && info.name.empty())
+                if ((info.kind == vpiAssertion && info.name.empty()) ||
+                    (info.kind == vpiPort && info.leafName.empty()))
                     return static_cast<char*>(nullptr);
                 const auto dot = info.name.rfind('.');
                 h.scratch = !info.leafName.empty()     ? info.leafName
@@ -1488,6 +1498,13 @@ PLI_BYTE8* stringProperty(PLI_INT32 property, vpiHandle handle, Edition edition)
                 break;
             }
             case vpiFile: h.scratch = info.file; break;
+            case vpiDecompile:
+                // 37.59: the name of a net, a variable or a constant with one.
+                if (h.simple(info.kind)) {
+                    h.scratch = info.leafName;
+                    break;
+                }
+                [[fallthrough]];
             default: h.fail("unsupported VPI string property"); return static_cast<char*>(nullptr);
         }
         return h.scratch.data();

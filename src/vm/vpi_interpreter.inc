@@ -350,6 +350,14 @@ void vpiModel(std::vector<kernel::VpiModelObject>& rows, std::vector<std::string
             row.links.push_back({link.relation, link.rows, link.copies});
     }
 }
+bool vpiInEffect(std::uint32_t row, const kernel::SlotPart* part) const {
+    return std::ranges::any_of(d_.objectModel[row].overrides, [&](const auto process) {
+        const auto* frame =
+            process.index() < overrides_.size() ? overrides_[process.index()] : nullptr;
+        return frame != nullptr && frame->holding &&
+               sched_.holdsAny(frame->level, frame->kernelId, part);
+    });
+}
 bool prepareVpi() {
     // The time scale of each reflected scope, by its name.
     vpiScopes_.clear();
@@ -430,6 +438,7 @@ bool prepareVpi() {
                         pin.leafName = port.name;
                         pin.scopeName = declaration.name;
                         pin.type.width = port.width;
+                        pin.scalar = port.width == 1;
                         pin.portDirection = port.direction == sir::Direction::Input    ? vpiInput
                                             : port.direction == sir::Direction::Output ? vpiOutput
                                                                                        : vpiInout;
@@ -528,6 +537,9 @@ bool prepareVpi() {
     vpi_.model(
         [](void* owner, auto& rows, auto& files) {
             static_cast<Interpreter*>(owner)->vpiModel(rows, files);
+        },
+        [](void* owner, std::uint32_t row, const kernel::SlotPart* part) {
+            return static_cast<Interpreter*>(owner)->vpiInEffect(row, part);
         },
         this);
     if (!prepareVpiTiming()) return false;

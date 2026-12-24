@@ -30,18 +30,24 @@ inline constexpr N IntegerVar = 25, RealVar = 47, TimeVar = 63, RegArray = 116,
                    ShortRealVar = 613, ByteVar = 614, ClassVar = 615, StringVar = 616,
                    EnumVar = 617, StructVar = 618, UnionVar = 619, BitVar = 620, ChandleVar = 622,
                    PackedArrayVar = 623, VirtualInterfaceVar = 728;
+inline constexpr N Port = 44, PortBit = 45, IODecl = 28, Modport = 606, RefObj = 608;
 // Relations.
 inline constexpr N ConditionR = 71, DelayR = 72, ElseStmt = 73, ForIncStmt = 74, ForInitStmt = 75,
                    IndexR = 78, LeftRange = 79, Lhs = 77, Parent = 81, RightRange = 83, Rhs = 82,
                    Argument = 89, Operand = 97, Bit = 90, BaseExpr = 131, WidthExpr = 132,
-                   LoopVars = 737, Prefix = 714, PatternR = 721, Expr = 102;
+                   LoopVars = 737, Prefix = 714, PatternR = 721, Expr = 102, HighConn = 76,
+                   LowConn = 80, Actual = 700;
 // Properties.
 inline constexpr N Size = 4, DefName = 9, Direction = 20, TermIndex = 30, Strength0 = 31,
                    Strength1 = 32, PrimType = 33, OpType = 39, ConstType = 40, Blocking = 41,
                    CaseType = 42, NetDeclAssign = 43, ConstantSelect = 53, Decompile = 54,
                    IndexedPartSelectType = 72, LocalVarDecls = 609, AlwaysType = 624,
                    IsDeferred = 657, Qualifier = 650, IsFinal = 670, JoinType = 603, DefFile = 15,
-                   DefLineNo = 16, Array = 28, ArrayMember = 607;
+                   DefLineNo = 16, Array = 28, ArrayMember = 607, FullName = 3, LineNo = 6,
+                   Scalar = 17, Vector = 18, Signed = 65, PortIndex = 29, PortType = 611,
+                   ConnByName = 21, ExplicitName = 19, Generic = 653, NetType = 22,
+                   ExplicitScalared = 23, ExplicitVectored = 24, ImplicitDecl = 26,
+                   ChargeStrength = 27;
 // Values of properties.
 inline constexpr N Input = 1, Output = 2, Inout = 3, PosIndexed = 1, NegIndexed = 2, CaseExact = 1,
                    CaseX = 2, CaseZ = 3, AlwaysComb = 2, AlwaysFF = 3, AlwaysLatch = 4,
@@ -51,6 +57,12 @@ inline constexpr N DecConst = 1, RealConst = 2, BinaryConst = 3, OctConst = 4, H
                    StringConst = 6, TimeConst = 8, UnboundedConst = 10, NullConst = 11;
 inline constexpr N SupplyDrive = 0x80, StrongDrive = 0x40, PullDrive = 0x20, WeakDrive = 0x08,
                    HiZ = 0x01;
+inline constexpr N Undefined = -1, Ref = 6, InterfacePort = 1, ModportPort = 2, LargeCharge = 0x10,
+                   MediumCharge = 0x04, SmallCharge = 0x02;
+// Kinds of nets.
+inline constexpr N Wire = 1, Wand = 2, Wor = 3, Tri = 4, Tri0 = 5, Tri1 = 6, TriReg = 7, TriAnd = 8,
+                   TriOr = 9, Supply1 = 10, Supply0 = 11, Uwire = 13, NettypeNet = 14,
+                   Interconnect = 16;
 // Kinds of primitives.
 inline constexpr N AndPrim = 1, NandPrim = 2, NorPrim = 3, OrPrim = 4, XorPrim = 5, XnorPrim = 6,
                    BufPrim = 7, NotPrim = 8, Bufif0Prim = 9, Bufif1Prim = 10, Notif0Prim = 11,

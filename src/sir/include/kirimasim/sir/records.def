@@ -569,6 +569,7 @@ KIRIMASIM_SIR_FIELD(ModelObject, location, value)
 KIRIMASIM_SIR_FIELD(ModelObject, numbers, optional)
 KIRIMASIM_SIR_FIELD(ModelObject, texts, optional)
 KIRIMASIM_SIR_FIELD(ModelObject, links, optional)
+KIRIMASIM_SIR_FIELD(ModelObject, overrides, optional)
 
 KIRIMASIM_SIR_RECORD(StrengthRange, "strengthRange")
 KIRIMASIM_SIR_FIELD(StrengthRange, lo, value)

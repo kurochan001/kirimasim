@@ -745,6 +745,8 @@ public:
     };
     std::vector<HeldTarget> heldTargets(const ast::Expression& lhs, slang::SourceLocation sl);
     void lowerOverride(const ast::ProceduralAssignStatement& s);
+    /// The processes of each procedural assign and force, with reflection on.
+    std::map<const ast::Statement*, std::vector<sir::ProcessId>> overrides_;
     void lowerUniqueIf(const ast::ConditionalStatement& s);
     /// The violation checks of unique, unique0 and priority on the 1-bit
     /// two-state match of each item or condition (SCHEDULER_SPEC.md 15.1).

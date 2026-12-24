@@ -1477,6 +1477,7 @@ void Lowerer::lowerOverride(const ast::ProceduralAssignStatement& s) {
     p.blocks.resize(1);
     const auto id = static_cast<sir::ProcessId>(design_.processes.size());
     design_.processes.push_back(std::move(p));
+    if (foreignEnabled_) overrides_[&s].push_back(id);
     Body saved = std::move(b_);
     b_ = Body{};
     b_.proc = id;

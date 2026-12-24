@@ -277,7 +277,7 @@ record ForeignArgument foreignArgument site argument left right scalar integer ?
 record ModelNumber modelNumber property value
 record ModelText modelText property value
 record ModelLink modelLink relation rows ?copies
-record ModelObject modelObject type ?declared ?name ?scope ?reads ?site ?value location ?numbers ?texts ?links
+record ModelObject modelObject type ?declared ?name ?scope ?reads ?site ?value location ?numbers ?texts ?links ?overrides
 record StrengthRange strengthRange lo hi
 record StrengthNode strengthNode target kind component initial loc
 record StrengthOrigin strengthOrigin node owner initial kind loc

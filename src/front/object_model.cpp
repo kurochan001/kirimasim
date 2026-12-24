@@ -20,11 +20,14 @@
 #include "slang/ast/symbols/InstanceSymbols.h"
 #include "slang/ast/symbols/MemberSymbols.h"
 #include "slang/ast/symbols/ParameterSymbols.h"
+#include "slang/ast/symbols/PortSymbols.h"
 #include "slang/ast/symbols/SubroutineSymbols.h"
 #include "slang/ast/symbols/VariableSymbols.h"
+#include "slang/ast/types/NetType.h"
 #include "slang/syntax/AllSyntax.h"
 #include "slang/syntax/SyntaxPrinter.h"
 #include "vpi_numbers.h"
+#include <set>
 #include <unordered_map>
 #include <utility>
 namespace kirimasim::front {
@@ -152,6 +155,16 @@ const ast::Expression& written(const ast::Expression& e) {
             return *inner;
     }
 }
+/// What a select chooses from. One that slang makes from a part-select has the
+/// indices of the vector, whose bit or part it is.
+const ast::Expression& chosenFrom(const ast::Expression& select, const ast::Expression& value) {
+    const auto* inner = &written(value);
+    while (select.syntax == nullptr && inner->kind == ast::ExpressionKind::RangeSelect &&
+           inner->as<ast::RangeSelectExpression>().getSelectionKind() ==
+               ast::RangeSelectionKind::Simple)
+        inner = &written(inner->as<ast::RangeSelectExpression>().value());
+    return *inner;
+}
 }  // namespace
 
 class ObjectModel {
@@ -215,6 +228,17 @@ private:
         } else
             row = declared(symbol.getHierarchicalPath(), type, symbol.location);
         rows_[row].name = symbol.name;
+        // Reflection has the shape of what has storage outside a call.
+        if (const auto* value = symbol.as_if<ast::ValueSymbol>();
+            value != nullptr && !inSlot(symbol) &&
+            (value->getType().isIntegral() || value->getType().isFloating())) {
+            const auto& shape = value->getType();
+            number(row, vpi::Size, shape.getBitWidth());
+            number(row, vpi::Signed, shape.isSigned());
+            const bool scalar = !shape.isPackedArray() && shape.getBitWidth() == 1;
+            number(row, vpi::Scalar, scalar);
+            number(row, vpi::Vector, shape.isIntegral() && !scalar);
+        }
         return row;
     }
     void number(Row row, vpi::N property, std::int64_t value) {
@@ -357,13 +381,14 @@ private:
             }
             case E::ElementSelect: {
                 const auto& select = e.as<ast::ElementSelectExpression>();
-                return decompile(select.value(), kPrimary) + "[" + decompile(select.selector()) +
-                       "]";
+                return decompile(chosenFrom(e, select.value()), kPrimary) + "[" +
+                       decompile(select.selector()) + "]";
             }
             case E::RangeSelect: {
                 const auto& select = e.as<ast::RangeSelectExpression>();
                 const auto kind = select.getSelectionKind();
-                return decompile(select.value(), kPrimary) + "[" + decompile(select.left()) +
+                return decompile(chosenFrom(e, select.value()), kPrimary) + "[" +
+                       decompile(select.left()) +
                        (kind == ast::RangeSelectionKind::Simple      ? ":"
                         : kind == ast::RangeSelectionKind::IndexedUp ? "+:"
                                                                      : "-:") +
@@ -532,7 +557,7 @@ private:
     Row element(const ast::Expression& e, Row scope) {
         const auto& select = e.as<ast::ElementSelectExpression>();
         const auto at = e.sourceRange.start();
-        const auto* base = &written(select.value());
+        const auto* base = &chosenFrom(e, select.value());
         std::vector<const ast::Expression*> indices{&select.selector()};
         const bool word = base->type->isUnpackedArray();
         while (word && base->kind == ast::ExpressionKind::ElementSelect) {
@@ -553,10 +578,14 @@ private:
         if (word && constant && rows_[parent].type == vpi::Net) {
             const auto row = declared(
                 rows_[parent].declared + name.substr(rows_[parent].name.size()), vpi::Net, at);
+            if (rows_[row].links.empty()) link(row, vpi::Parent, parent);
             rows_[row].name = name;
             return row;
         }
-        const auto row = make(word ? vpi::VarSelect : vpi::BitSelect, at, scope);
+        const auto row = make(!word                            ? vpi::BitSelect
+                              : rows_[parent].type == vpi::Net ? vpi::Net
+                                                               : vpi::VarSelect,
+                              at, scope);
         link(row, vpi::Parent, parent);
         for (const auto* index : indices)
             link(row, vpi::IndexR, expression(*index, scope));
@@ -616,7 +645,7 @@ private:
                 const auto kind = select.getSelectionKind();
                 const bool simple = kind == ast::RangeSelectionKind::Simple;
                 const auto row = make(simple ? vpi::PartSelect : vpi::IndexedPartSelect, at, scope);
-                link(row, vpi::Parent, expression(select.value(), scope));
+                link(row, vpi::Parent, expression(chosenFrom(e, select.value()), scope));
                 link(row, simple ? vpi::LeftRange : vpi::BaseExpr,
                      expression(select.left(), scope));
                 link(row, simple ? vpi::RightRange : vpi::WidthExpr,
@@ -640,6 +669,7 @@ private:
                                  at);
                     if (rows_[row].name.empty()) {
                         rows_[row].name = access.member.name;
+                        link(row, vpi::Parent, base);
                         selected(row, e);
                     }
                     return row;
@@ -871,6 +901,12 @@ private:
     /// scope, which its full name does not say.
     Row local(const ast::ValueSymbol& variable, Row scope) {
         const auto row = declared(variable, typeOfValue(variable));
+        rows_[row].scope = scope;
+        return row;
+    }
+    /// A scope that another one declares.
+    Row within(const ast::Symbol& symbol, Row scope) {
+        const auto row = declared(symbol, scopeType(symbol));
         rows_[row].scope = scope;
         return row;
     }
@@ -1136,6 +1172,8 @@ private:
                     link(row, vpi::Lhs, expression(e->left(), scope));
                     link(row, vpi::Rhs, expression(e->right(), scope));
                 }
+                const auto process = l_.overrides_.find(&assign);
+                if (process != l_.overrides_.end()) rows_[row].overrides = process->second;
                 return row;
             }
             case S::ProceduralDeassign: {
@@ -1295,11 +1333,7 @@ private:
             number(terminal, vpi::TermIndex, static_cast<std::int64_t>(i));
             number(terminal, vpi::Direction, direction);
             number(terminal, vpi::Size, 1);
-            const auto* connected = terminals[i];
-            // slang writes an output terminal as an assignment to its net.
-            if (const auto* out = connected->as_if<ast::AssignmentExpression>())
-                connected = &out->left();
-            const auto e = expression(*connected, scope);
+            const auto e = expression(*connected(terminals[i]), scope);
             link(terminal, 0, e);
             rows_[terminal].reads = e;
             link(terminal, 0, row);
@@ -1363,6 +1397,24 @@ private:
         }
         link(row, vpi::LeftRange, integer(ranges.front().left, array.location, scope));
         link(row, vpi::RightRange, integer(ranges.front().right, array.location, scope));
+        // Detail 1: the connections in the source, which are to the array.
+        const auto list = operation(vpi::ListOp, nullptr, array.location, scope, {});
+        std::vector<std::vector<const ast::Expression*>> joined;
+        for (const auto* element : elements) {
+            std::size_t place = 0;
+            const auto add = [&](const ast::Expression* e) {
+                if (joined.size() == place) joined.emplace_back();
+                joined[place++].push_back(e);
+            };
+            if (const auto* gate = element->as_if<ast::PrimitiveInstanceSymbol>())
+                std::ranges::for_each(gate->getPortConnections(), add);
+            else
+                for (const auto* port : element->as<ast::InstanceSymbol>().getPortConnections())
+                    add(port->getExpression());
+        }
+        for (const auto& connection : joined)
+            if (const auto e = given(connection, scope); e != kNoRow) link(list, vpi::Operand, e);
+        link(row, vpi::Expr, list);
         for (std::size_t i = 0; i < elements.size(); ++i) {
             const auto* gate = elements[i]->as_if<ast::PrimitiveInstanceSymbol>();
             std::string name = path;
@@ -1380,11 +1432,283 @@ private:
         }
         link(scope, 0, row);
     }
-    Row instance(const ast::Symbol& symbol, Row) {
+    // Ports and the declarations inside that they lead to (37.13 to 37.15).
+    static vpi::N directionNumber(ast::ArgumentDirection direction) {
+        switch (direction) {
+            case ast::ArgumentDirection::In: return vpi::Input;
+            case ast::ArgumentDirection::Out: return vpi::Output;
+            case ast::ArgumentDirection::InOut: return vpi::Inout;
+            case ast::ArgumentDirection::Ref: return vpi::Ref;
+        }
+        return vpi::Undefined;
+    }
+    /// 37.13: the declaration of a port or an argument. Its shape is that of
+    /// the object it declares (detail 4).
+    void declaration(Row owner, const ast::Symbol& inner, ast::ArgumentDirection direction) {
+        const auto row = make(vpi::IODecl, inner.location, owner);
+        rows_[row].name = inner.name;
+        number(row, vpi::Direction, directionNumber(direction));
+        if (direction == ast::ArgumentDirection::Ref) {
+            // 37.15: what a reference stands for differs from call to call.
+            const auto reference = make(vpi::RefObj, inner.location, owner);
+            rows_[reference].name = inner.name;
+            text(reference, vpi::FullName, inner.getHierarchicalPath());
+            link(reference, 0, row);
+            link(row, vpi::Expr, reference);
+        } else
+            link(row, vpi::Expr, declared(inner, typeOfValue(inner)));
+        link(owner, 0, row);
+    }
+    /// 37.15: a name that stands for an interface or one of its modports.
+    Row reference(std::string name, const ast::InterfacePortSymbol& port, slang::SourceLocation at,
+                  Row scope) {
+        const auto row = make(vpi::RefObj, at, scope);
+        rows_[row].name = std::move(name);
+        number(row, vpi::Generic, port.isGeneric);
+        const auto [instance, modport] = port.getConnection();
+        if (instance == nullptr) return row;
+        const auto actual = declared(*instance, instance->kind == ast::SymbolKind::InstanceArray
+                                                    ? vpi::N(vpi::InterfaceArray)
+                                                    : scopeType(*instance));
+        if (modport == nullptr) {
+            if (const auto* one = instance->as_if<ast::InstanceSymbol>())
+                text(row, vpi::DefName, std::string(one->getDefinition().name));
+            link(row, vpi::Actual, actual);
+            return row;
+        }
+        const auto view = declared(*modport, vpi::Modport);
+        rows_[view].scope = actual;
+        text(row, vpi::DefName, std::string(modport->name));
+        link(row, vpi::Actual, view);
+        return row;
+    }
+    /// What a port joins inside: its declared object, or the expression of
+    /// `.name(expression)`.
+    Row inside(const ast::PortSymbol& port, Row scope) {
+        // A port expression can choose a part of the signal (23.2.2.1).
+        if (const auto* e = port.getInternalExpr()) return expression(*e, scope);
+        return port.internalSymbol != nullptr
+                   ? declared(*port.internalSymbol, typeOfValue(*port.internalSymbol))
+                   : kNoRow;
+    }
+    static bool explicitName(const ast::Symbol& port) {
+        using S = slang::syntax::SyntaxKind;
+        const auto* syntax = port.getSyntax();
+        // slang gives a port of a non-ANSI header the syntax behind its name.
+        if (syntax != nullptr && syntax->parent != nullptr &&
+            (syntax->kind == S::PortReference || syntax->kind == S::PortConcatenation))
+            syntax = syntax->parent;
+        return syntax != nullptr &&
+               (syntax->kind == S::ExplicitAnsiPort || syntax->kind == S::ExplicitNonAnsiPort);
+    }
+    /// What slang connects to a port: an output as an assignment to its
+    /// target.
+    static const ast::Expression* connected(const ast::Expression* e) {
+        const auto* out = e != nullptr ? e->as_if<ast::AssignmentExpression>() : nullptr;
+        return out != nullptr ? &out->left() : e;
+    }
+    /// A connection as the source gives it. slang divides one among the
+    /// instances of an array and among the signals behind one port; the parts
+    /// that it selects have no syntax of their own. One instance of an array
+    /// has only its own part.
+    Row given(std::span<const ast::Expression* const> parts, Row scope, bool element = false) {
+        std::vector<const ast::Expression*> pieces;
+        const auto collect = [&](const auto& self, const ast::Expression& e) -> void {
+            if (e.syntax == nullptr && !element) {
+                if (const auto* one = e.as_if<ast::ElementSelectExpression>())
+                    return self(self, one->value());
+                if (const auto* some = e.as_if<ast::RangeSelectExpression>())
+                    return self(self, some->value());
+                if (const auto* several = e.as_if<ast::ConcatenationExpression>()) {
+                    for (const auto* operand : several->operands())
+                        self(self, *operand);
+                    return;
+                }
+            }
+            if (pieces.empty() || e.syntax == nullptr || pieces.back()->syntax != e.syntax)
+                pieces.push_back(&e);
+        };
+        for (const auto* part : parts)
+            if (part != nullptr) collect(collect, *connected(part));
+        if (pieces.empty()) return kNoRow;
+        if (pieces.size() == 1) return expression(*pieces.front(), scope);
+        const auto at = pieces.front()->sourceRange.start();
+        const auto row = operation(vpi::ConcatOp, nullptr, at, scope, pieces);
+        std::int64_t width = 0;
+        std::string written;
+        for (const auto* piece : pieces) {
+            width += piece->type->getBitWidth();
+            written += (written.empty() ? "{" : ", ") + decompile(*piece);
+        }
+        number(row, vpi::Size, width);
+        text(row, vpi::Decompile, written + "}");
+        return row;
+    }
+    void ports(Row row, const ast::InstanceSymbol& symbol) {
+        const auto* written = symbol.getSyntax();
+        const auto* syntax =
+            written != nullptr && written->kind == slang::syntax::SyntaxKind::HierarchicalInstance
+                ? &written->as<slang::syntax::HierarchicalInstanceSyntax>()
+                : nullptr;
+        using S = slang::syntax::SyntaxKind;
+        const bool named = syntax != nullptr && !syntax->connections.empty() &&
+                           (syntax->connections[0]->kind == S::NamedPortConnection ||
+                            syntax->connections[0]->kind == S::WildcardPortConnection);
+        // kirimasim: unordered-ok looked up only
+        std::unordered_map<const ast::Symbol*, const ast::PortConnection*> connections;
+        for (const auto* connection : symbol.getPortConnections())
+            connections.emplace(&connection->port, connection);
+        std::set<const ast::Symbol*> inner;
+        const auto declare = [&](const ast::Symbol* object, ast::ArgumentDirection direction) {
+            if (object != nullptr && inner.insert(object).second)
+                declaration(row, *object, direction);
+        };
+        std::int64_t index = 0;
+        for (const auto* member : symbol.body.getPortList()) {
+            const auto port = make(vpi::Port, member->location, row);
+            link(row, 0, port);
+            rows_[port].name = member->name;
+            number(port, vpi::PortIndex, index++);
+            if (explicitName(*member)) number(port, vpi::ExplicitName, 1);
+            const auto found = connections.find(member);
+            const auto* connection = found != connections.end() ? found->second : nullptr;
+            const auto* outer = connection != nullptr ? connection->getExpression() : nullptr;
+            if (const auto* view = member->as_if<ast::InterfacePortSymbol>()) {
+                number(port, vpi::PortType,
+                       view->modport.empty() ? vpi::InterfacePort : vpi::ModportPort);
+                number(port, vpi::Direction, vpi::Undefined);
+                const auto low = reference(std::string(view->name), *view, view->location, row);
+                text(low, vpi::FullName, view->getHierarchicalPath());
+                link(low, 0, port);
+                link(port, vpi::LowConn, low);
+                if (connection == nullptr) continue;
+                if (named) number(port, vpi::ConnByName, 1);
+                const auto at = outer != nullptr ? outer->sourceRange.start() : symbol.location;
+                link(port, vpi::HighConn,
+                     reference(outer != nullptr ? decompile(*outer) : std::string(view->name),
+                               *view, at, rows_[row].scope));
+                continue;
+            }
+            // Reflection has the direction and the size of an ordinary port.
+            std::int64_t width = 0;
+            const ast::Expression* omitted = nullptr;
+            std::vector<const ast::Expression*> outers{outer};
+            if (const auto* several = member->as_if<ast::MultiPortSymbol>()) {
+                // 23.2.2.1: several names behind one port.
+                number(port, vpi::Direction, directionNumber(several->direction));
+                width = several->getType().getBitWidth();
+                number(port, vpi::Size, width);
+                number(port, vpi::Scalar, width == 1);
+                number(port, vpi::Vector, width != 1);
+                const auto joined = operation(vpi::ConcatOp, nullptr, several->location, row, {});
+                number(joined, vpi::Size, width);
+                std::string names;
+                for (const auto* part : several->ports) {
+                    const auto own = connections.find(part);
+                    outers.push_back(own != connections.end() ? own->second->getExpression()
+                                                              : nullptr);
+                    const auto signal = inside(*part, row);
+                    link(joined, vpi::Operand, signal);
+                    if (signal == kNoRow) continue;
+                    const auto& texts = rows_[signal].texts;
+                    const auto select =
+                        std::ranges::find(texts, vpi::Decompile, &sir::ModelText::property);
+                    names += (names.empty() ? "{" : ", ") +
+                             (select == texts.end() ? rows_[signal].name : select->value);
+                    declare(part->internalSymbol, part->direction);
+                }
+                text(joined, vpi::Decompile, names + "}");
+                link(port, vpi::LowConn, joined);
+            } else {
+                const auto& one = member->as<ast::PortSymbol>();
+                omitted = one.getInitializer();
+                if (one.isNullPort)
+                    number(port, vpi::Size, 0);
+                else {
+                    width = one.getType().isIntegral() ? one.getType().getBitWidth() : 0;
+                    link(port, vpi::LowConn, inside(one, row));
+                    declare(one.internalSymbol, one.direction);
+                }
+            }
+            if (width > 1) {
+                const auto bit = make(vpi::PortBit, member->location, row);
+                number(bit, vpi::Size, 1);
+                number(bit, vpi::Scalar, 1);
+                number(bit, vpi::Vector, 0);
+                link(bit, vpi::Parent, port);
+                link(port, vpi::Bit, bit);
+                rows_[port].links.back().copies = static_cast<std::uint32_t>(width);
+            }
+            // 37.14, detail 10: a default is no connection.
+            if (outer != nullptr && outer == omitted) continue;
+            const auto high = given(outers, rows_[row].scope, !symbol.arrayPath.empty());
+            if (high == kNoRow) continue;
+            if (named) number(port, vpi::ConnByName, 1);
+            link(port, vpi::HighConn, high);
+        }
+    }
+    /// 37.16: what a net was declared to be. The kernel knows the usual
+    /// values, those of a wire without more.
+    void net(const ast::NetSymbol& symbol, Row scope) {
+        const auto* initial = symbol.getInitializer();
+        const auto type = netNumber(symbol.netType.netKind);
+        const auto charge = symbol.getChargeStrength();
+        const auto strength = symbol.getDriveStrength();
+        using Hint = ast::NetSymbol::ExpansionHint;
+        if (initial == nullptr && type == vpi::Wire && !symbol.isImplicit && !charge &&
+            symbol.expansionHint == Hint::None)
+            return;
+        const auto row = declared(symbol, vpi::Net);
+        if (type != vpi::Wire) number(row, vpi::NetType, type);
+        if (symbol.isImplicit) {
+            number(row, vpi::ImplicitDecl, 1);
+            number(row, vpi::LineNo, 0);
+        }
+        if (symbol.expansionHint == Hint::Scalared) number(row, vpi::ExplicitScalared, 1);
+        if (symbol.expansionHint == Hint::Vectored) number(row, vpi::ExplicitVectored, 1);
+        if (type == vpi::TriReg)
+            number(row, vpi::ChargeStrength,
+                   charge == ast::ChargeStrength::Small   ? vpi::SmallCharge
+                   : charge == ast::ChargeStrength::Large ? vpi::LargeCharge
+                                                          : vpi::MediumCharge);
+        if (initial == nullptr) return;
+        number(row, vpi::NetDeclAssign, 1);
+        number(row, vpi::Strength0,
+               strength.first ? strengthNumber(*strength.first) : vpi::N(vpi::StrongDrive));
+        number(row, vpi::Strength1,
+               strength.second ? strengthNumber(*strength.second) : vpi::N(vpi::StrongDrive));
+        // 10.3.1: a net declaration may assign to its net.
+        continuous(row, symbol.getType(), *initial, symbol.location, strength, symbol.getDelay(),
+                   true, scope);
+    }
+    static vpi::N netNumber(ast::NetType::NetKind kind) {
+        using K = ast::NetType;
+        switch (kind) {
+            case K::WAnd: return vpi::Wand;
+            case K::WOr: return vpi::Wor;
+            case K::Tri: return vpi::Tri;
+            case K::TriAnd: return vpi::TriAnd;
+            case K::TriOr: return vpi::TriOr;
+            case K::Tri0: return vpi::Tri0;
+            case K::Tri1: return vpi::Tri1;
+            case K::TriReg: return vpi::TriReg;
+            case K::Supply0: return vpi::Supply0;
+            case K::Supply1: return vpi::Supply1;
+            case K::UWire: return vpi::Uwire;
+            case K::Interconnect: return vpi::Interconnect;
+            case K::UserDefined: return vpi::NettypeNet;
+            case K::Wire:
+            case K::Unknown: break;
+        }
+        return vpi::Wire;
+    }
+    Row instance(const ast::Symbol& symbol, Row scope) {
         const auto* child = symbol.as_if<ast::InstanceSymbol>();
         if (child == nullptr) return kNoRow;
         const auto row = declared(symbol, scopeType(symbol));
+        rows_[row].scope = scope;
         definition(row, *child);
+        ports(row, *child);
         members(child->body, row);
         return row;
     }
@@ -1407,22 +1731,14 @@ private:
                     break;
                 case K::GenerateBlock: {
                     const auto& block = member.as<ast::GenerateBlockSymbol>();
-                    if (!block.isUninstantiated) members(block, declared(block, vpi::GenScope));
+                    if (!block.isUninstantiated) members(block, within(block, scope));
                     break;
                 }
                 case K::GenerateBlockArray:
                     for (const auto* block : member.as<ast::GenerateBlockArraySymbol>().entries)
-                        if (!block->isUninstantiated)
-                            members(*block, declared(*block, vpi::GenScope));
+                        if (!block->isUninstantiated) members(*block, within(*block, scope));
                     break;
-                case K::Net: {
-                    // 10.3.1: a net declaration may assign to its net.
-                    const auto& net = member.as<ast::NetSymbol>();
-                    if (const auto* e = net.getInitializer())
-                        continuous(declared(net, vpi::Net), net.getType(), *e, net.location,
-                                   net.getDriveStrength(), net.getDelay(), true, scope);
-                    break;
-                }
+                case K::Net: net(member.as<ast::NetSymbol>(), scope); break;
                 case K::ContinuousAssign: {
                     const auto& assign = member.as<ast::ContinuousAssignSymbol>();
                     if (const auto* e = assign.getAssignment().as_if<ast::AssignmentExpression>())
@@ -1454,7 +1770,9 @@ private:
                     const auto& routine = member.as<ast::SubroutineSymbol>();
                     if (routine.name.empty() || routine.flags.has(ast::MethodFlags::DPIImport))
                         break;
-                    const auto row = declared(routine, scopeType(routine));
+                    const auto row = within(routine, scope);
+                    for (const auto* argument : routine.getArguments())
+                        declaration(row, *argument, argument->direction);
                     // 37.12, detail 5: several statements make an unnamed begin.
                     std::vector<Row> parts;
                     each(routine.getBody(), row, [&](Row part) { parts.push_back(part); });

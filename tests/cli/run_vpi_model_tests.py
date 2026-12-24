@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Run the matrix of tools/gen_vpi_model_matrix.py: the object model of VPI
-in the VM, with generated code and from a saved design."""
+"""Run a matrix of the object model of VPI in the VM, with generated code and
+from a saved design: that of tools/gen_vpi_model_matrix.py, or the connections
+of tools/gen_vpi_connection_matrix.py."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import difflib
@@ -14,25 +15,35 @@ import tempfile
 from run_vpi_tests import ROOT, build_plugin
 import bounded_run
 
-spec = importlib.util.spec_from_file_location('matrix', ROOT / 'tools/gen_vpi_model_matrix.py')
-matrix = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(matrix)
 WAYS = ('vm', 'native', 'saved')
+# matrix: its generator and the application that asks a design.
+MATRICES = {'model': ('gen_vpi_model_matrix.py', 'object_model.c'),
+            'connection': ('gen_vpi_connection_matrix.py', 'connections.c')}
+
+
+def load(generator):
+    spec = importlib.util.spec_from_file_location('matrix', ROOT / 'tools' / generator)
+    matrix = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(matrix)
+    return matrix
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kirimasim', type=Path, required=True)
+    parser.add_argument('--matrix', choices=MATRICES, default='model')
     parser.add_argument('--cc', default='cc')
     parser.add_argument('--case', action='append')
     parser.add_argument('--way', action='append', choices=WAYS)
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     exe = str(args.kirimasim.resolve())
+    generator, application = MATRICES[args.matrix]
+    matrix = load(generator)
     with tempfile.TemporaryDirectory(prefix='vpi model ') as tmp:
         root = Path(tmp)
         plugin = root / 'model.vpi'
-        build_plugin(args.cc, ROOT / 'tests/probes/vpi/object_model.c', plugin)
+        build_plugin(args.cc, ROOT / 'tests/probes/vpi' / application, plugin)
         rows = [(*c, way) for c in matrix.cases() if not args.case or c[0] in args.case
                 for way in args.way or WAYS]
 
@@ -46,12 +57,14 @@ def main():
                 return bounded_run.run([exe, '--vpi=' + str(plugin), *options], cwd=folder,
                                        timeout=60)
 
+            # A net of the matrix can have an output port and other drivers.
+            design = ('--top=top', '-Wno-port-coercion', 'design.sv')
             if way == 'saved':
-                saved = start('--top=top', '--dump-sir=1', 'design.sv')
+                saved = start('--dump-sir=1', *design)
                 (folder / 'design.sir').write_text(saved.stdout)
                 ran = start('--load-sir=design.sir')
             else:
-                ran = start('--top=top', '--tier=' + way, 'design.sv')
+                ran = start('--tier=' + way, *design)
             errors = [s for s in ran.stderr.splitlines() if not s.startswith('kirimasim: info:')]
             actual = ran.stdout.splitlines()
             if ran.returncode == 0 and actual == expected and not errors:
@@ -64,7 +77,7 @@ def main():
             failures = [f for f in pool.map(run, rows) if f]
     for failure in failures:
         print(failure, flush=True)
-    print(f'VPI object model: {len(rows) - len(failures)}/{len(rows)} passed')
+    print(f'VPI {args.matrix} matrix: {len(rows) - len(failures)}/{len(rows)} passed')
     return 1 if failures or not rows else 0
 
 

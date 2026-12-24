@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstdlib>
+#include <map>
 #include <span>
 #include <string_view>
 #include <unordered_map>
@@ -138,6 +139,7 @@ enum class From : std::uint8_t {
     MethodCall,
     FunctionCall,
     TaskCall,
+    Port,
     One,  ///< Only the type that the row names.
 };
 bool from(From set, int only, int type) {
@@ -165,12 +167,14 @@ bool from(From set, int only, int type) {
                    type == vpiForce || type == vpiDeassign || type == vpiRelease;
         case From::Selection:
             return type == vpiPartSelect || type == vpiIndexedPartSelect || type == vpiBitSelect ||
-                   type == vpiVarSelect;
-        case From::Element: return type == vpiBitSelect || type == vpiVarSelect;
+                   type == vpiVarSelect || netType(type);
+        // An element of an array of nets is a net (37.16).
+        case From::Element: return type == vpiBitSelect || type == vpiVarSelect || netType(type);
         case From::Call: return callType(type);
         case From::MethodCall: return type == vpiMethodFuncCall || type == vpiMethodTaskCall;
         case From::FunctionCall: return type == vpiFuncCall || type == vpiMethodFuncCall;
         case From::TaskCall: return type == vpiTaskCall || type == vpiMethodTaskCall;
+        case From::Port: return type == vpiPort || type == vpiPortBit;
         case From::One: return type == only;
     }
     return false;
@@ -228,6 +232,7 @@ constexpr Arrow arrows[] = {
     {From::Array, vpiLeftRange, kOne},
     {From::Array, vpiRightRange, kOne},
     {From::Array, vpiDelay, kOne},
+    {From::Array, vpiExpr, kOne},
     {From::Body, vpiStmt, kOne},
     {From::Block, vpiStmt, kMany},
     {From::Conditional, vpiCondition, kOne},
@@ -243,6 +248,18 @@ constexpr Arrow arrows[] = {
     {From::MethodCall, vpiPrefix, kOne},
     {From::FunctionCall, vpiFunction, kOne},
     {From::TaskCall, vpiTask, kOne},
+    {From::Instance, vpiPort, kMany},
+    {From::Instance, vpiIODecl, kMany},
+    {From::One, vpiIODecl, kMany, vpiTask},
+    {From::One, vpiIODecl, kMany, vpiFunction},
+    {From::One, vpiExpr, kOne, vpiIODecl},
+    {From::Port, vpiHighConn, kOne},
+    {From::Port, vpiLowConn, kOne},
+    {From::One, vpiBit, kMany, vpiPort},
+    {From::One, vpiParent, kOne, vpiPortBit},
+    {From::One, vpiActual, kOne, vpiRefObj},
+    {From::One, vpiPort, kOne, vpiRefObj},
+    {From::One, vpiIODecl, kOne, vpiRefObj},
     {From::One, vpiRhs, kOne, vpiContAssign},
     {From::One, vpiDelay, kOne, vpiContAssign},
     {From::One, vpiBit, kMany, vpiContAssign},
@@ -294,8 +311,9 @@ unsigned arrowsOf(int type, PLI_INT32 relation) {
 }
 }  // namespace
 
-void Vpi::model(ModelSource source, void* owner) {
+void Vpi::model(ModelSource source, ModelEffect effect, void* owner) {
     implementation().modelSource = source;
+    implementation().modelEffect = effect;
     implementation().modelOwner = owner;
 }
 
@@ -304,9 +322,28 @@ void Vpi::Impl::modelLoad() {
     modelHandles.assign(model.size(), nullptr);
     // kirimasim: unordered-ok looked up by name only
     std::unordered_map<std::string_view, std::uint32_t> reflected;
+    // A port may have the name of a net in its module: it is known by its
+    // module and its place in the list.
+    std::map<std::pair<std::string_view, int>, std::uint32_t> ports;
     for (const auto i : designObjects)
-        if (objects[i]->named) reflected.try_emplace(objects[i]->info.name, i);
+        if (const auto& object = *objects[i]; object.info.kind == vpiPort)
+            ports.try_emplace({object.info.scopeName, object.info.portIndex}, i);
+        else if (object.named)
+            reflected.try_emplace(object.info.name, i);
+    const auto attach = [&](std::uint32_t row, std::uint32_t object) {
+        objects[object]->row = row;
+        modelHandles[row] = reinterpret_cast<vpiHandle>(objects[object].get());
+    };
     for (std::uint32_t i = 0; i < model.size(); ++i) {
+        if (model[i].type == vpiPort && model[i].scope < model.size()) {
+            const auto index =
+                std::ranges::find(model[i].numbers, vpiPortIndex, &VpiModelNumber::property);
+            if (index == model[i].numbers.end()) continue;
+            const auto known =
+                ports.find({model[model[i].scope].declared, static_cast<int>(index->value)});
+            if (known != ports.end()) attach(i, known->second);
+            continue;
+        }
         if (const auto site = model[i].site; site != UINT32_MAX) {
             if (modelSites.size() <= site) modelSites.resize(std::size_t{site} + 1, UINT32_MAX);
             modelSites[site] = i;
@@ -318,11 +355,8 @@ void Vpi::Impl::modelLoad() {
         const auto& declared = model[i].declared;
         if (declared.empty()) continue;
         modelNames.emplace(declared, i);
-        if (const auto known = reflected.find(declared); known != reflected.end()) {
-            auto* object = objects[known->second].get();
-            object->row = i;
-            modelHandles[i] = reinterpret_cast<vpiHandle>(object);
-        }
+        if (const auto known = reflected.find(declared); known != reflected.end())
+            attach(i, known->second);
     }
 }
 
@@ -356,20 +390,23 @@ vpiHandle Vpi::Impl::modelMake(std::uint32_t row) {
     return add(std::move(made));
 }
 
+vpiHandle Vpi::Impl::modelCopy(std::uint32_t row, vpiHandle owner, std::uint32_t position) {
+    const auto made = modelMake(row);
+    get(made)->parent = owner;
+    get(made)->constant = position;
+    return made;
+}
+
 vpiHandle Vpi::Impl::modelHandle(std::uint32_t row) {
     if (row >= model.size()) return nullptr;
     if (modelHandles[row]) return modelHandles[row];
     const auto& source = model[row];
     if (!source.declared.empty() && !modelHidden(source)) {
         // An object that reflection knows is the same object here.
-        const bool pending = errorPending;
-        const auto text = message, id = code;
+        const Quiet quiet(*this);
         std::string path = source.declared;
-        auto known = vpi_handle_by_name(path.data(), nullptr);
-        errorPending = pending;
-        message = text;
-        code = id;
-        if (known) return modelHandles[row] = known;
+        if (const auto known = vpi_handle_by_name(path.data(), nullptr))
+            return modelHandles[row] = known;
     }
     return modelHandles[row] = modelMake(row);
 }
@@ -389,15 +426,13 @@ vpiHandle Vpi::Impl::modelNamed(std::string_view path) {
 std::vector<vpiHandle> Vpi::Impl::modelTargets(const VpiModelObject& source, vpiHandle self,
                                                PLI_INT32 relation) {
     std::vector<vpiHandle> items;
+    // An arrow with the label comes before those that a type tells apart.
+    const bool labelled = std::ranges::contains(source.links, relation, &VpiModelLink::relation);
     for (const auto& link : source.links) {
-        if (link.relation != 0 && link.relation != relation) continue;
+        if (link.relation != relation && (labelled || link.relation != 0)) continue;
         if (link.copies != 0 && link.relation == relation && !link.rows.empty()) {
-            for (std::uint32_t i = 0; i < link.copies; ++i) {
-                const auto made = modelMake(link.rows.front());
-                get(made)->parent = self;
-                get(made)->constant = i;
-                items.push_back(made);
-            }
+            for (std::uint32_t i = 0; i < link.copies; ++i)
+                items.push_back(modelCopy(link.rows.front(), self, i));
             continue;
         }
         for (const auto row : link.rows) {
@@ -421,7 +456,8 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
         return modelHandle(source->scope);
     if (relation == vpiProcess && statementType(source->type)) return modelProcess(*source);
     if (object->kind == Kind::Model) {
-        if ((relation == vpiScope || relation == vpiModule || relation == vpiInstance)) {
+        if (relation == vpiScope || relation == vpiModule || relation == vpiInstance ||
+            (relation == vpiTaskFunc && (source->type == vpiRefObj || source->type == vpiIODecl))) {
             for (auto row = source->scope; row < model.size(); row = model[row].scope) {
                 const auto scope = modelHandle(row);
                 if (!scope) return vpiHandle{};
@@ -432,8 +468,12 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
             return vpiHandle{};
         }
     }
-    if ((arrowsOf(object->info.kind, relation) & kOne) == 0) return std::nullopt;
+    // What reflection knows about a declared net and its place is there.
+    if ((arrowsOf(object->info.kind, relation) & kOne) == 0 ||
+        (netType(object->info.kind) && object->kind != Kind::Model))
+        return std::nullopt;
     if (relation == vpiParent && object->parent) return object->parent;
+    if (object->info.kind == vpiPortBit) return portBitConnection(reference, relation);
     const auto items = modelTargets(*source, reference, relation);
     return items.empty() ? vpiHandle{} : items.front();
 }
@@ -442,7 +482,9 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::modelItems(vpiHandle reference,
                                                             PLI_INT32 relation) {
     const auto* object = get(reference);
     const auto* source = object ? modelOf(*object) : nullptr;
-    if (!source || (arrowsOf(object->info.kind, relation) & kMany) == 0) return std::nullopt;
+    if (!source || (arrowsOf(object->info.kind, relation) & kMany) == 0 ||
+        (netType(object->info.kind) && object->kind != Kind::Model))
+        return std::nullopt;
     // The arguments of a call that is running are its own handles: they follow
     // the storage of that activation.
     if (object->kind == Kind::Call && relation == vpiArgument) return std::nullopt;
@@ -478,8 +520,11 @@ std::optional<VpiObjectInfo> Vpi::Impl::modelSelect(vpiHandle handle) {
     if (!object || object->kind != Kind::Model) return std::nullopt;
     const auto type = object->info.kind;
     const bool part = type == vpiPartSelect || type == vpiIndexedPartSelect;
-    if (!part && type != vpiBitSelect && type != vpiVarSelect) return std::nullopt;
     const auto& source = model[object->row];
+    if (!part && type != vpiBitSelect && type != vpiVarSelect &&
+        (!netType(type) ||
+         std::ranges::find(source.links, vpiIndex, &VpiModelLink::relation) == source.links.end()))
+        return std::nullopt;
     const auto parents = modelTargets(source, handle, vpiParent);
     if (parents.empty()) return std::nullopt;
     // An index without a value now selects nothing now.
@@ -654,7 +699,13 @@ std::optional<std::string> Vpi::Impl::modelText(const Object& object, PLI_INT32 
     return found->value;
 }
 
+bool Vpi::Impl::simple(int kind) noexcept {
+    return expressionType(kind) && kind != vpiOperation && kind != vpiConstant && !callType(kind);
+}
+
 bool Vpi::Impl::unlabelled(const Object& object) const {
-    return object.kind == Kind::Model && statementType(object.info.kind);
+    // 37.14, details 7 and 8: neither has a bit of a port or a null port.
+    return object.kind == Kind::Model &&
+           (statementType(object.info.kind) || object.info.kind == vpiPortBit);
 }
 }  // namespace kirimasim::kernel

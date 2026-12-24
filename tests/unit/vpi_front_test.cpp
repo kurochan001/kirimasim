@@ -427,6 +427,7 @@ module top;
         a = b & 1'b1;
         $inspect(a);
         $inspect(b);
+        force a = b;
     end
 endmodule
 )");
@@ -445,10 +446,11 @@ endmodule
     });
     const auto constant = position([](const auto& row) { return row.value != s::kNone; });
     const auto call = position([](const auto& row) { return row.site == 1; });
-    for (const auto found : {scoped, linked, copied, constant, call})
+    const auto forced = position([](const auto& row) { return !row.overrides.empty(); });
+    for (const auto found : {scoped, linked, copied, constant, call, forced})
         ASSERT_LT(found, rows.size());
     const auto count = static_cast<std::uint32_t>(rows.size());
-    for (unsigned fault = 0; fault < 12; ++fault) {
+    for (unsigned fault = 0; fault < 14; ++fault) {
         auto bad = compiled.design();
         auto& model = bad.objectModel;
         switch (fault) {
@@ -469,6 +471,19 @@ endmodule
                 break;
             case 9: model[call].site = 0; break;
             case 10: model[linked].type = 0; break;
+            case 11:
+                model[forced].overrides.front() =
+                    s::ProcessId{static_cast<std::uint32_t>(bad.processes.size())};
+                break;
+            case 12: {
+                const auto other = std::ranges::find_if(bad.processes, [](const auto& process) {
+                    return process.kind != s::ProcessKind::Override;
+                });
+                ASSERT_NE(other, bad.processes.end());
+                model[forced].overrides.front() =
+                    s::ProcessId{static_cast<std::uint32_t>(other - bad.processes.begin())};
+                break;
+            }
             default: bad.foreignReflection = false; break;
         }
         EXPECT_FALSE(s::verify(bad).empty()) << fault;

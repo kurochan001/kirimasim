@@ -3218,7 +3218,19 @@ void Scheduler::release(Hold level, const SlotPart& part) {
     }
 }
 
-bool Scheduler::holdsAny(Hold level, ProcessId owner) const {
+bool Scheduler::holdsAny(Hold level, ProcessId owner, const SlotPart* part) const {
+    if (part != nullptr) {
+        const auto s = part->slot.index();
+        if (s >= heldOf_.size() || heldOf_[s] == kNotHeld) return false;
+        const auto& who = held_[heldOf_[s]].owner[static_cast<int>(level)];
+        const std::uint64_t width = store_.layout(part->slot).width;
+        for (std::uint32_t e = 0; e < part->numElems; ++e) {
+            const auto first = (part->firstElem + std::uint64_t{e}) * width + part->lsb;
+            for (std::uint64_t bit = first; bit < first + part->width && bit < who.size(); ++bit)
+                if (who[bit] == owner) return true;
+        }
+        return false;
+    }
     for (const Held& h : held_)
         for (const ProcessId p : h.owner[static_cast<int>(level)])
             if (p == owner) return true;

@@ -52,6 +52,24 @@ constexpr int elementType(const VpiObjectInfo& array) noexcept {
     return array.elementKind != 0 ? array.elementKind : array.binding.net ? vpiNet : vpiReg;
 }
 struct Vpi::Impl {
+    /// Keeps the error of the request at hand from one made on the way.
+    class Quiet {
+    public:
+        explicit Quiet(Impl& host)
+            : host_(host), pending_(host.errorPending), text_(host.message), code_(host.code) {}
+        ~Quiet() {
+            host_.errorPending = pending_;
+            host_.message = std::move(text_);
+            host_.code = std::move(code_);
+        }
+        Quiet(const Quiet&) = delete;
+        Quiet& operator=(const Quiet&) = delete;
+
+    private:
+        Impl& host_;
+        bool pending_;
+        std::string text_, code_;
+    };
     enum class Kind {
         Object,
         Bound,
@@ -168,6 +186,7 @@ struct Vpi::Impl {
     /// The object model, the handles made of its rows, and the row of each
     /// declared object.
     ModelSource modelSource = nullptr;  ///< Until the rows are here.
+    ModelEffect modelEffect = nullptr;
     void* modelOwner = nullptr;
     std::vector<VpiModelObject> model;
     std::vector<std::string> modelFiles;
@@ -196,8 +215,42 @@ struct Vpi::Impl {
     /// the time unit of its scope, or nothing for another object.
     std::optional<std::vector<double>> modelDelays(vpiHandle);
     vpiHandle modelElement(vpiHandle array, std::span<const PLI_INT32> indices);
+    static bool simple(int kind) noexcept;
     std::optional<PLI_INT32> modelNumber(const Object&, PLI_INT32 property);
     std::optional<std::string> modelText(const Object&, PLI_INT32 property);
+    /// One of the like objects that a row stands for, such as a bit.
+    vpiHandle modelCopy(std::uint32_t row, vpiHandle owner, std::uint32_t position);
+    /// Where a net or a variable, or a part of one, meets an assignment, a
+    /// primitive or a port (VPI_SPEC.md, "Connections").
+    struct Use {
+        enum class Side : std::uint8_t { Written, Read, Terminal, Above, Below };
+        std::uint32_t root = 0;        ///< The row of the whole declared object.
+        std::uint32_t owner = 0;       ///< The row of what it meets.
+        std::uint32_t expression = 0;  ///< The row of the part.
+        Side side = Side::Read;
+        bool drives = false, loads = false;
+        /// The part is these bits of the owner's side, from the LSB; without
+        /// it, the part is somewhere in an expression.
+        bool exact = false;
+        std::uint32_t offset = 0, width = 0;
+    };
+    std::vector<Use> uses;  ///< By root, once asked.
+    bool usesKnown = false;
+    struct Place;
+    struct Connections;
+    void useLoad();
+    Place placeOf(std::uint32_t row);
+    bool useParts(std::uint32_t row, std::vector<Use>& parts, std::uint32_t& offset);
+    std::uint32_t portWidth(std::uint32_t row);
+    vpiHandle moduleOf(std::uint32_t row);
+    std::optional<std::vector<vpiHandle>> connections(vpiHandle, PLI_INT32 relation);
+    std::vector<vpiHandle> timingTerms(vpiHandle, const VpiObjectInfo&, PLI_INT32 relation);
+    /// The connection above or below one bit of a port.
+    vpiHandle portBitConnection(vpiHandle bit, PLI_INT32 relation);
+    vpiHandle portBit(vpiHandle port, std::span<const PLI_INT32> indices);
+    /// The value of a property that a net or a port has without a row or
+    /// a number of its own.
+    std::optional<PLI_INT32> modelUsual(vpiHandle, PLI_INT32 property);
     /// A statement, whose name is its label if it has one.
     bool unlabelled(const Object&) const;
     std::deque<Routine> routines;

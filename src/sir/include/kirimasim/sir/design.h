@@ -1567,6 +1567,9 @@ struct ModelObject {
     std::uint32_t scope = UINT32_MAX;  ///< The row of the enclosing scope.
     std::uint32_t reads = UINT32_MAX;  ///< The row whose value this object has.
     std::uint32_t site = UINT32_MAX;   ///< The `$vpi.call` site that this call is.
+    /// The override processes of a procedural assign or force; one of them
+    /// holds a target while the statement is in effect.
+    std::vector<ProcessId> overrides;
     ConstId value = kNone;
     SourceLoc location;
     std::vector<ModelNumber> numbers;

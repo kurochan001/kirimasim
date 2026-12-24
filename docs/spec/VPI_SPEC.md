@@ -234,7 +234,7 @@ With VPI reflection enabled, a module or generate scope exposes its directly dec
 | Object | One | Many | Clause |
 | --- | --- | --- | --- |
 | A scope | | `vpiContAssign`, `vpiProcess`, `vpiInitial`, `vpiAlways`, `vpiFinal`, `vpiPrimitive`, `vpiGate`, `vpiSwitch`, `vpiUdp`, and the arrays `vpiPrimitiveArray`, `vpiGateArray`, `vpiSwitchArray`, `vpiUdpArray`, `vpiInstanceArray`, `vpiModuleArray`, `vpiInterfaceArray`, `vpiProgramArray` | 37.10 |
-| An array of instances or primitives | `vpiLeftRange`, `vpiRightRange`, `vpiDelay` | `vpiRange`, and its elements by their type | 37.11, 37.35 |
+| An array of instances or primitives | `vpiLeftRange`, `vpiRightRange`, `vpiDelay`; `vpiExpr`, the list of its connections | `vpiRange`, and its elements by their type | 37.11, 37.35 |
 | A primitive | `vpiDelay`, `vpiIndex`, the array that holds it | `vpiPrimTerm` | 37.35 |
 | A terminal of a primitive | `vpiExpr`, `vpiPrimitive`, `vpiGate`, `vpiSwitch`, `vpiUdp` | | 37.35 |
 | `vpiContAssign` | `vpiLhs`, `vpiRhs`, `vpiDelay` | `vpiBit` | 37.47 |
@@ -274,7 +274,44 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Names of values.** `vpi_get_str` gives the constant's name for `vpiType`, `vpiOpType`, `vpiConstType`, `vpiPrimType`, `vpiNetType`, `vpiAlwaysType`, `vpiCaseType`, `vpiJoinType`, `vpiDirection`, `vpiStrength0`, `vpiStrength1` and `vpiIndexedPartSelectType`.
 
-**What is not provided yet.** The value of an operation, of a continuous assignment and of its bits fails with a reason (part V8 of the proposal). So do the relations of ports, drivers and loads (V3), typespecs (V4), and the objects of interfaces, programs, classes and assertions (V5, V6).
+**What is not provided yet.** The value of an operation, of a continuous assignment and of its bits fails with a reason (part V8 of the proposal). So do typespecs (V4) and the objects of interfaces, programs, classes and assertions (V5, V6).
+
+### Connections
+
+*Approved 2026-12-24 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-object-model-proposal.md), part V3).*
+
+**Relations.** They add to the table of the object model.
+
+| Object | One | Many | Clause |
+| --- | --- | --- | --- |
+| An instance | | `vpiPort`, `vpiIODecl` | 37.13, 37.14 |
+| A task or a function | | `vpiIODecl` | 37.13 |
+| `vpiPort` | `vpiHighConn`, `vpiLowConn` | `vpiBit` | 37.14 |
+| `vpiPortBit` | `vpiHighConn`, `vpiLowConn`, `vpiParent` | | 37.14 |
+| `vpiIODecl` | `vpiExpr` | | 37.13 |
+| `vpiRefObj` | `vpiActual`, `vpiTaskFunc`, its port or its declaration | | 37.15 |
+| A net or a part of one | | `vpiDriver`, `vpiLoad`, `vpiLocalDriver`, `vpiLocalLoad`, `vpiPorts`, `vpiPortInst`, `vpiPathTerm`, `vpiTchkTerm`; a scalar or a bit also `vpiPrimTerm`, `vpiContAssign` | 37.16 |
+| A variable or a part of one | | `vpiDriver`, `vpiLoad`, `vpiPorts`, `vpiPortInst`, `vpiPrimTerm`, `vpiContAssign` | 37.17 |
+
+**One place for each fact.** `front` gives only what the source says at one place: a port with its two sides, a terminal with its net, an assignment with its target. The kernel makes the opposite direction from these rows (`vpi_connect.cpp`) at the first request, for nets and variables alike.
+
+**Ports (37.14).** The sides of a port are the expressions as written. A default gives no `vpiHighConn` (detail 10). For one instance of an array, `vpiHighConn` is the part of the connection that this instance has; the list of the array has the connection as written. A port of several signals, `.p({a, b})`, has a concatenation as `vpiLowConn` and takes the direction that slang gives the whole. A null port has the size 0 and no name. The bits of a port run from the least significant one. Each gives the bit of the net or variable on both sides; where a side is another expression, it gives that expression. A port bit has no name and no index (detail 7).
+
+**Declarations of ports and arguments (37.13).** A `vpiIODecl` gives the declared object by `vpiExpr` and has its size and sign. An argument passed by reference gives a `vpiRefObj` without `vpiActual`, since it can stand for another object in each call. An interface port gives a `vpiRefObj` whose `vpiActual` is the interface or the modport.
+
+**Drivers and loads (37.16, 37.21, 37.46).**
+
+- A driver is a continuous assignment, an output terminal of a primitive, a port, or a `force` or procedural `assign` on the object. A load is one of these that reads the object, also in an index or an operand. Procedural assignments are neither.
+- On a net, the search goes through the ports that join nets, up and down the hierarchy, and gives what it finds there instead of the port. A port that joins a net to a variable or to another expression is itself the driver or the load. A port also drives a variable that it is connected to, and is no load of one.
+- `vpiLocalDriver` and `vpiLocalLoad` do not leave the module of the net. They give its own ports, not those of the instances in it (detail 17).
+- A whole vector gives whole drivers and loads. A bit gives the bit of an assignment or a port that has bits (`vpiContAssignBit`, `vpiPortBit`), and the whole owner where no single bit belongs to it, as in `a + 1`. Bits that a narrower side cuts off take no part (detail 8).
+- A `force` or `assign` counts only while it is in effect (details 14 and 15). As a driver of a bit it counts while it holds that bit: a later `force` of the bit or a `release` ends that.
+- `vpiPrimTerm` and `vpiContAssign` go through ports as well (detail 4). Asked of a vector net they fail with a reason (detail 5).
+- `vpiPorts` gives the ports of the module that the object is, `vpiPortInst` the ports of instances that it is connected to.
+
+**Properties of nets (37.16).** `vpiNetType`, `vpiNetDeclAssign`, `vpiImplicitDecl`, `vpiExplicitScalared`, `vpiExplicitVectored`, `vpiStrength0`, `vpiStrength1` and `vpiChargeStrength` follow the declaration, and a part of a net has those of the net. The strengths are `vpiUndefined` without an assignment in the declaration, and `vpiChargeStrength` for all but `trireg`. An implicit net has the line 0.
+
+**What is not provided yet.** The delays of input ports (part V8) and intermodule paths (V7). A `vpiRefObj` for a generic interface has the interface that is connected.
 
 ### Module paths, timing checks and their delays (P6 M7)
 

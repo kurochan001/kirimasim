@@ -5554,6 +5554,10 @@ void verifyObjectModel(const Design& design, std::vector<VerifyError>& errors) {
             fail(i, "a constant out of range");
         if (row.site != UINT32_MAX && !sites.insert(row.site).second)
             fail(i, "a second row for one call");
+        for (const auto process : row.overrides)
+            if (process.index() >= design.processes.size() ||
+                design.process(process).kind != ProcessKind::Override)
+                fail(i, "a statement in effect without an override process");
         for (const auto& link : row.links) {
             if (link.relation < 0 || link.rows.empty()) fail(i, "an empty relation");
             if (link.copies != 0 && (link.rows.size() != 1 || link.copies > INT32_MAX))

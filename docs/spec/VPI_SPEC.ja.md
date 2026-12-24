@@ -204,7 +204,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 | オブジェクト | 一つ | 複数 | 節 |
 | --- | --- | --- | --- |
 | スコープ | | `vpiContAssign`、`vpiProcess`、`vpiInitial`、`vpiAlways`、`vpiFinal`、`vpiPrimitive`、`vpiGate`、`vpiSwitch`、`vpiUdp`、配列の `vpiPrimitiveArray`、`vpiGateArray`、`vpiSwitchArray`、`vpiUdpArray`、`vpiInstanceArray`、`vpiModuleArray`、`vpiInterfaceArray`、`vpiProgramArray` | 37.10 |
-| インスタンスやプリミティブの配列 | `vpiLeftRange`、`vpiRightRange`、`vpiDelay` | `vpiRange` と、型ごとの要素 | 37.11、37.35 |
+| インスタンスやプリミティブの配列 | `vpiLeftRange`、`vpiRightRange`、`vpiDelay`、接続のリストの `vpiExpr` | `vpiRange` と、型ごとの要素 | 37.11、37.35 |
 | プリミティブ | `vpiDelay`、`vpiIndex`、それを含む配列 | `vpiPrimTerm` | 37.35 |
 | プリミティブの端子 | `vpiExpr`、`vpiPrimitive`、`vpiGate`、`vpiSwitch`、`vpiUdp` | | 37.35 |
 | `vpiContAssign` | `vpiLhs`、`vpiRhs`、`vpiDelay` | `vpiBit` | 37.47 |
@@ -244,7 +244,44 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **値の名前。** `vpi_get_str` は、`vpiType`、`vpiOpType`、`vpiConstType`、`vpiPrimType`、`vpiNetType`、`vpiAlwaysType`、`vpiCaseType`、`vpiJoinType`、`vpiDirection`、`vpiStrength0`、`vpiStrength1`、`vpiIndexedPartSelectType` に定数の名前を返します。
 
-**まだ提供しないもの。** 演算、継続的代入、そのビットの値は、理由とともに失敗します（提案の V8）。ポート、ドライバ、ロードの関係（V3）、typespec（V4）、インターフェース、プログラム、クラス、アサーションのオブジェクト（V5、V6）も同じです。
+**まだ提供しないもの。** 演算、継続的代入、そのビットの値は、理由とともに失敗します（提案の V8）。typespec（V4）と、インターフェース、プログラム、クラス、アサーションのオブジェクト（V5、V6）も同じです。
+
+### 接続
+
+*2026-12-24、推奨どおりの選択に対するメンテナーの常設の承認のもとで承認（[提案](../notes/vpi-object-model-proposal.ja.md)の V3）。*
+
+**関係。** オブジェクトモデルの表に加わります。
+
+| オブジェクト | 一つ | 複数 | 箇条 |
+| --- | --- | --- | --- |
+| インスタンス | | `vpiPort`、`vpiIODecl` | 37.13、37.14 |
+| タスク、関数 | | `vpiIODecl` | 37.13 |
+| `vpiPort` | `vpiHighConn`、`vpiLowConn` | `vpiBit` | 37.14 |
+| `vpiPortBit` | `vpiHighConn`、`vpiLowConn`、`vpiParent` | | 37.14 |
+| `vpiIODecl` | `vpiExpr` | | 37.13 |
+| `vpiRefObj` | `vpiActual`、`vpiTaskFunc`、そのポートまたは宣言 | | 37.15 |
+| ネットとその一部 | | `vpiDriver`、`vpiLoad`、`vpiLocalDriver`、`vpiLocalLoad`、`vpiPorts`、`vpiPortInst`、`vpiPathTerm`、`vpiTchkTerm`。スカラーとビットは `vpiPrimTerm`、`vpiContAssign` も | 37.16 |
+| 変数とその一部 | | `vpiDriver`、`vpiLoad`、`vpiPorts`、`vpiPortInst`、`vpiPrimTerm`、`vpiContAssign` | 37.17 |
+
+**事実は一か所に。** `front` は、ソースのその場所が述べることだけを渡します。両側を持つポート、ネットを持つ端子、代入先を持つ代入です。逆向きの関係は、最初に尋ねられたときに、カーネルがこれらの行から作ります（`vpi_connect.cpp`）。ネットも変数も同じです。
+
+**ポート（37.14）。** ポートの両側は、書いたとおりの式です。既定値は `vpiHighConn` になりません（詳細 10）。配列の一つのインスタンスの `vpiHighConn` は、接続のうちそのインスタンスが持つ部分です。配列のリストは、書いたとおりの接続を持ちます。複数の信号のポート `.p({a, b})` の `vpiLowConn` は連結で、方向は slang が全体に与えるものです。null ポートは、サイズが 0 で名前がありません。ポートのビットは最下位から並びます。各ビットは、両側のネットや変数のビットを返し、片側がほかの式のときはその式を返します。ポートのビットには名前も番号もありません（詳細 7）。
+
+**ポートと引数の宣言（37.13）。** `vpiIODecl` は、宣言したオブジェクトを `vpiExpr` で返し、そのサイズと符号を持ちます。参照渡しの引数は `vpiRefObj` を返します。呼び出しごとに別のオブジェクトを指せるので、`vpiActual` はありません。インターフェースのポートの `vpiRefObj` は、`vpiActual` でインターフェースか modport を返します。
+
+**ドライバーとロード（37.16、37.21、37.46）。**
+
+- ドライバーは、継続的代入、プリミティブの出力端子、ポート、そのオブジェクトへの `force` か手続き的な `assign` です。ロードは、これらのうちそのオブジェクトを読むもので、添字やオペランドで読むものも含みます。手続き的代入はどちらでもありません。
+- ネットでは、ネット同士をつなぐポートを階層の上下に通り抜け、ポートの代わりにその先で見つけたものを返します。ネットを変数やほかの式とつなぐポートは、それ自体がドライバーかロードです。変数につながるポートは、その変数のドライバーになり、ロードにはなりません。
+- `vpiLocalDriver` と `vpiLocalLoad` は、ネットのモジュールから出ません。返すのはそのモジュール自身のポートで、中にあるインスタンスのポートではありません（詳細 17）。
+- ベクトル全体には、ドライバーやロードの全体を返します。ビットには、ビットを持つ代入やポートのビット（`vpiContAssignBit`、`vpiPortBit`）を返し、`a + 1` のように対応する一つのビットがないときは全体を返します。幅の狭い側が切り落とすビットは加わりません（詳細 8）。
+- `force` と `assign` は、効いている間だけ数えます（詳細 14、15）。ビットのドライバーとしては、そのビットを保持している間だけです。後からのそのビットへの `force` や `release` で終わります。
+- `vpiPrimTerm` と `vpiContAssign` もポートを通り抜けます（詳細 4）。ベクトルのネットに尋ねると、理由とともに失敗します（詳細 5）。
+- `vpiPorts` は、そのオブジェクトがなっているモジュールのポートを、`vpiPortInst` は、つながっているインスタンスのポートを返します。
+
+**ネットのプロパティ（37.16）。** `vpiNetType`、`vpiNetDeclAssign`、`vpiImplicitDecl`、`vpiExplicitScalared`、`vpiExplicitVectored`、`vpiStrength0`、`vpiStrength1`、`vpiChargeStrength` は宣言に従い、ネットの一部はネットの値を持ちます。強度は、宣言に代入がなければ `vpiUndefined` です。`vpiChargeStrength` は、`trireg` 以外では `vpiUndefined` です。暗黙のネットの行番号は 0 です。
+
+**まだ提供しないもの。** 入力ポートの遅延（V8）とモジュール間のパス（V7）です。汎用インターフェースの `vpiRefObj` は、接続されたインターフェースを持ちます。
 
 ### モジュールパス、タイミングチェックとその遅延（P6 の M7）
 

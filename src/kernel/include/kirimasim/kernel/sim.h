@@ -1085,8 +1085,8 @@ public:
     /// evaluated again: in the Active region. Any other variable keeps its
     /// value until the next write.
     void release(Hold level, const SlotPart& part);
-    /// Whether `owner` holds any bit at `level`.
-    [[nodiscard]] bool holdsAny(Hold level, ProcessId owner) const;
+    /// Whether `owner` holds any bit at `level`: of `part` when given.
+    [[nodiscard]] bool holdsAny(Hold level, ProcessId owner, const SlotPart* part = nullptr) const;
     /// Drops the wait of a process that is not running, without ending it:
     /// it runs again only when started, or when it waits again and is
     /// woken.
