@@ -597,14 +597,14 @@ Val Lowerer::eventIsSet(const Val& event, bool set, slang::SourceLocation sl) {
     return emit(set ? Op::Ne : Op::Eq, sir::u2(1), {event.op, constant(event.type, 0).op}, sl);
 }
 
-const ast::Expression& Lowerer::keptValue(const ast::Expression& e) {
+const ast::Expression* Lowerer::keptValue(const ast::Expression& e) {
     const auto* cast = e.as_if<ast::ConversionExpression>();
-    if (cast == nullptr) return e;
+    if (cast == nullptr) return &e;
     const auto& from = *cast->operand().type;
     const auto& to = *e.type;
     if (!from.isIntegral() || !to.isIntegral() || from.getBitWidth() != to.getBitWidth() ||
         (from.isFourState() && !to.isFourState()))
-        return e;
+        return &e;
     return keptValue(cast->operand());
 }
 
@@ -613,7 +613,7 @@ std::optional<sir::SlotRange> Lowerer::eventSlot(const ast::Expression& e) {
     if (isNamedEvent(e) || hasConditionChecks(e)) return std::nullopt;
     // A cast that keeps every value, as that of a checker's typed formal can
     // be, has the changes of its operand.
-    if (const auto& operand = keptValue(e); &operand != &e) return eventSlot(operand);
+    if (const auto* operand = keptValue(e); operand != &e) return eventSlot(*operand);
     // A fixed signal: a static variable or net, or a part of one at a
     // constant position (an element, a bit, a part or a member), whose
     // bits a subscription watches (SCHEDULER_SPEC.md 9.5). Anything else,

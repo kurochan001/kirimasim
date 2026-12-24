@@ -144,7 +144,7 @@ private:
     /// The low bits of `value`, 32 in each, for a variable and its samples.
     void write(const Place& place, std::span<const std::uint32_t> value) {
         auto* words = s_.store_.element(place.variable.slot, place.variable.elem);
-        for (std::uint32_t chunk = 0; 64 * chunk < place.width; ++chunk) {
+        for (std::size_t chunk = 0; 64 * chunk < place.width; ++chunk) {
             std::uint64_t word = value[2 * chunk];
             if (2 * chunk + 1 < value.size()) word |= std::uint64_t{value[2 * chunk + 1]} << 32;
             const auto left = place.width - 64 * chunk;
@@ -172,6 +172,7 @@ private:
     bool holds(Assumption& assumption) {
         const auto& property = s_.properties_[assumption.property];
         const auto& binding = property.binding;
+        if (!property.engine) return true;
         // The set exists at every time step, also that of a checker in a
         // procedure: an attempt begins in each (17.7.2).
         PropertyEngine::Starts starts;

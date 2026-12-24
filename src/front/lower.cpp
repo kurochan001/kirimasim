@@ -4176,7 +4176,7 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
     // A deferred assertion that no procedure holds is in an always_comb
     // (16.4.3). slang gives it an always, as it does a concurrent one.
     const bool deferred = pb.isFromAssertion &&
-                          moduleAssertion(bodyStmt).kind == ast::StatementKind::ImmediateAssertion;
+                          moduleAssertion(bodyStmt)->kind == ast::StatementKind::ImmediateAssertion;
     const auto kind = deferred ? ast::ProceduralBlockKind::AlwaysComb : pb.procedureKind;
     const std::string kindName(ast::toString(kind));
     std::string lower = kindName;

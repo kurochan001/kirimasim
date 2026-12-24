@@ -287,7 +287,7 @@ bool queueProperty(Frame& f, const sir::Process& p, const sir::Instr& in) {
     if (at < ops.size() && ops[at].kind == Operand::Kind::Scope) assertion = ops[at++].id;
     std::vector<std::uint64_t> captured;
     const auto* property = propertyInstance(p, in, 1, at, ops.size(), captured);
-    if (!property) return false;
+    if (!property || !property->id) return false;
     sched_.queueProperty(f.kernelId, *property->id, std::move(captured), assertion);
     return true;
 }
@@ -297,7 +297,7 @@ bool queueProperty(Frame& f, const sir::Process& p, const sir::Instr& in) {
 bool expectProperty(Frame& f, const sir::Process& p, const sir::Instr& in) {
     std::vector<std::uint64_t> captured;
     const auto* property = propertyInstance(p, in, 0, 1, in.operands.size() - 3, captured);
-    if (!property) return false;
+    if (!property || !property->id) return false;
     f.expecting = &in;
     const auto ended = [](void* frame, kernel::Scheduler::ExpectEnd how) {
         auto& waiting = *static_cast<Frame*>(frame);
@@ -315,16 +315,17 @@ bool bindFreeSet(const sir::Process& p) {
     binding.random = &initRngs_[p.instance.index()];
     std::size_t i = 1;
     for (; i < ops.size() && ops[i].kind == Operand::Kind::Slot; ++i) {
-        const auto count = ops[i].numElems != 0
-                               ? ops[i].numElems
-                               : static_cast<std::uint32_t>(sir::elementCount(d_.slot(ops[i].asSlot())));
+        const auto count =
+            ops[i].numElems != 0
+                ? ops[i].numElems
+                : static_cast<std::uint32_t>(sir::elementCount(d_.slot(ops[i].asSlot())));
         for (std::uint32_t k = 0; k < count; ++k)
             binding.variables.push_back({kernelSlot(ops[i].asSlot()), ops[i].firstElem + k});
     }
     for (; i < ops.size(); ++i) {
         const auto site = static_cast<std::uint32_t>(value(ops[i]).a);
         const auto* found = site < propertyOfSite_.size() ? propertyOfSite_[site] : nullptr;
-        if (!found) return false;
+        if (!found || !found->id) return false;
         binding.assumptions.push_back(*found->id);
     }
     return sched_.addFreeSet(std::move(binding));

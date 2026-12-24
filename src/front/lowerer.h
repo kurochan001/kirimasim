@@ -784,7 +784,7 @@ public:
     /// What `$inferred_disable` stands for, or null when it is false.
     const ast::Expression* inferredDisable(const ast::Expression& call);
     /// The assertion that is a module item, under its label.
-    static const ast::Statement& moduleAssertion(const ast::Statement& body);
+    static const ast::Statement* moduleAssertion(const ast::Statement& body);
     bool lowerConcurrentModule(const ast::Statement& body);
     sir::Operand propertyAction(const ast::Statement* action, bool defaultFailure,
                                 slang::SourceLocation sl);
@@ -2076,7 +2076,7 @@ public:
     /// one at a constant position), if it is one.
     std::optional<sir::SlotRange> eventSlot(const ast::Expression& e);
     /// The operand of the casts around `e` that keep every value and bit.
-    static const ast::Expression& keptValue(const ast::Expression& e);
+    static const ast::Expression* keptValue(const ast::Expression& e);
     /// A compact static slot element or a loaded typed named-event value.
     sir::Operand eventOperand(const ast::Expression& e, slang::SourceLocation sl);
     /// `ev.triggered` (15.5.3).

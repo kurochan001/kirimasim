@@ -56,7 +56,7 @@ sir::SlotRange Lowerer::clockingRange(const ast::Expression& expr, sir::Subrouti
         return sir::SlotRange{sir::kNone};
     };
     // An event sees the same changes through a cast that keeps every value.
-    auto bits = staticNetBits(expression ? expr : keptValue(expr), false);
+    auto bits = staticNetBits(expression ? expr : *keptValue(expr), false);
     if (!bits || bits->empty()) return indirect("clocking source without static packed storage");
     if (std::ranges::any_of(*bits,
                             [&](const auto& bit) { return !design_.slot(bit.slot).dims.empty(); }))

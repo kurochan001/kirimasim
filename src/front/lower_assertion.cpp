@@ -282,14 +282,14 @@ const ast::Expression* Lowerer::inferredDisable(const ast::Expression& call) {
 // A concurrent assertion at module scope (16.14) becomes one property
 // process: a clock, an optional disable, actions, and a program over
 // predicate guards (SIR_SPEC, "A module-scope concurrent property").
-const ast::Statement& Lowerer::moduleAssertion(const ast::Statement& body) {
+const ast::Statement* Lowerer::moduleAssertion(const ast::Statement& body) {
     // A label makes a block around the statement (16.4.3, 16.14.5).
     const auto* block = body.as_if<ast::BlockStatement>();
-    return block ? block->body : body;
+    return block ? &block->body : &body;
 }
 
 bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
-    const auto* stmt = &moduleAssertion(body);
+    const auto* stmt = moduleAssertion(body);
     const auto* block = body.as_if<ast::BlockStatement>();
     const auto* assertion = stmt->as_if<ast::ConcurrentAssertionStatement>();
     if (!assertion) return false;
