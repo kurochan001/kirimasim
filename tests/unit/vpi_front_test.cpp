@@ -417,8 +417,10 @@ endmodule
     ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
     const auto& objects = compiled.design().foreignObjects;
     ASSERT_EQ(std::ranges::count_if(objects, [](const auto& o) { return o.udp.has_value(); }), 2);
-    const auto one = std::ranges::find(objects, "top.one", &s::ForeignObject::name);
-    const auto two = std::ranges::find(objects, "top.two", &s::ForeignObject::name);
+    const auto one =
+        std::ranges::find(objects, std::string_view("top.one"), &s::ForeignObject::name);
+    const auto two =
+        std::ranges::find(objects, std::string_view("top.two"), &s::ForeignObject::name);
     ASSERT_NE(one, objects.end());
     ASSERT_NE(two, objects.end());
     const auto& second = *two;
@@ -1060,10 +1062,11 @@ TEST(VpiFront, MalformedCapabilitiesOfPartsFailBeforeRuntimeAllocation) {
     for (unsigned fault = 0; fault < 5; ++fault) {
         SCOPED_TRACE(fault);
         auto design = compiled.design();
-        const auto object =
-            std::ranges::find(design.foreignObjects, "top.n", &s::ForeignObject::name);
+        const auto object = std::ranges::find(design.foreignObjects, std::string_view("top.n"),
+                                              &s::ForeignObject::name);
         ASSERT_NE(object, design.foreignObjects.end());
-        const auto other = std::ranges::find(design.slots, "top.b", &s::Slot::name);
+        const auto other =
+            std::ranges::find(design.slots, std::string_view("top.b"), &s::Slot::name);
         ASSERT_NE(other, design.slots.end());
         s::Instr* reference = nullptr;
         s::Instr* callSite = nullptr;
@@ -1097,7 +1100,7 @@ TEST(VpiFront, MalformedCapabilitiesOfPartsFailBeforeRuntimeAllocation) {
         EXPECT_FALSE(errors.empty());
         if (fault != 2)
             EXPECT_TRUE(std::ranges::contains(
-                errors, "VPI net-part capability differs from physical storage",
+                errors, std::string_view("VPI net-part capability differs from physical storage"),
                 &s::VerifyError::message));
     }
 }

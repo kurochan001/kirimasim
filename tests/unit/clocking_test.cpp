@@ -190,20 +190,25 @@ TEST(Clocking, InvalidRegistrationDoesNotInstallWatchers) {
     const k::ClockingInput valid{{r.source}, {r.target}};
     auto bad = valid;
     bad.source.slot = k::SlotId{10000};
-    EXPECT_EQ(sched.addClockingBlock({{r.clock}}, r.event, {&bad, 1}), k::ClockingError::Invalid);
+    EXPECT_EQ(sched.addClockingBlock(k::WaitItem{{r.clock}}, r.event, {&bad, 1}),
+              k::ClockingError::Invalid);
     bad = valid;
     bad.source.lsb = 65;
     bad.source.width = 1;
-    EXPECT_EQ(sched.addClockingBlock({{r.clock}}, r.event, {&bad, 1}), k::ClockingError::Invalid);
+    EXPECT_EQ(sched.addClockingBlock(k::WaitItem{{r.clock}}, r.event, {&bad, 1}),
+              k::ClockingError::Invalid);
     bad = valid;
     bad.target = bad.source;
-    EXPECT_EQ(sched.addClockingBlock({{r.clock}}, r.event, {&bad, 1}), k::ClockingError::Invalid);
+    EXPECT_EQ(sched.addClockingBlock(k::WaitItem{{r.clock}}, r.event, {&bad, 1}),
+              k::ClockingError::Invalid);
     const std::array duplicate{valid, valid};
-    EXPECT_EQ(sched.addClockingBlock({{r.clock}}, r.event, duplicate), k::ClockingError::Invalid);
+    EXPECT_EQ(sched.addClockingBlock(k::WaitItem{{r.clock}}, r.event, duplicate),
+              k::ClockingError::Invalid);
     ASSERT_EQ(r.registerBlock(), k::ClockingError::None);
     EXPECT_EQ(r.registerBlock(), k::ClockingError::Invalid);
     sched.run();
-    EXPECT_EQ(sched.addClockingBlock({{r.clock}}, sched.addEvent(), {}), k::ClockingError::Invalid);
+    EXPECT_EQ(sched.addClockingBlock(k::WaitItem{{r.clock}}, sched.addEvent(), {}),
+              k::ClockingError::Invalid);
 }
 class ClockingMemory final : public std::pmr::memory_resource {
 public:
@@ -238,7 +243,8 @@ TEST(Clocking, AllocationFailureRollsBackEveryRegistrationStage) {
             const k::ClockingInput input{{src}, {dst}};
             const auto before = memory.live;
             memory.remaining = fail;
-            const auto result = c.scheduler().addClockingBlock({{clk}}, event, {&input, 1});
+            const auto result =
+                c.scheduler().addClockingBlock(k::WaitItem{{clk}}, event, {&input, 1});
             if (fail < 3) {
                 EXPECT_EQ(result, k::ClockingError::ResourceLimit);
                 EXPECT_EQ(memory.live, before);
@@ -266,7 +272,7 @@ TEST(Clocking, ValidateAllAlternativesBeforeRegisteringTheBlock) {
     EXPECT_EQ(add({{{r.secondTarget}}, k::ClockingCondition{1, {}}}), k::ClockingError::Invalid);
     ASSERT_EQ(add({{{r.secondTarget}}}), k::ClockingError::None);
     const k::ClockingInput collision{{r.secondSource}, {r.secondTarget}};
-    EXPECT_EQ(sched.addClockingBlock({{r.clock}}, sched.addEvent(), {&collision, 1}),
+    EXPECT_EQ(sched.addClockingBlock(k::WaitItem{{r.clock}}, sched.addEvent(), {&collision, 1}),
               k::ClockingError::Invalid);
     const std::array<std::uint64_t, 1> initial{7};
     EXPECT_EQ(sched.addSampledInput({r.secondSource}, r.secondTarget, initial, {}),
@@ -295,7 +301,7 @@ TEST(SampledValues, RegistrationProtectsBothClockingAndSampleStorage) {
             ASSERT_EQ(sched.addSampledInput({r.source}, current, initial, history),
                       k::ClockingError::None);
             const k::ClockingInput collision{{r.source}, {previous}};
-            EXPECT_EQ(sched.addClockingBlock({{r.clock}}, r.event, {&collision, 1}),
+            EXPECT_EQ(sched.addClockingBlock(k::WaitItem{{r.clock}}, r.event, {&collision, 1}),
                       k::ClockingError::Invalid);
             ASSERT_EQ(r.registerBlock(), k::ClockingError::None);
         } else {
