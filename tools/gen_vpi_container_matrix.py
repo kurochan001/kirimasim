@@ -637,6 +637,32 @@ $put(m["a"].s, "m", 1); $display("%0d %0d %s", o.next.n, o.n, o.s); run(o); end 
        *['error VPI write to readonly or unsupported net target'] * 2,
        *['error this argument has only the value of a string: VPI writes the variable'] * 2,
        "5 '{3, 4} m t"])
+    # The variables of a frame, which are not constant for the call. A reference
+    # is what it refers to.
+    yield ('frame', '''module top; string g = "g"; int z[$] = '{4, 5}; class box; int l[$] = '{1, 2}; endclass
+box o = new; task automatic run(ref int r[$], input int d[], const ref int k[$],
+const ref string u); int q[$] = '{7, 8, 9}, m[int] = '{3: 1}; string s[$] = '{"a", "b"}; int n[][$] = '{'{1}, '{2, 3}};
+$facts("frame q"); $facts("frame r"); $facts("frame n", 1); $facts("frame m", 3);
+$put("frame q", 1, "101", 1); $put("frame d", 0, "110", 1); $put("frame m", 3, "111", 1);
+$put("frame n", 1, 1, "1", 1); $put("frame s", 0, "new", 1); $put("frame r", 1, "11", 1);
+$put("frame k", 0, "11", 1); $put("frame u", "no", 1); $put("frame q", 0, "1", 2, 1); $watch("frame q", 0, "q", 1);
+#2 $display("%p %p %p %p %p %p", q, d, m, n, s, r); endtask
+initial begin run(z, '{1, 2}, z, g); run(o.l, '{1}, z, g);
+$display("%p %p %s", z, o.l, g); end endmodule
+''',
+      [line for r, d in (("'{4, 3}", "'{6, 2}"), ("'{1, 2}", "'{6}")) for line in (
+          'q vpiRegArray size 3 constant 0 ranges 0:2 indices in nothing',
+          'r vpiRegArray size 2 constant 0 ranges 0:1 indices in nothing',
+          'n[1] vpiRegArray size 2 constant 0 ranges 0:1 indices 1 in n',
+          'm[3] vpiIntVar size 32 constant 0 ranges 31:0 indices 3 in m',
+          # The queue of an object, which is behind the second reference.
+          *['error VPI write to readonly or unsupported net target'] * (r == "'{1, 2}"),
+          # Through `const ref`.
+          *['error VPI write to readonly or unsupported net target'] * 2,
+          'error vpi_put_value cannot delay a write to an automatic variable',
+          'error vpi_register_cb cannot monitor an automatic variable',
+          "'{7, 5, 9} %s '{3:7} '{'{1}, '{2, 1}} '{\"new\", \"b\"} %s" % (d, r))]
+      + ["'{4, 3} '{1, 2} g"])
     # The element of a container that an argument was is no longer known after
     # the call; that of a variable is.
     yield ('after', '''module top; int z[$] = '{4, 5}; int o[string][$];

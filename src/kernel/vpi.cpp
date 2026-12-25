@@ -580,13 +580,17 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
             fail("this argument has only the value of a string: VPI writes the variable");
             return false;
         }
+        if (!binding.writable) {
+            fail("VPI write to readonly or unsupported net target");
+            return false;
+        }
         if (!handleWord(target)) return false;
         auto whole = binding;
         whole.slot.lsb = 0;
         whole.rootWidth = whole.slot.width = 64;
         if (!binding.read)
             context.scheduler().write(whole.slot, &value.words.front().a);
-        else if (!binding.writable || !binding.write || !binding.write(whole, value.words)) {
+        else if (!binding.write || !binding.write(whole, value.words)) {
             fail("expired or readonly VPI binding");
             return false;
         }

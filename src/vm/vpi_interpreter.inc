@@ -833,9 +833,9 @@ bool prepareVpi() {
         info.binding.isSlot = !opaque;
         // 14.13, 14.16: only the clocking event and synchronous drives write
         // the variables of a clocking block.
-        info.binding.writable = (!opaque || sir::isContainer(slot.type)) &&
-                                slot.kind == sir::SlotKind::Var &&
-                                !clocking.contains(declaration.scope);
+        info.binding.writable =
+            (!opaque || sir::isContainer(slot.type) || slot.type.kind == sir::TypeKind::String) &&
+            slot.kind == sir::SlotKind::Var && !clocking.contains(declaration.scope);
         info.binding.net = slot.kind != sir::SlotKind::Var;
         info.binding.netWritable = declaration.netWritable;
         info.binding.slot = {kernelSlot(declaration.slot), 0, 0, info.type.width};

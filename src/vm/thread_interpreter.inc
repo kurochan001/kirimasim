@@ -573,6 +573,8 @@ std::optional<kernel::VpiVariableView> variableView(std::uint64_t thread, std::u
         b = {};
         return view;
     }
+    // `const ref` is a matter of the reference (13.5.2).
+    b.writable = b.writable && !readonlyRef(r);
     if (isFrameRef(r)) {
         b.read = &readForeignBinding;
         b.first = r.a;
@@ -580,9 +582,10 @@ std::optional<kernel::VpiVariableView> variableView(std::uint64_t thread, std::u
         b.generation = isScopedRef(r) ? 0 : detail::OrdinaryReference::generation(r);
         return view;
     }
+    const bool writable = b.writable;
     b = {};
     b.isSlot = view.kind == 0;
-    b.writable = !variable.readonly && view.kind == 0;
+    b.writable = writable;
     b.rootWidth = foreignType(d_.slot(refSlot(r)).type).width;
     b.slot = {kernelSlot(refSlot(r)), refElem(r), 0, view.type.width};
     return view;
