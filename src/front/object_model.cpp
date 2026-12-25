@@ -216,6 +216,7 @@ public:
             }
         for (const auto& [name, method] : methods_)
             finish(method);
+        joinLabels();
         std::map<Source, std::vector<sir::ModelHome>> homes;
         for (const auto& [symbol, places] : l_.homes_)
             if (classAround(*symbol) != nullptr) {
@@ -232,6 +233,23 @@ public:
     }
 
 private:
+    /// 39.3.1: what a label names is the assertion itself, and slang has a
+    /// block there, which an argument of a control task stands for.
+    void joinLabels() {
+        std::map<Row, Row> meant;
+        for (const auto& [row, symbol] : named_)
+            if (const auto known = labels_.find(symbol); known != labels_.end()) {
+                rows_[row].declared.clear();
+                meant.emplace(row, known->second);
+            }
+        if (meant.empty()) return;
+        for (auto& row : rows_)
+            for (auto& link : row.links)
+                for (auto& target : link.rows)
+                    if (const auto known = meant.find(target); known != meant.end())
+                        target = known->second;
+    }
+
     using Row = std::uint32_t;
     Lowerer& l_;
     std::map<Row, sir::ModelExecution> executions_;
@@ -288,6 +306,10 @@ private:
     };
     std::vector<Computed> computed_;
     const ast::Expression* queue_ = nullptr;
+    /// The assertions by the blocks that slang makes of their labels, and the
+    /// rows that arguments have for such blocks.
+    std::map<const ast::Symbol*, Row> labels_;
+    std::vector<std::pair<Row, const ast::Symbol*>> named_;
     std::map<const ast::Expression*, std::pair<sir::SubroutineId, sir::TempId>> parts_;
     Lowerer::Judgements judgements_;
     int depth_ = 0;
@@ -2526,8 +2548,10 @@ private:
                     each(block.body, scope, [&](Row part) { inner = part; });
                     // The label of an assertion is its name (39.3.1).
                     if (inner != kNoRow && isAssertion(rows_[inner].type) &&
-                        classAround(*block.blockSymbol) == nullptr)
+                        classAround(*block.blockSymbol) == nullptr) {
                         rows_[inner].declared = l_.foreignPath(*block.blockSymbol);
+                        labels_.emplace(block.blockSymbol, inner);
+                    }
                     // 37.12, detail 2: a loop with variables of its own is a scope.
                     if (inner != kNoRow && !block.blockSymbol->empty())
                         places(inner, s, Part::Scope);
@@ -3151,6 +3175,8 @@ private:
             const auto row =
                 declared(*symbol, symbol->kind == ast::SymbolKind::Modport ? vpi::N(vpi::Modport)
                                                                            : scopeType(*symbol));
+            // The label of an assertion that may only follow.
+            if (symbol->kind == ast::SymbolKind::StatementBlock) named_.emplace_back(row, symbol);
             return row;
         }
         if (path.size() == 1)

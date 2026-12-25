@@ -371,34 +371,43 @@ def position(design, text):
 
 
 def cases():
-    for make in CONTENTS:
-        for place, (head, tail, path) in PLACES.items():
-            c = make()
-            if place in ('package', 'unit') and not c.package or place == 'program' and any(
-                    line.startswith('always') for line in c.source):
-                continue
-            body = '\n'.join([head, *c.setup, *c.source, tail])
-            wide = place in ('interface', 'program', 'package', 'unit')
-            design = '\n'.join(([body] if wide else []) + ['module top;'] +
-                               (['held u();'] if place in ('interface', 'program') else []) +
-                               (['import pack::*;'] if place == 'package' else []) +
-                               ([] if wide else [body]) +
-                               ['initial #1 $assertions(' +
-                                ', '.join(f'"{path}{"" if path[-1] == ":" else "."}{name}"'
-                                          if name else f'"{path}"'
-                                          for name, _ in [('', ''), *c.tasks]) +
-                                (', "top");' if wide else ');'),
-                                'initial #2 $total;', 'endmodule', ''])
-            lines = [path]
-            for kind in ('SequenceDecl', 'PropertyDecl', 'LetDecl'):
-                lines += c.declared.get(kind, [])
-            total = 0
-            for text, before, within, after, uses in c.asserted:
-                lines += [f'{before}{path}{within} at {position(design, text)}{after}', *uses]
-                total += 1 + len(uses)
-            lines.append(f' concurrent {c.concurrent}')
-            for name, shown in c.tasks:
-                lines += [f'{path}{"" if path[-1] == ":" else "."}{name}', shown, ' concurrent 0']
-            if wide:  # 39.3.1: not what an instance in it has.
-                lines += ['top', ' concurrent 0']
-            yield f'{make.__name__}_in_{place}', design, [*lines, f'total {total}']
+    # A control task that names the assertions before the design comes to them
+    # changes nothing about them (20.11).
+    ways = [(make, place, False) for make in CONTENTS for place in PLACES]
+    ways += [(make, place, True) for make in (asserted_properties, immediate)
+             for place in ('module', 'interface', 'generate')]
+    for make, place, named in ways:
+        head, tail, path = PLACES[place]
+        c = make()
+        if place in ('package', 'unit') and not c.package or place == 'program' and any(
+                line.startswith('always') for line in c.source):
+            continue
+        body = '\n'.join([head, *c.setup, *c.source, tail])
+        wide = place in ('interface', 'program', 'package', 'unit')
+        labels = [f'{path}{within}.{before.split()[1]}' for _, before, within, _, _ in c.asserted
+                  if named and before.split()[1] != 'NULL']
+        design = '\n'.join(([body] if wide else []) + ['module top;'] +
+                           ([f'initial $assertkill(0, {", ".join(labels)});'] if named else []) +
+                           (['held u();'] if place in ('interface', 'program') else []) +
+                           (['import pack::*;'] if place == 'package' else []) +
+                           ([] if wide else [body]) +
+                           ['initial #1 $assertions(' +
+                            ', '.join(f'"{path}{"" if path[-1] == ":" else "."}{name}"'
+                                      if name else f'"{path}"'
+                                      for name, _ in [('', ''), *c.tasks]) +
+                            (', "top");' if wide else ');'),
+                            'initial #2 $total;', 'endmodule', ''])
+        lines = [path]
+        for kind in ('SequenceDecl', 'PropertyDecl', 'LetDecl'):
+            lines += c.declared.get(kind, [])
+        total = 0
+        for text, before, within, after, uses in c.asserted:
+            lines += [f'{before}{path}{within} at {position(design, text)}{after}', *uses]
+            total += 1 + len(uses)
+        lines.append(f' concurrent {c.concurrent}')
+        for name, shown in c.tasks:
+            lines += [f'{path}{"" if path[-1] == ":" else "."}{name}', shown, ' concurrent 0']
+        if wide:  # 39.3.1: not what an instance in it has.
+            lines += ['top', ' concurrent 0']
+        yield (f'{make.__name__}{"_named" if named else ""}_in_{place}', design,
+               [*lines, f'total {total}'])
