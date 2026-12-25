@@ -101,6 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `%p` prints containers of structures that have a container as a member, such as `'{'{a:1, q:'{2, 3}}}`, which stopped with an internal error (#377), and containers of containers of structures, such as `rec q[$][$]` (21.2.1.7).
 - `push_back`, `push_front`, `insert` and `pop_front` of a queue whose elements are containers of structures take and give a whole element (7.10.2).
 - An array of class handles that is a property of an object, or a row of one, can be passed by reference. It stopped with an internal error (13.5.2, #386).
+- An element that a fixed-size array does not have, passed by reference or called with a method, as in `q[k].push_back(v)`, reads as the default of its type and ignores writes. It stopped with an internal error (7.4.5, 13.5.2, #385).
 
 ## [0.7.3] - 2026-12-24
 

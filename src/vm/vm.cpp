@@ -4801,6 +4801,21 @@ private:
     static bool isRowElementRef(W4 r) {
         return isHeapRef(r) && (r.b & heapRefKind) == rowElementRefFlag;
     }
+    /// What ref.make gives for an element that its array does not have: a
+    /// property's cell of no object, which reads the default of the type and
+    /// ignores writes (SIR_SPEC.md 8). One of a container names its type in
+    /// the place of a layout, at a word that no cell has.
+    W4 missingElement(const sir::Instr& in, sir::Type type) {
+        if (options_.boundsCheck) invalidBounds(in);
+        W4 r{0, (std::uint64_t{1} << 63) | propertyRefFlag};
+        if (sir::isContainer(type))
+            r.b |= (std::uint64_t{heapPlan().containers()[type.detail.index()].index()} + 1) << 1 |
+                   (refWordLimit - 1) << refWordShift;
+        return r;
+    }
+    static bool missingContainer(W4 r) {
+        return isPropertyRef(r) && r.a == 0 && refWord(r) == refWordLimit - 1;
+    }
     static bool invalidQueueRef(W4 r) {
         return isHeapRef(r) && r.a == 0 && (r.b & heapRefKind) == invalidQueueRefFlag;
     }
@@ -5617,6 +5632,11 @@ private:
     // bits. The offset includes the words of any associative key.
     bool selectCellElement(Frame& f, const sir::Instr& in, W4& r, const sir::FrameVar& fv,
                            std::optional<std::uint32_t> element) {
+        if (missingContainer(r)) return true;
+        if (!element && sir::isContainer(fv.target)) {
+            r = missingElement(in, fv.target);
+            return true;
+        }
         if (!element) {
             // An invalid inner index has the leaf type's own default.
             // There is no selected element of the declared row default.
@@ -5667,6 +5687,8 @@ private:
         return r;
     }
     kernel::HeapResult<kernel::HeapTypeId> receiverType(W4 r) const {
+        if (missingContainer(r))
+            return {kernel::HeapTypeId{static_cast<std::uint32_t>(r.b >> 1) - 1}, {}};
         if (isHeapRef(r)) {
             const auto w = heap_.describeWord(refLayout(r), refWord(r));
             return {w.value.nested, w.status};
@@ -5682,6 +5704,10 @@ private:
         return t;
     }
     bool readReceiver(Frame& f, const sir::Instr& in, W4 r, kernel::ContainerToken& out) {
+        if (missingContainer(r)) {
+            out = {};
+            return true;
+        }
         if (isHeapRef(r)) {
             const auto nested = heap_.readNested(refLayout(r), kernel::CellToken{r.a}, refWord(r));
             if (!heapStatus(f, in, nested.status)) return false;
@@ -5693,6 +5719,7 @@ private:
         return true;
     }
     bool storeReceiver(Frame& f, const sir::Instr& in, W4 r, kernel::ContainerToken value) {
+        if (missingContainer(r)) return true;
         if (isHeapRef(r))
             return heapStatus(
                 f, in, heap_.storeNested(refLayout(r), kernel::CellToken{r.a}, refWord(r), value));
@@ -6070,7 +6097,7 @@ private:
                 return true;
             }
             const auto layout = refLayout(ref);
-            if (ref.a == 0 && layout == kernel::kNone) {
+            if (missingContainer(ref) || (ref.a == 0 && layout == kernel::kNone)) {
                 fillDefault(&temp(in.result), in.type);
                 return true;
             }
@@ -11407,12 +11434,8 @@ private:
                         const std::optional<std::uint32_t> el =
                             elementOf(d_.slot(o.asSlot()).dims, ops, 1);
                         if (!el) {
-                            if (foreign) {
-                                set(W4{0, UINT64_MAX});
-                                return true;
-                            }
-                            fail(p, "ref to an element outside its array");
-                            return false;
+                            set(foreign ? W4{0, UINT64_MAX} : missingElement(in, target));
+                            return true;
                         }
                         e = *el;
                     }
@@ -11432,12 +11455,8 @@ private:
                             return true;
                         }
                         if (!el) {
-                            if (foreign) {
-                                set(W4{0, UINT64_MAX});
-                                return true;
-                            }
-                            fail(p, "ref to an element outside its array");
-                            return false;
+                            set(foreign ? W4{0, UINT64_MAX} : missingElement(in, fv.target));
+                            return true;
                         }
                         if (isFrameRef(r)) {
                             const std::optional<W4> moved =
@@ -11472,12 +11491,8 @@ private:
                     if (!fv.dims.empty() && ops.size() > 1) {
                         const auto selected = elementOf(fv.dims, ops, 1);
                         if (!selected) {
-                            if (foreign) {
-                                set(W4{0, UINT64_MAX});
-                                return true;
-                            }
-                            fail(p, "ref to an element outside its array");
-                            return false;
+                            set(foreign ? W4{0, UINT64_MAX} : missingElement(in, target));
+                            return true;
                         }
                         element = *selected;
                     }
@@ -11500,12 +11515,8 @@ private:
                     if (ops.size() > 1) {
                         const std::optional<std::uint32_t> el = elementOf(fv.dims, ops, 1);
                         if (!el) {
-                            if (foreign) {
-                                set(W4{0, UINT64_MAX});
-                                return true;
-                            }
-                            fail(p, "ref to an element outside its array");
-                            return false;
+                            set(foreign ? W4{0, UINT64_MAX} : missingElement(in, target));
+                            return true;
                         }
                         at += std::size_t{*el} * chunksOf(fv.type);
                     }

@@ -71,6 +71,23 @@ endmodule
         result = bounded_run.run([exe, "--bounds-check=warn", str(path)], cwd=tmp, timeout=30)
         if result.returncode or result.stdout != "1 0 1\n" or "warning:" in result.stderr:
             failures.append(f"unevaluated select: {result.stdout}{result.stderr}")
+        # A reference tells of its index once, where it is made (SIR_SPEC.md 8).
+        path.write_text("""module top;
+  int number[2], queue[2][$], at = 2;
+  task automatic use_it(ref int x); x = 1; x = x + 1; endtask
+  task automatic pass(ref int r[2]); use_it(r[at]); endtask
+  initial begin
+    use_it(number[at]);
+    pass(number);
+    queue[at].push_back(1);
+    $display("%0d", queue[1].size());
+  end
+endmodule
+""")
+        result = bounded_run.run([exe, "--bounds-check=warn", str(path)], cwd=tmp, timeout=30)
+        lines = re.findall(r":(\d+):\d+: warning: ", result.stderr)
+        if result.returncode or result.stdout != "0\n" or lines != ["6", "4", "8"]:
+            failures.append(f"references: {result.stdout}{result.stderr}")
         path.write_text("""module top;
   logic choose;
   logic [3:0] result;

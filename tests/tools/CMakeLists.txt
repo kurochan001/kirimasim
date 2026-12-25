@@ -11,6 +11,9 @@ set_tests_properties(tools/gen_matching_specialization_matrix PROPERTIES LABELS 
 add_test(NAME tools/gen_missing_element_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_missing_element_matrix.py --check)
 set_tests_properties(tools/gen_missing_element_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_missing_reference_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_missing_reference_matrix.py --check)
+set_tests_properties(tools/gen_missing_reference_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_real_event_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_real_event_matrix.py --check)
 set_tests_properties(tools/gen_real_event_matrix PROPERTIES LABELS Tools)
