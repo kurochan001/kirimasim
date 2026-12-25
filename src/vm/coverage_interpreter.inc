@@ -42,6 +42,9 @@ kernel::CoverageAccess& coverageAccess() {
                     arm == sir::kAssertionArms.front() ||
                     (arm.starts_with("state@") && arm != "state@other" && arm != "state@unknown"));
     }
+    for (const auto& toggle : d_.codeToggles)
+        access.addSignal(kernelSlot(toggle.slot), rows.at(d_.codePoints[toggle.first].instance),
+                         toggle.first);
     return access;
 }
 /// A point as a saved file names it: by its instance, its place and its arm.

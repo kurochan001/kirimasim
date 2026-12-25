@@ -22,6 +22,7 @@ struct StateVectorPragma {
     /// The signals, the most significant first; more than one is a concatenation.
     std::vector<std::string_view> signals;
     std::optional<std::pair<std::uint32_t, std::uint32_t>> range;  ///< Of a part-select.
+    std::string_view name;         ///< Of a part-select or a concatenation.
     std::string_view enumeration;  ///< Empty: the declaration of the signal gives it.
     slang::SourceLocation location;
     bool malformed = false;

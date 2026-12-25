@@ -310,6 +310,8 @@ private:
     /// rows that arguments have for such blocks.
     std::map<const ast::Symbol*, Row> labels_;
     std::vector<std::pair<Row, const ast::Symbol*>> named_;
+    /// The code points of the instance that is being given, if it has any.
+    const Lowerer::CodeSites* sites_ = nullptr;
     std::map<const ast::Expression*, std::pair<sir::SubroutineId, sir::TempId>> parts_;
     Lowerer::Judgements judgements_;
     int depth_ = 0;
@@ -2524,7 +2526,16 @@ private:
         if (s.kind != ast::StatementKind::Block) label(row, s);
         // A block that slang made has the row of the statement in it, which
         // knows its places already.
-        if (row != kNoRow) places(row, s);
+        if (row == kNoRow) return row;
+        places(row, s);
+        if (!Lowerer::countedStatement(s)) return row;
+        rows_[row].coverable = true;
+        if (sites_ == nullptr) return row;
+        const auto find = [&](const auto& points, std::uint32_t& to) {
+            if (const auto known = points.find(&s); known != points.end()) to = known->second;
+        };
+        find(sites_->lines, rows_[row].point);
+        find(sites_->assertions, rows_[row].outcomes);
         return row;
     }
     Row statementRow(const ast::Statement& s, Row scope) {
@@ -3602,8 +3613,74 @@ private:
         assignedParameters(row, *child);
         ports(row, *child);
         defaults(row, child->body);
+        const auto id = l_.instanceAround(child->body);
+        const auto sites = id ? l_.codeSites_.find(*id) : l_.codeSites_.end();
+        const auto* around =
+            std::exchange(sites_, sites != l_.codeSites_.end() ? &sites->second : nullptr);
         members(child->body, row);
+        sites_ = around;
+        if (id) machines(row, child->body, *id);
         return row;
+    }
+    /// 40.5.2: the state machines of an instance, which are those of its coverage.
+    void machines(Row row, const ast::InstanceBodySymbol& body, sir::InstanceId instance) {
+        const auto* around = std::exchange(place_, &body);
+        for (const auto& machine : l_.stateMachines(instance)) {
+            if (!machine.reason.empty()) continue;
+            const auto fsm = make(vpi::Fsm, machine.place, row);
+            rows_[fsm].name = machine.name;
+            text(fsm, vpi::FullName, rows_[row].declared + "." + machine.name);
+            link(row, 0, fsm);
+            link(fsm, vpi::FsmStateExpression,
+                 stateExpression(machine, body.getCompilation(), row));
+            for (std::size_t i = 0; i < machine.fsm.states.size(); ++i) {
+                const auto state = make(vpi::FsmHandle, machine.place, row);
+                rows_[state].value = machine.fsm.states[i];
+                rows_[state].coverable = true;
+                if (machine.point != UINT32_MAX)
+                    rows_[state].point = machine.point + static_cast<std::uint32_t>(i);
+                link(fsm, vpi::FsmStates, state);
+            }
+        }
+        place_ = around;
+    }
+    /// What holds the state of a machine, as the source would write it.
+    Row stateExpression(const Lowerer::StateMachine& machine, ast::Compilation& compilation,
+                        Row scope) {
+        const slang::SourceRange at(machine.place, machine.place);
+        const auto bound = [&](std::int32_t n) -> const ast::Expression& {
+            return *compilation.emplace<ast::IntegerLiteral>(
+                compilation, compilation.getIntType(),
+                slang::SVInt(32, static_cast<std::uint64_t>(static_cast<std::int64_t>(n)), true),
+                true, at);
+        };
+        const auto vector = [&](slang::bitwidth_t width, bool four) -> const ast::Type& {
+            return compilation.getType(width, four ? ast::IntegralFlags::FourState
+                                                   : ast::IntegralFlags::TwoState);
+        };
+        std::vector<ast::Expression*> parts;
+        slang::bitwidth_t width = 0;
+        bool four = false;
+        for (const auto* one : machine.registers) {
+            ast::Expression* e = compilation.emplace<ast::NamedValueExpression>(*one, at);
+            const bool known = one->getType().isFourState();
+            if (machine.range) {
+                const auto element =
+                    one->getType().getBitWidth() / one->getType().getFixedRange().width();
+                e = compilation.emplace<ast::RangeSelectExpression>(
+                    ast::RangeSelectionKind::Simple,
+                    vector(static_cast<slang::bitwidth_t>(machine.range->width() * element), known),
+                    *e, bound(machine.range->left), bound(machine.range->right), at);
+            }
+            width += e->type->getBitWidth();
+            four = four || known;
+            parts.push_back(e);
+        }
+        if (parts.size() == 1) return expression(*parts.front(), scope);
+        return expression(*compilation.emplace<ast::ConcatenationExpression>(
+                              vector(width, four),
+                              compilation.copyFrom(std::span<ast::Expression* const>(parts)), at),
+                          scope);
     }
     void definition(Row row, const ast::InstanceSymbol& symbol) {
         const auto at = l_.loc(symbol.getDefinition().location);
@@ -4314,8 +4391,10 @@ private:
                 case K::ProceduralBlock: {
                     const auto& block = member.as<ast::ProceduralBlockSymbol>();
                     if (block.isFromAssertion) {
-                        // An assertion of a module has no process there.
-                        each(block.getBody(), scope, [](Row) {});
+                        // An assertion of a module has no process there, so
+                        // that none executes it as a statement.
+                        each(block.getBody(), scope,
+                             [&](Row row) { rows_[row].coverable = false; });
                         break;
                     }
                     using P = ast::ProceduralBlockKind;

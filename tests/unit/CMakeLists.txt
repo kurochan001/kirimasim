@@ -103,7 +103,8 @@ target_sources(kirimasim_unit_tests PRIVATE strength_format_test.cpp strength_di
 target_sources(kirimasim_unit_tests PRIVATE module_path_test.cpp)
 target_sources(kirimasim_unit_tests PRIVATE module_path_sir_test.cpp)
 target_sources(kirimasim_unit_tests PRIVATE timing_check_test.cpp)
-target_sources(kirimasim_unit_tests PRIVATE gate_delay_test.cpp delay_choice_test.cpp)
+target_sources(kirimasim_unit_tests PRIVATE gate_delay_test.cpp delay_choice_test.cpp
+               vpi_coverage_model_test.cpp)
 target_sources(kirimasim_unit_tests PRIVATE load_point_test.cpp)
 target_sources(kirimasim_unit_tests PRIVATE sdf_reader_test.cpp)
 target_sources(kirimasim_unit_tests PRIVATE module_path_observation_test.cpp)

@@ -205,6 +205,12 @@ void Lowerer::prepareCodeCoverage() {
         p.ordinal = next[{p.kind, p.instance, p.loc.file, p.loc.line, p.loc.column}]++;
 }
 
+bool Lowerer::countedStatement(const ast::Statement& s) {
+    using K = ast::StatementKind;
+    return s.kind != K::VariableDeclaration && s.kind != K::List && s.kind != K::Block &&
+           s.kind != K::Empty && s.kind != K::Invalid && startOf(s).valid();
+}
+
 void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, CodeSites& sites) {
     const auto point = [&](slang::SourceLocation sl, std::string kind, std::string arm = {},
                            std::string reason = {}) {
@@ -279,11 +285,9 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
             initializer(s.as<ast::VariableDeclStatement>().symbol);
             return;
         }
-        if (s.kind == K::List || s.kind == K::Block || s.kind == K::Empty || s.kind == K::Invalid)
-            return;
         const auto sl = startOf(s);
         checkStack(sl);
-        if (!sl.valid()) return;
+        if (!countedStatement(s)) return;
         if (lineCoverage_ && &s != item) sites.lines.emplace(&s, point(sl, "line"));
         if (assertionCoverage_ && isAssertion(s)) {
             sites.assertions.emplace(&s, static_cast<std::uint32_t>(design_.codePoints.size()));

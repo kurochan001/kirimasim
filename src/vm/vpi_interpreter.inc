@@ -395,6 +395,9 @@ void vpiModel(std::vector<kernel::VpiModelObject>& rows, std::vector<std::string
         }
         row.computes = source.evaluator != sir::kNone;
         row.effects = source.effects;
+        row.coverable = source.coverable;
+        row.point = source.point;
+        row.outcomes = source.outcomes;
         row.delays = delayChoices(source.delays);
         row.numbers.reserve(source.numbers.size());
         for (const auto& number : source.numbers)
@@ -886,6 +889,9 @@ bool prepareVpi() {
                      return self.d_.loadPoints.empty() ? nullptr : &self.sdfDesign();
                  },
                  static_cast<unsigned>(d_.delayMember + 1)});
+    vpi_.coverage({this, [](void* vm) -> kernel::CoverageAccess& {
+                       return static_cast<Interpreter*>(vm)->coverageAccess();
+                   }});
     vpi_.expressions(
         {this,
          [](void* owner, std::uint32_t row, kernel::VpiValue& value, std::string& text) {

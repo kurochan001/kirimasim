@@ -5698,6 +5698,17 @@ void verifyObjectModel(const Design& design, std::vector<VerifyError>& errors) {
                 fail(i, "a value that its evaluator does not have after each call");
         }
         if (row.delays.size() > 3) fail(i, "more than three delays");
+        const auto* point =
+            row.point < design.codePoints.size() ? &design.codePoints[row.point] : nullptr;
+        if (row.point != UINT32_MAX &&
+            (!row.coverable || point == nullptr || (point->kind != "line" && point->kind != "fsm")))
+            fail(i, "a code point that does not count this row");
+        // The six of an assertion are together (ASSERTION_COVERAGE_SPEC).
+        if (row.outcomes != UINT32_MAX &&
+            (row.outcomes >= design.codePoints.size() ||
+             design.codePoints[row.outcomes].kind != "assertion" ||
+             design.codePoints[row.outcomes].arm != kAssertionArms.front()))
+            fail(i, "no six code points of an assertion");
         if (row.site != UINT32_MAX && !sites.insert(row.site).second)
             fail(i, "a second row for one call");
         for (const auto process : row.overrides)

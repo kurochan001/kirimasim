@@ -1018,6 +1018,7 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
             h.fail("unsupported property of a scheduled VPI event");
             return 0;
         }
+        if (const auto number = h.coverageNumber(handle, property)) return *number;
         if (object->timing) return timingProperty(h, property, *object);
         if (property == vpiObjId && object->kind != Kind::Model) {
             const auto identity = h.objectIdentity(handle);
@@ -1158,6 +1159,8 @@ constexpr ConstantName constantNames[] = {
     KIRIMASIM_VPI_NAME(vpiType, vpiConstrIf),
     KIRIMASIM_VPI_NAME(vpiType, vpiConstrIfElse),
     KIRIMASIM_VPI_NAME(vpiType, vpiConstrForEach),
+    KIRIMASIM_VPI_NAME(vpiType, vpiFsm),
+    KIRIMASIM_VPI_NAME(vpiType, vpiFsmHandle),
     KIRIMASIM_VPI_NAME(vpiType, vpiSoftDisable),
     KIRIMASIM_VPI_NAME(vpiType, vpiPropertyDecl),
     KIRIMASIM_VPI_NAME(vpiType, vpiAssertion),
@@ -2536,6 +2539,7 @@ PLI_INT32 control(PLI_INT32 operation, va_list& args) {
             return 1;
         }
         if (const auto done = x.controlAssertion(operation, args)) return *done;
+        if (const auto done = x.controlCoverage(operation, args)) return *done;
         if (operation != vpiFinish && operation != vpiStop) {
             x.fail("unsupported VPI control operation");
             return 0;

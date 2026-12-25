@@ -480,6 +480,19 @@ struct Vpi::Impl {
     void findLoads(Loads& made, const PortBits& to, const PortBits* from);
     // Delays (vpi_delay.cpp).
     VpiDelays delaySource;
+    // Coverage (vpi_coverage.cpp).
+    VpiCoverage coverageSource;
+    struct Covered;
+    /// What an object holds for coverage, or nothing for one that holds nothing.
+    std::optional<Covered> coveredBy(vpiHandle);
+    void coveredStatements(std::uint32_t row, Covered&);
+    void coveredRow(std::uint32_t row, Covered&);
+    /// The scope of the coverage functions that an instance is.
+    std::optional<std::uint32_t> coverageScope(vpiHandle);
+    /// A property of 40.5.2, or nothing for another one.
+    std::optional<PLI_INT32> coverageNumber(vpiHandle, PLI_INT32 property);
+    /// What vpi_control returns, or nothing for an operation of something else.
+    std::optional<PLI_INT32> controlCoverage(PLI_INT32 operation, va_list& args);
     std::map<std::array<std::uint32_t, 3>, std::optional<Loads>> portLoads;
     /// A value for each of min:typ:max; those of a limit have a sign.
     using DelayMembers = std::array<std::uint64_t, 3>;

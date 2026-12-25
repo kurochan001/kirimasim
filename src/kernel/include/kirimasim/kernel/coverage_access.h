@@ -52,11 +52,27 @@ public:
     /// The scope holds a signal of this type that has no counts.
     void addUnmeasured(Type type, std::uint32_t scope);
 
+    /// The bits of a signal of the scope: the point for the rises of the
+    /// lowest one, then two for each bit.
+    void addSignal(SlotId slot, std::uint32_t scope, std::uint32_t first);
+
     std::int32_t control(std::int32_t control, std::int32_t type, std::int32_t extent, Target);
     std::int32_t maximum(std::int32_t type, std::int32_t extent, Target) const;
     std::int32_t covered(std::int32_t type, std::int32_t extent, Target);
     std::int32_t save(std::int32_t type, std::string_view name);
     std::int32_t merge(std::int32_t type, std::string_view name);
+
+    // What VPI asks of one object (40.5).
+    std::optional<std::uint32_t> scopeNamed(std::string_view path) const;
+    /// The point of the lowest bit of a signal declared in this scope, or in
+    /// a block of it that is no scope here.
+    std::optional<std::uint32_t> signal(SlotId slot, std::string_view scope) const;
+    /// The control of some points alone, which are all of this type.
+    std::int32_t controlPoints(std::int32_t control, std::vector<std::uint32_t> points);
+    std::uint64_t times(std::uint32_t point) const { return coverage_.codeCounts()[point]; }
+    bool bothValues(std::uint32_t point) const { return coverage_.valuesSeen(point) == 3; }
+    /// The values that the signals have now count too (question 3 of the proposal).
+    void sample();
 
 private:
     struct Rows {
@@ -77,9 +93,8 @@ private:
     };
     std::optional<Selection> select(std::int32_t type, std::int32_t extent, Target) const;
     std::int32_t availability(const Selection&) const;
+    void apply(std::int32_t control, std::vector<std::uint32_t>& points);
     bool isCovered(Type type, std::uint32_t item) const;
-    /// The values that the signals have now count too (question 3 of the proposal).
-    void sample();
     const Rows& rows(const Selection& s, std::uint32_t scope) const {
         return scopes_[scope].rows[static_cast<std::size_t>(s.type)];
     }
@@ -90,6 +105,10 @@ private:
     const void* design_;
     std::vector<Scope> scopes_;
     std::map<std::string, std::vector<std::uint32_t>, std::less<>> definitions_;
+    struct Signal {
+        std::uint32_t scope, first;
+    };
+    std::map<std::uint32_t, std::vector<Signal>> signals_;  ///< By slot.
     /// The files that this run has started, which later saves add to.
     std::set<std::string, std::less<>> saved_;
 };

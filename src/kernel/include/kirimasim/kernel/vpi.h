@@ -152,6 +152,13 @@ struct VpiDelays {
     const sdf::Design* (*design)(void*) = nullptr;
     unsigned member = 1;
 };
+class CoverageAccess;
+/// How the kernel asks the interpreter for the coverage that an application
+/// reads and controls (40.5), made when it is first asked for.
+struct VpiCoverage {
+    void* owner = nullptr;
+    CoverageAccess& (*access)(void*) = nullptr;
+};
 /// The minimum, the typical and the maximum of a delay or a limit in ticks,
 /// with a min:typ:max in what the source gives (11.11).
 using VpiDelayChoice = std::array<std::int64_t, 3>;
@@ -292,10 +299,13 @@ struct VpiModelObject {
     std::vector<VpiModelLink> links;
     std::vector<VpiModelAssertion> asserts;  ///< The sites that it is.
     bool executes = false;                   ///< It is a statement with code.
-    bool computes = false;               ///< It is an expression that the design can evaluate now.
-    bool effects = false;                ///< Evaluating it changes something (37.3.5).
-    std::vector<VpiDelayChoice> delays;  ///< Its delays, with min:typ:max.
-    std::uint32_t gate = UINT32_MAX;     ///< The kernel's table of its delays.
+    bool computes = false;                ///< It is an expression that the design can evaluate now.
+    bool effects = false;                 ///< Evaluating it changes something (37.3.5).
+    std::vector<VpiDelayChoice> delays;   ///< Its delays, with min:typ:max.
+    std::uint32_t gate = UINT32_MAX;      ///< The kernel's table of its delays.
+    bool coverable = false;               ///< It is one item of coverage (40.5.2).
+    std::uint32_t point = UINT32_MAX;     ///< The code point that counts it.
+    std::uint32_t outcomes = UINT32_MAX;  ///< The first of an assertion's six code points.
 };
 /// Who evaluates the expressions among the rows of the object model.
 struct VpiExpressions {
@@ -370,6 +380,7 @@ public:
     void threads(const VpiThreads& source);
     void classes(const VpiClasses& source);
     void delays(const VpiDelays& source);
+    void coverage(const VpiCoverage& source);
     void expressions(const VpiExpressions& source);
     /// An object has been constructed or copied.
     void objectMade(std::uint64_t object);

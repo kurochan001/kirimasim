@@ -1660,6 +1660,11 @@ struct ModelObject {
     std::vector<ModelLink> links;
     std::vector<ModelAssertion> asserts;  ///< The sites that this assertion is.
     std::vector<DelayChoice> delays;      ///< Its delays, with min:typ:max in them.
+    /// One statement or one state of a machine for coverage (IEEE 1800-2023
+    /// 40.5.2), and the code point that counts it, if one does.
+    bool coverable = false;
+    std::uint32_t point = UINT32_MAX;
+    std::uint32_t outcomes = UINT32_MAX;  ///< The first of an assertion's six code points.
 };
 /// Where a row of the object model is in the bodies: a statement, a scope, a
 /// call or an automatic variable.

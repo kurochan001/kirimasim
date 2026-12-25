@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "coverage_ranges.h"
+#include "fsm_pragmas.h"
 #include "kirimasim/front/front.h"
 #include "kirimasim/sir/design.h"
 #include "kirimasim/sir/timescale.h"
@@ -2542,11 +2543,30 @@ private:
                               slang::SourceLocation sl);
     void coverAssertion(const ast::Statement& s, std::uint32_t site);
     void bindToggleDeclarations();
+    /// A state machine of an instance, for its coverage and for VPI (IEEE
+    /// 1800-2023 40.4, 40.5.2).
+    struct StateMachine {
+        std::string name;  ///< Of its register, or the one that a pragma gives.
+        slang::SourceLocation place;
+        /// What holds the state, the most significant register first, or bits of one.
+        std::vector<const ast::VariableSymbol*> registers;
+        std::optional<slang::ConstantRange> range;
+        sir::CodeFsm fsm;
+        std::string reason;                ///< Why its states are not known.
+        std::uint32_t point = UINT32_MAX;  ///< The first of its code points, if it is measured.
+    };
+    std::map<sir::InstanceId, std::vector<StateMachine>> stateMachines_;
+    std::map<const slang::syntax::SyntaxNode*, FsmPragmas> fsmPragmas_;
+    std::vector<StateMachine>& stateMachines(sir::InstanceId instance);
     void bindFsmDeclarations();
     std::span<const std::string> codeKinds_, codeScopes_;
     void beginCodeCoverage();
     void prepareCodeCoverage();
     void collectCode(const ast::Scope& scope, const std::string& path, CodeSites& sites);
+    /// Whether statement coverage counts this node of slang: a block and a
+    /// declaration are none of the statements in it, and nothing executes a
+    /// null statement.
+    static bool countedStatement(const ast::Statement& s);
     void hitStatement(const ast::Statement& s, std::optional<std::size_t> arm = {});
     void hitConditional(const ast::ConditionalExpression& expr, const Val& condition);
     void hitFixedControl(const ast::Statement& s);

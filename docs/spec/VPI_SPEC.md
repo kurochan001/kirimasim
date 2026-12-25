@@ -621,7 +621,7 @@ The objects of classes, with the values of their members, are in "Objects of cla
 
 **The run.** `cbAssertionSysInitialized` follows `cbStartOfSimulation`, and `cbAssertionSysOn` follows it unless the application turned the assertions off. `cbAssertionSysEnd` follows `cbEndOfSimulation`, unless `vpiAssertionSysEnd` came before. After it, a registration fails with an error.
 
-**Not provided yet.** The assertions of checkers have no objects, and so neither callbacks nor controls by a handle. The coverage of assertions (40.5) is part V9.
+**Not provided yet.** The assertions of checkers have no objects, and so neither callbacks nor controls by a handle.
 
 ### Callbacks on statements
 
@@ -880,6 +880,50 @@ A write with the flag keeps the three values, and the run takes the selected one
 **Ports.** The delays are those of everything that goes through the port, from any source. They are 0 until something writes them. Reading a port whose bits or sources have different delays is an error, and the paths between its bits and the sources give each. A port that has no path of its own (above) reads 0 and cannot be written.
 
 **Not provided yet.** `append_flag`; writing the delays of paths, ports and primitives before the simulation starts.
+
+### Coverage
+
+*Approved 2026-12-25 under the maintainer's standing approval of recommended options ([proposal](../notes/coverage-control-proposal.md), step 3; part V9 of the [object model plan](../notes/vpi-object-model-proposal.md)).*
+
+An application reads and controls the code coverage of 40.5. The items and their counts are those of the [coverage functions](ASSERTION_COVERAGE_SPEC.md#the-coverage-functions-ieee-1800-2023-403-approved-2026-12-25), so an application, the design and the coverage file agree. `--code-coverage` chooses what is counted, and with `--vpi` it needs no `--coverage=<file>`. Every call reads the signals first, as the functions do.
+
+**What an object holds.** `vpi_get` gives these properties:
+
+| Object | `vpiCoveredMax` | `vpiCovered` | `vpiCoveredCount` | Kind |
+| --- | --- | --- | --- | --- |
+| A statement | The statements in it, and itself | How many of them have executed | The sum of their executions | `line` |
+| A variable or net, a part or a bit of one | Its bits | How many have had both 0 and 1 | For each of these bits its rises or its falls, whichever are more, and at least 1 | `toggle` |
+| A state machine | Its states | How many have been reached | How often, in all | `fsm` |
+| A state | 1 | 1 when it has been reached | How often | `fsm` |
+| An assertion | 1 | 1 when it has succeeded and never failed; for a `cover`, when it has matched | Its successes, without the vacuous ones | `assertion` |
+
+An assertion has also `vpiAssertAttemptCovered`, `vpiAssertSuccessCovered`, `vpiAssertVacuousSuccessCovered`, `vpiAssertFailureCovered`, `vpiAssertDisableCovered` and `vpiAssertKillCovered`, the counts of 40.5.2.
+
+- **Statements.** A block, a fork, a null statement and a declaration are no statements of their own, but a block has those in it. The assignments in the header of a `for` belong to the loop.
+- **What is not counted.** `vpiCoveredMax` is there also without `--code-coverage`. When nothing of an object is counted, the other properties are `vpiUndefined` with an error that names the option. This holds also for the bits of arrays and of automatic variables, and for the statements of a class. When some of a statement's statements are counted, their sums are given.
+- **Refused.** Reals, strings, containers and unpacked structures have no items. A count that does not fit in an `int` is an error.
+
+**Instances.** `vpiAssertCoverage`, `vpiFsmStateCoverage`, `vpiStatementCoverage` and `vpiToggleCoverage` of a module, interface, program or package instance give how many items of the type are covered in it, without the instances below: what `` $coverage_get(type, `SV_COV_MODULE, instance) `` returns. They are 0 without coverage.
+
+**State machines.** An application gets them with or without `--code-coverage`:
+
+```
+instance ── vpi_iterate(vpiFsm) ──▶ vpiFsm ── vpi_iterate(vpiFsmStates) ──▶ vpiFsmHandle: 00, 01, 10
+                                      └────── vpiFsmStateExpression ──────▶ state, state[3:2] or {a, b}
+```
+
+The machines are those that `--code-coverage=fsm` can measure, from the code or from the [comments of 40.4](ASSERTION_COVERAGE_SPEC.md#state-machine-pragmas-approved-2026-12-25). `vpiName` is the name in the comment, or that of the variable, and `vpiFullName` has the path of the instance before it. The states come in ascending order, and `vpi_get_value` of one gives its encoding. The state expression is the variable, a `vpiPartSelect` or a concatenation, with its present value.
+
+**Controls.**
+
+| Call | Does |
+| --- | --- |
+| `vpi_control(vpiCoverageStart, type, handle)`, `vpiCoverageStop`, `vpiCoverageReset`, `vpiCoverageCheck` | What `$coverage_control` does for this one instance, or for this one assertion |
+| `vpi_control(vpiCoverageSave, type, name)`, `vpiCoverageMerge` | `$coverage_save` and `$coverage_merge` |
+
+`type` is one of the four coverage types, and for an assertion `vpiAssertCoverage`. The result is that of the function. Where the function returns `` `SV_COV_ERROR ``, the result is 0 and `vpi_chk_error` gives the reason.
+
+**Not provided yet.** The statements in `randcase` and `randsequence` have no objects, so the handles of a scope can give fewer statements than `$coverage_get_max`, which counts them. Checkers have neither objects nor coverage.
 
 ### Sequential UDP instances
 

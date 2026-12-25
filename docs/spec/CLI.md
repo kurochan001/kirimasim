@@ -460,8 +460,8 @@ affects only code points. These options do not change what `--coverage`
 alone records.
 
 For simulation require `--coverage=<file>`, unless the design calls one of the
-coverage functions (SYSTEM_TASKS 15), which read the counts during the run
-(amended 2026-12-25, approved). The check follows elaboration. For `--dump-sir=1` from
+coverage functions (SYSTEM_TASKS 15) or a `--vpi` library is loaded, as both can
+read the counts during the run (amended 2026-12-25, approved). The check follows elaboration. For `--dump-sir=1` from
 source, accept the selection without a file and save the instrumentation.
 The selection on `--load-sir` must match the saved kinds and normalized
 scope roots, including the absence of instrumentation. At M2 use the

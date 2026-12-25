@@ -148,7 +148,8 @@ private:
             }
             if (whole || pragma.range) {
                 // The name of the vector and that of its states are needed.
-                if (words.name().empty() || words.word() != "enum") return false;
+                pragma.name = words.name();
+                if (pragma.name.empty() || words.word() != "enum") return false;
             }
             if (words.take("enum")) {
                 pragma.enumeration = words.name();

@@ -580,7 +580,7 @@ q = '{1, 2}             q[1] がまたある             値は 2
 
 **実行の流れ。** `cbAssertionSysInitialized` は `cbStartOfSimulation` の後に来ます。アプリケーションがアサーションをオフにしていなければ、続いて `cbAssertionSysOn` が来ます。`cbAssertionSysEnd` は `cbEndOfSimulation` の後に来ます。ただし、先に `vpiAssertionSysEnd` があったときは来ません。その後の登録はエラーになります。
 
-**まだないもの。** checker のアサーションにはオブジェクトがないので、コールバックも、ハンドルによる制御もありません。アサーションのカバレッジ（40.5）は V9 です。
+**まだないもの。** checker のアサーションにはオブジェクトがないので、コールバックも、ハンドルによる制御もありません。
 
 ### 文のコールバック
 
@@ -833,6 +833,50 @@ top.p（宣言は Packet）── vpiClassObj ──▶ オブジェクト ─�
 **ポート。** 遅延は、どのソースから来たものでも、そのポートを通るすべてのものに掛かります。何かが書くまでは 0 です。ビットごと、またはソースごとに遅延が違うポートを読むと、エラーになります。そのビットとソースの間のパスから、それぞれを読めます。それ自身のパスを持たないポート（前述）は、0 を読み、書けません。
 
 **まだないもの。** `append_flag`。シミュレーションの開始より前に、パス、ポート、プリミティブの遅延を書くこと。
+
+### カバレッジ
+
+*保守者の、推奨案への常設の承認の下で 2026-12-25 に承認（[提案](../notes/coverage-control-proposal.ja.md)の段階 3、[オブジェクトモデルの計画](../notes/vpi-object-model-proposal.ja.md)の V9）。*
+
+アプリケーションは、40.5 のコードカバレッジを読み、制御できます。項目と計数は[カバレッジ関数](ASSERTION_COVERAGE_SPEC.ja.md#カバレッジ関数ieee-1800-2023-4032026-12-25-承認)と同じなので、アプリケーション、設計、カバレッジファイルの結果は一致します。何を数えるかは `--code-coverage` で選び、`--vpi` があれば `--coverage=<file>` は要りません。関数と同じく、どの呼び出しも先に信号を読みます。
+
+**オブジェクトの持つもの。** `vpi_get` は次のプロパティを返します。
+
+| オブジェクト | `vpiCoveredMax` | `vpiCovered` | `vpiCoveredCount` | 種類 |
+| --- | --- | --- | --- | --- |
+| 文 | その文と、中の文の数 | そのうち実行された数 | 実行回数の合計 | `line` |
+| 変数、ネット、その一部やビット | ビットの数 | 0 と 1 の両方になったビットの数 | そのようなビットごとの、立ち上がりと立ち下がりの多いほうの回数（少なくとも 1）の合計 | `toggle` |
+| 状態機械 | 状態の数 | 到達した状態の数 | 到達した回数の合計 | `fsm` |
+| 状態 | 1 | 到達していれば 1 | 到達した回数 | `fsm` |
+| アサーション | 1 | 成功したことがあり、一度も失敗していなければ 1。`cover` は、一致したことがあれば 1 | 空虚でない成功の回数 | `assertion` |
+
+アサーションは、40.5.2 の計数 `vpiAssertAttemptCovered`、`vpiAssertSuccessCovered`、`vpiAssertVacuousSuccessCovered`、`vpiAssertFailureCovered`、`vpiAssertDisableCovered`、`vpiAssertKillCovered` も持ちます。
+
+- **文。** ブロック、フォーク、空文、宣言は、それ自体は文に数えません。ただし、ブロックは中の文を持ちます。`for` のヘッダーの代入はループに含めます。
+- **数えていないもの。** `vpiCoveredMax` は `--code-coverage` がなくても返します。オブジェクトの項目を一つも数えていないとき、ほかのプロパティは `vpiUndefined` になり、エラーがオプションの名前を示します。配列や automatic 変数のビットと、クラスの文も同じです。文の中の一部だけを数えているときは、その合計を返します。
+- **断るもの。** 実数、文字列、コンテナ、アンパック構造体には項目がありません。`int` に収まらない回数はエラーです。
+
+**インスタンス。** モジュール、インターフェース、プログラム、パッケージのインスタンスの `vpiAssertCoverage`、`vpiFsmStateCoverage`、`vpiStatementCoverage`、`vpiToggleCoverage` は、下のインスタンスを除いて、その種類の覆われた項目の数を返します。`` $coverage_get(type, `SV_COV_MODULE, instance) `` の結果と同じです。カバレッジがなければ 0 です。
+
+**状態機械。** `--code-coverage` がなくても得られます。
+
+```
+インスタンス ── vpi_iterate(vpiFsm) ──▶ vpiFsm ── vpi_iterate(vpiFsmStates) ──▶ vpiFsmHandle：00、01、10
+                                          └────── vpiFsmStateExpression ──────▶ state、state[3:2]、{a, b} など
+```
+
+`--code-coverage=fsm` が測れる機械を、コードから見つけたものも [40.4 のコメント](ASSERTION_COVERAGE_SPEC.ja.md#状態機械のプラグマ2026-12-25-承認)のものも返します。`vpiName` はコメントの名前か、変数の名前です。`vpiFullName` はその前にインスタンスのパスが付きます。状態は値の昇順で、`vpi_get_value` で符号が読めます。状態の式は、変数、`vpiPartSelect`、連結のどれかで、今の値が読めます。
+
+**制御。**
+
+| 呼び出し | すること |
+| --- | --- |
+| `vpi_control(vpiCoverageStart, type, handle)`、`vpiCoverageStop`、`vpiCoverageReset`、`vpiCoverageCheck` | このインスタンス一つ、またはこのアサーション一つに、`$coverage_control` と同じことをする |
+| `vpi_control(vpiCoverageSave, type, name)`、`vpiCoverageMerge` | `$coverage_save` と `$coverage_merge` |
+
+`type` は四つのカバレッジの種類のどれかです。アサーションでは `vpiAssertCoverage` に限ります。結果は関数と同じです。関数が `` `SV_COV_ERROR `` を返す場合は 0 を返し、`vpi_chk_error` で理由が分かります。
+
+**まだないもの。** `randcase` と `randsequence` の中の文にはオブジェクトがありません。`$coverage_get_max` はこれらの文も数えるので、ハンドルから得られる文の数のほうが少ないことがあります。checker には、オブジェクトもカバレッジもありません。
 
 ### 逐次 UDP のインスタンス
 

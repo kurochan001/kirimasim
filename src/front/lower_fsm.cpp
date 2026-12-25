@@ -226,7 +226,6 @@ WordList words(const slang::SVInt& value, std::uint32_t width) {
 /// A machine with these states and no arcs yet.
 sir::CodeFsm catalog(sir::Design& design, const Values& states, std::uint32_t width, bool four) {
     sir::CodeFsm f;
-    f.first = static_cast<std::uint32_t>(design.codePoints.size());
     f.other = width >= 32 || states.size() < (UINT32_C(1) << width);
     f.unknown = four;
     for (const auto& bits : states) {
@@ -403,12 +402,7 @@ bool enumElement(const ast::Type& type) {
 }
 /// The machines that the pragmas of a definition describe (IEEE 1800-2023 40.4)
 /// in one of its instances.
-template <class SlotOf, class Eval, class Warn> struct Described {
-    struct Found {
-        slang::SourceLocation place;
-        sir::CodeFsm fsm;
-        std::string reason;  ///< Why the machine is not measured.
-    };
+template <class Found, class SlotOf, class Eval, class Warn> struct Described {
     sir::Design& design;
     const ast::InstanceBodySymbol& body;
     const FsmPragmas& pragmas;
@@ -419,7 +413,9 @@ template <class SlotOf, class Eval, class Warn> struct Described {
     std::set<const Symbol*> whole;  ///< The registers that a pragma named as they are.
 
     std::optional<Found> machine(const StateVectorPragma& pragma) {
-        Found found{pragma.location, {}, {}};
+        Found found;
+        found.name = pragma.name.empty() ? pragma.signals.front() : pragma.name;
+        found.place = pragma.location;
         const ast::VariableSymbol* q = nullptr;
         std::uint32_t width = 0;
         bool four = false;
@@ -434,6 +430,10 @@ template <class SlotOf, class Eval, class Warn> struct Described {
                 found.reason = "array";
                 continue;
             }
+            found.registers.push_back(q);
+            if (pragma.range)
+                found.range = slang::ConstantRange(static_cast<std::int32_t>(pragma.range->first),
+                                                   static_cast<std::int32_t>(pragma.range->second));
             auto part = bitsOf(*q, pragma);
             if (!part) {
                 warn(pragma, "selects bits that '" + std::string(name) + "' does not have");
@@ -533,81 +533,87 @@ private:
 
 }  // namespace
 
+std::vector<Lowerer::StateMachine>& Lowerer::stateMachines(sir::InstanceId id) {
+    const auto [known, added] = stateMachines_.try_emplace(id);
+    auto& machines = known->second;
+    const auto* instance = instanceSyms_[id.index()]->as_if<ast::InstanceSymbol>();
+    if (!added || instance == nullptr) return machines;
+    Survey survey;
+    survey.collect(instance->body);
+    const auto* saved = std::exchange(evalSymbol_, instance);
+    const auto eval = [&](const Expr& e) { return constantValue(e); };
+    const auto* text = instance->getDefinition().getSyntax();
+    auto described = fsmPragmas_.find(text);
+    if (described == fsmPragmas_.end())
+        described = fsmPragmas_.emplace(text, text ? findFsmPragmas(*text) : FsmPragmas{}).first;
+    const auto& pragmas = described->second;
+    for (const auto& pragma : pragmas.vectors)
+        if (pragma.malformed)
+            warning(pragma.location, "this comment is no state_vector pragma (IEEE 1800-2023 "
+                                     "40.4.1 to 40.4.3)");
+    // Pragmas take the place of what kirimasim finds itself (40.4).
+    if (!std::ranges::all_of(pragmas.vectors, &StateVectorPragma::malformed)) {
+        const auto slotOf = [&](const Symbol& q) -> std::optional<sir::SlotId> {
+            const auto it = slots_.find(&q);
+            return it == slots_.end() ? std::nullopt : std::optional(it->second);
+        };
+        const auto warn = [&](const StateVectorPragma& pragma, const std::string& what) {
+            warning(pragma.location, "the state_vector pragma " + what);
+        };
+        Described<StateMachine, decltype(slotOf), decltype(eval), decltype(warn)> from{
+            design_, instance->body, pragmas, survey, slotOf, eval, warn, {}};
+        for (const auto& pragma : pragmas.vectors)
+            if (!pragma.malformed)
+                if (auto found = from.machine(pragma)) machines.push_back(std::move(*found));
+        evalSymbol_ = saved;
+        return machines;
+    }
+    for (const auto* symbol : survey.declarations) {
+        const auto it = survey.signals.find(symbol);
+        if (it == survey.signals.end()) continue;
+        const auto& s = it->second;
+        if ((!enumElement(symbol->getType()) && s.selectors.empty()) ||
+            !std::ranges::any_of(s.writes, &Write::edge))
+            continue;
+        Machine machine{*symbol, s, symbol->getType().getBitWidth()};
+        auto& found = machines.emplace_back();
+        found.name = symbol->name;
+        found.place = symbol->location;
+        found.registers.push_back(symbol);
+        found.reason = machine.recognize(survey, eval);
+        const auto slot = slots_.find(symbol);
+        if (found.reason.empty() && slot == slots_.end()) found.reason = "no-storage";
+        if (found.reason.empty()) found.fsm = machine.binding(design_, slot->second, {}, eval);
+    }
+    evalSymbol_ = saved;
+    return machines;
+}
+
 void Lowerer::bindFsmDeclarations() {
     using Position = std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>;
-    std::map<const slang::syntax::SyntaxNode*, FsmPragmas> described;
+    auto& points = design_.codePoints;
     for (const auto& [id, sites] : codeSites_) {
-        const auto& instance = instanceSyms_[id.index()]->as<ast::InstanceSymbol>();
         const auto& path = design_.instances[id.index()].scopeName;
-        Survey survey;
-        survey.collect(instance.body);
         std::map<Position, std::uint32_t> ordinals;
-        const auto* saved = evalSymbol_;
-        evalSymbol_ = &instance;
-        const auto eval = [&](const Expr& e) { return constantValue(e); };
-        auto& points = design_.codePoints;
-        // The rows of a machine, or the reason why there are none.
-        const auto add = [&](slang::SourceLocation sl, sir::CodeFsm f, std::string reason) {
-            const auto at = loc(sl);
+        // The rows of each machine, or the reason why there are none.
+        for (auto& machine : stateMachines(id)) {
+            const auto at = loc(machine.place);
             auto& ordinal = ordinals[{at.file, at.line, at.column}];
-            if (!reason.empty()) {
-                points.push_back({"fsm", path, at, ordinal++, {}, std::move(reason)});
-                return true;
+            if (!machine.reason.empty()) {
+                points.push_back({"fsm", path, at, ordinal++, {}, machine.reason});
+                continue;
             }
-            const auto rows = sir::fsmRows(design_, f);
+            const auto rows = sir::fsmRows(design_, machine.fsm);
             if (rows.size() > UINT32_MAX || points.size() > UINT32_MAX - rows.size()) {
-                error(sl, "FSM coverage exceeds the point index range");
-                return false;
+                error(machine.place, "FSM coverage exceeds the point index range");
+                break;
             }
+            machine.point = static_cast<std::uint32_t>(points.size());
+            machine.fsm.first = machine.point;
             for (const auto& arm : rows)
                 points.push_back({"fsm", path, at, ordinal++, arm, {}});
-            design_.codeFsms.push_back(std::move(f));
-            return true;
-        };
-        const auto* text = instance.getDefinition().getSyntax();
-        auto known = described.find(text);
-        if (known == described.end())
-            known = described.emplace(text, text ? findFsmPragmas(*text) : FsmPragmas{}).first;
-        const auto& pragmas = known->second;
-        for (const auto& pragma : pragmas.vectors)
-            if (pragma.malformed)
-                warning(pragma.location, "this comment is no state_vector pragma (IEEE 1800-2023 "
-                                         "40.4.1 to 40.4.3)");
-        // Pragmas take the place of what kirimasim finds itself (40.4).
-        if (!std::ranges::all_of(pragmas.vectors, &StateVectorPragma::malformed)) {
-            const auto slotOf = [&](const Symbol& q) -> std::optional<sir::SlotId> {
-                const auto it = slots_.find(&q);
-                return it == slots_.end() ? std::nullopt : std::optional(it->second);
-            };
-            const auto warn = [&](const StateVectorPragma& pragma, const std::string& text) {
-                warning(pragma.location, "the state_vector pragma " + text);
-            };
-            Described machines{design_, instance.body, pragmas, survey, slotOf, eval, warn, {}};
-            for (const auto& pragma : pragmas.vectors) {
-                if (pragma.malformed) continue;
-                auto found = machines.machine(pragma);
-                if (found && !add(found->place, std::move(found->fsm), std::move(found->reason)))
-                    break;
-            }
-            evalSymbol_ = saved;
-            continue;
+            design_.codeFsms.push_back(machine.fsm);
         }
-        for (const auto* symbol : survey.declarations) {
-            const auto it = survey.signals.find(symbol);
-            if (it == survey.signals.end()) continue;
-            const auto& s = it->second;
-            if ((!enumElement(symbol->getType()) && s.selectors.empty()) ||
-                !std::ranges::any_of(s.writes, &Write::edge))
-                continue;
-            Machine machine{*symbol, s, symbol->getType().getBitWidth()};
-            auto reason = machine.recognize(survey, eval);
-            const auto found = slots_.find(symbol);
-            if (reason.empty() && found == slots_.end()) reason = "no-storage";
-            auto f =
-                reason.empty() ? machine.binding(design_, found->second, {}, eval) : sir::CodeFsm{};
-            if (!add(symbol->location, std::move(f), std::move(reason))) break;
-        }
-        evalSymbol_ = saved;
     }
 }
 }  // namespace kirimasim::front

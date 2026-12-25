@@ -102,6 +102,30 @@ void CoverageAccess::addUnmeasured(Type type, std::uint32_t scope) {
     scopes_[scope].rows[static_cast<std::size_t>(type)].unmeasured = true;
 }
 
+void CoverageAccess::addSignal(SlotId slot, std::uint32_t scope, std::uint32_t first) {
+    signals_[slot.index()].push_back({scope, first});
+}
+
+std::optional<std::uint32_t> CoverageAccess::scopeNamed(std::string_view path) const {
+    const auto found = std::ranges::find(scopes_, path, &Scope::path);
+    if (path.empty() || found == scopes_.end()) return std::nullopt;
+    return static_cast<std::uint32_t>(found - scopes_.begin());
+}
+
+std::optional<std::uint32_t> CoverageAccess::signal(SlotId slot, std::string_view scope) const {
+    const auto known = signals_.find(slot.index());
+    if (known == signals_.end()) return std::nullopt;
+    const Signal* best = nullptr;
+    for (const auto& one : known->second) {
+        const auto& path = scopes_[one.scope].path;
+        const bool around =
+            scope.starts_with(path) && (scope.size() == path.size() || scope[path.size()] == '.');
+        if (around && (best == nullptr || path.size() > scopes_[best->scope].path.size()))
+            best = &one;
+    }
+    return best == nullptr ? std::nullopt : std::optional(best->first);
+}
+
 // The instances of 40.3.2.1, table 40-2, each one once.
 std::optional<CoverageAccess::Selection>
 CoverageAccess::select(std::int32_t type, std::int32_t extent, Target target) const {
@@ -158,13 +182,25 @@ std::int32_t CoverageAccess::control(std::int32_t control, std::int32_t type, st
             const auto& more = rows(*s, scope).points;
             points.insert(points.end(), more.begin(), more.end());
         }
+    apply(control, points);
+    return control == kStart || control == kCheck ? availability(*s) : kOk;
+}
+
+void CoverageAccess::apply(std::int32_t control, std::vector<std::uint32_t>& points) {
     if (control == kReset) {
         std::ranges::sort(points);
         coverage_.clearPoints(points);
     } else if (control != kCheck) {
         coverage_.collectPoints(points, control == kStart);
     }
-    return control == kStart || control == kCheck ? availability(*s) : kOk;
+}
+
+std::int32_t CoverageAccess::controlPoints(std::int32_t control,
+                                           std::vector<std::uint32_t> points) {
+    if (control < kStart || control > kCheck) return kError;
+    if (control != kCheck) sample();
+    apply(control, points);
+    return points.empty() && (control == kStart || control == kCheck) ? kNoCoverage : kOk;
 }
 
 std::int32_t CoverageAccess::maximum(std::int32_t type, std::int32_t extent, Target target) const {

@@ -489,5 +489,9 @@ SAME(EventuallyOp, vpiEventuallyOp);
 SAME(UntilOp, vpiUntilOp);
 SAME(UntilWithOp, vpiUntilWithOp);
 SAME(ImpliesOp, vpiImpliesOp);
+SAME(Fsm, vpiFsm);
+SAME(FsmHandle, vpiFsmHandle);
+SAME(FsmStates, vpiFsmStates);
+SAME(FsmStateExpression, vpiFsmStateExpression);
 // clang-format on
 TEST(VpiNumbers, FrontNumbersAreThoseOfTheHeaders) { SUCCEED(); }

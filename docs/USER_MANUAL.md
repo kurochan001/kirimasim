@@ -358,6 +358,8 @@ while ($coverage_get(`SV_COV_STATEMENT, `SV_COV_HIER, dut) * 100
 
 Without `--code-coverage` these functions return `` `SV_COV_NOCOV `` (0), and the loop above ends after one test. `` $coverage_control(`SV_COV_CHECK, …) `` tells whether there is coverage. A design that calls them needs no `--coverage=<file>`. [The coverage functions](spec/ASSERTION_COVERAGE_SPEC.md#the-coverage-functions-ieee-1800-2023-403-approved-2026-12-25) gives every detail.
 
+A C application reads and controls the same counts through VPI (40.5): the statements in a block, the bits of a signal, the states of a machine and the results of an assertion. [Coverage in VPI_SPEC](spec/VPI_SPEC.md#coverage) lists the properties.
+
 For a row with `"source":[2,17,5]`, look up `sources[2]` at the top of the file. The position is line 17, byte column 5. Paths are relative to the working directory. Use `--coverage-root=<dir>` to choose another root. A file outside that directory has an empty name. Load saved SIR from the directory where you saved it so its relative names resolve correctly. A merge retains the table only when all inputs contain the same names in the same order.
 
 The two-thread limit allows one worker in addition to the simulation thread. A small design can run entirely on the simulation thread. [Execution options](REFERENCE_MANUAL.md#p3-execution-options)

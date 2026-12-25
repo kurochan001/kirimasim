@@ -182,8 +182,8 @@ Coverage
   --code-coverage=<kinds>   --coverage-scope=<instance>
   List kinds once: line, branch, toggle, expression, fsm and assertion.
   Code coverage requires --coverage for simulation, unless the design
-  calls $coverage_control or its like. With --code-coverage, repeat
-  --coverage-scope to select subtrees (default all).
+  calls $coverage_control or its like, or --vpi is given. With
+  --code-coverage, repeat --coverage-scope to select subtrees (default all).
   Use the same kinds and scopes when saving and loading SIR.
 
 Reports
@@ -1371,7 +1371,7 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
         return kExitInternalError;
     }
     // Counts that nobody asks for would be lost.
-    if (!o.codeKinds.empty() && !o.dumpSir && o.coverageFile.empty() &&
+    if (!o.codeKinds.empty() && !o.dumpSir && o.coverageFile.empty() && o.vpiFiles.empty() &&
         verified->design().coverageDefinitions.empty()) {
         report.error("--code-coverage requires --coverage=<file> for simulation");
         return kExitInputError;

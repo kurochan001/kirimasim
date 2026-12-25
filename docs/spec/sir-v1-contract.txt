@@ -283,7 +283,7 @@ record ModelLink modelLink relation rows ?copies
 record ModelAssertion modelAssertion site ?predicates
 record ModelPlace modelPlace body block instr
 record ModelHome modelHome body variable
-record ModelObject modelObject type ?declared ?name ?scope ?reads ?site ?value location ?numbers ?texts ?links ?overrides ?asserts ?evaluator ?temporary ?effects ?delays
+record ModelObject modelObject type ?declared ?name ?scope ?reads ?site ?value location ?numbers ?texts ?links ?overrides ?asserts ?evaluator ?temporary ?effects ?delays ?coverable ?point ?outcomes
 record ModelExecution modelExecution row ?places ?ends ?resumes ?begins ?calls ?homes
 record ModelMember modelMember row index
 record ModelClass modelClass type row ?fields ?constraints
