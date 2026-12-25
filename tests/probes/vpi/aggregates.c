@@ -74,9 +74,14 @@ static void print(vpiHandle h, int kind, int depth, int named) {
             vpi_printf(" = %s", v.value.str);
     } else {
         s_vpi_value v;
+        s_vpi_error_info info;
         v.format = vpiIntVal;
         vpi_get_value(h, &v);
-        if (!vpi_chk_error(NULL)) vpi_printf(" with a value");
+        if (!vpi_chk_error(&info))
+            vpi_printf(" with a value");
+        else if ((kind == vpiStructVar || kind == vpiUnionVar) &&
+                 strcmp(info.message, "an unpacked structure or union has no value of its own"))
+            vpi_printf(" but not since it is a structure: %s", info.message);
     }
     if (named) {
         /* The full name leads back to the object. */
