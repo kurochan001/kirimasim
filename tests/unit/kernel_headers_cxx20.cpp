@@ -34,6 +34,7 @@
 #include "kirimasim/kernel/id.h"
 #include "kirimasim/kernel/io_abi.h"
 #include "kirimasim/kernel/job_queues.h"
+#include "kirimasim/kernel/logic_array.h"
 #include "kirimasim/kernel/managed_event.h"
 #include "kirimasim/kernel/memfile.h"
 #include "kirimasim/kernel/model_abi.h"

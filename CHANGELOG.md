@@ -62,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nets of user-defined nettypes, `nettype T net_t with f;`: data types from `real` and `logic` to unpacked structures, arrays and unions, the resolution function, delays, `force`, ports that join such nets, `alias`, and `tran`, `tranif0` and `tranif1` between them (6.6.7, 23.3.3, 28.8) ([proposal and choices](docs/notes/nettypes-proposal.md)).
 - `interconnect` nets, scalars, vectors and arrays: in connections to ports, in `alias` and at terminals of gates, through any levels of hierarchy, with a delay. The nets that they connect give them their type (6.6.8, 23.3.3.7) ([proposal and choices](docs/notes/interconnect-proposal.md)).
 - The stochastic queues `$q_initialize`, `$q_add`, `$q_remove`, `$q_full` and `$q_exam` (20.15).
+- The sixteen PLA modeling tasks, `$async$and$array` to `$sync$nor$plane`, with personalities in the array and the plane format (20.16).
 - Delays in the declaration of an array of nets or of a structure net, as in `wire #2 w[3:0];` and `wire pair_t #(1, 2) p;`. Each element and each member is a net with that delay (6.7.1, 28.16).
 - Nets of unpacked structures and unions, such as `wire pair_t p;` and arrays of them. Each member is a net of the kind declared (6.7.1).
 - `inout` ports and `alias` join members of structure nets, slices of arrays of nets, and any other part that constant selects name (10.11, 23.3.3).

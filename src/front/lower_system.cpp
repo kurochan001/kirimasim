@@ -599,6 +599,8 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
         }
         return;
     }
+    if (name.starts_with("$sync$") || name.starts_with("$async$"))
+        return lowerLogicArray(call, sl);
     if (name.starts_with("$q_")) {
         (void)lowerJobQueue(call, sl);
         return;

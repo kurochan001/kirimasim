@@ -56,7 +56,8 @@ enum class Tail {
     Special,
     Dpi,
     DumpRows,
-    SdfStrings
+    SdfStrings,
+    LogicArray
 };
 
 struct Signature {
@@ -344,6 +345,18 @@ std::string_view syscallContractError(const Design& design, std::span<const Fram
             for (std::size_t i = 4; i < args.size(); ++i)
                 if (!values.arg(args[i], Role::String)) return "$sdf_annotate takes strings";
             break;
+        case Tail::LogicArray: {
+            // The word of the personality and the input terms, one bit each
+            // for each input (SYSTEM_TASKS.md 18).
+            constexpr std::array<std::string_view, 8> kinds{"and$array",  "or$array",  "nand$array",
+                                                            "nor$array",  "and$plane", "or$plane",
+                                                            "nand$plane", "nor$plane"};
+            if (args.size() != 3 || std::ranges::find(kinds, args[0].text) == kinds.end() ||
+                values.value(args[1]) != values.value(args[2]) ||
+                !isFourState(values.value(args[1])))
+                return "$pla.term takes a logic and two four-state values of one width";
+            break;
+        }
         case Tail::Fixed:
             if (args.size() > prefix) return "has extra system task operands";
             break;

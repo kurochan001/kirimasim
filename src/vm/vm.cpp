@@ -58,6 +58,7 @@
 #include "kirimasim/kernel/files.h"
 #include "kirimasim/kernel/format.h"
 #include "kirimasim/kernel/heap.h"
+#include "kirimasim/kernel/logic_array.h"
 #include "kirimasim/kernel/memfile.h"
 #include "kirimasim/kernel/pattern.h"
 #include "kirimasim/kernel/process_control.h"
@@ -13426,6 +13427,11 @@ private:
                 temp(in.result) = {static_cast<std::uint32_t>(r.value), 0};
                 return true;
             }
+            case SysTask::PlaTerm:
+                temp(in.result) = kernel::logicArrayTerm(
+                    kernel::logicArrayOf(ops[1].text).value_or(kernel::LogicArray{}),
+                    chunks(ops[2]), chunks(ops[3]), typeOf(ops[2]).width);
+                return true;
             case SysTask::QInitialize:
             case SysTask::QAdd:
             case SysTask::QRemove:

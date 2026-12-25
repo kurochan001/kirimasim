@@ -985,6 +985,12 @@ add_test(NAME cli/job_queues
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/job_queues PROPERTIES LABELS Cli)
 
+# IEEE 1800-2023 20.16: $async$and$array and its like.
+add_test(NAME cli/logic_arrays
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_logic_array_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/logic_arrays PROPERTIES LABELS Cli)
+
 # IEEE 1800-2023 6.7.1: nets of unpacked structures.
 add_test(NAME cli/structure_nets
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_structure_net_tests.py

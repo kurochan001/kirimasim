@@ -62,7 +62,7 @@ Those in the standard but not in the design specification's list (approved by a 
 - `$system` (20.17.1): runs any shell command. It can break the reproducibility of tests (NFR-2), so by default it is an error, and it runs only with `--allow-system`.
 - `$dumplimit` (21.7.1.5) and the `$dumpports` family of extended VCD (21.7.3): covered by WAVEFORM.md.
 - The stochastic analysis tasks `$q_*` (20.15): section 17 (approved 2026-12-25; not supported before).
-- The PLA tasks (20.16): not supported; calling one is an error.
+- The PLA tasks (20.16): section 18 (approved 2026-12-25; not supported before).
 
 ## 2. Where output goes
 
@@ -660,6 +660,17 @@ The rules are those of the [M6 proposal](../notes/p6-sdf-proposal.md) sections 2
   | 6 | The mean wait of every job that came, for those in the queue up to now | no job came |
 
   The standard says neither what a statistic without a value gives nor which jobs code 6 covers; these are rules of this document. The status is 0 also when the value is x, as Table 20-11 has no number for it. A code outside 1 to 6 gives x with a run-time warning, once per place.
+
+## 18. PLA modeling (approved 2026-12-25 under the maintainer's standing approval)
+
+The sixteen tasks `$async$and$array` to `$sync$nor$plane` (20.16) compute one output term from each word of the personality: the leftmost output term from the first word, and each bit of a word goes with the input term at its place from the left.
+
+- **Shape (20.16.3):** the personality is a fixed-size array of one or more dimensions of which the last is selected by the words, declared in ascending order, with as many words as there are output terms and as many bits in a word as there are input terms. Anything else is an error at compile time.
+- **Synchronous forms** evaluate the array once, at the call, and assign the output terms as a blocking assignment does.
+- **Asynchronous forms** do the same at the call. From then on a process of the statement, one in each instance, evaluates the array again in the Active region (the Reactive region in a program) whenever an input term or a word of the personality changes. A second call of the same statement evaluates the array and starts nothing new. Nothing ends the process. Automatic variables cannot be arguments.
+- **Array format (20.16.4):** a 1 takes the input term, a 0 does not. The standard gives no meaning to x and z there: such a bit may be either, so the input term counts as x, unless it has the value that changes nothing (1 for `and` and `nand`, 0 for `or` and `nor`).
+- **Plane format (20.16.4):** a 1 takes the input term, a 0 its complement, and a z (or `?`) nothing. The worst case of an x is a term that is x, whatever the input is.
+- An input term that is x or z counts as x. `and` of no term is 1 and `or` of none is 0. An x is hidden by a 0 in `and` and by a 1 in `or`, as in the gates (28.4).
 
 ## Approved P1 execution amendments (2026-10-25)
 

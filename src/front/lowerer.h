@@ -465,6 +465,7 @@ public:
     /// $sscanf and $value$plusargs: system functions with output arguments
     /// (SIR_SPEC.md 8).
     Val lowerJobQueue(const ast::CallExpression& call, slang::SourceLocation sl);
+    void lowerLogicArray(const ast::CallExpression& call, slang::SourceLocation sl);
     /// The ticks of the caller's time unit, for `name`.
     std::uint64_t ticksPerUnit(const std::string& name, slang::SourceLocation sl);
     Val lowerScanCall(const ast::CallExpression& call, sir::Type rt, slang::SourceLocation sl);
