@@ -9054,6 +9054,34 @@ MUTANTS = [
     ('VPI containers: a container is an argument only as one', 'src/sir/verify.cpp',
      '!(isContainer(ty(i)) && i + 4 < ops.size() &&\n                                      ops[i + 4].text == "container")',
      '!isContainer(ty(i))'),
+    ("whole drive: a pending equal value starts again",
+     "src/kernel/sim.cpp",
+     "    if (d.pending && std::ranges::equal(fields, d.fields) && std::ranges::equal(words, d.value))\n"
+     "        return;  // keeps its time\n",
+     ""),
+    ("whole drive: a dropped update is not told of",
+     "src/kernel/sim.cpp",
+     "        cancelDelayedDrive(driver);\n"
+     "        pulseRemoved(PulseKind::Drive, driver);\n"
+     "    }\n"
+     "    const bool committed",
+     "        cancelDelayedDrive(driver);\n"
+     "    }\n"
+     "    const bool committed"),
+    ("whole drive: the committed value is scheduled again",
+     "src/kernel/sim.cpp",
+     "    if (committed) return;\n"
+     "    d.fields.assign",
+     "    static_cast<void>(committed);\n"
+     "    d.fields.assign"),
+    ("whole drive: a field is told of before the others are written",
+     "src/kernel/sim.cpp",
+     "                beginWalk();\n"
+     "                for (const DelayedField& field : fields)\n"
+     "                    write(field.at, value.data() + field.offset);\n"
+     "                endWalk();",
+     "                for (const DelayedField& field : fields)\n"
+     "                    write(field.at, value.data() + field.offset);"),
     ("joined containers: a missing element has the default of its type (#388)",
      "src/front/lower_elements.cpp",
      "queues.push_back(queueOf(row.value, sl, row.elementDefault));",

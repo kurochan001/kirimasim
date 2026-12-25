@@ -782,6 +782,7 @@ separate policy change.
 | `NbaDelay` / `nba.delay` | slot range, value, ticks | value fits target; ticks integral | no | no | queued slot NBA | 5.2; 1293 |
 | `NbaEvent` / `nba.event` | NBA layout !nN, typed count, captured values... | valid layout; integral count; captured values match layout exactly; process write-set coverage | no | no | capture/arm an event-controlled NBA; caller continues | 7.3; event-NBA contract; Verifier::checkInstr (241e6aaf) |
 | `DriveDelay` / `drive.delay` | slot range, value, rise, fall, off | cont only; integral target/value; integral ticks | no | no | delayed inertial driver update | 5.4; 1303 |
+| `DriveWholeDelay` / `drive.whole.delay` | slot range, value, delay, (slot range, value)... | cont only; targets of kind nettype, disjoint, one element each; values of their types; integral ticks | no | no | delayed inertial update of a whole net | 5.4; SIR_SPEC.md 3.6 |
 | `LoadElem` / `load.elem` | slot/frame array, index... | one integral index per dimension; result = element | no | no | read element / default | 5.3; 1314 |
 | `StoreElem` / `store.elem` | slot/frame array, index..., value | element-compatible value; integral indices; NBA forbids frame | no | no | element now / queued NBA | 5.3; 1315 |
 | `NbaElem` / `nba.elem` | slot/frame array, index..., value | element-compatible value; integral indices; NBA forbids frame | no | no | element now / queued NBA | 5.3; 1316 |

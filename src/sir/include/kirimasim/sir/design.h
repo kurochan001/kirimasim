@@ -92,7 +92,8 @@ enum class SlotKind : std::uint8_t {
     Supply0,
     Supply1,
     Uwire,
-    Trireg,  ///< P6 M5: holds charge (VALUE_SEMANTICS.md 5.7).
+    Trireg,   ///< P6 M5: holds charge (VALUE_SEMANTICS.md 5.7).
+    Nettype,  ///< A net of a user-defined nettype, of any value type (SIR_SPEC.md 3.6).
 };
 
 /// Slot flags (SIR_SPEC.md 3.1).

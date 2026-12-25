@@ -569,6 +569,17 @@ struct DelayedSideUpdate {
     bool value = false;
 };
 
+/// One field of a value that a driver writes whole after its delay: the
+/// place, and where its words begin in the value.
+struct DelayedField {
+    SlotBits at;
+    std::uint32_t offset = 0;
+    bool operator==(const DelayedField& o) const noexcept {
+        return at.slot == o.at.slot && at.elem == o.at.elem && at.lsb == o.at.lsb &&
+               at.width == o.at.width && offset == o.offset;
+    }
+};
+
 class Scheduler {
 public:
     Scheduler(Context& ctx, Store& store, Counters& counters);
@@ -1180,6 +1191,13 @@ public:
     void driveDelayed(std::uint32_t driver, SlotBits at, const std::uint64_t* value,
                       std::uint64_t rise, std::uint64_t fall, std::uint64_t off,
                       std::span<const DelayedSideUpdate> sides = {});
+    /// drive.whole.delay (SIR_SPEC.md 5.4): the value of a net of a
+    /// user-defined nettype, or of its driver, whose fields lie in `words`
+    /// as in write(). One delay holds for any change (10.3.3). A pending
+    /// update of another value is dropped, one of the same value keeps its
+    /// time, and all fields are written before anything is told.
+    void driveWholeDelayed(std::uint32_t driver, std::span<const DelayedField> fields,
+                           std::span<const std::uint64_t> words, std::uint64_t delay);
 
     /// Schedules a nonblocking update, `delay` ticks from now, in the NBA
     /// region of the scheduling process's group (SCHEDULER_SPEC.md 13).
@@ -1772,6 +1790,7 @@ private:
         std::uint64_t gen = 0;
         std::vector<std::uint64_t> value;
         std::vector<DelayedSideUpdate> sides;
+        std::vector<DelayedField> fields;  ///< Of a whole value; `value` holds their words.
     };
     static_assert(sizeof(DelayedDriver::gen) == sizeof(Event::gen));
     std::vector<DelayedDriver> drivers_;

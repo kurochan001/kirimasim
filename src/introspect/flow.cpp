@@ -79,6 +79,9 @@ std::span<const Operand> written(const sir::Instr& instr) {
         if (rest.size() != 4) throw Opaque{};
         return rest.first(1);
     }
+    // Several targets, each with a value of its own.
+    if (instr.op == Op::DriveWholeDelay && instr.operands.size() != 3) throw Opaque{};
+    if (instr.op == Op::DriveWholeDelay) return rest.first(1);
     return rest.first(rest.size() - delayed);
 }
 

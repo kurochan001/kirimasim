@@ -18,6 +18,10 @@ KIRIMASIM_SIR_OP(NbaEvent, "nba.event", None, Next, Custom, Other, External)  //
 /// optionally followed by owned side target/value pairs: a delayed
 /// write of a continuous assignment, gate or UDP (SIR_SPEC.md 5.4).
 KIRIMASIM_SIR_OP(DriveDelay, "drive.delay", None, Next, Custom, FirstSlot, External)
+/// drive.whole.delay <slot range>, <value>, <delay>, optionally followed by
+/// further target/value pairs: a delayed write of a net of a user-defined
+/// nettype or of its driver, whole and with one delay (SIR_SPEC.md 5.4).
+KIRIMASIM_SIR_OP(DriveWholeDelay, "drive.whole.delay", None, Next, Custom, FirstSlot, External)
 KIRIMASIM_SIR_OP(LoadElem, "load.elem", Required, Next, Custom, Other, Local)  ///< %r = load.elem <slot>, <index>...
 KIRIMASIM_SIR_OP(StoreElem, "store.elem", None, Next, Custom, FirstSlot, Place)  ///< store.elem <slot>, <index>..., <value>
 KIRIMASIM_SIR_OP(NbaElem, "nba.elem", None, Next, Custom, FirstSlot, External)  ///< nba.elem <slot>, <index>..., <value>

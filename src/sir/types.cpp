@@ -106,7 +106,8 @@ Domain domainOf(Type t) {
 
 InitValue initialValue(SlotKind k) {
     switch (k) {
-        case SlotKind::Var: return InitValue::X;
+        case SlotKind::Var:
+        case SlotKind::Nettype: return InitValue::X;  // the data type's default (6.7.3)
         case SlotKind::Tri0:
         case SlotKind::Supply0: return InitValue::Zero;
         case SlotKind::Tri1:
@@ -121,7 +122,8 @@ std::vector<SlotRange> unknownAtStart(const Design& d) {
     for (const Process& p : d.processes) {
         if (p.kind != ProcessKind::Cont) continue;
         for (const SlotRange& w : p.writes)
-            if (d.slot(w.slot).kind != SlotKind::Var && isFourState(d.slot(w.slot).type))
+            if (d.slot(w.slot).kind != SlotKind::Var && d.slot(w.slot).kind != SlotKind::Nettype &&
+                isFourState(d.slot(w.slot).type))
                 out.push_back(w);
     }
     return out;
@@ -300,6 +302,7 @@ const char* kindName(SlotKind k) {
         case SlotKind::Supply1: return "supply1";
         case SlotKind::Uwire: return "uwire";
         case SlotKind::Trireg: return "trireg";
+        case SlotKind::Nettype: return "nettype";
     }
     return "?";
 }

@@ -2041,7 +2041,8 @@ bool Scheduler::visitPendingValues(PendingValueVisitor visitor, void* frame) con
                     return false;
             }
     for (const DelayedDriver& d : drivers_)
-        if (d.pending && !visitor(frame, d.slot, d.value)) return false;
+        // The value of a user-defined nettype holds no handle (6.6.7).
+        if (d.pending && d.fields.empty() && !visitor(frame, d.slot, d.value)) return false;
     for (std::size_t s = 0; s < heldOf_.size(); ++s) {
         if (heldOf_[s] == kNotHeld) continue;
         const Held& h = held_[heldOf_[s]];
@@ -2519,6 +2520,14 @@ void Scheduler::execute(const Event& e) {
             // Copy all targets before callbacks can grow the driver table.
             const SlotBits target{d.slot, d.elem, d.lsb, d.width};
             const std::vector<std::uint64_t> value = d.value;
+            if (!d.fields.empty()) {
+                const std::vector<DelayedField> fields = d.fields;
+                beginWalk();
+                for (const DelayedField& field : fields)
+                    write(field.at, value.data() + field.offset);
+                endWalk();
+                return;
+            }
             const std::vector<DelayedSideUpdate> sides = d.sides;
             if (sides.empty()) {
                 write(target, value.data());
@@ -4265,6 +4274,39 @@ void Scheduler::driveDelayed(std::uint32_t driver, SlotBits at, const std::uint6
     const bool validDue = delay <= UINT64_MAX - time_;
     schedule(region, {Kind::Drive, region, driver, d.gen}, delay);
     if (removed && validDue) pulseRemoved(PulseKind::Drive, driver);
+}
+
+void Scheduler::driveWholeDelayed(std::uint32_t driver, std::span<const DelayedField> fields,
+                                  std::span<const std::uint64_t> words, std::uint64_t delay) {
+    if (!begun_) begin();
+    DelayedDriver& d = drivers_[driver];
+    if (d.pending && std::ranges::equal(fields, d.fields) && std::ranges::equal(words, d.value))
+        return;  // keeps its time
+    const bool removed = d.pending;
+    if (removed) {
+        cancelDelayedDrive(driver);
+        pulseRemoved(PulseKind::Drive, driver);
+    }
+    const bool committed = std::ranges::all_of(fields, [&](const DelayedField& field) {
+        const SlotLayout& l = store_.layout(field.at.slot);
+        const std::uint32_t lsb = field.at.width == 0 ? 0 : field.at.lsb;
+        const std::uint32_t width = field.at.width == 0 ? l.width : field.at.width;
+        const unsigned stride = l.domain == Domain::Four ? 2 : 1;
+        const std::uint64_t* from = store_.element(field.at.slot, field.at.elem);
+        std::vector<std::uint64_t> now(std::size_t{stride} * wordsFor(width), 0);
+        for (unsigned k = 0; k < stride; ++k)
+            copyBits(now.data() + k, stride, 0, from + k, stride, lsb, width);
+        return std::equal(now.begin(), now.end(), words.begin() + field.offset);
+    });
+    if (committed) return;
+    d.fields.assign(fields.begin(), fields.end());
+    d.value.assign(words.begin(), words.end());
+    d.pending = true;
+    ++d.gen;
+    const bool reactive = evaluationGroup_ == Group::Reactive;
+    const Region region = delay == 0 ? (reactive ? Region::ReInactive : Region::Inactive)
+                                     : (reactive ? Region::Reactive : Region::Active);
+    schedule(region, {Kind::Drive, region, driver, d.gen}, delay);
 }
 
 void Scheduler::trigger(EventId e) {

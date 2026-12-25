@@ -643,7 +643,7 @@ public:
                     info_[p][b].push_back(decode(in));
                     // Each drive.delay keeps its own pending update
                     // (SIR_SPEC.md 5.4).
-                    if (in.op == Op::DriveDelay)
+                    if (in.op == Op::DriveDelay || in.op == Op::DriveWholeDelay)
                         info_[p][b].back().driver = sched_.addDelayedDriver();
                 }
             }
@@ -3346,6 +3346,30 @@ private:
         readOperand(value, v.data(), static_cast<std::uint32_t>(v.size()));
         return packed(v.data(), static_cast<std::uint32_t>(v.size()),
                       l.domain == kernel::Domain::Four);
+    }
+
+    /// drive.whole.delay: the fields of a net of a user-defined nettype
+    /// (SIR_SPEC.md 5.4).
+    [[gnu::noinline]] bool driveWhole(Frame& f, const sir::Instr& in, std::uint32_t driver) {
+        const auto& ops = in.operands;
+        const auto delay = ticksOf(ops[2]);
+        if (!delay) {
+            designError(f, in, "the delay takes the time past the largest time");
+            return false;
+        }
+        std::vector<kernel::DelayedField> fields;
+        std::vector<std::uint64_t> words;
+        for (std::size_t i = 0; i < ops.size(); i += i == 0 ? 3 : 2) {
+            const auto slot = kernelSlot(ops[i].asSlot());
+            fields.push_back({{slot, ops[i].firstElem, ops[i].lsb, ops[i].width},
+                              static_cast<std::uint32_t>(words.size())});
+            const auto value = slotWords(ops[i], ops[i + 1]);
+            // A real takes one word of the two that a value has.
+            const bool real = store_.layout(slot).domain == kernel::Domain::Real;
+            words.insert(words.end(), value.begin(), real ? value.begin() + 1 : value.end());
+        }
+        sched_.driveWholeDelayed(driver, fields, words, *delay);
+        return true;
     }
 
     // The array that an NBA stores in an element of a slot: made when the
@@ -7510,6 +7534,9 @@ private:
                         reportPulse(in);
                         break;
                     }
+                    case Op::DriveWholeDelay:
+                        if (!driveWhole(f, in, blockInfo[k].driver)) return Exit::Error;
+                        break;
                     case Op::StrengthEdge:
                     case Op::StrengthEdgeDelay: {
                         const auto state = kernel::strengthConduction(

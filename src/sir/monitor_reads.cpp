@@ -22,6 +22,7 @@ bool isWriteTarget(Op op) {
         case Op::Nba:
         case Op::NbaDelay:
         case Op::DriveDelay:
+        case Op::DriveWholeDelay:
         case Op::StoreElem:
         case Op::NbaElem:
         case Op::NbaElemDelay:
@@ -138,7 +139,8 @@ MonitorReads monitorReads(const Design& design, Owner root,
                 deps.frames.push_back({o.asFrame(), in.op == Op::Fload ? o.lsb : 0,
                                        in.op == Op::Fload ? o.width : 0});
             if (o.kind != Operand::Kind::Slot || (target && i == 0) ||
-                (in.op == Op::DriveDelay && i >= 5 && (i - 5) % 2 == 0))
+                (in.op == Op::DriveDelay && i >= 5 && (i - 5) % 2 == 0) ||
+                (in.op == Op::DriveWholeDelay && i >= 3 && i % 2 == 1))
                 continue;
             const bool whole = in.op != Op::Load;
             deps.reads.push_back({o.asSlot(), whole ? 0 : o.firstElem, whole ? 0 : o.numElems,

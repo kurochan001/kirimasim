@@ -199,7 +199,8 @@ Writer writerOf(const Process& p, const SlotRange& r) {
 /// Whether rule 6 forbids two writers to write the same bits of a slot.
 bool clash(Writer a, Writer b, SlotKind k) {
     return a == Writer::Exclusive || b == Writer::Exclusive || k == SlotKind::Uwire ||
-           (a == Writer::Cont && b == Writer::Cont && k == SlotKind::Var);
+           (a == Writer::Cont && b == Writer::Cont &&
+            (k == SlotKind::Var || k == SlotKind::Nettype));
 }
 
 /// A write range of a process, with its elements and bits as half-open
@@ -1520,8 +1521,15 @@ private:
                     for (std::size_t k = 0; array && k < s.driverElements.size(); ++k)
                         array = s.driverElements[k] < elementCount(net) &&
                                 (k == 0 || s.driverElements[k - 1] < s.driverElements[k]);
+                    // A driver of a net of a user-defined nettype has the
+                    // net's own shape and no strength (SIR_SPEC.md 3.6).
+                    const bool whole = net.kind == SlotKind::Nettype && s.kind == net.kind &&
+                                       s.type == net.type && s.dims == net.dims &&
+                                       s.driverElements.empty() && s.strength1 == 6 &&
+                                       s.strength0 == 6;
                     ok = net.kind != SlotKind::Var && net.viewOf == kNone &&
-                         net.driverOf == kNone && (scalar || array);
+                         net.driverOf == kNone &&
+                         (net.kind == SlotKind::Nettype ? whole : scalar || array);
                 }
                 if (!ok)
                     error(where, "a driver slot drives a net of its own type and valid coverage");
@@ -2844,7 +2852,8 @@ private:
             // A string character is written into the whole string of the
             // slot when the NBA applies.
             if (in.op != Op::Store && in.op != Op::Nba && in.op != Op::NbaDelay &&
-                in.op != Op::DriveDelay && in.op != Op::NbaStrChar && in.op != Op::NbaStrCharDelay)
+                in.op != Op::DriveDelay && in.op != Op::DriveWholeDelay &&
+                in.op != Op::NbaStrChar && in.op != Op::NbaStrCharDelay)
                 target = elementTarget(body, in, tempType);
             bool covered = false;
             for (const SlotRange& w : body.process->writes)
@@ -3594,6 +3603,43 @@ private:
                         for (const SlotRange& w : body.process->writes)
                             covered = covered || rangeCovered(slot, w, side);
                     if (!covered) bad("side target writes outside the write set");
+                }
+                break;
+            }
+            case Op::DriveWholeDelay: {
+                // The fields of one net of a user-defined nettype, or of one
+                // driver of it, with one delay (SIR_SPEC.md 5.4).
+                if (body.process == nullptr || body.process->kind != ProcessKind::Cont)
+                    bad("only a cont process writes with it");
+                if (ops.size() < 3 || ops.size() % 2 == 0) {
+                    bad("expects a target, a value and a delay, and further target/value pairs");
+                    break;
+                }
+                if (!delayOk(2)) bad("the delay must be integral");
+                std::vector<SlotRange> targets;
+                for (std::size_t i = 0; i < ops.size(); i += i == 0 ? 3 : 2) {
+                    const auto& o = ops[i];
+                    if (o.kind != Operand::Kind::Slot || o.id >= d_.slots.size() ||
+                        d_.slots[o.id].kind != SlotKind::Nettype) {
+                        bad("target must be a net of a user-defined nettype");
+                        continue;
+                    }
+                    const Slot& slot = d_.slots[o.id];
+                    if (!isValue(i + 1) || !fits(ty(i), ty(i + 1)))
+                        bad("value type " + toString(ty(i + 1)) + " does not fit " +
+                            toString(ty(i)));
+                    if (elementCount(slot) > 1 && o.numElems != 1)
+                        bad("target must be one element");
+                    const SlotRange range{o.asSlot(), o.firstElem, o.numElems, o.lsb, o.width};
+                    if (std::ranges::any_of(
+                            targets, [&](const auto& t) { return overlaps(slot, t, range); }))
+                        bad("targets overlap");
+                    if (body.process &&
+                        std::ranges::none_of(body.process->writes, [&](const SlotRange& w) {
+                            return rangeCovered(slot, w, range);
+                        }))
+                        bad("target writes outside the write set");
+                    targets.push_back(range);
                 }
                 break;
             }

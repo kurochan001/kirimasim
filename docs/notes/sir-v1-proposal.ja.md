@@ -617,6 +617,7 @@ SIRの待ち境界にならずに呼び出し先を実行できます。
 | `NbaDelay` / `nba.delay` | slot 範囲, 値, tick 数 | 値が対象へ代入可能、ticksは整数 | いいえ | いいえ | slot NBA の予約 | 5.2; 1293 |
 | `NbaEvent` / `nba.event` | NBA配置 !nN, 型付き回数, 捕捉した値... | 有効な配置、整数の回数、捕捉値の型が配置と完全一致、processの書き込み範囲内 | いいえ | いいえ | イベント制御NBAを捕捉・登録、呼び出し元は続行 | 7.3; event-NBA contract; Verifier::checkInstr (241e6aaf) |
 | `DriveDelay` / `drive.delay` | slot 範囲, 値, rise, fall, off | contのみ、対象と値とticksは整数 | いいえ | いいえ | 慣性遅延によるドライバ更新 | 5.4; 1303 |
+| `DriveWholeDelay` / `drive.whole.delay` | slot 範囲, 値, 遅延, (slot 範囲, 値)... | contのみ、対象は種別nettypeで重ならない1要素ずつ、値はその型、ticksは整数 | いいえ | いいえ | ネット全体の慣性遅延による更新 | 5.4; SIR_SPEC.mdの3.6節 |
 | `LoadElem` / `load.elem` | slot/frame 配列, 添字... | 次元ごとに整数添字1個、結果＝要素型 | いいえ | いいえ | 要素の読み取り / 既定値 | 5.3; 1314 |
 | `StoreElem` / `store.elem` | slot/frame 配列, 添字..., 値 | 要素へ代入可能、整数添字、NBAはframe不可 | いいえ | いいえ | 即時の要素更新 / NBA の予約 | 5.3; 1315 |
 | `NbaElem` / `nba.elem` | slot/frame 配列, 添字..., 値 | 要素へ代入可能、整数添字、NBAはframe不可 | いいえ | いいえ | 即時の要素更新 / NBA の予約 | 5.3; 1316 |

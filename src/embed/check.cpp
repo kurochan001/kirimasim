@@ -135,6 +135,8 @@ std::optional<DelayOperands> delayOperands(const sir::Instr& in) {
             return DelayOperands{"a delay of a continuous assignment or a gate", 2, 3, false};
         case Op::StrengthDriveDelay:
             return DelayOperands{"a delay of a continuous assignment or a gate", 2, 3, false};
+        case Op::DriveWholeDelay:
+            return DelayOperands{"a delay of a net or of a continuous assignment", 2, 1, false};
         case Op::StrengthEdgeDelay: return DelayOperands{"a delay of a switch", 2, 2, false};
         case Op::TriggerNb:
             if (in.operands.size() < 2) return std::nullopt;

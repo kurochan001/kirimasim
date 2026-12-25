@@ -8,6 +8,7 @@ op Nba nba None Next Custom FirstSlot External
 op NbaDelay nba.delay None Next Custom FirstSlot External
 op NbaEvent nba.event None Next Custom Other External
 op DriveDelay drive.delay None Next Custom FirstSlot External
+op DriveWholeDelay drive.whole.delay None Next Custom FirstSlot External
 op LoadElem load.elem Required Next Custom Other Local
 op StoreElem store.elem None Next Custom FirstSlot Place
 op NbaElem nba.elem None Next Custom FirstSlot External

@@ -383,7 +383,7 @@ Ground: the [proposal](../notes/untagged-unions-proposal.md). The standard gives
 | Events | `trigger` (`->`), `trigger.nb` (`->>`; may have a delay operand). `->>` with an event control is an `nba.event` whose layout has a `trigger` target, the captured event, in place of a write (added 2026-12-25, approved). `eq` and `ne` take operands of type `event` and compare references (P16 M2, approved 2026-12-19) | SCHEDULER_SPEC.md 9.4 |
 | Process control | `fork`, `wait.fork` (a wait; 7.2), `disable`, `disable.fork` | SCHEDULER_SPEC.md 10 |
 | Calls | `call` (functions, and tasks with no wait), `call.task` (tasks that may wait; a terminator), `syscall` (system functions and tasks), `builtin` (built-in methods) | 8 |
-| Delayed writes (approved 2026-10-17) | `drive.delay` (5.4) | SCHEDULER_SPEC.md 12 |
+| Delayed writes (approved 2026-10-17) | `drive.delay`, `drive.whole.delay` (5.4) | SCHEDULER_SPEC.md 12 |
 | UDPs (approved 2026-10-17) | `udp`, `udp.seq` (5.5) | VALUE_SEMANTICS.md 5.9 |
 | Procedural continuous assignments (approved 2026-10-17) | `override.start`, `override.stop`, `store.override` (5.6) | SCHEDULER_SPEC.md 14 |
 | References (approved 2026-10-17) | `ref.make`, `load.ref`, `store.ref`, `nba.ref`, `load.ref.elem`, `store.ref.elem`, `store.ref.bits` (8) | 8 |
@@ -446,6 +446,7 @@ implementation.
 Approved 2026-10-17.
 
 - `drive.delay target, value, rise, fall, turn-off`: a write of a continuous assignment, gate or UDP output with a delay. Used only by processes of kind cont. The kernel carries out the procedure of SCHEDULER_SPEC.md 12 (cancelling the scheduled event and scheduling a new one), keeping one scheduled event per instruction. How the delay is chosen follows the same section.
+- `drive.whole.delay target, value, delay, (target, value)...`: a delayed write of a net of a user-defined nettype (3.6), with all the slots, or elements of slots, that make it (approved 2026-12-25, [proposal](../notes/nettypes-proposal.md)). One event per instruction stands for the whole net. When it runs, an event that is still due and has the same values stays; any other is cancelled, and one with the new values is scheduled after the delay unless the net has them already (SCHEDULER_SPEC.md 12). Reals are compared by their bits. The slots change together, before any process that waits for them runs.
 - A write with no delay is expressed by `store` as before.
 
 ### 5.5 UDP instructions

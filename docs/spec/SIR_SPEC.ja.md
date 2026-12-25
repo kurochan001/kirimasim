@@ -369,7 +369,7 @@ M3b の改訂。型の表の各行は、番号（TypeId）で引く。
 | イベント | `trigger`（`->`）、`trigger.nb`（`->>`。遅延を被演算子に持てる）。イベント制御を持つ `->>` は、書き込みの代わりに、取り込んだイベントを指す `trigger` をレイアウトの対象に持つ `nba.event` である（2026-12-25 に追加、承認済み）。`eq` と `ne` は `event` 型の被演算子を取り、参照を比べる（P16 M2、2026-12-19 に承認） | SCHEDULER_SPEC.md の 9.4 節 |
 | プロセスの制御 | `fork`、`wait.fork`（待ち。7.2）、`disable`、`disable.fork` | SCHEDULER_SPEC.md の 10 節 |
 | 呼び出し | `call`（関数と、待ちを含まないタスク）、`call.task`（待ちを含みうるタスク。終端の命令）、`syscall`（システム関数とタスク）、`builtin`（組み込みのメソッド） | 8 節 |
-| 遅延のある書き込み（2026-10-17 に承認） | `drive.delay`（5.4） | SCHEDULER_SPEC.md の 12 節 |
+| 遅延のある書き込み（2026-10-17 に承認） | `drive.delay`、`drive.whole.delay`（5.4） | SCHEDULER_SPEC.md の 12 節 |
 | UDP（2026-10-17 に承認） | `udp`、`udp.seq`（5.5） | VALUE_SEMANTICS.md の 5.9 節 |
 | 手続き的連続代入（2026-10-17 に承認） | `override.start`、`override.stop`、`store.override`（5.6） | SCHEDULER_SPEC.md の 14 節 |
 | 参照（2026-10-17 に承認） | `ref.make`、`load.ref`、`store.ref`、`nba.ref`、`load.ref.elem`、`store.ref.elem`、`store.ref.bits`（8 節） | 8 節 |
@@ -424,6 +424,7 @@ M3b の改訂。
 2026-10-17 に承認。
 
 - `drive.delay 先, 値, 上がり, 下がり, 切れ`：遅延のある連続代入、ゲート、UDP の出力の書き込み。cont の種類のプロセスだけが使う。SCHEDULER_SPEC.md の 12 節の手順（予定の取り消しと、新しい予定）を、命令ごとに 1 つの予定を持ってカーネルが行う。遅延の選び方も同節による。
+- `drive.whole.delay 先, 値, 遅延, (先, 値)...`：利用者定義の nettype のネット（3.6）への遅延のある書き込み。ネットを作るスロット、またはその要素のすべてを一度に扱う（2026-12-25 に承認、[提案](../notes/nettypes-proposal.ja.md)）。命令ごとに 1 つの予定がネット全体を表す。実行したとき、まだ来ていない予定が同じ値ならそのまま残す。違えば取り消し、新しい値の予定を遅延の後に入れる。ネットがすでにその値なら入れない（SCHEDULER_SPEC.md の 12 節）。実数はビットで比べる。スロットは、それを待つプロセスが動く前に、すべて一緒に変わる。
 - 遅延の無い書き込みは、これまでどおり `store` で表す。
 
 ### 5.5 UDP の命令

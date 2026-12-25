@@ -32,6 +32,7 @@ bool delayed(Op op) {
     switch (op) {
         case Op::WaitDelay:
         case Op::DriveDelay:
+        case Op::DriveWholeDelay:
         case Op::NbaDelay:
         case Op::NbaElemDelay:
         case Op::NbaBitsDelay:
