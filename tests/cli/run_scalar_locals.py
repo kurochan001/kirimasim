@@ -148,7 +148,8 @@ def check_projections(exe, work):
             if tier == '--tier=native':
                 rows = [json.loads(s) for s in (work/'fields.jsonl').read_text().splitlines()]
                 assert sum(row['native_calls'] > 0 for row in rows) >= 4, rows
-        models = [p.read_text() for p in cache.rglob('model.cpp')]
+        # The level functions repeat these reads in bodies of their own.
+        models = [p.read_text().split('level_words(', 1)[0] for p in cache.rglob('model.cpp')]
         # The variable index keeps the ordinary generated path. Tier checking
         # may use a separate cache entry. Check each two-state model in full.
         assert any('e ? load(ctx,f,' in text for text in models)
