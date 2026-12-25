@@ -411,8 +411,8 @@ TEST(ClassSir, TypedAllocationViewsCopyCastsPropertiesAndContainerValuesCompose)
     }
 }
 
-// SIR_SPEC.md 5.8. A reference names a mutable scalar or container field,
-// including an element of a fixed array. A class handle is not eligible.
+// SIR_SPEC.md 5.8. A reference names a mutable scalar, class handle or
+// container field, including an element of a fixed array.
 TEST(ClassSir, ObjectRefNamesAContainerFieldOnlyAsAReceiver) {
     const auto withQueue = [](Fixture& f) {
         TypeEntry queue;
@@ -444,6 +444,13 @@ TEST(ClassSir, ObjectRefNamesAContainerFieldOnlyAsAReceiver) {
         Fixture f;
         const auto object = withQueue(f);
         f.emit(Op::ObjectRef, refType(TypeId{0}), {Operand::classField({ClassId{1}, 1}), object});
+        EXPECT_NE(errors(f.d).find("object.ref has the wrong result type"), std::string::npos);
+    }
+    {
+        Fixture f;
+        const auto object = withQueue(f);
+        f.d.classes[1].fields[1].type = Type{TypeKind::Event, 0};
+        f.emit(Op::ObjectRef, refType(), {Operand::classField({ClassId{1}, 1}), object});
         EXPECT_NE(errors(f.d).find("object.ref needs a variable container"), std::string::npos);
     }
     {
@@ -734,6 +741,46 @@ TEST(ClassSir, AClassReferenceWithEveryIndexNamesTheRowThatItBegins) {
                                   {Operand::slot(SlotId{0}), f.constant(s2(64), 1), last});
     f.emit(Op::Call, voidType(), {Operand::subroutine(callee), reference});
     EXPECT_NE(errors(f.d).find("class ref argument has the wrong shape"), std::string::npos);
+}
+
+TEST(ClassSir, AReferenceToAHandleInTheHeapNamesOneHandle) {
+    // Of a property, and of an element of a queue and an associative array
+    // (SIR_SPEC.md 5.8): each is an argument of its class, and none an array.
+    for (const auto op : {Op::ObjectRef, Op::ContainerCell, Op::AssocCell}) {
+        for (const auto direction : {Direction::Ref, Direction::ConstRef}) {
+            for (const bool array : {false, true}) {
+                Fixture f;
+                const auto held = classType(ClassId{1});
+                f.d.classes[1].fields[1].type = held;
+                TypeEntry row;
+                row.kind = op == Op::AssocCell ? TypeEntryKind::Assoc : TypeEntryKind::Queue;
+                row.name = "held";
+                row.value = held;
+                if (op == Op::AssocCell) row.keyParts = {held};
+                f.d.types.push_back(std::move(row));
+                f.d.slots.push_back(
+                    {"top.all", op == Op::AssocCell ? assocType(TypeId{0}) : queueType(TypeId{0})});
+                const bool readonly = direction == Direction::ConstRef;
+                const auto result = classRefType(ClassId{1}, readonly);
+                Operand reference;
+                if (op == Op::ObjectRef) {
+                    const auto object = f.emit(Op::Load, held, {Operand::slot(SlotId{0})});
+                    reference = f.emit(op, result, {Operand::classField({ClassId{1}, 1}), object});
+                } else {
+                    const auto all =
+                        f.emit(Op::RefMake, refType(TypeId{0}), {Operand::slot(SlotId{2})});
+                    reference = f.emit(op, result,
+                                       {Operand::typeRow(TypeId{0}), all,
+                                        f.constant(op == Op::AssocCell ? held : s2(32))});
+                }
+                const auto callee = f.refFunction(direction, array ? std::vector<ArrayDim>{{0, 0}}
+                                                                   : std::vector<ArrayDim>{});
+                f.emit(Op::Call, voidType(), {Operand::subroutine(callee), reference});
+                EXPECT_EQ(errors(f.d).empty(), !array)
+                    << static_cast<int>(op) << ' ' << readonly << ": " << errors(f.d);
+            }
+        }
+    }
 }
 
 TEST(ClassSir, ReadOnlyClassReferencesCannotBeDowngradedStoredOrPassedAsMutableRefs) {

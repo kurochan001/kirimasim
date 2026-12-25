@@ -46,6 +46,7 @@
 - ストリーミング連結で、配列の範囲を指定できます。`{>>{payload with [0 +: length]}}` は、範囲が指す要素をストリームに入れるか、その要素に書きます。同じストリームの中で前にあるフィールドの値を使え、動的配列とキューは要素が入る大きさまで伸びます（11.4.14.4）（[VALUE_SEMANTICS](docs/spec/VALUE_SEMANTICS.ja.md#8-未確認後で書くこと)）。
 - 連想配列の添字に、実数を含まない型なら何でも使えます。キューを持つ構造体、配列、event、別の連想配列などと、ワイルドカードの `[*]` です。`foreach`、`first`、`last`、`next`、`prev` はそのすべてで動き、`%p` で表示できます（7.8.1、7.8.5）（[提案](docs/notes/associative-keys-proposal.ja.md)）。
 - `std::weak_reference` と、その `get`、`clear`、`get_id` が使えます。`get()` の待ちは、オブジェクトが片付けられたときに起きます（8.30）（[提案](docs/notes/weak-reference-proposal.ja.md)）。
+- `ref` と `const ref` の引数に、どこに置いたクラスのハンドルでも渡せます。オブジェクトのプロパティ、キュー・動的配列・連想配列の要素です（13.5.2）。
 
 ### 変更
 

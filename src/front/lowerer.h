@@ -1881,7 +1881,7 @@ public:
     Val lowerStructQueueMethod(const ast::CallExpression& call, const Record& record,
                                const std::vector<Storage>& members, slang::SourceLocation sl);
     /// object.ref for a variable field, including references across waits.
-    Val objectReference(const Place& place, slang::SourceLocation sl);
+    Val objectReference(const Place& place, bool isConst, slang::SourceLocation sl);
     /// Makes a missing associative entry that a read-modify-write names (7.8.7).
     void allocateEntry(const Place& place, slang::SourceLocation sl);
     /// An assignment with a delay or event control inside it (9.4.5).

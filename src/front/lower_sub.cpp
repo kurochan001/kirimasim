@@ -815,9 +815,8 @@ Val Lowerer::refTo(const Storage& st, bool isConst, slang::SourceLocation sl) {
     if (value.kind == sir::TypeKind::Ref) value = frameVar(st.var).target;
     // A reference to one container names its descriptor; one to an array of
     // containers does not, as the formal has it.
-    const Type type = sir::isClass(value)                 ? sir::classRefType(value.object, isConst)
-                      : sir::isContainer(value) && !whole ? sir::refType(value.detail)
-                                                          : sir::refType();
+    const Type type =
+        whole && sir::isContainer(value) ? sir::refType() : sir::refTypeOf(value, isConst);
     return emit(Op::RefMake, type, std::move(ops), sl);
 }
 

@@ -527,22 +527,14 @@ Val Lowerer::copyContainer(const Val& value, Type want, slang::SourceLocation sl
 }
 
 Val Lowerer::referencePlace(const Place& place, bool isConst, slang::SourceLocation sl) {
-    if (place.home == Place::Home::Object) return objectReference(place, sl);
-    const auto type = sir::isClass(place.type)
-                          ? sir::classRefType(place.type.object, isConst)
-                          : sir::refType(sir::isContainer(place.type) ? place.type.detail
-                                                                      : sir::TypeId{sir::kNone});
+    if (place.home == Place::Home::Object) return objectReference(place, isConst, sl);
+    const auto type = sir::refTypeOf(place.type, isConst);
     if (place.home == Place::Home::Heap) {
         if (!place.receiver) throw std::logic_error("missing heap receiver in lowering");
         if (place.kind != Place::Kind::Element)
             unsupported(sl, "reference to a packed part of a dynamic element");
-        // A class reference comes from a slot or a frame variable only (SIR_SPEC.md 5.8).
-        if (sir::isClass(place.type) && place.container.kind != sir::TypeKind::Assoc)
-            unsupported(sl, "reference to an element of a class type in a queue or dynamic array");
         if (place.container.kind == sir::TypeKind::Assoc) {
             // The element of the entry, created when missing (7.8.7; SIR_SPEC.md 5.8).
-            if (sir::isClass(place.type))
-                unsupported(sl, "reference to an associative array element of a class type");
             std::vector<Operand> operands{Operand::typeRow(place.container.detail),
                                           place.receiver->op};
             operands.insert(operands.end(), place.indices.begin(), place.indices.end());
@@ -1234,25 +1226,23 @@ void Lowerer::allocateEntry(const Place& place, slang::SourceLocation sl) {
     // element's default (7.8.7): assoc.cell, whose reference is not kept,
     // so that the read finds the entry and the write goes through its key.
     if (place.home != Place::Home::Heap || place.container.kind != sir::TypeKind::Assoc) return;
-    if (sir::isClass(place.heapElement))
-        unsupported(sl, "read-modify-write of an associative array element of a class type");
     Place element = place;
     element.kind = Place::Kind::Element;
     element.type = place.heapElement;
     referencePlace(element, false, sl);
 }
 
-Val Lowerer::objectReference(const Place& place, slang::SourceLocation sl) {
+Val Lowerer::objectReference(const Place& place, bool isConst, slang::SourceLocation sl) {
     // The one place that makes object.ref (SIR_SPEC.md 5.8): the cell of a
     // property, of a leaf of a structure property or of an element of either,
-    // of an integral, real, string or container type.
+    // of an integral, real, string, class or container type.
     if (place.kind != Place::Kind::Element) unsupported(sl, "reference to a part of a property");
     if (!place.receiver) throw std::logic_error("missing class receiver in lowering");
     const auto& field = design_.classes[place.container.object.index()].fields[place.leaf];
     const Type type = field.type;
     const bool scalar = sir::isIntegral(type) || type.kind == sir::TypeKind::Real ||
                         type.kind == sir::TypeKind::ShortReal || type.kind == sir::TypeKind::String;
-    if ((!sir::isContainer(type) && !scalar) || field.constant)
+    if ((!sir::isContainer(type) && !sir::isClass(type) && !scalar) || field.constant)
         unsupported(sl, "reference to a class property of this type");
     std::vector<Operand> args{Operand::classField({place.container.object, place.leaf}),
                               place.receiver->op};
@@ -1261,8 +1251,6 @@ Val Lowerer::objectReference(const Place& place, slang::SourceLocation sl) {
     for (std::size_t d = place.indices.size(); d < field.dims.size(); ++d)
         args.push_back(
             constant(sir::s2(32), static_cast<std::uint64_t>(std::int64_t{field.dims[d].left})).op);
-    return emit(Op::ObjectRef,
-                sir::refType(sir::isContainer(type) ? type.detail : sir::TypeId{sir::kNone}),
-                std::move(args), sl);
+    return emit(Op::ObjectRef, sir::refTypeOf(type, isConst), std::move(args), sl);
 }
 }  // namespace kirimasim::front

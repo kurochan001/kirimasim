@@ -666,15 +666,15 @@ std::vector<VerifyError> verifyObjectInstruction(const Design& d, const ClassVal
                 }
                 if (in.op == Op::ObjectRef) {
                     // A reference selects one element of a fixed array field (5.8).
-                    const bool container = isContainer(field.type);
+                    const bool held = isContainer(field.type) || isClass(field.type);
                     const bool scalar = isIntegral(field.type) ||
                                         field.type.kind == TypeKind::Real ||
                                         field.type.kind == TypeKind::ShortReal ||
                                         field.type.kind == TypeKind::String;
-                    if (field.constant || (!container && !scalar))
-                        bad("object.ref needs a variable container or a scalar integral, real or "
-                            "string field");
-                    else if (in.type != refType(container ? field.type.detail : TypeId{kNone}))
+                    if (field.constant || (!held && !scalar))
+                        bad("object.ref needs a variable container, class handle or scalar "
+                            "integral, real or string field");
+                    else if (in.type != refTypeOf(field.type, in.type.readOnlyRef))
                         bad("object.ref has the wrong result type");
                 }
                 if (in.op == Op::ObjectWrite && field.constant)
@@ -875,6 +875,13 @@ bool classReferenceShape(const Design& d, std::span<const FrameVar> frame,
                 found = true;
                 if (in.type.kind != TypeKind::Ref || in.type.object == kNone || in.operands.empty())
                     return false;
+                // One handle in an object or in a container (5.8).
+                if (in.op == Op::ObjectRef || in.op == Op::ContainerCell ||
+                    in.op == Op::AssocCell) {
+                    if (!expected.empty()) return false;
+                    origin = true;
+                    continue;
+                }
                 const auto& base = in.operands[0];
                 const std::vector<ArrayDim>* dims = nullptr;
                 if (base.kind == Operand::Kind::Frame && base.id < frame.size())

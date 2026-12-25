@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Streaming concatenations take ranges of arrays: `{>>{payload with [0 +: length]}}` streams or writes the elements that the range names, sees the fields before it in the same stream, and makes a dynamic array or queue larger to hold them (11.4.14.4) ([VALUE_SEMANTICS](docs/spec/VALUE_SEMANTICS.md#8-not-confirmed-to-be-written-later)).
 - Associative arrays take keys of any type that has no real numbers, such as structures with queues, arrays, events and other associative arrays, and the wildcard index `[*]`. `foreach`, `first`, `last`, `next` and `prev` work for all of them, and `%p` prints them (7.8.1, 7.8.5) ([proposal](docs/notes/associative-keys-proposal.md)).
 - `std::weak_reference`, with `get`, `clear` and `get_id`. A wait on `get()` wakes when the object is reclaimed (8.30) ([proposal](docs/notes/weak-reference-proposal.md)).
+- `ref` and `const ref` arguments take class handles wherever they are held: properties of objects, and elements of queues, dynamic arrays and associative arrays (13.5.2).
 
 ### Changed
 

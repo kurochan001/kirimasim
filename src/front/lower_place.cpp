@@ -676,7 +676,7 @@ void Lowerer::storePlace(const Place& p, const Val& v, bool nonblocking, slang::
             Place element = p;
             element.kind = Place::Kind::Element;
             element.type = type;
-            const auto ref = objectReference(element, sl);
+            const auto ref = objectReference(element, false, sl);
             const auto local = newFrameVar(ref.type);
             frameVar(local).target = type;
             emitVoid(Op::Fstore, {Operand::frame(local), ref.op}, sl);

@@ -958,6 +958,12 @@ add_test(NAME cli/weak_references
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/weak_references PROPERTIES LABELS Cli)
 
+# IEEE 1800-2023 13.5.2: references to class handles in objects and containers.
+add_test(NAME cli/class_references
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_class_reference_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/class_references PROPERTIES LABELS Cli)
+
 add_test(NAME cli/associative_pattern
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_struct_container_pattern_tests.py
         $<TARGET_FILE:kirimasim> associative_pattern)

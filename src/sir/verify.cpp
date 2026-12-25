@@ -2985,7 +2985,8 @@ private:
             if (!producer) bad("instruction cannot manufacture a class handle");
         }
         if (rt.kind == TypeKind::Ref && rt.object != kNone && in.op != Op::RefMake &&
-            in.op != Op::Fload)
+            in.op != Op::Fload && in.op != Op::ObjectRef && in.op != Op::ContainerCell &&
+            in.op != Op::AssocCell)
             bad("instruction cannot manufacture a class reference");
         if (isObjectOp(in.op)) {
             std::vector<Type> types;
@@ -3386,11 +3387,7 @@ private:
                         for (std::size_t j = 0; j < assoc.keyParts.size(); ++j)
                             if (!isValue(2 + j) || !keyFits(ty(2 + j), assoc.keyParts[j]))
                                 bad("invalid associative key component");
-                        if (isClass(assoc.value))
-                            bad("class element references need the pending typed "
-                                "property/reference bridge");
-                        if (rt !=
-                            refType(isContainer(assoc.value) ? assoc.value.detail : TypeId{kNone}))
+                        if (rt != refTypeOf(assoc.value, rt.readOnlyRef))
                             bad("cell ref result must describe the element target");
                     } else {
                         bad("invalid associative array operation");
@@ -3429,12 +3426,8 @@ private:
                 if (writes && (!isValue(n - 1) || !equivalentValueTypes(d_, ty(n - 1), *element)))
                     bad("written value must have the container element type");
                 if (in.op == Op::ContainerCell) {
-                    if (isClass(*element))
-                        bad("class element references need the pending typed property/reference "
-                            "bridge");
-                    const Type want =
-                        refType(isContainer(*element) ? element->detail : TypeId{kNone});
-                    if (rt != want) bad("cell ref result must describe the element target");
+                    if (rt != refTypeOf(*element, rt.readOnlyRef))
+                        bad("cell ref result must describe the element target");
                 } else if ((in.op == Op::QueuePopFront || in.op == Op::QueuePopBack) &&
                            rt != *element) {
                     bad("pop result must have the container element type");

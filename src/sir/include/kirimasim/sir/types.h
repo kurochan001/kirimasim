@@ -84,6 +84,13 @@ inline bool isClass(Type t) { return t.kind == TypeKind::Class; }
 inline bool isContainer(Type t) {
     return t.kind == TypeKind::DynArray || t.kind == TypeKind::Queue || t.kind == TypeKind::Assoc;
 }
+/// The type of a reference to one value of this type (SIR_SPEC.md 5.8): it
+/// names a container's row or an object's class. Only that of a class handle
+/// tells a `const ref` (13.5.2).
+inline Type refTypeOf(Type value, bool readonly = false) {
+    return isClass(value) ? classRefType(value.object, readonly)
+                          : refType(isContainer(value) ? value.detail : TypeId{kNone});
+}
 /// Whether an associative array can have a value of this type in its key
 /// (SIR_SPEC.md 5.8): every one that the equality operator takes but a real
 /// (IEEE 1800-2023 7.8.5).

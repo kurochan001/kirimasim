@@ -6112,7 +6112,7 @@ private:
                                        bit + target.width, bit);
                 else
                     std::copy_n(data.data() + off, chunksOf(in.type), &temp(in.result));
-                return true;
+                return objectWords(f, in, in.type, {&temp(in.result), chunksOf(in.type)}, false);
             }
             if (in.op == Op::StoreRefBits) {
                 const auto pos = indexOf(ops[valueAt]);
@@ -6133,6 +6133,7 @@ private:
                     heap_.storeNested(layout, kernel::CellToken{ref.a}, {value(ops[valueAt]).a}));
             } else {
                 readOperand(ops[valueAt], data.data() + off, static_cast<std::uint32_t>(count));
+                if (!objectWords(f, in, target, {data.data() + off, count}, true)) return false;
             }
             return heapStatus(f, in, heap_.writeCell(layout, kernel::CellToken{ref.a}, data));
         } catch (const std::bad_alloc&) {
