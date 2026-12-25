@@ -155,6 +155,10 @@ add_test(NAME tools/bounded_binary
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_bounded_binary.py)
 set_tests_properties(tools/bounded_binary PROPERTIES LABELS Tools)
 
+add_test(NAME tools/slang_patch_ledger
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_slang_patches.py)
+set_tests_properties(tools/slang_patch_ledger PROPERTIES LABELS Tools)
+
 add_test(NAME tools/local_ci_compilers
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_local_ci_compilers.py)
 set_tests_properties(tools/local_ci_compilers PROPERTIES LABELS Tools)

@@ -18,11 +18,26 @@ ROOT = Path(__file__).resolve().parents[1]
 class Patch:
     commit: str
     issue: str
-    suite: str
+    # The tests that fail without the patch, as ctest -R takes them.
+    tests: str
 
 
 def git(source, *args):
     return subprocess.check_output(["git", "-C", source, *args], text=True).strip()
+
+
+def regression(cell):
+    """The tests a ledger row names: the matrix of a generator of the suite,
+    [`name`](../../tools/gen_name_matrix.py), or a test of the command line,
+    [`cli/name`](../../tests/cli/run_file.py)."""
+    for name, file in re.findall(r"\[`([a-z0-9_/]+)`\]\(\.\./\.\./([a-z0-9_/]+\.py)\)", cell):
+        if not (ROOT / file).is_file():
+            continue
+        if file == f"tools/gen_{name}_matrix.py":
+            return rf"^suite/[^/]+/{name}_"
+        if re.fullmatch(r"cli/[a-z0-9_]+", name) and file.startswith("tests/cli/run_"):
+            return f"^{name}$"
+    return None
 
 
 def ledger(path):
@@ -42,10 +57,10 @@ def ledger(path):
         # "Held (<date>)" in English, "保留（<date>）" in Japanese.
         if not issue and re.fullmatch(r"(Held \(|保留（)\d{4}-\d{2}-\d{2}[)）]", columns[4]):
             issue = (None, "held")
-        suite = re.search(r"\[`([a-z0-9_]+)`\]\(\.\./\.\./tools/gen_\1_matrix\.py\)", columns[3])
-        if not all((commit, issue, suite)):
-            raise ValueError(f"{path}: missing commit, upstream issue or regression matrix: {line}")
-        patches.append(Patch(commit[1], issue[1], suite[1]))
+        tests = regression(columns[3])
+        if not all((commit, issue, tests)):
+            raise ValueError(f"{path}: missing commit, upstream issue or regression test: {line}")
+        patches.append(Patch(commit[1], issue[1], tests))
     return patches
 
 
@@ -102,18 +117,17 @@ def replay(patches, source, upstream, build):
         raise ValueError("Replay needs a clean temporary upstream checkout")
     needed = []
     for patch in patches:
-        pattern = rf"^suite/[^/]+/{patch.suite}_"
-        cmd = ["ctest", "--test-dir", str(build), "-R", pattern, "--no-tests=error"]
+        cmd = ["ctest", "--test-dir", str(build), "-R", patch.tests, "--no-tests=error"]
         listing = subprocess.check_output([*cmd, "--show-only=json-v1"], text=True)
         if not json.loads(listing)["tests"]:
-            raise ValueError(f"No tests registered for {patch.suite}")
+            raise ValueError(f"No tests registered for {patch.tests}")
         result = subprocess.run(cmd, check=False)
         if result.returncode == 0:
-            print(f"{patch.commit}: upstream passes {patch.suite}; check for removal", flush=True)
+            print(f"{patch.commit}: upstream passes {patch.tests}; check for removal", flush=True)
         elif result.returncode == 8:
             needed.append(patch)
         else:
-            raise RuntimeError(f"Could not run {patch.suite} on upstream (ctest {result.returncode})")
+            raise RuntimeError(f"Could not run {patch.tests} on upstream (ctest {result.returncode})")
     for patch in needed:
         git(upstream, "fetch", "--update-shallow", "--no-tags", str(source.resolve()), patch.commit)
         git(upstream, "-c", "user.name=kirimasim CI", "-c", "user.email=ci@localhost",
