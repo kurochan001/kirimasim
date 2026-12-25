@@ -60,7 +60,7 @@ The draft list of the design specification was checked against the standard and 
 Those in the standard but not in the design specification's list (approved by a human 2026-10-15):
 
 - `$system` (20.17.1): runs any shell command. It can break the reproducibility of tests (NFR-2), so by default it is an error, and it runs only with `--allow-system`.
-- `$dumplimit` (21.7.1.5) and the `$dumpports` family of extended VCD (21.7.3): covered by WAVEFORM.md.
+- `$dumplimit` (21.7.1.5) and the `$dumpports` family of extended VCD (21.7.3): covered by WAVEFORM.md 4 and 9.
 - The stochastic analysis tasks `$q_*` (20.15): section 17 (approved 2026-12-25; not supported before).
 - The PLA tasks (20.16): section 18 (approved 2026-12-25; not supported before).
 

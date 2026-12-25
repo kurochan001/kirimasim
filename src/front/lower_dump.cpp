@@ -107,6 +107,11 @@ bool isValueMember(const ast::Symbol& m) {
 
 }  // namespace
 
+std::string dumpRange(const ast::Type& type) {
+    auto shape = dumpShape(type);
+    return shape ? std::move(shape->range) : std::string{};
+}
+
 void Lowerer::buildDumpTable() {
     for (const ast::InstanceSymbol* top : root_->topInstances)
         dumpInstance(*top, top->body, sir::kNone);

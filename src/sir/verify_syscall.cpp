@@ -56,6 +56,7 @@ enum class Tail {
     Special,
     Dpi,
     DumpRows,
+    DumpScopes,
     SdfStrings,
     LogicArray
 };
@@ -324,6 +325,21 @@ std::string_view syscallContractError(const Design& design, std::span<const Fram
                     std::ranges::any_of(design.constants[args[i].id].bWords,
                                         [](auto w) { return w != 0; }))
                     return "invalid dump-table row operand";
+            break;
+        case Tail::DumpScopes:
+            // "scope" and its row of the dump table, kNone for none.
+            if (args.size() < 4 || args.size() % 2 != 0) return "$dumpports names no scope";
+            for (std::size_t i = 2; i < args.size(); i += 2) {
+                if (args[i].kind != Operand::Kind::Text || args[i].text != "scope" ||
+                    args[i + 1].kind != Operand::Kind::Const || !values.arg(args[i + 1], Role::U32))
+                    return "invalid scope operands of $dumpports";
+                const auto& row = design.constants[args[i + 1].id];
+                if (row.aWords.empty() ||
+                    (row.aWords[0] != kNone &&
+                     (row.aWords[0] >= design.dumpScopes.size() ||
+                      design.dumpScopes[row.aWords[0]].kind != DumpScopeKind::Module)))
+                    return "$dumpports names no module of the dump table";
+            }
             break;
         case Tail::SdfStrings:
             // P6 M6: a module instance, the member, two percentages, then

@@ -477,6 +477,7 @@ public:
                     item);
             }
         checkDump();
+        checkDumpPorts();
         // Subroutines and processes start instances of these.
         for (const auto& process : d_.processes)
             if (const auto* property = propertyOf(process)) {
@@ -1755,6 +1756,49 @@ private:
                 : v.type == DumpType::Event ? s.type.kind != TypeKind::Event
                                             : !isIntegral(s.type) || v.width != s.type.width)
                 error(where, "the VCD type or size does not fit the slot");
+        }
+    }
+
+    void checkDumpPorts() {
+        for (std::size_t i = 0; i < d_.dumpPorts.size(); ++i) {
+            const DumpPort& port = d_.dumpPorts[i];
+            const std::string where = "dump port " + std::to_string(i);
+            if (port.scope >= d_.dumpScopes.size() ||
+                d_.dumpScopes[port.scope].kind != DumpScopeKind::Module)
+                error(where, "its scope is no module of the dump table");
+            if (i > 0 && port.scope < d_.dumpPorts[i - 1].scope)
+                error(where, "ports must come in the order of their scopes");
+            if (port.name.empty()) error(where, "port has no name");
+            if (port.direction != Direction::Input && port.direction != Direction::Output &&
+                port.direction != Direction::Inout)
+                error(where, "port has no direction of the port dump table");
+            std::uint64_t width = 0;
+            bool valid = !port.at.empty();
+            for (const auto& at : port.at) {
+                if (at.slot.index() >= d_.slots.size()) {
+                    valid = false;
+                    break;
+                }
+                const Slot& slot = d_.slot(at.slot);
+                if (slot.type.kind == TypeKind::Real || slot.type.kind == TypeKind::ShortReal) {
+                    valid = valid && port.at.size() == 1 && slot.dims.empty();
+                    continue;
+                }
+                valid = valid && isIntegral(slot.type) && at.numElems == 1 &&
+                        at.firstElem < elementCount(slot) && at.width != 0 &&
+                        std::uint64_t{at.lsb} + at.width <= slot.type.width;
+                width += at.width;
+            }
+            if (!valid) error(where, "its bits are not those of a slot");
+            for (std::size_t k = 0; k < port.drivers.size(); ++k) {
+                const auto& driver = port.drivers[k];
+                if (port.direction != Direction::Inout || driver.bit >= width ||
+                    driver.origin.index() >= d_.strengthOrigins.size() ||
+                    (k > 0 && driver.bit < port.drivers[k - 1].bit)) {
+                    error(where, "a driver is none of an inout port's bits in order");
+                    break;
+                }
+            }
         }
     }
 

@@ -991,6 +991,12 @@ add_test(NAME cli/logic_arrays
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/logic_arrays PROPERTIES LABELS Cli)
 
+# IEEE 1800-2023 21.7.3, 21.7.4: the extended VCD files of $dumpports.
+add_test(NAME cli/dump_ports
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_dump_port_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/dump_ports PROPERTIES LABELS Cli)
+
 # IEEE 1800-2023 6.7.1: nets of unpacked structures.
 add_test(NAME cli/structure_nets
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_structure_net_tests.py

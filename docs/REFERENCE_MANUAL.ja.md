@@ -655,7 +655,8 @@ unpacked配列、automatic変数、文字列やキューなどの動的データ
 全幅の4値と binary double の実数を保存し、glitch モードでは同一時刻の変化・event の発生を残します。
 `$dumplimit` は圧縮 block 単位の緩い制限で、階層・block・終了処理で超過する場合があり、0で無制限にします。
 `$dumpflush` は flush を要求し、close 後に読めるファイルになります。`--wave` がない場合はソースの名前が `.fst` でも
-VCD のままです。viewer 互換性と性能は未確認です（[証拠](notes/fst-execution.ja.md)）。`$dumpports` は未実装です。
+VCD のままです。viewer 互換性と性能は未確認です（[証拠](notes/fst-execution.ja.md)）。
+`$dumpports` とその制御タスクは、`--wave` に関係なく、インスタンスのポートを拡張 VCD のファイルに書き出します。
 ダンプファイルを開けない場合は警告を出し、それだけでシミュレーションを失敗にはしないため、
 ファイルが生成されたことも確認してください。出力の相対パスは作業ディレクトリが基準で、
 既存ファイルはダンプ開始時に上書きします。[波形仕様](spec/WAVEFORM.ja.md)も参照してください。

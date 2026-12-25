@@ -741,7 +741,8 @@ VCD. FST uses native doubles for reals and a soft compressed-block `$dumplimit`;
 the final file may exceed its requested limit. `$dumpflush` requests a flush,
 and closing finalizes the readable file. Viewer interoperability and performance
 remain unconfirmed; see [execution evidence](notes/fst-execution.md).
-`$dumpports` is not implemented. A dump file that cannot be
+`$dumpports` writes the ports of module instances, with their strengths and the
+side that drives them, to extended VCD files. A dump file that cannot be
 opened produces a warning and simulation continues, so check that the file
 was created. See the [waveform specification](spec/WAVEFORM.md).
 

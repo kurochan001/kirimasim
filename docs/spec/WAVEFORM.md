@@ -26,7 +26,7 @@ This document sets what kirimasim writes as waveforms: the 4-state VCD file of 2
 
 - **In P1:** the 4-state VCD (21.7.1, 21.7.2) with `$dumpfile`, `$dumpvars`, `$dumpoff`, `$dumpon`, `$dumpall`, `$dumplimit` and `$dumpflush`, and `--wave=<file>.vcd` with `--wave-scope` and `--wave-glitches` (CLI.md 2.2).
 - **Also in P1:** native binary FST through explicit `--wave=<file>.fst`, under the approved contract linked above. It shares VCD selection, scheduling and dump controls; representation and compressed-data limits follow that contract.
-- **Later:** the extended VCD of 21.7.3 and 21.7.4 (`$dumpports` and the rest) is reported as unsupported.
+- **Since P16:** the extended VCD of 21.7.3 and 21.7.4, written by `$dumpports` and its control tasks (section 9).
 
 ## 2. What is dumped
 
@@ -84,7 +84,6 @@ With `--wave-digest=sha256` (CLI.md 2.8), use a regular file in a private direct
 ## 7. Not confirmed, to be written later
 
 - FST viewer interoperability and performance; the pinned-reader execution checks are recorded separately, not viewer evidence.
-- The extended VCD of 21.7.3 (P6, with strengths).
 - What a dump of the variables of a class gives (P5).
 
 ## 8. Embedded models
@@ -101,3 +100,37 @@ An embedded model (LIB_EXPORT_SPEC) dumps as a direct run of its design does (2 
   - When the model ends itself in a call (rule 6), it also writes out what it has buffered, as `$dumpflush` does. A host that then ends without final procedures (M14) leaves the file as it was after the last time slot that ended before that call.
   - An FST file is complete only when closed; what readers make of one that was never closed is not confirmed.
 - **The last time slot.** A change that the host makes in the time slot in which it ends, after the wrapper last called the model, does not reach the model (UNSPECIFIED_BEHAVIOR M8). The file can then lack a last time that a direct run's has.
+
+## 9. The extended VCD (approved 2026-12-25 under the maintainer's standing approval)
+
+`$dumpports` writes the ports of module instances to a file of its own: for each bit its state, which tells the side that drives it, and the strengths of 0 and of 1 (21.7.3, 21.7.4). It is apart from the dump of `$dumpvars`: both can run in one design, `--wave` does not change it, and it has no FST form.
+
+- **The call (checked: 21.7.3.1).** The arguments are module instances, then the file's name, a string or a value that holds one. Without an instance, or with an empty first argument, it is the instance that holds the call; without a name, `dumpports.vcd`. An instance named twice in one call is an error at compile time. Several calls at one time each write a file. A call that comes at a later time than the first, that names a file or an instance of an earlier call, is ignored with a run-time warning (rule of this document).
+- **The ports (checked: 21.7.4.2).** The ports of the instances themselves, not those of the instances below them, in the order of the module's port list, with the codes `<0`, `<1` and so on through the file.
+  - A port of integral type has its size as the range that section 2 gives its type, or `1`. Each signal of a port made of several, as `.p({a, b})`, has an entry of its own, with the signal's name.
+  - A real port has the size 64 and the value `r` with 16 significant digits, as in section 3 (checked: 21.7.4.3).
+  - Interface and `ref` ports and ports of unpacked types, strings, class handles, chandles and events are left out (rule of this document).
+- **The file.** `$date` with the day, the month, the date, the time and the year (UTC, as in section 3), `$version` with the version of kirimasim and the call as written, and `$timescale`. The scopes are nested as in section 3, all of them of type `module`: a generate block is written with the name of the instance in it, as `g[0].u` (rule of this document; checked: 21.7.4.1 has no other type).
+- **When (checked: 21.7.3.1, 21.7.3.2, 21.7.3.3).** As in section 4: a `$dumpports` section at the end of the time slot of the call, then the ports that changed at the end of each later slot, then the control tasks in the order they ran. `$dumpportsoff` writes a section with every bit as `N`, `X` or `?`, by the port's direction, and the strengths 6 and 6; real ports are left out. A control task without a name acts on every file, one that names no file of an earlier call on none, and one that asks for what the file does already is ignored.
+- **`$dumpportslimit` (checked: 21.7.3.4).** As `$dumplimit` in section 4, for one file or all.
+- **The end (checked: 21.7.3.6.1).** `$vcdclose #<time> $end` with the final time, also when the dump is paused or has reached its limit.
+- **A file that cannot be opened** gives the warning `$dumpports cannot open the file "<name>" (<reason>); its ports are not dumped`, and the run goes on. The files of an embedded model get the wrapper's name as in section 8.
+
+**The state of a bit (checked: 21.7.4.3.1, 21.7.4.3.2).** The strengths written are the greatest of 0 and of 1 that the value can have (28.12), 0 for none. A variable drives as `strong`.
+
+| Port | 0 | 1 | x | z |
+| --- | --- | --- | --- | --- |
+| `input` | `D` | `U` | `N` | `Z` |
+| `output` | `L` | `H` | `X` | `T` |
+
+The state of an `inout` port compares its two sides. A driver is a primitive or a continuous assignment; it is inside when it stands in the port's instance or below it, and otherwise outside, through every net that is one with the port's. The drivers of a side are resolved together first.
+
+| Sides that drive a value other than z | State |
+| --- | --- |
+| The outside alone | as an `input` port |
+| The inside alone | as an `output` port |
+| Both, one of them strong (5 to 7) and the other weak (1 to 4) | `d`, `u`, `N` for a strong outside, `l`, `h`, `X` for a strong inside, with its strengths |
+| Both, in the same range of strength | `0`, `1`, `?` for equal values; `A`, `a`, `B`, `b`, `C`, `c` for the pairs of 21.7.4.3.1; with the greater strengths of the two |
+| None | `f` when both sides have drivers, `Z` for the outside alone, `T` for the inside alone, `F` without a driver |
+
+A net can hold a value that its drivers do not give: that of its own pull (`tri1`), a charge, a switch between two nets, or a force. Its direction is not known, and the state is `0`, `1` or `?`, or `F` for z (rule of this document).

@@ -211,7 +211,7 @@ op CodeExpr code.expr None Next Custom Other Local
 
 # record struct tag ordered-members (~ means derived, ? optional)
 # variant struct kind tag ordered-members
-record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks ?delayLines ?gateDelays ?interconnectNets ?loadPoints ?netDelays ?pathDeclarations ?objectModel ?modelExecutions ?modelClasses strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?delayMember ?assertionSites ?codeKinds ?codeScopes ?codePoints ?codeToggles ?codeExpressions ?codeFsms ?codeAssertions ?coverageDefinitions
+record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars ?dumpPorts foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks ?delayLines ?gateDelays ?interconnectNets ?loadPoints ?netDelays ?pathDeclarations ?objectModel ?modelExecutions ?modelClasses strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?delayMember ?assertionSites ?codeKinds ?codeScopes ?codePoints ?codeToggles ?codeExpressions ?codeFsms ?codeAssertions ?coverageDefinitions
 record CodePoint codePoint kind instance loc ordinal arm reason
 record CodeToggle codeToggle slot first
 record CodeExpression codeExpression shape terms first
@@ -257,6 +257,8 @@ record ClockingBlock clockingBlock clock edge event instance inputs ?outputs loc
 record AssertionSite assertionSite type directive scope
 record DumpScope dumpScope name path kind parent
 record DumpVar dumpVar scope name range type width slot
+record DumpPortDriver dumpPortDriver bit origin inside
+record DumpPort dumpPort scope name range direction at drivers
 record ArrayDim dimension left right
 record Owner owner kind id
 record TimeScale timeScale unit precision
@@ -399,6 +401,12 @@ task $dumpon DumpOn 1 0
 task $dumpall DumpAll 1 0
 task $dumplimit DumpLimit 2 0
 task $dumpflush DumpFlush 1 0
+task $dumpports DumpPorts 3 0
+task $dumpportsoff DumpPortsOff 1 0
+task $dumpportson DumpPortsOn 1 0
+task $dumpportsall DumpPortsAll 1 0
+task $dumpportslimit DumpPortsLimit 2 0
+task $dumpportsflush DumpPortsFlush 1 0
 task $sdf_annotate SdfAnnotate 11 0
 task $exit Exit 1 0
 task $finish Finish 2 0
@@ -525,6 +533,12 @@ signature DumpOn Void Fixed
 signature DumpAll Void Fixed
 signature DumpLimit Void Fixed U64
 signature DumpFlush Void Fixed
+signature DumpPorts Void DumpScopes Text String
+signature DumpPortsOff Void Fixed String
+signature DumpPortsOn Void Fixed String
+signature DumpPortsAll Void Fixed String
+signature DumpPortsLimit Void Fixed U64 String
+signature DumpPortsFlush Void Fixed String
 signature SdfAnnotate Void SdfStrings U32 U32 U32 U32
 signature Exit Void Fixed
 signature Finish Void Fixed Level

@@ -501,10 +501,11 @@ public:
     Interpreter(const sir::Design& d, kernel::Context& ctx, const RunOptions& options)
         : d_(d), context_(ctx), vpi_(ctx.vpi()), sched_(ctx.scheduler()), store_(ctx.store()),
           output_(ctx.output()), files_(ctx.files()), dump_(ctx.dump()),
-          randomSeed_(ctx.randomSeed()), jobQueues_(ctx.jobQueues()), strings_(ctx.strings()),
-          heap_(ctx.heap()), events_(ctx.managedEvents()), activations_(ctx.activations()),
-          references_(ctx.activations()), counters_(ctx.counters()), strengths_(ctx.strengths()),
-          stack_(ctx.stack()), options_(options), defaultInitRng_{options.seed} {
+          portDumps_(ctx.portDumps()), randomSeed_(ctx.randomSeed()), jobQueues_(ctx.jobQueues()),
+          strings_(ctx.strings()), heap_(ctx.heap()), events_(ctx.managedEvents()),
+          activations_(ctx.activations()), references_(ctx.activations()),
+          counters_(ctx.counters()), strengths_(ctx.strengths()), stack_(ctx.stack()),
+          options_(options), defaultInitRng_{options.seed} {
         ctx.setReportPrecision(d.timePrecision);
         const auto hasForeign = [](const auto& bodies) {
             for (const auto& body : bodies)
@@ -1337,6 +1338,7 @@ public:
         prepareClockedRuns();
         if (!options_.tierCounts.empty()) sched_.enableFusedEvals();
         dump_.setup(dumpSetup());
+        portDumps_.setup(dumpedPorts());
         // After the kernel's own counters, which the first process registers.
         cInstrs_ = counters_.add("vm.instrs");
         counters_.increment(cInstrs_, initSteps);
@@ -1391,6 +1393,7 @@ public:
                 "kirimasim: info: condition X check: " + std::to_string(conditions.occurrences) +
                 " evaluations at " + std::to_string(conditions.positions) + " source positions");
         dump_.finish(sched_);
+        portDumps_.finish(sched_.time());
         return endResult();
     }
     /// The reason for the end and its error, without running the end.
@@ -2275,6 +2278,7 @@ private:
     kernel::Output& output_;
     kernel::Files& files_;
     kernel::Dump& dump_;
+    kernel::PortDumps& portDumps_;
     std::int32_t& randomSeed_;  ///< $random with no argument (SYSTEM_TASKS.md 12.3).
     kernel::JobQueues& jobQueues_;
     kernel::Strings& strings_;
@@ -12774,6 +12778,66 @@ private:
         return s;
     }
 
+    /// The ports that $dumpports can write (WAVEFORM.md 9).
+    std::vector<kernel::DumpPort> dumpedPorts() const {
+        std::vector<kernel::DumpPort> ports;
+        ports.reserve(d_.dumpPorts.size());
+        for (const sir::DumpPort& row : d_.dumpPorts) {
+            kernel::DumpPort port;
+            port.scope = row.scope;
+            port.name = row.name;
+            port.range = row.range;
+            port.direction = row.direction == sir::Direction::Input ? kernel::PortDirection::Input
+                             : row.direction == sir::Direction::Output
+                                 ? kernel::PortDirection::Output
+                                 : kernel::PortDirection::Inout;
+            const auto& slot = d_.slot(row.at.front().slot);
+            port.shortReal = slot.type.kind == sir::TypeKind::ShortReal;
+            port.real = port.shortReal || slot.type.kind == sir::TypeKind::Real;
+            if (slot.kind == sir::SlotKind::Wand || slot.kind == sir::SlotKind::Triand)
+                port.kind = kernel::NetKind::Wand;
+            else if (slot.kind == sir::SlotKind::Wor || slot.kind == sir::SlotKind::Trior)
+                port.kind = kernel::NetKind::Wor;
+            for (const auto& at : row.at)
+                port.at.push_back({kernelSlot(at.slot), at.firstElem, at.lsb, at.width});
+            for (const auto& driver : row.drivers)
+                port.drivers.push_back({driver.bit, driver.origin.index(), driver.inside});
+            ports.push_back(std::move(port));
+        }
+        return ports;
+    }
+
+    /// The extended VCD tasks (WAVEFORM.md 9).
+    [[gnu::noinline]] void portDump(const sir::Instr& in, sir::SysTaskKind task) {
+        const auto& ops = in.operands;
+        const auto name = [&](std::size_t i) {
+            return i < ops.size()
+                       ? std::optional<std::string>(std::string(strings_.get(value(ops[i]).a)))
+                       : std::nullopt;
+        };
+        switch (task) {
+            case sir::SysTaskKind::DumpPorts: {
+                std::vector<std::uint32_t> scopes;
+                for (std::size_t i = 4; i < ops.size(); i += 2)
+                    if (const auto row = static_cast<std::uint32_t>(value(ops[i]).a);
+                        row != sir::kNone)
+                        scopes.push_back(row);
+                const auto done = portDumps_.start(sched_.time(), name(2).value_or(std::string{}),
+                                                   ops[1].text, scopes);
+                if (done != kernel::PortDumpCall::Done)
+                    warnOnce(in, "$dumpports: " + kernel::portDumpWarning(done));
+                return;
+            }
+            case sir::SysTaskKind::DumpPortsOff: portDumps_.off(name(1)); return;
+            case sir::SysTaskKind::DumpPortsOn: portDumps_.on(name(1)); return;
+            case sir::SysTaskKind::DumpPortsAll: portDumps_.all(name(1)); return;
+            case sir::SysTaskKind::DumpPortsLimit:
+                portDumps_.limit(value(ops[1]).a, name(2));
+                return;
+            default: portDumps_.flush(name(1)); return;
+        }
+    }
+
     /// The warnings of a $dumpfile or $dumpvars that is ignored
     /// (UNSPECIFIED_BEHAVIOR.md D3, WAVEFORM.md 4, 5).
     void dumpWarning(const sir::Instr& in, std::string_view task, kernel::DumpCall r) {
@@ -13141,6 +13205,12 @@ private:
             case SysTask::DumpAll: dump_.all(); return true;
             case SysTask::DumpLimit: dump_.limit(value(ops[1]).a); return true;
             case SysTask::DumpFlush: dump_.flush(); return true;
+            case SysTask::DumpPorts:
+            case SysTask::DumpPortsOff:
+            case SysTask::DumpPortsOn:
+            case SysTask::DumpPortsAll:
+            case SysTask::DumpPortsLimit:
+            case SysTask::DumpPortsFlush: portDump(in, *info.task); return true;
             case SysTask::SdfAnnotate: return sdfAnnotate(p, in);
             case SysTask::StrengthFormat: {
                 const auto ranges = chunks(ops[1]);
@@ -13683,6 +13753,7 @@ struct Model::Impl {
         // M14): the dump keeps what the model wrote up to its end, as
         // $dumpflush writes it (WAVEFORM.md 8).
         context->dump().flush();
+        context->portDumps().flush(std::nullopt);
         return vm.endResult();
     }
     RunResult close() {

@@ -762,7 +762,8 @@ finalization; zero disables it. `$dumpflush` requests a flush, with a readable
 file guaranteed after close. Without `--wave`, source filenames ending in
 `.fst` still produce VCD. Viewer interoperability and performance remain
 unconfirmed ([evidence](notes/fst-execution.md)).
-`$dumpports` is unimplemented. Failure to open a dump file produces
+`$dumpports` and its control tasks write extended VCD files of the ports of
+instances, whatever `--wave` says. Failure to open a dump file produces
 a warning and does not itself fail simulation; verify that the file exists.
 Output paths are relative to the working directory and an existing file is
 overwritten when dumping begins. See [Waveform](spec/WAVEFORM.md).

@@ -1385,6 +1385,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     finishDrives();
     finishGateDelays();
     finishLoadPoints();
+    finishDumpPorts();
     if (toggleCoverage_ && !numErrors_) bindToggleDeclarations();
     if (!numErrors_ && std::ranges::contains(codeKinds_, std::string_view{"fsm"}))
         bindFsmDeclarations();

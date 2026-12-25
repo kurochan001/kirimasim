@@ -132,6 +132,7 @@ public:
         return opened_ ? std::string_view{name_} : std::string_view{};
     }
     [[nodiscard]] bool configured() const noexcept { return configured_; }
+    [[nodiscard]] const DumpSetup& configuration() const noexcept { return setup_; }
     [[nodiscard]] std::size_t scopeCount() const noexcept { return setup_.scopes.size(); }
     [[nodiscard]] std::size_t variableCount() const noexcept { return setup_.vars.size(); }
 

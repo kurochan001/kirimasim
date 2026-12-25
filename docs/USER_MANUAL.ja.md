@@ -711,7 +711,8 @@ unpacked配列、automatic変数、文字列やキューなどの動的データ
 `--wave` がない場合は、ソースの `$dumpfile` の末尾を `.fst` にしても VCD のままです。
 FST は実数を native double とし、`$dumplimit` は圧縮 block 単位の緩い制限なので最終サイズが指定値を超える場合があります。
 `$dumpflush` は flush を要求し、close で読めるファイルとして完成します。viewer 互換性・性能は未確認です。
-[実行の証拠](notes/fst-execution.ja.md)を参照してください。`$dumpports` は未実装です。
+[実行の証拠](notes/fst-execution.ja.md)を参照してください。
+`$dumpports` は、モジュールのインスタンスのポートを、強度と、駆動している側とともに、拡張 VCD のファイルに書き出します。
 ファイルを開けない場合は警告してシミュレーションを続けるため、ファイルが作られたかも
 確認してください。詳細は[波形仕様](spec/WAVEFORM.ja.md)にあります。
 

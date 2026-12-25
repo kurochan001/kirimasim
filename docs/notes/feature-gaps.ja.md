@@ -42,7 +42,7 @@
 | ユーザー定義の nettype と `interconnect` | 45 | 1 | 2 | 2 | 24 | [#274](https://github.com/kurochan001/kirimasim/issues/274) |
 | covergroup：`real` の coverpoint、継承、ブロックイベントなど | 36 | 3 | 1 | 27 | 8 | 手順 5 |
 | `$coverage_control` などのカバレッジ関数 | 28 | 0 | 1 | 1 | 17 | [#269](https://github.com/kurochan001/kirimasim/issues/269) |
-| 拡張 VCD（`$dumpports`） | 24 | 0 | 0 | 17 | 6 | [後回し](../spec/WAVEFORM.ja.md) |
+| 拡張 VCD（`$dumpports`） | 24 | 0 | 0 | 17 | 6 | [2026-12-25 に完了](../spec/WAVEFORM.ja.md) |
 | DPI-C：引数の型の追加 | 18 | 0 | 10 | 15 | 3 | 手順 5 |
 | 小さな 8 分類 | 146 | 16 | 42 | 43 | 51 | 一部は手順 5 |
 

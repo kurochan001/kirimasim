@@ -22,6 +22,7 @@
 #include "kirimasim/kernel/coverage.h"
 #include "kirimasim/kernel/dpi_scopes.h"
 #include "kirimasim/kernel/dump.h"
+#include "kirimasim/kernel/dump_ports.h"
 #include "kirimasim/kernel/files.h"
 #include "kirimasim/kernel/heap.h"
 #include "kirimasim/kernel/job_queues.h"
@@ -54,7 +55,9 @@ public:
           strengthDrivers_(heapMemory), strings_(heapMemory), heap_(heapMemory),
           managedEvents_(heapMemory), activations_(heapMemory, &heap_),
           references_(activations_, heapMemory), modelResources_(heapMemory),
-          dump_(output_, store_, &files_), vpi_(*this), scheduler_(*this, store_, counters_) {
+          dump_(output_, store_, &files_),
+          portDumps_(output_, store_, strengths_, strengthDrivers_, dump_, files_), vpi_(*this),
+          scheduler_(*this, store_, counters_) {
         heap_.setModelRoots(ModelResources::appendHeapRoots, &modelResources_,
                             ModelResources::heapRootsEmpty);
         managedEvents_.setBackend(scheduler_.managedEventBackend());
@@ -92,6 +95,7 @@ public:
     [[nodiscard]] bool requested() const noexcept { return requestError_ != nullptr; }
     Files& files() { return files_; }
     Dump& dump() { return dump_; }
+    PortDumps& portDumps() { return portDumps_; }
     Store& store() { return store_; }
     StrengthStorage& strengths() { return strengths_; }
     [[nodiscard]] const StrengthStorage& strengths() const { return strengths_; }
@@ -144,6 +148,7 @@ private:
     ModelReferences references_;
     ModelResources modelResources_;
     Dump dump_;  ///< After output_ and store_, which it reads and writes.
+    PortDumps portDumps_;
     Vpi vpi_;
     DpiScopes dpiScopes_;
     Scheduler scheduler_;

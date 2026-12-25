@@ -42,7 +42,7 @@ The four columns in the middle give how many of these tests each simulator passe
 | User-defined nettypes and `interconnect` | 45 | 1 | 2 | 2 | 24 | [#274](https://github.com/kurochan001/kirimasim/issues/274) |
 | Covergroups: `real` coverpoints, inheritance, block events and others | 36 | 3 | 1 | 27 | 8 | Step 5 |
 | `$coverage_control` and the other coverage functions | 28 | 0 | 1 | 1 | 17 | [#269](https://github.com/kurochan001/kirimasim/issues/269) |
-| Extended VCD (`$dumpports`) | 24 | 0 | 0 | 17 | 6 | [Later](../spec/WAVEFORM.md) |
+| Extended VCD (`$dumpports`) | 24 | 0 | 0 | 17 | 6 | [Done 2026-12-25](../spec/WAVEFORM.md) |
 | DPI-C: more argument types | 18 | 0 | 10 | 15 | 3 | Step 5 |
 | Eight smaller groups | 146 | 16 | 42 | 43 | 51 | Step 5, in part |
 

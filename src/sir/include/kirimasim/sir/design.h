@@ -1491,6 +1491,27 @@ struct DumpVar {
     SlotId slot{0};
 };
 
+/// One driver of one bit of an inout port of the port dump table. `inside`:
+/// its process is in the port's instance or below it.
+struct DumpPortDriver {
+    std::uint32_t bit = 0;
+    StrengthOriginId origin{kNone};
+    bool inside = false;
+};
+
+/// A port of the port dump table (SIR_SPEC.md 2, WAVEFORM.md 9): the ports of
+/// the instances that a $dumpports names. The rows of a scope come in the
+/// order of the module's port list, and the scopes in that of their rows.
+struct DumpPort {
+    std::uint32_t scope = 0;  ///< The instance's row of the dump table.
+    std::string name;
+    std::string range;  ///< "[msb:lsb]", or empty (IEEE 1800-2023 21.7.4.2).
+    Direction direction = Direction::Input;
+    /// Its bits from the least significant one, or the whole of a real slot.
+    std::vector<SlotRange> at;
+    std::vector<DumpPortDriver> drivers;  ///< Of an inout port, in the order of the bits.
+};
+
 /// Optional static reflection metadata, emitted only for foreign interfaces.
 enum class ForeignScopeKind : std::uint8_t {
     None,
@@ -1797,6 +1818,7 @@ struct Design {
     /// starts, never while the design runs. The text form leaves it out.
     std::vector<DumpScope> dumpScopes;
     std::vector<DumpVar> dumpVars;
+    std::vector<DumpPort> dumpPorts;  ///< With $dumpports.
     std::vector<StrengthNode> strengthNodes;
     std::vector<StrengthOrigin> strengthOrigins;
     std::vector<ModulePath> modulePaths;

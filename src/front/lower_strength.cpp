@@ -446,6 +446,7 @@ void Lowerer::finishStrengthNets() {
                                               : Range{static_cast<std::int8_t>(-zero), one};
                     const auto root =
                         origin(id, {net, target.firstElem, 1, bit, 1}, initial, where);
+                    originDrivers_.emplace(sir::StrengthOriginId{root.id}, driver);
                     const auto strength =
                         emit(sir::Op::StrengthMake, sir::strengthType(1), std::move(make));
                     code.push_back({sir::Op::StrengthDrive,

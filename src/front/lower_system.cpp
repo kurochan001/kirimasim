@@ -599,8 +599,7 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
         }
         return;
     }
-    if (name.starts_with("$sync$") || name.starts_with("$async$"))
-        return lowerLogicArray(call, sl);
+    if (name.starts_with("$sync$") || name.starts_with("$async$")) return lowerLogicArray(call, sl);
     if (name.starts_with("$q_")) {
         (void)lowerJobQueue(call, sl);
         return;
@@ -771,6 +770,7 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
         emitVoid(Op::Syscall, {Operand::str(name)}, sl);
         return;
     }
+    if (lowerDumpPorts(name, args, call, sl)) return;
     if (name == "$dumplimit" && args.size() == 1) {
         emitVoid(Op::Syscall, {Operand::str(name), coerce(lowerExpr(*args[0]), sir::u2(64), sl).op},
                  sl);

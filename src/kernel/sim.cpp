@@ -2254,6 +2254,7 @@ void Scheduler::closeSlot() {
         if (!ending_ && ctx_.coverage().hasToggles()) ctx_.coverage().sampleToggles(store_);
         if (!ending_ && ctx_.coverage().hasFsms()) ctx_.coverage().sampleFsms(store_);
         if (ctx_.dump().busy()) ctx_.dump().endSlot(*this);
+        if (ctx_.portDumps().busy()) ctx_.portDumps().endSlot(time_);
     }
     // What is placed between two time slots is for the Pre-Active region
     // of the next one.

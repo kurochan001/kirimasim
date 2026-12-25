@@ -191,6 +191,9 @@ const ast::InstanceSymbolBase* instanceOfBody(const ast::Symbol& scope);
 /// The signals that the ports of a module connect, in order: a port made of
 /// several, ".p({a, b})", gives each of them (23.2.2.1).
 std::vector<const ast::PortSymbol*> connectedPorts(const ast::InstanceBodySymbol& body);
+/// The range that a waveform gives a value of the type: "[msb:lsb]", or
+/// nothing (WAVEFORM.md 2).
+std::string dumpRange(const ast::Type& type);
 
 /// An unpacked-array element access: the array (a variable, a net or a
 /// member of an unpacked structure) and the index expressions, outermost
@@ -2521,6 +2524,15 @@ public:
     /// Adds a scope row for s, named by its path below `parent`'s.
     std::uint32_t addDumpScope(const ast::Symbol& s, std::string path, sir::DumpScopeKind kind,
                                std::uint32_t parent);
+    /// The extended VCD tasks (WAVEFORM.md 9), when `name` is one.
+    bool lowerDumpPorts(const std::string& name, std::span<const ast::Expression* const> args,
+                        const ast::CallExpression& call, slang::SourceLocation sl);
+    /// The bits of a port from the least significant one, or the slot of a
+    /// real one; nothing for a port that an extended VCD leaves out.
+    std::optional<std::vector<sir::SlotRange>> dumpPortBits(const ast::PortSymbol& port);
+    void noteDumpedPorts(const ast::InstanceSymbol& instance, slang::SourceLocation sl);
+    /// Makes the port dump table (SIR_SPEC.md 2).
+    void finishDumpPorts();
     void dumpInstance(const ast::InstanceSymbolBase& inst, const ast::Scope& body,
                       std::uint32_t parent);
     /// The members of a scope at `row`: its variables (unless it is an
@@ -3638,6 +3650,10 @@ private:
         bool scope = false;
     };
     std::vector<DumpRef> dumpRefs_;
+    /// The instances that a $dumpports names.
+    std::set<const ast::InstanceSymbol*> dumpedPorts_;
+    /// The driver slot whose value a resolver publishes on an origin.
+    std::map<sir::StrengthOriginId, sir::SlotId> originDrivers_;
     /// With reflection on, what the property of a concurrent assertion and the
     /// statement of an immediate one became: a site for each time it was
     /// lowered, with the expressions of its predicates.
