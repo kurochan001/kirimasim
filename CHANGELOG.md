@@ -85,6 +85,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `obj` that a `cbForce` callback gets is the `force` statement, not the signal, as 38.36.1 says. The left-hand side is its `vpiLhs`.
 - The start of a run and `inspect` take much less time for a flat netlist of many cells. For 12,000 cells with a `specify` block, `--dump-sir=1` took 35 s of CPU time on a Mac and takes 0.5 s, with the same output.
 - Native runs of designs with combinational feedback loops, array elements or values above 64 bits in their combinational logic take less time. Ibex CoreMark needs 22% fewer host instructions than before, with the same output and order. The first build of the generated code takes longer, by 19% for Ibex and 32% for CVA6 ([result](docs/notes/loop-level-functions-proposal.md)).
+- Native runs of designs with many flip-flops on one clock take less time. The kernel finds the clock edge once, one generated function evaluates up to 64 flip-flops, and their nonblocking assignments wait as one event, with the same output, order and counters. Ibex CoreMark needs 62% fewer host instructions than with the change above, and CVA6 3% fewer. Small designs with few flip-flops can need up to 3% more ([result](docs/notes/clocked-level-functions-proposal.md)).
 
 ### Fixed
 

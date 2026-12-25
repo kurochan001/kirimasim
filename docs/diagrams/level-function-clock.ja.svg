@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" role="img" aria-labelledby="title description" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">1 回の立ち上がりと 4 個のフリップフロップ</title>
+  <desc id="description">同じクロックの変化を 2 つの経路で比べます。1 つずつの経路では、変化が 4 個のプロセスをアイランドの待ち行列に入れ、4 回の呼び出しで評価し、4 個の代入が 4 個のイベントとして待ち、値を反映するたびに読み手を 1 つずつ起こします。レベル関数では、変化が 1 行の 4 個のビットを立て、1 回の呼び出しで 4 個を評価し、代入は 1 つのバッファに入って 1 個のイベントとして待ち、反映するときに読み手のビットを立てます。評価と代入の順序はどちらも同じです。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-size: 17px; fill: #152a37; }
+    .title { font-size: 26px; font-weight: 700; }
+    .label { font-size: 17px; font-weight: 650; }
+    .code { font-family: ui-monospace, Menlo, Consolas, 'Hiragino Sans', monospace; font-size: 15px; }
+    .note { font-size: 16px; fill: #3d5361; }
+    .mid { text-anchor: middle; }
+    .band { fill: #f1f5f7; }
+    .member { fill: #fff; stroke: #7f95a3; stroke-width: 1.5; }
+    .fn { fill: #e4f5f3; stroke: #68a7a0; stroke-width: 1.5; }
+    .bit { fill: #fff; stroke: #68a7a0; stroke-width: 1.2; }
+    .link { stroke: #476274; fill: none; stroke-width: 2.2; marker-end: url(#arrow); }
+  </style>
+  <rect x="1" y="1" width="998" height="498" rx="16" fill="#fff" stroke="#d8e3e8"/>
+  <text x="32" y="46" class="title">1 回の立ち上がりと 4 個のフリップフロップ</text>
+  <text x="32" y="77" class="note">q0〜q3 は同じクロックを待ちます。その値を組み合わせ回路のプロセスが読みます。</text>
+  <text x="272.5" y="116" class="note mid">クロックの立ち上がり</text>
+  <text x="477.5" y="116" class="note mid">評価</text>
+  <text x="682.5" y="116" class="note mid">NBA 領域で待つ</text>
+  <text x="887.5" y="116" class="note mid">反映して起こす</text>
+  <rect x="176" y="132" width="808" height="172" rx="12" class="band"/>
+  <text x="32" y="222" class="label">1 つずつ</text>
+  <rect x="190" y="142" width="165" height="34" rx="7" class="member"/>
+  <text x="272.5" y="165" class="code mid">q0 待ち行列へ</text>
+  <path class="link" d="M355 159 H391"/>
+  <rect x="395" y="142" width="165" height="34" rx="7" class="member"/>
+  <text x="477.5" y="165" class="code mid">q0 呼び出し</text>
+  <path class="link" d="M560 159 H596"/>
+  <rect x="600" y="142" width="165" height="34" rx="7" class="member"/>
+  <text x="682.5" y="165" class="code mid">q0 イベント</text>
+  <path class="link" d="M765 159 H801"/>
+  <rect x="805" y="142" width="165" height="34" rx="7" class="member"/>
+  <text x="887.5" y="165" class="code mid">q0 書き込み</text>
+  <rect x="190" y="181" width="165" height="34" rx="7" class="member"/>
+  <text x="272.5" y="204" class="code mid">q1 待ち行列へ</text>
+  <path class="link" d="M355 198 H391"/>
+  <rect x="395" y="181" width="165" height="34" rx="7" class="member"/>
+  <text x="477.5" y="204" class="code mid">q1 呼び出し</text>
+  <path class="link" d="M560 198 H596"/>
+  <rect x="600" y="181" width="165" height="34" rx="7" class="member"/>
+  <text x="682.5" y="204" class="code mid">q1 イベント</text>
+  <path class="link" d="M765 198 H801"/>
+  <rect x="805" y="181" width="165" height="34" rx="7" class="member"/>
+  <text x="887.5" y="204" class="code mid">q1 書き込み</text>
+  <rect x="190" y="220" width="165" height="34" rx="7" class="member"/>
+  <text x="272.5" y="243" class="code mid">q2 待ち行列へ</text>
+  <path class="link" d="M355 237 H391"/>
+  <rect x="395" y="220" width="165" height="34" rx="7" class="member"/>
+  <text x="477.5" y="243" class="code mid">q2 呼び出し</text>
+  <path class="link" d="M560 237 H596"/>
+  <rect x="600" y="220" width="165" height="34" rx="7" class="member"/>
+  <text x="682.5" y="243" class="code mid">q2 イベント</text>
+  <path class="link" d="M765 237 H801"/>
+  <rect x="805" y="220" width="165" height="34" rx="7" class="member"/>
+  <text x="887.5" y="243" class="code mid">q2 書き込み</text>
+  <rect x="190" y="259" width="165" height="34" rx="7" class="member"/>
+  <text x="272.5" y="282" class="code mid">q3 待ち行列へ</text>
+  <path class="link" d="M355 276 H391"/>
+  <rect x="395" y="259" width="165" height="34" rx="7" class="member"/>
+  <text x="477.5" y="282" class="code mid">q3 呼び出し</text>
+  <path class="link" d="M560 276 H596"/>
+  <rect x="600" y="259" width="165" height="34" rx="7" class="member"/>
+  <text x="682.5" y="282" class="code mid">q3 イベント</text>
+  <path class="link" d="M765 276 H801"/>
+  <rect x="805" y="259" width="165" height="34" rx="7" class="member"/>
+  <text x="887.5" y="282" class="code mid">q3 書き込み</text>
+  <rect x="176" y="328" width="808" height="112" rx="12" class="band"/>
+  <text x="32" y="390" class="label">レベル関数</text>
+  <rect x="190" y="342" width="165" height="84" rx="10" class="fn"/>
+  <text x="272.5" y="368" class="label mid">1 行に 4 ビット</text>
+  <rect x="204" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="220" y="403" class="code mid">q0</text>
+  <rect x="239" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="255" y="403" class="code mid">q1</text>
+  <rect x="274" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="290" y="403" class="code mid">q2</text>
+  <rect x="309" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="325" y="403" class="code mid">q3</text>
+  <path class="link" d="M355 384 H391"/>
+  <rect x="395" y="342" width="165" height="84" rx="10" class="fn"/>
+  <text x="477.5" y="368" class="label mid">1 回の呼び出し</text>
+  <rect x="409" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="425" y="403" class="code mid">q0</text>
+  <rect x="444" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="460" y="403" class="code mid">q1</text>
+  <rect x="479" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="495" y="403" class="code mid">q2</text>
+  <rect x="514" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="530" y="403" class="code mid">q3</text>
+  <path class="link" d="M560 384 H596"/>
+  <rect x="600" y="342" width="165" height="84" rx="10" class="fn"/>
+  <text x="682.5" y="368" class="label mid">1 個のイベント</text>
+  <rect x="614" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="630" y="403" class="code mid">q0</text>
+  <rect x="649" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="665" y="403" class="code mid">q1</text>
+  <rect x="684" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="700" y="403" class="code mid">q2</text>
+  <rect x="719" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="735" y="403" class="code mid">q3</text>
+  <path class="link" d="M765 384 H801"/>
+  <rect x="805" y="342" width="165" height="84" rx="10" class="fn"/>
+  <text x="887.5" y="368" class="label mid">読み手に印を付ける</text>
+  <rect x="819" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="835" y="403" class="code mid">1</text>
+  <rect x="854" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="870" y="403" class="code mid">1</text>
+  <rect x="889" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="905" y="403" class="code mid">1</text>
+  <rect x="924" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="940" y="403" class="code mid">1</text>
+  <text x="32" y="474" class="note">プロセスを評価する順序も、値が届く順序も、2 つの経路で同じです。カウンターもすべて同じです。</text>
+</svg>

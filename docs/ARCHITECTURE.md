@@ -76,7 +76,7 @@ A static island groups combinational processes that depend on each other. Each p
 
 [![Four processes in three levels. The ordinary path takes four processes from a queue. Level functions make three calls.](diagrams/static-island-levels.svg)](diagrams/static-island-levels.svg)
 
-Since 0.7.2, `--tier=native` generates one function for up to 64 processes of a level. A store in a level function marks the processes it wakes in a bit mask, so they do not pass through the queue. Version 0.7.3 leaves feedback loops, array elements, calls and signals wider than 64 bits out of these functions; the current source takes them in. The other path stays available, and the kernel chooses for each run of the island:
+Since 0.7.2, `--tier=native` generates one function for up to 64 processes of a level. A store in a level function marks the processes it wakes in a bit mask, so they do not pass through the queue. Version 0.7.3 leaves flip-flops, feedback loops, array elements, calls and signals wider than 64 bits out of these functions; the current source takes them in. The other path stays available, and the kernel chooses for each run of the island:
 
 | Situation | Path |
 | --- | --- |
@@ -84,10 +84,15 @@ Since 0.7.2, `--tier=native` generates one function for up to 64 processes of a 
 | VM run, or time 0 | One process at a time |
 | VPI plugin, forced value, clocking block, code coverage, `--race-check`, `--max-wall-time` or `--sim-threads` above 1 | One process at a time |
 | Other Active work waits and fewer than four processes of the island are awake | One process at a time |
-| Process whose own code has a loop, or that uses a signal of more than 4,096 64-bit words | That process alone, at its place in the order |
+| Process whose own code has a loop without a constant bound, or that uses a signal of more than 4,096 64-bit words | That process alone, at its place in the order |
+| Fewer than four flip-flops on one clock, or a clock that also wakes a test bench or another island | These flip-flops alone, at their place in the order |
 | `--tier-check` | One process at a time, and each function is compared with the VM |
 
-Values, evaluation order and counters are the same on both paths. The gain grows with the number of processes that wake in one run of the island. Ibex, with 831 processes in one island, gains most. [See which path your design takes](USER_MANUAL.md#read-the-tier-report) · [Rules](spec/CODEGEN_SPEC.md#level-functions-in-a-static-island-p15-m1) · Measurements of the [first version](notes/level-functions-proposal.md#result-2026-12-23) and of [feedback loops](notes/loop-level-functions-proposal.md)
+Flip-flops on one clock take the same path. The kernel looks for the edge once, one call evaluates up to 64 of them, and their nonblocking assignments wait as one event.
+
+[![Four flip-flops on one clock. One at a time they take four queue entries, four calls, four events and four writes. In level functions they take one row, one call, one event and one step that marks the readers.](diagrams/level-function-clock.svg)](diagrams/level-function-clock.svg)
+
+Values, evaluation order and counters are the same on both paths. The gain grows with the number of processes that wake in one run of the island. Ibex, with 831 processes in one island, gains most. [See which path your design takes](USER_MANUAL.md#read-the-tier-report) · [Rules](spec/CODEGEN_SPEC.md#level-functions-in-a-static-island-p15-m1) · Measurements of the [first version](notes/level-functions-proposal.md#result-2026-12-23), of [feedback loops](notes/loop-level-functions-proposal.md) and of [flip-flops](notes/clocked-level-functions-proposal.md)
 
 ### Feedback between generated code and the VM
 

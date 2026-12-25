@@ -281,15 +281,22 @@ region and verify the fallback counts for negative controls.
 
 When whole-design fusion does not apply, group the qualifying members of
 one island and level, in process order, into generated functions of at
-most 64 members. The members of feedback loops form functions of their
-own, after those of the other members of the level. A qualifying member
-is a `cont`, `comb` or `comb-at` that
+most 64 members. Clocked members and members of feedback loops form
+functions of their own. A level runs its plain functions first, then the
+clocked ones, then those of feedback loops. A qualifying member is a
+`cont`, `comb`, `comb-at` or `ff` that
 
-- has no frame, and a generated body without a loop, which may call
-  functions;
-- waits for fixed ranges without an edge or a guard;
+- has no frame, and a generated body, which may call functions. The
+  number of rounds of each loop has a constant bound, and one evaluation
+  takes at most 65,536 SIR steps;
+- waits for fixed ranges without a guard: a clocked member for edges
+  only, any other member for changes only;
 - names only integral signals of at most 4,096 64-bit words;
 - writes no range it waits for, if it is a `cont`.
+
+A clocked member qualifies when it writes only with nonblocking
+assignments without a delay, and when at least four such members of the
+design wait for one of its trigger slots.
 
 A store in a level function may update the slot and mark the woken
 members itself only when all of the following hold. Any other changed
@@ -314,6 +321,23 @@ kernel write wakes for another round than the current one, run from the
 island's queue at its place. Evaluate the last two rounds that
 `--max-scc-iter` allows on the ordinary path.
 
+A clocked function changes no slot. It records each nonblocking
+assignment, with its value and its place, in the order of the statements.
+The kernel does the rest at the positions of the reference algorithm:
+
+- **Wake.** When every wait on a slot belongs to one island, and its
+  clocked members wait for edges of one bit, a change of the slot may wake
+  them together. They run in the order of their waits. One call takes
+  only members that are consecutive in this order and ascend in the
+  function. While a member still waits to run, the ordinary path handles
+  a further edge of the same kind.
+- **Issue.** The recorded assignments are issued in the order of the
+  calls. Consecutive ones may share an event of the NBA region.
+- **Apply.** They are applied in issue order. Each counts as one event,
+  for `--max-slot-events` too, and the run can end between two of one
+  event. An assignment may mark the members it wakes under the conditions
+  of a store, when no other work of the island waits in Active.
+
 Use the ordinary path at time zero and whenever an observer, a held
 value, race exploration, parallel evaluation, code coverage or a
 wall-clock limit is active. Do the same for a batch that starts while
@@ -322,7 +346,8 @@ awake; this choice changes no value, order or logical counter. Keep
 every logical counter. Look at an interrupt before each level function;
 its members are complete when the run stops. With `--tier-check`, run
 the function on a private copy, compare each write, value and mark in
-order with the VM, and publish only the VM's effects.
+order with the VM, and publish only the VM's effects. Compare the
+assignments of a clocked member in the same way.
 
 ### First generated caller of an interpreted waiting task (case 1a)
 

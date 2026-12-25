@@ -868,6 +868,10 @@ void Scheduler::freeMonitor(ProcessId p) {
 
 void Scheduler::wake(ProcessId p, bool flushPoint) {
     if (batchLevels_ && batchLevels_->wake(p)) return;
+    if (levelClocks_ && processes_[p.index()].island != UINT32_MAX) {
+        if (markedBatches_ && levels_->marked(p)) return;
+        if (processes_[p.index()].clocked) levels_->loosen(p);
+    }
     if (processes_[p.index()].hasWaitResources()) freeMonitor(p);
     Process& proc = processes_[p.index()];
     if (tracingRace()) proc.awaitingRaceWake = flushPoint;
@@ -882,33 +886,42 @@ void Scheduler::wake(ProcessId p, bool flushPoint) {
     schedule(r, {Kind::Resume, r, p.index(), proc.gen}, 0);
 }
 
-// A queued outside event separates batches. In particular an ordinary
-// process armed between two ff waits keeps its position in the NBA order.
-void Scheduler::wakeIslandMember(ProcessId p, bool event) {
-    const auto& proc = processes_[p.index()];
-    const auto phase = event ? 0U : (proc.continuous ? 1U : 2U);
+// The batch of an island that takes what wakes now: the running one, or the
+// last entry of Active, or a new one.
+[[gnu::always_inline]] inline std::uint32_t Scheduler::batchOf(std::uint32_t island,
+                                                               unsigned phase) {
     auto& queue = regions_[static_cast<int>(Region::Active)];
     auto batch = UINT32_MAX;
     if (queue.empty())
         batch = runningBatch_;
     else if (queue.back().kind == Kind::Island)
         batch = queue.back().id;
-    if (batch == UINT32_MAX || islandBatches_[batch].island != proc.island ||
-        islandBatches_[batch].phase != phase) {
-        if (freeBatches_.empty()) {
-            if (islandBatches_.size() >= UINT32_MAX)
-                throw std::length_error("island batches exhausted");
-            batch = static_cast<std::uint32_t>(islandBatches_.size());
-            islandBatches_.emplace_back();
-        } else {
-            batch = freeBatches_.back();
-            freeBatches_.pop_back();
-        }
-        auto& fresh = islandBatches_[batch];
-        fresh.island = proc.island;
-        fresh.phase = phase;
-        enqueueRegion(Region::Active, {Kind::Island, Region::Active, batch, 0});
+    if (batch != UINT32_MAX && islandBatches_[batch].island == island &&
+        islandBatches_[batch].phase == phase)
+        return batch;
+    if (freeBatches_.empty()) {
+        if (islandBatches_.size() >= UINT32_MAX)
+            throw std::length_error("island batches exhausted");
+        batch = static_cast<std::uint32_t>(islandBatches_.size());
+        islandBatches_.emplace_back();
+    } else {
+        batch = freeBatches_.back();
+        freeBatches_.pop_back();
     }
+    auto& fresh = islandBatches_[batch];
+    fresh.island = island;
+    fresh.phase = phase;
+    enqueueRegion(Region::Active, {Kind::Island, Region::Active, batch, 0});
+    if (levelClocks_) ++waitingBatches_[island];
+    return batch;
+}
+std::uint32_t Scheduler::islandBatch(std::uint32_t island) { return batchOf(island, 0); }
+
+// A queued outside event separates batches. In particular an ordinary
+// process armed between two ff waits keeps its position in the NBA order.
+void Scheduler::wakeIslandMember(ProcessId p, bool event) {
+    const auto& proc = processes_[p.index()];
+    const auto batch = batchOf(proc.island, event ? 0U : (proc.continuous ? 1U : 2U));
     auto& pending = islandBatches_[batch];
     auto& dirty = pending.dirty;
     // Creation IDs preserve SIR order for the combinational members. A
@@ -1425,6 +1438,7 @@ void Scheduler::evaluateCombGroup(std::uint32_t batch, FusionRegion& region) {
 
 void Scheduler::evaluateIsland(std::uint32_t batch) {
     runningBatch_ = batch;
+    if (levelClocks_) --waitingBatches_[islandBatches_[batch].island];
     counters_.increment(cWakeups_);
     const bool known =
         islandState_.known && islandState_.known(islandState_.frame, islandBatches_[batch].island);
@@ -1477,6 +1491,7 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
                            levels_->enter(batch)
                        ? levels_.get()
                        : nullptr;
+    if (!levels && initial.marked) levels_->unmark(batch);
     while (!ending_) {
         if (levels) {
             const auto next = levels->step(islandBatches_[batch]);
@@ -1558,6 +1573,11 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
     runningBatch_ = UINT32_MAX;
     islandBatches_[batch].dirty.clear();
     islandBatches_[batch].first = 0;
+    if (std::exchange(islandBatches_[batch].marked, false)) {
+        --markedBatches_;
+        islandBatches_[batch].rows.clear();
+        islandBatches_[batch].nextRow = 0;
+    }
     islandBatches_[batch].ordered = false;
     freeBatches_.push_back(batch);
 }
@@ -2266,9 +2286,7 @@ void Scheduler::closeSlot() {
     preActiveDone_ = false;
     // The arena of NBA values without a delay is freed with the slot at the
     // latest (SCHEDULER_SPEC.md 5).
-    slotNbas_.clear();
-    arena_.clear();
-    waitingSlotNbas_ = 0;
+    nbasApplied(waitingSlotNbas_);
     if (safePoint_.fn != nullptr) safePoint();
 }
 
@@ -2420,6 +2438,14 @@ void Scheduler::executeMember(ProcessId p) {
     }
 }
 
+void Scheduler::nbasApplied(std::size_t count) {
+    waitingSlotNbas_ -= count;
+    if (waitingSlotNbas_) return;
+    slotNbas_.clear();
+    arena_.clear();
+    if (levels_) levels_->clearNbas();
+}
+
 void Scheduler::execute(const Event& e) {
     counters_.increment(cEvents_[static_cast<int>(e.origin)]);
     switch (e.kind) {
@@ -2455,12 +2481,10 @@ void Scheduler::execute(const Event& e) {
             // The table and the arena are freed once none of their updates
             // waits, so NBAs that wake each other within one slot do not
             // grow them without bound (SCHEDULER_SPEC.md 5).
-            if (--waitingSlotNbas_ == 0) {
-                slotNbas_.clear();
-                arena_.clear();
-            }
+            nbasApplied(1);
             return;
         }
+        case Kind::NbaBatch: levels_->apply(e); return;
         case Kind::NbaDelayed: {
             auto& n = delayedNbas_[e.id];
             RestoreBody source{raceBody_, std::exchange(raceBody_, n.raceBody)};
@@ -3585,6 +3609,10 @@ void Scheduler::deliverSubscriptions(SlotId s, const SlotLayout& layout, std::ui
                                      std::uint32_t lsb, std::uint32_t width,
                                      const std::uint64_t* old, const std::uint64_t* now) {
     auto& fixed = subscriptions_[s.index()];
+    if (levelClocks_) {
+        if (levels_->clock(s) && levels_->edge(s, layout, old, now)) return;
+        levels_->settleOrders();
+    }
     if (!fixed.bound.empty()) {
         // These waits have no guard callbacks and wake only enqueues the
         // process. No user code runs before this complete list is visited.
@@ -4107,8 +4135,8 @@ void Scheduler::addSlotNba(NbaRecord n, Region r, std::uint64_t issue) {
     ++waitingSlotNbas_;
     // nba.slot_peak: the most records the table has held at once, which
     // its freeing bounds (PERFORMANCE.md 3.2).
-    if (slotNbas_.size() > counters_.value(cNbaSlotPeak_))
-        counters_.set(cNbaSlotPeak_, slotNbas_.size());
+    const auto held = slotNbas_.size() + (levels_ ? levels_->nbas() : 0);
+    if (held > counters_.value(cNbaSlotPeak_)) counters_.set(cNbaSlotPeak_, held);
     // Keep the sampled value, destination and origin of every assignment.
     // A run may cross an issuer boundary only inside this clocked batch.
     // The ordinary NBA drain exposes the unconsumed suffix before each write.

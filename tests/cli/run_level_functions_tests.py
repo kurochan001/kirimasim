@@ -7,7 +7,7 @@
 The matrix crosses the destination of a member, its body, its place beside
 a member of the same level outside the functions, and the reader of its
 result. The bodies read and write array elements, parts at a run-time index
-and values above 64 bits, call functions, and form feedback loops. Every
+and values above 64 bits, call functions, loop, and form feedback loops. Every
 design runs without islands, on the VM, natively and with --tier-check, in
 both state modes. CODEGEN_SPEC "Level functions in a static island" gives the
 rules, and RUNTIME_ABI service 24 the tables."""
@@ -57,6 +57,12 @@ LOOPS = {
     "loop with own outputs": ("always @* o = (in & 4'd6) | (o & p & 4'd1);",
                               "always @* p = in | (p & o & 4'd8);"),
 }
+# Two members whose own bodies loop, with a counter that nothing else uses.
+COUNTED = {
+    "counted loop": ("integer io; always @* begin o = 0; for (io = 0; io < 4; io = io + 1) o[io] = in[3 - io]; end",
+                     "integer ip; always @* begin p = in; for (ip = 1; ip < 4; ip = ip + 1)"
+                     " if (in[ip]) p = p + ip; else p[ip - 1] = ~in[ip]; end"),
+}
 # What the bodies of a cell need beside them.
 OUTER = {
     "wide": "  initial forever @(in) wide = {wide[131:0], in};\n",
@@ -74,7 +80,7 @@ OUTSIDE = ("always_comb x = big[in] ^ big[in[3:2]];",
            "always_comb begin x = in; while (x[3] === 1'b0 && x != 0) x = x << 1; end")
 READERS = ("none", "inside", "outside", "clocked", "feedback", "late-event", "monitor", "waveform")
 CELLS = [*itertools.product(DESTINATIONS, BODIES, PLACES),
-         *itertools.product(("variable",), [*SHAPES, *LOOPS], PLACES)]
+         *itertools.product(("variable",), [*SHAPES, *LOOPS, *COUNTED], PLACES)]
 STEPS = ["4'd1", "4'd3", "4'bx01z", "4'd3", "4'd0", "4'd0", "4'd7", "4'bzzzz", "4'd9", "4'd1"]
 
 VPI = r'''#include <string.h>
@@ -121,8 +127,8 @@ def run(exe, cwd, *args, code=0):
 
 def members(destination, body):
     """The two members of the level that go into a function."""
-    if body in LOOPS:
-        return LOOPS[body]
+    if body in LOOPS or body in COUNTED:
+        return {**LOOPS, **COUNTED}[body]
     if body in SHAPES:
         names = [{"T": o, "S": "in", "M": f"m{o}", "W": f"w{o}"} for o in "op"]
         return ["always_comb begin " + re.sub(r"\b[TSMW]\b", lambda m: name[m[0]], SHAPES[body]) + " end"
@@ -351,6 +357,18 @@ endmodule
         ("neighbour", "  always_comb y = ~a;", (), {"always_comb0", "always_comb1", "assign0"}),
         ("loop", "  always_comb begin y = a; while (y[3] === 0 && y != 0) y = y << 1; end", (),
          {"always_comb1", "assign0"}),
+        ("counted loop", "  integer i;\n  always @* begin y = a; for (i = 0; i < 200; i = i + 1) y = y ^ i[3:0]; end", (),
+         {"always0", "always_comb0", "assign0"}),
+        # One call would run more than 65,536 steps without an interrupt.
+        ("long loop", "  integer i;\n  always @* begin y = a; for (i = 0; i < 250; i = i + 1) begin\n" +
+         "    y = (y ^ i[3:0]) + a;\n" * 80 + "  end end", (),
+         {"always_comb0", "assign0"}),
+        ("large body", "  always_comb begin y = a;\n" +
+         "".join(f"    y = (y ^ 4'd{i % 16}) + a;\n" for i in range(400)) + "  end", (),
+         {"always_comb0", "always_comb1", "assign0"}),
+        ("huge body", "  always_comb begin y = a;\n" +
+         "".join(f"    y = (y ^ 4'd{i % 16}) + a;\n" for i in range(4000)) + "  end", (),
+         {"always_comb1", "assign0"}),
         ("element", "  logic [3:0] m [4];\n  always_comb begin m = '{a, 1, 2, 3}; m[a[1:0]] = a; y = m[0]; end",
          (), {"always_comb0", "always_comb1", "assign0"}),
         ("large array", "  logic [3:0] m [5000];\n  initial m[1] = 7;\n  always_comb y = m[a];",
@@ -446,12 +464,12 @@ def tables(exe, work):
   end
 endmodule
 """)
-    size = "sizeof(kirima_level_module_v2),KIRIMA_ABI_MAJOR"
+    size = "sizeof(kirima_level_module_v3),KIRIMA_ABI_MAJOR"
     service = "{KIRIMA_SERVICE_LEVEL,KIRIMA_LEVEL_VERSION}"
     row = r"\{(\d+)ULL,(\d+)ULL,(\d+)\},"
     cases = (  # Name, pattern, replacement, whether functions run, message of the check.
         ("same", re.escape(size), size, True, None),
-        ("old", re.escape(size), size.replace("level_module_v2", "clock_module_v2"), False, None),
+        ("old", re.escape(size), size.replace("level_module_v3", "clock_module_v2"), False, None),
         ("short", re.escape(size), size.replace("),", ")-1,"), False, None),
         ("version", re.escape(service), "{KIRIMA_SERVICE_LEVEL,1}", False, None),
         ("no functions", r"sizeof\(level_functions\)/sizeof\(\*level_functions\)", "0", False, None),
@@ -482,7 +500,7 @@ for arg in sys.argv[1:]:
     if arg.endswith("model.cpp"):
         path = Path(arg)
         text = path.read_text()
-        if "kirima_level_module_v2 extension" not in text:
+        if "kirima_level_module_v3 extension" not in text:
             continue  # The module for known inputs has no level functions.
         text, count = re.subn({pattern!r}, {text!r}, text, count=1)
         assert count == 1

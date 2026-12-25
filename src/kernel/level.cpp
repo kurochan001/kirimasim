@@ -19,10 +19,10 @@
 
 namespace kirimasim::kernel {
 
-void Scheduler::bindLevels(const kirima_level_module_v2& module, std::vector<ProcessId> rows,
+void Scheduler::bindLevels(const kirima_level_module_v3& module, std::vector<ProcessId> rows,
                            bool (*ready)(void*), void* host, bool run) {
     const auto* api = kirima_get_kernel_api();
-    const auto* service = static_cast<const kirima_level_api_v2*>(
+    const auto* service = static_cast<const kirima_level_api_v3*>(
         api->query_service(KIRIMA_SERVICE_LEVEL, KIRIMA_LEVEL_VERSION));
     if (!service || service->table_bytes < sizeof(*service) || !ready || levels_) return;
     levels_ = std::make_unique<Levels>(*this, module, std::move(rows), ready, host);
@@ -36,7 +36,7 @@ void Scheduler::observersChanged(SlotSubscriptions& list) {
     if (levels_) levels_->observe(static_cast<std::uint32_t>(&list - subscriptions_.data()));
 }
 
-Scheduler::Levels::Levels(Scheduler& owner, const kirima_level_module_v2& module,
+Scheduler::Levels::Levels(Scheduler& owner, const kirima_level_module_v3& module,
                           std::vector<ProcessId> rows, bool (*ready)(void*), void* host)
     : owner_(owner), module_(module), rows_(std::move(rows)), hostReady_(ready), host_(host),
       api_(*kirima_get_kernel_api()) {
@@ -61,13 +61,16 @@ Scheduler::Levels::Levels(Scheduler& owner, const kirima_level_module_v2& module
 }
 
 bool Scheduler::Levels::allowed() const {
+    return owner_.lateChanges_.empty() && !owner_.walking_ && !owner_.draining_ && ordinary();
+}
+
+bool Scheduler::Levels::ordinary() const {
     const auto& s = owner_;
     // Half of the range of the wait order is far more than one batch takes.
     return s.time_ != 0 && !s.ending_ && !s.raceOrder_ && !s.tracingRace() && !s.wallTimeLimit_ &&
            !s.parallel_ && !s.clockDomain_ && !s.liveNbaEvents_ && !s.ctx_.vpi().enabled() &&
            !s.ctx_.dump().glitches() && s.heldOf_.empty() && s.clocking_.empty() &&
-           s.samplesByClock_.empty() && s.lateChanges_.empty() && !s.walking_ && !s.draining_ &&
-           s.waitOrder_ < UINT64_MAX / 2 && hostReady_(host_);
+           s.samplesByClock_.empty() && s.waitOrder_ < UINT64_MAX / 2 && hostReady_(host_);
 }
 
 bool Scheduler::Levels::agrees() {
@@ -98,8 +101,15 @@ void Scheduler::Levels::bind() {
     }
     ready_.assign(functions_.size(), 0);
     apart_.assign(functions_.size(), 0);
+    awake_.assign(functions_.size(), 0);
     placeOthers();
     watchSlots();
+    if (clocks_.empty() || !s.runLevels_) return;
+    // The batch that starts now has left Active.
+    s.levelClocks_ = true;
+    s.waitingBatches_.assign(islands_.size(), 0);
+    for (const auto& event : s.regions_[static_cast<int>(Region::Active)])
+        if (event.kind == Kind::Island) ++s.waitingBatches_[s.islandBatches_[event.id].island];
 }
 
 // The members of each function are processes of its island and level that wait
@@ -121,7 +131,7 @@ bool Scheduler::Levels::placeRows(std::vector<bool>& declined) {
     members_.reserve(total);
     functions_.resize(bodies.size());
     const auto last = [&](std::uint32_t f) {
-        return std::tuple{bodies[f].level, bodies[f].cyclic != 0,
+        return std::tuple{bodies[f].level, bodies[f].kind,
                           functions_[f].members[bodies[f].member_count - 1]};
     };
     for (std::uint32_t f = 0; f < bodies.size(); ++f) {
@@ -133,7 +143,7 @@ bool Scheduler::Levels::placeRows(std::vector<bool>& declined) {
         range.end = f + 1;
         functions_[f].body = &body;
         functions_[f].level = body.level;
-        if (body.cyclic) {
+        if (body.kind == KIRIMA_LEVEL_CYCLIC) {
             const bool same = !opens && functions_[f - 1].group != kNone32 &&
                               functions_[f - 1].level == body.level;
             functions_[f].group = same ? functions_[f - 1].group : f;
@@ -152,13 +162,15 @@ bool Scheduler::Levels::placeRows(std::vector<bool>& declined) {
             rank_[p.index()] = f * 64 + i;
             const auto& proc = s.processes_[p.index()];
             const auto& wait = s.boundWaits_[p.index()].wait;
-            if (proc.island != body.island || proc.islandLevel != body.level || proc.clocked ||
-                proc.done || (proc.component != kNone32) != (body.cyclic != 0) || !wait.count ||
+            if (proc.island != body.island || proc.islandLevel != body.level ||
+                proc.clocked != (body.kind == KIRIMA_LEVEL_CLOCKED) || proc.done ||
+                (proc.component != kNone32) != (body.kind == KIRIMA_LEVEL_CYCLIC) || !wait.count ||
                 (i && !(members_[members_.size() - 2] < p)))
                 declined[body.island] = true;
             for (std::uint32_t arm = 0; arm < wait.count; ++arm) {
                 const auto& item = s.preparedArms_[wait.first + arm].item;
-                if (item.edge != Edge::Any || item.guard) declined[body.island] = true;
+                if ((item.edge != Edge::Any) != proc.clocked || item.guard)
+                    declined[body.island] = true;
             }
             for (std::uint32_t bit = 0; wait.count >> bit; ++bit) {
                 const auto plane = functions_[f].firstPlane + bit;
@@ -167,8 +179,7 @@ bool Scheduler::Levels::placeRows(std::vector<bool>& declined) {
             }
         }
         functions_[f].endPlane = static_cast<std::uint32_t>(planes_.size());
-        if (!opens &&
-            !(last(f - 1) < std::tuple{body.level, body.cyclic != 0, functions_[f].members[0]}))
+        if (!opens && !(last(f - 1) < std::tuple{body.level, body.kind, functions_[f].members[0]}))
             declined[body.island] = true;
     }
     return true;
@@ -199,6 +210,7 @@ void Scheduler::Levels::compareMarks(std::vector<bool>& declined) const {
         }
     }
     for (const auto p : members_) {
+        if (s.processes_[p.index()].clocked) continue;
         const auto& wait = s.boundWaits_[p.index()].wait;
         for (std::uint32_t i = 0; i < wait.count; ++i) {
             const auto& part = s.preparedArms_[wait.first + i].item.part;
@@ -243,15 +255,17 @@ void Scheduler::Levels::placeOthers() {
         if (proc.island >= islands_.size() || rank_[p] != kNone32) continue;
         const auto [first, end] = islands_[proc.island];
         const std::span functions(functions_.data() + first, end - first);
-        const bool loops = proc.component != kNone32;
+        const auto kind =
+            static_cast<std::uint32_t>(proc.clocked                ? KIRIMA_LEVEL_CLOCKED
+                                       : proc.component != kNone32 ? KIRIMA_LEVEL_CYCLIC
+                                                                   : KIRIMA_LEVEL_PLAIN);
         const auto at = std::ranges::partition_point(functions, [&](const Function& f) {
-            const auto place = std::pair{f.level, f.group != kNone32};
-            const auto own = std::pair{proc.islandLevel, loops};
+            const auto place = std::pair{f.level, f.body->kind};
+            const auto own = std::pair{proc.islandLevel, kind};
             return place < own || (place == own && f.members[f.body->member_count - 1].index() < p);
         });
         auto rank = static_cast<std::uint32_t>(at - functions.begin() + first) * 64;
-        if (at != functions.end() && at->level == proc.islandLevel &&
-            (at->group != kNone32) == loops)
+        if (at != functions.end() && at->level == proc.islandLevel && at->body->kind == kind)
             while (at->members[rank % 64].index() < p)
                 ++rank;
         after_[p] = rank;
@@ -271,15 +285,20 @@ bool Scheduler::Levels::observed(std::uint32_t slot) const {
 
 void Scheduler::Levels::watchSlots() {
     const auto& s = owner_;
+    // The marks of a slot tell only of the members that wait for any change.
     const auto islandOf = [&](const BoundArm& arm) {
         const auto p = arm.process.index();
-        return rank_[p] == kNone32 ? kNone32 : s.processes_[p].island;
+        const auto& proc = s.processes_[p];
+        return rank_[p] == kNone32 || proc.clocked ? kNone32 : proc.island;
     };
     offsets_.resize(s.store_.size());
+    clockOf_.assign(s.store_.size(), kNone32);
+    passOf_.assign(s.processes_.size(), kNone32);
     direct_.assign(s.store_.size(), KIRIMA_LEVEL_UNWATCHED);
     for (std::uint32_t slot = 0; slot < s.store_.size(); ++slot) {
         offsets_[slot] = s.store_.layout(SlotId{slot}).offset;
         const auto& waits = s.subscriptions_[slot].bound;
+        if (bindClock(slot)) continue;
         const auto island = waits.empty() ? kNone32 : islandOf(waits.front());
         if (observed(slot) || std::ranges::any_of(waits, [&](const BoundArm& arm) {
                 return island == kNone32 || islandOf(arm) != island;
@@ -290,17 +309,219 @@ void Scheduler::Levels::watchSlots() {
     }
     // A wait on a list in registration order has left the bound arms.
     for (const auto p : members_)
-        if (const auto rank = rank_[p.index()];
-            rank != kNone32 && !s.boundWaits_[p.index()].sharedWithDynamic.empty())
+        if (const auto rank = rank_[p.index()]; rank != kNone32 &&
+                                                !s.processes_[p.index()].clocked &&
+                                                !s.boundWaits_[p.index()].sharedWithDynamic.empty())
             functions_[rank / 64].ordered |= UINT64_C(1) << (rank % 64);
 }
 
-void Scheduler::Levels::observe(std::uint32_t slot) {
-    if (slot >= direct_.size() || direct_[slot] == KIRIMA_LEVEL_KERNEL) return;
+// A clock: the clocked members that wait on the slot wait for the edges of the
+// same bit. The kernel then finds the edge once for all of them.
+bool Scheduler::Levels::bindClock(std::uint32_t slot) {
+    const auto& s = owner_;
+    const auto& waits = s.subscriptions_[slot].bound;
+    const auto& layout = s.store_.layout(SlotId{slot});
+    if (observed(slot) || layout.width > 64 || layout.elements != 1 ||
+        (layout.domain != Domain::Two && layout.domain != Domain::Four))
+        return false;
+    Clock clock;
+    std::size_t clocked = 0;
+    bool placed = false;
+    for (const auto& arm : waits) {
+        const auto p = arm.process.index();
+        const auto& proc = s.processes_[p];
+        const auto& item = s.preparedArms_[arm.index].item;
+        // The order of the batches of different islands is that of the waits.
+        if (proc.island == kNone32 || item.guard ||
+            proc.island != s.processes_[waits[0].process.index()].island)
+            return false;
+        if (proc.clocked) {
+            if (item.edge == Edge::Any || (placed && clock.bit != item.part.lsb)) return false;
+            placed = true;
+            clock.bit = item.part.lsb;
+            clocked += rank_[p] != kNone32;
+        } else if (rank_[p] == kNone32) {
+            clock.others.push_back(arm);
+        } else {
+            const auto bits = mask(item.part.width ? item.part.width : layout.width)
+                              << (item.part.width ? item.part.lsb : 0);
+            clock.wakes.push_back({bits, UINT64_C(1) << (rank_[p] % 64), rank_[p] / 64});
+        }
+    }
+    // For fewer members a pass saves less than it costs.
+    if (clocked < 4) return false;
+    clock.island = s.processes_[waits.front().process.index()].island;
     direct_[slot] = KIRIMA_LEVEL_KERNEL;
+    clockOf_[slot] = static_cast<std::uint32_t>(clocks_.size());
+    for (const auto edge : {Edge::Pos, Edge::Neg}) {
+        (edge == Edge::Pos ? clock.rise : clock.fall) = static_cast<std::uint32_t>(passes_.size());
+        passes_.push_back({{}, slot, 0, 0, edge, false});
+    }
+    clocks_.push_back(std::move(clock));
+    return true;
+}
+
+bool Scheduler::Levels::edge(SlotId slot, const SlotLayout& layout, const std::uint64_t* old,
+                             const std::uint64_t* now) {
+    const auto& clock = clocks_[clockOf_[slot.index()]];
+    const bool four = layout.domain == Domain::Four;
+    const auto level = [&](const std::uint64_t* v) {
+        return four && (v[1] >> clock.bit & 1U) ? 1 : v[0] >> clock.bit & 1U ? 2 : 0;
+    };
+    const auto from = level(old), to = level(now);
+    const auto pass = to > from ? clock.rise : to < from ? clock.fall : kNone32;
+    // Members that still wait to run since the last such edge do not wake.
+    if (pass != kNone32 && passes_[pass].due) return false;
+    // The change is being told of now, so a walk is under way.
+    if (owner_.batchLevels_ != this && (!ordinary() || leftBatch(clock.island))) return false;
+    const auto changed = (old[0] ^ now[0]) | (four ? old[1] ^ now[1] : 0);
+    const auto wake = [&](ProcessId p) {
+        const auto& bind = owner_.boundWaits_[p.index()];
+        if (bind.order && bind.generation == owner_.processes_[p.index()].gen) owner_.wake(p, true);
+    };
+    for (const auto& w : clock.wakes)
+        if (changed & w.bits) wake(functions_[w.function].members[std::countr_zero(w.members)]);
+    for (const auto& arm : clock.others)
+        if (arm.anyBits & changed) wake(arm.process);
+    if (pass != kNone32) wakePass(pass);
+    return true;
+}
+
+// Whether a member of the island that wakes now goes to a running batch that
+// has taken the ordinary path.
+bool Scheduler::Levels::leftBatch(std::uint32_t island) const {
+    const auto running = owner_.runningBatch_;
+    return running != kNone32 && activeEmpty() && owner_.islandBatches_[running].island == island;
+}
+
+// The members that an edge wakes now, in the order of their waits. One that is
+// awake already is missing, and the next edge has to look again.
+void Scheduler::Levels::buildPass(std::uint32_t id) {
+    auto& s = owner_;
+    auto& pass = passes_[id];
+    settleOrders();
+    auto& list = s.subscriptions_[pass.slot];
+    s.orderBoundArms(list);
+    pass.rows.clear();
+    pass.count = 0;
+    pass.valid = true;
+    pass.island = kNone32;
+    std::vector<std::uint32_t> members;
+    for (const auto& arm : list.bound) {
+        const auto p = arm.process.index();
+        const auto edge = s.preparedArms_[arm.index].item.edge;
+        if (!s.processes_[p].clocked || (edge != pass.edge && edge != Edge::Both)) continue;
+        const auto& bind = s.boundWaits_[p];
+        if (!bind.order || bind.generation != s.processes_[p].gen || marked(arm.process)) {
+            pass.valid = false;
+            continue;
+        }
+        if (!members.empty() && members.back() == p) continue;
+        if (passOf_[p] != kNone32) passes_[passOf_[p]].valid = passOf_[p] == id && pass.valid;
+        passOf_[p] = id;
+        pass.island = s.processes_[p].island;
+        members.push_back(p);
+    }
+    std::ranges::stable_sort(members, {},
+                             [&](std::uint32_t p) { return s.processes_[p].islandLevel; });
+    auto last = kNone32;
+    for (const auto p : members) {
+        const auto level = s.processes_[p].islandLevel;
+        // A wait on a list in registration order is renewed one by one.
+        const auto rank = s.boundWaits_[p].sharedWithDynamic.empty() ? rank_[p] : kNone32;
+        const auto place = pass.count++;
+        if (rank != kNone32 && last != kNone32 && rank > last && rank / 64 == last / 64)
+            pass.rows.back().members |= UINT64_C(1) << (rank % 64);
+        else
+            pass.rows.push_back({rank == kNone32 ? kNone32 : rank / 64, p, level, place,
+                                 rank == kNone32 ? 0 : UINT64_C(1) << (rank % 64), 0});
+        last = rank;
+    }
+}
+
+void Scheduler::Levels::wakePass(std::uint32_t id) {
+    auto& s = owner_;
+    auto& pass = passes_[id];
+    // A member that ran from the heap may not wait again yet.
+    if (!pass.valid || std::ranges::any_of(pass.rows, [&](const Row& row) {
+            const auto& bind = s.boundWaits_[row.process];
+            return row.function == kNone32 &&
+                   (!bind.order || bind.generation != s.processes_[row.process].gen);
+        }))
+        buildPass(id);
+    if (pass.rows.empty()) return;
+    const auto base = s.islandOrder_ + 1;
+    s.islandOrder_ += pass.count;
+    auto& pending = mark(s.islandBatch(pass.island));
+    for (std::uint32_t i = 0; i < pass.rows.size(); ++i) {
+        auto& row = pass.rows[i];
+        const auto order = (base + row.place) | (UINT64_C(1) << 63);
+        row.stamp = 0;  // The wait is over.
+        if (row.function == kNone32) {
+            auto& proc = s.processes_[row.process];
+            ++proc.gen;
+            proc.flushOnResume = true;
+            pending.dirty.push_back({row.level, row.process, order, proc.gen, 0});
+            pending.ordered = false;
+            std::push_heap(pending.dirty.begin() + static_cast<std::ptrdiff_t>(pending.first),
+                           pending.dirty.end());
+            continue;
+        }
+        awake_[row.function] |= row.members;
+        ++pass.due;
+        const auto place = std::ranges::upper_bound(
+            pending.rows.begin() + static_cast<std::ptrdiff_t>(pending.nextRow), pending.rows.end(),
+            std::pair{row.level, order}, {},
+            [](const ClockedRow& r) { return std::pair{r.level, r.order}; });
+        pending.rows.insert(place, {order, row.level, id, i});
+    }
+}
+
+void Scheduler::Levels::runRow() {
+    auto& s = owner_;
+    auto& pending = s.islandBatches_[batch_];
+    const auto due = pending.rows[pending.nextRow++];
+    auto& row = passes_[due.pass].rows[due.row];
+    awake_[row.function] &= ~row.members;
+    const auto& body = *functions_[row.function].body;
+    // Every call fits: a member assigns at most once at each place.
+    if (nbas_.size() < nbaCount_ + body.nbas) nbas_.resize(2 * (nbaCount_ + body.nbas));
+    if (words_.size() < wordCount_ + body.words) words_.resize(2 * (wordCount_ + body.words));
+    view_.nbas = nbas_.data();
+    view_.words = words_.data();
+    view_.nba_count = nbaCount_;
+    view_.word_count = wordCount_;
+    evaluate<false>(row.function, row.members);
+    row.stamp = s.waitOrder_ + 1;
+    s.waitOrder_ += static_cast<std::uint64_t>(std::popcount(row.members));
+    stamped_ = true;
+    --passes_[due.pass].due;
+    queueNbas();
+}
+
+void Scheduler::Levels::storeOrders() {
+    stamped_ = false;
+    for (auto& pass : passes_)
+        for (auto& row : pass.rows) {
+            auto order = std::exchange(row.stamp, 0);
+            if (!order) continue;
+            for (auto left = row.members; left; left &= left - 1)
+                owner_.boundWaits_[functions_[row.function].members[std::countr_zero(left)].index()]
+                    .order = order++;
+        }
+}
+
+void Scheduler::Levels::observe(std::uint32_t slot) {
+    settleOrders();
+    for (auto& pass : passes_)
+        pass.valid = false;
+    if (slot >= direct_.size()) return;
+    const bool clock = std::exchange(clockOf_[slot], kNone32) != kNone32;
+    if (std::exchange(direct_[slot], KIRIMA_LEVEL_KERNEL) == KIRIMA_LEVEL_KERNEL && !clock) return;
     // From now on the readers' places among all waits for the slot matter.
     for (const auto& arm : owner_.subscriptions_[slot].bound)
-        if (const auto rank = rank_[arm.process.index()]; rank != kNone32)
+        if (const auto rank = rank_[arm.process.index()];
+            rank != kNone32 && !owner_.processes_[arm.process.index()].clocked)
             functions_[rank / 64].ordered |= UINT64_C(1) << (rank % 64);
 }
 
@@ -325,7 +546,7 @@ bool Scheduler::Levels::enter(std::uint32_t batch) {
         // A loop that ran while other work was queued left members of later
         // rounds. The sweep starts with round one, and they stay in the heap.
         if (rank != kNone32 && entry.iteration > 1) apart(rank);
-        if (rank == kNone32 || entry.iteration > 1) {
+        if (rank == kNone32 || entry.iteration > 1 || proc.clocked) {
             dirty[kept++] = entry;
             continue;
         }
@@ -342,6 +563,7 @@ bool Scheduler::Levels::enter(std::uint32_t batch) {
     }
     s.batchLevels_ = this;
     island_ = pending.island;
+    batch_ = batch;
     at_ = first_ = first;
     end_ = end;
     view_ = {{s.store_.domainWords(Domain::Two).data(), s.store_.domainWords(Domain::Four).data()},
@@ -354,6 +576,10 @@ bool Scheduler::Levels::enter(std::uint32_t batch) {
              &api_,
              KIRIMA_LEVEL_QUEUED,
              0,
+             0,
+             0,
+             nullptr,
+             nullptr,
              0,
              0};
     return true;
@@ -416,6 +642,107 @@ bool Scheduler::Levels::run(const DirtyMember* head) {
     }
     evaluate<false>(at_, members);
     return true;
+}
+
+void Scheduler::Levels::queueNbas() {
+    auto& s = owner_;
+    const auto first = std::exchange(nbaCount_, view_.nba_count);
+    wordCount_ = view_.word_count;
+    const auto count = nbaCount_ - first;
+    if (!count) return;
+    s.waitingSlotNbas_ += count;
+    s.counters_.increment(s.cNbaScheduled_, count);
+    const auto held = s.slotNbas_.size() + nbaCount_;
+    if (held > s.counters_.value(s.cNbaSlotPeak_)) s.counters_.set(s.cNbaSlotPeak_, held);
+    // One event stands for assignments that follow each other. No function
+    // runs while an older one waits for an event, which would come between.
+    const auto& queue = s.regions_[static_cast<int>(Region::Nba)];
+    if (!queue.empty() && queue.back().kind == Kind::NbaBatch) {
+        runs_[queue.back().id].count += count;
+        return;
+    }
+    runs_.push_back({first, count});
+    s.enqueueRegion(Region::Nba,
+                    {Kind::NbaBatch, Region::Nba, static_cast<std::uint32_t>(runs_.size() - 1), 0});
+}
+
+// Whether what wakes in an island may wait as bits: only its last batch takes
+// them, and no other one may wait, as a member that it has woken would be
+// marked again.
+bool Scheduler::Levels::markable(std::uint32_t island) const {
+    const auto& s = owner_;
+    if (!s.waitingBatches_[island]) return true;
+    if (s.waitingBatches_[island] != 1) return false;
+    const auto& last = s.regions_[static_cast<int>(Region::Active)].back();
+    return last.kind == Kind::Island && s.islandBatches_[last.id].island == island &&
+           !s.islandBatches_[last.id].phase;
+}
+
+void Scheduler::Levels::apply(const Event& event) {
+    auto& s = owner_;
+    auto& run = runs_[event.id];
+    const auto first = run.first;
+    auto count = run.count;
+    // Each assignment is an event of the time slot, and those past the limit
+    // do not run. The first one is counted already.
+    if (const auto limit = s.limits_.maxSlotEvents;
+        limit && limit - s.eventsThisSlot_ < count - 1) {
+        count = limit - s.eventsThisSlot_ + 1;
+        run.first += count;
+        run.count -= count;
+        s.regions_[static_cast<int>(s.executingRegion_)].push_front(event);
+        s.occupiedRegions_ |= s.regionBit(s.executingRegion_);
+    }
+    const bool direct = allowed();
+    s.eventsThisSlot_ += count - 1;
+    s.counters_.increment(s.cEvents_[static_cast<int>(event.origin)], count - 1);
+    std::uint64_t writes = 0, changes = 0;
+    for (auto i = first; i != first + count && !s.ending_; ++i) {
+        const auto& n = nbas_[i];
+        const SlotId slot{n.slot};
+        const auto& layout = s.store_.layout(slot);
+        const bool four = layout.domain == Domain::Four;
+        const std::uint64_t value[] = {n.a, n.b};
+        if (n.width <= 64 && layout.width <= 64 && layout.elements == 1) {
+            auto* words = s.store_.domainWords(layout.domain).data() + offsets_[n.slot];
+            const auto bits = mask(n.width) << n.lsb;
+            const auto a = (n.a << n.lsb) & bits, b = four ? (n.b << n.lsb) & bits : 0;
+            const auto changed = ((words[0] ^ a) & bits) | (four ? (words[1] ^ b) & bits : 0);
+            if (!changed) {
+                ++writes;
+                continue;
+            }
+            const auto own = direct_[n.slot];
+            const bool plain = own == KIRIMA_LEVEL_UNWATCHED;
+            if (direct && (plain || (own != KIRIMA_LEVEL_KERNEL && markable(own - 1)))) {
+                ++writes;
+                ++changes;
+                words[0] = (words[0] & ~bits) | a;
+                if (four) words[1] = (words[1] & ~bits) | b;
+                bool woke = false;
+                for (auto m = module_.first[n.slot]; m != module_.first[n.slot + 1]; ++m) {
+                    const auto& row = module_.marks[m];
+                    if (!(changed & row.bits)) continue;
+                    ready_[row.function] |= row.members;
+                    woke = true;
+                }
+                if (woke) mark(s.islandBatch(own - 1));
+                continue;
+            }
+        } else if (n.width <= 64) {
+            const auto planes = four ? 2U : 1U;
+            const auto* words = s.store_.element(slot, n.elem);
+            if (equalBits(words, planes, n.lsb, value, 1, 0, n.width) &&
+                (!four || equalBits(words + 1, planes, n.lsb, value + 1, 1, 0, n.width))) {
+                ++writes;
+                continue;
+            }
+        }
+        s.write({slot, n.elem, n.lsb, n.width}, n.width > 64 ? words_.data() + n.a : value);
+    }
+    s.counters_.increment(s.cWrites_, writes);
+    s.counters_.increment(s.cChanges_, changes);
+    s.nbasApplied(count);
 }
 
 Scheduler::Levels::Step Scheduler::Levels::sweep(const DirtyMember* head) {
@@ -504,26 +831,60 @@ void Scheduler::Levels::rearm(ProcessId p) {
 }
 
 void Scheduler::Levels::leave(std::uint32_t batch) {
-    auto& s = owner_;
-    auto& pending = s.islandBatches_[batch];
+    rowsToHeap(batch);
     for (auto f = first_; f != end_; ++f)
         for (auto rest = std::exchange(ready_[f], 0) & ~apart_[f]; rest; rest &= rest - 1) {
             const auto bit = static_cast<std::uint32_t>(std::countr_zero(rest));
-            const auto p = functions_[f].members[bit].index();
             const auto group = functions_[f].group;
             const std::uint64_t round = group == kNone32        ? 0
                                         : group != group_       ? 1
                                         : f * 64 + bit < floor_ ? round_ + 1
                                                                 : round_;
-            auto& proc = s.processes_[p];
-            ++proc.gen;
-            proc.flushOnResume = true;
-            pending.dirty.push_back({proc.islandLevel, p, p, proc.gen, round});
-            pending.ordered = false;
-            std::push_heap(pending.dirty.begin() + static_cast<std::ptrdiff_t>(pending.first),
-                           pending.dirty.end());
+            toHeap(batch, f, bit, round, functions_[f].members[bit].index());
         }
     finish();
+}
+
+void Scheduler::Levels::toHeap(std::uint32_t batch, std::uint32_t f, std::uint32_t bit,
+                               std::uint64_t round, std::uint64_t order) {
+    auto& s = owner_;
+    auto& pending = s.islandBatches_[batch];
+    const auto p = functions_[f].members[bit].index();
+    auto& proc = s.processes_[p];
+    ++proc.gen;
+    proc.flushOnResume = true;
+    pending.dirty.push_back({proc.islandLevel, p, order, proc.gen, round});
+    pending.ordered = false;
+    std::push_heap(pending.dirty.begin() + static_cast<std::ptrdiff_t>(pending.first),
+                   pending.dirty.end());
+}
+
+// The rows of a batch that takes the ordinary path. Each member keeps its place.
+void Scheduler::Levels::rowsToHeap(std::uint32_t batch) {
+    auto& pending = owner_.islandBatches_[batch];
+    for (; pending.nextRow != pending.rows.size(); ++pending.nextRow) {
+        const auto due = pending.rows[pending.nextRow];
+        auto& pass = passes_[due.pass];
+        const auto& row = pass.rows[due.row];
+        awake_[row.function] &= ~row.members;
+        pass.valid = false;
+        --pass.due;
+        auto order = due.order;
+        for (auto left = row.members; left; left &= left - 1)
+            toHeap(batch, row.function, static_cast<std::uint32_t>(std::countr_zero(left)), 0,
+                   order++);
+    }
+}
+
+void Scheduler::Levels::unmark(std::uint32_t batch) {
+    rowsToHeap(batch);
+    if (!owner_.islandBatches_[batch].marked) return;
+    const auto [first, end] = islands_[owner_.islandBatches_[batch].island];
+    for (auto f = first; f != end; ++f)
+        for (auto rest = std::exchange(ready_[f], 0); rest; rest &= rest - 1)
+            toHeap(batch, f, static_cast<std::uint32_t>(std::countr_zero(rest)),
+                   functions_[f].group == kNone32 ? 0 : 1,
+                   functions_[f].members[std::countr_zero(rest)].index());
 }
 
 void Scheduler::Levels::finish() {

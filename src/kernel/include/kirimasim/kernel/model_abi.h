@@ -166,14 +166,22 @@ typedef struct kirima_clock_module_v2 {
 /* Optional service 24: the level functions of the static islands. One
  * function evaluates up to 64 members of one island and level. */
 #define KIRIMA_SERVICE_LEVEL 24u
-#define KIRIMA_LEVEL_VERSION 2u
+#define KIRIMA_LEVEL_VERSION 3u
 #define KIRIMA_LEVEL_KERNEL 0u
 #define KIRIMA_LEVEL_UNWATCHED UINT32_MAX
 #define KIRIMA_LEVEL_QUEUED (UINT32_MAX - 1u)
-typedef struct kirima_level_api_v2 {
+/* The kinds of functions, in the order in which one level runs them. */
+enum kirima_level_kind { KIRIMA_LEVEL_PLAIN, KIRIMA_LEVEL_CLOCKED, KIRIMA_LEVEL_CYCLIC };
+/* A nonblocking assignment of a clocked member. A value of more than 64 bits
+ * lies at words[a], laid out as in the slot. */
+typedef struct kirima_level_nba_v3 {
+    uint64_t a, b;
+    uint32_t slot, elem, lsb, width;
+} kirima_level_nba_v3;
+typedef struct kirima_level_api_v3 {
     uint32_t table_bytes;
-} kirima_level_api_v2;
-typedef struct kirima_level_batch_v2 {
+} kirima_level_api_v3;
+typedef struct kirima_level_batch_v3 {
     uint64_t* domains[2];
     const uint64_t* offsets; /* By kernel slot, as is direct. */
     const uint32_t* direct;  /* KERNEL, UNWATCHED or one plus an island. */
@@ -186,26 +194,32 @@ typedef struct kirima_level_batch_v2 {
      * may run once they are ready, and the members that completed. */
     uint32_t member;
     uint64_t window, done;
-} kirima_level_batch_v2;
-typedef struct kirima_level_function_v2 {
-    uint32_t island, level, member_count, cyclic;
+    /* Of a clocked function: its assignments, and the words of wide values. */
+    kirima_level_nba_v3* nbas;
+    uint64_t* words;
+    uint64_t nba_count, word_count;
+} kirima_level_batch_v3;
+typedef struct kirima_level_function_v3 {
+    uint32_t island, level, member_count, kind;
     const uint32_t* members;
     /* Returns the members that completed. A cyclic function takes its members
      * from ready and window as it goes, and clears the bit of each. */
-    uint64_t (*evaluate)(kirima_level_batch_v2*, uint64_t members);
-} kirima_level_function_v2;
-typedef struct kirima_level_mark_v2 {
+    uint64_t (*evaluate)(kirima_level_batch_v3*, uint64_t members);
+    /* Of a clocked function: the most that one call adds to the batch. */
+    uint32_t nbas, words;
+} kirima_level_function_v3;
+typedef struct kirima_level_mark_v3 {
     uint64_t bits, members;
     uint32_t function;
-} kirima_level_mark_v2;
-typedef struct kirima_level_module_v2 {
+} kirima_level_mark_v3;
+typedef struct kirima_level_module_v3 {
     kirima_clock_module_v2 prefix;
     kirima_service_requirement service;
     uint32_t function_count, slot_count;
-    const kirima_level_function_v2* functions;
+    const kirima_level_function_v3* functions;
     const uint32_t* first; /* slot_count + 1 positions in marks. */
-    const kirima_level_mark_v2* marks;
-} kirima_level_module_v2;
+    const kirima_level_mark_v3* marks;
+} kirima_level_module_v3;
 
 typedef const kirima_module_table* (*kirima_module_query_fn)(uint32_t, uint32_t);
 const kirima_module_table* kirima_get_module_table(uint32_t kernel_major, uint32_t kernel_minor);

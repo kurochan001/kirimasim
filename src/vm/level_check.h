@@ -19,7 +19,7 @@ namespace kirimasim::vm::detail {
 class LevelCheck {
 public:
     /// `slots` gives the kernel slots that a SIR process names.
-    LevelCheck(const kirima_level_module_v2& module, const kernel::Store& store,
+    LevelCheck(const kirima_level_module_v3& module, const kernel::Store& store,
                std::vector<std::vector<kernel::SlotId>> slots);
     [[nodiscard]] bool covers(sir::ProcessId p) const { return bit_[p.index()] != 0; }
     /// The values of the member's slots, taken before the VM runs it.
@@ -47,9 +47,12 @@ private:
     void written(const Store& store);
     [[nodiscard]] std::optional<std::uint32_t>
     compare(sir::ProcessId p, const std::vector<std::uint64_t>& before, const NativeCheck& vm);
+    [[nodiscard]] std::optional<std::uint32_t>
+    compareClocked(sir::ProcessId p, const std::vector<std::uint64_t>& before,
+                   const NativeCheck& vm);
     void run(sir::ProcessId p, const std::vector<std::uint64_t>& before, std::uint32_t direct);
 
-    const kirima_level_module_v2& module_;
+    const kirima_level_module_v3& module_;
     const kernel::Store& store_;
     std::vector<std::vector<kernel::SlotId>> slots_;  ///< By SIR process.
     std::vector<std::uint32_t> function_;             ///< By SIR process.
@@ -58,11 +61,13 @@ private:
     std::vector<std::uint64_t> words_, offsets_;
     std::vector<std::uint32_t> direct_;
     std::vector<std::uint64_t> ready_, expectedReady_;
-    std::vector<Store> expected_;  ///< The VM's stores.
+    std::vector<Store> expected_;            ///< The VM's stores, or its nonblocking assignments.
+    std::vector<kirima_level_nba_v3> nbas_;  ///< Those of a clocked function.
+    std::vector<std::uint64_t> nbaWords_;
     std::size_t next_ = 0;
     std::uint64_t stores_ = 0, changes_ = 0;  ///< Through the kernel, in one run.
     std::optional<std::uint32_t> wrong_;
     kirima_kernel_api api_{};
-    kirima_level_batch_v2 batch_{};
+    kirima_level_batch_v3 batch_{};
 };
 }  // namespace kirimasim::vm::detail

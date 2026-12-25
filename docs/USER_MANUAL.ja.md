@@ -295,7 +295,7 @@ find build/native-example/cache -name model.cpp -print
 | 項目 | 意味 | 見方 |
 | --- | --- | --- |
 | `native_calls` | そのプロセス専用の生成関数で評価した回数 | 多いほど生成コードで動いています。アイランドの中では、通常の経路を通った回数です。 |
-| `fused_evals` | [レベル関数](ARCHITECTURE.ja.md#static-islands)、または融合した領域の中で評価した回数 | 組み合わせ回路で最も速い経路です。 |
+| `fused_evals` | [レベル関数](ARCHITECTURE.ja.md#static-islands)、または融合した領域の中で評価した回数 | 最も速い経路です。 |
 | `vm_entries`、`vm_instructions` | VM に入った回数と、そこで実行した SIR 命令の数 | `vm_instructions` の大きい順に並べると、ネイティブ実行の速さを抑えているプロセスが分かります。 |
 | `rejection`、`exclusions` | 生成コードがない理由、アイランドに入らない理由 | 該当する構文を [P1 の対応範囲](P1_SUPPORT.ja.md)で調べます。 |
 | `check_native_calls` | `--tier-check` で比較のために呼んだ回数 | 通常の実行には含まれません。 |

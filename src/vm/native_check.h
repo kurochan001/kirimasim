@@ -66,14 +66,18 @@ public:
     void observe(kernel::SlotBits at, const std::uint64_t* value, std::optional<Nba> nba);
     [[nodiscard]] std::optional<std::uint32_t> mismatch() const;
     /// The immediate stores of the reference run, in order.
-    template <class Visit> void eachStore(Visit visit) const {
+    template <class Visit> void eachStore(Visit visit) const { each(false, visit); }
+    /// Its nonblocking assignments, in order.
+    template <class Visit> void eachNba(Visit visit) const { each(true, visit); }
+
+private:
+    template <class Visit> void each(bool nba, Visit visit) const {
         for (const auto& e : expected_)
-            if (!e.nba)
+            if (e.nba.has_value() == nba)
                 visit(kernel::SlotBits{kernel::SlotId{e.slot}, e.element, e.lsb, e.width},
                       values_.data() + e.valueOffset);
     }
 
-private:
     struct Hit {
         std::uint32_t point;
         std::vector<std::uint64_t> states;

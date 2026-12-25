@@ -48,7 +48,7 @@ struct AttachedModule {
     const kirima_fusion_body* fusion = nullptr;
     const kirima_site_module_v1* sites = nullptr;
     const kirima_clock_domain_v2* clock = nullptr;
-    const kirima_level_module_v2* levels = nullptr;
+    const kirima_level_module_v3* levels = nullptr;
 };
 
 /// Checks the table of a generated module against `design`, made for the

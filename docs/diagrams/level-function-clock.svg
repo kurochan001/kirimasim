@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" role="img" aria-labelledby="title description" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">One rising edge, four flip-flops</title>
+  <desc id="description">The same clock edge on both paths. One at a time: the edge puts four processes into the queue of the island, four calls evaluate them, four assignments wait as four events, and each applied value wakes its readers one by one. In level functions: the edge sets four bits of one row, one call evaluates the four processes, their assignments wait in one buffer as one event, and applying them sets the bits of the readers. Both paths evaluate and assign in the same order.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-size: 17px; fill: #152a37; }
+    .title { font-size: 26px; font-weight: 700; }
+    .label { font-size: 17px; font-weight: 650; }
+    .code { font-family: ui-monospace, Menlo, Consolas, 'Hiragino Sans', monospace; font-size: 15px; }
+    .note { font-size: 16px; fill: #3d5361; }
+    .mid { text-anchor: middle; }
+    .band { fill: #f1f5f7; }
+    .member { fill: #fff; stroke: #7f95a3; stroke-width: 1.5; }
+    .fn { fill: #e4f5f3; stroke: #68a7a0; stroke-width: 1.5; }
+    .bit { fill: #fff; stroke: #68a7a0; stroke-width: 1.2; }
+    .link { stroke: #476274; fill: none; stroke-width: 2.2; marker-end: url(#arrow); }
+  </style>
+  <rect x="1" y="1" width="998" height="498" rx="16" fill="#fff" stroke="#d8e3e8"/>
+  <text x="32" y="46" class="title">One rising edge, four flip-flops</text>
+  <text x="32" y="77" class="note">q0 to q3 wait for the same clock. Their values feed combinational processes.</text>
+  <text x="272.5" y="116" class="note mid">Clock rises</text>
+  <text x="477.5" y="116" class="note mid">Evaluate</text>
+  <text x="682.5" y="116" class="note mid">Wait in the NBA region</text>
+  <text x="887.5" y="116" class="note mid">Apply and wake</text>
+  <rect x="176" y="132" width="808" height="172" rx="12" class="band"/>
+  <text x="32" y="222" class="label">One at a time</text>
+  <rect x="190" y="142" width="165" height="34" rx="7" class="member"/>
+  <text x="272.5" y="165" class="code mid">q0 queue entry</text>
+  <path class="link" d="M355 159 H391"/>
+  <rect x="395" y="142" width="165" height="34" rx="7" class="member"/>
+  <text x="477.5" y="165" class="code mid">q0 call</text>
+  <path class="link" d="M560 159 H596"/>
+  <rect x="600" y="142" width="165" height="34" rx="7" class="member"/>
+  <text x="682.5" y="165" class="code mid">q0 event</text>
+  <path class="link" d="M765 159 H801"/>
+  <rect x="805" y="142" width="165" height="34" rx="7" class="member"/>
+  <text x="887.5" y="165" class="code mid">q0 write</text>
+  <rect x="190" y="181" width="165" height="34" rx="7" class="member"/>
+  <text x="272.5" y="204" class="code mid">q1 queue entry</text>
+  <path class="link" d="M355 198 H391"/>
+  <rect x="395" y="181" width="165" height="34" rx="7" class="member"/>
+  <text x="477.5" y="204" class="code mid">q1 call</text>
+  <path class="link" d="M560 198 H596"/>
+  <rect x="600" y="181" width="165" height="34" rx="7" class="member"/>
+  <text x="682.5" y="204" class="code mid">q1 event</text>
+  <path class="link" d="M765 198 H801"/>
+  <rect x="805" y="181" width="165" height="34" rx="7" class="member"/>
+  <text x="887.5" y="204" class="code mid">q1 write</text>
+  <rect x="190" y="220" width="165" height="34" rx="7" class="member"/>
+  <text x="272.5" y="243" class="code mid">q2 queue entry</text>
+  <path class="link" d="M355 237 H391"/>
+  <rect x="395" y="220" width="165" height="34" rx="7" class="member"/>
+  <text x="477.5" y="243" class="code mid">q2 call</text>
+  <path class="link" d="M560 237 H596"/>
+  <rect x="600" y="220" width="165" height="34" rx="7" class="member"/>
+  <text x="682.5" y="243" class="code mid">q2 event</text>
+  <path class="link" d="M765 237 H801"/>
+  <rect x="805" y="220" width="165" height="34" rx="7" class="member"/>
+  <text x="887.5" y="243" class="code mid">q2 write</text>
+  <rect x="190" y="259" width="165" height="34" rx="7" class="member"/>
+  <text x="272.5" y="282" class="code mid">q3 queue entry</text>
+  <path class="link" d="M355 276 H391"/>
+  <rect x="395" y="259" width="165" height="34" rx="7" class="member"/>
+  <text x="477.5" y="282" class="code mid">q3 call</text>
+  <path class="link" d="M560 276 H596"/>
+  <rect x="600" y="259" width="165" height="34" rx="7" class="member"/>
+  <text x="682.5" y="282" class="code mid">q3 event</text>
+  <path class="link" d="M765 276 H801"/>
+  <rect x="805" y="259" width="165" height="34" rx="7" class="member"/>
+  <text x="887.5" y="282" class="code mid">q3 write</text>
+  <rect x="176" y="328" width="808" height="112" rx="12" class="band"/>
+  <text x="32" y="390" class="label">Level functions</text>
+  <rect x="190" y="342" width="165" height="84" rx="10" class="fn"/>
+  <text x="272.5" y="368" class="label mid">one row, four bits</text>
+  <rect x="204" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="220" y="403" class="code mid">q0</text>
+  <rect x="239" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="255" y="403" class="code mid">q1</text>
+  <rect x="274" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="290" y="403" class="code mid">q2</text>
+  <rect x="309" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="325" y="403" class="code mid">q3</text>
+  <path class="link" d="M355 384 H391"/>
+  <rect x="395" y="342" width="165" height="84" rx="10" class="fn"/>
+  <text x="477.5" y="368" class="label mid">one call</text>
+  <rect x="409" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="425" y="403" class="code mid">q0</text>
+  <rect x="444" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="460" y="403" class="code mid">q1</text>
+  <rect x="479" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="495" y="403" class="code mid">q2</text>
+  <rect x="514" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="530" y="403" class="code mid">q3</text>
+  <path class="link" d="M560 384 H596"/>
+  <rect x="600" y="342" width="165" height="84" rx="10" class="fn"/>
+  <text x="682.5" y="368" class="label mid">one event</text>
+  <rect x="614" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="630" y="403" class="code mid">q0</text>
+  <rect x="649" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="665" y="403" class="code mid">q1</text>
+  <rect x="684" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="700" y="403" class="code mid">q2</text>
+  <rect x="719" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="735" y="403" class="code mid">q3</text>
+  <path class="link" d="M765 384 H801"/>
+  <rect x="805" y="342" width="165" height="84" rx="10" class="fn"/>
+  <text x="887.5" y="368" class="label mid">marks the readers</text>
+  <rect x="819" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="835" y="403" class="code mid">1</text>
+  <rect x="854" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="870" y="403" class="code mid">1</text>
+  <rect x="889" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="905" y="403" class="code mid">1</text>
+  <rect x="924" y="384" width="32" height="28" rx="5" class="bit"/>
+  <text x="940" y="403" class="code mid">1</text>
+  <text x="32" y="474" class="note">The processes run, and the values arrive, in the same order on both paths. Every counter stays the same.</text>
+</svg>

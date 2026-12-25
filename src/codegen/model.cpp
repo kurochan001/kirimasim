@@ -576,16 +576,35 @@ public:
     // One member of a level function, with its branches. False from the
     // generated function reports that a write through the kernel ended the run.
     std::string emitLevel(sir::ProcessId id, const std::vector<std::uint32_t>& words,
-                          const std::vector<std::string>& marks) {
-        if (!acyclic(std::nullopt) || (!planPackedReads() && !planWideStorage())) return {};
+                          const std::vector<std::string>& marks,
+                          std::span<const sir::ProcessId> slotOwners) {
+        std::optional<BoundedLoops> loops;
+        if (!acyclic(loops)) {
+            if (slotOwners.empty()) return {};
+            loops = slotLoops(d_, id, slotOwners);
+            if (!loops || !acyclic(loops)) return {};
+        }
+        if (!planPackedReads() && !planWideStorage()) return {};
         fusedWords_ = &words;
         levelMarks_ = &marks;
         planRepeatedReads();
-        for (const auto& block : blocks_)
-            for (const auto& in : block.instrs)
-                if (in.op == Op::Call && !function(in.operands.front().asSubroutine()).steps)
-                    return {};
-        out_ << "inline bool level_member" << id.index() << "(kirima_level_batch_v2& batch) {\n"
+        // A call checks for an interrupt only when it ends.
+        constexpr std::uint64_t mostSteps = 1U << 16U;
+        std::uint64_t steps = 0, size = 0;
+        for (std::size_t b = 0; b < blocks_.size(); ++b) {
+            auto cost = blocks_[b].instrs.size();
+            size += cost;
+            for (const auto& in : blocks_[b].instrs) {
+                if (in.op != Op::Call) continue;
+                const auto n = function(in.operands.front().asSubroutine()).steps;
+                if (!n || n > mostSteps) return {};
+                cost += n;
+            }
+            steps += cost * (1U + (loops ? loops->extraVisits[b] : 0U));
+            if (steps > mostSteps) return {};
+        }
+        out_ << (size > partSize ? "[[gnu::noinline]] " : "inline ") << "bool level_member"
+             << id.index() << "(kirima_level_batch_v3& batch) {\n"
              << "  [[maybe_unused]] auto* ctx=batch.ctx;\n"
                 "  [[maybe_unused]] kirima_model_activation f{batch.kernel,"
              << id.index() << ",0,nullptr,nullptr};\n";
@@ -1048,16 +1067,21 @@ private:
             span = "at->n";
         }
         if (!sir::isFourState(slot.type) || approximateTwo_) out_ << "v=to2(v); ";
-        if (levelMarks_ && bits && levelTarget(target)) {
+        if (levelMarks_ && in.op == Op::StoreBits && levelTarget(target)) {
             levelStore(target, offset, span, "v");
             out_ << " } } } }\n";
             return true;
         }
-        out_ << "const uint64_t words[]={v.a,v.b}; f.kernel->"
-             << (nba ? "schedule_nba(ctx,f.process," : "write(ctx,") << id << ",*e," << offset
-             << "," << span << ",words" << (nba ? ",0" : "") << "); "
-             << "if(f.kernel->ending(ctx)) " << (inPart_ ? "return;" : leave("KIRIMA_STOP"))
-             << (bits ? " } }" : "") << " } }\n";
+        if (levelMarks_ && nba) {
+            if (!bits) span = std::to_string(width);
+            out_ << "level_nba(batch," << id << ",*e," << offset << "," << span << ",v);";
+        } else {
+            out_ << "const uint64_t words[]={v.a,v.b}; f.kernel->"
+                 << (nba ? "schedule_nba(ctx,f.process," : "write(ctx,") << id << ",*e," << offset
+                 << "," << span << ",words" << (nba ? ",0" : "") << "); "
+                 << "if(f.kernel->ending(ctx)) " << (inPart_ ? "return;" : leave("KIRIMA_STOP"));
+        }
+        out_ << (bits ? " } }" : "") << " } }\n";
         return true;
     }
 
@@ -1160,12 +1184,25 @@ private:
                      << ";++i) known[i]=" << words << "[2*i]&~" << words << "[2*i+1]; ";
                 words = "known";
             }
+            if (levelMarks_ && nba) {
+                out_ << "level_nba(batch," << where << "," << target.lsb << "," << width << ","
+                     << words << ","
+                     << (std::size_t{width} + 63) / 64 * (sir::isFourState(slot.type) ? 2 : 1)
+                     << "); }\n";
+                return true;
+            }
             out_ << "f.kernel->" << (nba ? "schedule_nba(ctx,f.process," : "write(ctx,") << where
                  << "," << target.lsb << "," << target.width << "," << words << (nba ? ",0" : "")
                  << "); " << checkEnd << " }\n";
             return true;
         }
         const auto word = value(rhs);
+        if (levelMarks_ && nba) {
+            out_ << "  level_nba(batch," << where << "," << target.lsb << "," << width << ","
+                 << (sir::isFourState(slot.type) && !approximateTwo_ ? word : "to2(" + word + ")")
+                 << ");\n";
+            return true;
+        }
         if (countedSlot_ == target.asSlot()) {
             out_ << "  if constexpr (Mode != 0) { if (!counter->store<Mode == 2," << approximateTwo_
                  << ">(ctx," << word << ")) return KIRIMA_ERROR; } else ";
@@ -1757,17 +1794,28 @@ std::uint64_t lowBits(std::uint32_t width) {
     return width >= 64 ? UINT64_MAX : (std::uint64_t{1} << width) - 1;
 }
 
+// kirima_level_kind: the order in which one level runs its functions.
+enum class LevelKind : std::uint8_t { Plain, Clocked, Cyclic };
+
+bool clockedMember(const sir::Process& p) {
+    return p.kind == sir::ProcessKind::Ff || p.kind == sir::ProcessKind::FfPlain;
+}
+bool nonblocking(const sir::Instr& in) {
+    return in.op == Op::Nba || in.op == Op::NbaElem || in.op == Op::NbaBits;
+}
+
 // Whether a member may enter a level function (CODEGEN_SPEC, level functions
 // in a static island). The body generator rejects a loop and any instruction
 // that it cannot translate.
 bool levelMember(const sir::Design& d, const sir::Process& p,
                  std::span<const sir::Trigger> triggers) {
-    if ((p.kind != sir::ProcessKind::Cont && p.kind != sir::ProcessKind::Comb &&
+    const bool clocked = clockedMember(p);
+    if ((!clocked && p.kind != sir::ProcessKind::Cont && p.kind != sir::ProcessKind::Comb &&
          p.kind != sir::ProcessKind::CombAt) ||
         !p.frame.empty() || triggers.empty())
         return false;
     for (const auto& trigger : triggers) {
-        if (trigger.edge != sir::Edge::Any || trigger.guard != sir::kNone ||
+        if ((trigger.edge != sir::Edge::Any) != clocked || trigger.guard != sir::kNone ||
             trigger.watch != sir::kNone)
             return false;
         // A procedural member does not wait while it runs, so that its own
@@ -1787,10 +1835,12 @@ bool levelMember(const sir::Design& d, const sir::Process& p,
         if (!std::ranges::all_of(block.params, [](const auto& q) { return scalar(q.type); }))
             return false;
         for (const auto& in : block.instrs) {
-            if (++size > 4 * partSize) return false;
+            if (++size > 16 * partSize) return false;
             if (in.op == Op::Ret || in.op == Op::Br || in.op == Op::BrIf) continue;
-            const bool access = in.op == Op::Load || in.op == Op::LoadElem || in.op == Op::Store ||
-                                in.op == Op::StoreElem || in.op == Op::StoreBits;
+            const bool access =
+                in.op == Op::Load || in.op == Op::LoadElem ||
+                (clocked ? nonblocking(in)
+                         : in.op == Op::Store || in.op == Op::StoreElem || in.op == Op::StoreBits);
             if (!access && (in.result == sir::kNone || !sir::isIntegral(in.type))) return false;
             for (std::size_t i = 0; i < in.operands.size(); ++i) {
                 const auto& arg = in.operands[i];
@@ -1816,7 +1866,7 @@ std::string emitLevels(const sir::Design& d, const analysis::TableData& table,
                        std::span<const sir::ProcessId> generated,
                        const std::vector<std::uint32_t>& slots,
                        const std::vector<std::vector<bool>>& known, bool approximateTwo,
-                       FunctionTable& functions) {
+                       FunctionTable& functions, std::span<const sir::ProcessId> slotOwners) {
     if (iterations.size() != d.processes.size()) return {};
     struct Candidate {
         const analysis::IslandMember* row;
@@ -1837,23 +1887,41 @@ std::string emitLevels(const sir::Design& d, const analysis::TableData& table,
         // the member's ordinary entry. The marks do not matter for that.
         if (levelMember(d, p, triggers) && !Body(d, p, slots, false, known[row.process.index()],
                                                  nullptr, approximateTwo, functions)
-                                                .emitLevel(row.process, slots, unmarked)
+                                                .emitLevel(row.process, slots, unmarked, slotOwners)
                                                 .empty())
             members.push_back({&row, std::move(triggers)});
     }
+    // The kernel runs the clocked members of one clock together, and for a few
+    // of them that costs more than it saves (Scheduler::Levels::bindClock).
+    constexpr std::size_t kFewest = 4;
+    std::vector<std::size_t> clocked(slotCount);
+    const auto clockOf = [&](const sir::Trigger& t) {
+        return slots[sir::physicalRange(d, t.range).slot.index()];
+    };
+    for (const auto& m : members)
+        if (clockedMember(d.process(m.row->process)))
+            for (const auto& t : m.triggers)
+                ++clocked[clockOf(t)];
+    std::erase_if(members, [&](const Candidate& m) {
+        return clockedMember(d.process(m.row->process)) &&
+               std::ranges::none_of(m.triggers,
+                                    [&](const auto& t) { return clocked[clockOf(t)] >= kFewest; });
+    });
     // As for whole-design fusion: one member alone has no other to wake here.
     if (members.size() < 2) return {};
     // Of one level, the members of feedback loops come last: they repeat, in
     // process order, until no store wakes one of them.
-    const auto cyclic = [&](const Candidate& m) {
-        return iterations[m.row->process.index()].component != UINT32_MAX;
+    const auto kindOf = [&](const Candidate& m) {
+        if (clockedMember(d.process(m.row->process))) return LevelKind::Clocked;
+        return iterations[m.row->process.index()].component != UINT32_MAX ? LevelKind::Cyclic
+                                                                          : LevelKind::Plain;
     };
     std::ranges::sort(members, {}, [&](const auto& m) {
-        return std::tuple{m.row->island, m.row->level, cyclic(m), m.row->process};
+        return std::tuple{m.row->island, m.row->level, kindOf(m), m.row->process};
     });
     struct Function {
         std::uint32_t island, level;
-        bool cyclic;
+        LevelKind kind;
         std::vector<sir::ProcessId> rows;
     };
     std::vector<Function> levels;
@@ -1861,11 +1929,12 @@ std::string emitLevels(const sir::Design& d, const analysis::TableData& table,
     std::vector<std::map<std::uint64_t, std::map<std::size_t, std::uint64_t>>> wakes(slotCount);
     for (const auto& m : members) {
         if (levels.empty() || levels.back().island != m.row->island ||
-            levels.back().level != m.row->level || levels.back().cyclic != cyclic(m) ||
+            levels.back().level != m.row->level || levels.back().kind != kindOf(m) ||
             levels.back().rows.size() == 64)
-            levels.push_back({m.row->island, m.row->level, cyclic(m), {}});
+            levels.push_back({m.row->island, m.row->level, kindOf(m), {}});
         const auto member = std::uint64_t{1} << levels.back().rows.size();
         levels.back().rows.push_back(m.row->process);
+        if (levels.back().kind == LevelKind::Clocked) continue;  // The kernel finds the edges.
         std::map<std::uint32_t, std::uint64_t> bits;
         for (const auto& trigger : m.triggers) {
             const auto range = sir::physicalRange(d, trigger.range);
@@ -1895,12 +1964,12 @@ std::string emitLevels(const sir::Design& d, const analysis::TableData& table,
     }
     first << count;
     std::ostringstream out;
-    out << R"(inline const uint64_t* level_words(const kirima_level_batch_v2& b, bool four, unsigned slot,
+    out << R"(inline const uint64_t* level_words(const kirima_level_batch_v3& b, bool four, unsigned slot,
                                     uint64_t at) {
     return b.domains[four] + b.offsets[slot] + at;
 }
 template<bool Four, bool Approximate>
-inline bool level_store(kirima_level_batch_v2& b, unsigned slot, unsigned lsb, unsigned width,
+inline bool level_store(kirima_level_batch_v3& b, unsigned slot, unsigned lsb, unsigned width,
                         W4 v, uint64_t& changed) {
     const auto bits = mask(width) << lsb;
     const auto x = ((Four && !Approximate ? v.a : to2(v).a) << lsb) & bits;
@@ -1923,22 +1992,40 @@ inline bool level_store(kirima_level_batch_v2& b, unsigned slot, unsigned lsb, u
     changed = differ;
     return true;
 }
+inline void level_nba(kirima_level_batch_v3& b, unsigned slot, unsigned elem, unsigned lsb,
+                      unsigned width, W4 v) {
+    b.nbas[b.nba_count++] = {v.a, v.b, slot, elem, lsb, width};
+}
+inline void level_nba(kirima_level_batch_v3& b, unsigned slot, unsigned elem, unsigned lsb,
+                      unsigned width, const uint64_t* value, unsigned words) {
+    b.nbas[b.nba_count++] = {b.word_count, 0, slot, elem, lsb, width};
+    for (unsigned i = 0; i < words; ++i) b.words[b.word_count++] = value[i];
+}
 )";
     for (const auto& level : levels)
         for (const auto id : level.rows) {
             Body generator(d, d.process(id), slots, false, known[id.index()], nullptr,
                            approximateTwo, functions);
-            out << generator.emitLevel(id, slots, marks);
+            out << generator.emitLevel(id, slots, marks, slotOwners);
         }
+    std::vector<std::pair<std::size_t, std::size_t>> sizes(levels.size());
     for (std::size_t i = 0; i < levels.size(); ++i) {
+        for (const auto id : levels[i].rows)
+            for (const auto& block : d.process(id).blocks)
+                for (const auto& in : block.instrs) {
+                    if (!nonblocking(in)) continue;
+                    ++sizes[i].first;
+                    const auto width = d.slot(in.operands.front().asSlot()).type.width;
+                    if (width > 64) sizes[i].second += 2 * ((std::size_t{width} + 63) / 64);
+                }
         out << "constexpr uint32_t level_rows" << i << "[]={";
         for (const auto id : levels[i].rows)
             out << id.index() << ',';
-        out << "};\nuint64_t level" << i << "(kirima_level_batch_v2* b,"
-            << (levels[i].cyclic ? "uint64_t" : "uint64_t members") << ") {\n";
+        out << "};\nuint64_t level" << i << "(kirima_level_batch_v3* b,"
+            << (levels[i].kind == LevelKind::Cyclic ? "uint64_t" : "uint64_t members") << ") {\n";
         for (std::size_t m = 0; m < levels[i].rows.size(); ++m) {
             const auto bit = std::uint64_t{1} << m;
-            if (levels[i].cyclic) {
+            if (levels[i].kind == LevelKind::Cyclic) {
                 // A store may add a later member to this call, or leave an
                 // earlier one for the next round. A member's own stores do
                 // not wake it.
@@ -1952,14 +2039,16 @@ inline bool level_store(kirima_level_batch_v2& b, unsigned slot, unsigned lsb, u
                     << "ULL;\n";
             }
         }
-        out << (levels[i].cyclic ? "  return b->done;\n}\n" : "  return members;\n}\n");
+        out << (levels[i].kind == LevelKind::Cyclic ? "  return b->done;\n}\n"
+                                                    : "  return members;\n}\n");
     }
-    out << "constexpr kirima_level_function_v2 level_functions[]={\n";
+    out << "constexpr kirima_level_function_v3 level_functions[]={\n";
     for (std::size_t i = 0; i < levels.size(); ++i)
         out << '{' << levels[i].island << ',' << levels[i].level << ',' << levels[i].rows.size()
-            << ',' << levels[i].cyclic << ",level_rows" << i << ",level" << i << "},\n";
+            << ',' << static_cast<unsigned>(levels[i].kind) << ",level_rows" << i << ",level" << i
+            << ',' << sizes[i].first << ',' << sizes[i].second << "},\n";
     out << "};\nconstexpr uint32_t level_first[]={" << first.str()
-        << "};\nconstexpr kirima_level_mark_v2 level_marks[]={\n"
+        << "};\nconstexpr kirima_level_mark_v3 level_marks[]={\n"
         << rows.str() << "{0,0,0}};\n";
     return out.str();
 }
@@ -2440,13 +2529,13 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
     }
     if (!checkBounds && !result.hasFusion && !result.hasClock && !guards && d.codeKinds.empty()) {
         const auto levels = emitLevels(d, table, options.iterations, result.bodies, slots, known,
-                                       options.approximateTwoState, functions);
+                                       options.approximateTwoState, functions, slotOwners);
         result.hasLevels = !levels.empty();
         out << levels;
     }
     // Each optional tail embeds the descriptor before it, with zero fields for
     // a service the module does not use (RUNTIME_ABI, services 19, 20 and 24).
-    const char* type = result.hasLevels      ? "kirima_level_module_v2"
+    const char* type = result.hasLevels      ? "kirima_level_module_v3"
                        : result.hasClock     ? "kirima_clock_module_v2"
                        : !siteBodies.empty() ? "kirima_site_module_v1"
                        : result.hasFusion    ? "kirima_fusion_module"

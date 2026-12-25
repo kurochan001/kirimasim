@@ -777,7 +777,7 @@ public:
     /// outlives the run. `rows` gives the process of each SIR process, or
     /// kNone. Tables that disagree with an island's processes and waits leave
     /// that island on the ordinary path.
-    void bindLevels(const kirima_level_module_v2& module, std::vector<ProcessId> rows,
+    void bindLevels(const kirima_level_module_v3& module, std::vector<ProcessId> rows,
                     bool (*ready)(void*), void* host, bool run);
     /// Whether every island's tables agree with its processes and waits.
     [[nodiscard]] bool levelsAgree();
@@ -1497,6 +1497,7 @@ private:
         Resume,
         Island,
         Nba,
+        NbaBatch,  ///< Consecutive updates of clocked level functions (id: Levels::runs_).
         NbaDelayed,
         NbaCaptured,
         TriggerNb,
@@ -2549,8 +2550,16 @@ private:
             return order > other.order;
         }
     };
+    /// Clocked members of one level function that run together (class Levels).
+    struct ClockedRow {
+        std::uint64_t order;
+        std::uint32_t level, pass, row;
+    };
     struct IslandBatch {
         std::vector<DirtyMember> dirty;
+        std::vector<ClockedRow> rows;  ///< In order; those from nextRow on are still to run.
+        std::size_t nextRow = 0;
+        bool marked = false;  ///< Members wait as bits or in rows (class Levels).
         // A strictly ordered batch can consume a prefix without sifting.
         std::size_t first = 0;
         bool ordered = false;
@@ -2655,6 +2664,11 @@ private:
     CounterId cIslands_{0}, cIslandMembers_{0}, cIslandEvals_{0}, cIslandKnown_{0},
         cMemberEvals_{0};
     void wakeIslandMember(ProcessId p, bool event);
+    /// The batch that takes the next wake-up of an island: the last one, or a new one.
+    std::uint32_t batchOf(std::uint32_t island, unsigned phase);
+    std::uint32_t islandBatch(std::uint32_t island);
+    /// An update of the time slot has been applied. After the last one their tables are empty.
+    void nbasApplied(std::size_t count);
     void evaluateIsland(std::uint32_t batch);
     void executeMember(ProcessId process);
     void wake(ProcessId p, bool flushPoint);
@@ -2806,8 +2820,11 @@ private:
     // Last, so that the members above keep the short offsets that the
     // interpreter reaches in one instruction.
     std::unique_ptr<Levels> levels_;
-    Levels* batchLevels_ = nullptr;          ///< levels_ while a batch runs level functions.
-    bool runLevels_ = false;                 ///< Not in --tier-check, which only compares them.
+    Levels* batchLevels_ = nullptr;              ///< levels_ while a batch runs level functions.
+    std::vector<std::uint32_t> waitingBatches_;  ///< By island: its batches in Active.
+    std::uint32_t markedBatches_ = 0;
+    bool levelClocks_ = false;  ///< levels_ has found a clock whose members run together.
+    bool runLevels_ = false;    ///< Not in --tier-check, which only compares them.
     std::vector<std::uint64_t> fusedEvals_;  ///< By process; empty when not counted.
 };
 

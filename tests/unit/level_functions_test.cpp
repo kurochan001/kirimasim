@@ -49,6 +49,9 @@ struct Member {
     std::uint32_t holds = UINT32_MAX;      ///< The slot that a member outside forces once.
     std::uint32_t component = UINT32_MAX;  ///< Its feedback loop.
     Op op = Op::Sum;
+    /// It waits for these edges, of the first bit, and its writes are
+    /// nonblocking. Otherwise it waits for any change of what it reads.
+    std::vector<std::pair<std::uint32_t, k::Edge>> edges;
 };
 struct Watcher {
     std::vector<std::uint32_t> slots;
@@ -65,6 +68,7 @@ struct Plan {
     std::uint64_t interruptAt = 0;  ///< The evaluation of an ordinary member that is interrupted.
     bool two = false;
     std::uint64_t maxRounds = 0;  ///< Of a feedback loop in one time step.
+    std::uint64_t maxEvents = 0;  ///< In one time slot.
 };
 
 struct Run;
@@ -148,7 +152,14 @@ kirima_status resumeMember(kirima_context*, void* raw) {
         s.writeHeld(k::Hold::Force, f.process, {part.slot, 0, 0, kWidth}, words);
     }
     for (const auto& range : m.writes) {
-        writeLive(run, range, evaluate(m, [&](auto slot) { return readLive(run, slot); }));
+        const auto value = evaluate(m, [&](auto slot) { return readLive(run, slot); });
+        if (m.edges.empty()) {
+            writeLive(run, range, value);
+        } else {
+            const std::uint64_t words[] = {value.a & k::mask(range.width),
+                                           value.b & k::mask(range.width)};
+            s.scheduleNba(f.process, {run.slots[range.slot], 0, range.lsb, range.width}, words, 0);
+        }
         if (s.ending()) return KIRIMA_STOP;
     }
     s.waitPrepared(f.process, f.wait);
@@ -159,13 +170,13 @@ kirima_status resumeMember(kirima_context*, void* raw) {
 
 struct Module {
     std::vector<std::vector<std::uint32_t>> rows;
-    std::vector<kirima_level_function_v2> functions;
+    std::vector<kirima_level_function_v3> functions;
     std::vector<std::uint32_t> first;
-    std::vector<kirima_level_mark_v2> marks;
-    kirima_level_module_v2 table{};
+    std::vector<kirima_level_mark_v3> marks;
+    kirima_level_module_v3 table{};
 };
 
-bool storeLeveled(kirima_level_batch_v2& b, const Range& range, W4 value) {
+bool storeLeveled(kirima_level_batch_v3& b, const Range& range, W4 value) {
     const auto& run = static_cast<const Run&>(k::fromC(b.ctx));
     const auto& module = *run.module;
     const bool four = run.plan->slots[range.slot] == k::Domain::Four;
@@ -195,10 +206,23 @@ bool storeLeveled(kirima_level_batch_v2& b, const Range& range, W4 value) {
     return true;
 }
 
-template <std::size_t F> std::uint64_t level(kirima_level_batch_v2* b, std::uint64_t members) {
+bool assignLeveled(kirima_level_batch_v3& b, const Range& range, W4 value) {
+    const auto& run = static_cast<const Run&>(k::fromC(b.ctx));
+    if (run.plan->two) value.a &= ~value.b;
+    if (run.plan->two || run.plan->slots[range.slot] == k::Domain::Two) value.b = 0;
+    b.nbas[b.nba_count++] = {value.a & k::mask(range.width),
+                             value.b & k::mask(range.width),
+                             run.slots[range.slot].index(),
+                             0,
+                             range.lsb,
+                             range.width};
+    return true;
+}
+
+template <std::size_t F> std::uint64_t level(kirima_level_batch_v3* b, std::uint64_t members) {
     auto& run = static_cast<Run&>(k::fromC(b->ctx));
     const auto& rows = run.module->rows[F];
-    const bool cyclic = run.module->functions[F].cyclic;
+    const bool cyclic = run.module->functions[F].kind == KIRIMA_LEVEL_CYCLIC;
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const auto due = cyclic ? b->ready[F] & b->window : members;
         if (!((due >> i) & 1U)) continue;
@@ -212,7 +236,7 @@ template <std::size_t F> std::uint64_t level(kirima_level_batch_v2* b, std::uint
             return W4{words[0], four ? words[1] : 0};
         };
         for (const auto& range : m.writes)
-            if (!storeLeveled(*b, range, evaluate(m, read)))
+            if (!(m.edges.empty() ? storeLeveled : assignLeveled)(*b, range, evaluate(m, read)))
                 return cyclic ? b->done : members & ~(UINT64_MAX << i);
         if (!cyclic) continue;
         b->ready[F] &= ~(UINT64_C(1) << i);
@@ -231,26 +255,32 @@ Module moduleFor(const Plan& plan, std::size_t perFunction) {
     std::vector<std::uint32_t> order;
     for (std::uint32_t i = 0; i < plan.members.size(); ++i)
         if (plan.members[i].leveled) order.push_back(i);
-    const auto cyclic = [&](auto i) { return plan.members[i].component != UINT32_MAX; };
+    const auto kind = [&](auto i) -> std::uint32_t {
+        if (!plan.members[i].edges.empty()) return KIRIMA_LEVEL_CLOCKED;
+        return plan.members[i].component != UINT32_MAX ? KIRIMA_LEVEL_CYCLIC : KIRIMA_LEVEL_PLAIN;
+    };
     std::ranges::stable_sort(order, {}, [&](auto i) {
-        return std::tuple{plan.members[i].island, plan.members[i].level, cyclic(i)};
+        return std::tuple{plan.members[i].island, plan.members[i].level, kind(i)};
     });
     std::vector<std::map<std::pair<std::uint32_t, std::uint64_t>, std::uint64_t>> marks(
         plan.slots.size());
     for (const auto i : order) {
         const auto& m = plan.members[i];
         if (module.functions.empty() || module.functions.back().island != m.island ||
-            module.functions.back().level != m.level ||
-            (module.functions.back().cyclic != 0) != cyclic(i) ||
+            module.functions.back().level != m.level || module.functions.back().kind != kind(i) ||
             module.rows.back().size() == perFunction) {
             if (module.functions.size() == kFunctions) return {};
             module.functions.push_back(
-                {m.island, m.level, 0, cyclic(i), nullptr, kLevels[module.functions.size()]});
+                {m.island, m.level, 0, kind(i), nullptr, kLevels[module.functions.size()], 0, 0});
             module.rows.emplace_back();
         }
         const auto f = static_cast<std::uint32_t>(module.functions.size() - 1);
         const auto bit = UINT64_C(1) << module.rows.back().size();
         module.rows.back().push_back(i);
+        if (!m.edges.empty()) {
+            module.functions.back().nbas += static_cast<std::uint32_t>(m.writes.size());
+            continue;
+        }
         std::map<std::uint32_t, std::uint64_t> bits;
         for (const auto& range : m.reads)
             bits[range.slot] |= k::mask(range.width) << range.lsb;
@@ -268,6 +298,7 @@ Module moduleFor(const Plan& plan, std::size_t perFunction) {
             module.marks.push_back({key.second, members, key.first});
     }
     module.first.push_back(static_cast<std::uint32_t>(module.marks.size()));
+    module.marks.push_back({});  // The table is there without a mark, too.
     return module;
 }
 
@@ -329,7 +360,7 @@ Result simulate(const Plan& plan, const Module* module) {
     run.module = module;
     auto& s = run.scheduler();
     run.store().setApproximateTwoState(plan.two);
-    s.setLimits({.maxSccIter = plan.maxRounds});
+    s.setLimits({.maxSlotEvents = plan.maxEvents, .maxSccIter = plan.maxRounds});
     for (const auto domain : plan.slots)
         run.slots.push_back(run.store().add(domain, kWidth, 1, k::Init::Zero));
     run.members.resize(plan.members.size());
@@ -340,12 +371,16 @@ Result simulate(const Plan& plan, const Module* module) {
         const auto& m = plan.members[i];
         auto& f = run.members[i];
         f = {&run, i, k::kNone, {}, 0};
-        f.process =
-            s.addIslandMember(&resumeMember, &f, m.island, m.level, false, false, m.component);
+        f.process = s.addIslandMember(&resumeMember, &f, m.island, m.level, !m.edges.empty(), false,
+                                      m.component);
         std::vector<k::WaitItem> items;
-        items.reserve(m.reads.size());
-        for (const auto& range : m.reads)
-            items.push_back({{run.slots[range.slot], 0, 1, range.lsb, range.width}, k::Edge::Any});
+        items.reserve(m.reads.size() + m.edges.size());
+        for (const auto& [slot, edge] : m.edges)
+            items.push_back({{run.slots[slot], 0, 1, 0, 1}, edge});
+        if (m.edges.empty())
+            for (const auto& range : m.reads)
+                items.push_back(
+                    {{run.slots[range.slot], 0, 1, range.lsb, range.width}, k::Edge::Any});
         f.wait = s.prepareWait(items);
         s.bindPreparedWait(f.process, f.wait);
         rows.push_back(f.process);
@@ -367,7 +402,8 @@ Result simulate(const Plan& plan, const Module* module) {
         s.enableFusedEvals();
     }
     result.end = s.run();
-    if (module) result.agrees = s.levelsAgree();
+    // A run that ends early may not have looked at the tables while it could.
+    if (module && result.end != k::EndReason::ZeroTimeLimit) result.agrees = s.levelsAgree();
     std::uint64_t counted = 0;
     for (const auto& f : run.members)
         counted += s.fusedEvals(f.process);
@@ -379,6 +415,65 @@ Result simulate(const Plan& plan, const Module* module) {
     result.values = run.values();
     result.note = s.endNote();
     return result;
+}
+
+/// Registers of one or two clocks, which are inputs or come from a member, and
+/// members that read them, also of the other islands.
+void addClocked(std::mt19937_64& random, Plan& plan, std::uint32_t islands,
+                std::vector<std::pair<std::uint32_t, std::uint32_t>>& written) {
+    const auto below = [&](std::uint64_t n) { return static_cast<std::uint32_t>(random() % n); };
+    const auto add = [&](std::uint32_t level, std::uint32_t island) {
+        plan.slots.push_back(below(3) ? k::Domain::Four : k::Domain::Two);
+        written.push_back({level, island});
+        return static_cast<std::uint32_t>(plan.slots.size() - 1);
+    };
+    written.resize(plan.slots.size(), {0, UINT32_MAX});
+    const auto range = [&](std::uint32_t slot) {
+        const auto lsb = below(2) ? 0 : below(kWidth);
+        return Range{slot, lsb, lsb ? 1 + below(kWidth - lsb) : kWidth};
+    };
+    std::vector<std::uint32_t> registers;
+    for (auto n = 1 + below(5); n; --n)
+        registers.push_back(add(0, UINT32_MAX));
+    for (auto clocks = 1 + below(2); clocks; --clocks) {
+        const auto island = below(islands);
+        std::vector<std::uint32_t> sources;
+        for (auto n = 1 + below(2); n; --n)
+            sources.push_back(below(2) ? below(plan.inputs) : below(plan.slots.size()));
+        for (auto n = 2 + below(12); n; --n) {
+            Member m;
+            m.island = island;
+            m.salt = random() & 0xff;
+            m.leveled = below(8) != 0;
+            for (const auto source : sources) {
+                if (!m.edges.empty() && below(2)) break;
+                m.edges.emplace_back(source, below(6)   ? k::Edge::Pos
+                                             : below(3) ? k::Edge::Neg
+                                                        : k::Edge::Both);
+                if (written[source].second == island)
+                    m.level = std::max(m.level, written[source].first + 1);
+            }
+            for (auto r = below(3); r; --r)
+                m.reads.push_back(range(below(plan.slots.size())));
+            for (auto w = 1 + below(3); w; --w)
+                m.writes.push_back(range(registers[below(registers.size())]));
+            plan.members.push_back(std::move(m));
+        }
+    }
+    for (auto n = below(12); n; --n) {
+        Member m;
+        m.island = below(islands);
+        m.salt = random() & 0xff;
+        m.leveled = below(6) != 0;
+        m.reads = {range(registers[below(registers.size())])};
+        if (below(2)) m.reads.push_back(range(below(plan.slots.size())));
+        for (const auto& r : m.reads)
+            if (written[r.slot].second == m.island)
+                m.level = std::max(m.level, written[r.slot].first + 1);
+        const auto level = m.level, island = m.island;
+        m.writes = {{add(level, island), 0, kWidth}};
+        plan.members.push_back(std::move(m));
+    }
 }
 
 Plan randomPlan(std::mt19937_64& random) {
@@ -460,6 +555,9 @@ Plan randomPlan(std::mt19937_64& random) {
         if (below(4) == 0) m.reads.push_back(m.writes[below(m.writes.size())]);
         plan.members.push_back(std::move(m));
     }
+    if (below(3)) addClocked(random, plan, islands, written);
+    // A register can make its own clock and never settle.
+    plan.maxEvents = below(4) ? 400 : 5 + below(100);
     for (auto& m : plan.members)
         if (!m.leveled && below(12) == 0) m.holds = below(plan.slots.size());
     for (auto n = below(4); n; --n) {
@@ -490,7 +588,7 @@ std::string difference(const std::string& a, const std::string& b) {
 
 TEST(LevelFunctions, RandomDesignsMatchTheHeap) {
     std::mt19937_64 random(kirimasim::test::fuzzSeed(20261223));
-    const auto rounds = 1500 * kirimasim::test::fuzzScale();
+    const auto rounds = 10000 * kirimasim::test::fuzzScale();
     std::uint64_t used = 0, events = 0, unsettled = 0;
     for (std::uint64_t round = 0; round < rounds; ++round) {
         SCOPED_TRACE(round);
@@ -543,7 +641,8 @@ TEST(LevelFunctions, DisagreeingTablesKeepTheOrdinaryEntries) {
         {"mark of an unknown function", [](Module& m) { m.marks[0].function = 9; }},
         {"positions out of order", [](Module& m) { m.first[0] = 5; }},
         {"level", [](Module& m) { m.functions[0].level = 1; }},
-        {"loop", [](Module& m) { m.functions[0].cyclic = 1; }},
+        {"loop", [](Module& m) { m.functions[0].kind = KIRIMA_LEVEL_CYCLIC; }},
+        {"clocked", [](Module& m) { m.functions[0].kind = KIRIMA_LEVEL_CLOCKED; }},
         {"island", [](Module& m) { m.functions[0].island = 4; }},
         {"order of members", [](Module& m) { std::swap(m.rows[0][0], m.rows[0][1]); }},
         {"member twice", [](Module& m) { m.rows[0][1] = m.rows[0][0]; }},
@@ -596,7 +695,7 @@ TEST(LevelFunctions, IslandsAreDeclinedOneByOne) {
     publish(module);
     const auto both = simulate(plan, &module);
     // The last mark belongs to the second island.
-    module.marks.back().bits = 1;
+    module.marks[module.marks.size() - 2].bits = 1;
     const auto one = simulate(plan, &module);
     const auto heap = simulate(plan, nullptr);
     EXPECT_TRUE(both.agrees);

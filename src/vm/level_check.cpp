@@ -11,7 +11,7 @@
 #include <utility>
 
 namespace kirimasim::vm::detail {
-LevelCheck::LevelCheck(const kirima_level_module_v2& module, const kernel::Store& store,
+LevelCheck::LevelCheck(const kirima_level_module_v3& module, const kernel::Store& store,
                        std::vector<std::vector<kernel::SlotId>> slots)
     : module_(module), store_(store), slots_(std::move(slots)), function_(slots_.size()),
       bit_(slots_.size()), offsets_(store.size()), direct_(store.size()),
@@ -134,7 +134,7 @@ void LevelCheck::run(sir::ProcessId p, const std::vector<std::uint64_t>& before,
     stores_ = changes_ = 0;
     const auto bit = bit_[p.index()];
     const auto f = function_[p.index()];
-    const bool cyclic = module_.functions[f].cyclic != 0;
+    const bool cyclic = module_.functions[f].kind == KIRIMA_LEVEL_CYCLIC;
     if (cyclic) ready_[f] = bit;
     batch_ = {{words_.data(), words_.data()},
               offsets_.data(),
@@ -147,6 +147,10 @@ void LevelCheck::run(sir::ProcessId p, const std::vector<std::uint64_t>& before,
               KIRIMA_LEVEL_QUEUED,
               0,
               cyclic ? bit : 0,
+              0,
+              nbas_.data(),
+              nbaWords_.data(),
+              0,
               0};
     if (module_.functions[f].evaluate(&batch_, cyclic ? 0 : bit) != bit && !wrong_)
         wrong_ = slots.front().index();
@@ -167,10 +171,39 @@ std::optional<std::uint32_t> LevelCheck::mismatch(sir::ProcessId p,
     return result;
 }
 
+// A clocked member stores nothing itself. Its assignments have the order,
+// the places and the values of the VM's.
+std::optional<std::uint32_t> LevelCheck::compareClocked(sir::ProcessId p,
+                                                        const std::vector<std::uint64_t>& before,
+                                                        const NativeCheck& vm) {
+    const auto& body = module_.functions[function_[p.index()]];
+    expected_.clear();
+    wrong_.reset();
+    vm.eachNba([&](kernel::SlotBits at, const std::uint64_t* value) {
+        expected_.push_back(normalized(at, value));
+    });
+    nbas_.resize(body.nbas);
+    nbaWords_.resize(body.words);
+    run(p, before, KIRIMA_LEVEL_KERNEL);
+    if (wrong_) return wrong_;
+    for (std::uint32_t i = 0; i < batch_.nba_count; ++i) {
+        const auto& n = nbas_[i];
+        const std::uint64_t value[] = {n.a, n.b};
+        const auto made = normalized({kernel::SlotId{n.slot}, n.elem, n.lsb, n.width},
+                                     n.width > 64 ? nbaWords_.data() + n.a : value);
+        if (i >= expected_.size() || !(made == expected_[i])) return n.slot;
+    }
+    if (batch_.nba_count < expected_.size()) return expected_[batch_.nba_count].at.slot.index();
+    if (batch_.writes || stores_) return slots_[p.index()].front().index();
+    return {};
+}
+
 std::optional<std::uint32_t> LevelCheck::compare(sir::ProcessId p,
                                                  const std::vector<std::uint64_t>& before,
                                                  const NativeCheck& vm) {
     const auto& slots = slots_[p.index()];
+    if (module_.functions[function_[p.index()]].kind == KIRIMA_LEVEL_CLOCKED)
+        return compareClocked(p, before, vm);
     // What the stores of the VM do to the sample.
     auto after = before;
     std::uint64_t changes = 0;
@@ -191,7 +224,8 @@ std::optional<std::uint32_t> LevelCheck::compare(sir::ProcessId p,
     if (wrong_) return wrong_;
     // A member of a loop is not woken by its own stores.
     const auto function = function_[p.index()];
-    if (module_.functions[function].cyclic) expectedReady_[function] &= ~bit_[p.index()];
+    if (module_.functions[function].kind == KIRIMA_LEVEL_CYCLIC)
+        expectedReady_[function] &= ~bit_[p.index()];
     // A process that the member's stores called may have stored here too.
     // The sample is then not what the member read.
     if (sample(p) != after) return {};

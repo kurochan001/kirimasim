@@ -914,6 +914,15 @@ foreach(group IN ITEMS none inside outside clocked feedback late-event monitor w
                 --kirimasim $<TARGET_FILE:kirimasim> --group ${group})
     set_tests_properties(cli/level_functions_${name} PROPERTIES LABELS Cli)
 endforeach()
+# Clocked members of level functions, in the same way.
+foreach(group IN ITEMS none outside clock late-clock late-monitor force second-clock waveform order
+                       limits ordinary tables)
+    string(REPLACE "-" "_" name ${group})
+    add_test(NAME cli/clocked_levels_${name}
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_clocked_level_tests.py
+                --kirimasim $<TARGET_FILE:kirimasim> --group ${group})
+    set_tests_properties(cli/clocked_levels_${name} PROPERTIES LABELS Cli)
+endforeach()
 foreach(replay IN ITEMS waiting_task fork_wait cancel_wait process_wait wait_segments comb_observation nba_issue)
     add_test(NAME cli/replay_${replay}
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_p4_${replay}.py

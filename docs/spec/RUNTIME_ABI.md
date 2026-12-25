@@ -745,16 +745,21 @@ saturation, and returns `KIRIMA_DONE`, or `KIRIMA_ERROR` without a count
 for an invalid index. Require version 2 only in modules emitting
 `code.expr`. A check replay adds only to its isolated record.
 
-#### Level functions of a static island (P15 M1, service 24, version 2)
+#### Level functions of a static island (P15 M1, service 24, version 3)
 
 ```c
 #define KIRIMA_SERVICE_LEVEL 24u
-#define KIRIMA_LEVEL_VERSION 2u
+#define KIRIMA_LEVEL_VERSION 3u
 #define KIRIMA_LEVEL_KERNEL 0u
 #define KIRIMA_LEVEL_UNWATCHED UINT32_MAX
 #define KIRIMA_LEVEL_QUEUED (UINT32_MAX - 1u)
-typedef struct kirima_level_api_v2 { uint32_t table_bytes; } kirima_level_api_v2;
-typedef struct kirima_level_batch_v2 {
+enum kirima_level_kind { KIRIMA_LEVEL_PLAIN, KIRIMA_LEVEL_CLOCKED, KIRIMA_LEVEL_CYCLIC };
+typedef struct kirima_level_nba_v3 {
+    uint64_t a, b;
+    uint32_t slot, elem, lsb, width;
+} kirima_level_nba_v3;
+typedef struct kirima_level_api_v3 { uint32_t table_bytes; } kirima_level_api_v3;
+typedef struct kirima_level_batch_v3 {
     uint64_t *domains[2];
     const uint64_t *offsets;
     const uint32_t *direct;
@@ -764,37 +769,43 @@ typedef struct kirima_level_batch_v2 {
     const kirima_kernel_api *kernel;
     uint32_t island, member;
     uint64_t window, done;
-} kirima_level_batch_v2;
-typedef struct kirima_level_function_v2 {
-    uint32_t island, level, member_count, cyclic;
+    kirima_level_nba_v3 *nbas;
+    uint64_t *words;
+    uint64_t nba_count, word_count;
+} kirima_level_batch_v3;
+typedef struct kirima_level_function_v3 {
+    uint32_t island, level, member_count, kind;
     const uint32_t *members;
-    uint64_t (*evaluate)(kirima_level_batch_v2 *, uint64_t members);
-} kirima_level_function_v2;
-typedef struct kirima_level_mark_v2 {
+    uint64_t (*evaluate)(kirima_level_batch_v3 *, uint64_t members);
+    uint32_t nbas, words;
+} kirima_level_function_v3;
+typedef struct kirima_level_mark_v3 {
     uint64_t bits, members;
     uint32_t function;
-} kirima_level_mark_v2;
-typedef struct kirima_level_module_v2 {
+} kirima_level_mark_v3;
+typedef struct kirima_level_module_v3 {
     kirima_clock_module_v2 prefix;
     kirima_service_requirement service;
     uint32_t function_count, slot_count;
-    const kirima_level_function_v2 *functions;
+    const kirima_level_function_v3 *functions;
     const uint32_t *first;
-    const kirima_level_mark_v2 *marks;
-} kirima_level_module_v2;
+    const kirima_level_mark_v3 *marks;
+} kirima_level_module_v3;
 ```
 
 An optional tail after the version 2 clock descriptor, whose fields and
 those before it are zero when unused. Do not list it as a mandatory
 service. An old module, a short table or an unsupported version uses the
-ordinary entries. Version 2 (2026-12-26) adds feedback loops; a host of
-version 2 does not run the functions of version 1.
+ordinary entries. Version 2 (2026-12-26) adds feedback loops, and version 3
+(2026-12-26) clocked members. A host runs only the functions of its own
+version.
 
 - **Functions.** Each lists the process rows of at most 64 members of one
-  island and level, in process order. `cyclic` is 1 when they belong to
-  feedback loops, and 0 otherwise; a function holds no mixture. The
-  functions of an island are adjacent and ordered by level, then `cyclic`,
-  then their first member. `evaluate` runs the members named by its bits,
+  island and level, in process order. `kind` is `KIRIMA_LEVEL_CLOCKED`
+  when they wait for edges, `KIRIMA_LEVEL_CYCLIC` when they belong to
+  feedback loops, and `KIRIMA_LEVEL_PLAIN` otherwise; a function holds no
+  mixture. The functions of an island are adjacent and ordered by level,
+  then `kind`, then their first member. `evaluate` runs the members named by its bits,
   in row order, and returns those that completed. It returns at once when
   `kernel->ending` is true after a write through the kernel.
 - **Loops.** A cyclic function ignores its argument. It goes once through
@@ -803,6 +814,15 @@ version 2 does not run the functions of version 1.
   before, and clears the bit in `ready` and sets it in `done` after. It
   returns `done`. The host zeroes `done` before the call, and may take
   bits out of `window` during a write through the kernel.
+- **Clocked members.** A clocked function writes no slot. For each
+  nonblocking assignment it puts an entry at `nbas[nba_count]` and adds
+  one to `nba_count`, in the order of the statements. `slot`, `elem`,
+  `lsb` and `width` name the target as in `schedule_nba`, whose rules for
+  the value apply: `a` and `b` hold it, or for more than 64 bits `a` is
+  its place in `words`, laid out as in the slot, and the function adds its
+  words to `word_count`. `nbas` and `words` of the function table are the
+  most entries and words that one call adds; the host provides room for
+  them. Clocked members have no marks.
 - **Marks.** `first` has `slot_count` + 1 entries, indexed by kernel slot.
   The marks of a slot name, for a change in `bits`, the `members` of a
   `function` that it wakes. At setup the host compares them with the

@@ -182,6 +182,12 @@ waveforms, stopping checks and remaining dispatch. Use the ordinary
 event path if any outside action could intervene or a check cannot be
 resolved before the fused effects are published.
 
+The clocked members of an island can also take several calls: one for
+each run of consecutive members of a level function
+([CODEGEN_SPEC](CODEGEN_SPEC.md#level-functions-in-a-static-island-p15-m1),
+2026-12-26). The rules of this section hold for each call, and for the
+NBAs that share an event.
+
 The logical events and counters have the same meaning as in the
 reference algorithm. The diagnostic execution records the rate at
 which slots and evaluations take the single entry and the reasons for

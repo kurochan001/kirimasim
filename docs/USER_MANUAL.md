@@ -302,7 +302,7 @@ eligible generated effects with the VM. [Native options](REFERENCE_MANUAL.md#p3-
 | Field | Meaning | What to do with it |
 | --- | --- | --- |
 | `native_calls` | Evaluations in the process's own generated function | A high count is good. In an island, it means the ordinary path was taken. |
-| `fused_evals` | Evaluations inside a [level function](ARCHITECTURE.md#static-islands) or a fused region | The fastest path for combinational logic |
+| `fused_evals` | Evaluations inside a [level function](ARCHITECTURE.md#static-islands) or a fused region | The fastest path |
 | `vm_entries`, `vm_instructions` | Entries into the VM and the SIR instructions run there | Sort by `vm_instructions` to find what limits a native run |
 | `rejection`, `exclusions` | Why the process has no generated code, or is in no island | Look the construct up in [P1 Support](P1_SUPPORT.md) |
 | `check_native_calls` | Comparison calls under `--tier-check` | Not part of ordinary execution |
