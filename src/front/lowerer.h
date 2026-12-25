@@ -191,6 +191,26 @@ const ast::InstanceSymbolBase* instanceOfBody(const ast::Symbol& scope);
 /// The signals that the ports of a module connect, in order: a port made of
 /// several, ".p({a, b})", gives each of them (23.2.2.1).
 std::vector<const ast::PortSymbol*> connectedPorts(const ast::InstanceBodySymbol& body);
+/// The net or variable of its module that a port stands for, whole or in part
+/// (23.2.2.1); nullptr when it is made of several.
+const ast::Symbol* portSymbol(const ast::PortSymbol& port);
+/// The expression of a port that stands for a part of a net or variable or for
+/// several of them (23.2.2.1, 23.2.2.2); nullptr for one that is a whole one.
+const ast::Expression* portPart(const ast::PortSymbol& port);
+/// The net or variable that a port is the whole of; nullptr for any other.
+const ast::Symbol* wholePortSymbol(const ast::PortSymbol& port);
+/// The net or variable that an expression names, whole or a part of it chosen
+/// by selects and members; nullptr for any other expression.
+const ast::Symbol* selectedSymbol(const ast::Expression& e);
+/// A signal of a port in an extended VCD (WAVEFORM.md 9): of the module's own
+/// net or variable `symbol`, or of the bits that `expression` names.
+struct DumpedSignal {
+    std::string_view name;
+    ast::ArgumentDirection direction;
+    const ast::Type* type;
+    const ast::Expression* expression;
+    const ast::Symbol* symbol;
+};
 /// The range that a waveform gives a value of the type: "[msb:lsb]", or
 /// nothing (WAVEFORM.md 2).
 std::string dumpRange(const ast::Type& type);
@@ -2527,9 +2547,9 @@ public:
     /// The extended VCD tasks (WAVEFORM.md 9), when `name` is one.
     bool lowerDumpPorts(const std::string& name, std::span<const ast::Expression* const> args,
                         const ast::CallExpression& call, slang::SourceLocation sl);
-    /// The bits of a port from the least significant one, or the slot of a
-    /// real one; nothing for a port that an extended VCD leaves out.
-    std::optional<std::vector<sir::SlotRange>> dumpPortBits(const ast::PortSymbol& port);
+    /// The bits of a port's signal from the least significant one, or the slot
+    /// of a real one; nothing for one that an extended VCD leaves out.
+    std::optional<std::vector<sir::SlotRange>> dumpedBits(const DumpedSignal& signal);
     void noteDumpedPorts(const ast::InstanceSymbol& instance, slang::SourceLocation sl);
     /// Makes the port dump table (SIR_SPEC.md 2).
     void finishDumpPorts();
@@ -2916,8 +2936,8 @@ private:
         const ast::Expression* outer = nullptr;
         sir::SourceLoc loc;
         const ast::PortSymbol* inout = nullptr;  ///< No directed value carrier.
-        /// An inout port declared by a port expression (23.2.2.1): its bits,
-        /// in place of the whole slot `inner`.
+        /// A port declared by a port expression (23.2.2.1): its bits, in
+        /// place of the whole slot `inner`.
         const ast::Expression* innerExpr = nullptr;
         /// P6 M6 step 4: an input port that mergePorts left to be a load
         /// point, of `instance`.

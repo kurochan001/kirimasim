@@ -344,7 +344,7 @@ MUTANTS = [
      "(!inout && ((port.load == nullptr && forced.contains(at.slot)) ||",
      "(((port.load == nullptr && forced.contains(at.slot)) ||"),
     ('inout join: sides of different widths are joined', 'src/front/lower_net_ports.cpp', '(!inout && bits->size() != innerBits.size())', '(bits->size() != innerBits.size())'),
-    ('inout join: port expressions are joined', 'src/front/lower.cpp', 'ps.direction == ast::ArgumentDirection::InOut && inner != nullptr &&', 'false && inner != nullptr &&'),
+    ('inout join: port expressions are joined', 'src/front/lower.cpp', 'if (ps.direction == ast::ArgumentDirection::InOut && part != nullptr) {', 'if (false && part != nullptr) {'),
     # Ports made of several signals (SIR_SPEC.md 3.5; 23.2.2.1, 23.3.3).
     ('multi-port: an output part is extended with zeros', 'src/front/lower.cpp', 'given != nullptr && given->isIntegral() && !given->isSigned() &&', 'false && given->isIntegral() && !given->isSigned() &&'),
     ('multi-port: a call whose result is divided is reported', 'src/front/lower.cpp', 'if (divided && repeatsCall(*ext)) {', 'if (false && repeatsCall(*ext)) {'),
@@ -524,7 +524,7 @@ MUTANTS = [
     ("load points: a load point inside another is that one's child", 'src/front/lower_net_ports.cpp', '                if (!out.parent) out.parent = out.root;\n', ''),
     ("load points: a bit's index is its declared index", 'src/front/lower_net_ports.cpp', 'row.index = range.left >= range.right ? range.right + offset : range.right - offset;', 'row.index = range.left >= range.right ? range.right + offset : range.right + offset;'),
     ('load points: enclosing load points come first', 'src/front/lower_net_ports.cpp', '        return loadRows_[a].depth < loadRows_[b].depth;', '        return loadRows_[a].depth > loadRows_[b].depth;'),
-    ('interconnect nets: ports name their nets', 'src/front/lower_net_ports.cpp', 'if (direction != sir::TerminalDirection::None)\n                name(id, ps->internalSymbol', 'if (direction == sir::TerminalDirection::None)\n                name(id, ps->internalSymbol'),
+    ('interconnect nets: ports name their nets', 'src/front/lower_net_ports.cpp', 'if (direction != sir::TerminalDirection::None)\n                name(id, internal->as', 'if (direction == sir::TerminalDirection::None)\n                name(id, internal->as'),
     ('interconnect nets: an output port is a source', 'src/front/lower_net_ports.cpp', 'ps->direction == ast::ArgumentDirection::Out   ? sir::TerminalDirection::Output', 'ps->direction == ast::ArgumentDirection::Out   ? sir::TerminalDirection::None'),
     ("load points: a load origin is on the net inside, not a module path's view of it", 'src/front/lower_net_ports.cpp', '        const auto inner = sir::physicalSlot(design_, port.inner);\n        strengthNets_', '        const auto inner = port.inner;\n        strengthNets_'),
     ('load points: the verifier holds a parent to come before on the net', 'src/sir/module_path.cpp', '(point.parent >= i || d.loadPoints[point.parent].net != point.net ||', '(point.parent >= i ||'),
@@ -748,7 +748,7 @@ MUTANTS = [
     ('partial inout: identity publication is omitted', 'src/front/lower_net_ports.cpp', 'const auto& port = *candidate.port;\n        if (port.carrier != sir::kNone) {', 'const auto& port = *candidate.port;\n        if (port.inout != nullptr) continue;\n        if (port.carrier != sir::kNone) {'),
     ('partial inout: identity attenuates supply as tran', 'src/front/lower_net_ports.cpp', 'sir::StrengthEdgeKind::Identity,', 'port.inout != nullptr ? sir::StrengthEdgeKind::Tran : sir::StrengthEdgeKind::Identity,'),
 
-    ('converting ports: conversion carriers still require identity', 'src/front/lower.cpp', 'if (betweenNets && !converting && design_.processes.size() > before) {', 'if (betweenNets && (!converting || true) && design_.processes.size() > before) {'),
+    ('converting ports: conversion carriers still require identity', 'src/front/lower.cpp', 'if (betweenNets && !converts(internal->as<ast::ValueSymbol>().getType()) &&', 'if (betweenNets && (!converts(internal->as<ast::ValueSymbol>().getType()) || true) &&'),
     ('converting ports: width changes are ignored', 'src/front/lower.cpp', 'a.getBitWidth() == b.getBitWidth() &&', 'true &&'),
     ('converting ports: signedness changes are ignored', 'src/front/lower.cpp', 'a.isSigned() == b.isSigned() &&', 'true &&'),
     ('converting ports: explicit casts are treated as transparent', 'src/front/lower.cpp', 'if (!conversion.isImplicit() ||', 'if (false ||'),
@@ -3684,8 +3684,8 @@ MUTANTS = [
      "        if (false)\n"),
     ("front: a port expression that selects bits connects the whole vector",
      "src/front/lower.cpp",
-     "            inner != nullptr && inner->kind != ast::ExpressionKind::NamedValue) {\n",
-     "            inner != nullptr && false) {\n"),
+     "        if (part != nullptr) {\n            // Between nets",
+     "        if (part != nullptr && false) {\n            // Between nets"),
     ("front: a conditional with a string result lowers its sides again for an unknown condition",
      "src/front/lower_expr.cpp",
      "                if (rt.kind == sir::TypeKind::String) return stringConstant(\"\");\n",
@@ -3815,7 +3815,7 @@ MUTANTS = [
      "             i < written.size() && written[i] != ' ' && written[i] != '\\t' && written[i] != '\\n';",
      "             i < written.size() && written[i] != '\\t' && written[i] != '\\n';"),
     ("front: a uwire port whose nets are not merged gets no warning (23.3.3.6, #167)",
-     "src/front/lower.cpp", "        if (uwire(*ps.internalSymbol) || uwire(*os))",
+     "src/front/lower.cpp", "        if (uwire(*internal) || uwire(*os))",
      "        if (false)"),
     ("front: always_comb may read through a virtual interface (25.9, #186)",
      "src/front/lower.cpp",
@@ -8695,8 +8695,8 @@ MUTANTS = [
      'if (candidate.port->load == nullptr && candidate.port->inout == nullptr) continue;',
      'if (candidate.port->load == nullptr) continue;'),
     ('load points: the nets of a port of several names have their names (#373)', 'src/front/lower_net_ports.cpp',
-     'if (direction != sir::TerminalDirection::None)\n                name(id, ps->internalSymbol',
-     'if (direction != sir::TerminalDirection::None &&\n                std::ranges::contains(instance->body.getPortList(), static_cast<const ast::Symbol*>(ps)))\n                name(id, ps->internalSymbol'),
+     'if (direction != sir::TerminalDirection::None)\n                name(id, internal->as',
+     'if (direction != sir::TerminalDirection::None &&\n                std::ranges::contains(instance->body.getPortList(), static_cast<const ast::Symbol*>(ps)))\n                name(id, internal->as'),
     ('object model: a modport port is the member behind it (#372)', 'src/front/object_model.cpp',
      '                    if (port->internalSymbol != nullptr) symbol = port->internalSymbol;\n',
      ''),
@@ -9570,8 +9570,61 @@ MUTANTS = [
      "                port.kind = kernel::NetKind::Wire;"),
     ("port dumps: a single bit has its range",
      "src/front/lower_dump_ports.cpp",
-     "if (port->getType().getBitWidth() > 1) out.range",
-     "if (port->getType().getBitWidth() > 0) out.range"),
+     "if (signal.type->getBitWidth() > 1) out.range",
+     "if (signal.type->getBitWidth() > 0) out.range"),
+    ("port dumps: the signals of a port of the header are one entry",
+     "src/front/lower_dump_ports.cpp",
+     "        if (expression != nullptr && expression->kind == ast::ExpressionKind::Concatenation)\n"
+     "            add(add, *expression);\n"
+     "        else\n",
+     "        if (expression != nullptr && expression->kind == ast::ExpressionKind::Streaming)\n"
+     "            add(add, *expression);\n"
+     "        else\n"),
+    ("header ports: a part of a net is merged as the whole",
+     "src/front/lower.cpp",
+     "internal->kind != ast::SymbolKind::Net ||\n"
+     "            portPart(ps) != nullptr)\n"
+     "            continue;\n"
+     "        const auto& inner",
+     "internal->kind != ast::SymbolKind::Net)\n"
+     "            continue;\n"
+     "        const auto& inner"),
+    ("header ports: the delay of a net of which a port is a part collapses",
+     "src/front/lower.cpp",
+     "port != nullptr ? wholePortSymbol(*port) : nullptr;",
+     "port != nullptr ? portSymbol(*port) : nullptr;"),
+    ("header ports: an open port of a part pulls the whole net",
+     "src/front/lower.cpp",
+     "                  if (part != nullptr) {\n"
+     "                      lowerStore(*part, v, false, ps.location);\n"
+     "                      return;\n"
+     "                  }\n",
+     ""),
+    ("header ports: strengths do not pass a port of a part",
+     "src/front/lower.cpp",
+     "                netPortCandidates_.push_back(\n"
+     "                    {id, sir::SlotId{sir::kNone}, nullptr, &connected, loc(sl), nullptr, part});\n",
+     ""),
+    ("header ports: a port of the header with an expression names nothing",
+     "src/front/lower.cpp",
+     "    return e != nullptr ? selectedSymbol(*e) : nullptr;",
+     "    return e != nullptr ? nullptr : nullptr;"),
+    ("header ports: a port of several signals of the header has no value",
+     "src/front/lower.cpp",
+     "        const bool several = part != nullptr && part->kind == ast::ExpressionKind::Concatenation;",
+     "        const bool several = part != nullptr && part->kind == ast::ExpressionKind::Streaming;"),
+    ("header ports: the nets of a port of a part are joined whatever their types",
+     "src/front/lower.cpp",
+     "namesNet(connected) && !converts(*part->type)) {",
+     "namesNet(connected)) {"),
+    ("header ports: a member names no signal",
+     "src/front/lower.cpp",
+     "            at = &member->value();\n"
+     "        else\n"
+     "            return namedSymbol(*at);",
+     "            return &member->member;\n"
+     "        else\n"
+     "            return namedSymbol(*at);"),
 ]
 
 

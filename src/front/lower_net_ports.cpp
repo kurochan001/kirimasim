@@ -684,7 +684,7 @@ void Lowerer::makeLoadPoints(const std::vector<LoadPortBits>& ports) {
         if (bits.joined) continue;
         const auto& port = *bits.port;
         const auto& symbol = *port.load;
-        const auto& type = symbol.internalSymbol->as<ast::ValueSymbol>().getType();
+        const auto& type = portSymbol(symbol)->as<ast::ValueSymbol>().getType();
         const auto range = type.getFixedRange();
         auto& carrier = design_.process(port.carrier);
         carrier.numTemps = 0;
@@ -799,15 +799,15 @@ void Lowerer::finishLoadPoints() {
         for (const auto& net : instance->body.membersOfType<ast::NetSymbol>())
             name(id, net, net.name, sir::TerminalDirection::None);
         for (const auto* ps : connectedPorts(instance->body)) {
-            if (ps->internalSymbol == nullptr || ps->internalSymbol->kind != ast::SymbolKind::Net)
-                continue;
+            const auto* internal = wholePortSymbol(*ps);
+            if (internal == nullptr || internal->kind != ast::SymbolKind::Net) continue;
             const auto direction =
                 ps->direction == ast::ArgumentDirection::In      ? sir::TerminalDirection::Input
                 : ps->direction == ast::ArgumentDirection::Out   ? sir::TerminalDirection::Output
                 : ps->direction == ast::ArgumentDirection::InOut ? sir::TerminalDirection::InOut
                                                                  : sir::TerminalDirection::None;
             if (direction != sir::TerminalDirection::None)
-                name(id, ps->internalSymbol->as<ast::ValueSymbol>(), ps->name, direction);
+                name(id, internal->as<ast::ValueSymbol>(), ps->name, direction);
         }
     }
     for (auto& net : design_.interconnectNets)

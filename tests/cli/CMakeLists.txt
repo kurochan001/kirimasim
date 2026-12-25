@@ -997,6 +997,12 @@ add_test(NAME cli/dump_ports
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/dump_ports PROPERTIES LABELS Cli)
 
+# IEEE 1800-2023 23.2.2.1, 23.2.2.2: ports given as .p(expression).
+add_test(NAME cli/header_ports
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_header_port_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/header_ports PROPERTIES LABELS Cli)
+
 # IEEE 1800-2023 6.7.1: nets of unpacked structures.
 add_test(NAME cli/structure_nets
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_structure_net_tests.py

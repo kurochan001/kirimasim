@@ -24,6 +24,37 @@
 
 namespace kirimasim::front {
 
+namespace {
+
+/// The signals of the ports of a module, in order. A port made of several has
+/// an entry for each of them, with its name (21.7.4.2).
+std::vector<DumpedSignal> dumpedSignals(const ast::InstanceBodySymbol& body) {
+    std::vector<DumpedSignal> signals;
+    for (const auto* port : connectedPorts(body)) {
+        if (port->direction == ast::ArgumentDirection::Ref || port->isNullPort) continue;
+        const auto add = [&](const auto& self, const ast::Expression& e) -> void {
+            if (const auto* several = e.as_if<ast::ConcatenationExpression>()) {
+                for (const auto* one : several->operands())
+                    self(self, *one);
+                return;
+            }
+            const auto* symbol = selectedSymbol(e);
+            signals.push_back({symbol != nullptr ? symbol->name : port->name, port->direction,
+                               e.type, &e, namedSymbol(e)});
+        };
+        const auto* expression = port->getInternalExpr();
+        if (expression != nullptr && expression->kind == ast::ExpressionKind::Concatenation)
+            add(add, *expression);
+        else
+            signals.push_back(
+                {port->name, port->direction, &port->getType(), expression,
+                 expression != nullptr ? namedSymbol(*expression) : port->internalSymbol});
+    }
+    return signals;
+}
+
+}  // namespace
+
 bool Lowerer::lowerDumpPorts(const std::string& name, std::span<const ast::Expression* const> args,
                              const ast::CallExpression& call, slang::SourceLocation sl) {
     if (!name.starts_with("$dumpports")) return false;
@@ -88,24 +119,21 @@ bool Lowerer::lowerDumpPorts(const std::string& name, std::span<const ast::Expre
     return true;
 }
 
-std::optional<std::vector<sir::SlotRange>> Lowerer::dumpPortBits(const ast::PortSymbol& port) {
-    const auto& type = port.getType();
-    if (port.direction == ast::ArgumentDirection::Ref || (!type.isIntegral() && !type.isFloating()))
-        return std::nullopt;
-    const auto* expression = port.getInternalExpr();
-    const auto* symbol = expression != nullptr ? namedSymbol(*expression) : port.internalSymbol;
+std::optional<std::vector<sir::SlotRange>> Lowerer::dumpedBits(const DumpedSignal& signal) {
+    const auto& type = *signal.type;
+    if (!type.isIntegral() && !type.isFloating()) return std::nullopt;
     if (type.isFloating()) {
-        const auto place =
-            symbol == nullptr ? std::optional<StaticPlace>{} : staticPlace(*symbol, false);
+        const auto place = signal.symbol == nullptr ? std::optional<StaticPlace>{}
+                                                    : staticPlace(*signal.symbol, false);
         if (!place) return std::nullopt;
         return std::vector{sir::SlotRange{sir::physicalSlot(design_, place->first)}};
     }
     std::vector<sir::SlotRange> bits;
-    if (symbol != nullptr) {
-        auto place = staticPlace(*symbol, false);
+    if (signal.symbol != nullptr) {
+        auto place = staticPlace(*signal.symbol, false);
         if (!place || !placeBits(type, *place, bits)) return std::nullopt;
-    } else if (expression != nullptr) {
-        auto named = staticNetBits(*expression, false);
+    } else if (signal.expression != nullptr) {
+        auto named = staticNetBits(*signal.expression, false);
         if (!named) return std::nullopt;
         bits = std::move(*named);
     }
@@ -116,9 +144,9 @@ std::optional<std::vector<sir::SlotRange>> Lowerer::dumpPortBits(const ast::Port
 void Lowerer::noteDumpedPorts(const ast::InstanceSymbol& instance, slang::SourceLocation sl) {
     // The strengths of the nets behind the ports are kept (21.7.4.3).
     if (!dumpedPorts_.insert(&instance).second) return;
-    for (const auto* port : connectedPorts(instance.body)) {
-        const auto bits = dumpPortBits(*port);
-        if (!bits || port->getType().isFloating()) continue;
+    for (const auto& signal : dumpedSignals(instance.body)) {
+        const auto bits = dumpedBits(signal);
+        if (!bits || signal.type->isFloating()) continue;
         for (const auto& bit : *bits) {
             const auto& slot = design_.slot(bit.slot);
             if (slot.kind != sir::SlotKind::Var && slot.kind != sir::SlotKind::Nettype &&
@@ -174,23 +202,23 @@ void Lowerer::finishDumpPorts() {
             rows.emplace(row->second, instance);
     for (const auto& [row, instance] : rows) {
         const auto scope = instanceIds_.at(instance);
-        for (const auto* port : connectedPorts(instance->body)) {
-            const auto bits = dumpPortBits(*port);
+        for (const auto& signal : dumpedSignals(instance->body)) {
+            const auto bits = dumpedBits(signal);
             if (!bits || bits->empty()) continue;
             sir::DumpPort out;
             out.scope = row;
-            out.name = std::string(port->name);
-            out.direction = port->direction == ast::ArgumentDirection::In ? sir::Direction::Input
-                            : port->direction == ast::ArgumentDirection::Out
+            out.name = std::string(signal.name);
+            out.direction = signal.direction == ast::ArgumentDirection::In ? sir::Direction::Input
+                            : signal.direction == ast::ArgumentDirection::Out
                                 ? sir::Direction::Output
                                 : sir::Direction::Inout;
-            if (port->getType().isFloating()) {
+            if (signal.type->isFloating()) {
                 out.at = *bits;
                 design_.dumpPorts.push_back(std::move(out));
                 continue;
             }
             // 21.7.4.2: the size of a single bit is 1.
-            if (port->getType().getBitWidth() > 1) out.range = dumpRange(port->getType());
+            if (signal.type->getBitWidth() > 1) out.range = dumpRange(*signal.type);
             for (std::uint32_t k = 0; k < bits->size(); ++k) {
                 const auto& bit = (*bits)[k];
                 if (!out.at.empty() && out.at.back().slot == bit.slot &&

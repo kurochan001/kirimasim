@@ -418,9 +418,8 @@ private:
         const auto* given = connection.getExpression();
         if (port == nullptr || given == nullptr) return;
         const auto& outer = *outputPlace(given);
-        const auto* inner = port->internalSymbol == nullptr
-                                ? nullptr
-                                : port->internalSymbol->as_if<ast::NetSymbol>();
+        const auto* internal = portSymbol(*port);
+        const auto* inner = internal == nullptr ? nullptr : internal->as_if<ast::NetSymbol>();
         const auto* select = port->getInternalExpr();
         const bool within = inner != nullptr && isInterconnect(*inner);
         const bool around = namesInterconnect(outer);

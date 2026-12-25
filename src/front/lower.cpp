@@ -2179,11 +2179,11 @@ void Lowerer::preservePortSlots() {
         const auto* cell = sym->as_if<ast::InstanceSymbol>();
         if (!cell) continue;
         for (const auto* ps : connectedPorts(cell->body)) {
-            if (!ps->internalSymbol) continue;
-            if (const auto it = slots_.find(ps->internalSymbol); it != slots_.end())
-                mark(it->second);
-            if (const auto it = structSlots_.find(ps->internalSymbol); it != structSlots_.end()) {
-                const auto count = leafCount(ps->internalSymbol->as<ast::ValueSymbol>().getType());
+            const auto* internal = portSymbol(*ps);
+            if (internal == nullptr) continue;
+            if (const auto it = slots_.find(internal); it != slots_.end()) mark(it->second);
+            if (const auto it = structSlots_.find(internal); it != structSlots_.end()) {
+                const auto count = leafCount(internal->as<ast::ValueSymbol>().getType());
                 for (std::uint32_t i = 0; i < count; ++i)
                     mark(sir::SlotId{it->second.index() + i});
             }
@@ -2214,8 +2214,8 @@ std::vector<TopPort> Lowerer::topPorts(const ast::RootSymbol& root) {
                 p.fourState = type.isFourState();
                 p.isSigned = type.isSigned();
                 p.scalar = type.isScalar();
-                if (ps->internalSymbol)
-                    if (const auto it = slots_.find(ps->internalSymbol); it != slots_.end())
+                if (const auto* internal = wholePortSymbol(*ps); internal != nullptr)
+                    if (const auto it = slots_.find(internal); it != slots_.end())
                         p.slot = it->second;
             }
             ports.push_back(std::move(p));
@@ -2297,10 +2297,11 @@ void Lowerer::collapseDelays(const ast::RootSymbol& root) {
         for (const auto* conn : child->getPortConnections()) {
             const auto* port = conn->port.as_if<ast::PortSymbol>();
             const auto* ext = conn->getExpression();
-            if (port == nullptr || port->direction != ast::ArgumentDirection::InOut ||
-                ext == nullptr || port->internalSymbol == nullptr)
+            const auto* internal = port != nullptr ? wholePortSymbol(*port) : nullptr;
+            if (internal == nullptr || port->direction != ast::ArgumentDirection::InOut ||
+                ext == nullptr)
                 continue;
-            const auto* inner = port->internalSymbol->as_if<ast::NetSymbol>();
+            const auto* inner = internal->as_if<ast::NetSymbol>();
             const auto& actual = *outputPlace(ext);
             if (inner == nullptr || (actual.kind != ast::ExpressionKind::NamedValue &&
                                      actual.kind != ast::ExpressionKind::HierarchicalValue))
@@ -2355,15 +2356,17 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
         if (conn->port.kind != ast::SymbolKind::Port) continue;
         const auto& ps = conn->port.as<ast::PortSymbol>();
         const ast::Expression* ext = conn->getExpression();
-        if ((ps.internalSymbol != nullptr && isInterconnect(*ps.internalSymbol)) ||
+        const auto* internal = portSymbol(ps);
+        if ((internal != nullptr && isInterconnect(*internal)) ||
             (ext != nullptr && namesInterconnect(*outputPlace(ext)))) {
             mergedPorts_.insert(conn);  // resolveInterconnects
             continue;
         }
-        if (ext == nullptr || ps.internalSymbol == nullptr ||
-            ps.internalSymbol->kind != ast::SymbolKind::Net)
+        // A port of a part of a net stays a port of its own (lowerPorts).
+        if (ext == nullptr || internal == nullptr || internal->kind != ast::SymbolKind::Net ||
+            portPart(ps) != nullptr)
             continue;
-        const auto& inner = ps.internalSymbol->as<ast::NetSymbol>();
+        const auto& inner = internal->as<ast::NetSymbol>();
         const ast::Expression* outer = outputPlace(ext);
         if (isNettypeNet(inner)) {
             // Nets of matching nettypes are one net (23.3.3); lowerPorts
@@ -2508,8 +2511,8 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
         if (conn->port.kind != ast::SymbolKind::Port || mergedPorts_.contains(conn)) continue;
         const auto& ps = conn->port.as<ast::PortSymbol>();
         const ast::Expression* ext = conn->getExpression();
-        if (ext == nullptr || ps.internalSymbol == nullptr ||
-            ps.internalSymbol->kind != ast::SymbolKind::Net)
+        const auto* internal = portSymbol(ps);
+        if (ext == nullptr || internal == nullptr || internal->kind != ast::SymbolKind::Net)
             continue;
         const ast::Expression* outer = outputPlace(ext);
         while (outer->kind == ast::ExpressionKind::Conversion)
@@ -2526,7 +2529,7 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
         const auto uwire = [](const ast::Symbol& net) {
             return net.as<ast::NetSymbol>().netType.netKind == ast::NetType::UWire;
         };
-        if (uwire(*ps.internalSymbol) || uwire(*os))
+        if (uwire(*internal) || uwire(*os))
             warning(ext->sourceRange.start(),
                     "the nets of port '" + std::string(ps.name) +
                         "' are not merged into one net, and one is a uwire (IEEE 1800-2023 "
@@ -3150,33 +3153,49 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
         // inout port of a whole net does. slang gives each part of a
         // multi-port, ".p({a, b[1]})", a connection of its own, with the
         // bits of the connection from the right end.
-        if (const ast::Expression* inner = ps.getInternalExpr();
-            ps.direction == ast::ArgumentDirection::InOut && inner != nullptr &&
-            inner->kind != ast::ExpressionKind::NamedValue) {
+        const ast::Expression* part = portPart(ps);
+        if (ps.direction == ast::ArgumentDirection::InOut && part != nullptr) {
             netPortCandidates_.push_back({sir::ProcessId{sir::kNone}, sir::SlotId{sir::kNone},
                                           nullptr, outputPlace(ext), loc(ext->sourceRange.start()),
-                                          &ps, inner});
+                                          &ps, part});
             continue;
         }
-        const ast::Symbol* internal = ps.internalSymbol;
-        if (internal == nullptr || !inSlot(*internal)) {
+        // A port expression that selects a part of a vector, ".q(v[5:2])" or
+        // "module m(v[5:2])", connects those bits alone (23.2.2.1). One of the
+        // header can also name several signals, ".p({a, b})" (23.2.2.2).
+        const bool several = part != nullptr && part->kind == ast::ExpressionKind::Concatenation;
+        const ast::Symbol* internal = portSymbol(ps);
+        if (!several && (internal == nullptr || !inSlot(*internal))) {
             report(ps.location, "port connected to an expression inside the module");
             continue;
         }
         // With a net of a user-defined nettype on one side alone, a port is a
         // continuous assignment (23.3.3).
         const auto* outerSymbol = outputPlace(ext)->getSymbolReference();
-        const bool nettype =
-            isNettypeNet(*internal) || (outerSymbol != nullptr && isNettypeNet(*outerSymbol));
+        const bool nettype = (internal != nullptr && isNettypeNet(*internal)) ||
+                             (outerSymbol != nullptr && isNettypeNet(*outerSymbol));
         const slang::SourceLocation sl = ext->sourceRange.start();
         // A part of a multi-port has no name of its own.
         const std::string name =
-            scope + ".$port." + std::string(ps.name.empty() ? internal->name : ps.name);
-        // A port expression that selects a part of a vector, ".q(v[5:2])"
-        // or "module m(v[5:2])", connects those bits alone (23.2.2.1).
-        if (const ast::Expression* inner = ps.getInternalExpr();
-            inner != nullptr && inner->kind != ast::ExpressionKind::NamedValue) {
-            lowerPortExpression(child, ps, *inner, *ext, name);
+            scope + ".$port." +
+            std::string(ps.name.empty() && internal != nullptr ? internal->name : ps.name);
+        const auto& connected = *outputPlace(ext);
+        const auto converts = [&](const ast::Type& type) {
+            return type.isIntegral() && connected.type->isIntegral() &&
+                   (!sameIntegralType(type, *connected.type) || hasNetConversion(connected));
+        };
+        if (part != nullptr) {
+            // Between nets it is joined by its bits where that shows, as a
+            // port whose connection selects a part is.
+            const std::size_t carrier = design_.processes.size();
+            lowerPortExpression(child, ps, *part, *ext, name);
+            if (!nettype && design_.processes.size() > carrier && namesNet(*part) &&
+                namesNet(connected) && !converts(*part->type)) {
+                const sir::ProcessId id{static_cast<std::uint32_t>(carrier)};
+                netPorts_.insert(id);
+                netPortCandidates_.push_back(
+                    {id, sir::SlotId{sir::kNone}, nullptr, &connected, loc(sl), nullptr, part});
+            }
             continue;
         }
         const auto it = slots_.find(internal);
@@ -3248,12 +3267,8 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
             case ast::ArgumentDirection::Ref: report(ps.location, "ref port"); break;
         }
         setProgramOutputOwner(child, ps, before);
-        const auto& outer = *outputPlace(ext);
-        const auto& innerType = internal->as<ast::ValueSymbol>().getType();
-        const bool converting =
-            innerType.isIntegral() && outer.type->isIntegral() &&
-            (!sameIntegralType(innerType, *outer.type) || hasNetConversion(outer));
-        if (betweenNets && !converting && design_.processes.size() > before) {
+        if (betweenNets && !converts(internal->as<ast::ValueSymbol>().getType()) &&
+            design_.processes.size() > before) {
             netPorts_.insert(static_cast<sir::ProcessId>(before));
             if (internal->as<ast::NetSymbol>().getDelay() == nullptr) {
                 NetPortCandidate candidate{sir::ProcessId{static_cast<std::uint32_t>(before)}, s,
@@ -3284,7 +3299,9 @@ void Lowerer::lowerPortExpression(const ast::InstanceSymbol& child, const ast::P
                                   const std::string& name) {
     const slang::SourceLocation sl = ext.sourceRange.start();
     if (inner.kind != ast::ExpressionKind::ElementSelect &&
-        inner.kind != ast::ExpressionKind::RangeSelect) {
+        inner.kind != ast::ExpressionKind::RangeSelect &&
+        inner.kind != ast::ExpressionKind::MemberAccess &&
+        inner.kind != ast::ExpressionKind::Concatenation) {
         report(ps.location, "port expression of this form");
         return;
     }
@@ -3346,7 +3363,7 @@ void Lowerer::storeOutput(const ast::ValueSymbol& inner, const ast::Expression& 
 void Lowerer::lowerStructPort(const ast::InstanceSymbol& child, const ast::PortSymbol& ps,
                               const ast::Expression& ext, const std::string& name) {
     const slang::SourceLocation sl = ext.sourceRange.start();
-    const auto& inner = ps.internalSymbol->as<ast::ValueSymbol>();
+    const auto& inner = portSymbol(ps)->as<ast::ValueSymbol>();
     const std::size_t before = design_.processes.size();
     switch (ps.direction) {
         case ast::ArgumentDirection::In:
@@ -3388,8 +3405,10 @@ void Lowerer::pullUnconnected(const ast::InstanceSymbol& child, const ast::PortS
     // declared. Only input ports are pulled, by their declared direction.
     const ast::UnconnectedDrive drive = child.getDefinition().unconnectedDrive;
     if (drive == ast::UnconnectedDrive::None || ps.direction != ast::ArgumentDirection::In) return;
-    const ast::Symbol* internal = ps.internalSymbol;
-    if (internal == nullptr || !inSlot(*internal)) {
+    const ast::Symbol* internal = portSymbol(ps);
+    const ast::Expression* part = portPart(ps);
+    if (internal == nullptr || !inSlot(*internal) ||
+        (part != nullptr && !part->type->isIntegral())) {
         report(ps.location, "port expression left unconnected under `unconnected_drive");
         return;
     }
@@ -3404,7 +3423,7 @@ void Lowerer::pullUnconnected(const ast::InstanceSymbol& child, const ast::PortS
     const auto it = slots_.find(internal);
     if (it == slots_.end()) return;  // its declaration was reported
     const sir::SlotId s = it->second;
-    const sir::Type t = design_.slot(s).type;
+    const sir::Type t = part != nullptr ? typeOf(*part->type, ps.location) : design_.slot(s).type;
     if (!sir::isIntegral(t)) {
         report(ps.location, "unpacked array port left unconnected under `unconnected_drive");
         return;
@@ -3417,6 +3436,10 @@ void Lowerer::pullUnconnected(const ast::InstanceSymbol& child, const ast::PortS
               [&] {
                   const Val v = constantWords(t, std::vector<std::uint64_t>(words, word),
                                               std::vector<std::uint64_t>(words, 0));
+                  if (part != nullptr) {
+                      lowerStore(*part, v, false, ps.location);
+                      return;
+                  }
                   const bool array = !design_.slot(s).dims.empty();
                   const auto count = sir::elementCount(design_.slot(s));
                   for (std::uint32_t e = 0; e < count; ++e) {
@@ -4681,6 +4704,37 @@ const ast::Expression* outputPlace(const ast::Expression* e) {
 const ast::Type* outputValueType(const ast::Expression& e) {
     const ast::Expression* value = outputValue(e);
     return value != nullptr ? value->type.get() : nullptr;
+}
+
+const ast::Symbol* selectedSymbol(const ast::Expression& e) {
+    const auto* at = &e;
+    while (true) {
+        if (const auto* element = at->as_if<ast::ElementSelectExpression>())
+            at = &element->value();
+        else if (const auto* range = at->as_if<ast::RangeSelectExpression>())
+            at = &range->value();
+        else if (const auto* member = at->as_if<ast::MemberAccessExpression>())
+            at = &member->value();
+        else
+            return namedSymbol(*at);
+    }
+}
+
+const ast::Symbol* portSymbol(const ast::PortSymbol& port) {
+    // Of a port declared in the header with an expression, "output .p(v[5:2])"
+    // (23.2.2.2), slang gives the expression alone.
+    if (port.internalSymbol != nullptr) return port.internalSymbol;
+    const auto* e = port.getInternalExpr();
+    return e != nullptr ? selectedSymbol(*e) : nullptr;
+}
+
+const ast::Expression* portPart(const ast::PortSymbol& port) {
+    const auto* e = port.getInternalExpr();
+    return e == nullptr || e->kind == ast::ExpressionKind::NamedValue ? nullptr : e;
+}
+
+const ast::Symbol* wholePortSymbol(const ast::PortSymbol& port) {
+    return portPart(port) == nullptr ? portSymbol(port) : nullptr;
 }
 
 std::vector<const ast::PortSymbol*> connectedPorts(const ast::InstanceBodySymbol& body) {

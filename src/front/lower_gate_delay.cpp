@@ -128,7 +128,7 @@ std::vector<sir::GateDrive> Lowerer::gateDrives(const ast::PrimitiveInstanceSymb
             const ast::PortSymbol* port = nullptr;
             for (const ast::Symbol* p : body->getPortList())
                 if (const auto* ps = p->as_if<ast::PortSymbol>();
-                    ps != nullptr && ps->internalSymbol == key->symbol &&
+                    ps != nullptr && wholePortSymbol(*ps) == key->symbol &&
                     (ps->direction == ast::ArgumentDirection::Out ||
                      ps->direction == ast::ArgumentDirection::InOut))
                     port = ps;

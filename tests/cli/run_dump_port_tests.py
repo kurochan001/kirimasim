@@ -100,7 +100,7 @@ SHAPES = {
     'wide': ('[69:0] ', 70, '[69:0]'),
 }
 # How a port is declared, and what it is connected to.
-DECLARED = ('ansi', 'separate', 'renamed', 'joined')
+DECLARED = ('ansi', 'separate', 'renamed', 'joined', 'selected')
 CONNECTED = ('net', 'part', 'pieces', 'open', 'value')
 # Where the drivers of each side stand.
 PLACES = ('module', 'child', 'generate')
@@ -129,6 +129,7 @@ class Port:
             (f'{inner}_h', f'[{w - low - 1}:0]' if w - low > 1 else '1', slice(0, w - low)),
             (f'{inner}_l', f'[{low - 1}:0]' if low > 1 else '1', slice(w - low, w))]
         kind = self.kind
+        self.listed = None
         if declared == 'ansi':
             self.header, self.items = f'{direction} {kind} {dims}{self.name}', []
         elif declared == 'separate':
@@ -137,11 +138,21 @@ class Port:
         elif declared == 'renamed':
             self.header = f'.{self.name}({inner})'
             self.items = [f'{direction} {dims}{inner};', f'{kind} {dims}{inner};']
+        elif declared == 'selected':
+            # Some bits of a wider net: the range is that of the select.
+            self.inner = f'{inner}[{w + 1}:2]'
+            self.entries = [(self.name, f'[{w + 1}:2]' if w > 1 else '1', slice(0, w))]
+            self.header = f'.{self.name}({self.inner})'
+            self.items = [f'{direction} [{w + 2}:0] {inner};', f'{kind} [{w + 2}:0] {inner};']
         else:
             self.header = f'.{self.name}({{{inner}_h, {inner}_l}})'
             self.items = [f'{direction} [{w - low - 1}:0] {inner}_h;',
                           f'{direction} [{low - 1}:0] {inner}_l;',
                           f'{kind} [{w - low - 1}:0] {inner}_h;', f'{kind} [{low - 1}:0] {inner}_l;']
+        # The same port in a list with directions (23.2.2.2), whose nets are
+        # declared by themselves.
+        if declared not in ('ansi', 'separate'):
+            self.listed = (f'{direction} {self.header}', self.items[len(self.items) // 2:])
         # The net outside.
         net = f'w{number}'
         self.above = []
@@ -298,6 +309,11 @@ def design(seed, place, shape):
                     port.items = [words.replace(f' {port.kind} ', ' ', 1) + ';',
                                   words.split(' ', 1)[1] + ';'] + port.items
                     port.header = port.name
+        # A list of ports with names of their own goes with either style.
+        if all(port.listed for port in ports) and draw.random() < 0.6:
+            for port in ports:
+                port.items[:len(port.listed[1]) * 2] = port.listed[1]
+                port.header = port.listed[0]
         text.append(f'module dev_{name}(' + ', '.join(port.header for port in ports) + ');\n  ' +
                     '\n  '.join(item for port in ports for item in port.items) + '\nendmodule\n')
         for port in ports:

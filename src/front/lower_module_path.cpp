@@ -729,7 +729,7 @@ void Lowerer::prepareModulePaths() {
                         if (variable && inner != nullptr &&
                             inner->kind != ast::ExpressionKind::NamedValue)
                             continue;
-                        if (port || p->internalSymbol != symbol ||
+                        if (port || portSymbol(*p) != symbol ||
                             (p->direction != direction &&
                              p->direction != ast::ArgumentDirection::InOut))
                             continue;
@@ -866,7 +866,7 @@ void Lowerer::prepareModulePaths() {
                     // (VPI_SPEC.md, "Module paths, timing checks and their
                     // delays"); a net that is no port has none.
                     for (const auto* p : connectedPorts(cell.body)) {
-                        if (named == nullptr || p->internalSymbol != named) continue;
+                        if (named == nullptr || portSymbol(*p) != named) continue;
                         switch (p->direction) {
                             case ast::ArgumentDirection::In:
                                 declared.data->direction = sir::TerminalDirection::Input;

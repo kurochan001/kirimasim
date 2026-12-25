@@ -3372,7 +3372,7 @@ private:
                         std::ranges::find(texts, vpi::Decompile, &sir::ModelText::property);
                     names += (names.empty() ? "{" : ", ") +
                              (select == texts.end() ? rows_[signal].name : select->value);
-                    declare(part->internalSymbol, part->direction);
+                    declare(portSymbol(*part), part->direction);
                 }
                 text(joined, vpi::Decompile, names + "}");
                 link(port, vpi::LowConn, joined);
@@ -3384,7 +3384,7 @@ private:
                 else {
                     width = one.getType().isIntegral() ? one.getType().getBitWidth() : 0;
                     link(port, vpi::LowConn, inside(one, row));
-                    declare(one.internalSymbol, one.direction);
+                    declare(portSymbol(one), one.direction);
                 }
             }
             if (width > 1) {

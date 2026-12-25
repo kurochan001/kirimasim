@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The stochastic queues `$q_initialize`, `$q_add`, `$q_remove`, `$q_full` and `$q_exam` (20.15).
 - The sixteen PLA modeling tasks, `$async$and$array` to `$sync$nor$plane`, with personalities in the array and the plane format (20.16).
 - Extended VCD files: `$dumpports` writes the ports of module instances with their states and strengths, and `$dumpportsoff`, `$dumpportson`, `$dumpportsall`, `$dumpportslimit` and `$dumpportsflush` control each file (21.7.3, 21.7.4) ([WAVEFORM](docs/spec/WAVEFORM.md)).
+- Ports that a header with directions gives as `.p(expression)`, such as `module m(output .p(v[5:2]), input .q({a, s.b}))`, with selects, members and concatenations of nets and variables (23.2.2.2).
 - Delays in the declaration of an array of nets or of a structure net, as in `wire #2 w[3:0];` and `wire pair_t #(1, 2) p;`. Each element and each member is a net with that delay (6.7.1, 28.16).
 - Nets of unpacked structures and unions, such as `wire pair_t p;` and arrays of them. Each member is a net of the kind declared (6.7.1).
 - `inout` ports and `alias` join members of structure nets, slices of arrays of nets, and any other part that constant selects name (10.11, 23.3.3).
@@ -84,6 +85,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - An event control such as `@(s.a iff s.b)` and a `wait` see an assignment to a structure, an array or a concatenation as one change. They were evaluated after each member, with the old values of the others (9.4.2, 10.4, 11.4.12, #392).
+- A port of a part of a net, `.p(v[5:2])`, no longer connects the whole net when that has the width of the net outside, nor loses the delay of the net. Under `` `unconnected_drive `` an open one is pulled in the selected bits alone, and strengths pass it as they pass a port that is connected to a part (22.9, 23.2.2.1, 23.3.3, #393).
 - An event control on a two-state member of a packed structure with four-state members no longer wakes when the stored bits change from x to 0, which leaves the value of the member at 0 (7.2.1, 9.4.2, #383).
 - Reading an array of structures with an index outside the array, or with x or z bits in it, gives each member its declared initial value, as reading a queue or dynamic array did, and not the default of its type (7.4.5, 7.2.2, #382).
 - VPI gives the value of a slice of a multidimensional packed array, such as `s[2:1]` of `logic [3:0][7:0] s`, in an expression (11.5.1, 38.15, #380).
