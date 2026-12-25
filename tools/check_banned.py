@@ -36,6 +36,15 @@ just above carries a comment of the form
 (their iteration order is unspecified, so they must not affect results:
 not the kernel's, and not the SIR that front makes).
 
+Banned in every C++ file of src/, tests/ and tools/ (README.md, "Building"):
+the parts of C++23's library that the oldest supported compilers do not
+have, as only CI builds with those: libstdc++ 13 has no append_range and
+the like, std::from_range, ranges::to, flat_map, <print>, <generator>,
+<mdspan>, out_ptr or start_lifetime_as, and libc++ 18 no
+move_only_function, <stacktrace>, <spanstream>, most of the views of C++23
+or ranges::find_last, fold_left and iota (the status pages of both
+libraries, read on 2026-12-25). banned-ok waives this too.
+
 Violations are printed as file:line. Comments are not ignored: write the
 names differently in prose (for example, "shared pointer").
 """
@@ -97,6 +106,24 @@ SUITE_KNOWLEDGE = [
 # entry points that UVM's own DPI-C imports name, so these files may spell
 # those names; no other file may.
 UVM_PROVIDER = {"src/driver/uvm_dpi.cpp", "src/driver/uvm_hdl.cpp"}
+# What the oldest supported compilers lack, checked in all C++ files.
+NEW_LIBRARY = [
+    (re.compile(r"(?:\.|->)\s*(?:append|prepend|insert|assign|push|replace_with)_range"
+                r"(?:_after)?\s*\("
+                r"|\bfrom_range\b|\branges\s*::\s*(?:to\s*[<(]|(?:starts|ends)_with\b)"
+                r"|\bflat_(?:multi)?(?:map|set)\b|\bstd\s*::\s*(?:print(?:ln)?\s*\(|generator\b"
+                r"|mdspan\b|(?:in)?out_ptr\b|start_lifetime_as)"
+                r"|<(?:print|generator|mdspan|flat_map|flat_set)>"),
+     "libstdc++ 13"),
+    (re.compile(r"\bmove_only_function\b|<(?:stacktrace|spanstream)>"
+                r"|\bviews\s*::\s*(?:zip|zip_transform|adjacent|adjacent_transform|pairwise"
+                r"|pairwise_transform|enumerate|slide|chunk|stride|join_with|cartesian_product"
+                r"|as_const)\b"
+                r"|\branges\s*::\s*(?:find_last(?:_if(?:_not)?)?|fold_\w+|iota"
+                r"|shift_(?:left|right))\b"),
+     "libc++ 18"),
+]
+LIBRARY_DIRS = ("src", "tests", "tools")
 SUITE_WAIVER = re.compile(r"//\s*kirimasim:\s*banned-ok\s+\S")
 # Spelled with std::, through another name of the namespace or after a
 # using-directive: the name of the container is enough.
@@ -140,6 +167,20 @@ def check_file(path: Path, display: str) -> list[str]:
     return errors
 
 
+def check_library(path: Path, display: str) -> list[str]:
+    """The library features that the oldest supported compilers lack."""
+    errors = []
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    for i, line in enumerate(lines):
+        if SUITE_WAIVER.search(line) or (i > 0 and SUITE_WAIVER.search(lines[i - 1])):
+            continue
+        for pattern, library in NEW_LIBRARY:
+            if found := pattern.search(line):
+                errors.append(f"{display}:{i + 1}: {found[0].strip(' .->(<')} is not in {library}, "
+                              "which kirimasim supports")
+    return errors
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent,
@@ -162,6 +203,11 @@ def main() -> int:
         for path in sorted(src.rglob("*")):
             if path.is_file() and path.suffix in SUFFIXES:
                 errors += check_all_src(path, path.relative_to(args.root).as_posix())
+
+    for d in LIBRARY_DIRS:
+        for path in sorted((args.root / d).rglob("*")):
+            if path.suffix in SUFFIXES and path.is_file():
+                errors += check_library(path, path.relative_to(args.root).as_posix())
 
     for e in errors:
         print(e, file=sys.stderr)

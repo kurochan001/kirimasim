@@ -555,6 +555,43 @@ def banned_kernel(tmp: Path) -> None:
                    [sys.executable, str(TOOLS / "check_banned.py"), "--root", str(root)], want_ok)
 
 
+def banned_library(tmp: Path) -> None:
+    """What the libraries of the oldest supported compilers lack, in every
+    C++ file, and names that only look like it."""
+    for name, line, where, want_ok in [
+        ("append_range", "all.append_range(more);", "src/front", False),
+        ("append_range_pointer", "all->append_range(more);", "src/vm", False),
+        ("append_range_test", "all.append_range(more);", "tests/unit", False),
+        ("append_range_tool", "all.append_range(more);", "tools", False),
+        ("insert_range", "all.insert_range(all.begin(), more);", "src/kernel", False),
+        ("from_range", "std::vector v(std::from_range, more);", "src/sir", False),
+        ("ranges_to", "auto v = more | std::ranges::to<std::vector>();", "src/front", False),
+        ("ranges_to_deduced", "auto v = std::ranges::to<std::vector<int>>(more);", "src/sir", False),
+        ("flat_map", "std::flat_map<int, int> m;", "src/front", False),
+        ("print", 'std::println("{}", x);', "src/driver", False),
+        ("generator", "#include <generator>", "src/front", False),
+        ("out_ptr", "open(std::out_ptr(p));", "src/driver", False),
+        ("move_only_function", "std::move_only_function<void()> f;", "src/front", False),
+        ("zip", "for (auto [a, b] : std::views::zip(x, y)) {}", "src/front", False),
+        ("enumerate", "for (auto [i, x] : std::views::enumerate(y)) {}", "tests/unit", False),
+        ("find_last", "std::ranges::find_last(x, 1);", "src/front", False),
+        ("fold_left", "std::ranges::fold_left(x, 0, std::plus{});", "src/analysis", False),
+        ("waived", "// kirimasim: banned-ok behind a test macro\nall.append_range(more);",
+         "src/front", True),
+        ("own_name", "const auto range = appendRange(all, more);", "src/front", True),
+        ("string_find_last", "const auto dot = name.find_last_of('.');", "src/front", True),
+        ("contains", "std::ranges::contains(all, 1);", "src/front", True),
+        ("expected", "std::expected<int, int> e;", "src/front", True),
+        ("printf", 'std::printf("%d", x);', "src/driver", True),
+        ("chunk_by", "x | std::views::chunk_by(same);", "src/front", True),
+    ]:
+        root = tmp / ("library_" + name)
+        (root / where).mkdir(parents=True)
+        (root / where / "x.cpp").write_text(line + "\n", encoding="utf-8")
+        expect(f"check_banned {name} in {where}",
+               [sys.executable, str(TOOLS / "check_banned.py"), "--root", str(root)], want_ok)
+
+
 def banned_state(tmp: Path) -> None:
     """RUNTIME_ABI.md 9.3: outside inputs, ending the process and the
     process's output, banned in src/ but the driver; abort and the like,
@@ -1349,6 +1386,7 @@ def main() -> int:
         diagnostic_profiles(tmp)
         banned(tmp)
         banned_kernel(tmp)
+        banned_library(tmp)
         banned_state(tmp)
         global_state(tmp)
         svtests_judgment()
