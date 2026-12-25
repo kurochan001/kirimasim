@@ -83,3 +83,7 @@ The upstream base stays at `93c005b9`. [Patches 63 to 65](slang-patches.md) move
 ## Tag kirimasim-93c005b9-9 (2026-12-25)
 
 The upstream base stays at `93c005b9`. [Patches 66 to 69](slang-patches.md) move the pin to [`c20764af`](https://github.com/kurochan001/slang/commit/c20764af4ca84652769ee8de851a957e152c5de1). The four reports are held. No expected result of slang's unit tests changes, and all 3,185 cases pass, 3 of them new.
+
+## Tag kirimasim-93c005b9-10 (2026-12-25)
+
+The upstream base stays at `93c005b9`. [Patch 70](slang-patches.md) moves the pin to [`0e3e7680`](https://github.com/kurochan001/slang/commit/0e3e7680b35046d5200467d33feecca66182903c). Its report is held. No expected result of slang's unit tests changes, and all 3,186 cases pass, 1 of them new.
