@@ -835,6 +835,15 @@ bool leftBounds(const Design& d, std::span<const Operand> indices, std::span<con
     }
     return true;
 }
+/// Whether indices, one of each dimension, name an element, or the array of
+/// the shape `expected` that it begins: its other indices are then the left
+/// bounds (SIR_SPEC.md 5.8, 8).
+bool namesShape(const Design& d, std::span<const Operand> indices,
+                std::span<const ArrayDim> declared, std::span<const ArrayDim> expected) {
+    return indices.size() == declared.size() && expected.size() <= declared.size() &&
+           sameDimensions(declared.last(expected.size()), expected) &&
+           leftBounds(d, indices.last(expected.size()), declared.last(expected.size()));
+}
 }  // namespace
 
 bool classReferenceShape(const Design& d, std::span<const FrameVar> frame,
@@ -875,14 +884,23 @@ bool classReferenceShape(const Design& d, std::span<const FrameVar> frame,
                 found = true;
                 if (in.type.kind != TypeKind::Ref || in.type.object == kNone || in.operands.empty())
                     return false;
-                // One handle in an object or in a container (5.8).
-                if (in.op == Op::ObjectRef || in.op == Op::ContainerCell ||
-                    in.op == Op::AssocCell) {
+                // One handle in a container (5.8).
+                if (in.op == Op::ContainerCell || in.op == Op::AssocCell) {
                     if (!expected.empty()) return false;
                     origin = true;
                     continue;
                 }
                 const auto& base = in.operands[0];
+                if (in.op == Op::ObjectRef) {
+                    // One in an object, or a fixed array of them there.
+                    if (in.operands.size() < 2 || base.id >= d.classes.size() ||
+                        base.member >= d.classes[base.id].fields.size() ||
+                        !namesShape(d, std::span(in.operands).subspan(2),
+                                    d.classes[base.id].fields[base.member].dims, expected))
+                        return false;
+                    origin = true;
+                    continue;
+                }
                 const std::vector<ArrayDim>* dims = nullptr;
                 if (base.kind == Operand::Kind::Frame && base.id < frame.size())
                     dims = &frame[base.id].dims;
@@ -895,18 +913,11 @@ bool classReferenceShape(const Design& d, std::span<const FrameVar> frame,
                         frame[base.id].type.object == kNone || !sameDimensions(*dims, expected))
                         return false;
                 } else if (in.op == Op::RefMake) {
-                    // Without indices the whole array, with all of them an
-                    // element, or the array that it begins: its other
-                    // indices are then the left bounds (SIR_SPEC.md 8).
+                    // Without indices it is the whole array (SIR_SPEC.md 8).
                     const auto indices = std::span(in.operands).subspan(1);
-                    const std::span declared(*dims);
-                    if (indices.empty()) {
-                        if (!sameDimensions(declared, expected)) return false;
-                    } else if (indices.size() != declared.size() ||
-                               expected.size() >= declared.size() ||
-                               !sameDimensions(declared.last(expected.size()), expected) ||
-                               !leftBounds(d, indices.last(expected.size()),
-                                           declared.last(expected.size())))
+                    if (indices.empty() ? !sameDimensions(*dims, expected)
+                                        : expected.size() >= dims->size() ||
+                                              !namesShape(d, indices, *dims, expected))
                         return false;
                 } else
                     return false;

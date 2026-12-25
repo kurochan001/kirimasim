@@ -1266,7 +1266,7 @@ Val Lowerer::objectReference(const Place& place, bool isConst, slang::SourceLoca
     // A fixed array is named by its first element, as in refTo.
     for (std::size_t d = place.indices.size(); d < field.dims.size(); ++d)
         args.push_back(
-            constant(sir::s2(32), static_cast<std::uint64_t>(std::int64_t{field.dims[d].left})).op);
+            constant(sir::s2(64), static_cast<std::uint64_t>(std::int64_t{field.dims[d].left})).op);
     return emit(Op::ObjectRef, sir::refTypeOf(type, isConst), std::move(args), sl);
 }
 }  // namespace kirimasim::front

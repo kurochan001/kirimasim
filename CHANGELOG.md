@@ -100,6 +100,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A design that calls `$sdf_annotate` runs with an inout port whose net a port further inside joins to a net of another kind, such as `trireg` or `wand`, and with a port made of several signals, such as `.p({a, b})`. Both stopped with an internal error (23.3.3.7, 23.2.2.1, 32.4.4, #373).
 - `%p` prints containers of structures that have a container as a member, such as `'{'{a:1, q:'{2, 3}}}`, which stopped with an internal error (#377), and containers of containers of structures, such as `rec q[$][$]` (21.2.1.7).
 - `push_back`, `push_front`, `insert` and `pop_front` of a queue whose elements are containers of structures take and give a whole element (7.10.2).
+- An array of class handles that is a property of an object, or a row of one, can be passed by reference. It stopped with an internal error (13.5.2, #386).
 
 ## [0.7.3] - 2026-12-24
 

@@ -783,6 +783,35 @@ TEST(ClassSir, AReferenceToAHandleInTheHeapNamesOneHandle) {
     }
 }
 
+TEST(ClassSir, AReferenceToAnArrayOfHandlesInAnObjectNamesTheRowThatItBegins) {
+    // object.ref has every index: those of an array that is the argument are
+    // its left bounds (SIR_SPEC.md 5.8).
+    struct Case {
+        std::vector<ArrayDim> formal;
+        std::uint64_t first;
+        std::uint64_t last;
+        bool valid;
+    };
+    const std::vector<ArrayDim> whole{{0, 2}, {5, 4}};
+    for (const Case& c :
+         {Case{whole, 0, 5, true}, Case{{{2, 0}, {1, 0}}, 0, 5, true}, Case{whole, 1, 5, false},
+          Case{whole, 0, 4, false}, Case{{{5, 4}}, 1, 5, true}, Case{{{5, 4}}, 1, 4, false},
+          Case{{{5, 3}}, 0, 5, false}, Case{{}, 1, 4, true}}) {
+        Fixture f;
+        const auto held = classType(ClassId{1});
+        f.d.classes[1].fields[1].type = held;
+        f.d.classes[1].fields[1].dims = whole;
+        const auto object = f.emit(Op::Load, held, {Operand::slot(SlotId{0})});
+        const auto reference = f.emit(Op::ObjectRef, classRefType(ClassId{1}),
+                                      {Operand::classField({ClassId{1}, 1}), object,
+                                       f.constant(s2(64), c.first), f.constant(s2(64), c.last)});
+        const auto callee = f.refFunction(Direction::Ref, c.formal);
+        f.emit(Op::Call, voidType(), {Operand::subroutine(callee), reference});
+        EXPECT_EQ(errors(f.d).empty(), c.valid)
+            << c.formal.size() << ' ' << c.first << ' ' << c.last << ": " << errors(f.d);
+    }
+}
+
 TEST(ClassSir, ReadOnlyClassReferencesCannotBeDowngradedStoredOrPassedAsMutableRefs) {
     for (const bool readonly : {false, true}) {
         Fixture f;
