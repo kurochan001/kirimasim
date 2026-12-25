@@ -324,7 +324,7 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::objectItems(std::uint64_t token
                 }
             level = std::move(next);
         }
-        items.append_range(level);
+        items.insert(items.end(), level.begin(), level.end());
     }
     return items;
 }

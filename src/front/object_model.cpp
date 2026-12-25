@@ -217,7 +217,10 @@ public:
             finish(method);
         std::map<Source, std::vector<sir::ModelHome>> homes;
         for (const auto& [symbol, places] : l_.homes_)
-            if (classAround(*symbol) != nullptr) homes[origin(*symbol)].append_range(places);
+            if (classAround(*symbol) != nullptr) {
+                auto& all = homes[origin(*symbol)];
+                all.insert(all.end(), places.begin(), places.end());
+            }
         for (const auto& [row, source] : variables_)
             if (const auto known = homes.find(source); known != homes.end())
                 execution(row).homes = known->second;
@@ -2290,8 +2293,10 @@ private:
                 if (const auto known = l_.statementPlaces_.find(part);
                     known != l_.statementPlaces_.end() && source.first != nullptr) {
                     auto& all = places[source].marks;
-                    for (std::size_t mark = 0; mark < all.size(); ++mark)
-                        all[mark].append_range(known->second.marks[mark]);
+                    for (std::size_t mark = 0; mark < all.size(); ++mark) {
+                        const auto& more = known->second.marks[mark];
+                        all[mark].insert(all[mark].end(), more.begin(), more.end());
+                    }
                 }
             };
             const auto add = [&](const auto& part) { take(sourceOf(part), &part); };

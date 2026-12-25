@@ -874,7 +874,9 @@ TEST(PropertyEngine, StepsJoinAcrossACollection) {
         ASSERT_EQ(steps[0].read.size(), 1U);
         EXPECT_EQ(steps[0].read[0], (std::pair{1U, trace.at < 2000}));
         last = steps[0].to;
-        if (trace.at < 2000) ASSERT_GT(last, 1U);
+        if (trace.at < 2000) {
+            ASSERT_GT(last, 1U);
+        }
     }
     ASSERT_EQ(out.size(), 1U);
     EXPECT_EQ(out[0].outcome, PropertyEngine::Outcome::Fail);

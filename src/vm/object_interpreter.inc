@@ -121,8 +121,10 @@ std::vector<std::uint64_t> waitingOn(std::uint64_t object) {
     if (state == syncStates_.end()) return threads;
     for (const auto& waiter : state->second.waiters)
         if (isThread(*waiter.frame)) threads.push_back(waiter.frame->thread);
-    if (state->second.changed != kernel::kNone)
-        threads.append_range(threadsWaiting(state->second.changed));
+    if (state->second.changed != kernel::kNone) {
+        const auto changed = threadsWaiting(state->second.changed);
+        threads.insert(threads.end(), changed.begin(), changed.end());
+    }
     return threads;
 }
 /// The run has made an object, or a copy of one.

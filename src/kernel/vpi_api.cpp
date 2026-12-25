@@ -2425,7 +2425,8 @@ extern "C" void vpi_put_delays(vpiHandle handle, p_vpi_delay delay) {
             // 32.4.4: what is written to a load is written to the loads
             // inside it. The limits that nobody has given stay percentages.
             auto points = request->timing->loads;
-            points.append_range(scheduler.loadPointsBelow(points));
+            const auto below = scheduler.loadPointsBelow(points);
+            points.insert(points.end(), below.begin(), below.end());
             for (const auto point : points) {
                 const auto had = scheduler.modulePathLimits(*scheduler.loadPointPath(point));
                 error = scheduler.writeLoadPoint(point, *spread, limits ? *limits : *had);
