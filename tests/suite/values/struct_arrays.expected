@@ -14,4 +14,4 @@ wakes 1
 foreach 100 101 102
 nba before 101
 nba after 7
-outside 0 0 xxxxxxxx
+outside 0 7 xxxxxxxx

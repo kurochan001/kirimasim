@@ -13,7 +13,8 @@
 // Icarus Verilog 13.0 accepts no unpacked structures. The other lines match
 // Verilator 5.052; it has two states, so "compare x" sees no x, and for
 // "outside" it writes and reads element 1, where 7.4.5 ignores a write
-// outside the array and reads the default of the element's type.
+// outside the array and reads the default of the element's type, in which a
+// member with a declared initial value has that value (Table 7-1).
 module top;
   typedef struct { int x; int y = 7; logic [7:0] tag; } point_t;
   typedef struct { point_t ends [2]; byte data [3]; } line_t;
