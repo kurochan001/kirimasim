@@ -112,8 +112,10 @@ def files():
         name = f"{construct}_{reach}"
         out[f"{name}.sv"], table[name] = cell(source(construct, reach), CONSTRUCTS[construct][1],
                                               reach != "unreached")
-        # These declarations execute in every reached context (18.4.2, 18.5.4, 18.5.7.1).
-        if construct in ("randc", "rand_array", "rand_queue", "foreach", "unique") and reach != "unreached":
+        # These declarations execute in every reached context (18.4.2, 18.5.4, 18.5.7.1,
+        # 18.5.10, 18.5.13.2).
+        if (construct in ("randc", "rand_array", "rand_queue", "foreach", "unique",
+                          "static_block", "disable_soft") and reach != "unreached"):
             table[name] = {"errors": [], "stdout": ""}
     subset = ["class item;", "  rand bit [3:0] a, b;", "endclass", "module top;",
               "  item o = new;", "  initial void'(@o.randomize(a));", "endmodule"]

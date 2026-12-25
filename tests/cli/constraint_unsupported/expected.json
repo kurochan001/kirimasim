@@ -1,31 +1,16 @@
 {
  "cells": {
   "disable_soft_derived": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 7,
-     "message": "unsupported: disable soft (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "disable_soft_handle": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 7,
-     "message": "unsupported: disable soft (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "disable_soft_member": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 7,
-     "message": "unsupported: disable soft (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "disable_soft_unreached": {
    "errors": [],
@@ -233,31 +218,16 @@
    "stdout": ""
   },
   "static_block_derived": {
-   "errors": [
-    {
-     "column": 21,
-     "line": 6,
-     "message": "unsupported: static constraint block (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "static_block_handle": {
-   "errors": [
-    {
-     "column": 21,
-     "line": 6,
-     "message": "unsupported: static constraint block (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "static_block_member": {
-   "errors": [
-    {
-     "column": 21,
-     "line": 6,
-     "message": "unsupported: static constraint block (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "static_block_unreached": {
    "errors": [],
