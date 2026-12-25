@@ -236,7 +236,8 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
             design_.classes[id.index()].fields.push_back(
                 {std::string(property.name), value, std::move(dims), declared,
                  property.flags.has(ast::VariableFlags::Const),
-                 property.getInitializer() != nullptr || value.kind == sir::TypeKind::Event,
+                 property.getInitializer() != nullptr || hasMemberDefaults(property.getType()) ||
+                     value.kind == sir::TypeKind::Event,
                  random});
         } catch (const Unsupported&) {
             // Reported at the property (CLI.md 5). Each property recovers, as
@@ -695,8 +696,8 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
                 operands.push_back(emit(Op::EventNew, event, {}, field.location).op);
             emitVoid(Op::ObjectInit, std::move(operands), field.location);
         };
-        if (init == nullptr && !(structure && (hasMemberDefaults(field.getType()) ||
-                                               hasEventLeaves(field.getType())))) {
+        const bool defaults = hasMemberDefaults(field.getType());
+        if (init == nullptr && !defaults && !(structure && hasEventLeaves(field.getType()))) {
             std::vector<sir::ArrayDim> dims;
             if (const auto found = classFields_.find(&field);
                 found != classFields_.end() && arrayElement(field.getType(), dims).isEvent())
@@ -713,7 +714,7 @@ void Lowerer::beginClassConstructor(const ast::ClassType& type, slang::SourceLoc
                          field.location);
             continue;
         }
-        if (structure) {
+        if (structure || (init == nullptr && defaults)) {
             // A structure's leaves, each initialized as a field of its own:
             // from the property's initializer, or else from its members'
             // defaults (7.2.2), which memberDefaults gives as it gives those
@@ -870,8 +871,9 @@ std::optional<Lowerer::Place> Lowerer::classPlace(const ast::Expression& express
         const auto* symbol = namedSymbol(*object);
         if (symbol && findFrameVar(*symbol) == sir::FrameVarId{0}) place.frame = sir::FrameVarId{0};
     }
+    const ast::Type* type = &property->getType();
     for (auto it = indices.rbegin(); it != indices.rend(); ++it)
-        place.indices.push_back(lowerClassReference(**it).op);
+        addIndex(place, lowerClassReference(**it), type);
     place.type = design_.classes[id.declaring.index()].fields[id.index].type;
     return place;
 }

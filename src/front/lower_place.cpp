@@ -81,6 +81,7 @@ std::optional<ArrayAccess> arrayAccess(const ast::Expression& e) {
 
 Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocation sl) {
     if (auto property = classPlace(lhs, sl)) return *property;
+    if (overlayAround(lhs) != nullptr) return overlaidPlace(lhs, sl);
     Place p;
     switch (lhs.kind) {
         case ast::ExpressionKind::NamedValue:
@@ -569,11 +570,15 @@ Val Lowerer::selectedBits(const Place& p, Val all, slang::SourceLocation sl) {
         all = emit(Op::Partsel, integral(sir::isFourState(all.type), false, p.windowWidth),
                    {all.op, constant(sir::u2(32), p.windowLsb).op}, sl);
     const Val pos = p.pos ? *p.pos : constant(sir::s2(64), static_cast<std::uint64_t>(p.lsb));
+    const auto select = [&](Type bits) {
+        return emit(p.width == 1 ? Op::Bitsel : Op::IdxPartsel, bits, {all.op, pos.op}, sl);
+    };
+    // A real member of a union (SIR_SPEC.md 4.5).
+    if (isReal(p.type))
+        return realOfBits(select(integral(sir::isFourState(all.type), false, p.width)), p.type, sl);
     // The bits are unsigned (11.8.1). An element of a row (SIR_SPEC.md 4.3)
     // has the sign of its type.
-    const Type bits = integral(sir::isFourState(p.type), false, p.width);
-    return coerce(emit(p.width == 1 ? Op::Bitsel : Op::IdxPartsel, bits, {all.op, pos.op}, sl),
-                  p.type, sl);
+    return coerce(select(integral(sir::isFourState(p.type), false, p.width)), p.type, sl);
 }
 
 Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {
@@ -649,6 +654,15 @@ Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {
 
 void Lowerer::storePlace(const Place& p, const Val& v, bool nonblocking, slang::SourceLocation sl,
                          std::optional<Val> delay, EventNbaCapture* event) {
+    if (p.copied) unsupported(sl, "a write to this part of a union");
+    if (p.kind == Place::Kind::Bits && isReal(p.type)) {
+        // A real member of a union (SIR_SPEC.md 4.5).
+        Place bits = p;
+        bits.type = integral(sir::isFourState(homeType(p)), false, p.width);
+        storePlace(bits, coerce(bitsOfReal(coerce(v, p.type, sl), sl), bits.type, sl), nonblocking,
+                   sl, std::move(delay), event);
+        return;
+    }
     // Each part of a concatenation is a target of its own (11.4.12).
     if (p.virtualMember && p.kind != Place::Kind::Concat && (nonblocking || delay || event)) {
         if (event != nullptr) {

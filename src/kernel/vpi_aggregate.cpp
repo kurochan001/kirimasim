@@ -133,6 +133,21 @@ bool Vpi::Impl::fourState(std::uint32_t type) const {
     }
 }
 
+/// The type of the elements below every unpacked dimension.
+std::uint32_t Vpi::Impl::innermost(std::uint32_t type) const {
+    while (type < model.size() && model[type].type == vpiArrayTypespec)
+        type = linked(model[type], vpiElemTypespec);
+    return type;
+}
+
+/// Whether a type is a structure or a union that is not packed.
+bool Vpi::Impl::separate(std::uint32_t type) const {
+    if (type >= model.size()) return false;
+    const auto& spec = model[type];
+    return (spec.type == vpiStructTypespec || spec.type == vpiUnionTypespec) &&
+           numbered(spec, vpiPacked) == 0;
+}
+
 std::pair<std::int64_t, std::int64_t> Vpi::Impl::bounds(std::uint32_t range) const {
     const auto bound = [&](int side) {
         const auto constant = linked(model[range], side);
@@ -204,9 +219,24 @@ vpiHandle Vpi::Impl::packedMember(vpiHandle whole, std::uint32_t field) {
     part.binding.slot.lsb += static_cast<std::uint32_t>(*offset);
     part.type.width = part.binding.slot.width = static_cast<std::uint32_t>(*size);
     part.type.signedValue = numbered(row, vpiSigned).value_or(0) != 0;
-    part.type.four = fourState(linked(row, vpiTypespec));
     part.indexed = part.packedSelection = part.entry = part.selected = false;
-    shape(part, linked(row, vpiTypespec));
+    auto type = linked(row, vpiTypespec);
+    if (type < model.size() && model[type].type == vpiArrayTypespec)
+        for (const auto range : typeParts(type, vpiRange)) {
+            const auto [left, right] = part.dimensions.emplace_back(bounds(range));
+            part.type.width /= static_cast<std::uint32_t>(std::abs(left - right)) + 1;
+        }
+    type = innermost(type);
+    part.overlaid = false;
+    part.binding.slot.width = part.type.width;
+    part.type.four = fourState(type);
+    part.type.real = type < model.size() && (model[type].type == vpiRealTypespec ||
+                                             model[type].type == vpiShortRealTypespec);
+    shape(part, type);
+    if (!part.dimensions.empty()) {
+        part.elementKind = std::exchange(part.kind, vpiArrayVar);
+        part.overlaid = true;
+    }
     Object made;
     made.kind = Kind::Bound;
     made.parent = parent;
@@ -360,7 +390,7 @@ std::optional<PLI_INT32> Vpi::Impl::aggregateNumber(vpiHandle handle, PLI_INT32 
         }
         // 37.17, details 9 and 20.
         case vpiSize:
-            return whole && at.structure && !at.managed
+            return whole && ((at.structure && !at.managed) || at.overlaid)
                        ? std::optional(static_cast<PLI_INT32>(
                              typeParts(typeOf(handle), vpiTypespecMember).size()))
                        : std::nullopt;

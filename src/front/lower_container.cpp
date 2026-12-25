@@ -73,7 +73,9 @@ bool changesOnlyBounds(const ast::Expression& e) {
 
 Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
     const auto& array = type.getCanonicalType().as<ast::AssociativeArrayType>();
-    return associativeRow(indexType(type), typeOf(array.elementType, sl), sl);
+    const Type element = typeOf(array.elementType, sl);
+    return associativeRow(indexType(type), element, sl,
+                          ownElementDefault(array.elementType, element, sl));
 }
 
 // The associative row of a key type and an element type: also the member
@@ -234,7 +236,14 @@ Type Lowerer::containerType(const ast::Type& type, slang::SourceLocation sl) {
         unsupported(sl, "dynamic container element of type '" + element.toString() + "'");
     const auto bound = queue ? canonical.as<ast::QueueType>().maxBound : 0;
     const std::uint64_t capacity = bound == 0 ? 0 : std::uint64_t{bound} + 1;
-    return containerRow(queue, value, capacity, fixed, sir::kNone, sl);
+    return containerRow(queue, value, capacity, fixed, ownElementDefault(element, value, sl), sl);
+}
+
+sir::ConstId Lowerer::ownElementDefault(const ast::Type& element, Type value,
+                                        slang::SourceLocation sl) {
+    // Only a union has a default of its own as a single value (7.3).
+    if (!isOverlay(element) || !hasMemberDefaults(element)) return sir::kNone;
+    return memberElementDefault({"", &element, {}, true, nullptr, true}, value, sl);
 }
 
 // The row of a queue (with its capacity, 0 for none) or a dynamic array of
@@ -363,11 +372,13 @@ Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& 
 sir::ConstId Lowerer::memberElementDefault(const Leaf& leaf, Type member,
                                            slang::SourceLocation sl) {
     if (!leaf.initialized) return sir::kNone;
-    if (leaf.value == nullptr)
+    if (leaf.value == nullptr && !leaf.own)
         unsupported(sl, "container of unpacked structures with a member default that is not a "
                         "constant");
     // A fixed member occupies one integral cell (SIR_SPEC.md 4.2, 4.3).
     // The first declared element occupies the high end, as in packRow.
+    const auto given =
+        storedConstant(*leaf.type, leaf.own ? leaf.type->getDefaultValue() : *leaf.value, sl);
     std::optional<slang::ConstantValue> packed;
     if (const auto row = packedRow(*leaf.type, sl)) {
         const auto width = row->row.leaf.width;
@@ -385,12 +396,12 @@ sir::ConstId Lowerer::memberElementDefault(const Leaf& leaf, Type member,
                 unsupported(sl, "a fixed array member default of this element type");
             elements.push_back(item.integer());
         };
-        append(append, *leaf.value);
+        append(append, given);
         if (elements.size() != member.width / width)
             unsupported(sl, "a fixed array member default of this size or type");
         packed.emplace(slang::SVInt::concat(elements));
     }
-    const slang::ConstantValue& value = packed ? *packed : *leaf.value;
+    const slang::ConstantValue& value = packed ? *packed : given;
     if (sir::isContainer(member))
         unsupported(sl, "container of unpacked structures with a default of a container member");
     if (member.kind == sir::TypeKind::String) {
@@ -839,6 +850,11 @@ std::vector<Val> Lowerer::conditionalContainers(
         for (const Type& type : types)
             none.push_back(constant(type, 0));
         leave(none);
+    } else if (sir::isIntegral(types.front())) {
+        // Unions are equal or not as a whole (11.4.11).
+        const auto same = emit(Op::Ceq, sir::u2(1), {left.front().op, right.front().op}, sl);
+        leave(
+            {emit(Op::Select, types.front(), {same.op, left.front().op, defaults.front().op}, sl)});
     } else
         leave(mergeContainerConditional(left, right, defaults, sl));
     setBlock(done);

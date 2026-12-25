@@ -229,6 +229,48 @@ TEST(PatternSir, PackedMembersUseTheirOffsetsWidthsStatesAndSigns) {
     expectOutput(p, "'{high:-3, low:5}\n'{-3, 5}\n'{first:5}\n");
 }
 
+TEST(PatternSir, AnOverlayShowsItsFirstMemberFromItsLowestBits) {
+    // SIR_SPEC.md 4.5, 5.9: the single values of the member follow each other
+    // from bit 0 of the vector, a real as its bits.
+    Program p;
+    PatternLayout arr;
+    arr.kind = Kind::Array;
+    arr.element = p.leaf(s2(8));
+    arr.count = 2;
+    PatternLayout record;
+    record.kind = Kind::Record;
+    record.members = {{"a", p.layout(arr)},
+                      {"f", p.leaf({TypeKind::ShortReal, 0}, Kind::Real)},
+                      {"n", p.leaf(u4(4))}};
+    const auto structure = p.layout(record);
+    PatternLayout overlay;
+    overlay.kind = Kind::Overlay;
+    overlay.value = u4(70);
+    overlay.members = {{"s", structure}};
+    const auto root = p.layout(overlay);
+    // The x in a two-state element converts to 0, and that in `n` stays.
+    const auto bits = std::uint64_t{std::bit_cast<std::uint32_t>(1.5F)} << 16U | 0xfe07U;
+    const auto value = p.constant(u4(70), {bits | std::uint64_t{0xf} << 48U, 0x3f},
+                                  {std::uint64_t{0xf} << 48U | 2, 0});
+    p.print(p.format(root, {value}));
+    p.print(p.format(root, {value}, true));
+    p.end();
+    expectOutput(p, "'{s:'{a:'{5, -2}, f:1.5, n:x}}\n'{'{'{5, -2}, 1.5, x}}\n");
+    const auto rejected = [&](const auto& change) {
+        const auto saved = p.d.patterns[root.index()];
+        change(p.d.patterns[root.index()]);
+        EXPECT_FALSE(verify(p.d).empty());
+        p.d.patterns[root.index()] = saved;
+    };
+    ASSERT_TRUE(verify(p.d).empty());
+    rejected([](auto& l) { l.members.clear(); });
+    rejected([](auto& l) { l.members.push_back(l.members.front()); });
+    rejected([](auto& l) { l.value.width = 51; });  // One bit fewer than the member.
+    const auto string = p.leaf({TypeKind::String, 0}, Kind::String);
+    ASSERT_TRUE(verify(p.d).empty());
+    rejected([&](auto& l) { l.members.front().layout = string; });
+}
+
 TEST(PatternSir, NestedContainersEmptyAndPackedElementViews) {
     Program p;
     const Type elem = u4(65);

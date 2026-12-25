@@ -961,6 +961,12 @@ add_test(NAME cli/stream_ranges
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/stream_ranges PROPERTIES LABELS Cli)
 
+# IEEE 1800-2023 7.3: unions that are neither packed nor tagged.
+add_test(NAME cli/untagged_unions
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_union_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/untagged_unions PROPERTIES LABELS Cli)
+
 # IEEE 1800-2023 7.8: keys of any type and the wildcard index.
 add_test(NAME cli/associative_keys
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_key_tests.py

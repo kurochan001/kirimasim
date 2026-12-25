@@ -230,6 +230,23 @@ private:
     std::span<const ast::FieldSymbol* const> fields_;
     const ast::Type* tag_ = nullptr;
 };
+/// Whether a type is a union that is neither packed nor tagged, which is one
+/// vector (SIR_SPEC.md 4.5).
+bool isOverlay(const ast::Type& type);
+/// The bits that a value of a type takes in such a union, without gaps, and
+/// where a member of a structure or a union begins in them (SIR_SPEC.md 4.5);
+/// 0 for a type that none can have.
+std::uint64_t overlaidBits(const ast::Type& type);
+std::uint64_t overlaidStart(const ast::FieldSymbol& member, const ast::Type& container);
+/// The innermost expression of such a type that `part` names a member of,
+/// directly or through structures and fixed-size arrays; null for any other.
+const ast::Expression* overlayAround(const ast::Expression& part);
+const ast::Type& firstMember(const ast::Type& overlay);
+/// Whether a type is such a union or has one in it.
+bool hasOverlay(const ast::Type& type);
+/// The bits that a fixed-size type has in a stream (11.4.14.1): of such a
+/// union, those of its first member.
+std::uint64_t streamWidth(const ast::Type& type);
 /// The unpacked structure or tagged union that a type is.
 std::optional<Record> recordOf(const ast::Type& t);
 /// The unpacked structure or tagged union that a type is, or that a
@@ -255,6 +272,9 @@ struct Leaf {
     /// initializer to a constant, and when an initializer of an array of
     /// structures gives it, as that array's elements have no one value.
     const slang::ConstantValue* value = nullptr;
+    /// When initialized, that it is the default value of a union's own type
+    /// (7.3) and no enclosing declaration that gives the value.
+    bool own = false;
 };
 /// The leaves of a type, in declaration order (SIR_SPEC.md 4.2). `value` is
 /// the constant that an enclosing member declaration gives `t`, if any.
@@ -270,7 +290,8 @@ std::uint32_t leafCount(const ast::Type& t);
 /// The number of leaves before member f of a structure.
 std::uint32_t leafOffset(const Record& st, const ast::FieldSymbol& f);
 /// Whether an unpacked structure type gives some member a default value
-/// (7.2.2), itself or in a nested structure.
+/// (7.2.2), itself or in a nested structure, or an untagged union its first
+/// member (7.3). memberDefaults gives a variable of the type these values.
 bool hasMemberDefaults(const ast::Type& t);
 /// Whether a type is the built-in std::process class (SCHEDULER_SPEC.md 10.6),
 /// the one built-in class kirimasim supports (SIR_SPEC.md 7.7).
@@ -794,6 +815,9 @@ public:
     /// `leaf`, or none: the leaf's default (7.2.2), held only where it changes
     /// what an element holds (SIR_SPEC.md 4.3).
     sir::ConstId memberElementDefault(const Leaf& leaf, sir::Type member, slang::SourceLocation sl);
+    /// The same of a container whose elements are single values.
+    sir::ConstId ownElementDefault(const ast::Type& element, sir::Type value,
+                                   slang::SourceLocation sl);
     /// The members' values that pop_front or pop_back of a queue of structures
     /// takes out (SIR_SPEC.md 4.2); false when the call is no such pop.
     bool structContainerPop(const ast::Expression& e, std::vector<Val>& out,
@@ -1037,6 +1061,9 @@ public:
     /// Narrow the base value's read to its static storage prefix, without
     /// changing the emitted value operations or selector reads.
     void narrowRead(const ast::Expression& e, const ast::Expression& base, std::size_t firstRead);
+    /// Whether a read of `e`, a part of `base`, takes only a part of what a
+    /// read of `base` adds to an implicit sensitivity (11.5.3).
+    bool readsStaticPrefix(const ast::Expression& e, const ast::Expression& base);
     /// Whether an expression selects a part of a member of a tagged union.
     static bool throughTag(const ast::Expression& e);
     /// The read of a leaf of an unpacked variable in slots, selected by
@@ -1074,6 +1101,9 @@ public:
     /// constant past the end when a constant index is outside the range.
     Val bitPosition(const ast::Expression& selector, const slang::ConstantRange& r,
                     std::uint32_t elemWidth);
+    /// The same of an index that has been evaluated.
+    Val indexPosition(Val index, const slang::ConstantRange& r, std::uint32_t elemWidth,
+                      slang::SourceLocation sl);
     /// The bits a part-select covers: a run-time position, or a constant
     /// lsb, and the width.
     struct Part {
@@ -1201,6 +1231,7 @@ public:
         /// The tags of the tagged unions around it, which a read of it
         /// reads as well (11.9) and a write does not.
         std::vector<NotedRead> tags;
+        bool copied = false;              ///< Of a Storage that is a copy: not a target.
         std::vector<MissedIndex> missed;  ///< As of a Storage.
         /// The frame variable, or ref argument, that an Element or Bits
         /// place of home Frame or Ref lives in.
@@ -1590,8 +1621,9 @@ public:
     /// A constant of any width, least significant word first.
     Val constantWords(sir::Type t, std::vector<std::uint64_t> a, std::vector<std::uint64_t> b);
     Val realConstant(sir::Type t, double d);
-    /// The IEEE 754 bits of a real value, as $realtobits gives them.
+    /// The IEEE 754 bits of a real value, as $realtobits gives them, and back.
     Val bitsOfReal(const Val& real, slang::SourceLocation sl);
+    Val realOfBits(const Val& bits, sir::Type real, slang::SourceLocation sl);
     Val stringConstant(std::string bytes);
     /// Lowers a string method call (6.16) or a call of $sformatf.
     std::optional<Val> lowerStringCall(const ast::CallExpression& call, slang::SourceLocation sl);
@@ -1719,7 +1751,75 @@ public:
         /// The tags of the tagged unions around it, which a read of it
         /// reads as well (11.9) and a write does not.
         std::vector<NotedRead> tags;
+        /// A copy of a part of an untagged union, which can only be read
+        /// (SIR_SPEC.md 4.5).
+        bool copied = false;
     };
+    /// The one place a storage gets an index that is evaluated already, and
+    /// its element at an index as written, which may be outside.
+    static void addIndex(Storage& s, const Val& index);
+    Storage elementAt(Storage s, std::int64_t index, const sir::ArrayDim& dim,
+                      const ast::Type& element);
+    static Storage elementAt(Storage s, const Val& index, const sir::ArrayDim& dim,
+                             const ast::Type& element);
+    /// The same for a place of an element, whose `array` becomes the element.
+    static void addIndex(Place& p, const Val& index, const ast::Type*& array);
+    static void addMissed(std::vector<MissedIndex>& missed, const Val& index,
+                          const sir::ArrayDim& dim, const ast::Type& element);
+    /// Whether an index is known and inside a dimension, as one bit.
+    Val namesElement(const Val& index, const sir::ArrayDim& dim, slang::SourceLocation sl);
+    /// What a read gives where an index named nothing (7.4.5, Table 7-1), and
+    /// the declared initial value of a leaf of a type, if it has one (7.2.2).
+    Val orDefault(const std::vector<MissedIndex>& missed, Val value, slang::SourceLocation sl);
+    std::optional<Val> declaredDefault(const ast::Type& type, std::uint32_t leaf,
+                                       std::span<const Val> indices, slang::SourceLocation sl);
+    Val constantLeaf(const ast::Type& type, const slang::ConstantValue& value, std::uint32_t leaf,
+                     std::span<const Val> indices, slang::SourceLocation sl);
+    /// The value that a variable of a type has before any assignment.
+    Val unassigned(sir::Type type);
+    /// The elements that a slice of an array of dimension `d` names.
+    Storage::Slice sliceOf(const ast::RangeSelectExpression& e, sir::ArrayDim d,
+                           slang::SourceLocation sl);
+    // Untagged unions that are not packed (SIR_SPEC.md 4.5): one value of
+    // the width of the widest member, which every member reads from bit 0.
+    /// The type of the vector, and how many bits a type takes in it.
+    sir::Type overlayType(const ast::Type& type, slang::SourceLocation sl);
+    std::uint32_t overlaidWidth(const ast::Type& type, slang::SourceLocation sl);
+    /// The bits of the union's place that an expression names a part of; those
+    /// of its value, which is evaluated now; and the value of such a part.
+    Place overlaidPart(const ast::Expression& part, Place overlay, slang::SourceLocation sl);
+    Place overlaidPlace(const ast::Expression& part, slang::SourceLocation sl);
+    Place overlaidValue(const ast::Expression& part, Val& whole, slang::SourceLocation sl);
+    Val lowerOverlaid(const ast::Expression& part, slang::SourceLocation sl);
+    /// A structure or an array in a union: variables with a copy of its
+    /// values, to read, and the places of its single values, to write.
+    Storage overlaidCopy(const ast::Expression& part, slang::SourceLocation sl);
+    void overlaidPlaces(const ast::Expression& part, std::vector<Place>& out,
+                        slang::SourceLocation sl);
+    void overlaidPlaces(const Place& whole, const ast::Type& type, std::vector<Place>& out,
+                        slang::SourceLocation sl, bool first = false);
+    static Place heldPlace(const Val& whole);
+    /// The single values of the first member of a union's value; and in the
+    /// places of the single values of a type, those of the first member in
+    /// place of each union.
+    std::vector<Val> firstMemberValues(const Val& whole, const ast::Type& overlay,
+                                       slang::SourceLocation sl);
+    void firstMemberPlaces(std::vector<Place>& places, std::size_t from, const ast::Type& type,
+                           slang::SourceLocation sl);
+    /// What %u and %z write of a structure, a fixed-size array or a union.
+    Val rawMembers(const ast::Expression& e, slang::SourceLocation sl);
+    /// slang's constant of a type with each untagged union in it, itself or an
+    /// element of an array, as the vector that holds the active member; and
+    /// the value that such a constant is.
+    slang::ConstantValue storedConstant(const ast::Type& type, const slang::ConstantValue& value,
+                                        slang::SourceLocation sl);
+    void overlaidConstant(const ast::Type& type, const slang::ConstantValue& value,
+                          std::uint64_t lsb, slang::SVInt& out, slang::SourceLocation sl);
+    Val constantOf(const ast::Type& type, const slang::ConstantValue& value,
+                   slang::SourceLocation sl);
+    /// What a union holds before anything is written to it.
+    Val overlayDefault(const ast::Type& type, slang::SourceLocation sl);
+    Val lowerOverlayConditional(const ast::ConditionalExpression& e, slang::SourceLocation sl);
     /// Frame variables with a reference to each single variable that a
     /// member is stored in, in the instance that the handle names.
     Storage interfaceStorage(const ast::MemberAccessExpression& member, slang::SourceLocation sl);
@@ -1868,24 +1968,6 @@ public:
                                 std::vector<sir::Operand> select, slang::SourceLocation sl);
     /// s with one more constant element index.
     Storage withIndex(Storage s, std::int64_t index);
-    /// The one place a storage gets an index that is evaluated already, and
-    /// its element at an index as written, which may be outside.
-    static void addIndex(Storage& s, const Val& index);
-    Storage elementAt(Storage s, std::int64_t index, const sir::ArrayDim& dim,
-                      const ast::Type& element);
-    static Storage elementAt(Storage s, const Val& index, const sir::ArrayDim& dim,
-                             const ast::Type& element);
-    /// Whether an index is known and inside a dimension, as one bit.
-    Val namesElement(const Val& index, const sir::ArrayDim& dim, slang::SourceLocation sl);
-    /// What a read gives where an index named nothing (7.4.5, Table 7-1), and
-    /// the declared initial value of a leaf of a type, if it has one (7.2.2).
-    Val orDefault(const std::vector<MissedIndex>& missed, Val value, slang::SourceLocation sl);
-    std::optional<Val> declaredDefault(const ast::Type& type, std::uint32_t leaf,
-                                       std::span<const Val> indices, slang::SourceLocation sl);
-    Val constantLeaf(const ast::Type& type, const slang::ConstantValue& value, std::uint32_t leaf,
-                     std::span<const Val> indices, slang::SourceLocation sl);
-    /// The value that a variable of a type has before any assignment.
-    Val unassigned(sir::Type type);
     /// How many elements the array dimension after s's indices has, or its
     /// slice.
     std::int64_t lengthAt(const Storage& s);
@@ -2028,6 +2110,7 @@ public:
                      slang::SourceLocation sl);
     /// Reads each place as $fread of an integral variable, adding the bytes
     /// to `total`; goes to `stop` at the first place not read whole.
+    Val lowerFreadRecord(const ast::CallExpression& call, sir::Type rt, slang::SourceLocation sl);
     void freadLeaves(const std::vector<Place>& places, const Val& desc, sir::FrameVarId total,
                      sir::BlockId stop, slang::SourceLocation sl);
     /// The concatenation of integral places, four-state like `like`.

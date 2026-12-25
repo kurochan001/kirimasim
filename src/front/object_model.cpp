@@ -749,6 +749,16 @@ private:
                     number(member, vpi::Offset, static_cast<std::int64_t>(field.bitOffset));
                     number(member, vpi::Size, field.getType().getBitWidth());
                     number(member, vpi::Signed, field.getType().isSigned());
+                } else if (const auto width = overlaidBits(field.getType());
+                           width != 0 && width <= INT32_MAX) {
+                    // The same in a union that is not packed (SIR_SPEC.md 4.5).
+                    const auto* element = &field.getType();
+                    while (element->isUnpackedArray())
+                        element = element->getArrayElementType();
+                    number(member, vpi::Offset,
+                           static_cast<std::int64_t>(overlaidStart(field, shape)));
+                    number(member, vpi::Size, static_cast<std::int64_t>(width));
+                    number(member, vpi::Signed, element->isSigned());
                 }
                 if (const auto* value = field.getInitializer())
                     link(member, vpi::Expr, expression(*value, rows_[row].scope));

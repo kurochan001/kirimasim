@@ -16,6 +16,13 @@ namespace {
 bool locate(VpiObjectInfo& target, const PLI_INT32* indices, std::uint32_t count,
             const SlotLayout& layout) {
     if (!indices || !count || target.dimensions.empty() || !target.type.width) return false;
+    auto& slot = target.binding.slot;
+    // An array in a union has its elements side by side in one of the slot.
+    const std::uint64_t held = !target.overlaid ? layout.elements
+                               : slot.lsb < layout.width
+                                   ? (layout.width - slot.lsb) / target.type.width
+                                   : 0;
+    const std::uint64_t first = target.overlaid ? 0 : slot.elem;
     std::uint64_t total = 1, offset = 0;
     for (const auto& [left, right] : target.dimensions) {
         const std::int64_t index = *indices++;
@@ -25,15 +32,14 @@ bool locate(VpiObjectInfo& target, const PLI_INT32* indices, std::uint32_t count
                    static_cast<std::uint64_t>(std::min(a, b));
         };
         const auto span = distance(left, right);
-        if (span >= layout.elements / total) return false;
+        if (span >= held / total) return false;
         total *= span + 1;
         offset = offset * (span + 1) + distance(index, left);
     }
-    auto& slot = target.binding.slot;
-    if (count > total - offset || slot.elem > layout.elements - total ||
+    if (count > total - offset || first > held - total ||
         !Vpi::Impl::contains(layout, slot, target.type.width))
         return false;
-    slot.elem += static_cast<std::uint32_t>(offset);
+    target.advance(static_cast<std::uint32_t>(offset), target.overlaid);
     target.kind = elementType(target);
     target.dimensions.clear();
     return true;
@@ -182,6 +188,10 @@ bool Vpi::Impl::transferArray(vpiHandle handle, p_vpi_arrayvalue data, const PLI
     if (!data || !target.binding.isSlot || at.slot.index() >= context.store().size() ||
         !locate(target, indices, count, context.store().layout(at.slot)))
         return reject("invalid VPI static array section");
+    if (separate(innermost(typeOf(handle))))
+        return reject("an unpacked structure or union has no value of its own");
+    // From here on the target is one element.
+    const bool inUnion = std::exchange(target.overlaid, false);
     if (!supports(target, data->format))
         return reject("VPI array format does not match the element type");
     const bool writable = target.binding.writable || target.binding.netWritable;
@@ -217,7 +227,7 @@ bool Vpi::Impl::transferArray(vpiHandle handle, p_vpi_arrayvalue data, const PLI
             if (errorPending) return false;
             emit(*data, i * step, value);
         }
-        ++target.binding.slot.elem;
+        target.advance(1, inUnion);
     }
     return true;
 }

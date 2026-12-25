@@ -435,6 +435,7 @@ std::string patternLayoutText(const Design& d, const PatternLayout& p) {
         case Kind::Handle: out = "handle"; break;
         case Kind::Tagged: out = "tagged"; break;
         case Kind::PackedTagged: out = "packed-tagged"; break;
+        case Kind::Overlay: out = "overlay"; break;
     }
     if (p.value != voidType()) out += " " + toString(p.value);
     if (p.element != kNone) out += " !p" + std::to_string(p.element.index());

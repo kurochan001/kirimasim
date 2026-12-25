@@ -293,7 +293,10 @@ struct PatternLayout {
         /// unpacked one, its tag and every member, and a packed one, one
         /// vector with the tag in its upper bits (SIR_SPEC.md 5.9).
         Tagged,
-        PackedTagged
+        PackedTagged,
+        /// A union that is neither packed nor tagged: one vector, of which
+        /// the first member is shown (SIR_SPEC.md 4.5, 5.9).
+        Overlay
     };
     Kind kind = Kind::Integral;
     Type value;

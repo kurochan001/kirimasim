@@ -188,6 +188,14 @@ void Vpi::Impl::nameSelect(VpiObjectInfo& argument, const VpiModelObject& writte
     argument.index = at->index;
 }
 VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
+    auto found = described(handle);
+    // 37.17: whether the union is packed is what its type says.
+    if ((found.kind == vpiUnionVar || found.kind == vpiStructVar) && found.dimensions.empty() &&
+        !found.structure)
+        found.overlaid = separate(typeOf(handle));
+    return found;
+}
+VpiObjectInfo Vpi::Impl::described(vpiHandle handle) {
     auto* object = get(handle);
     if (!object) return {};
     if (object->kind == Kind::Model)
@@ -324,7 +332,7 @@ VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
         fail("VPI memory value requires an element handle");
         return {};
     }
-    if (info.structure && !info.managed) {
+    if ((info.structure && !info.managed) || info.overlaid) {
         fail("an unpacked structure or union has no value of its own");
         return {};
     }
@@ -379,6 +387,11 @@ VpiValue Vpi::Impl::slotValue(const VpiObjectInfo& info, const std::uint64_t* wo
 }
 /// Makes the bits that an object holds the value that VPI has of it.
 void Vpi::Impl::present(const VpiObjectInfo& info, VpiValue& out) {
+    // 7.2.1: a two-state member of a four-state packed structure is converted
+    // when it is read, as one of a four-state union is.
+    if (!info.type.four)
+        for (auto& word : out.words)
+            word = {word.a & ~word.b, 0};
     // VPI represents floating-point scalar values as doubles. A shortreal
     // variable holds only its IEEE 754 binary32 bits.
     if (info.type.real && info.type.width == 32) {
@@ -386,11 +399,6 @@ void Vpi::Impl::present(const VpiObjectInfo& info, VpiValue& out) {
         const double number = std::bit_cast<float>(bits);
         out.words.front().a = std::bit_cast<std::uint64_t>(number);
     }
-    // 7.2.1: a two-state member of a four-state packed structure is converted
-    // when it is read.
-    if (!info.type.four && !info.type.real)
-        for (auto& word : out.words)
-            word = {word.a & ~word.b, 0};
 }
 VpiValue Vpi::Impl::read(vpiHandle handle) {
     auto* object = get(handle);
@@ -439,6 +447,8 @@ VpiValue Vpi::Impl::read(vpiHandle handle) {
         fail("VPI call value outside its invocation");
         return {};
     }
+    if (object->info.kind == vpiUnionVar || object->info.kind == vpiStructVar)
+        return read(info(handle));
     return read(object->info);
 }
 /// Why VPI cannot force or release an object, as the statements of 10.6.2

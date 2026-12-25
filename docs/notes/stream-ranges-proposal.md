@@ -59,4 +59,4 @@ What the standard says is in 11.4.14.4, and [VALUE_SEMANTICS 8](../spec/VALUE_SE
 ## Result, 2026-12-25
 
 - `cli/stream_ranges` checks 155 designs, most of them made from two seeds: eleven places, seven kinds of arrays, elements of two and four states and structures, every form of range with constants, variables, `$` and fields of the same stream, in and outside the arrays, among other operands and streams; fourteen designs that end with an error, and one that shows when a range is evaluated. 4,215 designs of 60 seeds gave the same on the VM and in native execution.
-- Of the 77 tests of streams among the 548, 73 pass. The other four stop at other forms: untagged unions, class handles in streams, and arrays of a variable size inside structures as targets.
+- Of the 77 tests of streams among the 548, 73 pass. The other four stopped at other forms: untagged unions (done on 2026-12-25), class handles in streams, and arrays of a variable size inside structures as targets.

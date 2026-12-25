@@ -19,12 +19,13 @@ bool packed(Kind k) {
     return k == Kind::PackedRecord || k == Kind::PackedUnion || k == Kind::PackedTagged;
 }
 bool record(Kind k) {
-    return k == Kind::Record || k == Kind::Union || k == Kind::Tagged || packed(k);
+    return k == Kind::Record || k == Kind::Union || k == Kind::Tagged || k == Kind::Overlay ||
+           packed(k);
 }
 bool columns(Kind k) { return k == Kind::Record || k == Kind::Tagged; }
 bool oneValue(Kind k) {
     return k == Kind::Integral || k == Kind::Real || k == Kind::String || k == Kind::Enumeration ||
-           k == Kind::Container || k == Kind::Handle || packed(k);
+           k == Kind::Container || k == Kind::Handle || k == Kind::Overlay || packed(k);
 }
 bool nameOk(const std::string& s, bool escaped) {
     if (s.empty()) return false;
@@ -128,6 +129,33 @@ std::vector<RecordLeaf> recordLeaves(const Design& d, PatternId id) {
     }
     return leaves;
 }
+// The single values of a layout in their order, those of a record's members
+// and of an array's elements in turn; empty when one is not `part` of what is
+// looked for.
+template <class Part>
+std::vector<Type> partsInOrder(const Design& d, PatternId id, const Part& part) {
+    constexpr std::size_t kMost = std::size_t{1} << 20;
+    std::vector<Type> parts;
+    std::vector<PatternId> stack{id};
+    // A bound on the steps, so that a cyclic layout, reported apart, ends.
+    for (std::size_t steps = 0; !stack.empty(); ++steps) {
+        const auto at = stack.back();
+        stack.pop_back();
+        if (steps > kMost || at.index() >= d.patterns.size()) return {};
+        const auto& p = d.patterns[at.index()];
+        if (p.kind == Kind::Record) {
+            for (auto i = p.members.rbegin(); i != p.members.rend(); ++i)
+                stack.push_back(i->layout);
+        } else if (p.kind == Kind::Array) {
+            if (p.count > kMost - std::min(kMost, stack.size())) return {};
+            stack.insert(stack.end(), static_cast<std::size_t>(p.count), p.element);
+        } else if (oneValue(p.kind) && part(p.value)) {
+            parts.push_back(p.value);
+        } else
+            return {};
+    }
+    return parts;
+}
 std::vector<PatternId> children(const PatternLayout& layout) {
     std::vector<PatternId> result;
     if (record(layout.kind))
@@ -173,27 +201,19 @@ Type patternCellType(const Design& d, PatternId id) {
 }
 
 std::vector<Type> patternKeyParts(const Design& d, PatternId id) {
-    constexpr std::size_t kMost = std::size_t{1} << 20;
-    std::vector<Type> parts;
-    std::vector<PatternId> stack{id};
-    // A bound on the steps, so that a cyclic layout, reported apart, ends.
-    for (std::size_t steps = 0; !stack.empty(); ++steps) {
-        const auto at = stack.back();
-        stack.pop_back();
-        if (steps > kMost || at.index() >= d.patterns.size()) return {};
-        const auto& p = d.patterns[at.index()];
-        if (p.kind == Kind::Record) {
-            for (auto i = p.members.rbegin(); i != p.members.rend(); ++i)
-                stack.push_back(i->layout);
-        } else if (p.kind == Kind::Array) {
-            if (p.count > kMost - std::min(kMost, stack.size())) return {};
-            stack.insert(stack.end(), static_cast<std::size_t>(p.count), p.element);
-        } else if (oneValue(p.kind) && isKeyPart(p.value)) {
-            parts.push_back(p.value);
-        } else
-            return {};
-    }
-    return parts;
+    return partsInOrder(d, id, [](Type type) { return isKeyPart(type); });
+}
+
+std::uint32_t overlaidWidth(Type part) {
+    if (part.kind == TypeKind::Real) return 64;
+    if (part.kind == TypeKind::ShortReal) return 32;
+    return isIntegral(part) ? part.width : 0;
+}
+
+std::vector<Type> patternOverlaidParts(const Design& d, const PatternLayout& overlay) {
+    if (overlay.members.empty()) return {};
+    return partsInOrder(d, overlay.members.front().layout,
+                        [](Type type) { return overlaidWidth(type) != 0; });
 }
 
 PatternProjection projectPattern(const PatternLayout& layout) {
@@ -205,6 +225,7 @@ PatternProjection projectPattern(const PatternLayout& layout) {
         case Kind::Record: count = layout.members.size(); break;
         case Kind::PackedUnion:
         case Kind::TaggedUnion:
+        case Kind::Overlay:
         case Kind::Union: count = 1; break;
         case Kind::Array: count = layout.count; break;
         default: break;
@@ -231,8 +252,8 @@ PatternValidation validatePatterns(const Design& d) {
         if (!element && p.element != kNone) bad(i, "unexpected element layout");
         if (element && p.element.index() >= d.patterns.size())
             bad(i, "element layout out of range");
-        const bool primitive =
-            p.kind == Kind::Integral || p.kind == Kind::Enumeration || packed(p.kind);
+        const bool primitive = p.kind == Kind::Integral || p.kind == Kind::Enumeration ||
+                               p.kind == Kind::Overlay || packed(p.kind);
         if (primitive) {
             if (!isIntegral(p.value) || p.value.width == 0 || p.value.detail != kNone)
                 bad(i, "integral layout needs an integral value type");
@@ -289,12 +310,20 @@ PatternValidation validatePatterns(const Design& d) {
             case Kind::Container:
             case Kind::Tagged:
             case Kind::PackedTagged:
+            case Kind::Overlay:
             case Kind::Handle: break;
             default: bad(i, "unknown layout kind"); break;
         }
         if ((p.kind == Kind::Union || p.kind == Kind::PackedUnion) && p.members.empty())
             bad(i, "union needs a first member");
         if (tagged(p.kind) && p.members.empty()) bad(i, "tagged union needs a member");
+        if (p.kind == Kind::Overlay) {
+            std::uint64_t width = 0;
+            for (const auto part : patternOverlaidParts(d, p))
+                width += overlaidWidth(part);
+            if (p.members.size() != 1 || width == 0 || width > p.value.width)
+                bad(i, "overlay needs one member of single values that fits its value");
+        }
         const auto tagBits = p.kind == Kind::PackedTagged ? patternTagWidth(p) : 0;
         if (tagBits > p.value.width) bad(i, "tagged union needs a wider value");
         if (p.kind == Kind::TaggedUnion && !nameOk(p.tag, p.tagEscaped)) bad(i, "invalid tag");

@@ -63,8 +63,13 @@ Val Lowerer::bitPosition(const ast::Expression& selector, const slang::ConstantR
         const std::int64_t p = pos ? *pos * elemWidth : count * elemWidth;
         return constant(sir::s2(64), static_cast<std::uint64_t>(p));
     }
-    Val i = lowerExpr(selector);
+    const Val i = lowerExpr(selector);
     if (!sir::isIntegral(i.type)) unsupported(sl, "index of this type");
+    return indexPosition(i, r, elemWidth, sl);
+}
+
+Val Lowerer::indexPosition(Val i, const slang::ConstantRange& r, std::uint32_t elemWidth,
+                           slang::SourceLocation sl) {
     if (r.left >= r.right && r.right == 0 && elemWidth == 1) return i;
     const Type pt = positionType(i.type);
     i = coerce(i, pt, sl);
@@ -105,10 +110,13 @@ Lowerer::Place Lowerer::arrayElementPlace(const ast::Expression& base,
         if (dimsOf(storageBase(*st)).size() != st->elem.size() + indices.size())
             unsupported(sl, "a part of an unpacked array");
         Storage element = *st;
+        const ast::Type* type = base.type;
         for (const ast::Expression* ix : indices) {
             const Val iv = lowerClassReference(*ix);
             if (!sir::isIntegral(iv.type)) unsupported(sl, "index of this type");
-            addIndex(element, iv);
+            const auto range = type->getFixedRange();
+            type = type->getArrayElementType();
+            element = elementAt(std::move(element), iv, {range.left, range.right}, *type);
         }
         element.dynamic = true;
         return storagePlace(std::move(element));
@@ -121,11 +129,8 @@ Lowerer::Place Lowerer::arrayElementPlace(const ast::Expression& base,
         p.slot = st->slot;
     p.indices = st->elem;
     p.missed = st->missed;
-    const auto add = [&p](const Val& index) {
-        p.indices.push_back(index.op);
-        for (auto& missed : p.missed)
-            missed.indices.push_back(index);
-    };
+    const ast::Type* type = base.type;
+    const auto add = [&](const Val& index) { addIndex(p, index, type); };
     if (st->frame) {
         // An automatic array, or what an array ref argument refers to
         // (SIR_SPEC.md 7.4, 8).
@@ -175,6 +180,7 @@ Val Lowerer::lowerElementSelect(const ast::Expression& e) {
     const slang::SourceLocation sl = e.sourceRange.start();
     const auto& es = e.as<ast::ElementSelectExpression>();
     const ast::Type& vt = es.value().type->getCanonicalType();
+    if (overlayAround(e) != nullptr) return lowerOverlaid(e, sl);
     if (vt.isAssociativeArray()) {
         const auto array = lowerExpr(es.value());
         auto keys = associativeKey(es.selector(), vt, sl);
@@ -218,7 +224,7 @@ Val Lowerer::lowerElementSelect(const ast::Expression& e) {
             if (const std::optional<slang::ConstantValue> cv = constantValue(e)) {
                 for (const auto* index : acc->indices)
                     observeRuntimeConstant(*index);
-                return constantFrom(*cv, typeOf(*e.type, sl), sl);
+                return constantOf(*e.type, *cv, sl);
             }
         Place place = arrayElementPlace(*acc->base, acc->indices, sl);
         const auto firstRead = b_.reads.size();

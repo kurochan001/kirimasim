@@ -77,7 +77,7 @@ Lowerer::StreamRange Lowerer::streamRange(const StreamOperand& operand, const Va
     if (r.element->isUnpackedArray())
         error(operand.operand->sourceRange.start(),
               "the array before the with range of a stream has one dimension");
-    r.width = static_cast<std::uint32_t>(r.element->getBitstreamWidth());
+    r.width = static_cast<std::uint32_t>(streamWidth(*r.element));
     r.fixed = type.hasFixedRange();
     if (r.fixed) r.bounds = type.getFixedRange();
     r.down = r.fixed && r.bounds.isDescending();
@@ -323,6 +323,7 @@ void Lowerer::RangeTarget::resize() {
 }
 
 void Lowerer::RangeTarget::places(const StreamRange::Element& k, std::vector<Place>& out) {
+    const auto from = out.size();
     if (storage_) {
         auto element = *storage_;
         if (range_.fixed)
@@ -331,10 +332,13 @@ void Lowerer::RangeTarget::places(const StreamRange::Element& k, std::vector<Pla
             element = lower_.selectMember(std::move(element), *array_.type,
                                           {range_.index(lower_, k, sl_).op}, sl_);
         lower_.storagePlaces(element, *range_.element, out, sl_);
+        lower_.firstMemberPlaces(out, from, *range_.element, sl_);
         return;
     }
     if (range_.fixed) {
         // Elements in the packed value of an element of a container.
+        if (hasOverlay(*range_.element))
+            lower_.unsupported(sl_, "streaming of this array of unions");
         auto part = lower_.narrowRuntime(whole_, range_.bit(lower_, k, sl_), range_.width, sl_);
         part.type = integral(range_.element->isFourState(), false, range_.width);
         out.push_back(std::move(part));
@@ -348,6 +352,7 @@ void Lowerer::RangeTarget::places(const StreamRange::Element& k, std::vector<Pla
     element.indices = {range_.index(lower_, k, sl_).op};
     element.type = element.heapElement = lower_.design_.typeEntry(element.container.detail).value;
     out.push_back(std::move(element));
+    lower_.firstMemberPlaces(out, from, *range_.element, sl_);
 }
 
 }  // namespace kirimasim::front

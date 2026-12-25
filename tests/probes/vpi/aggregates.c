@@ -34,6 +34,49 @@ static int structured(int kind) {
 }
 static int is_packed(int kind) { return kind == vpiPackedArrayVar || kind == vpiPackedArrayNet; }
 static int is_array(int kind) { return kind == vpiArrayVar || kind == vpiNetArray; }
+/* The elements of a static array at once are those that it gives one by one.
+ * What a container holds is given one by one only (VPI_SPEC.md). */
+static void section(vpiHandle h) {
+    PLI_INT32 first[8];
+    s_vpi_arrayvalue all = {0};
+    s_vpi_error_info info;
+    vpiHandle it, one;
+    int depth = 0, kind;
+    for (one = h; one; one = vpi_handle(vpiParent, one)) {
+        kind = vpi_get(vpiType, one);
+        if (is_array(kind) && vpi_get(vpiArrayType, one) != vpiStaticArray) return;
+    }
+    it = vpi_iterate(vpiRange, h);
+    while (it && (one = vpi_scan(it))) {
+        if (!vpi_handle(vpiLeftRange, one)) return;
+        first[depth++] = number(vpi_handle(vpiLeftRange, one));
+    }
+    one = vpi_handle_by_multi_index(h, depth, first);
+    kind = vpi_get(vpiType, one);
+    all.format = kind == vpiRealVar ? vpiRealVal : vpiVectorVal;
+    vpi_get_value_array(h, &all, first, (PLI_UINT32)vpi_get(vpiSize, h));
+    if (vpi_chk_error(&info)) {
+        if (kind != vpiStringVar && !is_array(kind) &&
+            !(structured(kind) && !vpi_get(vpiPacked, one)))
+            vpi_printf(" but not at once: %s", info.message);
+        return;
+    }
+    it = vpi_iterate(vpiVarSelect, h);
+    for (int i = 0, next = 0; it && (one = vpi_scan(it)); ++i) {
+        s_vpi_value v;
+        const int words = (vpi_get(vpiSize, one) + 31) / 32;
+        int same = 1;
+        v.format = (int)all.format;
+        vpi_get_value(one, &v);
+        if (kind == vpiRealVar)
+            same = v.value.real == all.value.reals[i];
+        else
+            for (int k = 0; k < words; ++k, ++next)
+                same = same && v.value.vector[k].aval == all.value.vectors[next].aval &&
+                       v.value.vector[k].bval == all.value.vectors[next].bval;
+        if (!same) vpi_printf(" but %s has another value at once", text(vpiName, one));
+    }
+}
 static void print(vpiHandle h, int kind, int depth, int named) {
     vpiHandle it, one, type = vpi_handle(vpiTypespec, h);
     vpi_printf("%*s%s:", 2 * depth, "", text(vpiName, h));
@@ -62,7 +105,7 @@ static void print(vpiHandle h, int kind, int depth, int named) {
     }
     if (!is_array(kind) && !(structured(kind) && !vpi_get(vpiPacked, h))) {
         s_vpi_value v;
-        v.format = kind == vpiRealVar     ? vpiRealVal
+        v.format = kind == vpiRealVar || kind == vpiShortRealVar ? vpiRealVal
                    : kind == vpiStringVar ? vpiStringVal
                                           : vpiHexStrVal;
         vpi_get_value(h, &v);
@@ -82,7 +125,17 @@ static void print(vpiHandle h, int kind, int depth, int named) {
         else if ((kind == vpiStructVar || kind == vpiUnionVar) &&
                  strcmp(info.message, "an unpacked structure or union has no value of its own"))
             vpi_printf(" but not since it is a structure: %s", info.message);
+        if (kind == vpiStructVar || kind == vpiUnionVar) {
+            s_vpi_time soon = {vpiSimTime, 0, 1, 0};
+            v.format = vpiIntVal;
+            v.value.integer = 1;
+            vpi_put_value(h, &v, NULL, vpiNoDelay);
+            if (!vpi_chk_error(&info)) vpi_printf(" but takes one");
+            vpi_put_value(h, &v, &soon, vpiInertialDelay);
+            if (!vpi_chk_error(&info)) vpi_printf(" but takes one later");
+        }
     }
+    if (is_array(kind) && named) section(h);
     if (named) {
         /* The full name leads back to the object. */
         char full[256];
@@ -95,7 +148,7 @@ static void print(vpiHandle h, int kind, int depth, int named) {
 static void invert(vpiHandle h, int kind) {
     s_vpi_value v;
     char digits[128];
-    if (kind == vpiRealVar) {
+    if (kind == vpiRealVar || kind == vpiShortRealVar) {
         v.format = vpiRealVal;
         vpi_get_value(h, &v);
         v.value.real = -v.value.real;

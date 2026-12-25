@@ -97,6 +97,8 @@ std::vector<Type> Lowerer::keyParts(const ast::Type& key, slang::SourceLocation 
     } else if (t.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
         const auto& array = t.as<ast::FixedSizeUnpackedArrayType>();
         add(array.elementType, array.range.width());
+    } else if (isOverlay(t)) {
+        unsupported(sl, "a union as an associative key");
     } else {
         parts.push_back(typeOf(t, sl));
         if (!sir::isKeyPart(parts.back())) unsupported(sl, "associative key field of this type");

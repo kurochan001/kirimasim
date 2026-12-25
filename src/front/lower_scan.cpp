@@ -295,6 +295,8 @@ Val Lowerer::lowerFreadMemory(const ast::CallExpression& call, Type rt, slang::S
             element.elem.insert(element.elem.end(), indices.begin(), indices.end());
         }
         places.push_back(storagePlace(std::move(element)));
+        std::vector<sir::ArrayDim> dims;
+        firstMemberPlaces(places, 0, arrayElement(mt, dims), sl);
     }
     freadLeaves(places, desc, total, done, sl);
     emitVoid(Op::Fstore,
@@ -321,10 +323,37 @@ void Lowerer::freadPlaces(const Storage& s, const ast::Type& t, std::vector<Plac
     std::vector<Leaf> leaves;
     structLeaves(t, "", leaves);
     for (const Leaf& l : leaves)
-        if (!l.dims.empty() || !l.type->getCanonicalType().isIntegral())
+        if (!l.dims.empty() || !(l.type->getCanonicalType().isIntegral() || isOverlay(*l.type)))
             unsupported(sl, "$fread into a structure with a member of type '" + l.type->toString() +
                                 "'");
     storagePlaces(s, t, out, sl);
+    firstMemberPlaces(out, 0, t, sl);
+}
+
+Val Lowerer::lowerFreadRecord(const ast::CallExpression& call, Type rt, slang::SourceLocation sl) {
+    // A structure as each member in declaration order, a union as its first
+    // member (21.3.4.4). The start and the count are those of a memory: they
+    // are evaluated and not used, as for an integral variable.
+    const auto args = call.arguments();
+    const ast::Expression* target = args[0];
+    if (target->kind == ast::ExpressionKind::Assignment &&
+        target->as<ast::AssignmentExpression>().isLValueArg())
+        target = &target->as<ast::AssignmentExpression>().left();
+    std::vector<Place> places;
+    bitstreamPlaces(*target, places, sl);
+    for (const Place& place : places)
+        if (!sir::isIntegral(place.type))
+            unsupported(sl, "$fread into a structure with a member of this type");
+    const Val desc = lowerDescriptor(*args[1], sl);
+    for (std::size_t i = 2; i < args.size(); ++i)
+        if (args[i]->kind != ast::ExpressionKind::EmptyArgument) lowerExpr(*args[i]);
+    const sir::FrameVarId total = newFrameVar(sir::s2(32));
+    emitVoid(Op::Fstore, {Operand::frame(total), constant(sir::s2(32), 0).op}, sl);
+    const sir::BlockId done = newBlock();
+    freadLeaves(places, desc, total, done, sl);
+    terminate(Op::Br, {Operand::block(done)}, sl);
+    setBlock(done);
+    return coerce(emit(Op::Fload, sir::s2(32), {Operand::frame(total)}, sl), rt, sl);
 }
 
 void Lowerer::freadLeaves(const std::vector<Place>& places, const Val& desc, sir::FrameVarId total,

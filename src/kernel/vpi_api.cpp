@@ -717,7 +717,7 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                 info.type.real || info.kind == vpiRange)
                 return unsupported();
             // 37.17, detail 12.
-            if (info.scalar || !info.type.width || info.structure ||
+            if (info.scalar || !info.type.width || info.structure || info.overlaid ||
                 (!info.binding.net && info.kind != vpiReg && info.kind != vpiBitVar &&
                  info.kind != vpiStructVar && info.kind != vpiUnionVar &&
                  info.kind != vpiPackedArrayVar))
@@ -879,7 +879,7 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
         }
         if (info.dimensions.empty()) {
             if (Host::container(info)) return h.elementAt(handle, index);
-            if (info.scalar) return vpiHandle{};
+            if (info.scalar || info.overlaid) return vpiHandle{};
             const auto count = static_cast<std::uint64_t>(std::abs(info.left - info.right)) + 1;
             const bool parts = info.kind == vpiPackedArrayVar || info.kind == vpiPackedArrayNet;
             if (info.type.real ||
@@ -931,8 +931,8 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
                           std::abs(info.dimensions[i].first - info.dimensions[i].second)) +
                       1;
         const auto place = static_cast<std::uint64_t>(left <= right ? index - left : left - index);
-        if (info.steps.empty())
-            info.binding.slot.elem += static_cast<std::uint32_t>(place * stride);
+        if (info.overlaid || info.steps.empty())
+            info.advance(static_cast<std::uint32_t>(place * stride), info.overlaid);
         else {
             // The first element of a row in a container has the highest bits.
             const auto count = static_cast<std::uint64_t>(std::abs(left - right)) + 1;
@@ -944,7 +944,10 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
         // (VPI_SPEC.md, "Arrays and their elements").
         const int element = kirimasim::kernel::elementType(info);
         info.dimensions.erase(info.dimensions.begin());
-        if (info.dimensions.empty()) info.kind = element;
+        if (info.dimensions.empty()) {
+            info.kind = element;
+            info.overlaid = false;
+        }
         info.parentName = info.name;
         info.name += "[" + std::to_string(index) + "]";
         info.index = index;
@@ -1116,7 +1119,7 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
             case vpiTimePrecision: return info.precision;
             case vpiScalar: return int(info.scalar);
             case vpiVector:
-                return int(!info.type.real && !info.scalar && !info.structure &&
+                return int(!info.type.real && !info.scalar && !info.structure && !info.overlaid &&
                            info.type.width > 0);
             default: h.fail("unsupported VPI property"); return 0;
         }
@@ -1969,6 +1972,10 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
         }
         auto target = h.info(handle);
         if (h.errorPending) return vpiHandle{};
+        if (target.overlaid) {
+            h.fail("an unpacked structure or union has no value of its own");
+            return vpiHandle{};
+        }
         if (target.kind == vpiUdp && (mode != vpiNoDelay || returnEvent)) {
             // This is a PLI error (38.34), not a simulation $error.
             h.fail("vpi_put_value on a sequential UDP requires vpiNoDelay");
@@ -2282,6 +2289,10 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                 if (!cb->target.binding.isSlot ||
                     (!cb->target.dimensions.empty() && cb->target.managed)) {
                     h.fail("value callback target has no stable slot");
+                    return vpiHandle{};
+                }
+                if (cb->target.overlaid && !cb->target.dimensions.empty()) {
+                    h.fail("an element of an array in a union takes the value change callback");
                     return vpiHandle{};
                 }
                 if (auto& ranges = cb->target.dimensions; !ranges.empty()) {

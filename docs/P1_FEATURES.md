@@ -1591,8 +1591,7 @@ Field spaces follow the documented project form; portable tests should compare
 pattern values without requiring those spaces. Supported scalar fields read
 legally in active object methods can also be formatted. For [class handles](spec/SYSTEM_TASKS.md#39-p-and-0p),
 `%p` prints `Item@1` for every alias of the first `Item` object and `null` for a null handle.
-Limits remain for associative storage, untagged unpacked unions and
-object-dependent observers. See [source formatting](notes/source-pattern-formatting.md).
+Limits remain for associative storage and object-dependent observers. See [source formatting](notes/source-pattern-formatting.md).
 
 ## First VPI subset
 

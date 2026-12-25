@@ -164,8 +164,9 @@ float integerToShortReal(std::uint64_t a, std::uint64_t b, Type t) {
 /// used and that is computed at run time instead, where kirimasim reads the
 /// standard otherwise than slang (SIR_SPEC.md 6): a conversion of a real to
 /// an integer (VALUE_SEMANTICS.md 7.4: NaN and the infinities), a unary
-/// plus of a four-state value (3.2: x or z makes every bit x), and atoi,
-/// atohex, atooct and atobin (7.6: an underscore before the first digit).
+/// plus of a four-state value (3.2: x or z makes every bit x), atoi, atohex,
+/// atooct and atobin (7.6: an underscore before the first digit), and a member
+/// of an untagged union other than the one written last (SIR_SPEC.md 4.5).
 bool untrustedConstant(const ast::Expression& e) {
     // slang's visitor walks every operand of every kind of expression, as
     // in sideEffects below, so an operand inside a pattern or inside is
@@ -199,9 +200,38 @@ bool untrustedConstant(const ast::Expression& e) {
                 found = true;
             else
                 v.visitDefault(c);
+        },
+        [&](auto& v, const ast::MemberAccessExpression& m) {
+            // slang keeps the member written last and gives another one its
+            // default, not the bits of that one (SIR_SPEC.md 4.5).
+            const auto* cv = isOverlay(*m.value().type) ? m.value().getConstant() : nullptr;
+            if (isOverlay(*m.value().type) &&
+                (cv == nullptr || !cv->isUnion() ||
+                 cv->unionVal()->activeMember != m.member.as<ast::FieldSymbol>().fieldIndex))
+                found = true;
+            else
+                v.visitDefault(m);
         });
     e.visit(finder);
     return found;
+}
+
+/// The same of what selects a part: the indices, and what the part is of.
+bool untrustedPath(const ast::Expression& e) {
+    const ast::Expression* x = &e;
+    for (;;) {
+        if (const auto* element = x->as_if<ast::ElementSelectExpression>()) {
+            if (untrustedConstant(element->selector())) return true;
+            x = &element->value();
+        } else if (const auto* range = x->as_if<ast::RangeSelectExpression>()) {
+            if (untrustedConstant(range->left()) || untrustedConstant(range->right())) return true;
+            x = &range->value();
+        } else if (const auto* member = x->as_if<ast::MemberAccessExpression>()) {
+            x = &member->value();
+        } else {
+            return untrustedConstant(*x);
+        }
+    }
 }
 
 /// Whether evaluating an expression can change anything. slang's visitor
@@ -445,6 +475,14 @@ Val Lowerer::realConstant(Type t, double d) {
     return {Operand::constant(id), t};
 }
 
+Val Lowerer::realOfBits(const Val& bits, Type real, slang::SourceLocation sl) {
+    const bool shorter = real.kind == sir::TypeKind::ShortReal;
+    const Type raw = sir::u2(shorter ? 32 : 64);
+    return emit(
+        Op::Syscall, real,
+        {Operand::str(shorter ? "$bitstoshortreal" : "$bitstoreal"), coerce(bits, raw, sl).op}, sl);
+}
+
 Val Lowerer::bitsOfReal(const Val& real, slang::SourceLocation sl) {
     const bool shorter = real.type.kind == sir::TypeKind::ShortReal;
     return emit(Op::Syscall, sir::u2(shorter ? 32 : 64),
@@ -645,9 +683,9 @@ const ast::Expression* Lowerer::keptValue(const ast::Expression& e) {
 std::optional<sir::SlotRange> Lowerer::eventSlot(const ast::Expression& e) {
     const auto range = staticRange(e);
     if (!range) return std::nullopt;
-    // A part of two states in a value of four (a member of a packed structure)
-    // reads x and z as 0, so that a change of its bits need not be one of the
-    // expression (9.4.2).
+    // A part of two states in a value of four (a member of a packed structure
+    // or a union) reads x and z as 0, so that a change of its bits need not be
+    // one of the expression (9.4.2).
     const auto* part = &e;
     while (keptValue(*part) != part)
         part = keptValue(*part);
@@ -1075,40 +1113,46 @@ bool Lowerer::throughTag(const ast::Expression& e) {
     }
 }
 
-void Lowerer::narrowRead(const ast::Expression& e, const ast::Expression& base,
-                         std::size_t firstRead) {
-    if (b_.reads.size() == firstRead || evalSymbol_ == nullptr) return;
+bool Lowerer::readsStaticPrefix(const ast::Expression& e, const ast::Expression& base) {
+    if (evalSymbol_ == nullptr) return false;
     // A member of a tagged union is read with the tag (11.9).
-    if (throughTag(e)) return;
+    if (throughTag(e)) return false;
     // Only comb/latch consume longest-static-prefix reads. Keep function
     // reads precise for their eventual comb caller, independent of which
     // caller first caused the function to be lowered.
     if (!b_.isSub && proc().kind != sir::ProcessKind::Comb &&
         proc().kind != sir::ProcessKind::Latch)
-        return;
-    auto& read = b_.reads.back();
-    if (sideEffects(e) || untrustedConstant(e)) return;
+        return false;
+    if (sideEffects(e) || untrustedPath(e)) return false;
     ast::EvalContext pathContext(*evalSymbol_, ast::EvalFlags::SpecparamsAllowed);
-    const ast::ValuePath parent(base, pathContext), selected(e, pathContext);
+    const ast::ValuePath parent(base, pathContext);
     // A dynamic ancestor ends the static prefix: mem[i][2] still reads
     // all of mem. An expression such as (a + b)[2] reads both whole operands.
-    if (!parent.isFullyStatic() || !selected.isFullyStatic() || parent.lsp == nullptr ||
-        selected.lsp == nullptr)
-        return;
+    if (!parent.isFullyStatic() || parent.lsp == nullptr) return false;
     // Reading a modport expression can read several operands or compute
     // bits through carries. Only a connection that is itself a static
     // storage path lets the caller narrow the last underlying read.
     std::set<const ast::ValueSymbol*> indirect;
     for (const ast::ValueSymbol* root = parent.rootSymbol();
          root != nullptr && root->kind == ast::SymbolKind::ModportPort;) {
-        if (!indirect.insert(root).second) return;
+        if (!indirect.insert(root).second) return false;
         const auto* connection = root->as<ast::ModportPortSymbol>().getConnectionExpr();
-        if (connection == nullptr || sideEffects(*connection) || untrustedConstant(*connection))
-            return;
+        if (connection == nullptr || sideEffects(*connection) || untrustedPath(*connection))
+            return false;
         const ast::ValuePath connected(*connection, pathContext);
-        if (!connected.isFullyStatic() || connected.lsp == nullptr) return;
+        if (!connected.isFullyStatic() || connected.lsp == nullptr) return false;
         root = connected.rootSymbol();
     }
+    return true;
+}
+
+void Lowerer::narrowRead(const ast::Expression& e, const ast::Expression& base,
+                         std::size_t firstRead) {
+    if (b_.reads.size() == firstRead || !readsStaticPrefix(e, base)) return;
+    auto& read = b_.reads.back();
+    ast::EvalContext pathContext(*evalSymbol_, ast::EvalFlags::SpecparamsAllowed);
+    const ast::ValuePath parent(base, pathContext), selected(e, pathContext);
+    if (!selected.isFullyStatic() || selected.lsp == nullptr) return;
     const auto [parentLo, parentHi] = parent.lspBounds;
     const auto [lo, hi] = selected.lspBounds;
     if (lo < parentLo || hi > parentHi) return;
@@ -1257,8 +1301,7 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
                 unsupported(sl, "unpacked array method item used as a whole value here");
             }
             if (sym.kind == ast::SymbolKind::Parameter)
-                return constantFrom(sym.as<ast::ParameterSymbol>().getValue(), typeOf(*e.type, sl),
-                                    sl);
+                return constantOf(*e.type, sym.as<ast::ParameterSymbol>().getValue(), sl);
             // A specparam is a constant like a parameter (6.20.5).
             if (sym.kind == ast::SymbolKind::Specparam)
                 return constantFrom(sym.as<ast::SpecparamSymbol>().getValue(), typeOf(*e.type, sl),
@@ -1331,9 +1374,9 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
             if (member.member.kind == ast::SymbolKind::Parameter &&
                 !member.member.as<ast::ParameterSymbol>().getType().isUnpackedArray()) {
                 lowerExpr(member.value());
-                return constantFrom(member.member.as<ast::ParameterSymbol>().getValue(),
-                                    typeOf(*e.type, sl), sl);
+                return constantOf(*e.type, member.member.as<ast::ParameterSymbol>().getValue(), sl);
             }
+            if (overlayAround(e) != nullptr) return lowerOverlaid(e, sl);
             if (isUnpackedMember(e)) {
                 // A member of an unpacked structure: its own slot or frame
                 // variable (SIR_SPEC.md 4.2).
@@ -1390,6 +1433,7 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
             const auto& c = e.as<ast::ConditionalExpression>();
             if (isDynamicContainer(*e.type) || e.type->isAssociativeArray())
                 return lowerContainerConditional(c, sl);
+            if (isOverlay(*e.type)) return lowerOverlayConditional(c, sl);
             const Type resultType = typeOf(*e.type, sl);
             Val cond = conditionalPredicate(c);
             // An x or z condition merges integral sides bit by bit, and the
@@ -1853,6 +1897,9 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
         storeIfRead(target, f, n);
         return coerce(n, rt, sl);
     }
+    if (name == "$fread" && args.size() >= 2 &&
+        (recordOf(*args[0]->type).has_value() || isOverlay(*args[0]->type)))
+        return lowerFreadRecord(call, rt, sl);
     if (name == "$fread" && args.size() >= 2) return lowerFreadMemory(call, rt, sl);
     if ((name == "$fgetc" || name == "$ftell" || name == "$feof" || name == "$rewind") &&
         args.size() == 1)
@@ -2241,14 +2288,14 @@ Val Lowerer::lowerBinary(const ast::Expression& e, std::vector<Val>* terms) {
     using BO = ast::BinaryOperator;
     if (const auto same = matchingTypes(b.left(), b.right()))
         return constant(rt, *same == (b.op == BO::Equality || b.op == BO::CaseEquality) ? 1 : 0);
-    if ((b.op == BO::Equality || b.op == BO::Inequality || b.op == BO::CaseEquality ||
-         b.op == BO::CaseInequality) &&
-        isAggregate(*b.left().type))
-        return coerce(compareAggregates(b, sl), rt, sl);
-    if ((b.op == BO::Equality || b.op == BO::Inequality || b.op == BO::CaseEquality ||
-         b.op == BO::CaseInequality) &&
-        ((isDynamicContainer(*b.left().type) && isDynamicContainer(*b.right().type)) ||
-         (b.left().type->isAssociativeArray() && b.right().type->isAssociativeArray())))
+    const bool equality = b.op == BO::Equality || b.op == BO::Inequality ||
+                          b.op == BO::CaseEquality || b.op == BO::CaseInequality;
+    // The standard does not say when two of them are equal (SIR_SPEC.md 4.5).
+    if (equality && (hasOverlay(*b.left().type) || hasOverlay(*b.right().type)))
+        unsupported(sl, "comparison of a union");
+    if (equality && isAggregate(*b.left().type)) return coerce(compareAggregates(b, sl), rt, sl);
+    if (equality && ((isDynamicContainer(*b.left().type) && isDynamicContainer(*b.right().type)) ||
+                     (b.left().type->isAssociativeArray() && b.right().type->isAssociativeArray())))
         return coerce(compareContainers(b, sl), rt, sl);
     const auto same = [&](Op op) {
         const Val l = coerce(lowerExpr(b.left()), rt, sl);

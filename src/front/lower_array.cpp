@@ -386,11 +386,12 @@ private:
     /// gives a value that has them (7.12.1, 7.12.2).
     Type keyType() {
         const auto& type = method_.with != nullptr ? *method_.with->type : element_;
-        if (isAggregate(type) && method_.kind == MethodKind::Locator)
+        const bool single = !isAggregate(type) && !isOverlay(type);
+        if (!single && method_.kind == MethodKind::Locator)
             lower_.error(sl_, "'" + std::string(method_.name) +
                                   "' needs a 'with' expression whose type has the relational "
                                   "operators (7.12.1)");
-        if (isAggregate(type)) lower_.unsupported(sl_, "array method comparison key of this type");
+        if (!single) lower_.unsupported(sl_, "array method comparison key of this type");
         const auto key = lower_.typeOf(type, sl_);
         if (!sir::isIntegral(key) && !isReal(key) && key.kind != sir::TypeKind::String &&
             !(method_.kind == MethodKind::Locator && sir::isClass(key)))

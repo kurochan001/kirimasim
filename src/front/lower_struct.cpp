@@ -46,6 +46,11 @@ const ast::Expression& unwrapAggregate(const ast::Expression& e) {
 }  // namespace
 
 bool hasMemberDefaults(const ast::Type& t) {
+    // A union begins with the default value of its first member (7.3).
+    std::vector<sir::ArrayDim> dims;
+    const auto& element = arrayElement(t, dims).getCanonicalType();
+    if (isOverlay(element))
+        return hasMemberDefaults(element.as<ast::UnpackedUnionType>().fields.front()->getType());
     const auto st = recordElement(t);
     if (!st) return false;
     for (const auto& f : st->parts())
@@ -54,8 +59,11 @@ bool hasMemberDefaults(const ast::Type& t) {
 }
 
 bool Lowerer::isUnpackedMember(const ast::Expression& e) {
+    // A member of a structure in an untagged union is a part of that union,
+    // which has no storage of its own (SIR_SPEC.md 4.5).
     return e.kind == ast::ExpressionKind::MemberAccess &&
-           recordOf(*e.as<ast::MemberAccessExpression>().value().type).has_value();
+           recordOf(*e.as<ast::MemberAccessExpression>().value().type).has_value() &&
+           overlayAround(e) == nullptr;
 }
 
 Lowerer::Storage Lowerer::leafAt(Storage s, std::uint32_t off) {
@@ -258,6 +266,33 @@ std::optional<Lowerer::Storage> Lowerer::storageOf(const ast::Expression& e,
     return st;
 }
 
+Lowerer::Storage::Slice Lowerer::sliceOf(const ast::RangeSelectExpression& rs, sir::ArrayDim d,
+                                         slang::SourceLocation sl) {
+    const bool up = d.left <= d.right;
+    Storage::Slice slice;
+    slice.count = static_cast<std::int64_t>(rs.type->getCanonicalType().getFixedRange().width());
+    slice.element = rs.type->getArrayElementType();
+    const std::int64_t back = slice.count - 1;
+    if (rs.getSelectionKind() == ast::RangeSelectionKind::Simple) {
+        const std::optional<std::int64_t> left = constInt(rs.left());
+        const std::optional<std::int64_t> right = constInt(rs.right());
+        if (!left || !right || (*left != *right && (*left <= *right) != up))
+            unsupported(sl, "a slice of this range");
+        slice.left = *left;
+        return slice;
+    }
+    // The left end of b+:w and b-:w, in the dimension's direction.
+    const bool plus = rs.getSelectionKind() == ast::RangeSelectionKind::IndexedUp;
+    const std::int64_t offset = plus ? (up ? 0 : back) : (up ? -back : 0);
+    if (const std::optional<std::int64_t> b = constInt(rs.left())) {
+        observeRuntimeConstant(rs.left());
+        slice.left = *b + offset;
+    } else {
+        slice.leftAt = movedPosition(slicePosition(rs.left(), sl), offset, sl);
+    }
+    return slice;
+}
+
 std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
                                                    slang::SourceLocation sl, bool slices) {
     if (e.kind == ast::ExpressionKind::Call && !e.as<ast::CallExpression>().isSystemCall()) {
@@ -287,6 +322,10 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
             assignAggregate(held, type, e.as<ast::ConversionExpression>().operand(), stores, sl);
         flushStores(stores, false, sl);
         return held;
+    }
+    if (e.kind != ast::ExpressionKind::RangeSelect && overlayAround(e) != nullptr) {
+        if (!isAggregate(*e.type)) return std::nullopt;
+        return overlaidCopy(e, sl);
     }
     if (isUnpackedMember(e)) {
         // A member: the structure's leaves, from the member's first one.
@@ -349,30 +388,7 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
         if (!base) return std::nullopt;
         const std::vector<sir::ArrayDim>& dims = dimsOf(storageBase(*base));
         if (base->elem.size() >= dims.size()) return std::nullopt;
-        const sir::ArrayDim d = dims[base->elem.size()];
-        const bool up = d.left <= d.right;
-        Storage::Slice slice;
-        slice.count = static_cast<std::int64_t>(e.type->getCanonicalType().getFixedRange().width());
-        slice.element = e.type->getArrayElementType();
-        const std::int64_t back = slice.count - 1;
-        if (rs.getSelectionKind() == ast::RangeSelectionKind::Simple) {
-            const std::optional<std::int64_t> left = constInt(rs.left());
-            const std::optional<std::int64_t> right = constInt(rs.right());
-            if (!left || !right || (*left != *right && (*left <= *right) != up))
-                unsupported(sl, "a slice of this range");
-            slice.left = *left;
-        } else {
-            // The left end of b+:w and b-:w, in the dimension's direction.
-            const bool plus = rs.getSelectionKind() == ast::RangeSelectionKind::IndexedUp;
-            const std::int64_t offset = plus ? (up ? 0 : back) : (up ? -back : 0);
-            if (const std::optional<std::int64_t> b = constInt(rs.left())) {
-                observeRuntimeConstant(rs.left());
-                slice.left = *b + offset;
-            } else {
-                slice.leftAt = movedPosition(slicePosition(rs.left(), sl), offset, sl);
-            }
-        }
-        base->slice = std::move(slice);
+        base->slice = sliceOf(rs, dims[base->elem.size()], sl);
         return base;
     }
     if (e.kind == ast::ExpressionKind::MemberAccess &&
@@ -506,6 +522,7 @@ Lowerer::Place Lowerer::storagePlace(Storage st) {
     }
     Place p;
     p.tags = std::move(st.tags);
+    p.copied = st.copied;
     p.missed = std::move(st.missed);
     if (st.object) {
         p.home = Place::Home::Object;
@@ -656,7 +673,7 @@ void Lowerer::assignAggregate(Storage dst, const ast::Type& t, const ast::Expres
         const auto leaves = left.size() / count;
         // The type's default includes declared member defaults (7.2.2),
         // including those of nested structures and fixed arrays.
-        const auto defaultValue = elementType.getDefaultValue();
+        const auto defaultValue = storedConstant(elementType, elementType.getDefaultValue(), sl);
         std::vector<const slang::ConstantValue*> defaults;
         std::deque<slang::ConstantValue> initial;
         const auto flattenDefault = [&](const ast::Type& type, const slang::ConstantValue& value,
@@ -887,7 +904,9 @@ void Lowerer::memberDefaults(const Storage& dst, const ast::Type& t, Stores& out
     // structure that has none get theirs; in an array of structures, in
     // every element.
     const ast::Type& ct = t.getCanonicalType();
-    if (recordElement(ct).has_value() && !recordOf(ct).has_value()) {
+    if (!hasMemberDefaults(ct)) return;
+    if (isOverlay(ct)) return assignConstantAggregate(dst, ct, ct.getDefaultValue(), out, sl);
+    if (ct.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
         const auto& at = ct.as<ast::FixedSizeUnpackedArrayType>();
         const std::int64_t step = at.range.left <= at.range.right ? 1 : -1;
         for (std::int64_t i = at.range.left;; i += step) {
@@ -947,8 +966,9 @@ void Lowerer::assignConstantAggregate(const Storage& dst, const ast::Type& t,
         out.emplace_back(std::move(place), null);
         return;
     }
-    const Val v = place.type.kind == sir::TypeKind::Chandle ? constant(place.type, 0)
-                                                            : constantFrom(value, place.type, sl);
+    const Val v = place.type.kind == sir::TypeKind::Chandle
+                      ? constant(place.type, 0)
+                      : constantFrom(storedConstant(ct, value, sl), place.type, sl);
     out.emplace_back(std::move(place), v);
 }
 

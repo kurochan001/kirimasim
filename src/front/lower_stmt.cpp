@@ -278,7 +278,8 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
                 // the static-init process, not when the block runs.
                 const sir::SlotId slot = slotOf(v, sl);
                 b_.locals.insert(sir::physicalSlot(design_, slot));
-                if (v.getInitializer() != nullptr) lowerStaticInit(v, slot, sl);
+                if (v.getInitializer() != nullptr || hasMemberDefaults(v.getType()))
+                    lowerStaticInit(v, slot, sl);
                 return;
             }
             // Automatic: a frame variable, set each time the scope is
@@ -286,6 +287,16 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
             const sir::FrameVarId f = frameVarOf(v, sl);
             const Type t = frameVar(f).type;
             const ast::Expression* init = v.getInitializer();
+            if (init == nullptr && hasMemberDefaults(v.getType())) {
+                // A union, or an array of them (7.3).
+                Stores stores;
+                Storage dst;
+                dst.frame = true;
+                dst.var = f;
+                memberDefaults(dst, v.getType(), stores, sl);
+                flushStores(stores, false, sl);
+                return;
+            }
             if (!frameVar(f).dims.empty()) {
                 // An array: its initializer element by element, or else
                 // every element's default.

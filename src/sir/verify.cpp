@@ -5141,9 +5141,11 @@ private:
                             continue;
                         }
                         const Type raw = d_.patterns[ops[i].id].value;
-                        const bool scalar = isIntegral(raw) || raw == stringType ||
-                                            raw.kind == TypeKind::Real ||
-                                            raw.kind == TypeKind::ShortReal;
+                        // The vector of a union prints only as its pattern.
+                        const bool scalar =
+                            d_.patterns[ops[i].id].kind != PatternLayout::Kind::Overlay &&
+                            (isIntegral(raw) || raw == stringType || raw.kind == TypeKind::Real ||
+                             raw.kind == TypeKind::ShortReal);
                         if (scalar) {
                             if (!isValue(i + 1) || ty(i + 1) != raw)
                                 bad("runtime format scalar differs from its pattern type");

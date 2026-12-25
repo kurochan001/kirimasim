@@ -72,6 +72,14 @@ std::optional<DumpShape> dumpShape(const ast::Type& type) {
     return s;
 }
 
+/// The shape of a union that is neither packed nor tagged: its storage, a
+/// vector (SIR_SPEC.md 4.5).
+std::optional<DumpShape> dumpShape(const ast::Type& type, sir::Type held) {
+    if (!isOverlay(type)) return dumpShape(type);
+    return DumpShape{sir::DumpType::Reg, held.width,
+                     held.width > 1 ? "[" + std::to_string(held.width - 1) + ":0]" : ""};
+}
+
 /// The VCD type of a net (21.7.2.3: uwire is wire), or nothing for the
 /// kinds that have no slot.
 std::optional<sir::DumpType> netDumpType(const ast::NetSymbol& n) {
@@ -243,7 +251,7 @@ void Lowerer::dumpMembers(const ast::Scope& scope, std::uint32_t row, bool named
 void Lowerer::dumpVariable(const ast::ValueSymbol& v, std::uint32_t row) {
     const auto it = slots_.find(&v);
     if (!inSlot(v) || it == slots_.end() || !design_.slot(it->second).dims.empty()) return;
-    std::optional<DumpShape> shape = dumpShape(v.getType());
+    std::optional<DumpShape> shape = dumpShape(v.getType(), design_.slot(it->second).type);
     if (!shape) return;
     if (v.kind == ast::SymbolKind::Net) {
         const std::optional<sir::DumpType> t = netDumpType(v.as<ast::NetSymbol>());
@@ -274,7 +282,7 @@ void Lowerer::dumpStruct(const ast::VariableSymbol& v, std::uint32_t row) {
 void Lowerer::dumpFields(const Record& st, sir::SlotId first, std::uint32_t row) {
     for (const auto& f : st.parts()) {
         const sir::SlotId s{first.index() + leafOffset(st, *f.field)};
-        std::optional<DumpShape> shape = dumpShape(f.getType());
+        std::optional<DumpShape> shape = dumpShape(f.getType(), design_.slot(s).type);
         if (recordOf(f.getType()).has_value() || !shape || !design_.slot(s).dims.empty()) continue;
         design_.dumpVars.push_back(
             {row, std::string(f.name()), std::move(shape->range), shape->type, shape->width, s});

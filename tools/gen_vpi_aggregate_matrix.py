@@ -10,6 +10,7 @@ What an application must find is computed from the parts of the type (IEEE
 design."""
 from collections import namedtuple
 from pathlib import Path
+import struct
 import sys
 import zlib
 
@@ -18,7 +19,7 @@ from gen_vpi_type_matrix import (  # noqa: E402
     BIT, DYNAMIC, EITHER, INT, LOGIC, NIBBLE, PAIR, QUEUE, RECORD, STATE, array, bits, fields,
     plain, ranges, typedef, wired)
 
-WIDTHS = {'Int': 32, 'Integer': 32, 'ShortInt': 16, 'LongInt': 64, 'Byte': 8, 'Time': 64,
+WIDTHS = {'Real': 64, 'ShortReal': 32, 'Int': 32, 'Integer': 32, 'ShortInt': 16, 'LongInt': 64, 'Byte': 8, 'Time': 64,
           'Logic': 1, 'Bit': 1}
 MIXED = typedef('mixed_t', fields(
     'struct', ('s', STATE), ('p', bits(PAIR, 1, 0)), ('b', plain('byte')),
@@ -26,6 +27,16 @@ MIXED = typedef('mixed_t', fields(
 DEEP = typedef('deep_t', fields(
     'struct', ('in', array(fields('struct', ('c', plain('shortint')), ('p', PAIR)), (1, 0))),
     ('s', plain('string')), ('q', array(array(STATE, (0, 1)), (2, 1))), ('t', plain('time'))))
+# Unions that are not packed: every member begins at the lowest bit, and what a
+# structure or an array in one is made of follows from there (SIR_SPEC.md 4.5).
+VIEWS = typedef('views_t', fields(
+    'union', ('all', bits(LOGIC, 79, 0)), ('n', INT), ('r', plain('real')),
+    ('s', fields('struct', ('a', plain('byte')), ('p', PAIR), ('m', array(NIBBLE, (1, 2))),
+                 ('f', plain('shortreal')), ('e', STATE))),
+    ('g', array(array(EITHER, (0, 1)), (2, 0)))))
+NUMBERS = typedef('numbers_t', fields(
+    'union', ('i', plain('longint')), ('b', array(plain('byte'), (0, 7))),
+    ('u', fields('union', ('lo', plain('shortint')), ('up', array(BIT, (3, 0)))))))
 FORMS = {
     'pair': PAIR,
     'unnamed': fields('struct', ('a', LOGIC), ('b', bits(LOGIC, 4, 1)), packed=1),
@@ -48,6 +59,11 @@ FORMS = {
     'queue': array(bits(PAIR, 1, 0), QUEUE),
     'lists': fields('struct', ('d', array(INT, DYNAMIC)), ('q', array(PAIR, QUEUE)),
                     ('n', STATE)),
+    'views': VIEWS,
+    'numbers': NUMBERS,
+    'overlays': array(VIEWS, (0, 1)),
+    'holder': typedef('holder_t', fields('struct', ('v', VIEWS), ('n', array(NUMBERS, (1, 0))))),
+    'held': array(NUMBERS, DYNAMIC),
 }
 COUNT = 2  # The elements that a container gets.
 
@@ -60,7 +76,7 @@ def width(t):
     if t.kind == 'Union':
         tag = (len(t.members) - 1).bit_length() if ' tagged 1' in t.flags else 0
         return max(width(m) for _, m in t.members) + tag
-    if t.packed:
+    if t.packed or t.unpacked:
         return (abs(t.range[0] - t.range[1]) + 1) * width(t.element)
     return WIDTHS[t.kind]
 
@@ -72,6 +88,15 @@ def four(t):
     if t.kind == 'Enum':
         return four(t.lines[0][1])
     return four(t.element) if t.packed else t.kind in ('Logic', 'Integer', 'Time')
+
+
+def separate(t):
+    """A structure or a union without a value of its own."""
+    return t.kind in ('Struct', 'Union') and ' packed 0' in t.flags
+
+
+def overlay(t):
+    return t.kind == 'Union' and separate(t)
 
 
 def container(t):
@@ -94,29 +119,33 @@ class Part:
         self.kind = t.kind
         # Dimensions of an unpacked array, or a structure whose members are
         # objects that have storage of their own.
-        self.whole = t.unpacked or t.kind in ('Struct', 'Union') and ' packed 0' in t.flags
-        self.root = root or (None if self.whole else self)
+        self.whole = t.unpacked or separate(t)
+        self.root = root or (None if self.whole and not overlay(t) else self)
+        # A part of a union that is not packed.
+        self.inside = above is not None and (above.inside or overlay(above.t))
         if self.root is self:
             seed = zlib.crc32(path.split('.', 1)[-1].encode())
-            if t.kind == 'Real':
+            if t.kind in ('Real', 'ShortReal'):
                 self.value = seed % 1000 / 8 + 1
             elif t.kind == 'String':
                 self.value = f's{seed % 100}'
             else:
                 self.value = (seed * 0x9E3779B97F4A7C15 >> 7 | 1) & (1 << width(t)) - 1
         if t.unpacked or t.kind == 'PackedArray':
-            size = 0 if t.unpacked else width(t.element)
+            size = 0 if t.unpacked and not self.root else width(t.element)
             bounds = t.range or (0, COUNT - 1)
             high = low + size * (len(indices(bounds)) - 1)
             for n, i in enumerate(indices(bounds)):
                 self.add(t.element, f'[{i}]', 'word' if t.unpacked else 'element',
-                         0 if t.unpacked else high - size * n)
+                         low + size * n if t.unpacked else high - size * n)
         elif t.kind in ('Struct', 'Union'):
             at = low + (0 if self.whole or t.kind == 'Union' else width(t))
             for (name, m), (label, _) in zip(t.members, t.lines):
                 if not self.whole and t.kind == 'Struct':
                     at -= width(m)
                 self.add(m, '.' + name, 'member', at, label.partition(' = ')[2])
+                if self.whole and t.kind == 'Struct' and self.root:
+                    at += width(m)
 
     def add(self, t, suffix, role, low, default=''):
         leaf = suffix[1:] if role == 'member' else self.leaf + suffix
@@ -137,20 +166,28 @@ class Part:
         if unset:
             # Before anything is assigned (6.8); a two-state member of a
             # four-state whole is converted (7.2.1).
-            if self.kind in ('Real', 'String'):
-                return '0' if self.kind == 'Real' else ''
+            if self.kind == 'String':
+                return ''
+            if self.kind in ('Real', 'ShortReal'):
+                return '0'
             digits = (width(self.t) + 3) // 4
             return 'x' * digits if four(self.t) else f'{int(self.default or 0):0{digits}x}'
-        if self.kind == 'Real':
-            return f'{self.value:g}'
         if self.kind == 'String':
             return self.value
         n = width(self.t)
+        if self.kind in ('Real', 'ShortReal'):
+            if self.root is not self:
+                held = (self.root.value >> self.low & (1 << n) - 1).to_bytes(n // 8, 'little')
+                return f'{struct.unpack("<d" if n == 64 else "<f", held)[0]:g}'
+            return f'{self.value:g}'
         return f'{self.root.value >> self.low & (1 << n) - 1:0{(n + 3) // 4}x}'
 
     def invert(self):
-        if self.kind == 'Real':
-            self.value = -self.value
+        if self.kind in ('Real', 'ShortReal'):
+            if self.root is self:
+                self.value = -self.value
+            else:  # The sign is the highest bit.
+                self.root.value ^= 1 << self.low + width(self.t) - 1
         elif self.kind != 'String':
             self.root.value ^= self.bits()
 
@@ -184,10 +221,11 @@ class Part:
         else:
             basis = t.lines[0][1] if t.kind == 'Enum' else t
             scalar = basis.kind in ('Logic', 'Bit') and not basis.packed
-            vector = not scalar and t.kind != 'Real'
-            size = 64 if t.kind == 'Real' else width(t)
+            real = t.kind in ('Real', 'ShortReal')
+            vector = not scalar and not real
+            size = width(t)
             line += f' size {size} scalar {int(scalar)} vector {int(vector)}'
-            if t.kind not in ('Struct', 'Union', 'PackedArray', 'Real') and not scalar:
+            if t.kind not in ('Struct', 'Union', 'PackedArray') and not scalar and not real:
                 bounds = ranges(basis) if basis.packed else [(width(t) - 1, 0)]
         if t.kind in ('Struct', 'Union'):
             line += f' packed {int(not self.whole)}' + ' tagged' * (' tagged 1' in t.flags) + \
@@ -219,11 +257,15 @@ class Part:
                 continue
             if part.kind == 'String':
                 yield f'{name} = "{part.value}";'
-            elif part.kind == 'Real':
+            elif part.kind in ('Real', 'ShortReal'):
                 yield f'{name} = {part.value};'
             else:
                 n = width(part.t)
                 value = f"{n}'h{part.value:x}"
+                if overlay(part.t):
+                    # Through the first member, which has all the bits.
+                    yield f'{name}.{part.t.members[0][0]} = {value};'
+                    continue
                 yield f'{name} = ' + (f"{part.t.name}'({value})" if part.t.name else value) + ';'
 
 
@@ -240,6 +282,10 @@ def named(t):
     return packed(t) or t.name
 
 
+def passed(t):
+    return packed(t) or overlay(t)
+
+
 # (the source around the object, its path, how the design names it, whether a
 # type can be there, net). {d} declares x with the type; {t} is its text.
 Place = namedtuple('Place', 'source path target fits net', defaults=(False,))
@@ -254,7 +300,7 @@ PLACES = {
     'net': Place('{t} v; wire {d}; assign x = v;', 'top.x', 'v', wired, True),
     'input': Place('{t} v; child u(v);', 'top.u.x', 'v', wired, True),
     'object': Place('{d};', 'top.x', 'x', anything),
-    'argument': Place('', 'x', 'x', packed),
+    'argument': Place('', 'x', 'x', passed),
 }
 
 

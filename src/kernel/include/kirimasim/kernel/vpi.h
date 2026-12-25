@@ -233,6 +233,17 @@ struct VpiObjectInfo {
     /// object is reached through an element only.
     bool inArray = false;
     bool owned = false;  ///< In an object of a class: no full name (37.17, detail 25).
+    /// A union that is not packed, or a structure in one: its members are bits
+    /// of its storage, and it has no value itself. An array in one has its
+    /// elements there, that of the left bound lowest.
+    bool overlaid = false;
+    /// To the element that is so many further in an array.
+    void advance(std::uint32_t elements, bool inUnion) noexcept {
+        if (inUnion)
+            binding.slot.lsb += elements * type.width;
+        else
+            binding.slot.elem += elements;
+    }
     [[nodiscard]] const VpiKey* keyed() const noexcept {
         if (!entry || !steps.back().key) return nullptr;
         return &*steps.back().key;

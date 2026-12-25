@@ -38,7 +38,10 @@ TYPES = """package types;
   typedef struct { logic [7:0] t; int n; pair p; logic [3:0] a[2]; } row;
   typedef union tagged { void None; logic [7:0] B; pair P; } some;
   typedef union tagged packed { void None; logic [7:0] B; } word;
+  typedef union { logic [7:0] B; pair P; logic [3:0] a[2]; } raw;
   typedef struct { logic [7:0] t; int n; pair p; some u; word w; } choice;
+  typedef struct { logic [7:0] t; int n; pair p; raw r; } mixed;
+  function automatic raw start_raw(); start_raw.B = 8'h3c; endfunction
 endpackage
 """
 BUS = "interface bus; import types::*; {T} m; {T} w[3]; endinterface"
@@ -97,10 +100,10 @@ def member(name):
     return lambda s: s[name], lambda s, v: s.__setitem__(name, v)
 
 
-T, N, P, A, U, W = (member(m) for m in "tnpauw")
+T, N, P, A, U, W, R = (member(m) for m in "tnpauwr")
 # name: (the text, its width, the value that statements give, its accessors).
-# i is 2 and j is 1. The array member and the tagged unions are in designs of
-# their own, as some places refuse a structure with one.
+# i is 2 and j is 1. The array member and the unions are in designs of their
+# own, as some places refuse a structure with one.
 SELECTIONS = {
     "member": (".t", 8, 0xC3, T), "part": (".t[3:0]", 4, 7, bits(T, 0, 4)),
     "bit at i": (".t[i]", 1, 1, bits(T, 2, 1)), "part at i": (".t[i+:4]", 4, 9, bits(T, 2, 4)),
@@ -113,14 +116,20 @@ SELECTIONS = {
     "tagged member": (".u.B", 8, 0xC3, U), "part of tagged member": (".u.B[3:0]", 4, 7, bits(U, 0, 4)),
     "packed tagged member": (".w.B", 8, 0xC3, W),
     "part of packed tagged": (".w.B[i+:4]", 4, 6, bits(W, 2, 4)),
+    "union member": (".r.B", 8, 0xC3, R), "part of union member": (".r.B[3:0]", 4, 7, bits(R, 0, 4)),
+    "part at i of union member": (".r.B[i+:4]", 4, 9, bits(R, 2, 4)),
+    "packed member in a union": (".r.P.hi", 4, 5, bits(R, 4, 4)),
+    "union element": (".r.a[1]", 4, 6, bits(R, 4, 4)),
+    "union element at j": (".r.a[j]", 4, 6, bits(R, 4, 4)),
 }
-START = {"t": 0x5A, "n": 100, "p": 0x96, "a": 0xC, "u": 0x3C, "w": 0xA5}
+START = {"t": 0x5A, "n": 100, "p": 0x96, "a": 0xC, "u": 0x3C, "w": 0xA5, "r": 0x3C}
 # The type of the variable: its start, and the members that a case shows.
 KINDS = {
     "flat": ("'{8'h5a, 100, 8'h96}", ["t", "n", "p"]),
     "row": ("'{8'h5a, 100, 8'h96, '{4'h3, 4'hc}}", ["t", "n", "p", "a[0]", "a[1]"]),
     "choice": ("'{8'h5a, 100, 8'h96, tagged B 8'h3c, tagged B 8'ha5}",
                ["t", "n", "p", "u.B", "w.B"]),
+    "mixed": ("'{8'h5a, 100, 8'h96, start_raw()}", ["t", "n", "p", "r.B"]),
 }
 
 
@@ -167,24 +176,28 @@ AUTOMATIC = "automatic|automatic array|ref argument|inout argument"
 PROPERTY = "property|array property|structure property|object of an (object|array)|method"
 HANDLE = "(array of a )?virtual interface( property)?"
 PARTS = ("part|bit at i|part at i|part of int|packed member|part of packed|part of element|"
-         "bit of element|part of tagged member|packed tagged member|part of packed tagged")
+         "bit of element|part of tagged member|packed tagged member|part of packed tagged|"
+         "part (at i )?of union member|packed member in a union")
 UPDATES = "<=|<= #1|concatenation <="
 # (the places, the selections, the statements, the rule).
 ILLEGAL = [
     (".*", PARTS, "ref|ref int", "13.5.2: no part of a packed value"),
     (".*", "int", "ref", "13.5.2: another type"),
-    (".*", "(tagged )?member|packed|array element.*", "ref int", "13.5.2: another type"),
+    (".*", "(tagged |union )?member|packed|(array|union) element.*", "ref int",
+     "13.5.2: another type"),
     (DYNAMIC, ".*", f"{UPDATES}|force", "10.4.2, 10.6.2: an element of a dynamically sized array"),
     (AUTOMATIC, ".*", f"{UPDATES}|force", "6.21: an automatic variable"),
     (f"{PROPERTY}|{HANDLE}", ".*", "force", "10.6.2: no object and no handle"),
     (".*", PARTS, "force", "10.6.2: no part of a variable"),
-    (".*", "array element at j", "force", "10.6.2: the index is constant"),
+    (".*", "(array|union) element at j", "force", "10.6.2: the index is constant"),
     ("element at k|row of rows", ".*", "force", "10.6.2: the index is constant"),
     # Every selection in this matrix includes a member access.
     (".*", ".*", "randomize", "18.12: the name of a variable"),
 ]
 # (the places, the selections, the statements, the mechanism that is missing).
-REFUSED = []
+REFUSED = [
+    (".*", "union (member|element.*)", "ref", "a reference to bits of a vector (SIR_SPEC.md 4.5)"),
+]
 
 
 def covers(table, case):
@@ -194,7 +207,8 @@ def covers(table, case):
 class Case:
     def __init__(self, place, selection, statement, number):
         self.name, self.number = (place, selection, statement), number
-        self.kind = ("row" if selection.endswith(("element", "at j", "row"))
+        self.kind = ("mixed" if "union" in selection
+                     else "row" if selection.endswith(("element", "at j", "row"))
                      else "choice" if "tagged" in selection else "flat")
         path, self.declared, self.first = PLACES[place]
         table = ROW_SELECTIONS if selection == "whole row" else SELECTIONS
@@ -218,6 +232,8 @@ class Case:
             stored += ["3", f"{state['a']:x}"]
         elif self.kind == "choice":
             stored += [f"{state['u']:02x}", f"{state['w']:02x}"]
+        elif self.kind == "mixed":
+            stored.append(f"{state['r']:02x}")
         self.expected = f"{number}: {' '.join(stored)} {result & 0xFFFFFFFF:08x}"
 
 

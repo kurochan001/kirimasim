@@ -428,7 +428,9 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Ranges.** A structure and a union have no range. The ranges of a packed array are its own dimensions, without those of its elements. For a dynamic array or a queue, the first range has the elements that it has now, 0 to size − 1. A range of size 0 with NULL bounds stands for a dimension without elements, for an associative array, and for any later dimension without fixed bounds.
 
-**Not provided yet.** Untagged unions that are not packed and nets of unpacked structures are not supported in the language.
+**Unions that are neither packed nor tagged (approved 2026-12-25, [proposal](../notes/untagged-unions-proposal.md)).** Such a union, and a structure or an array in one, is found as in an unpacked structure: `vpiUnionVar` and `vpiStructVar` have no value and an array has elements. Their members lie in one storage (SIR_SPEC 4.5), so a write to one changes the others, and a callback on a member hears of every change of its value. `vpi_get_value_array` and `vpi_put_value_array` take an array of single values in a union. A value-change callback takes its elements one at a time and not the whole array.
+
+**Not provided yet.** Nets of unpacked structures are not supported in the language.
 
 ### Elements of containers
 

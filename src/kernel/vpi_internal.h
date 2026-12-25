@@ -408,6 +408,8 @@ struct Vpi::Impl {
     bool fourState(std::uint32_t type) const;
     /// The kind and the bounds of a packed part, whose width is known.
     void shape(VpiObjectInfo&, std::uint32_t type);
+    std::uint32_t innermost(std::uint32_t type) const;
+    bool separate(std::uint32_t type) const;
     /// What a part of an object has as its parent: an argument is that of this
     /// call only, so its parts follow its storage.
     vpiHandle lasting(vpiHandle);
@@ -756,6 +758,7 @@ struct Vpi::Impl {
     void release(vpiHandle);
     Object* get(vpiHandle);
     VpiObjectInfo info(vpiHandle);
+    VpiObjectInfo described(vpiHandle);
     const VpiArgument* argument(Object&);
     std::optional<VpiObjectInfo> argumentElement(Object&);
     vpiHandle argumentObject(vpiHandle);

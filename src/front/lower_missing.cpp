@@ -19,6 +19,24 @@ bool within(std::int64_t index, const sir::ArrayDim& dim) {
 }
 }  // namespace
 
+void Lowerer::addMissed(std::vector<MissedIndex>& missed, const Val& index,
+                        const sir::ArrayDim& dim, const ast::Type& element) {
+    for (auto& earlier : missed)
+        earlier.indices.push_back(index);
+    // Every value of a narrow index can name an element.
+    const auto& type = index.type;
+    const bool always = !sir::isFourState(type) && !sir::isSigned(type) && type.width < 32 &&
+                        within(0, dim) && within((std::int64_t{1} << type.width) - 1, dim);
+    if (!always && hasMemberDefaults(element)) missed.push_back({index, dim, &element, 0, {}});
+}
+
+void Lowerer::addIndex(Place& p, const Val& index, const ast::Type*& array) {
+    const auto range = array->getFixedRange();
+    array = array->getArrayElementType();
+    p.indices.push_back(index.op);
+    addMissed(p.missed, index, {range.left, range.right}, *array);
+}
+
 void Lowerer::addIndex(Storage& s, const Val& index) {
     s.elem.push_back(index.op);
     s.dynamic = true;
@@ -35,12 +53,9 @@ Lowerer::Storage Lowerer::elementAt(Storage s, std::int64_t index, const sir::Ar
 
 Lowerer::Storage Lowerer::elementAt(Storage s, const Val& index, const sir::ArrayDim& dim,
                                     const ast::Type& element) {
-    addIndex(s, index);
-    // Every value of a narrow index can name an element.
-    const auto& type = index.type;
-    const bool always = !sir::isFourState(type) && !sir::isSigned(type) && type.width < 32 &&
-                        within(0, dim) && within((std::int64_t{1} << type.width) - 1, dim);
-    if (!always && hasMemberDefaults(element)) s.missed.push_back({index, dim, &element, 0, {}});
+    s.elem.push_back(index.op);
+    s.dynamic = true;
+    addMissed(s.missed, index, dim, element);
     return s;
 }
 
@@ -105,6 +120,7 @@ Val Lowerer::constantLeaf(const ast::Type& type, const slang::ConstantValue& val
             ++position;
         }
     }
+    if (isOverlay(t)) return constantOf(t, value, sl);
     const auto held = typeOf(t, sl);
     if (held.kind == sir::TypeKind::Chandle || held.kind == sir::TypeKind::Event)
         return constant(held, 0);
@@ -119,6 +135,7 @@ std::optional<Val> Lowerer::declaredDefault(const ast::Type& type, std::uint32_t
     if (t.kind == ast::SymbolKind::FixedSizeUnpackedArrayType)  // All its elements begin alike.
         return declaredDefault(t.as<ast::FixedSizeUnpackedArrayType>().elementType, leaf,
                                indices.empty() ? indices : indices.subspan(1), sl);
+    if (isOverlay(t)) return overlayDefault(t, sl);
     const auto record = recordOf(t);
     if (!record) return std::nullopt;
     for (const auto& part : record->parts()) {

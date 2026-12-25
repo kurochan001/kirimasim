@@ -169,7 +169,7 @@ std::optional<Lowerer::PackedRow> Lowerer::packedRow(const ast::Type& element,
     if (!isFixedArray(element)) return std::nullopt;
     std::vector<sir::ArrayDim> dims;
     const auto& scalar = arrayElement(element, dims);
-    if (!scalar.isIntegral()) return std::nullopt;
+    if (!scalar.isIntegral() && !isOverlay(scalar)) return std::nullopt;
     const auto leaf = typeOf(scalar, sl);
     std::uint64_t width = leaf.width;
     for (const auto& d : dims) {

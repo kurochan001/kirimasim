@@ -54,7 +54,7 @@ public:
 private:
     void walk(const ast::Type& t) {
         if (t.isFixedSize()) {
-            run_ += t.getBitstreamWidth();
+            run_ += streamWidth(t);
         } else if (t.isString()) {
             cut();
             unit_ = std::gcd(unit_, std::uint64_t{kByte});
@@ -90,7 +90,7 @@ struct Layout {
 void layOut(const ast::Type& type, Layout& out) {
     const auto& t = type.getCanonicalType();
     if (t.isFixedSize()) {
-        out.fixed += t.getBitstreamWidth();
+        out.fixed += streamWidth(t);
     } else if (const auto record = recordOf(t)) {
         for (const auto& field : record->parts())
             layOut(field.getType(), out);
@@ -136,7 +136,15 @@ public:
     void add(const ast::Type& type, const ArrayItem& item) {
         lower_.checkStack(sl_);
         const auto& t = type.getCanonicalType();
-        if (const auto* value = std::get_if<Val>(&item); value && sir::isIntegral(value->type)) {
+        if (isOverlay(t)) {
+            for (const auto& value : lower_.firstMemberValues(std::get<Val>(item), t, sl_)) {
+                if (!sir::isIntegral(value.type))
+                    lower_.unsupported(sl_, "streaming of a value of this type");
+                run_.push_back(value);
+            }
+        } else if (const auto* value = std::get_if<Val>(&item);
+                   value && sir::isIntegral(value->type)) {
+            if (hasOverlay(t)) lower_.unsupported(sl_, "streaming of this array of unions");
             // Also a fixed-size array that an element of a container packs.
             run_.push_back(lower_.coerce(
                 *value, integral(sir::isFourState(value->type), false, value->type.width), sl_));
@@ -437,7 +445,9 @@ public:
     void fill(const ast::Type& type, const Storage& at) {
         const auto& t = type.getCanonicalType();
         if (t.isFixedSize()) {
+            const auto from = run_.size();
             lower_.storagePlaces(at, t, run_, sl_);
+            lower_.firstMemberPlaces(run_, from, t, sl_);
         } else if (const auto record = recordOf(t)) {
             std::uint32_t leaf = 0;
             for (const auto& field : record->parts()) {
@@ -613,7 +623,7 @@ private:
                 lower_.setBlock(next);
             }
         } else {
-            const auto width = static_cast<std::uint32_t>(element.getBitstreamWidth());
+            const auto width = static_cast<std::uint32_t>(streamWidth(element));
             each(width, [&](const Val& bits) { push(split(element, bits)); });
         }
         done_ = true;
@@ -645,12 +655,13 @@ private:
     /// The single values of an element of a container, given its bits.
     std::vector<Val> split(const ast::Type& t, const Val& bits) {
         std::vector<Leaf> leaves;
+        if (hasOverlay(t)) lower_.unsupported(sl_, "unpacking into this target");
         if (!recordOf(t).has_value()) return {bits};
         structLeaves(t, "", leaves);
         std::vector<Val> values;
         std::uint32_t low = bits.type.width;
         for (const auto& leaf : leaves) {
-            const auto width = static_cast<std::uint32_t>(leaf.type->getBitstreamWidth());
+            const auto width = static_cast<std::uint32_t>(streamWidth(*leaf.type));
             low -= width;
             values.push_back(emit(Op::Partsel, integral(sir::isFourState(bits.type), false, width),
                                   {bits.op, lower_.constant(sir::u2(32), low).op}));
@@ -743,7 +754,7 @@ Lowerer::BitSource Lowerer::bitsOf(const ast::Expression& e, const ast::Type& ta
     if (e.type->isIntegral() && target.isFixedSize() && e.isImplicitString() &&
         target.isByteArray()) {
         // Left-justified, cut off or filled with zero bytes (5.9).
-        const auto width = static_cast<std::uint32_t>(target.getBitstreamWidth());
+        const auto width = static_cast<std::uint32_t>(streamWidth(target));
         const auto text = lowerExpr(e);
         if (text.type.width > width)
             return {.value =
@@ -941,7 +952,7 @@ Val Lowerer::castValue(const ast::Expression& e) {
 
 Val Lowerer::bitCount(const ast::Type& type, const ArrayItem& item, slang::SourceLocation sl) {
     const auto& t = type.getCanonicalType();
-    if (t.isFixedSize()) return constant(kSize, t.getBitstreamWidth());
+    if (t.isFixedSize()) return constant(kSize, streamWidth(t));
     if (t.isString()) {
         const auto length =
             emit(Op::Builtin, sir::s2(32), {Operand::str("len"), std::get<Val>(item).op}, sl);
@@ -970,8 +981,7 @@ Val Lowerer::bitCount(const ast::Type& type, const ArrayItem& item, slang::Sourc
     }
     const auto walk = arrayWalk(t, item, sl);
     if (element.isFixedSize())
-        return emit(Op::Mul, kSize,
-                    {walk.count.op, constant(kSize, element.getBitstreamWidth()).op}, sl);
+        return emit(Op::Mul, kSize, {walk.count.op, constant(kSize, streamWidth(element)).op}, sl);
     const auto total = newFrameVar(kSize);
     emitVoid(Op::Fstore, {Operand::frame(total), sum.op}, sl);
     countUp(

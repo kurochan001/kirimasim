@@ -35,6 +35,10 @@ Type patternCellType(const Design& design, PatternId layout);
 /// those of a structure's members and of an array's elements in their order.
 /// Empty for a layout that no key has.
 std::vector<Type> patternKeyParts(const Design& design, PatternId layout);
+/// The single values of the member that an overlay shows, in their order from
+/// its bit 0, and how many bits each takes (4.5).
+std::vector<Type> patternOverlaidParts(const Design& design, const PatternLayout& overlay);
+std::uint32_t overlaidWidth(Type part);
 struct PatternValidation {
     std::vector<PatternShape> shapes;
     std::vector<VerifyError> errors;

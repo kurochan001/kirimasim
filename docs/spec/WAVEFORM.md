@@ -45,6 +45,7 @@ This document sets what kirimasim writes as waveforms: the 4-state VCD file of 2
   | `realtime` | `realtime` of size 64 (rule of this document) |
   | Nets | their kind: `wire`, `tri`, `wand`, `wor`, `triand`, `trior`, `tri0`, `tri1`, `supply0`, `supply1`; `uwire` as `wire` (checked: 21.7.2.3) |
   | `event` | `event` of size 1 (rule of this document, added 2026-10-21, approved) |
+  | A union that is neither packed nor tagged | `reg` of the size of its storage (rule of this document, as Table 21-11 has no unions; SIR_SPEC.md 4.5; approved 2026-12-25) |
 
   The size 64 of the real types is a rule of this document: 21.7.2.3 makes the size the number of bits, and Table 21-11 gives none for them (added 2026-10-21, approved).
 - **Reference:** the variable's name, with `[msb:lsb]` when it was declared with one packed range, as declared, and `[width-1:0]` for the other integral types wider than one bit (rule of this document). The range follows the name after a space, as in `$var reg 4 ! a [3:0] $end` (added 2026-10-21, approved).

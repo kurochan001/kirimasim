@@ -361,6 +361,8 @@ void Lowerer::lowerFormatArgs(std::span<const ast::Expression* const> args,
                 observe(*arg, argument.values);
             continue;
         }
+        if (isOverlay(*arg->type) && !(explicitSpec && (conv == 'u' || conv == 'z')))
+            unsupported(arg->sourceRange.start(), "display of a value of this type");
         if (hasSpec && conv == 's' && arg->kind == ast::ExpressionKind::StringLiteral &&
             arg->type->getBitWidth() > 64) {
             // Its characters, which %s prints (SYSTEM_TASKS.md 3.5); a literal
@@ -373,7 +375,10 @@ void Lowerer::lowerFormatArgs(std::span<const ast::Expression* const> args,
         }
         // An array of bytes is text with %s or with no specifier (21.2.1.1,
         // 21.2.1.7).
+        const bool members = isAggregate(*arg->type) || isOverlay(*arg->type);
+        const bool raw = explicitSpec && (conv == 'u' || conv == 'z');
         Val v = arg->type->isByteArray() && (conv == 's' || !explicitSpec) ? bytesAsText(*arg, sl)
+                : members && raw                                           ? rawMembers(*arg, sl)
                                                                            : lowerExpr(*arg);
         observe(*arg, std::span(&v, 1));
         const bool realFormat = conv == 'e' || conv == 'f' || conv == 'g';

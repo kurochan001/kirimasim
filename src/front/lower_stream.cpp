@@ -199,20 +199,26 @@ void Lowerer::streamPlaces(const StreamOperand& operand, std::vector<Place>& out
 void Lowerer::bitstreamPlaces(const ast::Expression& e, std::vector<Place>& out,
                               slang::SourceLocation sl) {
     // The single places of a target, in the order of bitstreamOf.
+    const auto from = out.size();
     if (recordElement(*e.type).has_value()) {
         const std::optional<Storage> st = storageOf(e, sl);
         if (!st) unsupported(sl, "unpacking into this target");
         storagePlaces(*st, *e.type, out, sl);
-        return;
+        return firstMemberPlaces(out, from, *e.type, sl);
+    }
+    if (overlayAround(e) != nullptr && isAggregate(*e.type)) {
+        overlaidPlaces(e, out, sl);
+        return firstMemberPlaces(out, from, *e.type, sl);
     }
     if (e.type->getCanonicalType().isUnpackedArray()) {
         const std::optional<ArrayTarget> a = arrayTarget(e);
         if (!a) unsupported(sl, "unpacking into this array");
         arrayPlaces(baseOf(*a), a->indices, out);
-        return;
+        return firstMemberPlaces(out, from, *e.type, sl);
     }
-    if (!e.type->isIntegral()) unsupported(sl, "unpacking into this target");
+    if (!e.type->isIntegral() && !isOverlay(*e.type)) unsupported(sl, "unpacking into this target");
     out.push_back(placeOf(e, sl));
+    firstMemberPlaces(out, from, *e.type, sl);
 }
 
 void Lowerer::arrayPlaces(const ArrayBase& s, std::vector<std::int64_t> indices,
@@ -447,7 +453,7 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
     for (const auto& se : s.streams()) {
         const auto& op = *se.operand;
         if (se.withExpr != nullptr) {
-            const auto element = op.type->getArrayElementType()->getBitstreamWidth();
+            const auto element = streamWidth(*op.type->getArrayElementType());
             targets.push_back({&op, static_cast<std::uint32_t>(element), false, &se, fixed});
             const auto length = knownLength(se);
             fixed += element * length.value_or(0);
@@ -458,7 +464,7 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
             unsupported(sl, "unpacking a nested stream with dynamically sized data");
         const auto& type = op.type->getCanonicalType();
         if (!dynamicallySized(type)) {
-            const auto w = type.getBitstreamWidth();
+            const auto w = streamWidth(type);
             if (w == 0 || w > UINT32_MAX) unsupported(sl, "unpacking this stream");
             targets.push_back({&op, static_cast<std::uint32_t>(w), false, nullptr, fixed});
             fixed += w;

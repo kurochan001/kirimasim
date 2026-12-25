@@ -566,7 +566,8 @@ void structLeaves(const ast::Type& t, const std::string& prefix, std::vector<Lea
     // An array of structures adds its dimensions to every leaf of the
     // structure (SIR_SPEC.md 4.2).
     if (!recordElement(t).has_value()) {
-        out.push_back({prefix, &t, outer, initialized, initialized ? value : nullptr});
+        const bool own = !initialized && hasMemberDefaults(t);  // of a union (7.3)
+        out.push_back({prefix, &t, outer, initialized || own, initialized ? value : nullptr, own});
         return;
     }
     std::vector<sir::ArrayDim> dims = outer;
@@ -777,6 +778,7 @@ sir::Type Lowerer::typeOf(const ast::Type& type, slang::SourceLocation sl) {
         return t.as<ast::FloatingType>().floatKind == ast::FloatingType::ShortReal
                    ? sir::Type{sir::TypeKind::ShortReal, 0}
                    : sir::Type{sir::TypeKind::Real, 0};  // real and realtime (6.12)
+    if (isOverlay(t)) return overlayType(t, sl);
     if (!t.isIntegral()) unsupported(sl, "type '" + t.toString() + "'");
     const std::uint32_t w = t.getBitWidth();
     if (w == 0) unsupported(sl, "a value of no bits");
@@ -976,7 +978,9 @@ sir::SlotId Lowerer::paramSlot(const ast::ParameterSymbol& p, slang::SourceLocat
         for (const slang::ConstantValue& e : cv.elements())
             self(e, self);
     };
-    if (!record) flatten(p.getValue(), flatten);
+    const auto held =
+        record ? slang::ConstantValue() : storedConstant(p.getType(), p.getValue(), sl);
+    if (!record) flatten(held, flatten);
     if (!record && values.size() != sir::elementCount(design_.slot(id))) {
         instance_ = saved;
         unsupported(sl, "the value of parameter '" + std::string(p.name) + "'");
@@ -2822,7 +2826,8 @@ void Lowerer::declareScope(const ast::Scope& scope) {
                     // A net's initializer is a continuous assignment
                     // (10.3.1), lowered with the processes.
                     if (member.kind != ast::SymbolKind::Net &&
-                        (declaredInitializer(v) != nullptr || isFreeVariable(v)))
+                        (declaredInitializer(v) != nullptr || hasMemberDefaults(v.getType()) ||
+                         isFreeVariable(v)))
                         lowerStaticInit(member.as<ast::VariableSymbol>(), s, v.location);
                 } catch (const Unsupported&) {
                     continue;  // already reported
@@ -4235,8 +4240,9 @@ void Lowerer::lowerStaticInit(const ast::VariableSymbol& v, sir::SlotId slot,
             Storage dst;
             dst.slot = slot;
             storeMembers(dst, *record, *declaredInitializer(v), sl);
-        } else if (recordElement(v.getType()).has_value()) {
-            // The initializer, or else the members' defaults (7.2.2).
+        } else if (recordElement(v.getType()).has_value() || membersOnly ||
+                   declaredInitializer(v) == nullptr) {
+            // The initializer, or else the members' defaults (7.2.2, 7.3).
             Stores stores;
             Storage dst;
             dst.slot = slot;

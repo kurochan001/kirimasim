@@ -210,6 +210,7 @@ Used together, `--cond-x=warn` and `--init-values=one` make a reset that x optim
 | F7 | Warn about a constant index out of range; an option reports run-time indices out of range, once per place | `kirima-const-out-of-range`, `--bounds-check` | 11.5.1 | P1 | approved 2026-10-19 (CLI.md 2.2; VALUE_SEMANTICS.md 3.11) |
 | F8 | `+:`, `-:` and ascending ranges follow slang | slang's warnings | 11.5.1 | P1 | in force (VALUE_SEMANTICS.md 3.11) |
 | F9 | A replication count of 0 follows slang | slang's diagnostics | 11.4.12.1 | P1 | in force (VALUE_SEMANTICS.md 7.2) |
+| F10 | The bits of a union that is neither packed nor tagged: every member begins at bit 0, structure members and array elements follow from the lowest bit without gaps, and a shorter member leaves the bits above it alone | — | 7.3 | P16 | approved 2026-12-25 (SIR_SPEC.md 4.5, [proposal](../notes/untagged-unions-proposal.md)) |
 
 ### 6.7 G: short-circuiting and side effects
 

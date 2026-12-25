@@ -12018,6 +12018,26 @@ private:
                         case Kind::Record: node.view.kind = View::Kind::Record; break;
                         case Kind::PackedUnion:
                         case Kind::Union: node.view.kind = View::Kind::Union; break;
+                        case Kind::Overlay: {
+                            // The member's single values follow each other
+                            // from bit 0 (SIR_SPEC.md 4.5); it takes them as
+                            // a structure in a key takes its own.
+                            node.view.kind = View::Kind::Union;
+                            auto& key = keys.emplace_back(Key{std::pmr::vector<W4>(memory)});
+                            std::uint32_t lsb = 0;
+                            for (const auto part : sir::patternOverlaidParts(d_, layout)) {
+                                const auto width = sir::overlaidWidth(part);
+                                std::pmr::vector<W4> cell((width + 63) / 64, W4{}, memory);
+                                kernel::wide::bits(cell.data(), width, node.raw.data(),
+                                                   layout.value.width, lsb);
+                                if (!sir::isFourState(part))
+                                    kernel::wide::to2(cell.data(), cell.data(), width);
+                                key.words.insert(key.words.end(), cell.begin(), cell.end());
+                                lsb += width;
+                            }
+                            at.key = &key;
+                            break;
+                        }
                         case Kind::Array: node.view.kind = View::Kind::Array; break;
                         case Kind::TaggedUnion:
                             node.view.kind = View::Kind::TaggedUnion;

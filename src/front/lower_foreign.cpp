@@ -61,7 +61,8 @@ sir::ForeignVariableKind variableKind(const ast::Type& type) {
             return element->isScalar() ? variableKind(*element) : V::PackedArray;
         }
         case ast::SymbolKind::PackedStructType: return V::Struct;
-        case ast::SymbolKind::PackedUnionType: return V::Union;
+        case ast::SymbolKind::PackedUnionType:
+        case ast::SymbolKind::UnpackedUnionType: return V::Union;
         default: return V::None;
     }
 }
@@ -642,8 +643,9 @@ std::string Lowerer::wholeObject(const ast::Symbol& symbol) const {
     const auto* value = symbol.as_if<ast::ValueSymbol>();
     if (value == nullptr) return {};
     const auto& type = value->getType();
-    if (!isAggregate(type) && !isDynamicContainer(type) && !type.isAssociativeArray() &&
-        !type.isString() && !type.isClass() && !type.isEvent() && !type.isVirtualInterface())
+    if (!isAggregate(type) && !isOverlay(type) && !isDynamicContainer(type) &&
+        !type.isAssociativeArray() && !type.isString() && !type.isClass() && !type.isEvent() &&
+        !type.isVirtualInterface())
         return {};
     const auto slot = slots_.find(value), first = structSlots_.find(value);
     const auto id = slot != slots_.end()          ? slot->second

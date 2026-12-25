@@ -213,13 +213,14 @@ const sir::SampledInput& Lowerer::sampledInput(const ast::ValueSymbol& source,
             else
                 append(cv->elements());
         }
-    } else if (init || std::ranges::any_of(fields, [](const auto* field) {
-                   return field->getInitializer() != nullptr;
-               })) {
+    } else if (init || hasMemberDefaults(*parent) ||
+               std::ranges::any_of(
+                   fields, [](const auto* field) { return field->getInitializer() != nullptr; })) {
         // A declaration initializer takes precedence over member defaults
         // (7.2.2). Project just this leaf, in declared array order.
         auto cv = init ? constantValue(*init) : source.getType().getDefaultValue();
         if (!cv) unsupported(sl, "nonconstant sampled declaration initializer");
+        cv = storedConstant(source.getType(), *cv, sl);
         const auto flatten = [&](auto& self, const slang::ConstantValue& part, const ast::Type& t,
                                  std::size_t depth) -> void {
             if (part.isUnpacked() &&
@@ -402,7 +403,7 @@ void Lowerer::bindCheckerReads(const ast::Statement& body, SampleReads& reads) {
                    type->getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType)
                 type = type->getArrayElementType();
             if (type->isEvent()) return;
-            if (!type->isIntegral())
+            if (!type->isIntegral() && !isOverlay(*type))
                 lowerer.unsupported(e.sourceRange.start(), "nonintegral sampled operand");
             lowerer.bindSampledName(e, bases, std::nullopt, reads);
         }
@@ -436,6 +437,22 @@ void Lowerer::bindSampleReads(const ast::Expression& expression,
             if (!e.type->isIntegral() && !bases.contains(&e) &&
                 e.kind != ast::ExpressionKind::ValueRange)
                 unsupported(at, "nonintegral sampled operand");
+            if (const auto* overlay = overlayAround(e)) {
+                // The sample is of the whole union, of which this is a part.
+                bases.emplace(overlay, &e);
+                for (const auto* part = &e; part != overlay;) {
+                    if (const auto* select = part->template as_if<ast::ElementSelectExpression>()) {
+                        if (!indexed && !constInt(select->selector()))
+                            unsupported(at, "runtime selection in a sampled operand");
+                        select->selector().visit(v);
+                        part = &select->value();
+                    } else {
+                        part = &part->template as<ast::MemberAccessExpression>().value();
+                    }
+                }
+                overlay->visit(v);
+                return;
+            }
             switch (e.kind) {
                 case ast::ExpressionKind::NamedValue:
                 case ast::ExpressionKind::HierarchicalValue: {

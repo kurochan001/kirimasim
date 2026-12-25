@@ -120,6 +120,17 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
     try {
         std::vector<std::pair<std::uint32_t, std::uint32_t>> shape;
         std::vector<std::pair<const ast::VariableSymbol*, Storage>> memberInitializers;
+        // An output formal or a return variable whose members have defaults.
+        const auto withDefaults = [&](const ast::VariableSymbol& v, std::uint32_t first) {
+            if (!hasMemberDefaults(v.getType())) return;
+            Storage storage;
+            storage.frame = v.lifetime == ast::VariableLifetime::Automatic;
+            if (storage.frame)
+                storage.var = sir::FrameVarId{first};
+            else
+                storage.slot = sir::SlotId{first};
+            memberInitializers.emplace_back(&v, std::move(storage));
+        };
         // The arguments of an unpacked structure: one per leaf, named
         // <argument>.<member> (SIR_SPEC.md 8).
         const auto leafParams = [&](const ast::VariableSymbol& v, const std::string& name,
@@ -148,15 +159,7 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
                 }
                 design_.subroutine(id).params.push_back(std::move(prm));
             }
-            if (dir == sir::Direction::Output && hasMemberDefaults(v.getType())) {
-                Storage storage;
-                storage.frame = automatic;
-                if (automatic)
-                    storage.var = sir::FrameVarId{first};
-                else
-                    storage.slot = sir::SlotId{first};
-                memberInitializers.emplace_back(&v, std::move(storage));
-            }
+            if (dir == sir::Direction::Output) withDefaults(v, first);
             return std::make_pair(at, static_cast<std::uint32_t>(leaves.size()));
         };
         for (const ast::FormalArgumentSymbol* a : sym.getArguments()) {
@@ -217,6 +220,9 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
                 prm.slot = slotOf(*a, a->location);
                 noteWrite({prm.slot, 0, 0, 0, 0});  // written by every call (copy-in)
             }
+            if (prm.dir == sir::Direction::Output)
+                withDefaults(*a,
+                             prm.frameVar != sir::kNone ? prm.frameVar.index() : prm.slot.index());
             design_.subroutine(id).params.push_back(std::move(prm));
         }
         if (sym.returnValVar != nullptr && aggregateRet) {
@@ -274,6 +280,7 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
                     initValues_ && sir::isFourState(frameVar(*b_.retFrame).type);
             } else
                 b_.retSlot = slotOf(rv, rv.location);
+            withDefaults(rv, b_.retFrame ? b_.retFrame->index() : b_.retSlot->index());
         }
         argParams_[id] = std::move(shape);
         if (std::any_of(design_.subroutine(id).params.begin(), design_.subroutine(id).params.end(),
@@ -855,6 +862,7 @@ Val Lowerer::refTo(const Storage& st, bool isConst, slang::SourceLocation sl) {
     // to one of its leaves (SIR_SPEC.md 8). The call writes what it refers
     // to, unless the argument is const. Both an object field and an element
     // of a member container already have a place (SIR_SPEC.md 4.2, 5.8, 8).
+    if (st.copied) unsupported(sl, "a ref argument of a part of a union");
     if (st.object || !st.selects.empty()) return referencePlace(storagePlace(st), isConst, sl);
     std::vector<Operand> ops{st.frame ? Operand::frame(st.var) : Operand::slot(st.slot)};
     ops.insert(ops.end(), st.elem.begin(), st.elem.end());

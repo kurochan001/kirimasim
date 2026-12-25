@@ -65,6 +65,13 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
             fields(t.as<ast::PackedUnionType>());
         else
             fields(t.as<ast::PackedStructType>());
+    } else if (isOverlay(t)) {
+        // The first member, read from the vector (SIR_SPEC.md 4.5).
+        const auto& first = *t.as<ast::UnpackedUnionType>().fields.front();
+        row.kind = Kind::Overlay;
+        row.value = typeOf(t, sl);
+        row.members.push_back(
+            {std::string(first.name), patternLayout(first.getType(), sl), escapedName(first)});
     } else if (std::vector<ContainerLevel> levels;
                const auto record = recordContainer(t, &levels)) {
         // A container of structures: one operand per member
@@ -164,9 +171,11 @@ Lowerer::PatternArgument Lowerer::capturePatternArgument(const ast::Expression& 
             if (plain != value.type) value = copyContainer(value, plain, sl);
         }
         argument.strength = captured.strength;
-        if (sir::isIntegral(value.type) || value.type.kind == sir::TypeKind::String ||
-            value.type.kind == sir::TypeKind::Real || value.type.kind == sir::TypeKind::ShortReal)
-            argument.scalar = value;
+        // The vector of a union is no value to print in another way.
+        const bool single =
+            sir::isIntegral(value.type) || value.type.kind == sir::TypeKind::String ||
+            value.type.kind == sir::TypeKind::Real || value.type.kind == sir::TypeKind::ShortReal;
+        if (single && !isOverlay(*expression.type)) argument.scalar = value;
         if (sir::isIntegral(value.type) && expression.isImplicitString()) {
             // Literal-derived expressions have a string presentation for
             // %p. Keep their original packed value for other conversions
