@@ -9082,6 +9082,26 @@ MUTANTS = [
      "                endWalk();",
      "                for (const DelayedField& field : fields)\n"
      "                    write(field.at, value.data() + field.offset);"),
+    ("net arrays: the resolution leaves the side of a gate out",
+     "src/front/lower_net_array.cpp",
+     "            if (side == sir::kNone || (!strengths && !shared.contains(element))) continue;\n"
+     "            const sir::TempId sides",
+     "            if (side == sir::kNone || !all.empty()) continue;\n"
+     "            const sir::TempId sides"),
+    ("net arrays: a change of a gate's side alone wakes no resolution",
+     "src/front/lower_net_array.cpp",
+     "        if (driver.side != sir::kNone)\n"
+     "            resolver.triggers",
+     "        if (driver.side != sir::kNone && all.empty())\n"
+     "            resolver.triggers"),
+    ("net arrays: a gate alone on its element gives z before it runs",
+     "src/front/lower_net_array.cpp",
+     "if (side == sir::kNone || (!strengths && !shared.contains(element))) continue;",
+     "if (side == sir::kNone) continue;"),
+    ("net arrays: a gate alone on its element gives no strength before it runs",
+     "src/front/lower_net_array.cpp",
+     "strengths && !shared.contains(driver.elements.front()))",
+     "strengths && !shared.contains(driver.elements.front()) && shared.empty())"),
     ("joined containers: a missing element has the default of its type (#388)",
      "src/front/lower_elements.cpp",
      "queues.push_back(queueOf(row.value, sl, row.elementDefault));",

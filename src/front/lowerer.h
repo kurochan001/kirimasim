@@ -2965,6 +2965,9 @@ private:
         sir::BlockId block{0};
     };
     std::map<sir::ProcessId, GateSide> sides_;
+    /// The side slot of a three-state gate, of twice the width of the slot it
+    /// drives (SIR_SPEC.md 3.5), or none for another driver.
+    sir::SlotId gateSideSlot(sir::ProcessId process, sir::SlotId driver, std::string name);
     struct MosOutput {
         sir::SlotRange target;
         sir::SourceLoc loc;
@@ -3658,8 +3661,8 @@ private:
     /// Whether the drivers of a net are resolved: several of them write a
     /// bit, or the net has a pull or supply of its own (VALUE_SEMANTICS.md 5.5).
     bool resolvedNet(sir::SlotId net, const NetWrites& writes) const;
-    void resolveArrayNet(sir::SlotId net, const std::vector<sir::ProcessId>& drivers,
-                         sir::SourceLoc where);
+    void resolveArrayNet(sir::SlotId net, const NetWrites& writes,
+                         const std::vector<sir::ProcessId>& drivers, sir::SourceLoc where);
     /// After every body is lowered: the write sets and the always_comb
     /// sensitivity, including what called subroutines read and write.
     void finishDesign();

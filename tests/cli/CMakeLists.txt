@@ -967,6 +967,11 @@ add_test(NAME cli/untagged_unions
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/untagged_unions PROPERTIES LABELS Cli)
 
+add_test(NAME cli/net_array_gates
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_net_array_gate_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/net_array_gates PROPERTIES LABELS Cli)
+
 add_test(NAME cli/struct_containers
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_struct_container_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

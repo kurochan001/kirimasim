@@ -1869,6 +1869,63 @@ bool Lowerer::resolvedNet(sir::SlotId net, const NetWrites& writes) const {
     return false;
 }
 
+sir::SlotId Lowerer::gateSideSlot(sir::ProcessId process, sir::SlotId driver, std::string name) {
+    // A three-state gate's sides go to a side slot of twice the width
+    // (SIR_SPEC.md 3.5), which starts with no side driven.
+    const auto side = sides_.find(process);
+    if (side == sides_.end()) return sir::SlotId{sir::kNone};
+    sir::Process& p = design_.process(process);
+    sir::Slot ss;
+    ss.name = std::move(name);
+    ss.type = sir::u2(2 * design_.slot(driver).type.width);
+    ss.instance = design_.slot(driver).instance;
+    const auto sid = static_cast<sir::SlotId>(design_.slots.size());
+    design_.slots.push_back(std::move(ss));
+    auto fields = side->second;
+    std::optional<sir::Instr> delayed;
+    // Inputs can end in a non-entry block after short-circuit calls.
+    for (std::size_t blockIndex = 0; blockIndex < p.blocks.size() && !delayed; ++blockIndex) {
+        auto& candidates = p.blocks[blockIndex].instrs;
+        for (std::size_t i = 0; i < candidates.size(); ++i) {
+            const auto& in = candidates[i];
+            if (in.op != sir::Op::DriveDelay || in.operands[0].asSlot() != driver) continue;
+            delayed = std::move(candidates[i]);
+            candidates.erase(candidates.begin() + static_cast<std::ptrdiff_t>(i));
+            if (blockIndex == fields.block.index() && i < fields.first) --fields.first;
+            break;
+        }
+    }
+    auto& instrs = p.blocks[fields.block.index()].instrs;
+    if (delayed) {
+        std::vector<sir::Instr> complete;
+        complete.reserve(instrs.size());
+        for (std::size_t i = 0; i < instrs.size(); ++i) {
+            auto& in = instrs[i];
+            if (i >= fields.first && i < fields.first + fields.count && in.op == sir::Op::Store) {
+                in.operands[0].id = sid.index();
+                const auto& o = in.operands[0];
+                p.writes.push_back({sid, 0, 0, o.lsb, o.width});
+                delayed->operands.push_back(o);
+                delayed->operands.push_back(in.operands[1]);
+            } else {
+                complete.push_back(std::move(in));
+            }
+            // Every field is defined before the single registration.
+            if (i + 1 == fields.first + fields.count) complete.push_back(std::move(*delayed));
+        }
+        instrs = std::move(complete);
+    } else {
+        for (std::size_t i = fields.first; i < fields.first + fields.count; ++i) {
+            if (instrs[i].op != sir::Op::Store) continue;
+            auto& o = instrs[i].operands[0];
+            o.id = sid.index();
+            p.writes.push_back({sid, 0, 0, o.lsb, o.width});
+        }
+    }
+    sides_.erase(side);
+    return sid;
+}
+
 void Lowerer::resolveNets() {
     for (const auto& [net, writes] : netDrivers()) {
         // Only nets with bits that several drivers write, or with a driver
@@ -1901,7 +1958,7 @@ void Lowerer::resolveNets() {
         }
         const sir::SourceLoc where = design_.process(ps.front()).loc;
         if (!design_.slot(net).dims.empty()) {
-            resolveArrayNet(net, ps, where);
+            resolveArrayNet(net, writes, ps, where);
             continue;
         }
         const auto unknownSide = std::find_if(ps.begin(), ps.end(), [&](sir::ProcessId p) {
@@ -1944,66 +2001,10 @@ void Lowerer::resolveNets() {
                         in.operands[0].id = id.index();
             for (sir::SlotRange& w : p.writes)
                 if (w.slot == net) w.slot = id;
-            // A three-state gate's sides go to a side slot of twice the
-            // width (SIR_SPEC.md 3.5), which starts with no side driven.
-            const auto side = sides_.find(ps[k]);
-            if (side == sides_.end()) {
-                sideSlots.push_back(sir::kNone);
-                continue;
-            }
-            sir::Slot ss;
-            ss.name = design_.slot(net).name + ".$side" + std::to_string(k);
-            ss.type = sir::u2(2 * type.width);
-            ss.instance = instance;
-            const auto sid = static_cast<sir::SlotId>(design_.slots.size());
-            design_.slots.push_back(std::move(ss));
-            sideSlots.push_back(sid);
-            auto fields = side->second;
-            std::optional<sir::Instr> delayed;
-            // Inputs can end in a non-entry block after short-circuit calls.
-            for (std::size_t blockIndex = 0; blockIndex < p.blocks.size() && !delayed;
-                 ++blockIndex) {
-                auto& candidates = p.blocks[blockIndex].instrs;
-                for (std::size_t i = 0; i < candidates.size(); ++i) {
-                    const auto& in = candidates[i];
-                    if (in.op != sir::Op::DriveDelay || in.operands[0].asSlot() != id) continue;
-                    delayed = std::move(candidates[i]);
-                    candidates.erase(candidates.begin() + static_cast<std::ptrdiff_t>(i));
-                    if (blockIndex == fields.block.index() && i < fields.first) --fields.first;
-                    break;
-                }
-            }
-            auto& instrs = p.blocks[fields.block.index()].instrs;
-            if (delayed) {
-                std::vector<sir::Instr> complete;
-                complete.reserve(instrs.size());
-                for (std::size_t i = 0; i < instrs.size(); ++i) {
-                    auto& in = instrs[i];
-                    if (i >= fields.first && i < fields.first + fields.count &&
-                        in.op == sir::Op::Store) {
-                        in.operands[0].id = sid.index();
-                        const auto& o = in.operands[0];
-                        p.writes.push_back({sid, 0, 0, o.lsb, o.width});
-                        delayed->operands.push_back(o);
-                        delayed->operands.push_back(in.operands[1]);
-                    } else {
-                        complete.push_back(std::move(in));
-                    }
-                    // Every field is defined before the single registration.
-                    if (i + 1 == fields.first + fields.count)
-                        complete.push_back(std::move(*delayed));
-                }
-                instrs = std::move(complete);
-            } else {
-                for (std::size_t i = fields.first; i < fields.first + fields.count; ++i) {
-                    if (instrs[i].op != sir::Op::Store) continue;
-                    auto& o = instrs[i].operands[0];
-                    o.id = sid.index();
-                    p.writes.push_back({sid, 0, 0, o.lsb, o.width});
-                }
-            }
-            sides_.erase(side);
-            if (metadata && !shared && !own) addStrengthSideValidity(ps[k], id);
+            sideSlots.push_back(
+                gateSideSlot(ps[k], id, design_.slot(net).name + ".$side" + std::to_string(k)));
+            if (sideSlots.back() != sir::kNone && metadata && !shared && !own)
+                addStrengthSideValidity(ps[k], id);
         }
 
         // The net's value is resolved again whenever a driver changes
@@ -3521,15 +3522,15 @@ void Lowerer::lowerPrimitive(const ast::PrimitiveInstanceSymbol& g, const std::s
                              (p.kind == Place::Kind::Element && p.home == Place::Home::Slot);
             if (!net || design_.slot(p.slot).kind == sir::SlotKind::Var) return;
             const std::uint32_t w = design_.slot(p.slot).type.width;
-            const bool fixed = p.kind == Place::Kind::Slot
-                                   ? w == 1
-                                   : !p.pos && p.indices.empty() && p.width == 1 && p.lsb >= 0 &&
-                                         p.lsb < static_cast<std::int64_t>(w);
-            if (!fixed || !design_.slot(p.slot).dims.empty()) {
+            const bool whole = p.kind != Place::Kind::Bits;
+            const bool fixed = whole ? w == 1
+                                     : !p.pos && p.width == 1 && p.lsb >= 0 &&
+                                           p.lsb < static_cast<std::int64_t>(w);
+            if (!fixed || (!p.indices.empty() && !p.elem)) {
                 side = GateSide{0, 0, false};
                 return;
             }
-            const auto at = static_cast<std::uint32_t>(p.kind == Place::Kind::Slot ? 0 : p.lsb);
+            const auto at = static_cast<std::uint32_t>(whole ? 0 : p.lsb);
             const std::size_t start = block(b_.block).instrs.size();
             const sir::Type flag = sir::u2(1);
             const Val unknown = inv(op2(sir::Op::Or, on, off));

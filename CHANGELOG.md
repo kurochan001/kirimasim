@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Event controls on expressions of type `string`, such as `@({s, "a"})` and `@(o.name)` (9.4.2).
 - `->>` with an event control, such as `->> @(posedge clk) done;` and `->> repeat (3) @(posedge clk iff en) done;` (15.5.1).
 - Associative arrays of `real`, `shortreal` and `chandle`, and of structures with such members (7.8).
+- Three-state gates drive elements of arrays of nets that have other drivers, as in `bufif1 g(w[2], d, en); assign w[2] = x;` (28.6).
 - Containers of structures take more values: arguments that are concatenations, slices or the result of a method, as in `f({q, x})` and `f(q.find with (item.n == 1))`, slices of queues and dynamic arrays, and associative arrays among the items of a concatenation (7.6, 7.10.1, 10.10).
 
 ### Changed
