@@ -6,15 +6,9 @@
 #include <span>
 
 namespace kirimasim::codegen {
-/// Verified process-frame cells supported by generated counted loops.
-inline bool supportsLoopField(const sir::FrameVar& field) {
-    return field.home == sir::FrameHome::Ordinary &&
-           (field.type == sir::s2(32) || field.type == sir::u2(32)) && field.dims.empty() &&
-           !field.readonly && field.captureSource == sir::kNone &&
-           field.activationScope == sir::kNone;
-}
-
-inline bool supportsWaitingField(const sir::FrameVar& field) {
+/// A local that generated code can hold: an integral value of at most 64 bits
+/// that nothing outside the body's own code reaches.
+inline bool supportsScalarField(const sir::FrameVar& field) {
     return field.home == sir::FrameHome::Ordinary && sir::isIntegral(field.type) &&
            field.type.width <= 64 && field.dims.empty() && !field.readonly &&
            field.captureSource == sir::kNone && field.activationScope == sir::kNone;

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 576" role="img" aria-labelledby="title description" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">What the VM still runs on CVA6</title>
+  <desc id="description">VM instructions of CVA6 by the reason why a process stays in the VM. The total falls from 2,681,551 to 604,169. Processes with locals fall from 1,825,639 to 6,930. The processes that are not tried, nearly all for a unique case, stay at 529,492.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #162f42; }
+    .title { font-size: 27px; font-weight: 700; }
+    .sub { font-size: 16px; fill: #3c5365; }
+    .label { font-size: 17px; font-weight: 500; }
+    .total { font-size: 17px; font-weight: 700; }
+    .num { font-size: 15px; fill: #3c5365; }
+    .now { font-size: 15px; font-weight: 700; }
+    .note { font-size: 15px; fill: #3c5365; }
+  </style>
+  <rect x="1" y="1" width="998" height="574" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <text class="title" x="30" y="44">What the VM still runs on CVA6</text>
+  <text class="sub" x="30" y="74">VM instructions in the first 300 cycles, four-state mode</text>
+  <rect x="770" y="30" width="14" height="14" rx="3" fill="#a9bac6"/>
+  <text class="sub" x="792" y="43">Before</text>
+  <rect x="870" y="30" width="14" height="14" rx="3" fill="#285fb5"/>
+  <text class="sub" x="892" y="43">Now</text>
+  <path d="M420 96 v414" stroke="#567184" stroke-width="1.5"/>
+  <text class="label" x="406" y="129" text-anchor="end">Locals of a block, and loops in them</text>
+  <path d="M420 104 H688.3 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 H420 z" fill="#a9bac6"/>
+  <text class="num" x="701.3" y="117">1,825,639</text>
+  <rect x="420" y="124" width="2.0" height="16" fill="#285fb5"/>
+  <text class="now" x="431.0" y="137">6,930</text>
+  <text class="label" x="406" y="187" text-anchor="end">Not tried, nearly all for a unique case</text>
+  <path d="M420 162 H495.0 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 H420 z" fill="#a9bac6"/>
+  <text class="num" x="508.0" y="175">529,492</text>
+  <path d="M420 182 H495.0 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 H420 z" fill="#285fb5"/>
+  <text class="now" x="508.0" y="195">529,492</text>
+  <text class="label" x="406" y="245" text-anchor="end">Operations above 64 bits</text>
+  <path d="M420 220 H450.4 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 H420 z" fill="#a9bac6"/>
+  <text class="num" x="463.4" y="233">230,581</text>
+  <text class="now" x="429.0" y="253">0</text>
+  <text class="label" x="406" y="303" text-anchor="end">Branches with values above 64 bits</text>
+  <path d="M420 278 H425.3 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 H420 z" fill="#a9bac6"/>
+  <text class="num" x="438.3" y="291">62,273</text>
+  <text class="now" x="429.0" y="311">0</text>
+  <text class="label" x="406" y="361" text-anchor="end">Calls of functions with wide arguments or loops</text>
+  <rect x="420" y="336" width="3.8" height="16" fill="#a9bac6"/>
+  <text class="num" x="432.8" y="349">25,712</text>
+  <path d="M420 356 H424.9 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 H420 z" fill="#285fb5"/>
+  <text class="now" x="437.9" y="369">59,893</text>
+  <text class="label" x="406" y="419" text-anchor="end">Loops that count in a module variable</text>
+  <rect x="420" y="394" width="2.0" height="16" fill="#a9bac6"/>
+  <text class="num" x="431.0" y="407">7,854</text>
+  <rect x="420" y="414" width="2.0" height="16" fill="#285fb5"/>
+  <text class="now" x="431.0" y="427">7,854</text>
+  <path d="M30 450 H970" stroke="#d3dfe5" stroke-width="1"/>
+  <text class="total" x="406" y="483" text-anchor="end">Total</text>
+  <path d="M420 458 H816.0 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 H420 z" fill="#a9bac6"/>
+  <text class="num" x="829.0" y="471">2,681,551</text>
+  <path d="M420 478 H506.1 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 H420 z" fill="#285fb5"/>
+  <text class="now" x="519.1" y="491">604,169</text>
+  <text class="note" x="30" y="556">The generator names the first reason that it meets, so one process moved from the first row to the fifth.</text>
+</svg>

@@ -8,16 +8,19 @@
 #include "kirimasim/sir/constant_index.h"
 #include "kirimasim/sir/frame_layout.h"
 #include "kirimasim/sir/process_policy.h"
+#include "known_values.h"
 
 #include <algorithm>
 #include <functional>
 #include <map>
 #include <numeric>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <sstream>
 #include <string_view>
 #include <tuple>
+#include <utility>
 
 namespace kirimasim::codegen {
 namespace {
@@ -81,7 +84,7 @@ bool waitingCallerKind(const sir::Process& p) {
 // Discard waiting edges when checking for an unbounded path. Caller SSA
 // never lives across call.task.
 bool waitingCaller(const sir::Design& d, const sir::Process& p, std::uint64_t maxSteps) {
-    if (!waitingCallerKind(p) || !std::ranges::all_of(p.frame, supportsWaitingField)) return false;
+    if (!waitingCallerKind(p) || !std::ranges::all_of(p.frame, supportsScalarField)) return false;
     bool found = false;
     std::uint64_t total = 0;
     const auto charge = [&](std::size_t n) {
@@ -186,7 +189,7 @@ public:
     // a frame row, a transfer, a continuation two waits share, or no wait the
     // generated code could register.
     static std::optional<EntryPlan> of(const sir::Design& d, const sir::Process& p) {
-        if (!ownWaitKind(p) || !std::ranges::all_of(p.frame, supportsWaitingField)) return {};
+        if (!ownWaitKind(p) || !std::ranges::all_of(p.frame, supportsScalarField)) return {};
         const auto& blocks = p.blocks;
         EntryPlan plan;
         plan.blocks_ = &blocks;
@@ -308,6 +311,10 @@ private:
     std::vector<std::string> entryReason_;
 };
 
+bool nonblocking(const sir::Instr& in) {
+    return in.op == Op::Nba || in.op == Op::NbaElem || in.op == Op::NbaBits;
+}
+
 class Body {
 public:
     Body(const sir::Design& design, const auto& body, const std::vector<std::uint32_t>& slots,
@@ -320,6 +327,14 @@ public:
                 types_[param.temp.index()] = param.type;
             for (const auto& in : block.instrs)
                 if (in.result != sir::kNone) types_[in.result.index()] = in.type;
+        }
+        // A block can come before the one that makes its values.
+        for (std::size_t before = SIZE_MAX; before != folded_.size();) {
+            before = folded_.size();
+            for (const auto& block : blocks_)
+                for (const auto& in : block.instrs)
+                    if (const auto v = knownResult(d_, in, folded_))
+                        folded_.emplace(in.result.index(), *v);
         }
     }
 
@@ -579,8 +594,13 @@ public:
                           const std::vector<std::string>& marks,
                           std::span<const sir::ProcessId> slotOwners) {
         std::optional<BoundedLoops> loops;
+        const auto& frame = d_.process(id).frame;
+        if (!frame.empty()) {
+            loops = frameLoops(d_, id);
+            if (!loops) return {};
+        }
         if (!acyclic(loops)) {
-            if (slotOwners.empty()) return {};
+            if (loops || slotOwners.empty()) return {};
             loops = slotLoops(d_, id, slotOwners);
             if (!loops || !acyclic(loops)) return {};
         }
@@ -600,8 +620,17 @@ public:
                 if (!n || n > mostSteps) return {};
                 cost += n;
             }
-            steps += cost * (1U + (loops ? loops->extraVisits[b] : 0U));
+            const auto visits = std::uint64_t{1} + (loops ? loops->extraVisits[b] : 0U);
+            steps += cost * visits;
             if (steps > mostSteps) return {};
+            for (const auto& in : blocks_[b].instrs) {
+                if (!nonblocking(in)) continue;
+                nbas_ += visits;
+                const auto width = d_.slot(in.operands.front().asSlot()).type.width;
+                if (width > 64) nbaWords_ += visits * 2 * ((std::size_t{width} + 63) / 64);
+            }
+            constexpr std::uint64_t mostNbas = 4096;
+            if (nbas_ > mostNbas || nbaWords_ > 4 * mostNbas) return {};
         }
         out_ << (size > partSize ? "[[gnu::noinline]] " : "inline ") << "bool level_member"
              << id.index() << "(kirima_level_batch_v3& batch) {\n"
@@ -609,6 +638,8 @@ public:
                 "  [[maybe_unused]] kirima_model_activation f{batch.kernel,"
              << id.index() << ",0,nullptr,nullptr};\n";
         if (wideWords_) out_ << "  uint64_t w[" << wideWords_ << "];\n";
+        // Each local has its value from its declaration on (SIR_SPEC 5.2).
+        if (!frame.empty()) out_ << "  W4 locals[" << frame.size() << "]{};\n";
         declareTemps();
         for (std::size_t b = 0; b < blocks_.size(); ++b) {
             if (blocks_.size() > 1) out_ << "b" << b << ":;\n";
@@ -619,7 +650,14 @@ public:
         return out_.str();
     }
 
+    /// The most assignments, and words of wide ones, that one call of the
+    /// emitted level member records.
+    std::uint64_t nbas() const { return nbas_; }
+    std::uint64_t nbaWords() const { return nbaWords_; }
+
 private:
+    std::uint64_t nbas_ = 0, nbaWords_ = 0;
+    KnownValues folded_;                                    ///< Temporaries that need no code.
     const std::vector<std::string>* levelMarks_ = nullptr;  ///< By kernel slot.
     // How a statement of the body gives up: the run has ended or failed.
     std::string leave(std::string_view status) const {
@@ -745,9 +783,11 @@ private:
                        element(in, d_.slot(source.asSlot())).has_value();
             }
             if (!scalar(in.type)) return false;
-            // Dynamic array indices, calls and frame reads use the W4 path.
-            return std::ranges::all_of(in.operands, [](const auto& o) {
-                return o.kind == Operand::Kind::Temp || o.kind == Operand::Kind::Const;
+            // Dynamic array indices, calls, frame reads and what reads a wide
+            // constant use the W4 path.
+            return std::ranges::all_of(in.operands, [&](const auto& o) {
+                return o.kind == Operand::Kind::Temp ||
+                       (o.kind == Operand::Kind::Const && scalar(type(o)));
             });
         });
     }
@@ -829,13 +869,7 @@ private:
             // Large snapshots need a negotiated frame, not unbounded stack.
             if (wideWords_ > 8192) return false;
         }
-        if (!wideWords_) return false;
-        for (std::size_t b = 0; b < blocks_.size(); ++b)
-            if (emits(b) && !std::ranges::all_of(blocks_[b].params, [](const auto& param) {
-                    return scalar(param.type);
-                }))
-                return false;
-        return true;
+        return wideWords_ != 0;
     }
 
     std::string wideTemp(std::uint32_t id) const {
@@ -843,10 +877,44 @@ private:
     }
 
     std::string packedOperand(const Operand& operand, std::string_view name, bool pattern = false) {
-        if (operand.kind == Operand::Kind::Temp) return wideTemp(operand.id);
-        const auto& constant = d_.constant(operand.asConst());
+        const auto constant = constantOf(operand);
+        if (!constant) return wideTemp(operand.id);
+        packedTable(name, *constant, approximateTwo_ && !pattern);
+        return std::string{name};
+    }
+
+    // The constant that an operand is or that its temporary holds.
+    std::optional<sir::Constant> constantOf(const Operand& operand) const {
+        if (operand.kind == Operand::Kind::Const) return d_.constant(operand.asConst());
+        const auto found = folded_.find(operand.id);
+        if (found == folded_.end()) return {};
+        const auto& known = found->second;
+        if (known.words) return partOf(*known.words, known.lsb, known.type);
+        return sir::Constant{known.type, {known.bits}, {0}, {}};
+    }
+
+    // Some bits of a constant, of the type of the instruction that takes them.
+    static sir::Constant partOf(const sir::Constant& c, std::uint64_t lsb, sir::Type type) {
+        sir::Constant part{type, {}, {}, {}};
+        for (std::uint32_t bit = 0; bit < type.width; ++bit) {
+            const auto from = lsb + bit;
+            const auto put = [&](const auto& words, auto& to) {
+                if (bit % 64 == 0) to.push_back(0);
+                if (from / 64 < words.size())
+                    to.back() |= (words[from / 64] >> from % 64 & 1U) << bit % 64;
+            };
+            put(c.aWords, part.aWords);
+            put(c.bWords, part.bWords);
+        }
+        if (!sir::isFourState(type))
+            for (std::size_t i = 0; i < part.aWords.size(); ++i)
+                part.aWords[i] &= ~std::exchange(part.bWords[i], 0);
+        return part;
+    }
+
+    // The words of a constant in a table, value and unknown bits in turn.
+    void packedTable(std::string_view name, const sir::Constant& constant, bool normalize) {
         out_ << "    static constexpr uint64_t " << name << "[]={";
-        const bool normalize = approximateTwo_ && !pattern;
         const auto words = (std::size_t{constant.type.width} + 63) / 64;
         for (std::size_t i = 0; i < words; ++i) {
             const auto a = i < constant.aWords.size() ? constant.aWords[i] : 0;
@@ -854,7 +922,6 @@ private:
             out_ << (normalize ? a & ~b : a) << "ULL," << (normalize ? 0 : b) << "ULL,";
         }
         out_ << "};\n";
-        return std::string{name};
     }
 
     bool wideLogic(const sir::Instr& in) {
@@ -911,33 +978,151 @@ private:
         return true;
     }
 
-    bool wideSelect(const sir::Instr& in) {
-        if (bounds_ || in.operands[0].kind != Operand::Kind::Temp || !scalar(type(in.operands[1])))
+    // Conversions, concatenations and the conditional operator with a wide
+    // result: whole parts move, and no carry passes between words.
+    // The low bits of a wide value.
+    bool wideTrunc(const sir::Instr& in) {
+        const auto& source = in.operands[0];
+        const auto width = in.type.width;
+        if (scalar(type(source)) || width > type(source).width) return false;
+        out_ << "  { ";
+        const auto words = packedOperand(source, "source");
+        if (scalar(in.type))
+            out_ << "t[" << in.result.index() << "] = " << (fourResult(in.type) ? "" : "to2(")
+                 << "W4{" << words << "[0]&mask(" << width << ")," << words << "[1]&mask(" << width
+                 << ")}" << (fourResult(in.type) ? "" : ")") << "; }\n";
+        else
+            out_ << "packed_load(" << wideTemp(in.result.index()) << "," << words << ",2,0,"
+                 << width << ",true," << !fourResult(in.type) << "); }\n";
+        return true;
+    }
+    bool wideMove(const sir::Instr& in) {
+        if (in.op == Op::Trunc) return wideTrunc(in);
+        if (in.result == sir::kNone || scalar(in.type) || !sir::isIntegral(in.type) ||
+            !std::ranges::all_of(in.operands, [&](const auto& op) {
+                return (op.kind == Operand::Kind::Temp || op.kind == Operand::Kind::Const) &&
+                       sir::isIntegral(type(op));
+            }))
             return false;
+        const auto dest = wideTemp(in.result.index());
+        const auto width = in.type.width;
+        const auto& ops = in.operands;
+        const auto piece = [&](const Operand& op, std::string_view name) {
+            return scalar(type(op)) ? value(op) : packedOperand(op, name);
+        };
+        const auto finish = [&] {
+            if (!fourResult(in.type)) out_ << "    packed_known(" << dest << "," << width << ");\n";
+            out_ << "  }\n";
+            return true;
+        };
+        switch (in.op) {
+            case Op::Zext:
+            case Op::Sext: {
+                out_ << "  {\n";
+                const auto source = piece(ops[0], "source");
+                out_ << "    packed_extend(" << dest << "," << width << "," << source << ","
+                     << type(ops[0]).width << "," << (in.op == Op::Sext) << ");\n";
+                return finish();
+            }
+            case Op::Select: {
+                if (type(ops[1]).width != width || type(ops[2]).width != width) return false;
+                if (!scalar(type(ops[0]))) return false;
+                out_ << "  {\n";
+                const auto left = packedOperand(ops[1], "left");
+                const auto right = packedOperand(ops[2], "right");
+                out_ << "    packed_choose(" << dest << "," << value(ops[0]) << "," << left << ","
+                     << right << "," << width << ");\n";
+                return finish();
+            }
+            case Op::Concat:
+            case Op::Repl: {
+                // The constant parts come from one table, and the others are
+                // copied over it.
+                const auto count = in.op == Op::Concat ? ops.size() : 0;
+                std::vector<const Operand*> parts;  // From the lowest bit.
+                for (std::size_t i = count; i--;)
+                    parts.push_back(&ops[i]);
+                if (in.op == Op::Repl) {
+                    if (!type(ops[1]).width) return false;
+                    parts.assign(width / type(ops[1]).width, &ops[1]);
+                }
+                std::vector<std::uint64_t> table((std::size_t{width} + 63) / 64 * 2);
+                std::uint64_t total = 0;
+                for (const auto* op : parts) {
+                    const auto n = type(*op).width;
+                    if (n > width - total) return false;
+                    if (const auto c = constantOf(*op))
+                        for (std::uint32_t bit = 0; bit < n; ++bit)
+                            for (const auto plane : {0U, 1U}) {
+                                const auto& from = plane ? c->bWords : c->aWords;
+                                if (bit / 64 < from.size())
+                                    table[(total + bit) / 64 * 2 + plane] |=
+                                        (from[bit / 64] >> bit % 64 & 1U) << (total + bit) % 64;
+                            }
+                    total += n;
+                }
+                if (total != width) return false;
+                out_ << "  {\n    static constexpr uint64_t base[]={";
+                for (const auto word : table)
+                    out_ << word << "ULL,";
+                out_ << "};\n    for (unsigned i=0;i<" << table.size() << ";++i) " << dest
+                     << "[i]=base[i];\n";
+                const auto put = [&](std::string_view at, const Operand& op) {
+                    out_ << "packed_put(" << dest << "," << at << "," << piece(op, "") << ","
+                         << type(op).width << ");\n";
+                };
+                if (in.op == Op::Repl) {
+                    if (!constantOf(ops[1])) {
+                        out_ << "    for (unsigned at=0;at<" << width
+                             << ";at+=" << type(ops[1]).width << ") ";
+                        put("at", ops[1]);
+                    }
+                    return finish();
+                }
+                total = 0;
+                for (const auto* op : parts) {
+                    if (!constantOf(*op)) put(std::to_string(total), *op);
+                    total += type(*op).width;
+                }
+                return finish();
+            }
+            default: return false;
+        }
+    }
+
+    bool wideSelect(const sir::Instr& in) {
+        if (bounds_ || !scalar(type(in.operands[1]))) return false;
         const auto& source = in.operands[0];
         const auto& index = in.operands[1];
         const auto xw = type(source).width, width = in.type.width;
         if (scalar(type(source))) return false;
+        const auto finish = [&] {
+            out_ << " }\n";
+            return true;
+        };
+        const auto at = index.kind == Operand::Kind::Const && width > 64
+                            ? sir::constantIndex(d_.constant(index.asConst()))
+                            : std::nullopt;
+        const bool inside = at && *at >= 0 && width <= xw && *at <= xw - width;
+        if (width > 64 && !inside && in.op != Op::IdxPartsel) return false;
+        out_ << "  { ";
+        const auto words = packedOperand(source, "source");
         if (width <= 64) {
-            out_ << "  t[" << in.result.index() << "] = " << (fourResult(in.type) ? "" : "to2(")
-                 << "packed_select(" << wideTemp(source.id) << "," << xw << "," << value(index)
-                 << "," << type(index).width << "," << sir::isSigned(type(index)) << "," << width
-                 << ")" << (fourResult(in.type) ? "" : ")") << ";\n";
-            return true;
+            out_ << "t[" << in.result.index() << "] = " << (fourResult(in.type) ? "" : "to2(")
+                 << "packed_select(" << words << "," << xw << "," << value(index) << ","
+                 << type(index).width << "," << sir::isSigned(type(index)) << "," << width << ")"
+                 << (fourResult(in.type) ? "" : ")") << ";";
+            return finish();
         }
-        if (index.kind != Operand::Kind::Const) {
-            if (in.op != Op::IdxPartsel) return false;
-            out_ << "  packed_select_wide(" << wideTemp(in.result.index()) << ","
-                 << wideTemp(source.id) << "," << xw << "," << value(index) << ","
-                 << type(index).width << "," << sir::isSigned(type(index)) << "," << width << ","
-                 << !fourResult(in.type) << ");\n";
-            return true;
-        }
-        const auto pos = sir::constantIndex(d_.constant(index.asConst()));
-        if (!pos || *pos < 0 || width > xw || *pos > xw - width) return false;
-        out_ << "  packed_load(" << wideTemp(in.result.index()) << "," << wideTemp(source.id)
-             << ",2," << *pos << "," << width << ",true," << !fourResult(in.type) << ");\n";
-        return true;
+        const auto dest = wideTemp(in.result.index());
+        if (inside)
+            out_ << "packed_load(" << dest << "," << words << ",2," << *at << "," << width
+                 << ",true," << !fourResult(in.type) << ");";
+        else
+            out_ << "packed_select_wide(" << dest << "," << words << "," << xw << ","
+                 << value(index) << "," << type(index).width << "," << sir::isSigned(type(index))
+                 << "," << width << "," << !fourResult(in.type) << ");";
+        return finish();
     }
     bool planPackedReads() {
         if (std::ranges::all_of(types_,
@@ -991,6 +1176,8 @@ private:
     }
     std::string value(const Operand& o, bool pattern = false) const {
         if (o.kind == Operand::Kind::Temp) {
+            if (const auto known = folded_.find(o.id); known != folded_.end())
+                return "W4{" + std::to_string(known->second.bits) + "ULL,0ULL}";
             const auto id = std::to_string(readAlias_[o.id]);
             return integerLocals_ ? "W4{t" + id + ",0}" : "t[" + id + "]";
         }
@@ -1004,11 +1191,43 @@ private:
     bool jump(const sir::Instr& in, std::size_t at) {
         const auto& edge = in.operands[at];
         const auto& params = blocks_[edge.id].params;
+        const auto arg = [&](std::size_t i) -> const Operand& { return in.operands[at + 1 + i]; };
+        // An argument can be another parameter of the same block, so that all
+        // of them are read before the first is written.
+        const bool crossed = std::ranges::any_of(
+            std::views::iota(std::size_t{0}, params.size()), [&](std::size_t i) {
+                return arg(i).kind == Operand::Kind::Temp &&
+                       std::ranges::contains(params, arg(i).asTemp(), &sir::BlockParam::temp);
+            });
+        const auto copy = [&](std::string_view to, std::string_view from, std::uint32_t width) {
+            out_ << "    for (unsigned i=0;i<" << (std::size_t{width} + 63) / 64 * 2 << ";++i) "
+                 << to << "[i]=" << from << "[i];\n";
+        };
         out_ << "{\n";
-        for (std::size_t i = 0; i < params.size(); ++i)
-            out_ << "    const W4 a" << i << " = " << value(in.operands[at + 1 + i]) << ";\n";
-        for (std::size_t i = 0; i < params.size(); ++i)
-            out_ << "    t[" << params[i].temp.index() << "] = a" << i << ";\n";
+        for (std::size_t i = 0; i < params.size(); ++i) {
+            const auto name = "a" + std::to_string(i);
+            const auto width = params[i].type.width;
+            if (scalar(params[i].type)) {
+                out_ << "    const W4 " << name << " = " << value(arg(i)) << ";\n";
+            } else {
+                if (!wideWords_ || type(arg(i)).width != width) return false;
+                const auto from = packedOperand(arg(i), "c" + std::to_string(i));
+                if (!crossed) {
+                    copy(wideTemp(params[i].temp.index()), from, width);
+                    continue;
+                }
+                out_ << "    uint64_t " << name << "[" << (std::size_t{width} + 63) / 64 * 2
+                     << "];\n";
+                copy(name, from, width);
+            }
+        }
+        for (std::size_t i = 0; i < params.size(); ++i) {
+            const auto name = "a" + std::to_string(i);
+            if (scalar(params[i].type))
+                out_ << "    t[" << params[i].temp.index() << "] = " << name << ";\n";
+            else if (crossed)
+                copy(wideTemp(params[i].temp.index()), name, params[i].type.width);
+        }
         out_ << "    goto b" << edge.id << ";\n  }\n";
         return true;
     }
@@ -1017,6 +1236,71 @@ private:
             return in.operands[0].firstElem;
         return sir::constantElement(d_, slot.dims,
                                     std::span{in.operands}.subspan(1, slot.dims.size()));
+    }
+    // The rest of an access to the element `e` that moves more than 64 bits.
+    void indexedWide(const sir::Instr& in, const sir::Slot& slot, std::uint32_t width, bool read,
+                     bool bits, bool nba) {
+        const auto& ops = in.operands;
+        const auto& target = ops.front();
+        const auto id = slots_[target.id];
+        const bool four = sir::isFourState(slot.type);
+        if (read && !wideWords_) {
+            // Only parts at fixed positions of the element are used.
+            out_ << "const uint64_t* words=e ? "
+                 << (levelMarks_
+                         ? "level_words(batch," + std::to_string(four) + "," + std::to_string(id) +
+                               ",*e*uint64_t{" + std::to_string(elementWords(slot)) + "})"
+                         : "f.kernel->slot_words(ctx," + std::to_string(id) + ",*e)")
+                 << " : nullptr;\n";
+            for (const auto& part : packedReads_[in.result.index()]) {
+                const bool two = part.two || !fourResult(in.type);
+                out_ << "    t[" << part.dest << "]=" << (two ? "to2(" : "")
+                     << "words ? load(words," << target.lsb + part.lsb << "," << part.width << ","
+                     << (four ? 2 : 1) << "," << four << ") : allX(" << part.width << ")"
+                     << (two ? ")" : "") << ";\n";
+            }
+            out_ << "  }\n";
+            return;
+        }
+        if (read) {
+            const auto dest = wideTemp(in.result.index());
+            out_ << "if(e) packed_load(" << dest << ","
+                 << (levelMarks_
+                         ? "level_words(batch," + std::to_string(four) + "," + std::to_string(id) +
+                               ",*e*uint64_t{" + std::to_string(elementWords(slot)) + "})"
+                         : "f.kernel->slot_words(ctx," + std::to_string(id) + ",*e)")
+                 << "," << (four ? 2 : 1) << "," << target.lsb << "," << width << "," << four << ","
+                 << !fourResult(in.type) << "); else packed_unknown(" << dest << "," << width << ","
+                 << !fourResult(in.type) << "); }\n";
+            return;
+        }
+        const auto& rhs = ops.back();
+        const auto from = type(rhs).width;
+        const auto most = (std::size_t{from} + 63) / 64;
+        const bool two = !four || approximateTwo_;
+        out_ << "if(e) { ";
+        const auto words = packedOperand(rhs, "words");
+        std::string lsb = std::to_string(target.lsb), n = std::to_string(width), skip = "0";
+        if (bits) {
+            const auto& index = ops[1 + slot.dims.size()];
+            out_ << "auto pos=position4(" << value(index) << "," << type(index).width << ","
+                 << sir::isSigned(type(index)) << "); if(pos) { auto at=inside(*pos," << from << ","
+                 << slot.type.width << "," << target.lsb << "," << target.width << "); if(at) { ";
+            lsb = "at->lo";
+            n = "at->n";
+            skip = "at->skip";
+        }
+        out_ << "uint64_t part[" << most * 2 << "]; packed_load(part," << words << ",2," << skip
+             << "," << n << ",true," << two << "); ";
+        if (!four) out_ << "for (unsigned i=0;i<" << most << ";++i) part[i]=part[2*i]; ";
+        if (levelMarks_ && nba)
+            out_ << "level_nba(batch," << id << ",*e," << lsb << "," << n << ",part,wordsFor(" << n
+                 << ")*" << (four ? 2 : 1) << "); ";
+        else
+            out_ << "f.kernel->" << (nba ? "schedule_nba(ctx,f.process," : "write(ctx,") << id
+                 << ",*e," << lsb << "," << n << ",part" << (nba ? ",0" : "")
+                 << "); if(f.kernel->ending(ctx)) " << (inPart_ ? "return;" : leave("KIRIMA_STOP"));
+        out_ << (bits ? " } }" : "") << " } }\n";
     }
     bool indexedStorage(const sir::Instr& in, const sir::Slot& slot) {
         if (bounds_ || guard_ || !sir::isIntegral(slot.type)) return false;
@@ -1027,16 +1311,26 @@ private:
         const bool read = in.op == Op::LoadElem;
         const bool bits = in.op == Op::StoreBits || in.op == Op::NbaBits;
         const bool nba = in.op == Op::NbaElem || in.op == Op::NbaBits;
-        if ((!bits && width > 64) || (!read && !scalar(type(ops.back())))) return false;
+        const auto& rhs = ops.back();
+        const bool wide = read ? !scalar(in.type) : !scalar(type(rhs));
+        if (wide && read && (in.type.width != width || (!wideWords_ && packedReads_.empty())))
+            return false;
+        if (!wide && !bits && width > 64) return false;
+        for (std::size_t i = 0; i < slot.dims.size(); ++i)
+            if (!scalar(type(ops[i + 1]))) return false;
+        if (bits && !scalar(type(ops[1 + slot.dims.size()]))) return false;
         out_ << "  { std::optional<uint32_t> e=0; ";
         for (std::size_t i = 0; i < slot.dims.size(); ++i) {
             const auto& index = ops[i + 1];
-            if (!scalar(type(index))) return false;
             const auto dim = slot.dims[i];
             out_ << "e=element_at(e," << value(index) << "," << type(index).width << ","
                  << sir::isSigned(type(index)) << ",static_cast<int64_t>("
                  << static_cast<std::uint64_t>(dim.left) << "ULL),static_cast<int64_t>("
                  << static_cast<std::uint64_t>(dim.right) << "ULL)); ";
+        }
+        if (wide) {
+            indexedWide(in, slot, width, read, bits, nba);
+            return true;
         }
         if (read) {
             const bool four = sir::isFourState(slot.type);
@@ -1051,12 +1345,10 @@ private:
                  << "; }\n";
             return true;
         }
-        const auto& rhs = ops.back();
         out_ << "if(e) { W4 v=" << value(rhs) << "; ";
         std::string offset = std::to_string(target.lsb), span = std::to_string(target.width);
         if (bits) {
             const auto& index = ops[1 + slot.dims.size()];
-            if (!scalar(type(index))) return false;
             out_ << "auto pos=position4(" << value(index) << "," << type(index).width << ","
                  << sir::isSigned(type(index)) << "); if(pos) { auto at=inside(*pos,"
                  << type(rhs).width << "," << slot.type.width << "," << target.lsb << ","
@@ -1174,10 +1466,10 @@ private:
                               (inPart_ ? "return;" : leave("KIRIMA_STOP"));
         const auto& rhs = in.operands.back();
         if (width > 64) {
-            if (!wideWords_ || rhs.kind != Operand::Kind::Temp || type(rhs).width != width)
+            if ((rhs.kind == Operand::Kind::Temp && !wideWords_) || type(rhs).width != width)
                 return false;
-            auto words = wideTemp(rhs.id);
             out_ << "  { ";
+            auto words = packedOperand(rhs, "source");
             if (!sir::isFourState(slot.type)) {
                 const auto n = (std::size_t{width} + 63) / 64;
                 out_ << "uint64_t known[" << n << "]; for (unsigned i=0;i<" << n
@@ -1239,14 +1531,14 @@ private:
         }
         const auto known = [&](const Operand& o) {
             if (guard_ || approximateTwo_) return true;
-            if (o.kind == Operand::Kind::Temp) return static_cast<bool>(known_[o.id]);
+            if (o.kind == Operand::Kind::Temp) return known_[o.id] || folded_.contains(o.id);
             const auto& c = d_.constant(o.asConst());
             return std::ranges::all_of(c.bWords, [](auto w) { return w == 0; });
         };
         if (!std::ranges::all_of(in.operands, known)) return {};
         const auto word = [&](const Operand& o) {
             // In C++, two uint16_t operands can promote to signed int.
-            if (integerLocals_ && o.kind == Operand::Kind::Temp)
+            if (integerLocals_ && o.kind == Operand::Kind::Temp && !folded_.contains(o.id))
                 return "uint64_t{t" + std::to_string(readAlias_[o.id]) + "}";
             return value(o) + ".a";
         };
@@ -1411,15 +1703,19 @@ private:
             emitHit(in);
             return true;
         }
-        if (in.result != sir::kNone && readAlias_[in.result.index()] != in.result.index())
+        if (in.result != sir::kNone && (readAlias_[in.result.index()] != in.result.index() ||
+                                        folded_.contains(in.result.index())))
             return true;
         if (guard_ && !closedOverKnownInputs(in)) return false;
-        if (wideWords_) {
-            const bool wideOperand = std::ranges::any_of(in.operands, [&](const auto& o) {
-                return (o.kind == Operand::Kind::Temp || o.kind == Operand::Kind::Const) &&
-                       !scalar(type(o));
-            });
-            if (wideOperand || (in.result != sir::kNone && !scalar(in.type))) {
+        const bool branches = in.op == Op::Br || in.op == Op::BrIf;  // Their arguments can be wide.
+        const auto wideOperand = [&](Operand::Kind kind) {
+            return std::ranges::any_of(
+                in.operands, [&](const auto& o) { return o.kind == kind && !scalar(type(o)); });
+        };
+        if (!branches && (wideWords_ || (wideOperand(Operand::Kind::Const) &&
+                                         !wideOperand(Operand::Kind::Temp)))) {
+            if (wideOperand(Operand::Kind::Temp) || wideOperand(Operand::Kind::Const) ||
+                (in.result != sir::kNone && !scalar(in.type))) {
                 switch (in.op) {
                     case Op::Bitsel:
                     case Op::Partsel:
@@ -1432,7 +1728,7 @@ private:
                     case Op::NbaElem:
                     case Op::NbaBits:
                     case Op::StoreBits: return storage(in);
-                    default: return wideLogic(in);
+                    default: return wideLogic(in) || wideMove(in);
                 }
             }
         }
@@ -1440,10 +1736,8 @@ private:
             (in.op == Op::Bitsel || in.op == Op::Partsel || in.op == Op::IdxPartsel) &&
             in.operands[0].kind == Operand::Kind::Temp && !scalar(type(in.operands[0])))
             return true;
-        for (const auto& o : in.operands)
-            if ((o.kind == Operand::Kind::Temp || o.kind == Operand::Kind::Const) &&
-                !scalar(type(o)))
-                return false;
+        if (!branches && (wideOperand(Operand::Kind::Const) || wideOperand(Operand::Kind::Temp)))
+            return false;
         if (checkpoints_ && (in.op == Op::Br || in.op == Op::BrIf))
             out_
                 << "  { uint32_t taken; if (process->checkpoint(ctx,KIRIMA_TAKE_INTERRUPT,&taken)"
@@ -1800,9 +2094,6 @@ enum class LevelKind : std::uint8_t { Plain, Clocked, Cyclic };
 bool clockedMember(const sir::Process& p) {
     return p.kind == sir::ProcessKind::Ff || p.kind == sir::ProcessKind::FfPlain;
 }
-bool nonblocking(const sir::Instr& in) {
-    return in.op == Op::Nba || in.op == Op::NbaElem || in.op == Op::NbaBits;
-}
 
 // Whether a member may enter a level function (CODEGEN_SPEC, level functions
 // in a static island). The body generator rejects a loop and any instruction
@@ -1812,7 +2103,7 @@ bool levelMember(const sir::Design& d, const sir::Process& p,
     const bool clocked = clockedMember(p);
     if ((!clocked && p.kind != sir::ProcessKind::Cont && p.kind != sir::ProcessKind::Comb &&
          p.kind != sir::ProcessKind::CombAt) ||
-        !p.frame.empty() || triggers.empty())
+        triggers.empty())
         return false;
     for (const auto& trigger : triggers) {
         if ((trigger.edge != sir::Edge::Any) != clocked || trigger.guard != sir::kNone ||
@@ -1832,11 +2123,14 @@ bool levelMember(const sir::Design& d, const sir::Process& p,
     constexpr std::uint64_t kMostWords = 4096;
     std::size_t size = 0;
     for (const auto& block : p.blocks) {
-        if (!std::ranges::all_of(block.params, [](const auto& q) { return scalar(q.type); }))
+        if (!std::ranges::all_of(block.params,
+                                 [](const auto& q) { return sir::isIntegral(q.type); }))
             return false;
         for (const auto& in : block.instrs) {
             if (++size > 16 * partSize) return false;
             if (in.op == Op::Ret || in.op == Op::Br || in.op == Op::BrIf) continue;
+            // The function holds the locals itself.
+            if (in.op == Op::Fload || in.op == Op::Fstore) continue;
             const bool access =
                 in.op == Op::Load || in.op == Op::LoadElem ||
                 (clocked ? nonblocking(in)
@@ -1998,26 +2292,23 @@ inline void level_nba(kirima_level_batch_v3& b, unsigned slot, unsigned elem, un
 }
 inline void level_nba(kirima_level_batch_v3& b, unsigned slot, unsigned elem, unsigned lsb,
                       unsigned width, const uint64_t* value, unsigned words) {
+    // A part that ends past the element can keep 64 bits or fewer.
+    if (width <= 64)
+        return level_nba(b, slot, elem, lsb, width, W4{value[0], words == 2 ? value[1] : 0});
     b.nbas[b.nba_count++] = {b.word_count, 0, slot, elem, lsb, width};
     for (unsigned i = 0; i < words; ++i) b.words[b.word_count++] = value[i];
 }
 )";
-    for (const auto& level : levels)
-        for (const auto id : level.rows) {
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> sizes(levels.size());
+    for (std::size_t i = 0; i < levels.size(); ++i)
+        for (const auto id : levels[i].rows) {
             Body generator(d, d.process(id), slots, false, known[id.index()], nullptr,
                            approximateTwo, functions);
             out << generator.emitLevel(id, slots, marks, slotOwners);
+            sizes[i].first += generator.nbas();
+            sizes[i].second += generator.nbaWords();
         }
-    std::vector<std::pair<std::size_t, std::size_t>> sizes(levels.size());
     for (std::size_t i = 0; i < levels.size(); ++i) {
-        for (const auto id : levels[i].rows)
-            for (const auto& block : d.process(id).blocks)
-                for (const auto& in : block.instrs) {
-                    if (!nonblocking(in)) continue;
-                    ++sizes[i].first;
-                    const auto width = d.slot(in.operands.front().asSlot()).type.width;
-                    if (width > 64) sizes[i].second += 2 * ((std::size_t{width} + 63) / 64);
-                }
         out << "constexpr uint32_t level_rows" << i << "[]={";
         for (const auto id : levels[i].rows)
             out << id.index() << ',';
@@ -2381,6 +2672,48 @@ void packed_select_wide(uint64_t* dst,const uint64_t* src,unsigned xw,W4 index,u
             dst[i]&=~dst[i+1];
             dst[i+1]=0;
         }
+    }
+}
+void packed_known(uint64_t* dst,unsigned width) {
+    for (unsigned i=0;i<wordsFor(width)*2;i+=2) {
+        dst[i]&=~dst[i+1];
+        dst[i+1]=0;
+    }
+}
+void packed_unknown(uint64_t* dst,unsigned width,bool two) {
+    for (unsigned bit=0;bit<width;bit+=64)
+        dst[bit/64*2]=dst[bit/64*2+1]=two ? 0 : mask(width-bit<64 ? width-bit : 64);
+}
+void packed_put(uint64_t* dst,unsigned at,const uint64_t* src,unsigned width) {
+    copyBits(dst,2,at,src,2,0,width);
+    copyBits(dst+1,2,at,src+1,2,0,width);
+}
+void packed_put(uint64_t* dst,unsigned at,W4 v,unsigned width) {
+    const uint64_t words[]={v.a,v.b};
+    packed_put(dst,at,words,width);
+}
+void packed_extend(uint64_t* dst,unsigned width,const uint64_t* src,unsigned from,bool sign) {
+    const auto top=(from-1)/64*2, shift=(from-1)%64;
+    const uint64_t a=sign && (src[top]>>shift&1U) ? ~uint64_t{0} : 0;
+    const uint64_t b=sign && (src[top+1]>>shift&1U) ? ~uint64_t{0} : 0;
+    for (unsigned bit=0;bit<width;bit+=64) {
+        const auto used=mask(width-bit<64 ? width-bit : 64);
+        const auto i=bit/64*2;
+        const auto copied=bit>=from ? 0 : mask(from-bit<64 ? from-bit : 64);
+        dst[i]=((copied ? src[i]&copied : 0)|(a&~copied))&used;
+        dst[i+1]=((copied ? src[i+1]&copied : 0)|(b&~copied))&used;
+    }
+}
+void packed_extend(uint64_t* dst,unsigned width,W4 v,unsigned from,bool sign) {
+    const uint64_t words[]={v.a,v.b};
+    packed_extend(dst,width,words,from,sign);
+}
+void packed_choose(uint64_t* dst,W4 cond,const uint64_t* x,const uint64_t* y,unsigned width) {
+    for (unsigned bit=0;bit<width;bit+=64) {
+        const auto i=bit/64*2;
+        const auto v=select4(cond,{x[i],x[i+1]},{y[i],y[i+1]},width-bit<64 ? width-bit : 64);
+        dst[i]=v.a;
+        dst[i+1]=v.b;
     }
 }
 W4 select_bits(W4 v,unsigned width,W4 index,unsigned indexWidth,bool sign,unsigned n) {

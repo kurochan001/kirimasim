@@ -70,6 +70,11 @@ target_link_libraries(kirimasim_implicit_front_tests PRIVATE kirimasim_front kir
 kirimasim_discover_tests(kirimasim_implicit_front_tests)
 
 
+add_executable(kirimasim_bounded_loops_tests bounded_loops_test.cpp)
+target_include_directories(kirimasim_bounded_loops_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/codegen)
+target_link_libraries(kirimasim_bounded_loops_tests PRIVATE kirimasim_codegen kirimasim_front kirimasim_valsem GTest::gtest_main)
+kirimasim_discover_tests(kirimasim_bounded_loops_tests)
+
 add_executable(kirimasim_class_vm_execution_tests class_vm_execution_test.cpp)
 target_link_libraries(kirimasim_class_vm_execution_tests PRIVATE kirimasim_vm kirimasim_valsem GTest::gtest_main)
 kirimasim_discover_tests(kirimasim_class_vm_execution_tests)

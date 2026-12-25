@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "bounded_loops.h"
 #include "kirimasim/codegen/model.h"
-#include "kirimasim/sir/constant_index.h"
+#include "known_values.h"
 #include <algorithm>
 #include <array>
+#include <utility>
 
 namespace kirimasim::codegen {
 namespace {
@@ -12,122 +13,150 @@ using sir::Op;
 using sir::Operand;
 using Edges = std::vector<std::vector<std::size_t>>;
 
-bool isResult(const Operand& operand, const sir::Instr& instruction) {
-    return operand.kind == Operand::Kind::Temp && operand.asTemp() == instruction.result;
-}
-
-std::optional<std::int64_t> integer(const sir::Design& design, const Operand& operand,
-                                    sir::Type type) {
-    if (operand.kind != Operand::Kind::Const) return {};
-    const auto& value = design.constant(operand.asConst());
-    if (value.type != type) return {};
-    return sir::constantIndex(value);
-}
-
-struct Loop {
-    std::size_t field, preheader, initialStore, latch;
-    std::vector<std::size_t> repeated;
-    std::uint32_t trips;
+// The counter of a loop: a whole local, or a whole variable of the module.
+struct Counter {
+    Operand::Kind kind;
+    std::uint32_t id;
+    bool stored(const sir::Instr& in) const {
+        return in.op == (kind == Operand::Kind::Frame ? Op::Fstore : Op::Store) &&
+               names(in.operands[0]);
+    }
+    bool loaded(const sir::Instr& in) const {
+        return in.op == (kind == Operand::Kind::Frame ? Op::Fload : Op::Load) &&
+               names(in.operands[0]);
+    }
+    bool names(const Operand& op) const { return op.kind == kind && op.id == id; }
 };
 
-std::optional<Loop> match(const sir::Design& design, const sir::Process& process,
-                          const Edges& incoming, const Edges& outgoing, std::size_t header,
-                          bool slot) {
-    const auto load = slot ? Op::Load : Op::Fload;
-    const auto storeOp = slot ? Op::Store : Op::Fstore;
-    const auto& test = process.blocks[header].instrs;
-    if (header == 0 || test.size() != 3 || test[0].op != load ||
-        (test[1].op != Op::Lt && test[1].op != Op::Le) || test[2].op != Op::BrIf ||
-        !isResult(test[1].operands[0], test[0]) || !isResult(test[2].operands[0], test[1]) ||
-        incoming[header].size() != 2)
-        return {};
-    const auto field = test[0].operands[0].id;
-    const auto type = test[0].type;
-    const auto wholeCounter = [&](const Operand& op) {
-        return op.id == field && (!slot || (op.kind == Operand::Kind::Slot && op.lsb == 0 &&
-                                            op.width == 0 && !op.firstElem && !op.numElems));
-    };
-    if (!wholeCounter(test[0].operands[0])) return {};
-    if (slot && (type != design.slots[field].type || (type != sir::s4(32) && type != sir::u4(32))))
-        return {};
-    const auto stop = integer(design, test[1].operands[1], type);
-    if (!stop || *stop < 0) return {};
+// The value of a loop counter, followed through the blocks that test and step
+// it. A loop whose test needs a value that is not known has no known number of
+// rounds.
+class CounterWalk {
+public:
+    CounterWalk(const sir::Design& design, Counter counter) : d_(design), counter_(counter) {}
 
-    // The canonical increment block alone loads the counter, adds one and
-    // branches back. The other predecessor initializes the counter.
-    const auto increment = [&](std::size_t b) {
-        const auto& inc = process.blocks[b].instrs;
-        return inc.size() == 4 && inc[0].op == load && wholeCounter(inc[0].operands[0]) &&
-               inc[0].type == type && inc[1].op == Op::Add && inc[1].type == type &&
-               isResult(inc[1].operands[0], inc[0]) &&
-               integer(design, inc[1].operands[1], type) == 1 && inc[2].op == storeOp &&
-               wholeCounter(inc[2].operands[0]) && isResult(inc[2].operands[1], inc[1]) &&
-               inc[3].op == Op::Br;
-    };
-    const auto a = incoming[header][0], b = incoming[header][1];
-    const bool fromA = increment(a), fromB = increment(b);
-    if (fromA == fromB) return {};
-    const auto latch = fromA ? a : b;
-    const auto preheader = fromA ? b : a;
-    const auto body = outgoing[header][0], exit = outgoing[header][1];
-    std::array nodes{header, body, latch, preheader, exit};
-    std::ranges::sort(nodes);
-    if (!body || !latch || std::ranges::adjacent_find(nodes) != nodes.end()) return {};
-
-    const auto& init = process.blocks[preheader].instrs;
-    if (init.size() < 2 || init.back().op != Op::Br) return {};
-    // A statement probe can separate the initialization from the branch.
-    // Retain its position in generated code and the precise store checked
-    // below in the proof that no other instruction can write the counter.
-    auto pos = init.size() - 1;
-    while (pos && init[pos - 1].op == Op::CodeHit)
-        --pos;
-    if (!pos) return {};
-    const auto& store = init[pos - 1];
-    if (store.op != storeOp || !wholeCounter(store.operands[0])) return {};
-    const auto start = integer(design, store.operands[1], type);
-    if (!start || *start < 0) return {};
-
-    // Both constants fit the 32-bit counter. An inclusive bound at its maximum
-    // would wrap the counter on the last increment instead of leaving the loop.
-    const bool inclusive = test[1].op == Op::Le;
-    const std::int64_t counterMax = sir::isSigned(type) ? INT32_MAX : UINT32_MAX;
-    if (inclusive && *stop == counterMax) return {};
-    const auto trips = std::max<std::int64_t>(0, *stop + (inclusive ? 1 : 0) - *start);
-    if (trips > 256) return {};
-    // Walk the single-entry region up to the latch. No path may leave the
-    // loop body before the increment, and no other code may enter it. Any
-    // remaining cycle is rejected by the emitter after it removes latch edges.
-    std::vector<bool> member(process.blocks.size());
-    std::vector<std::size_t> region{body};
-    member[body] = true;
-    for (std::size_t i = 0; i < region.size(); ++i) {
-        const auto node = region[i];
-        if (node == latch) continue;
-        const auto term = process.blocks[node].instrs.back().op;
-        if (term != Op::Br && term != Op::BrIf) return {};
-        for (const auto next : outgoing[node]) {
-            if (!next || next == header || next == preheader || next == exit) return {};
-            if (!member[next]) {
-                member[next] = true;
-                region.push_back(next);
+    // Runs one block. False when it stores a value into the counter that is
+    // not known.
+    bool run(const sir::BasicBlock& block) {
+        values_.clear();
+        test_.reset();
+        for (const auto& in : block.instrs) {
+            if (counter_.stored(in)) {
+                counterValue_ = knownOperand(d_, in.operands[1], values_);
+            } else if (in.op == Op::BrIf) {
+                if (const auto v = knownOperand(d_, in.operands[0], values_); v && !v->words)
+                    test_ = v->bits != 0;
+            } else if (in.result != sir::kNone) {
+                const auto v = counter_.loaded(in) ? counterValue_ : knownResult(d_, in, values_);
+                if (v) values_.emplace(in.result.index(), *v);
             }
         }
+        return counterValue_.has_value();
     }
-    if (!member[latch]) return {};
-    for (const auto node : region)
-        for (const auto pred : incoming[node])
-            if (!member[pred] && !(node == body && pred == header)) return {};
-    region.push_back(header);
-    return Loop{field, preheader,         pos - 1,
-                latch, std::move(region), static_cast<std::uint32_t>(trips)};
+    // Whether the branch at the end of the block is taken, when it is known.
+    std::optional<bool> test() const { return test_; }
+
+private:
+    const sir::Design& d_;
+    Counter counter_;
+    std::optional<KnownValue> counterValue_;
+    std::optional<bool> test_;
+    KnownValues values_;
+};
+
+// The edges that close a cycle, as pairs of latch and header, found by a walk
+// in depth from the entry.
+std::vector<std::pair<std::size_t, std::size_t>> backEdges(const Edges& outgoing) {
+    enum : std::uint8_t { New, Open, Done };
+    std::vector<std::uint8_t> state(outgoing.size(), New);
+    std::vector<std::pair<std::size_t, std::size_t>> path{{0, 0}}, found;
+    state[0] = Open;
+    while (!path.empty()) {
+        auto& [block, next] = path.back();
+        if (next == outgoing[block].size()) {
+            state[block] = Done;
+            path.pop_back();
+            continue;
+        }
+        const auto to = outgoing[block][next++];
+        if (state[to] == Open) found.emplace_back(block, to);
+        if (state[to] == New) {
+            state[to] = Open;
+            path.emplace_back(to, 0);
+        }
+    }
+    return found;
+}
+
+// The blocks of the loop that a back edge closes, or nothing when other code
+// can enter the loop past its header.
+std::vector<std::size_t> loopBlocks(const Edges& incoming, std::size_t latch, std::size_t header) {
+    std::vector<bool> member(incoming.size());
+    std::vector<std::size_t> region{header};
+    member[header] = true;
+    if (latch != header) {
+        member[latch] = true;
+        region.push_back(latch);
+    }
+    for (std::size_t i = 1; i < region.size(); ++i) {
+        if (!region[i]) return {};
+        for (const auto from : incoming[region[i]])
+            if (!member[from]) {
+                member[from] = true;
+                region.push_back(from);
+            }
+    }
+    return region;
+}
+
+// The rounds of a loop that counts in one variable, at most `kMostRounds`.
+struct Rounds {
+    Counter counter;
+    std::uint32_t count;
+};
+constexpr std::uint32_t kMostRounds = 4096;
+std::optional<Rounds> rounds(const sir::Design& design, const sir::Process& process,
+                             const Edges& incoming, std::size_t latch, std::size_t header,
+                             const std::vector<std::size_t>& region) {
+    const auto& blocks = process.blocks;
+    if (!header || latch == header || incoming[header].size() != 2 ||
+        blocks[header].instrs.back().op != Op::BrIf || blocks[latch].instrs.back().op != Op::Br ||
+        !blocks[header].params.empty())
+        return {};
+    const auto before = incoming[header][incoming[header][0] == latch ? 1 : 0];
+    if (before == latch || std::ranges::contains(region, before)) return {};
+    // One branch of the test stays in the loop and the other leaves it.
+    const auto& branch = blocks[header].instrs.back();
+    const bool stays = std::ranges::contains(region, std::size_t{branch.operands[1].id});
+    if (stays == std::ranges::contains(region, std::size_t{branch.operands[2].id})) return {};
+    // The latch steps the counter, and nothing else in the loop writes it.
+    std::optional<Counter> counter;
+    for (const auto& in : blocks[latch].instrs)
+        if (in.op == Op::Fstore || in.op == Op::Store) {
+            if (counter) return {};
+            counter = Counter{in.operands[0].kind, in.operands[0].id};
+        }
+    if (!counter) return {};
+    for (const auto b : region)
+        if (b != latch && std::ranges::any_of(blocks[b].instrs,
+                                              [&](const auto& in) { return counter->stored(in); }))
+            return {};
+    CounterWalk walk(design, *counter);
+    if (!walk.run(blocks[before])) return {};
+    for (std::uint32_t round = 0; round <= kMostRounds; ++round) {
+        walk.run(blocks[header]);
+        if (!walk.test()) return {};
+        if (*walk.test() != stays) return Rounds{*counter, round};
+        if (!walk.run(blocks[latch])) return {};
+    }
+    return {};
 }
 
 bool edges(const sir::Process& process, Edges& incoming, Edges& outgoing) {
     for (std::size_t b = 0; b < process.blocks.size(); ++b) {
         const auto& block = process.blocks[b];
         if (block.instrs.empty() || std::ranges::any_of(block.params, [](const auto& p) {
-                return !sir::isIntegral(p.type) || p.type.width > 64;
+                return !sir::isIntegral(p.type);
             }))
             return false;
         for (const auto& arg : block.instrs.back().operands)
@@ -142,62 +171,30 @@ bool edges(const sir::Process& process, Edges& incoming, Edges& outgoing) {
 
 std::optional<BoundedLoops> frameLoops(const sir::Design& design, sir::ProcessId id) {
     const auto& process = design.process(id);
-    const bool combinational = process.kind == sir::ProcessKind::Comb;
+    const bool combinational =
+        process.kind == sir::ProcessKind::Comb || process.kind == sir::ProcessKind::CombAt;
     const bool clocked =
         process.kind == sir::ProcessKind::Ff || process.kind == sir::ProcessKind::FfPlain;
-    if ((!combinational && !clocked) || process.frame.empty() || process.frame.size() > 16 ||
+    if ((!combinational && !clocked) || process.frame.empty() ||
         !process.activation.scopes.empty() || !process.activation.extents.empty() ||
         process.activation.inheritCaptures || process.parent.kind != sir::Owner::Kind::None ||
         design.foreignReflection || !design.foreignObjects.empty())
         return {};
     for (const auto& trigger : process.triggers)
         if (trigger.guard != sir::kNone || trigger.watch != sir::kNone) return {};
-    if (!std::ranges::all_of(process.frame, supportsLoopField)) return {};
-
-    const auto count = process.blocks.size();
-    Edges incoming(count), outgoing(count);
-    if (!edges(process, incoming, outgoing)) return {};
+    if (!std::ranges::all_of(process.frame, supportsScalarField)) return {};
+    // Nothing but whole loads and stores of this body reaches a local.
     for (const auto& block : process.blocks)
-        for (const auto& in : block.instrs)
-            if (in.op == Op::Call ||
-                (!combinational &&
-                 (in.op == Op::Store || in.op == Op::StoreElem || in.op == Op::StoreBits)))
+        for (const auto& in : block.instrs) {
+            if (clocked && (in.op == Op::Store || in.op == Op::StoreElem || in.op == Op::StoreBits))
                 return {};
-
-    std::vector<std::optional<Loop>> byField(process.frame.size());
-    std::vector<std::size_t> fieldAt(count, SIZE_MAX);
-    BoundedLoops plan(count);
-    for (std::size_t header = 0; header < count; ++header) {
-        const auto loop = match(design, process, incoming, outgoing, header, false);
-        if (!loop) continue;
-        if (byField[loop->field]) return {};
-        for (auto block : loop->repeated) {
-            if (fieldAt[block] != SIZE_MAX) return {};
-            fieldAt[block] = loop->field;
-            plan.extraVisits[block] = loop->trips;
-        }
-        byField[loop->field] = loop;
-        plan.latch[loop->latch] = true;
-    }
-    if (std::ranges::any_of(byField, [](const auto& loop) { return !loop; })) return {};
-
-    // A counter cannot escape, or be modified along any other path. This
-    // also excludes reference-taking, captured frames and competing stores.
-    for (std::size_t b = 0; b < count; ++b) {
-        const auto& ins = process.blocks[b].instrs;
-        for (const auto& in : ins)
-            for (const auto& arg : in.operands) {
-                if (arg.kind != Operand::Kind::Frame) continue;
-                const auto& binding = byField[arg.id];
-                if (!binding) return {};
-                const auto& loop = *binding;
-                if (in.op == Op::Fload && fieldAt[b] == arg.id) continue;
-                if ((b == loop.preheader && &in == &ins[loop.initialStore]) ||
-                    (b == loop.latch && &in == &ins[2]))
-                    continue;
-                return {};
+            for (std::size_t i = 0; i < in.operands.size(); ++i) {
+                const auto& arg = in.operands[i];
+                if (arg.kind == Operand::Kind::Frame &&
+                    (i || arg.lsb || arg.width || (in.op != Op::Fload && in.op != Op::Fstore)))
+                    return {};
             }
-    }
+        }
     const auto ownsFrame = [&](sir::Owner owner) {
         return owner.kind == sir::Owner::Kind::Process && owner.asProcess() == id;
     };
@@ -206,6 +203,26 @@ std::optional<BoundedLoops> frameLoops(const sir::Design& design, sir::ProcessId
         std::ranges::any_of(design.processes,
                             [&](const auto& child) { return ownsFrame(child.parent); }))
         return {};
+
+    const auto count = process.blocks.size();
+    Edges incoming(count), outgoing(count);
+    if (!edges(process, incoming, outgoing)) return {};
+    BoundedLoops plan(count);
+    std::vector<std::uint64_t> visits(count, 1);
+    for (const auto& [latch, header] : backEdges(outgoing)) {
+        const auto region = loopBlocks(incoming, latch, header);
+        if (region.empty()) return {};
+        const auto n = rounds(design, process, incoming, latch, header, region);
+        if (!n || n->counter.kind != Operand::Kind::Frame) return {};
+        for (const auto b : region) {
+            // A nested loop repeats its rounds in each round of the outer one.
+            visits[b] *= std::uint64_t{n->count} + (b == header ? 1 : 0);
+            if (visits[b] > std::uint64_t{1} << 24U) return {};
+        }
+        plan.latch[latch] = true;
+    }
+    for (std::size_t b = 0; b < count; ++b)
+        plan.extraVisits[b] = static_cast<std::uint32_t>(visits[b] ? visits[b] - 1 : 0);
     return plan;
 }
 
@@ -277,35 +294,30 @@ std::optional<BoundedLoops> slotLoops(const sir::Design& d, sir::ProcessId id,
     const auto count = p.blocks.size();
     Edges incoming(count), outgoing(count);
     if (!edges(p, incoming, outgoing)) return {};
-    // Start with a single non-nested loop. The body emitter checks that
-    // deleting its back edge also removes every cycle in the process.
-    std::optional<Loop> loop;
-    for (std::size_t b = 0; b < count; ++b)
-        if (auto candidate = match(d, p, incoming, outgoing, b, true)) {
-            if (loop || owners[candidate->field] != id) return {};
-            loop = candidate;
-        }
-    if (!loop) return {};
+    // One loop, which the caller takes out of the control flow.
+    const auto back = backEdges(outgoing);
+    if (back.size() != 1) return {};
+    const auto [latch, header] = back.front();
+    const auto region = loopBlocks(incoming, latch, header);
+    if (region.empty()) return {};
+    const auto loop = rounds(d, p, incoming, latch, header, region);
+    if (!loop || loop->counter.kind != Operand::Kind::Slot || owners[loop->counter.id] != id)
+        return {};
+    const auto type = d.slots[loop->counter.id].type;
+    if (type != sir::s4(32) && type != sir::u4(32)) return {};
+    // Other accesses of the counter, such as a store of one of its parts or a
+    // reference to it, would leave the number of rounds open.
+    for (const auto& block : p.blocks)
+        for (const auto& in : block.instrs)
+            for (const auto& op : in.operands)
+                if (loop->counter.names(op) && (op.lsb || op.width || op.firstElem || op.numElems ||
+                                                (in.op != Op::Load && !loop->counter.stored(in))))
+                    return {};
     BoundedLoops plan(count);
-    plan.slotCounter = sir::SlotId{static_cast<std::uint32_t>(loop->field)};
-    plan.latch[loop->latch] = true;
-    for (const auto b : loop->repeated)
-        plan.extraVisits[b] = loop->trips;
-    for (std::size_t b = 0; b < count; ++b) {
-        const auto& ins = p.blocks[b].instrs;
-        for (const auto& in : ins) {
-            // Other slot accesses, including taking a reference to the
-            // counter or forcing a part of it, invalidate its trip bound.
-            for (const auto& op : in.operands) {
-                if (op.kind != Operand::Kind::Slot || op.id != loop->field) continue;
-                if (in.op == Op::Load ||
-                    (b == loop->preheader && &in == &ins[loop->initialStore]) ||
-                    (b == loop->latch && &in == &ins[2]))
-                    continue;
-                return {};
-            }
-        }
-    }
+    plan.slotCounter = sir::SlotId{loop->counter.id};
+    plan.latch[latch] = true;
+    for (const auto b : region)
+        plan.extraVisits[b] = loop->count;
     return plan;
 }
 }  // namespace kirimasim::codegen

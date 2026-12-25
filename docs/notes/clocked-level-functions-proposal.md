@@ -108,7 +108,7 @@ The first build of the generated code takes 4.4 s of processor time for Ibex (5.
 ## Next
 
 - **Clocks that wake others too.** Many test benches wait for the clock of the design. The passes need to keep the place of such a process between the flip-flops. Done the same day: [proposal and result](shared-clock-passes-proposal.md).
-- **CVA6.** It spends about half of its time in the VM. Of the VM's instructions there, 69.5% belong to 56 processes with local variables of a block, such as the register file and the scoreboard. These bodies need generated code.
+- **CVA6.** It spends about half of its time in the VM. Of the VM's instructions there, 69.5% belong to 56 processes with local variables of a block, such as the register file and the scoreboard. These bodies need generated code. Done the same day: [proposal and result](native-body-locals-proposal.md).
 
 ## Questions
 

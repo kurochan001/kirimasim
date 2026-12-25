@@ -109,9 +109,7 @@ NativeBuild openModel(const fs::path& file, const sir::VerifiedDesign& verified,
     const auto* descriptor = query(api->abi_major, api->abi_minor);
     for (auto id : model.bodies) {
         const auto& frame = verified.design().process(id).frame;
-        if (!std::ranges::all_of(frame, std::ranges::binary_search(model.waitingCallers, id)
-                                            ? codegen::supportsWaitingField
-                                            : codegen::supportsLoopField))
+        if (!std::ranges::all_of(frame, codegen::supportsScalarField))
             return {{}, "unrecognized native frame layout"};
     }
     vm::AttachedModule attached;

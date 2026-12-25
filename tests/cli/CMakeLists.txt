@@ -923,6 +923,13 @@ foreach(group IN ITEMS none outside clock late-clock late-monitor force second-c
                 --kirimasim $<TARGET_FILE:kirimasim> --group ${group})
     set_tests_properties(cli/clocked_levels_${name} PROPERTIES LABELS Cli)
 endforeach()
+# Generated bodies with locals, counted loops and values above 64 bits.
+foreach(group IN ITEMS loops wide ordinary)
+    add_test(NAME cli/native_bodies_${group}
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_native_body_tests.py
+                --kirimasim $<TARGET_FILE:kirimasim> --group ${group})
+    set_tests_properties(cli/native_bodies_${group} PROPERTIES LABELS Cli)
+endforeach()
 foreach(replay IN ITEMS waiting_task fork_wait cancel_wait process_wait wait_segments comb_observation nba_issue)
     add_test(NAME cli/replay_${replay}
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/check_p4_${replay}.py

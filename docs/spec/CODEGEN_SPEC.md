@@ -102,6 +102,40 @@ The first rule was approved on 2026-10-19, the rest on 2026-11-14 ([proposal](..
   trace. Each logical counter write is checked at its original position,
   and the final value and logical counts are checked separately at commit.
 
+### Locals, counted loops and wide values (P15 M3)
+
+Approved on 2026-12-26 ([proposal and result](../notes/native-body-locals-proposal.md)).
+
+A generated body that never waits may hold the locals of its process frame
+when each is one integral value of at most 64 bits that is neither
+read-only nor captured, and when nothing but whole loads and stores of the
+body itself reaches it. In a level function the locals belong to the call.
+In a body that runs alone they stay in the frame of the activation, and the
+tier check compares them after the body.
+
+Such a body may loop. Each cycle of its blocks is then a loop with one
+entry, the header, and one edge back to it, from the latch:
+
+- The header tests the counter, and one branch of the test leaves the loop.
+- The latch steps the counter, and nothing else in the loop stores it.
+- The generator finds the number of rounds by following header and latch
+  from the value that the counter has before the loop. Every other value in
+  the test and the step is a constant, a part of one, or an operation over
+  such values without an unknown bit; it has the value that `valsem` gives.
+  A loop of more than 4,096 rounds stays on the VM.
+
+Loops can be nested, and a statement can leave a loop or a round early: the
+number of rounds is an upper limit. The counter can also be a 32-bit
+four-state module variable under the conditions of the previous section,
+for one loop of the body.
+
+A value above 64 bits may be loaded, stored, assigned and passed to a
+block, also as an element or a part at a run-time place. It may be
+concatenated, replicated, extended, truncated and converted between the
+state domains, selected by the conditional operator, combined bit by bit,
+and compared for equality. Any other operation on such a value keeps the
+body on the VM.
+
 ### Tier 2, first version
 
 - The initial implementation generated only island members. Tier 2 also accepts the fixed-sensitivity processes described above. The remaining processes run on tier 1 with the same execution kernel.
@@ -286,9 +320,10 @@ functions of their own. A level runs its plain functions first, then the
 clocked ones, then those of feedback loops. A qualifying member is a
 `cont`, `comb`, `comb-at` or `ff` that
 
-- has no frame, and a generated body, which may call functions. The
+- has a generated body, which may keep locals and call functions. The
   number of rounds of each loop has a constant bound, and one evaluation
-  takes at most 65,536 SIR steps;
+  takes at most 65,536 SIR steps. A clocked member records at most 4,096
+  assignments and 16,384 words of values above 64 bits in one evaluation;
 - waits for fixed ranges without a guard: a clocked member for edges
   only, any other member for changes only;
 - names only integral signals of at most 4,096 64-bit words;

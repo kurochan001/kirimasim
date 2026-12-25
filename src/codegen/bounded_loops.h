@@ -14,8 +14,11 @@ struct BoundedLoops {
     explicit BoundedLoops(std::size_t blocks) : latch(blocks), extraVisits(blocks) {}
 };
 
-// Recognize disjoint counted loops in verified SIR. The caller must also prove
-// that removing their latch edges leaves the entire process acyclic.
+// The loops of a body that keeps scalar locals and never waits: each counts in
+// one local with a known number of rounds, and loops can nest. A plan without
+// a latch belongs to a body without a loop; nothing is returned for a body
+// whose locals or loops generated code cannot take. The caller must also prove
+// that removing the latch edges leaves the entire process acyclic.
 std::optional<BoundedLoops> frameLoops(const sir::Design&, sir::ProcessId);
 // A module variable used as an induction counter must have no other writer or
 // writable alias. An empty table means the design has unanalysed capabilities.

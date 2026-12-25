@@ -374,7 +374,7 @@ endmodule
         ("large array", "  logic [3:0] m [5000];\n  initial m[1] = 7;\n  always_comb y = m[a];",
          (), {"always_comb1", "assign0"}),
         ("wide concatenation", "  logic [64:0] w;\n  always_comb begin w = {5{a, 9'd3}}; y = w[63:60]; end", (),
-         {"always_comb1", "assign0"}),
+         {"always_comb0", "always_comb1", "assign0"}),
         ("wide", "  logic [64:0] w, v = 65'h1_2345_6789_abcd_ef01;\n"
          "  always_comb begin w = v; w[a +: 3] = a[2:0]; y = w[a[1:0] +: 4]; end", (),
          {"always_comb0", "always_comb1", "assign0"}),

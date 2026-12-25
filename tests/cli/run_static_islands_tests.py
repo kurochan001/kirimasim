@@ -1040,10 +1040,11 @@ endmodule
         changes.append(events)
     assert changes[0] == changes[1]
 
-    source.write_text(text.replace("i < 4", "i <= 3"))
-    ref, _ = execute(source, "--tier=vm")
-    output, row = execute(source, "--tier-check")
-    assert output == ref and row["check_native_calls"] == 2, row
+    for test in ("i <= 3", "i[1:0] < 3"):
+        source.write_text(text.replace("i < 4", test))
+        ref, _ = execute(source, "--tier=vm")
+        output, row = execute(source, "--tier-check")
+        assert output == ref and row["check_native_calls"] == 2, (test, row)
 
     # With 32 iterations the callee alone contributes more steps than one
     # extra pass over the loop. Stop one instruction before the VM can finish.
@@ -1064,7 +1065,6 @@ endmodule
 
     unsafe = (
         text.replace("logic [31:0] i;", "logic [31:0] i, limit = 4;").replace("i < 4", "i < limit"),
-        text.replace("i < 4", "i[1:0] < 3"),
         text.replace("q[i] = echo(a[i]);", "begin q[i] = echo(a[i]); i[0] = i[0]; end"),
         text.replace("endmodule", "initial #5 i = 4; endmodule"),
         text.replace("endmodule", "initial begin #4; force i = 4; #1; release i; end endmodule"),
@@ -1130,16 +1130,19 @@ endmodule
     assert row["rejection"] == "step-budget", row
     assert row["vm_instructions"] == ref_row["vm_instructions"], (row, ref_row)
 
-    # An exit from inside the body, a second counter write and a nested loop
-    # each invalidate the single-entry region or the counted induction.
+    # An exit from inside the body and a nested loop keep the number of rounds
+    # known. A second write of the counter leaves it open.
     statement = "q[i] = reverse ? a[7-i] : a[i];"
-    for body in ("begin if (i == 5) break; " + statement + " end",
-                 "begin " + statement + " i = i + 1; end",
-                 "for (int unsigned j = 0; j < 2; j++) " + statement):
+    for body, counted in (("begin if (i == 5) break; " + statement + " end", True),
+                          ("begin " + statement + " i = i + 1; end", False),
+                          ("for (int unsigned j = 0; j < 2; j++) " + statement, True)):
         source.write_text(text.replace(statement, body))
         ref, stats, ref_row = execute(source, "--tier=vm")
         output, got, row = execute(source, "--tier=native")
         assert output == ref and logical(stats) == logical(got), row
+        if counted:
+            assert row["native_calls"] == ref_row["vm_entries"] and not row["vm_entries"], row
+            continue
         assert row["vm_entries"] and not row["native_calls"], row
         assert row["vm_instructions"] == ref_row["vm_instructions"], (row, ref_row)
 
@@ -1497,7 +1500,8 @@ def bounded_frame_loops(exe, work, checkpoint_host):
             ("inclusive", "i < 64", "i <= 63", True),
             ("inclusive-zero-one", "i < 64", "i <= 0", True),
             ("inclusive-256", "i < 64", "i <= 255", True),
-            ("inclusive-257", "i < 64", "i <= 256", False),
+            ("inclusive-4096", "i < 64", "i <= 4095", True),
+            ("inclusive-4097", "i < 64", "i <= 4096", False),
             ("inclusive-signed-limit", "int i = 0; i < 64",
              "int i = 2147483646; i <= 2147483646", True),
             ("inclusive-unsigned-limit", "int i = 0; i < 64",
@@ -1506,8 +1510,8 @@ def bounded_frame_loops(exe, work, checkpoint_host):
             ("unknown", "16'hace1", "16'haxz1", True),
             ("dynamic", "i < 64", "i < n", False),
             ("counter-write", "sr[i] <= '0;", "begin sr[i] <= '0; i++; end", False),
-            ("step-two", "i++) sr", "i+=2) sr", False),
-            ("too-many", "i < 64", "i < 257", False),
+            ("step-two", "i++) sr", "i+=2) sr", True),
+            ("too-many", "i < 64", "i < 4097", False),
         )
         for name, before, after, eligible in variants:
             source = work / f"loop-{name}.sv"
