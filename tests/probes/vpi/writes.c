@@ -3,8 +3,8 @@
 
 /* The application of tools/gen_vpi_write_matrix.py. Its tasks take an object
  * as an argument, or its full name and then indices for vpi_handle_by_index. */
-#define _POSIX_C_SOURCE 200809L /* strdup */
 #include "by_name.h"
+#include "label.h"
 #include <stdio.h>
 
 static vpiHandle args[16];
@@ -151,7 +151,7 @@ static PLI_INT32 watch(PLI_BYTE8* unused) {
     cb.obj = h;
     cb.time = &time;
     cb.value = &value;
-    cb.user_data = strdup(spelled(args[next], vpiStringVal));
+    cb.user_data = label(spelled(args[next], vpiStringVal));
     value.format = number(args[next + 1]);
     vpi_register_cb(&cb);
     failed();

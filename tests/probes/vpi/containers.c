@@ -4,8 +4,8 @@
 /* The application of tools/gen_vpi_container_matrix.py: it goes through dynamic
  * arrays, queues and associative arrays, writes their elements, and hears of
  * their changes. */
-#define _POSIX_C_SOURCE 200809L /* strdup */
 #include "by_name.h"
+#include "label.h"
 #include <stdio.h>
 
 static vpiHandle args[16];
@@ -233,7 +233,7 @@ static PLI_INT32 watch(PLI_BYTE8* unused) {
     (void)unused;
     arguments();
     if (!(h = target(&next))) return 0;
-    cb.user_data = strdup(spelled(args[next]));
+    cb.user_data = label(spelled(args[next]));
     cb.reason = number(args[next + 1]);
     cb.cb_rtn = changed;
     cb.obj = h;

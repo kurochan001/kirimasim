@@ -11,8 +11,8 @@
    numbers of the operands on the way. $ask prints every one with its
    value, and $ask_late does so at the end of the time step. When the parameter
    top.WATCH is set, a callback on each change is asked for at the start. */
-#define _POSIX_C_SOURCE 200809L /* strdup */
 #include "sv_vpi_user.h"
+#include "label.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -61,7 +61,7 @@ static void watch(vpiHandle object, const char* name) {
     vpi_get_value(object, &value);
     if (vpi_chk_error(NULL)) return;
     if (value.format != vpiRealVal) value.format = vpiBinStrVal;
-    data.user_data = strdup(name);
+    data.user_data = label(name);
     if (!vpi_register_cb(&data)) vpi_printf("refused %s\n", name);
 }
 
