@@ -933,7 +933,7 @@ def tier_report(exe, work):
     rejected, peers = mixed_loop_members(members)
     assert stats["island.evals2"] == 7
     assert rejected["vm_entries"] == 7 and rejected["native_calls"] == 0
-    assert all(r["native_calls"] == 7 and r["vm_entries"] == 0 for r in peers)
+    assert all(r["native_calls"] + r["fused_evals"] == 7 and r["vm_entries"] == 0 for r in peers)
     static, = (r for r in rows if r["name"].endswith(".$static"))
     assert static["vm_entries"] == 1 and static["vm_instructions"] > 0
 
@@ -1485,7 +1485,8 @@ def bounded_frame_loops(exe, work, checkpoint_host):
         for source, tier, field in ((original, "--tier=native", "native_calls"),
                                     (f"--load-sir={saved}", "--tier-check", "check_native_calls")):
             output, stats, rows = profile(source, state, tier)
-            assert len(rows) == 17 and all(r[field] == 16 for r in rows), rows
+            # A flip-flop runs alone or in a function of its level.
+            assert len(rows) == 17 and all(r[field] + r["fused_evals"] == 16 for r in rows), rows
             assert (output, stats["sim.end_time"], stats["nba.scheduled"]) == (
                 expected, ref["sim.end_time"], 16 * 81)
         variants = (
