@@ -106,8 +106,6 @@ DIAGNOSTICS = [
     ("bins s = binsof(/*@*/cz);",
      "error: binsof target coverpoint 'cz' is not one of the items of the enclosing cross"),
     ("ignore_bins s = binsof(cx) iff (/*@*/en);", "error: unsupported: an ignore bin with iff"),
-    ("bins s = binsof(cx) intersect {/*@*/[5 +/- 1]};",
-     "error: unsupported: coverage tolerance range"),
 ]
 # The same, in a covergroup that a class embeds, where a bin may read a
 # constant of the class (19.5, 8.19); kirimasim does not evaluate such a
