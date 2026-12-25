@@ -599,6 +599,10 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
         }
         return;
     }
+    if (name.starts_with("$q_")) {
+        (void)lowerJobQueue(call, sl);
+        return;
+    }
     if (name == "$fclose" || name == "$fflush") {
         // $fflush with no argument flushes every file (SYSTEM_TASKS.md 6.2).
         std::vector<Operand> ops{Operand::str(name)};

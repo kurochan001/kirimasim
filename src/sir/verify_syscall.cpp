@@ -38,6 +38,7 @@ enum class Role {
     FrameIntegral,
     FrameScan,
     FrameInt,
+    FrameInteger,
     MemoryTarget,
     Level,
     TickUnit,
@@ -141,13 +142,14 @@ struct Operands {
             case Role::FrameIntegral:
             case Role::FrameText:
             case Role::FrameScan:
-            case Role::FrameInt: {
+            case Role::FrameInt:
+            case Role::FrameInteger: {
                 const auto* f = field(o);
                 if (!f || !f->dims.empty()) return false;
                 if (role == Role::FrameIntegral) return isIntegral(f->type);
                 if (role == Role::FrameText) return textOrBits(f->type);
                 if (role == Role::FrameScan) return printable(f->type);
-                return f->type == s2(32);
+                return f->type == (role == Role::FrameInt ? s2(32) : s4(32));
             }
             case Role::Level:
             case Role::TickUnit: {

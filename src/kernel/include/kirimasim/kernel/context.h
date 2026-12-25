@@ -24,6 +24,7 @@
 #include "kirimasim/kernel/dump.h"
 #include "kirimasim/kernel/files.h"
 #include "kirimasim/kernel/heap.h"
+#include "kirimasim/kernel/job_queues.h"
 #include "kirimasim/kernel/managed_event.h"
 #include "kirimasim/kernel/model_references.h"
 #include "kirimasim/kernel/model_resources.h"
@@ -109,6 +110,8 @@ public:
     /// The seed of $random with no argument: one for the whole simulation,
     /// starting at 0 (SYSTEM_TASKS.md 12.3).
     std::int32_t& randomSeed() { return randomSeed_; }
+    /// The queues of $q_initialize and its like (SYSTEM_TASKS.md 17).
+    JobQueues& jobQueues() { return jobQueues_; }
     /// The stack of the thread running the design, which the tier reads
     /// when the run starts; each call of the design checks what is left
     /// (RUNTIME_ABI.md 5).
@@ -145,6 +148,7 @@ private:
     DpiScopes dpiScopes_;
     Scheduler scheduler_;
     std::int32_t randomSeed_ = 0;
+    JobQueues jobQueues_;
     StackRange stack_;
     Coverage coverage_;
 };

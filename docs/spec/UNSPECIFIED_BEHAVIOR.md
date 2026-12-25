@@ -407,6 +407,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | P4 | Run-time warnings for a range of the arguments that the memory does not hold, or a word count that does not match | `kirima-readmem-range`, `kirima-readmem-short` | 21.4 | P1 | approved 2026-10-19; an address in the file outside the range is the error of the row above, not this warning (clarified 2026-12-15, #146) |
 | P5 | `$dumpvars` can only dump slots kept by the build; asking for others lists them | `kirima-dump-not-preserved` | 21.7 | P3 | later (P3) |
 | P6 | Output to a descriptor that is not open (closed, never opened, x or z bits) writes nothing there, and input from one reads nothing (an mcd too; added 2026-10-21), with a run-time warning; `$fopen` with a type not in Table 21-6 returns 0 with a run-time warning | `kirima-file-not-open`, `kirima-fopen-mode` | 21.3.1 | P1 | approved 2026-10-20 (SYSTEM_TASKS.md 6.1) |
+| P7 | Readings of the stochastic queues: the order in which `$q_initialize` checks its arguments; a statistic without a value is x with status 0; the mean wait covers the jobs in the queue up to now; an unknown statistic code gives x with a run-time warning | — | 20.15 | P16 | approved 2026-12-25 (SYSTEM_TASKS.md 17) |
 
 ### 6.17 Q: determinism and parallelism
 

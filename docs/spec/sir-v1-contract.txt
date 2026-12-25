@@ -488,6 +488,11 @@ task $dist_poisson Dist 3 0
 task $dist_chi_square Dist 3 0
 task $dist_t Dist 3 0
 task $dist_erlang Dist 4 0
+task $q_initialize QInitialize 4 0
+task $q_add QAdd 4 0
+task $q_remove QRemove 4 0
+task $q_full QFull 3 0
+task $q_exam QExam 5 0
 signature Display Void Format
 signature Write Void Format
 signature SFormatF StringOrBits Format
@@ -582,6 +587,11 @@ signature MonitorOff Void Fixed
 signature Math1 Real Fixed Real
 signature Math2 Real Fixed Real Real
 signature Dist Int MinimumOnly FrameInt Int Int
+signature QInitialize Int Fixed Integer Integer Integer
+signature QAdd Int Fixed Integer Integer Integer
+signature QRemove Int Fixed Integer FrameInteger FrameInteger
+signature QFull Int Fixed Integer FrameInteger
+signature QExam Int Fixed Integer Integer TickUnit FrameInteger
 method len Len Int String None None
 method getc Getc Byte String Int None
 method putc Putc String String Integral Byte

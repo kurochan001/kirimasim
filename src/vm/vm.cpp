@@ -500,8 +500,8 @@ public:
     Interpreter(const sir::Design& d, kernel::Context& ctx, const RunOptions& options)
         : d_(d), context_(ctx), vpi_(ctx.vpi()), sched_(ctx.scheduler()), store_(ctx.store()),
           output_(ctx.output()), files_(ctx.files()), dump_(ctx.dump()),
-          randomSeed_(ctx.randomSeed()), strings_(ctx.strings()), heap_(ctx.heap()),
-          events_(ctx.managedEvents()), activations_(ctx.activations()),
+          randomSeed_(ctx.randomSeed()), jobQueues_(ctx.jobQueues()), strings_(ctx.strings()),
+          heap_(ctx.heap()), events_(ctx.managedEvents()), activations_(ctx.activations()),
           references_(ctx.activations()), counters_(ctx.counters()), strengths_(ctx.strengths()),
           stack_(ctx.stack()), options_(options), defaultInitRng_{options.seed} {
         ctx.setReportPrecision(d.timePrecision);
@@ -2275,6 +2275,7 @@ private:
     kernel::Files& files_;
     kernel::Dump& dump_;
     std::int32_t& randomSeed_;  ///< $random with no argument (SYSTEM_TASKS.md 12.3).
+    kernel::JobQueues& jobQueues_;
     kernel::Strings& strings_;
     kernel::Heap& heap_;
     kernel::ManagedEvents& events_;
@@ -12789,6 +12790,52 @@ private:
         return to;
     }
 
+    /// The tasks and the function of the stochastic queues (SYSTEM_TASKS.md
+    /// 17). The status is the result, but for $q_full, whose result says
+    /// whether the queue is full; the other outputs are frame variables.
+    [[gnu::noinline]] void jobQueue(const sir::Instr& in, sir::SysTaskKind task) {
+        const auto& ops = in.operands;
+        const auto word = [&](std::size_t i) {
+            const W4 v = value(ops[i]);
+            return kernel::QueueWord{static_cast<std::uint32_t>(v.a),
+                                     static_cast<std::uint32_t>(v.b)};
+        };
+        const auto give = [&](std::size_t i, kernel::QueueWord v) {
+            writeFrame(ops[i].asFrame(), {v.a, v.b});
+        };
+        kernel::QueueWord first, second;
+        auto status = kernel::QueueStatus::Ok;
+        switch (task) {
+            case SysTask::QInitialize: status = jobQueues_.create(word(1), word(2), word(3)); break;
+            case SysTask::QAdd:
+                status = jobQueues_.add(word(1), word(2), word(3), sched_.time());
+                break;
+            case SysTask::QRemove:
+                status = jobQueues_.remove(word(1), first, second, sched_.time());
+                give(2, first);
+                give(3, second);
+                break;
+            case SysTask::QFull: {
+                bool full = false;
+                status = jobQueues_.full(word(1), full);
+                give(2, {static_cast<std::uint32_t>(status), 0});
+                temp(in.result) = {full ? 1U : 0U, 0};
+                return;
+            }
+            default: {
+                const auto code = word(2);
+                status = jobQueues_.exam(word(1), code, value(ops[3]).a, sched_.time(), first);
+                give(4, first);
+                const auto known = code.number();
+                if (!known || *known < 1 || *known > 6)
+                    warnOnce(in, "$q_exam: no statistic has this code (1800-2023 Table 20-10); "
+                                 "the value is x");
+                break;
+            }
+        }
+        temp(in.result) = {static_cast<std::uint32_t>(status), 0};
+    }
+
     /// $readmemb, $readmemh, $writememb and $writememh (file, memory[,
     /// start[, finish]]): the memory is a slot, an array frame variable,
     /// or a ref to either, described by its formal's shape and target type,
@@ -13379,6 +13426,11 @@ private:
                 temp(in.result) = {static_cast<std::uint32_t>(r.value), 0};
                 return true;
             }
+            case SysTask::QInitialize:
+            case SysTask::QAdd:
+            case SysTask::QRemove:
+            case SysTask::QFull:
+            case SysTask::QExam: jobQueue(in, *info.task); return true;
             case SysTask::FClose:
                 if (!files_.close(value(ops[1])))
                     warnOnce(in, "$fclose: " + kernel::notOpenText(value(ops[1])));

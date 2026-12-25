@@ -1686,12 +1686,7 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
         // $time is in the caller's time unit (SYSTEM_TASKS.md 5.1):
         // the VM divides the tick count by 10^(unit - precision).
         // $stime is its low 32 bits.
-        const int shift = timeScale().unit - precision();
-        if (shift < 0 || shift > 19) unsupported(sl, name + " with this time unit");
-        std::uint64_t div = 1;
-        for (int i = 0; i < shift; ++i)
-            div *= 10;
-        const Val d = constant(sir::u2(64), div);
+        const Val d = constant(sir::u2(64), ticksPerUnit(name, sl));
         const Val t = emit(Op::Syscall, sir::u4(64), {Operand::str("$time"), d.op}, sl);
         return name == "$time" ? t : coerce(t, typeOf(*e.type, sl), sl);
     }
@@ -1744,12 +1739,7 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
     if (name == "$bitstoshortreal" && args.size() == 1) return sys(rt, {arg(0, sir::u2(32)).op});
     if (name == "$realtime") {
         // In the caller's time unit, as a real (SYSTEM_TASKS.md 5.1).
-        const int shift = timeScale().unit - precision();
-        if (shift < 0 || shift > 19) unsupported(sl, "$realtime with this time unit");
-        std::uint64_t div = 1;
-        for (int i = 0; i < shift; ++i)
-            div *= 10;
-        return sys(rt, {constant(sir::u2(64), div).op});
+        return sys(rt, {constant(sir::u2(64), ticksPerUnit(name, sl)).op});
     }
     if (name.starts_with("$coverage_"))
         return coerce(lowerCoverageFunction(name, args, sl), rt, sl);
@@ -1960,6 +1950,7 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
         setBlock(next);
         return coerce(r, rt, sl);
     }
+    if (name == "$q_full") return coerce(lowerJobQueue(call, sl), rt, sl);
     if (name == "$fseek" && args.size() == 3) {
         const Val d = lowerDescriptor(*args[0], sl);
         const Val offset = coerce(lowerExpr(*args[1]), integral(true, true, 32), sl);
@@ -1974,6 +1965,15 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
     if (std::optional<Val> v = lowerStringCall(call, sl)) return *v;
     if (std::optional<Val> v = lowerEnumCall(call, sl)) return *v;
     unsupported(sl, "system function " + name);
+}
+
+std::uint64_t Lowerer::ticksPerUnit(const std::string& name, slang::SourceLocation sl) {
+    const int shift = timeScale().unit - precision();
+    if (shift < 0 || shift > 19) unsupported(sl, name + " with this time unit");
+    std::uint64_t ticks = 1;
+    for (int i = 0; i < shift; ++i)
+        ticks *= 10;
+    return ticks;
 }
 
 Val Lowerer::lowerUnary(const ast::Expression& e, std::vector<Val>* terms) {
