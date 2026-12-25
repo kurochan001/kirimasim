@@ -79,3 +79,7 @@ kirimasim-tests の `c4e6f66d7`（数える対象 22,862 本、macOS arm64）で
 ## タグ kirimasim-93c005b9-8（2026-12-24）
 
 上流の基準は `93c005b9` のままです。[修正 63 から 65](slang-patches.ja.md) を加え、固定版を [`0de79fe0`](https://github.com/kurochan001/slang/commit/0de79fe02e46aab1e1197f26461aa53818959f76) に更新しました。3 件とも上流への報告は保留中です。slang の単体試験の期待値は変わりません。新しい 6 件を含む 3,182 件がすべて成功しました。
+
+## タグ kirimasim-93c005b9-9（2026-12-25）
+
+上流の基準は `93c005b9` のままです。[修正 66 から 69](slang-patches.ja.md) を加え、固定版を [`c20764af`](https://github.com/kurochan001/slang/commit/c20764af4ca84652769ee8de851a957e152c5de1) に更新しました。4 件とも上流への報告は保留中です。slang の単体試験の期待値は変わりません。新しい 3 件を含む 3,185 件がすべて成功しました。
