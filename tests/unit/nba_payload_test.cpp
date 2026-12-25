@@ -675,15 +675,17 @@ TEST(NbaPayload, CompletedProgramDoesNotStayAliveForUnreadyPayloads) {
     EXPECT_EQ(c.store().element(s, 0)[0], 0U);
 }
 
-TEST(NbaPayload, TerminationDuringPayloadDropsRemainingLeavesAndRoots) {
+TEST(NbaPayload, TerminationDuringPayloadCompletesItAndDropsTheNext) {
     k::Context c;
     const auto p = origin(c);
-    const auto first = slot(c), second = slot(c);
+    const auto first = slot(c), second = slot(c), third = slot(c);
     const std::uint64_t a = 7, b = 9;
     const std::array writes{k::NbaWrite{{.slot = first}, {&a, 1}},
                             k::NbaWrite{{.slot = second}, {&b, 1}}};
     const auto batch = c.scheduler().captureNba(p, writes);
     ASSERT_TRUE(batch);
+    const auto later = capture(c, p, third, 11);
+    ASSERT_TRUE(later);
     const auto end = [](kirima_context* context, void*) -> int {
         k::fromC(context).scheduler().requestEnd(k::EndReason::Finish, 0);
         return 0;
@@ -691,9 +693,13 @@ TEST(NbaPayload, TerminationDuringPayloadDropsRemainingLeavesAndRoots) {
     const k::WaitItem item{{first}, k::Edge::Any, end, nullptr};
     c.scheduler().waitEvent(origin(c), {&item, 1});
     ASSERT_EQ(c.scheduler().readyNba(batch.ticket), k::NbaError::None);
+    ASSERT_EQ(c.scheduler().readyNba(later.ticket), k::NbaError::None);
     EXPECT_EQ(c.scheduler().run(), k::EndReason::Finish);
     EXPECT_EQ(c.store().element(first, 0)[0], 7U);
-    EXPECT_EQ(c.store().element(second, 0)[0], 0U);
+    // The writes of one payload are one change: nothing runs between them
+    // (SCHEDULER_SPEC.md 9.5).
+    EXPECT_EQ(c.store().element(second, 0)[0], 9U);
+    EXPECT_EQ(c.store().element(third, 0)[0], 0U);
     EXPECT_EQ(c.scheduler().nbaStorageStats().live, 0U);
 }
 
