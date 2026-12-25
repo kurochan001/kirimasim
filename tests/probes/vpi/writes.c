@@ -3,6 +3,7 @@
 
 /* The application of tools/gen_vpi_write_matrix.py. Its tasks take an object
  * as an argument, or its full name and then indices for vpi_handle_by_index. */
+#define _POSIX_C_SOURCE 200809L /* strdup */
 #include "by_name.h"
 #include <stdio.h>
 

@@ -11,6 +11,7 @@
    numbers of the operands on the way. $ask prints every one with its
    value, and $ask_late does so at the end of the time step. When the parameter
    top.WATCH is set, a callback on each change is asked for at the start. */
+#define _POSIX_C_SOURCE 200809L /* strdup */
 #include "sv_vpi_user.h"
 #include <stdio.h>
 #include <stdlib.h>

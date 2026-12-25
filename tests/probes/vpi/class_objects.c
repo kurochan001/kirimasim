@@ -15,6 +15,7 @@
    its class and its member "id". */
 #include "sv_vpi_user.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int wrong;
@@ -480,7 +481,6 @@ static PLI_INT32 refuse(PLI_BYTE8* data) {
     vpiHandle fixed = member(object, vpiVariables, "k");
     s_vpi_time time = {vpiSimTime, 0, 1, 0};
     s_vpi_value value = {vpiIntVal, {0}};
-    s_cb_data change = {0};
     int refused = 0;
     (void)data;
     /* 38.36.1: the class for all of its objects, or one of them. */
@@ -492,9 +492,6 @@ static PLI_INT32 refuse(PLI_BYTE8* data) {
     refused += !listen(cbEndOfObject, type, "") && failed();
     refused += !listen(cbEndOfObject, id, "") && failed();
     refused += !vpi_put_value(id, &value, &time, vpiInertialDelay) && failed();
-    change.reason = cbValueChange;
-    change.cb_rtn = changed;
-    change.obj = fixed;
     vpi_put_value(fixed, &value, NULL, vpiNoDelay);
     refused += failed();
     refused += !vpi_get_str(vpiName, object) && failed();
