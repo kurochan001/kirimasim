@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "lower_expr_helpers.h"
 #include "lowerer.h"
 #include "slang/ast/ASTVisitor.h"
 #include "slang/ast/expressions/ConversionExpression.h"
@@ -1487,8 +1488,8 @@ std::vector<Lowerer::HeldTarget> Lowerer::heldTargets(const ast::Expression& lhs
                              p.home == Place::Home::Slot);
         if (!ofSlot) unsupported(sl, "this target of assign or force");
         sir::Slot& slot = design_.slot(p.slot);
-        if (!sir::isIntegral(slot.type))
-            unsupported(sl, "assign or force of a value that is not integral");
+        if (!sir::isIntegral(slot.type) && !isReal(slot.type))
+            unsupported(sl, "assign or force of a value that is not a number");
         // Approved scalar paths retain one physical origin and use the
         // strength force bridge on both public names (specify contract §5).
         const auto physical = sir::physicalSlot(design_, p.slot);
@@ -1517,6 +1518,17 @@ std::vector<Lowerer::HeldTarget> Lowerer::heldTargets(const ast::Expression& lhs
         slot.flags |= sir::kForceTarget;
         out.push_back({o, type});
     };
+    if (const auto* symbol = namedSymbol(lhs);
+        symbol != nullptr && isAggregate(*lhs.type) && isNettypeNet(*symbol)) {
+        // A net of a user-defined nettype as a whole: each value in it.
+        const auto& net = nettypeNet(symbol->as<ast::NetSymbol>(), sl);
+        if (net.nodes != 1) unsupported(sl, "force of an array of nets");
+        std::vector<Place> places;
+        storagePlaces(nettypeStorage(net, net.first, net.firstNode, sl), *lhs.type, places, sl);
+        for (const Place& place : places)
+            add(place, add);
+        return out;
+    }
     add(placeOf(lhs, sl), add);
     return out;
 }
@@ -1546,25 +1558,44 @@ void Lowerer::lowerOverride(const ast::ProceduralAssignStatement& s) {
     b_.proc = id;
     b_.scale = saved.scale;
     b_.scope = saved.scope;
+    const auto store = [&](const Operand& range, const Val& value) {
+        emitVoid(Op::StoreOverride, {Operand::str(level), range, value.op}, sl);
+        noteWrite({range.asSlot(), range.firstElem, range.numElems, range.lsb, range.width});
+    };
     try {
-        std::uint32_t total = 0;
-        bool four = false;
-        for (const HeldTarget& h : targets) {
-            total += h.type.width;
-            four = four || sir::isFourState(h.type);
-        }
-        const Val all = coerce(lowerExpr(a.right()), four ? sir::u4(total) : sir::u2(total), sl);
-        std::uint32_t lsb = total;
-        for (const HeldTarget& h : targets) {
-            lsb -= h.type.width;
-            Val part = all;
-            if (targets.size() > 1)
-                part = emit(Op::Partsel, four ? sir::u4(h.type.width) : sir::u2(h.type.width),
-                            {all.op, constant(sir::u2(32), lsb).op}, sl);
-            part = coerce(part, h.type, sl);
-            emitVoid(Op::StoreOverride, {Operand::str(level), h.range, part.op}, sl);
-            noteWrite({h.range.asSlot(), h.range.firstElem, h.range.numElems, h.range.lsb,
-                       h.range.width});
+        if (isAggregate(*a.left().type)) {
+            const auto& net = nettypeNet(namedSymbol(a.left())->as<ast::NetSymbol>(), sl);
+            Stores stores;
+            assignAggregate(nettypeStorage(net, net.first, net.firstNode, sl), *a.left().type,
+                            a.right(), stores, sl);
+            for (const auto& [place, value] : stores) {
+                Operand range = Operand::slot(place.slot);
+                if (place.elem) {
+                    range.firstElem = *place.elem;
+                    range.numElems = 1;
+                }
+                store(range, coerce(value, place.type, sl));
+            }
+        } else if (targets.size() == 1 && !sir::isIntegral(targets.front().type)) {
+            store(targets.front().range, coerce(lowerExpr(a.right()), targets.front().type, sl));
+        } else {
+            std::uint32_t total = 0;
+            bool four = false;
+            for (const HeldTarget& h : targets) {
+                total += h.type.width;
+                four = four || sir::isFourState(h.type);
+            }
+            const Val all =
+                coerce(lowerExpr(a.right()), four ? sir::u4(total) : sir::u2(total), sl);
+            std::uint32_t lsb = total;
+            for (const HeldTarget& h : targets) {
+                lsb -= h.type.width;
+                Val part = all;
+                if (targets.size() > 1)
+                    part = emit(Op::Partsel, four ? sir::u4(h.type.width) : sir::u2(h.type.width),
+                                {all.op, constant(sir::u2(32), lsb).op}, sl);
+                store(h.range, coerce(part, h.type, sl));
+            }
         }
         terminate(Op::Ret, {}, sl);
         triggerOnReads(sl);

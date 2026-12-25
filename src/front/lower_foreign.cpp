@@ -15,6 +15,7 @@
 #include "slang/ast/symbols/ParameterSymbols.h"
 #include "slang/ast/symbols/PortSymbols.h"
 #include "slang/ast/symbols/SubroutineSymbols.h"
+#include "slang/ast/types/NetType.h"
 #include "slang/syntax/AllSyntax.h"
 #include <algorithm>
 namespace kirimasim::front {
@@ -112,6 +113,14 @@ void Lowerer::prepareForeignNets() {
     for (const auto& [symbol, id] : slots_)
         if (symbol->kind == ast::SymbolKind::Net)
             declarations.emplace(foreignPath(*symbol), std::pair{id, loc(symbol->location)});
+    // Each member of a net of an unpacked structure is a net (6.7.1).
+    for (const auto& [symbol, first] : structSlots_)
+        if (symbol->kind == ast::SymbolKind::Net && !isNettypeNet(*symbol))
+            for (std::uint32_t k = 0; k < leafCount(symbol->as<ast::NetSymbol>().getType()); ++k) {
+                const sir::SlotId member{first.index() + k};
+                declarations.emplace(design_.slot(member).name,
+                                     std::pair{member, loc(symbol->location)});
+            }
     for (const auto& [name, declaration] : declarations) {
         (void)name;
         const auto root = sir::physicalSlot(design_, declaration.first);
@@ -490,7 +499,11 @@ void Lowerer::buildForeignReflection() {
         row.leafName = symbol.name;
         row.scope = foreignPath(symbol.getParentScope()->asSymbol());
         row.slot = name.slot;
-        row.netWritable = sir::isNetWriteSlot(design_, name.slot);
+        // An element of an array that a net of a user-defined nettype holds
+        // is a part of the net (6.6.7).
+        row.netWritable = sir::isNetWriteSlot(design_, name.slot) &&
+                          !(isNettypeNet(symbol) &&
+                            isAggregate(symbol.as<ast::NetSymbol>().netType.getDataType()));
         const auto& compilation = symbol.getParentScope()->getCompilation();
         for (const auto* attribute : compilation.getAttributes(symbol)) {
             const auto& value = attribute->getValue();
@@ -517,7 +530,7 @@ void Lowerer::buildForeignReflection() {
         row.scale = timeScaleOf(*symbol.getParentScope());
         if (whole != structures.end()) {
             row.slot = sir::kNone;
-            row.netWritable = false;
+            row.netWritable = symbol.kind == ast::SymbolKind::Net && !isNettypeNet(symbol);
             const auto whole_ = structureName(symbol, name.slot);
             std::vector<ContainerLevel> levels;
             if (const auto held = recordContainer(symbol.getType(), &levels))
@@ -578,8 +591,9 @@ bool Lowerer::reflectShape(sir::ForeignObject& row, const ast::Type& type) {
     return true;
 }
 /// The rows of an unpacked structure or tagged union and of its members
-/// (37.26). `place` says what they share: the scope, the position and the
-/// time scale. Gives the number of the row, UINT32_MAX without one.
+/// (37.26). `place` says what they share: the scope, the position, the time
+/// scale and whether VPI writes the members of the net. Gives the number of
+/// the row, UINT32_MAX without one.
 std::uint32_t Lowerer::reflectStructure(const sir::ForeignObject& place, const ast::Type& type,
                                         const std::string& name, std::vector<sir::ArrayDim> dims,
                                         sir::SlotId first, std::uint32_t containers) {
@@ -589,12 +603,14 @@ std::uint32_t Lowerer::reflectStructure(const sir::ForeignObject& place, const a
     const auto record = recordOf(arrayElement(type, dims));
     if (!record) {
         row.slot = first;
+        row.netWritable = place.netWritable && sir::isNetWriteSlot(design_, first);
         if (!reflectShape(row, type)) return UINT32_MAX;
         reflect(std::move(row));
         return index;
     }
     row.variable = record->tag() != nullptr ? sir::ForeignVariableKind::Union
                                             : sir::ForeignVariableKind::Struct;
+    row.netWritable = false;
     row.dims = dims;
     row.containers = containers;
     if (containers != 0) row.slot = sir::SlotId{first.index() + leafCount(record->type()) - 1};
@@ -872,7 +888,11 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
                 spelling = sir::reflectedName(design_, place.slot);
                 kind = design_.slot(place.slot).kind == sir::SlotKind::Var ? "variable" : "net";
                 // Both held and resolved whole-net writes require four-state storage.
-                if (kind == "net" && sir::isIntegral(value.type) && sir::isFourState(value.type))
+                // One of a user-defined nettype is written whole.
+                if (kind == "net" &&
+                    (design_.slot(place.slot).kind == sir::SlotKind::Nettype
+                         ? wholeNettype(*expression)
+                         : sir::isIntegral(value.type) && sir::isFourState(value.type)))
                     kind = expression == root && design_.slot(place.slot).dims.empty() ? "net-whole"
                                                                                        : "net-part";
                 noteRead(rangeOf(place));

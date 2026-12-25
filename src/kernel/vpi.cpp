@@ -190,8 +190,7 @@ void Vpi::Impl::nameSelect(VpiObjectInfo& argument, const VpiModelObject& writte
 VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
     auto found = described(handle);
     // 37.17: whether the union is packed is what its type says.
-    if ((found.kind == vpiUnionVar || found.kind == vpiStructVar) && found.dimensions.empty() &&
-        !found.structure)
+    if (structured(found.kind) && found.dimensions.empty() && !found.structure)
         found.overlaid = separate(typeOf(handle));
     return found;
 }
@@ -257,9 +256,7 @@ VpiObjectInfo Vpi::Impl::described(vpiHandle handle) {
                         (arg->kind != 0 && written->type != vpiVarSelect)))
             result.kind = written->type;
         // A member of a packed structure has a type of its own (37.17).
-        else if (arg->binding.isSlot && !result.structure &&
-                 (result.kind == vpiStructVar || result.kind == vpiStructNet ||
-                  result.kind == vpiUnionVar || result.kind == vpiUnionNet))
+        else if (arg->binding.isSlot && !result.structure && structured(result.kind))
             shape(result, typeOf(handle));
         if (written && arg->binding.isSlot) nameSelect(result, *written);
         // 37.17, detail 7: an element of an array.
@@ -447,9 +444,18 @@ VpiValue Vpi::Impl::read(vpiHandle handle) {
         fail("VPI call value outside its invocation");
         return {};
     }
-    if (object->info.kind == vpiUnionVar || object->info.kind == vpiStructVar)
-        return read(info(handle));
+    if (structured(object->info.kind)) return read(info(handle));
     return read(object->info);
+}
+bool Vpi::Impl::wholeElement(const SlotBits& at) const {
+    return at.lsb == 0 && (at.width == 0 || at.slot.index() >= context.store().size() ||
+                           at.width == context.store().layout(at.slot).width);
+}
+/// Whether VPI writes a net through an object.
+bool Vpi::Impl::writesNet(const VpiObjectInfo& target) const {
+    const auto& binding = target.binding;
+    return binding.netWritable && binding.isSlot && writableNet(target.kind) &&
+           (!binding.atomic || wholeElement(binding.slot));
 }
 /// Why VPI cannot force or release an object, as the statements of 10.6.2
 /// cannot, or nothing.
@@ -457,16 +463,10 @@ const char* Vpi::Impl::unforceable(const VpiObjectInfo& target) {
     const auto& binding = target.binding;
     if (!target.steps.empty())
         return "an element of a dynamic array, a queue or an associative array takes no force";
-    if (binding.net)
-        return binding.netWritable && binding.isSlot && writableNet(target.kind)
-                   ? nullptr
-                   : "VPI writes no net through this object";
+    if (binding.net) return writesNet(target) ? nullptr : "VPI writes no net through this object";
     if (!binding.isSlot || !binding.writable || target.managed)
         return "VPI forces only a net or a variable of the design";
-    const auto& at = binding.slot;
-    if (at.lsb != 0 || (at.width != 0 && at.slot.index() < context.store().size() &&
-                        at.width != context.store().layout(at.slot).width))
-        return "a part of a variable takes no force";
+    if (!wholeElement(binding.slot)) return "a part of a variable takes no force";
     return nullptr;
 }
 /// 38.34: a concatenation takes the force and the release that the statement
@@ -621,7 +621,9 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
         }
         auto& scheduler = context.scheduler();
         const bool wasEnding = scheduler.ending();
-        const auto result = scheduler.writeNet(binding.slot, value.words, kind, value.strength);
+        auto words = value.words;
+        if (value.type.real && value.type.width == 32) words.front().a = binary32(words.front().a);
+        const auto result = scheduler.writeNet(binding.slot, words, kind, value.strength);
         if (result.error != StrengthError::None) {
             fail("unsupported or failed VPI physical net write");
             return false;

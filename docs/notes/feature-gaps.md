@@ -95,6 +95,7 @@ Verilator or Xezim passes 58 of the 132 tests that kirimasim reports as unsuppor
 3. **Tagged unions and pattern matching** (98 tests), one mechanism. Done on 2026-12-24 ([proposal and result](tagged-unions-proposal.md)).
 4. **The rest of P16:** assertions and checkers (248 tests). Done on 2026-12-24 ([exit record](p16-exit.md)).
 5. **VPI,** split along #265 to #273, with the [object model](vpi-object-model-proposal.md) as its base. Its first two parts were done on 2026-12-24.
+6. **User-defined nettypes and `interconnect`** (45). Nettypes, with nets of structures, were done on 2026-12-25 ([proposal and choices](nettypes-proposal.md)); `interconnect` follows.
 
 The option to override a parameter is small and depends on none of these, so it can go in at any time. It needs an amendment of [CLI.md](../spec/CLI.md) ([proposal](parameter-override-proposal.md)).
 

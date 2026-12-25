@@ -64,6 +64,11 @@ bool isWholeNetWriteSlot(const Design& d, SlotId id) {
 bool isHeldNetWriteSlot(const Design& d, SlotId id) {
     if (id.index() >= d.slots.size()) return false;
     const auto& slot = d.slot(id);
+    // A net of a user-defined nettype has no strengths, whatever drives it.
+    if (slot.kind == SlotKind::Nettype)
+        return slot.driverOf == kNone && slot.subroutine == kNone &&
+               (isIntegral(slot.type) || slot.type.kind == TypeKind::Real ||
+                slot.type.kind == TypeKind::ShortReal);
     const auto rootId = physicalSlot(d, id);
     if (rootId.index() >= d.slots.size()) return false;
     const auto& root = d.slot(rootId);

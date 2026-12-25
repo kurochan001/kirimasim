@@ -615,7 +615,9 @@ Type Lowerer::homeType(const Place& p) {
 void Lowerer::flushStores(const Stores& stores, bool nonblocking, slang::SourceLocation sl,
                           const std::optional<Val>& delay, EventNbaCapture* event) {
     // The writes of an aggregate assignment, after every value of its right
-    // side (VALUE_SEMANTICS.md 3.13).
+    // side (VALUE_SEMANTICS.md 3.13). A net of a user-defined nettype
+    // changes whole after its delay (6.6.7, 10.3.3).
+    if (writesNettype(stores)) return driveWhole(stores, sl);
     for (const auto& [place, value] : stores)
         storePlace(place, value, nonblocking, sl, delay, event);
 }

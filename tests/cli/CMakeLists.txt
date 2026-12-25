@@ -967,11 +967,25 @@ add_test(NAME cli/untagged_unions
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/untagged_unions PROPERTIES LABELS Cli)
 
+# IEEE 1800-2023 6.6.7: nets of user-defined nettypes.
+add_test(NAME cli/user_nettypes
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_nettype_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/user_nettypes PROPERTIES LABELS Cli)
+
+# IEEE 1800-2023 6.7.1: nets of unpacked structures.
+add_test(NAME cli/structure_nets
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_structure_net_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/structure_nets PROPERTIES LABELS Cli)
+
+# IEEE 1800-2023 28.6, 28.12: strengths on elements of arrays of nets.
 add_test(NAME cli/net_array_gates
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_net_array_gate_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/net_array_gates PROPERTIES LABELS Cli)
 
+# IEEE 1800-2023 7.5, 7.6, 7.10, 10.10: values of containers of structures.
 add_test(NAME cli/struct_containers
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_struct_container_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

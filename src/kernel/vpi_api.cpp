@@ -2021,7 +2021,7 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
         if (mode == vpiInertialDelay || mode == vpiTransportDelay ||
             mode == vpiPureTransportDelay) {
             const auto& b = target.binding;
-            const bool net = b.netWritable && kirimasim::kernel::writableNet(target.kind);
+            const bool net = h.writesNet(target);
             if ((!b.isSlot && b.write) || object->holder() != 0) {
                 h.fail(object->instance != 0 || target.owned
                            ? "vpi_put_value cannot delay a write to a property of an object"

@@ -775,7 +775,7 @@ std::optional<PLI_INT32> Vpi::Impl::modelUsual(vpiHandle handle, PLI_INT32 prope
     if (property == vpiSoft && object->kind == Kind::Model &&
         (kind == vpiOperation || kind == vpiDistribution))
         return 0;
-    if (!netType(kind) && kind != vpiNetBit) return std::nullopt;
+    if (!netType(kind) && kind != vpiNetBit && kind != vpiNetArray) return std::nullopt;
     switch (property) {
         case vpiNetType:
         case vpiResolvedNetType:

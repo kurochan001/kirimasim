@@ -54,9 +54,107 @@ bool severalDrivers(const sir::Slot& slot,
 }
 }  // namespace
 
+namespace {
+/// The place of an index in a range, from its left bound.
+std::uint32_t ordinalIn(const slang::ConstantRange& range, std::int64_t index) {
+    return static_cast<std::uint32_t>(range.left <= range.right ? index - range.left
+                                                                : range.left - index);
+}
+}  // namespace
+
+std::optional<Lowerer::StaticPlace> Lowerer::staticPlace(const ast::Symbol& symbol, bool netsOnly) {
+    if (!inSlot(symbol) || (netsOnly && symbol.kind != ast::SymbolKind::Net) ||
+        symbol.kind == ast::SymbolKind::ClockVar)
+        return std::nullopt;
+    const auto whole = structSlots_.find(&symbol);
+    if (whole != structSlots_.end()) return StaticPlace{whole->second, {}};
+    const auto found = slots_.find(&symbol);
+    if (found == slots_.end()) return std::nullopt;
+    return StaticPlace{found->second, {}};
+}
+
+std::optional<Lowerer::StaticPlace> Lowerer::staticPlace(const ast::Expression& e, bool netsOnly) {
+    // Whole storage, chosen by constant indices: a variable or a net, an
+    // element of an unpacked array of it, a member of an unpacked structure.
+    if (e.kind == ast::ExpressionKind::ElementSelect) {
+        const auto& select = e.as<ast::ElementSelectExpression>();
+        const auto& array = select.value().type->getCanonicalType();
+        if (array.kind != ast::SymbolKind::FixedSizeUnpackedArrayType) return std::nullopt;
+        auto place = staticPlace(select.value(), netsOnly);
+        const auto index = constInt(select.selector());
+        const auto range = array.getFixedRange();
+        if (!place || !index || *index < range.lower() || *index > range.upper())
+            return std::nullopt;
+        place->elements.push_back(ordinalIn(range, *index));
+        return place;
+    }
+    if (e.kind == ast::ExpressionKind::MemberAccess) {
+        const auto& access = e.as<ast::MemberAccessExpression>();
+        const auto& type = *access.value().type;
+        const auto* field = access.member.as_if<ast::FieldSymbol>();
+        const auto record = recordOf(type);
+        if (field == nullptr || isOverlay(type) || !record) return std::nullopt;
+        auto place = staticPlace(access.value(), netsOnly);
+        if (place) place->first = sir::SlotId{place->first.index() + leafOffset(*record, *field)};
+        return place;
+    }
+    const auto* symbol = namedSymbol(e);
+    return symbol == nullptr ? std::nullopt : staticPlace(*symbol, netsOnly);
+}
+
+bool Lowerer::placeBits(const ast::Type& type, StaticPlace& place,
+                        std::vector<sir::SlotRange>& bits, std::uint64_t first,
+                        std::uint64_t count) {
+    // Element by element and member by member as declared, each value from
+    // its least significant bit: nets of equivalent types pair in this order.
+    const auto& t = type.getCanonicalType();
+    if (t.kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
+        const auto count = t.getFixedRange().width();
+        for (std::uint32_t k = 0; k < count; ++k) {
+            place.elements.push_back(k);
+            const bool made = placeBits(*t.getArrayElementType(), place, bits);
+            place.elements.pop_back();
+            if (!made) return false;
+        }
+        return true;
+    }
+    if (const auto record = recordOf(t); record && !isOverlay(t)) {
+        if (record->tag() != nullptr) return false;
+        const auto start = place.first;
+        for (const auto& part : record->parts()) {
+            place.first = sir::SlotId{start.index() + leafOffset(*record, *part.field)};
+            if (!placeBits(part.getType(), place, bits)) return false;
+        }
+        place.first = start;
+        return true;
+    }
+    // The ordinal in declaration order of the source's view, before the
+    // slot is made canonical (array/port contracts).
+    const auto& view = design_.slot(place.first);
+    if (!sir::isIntegral(view.type) || place.elements.size() != view.dims.size()) return false;
+    std::uint64_t ordinal = 0;
+    for (std::size_t k = 0; k < view.dims.size(); ++k) {
+        const auto dim = view.dims[k];
+        const auto extent = static_cast<std::uint64_t>(std::max(dim.left, dim.right)) -
+                            static_cast<std::uint64_t>(std::min(dim.left, dim.right)) + 1;
+        if (place.elements[k] >= extent) return false;
+        ordinal = ordinal * extent + place.elements[k];
+        if (ordinal > std::numeric_limits<std::uint32_t>::max()) return false;
+    }
+    const auto slot = sir::physicalSlot(design_, place.first);
+    const std::uint64_t width = view.type.width;
+    if (first > width || (count != kAllBits && count > width - first)) return false;
+    const auto end = count == kAllBits ? width : first + count;
+    bits.reserve(bits.size() + (end - first));
+    for (auto bit = first; bit < end; ++bit)
+        bits.push_back(
+            {slot, static_cast<std::uint32_t>(ordinal), 1, static_cast<std::uint32_t>(bit), 1});
+    return true;
+}
+
 std::optional<std::vector<sir::SlotRange>> Lowerer::staticNetBits(const ast::Expression& expression,
                                                                   bool netsOnly) {
-    return staticNetBits(expression, netsOnly, 0, expression.type->getBitWidth());
+    return staticNetBits(expression, netsOnly, 0, kAllBits);
 }
 
 std::optional<std::vector<sir::SlotRange>> Lowerer::staticNetBits(const ast::Expression& expression,
@@ -64,11 +162,25 @@ std::optional<std::vector<sir::SlotRange>> Lowerer::staticNetBits(const ast::Exp
                                                                   std::uint64_t first,
                                                                   std::uint64_t count) {
     const auto& type = *expression.type;
-    if (!type.isIntegral() || (netsOnly && !type.isFourState()) || type.isUnpackedArray())
+    const bool integral = type.isIntegral();
+    if (integral ? netsOnly && !type.isFourState() : !isAggregate(type) && !isOverlay(type))
         return std::nullopt;
-    const auto width = type.getBitWidth();
-    if (first > width || count > width - first) return std::nullopt;
+    const std::uint64_t width = integral ? type.getBitWidth() : 0;
+    if (integral) {
+        if (first > width) return std::nullopt;
+        if (count == kAllBits) count = width - first;
+        if (count > width - first) return std::nullopt;
+    }
+    const auto chosen =
+        [&](const std::vector<sir::SlotRange>& bits) -> std::optional<std::vector<sir::SlotRange>> {
+        if (first > bits.size()) return std::nullopt;
+        const auto length = count == kAllBits ? bits.size() - first : count;
+        if (length > bits.size() - first) return std::nullopt;
+        const auto from = bits.begin() + static_cast<std::ptrdiff_t>(first);
+        return std::vector<sir::SlotRange>(from, from + static_cast<std::ptrdiff_t>(length));
+    };
     const auto sameType = [&](const ast::Type& other) {
+        if (!integral) return other.isMatching(type);
         return other.isIntegral() && other.getBitWidth() == width &&
                other.isSigned() == type.isSigned() && other.isFourState() == type.isFourState();
     };
@@ -77,60 +189,42 @@ std::optional<std::vector<sir::SlotRange>> Lowerer::staticNetBits(const ast::Exp
         if (!conversion.isImplicit() || !sameType(*conversion.operand().type)) return std::nullopt;
         return staticNetBits(conversion.operand(), netsOnly, first, count);
     }
+    std::vector<sir::SlotRange> result;
     // A concatenation, or a pattern of lvalues, names the bits of its parts
-    // in order (netLvalueParts).
-    if (const auto parts = netLvalueParts(expression); !parts.empty()) {
-        std::vector<sir::SlotRange> result;
-        for (auto it = parts.rbegin(); it != parts.rend(); ++it) {
-            auto bits = staticNetBits(**it, netsOnly);
+    // in order (netLvalueParts): from the left in unpacked types.
+    if (auto parts = netLvalueParts(expression); !parts.empty()) {
+        if (integral) std::ranges::reverse(parts);
+        for (const auto* part : parts) {
+            const auto bits = staticNetBits(*part, netsOnly);
             if (!bits) return std::nullopt;
             result.insert(result.end(), bits->begin(), bits->end());
         }
-        if (result.size() != width) return std::nullopt;
-        const auto begin = result.begin() + static_cast<std::ptrdiff_t>(first);
-        return std::vector<sir::SlotRange>(begin, begin + static_cast<std::ptrdiff_t>(count));
+        if (integral && result.size() != width) return std::nullopt;
+        return chosen(result);
     }
-    if (const auto access = arrayAccess(expression)) {
-        // A complete fixed-array element names the same physical bits as
-        // its leaf slot. Preserve the source view's declaration-order
-        // ordinal before canonicalizing the slot (array/port contracts).
-        const auto* symbol = namedSymbol(*access->base);
-        if (symbol == nullptr || !inSlot(*symbol) ||
-            (netsOnly && symbol->kind != ast::SymbolKind::Net) ||
-            symbol->kind == ast::SymbolKind::ClockVar)
+    if (auto place = staticPlace(expression, netsOnly)) {
+        if (!integral) return placeBits(type, *place, result) ? chosen(result) : std::nullopt;
+        if (design_.slot(place->first).type.width != width ||
+            !placeBits(type, *place, result, first, count))
             return std::nullopt;
-        const auto found = slots_.find(symbol);
-        if (found == slots_.end()) return std::nullopt;
-        const auto& view = design_.slot(found->second);
-        if (access->indices.size() != view.dims.size() || view.type.width != width)
-            return std::nullopt;
-        std::uint64_t ordinal = 0;
-        for (std::size_t i = 0; i < view.dims.size(); ++i) {
-            const auto index = constInt(*access->indices[i]);
-            const auto dim = view.dims[i];
-            if (!index || *index < std::min(dim.left, dim.right) ||
-                *index > std::max(dim.left, dim.right))
-                return std::nullopt;
-            const auto extent = static_cast<std::uint64_t>(std::max(dim.left, dim.right)) -
-                                static_cast<std::uint64_t>(std::min(dim.left, dim.right));
-            const auto offset =
-                dim.left <= dim.right
-                    ? static_cast<std::uint64_t>(*index) - static_cast<std::uint64_t>(dim.left)
-                    : static_cast<std::uint64_t>(dim.left) - static_cast<std::uint64_t>(*index);
-            const auto limit = std::numeric_limits<std::uint32_t>::max();
-            if (extent >= limit || ordinal > (limit - offset) / (extent + 1)) return std::nullopt;
-            ordinal = ordinal * (extent + 1) + offset;
-        }
-        const auto slot = sir::physicalSlot(design_, found->second);
-        std::vector<sir::SlotRange> result;
-        result.reserve(count);
-        for (auto bit = first; bit < first + count; ++bit)
-            result.push_back(
-                {slot, static_cast<std::uint32_t>(ordinal), 1, static_cast<std::uint32_t>(bit), 1});
         return result;
     }
     const ast::Expression* value = nullptr;
     std::optional<std::int64_t> left, right;
+    if (expression.kind == ast::ExpressionKind::MemberAccess) {
+        // A member of a packed structure or union, or of what an untagged
+        // union holds, whose bits have this order (SIR_SPEC.md 4.5).
+        const auto& access = expression.as<ast::MemberAccessExpression>();
+        const auto* field = access.member.as_if<ast::FieldSymbol>();
+        if (field == nullptr) return std::nullopt;
+        const auto& around = *access.value().type;
+        const auto at = around.isIntegral() ? field->bitOffset : overlaidStart(*field, around);
+        const std::uint64_t size = overlaidBits(type);
+        if (first > size) return std::nullopt;
+        const auto length = count == kAllBits ? size - first : count;
+        if (length > size - first) return std::nullopt;
+        return staticNetBits(access.value(), netsOnly, at + first, length);
+    }
     if (expression.kind == ast::ExpressionKind::ElementSelect) {
         const auto& select = expression.as<ast::ElementSelectExpression>();
         value = &select.value();
@@ -140,50 +234,43 @@ std::optional<std::vector<sir::SlotRange>> Lowerer::staticNetBits(const ast::Exp
         value = &select.value();
         left = constInt(select.left());
         right = constInt(select.right());
-        if (!left || !right || value->type->isUnpackedArray()) return std::nullopt;
-        const auto range = value->type->getFixedRange();
-        if (*left < range.lower() || *left > range.upper()) return std::nullopt;
-        if (select.getSelectionKind() != ast::RangeSelectionKind::Simple) {
-            if (*right <= 0 || *right > range.width()) return std::nullopt;
+        if (left && right && select.getSelectionKind() != ast::RangeSelectionKind::Simple) {
+            const auto range = value->type->getFixedRange();
+            if (*left < range.lower() || *left > range.upper() || *right <= 0 ||
+                *right > range.width())
+                return std::nullopt;
             right = select.getSelectionKind() == ast::RangeSelectionKind::IndexedUp
                         ? *left + *right - 1
                         : *left - *right + 1;
         }
     }
-    if (value != nullptr) {
-        if (!left || !right || !value->type->isIntegral() || value->type->isUnpackedArray())
-            return std::nullopt;
-        const auto range = value->type->getFixedRange();
-        if (*left < range.lower() || *left > range.upper() || *right < range.lower() ||
-            *right > range.upper())
-            return std::nullopt;
-        const auto position = [&](std::int64_t index) {
-            return range.left >= range.right ? index - range.right : range.right - index;
-        };
-        const auto unit = value->type->getBitWidth() / range.width();
-        const auto offset =
-            static_cast<std::uint64_t>(std::min(position(*left), position(*right))) * unit;
+    if (value == nullptr || !left || !right || !value->type->hasFixedRange()) return std::nullopt;
+    const auto range = value->type->getFixedRange();
+    if (*left < range.lower() || *left > range.upper() || *right < range.lower() ||
+        *right > range.upper())
+        return std::nullopt;
+    // From the least significant bit of a vector, from the left element of
+    // an unpacked array.
+    const auto position = [&](std::int64_t index) {
+        const std::uint64_t ordinal = ordinalIn(range, index);
+        return value->type->isIntegral() ? range.width() - 1 - ordinal : ordinal;
+    };
+    const auto [low, high] = std::minmax({position(*left), position(*right)});
+    if (value->type->isIntegral()) {
         // Only the selected bits are listed: a netlist can select each bit of
         // a wide vector on its own.
-        const auto whole = value->type->getBitWidth();
-        if (offset > whole || width > whole - offset) return std::nullopt;
-        return staticNetBits(*value, netsOnly, offset + first, count);
+        const std::uint64_t unit = value->type->getBitWidth() / range.width();
+        const auto size = (high - low + 1) * unit;
+        if (first > size) return std::nullopt;
+        const auto length = count == kAllBits ? size - first : count;
+        if (length > size - first) return std::nullopt;
+        return staticNetBits(*value, netsOnly, low * unit + first, length);
     }
-    const auto* symbol = namedSymbol(expression);
-    if (symbol == nullptr || !inSlot(*symbol) ||
-        (netsOnly && symbol->kind != ast::SymbolKind::Net) ||
-        symbol->kind == ast::SymbolKind::ClockVar)
-        return std::nullopt;
-    const auto found = slots_.find(symbol);
-    if (found == slots_.end()) return std::nullopt;
-    const auto slot = sir::physicalSlot(design_, found->second);
-    const auto& storage = design_.slot(slot);
-    if (!storage.dims.empty() || storage.type.width != width) return std::nullopt;
-    std::vector<sir::SlotRange> result;
-    result.reserve(count);
-    for (auto bit = first; bit < first + count; ++bit)
-        result.push_back({slot, 0, 1, static_cast<std::uint32_t>(bit), 1});
-    return result;
+    const auto bits = staticNetBits(*value, netsOnly);
+    if (!bits) return std::nullopt;
+    const auto unit = bits->size() / range.width();
+    return chosen({bits->begin() + static_cast<std::ptrdiff_t>(low * unit),
+                   bits->begin() + static_cast<std::ptrdiff_t>((high + 1) * unit)});
 }
 
 void Lowerer::connectPartialNetPorts() {
@@ -296,7 +383,8 @@ void Lowerer::connectPartialNetPorts() {
                 report(joins->location, "inout port");
         };
         const auto eligibleKind = [](sir::SlotKind kind) {
-            return kind != sir::SlotKind::Var && kind != sir::SlotKind::Uwire;
+            return kind != sir::SlotKind::Var && kind != sir::SlotKind::Uwire &&
+                   kind != sir::SlotKind::Nettype;
         };
         std::vector<sir::SlotRange> innerBits;
         if (port.innerExpr != nullptr) {
@@ -307,29 +395,24 @@ void Lowerer::connectPartialNetPorts() {
             }
             innerBits = std::move(*bits);
         } else {
-            const auto inner = sir::physicalSlot(design_, port.inner);
-            const auto& slot = design_.slot(inner);
-            // Uwire root-count legality and the force-observable views of
-            // directed ports keep their existing boundaries. Other kinds
-            // share the per-bit merge rule.
-            // A load port's net inside is a net of its own (makeLoadPoints),
-            // forced or not.
-            if (!slot.dims.empty() || !sir::isIntegral(slot.type) || !sir::isFourState(slot.type) ||
-                !eligibleKind(slot.kind) ||
-                (!inout && port.load == nullptr && forced.contains(inner))) {
+            auto place = staticPlace(*port.innerNet, true);
+            if (!place || !placeBits(port.innerNet->getType(), *place, innerBits)) {
                 reject();
                 continue;
             }
-            for (std::uint32_t bit = 0; bit < slot.type.width; ++bit)
-                innerBits.push_back({inner, 0, 1, bit, 1});
         }
         // A forced bit of an inout connection publishes its force and passes
         // the force on as a strong root (MOS/port contract 5), as the nets
         // of a switch do. A directed port to or from a net with a delay of
         // its own is a continuous assignment (O13); an inout connection
         // joins the net's private net (delayNets, O16).
+        // Uwire root-count legality and the force-observable views of
+        // directed ports keep their existing boundaries. Other kinds share
+        // the per-bit merge rule. A load port's net inside is a net of its
+        // own (makeLoadPoints), forced or not.
         const auto refused = [&](const sir::SlotRange& at) {
-            return !eligibleKind(design_.slot(at.slot).kind) ||
+            const auto& slot = design_.slot(at.slot);
+            return !eligibleKind(slot.kind) || !sir::isFourState(slot.type) ||
                    (!inout && ((port.load == nullptr && forced.contains(at.slot)) ||
                                delayed.contains(at.slot)));
         };

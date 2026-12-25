@@ -105,7 +105,9 @@ static void print(vpiHandle h, int kind, int depth, int named) {
     }
     if (!is_array(kind) && !(structured(kind) && !vpi_get(vpiPacked, h))) {
         s_vpi_value v;
-        v.format = kind == vpiRealVar || kind == vpiShortRealVar ? vpiRealVal
+        v.format = kind == vpiRealVar || kind == vpiShortRealVar || kind == vpiRealNet ||
+                           kind == vpiShortRealNet
+                       ? vpiRealVal
                    : kind == vpiStringVar ? vpiStringVal
                                           : vpiHexStrVal;
         vpi_get_value(h, &v);
@@ -209,6 +211,16 @@ static void visit(vpiHandle h, int depth, int action, int named) {
     } else if (action == INVERT && kind != vpiStringVar)
         invert(h, kind); /* A string takes no value yet (VPI_SPEC.md). */
 }
+/* A net, or an array of nets, is among those of its scope and has a type. */
+static void net(vpiHandle h, int kind) {
+    const int array = kind == vpiNetArray;
+    vpiHandle it, one = NULL;
+    if (!array && kind != vpiStructNet && kind != vpiUnionNet && kind != vpiPackedArrayNet) return;
+    it = vpi_iterate(array ? vpiNetArray : vpiNet, vpi_handle(vpiScope, h));
+    while (it && (one = vpi_scan(it)) && !vpi_compare_objects(one, h)) {}
+    if (!one) vpi_printf("not among the nets of its scope\n");
+    if (vpi_get(vpiNetType, h) <= 0) vpi_printf("without a net type\n");
+}
 static PLI_INT32 run(PLI_BYTE8* data) {
     vpiHandle call = vpi_handle(vpiSysTfCall, NULL);
     vpiHandle h = vpi_scan(vpi_iterate(vpiArgument, call));
@@ -225,6 +237,7 @@ static PLI_INT32 run(PLI_BYTE8* data) {
         vpi_printf("not found\n");
     else
         visit(h, 0, (int)(size_t)data, named);
+    if (h && !given && (int)(size_t)data == WALK) net(h, vpi_get(vpiType, h));
     s_vpi_error_info info;
     if (vpi_chk_error(&info)) vpi_printf("error left: %s\n", info.message);
     return 0;

@@ -1849,8 +1849,8 @@ private:
     bool heldOk(const Operand& o) const {
         if (!rangeOk(o)) return false;
         const Slot& s = d_.slots[o.id];
-        return isIntegral(s.type) && (s.flags & kForceTarget) != 0 &&
-               (s.dims.empty() || o.numElems == 1);
+        return (isIntegral(s.type) || (isReal(s.type) && o.width == 0)) &&
+               (s.flags & kForceTarget) != 0 && (s.dims.empty() || o.numElems == 1);
     }
     /// The bits of one element a slot operand covers.
     std::uint32_t rangeWidth(const Operand& o) const {
@@ -2291,9 +2291,15 @@ private:
                         storage.kind == TypeKind::Ref)
                         storage = (*body.frame)[base.id].target;
                     const auto value = operandType(body, in.operands[i], tempType);
+                    // A net of a user-defined nettype is written whole.
+                    const bool netValue = base.kind == Operand::Kind::Slot &&
+                                                  base.id < d_.slots.size() &&
+                                                  d_.slots[base.id].kind == SlotKind::Nettype
+                                              ? value == storage
+                                              : isFourState(value);
                     if (in.operands[i + 4].text == "net-part" &&
                         (base.kind != Operand::Kind::Slot || !isNetWriteSlot(d_, base.asSlot()) ||
-                         source->operands.back().text != "foreign" || !isFourState(value)))
+                         source->operands.back().text != "foreign" || !netValue))
                         error(bw(b), "VPI net-part capability differs from physical storage",
                               in.loc);
                     if (in.operands[i + 4].text == "net-whole") {
@@ -2310,7 +2316,7 @@ private:
                             !isNetWriteSlot(d_, base.asSlot()) || !zero ||
                             source->operands.size() != 2 ||
                             source->operands.back().text != "foreign" ||
-                            storage.width != value.width || !isFourState(value))
+                            storage.width != value.width || !netValue)
                             error(bw(b), "VPI whole-net capability differs from physical storage",
                                   in.loc);
                     }
@@ -4395,7 +4401,7 @@ private:
                 if (!ok)
                     bad("needs \"assign\" or \"force\", " +
                         std::string(in.op == Op::OverrideStart ? "an override process, " : "") +
-                        "and integral slot ranges marked as force targets");
+                        "and slot ranges of numbers marked as force targets");
                 break;
             }
             case Op::StoreOverride: {
@@ -4404,8 +4410,13 @@ private:
                     break;
                 }
                 if (!nOps(3)) break;
+                const auto valueOk = [&] {
+                    const Type held = d_.slots[ops[1].id].type;
+                    return isReal(held) ? ty(2) == held
+                                        : isIntegral(ty(2)) && ty(2).width == rangeWidth(ops[1]);
+                };
                 if (!levelOk(ops[0]) || ops[1].kind != Operand::Kind::Slot || !heldOk(ops[1]) ||
-                    !isIntegral(ty(2)) || ty(2).width != rangeWidth(ops[1])) {
+                    !valueOk()) {
                     bad("needs \"assign\" or \"force\", a slot range marked as a force target "
                         "and a value of its width");
                     break;

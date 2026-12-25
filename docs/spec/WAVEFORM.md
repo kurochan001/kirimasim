@@ -43,7 +43,7 @@ This document sets what kirimasim writes as waveforms: the 4-state VCD file of 2
   | `time` | `time` |
   | `real`, `shortreal` | `real` of size 64 (rule of this document) |
   | `realtime` | `realtime` of size 64 (rule of this document) |
-  | Nets | their kind: `wire`, `tri`, `wand`, `wor`, `triand`, `trior`, `tri0`, `tri1`, `supply0`, `supply1`; `uwire` as `wire` (checked: 21.7.2.3) |
+  | Nets | their kind: `wire`, `tri`, `wand`, `wor`, `triand`, `trior`, `tri0`, `tri1`, `supply0`, `supply1`; `uwire` as `wire` (checked: 21.7.2.3). A net of an unpacked structure or union is written as a variable of it would be, each member with this kind; one of a user-defined nettype with `wire` for integral values and `real` for reals (rule of this document, approved 2026-12-25, [proposal](../notes/nettypes-proposal.md)) |
   | `event` | `event` of size 1 (rule of this document, added 2026-10-21, approved) |
   | A union that is neither packed nor tagged | `reg` of the size of its storage (rule of this document, as Table 21-11 has no unions; SIR_SPEC.md 4.5; approved 2026-12-25) |
 

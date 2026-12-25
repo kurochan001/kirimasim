@@ -315,7 +315,9 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 | Object | Deposit, also with a delay mode | Force and release |
 | --- | --- | --- |
-| A net, an element of an array of nets, a bit, a part-select or a member of a packed structure | Yes | Yes |
+| A net, an element of an array of nets, a member of a structure net, a bit or a part-select of one | Yes | Yes |
+| A net of a user-defined nettype whose data type is integral or real | Yes, as a whole | Yes, as a whole |
+| A bit, an element or a member of a net of a nettype | No: such a net is written whole (6.6.7) | No: the statement takes none either |
 | A variable or an element of an array of variables | Yes | Yes |
 | A bit, a part-select or a member of a packed variable | Yes | No: the statement takes none either |
 | A string variable, element or property | Yes. With a delay mode, only a variable of the design | No |
@@ -371,6 +373,8 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 - `vpiPorts` gives the ports of the module that the object is, `vpiPortInst` the ports of instances that it is connected to.
 
 **Properties of nets (37.16).** `vpiNetType`, `vpiNetDeclAssign`, `vpiImplicitDecl`, `vpiExplicitScalared`, `vpiExplicitVectored`, `vpiStrength0`, `vpiStrength1` and `vpiChargeStrength` follow the declaration, and a part of a net has those of the net. The strengths are `vpiUndefined` without an assignment in the declaration, and `vpiChargeStrength` for all but `trireg`. An implicit net has the line 0.
+
+**Nets of structures and of user-defined nettypes (37.16; approved 2026-12-25 under the maintainer's standing approval, [proposal](../notes/nettypes-proposal.md)).** A net has the type that its data type gives: `vpiStructNet`, `vpiUnionNet`, `vpiRealNet`, `vpiBitNet` and so on. An array of any nets, also one inside a union, is a `vpiNetArray`, whose elements `vpiNet` gives. The members of an unpacked structure net are nets, read, watched and written as others are. `vpiNetType` is `vpiNettypeNet` for a net of a nettype, its elements and its members.
 
 **What is not provided yet.** The delays of input ports (part V8). A `vpiRefObj` for a generic interface has the interface that is connected.
 

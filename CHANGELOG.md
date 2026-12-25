@@ -59,8 +59,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Event controls on expressions of type `string`, such as `@({s, "a"})` and `@(o.name)` (9.4.2).
 - `->>` with an event control, such as `->> @(posedge clk) done;` and `->> repeat (3) @(posedge clk iff en) done;` (15.5.1).
 - Associative arrays of `real`, `shortreal` and `chandle`, and of structures with such members (7.8).
+- Nets of user-defined nettypes, `nettype T net_t with f;`: data types from `real` and `logic` to unpacked structures, arrays and unions, the resolution function, delays, `force`, ports that join such nets, `alias`, and `tran`, `tranif0` and `tranif1` between them (6.6.7, 23.3.3, 28.8) ([proposal and choices](docs/notes/nettypes-proposal.md)).
+- Nets of unpacked structures and unions, such as `wire pair_t p;` and arrays of them. Each member is a net of the kind declared (6.7.1).
+- `inout` ports and `alias` join members of structure nets, slices of arrays of nets, and any other part that constant selects name (10.11, 23.3.3).
 - Three-state gates drive elements of arrays of nets that have other drivers, as in `bufif1 g(w[2], d, en); assign w[2] = x;` (28.6).
 - Containers of structures take more values: arguments that are concatenations, slices or the result of a method, as in `f({q, x})` and `f(q.find with (item.n == 1))`, slices of queues and dynamic arrays, and associative arrays among the items of a concatenation (7.6, 7.10.1, 10.10).
+- `assign` and `force` of variables of type `real` and `shortreal` (10.6).
 
 ### Changed
 

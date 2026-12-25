@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
@@ -119,6 +120,8 @@ bool hasWaitingDpiExport(ast::Compilation& compilation);
 /// The symbol a simple or hierarchical name refers to, or nullptr for any
 /// other expression.
 const ast::Symbol* namedSymbol(const ast::Expression& e);
+/// Whether a symbol is a net of a user-defined nettype (6.6.7).
+bool isNettypeNet(const ast::Symbol& symbol);
 /// A named event (15.5), or a sequence instance, whose end points are one
 /// (9.4.2.4).
 bool isNamedEvent(const ast::Expression& e);
@@ -1354,6 +1357,10 @@ public:
     /// The writes of an aggregate assignment: each place with the value it
     /// gets, all computed before any is written (VALUE_SEMANTICS.md 3.13).
     using Stores = std::vector<std::pair<Place, Val>>;
+    /// Whether these are delayed writes of a net of a user-defined nettype,
+    /// which one instruction makes (SIR_SPEC.md 5.4).
+    bool writesNettype(const Stores& stores) const;
+    void driveWhole(const Stores& stores, slang::SourceLocation sl);
     void flushStores(const Stores& stores, bool nonblocking, slang::SourceLocation sl,
                      const std::optional<Val>& delay = std::nullopt,
                      EventNbaCapture* event = nullptr);
@@ -2457,7 +2464,7 @@ public:
 
     /// Puts the initializer of a static variable into the static-init
     /// process of the current instance (SIR_SPEC.md 7.1).
-    void lowerStaticInit(const ast::VariableSymbol& v, sir::SlotId slot, slang::SourceLocation sl,
+    void lowerStaticInit(const ast::ValueSymbol& v, sir::SlotId slot, slang::SourceLocation sl,
                          bool membersOnly = false);
     /// The warning on initial values that may read a static variable
     /// before its initial value is set (SCHEDULER_SPEC.md 3, step 1), once
@@ -2478,8 +2485,10 @@ public:
     void dumpMembers(const ast::Scope& scope, std::uint32_t row, bool named);
     void dumpVariable(const ast::ValueSymbol& v, std::uint32_t row);
     /// An unpacked structure variable: a fork scope of its members.
-    void dumpStruct(const ast::VariableSymbol& v, std::uint32_t row);
-    void dumpFields(const Record& st, sir::SlotId first, std::uint32_t row);
+    void dumpStruct(const ast::ValueSymbol& v, std::uint32_t row);
+    /// `net` is the VCD type of the integral members of a net.
+    void dumpFields(const Record& st, sir::SlotId first, std::uint32_t row,
+                    std::optional<sir::DumpType> net);
     /// The text of a range of the source as written, or "" when it is not
     /// in one file.
     std::string sourceText(slang::SourceRange r) const;
@@ -2847,6 +2856,7 @@ private:
     struct NetPortCandidate {
         sir::ProcessId carrier;
         sir::SlotId inner;
+        const ast::NetSymbol* innerNet = nullptr;  ///< The net inside, unless innerExpr.
         const ast::Expression* outer = nullptr;
         sir::SourceLoc loc;
         const ast::PortSymbol* inout = nullptr;  ///< No directed value carrier.
@@ -2907,9 +2917,23 @@ private:
         bool written = false;
     };
     std::map<NetBit, PortBit> portBits_;
+    /// Storage that constant selects choose whole: the first leaf's slot,
+    /// and the elements chosen, from the left bound of each dimension.
+    struct StaticPlace {
+        sir::SlotId first;
+        std::vector<std::uint32_t> elements;
+    };
+    std::optional<StaticPlace> staticPlace(const ast::Symbol&, bool netsOnly);
+    std::optional<StaticPlace> staticPlace(const ast::Expression&, bool netsOnly);
+    bool placeBits(const ast::Type&, StaticPlace&, std::vector<sir::SlotRange>& bits,
+                   std::uint64_t first = 0, std::uint64_t count = kAllBits);
+    /// The bits of nets that an expression names with constant selects, of a
+    /// value of any type: from the least significant bit of a vector, and
+    /// value by value in the order of declaration of an unpacked type.
     std::optional<std::vector<sir::SlotRange>> staticNetBits(const ast::Expression&,
                                                              bool netsOnly = true);
-    /// The same for count bits from the bit at first alone.
+    static constexpr auto kAllBits = std::numeric_limits<std::uint64_t>::max();
+    /// The same for count bits from the bit at first alone, or for all from it.
     std::optional<std::vector<sir::SlotRange>>
     staticNetBits(const ast::Expression&, bool netsOnly, std::uint64_t first, std::uint64_t count);
     std::map<const ast::Symbol*, sir::SlotId> clockingEvents_;
@@ -2987,6 +3011,75 @@ private:
         slang::SourceLocation loc;
     };
     std::vector<AliasJoin> aliasJoins_;
+    // Nets of user-defined nettypes (lower_nettype.cpp; SIR_SPEC.md 3.6).
+    /// A declaration with storage: that of a variable of the data type of
+    /// the nettype. Nets that ports or aliases make one share it. An array
+    /// of nets has one for each element, numbered over the design.
+    struct NettypeNet {
+        const ast::NetSymbol* symbol = nullptr;
+        sir::InstanceId instance{0};
+        sir::SlotId first{0};
+        std::uint32_t leaves = 0;
+        std::vector<std::uint32_t> extents;
+        std::uint32_t firstNode = 0;
+        std::uint32_t nodes = 1;
+    };
+    std::vector<NettypeNet> nettypeNets_;
+    std::map<sir::SlotId, std::uint32_t> nettypeOfSlot_;
+    std::uint32_t nettypeNodes_ = 0;
+    /// Two nets that are one: always, or while the flag `on` is 1.
+    struct NettypeJoin {
+        std::uint32_t a = 0, b = 0;
+        sir::SlotId on{sir::kNone};
+        slang::SourceLocation loc;
+    };
+    std::vector<NettypeJoin> nettypeJoins_;
+    /// A process that drives nets of one declaration, and the storage that
+    /// it writes when they are resolved.
+    struct NettypeDriver {
+        sir::ProcessId process{0};
+        std::uint32_t net = 0;
+        std::vector<std::uint32_t> nodes;
+        sir::SlotId storage{sir::kNone};
+    };
+    /// The nets that one process resolves. Each member is the nets that are
+    /// always one; the switches join members.
+    struct NettypeGroup {
+        struct Driver {
+            std::uint32_t index = 0, node = 0, member = 0;
+        };
+        std::vector<std::vector<std::uint32_t>> members;
+        std::vector<NettypeJoin> switches;
+        std::vector<Driver> drivers;
+        bool resolved = false;
+    };
+    void noteNettypeNet(const ast::NetSymbol& net, sir::SlotId first, std::uint32_t leaves);
+    const NettypeNet& nettypeNet(const ast::NetSymbol& net, slang::SourceLocation sl);
+    std::optional<std::vector<std::uint32_t>> nettypeNodes(const ast::Expression& e);
+    /// Whether an expression is one net with one value.
+    bool wholeNettype(const ast::Expression& e);
+    bool shareNettype(const ast::NetSymbol& net, const ast::NetSymbol& with,
+                      slang::SourceLocation sl);
+    void joinNettypes(std::span<const std::uint32_t> a, std::span<const std::uint32_t> b,
+                      slang::SourceLocation sl);
+    /// These say whether the port, the alias or the switch is one between
+    /// nets of nettypes, and join them.
+    bool joinNettypePort(const ast::PortSymbol& port, const ast::Expression& outer);
+    bool aliasNettypes(const ast::NetAliasSymbol& alias);
+    bool joinNettypeSwitch(const ast::PrimitiveInstanceSymbol& gate, const std::string& name,
+                           std::optional<bool> onAt);
+    Storage nettypeStorage(const NettypeNet& net, sir::SlotId first, std::uint32_t node,
+                           slang::SourceLocation sl);
+    std::vector<NettypeDriver> nettypeDrivers() const;
+    void separateDriver(NettypeDriver& driver, std::uint32_t number);
+    std::vector<Val> switchedNets(std::uint32_t count, std::span<const NettypeJoin> switches,
+                                  slang::SourceLocation sl);
+    Storage callResolution(const ast::SubroutineSymbol& function,
+                           const std::vector<ElementBuffer>& drivers, slang::SourceLocation sl);
+    void resolveNettypeGroup(const NettypeGroup& group, const std::vector<NettypeDriver>& drivers);
+    /// Once every driver is lowered: the storage of the drivers and the
+    /// processes that resolve the nets (6.6.7).
+    void resolveNettypes();
     void lowerPassive(const ast::PrimitiveInstanceSymbol&, const std::string& prefix);
     std::map<sir::ProcessId, MosOutput> mosOutputs_;
     /// The relays of module-path destinations (P6 M1): each publishes every
@@ -3558,10 +3651,6 @@ private:
     void declareClassStatics(const ast::ClassType& type);
     /// The nets of an alias statement share one slot (SIR_SPEC.md 3.5).
     void aliasNets(const ast::NetAliasSymbol& alias);
-    /// The bits an alias member names, from its least significant bit.
-    std::optional<std::vector<sir::SlotRange>> aliasBits(const ast::Expression&);
-    std::optional<std::pair<sir::SlotId, std::vector<std::uint32_t>>>
-    aliasElements(const ast::Expression&);
     void lowerInstance(const ast::InstanceSymbolBase& inst, const ast::Scope& body);
     void lowerChecker(const ast::CheckerInstanceSymbol& inst);
     /// Assigns an output port, or an output argument of a checker, to its connection.
@@ -3612,9 +3701,9 @@ private:
     /// 5.3), used when the net it drives needs resolution.
     /// With `table`, the writes take their delays from that gate table
     /// instead of `delay` (P6 M6 step 3).
-    template <typename F>
     void lowerCont(const std::string& name, slang::SourceLocation sl, const ast::Symbol& evalAt,
-                   F&& body, std::pair<std::uint8_t, std::uint8_t> strength = {6, 6},
+                   slang::function_ref<void()> body,
+                   std::pair<std::uint8_t, std::uint8_t> strength = {6, 6},
                    const ast::TimingControl* delay = nullptr,
                    std::optional<sir::SlotId> table = std::nullopt);
     /// P6 M6 step 3: in a design that calls $sdf_annotate, the table of a

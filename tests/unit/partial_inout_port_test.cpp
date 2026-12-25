@@ -218,7 +218,16 @@ module top; wire [2:0] w; leaf u(w[1:0]);
 initial #1 $display("%v %v %v",w[2],w[1],w[0]);
 endmodule
 )",
-                                  "HiZ We1 We1\n"}}) {
+                                  "HiZ We1 We1\n"},
+                             // An array of nets joins a slice element by
+                             // element from the left bounds (7.6).
+                             Case{R"(
+module leaf(inout wire [1:0] p [0:1]); assign (weak1,weak0) p[0]=2'b01; endmodule
+module top; wire [1:0] w [0:3]; leaf u(w[1:2]); assign (pull1,pull0) w[1][1]=1'b1;
+initial #1 $display("%v %v %v %v %v",w[1][1],w[1][0],w[2][0],w[0][0],u.p[0][1]);
+endmodule
+)",
+                                  "Pu1 We1 HiZ HiZ Pu1\n"}}) {
         const auto c = compile(item.source);
         ASSERT_TRUE(c.success) << c.diagnostics << c.verifyErrors;
         noCarrier(c.design());
@@ -236,13 +245,11 @@ module leaf(inout wire p); endmodule
 module top; wire [2:0] w; int i=1; leaf u(w[i]); endmodule
 )",
                "reference to non-constant variable 'i' is not allowed in a constant expression"},
-          // Arrays of nets joined by an inout port that does not collapse
-          // them have no M5 step (proposal section 5).
           Case{R"(
 module leaf(inout wire [1:0] p [0:1]); endmodule
-module top; wire [1:0] w [0:3]; leaf u(w[1:2]); endmodule
+module top; wire [1:0] w [0:3]; leaf u(w[0:2]); endmodule
 )",
-               "unsupported: inout port"}}) {
+               "value of type 'logic[1:0]$[2]' cannot be assigned to type 'logic[1:0]$[3]'"}}) {
         const auto c = compile(item.source);
         EXPECT_FALSE(c.success);
         EXPECT_NE(c.diagnostics.find(item.diagnostic), std::string::npos) << c.diagnostics;

@@ -1,0 +1,32 @@
+; sir format 0
+precision 1ns
+source 0 "trireg_joined.sv"
+instance 0 "top" def="top" parent=-
+instance 1 "top.joined" def="pair" parent=0
+slot %s0 "top.low" : i4<2> trireg inst=0 charge=1 flags(strength)
+slot %s1 "top.high" : i4<2> trireg inst=0 charge=4 flags(strength)
+slot %s2 "top.joined.p" : i4<2> wire inst=1 flags(strength)
+strength-node !n0 %s0{0}[0:0] kind=trireg component=0 initial=(-1,1)  ; 0:10:24
+strength-node !n1 %s0{0}[1:1] kind=trireg component=0 initial=(-1,1)  ; 0:10:24
+strength-node !n2 %s1{0}[0:0] kind=trireg component=0 initial=(-4,4)  ; 0:11:24
+strength-node !n3 %s1{0}[1:1] kind=trireg component=0 initial=(-4,4)  ; 0:11:24
+strength-node !n4 %s2{0}[0:0] kind=wire component=0 initial=(0,0)  ; 0:12:15
+strength-node !n5 %s2{0}[1:1] kind=wire component=0 initial=(0,0)  ; 0:12:15
+strength-edge !e0 nodes=(!n4,!n3) kind=identity owner=-  ; 0:12:15
+strength-edge !e1 nodes=(!n5,!n0) kind=identity owner=-  ; 0:12:15
+
+process @0 "top.initial0" kind=initial inst=0 {  ; 0:13:3
+bb0:
+  wait.delay const i2<64> 64'h0000000000000001, bb1  ; 0:13:11
+bb1:
+  %t0 = load i4<2> %s0  ; 0:13:32
+  %t1 = bitsel i4<1> %t0, const s2<64> 64'h0000000000000000  ; 0:13:32
+  %t2 = strength.load strength<1> %s0, const s2<64> 64'h0000000000000000  ; 0:13:32
+  %t3 = syscall string "$strength.format", %t2  ; 0:13:32
+  %t4 = load i4<2> %s1  ; 0:13:40
+  %t5 = bitsel i4<1> %t4, const s2<64> 64'h0000000000000001  ; 0:13:40
+  %t6 = strength.load strength<1> %s1, const s2<64> 64'h0000000000000001  ; 0:13:40
+  %t7 = syscall string "$strength.format", %t6  ; 0:13:40
+  syscall "$display", "%v %v", %t3, %t7  ; 0:13:14
+  ret  ; 0:13:3
+}

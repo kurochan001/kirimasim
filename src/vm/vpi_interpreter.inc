@@ -152,6 +152,7 @@ std::vector<kernel::VpiArgument> foreignArguments(const sir::Instr& in, Argument
                     const auto source = refSlot(r);
                     arg.name = sir::reflectedName(d_, source);
                     b.isSlot = true;
+                    b.atomic = d_.slot(source).kind == sir::SlotKind::Nettype;
                     b.slot.slot = kernelSlot(source);
                     b.slot.elem = refElem(r);
                     b.rootWidth = foreignType(d_.slot(source).type).width;
@@ -673,6 +674,13 @@ bool prepareVpi() {
             if (member != UINT32_MAX)
                 inArray[member] = inArray[i] || !d_.foreignObjects[i].dims.empty() ||
                                   d_.foreignObjects[i].containers != 0;
+    // A structure is a net when the storage of its members is.
+    const auto ofNet = [&](std::size_t row) {
+        while (row < d_.foreignObjects.size() && !d_.foreignObjects[row].members.empty())
+            row = d_.foreignObjects[row].members.front();
+        return row < d_.foreignObjects.size() && d_.foreignObjects[row].slot != sir::kNone &&
+               d_.slot(d_.foreignObjects[row].slot).kind != sir::SlotKind::Var;
+    };
     for (std::size_t row = 0; row < d_.foreignObjects.size(); ++row) {
         const auto& declaration = d_.foreignObjects[row];
         if (declaration.slot == sir::kNone) {
@@ -767,8 +775,12 @@ bool prepareVpi() {
                 case sir::ForeignScopeKind::Nettype: info.kind = vpiNettypeDecl; break;
                 case sir::ForeignScopeKind::None:
                     if (!declaration.members.empty()) {
-                        info.elementKind = declaredType(declaration.variable, false, false);
-                        info.kind = declaration.dims.empty() ? info.elementKind : vpiArrayVar;
+                        const bool net = ofNet(row);
+                        info.elementKind = declaredType(declaration.variable, false, false, net);
+                        info.kind = declaration.dims.empty() ? info.elementKind
+                                    : net                    ? vpiNetArray
+                                                             : vpiArrayVar;
+                        info.binding.net = net;
                         for (const auto& dim : declaration.dims)
                             info.dimensions.emplace_back(dim.left, dim.right);
                         info.inArray = inArray[row];
@@ -845,6 +857,7 @@ bool prepareVpi() {
             slot.kind == sir::SlotKind::Var && !clocking.contains(declaration.scope);
         info.binding.net = slot.kind != sir::SlotKind::Var;
         info.binding.netWritable = declaration.netWritable;
+        info.binding.atomic = slot.kind == sir::SlotKind::Nettype;
         info.binding.slot = {kernelSlot(declaration.slot), 0, 0, info.type.width};
         info.binding.rootWidth = info.type.width;
         for (const auto& dim : slot.dims)
@@ -978,6 +991,8 @@ bool prepareVpi() {
                                     arg.binding.netWritable = netWrites(ops[i + 4].text);
                                     arg.binding.net =
                                         arg.binding.netWritable || ops[i + 4].text == "net";
+                                    arg.binding.atomic =
+                                        d_.slot(target.asSlot()).kind == sir::SlotKind::Nettype;
                                     arg.binding.rootWidth = rootWidth;
                                 }
                             }

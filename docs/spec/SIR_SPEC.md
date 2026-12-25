@@ -151,7 +151,7 @@ flowchart LR
 | Area | 2-state, 4-state, real, handle (3.2) |
 | Offset | The word offset within that area |
 | Width and signedness | Bit width, whether signed |
-| Kind | Variable, or net (kind of net: wire, tri, wand, triand, wor, trior, tri0, tri1, supply0, supply1, uwire, trireg) |
+| Kind | Variable, or net (kind of net: wire, tri, wand, triand, wor, trior, tri0, tri1, supply0, supply1, uwire, trireg; or nettype, for a net of a user-defined nettype, 3.6) |
 | Array shape | For a fixed-size unpacked array, the range (left and right index) of each dimension. The whole array is one slot, with its elements placed contiguously in the slot (amendment of M3b; 4.2) |
 | Flags | Observable, force target, multiple drivers, needs drive strength |
 | Owner | Instance number (and the subroutine number for a variable of a static subroutine) |
@@ -253,6 +253,23 @@ Nets that need resolution (VALUE_SEMANTICS.md 5.5) are laid out as follows (appr
 When collapsed, the name table keeps both the parent's and the child's names as aliases of the same slot.
 
 - **`alias` statements (approved 2026-10-17):** if both sides are whole nets of the same type, they are merged into one slot as when collapsing ports, and the name table keeps both names. Since P6 M5 step 3 (approved 2026-12-06, [proposal](../notes/p6-charge-storage-proposal.md) section 6), other members, parts, concatenations, arrays of nets of one shape, nets of different signedness or charge size and nets that other aliases joined apart, are joined bit by bit by identity strength edges, from the least significant bit, and arrays element by element from their left bounds. A forced net among such members, parts of `uwire` nets and arrays of different shapes stay unsupported: an identity edge does not make a force override the drivers of every name of the bit, `uwire` keeps its one-driver rule per net, and how elements of different shapes overlay is not set. In the standard, alias connects named nets (or their bits) bidirectionally, both sides must have the same kind of net, and variables and hierarchical names cannot be used (checked: 10.11). Illegal combinations are reported by slang.
+- **Parts of nets of any type (approved 2026-12-25, [proposal](../notes/nettypes-proposal.md)):** the bits of nets that a connection, an `alias` or a clocking block names are found in one place for every type (`Lowerer::staticNetBits`): a vector from its least significant bit, an array element by element from its left bound, a structure member by member in the order of the declaration. So a connection between nets that names an element, a slice, a member of a packed or an unpacked structure or a pattern of these is joined bit by bit like one to a part of a vector.
+- **Nets of unpacked structures and unions (approved 2026-12-25, [proposal](../notes/nettypes-proposal.md)):** each member of a net whose data type is an unpacked structure has a slot of its own, as in a variable (4.2), of the kind of net declared (6.7.1); an untagged union has one slot (4.5). Each such slot is resolved, forced and merged as a net of its own. A connection between whole nets of one structure type is collapsed member by member.
+- **Three-state gates on arrays of nets (approved 2026-12-25, [proposal](../notes/nettypes-proposal.md)):** a driver of one element of an array of nets has a side slot as a driver of a single net has, and the resolution of the array takes it for that element. The element must be known at elaboration.
+
+### 3.6 Nets of user-defined nettypes
+
+Approved 2026-12-25 ([proposal](../notes/nettypes-proposal.md)).
+
+- A net of a nettype (checked: 6.6.7) has the slots that a variable of its data type has (4.2), of the kind `nettype`. They start with the default of the data type and the initial values that its members declare, set in static-init (checked: 6.7.3).
+- The net is atomic (checked: 6.6.7, 10.3.1): every write takes all its slots. An unpacked dimension of the declaration makes an array of such nets, each written alone.
+- **When the net has a resolution process:** when its nettype has a resolution function, when a port, an `alias` or a switch joins it to another net, or when it has no driver. Otherwise its one driver writes the net itself. (Two drivers without a function are an error of slang's, 6.6.7.)
+- **Drivers:** each `cont` process that drives the net writes slots of its own in place of the net, of the same types and kind (`<net>.$driver<n>`).
+- **The process** (`<net>.$resolve`, kind `cont`) has the slots of the drivers as its sensitivity. It puts the value of each driver into a dynamic array in the order of the processes (UNSPECIFIED_BEHAVIOR.md N11), calls the function (`call`) and writes the net. It runs at time 0 as every `cont` process does, so the function is called at least once, also without drivers. What the function itself reads is not in the sensitivity.
+- **Joined nets:** nets of matching nettypes on both sides of a port, and the members of an `alias`, are one net: one process gives the same value to the slots of all of them (checked: 23.3.3, 10.11). With a nettype on one side alone, the port is a continuous assignment (3.5).
+- **Switches** (`tran`, `tranif0`, `tranif1`; checked: 28.8): nets that a switch without a control joins are one net. With a control, one process stands for all the nets that switches can join, reads a two-state slot per switch that is 1 while it is on (0 for a control of x or z), and calls the function for each net with the drivers of the nets that are one with it now.
+- **Delay:** the delay of the outermost of the joined nets, when its declaration has one, is that of the writes of the process, by `drive.whole.delay` (5.4).
+- **Force and release** name the whole net (checked: 10.6.2) and take all its slots (5.6). `force` on one of several nets that are joined other than as wholes, or on an array of nets, is reported as unsupported.
 
 ## 4. Types
 
@@ -470,6 +487,7 @@ Approved 2026-10-17.
 - `override.start "assign"|"force", @P, target...`: applies to the targets (ranges of slots of the left side; several for a concatenation), at that level (assign or force), the value of process P (kind `override`; 7.1), and runs P once. If another process of the same level is applied to the same target, that one is stopped first (checked: 10.6.1, 10.6.2).
 - `override.stop "assign"|"force", target...`: removes the application at that level and restores the value by the rules of SCHEDULER_SPEC.md 14 (a variable keeps its present value until the next procedural assignment if neither a continuous assignment, that is a `cont` process that drives it (3.4), nor an active assign applies; if one does, it is evaluated again. A net takes the value decided by its drivers).
 - `store.override "assign"|"force", target, value`: used only by override processes. It wins over writes at lower levels.
+- The targets may have the type `real` or `shortreal` as well as an integral one (amended 2026-12-25, approved). A real is overridden whole.
 - Slots that may be overridden get the force-target flag (3.1) (SCHEDULER_SPEC.md 14.4). For flagged slots, the kernel keeps a mask of bits per level (which bits are overridden now). Ordinary writes (`store`, `nba`, cont writes, resolution processes) do not change masked bits. The force mask is stronger than the assign mask.
 - When a net that may be overridden is involved in a collapsed port connection, it is reported as unsupported for now ("the same view as when not collapsed" of SCHEDULER_SPEC.md 14.4 is implemented then).
 

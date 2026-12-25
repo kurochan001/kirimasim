@@ -1,0 +1,166 @@
+; sir format 0
+precision 1ns
+source 0 "nettypes.sv"
+instance 0 "top" def="top" parent=-
+type !0 dynarray "$container0" : s2<32>
+type !1 dynarray "$container1" : i4<4>
+type !2 queue "$container2" : s2<32> capacity=0
+type !3 queue "$container3" : i4<4> capacity=0
+slot %s0 "top.a.n" : s2<32> var inst=0
+slot %s1 "top.a.v" : i4<4> var inst=0
+slot %s2 "top.b.n" : s2<32> var inst=0
+slot %s3 "top.b.v" : i4<4> var inst=0
+slot %s4 "top.joined.n" : s2<32> nettype inst=0
+slot %s5 "top.joined.v" : i4<4> nettype inst=0
+slot %s6 "top.alone.n" : s2<32> nettype inst=0
+slot %s7 "top.alone.v" : i4<4> nettype inst=0
+slot %s8 "top.plain.n" : s2<32> nettype inst=0
+slot %s9 "top.plain.v" : i4<4> nettype inst=0
+slot %s10 "top.joined.n.$driver0" : s2<32> nettype inst=0 driver-of=%s4 strength=(6,6)
+slot %s11 "top.joined.v.$driver0" : i4<4> nettype inst=0 driver-of=%s5 strength=(6,6)
+slot %s12 "top.joined.n.$driver1" : s2<32> nettype inst=0 driver-of=%s4 strength=(6,6)
+slot %s13 "top.joined.v.$driver1" : i4<4> nettype inst=0 driver-of=%s5 strength=(6,6)
+slot %s14 "top.alone.n.$driver0" : s2<32> nettype inst=0 driver-of=%s6 strength=(6,6)
+slot %s15 "top.alone.v.$driver0" : i4<4> nettype inst=0 driver-of=%s7 strength=(6,6)
+
+subroutine @0 "top.sum" function automatic inst=0 ret=void {  ; 0:5:27
+  param input "d.n" : dynarray<!0> -> %f0
+  param input "d.v" : dynarray<!1> -> %f1
+  param output "$return.n" : s2<32> -> %f2
+  param output "$return.v" : i4<4> -> %f3
+  frame %f0 "d.n" : dynarray<!0>
+  frame %f1 "d.v" : dynarray<!1>
+  frame %f2 "sum.n" : s2<32>
+  frame %f3 "sum.v" : i4<4>
+  frame %f4 "" : i2<64>
+  frame %f5 "i" : s2<32>
+bb0:
+  fstore %f2, const s2<32> 32'h00000000  ; 0:6:5
+  fstore %f3, const i4<4> 4'h0  ; 0:6:5
+  %t0 = fload dynarray<!0> %f0  ; 0:7:5
+  %t1 = container.size i2<64> %t0  ; 0:7:5
+  fstore %f4, %t1  ; 0:7:5
+  fstore %f5, const s2<32> 32'h00000000  ; 0:7:5
+  br bb1  ; 0:7:5
+bb1:
+  %t2 = fload s2<32> %f5  ; 0:7:5
+  %t3 = sext i2<64> %t2  ; 0:7:5
+  %t4 = fload i2<64> %f4  ; 0:7:5
+  %t5 = lt i2<1> %t3, %t4  ; 0:7:5
+  br.if %t5, bb3, bb2  ; 0:7:5
+bb2:
+  ret  ; 0:5:27
+bb3:
+  %t6 = fload s2<32> %f2  ; 0:7:20
+  %t7 = fload s2<32> %f5  ; 0:7:31
+  %t8 = fload dynarray<!0> %f0  ; 0:7:29
+  %t9 = container.read s2<32> %t8, %t7  ; 0:7:29
+  %t10 = add s2<32> %t6, %t9  ; 0:7:20
+  fstore %f2, %t10  ; 0:7:20
+  br bb4  ; 0:7:5
+bb4:
+  %t11 = fload s2<32> %f5  ; 0:7:5
+  %t12 = add s2<32> %t11, const s2<32> 32'h00000001  ; 0:7:5
+  fstore %f5, %t12  ; 0:7:5
+  br bb1  ; 0:7:5
+}
+
+process @0 "top.$static" kind=static-init inst=0 writes=%s0,%s1,%s2,%s3 {  ; 0:11:8
+bb0:
+  store %s0, const s2<32> 32'h00000001  ; 0:11:8
+  store %s1, const i4<4> 4'h2  ; 0:11:8
+  store %s2, const s2<32> 32'h00000003  ; 0:11:21
+  store %s3, const i4<4> 4'h4  ; 0:11:21
+  ret  ; 0:3:8
+}
+
+process @1 "top.assign0" kind=cont inst=0 trigger=any(%s0),any(%s1) writes=%s10,%s11 {  ; 0:15:10
+bb0:
+  %t0 = load s2<32> %s0  ; 0:15:10
+  %t1 = load i4<4> %s1  ; 0:15:10
+  store %s10, %t0  ; 0:15:10
+  store %s11, %t1  ; 0:15:10
+  ret  ; 0:15:10
+}
+
+process @2 "top.assign1" kind=cont inst=0 trigger=any(%s2),any(%s3) writes=%s12,%s13 {  ; 0:16:10
+bb0:
+  %t0 = load s2<32> %s2  ; 0:16:10
+  %t1 = load i4<4> %s3  ; 0:16:10
+  store %s12, %t0  ; 0:16:10
+  store %s13, %t1  ; 0:16:10
+  ret  ; 0:16:10
+}
+
+process @3 "top.assign2" kind=cont inst=0 trigger=any(%s0),any(%s1) writes=%s14,%s15 {  ; 0:17:10
+bb0:
+  %t0 = load s2<32> %s0  ; 0:17:10
+  %t1 = load i4<4> %s1  ; 0:17:10
+  store %s14, %t0  ; 0:17:10
+  store %s15, %t1  ; 0:17:10
+  ret  ; 0:17:10
+}
+
+process @4 "top.assign3" kind=cont inst=0 trigger=any(%s2),any(%s3) writes=%s8,%s9 {  ; 0:18:10
+bb0:
+  %t0 = load s2<32> %s2  ; 0:18:10
+  %t1 = load i4<4> %s3  ; 0:18:10
+  store %s8, %t0  ; 0:18:10
+  store %s9, %t1  ; 0:18:10
+  ret  ; 0:18:10
+}
+
+process @5 "top.joined.$resolve" kind=cont inst=0 trigger=any(%s10),any(%s11),any(%s12),any(%s13) writes=%s4,%s5 {  ; 0:12:12
+  frame %f0 "" : queue<!2>
+  frame %f1 "" : queue<!3>
+  frame %f2 "" : s2<32>
+  frame %f3 "" : i4<4>
+bb0:
+  %t0 = load s2<32> %s10  ; 0:12:12
+  %t1 = load i4<4> %s11  ; 0:12:12
+  %t2 = load s2<32> %s12  ; 0:12:12
+  %t3 = load i4<4> %s13  ; 0:12:12
+  fstore %f0, const queue<!2> empty  ; 0:12:12
+  %t4 = ref.make ref<!2> %f0  ; 0:12:12
+  fstore %f1, const queue<!3> empty  ; 0:12:12
+  %t5 = ref.make ref<!3> %f1  ; 0:12:12
+  queue.push.back !2, %t4, %t0  ; 0:12:12
+  queue.push.back !3, %t5, %t1  ; 0:12:12
+  queue.push.back !2, %t4, %t2  ; 0:12:12
+  queue.push.back !3, %t5, %t3  ; 0:12:12
+  %t6 = fload queue<!2> %f0  ; 0:12:12
+  %t7 = container.copy dynarray<!0> %t6  ; 0:12:12
+  %t8 = fload queue<!3> %f1  ; 0:12:12
+  %t9 = container.copy dynarray<!1> %t8  ; 0:12:12
+  call @0, %t7, %t9, %f2, %f3  ; 0:12:12
+  %t10 = fload s2<32> %f2  ; 0:12:12
+  %t11 = fload i4<4> %f3  ; 0:12:12
+  drive.whole.delay %s4, %t10, const i2<64> 64'h0000000000000002, %s5, %t11  ; 0:12:12
+  ret  ; 0:12:12
+}
+
+process @6 "top.alone.$resolve" kind=cont inst=0 trigger=any(%s14),any(%s15) writes=%s6,%s7 {  ; 0:13:9
+  frame %f0 "" : queue<!2>
+  frame %f1 "" : queue<!3>
+  frame %f2 "" : s2<32>
+  frame %f3 "" : i4<4>
+bb0:
+  %t0 = load s2<32> %s14  ; 0:13:9
+  %t1 = load i4<4> %s15  ; 0:13:9
+  fstore %f0, const queue<!2> empty  ; 0:13:9
+  %t2 = ref.make ref<!2> %f0  ; 0:13:9
+  fstore %f1, const queue<!3> empty  ; 0:13:9
+  %t3 = ref.make ref<!3> %f1  ; 0:13:9
+  queue.push.back !2, %t2, %t0  ; 0:13:9
+  queue.push.back !3, %t3, %t1  ; 0:13:9
+  %t4 = fload queue<!2> %f0  ; 0:13:9
+  %t5 = container.copy dynarray<!0> %t4  ; 0:13:9
+  %t6 = fload queue<!3> %f1  ; 0:13:9
+  %t7 = container.copy dynarray<!1> %t6  ; 0:13:9
+  call @0, %t5, %t7, %f2, %f3  ; 0:13:9
+  %t8 = fload s2<32> %f2  ; 0:13:9
+  %t9 = fload i4<4> %f3  ; 0:13:9
+  store %s6, %t8  ; 0:13:9
+  store %s7, %t9  ; 0:13:9
+  ret  ; 0:13:9
+}

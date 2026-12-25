@@ -820,6 +820,8 @@ void Lowerer::storePlace(const Place& p, const Val& v, bool nonblocking, slang::
         const sir::Slot& slot = design().slot(p.slot);
         const bool part = bits && p.lsb >= 0 && p.lsb + p.width <= slot.type.width;
         if (!whole && !part && !element) unsupported(sl, "a delayed write of this target");
+        if (slot.kind == sir::SlotKind::Nettype && !part && writesNettype({{p, v}}))
+            return driveWhole({{p, v}}, sl);
         const Val dv = coerce(v, p.type, sl);
         Operand target = part ? Operand::slot(p.slot, static_cast<std::uint32_t>(p.lsb), p.width)
                               : Operand::slot(p.slot);

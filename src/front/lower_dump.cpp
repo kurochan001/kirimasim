@@ -85,6 +85,7 @@ std::optional<DumpShape> dumpShape(const ast::Type& type, sir::Type held) {
 std::optional<sir::DumpType> netDumpType(const ast::NetSymbol& n) {
     switch (n.netType.netKind) {
         case ast::NetType::Wire:
+        case ast::NetType::UserDefined:  // which a VCD has no type for
         case ast::NetType::UWire: return sir::DumpType::Wire;
         case ast::NetType::Tri: return sir::DumpType::Tri;
         case ast::NetType::WAnd: return sir::DumpType::Wand;
@@ -188,9 +189,10 @@ void Lowerer::dumpMembers(const ast::Scope& scope, std::uint32_t row, bool named
     };
     for (const ast::Symbol& m : scope.members()) {
         switch (m.kind) {
+            case ast::SymbolKind::Net:
             case ast::SymbolKind::Variable:
-                if (named && recordOf(m.as<ast::VariableSymbol>().getType()).has_value())
-                    dumpStruct(m.as<ast::VariableSymbol>(), row);
+                if (named && recordOf(m.as<ast::ValueSymbol>().getType()).has_value())
+                    dumpStruct(m.as<ast::ValueSymbol>(), row);
                 break;
             case ast::SymbolKind::Instance: instance(m.as<ast::InstanceSymbol>()); break;
             case ast::SymbolKind::CheckerInstance:
@@ -258,15 +260,16 @@ void Lowerer::dumpVariable(const ast::ValueSymbol& v, std::uint32_t row) {
         if (!t) return;
         // The kind of the net names an integral value. An input port of a
         // real type with no var keyword is a net to slang (23.2.2.3) and
-        // holds a real, which a VCD shows as one.
-        if (v.getType().isIntegral()) shape->type = *t;
+        // holds a real, which a VCD shows as one; so may a net of a
+        // user-defined nettype.
+        if (sir::isIntegral(design_.slot(it->second).type)) shape->type = *t;
     }
     dumpVarRows_.emplace(&v, static_cast<std::uint32_t>(design_.dumpVars.size()));
     design_.dumpVars.push_back(
         {row, std::string(v.name), std::move(shape->range), shape->type, shape->width, it->second});
 }
 
-void Lowerer::dumpStruct(const ast::VariableSymbol& v, std::uint32_t row) {
+void Lowerer::dumpStruct(const ast::ValueSymbol& v, std::uint32_t row) {
     // A fork scope with the members as its variables (21.7.5).
     const auto it = structSlots_.find(&v);
     if (!inSlot(v) || it == structSlots_.end()) return;
@@ -276,14 +279,18 @@ void Lowerer::dumpStruct(const ast::VariableSymbol& v, std::uint32_t row) {
     const Record type = theRecord(v.getType());
     if (type.tag() != nullptr) return;
     const std::string path = v.getHierarchicalPath();
-    dumpFields(type, it->second, addDumpScope(v, path, sir::DumpScopeKind::Fork, row));
+    const auto* net = v.as_if<ast::NetSymbol>();
+    dumpFields(type, it->second, addDumpScope(v, path, sir::DumpScopeKind::Fork, row),
+               net != nullptr ? netDumpType(*net) : std::nullopt);
 }
 
-void Lowerer::dumpFields(const Record& st, sir::SlotId first, std::uint32_t row) {
+void Lowerer::dumpFields(const Record& st, sir::SlotId first, std::uint32_t row,
+                         std::optional<sir::DumpType> net) {
     for (const auto& f : st.parts()) {
         const sir::SlotId s{first.index() + leafOffset(st, *f.field)};
         std::optional<DumpShape> shape = dumpShape(f.getType(), design_.slot(s).type);
         if (recordOf(f.getType()).has_value() || !shape || !design_.slot(s).dims.empty()) continue;
+        if (net && sir::isIntegral(design_.slot(s).type)) shape->type = *net;
         design_.dumpVars.push_back(
             {row, std::string(f.name()), std::move(shape->range), shape->type, shape->width, s});
     }
@@ -292,7 +299,8 @@ void Lowerer::dumpFields(const Record& st, sir::SlotId first, std::uint32_t row)
             dumpFields(*inner, sir::SlotId{first.index() + leafOffset(st, *f.field)},
                        addDumpScope(*f.field,
                                     design_.dumpScopes[row].path + "." + std::string(f.name()),
-                                    sir::DumpScopeKind::Fork, row));
+                                    sir::DumpScopeKind::Fork, row),
+                       net);
 }
 
 }  // namespace kirimasim::front

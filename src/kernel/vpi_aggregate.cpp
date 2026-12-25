@@ -38,10 +38,6 @@ constexpr std::array<DeclaredType, 20> declaredTypes{{
 constexpr bool packedArray(int kind) noexcept {
     return kind == vpiPackedArrayVar || kind == vpiPackedArrayNet;
 }
-constexpr bool structured(int kind) noexcept {
-    return kind == vpiStructVar || kind == vpiStructNet || kind == vpiUnionVar ||
-           kind == vpiUnionNet;
-}
 constexpr bool enumerated(int kind) noexcept { return kind == vpiEnumVar || kind == vpiEnumNet; }
 std::optional<std::int64_t> numbered(const VpiModelObject& row, int property) {
     const auto found = std::ranges::find(row.numbers, property, &VpiModelNumber::property);
@@ -234,7 +230,7 @@ vpiHandle Vpi::Impl::packedMember(vpiHandle whole, std::uint32_t field) {
                                              model[type].type == vpiShortRealTypespec);
     shape(part, type);
     if (!part.dimensions.empty()) {
-        part.elementKind = std::exchange(part.kind, vpiArrayVar);
+        part.elementKind = std::exchange(part.kind, part.binding.net ? vpiNetArray : vpiArrayVar);
         part.overlaid = true;
     }
     Object made;

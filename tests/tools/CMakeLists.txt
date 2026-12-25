@@ -1674,6 +1674,9 @@ set_tests_properties(tools/gen_assoc_traversal_argument_width_matrix PROPERTIES 
 add_test(NAME tools/gen_wildcard_method_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_wildcard_method_matrix.py --check)
 set_tests_properties(tools/gen_wildcard_method_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_real_override_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_real_override_matrix.py --check)
+set_tests_properties(tools/gen_real_override_matrix PROPERTIES LABELS Tools)
 
 add_test(NAME tools/gen_array_query_dimension_range_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_array_query_dimension_range_matrix.py --check)

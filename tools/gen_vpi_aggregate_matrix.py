@@ -27,6 +27,9 @@ MIXED = typedef('mixed_t', fields(
 DEEP = typedef('deep_t', fields(
     'struct', ('in', array(fields('struct', ('c', plain('shortint')), ('p', PAIR)), (1, 0))),
     ('s', plain('string')), ('q', array(array(STATE, (0, 1)), (2, 1))), ('t', plain('time'))))
+# What a net of a built-in kind can hold besides a packed type (6.7.1).
+LINES = typedef('lines_t', fields('struct', ('c', NIBBLE), ('p', PAIR), ('m', array(EITHER, (1, 2))),
+                                  ('v', LOGIC)))
 # Unions that are not packed: every member begins at the lowest bit, and what a
 # structure or an array in one is made of follows from there (SIR_SPEC.md 4.5).
 VIEWS = typedef('views_t', fields(
@@ -50,6 +53,8 @@ FORMS = {
     'soft': typedef('soft_t', fields('union', ('all', bits(LOGIC, 7, 0)), ('low', NIBBLE),
                                      packed=1, soft=1)),
     'tagged': typedef('tag_t', fields('union', ('i', INT), ('p', PAIR), packed=1, tagged=1)),
+    'lines': LINES,
+    'bundle': array(LINES, (0, 1)),
     'record': RECORD,
     'deep': DEEP,
     'small': fields('struct', ('one', fields('struct', ('only', bits(LOGIC, 0, 3))))),
@@ -203,7 +208,8 @@ class Part:
         t = self.t
         name = {'Array': 'Array'}.get(t.kind, t.kind)
         kind = {('Logic', True): 'vpiNet', ('Logic', False): 'vpiReg',
-                ('Array', False): 'vpiRegArray', ('Integer', False): 'vpiIntegerVar'}.get(
+                ('Array', False): 'vpiRegArray', ('Array', True): 'vpiNetArray',
+                ('Integer', False): 'vpiIntegerVar'}.get(
                     (name, net), f'vpi{name}{"Net" if net else "Var"}')
         line = f'{"  " * depth}{self.leaf}: {kind} of {t.name or "-"}'
         bounds = ranges(t) if t.packed or t.unpacked else []
@@ -286,6 +292,21 @@ def passed(t):
     return packed(t) or overlay(t)
 
 
+def fixed(t):
+    """What a net of a nettype can hold (6.6.7)."""
+    if container(t) or t.kind == 'String':
+        return False
+    return all(map(fixed, [t.element] if t.unpacked else [m for _, m in t.members]))
+
+
+def netted(t):
+    """What a net of a built-in kind can hold (6.7.1)."""
+    if t.kind == 'Array' or separate(t):
+        return fixed(t) and all(map(netted, [t.element] if t.unpacked else
+                                    [m for _, m in t.members]))
+    return wired(t)
+
+
 # (the source around the object, its path, how the design names it, whether a
 # type can be there, net). {d} declares x with the type; {t} is its text.
 Place = namedtuple('Place', 'source path target fits net', defaults=(False,))
@@ -297,8 +318,12 @@ PLACES = {
     'port': Place('{t} v; child u(v);', 'top.u.x', 'u.x', named),
     'element': Place('{t} x [2:1];', 'top.x', 'x', lambda t: not t.unpacked),
     'field': Place('struct {{ int head; {d}; bit tail; }} x;', 'top.x', 'x', anything),
-    'net': Place('{t} v; wire {d}; assign x = v;', 'top.x', 'v', wired, True),
-    'input': Place('{t} v; child u(v);', 'top.u.x', 'v', wired, True),
+    'net': Place('{v}; wire {d}; assign x = v;', 'top.x', 'v',
+                 lambda t: netted(t) and (t.unpacked or named(t)), True),
+    'input': Place('{v}; child u(v);', 'top.u.x', 'v',
+                   lambda t: netted(t) and (t.unpacked or named(t)), True),
+    'nettype': Place('nettype {t} net_t; {v}; net_t x; assign x = v;', 'top.x', 'v',
+                     lambda t: fixed(t) and not t.unpacked and named(t), True),
     'object': Place('{d};', 'top.x', 'x', anything),
     'argument': Place('', 'x', 'x', passed),
 }
@@ -325,7 +350,7 @@ def case(t, place, row):
         ports = {'child': '', 'port': f'output var {declared}', 'input': f'input {declared}'}
         inside = f'{declared};' if place == 'child' else ''
         head.append(f'module child({ports[place]}); {inside} endmodule')
-    body = [row.source.format(d=declared, t=words)]
+    body = [row.source.format(d=declared, t=words, v=t.declare('v'))]
     asked = 'x' if place in ('argument', 'object') else f'"{row.path}"'
     steps = [*tree.assign(row.target)]
     expected = []

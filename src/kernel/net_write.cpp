@@ -154,8 +154,10 @@ StrengthPublication Scheduler::writeHeldNet(SlotBits target, std::span<const W4>
                                             NetWriteKind kind,
                                             std::optional<StrengthRange> strength) noexcept {
     const auto layout = store_.layout(target.slot);
-    if (layout.domain != Domain::Four || target.elem >= layout.elements)
+    // A net of a user-defined nettype may hold two-state values and reals.
+    if (layout.domain == Domain::Handle || target.elem >= layout.elements)
         return {StrengthError::InvalidTarget};
+    const unsigned stride = layout.domain == Domain::Four ? 2 : 1;
     const std::uint32_t width = target.width == 0 ? layout.width : target.width;
     if (target.lsb > layout.width || width > layout.width - target.lsb)
         return {StrengthError::InvalidTarget};
@@ -167,11 +169,11 @@ StrengthPublication Scheduler::writeHeldNet(SlotBits target, std::span<const W4>
         return {StrengthError::InvalidTarget};
     try {
         markHeld(target.slot, true, false);
-        std::vector<std::uint64_t> words(std::size_t{2} * wordsFor(width), 0);
+        std::vector<std::uint64_t> words(std::size_t{stride} * wordsFor(width), 0);
         if (kind != NetWriteKind::Release)
             for (std::size_t w = 0; w < value.size(); ++w) {
-                words[2 * w] = value[w].a;
-                words[2 * w + 1] = value[w].b;
+                words[stride * w] = value[w].a;
+                if (stride == 2) words[2 * w + 1] = value[w].b;
             }
         Held& h = held_[heldOf_[s]];
         const std::uint64_t first = std::uint64_t{target.elem} * layout.width + target.lsb;
@@ -188,8 +190,9 @@ StrengthPublication Scheduler::writeHeldNet(SlotBits target, std::span<const W4>
                 if (h.owner[1][first + i] != kNoHolder) continue;
                 h.owner[0][first + i] = kDepositHolder;
                 give(h, Hold::Assign, first + i, strength);
-                for (unsigned plane = 0; plane < 2; ++plane)
-                    copyBits(now + plane, 2, target.lsb + i, words.data() + plane, 2, i, 1);
+                for (unsigned plane = 0; plane < stride; ++plane)
+                    copyBits(now + plane, stride, target.lsb + i, words.data() + plane, stride, i,
+                             1);
                 h.deposited = true;
             }
             showHeld(target.slot, target.elem, target.lsb, width);

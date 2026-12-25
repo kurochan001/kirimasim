@@ -190,7 +190,7 @@ TopModule topModule(const ast::InstanceSymbol& top) {
 }
 
 /// The SIR kind of a net (SIR_SPEC.md 3.1), or nullopt for the kinds not
-/// supported yet: interconnect and user-defined nettypes.
+/// supported yet: interconnect.
 std::optional<sir::SlotKind> netKindOf(const ast::NetSymbol& n) {
     switch (n.netType.netKind) {
         case ast::NetType::Wire: return sir::SlotKind::Wire;
@@ -205,6 +205,7 @@ std::optional<sir::SlotKind> netKindOf(const ast::NetSymbol& n) {
         case ast::NetType::Supply1: return sir::SlotKind::Supply1;
         case ast::NetType::UWire: return sir::SlotKind::Uwire;
         case ast::NetType::TriReg: return sir::SlotKind::Trireg;
+        case ast::NetType::UserDefined: return sir::SlotKind::Nettype;
         default: return std::nullopt;
     }
 }
@@ -254,6 +255,8 @@ bool namesNet(const ast::Expression& e) {
             return namesNet(e.as<ast::ElementSelectExpression>().value());
         case ast::ExpressionKind::RangeSelect:
             return namesNet(e.as<ast::RangeSelectExpression>().value());
+        case ast::ExpressionKind::MemberAccess:
+            return namesNet(e.as<ast::MemberAccessExpression>().value());
         case ast::ExpressionKind::Conversion:
             return namesNet(e.as<ast::ConversionExpression>().operand());
         case ast::ExpressionKind::Concatenation:
@@ -269,8 +272,10 @@ bool namesNet(const ast::Expression& e) {
 /// casts and width/sign/state changes remain directional assignments.
 // A delay given with a net declaration assignment is the assignment's
 // (10.3.3); one given without applies to the net's resolved value (28.16).
+// That of a net of a user-defined nettype is its resolution's
+// (resolveNettypeGroup).
 bool netHasOwnDelay(const ast::NetSymbol& n) {
-    return n.getDelay() != nullptr && n.getInitializer() == nullptr;
+    return n.getDelay() != nullptr && n.getInitializer() == nullptr && !isNettypeNet(n);
 }
 
 bool sameIntegralType(const ast::Type& a, const ast::Type& b) {
@@ -328,6 +333,7 @@ sir::SlotKind mergeNetKinds(sir::SlotKind internal, sir::SlotKind external) {
             case K::Supply0: return 6;
             case K::Supply1: return 7;
             case K::Trireg: return 8;
+            case K::Nettype:  // merged with one of its own nettype (shareNettype)
             case K::Var: break;
         }
         return 0;
@@ -1058,19 +1064,6 @@ const ast::Expression* Lowerer::declaredInitializer(const ast::ValueSymbol& v) {
 sir::SlotId Lowerer::structSlots(const ast::ValueSymbol& v, slang::SourceLocation sl) {
     // One slot per innermost member, in declaration order (SIR_SPEC.md 4.2).
     if (auto it = structSlots_.find(&v); it != structSlots_.end()) return it->second;
-    // An input port of an unpacked structure type with no var keyword is
-    // a net to slang (23.2.2.3). It has one source, its connection, and is
-    // kept as the variable that "input var" declares, as the ports of real
-    // and container types are (P1_SUPPORT.md). Other nets of such a type
-    // are not done yet.
-    const auto inputPort = [&] {
-        for (const auto* ref = v.getFirstPortBackref(); ref != nullptr;
-             ref = ref->getNextBackreference())
-            if (ref->port->direction == ast::ArgumentDirection::In) return true;
-        return false;
-    };
-    if (v.kind == ast::SymbolKind::Net && !inputPort())
-        unsupported(sl, "net of an unpacked structure type");
     // The coverage runtime holds the options of a covergroup. A read or an
     // assignment of one member goes there (coverageOptionAccess); slots made
     // here would hold values that it never sees.
@@ -1086,6 +1079,8 @@ sir::SlotId Lowerer::structSlots(const ast::ValueSymbol& v, slang::SourceLocatio
     for (const Leaf& l : leaves)
         newSlot(v, l.path, *l.type, l.dims, sl, !l.initialized);
     structSlots_.emplace(&v, first);
+    if (isNettypeNet(v))
+        noteNettypeNet(v.as<ast::NetSymbol>(), first, static_cast<std::uint32_t>(leaves.size()));
     return first;
 }
 
@@ -1189,6 +1184,9 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
     // P6 M5 (VALUE_SEMANTICS.md 5.7): a trireg holds its value, so it is a
     // strength net even with one driver or none.
     if (trireg) strengthNets_.try_emplace(id, loc(sl));
+    // The leaves of a structure are one net (structSlots).
+    if (kind == sir::SlotKind::Nettype && !recordElement(v.getType()).has_value())
+        noteNettypeNet(v.as<ast::NetSymbol>(), id, 1);
     return id;
 }
 
@@ -1350,6 +1348,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     lowerFreeVariables();
     lowerDpiExports(root);
     declareLateSpecializationStatics(filledVirtualSlots);
+    resolveNettypes();
     // The static-init processes end here: the static variables of blocks
     // inside procedures add to them while the procedures are lowered.
     for (auto& [inst, body] : staticBody_) {
@@ -1849,7 +1848,9 @@ std::map<sir::SlotId, Lowerer::NetWrites> Lowerer::netDrivers() const {
         const sir::ProcessId p{i};
         if (design_.process(p).kind != sir::ProcessKind::Cont) continue;
         for (const sir::SlotRange& w : design_.process(p).writes)
-            if (design_.slot(w.slot).kind != sir::SlotKind::Var) drivers[w.slot].push_back({p, w});
+            if (const auto kind = design_.slot(w.slot).kind;
+                kind != sir::SlotKind::Var && kind != sir::SlotKind::Nettype)
+                drivers[w.slot].push_back({p, w});
     }
     return drivers;
 }
@@ -2358,6 +2359,19 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
             continue;
         const auto& inner = ps.internalSymbol->as<ast::NetSymbol>();
         const ast::Expression* outer = outputPlace(ext);
+        if (isNettypeNet(inner)) {
+            // Nets of matching nettypes are one net (23.3.3); lowerPorts
+            // joins what is not two whole nets.
+            const auto* named = namedSymbol(*outer);
+            if (named == nullptr || !isNettypeNet(*named)) continue;
+            try {
+                if (shareNettype(inner, named->as<ast::NetSymbol>(), outer->sourceRange.start()))
+                    mergedPorts_.insert(conn);
+            } catch (const Unsupported&) {
+                continue;  // already reported
+            }
+            continue;
+        }
         if (outer->kind == ast::ExpressionKind::ElementSelect ||
             outer->kind == ast::ExpressionKind::RangeSelect) {
             // A select stays a port of its own (lowerPorts); its bits pair
@@ -2373,6 +2387,7 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
                                         : nullptr;
             const std::optional<sir::SlotKind> innerKind = netKindOf(inner);
             if (bs == nullptr || bs->kind != ast::SymbolKind::Net || !innerKind ||
+                recordElement(bs->as<ast::NetSymbol>().getType()).has_value() ||
                 inner.getDelay() != nullptr || delayOf(bs->as<ast::NetSymbol>()) != nullptr)
                 continue;
             try {
@@ -2405,7 +2420,40 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
             slots_.contains(&inner))
             continue;
         const slang::SourceLocation sl = outer->sourceRange.start();
+        // The merged net takes the kind that dominates (table 23-1), of
+        // which slang gives the warnings (-Wnet-inconsistent).
+        const auto merge = [&](sir::SlotId root) {
+            const auto outerKind = design_.slot(root).kind;
+            design_.slot(root).kind = mergeNetKinds(*innerKind, outerKind);
+            // P6 M5: a trireg that dominates gives the merged net its charge,
+            // the external one when both are triregs (23.3.3.7).
+            if (design_.slot(root).kind != sir::SlotKind::Trireg)
+                design_.slot(root).charge = 0;
+            else if (outerKind != sir::SlotKind::Trireg)
+                design_.slot(root).charge = triregCharge(inner);
+            if (design_.slot(root).kind == sir::SlotKind::Trireg)
+                strengthNets_.try_emplace(root, loc(sl));
+            mergedSlots_.insert(root);
+        };
         try {
+            if (recordElement(inner.getType()).has_value()) {
+                // Each member of a structure is merged with its own.
+                if (structSlots_.contains(&inner) ||
+                    !inner.getType().isMatching(os->as<ast::NetSymbol>().getType()))
+                    continue;
+                const sir::SlotId first = structSlots(os->as<ast::ValueSymbol>(), sl);
+                std::vector<Leaf> leaves;
+                structLeaves(inner.getType(), "", leaves);
+                const auto path = inner.getHierarchicalPath();
+                for (std::uint32_t k = 0; k < leaves.size(); ++k) {
+                    const sir::SlotId member{first.index() + k};
+                    merge(sir::physicalSlot(design_, member));
+                    design_.names.push_back({path + leaves[k].path, member});
+                }
+                structSlots_.emplace(&inner, first);
+                mergedPorts_.insert(conn);
+                continue;
+            }
             const sir::SlotId s = slotOf(os->as<ast::ValueSymbol>(), sl);
             const sir::SlotId root = sir::physicalSlot(design_, s);
             std::vector<sir::ArrayDim> dims;
@@ -2432,17 +2480,7 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
                 loadPorts_.insert(conn);
                 continue;
             }
-            // slang gives the warnings of table 23-1 (-Wnet-inconsistent).
-            const auto outerKind = design_.slot(root).kind;
-            design_.slot(root).kind = mergeNetKinds(*innerKind, outerKind);
-            // P6 M5: a trireg that dominates gives the merged net its charge,
-            // the external one when both are triregs (23.3.3.7).
-            if (design_.slot(root).kind != sir::SlotKind::Trireg)
-                design_.slot(root).charge = 0;
-            else if (outerKind != sir::SlotKind::Trireg)
-                design_.slot(root).charge = triregCharge(inner);
-            if (design_.slot(root).kind == sir::SlotKind::Trireg)
-                strengthNets_.try_emplace(root, loc(sl));
+            merge(root);
             sir::SlotId view = s;
             if (!sameBounds) {
                 view = newSlot(inner, "", inner.getType(), {}, sl);
@@ -2453,7 +2491,6 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
             }
             slots_.emplace(&inner, view);
             mergedPorts_.insert(conn);
-            mergedSlots_.insert(root);
         } catch (const Unsupported&) {
             continue;  // already reported
         }
@@ -2532,6 +2569,7 @@ void Lowerer::aliasNets(const ast::NetAliasSymbol& alias) {
     const std::span<const ast::Expression* const> refs = alias.getNetReferences();
     std::vector<const ast::NetSymbol*> named;
     try {
+        if (aliasNettypes(alias)) return;
         std::vector<const ast::NetSymbol*> nets;
         std::optional<sir::SlotId> shared;
         bool whole = true;
@@ -2540,7 +2578,7 @@ void Lowerer::aliasNets(const ast::NetAliasSymbol& alias) {
             // see its delayed value, and the other members do not (O16).
             const ast::Symbol* s = namedSymbol(*e);
             if (s == nullptr || s->kind != ast::SymbolKind::Net ||
-                s->as<ast::NetSymbol>().getType().getCanonicalType().isUnpackedArray() ||
+                isAggregate(s->as<ast::NetSymbol>().getType()) ||
                 delayOf(s->as<ast::NetSymbol>()) != nullptr) {
                 whole = false;
                 break;
@@ -2579,7 +2617,7 @@ void Lowerer::aliasNets(const ast::NetAliasSymbol& alias) {
                 shape.push_back(type->getFixedRange().width());
                 type = &type->getArrayElementType()->getCanonicalType();
             }
-            if (!shape.empty()) shape.push_back(type->getBitWidth());
+            if (!shape.empty()) shape.push_back(type->getBitstreamWidth());
             return shape;
         };
         const auto shape = shapeOf(*refs.front());
@@ -2594,9 +2632,13 @@ void Lowerer::aliasNets(const ast::NetAliasSymbol& alias) {
         for (const ast::Expression* e : refs) {
             named.clear();
             aliasMemberNets(*e, named);
-            for (const ast::NetSymbol* n : named)
-                slotOf(*n, sl);
-            auto bits = aliasBits(*e);
+            for (const ast::NetSymbol* n : named) {
+                if (recordElement(n->getType()).has_value())
+                    structSlots(*n, sl);
+                else
+                    slotOf(*n, sl);
+            }
+            auto bits = staticNetBits(*e);
             if (!bits) {
                 report(sl, "an alias of a member that names no fixed bits of nets");
                 return;
@@ -2617,73 +2659,6 @@ void Lowerer::aliasNets(const ast::NetAliasSymbol& alias) {
     } catch (const Unsupported&) {
         return;  // already reported
     }
-}
-
-std::optional<std::pair<sir::SlotId, std::vector<std::uint32_t>>>
-Lowerer::aliasElements(const ast::Expression& e) {
-    // The elements an unpacked member names, by their declaration-order
-    // ordinals, from the left bound of each dimension: a whole array of
-    // nets, an element of it that is itself an array, or a slice (7.4.6).
-    if (e.kind == ast::ExpressionKind::ElementSelect ||
-        e.kind == ast::ExpressionKind::RangeSelect) {
-        const ast::Expression& value = e.kind == ast::ExpressionKind::ElementSelect
-                                           ? e.as<ast::ElementSelectExpression>().value()
-                                           : e.as<ast::RangeSelectExpression>().value();
-        if (!value.type->getCanonicalType().isUnpackedArray()) return std::nullopt;
-        auto base = aliasElements(value);
-        if (!base) return std::nullopt;
-        const auto range = value.type->getFixedRange();
-        const auto width = static_cast<std::uint64_t>(range.width());
-        if (width == 0 || base->second.size() % width != 0) return std::nullopt;
-        const auto chunk = base->second.size() / width;
-        std::optional<std::int64_t> first, last;
-        if (e.kind == ast::ExpressionKind::ElementSelect) {
-            first = last = constInt(e.as<ast::ElementSelectExpression>().selector());
-        } else {
-            const auto& select = e.as<ast::RangeSelectExpression>();
-            if (select.getSelectionKind() != ast::RangeSelectionKind::Simple) return std::nullopt;
-            first = constInt(select.left());
-            last = constInt(select.right());
-        }
-        if (!first || !last || *first < range.lower() || *first > range.upper() ||
-            *last < range.lower() || *last > range.upper())
-            return std::nullopt;
-        const auto position = [&](std::int64_t index) {
-            return static_cast<std::uint64_t>(range.left <= range.right ? index - range.left
-                                                                        : range.left - index);
-        };
-        const auto from = std::min(position(*first), position(*last));
-        const auto to = std::max(position(*first), position(*last));
-        std::vector<std::uint32_t> result(
-            base->second.begin() + static_cast<std::ptrdiff_t>(from * chunk),
-            base->second.begin() + static_cast<std::ptrdiff_t>((to + 1) * chunk));
-        return std::pair{base->first, std::move(result)};
-    }
-    const ast::Symbol* s = namedSymbol(e);
-    if (s == nullptr || s->kind != ast::SymbolKind::Net) return std::nullopt;
-    const auto found = slots_.find(s);
-    if (found == slots_.end()) return std::nullopt;
-    const auto slot = sir::physicalSlot(design_, found->second);
-    std::vector<std::uint32_t> all(sir::elementCount(design_.slot(slot)));
-    std::iota(all.begin(), all.end(), 0U);
-    return std::pair{slot, std::move(all)};
-}
-
-std::optional<std::vector<sir::SlotRange>> Lowerer::aliasBits(const ast::Expression& e) {
-    // An unpacked member: its elements in order (7.6 matches arrays element
-    // by element), each from its least significant bit.
-    if (e.type->getCanonicalType().isUnpackedArray()) {
-        const auto elements = aliasElements(e);
-        if (!elements) return std::nullopt;
-        const auto& storage = design_.slot(elements->first);
-        if (!sir::isIntegral(storage.type) || !sir::isFourState(storage.type)) return std::nullopt;
-        std::vector<sir::SlotRange> result;
-        for (const auto element : elements->second)
-            for (std::uint32_t bit = 0; bit < storage.type.width; ++bit)
-                result.push_back({elements->first, element, 1, bit, 1});
-        return result;
-    }
-    return staticNetBits(e);
 }
 
 bool Lowerer::hasClassStatics(const ast::ClassType& type) {
@@ -2804,6 +2779,14 @@ void Lowerer::declareScope(const ast::Scope& scope) {
             case ast::SymbolKind::FormalArgument:  // an output argument of a checker
             case ast::SymbolKind::Net: {
                 const auto& v = member.as<ast::ValueSymbol>();
+                // A net has the defaults of its members alone, and only one
+                // of a user-defined nettype has them (6.7.3).
+                const bool net = member.kind == ast::SymbolKind::Net;
+                const auto initialized = [&](const ast::ValueSymbol& value) {
+                    if (net) return isNettypeNet(value) && hasMemberDefaults(value.getType());
+                    return declaredInitializer(value) != nullptr ||
+                           hasMemberDefaults(value.getType()) || isFreeVariable(value);
+                };
                 try {
                     if (isFreeVariable(v)) declareFreeVariable(v.as<ast::VariableSymbol>());
                     if (recordContainer(v.getType()).has_value()) {
@@ -2817,19 +2800,13 @@ void Lowerer::declareScope(const ast::Scope& scope) {
                         // One slot per member; the initial value or the
                         // members' defaults (7.2.2) in static-init.
                         const sir::SlotId first = structSlots(v, v.location);
-                        if (member.kind != ast::SymbolKind::Net &&
-                            (declaredInitializer(v) != nullptr || hasMemberDefaults(v.getType()) ||
-                             isFreeVariable(v)))
-                            lowerStaticInit(member.as<ast::VariableSymbol>(), first, v.location);
+                        if (initialized(v)) lowerStaticInit(v, first, v.location, net);
                         break;
                     }
                     const sir::SlotId s = slotOf(v, v.location);
                     // A net's initializer is a continuous assignment
                     // (10.3.1), lowered with the processes.
-                    if (member.kind != ast::SymbolKind::Net &&
-                        (declaredInitializer(v) != nullptr || hasMemberDefaults(v.getType()) ||
-                         isFreeVariable(v)))
-                        lowerStaticInit(member.as<ast::VariableSymbol>(), s, v.location);
+                    if (initialized(v)) lowerStaticInit(v, s, v.location, net);
                 } catch (const Unsupported&) {
                     continue;  // already reported
                 }
@@ -2963,6 +2940,7 @@ void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
             case ast::SymbolKind::Parameter:        // constants, used where they are named
             case ast::SymbolKind::TypeParameter:
             case ast::SymbolKind::TypeAlias:
+            case ast::SymbolKind::NetType:  // used where a net names it
             case ast::SymbolKind::ForwardingTypedef:
             case ast::SymbolKind::TransparentMember:  // an enum value made visible
             case ast::SymbolKind::Genvar:             // used up by elaboration
@@ -2989,6 +2967,23 @@ void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
             case ast::SymbolKind::Net: {
                 const auto& n = member.as<ast::NetSymbol>();
                 const ast::Expression* init = n.getInitializer();
+                if (init != nullptr && isAggregate(n.getType()) &&
+                    (structSlots_.contains(&n) || slots_.contains(&n))) {
+                    lowerCont(
+                        processName(prefix, "assign"), n.location, n,
+                        [&] {
+                            Storage dst;
+                            dst.slot =
+                                structSlots_.contains(&n) ? structSlots_.at(&n) : slots_.at(&n);
+                            Stores stores;
+                            SizeCheck sizes(*this, *init, n.location);
+                            assignAggregate(dst, n.getType(), *init, stores, n.location);
+                            sizes.whenFits(n.location,
+                                           [&] { flushStores(stores, false, n.location); });
+                        },
+                        driveLevels(n.getDriveStrength()), n.getDelay());
+                    continue;
+                }
                 const auto it = slots_.find(&n);
                 if (init == nullptr || it == slots_.end()) continue;  // none, or reported
                 const sir::SlotId s = it->second;
@@ -2997,8 +2992,6 @@ void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
                 lowerCont(
                     processName(prefix, "assign"), n.location, n,
                     [&] {
-                        if (!design_.slot(s).dims.empty())
-                            unsupported(n.location, "assignment to a whole unpacked array");
                         // The type first: lowering the value may add slots,
                         // which moves the table.
                         const sir::Type t = design_.slot(s).type;
@@ -3133,6 +3126,11 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
                    "signals");
             continue;
         }
+        try {
+            if (joinNettypePort(ps, *ext)) continue;
+        } catch (const Unsupported&) {
+            continue;  // reported
+        }
         // An inout port declared by a port expression, ".p(v[5:2])", joins
         // the bits it names to the connection's (23.2.2.1, 23.3.3), as an
         // inout port of a whole net does. slang gives each part of a
@@ -3142,8 +3140,8 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
             ps.direction == ast::ArgumentDirection::InOut && inner != nullptr &&
             inner->kind != ast::ExpressionKind::NamedValue) {
             netPortCandidates_.push_back({sir::ProcessId{sir::kNone}, sir::SlotId{sir::kNone},
-                                          outputPlace(ext), loc(ext->sourceRange.start()), &ps,
-                                          inner});
+                                          nullptr, outputPlace(ext), loc(ext->sourceRange.start()),
+                                          &ps, inner});
             continue;
         }
         const ast::Symbol* internal = ps.internalSymbol;
@@ -3151,6 +3149,11 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
             report(ps.location, "port connected to an expression inside the module");
             continue;
         }
+        // With a net of a user-defined nettype on one side alone, a port is a
+        // continuous assignment (23.3.3).
+        const auto* outerSymbol = outputPlace(ext)->getSymbolReference();
+        const bool nettype =
+            isNettypeNet(*internal) || (outerSymbol != nullptr && isNettypeNet(*outerSymbol));
         const slang::SourceLocation sl = ext->sourceRange.start();
         // A part of a multi-port has no name of its own.
         const std::string name =
@@ -3176,7 +3179,7 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
         // (4.9.6, approved MOS/port contract 4).
         const std::size_t before = design_.processes.size();
         const bool betweenNets =
-            internal->kind == ast::SymbolKind::Net &&
+            !nettype && internal->kind == ast::SymbolKind::Net &&
             namesNet(ps.direction != ast::ArgumentDirection::In ? *outputPlace(ext) : *ext);
         switch (ps.direction) {
             case ast::ArgumentDirection::In:
@@ -3222,8 +3225,9 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
                 // either direction of value assignment (MOS/port contract 4).
                 // A net with a delay is joined by its private net (delayNets).
                 if (internal->kind == ast::SymbolKind::Net)
-                    netPortCandidates_.push_back(
-                        {sir::ProcessId{sir::kNone}, s, outputPlace(ext), loc(sl), &ps});
+                    netPortCandidates_.push_back({sir::ProcessId{sir::kNone}, s,
+                                                  &internal->as<ast::NetSymbol>(), outputPlace(ext),
+                                                  loc(sl), &ps});
                 else
                     report(ps.location, "inout port");
                 break;
@@ -3239,7 +3243,8 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
             netPorts_.insert(static_cast<sir::ProcessId>(before));
             if (internal->as<ast::NetSymbol>().getDelay() == nullptr) {
                 NetPortCandidate candidate{sir::ProcessId{static_cast<std::uint32_t>(before)}, s,
-                                           outputPlace(ext), loc(sl)};
+                                           &internal->as<ast::NetSymbol>(), outputPlace(ext),
+                                           loc(sl)};
                 if (loadPorts_.contains(conn)) {
                     candidate.load = &ps;
                     candidate.instance = instanceIds_.at(&child);
@@ -3343,10 +3348,25 @@ void Lowerer::lowerStructPort(const ast::InstanceSymbol& child, const ast::PortS
         case ast::ArgumentDirection::Out:
             lowerCont(name, sl, child, [&] { storeOutput(inner, ext, sl); });
             break;
-        case ast::ArgumentDirection::InOut: report(ps.location, "inout port"); break;
+        case ast::ArgumentDirection::InOut:
+            if (inner.kind != ast::SymbolKind::Net || isNettypeNet(inner))
+                report(ps.location, "inout port");
+            break;
         case ast::ArgumentDirection::Ref: report(ps.location, "ref port"); break;
     }
     setProgramOutputOwner(child, ps, before);
+    // Between nets the bits are joined where that shows, as those of a
+    // vector are (connectPartialNetPorts).
+    if (inner.kind != ast::SymbolKind::Net || isNettypeNet(inner)) return;
+    const auto& outer = *outputPlace(&ext);
+    const bool inout = ps.direction == ast::ArgumentDirection::InOut;
+    const bool carried = design_.processes.size() > before;
+    if (!inout && (!carried || !namesNet(outer))) return;
+    netPortCandidates_.push_back(
+        {carried ? sir::ProcessId{static_cast<std::uint32_t>(before)} : sir::ProcessId{sir::kNone},
+         structSlots(inner, sl), &inner.as<ast::NetSymbol>(), &outer, loc(sl),
+         inout ? &ps : nullptr});
+    if (carried) netPorts_.insert(static_cast<sir::ProcessId>(before));
 }
 
 void Lowerer::pullUnconnected(const ast::InstanceSymbol& child, const ast::PortSymbol& ps) {
@@ -3572,6 +3592,15 @@ void Lowerer::lowerPassive(const ast::PrimitiveInstanceSymbol& g, const std::str
     connection.owner = conditional ? first : sir::ProcessId{sir::kNone};
     const auto name = primitiveName(g, prefix, "switch");
     // tran and rtran take no delay (28.8).
+    try {
+        std::optional<bool> onAt;
+        if (conditional)
+            onAt = edgeKind == sir::StrengthEdgeKind::Tranif1 ||
+                   edgeKind == sir::StrengthEdgeKind::Rtranif1;
+        if (joinNettypeSwitch(g, name, onAt)) return;
+    } catch (const Unsupported&) {
+        return;  // reported
+    }
     const auto table = conditional ? gateTable(g, name, sl) : std::nullopt;
     connection.delayed = g.getDelay() != nullptr || table.has_value();
     lowerCont(name, sl, g, [&] {
@@ -3993,9 +4022,8 @@ std::array<std::optional<std::uint64_t>, 3> Lowerer::delayTicks3(const ast::Timi
     return d;
 }
 
-template <typename F>
 void Lowerer::lowerCont(const std::string& name, slang::SourceLocation sl,
-                        const ast::Symbol& evalAt, F&& body,
+                        const ast::Symbol& evalAt, slang::function_ref<void()> body,
                         std::pair<std::uint8_t, std::uint8_t> strength,
                         const ast::TimingControl* delay, std::optional<sir::SlotId> table) {
     sir::Process p;
@@ -4221,8 +4249,8 @@ void Lowerer::checkStaticInitOrder() {
     }
 }
 
-void Lowerer::lowerStaticInit(const ast::VariableSymbol& v, sir::SlotId slot,
-                              slang::SourceLocation sl, bool membersOnly) {
+void Lowerer::lowerStaticInit(const ast::ValueSymbol& v, sir::SlotId slot, slang::SourceLocation sl,
+                              bool membersOnly) {
     ensureStaticInit(v, sl);
     Body saved = std::move(b_);
     b_ = std::move(staticBody_[instance_]);
@@ -4236,7 +4264,7 @@ void Lowerer::lowerStaticInit(const ast::VariableSymbol& v, sir::SlotId slot,
     };
     try {
         if (isFreeVariable(v) && declaredInitializer(v) == nullptr) {
-            randomInitial(v, sl);
+            randomInitial(v.as<ast::VariableSymbol>(), sl);
         } else if (const auto record = recordContainer(v.getType())) {
             Storage dst;
             dst.slot = slot;
@@ -4268,7 +4296,8 @@ void Lowerer::lowerStaticInit(const ast::VariableSymbol& v, sir::SlotId slot,
     }
     // In the order of the stores: a subroutine lowered while this initial
     // value is (slotOf) puts its static variables' stores first.
-    if (!membersOnly) staticInits_.emplace_back(&v, staticInit_.at(instance_));
+    if (!membersOnly)
+        staticInits_.emplace_back(&v.as<ast::VariableSymbol>(), staticInit_.at(instance_));
     restore();
 }
 

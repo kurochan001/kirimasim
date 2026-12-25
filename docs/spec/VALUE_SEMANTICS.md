@@ -253,7 +253,7 @@ Rewritten and approved 2026-10-16.
 ### 5.1 Scope in P1
 
 - Covered: drive strengths of continuous assignments and net declaration assignments (10.3.4), output strengths of built-in gates and user-defined primitives (28.3.2, chapter 29; 5.8, 5.9), `pullup` and `pulldown` (28.10), strengths of `tri0`, `tri1`, `supply0` and `supply1` (28.15), resolution of `wand`, `triand`, `wor` and `trior` (6.6.3, 28.12.4).
-- The [closed P1 scope](P1_SCOPE.md) covers the specified MOS and bidirectional switch subsets. Broader switch modeling and strength reduction (28.7 to 28.9, 28.13, 28.14) are P6 work. `trireg` (5.7) and user-defined nettypes (6.6.7) are outside this strength subset; P6 M5 adds `trireg` (5.7).
+- The [closed P1 scope](P1_SCOPE.md) covers the specified MOS and bidirectional switch subsets. Broader switch modeling and strength reduction (28.7 to 28.9, 28.13, 28.14) are P6 work. `trireg` (5.7) and user-defined nettypes (6.6.7) are outside this strength subset; P6 M5 adds `trireg` (5.7), and 5.10 gives the values of nettypes.
 - Display with `%v` follows SYSTEM_TASKS.md 3.10 and approved MOS/switch contract 8 (complete captured intervals).
 
 ### 5.2 The strength scale and signals
@@ -410,6 +410,15 @@ Approved 2026-10-17.
   - **Difference from Icarus 13.0:** in a UDP with the data terminal before the clock (a D flip-flop capturing on the rising edge), when one assignment makes data and clock 1 at once, Icarus 13.0 evaluated the clock's edge with the previous value of the data (checked 2026-10-17). By this rule the data is processed first, so the new value is captured. Tests that depend on simultaneous changes are made `:nondeterministic: yes`.
 - The drive strength and resolution of the output are the same as gates (5.3, 5.8). Delays follow SCHEDULER_SPEC.md 12.
 - The meaning of table matching is set in one place, the reference implementation in `valsem`, and the kernel's implementation is cross-checked with it.
+
+### 5.10 Nets of user-defined nettypes
+
+Approved 2026-12-25 ([proposal](../notes/nettypes-proposal.md)).
+
+- The value of such a net is what the resolution function of its nettype returns for the values of its drivers (checked: 6.6.7). There are no strengths, and the rules of 5.2 to 5.5 do not apply.
+- A driver that has not been assigned yet has the default of the data type, with the initial values that its members declare.
+- Without a function the net has the value of its one driver, or the default above when it has none.
+- A net that switches cut off from every driver has the value that the function returns for no drivers.
 
 ## 6. Points where checking the standard showed the design specification was different
 

@@ -637,6 +637,7 @@ interrupt checkpoints (16), time-zero ordering and SCC limits.
 
     So pulses shorter than the delay disappear (inertial delay).
   - A delay given in a net declaration (`wire #10 w;`) delays **every** change to that net. The delay of a continuous assignment written with the declaration (`wire #10 w = a;`) is the delay of that continuous assignment only, and is not added to other drivers. For a continuous assignment written with the declaration of a vector net, the rise and fall delays are not applied bit by bit (checked: 10.3.3).
+  - A net of a user-defined nettype takes one delay, for every change of its value (checked: 10.3.3). The steps above then hold for the whole net: one value of all its members is due at most, and a new one takes its place (approved 2026-12-25; SIR_SPEC.md 3.6, 5.4).
 - Details of choosing delays (approved 2026-10-17):
   - "Changes to z" for a continuous assignment of a vector net is read as every bit becoming z (interpretation; 10.3.3 does not describe the case where only some bits of the vector become z).
   - Continuous assignments of scalar nets, and outputs of gates and UDPs, use the rise delay on becoming 1, the fall delay on 0, the turn-off delay on z, and the smallest of the given delays on x (and L, H) (checked: 28.16, Table 28-9; L and H are 28.6).

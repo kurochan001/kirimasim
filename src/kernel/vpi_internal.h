@@ -60,6 +60,11 @@ constexpr bool netType(int kind) noexcept {
         default: return false;
     }
 }
+/// A structure or a union, packed or not.
+constexpr bool structured(int kind) noexcept {
+    return kind == vpiStructVar || kind == vpiStructNet || kind == vpiUnionVar ||
+           kind == vpiUnionNet;
+}
 /// An object of a net, or of a part of one, that vpi_put_value writes. A port,
 /// a terminal or a driver has the binding of its net too, but is none (38.34).
 constexpr bool writableNet(int kind) noexcept {
@@ -815,6 +820,9 @@ struct Vpi::Impl {
     bool transferArray(vpiHandle, p_vpi_arrayvalue, const PLI_INT32* indices, PLI_UINT32 count,
                        bool writing);
     bool write(const VpiObjectInfo&, const VpiValue&, int flag);
+    /// Whether the bits are all of an element of a slot.
+    bool wholeElement(const SlotBits&) const;
+    bool writesNet(const VpiObjectInfo&) const;
     const char* unforceable(const VpiObjectInfo&);
     void writeConcatenation(vpiHandle, p_vpi_value, PLI_INT32 mode);
     bool writeQuietly(const VpiObjectInfo&, const VpiValue&);

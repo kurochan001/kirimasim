@@ -13,7 +13,8 @@ import random
 
 DEPOSIT, INERTIAL, FORCE, RELEASE = 1, 2, 5, 6
 
-STRUCT = 'typedef struct packed {logic [2:0] h; logic [1:0][1:0] m; logic l;} parts;'
+STRUCT = '''typedef struct packed {logic [2:0] h; logic [1:0][1:0] m; logic l;} parts;
+typedef struct {logic [7:0] a; parts p;} record;'''
 # shape: the type, the unpacked dimensions, the width of an element, the
 # elements, and the parts: how the source spells one, the name of its object
 # with the indices after it, and its width.
@@ -39,7 +40,14 @@ SHAPES = {
                [('', '', (), 8), ('.h', '.h', (), 3), ('.m', '.m', (), 4), ('.m[1]', '.m', (1,), 2),
                 ('.m[1][0]', '.m[1]', (0,), 1), ('.l', '.l', (), 1)]),
     'structs': ('parts', '[1:0]', 8, ['[1]', '[0]'],
-                [('[0]', '[0]', (), 8), ('[1].m[0]', '[1].m', (0,), 2)])}
+                [('[0]', '[0]', (), 8), ('[1].m[0]', '[1].m', (0,), 2)]),
+    # Each member of an unpacked structure is a net (6.7.1).
+    'record': ('record', '', 8, ['.a', '.p'],
+               [('.a', '.a', (), 8), ('.a[3]', '.a', (3,), 1), ('.a[5:2]', None, (), 4),
+                ('.p', '.p', (), 8), ('.p.m[1]', '.p.m', (1,), 2)]),
+    'records': ('record', '[1:0]', 8, ['[1].a', '[1].p', '[0].a', '[0].p'],
+                [('[1].p', '[1].p', (), 8), ('[0].a[2]', '[0].a', (2,), 1),
+                 ('[1].a[6:1]', None, (), 6), ('[0].p.l', '[0].p.l', (), 1)])}
 # The net, and the ways it is driven by x and y.
 DRIVERS = {
     'one': ('wire', ['assign {n} = {x};']),
@@ -77,9 +85,7 @@ class Design:
                'assign o = i;', 'endmodule', 'module top;',
                f'logic [{self.total - 1}:0] x, y;', 'int changed = 0, wanted = 0;']
         for net in 'ns':
-            data = self.type if self.type != 'parts' else 'logic [7:0]'
-            whole = f'{self.kind} {"logic" + data[5:] if self.type != "parts" else "parts"}'
-            out.append(f'{whole} {net} {self.dims};')
+            out.append(f'{self.kind} {self.type} {net} {self.dims};')
             for i, element in enumerate(self.elements):
                 high = self.total - 1 - i * self.width
                 part = f'[{high}:{high - self.width + 1}]'
@@ -200,10 +206,7 @@ def deposited(shape, drivers):
     # A change of one driver of the net, or of nothing but another net.
     for part in d.parts:
         spelling, width = part[0], part[3]
-        high = '' if d.elements == [''] else spelling[:spelling.index(']') + 1]
-        if shape == 'arrays':
-            high = spelling[:6]
-        at = d.elements.index(high)
+        at = next(i for i, e in enumerate(d.elements) if spelling.startswith(e))
         low = d.total - (at + 1) * d.width
         for way in ways(part):
             for delay in (DEPOSIT, INERTIAL):

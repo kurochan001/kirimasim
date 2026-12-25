@@ -44,6 +44,7 @@ struct VpiBinding {
     bool (*read)(const VpiBinding&, std::span<W4>) = nullptr;
     bool (*write)(const VpiBinding&, std::span<const W4>) = nullptr;
     bool netWritable = false;      ///< A net, or a part or an element of one, that VPI may write.
+    bool atomic = false;           ///< A net of a user-defined nettype, written only whole (6.6.7).
     std::uint64_t generation = 0;  ///< Owner-checked activation generation for transient views.
     /// Compare live activation locations without evaluating an argument or reading the value.
     bool (*sameActivation)(const VpiBinding&, const VpiBinding&) = nullptr;
