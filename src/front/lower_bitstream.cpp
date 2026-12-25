@@ -159,6 +159,24 @@ public:
         }
     }
 
+    /// The bits of the elements that a with range names (11.4.14.4): of
+    /// elements that do not exist, the value of 7.4.5. When their number is
+    /// known and `apart`, no queue is needed.
+    void addRange(const StreamOperand& operand, bool apart = false) {
+        const auto& type = operand.operand->type->getCanonicalType();
+        const auto held = lower_.bitOperand(*operand.operand, sl_);
+        const auto walk = type.hasFixedRange() ? ArrayWalk{} : lower_.arrayWalk(type, held, sl_);
+        const auto range = lower_.streamRange(operand, walk.container, sl_);
+        if (!apart) flush();
+        range.each(
+            lower_, apart,
+            [&](const StreamRange::Element& k) {
+                addElement(range, walk, held, k);
+                if (!apart) flush();
+            },
+            sl_);
+    }
+
     /// The bits of another stream, a queue of units of this one's width.
     void addUnits(const Val& queue) {
         flush();
@@ -180,6 +198,22 @@ public:
     }
 
 private:
+    void addElement(const StreamRange& range, const ArrayWalk& walk, const ArrayItem& array,
+                    const StreamRange::Element& k) {
+        const auto& type = *range.element;
+        if (!range.fixed) {
+            add(type, walk.item(lower_, range.index(lower_, k, sl_), sl_));
+        } else if (const auto* at = std::get_if<Storage>(&array)) {
+            add(type, part(range.place(lower_, *at, k, sl_), type));
+        } else {
+            // The packed value of an element of a container.
+            const auto& whole = std::get<Val>(array);
+            add(type, lower_.emit(Op::IdxPartsel,
+                                  integral(sir::isFourState(whole.type), false, range.width),
+                                  {whole.op, range.bit(lower_, k, sl_).op}, sl_));
+        }
+    }
+
     ArrayItem part(Storage at, const ast::Type& type) {
         if (isAggregate(type) || recordContainer(type).has_value()) return at;
         return lower_.loadStorage(at, sl_);
@@ -740,8 +774,9 @@ Lowerer::BitSource Lowerer::bitsOf(const ast::Expression& e, const ast::Type& ta
 Val Lowerer::streamBits(const ast::StreamingConcatenationExpression& s, slang::SourceLocation sl) {
     BitWriter writer(*this, sir::u4(1), sl);
     for (const auto& se : s.streams()) {
-        if (se.withExpr != nullptr) unsupported(sl, "streaming with a with clause");
-        if (se.operand->kind == ast::ExpressionKind::Streaming)
+        if (se.withExpr != nullptr)
+            writer.addRange(se);
+        else if (se.operand->kind == ast::ExpressionKind::Streaming)
             writer.addUnits(
                 streamBits(se.operand->as<ast::StreamingConcatenationExpression>(), sl));
         else
@@ -756,6 +791,12 @@ Val Lowerer::bitstreamOf(const ast::Expression& e, slang::SourceLocation sl) {
     if (!e.type->isFixedSize()) unsupported(sl, "streaming of a value of this type");
     BitWriter writer(*this, sir::u4(1), sl);
     writer.add(*e.type, bitOperand(e, sl));
+    return writer.finish().value;
+}
+
+Val Lowerer::rangeBits(const StreamOperand& operand, slang::SourceLocation sl) {
+    BitWriter writer(*this, sir::u4(1), sl);
+    writer.addRange(operand, true);
     return writer.finish().value;
 }
 

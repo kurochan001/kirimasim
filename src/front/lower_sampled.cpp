@@ -374,7 +374,7 @@ void Lowerer::bindCheckerReads(const ast::Statement& body, SampleReads& reads) {
                     return;
                 case ast::ExpressionKind::Streaming:
                     for (const auto& part : e.as<ast::StreamingConcatenationExpression>().streams())
-                        target(*part.operand);
+                        target(part.withExpr ? *part.withExpr : *part.operand);
                     return;
                 case ast::ExpressionKind::SimpleAssignmentPattern:
                     for (const auto* part :

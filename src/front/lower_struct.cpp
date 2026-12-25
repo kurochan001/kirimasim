@@ -70,6 +70,17 @@ Lowerer::Storage Lowerer::leafAt(Storage s, std::uint32_t off) {
     return s;
 }
 
+Lowerer::Storage Lowerer::selectMember(Storage s, const ast::Type& container,
+                                       std::vector<sir::Operand> select, slang::SourceLocation sl) {
+    if (s.selects.empty()) {
+        s.selectsAt = sl;
+        s.family = containerLeaves(container);
+        s.familyFirst = s.object ? s.field.index : s.frame ? s.var.index() : s.slot.index();
+    }
+    s.selects.push_back(std::move(select));
+    return s;
+}
+
 Lowerer::Storage Lowerer::withIndex(Storage s, std::int64_t index) {
     s.elem.push_back(constant(sir::s2(64), static_cast<std::uint64_t>(index)).op);
     s.constIdx.push_back(index);
@@ -304,15 +315,7 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
                 select = {containerIndex(es.selector(), member, member.type, sl).op};
             } else
                 select = {lowerExpr(es.selector()).op};
-            if (base->selects.empty()) {
-                base->selectsAt = sl;
-                base->family = containerLeaves(*es.value().type);
-                base->familyFirst = base->object  ? base->field.index
-                                    : base->frame ? base->var.index()
-                                                  : base->slot.index();
-            }
-            base->selects.push_back(std::move(select));
-            return base;
+            return selectMember(std::move(*base), *es.value().type, std::move(select), sl);
         }
     }
     if (e.kind == ast::ExpressionKind::ElementSelect) {

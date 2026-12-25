@@ -2004,7 +2004,7 @@ void Lowerer::lowerFreeVariables() {
                 }
                 if (const auto* stream = left.as_if<ast::StreamingConcatenationExpression>()) {
                     for (const auto& part : stream->streams())
-                        self(self, *part.operand);
+                        self(self, part.withExpr ? *part.withExpr : *part.operand);
                     return;
                 }
                 staticPrefix(left, [&](const sir::SlotRange& range) {

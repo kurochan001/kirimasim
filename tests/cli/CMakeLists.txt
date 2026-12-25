@@ -940,6 +940,12 @@ add_test(NAME cli/nested_patterns
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/nested_patterns PROPERTIES LABELS Cli)
 
+# IEEE 1800-2023 11.4.14.4: ranges of arrays in streaming concatenations.
+add_test(NAME cli/stream_ranges
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_stream_range_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/stream_ranges PROPERTIES LABELS Cli)
+
 add_test(NAME cli/associative_pattern
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_struct_container_pattern_tests.py
         $<TARGET_FILE:kirimasim> associative_pattern)

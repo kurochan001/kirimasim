@@ -43,10 +43,11 @@ Val Lowerer::lowerStream(const ast::StreamingConcatenationExpression& s, slang::
     std::uint32_t width = 0;
     bool four = false;
     for (const auto& se : s.streams()) {
-        if (se.withExpr != nullptr) unsupported(sl, "streaming with a with clause");
         const ast::Expression& op = *se.operand;
         Val v;
-        if (op.kind == ast::ExpressionKind::Streaming)
+        if (se.withExpr != nullptr)
+            v = rangeBits(se, sl);
+        else if (op.kind == ast::ExpressionKind::Streaming)
             v = lowerStream(op.as<ast::StreamingConcatenationExpression>(), sl);
         else
             v = bitstreamOf(op, sl);
@@ -154,16 +155,13 @@ void Lowerer::unpackParts(const ast::StreamingConcatenationExpression& s, const 
     });
     if (!nested) {
         // The whole value, to the targets as one concatenation.
-        for (const auto& se : s.streams()) {
-            if (se.withExpr != nullptr) unsupported(sl, "streaming with a with clause");
-            bitstreamPlaces(*se.operand, places, sl);
-        }
+        for (const auto& se : s.streams())
+            streamPlaces(se, places, sl);
         parts.push_back(src);
         return;
     }
     std::uint32_t taken = 0;
     for (const auto& se : s.streams()) {
-        if (se.withExpr != nullptr) unsupported(sl, "streaming with a with clause");
         const ast::Expression& op = *se.operand;
         const std::size_t first = places.size();
         std::uint32_t width = 0;
@@ -171,7 +169,7 @@ void Lowerer::unpackParts(const ast::StreamingConcatenationExpression& s, const 
             const auto& inner = op.as<ast::StreamingConcatenationExpression>();
             width = static_cast<std::uint32_t>(inner.getBitstreamWidth());
         } else {
-            bitstreamPlaces(op, places, sl);
+            streamPlaces(se, places, sl);
             for (std::size_t k = first; k < places.size(); ++k)
                 width += places[k].type.width;
         }
@@ -187,6 +185,15 @@ void Lowerer::unpackParts(const ast::StreamingConcatenationExpression& s, const 
             share = reverseBlocks(share, inner.getSliceSize(), false, sl);
         unpackParts(inner, share, places, parts, sl);
     }
+}
+
+void Lowerer::streamPlaces(const StreamOperand& operand, std::vector<Place>& out,
+                           slang::SourceLocation sl) {
+    if (operand.withExpr == nullptr) return bitstreamPlaces(*operand.operand, out, sl);
+    RangeTarget target(*this, operand, sl);
+    target.prepare();
+    target.range().each(
+        *this, true, [&](const StreamRange::Element& k) { target.places(k, out); }, sl);
 }
 
 void Lowerer::bitstreamPlaces(const ast::Expression& e, std::vector<Place>& out,
@@ -247,10 +254,11 @@ Lowerer::Place Lowerer::concatPlace(std::vector<Place> parts, Type like, slang::
 bool Lowerer::dynamicallySized(const ast::Type& t) { return !t.isFixedSize(); }
 
 bool Lowerer::dynamicStream(const ast::StreamingConcatenationExpression& s) {
-    return std::any_of(s.streams().begin(), s.streams().end(), [](const auto& se) {
+    return std::any_of(s.streams().begin(), s.streams().end(), [this](const auto& se) {
         const ast::Expression& op = *se.operand;
         if (op.kind == ast::ExpressionKind::Streaming)
             return dynamicStream(op.as<ast::StreamingConcatenationExpression>());
+        if (se.withExpr != nullptr) return !staticRange(se);
         return dynamicallySized(*op.type);
     });
 }
@@ -415,9 +423,10 @@ Val Lowerer::streamValue(const Val& bits, sir::Type want, slang::SourceLocation 
 void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
                                  const ast::Expression& rhs, slang::SourceLocation sl) {
     // The source's bits first, then the targets from the left (11.4.14.3).
-    // The first dynamically sized target takes the bits that the fixed-size
-    // targets after it do not need, in whole elements; later ones are left
-    // empty (11.4.14.4; VALUE_SEMANTICS.md 8).
+    // An array with a range takes the elements that the range names, evaluated
+    // just before them. The first other dynamically sized target takes the
+    // bits that the fixed-size targets after it do not need, in whole
+    // elements; later ones are left empty (11.4.14.4; VALUE_SEMANTICS.md 8).
     const auto index = sir::u2(64);
     Val bits;
     if (const auto* stream = streamIn(rhs)) {
@@ -429,19 +438,29 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
         const ast::Expression* e;
         std::uint32_t width;  ///< Fixed: its bits; dynamic: an element's.
         bool dynamic;
+        const StreamOperand* range = nullptr;
+        std::uint64_t before = 0;  ///< The bits known now of the targets before it.
     };
     std::vector<Target> targets;
     std::uint64_t fixed = 0;
+    bool measured = true;  // The bits of every range are known now.
     for (const auto& se : s.streams()) {
-        if (se.withExpr != nullptr) unsupported(sl, "streaming with a with clause");
         const auto& op = *se.operand;
+        if (se.withExpr != nullptr) {
+            const auto element = op.type->getArrayElementType()->getBitstreamWidth();
+            targets.push_back({&op, static_cast<std::uint32_t>(element), false, &se, fixed});
+            const auto length = knownLength(se);
+            fixed += element * length.value_or(0);
+            measured = measured && length.has_value();
+            continue;
+        }
         if (op.kind == ast::ExpressionKind::Streaming)
             unsupported(sl, "unpacking a nested stream with dynamically sized data");
         const auto& type = op.type->getCanonicalType();
         if (!dynamicallySized(type)) {
             const auto w = type.getBitstreamWidth();
             if (w == 0 || w > UINT32_MAX) unsupported(sl, "unpacking this stream");
-            targets.push_back({&op, static_cast<std::uint32_t>(w), false});
+            targets.push_back({&op, static_cast<std::uint32_t>(w), false, nullptr, fixed});
             fixed += w;
             continue;
         }
@@ -449,12 +468,13 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
             unsupported(sl, "unpacking into this target");
         if (!type.isString() && !isDynamicContainer(type)) unsupported(sl, "unpacking this stream");
         if (type.isString()) {
-            targets.push_back({&op, 8, true});
+            targets.push_back({&op, 8, true, nullptr, fixed});
             continue;
         }
         const auto& element = type.getArrayElementType()->getCanonicalType();
         if (!element.isIntegral()) unsupported(sl, "unpacking into this target");
-        targets.push_back({&op, static_cast<std::uint32_t>(element.getBitWidth()), true});
+        targets.push_back(
+            {&op, static_cast<std::uint32_t>(element.getBitWidth()), true, nullptr, fixed});
     }
     const auto count = emit(Op::ContainerSize, index, {bits.op}, sl);
     const auto need = constant(index, fixed);
@@ -470,11 +490,11 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
         {shortStream.op, constant(index, 0).op, emit(Op::Sub, index, {count.op, need.op}, sl).op},
         sl);
     // The bits used: the fixed-size targets' and the first dynamic target's
-    // whole elements.
-    Val used = need;
+    // whole elements; when the bits of a range are not known yet, all.
+    Val used = measured ? need : count;
     std::optional<Val> share;  // The first dynamic target's element count.
     for (const auto& target : targets)
-        if (target.dynamic) {
+        if (target.dynamic && measured) {
             share = emit(Op::Div, index, {spare.op, constant(index, target.width).op}, sl);
             used =
                 emit(Op::Add, index,
@@ -490,6 +510,12 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
     for (const auto& target : targets) {
         const auto at = emit(Op::Fload, index, {Operand::frame(position)}, sl);
         const auto& type = target.e->type->getCanonicalType();
+        if (target.range != nullptr) {
+            const auto next =
+                unpackRange(*target.range, bits, at, count, fixed - target.before, sl);
+            emitVoid(Op::Fstore, {Operand::frame(position), next.op}, sl);
+            continue;
+        }
         if (!target.dynamic) {
             const auto value = bitsAt(bits, at, constant(index, target.width), target.width, sl);
             std::vector<Place> places;
@@ -503,8 +529,17 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
             continue;
         }
         const auto want = typeOf(type, sl);
-        // The first dynamic target has the share; the loop above set it.
-        const auto elements = first && share ? *share : constant(index, 0);
+        // The first dynamic target has the share: what the targets before it
+        // have left, less what those after it need.
+        if (first && !share) {
+            const auto after = constant(index, fixed - target.before);
+            const auto left = emit(Op::Sub, index, {count.op, at.op}, sl);
+            share = emit(Op::Div, index,
+                         {emit(Op::Sub, index, {left.op, after.op}, sl).op,
+                          constant(index, target.width).op},
+                         sl);
+        }
+        const auto elements = first ? *share : constant(index, 0);
         first = false;
         Val value;
         const auto ew = constant(index, target.width);
@@ -556,6 +591,34 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
                  .op},
             sl);
     }
+}
+
+Val Lowerer::unpackRange(const StreamOperand& operand, const Val& bits, const Val& at,
+                         const Val& count, std::uint64_t known, slang::SourceLocation sl) {
+    const auto index = sir::u2(64);
+    RangeTarget target(*this, operand, sl);
+    const auto& range = target.range();
+    const auto width = constant(index, range.width);
+    const auto taken = emit(Op::Mul, index, {range.count.op, width.op}, sl);
+    const auto next = emit(Op::Add, index, {at.op, taken.op}, sl);
+    if (!knownLength(operand)) {
+        const auto needed = emit(Op::Add, index, {next.op, constant(index, known).op}, sl);
+        requireInStream(emit(Op::Le, sir::u2(1), {needed.op, count.op}, sl),
+                        "stream has fewer bits than its targets need", sl);
+    }
+    target.prepare();
+    range.each(
+        *this, false,
+        [&](const StreamRange::Element& k) {
+            const auto skipped = emit(Op::Mul, index, {k.at.op, width.op}, sl);
+            const auto from = emit(Op::Add, index, {at.op, skipped.op}, sl);
+            const auto value = bitsAt(bits, from, width, range.width, sl);
+            std::vector<Place> places;
+            target.places(k, places);
+            storePlace(concatPlace(std::move(places), value.type, sl), value, false, sl);
+        },
+        sl);
+    return next;
 }
 
 }  // namespace kirimasim::front

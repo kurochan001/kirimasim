@@ -404,7 +404,7 @@ private:
             case ast::ExpressionKind::Streaming:
                 for (const auto& stream :
                      target.as<ast::StreamingConcatenationExpression>().streams())
-                    write(*stream.operand);
+                    write(stream.withExpr ? *stream.withExpr : *stream.operand);
                 return;
             case ast::ExpressionKind::Conversion:
                 write(target.as<ast::ConversionExpression>().operand());

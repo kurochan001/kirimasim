@@ -43,6 +43,7 @@
 - `vpi_put_value` で、ネットの一部、ネットの配列の要素、パック構造体のメンバー、連結への書き込みと force、release ができます。文字列にも書け、スカラーのネットには `vpiStrengthVal` で強度を付けられます。`vpi_put_value_array` はネットの配列にも書け、`vpiPropagateOff` を受け付けます。配列への値変化コールバックは、変わった要素ごとに呼ばれます（10.6.2、38.34、38.35、38.36.1）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#ネットの一部要素強度)）。
 - VPI が、動的配列、キュー、連想配列の要素を、ほかの配列の要素と同じように返します。入れ子のもの、構造体やオブジェクトの中のものも対象です。`vpi_iterate(vpiVarSelect, array)`、`vpi_handle_by_index`、`top.m["a"][2]` のような名前で得られ、`vpi_put_value` で書け、`cbValueChange` と `cbSizeChange` で変化を追えます（37.17、37.22、38.34、38.36.1）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#コンテナの要素)）。
 - `vpi_get_delays` で、プリミティブ、ネット、継続的代入、遅延制御、input のポートの遅延を読めます。`mtm_flag` を付けると、`min:typ:max` の三つの値が得られます。`vpi_put_delays` もこのフラグを受け付け、`--vpi-delays` を付けると、プリミティブと input のポートの遅延を書けます。モジュールパスとタイミングチェックは、遅延、条件、引数を式として返します（11.11、37.13、37.35、37.39、37.40、38.10、38.32）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#遅延)）。
+- ストリーミング連結で、配列の範囲を指定できます。`{>>{payload with [0 +: length]}}` は、範囲が指す要素をストリームに入れるか、その要素に書きます。同じストリームの中で前にあるフィールドの値を使え、動的配列とキューは要素が入る大きさまで伸びます（11.4.14.4）（[VALUE_SEMANTICS](docs/spec/VALUE_SEMANTICS.ja.md#8-未確認後で書くこと)）。
 
 ### 変更
 

@@ -1312,8 +1312,9 @@ The nonblocking assignment captures the right-hand value before `payload`
 changes. Four-state destinations retain X and Z; two-state destinations convert
 them to zero. Arrays follow foreach order and structures follow member
 declaration order. Slice sizes must be constant. Automatic variables cannot be
-nonblocking assignment targets. Streaming dynamic containers, `with` and
-nested streaming targets remain unsupported. The required P1 subset follows
+nonblocking assignment targets. Dynamic containers and ranges such as
+`{>>{a with [0 +: n]}}` came [later](notes/stream-ranges-proposal.md). The
+required P1 subset follows
 [P1_SCOPE](spec/P1_SCOPE.md). See
 [value semantics, section 8](spec/VALUE_SEMANTICS.md#8-not-confirmed-to-be-written-later)
 for the handling of a final short slice.

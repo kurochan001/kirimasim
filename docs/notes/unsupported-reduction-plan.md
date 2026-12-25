@@ -91,7 +91,7 @@ The last column is arithmetic on first forms: it is what remains if no test stop
 | 3 | **P17:** whole arrays and structures, and array methods | 1,083 | 1,160 |
 | T | The seven missing targets of assignments, in one step, before step 4 ([proposal](composition-proposal.md), C; approved 2026-12-20) | 9, which steps 4 and 5 count too | — |
 | 4 | The rest of P16, from M1 | 334 | 826 |
-| 5 | The other groups, mechanism by mechanism, in an order to be proposed after step 3 | 803 | 23 |
+| 5 | The other groups, mechanism by mechanism, in the [order](stream-ranges-proposal.md#the-order) approved on 2026-12-25 | 803 | 23 |
 
 - **Step 1:** 1,306 tests less the 55 that still stop. The test suite also changed between the two nightly runs, so 3,678 less 1,251 is not exactly 2,431.
 - **Step 2 changes the order of P16.** Its M2 and M7 no longer wait for P12 M4 and M5. Neither depends on the other milestones of P16, and neither touches the assertion engine. Each still begins with a proposal of its own.

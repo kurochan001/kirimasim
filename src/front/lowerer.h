@@ -1688,6 +1688,7 @@ public:
         Val declared(Lowerer& lower, const Val& position, sir::Type as,
                      slang::SourceLocation sl) const;
     };
+    using StreamOperand = ast::StreamingConcatenationExpression::StreamExpression;
     /// Values as streams of bits (VALUE_SEMANTICS.md 7.4; lower_bitstream.cpp).
     /// Whether an expression is a cast that takes a value as its bits and
     /// groups them anew (6.24.3).
@@ -1788,6 +1789,10 @@ public:
     static Storage leafAt(Storage s, std::uint32_t off);
     /// The reference a ref argument passes, to `st` (SIR_SPEC.md 8).
     Val refTo(const Storage& st, bool isConst, slang::SourceLocation sl);
+    /// The element of a container of structures that `select` names in each
+    /// of its member containers (SIR_SPEC.md 4.2).
+    static Storage selectMember(Storage s, const ast::Type& container,
+                                std::vector<sir::Operand> select, slang::SourceLocation sl);
     /// s with one more constant element index.
     Storage withIndex(Storage s, std::int64_t index);
     /// How many elements the array dimension after s's indices has, or its
@@ -1900,6 +1905,14 @@ public:
     /// Reports an automatic variable in a pattern that is the target of a
     /// nonblocking assignment (10.4.2).
     void checkNonblockingTargets(const ast::Expression& target);
+    /// The single places of an operand of a target of a known size.
+    void streamPlaces(const StreamOperand& operand, std::vector<Place>& out,
+                      slang::SourceLocation sl);
+    /// Unpacks the elements that a range names from `bits`, which has `count`
+    /// of them, starting at `at`; the targets after it need `known` more.
+    /// Where the next target starts.
+    Val unpackRange(const StreamOperand& operand, const Val& bits, const Val& at, const Val& count,
+                    std::uint64_t known, slang::SourceLocation sl);
     /// The single places of a target in the order of bitstreamOf.
     void bitstreamPlaces(const ast::Expression& e, std::vector<Place>& out,
                          slang::SourceLocation sl);
@@ -1919,13 +1932,81 @@ public:
                      sir::BlockId stop, slang::SourceLocation sl);
     /// The concatenation of integral places, four-state like `like`.
     Place concatPlace(std::vector<Place> parts, sir::Type like, slang::SourceLocation sl);
+    /// The elements of an array that the with range of a stream expression
+    /// names, in the order of the stream (11.4.14.4; VALUE_SEMANTICS.md 8).
+    struct StreamRange {
+        const ast::Type* element = nullptr;
+        std::uint32_t width = 0;      ///< The bits of an element.
+        bool fixed = false;           ///< The array has a fixed size,
+        slang::ConstantRange bounds;  ///< these bounds,
+        bool down = false;            ///< and its left bound is the higher one.
+        Val first{};                  ///< The index of the first element, signed,
+        Val count{};                  ///< and how many there are, u2<64>.
+        /// The same when they are known before the run.
+        std::optional<std::int64_t> at;
+        std::optional<std::uint64_t> length;
+
+        /// One of them: how many come before it, also when known now.
+        struct Element {
+            Val at{};
+            std::optional<std::uint64_t> known;
+        };
+        /// Whether the array has all of them, as known now.
+        bool within() const;
+        Val index(Lowerer& lower, const Element& k, slang::SourceLocation sl) const;
+        /// The element in a fixed-size array.
+        Storage place(Lowerer& lower, Storage array, const Element& k,
+                      slang::SourceLocation sl) const;
+        /// Its lowest bit in the packed value of a fixed-size array.
+        Val bit(Lowerer& lower, const Element& k, slang::SourceLocation sl) const;
+        /// Runs body with each of them, from the left: one after another, if
+        /// they are few or `apart`, or else in a loop.
+        template <class F>
+        void each(Lowerer& lower, bool apart, F&& body, slang::SourceLocation sl) const;
+    };
+    /// How many elements the with range of an operand names, when that and
+    /// which ones are known now.
+    std::optional<std::uint64_t> knownLength(const StreamOperand& operand);
+    /// Whether slang has counted them in the width of the stream, too.
+    bool staticRange(const StreamOperand& operand);
+    /// The range of an operand, evaluated and checked now; `container` is the
+    /// array when its size is not fixed, for `$`.
+    StreamRange streamRange(const StreamOperand& operand, const Val& container,
+                            slang::SourceLocation sl);
+    /// The bits of the elements that a range of a known width names.
+    Val rangeBits(const StreamOperand& operand, slang::SourceLocation sl);
+    /// Such elements as the target of a stream: the array is evaluated now,
+    /// once.
+    class RangeTarget {
+    public:
+        RangeTarget(Lowerer& lower, const StreamOperand& operand, slang::SourceLocation sl);
+        const StreamRange& range() const { return range_; }
+        /// Grows a variable-size array to hold them, and reports those that a
+        /// fixed-size one does not have.
+        void prepare();
+        /// The places of the k-th of them, as storagePlaces gives them.
+        void places(const StreamRange::Element& k, std::vector<Place>& out);
+
+    private:
+        void resize();
+
+        Lowerer& lower_;
+        const ast::Expression& array_;
+        slang::SourceLocation sl_;
+        StreamRange range_;
+        std::optional<Storage> storage_;  ///< Of structures, or of a fixed size.
+        Place whole_;                     ///< Any other array, and
+        std::optional<Val> receiver_;     ///< a reference to it when it can grow.
+    };
+    /// Ends the run with a design error unless `holds`.
+    void requireInStream(const Val& holds, std::string_view message, slang::SourceLocation sl);
     // Streaming with dynamically sized data (VALUE_SEMANTICS.md 8, approved
     // 2026-12-02): the stream as a run-time queue of 1-bit values.
     /// Whether a type is dynamically sized: a string, queue or dynamic or
     /// associative array.
     static bool dynamicallySized(const ast::Type& t);
-    /// Whether s holds a dynamically sized operand, at any depth.
-    static bool dynamicStream(const ast::StreamingConcatenationExpression& s);
+    /// Whether the bits of s, at any depth, are known only at run time.
+    bool dynamicStream(const ast::StreamingConcatenationExpression& s);
     /// The streaming concatenation that e is, through conversions, if any.
     static const ast::StreamingConcatenationExpression* streamIn(const ast::Expression& e);
     /// The bits of a value, one by one, as a queue value.
@@ -3375,6 +3456,19 @@ void Lowerer::countUp(const Val& first, const Val& limit, F&& body, slang::Sourc
     emitVoid(sir::Op::Fstore, {sir::Operand::frame(counter), next.op}, sl);
     jump(head, sl);
     setBlock(done);
+}
+
+template <class F>
+void Lowerer::StreamRange::each(Lowerer& lower, bool apart, F&& body,
+                                slang::SourceLocation sl) const {
+    constexpr std::uint64_t kFew = 64;
+    const auto size = sir::u2(64);
+    if (length && (apart || *length <= kFew)) {
+        for (std::uint64_t k = 0; k < *length; ++k)
+            body(Element{lower.constant(size, k), k});
+        return;
+    }
+    lower.countUp(lower.constant(size, 0), count, [&](const Val& k) { body(Element{k, {}}); }, sl);
 }
 
 }  // namespace kirimasim::front
