@@ -87,6 +87,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A covergroup bin with an `iff` that ignored values or transitions leave empty no longer ends the run with an internal error. This happened in covergroups with constructor arguments and for transition bins (19.5.5, 19.11.1, #395).
 - An event control such as `@(s.a iff s.b)` and a `wait` see an assignment to a structure, an array or a concatenation as one change. They were evaluated after each member, with the old values of the others (9.4.2, 10.4, 11.4.12, #392).
 - A port of a part of a net, `.p(v[5:2])`, no longer connects the whole net when that has the width of the net outside, nor loses the delay of the net. Under `` `unconnected_drive `` an open one is pulled in the selected bits alone, and strengths pass it as they pass a port that is connected to a part (22.9, 23.2.2.1, 23.3.3, #393).
 - An event control on a two-state member of a packed structure with four-state members no longer wakes when the stored bits change from x to 0, which leaves the value of the member at 0 (7.2.1, 9.4.2, #383).

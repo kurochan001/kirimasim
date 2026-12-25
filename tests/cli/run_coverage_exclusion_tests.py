@@ -215,6 +215,45 @@ def reject_bad_catalogs(root, tool, original):
         assert result.returncode == 2 and target.read_bytes() == saved, (fault, result.stderr)
 
 
+def check_empty_guarded_bins(binary, root):
+    """Bins with an iff that ignored values or transitions leave empty have no
+    counter, and the others keep their own conditions (19.5.5, 19.11.1): each
+    subset of three bins empty, as value and transition bins, in a covergroup
+    with and without arguments, and in a cross of such a point."""
+    groups, steps, expected = [], [], []
+    for kind, arguments, empty in itertools.product(
+            ("value", "transition"), (False, True), range(8)):
+        name = f"g{len(groups)}"
+        # Bin b takes the value 4 * b + 1, or the transition to it from 0.
+        term = (lambda b: f"{{{4 * b + 1}}}") if kind == "value" else (lambda b: f"(0 => {4 * b + 1})")
+        bins = [f"bins b{b} = {term(b)} iff (on[{b}]);" for b in range(3)]
+        bins += [f"ignore_bins i{b} = {term(b)};" for b in range(3) if empty >> b & 1]
+        last = "15" if not arguments else "n"
+        groups.append(f"covergroup {name}{' (int n)' if arguments else ''}; p: coverpoint k {{ "
+                      f"{' '.join(bins)} bins z = {{{last}}}; }} "
+                      f"q: coverpoint k {{ bins all = {{[0:15]}}; }} x: cross p, q "
+                      f"{{ bins c = binsof(q) iff (on[0]); }} endgroup "
+                      f"{name} o{len(groups)} = new{'(15)' if arguments else ''};")
+        steps.append(f"o{len(groups) - 1}.sample();")
+        total = 4 - bin(empty).count("1")
+        # The conditions of bins 0 and 2 hold.
+        covered = [b for b in (0, 2) if not empty >> b & 1]
+        expected.append(f"{len(covered)}/{total} {int(0 in covered)}/1")
+    queries = [f"void'(o{n}.p.get_inst_coverage(c, t)); void'(o{n}.x.get_inst_coverage(d, u)); "
+               '$display("%0d/%0d %0d/%0d", c, t, d, u);' for n in range(len(groups))]
+    take = " ".join(steps)
+    (root / "guards.sv").write_text(
+        "module top;\n logic [3:0] k; bit [2:0] on; int c, t, d, u;\n " + "\n ".join(groups) +
+        "\n initial begin\n" + "".join(
+            f" k = 0; on = {on}; {take}\n k = {4 * b + 1}; {take}\n"
+            for b, on in ((0, 1), (1, 5), (2, 4))) + " " + "\n ".join(queries) + "\n end\nendmodule\n")
+    (root / "guards.sir").write_text(run(binary, root, "--dump-sir=1", "guards.sv").stdout)
+    for args in (["--tier=vm", "guards.sv"], ["--tier=native", "guards.sv"],
+                 ["--tier=vm", "--load-sir=guards.sir"]):
+        result = run(binary, root, *args)
+        assert result.returncode == 0 and result.stdout.splitlines() == expected, (
+            args, result.stdout.splitlines(), expected, result.stderr[-2000:])
+
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
@@ -235,6 +274,7 @@ if __name__ == "__main__":
         assert combined["instances"] == original["instances"]
         reject_bad_catalogs(root, tool, original)
         check_weight_queries(args.kirimasim.resolve(), root, tool)
+        check_empty_guarded_bins(args.kirimasim.resolve(), root)
         for width, clocked in ((5, False), (33, True), (129, False)):
             program, expected, hits = signed_fixture(width, clocked)
             (root / "signed.sv").write_text(program)

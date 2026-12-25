@@ -9,6 +9,7 @@
 #include "slang/syntax/AllSyntax.h"
 
 #include <algorithm>
+#include <set>
 #include <unordered_set>
 
 namespace kirimasim::front {
@@ -1178,7 +1179,17 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
     }
     const auto sl = e.sourceRange.start();
     const auto u32 = [&](std::uint32_t n) { return constant(sir::u2(32), n).op; };
+    // A sample gives every guard of the declaration. The record states their
+    // number when a bin that is empty, and so has no counter and no record
+    // (19.5.5, 19.11.1), leaves one of them unnamed.
+    const auto guardCount = [&](const CoveragePoint& item, std::set<std::uint32_t> named) {
+        named.erase(UINT32_MAX);
+        if (named.size() == item.guards.size()) return;
+        args.push_back(sir::Operand::str("bin guards"));
+        args.push_back(u32(static_cast<std::uint32_t>(item.guards.size())));
+    };
     for (const auto& item : layout.items) {
+        std::set<std::uint32_t> named;
         args.push_back(sir::Operand::str(std::string(item.symbol->name)));
         const auto source = loc(item.symbol->location);
         for (auto n :
@@ -1201,7 +1212,10 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
                 const std::string_view marker = bin.marker;
                 args.push_back(sir::Operand::str(std::string(marker)));
                 if (marker == "illegal cross") args.push_back(sir::Operand::str(bin.name));
-                if (marker != "ignored cross") args.push_back(u32(bin.guard));
+                if (marker != "ignored cross") {
+                    args.push_back(u32(bin.guard));
+                    named.insert(bin.guard);
+                }
                 args.push_back(u32(static_cast<std::uint32_t>(bin.boxes.size())));
                 for (const auto& box : bin.boxes)
                     for (const auto& ranges : box) {
@@ -1212,6 +1226,7 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
                         }
                     }
             }
+            guardCount(item, std::move(named));
             continue;
         }
         if (!layout.perInstance && !item.matchesValues() && item.sets.empty()) continue;
@@ -1248,12 +1263,16 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
             if (!name.empty()) args.push_back(sir::Operand::str(name));
             args.push_back(u32(guard));
             args.push_back(u32(set));
+            named.insert(guard);
         }
         for (const auto& transition : item.transitions) {
             const std::string_view marker = transition.marker;
             args.push_back(sir::Operand::str(std::string(marker)));
             if (marker == "illegal transition") args.push_back(sir::Operand::str(transition.name));
-            if (marker != "ignored transition") args.push_back(u32(transition.guard));
+            if (marker != "ignored transition") {
+                args.push_back(u32(transition.guard));
+                named.insert(transition.guard);
+            }
             args.push_back(u32(static_cast<std::uint32_t>(transition.alternatives.size())));
             for (const auto& steps : transition.alternatives) {
                 args.push_back(u32(static_cast<std::uint32_t>(steps.size())));
@@ -1268,11 +1287,13 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
             if (marker == "illegal default" || marker == "illegal default sequence")
                 args.push_back(sir::Operand::str(d.name));
             args.push_back(u32(d.guard));
+            named.insert(d.guard);
             if (marker == "default bins")
                 args.push_back(u32(static_cast<std::uint32_t>(d.sets.size())));
             for (const auto& set : d.sets)
                 appendCoverageRanges(args, set, type, sl);
         }
+        guardCount(item, std::move(named));
     }
     auto handle = emit(sir::Op::Syscall, sir::u2(64), std::move(args), sl);
     if (!formals.empty()) {

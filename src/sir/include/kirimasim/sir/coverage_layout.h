@@ -170,6 +170,7 @@ std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops,
     using DefaultKind = CoverageItemGroups::DefaultKind;
     std::uint32_t largestGuard = 0;
     bool anyGuard = false;
+    std::optional<std::uint32_t> given;
     std::vector<bool> used;
     const auto guard = [&](std::uint32_t& into) {
         if (at >= ops.size()) return false;
@@ -275,6 +276,12 @@ std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops,
             ok = at < ops.size() && ops[at].kind == Operand::Kind::Text && !ops[at].text.empty();
             if (ok) d.name = ops[at++].text;
             ok = ok && guard(d.guard);
+        } else if (marker == "bin guards") {
+            // The guards of the declaration, of which bins without a value,
+            // which have no record, may have some.
+            const auto count = number();
+            ok = !given && count && *count != 0 && *count <= 4097;
+            given = count;
         } else if (marker == "cross points") {
             const auto count = number().value_or(0);
             ok = out.crossPoints.empty() && out.crossBins.empty() && count > 2 && count <= 64 &&
@@ -323,6 +330,14 @@ std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops,
         }
     }
     out.guards = anyGuard ? largestGuard + 1 : 0;
+    if (given) {
+        if (*given < out.guards) {
+            why = "a coverage bin guard index is not below the count of guards";
+            return {};
+        }
+        out.guards = *given;
+        return at;
+    }
     for (std::uint32_t g = 0; g < out.guards; ++g)
         if (!used[g]) {
             why = "coverage bin guard indices must be dense";
