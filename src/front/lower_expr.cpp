@@ -40,6 +40,7 @@
 #include "slang/ast/symbols/ParameterSymbols.h"
 #include "slang/ast/types/AllTypes.h"
 #include "slang/numeric/SVInt.h"
+#include "slang/syntax/AllSyntax.h"
 
 namespace kirimasim::front {
 
@@ -334,6 +335,20 @@ bool isVariable(const ast::Symbol& s) {
            s.kind == ast::SymbolKind::ClassProperty || s.kind == ast::SymbolKind::ClockVar ||
            s.kind == ast::SymbolKind::PatternVar;
 }
+
+namespace {
+/// Whether a defparam gave the parameter a value in place of its initializer's
+/// (23.10.1). slang keeps the value, and not how it was written.
+bool valueReplaced(const ast::Symbol& symbol) {
+    const auto* parameter = symbol.as_if<ast::ParameterSymbol>();
+    const auto* scope = symbol.getParentScope();
+    if (parameter == nullptr || scope == nullptr || parameter->isLocalParam()) return false;
+    const auto* node = ast::HierarchyOverrideNode::find(*scope);
+    if (node == nullptr || parameter->isFromConfig()) return false;
+    const auto found = node->paramOverrides.find(symbol.getSyntax());
+    return found != node->paramOverrides.end() && found->second.expr == nullptr;
+}
+}  // namespace
 
 bool expressionHasSideEffects(const ast::Expression& e, SubroutineEffects* effects) {
     return sideEffects(e, effects);
@@ -736,6 +751,12 @@ std::optional<std::uint64_t> Lowerer::delayTicks(const ast::Expression& e,
     // the largest time (SCHEDULER_SPEC.md 8).
     const std::optional<slang::ConstantValue> cv = constantValue(e);
     if (!cv) unsupported(sl, "delay that is not a constant");
+    return delayTicks(*cv, sl);
+}
+
+std::optional<std::uint64_t> Lowerer::delayTicks(const slang::ConstantValue& value,
+                                                 slang::SourceLocation sl) {
+    const auto* const cv = &value;
     if (cv->isInteger()) {
         // x or z: 0. Negative: read as an unsigned 64-bit time (9.4.1).
         const slang::SVInt& v = cv->integer();
@@ -765,6 +786,87 @@ std::optional<std::uint64_t> Lowerer::delayTicks(const ast::Expression& e,
     const double low = std::fmod(-std::round(r * unitSteps), 18446744073709551616.0);
     const std::uint64_t n = std::uint64_t{0} - static_cast<std::uint64_t>(low);
     return sir::delayTicks(n, sir::TimeScale{ts.precision, ts.precision}, precision());
+}
+
+std::optional<slang::ConstantValue> Lowerer::delayMember(const ast::Expression& e,
+                                                         std::int32_t member) {
+    const auto as = [](slang::ConstantValue value, const ast::Type& declared) {
+        const auto& type = declared.getCanonicalType();
+        if (type.isIntegral())
+            return value.convertToInt(type.getBitWidth(), type.isSigned(), type.isFourState());
+        if (!type.isFloating()) return value;
+        return type.getBitWidth() == 64 ? value.convertToReal() : value.convertToShortReal();
+    };
+    switch (e.kind) {
+        case ast::ExpressionKind::MinTypMax: {
+            const auto& three = e.as<ast::MinTypMaxExpression>();
+            const auto& one = member < 0 ? three.min() : member == 0 ? three.typ() : three.max();
+            auto inner = delayMember(one, member);
+            return inner ? inner : constantValue(one);
+        }
+        case ast::ExpressionKind::Conversion: {
+            auto inner = delayMember(e.as<ast::ConversionExpression>().operand(), member);
+            return inner ? std::optional(as(std::move(*inner), *e.type)) : std::nullopt;
+        }
+        case ast::ExpressionKind::NamedValue:
+        case ast::ExpressionKind::HierarchicalValue: {
+            const auto& symbol = e.as<ast::ValueExpressionBase>().symbol;
+            const auto* initial = symbol.kind == ast::SymbolKind::Parameter ||
+                                          symbol.kind == ast::SymbolKind::Specparam
+                                      ? symbol.getInitializer()
+                                      : nullptr;
+            if (initial == nullptr) return std::nullopt;
+            const auto* around = std::exchange(evalSymbol_, &symbol);
+            auto inner = delayMember(*initial, member);  // With its conversion (6.20.2).
+            evalSymbol_ = around;
+            return inner && valueReplaced(symbol) ? std::nullopt : inner;
+        }
+        default: return std::nullopt;
+    }
+}
+
+std::vector<sir::DelayChoice> Lowerer::delayChoices(std::span<const ast::Expression* const> delays,
+                                                    const DelayTicks& ticks) {
+    std::vector<sir::DelayChoice> made;
+    bool any = false;
+    for (const auto* delay : delays) {
+        std::array<std::int64_t, 3> values{};
+        for (std::size_t which = 0; delay != nullptr && which < values.size(); ++which) {
+            auto value = delayMember(*delay, static_cast<std::int32_t>(which) - 1);
+            any = any || value;
+            if (!value) value = constantValue(*delay);
+            if (!value || (!value->isInteger() && !value->isReal() && !value->isShortReal()))
+                return {};
+            const auto count = ticks(*value);
+            if (!count) return {};
+            values.at(which) = *count;
+        }
+        made.push_back({values[0], values[1], values[2]});
+    }
+    return any ? made : std::vector<sir::DelayChoice>{};
+}
+
+std::vector<sir::DelayChoice> Lowerer::delayChoices(const ast::TimingControl& delay,
+                                                    const ast::Scope& place) {
+    std::vector<const ast::Expression*> written;
+    if (const auto* one = delay.as_if<ast::DelayControl>())
+        written = {&one->expr};
+    else if (const auto* three = delay.as_if<ast::Delay3Control>())
+        for (const auto* e : {&three->expr1, three->expr2, three->expr3})
+            if (e != nullptr) written.push_back(e);
+    const auto* around = std::exchange(evalSymbol_, &place.asSymbol());
+    const auto scale = std::exchange(b_.scale, timeScaleOf(place));
+    auto made = delayChoices(written, [&](const slang::ConstantValue& value) {
+        return signedTicks(delayTicks(value, delay.sourceRange.start()));
+    });
+    b_.scale = scale;
+    evalSymbol_ = around;
+    return made;
+}
+
+std::optional<std::int64_t> Lowerer::signedTicks(std::optional<std::uint64_t> ticks) {
+    if (!ticks || *ticks > static_cast<std::uint64_t>(INT64_MAX)) return std::nullopt;
+    return static_cast<std::int64_t>(*ticks);
 }
 
 Val Lowerer::delayConstant(std::optional<std::uint64_t> ticks) {

@@ -26,7 +26,6 @@ Host::Object* namedObject(Host& h, std::string_view name) {
     return found == h.firstNamed.end() ? nullptr : h.objects[found->second].get();
 }
 using kirimasim::kernel::instanceType;
-using kirimasim::kernel::modulePathDelays;
 using kirimasim::kernel::ModulePathTransitionLimits;
 using kirimasim::kernel::netType;
 using kirimasim::kernel::StrengthError;
@@ -138,8 +137,7 @@ constexpr std::array<ScopeRow, 60> scopeRows{{
     {vpiTchk, false, sameType},
 }};
 // P6 M7 (37.39, 37.40; VPI_SPEC.md, "Module paths, timing checks and their
-// delays"): the relations and properties of a path, a check and their
-// terms. Relations that give expressions, and any other, fail.
+// delays"): the relations and properties of a path, a check and their terms.
 vpiHandle timingHandle(Host& h, PLI_INT32 relation, const Host::Object& object) {
     const auto& timing = *object.timing;
     const int type = object.info.kind;
@@ -156,40 +154,35 @@ vpiHandle timingHandle(Host& h, PLI_INT32 relation, const Host::Object& object) 
     if (type == vpiTchk && relation == vpiTchkRefTerm) return timing.reference;
     if (type == vpiTchk && relation == vpiTchkDataTerm)
         return timing.data.empty() ? vpiHandle{} : timing.data.front();
-    if (type == vpiModPath && relation == vpiCondition) {
-        if (!timing.object.conditional) return vpiHandle{};
-        if (!timing.object.condition.empty())
-            if (auto* signal = namedObject(h, timing.object.condition))
-                return reinterpret_cast<vpiHandle>(signal);
-        h.fail("VPI module path condition is not a reflected signal");
-        return vpiHandle{};
-    }
     if (type == vpiTchk && relation == vpiTchkNotifier) {
         if (timing.object.notifier.empty()) return vpiHandle{};
         auto* notifier = namedObject(h, timing.object.notifier);
         if (!notifier) h.fail("the notifier of this timing check is not reflected");
         return notifier ? reinterpret_cast<vpiHandle>(notifier) : vpiHandle{};
     }
-    if ((type == vpiPathTerm || type == vpiTchkTerm) && relation == vpiExpr) {
-        const auto& term = timing.term;
-        using kirimasim::kernel::VpiTermSelect;
-        if (term.select == VpiTermSelect::Part) {
-            h.fail("a part-select terminal has no VPI object (part-selects are outside VPI)");
-            return vpiHandle{};
-        }
-        if (term.select == VpiTermSelect::Expression) {
-            h.fail("an expression has no VPI object (expressions are not reflected)");
-            return vpiHandle{};
-        }
-        auto* named = namedObject(h, term.object);
+    const bool term = type == vpiPathTerm || type == vpiTchkTerm;
+    using kirimasim::kernel::VpiTermSelect;
+    if (const auto select = timing.term.select;
+        term && relation == vpiExpr &&
+        (select == VpiTermSelect::Whole || select == VpiTermSelect::Bit)) {
+        auto* named = namedObject(h, timing.term.object);
         if (!named) {
             h.fail("the object of this terminal is not reflected");
             return vpiHandle{};
         }
         const auto handle = reinterpret_cast<vpiHandle>(named);
-        return term.select == VpiTermSelect::Bit
-                   ? vpi_handle_by_index(handle, static_cast<PLI_INT32>(term.index))
+        return select == VpiTermSelect::Bit
+                   ? vpi_handle_by_index(handle, static_cast<PLI_INT32>(timing.term.index))
                    : handle;
+    }
+    // The other expressions that the source gives (the object model).
+    if ((relation == vpiExpr && term) ||
+        (relation == vpiCondition && (type == vpiModPath || type == vpiTchkTerm)) ||
+        (relation == vpiDelay && (type == vpiModPath || type == vpiTchk))) {
+        const auto* source = h.modelOf(object);
+        if (!source) return vpiHandle{};
+        const auto made = h.modelTargets(*source, nullptr, relation);
+        return made.empty() ? vpiHandle{} : made.front();
     }
     h.fail("unsupported VPI handle relation");
     return vpiHandle{};
@@ -678,6 +671,8 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                 iterator.items = timing.outputs;
             else if (info.kind == vpiModPath && kind == vpiModDataPathIn)
                 iterator.items = timing.data;
+            else if (info.kind == vpiTchk && kind == vpiExpr && h.modelOf(*source))
+                iterator.items = h.modelTargets(*h.modelOf(*source), nullptr, vpiExpr);
             else if (info.kind == vpiInterModPath && kind == vpiPort)
                 iterator.items = {timing.outputs.front(), timing.inputs.front()};
             else
@@ -2103,359 +2098,15 @@ extern "C" void vpi_get_time(vpiHandle object, p_vpi_time time) {
         return 0;
     });
 }
-// P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays";
-// IEEE 1800-2023 38.10, 38.32): the checks that reading and writing share.
-// Each fails with a reason before anything is read or changed.
-namespace {
-struct DelayRequest {
-    Host::Timing* timing = nullptr;
-    const Host::Object* object = nullptr;
-    int type = 0, count = 0;
-};
-std::optional<DelayRequest> delayRequest(Host& h, vpiHandle handle, p_vpi_delay delay) {
-    auto* object = h.get(handle);
-    if (!object) return std::nullopt;
-    const int type = object->timing ? object->info.kind : 0;
-    if (type != vpiModPath && type != vpiTchk && type != vpiInterModPath) {
-        h.fail("VPI delays need a module path or a timing check");
-        return std::nullopt;
-    }
-    if (!delay || !delay->da) {
-        h.fail("VPI delays need a delay descriptor with its array");
-        return std::nullopt;
-    }
-    if (delay->time_type == vpiSuppressTime) {
-        h.fail("vpiSuppressTime: a delay has no value to suppress");
-        return std::nullopt;
-    }
-    if (delay->time_type != vpiSimTime && delay->time_type != vpiScaledRealTime) {
-        h.fail("unsupported VPI delay time type");
-        return std::nullopt;
-    }
-    if (delay->mtm_flag) {
-        h.fail("min:typ:max delays are not kept: --mintypmax selects one value");
-        return std::nullopt;
-    }
-    if (delay->append_flag) {
-        h.fail("append_flag has no meaning in kirimasim (VPI_SPEC.md)");
-        return std::nullopt;
-    }
-    const auto& timing = object->timing->object;
-    const auto count = delay->no_of_delays;
-    if (type == vpiModPath) {
-        if (count != 1 && count != 2 && count != 3 && count != 6 && count != 12) {
-            h.fail("a module path takes 1, 2, 3, 6 or 12 delays");
-            return std::nullopt;
-        }
-        // The run makes the rows of paths after cbEndOfCompile.
-        if (!h.runtime) {
-            h.fail("a module path's delays are given from the start of simulation");
-            return std::nullopt;
-        }
-        if (timing.rows.empty()) {
-            // A variable port is delayed at the outgoing connection. The
-            // variable can have a driver even if there is no such transfer.
-            const bool variable = !timing.outputs.empty() &&
-                                  std::ranges::all_of(timing.outputs, [&](const auto& term) {
-                                      const auto* target = namedObject(h, term.object);
-                                      return target && !netType(target->info.kind);
-                                  });
-            h.fail(
-                variable
-                    ? "this module path delays nothing: no transfer from the variable output (O12)"
-                    : "this module path delays nothing: no driver in its module (O12)");
-            return std::nullopt;
-        }
-    } else if (type == vpiInterModPath) {
-        if (count != 2 && count != 3) {
-            h.fail("a path between modules takes 2 or 3 delays");
-            return std::nullopt;
-        }
-        if (!h.runtime) {
-            h.fail("a path's delays are given from the start of simulation");
-            return std::nullopt;
-        }
-    } else {
-        if (delay->pulsere_flag) {
-            h.fail("a timing check has no pulse limits");
-            return std::nullopt;
-        }
-        if (count != static_cast<int>(timing.limitCount)) {
-            h.fail(timing.limitCount == 1 ? "this timing check has one limit"
-                                          : "this timing check has two limits");
-            return std::nullopt;
-        }
-    }
-    return DelayRequest{object->timing.get(), object, type, count};
-}
-}  // namespace
-
-// A module path's delays, the first n of its twelve transitions in the order
-// of 30.5.1, with their pulse limits in ticks, or a timing check's limits as
-// written. Every check comes before a value is written, so a call that fails
-// writes nothing.
-namespace {
-// The delays of a delay control and of a continuous assignment are those the
-// source gives (VPI_SPEC.md, "The object model").
-void writtenDelays(Host& h, vpiHandle handle, const std::vector<double>& delays,
-                   p_vpi_delay request) {
-    if (!request || !request->da || request->mtm_flag || request->append_flag ||
-        request->pulsere_flag ||
-        (request->time_type != vpiSimTime && request->time_type != vpiScaledRealTime)) {
-        h.fail("unsupported VPI delay request for this object");
-        return;
-    }
-    const auto count = request->no_of_delays;
-    if (count < 1 || count > (h.get(handle)->info.kind == vpiDelayControl ? 1 : 3)) {
-        h.fail("this object has no such number of delays");
-        return;
-    }
-    const auto owner = vpi_handle(vpiInstance, handle);
-    const int unit = owner ? h.info(owner).unit : h.precision;
-    for (int i = 0; i < count; ++i) {
-        // 28.16: one value is every delay, and of two the smaller turns off.
-        const double value = delays.empty()       ? 0.0
-                             : delays.size() == 1 ? delays.front()
-                             : i < static_cast<int>(delays.size())
-                                 ? delays[static_cast<std::size_t>(i)]
-                                 : std::min(delays[0], delays[1]);
-        auto& at = request->da[i];
-        at.type = request->time_type;
-        if (request->time_type == vpiScaledRealTime) {
-            at.real = value;
-            continue;
-        }
-        const auto ticks =
-            static_cast<std::uint64_t>(std::llround(value * std::pow(10.0, unit - h.precision)));
-        at.high = static_cast<PLI_UINT32>(ticks >> 32);
-        at.low = static_cast<PLI_UINT32>(ticks);
-    }
-}
-}  // namespace
 extern "C" void vpi_get_delays(vpiHandle handle, p_vpi_delay delay) {
     checked(0, [&](Host& h) {
-        if (const auto written = h.modelDelays(handle)) {
-            if (!h.errorPending) writtenDelays(h, handle, *written, delay);
-            return 0;
-        }
-        const auto request = delayRequest(h, handle, delay);
-        if (!request) return 0;
-        const auto& timing = request->timing->object;
-        const auto count = request->count;
-        // The values in ticks, with their signs: a check's limit as written
-        // may be negative.
-        std::vector<std::pair<std::uint64_t, bool>> values;
-        if (request->type == vpiInterModPath) {
-            const auto& scheduler = h.context.scheduler();
-            if (request->timing->missing)
-                values.resize(static_cast<std::size_t>(count) * (delay->pulsere_flag ? 3 : 1));
-            for (std::size_t r = 0; r < timing.rows.size(); ++r) {
-                std::vector<std::pair<std::uint64_t, bool>> bit;
-                for (unsigned t = 0; t < static_cast<unsigned>(count); ++t) {
-                    const auto* row = scheduler.modulePathAt(timing.rows[r]);
-                    const auto limits = scheduler.modulePathLimitTicks(timing.rows[r], t);
-                    if (!row || !row->delays[t] || !limits) {
-                        h.fail("a delay of 2^64 ticks or more has no VPI value");
-                        return 0;
-                    }
-                    bit.emplace_back(*row->delays[t], false);
-                    if (!delay->pulsere_flag) continue;
-                    bit.emplace_back(limits->first, false);
-                    bit.emplace_back(limits->second, false);
-                }
-                if (!values.empty() && bit != values) {
-                    h.fail("the bits of this path have different delays; a path between two bits "
-                           "of the ports has its own");
-                    return 0;
-                }
-                values = std::move(bit);
-            }
-        } else if (request->type == vpiModPath) {
-            const auto& scheduler = h.context.scheduler();
-            const auto order = timing.rows.front();
-            const auto* row = scheduler.modulePathAt(order);
-            if (!row) {
-                h.fail("this module path has no rows in the run");
-                return 0;
-            }
-            for (int i = 0; i < count; ++i) {
-                const auto t = static_cast<unsigned>(i);
-                const auto& value = row->delays[t];
-                if (!value) {
-                    h.fail("a delay of 2^64 ticks or more has no VPI value");
-                    return 0;
-                }
-                values.emplace_back(*value, false);
-                if (delay->pulsere_flag) {
-                    const auto limits = scheduler.modulePathLimitTicks(order, t);
-                    if (!limits) {
-                        h.fail("this module path has no rows in the run");
-                        return 0;
-                    }
-                    values.emplace_back(limits->first, false);
-                    values.emplace_back(limits->second, false);
-                }
-            }
-        } else {
-            for (int i = 0; i < count; ++i) {
-                const auto limit = timing.limits[static_cast<std::size_t>(i)];
-                if (limit < 0 && delay->time_type == vpiSimTime) {
-                    h.fail("a negative limit has no vpiSimTime value");
-                    return 0;
-                }
-                values.emplace_back(limit < 0 ? std::uint64_t{0} - static_cast<std::uint64_t>(limit)
-                                              : static_cast<std::uint64_t>(limit),
-                                    limit < 0);
-            }
-        }
-        const double scale = std::pow(10.0, h.precision - request->object->info.unit);
-        for (std::size_t i = 0; i < values.size(); ++i) {
-            auto& at = delay->da[i];
-            const auto [ticks, negative] = values[i];
-            at.type = delay->time_type;
-            if (delay->time_type == vpiSimTime) {
-                at.high = static_cast<PLI_UINT32>(ticks >> 32);
-                at.low = static_cast<PLI_UINT32>(ticks);
-            } else {
-                at.real = (negative ? -1.0 : 1.0) * static_cast<double>(ticks) * scale;
-            }
-        }
+        h.getDelays(handle, delay);
         return 0;
     });
 }
-// The new delays of a module path, spread to the twelve transitions as a
-// declaration with that many values spreads them (30.5.1), for every pair of
-// bits of the declaration, with the limits given or, without pulsere_flag,
-// the limits each transition had, as times (38.32). A scaled value becomes
-// ticks rounded as a delay given to vpi_put_value is (SCHEDULER_SPEC 1).
-// A timing check's limits become those the run uses and reading gives; with
-// negative timing checks, O14 is solved again for its instance (P6 M6 step
-// 2b).
 extern "C" void vpi_put_delays(vpiHandle handle, p_vpi_delay delay) {
     checked(0, [&](Host& h) {
-        const auto request = delayRequest(h, handle, delay);
-        if (!request) return 0;
-        if (h.context.scheduler().inPostponed()) {
-            // VPI_SPEC.md, "Writes in the read-only part".
-            h.fail("VPI delay write in the read-only region");
-            return 0;
-        }
-        const int unit = request->object->info.unit;
-        if (request->type == vpiTchk) {
-            auto& timing = request->timing->object;
-            auto limits = timing.limits;
-            for (int i = 0; i < request->count; ++i) {
-                const auto& at = delay->da[i];
-                long double ticks = 0;
-                if (delay->time_type == vpiSimTime) {
-                    ticks = static_cast<long double>((std::uint64_t{at.high} << 32) | at.low);
-                } else {
-                    if (!std::isfinite(at.real)) {
-                        h.fail("a limit is a finite number");
-                        return 0;
-                    }
-                    ticks = std::round(static_cast<long double>(at.real) *
-                                       std::pow(10.0L, unit - h.precision));
-                }
-                if (std::fabs(ticks) >= std::ldexp(1.0L, 63)) {
-                    h.fail("a limit of 2^63 ticks or more has no time");
-                    return 0;
-                }
-                limits[static_cast<std::size_t>(i)] = static_cast<std::int64_t>(ticks);
-            }
-            const auto error = h.context.scheduler().writeTimingCheckLimits(
-                timing.rows.front(), limits, static_cast<unsigned>(request->count));
-            if (error == StrengthError::InvalidValue) {
-                h.fail("a timing check's limit is not below 0, but the start offset of $nochange "
-                       "and, with negative timing checks, the limits of $setuphold and $recrem");
-                return 0;
-            }
-            if (error == StrengthError::ResourceLimit) {
-                h.fail("the new limits give delayed signals past the largest time");
-                return 0;
-            }
-            if (error != StrengthError::None) {
-                h.fail("the timing check refused the new limits");
-                return 0;
-            }
-            // Reading gives them back as written.
-            timing.limits = limits;
-            return 0;
-        }
-        if (request->type == vpiInterModPath && request->timing->missing) {
-            h.fail(request->timing->missing);
-            return 0;
-        }
-        const auto per = delay->pulsere_flag ? 3 : 1;
-        std::vector<std::uint64_t> given;
-        for (int i = 0; i < request->count * per; ++i) {
-            const auto& at = delay->da[i];
-            if (delay->time_type == vpiSimTime) {
-                given.push_back((std::uint64_t{at.high} << 32) | at.low);
-                continue;
-            }
-            if (!std::isfinite(at.real) || at.real < 0) {
-                h.fail("a delay is a finite number not below 0");
-                return 0;
-            }
-            const auto ticks =
-                std::round(static_cast<long double>(at.real) * std::pow(10.0L, unit - h.precision));
-            if (ticks >= std::ldexp(1.0L, 64)) {
-                h.fail("a delay of 2^64 ticks or more has no time");
-                return 0;
-            }
-            given.push_back(static_cast<std::uint64_t>(ticks));
-        }
-        std::vector<std::uint64_t> delays, rejects, errors;
-        for (std::size_t i = 0; i < given.size(); i += static_cast<std::size_t>(per)) {
-            delays.push_back(given[i]);
-            if (per == 3) {
-                if (given[i + 2] < given[i + 1]) {
-                    h.fail("an error limit is below its reject limit");
-                    return 0;
-                }
-                rejects.push_back(given[i + 1]);
-                errors.push_back(given[i + 2]);
-            }
-        }
-        const auto spread = modulePathDelays(delays);
-        if (!spread) {
-            h.fail("a module path takes 1, 2, 3, 6 or 12 delays");
-            return 0;
-        }
-        std::optional<ModulePathTransitionLimits> limits;
-        if (per == 3) {
-            const auto reject = modulePathDelays(rejects), error = modulePathDelays(errors);
-            if (!reject || !error) {
-                h.fail("a module path takes 1, 2, 3, 6 or 12 delays");
-                return 0;
-            }
-            limits.emplace();
-            for (std::size_t t = 0; t < 12; ++t) {
-                limits->reject[t] = (*reject)[t].value_or(0);
-                limits->error[t] = (*error)[t].value_or(0);
-            }
-        }
-        auto& scheduler = h.context.scheduler();
-        const auto& rows = request->timing->object.rows;
-        auto error = StrengthError::None;
-        if (request->type == vpiInterModPath) {
-            // 32.4.4: what is written to a load is written to the loads
-            // inside it. The limits that nobody has given stay percentages.
-            auto points = request->timing->loads;
-            const auto below = scheduler.loadPointsBelow(points);
-            points.insert(points.end(), below.begin(), below.end());
-            for (const auto point : points) {
-                const auto had = scheduler.modulePathLimits(*scheduler.loadPointPath(point));
-                error = scheduler.writeLoadPoint(point, *spread, limits ? *limits : *had);
-                if (error != StrengthError::None) break;
-            }
-        } else
-            error = scheduler.writeModulePathDelays(rows, *spread, limits ? &*limits : nullptr);
-        if (error == StrengthError::InvalidValue)
-            h.fail("the limits of a delay of 2^64 ticks or more have no time to keep");
-        else if (error != StrengthError::None)
-            h.fail("the module path's rows refused the new delays");
+        h.putDelays(handle, delay);
         return 0;
     });
 }

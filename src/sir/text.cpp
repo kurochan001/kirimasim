@@ -466,6 +466,20 @@ std::string variableText(ForeignVariableKind kind) {
 std::string toText(const Design& d) {
     std::string out = "; sir format 0\n";
     out += "precision " + timeExponentText(d.timePrecision) + "\n";
+    if (d.delayMember != 0)
+        out += std::string("delays ") + (d.delayMember < 0 ? "min" : "max") + "\n";
+    // The delays of an object as minimum:typical:maximum, and its row.
+    const auto choices = [](const char* word, const std::vector<DelayChoice>& delays) {
+        std::string text;
+        for (const auto& one : delays)
+            text += (text.empty() ? std::string(" ") + word + "=(" : ",") +
+                    std::to_string(one.min) + ":" + std::to_string(one.typ) + ":" +
+                    std::to_string(one.max);
+        return text.empty() ? text : text + ")";
+    };
+    const auto objectText = [](std::uint32_t row) {
+        return row == UINT32_MAX ? std::string() : " object=" + std::to_string(row);
+    };
     for (std::size_t i = 0; i < d.sources.size(); ++i)
         out += "source " + std::to_string(i) + " " + quoted(d.sources[i]) + "\n";
     for (const auto& object : d.foreignObjects) {
@@ -541,6 +555,7 @@ std::string toText(const Design& d) {
             out += " evaluator @" + std::to_string(row.evaluator.index()) +
                    (row.temporary != kNone ? " %t" + std::to_string(row.temporary.index()) : "");
         if (row.effects) out += " effects";
+        out += choices("delays", row.delays);
         out += " loc " + std::to_string(row.location.file) + ":" +
                std::to_string(row.location.line) + ":" + std::to_string(row.location.column);
         for (const auto& number : row.numbers)
@@ -749,7 +764,8 @@ std::string toText(const Design& d) {
         out += path.enable == ModulePathEnable::IfNone      ? " ifnone"
                : path.enable == ModulePathEnable::Condition ? " conditional"
                                                             : "";
-        out += locText(path.loc) + "\n";
+        out += choices("delays", path.delays) + choices("limits", path.limits) +
+               objectText(path.object) + locText(path.loc) + "\n";
     }
     for (std::size_t i = 0; i < d.modulePaths.size(); ++i) {
         const auto& path = d.modulePaths[i];
@@ -832,6 +848,7 @@ std::string toText(const Design& d) {
                    std::to_string(w->limits[1]) + ") written-reference=" + written(w->reference);
             if (w->data) out += " written-data=" + written(*w->data);
             if (w->notifier) out += " written-notifier=" + written(*w->notifier);
+            out += choices("written-choices", w->choices) + objectText(w->object);
         }
         if (check.referenceLine != UINT32_MAX || check.dataLine != UINT32_MAX) {
             const auto line = [](std::uint32_t l) {
@@ -868,7 +885,7 @@ std::string toText(const Design& d) {
         for (const auto& drive : gate.drives)
             out += " drives=(" + std::to_string(drive.instance.index()) + "," + quoted(drive.port) +
                    "," + std::to_string(drive.msb) + ":" + std::to_string(drive.lsb) + ")";
-        out += locText(gate.loc) + "\n";
+        out += objectText(gate.object) + locText(gate.loc) + "\n";
     }
     for (std::size_t i = 0; i < d.interconnectNets.size(); ++i) {
         const auto& net = d.interconnectNets[i];

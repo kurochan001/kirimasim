@@ -208,7 +208,7 @@ op CodeExpr code.expr None Next Custom Other Local
 
 # record struct tag ordered-members (~ means derived, ? optional)
 # variant struct kind tag ordered-members
-record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks ?delayLines ?gateDelays ?interconnectNets ?loadPoints ?netDelays ?pathDeclarations ?objectModel ?modelExecutions ?modelClasses strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?assertionSites ?codeKinds ?codeScopes ?codePoints ?codeToggles ?codeExpressions ?codeFsms
+record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks ?delayLines ?gateDelays ?interconnectNets ?loadPoints ?netDelays ?pathDeclarations ?objectModel ?modelExecutions ?modelClasses strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?delayMember ?assertionSites ?codeKinds ?codeScopes ?codePoints ?codeToggles ?codeExpressions ?codeFsms
 record CodePoint codePoint kind instance loc ordinal arm reason
 record CodeToggle codeToggle slot first
 record CodeExpression codeExpression shape terms first
@@ -280,7 +280,7 @@ record ModelLink modelLink relation rows ?copies
 record ModelAssertion modelAssertion site ?predicates
 record ModelPlace modelPlace body block instr
 record ModelHome modelHome body variable
-record ModelObject modelObject type ?declared ?name ?scope ?reads ?site ?value location ?numbers ?texts ?links ?overrides ?asserts ?evaluator ?temporary ?effects
+record ModelObject modelObject type ?declared ?name ?scope ?reads ?site ?value location ?numbers ?texts ?links ?overrides ?asserts ?evaluator ?temporary ?effects ?delays
 record ModelExecution modelExecution row ?places ?ends ?resumes ?begins ?calls ?homes
 record ModelMember modelMember row index
 record ModelClass modelClass type row ?fields ?constraints
@@ -291,17 +291,18 @@ record StrengthEdge strengthEdge first second kind owner delayed loc
 record ModulePath modulePath instance source destination functional origin functionalOwner connection edge delays loc enable condition group sourceDeclaration destinationDeclaration ?pulseLimits ?pulseReject ?pulseError ?onDetect ?showCancelled ?declaration ?input ?output
 record WrittenTerminal writtenTerminal declaration select index direction ?name ?msb ?lsb
 record ConditionNode conditionNode kind ?op ?operands ?name ?select ?msb ?lsb ?value known
-record PathDeclaration pathDeclaration instance loc connection enable edge polarity dataPolarity inputs outputs data ?condition
+record DelayChoice delayChoice min typ max
+record PathDeclaration pathDeclaration instance loc connection enable edge polarity dataPolarity inputs outputs data ?condition ?delays ?limits ?object
 record NetDelay netDelay net undelayed origin relay delays loc
 record TimingCheckEvent timingCheckEvent terminal declaration edges condition enable text
 record TimingCheck timingCheck instance kind reference data limits threshold eventBased remainActive timestampCondition timestampEnable timecheckCondition timecheckEnable notifier loc ?written ?referenceLine ?dataLine ?limitLocs
 record DelayLine delayLine instance original queue delays mask delayed loc
 record GateDrive gateDrive instance port msb lsb
-record GateDelay gateDelay name primitive instance process table delayed drives loc
+record GateDelay gateDelay name primitive instance process table delayed drives loc ?object
 record InterconnectName interconnectName instance name index direction
 record InterconnectNet interconnectNet bit names sources
 record LoadPoint loadPoint instance port index load net origin source drivers parent pulseReject pulseError onDetect showCancelled loc
-record WrittenTimingCheck writtenTimingCheck limits reference data notifier ?referenceCondition ?dataCondition ?timestampCondition ?timecheckCondition
+record WrittenTimingCheck writtenTimingCheck limits reference data notifier ?referenceCondition ?dataCondition ?timestampCondition ?timecheckCondition ?choices ?object
 record NbaLayout nbaLayout values events targets
 record NbaSlotEvent nbaSlotEvent part edge guard
 record NbaNamedEvent nbaNamedEvent value guard

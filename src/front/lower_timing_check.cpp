@@ -66,32 +66,26 @@ std::optional<int> descriptorValue(char c) {
 constexpr std::uint8_t kEnable0 = 1, kEnable1 = 2, kEnableZ = 4, kEnableX = 8;
 }  // namespace
 
-std::int64_t Lowerer::timingLimit(const ast::Expression& expr, bool& negative) {
-    const auto at = expr.sourceRange.start();
-    const auto cv = constantValue(expr);
-    if (!cv) unsupported(at, "timing-check limit that is not a constant");
+std::optional<std::int64_t> Lowerer::timingLimit(const slang::ConstantValue& value,
+                                                 bool& negative) {
     negative = false;
     std::optional<std::uint64_t> ticks;
-    if (cv->isInteger()) {
-        const auto& v = cv->integer();
+    if (value.isInteger()) {
+        const auto& v = value.integer();
         if (v.hasUnknown()) return 0;
         negative = v.isSigned() && v.isNegative();
         const auto magnitude = negative ? -v : v;
-        if (magnitude.getActiveBits() > 63)
-            unsupported(at, "timing-check limit past the largest time");
+        if (magnitude.getActiveBits() > 63) return std::nullopt;
         // At most 63 active bits: the value fits.
         ticks =
             sir::delayTicks(magnitude.as<std::uint64_t>().value_or(0), timeScale(), precision());
-    } else if (cv->isReal() || cv->isShortReal()) {
-        const double r = cv->isReal() ? double(cv->real()) : double(cv->shortReal());
+    } else {
+        const double r = value.isReal() ? double(value.real()) : double(value.shortReal());
         if (std::isnan(r) || std::isinf(r)) return 0;
         negative = r < 0;
         ticks = sir::delayTicksReal(std::fabs(r), timeScale(), precision());
-    } else {
-        unsupported(at, "timing-check limit of this type");
     }
-    if (!ticks || *ticks > static_cast<std::uint64_t>(INT64_MAX))
-        unsupported(at, "timing-check limit past the largest time");
+    if (!ticks || *ticks > static_cast<std::uint64_t>(INT64_MAX)) return std::nullopt;
     return static_cast<std::int64_t>(*ticks);
 }
 
@@ -252,7 +246,14 @@ Lowerer::PendingTimingCheck Lowerer::lowerTimingCheck(const ast::SystemTimingChe
     };
 
     const auto limit = [&](const ast::Expression& expr, bool& negative) {
-        return timingLimit(expr, negative);
+        const auto at = expr.sourceRange.start();
+        const auto cv = constantValue(expr);
+        if (!cv) unsupported(at, "timing-check limit that is not a constant");
+        if (!cv->isInteger() && !cv->isReal() && !cv->isShortReal())
+            unsupported(at, "timing-check limit of this type");
+        const auto ticks = timingLimit(*cv, negative);
+        if (!ticks) unsupported(at, "timing-check limit past the largest time");
+        return *ticks;
     };
     // A limit whose table says non-negative: a negative one is 0, so the
     // check never reports (O11). slang warns on all but $setuphold and
@@ -411,8 +412,10 @@ Lowerer::PendingTimingCheck Lowerer::lowerTimingCheck(const ast::SystemTimingChe
     }
     // The limits in the order of the arguments, as written: before O11
     // makes a negative one 0 and O14 adjusts them (VPI_SPEC.md, P6 M7).
+    std::vector<const ast::Expression*> limits;
     const auto asWritten = [&](std::size_t i) -> std::int64_t {
         const auto* a = arg(i);
+        limits.push_back(a != nullptr ? a->expr : nullptr);
         if (a == nullptr) return 0;
         bool negative = false;
         const auto value = limit(*a->expr, negative);
@@ -427,14 +430,21 @@ Lowerer::PendingTimingCheck Lowerer::lowerTimingCheck(const ast::SystemTimingChe
         case Kind::NoChange: written.limits = {asWritten(2), asWritten(3)}; break;
         default: written.limits = {asWritten(2), 0}; break;
     }
+    written.choices = delayChoices(limits, [&](const slang::ConstantValue& value) {
+        bool negative = false;
+        const auto ticks = timingLimit(value, negative);
+        return ticks && negative ? std::optional(-*ticks) : ticks;
+    });
     row.written = written;
     return pending;
 }
 
 void Lowerer::finishTimingChecks(std::vector<PendingTimingCheck>& checks) {
     if (negativeTimingChecks_) planNegativeTimingChecks(checks);
-    for (auto& c : checks)
+    for (auto& c : checks) {
+        checkOf_.emplace(c.symbol, static_cast<std::uint32_t>(design_.timingChecks.size()));
         design_.timingChecks.push_back(std::move(c.row));
+    }
 }
 }  // namespace kirimasim::front
 

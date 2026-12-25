@@ -122,28 +122,44 @@ TEST(VpiIdentity, InteractiveScopeIsLocalAndSurvivesRejectedRequests) {
     EXPECT_EQ(other.vpi().interactiveScope(), nullptr);
 }
 
-TEST(VpiTiming, PathConditionDistinguishesAbsentFromUnsupported) {
+// 37.39: the condition is a relation of the path's row in the object model.
+TEST(VpiTiming, PathConditionDistinguishesAbsentFromGiven) {
     k::Context context;
     k::Vpi::Entry enter(context);
+    context.vpi().model(
+        [](void*, std::vector<k::VpiModelObject>& rows, std::vector<std::string>&) {
+            rows.resize(4);
+            rows[0].type = vpiNet;
+            rows[0].declared = "top.gate";
+            rows[1].type = vpiOperation;
+            rows[2].type = rows[3].type = vpiModPath;
+            rows[2].links = {{vpiCondition, {0}}};
+            rows[3].links = {{vpiCondition, {1}}};
+        },
+        nullptr, nullptr, nullptr, nullptr);
     k::VpiObjectInfo info;
     info.kind = vpiNet;
     info.name = "top.gate";
     auto gate = context.vpi().object(info);
     k::VpiTimingObject timing;
     timing.info.kind = vpiModPath;
-    for (bool fallback : {false, true}) {
-        timing.ifNone = fallback;
-        auto path = context.vpi().timingObject(timing);
+    // The objects of a design are there before the first request.
+    const auto always = context.vpi().timingObject(timing);
+    timing.ifNone = true;
+    const auto fallback = context.vpi().timingObject(timing);
+    timing.ifNone = false;
+    timing.model = 3;
+    const auto compound = context.vpi().timingObject(timing);
+    timing.model = 2;
+    const auto simple = context.vpi().timingObject(timing);
+    for (const auto path : {always, fallback}) {
         EXPECT_EQ(vpi_handle(vpiCondition, path), nullptr);
         EXPECT_EQ(vpi_chk_error(nullptr), 0);
     }
-    timing.ifNone = false;
-    timing.conditional = true;
-    auto compound = context.vpi().timingObject(timing);
-    EXPECT_EQ(vpi_handle(vpiCondition, compound), nullptr);
-    EXPECT_EQ(vpi_chk_error(nullptr), vpiError);
-    timing.condition = info.name;
-    auto simple = context.vpi().timingObject(timing);
+    const auto condition = vpi_handle(vpiCondition, compound);
+    ASSERT_NE(condition, nullptr);
+    EXPECT_EQ(vpi_get(vpiType, condition), vpiOperation);
+    EXPECT_EQ(vpi_chk_error(nullptr), 0);
     EXPECT_EQ(vpi_handle(vpiCondition, simple), gate);
     EXPECT_EQ(vpi_chk_error(nullptr), 0);
 }

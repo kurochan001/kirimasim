@@ -375,10 +375,6 @@ void Vpi::Impl::useLoad() {
     std::ranges::stable_sort(uses, {}, &Use::root);
 }
 
-void Vpi::interconnect(const VpiInterconnect& source) {
-    if (impl_) impl_->interconnect = source;
-}
-
 std::optional<Vpi::Impl::PortBits> Vpi::Impl::portBits(vpiHandle handle) {
     const auto* object = get(handle);
     if (!object || (object->info.kind != vpiPort && object->info.kind != vpiPortBit))
@@ -466,12 +462,12 @@ bool Vpi::Impl::reaches(const PortBits& from, const PortBits& to) {
     return to.width != 0 && std::ranges::all_of(found, std::identity{});
 }
 
-void Vpi::Impl::findLoads(Timing& path, const PortBits& from, const PortBits& to) {
-    constexpr auto noLoad = "this port has no delays of its own: with --vpi-path-delays, an input "
+void Vpi::Impl::findLoads(Loads& made, const PortBits& to, const PortBits* from) {
+    constexpr auto noLoad = "this port has no delays of its own: with --vpi-delays, an input "
                             "or inout port between nets with no driver inside has them";
-    const auto* design = interconnect.design ? interconnect.design(interconnect.owner) : nullptr;
+    const auto* design = delaySource.design ? delaySource.design(delaySource.owner) : nullptr;
     if (!design) {
-        path.missing = noLoad;
+        made.missing = noLoad;
         return;
     }
     // The names by which the design knows the bits of a port.
@@ -497,12 +493,12 @@ void Vpi::Impl::findLoads(Timing& path, const PortBits& from, const PortBits& to
             made.instance = static_cast<std::uint32_t>(found - design->instances.begin());
         return made;
     };
-    const auto source = name(from.row), load = name(to.row);
+    const auto source = from ? name(from->row) : Named{}, load = name(to.row);
     // The name of a net that the bit of the output port is.
     const auto named = [&](const sdf::DesignNet& net, std::uint32_t bit) {
         const auto found = std::ranges::find_if(net.names, [&](const sdf::DesignNetName& n) {
             return n.instance == source.instance && n.name == source.port &&
-                   n.index == source.index(from.first + bit) &&
+                   n.index == source.index(from->first + bit) &&
                    (n.kind == sdf::NetName::Output || n.kind == sdf::NetName::InOut);
         });
         return static_cast<std::uint32_t>(found - net.names.begin());
@@ -515,21 +511,19 @@ void Vpi::Impl::findLoads(Timing& path, const PortBits& from, const PortBits& to
                 row.index != load.index(to.first + bit))
                 continue;
             const auto& net = design->nets[row.net];
-            const auto n = named(net, bit);
-            if (n == net.names.size()) continue;
-            if (row.source == sdf::kLoadWhole && net.sources > 1) {
+            const auto n = from ? named(net, bit) : 0;
+            if (from && n == net.names.size()) continue;
+            if (from && row.source == sdf::kLoadWhole && net.sources > 1) {
                 missing = "the drivers of this net are not apart: it is joined to another net by "
                           "a switch, or of a kind other than wire and tri";
-            } else if (!sdf::publishes(*design, l, n)) {
+            } else if (from && !sdf::publishes(*design, l, n)) {
                 if (missing == noLoad) missing = "this output port drives nothing on the net";
             } else {
                 missing = nullptr;
-                path.loads.push_back(l);
-                if (const auto row = context.scheduler().loadPointPath(l))
-                    path.object.rows.push_back(*row);
+                made.points.push_back(l);
             }
         }
-        if (missing) path.missing = missing;
+        if (missing) made.missing = missing;
     }
 }
 
@@ -562,7 +556,7 @@ vpiHandle Vpi::Impl::pathBetween(vpiHandle from, vpiHandle to) {
     made.timing = std::make_unique<Timing>();
     made.timing->inputs = {to};
     made.timing->outputs = {from};
-    findLoads(*made.timing, *source, *load);
+    findLoads(made.timing->loads, *load, &*source);
     return known = add(std::move(made));
 }
 

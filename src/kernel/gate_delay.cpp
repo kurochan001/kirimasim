@@ -38,7 +38,7 @@ bool Scheduler::configureGateDelays(std::span<const GateDelaySpec> gates) noexce
             if (gate.table.index() >= store_.size()) return false;
             const auto& l = store_.layout(gate.table);
             if (l.elements != 1 || l.domain != Domain::Two || l.width != kTableBits) return false;
-            staged.push_back({gate, false});
+            staged.push_back({gate, 0});
         }
         gates_.swap(staged);
         return true;
@@ -50,7 +50,11 @@ bool Scheduler::configureGateDelays(std::span<const GateDelaySpec> gates) noexce
 }
 
 bool Scheduler::gateDelayed(std::uint32_t gate) const noexcept {
-    return gate < gates_.size() && (gates_[gate].spec.delayed || gates_[gate].written);
+    return gate < gates_.size() && (gates_[gate].spec.delayed || gates_[gate].writes != 0);
+}
+
+std::uint64_t Scheduler::gateWrites(std::uint32_t gate) const noexcept {
+    return gate < gates_.size() ? gates_[gate].writes : 0;
 }
 
 std::optional<std::array<std::optional<std::uint64_t>, 3>>
@@ -84,7 +88,7 @@ Scheduler::writeGateDelays(std::uint32_t gate,
     } catch (const std::length_error&) {
         return StrengthError::ResourceLimit;
     }
-    state.written = true;
+    ++state.writes;
     return StrengthError::None;
 }
 

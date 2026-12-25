@@ -15,8 +15,9 @@ tools/gen_vpi_class_object_matrix.py, the processes that wait of
 tools/gen_vpi_waiting_matrix.py, the paths between modules of
 tools/gen_vpi_intermodule_matrix.py, the values of expressions of
 tools/gen_vpi_expression_matrix.py, the writes to nets of
-tools/gen_vpi_write_matrix.py or the elements of containers of
-tools/gen_vpi_container_matrix.py."""
+tools/gen_vpi_write_matrix.py, the elements of containers of
+tools/gen_vpi_container_matrix.py or the delays of objects of
+tools/gen_vpi_object_delay_matrix.py."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import difflib
@@ -48,7 +49,8 @@ MATRICES = {'model': ('gen_vpi_model_matrix.py', 'object_model.c'),
             'path': ('gen_vpi_intermodule_matrix.py', 'intermodule.c'),
             'expression': ('gen_vpi_expression_matrix.py', 'expressions.c'),
             'write': ('gen_vpi_write_matrix.py', 'writes.c'),
-            'container': ('gen_vpi_container_matrix.py', 'containers.c')}
+            'container': ('gen_vpi_container_matrix.py', 'containers.c'),
+            'delay': ('gen_vpi_object_delay_matrix.py', 'object_delays.c')}
 
 
 def load(generator):
@@ -79,6 +81,8 @@ def main():
     generator, application = MATRICES[args.matrix]
     matrix = load(generator)
     always = getattr(matrix, 'OPTIONS', ())
+    # Diagnostics of a run that the matrix has in another form.
+    besides = ('kirimasim: info:', *getattr(matrix, 'BESIDES', ()))
     with tempfile.TemporaryDirectory(prefix='vpi model ') as tmp:
         root = Path(tmp)
         plugin = root / 'model.vpi'
@@ -107,12 +111,13 @@ def main():
                       *(file for file in files if file.endswith('.sv')))
             if way == 'saved':
                 saved = start('--dump-sir=1', *design)
-                (folder / 'design.sir').write_text(saved.stdout)
+                # An application can print before the design is saved.
+                (folder / 'design.sir').write_text(saved.stdout[saved.stdout.find('sir 1'):])
                 ran = start('--load-sir=design.sir', *(
                     option for option in options if option.startswith(OF_THE_RUN)))
             else:
                 ran = start('--tier=' + way, *design)
-            errors = [s for s in ran.stderr.splitlines() if not s.startswith('kirimasim: info:')]
+            errors = [s for s in ran.stderr.splitlines() if not any(text in s for text in besides)]
             lines = ran.stdout.splitlines()
             if (folder / 'coverage.json').exists():
                 lines += covered(folder / 'coverage.json')

@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 // Gate tables (P6 M6 step 3, docs/notes/p6-sdf-proposal.md sections 6 and
-// 11): in a design that calls $sdf_annotate, every gate, switch and UDP
-// instance that takes a delay reads its delays from a table that the
-// kernel can write, and a gate-delay row names it with the ports it drives,
-// so that SDF's DEVICE finds it.
+// 11): in a design that calls $sdf_annotate, or whose VPI applications write
+// delays (--vpi-delays), every gate, switch and UDP instance that takes a
+// delay reads its delays from a table that the kernel can write. A gate-delay
+// row names it with the ports it drives, so that SDF's DEVICE finds it, and
+// with its row in the object model, so that vpi_put_delays does.
 
 #include <array>
 #include <cstdint>
@@ -24,7 +25,7 @@ namespace kirimasim::front {
 
 std::optional<sir::SlotId> Lowerer::gateTable(const ast::PrimitiveInstanceSymbol& g,
                                               const std::string& name, slang::SourceLocation sl) {
-    if (!sdfAnnotate_) return std::nullopt;
+    if (!sdfAnnotate_ && !vpiDelays_) return std::nullopt;
     // The delays as written, in the gate's scope and time unit, as its
     // process (lowerCont, not begun yet) would take them. A delay that is
     // not a constant leaves the gate to lowerCont, which reports it once
@@ -164,8 +165,9 @@ void Lowerer::finishGateDelays() {
         gate.instance = design_.process(row.process).instance;
         gate.table = row.table;
         gate.delayed = g.getDelay() != nullptr;
-        gate.drives = gateDrives(g);
+        if (sdfAnnotate_) gate.drives = gateDrives(g);
         gate.loc = loc(g.location);
+        gateOf_.emplace(&g, static_cast<std::uint32_t>(design_.gateDelays.size()));
         design_.gateDelays.push_back(std::move(gate));
     }
     gateRows_.clear();

@@ -34,7 +34,7 @@ inline constexpr N TypeParameter = 609, ParamAssign = 40, DefParam = 10;
 inline constexpr N Port = 44, PortBit = 45, IODecl = 28, Modport = 606, RefObj = 608,
                    ClockingBlock = 650, ClockingIODecl = 651, PropertyDecl = 655,
                    SequenceDecl = 661, LetDecl = 903, AliasStmt = 646, GenScopeArray = 133,
-                   SpecParam = 54;
+                   SpecParam = 54, ModPath = 31, PathTerm = 43, Tchk = 61, TchkTerm = 62;
 inline constexpr N ClassDefn = 652, Constraint = 653, ConstraintOrdering = 654, DistItem = 645,
                    Extends = 677, Distribution = 678, Implication = 749, ConstrIf = 738,
                    ConstrIfElse = 739, ConstrForEach = 736, SoftDisable = 733;
@@ -62,7 +62,8 @@ inline constexpr N ConditionR = 71, DelayR = 72, ElseStmt = 73, ForIncStmt = 74,
                    ClockingEvent = 690, Methods = 730, InternalScope = 92, DerivedClasses = 727,
                    ConstraintItem = 746, ConstraintExpr = 747, ElseConst = 748, ValueRange = 720,
                    Weight = 722, SolveBefore = 731, SolveAfter = 732, PropertyR = 718,
-                   PropertyExpr = 657, DisableCondition = 689, MatchItem = 741;
+                   PropertyExpr = 657, DisableCondition = 689, MatchItem = 741, TchkDataTerm = 86,
+                   TchkRefTerm = 88, ModDataPathIn = 94, ModPathIn = 95, ModPathOut = 96;
 // Properties.
 inline constexpr N Size = 4, DefName = 9, Direction = 20, TermIndex = 30, Strength0 = 31,
                    Strength1 = 32, PrimType = 33, OpType = 39, ConstType = 40, Blocking = 41,

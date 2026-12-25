@@ -26,6 +26,25 @@ std::string_view timingCheckName(TimingCheckKind kind) {
     return "$?";
 }
 
+unsigned timingCheckLimits(TimingCheckKind kind) {
+    const bool two = kind == TimingCheckKind::SetupHold || kind == TimingCheckKind::RecRem ||
+                     kind == TimingCheckKind::FullSkew || kind == TimingCheckKind::NoChange;
+    return two ? 2 : 1;
+}
+
+bool delayedRow(const Design& d, std::uint32_t row, DelayedObject kind) {
+    if (row == UINT32_MAX) return true;
+    if (row >= d.objectModel.size()) return false;
+    // vpiModPath and vpiTchk; vpiGate, vpiSwitch and vpiUdp.
+    const auto type = d.objectModel[row].type;
+    switch (kind) {
+        case DelayedObject::Path: return type == 31;
+        case DelayedObject::Check: return type == 61;
+        case DelayedObject::Primitive: return type == 21 || type == 55 || type == 65;
+    }
+    return false;
+}
+
 std::uint8_t reversedTimingEdges(std::uint8_t edges) {
     // 01 <-> 10, 0x <-> x0, 1x <-> x1.
     std::uint8_t out = 0;
@@ -188,9 +207,7 @@ std::vector<VerifyError> verifyTimingChecks(const Design& d) {
         if (check.kind == TimingCheckKind::NoChange && check.reference.edges != kTimingPosedge &&
             check.reference.edges != kTimingNegedge)
             bad("$nochange needs posedge or negedge (31.4.6)");
-        const bool two =
-            check.kind == TimingCheckKind::SetupHold || check.kind == TimingCheckKind::RecRem ||
-            check.kind == TimingCheckKind::FullSkew || check.kind == TimingCheckKind::NoChange;
+        const bool two = timingCheckLimits(check.kind) == 2;
         if (check.kind == TimingCheckKind::NoChange) {
             if (check.limits[1] < 0) bad("negative $nochange end offset");
         } else if (!solved && (check.limits[0] < 0 || check.limits[1] < 0)) {
@@ -219,6 +236,16 @@ std::vector<VerifyError> verifyTimingChecks(const Design& d) {
                 bad("timing-check terminals as written disagree with its events");
             if (!two && written->limits[1] != 0)
                 bad("second limit as written of a one-limit timing check");
+            if (!delayedRow(d, written->object, DelayedObject::Check))
+                bad("the object of a timing check is no timing check");
+            // The limits of the member that the design runs with.
+            const auto& choices = written->choices;
+            if (!choices.empty() && choices.size() != timingCheckLimits(check.kind))
+                bad("invalid number of min:typ:max limits");
+            else
+                for (std::size_t l = 0; l < choices.size(); ++l)
+                    if (choices[l].of(d.delayMember) != written->limits.at(l))
+                        bad("timing-check limits are not those that the design runs with");
         }
         if (check.notifier.slot != kNone) {
             const auto at = check.notifier;

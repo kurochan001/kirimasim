@@ -1301,6 +1301,10 @@ ignoredDirectives(const ast::Compilation& compilation) {
 
 void Lowerer::lower(const ast::RootSymbol& root) {
     design_.timePrecision = precision_;
+    const auto member = root.getCompilation().getOptions().minTypMax;
+    design_.delayMember = member == ast::MinTypMax::Min   ? -1
+                          : member == ast::MinTypMax::Max ? 1
+                                                          : 0;
     root_ = &root;
     // P6 M5 (UNSPECIFIED_BEHAVIOR.md O16): Annex E is informative; its
     // charge directives are not applied.
@@ -2327,16 +2331,15 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
     // 3.5, 23.3.3.7).
     // P6 M6 step 4 and P6 M8 step 2 (32.4.4; the SDF proposal's section 8,
     // the M8 proposal's section 4): in a design that calls $sdf_annotate, or
-    // whose VPI applications write the delays of paths between modules, the
-    // wire or tri net of an input port, not an array, stays a net of
-    // its own, a load point, when its connection is a whole net or a select
-    // of one, not a uwire; so does an inout port's, when its connection is
-    // a whole net of its type (32.4.4: input and inout ports are loads). A
-    // driver inside joins it to the net outside again
-    // (connectPartialNetPorts, makeLoadPoints).
+    // whose VPI applications write delays (--vpi-delays), the wire or tri net
+    // of an input port, not an array, stays a net of its own, a load point,
+    // when its connection is a whole net or a select of one, not a uwire; so
+    // does an inout port's, when its connection is a whole net of its type
+    // (32.4.4: input and inout ports are loads). A driver inside joins it to
+    // the net outside again (connectPartialNetPorts, makeLoadPoints).
     const auto loadPoint = [&](const ast::PortSymbol& port, sir::SlotKind inner, sir::SlotId root,
                                bool arrays) {
-        return (sdfAnnotate_ || pathDelays_) &&
+        return (sdfAnnotate_ || vpiDelays_) &&
                (port.direction == ast::ArgumentDirection::In ||
                 port.direction == ast::ArgumentDirection::InOut) &&
                !arrays && (inner == sir::SlotKind::Wire || inner == sir::SlotKind::Tri) &&

@@ -779,6 +779,18 @@ struct ModulePath {
     std::uint32_t output = 0;
 };
 
+/// The ticks of a delay or a limit with min:typ:max in it (11.11) as each of
+/// the three. A design runs with one of them (Design::delayMember); the others
+/// are what an application asks for (38.10).
+struct DelayChoice {
+    std::int64_t min = 0;
+    std::int64_t typ = 0;
+    std::int64_t max = 0;
+    std::int64_t of(std::int32_t member) const {
+        return member < 0 ? min : member == 0 ? typ : max;
+    }
+    bool operator==(const DelayChoice&) const = default;
+};
 /// P6 M7 (SIR_SPEC.md 6, VPI_SPEC.md): a terminal of a path declaration or a
 /// timing check as written, for VPI: the declaration it names, and the bits:
 /// all of them, one by its index, a part, or an expression that names none.
@@ -869,6 +881,11 @@ struct PathDeclaration {
     std::optional<WrittenTerminal> data;  ///< The data source of an edge-sensitive path.
     /// P6 M6: the condition of a conditional path, with SDF annotation.
     std::vector<ConditionNode> condition;
+    /// With min:typ:max in them (11.11): the delays as written, and the
+    /// reject and the error limit of the PATHPULSE$ that the path takes.
+    std::vector<DelayChoice> delays;
+    std::vector<DelayChoice> limits;
+    std::uint32_t object = UINT32_MAX;  ///< Its row in the object model.
 };
 
 /// A delay declared on a net (P6 M1, UNSPECIFIED_BEHAVIOR.md O13, SIR_SPEC.md
@@ -933,6 +950,8 @@ struct WrittenTimingCheck {
     std::vector<ConditionNode> dataCondition;
     std::vector<ConditionNode> timestampCondition;
     std::vector<ConditionNode> timecheckCondition;
+    std::vector<DelayChoice> choices;   ///< The limits, with min:typ:max in them.
+    std::uint32_t object = UINT32_MAX;  ///< Its row in the object model.
     bool operator==(const WrittenTimingCheck&) const = default;
 };
 /// One timing check of one instance. `limits` are selected, scaled and
@@ -1018,6 +1037,7 @@ struct GateDelay {
     bool delayed = false;  ///< Written with a delay.
     std::vector<GateDrive> drives;
     SourceLoc loc;
+    std::uint32_t object = UINT32_MAX;  ///< Its row in the object model.
 };
 
 /// P6 M6 step 4 (32.4.4): a name SDF may give a bit of an interconnect
@@ -1626,6 +1646,7 @@ struct ModelObject {
     std::vector<ModelText> texts;
     std::vector<ModelLink> links;
     std::vector<ModelAssertion> asserts;  ///< The sites that this assertion is.
+    std::vector<DelayChoice> delays;      ///< Its delays, with min:typ:max in them.
 };
 /// Where a row of the object model is in the bodies: a statement, a scope, a
 /// call or an automatic variable.
@@ -1713,6 +1734,8 @@ struct Design {
     /// 1 ns): the smallest precision of all design elements. Delays and
     /// the simulation time count steps of it (SCHEDULER_SPEC.md 1).
     int timePrecision = -9;
+    /// The one of min:typ:max that the design runs with (11.11): -1, 0 or 1.
+    std::int32_t delayMember = 0;
     std::vector<std::string> sources;  ///< File number -> path.
     std::vector<Instance> instances;
     std::vector<Slot> slots;

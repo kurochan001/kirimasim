@@ -264,6 +264,7 @@ locate the responsible stage.
 | `--timing-violations=warn\|fail` | `warn` | Report each timing violation as a warning, or with `fail` as an error that makes an otherwise successful run end with exit code 1. See [CLI section 2.2](spec/CLI.md) |
 | `-sv_root directory`, `-sv_lib stem`, `-sv_liblist file` | Current directory, no libraries | Load DPI-C shared libraries for simulation. Use extensionless library names. Bootstrap lists take precedence over direct entries. See [CLI section 2.2](spec/CLI.md#dpi-c-shared-libraries). |
 | `--vpi=<file>` | Off | Load one or more plugins in the order given. See [VPI calls and object access](spec/VPI_SPEC.md) and [plugin setup](USER_MANUAL.md#use-a-c-plugin-through-vpi). |
+| `--vpi-delays` | Off | Let a plugin write the [delays](spec/VPI_SPEC.md#delays) of input ports, paths between modules and primitives |
 | `--dump-sir` | Off | Print verified SIR text to stdout instead of simulating |
 | `--result=<file>` | Off | Write [result JSON](spec/CLI.md#28-the-result-file-approved-2026-11-29) at exit (`kirimasim.result/1`). Replaying an unmarked `$error` from legacy SIR sets `reports.assertion_failures` to `null` |
 | `--coverage=<file>` | Off | Write bin hits and per-instance percentages to JSON. The result report lists the output in `files.coverage` |

@@ -69,6 +69,7 @@ std::vector<VerifyError> verifyGateDelays(const Design& d) {
     std::vector<VerifyError> errors;
     std::set<ProcessId> processes;
     std::set<SlotId> tables;
+    std::set<std::uint32_t> objects;
     for (std::size_t i = 0; i < d.gateDelays.size(); ++i) {
         const auto& gate = d.gateDelays[i];
         const auto bad = [&](const std::string& message) {
@@ -102,6 +103,9 @@ std::vector<VerifyError> verifyGateDelays(const Design& d) {
             table.viewOf != kNone || table.driverOf != kNone || table.subroutine != kNone ||
             !table.dims.empty() || table.type != u2(3 * kGateDelayBits))
             bad("gate-delay table is not a two-state variable of its instance of three delays");
+        if (gate.object != UINT32_MAX && (!delayedRow(d, gate.object, DelayedObject::Primitive) ||
+                                          !objects.insert(gate.object).second))
+            bad("gate-delay needs a primitive of its own");
         for (const auto& drive : gate.drives)
             if (drive.instance.index() >= d.instances.size() || drive.port.empty())
                 bad("gate-delay drives a port that is not named");
@@ -356,6 +360,17 @@ bool writtenTerminalValid(const Design& d, const WrittenTerminal& terminal, Inst
     return slot.instance == instance && slot.subroutine == kNone && isIntegral(slot.type);
 }
 
+namespace {
+/// The delays of the transitions when a design runs with `member` of each.
+std::optional<ModulePathDelays> delaysOf(const PathDeclaration& written, std::int32_t member) {
+    std::vector<std::optional<std::uint64_t>> values;
+    values.reserve(written.delays.size());
+    for (const auto& delay : written.delays)
+        values.emplace_back(static_cast<std::uint64_t>(delay.of(member)));
+    return normalizeModulePathDelays(values);
+}
+}  // namespace
+
 std::vector<VerifyError> verifyModulePaths(const Design& d) {
     std::vector<VerifyError> errors;
     // P6 M7: the path declarations, made with reflection on (SIR_SPEC.md 6).
@@ -411,6 +426,11 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
             bad("invalid path declaration data source");
         if (!written.data && written.dataPolarity != PathPolarity::Unknown)
             bad("data polarity without a data source");
+        if (!delayedRow(d, written.object, DelayedObject::Path))
+            bad("the object of a path declaration is no module path");
+        if ((!written.delays.empty() && !delaysOf(written, -1)) ||
+            (!written.limits.empty() && written.limits.size() != 2))
+            bad("invalid number of min:typ:max delays or limits");
     }
     // The terminals as written: their declarations and the bits they name.
     const auto pairKey = [](const ModulePath& p) {
@@ -607,6 +627,16 @@ std::vector<VerifyError> verifyModulePaths(const Design& d) {
                      !names(written.inputs, path.sourceDeclaration) ||
                      !names(written.outputs, path.destinationDeclaration))
                 bad("module-path row disagrees with its declaration row");
+            else if (!written.delays.empty() &&
+                     delaysOf(written, d.delayMember) != std::optional(path.delays))
+                bad("module-path delays are not those that the design runs with");
+            else if (!written.limits.empty() &&
+                     (path.pulseLimits != ModulePathPulseLimits::Ticks ||
+                      static_cast<std::uint64_t>(written.limits.front().of(d.delayMember)) !=
+                          path.pulseReject ||
+                      static_cast<std::uint64_t>(written.limits.back().of(d.delayMember)) !=
+                          path.pulseError))
+                bad("module-path pulse limits are not those that the design runs with");
         }
         if (path.enable == ModulePathEnable::Always) {
             if (path.condition != kNone || path.group != UINT32_MAX)

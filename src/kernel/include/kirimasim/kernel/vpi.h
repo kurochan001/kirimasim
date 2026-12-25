@@ -143,12 +143,18 @@ struct VpiThreads {
 namespace sdf {
 struct Design;
 }
-/// The nets between modules whose loads can have delays of their own
-/// (32.4.4), for the paths between modules (37.37); null without one.
-struct VpiInterconnect {
+/// What the kernel asks of the delays of the design: the nets between modules
+/// whose loads can have delays of their own (32.4.4), for input ports and the
+/// paths between modules (37.13, 37.37), null without one; and which one of
+/// min:typ:max it runs with (0, 1 or 2).
+struct VpiDelays {
     void* owner = nullptr;
     const sdf::Design* (*design)(void*) = nullptr;
+    unsigned member = 1;
 };
+/// The minimum, the typical and the maximum of a delay or a limit in ticks,
+/// with a min:typ:max in what the source gives (11.11).
+using VpiDelayChoice = std::array<std::int64_t, 3>;
 /// How the kernel asks the interpreter for the objects of classes (37.33),
 /// each by its token in the heap.
 struct VpiClasses {
@@ -250,8 +256,9 @@ struct VpiTimingObject {
     std::vector<std::uint32_t> rows;       ///< Kernel module path rows, or the check's index.
     std::array<std::int64_t, 2> limits{};  ///< A check's limits as written.
     unsigned limitCount = 0;
-    bool conditional = false;
-    std::string condition;  ///< Reflected signal name, empty for other expressions.
+    /// The delays or the limits, and a path's pulse limits, with min:typ:max.
+    std::vector<VpiDelayChoice> delays, pulses;
+    std::uint32_t model = UINT32_MAX;  ///< Its row in the object model.
 };
 /// An object of the object model (VPI_SPEC.md, "The object model"): types,
 /// properties and relations by their numbers in the public headers.
@@ -285,8 +292,10 @@ struct VpiModelObject {
     std::vector<VpiModelLink> links;
     std::vector<VpiModelAssertion> asserts;  ///< The sites that it is.
     bool executes = false;                   ///< It is a statement with code.
-    bool computes = false;  ///< It is an expression that the design can evaluate now.
-    bool effects = false;   ///< Evaluating it changes something (37.3.5).
+    bool computes = false;               ///< It is an expression that the design can evaluate now.
+    bool effects = false;                ///< Evaluating it changes something (37.3.5).
+    std::vector<VpiDelayChoice> delays;  ///< Its delays, with min:typ:max.
+    std::uint32_t gate = UINT32_MAX;     ///< The kernel's table of its delays.
 };
 /// Who evaluates the expressions among the rows of the object model.
 struct VpiExpressions {
@@ -360,7 +369,7 @@ public:
     /// Who knows the threads, and what happens to one or to a frame of it.
     void threads(const VpiThreads& source);
     void classes(const VpiClasses& source);
-    void interconnect(const VpiInterconnect& source);
+    void delays(const VpiDelays& source);
     void expressions(const VpiExpressions& source);
     /// An object has been constructed or copied.
     void objectMade(std::uint64_t object);

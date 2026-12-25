@@ -246,6 +246,7 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 | `--timing-violations=warn\|fail` | `warn` | タイミング違反ごとに警告を出す。`fail` ではエラーとして出し、成功するはずの実行を終了コード 1 で終える。[CLI 2.2 節](spec/CLI.ja.md) |
 | `-sv_root directory`・`-sv_lib stem`・`-sv_liblist file` | 作業ディレクトリ、ライブラリ指定なし | シミュレーション用の DPI-C 共有ライブラリを読む。ライブラリ名の拡張子は省略する。リスト内の項目を直接指定した項目より先に読む。[CLI 2.2 節](spec/CLI.ja.md#dpi-c-の共有ライブラリ) |
 | `--vpi=<file>` | 無効 | 指定順にプラグインを読み込みます。[VPI 呼び出しとオブジェクトへのアクセス](spec/VPI_SPEC.ja.md)と[プラグインの準備](USER_MANUAL.ja.md#vpi-plugin)を参照してください。 |
+| `--vpi-delays` | 無効 | input のポート、モジュール間のパス、プリミティブの[遅延](spec/VPI_SPEC.ja.md#遅延)を、プラグインが書けるようにします |
 | `--dump-sir` | 無効 | シミュレーションの代わりに検証済みSIRを標準出力へ表示 |
 | `--result=<file>` | 無効 | 終了時に[実行結果の JSON](spec/CLI.ja.md#28-結果ファイル2026-11-29-に承認) を書き出す（`kirimasim.result/1`）。旧 SIR で由来不明の `$error` を実行すると `reports.assertion_failures` は `null` |
 | `--coverage=<file>` | 無効 | ビンごとのヒット数とインスタンスごとの達成率を JSON に書く。出力先は実行結果の `files.coverage` に記録する |

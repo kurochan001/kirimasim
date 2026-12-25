@@ -987,6 +987,11 @@ public:
     StrengthError writeModulePathDelays(std::span<const std::uint32_t> orders,
                                         const ModulePathDelays& delays,
                                         const ModulePathTransitionLimits* limits) noexcept;
+    /// How often the delays or the limits of a module path row, a gate and a
+    /// timing check have been written: 0 while they are those of the source.
+    std::uint64_t modulePathWrites(std::uint32_t order) const noexcept;
+    std::uint64_t gateWrites(std::uint32_t gate) const noexcept;
+    std::uint64_t timingCheckWrites(std::uint32_t check) const noexcept;
     /// Bind net delays (O13) before starting the physical driver bank. Copies
     /// and validates all rows atomically; an origin takes at most one net
     /// delay and no module path. A bound origin is updated through
@@ -1065,6 +1070,8 @@ public:
     /// again for the group (P6 M6 step 2b); limits whose solve passes the
     /// largest time are refused with ResourceLimit. A refused write changes
     /// nothing.
+    /// Whether a check can have this limit: none is below 0 but those above.
+    bool takesTimingLimit(std::uint32_t check, unsigned which, std::int64_t limit) const noexcept;
     StrengthError writeTimingCheckLimits(std::uint32_t check, std::array<std::int64_t, 2> limits,
                                          unsigned count, bool solve = true) noexcept;
     /// P6 M6 step 2b: O14's solve again for the group of a check, after
@@ -1828,6 +1835,7 @@ private:
     /// P6 M7: the limits of the rows that a VPI write gave limits for each
     /// transition, by place; made on the first write.
     std::pmr::vector<ModulePathTransitionLimits> modulePathTransitionLimits_;
+    std::pmr::vector<std::uint64_t> modulePathWrites_;  ///< As many, or none.
     struct PulseLimits {
         ModulePathPulseLimits rejectKind;
         std::uint64_t reject;
@@ -2340,6 +2348,7 @@ private:
         /// P6 M6 step 2b: the limits as written, the terminals' original
         /// slots, and the check's group (an index of timingGroups_).
         std::int64_t written[2] = {0, 0};
+        std::uint64_t writes = 0;
         SlotId referenceOriginal{0}, dataOriginal{0};
         std::uint32_t group = UINT32_MAX;
     };
@@ -2366,7 +2375,7 @@ private:
     /// P6 M6 step 3: each gate's table, and whether it has been written.
     struct GateState {
         GateDelaySpec spec;
-        bool written = false;
+        std::uint64_t writes = 0;
     };
     std::pmr::vector<GateState> gates_;
     /// P6 M6 steps 4 and 5: each load point, its drivers (a span of

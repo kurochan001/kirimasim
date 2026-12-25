@@ -37,6 +37,12 @@ struct ModulePathBit {
 std::vector<ModulePathBit> modulePathBits(const ModulePath& path);
 /// `$setup` and the others, as a report names a timing check.
 std::string_view timingCheckName(TimingCheckKind kind);
+/// The number of limits that a check of this kind takes (31.3, 31.4).
+unsigned timingCheckLimits(TimingCheckKind kind);
+/// The type in the object model of what gives delays: 37.35, 37.39, 37.40.
+enum class DelayedObject : std::uint8_t { Primitive, Path, Check };
+/// Whether `row` is UINT32_MAX or a row for such an object.
+bool delayedRow(const Design& design, std::uint32_t row, DelayedObject kind);
 /// The opposite edge of `$width` and `$nochange`: each transition reversed.
 std::uint8_t reversedTimingEdges(std::uint8_t edges);
 std::vector<VerifyError> verifyTimingChecks(const Design& design);

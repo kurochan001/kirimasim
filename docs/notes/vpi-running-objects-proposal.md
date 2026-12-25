@@ -176,7 +176,7 @@ The rules are in [VPI_SPEC, "Paths between modules"](../spec/VPI_SPEC.md#paths-b
 | --- | --- |
 | How a path is found | By a search over the rows of the connections that part V6 made. It starts when an application asks for a path, and the design keeps no list of paths |
 | What the delays are | The load points that `$sdf_annotate` uses. SDF and VPI share the rule that says which sources a delay is for, and the rule that a delay also reaches the loads inside a port |
-| When writing works | With `--vpi-path-delays`, as decided, and also in a design that calls `$sdf_annotate`. The nets of such a design have these delays already, so a refusal would save nothing |
+| When writing works | With `--vpi-path-delays` (`--vpi-delays` since V8d, before any release), as decided, and also in a design that calls `$sdf_annotate`. The nets of such a design have these delays already, so a refusal would save nothing |
 
 The matrix `cli/vpi_paths` has 157 designs, in both tiers and from a saved design. In 60 random hierarchies, a search written apart from the simulator says which of all pairs of ports have a path. The delay cases run twice, once with the delays written by `INTERCONNECT` and once by `vpi_put_delays`, against one reference. `cli/vpi_path_delay_option` runs the 2,000 designs of the test suite that have ports with the option and without it, and compares the results.
 

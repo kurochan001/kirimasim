@@ -325,7 +325,7 @@ public:
         : sm_(sm), analysis_(analysis), precision_(precision), codeKinds_(options.codeKinds),
           codeScopes_(options.codeScopes), condX_(options.condX), initValues_(options.initValues),
           timingChecks_(options.timingChecks), negativeTimingChecks_(options.negativeTimingChecks),
-          pathDelays_(options.pathDelays), pulses_(options.pulses) {}
+          vpiDelays_(options.vpiDelays), pulses_(options.pulses) {}
 
     void lower(const ast::RootSymbol& root);
     void preservePortSlots();
@@ -2148,6 +2148,20 @@ public:
     Val lowerTriggered(const ast::Expression& ev, sir::Type rt, slang::SourceLocation sl);
     /// The ticks of a constant delay (9.4.1).
     std::optional<std::uint64_t> delayTicks(const ast::Expression& e, slang::SourceLocation sl);
+    std::optional<std::uint64_t> delayTicks(const slang::ConstantValue& value,
+                                            slang::SourceLocation sl);
+    /// What a constant with a min:typ:max (11.11), also in the declaration of
+    /// a parameter or specparam that it names, is with `member` of it: -1, 0
+    /// or 1. None for another constant, and for one that computes with it.
+    std::optional<slang::ConstantValue> delayMember(const ast::Expression& e, std::int32_t member);
+    /// The three values of each of these delays, or none when no delay has a
+    /// min:typ:max. `ticks` gives those of a constant, or none past 2^63.
+    static std::optional<std::int64_t> signedTicks(std::optional<std::uint64_t> ticks);
+    using DelayTicks = std::function<std::optional<std::int64_t>(const slang::ConstantValue&)>;
+    std::vector<sir::DelayChoice> delayChoices(std::span<const ast::Expression* const> delays,
+                                               const DelayTicks& ticks);
+    std::vector<sir::DelayChoice> delayChoices(const ast::TimingControl& delay,
+                                               const ast::Scope& place);
     /// The operand of a constant delay of `ticks`, or of 2^64 for one past
     /// the largest time (nothing).
     Val delayConstant(std::optional<std::uint64_t> ticks);
@@ -2391,7 +2405,7 @@ private:
     /// --timing-checks (CLI.md 2.2): until P6 M3, `on` reports each check.
     bool timingChecks_;
     bool negativeTimingChecks_;  ///< --negative-timing-checks=on (31.9, P6 M4)
-    bool pathDelays_;            ///< --vpi-path-delays (37.37, 32.4.4)
+    bool vpiDelays_;             ///< --vpi-delays (37.13, 37.35, 37.37, 38.32)
     PulseOptions pulses_;        ///< The pulse options (30.7, P6 M2)
     /// The stack of the thread front runs on, read when front starts;
     /// each step of the recursion over the syntax checks what is left
@@ -2413,6 +2427,9 @@ private:
         sir::SlotId table{0};
     };
     std::vector<GateRow> gateRows_;
+    /// The rows of the design that a gate, a path declaration or a timing
+    /// check has, for the object model.
+    std::map<const ast::Symbol*, std::uint32_t> gateOf_, pathOf_, checkOf_;
     // Resolve driver destinations after net splitting and port collapse.
     std::vector<sir::ForeignObject> foreignUdps_;
     std::uint32_t foreignSites_ = 0;
@@ -2712,6 +2729,10 @@ private:
         std::map<std::pair<const ast::Symbol*, const ast::Symbol*>,
                  std::pair<std::uint64_t, std::uint64_t>>
             paths;
+        /// The limits as each of min:typ:max, of the declaration that gave
+        /// each: with the path's terminals, or with none.
+        std::map<std::pair<const ast::Symbol*, const ast::Symbol*>, std::vector<sir::DelayChoice>>
+            choices;
         /// The declared style and showcancelled setting of destination bits.
         std::map<std::pair<sir::SlotId, std::uint32_t>, bool> onDetect, showCancelled;
     };
@@ -2719,6 +2740,9 @@ private:
     /// A PATHPULSE$ limit in ticks: scaled and rounded as a path delay; a
     /// negative value, or one with x or z, is 0.
     std::uint64_t pulseLimitTicks(const slang::ConstantValue& value, slang::SourceLocation at);
+    /// A path delay in ticks (30.5.1): a negative one is 0.
+    std::optional<std::uint64_t> pathDelayTicks(const slang::ConstantValue& value,
+                                                slang::SourceLocation at);
     enum class ConditionUse { Specify, Clocking, ClockingInput };
     sir::SubroutineId staticCondition(const ast::Expression&, slang::SourceLocation, ConditionUse);
     void checkModulePathDrivers();
@@ -2761,10 +2785,10 @@ private:
     /// Adds the rows of one instance's checks to the design, after
     /// planNegativeTimingChecks with --negative-timing-checks=on.
     void finishTimingChecks(std::vector<PendingTimingCheck>& checks);
-    /// A timing-check limit in global ticks after selection, scaling and
-    /// rounding (30.5.1, 3.14.1); `negative` says that the constant was
-    /// below 0, and the result is then its magnitude.
-    std::int64_t timingLimit(const ast::Expression& expr, bool& negative);
+    /// A numeric timing-check limit in global ticks after scaling and
+    /// rounding (30.5.1, 3.14.1), or none past the largest time; `negative`
+    /// says that it was below 0, and the result is then its magnitude.
+    std::optional<std::int64_t> timingLimit(const slang::ConstantValue& value, bool& negative);
 
     // Negative timing checks (P6 M4, M6 step 2b, 31.9; UNSPECIFIED_BEHAVIOR O14).
     /// The delay line (an index of design_.delayLines) of each net that a

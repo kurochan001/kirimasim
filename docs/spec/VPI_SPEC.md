@@ -794,7 +794,7 @@ A thread is that of "Threads and frames" above. When no thread waits, when the m
 
 *Approved 2026-12-06 under the maintainer's standing approval of the recommended choices ([M7 proposal](../notes/p6-vpi-delays-proposal.md), sections 2 to 4, which give the full rules). Where this section and the proposal differ, this section holds. The objects are implemented in M7 step 1 and `vpi_get_delays` in step 2 (2026-12-06, [record](../notes/p6-vpi-delays-execution.md)); `vpi_put_delays` on module paths in step 3 and on timing checks in step 4 (same day, same record), which ends M7.*
 
-**Objects.** With reflection on (a VPI library loaded, or a DPI context import), each module instance gives its path declarations by `vpi_iterate(vpiModPath, instance)` and its timing checks by `vpi_iterate(vpiTchk, instance)`, in source order (37.39, 37.40). One `vpiModPath` object stands for one declaration as written, with all its terminals: `vpiModPathIn`, `vpiModPathOut` and `vpiModDataPathIn` iterate its terminals of type `vpiPathTerm`. A `vpiTchk` gives its terms of type `vpiTchkTerm` by `vpiTchkRefTerm` and `vpiTchkDataTerm`, and its notifier by `vpiTchkNotifier`. A term gives by `vpiExpr` the net, or the one bit of it, that it names. The properties are those of the proposal's section 2: path type, polarity, data polarity, `vpiModPathHasIfNone` (1 for a path declared with `ifnone`), the direction and edge of a path term, the type of a check and the edge of its terms. The data source of an edge-sensitive path gives the direction of the port it names, and `vpiNoDirection` when it names a net that is no port or is an expression (decided with step 1 under the standing approval). For `vpiCondition` a module path with a simple signal condition returns its reflected signal. An unconditional or `ifnone` path has no condition. Other expressions, `vpiDelay` and the `vpiExpr` iteration of a check, part-select terminals and specify blocks in interfaces fail with a reason, as do `vpiName` and `vpiFullName`. With `--timing-checks=off` no check is lowered, so there are no check objects; with `--negative-timing-checks=on` a check's terms name the nets as written, not the delayed signals.
+**Objects.** With reflection on (a VPI library loaded, or a DPI context import), each module instance gives its path declarations by `vpi_iterate(vpiModPath, instance)` and its timing checks by `vpi_iterate(vpiTchk, instance)`, in source order (37.39, 37.40). One `vpiModPath` object stands for one declaration as written, with all its terminals: `vpiModPathIn`, `vpiModPathOut` and `vpiModDataPathIn` iterate its terminals of type `vpiPathTerm`. A `vpiTchk` gives its terms of type `vpiTchkTerm` by `vpiTchkRefTerm` and `vpiTchkDataTerm`, and its notifier by `vpiTchkNotifier`. A term gives by `vpiExpr` the net, or the one bit of it, that it names, and otherwise the expression as written, such as a part-select. The properties are those of the proposal's section 2: path type, polarity, data polarity, `vpiModPathHasIfNone` (1 for a path declared with `ifnone`), the direction and edge of a path term, the type of a check and the edge of its terms. The data source of an edge-sensitive path gives the direction of the port it names, and `vpiNoDirection` when it names a net that is no port or is an expression (decided with step 1 under the standing approval). `vpiCondition` gives the condition of a module path or of a term of a check; an unconditional or `ifnone` path has none. `vpiDelay` gives the delay as written, or the list of the delays, of a path, and the limits of a check. `vpi_iterate(vpiExpr, check)` gives the arguments of the check in order: its events as terms, and the others as expressions (37.40; these expressions since P5 V8d). Specify blocks in interfaces, `vpiName` and `vpiFullName` fail with a reason. With `--timing-checks=off` no check is lowered, so there are no check objects; with `--negative-timing-checks=on` a check's terms name the nets as written, not the delayed signals.
 
 **Variable output at the root (O12, 38.10, 38.32).** A path ending at
 a variable output applies its delays as the value leaves the instance.
@@ -804,11 +804,11 @@ operations fail with a reason identifying the missing transfer. This
 can happen even when the module drives the variable. The declared path
 remains visible. A connected output and a net output retain their rules.
 
-**`vpi_get_delays` and `vpi_put_delays`** (38.10, 38.32) apply to module paths and timing checks. `time_type` is `vpiScaledRealTime`, in the time unit of the object's module, or `vpiSimTime`, in ticks of the global precision. A path takes 1, 2, 3, 6 or 12 delays: reading *n* gives the first *n* of the twelve transitions in the order of 30.5.1, and writing *n* sets the twelve as a declaration with *n* values does, for every pair of the declaration's terminals. With `pulsere_flag`, each delay comes with its reject and error limits in ticks; a percentage reads as the least whole number of ticks not below it, and a write of delays alone keeps the limits as times. A check takes as many values as it has limits (one, or two for `$setuphold`, `$recrem`, `$fullskew` and `$nochange`, whose two are its offsets), read as written in the source, before O11 and O14 change them. A write accepts the values the run takes as written: non-negative ones, any start offset of `$nochange`, and, with `--negative-timing-checks=on`, any limit of a `$setuphold` or `$recrem` (since P6 M6 step 2b). A write to a check whose instance has delay lines (SIR_SPEC.md, P6 M6 step 2b) makes the kernel solve O14 again for that instance; if the solve passes the largest time, the write fails with a reason and changes nothing. A path whose output no driver in its module drives has nothing to delay (O12), so reading or writing its delays fails with a reason. A path's delays are given from the start of simulation, as the run makes the rows of paths after `cbEndOfCompile`; before, the call fails with a reason. A check's limits are given from the end of compilation (both decided with step 2 under the standing approval). `mtm_flag`, `append_flag`, `vpiSuppressTime` and a write in `cbReadOnlySynch` fail with a reason; until P6 M6 step 2b, so did a write to a check whose delayed signals O14 had solved. Every check is made before anything is written or changed. A write applies to the path transitions scheduled after it and to the events that checks evaluate after it (UNSPECIFIED_BEHAVIOR M7).
+**`vpi_get_delays` and `vpi_put_delays`** (38.10, 38.32) on module paths and timing checks; [below](#delays) are the other objects and `mtm_flag`. `time_type` is `vpiScaledRealTime`, in the time unit of the object's module, or `vpiSimTime`, in ticks of the global precision. A path takes 1, 2, 3, 6 or 12 delays: reading *n* gives the first *n* of the twelve transitions in the order of 30.5.1, and writing *n* sets the twelve as a declaration with *n* values does, for every pair of the declaration's terminals. With `pulsere_flag`, each delay comes with its reject and error limits in ticks; a percentage reads as the least whole number of ticks not below it, and a write of delays alone keeps the limits as times. A check takes as many values as it has limits (one, or two for `$setuphold`, `$recrem`, `$fullskew` and `$nochange`, whose two are its offsets), read as written in the source, before O11 and O14 change them. A write accepts the values the run takes as written: non-negative ones, any start offset of `$nochange`, and, with `--negative-timing-checks=on`, any limit of a `$setuphold` or `$recrem` (since P6 M6 step 2b). A write to a check whose instance has delay lines (SIR_SPEC.md, P6 M6 step 2b) makes the kernel solve O14 again for that instance; if the solve passes the largest time, the write fails with a reason and changes nothing. A path whose output no driver in its module drives has nothing to delay (O12), so reading or writing its delays fails with a reason. A path's delays are given from the start of simulation, as the run makes the rows of paths after `cbEndOfCompile`; before, the call fails with a reason. A check's limits are given from the end of compilation (both decided with step 2 under the standing approval). `append_flag`, `vpiSuppressTime` and a write in `cbReadOnlySynch` fail with a reason; until P6 M6 step 2b, so did a write to a check whose delayed signals O14 had solved. Every check is made before anything is written or changed. A write applies to the path transitions scheduled after it and to the events that checks evaluate after it (UNSPECIFIED_BEHAVIOR M7).
 
 **`vpi_user.h`** gains `s_vpi_delay`, `p_vpi_delay`, the two routines and the numbers of Annex K that M7 implements, written anew and checked at compile time against the standard, as in slice 3.
 
-**Outside M7:** primitive objects and their delays, intermodule paths ([below](#paths-between-modules)), expressions, `min:typ:max` values and `append_flag`.
+**Outside M7:** `append_flag`. The delays of other objects and `min:typ:max` came with P5 V8d ([below](#delays)), and the paths between modules with V7e ([below](#paths-between-modules)).
 
 ### Paths between modules
 
@@ -834,7 +834,7 @@ remains visible. A connected output and a net output retain their rules.
 
 **Delays (38.10, 38.32).** A path takes 2 or 3 delays, rise, fall and turn-off, from the start of simulation. With `pulsere_flag` each comes with its reject and error limits. They are the same delays that `INTERCONNECT` and `PORT` of an SDF file write (32.4.4), and those of the ports inside `to` are written with it. The time unit is that of the module of `to`. A write without limits leaves the limits as they are, also as percentages.
 
-| | Without `--vpi-path-delays` | With it, or in a design that calls `$sdf_annotate` |
+| | Without `--vpi-delays` | With it, or in a design that calls `$sdf_annotate` |
 | --- | --- | --- |
 | `vpi_get_delays` | 0 for every path | The delays of the path |
 | `vpi_put_delays` | An error that names the option | The delays count from the next change of the net |
@@ -847,10 +847,44 @@ With the option, `vpi_put_delays` still fails with a reason in these cases:
 
 When the bits of a path have different delays, reading the whole path is an error. The path between two bits of the ports gives the delays of each.
 
+### Delays
+
+*Approved 2026-12-25 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-values-proposal.md), part V8d).*
+
+`vpi_get_delays` and `vpi_put_delays` (38.10, 38.32) know these objects:
+
+| Object | Read | Write | Number of delays |
+| --- | --- | --- | --- |
+| Module path (37.39) | From the start of simulation | From the start of simulation | 1, 2, 3, 6 or 12 |
+| Timing check (37.40) | Yes | Yes | The number of its limits |
+| Path between modules (37.37) | From the start of simulation | With `--vpi-delays` | 2 or 3 |
+| Input or inout port, or a bit of one (37.13) | From the start of simulation | With `--vpi-delays` | 2 or 3 |
+| Primitive (37.35) | Yes | With `--vpi-delays`, from the start of simulation | Read 1 to 3, write 2 or 3 |
+| Net, continuous assignment or a bit of one | Yes | No | 1 to 3 |
+| Delay control | Yes | No | 1 |
+
+A design that calls `$sdf_annotate` can write all of these without the option. Any other object fails with a reason.
+
+**`mtm_flag` (11.11).** Each delay, reject limit and error limit takes three values, its minimum, typical and maximum. The run uses the one that `--mintypmax` selects, and a read without the flag gives that one.
+
+| Written in the source | The three values |
+| --- | --- |
+| `1:2:3`, also in parentheses, behind the name of a parameter or `specparam`, or converted | 1, 2 and 3 |
+| One value, also from a `defparam` | That value three times |
+| An expression with such a delay in it, as `(1:2:3) * 2` | The value of the run, three times |
+
+A write with the flag keeps the three values, and the run takes the selected one. A later write without the flag, or `$sdf_annotate`, gives all three the value that it writes. With both flags the order is that of Tables 38-2 and 38-4: the three delays, the three reject limits, the three error limits.
+
+**Primitives.** The delays are rise, fall and turn-off (28.16). Without a third delay, the turn-off delay is the smaller of the two. A written delay counts from the next change of the output. Pull sources, `tran` and `rtran` take no delay, so they read 0 and cannot be written. Only paths and input ports have reject and error limits.
+
+**Ports.** The delays are those of everything that goes through the port, from any source. They are 0 until something writes them. Reading a port whose bits or sources have different delays is an error, and the paths between its bits and the sources give each. A port that has no path of its own (above) reads 0 and cannot be written.
+
+**Not provided yet.** `append_flag`; writing the delays of paths, ports and primitives before the simulation starts.
+
 ### Sequential UDP instances
 
 With reflection enabled, a named sequential UDP instance with a single scalar output driver is available by hierarchical name as `vpiUdp`. Its identity is separate from that of the output net and from other instances of the same definition. The instance refers to its own state and driver as established during elaboration. It does not expose the internal storage as a writable variable.
 
 Under the usual simulation write permissions, `vpi_put_value` with `vpiNoDelay` updates the state and its output contribution immediately, including on an instance with a delay. The write leaves the previous input samples in place. The next input transition uses the new state and the normal instance delay. Net resolution and notification use the existing driver path. Other delay modes report a VPI error without changing the state, the output or pending events. IEEE 1800-2023 38.34 and 29, VALUE_SEMANTICS.md 5.9.
 
-This scope excludes combinational UDPs, primitive terminals, table rows and the delay accessors for primitive objects.
+This scope excludes combinational UDPs, primitive terminals and table rows.

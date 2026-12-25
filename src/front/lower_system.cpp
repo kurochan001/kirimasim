@@ -800,15 +800,7 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
             unsupported(sl, "$sdf_annotate outside a module without a scope");
         // TOOL_CONTROL's member, --mintypmax (CLI.md 2), and the limits of a
         // delay that SDF gives alone, --pulse-reject and --pulse-error.
-        const auto mtm = instanceSyms_[scope.index()] != nullptr ? instanceSyms_[scope.index()]
-                                                                       ->getParentScope()
-                                                                       ->getCompilation()
-                                                                       .getOptions()
-                                                                       .minTypMax
-                                                                 : ast::MinTypMax::Typ;
-        const std::uint64_t member = mtm == ast::MinTypMax::Min   ? 0
-                                     : mtm == ast::MinTypMax::Max ? 2
-                                                                  : 1;
+        const auto member = static_cast<std::uint64_t>(std::int64_t{design_.delayMember} + 1);
         std::vector<Operand> ops{Operand::str(name), constant(sir::u2(32), scope.index()).op,
                                  constant(sir::u2(32), member).op,
                                  constant(sir::u2(32), pulses_.reject).op,

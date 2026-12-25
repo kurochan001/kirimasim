@@ -163,9 +163,10 @@ struct CompileOptions {
     /// negative limits of $setuphold and $recrem delay the signals of their
     /// terminals (31.9, P6 M4). Off: they are used as 0.
     bool negativeTimingChecks = false;
-    /// --vpi-path-delays (CLI.md 2.2): the input ports of instances take
-    /// delays of their own, as in a design that calls $sdf_annotate.
-    bool pathDelays = false;
+    /// --vpi-delays (CLI.md 2.2): the input ports of instances and the
+    /// primitives take delays that VPI can write, as in a design that calls
+    /// $sdf_annotate.
+    bool vpiDelays = false;
     PulseOptions pulses;
 };
 /// Parses and elaborates with slang, then lowers the design to SIR and runs

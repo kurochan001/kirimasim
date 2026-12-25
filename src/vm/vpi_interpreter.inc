@@ -271,18 +271,9 @@ bool prepareVpiTiming() {
         object.polarity = polarity(declared.polarity);
         object.dataPolarity = polarity(declared.dataPolarity);
         object.ifNone = declared.enable == sir::ModulePathEnable::IfNone;
-        object.conditional = declared.enable == sir::ModulePathEnable::Condition;
-        if (object.conditional && declared.condition.size() == 1) {
-            const auto& node = declared.condition.front();
-            if (node.kind == sir::ConditionNodeKind::Signal &&
-                node.select == sir::TerminalSelect::Whole)
-                for (const auto& row : d_.foreignObjects)
-                    if (row.slot != sir::kNone && row.scope == object.info.scopeName &&
-                        row.leafName == node.name) {
-                        object.condition = row.name;
-                        break;
-                    }
-        }
+        object.delays = delayChoices(declared.delays);
+        object.pulses = delayChoices(declared.limits);
+        object.model = declared.object;
         const int edge = declared.edge == sir::Edge::Pos    ? vpiPosedge
                          : declared.edge == sir::Edge::Neg  ? vpiNegedge
                          : declared.edge == sir::Edge::Both ? vpiAnyEdge
@@ -340,6 +331,8 @@ bool prepareVpiTiming() {
             object.notifier = term(*written.notifier, object.info.scopeName).object;
         object.rows = {i};
         object.limits = written.limits;
+        object.delays = delayChoices(written.choices);
+        object.model = written.object;
         object.limitCount =
             kernel::timingCheckLimitCount(static_cast<kernel::TimingCheckKind>(check.kind));
         vpi_.timingObject(std::move(object));
@@ -371,6 +364,14 @@ std::pair<kernel::VpiValue, int> foreignConstant(sir::ConstId id) {
     made.words = chunks(Operand::constant(id));
     return {std::move(made), vpiBinaryConst};
 }
+static std::vector<kernel::VpiDelayChoice>
+delayChoices(const std::vector<sir::DelayChoice>& source) {
+    std::vector<kernel::VpiDelayChoice> made;
+    made.reserve(source.size());
+    for (const auto& one : source)
+        made.push_back({one.min, one.typ, one.max});
+    return made;
+}
 // The rows of the object model for the kernel (VPI_SPEC.md, "The object
 // model"): the same graph, with constants and positions resolved.
 void vpiModel(std::vector<kernel::VpiModelObject>& rows, std::vector<std::string>& files) {
@@ -394,6 +395,7 @@ void vpiModel(std::vector<kernel::VpiModelObject>& rows, std::vector<std::string
         }
         row.computes = source.evaluator != sir::kNone;
         row.effects = source.effects;
+        row.delays = delayChoices(source.delays);
         row.numbers.reserve(source.numbers.size());
         for (const auto& number : source.numbers)
             row.numbers.push_back({number.property, number.value});
@@ -409,6 +411,8 @@ void vpiModel(std::vector<kernel::VpiModelObject>& rows, std::vector<std::string
     }
     for (const auto& execution : d_.modelExecutions)
         rows[execution.row].executes = !execution.places.empty();
+    for (std::uint32_t gate = 0; gate < d_.gateDelays.size(); ++gate)
+        if (const auto row = d_.gateDelays[gate].object; row != UINT32_MAX) rows[row].gate = gate;
 }
 /// The value now of a row that is an expression (37.3.5). The function for it
 /// runs apart from every process; the first or the running one only answers
@@ -876,10 +880,12 @@ bool prepareVpi() {
                this);
     vpi_.threads(vpiThreads());
     vpi_.classes(vpiClasses());
-    vpi_.interconnect({this, [](void* vm) -> const kernel::sdf::Design* {
-                           auto& self = *static_cast<Interpreter*>(vm);
-                           return self.d_.loadPoints.empty() ? nullptr : &self.sdfDesign();
-                       }});
+    vpi_.delays({this,
+                 [](void* vm) -> const kernel::sdf::Design* {
+                     auto& self = *static_cast<Interpreter*>(vm);
+                     return self.d_.loadPoints.empty() ? nullptr : &self.sdfDesign();
+                 },
+                 static_cast<unsigned>(d_.delayMember + 1)});
     vpi_.expressions(
         {this,
          [](void* owner, std::uint32_t row, kernel::VpiValue& value, std::string& text) {

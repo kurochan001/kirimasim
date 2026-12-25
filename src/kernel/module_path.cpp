@@ -306,6 +306,12 @@ Scheduler::modulePathLimits(std::uint32_t order) const noexcept {
     return made;
 }
 
+std::uint64_t Scheduler::modulePathWrites(std::uint32_t order) const noexcept {
+    return order < modulePathPlace_.size() && !modulePathTransitionLimits_.empty()
+               ? modulePathWrites_[modulePathPlace_[order]]
+               : 0;
+}
+
 // P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays"; 38.32):
 // the rows of one declaration take the new delays, and the limits given or,
 // with none, the limits each transition had, as ticks. Every check comes
@@ -355,14 +361,17 @@ StrengthError Scheduler::writeModulePathDelays(std::span<const std::uint32_t> or
             }
             kept.push_back(now);
         }
-        if (modulePathTransitionLimits_.size() != modulePaths_.size())
+        if (modulePathTransitionLimits_.size() != modulePaths_.size()) {
+            modulePathWrites_.resize(modulePaths_.size());
             modulePathTransitionLimits_.resize(modulePaths_.size());
+        }
         for (std::size_t i = 0; i < orders.size(); ++i) {
             const auto place = modulePathPlace_[orders[i]];
             auto& spec = modulePaths_[place].spec;
             spec.delays = delays;
             spec.pulseLimits = ModulePathPulseLimits::Transitions;
             modulePathTransitionLimits_[place] = kept[i];
+            ++modulePathWrites_[place];
         }
         return StrengthError::None;
     } catch (const std::bad_alloc&) {

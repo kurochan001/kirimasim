@@ -60,6 +60,7 @@ Each step measures Ibex with an idle library, as before.
 | V8a | 2026-12-25 | 97 forms of expression and 26 places, each with its parts: the value during a call and at the end of the time step, and a callback on each change, against what the design prints; the formats, side effects, uses, calls, strengths of drivers, and what a request must leave alone: 343 cases in both tiers and from a saved design (`cli/vpi_expressions`) | 266 (before: 256) | +6.9% instructions, +3% memory |
 | V8b | 2026-12-25 | 10 shapes of nets with 13 kinds of drivers, each part by every way to its handle: forces, releases and deposits, 13,910 comparisons of values, strengths and events with a net that the statements write; strengths written and read, callbacks on strengths and arrays, strings, concatenations, arrays at once, and what is refused: 138 designs in both tiers and from a saved design (`cli/vpi_writes`) | 281 (before: 266) | No change |
 | V8c | 2026-12-25 | Containers of every kind, alone and in one another, in 6 places, with 17 types of element, reached in every way: 422 designs with 104,216 comparisons of names and values with what the design prints, writes at once and later, and 96 random sequences of changes that callbacks follow, in both tiers and from a saved design (`cli/vpi_containers`). Class variables in every place as arguments (`cli/vpi_class_objects`) | 283 (before: 281) | +1% instructions, +0.6% memory |
+| V8d | 2026-12-25 | Module paths, timing checks, gates, switches, UDPs, continuous assignments, delay controls and ports: every number of delays × `mtm_flag` × `pulsere_flag` × type of time × 5 ways to write `min:typ:max` × `--mintypmax`, read; 34 designs that write to paths, checks, primitives and ports, with each of the three, in a run whose changes and violations show the delays in force; what is refused, the time before the run, and `$sdf_annotate` after a write: 137 designs, 91,787 lines of delays, messages and changes, in both tiers and from a saved design (`cli/vpi_object_delays`) | 288 (before: 283) | No change. With `--vpi-delays`, compiling Ibex and running one cycle takes 59% more instructions and 32% more memory |
 
 An expression whose evaluation cannot fail shares one function with its parts. On Ibex, 1,709 functions serve 2,277 objects.
 
@@ -79,6 +80,15 @@ An expression whose evaluation cannot fail shares one function with its parts. O
 | A library could write the sampled inputs of a clocking block (#378) | Only the argument of a system task knew that nothing but the clocking event writes them |
 | An argument declared `const ref` could be written through its frame, though not as an argument of a system task | The frame looked at the declaration, and the mark stands on the reference |
 | A dynamic array of a running activation, as an argument, had one element | It was described by a constant. It is now the container itself |
+
+**What V8d found**
+
+| Found | Cause |
+| --- | --- |
+| The delay of `#((0.9) * 1)` read as two delays, 0.9 and 1 | The operands of any operation counted as delays. Now only those of a list of delays do |
+| With `parameter int d = 1:2:3` and a `defparam` that made it 8, the three values were 1, 2 and 3 | They were read from the declaration. A value from a `defparam` now is one value |
+| An input port that an application asked for before the run kept no delay | The rows of its load points were looked up once, and the run makes them. They are now looked up at each use |
+| The limits of a timing check stayed as an application had written them after `$sdf_annotate` changed them | The VPI object held a copy. It now asks the kernel, and keeps only the three values that it wrote itself |
 
 ## Not in this part
 

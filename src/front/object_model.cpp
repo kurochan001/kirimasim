@@ -3,6 +3,7 @@
 // The object model of VPI (IEEE 1800-2023 37; VPI_SPEC.md, "The object
 // model"): what each construct of the elaborated design is, in rows that the
 // kernel hands to an application without knowing the constructs.
+#include "kirimasim/sir/module_path.h"
 #include "lowerer.h"
 #include "slang/ast/ASTVisitor.h"
 #include "slang/ast/Constraints.h"
@@ -2425,7 +2426,7 @@ private:
         switch (timing.kind) {
             case T::Delay: {
                 const auto row = make(vpi::DelayControl, at, scope);
-                link(row, vpi::DelayR, expression(timing.as<ast::DelayControl>().expr, scope));
+                delayed(row, &timing, scope);
                 return row;
             }
             case T::OneStepDelay: {
@@ -2873,21 +2874,81 @@ private:
     }
     void delayed(Row row, const ast::TimingControl* delay, Row scope) {
         if (delay == nullptr) return;
-        if (const auto* one = delay->as_if<ast::DelayControl>())
-            link(row, vpi::DelayR, expression(one->expr, scope));
-        else if (const auto* three = delay->as_if<ast::Delay3Control>()) {
-            if (three->expr2 == nullptr)
-                link(row, vpi::DelayR, expression(three->expr1, scope));
-            else {
-                const auto list =
-                    operation(vpi::ListOp, nullptr, delay->sourceRange.start(), scope, {});
-                link(list, vpi::Operand, expression(three->expr1, scope));
-                link(list, vpi::Operand, expression(*three->expr2, scope));
-                if (three->expr3 != nullptr)
-                    link(list, vpi::Operand, expression(*three->expr3, scope));
-                link(row, vpi::DelayR, list);
+        const auto at = delay->sourceRange.start();
+        if (const auto* one = delay->as_if<ast::DelayControl>()) {
+            const std::array given{&one->expr};
+            delays(row, given, at, scope);
+        } else if (const auto* three = delay->as_if<ast::Delay3Control>()) {
+            const std::array given{&three->expr1, three->expr2, three->expr3};
+            delays(row, given, at, scope);
+        } else
+            return;
+        if (place_ != nullptr) rows_[row].delays = l_.delayChoices(*delay, *place_);
+    }
+    /// One delay is its expression, and several are a list of them (37.3.4).
+    void delays(Row row, std::span<const ast::Expression* const> given, slang::SourceLocation at,
+                Row scope) {
+        std::vector<const ast::Expression*> all;
+        std::ranges::copy_if(given, std::back_inserter(all),
+                             [](const auto* e) { return e != nullptr; });
+        if (all.empty()) return;
+        link(row, vpi::DelayR,
+             all.size() == 1 ? expression(*all.front(), scope)
+                             : operation(vpi::ListOp, nullptr, at, scope, all));
+    }
+    /// 37.39: the expressions that a module path was given. The kernel has its
+    /// other properties, and its terms in the same order.
+    void modulePath(const ast::TimingPathSymbol& path, Row scope) {
+        const auto known = l_.pathOf_.find(&path);
+        if (known == l_.pathOf_.end()) return;
+        const auto row = make(vpi::ModPath, path.location, scope);
+        l_.design_.pathDeclarations.at(known->second).object = row;
+        delays(row, path.getDelays(), path.location, scope);
+        if (const auto* tested = path.getConditionExpr())
+            link(row, vpi::ConditionR, expression(*tested, scope));
+        const auto terms = [&](vpi::N relation, std::span<const ast::Expression* const> given) {
+            for (const auto* e : given)
+                link(row, relation, timingTerm(vpi::PathTerm, *e, nullptr, scope));
+        };
+        terms(vpi::ModPathIn, path.getInputs());
+        terms(vpi::ModPathOut, path.getOutputs());
+        if (const auto* data = path.getEdgeSourceExpr()) terms(vpi::ModDataPathIn, {&data, 1});
+    }
+    /// 37.40: the arguments of a timing check, its events as terms (detail 2).
+    void timingCheck(const ast::SystemTimingCheckSymbol& check, Row scope) {
+        const auto known = l_.checkOf_.find(&check);
+        if (known == l_.checkOf_.end()) return;
+        auto& design = l_.design_.timingChecks.at(known->second);
+        if (!design.written) return;
+        const auto row = make(vpi::Tchk, check.location, scope);
+        design.written->object = row;
+        const bool single = design.kind == sir::TimingCheckKind::Width ||
+                            design.kind == sir::TimingCheckKind::Period;
+        const std::size_t events = single ? 1 : 2;
+        const std::size_t reference = design.kind == sir::TimingCheckKind::Setup ? 1 : 0;
+        const auto arguments = check.getArguments();
+        std::vector<const ast::Expression*> limits;
+        for (std::size_t i = 0; i < arguments.size(); ++i) {
+            const auto* e = arguments[i].expr;
+            if (e == nullptr) continue;
+            if (const auto* target = e->as_if<ast::AssignmentExpression>()) e = &target->left();
+            if (i < events) {
+                const auto term = timingTerm(vpi::TchkTerm, *e, arguments[i].condition, scope);
+                link(row, i == reference ? vpi::TchkRefTerm : vpi::TchkDataTerm, term);
+                link(row, vpi::Expr, term);
+                continue;
             }
+            link(row, vpi::Expr, expression(*e, scope));
+            if (i < events + sir::timingCheckLimits(design.kind)) limits.push_back(e);
         }
+        delays(row, limits, check.location, scope);
+    }
+    Row timingTerm(vpi::N type, const ast::Expression& e, const ast::Expression* tested,
+                   Row scope) {
+        const auto term = make(type, e.sourceRange.start(), scope);
+        link(term, vpi::Expr, expression(e, scope));
+        if (tested != nullptr) link(term, vpi::ConditionR, expression(*tested, scope));
+        return term;
     }
     /// `element` is the full name that slang does not give to an element of an
     /// array of primitives.
@@ -2917,6 +2978,8 @@ private:
                                                   : 0);
         text(row, vpi::DefName, std::string(definition.name));
         assigned(row, symbol.getDriveStrength(), symbol.getDelay(), scope);
+        if (const auto known = l_.gateOf_.find(&symbol); known != l_.gateOf_.end())
+            l_.design_.gateDelays.at(known->second).object = row;
         const auto terminals = symbol.getPortConnections();
         using P = ast::PrimitiveSymbol;
         int inputs = 0;
@@ -4204,6 +4267,12 @@ private:
                     for (const auto& one :
                          member.as<ast::Scope>().membersOfType<ast::SpecparamSymbol>())
                         specparam(one, scope);
+                    for (const auto& path :
+                         member.as<ast::Scope>().membersOfType<ast::TimingPathSymbol>())
+                        modulePath(path, scope);
+                    for (const auto& check :
+                         member.as<ast::Scope>().membersOfType<ast::SystemTimingCheckSymbol>())
+                        timingCheck(check, scope);
                     break;
                 case K::Net: net(member.as<ast::NetSymbol>(), scope); break;
                 case K::DefParam: defparam(member.as<ast::DefParamSymbol>(), scope); break;

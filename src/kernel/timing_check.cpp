@@ -606,26 +606,39 @@ StrengthError Scheduler::writeTimingCheckLimits(std::uint32_t check,
     auto& spec = c.spec;
     if (count != timingCheckLimitCount(spec.kind)) return StrengthError::InvalidShape;
     const bool solved = c.group != UINT32_MAX;
-    const bool negative =
-        solved && (spec.kind == TimingCheckKind::SetupHold || spec.kind == TimingCheckKind::RecRem);
     for (unsigned i = 0; i < count; ++i)
-        if (limits[i] < 0 && !negative && !(spec.kind == TimingCheckKind::NoChange && i == 0))
-            return StrengthError::InvalidValue;
+        if (!takesTimingLimit(check, i, limits[i])) return StrengthError::InvalidValue;
     const std::array<std::int64_t, 2> before{c.written[0], c.written[1]};
     for (unsigned i = 0; i < count; ++i)
         c.written[i] = limits[i];
     if (!solved) {
         for (unsigned i = 0; i < count; ++i)
             spec.limits[i] = limits[i];
+        ++c.writes;
         return StrengthError::None;
     }
-    if (!solve) return StrengthError::None;
-    const auto failure = solveTimingGroup(c.group);
-    if (failure.error == NegativeTimingError::None) return StrengthError::None;
+    const auto failure = solve ? solveTimingGroup(c.group) : NegativeTimingFailure{};
+    if (failure.error == NegativeTimingError::None) {
+        ++c.writes;
+        return StrengthError::None;
+    }
     c.written[0] = before[0];
     c.written[1] = before[1];
     if (failure.error == NegativeTimingError::OutOfMemory) outOfMemory();
     return StrengthError::ResourceLimit;
+}
+
+bool Scheduler::takesTimingLimit(std::uint32_t check, unsigned which,
+                                 std::int64_t limit) const noexcept {
+    if (check >= timingChecks_.size()) return false;
+    const auto kind = timingChecks_[check].spec.kind;
+    return limit >= 0 || (kind == TimingCheckKind::NoChange && which == 0) ||
+           (timingChecks_[check].group != UINT32_MAX &&
+            (kind == TimingCheckKind::SetupHold || kind == TimingCheckKind::RecRem));
+}
+
+std::uint64_t Scheduler::timingCheckWrites(std::uint32_t check) const noexcept {
+    return check < timingChecks_.size() ? timingChecks_[check].writes : 0;
 }
 
 NegativeTimingFailure Scheduler::solveTimingCheckGroup(std::uint32_t check) noexcept {

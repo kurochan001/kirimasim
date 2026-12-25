@@ -424,6 +424,8 @@ public:
     explicit Verifier(const Design& d) : d_(d) {}
 
     std::vector<VerifyError> run() {
+        if (d_.delayMember < -1 || d_.delayMember > 1)
+            errors_.push_back({"design", "the delays are none of min:typ:max", {}});
         if (d_.timePrecision < kMinTimeExponent || d_.timePrecision > kMaxTimeExponent)
             error("design", "time precision must be between 1fs and 100s");
         checkInstances();
@@ -5623,6 +5625,7 @@ void verifyObjectModel(const Design& design, std::vector<VerifyError>& errors) {
                  })))
                 fail(i, "a value that its evaluator does not have after each call");
         }
+        if (row.delays.size() > 3) fail(i, "more than three delays");
         if (row.site != UINT32_MAX && !sites.insert(row.site).second)
             fail(i, "a second row for one call");
         for (const auto process : row.overrides)

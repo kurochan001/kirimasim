@@ -38,10 +38,11 @@
 - `inspect --schematic` で、選択した各モジュールのグラフを出力できるようになりました。ポート、子インスタンス、代入、レジスタ、ラッチと、それらをつなぐ信号を表します。
 - VPI のアプリケーションが、クラスのオブジェクトを見ることができます。クラス変数が指すオブジェクト、そのクラス、プロパティとその値、メソッドと制約、`rand_mode` や `constraint_mode` で有効なままかどうかが得られます。`vpi_handle_by_name` はクラス変数の先のメンバーを見つけ、`vpiPrefix` はメンバーの前にある変数を返します。`cbCreateObj`、`cbReclaimObj`、`cbEndOfObject` と、プロパティへの `cbValueChange` で、変化を知ることができます（37.33、37.61、38.36.1）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#クラスのオブジェクト)）。
 - VPI のアプリケーションが、名前付きイベント、セマフォ、メールボックスを待っているスレッド（`vpiWaitingProcesses`）と、メールボックスにある整数型のメッセージ（`vpiMessages`）を見ることができます（37.27、37.33）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#待っているプロセス)）。
-- VPI がモジュール間のパスを返します。`vpi_handle_multi` は、output のポートから input のポートまでのパスを、階層をまたいだものも、ポートのビットの間のものも見つけます。`vpi_get_delays` でその遅延を読めます。新しいオプション `--vpi-path-delays` を付けると、`vpi_put_delays` で書けます（37.37、38.10、38.22、38.32）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#モジュール間のパス)）。
+- VPI がモジュール間のパスを返します。`vpi_handle_multi` は、output のポートから input のポートまでのパスを、階層をまたいだものも、ポートのビットの間のものも見つけます。`vpi_get_delays` でその遅延を読めます。新しいオプション `--vpi-delays` を付けると、`vpi_put_delays` で書けます（37.37、38.10、38.22、38.32）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#モジュール間のパス)）。
 - VPI が式と継続的代入の値を返し、値の変化のコールバックも受け付けます。演算、呼び出し、添字の変わる選択、ポートの接続、代入のビットが対象です。null のハンドルなどで失敗した問い合わせは、実行を終わらせません。`vpi_iterate(vpiUse, object)` は、オブジェクトを名指す文、代入、端子、ポートを返します（37.3.5、37.47、37.58、37.59、38.36.1）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#式の値)）。
 - `vpi_put_value` で、ネットの一部、ネットの配列の要素、パック構造体のメンバー、連結への書き込みと force、release ができます。文字列にも書け、スカラーのネットには `vpiStrengthVal` で強度を付けられます。`vpi_put_value_array` はネットの配列にも書け、`vpiPropagateOff` を受け付けます。配列への値変化コールバックは、変わった要素ごとに呼ばれます（10.6.2、38.34、38.35、38.36.1）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#ネットの一部要素強度)）。
 - VPI が、動的配列、キュー、連想配列の要素を、ほかの配列の要素と同じように返します。入れ子のもの、構造体やオブジェクトの中のものも対象です。`vpi_iterate(vpiVarSelect, array)`、`vpi_handle_by_index`、`top.m["a"][2]` のような名前で得られ、`vpi_put_value` で書け、`cbValueChange` と `cbSizeChange` で変化を追えます（37.17、37.22、38.34、38.36.1）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#コンテナの要素)）。
+- `vpi_get_delays` で、プリミティブ、ネット、継続的代入、遅延制御、input のポートの遅延を読めます。`mtm_flag` を付けると、`min:typ:max` の三つの値が得られます。`vpi_put_delays` もこのフラグを受け付け、`--vpi-delays` を付けると、プリミティブと input のポートの遅延を書けます。モジュールパスとタイミングチェックは、遅延、条件、引数を式として返します（11.11、37.13、37.35、37.39、37.40、38.10、38.32）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#遅延)）。
 
 ### 変更
 

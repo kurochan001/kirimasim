@@ -20,9 +20,6 @@ constexpr bool callType(int type) noexcept {
     return type == vpiTaskCall || type == vpiSysTaskCall || type == vpiMethodTaskCall ||
            type == vpiFuncCall || type == vpiSysFuncCall || type == vpiMethodFuncCall;
 }
-constexpr bool primitiveType(int type) noexcept {
-    return type == vpiGate || type == vpiSwitch || type == vpiUdp;
-}
 constexpr bool primitiveArrayType(int type) noexcept {
     return type == vpiGateArray || type == vpiSwitchArray || type == vpiUdpArray;
 }
@@ -475,6 +472,27 @@ void Vpi::Impl::modelLoad() {
         objects[object]->row = row;
         modelHandles[row] = reinterpret_cast<vpiHandle>(objects[object].get());
     };
+    // 37.39, 37.40: the terms of a path or a check are in the order of the rows.
+    for (std::uint32_t i = 0; i < objects.size(); ++i) {
+        const auto& object = *objects[i];
+        if (!object.timing || object.timing->object.model >= model.size()) continue;
+        const auto row = object.timing->object.model;
+        attach(row, i);
+        const auto terms = [&](int relation, std::span<const vpiHandle> handles) {
+            const auto found =
+                std::ranges::find(model[row].links, relation, &VpiModelLink::relation);
+            if (found == model[row].links.end() || found->rows.size() != handles.size()) return;
+            for (std::size_t t = 0; t < handles.size(); ++t) {
+                get(handles[t])->row = found->rows[t];
+                modelHandles[found->rows[t]] = handles[t];
+            }
+        };
+        const bool check = object.info.kind == vpiTchk;
+        terms(vpiModPathIn, object.timing->inputs);
+        terms(vpiModPathOut, object.timing->outputs);
+        terms(check ? vpiTchkDataTerm : vpiModDataPathIn, object.timing->data);
+        if (object.timing->reference) terms(vpiTchkRefTerm, {&object.timing->reference, 1});
+    }
     for (std::uint32_t i = 0; i < model.size(); ++i) {
         if (model[i].type == vpiPort && model[i].scope < model.size()) {
             const auto index =
@@ -964,32 +982,6 @@ std::optional<VpiObjectInfo> Vpi::Impl::modelSelect(vpiHandle handle, bool effec
     result.left = left;
     result.right = right;
     return result;
-}
-
-std::optional<std::vector<double>> Vpi::Impl::modelDelays(vpiHandle handle) {
-    const auto* object = get(handle);
-    if (!object || object->kind != Kind::Model) return std::nullopt;
-    const auto type = object->info.kind;
-    if (type != vpiDelayControl && type != vpiContAssign && type != vpiContAssignBit &&
-        !primitiveType(type))
-        return std::nullopt;
-    auto source = handle;
-    if (type == vpiContAssignBit) source = object->parent;
-    const auto written = source ? modelRelation(source, vpiDelay) : std::nullopt;
-    if (!written || !*written) return std::vector<double>{};
-    auto terms = modelTargets(model[get(*written)->row], *written, vpiOperand);
-    if (get(*written)->info.kind != vpiOperation) terms.assign(1, *written);
-    std::vector<double> delays;
-    for (const auto term : terms) {
-        const auto value = read(term);
-        if (errorPending || value.words.empty()) return std::vector<double>{};
-        const auto& word = value.words.front();
-        if (value.type.real) delays.push_back(std::bit_cast<double>(word.a));
-        // 9.4.1: an unknown delay is zero, and a negative one is unsigned.
-        else
-            delays.push_back(word.b != 0 ? 0.0 : static_cast<double>(word.a));
-    }
-    return delays;
 }
 
 vpiHandle Vpi::Impl::modelElement(vpiHandle array, std::span<const PLI_INT32> indices) {

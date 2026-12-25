@@ -21,6 +21,7 @@
 #include "slang/ast/expressions/MiscExpressions.h"
 #include "slang/ast/expressions/SelectExpressions.h"
 #include "slang/ast/symbols/PortSymbols.h"
+#include "slang/syntax/AllSyntax.h"
 
 namespace kirimasim::front {
 sir::SlotId Lowerer::modulePathDeclaration(const ast::ValueSymbol& value) {
@@ -480,6 +481,15 @@ std::uint64_t Lowerer::pulseLimitTicks(const slang::ConstantValue& value,
     return *ticks;
 }
 
+std::optional<std::uint64_t> Lowerer::pathDelayTicks(const slang::ConstantValue& value,
+                                                     slang::SourceLocation at) {
+    const bool negative = (value.isInteger() && value.integer().isSigned() &&
+                           !value.integer().hasUnknown() && value.integer().isNegative()) ||
+                          (value.isReal() && double(value.real()) < 0) ||
+                          (value.isShortReal() && double(value.shortReal()) < 0);
+    return negative ? std::optional<std::uint64_t>{0} : delayTicks(value, at);
+}
+
 Lowerer::PulseControls
 Lowerer::pulseControls(std::span<const ast::SpecifyBlockSymbol* const> blocks) {
     PulseControls out;
@@ -516,13 +526,29 @@ Lowerer::pulseControls(std::span<const ast::SpecifyBlockSymbol* const> blocks) {
                     // The specparams of all specify blocks share the
                     // module's scope, where slang reports a second one of a
                     // name: each of these is declared once.
-                    if (param.name == "PATHPULSE$") {
+                    const bool all = param.name == "PATHPULSE$";
+                    const auto* source = all ? nullptr : param.getPathSource();
+                    const auto* destination = all ? nullptr : param.getPathDest();
+                    if (all)
                         out.module = {reject, error};
-                        continue;
-                    }
-                    const auto* source = param.getPathSource();
-                    const auto* destination = param.getPathDest();
-                    if (source == nullptr || destination == nullptr) continue;  // slang reports it
+                    else if (source == nullptr || destination == nullptr)
+                        continue;  // slang reports it
+                    // slang keeps only the value of the second limit.
+                    std::vector<const ast::Expression*> limits(2, param.getInitializer());
+                    if (const auto* second = param.getSyntax()
+                                                 ->as<slang::syntax::SpecparamDeclaratorSyntax>()
+                                                 .value2)
+                        limits[1] = &ast::Expression::bind(
+                            *second, ast::ASTContext(*block, ast::LookupLocation::before(param),
+                                                     ast::ASTFlags::SpecparamInitializer));
+                    if (auto three = delayChoices(limits,
+                                                  [&](const slang::ConstantValue& value) {
+                                                      return signedTicks(
+                                                          pulseLimitTicks(value, param.location));
+                                                  });
+                        !three.empty())
+                        out.choices.insert_or_assign({source, destination}, std::move(three));
+                    if (all) continue;
                     out.paths.insert_or_assign({source, destination}, std::pair{reject, error});
                     named.push_back({{source, destination}, param.location});
                 } catch (const Unsupported&) {
@@ -751,13 +777,7 @@ void Lowerer::prepareModulePaths() {
                     if (!cv)
                         unsupported(expr->sourceRange.start(),
                                     "specify delay that is not a constant");
-                    const bool negative =
-                        (cv->isInteger() && cv->integer().isSigned() &&
-                         !cv->integer().hasUnknown() && cv->integer().isNegative()) ||
-                        (cv->isReal() && double(cv->real()) < 0) ||
-                        (cv->isShortReal() && double(cv->shortReal()) < 0);
-                    selected.push_back(negative ? std::optional<std::uint64_t>{0}
-                                                : delayTicks(*expr, path.location));
+                    selected.push_back(pathDelayTicks(*cv, path.location));
                 }
                 const auto delays = sir::normalizeModulePathDelays(selected);
                 if (!delays) unsupported(path.location, "specify path delay list size");
@@ -786,6 +806,12 @@ void Lowerer::prepareModulePaths() {
                                              path.getOutputs().front()->getSymbolReference()});
                     named != controls.paths.end())
                     limits = named->second;
+                std::pair<const ast::Symbol*, const ast::Symbol*> from{};
+                if (const std::pair<const ast::Symbol*, const ast::Symbol*> ends{
+                        path.getInputs().front()->getSymbolReference(),
+                        path.getOutputs().front()->getSymbolReference()};
+                    controls.paths.contains(ends))
+                    from = ends;
                 // The style and showcancelled setting of each destination,
                 // alike on all of its bits; the options override them.
                 const auto flag =
@@ -857,7 +883,14 @@ void Lowerer::prepareModulePaths() {
                     declared.dataPolarity = polarity(path.edgePolarity);
                     if (named != nullptr) dataSources.emplace_back(pathDeclarations_.size(), named);
                 }
+                declared.delays =
+                    delayChoices(path.getDelays(), [&](const slang::ConstantValue& value) {
+                        return signedTicks(pathDelayTicks(value, path.location));
+                    });
+                if (const auto three = controls.choices.find(from); three != controls.choices.end())
+                    declared.limits = three->second;
                 const auto declaration = static_cast<std::uint32_t>(pathDeclarations_.size());
+                pathOf_.emplace(&path, declaration);
                 pathDeclarations_.push_back(std::move(declared));
                 std::vector<std::pair<bool, bool>> flags;
                 flags.reserve(outputs.size());

@@ -38,6 +38,9 @@ Context* vpiContext() noexcept;
 constexpr bool instanceType(int kind) noexcept {
     return kind == vpiModule || kind == vpiInterface || kind == vpiProgram;
 }
+constexpr bool primitiveType(int type) noexcept {
+    return type == vpiGate || type == vpiSwitch || type == vpiUdp;
+}
 constexpr bool netType(int kind) noexcept {
     switch (kind) {
         case vpiNet:
@@ -195,15 +198,18 @@ struct Vpi::Impl {
     };
     /// A path declaration or a timing check with the handles of its terms,
     /// or one term (P6 M7).
+    /// The load points of the bits of an input port (32.4.4), and why a bit
+    /// has none, which is without a delay.
+    struct Loads {
+        std::vector<std::uint32_t> points;
+        const char* missing = nullptr;
+    };
     struct Timing {
         VpiTimingObject object;
         std::vector<vpiHandle> inputs, outputs, data;
         vpiHandle reference = nullptr;
         VpiTerm term;
-        /// Of a path between modules: the load points of its bits, and why
-        /// a bit has none, which is without a delay.
-        std::vector<std::uint32_t> loads;
-        const char* missing = nullptr;
+        Loads loads;
     };
     /// The number under which the parts of an object of a class are kept,
     /// apart from those of threads and frames.
@@ -383,9 +389,6 @@ struct Vpi::Impl {
     bool modelHidden(const VpiModelObject&) const;
     /// The process that holds a statement.
     vpiHandle modelProcess(const VpiModelObject&);
-    /// The delays that a delay control or a continuous assignment has, in
-    /// the time unit of its scope, or nothing for another object.
-    std::optional<std::vector<double>> modelDelays(vpiHandle);
     vpiHandle modelElement(vpiHandle array, std::span<const PLI_INT32> indices);
     static bool simple(int kind) noexcept;
     std::optional<PLI_INT32> modelNumber(const Object&, PLI_INT32 property);
@@ -456,7 +459,6 @@ struct Vpi::Impl {
     struct PortBits {
         std::uint32_t row = UINT32_MAX, first = 0, width = 0;
     };
-    VpiInterconnect interconnect;
     VpiExpressions expressions;
     struct Evaluated {
         VpiValue value;
@@ -474,7 +476,62 @@ struct Vpi::Impl {
     std::optional<PortBits> portBits(vpiHandle);
     bool reaches(const PortBits& from, const PortBits& to);
     vpiHandle pathBetween(vpiHandle from, vpiHandle to);
-    void findLoads(Timing& path, const PortBits& from, const PortBits& to);
+    /// The loads at a port of what `from` publishes, or of every source.
+    void findLoads(Loads& made, const PortBits& to, const PortBits* from);
+    // Delays (vpi_delay.cpp).
+    VpiDelays delaySource;
+    std::map<std::array<std::uint32_t, 3>, std::optional<Loads>> portLoads;
+    /// A value for each of min:typ:max; those of a limit have a sign.
+    using DelayMembers = std::array<std::uint64_t, 3>;
+    /// What holds the delays in use: rows of module paths, tables of
+    /// primitives, timing checks, or nothing but the source.
+    enum class DelayTable : std::uint8_t { Path, Gate, Check, Source };
+    struct DelayTimes {
+        DelayMembers delay{}, reject{}, error{};
+        bool operator==(const DelayTimes&) const = default;
+    };
+    /// The three that an application gave to a row, while it was written so
+    /// often: what else writes the row knows one value.
+    struct KeptDelays {
+        std::uint64_t writes = 0;
+        std::vector<DelayTimes> times;  ///< Of each transition.
+    };
+    std::map<std::pair<DelayTable, std::uint32_t>, KeptDelays> keptDelays;
+    struct DelaySubject {
+        DelayTable table = DelayTable::Source;
+        std::vector<std::uint32_t> rows;          ///< Of the table.
+        std::vector<std::uint32_t> points;        ///< The load points of the rows.
+        bool alike = false;                       ///< One row speaks for all.
+        std::vector<DelayMembers> given, limits;  ///< By the source.
+        unsigned counts = 0;                      ///< A bit for each number of delays.
+        const char* wrongCount = nullptr;
+        const char* noPulses = nullptr;  ///< Why it has no pulse limits.
+        const char* refused = nullptr;   ///< Why it has no delays now.
+        const char* fixed = nullptr;     ///< Why nothing can write them.
+        int unit = -9;
+    };
+    std::optional<DelaySubject> delaySubject(vpiHandle);
+    /// The delays of an assignment and the like now, in the unit of its scope.
+    std::vector<double> writtenDelays(vpiHandle);
+    std::uint64_t delayWrites(DelayTable, std::uint32_t row) const;
+    /// Those of one transition now, nothing past the largest time.
+    std::optional<DelayTimes> delayTimes(const DelaySubject&, std::uint32_t row,
+                                         unsigned transition);
+    bool delayForm(const DelaySubject&, p_vpi_delay request);
+    std::optional<std::uint64_t> delayGiven(const DelaySubject&, const s_vpi_time&, int type);
+    void getDelays(vpiHandle, p_vpi_delay);
+    void putDelays(vpiHandle, p_vpi_delay);
+    void writeDelays(const DelaySubject&, std::span<const DelayMembers> all,
+                     std::span<const DelayMembers> reject, std::span<const DelayMembers> error,
+                     bool three);
+    /// These give the reason when nothing is written.
+    const char* writePathDelays(std::span<const std::uint32_t> rows,
+                                std::span<const std::uint32_t> points,
+                                std::span<const DelayMembers> all,
+                                std::span<const DelayMembers> reject,
+                                std::span<const DelayMembers> error);
+    const char* writeGateDelays(std::uint32_t gate, std::span<const DelayMembers> all);
+    const char* writeLimits(std::uint32_t check, std::span<const DelayMembers> all);
     /// The connection above or below one bit of a port.
     vpiHandle portBitConnection(vpiHandle bit, PLI_INT32 relation);
     vpiHandle portBit(vpiHandle port, std::span<const PLI_INT32> indices);

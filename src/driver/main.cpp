@@ -168,7 +168,7 @@ DPI and VPI
   -sv_root <directory>   -sv_lib <stem>   -sv_liblist <file>
   --uvm-dpi   Enable the UVM functions in a DPI-enabled build.
   --vpi=<file>
-  --vpi-path-delays   Let VPI write the delays of paths between modules.
+  --vpi-delays   Let VPI write the delays of ports, paths between modules and primitives.
 
 Waveforms
   --wave=<file>.vcd or --wave=<file>.fst   --wave-glitches
@@ -283,7 +283,7 @@ struct Options {
     bool negativeTimingChecks = false;      // --negative-timing-checks (CLI.md 2.2)
     kirimasim::front::PulseOptions pulses;  // --pulse-* and --show-cancelled (CLI.md 2.2)
     bool timingViolationsFail = false;      // --timing-violations (CLI.md 2.2)
-    bool vpiPathDelays = false;             // --vpi-path-delays (CLI.md 2.2)
+    bool vpiDelays = false;                 // --vpi-delays (CLI.md 2.2)
     kirimasim::kernel::StopAction stopAction = kirimasim::kernel::StopAction::Finish;
 };
 
@@ -745,8 +745,8 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
                 return kExitInputError;
             }
             o.negativeTimingChecks = choice == "on";
-        } else if (arg == "--vpi-path-delays") {
-            o.vpiPathDelays = true;
+        } else if (arg == "--vpi-delays") {
+            o.vpiDelays = true;
         } else if (arg.starts_with("--pulse-reject=") || arg.starts_with("--pulse-error=")) {
             // 30.7.2: an integer percentage from 0 to 100.
             const bool reject = arg.starts_with("--pulse-reject=");
@@ -1074,7 +1074,7 @@ int runParse(kirimasim::kernel::Context& context, const Options& o, RunResult& r
                           .unresolvedTasks = context.vpi().observesUnresolvedTasks(),
                           .timingChecks = o.timingChecks,
                           .negativeTimingChecks = o.negativeTimingChecks,
-                          .pathDelays = o.vpiPathDelays,
+                          .vpiDelays = o.vpiDelays,
                           .pulses = o.pulses});
         report.observe(result);
         std::fputs(result.diagnostics.c_str(), stderr);
@@ -1279,7 +1279,7 @@ int prepareDesign(kirimasim::kernel::Context& context, const Options& o,
          .preservePorts = o.preserve == Options::Preserve::Ports,
          .timingChecks = o.timingChecks,
          .negativeTimingChecks = o.negativeTimingChecks,
-         .pathDelays = o.vpiPathDelays,
+         .vpiDelays = o.vpiDelays,
          .pulses = o.pulses},
         startup);
     if (status != kExitOk) return status;
@@ -1312,7 +1312,7 @@ int runLibCreate(kirimasim::kernel::Context& context, const Options& o, RunResul
                       .preservePorts = true,
                       .timingChecks = o.timingChecks,
                       .negativeTimingChecks = o.negativeTimingChecks,
-                      .pathDelays = o.vpiPathDelays,
+                      .vpiDelays = o.vpiDelays,
                       .pulses = o.pulses});
     report.observe(compiled);
     std::fputs(compiled.diagnostics.c_str(), stderr);
