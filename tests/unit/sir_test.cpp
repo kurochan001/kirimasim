@@ -1568,6 +1568,24 @@ TEST(Sir, RealAndStringConstants) {
     EXPECT_TRUE(mentions(verify(d), "exactly one word"));
 }
 
+// A real, a string and the like have no bits, so two ranges of one element
+// are the same data (#391).
+TEST(Sir, ValuesWithoutBitsOverlapByElement) {
+    for (const Type type : {Type{TypeKind::Real, 0}, Type{TypeKind::ShortReal, 0},
+                            Type{TypeKind::String, 0}, Type{TypeKind::Chandle, 0}, u2(1), u4(70)}) {
+        Slot slot;
+        slot.type = type;
+        slot.dims = {{0, 3}};
+        const auto range = [](std::uint32_t first, std::uint32_t count) {
+            return SlotRange{SlotId{2}, first, count, 0, 0};
+        };
+        EXPECT_TRUE(overlaps(slot, range(1, 1), range(1, 1))) << toString(type);
+        EXPECT_TRUE(overlaps(slot, range(0, 0), range(3, 1))) << toString(type);
+        EXPECT_TRUE(overlaps(slot, range(0, 3), range(2, 2))) << toString(type);
+        EXPECT_FALSE(overlaps(slot, range(1, 1), range(2, 1))) << toString(type);
+    }
+}
+
 TEST(Sir, ProgramInstanceKindAndVerifier) {
     Design d = counter();
     d.instances[0].kind = InstanceKind::Program;

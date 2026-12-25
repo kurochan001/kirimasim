@@ -382,8 +382,10 @@ bool covers(const Slot& s, const SlotRange& outer, const SlotRange& inner) {
 bool overlaps(const Slot& s, const SlotRange& a, const SlotRange& b) {
     if (a.slot != b.slot) return false;
     const auto elements = elementCount(s);
+    // A value without bits of its own, such as a real or a string, is one unit.
+    const auto width = std::max(s.type.width, 1U);
     return a.firstElem < b.endElem(elements) && b.firstElem < a.endElem(elements) &&
-           a.lsb < b.endBit(s.type.width) && b.lsb < a.endBit(s.type.width);
+           a.lsb < b.endBit(width) && b.lsb < a.endBit(width);
 }
 
 }  // namespace kirimasim::sir

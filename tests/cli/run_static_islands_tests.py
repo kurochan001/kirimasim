@@ -760,6 +760,20 @@ endmodule
     assert reports(run(exe, work, flag, f"--load-sir={saved}")) == warning
     assert len(reports(run(exe, work, "-Werror=kirima-race-blocking",src,code=2))) == 2
     assert not reports(run(exe, work,flag,"-Wno-kirima-race-blocking",src))
+    # Every type of data, also those without a width (4.8, #391).
+    values = {"real": "r + 1.0", "shortreal": "r + 1.0", "int": "r + 1", "logic [3:0]": "r + 1",
+              "string": '{r, "b"}'}
+    for kind, value in values.items():
+        src.write_text(f"""module top;
+  bit clk; {kind} r, q, own;
+  always @(posedge clk) r = {value};
+  always @(posedge clk) q = r;
+  always @(posedge clk) own = {value.replace("r", "own", 1)};
+  initial #1 clk = 1;
+endmodule
+""")
+        warning = reports(run(exe, work, flag, src))
+        assert len(warning) == 1 and "top.r" in warning[0], (kind, warning)
 
 
 def mixed_wait_order(exe, work):

@@ -9046,6 +9046,11 @@ MUTANTS = [
     ('VPI containers: a container is an argument only as one', 'src/sir/verify.cpp',
      '!(isContainer(ty(i)) && i + 4 < ops.size() &&\n                                      ops[i + 4].text == "container")',
      '!isContainer(ty(i))'),
+    # A value without bits of its own (#391).
+    ("overlaps: a value without a width has no bit to share",
+     "src/sir/types.cpp",
+     "    const auto width = std::max(s.type.width, 1U);\n",
+     "    const auto width = s.type.width;\n"),
 ]
 
 

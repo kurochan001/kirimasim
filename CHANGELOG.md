@@ -107,6 +107,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `q <= @(x) 1;` works when `x` is a whole variable of type `real`, `shortreal` or `string`. It stopped with an internal error (9.4.5, #387).
 - An element that a fixed-size array does not have, passed by reference or called with a method, as in `q[k].push_back(v)`, reads as the default of its type and ignores writes. It stopped with an internal error (7.4.5, 13.5.2, #385).
 - `find`, `find_first`, `find_last`, `min`, `max`, `unique` and `map` are refused on an associative array with a wildcard index type, as the methods that return indices were (7.8.1, #389).
+- `-Wkirima-race-blocking` reports races on variables without bits of their own, such as `real` and `string`. It reported those on integral types only (4.8, #391).
 
 ## [0.7.3] - 2026-12-24
 
