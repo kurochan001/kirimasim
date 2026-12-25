@@ -654,6 +654,17 @@ $walk("top.q[5]", "top.w[\\"zz\\"]", "top.w[3]", "top.d[-1]", "top.q[x]"); end e
 ''',
       ["'{4, 6} '{} '{0, 3}", 'no object top.q[5]', 'no object top.w["zz"]', 'no object top.w[3]',
        'no object top.d[-1]', 'no object top.q[x]'])
+    yield ('clocking', '''module top; logic k = 0; logic [3:0] v = 4'h5, u = 0;
+clocking cb @(posedge k); input v; output u; endclocking
+initial begin #1 k = 1; #1 $put(cb.v, "1111", 1); $put("top.cb.v", "1111", 1);
+$put("top.cb.v", "1111", 5); $put("top.cb.v", "1111", 2, 1); $put("top.cb.u", "1111", 1);
+#2 $display("%b %b %b", v, u, cb.v); end endmodule
+''',
+      ['error VPI write to readonly or unsupported net target',
+       'error VPI write to readonly or unsupported net target',
+       'error VPI forces only a net or a variable of the design',
+       'error unsupported delayed VPI target or phase',
+       'error VPI write to readonly or unsupported net target', '0101 0000 0101'])
     yield ('refused', TYPES + '''module top; int q[$] = '{7, 8, 9}; string s[$] = '{"a"};
 record r[$] = '{'{1, 2, "s", '{3, 4}}}; int k = 0; int e[$]; logic z = 1'bz; class box; endclass box c[$];
 function int next(); return k++; endfunction

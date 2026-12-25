@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A port of a net that an `inout` port above, beside or below collapses with a delayed net meets the delayed net. An `output` port there showed its own value with the delay of the net, and in a design that calls `$sdf_annotate` an `inout` port could lose its driver without a message (23.3.3.7, 28.16, #367).
 - A system task or function of a VPI application takes an input of a clocking block as an argument, which stopped with an internal error (14.13, #370).
 - With a VPI library, a design with a dynamic array or a queue of arrays of packed vectors runs, such as `logic [7:0] q[$][$]`. It stopped with an internal error (7.4.5, 7.10, 37.17, #376).
+- `vpi_put_value` refuses the variables of a clocking block, which only the clocking event and synchronous drives change (14.13, 14.16, #378).
 - `vpiDecompile` keeps what is before a select of a hierarchical name, as in `b0.d[2]`, and before a member of an element. A property of an object has no `vpiFullName` (37.17, 37.59, #371).
 - `vpiDecompile` gives an output argument as written, as in `$sscanf(s, "%d", v)`, and `std::randomize(v)` with its scope (37.42).
 - VPI resolves a signal that is named through a modport, as in `p.data` of a port `bus.master p`, also a modport expression. It gave an object that does not exist, so connections, drivers and loads through a modport were missing (25.5, 37.16, #372).

@@ -637,9 +637,13 @@ void startStatements() {
 bool prepareVpi() {
     // The time scale of each reflected scope, by its name.
     vpiScopes_.clear();
-    for (const auto& declaration : d_.foreignObjects)
+    std::set<std::string_view> clocking;
+    for (const auto& declaration : d_.foreignObjects) {
         if (declaration.slot == sir::kNone)
             vpiScopes_.try_emplace(declaration.name, declaration.scale);
+        if (declaration.scopeKind == sir::ForeignScopeKind::Clocking)
+            clocking.insert(declaration.name);
+    }
     for (const auto& instance : d_.instances) {
         if (vpiScopes_.contains(instance.scopeName)) continue;
         kernel::VpiObjectInfo info;
@@ -827,8 +831,11 @@ bool prepareVpi() {
         info.left = declaration.left;
         info.right = declaration.right;
         info.binding.isSlot = !opaque;
-        info.binding.writable =
-            (!opaque || sir::isContainer(slot.type)) && slot.kind == sir::SlotKind::Var;
+        // 14.13, 14.16: only the clocking event and synchronous drives write
+        // the variables of a clocking block.
+        info.binding.writable = (!opaque || sir::isContainer(slot.type)) &&
+                                slot.kind == sir::SlotKind::Var &&
+                                !clocking.contains(declaration.scope);
         info.binding.net = slot.kind != sir::SlotKind::Var;
         info.binding.netWritable = declaration.netWritable;
         info.binding.slot = {kernelSlot(declaration.slot), 0, 0, info.type.width};
