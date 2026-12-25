@@ -447,10 +447,10 @@ inspection still ends after elaboration.
 ### 2.10 Code coverage (P12 M1–M5, P10 M2a)
 
 `--code-coverage=<kinds>` selects one or more of `line`, `branch`,
-`toggle`, `expression` and `fsm` in any order, separated by commas. For
-example, `--code-coverage=line,toggle` selects statements and bit
-transitions. M4 specifies `expression` and M5 specifies `fsm`.
-Implementation of both is pending.
+`toggle`, `expression`, `fsm` and `assertion` in any order, separated by
+commas. For example, `--code-coverage=line,toggle` selects statements and bit
+transitions. M4 specifies `expression`, M5 specifies `fsm`, and
+ASSERTION_COVERAGE_SPEC, "Assertion points", specifies `assertion`.
 Reject empty, repeated or unknown
 kinds and a second list. Each `--coverage-scope=<instance>` includes that
 instance and its descendants by the hierarchy of `inspect` (2.9). Take
@@ -459,7 +459,9 @@ or a scope without code coverage is an input error. Scope selection
 affects only code points. These options do not change what `--coverage`
 alone records.
 
-For simulation require `--coverage=<file>`. For `--dump-sir=1` from
+For simulation require `--coverage=<file>`, unless the design calls one of the
+coverage functions (SYSTEM_TASKS 15), which read the counts during the run
+(amended 2026-12-25, approved). The check follows elaboration. For `--dump-sir=1` from
 source, accept the selection without a file and save the instrumentation.
 The selection on `--load-sir` must match the saved kinds and normalized
 scope roots, including the absence of instrumentation. At M2 use the

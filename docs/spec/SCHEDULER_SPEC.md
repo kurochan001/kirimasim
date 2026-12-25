@@ -966,6 +966,11 @@ event, wakeup or additional evaluation.
 FSM bindings are sampled at the same point under the same rules,
 whether or not toggles are selected.
 
+Each call of a coverage function (ASSERTION_COVERAGE_SPEC, "The coverage
+functions") takes a sample of both before it does anything else, at whatever
+point of the slot it runs. The value that a signal has at a call counts
+even if it changes later in the slot (approved 2026-12-25).
+
 ## Gated sample histories (P16 M1)
 
 On a history edge, test its conditions with the values at the edge

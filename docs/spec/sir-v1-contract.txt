@@ -208,13 +208,15 @@ op CodeExpr code.expr None Next Custom Other Local
 
 # record struct tag ordered-members (~ means derived, ? optional)
 # variant struct kind tag ordered-members
-record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks ?delayLines ?gateDelays ?interconnectNets ?loadPoints ?netDelays ?pathDeclarations ?objectModel ?modelExecutions ?modelClasses strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?delayMember ?assertionSites ?codeKinds ?codeScopes ?codePoints ?codeToggles ?codeExpressions ?codeFsms
+record Design design timePrecision sources instances types patterns slots names constants subroutines processes numScopes dumpScopes dumpVars foreignObjects foreignArguments nbaLayouts strengthNodes strengthOrigins modulePaths ?timingChecks ?delayLines ?gateDelays ?interconnectNets ?loadPoints ?netDelays ?pathDeclarations ?objectModel ?modelExecutions ?modelClasses strengthEdges clockingBlocks sampledInputs interfaces classes virtualSlots ?constraintExprs ?constraintSets condXInstrumentation initValuesInstrumentation foreignReflection ?delayMember ?assertionSites ?codeKinds ?codeScopes ?codePoints ?codeToggles ?codeExpressions ?codeFsms ?codeAssertions ?coverageDefinitions
 record CodePoint codePoint kind instance loc ordinal arm reason
 record CodeToggle codeToggle slot first
 record CodeExpression codeExpression shape terms first
 record CodeTerm codeTerm constant fourState maySkip
 record CodeFsm codeFsm slot first states arcs other unknown
 record CodeArc codeArc from to
+record CodeAssertion codeAssertion site first
+record CoverageDefinition coverageDefinition name instances
 record Instance instance scopeName definition parent kind
 record TypeEntry typeEntry kind name value items fields element dims inputs sequential rows initial maxElements fixedRow keyLayout keyParts ?elementDefault ?userDefault
 record InterfaceSpecialization interfaceSpecialization definition specialization instances members
@@ -433,6 +435,10 @@ task $coverage.type_percent CoverageTypePercent 3 0
 task $coverage.type_count CoverageTypeCount 4 0
 task $coverage.overall CoverageOverall 1 0
 task $coverage.database CoverageDatabase 2 0
+task $coverage.control CoverageControl 5 0
+task $coverage.items CoverageItems 5 0
+task $coverage.save CoverageSave 3 0
+task $coverage.merge CoverageMerge 3 0
 task $dpi.call DpiCall 3 0
 task $vpi.call ForeignCall 7 0
 task $sformatf.runtime.pattern SFormatRuntimePattern 5 0
@@ -548,6 +554,10 @@ signature CoverageTypePercent Real Special
 signature CoverageTypeCount Int Special
 signature CoverageOverall Real Fixed
 signature CoverageDatabase Void Fixed String
+signature CoverageControl Int Special
+signature CoverageItems Int Special
+signature CoverageSave Int Fixed Int String
+signature CoverageMerge Int Fixed Int String
 signature DpiCall DpiScalar Dpi Text Text
 signature ForeignCall Foreign Special
 signature SFormatRuntimePattern StringOrBits Special

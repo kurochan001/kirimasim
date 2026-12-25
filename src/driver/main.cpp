@@ -180,9 +180,10 @@ Coverage
   List sources relative to this directory (default current directory).
   Files outside it have empty names.
   --code-coverage=<kinds>   --coverage-scope=<instance>
-  List kinds once, e.g. --code-coverage=line,branch,toggle,expression,fsm.
-  Code coverage requires --coverage for simulation. With --code-coverage,
-  repeat --coverage-scope to select subtrees (default all).
+  List kinds once: line, branch, toggle, expression, fsm and assertion.
+  Code coverage requires --coverage for simulation, unless the design
+  calls $coverage_control or its like. With --code-coverage, repeat
+  --coverage-scope to select subtrees (default all).
   Use the same kinds and scopes when saving and loading SIR.
 
 Reports
@@ -445,15 +446,15 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
             if (!parseCallDepth(arg, o.maxCallDepth, report)) return kExitInputError;
         } else if (arg.starts_with("--code-coverage=")) {
             auto kinds = arg.substr(std::string_view("--code-coverage=").size());
-            constexpr std::array<std::string_view, 5> names{"line", "branch", "toggle",
-                                                            "expression", "fsm"};
+            constexpr std::array<std::string_view, 6> names{"line",       "branch", "toggle",
+                                                            "expression", "fsm",    "assertion"};
             std::array<bool, names.size()> selected{};
             for (;;) {
                 const auto comma = kinds.find(',');
                 const auto it = std::ranges::find(names, kinds.substr(0, comma));
                 if (!o.codeKinds.empty() || it == names.end() || selected[it - names.begin()]) {
                     report.error("--code-coverage needs one list of distinct kinds from line, "
-                                 "branch, toggle, expression and fsm");
+                                 "branch, toggle, expression, fsm and assertion");
                     return kExitInputError;
                 }
                 selected[it - names.begin()] = true;
@@ -974,10 +975,6 @@ int parseArgs(int argc, char** argv, Options& o, RunResult& report) {
             report.error("--code-coverage requires simulation or --dump-sir=1");
             return kExitInputError;
         }
-        if (!o.dumpSir && o.coverageFile.empty()) {
-            report.error("--code-coverage requires --coverage=<file> for simulation");
-            return kExitInputError;
-        }
     }
     o.islands = o.islandSwitch.value_or(true);
     if (!o.tierReport.empty() &&
@@ -1372,6 +1369,12 @@ int runDesign(kirimasim::kernel::Context& context, const Options& o, RunResult& 
         std::fputs("kirimasim: internal error: successful input preparation returned no design\n",
                    stderr);
         return kExitInternalError;
+    }
+    // Counts that nobody asks for would be lost.
+    if (!o.codeKinds.empty() && !o.dumpSir && o.coverageFile.empty() &&
+        verified->design().coverageDefinitions.empty()) {
+        report.error("--code-coverage requires --coverage=<file> for simulation");
+        return kExitInputError;
     }
     if (!o.publicNames.empty() || o.preserve == Options::Preserve::All) {
         auto marked = std::move(*verified).release();

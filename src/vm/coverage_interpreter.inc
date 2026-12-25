@@ -1,6 +1,81 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+/// The instances of the design and the points that each has: what the
+/// functions of clause 40 ask, made at the first call.
+kernel::CoverageAccess& coverageAccess() {
+    if (coverageAccess_) return *coverageAccess_;
+    using Type = kernel::CoverageAccess::Type;
+    auto& access = coverageAccess_.emplace(context_.coverage(), store_, &identifyPoint, &d_);
+    const auto selected = sir::selectCodeScopes(d_, d_.codeScopes).selected;
+    std::map<std::string_view, std::uint32_t> rows;
+    for (std::uint32_t i = 0; i < d_.instances.size(); ++i) {
+        const auto& instance = d_.instances[i];
+        rows.emplace(instance.scopeName, i);
+        access.addScope(instance.scopeName, instance.parent.index(),
+                        !sir::inHierarchy(instance.kind), selected[i]);
+    }
+    for (const auto& definition : d_.coverageDefinitions) {
+        std::vector<std::uint32_t> scopes;
+        scopes.reserve(definition.instances.size());
+        for (const auto id : definition.instances)
+            scopes.push_back(id.index());
+        access.addDefinition(definition.name, std::move(scopes));
+    }
+    for (std::uint32_t i = 0; i < d_.codePoints.size(); ++i) {
+        const auto& point = d_.codePoints[i];
+        const auto type = point.kind == "line"        ? std::optional(Type::Statement)
+                          : point.kind == "toggle"    ? std::optional(Type::Toggle)
+                          : point.kind == "fsm"       ? std::optional(Type::FsmState)
+                          : point.kind == "assertion" ? std::optional(Type::Assertion)
+                                                      : std::nullopt;
+        // Code outside every instance belongs to none.
+        if (!type || point.instance.empty()) continue;
+        const auto scope = rows.at(point.instance);
+        const std::string_view arm = point.arm;
+        if (point.reason == "unpacked" || point.reason == "array" || point.reason == "no-storage")
+            access.addUnmeasured(*type, scope);
+        else if (point.reason.empty())
+            access.addPoint(
+                *type, scope, i,
+                type == Type::Statement || arm.starts_with("rise@") ||
+                    arm == sir::kAssertionArms.front() ||
+                    (arm.starts_with("state@") && arm != "state@other" && arm != "state@unknown"));
+    }
+    return access;
+}
+/// A point as a saved file names it: by its instance, its place and its arm.
+static std::string identifyPoint(const void* design, std::uint32_t index) {
+    const auto& d = *static_cast<const sir::Design*>(design);
+    const auto& point = d.codePoints[index];
+    auto name = point.instance + '\t' + d.sources[point.loc.file] + ':' +
+                std::to_string(point.loc.line) + ':' + std::to_string(point.loc.column) + '\t' +
+                std::to_string(point.ordinal) + '\t' + point.arm;
+    std::ranges::replace(name, '\n', ' ');
+    return name;
+}
+
+/// $coverage_control and the others of 40.3.2.
+std::int32_t coverageFunction(const sir::Instr& in, SysTask task) {
+    const auto& ops = in.operands;
+    auto& access = coverageAccess();
+    const auto number = [&](std::size_t n) {
+        return static_cast<std::int32_t>(static_cast<std::uint32_t>(value(ops[n]).a));
+    };
+    const auto text = [&](std::size_t n) { return strings_.get(value(ops[n]).a); };
+    if (task == SysTask::CoverageSave) return access.save(number(1), text(2));
+    if (task == SysTask::CoverageMerge) return access.merge(number(1), text(2));
+    kernel::CoverageAccess::Target target;
+    if (typeOf(ops[4]).kind == sir::TypeKind::String)
+        target.name = text(4);
+    else
+        target.scope = static_cast<std::uint32_t>(value(ops[4]).a);
+    if (task == SysTask::CoverageControl)
+        return access.control(number(1), number(2), number(3), target);
+    return (value(ops[1]).a & 1) != 0 ? access.covered(number(2), number(3), target)
+                                      : access.maximum(number(2), number(3), target);
+}
+
 bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, SysTask task) {
     const auto& ops = in.operands;
     auto& coverage = context_.coverage();
@@ -10,6 +85,12 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
     if (task == SysTask::CoverageOverall) {
         if (in.result != sir::kNone)
             temp(in.result) = {std::bit_cast<std::uint64_t>(coverage.overall()), 0};
+        return true;
+    }
+    if (task == SysTask::CoverageControl || task == SysTask::CoverageItems ||
+        task == SysTask::CoverageSave || task == SysTask::CoverageMerge) {
+        const auto result = coverageFunction(in, task);
+        if (in.result != sir::kNone) temp(in.result) = {static_cast<std::uint32_t>(result), 0};
         return true;
     }
     if (task == SysTask::CoverageDatabase) {

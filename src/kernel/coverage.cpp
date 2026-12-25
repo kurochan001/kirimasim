@@ -35,12 +35,58 @@ void Coverage::sampleToggles(const Store& store) {
         // Advance across X and Z as well. Never bridge two known samples.
         word.a = a;
         word.b = b;
+        if (stopped(word.first)) continue;
+        word.zeros |= ~(a | b) & word.valid;
+        word.ones |= a & ~b & word.valid;
         while (changed) {
             const auto bit = static_cast<unsigned>(std::countr_zero(changed));
             const auto fall = ((a >> bit) & 1) == 0;
             hitCode(word.first + 2 * bit + static_cast<unsigned>(fall));
             changed &= changed - 1;
         }
+    }
+}
+
+// The words are in the order of their points, two for each bit.
+const Coverage::ToggleWord* Coverage::toggleWord(std::uint32_t point) const {
+    const auto after = std::ranges::upper_bound(toggleWords_, point, {}, &ToggleWord::first);
+    if (after == toggleWords_.begin()) return nullptr;
+    const auto& word = *std::prev(after);
+    return point - word.first < 2 * std::uint32_t{std::numeric_limits<std::uint64_t>::digits}
+               ? &word
+               : nullptr;
+}
+
+unsigned Coverage::valuesSeen(std::uint32_t point) const {
+    const auto* word = toggleWord(point);
+    if (word == nullptr) return 0;
+    const auto bit = (point - word->first) / 2;
+    return static_cast<unsigned>((word->zeros >> bit) & 1) |
+           static_cast<unsigned>((word->ones >> bit) & 1) << 1;
+}
+
+void Coverage::collectPoints(std::span<const std::uint32_t> points, bool on) {
+    if (on && stopped_.empty()) return;
+    stopped_.resize(codeCounts_.size(), false);
+    for (const auto point : points)
+        stopped_[point] = !on;
+}
+
+void Coverage::clearPoints(std::span<const std::uint32_t> points) {
+    for (const auto point : points)
+        codeCounts_[point] = 0;
+    for (auto& word : toggleWords_)
+        if (std::ranges::binary_search(points, word.first)) word.zeros = word.ones = 0;
+}
+
+void Coverage::addPoint(std::uint32_t point, std::uint64_t count, unsigned values) {
+    auto& have = codeCounts_[point];
+    have = count > UINT64_MAX - have ? UINT64_MAX : have + count;
+    if (const auto* word = toggleWord(point); word != nullptr && values != 0) {
+        auto& seen = toggleWords_[static_cast<std::size_t>(word - toggleWords_.data())];
+        const auto bit = (point - word->first) / 2;
+        seen.zeros |= std::uint64_t{values & 1} << bit;
+        seen.ones |= std::uint64_t{values >> 1} << bit;
     }
 }
 

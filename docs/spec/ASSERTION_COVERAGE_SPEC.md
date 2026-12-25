@@ -203,7 +203,7 @@ For every `source` triple in `kirimasim.coverage/1`, including directives, funct
 ### Code points in the coverage file (P12 M1, P10 M2a)
 
 With CLI 2.10 enabled, keep the functional fields and add `code` to
-`kirimasim.coverage/1`. Without `toggle`, `expression` or `fsm` it has `definitions` equal to `code-1`, the
+`kirimasim.coverage/1`. Without `toggle`, `expression`, `fsm` or `assertion` it has `definitions` equal to `code-1`, the
 selected `kinds` and `scopes` arrays in SIR order, and arrays `points`
 and `unmeasured`. Use the existing design digest, including the
 instrumentation. Report the counts held by this Context at the same
@@ -350,6 +350,89 @@ otherwise every state; each state s ≠ t of that set forms the arc
 type can hold a known value that is not a state, `state@unknown` for a
 four-state type, `arc@<v>-<w>` for each arc in increasing order and
 `arc@other`. Count by VALUE_SEMANTICS "FSM coverage".
+
+### Assertion points (approved 2026-12-25)
+
+Use `code-5` for `definitions` when `assertion` is selected; otherwise keep
+the version above. Keep the envelope, identity, ordering, merge and
+saturation rules of "Code points in the coverage file".
+
+Each assertion statement of an instance has six rows, at the position of the
+statement: `assert`, `assume` and `cover`, immediate, deferred and concurrent,
+`cover sequence` and `expect` (16.3, 16.4, 16.14, 16.17). `restrict property`
+does nothing in a simulation (16.14.4), the violation checks of `unique` and
+`priority` are not assertion statements, and the code of a checker has no rows.
+The arms, in this order, count what happens to the attempts:
+
+| Arm | Counts |
+| --- | --- |
+| `attempt` | the attempts that begin: a clock event with the condition of the block that queued it, or an execution of an immediate assertion |
+| `success` | the successes that are not vacuous; of `cover sequence`, the matches |
+| `vacuous` | the vacuous successes (16.14.8) |
+| `failure` | the failures; of an immediate `cover`, a false condition |
+| `disabled` | the attempts that `disable iff` ends, those that begin while its condition holds included |
+| `killed` | the attempts that `$assertkill`, `$assertcontrol` or an application ends |
+
+An assertion that is off has no attempts (20.11). The result of a deferred
+assertion counts when it matures, so an attempt that is flushed has none
+(16.4.2). An attempt that is live when the run ends has none either. Assertions
+of one statement that a procedure or a loop starts several times share the rows.
+
+### The coverage functions (IEEE 1800-2023 40.3, approved 2026-12-25)
+
+The [proposal](../notes/coverage-control-proposal.md) has the grounds and the
+choices. `$coverage_control`, `$coverage_get_max`, `$coverage_get`,
+`$coverage_save` and `$coverage_merge` work on the code points of this run.
+Without `--code-coverage` there are none, and the answer is
+`` `SV_COV_NOCOV ``.
+
+| Type | Kind | Coverable item | Covered when |
+| --- | --- | --- | --- |
+| `` `SV_COV_STATEMENT `` | `line` | a measured row | its count is not 0 |
+| `` `SV_COV_TOGGLE `` | `toggle` | a bit with its two rows | it has had the value 0 and the value 1 |
+| `` `SV_COV_FSM_STATE `` | `fsm` | a row `state@<v>` | its count is not 0 |
+| `` `SV_COV_ASSERTION `` | `assertion` | a statement with its six rows | its `success` is not 0 |
+
+- **Scopes (table 40-2).** `` `SV_COV_MODULE `` takes the instance, or all
+  instances of the definition whose name the string is; `` `SV_COV_HIER ``
+  takes everything below them too. Each instance counts once. A definition
+  inside another has the name of that one before its own, with a dot. A string
+  may also be the path of an instance or the name of a package. A package and
+  the compilation units have no items, and `$root` is all top-level instances
+  for `` `SV_COV_HIER `` and none for `` `SV_COV_MODULE ``.
+- **Each call reads the signals first** (SCHEDULER_SPEC, "Sampling for toggle
+  and FSM coverage"), so what the caller has just assigned counts.
+- **`$coverage_control`.** `` `SV_COV_STOP `` keeps the counts of the type in
+  the scope as they are until `` `SV_COV_START ``. Every type counts from the
+  start of the run. `` `SV_COV_RESET `` sets the counts to 0 and forgets the
+  values that bits have had. The state that a machine is in at a start or a
+  reset counts when the machine enters it again. A stop does not delay what
+  assertions do: an attempt that ends during the stop is not counted. Stop and
+  reset return `` `SV_COV_OK ``, also without items. Start and
+  `` `SV_COV_CHECK `` return `` `SV_COV_NOCOV `` when no instance of the scope
+  has items of the type. They return `` `SV_COV_PARTIAL `` when some have and
+  another instance is outside `--coverage-scope`, is a checker, or has a signal
+  of the type that is unmeasured as an unpacked array or without storage
+  (`unpacked`, `array`, `no-storage`), and `` `SV_COV_OK `` otherwise. An
+  instance with nothing to cover changes neither answer.
+- **`$coverage_get_max` and `$coverage_get`** give the numbers of items and of
+  covered items, `` `SV_COV_OVERFLOW `` above 2147483647, and 0 without items.
+- **`$coverage_save(type, name)`** writes the points of the whole design to
+  `<name>.kirimacov`, with a part for each type. The first save of a run under
+  a name starts the file; a later one replaces the part of its type and keeps
+  the others. The file is made under another name and then renamed. After a
+  failure neither is left, and the answer is `` `SV_COV_ERROR ``. A type without
+  items writes nothing and answers `` `SV_COV_NOCOV ``.
+- **`$coverage_merge(type, name)`** adds the counts and the values of bits of
+  such a file, with saturation, also at points that are stopped. A file without
+  a part of the type answers `` `SV_COV_NOCOV ``. A missing or malformed file,
+  and one whose points are not those of this design, line by line, answer
+  `` `SV_COV_ERROR `` and change nothing.
+- **An error** is also a control, type, scope or string that names nothing.
+
+There is one set of counts: a stop, a reset and a merge show in the file of
+`--coverage` too. `branch` and `expression` rows have no type, and no function
+reaches them.
 
 ### Event lists and default clocks for sampled values (P16 M1)
 
@@ -631,7 +714,7 @@ procedure (17.3).
   assertion control task that names a scope around the instance reaches its
   assertions; names of what a checker holds are illegal. Checkers are not in
   the VPI object model, and the code of a checker is not in line, branch,
-  toggle, expression or FSM coverage.
+  toggle, expression, FSM or assertion coverage.
 
 **Free variables (`rand`, 17.7).** They are integral variables, arrays of fixed
 size and structures of them. Other types, enumerations among them, are reported

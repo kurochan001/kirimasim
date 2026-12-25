@@ -2526,15 +2526,21 @@ private:
     int precision_;
     // Keys are used only for lookup. Table order follows the elaborated tree.
     struct CodeSites {
-        std::map<const ast::Statement*, std::uint32_t> lines, decisions;
+        std::map<const ast::Statement*, std::uint32_t> lines, decisions, assertions;
         std::map<const ast::ConditionalExpression*, std::uint32_t> expressions;
         std::map<const ast::Expression*, std::uint32_t> logical;
         std::set<const ast::Expression*> logicalNodes;
     };
     std::map<sir::InstanceId, CodeSites> codeSites_;
     bool lineCoverage_ = false, branchCoverage_ = false, toggleCoverage_ = false;
-    bool expressionCoverage_ = false;
+    bool expressionCoverage_ = false, assertionCoverage_ = false;
     std::vector<std::pair<const ast::ValueSymbol*, std::string>> toggleDeclarations_;
+    /// A design that calls the functions of clause 40 names its definitions.
+    bool namesDefinitions_ = false;
+    void listCoverageDefinitions();
+    Val lowerCoverageFunction(std::string_view name, std::span<const ast::Expression* const> args,
+                              slang::SourceLocation sl);
+    void coverAssertion(const ast::Statement& s, std::uint32_t site);
     void bindToggleDeclarations();
     void bindFsmDeclarations();
     std::span<const std::string> codeKinds_, codeScopes_;
@@ -3168,7 +3174,8 @@ private:
         const ast::Statement* ifTrue = nullptr;
         const ast::Statement* ifFalse = nullptr;
         const ast::Symbol* label = nullptr;
-        sir::SlotId event{};  ///< Of a detector.
+        const ast::Statement* written = nullptr;  ///< None for a detector.
+        sir::SlotId event{};                      ///< Of a detector.
         /// The clock of the property whose action holds this one, if any.
         const PropertyClock* around = nullptr;
     };

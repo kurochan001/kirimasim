@@ -251,7 +251,7 @@ X以外を選ぶと版の行の直後に[規定の注記](spec/CLI.ja.md#4-kirim
 | `--result=<file>` | 無効 | 終了時に[実行結果の JSON](spec/CLI.ja.md#28-結果ファイル2026-11-29-に承認) を書き出す（`kirimasim.result/1`）。旧 SIR で由来不明の `$error` を実行すると `reports.assertion_failures` は `null` |
 | `--coverage=<file>` | 無効 | ビンごとのヒット数とインスタンスごとの達成率を JSON に書く。出力先は実行結果の `files.coverage` に記録する |
 | `--coverage-root=<dir>` | 作業ディレクトリ | `sources` の名前をこのディレクトリからの相対パスで書きます。存在するディレクトリを 1 回だけ指定できます。範囲外の名前は空文字列になります。設計が出力先を指定した場合にも適用します。 |
-| `--code-coverage=<kinds>` | 無効 | `line`、`branch`、`toggle`、`expression`、`fsm` から重複なく選び、カンマ区切りで 1 回指定します。実行時は `--coverage=<file>` が必要です。ソースからの `--dump-sir=1` では件数を出力せず計測の指定を保存します。再実行時も同じ種類と範囲の起点を指定します。 |
+| `--code-coverage=<kinds>` | 無効 | `line`、`branch`、`toggle`、`expression`、`fsm`、`assertion` から重複なく選び、カンマ区切りで 1 回指定します。実行時は `--coverage=<file>` が必要です。ただし、設計が `$coverage_control` などのカバレッジ関数を呼ぶときは省けます。ソースからの `--dump-sir=1` では件数を出力せず計測の指定を保存します。再実行時も同じ種類と範囲の起点を指定します。 |
 | `--coverage-scope=<instance>` | 全トップ | 指定したインスタンスと子孫を含めます。複数指定するとその和を取ります。コードカバレッジの指定が必要で、機能カバレッジの範囲は変わりません。[使用例](USER_MANUAL.ja.md#code-coverage) |
 | `--randomize-fail=warn\|error` | `warn` | 解のない呼び出しで警告を出す。`error` はシミュレーションを終了コード 2 で終える |
 | `--assert-incomplete=ignore\|warn\|fail` | `ignore` | 終了時に未完了の並行プロパティの件数を表示する。`warn` で警告、`fail` でエラーを表示し、ほかに失敗がなければ終了コードを1にする |

@@ -1733,8 +1733,9 @@ void Lowerer::lowerImmediateAssertion(const ast::ImmediateAssertionStatement& s)
     setBlock(check);
     // The expression is a condition as in if: x, z and 0 fail (16.3).
     const Val c = lowerCondition(s.cond);
-    if (foreignEnabled_) {
-        // What VPI is told of it (39.4).
+    if (assertionCoverage_) coverAssertion(s, index);
+    if (foreignEnabled_ || assertionCoverage_) {
+        // What VPI is told of it (39.4), and what its coverage counts.
         std::vector<Operand> result{Operand::str("$assert.result"), site.op,
                                     Operand::str(!s.isDeferred ? "simple"
                                                  : s.isFinal   ? "final"

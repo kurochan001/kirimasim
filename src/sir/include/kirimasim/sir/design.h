@@ -1727,6 +1727,18 @@ struct CodeFsm {
     bool unknown = false;
 };
 
+/// The six points of an assertion statement, which a site counts at.
+struct CodeAssertion {
+    std::uint32_t site = 0;
+    std::uint32_t first = 0;
+};
+
+/// A module, interface or program that the coverage functions can name.
+struct CoverageDefinition {
+    std::string name;
+    std::vector<InstanceId> instances;  ///< Ascending; none when nothing instantiates it.
+};
+
 struct CodeExpression {
     std::string shape;  // Postfix, t for a term and ! & | > = for logical operators.
     std::vector<CodeTerm> terms;
@@ -1788,6 +1800,9 @@ struct Design {
     std::vector<CodeToggle> codeToggles;
     std::vector<CodeExpression> codeExpressions;
     std::vector<CodeFsm> codeFsms;
+    std::vector<CodeAssertion> codeAssertions;
+    /// Every definition, in a design that calls the functions of clause 40.
+    std::vector<CoverageDefinition> coverageDefinitions;
 
     /// Optional information requested from the producer when it lowered this design.
     bool condXInstrumentation = false;

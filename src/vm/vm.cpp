@@ -49,6 +49,7 @@
 
 #include "kirimasim/kernel/bits.h"
 #include "kirimasim/kernel/c_vector.h"
+#include "kirimasim/kernel/coverage_access.h"
 #include "kirimasim/kernel/disable_plan.h"
 #include "kirimasim/kernel/dpi_array.h"
 #include "kirimasim/kernel/dpi_task.h"
@@ -74,6 +75,7 @@
 #include "kirimasim/kernel/wide.h"
 #include "kirimasim/sir/classes.h"
 #include "kirimasim/sir/clock_domain.h"
+#include "kirimasim/sir/code_coverage.h"
 #include "kirimasim/sir/coverage_layout.h"
 #include "kirimasim/sir/module_path.h"
 #include "kirimasim/sir/monitor_reads.h"
@@ -818,6 +820,8 @@ public:
             if (!d_.codePoints[i].reason.empty() || d_.codePoints[i].kind == "toggle" ||
                 d_.codePoints[i].kind == "expression")
                 context_.coverage().markUnmeasured(i);
+        for (const auto& binding : d_.codeAssertions)
+            sched_.countAssertion(binding.site, binding.first);
         for (const auto& binding : d_.codeExpressions) {
             std::vector<kernel::Coverage::ExpressionTerm> terms;
             terms.reserve(binding.terms.size());
@@ -1788,6 +1792,7 @@ private:
         std::optional<kernel::Coverage::Type> type;
     };
     std::map<const sir::Instr*, CoverageConstructor> coverageSites_;
+    std::optional<kernel::CoverageAccess> coverageAccess_;
     std::map<kernel::Coverage::Handle, kernel::ObjectPin> coverageOwners_;
     std::vector<kernel::Coverage::Handle> coverageWatches_;
     /// The constructor arguments of each instance: values, and references to
@@ -12855,7 +12860,11 @@ private:
             case SysTask::CoverageTypePercent:
             case SysTask::CoverageTypeCount:
             case SysTask::CoverageOverall:
-            case SysTask::CoverageDatabase: return coverageCall(f, p, in, task);
+            case SysTask::CoverageDatabase:
+            case SysTask::CoverageControl:
+            case SysTask::CoverageItems:
+            case SysTask::CoverageSave:
+            case SysTask::CoverageMerge: return coverageCall(f, p, in, task);
             case SysTask::ForeignCall: {
                 const auto site = static_cast<std::uint32_t>(value(ops[3]).a);
                 ArgumentEvaluation call{f, act_.varsId, steps};

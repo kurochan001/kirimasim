@@ -1383,7 +1383,9 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     finishGateDelays();
     finishLoadPoints();
     if (toggleCoverage_ && !numErrors_) bindToggleDeclarations();
-    if (!numErrors_ && !codeKinds_.empty() && codeKinds_.back() == "fsm") bindFsmDeclarations();
+    if (!numErrors_ && std::ranges::contains(codeKinds_, std::string_view{"fsm"}))
+        bindFsmDeclarations();
+    if (namesDefinitions_) listCoverageDefinitions();
 }
 
 std::string Lowerer::sourceText(slang::SourceRange r) const {

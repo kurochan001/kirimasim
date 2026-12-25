@@ -9,6 +9,7 @@
 #include <tuple>
 #include <utility>
 
+#include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/edge.h"
 
 namespace kirimasim::kernel {
@@ -181,8 +182,35 @@ void Scheduler::endAttempts(Property& property, AttemptEnd how) {
 
 void Scheduler::watchAssertion(std::uint32_t site, std::uint8_t what) {
     if (site >= watchedSites_.size()) watchedSites_.resize(std::size_t{site} + 1);
-    watchedSites_[site] = what;
+    watchedSites_[site] = static_cast<std::uint8_t>((watched(site) & kWatchCoverage) | what);
 }
+
+void Scheduler::countAssertion(std::uint32_t site, std::uint32_t first) {
+    if (site >= watchedSites_.size()) watchedSites_.resize(std::size_t{site} + 1);
+    watchedSites_[site] |= kWatchCoverage;
+    if (site >= sitePoints_.size()) sitePoints_.resize(std::size_t{site} + 1);
+    sitePoints_[site] = first;
+}
+
+namespace {
+/// The point of an event among the six of its assertion
+/// (ASSERTION_COVERAGE_SPEC, "Assertion points").
+std::optional<std::uint32_t> pointOf(AssertionEvent::Kind kind) {
+    using K = AssertionEvent::Kind;
+    switch (kind) {
+        case K::Start: return 0;
+        case K::Success: return 1;
+        case K::VacuousSuccess: return 2;
+        case K::Failure: return 3;
+        case K::Disabled: return 4;
+        case K::Kill: return 5;
+        case K::StepSuccess:
+        case K::StepFailure:
+        case K::Control: break;
+    }
+    return std::nullopt;
+}
+}  // namespace
 
 void Scheduler::tellSteps(std::uint32_t site, std::uint64_t start, bool on) {
     if (on)
@@ -191,11 +219,15 @@ void Scheduler::tellSteps(std::uint32_t site, std::uint64_t start, bool on) {
         found->second.erase(start);
 }
 
-// The one place that says who hears of an event: of all assertions the
-// watcher always, of one when it is watched, and for one with a function of the
-// next global tick at that tick (39.4.2.1).
+// The one place that says who hears of an event: the points of the assertion;
+// of all assertions the watcher always, of one when it is watched, and for one
+// with a function of the next global tick at that tick (39.4.2.1).
 void Scheduler::tell(AssertionEvent event) {
-    if (!assertionWatcher_ || (event.site != UINT32_MAX && !watched(event.site))) return;
+    const auto what = event.site == UINT32_MAX ? kWatchEvents : watched(event.site);
+    if ((what & kWatchCoverage) != 0)
+        if (const auto point = pointOf(event.kind))
+            ctx_.coverage().hitCode(sitePoints_[event.site] + *point);
+    if (!assertionWatcher_ || (what & ~unsigned{kWatchCoverage}) == 0) return;
     auto* property = event.site == UINT32_MAX ? nullptr : propertyOf(event.site);
     auto& to = property && property->binding.future ? property->told : assertionEvents_;
     to.push_back(std::move(event));

@@ -430,6 +430,7 @@ public:
             error("design", "time precision must be between 1fs and 100s");
         checkInstances();
         checkCodePoints();
+        checkCoverageDefinitions();
         checkInterfaces();
         classes_ = validateClasses(d_);
         errors_.insert(errors_.end(), classes_.errors.begin(), classes_.errors.end());
@@ -936,7 +937,7 @@ private:
     void checkCodePoints() {
         if (d_.codeKinds.empty()) {
             if (!d_.codeScopes.empty() || !d_.codePoints.empty() || !d_.codeToggles.empty() ||
-                !d_.codeExpressions.empty() || !d_.codeFsms.empty())
+                !d_.codeExpressions.empty() || !d_.codeFsms.empty() || !d_.codeAssertions.empty())
                 error("code coverage", "missing selection");
             return;
         }
@@ -951,6 +952,8 @@ private:
         if (expression) kinds.emplace_back("expression");
         const bool fsm = std::ranges::contains(d_.codeKinds, std::string_view{"fsm"});
         if (fsm) kinds.emplace_back("fsm");
+        const bool assertion = std::ranges::contains(d_.codeKinds, std::string_view{"assertion"});
+        if (assertion) kinds.emplace_back("assertion");
         if (kinds != d_.codeKinds) error("code coverage", "invalid kinds");
         const auto scopes = selectCodeScopes(d_, d_.codeScopes);
         if (!scopes.error.empty() || scopes.roots != d_.codeScopes)
@@ -1005,12 +1008,62 @@ private:
                        p.reason != "computed" && p.reason != "no-self" && p.reason != "one-value" &&
                        p.reason != "no-storage"))))
                     error(where, "invalid unmeasured FSM");
+            } else if (p.kind == "assertion" && assertion) {
+                if (outside && !p.arm.empty()) error(where, "invalid unmeasured assertion");
             } else
                 error(where, "unselected kind");
         }
         checkToggleBindings();
         checkExpressionBindings();
         checkFsmBindings();
+        checkAssertionBindings();
+    }
+
+    // The measured rows come in sixes, one for each count of an assertion; a
+    // site counts at the first of six, and several sites can be one assertion.
+    void checkAssertionBindings() {
+        std::set<std::uint32_t> firsts;
+        for (std::size_t i = 0; i < d_.codePoints.size(); ++i) {
+            const auto& first = d_.codePoints[i];
+            if (first.kind != "assertion" || !first.reason.empty()) continue;
+            for (std::size_t k = 0; k < kAssertionArms.size(); ++k) {
+                const auto* p = i + k < d_.codePoints.size() ? &d_.codePoints[i + k] : nullptr;
+                if (p == nullptr || p->kind != "assertion" || !p->reason.empty() ||
+                    p->arm != kAssertionArms[k] || p->instance != first.instance ||
+                    p->loc.file != first.loc.file || p->loc.line != first.loc.line ||
+                    p->loc.column != first.loc.column) {
+                    error("code coverage", "invalid assertion point sequence");
+                    return;
+                }
+            }
+            firsts.insert(static_cast<std::uint32_t>(i));
+            i += kAssertionArms.size() - 1;
+        }
+        for (std::size_t i = 0; i < d_.codeAssertions.size(); ++i) {
+            const auto& a = d_.codeAssertions[i];
+            if (a.site >= d_.assertionSites.size() || !firsts.contains(a.first) ||
+                (i != 0 && d_.codeAssertions[i - 1].site >= a.site)) {
+                error("code coverage", "invalid assertion binding");
+                return;
+            }
+        }
+    }
+
+    void checkCoverageDefinitions() {
+        std::set<InstanceId> known;
+        const auto& definitions = d_.coverageDefinitions;
+        for (std::size_t i = 0; i < definitions.size(); ++i) {
+            const auto& definition = definitions[i];
+            const auto where = "coverage definition " + std::to_string(i);
+            if (definition.name.empty() || (i != 0 && definitions[i - 1].name >= definition.name))
+                error(where, "the names must ascend");
+            for (std::size_t k = 0; k < definition.instances.size(); ++k) {
+                const auto id = definition.instances[k];
+                if (id.index() >= d_.instances.size() ||
+                    (k != 0 && definition.instances[k - 1] >= id) || !known.insert(id).second)
+                    error(where, "invalid instance");
+            }
+        }
     }
 
     void checkFsmBindings() {
@@ -4789,6 +4842,23 @@ private:
                         if (ops.size() != 2 || !isValue(1) || ty(1) != Type{TypeKind::String} ||
                             in.type != voidType())
                             bad("invalid coverage file name");
+                    } else if (name == "$coverage.control" || name == "$coverage.items") {
+                        // The control or, for the items, whether only the covered
+                        // ones count; the type, the extent, and what is named: a
+                        // string, or the row of an instance, none for $root.
+                        const auto first = name == "$coverage.items" ? u2(1) : s2(32);
+                        const auto instance = u32(4);
+                        if (ops.size() != 5 || d_.coverageDefinitions.empty() ||
+                            in.type != s2(32) || !val(1, first) || !val(2, s2(32)) ||
+                            !val(3, s2(32)) ||
+                            (instance ? *instance != kNone && *instance >= d_.instances.size()
+                                      : !isValue(4) || ty(4) != Type{TypeKind::String}))
+                            bad("invalid coverage control or query");
+                    } else if (name == "$coverage.save" || name == "$coverage.merge") {
+                        if (ops.size() != 3 || d_.coverageDefinitions.empty() ||
+                            in.type != s2(32) || !val(1, s2(32)) || !isValue(2) ||
+                            ty(2) != Type{TypeKind::String})
+                            bad("invalid coverage data name");
                     } else if (!val(1, u2(64)))
                         bad("coverage method needs an instance");
                     else if (name == "$coverage.option" || name == "$coverage.set_option") {

@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """tools/merge_coverage.py on the code section of every version that
 ASSERTION_COVERAGE_SPEC gives: code-1 (line, branch), code-2 (toggle
-selected) and code-3 (expression selected), whose merge rules are those
-of "Code points in the coverage file". Every selection of kinds, with
+selected), code-3 (expression selected), code-4 (fsm selected) and code-5
+(assertion selected), whose merge rules are those of "Code points in the coverage file". Every selection of kinds, with
 every arm and reason its kinds have, merges by adding counts with
 saturation; a version that is not the one of its kinds, kinds out of
 order, an arm or a reason that the row's kind does not have, and inputs
@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import merge_coverage  # noqa: E402
 
-KINDS = ("line", "branch", "toggle", "expression")
+KINDS = ("line", "branch", "toggle", "expression", "fsm", "assertion")
 U64 = (1 << 64) - 1
 
 
@@ -61,6 +61,12 @@ ROWS = {
     "expression": (measured("expression", 15, [f"{o}@{t}" for t in (0, 10) for o in OUTCOMES]),
                    unmeasured("expression", [(15, "2", "constant", 12), (16, "", "constant-folded"),
                                              (17, "", "timing-control"), (24, "", "no-instance")])),
+    "fsm": (measured("fsm", 18, ["state@0", "state@7", "state@other", "state@unknown", "arc@0-7",
+                                 "arc@7-0", "arc@other"]),
+            unmeasured("fsm", [(19, "", "array"), (25, "", "one-value")])),
+    "assertion": (measured("assertion", 26, ["attempt", "success", "vacuous", "failure", "disabled",
+                                             "killed"]),
+                  unmeasured("assertion", [(27, "", "no-instance")])),
 }
 # Arms and reasons each kind does not have: (measured arm, or the
 # unmeasured row's arm and reason).
@@ -72,10 +78,18 @@ WRONG = {
     "expression": [("", None), ("true", None), ("true@", None), ("masked@0", None),
                    ("true@01", None), ("rise@0", None), ("", "constant"), ("0", "constant-folded"),
                    ("0", "timing-control"), ("", "initializer"), ("", "automatic")],
+    "fsm": [("", None), ("state@07", None), ("arc@1-1", None), ("rise@0", None),
+            ("state@0", "array"), ("", "no-instance"), ("", "loop")],
+    "assertion": [("", None), ("true", None), ("attempts", None), ("state@0", None),
+                  ("attempt", "no-instance"), ("", "loop"), ("", "constant")],
 }
 
 
 def version(kinds):
+    if "assertion" in kinds:
+        return "code-5"
+    if "fsm" in kinds:
+        return "code-4"
     return "code-3" if "expression" in kinds else "code-2" if "toggle" in kinds else "code-1"
 
 
@@ -125,7 +139,7 @@ def main():
             total = merged(work, full, doc)
             expect(total is not None and all(r["count"] == U64 for r in total["points"]),
                    f"{name}: counts do not saturate")
-            for other in {"code-1", "code-2", "code-3", "code-4"} - {version(kinds)}:
+            for other in {"code-1", "code-2", "code-3", "code-4", "code-5"} - {version(kinds)}:
                 bad = deepcopy(doc)
                 bad["code"]["definitions"] = other
                 expect(merged(work, bad, bad) is None, f"{name}: accepted as {other}")

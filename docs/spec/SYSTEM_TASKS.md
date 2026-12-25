@@ -625,6 +625,7 @@ The standard leaves the generator of `$urandom` and the default seed to the impl
 
 - **`$get_coverage()`** (19.9): the overall coverage of the covergroup declarations, a `real` from 0 to 100, as ASSERTION_COVERAGE_SPEC, "Results of P5.5", computes it.
 - **`$set_coverage_db_name(name)`** (19.9): names the coverage file written at the end of the run when `--coverage` names none (CLI.md, ASSERTION_COVERAGE_SPEC).
+- **`$coverage_control`, `$coverage_get_max`, `$coverage_get`, `$coverage_merge` and `$coverage_save`** (40.3.2): code coverage that the design controls and reads, an `int` each. ASSERTION_COVERAGE_SPEC, "The coverage functions", gives their meaning (approved 2026-12-25). A call can be a statement.
 - **`$load_coverage_db(name)`** (19.9) is unsupported and diagnosed at its place (outside P5).
 
 The methods of covergroups (`sample`, `get_coverage`, `get_inst_coverage`, `start`, `stop`, `set_inst_name`) are in ASSERTION_COVERAGE_SPEC.

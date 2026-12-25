@@ -1478,6 +1478,37 @@ table, ordered by the unsigned value of the bits. Each member of
 Both are zero-based uint32 indices into `states`. Sort the pairs first
 by `from`, then by `to`.
 
+### Assertion points and coverage functions in format 1 (approved 2026-12-25)
+
+When `assertion` is selected, append it last in `codeKinds`. Append the optional
+Design list `codeAssertions` after `codeFsms`; omit it when empty. Each
+`codeAssertion` contains `site`, an index into `assertionSites`, and `first`,
+the index in `codePoints` of the first of the six consecutive rows of its
+statement, in the order of ASSERTION_COVERAGE_SPEC, "Assertion points". The list
+ascends strictly by `site`; several sites can have the same `first`. A statement
+that is never lowered has rows without a site. With `assertion`, `front` writes
+`$assert.result` for each immediate assertion, also without `foreignReflection`.
+Verify the rows, the indices and the order, and reject any `code.hit` targeting
+such a row.
+
+A design that calls a coverage function (IEEE 1800-2023 40.3) has the optional
+Design list `coverageDefinitions` after `codeAssertions`: a
+`coverageDefinition` for each module, interface, program and package, in
+ascending order of `name`, with `instances`, the rows of its instances in
+ascending order. A package, and a definition that nothing instantiates, has an
+empty list. The functions are system
+tasks with the result `s2<32>`:
+
+| Task | Operands |
+| --- | --- |
+| `$coverage.control` | control, type, extent, scope |
+| `$coverage.items` | `u2<1>`, 1 for the covered items and 0 for all; type, extent, scope |
+| `$coverage.save`, `$coverage.merge` | type, a `string` |
+
+Control, type and extent are `s2<32>`. The scope is a `string`, or a constant
+`u2<32>`: a row of `instances`, or `kNone` for `$root`. A design without a call has
+neither the list nor the tasks, and all prior canonical bytes are preserved.
+
 ### Fixed unpacked arrays in sampled inputs
 
 A `sampledInput` may bind a whole fixed unpacked array of integral elements. All four range fields following the source slot are zero in this case. The private current and history slots have the same element type and declared dimensions as the source. Copy every element before any new sample is published. A guard selects from these slots with `load.elem`. The optional format 1 list `elementInitials` after `clock` holds one constant ID per element in declaration order, with the same type as `initial` and the first ID equal to `initial`. When omitted, repeat `initial` for all elements. Scalar bindings omit the list and keep their existing representation.

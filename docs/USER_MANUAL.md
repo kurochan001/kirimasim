@@ -330,6 +330,24 @@ Add `expression` to the list to count the terms in logical expressions with two 
 
 Add `fsm` to count states and transitions of recognized registers. Look for an edge-triggered register with an enumeration or a `case` on its value. The simulator samples it at the end of each completed time slot. For example, samples `0, 0, 1` count one visit each to `state@0` and `state@1` and one transition `arc@0-1` if that arc is in the design's catalog. A value containing X or Z counts as `state@unknown` and breaks the sequence of transitions. With `fsm`, the file uses `code-4`. Check `unmeasured` for the reason a candidate was excluded, such as `partial` for a write to part of a register. See [FSM points](spec/ASSERTION_COVERAGE_SPEC.md#fsm-points-p12-m5) for the recognition rules.
 
+Add `assertion` to count what each assertion does. Its six rows are `attempt`, `success`, `vacuous`, `failure`, `disabled` and `killed`. For example, `assert property (@(posedge clk) req |-> ack)` counts one `attempt` for each clock edge, `vacuous` when `req` is 0, and `success` or `failure` when `req` is 1. An assertion with `vacuous` but no `success` has checked nothing yet. With `assertion`, the file uses `code-5`.
+
+A testbench can read the counts while it runs and stop when there is enough coverage (IEEE 1800-2023, 40.3). This loop runs tests until 95% of the statements below `dut` have run:
+
+```systemverilog
+do run_one_test();
+while ($coverage_get(`SV_COV_STATEMENT, `SV_COV_HIER, dut) * 100
+       < 95 * $coverage_get_max(`SV_COV_STATEMENT, `SV_COV_HIER, dut));
+```
+
+| Function | What it does | Kinds it needs |
+| --- | --- | --- |
+| `$coverage_control` | starts, stops, resets or checks the coverage of an instance, a module or a hierarchy | `line` for `` `SV_COV_STATEMENT ``, `toggle` for `` `SV_COV_TOGGLE ``, `fsm` for `` `SV_COV_FSM_STATE ``, `assertion` for `` `SV_COV_ASSERTION `` |
+| `$coverage_get_max`, `$coverage_get` | the number of items, and of covered items | the same |
+| `$coverage_save`, `$coverage_merge` | write the counts of one type to `<name>.kirimacov`, and add those of an earlier run | the same |
+
+Without `--code-coverage` these functions return `` `SV_COV_NOCOV `` (0), and the loop above ends after one test. `` $coverage_control(`SV_COV_CHECK, …) `` tells whether there is coverage. A design that calls them needs no `--coverage=<file>`. [The coverage functions](spec/ASSERTION_COVERAGE_SPEC.md#the-coverage-functions-ieee-1800-2023-403-approved-2026-12-25) gives every detail.
+
 For a row with `"source":[2,17,5]`, look up `sources[2]` at the top of the file. The position is line 17, byte column 5. Paths are relative to the working directory. Use `--coverage-root=<dir>` to choose another root. A file outside that directory has an empty name. Load saved SIR from the directory where you saved it so its relative names resolve correctly. A merge retains the table only when all inputs contain the same names in the same order.
 
 The two-thread limit allows one worker in addition to the simulation thread. A small design can run entirely on the simulation thread. [Execution options](REFERENCE_MANUAL.md#p3-execution-options)

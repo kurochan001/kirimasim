@@ -1686,6 +1686,8 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
             div *= 10;
         return sys(rt, {constant(sir::u2(64), div).op});
     }
+    if (name.starts_with("$coverage_"))
+        return coerce(lowerCoverageFunction(name, args, sl), rt, sl);
     // The overall coverage (19.9; ASSERTION_COVERAGE_SPEC, "Results
     // of P5.5").
     if (name == "$get_coverage" && args.empty())

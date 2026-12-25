@@ -404,8 +404,9 @@ struct AssertionEvent {
     std::uint32_t from = 0, to = 0;  ///< The states of a step.
 };
 using AssertionWatcher = void (*)(void*, const AssertionEvent&);
-/// What VPI wants to know of a site.
-inline constexpr std::uint8_t kWatchEvents = 1, kWatchFailures = 2, kWatchSteps = 4;
+/// What VPI wants to know of a site, and whether its events have points.
+inline constexpr std::uint8_t kWatchEvents = 1, kWatchFailures = 2, kWatchSteps = 4,
+                              kWatchCoverage = 8;
 struct PropertyCounts {
     std::uint64_t attempts = 0, successes = 0, vacuous = 0, failures = 0, disabled = 0;
     /// Attempts still open when the property was removed at teardown.
@@ -1270,6 +1271,8 @@ public:
         assertionWatcherContext_ = context;
     }
     void watchAssertion(std::uint32_t site, std::uint8_t what);
+    /// The six points of code coverage at which the events of a site count.
+    void countAssertion(std::uint32_t site, std::uint32_t first);
     /// One control of these sites; `all` when it is one of the assertion
     /// system and not of the assertions named (Table 20-8).
     [[nodiscard]] bool controlAssertions(AssertionControl control,
@@ -2743,6 +2746,7 @@ private:
     AssertionWatcher assertionWatcher_ = nullptr;
     void* assertionWatcherContext_ = nullptr;
     std::vector<std::uint8_t> watchedSites_;
+    std::vector<std::uint32_t> sitePoints_;  ///< Of the sites with kWatchCoverage.
     /// By site: the times whose attempts are told step by step.
     std::map<std::uint32_t, std::set<std::uint64_t>> steppedAttempts_;
     std::vector<std::uint32_t> siteProperties_;  ///< The property of each site, or kNone.

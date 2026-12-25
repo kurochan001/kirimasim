@@ -32,7 +32,8 @@ namespace ast = slang::ast;
 constexpr std::string_view actingSystemNames[] = {
     "$assertcontrol", "$assertfailoff", "$assertfailon", "$assertkill", "$assertnonvacuouson",
     "$assertoff", "$asserton", "$assertpassoff", "$assertpasson", "$assertvacuousoff",
-    "$coverage_control", "$coverage_save", "$display", "$displayb", "$displayh", "$displayo",
+    "$coverage_control", "$coverage_get", "$coverage_get_max", "$coverage_merge",
+    "$coverage_save", "$display", "$displayb", "$displayh", "$displayo",
     "$dist_chi_square", "$dist_erlang", "$dist_exponential", "$dist_normal", "$dist_poisson",
     "$dist_t", "$dist_uniform", "$dumpall", "$dumpfile", "$dumpflush", "$dumplimit",
     "$dumpoff", "$dumpon", "$dumpports", "$dumpportsall", "$dumpportsflush", "$dumpportslimit",

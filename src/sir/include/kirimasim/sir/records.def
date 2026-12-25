@@ -59,6 +59,8 @@ KIRIMASIM_SIR_FIELD(Design, codePoints, optional)
 KIRIMASIM_SIR_FIELD(Design, codeToggles, optional)
 KIRIMASIM_SIR_FIELD(Design, codeExpressions, optional)
 KIRIMASIM_SIR_FIELD(Design, codeFsms, optional)
+KIRIMASIM_SIR_FIELD(Design, codeAssertions, optional)
+KIRIMASIM_SIR_FIELD(Design, coverageDefinitions, optional)
 
 KIRIMASIM_SIR_RECORD(CodePoint, "codePoint")
 KIRIMASIM_SIR_FIELD(CodePoint, kind, value)
@@ -93,6 +95,14 @@ KIRIMASIM_SIR_FIELD(CodeFsm, unknown, value)
 KIRIMASIM_SIR_RECORD(CodeArc, "codeArc")
 KIRIMASIM_SIR_FIELD(CodeArc, from, value)
 KIRIMASIM_SIR_FIELD(CodeArc, to, value)
+
+KIRIMASIM_SIR_RECORD(CodeAssertion, "codeAssertion")
+KIRIMASIM_SIR_FIELD(CodeAssertion, site, value)
+KIRIMASIM_SIR_FIELD(CodeAssertion, first, value)
+
+KIRIMASIM_SIR_RECORD(CoverageDefinition, "coverageDefinition")
+KIRIMASIM_SIR_FIELD(CoverageDefinition, name, value)
+KIRIMASIM_SIR_FIELD(CoverageDefinition, instances, value)
 
 KIRIMASIM_SIR_RECORD(Instance, "instance")
 KIRIMASIM_SIR_FIELD(Instance, scopeName, value)

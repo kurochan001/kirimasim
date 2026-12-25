@@ -1286,6 +1286,20 @@ Design の `assertionSites` の後に三つの任意フィールドを追加す�
 
 `states` の各要素はデザインの定数表を指す `ConstId` とし、ビット列を符号なし整数として昇順に並べる。`arcs` の各要素は `from`、`to` をこの順に持つ `codeArc` レコードで、両方とも `states` の 0 始まりの uint32 インデックスとする。`from`、次に `to` の昇順に並べる。
 
+### 形式 1 のアサーションの計測点とカバレッジ関数（2026-12-25 承認）
+
+`assertion` を選んだときは `codeKinds` の最後に置く。Design の `codeFsms` の後に任意のリスト `codeAssertions` を加える。空なら省略する。各 `codeAssertion` は、`assertionSites` の添字 `site` と、その文の連続する 6 行の最初を指す `codePoints` の添字 `first` を持つ。行の順は ASSERTION_COVERAGE_SPEC「アサーションの計測点」に従う。リストは `site` の厳密な昇順とし、複数の場所が同じ `first` を持てる。一度も lowering されない文の行には場所がない。`assertion` を選んだとき、`front` は `foreignReflection` がなくても、即時アサーションごとに `$assert.result` を書く。行、添字、順序を検証し、これらの行を指す `code.hit` は拒否する。
+
+カバレッジ関数（IEEE 1800-2023 40.3）を呼ぶ設計は、`codeAssertions` の後に任意のリスト `coverageDefinitions` を持つ。モジュール、インターフェース、プログラム、パッケージごとの `coverageDefinition` を `name` の昇順に並べ、`instances` にそのインスタンスの行を昇順に置く。パッケージと、どこにもインスタンスのない定義では、空のリストとする。関数は、結果が `s2<32>` のシステムタスクである。
+
+| タスク | オペランド |
+| --- | --- |
+| `$coverage.control` | 制御、種類、範囲の広さ、スコープ |
+| `$coverage.items` | `u2<1>`（カバー済みの対象なら 1、すべてなら 0）、種類、範囲の広さ、スコープ |
+| `$coverage.save`、`$coverage.merge` | 種類、`string` |
+
+制御、種類、範囲の広さは `s2<32>` とする。スコープは `string` か、`u2<32>` の定数である。定数は `instances` の行を表し、`$root` では `kNone` とする。関数を呼ばない設計にはリストもタスクもなく、従来の正準バイト列はすべて保つ。
+
 ### サンプル入力の固定長 unpacked 配列
 
 `sampledInput` は整数要素の固定長 unpacked 配列全体を束縛できる。この場合、入力スロットに続く範囲の 4 フィールドはすべて 0 とする。現在と履歴の内部スロットは入力と同じ要素型と宣言次元を持つ。すべての要素をコピーしてから新しいサンプルを一括で反映する。ガードは `load.elem` で内部スロットから選択する。形式 1 では `clock` の後の任意のリスト `elementInitials` に、`initial` と同じ型の定数 ID を要素ごとに宣言順に持つ。先頭は `initial` と同じ ID とする。省略時は全要素に `initial` を繰り返す。スカラーではリストを省略して従来の表現を保つ。

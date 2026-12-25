@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <array>
 #include <optional>
 #include <span>
 #include <string>
@@ -33,4 +34,7 @@ struct ExpressionRow {
 std::vector<ExpressionRow> expressionRows(std::span<const CodeTerm> terms);
 /// Arm texts in file order for a binding with checked state and arc indices.
 std::vector<std::string> fsmRows(const Design& design, const CodeFsm& binding);
+/// The arms of an assertion's points, in their order.
+inline constexpr std::array<std::string_view, 6> kAssertionArms{"attempt", "success",  "vacuous",
+                                                                "failure", "disabled", "killed"};
 }  // namespace kirimasim::sir

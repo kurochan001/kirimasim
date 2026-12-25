@@ -16,6 +16,7 @@
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/counters.h"
 #include "kirimasim/kernel/coverage.h"
+#include "kirimasim/kernel/coverage_access.h"
 #include "kirimasim/kernel/disable_plan.h"
 #include "kirimasim/kernel/dpi_array.h"
 #include "kirimasim/kernel/dpi_scopes.h"

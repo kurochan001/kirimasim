@@ -60,6 +60,100 @@ Val Lowerer::lowerCoveredExpression(const ast::Expression& e, std::uint32_t inde
     return result;
 }
 
+namespace {
+/// The assertions of clause 16: `restrict property` does nothing in a simulation (16.14.4).
+bool isAssertion(const ast::Statement& s) {
+    if (s.kind == ast::StatementKind::ImmediateAssertion) return true;
+    const auto* concurrent = s.as_if<ast::ConcurrentAssertionStatement>();
+    return concurrent != nullptr && concurrent->assertionKind != ast::AssertionKind::Restrict;
+}
+}  // namespace
+
+// What happens at the site of an assertion counts at its points.
+void Lowerer::coverAssertion(const ast::Statement& s, std::uint32_t site) {
+    const auto owner = codeSites_.find(instance_);
+    if (owner == codeSites_.end()) return;
+    const auto found = owner->second.assertions.find(&s);
+    if (found != owner->second.assertions.end())
+        design_.codeAssertions.push_back({site, found->second});
+}
+
+// $coverage_control and the others (40.3.2; ASSERTION_COVERAGE_SPEC, "The
+// coverage functions"). A scope is a string, or an instance by its row.
+Val Lowerer::lowerCoverageFunction(std::string_view name,
+                                   std::span<const ast::Expression* const> args,
+                                   slang::SourceLocation sl) {
+    namesDefinitions_ = true;
+    std::vector<sir::Operand> ops;
+    const auto integer = [&](const ast::Expression& e) {
+        ops.push_back(coerce(lowerExpr(e), sir::s2(32), e.sourceRange.start()).op);
+    };
+    const auto text = [&](const ast::Expression& e) {
+        ops.push_back(coerce(lowerExpr(e), Type{sir::TypeKind::String, 0}, sl).op);
+    };
+    if (name == "$coverage_save" || name == "$coverage_merge") {
+        ops.push_back(
+            sir::Operand::str(name == "$coverage_save" ? "$coverage.save" : "$coverage.merge"));
+        integer(*args[0]);
+        text(*args[1]);
+        return emit(sir::Op::Syscall, sir::s2(32), std::move(ops), sl);
+    }
+    if (name == "$coverage_control") {
+        ops.push_back(sir::Operand::str("$coverage.control"));
+        integer(*args[0]);
+        args = args.subspan(1);
+    } else {
+        ops.push_back(sir::Operand::str("$coverage.items"));
+        ops.push_back(constant(sir::u2(1), name == "$coverage_get" ? 1 : 0).op);
+    }
+    integer(*args[0]);
+    integer(*args[1]);
+    const auto* named = args[2]->as_if<ast::ArbitrarySymbolExpression>();
+    const ast::Symbol* symbol = named != nullptr ? named->symbol.get() : nullptr;
+    if (symbol == nullptr) {
+        text(*args[2]);
+    } else if (symbol->isValue()) {
+        // The name of a string variable is no expression for slang here.
+        const auto& value = symbol->as<ast::ValueSymbol>();
+        ops.push_back(lowerExpr(ast::NamedValueExpression(value, args[2]->sourceRange)).op);
+    } else {
+        sir::InstanceId row = sir::kNone;
+        if (const auto* instance = symbol->as_if<ast::InstanceSymbol>())
+            row = instanceIds_.at(instance);
+        ops.push_back(constant(sir::u2(32), row.index()).op);
+    }
+    return emit(sir::Op::Syscall, sir::s2(32), std::move(ops), sl);
+}
+
+// What the string of a scope can name: definitions, a nested one after the one
+// that it is in, and packages, which are never instantiated.
+void Lowerer::listCoverageDefinitions() {
+    std::map<const ast::DefinitionSymbol*, std::vector<sir::InstanceId>> instances;
+    for (std::size_t i = 0; i < instanceSyms_.size(); ++i)
+        if (const auto* instance = instanceSyms_[i]->as_if<ast::InstanceSymbol>())
+            instances[&instance->getDefinition()].push_back(static_cast<sir::InstanceId>(i));
+    std::map<std::string, std::vector<sir::InstanceId>> named;
+    for (const auto* symbol : root_->getCompilation().getDefinitions()) {
+        const auto* definition = symbol->as_if<ast::DefinitionSymbol>();
+        if (definition == nullptr || definition->name.empty()) continue;
+        std::string name(definition->name);
+        for (const auto* scope = definition->getParentScope();
+             scope != nullptr && scope->asSymbol().kind == ast::SymbolKind::InstanceBody;
+             scope = scope->asSymbol().getParentScope())
+            name.insert(0, ".").insert(0, scope->asSymbol().name);
+        auto& rows = named[name];
+        const auto& found = instances[definition];
+        rows.insert(rows.end(), found.begin(), found.end());
+    }
+    // A package can hold only functions, and then it has no row of its own.
+    for (const auto* package : root_->getCompilation().getPackages())
+        if (!package->name.empty() && package->name != "std") named[std::string(package->name)];
+    for (auto& [name, rows] : named) {
+        std::ranges::sort(rows);
+        design_.coverageDefinitions.push_back({name, std::move(rows)});
+    }
+}
+
 bool Lowerer::containsCoveredExpression(const ast::Expression& e) const {
     const auto sites = codeSites_.find(instance_);
     if (sites == codeSites_.end() || sites->second.logical.empty()) return false;
@@ -79,6 +173,7 @@ void Lowerer::beginCodeCoverage() {
     branchCoverage_ = std::ranges::contains(design_.codeKinds, std::string_view{"branch"});
     toggleCoverage_ = std::ranges::contains(design_.codeKinds, std::string_view{"toggle"});
     expressionCoverage_ = std::ranges::contains(design_.codeKinds, std::string_view{"expression"});
+    assertionCoverage_ = std::ranges::contains(design_.codeKinds, std::string_view{"assertion"});
     // A package can contain only functions, in which case it need not
     // have storage (or even an instance table row) of its own.
     if (codeScopes_.empty()) {
@@ -190,6 +285,14 @@ void Lowerer::collectCode(const ast::Scope& scope, const std::string& path, Code
         checkStack(sl);
         if (!sl.valid()) return;
         if (lineCoverage_ && &s != item) sites.lines.emplace(&s, point(sl, "line"));
+        if (assertionCoverage_ && isAssertion(s)) {
+            sites.assertions.emplace(&s, static_cast<std::uint32_t>(design_.codePoints.size()));
+            if (path.empty())
+                point(sl, "assertion");
+            else
+                for (const auto arm : sir::kAssertionArms)
+                    point(sl, "assertion", std::string(arm));
+        }
         if (!branchCoverage_) return;
         switch (s.kind) {
             case K::Conditional:

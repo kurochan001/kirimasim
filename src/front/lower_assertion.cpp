@@ -306,7 +306,8 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
                        .at = assertion->sourceRange.start(),
                        .ifTrue = assertion->ifTrue,
                        .ifFalse = assertion->ifFalse,
-                       .label = label},
+                       .label = label,
+                       .written = assertion},
                       nullptr);
     terminate(sir::Op::Ret, {}, stmt->sourceRange.start());
     return true;
@@ -378,7 +379,8 @@ void Lowerer::lowerProceduralProperty(const ast::ConcurrentAssertionStatement& s
                                        .use = PropertyUse::Queued,
                                        .ifTrue = s.ifTrue,
                                        .ifFalse = s.ifFalse,
-                                       .label = label},
+                                       .label = label,
+                                       .written = &s},
                                       &captures);
     std::vector<sir::Operand> ops{sir::Operand::str("$assert.queue"), site};
     if (b_.reportIdentity) ops.push_back(sir::Operand::scope(*b_.reportIdentity));
@@ -460,9 +462,12 @@ void Lowerer::lowerStaticAssertions(const ast::Scope& scope, const std::string& 
 void Lowerer::lowerExpect(const ast::ConcurrentAssertionStatement& s) {
     const auto sl = s.sourceRange.start();
     Captures captures;
-    const auto site = declareProperty(
-        {.property = s.propertySpec, .kind = s.assertionKind, .at = sl, .use = PropertyUse::Expect},
-        &captures);
+    const auto site = declareProperty({.property = s.propertySpec,
+                                       .kind = s.assertionKind,
+                                       .at = sl,
+                                       .use = PropertyUse::Expect,
+                                       .written = &s},
+                                      &captures);
     std::vector<sir::Operand> ops{site};
     captureOperands(captures, ops, sl);
     const auto pass = newBlock(), fail = newBlock(), next = newBlock();
@@ -969,6 +974,7 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         site = assertionSite(16, 0, statement.label);
     else if (!detects)
         site = assertionSite(1, cover ? 2 : assume ? 4 : 1, statement.label);
+    if (statement.written && assertionCoverage_) coverAssertion(*statement.written, index);
     const auto directive = [&]() -> std::string {
         if (waits) return "expect";
         if (detects) return "detect";

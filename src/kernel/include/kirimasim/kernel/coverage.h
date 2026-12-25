@@ -287,6 +287,7 @@ public:
     void resetCode(std::size_t points) {
         codeCounts_.assign(points, 0);
         unmeasured_.assign(points, false);
+        stopped_.clear();
         toggleWords_.clear();
         expressions_.clear();
         fsms_.clear();
@@ -317,11 +318,24 @@ public:
     bool measured(std::size_t index) const {
         return index < codeCounts_.size() && !unmeasured_[index];
     }
+    /// The one place that counts, and that knows of points that a design has
+    /// stopped (40.3.2.1).
     void hitCode(std::size_t index) {
+        if (stopped(index)) return;
         auto& count = codeCounts_[index];
         if (count != UINT64_MAX) ++count;
     }
     std::span<const std::uint64_t> codeCounts() const { return codeCounts_; }
+    /// Stops counting at these points, or starts it again. What signals do
+    /// meanwhile is followed: a machine enters no state by a start.
+    void collectPoints(std::span<const std::uint32_t> points, bool on);
+    /// Clears the counts and the values seen at these points, which ascend.
+    void clearPoints(std::span<const std::uint32_t> points);
+    /// Which values the bit of a toggle point has had while it counted: 1 for
+    /// the value 0, 2 for the value 1, and 3 for both.
+    unsigned valuesSeen(std::uint32_t point) const;
+    /// Adds the count and the values of another run.
+    void addPoint(std::uint32_t point, std::uint64_t count, unsigned values);
     /// The name $set_coverage_db_name gives the coverage file; empty for none.
     const std::string& database() const { return database_; }
     void setDatabase(std::string name) { database_ = std::move(name); }
@@ -335,8 +349,12 @@ private:
         bool four;
         std::uint64_t valid;
         std::uint64_t a = 0, b = UINT64_MAX;
+        std::uint64_t zeros = 0, ones = 0;  ///< The bits that have had these values.
     };
     std::vector<ToggleWord> toggleWords_;
+    const ToggleWord* toggleWord(std::uint32_t point) const;
+    bool stopped(std::size_t index) const { return index < stopped_.size() && stopped_[index]; }
+    std::vector<bool> stopped_;  ///< Empty until a design stops something.
     struct Fsm {
         SlotId slot;
         std::uint32_t first;

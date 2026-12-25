@@ -68,7 +68,8 @@ void writeCode(std::ostream& out, const sir::Design& design,
         out << ']';
     };
     out << ",\"code\":{\"definitions\":\""
-        << (design.codeKinds.back() == "fsm"          ? "code-4"
+        << (design.codeKinds.back() == "assertion"    ? "code-5"
+            : design.codeKinds.back() == "fsm"        ? "code-4"
             : design.codeKinds.back() == "expression" ? "code-3"
             : design.codeKinds.back() == "toggle"     ? "code-2"
                                                       : "code-1")

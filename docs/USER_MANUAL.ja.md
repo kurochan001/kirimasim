@@ -323,6 +323,24 @@ for r in sorted(rows, key=lambda r: -r['vm_instructions'])[:10]: print(r['vm_ins
 
 種類に `fsm` を加えると、FSM として認識したレジスタの状態と遷移を数えます。候補は、クロックなどのエッジで更新するレジスタのうち、列挙型のものや `case` で値を調べるものです。各タイムスロットの処理が完了した時点で値を読み取ります。たとえば `0, 0, 1` の順に観測し、0 から 1 への遷移が計測対象なら、`state@0`、`state@1`、`arc@0-1` が各 1 回増えます。X や Z を含む値は `state@unknown` に数え、その前後をまたぐ遷移は数えません。`fsm` を指定したファイルの定義は `code-4` です。候補を除外した理由は `unmeasured` で確認できます。たとえば `partial` はレジスタの一部への書き込みを表します。詳しくは [FSM の認識規則](spec/ASSERTION_COVERAGE_SPEC.md#fsm-points-p12-m5)をご覧ください。
 
+種類に `assertion` を加えると、アサーションごとに起きたことを数えます。行は `attempt`、`success`、`vacuous`、`failure`、`disabled`、`killed` の 6 つです。たとえば `assert property (@(posedge clk) req |-> ack)` では、クロックエッジごとに `attempt` が 1 回増え、`req` が 0 なら `vacuous`、1 なら `success` か `failure` が増えます。`vacuous` だけで `success` がないアサーションは、まだ何も確かめていません。`assertion` を指定したファイルの定義は `code-5` です。
+
+テストベンチは、実行中に計数を読み、十分になったところで止まれます（IEEE 1800-2023 の 40.3）。次のループは、`dut` 以下の文の 95% が実行されるまでテストを続けます。
+
+```systemverilog
+do run_one_test();
+while ($coverage_get(`SV_COV_STATEMENT, `SV_COV_HIER, dut) * 100
+       < 95 * $coverage_get_max(`SV_COV_STATEMENT, `SV_COV_HIER, dut));
+```
+
+| 関数 | すること | 必要な種類 |
+| --- | --- | --- |
+| `$coverage_control` | インスタンス、モジュール、階層のカバレッジを、開始、停止、リセット、確認する | `` `SV_COV_STATEMENT `` は `line`、`` `SV_COV_TOGGLE `` は `toggle`、`` `SV_COV_FSM_STATE `` は `fsm`、`` `SV_COV_ASSERTION `` は `assertion` |
+| `$coverage_get_max`、`$coverage_get` | 対象の数と、カバー済みの対象の数を返す | 同上 |
+| `$coverage_save`、`$coverage_merge` | 1 種類の計数を `<name>.kirimacov` に書く。前の実行の計数を足す | 同上 |
+
+`--code-coverage` がないとき、これらの関数は `` `SV_COV_NOCOV ``（0）を返し、上のループは 1 つのテストで終わります。カバレッジがあるかは `` $coverage_control(`SV_COV_CHECK, …) `` で確かめられます。これらの関数を呼ぶ設計では、`--coverage=<file>` を省けます。詳しくは[カバレッジ関数](spec/ASSERTION_COVERAGE_SPEC.ja.md#カバレッジ関数ieee-1800-2023-4032026-12-25-承認)をご覧ください。
+
 行に `"source":[2,17,5]` とあれば、ファイルの先頭にある `sources[2]` が示すソースの 17 行目、先頭から 5 バイト目を指します。名前は作業ディレクトリからの相対パスです。`--coverage-root=<dir>` で起点を変えられます。範囲外のファイル名は空文字列になります。保存した SIR の相対パスを正しく解決するには、保存時と同じ作業ディレクトリで読み込みます。マージ後に表が残るのは、すべての入力に同じ名前が同じ順で並んでいるときだけです。
 
 スレッド数の上限が 2 のとき、シミュレーションを進めるスレッドに加えてワーカーを 1 つ使えます。小さな設計では 1 スレッドだけで動くこともあります。[実行オプション](REFERENCE_MANUAL.ja.md#p3-の実行オプション)

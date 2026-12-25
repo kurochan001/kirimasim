@@ -597,6 +597,7 @@ programのinitialを起源に持たなければ警告せず無視し、全progra
 
 - **`$get_coverage()`**（19.9）：covergroup 宣言全体のカバレッジ。0 から 100 の `real` で、ASSERTION_COVERAGE_SPEC「P5.5 の結果」が求める。
 - **`$set_coverage_db_name(name)`**（19.9）：`--coverage` が名前を与えないとき、実行の終わりに書くカバレッジのファイルに名前を付ける（CLI.md、ASSERTION_COVERAGE_SPEC）。
+- **`$coverage_control`、`$coverage_get_max`、`$coverage_get`、`$coverage_merge`、`$coverage_save`**（40.3.2）：設計がコードカバレッジを制御し、読む。結果はどれも `int`。意味は ASSERTION_COVERAGE_SPEC「カバレッジ関数」が定める（2026-12-25 承認）。文としても呼べる。
 - **`$load_coverage_db(name)`**（19.9）は対応せず、その位置で診断する（P5 の外）。
 
 covergroup のメソッド（`sample`、`get_coverage`、`get_inst_coverage`、`start`、`stop`、`set_inst_name`）は ASSERTION_COVERAGE_SPEC にある。

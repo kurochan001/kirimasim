@@ -791,6 +791,11 @@ add_test(NAME cli/vpi_delay_writes
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_delay_writes PROPERTIES LABELS Cli TIMEOUT 300)
 
+add_test(NAME cli/coverage_control
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_control_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/coverage_control PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/vpi_net
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_net_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>
