@@ -10028,18 +10028,23 @@ private:
             }
         }
         if (error == kernel::StrengthError::None && !d_.netDelays.empty()) {
-            // One kernel row per bit: the relay's origins follow one another.
+            // One kernel row per bit: the relay's origins follow one another,
+            // element by element.
             std::vector<kernel::NetDelaySpec> delays;
             // P6 M5: the trireg node of each bit that holds charge before
             // the delay.
-            std::map<std::pair<std::uint32_t, std::uint32_t>, std::uint32_t> held;
+            std::map<std::pair<std::uint32_t, std::uint64_t>, std::uint32_t> held;
             for (std::uint32_t n = 0; n < d_.strengthNodes.size(); ++n) {
                 const auto& node = d_.strengthNodes[n];
-                if (node.kind == sir::SlotKind::Trireg && node.target.firstElem == 0)
-                    held[{node.target.slot.index(), node.target.lsb}] = n;
+                const auto& at = node.target;
+                if (node.kind == sir::SlotKind::Trireg)
+                    held[{at.slot.index(),
+                          std::uint64_t{at.firstElem} * d_.slot(at.slot).type.width + at.lsb}] = n;
             }
             for (const auto& row : d_.netDelays)
-                for (std::uint32_t bit = 0; bit < d_.slot(row.net).type.width; ++bit) {
+                for (std::uint32_t bit = 0;
+                     bit < sir::elementCount(d_.slot(row.net)) * d_.slot(row.net).type.width;
+                     ++bit) {
                     const auto it = held.find({row.undelayed.index(), bit});
                     delays.push_back({row.origin.index() + bit, row.delays,
                                       it == held.end() ? std::nullopt : std::optional{it->second}});

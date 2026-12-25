@@ -1134,7 +1134,8 @@ void Lowerer::delayNets() {
     // that a path's published value is one of them. A relay publishes that
     // net's resolved value, strengths and all, as the net's one driver, and
     // the kernel delays each bit of it (net-delay rows). A force stays on
-    // the net (Override processes are not drivers).
+    // the net (Override processes are not drivers). Each element of an array
+    // of nets is a net with that delay (6.7.1).
     //
     // P6 M5 (proposal section 8, O16): a network of switches, alias and
     // inout connections is solved from undelayed values, so the net's place
@@ -1207,6 +1208,7 @@ void Lowerer::delayNets() {
             sir::Slot inside;
             inside.name = design_.slot(net).name + ".$undelayed";
             inside.type = design_.slot(net).type;
+            inside.dims = design_.slot(net).dims;
             inside.kind = design_.slot(net).kind;
             inside.instance = design_.slot(net).instance;
             // The charge is held before the delay: the net shows it after.
@@ -1251,13 +1253,16 @@ void Lowerer::delayNets() {
             // One publication per bit, from the least significant; their
             // origins follow one another (finishStrengthNets).
             auto& code = relay.blocks[0].instrs;
-            for (std::uint32_t bit = 0; bit < design_.slot(net).type.width; ++bit) {
+            const auto width = design_.slot(net).type.width;
+            for (std::uint32_t bit = 0; bit < sir::elementCount(design_.slot(net)) * width; ++bit) {
                 const auto value = sir::TempId{relay.numTemps++};
-                code.push_back({sir::Op::StrengthLoad,
-                                sir::strengthType(1),
-                                value,
-                                {sir::Operand::slot(undelayed, bit, 1)},
-                                where});
+                auto source = sir::Operand::slot(undelayed, bit % width, 1);
+                if (!design_.slot(net).dims.empty()) {
+                    source.firstElem = bit / width;
+                    source.numElems = 1;
+                }
+                code.push_back(
+                    {sir::Op::StrengthLoad, sir::strengthType(1), value, {source}, where});
                 code.push_back(
                     {sir::Op::StrengthDrive,
                      sir::voidType(),

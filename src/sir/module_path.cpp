@@ -290,9 +290,8 @@ std::vector<VerifyError> verifyNetDelays(const Design& d) {
             continue;
         }
         const auto& net = d.slots[row.net.index()];
-        if (net.kind == SlotKind::Var || net.viewOf != kNone || !net.dims.empty() ||
-            !isIntegral(net.type) || !isFourState(net.type) || net.type.width == 0 ||
-            (net.flags & kNeedsStrength) == 0)
+        if (net.kind == SlotKind::Var || net.viewOf != kNone || !isIntegral(net.type) ||
+            !isFourState(net.type) || net.type.width == 0 || (net.flags & kNeedsStrength) == 0)
             bad("net-delay needs a whole physical four-state strength net");
         if (!seen.insert(row.net).second) bad("net with two net-delay rows");
         if (row.undelayed.index() >= d.slots.size() || row.undelayed == row.net ||
@@ -302,7 +301,7 @@ std::vector<VerifyError> verifyNetDelays(const Design& d) {
         }
         const auto& undelayed = d.slots[row.undelayed.index()];
         if (undelayed.kind == SlotKind::Var || undelayed.viewOf != kNone ||
-            !undelayed.dims.empty() || undelayed.type != net.type ||
+            undelayed.dims != net.dims || undelayed.type != net.type ||
             (undelayed.flags & kNeedsStrength) == 0)
             bad("net-delay private net does not match its net");
         if (row.relay.index() >= d.processes.size() ||
@@ -311,10 +310,12 @@ std::vector<VerifyError> verifyNetDelays(const Design& d) {
             continue;
         }
         // The nodes of the net, bit by bit.
-        std::vector<std::uint32_t> nodes(net.type.width, UINT32_MAX);
+        const auto bits = static_cast<std::uint32_t>(elementCount(net) * net.type.width);
+        std::vector<std::uint32_t> nodes(bits, UINT32_MAX);
         for (std::uint32_t n = 0; n < d.strengthNodes.size(); ++n) {
             const auto& at = d.strengthNodes[n].target;
-            if (at.slot == row.net && at.firstElem == 0 && at.lsb < nodes.size()) nodes[at.lsb] = n;
+            if (at.slot == row.net && at.firstElem < elementCount(net) && at.lsb < net.type.width)
+                nodes[at.firstElem * net.type.width + at.lsb] = n;
         }
         if (std::ranges::find(nodes, UINT32_MAX) != nodes.end()) {
             bad("net-delay net has no strength node for each bit");
@@ -328,11 +329,11 @@ std::vector<VerifyError> verifyNetDelays(const Design& d) {
         for (const auto& edge : d.strengthEdges)
             if (onNet(edge.first) || onNet(edge.second)) bad("net with a delay joined by a switch");
         if (row.origin.index() > d.strengthOrigins.size() ||
-            d.strengthOrigins.size() - row.origin.index() < net.type.width) {
+            d.strengthOrigins.size() - row.origin.index() < bits) {
             bad("net-delay origins are out of range");
             continue;
         }
-        for (std::uint32_t bit = 0; bit < net.type.width; ++bit) {
+        for (std::uint32_t bit = 0; bit < bits; ++bit) {
             const auto& origin = d.strengthOrigins[row.origin.index() + bit];
             if (origin.kind != StrengthOriginKind::Process || origin.owner != row.relay ||
                 origin.node != nodes[bit])
@@ -343,7 +344,7 @@ std::vector<VerifyError> verifyNetDelays(const Design& d) {
         for (std::uint32_t o = 0; o < d.strengthOrigins.size(); ++o) {
             const auto& origin = d.strengthOrigins[o];
             if (origin.kind == StrengthOriginKind::Process && onNet(origin.node) &&
-                (o < row.origin.index() || o - row.origin.index() >= net.type.width))
+                (o < row.origin.index() || o - row.origin.index() >= bits))
                 bad("net with a delay has a driver other than its relay");
         }
     }

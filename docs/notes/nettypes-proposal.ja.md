@@ -73,7 +73,7 @@ assign bus = v1;      ──►  bus.$driver0 ─┐
 
 ## この部分に含めないもの
 
-次は未対応の報告のまま残る。`interconnect`。構造体のネットの宣言に付けた遅延。スイッチや配列の一部がほかのネットにつないでいるネットへの `force` と、nettype のネット配列への `force`。nettype のネットの一部の `alias`。
+次は未対応の報告のまま残る。`interconnect`。構造体のネットの宣言に付けた遅延（同じ日に、後から対応した。UNSPECIFIED の O13）。スイッチや配列の一部がほかのネットにつないでいるネットへの `force` と、nettype のネット配列への `force`。nettype のネットの一部の `alias`。
 
 ## テストが見つけた slang のバグ
 

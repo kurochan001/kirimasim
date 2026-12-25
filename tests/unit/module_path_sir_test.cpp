@@ -149,6 +149,21 @@ TEST(NetDelaySir, AStrengthEdgeOnTheNetItselfIsRejected) {
         return error.message.find("net with a delay joined by a switch") != std::string::npos;
     }));
 }
+// Each element of an array of nets is a net with the delay (6.7.1).
+TEST(NetDelaySir, AnArrayHasAPrivateNetOfItsShape) {
+    auto d = netDelayModel();
+    d.slots[1].dims = {{0, 0}};
+    const auto rejected = [&] {
+        return std::ranges::any_of(s::verify(d), [](const auto& error) {
+            return error.message.find("net-delay private net does not match") != std::string::npos;
+        });
+    };
+    EXPECT_TRUE(rejected());
+    d.slots[2].dims = {{0, 0}};
+    EXPECT_FALSE(rejected());
+    d.slots[2].dims = {{1, 1}};
+    EXPECT_TRUE(rejected());
+}
 TEST(NetDelaySir, MalformedRowsFailBeforeRuntimeAllocation) {
     for (unsigned mode = 0; mode < 12; ++mode) {
         SCOPED_TRACE(mode);

@@ -160,13 +160,17 @@ void Lowerer::finishStrengthNets() {
     // its X startup until the path first publishes (specify contract 2).
     std::map<sir::ProcessId, std::vector<Range>> relayStart;
     std::map<sir::SlotId, std::vector<std::vector<Range>>> relayTargets;
-    std::map<sir::SlotId, std::vector<std::uint32_t>> connectedBits;
+    std::map<sir::SlotId, std::vector<std::uint64_t>> connectedBits;
+    const auto connect = [&](const sir::SlotRange& r) {
+        const auto& net = design_.slot(r.slot);
+        connectedBits[r.slot].push_back(std::uint64_t{r.firstElem} * net.type.width + r.lsb);
+    };
     if (!pathRelays_.empty()) {
         for (const auto& [id, output] : mosOutputs_)
-            connectedBits[output.target.slot].push_back(output.target.lsb);
+            connect(output.target);
         for (const auto& edge : passiveConnections_)
             for (const auto& end : {edge.first, edge.second})
-                connectedBits[end.slot].push_back(end.lsb);
+                connect(end);
     }
     std::set<sir::SlotId> relayed;
     for (const auto& [id, inner] : pathRelays_)
@@ -336,14 +340,16 @@ void Lowerer::finishStrengthNets() {
                     in.operands[0] = root;
     }
     // A relay's publications, in order, are its bits from the least
-    // significant, and their origins follow one another.
+    // significant, element by element, and their origins follow one another.
     for (const auto& [id, at] : pathRelays_) {
         const auto& start = relayStart.at(id);
+        const auto width = design_.slot(at.target).type.width;
         std::uint32_t bit = 0;
         for (auto& block : design_.process(id).blocks)
             for (auto& in : block.instrs)
                 if (in.op == sir::Op::StrengthDrive) {
-                    in.operands[0] = origin(id, {at.target, 0, 1, bit, 1}, start[bit], at.loc);
+                    in.operands[0] =
+                        origin(id, {at.target, bit / width, 1, bit % width, 1}, start[bit], at.loc);
                     ++bit;
                 }
     }

@@ -1156,8 +1156,6 @@ sir::SlotId Lowerer::newSlot(const ast::ValueSymbol& v, const std::string& membe
     if (sir::elementCount(s) == 0 ||
         sir::elementCount(s) > std::numeric_limits<std::uint32_t>::max())
         unsupported(sl, "a fixed array beyond the SIR element-address range");
-    if (delayed != nullptr && (!s.dims.empty() || !member.empty()))
-        unsupported(sl, "net of an unpacked type with a delay");
     s.instance = row.value_or(instance_);
     if (s.kind == sir::SlotKind::Trireg) s.charge = triregCharge(v.as<ast::NetSymbol>());
     // A variable or argument of the subroutine being lowered belongs to it.
