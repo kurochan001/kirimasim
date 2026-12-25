@@ -1,20 +1,20 @@
 {
   "measured": "2026-11-22",
   "ctest": {
-    "total": 28827,
-    "passed": 28827,
+    "total": 29000,
+    "passed": 29000,
     "skipped": 0
   },
   "kinds": {
-    "unit": 1825,
-    "suite": 26255,
-    "tools": 477,
-    "dump_sir": 33,
+    "unit": 1881,
+    "suite": 26333,
+    "tools": 487,
+    "dump_sir": 35,
     "context": 28,
-    "cli": 209
+    "cli": 236
   },
-  "suite_tests": 26255,
-  "generators": 496,
+  "suite_tests": 26333,
+  "generators": 508,
   "svtests": {
     "total": 344,
     "icarus_build": "14.0 devel, 04cc493",
@@ -23,12 +23,12 @@
       "icarus": 211
     },
     "macos": {
-      "kirimasim": 269,
+      "kirimasim": 276,
       "icarus": 210
     },
     "measured": {
       "linux": "2026-12-19",
-      "macos": "2026-12-19"
+      "macos": "2026-12-25"
     }
   },
   "population": {

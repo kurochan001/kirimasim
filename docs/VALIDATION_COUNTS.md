@@ -29,21 +29,21 @@ The mandatory-test row below uses the phase label from the recorded result. See 
 
 | Criterion | Recorded result | Met at measurement |
 | --- | --- | --- |
-| [sv-tests](https://github.com/chipsalliance/sv-tests) simulation tests (pinned commit, hand-written tests, 344): at least as many as Icarus Verilog, on Linux and on macOS | Linux: kirimasim 269, Icarus Verilog 211; macOS: kirimasim 269, Icarus Verilog 210 (14.0 devel, 04cc493, the build the criterion uses, built on each) | Yes |
+| [sv-tests](https://github.com/chipsalliance/sv-tests) simulation tests (pinned commit, hand-written tests, 344): at least as many as Icarus Verilog, on Linux and on macOS | Linux: kirimasim 269, Icarus Verilog 211; macOS: kirimasim 276, Icarus Verilog 210 (14.0 devel, 04cc493, the build the criterion uses, built on each) | Yes |
 | kirimasim's own RTL test population (1,466 tests, fixed list): 90% pass | 1,466 pass (100.0%), 0 fail; 0 stop at constructs of later work | Yes |
 | The mandatory test list (except the one that needs P4) | All pass | Yes |
 | No disagreement between the fast value operations and the reference implementation (`valsem`): seven nightly fuzz runs in a row with 100 times the rounds | The nightly fuzz runs passed on 7 nights in a row, through 2026-10-27 | Yes |
 | The fixed list of probes against Icarus Verilog 13.0 ([P1_SCOPE](spec/P1_SCOPE.md)), with approved exclusions by source hash | Historical 95-probe inventory: 94 P1-evaluated, 1 out of scope (`real_net`). Raw passing-reference gaps 6/6; required-scope gaps 5/5, reference mismatches 4/7 (13.0 stable/14.0 devel). Raw outcomes are unchanged; finite probes alone do not show complete coverage | Not yet |
 
-The external sv-tests counts for kirimasim were measured on 2026-12-19 (Linux) and 2026-12-19 (macOS); the population on 2026-11-22; the Icarus probes on 2026-10-27. Icarus Verilog's and Verilator's in the last two columns on 2026-10-17, from their main branches that day. The nightly run measures sv-tests and the population again, and fails when they differ from these.
+The external sv-tests counts for kirimasim were measured on 2026-12-19 (Linux) and 2026-12-25 (macOS); the population on 2026-11-22; the Icarus probes on 2026-10-27. Icarus Verilog's and Verilator's in the last two columns on 2026-10-17, from their main branches that day. The nightly run measures sv-tests and the population again, and fails when they differ from these.
 
 | Test set | Tests | kirimasim | Icarus Verilog | Verilator |
 | --- | --- | --- | --- | --- |
-| This repository's tests (CTest, dev configuration) | 28,827 | 28,827, 0 skipped | — | — |
-| [sv-tests](https://github.com/chipsalliance/sv-tests) simulation tests | 344 | 269 | 213 | 321 |
+| This repository's tests (CTest, dev configuration) | 29,000 | 29,000, 0 skipped | — | — |
+| [sv-tests](https://github.com/chipsalliance/sv-tests) simulation tests | 344 | 269 (Linux), 276 (macOS) | 213 | 321 |
 | Own test suite, P1 population | 1,466 | 1,466 | 1,274 | 1,329 |
 
-This repository's tests by kind: unit tests (GoogleTest) 1,825, `tests/suite/` 26,255 (made by 496 generators under `tools/`), tools 477, `tests/dump_sir/` 33, state and Contexts 28, command line and event counts 209.
+This repository's tests by kind: unit tests (GoogleTest) 1,881, `tests/suite/` 26,333 (made by 508 generators under `tools/`), tools 487, `tests/dump_sir/` 35, state and Contexts 28, command line and event counts 236.
 
 P1 out of scope: `real_net` — Confirmed Icarus wire real extension; optional for P1. Policy reviewed 2026-11-01; this is a scope reassessment of the dated observations, not a new run or PASS.
 <!-- counts:end -->
