@@ -114,8 +114,11 @@ TEST(DelayChoices, ADesignWithoutVpiHasNone) {
     EXPECT_TRUE(d.pathDeclarations.empty());
     EXPECT_TRUE(d.objectModel.empty());
     EXPECT_TRUE(d.gateDelays.empty());
-    for (const auto& one : d.timingChecks)
-        if (one.written) EXPECT_TRUE(one.written->choices.empty());
+    for (const auto& one : d.timingChecks) {
+        if (one.written) {
+            EXPECT_TRUE(one.written->choices.empty());
+        }
+    }
 }
 
 TEST(DelayChoices, VerifierRefusesRowsThatDisagree) {

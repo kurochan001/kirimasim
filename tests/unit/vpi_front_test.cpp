@@ -1098,10 +1098,11 @@ TEST(VpiFront, MalformedCapabilitiesOfPartsFailBeforeRuntimeAllocation) {
         }
         const auto errors = s::verify(design);
         EXPECT_FALSE(errors.empty());
-        if (fault != 2)
+        if (fault != 2) {
             EXPECT_TRUE(std::ranges::contains(
                 errors, std::string_view("VPI net-part capability differs from physical storage"),
                 &s::VerifyError::message));
+        }
     }
 }
 TEST(VpiFront, WholeAutomaticArgumentDeclarationsKeepSourceShapes) {
