@@ -160,7 +160,10 @@ static void scope(vpiHandle at) {
         vpiHandle port = one;
         if ((expression = vpi_handle(vpiHighConn, one))) {
             char name[256];
-            snprintf(name, sizeof name, "%s.%s", named(at), vpi_get_str(vpiName, port));
+            /* The next string of vpi_get_str takes the place of the last (38.11),
+               and C leaves the order of arguments open. */
+            const char* instance = named(at);
+            snprintf(name, sizeof name, "%s.%s", instance, vpi_get_str(vpiName, port));
             tree(expression, name);
         }
     }
@@ -340,7 +343,10 @@ static PLI_INT32 rules(PLI_BYTE8* data) {
     listen(right("top.sized"), "sized");
     /* A select that moves is an expression, and one that can be written. */
     object = right("top.moving");
-    vpi_printf("%s of %s\n", vpi_get_str(vpiName, object), vpi_get_str(vpiFullName, object));
+    const char* name = vpi_get_str(vpiName, object);
+    /* The full name takes the place of the name (38.11), so it is printed twice. */
+    const char* full = vpi_get_str(vpiFullName, object);
+    vpi_printf("%s of %s\n", name, full);
     vpi_get_value(object, &value);
     vpi_printf("moving: %d (%s)\n", value.value.integer, outcome());
     value.value.integer = 77;
@@ -356,7 +362,8 @@ static PLI_INT32 rules(PLI_BYTE8* data) {
         listen(object, vpi_get(vpiDirection, object) == vpiInput ? "input" : "output");
     vpi_get_value(vpi_handle(vpiDelay, at("top.late")), &value);
     vpi_printf("delay of the net: %d (%s)\n", value.value.integer, outcome());
-    vpi_printf("delay of another: %d (%s)\n", vpi_handle(vpiDelay, at("top.n")) != NULL, outcome());
+    object = vpi_handle(vpiDelay, at("top.n"));
+    vpi_printf("delay of another: %d (%s)\n", object != NULL, outcome());
     it = vpi_iterate(vpiContAssign, at("top"));
     object = vpi_scan(it);
     vpi_get_value(vpi_handle(vpiDelay, vpi_scan(vpi_iterate(vpiBit, object))), &value);
