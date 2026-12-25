@@ -652,6 +652,8 @@ MUTANTS = [
     ('record patterns: discard element count', 'src/sir/pattern.cpp', 'count == column.value.width / type.width', 'count != 0'),
     ('record patterns: require scalar members', 'src/front/lower_pattern.cpp', '!leaf.dims.empty() || !packedRow(*leaf.type, sl)', '!leaf.dims.empty() || packedRow(*leaf.type, sl).has_value()'),
     ('record patterns: check only first column', 'src/sir/pattern.cpp', '!leaf.matches(d.types[member.detail.index()])', '(next == 1 && !leaf.matches(d.types[member.detail.index()]))'),
+    ('nested patterns: an element pushed is one structure', 'src/front/lower_array.cpp', '    if (recordContainer(element).has_value()) {\n        members = memberContainers(item, record, inner, sl);', '    if (false) {\n        members = memberContainers(item, record, inner, sl);'),
+    ('nested patterns: an element that is a container is not taken out', 'src/front/lower_array.cpp', '} else if (sameRecord(*r->type) && structContainerPop(*r, values, sl)) {', '} else if (false) {'),
     ('source pattern: runtime named mode stays named', 'src/front/lower_system.cpp', 'formatPatternArgument(argument, false, value->sourceRange.start())', 'formatPatternArgument(argument, true, value->sourceRange.start())'),
     ('source pattern: packed fields retain their source offsets', 'src/front/lower_pattern.cpp', 'isUnion ? 0 : static_cast<std::uint32_t>(field.bitOffset)', 'std::uint32_t{0}'),
     ('source pattern: scalar arguments are evaluated only once', 'src/front/lower_pattern.cpp', 'argument.values.push_back(value);', 'argument.values.push_back(lowerExpr(expression));'),

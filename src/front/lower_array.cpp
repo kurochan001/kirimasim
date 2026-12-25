@@ -895,6 +895,10 @@ std::vector<Val> Lowerer::memberContainers(const ast::Expression& e, const Recor
                 from ? snapshotValue(loadStorage(leafAt(*from, k), sl), sl) : constant(rows[k], 0);
             values.push_back(emit(Op::ContainerNew, rows[k], {size.op, init.op}, sl));
         }
+    } else if (sameRecord(*r->type) && structContainerPop(*r, values, sl)) {
+        // An element that is a container itself, taken out of a queue.
+        for (std::size_t k = 0; k < rows.size(); ++k)
+            values[k] = coerce(values[k], rows[k], sl);
     } else {
         const Storage from = sourceOf(*r);
         for (std::uint32_t k = 0; k < rows.size(); ++k)

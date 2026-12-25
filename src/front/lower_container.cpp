@@ -1191,10 +1191,9 @@ Val Lowerer::lowerStructQueueMethod(const ast::CallExpression& call, const Recor
             coerce(containerIndex(*args[1], receivers.front(), rows.front(), sl), sir::s4(32), sl);
     std::vector<Val> values;
     if (name == "insert" || name == "push_front" || name == "push_back") {
-        aggregateValues(*args[name == "insert" ? 2 : 1], record.type(), values, sl);
-        packMemberRows(record, values, sl);
-        if (values.size() != members.size())
-            throw std::logic_error("structure value of another shape");
+        // One element: a structure, or a container of them.
+        const auto& element = *methodReceiver(args[0])->type->getArrayElementType();
+        values = elementMembers(*args[name == "insert" ? 2 : 1], element, record, rows, sl);
     }
     for (std::size_t k = 0; k < members.size(); ++k) {
         std::vector<Operand> operands{Operand::typeRow(rows[k].detail), receivers[k].op};
@@ -1205,10 +1204,10 @@ Val Lowerer::lowerStructQueueMethod(const ast::CallExpression& call, const Recor
         } else if (name == "insert") {
             if (!index) throw std::logic_error("insert without an index");
             operands.push_back(index->op);
-            operands.push_back(snapshotValue(coerce(values[k], element, sl), sl).op);
+            operands.push_back(values[k].op);
             emitVoid(Op::QueueInsert, std::move(operands), sl);
         } else if (name == "push_front" || name == "push_back") {
-            operands.push_back(snapshotValue(coerce(values[k], element, sl), sl).op);
+            operands.push_back(values[k].op);
             emitVoid(name == "push_front" ? Op::QueuePushFront : Op::QueuePushBack,
                      std::move(operands), sl);
         } else
