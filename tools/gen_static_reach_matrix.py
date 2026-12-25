@@ -57,7 +57,7 @@ SUITE = ROOT / "tests" / "suite" / "hier"
 CLI = ROOT / "tests" / "cli" / "static_reach"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 4
+VERSION = 5
 
 # The unsupported construct: its declaration, the name it declares and the
 # diagnostic kirimasim gives for it. An associative array indexed by a class
@@ -65,14 +65,18 @@ VERSION = 4
 # docs/notes/p5-associative-class-handles-proposal.md), then the process
 # class and the semaphore class until P5.1 supported them the same day
 # (docs/notes/p5-process-class-proposal.md,
-# docs/notes/p5-semaphore-mailbox-proposal.md); a mailbox without a type
-# parameter (15.4.9) is the construct now. When it is supported, switch to
-# another construct that stays unsupported.
+# docs/notes/p5-semaphore-mailbox-proposal.md), and a mailbox without a type
+# parameter until 2026-12-25 (docs/notes/untyped-mailbox-proposal.md); a
+# mailbox of structures with fixed-size arrays (15.4.9) is the construct
+# now. When it is supported, switch to another construct that stays
+# unsupported. The last member is the type that the package declares for it.
 CONSTRUCTS = {
-    "untyped_mailbox": ("mailbox mbx;", "mbx",
-                        "unsupported: type 'std::mailbox#(untyped)' (not implemented yet)"),
+    "mailbox_of_arrays": ("mailbox #(record) mbx;", "mbx",
+                          "unsupported: mailbox of messages with fixed-size arrays "
+                          "(not implemented yet)",
+                          "typedef struct { int n; int a[2]; } record;"),
 }
-CONSTRUCT = "untyped_mailbox"
+CONSTRUCT = "mailbox_of_arrays"
 
 PLACES = ("property", "method_local")
 REACHES = ("none", "uncalled_method", "constructed", "derived_constructed", "module_handle",
@@ -118,7 +122,7 @@ def source(name, place, reach, static):
         members.append(construct)
     members.append(f"function void m();{local} endfunction")
     members.append(f"static function void sm();{local} endfunction")
-    lines = ["package p;", "  class key; endclass", "  class target;"]
+    lines = ["package p;", "  " + CONSTRUCTS[CONSTRUCT][3], "  class target;"]
     lines += ["    " + m for m in members]
     lines += ["  endclass", "  class derived extends target; endclass"]
     if reach == "static_handle_elsewhere":

@@ -57,7 +57,10 @@ ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_typ
             "property_ref",
             # Instance property updates (8.29, 10.4.2).
             "property_nonblocking",
-            "fixed_rows_ref"}
+            "fixed_rows_ref",
+            # Handles by reference (8.4, 13.5.2, SIR_SPEC.md 5.8) and mailboxes
+            # without a type parameter (15.4.9, SIR_SPEC.md 7.8).
+            "argument_ref_class_element", "mailbox_variable"}
 # Former unsupported imports that the CLI runs against its scalar C fixture.
 DPI_ACCEPTED = {"dpi_called_first", "dpi_c_name", "dpi_context", "dpi_generate", "dpi_int_function",
                 "dpi_inout_open_array", "dpi_interface", "dpi_package", "dpi_pure", "dpi_task", "dpi_two_instances",
