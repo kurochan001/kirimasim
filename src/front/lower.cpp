@@ -2791,7 +2791,8 @@ void Lowerer::declareScope(const ast::Scope& scope) {
             case ast::SymbolKind::Net: {
                 const auto& v = member.as<ast::ValueSymbol>();
                 if (isInterconnect(v)) {
-                    hasInterconnects_ = true;  // It has no storage (6.6.8).
+                    interconnectNets_.push_back(
+                        &v.as<ast::NetSymbol>());  // It has no storage (6.6.8).
                     break;
                 }
                 // A net has the defaults of its members alone, and only one
@@ -3477,7 +3478,8 @@ void Lowerer::lowerPrimitive(const ast::PrimitiveInstanceSymbol& g, const std::s
     const ast::PrimitiveSymbol& prim = g.primitiveType;
     const std::string kind(prim.name);
     gate_ = &g;
-    if (hasInterconnects_ && std::ranges::any_of(g.getPortConnections(), [&](const auto* e) {
+    if (!interconnectNets_.empty() &&
+        std::ranges::any_of(g.getPortConnections(), [&](const auto* e) {
             const auto& net = *outputPlace(e);
             return namesInterconnect(net) && !interconnectTerminals_.contains({&g, &net});
         }))

@@ -192,6 +192,7 @@ VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
     // 37.17: whether the union is packed is what its type says.
     if (structured(found.kind) && found.dimensions.empty() && !found.structure)
         found.overlaid = separate(typeOf(handle));
+    connectedShape(handle, found);
     return found;
 }
 VpiObjectInfo Vpi::Impl::described(vpiHandle handle) {
@@ -329,6 +330,11 @@ VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
         fail("VPI memory value requires an element handle");
         return {};
     }
+    if (info.kind == vpiInterconnectArray) {
+        // 37.16, detail 30.
+        fail("an interconnect array has no value: its elements have");
+        return {};
+    }
     if ((info.structure && !info.managed) || info.overlaid) {
         fail("an unpacked structure or union has no value of its own");
         return {};
@@ -445,7 +451,8 @@ VpiValue Vpi::Impl::read(vpiHandle handle) {
         return {};
     }
     if (structured(object->info.kind)) return read(info(handle));
-    return read(object->info);
+    // Whether an interconnect net has a value is as what it is connected to.
+    return read(object->info.interconnect.is() ? info(handle) : object->info);
 }
 bool Vpi::Impl::wholeElement(const SlotBits& at) const {
     return at.lsb == 0 && (at.width == 0 || at.slot.index() >= context.store().size() ||
@@ -547,6 +554,10 @@ bool Vpi::Impl::writeQuietly(const VpiObjectInfo& target, const VpiValue& value)
 bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int flag) {
     if (!target.dimensions.empty()) {
         fail("VPI memory write requires an element handle");
+        return false;
+    }
+    if (target.kind == vpiInterconnectArray) {
+        fail("an interconnect array has no value: its elements have");
         return false;
     }
     if (!runtime) {

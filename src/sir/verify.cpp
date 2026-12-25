@@ -55,6 +55,48 @@ bool keyFits(Type operand, Type part) {
 
 // The declared type of a reflected variable fits its storage (SIR_SPEC,
 // the foreign object rows; VPI_SPEC.md, "Objects and iteration").
+/// The bits of an `interconnect` net: how many an element with packed
+/// dimensions has, else the first element.
+std::uint64_t checkPlaces(const Design& design, const ForeignObject& row,
+                          std::vector<VerifyError>& errors) {
+    const auto wrong = [&](const char* what) { errors.push_back({"foreign objects", what}); };
+    std::uint64_t elements = 1, packed = 1;
+    const auto count = [&](const std::vector<ArrayDim>& dims, std::uint64_t& total) {
+        for (const auto& dim : dims) {
+            const bool fits = dim.left >= INT32_MIN && dim.left <= INT32_MAX &&
+                              dim.right >= INT32_MIN && dim.right <= INT32_MAX;
+            const auto span =
+                fits ? static_cast<std::uint64_t>(std::abs(dim.left - dim.right)) + 1 : 0;
+            if (span == 0 || total > UINT32_MAX / span)
+                return wrong("invalid dimensions of an interconnect net");
+            total *= span;
+        }
+    };
+    count(row.dims, elements);
+    count(row.packedRanges, packed);
+    // Declared packed dimensions, or those of what one net is connected to.
+    const bool vector = !row.packedRanges.empty();
+    const bool declared = row.variable == ForeignVariableKind::InterconnectVector;
+    if ((declared && !vector) || (!declared && vector && !row.dims.empty()) || row.automatic ||
+        row.netWritable || row.integer)
+        wrong("invalid interconnect net");
+    std::uint64_t first = vector ? packed : 0, element = 0, end = 0;
+    for (const auto& place : row.places) {
+        if (place.element != element) end = 0;
+        const auto& bits = place.bits;
+        if (place.element < element || place.element >= elements || place.lsb < end ||
+            bits.width == 0 || (vector && std::uint64_t{place.lsb} + bits.width > packed) ||
+            bits.slot.index() >= design.slots.size() || bits.numElems != 1 ||
+            design.slot(bits.slot).kind == SlotKind::Var ||
+            bits.firstElem >= elementCount(design.slot(bits.slot)) ||
+            std::uint64_t{bits.lsb} + bits.width > numberWidth(design.slot(bits.slot).type))
+            wrong("invalid place of a bit of an interconnect net");
+        element = place.element;
+        end = std::uint64_t{place.lsb} + bits.width;
+        if (element == 0 && !vector) first = end;
+    }
+    return first;
+}
 bool variableFits(ForeignVariableKind kind, const Type& type, bool integer) {
     using K = ForeignVariableKind;
     if (kind == K::None) return true;
@@ -6112,6 +6154,7 @@ std::vector<VerifyError> verify(const Design& design) {
                 errors.push_back({"foreign objects", "invalid sequential UDP state or driver"});
         }
         const bool automaticDeclaration = object.automatic && object.slot == kNone &&
+                                          !isInterconnect(object) &&
                                           object.variable != ForeignVariableKind::None;
         if (automaticDeclaration &&
             (object.left < INT32_MIN || object.left > INT32_MAX || object.right < INT32_MIN ||
@@ -6119,6 +6162,8 @@ std::vector<VerifyError> verify(const Design& design) {
              (object.scalar && object.left != object.right) ||
              object.variable > ForeignVariableKind::PackedArray))
             errors.push_back({"foreign objects", "invalid automatic declaration"});
+        const bool interconnect = isInterconnect(object);
+        const auto width = interconnect ? checkPlaces(design, object, errors) : 0;
         const bool structure = !object.members.empty();
         if (structure) {
             // A member's row follows, belongs to no other structure, and has
@@ -6144,8 +6189,10 @@ std::vector<VerifyError> verify(const Design& design) {
                 errors.push_back({"foreign objects", "only a structure or a union has members"});
             if (!inContainers(object))
                 errors.push_back({"foreign objects", "a structure is not in its containers"});
-        } else if (!object.dims.empty() || object.containers != 0)
+        } else if ((!object.dims.empty() && !interconnect) || object.containers != 0)
             errors.push_back({"foreign objects", "dimensions without a structure"});
+        if (!object.places.empty() && !interconnect)
+            errors.push_back({"foreign objects", "places of bits without an interconnect net"});
         if (!object.packedRanges.empty()) {
             Type type{};
             if (object.slot != kNone && object.slot.index() < design.slots.size())
@@ -6153,7 +6200,7 @@ std::vector<VerifyError> verify(const Design& design) {
             if ((type.kind == TypeKind::DynArray || type.kind == TypeKind::Queue) &&
                 type.detail.index() < design.types.size())
                 type = design.types[type.detail.index()].value;
-            std::uint64_t remaining = isIntegral(type) ? type.width : 0;
+            std::uint64_t remaining = interconnect ? width : isIntegral(type) ? type.width : 0;
             for (const auto& dim : object.packedRanges) {
                 if (dim.left < INT32_MIN || dim.left > INT32_MAX || dim.right < INT32_MIN ||
                     dim.right > INT32_MAX) {
@@ -6168,7 +6215,8 @@ std::vector<VerifyError> verify(const Design& design) {
         std::set<std::string> attributeNames;
         for (const auto& attribute : object.attributes) {
             if (attribute.name.empty() || !attributeNames.emplace(attribute.name).second ||
-                attribute.value.index() >= design.constants.size() || object.slot == kNone) {
+                attribute.value.index() >= design.constants.size() ||
+                (object.slot == kNone && !interconnect)) {
                 errors.push_back({"foreign objects", "invalid declaration attribute"});
                 continue;
             }
@@ -6200,7 +6248,8 @@ std::vector<VerifyError> verify(const Design& design) {
                 static_cast<unsigned>(ForeignScopeKind::Program) ||
             (int(object.slot != kNone && object.containers == 0) +
                  int(object.scopeKind != ForeignScopeKind::None) + int(object.parameter != kNone) +
-                 int(automaticDeclaration) + int(object.udp.has_value()) + int(structure) !=
+                 int(automaticDeclaration) + int(object.udp.has_value()) + int(structure) +
+                 int(interconnect) !=
              1))
             errors.push_back({"foreign objects", "reflected scope kind does not match storage"});
         const Constant* parameter = nullptr;
@@ -6235,11 +6284,12 @@ std::vector<VerifyError> verify(const Design& design) {
         const Type* valueType = parameter ? &parameter->type : nullptr;
         if (object.slot != kNone && object.slot.index() < design.slots.size())
             valueType = &design.slot(object.slot).type;
-        if (object.scalar && !automaticDeclaration &&
+        if (object.scalar && !automaticDeclaration && !interconnect &&
             (object.integer || !valueType || !isIntegral(*valueType) || valueType->width != 1))
             errors.push_back(
                 {"foreign objects", "reflected scalar requires one-bit integral storage"});
-        if (!automaticDeclaration && !structure && object.variable != ForeignVariableKind::None &&
+        if (!automaticDeclaration && !structure && !interconnect &&
+            object.variable != ForeignVariableKind::None &&
             (!valueType || object.slot == kNone ||
              !variableFits(object.variable, *valueType, object.integer)))
             errors.push_back({"foreign objects", "declared variable type does not fit storage"});

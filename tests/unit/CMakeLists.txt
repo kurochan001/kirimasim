@@ -142,7 +142,8 @@ target_link_libraries(kirimasim_vpi_tests PRIVATE kirimasim_kernel GTest::gtest_
 kirimasim_discover_tests(kirimasim_vpi_tests)
 
 add_executable(kirimasim_vpi_front_tests vpi_front_test.cpp vpi_numbers_test.cpp)
-target_link_libraries(kirimasim_vpi_front_tests PRIVATE kirimasim_front kirimasim_vm GTest::gtest_main)
+target_link_libraries(kirimasim_vpi_front_tests PRIVATE kirimasim_front kirimasim_vm
+    kirimasim_analysis GTest::gtest_main)
 kirimasim_discover_tests(kirimasim_vpi_front_tests)
 
 add_library(kirimasim_vpi_abi_c11 OBJECT vpi_abi.c vpi_names.c vpi_vecval_compat.c)

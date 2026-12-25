@@ -283,7 +283,8 @@ Approved 2026-12-25 ([proposal](../notes/interconnect-proposal.md)).
 - **Terminals of primitives** take a scalar `wire` (checked: 23.3.3.7.2), a bit for each instance of an array (checked: 28.3.6). Nets that connect terminals alone have a `wire` slot of their own.
 - **An expression** at an input port that is such a net is a continuous assignment to the nets that the port reaches (checked: 23.3.3.2).
 - **Delay:** every net with a type that the net connects has the delay of the declaration (UNSPECIFIED_BEHAVIOR.md O13).
-- A net that stands for one whole net is a second name of its slot in the table of names, so waveforms and VPI show it there.
+- A net that stands for one whole net is a second name of its slot in the table of names, so waveforms show it there.
+- **For VPI**, the foreign object row of such a net has no slot. It has `places`: for each run of bits that lie together, the element, the least significant bit, and the slot range. Its type is `interconnect`, or `interconnect vector` when it is declared with packed dimensions. `dims` are the unpacked dimensions of the declaration, and `packedRanges` the packed ones, or, for a net without dimensions, those of the type that it is connected to. The text form writes `foreign.places "<name>"`, the unpacked dimensions, and `<element>.<bit>=<slot range>` for each place. The verifier checks that the places ascend without overlapping, lie in the declaration and in slots of nets, and belong to such rows alone.
 
 ## 4. Types
 

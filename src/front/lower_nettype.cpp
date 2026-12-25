@@ -155,6 +155,17 @@ std::optional<std::vector<std::uint32_t>> Lowerer::nettypeNodes(const ast::Expre
     return all;
 }
 
+std::optional<sir::SlotRange> Lowerer::nettypeBits(std::uint32_t node) const {
+    const auto net = std::ranges::find_if(nettypeNets_, [&](const NettypeNet& at) {
+        return node >= at.firstNode && node - at.firstNode < at.nodes;
+    });
+    if (net == nettypeNets_.end() || net->leaves != 1) return std::nullopt;
+    const auto& slot = design_.slot(net->first);
+    const auto width = sir::numberWidth(slot.type);
+    if (width == 0 || sir::elementCount(slot) != net->nodes) return std::nullopt;
+    return sir::SlotRange{net->first, node - net->firstNode, 1, 0, width};
+}
+
 bool Lowerer::wholeNettype(const ast::Expression& e) {
     const auto nets = nettypeNodes(e);
     return nets && nets->size() == 1 && !isAggregate(*e.type);

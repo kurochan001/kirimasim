@@ -44,6 +44,8 @@ constexpr bool primitiveType(int type) noexcept {
 constexpr bool netType(int kind) noexcept {
     switch (kind) {
         case vpiNet:
+        case vpiInterconnectNet:
+        case vpiInterconnectArray:
         case vpiBitNet:
         case vpiByteNet:
         case vpiShortIntNet:
@@ -59,6 +61,10 @@ constexpr bool netType(int kind) noexcept {
         case vpiPackedArrayNet: return true;
         default: return false;
     }
+}
+/// An interconnect net, and an array of them, packed or not (37.24).
+constexpr bool interconnectType(int kind) noexcept {
+    return kind == vpiInterconnectNet || kind == vpiInterconnectArray;
 }
 /// A structure or a union, packed or not.
 constexpr bool structured(int kind) noexcept {
@@ -558,6 +564,39 @@ struct Vpi::Impl {
     /// The value of a property that a net or a port has without a row or
     /// a number of its own.
     std::optional<PLI_INT32> modelUsual(vpiHandle, PLI_INT32 property);
+    bool nettypePart(vpiHandle part, const Object& net);
+    // Interconnect nets (vpi_interconnect.cpp).
+    struct InterconnectNet {
+        std::vector<VpiNetPlace> places;
+        vpiHandle declaration = nullptr;
+    };
+    std::vector<InterconnectNet> interconnects;
+    std::vector<VpiNetPlace> placesOf(const VpiInterconnect&) const;
+    /// The type of an element without packed dimensions, UINT32_MAX for one
+    /// that is connected to nothing.
+    std::uint32_t connectedType(const VpiInterconnect&);
+    /// A net without dimensions has those of the unpacked array it is
+    /// connected to, or is made of members as the structure is.
+    void connectedShape(vpiHandle, VpiObjectInfo&);
+    /// What an element that was selected is, and the storage of its bits.
+    void connect(VpiObjectInfo& part, vpiHandle whole);
+    void connectStorage(VpiObjectInfo&) const;
+    std::optional<vpiHandle> interconnectTypespec(const Object&);
+    std::optional<std::vector<vpiHandle>> interconnectElements(vpiHandle);
+    /// 37.16, detail 20: the declared net with a type that the nets are one
+    /// with, by storage: the slot, the element, the bit, the width and the
+    /// number of elements.
+    std::map<std::uint32_t, std::vector<std::uint32_t>> simulatedNets;
+    void prepareSimulatedNets();
+    const VpiObjectInfo* storageIn(const VpiObjectInfo& declared, SlotId slot);
+    vpiHandle partAt(vpiHandle whole, vpiHandle net);
+    vpiHandle simulated(vpiHandle net);
+    std::vector<vpiHandle> parts(vpiHandle whole);
+    /// Two handles of one part of one net.
+    bool sameNet(vpiHandle, vpiHandle);
+    /// The kind of an object, for an interconnect net that of what it is
+    /// connected to.
+    int typedKind(vpiHandle);
     vpiHandle heldInterface(vpiHandle);
     vpiHandle modelClass(vpiHandle, const VpiModelObject&, PLI_INT32 relation);
     std::vector<vpiHandle> modelAll(PLI_INT32 type);

@@ -90,6 +90,20 @@ DeclarationShape declarationShape(const ast::Type& source, sir::Type value) {
     shape.variable = variableKind(*type);
     return shape;
 }
+/// The packed dimensions of a type, if it has more than one.
+void packedRangesOf(sir::ForeignObject& row, const ast::Type& type) {
+    const ast::Type* packed = &type.getCanonicalType();
+    while (packed->kind == ast::SymbolKind::FixedSizeUnpackedArrayType)
+        packed = &packed->getArrayElementType()->getCanonicalType();
+    while (packed->kind == ast::SymbolKind::PackedArrayType) {
+        const auto& dimension = packed->as<ast::PackedArrayType>();
+        row.packedRanges.push_back({dimension.range.left, dimension.range.right});
+        packed = &dimension.elementType.getCanonicalType();
+    }
+    if (!row.packedRanges.empty() && packed->getBitWidth() > 1)
+        row.packedRanges.push_back({packed->getBitWidth() - 1, 0});
+    if (row.packedRanges.size() == 1) row.packedRanges.clear();
+}
 }  // namespace
 void Lowerer::prepareForeignNets() {
     if (!foreignEnabled_) return;
@@ -113,6 +127,10 @@ void Lowerer::prepareForeignNets() {
     for (const auto& [symbol, id] : slots_)
         if (symbol->kind == ast::SymbolKind::Net)
             declarations.emplace(foreignPath(*symbol), std::pair{id, loc(symbol->location)});
+    for (const auto& [symbol, net] : interconnects_)
+        for (const auto& place : net.places)
+            declarations.emplace(design_.slot(place.bits.slot).name,
+                                 std::pair{place.bits.slot, loc(symbol->location)});
     // Each member of a net of an unpacked structure is a net (6.7.1).
     for (const auto& [symbol, first] : structSlots_)
         if (symbol->kind == ast::SymbolKind::Net && !isNettypeNet(*symbol))
@@ -492,42 +510,18 @@ void Lowerer::buildForeignReflection() {
             continue;
         const auto& symbol =
             whole == structures.end() ? found->second->as<ast::ValueSymbol>() : *whole->second;
+        if (interconnects_.contains(&symbol)) continue;
         const auto& slot = design_.slot(name.slot);
         sir::ForeignObject row;
         const bool unit = design_.instance(slot.instance).kind == sir::InstanceKind::Unit;
         row.name = unit ? sir::reflectedName(design_, name.slot) : name.path;
-        row.leafName = symbol.name;
-        row.scope = foreignPath(symbol.getParentScope()->asSymbol());
         row.slot = name.slot;
         // An element of an array that a net of a user-defined nettype holds
         // is a part of the net (6.6.7).
         row.netWritable = sir::isNetWriteSlot(design_, name.slot) &&
                           !(isNettypeNet(symbol) &&
                             isAggregate(symbol.as<ast::NetSymbol>().netType.getDataType()));
-        const auto& compilation = symbol.getParentScope()->getCompilation();
-        for (const auto* attribute : compilation.getAttributes(symbol)) {
-            const auto& value = attribute->getValue();
-            sir::ConstId id = sir::kNone;
-            if (value.isInteger()) {
-                const auto& bits = value.integer();
-                const auto type =
-                    bits.isSigned() ? sir::s4(bits.getBitWidth()) : sir::u4(bits.getBitWidth());
-                id = constantFrom(value, type, attribute->location).op.asConst();
-            } else if (value.isReal() || value.isShortReal()) {
-                const double n = value.isReal() ? double(value.real()) : double(value.shortReal());
-                id = realConstant({sir::TypeKind::Real, 0}, n).op.asConst();
-            } else
-                continue;
-            auto& list = row.attributes;
-            const auto existing =
-                std::ranges::find(list, attribute->name, &sir::ForeignAttribute::name);
-            if (existing == list.end())
-                list.push_back({std::string(attribute->name), id});
-            else
-                existing->value = id;
-        }
-        row.location = loc(symbol.location);
-        row.scale = timeScaleOf(*symbol.getParentScope());
+        reflectDeclaration(row, symbol);
         if (whole != structures.end()) {
             row.slot = sir::kNone;
             row.netWritable = symbol.kind == ast::SymbolKind::Net && !isNettypeNet(symbol);
@@ -542,8 +536,70 @@ void Lowerer::buildForeignReflection() {
         }
         if (symbol.kind == ast::SymbolKind::Net)
             row.expanded = symbol.as<ast::NetSymbol>().expansionHint == ast::NetSymbol::Scalared;
-        if (reflectShape(row, shownType(symbol))) reflect(std::move(row));
+        if (reflectShape(row, symbol.getType())) reflect(std::move(row));
     }
+    for (const auto* symbol : interconnectNets_)
+        if (const auto net = interconnects_.find(symbol); net != interconnects_.end())
+            reflectInterconnect(net->second);
+}
+/// What a declaration gives a row whatever its type: the name, the scope,
+/// the place in the source and the attributes.
+void Lowerer::reflectDeclaration(sir::ForeignObject& row, const ast::ValueSymbol& symbol) {
+    row.leafName = symbol.name;
+    row.scope = foreignPath(symbol.getParentScope()->asSymbol());
+    const auto& compilation = symbol.getParentScope()->getCompilation();
+    for (const auto* attribute : compilation.getAttributes(symbol)) {
+        const auto& value = attribute->getValue();
+        sir::ConstId id = sir::kNone;
+        if (value.isInteger()) {
+            const auto& bits = value.integer();
+            const auto type =
+                bits.isSigned() ? sir::s4(bits.getBitWidth()) : sir::u4(bits.getBitWidth());
+            id = constantFrom(value, type, attribute->location).op.asConst();
+        } else if (value.isReal() || value.isShortReal()) {
+            const double n = value.isReal() ? double(value.real()) : double(value.shortReal());
+            id = realConstant({sir::TypeKind::Real, 0}, n).op.asConst();
+        } else
+            continue;
+        auto& list = row.attributes;
+        const auto existing =
+            std::ranges::find(list, attribute->name, &sir::ForeignAttribute::name);
+        if (existing == list.end())
+            list.push_back({std::string(attribute->name), id});
+        else
+            existing->value = id;
+    }
+    row.location = loc(symbol.location);
+    row.scale = timeScaleOf(*symbol.getParentScope());
+}
+/// 6.6.8, 37.24: an interconnect net has the shape of its declaration, and
+/// one without dimensions that of what it is connected to.
+void Lowerer::reflectInterconnect(const InterconnectNet& net) {
+    using V = sir::ForeignVariableKind;
+    sir::ForeignObject row;
+    row.name = net.symbol->getHierarchicalPath();
+    reflectDeclaration(row, *net.symbol);
+    row.places = net.places;
+    row.variable = net.packed != nullptr ? V::InterconnectVector : V::Interconnect;
+    const ast::Type* type = &net.symbol->getType();
+    for (; type->getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType;
+         type = type->getArrayElementType()) {
+        const auto range = type->getFixedRange();
+        row.dims.push_back({range.left, range.right});
+    }
+    const auto* shown = net.packed != nullptr ? net.packed
+                        : row.dims.empty()    ? net.types.front()
+                                              : nullptr;
+    if (shown != nullptr && shown->isIntegral()) {
+        const auto shape = declarationShape(*shown, sir::u4(shown->getBitWidth()));
+        row.left = shape.left;
+        row.right = shape.right;
+        row.scalar = shape.scalar;
+        packedRangesOf(row, *shown);
+    }
+    if (net.packed != nullptr && row.packedRanges.empty())
+        row.packedRanges.push_back({row.left, row.right});
+    reflect(std::move(row));
 }
 /// The name of a variable whose members have the storage, the first of them
 /// `first`: "<variable>.<member>", and "~2" and so on for a later variable of
@@ -571,17 +627,7 @@ bool Lowerer::reflectShape(sir::ForeignObject& row, const ast::Type& type) {
     // The elements of a container have the shape of their typespec, and the
     // slot has none.
     if (sir::isContainer(slot.type)) return true;
-    const ast::Type* packed = &type.getCanonicalType();
-    while (packed->kind == ast::SymbolKind::FixedSizeUnpackedArrayType)
-        packed = &packed->getArrayElementType()->getCanonicalType();
-    while (packed->kind == ast::SymbolKind::PackedArrayType) {
-        const auto& dimension = packed->as<ast::PackedArrayType>();
-        row.packedRanges.push_back({dimension.range.left, dimension.range.right});
-        packed = &dimension.elementType.getCanonicalType();
-    }
-    if (!row.packedRanges.empty() && packed->getBitWidth() > 1)
-        row.packedRanges.push_back({packed->getBitWidth() - 1, 0});
-    if (row.packedRanges.size() == 1) row.packedRanges.clear();
+    packedRangesOf(row, type);
     const auto shape = declarationShape(type, slot.type);
     row.left = shape.left;
     row.right = shape.right;

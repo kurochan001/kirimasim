@@ -199,6 +199,23 @@ struct VpiStructure {
 /// The VPI type of a variable or a net of a type, by the number of its
 /// typespec (IEEE 1800-2023 37.16, 37.17).
 [[nodiscard]] int vpiDeclaredType(int typespec, bool net) noexcept;
+/// Where some bits of an element of an interconnect net are (IEEE 1800-2023
+/// 6.6.8): in a net with a type.
+struct VpiNetPlace {
+    std::uint32_t element = 0, lsb = 0;
+    SlotBits bits;
+    VpiType type;           ///< Of the element of the storage that they are in.
+    bool writable = false;  ///< VPI may write that net.
+    bool atomic = false;    ///< It is of a user-defined nettype.
+    int netType = 0;        ///< As `VpiObjectInfo::netType`.
+};
+/// The part of an interconnect net that an object is.
+struct VpiInterconnect {
+    static constexpr std::uint32_t kNone = UINT32_MAX;
+    std::uint32_t net = kNone;  ///< Which one, kNone for another object.
+    std::uint32_t element = 0, lsb = 0;
+    [[nodiscard]] bool is() const noexcept { return net != kNone; }
+};
 struct VpiObjectInfo {
     std::string name, file, scopeName, parentName, leafName;
     std::uint32_t line = 0;
@@ -238,12 +255,18 @@ struct VpiObjectInfo {
     /// of its storage, and it has no value itself. An array in one has its
     /// elements there, that of the left bound lowest.
     bool overlaid = false;
+    VpiInterconnect interconnect;
+    /// The vpiNetType of what a net is one with (23.3.3.7), 0 if not known.
+    int netType = 0;
     /// To the element that is so many further in an array.
     void advance(std::uint32_t elements, bool inUnion) noexcept {
-        if (inUnion)
+        if (inUnion) {
             binding.slot.lsb += elements * type.width;
-        else
+            interconnect.lsb += elements * type.width;
+        } else {
             binding.slot.elem += elements;
+            interconnect.element += elements;
+        }
     }
     [[nodiscard]] const VpiKey* keyed() const noexcept {
         if (!entry || !steps.back().key) return nullptr;
@@ -363,6 +386,8 @@ public:
     void configure(std::vector<std::string> argv, std::string version, int precision,
                    bool observe = true);
     vpiHandle object(VpiObjectInfo);
+    /// A declared interconnect net and where its bits are, by element and bit.
+    vpiHandle interconnect(VpiObjectInfo, std::vector<VpiNetPlace>);
     void attribute(vpiHandle owner, std::string name, VpiValue value);
     /// The declared members of a structure, after all of them are objects.
     void structure(vpiHandle whole, std::vector<vpiHandle> members);

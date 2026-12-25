@@ -318,6 +318,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 | A net, an element of an array of nets, a member of a structure net, a bit or a part-select of one | Yes | Yes |
 | A net of a user-defined nettype whose data type is integral or real | Yes, as a whole | Yes, as a whole |
 | A bit, an element or a member of a net of a nettype | No: such a net is written whole (6.6.7) | No: the statement takes none either |
+| An interconnect net, an element or a bit of an array of them, whose bits lie in one net | As that net | As that net |
 | A variable or an element of an array of variables | Yes | Yes |
 | A bit, a part-select or a member of a packed variable | Yes | No: the statement takes none either |
 | A string variable, element or property | Yes. With a delay mode, only a variable of the design | No |
@@ -374,7 +375,22 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Properties of nets (37.16).** `vpiNetType`, `vpiNetDeclAssign`, `vpiImplicitDecl`, `vpiExplicitScalared`, `vpiExplicitVectored`, `vpiStrength0`, `vpiStrength1` and `vpiChargeStrength` follow the declaration, and a part of a net has those of the net. The strengths are `vpiUndefined` without an assignment in the declaration, and `vpiChargeStrength` for all but `trireg`. An implicit net has the line 0.
 
-**Nets of structures and of user-defined nettypes (37.16; approved 2026-12-25 under the maintainer's standing approval, [proposal](../notes/nettypes-proposal.md)).** A net has the type that its data type gives: `vpiStructNet`, `vpiUnionNet`, `vpiRealNet`, `vpiBitNet` and so on. An array of any nets, also one inside a union, is a `vpiNetArray`, whose elements `vpiNet` gives. The members of an unpacked structure net are nets, read, watched and written as others are. `vpiNetType` is `vpiNettypeNet` for a net of a nettype, its elements and its members.
+**Nets of structures and of user-defined nettypes (37.16; approved 2026-12-25 under the maintainer's standing approval, [proposal](../notes/nettypes-proposal.md)).** A net has the type that its data type gives: `vpiStructNet`, `vpiUnionNet`, `vpiRealNet`, `vpiBitNet` and so on. An array of any nets, also one inside a union, is a `vpiNetArray`, whose elements `vpiNet` gives. The members of an unpacked structure net are nets, read, watched and written as others are. `vpiNetType` is `vpiNettypeNet` for a net of a nettype and for an element of an array of them. A part of such a net, that is a member, an element of its data type or a bit, has `vpiNettypeNetSelect`, and its iterations of `vpiDriver` and `vpiLocalDriver` give NULL, since a driver drives the whole net (detail 11).
+
+**Declarations of nettypes (37.23; approved 2026-12-25 under the maintainer's standing approval).** An instance or another scope gives the nettypes that it declares by the iteration `vpiNettypeDecl`, in the order of the source. The diagrams of 37.10 and 37.85 call this relation `vpiNetTypedef`, a name to which the header files of Annexes K and M give no number, so the type of the objects names it. Each has a name, the place of its declaration, and three relations: `vpiTypespec` is the data type of its nets, `vpiWith` the function that resolves them, or NULL when there is none, and `vpiNetTypedefAlias` the nettype of which it is another name (6.6.7), or NULL. Another name has the data type and the function of its nettype.
+
+**`interconnect` nets (37.16, 37.24; approved 2026-12-25 under the maintainer's standing approval).** Such a net has no type of its own (6.6.8). What it is connected to gives the rest.
+
+| Object | Type and parts | `vpiTypespec`, `vpiSize`, value |
+| --- | --- | --- |
+| `interconnect n` | `vpiInterconnectNet`. Its members, elements, bits and ranges are those of the type that it is connected to, and are interconnect nets | Those of what it is connected to (details 13 and 24). Without a connection to a net: NULL, 0, no value |
+| `interconnect a [0:3]` | `vpiInterconnectArray`; `vpiElement` gives its elements, one dimension at a time | NULL, the number of elements, no value (details 13, 24 and 30) |
+| `interconnect [3:0] v` | `vpiInterconnectArray` with `vpiPacked`; `vpiElement` gives its bits | As for an array |
+
+- `vpiNetType` is `vpiInterconnect` for each of them. `vpiResolvedNetType` is the net type of the net that each is simulated as (detail 12).
+- **`vpiSimNet` (detail 20).** Nets that ports, `alias` or interconnect nets join are one net, and each of them gives the same object. It is a net with a type before an interconnect net, the widest first, and of those the first in the order of the design. A bit or an element gives the part of that net. The relation gives NULL where no one object has the bits: for an array whose elements belong to several nets, or lie in another order. An interconnect net that connects only terminals of primitives, or a part-select of a net, is itself that object.
+- A net or an element whose bits lie in one net reads, writes and tells of changes as that net does. Where they lie in several nets, its bits have the values, and it has none. An array of interconnect nets takes no write and no `force`.
+- `vpi_iterate(vpiNet, scope)` leaves these nets out. `vpiInterconnectNet` and `vpiInterconnectArray` give them. An application of an edition of IEEE 1364 (36.12) sees them as `vpiNet` and `vpiNetArray`.
 
 **What is not provided yet.** The delays of input ports (part V8). A `vpiRefObj` for a generic interface has the interface that is connected.
 
@@ -387,7 +403,8 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 | Object | One | Many | Clause |
 | --- | --- | --- | --- |
 | A net, a variable, a parameter, a port, a `vpiIODecl`, a member, an element of an array, a named event, an array of them, a cast, an assignment pattern | `vpiTypespec` | | 37.13 to 37.17, 37.28, 37.59 |
-| An instance or another scope | | `vpiTypedef`, `vpiTypespec`; an instance also `vpiParamAssign`, `vpiDefParam` | 37.10, 37.12, 37.28 |
+| An instance or another scope | | `vpiTypedef`, `vpiTypespec`, `vpiNettypeDecl`; an instance also `vpiParamAssign`, `vpiDefParam` | 37.10, 37.12, 37.23, 37.28 |
+| `vpiNettypeDecl` | `vpiTypespec`, `vpiWith`, `vpiNetTypedefAlias` | | 37.23 |
 | Any typespec | `vpiTypedefAlias`, `vpiInstance` | | 37.25 |
 | `vpiLogicTypespec`, `vpiBitTypespec`, `vpiPackedArrayTypespec`, `vpiArrayTypespec` | `vpiElemTypespec`, `vpiLeftRange`, `vpiRightRange`; an associative array also `vpiIndexTypespec` | `vpiRange` | 37.25 |
 | `vpiEnumTypespec` | `vpiBaseTypespec` | `vpiEnumConst` | 37.25 |

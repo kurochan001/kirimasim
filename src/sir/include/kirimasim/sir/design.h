@@ -1554,6 +1554,10 @@ enum class ForeignVariableKind : std::uint8_t {
     Struct,
     Union,
     PackedArray,  ///< Of enumerations, structures or unions (IEEE 1800-2023 37.18).
+    /// An `interconnect` net, which has no type (6.6.8), and one with packed
+    /// dimensions, an array of such nets (37.24).
+    Interconnect,
+    InterconnectVector,
 };
 struct ForeignPort {
     std::string name;
@@ -1572,6 +1576,13 @@ struct ForeignUdp {
     SlotId state = kNone;
     SlotRange driver;
     bool operator==(const ForeignUdp&) const = default;
+};
+/// Where some bits of an element of an `interconnect` net are.
+struct ForeignPlace {
+    std::uint32_t element = 0;  ///< In the order of the declaration.
+    std::uint32_t lsb = 0;      ///< Of the element.
+    SlotRange bits;             ///< Of a net with a type.
+    bool operator==(const ForeignPlace&) const = default;
 };
 struct ForeignObject {
     std::string name;
@@ -1611,7 +1622,22 @@ struct ForeignObject {
     /// value (4.2), and `slot` is the last member's, which an operation on
     /// the whole changes last.
     std::uint32_t containers = 0;
+    /// An `interconnect` net has no storage of its own (6.6.8): the places of
+    /// its bits, by element and bit. A bit that is connected to nothing has
+    /// none. `dims` are then those of its declaration.
+    std::vector<ForeignPlace> places;
 };
+/// The bits of a number of a type: 0 for a value that is none.
+inline std::uint32_t numberWidth(const Type& type) noexcept {
+    return type.kind == TypeKind::Real        ? 64
+           : type.kind == TypeKind::ShortReal ? 32
+           : isIntegral(type)                 ? type.width
+                                              : 0;
+}
+inline bool isInterconnect(const ForeignObject& row) noexcept {
+    return row.variable == ForeignVariableKind::Interconnect ||
+           row.variable == ForeignVariableKind::InterconnectVector;
+}
 /// Declaration metadata for a whole integral actual, independent of storage
 /// lifetime. Call arguments keep their existing numeric access capabilities.
 struct ForeignArgument {

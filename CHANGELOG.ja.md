@@ -61,6 +61,8 @@
 - 要素が `real`、`shortreal`、`chandle` の連想配列と、これらをメンバーに持つ構造体の連想配列に対応しました（7.8）。
 - 利用者定義の nettype のネット（`nettype T net_t with f;`）に対応しました。データ型は `real` や `logic` からアンパックの構造体・配列・共用体まで使えます。解決関数、遅延、`force`、ネットどうしをつなぐポート、`alias`、`tran`・`tranif0`・`tranif1` による接続も使えます（6.6.7、23.3.3、28.8）（[提案と選択](docs/notes/nettypes-proposal.ja.md)）。
 - `interconnect` のネットに対応しました。スカラー、ベクタ、配列を、ポートへの接続、`alias`、ゲートの端子に、何段の階層を通しても使えます。遅延も付けられます。型は、つながるネットが与えます（6.6.8、23.3.3.7）（[提案と選択](docs/notes/interconnect-proposal.ja.md)）。
+- スコープが宣言する nettype を、データ型、解決関数、別名の元の nettype とともに VPI で得られます（`vpiNettypeDecl`）。nettype のネットと、その一部も区別します（37.16、37.23）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#接続)）。
+- `interconnect` のネットとその配列を、つながる相手の型、部分、値とともに VPI で得られます。設計の各ネットが、シミュレーションでどのネットにあたるかを、`vpiSimNet` と `vpiResolvedNetType` が返します（37.16、37.24）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#接続)）。
 - 確率的な待ち行列のタスク `$q_initialize`、`$q_add`、`$q_remove`、`$q_full`、`$q_exam` に対応しました（20.15）。
 - PLA をモデル化する16個のタスク（`$async$and$array` から `$sync$nor$plane` まで）に対応しました。パーソナリティは array 形式と plane 形式の両方を使えます（20.16）。
 - 拡張 VCD ファイルに対応しました。`$dumpports` がモジュールのインスタンスのポートを状態と強度とともに書き出し、`$dumpportsoff`、`$dumpportson`、`$dumpportsall`、`$dumpportslimit`、`$dumpportsflush` がファイルごとに制御します（21.7.3、21.7.4）（[WAVEFORM](docs/spec/WAVEFORM.ja.md)）。

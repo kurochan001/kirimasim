@@ -197,6 +197,9 @@ static int declaredType(sir::ForeignVariableKind kind, bool integer, bool real, 
             case V::Struct: return vpiStructTypespec;
             case V::Union: return vpiUnionTypespec;
             case V::PackedArray: return vpiPackedArrayTypespec;
+            // An interconnect net has no type of its own (6.6.8).
+            case V::Interconnect:
+            case V::InterconnectVector:
             case V::None: break;
         }
         return net       ? vpiLogicTypespec
@@ -205,6 +208,63 @@ static int declaredType(sir::ForeignVariableKind kind, bool integer, bool real, 
                          : vpiLogicTypespec;
     }();
     return kernel::vpiDeclaredType(type, net);
+}
+/// 37.16, detail 12: what the storage of a net is, 0 for a variable.
+int vpiKindOf(sir::SlotId slot) const {
+    using K = sir::SlotKind;
+    switch (d_.slot(sir::physicalSlot(d_, slot)).kind) {
+        case K::Var: break;
+        case K::Wire: return vpiWire;
+        case K::Tri: return vpiTri;
+        case K::Wand: return vpiWand;
+        case K::Triand: return vpiTriAnd;
+        case K::Wor: return vpiWor;
+        case K::Trior: return vpiTriOr;
+        case K::Tri0: return vpiTri0;
+        case K::Tri1: return vpiTri1;
+        case K::Supply0: return vpiSupply0;
+        case K::Supply1: return vpiSupply1;
+        case K::Uwire: return vpiUwire;
+        case K::Trireg: return vpiTriReg;
+        case K::Nettype: return vpiNettypeNet;
+    }
+    return 0;
+}
+void vpiAttributes(const sir::ForeignObject& declaration, vpiHandle owner) {
+    for (const auto& attribute : declaration.attributes) {
+        const auto& constant = d_.constant(attribute.value);
+        vpi_.attribute(owner, attribute.name,
+                       {foreignType(constant.type), chunks(Operand::constant(attribute.value))});
+    }
+}
+// An interconnect net is a name of bits of other nets (6.6.8, 37.24).
+void vpiConnectedNet(const sir::ForeignObject& declaration, kernel::VpiObjectInfo info) {
+    const bool vector = declaration.variable == sir::ForeignVariableKind::InterconnectVector;
+    info.elementKind = vector ? vpiInterconnectArray : vpiInterconnectNet;
+    info.kind = declaration.dims.empty() ? info.elementKind : vpiInterconnectArray;
+    info.left = declaration.left;
+    info.right = declaration.right;
+    info.scalar = declaration.scalar;
+    for (const auto& dim : declaration.dims)
+        info.dimensions.emplace_back(dim.left, dim.right);
+    for (const auto& range : declaration.packedRanges) {
+        info.packedRanges.emplace_back(range.left, range.right);
+        const auto count = static_cast<std::uint32_t>(std::abs(range.left - range.right)) + 1;
+        info.type.width = std::max(info.type.width, 1U) * count;
+    }
+    std::vector<kernel::VpiNetPlace> places;
+    for (const auto& place : declaration.places) {
+        const auto& slot = d_.slot(place.bits.slot);
+        places.push_back(
+            {place.element,
+             place.lsb,
+             {kernelSlot(place.bits.slot), place.bits.firstElem, place.bits.lsb, place.bits.width},
+             foreignType(slot.type),
+             sir::isNetWriteSlot(d_, place.bits.slot),
+             slot.kind == sir::SlotKind::Nettype,
+             vpiKindOf(place.bits.slot)});
+    }
+    vpiAttributes(declaration, vpi_.interconnect(std::move(info), std::move(places)));
 }
 // P6 M7: the path declarations and timing checks of each instance, with
 // their terms (VPI_SPEC.md, "Module paths, timing checks and their delays").
@@ -774,6 +834,10 @@ bool prepareVpi() {
                 case sir::ForeignScopeKind::Assertion: info.kind = vpiAssertion; break;
                 case sir::ForeignScopeKind::Nettype: info.kind = vpiNettypeDecl; break;
                 case sir::ForeignScopeKind::None:
+                    if (sir::isInterconnect(declaration)) {
+                        vpiConnectedNet(declaration, std::move(info));
+                        continue;
+                    }
                     if (!declaration.members.empty()) {
                         const bool net = ofNet(row);
                         info.elementKind = declaredType(declaration.variable, false, false, net);
@@ -858,17 +922,13 @@ bool prepareVpi() {
         info.binding.net = slot.kind != sir::SlotKind::Var;
         info.binding.netWritable = declaration.netWritable;
         info.binding.atomic = slot.kind == sir::SlotKind::Nettype;
+        info.netType = vpiKindOf(declaration.slot);
         info.binding.slot = {kernelSlot(declaration.slot), 0, 0, info.type.width};
         info.binding.rootWidth = info.type.width;
         for (const auto& dim : slot.dims)
             info.dimensions.emplace_back(dim.left, dim.right);
-        const auto owner = declared[row] = vpi_.object(std::move(info));
-        for (const auto& attribute : declaration.attributes) {
-            const auto& constant = d_.constant(attribute.value);
-            vpi_.attribute(
-                owner, attribute.name,
-                {foreignType(constant.type), chunks(Operand::constant(attribute.value))});
-        }
+        declared[row] = vpi_.object(std::move(info));
+        vpiAttributes(declaration, declared[row]);
     }
     // Inner structures first: their rows come after those around them.
     for (auto row = d_.foreignObjects.size(); row-- > 0;) {

@@ -277,6 +277,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 | ネット、ネットの配列の要素、構造体のネットのメンバーと、それらのビット、部分選択 | できる | できる |
 | データ型が整数型か実数型の、ユーザー定義の nettype のネット | 全体ならできる | 全体ならできる |
 | nettype のネットのビット、要素、メンバー | できない。このネットは全体で書く（6.6.7） | できない。文でもできない |
+| ビットが 1 本のネットの中にある、interconnect のネット、その配列の要素とビット | そのネットと同じ | そのネットと同じ |
 | 変数、変数の配列の要素 | できる | できる |
 | パックされた変数のビット、部分選択、メンバー | できる | できない。文でもできない |
 | 文字列の変数、要素、プロパティ | できる。遅延モードは設計の変数だけ | できない |
@@ -333,7 +334,22 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **ネットのプロパティ（37.16）。** `vpiNetType`、`vpiNetDeclAssign`、`vpiImplicitDecl`、`vpiExplicitScalared`、`vpiExplicitVectored`、`vpiStrength0`、`vpiStrength1`、`vpiChargeStrength` は宣言に従い、ネットの一部はネットの値を持ちます。強度は、宣言に代入がなければ `vpiUndefined` です。`vpiChargeStrength` は、`trireg` 以外では `vpiUndefined` です。暗黙のネットの行番号は 0 です。
 
-**構造体のネットと、ユーザー定義の nettype のネット（37.16。2026-12-25 に、推奨の選択肢に対するメンテナーの継続的な承認のもとで承認、[提案](../notes/nettypes-proposal.ja.md)）。** ネットは、データ型が与える型を持ちます（`vpiStructNet`、`vpiUnionNet`、`vpiRealNet`、`vpiBitNet` など）。ネットの配列は、共用体の中のものも含めて `vpiNetArray` で、その要素は `vpiNet` で得られます。アンパック構造体のネットのメンバーはネットなので、ほかのネットと同じように読み、監視し、書き込めます。nettype のネットと、その要素とメンバーの `vpiNetType` は `vpiNettypeNet` です。
+**構造体のネットと、ユーザー定義の nettype のネット（37.16。2026-12-25 に、推奨の選択肢に対するメンテナーの継続的な承認のもとで承認、[提案](../notes/nettypes-proposal.ja.md)）。** ネットは、データ型が与える型を持ちます（`vpiStructNet`、`vpiUnionNet`、`vpiRealNet`、`vpiBitNet` など）。ネットの配列は、共用体の中のものも含めて `vpiNetArray` で、その要素は `vpiNet` で得られます。アンパック構造体のネットのメンバーはネットなので、ほかのネットと同じように読み、監視し、書き込めます。nettype のネットと、その配列の要素の `vpiNetType` は `vpiNettypeNet` です。このネットの一部、つまりメンバー、データ型の要素、ビットの `vpiNetType` は `vpiNettypeNetSelect` です。ドライバーはネット全体を駆動するので、一部の `vpiDriver` と `vpiLocalDriver` の反復は NULL を返します（詳細 11）。
+
+**nettype の宣言（37.23。2026-12-25 に、メンテナーの継続的な承認のもとで承認）。** インスタンスとそのほかのスコープは、宣言した nettype を、反復 `vpiNettypeDecl` でソースの順に返します。37.10 と 37.85 の図は、この関係を `vpiNetTypedef` と呼びますが、附属書 K と M のヘッダーには、この名前の番号がありません。そのため、オブジェクトの型で指定します。それぞれが、名前、宣言の位置、三つの関係を持ちます。`vpiTypespec` はネットのデータ型、`vpiWith` はネットを解決する関数（なければ NULL）、`vpiNetTypedefAlias` は、別名の元の nettype（6.6.7。別名でなければ NULL）です。別名は、元の nettype のデータ型と関数を持ちます。
+
+**`interconnect` のネット（37.16、37.24。2026-12-25 に、メンテナーの継続的な承認のもとで承認）。** このネットは、自分の型を持ちません（6.6.8）。ほかのことは、つながる相手で決まります。
+
+| オブジェクト | 型と部分 | `vpiTypespec`、`vpiSize`、値 |
+| --- | --- | --- |
+| `interconnect n` | `vpiInterconnectNet`。メンバー、要素、ビット、範囲は、つながる相手の型のもので、どれも interconnect のネット | つながる相手のもの（詳細 13 と 24）。ネットにつながっていなければ、NULL、0、値なし |
+| `interconnect a [0:3]` | `vpiInterconnectArray`。`vpiElement` は、要素を一次元ずつ返す | NULL、要素の数、値なし（詳細 13、24、30） |
+| `interconnect [3:0] v` | `vpiPacked` が真の `vpiInterconnectArray`。`vpiElement` はビットを返す | 配列と同じ |
+
+- `vpiNetType` は、どれも `vpiInterconnect` です。`vpiResolvedNetType` は、シミュレーションでそれにあたるネットの種別です（詳細 12）。
+- **`vpiSimNet`（詳細 20）。** ポート、`alias`、interconnect のネットがつなぐネットは 1 本のネットで、どれも同じオブジェクトを返します。それは、interconnect のネットより、型を持つネットを先に、次に幅の広いものを先に、次に設計の順で選んだ、最初のネットです。ビットと要素は、そのネットの対応する部分を返します。ビット全体を持つ一つのオブジェクトがなければ、NULL を返します。要素が複数のネットに属する配列や、並びの違う配列です。プリミティブの端子だけ、またはネットの部分選択だけにつながる interconnect のネットでは、それ自身がこのオブジェクトです。
+- ビットが 1 本のネットの中にあるネットと要素は、そのネットと同じように、読み、書き、変化を知らせます。複数のネットにまたがるときは、値は各ビットにあり、全体にはありません。interconnect のネットの配列には、書き込みも `force` もできません。
+- `vpi_iterate(vpiNet, scope)` には、これらのネットは現れません。`vpiInterconnectNet` と `vpiInterconnectArray` で得られます。IEEE 1364 の版のアプリケーション（36.12）には、`vpiNet` と `vpiNetArray` に見えます。
 
 **まだ提供しないもの。** 入力ポートの遅延です（V8）。汎用インターフェースの `vpiRefObj` は、接続されたインターフェースを持ちます。
 
@@ -346,7 +362,8 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 | オブジェクト | 一つ | 複数 | 箇条 |
 | --- | --- | --- | --- |
 | ネット、変数、パラメータ、ポート、`vpiIODecl`、メンバー、配列の要素、名前付きイベントとその配列、キャスト、代入パターン | `vpiTypespec` | | 37.13 から 37.17、37.28、37.59 |
-| インスタンスとそのほかのスコープ | | `vpiTypedef`、`vpiTypespec`。インスタンスは `vpiParamAssign`、`vpiDefParam` も | 37.10、37.12、37.28 |
+| インスタンスとそのほかのスコープ | | `vpiTypedef`、`vpiTypespec`、`vpiNettypeDecl`。インスタンスは `vpiParamAssign`、`vpiDefParam` も | 37.10、37.12、37.23、37.28 |
+| `vpiNettypeDecl` | `vpiTypespec`、`vpiWith`、`vpiNetTypedefAlias` | | 37.23 |
 | すべての typespec | `vpiTypedefAlias`、`vpiInstance` | | 37.25 |
 | `vpiLogicTypespec`、`vpiBitTypespec`、`vpiPackedArrayTypespec`、`vpiArrayTypespec` | `vpiElemTypespec`、`vpiLeftRange`、`vpiRightRange`。連想配列は `vpiIndexTypespec` も | `vpiRange` | 37.25 |
 | `vpiEnumTypespec` | `vpiBaseTypespec` | `vpiEnumConst` | 37.25 |

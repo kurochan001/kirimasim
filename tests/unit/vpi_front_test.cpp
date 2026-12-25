@@ -1,5 +1,6 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include "kirimasim/analysis/values.h"
 #include "kirimasim/front/front.h"
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/sir/strength.h"
@@ -442,6 +443,99 @@ endmodule
         }
         EXPECT_FALSE(s::verify(bad).empty()) << fault;
     }
+}
+
+// 6.6.8, 37.24: an interconnect net has no storage; its row says where its
+// bits are.
+TEST(VpiFront, PlacesOfInterconnectNetsAreVerified) {
+    Source source(R"(
+module leaf(input wire [3:0] p);
+endmodule
+module top;
+    wire [3:0] w;
+    logic [3:0] v;
+    interconnect [3:0] vector;
+    interconnect whole;
+    interconnect pair [0:1];
+    assign w = 4'd5;
+    initial v = 4'd6;
+    leaf a(vector), b(whole), c(pair[0]), d(pair[1]);
+endmodule
+)");
+    auto compiled = compile(source, {});
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    const auto& objects = compiled.design().foreignObjects;
+    const auto position = [&](std::string_view name) {
+        return static_cast<std::size_t>(std::ranges::find(objects, name, &s::ForeignObject::name) -
+                                        objects.begin());
+    };
+    const auto vector = position("top.vector"), whole = position("top.whole"),
+               pair = position("top.pair"), net = position("top.w"), variable = position("top.v");
+    for (const auto at : {vector, whole, pair, net, variable})
+        ASSERT_LT(at, objects.size());
+    ASSERT_EQ(objects[vector].places.size(), 1U);
+    ASSERT_EQ(objects[whole].places.size(), 1U);
+    ASSERT_EQ(objects[pair].places.size(), 2U);
+    EXPECT_EQ(objects[vector].variable, s::ForeignVariableKind::InterconnectVector);
+    EXPECT_EQ(objects[whole].variable, s::ForeignVariableKind::Interconnect);
+    EXPECT_EQ(objects[vector].slot, s::kNone);
+    ASSERT_TRUE(s::verify(compiled.design()).empty());
+    for (unsigned fault = 0; fault < 17; ++fault) {
+        auto bad = compiled.design();
+        auto& rows = bad.foreignObjects;
+        auto& first = rows[vector].places.front();
+        switch (fault) {
+            case 0: std::swap(rows[pair].places[0], rows[pair].places[1]); break;
+            case 1: rows[pair].places[1].element = 2; break;
+            case 2: rows[pair].places[1] = rows[pair].places[0]; break;
+            case 3: first.lsb = 1; break;
+            case 4: first.bits.width = 0; break;
+            case 5: first.bits.width = 5; break;
+            case 6: first.bits.slot = rows[variable].slot; break;
+            case 7:
+                first.bits.slot = s::SlotId{static_cast<std::uint32_t>(bad.slots.size())};
+                break;
+            case 8: first.bits.firstElem = 1; break;
+            case 9: first.bits.numElems = 0; break;
+            case 10: rows[vector].packedRanges.clear(); break;
+            case 11: rows[pair].packedRanges = {{3, 0}}; break;
+            case 12: rows[pair].dims = {{0, INT64_MAX}}; break;
+            case 13: rows[whole].netWritable = true; break;
+            case 14: rows[net].places = rows[whole].places; break;
+            case 15: rows[whole].places.front().bits.lsb = 1; break;
+            default: rows[whole].slot = rows[net].slot; break;
+        }
+        EXPECT_FALSE(s::verify(bad).empty()) << fault;
+    }
+}
+
+// A net that connects terminals alone has no declaration with a type
+// (23.3.3.7.2), but VPI reads it through its places.
+TEST(VpiFront, BitsOfInterconnectNetsAreSeenFromOutside) {
+    Source source(R"(
+module top;
+    interconnect n;
+    buf (n, 1'b1);
+    not (o, n);
+endmodule
+)");
+    auto compiled = compile(source, {});
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    const auto& objects = compiled.design().foreignObjects;
+    const auto net = std::ranges::find(objects, std::string_view("top.n"), &s::ForeignObject::name);
+    ASSERT_NE(net, objects.end());
+    ASSERT_EQ(net->places.size(), 1U);
+    const auto slot = net->places.front().bits.slot;
+    EXPECT_EQ(std::ranges::find(objects, slot, &s::ForeignObject::slot), objects.end());
+    const auto checked = s::verifyDesign(compiled.design());
+    if (!checked.verified) FAIL() << "the design is refused";
+    const auto facts = kirimasim::analysis::analyzeValues(*checked.verified, false);
+    const auto fact = std::ranges::find_if(facts, [&](const auto& at) {
+        return at.site.kind == kirimasim::analysis::SiteKind::Slot && at.site.row == slot.index();
+    });
+    ASSERT_NE(fact, facts.end());
+    EXPECT_TRUE(
+        std::ranges::contains(fact->preserve, kirimasim::analysis::PreserveReason::Foreign));
 }
 
 TEST(VpiFront, EveryReferenceOfTheObjectModelIsVerified) {

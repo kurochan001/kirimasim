@@ -103,7 +103,8 @@ public:
             [&](auto&, const ast::PrimitiveInstanceSymbol& gate) {
                 guarded(gate, [&] { terminals(gate); });
             }));
-        if (cells_.empty()) return;
+        for (const auto* symbol : lowerer_.interconnectNets_)
+            static_cast<void>(net(*symbol));
         size();
         joinLeaves();
         findTyped();
@@ -153,6 +154,7 @@ private:
         std::vector<std::uint32_t> nets;      ///< Of a nettype.
         bool elements = false;                ///< An array, whose elements the parts are.
         const ast::NetSymbol* net = nullptr;  ///< The net that they are all of, if one.
+        const ast::Type* type = nullptr;
         slang::SourceLocation at;
     };
     /// An input port that an expression is connected to, which is a continuous
@@ -181,6 +183,8 @@ private:
     std::map<std::uint32_t, std::uint32_t> netOf_;
     /// The slots that whole nets have.
     std::map<sir::SlotId, InterconnectView> views_;
+    /// The type of what is one, by the roots of its bits.
+    std::map<std::vector<std::uint32_t>, const ast::Type*> types_;
 
     template <typename F> static void guarded(F&& lower) {
         try {
@@ -395,6 +399,7 @@ private:
         // The width of each element; how many a declaration has is slang's
         // check of the connection.
         typed.elements = elements;
+        typed.type = &type;
         const auto count = elements ? typed.parts.size() : 1;
         const bool whole = !typed.nets.empty();
         const auto size = whole ? typed.nets.size() : typed.bits.size();
@@ -698,6 +703,11 @@ private:
             leaves = leavesOf(typed.parts);
         if (leaves.size() != (typed.nets.empty() ? typed.bits.size() : typed.nets.size()))
             mismatch(typed.parts, typed.at);
+        if (typed.elements)
+            for (const auto& part : typed.parts)
+                typeOf(part, *elementsOf(*typed.type).first);
+        else if (typed.parts.size() == 1)
+            typeOf(typed.parts.front(), *typed.type);
         if (!typed.nets.empty()) {
             for (std::size_t k = 0; k < typed.nets.size(); ++k) {
                 const auto [at, added] = netOf_.try_emplace(rootOf(leaves[k]), typed.nets[k]);
@@ -712,6 +722,17 @@ private:
         if (typed.net != nullptr && !typed.bits.empty())
             views_.try_emplace(typed.bits.front().slot,
                                InterconnectView{&typed.net->getType(), typed.net});
+    }
+
+    std::vector<std::uint32_t> rootsOf(std::uint32_t cell) {
+        auto roots = leavesOf({{cell, nullptr, 0}});
+        for (auto& leaf : roots)
+            leaf = rootOf(leaf);
+        return roots;
+    }
+    void typeOf(const Part& part, const ast::Type& type) {
+        if (cells_[part.cell].whole || wholeCell(part))
+            types_.try_emplace(rootsOf(part.cell), &type);
     }
 
     void joinBit(std::uint32_t leaf, const sir::SlotRange& bit, slang::SourceLocation sl) {
@@ -736,15 +757,18 @@ private:
         slot.instance = lowerer_.declaringInstance(*cell.net).value_or(lowerer_.instance_);
         const auto id = static_cast<sir::SlotId>(lowerer_.design_.slots.size());
         lowerer_.design_.slots.push_back(std::move(slot));
+        views_.emplace(id, InterconnectView{&bitsType(cell), nullptr});
+        for (std::uint32_t bit = 0; bit < cell.width; ++bit)
+            joinBit(cell.firstLeaf + bit, {id, 0, 1, bit, 1}, cell.net->location);
+    }
+
+    /// The type of the bits of a cell of which nothing more is known.
+    static const ast::Type& bitsType(const Cell& cell) {
         auto& compilation = cell.net->getParentScope()->getCompilation();
-        const auto& type = cell.width == 1
-                               ? compilation.getLogicType()
+        return cell.width == 1 ? compilation.getLogicType()
                                : compilation.getType(static_cast<slang::bitwidth_t>(cell.width),
                                                      slang::bitmask<ast::IntegralFlags>(
                                                          ast::IntegralFlags::FourState));
-        views_.emplace(id, InterconnectView{&type, nullptr});
-        for (std::uint32_t bit = 0; bit < cell.width; ++bit)
-            joinBit(cell.firstLeaf + bit, {id, 0, 1, bit, 1}, cell.net->location);
     }
 
     std::vector<sir::SlotRange> typedBits(const Parts& parts) {
@@ -798,7 +822,9 @@ private:
     void names() {
         // One that is a whole net has the storage of the net, by which a
         // waveform and VPI find it.
-        for (const auto& [symbol, row] : nets_) {
+        for (const auto* symbol : lowerer_.interconnectNets_) {
+            const auto& row = nets_.at(symbol);
+            places(*symbol, row);
             const auto& first = cells_[row.firstCell];
             if (first.whole || first.width == 0) continue;
             const auto at = bitsOf_.find(rootOf(first.firstLeaf));
@@ -825,11 +851,46 @@ private:
         }
     }
 
+    /// Where the bits of a declaration are, for VPI.
+    void places(const ast::NetSymbol& symbol, const Net& row) {
+        auto& shown = lowerer_.interconnects_[&symbol];
+        shown.symbol = &symbol;
+        shown.packed = row.packed;
+        for (std::uint32_t k = 0; k < row.cells; ++k) {
+            const auto at = row.firstCell + k;
+            const auto& cell = cells_[at];
+            const auto first = shown.places.size();
+            if (cell.whole) {
+                if (const auto net = netOf_.find(rootOf(cell.firstLeaf)); net != netOf_.end())
+                    if (const auto bits = lowerer_.nettypeBits(net->second))
+                        shown.places.push_back({k, 0, *bits});
+            } else
+                for (std::uint32_t bit = 0; bit < cell.width; ++bit) {
+                    const auto found = bitsOf_.find(rootOf(cell.firstLeaf + bit));
+                    if (found == bitsOf_.end()) continue;
+                    const auto& here = found->second.front();
+                    if (shown.places.size() > first) {
+                        auto& [element, lsb, bits] = shown.places.back();
+                        if (bits.slot == here.slot && bits.firstElem == here.firstElem &&
+                            bits.lsb + bits.width == here.lsb && lsb + bits.width == bit) {
+                            ++bits.width;
+                            continue;
+                        }
+                    }
+                    shown.places.push_back({k, bit, here});
+                }
+            const auto type = types_.find(rootsOf(at));
+            shown.types.push_back(type != types_.end()           ? type->second
+                                  : shown.places.size() == first ? nullptr
+                                                                 : &bitsType(cell));
+        }
+    }
+
     std::map<std::pair<const ast::NetSymbol*, sir::SlotId>, std::uint64_t> delayedBits_;
 };
 
 void Lowerer::resolveInterconnects(const ast::RootSymbol& root) {
-    if (!hasInterconnects_) return;
+    if (interconnectNets_.empty()) return;
     Interconnects(*this).resolve(root);
 }
 

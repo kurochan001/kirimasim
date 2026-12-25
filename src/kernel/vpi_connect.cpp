@@ -626,6 +626,10 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::connections(vpiHandle reference
     if (!fixed) place.take(subject, context.store());
     // 37.21: what is local is a question for a net.
     if (!place.net && (relation == vpiLocalDriver || relation == vpiLocalLoad)) return std::nullopt;
+    // 37.16, detail 11.
+    if (place.net && (relation == vpiDriver || relation == vpiLocalDriver) &&
+        modelUsual(reference, vpiNetType) == vpiNettypeNetSelect)
+        return std::vector<vpiHandle>{};
     // 37.16, detail 5: which primitives and assignments a vector net meets is
     // a question for each of its bits.
     if ((relation == vpiPrimTerm || relation == vpiContAssign) && place.net && !place.bit()) {
@@ -727,6 +731,18 @@ vpiHandle Vpi::Impl::portBit(vpiHandle port, std::span<const PLI_INT32> indices)
     return modelCopy(bit, port, chosen.binding.slot.lsb - whole.binding.slot.lsb);
 }
 
+bool Vpi::Impl::nettypePart(vpiHandle part, const Object& net) {
+    // An element of an array of nets of a nettype is such a net itself: it has
+    // the type of the nettype. A part of one has another.
+    const auto* source = modelOf(net);
+    const auto types =
+        source ? modelTargets(*source, nullptr, vpiNettypeDecl) : std::vector<vpiHandle>{};
+    if (types.empty()) return false;
+    const auto whole = modelRelation(types.front(), vpiTypespec);
+    const auto own = modelRelation(part, vpiTypespec);
+    return !whole || !*whole || !own || *own != *whole;
+}
+
 std::optional<PLI_INT32> Vpi::Impl::modelUsual(vpiHandle handle, PLI_INT32 property) {
     const auto* object = get(handle);
     if (!object) return std::nullopt;
@@ -789,13 +805,31 @@ std::optional<PLI_INT32> Vpi::Impl::modelUsual(vpiHandle handle, PLI_INT32 prope
         default: return std::nullopt;
     }
     // A part of a net has what its declaration gives the net.
-    const auto declared = property == vpiResolvedNetType ? vpiNetType : property;
+    if (property == vpiResolvedNetType) {
+        // 37.16, detail 12.
+        const auto at = info(handle);
+        const auto whole = at.structure && !at.structure->members.empty()
+                               ? at.structure->members.front()
+                               : nullptr;
+        const auto type = whole ? get(whole)->info.netType : at.netType;
+        if (at.interconnect.is() && (type == 0 || type == vpiNettypeNet))
+            if (const auto net = simulated(handle); net && net != handle)
+                return modelUsual(net, property);
+        return type == 0 || (type == vpiNettypeNet && !at.interconnect.is())
+                   ? modelUsual(handle, vpiNetType)
+                   : std::optional(type);
+    }
     for (auto at = handle; at;) {
         const auto* part = get(at);
-        if (const auto number = modelNumber(*part, declared)) return number;
+        if (const auto number = modelNumber(*part, property)) {
+            // 37.16, detail 11.
+            if (*number == vpiNettypeNet && at != handle && nettypePart(handle, *part))
+                return vpiNettypeNetSelect;
+            return number;
+        }
         at = part->parent;
     }
-    if (declared == vpiNetType) return vpiWire;
+    if (property == vpiNetType) return vpiWire;
     return property == vpiStrength0 || property == vpiStrength1 || property == vpiChargeStrength
                ? vpiUndefined
                : 0;

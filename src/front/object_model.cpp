@@ -592,6 +592,7 @@ private:
             }
             case K::ClassType:
             case K::GenericClassDef: link(scope, 0, classRow(member)); return true;
+            case K::NetType: nettype(member.as<ast::NetType>(), scope); return true;
             case K::Property:
             case K::Sequence:
             case K::LetDecl: {
@@ -605,6 +606,16 @@ private:
             }
             default: return false;
         }
+    }
+    /// 37.23: a nettype has the type of its nets and the function that
+    /// resolves them, and may be another name of a nettype (6.6.7).
+    void nettype(const ast::NetType& type, Row scope) {
+        const auto row = within(type, scope, vpi::NettypeDecl);
+        link(row, vpi::Typespec, typespec(type.getDataType()));
+        if (const auto* with = type.getResolutionFunction())
+            link(row, vpi::With, declared(*with, vpi::Function));
+        if (const auto* target = type.getAliasTarget())
+            link(row, vpi::NetTypedefAlias, declared(*target, vpi::NettypeDecl));
     }
     /// 37.12, detail 4: what a scope uses of the packages it imports from.
     void imports(const ast::Scope& owner, Row scope) {
@@ -803,10 +814,27 @@ private:
         }
         return row;
     }
+    /// 37.24, detail 1: an interconnect net has the type of what it is
+    /// connected to. An array has none, and its row says those of its
+    /// elements, in order: of the ones that are connected, or, with packed
+    /// dimensions, the one type that they all have.
+    void connectedTypes(Row row, const Lowerer::InterconnectNet& net) {
+        const bool array = net.packed != nullptr || net.symbol->getType().isUnpackedArray();
+        if (net.packed != nullptr) {
+            const auto& scope = *net.symbol->getParentScope();
+            link(row, vpi::ElemTypespec, typespec(scope.getCompilation().getLogicType()));
+            return;
+        }
+        for (const auto* type : net.types)
+            if (type != nullptr)
+                link(row, array ? vpi::ElemTypespec : vpi::Typespec, typespec(*type));
+    }
     /// What the declaration of an object says of its type and its value.
     void typed(Row row, const ast::Symbol& symbol) {
         const auto* value = symbol.as_if<ast::ValueSymbol>();
         if (value == nullptr || symbol.kind == ast::SymbolKind::Genvar) return;
+        if (const auto net = l_.interconnects_.find(&symbol); net != l_.interconnects_.end())
+            return connectedTypes(row, net->second);
         link(row, vpi::Typespec, declaredType(*value));
         if (const auto* constant = symbol.as_if<ast::EnumValueSymbol>()) {
             const auto& shape = value->getType();
@@ -3571,6 +3599,9 @@ private:
         using Hint = ast::NetSymbol::ExpansionHint;
         const auto row = declared(symbol, vpi::Net);
         if (type != vpi::Wire) number(row, vpi::NetType, type);
+        // No arrow leads there; the kernel tells such a net from a part of it.
+        if (type == vpi::NettypeNet)
+            link(row, vpi::NettypeDecl, declared(symbol.netType, vpi::NettypeDecl));
         if (symbol.isImplicit) {
             number(row, vpi::ImplicitDecl, 1);
             number(row, vpi::LineNo, 0);

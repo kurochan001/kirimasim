@@ -179,8 +179,11 @@ std::vector<ValueFact> analyzeValues(const sir::VerifiedDesign& verified, bool w
     if (waveform)
         for (const auto& item : d.dumpVars)
             dumped[sir::physicalSlot(d, item.slot).index()] = true;
-    for (const auto& item : d.foreignObjects)
+    for (const auto& item : d.foreignObjects) {
         if (item.slot != sir::kNone) foreign[sir::physicalSlot(d, item.slot).index()] = true;
+        for (const auto& place : item.places)
+            foreign[sir::physicalSlot(d, place.bits.slot).index()] = true;
+    }
     for (std::uint32_t i = 0; i < d.slots.size(); ++i)
         if ((d.slots[i].flags & sir::kForceTarget) != 0)
             forced[sir::physicalSlot(d, sir::SlotId{i}).index()] = true;

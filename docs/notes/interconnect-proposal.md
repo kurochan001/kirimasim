@@ -56,8 +56,8 @@ The whole of it is in `src/front/lower_interconnect.cpp`: it collects the connec
 
 ## Outside of this part
 
-These are reported as unsupported: a delay on such a net when it connects a part of another net, nets of a nettype, or nets with delays of their own; nets of different types. In waveforms and VPI, a net that stands for a whole net has its name and value there. One that is made of parts of others, or that is connected to nothing, does not appear yet.
+These are reported as unsupported: a delay on such a net when it connects a part of another net, nets of a nettype, or nets with delays of their own; nets of different types. In waveforms, a net that stands for a whole net has its name and value there. One that is made of parts of others, or that is connected to nothing, does not appear. VPI has all of them, as `vpiInterconnectNet` and `vpiInterconnectArray` ([VPI_SPEC](../spec/VPI_SPEC.md#connections)).
 
 ## Tests
 
-`tests/cli/run_interconnect_tests.py` writes each random design twice, with `interconnect` and with nets of the type, and compares the output in both tiers: eight types, scalars, vectors and arrays, ports in both directions, levels of hierarchy, generate blocks, aliases and delays. Fixed designs cover gates and arrays of them, selects, expressions at input ports, and what is reported.
+`tests/cli/run_interconnect_tests.py` writes each random design twice, with `interconnect` and with nets of the type, and compares the output in both tiers: eight types, scalars, vectors and arrays, ports in both directions, levels of hierarchy, generate blocks, aliases and delays. Fixed designs cover gates and arrays of them, selects, members of structures, expressions at input ports, and what is reported. `tests/cli/run_vpi_interconnect_tests.py` compares what VPI gives of random designs with a model of the connections.

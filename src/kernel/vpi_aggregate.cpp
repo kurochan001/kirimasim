@@ -201,7 +201,8 @@ vpiHandle Vpi::Impl::packedMember(vpiHandle whole, std::uint32_t field) {
     const auto* source = get(whole);
     const bool named = source->named;
     auto part = info(whole);
-    if (!part.binding.isSlot && !part.binding.read && part.steps.empty()) {
+    if (!part.binding.isSlot && !part.binding.read && part.steps.empty() &&
+        !part.interconnect.is()) {
         fail("VPI member of a structure without a value");
         return nullptr;
     }
@@ -213,6 +214,7 @@ vpiHandle Vpi::Impl::packedMember(vpiHandle whole, std::uint32_t field) {
             return reinterpret_cast<vpiHandle>(objects[found->second].get());
     part.leafName = row.name;
     part.binding.slot.lsb += static_cast<std::uint32_t>(*offset);
+    part.interconnect.lsb += static_cast<std::uint32_t>(*offset);
     part.type.width = part.binding.slot.width = static_cast<std::uint32_t>(*size);
     part.type.signedValue = numbered(row, vpiSigned).value_or(0) != 0;
     part.indexed = part.packedSelection = part.entry = part.selected = false;
@@ -232,6 +234,10 @@ vpiHandle Vpi::Impl::packedMember(vpiHandle whole, std::uint32_t field) {
     if (!part.dimensions.empty()) {
         part.elementKind = std::exchange(part.kind, part.binding.net ? vpiNetArray : vpiArrayVar);
         part.overlaid = true;
+    }
+    if (part.interconnect.is()) {
+        part.kind = part.elementKind = vpiInterconnectNet;
+        connectStorage(part);
     }
     Object made;
     made.kind = Kind::Bound;
@@ -281,10 +287,18 @@ vpiHandle Vpi::Impl::storedMember(vpiHandle whole, std::size_t position, std::ui
     return add(std::move(made));
 }
 
+int Vpi::Impl::typedKind(vpiHandle whole) {
+    const auto kind = info(whole).kind;
+    if (kind != vpiInterconnectNet) return kind;
+    // 37.24, detail 1: as the net that it is connected to.
+    const auto type = typeOf(whole);
+    return type < model.size() ? vpiDeclaredType(model[type].type, true) : kind;
+}
+
 std::optional<std::vector<vpiHandle>> Vpi::Impl::members(vpiHandle whole, std::string_view only) {
     const auto* object = get(whole);
     if (!object || object->kind == Kind::Model || !info(whole).dimensions.empty() ||
-        !structured(info(whole).kind))
+        !structured(typedKind(whole)))
         return std::nullopt;
     const bool stored = object->info.structure.has_value();
     std::vector<vpiHandle> found;
@@ -301,6 +315,7 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::members(vpiHandle whole, std::s
 
 std::optional<std::vector<vpiHandle>> Vpi::Impl::elements(vpiHandle whole) {
     const auto at = info(whole);
+    if (at.interconnect.is()) return interconnectElements(whole);
     if (!at.dimensions.empty() || !packedArray(at.kind)) return std::nullopt;
     std::vector<vpiHandle> found;
     for (auto i = at.left;; i += at.left <= at.right ? 1 : -1) {
@@ -315,11 +330,12 @@ std::vector<vpiHandle> Vpi::Impl::ranges(vpiHandle whole) {
     const auto at = info(whole);
     // 37.16, detail 1, and 37.17, detail 4: a structure has no range, and the
     // bits of an element that is a structure or an enumeration are none.
-    if (at.dimensions.empty() && structured(at.kind)) return {};
+    const auto kind = typedKind(whole);
+    if (at.dimensions.empty() && structured(kind)) return {};
     auto bounds = at.dimensions;
     std::vector<std::uint32_t> declared;
     const bool container = at.managed && elementType(at) == vpiArrayVar;
-    if (container || (bounds.empty() && packedArray(at.kind)))
+    if (container || (bounds.empty() && packedArray(kind)))
         declared = typeParts(typeOf(whole), vpiRange);
     if (container) {
         // 37.22: only the first dimension of a container has bounds, while
@@ -331,7 +347,7 @@ std::vector<vpiHandle> Vpi::Impl::ranges(vpiHandle whole) {
                 bounds.emplace_back(0, static_cast<std::int64_t>(*size) - 1);
     } else if (bounds.empty() && !at.scalar && !at.type.real && at.type.width > 0) {
         bounds = at.packedRanges;
-        if (packedArray(at.kind) && declared.size() < bounds.size()) bounds.resize(declared.size());
+        if (packedArray(kind) && declared.size() < bounds.size()) bounds.resize(declared.size());
         if (bounds.empty()) bounds.emplace_back(at.left, at.right);
     }
     std::vector<vpiHandle> found;
@@ -358,6 +374,7 @@ std::optional<PLI_INT32> Vpi::Impl::aggregateNumber(vpiHandle handle, PLI_INT32 
     if (!object || object->kind == Kind::Model) return std::nullopt;
     const auto at = info(handle);
     const bool whole = at.dimensions.empty();
+    if (property == vpiPacked && at.kind == vpiInterconnectArray) return whole ? 1 : 0;
     const int kind = whole ? at.kind : elementType(at);
     if (!netType(kind) && !variableType(kind) && kind != vpiArrayVar) return std::nullopt;
     const bool element = whole && at.packedSelection;

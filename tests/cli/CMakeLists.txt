@@ -758,6 +758,17 @@ add_test(NAME cli/vpi_containers
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER} --matrix container)
 set_tests_properties(cli/vpi_containers PROPERTIES LABELS Cli TIMEOUT 900)
 
+# IEEE 1800-2023 37.16, 37.23 and 37.24: declarations of nettypes with the nets
+# that have them, and interconnect nets with the net that each is simulated as.
+add_test(NAME cli/vpi_nettypes
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_nettype_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_nettypes PROPERTIES LABELS Cli TIMEOUT 900)
+add_test(NAME cli/vpi_interconnects
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_interconnect_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_interconnects PROPERTIES LABELS Cli TIMEOUT 900)
+
 # P5 V8d (IEEE 1800-2023 37.13, 38.10, 38.32): the delays of paths, checks,
 # primitives, assignments and ports, read and written, with min:typ:max.
 add_test(NAME cli/vpi_object_delays

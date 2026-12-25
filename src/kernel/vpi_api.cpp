@@ -57,7 +57,7 @@ struct ScopeRow {
 bool sameType(PLI_INT32 relation, const VpiObjectInfo& o) {
     return o.kind == relation && !array(o);
 }
-constexpr std::array<ScopeRow, 60> scopeRows{{
+constexpr std::array<ScopeRow, 62> scopeRows{{
     {vpiPropertyDecl, false, sameType},
     {vpiAssertion, false, sameType},
     {vpiClassDefn, false, sameType},
@@ -105,7 +105,13 @@ constexpr std::array<ScopeRow, 60> scopeRows{{
     {vpiUnionNet, false, sameType},
     {vpiPackedArrayNet, false, sameType},
     {vpiNetArray, false,
-     [](PLI_INT32, const VpiObjectInfo& o) { return array(o) && o.binding.net; }},
+     [](PLI_INT32, const VpiObjectInfo& o) {
+         return array(o) && o.binding.net && o.kind != vpiInterconnectArray;
+     }},
+    {vpiInterconnectNet, false,
+     [](PLI_INT32, const VpiObjectInfo& o) { return o.kind == vpiInterconnectNet; }},
+    {vpiInterconnectArray, false,
+     [](PLI_INT32, const VpiObjectInfo& o) { return o.kind == vpiInterconnectArray; }},
     {vpiReg, false, sameType},
     {vpiBitVar, false, sameType},
     {vpiByteVar, false, sameType},
@@ -528,6 +534,14 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
             }
             return vpiHandle{};
         }
+        if (relation == vpiSimNet) {
+            // 37.16, detail 20.
+            if (!h.info(reference).binding.net) {
+                h.fail("VPI simulated net of an object that is no net");
+                return vpiHandle{};
+            }
+            return h.simulated(reference);
+        }
         if (relation != vpiScope && relation != vpiParent) {
             h.fail("unsupported VPI handle relation");
             return vpiHandle{};
@@ -592,7 +606,7 @@ bool legacyVariable(int kind) {
 int editionType(Edition edition, const VpiObjectInfo& info) {
     if (info.selected) return vpiVarSelect;
     if (edition == Edition::SV) return info.kind;
-    if (netType(info.kind)) return vpiNet;
+    if (netType(info.kind)) return array(info) ? vpiNetArray : vpiNet;
     if (variableArray(info) && legacyVariable(info.elementKind)) return info.elementKind;
     if (edition == Edition::V1995 || edition == Edition::V2001) {
         if (memory(info)) return vpiMemory;
@@ -723,7 +737,7 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                  info.kind != vpiPackedArrayVar))
                 return vpiHandle{};
             std::vector<vpiHandle> level{parent};
-            while (!packedBit(h.info(level.front()))) {
+            while (!packedBit(h.info(level.front())) && !h.info(level.front()).scalar) {
                 iterator.items.clear();
                 for (const auto container : level) {
                     const auto [left, right] =
@@ -883,7 +897,8 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
             const auto count = static_cast<std::uint64_t>(std::abs(info.left - info.right)) + 1;
             const bool parts = info.kind == vpiPackedArrayVar || info.kind == vpiPackedArrayNet;
             if (info.type.real ||
-                (!info.binding.isSlot && !info.binding.read && info.steps.empty()) ||
+                (!info.binding.isSlot && !info.binding.read && info.steps.empty() &&
+                 !info.interconnect.is()) ||
                 !info.type.width || info.type.width % count ||
                 (info.packedRanges.empty() && count != info.type.width)) {
                 h.fail("unsupported VPI packed index target");
@@ -899,9 +914,11 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
             info.entry = info.selected = false;
             info.leafName += "[" + std::to_string(index) + "]";
             const auto width = static_cast<std::uint32_t>(info.type.width / count);
-            info.binding.slot.lsb +=
+            const auto offset =
                 width * static_cast<std::uint32_t>(info.left >= info.right ? index - info.right
                                                                            : info.right - index);
+            info.binding.slot.lsb += offset;
+            info.interconnect.lsb += offset;
             info.binding.slot.width = width;
             info.packedSelection = true;
             if (!info.packedRanges.empty()) info.packedRanges.erase(info.packedRanges.begin());
@@ -915,7 +932,9 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
                 info.left = info.packedRanges.front().first;
                 info.right = info.packedRanges.front().second;
             }
-            if (parts) h.shape(info, h.elementOf(handle));
+            if (parts || (info.interconnect.is() && width > 1 && h.elementOf(handle) != UINT32_MAX))
+                h.shape(info, h.elementOf(handle));
+            if (info.interconnect.is()) h.connect(info, handle);
             Host::Object object;
             object.kind = Kind::Bound;
             object.parent = parent;
@@ -957,6 +976,7 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
         if (const auto found = h.firstOfName.find(info.name);
             found != h.firstOfName.end() && source->holder() == 0)
             return reinterpret_cast<vpiHandle>(h.objects[found->second].get());
+        if (info.interconnect.is()) h.connect(info, handle);
         Host::Object object;
         object.kind = Kind::Bound;
         object.parent = handle;
@@ -1218,6 +1238,8 @@ constexpr ConstantName constantNames[] = {
     KIRIMASIM_VPI_NAME(vpiType, vpiUnionNet),
     KIRIMASIM_VPI_NAME(vpiType, vpiPackedArrayNet),
     KIRIMASIM_VPI_NAME(vpiType, vpiNetArray),
+    KIRIMASIM_VPI_NAME(vpiType, vpiInterconnectNet),
+    KIRIMASIM_VPI_NAME(vpiType, vpiInterconnectArray),
     KIRIMASIM_VPI_NAME(vpiType, vpiMemory),
     KIRIMASIM_VPI_NAME(vpiType, vpiMemoryWord),
     KIRIMASIM_VPI_NAME(vpiType, vpiNetBit),
@@ -1523,6 +1545,7 @@ constexpr ConstantName constantNames[] = {
     KIRIMASIM_VPI_NAME(vpiNetType, vpiNone),
     KIRIMASIM_VPI_NAME(vpiNetType, vpiUwire),
     KIRIMASIM_VPI_NAME(vpiNetType, vpiNettypeNet),
+    KIRIMASIM_VPI_NAME(vpiNetType, vpiNettypeNetSelect),
     KIRIMASIM_VPI_NAME(vpiNetType, vpiInterconnect),
     KIRIMASIM_VPI_NAME(vpiConstType, vpiDecConst),
     KIRIMASIM_VPI_NAME(vpiConstType, vpiRealConst),
@@ -1555,11 +1578,16 @@ constexpr ConstantName constantNames[] = {
     KIRIMASIM_VPI_NAME(vpiDirection, vpiNoDirection),
 };
 #undef KIRIMASIM_VPI_NAME
+/// Both net types have the same values (37.16).
+constexpr PLI_INT32 namesOf(PLI_INT32 property) noexcept {
+    return property == vpiResolvedNetType ? vpiNetType : property;
+}
 bool namedConstant(PLI_INT32 property) {
-    return std::ranges::find(constantNames, property, &ConstantName::property) !=
+    return std::ranges::find(constantNames, namesOf(property), &ConstantName::property) !=
            std::end(constantNames);
 }
 std::string_view constantName(PLI_INT32 property, PLI_INT32 value) {
+    property = namesOf(property);
     const auto* found = std::ranges::find_if(constantNames, [&](const auto& row) {
         return row.property == property && row.value == value;
     });
@@ -1907,6 +1935,7 @@ bool sameReference(Host& host, vpiHandle left, vpiHandle right) {
     }
 }
 }  // namespace
+bool Host::sameNet(vpiHandle left, vpiHandle right) { return sameReference(*this, left, right); }
 
 extern "C" PLI_INT32 vpi_compare_objects(vpiHandle left, vpiHandle right) {
     return checked<PLI_INT32>(0, [&](Host& h) { return sameReference(h, left, right) ? 1 : 0; });

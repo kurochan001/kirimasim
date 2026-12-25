@@ -289,6 +289,9 @@ constexpr Arrow arrows[] = {
     {From::One, vpiLeftRange, kOne, vpiIODecl},
     {From::One, vpiRightRange, kOne, vpiIODecl},
     {From::Typed, vpiTypespec, kOne},
+    {From::One, vpiTypespec, kOne, vpiNettypeDecl},
+    {From::One, vpiWith, kOne, vpiNettypeDecl},
+    {From::One, vpiNetTypedefAlias, kOne, vpiNettypeDecl},
     {From::Variable, vpiExpr, kOne},
     {From::Scope, vpiTypedef, kMany},
     {From::Scope, vpiImport, kMany},
@@ -740,6 +743,8 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
         return scope && get(scope)->info.kind == relation ? scope : vpiHandle{};
     }
     const auto* source = object ? modelOf(*object) : nullptr;
+    if (relation == vpiTypespec && object && object->info.interconnect.is())
+        if (const auto type = interconnectTypespec(*object)) return type;
     if (!source) {
         if (relation != vpiTypespec || !object || !object->parent) return std::nullopt;
         if (const auto field = typespecMember(*object); field != UINT32_MAX) {

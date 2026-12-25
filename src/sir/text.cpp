@@ -459,9 +459,10 @@ std::string patternLayoutText(const Design& d, const PatternLayout& p) {
 
 namespace {
 std::string variableText(ForeignVariableKind kind) {
-    static constexpr std::array<const char*, 15> names{
-        "",     "logic", "bit",       "byte", "shortint", "int",   "longint",     "integer",
-        "time", "real",  "shortreal", "enum", "struct",   "union", "packed array"};
+    static constexpr std::array<const char*, 17> names{
+        "",        "logic",   "bit",          "byte",         "shortint",           "int",
+        "longint", "integer", "time",         "real",         "shortreal",          "enum",
+        "struct",  "union",   "packed array", "interconnect", "interconnect vector"};
     const auto i = static_cast<std::size_t>(kind);
     return i == 0 || i >= names.size() ? std::string{} : std::string(" var ") + names[i];
 }
@@ -511,6 +512,15 @@ std::string toText(const Design& d) {
         if (!object.generateArray.empty())
             out += "foreign.generate " + quoted(object.generateArray) + " index " +
                    std::to_string(object.generateIndex) + " " + quoted(object.name) + "\n";
+        if (isInterconnect(object)) {
+            out += "foreign.places " + quoted(object.name);
+            for (const auto& dim : object.dims)
+                out += " [" + std::to_string(dim.left) + ":" + std::to_string(dim.right) + "]";
+            for (const auto& place : object.places)
+                out += " " + std::to_string(place.element) + "." + std::to_string(place.lsb) + "=" +
+                       slotRef(place.bits);
+            out += '\n';
+        }
         if (!object.members.empty()) {
             out += "foreign.members " + quoted(object.name);
             if (object.containers != 0) out += " in " + std::to_string(object.containers);

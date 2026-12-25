@@ -3132,6 +3132,8 @@ private:
     void noteNettypeNet(const ast::NetSymbol& net, sir::SlotId first, std::uint32_t leaves);
     const NettypeNet& nettypeNet(const ast::NetSymbol& net, slang::SourceLocation sl);
     std::optional<std::vector<std::uint32_t>> nettypeNodes(const ast::Expression& e);
+    /// The storage of one net, if its value is a number.
+    std::optional<sir::SlotRange> nettypeBits(std::uint32_t node) const;
     /// Whether an expression is one net with one value.
     bool wholeNettype(const ast::Expression& e);
     bool shareNettype(const ast::NetSymbol& net, const ast::NetSymbol& with,
@@ -3158,7 +3160,6 @@ private:
     void resolveNettypes();
     // Nets declared interconnect (lower_interconnect.cpp; SIR_SPEC.md 3.7).
     class Interconnects;
-    bool hasInterconnects_ = false;
     /// The bit that such a net at a terminal of a gate stands for, and the
     /// bits, from the least significant, that one at a port meets when the
     /// other side of the port is a variable or an expression.
@@ -3173,6 +3174,19 @@ private:
         const ast::NetSymbol* net = nullptr;
     };
     std::map<const ast::Symbol*, InterconnectView> interconnectViews_;
+    /// The declarations of such nets, where the bits of each are, and the
+    /// types of its elements without packed dimensions, null for one that is
+    /// connected to nothing.
+    struct InterconnectNet {
+        const ast::NetSymbol* symbol = nullptr;
+        const ast::Type* packed = nullptr;  ///< Of the packed dimensions, if any.
+        std::vector<sir::ForeignPlace> places;
+        std::vector<const ast::Type*> types;
+    };
+    std::vector<const ast::NetSymbol*> interconnectNets_;
+    std::map<const ast::Symbol*, InterconnectNet> interconnects_;
+    void reflectInterconnect(const InterconnectNet& net);
+    void reflectDeclaration(sir::ForeignObject& row, const ast::ValueSymbol& symbol);
     const ast::Type& shownType(const ast::ValueSymbol& symbol) const {
         const auto at = interconnectViews_.find(&symbol);
         return at == interconnectViews_.end() ? symbol.getType() : *at->second.type;

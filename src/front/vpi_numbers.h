@@ -35,9 +35,9 @@ inline constexpr N Port = 44, PortBit = 45, IODecl = 28, Modport = 606, RefObj =
                    ClockingBlock = 650, ClockingIODecl = 651, PropertyDecl = 655,
                    SequenceDecl = 661, LetDecl = 903, AliasStmt = 646, GenScopeArray = 133,
                    SpecParam = 54, ModPath = 31, PathTerm = 43, Tchk = 61, TchkTerm = 62;
-inline constexpr N ClassDefn = 652, Constraint = 653, ConstraintOrdering = 654, DistItem = 645,
-                   Extends = 677, Distribution = 678, Implication = 749, ConstrIf = 738,
-                   ConstrIfElse = 739, ConstrForEach = 736, SoftDisable = 733;
+inline constexpr N ClassDefn = 652, NettypeDecl = 523, Constraint = 653, ConstraintOrdering = 654,
+                   DistItem = 645, Extends = 677, Distribution = 678, Implication = 749,
+                   ConstrIf = 738, ConstrIfElse = 739, ConstrForEach = 736, SoftDisable = 733;
 inline constexpr N Assert = 686, Assume = 687, Cover = 688, Restrict = 901, ExpectStmt = 674,
                    PropertySpec = 656, MulticlockSequenceExpr = 658, ClockedSeq = 659,
                    PropertyInst = 660, CaseProperty = 662, SequenceInst = 664, SeqFormalDecl = 679,
@@ -56,15 +56,15 @@ inline constexpr N ConditionR = 71, DelayR = 72, ElseStmt = 73, ForIncStmt = 74,
                    Argument = 89, Operand = 97, Bit = 90, BaseExpr = 131, WidthExpr = 132,
                    LoopVars = 737, Prefix = 714, With = 715, Messages = 735, PatternR = 721,
                    Expr = 102, HighConn = 76, LowConn = 80, Actual = 700, Typespec = 605,
-                   Typedef = 725, TypedefAlias = 701, IndexTypespec = 702, BaseTypespec = 703,
-                   ElemTypespec = 704, Return = 666, InputSkew = 706, OutputSkew = 707,
-                   GlobalClocking = 708, DefaultClocking = 709, DefaultDisableIff = 710,
-                   ClockingEvent = 690, Methods = 730, InternalScope = 92, DerivedClasses = 727,
-                   ConstraintItem = 746, ConstraintExpr = 747, ElseConst = 748, ValueRange = 720,
-                   Weight = 722, SolveBefore = 731, SolveAfter = 732, PropertyR = 718,
-                   PropertyExpr = 657, DisableCondition = 689, MatchItem = 741, TchkDataTerm = 86,
-                   TchkRefTerm = 88, ModDataPathIn = 94, ModPathIn = 95, ModPathOut = 96,
-                   FsmStates = 775, FsmStateExpression = 776;
+                   Typedef = 725, TypedefAlias = 701, NetTypedefAlias = 705, IndexTypespec = 702,
+                   BaseTypespec = 703, ElemTypespec = 704, Return = 666, InputSkew = 706,
+                   OutputSkew = 707, GlobalClocking = 708, DefaultClocking = 709,
+                   DefaultDisableIff = 710, ClockingEvent = 690, Methods = 730, InternalScope = 92,
+                   DerivedClasses = 727, ConstraintItem = 746, ConstraintExpr = 747,
+                   ElseConst = 748, ValueRange = 720, Weight = 722, SolveBefore = 731,
+                   SolveAfter = 732, PropertyR = 718, PropertyExpr = 657, DisableCondition = 689,
+                   MatchItem = 741, TchkDataTerm = 86, TchkRefTerm = 88, ModDataPathIn = 94,
+                   ModPathIn = 95, ModPathOut = 96, FsmStates = 775, FsmStateExpression = 776;
 // Properties.
 inline constexpr N Size = 4, DefName = 9, Direction = 20, TermIndex = 30, Strength0 = 31,
                    Strength1 = 32, PrimType = 33, OpType = 39, ConstType = 40, Blocking = 41,
