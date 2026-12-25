@@ -4735,6 +4735,12 @@ MUTANTS = [
     ('coverage functions: the verifier takes a query without the definitions', 'src/sir/verify.cpp',
      'if (ops.size() != 5 || d_.coverageDefinitions.empty() ||',
      'if (ops.size() != 5 ||'),
+    ('object model: a slice of a packed array selects bits', 'src/kernel/vpi_model.cpp',
+     'const auto element = result.type.width / static_cast<std::uint32_t>(high - low + 1);',
+     'const auto element = result.type.width / result.type.width;'),
+    ('object model: a slice of a packed array is as wide as an element', 'src/kernel/vpi_model.cpp',
+     '        element * static_cast<std::uint32_t>(std::abs(left - right) + 1);',
+     '        element;'),
     # std::weak_reference (docs/notes/weak-reference-proposal.md).
     ('weak reference: a wait on get does not read the heap', 'src/sir/monitor_reads.cpp',
      'in.op == Op::ObjectRead || in.op == Op::ObjectWeakLock)', 'in.op == Op::ObjectRead)'),

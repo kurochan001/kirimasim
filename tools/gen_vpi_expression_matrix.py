@@ -87,6 +87,9 @@ def forms():
     yield 'skipped', 'logic', E('({0} && {1})', E('(!{0})', 'a[0]'),
                                 E('({0} || {1})', 'b[0]', E('({0} < {1})', 'a', 'b')))
     yield 'element', byte, E('({0} + {1})', 'm[b[1:0]]', 'a')
+    # A range of a packed array chooses elements (11.5.1).
+    yield 'slices', 'logic [39:0]', E('{{{0}, {1}, {2}, {3}}}', 'rows[2:1]', 'rows[b[0]+:2]',
+                                      'up[1:2]', E('({0} + {1})', 'deep[1][1:0]', 'deep[0][2-:2]'))
     yield 'member', 'logic [3:0]', E('({0} ^ {1})', 'p.hi', 'p.lo')
     yield 'mixed_member', 'logic [3:0]', E('({0} ^ {1})', 'mix.two', 'mix.four')
     yield 'real_add', 'real', R('({0} + {1})', R('r'), R('({0} * {1})', R('r'), R('0.5')))
@@ -113,6 +116,7 @@ DECLARATIONS = '''typedef logic [7:0] octet; typedef enum logic [1:0] {RED, GREE
 typedef struct packed {logic [3:0] hi, lo;} pair;
 struct packed {bit [3:0] two; logic [3:0] four;} mix = 9;
 logic [7:0] a = 1, b = 2; logic signed [7:0] sa = 3, sb = 4; bit [7:0] ta = 5, tb = 6;
+logic [3:0][7:0] rows = 5; logic [0:3][3:0] up = 6; logic [1:0][2:0][1:0] deep = 7;
 logic [99:0] w = 7; logic [7:0] m[4] = '{1, 2, 3, 4}; pair p = 8; real r = 0.25; shortreal h = 3;
 string s = "ab", u = "c"; logic [7:0] q[$] = {1, 2}; color e = RED;
 function automatic logic [7:0] f(logic [7:0] x, y); return x ^ (y << 1); endfunction
@@ -129,6 +133,8 @@ def changes():
             lines.append(f'{name} = {value};')
         lines += [f'ta = {17 * i + 3};', f'tb = {40 * i};',
                   f"w = {{25'd{1234567 * (i + 1)}, 25'd{7654321 * i}, 25'd{99 * i}, 25'd{31 ** i}}};",
+                  f"rows = 32'h{0x13579bdf * (i + 1) % 2 ** 32:x};", f"up = 16'h{0x1234 * (i + 3):x};",
+                  f"deep = 12'b{'x1z001101011'[i:]}{'x1z001101011'[:i]};",
                   f'm[{i % 4}] = {i + 9};', f"mix = 8'b{'x1z01xz0'[i:]}{'x1z01xz0'[:i]};", f'p.lo = {i + 2};', f'p.hi = {15 - i};',
                   f'r = {i}.75;', f'h = {i}.5;', f's = "{"xyzab"[i] * (i + 1)}";',
                   f'u = "{"xy"[i % 2]}";',

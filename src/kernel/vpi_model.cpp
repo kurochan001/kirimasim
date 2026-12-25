@@ -959,7 +959,7 @@ std::optional<VpiObjectInfo> Vpi::Impl::modelSelect(vpiHandle handle, bool effec
                second = modelTargets(source, handle,
                                      type == vpiPartSelect ? vpiRightRange : vpiWidthExpr);
     if (first.empty() || second.empty() || !result.dimensions.empty() || result.managed ||
-        result.packedRanges.size() > 1 || result.type.real)
+        result.type.real)
         return std::nullopt;
     const auto a = number(first.front()), b = number(second.front());
     if (!a || !b) return outside();
@@ -973,10 +973,14 @@ std::optional<VpiObjectInfo> Vpi::Impl::modelSelect(vpiHandle handle, bool effec
     const auto low = std::min(result.left, result.right),
                high = std::max(result.left, result.right);
     if (std::min(left, right) < low || std::max(left, right) > high) return outside();
-    result.binding.slot.lsb += static_cast<std::uint32_t>(
-        result.left >= result.right ? right - result.right : result.right - right);
+    // Of a packed array the range chooses elements (11.5.1).
+    const auto element = result.type.width / static_cast<std::uint32_t>(high - low + 1);
+    result.binding.slot.lsb +=
+        element * static_cast<std::uint32_t>(result.left >= result.right ? right - result.right
+                                                                         : result.right - right);
     result.type.width = result.binding.slot.width =
-        static_cast<std::uint32_t>(std::abs(left - right) + 1);
+        element * static_cast<std::uint32_t>(std::abs(left - right) + 1);
+    if (!result.packedRanges.empty()) result.packedRanges.front() = {left, right};
     result.type.signedValue = false;
     result.kind = type;
     result.left = left;

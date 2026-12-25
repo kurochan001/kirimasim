@@ -66,6 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- VPI gives the value of a slice of a multidimensional packed array, such as `s[2:1]` of `logic [3:0][7:0] s`, in an expression (11.5.1, 38.15, #380).
 - `$time` and `$stime` in a concurrent assertion, as in `(a, t = $time) |=> $time - t == 10`, no longer stop with an internal error (16.5.1, 16.6, #355).
 - A constant function can match a packed tagged union against patterns, which stopped with an internal error (12.6, #353).
 - `inout` ports made of several signals join the right bits when the connection is narrower than the port or the instance is one of an array (23.3.3, 23.3.3.5, #352).
