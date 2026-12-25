@@ -4,7 +4,7 @@
 
 2026-12-02 に承認した規則（[提案](slang-fork-proposal.ja.md)、CLAUDE.md「slang へのパッチ」）のもとで、上流を待つ間、固定した slang に当てるパッチの一覧です。ピンを更新するたびに、この台帳も最新にします。
 
-**現在（2026-12-25）**　上流の基準 `93c005b97e2b1b1898c65fb9f6259ca58bbbde87`（2026-12-17 の master）に修正 70 件を加えたものです。67 件は上流への報告を保留中です。4 番と 48 番は上流が変更を見送った後も独自に維持しています。仮想インターフェース型の式に対する通常のメンバー選択には上流の修正を使い、49 番は `get().cb.sig` のようにクロッキングブロックを経由する参照に絞りました。50 番から 54 番は 2026-12-19、55 番と 56 番は 2026-12-20、57 番と 58 番は 2026-12-22、59 番から 65 番は 2026-12-24、66 番から 70 番は 2026-12-25 に入れました。タグは [`kirimasim-93c005b9-10`](https://github.com/kurochan001/slang/releases/tag/kirimasim-93c005b9-10) です。変わった点は[更新の記録](slang-93c005b9-update.ja.md)にあります。
+**現在（2026-12-25）**　上流の基準 `93c005b97e2b1b1898c65fb9f6259ca58bbbde87`（2026-12-17 の master）に修正 71 件を加えたものです。68 件は上流への報告を保留中です。4 番と 48 番は上流が変更を見送った後も独自に維持しています。仮想インターフェース型の式に対する通常のメンバー選択には上流の修正を使い、49 番は `get().cb.sig` のようにクロッキングブロックを経由する参照に絞りました。50 番から 54 番は 2026-12-19、55 番と 56 番は 2026-12-20、57 番と 58 番は 2026-12-22、59 番から 65 番は 2026-12-24、66 番から 71 番は 2026-12-25 に入れました。タグは [`kirimasim-93c005b9-11`](https://github.com/kurochan001/slang/releases/tag/kirimasim-93c005b9-11) です。変わった点は[更新の記録](slang-93c005b9-update.ja.md)にあります。
 
 2026-12-03 の上流コミット `54666003` はこの固定版に入っており、別プロセスがタスクを経由して `always_comb`、`always_latch`、`always_ff` の変数に書き込む場合も診断します（SCHEDULER_SPEC.md 6.4）。`--compat=all` では解析のみを許容し、実行または SIR 出力ではドライバの衝突を診断します。 [slang 54666003](https://github.com/MikePopoloski/slang/commit/54666003e0fb2adb8ff65fa34798ba62a3ba6dee)
 
@@ -92,6 +92,7 @@ python3 tools/mutants.py --near slang
 | 68 | [`58c55998`](https://github.com/kurochan001/slang/commit/58c55998ee3a0a1ac78cd67c3e18d700197a9c34) | §7.8.1。ワイルドカードの添字型を持つ連想配列に対する `find`、`find_first`、`find_last`、`min`、`max`、`unique`、`map` に、添字を返すメソッドと同じ診断を出す。受け付けていた。 | [#389](https://github.com/kurochan001/kirimasim/issues/389) · [`wildcard_method`](../../tools/gen_wildcard_method_matrix.py) | 保留（2026-12-25） | 2026-12-25 | 報告を保留中 | 報告から 90 日 |
 | 69 | [`c20764af`](https://github.com/kurochan001/slang/commit/c20764af4ca84652769ee8de851a957e152c5de1) | §10.3.3、10.3.4、A.8.5。構造体のネットのメンバーへの継続的代入に、駆動強度と 3 つまでの遅延を書ける。メンバーを変数とみなし、拒否していた。 | [#274](https://github.com/kurochan001/kirimasim/issues/274) · [`cli/structure_nets`](../../tests/cli/run_structure_net_tests.py) | 保留（2026-12-25） | 2026-12-25 | 報告を保留中 | 報告から 90 日 |
 | 70 | [`0e3e7680`](https://github.com/kurochan001/slang/commit/0e3e7680b35046d5200467d33feecca66182903c) | §A.2.1.3、A.2.2.1。ネットの宣言は、データ型の名前の後に遅延を書ける（`wire T #2 w;`、`wire T #(2) w;`）。`#` をクラスのパラメータの始まりとみなし、前者は構文エラー、後者は `T` のパラメータになっていた。 | [#274](https://github.com/kurochan001/kirimasim/issues/274) · [`cli/net_array_gates`](../../tests/cli/run_net_array_gate_tests.py) | 保留（2026-12-25） | 2026-12-25 | 報告を保留中 | 報告から 90 日 |
+| 71 | [`dd1a0924`](https://github.com/kurochan001/slang/commit/dd1a0924f3b595ed82b01cd6d26920b94a2396ce) | §6.6.8、§23.3.3.7.1。構造体のネットのメンバーはネットの一部なので、`interconnect` のポートに接続できる（`p u(n.a);`）。どのメンバーも変数のものとみなしていた。 | [#394](https://github.com/kurochan001/kirimasim/issues/394) · [`cli/interconnect_nets`](../../tests/cli/run_interconnect_tests.py) | 保留（2026-12-25） | 2026-12-25 | 報告を保留中 | 報告から 90 日 |
 
 ## 断られた後、または期限を過ぎて残すパッチ
 

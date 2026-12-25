@@ -285,6 +285,30 @@ module top;
   end
 endmodule
 ''', ['0f 5 0f 0011', '0f 5 0f 0011', '0f 5 5a 0xx1', '5a 5 5a 0xx1']),
+    # 6.6.8, 23.3.3.7.1: a member of a net, at any depth, is a part of a net.
+    'members': ('''
+module leaf(input wire logic [1:0] p); endmodule
+module bit1(input wire logic p); endmodule
+module in(input interconnect p); leaf l(p); endmodule
+module pair(input interconnect [1:0] p); leaf l(p); endmodule
+module src(output wire logic [1:0] p, input bit [1:0] v); assign p = v; endmodule
+module out(output interconnect p, input bit [1:0] v); src s(p, v); endmodule
+module io(inout interconnect p, inout interconnect q); src s(p, 2'b10); bit1 b(q); endmodule
+module top;
+  typedef struct packed { logic [1:0] a; logic b; } inner;
+  typedef struct { logic [1:0] a; inner n; logic c [0:1]; } outer;
+  wire inner k; wire outer m [0:1]; bit [1:0] v = 1;
+  out o1(k.a, v), o2(m[0].a, ~v), o3(m[1].n.a, 2'b11);
+  assign k.b = v[0], m[1].c[1] = v[1], m[0].n = 3'b011;
+  in i1(k.a), i2(m[0].a), i3(m[1].n.a), i4(m[0].n.a);
+  pair p1({k.b, m[1].c[1]}), p2({m[0].n.b, k.a[0]});
+  io x1(m[1].a, m[0].n.a[0]);
+  initial begin
+    #1 $display("%b %b %b %b %b %b %b", i1.l.p, i2.l.p, i3.l.p, i4.l.p, p1.l.p, p2.l.p, x1.b.p);
+    v = 2; #1 $display("%b %b %b %b %b %b", i1.l.p, i2.l.p, m[1].a, k, p1.l.p, p2.l.p);
+  end
+endmodule
+''', ['01 10 11 01 10 11 1', '10 01 10 100 01 10']),
 }
 
 # What a waveform has of the nets: a name for one that is a whole net, with its
@@ -334,6 +358,10 @@ REPORTED = [
     ('module d(input interconnect p); e x(p); endmodule module e(input wire logic p); endmodule '
      'module top; interconnect l[2]; d a(l); endmodule',
      "an array of interconnect nets connected to the port 'p'"),
+    # 6.6.8: a member of a variable is a part of a variable.
+    ('module d(input interconnect p); e x(p); endmodule module e(input wire logic p); endmodule '
+     'module top; struct packed { logic a; } s; d x(s.a); endmodule',
+     "cannot connect 's' to an interconnect port"),
     # 6.6.8: such a net has no value of its own.
     (SINK + 'module top; interconnect l; d a(l); initial $display(l); endmodule',
      "cannot reference interconnect net 'l' outside of a net port connection"),
