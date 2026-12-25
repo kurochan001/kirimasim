@@ -11757,7 +11757,9 @@ private:
                 const auto projection = sir::projectPattern(layout);
                 if (!at.opened) {
                     at.opened = true;
-                    if (layout.kind == Kind::Tagged && at.row != nullptr) {
+                    const bool ofRecords =
+                        layout.kind == Kind::Container && sir::patternOfColumns(d_, layout.element);
+                    if (at.row != nullptr && (layout.kind == Kind::Tagged || ofRecords)) {
                         if (!readColumn(*at.row, node.raw)) return false;
                     } else if (projection.operand && node.raw.empty()) {
                         const auto data = chunks(in.operands[input++]);
@@ -11828,32 +11830,29 @@ private:
                             const auto actual = valueHeapType(layout.value, at.token);
                             if (!heapStatus(f, in, actual.status)) return false;
                             at.heapType = actual.value;
-                            if (sir::patternOfColumns(d_.patterns[layout.element.index()])) {
-                                // The other member containers follow the first.
+                            if (ofRecords) {
+                                // The other member containers follow the first, as
+                                // operands or in the columns around this container.
                                 auto& members = sources.emplace_back();
                                 members.push_back({at.heapType, at.token,
                                                    d_.typeEntry(layout.value.detail).value});
-                                // The record's leaves; verified layouts have no cycles.
-                                std::size_t leaves = 0;
-                                std::pmr::vector<sir::PatternId> pending(memory);
-                                pending.push_back(layout.element);
-                                while (!pending.empty()) {
-                                    const auto id = pending.back();
-                                    pending.pop_back();
-                                    const auto& part = d_.patterns[id.index()];
-                                    if (part.kind != Kind::Record) ++leaves;  // Also a tag.
-                                    if (!sir::patternOfColumns(part)) continue;
-                                    for (const auto& member : part.members)
-                                        if (member.layout != sir::kNone)
-                                            pending.push_back(member.layout);
-                                }
+                                const auto leaves = sir::patternColumns(d_, layout.element);
+                                std::pmr::vector<W4> cell(memory);
                                 for (std::size_t k = 1; k < leaves; ++k) {
-                                    const auto& operand = in.operands[input++];
-                                    const kernel::ContainerToken token{chunks(operand).front().a};
-                                    const auto type = valueHeapType(typeOf(operand), token);
+                                    sir::Type column;
+                                    if (at.row != nullptr) {
+                                        column = (*at.row->members)[at.row->leaf].cell;
+                                        if (!readColumn(*at.row, cell)) return false;
+                                    } else {
+                                        const auto& operand = in.operands[input++];
+                                        column = typeOf(operand);
+                                        cell.assign(1, chunks(operand).front());
+                                    }
+                                    const kernel::ContainerToken token{cell.front().a};
+                                    const auto type = valueHeapType(column, token);
                                     if (!heapStatus(f, in, type.status)) return false;
-                                    members.push_back({type.value, token,
-                                                       d_.typeEntry(typeOf(operand).detail).value});
+                                    members.push_back(
+                                        {type.value, token, d_.typeEntry(column.detail).value});
                                 }
                                 at.members = &members;
                             }
@@ -11949,8 +11948,7 @@ private:
                     // The record at this index of a container of records.
                     rows.push_back({at.members, static_cast<std::int64_t>(index), at.keyWords});
                     row = &rows.back();
-                } else if (at.row != nullptr &&
-                           sir::patternOfColumns(d_.patterns[childLayout.index()])) {
+                } else if (at.row != nullptr && sir::patternOfColumns(d_, childLayout)) {
                     row = at.row;  // A record inside the record: the same row.
                 } else if (at.row != nullptr) {
                     if (!readColumn(*at.row, child.raw)) return false;

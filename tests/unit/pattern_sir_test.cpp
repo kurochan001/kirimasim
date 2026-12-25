@@ -399,6 +399,64 @@ TEST(PatternSir, RecordColumnsCheckRowShapeAndKeepOneOperandPerMember) {
     }
 }
 
+// A queue of associative arrays of records: each column is a queue of arrays.
+TEST(PatternSir, ColumnsOfNestedContainersMatchAtEveryDepth) {
+    Program p;
+    const Type text{TypeKind::String, 0};
+    const auto entry = [](TypeEntryKind kind, Type value) {
+        TypeEntry row;
+        row.kind = kind;
+        row.value = value;
+        return row;
+    };
+    const auto keyed = [&](Type value) {
+        auto row = entry(TypeEntryKind::Assoc, value);
+        row.keyParts = {text};
+        row.keyLayout = p.leaf(text, Kind::String);
+        return row;
+    };
+    const auto items = queueType(TypeId{1});
+    p.d.types = {keyed(s4(4)), entry(TypeEntryKind::Queue, u4(4)), keyed(items),
+                 entry(TypeEntryKind::Queue, assocType(TypeId{0})),
+                 entry(TypeEntryKind::Queue, assocType(TypeId{2}))};
+    const auto container = [&](Type value, PatternId element) {
+        PatternLayout row;
+        row.kind = Kind::Container;
+        row.value = value;
+        row.element = element;
+        return p.layout(row);
+    };
+    PatternLayout record;
+    record.kind = Kind::Record;
+    record.members = {{"a", p.leaf(s4(4))}, {"q", container(items, p.leaf(u4(4)))}};
+    const auto inner = container(assocType(TypeId{0}), p.layout(record));
+    const auto root = container(queueType(TypeId{3}), inner);
+    const std::vector<Type> columns{queueType(TypeId{3}), queueType(TypeId{4})};
+    const auto valid = validatePatterns(p.d);
+    ASSERT_TRUE(valid.errors.empty()) << valid.errors.front().message;
+    EXPECT_EQ(patternColumns(p.d, inner), 2U);
+    EXPECT_EQ(valid.shapes[root.index()].leaves, 2U);
+    EXPECT_TRUE(patternArguments(p.d, root, valid.shapes, columns));
+    const auto types = p.d.types;
+    const auto refused = [&](std::size_t type, const auto& change) {
+        change(p.d.types[type]);
+        EXPECT_FALSE(patternArguments(p.d, root, valid.shapes, columns)) << type;
+        p.d.types = types;
+    };
+    refused(4, [](TypeEntry& row) { row.value = queueType(TypeId{1}); });
+    refused(4, [](TypeEntry& row) { row.value = assocType(TypeId{0}); });
+    refused(4, [](TypeEntry& row) { row.value = assocType(TypeId{99}); });
+    refused(4, [](TypeEntry& row) { row.fixedRow = FixedRow{1, 0, u4(4)}; });
+    refused(2, [](TypeEntry& row) { row.keyParts = {s2(32)}; });
+    refused(2, [](TypeEntry& row) { row.value = u4(4); });
+    // The layout itself describes the first column.
+    p.d.types[3].value = assocType(TypeId{2});
+    EXPECT_FALSE(validatePatterns(p.d).errors.empty());
+    p.d.types = types;
+    p.d.patterns[inner.index()].element = inner;
+    EXPECT_FALSE(validatePatterns(p.d).errors.empty());
+}
+
 TEST(PatternSir, DeepLayoutAndExecutionAreIterative) {
     Program p;
     auto layout = p.leaf(u2(1));

@@ -926,6 +926,13 @@ add_test(NAME cli/struct_container_pattern
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/struct_container_pattern PROPERTIES LABELS Cli)
 
+# P5 (IEEE 1800-2023 21.2.1.7, 7.10.2): %p of containers in structures in
+# containers, and whole elements put into queues and taken out.
+add_test(NAME cli/nested_patterns
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_nested_pattern_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/nested_patterns PROPERTIES LABELS Cli)
+
 add_test(NAME cli/associative_pattern
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_struct_container_pattern_tests.py
         $<TARGET_FILE:kirimasim> associative_pattern)

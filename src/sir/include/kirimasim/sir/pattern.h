@@ -25,9 +25,10 @@ PatternProjection projectPattern(const PatternLayout&);
 /// the operand in front of an unpacked one's members, which has at least one.
 std::uint32_t patternTagWidth(const PatternLayout& layout);
 Type patternTagType(const PatternLayout& layout);
-/// Whether a container of such elements has one column for each of their
-/// leaves.
-bool patternOfColumns(const PatternLayout& layout);
+/// Whether a container of such elements, records or containers of them, has
+/// one column for each leaf of the record (4.2), and how many it has.
+bool patternOfColumns(const Design& design, PatternId element);
+std::size_t patternColumns(const Design& design, PatternId element);
 /// Type of one value or the integral cell of a fixed array member (5.9).
 Type patternCellType(const Design& design, PatternId layout);
 struct PatternValidation {

@@ -21,6 +21,7 @@ bool packed(Kind k) {
 bool record(Kind k) {
     return k == Kind::Record || k == Kind::Union || k == Kind::Tagged || packed(k);
 }
+bool columns(Kind k) { return k == Kind::Record || k == Kind::Tagged; }
 bool oneValue(Kind k) {
     return k == Kind::Integral || k == Kind::Real || k == Kind::String || k == Kind::Enumeration ||
            k == Kind::Container || k == Kind::Handle || packed(k);
@@ -36,18 +37,34 @@ bool nameOk(const std::string& s, bool escaped) {
             return false;
     return true;
 }
+// Columns of one record: the same kind and the same keys.
+bool sameContainer(const Design& d, const Type& a, const Type& b) {
+    return a.kind == b.kind && a.width == 0 && a.detail.index() < d.types.size() &&
+           b.detail.index() < d.types.size() &&
+           (a.kind != TypeKind::Assoc ||
+            d.types[a.detail.index()].keyParts == d.types[b.detail.index()].keyParts);
+}
 // One column per leaf of a record in a container (SIR_SPEC 4.2, 5.9).
 // A fixed row consumes one cell. The type table checks its bounds,
 // state and total width separately.
 struct RecordLeaf {
     Type type;
     std::uint64_t count = 0;
+    /// The containers between the column's own and the leaf, outermost first.
+    std::vector<Type> around;
     Type cellType() const {
         if (count == 0) return type;
         const auto width = static_cast<std::uint32_t>(count * type.width);
         return isFourState(type) ? u4(width) : u2(width);
     }
-    bool matches(const TypeEntry& column) const {
+    bool matches(const Design& d, const TypeEntry& outermost) const {
+        const auto* innermost = &outermost;
+        for (const auto& level : around) {
+            const auto& at = innermost->value;
+            if (innermost->fixedRow || !sameContainer(d, at, level)) return false;
+            innermost = &d.types[at.detail.index()];
+        }
+        const auto& column = *innermost;
         if (column.kind == TypeEntryKind::Assoc) return column.value == cellType();
         if (count == 0) return !column.fixedRow && column.value == type;
         return column.fixedRow && column.fixedRow->leaf == type && type.width != 0 &&
@@ -74,29 +91,40 @@ RecordLeaf fixedLeaf(const Design& d, PatternId id) {
     return {voidType()};
 }
 std::vector<RecordLeaf> recordLeaves(const Design& d, PatternId id) {
+    struct Work {
+        PatternId id;
+        std::vector<Type> around;
+    };
     std::vector<RecordLeaf> leaves;
-    std::vector<PatternId> stack{id};
+    std::vector<Work> stack{{id, {}}};
     // A bound on the steps, so that a cyclic layout, reported apart, ends.
     for (std::size_t steps = 0; !stack.empty(); ++steps) {
         if (steps > (std::size_t{1} << 20)) return {};
-        const auto at = stack.back();
+        auto [at, around] = std::move(stack.back());
         stack.pop_back();
         if (at.index() >= d.patterns.size()) return {};
         const auto& p = d.patterns[at.index()];
-        if (patternOfColumns(p)) {
-            if (p.kind == Kind::Tagged) leaves.push_back({patternTagType(p)});
+        if (columns(p.kind)) {
+            if (p.kind == Kind::Tagged) leaves.push_back({patternTagType(p), 0, around});
             for (auto i = p.members.rbegin(); i != p.members.rend(); ++i)
-                if (!tagged(p.kind) || i->layout != kNone) stack.push_back(i->layout);
+                if (!tagged(p.kind) || i->layout != kNone) stack.push_back({i->layout, around});
+            continue;
+        }
+        if (p.kind == Kind::Container && patternOfColumns(d, p.element)) {
+            if (around.size() > d.patterns.size()) return {};
+            around.push_back(p.value);
+            stack.push_back({p.element, std::move(around)});
             continue;
         }
         if (p.kind == Kind::Array) {
-            const auto leaf = fixedLeaf(d, at);
+            auto leaf = fixedLeaf(d, at);
             if (leaf.count == 0) return {};
-            leaves.push_back(leaf);
+            leaf.around = std::move(around);
+            leaves.push_back(std::move(leaf));
             continue;
         }
-        if (!oneValue(p.kind) || p.kind == Kind::Container) return {};
-        leaves.push_back({p.value});
+        if (!oneValue(p.kind)) return {};
+        leaves.push_back({p.value, 0, std::move(around)});
     }
     return leaves;
 }
@@ -124,8 +152,19 @@ Type patternTagType(const PatternLayout& layout) {
     return u4(std::max(1U, patternTagWidth(layout)));
 }
 
-bool patternOfColumns(const PatternLayout& layout) {
-    return layout.kind == Kind::Record || layout.kind == Kind::Tagged;
+bool patternOfColumns(const Design& d, PatternId element) {
+    // A bound on the steps, so that a cyclic layout, reported apart, ends.
+    for (std::size_t depth = 0; depth <= d.patterns.size(); ++depth) {
+        if (element.index() >= d.patterns.size()) return false;
+        const auto& p = d.patterns[element.index()];
+        if (p.kind != Kind::Container) return columns(p.kind);
+        element = p.element;
+    }
+    return false;
+}
+
+std::size_t patternColumns(const Design& d, PatternId element) {
+    return recordLeaves(d, element).size();
 }
 
 Type patternCellType(const Design& d, PatternId id) {
@@ -192,13 +231,12 @@ PatternValidation validatePatterns(const Design& d) {
                 if (assoc && t.keyLayout.index() >= d.patterns.size())
                     bad(i, "associative arrays need a key layout");
                 if (t.kind != want) bad(i, "container descriptor kind differs");
-                if (p.element.index() < d.patterns.size() &&
-                    patternOfColumns(d.patterns[p.element.index()])) {
+                if (patternOfColumns(d, p.element)) {
                     // A container of records: one member container per leaf,
                     // the first described by the layout's value (SIR_SPEC.md 5.9).
                     const auto leaves = recordLeaves(d, p.element);
-                    if (leaves.empty() || !leaves.front().matches(t))
-                        bad(i, "container of records needs single-value leaves");
+                    if (leaves.empty() || !leaves.front().matches(d, t))
+                        bad(i, "container of records needs a container of its first leaf");
                 } else if (p.element.index() < d.patterns.size() &&
                            (!oneValue(d.patterns[p.element.index()].kind) ||
                             d.patterns[p.element.index()].value != t.value)) {
@@ -286,9 +324,8 @@ PatternValidation validatePatterns(const Design& d) {
             const auto& p = d.patterns[id];
             PatternShape shape{projectPattern(p).operand ? 1U : 0U, 1, p.kind == Kind::Container};
             // A container of records takes one operand per member container.
-            if (p.kind == Kind::Container && p.element.index() < d.patterns.size() &&
-                patternOfColumns(d.patterns[p.element.index()]))
-                shape.leaves = recordLeaves(d, p.element).size();
+            if (p.kind == Kind::Container && patternOfColumns(d, p.element))
+                shape.leaves = patternColumns(d, p.element);
             const auto add = [&](std::uint64_t& target, std::uint64_t value, std::uint64_t count) {
                 const auto max = std::numeric_limits<std::uint64_t>::max();
                 if (count != 0 && value > (max - target) / count) {
@@ -335,19 +372,13 @@ bool patternArguments(const Design& d, PatternId root, const std::vector<Pattern
         if (item.count == 0 || shapes[item.id.index()].leaves == 0) continue;
         if (item.count > 1) stack.push_back({item.id, item.count - 1});
         const auto& p = d.patterns[item.id.index()];
-        if (p.kind == Kind::Container && p.element.index() < d.patterns.size() &&
-            patternOfColumns(d.patterns[p.element.index()])) {
+        if (p.kind == Kind::Container && patternOfColumns(d, p.element)) {
             // Member containers of the layout's kind, each of its leaf's type.
             for (const auto& leaf : recordLeaves(d, p.element)) {
                 if (next >= actual.size()) return false;
                 const auto& member = actual[next++];
-                if (member.kind != p.value.kind || member.width != 0 ||
-                    member.detail.index() >= d.types.size())
-                    return false;
-                if (!leaf.matches(d.types[member.detail.index()]) ||
-                    (member.kind == TypeKind::Assoc &&
-                     d.types[member.detail.index()].keyParts !=
-                         d.types[p.value.detail.index()].keyParts))
+                if (!sameContainer(d, member, p.value) ||
+                    !leaf.matches(d, d.types[member.detail.index()]))
                     return false;
             }
         } else if (oneValue(p.kind)) {
