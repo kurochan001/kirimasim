@@ -302,6 +302,7 @@ The same seed gives the same result, across versions too. Only `$random` and `$d
 | K10 | `randsequence`: the order of its draws, and the probabilities of `rand join` for each bias | — | 18.17, 18.17.5 | P16 | approved 2026-12-19 (SYSTEM_TASKS.md 13.3) |
 | K10 | `shuffle`: the order of its draws and exchanges | — | 7.12.2 | P16 | approved 2026-12-19 (SYSTEM_TASKS.md 13.3) |
 | K11 | The values of the free variables of checkers: drawn, then searched completely up to 12 bits or drawn again up to 1,024 times; with an empty assume set, new values in every time step after the first | — | 17.7.2 | P16 | approved 2026-12-24 (ASSERTION_COVERAGE_SPEC.md, "Checkers") |
+| K12 | What a soft constraint refers to, for a `disable soft`: the variables that its own expression reads. The conditions of the implications, `if`s and `foreach`es around the item do not count; an implication written inside the item's expression does | — | 18.5.13.2 | P16 | approved 2026-12-25 (RANDOMIZE_SPEC.md, "More forms of constraints") |
 
 ### 6.12 L: assertions
 

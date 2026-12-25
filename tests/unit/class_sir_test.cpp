@@ -1298,6 +1298,120 @@ TEST(ClassSir, ConstraintTablesRejectMalformedRows) {
     }
 }
 
+// The rows and fields of the forms of 2026-12-25 (SIR_SPEC.md 5.11): each
+// table is right before the one change that the verifier must find.
+TEST(ClassSir, MoreFormsOfConstraintsRejectMalformedTables) {
+    using Kind = ConstraintExpr::Kind;
+    struct Forms : RandomFixture {
+        ConstraintExprId operation(ConstraintOp op, std::vector<ConstraintExprId> operands) {
+            ConstraintExpr e;
+            e.kind = Kind::Operation;
+            e.type = u2(1);
+            e.op = op;
+            e.operands = std::move(operands);
+            return row(e);
+        }
+        Forms() {
+            TypeEntry array;
+            array.kind = TypeEntryKind::DynArray;
+            array.value = u2(8);
+            d.types.push_back(array);
+            d.classes[4].fields.push_back({"items", dynarrayType(TypeId{0})});
+        }
+        ConstraintItem& item() { return d.constraintSets[0].blocks[0].items[0]; }
+        void expect(bool valid, const char* text) const {
+            const auto found = errors(d);
+            if (valid)
+                EXPECT_EQ(found, "");
+            else
+                EXPECT_NE(found.find(text), std::string::npos) << found;
+        }
+    };
+    const auto reduction = [](Forms& f, std::uint32_t loop) {
+        ConstraintExpr index;
+        index.kind = Kind::Loop;
+        index.type = s2(32);
+        index.index = loop;
+        ConstraintExpr element;
+        element.kind = Kind::Element;
+        element.type = u2(8);
+        element.path = {{ClassId{4}, 3}};
+        element.operands = {f.row(index)};
+        ConstraintExpr sum;
+        sum.kind = Kind::Reduce;
+        sum.type = u2(8);
+        sum.op = ConstraintOp::Add;
+        sum.path = element.path;
+        sum.operands = {f.row(element)};
+        const auto id = f.row(sum);
+        f.item().expr = f.operation(ConstraintOp::Lt, {id, ConstraintExprId{1}});
+        return id;
+    };
+    for (const auto op : {ConstraintOp::Add, ConstraintOp::Mul, ConstraintOp::And, ConstraintOp::Or,
+                          ConstraintOp::Xor, ConstraintOp::Sub, ConstraintOp::BoolAnd}) {
+        Forms f;
+        f.d.constraintExprs[reduction(f, 0).index()].op = op;
+        f.expect(op != ConstraintOp::Sub && op != ConstraintOp::BoolAnd, "a reduction needs");
+    }
+    {
+        Forms f;  // Its operand has another type.
+        f.d.constraintExprs[reduction(f, 0).index()].type = s2(8);
+        f.expect(false, "a reduction needs");
+    }
+    {
+        Forms f;  // The loop of the operand is not the reduction's.
+        reduction(f, 1);
+        f.expect(false, "a loop variable needs a loop");
+    }
+    {
+        Forms f;  // The number leaves one out.
+        f.d.constraintExprs[reduction(f, 1).index()].index = 1;
+        f.expect(false, "follows those of the loops");
+    }
+    for (const std::uint32_t guards : {0U, 1U, 2U}) {
+        for (const bool soft : {true, false}) {
+            Forms f;
+            f.item().expr =
+                f.operation(ConstraintOp::Implies, {ConstraintExprId{2}, ConstraintExprId{2}});
+            f.item().soft = soft;
+            f.item().guards = guards;
+            f.expect(guards == 0 || (guards == 1 && soft), "are implications around it");
+        }
+    }
+    {
+        Forms f;  // disable soft x, then of a constant, then a soft one.
+        f.item().disables = ConstraintExprId{0};
+        f.expect(true, "");
+        f.item().soft = true;
+        f.expect(false, "disable soft names");
+        f.item().soft = false;
+        f.item().disables = ConstraintExprId{1};
+        f.expect(false, "disable soft names");
+    }
+    const auto distribution = [](Forms& f, std::vector<std::uint32_t> spread, bool constant) {
+        std::vector<ConstraintExprId> operands{ConstraintExprId{0}};
+        const ConstraintExprId bound{constant ? 1U : 0U};
+        for (std::size_t k = 0; k < spread.size(); ++k)
+            operands.insert(operands.end(), {bound, bound, ConstraintExprId{1}});
+        f.item().expr = f.operation(ConstraintOp::Dist, std::move(operands));
+        f.d.constraintExprs.back().spread.assign(spread.begin(), spread.end());
+    };
+    for (const bool constant : {true, false})
+        for (const auto& [spread, valid] : std::vector<std::pair<std::vector<std::uint32_t>, bool>>{
+                 {{0, 1}, true}, {{0, 2}, constant}, {{2, 2}, false}, {{0, 3}, false}}) {
+            Forms f;
+            distribution(f, spread, constant);
+            f.expect(valid, "dist needs a subject");
+        }
+    for (const auto type : {u2(1), u2(2), u4(1)}) {
+        Forms f;  // The mode of a static block.
+        f.d.constraintSets[0].blocks[0].offSlot =
+            SlotId{static_cast<std::uint32_t>(f.d.slots.size())};
+        f.d.slots.push_back({"top.off", type});
+        f.expect(type == u2(1), "static");
+    }
+}
+
 // The history of a randc variable (18.4.2): in the hidden field up to eight
 // bits, and else in the one element of a queue.
 TEST(ClassSir, CyclicHistoriesHaveTheSizeOfTheirVariable) {

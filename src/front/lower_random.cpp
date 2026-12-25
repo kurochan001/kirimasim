@@ -141,6 +141,17 @@ bool readsDeclaredRandom(const ast::Expression& e) {
     e.visit(visitor);
     return found;
 }
+
+/// The first `dist` that is only a part of a constraint expression, or null.
+const ast::Expression* nestedDistribution(const ast::Expression& e) {
+    const ast::Expression* found = nullptr;
+    auto visitor = ast::makeVisitor([&](auto& v, const ast::DistExpression& dist) {
+        if (&dist != &e && found == nullptr) found = &dist;
+        v.visitDefault(dist);
+    });
+    e.visit(visitor);
+    return found;
+}
 }  // namespace
 
 void Lowerer::checkConstraint(const ast::Constraint& c) {
@@ -155,6 +166,10 @@ void Lowerer::checkConstraint(const ast::Constraint& c) {
                 constraintError(ec.expr.sourceRange.start(),
                                 "a soft constraint must constrain a random variable, and this one "
                                 "reads none (IEEE 1800-2023 18.5.13.1)");
+            if (const auto* nested = nestedDistribution(ec.expr))
+                constraintError(nested->sourceRange.start(),
+                                "a dist is a whole constraint expression and no operand of "
+                                "another one (IEEE 1800-2023 18.5.3, A.1.10)");
             return;
         }
         case ast::ConstraintKind::Implication:
@@ -182,6 +197,16 @@ void Lowerer::checkConstraint(const ast::Constraint& c) {
                         constraintError(item->sourceRange().start(),
                                         "a solve before list names random variables, which are "
                                         "not written in parentheses (IEEE 1800-2023 18.5.9)");
+            const auto& orders = c.as<ast::SolveBeforeConstraint>();
+            for (const auto& list : {orders.solve, orders.after})
+                for (const auto* variable : list)
+                    if (!variable->bad() && !variable->type->isIntegral() &&
+                        !variable->type->isFloating())
+                        constraintError(variable->sourceRange.start(),
+                                        "a solve before list names integral and real variables, "
+                                        "and this one has type '" +
+                                            variable->type->toString() +
+                                            "' (IEEE 1800-2023 18.5.9)");
             return;
         }
         default: return;
@@ -208,10 +233,6 @@ void Lowerer::declareRandomization(const ast::ClassType& type, sir::ClassId id) 
         // "Checks of a class's constraint blocks").
         if (!block.flags.has(ast::ConstraintBlockFlags::Pure))
             checkConstraint(block.getConstraints());
-        if (block.flags.has(ast::ConstraintBlockFlags::Static)) {
-            noteRandomUnsupported(id, block.location, "static constraint block");
-            continue;
-        }
         blocks.push_back(&block);
     }
     if (variables.empty() && blocks.empty()) return;
@@ -252,7 +273,15 @@ void Lowerer::declareRandomization(const ast::ClassType& type, sir::ClassId id) 
     set.constraintModeField = static_cast<std::uint32_t>(cls.fields.size());
     cls.fields.push_back({"$constraint_mode", bits(blocks.size()), {}, sir::kNone, false, true});
     for (std::uint32_t b = 0; b < blocks.size(); ++b) {
-        set.blocks.push_back({std::string(blocks[b]->name), b, {}});
+        sir::ConstraintBlock block{std::string(blocks[b]->name), b, {}};
+        if (blocks[b]->flags.has(ast::ConstraintBlockFlags::Static)) {
+            // One mode for all objects of the class (18.5.10).
+            block.offSlot = sir::SlotId{static_cast<std::uint32_t>(design_.slots.size())};
+            design_.slots.push_back(
+                {type.getHierarchicalPath() + "." + block.name + ".$off", sir::u2(1)});
+            design_.slot(block.offSlot).instance = declaringInstance(type).value_or(instance_);
+        }
+        set.blocks.push_back(std::move(block));
         constraintBlocks_[blocks[b]] = {id, b};
     }
     cls.constraints =
@@ -340,10 +369,27 @@ std::optional<Val> Lowerer::lowerModeMethod(const ast::CallExpression& call,
         const auto found =
             constraintBlocks_.find(&firstDeclaration(symbol->as<ast::ConstraintBlockSymbol>()));
         if (found == constraintBlocks_.end())
-            constraintUnsupported(sl, "constraint_mode of a static constraint block");
+            unsupported(sl, "constraint_mode of this constraint block");
         std::tie(owner, bit) = found->second;
     }
     const auto& set = design_.constraintSets[design_.classes[owner.index()].constraints.index()];
+    // The argument is converted as the bit argument of the object's method
+    // rand_mode(bit on_off) is (18.8), its least significant bit.
+    const auto given = [&] { return coerce(lowerExpr(*args[1]), sir::u2(1), sl); };
+    if (!variable && set.blocks[bit].offSlot != sir::kNone) {
+        const auto off = set.blocks[bit].offSlot;
+        if (object != nullptr) (void)lowerClassReference(*object);
+        const auto inverted = [&](const Val& value) {
+            return emit(Op::Not, sir::u2(1), {value.op}, sl);
+        };
+        if (args.size() == 1)
+            return coerce(inverted(emit(Op::Load, sir::u2(1), {Operand::slot(off)}, sl)),
+                          typeOf(*call.type, sl), sl);
+        const auto on = given();
+        noteWrite({off, 0, 0, 0, 0});
+        emitVoid(Op::Store, {Operand::slot(off), inverted(on).op}, sl);
+        return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
+    }
     const sir::ClassFieldId field{owner, variable ? set.randModeField : set.constraintModeField};
     const auto type = design_.classes[owner.index()].fields[field.index].type;
     const auto receiver = object ? lowerClassReference(*object) : classReceiver(sl);
@@ -354,9 +400,7 @@ std::optional<Val> Lowerer::lowerModeMethod(const ast::CallExpression& call,
             emit(Op::Partsel, sir::u2(1), {modes.op, constant(sir::u2(32), bit).op}, sl);
         return coerce(active, typeOf(*call.type, sl), sl);
     }
-    // The argument is converted as the bit argument of the object's method
-    // rand_mode(bit on_off) is (18.8), its least significant bit.
-    const auto on = coerce(lowerExpr(*args[1]), sir::u2(1), sl);
+    const auto on = given();
     std::vector<Operand> parts;
     if (bit + 1 < type.width)
         parts.push_back(emit(Op::Partsel, sir::u2(type.width - bit - 1),
@@ -598,6 +642,14 @@ void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
                     ? on
                     : emit(Op::Repl, type, {constant(sir::u2(32), type.width).op, on.op}, sl);
             emitVoid(Op::ObjectWrite, {Operand::classField({c, field}), self().op, value.op}, sl);
+            if (random) continue;
+            const auto blocks = set.blocks;
+            for (const auto& block : blocks) {
+                if (block.offSlot == sir::kNone) continue;
+                const auto off = emit(Op::Not, sir::u2(1), {on.op}, sl);
+                noteWrite({block.offSlot, 0, 0, 0, 0});
+                emitVoid(Op::Store, {Operand::slot(block.offSlot), off.op}, sl);
+            }
         }
         return;
     }
@@ -1263,6 +1315,7 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
     e.visit(finder);
     if (called != nullptr)
         constraintUnsupported(called->sourceRange.start(), "a function call in a constraint");
+    if (const auto item = iterationRow(e, scope)) return *item;
     const auto loop = loopRead(e, scope);
     if (loop && namedSymbol(e) == scope.loops[*loop]->loopDims.front().loopVar) {
         sir::ConstraintExpr row;
@@ -1325,7 +1378,17 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
             }
         }
     }
-    if (!readsRandom(e, scope) && (!loop || e.kind == ast::ExpressionKind::MemberAccess)) {
+    // What reads the element of a reduction has another value for each.
+    bool iterated = false;
+    if (!scope.iterations.empty()) {
+        auto iterators = ast::makeVisitor([&](auto&, const ast::NamedValueExpression& name) {
+            iterated = iterated || std::ranges::contains(scope.iterations, &name.symbol,
+                                                         &ConstraintScope::Iteration::item);
+        });
+        e.visit(iterators);
+    }
+    if (!readsRandom(e, scope) && !iterated &&
+        (!loop || e.kind == ast::ExpressionKind::MemberAccess)) {
         // Preserve a conditional choice inside, for example, a comparison
         // used as a guard. A snapshot of both arms would check an unused read.
         bool conditionalRead = false;
@@ -1524,6 +1587,7 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
         case ast::ExpressionKind::Call: {
             const auto& call = e.as<ast::CallExpression>();
             const auto args = call.arguments();
+            if (const auto reduction = reductionRow(call, scope)) return *reduction;
             if (!call.isSystemCall() || call.getSubroutineName() != "$countones" ||
                 args.size() != 1 || !args.front()->type->isIntegral())
                 constraintUnsupported(sl, "a call to " + std::string(call.getSubroutineName()) +
@@ -1546,6 +1610,93 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
         default: break;
     }
     constraintUnsupported(sl, "this expression in a constraint");
+}
+
+std::optional<Row> Lowerer::iterationRow(const ast::Expression& e, const ConstraintScope& scope) {
+    const auto of = [&](const ast::Expression& name) {
+        const auto* symbol = name.kind == ast::ExpressionKind::NamedValue
+                                 ? &name.as<ast::NamedValueExpression>().symbol
+                                 : nullptr;
+        return std::ranges::find(scope.iterations, symbol, &ConstraintScope::Iteration::item);
+    };
+    const auto loopVariable = [&](const ConstraintScope::Iteration& iteration) {
+        sir::ConstraintExpr row;
+        row.kind = RowKind::Loop;
+        row.type = sir::s2(32);
+        row.index = iteration.loop;
+        return addRow(design_, std::move(row));
+    };
+    if (const auto item = of(e); item != scope.iterations.end()) {
+        sir::ConstraintExpr row;
+        row.kind = RowKind::Element;
+        row.type = item->element;
+        row.path = item->path;
+        row.operands = {loopVariable(*item)};
+        return addRow(design_, std::move(row));
+    }
+    const auto* call = e.as_if<ast::CallExpression>();
+    if (call == nullptr || !call->isSystemCall() || call->getSubroutineName() != "index" ||
+        call->arguments().empty())
+        return {};
+    const auto item = of(*call->arguments().front());
+    if (item == scope.iterations.end()) return {};
+    return convertRow(design_, loopVariable(*item), typeOf(*e.type, e.sourceRange.start()));
+}
+
+std::optional<Row> Lowerer::reductionRow(const ast::CallExpression& call, ConstraintScope& scope) {
+    if (!call.isSystemCall() || call.arguments().empty()) return {};
+    static constexpr std::array<std::pair<std::string_view, CO>, 5> kMethods{{{"sum", CO::Add},
+                                                                              {"product", CO::Mul},
+                                                                              {"and", CO::And},
+                                                                              {"or", CO::Or},
+                                                                              {"xor", CO::Xor}}};
+    const auto method = std::ranges::find(kMethods, call.getSubroutineName(),
+                                          &decltype(kMethods)::value_type::first);
+    const auto& array = *call.arguments().front();
+    if (method == kMethods.end() || !array.type->isUnpackedArray()) return {};
+    const auto sl = call.sourceRange.start();
+    const auto name = constraintName(array, scope);
+    const auto* element = array.type->getArrayElementType();
+    if (!name || name->path.empty() || !sequenceArray(*array.type) || !element->isIntegral() ||
+        element->getBitWidth() > 64)
+        constraintUnsupported(sl, "an array reduction over this array in a constraint");
+    sir::ConstraintExpr row;
+    row.kind = RowKind::Reduce;
+    row.type = typeOf(*call.type, sl);
+    row.op = method->second;
+    row.path = name->path;
+    row.index = static_cast<std::uint32_t>(scope.loopPaths.size());
+    if (!scope.iterations.empty())
+        row.index = std::max(row.index, scope.iterations.back().loop + 1);
+    const auto* with =
+        std::get_if<ast::CallExpression::IteratorCallInfo>(&std::get<1>(call.subroutine).extraInfo);
+    scope.iterations.push_back(
+        {with != nullptr ? with->iterVar : nullptr, name->path, typeOf(*element, sl), row.index});
+    Row each{sir::kNone};
+    if (with != nullptr && with->iterExpr != nullptr) {
+        if (name->handleMatch && readsRandom(*with->iterExpr, scope))
+            constraintUnsupported(sl, "an array reduction through a handle whose with clause reads "
+                                      "a random variable");
+        each = constraintRow(*with->iterExpr, scope);
+    } else {
+        sir::ConstraintExpr index;
+        index.kind = RowKind::Loop;
+        index.type = sir::s2(32);
+        index.index = row.index;
+        sir::ConstraintExpr value;
+        value.kind = RowKind::Element;
+        value.type = scope.iterations.back().element;
+        value.path = name->path;
+        value.operands = {addRow(design_, std::move(index))};
+        each = addRow(design_, std::move(value));
+    }
+    scope.iterations.pop_back();
+    row.operands = {convertRow(design_, each, row.type)};
+    const auto type = row.type;
+    const auto reduced = addRow(design_, std::move(row));
+    if (!name->handleMatch) return reduced;
+    return operation(design_, CO::Conditional, type,
+                     {*name->handleMatch, reduced, stateRow(call, scope)});
 }
 
 Row Lowerer::selectRow(const ast::Expression& e, ConstraintScope& scope) {
@@ -1644,6 +1795,36 @@ Row Lowerer::rangeBoundRow(const ast::Expression& bound, bool high, Row subject,
     return addRow(design_, std::move(row));
 }
 
+std::pair<Row, Row> Lowerer::rangeRows(const ast::ValueRangeExpression& range, Row subject,
+                                       ConstraintScope& scope) {
+    if (range.rangeKind == ast::ValueRangeKind::Simple)
+        return {rangeBoundRow(range.left(), false, subject, scope),
+                rangeBoundRow(range.right(), true, subject, scope)};
+    // [a +/- b] and [a +%- b], as toleranceMatch has them (VALUE_SEMANTICS.md
+    // 3.10): the bounds are in a's own type and swapped if needed, and a
+    // percentage of a is truncated.
+    auto& d = design_;
+    const auto center = constraintRow(range.left().unwrapImplicitConversions(), scope);
+    auto tolerance = constraintRow(range.right(), scope);
+    const auto type = rowType(d, center);
+    if (range.rangeKind == ast::ValueRangeKind::RelativeTolerance) {
+        const auto given = rowType(d, tolerance);
+        if (type.width + given.width > 64)
+            constraintUnsupported(range.sourceRange.start(),
+                                  "a percentage of more than 64 bits in a constraint");
+        const auto wide = integral(false, sir::isSigned(type) || sir::isSigned(given), 64);
+        const auto product = operation(
+            d, CO::Mul, wide, {convertRow(d, center, wide), convertRow(d, tolerance, wide)});
+        tolerance = operation(d, CO::Div, wide, {product, constantRow(wide, 100)});
+    }
+    tolerance = convertRow(d, tolerance, type);
+    const auto low = operation(d, CO::Sub, type, {center, tolerance});
+    const auto high = operation(d, CO::Add, type, {center, tolerance});
+    const auto swapped = operation(d, CO::Gt, sir::u2(1), {low, high});
+    return {operation(d, CO::Conditional, type, {swapped, high, low}),
+            operation(d, CO::Conditional, type, {swapped, low, high})};
+}
+
 Row Lowerer::insideRow(const ast::Expression& e, ConstraintScope& scope) {
     // x inside {v, [lo:hi], ...} (11.4.13, 18.5.4): the subject and every
     // bound at their common type, a value v as the range [v:v].
@@ -1652,12 +1833,10 @@ Row Lowerer::insideRow(const ast::Expression& e, ConstraintScope& scope) {
     std::vector<Row> rows{constraintRow(inside.left(), scope)};
     for (const auto* item : inside.rangeList()) {
         if (item->kind == ast::ExpressionKind::ValueRange) {
-            const auto& range = item->as<ast::ValueRangeExpression>();
-            if (range.rangeKind != ast::ValueRangeKind::Simple)
-                constraintUnsupported(item->sourceRange.start(),
-                                      "a tolerance range in a constraint");
-            rows.push_back(rangeBoundRow(range.left(), false, rows[0], scope));
-            rows.push_back(rangeBoundRow(range.right(), true, rows[0], scope));
+            const auto [low, high] =
+                rangeRows(item->as<ast::ValueRangeExpression>(), rows[0], scope);
+            rows.push_back(low);
+            rows.push_back(high);
         } else {
             if (!item->type->isIntegral())
                 constraintUnsupported(item->sourceRange.start(),
@@ -1677,22 +1856,23 @@ Row Lowerer::insideRow(const ast::Expression& e, ConstraintScope& scope) {
 Row Lowerer::distRow(const ast::Expression& e, ConstraintScope& scope) {
     // x dist {v := w, [lo:hi] :/ w, ...} (18.5.3): the subject, then a range
     // and a weight per item; spread 1 for :/, 0 for := (a missing weight
-    // is := 1).
+    // is := 1), 2 for default :/, the values that no other item has.
     const auto& dist = e.as<ast::DistExpression>();
-    const auto sl = e.sourceRange.start();
-    if (dist.defaultWeight() != nullptr)
-        constraintUnsupported(sl, "a default weight in a distribution");
     std::vector<Row> bounds{constraintRow(dist.left(), scope)};
     std::vector<Row> weights;
     std::vector<std::uint32_t> spread;
+    const auto weightRow = [&](const ast::Expression& weight) {
+        if (readsRandom(weight, scope))
+            constraintUnsupported(weight.sourceRange.start(),
+                                  "a weight that reads a random variable");
+        return constraintRow(weight, scope);
+    };
     for (const auto& item : dist.items()) {
         if (item.value.kind == ast::ExpressionKind::ValueRange) {
-            const auto& range = item.value.as<ast::ValueRangeExpression>();
-            if (range.rangeKind != ast::ValueRangeKind::Simple)
-                constraintUnsupported(item.value.sourceRange.start(),
-                                      "a tolerance range in a distribution");
-            bounds.push_back(rangeBoundRow(range.left(), false, bounds[0], scope));
-            bounds.push_back(rangeBoundRow(range.right(), true, bounds[0], scope));
+            const auto [low, high] =
+                rangeRows(item.value.as<ast::ValueRangeExpression>(), bounds[0], scope);
+            bounds.push_back(low);
+            bounds.push_back(high);
         } else {
             if (!item.value.type->isIntegral())
                 constraintUnsupported(item.value.sourceRange.start(),
@@ -1702,10 +1882,7 @@ Row Lowerer::distRow(const ast::Expression& e, ConstraintScope& scope) {
             bounds.push_back(v);
         }
         if (item.weight && item.weight->expr != nullptr) {
-            if (readsRandom(*item.weight->expr, scope))
-                constraintUnsupported(item.weight->expr->sourceRange.start(),
-                                      "a weight that reads a random variable");
-            weights.push_back(constraintRow(*item.weight->expr, scope));
+            weights.push_back(weightRow(*item.weight->expr));
             spread.push_back(item.weight->kind == ast::DistExpression::DistWeight::PerRange ? 1
                                                                                             : 0);
         } else {
@@ -1714,6 +1891,16 @@ Row Lowerer::distRow(const ast::Expression& e, ConstraintScope& scope) {
         }
     }
     const auto common = commonType(design_, bounds);
+    if (const auto* rest = dist.defaultWeight()) {
+        const auto all =
+            common.width >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << common.width) - 1;
+        const auto lowest =
+            sir::isSigned(common) ? std::uint64_t{1} << (common.width - 1) : std::uint64_t{0};
+        bounds.push_back(constantRow(common, lowest));
+        bounds.push_back(constantRow(common, all ^ lowest));
+        weights.push_back(weightRow(*rest->expr));
+        spread.push_back(2);
+    }
     std::vector<Row> operands{convertRow(design_, bounds[0], common)};
     for (std::size_t i = 0; i < weights.size(); ++i) {
         operands.push_back(convertRow(design_, bounds[1 + 2 * i], common));
@@ -1822,6 +2009,11 @@ void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
     const auto sl = c.syntax != nullptr ? c.syntax->sourceRange().start() : slang::SourceLocation{};
     auto& d = design_;
     switch (c.kind) {
+        case ast::ConstraintKind::Invalid:
+            // A prototype that no block completes, which slang has warned of,
+            // is an empty constraint (18.5.1).
+            if (c.syntax == nullptr && c.as<ast::InvalidConstraint>().child == nullptr) return;
+            constraintUnsupported(sl, "this constraint");
         case ast::ConstraintKind::List:
             for (const auto* child : c.as<ast::ConstraintList>().list)
                 lowerConstraint(*child, scope, guards, items);
@@ -1832,7 +2024,8 @@ void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
                                 ? distRow(ec.expr, scope)
                                 : conditionRow(ec.expr, scope);
             items.push_back({underGuards(d, row, guards), ec.isSoft, ec.isSoft ? scope.softs++ : 0,
-                             scope.loopPaths});
+                             scope.loopPaths,
+                             ec.isSoft ? static_cast<std::uint32_t>(guards.size()) : 0});
             return;
         }
         case ast::ConstraintKind::Implication: {
@@ -1861,7 +2054,8 @@ void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
             if (!guards.empty()) constraintUnsupported(sl, "solve before under a condition");
             const auto variable = [&](const ast::Expression& v) {
                 const auto r = constraintRow(v, scope);
-                if (d.constraintExprs[r.index()].kind != RowKind::Random)
+                const auto kind = d.constraintExprs[r.index()].kind;
+                if (kind != RowKind::Random && kind != RowKind::Size)
                     constraintUnsupported(v.sourceRange.start(), "solve before of this expression");
                 return r;
             };
@@ -1873,7 +2067,24 @@ void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
         case ast::ConstraintKind::Uniqueness:
             lowerUnique(c.as<ast::UniquenessConstraint>().items, scope, guards, items, sl);
             return;
-        case ast::ConstraintKind::DisableSoft: constraintUnsupported(sl, "disable soft");
+        case ast::ConstraintKind::DisableSoft: {
+            // Every soft item of lower priority that reads the variable is
+            // left out, whether it could be met or not (18.5.13.2).
+            const auto& target = c.as<ast::DisableSoftConstraint>().target;
+            sir::ConstraintItem item;
+            item.disables = constraintRow(target, scope);
+            const auto kind = d.constraintExprs[item.disables.index()].kind;
+            if (kind != RowKind::Random && kind != RowKind::Size && kind != RowKind::Element)
+                constraintUnsupported(target.sourceRange.start(),
+                                      "disable soft of this expression");
+            item.expr = constantRow(sir::u2(1), 1);
+            for (const auto guard : guards)
+                item.expr = operation(d, CO::BoolAnd, sir::u2(1), {item.expr, guard});
+            item.priority = scope.softs++;
+            item.loops = scope.loopPaths;
+            items.push_back(std::move(item));
+            return;
+        }
         case ast::ConstraintKind::Foreach: {
             const auto& f = c.as<ast::ForeachConstraint>();
             const auto array = constraintName(f.arrayRef, scope);

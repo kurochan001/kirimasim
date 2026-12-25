@@ -976,6 +976,17 @@ add_test(NAME cli/untyped_mailbox
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/untyped_mailbox PROPERTIES LABELS Cli)
 
+# IEEE 1800-2023 18.5: reductions, disable soft, dist default and tolerances,
+# static blocks, sizes in solve before, and prototypes without a block.
+set(constraint_form_options "")
+if(NOT KIRIMASIM_WITH_Z3)
+    set(constraint_form_options --no-solver)
+endif()
+add_test(NAME cli/constraint_forms
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_constraint_form_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> ${constraint_form_options})
+set_tests_properties(cli/constraint_forms PROPERTIES LABELS Cli TIMEOUT 600)
+
 add_test(NAME cli/associative_pattern
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_struct_container_pattern_tests.py
         $<TARGET_FILE:kirimasim> associative_pattern)

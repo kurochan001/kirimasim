@@ -59,6 +59,22 @@ std::uint64_t divide(std::uint64_t a, std::uint64_t b, std::uint32_t width, bool
     return (negate ? ~q + 1 : q) & m;
 }
 
+/// Whether an item of a dist row holds the row's value, from the values of
+/// the nodes: a range, or for `default` what no other item names (18.5.3).
+bool distHolds(const ConstraintProblem& p, const ConstraintNode& n, std::size_t item,
+               std::span<const std::uint64_t> out) {
+    const auto& subject = p.nodes[n.operands[0]];
+    const auto x = out[n.operands[0]];
+    const auto inRange = [&](std::size_t at) {
+        return !less(x, out[n.operands[1 + 3 * at]], subject.width, subject.isSigned) &&
+               !less(out[n.operands[2 + 3 * at]], x, subject.width, subject.isSigned);
+    };
+    if (!isDefault(n, item)) return inRange(item);
+    for (std::size_t at = 0; 3 * at + 3 < n.operands.size(); ++at)
+        if (at != item && inRange(at)) return false;
+    return true;
+}
+
 }  // namespace
 
 void evaluate(const ConstraintProblem& p, std::span<const std::uint64_t> values,
@@ -152,9 +168,8 @@ std::uint64_t evaluateNode(const ConstraintProblem& p, std::uint32_t i,
             case CO::Dist: {
                 // A value needs a positive weight from at least one matching
                 // item, including when ranges overlap (18.5.3).
-                for (std::size_t k = 1; k + 2 < n.operands.size() && r == 0; k += 3)
-                    r = operand(k + 2) != 0 &&
-                        in(operand(0), operand(k), operand(k + 1), operandNode(0));
+                for (std::size_t at = 0; 3 * at + 3 < n.operands.size() && r == 0; ++at)
+                    r = operand(3 * at + 3) != 0 && distHolds(p, n, at, out);
                 break;
             }
         }
@@ -364,20 +379,14 @@ std::optional<std::uint32_t> distVariable(const ConstraintProblem& p, const Cons
     }
 }
 
-/// Whether a dist row's range holds the row's value, for each range.
+/// Each item of a dist row that holds the row's value, with its bounds.
 template <typename Each>
 void distRanges(const ConstraintProblem& p, const ConstraintNode& n,
                 const std::vector<std::uint64_t>& out, Each&& each) {
-    const auto& subject = p.nodes[n.operands[0]];
     const auto x = out[n.operands[0]];
-    for (std::size_t k = 1, item = 0; k + 2 < n.operands.size(); k += 3, ++item) {
-        const auto lo = out[n.operands[k]];
-        const auto hi = out[n.operands[k + 1]];
-        if (less(x, lo, subject.width, subject.isSigned) ||
-            less(hi, x, subject.width, subject.isSigned))
-            continue;
-        each(item, lo, hi, x);
-    }
+    for (std::size_t item = 0; 3 * item + 3 < n.operands.size(); ++item)
+        if (distHolds(p, n, item, out))
+            each(item, out[n.operands[1 + 3 * item]], out[n.operands[2 + 3 * item]], x);
 }
 
 /// The weight a dist row gives a value, summed over the ranges that hold
@@ -396,7 +405,7 @@ double distWeight(const ConstraintProblem& p, std::uint32_t node,
                               ? static_cast<double>(signedValue(hi, subject.width)) -
                                     static_cast<double>(signedValue(lo, subject.width)) + 1
                               : static_cast<double>(hi - lo) + 1;
-        const bool whole = item < n.spread.size() && n.spread[item] == 1;
+        const bool whole = item < n.spread.size() && n.spread[item] != 0;
         const auto found = shares.find({node, item});
         const auto held = found == shares.end() ? 1.0 : static_cast<double>(found->second);
         weight += (whole ? w : w * size) / held;
@@ -499,11 +508,11 @@ std::optional<std::uint64_t> searchCyclic(CycleHistory& history, std::uint32_t w
 }
 
 /// The sets of variables chosen in turn before the rest (18.5.9): each
-/// randc variable and each size chosen first alone, then the levels of
-/// solve before but the last, each variable as late as its orderings
-/// allow (a variable that must precede no other is in the last level,
-/// the rest), in declaration order within a level. None when the
-/// orderings are circular.
+/// randc variable and each size chosen first alone, the sizes in the order
+/// that solve before gives them, then the levels of solve before but the last,
+/// each variable as late as its orderings allow (a variable that must precede
+/// no other is in the last level, the rest), in declaration order within a
+/// level. None when the orderings are circular.
 std::optional<std::vector<std::vector<std::uint32_t>>> orderedSets(const ConstraintProblem& p) {
     const auto count = static_cast<std::uint32_t>(p.variables.size());
     std::vector<std::vector<std::uint32_t>> sets;
@@ -542,6 +551,13 @@ std::optional<std::vector<std::vector<std::uint32_t>>> orderedSets(const Constra
             stack.pop_back();
         }
     }
+    std::vector<std::uint32_t> sizes;
+    for (const auto& set : sets)
+        if (!p.variables[set[0]].cycle) sizes.push_back(set[0]);
+    std::ranges::stable_sort(sizes, std::ranges::greater{},
+                             [&](std::uint32_t v) { return height[v]; });
+    for (std::size_t at = 0; auto& set : sets)
+        if (!p.variables[set[0]].cycle) set[0] = sizes[at++];
     const auto top = count == 0 ? 0 : *std::max_element(height.begin(), height.end());
     for (auto level = top; level > 0; --level) {
         std::vector<std::uint32_t> set;
@@ -738,17 +754,8 @@ public:
         return s_.apply(sa::Operator::Equal,
                         std::array{terms_[node], s_.constant(p_.nodes[node].width, 1)});
     }
-    /// A dist row's subject in its range at `place`, in the subject's order.
-    sa::Term inRange(std::uint32_t node, std::size_t place) {
-        const auto& n = p_.nodes[node];
-        const auto le = p_.nodes[n.operands[0]].isSigned ? sa::Operator::SignedLessEqual
-                                                         : sa::Operator::UnsignedLessEqual;
-        const auto x = terms_[n.operands[0]];
-        const auto lo = terms_[n.operands[1 + 3 * place]];
-        const auto hi = terms_[n.operands[2 + 3 * place]];
-        return s_.apply(sa::Operator::BoolAnd, std::array{s_.apply(le, std::array{lo, x}),
-                                                          s_.apply(le, std::array{x, hi})});
-    }
+    /// A dist row's subject held by its item at `place` (distHolds).
+    sa::Term heldBy(std::uint32_t node, std::size_t place) { return heldBy(p_.nodes[node], place); }
     /// The variable from a to b in its own order: signed for a signed
     /// variable without a limit, unsigned otherwise.
     sa::Term within(std::uint32_t v, std::uint64_t a, std::uint64_t b) {
@@ -774,18 +781,33 @@ private:
                         std::array{condition, s_.constant(width, 1), s_.constant(width, 0)});
     }
     sa::Term truth(std::uint32_t node) { return condition(node); }
+    /// The subject of an inside or dist row from operand k to operand k + 1,
+    /// in the subject's order.
+    sa::Term inRange(const ConstraintNode& n, std::size_t k) {
+        const auto le = p_.nodes[n.operands[0]].isSigned ? sa::Operator::SignedLessEqual
+                                                         : sa::Operator::UnsignedLessEqual;
+        const auto x = terms_[n.operands[0]];
+        return s_.apply(sa::Operator::BoolAnd,
+                        std::array{s_.apply(le, std::array{terms_[n.operands[k]], x}),
+                                   s_.apply(le, std::array{x, terms_[n.operands[k + 1]]})});
+    }
+    sa::Term heldBy(const ConstraintNode& n, std::size_t place) {
+        if (!isDefault(n, place)) return inRange(n, 1 + 3 * place);
+        const auto x = terms_[n.operands[0]];
+        auto rest = s_.apply(sa::Operator::Equal, std::array{x, x});
+        for (std::size_t at = 0; 3 * at + 3 < n.operands.size(); ++at)
+            if (at != place)
+                rest = s_.apply(sa::Operator::BoolAnd,
+                                std::array{rest, s_.apply(sa::Operator::BoolNot,
+                                                          std::array{inRange(n, 1 + 3 * at)})});
+        return rest;
+    }
     sa::Term range(const ConstraintNode& n, std::size_t step) {
         // inside and dist: the subject in one of the ranges (18.5.3, 18.5.4).
-        const auto& subject = p_.nodes[n.operands[0]];
-        const bool s = subject.isSigned;
         const auto x = terms_[n.operands[0]];
         std::optional<sa::Term> any;
         for (std::size_t k = 1; k + step - 1 < n.operands.size(); k += step) {
-            const auto lo = terms_[n.operands[k]];
-            const auto hi = terms_[n.operands[k + 1]];
-            const auto le = s ? sa::Operator::SignedLessEqual : sa::Operator::UnsignedLessEqual;
-            auto in = s_.apply(sa::Operator::BoolAnd, std::array{s_.apply(le, std::array{lo, x}),
-                                                                 s_.apply(le, std::array{x, hi})});
+            auto in = n.op == CO::Dist ? heldBy(n, (k - 1) / 3) : inRange(n, k);
             if (n.op == CO::Dist) {
                 const auto weight = n.operands[k + 2];
                 const auto positive =
@@ -967,7 +989,7 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
             for (std::size_t k = 1, at = 0; k + 2 < n.operands.size(); k += 3, ++at) {
                 const auto a = values[n.operands[k]], b = values[n.operands[k + 1]];
                 if (less(b, a, subject.width, subject.isSigned)) continue;
-                const auto ok = can(std::array{terms.inRange(item.node, at)});
+                const auto ok = can(std::array{terms.heldBy(item.node, at)});
                 if (!ok) return result;
                 if (!*ok) continue;
                 const double w = static_cast<double>(values[n.operands[k + 2]]);
@@ -975,13 +997,13 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
                                         ? static_cast<double>(signedValue(b, subject.width)) -
                                               static_cast<double>(signedValue(a, subject.width)) + 1
                                         : static_cast<double>(b - a) + 1;
-                const bool perRange = at < n.spread.size() && n.spread[at] == 1;
+                const bool perRange = at < n.spread.size() && n.spread[at] != 0;
                 ranges.push_back(at);
                 weights.push_back(perRange ? w : w * size);
             }
             if (!ranges.empty()) {
                 const auto picked = ranges[chooseWeighted(rng, weights)];
-                s.require(terms.inRange(item.node, picked));
+                s.require(terms.heldBy(item.node, picked));
                 // The variable's own unsigned order is the range's.
                 if (subject.kind == Kind::Variable && !subject.isSigned) {
                     lo = values[n.operands[1 + 3 * picked]];

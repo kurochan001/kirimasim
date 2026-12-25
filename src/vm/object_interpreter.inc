@@ -57,7 +57,8 @@ static bool readProperty(const kernel::VpiBinding& binding, std::span<W4> out) {
     const auto& vm = *static_cast<const Interpreter*>(binding.owner);
     const auto at = vm.propertyOf(binding);
     if (!at) return false;
-    if (vm.wholeWords(at.value.field)) return vm.heap_.readObject(at.value, out) == kernel::ObjectError::None;
+    if (vm.wholeWords(at.value.field))
+        return vm.heap_.readObject(at.value, out) == kernel::ObjectError::None;
     return vm.heap_.readObject({at.value, binding.slot.lsb, binding.slot.width}, out) ==
            kernel::ObjectError::None;
 }
@@ -103,6 +104,9 @@ std::optional<bool> memberActive(std::uint64_t object, std::uint32_t row) {
         const auto at = std::ranges::find(set.variables, index);
         if (at == set.variables.end()) return std::nullopt;
         bit = static_cast<std::uint32_t>(at - set.variables.begin());
+    } else if (const auto off = set.blocks[bit].offSlot; off != sir::kNone) {
+        // A static block has one mode for all objects (18.5.10).
+        return (readSlot(off, 0, 0, 0).a & 1) == 0;
     }
     const auto modes = heap_.objectRef({object, &heap_},
                                        {kernel::ObjectClassId{declaring.index()},
@@ -134,19 +138,19 @@ std::vector<std::uint64_t> waitingOn(std::uint64_t object) {
     return !sched_.ending();
 }
 kernel::VpiClasses vpiClasses() {
-    return {.owner = this,
-            .watch = [](void* vm) { static_cast<Interpreter*>(vm)->tellsObjects_ = true; },
-            .type = [](void* vm,
-                       std::uint64_t id) { return static_cast<Interpreter*>(vm)->objectType(id); },
-            .property =
-                [](void* vm, std::uint64_t id, std::uint32_t row) {
-                    return static_cast<Interpreter*>(vm)->propertyView(id, row);
-                },
-            .active =
-                [](void* vm, std::uint64_t id, std::uint32_t row) {
-                    return static_cast<Interpreter*>(vm)->memberActive(id, row);
-                },
-            .waiting = [](void* vm, std::uint64_t id) {
-                return static_cast<Interpreter*>(vm)->waitingOn(id);
-            }};
+    return {
+        .owner = this,
+        .watch = [](void* vm) { static_cast<Interpreter*>(vm)->tellsObjects_ = true; },
+        .type = [](void* vm,
+                   std::uint64_t id) { return static_cast<Interpreter*>(vm)->objectType(id); },
+        .property =
+            [](void* vm, std::uint64_t id, std::uint32_t row) {
+                return static_cast<Interpreter*>(vm)->propertyView(id, row);
+            },
+        .active =
+            [](void* vm, std::uint64_t id, std::uint32_t row) {
+                return static_cast<Interpreter*>(vm)->memberActive(id, row);
+            },
+        .waiting = [](void* vm,
+                      std::uint64_t id) { return static_cast<Interpreter*>(vm)->waitingOn(id); }};
 }

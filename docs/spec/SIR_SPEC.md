@@ -664,6 +664,16 @@ A class constraint set with cyclic fields carries the optional `cycleStorage` li
 
 The hooks of such a call are three virtual methods more, made only where a call names variables: `$pre_randomize_own` and `$post_randomize_own` call the hook of the object alone, and `$randomize_state` computes the fields `$stateN`. `front` calls `$pre_randomize_own`, then `$pre_randomize_all` of the objects of the named handles, then `$randomize_state`; and after a result of 1 `$post_randomize_own`, then `$post_randomize_all` of those objects.
 
+**More forms of constraints (approved 2026-12-25, [proposal](../notes/constraint-forms-proposal.md)).** For the forms that RANDOMIZE_SPEC lists under this name:
+
+- **`Reduce`** is a row with an array's path, an operator (`Add`, `Mul`, `And`, `Or` or `Xor`), the number of a loop and one operand. The operand is a row that is read once for each element with its index in the `Loop` row of that number, which is the first one that no `foreach` or reduction around it has; the results are joined by the operator at the row's type. No element gives the operator's identity.
+- **`dist`** has a third kind of item: `default`, whose bounds are those of the type. Its values are those in no other item's range.
+- **An item** has two optional fields. `guards` counts the implications around a soft item's own expression, outermost first. `disables` is a row of a random variable, an element or a size, and makes the item a `disable soft`: its expression is the condition under which the soft items of lower priority that name the row are dropped. Such an item is not soft and constrains nothing.
+- **A block** has the optional field `offSlot`: a static slot of one bit, which is 1 while the block is off for all objects. The mode bit of a static block stays 1. The slot is written by `store` and read by `load` as any other.
+- **Orders** are pairs of rows of random variables, sizes or elements at constant indices.
+
+The verifier checks the operator and the types of `Reduce`, the loops that a row can read, that a `dist` has one `default` at most, with constant bounds, that only a soft item has `guards` and that they are implications, that `disables` is a random row without `soft`, and the type of `offSlot`. The fields are written only when they are set, so existing documents keep their bytes.
+
 ### 5.12 Assertion sites (approved 2026-12-05)
 
 The sites of the assertion control tasks (ASSERTION_COVERAGE_SPEC, "Assertion control"), added to format 1 by the rule of section 1:

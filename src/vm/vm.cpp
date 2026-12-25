@@ -8296,6 +8296,9 @@ private:
                                 active = bit(baseModes, *first);
                                 break;
                             }
+                        // A static block has one mode for all objects (18.5.10).
+                        if (const auto off = set->blocks[b].offSlot; off != sir::kNone)
+                            active = active && (readSlot(off, 0, 0, 0).a & 1) == 0;
                         if (active) g.blocks.push_back({o, info.value.identity, depth, set, b});
                     }
                     // Older format-1 class sets have no block ownership for these pairs.
@@ -8586,6 +8589,46 @@ private:
                         made = constantNode(row.type, v);
                         break;
                     }
+                    case RK::Reduce: {
+                        // The elements joined by the operator (18.5.7.2), whose
+                        // number the size phase has chosen.
+                        kernel::ObjectToken at;
+                        if (!walk(context, row.path, at)) return std::nullopt;
+                        const auto info = heap_.objectInfo(at);
+                        if (!objectStatus(f, in, info.error)) return std::nullopt;
+                        const auto field = row.path.back();
+                        if (first && randomArray(at, field)) {
+                            leftOut = true;
+                            return std::nullopt;
+                        }
+                        std::uint64_t n = 0;
+                        if (!sizeOf(at, info.value.identity, field, n)) return std::nullopt;
+                        auto inner = loops;
+                        inner.resize(row.index + std::size_t{1});
+                        for (std::uint64_t k = 0; k < n; ++k) {
+                            inner.back() = indexAt(fieldOf(field), k);
+                            const auto each = self(self, context, identity, row.operands[0], inner);
+                            if (!each) return std::nullopt;
+                            if (!made) {
+                                made = each;
+                                continue;
+                            }
+                            detail::ConstraintNode joined;
+                            joined.kind = detail::ConstraintNode::Kind::Operation;
+                            joined.op = row.op;
+                            joined.width = row.type.width;
+                            joined.isSigned = sir::isSigned(row.type);
+                            joined.operands = {*made, *each};
+                            made = node(std::move(joined));
+                        }
+                        if (made) break;
+                        // Of no elements: the operator's identity (VALUE_SEMANTICS.md 7.9).
+                        using CO = sir::ConstraintOp;
+                        made = constantNode(row.type, row.op == CO::Mul   ? 1
+                                                      : row.op == CO::And ? ~std::uint64_t{0}
+                                                                          : 0);
+                        break;
+                    }
                     case RK::Slot: error = "a slot in a constraint"; return std::nullopt;
                     case RK::Operation: {
                         if (detail::isGuardedOperation(row.op)) {
@@ -8624,6 +8667,66 @@ private:
             // its class's among the object's classes, the item's in the class
             // (sir::ConstraintItem::priority), its iteration's in a foreach.
             std::vector<std::array<std::uint64_t, 4>> places;
+            // What a constraint expression names (18.5.13.2): of an object, a
+            // field, and -1 for its value, -2 for its size or an element.
+            using Name = std::tuple<std::uint64_t, std::uint32_t, std::uint32_t, std::int64_t>;
+            const auto namesOf = [&](auto& self, kernel::ObjectToken context,
+                                     std::uint64_t identity, sir::ConstraintExprId id,
+                                     const std::vector<std::int64_t>& loops,
+                                     std::set<Name>& names) -> bool {
+                const auto& row = d_.constraintExprs[id.index()];
+                using RK = sir::ConstraintExpr::Kind;
+                if (row.kind == RK::Random || row.kind == RK::Size || row.kind == RK::Element ||
+                    row.kind == RK::Reduce) {
+                    kernel::ObjectToken at;
+                    if (!walk(context, row.path, at)) return false;
+                    const auto info = heap_.objectInfo(at);
+                    if (!objectStatus(f, in, info.error)) return false;
+                    const auto field = row.path.back();
+                    const auto add = [&](std::int64_t element) {
+                        names.emplace(info.value.identity, field.declaring.index(), field.index,
+                                      element);
+                    };
+                    if (row.kind == RK::Random) add(-1);
+                    if (row.kind == RK::Size) add(-2);
+                    std::uint64_t n = 0;
+                    if ((row.kind == RK::Element || row.kind == RK::Reduce) &&
+                        !sizeOf(at, info.value.identity, field, n))
+                        return false;
+                    if (row.kind == RK::Element) {
+                        const auto index = bind(bind, context, identity, row.operands[0], loops);
+                        if (!index || !isKnown[*index]) return false;
+                        if (const auto pos = position(fieldOf(field),
+                                                      static_cast<std::int32_t>(known[*index]), n))
+                            add(static_cast<std::int64_t>(*pos));
+                    }
+                    if (row.kind == RK::Reduce) {
+                        auto inner = loops;
+                        inner.resize(row.index + std::size_t{1});
+                        for (std::uint64_t k = 0; k < n; ++k) {
+                            inner.back() = indexAt(fieldOf(field), k);
+                            if (!self(self, context, identity, row.operands[0], inner, names))
+                                return false;
+                        }
+                        return true;
+                    }
+                }
+                for (const auto operand : row.operands)
+                    if (!self(self, context, identity, operand, loops, names)) return false;
+                return true;
+            };
+            // The soft items of the problem and what the call disables.
+            struct Soft {
+                std::size_t item;
+                kernel::ObjectToken context;
+                std::uint64_t identity;
+                const sir::ConstraintItem* source;
+                std::vector<std::int64_t> loops;
+            };
+            std::vector<Soft> softs;
+            // The nodes of the size phase that items of the second one read.
+            std::vector<std::uint32_t> constraining;
+            std::vector<std::pair<std::array<std::uint64_t, 4>, std::set<Name>>> disabled;
             const auto addItem = [&](kernel::ObjectToken context, std::uint64_t identity,
                                      const sir::ConstraintItem& item, std::uint64_t order,
                                      std::uint64_t depth) {
@@ -8632,6 +8735,7 @@ private:
                     // or foreach defers the predicate until sizes have been chosen.
                     // The iterated array's own size is state inside its foreach.
                     bool deferred = !item.loops.empty();
+                    std::vector<std::uint32_t> read;
                     std::vector<sir::ConstraintExprId> pending{item.expr};
                     std::set<std::uint32_t> seen;
                     while (!pending.empty()) {
@@ -8658,18 +8762,28 @@ private:
                             const bool iterated = std::any_of(
                                 item.loops.begin(), item.loops.end(),
                                 [&](const auto& loop) { return loop.path == row.path; });
-                            if (!iterated && !bind(bind, context, identity, id, {})) {
-                                // Discovery cannot decide whether an enclosing
-                                // iterated guard will read through this receiver.
-                                if (!invalidAccess) return false;
-                                invalidAccess = false;
-                                error.clear();
+                            if (!iterated) {
+                                if (const auto n = bind(bind, context, identity, id, {})) {
+                                    read.push_back(*n);
+                                } else if (!invalidAccess) {
+                                    return false;
+                                } else {
+                                    // Discovery cannot decide whether an enclosing
+                                    // iterated guard will read through this receiver.
+                                    invalidAccess = false;
+                                    error.clear();
+                                }
                             }
                         }
-                        deferred = deferred || row.kind == sir::ConstraintExpr::Kind::Element;
+                        deferred = deferred || row.kind == sir::ConstraintExpr::Kind::Element ||
+                                   row.kind == sir::ConstraintExpr::Kind::Reduce;
                         pending.insert(pending.end(), row.operands.begin(), row.operands.end());
                     }
-                    if (deferred) return true;
+                    if (deferred) {
+                        if (item.disables == sir::kNone)
+                            constraining.insert(constraining.end(), read.begin(), read.end());
+                        return true;
+                    }
                 }
                 std::vector<std::uint64_t> counts;
                 std::vector<const sir::ClassField*> loopFields;
@@ -8694,7 +8808,25 @@ private:
                     const auto n = bind(bind, context, identity, item.expr, indices);
                     if (!n) {
                         if (!leftOut) return false;
+                    } else if (item.disables != sir::kNone) {
+                        if (!isKnown[*n]) {
+                            error = "disable soft under a condition that a random variable "
+                                    "decides [kirima-constraint-unsupported]";
+                            return false;
+                        }
+                        if (known[*n] != 0) {
+                            std::set<Name> names;
+                            leftOut = false;
+                            if (namesOf(namesOf, context, identity, item.disables, indices, names))
+                                disabled.push_back(
+                                    {{order, depth, item.priority, iteration}, std::move(names)});
+                            else if (!leftOut)
+                                return false;
+                        }
                     } else {
+                        if (item.soft)
+                            softs.push_back(
+                                {problem.items.size(), context, identity, &item, indices});
                         problem.items.push_back({*n, item.soft, 0});
                         places.resize(problem.items.size());
                         places.back() = {order, depth, item.priority, iteration};
@@ -8753,8 +8885,56 @@ private:
                             return false;
                 if (!addOrders(root.value, rootInfo.value.identity, inlineSet.orders)) return false;
             }
-            // The ranks: the soft items' places, in order.
+            // The soft items that a `disable soft` above them names (18.5.13.2),
+            // in the expression itself, not in the conditions it stands under.
             places.resize(problem.items.size());
+            if (!disabled.empty())
+                for (auto at = softs.rbegin(); at != softs.rend(); ++at) {
+                    const auto& soft = *at;
+                    auto own = soft.source->expr;
+                    for (std::uint32_t k = 0; k < soft.source->guards; ++k)
+                        own = d_.constraintExprs[own.index()].operands[1];
+                    std::set<Name> names;
+                    if (!namesOf(namesOf, soft.context, soft.identity, own, soft.loops, names)) {
+                        // A part that is not read, as behind a null handle.
+                        if (!invalidAccess && !leftOut) return false;
+                        invalidAccess = leftOut = false;
+                        error.clear();
+                    }
+                    const bool dropped = std::ranges::any_of(disabled, [&](const auto& by) {
+                        return places[soft.item] < by.first &&
+                               std::ranges::any_of(
+                                   by.second, [&](const auto& n) { return names.contains(n); });
+                    });
+                    if (!dropped) continue;
+                    const auto item = static_cast<std::ptrdiff_t>(soft.item);
+                    problem.items.erase(problem.items.begin() + item);
+                    places.erase(places.begin() + item);
+                }
+            // A size that no constraint is left for stays as it is (18.4), also
+            // where an ordering or a `disable soft` names it.
+            if (first && !sized.empty()) {
+                for (const auto& item : problem.items)
+                    constraining.push_back(item.node);
+                std::vector<bool> reached(problem.nodes.size());
+                std::set<std::uint32_t> constrained;
+                while (!constraining.empty()) {
+                    const auto id = constraining.back();
+                    constraining.pop_back();
+                    if (reached[id]) continue;
+                    reached[id] = true;
+                    const auto& n = problem.nodes[id];
+                    if (n.kind == detail::ConstraintNode::Kind::Variable)
+                        constrained.insert(n.variable);
+                    constraining.insert(constraining.end(), n.operands.begin(), n.operands.end());
+                }
+                std::erase_if(sized, [&](const Size& s) {
+                    if (constrained.contains(s.variable)) return false;
+                    problem.variables[s.variable].limit = 1;
+                    return true;
+                });
+            }
+            // The ranks: the soft items' places, in order.
             std::vector<std::array<std::uint64_t, 4>> ranked;
             for (std::size_t i = 0; i < problem.items.size(); ++i)
                 if (problem.items[i].soft) ranked.push_back(places[i]);
@@ -9122,8 +9302,41 @@ private:
             return made;
         };
         bool ok = true;
+        // Whether an expression names a variable (18.5.13.2).
+        const auto names = [&](auto& self, sir::ConstraintExprId id,
+                               std::uint32_t variable) -> bool {
+            const auto& row = d_.constraintExprs[id.index()];
+            return (row.kind == sir::ConstraintExpr::Kind::Random && row.index == variable) ||
+                   std::ranges::any_of(row.operands,
+                                       [&](auto operand) { return self(self, operand, variable); });
+        };
+        std::vector<std::pair<std::uint32_t, std::uint32_t>> disabled;  // Priority, variable.
         for (const auto& block : set.blocks)
             for (const auto& item : block.items) {
+                if (item.disables == sir::kNone) continue;
+                const auto n = ok ? bind(bind, item.expr) : std::nullopt;
+                ok = n.has_value();
+                if (!ok) break;
+                if (!isKnown[*n]) {
+                    error = "disable soft under a condition that a random variable decides "
+                            "[kirima-constraint-unsupported]";
+                    ok = false;
+                    break;
+                }
+                if (known[*n] != 0)
+                    disabled.emplace_back(item.priority,
+                                          d_.constraintExprs[item.disables.index()].index);
+            }
+        for (const auto& block : set.blocks)
+            for (const auto& item : block.items) {
+                if (item.disables != sir::kNone) continue;
+                auto own = item.expr;
+                for (std::uint32_t k = 0; k < item.guards; ++k)
+                    own = d_.constraintExprs[own.index()].operands[1];
+                if (item.soft && std::ranges::any_of(disabled, [&](const auto& by) {
+                        return item.priority < by.first && names(names, own, by.second);
+                    }))
+                    continue;
                 const auto n = ok ? bind(bind, item.expr) : std::nullopt;
                 if (!n) {
                     ok = false;

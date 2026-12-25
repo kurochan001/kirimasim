@@ -50,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `type(…)` as an operand: `==`, `!=`, `===` and `!==` of two types, and `case` with types as its items (6.23).
 - Mailboxes without a type parameter, `mailbox mb = new;`: messages of any type in one mailbox, given only to a variable of an equivalent type. Otherwise `get` and `peek` are a run-time error, and `try_get` and `try_peek` return −1 (15.4.5 to 15.4.9).
 - A class that extends a mailbox or a semaphore can pass arguments to `super.new` and call the inherited methods by their simple names. The first was an internal error, the second unsupported ([#379](https://github.com/kurochan001/kirimasim/issues/379)).
+- More forms of constraints: `sum`, `product`, `and`, `or` and `xor` of an array, `disable soft`, `default :/` and tolerance ranges in `dist`, static constraint blocks, array sizes in `solve ... before`, and prototypes without a block (18.5) ([RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md#more-forms-of-constraints-approved-2026-12-25)).
 
 ### Changed
 

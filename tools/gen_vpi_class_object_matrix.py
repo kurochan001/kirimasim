@@ -175,6 +175,23 @@ def overriding():
             yield (f'overriding_{made}_{name}',
                    design(classes_of(base, derived), [f'{made} x;'],
                           ['x = new(4); o = x;', off, '$members("top.o", o);']), lines)
+    # A static constraint is off in every object of its class and of the derived
+    # ones, through whichever it was turned off (18.5.10).
+    for made in ('Base', 'Derived'):
+        for off in ('', 'o.c.constraint_mode(0);', 'p.c.constraint_mode(0);',
+                    'p.constraint_mode(0);'):
+            lines = [f'top.o object {made}#4', ' variables:', '  id IntVar 4', '  a BitVar 0000 rand',
+                     ' methods:', f'  new Function of {made}', ' constraints:',
+                     *(f'  {name}' + (' off' if off and name == 'c' else '')
+                       for name in (('c', 'd') if made == 'Base' else ('d', 'c'))),
+                     ' scopes:', f'  new Function of {made}']
+            name = off.split('(')[0].replace('.', '_') or 'on'
+            yield (f'static_{made}_{name}',
+                   design(classes_of(['rand bit [3:0] a;', 'static constraint c { a < 4; }',
+                                      'constraint d { a < 9; }'],
+                                     ['static constraint c { a > 4; }']),
+                          [f'{made} x;', 'Base p = new(5);'],
+                          ['x = new(4); o = x;', off, '$members("top.o", o);']), lines)
     items = ['class Sized #(int N = 2, type T = int) extends Root;', 'localparam M = N + 1;',
              'T v = T\'(N);', 'static T s = T\'(N);', 'endclass', 'Sized#(5, byte) five = new;',
              'Sized two = new;']

@@ -1349,6 +1349,7 @@ struct ConstraintExpr {
         Size,       ///< the size of the array at `path` (int; RANDOMIZE_SPEC, second slice)
         Element,    ///< array element at index operands[0]; optional state presence bit operands[1]
         Loop,       ///< loop variable `index` of the item's loops, outermost first (int)
+        Reduce,  ///< `op` over operands[0] for each element of `path`, as Loop `index` (18.5.7.2)
     };
     Kind kind = Kind::Constant;
     Type type;  ///< Integral; a condition is u2<1>.
@@ -1358,7 +1359,9 @@ struct ConstraintExpr {
     SlotId slot = kNone;
     ConstraintOp op = ConstraintOp::Add;
     std::vector<ConstraintExprId> operands;
-    std::vector<std::uint32_t> spread;  ///< Dist: per item, 1 for `:/`, 0 for `:=`.
+    /// Dist: per item, 1 for `:/`, 0 for `:=`, and 2 for `default :/`, whose
+    /// range is the whole type and holds the values that no other item has.
+    std::vector<std::uint32_t> spread;
 };
 
 /// An item of a constraint block: a condition, soft or not; among soft
@@ -1373,6 +1376,12 @@ struct ConstraintItem {
     bool soft = false;
     std::uint32_t priority = 0;
     std::vector<ConstraintLoop> loops;  ///< The foreach loops around it, outermost first.
+    /// A soft item: how many implications around its own expression are the
+    /// conditions it stands under (18.5.13.2).
+    std::uint32_t guards = 0;
+    /// `disable soft` of this variable where `expr` holds: the soft items of
+    /// lower priority that read it are left out of the call (18.5.13.2).
+    ConstraintExprId disables = kNone;
 };
 /// `solve before ... after`: two random-variable rows.
 struct ConstraintOrder {
@@ -1384,6 +1393,10 @@ struct ConstraintBlock {
     std::uint32_t modeBit = 0;  ///< Its bit in the owner's `$constraint_mode`.
     std::vector<ConstraintItem> items;
     std::vector<ConstraintOrder> orders;  ///< Active with this block (18.9).
+    /// A static block: the one-bit slot that is 1 while constraint_mode has
+    /// turned it off for all objects (18.5.10); its bit in the owner's field
+    /// is then not used.
+    SlotId offSlot = kNone;
 };
 /// The constraint set of a class, an inline `with`, or `std::randomize`.
 struct ConstraintSet {

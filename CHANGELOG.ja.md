@@ -50,6 +50,7 @@
 - オペランドとしての `type(…)`。2 つの型の `==`、`!=`、`===`、`!==` と、項目に型を書く `case` です（6.23）。
 - 型引数のない mailbox（`mailbox mb = new;`）。1 つの mailbox にどの型のメッセージも入れられ、等価な型の変数だけが受け取れます。受け取れないとき、`get` と `peek` は実行時エラーになり、`try_get` と `try_peek` は −1 を返します（15.4.5〜15.4.9）。
 - mailbox や semaphore を継承したクラスで、`super.new` に引数を渡し、継承したメソッドを名前だけで呼べます。前者は内部エラーに、後者は未対応になっていました（[#379](https://github.com/kurochan001/kirimasim/issues/379)）。
+- 制約の書き方が増えました。配列の `sum`、`product`、`and`、`or`、`xor`、`disable soft`、`dist` の `default :/` と許容範囲、static の制約ブロック、`solve ... before` での配列の大きさ、ブロックのないプロトタイプが使えます（18.5）（[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md#制約の追加の書き方2026-12-25-承認)）。
 
 ### 変更
 

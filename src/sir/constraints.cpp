@@ -103,13 +103,27 @@ std::string_view constraintOrderError(const Design& d, std::span<const Constrain
     // Distinct expression rows can name the same variable. Member paths
     // retain every declaring class and field, including their receiver.
     using Path = std::vector<std::pair<std::uint32_t, std::uint32_t>>;
-    std::map<std::pair<Path, std::uint32_t>, std::uint32_t> ids;
+    std::map<std::tuple<Path, Kind, std::uint64_t>, std::uint32_t> ids;
     const auto variable = [&](const ConstraintExpr& expr) {
         Path path;
         for (const auto field : expr.path)
             path.emplace_back(field.declaring.index(), field.index);
-        const auto index = path.empty() ? expr.index : 0;
-        return ids.try_emplace(std::make_pair(std::move(path), index), ids.size()).first->second;
+        std::uint64_t index = path.empty() ? expr.index : 0;
+        if (expr.kind == Kind::Element)
+            index =
+                d.constants[d.constraintExprs[expr.operands[0].index()].constant.index()].aWords[0];
+        return ids.try_emplace({std::move(path), expr.kind, index}, ids.size()).first->second;
+    };
+    // A random variable, the size of an array (18.4), or an element of one
+    // at a constant index.
+    const auto orderable = [&](const ConstraintExpr& expr) {
+        if (expr.kind == Kind::Random || expr.kind == Kind::Size) return true;
+        if (expr.kind != Kind::Element || expr.operands.size() != 1 ||
+            expr.operands[0].index() >= d.constraintExprs.size())
+            return false;
+        const auto& at = d.constraintExprs[expr.operands[0].index()];
+        return at.kind == Kind::Constant && at.constant.index() < d.constants.size() &&
+               !d.constants[at.constant.index()].aWords.empty();
     };
     std::vector<std::pair<std::uint32_t, std::uint32_t>> edges;
     for (const auto& order : orders) {
@@ -118,7 +132,7 @@ std::string_view constraintOrderError(const Design& d, std::span<const Constrain
             return "solve before names random-variable rows";
         const auto& before = d.constraintExprs[order.before.index()];
         const auto& after = d.constraintExprs[order.after.index()];
-        if (before.kind != Kind::Random || after.kind != Kind::Random)
+        if (!orderable(before) || !orderable(after))
             return "solve before names random-variable rows";
         edges.emplace_back(variable(before), variable(after));
     }
@@ -142,8 +156,9 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
         if (!isIntegral(e.type) || e.type.width == 0) bad(where, "needs an integral type");
         for (const auto operand : e.operands)
             if (operand.index() >= i) bad(where, "operands must be earlier rows");
-        if (e.kind != Kind::Operation && e.kind != Kind::Element && !e.operands.empty())
-            bad(where, "only an operation and an element have operands");
+        if (e.kind != Kind::Operation && e.kind != Kind::Element && e.kind != Kind::Reduce &&
+            !e.operands.empty())
+            bad(where, "only an operation, an element and a reduction have operands");
         if (e.op != CO::Dist && !e.spread.empty()) bad(where, "only dist has spreads");
         const auto operand = [&](std::size_t k) -> const ConstraintExpr* {
             if (k >= e.operands.size() || e.operands[k].index() >= i) return nullptr;
@@ -194,6 +209,14 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
             }
             case Kind::Loop:
                 if (e.type != s2(32)) bad(where, "a loop variable has type int");
+                break;
+            case Kind::Reduce:
+                if (!arrayElement(d, e.path, named) || e.operands.size() != 1 ||
+                    operand(0) == nullptr || operand(0)->type != e.type ||
+                    (e.op != CO::Add && e.op != CO::Mul && e.op != CO::And && e.op != CO::Or &&
+                     e.op != CO::Xor))
+                    bad(where, "a reduction needs a path to an array, one operand of its type, and "
+                               "add, mul, and, or or xor");
                 break;
             case Kind::Operation: {
                 const auto n = e.operands.size();
@@ -290,8 +313,14 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                         for (std::size_t k = 1; ok && k < n; ++k)
                             ok = operand(k) &&
                                  ((k % 3 == 0) || operand(k)->type.width == a->type.width);
-                        for (const auto s : e.spread)
-                            ok = ok && s <= 1;
+                        bool rest = false;  // One item can be default, all of the type.
+                        for (std::size_t k = 0; ok && k < e.spread.size(); ++k) {
+                            ok = e.spread[k] <= 2;
+                            if (e.spread[k] != 2) continue;
+                            ok = !rest && operand(1 + 3 * k)->kind == Kind::Constant &&
+                                 operand(2 + 3 * k)->kind == Kind::Constant;
+                            rest = true;
+                        }
                         if (!ok)
                             bad(where,
                                 "dist needs a subject, bounds of its width and a weight per item");
@@ -316,18 +345,43 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                 for (const auto& loop : item.loops)
                     if (!arrayElement(d, loop.path, named))
                         bad(where, "a loop needs a path to an array");
-                // Its loop variables are those of its loops.
-                std::vector<ConstraintExprId> todo{item.expr};
-                std::vector<bool> seen(rows.size(), false);
+                if (item.guards != 0) {
+                    const auto* guarded = item.soft ? row(item.expr) : nullptr;
+                    for (std::uint32_t k = 0; k < item.guards && guarded != nullptr; ++k)
+                        guarded = guarded->kind == Kind::Operation && guarded->op == CO::Implies &&
+                                          guarded->operands.size() == 2
+                                      ? row(guarded->operands[1])
+                                      : nullptr;
+                    if (guarded == nullptr)
+                        bad(where, "the conditions of a soft item are implications around it");
+                }
+                if (item.disables != kNone) {
+                    const auto* target = row(item.disables);
+                    if (item.soft || target == nullptr ||
+                        (target->kind != Kind::Random && target->kind != Kind::Size &&
+                         target->kind != Kind::Element))
+                        bad(where, "disable soft names a random variable, the size of an array or "
+                                   "an element, and is not soft");
+                }
+                // Its loop variables are those of its loops, and in a reduction
+                // the reduction's own, which follows those around it.
+                std::vector<std::pair<ConstraintExprId, std::size_t>> todo{
+                    {item.expr, item.loops.size()}};
+                if (item.disables != kNone) todo.emplace_back(item.disables, item.loops.size());
+                std::set<std::pair<std::uint32_t, std::size_t>> seen;
                 while (!todo.empty()) {
-                    const auto id = todo.back();
+                    const auto [id, loops] = todo.back();
                     todo.pop_back();
-                    if (id.index() >= rows.size() || seen[id.index()]) continue;
-                    seen[id.index()] = true;
+                    if (id.index() >= rows.size() || !seen.emplace(id.index(), loops).second)
+                        continue;
                     const auto& e = rows[id.index()];
-                    if (e.kind == Kind::Loop && e.index >= item.loops.size())
+                    if (e.kind == Kind::Loop && e.index >= loops)
                         bad(where, "a loop variable needs a loop around its item");
-                    todo.insert(todo.end(), e.operands.begin(), e.operands.end());
+                    if (e.kind == Kind::Reduce && e.index > loops)
+                        bad(where, "a reduction's variable follows those of the loops around it");
+                    for (const auto operand : e.operands)
+                        todo.emplace_back(operand, e.kind == Kind::Reduce ? std::size_t{e.index} + 1
+                                                                          : loops);
                 }
             }
         const auto checkOrders = [&](const auto& orders) {
@@ -338,6 +392,11 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
         for (const auto& block : s.blocks) {
             if (s.owner == kNone && !block.orders.empty())
                 bad(where, "block ordering needs a declaring class");
+            if (block.offSlot != kNone &&
+                (s.owner == kNone || block.offSlot.index() >= d.slots.size() ||
+                 d.slots[block.offSlot.index()].type != u2(1) ||
+                 !d.slots[block.offSlot.index()].dims.empty()))
+                bad(where, "the mode of a static block is a scalar slot of a declaring class");
             checkOrders(block.orders);
         }
         // Domains: one per random variable, each none or a condition row.
@@ -472,8 +531,10 @@ std::vector<Type> randomizeArguments(const Design& d, ConstraintSetId set, std::
     std::vector<ConstraintExprId> pending;
     const auto& s = d.constraintSets[set.index()];
     for (const auto& block : s.blocks)
-        for (const auto& item : block.items)
+        for (const auto& item : block.items) {
             pending.push_back(item.expr);
+            if (item.disables != kNone) pending.push_back(item.disables);
+        }
     while (!pending.empty()) {
         const auto id = pending.back();
         pending.pop_back();

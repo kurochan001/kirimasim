@@ -33,12 +33,18 @@ struct ConstraintNode {
     std::uint32_t variable = 0;           ///< Variable.
     std::uint32_t index = 0;              ///< Extract: the lowest bit.
     std::vector<std::uint32_t> operands;  ///< Earlier nodes.
-    std::vector<std::uint32_t> spread;    ///< Dist: 1 for :/, 0 for :=.
+    std::vector<std::uint32_t> spread;    ///< Dist: 1 for :/, 0 for :=, 2 for default.
     /// Object-field bindings keep structurally equal constraints on different
     /// fields distinct without depending on heap tokens or solver symbols.
     std::span<const sir::ClassFieldId> fieldPath{};
     std::uint64_t element = UINT64_MAX;
 };
+
+/// Whether an item of a dist row is `default`: the values that no other item
+/// names, which share its weight (18.5.3; SIR_SPEC.md 5.11).
+inline bool isDefault(const ConstraintNode& n, std::size_t item) {
+    return item < n.spread.size() && n.spread[item] == 2;
+}
 
 /// A set of the values of a randc variable, one bit for each.
 using CycleMask = std::vector<std::uint64_t>;

@@ -543,7 +543,17 @@ public:
         std::vector<sir::ConstraintLoop> loopPaths;
         std::vector<StateField> inlineStates;
         std::vector<sir::ClassFieldId> named;  ///< Inline: the call's variables (18.11).
-        std::uint32_t softs = 0;               ///< Soft items so far, their priorities (18.5.13).
+        /// The priorities so far, of the soft items and of `disable soft` (18.5.13).
+        std::uint32_t softs = 0;
+        /// The array reductions around the expression, outermost first
+        /// (18.5.7.2): the iterator, and the element that it stands for.
+        struct Iteration {
+            const ast::Symbol* item;
+            std::vector<sir::ClassFieldId> path;
+            sir::Type element;
+            std::uint32_t loop;  ///< The number of its loop variable.
+        };
+        std::vector<Iteration> iterations;
     };
     void captureArguments(const ConstraintScope& scope, const std::optional<Val>& object,
                           std::vector<sir::Operand>& operands, slang::SourceLocation sl);
@@ -561,6 +571,17 @@ public:
     std::optional<sir::ConstraintExprId> constraintHandleMatch(const ast::Expression& handle,
                                                                ConstraintScope& scope);
     std::optional<std::uint32_t> loopRead(const ast::Expression& e, const ConstraintScope& scope);
+    /// The value of the iterator of an array reduction, or of its index;
+    /// nothing for any other expression.
+    std::optional<sir::ConstraintExprId> iterationRow(const ast::Expression& e,
+                                                      const ConstraintScope& scope);
+    /// An array reduction method over an array of the object (18.5.7.2).
+    std::optional<sir::ConstraintExprId> reductionRow(const ast::CallExpression& call,
+                                                      ConstraintScope& scope);
+    /// The bounds of a value range of `inside` or `dist` (11.4.13).
+    std::pair<sir::ConstraintExprId, sir::ConstraintExprId>
+    rangeRows(const ast::ValueRangeExpression& range, sir::ConstraintExprId subject,
+              ConstraintScope& scope);
     bool readsRandom(const ast::Expression& e, ConstraintScope& scope);
     bool namedRandom(const ast::ClassPropertySymbol& property, const ConstraintScope& scope) const;
     /// Notes the properties that a call of randomize() names and that are not rand.
