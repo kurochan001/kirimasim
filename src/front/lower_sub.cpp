@@ -602,7 +602,8 @@ Val Lowerer::lowerWeakMethod(const ast::CallExpression& call, const ast::Subrout
 // wake-up, and mailbox.notify after each change. Values used after a wait
 // live in frame variables (SIR_SPEC.md 5.1).
 Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
-                             std::optional<sir::ClassId> construction, slang::SourceLocation sl) {
+                             std::optional<sir::ClassId> construction, bool baseConstruction,
+                             slang::SourceLocation sl) {
     const std::string_view name = sym.name;
     const auto args = call.arguments();
     Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
@@ -615,12 +616,17 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
                                : constant(sir::s2(32), semaphore && name != "new" ? 1 : 0);
     };
     if (construction) {
-        const auto handle = emit(Op::ObjectNew, handleType, {}, sl);
-        emitVoid(semaphore ? Op::SemaphoreNew : Op::MailboxNew, {handle.op, count(0).op}, sl);
+        // super.new of a class that extends it makes its part of `this` (8.17).
+        const auto first = count(0);
+        if (baseConstruction) emitVoid(Op::ObjectBaseInit, {}, sl);
+        const auto handle = baseConstruction ? coerce(classReceiver(sl), handleType, sl)
+                                             : emit(Op::ObjectNew, handleType, {}, sl);
+        emitVoid(semaphore ? Op::SemaphoreNew : Op::MailboxNew, {handle.op, first.op}, sl);
         return handle;
     }
-    if (!call.thisClass()) unsupported(sl, "built-in method '" + std::string(name) + "'");
-    const auto handle = coerce(lowerClassReference(*call.thisClass()), handleType, sl);
+    const auto handle =
+        coerce(call.thisClass() ? lowerClassReference(*call.thisClass()) : classReceiver(sl),
+               handleType, sl);
     const Type result = call.type->isVoid() ? sir::voidType() : typeOf(*call.type, sl);
     if (semaphore) {
         if (name == "put") {
@@ -645,14 +651,38 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
         Type queue, element;
     };
     std::vector<Part> parts;
-    for (const auto& field : design_.classes[cls.index()].fields)
-        parts.push_back({{cls, static_cast<std::uint32_t>(parts.size())},
-                         field.type,
-                         design_.typeEntry(field.type.detail).value});
-    const ast::Type& messageType = *mailboxElement(owner);
-    const bool structure = recordOf(messageType).has_value();
+    const auto addParts = [&](std::uint32_t first, std::size_t count) {
+        const auto& fields = design_.classes[cls.index()].fields;
+        for (auto k = first; k < first + count; ++k)
+            parts.push_back(
+                {{cls, k}, fields[k].type, design_.typeEntry(fields[k].type.detail).value});
+    };
+    // One without a type parameter takes a message of any type, with the
+    // number of its type; a variable takes one of an equivalent type, and
+    // the variable of a handle null (15.4.5 to 15.4.9; UNSPECIFIED_BEHAVIOR J14).
+    const bool untyped = isUntypedMailbox(owner);
+    const ast::Type& messageType = !untyped       ? *mailboxElement(owner)
+                                   : args.empty() ? *call.type
+                                                  : *args[0]->type;
+    addParts(0, untyped ? 1 : design_.classes[cls.index()].fields.size());
     // classOf has reported the type of the messages.
     if (parts.empty()) unsupported(sl, "mailbox of this type of message");
+    const Part counted = parts.front();
+    const bool structure = recordOf(messageType).has_value();
+    // null has no fields: its number says all of it.
+    constexpr auto nullKind = ~std::uint64_t{0};
+    auto kind = nullKind;
+    const auto& canonicalType = messageType.getCanonicalType();
+    const bool handles =
+        untyped && (canonicalType.isClass() || canonicalType.isEvent() ||
+                    canonicalType.isCHandle() || canonicalType.isVirtualInterface());
+    if (untyped && name != "num") {
+        parts.clear();
+        if (!canonicalType.isNull()) {
+            kind = messageKind(cls, messageType, sl);
+            addParts(messageKinds_[kind].field, 1);
+        }
+    }
     const auto keep = [&](const Val& v) {
         const auto var = newFrameVar(v.type);
         emitVoid(Op::Fstore, {Operand::frame(var), v.op}, sl);
@@ -662,9 +692,8 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
         return emit(Op::Fload, frameVar(var).type, {Operand::frame(var)}, sl);
     };
     const auto size = [&](const Val& h) {
-        const auto& first = parts.front();
         const auto value =
-            emit(Op::ObjectRead, first.queue, {Operand::classField(first.field), h.op}, sl);
+            emit(Op::ObjectRead, counted.queue, {Operand::classField(counted.field), h.op}, sl);
         return emit(Op::ContainerSize, sir::u2(64), {value.op}, sl);
     };
     // Whether a message may go in: no bound, or fewer messages than it.
@@ -692,7 +721,7 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
         std::vector<Val> values;
         if (structure)
             aggregateValues(*args[0], messageType, values, sl);
-        else
+        else if (!parts.empty())
             values.push_back(lowerExpr(*args[0]));
         if (values.size() != parts.size())
             throw std::logic_error("mailbox message of another shape");
@@ -745,32 +774,70 @@ Val Lowerer::lowerSyncMethod(const ast::CallExpression& call, const ast::Subrout
             return emit(Op::ObjectRef, sir::refType(part.queue.detail),
                         {Operand::classField(part.field), h.op}, sl);
         };
+        const auto first = [&](const Part& part) {
+            const auto all =
+                emit(Op::ObjectRead, part.queue, {Operand::classField(part.field), h.op}, sl);
+            return emit(Op::ContainerRead, part.element, {all.op, constant(sir::s2(32), 0).op}, sl);
+        };
+        const auto pop = [&](const Part& part) {
+            const auto from = receiver(part);
+            return emit(Op::QueuePopFront, part.element,
+                        {Operand::typeRow(part.queue.detail), from.op}, sl);
+        };
+        const auto push = [&](const Part& part, const Val& value) {
+            const auto to = receiver(part);
+            emitVoid(Op::QueuePushBack, {Operand::typeRow(part.queue.detail), to.op, value.op}, sl);
+        };
+        const auto give = [&](std::size_t k, const Val& value) {
+            Place to;
+            to.kind = Place::Kind::Ref;
+            to.frame = targets[k];
+            to.type = parts[k].element;
+            storePlace(to, copyValue(value, to.type, sl), false, sl);
+        };
+        const auto number = [&](std::uint64_t k) { return constant(sir::s2(32), k); };
         if (put) {
-            for (std::size_t k = 0; k < parts.size(); ++k) {
-                const auto to = receiver(parts[k]);
-                emitVoid(Op::QueuePushBack,
-                         {Operand::typeRow(parts[k].queue.detail), to.op, load(message[k]).op}, sl);
-            }
+            if (untyped) push(counted, number(kind));
+            for (std::size_t k = 0; k < parts.size(); ++k)
+                push(parts[k], load(message[k]));
         } else {
-            for (std::size_t k = 0; k < parts.size(); ++k) {
-                const auto& [field, queue, element] = parts[k];
-                Val value;
-                if (take) {
-                    const auto from = receiver(parts[k]);
-                    value = emit(Op::QueuePopFront, element,
-                                 {Operand::typeRow(queue.detail), from.op}, sl);
-                } else {
-                    const auto all =
-                        emit(Op::ObjectRead, queue, {Operand::classField(field), h.op}, sl);
-                    value =
-                        emit(Op::ContainerRead, element, {all.op, constant(sir::s2(32), 0).op}, sl);
+            const auto taken = newBlock();
+            if (untyped) {
+                // The type of the message, before anything changes (15.4.5).
+                const auto had = first(counted);
+                const auto is = [&](std::uint64_t k) {
+                    return emit(Op::Eq, sir::u2(1), {had.op, number(k).op}, sl);
+                };
+                const auto fits = newBlock(), other = newBlock();
+                terminate(Op::BrIf, {is(kind).op, Operand::block(fits), Operand::block(other)}, sl);
+                setBlock(other);
+                if (handles) {
+                    const auto isNull = newBlock(), wrong = newBlock();
+                    terminate(Op::BrIf,
+                              {is(nullKind).op, Operand::block(isNull), Operand::block(wrong)}, sl);
+                    setBlock(isNull);
+                    give(0, coerce(nullHandle(), parts[0].element, sl));
+                    jump(taken, sl);
+                    setBlock(wrong);
                 }
-                Place to;
-                to.kind = Place::Kind::Ref;
-                to.frame = targets[k];
-                to.type = element;
-                storePlace(to, copyValue(value, element, sl), false, sl);
+                if (waits) {
+                    emitVoid(Op::DesignError,
+                             {Operand::str("the type of the message is not equivalent to '" +
+                                           messageType.toString() +
+                                           "', the type of the variable (IEEE 1800-2023 15.4.5)")},
+                             sl);
+                    jump(done, sl);
+                } else
+                    terminate(Op::Br,
+                              {Operand::block(done, 1), constant(result, ~std::uint64_t{0}).op},
+                              sl);
+                setBlock(fits);
             }
+            for (std::size_t k = 0; k < parts.size(); ++k)
+                give(k, take ? pop(parts[k]) : first(parts[k]));
+            jump(taken, sl);
+            setBlock(taken);
+            if (untyped && take) (void)pop(counted);
         }
         if (put || take) emitVoid(Op::MailboxNotify, {h.op}, sl);
         if (waits)
@@ -992,8 +1059,8 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
             const auto& type = owner->asSymbol().as<ast::ClassType>();
             if (isProcessClass(type)) return lowerProcessMethod(call, sym, sl);
             if (weakTarget(type) != nullptr) return lowerWeakMethod(call, sym, construction, sl);
-            if (isSemaphoreClass(type) || mailboxElement(type) != nullptr)
-                return lowerSyncMethod(call, sym, construction, sl);
+            if (isSemaphoreClass(type) || mailboxElement(type) != nullptr || isUntypedMailbox(type))
+                return lowerSyncMethod(call, sym, construction, baseConstruction, sl);
         }
         if (auto mode = lowerObjectModeMethod(call, sym, sl)) return *mode;
         if (sym.name == "srandom" && call.arguments().size() == 1) {

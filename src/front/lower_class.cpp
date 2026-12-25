@@ -60,17 +60,25 @@ bool isSemaphoreClass(const ast::Type& type) {
     return t.isClass() && t.as<ast::ClassType>().getSyntax() == nullptr &&
            t.toString() == "std::semaphore";
 }
-const ast::Type* mailboxElement(const ast::Type& type) {
+namespace {
+/// What T of std::mailbox #(T) is, also when it is untyped (15.4.9).
+const ast::Type* mailboxParameter(const ast::Type& type) {
     const auto& t = type.getCanonicalType();
     if (!t.isClass() || t.as<ast::ClassType>().getSyntax() != nullptr ||
         !t.toString().starts_with("std::mailbox#("))
         return nullptr;
-    // A mailbox without a type parameter checks types at run time (15.4.9):
-    // not supported.
     const auto* parameter = t.as<ast::ClassType>().find("T");
     if (parameter == nullptr || parameter->kind != ast::SymbolKind::TypeParameter) return nullptr;
-    const auto& element = parameter->as<ast::TypeParameterSymbol>().targetType.getType();
-    return element.isUntypedType() ? nullptr : &element;
+    return &parameter->as<ast::TypeParameterSymbol>().targetType.getType();
+}
+}  // namespace
+const ast::Type* mailboxElement(const ast::Type& type) {
+    const auto* element = mailboxParameter(type);
+    return element == nullptr || element->isUntypedType() ? nullptr : element;
+}
+bool isUntypedMailbox(const ast::Type& type) {
+    const auto* element = mailboxParameter(type);
+    return element != nullptr && element->isUntypedType();
 }
 const ast::Type* weakTarget(const ast::Type& type) {
     const auto& t = type.getCanonicalType();
@@ -83,7 +91,7 @@ const ast::Type* weakTarget(const ast::Type& type) {
     return target.isClass() ? &target : nullptr;
 }
 bool isRuntimeClass(const ast::Type& type) {
-    return isProcessClass(type) || isSemaphoreClass(type) || mailboxElement(type) != nullptr ||
+    return isProcessClass(type) || isSemaphoreClass(type) || mailboxParameter(type) != nullptr ||
            weakTarget(type) != nullptr;
 }
 
@@ -100,6 +108,21 @@ std::vector<sir::ClassField> Lowerer::messageFields(const ast::Type& element,
         fields.push_back({"messages" + leaf.path, queue, {}, sir::kNone, false, false});
     }
     return fields;
+}
+
+std::size_t Lowerer::messageKind(sir::ClassId mailbox, const ast::Type& type,
+                                 slang::SourceLocation sl) {
+    for (std::size_t k = 0; k < messageKinds_.size(); ++k)
+        if (messageKinds_[k].type->isEquivalent(type)) return k;
+    // A message is singular (15.4.3), so that one field holds it.
+    auto fields = messageFields(type, sl);
+    if (fields.size() != 1) unsupported(sl, "message of this type");
+    const auto kind = messageKinds_.size();
+    fields[0].name += "." + std::to_string(kind);
+    auto& all = design_.classes[mailbox.index()].fields;
+    messageKinds_.push_back({&type, static_cast<std::uint32_t>(all.size())});
+    all.push_back(std::move(fields[0]));
+    return kind;
 }
 
 sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) {
@@ -134,7 +157,8 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
     if (const auto* base = canonical.getBaseClass()) {
         if (weakTarget(*base))
             unsupported(canonical.location, "a class derived from std::weak_reference");
-        const auto parent = classOf(*base);
+        // A built-in class has no place in the source but that of its use.
+        const auto parent = classOf(*base, canonical.location);
         design_.classes[id.index()].base = parent;
     }
     for (const auto* interface : canonical.getDeclaredInterfaces()) {
@@ -228,6 +252,13 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
         // descriptors that a reference taken before would point into.
         auto fields = messageFields(*element, use.valid() ? use : canonical.location);
         design_.classes[id.index()].fields = std::move(fields);
+    }
+    // An untyped one keeps the number of the type of each message in turn;
+    // messageKind adds the fields of a type when a method first names it.
+    if (isUntypedMailbox(canonical)) {
+        const auto kinds = containerRow(true, sir::s2(32), 0, {}, sir::kNone, canonical.location);
+        design_.classes[id.index()].fields.push_back(
+            {"kinds", kinds, {}, sir::kNone, false, false});
     }
     if (isRuntimeClass(canonical)) implicitConstructor(id);
     return id;

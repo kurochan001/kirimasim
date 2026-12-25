@@ -966,7 +966,7 @@ As the [semaphore and mailbox proposal](../notes/p5-semaphore-mailbox-proposal.m
 | `mailbox.wait` | handle, continuation block; a wait until the next `mailbox.notify` of the mailbox |
 | `mailbox.notify` | handle; wakes the processes waiting on the mailbox |
 
-A null handle is a run-time error (UNSPECIFIED_BEHAVIOR J2). The verifier checks the classes of the handles and the result types. Untyped mailboxes stay unsupported. Bodies with these instructions stay on tier 1.
+A null handle is a run-time error (UNSPECIFIED_BEHAVIOR J2). The verifier checks the classes of the handles and the result types. A mailbox without a type parameter (15.4.9, amended 2026-12-25, [proposal](../notes/untyped-mailbox-proposal.md)) is one class, `std::mailbox#(untyped)`. Its first field is a queue of `s2<32>` with a number for each message, that of the message's type, or −1 for `null`; after it come the queues of each type, as in a mailbox of that type. `front` gives one number to all equivalent types (6.22.2), compares the number of the first message before it takes the message, and uses no further instruction: a mismatch is `design.error` in `get` and `peek` and the result −1 in `try_get` and `try_peek`. Bodies with these instructions stay on tier 1.
 
 ### 7.9 Weak references (approved 2026-12-25)
 

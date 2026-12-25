@@ -48,6 +48,8 @@
 - `std::weak_reference` と、その `get`、`clear`、`get_id` が使えます。`get()` の待ちは、オブジェクトが片付けられたときに起きます（8.30）（[提案](docs/notes/weak-reference-proposal.ja.md)）。
 - `ref` と `const ref` の引数に、どこに置いたクラスのハンドルでも渡せます。オブジェクトのプロパティ、キュー・動的配列・連想配列の要素です（13.5.2）。
 - オペランドとしての `type(…)`。2 つの型の `==`、`!=`、`===`、`!==` と、項目に型を書く `case` です（6.23）。
+- 型引数のない mailbox（`mailbox mb = new;`）。1 つの mailbox にどの型のメッセージも入れられ、等価な型の変数だけが受け取れます。受け取れないとき、`get` と `peek` は実行時エラーになり、`try_get` と `try_peek` は −1 を返します（15.4.5〜15.4.9）。
+- mailbox や semaphore を継承したクラスで、`super.new` に引数を渡し、継承したメソッドを名前だけで呼べます。前者は内部エラーに、後者は未対応になっていました（[#379](https://github.com/kurochan001/kirimasim/issues/379)）。
 
 ### 変更
 

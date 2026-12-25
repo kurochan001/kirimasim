@@ -294,6 +294,8 @@ bool isProcessClass(const ast::Type& t);
 /// of the built-in classes.
 bool isSemaphoreClass(const ast::Type& t);
 const ast::Type* mailboxElement(const ast::Type& t);
+/// A mailbox without a type parameter, which takes messages of any type (15.4.9).
+bool isUntypedMailbox(const ast::Type& t);
 const ast::Type* weakTarget(const ast::Type& t);
 bool isRuntimeClass(const ast::Type& t);
 /// Whether two operands that are type operators name matching types (6.22.1,
@@ -448,6 +450,16 @@ public:
     /// The fields that hold the messages of a mailbox: a queue, or one for
     /// each member when they are unpacked structures (SIR_SPEC.md 4.2, 7.8).
     std::vector<sir::ClassField> messageFields(const ast::Type& element, slang::SourceLocation sl);
+    /// A type of the messages of untyped mailboxes, and the field of the
+    /// mailbox that holds those of a type equivalent to it (SIR_SPEC.md 7.8).
+    struct MessageKind {
+        const ast::Type* type;
+        std::uint32_t field;
+    };
+    std::vector<MessageKind> messageKinds_;
+    std::size_t messageKind(sir::ClassId mailbox, const ast::Type& type, slang::SourceLocation sl);
+    /// The value of null before anything says which handle it is.
+    Val nullHandle();
     void discoverClasses(const ast::RootSymbol& root);
     void lowerClassMembers(std::size_t index);
     void lowerClasses(std::vector<std::size_t>& filled);
@@ -722,7 +734,8 @@ public:
     Val lowerWeakMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
                         std::optional<sir::ClassId> construction, slang::SourceLocation sl);
     Val lowerSyncMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
-                        std::optional<sir::ClassId> construction, slang::SourceLocation sl);
+                        std::optional<sir::ClassId> construction, bool baseConstruction,
+                        slang::SourceLocation sl);
     /// The unbounded queue of `element`, with the element default `preset`
     /// (SIR_SPEC.md 4.3).
     sir::Type queueOf(sir::Type element, slang::SourceLocation sl,

@@ -970,6 +970,12 @@ add_test(NAME cli/type_operands
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/type_operands PROPERTIES LABELS Cli)
 
+# IEEE 1800-2023 15.4.9: mailboxes of any type, and classes that extend one.
+add_test(NAME cli/untyped_mailbox
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_untyped_mailbox_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/untyped_mailbox PROPERTIES LABELS Cli)
+
 add_test(NAME cli/associative_pattern
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_struct_container_pattern_tests.py
         $<TARGET_FILE:kirimasim> associative_pattern)

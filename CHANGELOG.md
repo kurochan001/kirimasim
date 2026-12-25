@@ -48,6 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `std::weak_reference`, with `get`, `clear` and `get_id`. A wait on `get()` wakes when the object is reclaimed (8.30) ([proposal](docs/notes/weak-reference-proposal.md)).
 - `ref` and `const ref` arguments take class handles wherever they are held: properties of objects, and elements of queues, dynamic arrays and associative arrays (13.5.2).
 - `type(…)` as an operand: `==`, `!=`, `===` and `!==` of two types, and `case` with types as its items (6.23).
+- Mailboxes without a type parameter, `mailbox mb = new;`: messages of any type in one mailbox, given only to a variable of an equivalent type. Otherwise `get` and `peek` are a run-time error, and `try_get` and `try_peek` return −1 (15.4.5 to 15.4.9).
+- A class that extends a mailbox or a semaphore can pass arguments to `super.new` and call the inherited methods by their simple names. The first was an internal error, the second unsupported ([#379](https://github.com/kurochan001/kirimasim/issues/379)).
 
 ### Changed
 

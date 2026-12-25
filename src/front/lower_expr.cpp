@@ -1211,12 +1211,7 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
             // are P4).
             if (e.type->isClass()) return constant(typeOf(*e.type, sl), 0);
             if (!e.type->isNull() && !e.type->isCHandle()) unsupported(sl, "null of this type");
-            sir::Constant c;
-            c.type = Type{sir::TypeKind::Chandle, 0};
-            c.aWords = {0};
-            const auto id = static_cast<sir::ConstId>(design().constants.size());
-            design().constants.push_back(std::move(c));
-            return {Operand::constant(id), Type{sir::TypeKind::Chandle, 0}};
+            return nullHandle();
         }
         case ast::ExpressionKind::StringLiteral:
             return constantFrom(e.as<ast::StringLiteral>().getIntValue(), typeOf(*e.type, sl), sl);
@@ -2200,6 +2195,15 @@ Val Lowerer::arrayMatch(const Val& v, const ArrayBase& s, std::vector<std::int64
         if (i == d.right) break;
     }
     return *any;
+}
+
+Val Lowerer::nullHandle() {
+    sir::Constant c;
+    c.type = Type{sir::TypeKind::Chandle, 0};
+    c.aWords = {0};
+    const auto id = static_cast<sir::ConstId>(design().constants.size());
+    design().constants.push_back(std::move(c));
+    return {Operand::constant(id), Type{sir::TypeKind::Chandle, 0}};
 }
 
 std::optional<bool> matchingTypes(const ast::Expression& a, const ast::Expression& b) {
