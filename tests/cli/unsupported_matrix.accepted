@@ -68,4 +68,5 @@ stream_into_string
 stream_with
 switch_bidirectional
 switch_mos
+trigger_event_control
 unpack_into_string
