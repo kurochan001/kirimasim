@@ -75,6 +75,11 @@ unsigned logicAt(Domain d, const std::uint64_t* p, std::uint64_t i) {
     return (p[0] != 0) ? 1U : 0U;  // real or handle: only "changed" matters
 }
 
+/// The bits of the first word that a write has changed.
+std::uint64_t lowChanges(const SlotLayout& layout, const std::uint64_t* old,
+                         const std::uint64_t* now) {
+    return (old[0] ^ now[0]) | (layout.domain == Domain::Four ? (old[1] ^ now[1]) : 0);
+}
 /// Whether bits [lsb, lsb + width) are equal in two elements.
 bool sameBits(Domain d, const std::uint64_t* x, const std::uint64_t* y, std::uint64_t lsb,
               std::uint64_t width) {
@@ -1035,7 +1040,7 @@ void Scheduler::bindCombGroup(std::vector<CombMember> members, bool (*ready)(voi
         if (member.observed) blocked |= producer;
         const auto output = member.output;
         const auto& list = subscriptions_[output.index()];
-        if (list.dynamicOrder) blocked |= producer;
+        if (list.shared) blocked |= producer;
         CombStep step{member, 0, {}, list.observationGeneration};
         for (const auto arm : list.bound) {
             const auto at = std::ranges::find(members, arm.process, &CombMember::process);
@@ -1382,8 +1387,7 @@ void Scheduler::evaluateCombGroup(std::uint32_t batch, FusionRegion& region) {
         const auto& binding = boundWaits_[p];
         if (subscriptions_[s].observationGeneration == UINT64_MAX ||
             subscriptions_[s].observationGeneration != combSteps_[i].observationGeneration ||
-            !binding.sharedWithDynamic.empty() || subscriptions_[s].dynamicOrder ||
-            !slotMonitors_[s].empty() || monitorSlot_[s] ||
+            subscriptions_[s].shared || !slotMonitors_[s].empty() || monitorSlot_[s] ||
             (s < modulePathSources_.size() && modulePathSources_[s].count)) {
             if (reportFusion_) ++counts.observerFallbacks;
             return;
@@ -2651,7 +2655,7 @@ void Scheduler::sweepSubscriptions(SlotSubscriptions& list) {
 
 void Scheduler::bindPreparedWait(ProcessId p, PreparedWait wait) {
     if (!wait.count || wait.first > preparedArms_.size() ||
-        wait.count > preparedArms_.size() - wait.first || waitOrder_ == UINT64_MAX)
+        wait.count > preparedArms_.size() - wait.first)
         return;
     if (boundWaits_.size() <= p.index()) boundWaits_.resize(std::size_t{p.index()} + 1);
     auto& binding = boundWaits_[p.index()];
@@ -2662,12 +2666,8 @@ void Scheduler::bindPreparedWait(ProcessId p, PreparedWait wait) {
         const auto index = wait.first + i;
         auto& list = subscriptions_[preparedArms_[index].item.part.slot.index()];
         observersChanged(list);
-        if (list.dynamicOrder)
-            binding.sharedWithDynamic.push_back(index);
-        else {
-            list.bound.push_back({p, index, preparedArms_[index].anyBits});
-            list.orderedThrough = 0;
-        }
+        list.bound.push_back({p, index, preparedArms_[index].anyBits});
+        list.orderedThrough = 0;
     }
 }
 
@@ -2709,21 +2709,6 @@ void Scheduler::orderBoundArms(SlotSubscriptions& list) {
     list.orderedThrough = waitOrder_;
 }
 
-void Scheduler::useDynamicOrder(SlotSubscriptions& list) {
-    if (list.dynamicOrder) return;
-    observersChanged(list);
-    list.dynamicOrder = true;
-    orderBoundArms(list);
-    for (const auto& arm : list.bound) {
-        auto& binding = boundWaits_[arm.process.index()];
-        binding.sharedWithDynamic.push_back(arm.index);
-        if (binding.order && processes_[arm.process.index()].gen == binding.generation)
-            list.entries.push_back(
-                {arm.process, preparedArms_[arm.index].match, binding.generation});
-    }
-    list.bound.clear();
-}
-
 void Scheduler::appendPreparedArm(SlotSubscriptions& list, ProcessId p, std::uint32_t match,
                                   std::uint64_t gen) {
     // Replace only the last stale arm, which preserves registration order.
@@ -2731,21 +2716,22 @@ void Scheduler::appendPreparedArm(SlotSubscriptions& list, ProcessId p, std::uin
         auto& last = list.entries.back();
         if (last.process == p && last.prepared == match && last.gen != gen) {
             last.gen = gen;
+            last.order = ++waitOrder_;
             return;
         }
     }
     if (list.entries.size() >= list.sweepAt) sweepSubscriptions(list);
-    list.entries.push_back({p, match, gen});
+    list.entries.push_back({p, match, gen, ++waitOrder_});
 }
 
 void Scheduler::appendSlotWait(ProcessId p, std::uint64_t gen, const WaitItem& item) {
     auto& list = subscriptions_[item.part.slot.index()];
-    useDynamicOrder(list);
+    shareSlot(list);
     auto& entries = list.entries;
     if (entries.size() >= list.sweepAt) sweepSubscriptions(list);
     if (list.dynamic.size() <= entries.size()) list.dynamic.resize(entries.size() + 1);
     list.dynamic[entries.size()] = item;
-    entries.push_back({p, UINT32_MAX, gen});
+    entries.push_back({p, UINT32_MAX, gen, ++waitOrder_});
     counters_.increment(cSubscriptions_);
 }
 
@@ -2755,8 +2741,7 @@ void Scheduler::waitPrepared(ProcessId p, PreparedWait wait) {
         auto& proc = processes_[p.index()];
         // Binding validated this range and installed its arms in the slot tables.
         if (binding.wait.first == wait.first && binding.wait.count == wait.count &&
-            binding.sharedWithDynamic.empty() && lateChanges_.empty() && !proc.hasWaitResources() &&
-            waitOrder_ < UINT64_MAX - 1) {
+            lateChanges_.empty() && !proc.hasWaitResources()) {
             binding.generation = ++proc.gen;
             binding.order = ++waitOrder_;
             counters_.increment(cSubscriptions_, wait.count);
@@ -2775,27 +2760,17 @@ void Scheduler::waitPrepared(ProcessId p, PreparedWait wait) {
     if (subscriptions_.size() < store_.size()) ensureSlotTables();
     if (processes_[p.index()].hasWaitResources()) freeMonitor(p);
     const auto gen = ++processes_[p.index()].gen;
-    if (waitOrder_ == UINT64_MAX - 1) [[unlikely]] {
-        for (auto& list : subscriptions_)
-            useDynamicOrder(list);
-        boundWaits_.clear();
-        waitOrder_ = UINT64_MAX;
-    }
     if (p.index() < boundWaits_.size() && wait.count &&
         boundWaits_[p.index()].wait.first == wait.first &&
         boundWaits_[p.index()].wait.count == wait.count) {
         auto& binding = boundWaits_[p.index()];
         binding.generation = gen;
         binding.order = ++waitOrder_;
-        for (const auto index : binding.sharedWithDynamic) {
-            const auto& arm = preparedArms_[index];
-            appendPreparedArm(subscriptions_[arm.item.part.slot.index()], p, arm.match, gen);
-        }
     } else {
         for (std::uint32_t i = 0; i < wait.count; ++i) {
             const auto& arm = preparedArms_[wait.first + i];
             auto& list = subscriptions_[arm.item.part.slot.index()];
-            useDynamicOrder(list);
+            shareSlot(list);
             appendPreparedArm(list, p, arm.match, gen);
         }
     }
@@ -2972,7 +2947,7 @@ bool Scheduler::canPrepareCountedSlot(ProcessId p, SlotId slot) const {
     const auto& layout = store_.layout(slot);
     if (layout.domain != Domain::Four || layout.width != 32 || layout.elements != 1) return false;
     const auto& list = subscriptions_[s];
-    if (list.dynamicOrder || !list.entries.empty()) return false;
+    if (list.shared) return false;
     return std::ranges::all_of(list.bound, [&](const auto& arm) {
         if (arm.process != p) return false;
         const auto& binding = boundWaits_[p.index()];
@@ -3605,6 +3580,20 @@ bool Scheduler::preparedMatches(std::uint32_t match, SlotId s, const SlotLayout&
     return slotEventMatches(preparedArms_[match].item, s, layout, elem, lsb, width, old, now);
 }
 
+inline void Scheduler::deliverBound(const BoundArm& arm, std::uint64_t changed, SlotId s,
+                                    const SlotLayout& layout, std::uint32_t elem, std::uint32_t lsb,
+                                    std::uint32_t width, const std::uint64_t* old,
+                                    const std::uint64_t* now) {
+    const auto& bind = boundWaits_[arm.process.index()];
+    if (!bind.order || bind.generation != processes_[arm.process.index()].gen) return;
+    // A whole-slot arm also matches changes above bit 63. A nontrivial mask is
+    // only prepared for a single-word integral element.
+    const bool matches = arm.anyBits ? arm.anyBits == UINT64_MAX || (arm.anyBits & changed) != 0
+                                     : preparedMatches(preparedArms_[arm.index].match, s, layout,
+                                                       elem, lsb, width, old, now);
+    if (matches) wake(arm.process, true);
+}
+
 void Scheduler::deliverSubscriptions(SlotId s, const SlotLayout& layout, std::uint32_t elem,
                                      std::uint32_t lsb, std::uint32_t width,
                                      const std::uint64_t* old, const std::uint64_t* now) {
@@ -3613,30 +3602,31 @@ void Scheduler::deliverSubscriptions(SlotId s, const SlotLayout& layout, std::ui
         if (levels_->clock(s) && levels_->edge(s, layout, old, now)) return;
         levels_->settleOrders();
     }
-    if (!fixed.bound.empty()) {
-        // These waits have no guard callbacks and wake only enqueues the
-        // process. No user code runs before this complete list is visited.
-        if (fixed.bound.size() > 1) orderBoundArms(fixed);
-        // A whole-slot arm also matches changes above bit 63. A nontrivial
-        // mask is only prepared for a single-word integral element.
-        const auto lowChanges =
-            (old[0] ^ now[0]) | (layout.domain == Domain::Four ? (old[1] ^ now[1]) : 0);
-        for (const auto& arm : fixed.bound) {
-            const auto& bind = boundWaits_[arm.process.index()];
-            if (!bind.order || bind.generation != processes_[arm.process.index()].gen) continue;
-            const bool matches = arm.anyBits
-                                     ? arm.anyBits == UINT64_MAX || (arm.anyBits & lowChanges) != 0
-                                     : preparedMatches(preparedArms_[arm.index].match, s, layout,
-                                                       elem, lsb, width, old, now);
-            if (matches) wake(arm.process, true);
-        }
-        return;
-    }
-    std::size_t keep = 0;
+    // Waking only enqueues a process. No user code runs before the complete
+    // list is visited, except the conditions of the waits that are not bound.
+    if (fixed.bound.size() > 1) orderBoundArms(fixed);
+    if (!fixed.entries.empty()) return deliverShared(s, layout, elem, lsb, width, old, now);
+    const auto changed = lowChanges(layout, old, now);
+    for (const auto& arm : fixed.bound)
+        deliverBound(arm, changed, s, layout, elem, lsb, width, old, now);
+}
+
+// Both kinds of waits, in the order in which they were made.
+void Scheduler::deliverShared(SlotId s, const SlotLayout& layout, std::uint32_t elem,
+                              std::uint32_t lsb, std::uint32_t width, const std::uint64_t* old,
+                              const std::uint64_t* now) {
+    const auto changed = lowChanges(layout, old, now);
+    std::size_t keep = 0, arm = 0;
+    const auto visitBefore = [&](std::uint64_t order) {
+        const auto& bound = subscriptions_[s.index()].bound;
+        for (; arm < bound.size() && boundWaits_[bound[arm].process.index()].order < order; ++arm)
+            deliverBound(bound[arm], changed, s, layout, elem, lsb, width, old, now);
+    };
     for (std::size_t i = 0; i < subscriptions_[s.index()].entries.size(); ++i) {
         const auto& list = subscriptions_[s.index()];
         const auto sub = list.entries[i];
         if (processes_[sub.process.index()].gen != sub.gen) continue;
+        visitBefore(sub.order);
         bool matches;
         if (sub.prepared == UINT32_MAX) {
             const auto& item = list.dynamic[i];
@@ -3650,6 +3640,7 @@ void Scheduler::deliverSubscriptions(SlotId s, const SlotLayout& layout, std::ui
         else
             subscriptions_[s.index()].retain(keep++, i);
     }
+    visitBefore(UINT64_MAX);
     subscriptions_[s.index()].entries.resize(keep);
 }
 

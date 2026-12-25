@@ -157,10 +157,7 @@ def matrix(exe, root, reader):
             # The report lists the processes in their order in the module.
             registers = [name for name in own if name.startswith("always") and "_" not in name]
             expected = {name for i, name in enumerate(registers) if i != 2}
-            # What an outside process waits for need not be a clock of the
-            # functions, and a design with force does not run them.
-            if reader == "clock" and CELLS[n][0] not in ("reset", "two clocks"):
-                continue
+            # A design with force does not run the functions.
             if reader == "force":
                 expected = set()
             assert ran.intersection(registers) == expected, (reader, state, CELLS[n], own, ran)
@@ -176,9 +173,8 @@ def order(exe, work):
     source.write_text("""module top;
   logic ck = 0, rst = 1, en = 1;
   logic [7:0] in = 0, last = 0, a [6], b [6], c [4];
-  // Not of ck itself, whose readers are then in two islands.
-  logic ck2 = 0;
-  wire gated = ck2 & en;
+  // The gate waits for ck, too, and is in the island of the registers behind it.
+  wire gated = ck & en;
   // Some registers also wait for the reset. After it they wait behind the
   // others, so that the next edge runs them later.
   for (genvar i = 0; i < 6; i++) begin : g
@@ -202,12 +198,12 @@ def order(exe, work):
     for (int i = 1; i < 40; i++) begin
       #1 in = 8'(i * 73); en = i % 3 != 0;
       if (i % 7 == 0) rst = 0;
-      #1 ck = 1; ck2 = 1;
+      #1 ck = 1;
       if (i % 5 == 0) begin #0 ck = 0; #0 ck = 1; end
       if (i % 11 == 0) begin ck = 0; ck = 1; end
       #1 $display("%0d %h %h %h %h %h %h %h", i, last, a[0], a[1], a[5], b[2], c[0], c[3]);
       if (i % 7 == 1) rst = 1;
-      ck = 0; ck2 = 0;
+      ck = 0;
     end
     $finish;
   end
@@ -329,12 +325,13 @@ endmodule
         ("one guard", registers(5, "qK <= qK + in;")
          + "\n  logic [3:0] g = 0;\n  always @(posedge ck iff in[0]) g <= g + 1;\n  always @(g) $display(\"g %h\", g);",
          (), 0),
-        # Readers of the clock in two islands, and one outside every island.
+        # Readers of the clock in two islands, and one outside every island:
+        # the registers run in functions on both sides of the other wait.
         ("clock gate", registers(5, "qK <= qK + in;",
                                  "  wire gate = ck & in[0];\n  logic [3:0] g = 0;\n"
-                                 "  always @(posedge gate) g <= g + 1;\n  always @(g) $display(\"g %h\", g);"), (), None),
+                                 "  always @(posedge gate) g <= g + 1;\n  always @(g) $display(\"g %h\", g);"), (), 5),
         ("test bench", registers(5, "qK <= qK + in;", "  initial repeat (4) @(posedge ck) $display(\"tb %h\", in);"),
-         (), None),
+         (), 5),
         ("other bits", registers(5, "qK <= qK + in;", "  wire [4:0] v = {5{ck}};")
          .replace("posedge ck", "posedge v[0]").replace("v[0]", "v[1]", 1), (), 0),
         ("glitches", registers(5, "qK <= qK + in;", "  initial begin $dumpfile(\"g.vcd\"); $dumpvars; end"),
@@ -350,8 +347,7 @@ endmodule
         for state in (2, 4):
             output, rows = tiers(exe, place, "model.sv", state, *flags)
             ran = {row for row in fused(rows) if re.fullmatch(r"top\.always\d+", row)}
-            # None leaves the form of the evaluation open.
-            assert expected in (None, len(ran)) and len(output) > 8, (name, state, ran, output)
+            assert len(ran) == expected and len(output) > 8, (name, state, ran, output)
     with ThreadPoolExecutor(3) as pool:
         list(pool.map(one, cases))
 

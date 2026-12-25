@@ -54,7 +54,7 @@ The order in which flip-flops run decides which assignment comes last when two o
 
 - **Flip-flops:** processes that wait for edges without `iff` and write only with nonblocking assignments without a delay. Elements, run-time parts and wide values are included.
 - **At least four on one clock.** For fewer, a pass saves less than it costs. They stay on the ordinary path.
-- **One island for the clock.** Every process that waits for the clock belongs to one island, and the flip-flops wait for the same bit of it. A clock that also wakes a test bench, as in `@(posedge clk)`, or a clock gate of another island stays on the ordinary path for now.
+- **One island for the clock.** Every process that waits for the clock belongs to one island, and the flip-flops wait for the same bit of it. A clock that also wakes a test bench, as in `@(posedge clk)`, or a clock gate of another island stays on the ordinary path in this step; [the next one](shared-clock-passes-proposal.md) lifts this limit.
 - **Counted loops.** An `always @*` body with a loop of at most 256 rounds, whose number is constant, now qualifies too, up to 65,536 steps in one evaluation. The limit on the size of a body rose from 768 to 3,072 SIR instructions.
 
 ## 5. Checks
@@ -107,7 +107,7 @@ The first build of the generated code takes 4.4 s of processor time for Ibex (5.
 
 ## Next
 
-- **Clocks that wake others too.** Many test benches wait for the clock of the design. The passes need to keep the place of such a process between the flip-flops.
+- **Clocks that wake others too.** Many test benches wait for the clock of the design. The passes need to keep the place of such a process between the flip-flops. Done the same day: [proposal and result](shared-clock-passes-proposal.md).
 - **CVA6.** It spends about half of its time in the VM. Of the VM's instructions there, 69.5% belong to 56 processes with local variables of a block, such as the register file and the scoreboard. These bodies need generated code.
 
 ## Questions

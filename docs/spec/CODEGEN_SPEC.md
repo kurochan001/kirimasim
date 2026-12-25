@@ -325,12 +325,15 @@ A clocked function changes no slot. It records each nonblocking
 assignment, with its value and its place, in the order of the statements.
 The kernel does the rest at the positions of the reference algorithm:
 
-- **Wake.** When every wait on a slot belongs to one island, and its
-  clocked members wait for edges of one bit, a change of the slot may wake
-  them together. They run in the order of their waits. One call takes
-  only members that are consecutive in this order and ascend in the
-  function. While a member still waits to run, the ordinary path handles
-  a further edge of the same kind.
+- **Wake.** When the clocked members that wait on a slot belong to one
+  island and wait for edges of one bit, a change of the slot may wake them
+  together. They run in the order of their waits. One call takes only
+  members that are consecutive in this order and ascend in the function.
+  Another process or island can wait on the slot too. What its wait wakes
+  runs after the members that waited before it and before those that
+  waited after it, so no call holds members from both sides. The ordinary
+  path handles a slot on which a wait with a guard is registered, and a
+  further edge of the same kind while a member still waits to run.
 - **Issue.** The recorded assignments are issued in the order of the
   calls. Consecutive ones may share an event of the NBA region.
 - **Apply.** They are applied in issue order. Each counts as one event,

@@ -54,18 +54,27 @@ struct Member {
     std::vector<std::pair<std::uint32_t, k::Edge>> edges;
 };
 struct Watcher {
-    std::vector<std::uint32_t> slots;
+    /// Any change of a slot, or an edge of its first bit.
+    std::vector<std::pair<std::uint32_t, k::Edge>> waits;
     std::uint64_t since = 0;   ///< When it starts to wait.
     std::uint32_t target = 0;  ///< The input it changes when it has run `after` times.
     std::uint32_t after = 0;
+    std::uint32_t pause = 0;  ///< Every third time it rests for one step less than this.
+    /// Bound waits are those of an always procedure. The others can be prepared.
+    enum class Form : std::uint8_t { Event, Prepared, Bound } form = Form::Event;
+    bool guarded = false;  ///< Its waits have a condition, which holds every other time.
+    bool late = false;     ///< It changes the input with a nonblocking assignment.
 };
 struct Plan {
     std::uint32_t inputs = 0;
+    std::vector<std::uint32_t> clocks;
     std::vector<k::Domain> slots;
     std::vector<Member> members;
     std::vector<Watcher> watchers;
     std::vector<std::vector<std::pair<std::uint32_t, W4>>> steps;
     std::uint64_t interruptAt = 0;  ///< The evaluation of an ordinary member that is interrupted.
+    std::uint32_t monitorAt = 0;    ///< The step before which $monitor starts; 0 for none.
+    std::uint32_t monitored = 0;
     bool two = false;
     std::uint64_t maxRounds = 0;  ///< Of a feedback loop in one time step.
     std::uint64_t maxEvents = 0;  ///< In one time slot.
@@ -78,7 +87,8 @@ struct Frame {
     std::uint32_t index = 0;
     k::ProcessId process = k::kNone;
     k::PreparedWait wait;
-    std::uint32_t count = 0;
+    std::uint32_t count = 0, asked = 0;
+    bool resting = false;
 };
 // A context, so that a level function finds the run through its argument.
 struct Run : k::Context {
@@ -87,7 +97,7 @@ struct Run : k::Context {
     std::uint64_t levelEvaluations = 0;
     std::vector<k::SlotId> slots;
     std::vector<Frame> members, watchers;
-    Frame driver;
+    Frame driver, monitor;
     std::string log;
     volatile std::sig_atomic_t interrupt = 0;
     std::uint64_t evaluations = 0;
@@ -312,26 +322,62 @@ void publish(Module& module) {
 
 // --- Processes outside the islands --------------------------------------------
 
+std::vector<k::WaitItem> watched(Run& run, Frame& f) {
+    const auto& w = run.plan->watchers[f.index];
+    std::vector<k::WaitItem> items;
+    items.reserve(w.waits.size());
+    for (const auto& [slot, edge] : w.waits) {
+        k::WaitItem item{{.slot = run.slots[slot]}, edge};
+        if (edge != k::Edge::Any) item.part = {run.slots[slot], 0, 1, 0, 1};
+        if (w.guarded) {
+            item.guard = [](kirima_context*, void* raw) -> std::int32_t {
+                return static_cast<Frame*>(raw)->asked++ % 2;
+            };
+            item.guardFrame = &f;
+        }
+        items.push_back(item);
+    }
+    return items;
+}
+
 kirima_status resumeWatcher(kirima_context*, void* raw) {
     auto& f = *static_cast<Frame*>(raw);
     auto& run = *f.run;
     auto& s = run.scheduler();
     const auto& w = run.plan->watchers[f.index];
-    if (f.count++) {
+    if (std::exchange(f.resting, false)) {
+        // It waits again.
+    } else if (f.count++) {
         run.log += std::to_string(f.index) + '@' + std::to_string(s.time()) + run.values() + '\n';
-        if (f.count == w.after)
-            writeLive(run, {w.target, 0, kWidth}, {std::uint64_t{f.count} * 3 + s.time(), 0});
+        if (f.count == w.after) {
+            const W4 value{(std::uint64_t{f.count} * 3 + s.time()) & k::mask(kWidth), 0};
+            const std::uint64_t words[] = {value.a, 0};
+            if (w.late)
+                s.scheduleNba(f.process, {run.slots[w.target], 0, 0, kWidth}, words, 0);
+            else
+                writeLive(run, {w.target, 0, kWidth}, value);
+        }
+        if (w.pause && f.count % 3 == 0) {
+            f.resting = true;
+            s.waitDelay(f.process, w.pause - 1);
+            return KIRIMA_WAITING;
+        }
     } else if (s.time() < w.since) {
         f.count = 0;
         s.waitDelay(f.process, w.since - s.time());
         return KIRIMA_WAITING;
     }
-    std::vector<k::WaitItem> items;
-    items.reserve(w.slots.size());
-    for (const auto slot : w.slots)
-        items.push_back({{.slot = run.slots[slot]}, k::Edge::Any});
-    s.waitEvent(f.process, items);
+    if (w.form == Watcher::Form::Event)
+        s.waitEvent(f.process, watched(run, f));
+    else
+        s.waitPrepared(f.process, f.wait);
     return KIRIMA_WAITING;
+}
+
+kirima_status showMonitor(kirima_context*, void* raw) {
+    auto& run = *static_cast<Frame*>(raw)->run;
+    run.log += "monitor@" + std::to_string(run.scheduler().time()) + run.values() + '\n';
+    return KIRIMA_DONE;
 }
 
 kirima_status resumeDriver(kirima_context*, void* raw) {
@@ -339,6 +385,9 @@ kirima_status resumeDriver(kirima_context*, void* raw) {
     auto& run = *f.run;
     if (f.count) {
         if (f.count > run.plan->steps.size()) return KIRIMA_DONE;
+        const k::SlotPart part{.slot = run.slots[run.plan->monitored]};
+        if (f.count == run.plan->monitorAt)
+            run.scheduler().setMonitor(run.monitor.process, {&part, 1});
         for (const auto& [slot, value] : run.plan->steps[f.count - 1])
             writeLive(run, {slot, 0, kWidth}, value);
     }
@@ -389,11 +438,15 @@ Result simulate(const Plan& plan, const Module* module) {
         auto& f = run.watchers[i];
         f = {&run, i, k::kNone, {}, 0};
         f.process = s.addProcess(&resumeWatcher, &f, k::Group::Active);
+        if (plan.watchers[i].form != Watcher::Form::Event) f.wait = s.prepareWait(watched(run, f));
+        if (plan.watchers[i].form == Watcher::Form::Bound) s.bindPreparedWait(f.process, f.wait);
         s.start(f.process);
     }
     run.driver = {&run, 0, k::kNone, {}, 0};
     run.driver.process = s.addProcess(&resumeDriver, &run.driver, k::Group::Active);
     s.start(run.driver.process);
+    run.monitor = {&run, 0, k::kNone, {}, 0};
+    run.monitor.process = s.addProcess(&showMonitor, &run.monitor, k::Group::Active);
     for (const auto& f : run.members)
         s.start(f.process);
     Result result;
@@ -435,16 +488,20 @@ void addClocked(std::mt19937_64& random, Plan& plan, std::uint32_t islands,
     std::vector<std::uint32_t> registers;
     for (auto n = 1 + below(5); n; --n)
         registers.push_back(add(0, UINT32_MAX));
+    std::vector<std::uint32_t> sources;
     for (auto clocks = 1 + below(2); clocks; --clocks) {
         const auto island = below(islands);
-        std::vector<std::uint32_t> sources;
-        for (auto n = 1 + below(2); n; --n)
+        // The second time, the same clock can wake registers without functions.
+        const bool same = !sources.empty() && below(4) == 0;
+        if (!same) sources.clear();
+        for (auto n = same ? 0 : 1 + below(2); n; --n)
             sources.push_back(below(2) ? below(plan.inputs) : below(plan.slots.size()));
+        plan.clocks.insert(plan.clocks.end(), sources.begin(), sources.end());
         for (auto n = 2 + below(12); n; --n) {
             Member m;
             m.island = island;
             m.salt = random() & 0xff;
-            m.leveled = below(8) != 0;
+            m.leveled = !same && below(8) != 0;
             for (const auto source : sources) {
                 if (!m.edges.empty() && below(2)) break;
                 m.edges.emplace_back(source, below(6)   ? k::Edge::Pos
@@ -562,8 +619,18 @@ Plan randomPlan(std::mt19937_64& random) {
         if (!m.leveled && below(12) == 0) m.holds = below(plan.slots.size());
     for (auto n = below(4); n; --n) {
         Watcher w;
-        for (auto r = 1 + below(3); r; --r)
-            w.slots.push_back(below(plan.slots.size()));
+        for (auto r = 1 + below(3); r; --r) {
+            const bool clock = !plan.clocks.empty() && below(2);
+            constexpr k::Edge edges[] = {k::Edge::Pos, k::Edge::Neg, k::Edge::Both};
+            w.waits.emplace_back(clock ? plan.clocks[below(plan.clocks.size())]
+                                       : below(plan.slots.size()),
+                                 below(2) ? k::Edge::Any : edges[below(3)]);
+        }
+        w.pause = below(3) ? 0 : 1 + below(3);
+        w.form = std::array{Watcher::Form::Event, Watcher::Form::Prepared,
+                            Watcher::Form::Bound}[below(3)];
+        w.guarded = w.form == Watcher::Form::Event && below(4) == 0;
+        w.late = below(3) == 0;
         w.since = below(3) ? 0 : 1 + below(12);
         w.target = below(plan.inputs);
         w.after = below(2) ? 0 : 2 + below(6);
@@ -576,6 +643,11 @@ Plan randomPlan(std::mt19937_64& random) {
                 {below(plan.inputs), W4{random() & 0xff, below(3) ? 0 : random() & 0xff}});
     }
     if (below(8) == 0) plan.interruptAt = 1 + below(30);
+    if (below(6) == 0) {
+        plan.monitorAt = 1 + below(plan.steps.size());
+        plan.monitored = !plan.clocks.empty() && below(3) ? plan.clocks[below(plan.clocks.size())]
+                                                          : below(plan.slots.size());
+    }
     return plan;
 }
 
@@ -587,7 +659,7 @@ std::string difference(const std::string& a, const std::string& b) {
 }
 
 TEST(LevelFunctions, RandomDesignsMatchTheHeap) {
-    std::mt19937_64 random(kirimasim::test::fuzzSeed(20261223));
+    std::mt19937_64 random(kirimasim::test::fuzzSeed(213813));
     const auto rounds = 10000 * kirimasim::test::fuzzScale();
     std::uint64_t used = 0, events = 0, unsettled = 0;
     for (std::uint64_t round = 0; round < rounds; ++round) {
@@ -624,7 +696,7 @@ Plan smallPlan() {
     plan.members = {{0, 0, {{0, 0, 8}}, {{1, 0, 8}}, 1, true},
                     {0, 0, {{0, 2, 3}}, {{2, 0, 8}}, 2, true},
                     {0, 1, {{1, 0, 8}, {2, 0, 4}}, {{3, 0, 8}}, 3, true}};
-    plan.watchers = {{{3}, 0, 0, 0}};
+    plan.watchers.push_back({.waits = {{3, k::Edge::Any}}});
     for (std::uint64_t i = 1; i < 6; ++i)
         plan.steps.push_back({{0, W4{i * 37 % 256, 0}}});
     return plan;

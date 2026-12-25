@@ -115,8 +115,8 @@ void Scheduler::beginClockEdge(ClockDomain& clock, const IslandBatch& pending,
         const auto& binding = boundWaits_[p];
         const auto& list = subscriptions_[s];
         if (list.observationGeneration != m.observationGeneration ||
-            list.observationGeneration == UINT64_MAX || list.dynamicOrder ||
-            !binding.sharedWithDynamic.empty() || !slotMonitors_[s].empty() || monitorSlot_[s])
+            list.observationGeneration == UINT64_MAX || list.shared || !slotMonitors_[s].empty() ||
+            monitorSlot_[s])
             return reject(counts.observerFallbacks);
         if (!binding.order || proc.done || !proc.pending.empty() || proc.hasWaitResources() ||
             proc.gen >= UINT64_MAX - 2)

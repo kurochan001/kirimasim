@@ -1630,6 +1630,7 @@ private:
         ProcessId process{0};
         std::uint32_t prepared = UINT32_MAX;
         std::uint64_t gen = 0;
+        std::uint64_t order = 0;  ///< Its place among all waits; they ascend in a list.
     };
     struct BoundArm {
         ProcessId process;
@@ -1639,7 +1640,6 @@ private:
     struct BoundWait {
         PreparedWait wait;
         std::uint64_t generation = 0, order = 0;
-        std::vector<std::uint32_t> sharedWithDynamic;
     };
     std::vector<BoundWait> boundWaits_;
     /// The wait_order of a process, kept for its next one.
@@ -1680,7 +1680,8 @@ private:
         void changeObservers() {
             if (observationGeneration != UINT64_MAX) ++observationGeneration;
         }
-        bool dynamicOrder = false;
+        /// A wait that is not bound has come to this slot at least once.
+        bool shared = false;
         bool empty() const { return entries.empty() && bound.empty(); }
         void retain(std::size_t dest, std::size_t source) {
             if (dest == source) return;
@@ -1922,9 +1923,15 @@ private:
     void deliverSubscriptions(SlotId s, const SlotLayout& layout, std::uint32_t elem,
                               std::uint32_t lsb, std::uint32_t width, const std::uint64_t* old,
                               const std::uint64_t* now);
+    [[gnu::noinline]] void deliverShared(SlotId, const SlotLayout&, std::uint32_t elem,
+                                         std::uint32_t lsb, std::uint32_t width,
+                                         const std::uint64_t* old, const std::uint64_t* now);
+    void deliverBound(const BoundArm&, std::uint64_t changed, SlotId, const SlotLayout&,
+                      std::uint32_t elem, std::uint32_t lsb, std::uint32_t width,
+                      const std::uint64_t* old, const std::uint64_t* now);
     void sweepSubscriptions(SlotSubscriptions& list);
     void orderBoundArms(SlotSubscriptions&);
-    void useDynamicOrder(SlotSubscriptions&);
+    void shareSlot(SlotSubscriptions&);
     void appendPreparedArm(SlotSubscriptions&, ProcessId, std::uint32_t match, std::uint64_t gen);
     bool preparedMatches(std::uint32_t match, SlotId s, const SlotLayout&, std::uint32_t elem,
                          std::uint32_t lsb, std::uint32_t width, const std::uint64_t* old,

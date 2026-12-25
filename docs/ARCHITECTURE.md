@@ -85,10 +85,10 @@ Since 0.7.2, `--tier=native` generates one function for up to 64 processes of a 
 | VPI plugin, forced value, clocking block, code coverage, `--race-check`, `--max-wall-time` or `--sim-threads` above 1 | One process at a time |
 | Other Active work waits and fewer than four processes of the island are awake | One process at a time |
 | Process whose own code has a loop without a constant bound, or that uses a signal of more than 4,096 64-bit words | That process alone, at its place in the order |
-| Fewer than four flip-flops on one clock, or a clock that also wakes a test bench or another island | These flip-flops alone, at their place in the order |
+| Fewer than four flip-flops on one clock, or a clock that a process waits for with a condition (`iff`) | These flip-flops alone, at their place in the order |
 | `--tier-check` | One process at a time, and each function is compared with the VM |
 
-Flip-flops on one clock take the same path. The kernel looks for the edge once, one call evaluates up to 64 of them, and their nonblocking assignments wait as one event.
+Flip-flops on one clock take the same path. The kernel looks for the edge once, one call evaluates up to 64 of them, and their nonblocking assignments wait as one event. When a test bench or another island waits for the same clock, it keeps its place in the order, between two calls.
 
 [![Four flip-flops on one clock. One at a time they take four queue entries, four calls, four events and four writes. In level functions they take one row, one call, one event and one step that marks the readers.](diagrams/level-function-clock.svg)](diagrams/level-function-clock.svg)
 

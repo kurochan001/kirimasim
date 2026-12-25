@@ -136,6 +136,8 @@ public:
     void finish();
     /// Another observer has come to a slot, or one has gone.
     void observe(std::uint32_t slot);
+    /// The first wait that is not bound has come to a slot.
+    void share(std::uint32_t slot);
     /// Whether the tables of the module agree with the registered waits, for
     /// every island (--tier-check).
     [[nodiscard]] bool agrees();
@@ -187,7 +189,6 @@ private:
         anyApart_ = true;
     }
     void beforeWrite();
-    void rearm(ProcessId p);
     void queueNbas();
     [[nodiscard]] bool markable(std::uint32_t island) const;
     void toHeap(std::uint32_t batch, std::uint32_t f, std::uint32_t bit, std::uint64_t round,
@@ -231,6 +232,7 @@ private:
         std::uint32_t process, level, place;
         std::uint64_t members;
         std::uint64_t stamp;  ///< The wait order of its first member; 0 when they are stored.
+        std::uint32_t turn;   ///< The outside waits before it at this edge (edgeInTurn).
     };
     struct Pass {
         std::vector<Row> rows;
@@ -248,10 +250,24 @@ private:
         std::uint32_t rise = 0, fall = 0;  ///< In passes_.
         std::vector<Wake> wakes;           ///< The unclocked members of functions.
         std::vector<BoundArm> others;      ///< The other unclocked members.
+        std::vector<BoundArm> outside;     ///< Members of other islands, and other processes.
+    };
+    /// A wait that a change ends, besides those of a pass.
+    struct Turn {
+        std::uint64_t order;
+        ProcessId process;
+        std::uint64_t gen;
+        bool outside;  ///< What it wakes does not run in the batch of the pass.
     };
     [[nodiscard]] bool leftBatch(std::uint32_t island) const;
+    bool edgeInTurn(const Clock& clock, std::uint32_t pass, SlotId slot, const SlotLayout& layout,
+                    const std::uint64_t* old, const std::uint64_t* now);
+    [[nodiscard]] bool current(const Pass& pass) const;
+    [[nodiscard]] bool placeTurns(Pass& pass) const;
+    void keepOrders(std::uint32_t slot);
     void buildPass(std::uint32_t id);
     void wakePass(std::uint32_t id);
+    void wakeRows(std::uint32_t id, std::uint32_t first, std::uint32_t end, std::uint64_t base);
     void runRow();
     void rowsToHeap(std::uint32_t batch);
     void storeOrders();
@@ -263,6 +279,7 @@ private:
     std::vector<std::uint32_t> clockOf_;  ///< By slot: a place in clocks_, or kNone32.
     std::vector<Clock> clocks_;
     std::vector<Pass> passes_;
+    std::vector<Turn> turns_;            ///< Those of the edge that is being told of.
     std::vector<std::uint32_t> passOf_;  ///< By process: where a clocked member last woke.
     std::vector<std::uint64_t> awake_;   ///< By function: the members in rows that wait to run.
     bool stamped_ = false;
