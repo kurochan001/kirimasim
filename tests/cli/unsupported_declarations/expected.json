@@ -4,65 +4,65 @@
    {
     "column": 9,
     "line": 5,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "constructed_associative_2": [
    {
     "column": 9,
     "line": 5,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 9,
     "line": 8,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "constructed_associative_2_together": [
    {
     "column": 9,
     "line": 5,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 9,
     "line": 6,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "constructed_associative_3": [
    {
     "column": 9,
     "line": 5,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 9,
     "line": 8,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 9,
     "line": 11,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "constructed_associative_3_together": [
    {
     "column": 9,
     "line": 5,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 9,
     "line": 6,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 9,
     "line": 7,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "constructed_mailbox_1": [
@@ -134,36 +134,36 @@
    {
     "column": 36,
     "line": 5,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "method_local_associative_2": [
    {
     "column": 36,
     "line": 5,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 36,
     "line": 6,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "method_local_associative_3": [
    {
     "column": 36,
     "line": 5,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 36,
     "line": 6,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 36,
     "line": 7,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "method_local_mailbox_1": [
@@ -206,36 +206,36 @@
    {
     "column": 7,
     "line": 8,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "module_variable_associative_2": [
    {
     "column": 7,
     "line": 8,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 7,
     "line": 9,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "module_variable_associative_3": [
    {
     "column": 7,
     "line": 8,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 7,
     "line": 9,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 7,
     "line": 10,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "module_variable_mailbox_1": [
@@ -278,36 +278,36 @@
    {
     "column": 7,
     "line": 4,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "package_variable_associative_2": [
    {
     "column": 7,
     "line": 4,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 7,
     "line": 5,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "package_variable_associative_3": [
    {
     "column": 7,
     "line": 4,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 7,
     "line": 5,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 7,
     "line": 6,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "package_variable_mailbox_1": [
@@ -350,65 +350,65 @@
    {
     "column": 9,
     "line": 5,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "static_reach_associative_2": [
    {
     "column": 9,
     "line": 5,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 9,
     "line": 8,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "static_reach_associative_2_together": [
    {
     "column": 9,
     "line": 5,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 9,
     "line": 6,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "static_reach_associative_3": [
    {
     "column": 9,
     "line": 5,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 9,
     "line": 8,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 9,
     "line": 11,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "static_reach_associative_3_together": [
    {
     "column": 9,
     "line": 5,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 9,
     "line": 6,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    },
    {
     "column": 9,
     "line": 7,
-    "message": "unsupported: wildcard associative index (not implemented yet)"
+    "message": "unsupported: a tagged union as an associative key (not implemented yet)"
    }
   ],
   "static_reach_mailbox_1": [
@@ -477,5 +477,5 @@
    }
   ]
  },
- "generator": "gen_unsupported_declarations_matrix.py@4"
+ "generator": "gen_unsupported_declarations_matrix.py@5"
 }
