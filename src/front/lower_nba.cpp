@@ -190,8 +190,7 @@ void Lowerer::finishEventNba(EventNbaCapture& capture, const ast::TimingControl&
         } else if (const auto range = eventSlot(subject.expr)) {
             capture.layout.events.push_back(sir::NbaSlotEvent{*range, edge, guard});
         } else {
-            if (!subject.expr.type->isIntegral())
-                unsupported(at, "event control on an expression of this type");
+            watchedType(subject.expr, at);
             sir::NbaWatchEvent watch{sir::kNone, edge, guard};
             watch.watch =
                 watchOf(subject.expr, at, indices[i], DetachedWatch{capture, watch.indices});

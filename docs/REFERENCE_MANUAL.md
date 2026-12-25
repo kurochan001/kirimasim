@@ -590,6 +590,9 @@ Property NBA targets and event arrays remain unsupported.
 Procedural overrides can coexist with objects if the override and its callees are independent
 of object state. See [class property limits](P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary).
 
+A `weak_reference #(T)` finds an object without keeping it: `get()` gives the object, or null
+after `clear()` or once a collection has reclaimed it ([rules](notes/weak-reference-proposal.md#rules)).
+
 [Explicitly clocked bodies](notes/class-clocked-execution.md) may use supported
 object operations while their trigger, guard and watch evaluators remain object-free.
 

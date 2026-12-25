@@ -343,6 +343,10 @@ public:
     /// Marking failure leaves all objects alive. Tokens include generations;
     /// reclaimed entries can be reused without making old tokens valid again.
     HeapStatus collect(std::span<const HeapRoot> roots, HeapStringRoots strings = {}) noexcept;
+    /// Tells the change hook of the weak references whose referents went with
+    /// the collections since the last call: apart, as what waits for one may
+    /// run, once the caller has done with its own part of the collection.
+    void announceCleared() noexcept;
     /// Read-only graph query for monitor ownership filtering. Observations
     /// are not tracing roots and querying does not invoke the read hook.
     HeapResult<bool> reaches(std::span<const HeapRoot> roots, HeapRoot target) const noexcept;
@@ -461,6 +465,7 @@ private:
     bool changed_ = false;
     bool collecting_ = false;
     bool collectedWithModelRoots_ = false;
+    std::pmr::vector<ObjectToken> cleared_;  ///< Weak references to announce.
     std::uint64_t collectionRevision_ = 0;
     std::uint64_t allocated_ = 0, nextCollection_ = 1024;
     HeapHook readHook_, changeHook_, allocationHook_;

@@ -2010,8 +2010,10 @@ SafePointHook Scheduler::setSafePointHook(SafePointHook hook) noexcept {
     return std::exchange(safePoint_, hook);
 }
 void Scheduler::safePoint() noexcept {
-    if (!ending_ && walking_ == 0 && !draining_ && safePoint_.fn != nullptr)
-        safePoint_.fn(safePoint_.frame);
+    if (ending_ || walking_ != 0 || draining_ || safePoint_.fn == nullptr) return;
+    safePoint_.fn(safePoint_.frame);
+    // A collection clears weak references, and a wait may have read one.
+    if (!lateChanges_.empty()) flushHeapChanges();
 }
 bool Scheduler::visitMonitorStrings(bool (*visitor)(void*, std::uint64_t) noexcept,
                                     void* frame) const noexcept {

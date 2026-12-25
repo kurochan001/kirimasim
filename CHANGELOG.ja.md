@@ -45,6 +45,7 @@
 - `vpi_get_delays` で、プリミティブ、ネット、継続的代入、遅延制御、input のポートの遅延を読めます。`mtm_flag` を付けると、`min:typ:max` の三つの値が得られます。`vpi_put_delays` もこのフラグを受け付け、`--vpi-delays` を付けると、プリミティブと input のポートの遅延を書けます。モジュールパスとタイミングチェックは、遅延、条件、引数を式として返します（11.11、37.13、37.35、37.39、37.40、38.10、38.32）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#遅延)）。
 - ストリーミング連結で、配列の範囲を指定できます。`{>>{payload with [0 +: length]}}` は、範囲が指す要素をストリームに入れるか、その要素に書きます。同じストリームの中で前にあるフィールドの値を使え、動的配列とキューは要素が入る大きさまで伸びます（11.4.14.4）（[VALUE_SEMANTICS](docs/spec/VALUE_SEMANTICS.ja.md#8-未確認後で書くこと)）。
 - 連想配列の添字に、実数を含まない型なら何でも使えます。キューを持つ構造体、配列、event、別の連想配列などと、ワイルドカードの `[*]` です。`foreach`、`first`、`last`、`next`、`prev` はそのすべてで動き、`%p` で表示できます（7.8.1、7.8.5）（[提案](docs/notes/associative-keys-proposal.ja.md)）。
+- `std::weak_reference` と、その `get`、`clear`、`get_id` が使えます。`get()` の待ちは、オブジェクトが片付けられたときに起きます（8.30）（[提案](docs/notes/weak-reference-proposal.ja.md)）。
 
 ### 変更
 

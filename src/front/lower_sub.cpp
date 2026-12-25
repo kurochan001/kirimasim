@@ -574,6 +574,28 @@ Val Lowerer::lowerProcessMethod(const ast::CallExpression& call, const ast::Subr
     unsupported(sl, "process method '" + std::string(name) + "'");
 }
 
+// A weak reference is an object whose referent does not count as held
+// (IEEE 1800-2023 8.30, SIR_SPEC.md 7.9). The identity that get_id gives is
+// that of the object, whatever class its handle has.
+Val Lowerer::lowerWeakMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
+                             std::optional<sir::ClassId> construction, slang::SourceLocation sl) {
+    const std::string_view name = sym.name;
+    const auto args = call.arguments();
+    const auto type =
+        sir::classType(classOf(sym.getParentScope()->asSymbol().as<ast::ClassType>()));
+    const auto target = sir::classType(design_.classes[type.object.index()].weakTarget);
+    const auto referent = [&] { return coerce(lowerExpr(*args[0]), target, sl); };
+    if (construction) return emit(Op::ObjectWeakNew, type, {referent().op}, sl);
+    if (name == "get_id")
+        return coerce(emit(Op::ObjectId, sir::u2(64), {referent().op}, sl), sir::s2(64), sl);
+    if (!call.thisClass() || (name != "get" && name != "clear"))
+        unsupported(sl, "weak_reference method '" + std::string(name) + "'");
+    const auto handle = coerce(lowerClassReference(*call.thisClass()), type, sl);
+    if (name == "get") return emit(Op::ObjectWeakLock, target, {handle.op}, sl);
+    emitVoid(Op::ObjectWeakClear, {handle.op}, sl);
+    return {Operand::temp(sir::TempId{0}), sir::voidType()};
+}
+
 // The built-in methods of std::semaphore and std::mailbox #(T) (SIR_SPEC.md
 // 7.8): a semaphore's are instructions; a mailbox's are queue operations on
 // its message fields with mailbox.wait in a loop that tests again after each
@@ -970,6 +992,7 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
             owner != nullptr && owner->asSymbol().kind == ast::SymbolKind::ClassType) {
             const auto& type = owner->asSymbol().as<ast::ClassType>();
             if (isProcessClass(type)) return lowerProcessMethod(call, sym, sl);
+            if (weakTarget(type) != nullptr) return lowerWeakMethod(call, sym, construction, sl);
             if (isSemaphoreClass(type) || mailboxElement(type) != nullptr)
                 return lowerSyncMethod(call, sym, construction, sl);
         }

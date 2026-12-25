@@ -4543,6 +4543,29 @@ MUTANTS = [
     ('associative keys: the layout of a key may differ from its parts', 'src/sir/verify.cpp',
      '                    else if (patternKeyParts(d_, t.keyLayout) != t.keyParts)\n',
      '                    if (false)\n'),
+    # std::weak_reference (docs/notes/weak-reference-proposal.md).
+    ('weak reference: a wait on get does not read the heap', 'src/sir/monitor_reads.cpp',
+     'in.op == Op::ObjectRead || in.op == Op::ObjectWeakLock)', 'in.op == Op::ObjectRead)'),
+    ('weak reference: a collection tells no wait', 'src/kernel/heap.cpp',
+     'if (objects_.get(weak.bits)) recordChange(HeapRoot::object(weak));', 'static_cast<void>(weak);'),
+    ('weak reference: a wait hears of a collection at the next change', 'src/kernel/sim.cpp',
+     '    safePoint_.fn(safePoint_.frame);\n'
+     '    // A collection clears weak references, and a wait may have read one.\n'
+     '    if (!lateChanges_.empty()) flushHeapChanges();\n',
+     '    safePoint_.fn(safePoint_.frame);\n'),
+    ('weak reference: a reference that is kept is told of as cleared', 'src/kernel/heap.cpp',
+     '                !objects_.entries[static_cast<std::uint32_t>(target.bits) - 1].marked)\n'
+     '                cleared_.push_back(', '                true)\n                cleared_.push_back('),
+    ('weak reference: get_id gives the class', 'src/front/lower_sub.cpp',
+     'return coerce(emit(Op::ObjectId, sir::u2(64), {referent().op}, sl), sir::s2(64), sl);',
+     'return constant(sir::s2(64), target.object.index() + 1);'),
+    ('weak reference: clear does nothing', 'src/front/lower_sub.cpp',
+     '    emitVoid(Op::ObjectWeakClear, {handle.op}, sl);\n', ''),
+    ('weak reference: an event control watches the handle itself', 'src/front/lower_stmt.cpp',
+     'if (sir::isClass(result.type)) result = emit(Op::ObjectId, type, {result.op}, sl);',
+     'if (sir::isClass(result.type)) result = constant(type, 1);'),
+    ('weak reference: a derived class passes as one', 'src/front/lower_class.cpp',
+     '        if (weakTarget(*base))\n', '        if (false)\n'),
     # Bit-stream casts, $bits and streams (tools/gen_bitstream_cast_matrix.py).
     ("bit-stream cast: a string cast to bytes keeps the literal's value",
      'src/front/lower_bitstream.cpp',
@@ -4983,7 +5006,7 @@ MUTANTS = [
     ("sir: an object field read is no heap dependency of a monitor",
      "src/sir/monitor_reads.cpp",
      "        if (isContainerOp(in.op) || in.op == Op::LoadRef || in.op == Op::LoadRefElem ||\n"
-     "            in.op == Op::ObjectRead)\n",
+     "            in.op == Op::ObjectRead || in.op == Op::ObjectWeakLock)\n",
      "        if (isContainerOp(in.op) || in.op == Op::LoadRef || in.op == Op::LoadRefElem)\n"),
     ("front: the condition of a wait does not take the waiter's receiver",
      "src/front/lower_stmt.cpp",

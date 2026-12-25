@@ -289,9 +289,12 @@ std::optional<Record> recordContainer(const ast::Type& t,
 std::uint32_t containerLeaves(const ast::Type& t);
 bool isProcessClass(const ast::Type& t);
 /// std::semaphore, and the element type of a typed std::mailbox (else nullptr),
-/// built-in classes of SIR_SPEC.md 7.8; isRuntimeClass is any of the three.
+/// built-in classes of SIR_SPEC.md 7.8, and the class that a
+/// std::weak_reference refers to (8.30; else nullptr). isRuntimeClass is any
+/// of the built-in classes.
 bool isSemaphoreClass(const ast::Type& t);
 const ast::Type* mailboxElement(const ast::Type& t);
+const ast::Type* weakTarget(const ast::Type& t);
 bool isRuntimeClass(const ast::Type& t);
 /// The declaration that a constraint block overrides, or itself (18.5.2).
 const ast::ConstraintBlockSymbol& firstDeclaration(const ast::ConstraintBlockSymbol& block);
@@ -712,6 +715,9 @@ public:
                         slang::SourceLocation sl);
     Val lowerProcessMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
                            slang::SourceLocation sl);
+    /// The methods of std::weak_reference, and its construction (8.30).
+    Val lowerWeakMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
+                        std::optional<sir::ClassId> construction, slang::SourceLocation sl);
     Val lowerSyncMethod(const ast::CallExpression& call, const ast::SubroutineSymbol& sym,
                         std::optional<sir::ClassId> construction, slang::SourceLocation sl);
     /// The unbounded queue of `element`, with the element default `preset`
@@ -942,6 +948,9 @@ public:
     sir::SubroutineId watchOf(const ast::Expression& e, slang::SourceLocation sl,
                               std::span<const ast::Expression* const> indices,
                               std::optional<DetachedWatch> detached = {});
+    /// What a watch of e returns: its value, or the identity of the object
+    /// when it is a class handle. Any other type is reported.
+    sir::Type watchedType(const ast::Expression& e, slang::SourceLocation sl);
     sir::Operand signalOperand(const ast::Expression& e, slang::SourceLocation sl);
     /// A guard or a watch (kind) of the body being lowered, computing e.
     sir::SubroutineId waiterOf(sir::SubroutineKind kind, const ast::Expression& e, const char* what,

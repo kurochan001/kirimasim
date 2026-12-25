@@ -1304,28 +1304,35 @@ sir::SubroutineId Lowerer::watchOf(const ast::Expression& e, slang::SourceLocati
             once[index] = {var, v.type};
         }
     }
-    return waiterWith(
-        sir::SubroutineKind::Watch, typeOf(*e.type, sl), "event", sl, detached.has_value(), [&] {
-            if (detached) {
-                auto& params = design_.subroutine(b_.sub).params;
-                for (std::size_t i = 0; i < indices.size(); ++i) {
-                    const auto type = detached->capture.layout.values[detached->indices[i].index()];
-                    const auto var = newFrameVar(type);
-                    params.push_back({"$index" + std::to_string(i), sir::Direction::Input, type,
-                                      sir::kNone, var});
-                    once[indices[i]] = {var, type};
-                }
+    const auto type = watchedType(e, sl);
+    return waiterWith(sir::SubroutineKind::Watch, type, "event", sl, detached.has_value(), [&] {
+        if (detached) {
+            auto& params = design_.subroutine(b_.sub).params;
+            for (std::size_t i = 0; i < indices.size(); ++i) {
+                const auto type = detached->capture.layout.values[detached->indices[i].index()];
+                const auto var = newFrameVar(type);
+                params.push_back(
+                    {"$index" + std::to_string(i), sir::Direction::Input, type, sir::kNone, var});
+                once[indices[i]] = {var, type};
             }
+        }
+        onceIndices_.swap(once);
+        try {
+            Val result = lowerExpr(e);
+            if (sir::isClass(result.type)) result = emit(Op::ObjectId, type, {result.op}, sl);
             onceIndices_.swap(once);
-            try {
-                const Val result = lowerExpr(e);
-                onceIndices_.swap(once);
-                return result;
-            } catch (...) {
-                onceIndices_.swap(once);
-                throw;
-            }
-        });
+            return result;
+        } catch (...) {
+            onceIndices_.swap(once);
+            throw;
+        }
+    });
+}
+
+sir::Type Lowerer::watchedType(const ast::Expression& e, slang::SourceLocation sl) {
+    if (e.type->isClass() || e.type->isNull()) return sir::u2(64);
+    if (!e.type->isIntegral()) unsupported(sl, "event control on an expression of this type");
+    return typeOf(*e.type, sl);
 }
 
 std::vector<const ast::Expression*> Lowerer::clockvarIndices(const ast::Expression& e) {
@@ -1357,7 +1364,7 @@ Operand Lowerer::signalOperand(const ast::Expression& e, slang::SourceLocation s
         operand.numElems = range->numElems;
         return operand;
     }
-    if (!e.type->isIntegral()) unsupported(sl, "event control on an expression of this type");
+    watchedType(e, sl);  // Reported at the control, not at the expression.
     return Operand::subroutine(watchOf(e, e.sourceRange.start(), clockvarIndices(e)));
 }
 

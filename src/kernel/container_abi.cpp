@@ -270,7 +270,9 @@ U32 collect(kirima_context* c, const Token* input, U32 count, kirima_string_mark
                        return m.fn(m.user, h) != 0;
                    },
                    &marker};
-    return publish(ctx.heap().collect(publication.graph, strings), status);
+    const auto collected = ctx.heap().collect(publication.graph, strings);
+    ctx.heap().announceCleared();
+    return publish(collected, status);
 }
 U32 stats(kirima_context* c, kirima_heap_stats* out) {
     if (!c || !out) return KIRIMA_VALUE_INVALID;

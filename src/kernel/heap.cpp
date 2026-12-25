@@ -178,7 +178,7 @@ Heap::Transaction::~Transaction() {
 
 Heap::Heap(std::pmr::memory_resource* memory)
     : memory_(memory), layouts_(memory), types_(memory), containers_(memory), cells_(memory),
-      classes_(memory), objects_(memory) {}
+      classes_(memory), objects_(memory), cleared_(memory) {}
 
 const Heap::Layout* Heap::layoutOf(HeapLayoutId id) const noexcept {
     return id.index() < layouts_.size() ? &layouts_[id.index()] : nullptr;
@@ -1078,11 +1078,18 @@ HeapStatus Heap::collect(std::span<const HeapRoot> roots, HeapStringRoots string
             if (const auto traced = trace(); !traced) return traced;
         }
         // Validate the whole weak set before changing any edge.
-        for (const auto& entry : objects_.entries) {
+        const auto announced = cleared_.size();
+        for (std::size_t i = 0; i < objects_.entries.size(); ++i) {
+            const auto& entry = objects_.entries[i];
             if (!entry.value || entry.value->weakTarget.bits == 0) continue;
             const auto target = entry.value->weakTarget;
-            if (target.owner != this || !objects_.get(target.bits))
+            if (target.owner != this || !objects_.get(target.bits)) {
+                cleared_.resize(announced);
                 return failure(HeapError::InvalidHandle);
+            }
+            if (entry.marked &&
+                !objects_.entries[static_cast<std::uint32_t>(target.bits) - 1].marked)
+                cleared_.push_back({(std::uint64_t{entry.generation} << 32) | (i + 1), this});
         }
         // Clear every weak edge before any dead object can be reused.
         for (auto& entry : objects_.entries) {
@@ -1112,6 +1119,13 @@ HeapStatus Heap::collect(std::span<const HeapRoot> roots, HeapStringRoots string
             std::max(std::uint64_t{1024}, live > UINT64_MAX / 2 ? UINT64_MAX : live * 2);
         return HeapStatus{};
     });
+}
+void Heap::announceCleared() noexcept {
+    while (!cleared_.empty()) {
+        const auto weak = cleared_.back();
+        cleared_.pop_back();
+        if (objects_.get(weak.bits)) recordChange(HeapRoot::object(weak));
+    }
 }
 HeapStats Heap::stats() const noexcept {
     HeapStats out{0, 0, containers_.entries.size(), cells_.entries.size()};

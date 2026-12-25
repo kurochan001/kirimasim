@@ -1194,7 +1194,11 @@ Front lowering of source-language containers covers the tested subset only (P1_S
 
 Class, mailbox and weak-reference semantics extend the root descriptors when
 those mechanisms are implemented. Weak references are not marking edges;
-unreachable referents become null. Their remaining details are separate work.
+unreachable referents become null. `collect` notes the live references it
+cleared and calls no hook for them; `announceCleared` reports each as a change
+of the reference object, so a caller tells waits after the collection and
+outside it (approved 2026-12-25, [proposal](../notes/weak-reference-proposal.md)).
+The kernel's scheduler drains these notices at the end of the safe point.
 
 ### Array value exchange (approved 2026-10-25)
 

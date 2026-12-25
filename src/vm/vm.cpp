@@ -5061,6 +5061,7 @@ private:
         collectRoots();
         while (vpi_.objectsUnused())
             collectRoots();
+        heap_.announceCleared();
     }
     void collectRoots(bool eventsOnly = false) {
         roots_.clear();

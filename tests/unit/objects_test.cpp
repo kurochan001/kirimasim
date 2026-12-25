@@ -604,6 +604,57 @@ TEST(Objects, FailedMarkKeepsObjectsAndWeakEdgesUntilACompleteCollection) {
     EXPECT_FALSE(heap.lockWeakObject(weak.value.token()).value);
 }
 
+// A collection only notes which references it cleared: the waits on them are
+// told when the caller says so, and a reference that is gone by then is not
+// (8.30; SIR_SPEC.md 7.9).
+TEST(Objects, ClearedReferencesAreAnnouncedAfterTheCollection) {
+    Heap heap;
+    std::array<ObjectClass, 2> types{};
+    types[0].name = "Referent";
+    types[1].name = "WeakReferent";
+    types[1].weakTarget = ObjectClassId{0};
+    ASSERT_EQ(heap.addClasses(types), ObjectError::None);
+    Rng rng;
+    auto lost = heap.newObject(ObjectClassId{0}, rng);
+    auto held = heap.newObject(ObjectClassId{0}, rng);
+    ASSERT_TRUE(lost);
+    ASSERT_TRUE(held);
+    auto first = heap.newWeakObject(ObjectClassId{1}, lost.value.token(), rng);
+    auto second = heap.newWeakObject(ObjectClassId{1}, lost.value.token(), rng);
+    auto kept = heap.newWeakObject(ObjectClassId{1}, held.value.token(), rng);
+    auto dead = heap.newWeakObject(ObjectClassId{1}, lost.value.token(), rng);
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(second);
+    ASSERT_TRUE(kept);
+    ASSERT_TRUE(dead);
+    dead.value.reset();
+    lost.value.reset();
+    struct Told {
+        std::size_t count = 0;
+        HeapRoot last{};
+    } told;
+    heap.setChangeHook({[](void* frame, HeapRoot root) noexcept {
+                            auto& all = *static_cast<Told*>(frame);
+                            ++all.count;
+                            all.last = root;
+                        },
+                        &told});
+    ASSERT_TRUE(heap.collect({}));
+    EXPECT_EQ(told.count, 0U);
+    const auto gone = second.value.token();
+    second.value.reset();
+    ASSERT_TRUE(heap.collect({}));
+    EXPECT_EQ(heap.objectInfo(gone).error, ObjectError::InvalidToken);
+    EXPECT_EQ(told.count, 0U);
+    heap.announceCleared();
+    ASSERT_EQ(told.count, 1U);
+    EXPECT_EQ(told.last, HeapRoot::object(first.value.token()));
+    heap.announceCleared();
+    EXPECT_EQ(told.count, 1U);
+    EXPECT_TRUE(heap.lockWeakObject(kept.value.token()).value);
+    heap.setChangeHook({});
+}
+
 // What an observer keeps stays for one more collection, with all that it
 // reaches, and each object is told of as it goes (38.36.1).
 TEST(Objects, AnObserverKeepsWhatACollectionDoesNotReachUntilTheNext) {

@@ -764,9 +764,6 @@ sir::Type Lowerer::typeOf(const ast::Type& type, slang::SourceLocation sl) {
         // the source: the report names the place that uses it.
         if (!t.as<ast::ClassType>().getSyntax() && !isRuntimeClass(t))
             unsupported(sl, "type '" + t.toString() + "'");
-        if (isRuntimeClass(t) && !runtimeClassUse_.valid() && sl.valid() &&
-            !sm_.getFileName(sl).empty())
-            runtimeClassUse_ = sl;
         return sir::classType(classOf(t, sl));
     }
     if (t.isAssociativeArray()) return associativeType(t, sl);

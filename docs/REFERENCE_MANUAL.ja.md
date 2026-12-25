@@ -518,6 +518,8 @@ static プロパティと static メソッドはオブジェクトを構築せ�
 条件を満たす固定次元のないプロパティは、関数に `ref` または `const ref` で渡せます。プロパティへの NBA とイベント配列は未対応です。
 手続きによる上書きは、上書き処理と呼び出し先がオブジェクトの状態に依存しなければ、オブジェクトと併用できます。[クラスプロパティの制限](P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)も参照してください。
 
+`weak_reference #(T)` は、オブジェクトを生かし続けずに指します。`get()` はそのオブジェクトを返し、`clear()` の後と、回収がオブジェクトを片付けた後は null を返します（[規則](notes/weak-reference-proposal.ja.md#規則)）。
+
 [明示クロック本体](notes/class-clocked-execution.ja.md)では対応するobject操作を実行できますが、
 トリガー・guard・watchの評価はobjectに依存しない範囲です。
 

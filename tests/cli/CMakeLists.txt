@@ -952,6 +952,12 @@ add_test(NAME cli/associative_keys
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/associative_keys PROPERTIES LABELS Cli)
 
+# IEEE 1800-2023 8.30: weak references, also while waits depend on them.
+add_test(NAME cli/weak_references
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_weak_reference_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/weak_references PROPERTIES LABELS Cli)
+
 add_test(NAME cli/associative_pattern
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_struct_container_pattern_tests.py
         $<TARGET_FILE:kirimasim> associative_pattern)

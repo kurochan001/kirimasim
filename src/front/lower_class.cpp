@@ -72,8 +72,19 @@ const ast::Type* mailboxElement(const ast::Type& type) {
     const auto& element = parameter->as<ast::TypeParameterSymbol>().targetType.getType();
     return element.isUntypedType() ? nullptr : &element;
 }
+const ast::Type* weakTarget(const ast::Type& type) {
+    const auto& t = type.getCanonicalType();
+    if (!t.isClass() || t.as<ast::ClassType>().getSyntax() != nullptr ||
+        !t.toString().starts_with("std::weak_reference#("))
+        return nullptr;
+    const auto* parameter = t.as<ast::ClassType>().find("T");
+    if (parameter == nullptr || parameter->kind != ast::SymbolKind::TypeParameter) return nullptr;
+    const auto& target = parameter->as<ast::TypeParameterSymbol>().targetType.getType();
+    return target.isClass() ? &target : nullptr;
+}
 bool isRuntimeClass(const ast::Type& type) {
-    return isProcessClass(type) || isSemaphoreClass(type) || mailboxElement(type) != nullptr;
+    return isProcessClass(type) || isSemaphoreClass(type) || mailboxElement(type) != nullptr ||
+           weakTarget(type) != nullptr;
 }
 
 std::vector<sir::ClassField> Lowerer::messageFields(const ast::Type& element,
@@ -103,6 +114,9 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
     checkStack(canonical.location);
     if (!canonical.getSyntax() && !isRuntimeClass(canonical))
         unsupported(canonical.location, "type '" + canonical.toString() + "'");
+    if (isRuntimeClass(canonical) && !runtimeClassUse_.valid() && use.valid() &&
+        !sm_.getFileName(use).empty())
+        runtimeClassUse_ = use;
     const sir::ClassId id{static_cast<std::uint32_t>(classTypes_.size())};
     classIds_.emplace(&canonical, id);
     classTypes_.push_back(&canonical);
@@ -113,7 +127,13 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
     design_.classes[id.index()].abstract = canonical.isAbstract && !isRuntimeClass(canonical);
     design_.classes[id.index()].interfaceClass = canonical.isInterface;
     design_.classes[id.index()].final = canonical.isFinal;
+    if (const auto* target = weakTarget(canonical)) {
+        const auto referent = classOf(*target);
+        design_.classes[id.index()].weakTarget = referent;
+    }
     if (const auto* base = canonical.getBaseClass()) {
+        if (weakTarget(*base))
+            unsupported(canonical.location, "a class derived from std::weak_reference");
         const auto parent = classOf(*base);
         design_.classes[id.index()].base = parent;
     }
@@ -233,9 +253,6 @@ void Lowerer::discoverClasses(const ast::RootSymbol& root) {
                     if (!sl.valid() || sm_.getFileName(sl).empty()) return;
                     unsupported(sl, "type '" + t.toString() + "'");
                 }
-                if (isRuntimeClass(t) && !runtimeClassUse_.valid() && sl.valid() &&
-                    !sm_.getFileName(sl).empty())
-                    runtimeClassUse_ = sl;
                 classOf(t, sl);
             } catch (const Unsupported&) {
                 return;  // Reported where it was found; discovery goes on.
@@ -284,6 +301,10 @@ void Lowerer::discoverClasses(const ast::RootSymbol& root) {
             if constexpr (std::is_same_v<T, ast::CallExpression>) {
                 if (!node.isSystemCall()) {
                     const auto* callee = std::get<0>(node.subroutine);
+                    // A static method can be the only use of a built-in class.
+                    if (const auto* owner = declaringClass(*callee);
+                        owner && isRuntimeClass(*owner))
+                        discoverType(*owner, node.sourceRange.start(), discoverType);
                     requested.insert(callee);
                     callee->visit(v);
                 } else {

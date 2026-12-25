@@ -968,6 +968,18 @@ As the [semaphore and mailbox proposal](../notes/p5-semaphore-mailbox-proposal.m
 
 A null handle is a run-time error (UNSPECIFIED_BEHAVIOR J2). The verifier checks the classes of the handles and the result types. Untyped mailboxes stay unsupported. Bodies with these instructions stay on tier 1.
 
+### 7.9 Weak references (approved 2026-12-25)
+
+As the [proposal](../notes/weak-reference-proposal.md) gives it (8.30), each `std::weak_reference #(T)` is a built-in class descriptor without fields whose `weakTarget` is the descriptor of `T`. These instructions, in format 1 since its first version, give its methods:
+
+| Instruction | Operands and result |
+| --- | --- |
+| `object.weak.new` | a handle of `T` or of a class derived from it, or null; result: the new weak reference |
+| `object.weak.lock` | handle; result: the referent as a handle of `T`, or null once the reference is cleared. It is a read of the heap: a wait whose expression runs it is evaluated again when the reference is cleared |
+| `object.weak.clear` | handle; clears the reference |
+
+`get_id` is `object.id` of its argument, whose value is the same for every class of the handle and 0 for null. A collection clears the references whose referents it does not reach otherwise (UNSPECIFIED_BEHAVIOR J6) and then tells the waits, at the safe point at which it ran. A null handle of a weak reference is a run-time error (J2). An event control on an expression that gives a class handle watches the identity of the object: the event is a change to another object or to null (9.4.2). A class derived from a weak reference stays unsupported. Bodies with these instructions stay on tier 1.
+
 ## 8. Subroutines
 
 - **Subroutine table (amendment of M3b):** each row holds a number, a name, a kind (function or task), a lifetime (static or automatic), whether it may wait, a sequence of arguments (direction, type, place: a slot if static, a frame variable if automatic), the return type (functions; `void` included), a table of frame variables, and a sequence of basic blocks.

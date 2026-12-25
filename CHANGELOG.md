@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `vpi_get_delays` reads the delays of primitives, nets, continuous assignments, delay controls and input ports, and with `mtm_flag` the three values of a `min:typ:max`. `vpi_put_delays` takes the flag too, and with `--vpi-delays` writes the delays of primitives and input ports. Module paths and timing checks give their delays, conditions and arguments as expressions (11.11, 37.13, 37.35, 37.39, 37.40, 38.10, 38.32) ([VPI_SPEC](docs/spec/VPI_SPEC.md#delays)).
 - Streaming concatenations take ranges of arrays: `{>>{payload with [0 +: length]}}` streams or writes the elements that the range names, sees the fields before it in the same stream, and makes a dynamic array or queue larger to hold them (11.4.14.4) ([VALUE_SEMANTICS](docs/spec/VALUE_SEMANTICS.md#8-not-confirmed-to-be-written-later)).
 - Associative arrays take keys of any type that has no real numbers, such as structures with queues, arrays, events and other associative arrays, and the wildcard index `[*]`. `foreach`, `first`, `last`, `next` and `prev` work for all of them, and `%p` prints them (7.8.1, 7.8.5) ([proposal](docs/notes/associative-keys-proposal.md)).
+- `std::weak_reference`, with `get`, `clear` and `get_id`. A wait on `get()` wakes when the object is reclaimed (8.30) ([proposal](docs/notes/weak-reference-proposal.md)).
 
 ### Changed
 
