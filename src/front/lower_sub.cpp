@@ -1282,12 +1282,23 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
             refArguments(*outputPlace(args[i]), ft, prm.dir == sir::Direction::ConstRef, ops, sl);
             continue;
         }
-        if (recordContainer(ft).has_value()) {
+        if (const auto record = recordContainer(ft)) {
             // A container of structures: one operand per member container
             // (SIR_SPEC.md 8): a copy of each, or a frame variable copied
             // back to each on return.
             const ast::Expression& actual = *outputPlace(args[i]);
             const std::optional<Storage> st = storageOf(actual, sl);
+            if (!st && prm.dir == sir::Direction::Input) {
+                // Any other value that can be assigned to the formal.
+                std::vector<Type> rows;
+                rows.reserve(count);
+                for (std::uint32_t k = 0; k < count; ++k)
+                    rows.push_back(params[first + k].type);
+                const auto members = memberContainers(actual, *record, rows, sl);
+                for (std::uint32_t k = 0; k < count; ++k)
+                    ops.push_back(copyValue(members[k], rows[k], sl).op);
+                continue;
+            }
             if (!st) unsupported(sl, "a container of structures argument of this actual");
             for (std::uint32_t k = 0; k < count; ++k) {
                 const sir::Param& member = params[first + k];

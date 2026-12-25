@@ -442,7 +442,7 @@ void Lowerer::assignTarget(const TargetCapture& capture, const ast::Expression& 
         const Type type = typeOf(*target.type, sl);
         const bool joined = isDynamicContainer(*target.type) && !isDynamicContainer(*e.type);
         const Val taken = joined ? joinedElements(e, *target.type->getArrayElementType(),
-                                                  {design_.types[type.detail.index()].value}, sl)
+                                                  gatheringQueues({type}, sl), sl)
                                        .front()
                                  : lowerExpr(e);
         const Val value = snapshotValue(coerce(taken, type, sl), sl);

@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Event controls on expressions of type `string`, such as `@({s, "a"})` and `@(o.name)` (9.4.2).
 - `->>` with an event control, such as `->> @(posedge clk) done;` and `->> repeat (3) @(posedge clk iff en) done;` (15.5.1).
 - Associative arrays of `real`, `shortreal` and `chandle`, and of structures with such members (7.8).
+- Containers of structures take more values: arguments that are concatenations, slices or the result of a method, as in `f({q, x})` and `f(q.find with (item.n == 1))`, slices of queues and dynamic arrays, and associative arrays among the items of a concatenation (7.6, 7.10.1, 10.10).
 
 ### Changed
 
@@ -106,6 +107,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An array of class handles that is a property of an object, or a row of one, can be passed by reference. It stopped with an internal error (13.5.2, #386).
 - `q <= @(x) 1;` works when `x` is a whole variable of type `real`, `shortreal` or `string`. It stopped with an internal error (9.4.5, #387).
 - An element that a fixed-size array does not have, passed by reference or called with a method, as in `q[k].push_back(v)`, reads as the default of its type and ignores writes. It stopped with an internal error (7.4.5, 13.5.2, #385).
+- Structures whose members have declared initial values can be joined into a dynamic array or a queue, as in `d = {q, x}` and `q = f`. It stopped with an internal error (7.2.2, 10.10, #388).
 - `find`, `find_first`, `find_last`, `min`, `max`, `unique` and `map` are refused on an associative array with a wildcard index type, as the methods that return indices were (7.8.1, #389).
 - `-Wkirima-race-blocking` reports races on variables without bits of their own, such as `real` and `string`. It reported those on integral types only (4.8, #391).
 

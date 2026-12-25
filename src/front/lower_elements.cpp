@@ -239,7 +239,7 @@ void Lowerer::packMemberRows(const Record& record, std::vector<Val>& values,
     values.swap(members);
 }
 
-bool Lowerer::isRow(const ast::Expression& e) {
+bool Lowerer::isRow(const ast::Expression& e) const {
     if (!isFixedArray(*e.type)) return false;
     // A fixed member of a selected record uses its own member container.
     // Walk nested unpacked members to find the enclosing selection.
@@ -247,6 +247,13 @@ bool Lowerer::isRow(const ast::Expression& e) {
         const auto* base = &e;
         while (isUnpackedMember(*base))
             base = &base->as<ast::MemberAccessExpression>().value();
+        // What an array method's iterator stands for (7.12).
+        if (const auto* named = base->as_if<ast::NamedValueExpression>()) {
+            const auto item = iterators_.find(&named->symbol);
+            const auto* storage =
+                item == iterators_.end() ? nullptr : std::get_if<Storage>(&item->second);
+            return storage != nullptr && !storage->selects.empty();
+        }
         const auto* selected = base->as_if<ast::ElementSelectExpression>();
         return selected && recordContainer(*selected->value().type);
     }
@@ -262,7 +269,7 @@ bool Lowerer::isRow(const ast::Expression& e) {
            e.type->getArrayElementType()->isIntegral();
 }
 
-bool Lowerer::isRowElement(const ast::Expression& e) {
+bool Lowerer::isRowElement(const ast::Expression& e) const {
     return e.kind == ast::ExpressionKind::ElementSelect &&
            isRow(e.as<ast::ElementSelectExpression>().value());
 }
@@ -336,12 +343,14 @@ Lowerer::SourceItem Lowerer::sourceItem(const ast::Expression& e, const ast::Typ
         item.count =
             static_cast<std::int64_t>(source.type->getCanonicalType().getFixedRange().width());
     if (const auto* slice = fixedSlice(source); slice != nullptr && item.count) {
-        if (recordContainer(*slice->value().type).has_value())
-            unsupported(sl, "a slice of a dynamic array of structures");
         const bool down = slice->getSelectionKind() == ast::RangeSelectionKind::IndexedDown;
         item.first =
             movedPosition(slicePosition(slice->left(), sl), down ? 1 - *item.count : 0, sl);
-        item.containers = {lowerExpr(slice->value())};
+        const auto& array = slice->value();
+        if (const auto record = recordContainer(*array.type))
+            item.containers = memberContainers(array, *record, containerRows(*array.type, sl), sl);
+        else
+            item.containers = {lowerExpr(array)};
         return item;
     }
     if (isFixedArray(*source.type)) {
@@ -356,8 +365,6 @@ Lowerer::SourceItem Lowerer::sourceItem(const ast::Expression& e, const ast::Typ
         return item;
     }
     if (const auto record = recordContainer(*source.type)) {
-        if (source.type->isAssociativeArray())
-            unsupported(sl, "an associative array of structures in an unpacked concatenation");
         item.containers = memberContainers(source, *record, containerRows(*source.type, sl), sl);
     } else {
         item.containers = {lowerExpr(source)};
@@ -380,15 +387,15 @@ void Lowerer::sourceValues(const SourceItem& item, std::int64_t k, const ast::Ty
     } else if (item.fixed) {
         storageValues(nthAt(*item.fixed, k, sl), *item.element, out, sl);
     } else if (item.first) {
-        const auto& from = item.containers.front();
         const auto at = movedPosition(*item.first, k, sl);
-        const auto& entry = design_.typeEntry(from.type.detail);
-        const auto row = entry.fixedRow;
-        const auto value = emit(Op::ContainerRead, entry.value, {from.op, at.op}, sl);
-        if (row)
-            unpackRow(value, *row, out, sl);
-        else
-            out.push_back(value);
+        for (const auto& from : item.containers) {
+            const auto entry = design_.typeEntry(from.type.detail);
+            const auto value = emit(Op::ContainerRead, entry.value, {from.op, at.op}, sl);
+            if (entry.fixedRow)
+                unpackRow(value, *entry.fixedRow, out, sl);
+            else
+                out.push_back(value);
+        }
     }
 }
 
@@ -408,8 +415,12 @@ void Lowerer::appendAssociative(Type buffer, const Val& receiver, const ast::Typ
     const auto more = emit(Op::Lt, sir::u2(1), {at.op, walk.count.op}, sl);
     terminate(Op::BrIf, {more.op, Operand::block(body), Operand::block(done)}, sl);
     setBlock(body);
-    const auto value =
-        coerce(std::get<Val>(walk.item(*this, at, sl)), design_.typeEntry(buffer.detail).value, sl);
+    // The elements of the array, or those of one member of its structures.
+    auto entry = walk.select(*this, at, sl);
+    entry.insert(entry.begin(), source.op);
+    const auto element =
+        emit(Op::ContainerRead, design_.typeEntry(source.type.detail).value, std::move(entry), sl);
+    const auto value = coerce(element, design_.typeEntry(buffer.detail).value, sl);
     emitVoid(Op::QueuePushBack, {Operand::typeRow(buffer.detail), receiver.op, value.op}, sl);
     const auto next = emit(Op::Add, size, {at.op, constant(size, 1).op}, sl);
     emitVoid(Op::Fstore, {Operand::frame(position), next.op}, sl);
@@ -419,32 +430,64 @@ void Lowerer::appendAssociative(Type buffer, const Val& receiver, const ast::Typ
 
 // --- The targets -------------------------------------------------------------
 
-std::vector<Val> Lowerer::joinedElements(const ast::Expression& source, const ast::Type& element,
-                                         const std::vector<Type>& leaves,
-                                         slang::SourceLocation sl) {
-    struct Buffer {
-        Type type;
-        sir::FrameVarId storage;
-        Val receiver;
-    };
-    std::vector<Buffer> buffers;
-    buffers.reserve(leaves.size());
-    for (const auto& leaf : leaves) {
-        const auto type = queueOf(leaf, sl);
+std::vector<Type> Lowerer::gatheringQueues(const std::vector<Type>& containers,
+                                           slang::SourceLocation sl) {
+    // A missing element keeps the default of the container that the elements
+    // go to (SIR_SPEC.md 4.2, "Element defaults").
+    std::vector<Type> queues;
+    queues.reserve(containers.size());
+    for (const auto& container : containers) {
+        const auto row = design_.typeEntry(container.detail);
+        queues.push_back(queueOf(row.value, sl, row.elementDefault));
+    }
+    return queues;
+}
+
+std::vector<Lowerer::ElementBuffer> Lowerer::elementBuffers(const std::vector<Type>& queues,
+                                                            slang::SourceLocation sl) {
+    std::vector<ElementBuffer> buffers;
+    buffers.reserve(queues.size());
+    for (const auto& type : queues) {
         const auto storage = newFrameVar(type);
         emitVoid(Op::Fstore, {Operand::frame(storage), constant(type, 0).op}, sl);
         buffers.push_back(
             {type, storage,
              emit(Op::RefMake, sir::refType(type.detail), {Operand::frame(storage)}, sl)});
     }
-    const bool rows = packedRow(element, sl).has_value();
-    const auto sameLeaves = [&](std::size_t count) {
-        if (count != buffers.size()) unsupported(sl, "unpacked concatenation operand of this form");
-    };
+    return buffers;
+}
+
+void Lowerer::pushElement(const std::vector<ElementBuffer>& buffers, const ast::Type& element,
+                          std::vector<Val> values, slang::SourceLocation sl) {
+    // The values of the element's leaves, a fixed row among them packed.
+    if (packedRow(element, sl).has_value())
+        values = {packRow(values, design_.typeEntry(buffers.front().type.detail).value, sl)};
+    else if (const auto record = recordOf(element))
+        packMemberRows(*record, values, sl);
+    if (values.size() != buffers.size())
+        unsupported(sl, "unpacked concatenation operand of this form");
+    for (std::size_t k = 0; k < buffers.size(); ++k) {
+        const auto row = buffers[k].type.detail;
+        emitVoid(Op::QueuePushBack,
+                 {Operand::typeRow(row), buffers[k].receiver.op,
+                  coerce(values[k], design_.typeEntry(row).value, sl).op},
+                 sl);
+    }
+}
+
+Val Lowerer::bufferValue(const ElementBuffer& buffer, slang::SourceLocation sl) {
+    return emit(Op::Fload, buffer.type, {Operand::frame(buffer.storage)}, sl);
+}
+
+std::vector<Val> Lowerer::joinedElements(const ast::Expression& source, const ast::Type& element,
+                                         const std::vector<Type>& queues,
+                                         slang::SourceLocation sl) {
+    const auto buffers = elementBuffers(queues, sl);
     for (const auto* expression : itemsOf(source)) {
         const auto item = sourceItem(*expression, element, sl);
         if (!item.count) {
-            sameLeaves(item.containers.size());
+            if (item.containers.size() != buffers.size())
+                unsupported(sl, "unpacked concatenation operand of this form");
             for (std::size_t k = 0; k < buffers.size(); ++k) {
                 const auto& [type, storage, receiver] = buffers[k];
                 const auto from = snapshotValue(item.containers[k], sl);
@@ -458,23 +501,14 @@ std::vector<Val> Lowerer::joinedElements(const ast::Expression& source, const as
         for (std::int64_t at = 0; at < *item.count; ++at) {
             std::vector<Val> values;
             sourceValues(item, at, element, values, sl);
-            if (rows)
-                values = {packRow(values, leaves.front(), sl)};
-            else if (const auto record = recordOf(element))
-                packMemberRows(*record, values, sl);
-            sameLeaves(values.size());
-            for (std::size_t k = 0; k < buffers.size(); ++k)
-                emitVoid(Op::QueuePushBack,
-                         {Operand::typeRow(buffers[k].type.detail), buffers[k].receiver.op,
-                          coerce(values[k], leaves[k], sl).op},
-                         sl);
+            pushElement(buffers, element, std::move(values), sl);
         }
     }
-    std::vector<Val> queues;
-    queues.reserve(buffers.size());
+    std::vector<Val> joined;
+    joined.reserve(buffers.size());
     for (const auto& buffer : buffers)
-        queues.push_back(emit(Op::Fload, buffer.type, {Operand::frame(buffer.storage)}, sl));
-    return queues;
+        joined.push_back(bufferValue(buffer, sl));
+    return joined;
 }
 
 void Lowerer::assignElements(const Storage& dst, const ast::Type& t, const ast::Expression& rhs,
@@ -559,7 +593,7 @@ void Lowerer::assignElements(const Storage& dst, const ast::Type& t, const ast::
     std::size_t count = 0;
     for (const auto& row : rows) {
         if (count >= leaves) otherShape();
-        types.push_back(row ? row->value : places[count].type);
+        types.push_back(queueOf(row ? row->value : places[count].type, sl));
         count += row ? row->value.width / row->row.leaf.width : 1U;
     }
     if (count != leaves) otherShape();

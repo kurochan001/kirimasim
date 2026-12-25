@@ -637,9 +637,19 @@ void Lowerer::appendContainerRange(Type buffer, const Val& receiver, const Val& 
 // indices. Unknown comparisons take no loop iterations (7.10.1).
 Val Lowerer::lowerQueueSlice(const ast::Expression& expression, slang::SourceLocation sl) {
     const auto& slice = expression.as<ast::RangeSelectExpression>();
+    const auto type = unboundedContainerType(typeOf(*slice.type, sl), sl);
+    return coerce(
+        queueSlices(slice, {snapshotValue(lowerExpr(slice.value()), sl)}, {type}, sl).front(), type,
+        sl);
+}
+
+std::vector<Val> Lowerer::queueSlices(const ast::RangeSelectExpression& slice,
+                                      const std::vector<Val>& sources,
+                                      const std::vector<Type>& types, slang::SourceLocation sl) {
+    // The slices of one queue, or of the member queues of one of structures.
     if (slice.getSelectionKind() != ast::RangeSelectionKind::Simple)
         unsupported(sl, "indexed queue slice");
-    const auto source = snapshotValue(lowerExpr(slice.value()), sl);
+    const auto& source = sources.front();
     auto first = containerIndex(slice.left(), source, source.type, sl);
     auto last = containerIndex(slice.right(), source, source.type, sl);
     const auto width = std::max({65U, first.type.width + (sir::isSigned(first.type) ? 0U : 1U),
@@ -655,14 +665,14 @@ Val Lowerer::lowerQueueSlice(const ast::Expression& expression, slang::SourceLoc
     const auto excess = emit(Op::Gt, sir::u4(1), {last.op, end.op}, sl);
     last = emit(Op::Select, bound, {excess.op, end.op, last.op}, sl);
     const auto limit = emit(Op::Add, bound, {last.op, one.op}, sl);
-    const auto type = unboundedContainerType(typeOf(*slice.type, sl), sl);
-    const auto buffer = queueOf(design_.types[type.detail.index()].value, sl);
-    const auto storage = newFrameVar(buffer);
-    emitVoid(Op::Fstore, {Operand::frame(storage), constant(buffer, 0).op}, sl);
-    const auto receiver =
-        emit(Op::RefMake, sir::refType(buffer.detail), {Operand::frame(storage)}, sl);
-    appendContainerRange(buffer, receiver, source, first, limit, sl);
-    return coerce(emit(Op::Fload, buffer, {Operand::frame(storage)}, sl), type, sl);
+    const auto buffers = elementBuffers(gatheringQueues(types, sl), sl);
+    std::vector<Val> slices;
+    slices.reserve(buffers.size());
+    for (std::size_t k = 0; k < buffers.size(); ++k) {
+        appendContainerRange(buffers[k].type, buffers[k].receiver, sources[k], first, limit, sl);
+        slices.push_back(bufferValue(buffers[k], sl));
+    }
+    return slices;
 }
 
 // Conditional arrays compare complete elements with ==, keeping an element
@@ -954,8 +964,9 @@ Val Lowerer::containerElements(const ast::Expression& e) {
         source = &e.as<ast::ConversionExpression>().operand();
     if (source != &e || e.kind == ast::ExpressionKind::Concatenation)
         return coerce(
-            joinedElements(*source, *e.type->getArrayElementType(), {element}, sl).front(), type,
-            sl);
+            joinedElements(*source, *e.type->getArrayElementType(), gatheringQueues({type}, sl), sl)
+                .front(),
+            type, sl);
     unsupported(sl, "dynamic container value of this expression kind");
 }
 

@@ -721,6 +721,9 @@ public:
     Val lowerContainerValue(const ast::Expression& e);
     Val containerElements(const ast::Expression& e);
     Val lowerQueueSlice(const ast::Expression&, slang::SourceLocation);
+    std::vector<Val> queueSlices(const ast::RangeSelectExpression& slice,
+                                 const std::vector<Val>& sources,
+                                 const std::vector<sir::Type>& types, slang::SourceLocation sl);
     Val lowerContainerConditional(const ast::ConditionalExpression&, slang::SourceLocation);
     Val definitelyEqualValues(const Val&, const Val&, slang::SourceLocation,
                               bool caseEquality = false);
@@ -2328,9 +2331,9 @@ public:
     void packMemberRows(const Record& record, std::vector<Val>& values, slang::SourceLocation sl);
     /// Whether an expression is such an array as an element of a container
     /// (SIR_SPEC.md 5.8): its values, and its places as a target.
-    static bool isRow(const ast::Expression& e);
+    bool isRow(const ast::Expression& e) const;
     /// Whether an expression is one element of such an array.
-    static bool isRowElement(const ast::Expression& e);
+    bool isRowElement(const ast::Expression& e) const;
     Val rowValue(const ast::Expression& e, slang::SourceLocation sl);
     void rowValues(const ast::Expression& e, std::vector<Val>& out, slang::SourceLocation sl);
     void rowPlaces(const ast::Expression& e, std::vector<Place>& out, slang::SourceLocation sl);
@@ -2344,10 +2347,24 @@ public:
     /// One element of a container from an expression of the element's type.
     Val elementValue(const ast::Expression& e, const ast::Type& element, sir::Type value,
                      slang::SourceLocation sl);
-    /// The elements of every item of a source in queues, one for each leaf
-    /// of an element, or one for elements that are packed rows.
+    /// Queues that take elements one by one, one for each leaf of an element,
+    /// or one for elements that are packed rows.
+    struct ElementBuffer {
+        sir::Type type;
+        sir::FrameVarId storage;
+        Val receiver;
+    };
+    std::vector<ElementBuffer> elementBuffers(const std::vector<sir::Type>& queues,
+                                              slang::SourceLocation sl);
+    /// The types of queues that gather elements for containers.
+    std::vector<sir::Type> gatheringQueues(const std::vector<sir::Type>& containers,
+                                           slang::SourceLocation sl);
+    void pushElement(const std::vector<ElementBuffer>& buffers, const ast::Type& element,
+                     std::vector<Val> values, slang::SourceLocation sl);
+    Val bufferValue(const ElementBuffer& buffer, slang::SourceLocation sl);
+    /// The elements of every item of a source in queues.
     std::vector<Val> joinedElements(const ast::Expression& source, const ast::Type& element,
-                                    const std::vector<sir::Type>& leaves, slang::SourceLocation sl);
+                                    const std::vector<sir::Type>& queues, slang::SourceLocation sl);
     /// Reports an array whose size differs from that of its fixed-size
     /// target (7.6; SCHEDULER_SPEC.md 16.2).
     void checkSourceSize(std::vector<Val>& containers, std::int64_t length,

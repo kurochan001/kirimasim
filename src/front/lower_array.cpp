@@ -378,6 +378,8 @@ private:
         lower_.storagePlaces(storage, element_, places, sl_);
         for (const auto& place : places)
             values.push_back(lower_.loadPlace(place, sl_));
+        // The member containers of a result hold an array member as a row.
+        if (const auto record = recordOf(element_)) lower_.packMemberRows(*record, values, sl_);
         return values;
     }
 
@@ -854,6 +856,14 @@ std::vector<Val> Lowerer::memberContainers(const ast::Expression& e, const Recor
             memberContainers(r->as<ast::ConversionExpression>().operand(), record, bounded, sl);
         for (std::size_t k = 0; k < rows.size(); ++k)
             values[k] = coerce(coerce(values[k], bounded[k], sl), rows[k], sl);
+    } else if (r->kind == ast::ExpressionKind::RangeSelect && sameRecord(*r->type)) {
+        // A slice of a queue (7.10.1).
+        const auto& slice = r->as<ast::RangeSelectExpression>();
+        const auto& queue = slice.value();
+        values = queueSlices(
+            slice, memberContainers(queue, record, containerRows(*queue.type, sl), sl), rows, sl);
+        for (std::size_t k = 0; k < rows.size(); ++k)
+            values[k] = coerce(values[k], rows[k], sl);
     } else if (const auto method = methodCall(*r); method && sameRecord(*r->type)) {
         // The elements that an array method gives (VALUE_SEMANTICS.md 7.9).
         values = ArrayMethod(*this, *method, r->sourceRange.start()).containers();
@@ -862,11 +872,7 @@ std::vector<Val> Lowerer::memberContainers(const ast::Expression& e, const Recor
     } else if (r->kind == ast::ExpressionKind::Concatenation ||
                r->type->getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
         // The elements of a concatenation (10.10) or a fixed-size array (7.6).
-        std::vector<Type> leaves;
-        leaves.reserve(rows.size());
-        for (const auto& row : rows)
-            leaves.push_back(design_.typeEntry(row.detail).value);
-        values = joinedElements(*r, *e.type->getArrayElementType(), leaves, sl);
+        values = joinedElements(*r, *e.type->getArrayElementType(), gatheringQueues(rows, sl), sl);
         for (std::size_t k = 0; k < rows.size(); ++k)
             values[k] = coerce(values[k], rows[k], sl);
     } else if (isPattern(*r) && r->type->isAssociativeArray()) {

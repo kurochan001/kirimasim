@@ -1390,12 +1390,19 @@ MUTANTS = [
     ('container sequence: negative bounds clamp to one',
      'src/front/lower_container.cpp', '{negative.op, zero.op, first.op}',
      '{negative.op, one.op, first.op}'),
-    ('container sequence: slices borrow mutable source values',
-     'src/front/lower_container.cpp', '    const auto source = snapshotValue(lowerExpr(slice.value()), sl);',
-     '    const auto source = lowerExpr(slice.value());'),
-    ('container sequence: slice sources run twice',
-     'src/front/lower_container.cpp', '    const auto source = snapshotValue(lowerExpr(slice.value()), sl);',
-     '    const auto source = snapshotValue(lowerExpr(slice.value()), sl);\n    static_cast<void>(lowerExpr(slice.value()));'),
+    ("container sequence: slices borrow mutable source values", "src/front/lower_container.cpp",
+     "queueSlices(slice, {snapshotValue(lowerExpr(slice.value()), sl)}, {type}, sl).front(), type,\n"
+     "        sl);",
+     "queueSlices(slice, {lowerExpr(slice.value())}, {type}, sl).front(), type,\n"
+     "        sl);"),
+    ("container sequence: slice sources run twice", "src/front/lower_container.cpp",
+     "    return coerce(\n"
+     "        queueSlices(slice, {snapshotValue(lowerExpr(slice.value()), sl)}, {type}, sl).front(), type,\n"
+     "        sl);",
+     "    static_cast<void>(lowerExpr(slice.value()));\n"
+     "    return coerce(\n"
+     "        queueSlices(slice, {snapshotValue(lowerExpr(slice.value()), sl)}, {type}, sl).front(), type,\n"
+     "        sl);"),
     ('container sequence: construction buffers apply a premature bound',
      'src/front/lower_container.cpp',
      'return containerRow(true, element, 0, std::nullopt, preset, sl);',
@@ -4376,9 +4383,9 @@ MUTANTS = [
     ('array concat: every member comes from the first one', 'src/front/lower_elements.cpp',
      'read(containers[k], static_cast<std::size_t>(at))',
      'read(containers[0], static_cast<std::size_t>(at))'),
-    ('array concat: elements are not converted on the way to a queue', 'src/front/lower_elements.cpp',
-     'coerce(values[k], leaves[k], sl).op},',
-     'values[k].op},'),
+    ("array concat: elements are not converted on the way to a queue", "src/front/lower_elements.cpp",
+     "coerce(values[k], design_.typeEntry(row).value, sl).op},",
+     "values[k].op},"),
     ('array slice: a wide index wraps around', 'src/front/lower_struct.cpp',
      '    const std::uint32_t wide = fits ? 64 : width + 2;',
      '    const std::uint32_t wide = fits ? 64 : 64;'),
@@ -5190,12 +5197,13 @@ MUTANTS = [
     ("fixed rows: the elements of a fixed array are rows", "src/front/lower_container.cpp",
      "rows ? std::nullopt : arrayTarget(source)", "rows && !rows ? std::nullopt : arrayTarget(source)"),
     ("fixed rows: joined elements are not packed", "src/front/lower_elements.cpp",
-     "            if (rows)\n                values = {packRow(values, leaves.front(), sl)};\n",
-     "            if (rows && leaves.empty())\n                values = {packRow(values, leaves.front(), sl)};\n"),
+     "    if (packedRow(element, sl).has_value())\n"
+     "        values = {",
+     "    if (packedRow(element, sl).has_value() && buffers.empty())\n"
+     "        values = {"),
     ("fixed rows: an element of a slice is not unpacked", "src/front/lower_elements.cpp",
-     "        if (row)\n            unpackRow(value, *row, out, sl);\n        else",
-     "        if (row && out.size() > out.capacity())\n            unpackRow(value, *row, out, sl);\n"
-     "        else"),
+     "                unpackRow(value, *entry.fixedRow, out, sl);",
+     "                out.push_back(value);"),
     ("fixed rows: a fixed-size target reads its first row again", "src/front/lower_elements.cpp",
      "const auto value = read(containers[k], static_cast<std::size_t>(at));",
      "const auto value = read(containers[k], 0);"),
@@ -9046,6 +9054,14 @@ MUTANTS = [
     ('VPI containers: a container is an argument only as one', 'src/sir/verify.cpp',
      '!(isContainer(ty(i)) && i + 4 < ops.size() &&\n                                      ops[i + 4].text == "container")',
      '!isContainer(ty(i))'),
+    ("joined containers: a missing element has the default of its type (#388)",
+     "src/front/lower_elements.cpp",
+     "queues.push_back(queueOf(row.value, sl, row.elementDefault));",
+     "queues.push_back(queueOf(row.value, sl));"),
+    ("rows: a member of an iterator is no row (7.12)",
+     "src/front/lower_elements.cpp",
+     "return storage != nullptr && !storage->selects.empty();",
+     "return storage != nullptr && storage->selects.empty();"),
     # A value without bits of its own (#391).
     ("overlaps: a value without a width has no bit to share",
      "src/sir/types.cpp",

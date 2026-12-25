@@ -209,7 +209,7 @@ Lowerer::RangeTarget::RangeTarget(Lowerer& lower, const StreamOperand& operand,
     const auto& type = array_.type->getCanonicalType();
     Val container{};
     if (type.hasFixedRange()) {
-        if (isRow(array_)) {
+        if (lower_.isRow(array_)) {
             whole_ = lower.placeOf(array_, sl);
         } else {
             storage_ = lower.storageOf(array_, sl);
