@@ -40,9 +40,9 @@ CALLS = [
     ('fd = ERR$system("x");', "system function $system"),
     ("fd = ERR$system(name);", "system function $system"),
     ('fd = ERR$system({name, " y"});', "system function $system"),
-    ('ERR$dumpportsflush("x.vcd");', "system task $dumpportsflush"),
-    ("ERR$dumpportsflush(name);", "system task $dumpportsflush"),
-    ('ERR$dumpportsflush({name, ".vcd"});', "system task $dumpportsflush"),
+    ('ERR$save("x.vcd");', "system task $save"),
+    ("ERR$save(name);", "system task $save"),
+    ('ERR$save({name, ".vcd"});', "system task $save"),
 ]
 CONTAINERS = ["initial", "task", "function", "fork"]
 

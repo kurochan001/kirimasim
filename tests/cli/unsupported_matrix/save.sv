@@ -2,34 +2,34 @@
 module top;
   event go;
   initial begin
-    $dumpportsflush("x.vcd");
+    $save("x.vcd");
   end
   always @(go) begin
-    $dumpportsflush("x.vcd");
+    $save("x.vcd");
   end
   final begin
-    $dumpportsflush("x.vcd");
+    $save("x.vcd");
   end
   task t_static;
-    $dumpportsflush("x.vcd");
+    $save("x.vcd");
   endtask
   initial t_static();
   task automatic t_auto;
-    $dumpportsflush("x.vcd");
+    $save("x.vcd");
   endtask
   initial t_auto();
   function void f_call();
-    $dumpportsflush("x.vcd");
+    $save("x.vcd");
   endfunction
   initial f_call();
   initial fork
     begin
-      $dumpportsflush("x.vcd");
+      $save("x.vcd");
     end
   join
   if (1) begin : g
     initial begin
-      $dumpportsflush("x.vcd");
+      $save("x.vcd");
     end
   end
 endmodule

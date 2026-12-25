@@ -176,8 +176,7 @@ STATEMENTS = [
      "«»a <= b;", "container of unpacked structures used as a whole here", True),
     ("associative_display_p", "  int m[string];\n", "$display(\"%p\", «»m);",
      "assignment-pattern formatting of this type", False),
-    ("dumpportsflush", "", "«»$dumpportsflush(\"x.vcd\");", "system task $dumpportsflush",
-     False),
+    ("save", "", "«»$save(\"x.vcd\");", "system task $save", False),
     ("event_var_index", "  event ev[2];\n  int i;\n", "@(«»ev[i]);",
      "event selected by an index that is not constant", True),
     # The kernel evaluates a wait condition in the middle of another write.

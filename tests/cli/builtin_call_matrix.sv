@@ -6,9 +6,9 @@ module top;
   initial fd = $system("x");
   initial fd = $system(name);
   initial fd = $system({name, " y"});
-  initial $dumpportsflush("x.vcd");
-  initial $dumpportsflush(name);
-  initial $dumpportsflush({name, ".vcd"});
+  initial $save("x.vcd");
+  initial $save(name);
+  initial $save({name, ".vcd"});
   task automatic t0();
     fd = $system("x");
   endtask
@@ -22,15 +22,15 @@ module top;
   endtask
   initial t2();
   task automatic t3();
-    $dumpportsflush("x.vcd");
+    $save("x.vcd");
   endtask
   initial t3();
   task automatic t4();
-    $dumpportsflush(name);
+    $save(name);
   endtask
   initial t4();
   task automatic t5();
-    $dumpportsflush({name, ".vcd"});
+    $save({name, ".vcd"});
   endtask
   initial t5();
   function automatic void f0();
@@ -46,15 +46,15 @@ module top;
   endfunction
   initial f2();
   function automatic void f3();
-    $dumpportsflush("x.vcd");
+    $save("x.vcd");
   endfunction
   initial f3();
   function automatic void f4();
-    $dumpportsflush(name);
+    $save(name);
   endfunction
   initial f4();
   function automatic void f5();
-    $dumpportsflush({name, ".vcd"});
+    $save({name, ".vcd"});
   endfunction
   initial f5();
   initial fork
@@ -67,12 +67,12 @@ module top;
     fd = $system({name, " y"});
   join
   initial fork
-    $dumpportsflush("x.vcd");
+    $save("x.vcd");
   join
   initial fork
-    $dumpportsflush(name);
+    $save(name);
   join
   initial fork
-    $dumpportsflush({name, ".vcd"});
+    $save({name, ".vcd"});
   join
 endmodule
