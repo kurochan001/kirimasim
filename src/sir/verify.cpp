@@ -4938,7 +4938,9 @@ private:
                         if (deferred) {
                             checkWaiter(body, ops[i], SubroutineKind::VpiArgument, bad);
                         } else if (!isValue(i) ||
-                                   (!isIntegral(ty(i)) && ty(i).kind != TypeKind::Real)) {
+                                   (!isIntegral(ty(i)) && ty(i).kind != TypeKind::Real &&
+                                    !(isContainer(ty(i)) && i + 4 < ops.size() &&
+                                      ops[i + 4].text == "container"))) {
                             bad("unsupported VPI argument type");
                         }
                         const bool unbound =
@@ -4979,9 +4981,10 @@ private:
                             bad("invalid VPI argument access kind");
                         if (unbound == bound || deferred != expression)
                             bad("VPI access kind differs from binding");
-                        if (literal && ops[i].kind != Operand::Kind::Const)
+                        const bool held = access == "container" && isValue(i) && isContainer(ty(i));
+                        if (literal && !held && ops[i].kind != Operand::Kind::Const)
                             bad("VPI literal or object metadata requires a constant");
-                        if ((access == "string-literal" || access == "container") &&
+                        if ((access == "string-literal" || access == "container") && !held &&
                             (!isValue(i) || !isIntegral(ty(i))))
                             bad("VPI string or container needs integral data");
                         if (ops[3].kind == Operand::Kind::Const &&
@@ -5835,6 +5838,43 @@ std::vector<VerifyError> verify(const Design& design) {
     for (const auto& object : design.foreignObjects)
         if (object.scopeKind == ForeignScopeKind::GenerateArray)
             generateArrays.emplace(object.name, object.scope);
+    // The containers around a structure are around each of its members, with
+    // the same kinds and the same indices (4.2), and its slot is that of its
+    // last member with a value.
+    const auto containerAt = [&](const ForeignObject& row, std::uint32_t level) {
+        const TypeEntry* entry = nullptr;
+        if (row.slot == kNone || row.slot.index() >= design.slots.size()) return entry;
+        const auto& slot = design.slot(row.slot);
+        if (slot.kind != SlotKind::Var || !slot.dims.empty()) return entry;
+        auto type = slot.type;
+        for (std::uint32_t i = 0; i <= level; ++i) {
+            if (!isContainer(type) || type.detail.index() >= design.types.size())
+                return static_cast<const TypeEntry*>(nullptr);
+            entry = &design.types[type.detail.index()];
+            type = entry->value;
+        }
+        return entry;
+    };
+    const auto inContainers = [&](const ForeignObject& row) {
+        for (std::uint32_t level = 0; level < row.containers; ++level) {
+            const auto* whole = containerAt(row, level);
+            if (!whole || !row.dims.empty()) return false;
+            for (const auto member : row.members) {
+                if (member >= design.foreignObjects.size()) continue;
+                const auto& part = design.foreignObjects[member];
+                const auto* held = containerAt(part, level);
+                if (!held || held->kind != whole->kind || held->keyParts != whole->keyParts ||
+                    (!part.members.empty() && part.containers != row.containers))
+                    return false;
+            }
+        }
+        const auto last =
+            std::ranges::find_if(row.members.rbegin(), row.members.rend(), [&](auto member) {
+                return member < design.foreignObjects.size();
+            });
+        return row.containers == 0 || last == row.members.rend() ||
+               design.foreignObjects[*last].slot == row.slot;
+    };
     std::set<std::string> foreignNames;
     std::set<std::uint32_t> foreignMembers;
     for (const auto& object : design.foreignObjects) {
@@ -5885,7 +5925,9 @@ std::vector<VerifyError> verify(const Design& design) {
             if (object.variable != ForeignVariableKind::Struct &&
                 object.variable != ForeignVariableKind::Union)
                 errors.push_back({"foreign objects", "only a structure or a union has members"});
-        } else if (!object.dims.empty())
+            if (!inContainers(object))
+                errors.push_back({"foreign objects", "a structure is not in its containers"});
+        } else if (!object.dims.empty() || object.containers != 0)
             errors.push_back({"foreign objects", "dimensions without a structure"});
         if (!object.packedRanges.empty()) {
             Type type{};
@@ -5939,9 +5981,9 @@ std::vector<VerifyError> verify(const Design& design) {
             errors.push_back({"foreign objects", "reflected slot is out of range"});
         if (static_cast<unsigned>(object.scopeKind) >
                 static_cast<unsigned>(ForeignScopeKind::Program) ||
-            (int(object.slot != kNone) + int(object.scopeKind != ForeignScopeKind::None) +
-                 int(object.parameter != kNone) + int(automaticDeclaration) +
-                 int(object.udp.has_value()) + int(structure) !=
+            (int(object.slot != kNone && object.containers == 0) +
+                 int(object.scopeKind != ForeignScopeKind::None) + int(object.parameter != kNone) +
+                 int(automaticDeclaration) + int(object.udp.has_value()) + int(structure) !=
              1))
             errors.push_back({"foreign objects", "reflected scope kind does not match storage"});
         const Constant* parameter = nullptr;

@@ -1543,6 +1543,11 @@ struct ForeignObject {
     /// declaration, without an index.
     std::vector<std::uint32_t> members;
     std::vector<ArrayDim> dims;
+    /// How many dynamic arrays, queues and associative arrays hold the
+    /// structure, one in the other. Each member then has them around its own
+    /// value (4.2), and `slot` is the last member's, which an operation on
+    /// the whole changes last.
+    std::uint32_t containers = 0;
 };
 /// Declaration metadata for a whole integral actual, independent of storage
 /// lifetime. Call arguments keep their existing numeric access capabilities.

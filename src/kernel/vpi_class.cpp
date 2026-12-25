@@ -202,8 +202,11 @@ std::optional<vpiHandle> Vpi::Impl::standsFor(vpiHandle expression) {
     const auto& source = model[object->row];
     const auto prefix = linked(source, vpiPrefix), whole = linked(source, vpiParent);
     // One of a class typespec has none (37.32).
-    if (prefix == UINT32_MAX)
-        return whole != UINT32_MAX ? std::nullopt : std::optional(vpiHandle{});
+    if (prefix == UINT32_MAX) {
+        if (whole == UINT32_MAX) return vpiHandle{};
+        if (!modelSelect(expression) || get(expression)->items.empty()) return std::nullopt;
+        return get(expression)->items.front();
+    }
     if (whole != prefix) return std::nullopt;
     const auto before = standsFor(modelHandle(prefix));
     if (!before || !*before) return before;
@@ -253,7 +256,10 @@ std::vector<vpiHandle> Vpi::Impl::messages(std::uint64_t token, std::uint32_t ty
         if (kind == numbers.end() || kind->value != vpiMailboxClass) continue;
         const auto row = linked(model[one], vpiMessages);
         const auto queue = row != UINT32_MAX ? objectMember(token, row, nullptr) : nullptr;
-        if (!queue || info(queue).dynamicType.width == 0) {
+        const auto held = queue ? info(queue).elements : std::vector<VpiElements>{};
+        // The mailbox says nothing of messages that are no numbers yet.
+        if (held.empty() || held.front().type.width == 0 || held.front().type.real ||
+            !held.front().dimensions.empty()) {
             fail("messages of this type have no VPI object");
             return items;
         }

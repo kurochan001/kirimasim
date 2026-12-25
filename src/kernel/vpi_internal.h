@@ -223,7 +223,6 @@ struct Vpi::Impl {
         std::int64_t constant = 0;
         std::uint32_t row = UINT32_MAX;     ///< Of the object model.
         std::uint32_t member = UINT32_MAX;  ///< The row of its vpiTypespecMember.
-        std::vector<PLI_INT32> indices;     ///< That a select in items stands for.
         std::uint64_t ticks = 0;
         std::uint64_t thread = 0, frame = 0;  ///< What it is, or is a part of.
         std::uint64_t instance = 0;           ///< The same for an object of a class.
@@ -314,6 +313,8 @@ struct Vpi::Impl {
         /// the design that it reads.
         std::optional<Computed> expression;
         std::vector<SlotPart> parts;
+        /// Of an element of a container: what the way to it goes through.
+        std::vector<HeapRoot> path;
     };
     struct Pending {
         VpiObjectInfo target;
@@ -375,6 +376,8 @@ struct Vpi::Impl {
     /// The object that a select is now. Only a value may be asked for of one
     /// whose index has side effects (37.3.5).
     std::optional<VpiObjectInfo> modelSelect(vpiHandle, bool effects = false);
+    vpiHandle selectedNow(vpiHandle, bool effects);
+    VpiValue indexNow(vpiHandle, bool effects);
     /// Whether an object is in a scope that its full name does not show.
     void modelLoad();
     bool modelHidden(const VpiModelObject&) const;
@@ -396,6 +399,7 @@ struct Vpi::Impl {
     std::uint32_t elementOf(vpiHandle);
     /// The ranges or the members of a typespec, in order.
     std::vector<std::uint32_t> typeParts(std::uint32_t type, int kind) const;
+    std::pair<std::int64_t, std::int64_t> bounds(std::uint32_t range) const;
     /// What an object is a member as, UINT32_MAX for any other object.
     std::uint32_t typespecMember(const Object&);
     bool fourState(std::uint32_t type) const;
@@ -622,6 +626,7 @@ struct Vpi::Impl {
     /// the list when the telling ends.
     std::vector<std::uint32_t> valueChanges;
     std::vector<std::uint32_t> sizeChanges;
+    std::vector<std::uint32_t> elementCallbacks;  ///< On the values of elements of containers.
     struct StringChange {
         SlotBits slot;
         std::string oldValue;
@@ -639,8 +644,9 @@ struct Vpi::Impl {
         ~Telling() {
             if (--host.notifying != 0 || !host.valueChangesStale) return;
             host.valueChangesStale = false;
-            std::erase_if(host.valueChanges,
-                          [&](std::uint32_t id) { return !host.callbacks[id]->live; });
+            for (auto& ids : {std::ref(host.valueChanges), std::ref(host.elementCallbacks)})
+                std::erase_if(ids.get(),
+                              [&](std::uint32_t id) { return !host.callbacks[id]->live; });
         }
     };
     std::vector<std::uint32_t> nextTimeCallbacks;
@@ -681,8 +687,50 @@ struct Vpi::Impl {
     Object* get(vpiHandle);
     VpiObjectInfo info(vpiHandle);
     const VpiArgument* argument(Object&);
+    std::optional<VpiObjectInfo> argumentElement(Object&);
+    vpiHandle argumentObject(vpiHandle);
+    void nameSelect(VpiObjectInfo& argument, const VpiModelObject& written);
     static bool contains(const SlotLayout& layout, SlotBits at, std::uint32_t width) noexcept;
     std::optional<std::uint64_t> handleWord(const VpiObjectInfo&);
+    std::optional<std::uint64_t> rootWord(const VpiObjectInfo&);
+    // Elements of containers (vpi_container.cpp).
+    /// A dynamic array, a queue or an associative array that has elements to go to.
+    static bool container(const VpiObjectInfo& info) noexcept {
+        return info.kind == vpiArrayVar && info.dimensions.empty() && !info.elements.empty();
+    }
+    /// The cell of an element, and where its words begin after those of the index.
+    struct Element {
+        HeapLayoutId layout;
+        CellToken cell;
+        std::size_t first = 0;
+    };
+    std::optional<std::int64_t> placeOf(HeapTypeId, ContainerToken, const VpiStep&);
+    /// Nothing without the element. The path gets what the way goes through.
+    std::optional<Element> element(const VpiObjectInfo&, std::vector<HeapRoot>* path = nullptr);
+    std::optional<std::vector<W4>> elementWords(const VpiObjectInfo&);
+    bool writeElement(const VpiObjectInfo&, const VpiValue&, int flag);
+    void descend(VpiObjectInfo&, VpiStep, std::uint32_t type);
+    vpiHandle containerElement(vpiHandle whole, VpiStep);
+    /// Whether a container has the element now.
+    bool holds(const VpiObjectInfo&, const VpiStep&);
+    /// The step to the element that an index of the source selects now.
+    std::optional<VpiStep> stepNow(const VpiElements&, vpiHandle index, bool effects);
+    std::optional<std::string> textNow(vpiHandle);
+    vpiHandle elementAt(vpiHandle whole, std::int64_t index);
+    /// By an index as a name has it, a number or a string in quotes.
+    vpiHandle elementNamed(vpiHandle whole, std::string_view index);
+    std::vector<vpiHandle> containerElements(vpiHandle whole);
+    vpiHandle keyConstant(const VpiKey&);
+    void watchElement(Callback&);
+    /// Notes what the way to the target of a callback goes through; whether
+    /// the target is there.
+    bool watchWay(Callback&);
+    /// The target is a property of an object, or a part of one, and the
+    /// callback goes with that object (38.36.1).
+    bool watchProperty(Callback&, std::uint64_t object);
+    /// Whether a value callback on an element is possible; it is then watched.
+    bool monitorElement(Callback&);
+    void elementChanged(Callback&);
     /// The value of an argument that is a string without storage of its own.
     std::optional<std::string> argumentText(const VpiArgument&);
     std::optional<std::uint64_t> containerSize(const VpiObjectInfo&);
@@ -710,6 +758,15 @@ struct Vpi::Impl {
     static std::optional<Region> callbackRegion(int reason) noexcept;
     void invoke(Callback&, vpiHandle object = nullptr, char* unresolved = nullptr);
 };
+/// The first slot of a variable. A structure in containers is known by its last.
+inline std::uint32_t firstSlot(const VpiObjectInfo& info) noexcept {
+    const auto slot = info.binding.slot.slot.index();
+    return info.managed && info.structure ? slot + 1 - info.structure->slots : slot;
+}
+/// The bits of a shortreal variable for a value, which VPI has as a double.
+inline std::uint64_t binary32(std::uint64_t number) {
+    return std::bit_cast<std::uint32_t>(static_cast<float>(std::bit_cast<double>(number)));
+}
 /// The first row that an arrow of a row leads to, or UINT32_MAX.
 inline std::uint32_t linked(const VpiModelObject& row, int relation) {
     const auto found = std::ranges::find(row.links, relation, &VpiModelLink::relation);

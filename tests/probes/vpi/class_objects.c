@@ -183,8 +183,7 @@ static PLI_INT32 members(PLI_BYTE8* data) {
     vpiHandle variable = named(text(0)), object = vpi_handle(vpiClassObj, variable);
     (void)data;
     if (failed()) ++wrong;
-    if (vpi_get(vpiType, given(1)) == vpiClassVar && vpi_handle(vpiClassObj, given(1)) != object)
-        ++wrong;
+    if (vpi_handle(vpiClassObj, given(1)) != object) ++wrong;
     vpi_printf("%s", text(0));
     if (!object) {
         if (vpi_get(vpiObjId, variable) != 0) ++wrong;

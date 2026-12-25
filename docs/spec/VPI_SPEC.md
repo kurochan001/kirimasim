@@ -63,9 +63,14 @@ the live calling activation, including its side effects. An unused
 expression has no effects. Metadata queries do not evaluate expressions.
 A parameter, system function call, operation or string literal retains
 its own object kind and, for a literal, its constant kind. A select with
-an effectful index is not writable. A property of an object, an element of a
-dynamic array, a queue or an associative array, and an automatic string are
-variables of their type that can be read and not written. The value of a string
+an effectful index is not writable. A property of an object and an element of
+a dynamic array, a queue or an associative array, such as `o.n`, `q[i]` or
+`m["a"].n`, are that object and take writes when the variable that the source
+begins with is static. Behind an automatic variable or in a method they are
+variables of their type that can be read and not written, as an automatic
+string is. A dynamic array, queue or associative array there has its elements
+during the call, and these are not written either (amended 2026-12-25). The
+value of a string
 is its text (`vpiStringVal`), and other formats fail with a reason. An argument
 left out of the call is a `vpiOperation` with the operator `vpiNullOp`, and
 `null` a `vpiConstant` of the type `vpiNullConst` (37.42, detail 8); neither
@@ -314,6 +319,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 | A variable or an element of an array of variables | Yes | Yes |
 | A bit, a part-select or a member of a packed variable | Yes | No: the statement takes none either |
 | A string variable, element or property | Yes. With a delay mode, only a variable of the design | No |
+| An element of a dynamic array, a queue or an associative array, or a part of one | Yes ([rules](#elements-of-containers)) | No |
 | A concatenation of nets and whole variables | No | Yes |
 | Any other expression, or an argument that has only the value of a string | No | No |
 
@@ -408,7 +414,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 | --- | --- | --- | --- |
 | `vpiStructVar`, `vpiStructNet`, `vpiUnionVar`, `vpiUnionNet` | `vpiTypespec`, `vpiParent` | `vpiMember`, in the order of the declaration | 37.16, 37.17, 37.26 |
 | `vpiPackedArrayVar`, `vpiPackedArrayNet` | `vpiTypespec`, `vpiParent`, `vpiLeftRange`, `vpiRightRange` | `vpiElement`, from the left bound; `vpiRange` | 37.16, 37.18 |
-| `vpiArrayVar` | `vpiTypespec`, `vpiParent`, `vpiLeftRange`, `vpiRightRange` | `vpiVarSelect`, `vpiRange` | 37.17, 37.22 |
+| `vpiArrayVar` | `vpiTypespec`, `vpiParent`, `vpiLeftRange`, `vpiRightRange` | `vpiVarSelect`, also of [containers](#elements-of-containers); `vpiRange` | 37.17, 37.22 |
 
 **Members.** A member is a net or a variable of its own type, with a name, a full name such as `top.s.a`, a value, value-change callbacks and, in a variable, writes by `vpi_put_value`. `vpi_handle_by_name` finds it, also behind indices as in `top.a[1].b.c[0]`. A member without data (`void`) has no object. A scope does not list the members of its structures. The members of a union share their bits: a write to one changes the others, and a callback on each of them is called.
 
@@ -422,7 +428,41 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Ranges.** A structure and a union have no range. The ranges of a packed array are its own dimensions, without those of its elements. For a dynamic array or a queue, the first range has the elements that it has now, 0 to size − 1. A range of size 0 with NULL bounds stands for a dimension without elements, for an associative array, and for any later dimension without fixed bounds.
 
-**Not provided yet.** The elements of a dynamic array or a queue can be read and not written. A string takes no value by `vpi_put_value`. Untagged unions that are not packed and nets of unpacked structures are not supported in the language.
+**Not provided yet.** Untagged unions that are not packed and nets of unpacked structures are not supported in the language.
+
+### Elements of containers
+
+*Approved 2026-12-25 under the maintainer's standing approval of recommended options ([proposal](../notes/vpi-values-proposal.md), part V8c). It adds to "Structures, unions and packed arrays" and "Parts of nets, elements and strengths".*
+
+A container here is a dynamic array, a queue or an associative array (37.17, 37.22). Its elements are reached as those of an array of fixed size are:
+
+| Way | Gives |
+| --- | --- |
+| `vpi_iterate(vpiVarSelect, array)` | Every element, in the order of the indices, through the containers and the fixed dimensions inside |
+| `vpi_handle_by_index(array, i)` | The element at `i`; of an associative array with integral indices the entry of `i` |
+| `vpi_handle_by_name("top.q[1].v[\"key\"]", scope)` | The element of this name. An index that is a string stands in quotation marks, and one of more than 64 bits as `<width>'h<digits>` |
+| An argument of a system task, such as `q[i]` or `q[$]` | The element that the source names, as a `vpiVarSelect` |
+
+An element that is not there gives NULL without an error, and asking for one never makes it. An index that is a string is found by a name and not by a number. One that is an object or an unpacked structure has no value in VPI, and the elements behind it are refused with a reason.
+
+**What an element is.** It is a variable of the type of the element, with a name such as `top.q[1]`, a value, a typespec, its indices, and members, bits and elements of its own. An element that is an array is a `vpiArrayVar`, and its elements are asked in the same way. Its `vpiConstantSelect` is 0. The `vpiSize` of a container is the number of its elements, without those of the arrays inside. `vpiParent` of an element is the largest array around it (37.17).
+
+**A handle stands for the place, not for what is there.** It keeps the indices, and each use looks for the element again:
+
+```
+q = '{7, 8, 9}          h = handle of q[1]          value 8
+q.push_front(6)         q is '{6, 7, 8, 9}          value 7
+q = '{5}                q[1] is not there           an operation on h fails with a reason
+q = '{1, 2}             q[1] is there again         value 2
+```
+
+**Writes (38.34, 10.6.2).** `vpi_put_value` writes an element or a part of one that is a number or a string. Everything that waits for the container hears of it, as for an assignment. With a delay mode, the value is written when the time comes to what then stands at the indices, and nowhere when there is nothing. An element takes no force. An array or an unpacked structure as a whole takes no value: its elements and members do. A write never makes an element, and neither changes the size nor adds an entry.
+
+**Callbacks (38.36.1).** `cbValueChange` on an element that is a number or a class variable, or on a bit, a part-select or a member of one, is called when the value at the indices changes, also because elements moved or the whole container was replaced. While the element is not there, nothing is told; when one is there again with another value than the last one told, this is a change. `cbSizeChange` watches a container, also one inside another. A callback on a string, on an array or on a structure as a whole is refused with a reason: its parts can be watched.
+
+**Containers of a running activation.** The variables of a frame have their elements too ([threads and frames](#threads-and-frames)). These are read and written, take no delay mode and no callback, and end with the frame. An argument declared `const ref` is read and not written, whatever its type is.
+
+**Limits.** An element of an associative array of structures is made before its members are written, so callbacks hear of the default values of a new entry first (7.8.7). An index with side effects gives an argument that has only a value. An element of an array of events is not an argument of a system task yet.
 
 ### Scopes
 
@@ -720,7 +760,7 @@ A class typespec stands for the objects created with exactly this class, and not
 
 **The run.** Nothing is noted until an application asks for an object or registers one of these callbacks. Generated code goes on executing.
 
-**Not provided yet.** A property of an unpacked structure type is not listed. A class handle in an element, a structure or an object cannot be an argument of an application's system task. An expression with a prefix has no value where it stands in the source, only as an argument of a running call.
+**Not provided yet.** A property of an unpacked structure type is not listed. An expression with a prefix has no value where it stands in the source, only as an argument of a running call.
 
 ### Waiting processes
 
@@ -748,7 +788,7 @@ A thread is that of "Threads and frames" above. When no thread waits, when the m
 
 **Messages.** A message is a variable of the type that the mailbox was declared with. Its value, its typespec and its bits can be read. It has no name, no index and no parent, since the source names nothing that holds it. A handle stands for a place in the mailbox, counted from the one that `get` takes next. After a `get` it therefore gives the message that has moved to this place, and the default value of the type when there is none, as an element beyond the end of a queue does (7.4.5).
 
-**Not provided yet.** Messages of a type that is not integral, such as class handles, strings, reals and unpacked structures, are refused with a reason, as the elements of a dynamic array or queue of these types are. The mailbox needs the type of its messages, so that of an untyped `mailbox` is unsupported in the design itself. A message cannot be written and takes no value-change callback.
+**Not provided yet.** Messages of a type that is not integral, such as class handles, strings, reals and unpacked structures, are refused with a reason. The mailbox needs the type of its messages, so that of an untyped `mailbox` is unsupported in the design itself. A message cannot be written and takes no value-change callback.
 
 ### Module paths, timing checks and their delays (P6 M7)
 

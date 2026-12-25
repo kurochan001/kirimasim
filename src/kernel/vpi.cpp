@@ -83,6 +83,7 @@ vpiHandle Vpi::Impl::add(Object object) {
             object.frame = objects[whole->second]->frame;
             object.instance = objects[whole->second]->instance;
         }
+    object.info.owned = object.info.owned || object.instance != 0;
     if (const auto holder = object.holder(); holder != 0 || object.kind == Kind::Iterator) {
         // Its place is used again, so its handle is a number, which is odd as
         // no address of an object is.
@@ -145,6 +146,47 @@ const VpiArgument* Vpi::Impl::argument(Object& object) {
     fail("argument outside its VPI call");
     return nullptr;
 }
+/// Where an argument is that a call has only the value of: an element of a
+/// container, or a part of an object. The source tells the way there.
+std::optional<VpiObjectInfo> Vpi::Impl::argumentElement(Object& object) {
+    const auto* arg = argument(object);
+    const auto* written = modelOf(object);
+    if (arg->binding.isSlot || arg->binding.read || arg->reflected || !written) return std::nullopt;
+    const Quiet quiet(*this);
+    const auto row = static_cast<std::uint32_t>(written - model.data());
+    const auto source = modelHandle(row);
+    auto found = modelSelect(source);
+    if (!found && !errorPending)
+        if (const auto place = standsFor(source); place && *place) found = info(*place);
+    if (!found ||
+        (found->steps.empty() && !found->managed && !found->binding.isSlot && !found->binding.read))
+        return std::nullopt;
+    return found;
+}
+/// The object there, that stays when the call is over.
+vpiHandle Vpi::Impl::argumentObject(vpiHandle handle) {
+    auto* object = get(handle);
+    if (!object || object->kind != Kind::Argument || !argumentElement(*object)) return nullptr;
+    const Quiet quiet(*this);
+    const auto* written = modelOf(*object);
+    return selectedNow(modelHandle(static_cast<std::uint32_t>(written - model.data())), false);
+}
+/// The name and the index of an argument that is a part of a variable or of a
+/// net, unless its indices select another part by now.
+void Vpi::Impl::nameSelect(VpiObjectInfo& argument, const VpiModelObject& written) {
+    const Quiet quiet(*this);
+    const auto at = modelSelect(modelHandle(static_cast<std::uint32_t>(&written - model.data())));
+    if (!at || !at->binding.isSlot || at->binding.slot.slot != argument.binding.slot.slot ||
+        at->binding.slot.elem != argument.binding.slot.elem ||
+        at->binding.slot.lsb != argument.binding.slot.lsb)
+        return;
+    argument.name = at->name;
+    argument.leafName = at->leafName;
+    argument.parentName = at->parentName;
+    argument.scalar = at->scalar;
+    argument.indexed = at->indexed;
+    argument.index = at->index;
+}
 VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
     auto* object = get(handle);
     if (!object) return {};
@@ -157,6 +199,18 @@ VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
         if (object->info.kind == vpiPartSelect) {
             result.binding = arg->binding;
             result.type = arg->value.type;
+            result.name = arg->name;
+            return result;
+        }
+        if (auto element = argumentElement(*object)) return *std::move(element);
+        if (!arg->reflected && arg->kind == vpiArrayVar) {
+            // One of an activation or of an object, during the call.
+            result.kind = result.elementKind = vpiArrayVar;
+            result.managed = result.automatic = true;
+            result.elements = arg->elements;
+            result.binding = arg->binding;
+            if (!result.binding.read)
+                result.binding.read = [](const VpiBinding&, std::span<W4>) { return false; };
             result.name = arg->name;
             return result;
         }
@@ -188,10 +242,9 @@ VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
                       : variableType(result.kind) ? result.kind
                       : arg->value.type.real      ? vpiRealVar
                                                   : vpiReg;
-        // What the source has there tells which select or other expression it is;
-        // a variable, also an element of an array, has the type of its declaration.
-        if (const auto* written = modelOf(*object);
-            written && (written->type == vpiBitSelect || written->type == vpiPartSelect ||
+        // What the source has there tells which select or other expression it is.
+        const auto* written = modelOf(*object);
+        if (written && (written->type == vpiBitSelect || written->type == vpiPartSelect ||
                         written->type == vpiIndexedPartSelect ||
                         (arg->kind != 0 && written->type != vpiVarSelect)))
             result.kind = written->type;
@@ -200,6 +253,9 @@ VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
                  (result.kind == vpiStructVar || result.kind == vpiStructNet ||
                   result.kind == vpiUnionVar || result.kind == vpiUnionNet))
             shape(result, typeOf(handle));
+        if (written && arg->binding.isSlot) nameSelect(result, *written);
+        // 37.17, detail 7: an element of an array.
+        result.selected = written && written->type == vpiVarSelect && !result.binding.net;
     }
     return result;
 }
@@ -208,7 +264,14 @@ bool Vpi::Impl::contains(const SlotLayout& layout, SlotBits at, std::uint32_t wi
            width <= layout.width - at.lsb;
 }
 std::optional<std::uint64_t> Vpi::Impl::handleWord(const VpiObjectInfo& info) {
-    if (info.managed && info.binding.read) {
+    if (info.steps.empty()) return rootWord(info);
+    const auto words = elementWords(info);
+    return words ? std::optional(words->front().a) : std::nullopt;
+}
+/// The handle in the variable that an object or the way to it starts from.
+std::optional<std::uint64_t> Vpi::Impl::rootWord(const VpiObjectInfo& info) {
+    const bool managed = info.managed || !info.steps.empty();
+    if (managed && info.binding.read) {
         // The handle itself, of which an element may have its own width.
         auto whole = info.binding;
         whole.slot.lsb = 0;
@@ -220,7 +283,7 @@ std::optional<std::uint64_t> Vpi::Impl::handleWord(const VpiObjectInfo& info) {
     }
     const auto& store = context.store();
     const auto& at = info.binding.slot;
-    if (!info.managed || at.slot.index() >= store.size() ||
+    if (!managed || at.slot.index() >= store.size() ||
         store.layout(at.slot).domain != kirimasim::kernel::Domain::Handle ||
         at.elem >= store.layout(at.slot).elements) {
         fail("invalid VPI handle storage");
@@ -261,26 +324,16 @@ VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
         fail("VPI memory value requires an element handle");
         return {};
     }
-    if (info.structure) {
+    if (info.structure && !info.managed) {
         fail("an unpacked structure or union has no value of its own");
         return {};
     }
     VpiValue out{info.type, std::vector<W4>(wide::chunks(info.type.width))};
     const auto& binding = info.binding;
-    if (info.dynamicIndex) {
-        const auto bits = handleWord(info);
-        if (!bits || !*bits) {
-            fail("VPI dynamic array element unavailable");
-            return {};
-        }
-        const ContainerToken token{*bits};
-        auto& heap = context.heap();
-        const auto type = heap.actualType(token);
-        std::vector<W4> data(wide::chunks(binding.rootWidth));
-        if (!type || !heap.read(type.value, token, *info.dynamicIndex, data)) {
-            fail("VPI dynamic array element unavailable");
-            return {};
-        }
+    if (!info.steps.empty() && !info.managed) {
+        const auto words = elementWords(info);
+        if (!words) return {};
+        const auto& data = *words;
         for (std::uint32_t bit = 0; bit < info.type.width; ++bit) {
             const auto b = binding.slot.lsb + bit;
             out.words[bit / 64].a |= ((data[b / 64].a >> (b % 64)) & 1U) << (bit % 64);
@@ -388,16 +441,12 @@ VpiValue Vpi::Impl::read(vpiHandle handle) {
     }
     return read(object->info);
 }
-namespace {
-/// The bits of a shortreal variable for a value, which VPI has as a double.
-std::uint64_t binary32(std::uint64_t number) {
-    return std::bit_cast<std::uint32_t>(static_cast<float>(std::bit_cast<double>(number)));
-}
-}  // namespace
 /// Why VPI cannot force or release an object, as the statements of 10.6.2
 /// cannot, or nothing.
 const char* Vpi::Impl::unforceable(const VpiObjectInfo& target) {
     const auto& binding = target.binding;
+    if (!target.steps.empty())
+        return "an element of a dynamic array, a queue or an associative array takes no force";
     if (binding.net)
         return binding.netWritable && binding.isSlot && writableNet(target.kind)
                    ? nullptr
@@ -520,6 +569,7 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
         scheduler.write(udp->output, words);
         return true;
     }
+    if (!target.steps.empty()) return writeElement(target, value, flag);
     if (target.type.text) {
         // The handle of the text takes the place of the one that is there.
         if (flag != vpiNoDelay) {
@@ -566,6 +616,10 @@ bool Vpi::Impl::write(const VpiObjectInfo& target, const VpiValue& value, int fl
     }
     if (!binding.writable) {
         fail("VPI write to readonly or unsupported net target");
+        return false;
+    }
+    if (target.kind == vpiArrayVar) {
+        fail("VPI writes the elements of an array, not the whole");
         return false;
     }
     if (binding.isSlot) {
@@ -1074,7 +1128,13 @@ void Vpi::Impl::notifyError(int reason, std::string_view text, std::string_view 
     }
 }
 void Vpi::Impl::sizeChanged(Callback& cb) {
-    const auto size = containerSize(cb.target);
+    std::optional<std::uint64_t> size;
+    {
+        // An element that is gone has no size, and that is no error.
+        const Quiet quiet(*this);
+        watchWay(cb);
+        size = containerSize(cb.target);
+    }
     if (!size) return;
     const bool text = cb.target.kind == vpiStringVar;
     std::string previous;
@@ -1089,22 +1149,13 @@ void Vpi::Impl::sizeChanged(Callback& cb) {
     invoke(cb);
     if (text) changingStrings.pop_back();
 }
-void Vpi::containerChanged(std::uint64_t token) {
-    if (!impl_ || !token) return;
-    auto& h = *impl_;
-    const auto count = h.sizeChanges.size();
-    for (std::size_t i = 0; i < count; ++i) {
-        auto& cb = *h.callbacks[h.sizeChanges[i]];
-        if (cb.live && cb.target.kind == vpiArrayVar && h.handleWord(cb.target) == token)
-            h.sizeChanged(cb);
-    }
-}
 bool Vpi::watches(SlotId slot) const noexcept {
     if (!impl_) return false;
-    for (const auto id : impl_->sizeChanges) {
-        const auto& cb = *impl_->callbacks[id];
-        if (cb.live && cb.target.binding.slot.slot == slot) return true;
-    }
+    for (const auto& ids : {std::cref(impl_->sizeChanges), std::cref(impl_->elementCallbacks)})
+        for (const auto id : ids.get()) {
+            const auto& cb = *impl_->callbacks[id];
+            if (cb.live && cb.target.binding.slot.slot == slot) return true;
+        }
     for (const auto id : impl_->valueChanges) {
         const auto& cb = *impl_->callbacks[id];
         if (cb.live &&
@@ -1123,11 +1174,17 @@ void Vpi::changed(SlotId slot, std::uint32_t element, const std::uint64_t* words
     auto& host = *impl_;
     const Impl::Telling telling(host);
     const auto count = host.valueChanges.size();
-    const auto sizes = host.sizeChanges.size();
+    const auto sizes = host.sizeChanges.size(), elements = host.elementCallbacks.size();
     for (std::size_t k = 0; k < sizes; ++k) {
         auto& cb = *host.callbacks[host.sizeChanges[k]];
         const auto at = cb.target.binding.slot;
         if (cb.live && at.slot == slot && at.elem == element) host.sizeChanged(cb);
+    }
+    for (std::size_t k = 0; k < elements; ++k) {
+        auto& cb = *host.callbacks[host.elementCallbacks[k]];
+        const auto at = cb.target.binding.slot;
+        if (cb.live && cb.cell == 0 && at.slot == slot && at.elem == element)
+            host.elementChanged(cb);
     }
     for (std::size_t k = 0; k < count; ++k) {
         auto& cb = *host.callbacks[host.valueChanges[k]];

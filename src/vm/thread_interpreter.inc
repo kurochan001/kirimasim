@@ -529,14 +529,12 @@ kernel::VpiVariableView storageView(const sir::Type& type, std::span<const sir::
     kernel::VpiVariableView view;
     view.type = foreignType(type);
     view.kind = managedKind(type);
-    if (type.kind == sir::TypeKind::DynArray || type.kind == sir::TypeKind::Queue)
-        if (const auto& held = d_.types[type.detail.index()];
-            sir::isIntegral(held.value) && !held.fixedRow)
-            view.element = foreignType(held.value);
+    view.elements = containerElements(type);
     for (const auto& dim : dims)
         view.dimensions.emplace_back(dim.left, dim.right);
     auto& b = view.binding;
-    b.writable = !readonly && (view.kind == 0 || type.kind == sir::TypeKind::String);
+    b.writable = !readonly &&
+                 (view.kind == 0 || type.kind == sir::TypeKind::String || sir::isContainer(type));
     // Text, handles and events are words of the VM.
     b.rootWidth = b.slot.width = view.kind != 0 ? 64 : view.type.width;
     b.owner = this;
@@ -589,6 +587,27 @@ std::optional<kernel::VpiVariableView> variableView(std::uint64_t thread, std::u
     b.slot = {kernelSlot(refSlot(r)), refElem(r), 0, view.type.width};
     return view;
 }
+/// What a dynamic array, a queue or an associative array holds, down to
+/// elements that are no such arrays (SIR_SPEC.md 5.8).
+std::vector<kernel::VpiElements> containerElements(sir::Type type) const {
+    std::vector<kernel::VpiElements> levels;
+    while (sir::isContainer(type)) {
+        const auto& row = d_.types[type.detail.index()];
+        auto& level = levels.emplace_back();
+        level.kind = managedKind(row.value);
+        level.type = foreignType(row.value);
+        if (row.fixedRow) {
+            level.type = foreignType(row.fixedRow->leaf);
+            level.dimensions.emplace_back(row.fixedRow->left, row.fixedRow->right);
+        }
+        level.associative = row.kind == sir::TypeEntryKind::Assoc;
+        // An index that is a structure or an object has no value in VPI.
+        if (level.associative && row.keyParts.size() == 1 && !sir::isClass(row.keyParts.front()))
+            level.key = foreignType(row.keyParts.front());
+        type = row.value;
+    }
+    return levels;
+}
 /// The VPI type of a variable that is a handle, or 0.
 static int managedKind(const sir::Type& type) {
     return sir::isContainer(type)                         ? vpiArrayVar
@@ -617,7 +636,8 @@ kernel::VpiThreads vpiThreads() {
             [](void* vm, std::uint64_t thread, std::uint64_t frame, std::uint32_t row) {
                 return static_cast<Interpreter*>(vm)->variableView(thread, frame, row);
             },
-        .waiting = [](void* vm, kernel::EventId event) {
-            return static_cast<Interpreter*>(vm)->threadsWaiting(event);
-        }};
+        .waiting =
+            [](void* vm, kernel::EventId event) {
+                return static_cast<Interpreter*>(vm)->threadsWaiting(event);
+            }};
 }

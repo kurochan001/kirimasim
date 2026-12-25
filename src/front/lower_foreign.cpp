@@ -468,7 +468,8 @@ void Lowerer::buildForeignReflection() {
     std::map<sir::SlotId, const ast::ValueSymbol*> structures;
     for (const auto& [symbol, slot] : structSlots_) {
         const auto* value = symbol->as_if<ast::ValueSymbol>();
-        if (value == nullptr || !recordElement(value->getType()).has_value() ||
+        if (value == nullptr ||
+            (!recordElement(value->getType()) && !recordContainer(value->getType())) ||
             design_.instance(design_.slot(slot).instance).kind == sir::InstanceKind::Checker)
             continue;
         structures.emplace(slot, value);
@@ -516,8 +517,13 @@ void Lowerer::buildForeignReflection() {
         if (whole != structures.end()) {
             row.slot = sir::kNone;
             row.netWritable = false;
-            reflectStructure(row, symbol.getType(), structureName(symbol, name.slot), {},
-                             name.slot);
+            const auto whole_ = structureName(symbol, name.slot);
+            std::vector<ContainerLevel> levels;
+            if (const auto held = recordContainer(symbol.getType(), &levels))
+                reflectStructure(row, held->type(), whole_, {}, name.slot,
+                                 static_cast<std::uint32_t>(levels.size()));
+            else
+                reflectStructure(row, symbol.getType(), whole_, {}, name.slot);
             continue;
         }
         if (symbol.kind == ast::SymbolKind::Net)
@@ -530,7 +536,8 @@ void Lowerer::buildForeignReflection() {
 /// the same full name (SIR_SPEC.md 3.1).
 std::string Lowerer::structureName(const ast::ValueSymbol& symbol, sir::SlotId first) const {
     std::vector<Leaf> leaves;
-    structLeaves(symbol.getType(), "", leaves);
+    const auto held = recordContainer(symbol.getType());
+    structLeaves(held ? held->type() : symbol.getType(), "", leaves);
     auto name = sir::reflectedName(design_, first);
     const auto& member = leaves.front().path;
     return name.erase(name.rfind(member), member.size());
@@ -547,13 +554,12 @@ bool Lowerer::reflectable(const sir::Type& type) {
 bool Lowerer::reflectShape(sir::ForeignObject& row, const ast::Type& type) {
     const auto& slot = design_.slot(row.slot);
     if (!reflectable(slot.type)) return false;
-    const auto shape = declarationShape(type, slot.type);
+    // The elements of a container have the shape of their typespec, and the
+    // slot has none.
+    if (sir::isContainer(slot.type)) return true;
     const ast::Type* packed = &type.getCanonicalType();
-    while (packed->kind == ast::SymbolKind::FixedSizeUnpackedArrayType ||
-           packed->kind == ast::SymbolKind::DynamicArrayType ||
-           packed->kind == ast::SymbolKind::QueueType) {
+    while (packed->kind == ast::SymbolKind::FixedSizeUnpackedArrayType)
         packed = &packed->getArrayElementType()->getCanonicalType();
-    }
     while (packed->kind == ast::SymbolKind::PackedArrayType) {
         const auto& dimension = packed->as<ast::PackedArrayType>();
         row.packedRanges.push_back({dimension.range.left, dimension.range.right});
@@ -561,7 +567,8 @@ bool Lowerer::reflectShape(sir::ForeignObject& row, const ast::Type& type) {
     }
     if (!row.packedRanges.empty() && packed->getBitWidth() > 1)
         row.packedRanges.push_back({packed->getBitWidth() - 1, 0});
-    if (row.packedRanges.size() == 1 && !sir::isContainer(slot.type)) row.packedRanges.clear();
+    if (row.packedRanges.size() == 1) row.packedRanges.clear();
+    const auto shape = declarationShape(type, slot.type);
     row.left = shape.left;
     row.right = shape.right;
     row.scalar = shape.scalar;
@@ -574,7 +581,7 @@ bool Lowerer::reflectShape(sir::ForeignObject& row, const ast::Type& type) {
 /// time scale. Gives the number of the row, UINT32_MAX without one.
 std::uint32_t Lowerer::reflectStructure(const sir::ForeignObject& place, const ast::Type& type,
                                         const std::string& name, std::vector<sir::ArrayDim> dims,
-                                        sir::SlotId first) {
+                                        sir::SlotId first, std::uint32_t containers) {
     auto row = place;
     row.name = name;
     const auto index = static_cast<std::uint32_t>(design_.foreignObjects.size());
@@ -588,6 +595,8 @@ std::uint32_t Lowerer::reflectStructure(const sir::ForeignObject& place, const a
     row.variable = record->tag() != nullptr ? sir::ForeignVariableKind::Union
                                             : sir::ForeignVariableKind::Struct;
     row.dims = dims;
+    row.containers = containers;
+    if (containers != 0) row.slot = sir::SlotId{first.index() + leafCount(record->type()) - 1};
     reflect(std::move(row));
     std::vector<std::uint32_t> members;
     auto part = place;
@@ -598,7 +607,8 @@ std::uint32_t Lowerer::reflectStructure(const sir::ForeignObject& place, const a
             field->getType().isVoid()
                 ? UINT32_MAX
                 : reflectStructure(part, field->getType(), name + "." + std::string(field->name),
-                                   dims, sir::SlotId{first.index() + leafOffset(*record, *field)}));
+                                   dims, sir::SlotId{first.index() + leafOffset(*record, *field)},
+                                   containers));
     }
     design_.foreignObjects[index].members = std::move(members);
     return index;
@@ -632,8 +642,8 @@ std::string Lowerer::wholeObject(const ast::Symbol& symbol) const {
     const auto* value = symbol.as_if<ast::ValueSymbol>();
     if (value == nullptr) return {};
     const auto& type = value->getType();
-    if (!isAggregate(type) && !isDynamicContainer(type) && !type.isString() && !type.isClass() &&
-        !type.isEvent() && !type.isVirtualInterface())
+    if (!isAggregate(type) && !isDynamicContainer(type) && !type.isAssociativeArray() &&
+        !type.isString() && !type.isClass() && !type.isEvent() && !type.isVirtualInterface())
         return {};
     const auto slot = slots_.find(value), first = structSlots_.find(value);
     const auto id = slot != slots_.end()          ? slot->second
@@ -804,11 +814,19 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
             spelling = whole;
             value = constant(sir::u2(1), 0);
         } else if (symbol && expression == root && isVariable(*symbol) &&
-                   isDynamicContainer(*expression->type)) {
-            // A container of a call may be passed for its handle. Do not load the
-            // container or expose a packed representation of a heap reference.
+                   (isDynamicContainer(*expression->type) ||
+                    expression->type->isAssociativeArray())) {
+            // One of an activation or of an object: its handle tells which it is.
             kind = "container";
-            spelling = foreignPath(*symbol);
+            spelling = symbol->kind == ast::SymbolKind::ClassProperty ? std::string(symbol->name)
+                                                                      : foreignPath(*symbol);
+            value = lowerExpr(*expression);
+        } else if (expression != root && variable &&
+                   (isAggregate(*expression->type) || isDynamicContainer(*expression->type) ||
+                    expression->type->isAssociativeArray() || expression->type->isClass())) {
+            // A part that is several values, or a handle: the source tells
+            // which it is.
+            kind = "container";
             value = constant(sir::u2(1), 0);
         } else if (symbol && !expression->type->isString() && !inObject(*expression) &&
                    // 14.13: nothing but its clocking event gives one a value.
@@ -899,7 +917,8 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
                                             actual->sourceRange.start(), false);
             value = Val{sir::Operand::subroutine(evaluator), type};
         }
-        if (!valued(value.type)) unsupported(sl, "VPI argument of this type");
+        if (!valued(value.type) && kind != "container")
+            unsupported(sl, "VPI argument of this type");
         operands.push_back(value.op);
         operands.push_back(std::move(reference));
         operands.push_back(offset.op);

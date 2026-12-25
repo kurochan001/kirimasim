@@ -339,7 +339,7 @@ public:
     bool reflectShape(sir::ForeignObject& row, const ast::Type& type);
     std::uint32_t reflectStructure(const sir::ForeignObject& place, const ast::Type& type,
                                    const std::string& name, std::vector<sir::ArrayDim> dims,
-                                   sir::SlotId first);
+                                   sir::SlotId first, std::uint32_t containers = 0);
     /// The name in VPI of a variable of a structure type, by its first slot.
     std::string structureName(const ast::ValueSymbol& symbol, sir::SlotId first) const;
     std::string wholeObject(const ast::Symbol& symbol) const;
@@ -370,9 +370,11 @@ public:
     /// The instance, or the row of the package, that a scope is in.
     std::optional<sir::InstanceId> instanceAround(const ast::Scope& scope) const;
     /// The function that gives this value, for a complete design; none for an
-    /// expression without one (lower_vpi_value.cpp).
+    /// expression without one (lower_vpi_value.cpp). A `$` in it is the last
+    /// index of the queue.
     sir::SubroutineId stateFunction(const ast::Expression& e, const ast::Scope& scope,
-                                    sir::InstanceId instance, Parts* parts);
+                                    sir::InstanceId instance, Parts* parts,
+                                    const ast::Expression* queue);
     sir::SubroutineId valueFunction(sir::Type type, slang::SourceLocation at,
                                     const ast::Scope& scope, sir::InstanceId instance, Parts* parts,
                                     slang::function_ref<Val()> value);

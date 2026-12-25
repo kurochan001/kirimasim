@@ -138,9 +138,7 @@ def members():
                         else 'Base'
                     lines.append(f'{path}.m ' + described('m', text, owner)[2:])
                 lines.append(f'{path}.id id IntVar 4')
-                # Only a whole variable can be an argument.
-                whole = name if '[' not in name and not name.startswith(('h.', 's.')) else '0'
-                ask = f'$members("{path}", {whole}); $field("{path}.m"); $field("{path}.id");'
+                ask = f'$members("{path}", {name}); $field("{path}.m"); $field("{path}.id");'
                 body = [f'begin automatic {made} x = new(4); o = x; end',
                         give.replace('{}', ask) if '{}' in give else give + ' ' + ask]
                 yield (f'{kind}_{where}_{place}', design(classes_of(base, derived), [item], body),

@@ -3699,10 +3699,7 @@ void Scheduler::changedHeap(void* frame, HeapRoot root) noexcept {
     auto& s = *static_cast<Scheduler*>(frame);
     if (s.ending_) return;
     try {
-        if (s.vpiContainers_ && root.kind == HeapRoot::Kind::Container)
-            s.ctx_.vpi().containerChanged(root.bits);
-        if (s.vpiContainers_ && root.kind == HeapRoot::Kind::Cell)
-            s.ctx_.vpi().propertyChanged(root.bits);
+        if (s.vpiContainers_ && root.kind != HeapRoot::Kind::Object) s.ctx_.vpi().heapChanged(root);
         if (root.kind == HeapRoot::Kind::Cell && !s.coverageCellClocks_.empty()) {
             const auto it = s.coverageCellClocks_.find(root.bits);
             if (it != s.coverageCellClocks_.end()) s.sampleCoverageClocks(it->second);

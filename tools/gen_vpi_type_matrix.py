@@ -151,7 +151,7 @@ RECORD = typedef('record_t', fields('struct', ('n', INT, 5), ('p', PAIR),
                                     ('m', array(NIBBLE, (0, 1))),
                                     ('in', fields('struct', ('r', plain('real'))))))
 FORMS = {
-    **{word: plain(word) for word in VPI if word not in ('event', 'chandle')},
+    **{word: plain(word) for word in VPI if word != 'chandle'},
     'vector': bits(LOGIC, 7, 0),
     'one': bits(BIT, 0, 0),
     'ascending': bits(BIT, 2, 5),
@@ -180,6 +180,7 @@ FORMS = {
     'table': array(bits(LOGIC, 7, 0), ASSOCIATIVE, plain('string')),
     'keyed': array(INT, ASSOCIATIVE, NIBBLE),
     'rows': array(array(INT, DYNAMIC), (0, 1)),
+    'events': array(plain('event'), (1, 0)),
 }
 
 # (the source, what to ask, whether a type can be there). {d} declares x with

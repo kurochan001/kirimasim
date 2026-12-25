@@ -176,9 +176,16 @@ std::optional<sir::InstanceId> Lowerer::instanceAround(const ast::Scope& scope) 
 }
 
 sir::SubroutineId Lowerer::stateFunction(const ast::Expression& e, const ast::Scope& scope,
-                                         sir::InstanceId instance, Parts* parts) {
-    return valueFunction(typeOf(*e.type, e.sourceRange.start()), e.sourceRange.start(), scope,
-                         instance, parts, [&] { return lowerExpr(e); });
+                                         sir::InstanceId instance, Parts* parts,
+                                         const ast::Expression* queue) {
+    const auto at = e.sourceRange.start();
+    const auto type =
+        e.kind == ast::ExpressionKind::UnboundedLiteral ? sir::s4(64) : typeOf(*e.type, at);
+    return valueFunction(type, at, scope, instance, parts, [&] {
+        if (queue == nullptr) return lowerExpr(e);
+        const auto held = indexContainer(*queue, at);
+        return containerIndex(e, held, held.type, at);
+    });
 }
 
 sir::SubroutineId Lowerer::drivenFunction(const ast::Symbol& assign, const ast::Expression* target,

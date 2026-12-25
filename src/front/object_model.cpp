@@ -283,8 +283,10 @@ private:
         Row row;
         const ast::Expression* e;
         const ast::Scope* place;
+        const ast::Expression* queue;  ///< Whose last index a `$` in it is.
     };
     std::vector<Computed> computed_;
+    const ast::Expression* queue_ = nullptr;
     std::map<const ast::Expression*, std::pair<sir::SubroutineId, sir::TempId>> parts_;
     Lowerer::Judgements judgements_;
     int depth_ = 0;
@@ -1158,26 +1160,34 @@ private:
     }
     /// 37.61: a part has the prefix of the whole.
     void inheritPrefix(Row row, Row whole) { link(row, vpi::Prefix, linkedTo(whole, vpi::Prefix)); }
+    /// An index, in which `$` is the last one of a queue (7.10.1).
+    Row indexOf(const ast::Expression& index, const ast::Expression& of, Row scope) {
+        const auto* outer = std::exchange(queue_, isDynamicContainer(*of.type) ? &of : nullptr);
+        const auto row = expression(index, scope);
+        queue_ = outer;
+        return row;
+    }
     Row element(const ast::Expression& e, Row scope) {
         const auto& select = e.as<ast::ElementSelectExpression>();
         const auto at = e.sourceRange.start();
         const auto* base = &chosenFrom(e, select.value());
-        std::vector<const ast::Expression*> indices{&select.selector()};
+        std::vector<std::pair<const ast::Expression*, const ast::Expression*>> indices{
+            {&select.selector(), base}};  // With what each is an index of.
         const bool word = base->type->isUnpackedArray();
         while (word && base->kind == ast::ExpressionKind::ElementSelect) {
             const auto& outer = base->as<ast::ElementSelectExpression>();
             if (!written(outer.value()).type->isUnpackedArray()) break;
-            indices.push_back(&outer.selector());
             base = &written(outer.value());
+            indices.emplace_back(&outer.selector(), base);
         }
         const auto parent = expression(*base, scope);
         if (parent == kNoRow) return kNoRow;
         std::string name = rows_[parent].name;
         bool constant = true;
         for (auto index = indices.rbegin(); index != indices.rend(); ++index) {
-            const auto value = l_.constInt(**index);
+            const auto value = l_.constInt(*index->first);
             constant = constant && value;
-            name += value ? "[" + std::to_string(*value) + "]" : "[" + decompile(**index) + "]";
+            name += '[' + (value ? std::to_string(*value) : decompile(*index->first)) + ']';
         }
         if (word && constant && rows_[parent].type == vpi::Net) {
             const auto row = declared(
@@ -1192,8 +1202,8 @@ private:
                               at, scope);
         link(row, vpi::Parent, parent);
         inheritPrefix(row, parent);
-        for (const auto* index : indices)
-            link(row, vpi::IndexR, expression(*index, scope));
+        for (const auto& [index, of] : indices)
+            link(row, vpi::IndexR, indexOf(*index, *of, scope));
         rows_[row].name = std::move(name);
         selected(row, e);
         return row;
@@ -1328,7 +1338,8 @@ private:
         // 37.31, detail 2: what a class definition holds has no value.
         if (row != kNoRow && definition_ == nullptr && place_ != nullptr &&
             e.kind != ast::ExpressionKind::NamedValue)
-            computed_.push_back({row, value, place_});
+            computed_.push_back(
+                {row, value, place_, queue_ != nullptr && namesLast(e) ? queue_ : nullptr});
         if (depth_ == 0) giveValues();
         return row;
     }
@@ -1340,14 +1351,23 @@ private:
     }
     void giveValues() {
         // The whole comes after its parts.
-        for (const auto& [row, e, place] : std::views::reverse(computed_)) {
-            if (!judgements_.contains(e)) l_.judge(*e, judgements_);
+        for (const auto& [row, e, place, queue] : std::views::reverse(computed_)) {
+            for (const auto* part : {e, queue})
+                if (part != nullptr && !judgements_.contains(part)) l_.judge(*part, judgements_);
             const auto known = judgements_.find(e);
             if (known == judgements_.end()) continue;
-            const auto judged = known->second;
+            auto judged = known->second;
+            if (queue != nullptr) {
+                const auto& from = judgements_.at(queue);
+                judged.state = judged.state && from.state;
+                judged.effects = judged.effects || from.effects;
+                judged.harmless = false;
+            }
             auto& at = rows_[row];
             at.effects = judged.effects;
-            if (!judged.state || !computed(row) || !valued(*e->type) || at.evaluator != sir::kNone)
+            const bool last = queue != nullptr && e->kind == ast::ExpressionKind::UnboundedLiteral;
+            if (!judged.state || !(computed(row) || last) || !(valued(*e->type) || last) ||
+                at.evaluator != sir::kNone)
                 continue;
             if (const auto part = parts_.find(e); part != parts_.end()) {
                 std::tie(at.evaluator, at.temporary) = part->second;
@@ -1357,7 +1377,7 @@ private:
             if (!instance) continue;
             Lowerer::Parts parts;
             at.evaluator =
-                l_.stateFunction(*e, *place, *instance, judged.harmless ? &parts : nullptr);
+                l_.stateFunction(*e, *place, *instance, judged.harmless ? &parts : nullptr, queue);
             if (at.evaluator == sir::kNone || parts.empty()) continue;
             // In the order of the rows, not of the table.
             for (const auto& other : computed_)
@@ -1446,9 +1466,9 @@ private:
                     inheritPrefix(row, whole);
                 }
                 link(row, simple ? vpi::LeftRange : vpi::BaseExpr,
-                     expression(select.left(), scope));
+                     indexOf(select.left(), select.value(), scope));
                 link(row, simple ? vpi::RightRange : vpi::WidthExpr,
-                     expression(select.right(), scope));
+                     indexOf(select.right(), select.value(), scope));
                 if (!simple)
                     number(row, vpi::IndexedPartSelectType,
                            kind == ast::RangeSelectionKind::IndexedUp ? vpi::PosIndexed
@@ -2828,7 +2848,7 @@ private:
         } else if (&written(value) == &value && right != kNoRow)
             rows_[row].reads = right;
         else
-            computed_.push_back({row, &value, place_});
+            computed_.push_back({row, &value, place_, nullptr});
         if (depth_ == 0) giveValues();
         const auto width = type.isIntegral() ? type.getBitWidth() : 0;
         if (width != 0) {

@@ -496,6 +496,7 @@ std::string toText(const Design& d) {
                    std::to_string(object.generateIndex) + " " + quoted(object.name) + "\n";
         if (!object.members.empty()) {
             out += "foreign.members " + quoted(object.name);
+            if (object.containers != 0) out += " in " + std::to_string(object.containers);
             for (const auto& dim : object.dims)
                 out += " [" + std::to_string(dim.left) + ":" + std::to_string(dim.right) + "]";
             for (const auto member : object.members)

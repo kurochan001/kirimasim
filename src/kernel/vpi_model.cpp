@@ -161,7 +161,8 @@ bool from(From set, int only, int type) {
                    type == vpiEnumConst || type == vpiBitSelect || type == vpiVarSelect ||
                    type == vpiPartSelect || type == vpiIndexedPartSelect || type == vpiOperation ||
                    type == vpiPort || type == vpiIODecl || type == vpiTaggedPattern ||
-                   type == vpiTypespecMember || type == vpiTypeParameter;
+                   type == vpiTypespecMember || type == vpiTypeParameter || type == vpiNamedEvent ||
+                   type == vpiNamedEventArray;
         case From::Type: return typespecType(type);
         case From::Class: return classType(type);
         case From::ConstraintItem:
@@ -545,7 +546,6 @@ vpiHandle Vpi::Impl::modelMake(std::uint32_t row) {
             made.parent = object.parent;
             made.items = object.items;
             made.member = object.member;
-            made.indices = object.indices;
             if (object.parameter) made.parameter = std::make_unique<Parameter>(*object.parameter);
             made.row = row;
             return add(std::move(made));
@@ -763,7 +763,8 @@ std::optional<vpiHandle> Vpi::Impl::modelRelation(vpiHandle reference, PLI_INT32
         if (const auto whole = linked(*source, vpiParent); whole != UINT32_MAX)
             return modelHandle(whole);
     // What reflection knows about a declared net and its place is there.
-    if ((arrowsOf(object->info.kind, relation) & kOne) == 0 ||
+    if ((arrowsOf(object->kind == Kind::Argument ? source->type : object->info.kind, relation) &
+         kOne) == 0 ||
         (netType(object->info.kind) && object->kind != Kind::Model && relation != vpiTypespec))
         return std::nullopt;
     if (relation == vpiParent && object->parent) return object->parent;
@@ -831,21 +832,39 @@ vpiHandle Vpi::Impl::modelProcess(const VpiModelObject& statement) {
     return nullptr;
 }
 
+/// The value of the index of a select, which has none for its place alone if
+/// it has side effects.
+VpiValue Vpi::Impl::indexNow(vpiHandle expression, bool effects) {
+    const auto* index = get(expression);
+    if (!effects && index && index->kind == Kind::Model && model[index->row].effects) {
+        fail("the index of this select has side effects: only its value can be asked for");
+        return {};
+    }
+    return read(expression);
+}
+
+/// The object that a select, a member or a property of the source is now.
+vpiHandle Vpi::Impl::selectedNow(vpiHandle handle, bool effects) {
+    if (modelSelect(handle, effects)) {
+        const auto& items = get(handle)->items;
+        return items.empty() ? nullptr : items.front();
+    }
+    if (errorPending) return nullptr;
+    return standsFor(handle).value_or(nullptr);
+}
+
 std::optional<VpiObjectInfo> Vpi::Impl::modelSelect(vpiHandle handle, bool effects) {
     auto* object = get(handle);
     if (!object || object->kind != Kind::Model) return std::nullopt;
     const auto type = object->info.kind;
     const bool part = type == vpiPartSelect || type == vpiIndexedPartSelect;
     const auto& source = model[object->row];
-    if (source.declared.empty() && !source.name.empty() && variableType(type) &&
+    if (source.declared.empty() && !source.name.empty() &&
+        (variableType(type) || type == vpiArrayVar) &&
         std::ranges::contains(source.links, vpiParent, &VpiModelLink::relation)) {
         // A member of an element that is selected while the design runs.
         const auto above = modelTargets(source, handle, vpiParent);
-        auto whole = above.empty() ? nullptr : above.front();
-        if (whole && get(whole)->kind == Kind::Model) {
-            if (!modelSelect(whole, effects)) return std::nullopt;
-            whole = get(whole)->items.empty() ? nullptr : get(whole)->items.front();
-        }
+        const auto whole = above.empty() ? nullptr : selectedNow(above.front(), effects);
         const auto found = whole ? members(whole, source.name) : std::nullopt;
         if (!found || found->empty()) return std::nullopt;
         get(handle)->items = *found;
@@ -859,12 +878,7 @@ std::optional<VpiObjectInfo> Vpi::Impl::modelSelect(vpiHandle handle, bool effec
     if (parents.empty()) return std::nullopt;
     // An index without a value now selects nothing now.
     const auto number = [&](vpiHandle expression) -> std::optional<PLI_INT32> {
-        const auto* index = get(expression);
-        if (!effects && index && index->kind == Kind::Model && model[index->row].effects) {
-            fail("the index of this select has side effects: only its value can be asked for");
-            return std::nullopt;
-        }
-        const auto value = read(expression);
+        const auto value = indexNow(expression, effects);
         if (errorPending || value.words.empty() || value.type.real) return std::nullopt;
         for (const auto& word : value.words)
             if (word.b != 0) return std::nullopt;
@@ -884,34 +898,44 @@ std::optional<VpiObjectInfo> Vpi::Impl::modelSelect(vpiHandle handle, bool effec
         auto indices = modelTargets(source, handle, vpiIndex);
         auto selected = parents.front();
         // A bit of a selected element: that element first.
-        if (get(selected)->kind == Kind::Model) {
-            if (!modelSelect(selected, effects)) return std::nullopt;
-            selected = get(selected)->items.empty() ? nullptr : get(selected)->items.front();
-        }
-        std::vector<PLI_INT32> now;
+        if (get(selected)->kind == Kind::Model) selected = selectedNow(selected, effects);
+        if (!selected) return std::nullopt;
+        // What the same indices gave the last time serves again.
+        const auto before = std::exchange(get(handle)->items, {});
+        std::vector<vpiHandle> way;
         for (auto index = indices.rbegin(); index != indices.rend(); ++index) {
-            const auto value = number(*index);
-            if (!value) return outside();
-            now.push_back(*value);
+            const auto at = info(selected);
+            const auto last = way.size() + 1 < before.size() ? before[way.size() + 1] : nullptr;
+            const auto* same = last && get(last)->parent == selected ? &get(last)->info : nullptr;
+            vpiHandle next = nullptr;
+            if (container(at)) {
+                const auto step = stepNow(at.elements.front(), *index, effects);
+                if (!step) return outside();
+                const bool there = holds(at, *step);
+                next = !there                                ? nullptr
+                       : same && same->steps.back() == *step ? last
+                                                             : containerElement(selected, *step);
+            } else if (const auto value = number(*index); !value)
+                return outside();
+            else
+                next = same && same->index == *value ? last : vpi_handle_by_index(selected, *value);
+            if (!next) return outside();
+            way.push_back(selected = next);
         }
-        // The handle made for the same indices the last time serves again.
-        object = get(handle);
-        const bool direct = get(parents.front())->kind != Kind::Model;
-        if (direct && !object->items.empty() && object->indices == now)
-            selected = object->items.front();
-        else {
-            for (const auto value : now)
-                if (selected) selected = vpi_handle_by_index(selected, value);
-            if (!selected) return outside();
-            object = get(handle);
-            object->items.assign(1, selected);
-            object->indices = std::move(now);
-        }
+        way.insert(way.begin(), selected);
+        get(handle)->items = std::move(way);
         auto result = info(selected);
-        result.kind = type;
+        if (type == vpiVarSelect)
+            result.selected = true;
+        else
+            result.kind = type;
         return result;
     }
-    auto result = info(parents.front());
+    const auto whole = get(parents.front())->kind == Kind::Model
+                           ? selectedNow(parents.front(), effects)
+                           : parents.front();
+    if (!whole) return std::nullopt;
+    auto result = info(whole);
     const auto first =
                    modelTargets(source, handle, type == vpiPartSelect ? vpiLeftRange : vpiBaseExpr),
                second = modelTargets(source, handle,

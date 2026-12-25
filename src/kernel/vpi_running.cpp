@@ -76,7 +76,7 @@ vpiHandle Vpi::Impl::storedVariable(std::uint32_t row, const VpiVariableView& vi
     info.binding = view.binding;
     info.type = view.type;
     info.managed = view.kind != 0;
-    info.dynamicType = view.element;
+    info.elements = view.elements;
     info.dimensions = view.dimensions;
     if (info.managed)
         info.elementKind = view.kind;
@@ -128,11 +128,13 @@ void Vpi::Impl::endRunning(std::uint64_t id, std::initializer_list<int> reasons)
                 cb.live = false;
                 return true;
             });
-    std::erase_if(propertyCallbacks, [&](std::uint32_t number) {
-        auto& cb = *callbacks[number];
-        if (cb.running == id) cb.live = false;
-        return !cb.live;
-    });
+    for (auto& ids :
+         {std::ref(propertyCallbacks), std::ref(elementCallbacks), std::ref(sizeChanges)})
+        std::erase_if(ids.get(), [&](std::uint32_t number) {
+            auto& cb = *callbacks[number];
+            if (cb.running == id) cb.live = false;
+            return !cb.live;
+        });
     releaseRunning(id);
 }
 

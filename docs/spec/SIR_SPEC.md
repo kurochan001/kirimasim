@@ -1263,7 +1263,9 @@ For an unbound value the kind can also identify a `string-literal`,
 The name preserves the declared path or routine name where applicable.
 An integral string literal retains its bytes and has constant kind
 `vpiStringConst`. A `container` argument may describe a string, queue
-or dynamic array as an object without a packed value. An `object`
+or dynamic array as an object without a packed value. The value operand of
+one of an activation or of an object is the container itself, which stays
+the actual until the call is over (2026-12-25). An `object`
 argument (2026-12-24) names a static array, structure or string and is
 the reflected object of that name, also a static event, class variable or
 virtual interface. An `empty` argument was left out of the call and a
@@ -1330,6 +1332,8 @@ The places are those after `Lowerer::finishLexical` has inserted the entries and
 A named foreign object row of a variable, and a foreign argument row, may carry the declared type of the variable as one of `logic`, `bit`, `byte`, `shortint`, `int`, `longint`, `integer`, `time`, `real`, `shortreal`, `enum`, `struct`, `union` and `packed array` (VPI_SPEC, "Objects and iteration"; the last three, and the type of a net, since 2026-12-24). The text form writes it as `var <type>` after the shape. The verifier checks that `real` and `shortreal` go with a real slot type and the others with an integral one, four-state for `logic`, `integer` and `time` and two-state for `bit`, `byte`, `shortint`, `int` and `longint`, and that `byte`, `shortint`, `int`, `longint`, `integer` and `time` have widths of 8, 16, 32, 64, 32 and 64. A row without the field keeps its original meaning.
 
 A structure or tagged union that is not packed has no slot of its own (4.2). Its named foreign object row (2026-12-24) has `members`, the numbers of the rows of its members in the order of the declaration, with a mark for one that holds nothing, and `dims`, the dimensions of the array whose elements it is, those of arrays around it included. The text form writes a line `foreign.members "<name>"` with these dimensions and the name of each member, or `-`. The verifier checks that a member's row comes after that of its structure, belongs to one structure and has the same scope, that the dimensions of the structure are the first of the member's, and that a row has members, a slot or a scope kind but not two of them.
+
+A structure or tagged union that dynamic arrays, queues or associative arrays hold is a container for each of its members (4.2). Its row (2026-12-25) has `containers`, how many of these arrays stand around it, no `dims`, and as its slot that of its last member with a value, the last that an operation on the whole changes. The text form writes `foreign.members "<name>" in <containers>` before the members. The verifier checks that each member has as many containers, of the same kinds and with the same indices, and that the slot is that of the last member.
 
 The first character `T` in a `$dpi.call` signature denotes an imported SV task. It has no SIR result. The host consumes the C integer as disable status. The argument codes and optional declaration scope are the same as for an import function. The verifier distinguishes task and function signatures sharing a C linkage name.
 

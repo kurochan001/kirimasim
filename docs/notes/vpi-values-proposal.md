@@ -59,6 +59,7 @@ Each step measures Ibex with an idle library, as before.
 | --- | --- | --- | ---: | --- |
 | V8a | 2026-12-25 | 97 forms of expression and 26 places, each with its parts: the value during a call and at the end of the time step, and a callback on each change, against what the design prints; the formats, side effects, uses, calls, strengths of drivers, and what a request must leave alone: 343 cases in both tiers and from a saved design (`cli/vpi_expressions`) | 266 (before: 256) | +6.9% instructions, +3% memory |
 | V8b | 2026-12-25 | 10 shapes of nets with 13 kinds of drivers, each part by every way to its handle: forces, releases and deposits, 13,910 comparisons of values, strengths and events with a net that the statements write; strengths written and read, callbacks on strengths and arrays, strings, concatenations, arrays at once, and what is refused: 138 designs in both tiers and from a saved design (`cli/vpi_writes`) | 281 (before: 266) | No change |
+| V8c | 2026-12-25 | Containers of every kind, alone and in one another, in 6 places, with 17 types of element, reached in every way: 420 designs with 104,214 comparisons of names and values with what the design prints, writes at once and later, and 96 random sequences of changes that callbacks follow, in both tiers and from a saved design (`cli/vpi_containers`). Class variables in every place as arguments (`cli/vpi_class_objects`) | 283 (before: 281) | +1% instructions, +0.6% memory |
 
 An expression whose evaluation cannot fail shares one function with its parts. On Ibex, 1,709 functions serve 2,277 objects.
 
@@ -69,6 +70,15 @@ An expression whose evaluation cannot fail shares one function with its parts. O
 | A value-change callback gave a `shortreal` and a two-state member a wrong value (#374) | The bits of the change were laid over a value that was already converted |
 | A request on a null handle ended the run, and a function called for a request counted as covered | A request ran as a part of the design. It now has a mark that these places look at |
 | A select with an index that changes followed one element only | It was the object of an element. It is now an expression |
+
+**What V8c found**
+
+| Found | Cause |
+| --- | --- |
+| With a library, a queue of queues of vectors stopped with an internal error (#376) | The packed ranges of the innermost element were checked against the outermost one |
+| A library could write the sampled inputs of a clocking block (#378) | Only the argument of a system task knew that nothing but the clocking event writes them |
+| An argument declared `const ref` could be written through its frame, though not as an argument of a system task | The frame looked at the declaration, and the mark stands on the reference |
+| A dynamic array of a running activation, as an argument, had one element | It was described by a constant. It is now the container itself |
 
 ## Not in this part
 

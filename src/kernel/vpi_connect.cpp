@@ -44,7 +44,7 @@ struct Vpi::Impl::Place {
     bool net = false;
     SlotId slot{0};
     std::uint32_t elem = 0, elems = 1, lsb = 0, width = 0;
-    std::optional<std::uint32_t> dynamicIndex;
+    std::vector<VpiStep> steps;
     /// The slots of a structure, and how many elements the declaration has:
     /// one of an array of structures is several of a member that is an array.
     std::uint32_t slots = 1;
@@ -52,11 +52,11 @@ struct Vpi::Impl::Place {
 
     void take(const VpiObjectInfo& info, const Store& store) {
         net = isNet(info);
-        slot = info.binding.slot.slot;
+        slot = SlotId{firstSlot(info)};
         elem = info.binding.slot.elem;
         lsb = info.binding.slot.lsb;
         width = info.type.width;
-        dynamicIndex = info.dynamicIndex;
+        steps = info.steps;
         elems = 1;
         for (const auto& [left, right] : info.dimensions)
             elems *= static_cast<std::uint32_t>(std::abs(left - right)) + 1;
@@ -74,19 +74,26 @@ struct Vpi::Impl::Place {
         if (root != other.root) return false;
         if (whole || other.whole) return true;
         return slot.index() < other.slot.index() + other.slots &&
-               other.slot.index() < slot.index() + slots && dynamicIndex == other.dynamicIndex &&
+               other.slot.index() < slot.index() + slots &&
                elem * other.total < (other.elem + other.elems) * total &&
-               other.elem * total < (elem + elems) * other.total && lsb < other.lsb + other.width &&
-               other.lsb < lsb + width;
+               other.elem * total < (elem + elems) * other.total &&
+               (leads(other) || other.leads(*this)) &&
+               (steps.size() != other.steps.size() ||
+                (lsb < other.lsb + other.width && other.lsb < lsb + width));
     }
     bool covers(const Place& other) const noexcept {
         if (root != other.root || (!whole && other.whole)) return false;
-        return whole ||
-               (slot.index() <= other.slot.index() &&
-                other.slot.index() + other.slots <= slot.index() + slots &&
-                dynamicIndex == other.dynamicIndex && elem * other.total <= other.elem * total &&
-                (other.elem + other.elems) * total <= (elem + elems) * other.total &&
-                lsb <= other.lsb && other.lsb + other.width <= lsb + width);
+        return whole || (slot.index() <= other.slot.index() &&
+                         other.slot.index() + other.slots <= slot.index() + slots && leads(other) &&
+                         elem * other.total <= other.elem * total &&
+                         (other.elem + other.elems) * total <= (elem + elems) * other.total &&
+                         (steps.size() < other.steps.size() ||
+                          (lsb <= other.lsb && other.lsb + other.width <= lsb + width)));
+    }
+    /// The other is this element of a container, or what this one contains.
+    bool leads(const Place& other) const noexcept {
+        return steps.size() <= other.steps.size() &&
+               std::equal(steps.begin(), steps.end(), other.steps.begin());
     }
 };
 

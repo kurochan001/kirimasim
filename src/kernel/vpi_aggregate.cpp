@@ -67,12 +67,13 @@ void Vpi::structure(vpiHandle handle, std::vector<vpiHandle> members) {
         if (!member) continue;
         auto& part = *host.get(member);
         part.parent = handle;
-        const auto slot = part.info.binding.slot.slot.index();
+        const auto slot = firstSlot(part.info);
         first = std::min(first, slot);
         last = std::max(last, slot + (part.info.structure ? part.info.structure->slots : 1));
     }
     if (first < last) {
-        whole.binding.slot.slot = SlotId{first};
+        // In a container it is the last member's, which changes last.
+        if (!whole.managed) whole.binding.slot.slot = SlotId{first};
         made.slots = last - first;
     }
     made.members = std::move(members);
@@ -132,6 +133,16 @@ bool Vpi::Impl::fourState(std::uint32_t type) const {
     }
 }
 
+std::pair<std::int64_t, std::int64_t> Vpi::Impl::bounds(std::uint32_t range) const {
+    const auto bound = [&](int side) {
+        const auto constant = linked(model[range], side);
+        return constant < model.size() && model[constant].value
+                   ? static_cast<std::int32_t>(model[constant].value->words.front().a)
+                   : 0;
+    };
+    return {bound(vpiLeftRange), bound(vpiRightRange)};
+}
+
 void Vpi::Impl::shape(VpiObjectInfo& info, std::uint32_t type) {
     if (type >= model.size()) return;
     const auto& spec = model[type];
@@ -147,14 +158,7 @@ void Vpi::Impl::shape(VpiObjectInfo& info, std::uint32_t type) {
     info.right = 0;
     auto width = info.type.width;
     for (const auto row : typeParts(type, vpiRange)) {
-        const auto& range = model[row];
-        const auto bound = [&](int side) {
-            const auto constant = linked(range, side);
-            return constant < model.size() && model[constant].value
-                       ? static_cast<std::int32_t>(model[constant].value->words.front().a)
-                       : 0;
-        };
-        info.packedRanges.emplace_back(bound(vpiLeftRange), bound(vpiRightRange));
+        info.packedRanges.push_back(bounds(row));
         const auto& [left, right] = info.packedRanges.back();
         width /= static_cast<std::uint32_t>(std::abs(left - right)) + 1;
     }
@@ -186,7 +190,7 @@ vpiHandle Vpi::Impl::packedMember(vpiHandle whole, std::uint32_t field) {
     const auto* source = get(whole);
     const bool named = source->named;
     auto part = info(whole);
-    if (!part.binding.isSlot && !part.binding.read && !part.dynamicIndex) {
+    if (!part.binding.isSlot && !part.binding.read && part.steps.empty()) {
         fail("VPI member of a structure without a value");
         return nullptr;
     }
@@ -201,7 +205,7 @@ vpiHandle Vpi::Impl::packedMember(vpiHandle whole, std::uint32_t field) {
     part.type.width = part.binding.slot.width = static_cast<std::uint32_t>(*size);
     part.type.signedValue = numbered(row, vpiSigned).value_or(0) != 0;
     part.type.four = fourState(linked(row, vpiTypespec));
-    part.indexed = part.packedSelection = false;
+    part.indexed = part.packedSelection = part.entry = part.selected = false;
     shape(part, linked(row, vpiTypespec));
     Object made;
     made.kind = Kind::Bound;
@@ -236,6 +240,10 @@ vpiHandle Vpi::Impl::storedMember(vpiHandle whole, std::size_t position, std::ui
         stride *= static_cast<std::uint64_t>(std::abs(left - right)) + 1;
     part.binding.slot.elem = static_cast<std::uint32_t>(source->info.binding.slot.elem * stride);
     if (part.dimensions.empty()) part.kind = elementType(part);
+    // The member of an element of a container is that element of its own
+    // container.
+    for (const auto& step : source->info.steps)
+        descend(part, step, linked(model[field], vpiTypespec));
     part.parentName = source->info.name;
     part.name = part.parentName + "." + part.leafName;
     Object made;
@@ -284,7 +292,7 @@ std::vector<vpiHandle> Vpi::Impl::ranges(vpiHandle whole) {
     if (at.dimensions.empty() && structured(at.kind)) return {};
     auto bounds = at.dimensions;
     std::vector<std::uint32_t> declared;
-    const bool container = at.managed && !at.dynamicIndex && elementType(at) == vpiArrayVar;
+    const bool container = at.managed && elementType(at) == vpiArrayVar;
     if (container || (bounds.empty() && packedArray(at.kind)))
         declared = typeParts(typeOf(whole), vpiRange);
     if (container) {
@@ -352,9 +360,10 @@ std::optional<PLI_INT32> Vpi::Impl::aggregateNumber(vpiHandle handle, PLI_INT32 
         }
         // 37.17, details 9 and 20.
         case vpiSize:
-            return whole && at.structure ? std::optional(static_cast<PLI_INT32>(
-                                               typeParts(typeOf(handle), vpiTypespecMember).size()))
-                                         : std::nullopt;
+            return whole && at.structure && !at.managed
+                       ? std::optional(static_cast<PLI_INT32>(
+                             typeParts(typeOf(handle), vpiTypespecMember).size()))
+                       : std::nullopt;
         default: return std::nullopt;
     }
 }

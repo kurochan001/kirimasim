@@ -32,6 +32,14 @@ static bool readForeignBinding(const kernel::VpiBinding& binding, std::span<W4> 
                ->foreignPlace(binding)
                .read(out, binding.slot.lsb, binding.slot.width) == kernel::ActivationError::None;
 }
+/// The container that an argument was at the call, until the call is over.
+static bool readHeldContainer(const kernel::VpiBinding& binding, std::span<W4> out) {
+    if (!std::ranges::contains(static_cast<const Interpreter*>(binding.owner)->foreignCalls_,
+                               binding.generation))
+        return false;
+    out.front() = {binding.first, 0};
+    return true;
+}
 static bool readFrameVariable(const kernel::VpiBinding& binding, std::span<W4> out) {
     return readForeignBinding(binding, out);
 }
@@ -66,7 +74,8 @@ static void argumentMetadata(kernel::VpiArgument& arg, const std::string& kind) 
         arg.reflected = true;
         arg.available = false;
     } else if (kind == "container") {
-        arg.kind = arg.value.words.front().a != 0 ? vpiStringVar : vpiArrayVar;
+        arg.kind =
+            arg.elements.empty() && arg.value.words.front().a != 0 ? vpiStringVar : vpiArrayVar;
         arg.available = false;
     } else if (kind == "empty" || kind == "null") {
         // 37.42, detail 8.
@@ -117,6 +126,14 @@ std::vector<kernel::VpiArgument> foreignArguments(const sir::Instr& in, Argument
             arg.context = &call;
             arg.evaluator = ops[i].id;
             arg.evaluate = &evaluateArgument;
+        } else if (sir::isContainer(type)) {
+            arg.elements = containerElements(type);
+            auto& b = arg.binding;
+            b.owner = this;
+            b.first = value(ops[i]).a;
+            b.generation = foreignCalls_.back();
+            b.rootWidth = b.slot.width = 64;
+            b.read = &readHeldContainer;
         } else {
             arg.value.words = chunks(ops[i]);
         }
@@ -643,7 +660,8 @@ bool prepareVpi() {
     for (std::size_t i = 0; i < d_.foreignObjects.size(); ++i)
         for (const auto member : d_.foreignObjects[i].members)
             if (member != UINT32_MAX)
-                inArray[member] = inArray[i] || !d_.foreignObjects[i].dims.empty();
+                inArray[member] = inArray[i] || !d_.foreignObjects[i].dims.empty() ||
+                                  d_.foreignObjects[i].containers != 0;
     for (std::size_t row = 0; row < d_.foreignObjects.size(); ++row) {
         const auto& declaration = d_.foreignObjects[row];
         if (declaration.slot == sir::kNone) {
@@ -779,10 +797,15 @@ bool prepareVpi() {
         info.managed = opaque;
         for (const auto& range : declaration.packedRanges)
             info.packedRanges.emplace_back(range.left, range.right);
-        if (slot.type.kind == sir::TypeKind::DynArray || slot.type.kind == sir::TypeKind::Queue) {
-            const auto& row = d_.types[slot.type.detail.index()];
-            if (sir::isIntegral(row.value) && !row.fixedRow)
-                info.dynamicType = foreignType(row.value);
+        info.elements = containerElements(slot.type);
+        if (declaration.containers != 0) {
+            // The storage of a member says what the containers around the
+            // structure are.
+            info.elements.resize(declaration.containers);
+            auto& held = info.elements.back();
+            held.kind = declaredType(declaration.variable, false, false);
+            held.type = {};
+            held.dimensions.clear();
         }
         if (opaque) {
             info.elementKind = sir::isContainer(slot.type)               ? vpiArrayVar
@@ -804,7 +827,8 @@ bool prepareVpi() {
         info.left = declaration.left;
         info.right = declaration.right;
         info.binding.isSlot = !opaque;
-        info.binding.writable = !opaque && slot.kind == sir::SlotKind::Var;
+        info.binding.writable =
+            (!opaque || sir::isContainer(slot.type)) && slot.kind == sir::SlotKind::Var;
         info.binding.net = slot.kind != sir::SlotKind::Var;
         info.binding.netWritable = declaration.netWritable;
         info.binding.slot = {kernelSlot(declaration.slot), 0, 0, info.type.width};
@@ -908,6 +932,7 @@ bool prepareVpi() {
                         arg.value.words = chunks(ops[i]);
                         arg.available = true;
                     }
+                    arg.elements = containerElements(type);
                     argumentMetadata(arg, ops[i + 4].text);
                     std::uint32_t rootWidth = type.width;
                     if (ops[i + 1].kind == Operand::Kind::Temp) {

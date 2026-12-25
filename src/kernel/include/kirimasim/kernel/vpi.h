@@ -21,6 +21,7 @@ struct TimeFormat;
 struct SlotPart;
 enum class Region : std::uint8_t;
 
+struct HeapRoot;
 struct VpiType {
     std::uint32_t width = 0;
     bool four = false, signedValue = false, real = false;
@@ -52,6 +53,17 @@ struct VpiDeclaration {
     bool scalar = false, integer = false;
     int kind = 0;  ///< VPI type of the declared variable; 0 derives it from `integer`.
 };
+/// What a dynamic array, a queue or an associative array holds (IEEE 1800-2023
+/// 37.17). A declaration has one for each of these arrays, outermost first.
+struct VpiElements {
+    VpiType type;  ///< Of one element, or of one in the row that an element is.
+    int kind = 0;  ///< The VPI type of elements that are no numbers.
+    /// The dimensions of a fixed array that each element is.
+    std::vector<std::pair<std::int64_t, std::int64_t>> dimensions;
+    bool associative = false;
+    /// The type of the index, nothing for one that VPI has no value of.
+    std::optional<VpiType> key;
+};
 struct VpiArgument {
     VpiValue value;
     VpiBinding binding;
@@ -70,6 +82,9 @@ struct VpiArgument {
     bool reflected = false;
     /// It is a variable, also without a name or a binding.
     bool variable = false;
+    /// What a dynamic array, a queue or an associative array holds, whose
+    /// handle the binding reads.
+    std::vector<VpiElements> elements;
 };
 /// What the interpreter knows of a frame (IEEE 1800-2023 37.43), by the rows
 /// of the object model, UINT32_MAX without one.
@@ -89,13 +104,26 @@ struct VpiThreadView {
     bool known = true;                  ///< Whether its frames are known here.
     std::vector<std::uint64_t> frames;  ///< The outermost first.
 };
+/// The index of an element of an associative array.
+struct VpiKey {
+    VpiType type;
+    std::vector<W4> words;
+    std::string text;
+};
+/// An element of such an array, on the way from a variable to a part of it:
+/// the place, or the index of an associative array.
+struct VpiStep {
+    std::int64_t place = 0;
+    std::optional<VpiKey> key;
+    friend bool operator==(const VpiStep& a, const VpiStep& b);
+};
 /// The storage of an automatic variable of a frame.
 struct VpiVariableView {
     VpiType type;
     VpiBinding binding;
     std::vector<std::pair<std::int64_t, std::int64_t>> dimensions;
-    int kind = 0;     ///< The VPI type of one that is a handle.
-    VpiType element;  ///< Of a dynamic array or a queue of numbers.
+    int kind = 0;  ///< The VPI type of one that is a handle.
+    std::vector<VpiElements> elements;
 };
 enum class VpiThreadEvent : std::uint8_t { Created, Entered, Ends, FrameBegins, FrameEnds };
 /// How the kernel asks the interpreter for them. `watch` comes first.
@@ -167,15 +195,19 @@ struct VpiObjectInfo {
     std::int64_t left = 0, right = 0;
     std::int64_t index = 0;
     bool indexed = false;
-    bool scalar = false;  ///< Declaration metadata, independent of packed width.
-    int elementKind = 0;  ///< VPI type of an array's elements; 0 for vpiReg or vpiNet.
+    bool selected = false;  ///< Given as what 37.19 calls it, a vpiVarSelect.
+    bool entry = false;     ///< An element of an associative array, by the last step.
+    bool scalar = false;    ///< Declaration metadata, independent of packed width.
+    int elementKind = 0;    ///< VPI type of an array's elements; 0 for vpiReg or vpiNet.
     std::string definition;
     bool cell = false, automatic = false, expanded = false;
     int portDirection = 0, portIndex = 0;
     std::vector<std::pair<std::int64_t, std::int64_t>> packedRanges;
     bool packedSelection = false;
-    VpiType dynamicType;
-    std::optional<std::uint32_t> dynamicIndex;
+    /// What a dynamic array, a queue or an associative array holds, and the
+    /// elements of such arrays on the way from the binding to the object.
+    std::vector<VpiElements> elements;
+    std::vector<VpiStep> steps;
     bool unitScope = false;
     bool virtualMethod = false;
     bool localParameter = false;
@@ -187,6 +219,11 @@ struct VpiObjectInfo {
     /// A member of the structures in an array: the name has no index, and the
     /// object is reached through an element only.
     bool inArray = false;
+    bool owned = false;  ///< In an object of a class: no full name (37.17, detail 25).
+    [[nodiscard]] const VpiKey* keyed() const noexcept {
+        if (!entry || !steps.back().key) return nullptr;
+        return &*steps.back().key;
+    }
 };
 /// P6 M7 (VPI_SPEC.md, "Module paths, timing checks and their delays"): a
 /// terminal as written: the full name of the object it names and the bits.
@@ -347,7 +384,8 @@ public:
     void timingViolation(std::uint32_t check) noexcept;
     void errorReport(std::string_view message, std::string_view file, std::uint32_t line);
     [[nodiscard]] bool watches(SlotId) const noexcept;
-    void containerChanged(std::uint64_t token);
+    /// A container, or the cell of an element or of a property, has changed.
+    void heapChanged(HeapRoot root);
     void propertyChanged(std::uint64_t cell);
     void changed(SlotId, std::uint32_t element, const std::uint64_t* words);
     /// After a strength publication: the vpiStrengthVal value-change

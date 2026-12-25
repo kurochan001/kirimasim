@@ -2470,6 +2470,10 @@ private:
         std::uint32_t referenceGeneration = 1;
     };
     std::vector<VarSet> varSets_;
+    /// The calls of applications that are running, from the outermost, by
+    /// numbers that are never used again.
+    std::vector<std::uint64_t> foreignCalls_;
+    std::uint64_t lastForeignCall_ = 0;
     std::vector<VarsId> freeVarSets_;
     Act act_;
     std::uint32_t callDepth_ = 0;  ///< Calls running on the C++ stack.
@@ -12624,9 +12628,11 @@ private:
             case SysTask::ForeignCall: {
                 const auto site = static_cast<std::uint32_t>(value(ops[3]).a);
                 ArgumentEvaluation call{f, act_.varsId, steps};
+                foreignCalls_.push_back(++lastForeignCall_);
                 auto arguments = foreignArguments(in, call);
                 const At at(*this, here(f, in));
                 const auto result = vpi_.call(site, arguments);
+                foreignCalls_.pop_back();
                 if (call.failed) return false;
                 if (in.result != sir::kNone) {
                     if (in.type.width > 64)

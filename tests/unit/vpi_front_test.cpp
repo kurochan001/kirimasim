@@ -1057,7 +1057,7 @@ TEST(VpiFront, MalformedCapabilitiesOfPartsFailBeforeRuntimeAllocation) {
     auto compiled = compile(source, routines);
     ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
     ASSERT_TRUE(s::verify(compiled.design()).empty());
-    for (unsigned fault = 0; fault < 4; ++fault) {
+    for (unsigned fault = 0; fault < 5; ++fault) {
         SCOPED_TRACE(fault);
         auto design = compiled.design();
         const auto object =
@@ -1086,9 +1086,19 @@ TEST(VpiFront, MalformedCapabilitiesOfPartsFailBeforeRuntimeAllocation) {
             case 1: reference->operands.pop_back(); break;
             case 2: callSite->operands[11] = s::Operand::str("net-half"); break;
             case 3: design.slot(object->slot).kind = s::SlotKind::Var; break;
+            case 4:
+                // The object of the net agrees that VPI cannot write it.
+                object->netWritable = false;
+                design.slot(s::physicalSlot(design, object->slot)).kind = s::SlotKind::Tri1;
+                break;
             default: FAIL();
         }
-        EXPECT_FALSE(s::verify(design).empty());
+        const auto errors = s::verify(design);
+        EXPECT_FALSE(errors.empty());
+        if (fault != 2)
+            EXPECT_TRUE(std::ranges::contains(
+                errors, "VPI net-part capability differs from physical storage",
+                &s::VerifyError::message));
     }
 }
 TEST(VpiFront, WholeAutomaticArgumentDeclarationsKeepSourceShapes) {
@@ -1406,6 +1416,105 @@ TEST(VpiFront, StructuresNameTheRowsOfTheirMembers) {
                rowOf(design, "top.other"));
         const auto errors = s::verify(design);
         EXPECT_TRUE(std::ranges::contains(errors, message, &s::VerifyError::message)) << message;
+    }
+}
+
+TEST(VpiFront, StructuresInContainersNameTheContainersOfTheirMembers) {
+    // SIR_SPEC.md 5.8: a structure that containers hold has the same
+    // containers around each member.
+    Capture out;
+    k::Context context({out.file, out.file});
+    Calls calls;
+    const auto routines = registration(context, calls);
+    Source source("module top;typedef struct {int n;struct {string s;logic [3:0] v;} in;} row_t;"
+                  "row_t q[$][string];row_t d[];int other[$],keys[$][int],kinds[$][$];initial "
+                  "$test_vpi();endmodule\n");
+    auto compiled = compile(source, routines);
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    const auto rowOf = [](s::Design& design, std::string_view name) -> s::ForeignObject& {
+        return *std::ranges::find(design.foreignObjects, name, &s::ForeignObject::name);
+    };
+    const auto check = [&](s::Design design) {
+        for (const auto* name : {"top.q", "top.q.in"})
+            EXPECT_EQ(rowOf(design, name).containers, 2);
+        for (const auto* name : {"top.d", "top.d.in"})
+            EXPECT_EQ(rowOf(design, name).containers, 1);
+        for (const auto* name : {"top.q.n", "top.q.in.v", "top.other"})
+            EXPECT_EQ(rowOf(design, name).containers, 0);
+        // The slot is that of the last member.
+        EXPECT_EQ(rowOf(design, "top.q").slot, rowOf(design, "top.q.in.v").slot);
+    };
+    check(compiled.design());
+    EXPECT_NE(s::toText(compiled.design()).find("foreign.members \"top.q\" in 2 \"n\" \"in\""),
+              std::string::npos);
+    auto checked = s::verifyDesign(compiled.design());
+    if (!checked.verified) FAIL() << "the design does not verify";
+    const auto printed = s::print1(*checked.verified);
+    if (!printed) FAIL() << "the design cannot be printed";
+    const auto parsed = s::parse1(*printed);
+    if (!parsed.verified) FAIL() << "the design cannot be read back";
+    check(parsed.verified->design());
+
+    static constexpr auto mistype = [](s::Design& design, const s::ForeignObject& whole,
+                                       std::string_view like) {
+        const auto row = std::ranges::find(design.foreignObjects, like, &s::ForeignObject::name);
+        design.slot(design.foreignObjects[whole.members[0]].slot).type =
+            design.slot(row->slot).type;
+    };
+    constexpr const char* outside = "a structure is not in its containers";
+    using Row = s::ForeignObject;
+    using Change = void (*)(s::Design&, Row& whole, Row& inner, Row& other);
+    const std::pair<const char*, Change> faults[] = {
+        {outside, [](auto&, auto& whole, auto&, auto&) { whole.containers = 3; }},
+        {outside, [](auto&, auto& whole, auto&, auto&) { whole.dims.push_back({1, 0}); }},
+        {outside, [](auto&, auto& whole, auto&, auto&) { whole.slot = s::kNone; }},
+        {outside, [](auto& d, auto& whole, auto&,
+                     auto&) { whole.slot = d.foreignObjects[whole.members[0]].slot; }},
+        {outside, [](auto&, auto&, auto& inner, auto&) { inner.containers = 1; }},
+        // A member in other containers: of another depth, index and kind.
+        {outside, [](auto& d, auto& whole, auto&, auto&) { mistype(d, whole, "top.other"); }},
+        {outside, [](auto& d, auto& whole, auto&, auto&) { mistype(d, whole, "top.keys"); }},
+        {outside, [](auto& d, auto& whole, auto&, auto&) { mistype(d, whole, "top.kinds"); }},
+        {outside,
+         [](auto& d, auto& whole, auto&, auto&) { d.slot(whole.slot).dims.push_back({1, 0}); }},
+        {"dimensions without a structure",
+         [](auto&, auto&, auto&, auto& other) { other.containers = 1; }}};
+    for (std::size_t i = 0; i < std::size(faults); ++i) {
+        SCOPED_TRACE(i);
+        auto design = compiled.design();
+        faults[i].second(design, rowOf(design, "top.q"), rowOf(design, "top.q.in"),
+                         rowOf(design, "top.other"));
+        EXPECT_TRUE(
+            std::ranges::contains(s::verify(design), faults[i].first, &s::VerifyError::message));
+    }
+}
+TEST(VpiFront, ContainersOfActivationsAreArgumentsOnlyAsContainers) {
+    // SIR_SPEC.md 5.8, "VPI argument evaluation".
+    Capture out;
+    k::Context context({out.file, out.file});
+    Calls calls;
+    const auto routines = registration(context, calls);
+    Source source("module top;task automatic run();int q[$];$test_vpi(q);endtask "
+                  "initial run();endmodule\n");
+    auto compiled = compile(source, routines);
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    ASSERT_TRUE(s::verify(compiled.design()).empty());
+    for (const auto* access : {"container", "value", "variable-value", "string-literal", "null"}) {
+        SCOPED_TRACE(access);
+        auto design = compiled.design();
+        unsigned found = 0;
+        for (auto& routine : design.subroutines)
+            for (auto& block : routine.blocks)
+                for (auto& in : block.instrs)
+                    if (in.op == s::Op::Syscall && !in.operands.empty() &&
+                        in.operands[0].text == "$vpi.call") {
+                        ASSERT_EQ(in.operands.size(), 12U);
+                        ASSERT_EQ(in.operands[11].text, "container");
+                        in.operands[11] = s::Operand::str(access);
+                        ++found;
+                    }
+        EXPECT_EQ(found, 1U);
+        EXPECT_EQ(s::verify(design).empty(), std::string_view(access) == "container");
     }
 }
 
