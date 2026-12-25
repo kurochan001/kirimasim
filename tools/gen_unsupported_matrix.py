@@ -49,6 +49,8 @@ ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_typ
             "argument_ref_struct", "argument_struct_array", "automatic_struct_array",
             "array_slice", "output_array_slice", "randsequence", "process_variable",
             "stream_into_string", "unpack_into_string",
+            # Event controls on strings (9.4.2).
+            "event_expression_string",
             "semaphore_variable", "sequence_declaration",
             # P17 M5 (VALUE_SEMANTICS.md 3.9, 3.14 and 7.4; SIR_SPEC.md 5.8).
             "array_method_property", "bitstream_cast_literal", "fixed_rows_display_p",
@@ -185,7 +187,7 @@ STATEMENTS = [
      "  logic s;\n  int k;\n  function bit wr();\n    k++;\n    return 1'b1;\n  endfunction\n",
      "@(posedge s iff «»wr());", "iff condition that writes a variable or net", True),
     # An event expression, like an iff condition, is evaluated in the middle
-    # of another write; a watch returns an integral value (SIR_SPEC.md 7.2).
+    # of another write, so it writes nothing (SIR_SPEC.md 7.2).
     ("event_expression_writes",
      "  logic s;\n  int k;\n  function bit wr();\n    k++;\n    return s;\n  endfunction\n",
      "@(posedge «»wr());", "event expression that writes a variable or net", True),

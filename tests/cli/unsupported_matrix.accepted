@@ -28,6 +28,7 @@ dpi_two_instances
 dpi_uncalled
 dpi_unit
 dpi_void_function
+event_expression_string
 event_named_iff
 event_var_index
 fixed_rows_display_p
