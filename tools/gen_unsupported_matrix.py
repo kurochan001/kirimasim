@@ -189,7 +189,7 @@ STATEMENTS = [
     ("event_expression_writes",
      "  logic s;\n  int k;\n  function bit wr();\n    k++;\n    return s;\n  endfunction\n",
      "@(posedge «»wr());", "event expression that writes a variable or net", True),
-    ("event_expression_real", "  real r;\n", "@(«»r + 1.0);",
+    ("event_expression_string", "  string s;\n", "@(«»{s, \"a\"});",
      "event control on an expression of this type", True),
     ("stream_into_string", "  string s;\n  bit [15:0] a = 16'h4142;\n", "s = «»{>>{a}};",
      "streaming into this target", False),
