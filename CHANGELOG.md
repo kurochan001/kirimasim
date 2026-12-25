@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Associative arrays take keys of any type that has no real numbers, such as structures with queues, arrays, events and other associative arrays, and the wildcard index `[*]`. `foreach`, `first`, `last`, `next` and `prev` work for all of them, and `%p` prints them (7.8.1, 7.8.5) ([proposal](docs/notes/associative-keys-proposal.md)).
 - `std::weak_reference`, with `get`, `clear` and `get_id`. A wait on `get()` wakes when the object is reclaimed (8.30) ([proposal](docs/notes/weak-reference-proposal.md)).
 - `ref` and `const ref` arguments take class handles wherever they are held: properties of objects, and elements of queues, dynamic arrays and associative arrays (13.5.2).
+- `type(…)` as an operand: `==`, `!=`, `===` and `!==` of two types, and `case` with types as its items (6.23).
 
 ### Changed
 

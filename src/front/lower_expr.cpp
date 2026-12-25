@@ -2202,11 +2202,19 @@ Val Lowerer::arrayMatch(const Val& v, const ArrayBase& s, std::vector<std::int64
     return *any;
 }
 
+std::optional<bool> matchingTypes(const ast::Expression& a, const ast::Expression& b) {
+    if (a.kind != ast::ExpressionKind::TypeReference || b.kind != a.kind) return std::nullopt;
+    return a.as<ast::TypeReferenceExpression>().targetType.isMatching(
+        b.as<ast::TypeReferenceExpression>().targetType);
+}
+
 Val Lowerer::lowerBinary(const ast::Expression& e, std::vector<Val>* terms) {
     const slang::SourceLocation sl = e.sourceRange.start();
     const auto& b = e.as<ast::BinaryExpression>();
     const Type rt = typeOf(*e.type, sl);
     using BO = ast::BinaryOperator;
+    if (const auto same = matchingTypes(b.left(), b.right()))
+        return constant(rt, *same == (b.op == BO::Equality || b.op == BO::CaseEquality) ? 1 : 0);
     if ((b.op == BO::Equality || b.op == BO::Inequality || b.op == BO::CaseEquality ||
          b.op == BO::CaseInequality) &&
         isAggregate(*b.left().type))

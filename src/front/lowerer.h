@@ -296,6 +296,9 @@ bool isSemaphoreClass(const ast::Type& t);
 const ast::Type* mailboxElement(const ast::Type& t);
 const ast::Type* weakTarget(const ast::Type& t);
 bool isRuntimeClass(const ast::Type& t);
+/// Whether two operands that are type operators name matching types (6.22.1,
+/// 6.23), which elaboration decides; nullopt when they are not both types.
+std::optional<bool> matchingTypes(const ast::Expression& a, const ast::Expression& b);
 /// The declaration that a constraint block overrides, or itself (18.5.2).
 const ast::ConstraintBlockSymbol& firstDeclaration(const ast::ConstraintBlockSymbol& block);
 

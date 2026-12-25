@@ -964,6 +964,12 @@ add_test(NAME cli/class_references
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/class_references PROPERTIES LABELS Cli)
 
+# IEEE 1800-2023 6.23: the type operator as an operand.
+add_test(NAME cli/type_operands
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_type_operand_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/type_operands PROPERTIES LABELS Cli)
+
 add_test(NAME cli/associative_pattern
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_struct_container_pattern_tests.py
         $<TARGET_FILE:kirimasim> associative_pattern)

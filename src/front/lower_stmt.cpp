@@ -1998,6 +1998,22 @@ void Lowerer::lowerCaseArms(const ast::Expression& expr, ast::CaseStatementCondi
     // the items their common type; a real, shortreal, string or event one
     // is compared with == in that type, not bit by bit (VALUE_SEMANTICS.md
     // 4.2).
+    const auto choose = [&](const auto& test) {
+        std::vector<ChoiceArm> choice;
+        choice.reserve(arms.size());
+        for (const auto& arm : arms) {
+            ChoiceArm& item = choice.emplace_back();
+            item.body = arm.body;
+            for (const ast::Expression* e : arm.expressions)
+                item.tests.emplace_back(e->sourceRange.start(), [&test, e] { return test(*e); });
+        }
+        lowerChoice(check, choice, otherwise, hasDefault, sl);
+    };
+    if (expr.kind == ast::ExpressionKind::TypeReference)
+        // 6.23: the types are known, so each item matches always or never.
+        return choose([&](const ast::Expression& e) {
+            return constant(sir::u2(1), matchingTypes(expr, e).value_or(false) ? 1 : 0);
+        });
     const bool inside = condition == ast::CaseStatementCondition::Inside;
     const ast::Type& common = expr.type->getCanonicalType();
     const bool byValue = !inside && (common.isFloating() || common.isString() || common.isEvent());
@@ -2028,15 +2044,7 @@ void Lowerer::lowerCaseArms(const ast::Expression& expr, ast::CaseStatementCondi
         if (byValue) return compareValues(Op::Eq, x, lowerExpr(e), isl);
         return matchBits(x, coerce(soughtExpr(e), ct, isl), condition, isl);
     };
-    std::vector<ChoiceArm> choice;
-    choice.reserve(arms.size());
-    for (const auto& arm : arms) {
-        ChoiceArm& item = choice.emplace_back();
-        item.body = arm.body;
-        for (const ast::Expression* e : arm.expressions)
-            item.tests.emplace_back(e->sourceRange.start(), [&match, e] { return match(*e); });
-    }
-    lowerChoice(check, choice, otherwise, hasDefault, sl);
+    choose(match);
 }
 
 void Lowerer::lowerChoice(ast::UniquePriorityCheck check, const std::vector<ChoiceArm>& arms,
