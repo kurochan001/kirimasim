@@ -991,6 +991,12 @@ add_test(NAME cli/net_array_gates
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/net_array_gates PROPERTIES LABELS Cli)
 
+# IEEE 1800-2023 9.4.2, 10.4, 11.4.12: an assignment is one change.
+add_test(NAME cli/joined_writes
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_joined_writes_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/joined_writes PROPERTIES LABELS Cli)
+
 # IEEE 1800-2023 7.5, 7.6, 7.10, 10.10: values of containers of structures.
 add_test(NAME cli/struct_containers
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_struct_container_tests.py

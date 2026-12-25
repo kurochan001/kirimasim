@@ -1365,6 +1365,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     buildDumpTable();
     resolveAssertionSites();
     checkPropertyEvents();
+    if (joinedWrites_) dropJoinedWrites();
     if (numErrors_ != 0) return;
     finishDesign();
     checkClassExecutionSupport();

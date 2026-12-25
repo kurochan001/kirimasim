@@ -236,6 +236,9 @@ void Scheduler::deliverCapturedNba(NbaTicket ticket) {
     if (!liveNba(ticket, NbaState::Ready)) return;
     capturedNbas_[ticket.index].state = NbaState::Executing;
     const auto count = capturedNbas_[ticket.index].fields.size();
+    // The fields are the writes of one assignment (SCHEDULER_SPEC.md 9.5).
+    const bool joined = count > 1;
+    if (joined) beginWrites();
     for (std::size_t i = 0; i < count && !ending_; ++i) {
         // write consumes the input before invoking callbacks. They can grow
         // the record table; reacquire by stable ticket for the next field.
@@ -273,6 +276,7 @@ void Scheduler::deliverCapturedNba(NbaTicket ticket) {
         const auto* value = capturedNbas_[ticket.index].value.data() + field.offset;
         write(field.target, value);
     }
+    if (joined) endWrites();
     releaseCapturedNba(ticket.index);
 }
 

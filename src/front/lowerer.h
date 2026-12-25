@@ -1365,6 +1365,41 @@ public:
     /// which one instruction makes (SIR_SPEC.md 5.4).
     bool writesNettype(const Stores& stores) const;
     void driveWhole(const Stores& stores, slang::SourceLocation sl);
+    /// Lowers the several writes of one assignment, `writes`, as writes that
+    /// belong together: an event control sees all of them or none (10.4,
+    /// 11.4.12; SIR_SPEC.md 5.3).
+    template <typename Writes>
+    void asOneWrite(bool nonblocking, const std::optional<Val>& delay, const EventNbaCapture* event,
+                    slang::SourceLocation sl, Writes&& writes) {
+        // The kernel joins the writes of an update after an event.
+        if (b_.joinsWrites || b_.dead || event != nullptr) return writes();
+        std::vector<sir::Operand> kind;
+        if (nonblocking || delay) kind.push_back(sir::Operand::str("nba"));
+        if (delay) kind.push_back(delay->op);
+        const auto first = b_.block;
+        const auto at = block(first).instrs.size();
+        const auto withdraw = [&] {
+            b_.joinsWrites = false;
+            auto& instrs = block(first).instrs;
+            instrs.erase(instrs.begin() + static_cast<std::ptrdiff_t>(at));
+        };
+        emitVoid(sir::Op::WritesBegin, kind, sl);
+        b_.joinsWrites = true;
+        try {
+            writes();
+        } catch (...) {  // A write that is reported; the other statements go on.
+            withdraw();
+            throw;
+        }
+        if (b_.block != first || b_.dead) return withdraw();
+        b_.joinsWrites = false;
+        emitVoid(sir::Op::WritesEnd, std::move(kind), sl);
+        joinedWrites_ = true;
+    }
+    /// Takes the marks of asOneWrite out again where no expression of an
+    /// event control reads two of the writes.
+    void dropJoinedWrites();
+    bool joinedWrites_ = false;
     void flushStores(const Stores& stores, bool nonblocking, slang::SourceLocation sl,
                      const std::optional<Val>& delay = std::nullopt,
                      EventNbaCapture* event = nullptr);
@@ -2537,7 +2572,8 @@ public:
         sir::ProcessId proc{0};    ///< The process, unless isSub.
         sir::SubroutineId sub{0};  ///< The subroutine, when isSub.
         sir::BlockId block = sir::kEntryBlock;
-        bool dead = false;  ///< The current point is unreachable.
+        bool dead = false;         ///< The current point is unreachable.
+        bool joinsWrites = false;  ///< Inside asOneWrite.
         std::map<const ast::Symbol*, sir::FrameVarId> frameVars;
         std::map<const ast::Symbol*, sir::FrameVarId> structFrames;  ///< The first leaf's.
         struct Lexical {

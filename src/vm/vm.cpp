@@ -3372,6 +3372,26 @@ private:
         return true;
     }
 
+    // The writes of one assignment begin or end (SIR_SPEC.md 5.3).
+    [[gnu::noinline]] bool joinWrites(Frame& f, const sir::Instr& in) {
+        const bool end = in.op == Op::WritesEnd;
+        if (in.operands.empty()) {
+            if (end)
+                sched_.endWrites();
+            else
+                sched_.beginWrites();
+            return true;
+        }
+        const auto delay =
+            in.operands.size() > 1 ? ticksOf(in.operands[1]) : std::optional<std::uint64_t>(0);
+        if (!delay) {
+            designError(f, in, "the delay takes the time past the largest time");
+            return false;
+        }
+        sched_.scheduleNbaWrites(f.kernelId, end, *delay);
+        return true;
+    }
+
     // The array that an NBA stores in an element of a slot: made when the
     // statement runs, with the default for missing keys that the element
     // holds then (SIR_SPEC.md 4.3).
@@ -7536,6 +7556,11 @@ private:
                     }
                     case Op::DriveWholeDelay:
                         if (!driveWhole(f, in, blockInfo[k].driver)) return Exit::Error;
+                        break;
+                    case Op::WritesBegin:
+                    case Op::WritesEnd:
+                        if (!joinWrites(f, in)) return Exit::Error;
+                        if (sched_.ending()) return Exit::Error;
                         break;
                     case Op::StrengthEdge:
                     case Op::StrengthEdgeDelay: {

@@ -2474,6 +2474,7 @@ void Scheduler::execute(const Event& e) {
         }
         case Kind::NbaCaptured: deliverCapturedNba({e.id, e.gen}); return;
         case Kind::TriggerNb: trigger(EventId{e.id}); return;
+        case Kind::Writes: e.id == 0 ? beginWalk() : endWalk(); return;
         case Kind::TriggerValue: deliverEventValue(e); return;
         case Kind::Postponed: {
             if (e.gen == 0) {
@@ -4128,6 +4129,12 @@ void Scheduler::addSlotNba(NbaRecord n, Region r, std::uint64_t issue) {
     // This is always a fresh issue. Older controlled NBAs still use
     // enqueueNba's ordered insertion; no run can span their issue number.
     enqueueRegion(r, {Kind::Nba, r, id, issue});
+}
+
+void Scheduler::scheduleNbaWrites(ProcessId p, bool end, std::uint64_t delay) {
+    if (!begun_) begin();
+    const Region r = processes_[p.index()].group == Group::Active ? Region::Nba : Region::ReNba;
+    schedule(r, {Kind::Writes, r, end ? 1U : 0U, 0}, delay);
 }
 
 void Scheduler::scheduleNbaStringChar(ProcessId p, SlotId slot, std::uint32_t elem,

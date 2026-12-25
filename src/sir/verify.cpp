@@ -2185,8 +2185,24 @@ private:
             const auto& instrs = blocks[b].instrs;
             if (instrs.empty() || !isTerminator(instrs.back().op))
                 error(bw(b), "block does not end with a terminator");
+            const auto samePair = [](const Instr& first, const Instr& last) {
+                return std::ranges::equal(first.operands, last.operands,
+                                          [](const Operand& x, const Operand& y) {
+                                              return x.kind == y.kind && x.id == y.id;
+                                          });
+            };
+            const Instr* joined = nullptr;  // The writes.begin that is open (5.3).
             for (std::size_t k = 0; k < instrs.size(); ++k) {
                 const Instr& in = instrs[k];
+                if (in.op == Op::WritesBegin || in.op == Op::WritesEnd) {
+                    const bool begins = in.op == Op::WritesBegin;
+                    if (begins == (joined != nullptr) || (!begins && !samePair(*joined, in)))
+                        error(bw(b), std::string(opName(in.op)) + " without its pair", in.loc);
+                    joined = begins ? &in : nullptr;
+                } else if (joined != nullptr && (isTerminator(in.op) || isWait(in))) {
+                    error(bw(b), std::string(opName(in.op)) + " among the writes of an assignment",
+                          in.loc);
+                }
                 if (in.errorOrigin != ErrorOrigin::Unknown &&
                     ((in.errorOrigin != ErrorOrigin::Explicit &&
                       in.errorOrigin != ErrorOrigin::DefaultAssertion) ||
@@ -3649,6 +3665,16 @@ private:
                 }
                 break;
             }
+            case Op::WritesBegin:
+            case Op::WritesEnd:
+                // The kind of the writes and their delay (SIR_SPEC.md 5.3);
+                // checkJoinedWrites has the pairs.
+                if (ops.size() > 2 ||
+                    (!ops.empty() && (ops[0].kind != Operand::Kind::Text || ops[0].text != "nba")))
+                    bad("expects no operand, or \"nba\" and a delay");
+                else if (ops.size() == 2 && !delayOk(1))
+                    bad("the delay must be integral");
+                break;
             case Op::NbaStrChar:
             case Op::NbaStrCharDelay: {
                 // A string variable slot or a ref to a string, an index per

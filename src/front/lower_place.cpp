@@ -900,14 +900,17 @@ void Lowerer::storePlace(const Place& p, const Val& v, bool nonblocking, slang::
             // Each part gets its bits of the value, the most significant
             // part the most significant bits.
             const Val all = coerce(v, p.type, sl);
-            std::uint32_t lsb = p.width;
-            for (const Place& part : p.base) {
-                const std::uint32_t w = part.type.width;
-                lsb -= w;
-                const Val bits = emit(Op::Partsel, integral(sir::isFourState(all.type), false, w),
-                                      {all.op, constant(sir::u2(32), lsb).op}, sl);
-                storePlace(part, bits, nonblocking, sl, delay, event);
-            }
+            asOneWrite(nonblocking, delay, event, sl, [&] {
+                std::uint32_t lsb = p.width;
+                for (const Place& part : p.base) {
+                    const std::uint32_t w = part.type.width;
+                    lsb -= w;
+                    const Val bits =
+                        emit(Op::Partsel, integral(sir::isFourState(all.type), false, w),
+                             {all.op, constant(sir::u2(32), lsb).op}, sl);
+                    storePlace(part, bits, nonblocking, sl, delay, event);
+                }
+            });
             return;
         }
         case Place::Kind::Element: {

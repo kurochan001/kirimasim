@@ -422,6 +422,8 @@ process execution retains its existing time-zero and Active/Reactive rules.
 This is distinct from evaluating an explicit event expression's scalar result;
 its legality and result-change rules remain unchanged.
 
+**Assignments that write several places (approved 2026-12-25 under the maintainer's standing approval):** an assignment is one change of its target. The conditions and expressions that are waited on are evaluated after its last write, with the values that the whole assignment gives, also for nonblocking updates (SIR_SPEC.md 5.3). Each change is still told with its own old and new value, in the order of the writes. Two assignments stay two changes, also in one `begin`–`end` or one update region.
+
 The design specification's "two levels of waits" are carried over.
 
 | Wait | Representation | Wakes when |

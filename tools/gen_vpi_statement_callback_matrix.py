@@ -328,6 +328,8 @@ KINDS = {
                                  lambda r, _: iter([lambda: r.time >= 3])), assign()),
     'disable_fork': block(fork('join_none', delay(3, assign())), delay(1), Statement(
         'DisableFork', 'disable fork;', lambda r, _: r.drop(3)), assign()),
+    'concatenation': block(setting('Assignment', '{n, m} = {n + 1, m + 1};', ('n', 'n + 1'),
+                                   ('m', 'm + 1')), assign('n + m'), assign()),
     'if': block(when('n == 0', assign()), when('n == 0', assign()), assign()),
     'if_else': block(when('n == 0', assign(), assign('n + 2')),
                      when('n == 0', assign(), assign('n + 2'))),

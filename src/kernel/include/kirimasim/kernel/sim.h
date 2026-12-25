@@ -1202,6 +1202,13 @@ public:
     /// Schedules a nonblocking update, `delay` ticks from now, in the NBA
     /// region of the scheduling process's group (SCHEDULER_SPEC.md 13).
     void scheduleNba(ProcessId p, SlotBits at, const std::uint64_t* value, std::uint64_t delay);
+    /// The writes until endWrites are those of one assignment: nothing that
+    /// waits is looked at between them (SCHEDULER_SPEC.md 9.5).
+    void beginWrites() { beginWalk(); }
+    void endWrites() { endWalk(); }
+    /// The same for the nonblocking updates that p schedules between the
+    /// begin and the end, all with the one delay.
+    void scheduleNbaWrites(ProcessId p, bool end, std::uint64_t delay);
     /// Schedules an NBA to a character of the string in element `elem` of
     /// a string slot, as scheduleNba does: when it applies it writes `byte`
     /// at `index` of the string held then, as putc (putChar) would; an
@@ -1508,7 +1515,8 @@ private:
         Postponed,
         Deferred,
         Vpi,
-        TimingTimer
+        TimingTimer,
+        Writes  ///< The nonblocking writes of one assignment begin or end (id 1).
     };
     template <typename State, typename Value>
     StrengthError setStrengthState(State& state, Value value, std::uint32_t component,

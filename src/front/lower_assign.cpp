@@ -618,8 +618,12 @@ void Lowerer::flushStores(const Stores& stores, bool nonblocking, slang::SourceL
     // side (VALUE_SEMANTICS.md 3.13). A net of a user-defined nettype
     // changes whole after its delay (6.6.7, 10.3.3).
     if (writesNettype(stores)) return driveWhole(stores, sl);
-    for (const auto& [place, value] : stores)
-        storePlace(place, value, nonblocking, sl, delay, event);
+    const auto writes = [&] {
+        for (const auto& [place, value] : stores)
+            storePlace(place, value, nonblocking, sl, delay, event);
+    };
+    if (stores.size() < 2) return writes();
+    asOneWrite(nonblocking, delay, event, sl, writes);
 }
 
 Lowerer::Place Lowerer::elementPlace(const ArrayBase& s, const std::vector<std::int64_t>& indices) {

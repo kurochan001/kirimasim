@@ -1388,6 +1388,8 @@ private:
                 case Op::Call: value = call(instr, values); break;
                 case Op::StrengthDrive:
                 case Op::StrengthDriveDelay: drive(values, instr); continue;
+                case Op::WritesBegin:
+                case Op::WritesEnd: continue;
                 default:
                     if (sir::writesSlot(instr.op) &&
                         (o[0].kind == Kind::Slot || o[0].kind == Kind::Frame)) {
