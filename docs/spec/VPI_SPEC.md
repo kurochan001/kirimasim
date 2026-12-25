@@ -382,7 +382,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 | Object | One | Many | Clause |
 | --- | --- | --- | --- |
-| A net, a variable, a parameter, a port, a `vpiIODecl`, a member, an element of an array, a cast, an assignment pattern | `vpiTypespec` | | 37.13 to 37.17, 37.28, 37.59 |
+| A net, a variable, a parameter, a port, a `vpiIODecl`, a member, an element of an array, a named event, an array of them, a cast, an assignment pattern | `vpiTypespec` | | 37.13 to 37.17, 37.28, 37.59 |
 | An instance or another scope | | `vpiTypedef`, `vpiTypespec`; an instance also `vpiParamAssign`, `vpiDefParam` | 37.10, 37.12, 37.28 |
 | Any typespec | `vpiTypedefAlias`, `vpiInstance` | | 37.25 |
 | `vpiLogicTypespec`, `vpiBitTypespec`, `vpiPackedArrayTypespec`, `vpiArrayTypespec` | `vpiElemTypespec`, `vpiLeftRange`, `vpiRightRange`; an associative array also `vpiIndexTypespec` | `vpiRange` | 37.25 |

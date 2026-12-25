@@ -341,7 +341,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 | オブジェクト | 一つ | 複数 | 箇条 |
 | --- | --- | --- | --- |
-| ネット、変数、パラメータ、ポート、`vpiIODecl`、メンバー、配列の要素、キャスト、代入パターン | `vpiTypespec` | | 37.13 から 37.17、37.28、37.59 |
+| ネット、変数、パラメータ、ポート、`vpiIODecl`、メンバー、配列の要素、名前付きイベントとその配列、キャスト、代入パターン | `vpiTypespec` | | 37.13 から 37.17、37.28、37.59 |
 | インスタンスとそのほかのスコープ | | `vpiTypedef`、`vpiTypespec`。インスタンスは `vpiParamAssign`、`vpiDefParam` も | 37.10、37.12、37.28 |
 | すべての typespec | `vpiTypedefAlias`、`vpiInstance` | | 37.25 |
 | `vpiLogicTypespec`、`vpiBitTypespec`、`vpiPackedArrayTypespec`、`vpiArrayTypespec` | `vpiElemTypespec`、`vpiLeftRange`、`vpiRightRange`。連想配列は `vpiIndexTypespec` も | `vpiRange` | 37.25 |
