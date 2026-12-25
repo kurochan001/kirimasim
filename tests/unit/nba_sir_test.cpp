@@ -277,6 +277,15 @@ TEST(NbaSir, CallbackReturnRolesAndReferencesAreValidatedEvenInUnusedLayouts) {
         EXPECT_FALSE(valid(d));
     }
 }
+TEST(NbaSir, ARealNumberAndAStringHaveAChangeAndNoEdge) {
+    // Slots 5 and 6 are a string and a real number, slot 4 a queue.
+    for (const unsigned slot : {4U, 5U, 6U})
+        for (const auto edge : {s::Edge::Any, s::Edge::Pos, s::Edge::Neg, s::Edge::Both}) {
+            auto d = completeDesign();
+            d.nbaLayouts[0].events[0] = s::NbaSlotEvent{{s::SlotId{slot}}, edge, s::kNone};
+            EXPECT_EQ(slot != 4 && edge == s::Edge::Any, bool{valid(d)}) << slot;
+        }
+}
 TEST(NbaSir, AWatchReturnsAnIntegralValueOrAString) {
     for (const auto& [type, ok] : {std::pair{s::Type{s::TypeKind::String, 0}, true},
                                    std::pair{s::Type{s::TypeKind::Real, 0}, false}}) {

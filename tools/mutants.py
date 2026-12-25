@@ -6617,6 +6617,8 @@ MUTANTS = [
      "if (e.type->isFloating()) result = coerce(result, sir::u2(64), sl);"),
     ("NBA control: a handle that is no string is watched", "src/kernel/nba_event.cpp",
      "(spec->domain == Domain::Handle && !spec->stringValue) ||", "false ||"),
+    ("NBA control: a string variable can have an edge (9.4.2)", "src/sir/nba.cpp",
+     "!(whole && event.edge == Edge::Any)", "!whole"),
     ("missing elements: a leaf forgets which member it is (7.4.5)", "src/front/lower_struct.cpp",
      "        missed.leaf += off;\n", "        missed.leaf += 0 * off;\n"),
     ("missing elements: an index with unknown bits names an element (7.4.5)",

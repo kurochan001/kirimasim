@@ -23,6 +23,9 @@ set_tests_properties(tools/gen_real_event_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_string_event_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_string_event_matrix.py --check)
 set_tests_properties(tools/gen_string_event_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_nba_control_type_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_nba_control_type_matrix.py --check)
+set_tests_properties(tools/gen_nba_control_type_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_random_hook_call_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_random_hook_call_matrix.py --check)
 set_tests_properties(tools/gen_random_hook_call_matrix PROPERTIES LABELS Tools)

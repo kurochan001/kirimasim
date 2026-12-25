@@ -113,8 +113,15 @@ std::vector<VerifyError> verifyNbaLayouts(const Design& d) {
                 [&](const auto& event) {
                     using T = std::decay_t<decltype(event)>;
                     if constexpr (std::is_same_v<T, NbaSlotEvent>) {
-                        if (!validSlotRange(d, event.part) || !isIntegral(rangeType(d, event.part)))
-                            bad("signal item needs a valid integral slot range");
+                        // A real number or a string has a change and no edge (9.4.2).
+                        const auto watched = validSlotRange(d, event.part)
+                                                 ? rangeType(d, event.part)
+                                                 : Type{TypeKind::Void, 0};
+                        const bool whole = watched.kind == TypeKind::Real ||
+                                           watched.kind == TypeKind::ShortReal ||
+                                           watched.kind == TypeKind::String;
+                        if (!isIntegral(watched) && !(whole && event.edge == Edge::Any))
+                            bad("signal item needs a valid integral, real or string slot range");
                     } else if constexpr (std::is_same_v<T, NbaNamedEvent>) {
                         if (type(event.value) != Type{TypeKind::Event, 0})
                             bad("named event needs a captured event value");
