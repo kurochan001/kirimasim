@@ -60,7 +60,7 @@ static PLI_INT32 put(PLI_BYTE8* unused) {
     char given[4096];
     s_vpi_value v = {0};
     s_vpi_time delay = {vpiSimTime, 0, 0, 0};
-    vpiHandle h;
+    vpiHandle h, type;
     (void)unused;
     arguments();
     h = target(&next, 1);
@@ -68,7 +68,8 @@ static PLI_INT32 put(PLI_BYTE8* unused) {
     mode = number(args[next + 1]);
     if (next + 2 < count) delay.low = number(args[next + 2]);
     if (!h) return 0;
-    v.format = vpi_get(vpiType, h) == vpiStringVar ? vpiStringVal : vpiBinStrVal;
+    type = vpi_handle(vpiTypespec, h);
+    v.format = type && vpi_get(vpiType, type) == vpiStringTypespec ? vpiStringVal : vpiBinStrVal;
     v.value.str = given;
     vpi_put_value(h, &v, next + 2 < count ? &delay : NULL, mode);
     if (!failed() && mode == vpiReleaseFlag) vpi_printf("vpi released %s\n", v.value.str);

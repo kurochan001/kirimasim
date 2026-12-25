@@ -477,12 +477,11 @@ task automatic job(string x); $put(x, "inside", 1); $display("%s", x); endtask
 initial begin #1 $put(s, "one", 1); $put("top.m", 1, "two", 1); $put("top.r.name", "three", 1);
 $put("top.o.t", "four", 1); $display("%s %s %s %s", s, m[1], r.name, o.t); job("f");
 $put(s, "", 1); #1 $display("<%s>", s); $put(s, "later", 2, 2); $put("top.m", 0, "too", 3, 3);
-$put(m[1], "lost", 3, 3); $display("%s", m[0]); #4 $display("%s %s %s", s, m[0], m[1]);
+$put(m[1], "new", 3, 3); $display("%s", m[0]); #4 $display("%s %s %s", s, m[0], m[1]);
 $put(s, "no", 5); $put("top.o.t", "no", 6); $display("%s %s", s, o.t); end endmodule
 ''', ['one two three four',
       'error this argument has only the value of a string: VPI writes the variable', 'f',
-      '1 s is ', '<>', 'error unsupported delayed VPI target or phase', 'b', '4 s is later',
-      'later too two', 'error a string takes no force from VPI',
+      '1 s is ', '<>', 'b', '4 s is later', 'later too new', 'error a string takes no force from VPI',
       'error a string takes no force from VPI', 'later four'])
     yield ('concatenation', '''module top; logic [3:0] a = 0, b = 1; wire [3:0] n = a, m = b;
 wire [3:0] p = a, q = b; logic [7:0] v = 8'h52, w = 8'h52; wire [1:0] z[2]; wire [1:0] y[2];

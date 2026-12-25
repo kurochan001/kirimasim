@@ -20,6 +20,7 @@ from pathlib import Path
 # Annex K and M numbers.
 LOGIC, BIT, BYTE, SHORTINT, INT, LONGINT, INTEGER, TIME = 48, 620, 614, 611, 612, 610, 25, 63
 STRUCT = 618
+VAR_SELECT = 68
 REAL, ENUM, NET, NET_ARRAY, ARRAY_VAR = 47, 617, 36, 114, 116
 NET_BIT, VAR_BIT, MODULE, GEN_SCOPE, NAMED_BEGIN, PARAMETER = 37, 49, 32, 134, 33, 41
 R_NET, R_NET_ARRAY, R_REG, R_REG_ARRAY, R_MEMORY, R_VARIABLES = 36, 114, 48, 116, 29, 100
@@ -215,8 +216,8 @@ def structure_cases():
 
 
 def argument_cases():
-    """An argument has the type of its declaration, and an element of an
-    array the type of the element."""
+    """An argument has the type of its declaration. An element of an array of
+    variables is a var select (37.17, detail 7), and one of nets is a net."""
     decls = {d.name: d for d in declarations()}
     body, expected = '', []
     for name in ('l1', 'l4', 'b8', 'y', 's', 'i', 'll', 'n', 't', 'r', 'e', 'f', 'ps', 'bp', 'bs',
@@ -227,7 +228,7 @@ def argument_cases():
     for text, name in (('mem[1]', 'mem'), ('ia[1]', 'ia'), ('ba[2][1]', 'ba'), ('wa[0]', 'wa')):
         d = decls[name]
         body += f'    $vo_arg({text});\n'
-        expected.append(f'arg {d.element} size={d.width}')
+        expected.append(f'arg {d.element if d.net else VAR_SELECT} size={d.width}')
     yield 'arguments', design(body), expected
 
 

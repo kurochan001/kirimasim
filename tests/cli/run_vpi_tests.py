@@ -63,11 +63,11 @@ def string_arguments():
         'method': ('h.own();', text('vpiStringVar', 'member', 'm') + text('vpiStringVar', 'member', 'm')
                    + text('vpiStringVar', 'shared', 'top.c#("def")::z')
                    + text('vpiParameter', 'def', 'top.c#("def")::D')),
-        'element_of_array': ('$edge_args(a[1]);', text('vpiStringVar', 'e1')),
-        'element_at_index': ('$edge_args(a[i]);', text('vpiStringVar', 'e1')),
-        'element_of_dynamic_array': ('d=new[2];d[1]="d1";$edge_args(d[1]);', text('vpiStringVar', 'd1')),
-        'element_of_queue': ('$edge_args(q[$]);', text('vpiStringVar', 'q1')),
-        'element_of_associative_array': ('t["k"]="v";$edge_args(t["k"]);', text('vpiStringVar', 'v')),
+        'element_of_array': ('$edge_args(a[1]);', text('vpiVarSelect', 'e1', 'top.a[1]')),
+        'element_at_index': ('$edge_args(a[i]);', text('vpiVarSelect', 'e1', 'top.a[1]')),
+        'element_of_dynamic_array': ('d=new[2];d[1]="d1";$edge_args(d[1]);', text('vpiVarSelect', 'd1', 'top.d[1]')),
+        'element_of_queue': ('$edge_args(q[$]);', text('vpiVarSelect', 'q1', 'top.q[1]')),
+        'element_of_associative_array': ('t["k"]="v";$edge_args(t["k"]);', text('vpiVarSelect', 'v', 'top.t["k"]')),
         'function': ('$edge_args(f("x"));', text('vpiFuncCall', 'x!', 'f')),
         'method_of_string': ('$edge_args(s.toupper());', text('vpiMethodFuncCall', 'STATIC', 'toupper')),
         'concatenation': ('$edge_args({s,"-",P});', text('vpiOperation', 'static-param')),
@@ -85,13 +85,14 @@ EDGE_CASES = [
     # The object model has no row for a call in a method.
     ('empty_arguments_in_method', 'module top;class c;function void f();$edge_args(,null);endfunction endclass c h=new;initial h.f();endmodule',
      'vpiOperation empty - - -\nvpiConstant null - - -\n'),
-    # 37.58: a select tells which it is; an element of an array is a variable.
+    # 37.17, detail 7, and 37.58: a select tells which it is, and has the name
+    # of what it selects from with the index that it has now.
     ('select_arguments', 'module top;logic[7:0] v=8\'h5a;wire[7:0] w=v;int i=1;logic[7:0] m[2]=\'{1,2};initial #1 $edge_args(v[1],v[i],v[3:0],v[i+:3],w[1],w[3:0],m[1],m[i]);endmodule',
-     "vpiBitSelect top.v f9 '\x01' 1\nvpiBitSelect top.v f9 '\x01' 1\nvpiPartSelect top.v f9 '\n' 10\nvpiIndexedPartSelect top.v f9 '\x05' 5\n"
-     "vpiBitSelect top.w f9 '\x01' 1\nvpiPartSelect top.w f9 '\n' 10\nvpiReg top.m f9 '\x02' 2\nvpiReg top.m f9 '\x02' 2\n"),
+     "vpiBitSelect top.v[1] f5 '\x01' 1\nvpiBitSelect top.v[1] f5 '\x01' 1\nvpiPartSelect top.v f9 '\n' 10\nvpiIndexedPartSelect top.v f9 '\x05' 5\n"
+     "vpiBitSelect top.w[1] f5 '\x01' 1\nvpiPartSelect top.w f9 '\n' 10\nvpiVarSelect top.m[1] f9 '\x02' 2\nvpiVarSelect top.m[1] f9 '\x02' 2\n"),
     # 14.13: an input of a clocking block has its sample, which nothing else writes.
     ('clocking_argument', 'module top;logic k=0;logic[7:0] v=8\'h5a;int n=3;clocking cb@(posedge k);input v,n;endclocking interface_of_it u();initial begin #1 k=1;#1 v=0;$edge_args(cb.v,cb.v[1],cb.v[3:0],u.cb.w);$edge_errors(cb.n);end endmodule interface interface_of_it;int w=7;clocking cb@(top.k);input w;endclocking endinterface',
-     "vpiReg top.cb.v f9 'Z' 90\nvpiBitSelect f9 '\x01' 1\nvpiPartSelect f9 '\n' 10\nvpiIntVar top.u.cb.w 7 '\x07' 7\nerrors ok\n"),
+     "vpiReg top.cb.v f9 'Z' 90\nvpiBitSelect top.cb.v[1] f5 '\x01' 1\nvpiPartSelect top.cb.v f9 '\n' 10\nvpiIntVar top.u.cb.w 7 '\x07' 7\nerrors ok\n"),
     # 38.36.1: the value of a class variable cannot be obtained.
     ('class_callbacks', 'module top;class c;endclass c h,a=new;initial begin $edge_class(h);#1 h=a;#1 h=a;#1 h=null;end endmodule',
      'own value NULL\nnone value NULL\nint value NULL\nunasked value NULL\n' * 2),
@@ -99,7 +100,7 @@ EDGE_CASES = [
      'vpiClassVar top.h - - -\nvpiNamedEvent top.e - - -\nvpiVirtualInterfaceVar top.b - - -\n'),
     ('storage_without_object', 'module top;class c;int n=4;real x=2.5;byte b=5;bit[7:0] v=8\'h5a;function void own();$edge_args(n,this.n,b,v,x);endfunction endclass c h=new;int q[$]=\'{7,8};int m[string];initial begin m["k"]=9;h.own();$edge_args(h.n,h.v,h.v[3:0],q[1],m["k"]);end endmodule',
      "vpiIntVar n 4 '\x04' 4\nvpiIntVar n 4 '\x04' 4\nvpiByteVar b f9 '\x05' 5\nvpiBitVar v f9 'Z' 90\nvpiRealVar x f7 '2.5' 3\n"
-     "vpiIntVar 4 '\x04' 4\nvpiBitVar f9 'Z' 90\nvpiPartSelect f9 '\n' 10\nvpiIntVar 8 '\x08' 8\nvpiIntVar 9 '\t' 9\n"),
+     "vpiIntVar 4 '\x04' 4\nvpiBitVar f9 'Z' 90\nvpiPartSelect f9 '\n' 10\nvpiVarSelect top.q[1] 8 '\x08' 8\nvpiVarSelect top.m[\"k\"] 9 '\t' 9\n"),
     ('real_function', 'module top;initial $display("%.2f",$edge_real());endmodule', '2.25\n'),
     ('automatic_scope', 'module top;task automatic run();$edge_scope();endtask initial run();endmodule', 'scope ok\n'),
     ('unit_function_scope', 'function automatic void inner();$edge_scope();endfunction module top;initial inner();endmodule', 'scope ok\n'),
