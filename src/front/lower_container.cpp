@@ -84,9 +84,9 @@ Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
 Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::SourceLocation sl,
                              sir::ConstId preset) {
     const auto& key = index.getCanonicalType();
-    if (!sir::isIntegral(element) && element.kind != sir::TypeKind::String &&
-        element.kind != sir::TypeKind::VirtualInterface && !sir::isClass(element) &&
-        !sir::isContainer(element))
+    if (!sir::isIntegral(element) && !isReal(element) && element.kind != sir::TypeKind::String &&
+        element.kind != sir::TypeKind::Chandle && element.kind != sir::TypeKind::VirtualInterface &&
+        !sir::isClass(element) && !sir::isContainer(element))
         unsupported(sl, "associative element of this type");
     // The parts of the key before the search: an index class is registered
     // with its properties, and one of them can make the row searched for.

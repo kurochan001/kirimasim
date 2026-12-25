@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VPI applications read the coverage of statements, signals, state machines and assertions with `vpiCovered`, `vpiCoveredMax` and `vpiCoveredCount`, get the state machines of an instance with `vpiFsm`, and start, stop, reset, save and merge coverage with `vpi_control` (40.5) ([VPI_SPEC](docs/spec/VPI_SPEC.md#coverage)).
 - Unpacked unions that are not tagged, wherever a variable can be declared: in structures, arrays, queues, properties, arguments, ports and messages. A member reads the bits that another one wrote: each begins at bit 0, a structure's members follow one another without gaps, and an array begins with its left element (7.3) ([proposal and layout](docs/notes/untagged-unions-proposal.md)).
 - Event controls on expressions of type `real` and `shortreal`, such as `@(x * 2.0)` (9.4.2).
+- Associative arrays of `real`, `shortreal` and `chandle`, and of structures with such members (7.8).
 
 ### Changed
 

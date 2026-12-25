@@ -1307,7 +1307,8 @@ private:
                     break;
                 case TypeEntryKind::Assoc: {
                     if (t.keyParts.empty() ||
-                        (!isIntegral(t.value) && !isString(t.value) && !isClass(t.value) &&
+                        (!isIntegral(t.value) && !isReal(t.value) && !isString(t.value) &&
+                         t.value.kind != TypeKind::Chandle && !isClass(t.value) &&
                          !(t.value.kind == TypeKind::VirtualInterface &&
                            t.value.detail.index() < d_.interfaces.size()) &&
                          !(isContainer(t.value) && t.value.detail.index() < i))) {

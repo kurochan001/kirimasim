@@ -8,6 +8,9 @@ add_test(NAME tools/gen_matching_specialization_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_matching_specialization_matrix.py --check)
 set_tests_properties(tools/gen_matching_specialization_matrix PROPERTIES LABELS Tools)
 
+add_test(NAME tools/gen_associative_element_type_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_associative_element_type_matrix.py --check)
+set_tests_properties(tools/gen_associative_element_type_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_missing_element_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_missing_element_matrix.py --check)
 set_tests_properties(tools/gen_missing_element_matrix PROPERTIES LABELS Tools)
