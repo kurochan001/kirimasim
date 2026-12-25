@@ -56,8 +56,6 @@ def main():
              "reference to non-constant variable 'i'"),
             ('moving packed bit', "module top;wire [7:0] a[2];logic d;int i;assign a[0][i]=d;assign a[0]='1;endmodule",
              "reference to non-constant variable 'i'"),
-            ('unpacked tristate sides', "module top;wire a[2];logic d,c;bufif1 g(a[0],d,c);assign a[0]=1'b1;endmodule",
-             'three-state side resolution of a net array'),
             ('chandle ports remain strict', 'module leaf(input var chandle p[2]);endmodule module top;chandle a[2];leaf l(a);endmodule',
              'not a valid type for a port'),
             ('two-state nets remain strict', 'module leaf(input wire bit p[2]);endmodule module top;wire bit a[2];leaf l(a);endmodule',

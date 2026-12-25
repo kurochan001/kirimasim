@@ -473,6 +473,36 @@ def charged_inout():
     return source + '  end\nendmodule\n', expected
 
 
+def array_slice():
+    """An inout port that is an array of nets, connected to a slice of a
+    larger one: element by element from the left bounds (7.6, 23.3.3)."""
+    source = '''module leaf(inout wire [1:0] p [0:1], input bit on);
+  assign p[0] = on ? 2'b1z : 'z;
+  assign (weak1, weak0) p[1] = on ? 2'b01 : 'z;
+endmodule
+
+module top;
+  wire [1:0] w [3:0];
+  bit on, out;
+  leaf m(w[2:1], on);
+  assign w[2] = out ? 2'bz0 : 'z;
+  assign w[1] = out ? 2'b1z : 'z;
+  assign w[3] = 2'b11;
+  initial begin
+    #1 $display("%b %b %b %b | %b %b", w[3], w[2], w[1], w[0], m.p[0], m.p[1]);
+    on = 1;
+    #1 $display("%b %b %b %b | %b %b", w[3], w[2], w[1], w[0], m.p[0], m.p[1]);
+    out = 1;
+    #1 $display("%b %b %b %b | %b %b", w[3], w[2], w[1], w[0], m.p[0], m.p[1]);
+    on = 0;
+    #1 $display("%b %b %b %b | %b %b", w[3], w[2], w[1], w[0], m.p[0], m.p[1]);
+  end
+endmodule
+'''
+    return source, ['11 zz zz zz | zz zz', '11 1z 01 zz | 1z 01', '11 10 11 zz | 10 11',
+                    '11 z0 1z zz | z0 1z']
+
+
 def unsupported():
     """(name, source, message): forms that stay unsupported."""
     yield ('forced_part', "module top;\n  wire [1:0] a, b;\n  alias a[0] = b[1];\n"
@@ -481,10 +511,6 @@ def unsupported():
            'an alias of parts of uwire nets')
     yield ('shapes', 'module top;\n  wire [1:0] u[2];\n  wire [3:0] w;\n  alias u = w;\nendmodule\n',
            'an alias of arrays of nets of different shapes')
-    # Arrays of nets that an inout port does not collapse have no step of
-    # M5 (proposal section 5).
-    yield ('inout_array_slice', 'module leaf(inout wire [1:0] p [0:1]);\nendmodule\n\n'
-           'module top;\n  wire [1:0] w [0:3];\n  leaf m(w[1:2]);\nendmodule\n', 'inout port')
     # A call that changes something cannot give the bits of several signals:
     # it would run once for each (SIR_SPEC.md 3.5).
     yield ('multiport_call', 'module leaf(.p({x, y}));\n  input x;\n  input y;\n'
@@ -526,6 +552,8 @@ def cases():
                        'expected_lines': expected}
     source, expected = charged_inout()
     yield {'name': 'join_inout_trireg', 'source': source, 'expected_lines': expected}
+    source, expected = array_slice()
+    yield {'name': 'join_inout_array_slice', 'source': source, 'expected_lines': expected}
     for name, source, message in unsupported():
         yield {'name': 'join_unsupported_' + name, 'source': source, 'expected_stdout': '',
                'expected_exit': 2, 'diagnostic': 'unsupported: ' + message}

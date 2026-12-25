@@ -7,6 +7,7 @@ argument_ref_class_element
 argument_ref_struct
 argument_struct_array
 array_method_property
+array_result_structures
 array_slice
 associative_display_p
 automatic_in_fork
@@ -35,6 +36,7 @@ fixed_rows_display_p
 fixed_rows_element_ref
 fixed_rows_ref
 fixed_rows_to_other_kind
+force_real
 fork_declaration
 intra_delay_array
 mailbox_variable
@@ -52,6 +54,7 @@ net_port_meet_width_top
 net_port_meet_wired_generate
 net_port_meet_wired_instance
 net_port_meet_wired_top
+net_unpacked_init
 nonblocking_delay_index
 nonblocking_event
 output_array_slice

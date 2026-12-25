@@ -49,6 +49,9 @@ ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_typ
             "argument_ref_struct", "argument_struct_array", "automatic_struct_array",
             "array_slice", "output_array_slice", "randsequence", "process_variable",
             "stream_into_string", "unpack_into_string",
+            # Forces of reals, initial values of arrays of nets, and containers of
+            # structures that a method gives (10.6.2, 6.7.1, 13.5.1).
+            "force_real", "net_unpacked_init", "array_result_structures",
             # Event controls on strings (9.4.2).
             "event_expression_string",
             "semaphore_variable", "sequence_declaration",
