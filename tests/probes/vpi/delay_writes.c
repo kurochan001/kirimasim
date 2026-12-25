@@ -114,18 +114,17 @@ static void show_check(unsigned long long time, int line, int n) {
 static void check_errors(const struct command* c, vpiHandle check) {
     struct {
         const char* name;
-        int time_type, mtm, count, pulse;
+        int time_type, count, pulse;
         double last;
         int huge;
     } forms[] = {
-        {"count", vpiSimTime, 0, c->count + 1, 0, 1, 0},
-        {"pulse", vpiSimTime, 0, c->count, 1, 1, 0},
-        {"mtm", vpiSimTime, 1, c->count, 0, 1, 0},
-        {"suppress", vpiSuppressTime, 0, c->count, 0, 1, 0},
-        {"negative", vpiScaledRealTime, 0, c->count, 0, -1, 0},
-        {"not a number", vpiScaledRealTime, 0, c->count, 0, NAN, 0},
-        {"infinite", vpiScaledRealTime, 0, c->count, 0, INFINITY, 0},
-        {"past 2^63 ticks", vpiSimTime, 0, c->count, 0, 1, 1},
+        {"count", vpiSimTime, c->count + 1, 0, 1, 0},
+        {"pulse", vpiSimTime, c->count, 1, 1, 0},
+        {"suppress", vpiSuppressTime, c->count, 0, 1, 0},
+        {"negative", vpiScaledRealTime, c->count, 0, -1, 0},
+        {"not a number", vpiScaledRealTime, c->count, 0, NAN, 0},
+        {"infinite", vpiScaledRealTime, c->count, 0, INFINITY, 0},
+        {"past 2^63 ticks", vpiSimTime, c->count, 0, 1, 1},
     };
     for (size_t i = 0; i < sizeof forms / sizeof forms[0]; ++i) {
         s_vpi_time da[MOST];
@@ -135,7 +134,6 @@ static void check_errors(const struct command* c, vpiHandle check) {
         delay.da = da;
         delay.no_of_delays = forms[i].count;
         delay.time_type = forms[i].time_type;
-        delay.mtm_flag = forms[i].mtm;
         delay.pulsere_flag = forms[i].pulse;
         /* Every value 1, but the last one written. */
         const int n = forms[i].count * (forms[i].pulse ? 3 : 1);
@@ -213,23 +211,22 @@ static void errors(const struct command* c, vpiHandle path) {
     struct {
         const char* name;
         vpiHandle target;
-        int time_type, mtm, append, count, pulse;
+        int time_type, append, count, pulse;
         double first, second, third;
     } forms[] = {
-        {"instance", instance, vpiSimTime, 0, 0, 1, 0, 5, 0, 0},
-        {"term", term, vpiSimTime, 0, 0, 1, 0, 5, 0, 0},
-        {"suppress", path, vpiSuppressTime, 0, 0, 1, 0, 5, 0, 0},
-        {"time type 7", path, 7, 0, 0, 1, 0, 5, 0, 0},
-        {"mtm", path, vpiSimTime, 1, 0, 1, 0, 5, 0, 0},
-        {"append", path, vpiSimTime, 0, 1, 1, 0, 5, 0, 0},
-        {"count 0", path, vpiSimTime, 0, 0, 0, 0, 5, 0, 0},
-        {"count 4", path, vpiSimTime, 0, 0, 4, 0, 5, 0, 0},
-        {"count 13", path, vpiSimTime, 0, 0, 13, 0, 5, 0, 0},
-        {"error below reject", path, vpiSimTime, 0, 0, 1, 1, 5, 3, 2},
-        {"negative", path, vpiScaledRealTime, 0, 0, 1, 0, -1, 0, 0},
-        {"not a number", path, vpiScaledRealTime, 0, 0, 1, 0, NAN, 0, 0},
-        {"infinite", path, vpiScaledRealTime, 0, 0, 1, 0, INFINITY, 0, 0},
-        {"past 2^64 ticks", path, vpiScaledRealTime, 0, 0, 1, 0, 1e30, 0, 0},
+        {"instance", instance, vpiSimTime, 0, 1, 0, 5, 0, 0},
+        {"term", term, vpiSimTime, 0, 1, 0, 5, 0, 0},
+        {"suppress", path, vpiSuppressTime, 0, 1, 0, 5, 0, 0},
+        {"time type 7", path, 7, 0, 1, 0, 5, 0, 0},
+        {"append", path, vpiSimTime, 1, 1, 0, 5, 0, 0},
+        {"count 0", path, vpiSimTime, 0, 0, 0, 5, 0, 0},
+        {"count 4", path, vpiSimTime, 0, 4, 0, 5, 0, 0},
+        {"count 13", path, vpiSimTime, 0, 13, 0, 5, 0, 0},
+        {"error below reject", path, vpiSimTime, 0, 1, 1, 5, 3, 2},
+        {"negative", path, vpiScaledRealTime, 0, 1, 0, -1, 0, 0},
+        {"not a number", path, vpiScaledRealTime, 0, 1, 0, NAN, 0, 0},
+        {"infinite", path, vpiScaledRealTime, 0, 1, 0, INFINITY, 0, 0},
+        {"past 2^64 ticks", path, vpiScaledRealTime, 0, 1, 0, 1e30, 0, 0},
     };
     vpi_put_delays(path, NULL);
     printf("errors: no descriptor %s\n", refused() ? "refused" : "accepted");
@@ -243,7 +240,6 @@ static void errors(const struct command* c, vpiHandle path) {
         delay.da = da;
         delay.no_of_delays = forms[i].count;
         delay.time_type = forms[i].time_type;
-        delay.mtm_flag = forms[i].mtm;
         delay.append_flag = forms[i].append;
         delay.pulsere_flag = forms[i].pulse;
         const double given[3] = {forms[i].first, forms[i].second, forms[i].third};

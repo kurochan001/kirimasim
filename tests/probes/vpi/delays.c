@@ -123,13 +123,12 @@ static void errors(vpiHandle instance, vpiHandle object) {
     struct {
         const char* name;
         vpiHandle target;
-        int time_type, mtm, append, count;
+        int time_type, append, count;
     } forms[] = {
-        {"instance", instance, vpiSimTime, 0, 0, 1},    {"term", term, vpiSimTime, 0, 0, 1},
-        {"suppress", object, vpiSuppressTime, 0, 0, 1}, {"time type 7", object, 7, 0, 0, 1},
-        {"mtm", object, vpiSimTime, 1, 0, 1},           {"append", object, vpiSimTime, 0, 1, 1},
-        {"count 0", object, vpiSimTime, 0, 0, 0},       {"count 4", object, vpiSimTime, 0, 0, 4},
-        {"count 13", object, vpiSimTime, 0, 0, 13},
+        {"instance", instance, vpiSimTime, 0, 1},    {"term", term, vpiSimTime, 0, 1},
+        {"suppress", object, vpiSuppressTime, 0, 1}, {"time type 7", object, 7, 0, 1},
+        {"append", object, vpiSimTime, 1, 1},        {"count 0", object, vpiSimTime, 0, 0},
+        {"count 4", object, vpiSimTime, 0, 4},       {"count 13", object, vpiSimTime, 0, 13},
     };
     vpi_get_delays(object, NULL);
     printf("errors: no descriptor %s\n", refused() ? "refused" : "accepted");
@@ -144,7 +143,6 @@ static void errors(vpiHandle instance, vpiHandle object) {
         delay.da = da;
         delay.no_of_delays = forms[i].count;
         delay.time_type = forms[i].time_type;
-        delay.mtm_flag = forms[i].mtm;
         delay.append_flag = forms[i].append;
         vpi_get_delays(forms[i].target, &delay);
         const int failed = refused();

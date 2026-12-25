@@ -475,7 +475,7 @@ second top.u.twice = 00000006
 one delay: 4 4
 three delays: 1 2 3
 gate: 5 5
-put delays: VPI delays need a module path or a timing check
+put delays: the delays of this object are those of the source
 '''
 
 

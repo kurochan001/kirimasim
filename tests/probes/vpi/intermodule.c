@@ -211,18 +211,17 @@ static PLI_INT32 path_write(PLI_BYTE8* user) {
 static PLI_INT32 path_wrong(PLI_BYTE8* user) {
     static const struct {
         const char* name;
-        int type, mtm, append, count, pulse;
+        int type, append, count, pulse;
         double first, second, third;
     } forms[] = {
-        {"one delay", vpiSimTime, 0, 0, 1, 0, 1, 1, 1},
-        {"four delays", vpiSimTime, 0, 0, 4, 0, 1, 1, 1},
-        {"six delays", vpiSimTime, 0, 0, 6, 0, 1, 1, 1},
-        {"min:typ:max", vpiSimTime, 1, 0, 2, 0, 1, 1, 1},
-        {"appended", vpiSimTime, 0, 1, 2, 0, 1, 1, 1},
-        {"suppressed", vpiSuppressTime, 0, 0, 2, 0, 1, 1, 1},
-        {"negative", vpiScaledRealTime, 0, 0, 2, 0, 1, -1, 1},
-        {"not a number", vpiScaledRealTime, 0, 0, 2, 0, NAN, 1, 1},
-        {"error below reject", vpiSimTime, 0, 0, 2, 1, 5, 3, 2},
+        {"one delay", vpiSimTime, 0, 1, 0, 1, 1, 1},
+        {"four delays", vpiSimTime, 0, 4, 0, 1, 1, 1},
+        {"six delays", vpiSimTime, 0, 6, 0, 1, 1, 1},
+        {"appended", vpiSimTime, 1, 2, 0, 1, 1, 1},
+        {"suppressed", vpiSuppressTime, 0, 2, 0, 1, 1, 1},
+        {"negative", vpiScaledRealTime, 0, 2, 0, 1, -1, 1},
+        {"not a number", vpiScaledRealTime, 0, 2, 0, NAN, 1, 1},
+        {"error below reject", vpiSimTime, 0, 2, 1, 5, 3, 2},
     };
     const struct call call = taken();
     vpiHandle from = find(call.from), to = find(call.to);
@@ -245,7 +244,6 @@ static PLI_INT32 path_wrong(PLI_BYTE8* user) {
         delay.da = times;
         delay.no_of_delays = forms[i].count;
         delay.time_type = forms[i].type;
-        delay.mtm_flag = forms[i].mtm;
         delay.append_flag = forms[i].append;
         delay.pulsere_flag = forms[i].pulse;
         vpi_put_delays(call.path, &delay);

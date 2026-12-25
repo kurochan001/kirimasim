@@ -25,7 +25,7 @@ POSEDGE = EDGEX1 | EDGE01 | EDGE0X
 NEGEDGE = EDGEX0 | EDGE10 | EDGE1X
 ANYEDGE = POSEDGE | NEGEDGE
 FULL, PARALLEL = 1, 2
-NET, NET_BIT = 36, 37
+NET, NET_BIT, PART_SELECT, OPERATION, CONSTANT, REG, TCHK_TERM = 36, 37, 42, 39, 7, 48, 62
 SETUP, HOLD, PERIOD, WIDTH, SKEW, RECOVERY, NOCHANGE, SETUPHOLD = 1, 2, 3, 4, 5, 6, 7, 8
 FULLSKEW, RECREM, REMOVAL, TIMESKEW = 9, 10, 11, 12
 
@@ -33,15 +33,17 @@ FULLSKEW, RECREM, REMOVAL, TIMESKEW = 9, 10, 11, 12
 @dataclass
 class Term:
     """A terminal as written: the port it names and its select (None for
-    the whole port, an index for a bit, 'part' or 'expr' for none)."""
+    the whole port, an index for a bit, 'part' or 'expr' for an expression
+    without a name), and the condition of an event."""
     port: str
     select: object = None
     direction: int = 0
     edge: int = 0
+    condition: object = None
 
     def expr(self, inst):
         if self.select in ('part', 'expr'):
-            return 'refused'
+            return str(PART_SELECT if self.select == 'part' else OPERATION)
         if self.select is None:
             return f'{NET} {inst}.{self.port}'
         return f'{NET_BIT} {inst}.{self.port}[{self.select}]'
@@ -131,6 +133,9 @@ def checks():
     return [
         Check('$setup(dd, posedge ck, 1, n);', SETUP, Term('ck', edge=POSEDGE), D('dd'), True),
         Check('$hold(posedge ck, dd, 1);', HOLD, Term('ck', edge=POSEDGE), D('dd')),
+        # 31.7: the condition of an event.
+        Check('$hold(posedge ck &&& s, dd &&& (s == 1), 1);', HOLD,
+              Term('ck', edge=POSEDGE, condition=I('s')), Term('dd', condition=I('', 'expr'))),
         Check('$setuphold(posedge ck, dd, 1, 1, n);', SETUPHOLD, Term('ck', edge=POSEDGE),
               D('dd'), True),
         Check('$recovery(posedge rs, posedge ck, 1);', RECOVERY, Term('rs', edge=POSEDGE),
@@ -173,6 +178,27 @@ def term_line(role, term, inst):
     return f'  {role} dir={term.direction} edge={term.edge} expr={term.expr(inst)}'
 
 
+def event_line(role, term, inst):
+    condition = term.condition.expr(inst) if term.condition else 'none'
+    return f'  {role} edge={term.edge} expr={term.expr(inst)} condition={condition} back=1'
+
+
+def argument_line(text, terms):
+    """37.40: the events are terms, and the others the expressions given; the
+    delay is the limit, or the list of the two."""
+    kinds = []
+    for argument in text[text.index('(') + 1:text.rindex(')')].replace('[01, 0x]', '').split(','):
+        argument = argument.strip()
+        if len(kinds) < terms:
+            kinds.append(TCHK_TERM)
+        elif argument:
+            kinds.append(CONSTANT if argument.isdigit() else OPERATION if argument[0] == '-'
+                         else REG if argument == 'n' else NET)
+    several = text.split('(')[0] in ('$setuphold', '$recrem', '$fullskew', '$nochange')
+    return (f'  delay={OPERATION if several else kinds[terms]} '
+            f'arguments {" ".join(map(str, kinds))}')
+
+
 def objects(inst, path_lines, check_lines, checked=True):
     """The lines of one instance; without timing checks (--timing-checks=off)
     there are no check objects."""
@@ -187,15 +213,15 @@ def objects(inst, path_lines, check_lines, checked=True):
         if p.data:
             out.append(term_line('data', p.data, inst))
         condition = p.condition.expr(inst) if p.condition else 'none'
-        out.append(f'  condition={condition}')
-        out.append('  refuses name=1 delay=1 size=1 value=1')
+        out.append(f'  condition={condition} delay={CONSTANT}')
+        out.append('  refuses name=1 size=1 value=1')
     for c, line in zip(checks(), check_lines):
         out.append(f'check line={line} type={c.kind} '
                    f'notifier={inst + ".n" if c.notifier else "none"} module={inst}')
-        out.append(f'  ref edge={c.reference.edge} expr={c.reference.expr(inst)} back=1')
-        out.append(f'  data edge={c.data.edge} expr={c.data.expr(inst)} back=1' if c.data
-                   else '  data none')
-        out.append('  refuses expr=1 delay=1 condition=1 name=1 direction=1')
+        out.append(event_line('ref', c.reference, inst))
+        out.append(event_line('data', c.data, inst) if c.data else '  data none')
+        out.append(argument_line(c.text, 2 if c.data else 1))
+        out.append('  refuses name=1 direction=1')
     return out
 
 
@@ -222,9 +248,9 @@ def cases():
     expected = ['module top']
     for line, kind, reference, data, notifier in terms:
         expected += [f'check line={line} type={kind} notifier={notifier} module=top',
-                     f'  ref edge={POSEDGE} expr={NET} top.{reference} back=1',
-                     f'  data edge={POSEDGE if kind == RECREM else 0} expr={NET} top.{data} back=1',
-                     '  refuses expr=1 delay=1 condition=1 name=1 direction=1']
+                     event_line('ref', Term(reference, edge=POSEDGE), 'top'),
+                     event_line('data', Term(data, edge=POSEDGE if kind == RECREM else 0), 'top'),
+                     argument_line(negative[line - 1].strip(), 2), '  refuses name=1 direction=1']
     yield 'negative', '\n'.join(negative) + '\n', expected, ['--negative-timing-checks=on']
     # A nested instance.
     lines, path_lines, check_lines = cell('pcell', None)

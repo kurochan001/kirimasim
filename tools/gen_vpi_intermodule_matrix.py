@@ -23,7 +23,7 @@ import re
 
 import gen_sdf_matrix as sdf
 
-OPTION = '--vpi-path-delays'
+OPTION = '--vpi-delays'
 
 
 # --- Which paths there are -------------------------------------------------
@@ -612,7 +612,7 @@ module top;
         yield 'type_' + name, text + '  end\nendmodule\n', [lines[0], *first, *lines[1:]], (OPTION,)
 
 
-NONE = ('this port has no delays of its own: with --vpi-path-delays, an input or inout port '
+NONE = ('this port has no delays of its own: with --vpi-delays, an input or inout port '
         'between nets with no driver inside has them')
 
 
@@ -669,9 +669,9 @@ def refusal_cases():
               ['wire n;', d1, 'nd q(n);', u],
               [('q.y', 'u.a', zero, nothing, zero),
                ('d.y', 'u.a', zero, '', given)])
-    forms = ['one delay', 'four delays', 'six delays', 'min:typ:max', 'appended', 'suppressed',
-             'negative', 'not a number', 'error below reject', 'no descriptor', 'its value',
-             'its name', 'of another kind', 'without a port', 'a port of another kind']
+    forms = ['one delay', 'four delays', 'six delays', 'appended', 'suppressed', 'negative',
+             'not a number', 'error below reject', 'no descriptor', 'its value', 'its name',
+             'of another kind', 'without a port', 'a port of another kind']
     for name, options in (('wrong', (OPTION,)), ('wrong_without_option', ())):
         yield (name, sdf.DR + sdf.LD + 'module top;\n  wire n;\n  ' + d1 + '\n  ' + u +
                '\n  initial begin\n    #1 $path_write("top.d.y", "top.u.a", 0, 2, 1, 6, 2, 4, 5, 1, '

@@ -9,9 +9,6 @@
 #include <sv_vpi_user.h>
 #include <vpi_user.h>
 
-/* Annex K: the delay relation is still unsupported. */
-#define DELAY 72
-
 /* Whether the last call was refused with an error. */
 static int refused(void) {
     s_vpi_error_info info;
@@ -19,19 +16,21 @@ static int refused(void) {
     return vpi_chk_error(&info) != 0;
 }
 
-/* What a term names: its type and full name, or "refused". */
-static void expr(vpiHandle term, char* out, size_t size) {
-    vpiHandle e = vpi_handle(vpiExpr, term);
+/* An expression that an object has: its type and its full name, if it has one. */
+static void expr(PLI_INT32 relation, vpiHandle of, char* out, size_t size) {
+    vpiHandle e = vpi_handle(relation, of);
     if (!e) {
-        snprintf(out, size, "%s", refused() ? "refused" : "null");
+        snprintf(out, size, "%s", refused() ? "refused" : "none");
         return;
     }
-    snprintf(out, size, "%d %s", (int)vpi_get(vpiType, e), vpi_get_str(vpiFullName, e));
+    const PLI_INT32 type = vpi_get(vpiType, e);
+    const char* name = vpi_get_str(vpiFullName, e);
+    snprintf(out, size, "%d%s%s", (int)type, name ? " " : "", name ? name : "");
 }
 
 static void path_term(const char* role, vpiHandle term, vpiHandle path) {
     char named[256];
-    expr(term, named, sizeof named);
+    expr(vpiExpr, term, named, sizeof named);
     printf("  %s dir=%d edge=%d expr=%s%s\n", role, (int)vpi_get(vpiDirection, term),
            (int)vpi_get(vpiEdge, term), named,
            vpi_handle(vpiModPath, term) == path ? "" : " lost");
@@ -44,7 +43,7 @@ static void path_terms(vpiHandle path, PLI_INT32 relation, const char* role) {
 }
 
 static void show_path(vpiHandle path) {
-    char module[256];
+    char module[256], delay[256], condition[256];
     snprintf(module, sizeof module, "%s", vpi_get_str(vpiFullName, vpi_handle(vpiModule, path)));
     printf("path line=%d type=%d polarity=%d data-polarity=%d ifnone=%d module=%s\n",
            (int)vpi_get(vpiLineNo, path), (int)vpi_get(vpiPathType, path),
@@ -54,13 +53,9 @@ static void show_path(vpiHandle path) {
     path_terms(path, vpiModPathOut, "out");
     path_terms(path, vpiModDataPathIn, "data");
     int name = vpi_get_str(vpiName, path) == 0 && refused();
-    vpiHandle condition = vpi_handle(vpiCondition, path);
-    if (condition)
-        printf("  condition=%d %s\n", (int)vpi_get(vpiType, condition),
-               vpi_get_str(vpiFullName, condition));
-    else
-        printf("  condition=%s\n", refused() ? "refused" : "none");
-    int delay = vpi_handle(DELAY, path) == 0 && refused();
+    expr(vpiCondition, path, condition, sizeof condition);
+    expr(vpiDelay, path, delay, sizeof delay);
+    printf("  condition=%s delay=%s\n", condition, delay);
     vpi_get(vpiSize, path);
     int size = refused();
     s_vpi_value value;
@@ -68,14 +63,16 @@ static void show_path(vpiHandle path) {
     value.format = vpiIntVal;
     vpi_get_value(path, &value);
     int failed = refused();
-    printf("  refuses name=%d delay=%d size=%d value=%d\n", name, delay, size, failed);
+    printf("  refuses name=%d size=%d value=%d\n", name, size, failed);
 }
 
 static void check_term(const char* role, vpiHandle term, vpiHandle check) {
     char named[256];
-    expr(term, named, sizeof named);
-    printf("  %s edge=%d expr=%s back=%d\n", role, (int)vpi_get(vpiEdge, term), named,
-           vpi_handle(vpiTchk, term) == check);
+    char condition[256];
+    expr(vpiExpr, term, named, sizeof named);
+    expr(vpiCondition, term, condition, sizeof condition);
+    printf("  %s edge=%d expr=%s condition=%s back=%d\n", role, (int)vpi_get(vpiEdge, term), named,
+           condition, vpi_handle(vpiTchk, term) == check);
 }
 
 static void show_check(vpiHandle check) {
@@ -92,14 +89,16 @@ static void show_check(vpiHandle check) {
         check_term("data", data, check);
     else
         printf("  data %s\n", refused() ? "refused" : "none");
-    int it = vpi_iterate(vpiExpr, check) == 0 && refused();
-    int delay = vpi_handle(DELAY, check) == 0 && refused();
-    int condition = vpi_handle(vpiCondition, reference) == 0 && refused();
+    char delay[256];
+    expr(vpiDelay, check, delay, sizeof delay);
+    printf("  delay=%s arguments", delay);
+    vpiHandle it = vpi_iterate(vpiExpr, check);
+    for (vpiHandle a; it && (a = vpi_scan(it)) != 0;) printf(" %d", (int)vpi_get(vpiType, a));
+    printf("\n");
     int name = vpi_get_str(vpiFullName, check) == 0 && refused();
     vpi_get(vpiDirection, reference);
     int direction = refused();
-    printf("  refuses expr=%d delay=%d condition=%d name=%d direction=%d\n", it, delay, condition,
-           name, direction);
+    printf("  refuses name=%d direction=%d\n", name, direction);
 }
 
 static void walk(vpiHandle scope) {

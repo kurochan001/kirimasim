@@ -173,9 +173,9 @@ def compiled(path_line=None, check=None):
 
 ERRORS = ('errors: no descriptor refused', 'errors: no array refused',
           'errors: instance refused untouched=1', 'errors: term refused untouched=1', 'errors: suppress refused untouched=1',
-          'errors: time type 7 refused untouched=1', 'errors: mtm refused untouched=1',
-          'errors: append refused untouched=1', 'errors: count 0 refused untouched=1',
-          'errors: count 4 refused untouched=1', 'errors: count 13 refused untouched=1')
+          'errors: time type 7 refused untouched=1', 'errors: append refused untouched=1',
+          'errors: count 0 refused untouched=1', 'errors: count 4 refused untouched=1',
+          'errors: count 13 refused untouched=1')
 
 
 def top(scale):

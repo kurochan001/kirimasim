@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""A design runs as before with --vpi-path-delays when nothing writes a delay
+"""A design runs as before with --vpi-delays when nothing writes a delay
 (CLI.md 2.2; VPI_SPEC.md, "Paths between modules"): the option only gives the
 input and inout ports of instances delays of their own, which are 0. Every
 design of tests/suite with a port runs with the option and without it, in the
@@ -54,7 +54,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix='path delays ') as folder:
             # Messages can name the folder, which is the same one for both.
             work = Path(folder) / 'run'
-            for option in ([], ['--vpi-path-delays']):
+            for option in ([], ['--vpi-delays']):
                 work.mkdir()
                 made = bounded_run.run([exe, '--tier=' + tier, *option, *options], cwd=work,
                                        timeout=120)
@@ -69,7 +69,7 @@ def main():
         failures = [f for f in pool.map(run, rows) if f]
     for failure in failures:
         print(failure, flush=True)
-    print(f'--vpi-path-delays: {len(rows) - len(failures)}/{len(rows)} runs are the same')
+    print(f'--vpi-delays: {len(rows) - len(failures)}/{len(rows)} runs are the same')
     return 1 if failures or not rows else 0
 
 

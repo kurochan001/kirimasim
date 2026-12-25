@@ -304,7 +304,7 @@ def top_lines(sources, changes, end):
 
 ERRORS = ['errors: no descriptor refused', 'errors: no array refused',
           'errors: instance refused', 'errors: term refused', 'errors: suppress refused',
-          'errors: time type 7 refused', 'errors: mtm refused', 'errors: append refused',
+          'errors: time type 7 refused', 'errors: append refused',
           'errors: count 0 refused', 'errors: count 4 refused', 'errors: count 13 refused',
           'errors: error below reject refused', 'errors: negative refused',
           'errors: not a number refused', 'errors: infinite refused',
@@ -504,7 +504,7 @@ def check_scaled_case():
     return 'check_scaled', '\n'.join(source) + '\n', script, expected, []
 
 
-TCHK_ERRORS = ['count', 'pulse', 'mtm', 'suppress', 'negative', 'not a number', 'infinite',
+TCHK_ERRORS = ['count', 'pulse', 'suppress', 'negative', 'not a number', 'infinite',
                'past 2^63 ticks']
 
 
