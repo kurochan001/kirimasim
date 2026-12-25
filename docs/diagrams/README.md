@@ -29,6 +29,7 @@ renderer, external fonts or scripts.
 - [Observing a nonblocking assignment](nba-observation.svg) follows a captured value through Active, NBA and Postponed in the [Reference Manual](../REFERENCE_MANUAL.md#hierarchy-procedures-and-scheduling).
 - [Checking a fused island](fusion-tier-check.svg) follows the generated write trace and the live VM reference in [Architecture](../ARCHITECTURE.md#checking-correctness-and-performance).
 - [Ibex / CoreMark runtime on December 26](ibex-coremark-2026-12-26.svg) compares [kirimasim 0.7.3 and Xezim 0.11.8](../BENCHMARKS.md#ibex-2026-12-26), with its JIT and with PGO + AOT, and the other simulators.
+- [Xezim 0.11.8 and kirimasim 0.7.3 native](daily25-xezim-2026-12-26.svg) compares four-state speed on the [fixed workloads](../BENCHMARKS.md#daily-2026-12-26) for two Xezim configurations.
 - [Ibex / CoreMark runtime on December 12 and 23](ibex-coremark-2026-12-23.svg) adds the [December 23 runs](../BENCHMARKS.md#ibex-2026-12-23) of kirimasim to the figure below.
 - [Ibex / CoreMark runtime](ibex-coremark-2026-12-12.svg) shows the medians of [seven configurations](../BENCHMARKS.md#p7-ibex-2026-12-12), including Xezim, grouped by state mode.
 - [Xezim and kirimasim native](daily25-xezim-2026-12-12.svg) compares four-state speed on the [fixed workloads](../BENCHMARKS.md#p7-daily-2026-12-12) where both engines matched the expected output.

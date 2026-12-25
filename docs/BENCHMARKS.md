@@ -77,6 +77,51 @@ Four-state native took 1.8% less time than Xezim's standard configuration althou
 
 All 70 timed full runs matched the five CRCs, firmware exit code 0 and final cycle 433,198. The one-minute load at the start and end of each accepted sample ranged from 2.32 to 7.81. [Samples, loads and hashes](measurements/2026-12-26/ibex-coremark.json)
 
+<a id="daily-2026-12-26"></a>
+
+### The 25 fixed workloads in four-state mode
+
+Times are in seconds, with Δ = median T(N) − median T(1) over five runs at each count. The speed is the Δ of Xezim divided by the Δ of kirimasim native on the same workload. Every run that counts printed the expected result. Xezim drops the UDP instance of `gate_udp` with a warning, as on December 12, so that workload is excluded.
+
+| Reference | Matched workloads | kirimasim native faster | Geometric mean of the speed | Range |
+| --- | ---: | ---: | ---: | --- |
+| Xezim 0.11.8, standard | 24 | 20 | 5.02× | 0.287× (`nba_burst`) to 101.74× (`casez_struct`) |
+| Xezim 0.11.8, PGO + AOT | 24 | 20 | 3.89× | 0.250× (`nba_burst`) to 68.91× (`casez_struct`) |
+
+![kirimasim 0.7.3 native speed relative to Xezim 0.11.8. Native was faster on 20 of 24 matched workloads. Its geometric mean speed was 5.02× Xezim speed. Against Xezim built with PGO and running with AOT, native was faster on 20, with a geometric mean of 3.89×.](diagrams/daily25-xezim-2026-12-26.svg)
+
+| Workload | N | kirimasim native Δ | Xezim Δ | Xezim PGO + AOT Δ | Native / Xezim speed | Native / PGO + AOT speed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `casez_struct` | 5,000,000 | 0.89929 | 91.49720 | 61.96942 | 101.744× | 68.909× |
+| `comb_chain` | 3,000,000 | 0.45167 | 15.41797 | 11.00334 | 34.135× | 24.361× |
+| `dyn_queue` | 4,000,000 | 1.50126 | 29.53807 | 18.30162 | 19.676× | 12.191× |
+| `fork_join` | 4,000,000 | 2.01985 | 23.08366 | 15.72979 | 11.428× | 7.788× |
+| `func_call` | 1,500,000 | 1.84282 | 11.78396 | 8.56783 | 6.395× | 4.649× |
+| `gate_udp` | 400,000 | 2.02253 | — | — | — | — |
+| `mem_rw` | 4,000,000 | 0.87496 | 1.80491 | 1.20172 | 2.063× | 1.373× |
+| `nba_burst` | 500,000 | 0.02675 | 0.00769 | 0.00668 | 0.287× | 0.250× |
+| `nba_shift` | 1,000,000 | 1.99547 | 3.55065 | 3.23742 | 1.779× | 1.622× |
+| `proc_wait` | 1,000,000 | 1.98951 | 8.93058 | 8.26581 | 4.489× | 4.155× |
+| `string_fmt` | 500,000 | 1.40920 | 40.70705 | 25.22716 | 28.887× | 17.902× |
+| `wide_arith` | 1,500,000 | 1.08670 | 0.68411 | 0.60631 | 0.630× | 0.558× |
+| `fourstate_mix` | 1,000,000 | 0.29842 | 9.45627 | 6.96076 | 31.688× | 23.325× |
+| `fifo_stream` | 200,000 | 0.12522 | 1.48815 | 1.02528 | 11.884× | 8.188× |
+| `uart_loopback` | 20,000 | 0.14384 | 0.61607 | 0.40292 | 4.283× | 2.801× |
+| `bus_fabric` | 150,000 | 0.26762 | 1.83812 | 1.33752 | 6.868× | 4.998× |
+| `hierarchy_fanout` | 100,000 | 2.31900 | 1.79166 | 1.70320 | 0.773× | 0.734× |
+| `event_fanout` | 50,000 | 0.43576 | 0.58554 | 0.53021 | 1.344× | 1.217× |
+| `word_boundary` | 4,000,000 | 1.77917 | 1.16395 | 1.18118 | 0.654× | 0.664× |
+| `wide_divide` | 80,000 | 0.05253 | 0.29639 | 0.29910 | 5.642× | 5.694× |
+| `packed_slice` | 1,500,000 | 0.69621 | 10.35562 | 7.59728 | 14.874× | 10.912× |
+| `memory_scatter` | 5,000,000 | 0.73814 | 0.84121 | 0.91354 | 1.140× | 1.238× |
+| `clock_domains` | 20,000 | 0.03685 | 0.09408 | 0.05995 | 2.553× | 1.627× |
+| `fourstate_arith` | 100,000 | 0.05019 | 0.47152 | 0.35373 | 9.396× | 7.048× |
+| `resolved_bus` | 50,000 | 0.07341 | 0.64922 | 0.43446 | 8.843× | 5.918× |
+
+Both configurations of Xezim were faster on `nba_burst`, `wide_arith`, `hierarchy_fanout` and `word_boundary`.
+
+The one-minute load ranged from 3.65 to 8.65. Six rounds with a load above 9 were repeated. [Individual samples and input hashes](measurements/2026-12-26/daily25.json)
+
 <a id="ibex-2026-12-23"></a>
 
 ## Ibex / CoreMark after the island changes (2026-12-23)

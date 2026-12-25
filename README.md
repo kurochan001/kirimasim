@@ -401,15 +401,14 @@ The [P7 exit measurements](docs/measurements/2026-12-19/p7-exit/README.md) show 
 <details>
 <summary>Comparison on 25 fixed workloads and other measurements</summary>
 
-**25 fixed workloads (four-state, 2026-12-12).** We used the difference between the median times at the full iteration count and at one iteration, with five runs each. Speeds are geometric means relative to the reference in each row. Native called generated C++ on 14 of 25 workloads. Xezim did not match the expected output on `gate_udp`, so we excluded that workload from its comparison.
+**25 fixed workloads (four-state, 2026-12-26).** We used the difference between the median times at the full iteration count and at one iteration, with five runs each. Speeds are geometric means relative to the reference in each row. Xezim did not match the expected output on `gate_udp`, so we excluded that workload.
 
-| Four-state reference | Matched workloads | Native faster | Native speed | VM speed |
-| --- | ---: | ---: | ---: | ---: |
-| kirimasim VM | 25 | 22 | 1.24× | 1.00× |
-| Icarus 14.0 devel | 25 | 25 | 2.75× | 2.22× |
-| Xezim 0.11.7 dev | 24 | 19 | 3.94× | 3.18× |
+| Four-state reference | Matched workloads | kirimasim native faster | Native speed |
+| --- | ---: | ---: | ---: |
+| Xezim 0.11.8 | 24 | 20 | 5.02× |
+| Xezim 0.11.8, PGO + AOT | 24 | 20 | 3.89× |
 
-[Per-workload chart and times](docs/BENCHMARKS.md#p7-daily-2026-12-12) · [Earlier results for the 25 workloads](docs/BENCHMARKS.md#v030-native-vm) · [Linux comparison with Lyra](docs/BENCHMARKS.md#ibex-coremark-linux-lyra-single-unit)
+[Per-workload chart and times](docs/BENCHMARKS.md#daily-2026-12-26) · [Comparison with the VM, Icarus and Verilator (2026-12-12)](docs/BENCHMARKS.md#p7-daily-2026-12-12) · [Earlier results for the 25 workloads](docs/BENCHMARKS.md#v030-native-vm) · [Linux comparison with Lyra](docs/BENCHMARKS.md#ibex-coremark-linux-lyra-single-unit)
 
 [SPI UVM regression](docs/BENCHMARKS.md#p7-g6) · [Parallel execution on CVA6](docs/BENCHMARKS.md#p7-exit) · [CoreMark before and after optimization](docs/BENCHMARKS.md#p15-coremark-2026-12-13)
 

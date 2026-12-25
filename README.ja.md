@@ -372,15 +372,14 @@ Apple M5 Max で、ビルドを除く起動から終了までの時間を各条�
 <details>
 <summary>固定 25 回路での比較とその他の測定</summary>
 
-**固定 25 回路（4 値、2026-12-12）**　規定回数と 1 回の実行時間を各 5 回測り、中央値の差を回路ごとに比較しました。速度比は各行の比較対象を 1 倍とした幾何平均です。生成 C++ が呼ばれたのは 14/25 回路です。Xezim との比較では出力が一致しなかった `gate_udp` を除きました。
+**固定 25 回路（4 値、2026-12-26）**　規定回数と 1 回の実行時間を各 5 回測り、中央値の差を回路ごとに比較しました。速度比は各行の比較対象を 1 倍とした幾何平均です。Xezim の出力が一致しなかった `gate_udp` は除きました。
 
-| 比較対象（4 値） | 回路数 | native が高速な回路数 | native の速度比 | VM の速度比 |
-| --- | ---: | ---: | ---: | ---: |
-| kirimasim VM | 25 | 22 | 1.24× | 1.00× |
-| Icarus 14.0 devel | 25 | 25 | 2.75× | 2.22× |
-| Xezim 0.11.7 dev | 24 | 19 | 3.94× | 3.18× |
+| 比較対象（4 値） | 回路数 | kirimasim native が高速な回路数 | native の速度比 |
+| --- | ---: | ---: | ---: |
+| Xezim 0.11.8 | 24 | 20 | 5.02× |
+| Xezim 0.11.8（PGO＋AOT） | 24 | 20 | 3.89× |
 
-[回路ごとの比較図と秒数](docs/BENCHMARKS.ja.md#p7-daily-2026-12-12) · [過去の 25 回路の測定](docs/BENCHMARKS.ja.md#v030-native-vm) · [Linux での Lyra を含む比較](docs/BENCHMARKS.ja.md#ibex-coremark-linux-lyra-single-unit)
+[回路ごとの比較図と秒数](docs/BENCHMARKS.ja.md#daily-2026-12-26) · [VM、Icarus、Verilator との比較（2026-12-12）](docs/BENCHMARKS.ja.md#p7-daily-2026-12-12) · [過去の 25 回路の測定](docs/BENCHMARKS.ja.md#v030-native-vm) · [Linux での Lyra を含む比較](docs/BENCHMARKS.ja.md#ibex-coremark-linux-lyra-single-unit)
 
 [UVM の SPI 回帰試験](docs/BENCHMARKS.ja.md#p7-g6) · [CVA6 の並列実行](docs/BENCHMARKS.ja.md#p7-exit) · [CoreMark の最適化前後](docs/BENCHMARKS.ja.md#p15-coremark-2026-12-13)
 
