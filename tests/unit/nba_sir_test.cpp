@@ -277,6 +277,19 @@ TEST(NbaSir, CallbackReturnRolesAndReferencesAreValidatedEvenInUnusedLayouts) {
         EXPECT_FALSE(valid(d));
     }
 }
+TEST(NbaSir, AWatchReturnsAnIntegralValueOrAString) {
+    for (const auto& [type, ok] : {std::pair{s::Type{s::TypeKind::String, 0}, true},
+                                   std::pair{s::Type{s::TypeKind::Real, 0}, false}}) {
+        auto d = completeDesign();
+        const auto from = s::SlotId{type.kind == s::TypeKind::String ? 5U : 6U};
+        auto& watch = d.subroutines[0];
+        watch.returnType = type;
+        watch.blocks[0].instrs[0] =
+            instruction(s::Op::Load, {s::Operand::slot(from)}, type, s::TempId{0});
+        std::get<s::NbaWatchEvent>(d.nbaLayouts[0].events[2]).edge = s::Edge::Any;
+        EXPECT_EQ(ok, bool{valid(d)});
+    }
+}
 TEST(NbaSir, TargetShapesRangesDomainsAndIndexArityAreChecked) {
     for (unsigned variant = 0; variant < 10; ++variant) {
         auto d = completeDesign();

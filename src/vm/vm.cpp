@@ -3914,7 +3914,7 @@ private:
                         kernel::MonitorSpec bound;
                         staticReadsOf(bodyOf(event.watch), bound);
                         const auto type = d_.subroutine(event.watch).returnType;
-                        bound.width = type.width;
+                        bound.width = sir::isIntegral(type) ? type.width : 64;
                         bound.domain = kernelDomain(sir::domainOf(type));
                         bound.stringValue = type.kind == sir::TypeKind::String;
                         bound.edge = kernelEdge(event.edge);

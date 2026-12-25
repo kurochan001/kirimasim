@@ -97,10 +97,11 @@ std::vector<VerifyError> verifyNbaLayouts(const Design& d) {
             for (const auto& var : sub.frame)
                 if (var.home == FrameHome::Capture || var.captureSource != kNone)
                     bad("callback cannot borrow enclosing frame rows");
-            if (!isIntegral(sub.returnType) || sub.returnType.width == 0 ||
-                (guard && sub.returnType.width != 1))
+            const bool string = !guard && sub.returnType.kind == TypeKind::String;
+            if (!string && (!isIntegral(sub.returnType) || sub.returnType.width == 0 ||
+                            (guard && sub.returnType.width != 1)))
                 bad(guard ? "iff callback must return one integral bit"
-                          : "watch callback must return an integral value");
+                          : "watch callback must return an integral value or a string");
         };
         if (layout.events.empty()) bad("needs at least one event item");
         for (const auto& item : layout.events) {

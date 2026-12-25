@@ -125,8 +125,7 @@ NbaEventRegistration Scheduler::registerNbaEvent(ProcessId origin, NbaTicket pay
                 }
             } else if (const auto* spec = std::get_if<MonitorSpec>(&item)) {
                 if (spec->implicitContainer || spec->eval == nullptr || spec->untilTrue ||
-                    (spec->domain != Domain::Two && spec->domain != Domain::Four &&
-                     spec->domain != Domain::Real) ||
+                    (spec->domain == Domain::Handle && !spec->stringValue) ||
                     (spec->domain != Domain::Real && spec->width == 0))
                     return {{}, NbaError::InvalidValue};
                 for (const auto& part : spec->slots)
