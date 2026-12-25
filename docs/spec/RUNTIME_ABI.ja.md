@@ -560,16 +560,16 @@ fatal、文面が同じ明示的・暗黙の error、取り消された遅延ア
 
 版 2 は版 1 の先頭部分の後に `kirima_status (*expr)(kirima_context*, uint32_t expression, const uint64_t* states)` を追加する。`states` は最下位の側から項ごとに 2 ビットずつ詰め、0 は偽、1 は真、2 は不定とする。評価されなかった項の値は無視する。カーネルが分類して飽和加算し、`KIRIMA_DONE` を返す。不正な番号では加算せず `KIRIMA_ERROR` を返す。`code.expr` を生成するモジュールだけが版 2 を要求する。検査用の再実行では隔離した記録にだけ加える。
 
-#### 静的アイランドのレベル関数（P15 M1、サービス 24、版 1）
+#### 静的アイランドのレベル関数（P15 M1、サービス 24、版 2）
 
 ```c
 #define KIRIMA_SERVICE_LEVEL 24u
-#define KIRIMA_LEVEL_VERSION 1u
+#define KIRIMA_LEVEL_VERSION 2u
 #define KIRIMA_LEVEL_KERNEL 0u
 #define KIRIMA_LEVEL_UNWATCHED UINT32_MAX
 #define KIRIMA_LEVEL_QUEUED (UINT32_MAX - 1u)
-typedef struct kirima_level_api_v1 { uint32_t table_bytes; } kirima_level_api_v1;
-typedef struct kirima_level_batch_v1 {
+typedef struct kirima_level_api_v2 { uint32_t table_bytes; } kirima_level_api_v2;
+typedef struct kirima_level_batch_v2 {
     uint64_t *domains[2];
     const uint64_t *offsets;
     const uint32_t *direct;
@@ -577,33 +577,36 @@ typedef struct kirima_level_batch_v1 {
     uint64_t writes, changes;
     kirima_context *ctx;
     const kirima_kernel_api *kernel;
-    uint32_t island;
-} kirima_level_batch_v1;
-typedef struct kirima_level_function_v1 {
-    uint32_t island, level, member_count;
+    uint32_t island, member;
+    uint64_t window, done;
+} kirima_level_batch_v2;
+typedef struct kirima_level_function_v2 {
+    uint32_t island, level, member_count, cyclic;
     const uint32_t *members;
-    uint64_t (*evaluate)(kirima_level_batch_v1 *, uint64_t members);
-} kirima_level_function_v1;
-typedef struct kirima_level_mark_v1 {
+    uint64_t (*evaluate)(kirima_level_batch_v2 *, uint64_t members);
+} kirima_level_function_v2;
+typedef struct kirima_level_mark_v2 {
     uint64_t bits, members;
     uint32_t function;
-} kirima_level_mark_v1;
-typedef struct kirima_level_module_v1 {
+} kirima_level_mark_v2;
+typedef struct kirima_level_module_v2 {
     kirima_clock_module_v2 prefix;
     kirima_service_requirement service;
     uint32_t function_count, slot_count;
-    const kirima_level_function_v1 *functions;
+    const kirima_level_function_v2 *functions;
     const uint32_t *first;
-    const kirima_level_mark_v1 *marks;
-} kirima_level_module_v1;
+    const kirima_level_mark_v2 *marks;
+} kirima_level_module_v2;
 ```
 
-版 2 のクロック記述子の後に置く、省略できる末尾部分とする。使わない前方の項目は 0 とする。必須サービスには載せない。古いモジュール、短い表、対応しない版では通常の入口を使う。
+版 2 のクロック記述子の後に置く、省略できる末尾部分とする。使わない前方の項目は 0 とする。必須サービスには載せない。古いモジュール、短い表、対応しない版では通常の入口を使う。版 2（2026-12-26）で帰還ループを加えた。版 2 のホストは版 1 の関数を実行しない。
 
-- **関数。** それぞれ、一つの島の同じレベルにある最大 64 メンバーのプロセス行をプロセス順に持つ。一つの島の関数は隣り合わせに置き、レベル順、同じレベルでは先頭のメンバー順に並べる。`evaluate` は、渡されたビットのメンバーを行の順に実行し、完了したメンバーのビットを返す。カーネルを通した書き込みの後で `kernel->ending` が真なら、すぐに戻る。
-- **印。** `first` はカーネルのスロット番号で引く `slot_count` + 1 個の値とする。スロットの印は、`bits` の変化が起こす `function` の `members` を示す。ホストは準備のときに、印を登録済みの待ちと、行をメンバーの島・レベル・順序と比べ、違えばその島では使わない。64 ビットを超えるスロットと要素が複数のスロットは、レベル関数が書かないので印を持たない。
+- **関数。** それぞれ、一つの島の同じレベルにある最大 64 メンバーのプロセス行をプロセス順に持つ。`cyclic` は、帰還ループのメンバーの関数なら 1、それ以外なら 0 とし、一つの関数に両方を入れない。一つの島の関数は隣り合わせに置き、レベル、`cyclic`、先頭のメンバーの順に並べる。`evaluate` は、渡されたビットのメンバーを行の順に実行し、完了したメンバーのビットを返す。カーネルを通した書き込みの後で `kernel->ending` が真なら、すぐに戻る。
+- **ループ。** `cyclic` が 1 の関数は引数を使わない。メンバーを行の順に一度だけ見て、その時点で自分の `ready` の語と `window` の両方にビットがあるものを実行する。実行前に行を `member` に入れ、実行後に `ready` のビットを消して `done` に立て、最後に `done` を返す。ホストは呼び出し前に `done` を 0 にする。カーネルを通した書き込みの間に、`window` からビットを除くことがある。
+- **印。** `first` はカーネルのスロット番号で引く `slot_count` + 1 個の値とする。スロットの印は、`bits` の変化が起こす `function` の `members` を示す。ホストは準備のときに、印を登録済みの待ちと、行をメンバーの島・レベル・順序と比べ、違えばその島では使わない。64 ビットを超えるスロットと要素が複数のスロットは、変わる値がすべてカーネルを通るので印を持たない。
 - **書き込み。** `domains` と `offsets` でスロットの語の位置を求める。`direct` はスロットごとに、`KIRIMA_LEVEL_KERNEL`、待つものがなければ `KIRIMA_LEVEL_UNWATCHED`、一つの島のレベル関数だけが待つならその島の番号に 1 を足した値を持つ。`island` は、Active の待ち行列が空の間は実行中の島の番号に 1 を足した値、それ以外では `KIRIMA_LEVEL_QUEUED` とする。値が変わらない書き込みは `writes` に 1 を足す。変わる値は、`direct` が `KIRIMA_LEVEL_UNWATCHED` か `island` と等しければ直接書き、`writes` と `changes` に 1 を足し、関数ごとに 1 語の `ready` に印を付ける。それ以外の変わる値は `kernel->write` に渡す。その回数はカーネルが数え、`island` が変わることもある。
-- **寿命。** ポインタはすべて呼び出しの間だけ借りる。ホストは渡すビットを呼び出し前に `ready` から消し、呼び出し後にそのメンバーを待ち状態に戻す。
+- **自分の書き込み。** メンバーは、実行が終わるまで `ready` のビットを残す。そのため自分の書き込みでは起きない。ループ以外の関数のビットは、呼び出し後にホストが消す。
+- **寿命。** ポインタはすべて呼び出しの間だけ借りる。ホストは呼び出し後にメンバーを待ち状態に戻す。ほかの観測者とスロットを共有するループのメンバーは、カーネルを通した次の書き込みの前に戻す。
 
 ### 4.3 再開関数とフレーム
 

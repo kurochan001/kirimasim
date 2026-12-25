@@ -70,7 +70,7 @@ const void* queryService(std::uint32_t id, std::uint32_t version) noexcept {
             return version == KIRIMA_VARIABLE_SITE_VERSION ? &api : nullptr;
         }
         case KIRIMA_SERVICE_LEVEL: {
-            static constexpr kirima_level_api_v1 api{sizeof(kirima_level_api_v1)};
+            static constexpr kirima_level_api_v2 api{sizeof(kirima_level_api_v2)};
             return version == KIRIMA_LEVEL_VERSION ? &api : nullptr;
         }
         case KIRIMA_SERVICE_CODE_COVERAGE: {

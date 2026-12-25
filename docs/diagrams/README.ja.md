@@ -19,6 +19,7 @@
 - [実行層と共有カーネル](execution-tiers.ja.svg)は、ソース・保存済み SIR の入力、キャッシュ、VM への切り替えを示します。
 - [VM と native の計測](native-cache-runs.ja.svg)は、単発と繰り返し実行の比較に初回ビルドをどう含めるかを示します。[ユーザーマニュアル](../USER_MANUAL.ja.md#native-workflow)
 - [静的アイランドのレベル](static-island-levels.ja.svg)は、[アーキテクチャ](../ARCHITECTURE.ja.md#static-islands)で通常の経路とレベル関数を比べます。
+- [レベル関数の中の帰還ループの周回](level-function-loop.ja.svg)は、1 つのループの各周回を、[提案書](../notes/loop-level-functions-proposal.ja.md#2-帰還ループの周回)と[アーキテクチャ](../ARCHITECTURE.ja.md#static-islands)で順に示します。
 - [ほかのシミュレータが通し、kirimasim が通せないテスト](feature-gaps-2026-12-24.ja.svg)は、[機能の比較](../notes/feature-gaps.ja.md)で本数を機能ごとに示します。
 - [VPI が配列を読む順序](vpi-array-order.ja.svg)は、[ユーザーマニュアル](../USER_MANUAL.ja.md#vpi-プラグインから配列を読む)の例が読む要素に番号を付けて示します。
 - [ノンブロッキング代入の観測](nba-observation.ja.svg)は、取り込んだ値を Active、NBA、Postponed の順で追います。[リファレンスマニュアル](../REFERENCE_MANUAL.ja.md#階層手続きスケジューリング)

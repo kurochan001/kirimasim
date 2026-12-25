@@ -281,20 +281,38 @@ region and verify the fallback counts for negative controls.
 
 When whole-design fusion does not apply, group the qualifying members of
 one island and level, in process order, into generated functions of at
-most 64 members. A qualifying member is an acyclic `cont`, `comb` or
-`comb-at` without a frame, a call, a loop or an array element access,
-whose scalars have at most 64 bits, whose triggers are fixed ranges
-without an edge or a guard, and which writes no range it waits for. Its
-destinations are variables, or nets that verified SIR writes with an
-ordinary store, whole or in a constant part.
+most 64 members. The members of feedback loops form functions of their
+own, after those of the other members of the level. A qualifying member
+is a `cont`, `comb` or `comb-at` that
+
+- has no frame, and a generated body without a loop, which may call
+  functions;
+- waits for fixed ranges without an edge or a guard;
+- names only integral signals of at most 4,096 64-bit words;
+- writes no range it waits for, if it is a `cont`.
+
+A store in a level function may update the slot and mark the woken
+members itself only when all of the following hold. Any other changed
+value goes through the kernel at that point.
+
+- The slot has one element of at most 64 bits. It is a variable, or a net
+  that verified SIR writes with an ordinary store.
+- The Active queue is empty.
+- Every wait on the slot belongs to a level function of the same island.
+  When another observer registers on a slot, use the kernel for that slot
+  from then on.
 
 Keep the reference order of members, levels and waits. Evaluate members
-outside the functions at their own place. A store in a level function may
-update the slot and mark the woken members itself only while the Active
-queue is empty and every wait on the slot belongs to a level function of
-the same island. Any other changed value goes through the kernel at that
-point. When another observer registers on a slot, use the kernel for that
-slot from then on.
+outside the functions at their own place. A member does not wait while it
+runs, so its own stores do not wake it.
+
+In a feedback loop, keep the rounds of the ordinary path. A round
+evaluates the woken members in process order. A store wakes a later
+member for the same round and an earlier one for the next. Let a member
+that waits for a later round when the functions take over, or that a
+kernel write wakes for another round than the current one, run from the
+island's queue at its place. Evaluate the last two rounds that
+`--max-scc-iter` allows on the ordinary path.
 
 Use the ordinary path at time zero and whenever an observer, a held
 value, race exploration, parallel evaluation, code coverage or a
@@ -478,8 +496,8 @@ name, the number of writer processes alone or an unset multi-driver flag.
   resolvers, implicit drivers and dynamic or overlapping destinations must be
   accounted for. Reject multiple drivers even if their bit ranges are disjoint.
   A part-select of a wider net or a dynamic index is ineligible.
-  In a level function a constant part is eligible when verified SIR writes
-  it with an ordinary store and no other process writes the same bits.
+  In a level function a part, also one at a run-time position, is eligible
+  when verified SIR writes it with an ordinary store.
 - Require ordinary default drive strength and no strength observation or
   propagation, strength edge, resistive path, charge or separate resolution
   state. The stored value and the outcome of driving Z must equal ordinary

@@ -43,10 +43,10 @@ const kirima_clock_domain_v2* attachClock(const sir::Design& d, const kirima_mod
 
 // The kernel compares the tables with the waits of the run when it first uses
 // them (Scheduler::bindLevels).
-const kirima_level_module_v1* attachLevels(const kirima_module_table* base) {
+const kirima_level_module_v2* attachLevels(const kirima_module_table* base) {
     const auto* api = kirima_get_kernel_api();
-    if (base->table_bytes < sizeof(kirima_level_module_v1) || !api->query_service) return nullptr;
-    const auto& ext = *reinterpret_cast<const kirima_level_module_v1*>(base);
+    if (base->table_bytes < sizeof(kirima_level_module_v2) || !api->query_service) return nullptr;
+    const auto& ext = *reinterpret_cast<const kirima_level_module_v2*>(base);
     return ext.service.id == KIRIMA_SERVICE_LEVEL && ext.service.version == KIRIMA_LEVEL_VERSION &&
                    ext.function_count && ext.functions && ext.first && ext.marks
                ? &ext

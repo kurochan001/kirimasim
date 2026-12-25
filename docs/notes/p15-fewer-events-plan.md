@@ -52,6 +52,8 @@ For each circuit, compare 1, 2, 4 and 8 threads against its own one-thread basel
 
 **M1.** The [generator](../spec/CODEGEN_SPEC.md#member-level-fallback-in-a-static-island-p15-m1) can select a body independently even when another member of the same feedback loop stays on the VM. The scheduler still checks every iteration. Mixed islands stay unfused. Native execution also supports multiple independent regions, [`always @*` under the conditions of `always_comb`](comb-at-islands-proposal.md) and consecutive zero-delay NBA issues across clocked members.
 
+**M1, level functions.** One generated function runs the awake processes of one island and level ([proposal and result](level-functions-proposal.md), 2026-12-23). Since 2026-12-26 the functions also hold the processes of feedback loops, array elements, wide values and calls ([proposal and result](loop-level-functions-proposal.md)). Ibex took 21% and then another 22% fewer host instructions in four-state mode. Clocked processes are the next step.
+
 **M2.** A [single generated call](../spec/SCHEDULER_SPEC.md#one-generated-entry-for-a-closed-clock-domain-p15-m2) can handle 2–64 clocked copies on the same rising edge and a chain of combinational copies from one NBA target. The limit is 65 members in total and 64 bits per value. If the runtime cannot establish the order of effects or rule out interference, it keeps the event path.
 
 In the [CoreMark checks](../BENCHMARKS.md#p15-coremark-2026-12-13), the M1 change raised the generated share on two-state CVA6 to 91.56%. Ibex already ran every island member in generated code. Neither design took the M2 single entry. The Ibex R1 and 1.40% targets remain open. P7 can close before Ibex reaches 1.40%.
@@ -123,6 +125,8 @@ On 2026-12-19 the maintainer asked for an analysis of how Verilator and Xezim ga
 | S3 | **Skipping a clocked member whose inputs did not change** since its last evaluation | A count in M3; the trial in M4, after the counter decision | The member has no side effect, its last result still stands (no other writer, no `force`), and no observer sees the evaluation or the assignment that is left out. The order of the remaining NBAs is unchanged |
 | S4 | **One generated body for equal instances**, which receives the places of its slots | M3, beside the [GEMM work](#gemm) | The instances have the same operations and widths; parameters and constants that differ stay separate. Code is shared in pieces that need no result from outside in between, so that the reference order between members stands |
 | S5 | **Larger groups**: one activity check for several members, and tasks for worker threads merged until their work exceeds the cost of waking a worker | M4 | Everything the reference order requires between members is kept, as in "Whole active ranges" and the [parallel execution plan](p6-parallel-execution-plan.md) |
+
+**S2 after its count (2026-12-26):** not continued now. `--state=2` never tests an input for X or Z, so it bounds the gain from above. On Ibex, 0.7.3 took 1.3% fewer instructions and 2.6% less time with it ([details](loop-level-functions-proposal.md#8-the-count-for-trial-s2)). CVA6 was not counted.
 
 ### Why these five
 

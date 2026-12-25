@@ -72,11 +72,11 @@ Some ideas the design is built on:
 
 ### How a static island runs
 
-A static island groups combinational processes that depend on each other. Each process gets a level: it reads only signals written at lower levels. The kernel evaluates the woken processes in level order, and within a level in source process order. A process then reads settled values instead of running again for each input that changes.
+A static island groups combinational processes that depend on each other. Each process gets a level: it reads only signals written at lower levels. The kernel evaluates the woken processes in level order, and within a level in source process order. A process then reads settled values instead of running again for each input that changes. Processes that form a feedback loop share a level and run in rounds until nothing changes.
 
 [![Four processes in three levels. The ordinary path takes four processes from a queue. Level functions make three calls.](diagrams/static-island-levels.svg)](diagrams/static-island-levels.svg)
 
-Since 0.7.2, `--tier=native` generates one function for up to 64 processes of a level. A store in a level function marks the processes it wakes in a bit mask, so they do not pass through the queue. The other path stays available, and the kernel chooses for each run of the island:
+Since 0.7.2, `--tier=native` generates one function for up to 64 processes of a level. A store in a level function marks the processes it wakes in a bit mask, so they do not pass through the queue. Version 0.7.3 leaves feedback loops, array elements, calls and signals wider than 64 bits out of these functions; the current source takes them in. The other path stays available, and the kernel chooses for each run of the island:
 
 | Situation | Path |
 | --- | --- |
@@ -84,10 +84,10 @@ Since 0.7.2, `--tier=native` generates one function for up to 64 processes of a 
 | VM run, or time 0 | One process at a time |
 | VPI plugin, forced value, clocking block, code coverage, `--race-check`, `--max-wall-time` or `--sim-threads` above 1 | One process at a time |
 | Other Active work waits and fewer than four processes of the island are awake | One process at a time |
-| Process with a loop, a call, an array element or a signal wider than 64 bits | That process alone, at its place in the order |
+| Process whose own code has a loop, or that uses a signal of more than 4,096 64-bit words | That process alone, at its place in the order |
 | `--tier-check` | One process at a time, and each function is compared with the VM |
 
-Values, evaluation order and counters are the same on both paths. The gain grows with the number of processes that wake in one run of the island. Ibex, with 831 processes in one island, gains most. [See which path your design takes](USER_MANUAL.md#read-the-tier-report) · [Rules](spec/CODEGEN_SPEC.md#level-functions-in-a-static-island-p15-m1) · [Measurements](notes/level-functions-proposal.md#result-2026-12-23)
+Values, evaluation order and counters are the same on both paths. The gain grows with the number of processes that wake in one run of the island. Ibex, with 831 processes in one island, gains most. [See which path your design takes](USER_MANUAL.md#read-the-tier-report) · [Rules](spec/CODEGEN_SPEC.md#level-functions-in-a-static-island-p15-m1) · Measurements of the [first version](notes/level-functions-proposal.md#result-2026-12-23) and of [feedback loops](notes/loop-level-functions-proposal.md)
 
 ### Feedback between generated code and the VM
 

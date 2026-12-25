@@ -777,7 +777,7 @@ public:
     /// outlives the run. `rows` gives the process of each SIR process, or
     /// kNone. Tables that disagree with an island's processes and waits leave
     /// that island on the ordinary path.
-    void bindLevels(const kirima_level_module_v1& module, std::vector<ProcessId> rows,
+    void bindLevels(const kirima_level_module_v2& module, std::vector<ProcessId> rows,
                     bool (*ready)(void*), void* host, bool run);
     /// Whether every island's tables agree with its processes and waits.
     [[nodiscard]] bool levelsAgree();
@@ -2641,9 +2641,10 @@ private:
     std::vector<std::uint32_t> freeBatches_;
     std::uint32_t runningBatch_ = UINT32_MAX;
     std::uint64_t islandOrder_ = 0;
+    /// The slots that changed in the last two rounds that the limit allows.
     struct IterationHistory {
-        std::uint64_t time = UINT64_MAX, round = 0;
-        std::vector<SlotId> previous, current;
+        std::uint64_t time = UINT64_MAX;
+        std::vector<SlotId> previous, last;
     };
     std::vector<IterationHistory> iterationHistory_;
     std::vector<std::string> iterationNames_;

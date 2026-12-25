@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" role="img" aria-labelledby="title description" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">1 つの帰還ループを 2 周で評価する</title>
+  <desc id="description">3 つのプロセスがループを作っています。A は a と z から x を、B は x と b から y を、C は y と c から z を計算します。最初は a、b、c がすべて 0 です。b が 1 になると、B だけが起きます。1 周目で B は y を 1 にし、後にある C に印を付けます。C は同じ呼び出しの中で動き、z を 1 にして、前にある A に印を付けます。A は 2 周目を待ちます。2 周目で A は x を計算し直しますが、0 のままです。印がなくなり、ループは収束しました。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-size: 17px; fill: #152a37; }
+    .title { font-size: 26px; font-weight: 700; }
+    .label { font-size: 18px; font-weight: 650; text-anchor: middle; }
+    .left { text-anchor: start; }
+    .code { font-family: ui-monospace, Menlo, Consolas, 'Hiragino Sans', monospace; font-size: 16px; text-anchor: middle; white-space: pre; }
+    .note { font-size: 16px; fill: #3d5361; }
+    .mid { text-anchor: middle; }
+    .band { fill: #f1f5f7; }
+    .member { fill: #fff; stroke: #7f95a3; stroke-width: 1.5; }
+    .off { fill: #fff; stroke: #c3d0d8; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .fn { fill: #e4f5f3; stroke: #68a7a0; stroke-width: 1.5; }
+    .link { stroke: #476274; fill: none; stroke-width: 2.2; marker-end: url(#arrow); }
+  </style>
+  <rect x="1" y="1" width="998" height="518" rx="16" fill="#fff" stroke="#d8e3e8"/>
+  <text x="32" y="46" class="title">1 つの帰還ループを 2 周で評価する</text>
+  <text x="32" y="77" class="note">a、b、c が 0 の状態から、b が 1 になったとき</text>
+  <rect x="200" y="110" width="220" height="56" rx="10" class="member"/>
+  <text x="310" y="144" class="code">A:  x = a &amp; z</text>
+  <rect x="460" y="110" width="220" height="56" rx="10" class="member"/>
+  <text x="570" y="144" class="code">B:  y = x ^ b</text>
+  <rect x="720" y="110" width="220" height="56" rx="10" class="member"/>
+  <text x="830" y="144" class="code">C:  z = y | c</text>
+  <path class="link" d="M420 138 H456"/>
+  <path class="link" d="M680 138 H716"/>
+  <path class="link" d="M830 166 V192 H310 V170"/>
+  <rect x="184" y="236" width="772" height="92" rx="12" class="band"/>
+  <text x="32" y="276" class="label left">1 周目</text>
+  <text x="32" y="300" class="note">1 回の呼び出し</text>
+  <rect x="200" y="250" width="220" height="64" rx="10" class="off"/>
+  <text x="310" y="288" class="code">起きていない</text>
+  <rect x="460" y="250" width="220" height="64" rx="10" class="fn"/>
+  <text x="570" y="276" class="label">B 実行</text>
+  <text x="570" y="301" class="note mid">y = 1：C に印</text>
+  <rect x="720" y="250" width="220" height="64" rx="10" class="fn"/>
+  <text x="830" y="276" class="label">C 実行</text>
+  <text x="830" y="301" class="note mid">z = 1：A に印</text>
+  <rect x="184" y="362" width="772" height="92" rx="12" class="band"/>
+  <text x="32" y="402" class="label left">2 周目</text>
+  <text x="32" y="426" class="note">1 回の呼び出し</text>
+  <rect x="200" y="376" width="220" height="64" rx="10" class="fn"/>
+  <text x="310" y="402" class="label">A 実行</text>
+  <text x="310" y="427" class="note mid">x は 0 のまま</text>
+  <rect x="460" y="376" width="220" height="64" rx="10" class="off"/>
+  <text x="570" y="414" class="code">起きていない</text>
+  <rect x="720" y="376" width="220" height="64" rx="10" class="off"/>
+  <text x="830" y="414" class="code">起きていない</text>
+  <path class="link" d="M680 282 H716"/>
+  <path class="link" d="M830 314 V352 H310 V372"/>
+  <text x="570" y="346" class="note mid">前：次の周</text>
+  <text x="698" y="230" class="note mid">後ろ：同じ呼び出しの中</text>
+  <text x="32" y="496" class="note">印がなくなり、ループは収束しました。プロセスの実行順は、通常の経路と同じです。</text>
+</svg>

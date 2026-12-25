@@ -577,11 +577,19 @@ public:
     // generated function reports that a write through the kernel ended the run.
     std::string emitLevel(sir::ProcessId id, const std::vector<std::uint32_t>& words,
                           const std::vector<std::string>& marks) {
-        if (!acyclic(std::nullopt)) return {};
+        if (!acyclic(std::nullopt) || (!planPackedReads() && !planWideStorage())) return {};
         fusedWords_ = &words;
         levelMarks_ = &marks;
         planRepeatedReads();
-        out_ << "inline bool level_member" << id.index() << "(kirima_level_batch_v1& batch) {\n";
+        for (const auto& block : blocks_)
+            for (const auto& in : block.instrs)
+                if (in.op == Op::Call && !function(in.operands.front().asSubroutine()).steps)
+                    return {};
+        out_ << "inline bool level_member" << id.index() << "(kirima_level_batch_v2& batch) {\n"
+             << "  [[maybe_unused]] auto* ctx=batch.ctx;\n"
+                "  [[maybe_unused]] kirima_model_activation f{batch.kernel,"
+             << id.index() << ",0,nullptr,nullptr};\n";
+        if (wideWords_) out_ << "  uint64_t w[" << wideWords_ << "];\n";
         declareTemps();
         for (std::size_t b = 0; b < blocks_.size(); ++b) {
             if (blocks_.size() > 1) out_ << "b" << b << ":;\n";
@@ -594,8 +602,36 @@ public:
 
 private:
     const std::vector<std::string>* levelMarks_ = nullptr;  ///< By kernel slot.
-    std::vector<bool> emitted_;                             ///< By block; empty emits every block.
-    std::vector<bool> tokens_;                              ///< By token; empty serves every entry.
+    // How a statement of the body gives up: the run has ended or failed.
+    std::string leave(std::string_view status) const {
+        if (levelMarks_) return "return false;";
+        return "return " + std::string(status) + ";";
+    }
+    std::uint32_t elementWords(const sir::Slot& slot) const {
+        return (slot.type.width + 63) / 64 * (sir::isFourState(slot.type) ? 2 : 1);
+    }
+    // A signal of one element and at most 64 bits, which a level function can
+    // write itself.
+    bool levelTarget(const Operand& target) const {
+        const auto& slot = d_.slot(target.asSlot());
+        return scalar(slot.type) && slot.dims.empty() && slot.viewOf == sir::kNone &&
+               target.firstElem == 0 && target.numElems <= 1 &&
+               (slot.kind == sir::SlotKind::Var || slot.kind == sir::SlotKind::Wire);
+    }
+    void levelStore(const Operand& target, std::string_view lsb, std::string_view width,
+                    std::string_view v) {
+        const auto index = fusedWords_->at(target.id);
+        const auto& marks = (*levelMarks_)[index];
+        // A part keeps its position; the marks depend only on the bits that
+        // changed.
+        out_ << "  {\n    uint64_t changed=0;\n    if (!level_store<"
+             << sir::isFourState(d_.slot(target.asSlot()).type) << ',' << approximateTwo_
+             << ">(batch," << index << ',' << lsb << ',' << width << ',' << v
+             << ",changed)) return false;\n"
+             << (marks.empty() ? "" : "    if (changed) {" + marks + "}\n") << "  }\n";
+    }
+    std::vector<bool> emitted_;  ///< By block; empty emits every block.
+    std::vector<bool> tokens_;   ///< By token; empty serves every entry.
     std::vector<std::pair<std::uint32_t, std::string>> failed_;
     bool emits(std::size_t b) const { return emitted_.empty() || emitted_[b]; }
 
@@ -701,10 +737,10 @@ private:
         integerLocals_ = canUseIntegerLocals();
         if (!integerLocals_) {
             if (!types_.empty()) out_ << "  W4 t[" << types_.size() << "];\n";
-        } else if (!fusedWords_) {
+        } else if (!fusedWords_ || levelMarks_) {
             // The host installs this table once for the activation. Reuse
             // its address, never a slot value or the result of ending().
-            out_ << "  const auto* k=f.kernel;\n";
+            out_ << "  [[maybe_unused]] const auto* k=f.kernel;\n";
         }
     }
 
@@ -986,9 +1022,14 @@ private:
         if (read) {
             const bool four = sir::isFourState(slot.type);
             out_ << "t[" << in.result.index() << "]=" << (fourResult(in.type) ? "" : "to2(")
-                 << "e ? load(ctx,f," << id << ",*e," << target.lsb << "," << width << ","
-                 << (four ? 2 : 1) << "," << four << ") : allX(" << in.type.width << ")"
-                 << (fourResult(in.type) ? "" : ")") << "; }\n";
+                 << "e ? load("
+                 << (levelMarks_
+                         ? "level_words(batch," + std::to_string(four) + "," + std::to_string(id) +
+                               ",*e*uint64_t{" + std::to_string(elementWords(slot)) + "})"
+                         : "ctx,f," + std::to_string(id) + ",*e")
+                 << "," << target.lsb << "," << width << "," << (four ? 2 : 1) << "," << four
+                 << ") : allX(" << in.type.width << ")" << (fourResult(in.type) ? "" : ")")
+                 << "; }\n";
             return true;
         }
         const auto& rhs = ops.back();
@@ -1007,11 +1048,15 @@ private:
             span = "at->n";
         }
         if (!sir::isFourState(slot.type) || approximateTwo_) out_ << "v=to2(v); ";
+        if (levelMarks_ && bits && levelTarget(target)) {
+            levelStore(target, offset, span, "v");
+            out_ << " } } } }\n";
+            return true;
+        }
         out_ << "const uint64_t words[]={v.a,v.b}; f.kernel->"
              << (nba ? "schedule_nba(ctx,f.process," : "write(ctx,") << id << ",*e," << offset
              << "," << span << ",words" << (nba ? ",0" : "") << "); "
-             << (inPart_ ? "if(f.kernel->ending(ctx)) return;"
-                         : "if(f.kernel->ending(ctx)) return KIRIMA_STOP;")
+             << "if(f.kernel->ending(ctx)) " << (inPart_ ? "return;" : leave("KIRIMA_STOP"))
              << (bits ? " } }" : "") << " } }\n";
         return true;
     }
@@ -1022,22 +1067,18 @@ private:
         const auto& slot = d_.slot(target.asSlot());
         const auto width = target.width ? target.width : slot.type.width;
         if (!sir::isIntegral(slot.type)) return false;
-        if (fusedWords_) {
+        if (levelMarks_ && in.op == Op::Store && levelTarget(target)) {
+            levelStore(target, std::to_string(target.lsb), std::to_string(width),
+                       value(in.operands.back()));
+            return true;
+        }
+        if (fusedWords_ && !levelMarks_) {
             const auto index = fusedWords_->at(target.id);
             if (in.op == Op::Load) {
                 const auto plane = sir::isFourState(slot.type) ? '1' : '0';
                 loadField(in.result.index(), target, 0, target.lsb, width, !fourResult(in.type),
                           "batch.domains[" + std::string(1, plane) + "]+batch.offsets[" +
                               std::to_string(index) + "]");
-            } else if (levelMarks_) {
-                // A constant part keeps its position; the marks depend only
-                // on the bits that changed.
-                const auto& marks = (*levelMarks_)[index];
-                out_ << "  {\n    uint64_t changed=0;\n    if (!level_store<"
-                     << sir::isFourState(slot.type) << ',' << approximateTwo_ << ">(batch," << index
-                     << ',' << target.lsb << ',' << width << ',' << value(in.operands.back())
-                     << ",changed)) return false;\n"
-                     << (marks.empty() ? "" : "    if (changed) {" + marks + "}\n") << "  }\n";
             } else {
                 out_ << "  fused_store<" << width << ',' << sir::isFourState(slot.type) << ','
                      << approximateTwo_ << ">(batch," << index << ',' << fusedMember_ << ','
@@ -1050,7 +1091,14 @@ private:
         if (!elem) return indexedStorage(in, slot);
         const std::string where = std::to_string(slots_[target.id]) + "," + std::to_string(*elem);
         if (in.op == Op::Load || in.op == Op::LoadElem) {
-            const std::string source = (integerLocals_ ? "ctx,k," : "ctx,f,") + where;
+            const std::string words =
+                levelMarks_
+                    ? "level_words(batch," + std::to_string(sir::isFourState(slot.type)) + "," +
+                          std::to_string(slots_[target.id]) + "," +
+                          std::to_string(std::uint64_t{*elem} * elementWords(slot)) + ")"
+                    : (integerLocals_ ? "k" : "f.kernel") + ("->slot_words(ctx," + where) + ")";
+            const std::string source =
+                levelMarks_ ? words : (integerLocals_ ? "ctx,k," : "ctx,f,") + where;
             if (width <= 64) {
                 if (countedSlot_ == target.asSlot()) {
                     out_ << "  if constexpr (Mode != 0) t[" << in.result.index() << "] = "
@@ -1068,10 +1116,9 @@ private:
                             guard_->push_back(
                                 sir::physicalRange(d_, {target.asSlot(), *elem, 1, target.lsb + bit,
                                                         std::min<std::uint32_t>(64, width - bit)}));
-                    out_ << "  packed_load(" << wideTemp(in.result.index())
-                         << ",f.kernel->slot_words(ctx," << where << ")," << (four ? 2 : 1) << ","
-                         << target.lsb << "," << width << "," << (four && !guard_) << ","
-                         << !fourResult(in.type) << ");\n";
+                    out_ << "  packed_load(" << wideTemp(in.result.index()) << "," << words << ","
+                         << (four ? 2 : 1) << "," << target.lsb << "," << width << ","
+                         << (four && !guard_) << "," << !fourResult(in.type) << ");\n";
                     return true;
                 }
                 if (packedReads_.empty() || scalar(in.type)) return false;
@@ -1084,12 +1131,10 @@ private:
                     // Other bodies can branch past the load, so keep a block.
                     if (integerLocals_) {
                         data = "words" + std::to_string(in.result.index());
-                        out_ << "  const auto* " << data << " = k->slot_words(ctx," << where
-                             << ");\n";
+                        out_ << "  const auto* " << data << " = " << words << ";\n";
                     } else {
                         data = "words";
-                        out_ << "  { const auto* words = f.kernel->slot_words(ctx," << where
-                             << ");\n";
+                        out_ << "  { const auto* words = " << words << ";\n";
                     }
                 }
                 for (const auto& projection : fields)
@@ -1102,7 +1147,7 @@ private:
         const bool nba = in.op == Op::Nba || in.op == Op::NbaElem;
         const auto kernel = integerLocals_ ? "k" : "f.kernel";
         const auto checkEnd = std::string("if (") + kernel + "->ending(ctx)) " +
-                              (inPart_ ? "return;" : "return KIRIMA_STOP;");
+                              (inPart_ ? "return;" : leave("KIRIMA_STOP"));
         const auto& rhs = in.operands.back();
         if (width > 64) {
             if (!wideWords_ || rhs.kind != Operand::Kind::Temp || type(rhs).width != width)
@@ -1410,7 +1455,7 @@ private:
                     out_ << "," << value(actual);
                 }
                 out_ << "); if (status != KIRIMA_DONE) "
-                     << (inPart_ ? "{result=status; return;}" : "return status;") << " }\n";
+                     << (inPart_ ? "{result=status; return;}" : leave("status")) << " }\n";
                 return true;
             }
             case Op::CallTask: {
@@ -1712,33 +1757,11 @@ std::uint64_t lowBits(std::uint32_t width) {
     return width >= 64 ? UINT64_MAX : (std::uint64_t{1} << width) - 1;
 }
 
-// The physical writes of every process, by slot, for the rule that a
-// net has no other writer of the same bits (CODEGEN_SPEC, level functions).
-class NetWriters {
-public:
-    explicit NetWriters(const sir::Design& d) : d_(d), writes_(d.slots.size()) {
-        for (std::uint32_t p = 0; p < d.processes.size(); ++p)
-            for (const auto& write : d.processes[p].writes) {
-                const auto range = sir::physicalRange(d, write);
-                writes_[range.slot.index()].emplace_back(p, range);
-            }
-    }
-    bool sole(sir::ProcessId p, const sir::SlotRange& range) const {
-        return std::ranges::all_of(writes_[range.slot.index()], [&](const auto& write) {
-            return write.first == p.index() ||
-                   !sir::overlaps(d_.slot(range.slot), write.second, range);
-        });
-    }
-
-private:
-    const sir::Design& d_;
-    std::vector<std::vector<std::pair<std::uint32_t, sir::SlotRange>>> writes_;
-};
-
 // Whether a member may enter a level function (CODEGEN_SPEC, level functions
-// in a static island). The body generator rejects a loop.
-bool levelMember(const sir::Design& d, const sir::Process& p, sir::ProcessId id,
-                 std::span<const sir::Trigger> triggers, const NetWriters& writers) {
+// in a static island). The body generator rejects a loop and any instruction
+// that it cannot translate.
+bool levelMember(const sir::Design& d, const sir::Process& p,
+                 std::span<const sir::Trigger> triggers) {
     if ((p.kind != sir::ProcessKind::Cont && p.kind != sir::ProcessKind::Comb &&
          p.kind != sir::ProcessKind::CombAt) ||
         !p.frame.empty() || triggers.empty())
@@ -1747,6 +1770,9 @@ bool levelMember(const sir::Design& d, const sir::Process& p, sir::ProcessId id,
         if (trigger.edge != sir::Edge::Any || trigger.guard != sir::kNone ||
             trigger.watch != sir::kNone)
             return false;
+        // A procedural member does not wait while it runs, so that its own
+        // stores do not wake it. A continuous assignment has no such rule.
+        if (p.kind != sir::ProcessKind::Cont) continue;
         const auto wait = sir::physicalRange(d, trigger.range);
         for (const auto& write : p.writes) {
             const auto range = sir::physicalRange(d, write);
@@ -1754,11 +1780,8 @@ bool levelMember(const sir::Design& d, const sir::Process& p, sir::ProcessId id,
                 return false;
         }
     }
-    const auto plainSlot = [&](const Operand& o) {
-        const auto& slot = d.slot(o.asSlot());
-        return sir::isIntegral(slot.type) && slot.dims.empty() && slot.viewOf == sir::kNone &&
-               o.firstElem == 0 && o.numElems <= 1;
-    };
+    // The tier check copies what a member reads.
+    constexpr std::uint64_t kMostWords = 4096;
     std::size_t size = 0;
     for (const auto& block : p.blocks) {
         if (!std::ranges::all_of(block.params, [](const auto& q) { return scalar(q.type); }))
@@ -1766,30 +1789,21 @@ bool levelMember(const sir::Design& d, const sir::Process& p, sir::ProcessId id,
         for (const auto& in : block.instrs) {
             if (++size > 4 * partSize) return false;
             if (in.op == Op::Ret || in.op == Op::Br || in.op == Op::BrIf) continue;
-            if (in.op == Op::Load) {
-                if (!scalar(in.type) || !plainSlot(in.operands.front())) return false;
-                continue;
-            }
-            if (in.op == Op::Store) {
-                const auto& target = in.operands.front();
-                if (!plainSlot(target)) return false;
-                const auto& slot = d.slot(target.asSlot());
-                if (!scalar(slot.type)) return false;
-                if (slot.kind == sir::SlotKind::Var) continue;
-                if (slot.kind != sir::SlotKind::Wire ||
-                    !writers.sole(
-                        id, sir::physicalRange(d, {target.asSlot(), 0, 1, target.lsb,
-                                                   target.width ? target.width : slot.type.width})))
+            const bool access = in.op == Op::Load || in.op == Op::LoadElem || in.op == Op::Store ||
+                                in.op == Op::StoreElem || in.op == Op::StoreBits;
+            if (!access && (in.result == sir::kNone || !sir::isIntegral(in.type))) return false;
+            for (std::size_t i = 0; i < in.operands.size(); ++i) {
+                const auto& arg = in.operands[i];
+                if (arg.kind == Operand::Kind::Temp || arg.kind == Operand::Kind::Const) continue;
+                if (i) return false;
+                if (in.op == Op::Call) continue;
+                if (!access || arg.kind != Operand::Kind::Slot) return false;
+                const auto& slot = d.slot(arg.asSlot());
+                if (!sir::isIntegral(slot.type) || slot.viewOf != sir::kNone ||
+                    std::uint64_t{sir::elementCount(slot)} * ((slot.type.width + 63) / 64) >
+                        kMostWords)
                     return false;
-                continue;
             }
-            if (in.result == sir::kNone || !scalar(in.type) ||
-                !std::ranges::all_of(in.operands, [&](const auto& arg) {
-                    return arg.kind == Operand::Kind::Temp ||
-                           (arg.kind == Operand::Kind::Const &&
-                            scalar(d.constant(arg.asConst()).type));
-                }))
-                return false;
         }
     }
     return true;
@@ -1808,7 +1822,6 @@ std::string emitLevels(const sir::Design& d, const analysis::TableData& table,
         const analysis::IslandMember* row;
         std::vector<sir::Trigger> triggers;
     };
-    const NetWriters writers(d);
     const auto slotCount = slots.empty() ? 0 : *std::ranges::max_element(slots) + 1;
     const std::vector<std::string> unmarked(slotCount);
     // A member without an entry of its own stays outside, in the VM.
@@ -1817,27 +1830,30 @@ std::string emitLevels(const sir::Design& d, const analysis::TableData& table,
         entered[id.index()] = true;
     std::vector<Candidate> members;
     for (const auto& row : table.members) {
-        if (!entered[row.process.index()] ||
-            iterations[row.process.index()].component != UINT32_MAX)
-            continue;
+        if (!entered[row.process.index()]) continue;
         const auto& p = d.process(row.process);
         auto triggers = analysis::islandSensitivity(d, p);
         // The body generator decides about every instruction, as it does for
         // the member's ordinary entry. The marks do not matter for that.
-        if (levelMember(d, p, row.process, triggers, writers) &&
-            !Body(d, p, slots, false, known[row.process.index()], nullptr, approximateTwo,
-                  functions)
-                 .emitLevel(row.process, slots, unmarked)
-                 .empty())
+        if (levelMember(d, p, triggers) && !Body(d, p, slots, false, known[row.process.index()],
+                                                 nullptr, approximateTwo, functions)
+                                                .emitLevel(row.process, slots, unmarked)
+                                                .empty())
             members.push_back({&row, std::move(triggers)});
     }
     // As for whole-design fusion: one member alone has no other to wake here.
     if (members.size() < 2) return {};
-    std::ranges::sort(members, {}, [](const auto& m) {
-        return std::tuple{m.row->island, m.row->level, m.row->process};
+    // Of one level, the members of feedback loops come last: they repeat, in
+    // process order, until no store wakes one of them.
+    const auto cyclic = [&](const Candidate& m) {
+        return iterations[m.row->process.index()].component != UINT32_MAX;
+    };
+    std::ranges::sort(members, {}, [&](const auto& m) {
+        return std::tuple{m.row->island, m.row->level, cyclic(m), m.row->process};
     });
     struct Function {
         std::uint32_t island, level;
+        bool cyclic;
         std::vector<sir::ProcessId> rows;
     };
     std::vector<Function> levels;
@@ -1845,8 +1861,9 @@ std::string emitLevels(const sir::Design& d, const analysis::TableData& table,
     std::vector<std::map<std::uint64_t, std::map<std::size_t, std::uint64_t>>> wakes(slotCount);
     for (const auto& m : members) {
         if (levels.empty() || levels.back().island != m.row->island ||
-            levels.back().level != m.row->level || levels.back().rows.size() == 64)
-            levels.push_back({m.row->island, m.row->level, {}});
+            levels.back().level != m.row->level || levels.back().cyclic != cyclic(m) ||
+            levels.back().rows.size() == 64)
+            levels.push_back({m.row->island, m.row->level, cyclic(m), {}});
         const auto member = std::uint64_t{1} << levels.back().rows.size();
         levels.back().rows.push_back(m.row->process);
         std::map<std::uint32_t, std::uint64_t> bits;
@@ -1878,8 +1895,12 @@ std::string emitLevels(const sir::Design& d, const analysis::TableData& table,
     }
     first << count;
     std::ostringstream out;
-    out << R"(template<bool Four, bool Approximate>
-inline bool level_store(kirima_level_batch_v1& b, unsigned slot, unsigned lsb, unsigned width,
+    out << R"(inline const uint64_t* level_words(const kirima_level_batch_v2& b, bool four, unsigned slot,
+                                    uint64_t at) {
+    return b.domains[four] + b.offsets[slot] + at;
+}
+template<bool Four, bool Approximate>
+inline bool level_store(kirima_level_batch_v2& b, unsigned slot, unsigned lsb, unsigned width,
                         W4 v, uint64_t& changed) {
     const auto bits = mask(width) << lsb;
     const auto x = ((Four && !Approximate ? v.a : to2(v).a) << lsb) & bits;
@@ -1913,20 +1934,32 @@ inline bool level_store(kirima_level_batch_v1& b, unsigned slot, unsigned lsb, u
         out << "constexpr uint32_t level_rows" << i << "[]={";
         for (const auto id : levels[i].rows)
             out << id.index() << ',';
-        out << "};\nuint64_t level" << i << "(kirima_level_batch_v1* b,uint64_t members) {\n";
+        out << "};\nuint64_t level" << i << "(kirima_level_batch_v2* b,"
+            << (levels[i].cyclic ? "uint64_t" : "uint64_t members") << ") {\n";
         for (std::size_t m = 0; m < levels[i].rows.size(); ++m) {
             const auto bit = std::uint64_t{1} << m;
-            out << "  if ((members & " << bit << "ULL) && !level_member"
-                << levels[i].rows[m].index() << "(*b)) return members & " << bit - 1 << "ULL;\n";
+            if (levels[i].cyclic) {
+                // A store may add a later member to this call, or leave an
+                // earlier one for the next round. A member's own stores do
+                // not wake it.
+                out << "  if (b->ready[" << i << "] & b->window & " << bit
+                    << "ULL) {\n    b->member=" << m << ";\n    if (!level_member"
+                    << levels[i].rows[m].index() << "(*b)) return b->done;\n    b->ready[" << i
+                    << "]&=~" << bit << "ULL;\n    b->done|=" << bit << "ULL;\n  }\n";
+            } else {
+                out << "  if ((members & " << bit << "ULL) && !level_member"
+                    << levels[i].rows[m].index() << "(*b)) return members & " << bit - 1
+                    << "ULL;\n";
+            }
         }
-        out << "  return members;\n}\n";
+        out << (levels[i].cyclic ? "  return b->done;\n}\n" : "  return members;\n}\n");
     }
-    out << "constexpr kirima_level_function_v1 level_functions[]={\n";
+    out << "constexpr kirima_level_function_v2 level_functions[]={\n";
     for (std::size_t i = 0; i < levels.size(); ++i)
         out << '{' << levels[i].island << ',' << levels[i].level << ',' << levels[i].rows.size()
-            << ",level_rows" << i << ",level" << i << "},\n";
+            << ',' << levels[i].cyclic << ",level_rows" << i << ",level" << i << "},\n";
     out << "};\nconstexpr uint32_t level_first[]={" << first.str()
-        << "};\nconstexpr kirima_level_mark_v1 level_marks[]={\n"
+        << "};\nconstexpr kirima_level_mark_v2 level_marks[]={\n"
         << rows.str() << "{0,0,0}};\n";
     return out.str();
 }
@@ -2413,7 +2446,7 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
     }
     // Each optional tail embeds the descriptor before it, with zero fields for
     // a service the module does not use (RUNTIME_ABI, services 19, 20 and 24).
-    const char* type = result.hasLevels      ? "kirima_level_module_v1"
+    const char* type = result.hasLevels      ? "kirima_level_module_v2"
                        : result.hasClock     ? "kirima_clock_module_v2"
                        : !siteBodies.empty() ? "kirima_site_module_v1"
                        : result.hasFusion    ? "kirima_fusion_module"

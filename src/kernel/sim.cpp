@@ -919,7 +919,10 @@ void Scheduler::wakeIslandMember(ProcessId p, bool event) {
         round = 1;
         if (proc.component == activeComponent_) {
             round = activeRound_;
-            if (p.index() <= activeMember_ && round != UINT64_MAX) ++round;
+            if (p.index() <= activeMember_ && round != UINT64_MAX)
+                ++round;
+            else if (batchLevels_ && batch == runningBatch_)
+                batchLevels_->beside(p);
         }
     }
     dirty.push_back({proc.islandLevel, p.index(), order, proc.gen, round});
@@ -938,11 +941,18 @@ void Scheduler::nameIterationSlot(SlotId slot, std::string name) {
     if (iterationNames_[slot.index()].empty()) iterationNames_[slot.index()] = std::move(name);
 }
 void Scheduler::recordIterationChange(SlotId slot) {
-    auto& current = iterationHistory_[activeComponent_].current;
-    if (std::ranges::find(current, slot) == current.end()) current.push_back(slot);
+    // Only a loop that comes near its limit is reported.
+    if (!limits_.maxSccIter || activeRound_ + 1 < limits_.maxSccIter) return;
+    auto& history = iterationHistory_[activeComponent_];
+    if (history.time != time_) {
+        history.time = time_;
+        history.previous.clear();
+        history.last.clear();
+    }
+    auto& changed = activeRound_ < limits_.maxSccIter ? history.previous : history.last;
+    if (std::ranges::find(changed, slot) == changed.end()) changed.push_back(slot);
 }
 bool Scheduler::enterIteration(std::uint32_t component, const DirtyMember& member) {
-    auto& history = iterationHistory_[component];
     if (limits_.maxSccIter && member.iteration > limits_.maxSccIter) {
         const auto names = [&](const auto& slots) {
             std::string result;
@@ -955,22 +965,12 @@ bool Scheduler::enterIteration(std::uint32_t component, const DirtyMember& membe
             }
             return result.empty() ? std::string{"-"} : result;
         };
+        const auto& history = iterationHistory_[component];
         setEndNote("kirima-comb-not-converged: component=" + std::to_string(component) +
                    " --max-scc-iter=" + std::to_string(limits_.maxSccIter) +
-                   " previous=" + names(history.previous) + " last=" + names(history.current));
+                   " previous=" + names(history.previous) + " last=" + names(history.last));
         requestEnd(EndReason::ZeroTimeLimit, 1);
         return false;
-    }
-    if (history.time != time_ || history.round > member.iteration) {
-        history.time = time_;
-        history.round = 0;
-        history.current.clear();
-        history.previous.clear();
-    }
-    if (history.round != member.iteration) {
-        history.previous.swap(history.current);
-        history.current.clear();
-        history.round = member.iteration;
     }
     activeComponent_ = component;
     activeMember_ = member.process;
@@ -1478,9 +1478,13 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
                        ? levels_.get()
                        : nullptr;
     while (!ending_) {
-        if (levels && levels->step(islandBatches_[batch])) {
-            if (takeInterrupt()) break;
-            continue;
+        if (levels) {
+            const auto next = levels->step(islandBatches_[batch]);
+            if (next == Levels::Step::Ran) {
+                if (takeInterrupt()) break;
+                continue;
+            }
+            if (next == Levels::Step::Leave) std::exchange(levels, nullptr)->leave(batch);
         }
         // A resume may create another batch and move the batch table.
         auto& pending = islandBatches_[batch];
@@ -1514,6 +1518,7 @@ void Scheduler::evaluateIsland(std::uint32_t batch) {
             if (ending_) break;
         }
         const ProcessId id{member.process};
+        if (levels) levels->taken(member.process);
         if (clock)
             executeClockMember(*clock, id);
         else

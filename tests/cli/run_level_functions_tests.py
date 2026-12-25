@@ -6,9 +6,11 @@
 
 The matrix crosses the destination of a member, its body, its place beside
 a member of the same level outside the functions, and the reader of its
-result. Every design runs without islands, on the VM, natively and with
---tier-check, in both state modes. CODEGEN_SPEC "Level functions in a static
-island" gives the rules, and RUNTIME_ABI service 24 the tables."""
+result. The bodies read and write array elements, parts at a run-time index
+and values above 64 bits, call functions, and form feedback loops. Every
+design runs without islands, on the VM, natively and with --tier-check, in
+both state modes. CODEGEN_SPEC "Level functions in a static island" gives the
+rules, and RUNTIME_ABI service 24 the tables."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import itertools
@@ -33,12 +35,46 @@ NETS = {
     "case": "in[1:0] == 0 ? S : in[1:0] == 1 ? ~S : S ^ {in[2], in[3]}",
 }
 DESTINATIONS = ("variable", "variable-part", "net", "net-part")
+# Bodies of whole variables. M is an array and W a wide variable of the member,
+# and `wide` changes with every input.
+SHAPES = {
+    "element": "M = '{S, ~S, 4'd3, in}; M[in[1:0]] = S + 1; T = M[in[3:2]] ^ M[1];",
+    "run-time part": "T = S; T[in[1:0]] = in[3]; T[in[2:1] +: 2] = S[1:0];",
+    "wide": "W = wide ^ {17{8'h5a}}; W[in +: 3] = in[2:0]; T = W[67:64] ^ W[S[1:0] +: 4];",
+    "call": "T = f(S) ^ in[0];",
+    "branching call": "T = g(S, in[1:0]);",
+}
+# Two members that read each other. The first loop settles in the second
+# round, the second holds a value, and the members of the last read what they
+# write themselves.
+LOOPS = {
+    "crossed loop": ("always_comb o = (in & 4'd3) | (p & 4'd12);",
+                     "always_comb p = (in & 4'd12) | (o & 4'd3);"),
+    "holding loop": ("always_comb if (in[0]) o = in; else o = p;",
+                     "always_comb if (in[0]) p = in & 4'd13; else p = o & 4'd13;"),
+    "loop of parts": ("always_comb begin o = in; o[3:2] = p[1:0]; end",
+                      "always_comb begin p = ~in; p[2:1] = o[1:0]; p[3] = p[2]; end"),
+    "loop with own outputs": ("always @* o = (in & 4'd6) | (o & p & 4'd1);",
+                              "always @* p = in | (p & o & 4'd8);"),
+}
+# What the bodies of a cell need beside them.
+OUTER = {
+    "wide": "  initial forever @(in) wide = {wide[131:0], in};\n",
+    "call": """  function automatic logic [3:0] f(input logic [3:0] v);
+    return v[0] ? ~v : v + 4'd3;
+  endfunction
+  function automatic logic [3:0] g(input logic [3:0] v, input logic [1:0] n);
+    case (n) 2'd0: return v; 2'd1: return ~v; default: return v + n; endcase
+  endfunction
+""",
+}
 PLACES = {"before": "OLH", "between": "LOH", "after": "LHO"}
 # Members that no function holds: one with an entry of its own, one in the VM.
-OUTSIDE = ("always_comb begin cells = '{in, ~in, 4'd3, 4'd9}; cells[in[1:0]] = 4'd6; x = cells[in[3:2]]; end",
+OUTSIDE = ("always_comb x = big[in] ^ big[in[3:2]];",
            "always_comb begin x = in; while (x[3] === 1'b0 && x != 0) x = x << 1; end")
 READERS = ("none", "inside", "outside", "clocked", "feedback", "late-event", "monitor", "waveform")
-CELLS = list(itertools.product(DESTINATIONS, BODIES, PLACES))
+CELLS = [*itertools.product(DESTINATIONS, BODIES, PLACES),
+         *itertools.product(("variable",), [*SHAPES, *LOOPS], PLACES)]
 STEPS = ["4'd1", "4'd3", "4'bx01z", "4'd3", "4'd0", "4'd0", "4'd7", "4'bzzzz", "4'd9", "4'd1"]
 
 VPI = r'''#include <string.h>
@@ -85,6 +121,12 @@ def run(exe, cwd, *args, code=0):
 
 def members(destination, body):
     """The two members of the level that go into a function."""
+    if body in LOOPS:
+        return LOOPS[body]
+    if body in SHAPES:
+        names = [{"T": o, "S": "in", "M": f"m{o}", "W": f"w{o}"} for o in "op"]
+        return ["always_comb begin " + re.sub(r"\b[TSMW]\b", lambda m: name[m[0]], SHAPES[body]) + " end"
+                for name in names]
     whole = not destination.endswith("part")
     halves = (("o", "in"), ("p", "in")) if whole else (("o[1:0]", "in[3:2]"), ("o[3:2]", "in[1:0]"))
     text = []
@@ -107,8 +149,10 @@ def design(reader):
         text.append(f"""module cell{n}(input logic [3:0] in, back, output logic [3:0] out);
   // {destination}, {body}, {place}
   {kind} [3:0] o, p;
-  logic [3:0] x, cells [4], mid;
-  {chr(10).join('  ' + lines[letter] for letter in PLACES[place]).strip()}
+  logic [3:0] x, big [5000], mid, mo [4], mp [4];
+  logic [135:0] wo, wp, wide = 0;
+  initial foreach (big[i]) big[i] = i * 7;
+{OUTER.get(body.split()[-1], "")}  {chr(10).join('  ' + lines[letter] for letter in PLACES[place]).strip()}
   always_comb mid = (o ^ {second}) + back;
   assign out = mid ^ x;
 endmodule""")
@@ -194,7 +238,7 @@ def matrix(exe, root, reader):
         assert reader not in ("outside", "feedback", "late-event") or any("event" in l for l in output)
         for n, (destination, body, place) in enumerate(CELLS):
             own = [row for name, row in rows.items()
-                   if name.startswith(f"top.c{n}.") and "$port" not in name]
+                   if name.startswith(f"top.c{n}.") and "$port" not in name and row["island"] is not None]
             fused = [row["fused_evals"] > 0 for row in own]
             position = PLACES[place].index("O")
             expected = [i != position for i in range(3)] + [True, True]
@@ -308,13 +352,23 @@ endmodule
         ("loop", "  always_comb begin y = a; while (y[3] === 0 && y != 0) y = y << 1; end", (),
          {"always_comb1", "assign0"}),
         ("element", "  logic [3:0] m [4];\n  always_comb begin m = '{a, 1, 2, 3}; m[a[1:0]] = a; y = m[0]; end",
-         (), None),
-        ("wide", "  logic [64:0] w;\n  always_comb begin w = {5{a, 9'd3}}; y = w[63:60]; end", (),
+         (), {"always_comb0", "always_comb1", "assign0"}),
+        ("large array", "  logic [3:0] m [5000];\n  initial m[1] = 7;\n  always_comb y = m[a];",
+         (), {"always_comb1", "assign0"}),
+        ("wide concatenation", "  logic [64:0] w;\n  always_comb begin w = {5{a, 9'd3}}; y = w[63:60]; end", (),
          {"always_comb1", "assign0"}),
+        ("wide", "  logic [64:0] w, v = 65'h1_2345_6789_abcd_ef01;\n"
+         "  always_comb begin w = v; w[a +: 3] = a[2:0]; y = w[a[1:0] +: 4]; end", (),
+         {"always_comb0", "always_comb1", "assign0"}),
         ("call", "  function automatic [3:0] f(input [3:0] v); f = v; f[0] = ~v[0]; endfunction\n"
          "  always_comb y = f(a);", (), None),
         ("loop of members", "  logic [3:0] p, q;\n  assign p = a ^ (q & 4'd0);\n  assign q = ~p;\n"
-         "  always_comb y = q;", (), None),
+         "  always_comb y = q;", (), {"assign0", "assign1", "always_comb0", "always_comb1", "assign2"}),
+        # A continuous assignment has no time at which it does not wait.
+        ("assignment to its input", "  wire [3:0] p;\n  assign p = {p[2:0], a[0]} & 4'd7;\n  always_comb y = p;",
+         (), {"always_comb0", "always_comb1", "assign1"}),
+        ("few rounds", "  logic [3:0] p, q;\n  always_comb p = a ^ (q & 4'd0);\n  always_comb q = ~p;\n"
+         "  assign y = q;", ("--max-scc-iter=2",), {"always_comb2"}),
         # The resolution of the two drivers runs outside every island.
         # Each driver is an island of its own, and they wake one after the other.
         ("two drivers", "  wire [3:0] w;\n  logic [3:0] a0, a1;\n  always @(z) begin #0 a0 = a; #1 a1 = a; end\n"
@@ -345,7 +399,8 @@ endmodule
             assert expected is None or found == expected, (name, state, found, expected)
     with ThreadPoolExecutor(3) as pool:
         list(pool.map(one, cases))
-    # A loaded design can have two processes that store in one net.
+    # A loaded design can have two processes that store in one net: the last
+    # value stays, as for a variable.
     (work / "writers.sv").write_text("""module top;
   logic [3:0] a = 0, y;
   wire [3:0] w, v;
@@ -362,12 +417,10 @@ endmodule
     last = sir.index("process{", first + 1)
     second, count = re.subn(rf"(slot=|slot{{id=){v};", rf"\g<1>{w};", sir[first:last])
     assert count == 3, sir[first:last]
-    for name, text, expected in (("one", sir, {"assign0", "assign1", "always_comb0"}),
-                                 ("two", sir[:first] + second + sir[last:], None)):
+    for name, text in (("one", sir), ("two", sir[:first] + second + sir[last:])):
         (work / f"{name}.sir").write_text(text)
         _, rows = tiers(exe, work, f"--load-sir={name}.sir", 4)
-        found = {n.removeprefix("top.") for n in fused(rows)}
-        assert expected is None or found == expected, (name, rows)
+        assert {n.removeprefix("top.") for n in fused(rows)} == {"assign0", "assign1", "always_comb0"}, (name, rows)
     # An application may look at any object, and put a value on it.
     (work / "vpi.c").write_text(VPI)
     build_plugin("cc", work / "vpi.c", work / "level.vpi")
@@ -393,14 +446,14 @@ def tables(exe, work):
   end
 endmodule
 """)
-    size = "sizeof(kirima_level_module_v1),KIRIMA_ABI_MAJOR"
+    size = "sizeof(kirima_level_module_v2),KIRIMA_ABI_MAJOR"
     service = "{KIRIMA_SERVICE_LEVEL,KIRIMA_LEVEL_VERSION}"
     row = r"\{(\d+)ULL,(\d+)ULL,(\d+)\},"
     cases = (  # Name, pattern, replacement, whether functions run, message of the check.
         ("same", re.escape(size), size, True, None),
-        ("old", re.escape(size), size.replace("level_module_v1", "clock_module_v2"), False, None),
+        ("old", re.escape(size), size.replace("level_module_v2", "clock_module_v2"), False, None),
         ("short", re.escape(size), size.replace("),", ")-1,"), False, None),
-        ("version", re.escape(service), "{KIRIMA_SERVICE_LEVEL,2}", False, None),
+        ("version", re.escape(service), "{KIRIMA_SERVICE_LEVEL,1}", False, None),
         ("no functions", r"sizeof\(level_functions\)/sizeof\(\*level_functions\)", "0", False, None),
         ("mark bits", "level_marks\\[\\]=\\{\n" + row, r"level_marks[]={\n{1ULL,\2ULL,\3},", False, "disagree"),
         ("mark member", "level_marks\\[\\]=\\{\n" + row, r"level_marks[]={\n{\1ULL,0ULL,\3},", False, "disagree"),
@@ -429,7 +482,7 @@ for arg in sys.argv[1:]:
     if arg.endswith("model.cpp"):
         path = Path(arg)
         text = path.read_text()
-        if "kirima_level_module_v1 extension" not in text:
+        if "kirima_level_module_v2 extension" not in text:
             continue  # The module for known inputs has no level functions.
         text, count = re.subn({pattern!r}, {text!r}, text, count=1)
         assert count == 1
@@ -448,7 +501,72 @@ os.execvp("c++", ["c++", *sys.argv[1:]])
         list(pool.map(one, cases))
 
 
-GROUPS = {"order": order, "sizes": sizes, "ordinary": ordinary, "tables": tables}
+def loops(exe, work):
+    """Feedback loops beside other work (4.4.2.2, 4.7): rounds that a queued
+    process divides, a loop of more members than one function holds, a member
+    outside in the middle of the round, and a loop that does not settle."""
+    chain = ["module top;", "  logic [7:0] a = 0, late = 0, big [5000];",
+             "  initial foreach (big[i]) big[i] = 8'hff;"]
+    size = 90
+    chain += [f"  logic [7:0] v{i};" for i in range(size)]
+    # One ring that goes through the processes in a mixed order.
+    ring = [k * 37 % size for k in range(size)]
+    source = {ring[k]: ring[k - 1] for k in range(size)}
+    for i in range(size):
+        value = f"(v{source[i]} & 8'd{(i * 37 + 11) % 256}) | (a >> {i % 8}) | late"
+        chain.append(f"  always_comb v{i} = {f'({value}) & big[a]' if i % 30 == 7 else value};")
+    chain += ["  always @(v3) begin $display(\"v3 %0t %b %b %b\", $time, v2, v3, v4); end",
+              "  always @(v40 or v41) $display(\"v40 %0t %b %b %b\", $time, v40, v41, v88);",
+              "  always @(v60) begin $display(\"v60 %0t %b\", $time, v60); late = v60 >> 3; end",
+              "  initial begin",
+              "    for (int i = 1; i < 14; i++) begin #1 a = 8'(i * 29); if (i == 7) a = 'x; end",
+              "    #1 a <= 1; a <= 2; #1 $display(\"%b %b %b\", v0, v45, v89); $finish; end", "endmodule"]
+    (work / "ring.sv").write_text("\n".join(chain) + "\n")
+    for state in (2, 4):
+        output, rows = tiers(exe, work, "ring.sv", state)
+        assert len(output) > 30, output
+        ran = {n for n in fused(rows) if n.startswith("top.always_comb")}
+        assert len(ran) == size - 3, sorted(ran)
+    # The report of a loop that does not settle names what changed last.
+    (work / "unsettled.sv").write_text("""module top;
+  logic a = 0, p, q, r, s, t;
+  always_comb p = ~(q & a);
+  always_comb q = p;
+  always_comb r = q ^ t;
+  always_comb begin s = r; t = s & a; end
+  initial begin #1 $display("start"); a = 1; #1 $display("never"); $finish; end
+endmodule
+""")
+    for state in (2, 4):
+        for rounds in (1, 2, 3, 4, 5, 20):
+            reports = set()
+            for tier in ("--tier=vm", "--tier=native", "--tier-check"):
+                got = run(exe, work, f"--state={state}", tier, f"--max-scc-iter={rounds}", "--cache-dir=cache",
+                          "unsettled.sv", code=5)
+                # The first line repeats the options.
+                reports.add((got.stdout, got.stderr.partition("\n")[2]))
+            assert len(reports) == 1, reports
+            text = "".join(reports.pop())
+            assert "never" not in text and f"--max-scc-iter={rounds} " in text, text
+    # The report names no change of an earlier time, when the loop settled in
+    # the last round that the limit allows.
+    (work / "late.sv").write_text("""module top;
+  logic a = 0, b = 0, zero = 0, p0, p1, p2, q0, q1, q2;
+  always_comb p0 = p1 ^ (q0 & zero);
+  always_comb p1 = p2;
+  always_comb p2 = a ^ (p0 & zero);
+  always_comb q0 = q1 ^ (p0 & zero);
+  always_comb q1 = q2;
+  always_comb q2 = b & ~q0;
+  initial begin #1 a = 1; #1 $display("settled %b%b", p0, q0); b = 1; #1 $display("never"); end
+endmodule
+""")
+    for tier in ("--tier=vm", "--tier=native", "--tier-check"):
+        got = run(exe, work, "--state=2", tier, "--max-scc-iter=3", "--cache-dir=cache", "late.sv", code=5)
+        assert got.stdout == "settled 10\n" and "previous=top.q1 last=top.q0,top.q2\n" in got.stderr, got
+
+
+GROUPS = {"order": order, "sizes": sizes, "loops": loops, "ordinary": ordinary, "tables": tables}
 
 
 def main():

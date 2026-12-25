@@ -16,6 +16,7 @@
 #include <random>
 #include <span>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -37,13 +38,17 @@ struct Range {
 };
 constexpr std::uint32_t kWidth = 8;
 
-/// Writes the sum of what it reads, plus a constant, to each destination.
+/// Writes the sum of what it reads, plus a constant, to each destination. In a
+/// feedback loop it can take the AND or the OR instead, which often settles.
+enum class Op : std::uint8_t { Sum, And, Or };
 struct Member {
     std::uint32_t island = 0, level = 0;
     std::vector<Range> reads, writes;
     std::uint64_t salt = 0;
     bool leveled = false;
-    std::uint32_t holds = UINT32_MAX;  ///< The slot that a member outside forces once.
+    std::uint32_t holds = UINT32_MAX;      ///< The slot that a member outside forces once.
+    std::uint32_t component = UINT32_MAX;  ///< Its feedback loop.
+    Op op = Op::Sum;
 };
 struct Watcher {
     std::vector<std::uint32_t> slots;
@@ -59,6 +64,7 @@ struct Plan {
     std::vector<std::vector<std::pair<std::uint32_t, W4>>> steps;
     std::uint64_t interruptAt = 0;  ///< The evaluation of an ordinary member that is interrupted.
     bool two = false;
+    std::uint64_t maxRounds = 0;  ///< Of a feedback loop in one time step.
 };
 
 struct Run;
@@ -81,7 +87,11 @@ struct Run : k::Context {
     std::string log;
     volatile std::sig_atomic_t interrupt = 0;
     std::uint64_t evaluations = 0;
+    std::string order;  ///< The members in the order in which they ran.
 
+    void ran(std::uint32_t member) {
+        order += std::to_string(scheduler().time()) + ':' + std::to_string(member) + ' ';
+    }
     std::string values() {
         std::string text;
         for (const auto slot : slots) {
@@ -98,8 +108,16 @@ template <class Read> W4 evaluate(const Member& m, Read read) {
     W4 sum{m.salt, 0};
     for (const auto& range : m.reads) {
         const W4 word = read(range.slot);
-        sum.a += (word.a >> range.lsb) & k::mask(range.width);
-        sum.b ^= (word.b >> range.lsb) & k::mask(range.width);
+        const auto a = (word.a >> range.lsb) & k::mask(range.width);
+        const auto b = (word.b >> range.lsb) & k::mask(range.width);
+        switch (m.op) {
+            case Op::Sum:
+                sum.a += a;
+                sum.b ^= b;
+                break;
+            case Op::And: sum.a &= a | ~k::mask(range.width); break;
+            case Op::Or: sum.a |= a; break;
+        }
     }
     return sum;
 }
@@ -119,6 +137,7 @@ kirima_status resumeMember(kirima_context*, void* raw) {
     auto& run = *f.run;
     const auto& m = run.plan->members[f.index];
     auto& s = run.scheduler();
+    run.ran(f.index);
     if (!m.leveled && ++run.evaluations == run.plan->interruptAt) run.interrupt = 1;
     if (m.holds != UINT32_MAX && ++f.count == 3) {
         // A held slot sends the rest of the batch to the ordinary path.
@@ -140,13 +159,13 @@ kirima_status resumeMember(kirima_context*, void* raw) {
 
 struct Module {
     std::vector<std::vector<std::uint32_t>> rows;
-    std::vector<kirima_level_function_v1> functions;
+    std::vector<kirima_level_function_v2> functions;
     std::vector<std::uint32_t> first;
-    std::vector<kirima_level_mark_v1> marks;
-    kirima_level_module_v1 table{};
+    std::vector<kirima_level_mark_v2> marks;
+    kirima_level_module_v2 table{};
 };
 
-bool storeLeveled(kirima_level_batch_v1& b, const Range& range, W4 value) {
+bool storeLeveled(kirima_level_batch_v2& b, const Range& range, W4 value) {
     const auto& run = static_cast<const Run&>(k::fromC(b.ctx));
     const auto& module = *run.module;
     const bool four = run.plan->slots[range.slot] == k::Domain::Four;
@@ -176,12 +195,16 @@ bool storeLeveled(kirima_level_batch_v1& b, const Range& range, W4 value) {
     return true;
 }
 
-template <std::size_t F> std::uint64_t level(kirima_level_batch_v1* b, std::uint64_t members) {
+template <std::size_t F> std::uint64_t level(kirima_level_batch_v2* b, std::uint64_t members) {
     auto& run = static_cast<Run&>(k::fromC(b->ctx));
     const auto& rows = run.module->rows[F];
+    const bool cyclic = run.module->functions[F].cyclic;
     for (std::size_t i = 0; i < rows.size(); ++i) {
-        if (!((members >> i) & 1U)) continue;
+        const auto due = cyclic ? b->ready[F] & b->window : members;
+        if (!((due >> i) & 1U)) continue;
+        if (cyclic) b->member = static_cast<std::uint32_t>(i);
         ++run.levelEvaluations;
+        run.ran(rows[i]);
         const auto& m = run.plan->members[rows[i]];
         const auto read = [&](std::uint32_t slot) {
             const bool four = run.plan->slots[slot] == k::Domain::Four;
@@ -189,9 +212,13 @@ template <std::size_t F> std::uint64_t level(kirima_level_batch_v1* b, std::uint
             return W4{words[0], four ? words[1] : 0};
         };
         for (const auto& range : m.writes)
-            if (!storeLeveled(*b, range, evaluate(m, read))) return members & k::mask(i);
+            if (!storeLeveled(*b, range, evaluate(m, read)))
+                return cyclic ? b->done : members & ~(UINT64_MAX << i);
+        if (!cyclic) continue;
+        b->ready[F] &= ~(UINT64_C(1) << i);
+        b->done |= UINT64_C(1) << i;
     }
-    return members;
+    return cyclic ? b->done : members;
 }
 template <std::size_t... F> constexpr auto levelTable(std::index_sequence<F...>) {
     return std::array{&level<F>...};
@@ -204,18 +231,21 @@ Module moduleFor(const Plan& plan, std::size_t perFunction) {
     std::vector<std::uint32_t> order;
     for (std::uint32_t i = 0; i < plan.members.size(); ++i)
         if (plan.members[i].leveled) order.push_back(i);
+    const auto cyclic = [&](auto i) { return plan.members[i].component != UINT32_MAX; };
     std::ranges::stable_sort(order, {}, [&](auto i) {
-        return std::pair{plan.members[i].island, plan.members[i].level};
+        return std::tuple{plan.members[i].island, plan.members[i].level, cyclic(i)};
     });
     std::vector<std::map<std::pair<std::uint32_t, std::uint64_t>, std::uint64_t>> marks(
         plan.slots.size());
     for (const auto i : order) {
         const auto& m = plan.members[i];
         if (module.functions.empty() || module.functions.back().island != m.island ||
-            module.functions.back().level != m.level || module.rows.back().size() == perFunction) {
+            module.functions.back().level != m.level ||
+            (module.functions.back().cyclic != 0) != cyclic(i) ||
+            module.rows.back().size() == perFunction) {
             if (module.functions.size() == kFunctions) return {};
             module.functions.push_back(
-                {m.island, m.level, 0, nullptr, kLevels[module.functions.size()]});
+                {m.island, m.level, 0, cyclic(i), nullptr, kLevels[module.functions.size()]});
             module.rows.emplace_back();
         }
         const auto f = static_cast<std::uint32_t>(module.functions.size() - 1);
@@ -287,7 +317,7 @@ kirima_status resumeDriver(kirima_context*, void* raw) {
 }
 
 struct Result {
-    std::string log, counters, values;
+    std::string log, order, counters, values, note;
     std::uint64_t leveled = 0;
     bool agrees = true;
     k::EndReason end{};
@@ -299,6 +329,7 @@ Result simulate(const Plan& plan, const Module* module) {
     run.module = module;
     auto& s = run.scheduler();
     run.store().setApproximateTwoState(plan.two);
+    s.setLimits({.maxSccIter = plan.maxRounds});
     for (const auto domain : plan.slots)
         run.slots.push_back(run.store().add(domain, kWidth, 1, k::Init::Zero));
     run.members.resize(plan.members.size());
@@ -309,7 +340,8 @@ Result simulate(const Plan& plan, const Module* module) {
         const auto& m = plan.members[i];
         auto& f = run.members[i];
         f = {&run, i, k::kNone, {}, 0};
-        f.process = s.addIslandMember(&resumeMember, &f, m.island, m.level, false, false);
+        f.process =
+            s.addIslandMember(&resumeMember, &f, m.island, m.level, false, false, m.component);
         std::vector<k::WaitItem> items;
         items.reserve(m.reads.size());
         for (const auto& range : m.reads)
@@ -342,8 +374,10 @@ Result simulate(const Plan& plan, const Module* module) {
     EXPECT_EQ(counted, run.levelEvaluations);
     result.leveled = run.levelEvaluations;
     result.log = run.log;
+    result.order = run.order;
     result.counters = run.counters().toJson();
     result.values = run.values();
+    result.note = s.endNote();
     return result;
 }
 
@@ -364,6 +398,8 @@ Plan randomPlan(std::mt19937_64& random) {
     std::vector<std::pair<std::uint32_t, std::uint32_t>> written(plan.slots.size(),
                                                                  {0, UINT32_MAX});
     std::vector<Range> halves;  // Upper halves whose slot has a writer of the lower one.
+    std::uint32_t loops = 0;
+    plan.maxRounds = 1 + below(24);
     for (std::uint32_t i = 0; i < count; ++i) {
         Member m;
         m.island = below(islands);
@@ -381,6 +417,29 @@ Plan randomPlan(std::mt19937_64& random) {
             written.resize(plan.slots.size(), {0, UINT32_MAX});
             written[range.slot] = {m.level, m.island};
         };
+        // A feedback loop: neighbours of one level that read what they write.
+        if (below(6) == 0) {
+            const auto first = static_cast<std::uint32_t>(plan.slots.size());
+            const auto size = 1 + below(5);
+            for (std::uint32_t n = 0; n < size; ++n) {
+                addSlot();
+                written.push_back({m.level, m.island});
+            }
+            for (std::uint32_t n = 0; n < size; ++n) {
+                auto next = m;
+                next.component = loops;
+                next.leveled = below(4) != 0;
+                next.op = below(12) ? below(2) ? Op::And : Op::Or : Op::Sum;
+                next.salt = next.op == Op::And ? 0xff : random() & 0x11;
+                for (auto r = 1 + below(2); r; --r)
+                    next.reads.push_back({first + below(size), 2 * below(2), 6});
+                next.writes = {{first + n, 0, kWidth}};
+                if (below(4) == 0) next.writes.insert(next.writes.begin(), {first + n, 1, 3});
+                plan.members.push_back(std::move(next));
+            }
+            ++loops;
+            continue;
+        }
         const auto half = halves.empty() || below(2) ? halves.end() : halves.begin();
         // The two writers of a slot are of one level, and the second reads only
         // older slots: no design has a loop.
@@ -397,6 +456,8 @@ Plan randomPlan(std::mt19937_64& random) {
             halves.push_back({slot, 4, 4});
         }
         if (below(4) == 0) write({addSlot(), below(4), 3});
+        // A body that reads what it writes does not wait while it runs.
+        if (below(4) == 0) m.reads.push_back(m.writes[below(m.writes.size())]);
         plan.members.push_back(std::move(m));
     }
     for (auto& m : plan.members)
@@ -420,10 +481,17 @@ Plan randomPlan(std::mt19937_64& random) {
     return plan;
 }
 
+/// The text around the first difference, which gtest would cut off.
+std::string difference(const std::string& a, const std::string& b) {
+    const auto at = static_cast<std::size_t>(std::ranges::mismatch(a, b).in1 - a.begin());
+    const auto from = at < 160 ? 0 : at - 160;
+    return a.substr(from, 240) + "\nagainst\n" + b.substr(std::min(from, b.size()), 240);
+}
+
 TEST(LevelFunctions, RandomDesignsMatchTheHeap) {
     std::mt19937_64 random(kirimasim::test::fuzzSeed(20261223));
     const auto rounds = 1500 * kirimasim::test::fuzzScale();
-    std::uint64_t used = 0, events = 0;
+    std::uint64_t used = 0, events = 0, unsettled = 0;
     for (std::uint64_t round = 0; round < rounds; ++round) {
         SCOPED_TRACE(round);
         const auto plan = randomPlan(random);
@@ -434,15 +502,20 @@ TEST(LevelFunctions, RandomDesignsMatchTheHeap) {
         const auto levels = simulate(plan, &module);
         EXPECT_TRUE(levels.agrees);
         EXPECT_EQ(heap.end, levels.end);
-        ASSERT_EQ(heap.log, levels.log);
-        ASSERT_EQ(heap.counters, levels.counters);
+        EXPECT_EQ(heap.note, levels.note);
+        ASSERT_TRUE(heap.order == levels.order) << difference(heap.order, levels.order);
+        ASSERT_TRUE(heap.log == levels.log) << difference(heap.log, levels.log);
+        ASSERT_TRUE(heap.counters == levels.counters) << difference(heap.counters, levels.counters);
         ASSERT_EQ(heap.values, levels.values);
         used += levels.leveled > 0;
+        unsettled += !heap.note.empty();
         events += static_cast<std::uint64_t>(std::ranges::count(heap.log, '\n'));
     }
     // The comparison would say nothing about designs that never got there.
     EXPECT_GT(used * 10, rounds * 7);
     EXPECT_GT(events, rounds);
+    EXPECT_GT(unsettled * 50, rounds);
+    EXPECT_LT(unsettled * 2, rounds);
 }
 
 /// in -> a, b (level 0) -> c (level 1), all in one island.
@@ -470,6 +543,7 @@ TEST(LevelFunctions, DisagreeingTablesKeepTheOrdinaryEntries) {
         {"mark of an unknown function", [](Module& m) { m.marks[0].function = 9; }},
         {"positions out of order", [](Module& m) { m.first[0] = 5; }},
         {"level", [](Module& m) { m.functions[0].level = 1; }},
+        {"loop", [](Module& m) { m.functions[0].cyclic = 1; }},
         {"island", [](Module& m) { m.functions[0].island = 4; }},
         {"order of members", [](Module& m) { std::swap(m.rows[0][0], m.rows[0][1]); }},
         {"member twice", [](Module& m) { m.rows[0][1] = m.rows[0][0]; }},

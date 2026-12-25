@@ -900,7 +900,7 @@ endforeach()
 # Level functions of islands: one test for each reader of the matrix, and one
 # for each other group.
 foreach(group IN ITEMS none inside outside clocked feedback late-event monitor waveform order sizes
-                       ordinary tables)
+                       loops ordinary tables)
     string(REPLACE "-" "_" name ${group})
     add_test(NAME cli/level_functions_${name}
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_level_functions_tests.py

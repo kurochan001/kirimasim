@@ -19,7 +19,7 @@ namespace kirimasim::vm::detail {
 class LevelCheck {
 public:
     /// `slots` gives the kernel slots that a SIR process names.
-    LevelCheck(const kirima_level_module_v1& module, const kernel::Store& store,
+    LevelCheck(const kirima_level_module_v2& module, const kernel::Store& store,
                std::vector<std::vector<kernel::SlotId>> slots);
     [[nodiscard]] bool covers(sir::ProcessId p) const { return bit_[p.index()] != 0; }
     /// The values of the member's slots, taken before the VM runs it.
@@ -30,25 +30,39 @@ public:
 
 private:
     struct Store {
-        std::uint32_t slot, lsb, width;
-        std::uint64_t a, b;
+        kernel::SlotBits at;
+        std::vector<std::uint64_t> value;  ///< A pair of words for every 64 bits.
+        bool changed = false;
+        bool operator==(const Store& other) const {
+            return at.slot == other.at.slot && at.elem == other.at.elem && at.lsb == other.at.lsb &&
+                   at.width == other.at.width && value == other.value;
+        }
     };
-    void record(const Store& store);
+    /// A store as the slot takes it, without the bits that it cannot hold.
+    [[nodiscard]] Store normalized(kernel::SlotBits at, const std::uint64_t* value) const;
+    /// Stores in private words, and gives the bits that changed of a slot of
+    /// one element and at most 64 bits, or 1 for any other change.
+    [[nodiscard]] std::uint64_t apply(std::vector<std::uint64_t>& words, const Store& store) const;
+    void mark(std::vector<std::uint64_t>& ready, const Store& store, std::uint64_t changed) const;
+    void written(const Store& store);
+    [[nodiscard]] std::optional<std::uint32_t>
+    compare(sir::ProcessId p, const std::vector<std::uint64_t>& before, const NativeCheck& vm);
     void run(sir::ProcessId p, const std::vector<std::uint64_t>& before, std::uint32_t direct);
 
-    const kirima_level_module_v1& module_;
+    const kirima_level_module_v2& module_;
     const kernel::Store& store_;
     std::vector<std::vector<kernel::SlotId>> slots_;  ///< By SIR process.
     std::vector<std::uint32_t> function_;             ///< By SIR process.
     std::vector<std::uint64_t> bit_;                  ///< By SIR process; 0 for no member.
-    // The private slots: two words each, after a pair for any other slot.
+    // The private slots, laid out as in the store, after a pair for any other.
     std::vector<std::uint64_t> words_, offsets_;
     std::vector<std::uint32_t> direct_;
     std::vector<std::uint64_t> ready_, expectedReady_;
-    std::vector<Store> expected_;  ///< The VM's stores that changed a value.
+    std::vector<Store> expected_;  ///< The VM's stores.
     std::size_t next_ = 0;
+    std::uint64_t stores_ = 0, changes_ = 0;  ///< Through the kernel, in one run.
     std::optional<std::uint32_t> wrong_;
     kirima_kernel_api api_{};
-    kirima_level_batch_v1 batch_{};
+    kirima_level_batch_v2 batch_{};
 };
 }  // namespace kirimasim::vm::detail
