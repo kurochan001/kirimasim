@@ -12,6 +12,7 @@ order:
    asan, ubsan),
 2. tools/check_release_flags.py (when the release preset is included),
 3. static rules, strict SIR schema/inventory checks, SPDX and suite-file checks,
+   and the ledger of the slang patches against the slang that dev built,
 4. clang-format --dry-run --Werror on all tracked .cpp and .h files,
 5. clang-tidy on all tracked .cpp files under src/ and tests/ (using the
    dev build's compile_commands.json), with the custom checks of
@@ -96,6 +97,17 @@ def tool_version(cmd: list[str]) -> str:
 CACHE_COMPILERS = (("c++", "CMAKE_CXX_COMPILER"), ("cc", "CMAKE_C_COMPILER"))
 
 
+def cache_entry(tree: Path, key: str) -> str:
+    """The value of an entry of a build tree's CMakeCache.txt, or ""."""
+    cache = tree / "CMakeCache.txt"
+    if cache.exists():
+        for entry in cache.read_text(encoding="utf-8", errors="replace").splitlines():
+            name, _, value = entry.partition("=")
+            if name.split(":")[0] == key and value:
+                return value
+    return ""
+
+
 def configured_compilers(build: Path, presets: list[str]) -> list[str]:
     """The summary lines of the compilers that the presets' build trees use.
 
@@ -109,14 +121,7 @@ def configured_compilers(build: Path, presets: list[str]) -> list[str]:
     for label, key in CACHE_COMPILERS:
         users: dict[str, list[str]] = {}
         for preset in presets:
-            path = "unknown"
-            cache = build / preset / "CMakeCache.txt"
-            if cache.exists():
-                for entry in cache.read_text(encoding="utf-8", errors="replace").splitlines():
-                    name, _, value = entry.partition("=")
-                    if name.split(":")[0] == key and value:
-                        path = value
-                        break
+            path = cache_entry(build / preset, key) or "unknown"
             users.setdefault(path, []).append(preset)
         for path, names in users.items():
             version = "unknown" if path == "unknown" else tool_version([path, "--version"])
@@ -196,6 +201,12 @@ def main() -> int:
         steps.append(timed("check_release_flags",
                            [sys.executable, "tools/check_release_flags.py"],
                            logs / "check_release_flags.log"))
+    if "dev" in presets:
+        # The slang that the dev preset built, as CI checks it.
+        dev = ROOT / "build/dev"
+        slang = cache_entry(dev, "FETCHCONTENT_SOURCE_DIR_SLANG") or str(dev / "_deps/slang-src")
+        steps.append(timed("slang_patches", [sys.executable, "tools/slang_patches.py", slang],
+                           logs / "slang_patches.log"))
     steps.append(timed("check_banned", [sys.executable, "tools/check_banned.py"],
                        logs / "check_banned.log"))
     steps.append(timed("sir_schema_drift",
