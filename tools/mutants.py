@@ -6496,6 +6496,11 @@ MUTANTS = [
     ("free variable: a disabled assumption restricts the values (16.12)", "src/kernel/free_variables.cpp",
      "        if (binding.disable && binding.test(binding.frame, binding.predicates)) return true;\n",
      ""),
+    ("event control: a two-state part of a four-state value is watched by its stored bits "
+     "(7.2.1)", "src/front/lower_expr.cpp",
+     "    if (!part->type->isFourState() && sir::isFourState(design().slot(range->slot).type))\n"
+     "        return std::nullopt;\n",
+     "    (void)part;\n"),
     ("event control: a cast that loses x keeps every change (9.4.2)", "src/front/lower_expr.cpp",
      "(from.isFourState() && !to.isFourState())",
      "false"),

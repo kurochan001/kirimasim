@@ -2281,9 +2281,11 @@ public:
     /// A frame variable the front end needs for itself (no name).
     sir::FrameVarId newFrameVar(sir::Type t);
 
-    /// The slot range of an event-control expression on a fixed signal
-    /// (a static variable or net, or an element, bit, part or member of
-    /// one at a constant position), if it is one.
+    /// The slot range of a fixed signal: a static variable or net, or an
+    /// element, bit, part or member of one at a constant position.
+    std::optional<sir::SlotRange> staticRange(const ast::Expression& e);
+    /// The same for an event control, where a change of the bits is one of
+    /// the expression (9.4.2).
     std::optional<sir::SlotRange> eventSlot(const ast::Expression& e);
     /// The operand of the casts around `e` that keep every value and bit.
     static const ast::Expression* keptValue(const ast::Expression& e);

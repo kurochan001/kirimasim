@@ -637,11 +637,25 @@ const ast::Expression* Lowerer::keptValue(const ast::Expression& e) {
 }
 
 std::optional<sir::SlotRange> Lowerer::eventSlot(const ast::Expression& e) {
+    const auto range = staticRange(e);
+    if (!range) return std::nullopt;
+    // A part of two states in a value of four (a member of a packed structure)
+    // reads x and z as 0, so that a change of its bits need not be one of the
+    // expression (9.4.2).
+    const auto* part = &e;
+    while (keptValue(*part) != part)
+        part = keptValue(*part);
+    if (!part->type->isFourState() && sir::isFourState(design().slot(range->slot).type))
+        return std::nullopt;
+    return range;
+}
+
+std::optional<sir::SlotRange> Lowerer::staticRange(const ast::Expression& e) {
     // A named event is waited on, not watched for changes (SCHEDULER_SPEC.md 9.5).
     if (isNamedEvent(e) || hasConditionChecks(e)) return std::nullopt;
     // A cast that keeps every value, as that of a checker's typed formal can
     // be, has the changes of its operand.
-    if (const auto* operand = keptValue(e); operand != &e) return eventSlot(*operand);
+    if (const auto* operand = keptValue(e); operand != &e) return staticRange(*operand);
     // A fixed signal: a static variable or net, or a part of one at a
     // constant position (an element, a bit, a part or a member), whose
     // bits a subscription watches (SCHEDULER_SPEC.md 9.5). Anything else,

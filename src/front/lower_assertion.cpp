@@ -526,7 +526,7 @@ std::pair<sir::SlotId, std::uint32_t> Lowerer::slotsOf(const ast::ValueSymbol& v
 template <class Note> void Lowerer::staticPrefix(const ast::Expression& e, const Note& note) {
     const auto* x = &e;
     for (;;) {
-        if (const auto range = eventSlot(*x)) return note(*range);
+        if (const auto range = staticRange(*x)) return note(*range);
         if (const auto* element = x->as_if<ast::ElementSelectExpression>())
             x = &element->value();
         else if (const auto* part = x->as_if<ast::RangeSelectExpression>())

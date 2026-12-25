@@ -67,6 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An event control on a two-state member of a packed structure with four-state members no longer wakes when the stored bits change from x to 0, which leaves the value of the member at 0 (7.2.1, 9.4.2, #383).
 - VPI gives the value of a slice of a multidimensional packed array, such as `s[2:1]` of `logic [3:0][7:0] s`, in an expression (11.5.1, 38.15, #380).
 - VPI finds an assertion by its name also when an assertion control task names it before its declaration (39.3.1, #381).
 - `$time` and `$stime` in a concurrent assertion, as in `(a, t = $time) |=> $time - t == 10`, no longer stop with an internal error (16.5.1, 16.6, #355).
