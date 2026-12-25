@@ -880,9 +880,11 @@ public:
                 states.push_back(d_.constant(id).aWords);
             for (const auto& arc : binding.arcs)
                 arcs.emplace_back(arc.from, arc.to);
-            context_.coverage().bindFsm(store_, kernelSlot(binding.slot), binding.first,
-                                        std::move(states), std::move(arcs), binding.other,
-                                        binding.unknown);
+            std::vector<kernel::FsmPart> parts;
+            for (const auto& part : sir::fsmParts(d_, binding))
+                parts.push_back({kernelSlot(part.slot), part.offset, part.width});
+            context_.coverage().bindFsm(store_, std::move(parts), binding.first, std::move(states),
+                                        std::move(arcs), binding.other, binding.unknown);
         }
         if (std::ranges::any_of(options_.islands, [](const auto& member) {
                 return member.component != UINT32_MAX;
@@ -2147,7 +2149,8 @@ private:
         for (const auto& binding : d_.codeToggles)
             observed[sir::physicalSlot(d_, binding.slot).index()] = true;
         for (const auto& binding : d_.codeFsms)
-            observed[sir::physicalSlot(d_, binding.slot).index()] = true;
+            for (const auto& part : sir::fsmParts(d_, binding))
+                observed[sir::physicalSlot(d_, part.slot).index()] = true;
         for (const auto& proc : d_.processes) {
             if (proc.parent.kind != sir::Owner::Kind::None) return;
             if (proc.kind == sir::ProcessKind::Comb || proc.kind == sir::ProcessKind::CombAt)

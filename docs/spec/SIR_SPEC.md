@@ -1472,6 +1472,13 @@ flags against the type, and that the ranges cover all and only the
 measured `fsm` rows. Reject overflow and any `code.hit` targeting an
 `fsm` row. Preserve all prior canonical bytes without FSM bindings.
 
+A state that is not one whole slot (ASSERTION_COVERAGE_SPEC, "State
+machine pragmas") has the optional list `parts` after `unknown`, and
+`slot` names none. Each `codeFsmPart` has a `slot`, an `offset` and a
+`width` in bits; the first part is the most significant one. The states
+have the sum of the widths, `unknown` is set when a slot has four
+states, and all slots are in one instance.
+
 Write each member of `states` as a `ConstId` into the design's constant
 table, ordered by the unsigned value of the bits. Each member of
 `arcs` is a `codeArc` record with fields `from` and `to` in that order.

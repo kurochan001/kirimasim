@@ -323,6 +323,16 @@ for r in sorted(rows, key=lambda r: -r['vm_instructions'])[:10]: print(r['vm_ins
 
 種類に `fsm` を加えると、FSM として認識したレジスタの状態と遷移を数えます。候補は、クロックなどのエッジで更新するレジスタのうち、列挙型のものや `case` で値を調べるものです。各タイムスロットの処理が完了した時点で値を読み取ります。たとえば `0, 0, 1` の順に観測し、0 から 1 への遷移が計測対象なら、`state@0`、`state@1`、`arc@0-1` が各 1 回増えます。X や Z を含む値は `state@unknown` に数え、その前後をまたぐ遷移は数えません。`fsm` を指定したファイルの定義は `code-4` です。候補を除外した理由は `unmeasured` で確認できます。たとえば `partial` はレジスタの一部への書き込みを表します。詳しくは [FSM の認識規則](spec/ASSERTION_COVERAGE_SPEC.md#fsm-points-p12-m5)をご覧ください。
 
+状態機械は、IEEE 1800-2023 40.4 のコメントで指定することもできます。`state_vector` コメントのあるモジュールでは、コメントで指定した状態機械だけを測ります。状態は、同じ列挙の名前を付けたパラメータです。
+
+```systemverilog
+parameter [1:0] /* tool enum link */ IDLE = 0, SEND = 1, WAIT = 2;
+logic [1:0] /* tool enum link */ state, next;
+/* tool state_vector state */
+```
+
+一部のビット（`state_vector ctrl[3:2] link_state enum link`）や連結（`state_vector {busy, phase} link_state enum link`）も指定できます。詳しくは[状態機械のプラグマ](spec/ASSERTION_COVERAGE_SPEC.ja.md#状態機械のプラグマ2026-12-25-承認)をご覧ください。
+
 種類に `assertion` を加えると、アサーションごとに起きたことを数えます。行は `attempt`、`success`、`vacuous`、`failure`、`disabled`、`killed` の 6 つです。たとえば `assert property (@(posedge clk) req |-> ack)` では、クロックエッジごとに `attempt` が 1 回増え、`req` が 0 なら `vacuous`、1 なら `success` か `failure` が増えます。`vacuous` だけで `success` がないアサーションは、まだ何も確かめていません。`assertion` を指定したファイルの定義は `code-5` です。
 
 テストベンチは、実行中に計数を読み、十分になったところで止まれます（IEEE 1800-2023 の 40.3）。次のループは、`dut` 以下の文の 95% が実行されるまでテストを続けます。

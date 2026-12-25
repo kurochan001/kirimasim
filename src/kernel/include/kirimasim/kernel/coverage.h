@@ -19,6 +19,13 @@
 
 namespace kirimasim::kernel {
 
+/// Bits of a slot that hold a part of a state (IEEE 1800-2023 40.4).
+struct FsmPart {
+    SlotId slot;
+    std::uint32_t offset = 0;
+    std::uint32_t width = 0;
+};
+
 /// A range of a coverage bin (19.5): inclusive bounds of the point's type,
 /// a wildcard pattern whose x and z bits match either bit (19.5.4), or a
 /// value with x or z bits that a sample matches by case equality.
@@ -307,8 +314,9 @@ public:
     void bindToggle(const Store& store, SlotId slot, std::uint32_t first);
     bool hasToggles() const { return !toggleWords_.empty(); }
     void sampleToggles(const Store& store);
-    /// Verified states are sorted unsigned, with the least significant word first.
-    void bindFsm(const Store& store, SlotId slot, std::uint32_t first,
+    /// Verified states are sorted unsigned, with the least significant word
+    /// first; the parts of a state come with the most significant one first.
+    void bindFsm(const Store& store, std::vector<FsmPart> parts, std::uint32_t first,
                  std::vector<std::vector<std::uint64_t>> states,
                  std::vector<std::pair<std::uint32_t, std::uint32_t>> arcs, bool other,
                  bool unknown);
@@ -356,12 +364,13 @@ private:
     bool stopped(std::size_t index) const { return index < stopped_.size() && stopped_[index]; }
     std::vector<bool> stopped_;  ///< Empty until a design stops something.
     struct Fsm {
-        SlotId slot;
+        std::vector<FsmPart> parts;
+        bool whole, four;  ///< One slot, which is read as it is; or a copy of the parts.
         std::uint32_t first;
         std::vector<std::vector<std::uint64_t>> states;
         std::vector<std::pair<std::uint32_t, std::uint32_t>> arcs;
         bool other, unknown;
-        std::vector<std::uint64_t> previous, value;
+        std::vector<std::uint64_t> previous, value, copy;
         bool sampled = false;
         std::uint32_t last = UINT32_MAX;
     };

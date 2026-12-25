@@ -1718,6 +1718,13 @@ struct CodeArc {
     auto operator<=>(const CodeArc&) const = default;
 };
 
+/// Bits that hold a part of a state (IEEE 1800-2023 40.4.2, 40.4.3).
+struct CodeFsmPart {
+    SlotId slot = kNone;
+    std::uint32_t offset = 0;
+    std::uint32_t width = 0;
+};
+
 struct CodeFsm {
     SlotId slot = kNone;
     std::uint32_t first = 0;
@@ -1725,6 +1732,8 @@ struct CodeFsm {
     std::vector<CodeArc> arcs;
     bool other = false;
     bool unknown = false;
+    /// The state from its most significant bits down, instead of `slot`.
+    std::vector<CodeFsmPart> parts;
 };
 
 /// The six points of an assertion statement, which a site counts at.

@@ -91,10 +91,16 @@ KIRIMASIM_SIR_FIELD(CodeFsm, states, value)
 KIRIMASIM_SIR_FIELD(CodeFsm, arcs, value)
 KIRIMASIM_SIR_FIELD(CodeFsm, other, value)
 KIRIMASIM_SIR_FIELD(CodeFsm, unknown, value)
+KIRIMASIM_SIR_FIELD(CodeFsm, parts, optional)
 
 KIRIMASIM_SIR_RECORD(CodeArc, "codeArc")
 KIRIMASIM_SIR_FIELD(CodeArc, from, value)
 KIRIMASIM_SIR_FIELD(CodeArc, to, value)
+
+KIRIMASIM_SIR_RECORD(CodeFsmPart, "codeFsmPart")
+KIRIMASIM_SIR_FIELD(CodeFsmPart, slot, value)
+KIRIMASIM_SIR_FIELD(CodeFsmPart, offset, value)
+KIRIMASIM_SIR_FIELD(CodeFsmPart, width, value)
 
 KIRIMASIM_SIR_RECORD(CodeAssertion, "codeAssertion")
 KIRIMASIM_SIR_FIELD(CodeAssertion, site, value)

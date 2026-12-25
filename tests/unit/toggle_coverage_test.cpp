@@ -21,7 +21,7 @@ TEST(FsmCoverage, StateAndArcCountsSaturateAndResetPerContext) {
     auto& c = first.coverage();
     const auto slot = store.add(k::Domain::Two, 1, 1, k::Init::Zero);
     c.resetCode(4);
-    c.bindFsm(store, slot, 0, {{0}, {1}}, {{0, 1}}, false, false);
+    c.bindFsm(store, {{slot, 0, 1}}, 0, {{0}, {1}}, {{0, 1}}, false, false);
     for (const auto& count : c.codeCounts())
         const_cast<std::uint64_t&>(count) = UINT64_MAX - 1;
     for (int i = 0; i < 6; ++i) {

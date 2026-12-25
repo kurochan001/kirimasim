@@ -52,6 +52,7 @@
 - mailbox や semaphore を継承したクラスで、`super.new` に引数を渡し、継承したメソッドを名前だけで呼べます。前者は内部エラーに、後者は未対応になっていました（[#379](https://github.com/kurochan001/kirimasim/issues/379)）。
 - 制約の書き方が増えました。配列の `sum`、`product`、`and`、`or`、`xor`、`disable soft`、`dist` の `default :/` と許容範囲、static の制約ブロック、`solve ... before` での配列の大きさ、ブロックのないプロトタイプが使えます（18.5）（[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md#制約の追加の書き方2026-12-25-承認)）。
 - `$coverage_control`、`$coverage_get_max`、`$coverage_get`、`$coverage_save`、`$coverage_merge` で、文、トグル、FSM の状態、アサーションのコードカバレッジを、実行中に制御、参照、保存、マージできます。`--code-coverage=assertion` は、アサーションごとに、試行、成功、空虚な成功、失敗、無効化された試行、打ち切られた試行を数えます（40.3）（[USER_MANUAL](docs/USER_MANUAL.ja.md#code-coverage)）。
+- `/* tool state_vector state enum link */` のようなコメントで、`--code-coverage=fsm` が測る状態機械を指定できます。状態は変数、その一部のビット、連結のどれかで、状態の値はパラメータで与えます（40.4）（[USER_MANUAL](docs/USER_MANUAL.ja.md#code-coverage)）。
 
 ### 変更
 

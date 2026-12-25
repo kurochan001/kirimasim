@@ -144,7 +144,8 @@ CODE_KINDS = ('line', 'branch', 'toggle', 'expression', 'fsm', 'assertion')
 CODE_REASONS = {'line': ('continuous', 'initializer'), 'branch': ('loop', 'constant-folded'),
                 'toggle': ('automatic', 'unpacked', 'non-integral', 'no-storage'),
                 'expression': ('constant', 'constant-folded', 'timing-control'),
-                'fsm': ('array', 'mixed', 'partial', 'computed', 'no-self', 'one-value', 'no-storage'),
+                'fsm': ('array', 'mixed', 'partial', 'computed', 'no-self', 'one-value', 'no-storage',
+                        'no-state'),
                 'assertion': ()}
 ASSERTION_ARMS = ('attempt', 'success', 'vacuous', 'failure', 'disabled', 'killed')
 DECIMAL = '0|[1-9][0-9]*'

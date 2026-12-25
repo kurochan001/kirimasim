@@ -6,6 +6,8 @@
 #include <queue>
 #include <sstream>
 
+#include "kirimasim/sir/code_coverage.h"
+
 namespace kirimasim::analysis {
 namespace {
 using sir::Op;
@@ -171,7 +173,8 @@ std::vector<ValueFact> analyzeValues(const sir::VerifiedDesign& verified, bool w
         for (const auto& item : d.codeToggles)
             toggled[sir::physicalSlot(d, item.slot).index()] = true;
         for (const auto& item : d.codeFsms)
-            toggled[sir::physicalSlot(d, item.slot).index()] = true;
+            for (const auto& part : sir::fsmParts(d, item))
+                toggled[sir::physicalSlot(d, part.slot).index()] = true;
     }
     if (waveform)
         for (const auto& item : d.dumpVars)

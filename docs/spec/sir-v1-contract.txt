@@ -213,8 +213,9 @@ record CodePoint codePoint kind instance loc ordinal arm reason
 record CodeToggle codeToggle slot first
 record CodeExpression codeExpression shape terms first
 record CodeTerm codeTerm constant fourState maySkip
-record CodeFsm codeFsm slot first states arcs other unknown
+record CodeFsm codeFsm slot first states arcs other unknown ?parts
 record CodeArc codeArc from to
+record CodeFsmPart codeFsmPart slot offset width
 record CodeAssertion codeAssertion site first
 record CoverageDefinition coverageDefinition name instances
 record Instance instance scopeName definition parent kind

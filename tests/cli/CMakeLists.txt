@@ -796,6 +796,11 @@ add_test(NAME cli/coverage_control
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/coverage_control PROPERTIES LABELS Cli TIMEOUT 300)
 
+add_test(NAME cli/fsm_pragmas
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_fsm_pragma_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/fsm_pragmas PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/vpi_net
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_net_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>

@@ -611,7 +611,8 @@ operation belongs to `valsem`.
 
 ## FSM coverage (P12 M5)
 
-Classify each sample of a recognized register as `unknown` when a bit is
+Classify each sample of a recognized register, or of the bits that a
+comment names as a state, as `unknown` when a bit is
 x or z, as the state with its value, or as `other`. The first sample,
 and each sample whose value differs from the previous sample in any bit,
 adds one to the row of its class. When that sample and the previous one

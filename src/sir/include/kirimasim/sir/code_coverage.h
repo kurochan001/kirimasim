@@ -32,6 +32,8 @@ struct ExpressionRow {
 };
 /// The row order of ASSERTION_COVERAGE_SPEC, "Expression points".
 std::vector<ExpressionRow> expressionRows(std::span<const CodeTerm> terms);
+/// The bits that hold the state, the most significant first.
+std::vector<CodeFsmPart> fsmParts(const Design& design, const CodeFsm& binding);
 /// Arm texts in file order for a binding with checked state and arc indices.
 std::vector<std::string> fsmRows(const Design& design, const CodeFsm& binding);
 /// The arms of an assertion's points, in their order.

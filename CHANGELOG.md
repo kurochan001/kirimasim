@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A class that extends a mailbox or a semaphore can pass arguments to `super.new` and call the inherited methods by their simple names. The first was an internal error, the second unsupported ([#379](https://github.com/kurochan001/kirimasim/issues/379)).
 - More forms of constraints: `sum`, `product`, `and`, `or` and `xor` of an array, `disable soft`, `default :/` and tolerance ranges in `dist`, static constraint blocks, array sizes in `solve ... before`, and prototypes without a block (18.5) ([RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md#more-forms-of-constraints-approved-2026-12-25)).
 - `$coverage_control`, `$coverage_get_max`, `$coverage_get`, `$coverage_save` and `$coverage_merge` control, read, save and merge the code coverage of a run, for statements, toggles, FSM states and assertions. `--code-coverage=assertion` counts the attempts, successes, vacuous successes, failures, disabled and killed attempts of each assertion (40.3) ([USER_MANUAL](docs/USER_MANUAL.md#code-coverage)).
+- Comments such as `/* tool state_vector state enum link */` name the state machines that `--code-coverage=fsm` measures: a variable, some of its bits or a concatenation, with the states in parameters (40.4) ([USER_MANUAL](docs/USER_MANUAL.md#code-coverage)).
 
 ### Changed
 

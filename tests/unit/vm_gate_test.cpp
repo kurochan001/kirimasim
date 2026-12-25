@@ -94,6 +94,48 @@ TEST(FsmCoverage, SavedWideStateSamplesTheInitialUnknown) {
     EXPECT_TRUE(std::ranges::equal(context.coverage().codeCounts(), counts));
 }
 
+// Bits 1 to 60 of the slot over bits 2 to 6 of another one (40.4.3).
+TEST(FsmCoverage, PartsOfAStateAreBitsOfTheSlotsOfOneInstance) {
+    auto d = fsmDesign();
+    d.slots.push_back(d.slots[0]);
+    d.slots[1].name = "top.low";
+    d.slots[1].type = s::u2(8);
+    d.codeFsms[0].slot = s::kNone;
+    d.codeFsms[0].parts = {{s::SlotId{0}, 1, 60}, {s::SlotId{1}, 2, 5}};
+    for (const auto& error : s::verify(d))
+        FAIL() << error.where << " " << error.message;
+    const auto compiled = s::verifyDesign(d);
+    if (!compiled.verified) FAIL() << "FSM parts were not accepted";
+    const auto text = s::print1(*compiled.verified);
+    if (!text) FAIL() << "FSM parts were not serialized";
+    const auto parsed = s::parse1(*text);
+    if (!parsed.verified) FAIL() << "FSM parts were not read back";
+    EXPECT_EQ(s::print1(*parsed.verified), text);
+    k::Context context;
+    ASSERT_EQ(kirimasim::vm::run(*parsed.verified, context).reason, k::EndReason::Quiescent);
+    const std::uint64_t counts[] = {0, 0, 0, 1, 0, 0, 0};
+    EXPECT_TRUE(std::ranges::equal(context.coverage().codeCounts(), counts));
+
+    const auto reject = [&](auto change) {
+        auto bad = d;
+        change(bad, bad.codeFsms[0].parts);
+        return !s::verify(bad).empty();
+    };
+    EXPECT_FALSE(reject([](auto&, auto&) {}));
+    EXPECT_TRUE(reject([](auto& b, auto&) { b.codeFsms[0].slot = s::SlotId{0}; }));
+    EXPECT_TRUE(reject([](auto&, auto& p) { p[1].slot = s::kNone; }));
+    EXPECT_TRUE(reject([](auto&, auto& p) { p[1].offset = 4; }));
+    EXPECT_TRUE(reject([](auto&, auto& p) { p[1].offset = UINT32_MAX; }));
+    EXPECT_TRUE(reject([](auto&, auto& p) { p[1].width = 4; }));
+    EXPECT_TRUE(reject([](auto&, auto& p) { p.push_back({s::SlotId{1}, 0, 0}); }));
+    EXPECT_TRUE(reject([](auto& b, auto&) { b.slots[0].type = s::u2(65); }));
+    EXPECT_TRUE(reject([](auto& b, auto&) { b.slots[1].dims = {{0, 1}}; }));
+    EXPECT_TRUE(reject([](auto& b, auto&) {
+        b.instances.push_back({"top.u", "u", s::InstanceId{0}});
+        b.slots[1].instance = s::InstanceId{1};
+    }));
+}
+
 TEST(FsmCoverage, RejectUnboundOverlappingOrInconsistentTables) {
     const auto reject = [](auto change) {
         auto d = fsmDesign();

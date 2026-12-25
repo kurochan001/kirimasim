@@ -73,7 +73,8 @@ bool check(bool four, std::uint32_t n, std::uint32_t m, std::size_t samples) {
     constexpr std::size_t first = 3;
     std::vector<std::uint64_t> expected(first + rows.size());
     coverage.resetCode(expected.size());
-    coverage.bindFsm(store, slot, first, std::move(packed), std::move(pairs), other, four);
+    coverage.bindFsm(store, {{slot, 0, width}}, first, std::move(packed), std::move(pairs), other,
+                     four);
     std::optional<v::Value> previous;
     for (std::size_t i = 0; i < samples; ++i) {
         std::string bits, want;

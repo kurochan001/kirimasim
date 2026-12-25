@@ -1006,7 +1006,7 @@ private:
                      (!p.arm.empty() ||
                       (p.reason != "array" && p.reason != "mixed" && p.reason != "partial" &&
                        p.reason != "computed" && p.reason != "no-self" && p.reason != "one-value" &&
-                       p.reason != "no-storage"))))
+                       p.reason != "no-state" && p.reason != "no-storage"))))
                     error(where, "invalid unmeasured FSM");
             } else if (p.kind == "assertion" && assertion) {
                 if (outside && !p.arm.empty()) error(where, "invalid unmeasured assertion");
@@ -1078,18 +1078,35 @@ private:
         std::set<SlotId> bound;
         for (const auto& f : d_.codeFsms) {
             advance();
-            if (pos != f.first || f.slot.index() >= d_.slots.size() ||
-                !bound.insert(f.slot).second) {
+            const bool whole = f.parts.empty();
+            if (pos != f.first ||
+                (whole ? f.slot.index() >= d_.slots.size() || !bound.insert(f.slot).second
+                       : f.slot != kNone)) {
                 error("code coverage", "invalid FSM binding");
                 return;
             }
-            const auto& slot = d_.slot(f.slot);
-            const auto width = slot.type.width;
+            const auto parts = fsmParts(d_, f);
             const auto n = f.states.size();
-            if (!isIntegral(slot.type) || !width || slot.kind != SlotKind::Var ||
-                !slot.dims.empty() || slot.driverOf != kNone ||
-                slot.instance.index() >= d_.instances.size() || n < 2 ||
-                f.unknown != isFourState(slot.type) ||
+            std::uint64_t bits = 0;
+            bool storage = true, four = false;
+            for (const auto& part : parts) {
+                if (part.slot.index() >= d_.slots.size()) {
+                    error("code coverage", "invalid FSM part");
+                    return;
+                }
+                const auto& slot = d_.slot(part.slot);
+                storage = storage && isIntegral(slot.type) && slot.kind == SlotKind::Var &&
+                          slot.dims.empty() && slot.driverOf == kNone &&
+                          slot.instance.index() < d_.instances.size() &&
+                          slot.instance == d_.slot(parts.front().slot).instance &&
+                          part.width != 0 && part.width <= slot.type.width &&
+                          part.offset <= slot.type.width - part.width;
+                four = four || isFourState(slot.type);
+                bits += part.width;
+            }
+            const auto width =
+                static_cast<std::uint32_t>(std::min<std::uint64_t>(bits, UINT32_MAX));
+            if (!storage || bits >= UINT32_MAX || n == 0 || f.unknown != four ||
                 f.other != (width >= 32 || n < (UINT32_C(1) << width))) {
                 error("code coverage", "invalid FSM storage or flags");
                 return;
@@ -1129,7 +1146,7 @@ private:
                 }
             }
             const auto& at = d_.codePoints[pos].loc;
-            const auto& path = d_.instance(slot.instance).scopeName;
+            const auto& path = d_.instance(d_.slot(parts.front().slot).instance).scopeName;
             for (const auto& arm : fsmRows(d_, f)) {
                 const auto& row = d_.codePoints[pos++];
                 if (row.kind != "fsm" || !row.reason.empty() || row.instance != path ||

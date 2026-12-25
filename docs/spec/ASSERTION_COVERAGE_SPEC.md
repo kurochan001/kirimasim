@@ -351,6 +351,37 @@ type can hold a known value that is not a state, `state@unknown` for a
 four-state type, `arc@<v>-<w>` for each arc in increasing order and
 `arc@other`. Count by VALUE_SEMANTICS "FSM coverage".
 
+### State machine pragmas (approved 2026-12-25)
+
+A designer can name the state machines of a module in comments (IEEE
+1800-2023 40.4). A comment of either kind counts when its first word is
+`tool` and its second is `state_vector` or `enum`. When a definition has
+at least one well-formed `state_vector` comment, its instances have the
+machines of these comments and no others, and "FSM points" is for the
+definitions without one. The names are those of the module itself, not
+of its generate blocks.
+
+| Comment | What it gives |
+| --- | --- |
+| `tool state_vector q enum e` | The state is the variable `q`. Without `enum e`, the declaration of `q` gives the name |
+| `tool state_vector q[7:4] p enum e` | The state is these bits of `q` |
+| `tool state_vector {a, b} p enum e` | The state is the concatenation, `a` on the left |
+| `tool enum e` before the first name of a parameter declaration | The known values of these parameters that the width of the state can hold are the states |
+| `tool enum e` before the first name of a signal declaration | The first signal is the current state and the second the next one. Two declarations with the same name can give one signal each |
+
+The rows are those of "FSM points", in the same order. For a whole
+variable the source is its declaration, and constants written to it and
+to its next state form arcs as there; a write of another value forms
+none and is no reason to give up. For bits and concatenations the
+source is the comment, and every transition counts in `arc@other`. The
+reasons for a machine without counts are `array`, a signal is not
+integral; `no-storage`; and `no-state`, no parameter gives a state.
+
+kirimasim warns of a `state_vector` comment with a wrong form, with a
+name that is no variable of the module or with bits that the variable
+does not have, and makes no machine of it. It warns also when nothing
+gives the name of the enumeration.
+
 ### Assertion points (approved 2026-12-25)
 
 Use `code-5` for `definitions` when `assertion` is selected; otherwise keep

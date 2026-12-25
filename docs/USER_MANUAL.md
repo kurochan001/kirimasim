@@ -330,6 +330,16 @@ Add `expression` to the list to count the terms in logical expressions with two 
 
 Add `fsm` to count states and transitions of recognized registers. Look for an edge-triggered register with an enumeration or a `case` on its value. The simulator samples it at the end of each completed time slot. For example, samples `0, 0, 1` count one visit each to `state@0` and `state@1` and one transition `arc@0-1` if that arc is in the design's catalog. A value containing X or Z counts as `state@unknown` and breaks the sequence of transitions. With `fsm`, the file uses `code-4`. Check `unmeasured` for the reason a candidate was excluded, such as `partial` for a write to part of a register. See [FSM points](spec/ASSERTION_COVERAGE_SPEC.md#fsm-points-p12-m5) for the recognition rules.
 
+You can also name the machines yourself, in the comments of IEEE 1800-2023 40.4. In a module with a `state_vector` comment, the machines are those of its comments, and the states are the parameters with the same enumeration name:
+
+```systemverilog
+parameter [1:0] /* tool enum link */ IDLE = 0, SEND = 1, WAIT = 2;
+logic [1:0] /* tool enum link */ state, next;
+/* tool state_vector state */
+```
+
+A comment can also name some bits (`state_vector ctrl[3:2] link_state enum link`) or a concatenation (`state_vector {busy, phase} link_state enum link`). See [State machine pragmas](spec/ASSERTION_COVERAGE_SPEC.md#state-machine-pragmas-approved-2026-12-25).
+
 Add `assertion` to count what each assertion does. Its six rows are `attempt`, `success`, `vacuous`, `failure`, `disabled` and `killed`. For example, `assert property (@(posedge clk) req |-> ack)` counts one `attempt` for each clock edge, `vacuous` when `req` is 0, and `success` or `failure` when `req` is 1. An assertion with `vacuous` but no `success` has checked nothing yet. With `assertion`, the file uses `code-5`.
 
 A testbench can read the counts while it runs and stop when there is enough coverage (IEEE 1800-2023, 40.3). This loop runs tests until 95% of the statements below `dut` have run:

@@ -8,29 +8,47 @@
 #include "kirimasim/kernel/bits.h"
 
 namespace kirimasim::kernel {
-void Coverage::bindFsm(const Store& store, SlotId slot, std::uint32_t first,
+void Coverage::bindFsm(const Store& store, std::vector<FsmPart> parts, std::uint32_t first,
                        std::vector<std::vector<std::uint64_t>> states,
                        std::vector<std::pair<std::uint32_t, std::uint32_t>> arcs, bool other,
                        bool unknown) {
-    const auto& layout = store.layout(slot);
-    const auto n = wordsFor(layout.width);
-    fsms_.push_back({slot, first, std::move(states), std::move(arcs), other, unknown,
-                     std::vector<std::uint64_t>(layout.domain == Domain::Four ? 2 * n : n),
-                     std::vector<std::uint64_t>(n)});
+    std::uint32_t width = 0;
+    for (const auto& part : parts)
+        width += part.width;
+    const auto& layout = store.layout(parts.front().slot);
+    const bool whole = parts.size() == 1 && width == layout.width;
+    // The copy of the parts has both planes, whatever the slots have.
+    const bool four = !whole || layout.domain == Domain::Four;
+    const auto n = wordsFor(width);
+    fsms_.push_back({std::move(parts), whole, four, first, std::move(states), std::move(arcs),
+                     other, unknown, std::vector<std::uint64_t>(four ? 2 * n : n),
+                     std::vector<std::uint64_t>(n), std::vector<std::uint64_t>(whole ? 0 : 2 * n)});
 }
 
 void Coverage::sampleFsms(const Store& store) {
     for (auto& f : fsms_) {
         // Compare both planes. X to Z counts even though both classify as unknown.
-        const auto* data = store.element(f.slot, 0);
+        const auto* data = store.element(f.parts.front().slot, 0);
+        if (!f.whole) {
+            std::uint32_t at = 0;
+            for (auto i = f.parts.rbegin(); i != f.parts.rend(); ++i) {
+                const auto& part = *i;
+                const unsigned planes = store.layout(part.slot).domain == Domain::Four ? 2 : 1;
+                const auto* from = store.element(part.slot, 0);
+                for (unsigned plane = 0; plane < planes; ++plane)
+                    copyBits(f.copy.data() + plane, 2, at, from + plane, planes, part.offset,
+                             part.width);
+                at += part.width;
+            }
+            data = f.copy.data();
+        }
         if (f.sampled && std::equal(f.previous.begin(), f.previous.end(), data)) continue;
         f.sampled = true;
         std::copy_n(data, f.previous.size(), f.previous.begin());
-        const bool four = store.layout(f.slot).domain == Domain::Four;
         bool xz = false;
         for (std::size_t i = 0; i < f.value.size(); ++i) {
-            f.value[i] = data[four ? 2 * i : i];
-            if (four && data[2 * i + 1]) xz = true;
+            f.value[i] = data[f.four ? 2 * i : i];
+            if (f.four && data[2 * i + 1]) xz = true;
         }
         const auto n = f.states.size();
         const auto from = std::exchange(f.last, UINT32_MAX);

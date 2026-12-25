@@ -97,6 +97,11 @@ std::string decimalState(const std::vector<std::uint64_t>& words) {
 }
 }  // namespace
 
+std::vector<CodeFsmPart> fsmParts(const Design& design, const CodeFsm& binding) {
+    if (!binding.parts.empty()) return binding.parts;
+    return {{binding.slot, 0, design.slot(binding.slot).type.width}};
+}
+
 std::vector<std::string> fsmRows(const Design& design, const CodeFsm& binding) {
     std::vector<std::string> rows, names;
     for (const auto id : binding.states) {
