@@ -316,6 +316,7 @@ record NbaBitsTarget nbaBitsTarget parent indices position value
 record NbaRefTarget nbaRefTarget reference leaf target value dims indices
 record NbaRefBitsTarget nbaRefBitsTarget reference leaf target position value dims indices windowLsb windowWidth
 record NbaStringCharTarget nbaStringCharTarget slot reference dims indices position value
+record NbaTriggerTarget nbaTriggerTarget value
 variant Operand Operand::Kind::Temp temp id
 variant Operand Operand::Kind::Const const id
 variant Operand Operand::Kind::Process process id

@@ -11,6 +11,7 @@
 
 #include "kirimasim/kernel/heap.h"
 #include "kirimasim/kernel/id.h"
+#include "kirimasim/kernel/managed_event.h"
 #include "kirimasim/kernel/store.h"
 #include "kirimasim/kernel/w4.h"
 
@@ -42,6 +43,9 @@ struct NbaWrite {
     /// For an object, only the bit range of target is used. Its slot is
     /// kNone and the property supplies the typed value instead of value.
     std::optional<NbaProperty> property{};
+    /// An event to trigger instead of a write (15.5.1): target's slot is
+    /// kNone, and there is no value.
+    std::optional<EventValue> event{};
 };
 
 /// Context-local generation-checked identifier; it must not outlive its Context.

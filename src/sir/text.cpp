@@ -290,7 +290,9 @@ std::string nbaLayoutText(const NbaLayout& layout) {
                            "\n";
                     return;
                 }
-                if constexpr (std::is_same_v<T, NbaSlotTarget>)
+                if constexpr (std::is_same_v<T, NbaTriggerTarget>)
+                    out += "  trigger";
+                else if constexpr (std::is_same_v<T, NbaSlotTarget>)
                     out += "  write.slot " + slotRef(target.part);
                 else if constexpr (std::is_same_v<T, NbaElementTarget>)
                     out += "  write.elem %s" + std::to_string(target.slot.index());

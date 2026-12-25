@@ -571,17 +571,20 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
             // -> wakes the processes waiting now; ->> triggers in the NBA
             // region after its delay (SCHEDULER_SPEC.md 9.4).
             const auto& et = s.as<ast::EventTriggerStatement>();
+            if (et.isNonBlocking && et.timing != nullptr &&
+                et.timing->kind != ast::TimingControlKind::Delay) {
+                lowerEventNbTrigger(et, sl);
+                placeStatement(&s, Mark::End);
+                return;
+            }
             std::vector<Operand> ops{eventOperand(et.target, sl)};
             if (!et.isNonBlocking) {
                 emitVoid(Op::Trigger, std::move(ops), sl);
                 placeStatement(&s, Mark::End);
                 return;
             }
-            if (et.timing != nullptr) {
-                if (et.timing->kind != ast::TimingControlKind::Delay)
-                    unsupported(sl, "->> with an event control");
+            if (et.timing != nullptr)
                 ops.push_back(delayValue(et.timing->as<ast::DelayControl>().expr, sl).op);
-            }
             emitVoid(Op::TriggerNb, std::move(ops), sl);
             placeStatement(&s, Mark::End);
             return;

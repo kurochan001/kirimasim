@@ -2047,6 +2047,7 @@ private:
         std::uint32_t words = 0;
         std::optional<NbaStringChar> character;  ///< A string character: no words.
         std::uint32_t property = kNone;
+        std::uint32_t event = kNone;
     };
     struct CapturedProperty {
         ObjectPin owner;
@@ -2055,7 +2056,7 @@ private:
     };
     struct CapturedNba {
         explicit CapturedNba(std::pmr::memory_resource* memory)
-            : fields(memory), value(memory), properties(memory) {}
+            : fields(memory), value(memory), properties(memory), events(memory) {}
         NbaState state = NbaState::Free;
         ProcessId origin = kNone;
         Group group = Group::Active;
@@ -2067,6 +2068,7 @@ private:
         std::pmr::vector<NbaField> fields;
         std::pmr::vector<std::uint64_t> value;
         std::pmr::vector<CapturedProperty> properties;
+        std::pmr::vector<EventBinding> events;
     };
     std::pmr::vector<CapturedNba> capturedNbas_;
     std::uint32_t freeCapturedNba_ = kNone;

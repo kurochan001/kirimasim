@@ -145,7 +145,9 @@ std::vector<VerifyError> verifyNbaLayouts(const Design& d) {
                     using T = std::decay_t<decltype(target)>;
                     const auto value = type(target.value);
                     SlotId slot = kNone;
-                    if constexpr (std::is_same_v<T, NbaSlotTarget>) {
+                    if constexpr (std::is_same_v<T, NbaTriggerTarget>) {
+                        if (value.kind != TypeKind::Event) bad("trigger needs a captured event");
+                    } else if constexpr (std::is_same_v<T, NbaSlotTarget>) {
                         slot = target.part.slot;
                         if (!validSlotRange(d, target.part) || target.part.numElems > 1 ||
                             (slot.index() < d.slots.size() && !d.slot(slot).dims.empty() &&

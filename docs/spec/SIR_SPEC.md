@@ -380,7 +380,7 @@ Ground: the [proposal](../notes/untagged-unions-proposal.md). The standard gives
 | Conversion | `zext`, `sext`, `trunc`, `to2` (x and z to 0), `to4`, `itor`, `rtoi`, `rconv` (between `real` and `shortreal`), `itos`, `stoi` (between integers and strings) | 1.2, 1.5, 2, 7.4 |
 | Reals | The arithmetic and relational instructions used with real types (bitwise and reduction cannot be used) | 7.5 |
 | Strings | The equality and relational instructions used with string types. `str.get` (`s[i]`) | 7.6 |
-| Events | `trigger` (`->`), `trigger.nb` (`->>`; may have a delay operand). `eq` and `ne` take operands of type `event` and compare references (P16 M2, approved 2026-12-19) | SCHEDULER_SPEC.md 9.4 |
+| Events | `trigger` (`->`), `trigger.nb` (`->>`; may have a delay operand). `->>` with an event control is an `nba.event` whose layout has a `trigger` target, the captured event, in place of a write (added 2026-12-25, approved). `eq` and `ne` take operands of type `event` and compare references (P16 M2, approved 2026-12-19) | SCHEDULER_SPEC.md 9.4 |
 | Process control | `fork`, `wait.fork` (a wait; 7.2), `disable`, `disable.fork` | SCHEDULER_SPEC.md 10 |
 | Calls | `call` (functions, and tasks with no wait), `call.task` (tasks that may wait; a terminator), `syscall` (system functions and tasks), `builtin` (built-in methods) | 8 |
 | Delayed writes (approved 2026-10-17) | `drive.delay` (5.4) | SCHEDULER_SPEC.md 12 |

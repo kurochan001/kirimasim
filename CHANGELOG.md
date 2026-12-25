@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unpacked unions that are not tagged, wherever a variable can be declared: in structures, arrays, queues, properties, arguments, ports and messages. A member reads the bits that another one wrote: each begins at bit 0, a structure's members follow one another without gaps, and an array begins with its left element (7.3) ([proposal and layout](docs/notes/untagged-unions-proposal.md)).
 - Event controls on expressions of type `real` and `shortreal`, such as `@(x * 2.0)` (9.4.2).
 - Event controls on expressions of type `string`, such as `@({s, "a"})` and `@(o.name)` (9.4.2).
+- `->>` with an event control, such as `->> @(posedge clk) done;` and `->> repeat (3) @(posedge clk iff en) done;` (15.5.1).
 - Associative arrays of `real`, `shortreal` and `chandle`, and of structures with such members (7.8).
 
 ### Changed

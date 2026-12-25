@@ -400,7 +400,7 @@ Unlike `always_comb` (6.3), a variable written within the block is in the sensit
 
 - `->` wakes every process waiting on the event at that moment. The trigger itself is instantaneous and cannot be observed as a state (checked: 15.5.1).
 - To wake on `@ev`, the waiting side must have run the `@` **before** the triggering side's `->`. If the trigger comes first, the waiting side stays stopped (checked: 15.5.2).
-- `->>` proceeds without stopping, and triggers in the **NBA region** of the time when the delay or control is satisfied (checked: 15.5.1).
+- `->>` proceeds without stopping, and triggers in the **NBA region** of the time when the delay or control is satisfied (checked: 15.5.1). Its event control follows the rules of a nonblocking assignment's (9.4.5): the repeat count is taken once, a count that is not positive or is unknown triggers in the NBA region of the time of the statement, and the operands of the control and of its `iff` are read at each change (added 2026-12-25, approved).
 - `ev.triggered` is true if the event was triggered in the present time slot, and stays true until time advances. It is false for a null event (checked: 15.5.3). `wait (ev.triggered)` wakes **within the same time slot** whether the `wait` or the trigger ran first. A trigger of an earlier time slot does not wake it.
 - When `triggered` goes back from 1 to 0 at the end of the time, that change does not cause waits to be evaluated again (checked: 15.5.3).
 - Changing the index into an array of events does not trigger anything (checked: 15.5.1).

@@ -3619,6 +3619,7 @@ private:
             std::optional<kernel::NbaStringChar> character{};
             std::optional<kernel::NbaProperty> property{};
             std::vector<W4> propertyValue{};
+            std::optional<kernel::EventValue> event{};
         };
         std::vector<Captured> captured;
         captured.reserve(layout.targets.size());
@@ -3649,7 +3650,14 @@ private:
                     auto data = chunks(operand(target.value));
                     sir::SlotId slot = sir::kNone;
                     std::uint32_t element = 0, lsb = 0, width = 0;
-                    if constexpr (std::is_same_v<T, sir::NbaSlotTarget>) {
+                    if constexpr (std::is_same_v<T, sir::NbaTriggerTarget>) {
+                        // A null event triggers nothing (SCHEDULER_SPEC.md 9.4).
+                        if (data[0].a == 0) return;
+                        auto& entry = captured.emplace_back();
+                        entry.target.slot = kernel::kNone;
+                        entry.event = kernel::EventValue{data[0].a};
+                        return;
+                    } else if constexpr (std::is_same_v<T, sir::NbaSlotTarget>) {
                         slot = target.part.slot;
                         element = target.part.firstElem;
                         lsb = target.part.lsb;
@@ -3849,7 +3857,8 @@ private:
         std::vector<kernel::NbaWrite> writes;
         writes.reserve(captured.size());
         for (const auto& value : captured)
-            writes.push_back({value.target, value.words, value.character, value.property});
+            writes.push_back(
+                {value.target, value.words, value.character, value.property, value.event});
         const auto payload = sched_.captureNba(origin.kernelId, writes);
         if (!payload) {
             if (payload.error == kernel::NbaError::ResourceLimit)

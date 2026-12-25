@@ -699,8 +699,13 @@ struct NbaStringCharTarget {
     NbaValueId position = kNone;
     NbaValueId value = kNone;
 };
+/// No write: the event that the update triggers, as ->> with an event control
+/// does (15.5.1).
+struct NbaTriggerTarget {
+    NbaValueId value = kNone;
+};
 using NbaTarget = std::variant<NbaSlotTarget, NbaElementTarget, NbaBitsTarget, NbaRefTarget,
-                               NbaRefBitsTarget, NbaStringCharTarget>;
+                               NbaRefBitsTarget, NbaStringCharTarget, NbaTriggerTarget>;
 struct NbaLayout {
     std::vector<Type> values;
     std::vector<NbaEventItem> events;

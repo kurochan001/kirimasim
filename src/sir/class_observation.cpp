@@ -161,7 +161,7 @@ bool classExecutionShapeSupported(const Design& d) {
                             return isIntegral(item.target) || item.target.kind == TypeKind::Real ||
                                    item.target.kind == TypeKind::ShortReal;
                         else
-                            return false;
+                            return std::is_same_v<T, NbaTriggerTarget>;
                     },
                     target))
                 return false;

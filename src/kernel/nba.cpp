@@ -30,6 +30,13 @@ NbaCapture Scheduler::captureNba(ProcessId origin, std::span<const NbaWrite> wri
     }
     for (const auto& write : writes) {
         const auto at = write.target;
+        if (write.event) {
+            if (at.slot != kNone || at.elem != 0 || at.lsb != 0 || at.width != 0 ||
+                write.character || write.property)
+                return {{}, NbaError::InvalidTarget};
+            if (!write.value.empty()) return {{}, NbaError::InvalidValue};
+            continue;
+        }
         if (write.property) {
             const auto& prop = *write.property;
             if (at.slot != kNone || at.elem != 0 || write.character || !prop.width ||
@@ -66,7 +73,23 @@ NbaCapture Scheduler::captureNba(ProcessId origin, std::span<const NbaWrite> wri
         // Stage every allocation before the record/issue/counters are published.
         CapturedNba staged(ctx_.heap().memoryResource());
         staged.fields.reserve(writes.size());
+        std::uint64_t triggers = 0;
         for (const auto& write : writes) {
+            if (write.event) {
+                auto bound = bindEventValue(*write.event);
+                if (!bound)
+                    return {{},
+                            bound.error == ManagedEventError::ResourceLimit
+                                ? NbaError::ResourceLimit
+                                : NbaError::InvalidValue};
+                if (staged.events.size() >= kNone) throw std::bad_alloc{};
+                const auto index = static_cast<std::uint32_t>(staged.events.size());
+                usedEventValues_ = usedEventValues_ || bound.value.pin.token().bits != 0;
+                staged.events.push_back(std::move(bound.value));
+                staged.fields.push_back({write.target, 0, 0, {}, kNone, index});
+                ++triggers;
+                continue;
+            }
             if (write.property) {
                 const auto& prop = *write.property;
                 const auto target =
@@ -106,8 +129,9 @@ NbaCapture Scheduler::captureNba(ProcessId origin, std::span<const NbaWrite> wri
         record.fields.swap(staged.fields);
         record.value.swap(staged.value);
         record.properties.swap(staged.properties);
+        record.events.swap(staged.events);
         record.state = NbaState::Waiting;
-        for (std::size_t i = 0; i < writes.size(); ++i)
+        for (std::size_t i = triggers; i < writes.size(); ++i)
             counters_.increment(cNbaScheduled_);
         return {{index, serial}, NbaError::None};
     } catch (const std::bad_alloc&) {
@@ -188,6 +212,7 @@ void Scheduler::releaseCapturedNba(std::uint32_t index) noexcept {
     record.fields.swap(empty.fields);
     record.value.swap(empty.value);
     record.properties.swap(empty.properties);
+    record.events.swap(empty.events);
     record.state = NbaState::Free;
     if (record.serial != UINT64_MAX) {
         record.next = freeCapturedNba_;
@@ -215,6 +240,16 @@ void Scheduler::deliverCapturedNba(NbaTicket ticket) {
         // write consumes the input before invoking callbacks. They can grow
         // the record table; reacquire by stable ticket for the next field.
         const auto field = capturedNbas_[ticket.index].fields[i];
+        if (field.event != kNone) {
+            // This local pin survives the trigger and its callbacks.
+            const auto binding = std::move(capturedNbas_[ticket.index].events[field.event]);
+            const auto error = triggerValue(binding.value);
+            if (error == ManagedEventError::ResourceLimit)
+                outOfMemory();
+            else if (error != ManagedEventError::None)
+                runtimeError("invalid captured event");
+            continue;
+        }
         if (field.property != kNone) {
             const auto& prop = capturedNbas_[ticket.index].properties[field.property];
             const auto at = field.target;

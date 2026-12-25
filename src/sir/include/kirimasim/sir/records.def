@@ -885,6 +885,9 @@ KIRIMASIM_SIR_FIELD(NbaStringCharTarget, indices, value)
 KIRIMASIM_SIR_FIELD(NbaStringCharTarget, position, value)
 KIRIMASIM_SIR_FIELD(NbaStringCharTarget, value, value)
 
+KIRIMASIM_SIR_RECORD(NbaTriggerTarget, "nbaTriggerTarget")
+KIRIMASIM_SIR_FIELD(NbaTriggerTarget, value, value)
+
 // Kinds of the records that have kinds (M3): KIRIMASIM_SIR_KIND(Struct, Kind, "text") and the fields
 // each kind writes, in text order: KIRIMASIM_SIR_KIND_FIELD(Struct, Kind, member). From what the format-0
 // printer writes for each kind; a field that a kind does not list cannot be written for it. A kind

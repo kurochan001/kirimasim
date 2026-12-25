@@ -530,6 +530,73 @@ TEST(NbaEvent, CleanupCanCancelOtherControlsAndRegisterAgainWithoutDoubleReleasi
     EXPECT_EQ(s.run(), k::EndReason::Quiescent);
     EXPECT_EQ(r.output(), 71U);
 }
+k::NbaCapture captureTrigger(Rig& r, k::EventValue event) {
+    const k::NbaWrite write{.target = {.slot = k::kNone}, .value = {}, .event = event};
+    return r.c.scheduler().captureNba(r.p, {&write, 1});
+}
+bool armTrigger(Rig& r, k::NbaTicket payload, k::EventId when) {
+    const std::array items{named(when)};
+    const k::W4 one{1, 0};
+    return bool{r.c.scheduler().registerNbaEvent(r.p, payload, {64, false, true, {&one, 1}}, items,
+                                                 {&Rig::release, &r})};
+}
+TEST(NbaEvent, ACapturedEventIsTriggeredInTheUpdateRegion) {
+    for (auto group : {k::Group::Active, k::Group::Reactive}) {
+        Rig r(group);
+        auto& s = r.c.scheduler();
+        const auto when = s.addEvent(), target = s.addEvent();
+        const auto payload = captureTrigger(r, k::EventValue::legacy(target));
+        ASSERT_TRUE(payload);
+        ASSERT_TRUE(armTrigger(r, payload.ticket, when));
+        const std::array items{named(target)};
+        ASSERT_TRUE(r.arm(1, items, 7));
+        s.trigger(when);
+        EXPECT_EQ(s.nbaEventStats().live, 1U);  // The target waits for the region.
+        EXPECT_EQ(s.run(), k::EndReason::Quiescent);
+        EXPECT_EQ(r.output(), 7U);
+        EXPECT_EQ(counter(r.c, "nba.scheduled"), 1U);  // The write, and not the trigger.
+    }
+}
+TEST(NbaEvent, ACapturedManagedEventIsPinnedUntilItIsTriggeredOrCancelled) {
+    for (const bool cancel : {false, true}) {
+        Rig r;
+        auto& s = r.c.scheduler();
+        const auto when = s.addEvent();
+        auto owned = r.c.managedEvents().create();
+        ASSERT_TRUE(owned);
+        const auto value = k::EventValue::managed(owned.value.token());
+        const auto payload = captureTrigger(r, value);
+        ASSERT_TRUE(payload);
+        ASSERT_TRUE(armTrigger(r, payload.ticket, when));
+        const std::array items{k::NbaEventItem{k::NamedValueWaitItem{value}}};
+        ASSERT_TRUE(r.arm(1, items, 9));
+        owned.value.reset();
+        ASSERT_EQ(r.c.managedEvents().collect(), k::ManagedEventError::None);
+        EXPECT_TRUE(r.c.managedEvents().valid({value.bits}));
+        if (cancel) s.cancelManagedEventOperations();
+        ASSERT_EQ(r.c.managedEvents().collect(), k::ManagedEventError::None);
+        EXPECT_EQ(r.c.managedEvents().valid({value.bits}), !cancel);
+        s.trigger(when);
+        EXPECT_EQ(s.run(), k::EndReason::Quiescent);
+        EXPECT_EQ(r.output(), cancel ? 0U : 9U);
+        ASSERT_EQ(r.c.managedEvents().collect(), k::ManagedEventError::None);
+        EXPECT_FALSE(r.c.managedEvents().valid({value.bits}));
+    }
+}
+TEST(NbaEvent, ACapturedEventHasNoTargetAndNoValue) {
+    Rig r;
+    const auto event = k::EventValue::legacy(r.c.scheduler().addEvent());
+    const std::uint64_t word = 1;
+    const auto error = [&](const k::NbaWrite& write) {
+        return r.c.scheduler().captureNba(r.p, {&write, 1}).error;
+    };
+    EXPECT_EQ(error({.target = {.slot = r.out}, .value = {}, .event = event}),
+              k::NbaError::InvalidTarget);
+    EXPECT_EQ(error({.target = {.slot = k::kNone}, .value = {&word, 1}, .event = event}),
+              k::NbaError::InvalidValue);
+    EXPECT_EQ(error({.target = {.slot = k::kNone}, .value = {}, .event = k::EventValue{99}}),
+              k::NbaError::InvalidValue);
+}
 TEST(NbaEvent, ManagedBindingsPinCapturedObjectsAndManagedCancellationLeavesLegacyControls) {
     Rig r;
     auto& s = r.c.scheduler();

@@ -226,6 +226,15 @@ void Lowerer::finishEventNba(EventNbaCapture& capture, const ast::TimingControl&
     }
 }
 
+void Lowerer::lowerEventNbTrigger(const ast::EventTriggerStatement& trigger,
+                                  slang::SourceLocation sl) {
+    const auto count = eventNbaCount(*trigger.timing, sl);
+    EventNbaCapture capture;
+    const Val event{eventOperand(trigger.target, sl), {sir::TypeKind::Event, 0}};
+    capture.layout.targets.push_back(sir::NbaTriggerTarget{captureNbaValue(capture, event, sl)});
+    finishEventNba(capture, *trigger.timing, count, sl);
+}
+
 Val Lowerer::lowerEventNba(const ast::AssignmentExpression& assignment) {
     const auto sl = assignment.sourceRange.start();
     const auto& control = *assignment.timingControl;

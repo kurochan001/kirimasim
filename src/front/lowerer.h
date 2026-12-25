@@ -1303,6 +1303,8 @@ public:
     void captureNbaWrite(EventNbaCapture&, const Place&, const Val&, slang::SourceLocation);
     void captureNbaStringChar(EventNbaCapture&, const Place&, const Val&, slang::SourceLocation);
     Val eventNbaCount(const ast::TimingControl&, slang::SourceLocation);
+    /// ->> with an event control (15.5.1), an update that writes nothing.
+    void lowerEventNbTrigger(const ast::EventTriggerStatement& trigger, slang::SourceLocation sl);
     void finishEventNba(EventNbaCapture&, const ast::TimingControl&, const Val&,
                         slang::SourceLocation);
     Val lowerEventNba(const ast::AssignmentExpression&);

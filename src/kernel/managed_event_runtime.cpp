@@ -314,6 +314,9 @@ void Scheduler::cancelManagedEventOperations() noexcept {
         }
         if (managed) cancelWait(ProcessId{i});
     }
+    for (auto& captured : capturedNbas_)
+        for (auto& binding : captured.events)
+            if (binding.pin.token().bits != 0) binding = {};
     for (auto& change : lateChanges_)
         if (change.eventPin.token().bits != 0) {
             change.canceled = true;

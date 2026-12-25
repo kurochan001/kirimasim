@@ -92,6 +92,7 @@ s::Design completeDesign() {
         s::NbaSlotTarget{{s::SlotId{4}}, capture(9)},
         s::NbaSlotTarget{{s::SlotId{5}}, capture(10)},
         s::NbaSlotTarget{{s::SlotId{6}}, capture(11)},
+        s::NbaTriggerTarget{capture(0)},
     };
     d.nbaLayouts = {layout};
     s::Process process;
@@ -300,7 +301,7 @@ TEST(NbaSir, AWatchReturnsAnIntegralValueOrAString) {
     }
 }
 TEST(NbaSir, TargetShapesRangesDomainsAndIndexArityAreChecked) {
-    for (unsigned variant = 0; variant < 10; ++variant) {
+    for (unsigned variant = 0; variant < 11; ++variant) {
         auto d = completeDesign();
         auto& targets = d.nbaLayouts[0].targets;
         if (variant == 0) std::get<s::NbaSlotTarget>(targets[0]).part.slot = s::SlotId{99};
@@ -313,6 +314,7 @@ TEST(NbaSir, TargetShapesRangesDomainsAndIndexArityAreChecked) {
         if (variant == 7) std::get<s::NbaRefTarget>(targets[3]).reference = capture(0);
         if (variant == 8) std::get<s::NbaRefTarget>(targets[3]).target = s::u2(129);
         if (variant == 9) std::get<s::NbaRefBitsTarget>(targets[4]).position = capture(0);
+        if (variant == 10) std::get<s::NbaTriggerTarget>(targets[8]).value = capture(1);
         EXPECT_FALSE(valid(d));
     }
 }
