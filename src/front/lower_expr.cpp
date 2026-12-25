@@ -1201,6 +1201,7 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
             noteRead({it->second});
             return emit(Op::Load, design_.slot(it->second).type, {Operand::slot(it->second)}, sl);
         }
+    if (const auto terminal = interconnectTerminal(e)) return loadPlace(*terminal, sl);
     if (e.type->isAssociativeArray() && isPattern(e))
         return associativePattern(e, std::nullopt, {typeOf(*e.type, sl)}).front();
     if (auto property = classPlace(e, sl)) return loadPlace(*property, sl);

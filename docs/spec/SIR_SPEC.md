@@ -271,6 +271,18 @@ Approved 2026-12-25 ([proposal](../notes/nettypes-proposal.md)).
 - **Delay:** the delay of the outermost of the joined nets, when its declaration has one, is that of the writes of the process, by `drive.whole.delay` (5.4).
 - **Force and release** name the whole net (checked: 10.6.2) and take all its slots (5.6). `force` on one of several nets that are joined other than as wholes, or on an array of nets, is reported as unsupported.
 
+### 3.7 `interconnect` nets
+
+Approved 2026-12-25 ([proposal](../notes/interconnect-proposal.md)).
+
+- An `interconnect` net (checked: 6.6.8) has no storage. After the instances are declared and before any process is made, `front` goes once through the port connections, the `alias` statements and the terminals that name such nets, and finds the nets with a type that each bit of them connects. The name stands for the slots of those.
+- An element without a packed dimension is as wide as what it is connected to.
+- **What is connected is one net** (checked: 23.3.3.7.1): nets of built-in kinds are joined bit by bit, with the kind of Table 23-1, and nets of matching nettypes as wholes (3.6), both as the members of an `alias` are. When no net has a type, that is an error, given once for all that is connected. Nets of different types or widths are reported as unsupported.
+- **Terminals of primitives** take a scalar `wire` (checked: 23.3.3.7.2), a bit for each instance of an array (checked: 28.3.6). Nets that connect terminals alone have a `wire` slot of their own.
+- **An expression** at an input port that is such a net is a continuous assignment to the nets that the port reaches (checked: 23.3.3.2).
+- **Delay:** every net with a type that the net connects has the delay of the declaration (UNSPECIFIED_BEHAVIOR.md O13).
+- A net that stands for one whole net is a second name of its slot in the table of names, so waveforms and VPI show it there.
+
 ## 4. Types
 
 ### 4.1 Value types

@@ -542,7 +542,7 @@ void Lowerer::buildForeignReflection() {
         }
         if (symbol.kind == ast::SymbolKind::Net)
             row.expanded = symbol.as<ast::NetSymbol>().expansionHint == ast::NetSymbol::Scalared;
-        if (reflectShape(row, symbol.getType())) reflect(std::move(row));
+        if (reflectShape(row, shownType(symbol))) reflect(std::move(row));
     }
 }
 /// The name of a variable whose members have the storage, the first of them

@@ -73,7 +73,7 @@ An application sees such nets as [VPI_SPEC.md](../spec/VPI_SPEC.md) says under "
 
 ## Outside of this part
 
-These are still reported as unsupported: `interconnect`; a delay in the declaration of a net of a structure (done later the same day, UNSPECIFIED O13); a `force` on one net that a switch or a part of an array joins to another, or on an array of nets of a nettype; an `alias` of parts of a net of a nettype.
+These are still reported as unsupported: `interconnect` (done later the same day, [record](interconnect-proposal.md)); a delay in the declaration of a net of a structure (done later the same day, UNSPECIFIED O13); a `force` on one net that a switch or a part of an array joins to another, or on an array of nets of a nettype; an `alias` of parts of a net of a nettype.
 
 ## What the tests found in slang
 

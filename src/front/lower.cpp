@@ -1330,6 +1330,7 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     for (const ast::InstanceSymbol* top : root.topInstances)
         declareInstance(*top, sir::kNone);
     instancesDeclared_ = true;
+    resolveInterconnects(root);
     numberLaterInterfaces();
     if (!codeKinds_.empty() && !numErrors_) prepareCodeCoverage();
     bindInterfaceInstances();
@@ -2352,6 +2353,11 @@ void Lowerer::mergePorts(const ast::InstanceSymbol& child) {
         if (conn->port.kind != ast::SymbolKind::Port) continue;
         const auto& ps = conn->port.as<ast::PortSymbol>();
         const ast::Expression* ext = conn->getExpression();
+        if ((ps.internalSymbol != nullptr && isInterconnect(*ps.internalSymbol)) ||
+            (ext != nullptr && namesInterconnect(*outputPlace(ext)))) {
+            mergedPorts_.insert(conn);  // resolveInterconnects
+            continue;
+        }
         if (ext == nullptr || ps.internalSymbol == nullptr ||
             ps.internalSymbol->kind != ast::SymbolKind::Net)
             continue;
@@ -2566,6 +2572,8 @@ void Lowerer::aliasNets(const ast::NetAliasSymbol& alias) {
     const slang::SourceLocation sl = alias.location;
     const std::span<const ast::Expression* const> refs = alias.getNetReferences();
     std::vector<const ast::NetSymbol*> named;
+    if (std::ranges::any_of(refs, [](const auto* e) { return namesInterconnect(*e); }))
+        return;  // resolveInterconnects
     try {
         if (aliasNettypes(alias)) return;
         std::vector<const ast::NetSymbol*> nets;
@@ -2777,6 +2785,10 @@ void Lowerer::declareScope(const ast::Scope& scope) {
             case ast::SymbolKind::FormalArgument:  // an output argument of a checker
             case ast::SymbolKind::Net: {
                 const auto& v = member.as<ast::ValueSymbol>();
+                if (isInterconnect(v)) {
+                    hasInterconnects_ = true;  // It has no storage (6.6.8).
+                    break;
+                }
                 // A net has the defaults of its members alone, and only one
                 // of a user-defined nettype has them (6.7.3).
                 const bool net = member.kind == ast::SymbolKind::Net;
@@ -3108,9 +3120,11 @@ void Lowerer::lowerPorts(const ast::InstanceSymbol& child) {
             report(port.location, "port of kind '" + std::string(ast::toString(port.kind)) + "'");
             continue;
         }
-        if (mergedPorts_.contains(conn)) continue;  // one net with the parent's (mergePorts)
         const auto& ps = port.as<ast::PortSymbol>();
         const ast::Expression* ext = conn->getExpression();
+        if (const auto bits = interconnectPorts_.find(conn); bits != interconnectPorts_.end())
+            lowerInterconnectPort(child, ps, *ext, bits->second);
+        if (mergedPorts_.contains(conn)) continue;  // one net with the parent's (mergePorts)
         if (ext == nullptr) {
             // slang supplies defaults for omitted connections. A null
             // expression also represents an explicit .port(), which must
@@ -3437,6 +3451,12 @@ void Lowerer::lowerPrimitive(const ast::PrimitiveInstanceSymbol& g, const std::s
     // SIR_SPEC.md 3.5, 7.1).
     const ast::PrimitiveSymbol& prim = g.primitiveType;
     const std::string kind(prim.name);
+    gate_ = &g;
+    if (hasInterconnects_ && std::ranges::any_of(g.getPortConnections(), [&](const auto* e) {
+            const auto& net = *outputPlace(e);
+            return namesInterconnect(net) && !interconnectTerminals_.contains({&g, &net});
+        }))
+        return;  // reported
     if (prim.primitiveKind == ast::PrimitiveSymbol::UserDefined) {
         lowerUdp(g, prefix);
         return;

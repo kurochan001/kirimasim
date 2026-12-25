@@ -973,6 +973,12 @@ add_test(NAME cli/user_nettypes
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/user_nettypes PROPERTIES LABELS Cli)
 
+# IEEE 1800-2023 6.6.8, 23.3.3.7: interconnect nets.
+add_test(NAME cli/interconnect_nets
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_interconnect_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/interconnect_nets PROPERTIES LABELS Cli)
+
 # IEEE 1800-2023 6.7.1: nets of unpacked structures.
 add_test(NAME cli/structure_nets
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_structure_net_tests.py

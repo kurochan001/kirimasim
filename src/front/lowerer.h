@@ -122,6 +122,10 @@ bool hasWaitingDpiExport(ast::Compilation& compilation);
 const ast::Symbol* namedSymbol(const ast::Expression& e);
 /// Whether a symbol is a net of a user-defined nettype (6.6.7).
 bool isNettypeNet(const ast::Symbol& symbol);
+/// Whether a net is declared interconnect (6.6.8), and whether an expression
+/// names such nets, which have no type of their own.
+bool isInterconnect(const ast::Symbol& symbol);
+bool namesInterconnect(const ast::Expression& e);
 /// A named event (15.5), or a sequence instance, whose end points are one
 /// (9.4.2.4).
 bool isNamedEvent(const ast::Expression& e);
@@ -3080,6 +3084,33 @@ private:
     /// Once every driver is lowered: the storage of the drivers and the
     /// processes that resolve the nets (6.6.7).
     void resolveNettypes();
+    // Nets declared interconnect (lower_interconnect.cpp; SIR_SPEC.md 3.7).
+    class Interconnects;
+    bool hasInterconnects_ = false;
+    /// The bit that such a net at a terminal of a gate stands for, and the
+    /// bits, from the least significant, that one at a port meets when the
+    /// other side of the port is a variable or an expression.
+    std::map<std::pair<const ast::PrimitiveInstanceSymbol*, const ast::Expression*>, sir::SlotRange>
+        interconnectTerminals_;
+    std::map<const ast::PortConnection*, std::vector<sir::SlotRange>> interconnectPorts_;
+    const ast::PrimitiveInstanceSymbol* gate_ = nullptr;  ///< Being lowered.
+    /// What those that are whole nets show in a waveform and to VPI: a type,
+    /// and the net whose storage they have, null for one of their own.
+    struct InterconnectView {
+        const ast::Type* type = nullptr;
+        const ast::NetSymbol* net = nullptr;
+    };
+    std::map<const ast::Symbol*, InterconnectView> interconnectViews_;
+    const ast::Type& shownType(const ast::ValueSymbol& symbol) const {
+        const auto at = interconnectViews_.find(&symbol);
+        return at == interconnectViews_.end() ? symbol.getType() : *at->second.type;
+    }
+    void resolveInterconnects(const ast::RootSymbol& root);
+    std::optional<Place> interconnectTerminal(const ast::Expression& e);
+    void lowerInterconnectPort(const ast::InstanceSymbol& child, const ast::PortSymbol& port,
+                               const ast::Expression& outer,
+                               const std::vector<sir::SlotRange>& bits);
+    Place placeOfBits(const sir::SlotRange& at);
     void lowerPassive(const ast::PrimitiveInstanceSymbol&, const std::string& prefix);
     std::map<sir::ProcessId, MosOutput> mosOutputs_;
     /// The relays of module-path destinations (P6 M1): each publishes every

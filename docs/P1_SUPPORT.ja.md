@@ -109,7 +109,7 @@ automatic scalar/固定配列 event の既定値、task/fork の保持範囲、�
 | イベント制御 | 信号エッジ、整数の式、`iff`、`wait (式)`、信号・式と混ぜた名前付きイベント、項ごとの名前付きイベントの `iff`、`->`、`->>`、`.triggered`、実行時indexでの固定配列event選択、値としてのイベント：代入、比較、条件、引数、戻り値、構造体とクラスのメンバ、`null`（15.5.5） | イベント式・`iff`・wait条件の変数書き込みに関する制約は従来どおり。イベント制御付き `->>` は未対応。`always_ff`の整数の式・実行時選択は下記の型付きwatchの範囲で対応。動的配列・キュー・連想配列の要素やキーとしてのイベント、イベントの `%p`、クラスのイベントのプロパティを渡す `ref` 引数は未対応 |
 | 並行実行 | `fork` / `join`、`join_any`、`join_none`、`wait fork`、`disable fork`、親でのfork内宣言と共有static記憶域、字句的なautomatic共有捕捉、名前付きsequential/parallelブロックとタスクのdisable | 捕捉は下記の型付き部分集合に対応。object/eventとautomatic eventの制限は下記を参照。[名前付きforkの活動](notes/named-fork-disable-execution.ja.md)はスコープ/呼び出しの終了後の子孫も保持 |
 | サブルーチン | static/automatic な関数とタスク、再帰、既定の引数、`input`・`output`・`inout`・`ref`・`const ref`。固定長配列、unpacked 構造体、構造体配列の引数・戻り値（構造体の `ref`・`const ref`・`ref static` の引数を含む。メンバごとの参照）。[集約型の戻り値変数も関数の寿命に従う](notes/static-aggregate-return-lifetimes.ja.md)。待つタスク | スライスを `ref` の実引数にはできない（13.5.2 が許すかは未確認）。eventを含む構造体の戻り値は未対応 |
-| ネットと解決 | `wire`、`tri`、`wand`、`wor`、`tri0`、`tri1`、`supply0`、`supply1`、`uwire`。複数ドライバと駆動強度 | 利用者定義の nettype のネットと、アンパックの構造体のネットも動く（[記録](notes/nettypes-proposal.ja.md)）。`interconnect` は未対応。`trireg` は P6 の M5 で動く（[記録](notes/p6-charge-storage-execution.ja.md)）。幅・符号・domainが一致する4値のinput/outputで、wire/tri・wired・pull・supplyの実効種別をbitごとに解決する。固定配列要素と静的なpacked部分・連結も含む（[範囲](notes/port-kind-execution.ja.md)）。[整数の変換](notes/converting-port-execution.ja.md)は明示castも含めstrongの方向付き代入を使う。[静的な部分inout](notes/partial-inout-port-execution.ja.md)も物理的identityを使う。非整数の変換、inoutの変換、部分uwireの根の合法性、forceを観測するidentity接続には制限が残る |
+| ネットと解決 | `wire`、`tri`、`wand`、`wor`、`tri0`、`tri1`、`supply0`、`supply1`、`uwire`。複数ドライバと駆動強度 | 利用者定義の nettype のネットと、アンパックの構造体のネットも動く（[記録](notes/nettypes-proposal.ja.md)）。`interconnect` のネットも動く（[記録](notes/interconnect-proposal.ja.md)）。`trireg` は P6 の M5 で動く（[記録](notes/p6-charge-storage-execution.ja.md)）。幅・符号・domainが一致する4値のinput/outputで、wire/tri・wired・pull・supplyの実効種別をbitごとに解決する。固定配列要素と静的なpacked部分・連結も含む（[範囲](notes/port-kind-execution.ja.md)）。[整数の変換](notes/converting-port-execution.ja.md)は明示castも含めstrongの方向付き代入を使う。[静的な部分inout](notes/partial-inout-port-execution.ja.md)も物理的identityを使う。非整数の変換、inoutの変換、部分uwireの根の合法性、forceを観測するidentity接続には制限が残る |
 | 連続ドライバ | ネット宣言の代入を含む連続代入と、立ち上がり・立ち下がり・ターンオフの遅延 | `wire #5 n;` のようにネット宣言に書いた遅延は解決後のネットに適用します。[ネットの遅延](notes/p6-module-paths-execution.ja.md) |
 | プリミティブ | 組み込み論理ゲートとプル、対応する固定端子での方向付きMOS全6種と受動スイッチ全6種、組み合わせ・順序 UDP | スイッチは部分対応：より広い部分・保持ポートは残作業。未接続ポートのあるUDPは未対応 |
 | ネットの alias | 互換性のあるネットの全体、部分、連結、配列 | [P6 の alias とポートの規則](notes/p6-charge-storage-execution.ja.md)をビットごとに適用します。互換性のないネット型はエラーです。 |
@@ -719,7 +719,7 @@ P1 完了時点では `--max-scc-iter` は予約されていました。P3 で�
 | 現在の言語の対象外 | VHDL・言語混在・アナログ・混在信号 |
 
 この分類には[承認済みの範囲](spec/P1_SCOPE.ja.md)を適用します。
-`ref`ポートや`interconnect`のネットなどは未対応です。対話的デバッガと独自のPython APIも今後の予定です。
+`ref`ポートなどは未対応です。対話的デバッガと独自のPython APIも今後の予定です。
 
 この一覧の言語機能は VM で実行できます。`--tier=native` では対応する RTL を生成 C++ で
 実行し、同じシミュレーション内の残りのプロセスは VM が担当します。[cocotb の試験](../tools/run_cocotb_checks.py)では P5 で追加した VPI の範囲を検証します。[実行オプション](REFERENCE_MANUAL.ja.md#p3-の実行オプション)

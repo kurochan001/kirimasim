@@ -82,6 +82,7 @@ std::optional<ArrayAccess> arrayAccess(const ast::Expression& e) {
 Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocation sl) {
     if (auto property = classPlace(lhs, sl)) return *property;
     if (overlayAround(lhs) != nullptr) return overlaidPlace(lhs, sl);
+    if (const auto terminal = interconnectTerminal(lhs)) return *terminal;
     Place p;
     switch (lhs.kind) {
         case ast::ExpressionKind::NamedValue:

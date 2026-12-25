@@ -253,10 +253,14 @@ void Lowerer::dumpMembers(const ast::Scope& scope, std::uint32_t row, bool named
 void Lowerer::dumpVariable(const ast::ValueSymbol& v, std::uint32_t row) {
     const auto it = slots_.find(&v);
     if (!inSlot(v) || it == slots_.end() || !design_.slot(it->second).dims.empty()) return;
-    std::optional<DumpShape> shape = dumpShape(v.getType(), design_.slot(it->second).type);
+    std::optional<DumpShape> shape = dumpShape(shownType(v), design_.slot(it->second).type);
     if (!shape) return;
     if (v.kind == ast::SymbolKind::Net) {
-        const std::optional<sir::DumpType> t = netDumpType(v.as<ast::NetSymbol>());
+        // An interconnect net shows the net that it is one with (6.6.8).
+        const auto* net = v.as_if<ast::NetSymbol>();
+        if (const auto view = interconnectViews_.find(&v); view != interconnectViews_.end())
+            net = view->second.net;
+        const auto t = net == nullptr ? sir::DumpType::Wire : netDumpType(*net);
         if (!t) return;
         // The kind of the net names an integral value. An input port of a
         // real type with no var keyword is a net to slang (23.2.2.3) and
