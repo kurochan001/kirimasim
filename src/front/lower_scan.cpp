@@ -270,8 +270,7 @@ Val Lowerer::lowerFreadMemory(const ast::CallExpression& call, Type rt, slang::S
     std::vector<Place> places;
     if (structs) {
         Storage e = *base;
-        e.elem.push_back(at2.op);
-        e.dynamic = true;
+        addIndex(e, at2);
         freadPlaces(e, mt.as<ast::FixedSizeUnpackedArrayType>().elementType, places, sl);
     } else {
         Storage element = *base;

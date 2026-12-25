@@ -1,0 +1,1176 @@
+0 module members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 module argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 module assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 module conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 module comparison: 1 0
+0 module selects: 0 01 0 31 0
+0 first_dimension members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 first_dimension argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 first_dimension assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 first_dimension conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 first_dimension comparison: 1 0
+0 first_dimension selects: 0 01 0 31 0
+0 second_dimension members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 second_dimension argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 second_dimension assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 second_dimension conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 second_dimension comparison: 1 0
+0 second_dimension selects: 0 01 0 31 0
+0 both_dimensions members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 both_dimensions argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 both_dimensions assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 both_dimensions conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 both_dimensions comparison: 1 0
+0 both_dimensions selects: 0 01 0 31 0
+0 package members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 package argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 package assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 package conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 package comparison: 1 0
+0 package selects: 0 01 0 31 0
+0 interface members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 interface argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 interface assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 interface conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 interface comparison: 1 0
+0 interface selects: 0 01 0 31 0
+0 virtual_interface members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 virtual_interface argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 virtual_interface assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 virtual_interface conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 virtual_interface comparison: 1 0
+0 virtual_interface selects: 0 01 0 31 0
+0 static_property members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 static_property argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 static_property assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 static_property conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 static_property comparison: 1 0
+0 static_property selects: 0 01 0 31 0
+0 property members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 property argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 property assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 property conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 property comparison: 1 0
+0 property selects: 0 01 0 31 0
+0 property_dimension members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 property_dimension argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 property_dimension assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 property_dimension conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 property_dimension comparison: 1 0
+0 property_dimension selects: 0 01 0 31 0
+0 constant members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 constant argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 constant assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 constant conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 constant comparison: 1 0
+0 constant selects: 0 01 0 31 0
+0 array_in_structure members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 array_in_structure argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 array_in_structure assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 array_in_structure conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 array_in_structure comparison: 1 0
+0 array_in_structure selects: 0 01 0 31 0
+0 member_of_element members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 member_of_element argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 member_of_element assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 member_of_element conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 member_of_element comparison: 1 0
+0 member_of_element selects: 0 01 0 31 0
+0 array_in_element members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 array_in_element argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 array_in_element assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 array_in_element conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 array_in_element comparison: 1 0
+0 array_in_element selects: 0 01 0 31 0
+0 element_in_array members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 element_in_array argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 element_in_array assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 element_in_array conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 element_in_array comparison: 1 0
+0 element_in_array selects: 0 01 0 31 0
+0 property_member members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 property_member argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 property_member assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 property_member conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 property_member comparison: 1 0
+0 property_member selects: 0 01 0 31 0
+0 automatic members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 automatic argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 automatic assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 automatic conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 automatic comparison: 1 0
+0 automatic selects: 0 01 0 31 0
+0 automatic_dimension members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 automatic_dimension argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 automatic_dimension assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 automatic_dimension conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 automatic_dimension comparison: 1 0
+0 automatic_dimension selects: 0 01 0 31 0
+0 automatic_member members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 automatic_member argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 automatic_member assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 automatic_member conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 automatic_member comparison: 1 0
+0 automatic_member selects: 0 01 0 31 0
+0 by_reference members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 by_reference argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 by_reference assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 by_reference conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 by_reference comparison: 1 0
+0 by_reference selects: 0 01 0 31 0
+0 reference_member members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 reference_member argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 reference_member assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 reference_member conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+0 reference_member comparison: 1 0
+0 reference_member selects: 0 01 0 31 0
+1 module members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 module argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 module assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 module conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 module comparison: 1 0
+1 module selects: 0 10 1 32 0
+1 first_dimension members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 first_dimension argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 first_dimension assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 first_dimension conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 first_dimension comparison: 1 0
+1 first_dimension selects: 0 10 1 32 0
+1 second_dimension members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 second_dimension argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 second_dimension assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 second_dimension conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 second_dimension comparison: 1 0
+1 second_dimension selects: 0 10 1 32 0
+1 both_dimensions members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 both_dimensions argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 both_dimensions assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 both_dimensions conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 both_dimensions comparison: 1 0
+1 both_dimensions selects: 0 10 1 32 0
+1 package members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 package argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 package assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 package conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 package comparison: 1 0
+1 package selects: 0 10 1 32 0
+1 interface members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 interface argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 interface assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 interface conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 interface comparison: 1 0
+1 interface selects: 0 10 1 32 0
+1 virtual_interface members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 virtual_interface argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 virtual_interface assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 virtual_interface conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 virtual_interface comparison: 1 0
+1 virtual_interface selects: 0 10 1 32 0
+1 static_property members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 static_property argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 static_property assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 static_property conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 static_property comparison: 1 0
+1 static_property selects: 0 10 1 32 0
+1 property members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 property argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 property assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 property conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 property comparison: 1 0
+1 property selects: 0 10 1 32 0
+1 property_dimension members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 property_dimension argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 property_dimension assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 property_dimension conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 property_dimension comparison: 1 0
+1 property_dimension selects: 0 10 1 32 0
+1 constant members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 constant argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 constant assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 constant conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 constant comparison: 1 0
+1 constant selects: 0 10 1 32 0
+1 array_in_structure members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 array_in_structure argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 array_in_structure assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 array_in_structure conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 array_in_structure comparison: 1 0
+1 array_in_structure selects: 0 10 1 32 0
+1 member_of_element members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 member_of_element argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 member_of_element assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 member_of_element conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 member_of_element comparison: 1 0
+1 member_of_element selects: 0 10 1 32 0
+1 array_in_element members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 array_in_element argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 array_in_element assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 array_in_element conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 array_in_element comparison: 1 0
+1 array_in_element selects: 0 10 1 32 0
+1 element_in_array members: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+1 element_in_array argument: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+1 element_in_array assignment: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+1 element_in_array conditional: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+1 element_in_array comparison: 1 0
+1 element_in_array selects: 0 01 0 31 0
+1 property_member members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 property_member argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 property_member assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 property_member conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 property_member comparison: 1 0
+1 property_member selects: 0 10 1 32 0
+1 automatic members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 automatic argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 automatic assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 automatic conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 automatic comparison: 1 0
+1 automatic selects: 0 10 1 32 0
+1 automatic_dimension members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 automatic_dimension argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 automatic_dimension assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 automatic_dimension conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 automatic_dimension comparison: 1 0
+1 automatic_dimension selects: 0 10 1 32 0
+1 automatic_member members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 automatic_member argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 automatic_member assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 automatic_member conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 automatic_member comparison: 1 0
+1 automatic_member selects: 0 10 1 32 0
+1 by_reference members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 by_reference argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 by_reference assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 by_reference conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 by_reference comparison: 1 0
+1 by_reference selects: 0 10 1 32 0
+1 reference_member members: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 reference_member argument: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 reference_member assignment: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 reference_member conditional: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+1 reference_member comparison: 1 0
+1 reference_member selects: 0 10 1 32 0
+2 module members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 module argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 module assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 module conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 module comparison: 1 0
+2 module selects: 1 0z 0 9 1
+2 first_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 first_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 first_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 first_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 first_dimension comparison: 1 0
+2 first_dimension selects: 1 0z 0 9 1
+2 second_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 second_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 second_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 second_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 second_dimension comparison: 1 0
+2 second_dimension selects: 1 0z 0 9 1
+2 both_dimensions members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 both_dimensions argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 both_dimensions assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 both_dimensions conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 both_dimensions comparison: 1 0
+2 both_dimensions selects: 1 0z 0 9 1
+2 package members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 package argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 package assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 package conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 package comparison: 1 0
+2 package selects: 1 0z 0 9 1
+2 interface members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 interface argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 interface assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 interface conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 interface comparison: 1 0
+2 interface selects: 1 0z 0 9 1
+2 virtual_interface members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 virtual_interface argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 virtual_interface assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 virtual_interface conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 virtual_interface comparison: 1 0
+2 virtual_interface selects: 1 0z 0 9 1
+2 static_property members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 static_property argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 static_property assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 static_property conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 static_property comparison: 1 0
+2 static_property selects: 1 0z 0 9 1
+2 property members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 property argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 property assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 property conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 property comparison: 1 0
+2 property selects: 1 0z 0 9 1
+2 property_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 property_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 property_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 property_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 property_dimension comparison: 1 0
+2 property_dimension selects: 1 0z 0 9 1
+2 constant members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 constant argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 constant assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 constant conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 constant comparison: 1 0
+2 constant selects: 1 0z 0 9 1
+2 array_in_structure members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 array_in_structure argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 array_in_structure assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 array_in_structure conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 array_in_structure comparison: 1 0
+2 array_in_structure selects: 1 0z 0 9 1
+2 member_of_element members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 member_of_element argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 member_of_element assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 member_of_element conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 member_of_element comparison: 1 0
+2 member_of_element selects: 1 0z 0 9 1
+2 array_in_element members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 array_in_element argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 array_in_element assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 array_in_element conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 array_in_element comparison: 1 0
+2 array_in_element selects: 1 0z 0 9 1
+2 element_in_array members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 element_in_array argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 element_in_array assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 element_in_array conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 element_in_array comparison: 1 0
+2 element_in_array selects: 1 0z 0 9 1
+2 property_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 property_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 property_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 property_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 property_member comparison: 1 0
+2 property_member selects: 1 0z 0 9 1
+2 automatic members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 automatic argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 automatic assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 automatic conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 automatic comparison: 1 0
+2 automatic selects: 1 0z 0 9 1
+2 automatic_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 automatic_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 automatic_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 automatic_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 automatic_dimension comparison: 1 0
+2 automatic_dimension selects: 1 0z 0 9 1
+2 automatic_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 automatic_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 automatic_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 automatic_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 automatic_member comparison: 1 0
+2 automatic_member selects: 1 0z 0 9 1
+2 by_reference members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 by_reference argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 by_reference assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 by_reference conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 by_reference comparison: 1 0
+2 by_reference selects: 1 0z 0 9 1
+2 reference_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 reference_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 reference_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 reference_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+2 reference_member comparison: 1 0
+2 reference_member selects: 1 0z 0 9 1
+3 module members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 module argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 module assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 module conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 module comparison: 1 0
+3 module selects: 1 0z 0 9 1
+3 first_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 first_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 first_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 first_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 first_dimension comparison: 1 0
+3 first_dimension selects: 1 0z 0 9 1
+3 second_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 second_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 second_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 second_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 second_dimension comparison: 1 0
+3 second_dimension selects: 1 0z 0 9 1
+3 both_dimensions members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 both_dimensions argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 both_dimensions assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 both_dimensions conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 both_dimensions comparison: 1 0
+3 both_dimensions selects: 1 0z 0 9 1
+3 package members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 package argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 package assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 package conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 package comparison: 1 0
+3 package selects: 1 0z 0 9 1
+3 interface members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 interface argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 interface assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 interface conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 interface comparison: 1 0
+3 interface selects: 1 0z 0 9 1
+3 virtual_interface members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 virtual_interface argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 virtual_interface assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 virtual_interface conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 virtual_interface comparison: 1 0
+3 virtual_interface selects: 1 0z 0 9 1
+3 static_property members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 static_property argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 static_property assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 static_property conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 static_property comparison: 1 0
+3 static_property selects: 1 0z 0 9 1
+3 property members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 property argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 property assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 property conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 property comparison: 1 0
+3 property selects: 1 0z 0 9 1
+3 property_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 property_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 property_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 property_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 property_dimension comparison: 1 0
+3 property_dimension selects: 1 0z 0 9 1
+3 constant members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 constant argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 constant assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 constant conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 constant comparison: 1 0
+3 constant selects: 1 0z 0 9 1
+3 array_in_structure members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 array_in_structure argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 array_in_structure assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 array_in_structure conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 array_in_structure comparison: 1 0
+3 array_in_structure selects: 1 0z 0 9 1
+3 member_of_element members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 member_of_element argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 member_of_element assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 member_of_element conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 member_of_element comparison: 1 0
+3 member_of_element selects: 1 0z 0 9 1
+3 array_in_element members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 array_in_element argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 array_in_element assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 array_in_element conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 array_in_element comparison: 1 0
+3 array_in_element selects: 1 0z 0 9 1
+3 element_in_array members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 element_in_array argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 element_in_array assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 element_in_array conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 element_in_array comparison: 1 0
+3 element_in_array selects: 1 0z 0 9 1
+3 property_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 property_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 property_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 property_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 property_member comparison: 1 0
+3 property_member selects: 1 0z 0 9 1
+3 automatic members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 automatic argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 automatic assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 automatic conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 automatic comparison: 1 0
+3 automatic selects: 1 0z 0 9 1
+3 automatic_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 automatic_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 automatic_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 automatic_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 automatic_dimension comparison: 1 0
+3 automatic_dimension selects: 1 0z 0 9 1
+3 automatic_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 automatic_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 automatic_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 automatic_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 automatic_member comparison: 1 0
+3 automatic_member selects: 1 0z 0 9 1
+3 by_reference members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 by_reference argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 by_reference assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 by_reference conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 by_reference comparison: 1 0
+3 by_reference selects: 1 0z 0 9 1
+3 reference_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 reference_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 reference_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 reference_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+3 reference_member comparison: 1 0
+3 reference_member selects: 1 0z 0 9 1
+4 module members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 module argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 module assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 module conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 module comparison: 1 0
+4 module selects: 1 0z 0 9 1
+4 first_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 first_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 first_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 first_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 first_dimension comparison: 1 0
+4 first_dimension selects: 1 0z 0 9 1
+4 second_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 second_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 second_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 second_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 second_dimension comparison: 1 0
+4 second_dimension selects: 1 0z 0 9 1
+4 both_dimensions members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 both_dimensions argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 both_dimensions assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 both_dimensions conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 both_dimensions comparison: 1 0
+4 both_dimensions selects: 1 0z 0 9 1
+4 package members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 package argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 package assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 package conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 package comparison: 1 0
+4 package selects: 1 0z 0 9 1
+4 interface members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 interface argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 interface assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 interface conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 interface comparison: 1 0
+4 interface selects: 1 0z 0 9 1
+4 virtual_interface members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 virtual_interface argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 virtual_interface assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 virtual_interface conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 virtual_interface comparison: 1 0
+4 virtual_interface selects: 1 0z 0 9 1
+4 static_property members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 static_property argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 static_property assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 static_property conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 static_property comparison: 1 0
+4 static_property selects: 1 0z 0 9 1
+4 property members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 property argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 property assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 property conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 property comparison: 1 0
+4 property selects: 1 0z 0 9 1
+4 property_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 property_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 property_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 property_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 property_dimension comparison: 1 0
+4 property_dimension selects: 1 0z 0 9 1
+4 constant members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 constant argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 constant assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 constant conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 constant comparison: 1 0
+4 constant selects: 1 0z 0 9 1
+4 array_in_structure members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 array_in_structure argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 array_in_structure assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 array_in_structure conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 array_in_structure comparison: 1 0
+4 array_in_structure selects: 1 0z 0 9 1
+4 member_of_element members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 member_of_element argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 member_of_element assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 member_of_element conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 member_of_element comparison: 1 0
+4 member_of_element selects: 1 0z 0 9 1
+4 array_in_element members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 array_in_element argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 array_in_element assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 array_in_element conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 array_in_element comparison: 1 0
+4 array_in_element selects: 1 0z 0 9 1
+4 element_in_array members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 element_in_array argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 element_in_array assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 element_in_array conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 element_in_array comparison: 1 0
+4 element_in_array selects: 1 0z 0 9 1
+4 property_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 property_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 property_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 property_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 property_member comparison: 1 0
+4 property_member selects: 1 0z 0 9 1
+4 automatic members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 automatic argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 automatic assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 automatic conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 automatic comparison: 1 0
+4 automatic selects: 1 0z 0 9 1
+4 automatic_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 automatic_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 automatic_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 automatic_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 automatic_dimension comparison: 1 0
+4 automatic_dimension selects: 1 0z 0 9 1
+4 automatic_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 automatic_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 automatic_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 automatic_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 automatic_member comparison: 1 0
+4 automatic_member selects: 1 0z 0 9 1
+4 by_reference members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 by_reference argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 by_reference assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 by_reference conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 by_reference comparison: 1 0
+4 by_reference selects: 1 0z 0 9 1
+4 reference_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 reference_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 reference_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 reference_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+4 reference_member comparison: 1 0
+4 reference_member selects: 1 0z 0 9 1
+5 module members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 module argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 module assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 module conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 module comparison: 1 0
+5 module selects: 1 0z 0 9 1
+5 first_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 first_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 first_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 first_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 first_dimension comparison: 1 0
+5 first_dimension selects: 1 0z 0 9 1
+5 second_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 second_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 second_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 second_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 second_dimension comparison: 1 0
+5 second_dimension selects: 1 0z 0 9 1
+5 both_dimensions members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 both_dimensions argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 both_dimensions assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 both_dimensions conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 both_dimensions comparison: 1 0
+5 both_dimensions selects: 1 0z 0 9 1
+5 package members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 package argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 package assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 package conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 package comparison: 1 0
+5 package selects: 1 0z 0 9 1
+5 interface members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 interface argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 interface assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 interface conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 interface comparison: 1 0
+5 interface selects: 1 0z 0 9 1
+5 virtual_interface members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 virtual_interface argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 virtual_interface assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 virtual_interface conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 virtual_interface comparison: 1 0
+5 virtual_interface selects: 1 0z 0 9 1
+5 static_property members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 static_property argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 static_property assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 static_property conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 static_property comparison: 1 0
+5 static_property selects: 1 0z 0 9 1
+5 property members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 property argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 property assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 property conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 property comparison: 1 0
+5 property selects: 1 0z 0 9 1
+5 property_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 property_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 property_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 property_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 property_dimension comparison: 1 0
+5 property_dimension selects: 1 0z 0 9 1
+5 constant members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 constant argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 constant assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 constant conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 constant comparison: 1 0
+5 constant selects: 1 0z 0 9 1
+5 array_in_structure members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 array_in_structure argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 array_in_structure assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 array_in_structure conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 array_in_structure comparison: 1 0
+5 array_in_structure selects: 1 0z 0 9 1
+5 member_of_element members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 member_of_element argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 member_of_element assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 member_of_element conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 member_of_element comparison: 1 0
+5 member_of_element selects: 1 0z 0 9 1
+5 array_in_element members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 array_in_element argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 array_in_element assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 array_in_element conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 array_in_element comparison: 1 0
+5 array_in_element selects: 1 0z 0 9 1
+5 element_in_array members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 element_in_array argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 element_in_array assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 element_in_array conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 element_in_array comparison: 1 0
+5 element_in_array selects: 1 0z 0 9 1
+5 property_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 property_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 property_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 property_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 property_member comparison: 1 0
+5 property_member selects: 1 0z 0 9 1
+5 automatic members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 automatic argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 automatic assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 automatic conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 automatic comparison: 1 0
+5 automatic selects: 1 0z 0 9 1
+5 automatic_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 automatic_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 automatic_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 automatic_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 automatic_dimension comparison: 1 0
+5 automatic_dimension selects: 1 0z 0 9 1
+5 automatic_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 automatic_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 automatic_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 automatic_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 automatic_member comparison: 1 0
+5 automatic_member selects: 1 0z 0 9 1
+5 by_reference members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 by_reference argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 by_reference assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 by_reference conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 by_reference comparison: 1 0
+5 by_reference selects: 1 0z 0 9 1
+5 reference_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 reference_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 reference_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 reference_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+5 reference_member comparison: 1 0
+5 reference_member selects: 1 0z 0 9 1
+6 module members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 module argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 module assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 module conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 module comparison: 1 0
+6 module selects: 1 0z 0 9 1
+6 first_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 first_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 first_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 first_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 first_dimension comparison: 1 0
+6 first_dimension selects: 1 0z 0 9 1
+6 second_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 second_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 second_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 second_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 second_dimension comparison: 1 0
+6 second_dimension selects: 1 0z 0 9 1
+6 both_dimensions members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 both_dimensions argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 both_dimensions assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 both_dimensions conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 both_dimensions comparison: 1 0
+6 both_dimensions selects: 1 0z 0 9 1
+6 package members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 package argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 package assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 package conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 package comparison: 1 0
+6 package selects: 1 0z 0 9 1
+6 interface members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 interface argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 interface assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 interface conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 interface comparison: 1 0
+6 interface selects: 1 0z 0 9 1
+6 virtual_interface members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 virtual_interface argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 virtual_interface assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 virtual_interface conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 virtual_interface comparison: 1 0
+6 virtual_interface selects: 1 0z 0 9 1
+6 static_property members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 static_property argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 static_property assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 static_property conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 static_property comparison: 1 0
+6 static_property selects: 1 0z 0 9 1
+6 property members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 property argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 property assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 property conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 property comparison: 1 0
+6 property selects: 1 0z 0 9 1
+6 property_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 property_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 property_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 property_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 property_dimension comparison: 1 0
+6 property_dimension selects: 1 0z 0 9 1
+6 constant members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 constant argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 constant assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 constant conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 constant comparison: 1 0
+6 constant selects: 1 0z 0 9 1
+6 array_in_structure members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 array_in_structure argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 array_in_structure assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 array_in_structure conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 array_in_structure comparison: 1 0
+6 array_in_structure selects: 1 0z 0 9 1
+6 member_of_element members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 member_of_element argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 member_of_element assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 member_of_element conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 member_of_element comparison: 1 0
+6 member_of_element selects: 1 0z 0 9 1
+6 array_in_element members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 array_in_element argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 array_in_element assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 array_in_element conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 array_in_element comparison: 1 0
+6 array_in_element selects: 1 0z 0 9 1
+6 element_in_array members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 element_in_array argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 element_in_array assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 element_in_array conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 element_in_array comparison: 1 0
+6 element_in_array selects: 1 0z 0 9 1
+6 property_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 property_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 property_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 property_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 property_member comparison: 1 0
+6 property_member selects: 1 0z 0 9 1
+6 automatic members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 automatic argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 automatic assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 automatic conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 automatic comparison: 1 0
+6 automatic selects: 1 0z 0 9 1
+6 automatic_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 automatic_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 automatic_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 automatic_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 automatic_dimension comparison: 1 0
+6 automatic_dimension selects: 1 0z 0 9 1
+6 automatic_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 automatic_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 automatic_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 automatic_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 automatic_member comparison: 1 0
+6 automatic_member selects: 1 0z 0 9 1
+6 by_reference members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 by_reference argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 by_reference assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 by_reference conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 by_reference comparison: 1 0
+6 by_reference selects: 1 0z 0 9 1
+6 reference_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 reference_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 reference_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 reference_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+6 reference_member comparison: 1 0
+6 reference_member selects: 1 0z 0 9 1
+7 module members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 module argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 module assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 module conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 module comparison: 1 0
+7 module selects: 1 0z 0 9 1
+7 first_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 first_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 first_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 first_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 first_dimension comparison: 1 0
+7 first_dimension selects: 1 0z 0 9 1
+7 second_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 second_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 second_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 second_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 second_dimension comparison: 1 0
+7 second_dimension selects: 1 0z 0 9 1
+7 both_dimensions members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 both_dimensions argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 both_dimensions assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 both_dimensions conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 both_dimensions comparison: 1 0
+7 both_dimensions selects: 1 0z 0 9 1
+7 package members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 package argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 package assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 package conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 package comparison: 1 0
+7 package selects: 1 0z 0 9 1
+7 interface members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 interface argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 interface assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 interface conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 interface comparison: 1 0
+7 interface selects: 1 0z 0 9 1
+7 virtual_interface members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 virtual_interface argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 virtual_interface assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 virtual_interface conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 virtual_interface comparison: 1 0
+7 virtual_interface selects: 1 0z 0 9 1
+7 static_property members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 static_property argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 static_property assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 static_property conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 static_property comparison: 1 0
+7 static_property selects: 1 0z 0 9 1
+7 property members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 property argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 property assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 property conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 property comparison: 1 0
+7 property selects: 1 0z 0 9 1
+7 property_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 property_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 property_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 property_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 property_dimension comparison: 1 0
+7 property_dimension selects: 1 0z 0 9 1
+7 constant members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 constant argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 constant assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 constant conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 constant comparison: 1 0
+7 constant selects: 1 0z 0 9 1
+7 array_in_structure members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 array_in_structure argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 array_in_structure assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 array_in_structure conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 array_in_structure comparison: 1 0
+7 array_in_structure selects: 1 0z 0 9 1
+7 member_of_element members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 member_of_element argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 member_of_element assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 member_of_element conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 member_of_element comparison: 1 0
+7 member_of_element selects: 1 0z 0 9 1
+7 array_in_element members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 array_in_element argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 array_in_element assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 array_in_element conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 array_in_element comparison: 1 0
+7 array_in_element selects: 1 0z 0 9 1
+7 element_in_array members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 element_in_array argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 element_in_array assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 element_in_array conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 element_in_array comparison: 1 0
+7 element_in_array selects: 1 0z 0 9 1
+7 property_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 property_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 property_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 property_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 property_member comparison: 1 0
+7 property_member selects: 1 0z 0 9 1
+7 automatic members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 automatic argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 automatic assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 automatic conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 automatic comparison: 1 0
+7 automatic selects: 1 0z 0 9 1
+7 automatic_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 automatic_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 automatic_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 automatic_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 automatic_dimension comparison: 1 0
+7 automatic_dimension selects: 1 0z 0 9 1
+7 automatic_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 automatic_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 automatic_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 automatic_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 automatic_member comparison: 1 0
+7 automatic_member selects: 1 0z 0 9 1
+7 by_reference members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 by_reference argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 by_reference assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 by_reference conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 by_reference comparison: 1 0
+7 by_reference selects: 1 0z 0 9 1
+7 reference_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 reference_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 reference_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 reference_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+7 reference_member comparison: 1 0
+7 reference_member selects: 1 0z 0 9 1
+8 module members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 module argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 module assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 module conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 module comparison: 1 0
+8 module selects: 1 0z 0 9 1
+8 first_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 first_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 first_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 first_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 first_dimension comparison: 1 0
+8 first_dimension selects: 1 0z 0 9 1
+8 second_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 second_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 second_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 second_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 second_dimension comparison: 1 0
+8 second_dimension selects: 1 0z 0 9 1
+8 both_dimensions members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 both_dimensions argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 both_dimensions assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 both_dimensions conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 both_dimensions comparison: 1 0
+8 both_dimensions selects: 1 0z 0 9 1
+8 package members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 package argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 package assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 package conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 package comparison: 1 0
+8 package selects: 1 0z 0 9 1
+8 interface members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 interface argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 interface assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 interface conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 interface comparison: 1 0
+8 interface selects: 1 0z 0 9 1
+8 virtual_interface members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 virtual_interface argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 virtual_interface assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 virtual_interface conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 virtual_interface comparison: 1 0
+8 virtual_interface selects: 1 0z 0 9 1
+8 static_property members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 static_property argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 static_property assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 static_property conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 static_property comparison: 1 0
+8 static_property selects: 1 0z 0 9 1
+8 property members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 property argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 property assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 property conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 property comparison: 1 0
+8 property selects: 1 0z 0 9 1
+8 property_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 property_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 property_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 property_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 property_dimension comparison: 1 0
+8 property_dimension selects: 1 0z 0 9 1
+8 constant members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 constant argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 constant assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 constant conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 constant comparison: 1 0
+8 constant selects: 1 0z 0 9 1
+8 array_in_structure members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 array_in_structure argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 array_in_structure assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 array_in_structure conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 array_in_structure comparison: 1 0
+8 array_in_structure selects: 1 0z 0 9 1
+8 member_of_element members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 member_of_element argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 member_of_element assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 member_of_element conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 member_of_element comparison: 1 0
+8 member_of_element selects: 1 0z 0 9 1
+8 array_in_element members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 array_in_element argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 array_in_element assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 array_in_element conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 array_in_element comparison: 1 0
+8 array_in_element selects: 1 0z 0 9 1
+8 element_in_array members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 element_in_array argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 element_in_array assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 element_in_array conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 element_in_array comparison: 1 0
+8 element_in_array selects: 1 0z 0 9 1
+8 property_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 property_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 property_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 property_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 property_member comparison: 1 0
+8 property_member selects: 1 0z 0 9 1
+8 automatic members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 automatic argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 automatic assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 automatic conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 automatic comparison: 1 0
+8 automatic selects: 1 0z 0 9 1
+8 automatic_dimension members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 automatic_dimension argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 automatic_dimension assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 automatic_dimension conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 automatic_dimension comparison: 1 0
+8 automatic_dimension selects: 1 0z 0 9 1
+8 automatic_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 automatic_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 automatic_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 automatic_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 automatic_member comparison: 1 0
+8 automatic_member selects: 1 0z 0 9 1
+8 by_reference members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 by_reference argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 by_reference assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 by_reference conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 by_reference comparison: 1 0
+8 by_reference selects: 1 0z 0 9 1
+8 reference_member members: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 reference_member argument: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 reference_member assignment: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 reference_member conditional: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+8 reference_member comparison: 1 0
+8 reference_member selects: 1 0z 0 9 1
+type 0: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1 11 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+type 1: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2 3 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+type 2: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1 12 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+type 3: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2 3 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+type 4: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2 3 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+type 5: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1 11 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+type 6: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2 3 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+type 7: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1 12 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+type 8: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2 3 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+type 9: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1 12 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+type 10: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2 3 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+type 11: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1 11 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+type 12: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2 3 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+type 13: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1 11 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+type 14: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2 3 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+fixed 0: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1 31 1 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+fixed 1: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1 32 0 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+fixed 2: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2 9 z 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+fixed 3: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2 9 z 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+fixed 4: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2 9 z 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+fixed 5: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2 9 z 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+slice 0 m: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2, 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+slice 0 pk::m: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2, 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+slice 1 m: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1, 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+slice 1 pk::m: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2, 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+slice 2 m: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1, 11 0001 1.5 s1 21 31 01 -1 1 0 1 1
+slice 2 pk::m: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1, 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+slice 3 m: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2, 12 0010 2.5 s2 22 32 10 -2 1 0 1 1
+slice 3 pk::m: 12 0010 2.5 s2 22 32 10 -2 1 0 1 1, 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+slice 4 m: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2, 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+slice 4 pk::m: 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2, 3 1x0z 2.5 dd 8 9 xx -7 0 1 z 2
+net 0: 11 0001 0 31
+net 1: 12 0010 0 32
+net 2: 3 1x0z 1 9
+net 3: 3 1x0z 1 9
+net 4: 3 1x0z 1 9
+net 5: 3 1x0z 1 9
+net 6: 3 1x0z 1 9
+net 7: 3 1x0z 1 9
+net 8: 3 1x0z 1 9
+write: 7 3
+write: 11 0001 1.5 s1 21 31 01 -1 1 0 1 1, 12 0010 2.5 s2 22 32 10 -2 1 0 1 1

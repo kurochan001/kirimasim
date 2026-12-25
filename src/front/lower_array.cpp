@@ -98,8 +98,7 @@ Val Lowerer::ArrayWalk::declared(Lowerer& lower, const Val& position, Type as,
 
 Lowerer::Storage Lowerer::ArrayWalk::place(Lowerer& lower, Storage array, const Val& position,
                                            slang::SourceLocation sl) const {
-    array.elem.push_back(declared(lower, position, sir::s2(64), sl).op);
-    array.dynamic = true;
+    addIndex(array, declared(lower, position, sir::s2(64), sl));
     return array;
 }
 

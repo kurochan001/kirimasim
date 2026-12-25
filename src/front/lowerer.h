@@ -1142,6 +1142,17 @@ public:
     struct NotedRead : sir::SlotRange {
         bool throughHandle = false;
     };
+    /// An index that may name no element of a type whose members declare
+    /// initial values, which a read then gives (lower_missing.cpp): the
+    /// index, the dimension, the type, which leaf of it this is, and the
+    /// indices that came after.
+    struct MissedIndex {
+        Val index;
+        sir::ArrayDim dim;
+        const ast::Type* element = nullptr;
+        std::uint32_t leaf = 0;
+        std::vector<Val> indices;
+    };
     /// An assignment target with its indices and positions evaluated, so
     /// that it can be read and written without evaluating them again
     /// (11.4.1, 11.4.2).
@@ -1188,6 +1199,7 @@ public:
         /// The tags of the tagged unions around it, which a read of it
         /// reads as well (11.9) and a write does not.
         std::vector<NotedRead> tags;
+        std::vector<MissedIndex> missed;  ///< As of a Storage.
         /// The frame variable, or ref argument, that an Element or Bits
         /// place of home Frame or Ref lives in.
         [[nodiscard]] sir::FrameVarId frameHome() const { return frame; }
@@ -1680,8 +1692,10 @@ public:
             std::int64_t left = 0;
             std::optional<Val> leftAt;
             std::int64_t count = 0;
+            const ast::Type* element = nullptr;  ///< Their type.
         };
         std::optional<Slice> slice;
+        std::vector<MissedIndex> missed;
         /// A structure held by a class property: the object, evaluated once,
         /// and the field of the leaf (the first leaf's for the structure).
         std::optional<Val> object;
@@ -1850,6 +1864,24 @@ public:
                                 std::vector<sir::Operand> select, slang::SourceLocation sl);
     /// s with one more constant element index.
     Storage withIndex(Storage s, std::int64_t index);
+    /// The one place a storage gets an index that is evaluated already, and
+    /// its element at an index as written, which may be outside.
+    static void addIndex(Storage& s, const Val& index);
+    Storage elementAt(Storage s, std::int64_t index, const sir::ArrayDim& dim,
+                      const ast::Type& element);
+    static Storage elementAt(Storage s, const Val& index, const sir::ArrayDim& dim,
+                             const ast::Type& element);
+    /// Whether an index is known and inside a dimension, as one bit.
+    Val namesElement(const Val& index, const sir::ArrayDim& dim, slang::SourceLocation sl);
+    /// What a read gives where an index named nothing (7.4.5, Table 7-1), and
+    /// the declared initial value of a leaf of a type, if it has one (7.2.2).
+    Val orDefault(const std::vector<MissedIndex>& missed, Val value, slang::SourceLocation sl);
+    std::optional<Val> declaredDefault(const ast::Type& type, std::uint32_t leaf,
+                                       std::span<const Val> indices, slang::SourceLocation sl);
+    Val constantLeaf(const ast::Type& type, const slang::ConstantValue& value, std::uint32_t leaf,
+                     std::span<const Val> indices, slang::SourceLocation sl);
+    /// The value that a variable of a type has before any assignment.
+    Val unassigned(sir::Type type);
     /// How many elements the array dimension after s's indices has, or its
     /// slice.
     std::int64_t lengthAt(const Storage& s);

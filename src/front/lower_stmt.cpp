@@ -814,8 +814,7 @@ Val Lowerer::foreachContainerAt(const ast::ForeachLoopStatement& f, std::size_t 
             fixed = storageOf(f.arrayRef, sl);
             if (!fixed) unsupported(sl, "foreach of this fixed array representation");
         }
-        fixed->elem.push_back(indexAt(prefix).op);
-        fixed->dynamic = true;
+        addIndex(*fixed, indexAt(prefix));
         type = &type->as<ast::FixedSizeUnpackedArrayType>().elementType.getCanonicalType();
         ++prefix;
     }

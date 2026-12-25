@@ -1611,8 +1611,7 @@ MUTANTS = [
      "            return constantFrom(slang::ConstantValue(slang::real_t(std::round(double(cv->real())))), typeOf(*e.type, sl), sl);"),
     ("front: a constant element index stays an expression (11.5.3, #144)",
      "src/front/lower_select.cpp",
-     "p.indices.push_back(constantFrom(*folded, typeOf(*ix->type, sl), sl).op);",
-     "p.indices.push_back(lowerExpr(*ix).op);"),
+     "add(constantFrom(*folded, typeOf(*ix->type, sl), sl));", "add(lowerExpr(*ix));"),
     ("front: an associative key clears the X and Z bits of its expression (7.8.4, #155)",
      "src/front/lower_key.cpp",
      "    if (!from->type->isIntegral() || !from->type->isFourState() || !sir::isIntegral(part) ||",
@@ -1836,8 +1835,8 @@ MUTANTS = [
     ("front: aggregate == looks at the last pair only", "src/front/lower_assign.cpp",
      "        all = bitOp(Op::And, all, pair(i), sl);", "        all = pair(i);"),
     ("front: a constant index into an array of structures is 0", "src/front/lower_struct.cpp",
-     "            return withIndex(std::move(*base), *c);",
-     "            return withIndex(std::move(*base), 0 * *c);"),
+     "            return elementAt(std::move(*base), *c, dim, *e.type);",
+     "            return elementAt(std::move(*base), 0 * *c, dim, *e.type);"),
     ("vm: $sscanf drops the first value it reads", "src/vm/vm.cpp",
      "n = kernel::scanString(input, plan.format, scanValues_, scanWidths(in));\n"
      "                for (std::size_t i = 0; i < scanValues_.size() && 3 + i < ops.size(); ++i)",
@@ -2504,10 +2503,10 @@ MUTANTS = [
     ("front array of structures: a function's value is not per member", 'src/front/lower_sub.cpp', '            const bool isStruct = recordElement(ret).has_value();', '            const bool isStruct = recordOf(ret).has_value();'),
     ("front array slice: a constant slice starts at the array's left bound",
      "src/front/lower_struct.cpp",
-     "    if (!slice.leftAt) return withIndex(std::move(s), slice.left + step);",
-     "    if (!slice.leftAt) return withIndex(std::move(s), d.left + step);"),
+     "    if (!slice.leftAt) return elementAt(std::move(s), slice.left + step, d, *slice.element);",
+     "    if (!slice.leftAt) return elementAt(std::move(s), d.left + step, d, *slice.element);"),
     ("front array slice: a run-time slice repeats its first element", "src/front/lower_struct.cpp",
-     "movedPosition(*slice.leftAt, step, sl).op", "movedPosition(*slice.leftAt, 0 * step, sl).op"),
+     "movedPosition(*slice.leftAt, step, sl)", "movedPosition(*slice.leftAt, 0 * step, sl)"),
     ("front array slice: b+:w and b-:w ignore the array's direction",
      "src/front/lower_struct.cpp",
      "const std::int64_t offset = plus ? (up ? 0 : back) : (up ? -back : 0);",
@@ -2705,13 +2704,13 @@ MUTANTS = [
      '        const std::optional<slang::ConstantValue> folded = constantValue(*ix);\n'
      '        if (const std::optional<std::int64_t> c = constInt(*ix); c && folded) {\n'
      '            observeRuntimeConstant(*ix);\n'
-     '            p.indices.push_back(constantFrom(*folded, typeOf(*ix->type, sl), sl).op);\n'
+     '            add(constantFrom(*folded, typeOf(*ix->type, sl), sl));\n'
      '            idx.push_back(*c);\n'
      '            continue;\n'
      '        }\n'
      '        const Val iv = lowerExpr(*ix);\n'
      '        if (!sir::isIntegral(iv.type)) unsupported(sl, "index of this type");\n'
-     '        p.indices.push_back(iv.op);\n'
+     '        add(iv);\n'
      '        fixed = false;\n'
      '    }\n'
      '    // Looked up after the indices: the first call of a static function\n'
@@ -2733,13 +2732,13 @@ MUTANTS = [
      '        const std::optional<slang::ConstantValue> folded = constantValue(*ix);\n'
      '        if (const std::optional<std::int64_t> c = constInt(*ix); c && folded) {\n'
      '            observeRuntimeConstant(*ix);\n'
-     '            p.indices.push_back(constantFrom(*folded, typeOf(*ix->type, sl), sl).op);\n'
+     '            add(constantFrom(*folded, typeOf(*ix->type, sl), sl));\n'
      '            idx.push_back(*c);\n'
      '            continue;\n'
      '        }\n'
      '        const Val iv = lowerExpr(*ix);\n'
      '        if (!sir::isIntegral(iv.type)) unsupported(sl, "index of this type");\n'
-     '        p.indices.push_back(iv.op);\n'
+     '        add(iv);\n'
      '        fixed = false;\n'
      '    }\n'
      '    if (fixed) p.elem = constElementOf(slot, idx);\n'
@@ -3977,8 +3976,8 @@ MUTANTS = [
      "    if (named || row != sir::kNone)\n        for (const ast::Symbol& m : scope.members())"),
     ('front: every member of a structure is dumped from its first slot', 'src/front/lower_dump.cpp', 'const sir::SlotId s{first.index() + leafOffset(st, *f.field)};', 'const sir::SlotId s{first};'),
     ("front: $fread puts every structure it reads into the first element", "src/front/lower_scan.cpp",
-     "        e.elem.push_back(at2.op);",
-     "        e.elem.push_back(constant(i64, static_cast<std::uint64_t>(lo)).op);"),
+     "        addIndex(e, at2);",
+     "        addIndex(e, constant(i64, static_cast<std::uint64_t>(lo)));"),
     ("front: randcase widens a signed weight with its sign", "src/front/lower_stmt.cpp",
      "const Val w = coerce(coerce(v, sir::u2(v.type.width), sl), wt, sl);",
      "const Val w = coerce(v, wt, sl);"),
@@ -6501,6 +6500,23 @@ MUTANTS = [
      "    if (!part->type->isFourState() && sir::isFourState(design().slot(range->slot).type))\n"
      "        return std::nullopt;\n",
      "    (void)part;\n"),
+    ("missing elements: a leaf forgets which member it is (7.4.5)", "src/front/lower_struct.cpp",
+     "        missed.leaf += off;\n", "        missed.leaf += 0 * off;\n"),
+    ("missing elements: an index with unknown bits names an element (7.4.5)",
+     "src/front/lower_missing.cpp",
+     "    return four ? emit(Op::Ceq, sir::u2(1), {both.op, constant(bit, 1).op}, sl) : both;\n",
+     "    return four ? emit(Op::Cne, sir::u2(1), {both.op, constant(bit, 0).op}, sl) : both;\n"),
+    ("missing elements: the comparison loses the high bits of the index (7.4.5)",
+     "src/front/lower_missing.cpp",
+     "    const auto width = std::max(index.type.width + 1, 64U);\n",
+     "    const auto width = 32U;\n"),
+    ("missing elements: a slice reads the default of the type (7.4.6, 7.4.5)",
+     "src/front/lower_struct.cpp",
+     "    return elementAt(std::move(s), movedPosition(*slice.leftAt, step, sl), d, *slice.element);\n",
+     "    addIndex(s, movedPosition(*slice.leftAt, step, sl));\n    return s;\n"),
+    ("missing elements: a later index is not told to the fallback (7.4.5)",
+     "src/front/lower_missing.cpp",
+     "        missed.indices.push_back(index);\n", "        (void)missed;\n"),
     ("event control: a cast that loses x keeps every change (9.4.2)", "src/front/lower_expr.cpp",
      "(from.isFourState() && !to.isFourState())",
      "false"),

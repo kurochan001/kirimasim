@@ -61,6 +61,8 @@ bool Lowerer::isUnpackedMember(const ast::Expression& e) {
 Lowerer::Storage Lowerer::leafAt(Storage s, std::uint32_t off) {
     // The leaves of a structure are consecutive slots, or consecutive frame
     // variables (SIR_SPEC.md 4.2): the one place a leaf's number is counted.
+    for (auto& missed : s.missed)
+        missed.leaf += off;
     if (s.object)
         s.field.index += off;
     else if (s.frame)
@@ -82,7 +84,9 @@ Lowerer::Storage Lowerer::selectMember(Storage s, const ast::Type& container,
 }
 
 Lowerer::Storage Lowerer::withIndex(Storage s, std::int64_t index) {
-    s.elem.push_back(constant(sir::s2(64), static_cast<std::uint64_t>(index)).op);
+    const bool dynamic = s.dynamic;
+    addIndex(s, constant(sir::s2(64), static_cast<std::uint64_t>(index)));
+    s.dynamic = dynamic;
     s.constIdx.push_back(index);
     return s;
 }
@@ -123,10 +127,8 @@ Lowerer::Storage Lowerer::nthAt(Storage s, std::int64_t k, slang::SourceLocation
     if (!s.slice) return withIndex(std::move(s), d.left + step);
     const Storage::Slice slice = *s.slice;
     s.slice.reset();
-    if (!slice.leftAt) return withIndex(std::move(s), slice.left + step);
-    s.elem.push_back(movedPosition(*slice.leftAt, step, sl).op);
-    s.dynamic = true;
-    return s;
+    if (!slice.leftAt) return elementAt(std::move(s), slice.left + step, d, *slice.element);
+    return elementAt(std::move(s), movedPosition(*slice.leftAt, step, sl), d, *slice.element);
 }
 
 bool Lowerer::isArrayLeaf(const Storage& s) {
@@ -326,15 +328,15 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
         if (vt.kind != ast::SymbolKind::FixedSizeUnpackedArrayType) return std::nullopt;
         std::optional<Storage> base = storageOf(es.value(), sl);
         if (!base) return std::nullopt;
+        const auto range = vt.getFixedRange();
+        const sir::ArrayDim dim{range.left, range.right};
         if (const std::optional<std::int64_t> c = constInt(es.selector())) {
             observeRuntimeConstant(es.selector());
-            return withIndex(std::move(*base), *c);
+            return elementAt(std::move(*base), *c, dim, *e.type);
         }
         const Val iv = lowerExpr(es.selector());
         if (!sir::isIntegral(iv.type)) unsupported(sl, "index of this type");
-        base->elem.push_back(iv.op);
-        base->dynamic = true;
-        return base;
+        return elementAt(std::move(*base), iv, dim, *e.type);
     }
     if (slices && e.kind == ast::ExpressionKind::RangeSelect &&
         e.as<ast::RangeSelectExpression>().value().type->getCanonicalType().kind ==
@@ -351,6 +353,7 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
         const bool up = d.left <= d.right;
         Storage::Slice slice;
         slice.count = static_cast<std::int64_t>(e.type->getCanonicalType().getFixedRange().width());
+        slice.element = e.type->getArrayElementType();
         const std::int64_t back = slice.count - 1;
         if (rs.getSelectionKind() == ast::RangeSelectionKind::Simple) {
             const std::optional<std::int64_t> left = constInt(rs.left());
@@ -503,6 +506,7 @@ Lowerer::Place Lowerer::storagePlace(Storage st) {
     }
     Place p;
     p.tags = std::move(st.tags);
+    p.missed = std::move(st.missed);
     if (st.object) {
         p.home = Place::Home::Object;
         p.kind = Place::Kind::Element;

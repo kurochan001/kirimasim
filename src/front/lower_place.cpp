@@ -590,7 +590,8 @@ Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {
         if (!p.receiver) throw std::logic_error("missing class receiver in lowering");
         std::vector<Operand> ops{Operand::classField({p.container.object, p.leaf}), p.receiver->op};
         ops.insert(ops.end(), p.indices.begin(), p.indices.end());
-        const Val all = emit(Op::ObjectRead, homeType(p), std::move(ops), sl);
+        const Val all =
+            orDefault(p.missed, emit(Op::ObjectRead, homeType(p), std::move(ops), sl), sl);
         return p.kind == Place::Kind::Bits ? selectedBits(p, all, sl) : all;
     }
     if (p.home == Place::Home::Heap) {
@@ -611,7 +612,7 @@ Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {
         const Op op = p.home == Place::Home::Slot    ? slotOp
                       : p.home == Place::Home::Frame ? frameOp
                                                      : refOp;
-        return emit(op, homeType(p), std::move(ops), sl);
+        return orDefault(p.missed, emit(op, homeType(p), std::move(ops), sl), sl);
     };
     switch (p.kind) {
         case Place::Kind::Frame: return emit(Op::Fload, p.type, {Operand::frame(p.frame)}, sl);

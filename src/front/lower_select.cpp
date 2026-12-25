@@ -108,7 +108,7 @@ Lowerer::Place Lowerer::arrayElementPlace(const ast::Expression& base,
         for (const ast::Expression* ix : indices) {
             const Val iv = lowerClassReference(*ix);
             if (!sir::isIntegral(iv.type)) unsupported(sl, "index of this type");
-            element.elem.push_back(iv.op);
+            addIndex(element, iv);
         }
         element.dynamic = true;
         return storagePlace(std::move(element));
@@ -120,6 +120,12 @@ Lowerer::Place Lowerer::arrayElementPlace(const ast::Expression& base,
     else
         p.slot = st->slot;
     p.indices = st->elem;
+    p.missed = st->missed;
+    const auto add = [&p](const Val& index) {
+        p.indices.push_back(index.op);
+        for (auto& missed : p.missed)
+            missed.indices.push_back(index);
+    };
     if (st->frame) {
         // An automatic array, or what an array ref argument refers to
         // (SIR_SPEC.md 7.4, 8).
@@ -130,7 +136,7 @@ Lowerer::Place Lowerer::arrayElementPlace(const ast::Expression& base,
         for (const ast::Expression* ix : indices) {
             const Val iv = lowerExpr(*ix);
             if (!sir::isIntegral(iv.type)) unsupported(sl, "index of this type");
-            p.indices.push_back(iv.op);
+            add(iv);
         }
         p.type = homeType(p);
         return p;
@@ -148,13 +154,13 @@ Lowerer::Place Lowerer::arrayElementPlace(const ast::Expression& base,
         const std::optional<slang::ConstantValue> folded = constantValue(*ix);
         if (const std::optional<std::int64_t> c = constInt(*ix); c && folded) {
             observeRuntimeConstant(*ix);
-            p.indices.push_back(constantFrom(*folded, typeOf(*ix->type, sl), sl).op);
+            add(constantFrom(*folded, typeOf(*ix->type, sl), sl));
             idx.push_back(*c);
             continue;
         }
         const Val iv = lowerExpr(*ix);
         if (!sir::isIntegral(iv.type)) unsupported(sl, "index of this type");
-        p.indices.push_back(iv.op);
+        add(iv);
         fixed = false;
     }
     // Looked up after the indices: the first call of a static function
