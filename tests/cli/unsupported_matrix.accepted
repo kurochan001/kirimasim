@@ -62,6 +62,7 @@ semaphore_variable
 sequence_declaration
 specify_path
 stream_into_string
+stream_with
 switch_bidirectional
 switch_mos
 unpack_into_string
