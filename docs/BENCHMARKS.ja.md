@@ -37,6 +37,44 @@ Apple M5 Max 上で `8ebbc67a0c9c` を使い、`spi_avip` の 5 試験でソー�
 
 <a id="p15-coremark-2026-12-13"></a>
 
+<a id="ibex-2026-12-26"></a>
+
+## kirimasim 0.7.3 と Xezim 0.11.8（2026-12-26）
+
+[kirimasim 0.7.3](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.3) の macOS 用アーカイブ（ThinLTO とプロファイルを使ったビルド）と、測定日の最新版だった [Xezim 0.11.8](https://github.com/aionhw/xezim/commit/535e2ee81fd1dc5cd2fd7abe6e623cc8d768b46e) を比べました。PC は Apple M5 Max（18 コア、128 GiB）、macOS 27.3 arm64 です。入力、オプション、手順は [12 月 12 日の測定](#p7-ibex-2026-12-12)と同じです。
+
+Xezim には回路の動かし方がいくつかあります。Rust 1.100.1 でビルドし、次の 4 つを測りました。
+
+| 構成 | ビルド | 実行 |
+| --- | --- | --- |
+| 標準 | `cargo build --release` | 既定のビルドと実行 |
+| JIT | 同上に `--features jit` を追加 | `XEZIM_JIT=1`。実行中に、回路の一部をメモリ上でコンパイルする |
+| AOT | JIT 用のビルド | `XEZIM_JIT=1 XEZIM_AOT=1`。最初の実行で回路を `rustc` でもコンパイルし、結果を保存する |
+| PGO＋AOT | 付属の `build-pgo.sh`（既定の学習用 16 回路、`target-cpu=native`） | AOT と同じ |
+
+kirimasim の生成コードと Xezim の AOT コードは、予備実行でキャッシュに入れました。どちらのコンパイル時間も、測定値には含みません。Icarus と Verilator は 12 月 12 日と同じファイルで実行しました。
+
+### Ibex 上での CoreMark 1 反復
+
+| エンジン | 状態数 | 完走時間の中央値（秒） | 範囲（秒） | 1 サイクル実行の中央値（秒） | 1 サイクルあたりのホスト命令数 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Xezim 0.11.8（PGO＋AOT） | 4 | 4.0831 | 4.051–4.678 | 0.0739 | 203,764 |
+| Xezim 0.11.8（JIT） | 4 | 4.5193 | 4.477–4.561 | 0.0946 | 225,249 |
+| Xezim 0.11.8（AOT） | 4 | 4.5231 | 4.468–5.420 | 0.0762 | 222,898 |
+| kirimasim 0.7.3 native | 4 | 5.0903 | 5.010–5.998 | 0.0719 | 291,410 |
+| Xezim 0.11.8（標準） | 4 | 5.1845 | 5.146–5.280 | 0.0265 | 264,363 |
+| kirimasim 0.7.3 VM | 4 | 15.6801 | 15.449–16.036 | 0.0318 | 735,008 |
+| Icarus 14.0 devel | 4 | 49.2736 | 48.751–53.219 | 0.0257 | 2,638,503 |
+| Verilator 5.054 | 2 | 0.1027 | 0.101–0.109 | 0.0159 | 6,492 |
+| kirimasim 0.7.3 native | 2 | 4.9557 | 4.920–6.125 | 0.0612 | 287,515 |
+| kirimasim 0.7.3 VM | 2 | 15.5959 | 15.395–19.500 | 0.0313 | 737,081 |
+
+[![Ibex 上での CoreMark 1 反復の完走時間の中央値（2026 年 12 月 26 日）。4 値は Xezim 0.11.8 PGO + AOT 4.0831 秒、Xezim 0.11.8 JIT 4.5193 秒、kirimasim 0.7.3 native 5.0903 秒、Xezim 0.11.8 5.1845 秒、kirimasim 0.7.3 VM 15.6801 秒、Icarus 14.0 devel 49.2736 秒。2 値は Verilator 5.054 0.1027 秒、kirimasim 0.7.3 native 4.9557 秒、kirimasim 0.7.3 VM 15.5959 秒。](diagrams/ibex-coremark-2026-12-26.ja.svg)](diagrams/ibex-coremark-2026-12-26.ja.svg)
+
+4 値の native は、Xezim の標準構成より命令数が 10% 多いものの、時間は 1.8% 短くなりました。両者の測定値の範囲は重なっており、速さはほぼ同じです。Xezim の速度は、JIT では native の 1.13 倍、PGO＋AOT では 1.25 倍です。native の速度は Icarus の 9.68 倍、VM の 3.08 倍で、2 値では Verilator の 2.07% でした。
+
+計時した完走 70 回のすべてで、5 つの CRC、ファームウェアの終了コード 0、最終サイクル 433,198 が一致しました。採用した各実行の前後の 1 分間負荷は 2.32〜7.81 でした。[各実行の値、負荷、ハッシュ](measurements/2026-12-26/ibex-coremark.json)
+
 <a id="ibex-2026-12-23"></a>
 
 ## アイランドの変更後の Ibex / CoreMark（2026-12-23）

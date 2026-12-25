@@ -380,13 +380,13 @@ and [Validation](docs/VALIDATION.md).
 
 ## Simulation speed
 
-**Simulator comparison on Ibex / CoreMark (2026-12-12, kirimasim again on 2026-12-23)**
+**Simulator comparison on Ibex / CoreMark (2026-12-26)**
 
-On December 23, kirimasim native finished in 6.016 s in four-state mode and 5.958 s in two-state mode, both about 38% less than on December 12. Against the December 12 times of the other simulators, four-state native ran at **8.05×** the speed of Icarus Verilog, and Xezim ran at **1.26×** the speed of kirimasim native. In two-state mode, Verilator finished in 0.102 s.
+We compared kirimasim 0.7.3 with Xezim 0.11.8, its latest release on that day. In four-state mode kirimasim native finished in **5.090 s**, about as fast as Xezim's standard build (5.185 s). Xezim was faster than native with its JIT (4.519 s), and fastest when built with profile-guided optimization (PGO) and run with ahead-of-time (AOT) compilation: **4.083 s**, 1.25× the speed of native. Native ran at 9.68× the speed of Icarus Verilog. In two-state mode native finished in 4.956 s and Verilator in 0.103 s.
 
-[![Median wall time for one CoreMark iteration on Ibex, measured on December 12 and, for kirimasim, again on December 23, 2026. Four-state results were Xezim 0.11.7 dev (12-12) 4.7916 s, kirimasim native (12-23) 6.0164 s, kirimasim native (12-12) 9.6961 s, kirimasim VM (12-23) 19.1529 s, kirimasim VM (12-12) 22.7817 s, Icarus 14.0 devel (12-12) 48.4059 s. Two-state results were Verilator 5.054 (12-12) 0.1015 s, kirimasim native (12-23) 5.9578 s, kirimasim native (12-12) 9.5343 s, kirimasim VM (12-23) 19.2112 s, kirimasim VM (12-12) 23.0442 s.](docs/diagrams/ibex-coremark-2026-12-23.svg)](docs/BENCHMARKS.md#ibex-2026-12-23)
+[![Median wall time for one CoreMark iteration on Ibex on December 26, 2026. Four-state results were Xezim 0.11.8 PGO + AOT 4.0831 s, Xezim 0.11.8 JIT 4.5193 s, kirimasim 0.7.3 native 5.0903 s, Xezim 0.11.8 5.1845 s, kirimasim 0.7.3 VM 15.6801 s, Icarus 14.0 devel 49.2736 s. Two-state results were Verilator 5.054 0.1027 s, kirimasim 0.7.3 native 4.9557 s, kirimasim 0.7.3 VM 15.5959 s.](docs/diagrams/ibex-coremark-2026-12-26.svg)](docs/BENCHMARKS.md#ibex-2026-12-26)
 
-We compared median times for seven runs per configuration on an Apple M5 Max, from process start to exit with builds excluded. All runs matched the five CRCs and finished at cycle 433,198. Method and versions: [December 12](docs/BENCHMARKS.md#p7-ibex-2026-12-12) and [December 23](docs/BENCHMARKS.md#ibex-2026-12-23)
+Median times of seven runs per configuration on an Apple M5 Max, from process start to exit with builds excluded. All runs matched the five CRCs and finished at cycle 433,198. [Method, versions and earlier results](docs/BENCHMARKS.md#ibex-2026-12-26)
 
 **CoreMark runtimes on Ibex and CVA6 (2026-12-19)**
 

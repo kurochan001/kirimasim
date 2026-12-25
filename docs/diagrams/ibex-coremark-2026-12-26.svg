@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 618" role="img" aria-labelledby="title description" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">Ibex / CoreMark runtime</title>
+  <desc id="description">Median wall time for one CoreMark iteration on Ibex on December 26, 2026. Four-state results were Xezim 0.11.8 PGO + AOT 4.0831 s, Xezim 0.11.8 JIT 4.5193 s, kirimasim 0.7.3 native 5.0903 s, Xezim 0.11.8 5.1845 s, kirimasim 0.7.3 VM 15.6801 s, Icarus 14.0 devel 49.2736 s. Two-state results were Verilator 5.054 0.1027 s, kirimasim 0.7.3 native 4.9557 s, kirimasim 0.7.3 VM 15.5959 s.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #162f42; }
+    .title { font-size: 27px; font-weight: 700; }
+    .sub { font-size: 16px; fill: #3c5365; }
+    .label { font-size: 18px; font-weight: 500; }
+    .now { font-size: 18px; font-weight: 700; }
+    .head { font-size: 18px; font-weight: 700; }
+    .num { font-size: 18px; font-weight: 650; text-anchor: end; }
+    .tick { font-size: 15px; fill: #40596b; text-anchor: middle; }
+    .note { font-size: 15px; fill: #3c5365; }
+    .grid { stroke: #d7e2e8; stroke-width: 1; }
+  </style>
+  <rect x="1" y="1" width="998" height="616" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <text class="title" x="30" y="44">Ibex / CoreMark runtime</text>
+  <text class="sub" x="970" y="41" text-anchor="end">2026-12-26</text>
+  <text class="sub" x="30" y="74">One iteration · 433,198 cycles · Median of seven runs per setting · Shorter is faster</text>
+  <rect x="20" y="93" width="960" height="33" rx="5" fill="#edf3f7"/>
+  <text class="head" x="32" y="116">Four-state</text>
+  <text class="num" x="965" y="116">Wall time (s)</text>
+  <text class="tick" x="276" y="116">0</text>
+  <path class="grid" d="M276 126 V368"/>
+  <text class="tick" x="385" y="116">10</text>
+  <path class="grid" d="M385 126 V368"/>
+  <text class="tick" x="494" y="116">20</text>
+  <path class="grid" d="M494 126 V368"/>
+  <text class="tick" x="603" y="116">30</text>
+  <path class="grid" d="M603 126 V368"/>
+  <text class="tick" x="712" y="116">40</text>
+  <path class="grid" d="M712 126 V368"/>
+  <text class="tick" x="821" y="116">50</text>
+  <path class="grid" d="M821 126 V368"/>
+  <text class="label" x="33" y="153">Xezim 0.11.8 PGO + AOT</text>
+  <rect x="276" y="137" width="44.506" height="18" rx="3" fill="#00786b"/>
+  <text class="num" x="965" y="153">4.083</text>
+  <text class="label" x="33" y="193">Xezim 0.11.8 JIT</text>
+  <rect x="276" y="177" width="49.260" height="18" rx="3" fill="#00786b"/>
+  <text class="num" x="965" y="193">4.519</text>
+  <text class="now" x="33" y="233">kirimasim 0.7.3 native</text>
+  <rect x="276" y="217" width="55.484" height="18" rx="3" fill="#285fb5"/>
+  <text class="num" x="965" y="233">5.090</text>
+  <text class="label" x="33" y="273">Xezim 0.11.8</text>
+  <rect x="276" y="257" width="56.511" height="18" rx="3" fill="#00786b"/>
+  <text class="num" x="965" y="273">5.185</text>
+  <text class="label" x="33" y="313">kirimasim 0.7.3 VM</text>
+  <rect x="276" y="297" width="170.914" height="18" rx="3" fill="#759ad2"/>
+  <text class="num" x="965" y="313">15.680</text>
+  <text class="label" x="33" y="353">Icarus 14.0 devel</text>
+  <rect x="276" y="337" width="537.083" height="18" rx="3" fill="#637687"/>
+  <text class="num" x="965" y="353">49.274</text>
+  <rect x="20" y="384" width="960" height="33" rx="5" fill="#edf3f7"/>
+  <text class="head" x="32" y="407">Two-state</text>
+  <text class="num" x="965" y="407">Wall time (s)</text>
+  <text class="tick" x="276" y="407">0</text>
+  <path class="grid" d="M276 417 V539"/>
+  <text class="tick" x="385" y="407">10</text>
+  <path class="grid" d="M385 417 V539"/>
+  <text class="tick" x="494" y="407">20</text>
+  <path class="grid" d="M494 417 V539"/>
+  <text class="tick" x="603" y="407">30</text>
+  <path class="grid" d="M603 417 V539"/>
+  <text class="tick" x="712" y="407">40</text>
+  <path class="grid" d="M712 417 V539"/>
+  <text class="tick" x="821" y="407">50</text>
+  <path class="grid" d="M821 417 V539"/>
+  <text class="label" x="33" y="444">Verilator 5.054</text>
+  <rect x="276" y="428" width="1.119" height="18" rx="0.559" fill="#637687"/>
+  <text class="num" x="965" y="444">0.103</text>
+  <text class="now" x="33" y="484">kirimasim 0.7.3 native</text>
+  <rect x="276" y="468" width="54.017" height="18" rx="3" fill="#285fb5"/>
+  <text class="num" x="965" y="484">4.956</text>
+  <text class="label" x="33" y="524">kirimasim 0.7.3 VM</text>
+  <rect x="276" y="508" width="169.996" height="18" rx="3" fill="#759ad2"/>
+  <text class="num" x="965" y="524">15.596</text>
+  <path class="grid" d="M30 555 H970"/>
+  <text class="note" x="30" y="581">Apple M5 Max  ·  macOS arm64</text>
+  <text class="note" x="970" y="581" text-anchor="end">Models built before timing</text>
+</svg>

@@ -351,13 +351,13 @@ kernel がスケジューリングと値演算を持ち、全実行層で共有�
 
 ## シミュレーション速度
 
-**Ibex / CoreMark でのシミュレータ比較（2026-12-12、kirimasim は 2026-12-23 にも測定）**
+**Ibex / CoreMark でのシミュレータ比較（2026-12-26）**
 
-12 月 23 日の kirimasim native は、4 値で 6.016 秒、2 値で 5.958 秒で完走しました。どちらも 12 月 12 日より約 38% 短い時間です。ほかのシミュレータの 12 月 12 日の時間と比べると、4 値の native は Icarus Verilog の **8.05 倍**、Xezim は kirimasim native の **1.26 倍**の速度です。2 値の Verilator は 0.102 秒でした。
+kirimasim 0.7.3 を、測定日の最新版だった Xezim 0.11.8 と比べました。4 値の kirimasim native は **5.090 秒**で完走し、Xezim の標準のビルド（5.185 秒）とほぼ同じ速さでした。Xezim は JIT を使うと native より速い 4.519 秒で、プロファイルに基づく最適化（PGO）でビルドして事前コンパイル（AOT）で動かすと最も速く、**4.083 秒**（native の 1.25 倍の速度）でした。native は Icarus Verilog の 9.68 倍の速度です。2 値では native が 4.956 秒、Verilator が 0.103 秒でした。
 
-[![Ibex 上での CoreMark 1 反復の完走時間の中央値。2026 年 12 月 12 日の測定に、kirimasim の 12 月 23 日の測定を加えました。4 値は Xezim 0.11.7 dev（12-12）4.7916 秒、kirimasim native（12-23）6.0164 秒、kirimasim native（12-12）9.6961 秒、kirimasim VM（12-23）19.1529 秒、kirimasim VM（12-12）22.7817 秒、Icarus 14.0 devel（12-12）48.4059 秒。2 値は Verilator 5.054（12-12）0.1015 秒、kirimasim native（12-23）5.9578 秒、kirimasim native（12-12）9.5343 秒、kirimasim VM（12-23）19.2112 秒、kirimasim VM（12-12）23.0442 秒。](docs/diagrams/ibex-coremark-2026-12-23.ja.svg)](docs/BENCHMARKS.ja.md#ibex-2026-12-23)
+[![Ibex 上での CoreMark 1 反復の完走時間の中央値（2026 年 12 月 26 日）。4 値は Xezim 0.11.8 PGO + AOT 4.0831 秒、Xezim 0.11.8 JIT 4.5193 秒、kirimasim 0.7.3 native 5.0903 秒、Xezim 0.11.8 5.1845 秒、kirimasim 0.7.3 VM 15.6801 秒、Icarus 14.0 devel 49.2736 秒。2 値は Verilator 5.054 0.1027 秒、kirimasim 0.7.3 native 4.9557 秒、kirimasim 0.7.3 VM 15.5959 秒。](docs/diagrams/ibex-coremark-2026-12-26.ja.svg)](docs/BENCHMARKS.ja.md#ibex-2026-12-26)
 
-Apple M5 Max で、ビルドを除く起動から終了までの時間を各条件で 7 回測り、中央値を比較しました。すべての実行で 5 つの CRC が一致し、433,198 サイクルで完走しました。測定条件と版：[12 月 12 日](docs/BENCHMARKS.ja.md#p7-ibex-2026-12-12)、[12 月 23 日](docs/BENCHMARKS.ja.md#ibex-2026-12-23)
+Apple M5 Max で、ビルドを除く起動から終了までの時間を各条件で 7 回測り、中央値を比較しました。すべての実行で 5 つの CRC が一致し、433,198 サイクルで完走しました。[測定条件、版、以前の結果](docs/BENCHMARKS.ja.md#ibex-2026-12-26)
 
 **Ibex と CVA6 での CoreMark 実行時間（2026-12-19）**
 
