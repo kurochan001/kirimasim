@@ -54,6 +54,7 @@
 - `$coverage_control`、`$coverage_get_max`、`$coverage_get`、`$coverage_save`、`$coverage_merge` で、文、トグル、FSM の状態、アサーションのコードカバレッジを、実行中に制御、参照、保存、マージできます。`--code-coverage=assertion` は、アサーションごとに、試行、成功、空虚な成功、失敗、無効化された試行、打ち切られた試行を数えます（40.3）（[USER_MANUAL](docs/USER_MANUAL.ja.md#code-coverage)）。
 - `/* tool state_vector state enum link */` のようなコメントで、`--code-coverage=fsm` が測る状態機械を指定できます。状態は変数、その一部のビット、連結のどれかで、状態の値はパラメータで与えます（40.4）（[USER_MANUAL](docs/USER_MANUAL.ja.md#code-coverage)）。
 - VPI のアプリケーションから、文、信号、状態機械、アサーションのカバレッジを `vpiCovered`、`vpiCoveredMax`、`vpiCoveredCount` で読めるようになりました。インスタンスの状態機械は `vpiFsm` で得られ、`vpi_control` でカバレッジの開始、停止、リセット、保存、マージができます（40.5）（[VPI_SPEC](docs/spec/VPI_SPEC.ja.md#カバレッジ)）。
+- `@(x * 2.0)` のような、`real` と `shortreal` の式のイベント制御に対応しました（9.4.2）。
 
 ### 変更
 

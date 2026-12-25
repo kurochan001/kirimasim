@@ -989,6 +989,8 @@ public:
     /// What a watch of e returns: its value, or the identity of the object
     /// when it is a class handle. Any other type is reported.
     sir::Type watchedType(const ast::Expression& e, slang::SourceLocation sl);
+    /// A real value as such a watch compares it.
+    Val watchedReal(const Val& value, slang::SourceLocation sl);
     sir::Operand signalOperand(const ast::Expression& e, slang::SourceLocation sl);
     /// A guard or a watch (kind) of the body being lowered, computing e.
     sir::SubroutineId waiterOf(sir::SubroutineKind kind, const ast::Expression& e, const char* what,
@@ -1588,6 +1590,8 @@ public:
     /// A constant of any width, least significant word first.
     Val constantWords(sir::Type t, std::vector<std::uint64_t> a, std::vector<std::uint64_t> b);
     Val realConstant(sir::Type t, double d);
+    /// The IEEE 754 bits of a real value, as $realtobits gives them.
+    Val bitsOfReal(const Val& real, slang::SourceLocation sl);
     Val stringConstant(std::string bytes);
     /// Lowers a string method call (6.16) or a call of $sformatf.
     std::optional<Val> lowerStringCall(const ast::CallExpression& call, slang::SourceLocation sl);

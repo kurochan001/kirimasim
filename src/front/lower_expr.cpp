@@ -445,6 +445,12 @@ Val Lowerer::realConstant(Type t, double d) {
     return {Operand::constant(id), t};
 }
 
+Val Lowerer::bitsOfReal(const Val& real, slang::SourceLocation sl) {
+    const bool shorter = real.type.kind == sir::TypeKind::ShortReal;
+    return emit(Op::Syscall, sir::u2(shorter ? 32 : 64),
+                {Operand::str(shorter ? "$shortrealtobits" : "$realtobits"), real.op}, sl);
+}
+
 Val Lowerer::stringConstant(std::string bytes) {
     sir::Constant c;
     c.type = Type{sir::TypeKind::String, 0};

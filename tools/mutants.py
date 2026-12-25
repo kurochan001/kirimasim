@@ -6500,6 +6500,9 @@ MUTANTS = [
      "    if (!part->type->isFourState() && sir::isFourState(design().slot(range->slot).type))\n"
      "        return std::nullopt;\n",
      "    (void)part;\n"),
+    ("event control: the value of a real is its truncated number", "src/front/lower_stmt.cpp",
+     "if (e.type->isFloating()) result = watchedReal(result, sl);",
+     "if (e.type->isFloating()) result = coerce(result, sir::u2(64), sl);"),
     ("missing elements: a leaf forgets which member it is (7.4.5)", "src/front/lower_struct.cpp",
      "        missed.leaf += off;\n", "        missed.leaf += 0 * off;\n"),
     ("missing elements: an index with unknown bits names an element (7.4.5)",

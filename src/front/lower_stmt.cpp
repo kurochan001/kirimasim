@@ -1319,6 +1319,7 @@ sir::SubroutineId Lowerer::watchOf(const ast::Expression& e, slang::SourceLocati
         try {
             Val result = lowerExpr(e);
             if (sir::isClass(result.type)) result = emit(Op::ObjectId, type, {result.op}, sl);
+            if (e.type->isFloating()) result = watchedReal(result, sl);
             onceIndices_.swap(once);
             return result;
         } catch (...) {
@@ -1329,9 +1330,14 @@ sir::SubroutineId Lowerer::watchOf(const ast::Expression& e, slang::SourceLocati
 }
 
 sir::Type Lowerer::watchedType(const ast::Expression& e, slang::SourceLocation sl) {
-    if (e.type->isClass() || e.type->isNull()) return sir::u2(64);
+    if (e.type->isClass() || e.type->isNull() || e.type->isFloating()) return sir::u2(64);
     if (!e.type->isIntegral()) unsupported(sl, "event control on an expression of this type");
     return typeOf(*e.type, sl);
+}
+
+Val Lowerer::watchedReal(const Val& value, slang::SourceLocation sl) {
+    // Its bits, as a change of a real variable is one of them.
+    return bitsOfReal(coerce(value, Type{sir::TypeKind::Real, 0}, sl), sl);
 }
 
 std::vector<const ast::Expression*> Lowerer::clockvarIndices(const ast::Expression& e) {

@@ -54,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `$coverage_control`, `$coverage_get_max`, `$coverage_get`, `$coverage_save` and `$coverage_merge` control, read, save and merge the code coverage of a run, for statements, toggles, FSM states and assertions. `--code-coverage=assertion` counts the attempts, successes, vacuous successes, failures, disabled and killed attempts of each assertion (40.3) ([USER_MANUAL](docs/USER_MANUAL.md#code-coverage)).
 - Comments such as `/* tool state_vector state enum link */` name the state machines that `--code-coverage=fsm` measures: a variable, some of its bits or a concatenation, with the states in parameters (40.4) ([USER_MANUAL](docs/USER_MANUAL.md#code-coverage)).
 - VPI applications read the coverage of statements, signals, state machines and assertions with `vpiCovered`, `vpiCoveredMax` and `vpiCoveredCount`, get the state machines of an instance with `vpiFsm`, and start, stop, reset, save and merge coverage with `vpi_control` (40.5) ([VPI_SPEC](docs/spec/VPI_SPEC.md#coverage)).
+- Event controls on expressions of type `real` and `shortreal`, such as `@(x * 2.0)` (9.4.2).
 
 ### Changed
 
