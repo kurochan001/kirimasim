@@ -618,15 +618,27 @@ def hand():
            '  always @(v) if ($time > 0) $display("%0t %b", $time, v);\n'
            '  initial begin #20 a = 1; #20 en = 0; #20 $display("done"); end\nendmodule\n',
            '5 x1\n9 01\n25 11\n29 10\n51 z0\ndone\n', [])
+    # Element by element and member by member, each a net with the delay.
+    yield ('unpacked',
+           '`timescale 1ns/1ns\nmodule top;\n'
+           '  typedef struct { logic [1:0] a; logic b; } pair_t;\n'
+           '  reg [1:0] v = 1; wire [1:0] #(5, 9, 11) n [0:1]; wire pair_t #(3) s;\n'
+           "  assign n[0] = v, n[1] = ~v; assign s = '{~v, v[1]};\n"
+           '  always @(n[0]) if ($time > 0) $display("n[0] %0t %b", $time, n[0]);\n'
+           '  always @(n[1]) if ($time > 0) $display("n[1] %0t %b", $time, n[1]);\n'
+           '  always @(s.a) if ($time > 0) $display("s.a %0t %b", $time, s.a);\n'
+           '  always @(s.b) if ($time > 0) $display("s.b %0t %b", $time, s.b);\n'
+           '  initial begin #20 v = 3; #12 v = 2; #20 $display("done"); end\nendmodule\n',
+           's.a 3 10\ns.b 3 0\nn[0] 5 x1\nn[1] 5 1x\nn[0] 9 01\nn[1] 9 10\n'
+           's.a 23 00\ns.b 23 1\nn[0] 25 11\nn[1] 29 00\ns.a 35 01\nn[1] 37 01\nn[0] 41 10\n'
+           'done\n', [])
 
 
 def unsupported():
-    """(name, source, message): a net of an unpacked type with a delay is
-    not supported, nor drivers that meet a net with a delay through a
-    directed port. Nets with a delay joined by a switch, an alias or an
-    inout connection run since P6 M5 step 5 (network_design())."""
-    yield ('unpacked', "module top; wire #5 n [0:1]; assign n[0] = 1'b1; endmodule\n",
-           'net of an unpacked type with a delay')
+    """(name, source, message): drivers that meet a net with a delay through
+    a directed port are not supported. Nets with a delay joined by a switch,
+    an alias or an inout connection run since P6 M5 step 5
+    (network_design()), and arrays of nets with one since 2026-12-25."""
     # Drivers that meet through a port resolve on one net with their own
     # strengths; that needs the nets merged, and a net with a delay is not.
     yield ('port_meets_driver', 'module drive(input a, output q); assign q = a; endmodule\n'
