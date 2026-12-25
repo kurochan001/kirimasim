@@ -47,7 +47,7 @@ def expected(depth, children):
 def header_probe(cc, cxx, root):
     for name, compiler, standard, suffix in (("C", cc, "c11", ".c"), ("C++", cxx, "c++20", ".cpp")):
         for reverse in (False, True):
-            headers = ["vpi_user.h", "sv_vpi_user.h"]
+            headers = ["vpi_user.h", "sv_vpi_user.h", "kirimasim_vpi_user.h"]
             if reverse:
                 headers.reverse()
             check = "_Static_assert" if name == "C" else "static_assert"
@@ -55,6 +55,7 @@ def header_probe(cc, cxx, root):
             path.write_text("".join(f"#include <{h}>\n" for h in headers) +
                             f'{check}(vpiLogicVar == vpiReg && vpiLogicNet == vpiNet, "aliases");\n' +
                             f'{check}(vpiInstance == 745 && vpiVariables == 100, "relations");\n' +
+                            f'{check}(cbKirimasimAssertionAntecedent == 100001, "extension");\n' +
                             "PLI_INT32 (*release_probe)(vpiHandle) = vpi_release_handle;\n")
             subprocess.run([compiler, "-std=" + standard, "-Wall", "-Wextra", "-Werror",
                             "-fsyntax-only", "-I" + str(ROOT / "src/kernel/include"), path], check=True)

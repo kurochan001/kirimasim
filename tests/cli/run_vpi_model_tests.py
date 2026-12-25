@@ -8,7 +8,8 @@ the structures and packed arrays of tools/gen_vpi_aggregate_matrix.py, the
 scopes of tools/gen_vpi_scope_matrix.py, the classes of
 tools/gen_vpi_class_matrix.py, the assertions of
 tools/gen_vpi_assertion_matrix.py, their callbacks and controls of
-tools/gen_vpi_assertion_callback_matrix.py, the callbacks on statements of
+tools/gen_vpi_assertion_callback_matrix.py, the matches of antecedents of
+tools/gen_vpi_antecedent_matrix.py, the callbacks on statements of
 tools/gen_vpi_statement_callback_matrix.py or the threads and frames of
 tools/gen_vpi_thread_matrix.py."""
 import argparse
@@ -32,6 +33,7 @@ MATRICES = {'model': ('gen_vpi_model_matrix.py', 'object_model.c'),
             'class': ('gen_vpi_class_matrix.py', 'classes.c'),
             'assertion': ('gen_vpi_assertion_matrix.py', 'assertions.c'),
             'callback': ('gen_vpi_assertion_callback_matrix.py', 'assertion_callbacks.c'),
+            'antecedent': ('gen_vpi_antecedent_matrix.py', 'antecedents.c'),
             'statement': ('gen_vpi_statement_callback_matrix.py', 'statement_callbacks.c'),
             'thread': ('gen_vpi_thread_matrix.py', 'threads.c')}
 
@@ -51,10 +53,13 @@ def main():
     parser.add_argument('--case', action='append')
     parser.add_argument('--way', action='append', choices=WAYS)
     parser.add_argument('--jobs', type=int, default=4)
+    parser.add_argument('--designs', type=int, help='random designs of the antecedent matrix')
     args = parser.parse_args()
     exe = str(args.kirimasim.resolve())
     generator, application = MATRICES[args.matrix]
     matrix = load(generator)
+    if args.designs is not None:
+        matrix.DESIGNS = args.designs
     with tempfile.TemporaryDirectory(prefix='vpi model ') as tmp:
         root = Path(tmp)
         plugin = root / 'model.vpi'

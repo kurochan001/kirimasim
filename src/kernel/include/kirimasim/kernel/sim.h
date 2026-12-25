@@ -394,6 +394,7 @@ struct AssertionEvent {
         StepFailure,
         Kill,
         Control,
+        Antecedent,  ///< A match of the antecedent ended (an extension of VPI).
     };
     Kind kind = Kind::Control;
     AssertionControl control{};
@@ -401,11 +402,12 @@ struct AssertionEvent {
     std::uint64_t time = 0, start = 0;  ///< Of the event, and of the attempt.
     /// The predicates that matched; after a failure, at last the one that did not.
     std::vector<std::uint32_t> predicates{};
-    std::uint32_t from = 0, to = 0;  ///< The states of a step.
+    std::uint32_t from = 0, to = 0;  ///< The states of a step; `from` the implication.
 };
 using AssertionWatcher = void (*)(void*, const AssertionEvent&);
 /// What VPI wants to know of a site.
-inline constexpr std::uint8_t kWatchEvents = 1, kWatchFailures = 2, kWatchSteps = 4;
+inline constexpr std::uint8_t kWatchEvents = 1, kWatchFailures = 2, kWatchSteps = 4,
+                              kWatchAntecedents = 8;
 struct PropertyCounts {
     std::uint64_t attempts = 0, successes = 0, vacuous = 0, failures = 0, disabled = 0;
     /// Attempts still open when the property was removed at teardown.

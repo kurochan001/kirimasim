@@ -9,6 +9,7 @@
 #include <ranges>
 
 #include "kirimasim/kernel/context.h"
+#include "kirimasim_vpi_user.h"
 #include "vpi_internal.h"
 
 namespace kirimasim::kernel {
@@ -63,6 +64,7 @@ std::optional<std::uint8_t> watchFor(PLI_INT32 reason) {
         case cbAssertionFailure: return kWatchEvents | kWatchFailures;
         case cbAssertionStepSuccess:
         case cbAssertionStepFailure: return kWatchEvents | kWatchSteps;
+        case cbKirimasimAssertionAntecedent: return kWatchEvents | kWatchAntecedents;
         default: break;
     }
     if (reason != 0 && std::ranges::contains(kControls, reason, &ControlRow::reason))
@@ -79,6 +81,7 @@ PLI_INT32 reasonOf(What kind) {
         case What::StepSuccess: return cbAssertionStepSuccess;
         case What::StepFailure: return cbAssertionStepFailure;
         case What::Kill: return cbAssertionKill;
+        case What::Antecedent: return cbKirimasimAssertionAntecedent;
         case What::Control: break;
     }
     return 0;
@@ -156,11 +159,13 @@ void Vpi::Impl::assertionCallback(const AssertionEvent& event, PLI_INT32 reason)
                     (link.relation == vpiProperty || (link.relation == 0 && !link.rows.empty())))
                     matched.push_back(modelHandle(link.rows.front()));
         if (failed && matched.empty()) matched.push_back(cb.data.obj);
-        s_vpi_attempt_info info{};
+        s_kirimasim_antecedent_info antecedent{};
+        s_vpi_attempt_info& info = antecedent.attempt;
         info.attemptStartTime = timeOf(event.start);
         s_vpi_assertion_step_info step{static_cast<PLI_INT32>(matched.size()), matched.data(),
                                        static_cast<PLI_INT32>(event.from),
                                        static_cast<PLI_INT32>(event.to)};
+        antecedent.implication = static_cast<PLI_INT32>(event.from);
         if (stepReason(reason))
             info.detail.step = &step;
         else if (failed)

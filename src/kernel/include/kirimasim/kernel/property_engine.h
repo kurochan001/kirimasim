@@ -139,6 +139,9 @@ public:
         /// 0 before its first event, 1 when it has succeeded, or else the
         /// number of what is left of it. A failure goes nowhere.
         std::uint32_t from = 0, to = 0;
+        /// The implications and followed-bys of which a match of the antecedent
+        /// ended here, numbered from 0 in the order they are written.
+        std::vector<std::uint32_t> antecedents{};
         /// It ended without the match that `cover sequence` looks for.
         bool unmatched = false;
     };
@@ -236,6 +239,7 @@ private:
     struct Node {
         Kind kind = Kind::SEmpty;
         std::uint32_t a = 0, b = 0, pred = 0;
+        /// PImp: a is the antecedent and one more tick (|=>, #=#); pred its number.
         /// SBool: negated; PIf: has else; PUntil: with; PThen: held guard;
         /// SCat: a must match nonempty; SItem: a call.
         bool flag = false;
@@ -271,6 +275,8 @@ private:
     using Effect = std::pair<std::uint32_t, std::uint32_t>;  ///< env, item
     /// With this bit, an item is a predicate that was read, and env its result.
     static constexpr std::uint32_t kRead = 0x80000000U;
+    /// This item says that an antecedent matched, and env of which implication.
+    static constexpr std::uint32_t kAntecedent = 0x7FFFFFFFU;
     using Weighted = std::pair<std::uint32_t, std::uint64_t>;  ///< node or env, weight
     /// Of a node that waits for no clock: it steps at every instant.
     static constexpr std::uint32_t kAnyClock = UINT32_MAX;
@@ -301,6 +307,7 @@ private:
     std::uint32_t epsPart(std::uint32_t n);
     std::uint32_t epsPartWeighted(std::uint32_t n);
     bool finished(std::uint32_t n) const;
+    bool antecedentEnds(std::uint32_t derived, bool next) const;
     template <typename F> void forNull(std::uint32_t n, F&& f);
     std::vector<std::uint32_t> nullEnvs(std::uint32_t n);
     std::vector<Weighted> nullWeights(std::uint32_t n);
@@ -349,6 +356,7 @@ private:
     std::uint32_t code_ = 0;  ///< The property or sequence, not begun.
     std::uint32_t root_ = 0;  ///< Begun without captured values.
     std::uint32_t predicates_ = 0;
+    std::uint32_t implications_ = 0;
     /// With one clock and no asynchronous abort, every instant is a tick.
     std::uint32_t clocks_ = 1, any_ = 0;
     std::map<std::uint64_t, std::uint32_t> named_;  ///< The code of each Named.

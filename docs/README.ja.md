@@ -104,7 +104,7 @@ P1は11月15日に `241e6aaf` で完了と判定しました。0.7.3 は通常�
 - [P10](notes/p10-regression-outputs-plan.ja.md) は [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) が読む結果ファイル（M1）とカバレッジ出力（M2a、M2b）を実装済みです。M3 は提案中です。
 - [P12 計画](notes/p12-code-coverage-plan.ja.md)は 2026-12-13 に承認され、0.6.2 に行・分岐・トグルのカバレッジを収録しました。式と FSM のカバレッジは P7 の後に実装します。
 - [Surfer 連携（P13）](notes/p13-waveform-viewer-plan.ja.md)の計画は承認済みです。[アサーションと言語機能（P16）](notes/p16-assertions-language-plan.ja.md)は完了しました。[終了記録](notes/p16-exit.ja.md)に、テストの本数、費用、未対応のまま残るものがあります。
-- [VPI のオブジェクトモデル](notes/vpi-object-model-proposal.ja.md)は 2026-12-24 に承認されました。V1（名前）と V2（モジュールの動作）は完了し、結果も同じ文書にあります。
+- [VPI のオブジェクトモデル](notes/vpi-object-model-proposal.ja.md)は 2026-12-24 に承認されました。V1（名前）と V2（モジュールの動作）は完了し、結果も同じ文書にあります。[アサーションの前件が成り立った時刻を知らせる](notes/vpi-antecedent-proposal.ja.md)拡張は、2026-12-25 に承認され、実装しました。
 - kirimasim-tests の[未対応を減らす計画](notes/unsupported-reduction-plan.ja.md)に、足りない形を進める順序と、新しいフェーズ P17 があります。その最初のマイルストーン [M1 の提案](notes/p17-m1-proposal.ja.md)は 2026-12-20 に承認され、同じ日に完了しました。アンパック配列の連結を扱う [M2 の提案](notes/p17-m2-proposal.ja.md)も、同じ日に承認され、完了しました。代入先としての代入パターンを扱う [M3 の提案](notes/p17-m3-proposal.ja.md)も、同じ日に承認され、完了しました。アンパック型のビットストリームキャストを扱う [M4 の提案](notes/p17-m4-proposal.ja.md)も、同じ日に承認され、完了しました。どこでも使える配列全体の値と、残りの単独の形を扱う [M5 の提案](notes/p17-m5-proposal.ja.md)も、同じ日に承認され、完了しました。
 - [ほかのシミュレータのほうが進んでいる機能](notes/feature-gaps.ja.md)は、2026-12-24 に 0.7.2 を Icarus Verilog、Verilator、Lyra、Xezim と比べた記録で、承認された進める順序を含みます。最初に進めるのは、[UVM のテストを止めている書き方](notes/uvm-library-forms-proposal.ja.md)と[パラメータを上書きするオプション](notes/parameter-override-proposal.ja.md)の提案です。
 - [仕組みと仕組みの間のバグを見つける](notes/composition-proposal.ja.md)は 2026-12-20 に承認されました。乱数で作ったプログラムを毎晩比べること、1 件ずつの修正を止める合図、足りない代入先を 1 つの段階で作ることを含みます。

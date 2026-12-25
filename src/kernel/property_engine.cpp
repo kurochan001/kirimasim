@@ -1078,6 +1078,7 @@ std::optional<std::uint32_t> PropertyEngine::lowerProperty(std::span<const Prope
         case PropertyOp::NonOverlapped:
         case PropertyOp::FollowedBy:
         case PropertyOp::NonOverlappedFollowedBy: {
+            const auto number = implications_++;
             auto s = sequence(n.left);
             const auto q = prop(n.right);
             if (!s || !q) return {};
@@ -1088,8 +1089,14 @@ std::optional<std::uint32_t> PropertyEngine::lowerProperty(std::span<const Prope
             if (next) s = code(Kind::SCat, *s, tick(any_));
             const bool follows =
                 n.op == PropertyOp::FollowedBy || n.op == PropertyOp::NonOverlappedFollowedBy;
-            if (!follows) return unary(Kind::PImp, *s, *q);
-            return negate(unary(Kind::PImp, *s, negate(*q)));
+            Node m;
+            m.kind = Kind::PImp;
+            m.a = *s;
+            m.b = follows ? negate(*q) : *q;
+            m.pred = number;
+            m.flag = next;
+            const auto implies = make(std::move(m));
+            return follows ? negate(implies) : implies;
         }
         case PropertyOp::If: {
             if (n.pred >= predicates_) return {};
@@ -1463,6 +1470,19 @@ std::uint32_t PropertyEngine::progress(std::uint32_t id) {
     return r;
 }
 
+// Whether a match of the antecedent ends at this event, from what the event
+// left of it. For |=> that is of `s ##1 @(1) 1`: s has matched where only the
+// tick is left, or where a residual of s that has matched is before the tick.
+bool PropertyEngine::antecedentEnds(std::uint32_t derived, bool next) const {
+    if (!next) return nullable_[derived];
+    const auto ends = [&](std::uint32_t n) {
+        return nodes_[n].kind == Kind::STrue ||
+               (nodes_[n].kind == Kind::SCat && nullable_[nodes_[n].a]);
+    };
+    const Node& d = nodes_[derived];
+    return d.kind == Kind::SOr ? std::ranges::any_of(d.list, ends) : ends(derived);
+}
+
 std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
     const Node n = nodes_[id];
     std::uint32_t r = id;
@@ -1504,10 +1524,14 @@ std::uint32_t PropertyEngine::progressNode(std::uint32_t id) {
             // event; an empty match is no end point (16.12.7).
             // The consequent begins with the context of each match.
             const auto d = derive(n.a);
+            if (reading_ && collecting_ && antecedentEnds(d, n.flag))
+                collecting_->emplace_back(n.pred, kAntecedent);
             std::vector<std::uint32_t> parts;
             if (!finished(d)) {
                 Node m;
                 m.kind = Kind::PImp;
+                m.pred = n.pred;
+                m.flag = n.flag;
                 m.a = d;
                 m.b = n.b;
                 parts.push_back(make(std::move(m)));
@@ -1715,9 +1739,15 @@ bool PropertyEngine::step(const Hooks& hooks, const Starts& starts, std::vector<
                 mine, [](const Effect& effect) { return (effect.second & kRead) == 0; });
             for (const auto& [holds, item] : reads)
                 step.read.emplace_back(item & ~kRead, holds != 0);
+            for (const auto& [number, item] : mine)
+                if (item == kAntecedent) step.antecedents.push_back(number);
+            std::ranges::sort(step.antecedents);
+            step.antecedents.erase(std::ranges::unique(step.antecedents).begin(),
+                                   step.antecedents.end());
             std::ranges::sort(step.read);
             step.read.erase(std::ranges::unique(step.read).begin(), step.read.end());
             mine.erase(reads.begin(), reads.end());
+            std::erase_if(mine, [](const Effect& e) { return e.second == kAntecedent; });
             const bool passes = outcome && *outcome != Outcome::Fail;
             step.to = passes ? 1 : next != kNone ? stateOf(next) : step.from;
             step.unmatched = matches_ && !outcome && !matched && next == kNone;

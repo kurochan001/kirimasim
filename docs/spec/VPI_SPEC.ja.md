@@ -462,6 +462,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 | `cbAssertionFailure` | 試行が失敗する | あり | `failExpr` |
 | `cbAssertionDisabledEvaluation` | `disable iff` が試行を終わらせる | あり | |
 | `cbAssertionStepSuccess`、`cbAssertionStepFailure` | ステップを有効にした試行が、クロックイベントで進む。どちらの理由で置いても、両方で呼ばれる | あり | `step` |
+| `cbKirimasimAssertionAntecedent`（kirimasim 独自） | 含意か followed-by の前件の一致が終わる | あり | `implication` |
 | `cbAssertionKill` | `vpiAssertionKill` か `$assertkill` が試行を終わらせる。試行ごとに 1 回 | なし | |
 | `cbAssertionLock`、`Unlock`、`Enable`、`Disable`、`Reset`、アクションの 6 つ | 制御が、このアサーションを名指しして届く | なし | |
 
@@ -472,6 +473,14 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 **失敗した式。** `failExpr` は、試行の最後のクロックイベントで成り立たなかった式です。そこで複数の式を読むときは、成り立たなかったうちの最後の式です。否定したプロパティのように、一つの式では決まらないときは、成り立ったうちの最後の式です。式がなければ、プロパティです。
 
 **ステップ。** `vpi_control(vpiAssertionEnableStep, assertion, start, vpiAssertionClockSteps)` は、`start` に始まる試行のステップを有効にします。試行が始まる前でも後でもかまいません。ステップは、読んだ式を示します。成り立った式が先で、失敗したときは、成り立たなかった式が最後です。状態の番号は、0 が始点、1 が成功、ほかの番号が試行の残りです。同じ残りは、一回の実行の中で同じ番号です。番号にそれ以上の意味はなく、版によって変わることがあります。試行が何も読まず、状態も変わらないクロックイベントは、ステップになりません。
+
+**前件。** 39 章には、前件の一致を知らせるコールバックがありません。`cbKirimasimAssertionAntecedent` は、kirimasim の拡張です（後の「kirimasim が VPI に足すもの」）。
+
+- `|->`、`|=>`、`#-#`、`#=#` の前件の一致が終わるクロックイベントごとに、同じイベントの結果より前に伝えます。`cb_time` はそのクロックイベントの時刻で、`|=>` と `#=#` でも同じです。
+- `a ##[1:4] b |=> c` のように、1 回の試行で何度も一致することがあり、一致が終わるクロックイベントごとに伝えます。ローカル変数の値が違うものなど、1 つの含意で同じイベントに終わる一致は、まとめて 1 回です。
+- `info` は `s_kirimasim_antecedent_info` の最初のメンバーを指します。その `implication` は、プロパティの中の含意と followed-by に、書いた順に 0 から付けた番号です。名前付きプロパティの中のものは、インスタンスの場所で数えます。
+- 空の一致は終点ではないので（16.12.7）、伝えません。`disable iff` か中断が試行を終わらせるイベントでの一致も伝えません。
+- どの一致が失敗につながったかは伝えません。
 
 **制御（39.5）。** どの制御も、20.11 の制御タスクと同じことをし、カーネルの同じ場所を通ります。
 
@@ -497,6 +506,16 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 **実行の流れ。** `cbAssertionSysInitialized` は `cbStartOfSimulation` の後に来ます。アプリケーションがアサーションをオフにしていなければ、続いて `cbAssertionSysOn` が来ます。`cbAssertionSysEnd` は `cbEndOfSimulation` の後に来ます。ただし、先に `vpiAssertionSysEnd` があったときは来ません。その後の登録はエラーになります。
 
 **まだないもの。** checker のアサーションにはオブジェクトがないので、コールバックも、ハンドルによる制御もありません。アサーションのカバレッジ（40.5）は V9 です。
+
+### kirimasim が VPI に足すもの
+
+*2026-12-25 承認（[提案](../notes/vpi-antecedent-proposal.ja.md)）。*
+
+kirimasim が VPI に足すものは、ヘッダー `kirimasim_vpi_user.h` が宣言します。このヘッダーは `sv_vpi_user.h` をインクルードします。標準のヘッダーには、kirimasim 独自のものを入れません。番号は、附属書 K と M の番号から離れた 100001 から始まります。標準がツールのための番号の範囲を設けているかは、未確認です。ほかのシミュレータや古い kirimasim でも動かすアプリケーションは、ハンドルを確かめてください。その理由を知らない版は、登録を断ります。
+
+| 名前 | 番号 | 節 |
+| --- | ---: | --- |
+| `cbKirimasimAssertionAntecedent` | 100001 | 「アサーションのコールバックと制御」の「前件」 |
 
 ### 文のコールバック
 

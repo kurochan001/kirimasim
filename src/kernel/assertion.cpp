@@ -283,6 +283,14 @@ void Scheduler::tellSteps(const Property& property, const Property::Step& taken)
                                                 ? std::vector<std::uint32_t>{}
                                                 : matched(*step, true)};
     };
+    if ((watched(site) & kWatchAntecedents) != 0)
+        for (const auto& step : propertySteps_)
+            for (const auto number : step.antecedents)
+                tell({.kind = AssertionEvent::Kind::Antecedent,
+                      .site = site,
+                      .time = taken.time,
+                      .start = startOf(property.begun, step.attempt),
+                      .from = number});
     for (const auto& step : propertySteps_) {
         const auto start = startOf(property.begun, step.attempt);
         if (stepped == steppedAttempts_.end() || !stepped->second.contains(start)) continue;
@@ -626,8 +634,9 @@ void Scheduler::takeStep(std::uint32_t id, const Property::Step& step) {
     propertySteps_.clear();
     const auto watching = watched(binding.site);
     if (!engine.step(hooks, starts, propertyResolved_, &propertyCalls_,
-                     (watching & (kWatchFailures | kWatchSteps)) != 0 ? &propertySteps_
-                                                                      : nullptr)) {
+                     (watching & (kWatchFailures | kWatchSteps | kWatchAntecedents)) != 0
+                         ? &propertySteps_
+                         : nullptr)) {
         overLimit();
         return;
     }

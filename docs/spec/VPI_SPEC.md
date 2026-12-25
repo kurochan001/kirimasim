@@ -498,6 +498,7 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 | `cbAssertionFailure` | An attempt fails | yes | `failExpr` |
 | `cbAssertionDisabledEvaluation` | `disable iff` ends an attempt | yes | |
 | `cbAssertionStepSuccess`, `cbAssertionStepFailure` | An attempt whose steps are enabled goes on at a clock event; either reason places a callback on both | yes | `step` |
+| `cbKirimasimAssertionAntecedent`, which is kirimasim's own | A match of the antecedent of an implication or of a followed-by ends | yes | `implication` |
 | `cbAssertionKill` | `vpiAssertionKill` or `$assertkill` ends an attempt, once for each | no | |
 | `cbAssertionLock`, `Unlock`, `Enable`, `Disable`, `Reset` and the six of the actions | A control reaches this assertion by name | no | |
 
@@ -508,6 +509,14 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 **The failing expression.** `failExpr` is the expression that did not match at the last clock event of the attempt. When the attempt reads several there, it is the last one that did not. When no single expression decides, as for a negated property, it is the last one that matched. Without any, it is the property.
 
 **Steps.** `vpi_control(vpiAssertionEnableStep, assertion, start, vpiAssertionClockSteps)` enables the steps of the attempt that begins at `start`, before or after it begins. A step names the expressions that were read, the matched ones first, and after a failure the one that did not match last. The states are 0 for the origin, 1 for success, and other numbers for what is left of the attempt. The same rest has the same number during a run. The numbers say nothing more, and may change between versions. A clock event at which an attempt reads nothing and stays as it is gives no step.
+
+**The antecedent.** Clause 39 has no callback for a match of an antecedent. `cbKirimasimAssertionAntecedent` is an extension of kirimasim ("What kirimasim adds to VPI" below).
+
+- It is told at each clock event at which a match of the antecedent of `|->`, `|=>`, `#-#` or `#=#` ends, before the result of the same event. `cb_time` is the time of that clock event, for `|=>` and `#=#` too.
+- One attempt can have several matches, as in `a ##[1:4] b |=> c`, and is told of each clock event with one. Matches of one implication that end at the same event, such as those with different local variables, are told once.
+- `info` points at the first member of an `s_kirimasim_antecedent_info`. Its `implication` numbers the implications and followed-bys of the property from 0, in the order in which they are written. Those of a named property count at the place of its instance.
+- An empty match is no end point (16.12.7) and is not told. Nor is a match at an event at which `disable iff` or an abort ends the attempt.
+- It does not say which match led to a failure.
 
 **Controls (39.5).** Each one does what the control task of 20.11 does, and passes through the same place in the kernel.
 
@@ -533,6 +542,16 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 **The run.** `cbAssertionSysInitialized` follows `cbStartOfSimulation`, and `cbAssertionSysOn` follows it unless the application turned the assertions off. `cbAssertionSysEnd` follows `cbEndOfSimulation`, unless `vpiAssertionSysEnd` came before. After it, a registration fails with an error.
 
 **Not provided yet.** The assertions of checkers have no objects, and so neither callbacks nor controls by a handle. The coverage of assertions (40.5) is part V9.
+
+### What kirimasim adds to VPI
+
+*Approved 2026-12-25 ([proposal](../notes/vpi-antecedent-proposal.md)).*
+
+The header `kirimasim_vpi_user.h` declares what kirimasim adds to VPI. It includes `sv_vpi_user.h`, and the headers of the standard hold nothing of kirimasim's own. The numbers begin at 100001, far from those of Annexes K and M. Whether the standard keeps a range of numbers for tools is not confirmed. An application that also runs elsewhere, or with an older kirimasim, checks the handle: a version that does not know a reason refuses the registration.
+
+| Name | Number | Section |
+| --- | ---: | --- |
+| `cbKirimasimAssertionAntecedent` | 100001 | "Callbacks and controls of assertions", "The antecedent" |
 
 ### Callbacks on statements
 
