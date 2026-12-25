@@ -45,6 +45,12 @@ move_only_function, <stacktrace>, <spanstream>, most of the views of C++23
 or ranges::find_last, fold_left and iota (the status pages of both
 libraries, read on 2026-12-25). banned-ok waives this too.
 
+Banned in every C file of tests/ and examples/, which tests compile as C11
+(-std=c11): a call of a function of the C library without its header, and one
+of a function that C11 does not have, such as strdup, without a feature macro
+(#define _POSIX_C_SOURCE ... or _GNU_SOURCE). The headers of macOS declare
+more than those of Linux.
+
 Violations are printed as file:line. Comments are not ignored: write the
 names differently in prose (for example, "shared pointer").
 """
@@ -124,6 +130,32 @@ NEW_LIBRARY = [
      "libc++ 18"),
 ]
 LIBRARY_DIRS = ("src", "tests", "tools")
+# The headers that declare the functions of C11 that tests use.
+C_HEADERS = {
+    "stdio.h": "fclose fflush fgets fopen fprintf fputs fread fscanf fseek ftell fwrite printf "
+               "putchar puts remove rename snprintf sprintf sscanf tmpfile vfprintf vprintf "
+               "vsnprintf vsprintf",
+    "stdlib.h": "_Exit abort abs atexit atof atoi atol atoll bsearch calloc div exit free getenv "
+                "labs llabs malloc qsort rand realloc srand strtod strtof strtol strtoll strtoul "
+                "strtoull system",
+    "string.h": "memchr memcmp memcpy memmove memset strcat strchr strcmp strcpy strcspn strerror "
+                "strlen strncat strncmp strncpy strpbrk strrchr strspn strstr strtok",
+    "ctype.h": "isalnum isalpha isdigit isprint isspace isupper islower isxdigit tolower toupper",
+    "math.h": "ceil cos exp fabs floor fmod isinf isnan ldexp log nextafter pow round signbit sin "
+              "sqrt trunc",
+    "assert.h": "assert",
+}
+C_HEADER_OF = {name: header for header, names in C_HEADERS.items() for name in names.split()}
+C_CALL = re.compile(r"(?<![\w.>])([A-Za-z_]\w*)\s*\(")
+POSIX_CALLS = set("asprintf fdopen fileno fmemopen getline gmtime_r lrand48 localtime_r mkstemp "
+                  "nanosleep open_memstream pclose popen random setenv sleep srandom stpcpy "
+                  "strcasecmp strdup strncasecmp strndup strnlen strsep strtok_r unsetenv usleep "
+                  "vasprintf".split())
+C_FEATURES = re.compile(r"^\s*#\s*define\s+_(?:POSIX_C|XOPEN|GNU|DEFAULT|DARWIN_C)_SOURCE\b",
+                        re.MULTILINE)
+C_IGNORED = re.compile(r"/\*.*?\*/|//[^\n]*|\"(?:\\.|[^\"\\\n])*\"", re.DOTALL)
+C_INCLUDE = re.compile(r"^\s*#\s*include\s*(?:<([^>\n]+)>|\"([^\"\n]+)\")", re.MULTILINE)
+C_DIRS = ("tests", "examples")
 SUITE_WAIVER = re.compile(r"//\s*kirimasim:\s*banned-ok\s+\S")
 # Spelled with std::, through another name of the namespace or after a
 # using-directive: the name of the container is enough.
@@ -181,6 +213,38 @@ def check_library(path: Path, display: str) -> list[str]:
     return errors
 
 
+def included(path: Path, seen: set[Path]) -> set[str]:
+    """The headers of the C library that a C file includes, itself or through
+    the headers beside it."""
+    found = set()
+    seen.add(path)
+    for system, own in C_INCLUDE.findall(path.read_text(encoding="utf-8", errors="replace")):
+        beside = path.parent / own if own else None
+        if system:
+            found.add(system)
+        elif beside and beside.is_file() and beside not in seen:
+            found |= included(beside, seen)
+    return found
+
+
+def check_c(path: Path, display: str) -> list[str]:
+    """Functions of the C library that strict headers would not declare."""
+    source = path.read_text(encoding="utf-8", errors="replace")
+    headers = included(path, set())
+    features = C_FEATURES.search(source)
+    # Comments and strings keep their lines.
+    code = C_IGNORED.sub(lambda found: "\n" * found[0].count("\n"), source)
+    errors = []
+    for i, line in enumerate(code.splitlines()):
+        for name in C_CALL.findall(line):
+            header = C_HEADER_OF.get(name)
+            if header and header not in headers:
+                errors.append(f"{display}:{i + 1}: {name} without #include <{header}>")
+            elif name in POSIX_CALLS and not features:
+                errors.append(f"{display}:{i + 1}: {name} is not in C11")
+    return errors
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent,
@@ -208,6 +272,10 @@ def main() -> int:
         for path in sorted((args.root / d).rglob("*")):
             if path.suffix in SUFFIXES and path.is_file():
                 errors += check_library(path, path.relative_to(args.root).as_posix())
+
+    for d in C_DIRS:
+        for path in sorted((args.root / d).rglob("*.c")):
+            errors += check_c(path, path.relative_to(args.root).as_posix())
 
     for e in errors:
         print(e, file=sys.stderr)

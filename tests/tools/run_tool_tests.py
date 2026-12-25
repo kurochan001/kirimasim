@@ -592,6 +592,29 @@ def banned_library(tmp: Path) -> None:
                [sys.executable, str(TOOLS / "check_banned.py"), "--root", str(root)], want_ok)
 
 
+def banned_c(tmp: Path) -> None:
+    """C files that only the headers of macOS accept as C11."""
+    for name, text, want_ok in [
+        ("no_header", "void f(int* a) { qsort(a, 1, 4, 0); }", False),
+        ("other_header", "#include <string.h>\nvoid f(int* a) { free(a); }", False),
+        ("header", "#include <stdlib.h>\nvoid f(int* a) { qsort(a, 1, 4, 0); }", True),
+        ("beside", '#include "own.h"\nvoid f(int* a) { free(a); }', True),
+        ("posix", "#include <string.h>\nchar* f(char* a) { return strdup(a); }", False),
+        ("posix_asked", "#define _POSIX_C_SOURCE 200809L\n#include <string.h>\n"
+                        "char* f(char* a) { return strdup(a); }", True),
+        ("comment", "/* strdup(a) and\n free(a) */ int x; // free(a)", True),
+        ("string", 'const char* f(void) { return "free(a)"; }', True),
+        ("member", "void f(struct own* a) { a->free(a); }", True),
+        ("own_name", "void f(int* a) { my_free(a); }", True),
+    ]:
+        root = tmp / ("c_" + name)
+        (root / "tests/probes").mkdir(parents=True)
+        (root / "tests/probes/x.c").write_text(text + "\n", encoding="utf-8")
+        (root / "tests/probes/own.h").write_text("#include <stdlib.h>\n", encoding="utf-8")
+        expect(f"check_banned {name} in C",
+               [sys.executable, str(TOOLS / "check_banned.py"), "--root", str(root)], want_ok)
+
+
 def banned_state(tmp: Path) -> None:
     """RUNTIME_ABI.md 9.3: outside inputs, ending the process and the
     process's output, banned in src/ but the driver; abort and the like,
@@ -1387,6 +1410,7 @@ def main() -> int:
         banned(tmp)
         banned_kernel(tmp)
         banned_library(tmp)
+        banned_c(tmp)
         banned_state(tmp)
         global_state(tmp)
         svtests_judgment()

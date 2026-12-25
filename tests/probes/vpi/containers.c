@@ -4,6 +4,7 @@
 /* The application of tools/gen_vpi_container_matrix.py: it goes through dynamic
  * arrays, queues and associative arrays, writes their elements, and hears of
  * their changes. */
+#define _POSIX_C_SOURCE 200809L /* strdup */
 #include "by_name.h"
 #include <stdio.h>
 
