@@ -118,6 +118,13 @@ add_test(NAME cli/coverage_cross_forms
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/coverage_cross_forms PROPERTIES LABELS Cli TIMEOUT 300)
 
+# IEEE 1800-2023 19.5.1, 19.7.1: coverpoints of real expressions, and
+# tolerance ranges in the bins of every coverpoint (11.4.13).
+add_test(NAME cli/coverage_real
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_real_tests.py
+        $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/coverage_real PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/coverage_file
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_file_tests.py
         --kirimasim $<TARGET_FILE:kirimasim>)

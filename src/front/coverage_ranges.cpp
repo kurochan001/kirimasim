@@ -78,6 +78,13 @@ bool coverageRangesIntersect(std::span<const CoverageRange> x, std::span<const C
     for (const auto& a : x)
         for (const auto& b : y)
             if (a.exact && b.exact && exactlyEqual(a.low, b.low)) return true;
+    const auto plain = [](const CoverageRange& r) { return !r.exact && !r.wildcard; };
+    for (const auto& a : x)
+        for (const auto& b : y)
+            if (plain(a) && plain(b) && bool(a.low <= b.high) && bool(b.low <= a.high)) return true;
+    // A wildcard has no order: patterns tell what it shares with the others.
+    const auto wildcard = [](const CoverageRange& r) { return r.wildcard; };
+    if (std::ranges::none_of(x, wildcard) && std::ranges::none_of(y, wildcard)) return false;
     std::vector<SVInt> px, py;
     for (const auto& r : x)
         if (!r.exact) appendPatterns(r, px);
@@ -162,6 +169,30 @@ bool sameCoverageRanges(std::span<const CoverageRange> x, std::span<const Covera
 void excludeCoverageValues(std::vector<CoverageBin>& bins,
                            std::span<const CoverageRange> excluded) {
     if (excluded.empty()) return;
+    // Without wildcards the ranges keep their order, and what is left of a
+    // range is a range on each side of an excluded one.
+    const auto plain = [](const CoverageRange& r) { return !r.wildcard && !r.exact; };
+    if (std::ranges::all_of(excluded, plain) && std::ranges::all_of(bins, [&](const auto& bin) {
+            return std::ranges::all_of(bin.ranges, plain);
+        })) {
+        for (auto& bin : bins) {
+            for (const auto& out : excluded) {
+                std::vector<CoverageRange> kept;
+                for (auto& range : bin.ranges) {
+                    if (bool(range.high < out.low) || bool(range.low > out.high)) {
+                        kept.push_back(std::move(range));
+                        continue;
+                    }
+                    auto below = out.low, above = out.high;
+                    if (bool(range.low < out.low)) kept.push_back({range.low, --below});
+                    if (bool(range.high > out.high)) kept.push_back({++above, range.high});
+                }
+                bin.ranges = std::move(kept);
+            }
+        }
+        std::erase_if(bins, [](const auto& bin) { return bin.ranges.empty(); });
+        return;
+    }
     std::vector<SVInt> removed;
     std::vector<const SVInt*> removedExact;
     for (const auto& range : excluded) {

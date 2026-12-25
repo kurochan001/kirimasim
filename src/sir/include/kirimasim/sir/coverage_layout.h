@@ -19,6 +19,13 @@ namespace kirimasim::sir {
 /// "Crosses of P5.5"); the kernel takes the same limit.
 inline constexpr std::uint64_t kCoverageCrossTuples = std::uint64_t{1} << 20;
 
+/// Whether an instance keeps an argument of this type for its expressions:
+/// an integral one of at most 64 bits or a real one.
+inline bool coverageNumber(Type type) {
+    return (isIntegral(type) && type.width <= 64) || type.kind == TypeKind::Real ||
+           type.kind == TypeKind::ShortReal;
+}
+
 /// An untyped constructor begins with an item label. A typed constructor
 /// has two leading constants; a flagged one adds the flags and the group's
 /// type weight, and a type weight to each item.

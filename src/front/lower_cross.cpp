@@ -178,13 +178,8 @@ void Lowerer::coverageCross(const ast::CovergroupType& group, const CoverageLayo
                 const auto k = axisOf(*pointSymbol, at);
                 const auto& point = *axes[k].point;
                 std::vector<CoverageRange> list;
-                for (const auto* entry : c.intersects) {
-                    const auto* range = entry->as_if<ast::ValueRangeExpression>();
-                    if (range && range->rangeKind != ast::ValueRangeKind::Simple)
-                        unsupported(entry->sourceRange.start(), "coverage tolerance range");
-                    coverageEntry(group, *entry, point.width, point.isSigned, point.fourState,
-                                  list);
-                }
+                for (const auto* entry : c.intersects)
+                    coverageEntry(group, *entry, point, list);
                 std::vector<std::uint8_t> chosen(axes[k].values.size());
                 for (std::size_t b = 0; b < chosen.size(); ++b)
                     chosen[b] =
@@ -268,7 +263,7 @@ void Lowerer::coverageCross(const ast::CovergroupType& group, const CoverageLayo
                                         "with clauses of a cross over more than 1048576 value "
                                         "tuples");
                         for (std::size_t u = 0; u < used.size(); ++u)
-                            *locals[used[u]] = slang::ConstantValue(values[u][at[u]]);
+                            *locals[used[u]] = axes[used[u]].point->memberValue(values[u][at[u]]);
                         const auto keep = w.filter.eval(context);
                         if (!keep)
                             unsupported(filterAt, "a with clause that is not a constant function "
@@ -316,11 +311,15 @@ void Lowerer::coverageCross(const ast::CovergroupType& group, const CoverageLayo
                     std::vector<SVInt> tuple;
                     for (std::size_t k = 0; k < axes.size(); ++k) {
                         const auto& field = element.elements()[k];
-                        if (!field.isInteger())
-                            unsupported(setAt, "a cross bin set expression that is not constant");
                         const auto& point = *axes[k].point;
-                        auto v = field.convertToInt(point.width, point.isSigned, point.fourState)
-                                     .integer();
+                        if (point.real ? !field.isReal() && !field.isShortReal()
+                                       : !field.isInteger())
+                            unsupported(setAt, "a cross bin set expression that is not constant");
+                        auto v =
+                            point.real
+                                ? realPlace(field.convertToReal().real())
+                                : field.convertToInt(point.width, point.isSigned, point.fourState)
+                                      .integer();
                         key.push_back(v.toString(slang::LiteralBase::Binary, true));
                         tuple.push_back(std::move(v));
                     }

@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "coverage_ranges.h"
+#include "coverage_real.h"
 #include "fsm_pragmas.h"
 #include "kirimasim/front/front.h"
 #include "kirimasim/sir/design.h"
@@ -1488,9 +1489,15 @@ public:
         std::vector<Transition> transitions;
         std::vector<Default> defaults;
         std::vector<const ast::Expression*> guards;
-        /// A coverpoint's type: the values its bins hold (19.5.7).
+        /// A coverpoint's type: the values its bins hold (19.5.7). A real
+        /// one has the places of its numbers (coverage_real.h), and only the
+        /// numbers of a shortreal if it is one.
         std::uint32_t width = 0;
         bool isSigned = false, fourState = false;
+        bool real = false, shortReal = false;
+        void setType(const ast::Type& type);
+        /// A value of a bin as the point's type has it.
+        slang::ConstantValue memberValue(const slang::SVInt& value) const;
         /// A cross of more than two points: all of them, `left` and `right`
         /// first. Its bins of its own, as boxes of the points' bin ordinals.
         std::vector<std::uint32_t> points;
@@ -1560,18 +1567,31 @@ public:
     static std::vector<const ast::Expression*> coverageGuards(const ast::Symbol& item);
     void automaticCoverageBins(CoveragePoint& point, const ast::CoverpointSymbol& symbol,
                                std::uint32_t maximum);
-    /// A constant integral value of a covergroup declaration.
+    /// A constant value of a covergroup declaration, with the arguments of
+    /// the construction being laid out; `what` names one that is not constant.
+    slang::ConstantValue coverageConstant(const ast::CovergroupType& group,
+                                          const ast::Expression& e, const char* what);
+    /// The value of a type_option.real_interval.
+    double coverageInterval(const ast::CovergroupType& group, const ast::Expression& e);
+    /// An integral one.
     slang::SVInt coverageInteger(const ast::CovergroupType& group, const ast::Expression& e);
     /// What part of a bin value or range a point's type does not hold (19.5.7).
     enum class CoverageLoss : std::uint8_t { None, Value, Range, Unknown };
-    /// Appends the values that a value, or a range without tolerance, of a
-    /// bins declaration or an intersect list gives a point of this type
-    /// (19.5.7; a `$` bound is a limit of the type, 11.4.13).
     /// The covergroup name of an instance in the coverage file.
     static std::string coverageTypeName(const ast::CovergroupType& group);
+    /// The type of the values that the bins of a point are compared with, and
+    /// the value of a sample in it: of a real point the place of its number.
+    sir::Type coverageType(const CoveragePoint& point, slang::SourceLocation sl);
+    Val coverageValue(const CoveragePoint& point, slang::SourceLocation sl);
+    /// Appends the values that a value or a range of a bins declaration or
+    /// an intersect list gives a point (19.5.7; a `$` bound is a limit of its
+    /// type, 11.4.13).
     CoverageLoss coverageEntry(const ast::CovergroupType& group, const ast::Expression& entry,
-                               std::uint32_t width, bool isSigned, bool fourState,
-                               std::vector<CoverageRange>& out);
+                               const CoveragePoint& point, std::vector<CoverageRange>& out);
+    /// The same for a real point, a range as its intervals of this size.
+    CoverageLoss realCoverageEntry(const ast::CovergroupType& group, const ast::Expression& entry,
+                                   const CoveragePoint& point, double interval,
+                                   std::vector<RealCoverageMember>& out);
     /// The points of a cross and its bins of its own (19.6.1 to 19.6.3).
     void coverageCross(const ast::CovergroupType& group, const CoverageLayout& layout,
                        CoveragePoint& item, const ast::CoverCrossSymbol& cross);

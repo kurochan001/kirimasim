@@ -73,6 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Three-state gates drive elements of arrays of nets that have other drivers, as in `bufif1 g(w[2], d, en); assign w[2] = x;` (28.6).
 - Containers of structures take more values: arguments that are concatenations, slices or the result of a method, as in `f({q, x})` and `f(q.find with (item.n == 1))`, slices of queues and dynamic arrays, and associative arrays among the items of a concatenation (7.6, 7.10.1, 10.10).
 - `assign` and `force` of variables of type `real` and `shortreal` (10.6).
+- Coverpoints of `real` and `shortreal` expressions, with values, ranges, ignored and illegal bins and `default`. `type_option.real_interval` divides the ranges of a bin array into intervals, and covergroups take real arguments. Tolerance ranges, `[a +/- b]` and `[a +%- b]`, work in the bins of every coverpoint and in `intersect` (19.5.1, 19.7.1, 11.4.13).
 
 ### Changed
 

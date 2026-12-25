@@ -566,7 +566,7 @@ signature CoverageWatch Void Special
 signature CoverageSampler Void Special
 signature CoverageSelf U64 Fixed
 signature CoverageBind Void Special
-signature CoverageArgument Integral Fixed U64 U32
+signature CoverageArgument Number Fixed U64 U32
 signature CoverageOption StringOrBits Special
 signature CoverageSetOption Void Special
 signature CoverageTypeOption StringOrBits Special

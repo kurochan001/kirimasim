@@ -30,6 +30,7 @@ enum class Role {
     DpiScalar,
     Class,
     Integral,
+    Number,
     Descriptor,
     Text,
     Scope,
@@ -99,6 +100,7 @@ bool matches(Type t, Role role) {
         case Role::String: return t == Type{TypeKind::String};
         case Role::StringOrBits: return textOrBits(t);
         case Role::Integral: return isIntegral(t);
+        case Role::Number: return printable(t) && t != Type{TypeKind::String};
         case Role::Descriptor: return t == u4(32);
         case Role::Class: return isClass(t);
         case Role::DpiScalar:

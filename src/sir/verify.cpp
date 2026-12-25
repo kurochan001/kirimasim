@@ -5138,17 +5138,16 @@ private:
                             bad("coverage sampler needs a general child process without captures");
                     } else if (name == "$coverage.bind") {
                         // The actuals of the constructor's formals, in order: an
-                        // integral value of at most 64 bits, or a ref (19.3).
+                        // integral value of at most 64 bits, a real one, or a
+                        // ref (19.3).
                         for (std::size_t i = 2; i < ops.size(); ++i) {
                             const auto t = ty(i);
-                            if (!(t.kind == TypeKind::Ref ||
-                                  (isIntegral(t) && t.width <= 64 && rawValue(i))))
-                                bad("coverage arguments are integral values or refs");
+                            if (!(t.kind == TypeKind::Ref || (coverageNumber(t) && rawValue(i))))
+                                bad("coverage arguments are numbers or refs");
                         }
                     } else if (name == "$coverage.argument") {
-                        if (ops.size() != 3 || !u32(2) || !isIntegral(in.type) ||
-                            in.type.width > 64)
-                            bad("coverage argument needs a constant index and an integral result");
+                        if (ops.size() != 3 || !u32(2) || !coverageNumber(in.type))
+                            bad("coverage argument needs a constant index and a number as result");
                     } else if (name == "$coverage.owner") {
                         if (ops.size() != 2 || !isClass(in.type))
                             bad("coverage owner requires a class result");
