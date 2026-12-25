@@ -560,6 +560,15 @@ def banned_library(tmp: Path) -> None:
     C++ file, and names that only look like it."""
     for name, line, where, want_ok in [
         ("append_range", "all.append_range(more);", "src/front", False),
+        ("braced_default", "take(found.value_or({}));", "src/kernel", False),
+        ("named_default", "take(found.value_or(Times{}));", "src/kernel", True),
+        ("own_span", "struct Part {\n    std::span<const Part> parts;\n};", "src/kernel", False),
+        ("own_span_default", "struct Part {\n    std::span<const Part> parts = {};\n};",
+         "src/kernel", False),
+        ("own_span_defined_later",
+         "struct Part {\n    std::span<const Part> parts;\n    Part(const Part&) noexcept;\n};",
+         "src/kernel", True),
+        ("other_span", "struct Part {\n    std::span<const Word> parts;\n};", "src/kernel", True),
         ("append_range_pointer", "all->append_range(more);", "src/vm", False),
         ("append_range_test", "all.append_range(more);", "tests/unit", False),
         ("append_range_tool", "all.append_range(more);", "tools", False),

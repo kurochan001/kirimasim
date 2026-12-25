@@ -83,16 +83,32 @@ struct ObjectCell {
 };
 /// One value of a key, or of an element of a container that a key holds.
 struct KeyPart {
-    std::uint32_t width;
-    bool signedIntegral;
-    bool string;
+    std::uint32_t width = 0;
+    bool signedIntegral = false;
+    bool string = false;
     bool object = false;  ///< A class handle, ordered by object identity, null first.
     bool handle = false;  ///< Another handle, ordered by its bits, null first.
     /// A container: the values of one of its elements, an associative one's
     /// key first. Containers are ordered by their elements from the first,
     /// and one that ends earlier comes before the longer one.
-    std::span<const KeyPart> element = {};
+    std::span<const KeyPart> element;
+
+    constexpr KeyPart() = default;
+    constexpr KeyPart(std::uint32_t bits, bool isSigned, bool isString,
+                      bool isObject = false) noexcept
+        : width(bits), signedIntegral(isSigned), string(isString), object(isObject) {}
+    constexpr KeyPart(const KeyPart&) noexcept;
+    constexpr KeyPart(KeyPart&&) noexcept;
+    constexpr KeyPart& operator=(const KeyPart&) noexcept;
+    constexpr KeyPart& operator=(KeyPart&&) noexcept;
 };
+
+// Defined only after KeyPart is complete, for libc++ 18 (see PatternValue).
+inline constexpr KeyPart::KeyPart(const KeyPart&) noexcept = default;
+inline constexpr KeyPart::KeyPart(KeyPart&&) noexcept = default;
+inline constexpr KeyPart& KeyPart::operator=(const KeyPart&) noexcept = default;
+inline constexpr KeyPart& KeyPart::operator=(KeyPart&&) noexcept = default;
+
 struct KeyPosition {
     std::int64_t index = 0;
     bool found = false;

@@ -343,9 +343,9 @@ std::string typeEntryText(const Design& d, const TypeEntry& t) {
         out += " {";
         for (std::size_t i = 0; i < t.rows.size(); ++i) {
             const UdpRow& r = t.rows[i];
-            std::string row = r.inputs;
-            if (r.state != 0) row += std::string(" : ") + r.state;
-            row += std::string(" : ") + r.output;
+            const std::string row = r.inputs +
+                                    (r.state != 0 ? std::string(" : ") + r.state : std::string()) +
+                                    " : " + r.output;
             out += (i == 0 ? " " : ", ") + quoted(row);
         }
         out += " }";

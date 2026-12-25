@@ -121,6 +121,8 @@ NEW_LIBRARY = [
                 r"|mdspan\b|(?:in)?out_ptr\b|start_lifetime_as)"
                 r"|<(?:print|generator|mdspan|flat_map|flat_set)>"),
      "libstdc++ 13"),
+    # Its argument has no type to be deduced from before P2505's default.
+    (re.compile(r"(?:\.|->)\s*value_or\s*\(\s*\{"), "libstdc++ 14"),
     (re.compile(r"\bmove_only_function\b|<(?:stacktrace|spanstream)>"
                 r"|\bviews\s*::\s*(?:zip|zip_transform|adjacent|adjacent_transform|pairwise"
                 r"|pairwise_transform|enumerate|slide|chunk|stride|join_with|cartesian_product"
@@ -199,10 +201,24 @@ def check_file(path: Path, display: str) -> list[str]:
     return errors
 
 
+# A class with its body, up to the brace in the column where it begins.
+CLASS_BODY = re.compile(r"^( *)(?:struct|class) (\w+)[^;{\n]*\{\n(.*?)^\1\};", re.M | re.S)
+
+
 def check_library(path: Path, display: str) -> list[str]:
     """The library features that the oldest supported compilers lack."""
     errors = []
-    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    text = path.read_text(encoding="utf-8", errors="replace")
+    lines = text.splitlines()
+    # libc++ 18 looks into the element type of a span to declare the copy
+    # constructor of the class around it, so that one must be defined later.
+    for found in CLASS_BODY.finditer(text):
+        name, body = found[2], found[3]
+        if (re.search(rf"\bspan<(?:const )?{name}>\s+\w+\s*(?:=[^;]*)?;", body)
+                and not re.search(rf"\b{name}\(const {name}&\)", body)):
+            errors.append(f"{display}:{text.count(chr(10), 0, found.start()) + 1}: {name} holds a "
+                          "span of itself: define its copy and move operations after the class, "
+                          "as libc++ 18 needs, which kirimasim supports")
     for i, line in enumerate(lines):
         if SUITE_WAIVER.search(line) or (i > 0 and SUITE_WAIVER.search(lines[i - 1])):
             continue

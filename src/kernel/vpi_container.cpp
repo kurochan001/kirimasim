@@ -23,7 +23,7 @@ std::size_t keyWords(const VpiStep& step) {
     return step.key->type.text ? 1 : wide::chunks(step.key->type.width);
 }
 /// A string as the source writes it (5.9), for the name of an element.
-std::string quoted(std::string_view text) {
+std::string asLiteral(std::string_view text) {
     std::string out = "\"";
     for (const char c : text) {
         const auto byte = static_cast<unsigned char>(c);
@@ -38,7 +38,7 @@ std::string quoted(std::string_view text) {
     return out + '"';
 }
 /// What such a name stands for.
-std::string unquoted(std::string_view text) {
+std::string fromLiteral(std::string_view text) {
     std::string out;
     for (std::size_t i = 0; i < text.size(); ++i) {
         if (text[i] != '\\' || i + 1 == text.size()) {
@@ -80,7 +80,7 @@ std::optional<VpiKey> keyOf(const VpiType& type, std::int64_t number) {
     return key;
 }
 std::string keyName(const VpiKey& key) {
-    if (key.type.text) return quoted(key.text);
+    if (key.type.text) return asLiteral(key.text);
     const auto low = key.words.front().a;
     const auto width = key.type.width;
     if (width <= 64) {
@@ -303,7 +303,7 @@ vpiHandle Vpi::Impl::elementNamed(vpiHandle whole, std::string_view index) {
             return nullptr;
         VpiStep step;
         step.key =
-            VpiKey{*at.elements.front().key, {}, unquoted(index.substr(1, index.size() - 2))};
+            VpiKey{*at.elements.front().key, {}, fromLiteral(index.substr(1, index.size() - 2))};
         return holds(at, step) ? containerElement(whole, std::move(step)) : nullptr;
     }
     if (const auto mark = index.find("'h"); mark != std::string_view::npos) {

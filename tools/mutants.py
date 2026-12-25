@@ -631,7 +631,7 @@ MUTANTS = [
     ('VPI object delays: a check runs with the selected member', 'src/kernel/vpi_delay.cpp', 'limits.at(i) = static_cast<std::int64_t>(all[i][delaySource.member]);', 'limits.at(i) = static_cast<std::int64_t>(all[i][1]);'),
     ('VPI object delays: a read without the flag gives the selected member', 'src/kernel/vpi_delay.cpp', 'values.push_back(members[delaySource.member]);', 'values.push_back(members[1]);'),
     ('VPI object delays: the three that something else has written over are gone', 'src/kernel/vpi_delay.cpp', 'found->second.writes == writes &&', 'true &&'),
-    ('VPI object delays: limits not given stay with each of the three', 'src/kernel/vpi_delay.cpp', 'auto times = delayTimes(subject, rows[r], static_cast<unsigned>(t)).value_or({});', 'DelayTimes times;'),
+    ('VPI object delays: limits not given stay with each of the three', 'src/kernel/vpi_delay.cpp', 'auto times =\n                delayTimes(subject, rows[r], static_cast<unsigned>(t)).value_or(DelayTimes{});', 'DelayTimes times;'),
     ('VPI object delays: each error limit of the three is compared', 'src/kernel/vpi_delay.cpp', '        for (std::size_t m = 0; m < 3; ++m)\n            if (errors', '        for (std::size_t m = 0; m < 1; ++m)\n            if (errors'),
     ('VPI object delays: without a third delay the smaller turns off', 'src/kernel/vpi_delay.cpp', 'std::min(rise, fall);', 'std::max(rise, fall);'),
     ('VPI object delays: a primitive takes no single delay', 'src/kernel/vpi_delay.cpp', 'if (primitiveType(info(handle).kind) && request->no_of_delays == 1)', 'if (false)'),

@@ -434,7 +434,8 @@ void Vpi::Impl::writeDelays(const DelaySubject& subject, std::span<const Members
     for (std::size_t r = 0; r < kept.size(); ++r)
         for (std::size_t t = 0; t < all.size(); ++t) {
             // The limits of each of the three stay without new ones.
-            auto times = delayTimes(subject, rows[r], static_cast<unsigned>(t)).value_or({});
+            auto times =
+                delayTimes(subject, rows[r], static_cast<unsigned>(t)).value_or(DelayTimes{});
             times.delay = all[t];
             if (!reject.empty()) times.reject = reject[t];
             if (!error.empty()) times.error = error[t];

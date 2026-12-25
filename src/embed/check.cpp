@@ -189,7 +189,7 @@ void checkBlocks(const sir::Design& d, const ConstantSlots& slots,
 
 bool isZero(const std::optional<std::uint64_t>& delay) { return delay && *delay == 0; }
 
-std::string quoted(std::string_view name) { return "'" + std::string(name) + "'"; }
+std::string inQuotes(std::string_view name) { return "'" + std::string(name) + "'"; }
 
 }  // namespace
 
@@ -198,7 +198,7 @@ std::vector<PortShape> portShapes(const sir::Design& design, std::span<const Por
     std::vector<PortShape> shapes;
     for (const auto& p : ports) {
         const auto refuse = [&](std::string_view why) {
-            refusals.push_back({p.loc, "port " + quoted(p.name) + " " + std::string(why) +
+            refusals.push_back({p.loc, "port " + inQuotes(p.name) + " " + std::string(why) +
                                            "; a library's ports are inputs and outputs of "
                                            "integral types" +
                                            std::string(kRule)});
@@ -238,7 +238,7 @@ std::vector<Refusal> designRefusals(const sir::Design& design) {
     for (const auto& subroutine : design.subroutines) {
         checkBlocks(design, slots, subroutine.blocks, out);
         if (!subroutine.dpiExport.empty())
-            out.push_back({subroutine.loc, "a library cannot export " + quoted(subroutine.name) +
+            out.push_back({subroutine.loc, "a library cannot export " + inQuotes(subroutine.name) +
                                                " through DPI-C" + std::string(kRule)});
     }
     for (const auto& net : design.netDelays)
