@@ -443,7 +443,7 @@ A container here is a dynamic array, a queue or an associative array (37.17, 37.
 | `vpi_handle_by_name("top.q[1].v[\"key\"]", scope)` | The element of this name. An index that is a string stands in quotation marks, and one of more than 64 bits as `<width>'h<digits>` |
 | An argument of a system task, such as `q[i]` or `q[$]` | The element that the source names, as a `vpiVarSelect` |
 
-An element that is not there gives NULL without an error, and asking for one never makes it. An index that is a string is found by a name and not by a number. One that is an object or an unpacked structure has no value in VPI, and the elements behind it are refused with a reason.
+An element that is not there gives NULL without an error, and asking for one never makes it. An index that is a string is found by a name and not by a number. One of any other type, such as an object, an unpacked structure or a queue, has no value in VPI, and the elements behind it are refused with a reason.
 
 **What an element is.** It is a variable of the type of the element, with a name such as `top.q[1]`, a value, a typespec, its indices, and members, bits and elements of its own. An element that is an array is a `vpiArrayVar`, and its elements are asked in the same way. Its `vpiConstantSelect` is 0. The `vpiSize` of a container is the number of its elements, without those of the arrays inside. `vpiParent` of an element is the largest array around it (37.17).
 

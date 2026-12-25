@@ -5724,7 +5724,7 @@ private:
         const auto actual = write ? receiverType(value(ops[1])) : valueHeapType(type, handle);
         if (!heapStatus(f, in, actual.status)) return false;
         const auto ht = actual.value;
-        const auto parts = keyParts(desc);
+        const auto parts = heapPlan().keyParts(type.detail);
         std::size_t keyWords = 0;
         for (const auto part : desc.keyParts)
             keyWords += chunksOf(part);
@@ -5775,14 +5775,6 @@ private:
                                       : heap_.insert(ht, handle, pos.index, cell);
         return heapStatus(f, in, status) && storeReceiver(f, in, value(ops[1]), handle);
     }
-    static std::vector<kernel::KeyPart> keyParts(const sir::TypeEntry& desc) {
-        std::vector<kernel::KeyPart> parts;
-        parts.reserve(desc.keyParts.size());
-        for (const auto part : desc.keyParts)
-            parts.push_back({part.width, sir::isSigned(part), part.kind == sir::TypeKind::String,
-                             sir::isClass(part)});
-        return parts;
-    }
     // The words of the key parts, from operand `first` on, laid out as in a cell.
     std::vector<W4> keyOperands(const sir::TypeEntry& desc, const sir::Instr& in, std::size_t first,
                                 std::size_t keyWords) {
@@ -5806,7 +5798,7 @@ private:
         const auto actual = valueHeapType(type, handle);
         if (!heapStatus(f, in, actual.status)) return false;
         const auto ht = actual.value;
-        const auto parts = keyParts(desc);
+        const auto parts = heapPlan().keyParts(type.detail);
         std::size_t keyWords = 0;
         for (const auto part : desc.keyParts)
             keyWords += chunksOf(part);
@@ -5845,7 +5837,7 @@ private:
         const auto ht = actual.value;
         kernel::ContainerToken handle;
         if (!readReceiver(f, in, ref, handle)) return false;
-        const auto parts = keyParts(desc);
+        const auto parts = heapPlan().keyParts(type.detail);
         std::size_t keyWords = 0;
         for (const auto part : desc.keyParts)
             keyWords += chunksOf(part);
@@ -11694,6 +11686,11 @@ private:
             std::size_t keyWords = 0;
             std::size_t leaf = 0;
         };
+        /// The key of an associative entry: its single values in turn (5.8).
+        struct Key {
+            std::pmr::vector<W4> words;
+            std::size_t next = 0;
+        };
         struct Work {
             Node* node;
             sir::PatternId layout;
@@ -11703,9 +11700,22 @@ private:
             kernel::ContainerToken token;
             const std::pmr::vector<Member>* members = nullptr;  ///< A container of records.
             Row* row = nullptr;  ///< A record, or a record inside one, of such a container.
+            Key* key = nullptr;  ///< A structure or a fixed array inside such a key.
             std::size_t keyWords = 0;
-            std::size_t partOffset = 0;  ///< Next field of an unpacked key.
             bool keyReady = false;
+        };
+        const auto readKey = [&](Key& key, const sir::Type type, std::pmr::vector<W4>& raw) {
+            const std::size_t count = chunksOf(type);
+            if (count > key.words.size() - key.next)
+                return heapStatus(f, in, {kernel::HeapError::InvalidType});
+            const auto first = key.words.begin() + static_cast<std::ptrdiff_t>(key.next);
+            raw.assign(first, first + static_cast<std::ptrdiff_t>(count));
+            key.next += count;
+            return objectWords(f, in, type, raw, false);
+        };
+        const auto hasParts = [&](sir::PatternId id) {
+            const auto kind = d_.patterns[id.index()].kind;
+            return kind == Kind::Record || kind == Kind::Array;
         };
         // A leaf: the element of its member container at the row.
         const auto readColumn = [&](Row& row, std::pmr::vector<W4>& raw) {
@@ -11746,6 +11756,7 @@ private:
             std::pmr::deque<Node> nodes(memory);
             std::pmr::deque<std::pmr::vector<Member>> sources(memory);
             std::pmr::deque<Row> rows(memory);
+            std::pmr::deque<Key> keys(memory);
             std::pmr::vector<Work> work(memory);
             nodes.emplace_back(memory);
             work.push_back({&nodes.back(), sir::PatternId{in.operands[0].id}});
@@ -11925,15 +11936,20 @@ private:
                 // Read the key from the first column before its record.
                 if (at.keyWords && !at.keyReady) {
                     const auto& desc = d_.typeEntry(layout.value.detail);
-                    auto& key = nodes.emplace_back(memory);
-                    key.raw.resize(at.keyWords + chunksOf(desc.value));
+                    auto& shown = nodes.emplace_back(memory);
+                    auto& key = keys.emplace_back(Key{std::pmr::vector<W4>(memory)});
+                    key.words.resize(at.keyWords + chunksOf(desc.value));
                     if (!heapStatus(f, in,
                                     heap_.read(at.heapType, at.token,
-                                               static_cast<std::int64_t>(at.next), key.raw)))
+                                               static_cast<std::int64_t>(at.next), key.words)))
                         return false;
-                    key.raw.resize(at.keyWords);
+                    key.words.resize(at.keyWords);
                     at.keyReady = true;
-                    work.push_back({&key, desc.keyLayout});
+                    const bool parts = hasParts(desc.keyLayout);
+                    if (!parts && !readKey(key, desc.keyParts.front(), shown.raw)) return false;
+                    Work next{&shown, desc.keyLayout};
+                    if (parts) next.key = &key;
+                    work.push_back(next);
                     continue;
                 }
                 at.keyReady = false;
@@ -11943,6 +11959,16 @@ private:
                 if (childLayout == sir::kNone) continue;  // A void member.
                 nodes.emplace_back(memory);
                 Node& child = nodes.back();
+                if (at.key != nullptr) {
+                    auto& key = *at.key;
+                    const bool parts = hasParts(childLayout);
+                    if (!parts && !readKey(key, d_.patterns[childLayout.index()].value, child.raw))
+                        return false;
+                    Work next{&child, childLayout};
+                    if (parts) next.key = &key;
+                    work.push_back(next);
+                    continue;
+                }
                 Row* row = nullptr;
                 if (at.members != nullptr) {
                     // The record at this index of a container of records.
@@ -11962,15 +11988,7 @@ private:
                 // cell. Its leftmost element occupies the high bits. An
                 // ordinary array instead reads individual operands.
                 const bool fixedRow = layout.kind == Kind::Array && !node.raw.empty();
-                if (layout.kind == Kind::Record && !node.raw.empty()) {
-                    // An unpacked key is stored as consecutive typed fields.
-                    const auto n = chunksOf(d_.patterns[childLayout.index()].value);
-                    if (at.partOffset > node.raw.size() || n > node.raw.size() - at.partOffset)
-                        return heapStatus(f, in, {kernel::HeapError::InvalidType});
-                    const auto* field = node.raw.data() + at.partOffset;
-                    child.raw.assign(field, field + n);
-                    at.partOffset += n;
-                } else if (projection.packed || fixedRow) {
+                if (projection.packed || fixedRow) {
                     const auto type = sir::patternCellType(d_, childLayout);
                     child.raw.resize(chunksOf(type));
                     const auto width = fixedRow

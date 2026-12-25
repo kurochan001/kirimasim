@@ -84,6 +84,19 @@ inline bool isClass(Type t) { return t.kind == TypeKind::Class; }
 inline bool isContainer(Type t) {
     return t.kind == TypeKind::DynArray || t.kind == TypeKind::Queue || t.kind == TypeKind::Assoc;
 }
+/// Whether an associative array can have a value of this type in its key
+/// (SIR_SPEC.md 5.8): every one that the equality operator takes but a real
+/// (IEEE 1800-2023 7.8.5).
+inline bool isKeyPart(Type t) {
+    switch (t.kind) {
+        case TypeKind::Void:
+        case TypeKind::Real:
+        case TypeKind::ShortReal:
+        case TypeKind::Ref:
+        case TypeKind::Strength: return false;
+        default: return true;
+    }
+}
 inline Type u2(std::uint32_t w) { return {TypeKind::U2, w}; }
 inline Type s2(std::uint32_t w) { return {TypeKind::S2, w}; }
 inline Type u4(std::uint32_t w) { return {TypeKind::U4, w}; }

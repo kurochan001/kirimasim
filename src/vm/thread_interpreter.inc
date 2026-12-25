@@ -604,9 +604,11 @@ std::vector<kernel::VpiElements> containerElements(sir::Type type) const {
             level.dimensions.emplace_back(row.fixedRow->left, row.fixedRow->right);
         }
         level.associative = row.kind == sir::TypeEntryKind::Assoc;
-        // An index that is a structure or an object has no value in VPI.
-        if (level.associative && row.keyParts.size() == 1 && !sir::isClass(row.keyParts.front()))
-            level.key = foreignType(row.keyParts.front());
+        // Only a number or a string is an index that VPI can say.
+        const auto part = level.associative ? row.keyParts.front() : sir::voidType();
+        if (row.keyParts.size() == 1 &&
+            (sir::isIntegral(part) || part.kind == sir::TypeKind::String))
+            level.key = foreignType(part);
         type = row.value;
     }
     return levels;

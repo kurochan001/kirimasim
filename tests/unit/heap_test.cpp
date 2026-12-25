@@ -7,7 +7,9 @@
 #include <array>
 #include <bit>
 #include <cstdint>
+#include <iterator>
 #include <limits>
+#include <map>
 #include <memory_resource>
 #include <new>
 #include <optional>
@@ -1152,6 +1154,75 @@ TEST(Heap, NestedSwapMovesOwnedValuesWithoutCloningOrInvalidatingInnerReferences
     ASSERT_TRUE(heap.collect(roots));
     EXPECT_EQ(at(heap, inner, ContainerToken{at(heap, outer, value, 1)}, 0), 99U);
     EXPECT_EQ(at(heap, inner, ContainerToken{at(heap, outer, value, 0)}, 1), 22U);
+}
+
+// A key is a list of single values: one that is a container goes by its
+// elements from the first, a shorter one before a longer one that begins
+// with it, and a handle by its bits with null first (7.8.5; SIR_SPEC.md 5.8).
+TEST(Heap, KeysOfContainersAndHandlesKeepTheOrderOfTheirValues) {
+    Heap heap;
+    const Strings strings;
+    const auto element = scalar(heap);
+    const auto queue = queueType(heap, element);
+    const std::array<HeapWord, 3> shape{{{~std::uint64_t{0}, false, {0, 0}, queue},
+                                         {~std::uint64_t{0}, false, {0, 0}, kNone},
+                                         {~std::uint64_t{0}, false, {0, 0}, kNone}}};
+    const auto layout = heap.addLayout(shape);
+    ASSERT_TRUE(layout);
+    const auto array = queueType(heap, layout.value);
+    const std::array<KeyPart, 1> inner{{{32, true, false}}};
+    std::array<KeyPart, 2> parts{};
+    parts[0].element = inner;
+    parts[1].handle = true;
+
+    using Key = std::pair<std::vector<std::int32_t>, std::uint64_t>;
+    std::map<Key, std::uint64_t> model;
+    ContainerToken value;
+    std::array<W4, 3> cell{};
+    std::mt19937 random(1);  // NOLINT(bugprone-random-generator-seed)
+    for (std::uint64_t round = 1; round <= 400; ++round) {
+        Key key;
+        key.first.resize(random() % 4);
+        for (auto& number : key.first)
+            number = static_cast<std::int32_t>(random() % 3) - 1;
+        key.second = random() % 2;
+        std::vector<W4> words;
+        words.reserve(key.first.size());
+        for (const auto number : key.first)
+            words.push_back({static_cast<std::uint32_t>(number), 0});
+        // Null is the empty queue of a variable that nothing was put into.
+        const auto held = words.empty() && random() % 2 == 0 ? HeapResult<ContainerToken>{}
+                                                             : heap.fromValues(queue, words);
+        ASSERT_TRUE(held);
+        const std::array<W4, 2> operand{{{held.value.bits, 0}, {key.second, 0}}};
+        const auto found = heap.locateKey(array, value, strings, parts, operand, cell);
+        ASSERT_TRUE(found);
+        ASSERT_TRUE(found.value.valid);
+        const auto place = model.lower_bound(key);
+        ASSERT_EQ(found.value.index, std::distance(model.begin(), place));
+        ASSERT_EQ(found.value.found, place != model.end() && place->first == key);
+        if (found.value.found) {
+            ASSERT_TRUE(heap.read(array, value, found.value.index, cell));
+            EXPECT_EQ(cell[2].a, place->second);
+            continue;
+        }
+        const std::array<W4, 3> entry{{operand[0], operand[1], {round, 0}}};
+        ASSERT_TRUE(heap.insert(array, value, found.value.index, entry));
+        model.emplace(key, round);
+    }
+    EXPECT_GT(model.size(), 40U);
+
+    // An unknown bit in an element makes the whole key invalid (7.8.6).
+    const auto unknown = heap.addLayout(integralLayout(32, true));
+    ASSERT_TRUE(unknown);
+    const auto fourState = queueType(heap, unknown.value);
+    const std::array<W4, 2> half{{{1, 0}, {0, 4}}};
+    const auto bad = heap.fromValues(fourState, half);
+    ASSERT_TRUE(bad);
+    const std::array<W4, 2> operand{{{bad.value.bits, 0}, {0, 0}}};
+    const auto found = heap.locateKey(array, value, strings, parts, operand, cell);
+    ASSERT_TRUE(found);
+    EXPECT_FALSE(found.value.valid);
 }
 
 }  // namespace

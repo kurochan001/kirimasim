@@ -1614,11 +1614,11 @@ MUTANTS = [
      "p.indices.push_back(constantFrom(*folded, typeOf(*ix->type, sl), sl).op);",
      "p.indices.push_back(lowerExpr(*ix).op);"),
     ("front: an associative key clears the X and Z bits of its expression (7.8.4, #155)",
-     "src/front/lower_container.cpp",
+     "src/front/lower_key.cpp",
      "    if (!from->type->isIntegral() || !from->type->isFourState() || !sir::isIntegral(part) ||",
      "    if (true || !from->type->isFourState() || !sir::isIntegral(part) ||"),
     ("front: an associative key keeps the bits that its cast drops (7.8.4, #155)",
-     "src/front/lower_container.cpp", "    if (v.type.width > part.width) {",
+     "src/front/lower_key.cpp", "    if (v.type.width > part.width) {",
      "    if (false) {"),
     ("sir: a 2-state key part takes no 4-state key (SIR_SPEC.md 5.8, #155)", "src/sir/verify.cpp",
      "    if (part.kind != TypeKind::U2 && part.kind != TypeKind::S2) return false;",
@@ -4152,10 +4152,8 @@ MUTANTS = [
     # P5.1 class handles and object receivers
     # (docs/notes/p5-associative-class-handles-proposal.md).
     ("kernel: null ordered after the other class keys", "src/kernel/associative.cpp",
-     "                if (x.value != y.value) return x.value < y.value ? -1 : 1;\n",
-     "                if (x.value != y.value)\n"
-     "                    return (x.value == 0) != (y.value == 0) ? (x.value == 0 ? 1 : -1)\n"
-     "                                                            : (x.value < y.value ? -1 : 1);\n"),
+     "                return id.value;",
+     "                return id.value - 1;"),
     ("vm: object.ref names the next field", "src/vm/vm.cpp",
      "                kernel::ObjectFieldId{kernel::ObjectClassId{ops[0].id}, ops[0].member});\n",
      "                kernel::ObjectFieldId{kernel::ObjectClassId{ops[0].id}, ops[0].member + 1});\n"),
@@ -4503,6 +4501,48 @@ MUTANTS = [
      'src/front/subroutine_effects.cpp',
      'write(stream.withExpr ? *stream.withExpr : *stream.operand);',
      'write(*stream.operand);'),
+    # Keys of any type and the wildcard index (docs/notes/associative-keys-proposal.md).
+    ('associative keys: a shorter container comes after the longer one it begins', 'src/kernel/associative.cpp',
+     'return sign(left.size, right.size);', 'return sign(right.size, left.size);'),
+    ('associative keys: a container that begins another is the same key', 'src/kernel/associative.cpp',
+     'return sign(left.size, right.size);', 'return 0;'),
+    ('associative keys: containers go by their handles', 'src/kernel/associative.cpp',
+     '            if (x->a == y->a) return 0;\n', '            return sign(x->a, y->a);\n'),
+    ('associative keys: an unknown bit in a container is no unknown key', 'src/kernel/associative.cpp',
+     'if (all.read(k, element) && !known(part.element, element.data())) return false;',
+     'static_cast<void>(all.read(k, element));'),
+    ('associative keys: an event is ordered as a number of its width', 'src/vm/heap_plan.cpp',
+     'part.handle = !sir::isIntegral(t) && !part.string && !part.object;', 'part.handle = false;'),
+    ('associative keys: the elements of a fixed-size array are one value', 'src/front/lower_key.cpp',
+     'add(array.elementType, array.range.width());', 'add(array.elementType, 1);'),
+    ('associative keys: a key follows the variable whose container it took', 'src/front/lower_key.cpp',
+     'return value.type == part ? snapshotValue(value, sl) : copyContainer(value, part, sl);',
+     'return value.type == part ? value : copyContainer(value, part, sl);'),
+    ('associative keys: a queue keeps the bound that its variable has', 'src/front/lower_key.cpp',
+     'return value.type == part ? snapshotValue(value, sl) : copyContainer(value, part, sl);',
+     'return snapshotValue(value, sl);'),
+    ('associative keys: arrays with other bounds in their keys share a row', 'src/front/lower_container.cpp',
+     'row.value == element && row.keyParts == parts && ', 'row.value == element && '),
+    ('associative keys: an assignment cuts the keys to another bound', 'src/front/lower_container.cpp',
+     '        if (x.keyParts != y.keyParts)\n', '        if (false)\n'),
+    ('associative keys: the wildcard index is 64 bits wide', 'src/front/lower_key.cpp',
+     'width = std::max(width, index.type->getBitWidth());', 'static_cast<void>(width);'),
+    ('associative keys: a wildcard index extends its sign', 'src/front/lower_key.cpp',
+     'const auto own = integral(type.isFourState(), false, type.getBitWidth());',
+     'const auto own = integral(type.isFourState(), type.isSigned(), type.getBitWidth());'),
+    ('associative keys: a wildcard index loses its unknown bits', 'src/front/lower_key.cpp',
+     'coerce(coerce(lowerExpr(key), own, sl), integral(type.isFourState(), false, width), sl)',
+     'coerce(coerce(lowerExpr(key), own, sl), integral(false, false, width), sl)'),
+    ('associative keys: a constant key of a wildcard array extends its sign', 'src/front/lower_container.cpp',
+     'if (one.isInteger() && !sir::isSigned(part)) one.integer().setSigned(false);', ''),
+    ('associative keys: a loop variable of a fixed-size array has no place', 'src/front/lower_struct.cpp',
+     'if (const std::optional<sir::FrameVarId> f = findFrameVar(*sym))\n        return Storage{',
+     'if (const std::optional<sir::FrameVarId> f = findFrameVar(*sym); f && isVariable(*sym))\n        return Storage{'),
+    ('associative keys: a key with an event has a pattern', 'src/front/lower_key.cpp',
+     'if (t.isEvent() || t.isCHandle()) return false;', ''),
+    ('associative keys: the layout of a key may differ from its parts', 'src/sir/verify.cpp',
+     '                    else if (patternKeyParts(d_, t.keyLayout) != t.keyParts)\n',
+     '                    if (false)\n'),
     # Bit-stream casts, $bits and streams (tools/gen_bitstream_cast_matrix.py).
     ("bit-stream cast: a string cast to bytes keeps the literal's value",
      'src/front/lower_bitstream.cpp',
@@ -4746,11 +4786,36 @@ MUTANTS = [
      "        const auto ht = heapPlan().containers()[type.detail.index()];"),
     # Equivalent index types (tools/gen_associative_key_type_matrix.py).
     ("front: associative arrays share a type whatever their keys", "src/front/lower_container.cpp",
-     "row.value == element && key.isEquivalent(*known) &&",
+     "row.value == element && row.keyParts == parts && key.isEquivalent(*known) &&",
      "row.value == element && known != nullptr &&"),
     # An index class that leads to an array of the same type
     # (tools/gen_associative_recursive_key_matrix.py).
-    ('front: the index class of an associative array is registered after the search for its type', 'src/front/lower_container.cpp', '    // The parts of the key before the search: an index class is registered\n    // with its properties, and one of them can make the row searched for.\n    std::vector<Type> keyParts;\n    if (const auto record = recordOf(key)) {\n        if (record->tag() != nullptr) unsupported(sl, "a tagged union as an associative key");\n        for (const auto& field : record->parts()) {\n            const auto part = typeOf(field.getType(), sl);\n            if (!sir::isIntegral(part) && part.kind != sir::TypeKind::String)\n                unsupported(sl, "associative key field of this type");\n            keyParts.push_back(part);\n        }\n    } else\n        keyParts.push_back(typeOf(key, sl));\n    // Arrays have one row when the standard makes their types equivalent, so\n    // that one can be assigned to the other (7.9.9, 6.22.2): slang keeps a\n    // type object for each declaration that writes "byte unsigned", and byte\n    // is also bit signed [7:0].\n    for (const auto& [id, known] : associativeKeys_) {\n        const auto& row = design_.typeEntry(id);\n        if (row.value == element && key.isEquivalent(*known) &&\n            sir::sameConstant(design_, row.elementDefault, preset))\n            return sir::assocType(id);\n    }\n    sir::TypeEntry row;\n    row.kind = sir::TypeEntryKind::Assoc;\n    row.name = index.toString();\n    row.value = element;\n    row.elementDefault = preset;\n    // A class key has one part, the handle, and no pattern layout: its order\n    // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).\n    if (!key.isClass()) row.keyLayout = patternLayout(key, sl);\n', '    std::vector<Type> keyParts;\n    // Arrays have one row when the standard makes their types equivalent, so\n    // that one can be assigned to the other (7.9.9, 6.22.2): slang keeps a\n    // type object for each declaration that writes "byte unsigned", and byte\n    // is also bit signed [7:0].\n    for (const auto& [id, known] : associativeKeys_) {\n        const auto& row = design_.typeEntry(id);\n        if (row.value == element && key.isEquivalent(*known) &&\n            sir::sameConstant(design_, row.elementDefault, preset))\n            return sir::assocType(id);\n    }\n    sir::TypeEntry row;\n    row.kind = sir::TypeEntryKind::Assoc;\n    row.name = index.toString();\n    row.value = element;\n    row.elementDefault = preset;\n    // A class key has one part, the handle, and no pattern layout: its order\n    // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).\n    if (!key.isClass()) row.keyLayout = patternLayout(key, sl);\n    if (const auto record = recordOf(key)) {\n        if (record->tag() != nullptr) unsupported(sl, "a tagged union as an associative key");\n        for (const auto& field : record->parts()) {\n            const auto part = typeOf(field.getType(), sl);\n            if (!sir::isIntegral(part) && part.kind != sir::TypeKind::String)\n                unsupported(sl, "associative key field of this type");\n            keyParts.push_back(part);\n        }\n    } else\n        keyParts.push_back(typeOf(key, sl));\n'),
+    ('front: the index class of an associative array is registered after the search for its type',
+     'src/front/lower_container.cpp',
+     '    auto parts = keyParts(key, sl);\n'
+     '    // Arrays have one row when the standard makes their types equivalent, so\n'
+     '    // that one can be assigned to the other (7.9.9, 6.22.2): slang keeps a\n'
+     '    // type object for each declaration that writes "byte unsigned", and byte\n'
+     '    // is also bit signed [7:0]. Queues of equivalent types can have different\n'
+     '    // bounds, and a key keeps to that of its own array.\n'
+     '    for (const auto& [id, known] : associativeKeys_) {\n'
+     '        const auto& row = design_.typeEntry(id);\n'
+     '        if (row.value == element && row.keyParts == parts && key.isEquivalent(*known) &&\n'
+     '            sir::sameConstant(design_, row.elementDefault, preset))\n'
+     '            return sir::assocType(id);\n'
+     '    }\n',
+     '    // Arrays have one row when the standard makes their types equivalent, so\n'
+     '    // that one can be assigned to the other (7.9.9, 6.22.2): slang keeps a\n'
+     '    // type object for each declaration that writes "byte unsigned", and byte\n'
+     '    // is also bit signed [7:0]. Queues of equivalent types can have different\n'
+     '    // bounds, and a key keeps to that of its own array.\n'
+     '    for (const auto& [id, known] : associativeKeys_) {\n'
+     '        const auto& row = design_.typeEntry(id);\n'
+     '        if (row.value == element && key.isEquivalent(*known) &&\n'
+     '            sir::sameConstant(design_, row.elementDefault, preset))\n'
+     '            return sir::assocType(id);\n'
+     '    }\n'
+     '    auto parts = keyParts(key, sl);\n'),
     # $cast between types that can never be cast (tools/gen_impossible_cast_matrix.py).
     ("front: a cast to a class does not look at the type of its source",
      "src/front/lower_class.cpp",
@@ -4798,8 +4863,8 @@ MUTANTS = [
     # Calls that may write nothing (tools/gen_unwritten_target_matrix.py).
     ("front: a call that writes nothing evaluates the keys of its target again",
      "src/front/lower_place.cpp",
-     "capturedKeys_.insert_or_assign(&selector, associativeKey(selector, sl));",
-     "associativeKey(selector, sl);"),
+     "capturedKeys_.insert_or_assign(&selector, associativeKey(selector, type, sl));",
+     "associativeKey(selector, type, sl);"),
     ("front: a call that writes nothing evaluates the handle of its target again",
      "src/front/lower_place.cpp",
      "substitutions_.insert_or_assign(&value, lowerClassReference(value));",
@@ -7757,7 +7822,9 @@ MUTANTS = [
      'static_cast<void>(nestedRight);'),
     ('whole values: the keys of associative arrays are not compared',
      'src/front/lower_assign.cpp',
-     '            add(compareValues(sir::isIntegral(parts[part]) ? Op::Ceq : Op::Eq, a, c, sl));\n',
+     '            add(sir::isContainer(parts[part])\n'
+     '                    ? compareContainerValues({a}, {c}, true, sl)\n'
+     '                    : compareValues(sir::isIntegral(parts[part]) ? Op::Ceq : Op::Eq, a, c, sl));\n',
      ''),
     ("whole values: an exchange is not seen by a virtual interface's readers",
      'src/front/lower_array.cpp',

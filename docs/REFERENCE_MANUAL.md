@@ -551,6 +551,9 @@ indexing, references, explicit waits and eligible assignment/NBA paths.
 Queue methods include `size`, `delete`, `insert`, `push_front`, `push_back`,
 `pop_front` and `pop_back`; dynamic arrays include `size` and `delete`.
 Supported associative arrays accept indexed reads and writes, `num`, `size`, `exists` and `delete`.
+Their index can be of any type that has no real numbers: integers, strings, class handles,
+events, structures, fixed-size arrays, dynamic arrays, queues and associative arrays, or the
+wildcard `[*]`. `foreach` visits the keys in [one fixed order](notes/associative-keys-proposal.md#rules).
 The method table below lists traversal and locator methods by receiver.
 An unpacked array concatenation such as `{q, 1, a[0:1]}` joins elements and whole
 arrays for a fixed-size array, a dynamic array or a queue. A queue or dynamic

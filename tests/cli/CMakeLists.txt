@@ -946,6 +946,12 @@ add_test(NAME cli/stream_ranges
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/stream_ranges PROPERTIES LABELS Cli)
 
+# IEEE 1800-2023 7.8: keys of any type and the wildcard index.
+add_test(NAME cli/associative_keys
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_key_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/associative_keys PROPERTIES LABELS Cli)
+
 add_test(NAME cli/associative_pattern
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_struct_container_pattern_tests.py
         $<TARGET_FILE:kirimasim> associative_pattern)

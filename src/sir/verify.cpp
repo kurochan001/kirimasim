@@ -1244,36 +1244,28 @@ private:
                         error(where, "invalid associative key or element type");
                         break;
                     }
-                    if (t.keyParts.size() == 1 && isClass(t.keyParts[0])) {
-                        // A class key has no pattern layout (SIR_SPEC.md 5.8).
-                        checkValueType(t.keyParts[0], where);
-                        if (t.keyLayout != kNone) error(where, "a class key has no pattern layout");
-                        break;
-                    }
-                    if (t.keyLayout.index() >= d_.patterns.size()) {
-                        error(where, "invalid associative key or element type");
-                        break;
-                    }
-                    const auto& key = d_.patterns[t.keyLayout.index()];
-                    std::vector<Type> expected;
-                    if (key.kind == PatternLayout::Kind::PackedRecord ||
-                        key.kind == PatternLayout::Kind::PackedTagged ||
-                        key.kind == PatternLayout::Kind::Integral ||
-                        key.kind == PatternLayout::Kind::Enumeration ||
-                        key.kind == PatternLayout::Kind::String)
-                        expected.push_back(key.value);
-                    else if (key.kind == PatternLayout::Kind::Record) {
-                        for (const auto& m : key.members)
-                            if (m.layout.index() < d_.patterns.size())
-                                expected.push_back(d_.patterns[m.layout.index()].value);
-                    }
-                    if (expected != t.keyParts)
-                        error(where, "associative key layout differs from its fields");
+                    bool printed = true;
                     for (const auto part : t.keyParts) {
                         checkValueType(part, where);
-                        if (!(isIntegral(part) && part.width) && !isString(part))
+                        if (!isKeyPart(part) || (isIntegral(part) && part.width == 0) ||
+                            (isContainer(part) && part.detail.index() >= i))
                             error(where, "invalid associative key component");
+                        printed = printed && part.kind != TypeKind::Event &&
+                                  part.kind != TypeKind::Chandle;
                     }
+                    // A class key has no pattern layout, and neither has a key
+                    // with a value that no format prints (SIR_SPEC.md 5.8).
+                    if (t.keyLayout == kNone) {
+                        if (printed && !(t.keyParts.size() == 1 && isClass(t.keyParts[0])))
+                            error(where, "invalid associative key or element type");
+                        break;
+                    }
+                    if (!printed || (t.keyParts.size() == 1 && isClass(t.keyParts[0])))
+                        error(where, "a class key has no pattern layout");
+                    if (t.keyLayout.index() >= d_.patterns.size())
+                        error(where, "invalid associative key or element type");
+                    else if (patternKeyParts(d_, t.keyLayout) != t.keyParts)
+                        error(where, "associative key layout differs from its fields");
                     break;
                 }
                 case TypeEntryKind::Udp: checkUdp(t, where); break;

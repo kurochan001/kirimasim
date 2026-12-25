@@ -5,79 +5,168 @@
 #include "kirimasim/kernel/strings.h"
 #include <algorithm>
 #include <limits>
+#include <new>
+#include <stdexcept>
+#include <vector>
 
 namespace kirimasim::kernel {
+namespace {
+
+std::size_t wordsOf(const KeyPart& part) {
+    const bool word = part.string || part.object || part.handle || !part.element.empty();
+    return word ? 1 : wordsFor(part.width);
+}
+
+/// Compares keys value by value (IEEE 7.8.3 to 7.8.5). What a key's containers
+/// hold is read through the heap; the first failure of a read stays in `status`.
+class KeyOrder {
+public:
+    KeyOrder(const Heap& heap, const Strings& strings) : heap_(heap), strings_(strings) {}
+
+    /// Whether the values fill `count` words.
+    static bool fits(std::span<const KeyPart> parts, std::size_t count) {
+        std::size_t words = 0;
+        for (const auto& part : parts) {
+            const auto n = wordsOf(part);
+            if (n == 0 || n > count - words) return false;
+            words += n;
+        }
+        return words == count;
+    }
+
+    /// Whether no value has an X or Z bit.
+    bool known(std::span<const KeyPart> parts, const W4* words) {
+        for (const auto& part : parts) {
+            const auto count = wordsOf(part);
+            if (!part.element.empty()) {
+                const Elements all(*this, words->a);
+                std::vector<W4> element;
+                for (std::uint64_t k = 0; k < all.size && status; ++k)
+                    if (all.read(k, element) && !known(part.element, element.data())) return false;
+            } else if (!part.string && !part.object && !part.handle &&
+                       std::any_of(words, words + count, [](W4 w) { return w.b != 0; }))
+                return false;
+            words += count;
+        }
+        return true;
+    }
+
+    int compare(std::span<const KeyPart> parts, const W4* x, const W4* y) {
+        for (const auto& part : parts) {
+            const auto count = wordsOf(part);
+            if (const int order = compare(part, x, y, count); order != 0) return order;
+            x += count;
+            y += count;
+        }
+        return 0;
+    }
+
+    HeapStatus status;
+
+private:
+    /// The elements of a container that a key holds; null is an empty one.
+    struct Elements {
+        Elements(KeyOrder& in, std::uint64_t bits) : order(in), token{bits} {
+            if (bits == 0) return;
+            const auto actual = order.heap_.actualType(token);
+            order.note(actual.status);
+            if (!actual) return;
+            type = actual.value;
+            const auto count = order.heap_.size(type, token);
+            const auto shape = order.heap_.describeType(type);
+            order.note(count.status);
+            order.note(shape.status);
+            if (!count || !shape) return;
+            size = count.value;
+            words = order.heap_.words(shape.value.element);
+        }
+        bool read(std::uint64_t at, std::vector<W4>& out) const {
+            out.resize(words);
+            order.note(order.heap_.read(type, token, static_cast<std::int64_t>(at), out));
+            return static_cast<bool>(order.status);
+        }
+        KeyOrder& order;
+        ContainerToken token;
+        HeapTypeId type;
+        std::uint64_t size = 0;
+        std::size_t words = 0;
+    };
+
+    int compare(const KeyPart& part, const W4* x, const W4* y, std::size_t count) {
+        if (part.object) {
+            // Identities are never reused; null has identity 0 and comes first.
+            const auto identity = [&](std::uint64_t bits) {
+                const auto id = heap_.objectId({bits, bits != 0 ? &heap_ : nullptr});
+                if (id.error != ObjectError::None) note({HeapError::InvalidType});
+                return id.value;
+            };
+            return sign(identity(x->a), identity(y->a));
+        }
+        if (part.string) return strings_.get(x->a).compare(strings_.get(y->a));
+        if (part.handle) return sign(x->a, y->a);
+        if (!part.element.empty()) {
+            if (x->a == y->a) return 0;
+            const Elements left(*this, x->a), right(*this, y->a);
+            std::vector<W4> a, b;
+            for (std::uint64_t k = 0; k < std::min(left.size, right.size); ++k) {
+                if (!left.read(k, a) || !right.read(k, b)) return 0;
+                if (const int order = compare(part.element, a.data(), b.data()); order != 0)
+                    return order;
+            }
+            return sign(left.size, right.size);
+        }
+        // Flipping the sign bit maps signed numerical order onto unsigned order.
+        const auto top = part.signedIntegral ? std::uint64_t{1} << ((part.width - 1) % 64) : 0;
+        for (std::size_t j = count; j > 0; --j) {
+            const auto flip = j == count ? top : 0;
+            if (x[j - 1].a != y[j - 1].a) return sign(x[j - 1].a ^ flip, y[j - 1].a ^ flip);
+        }
+        return 0;
+    }
+    static int sign(std::uint64_t x, std::uint64_t y) { return x == y ? 0 : x < y ? -1 : 1; }
+    void note(HeapStatus result) {
+        if (status) status = result;
+    }
+
+    const Heap& heap_;
+    const Strings& strings_;
+};
+
+}  // namespace
+
 HeapResult<KeyPosition> Heap::locateKey(HeapTypeId type, ContainerToken value,
                                         const Strings& strings, std::span<const KeyPart> parts,
                                         std::span<const W4> key,
                                         std::span<W4> cell) const noexcept {
-    const auto bad = HeapResult<KeyPosition>{{}, {HeapError::InvalidType}};
-    if (parts.empty() || key.size() >= cell.size()) return bad;
-    std::size_t offset = 0;
-    bool unknown = false;
-    for (const auto& part : parts) {
-        const bool word = part.string || part.object;
-        const auto count = word ? 1U : wordsFor(part.width);
-        if ((!word && part.width == 0) || count > key.size() - offset) return bad;
-        // An X or Z bit makes an integral key invalid (7.8.6).
-        if (!word && std::any_of(key.begin() + static_cast<std::ptrdiff_t>(offset),
-                                 key.begin() + static_cast<std::ptrdiff_t>(offset + count),
-                                 [](auto w) { return w.b != 0; }))
-            unknown = true;
-        offset += count;
-    }
-    if (offset != key.size()) return bad;
-    if (unknown) return {};
-    const auto length = size(type, value);
-    if (!length) return {{}, length.status};
-    if (length.value > std::numeric_limits<std::int64_t>::max())
-        return {{}, {HeapError::ResourceLimit}};
-    bool stale = false;
-    const auto compare = [&] {
-        std::size_t start = 0;
-        for (const auto& part : parts) {
-            if (part.object) {
-                // Identities are never reused; null has identity 0 and comes first.
-                const auto token = [&](std::uint64_t bits) {
-                    return ObjectToken{bits, bits != 0 ? this : nullptr};  // null has no owner
-                };
-                const auto x = objectId(token(cell[start].a));
-                const auto y = objectId(token(key[start].a));
-                if (x.error != ObjectError::None || y.error != ObjectError::None) stale = true;
-                if (x.value != y.value) return x.value < y.value ? -1 : 1;
-                ++start;
-            } else if (part.string) {
-                const auto cmp = strings.get(cell[start].a).compare(strings.get(key[start].a));
-                if (cmp != 0) return cmp;
-                ++start;
-            } else {
-                const auto count = wordsFor(part.width);
-                // Flipping the sign bit maps signed numerical order onto unsigned order.
-                const auto sign =
-                    part.signedIntegral ? std::uint64_t{1} << ((part.width - 1) % 64) : 0;
-                for (std::size_t j = count; j > 0; --j) {
-                    const auto flip = j == count ? sign : 0;
-                    const auto a = cell[start + j - 1].a ^ flip, b = key[start + j - 1].a ^ flip;
-                    if (a != b) return a < b ? -1 : 1;
-                }
-                start += count;
-            }
+    if (parts.empty() || key.size() >= cell.size() || !KeyOrder::fits(parts, key.size()))
+        return {{}, {HeapError::InvalidType}};
+    try {
+        KeyOrder order(*this, strings);
+        const bool known = order.known(parts, key.data());
+        if (!order.status) return {{}, order.status};
+        if (!known) return {};  // An invalid index (7.8.5, 7.8.6).
+        const auto length = size(type, value);
+        if (!length) return {{}, length.status};
+        if (length.value > std::numeric_limits<std::int64_t>::max())
+            return {{}, {HeapError::ResourceLimit}};
+        std::int64_t low = 0, high = static_cast<std::int64_t>(length.value);
+        while (low < high) {
+            const auto mid = low + (high - low) / 2;
+            const auto status = read(type, value, mid, cell);
+            if (!status) return {{}, status};
+            const auto found = order.compare(parts, cell.data(), key.data());
+            if (!order.status) return {{}, order.status};
+            if (found == 0) return {{mid, true, true}, {}};
+            if (found < 0)
+                low = mid + 1;
+            else
+                high = mid;
         }
-        return 0;
-    };
-    std::int64_t low = 0, high = static_cast<std::int64_t>(length.value);
-    while (low < high) {
-        const auto mid = low + (high - low) / 2;
-        const auto status = read(type, value, mid, cell);
-        if (!status) return {{}, status};
-        const auto cmp = compare();
-        if (stale) return bad;
-        if (cmp == 0) return {{mid, true, true}, {}};
-        if (cmp < 0)
-            low = mid + 1;
-        else
-            high = mid;
+        return {{low, false, true}, {}};
+    } catch (const std::bad_alloc&) {
+        return {{}, {HeapError::ResourceLimit}};
+    } catch (const std::length_error&) {
+        return {{}, {HeapError::ResourceLimit}};
     }
-    return {{low, false, true}, {}};
 }
 }  // namespace kirimasim::kernel

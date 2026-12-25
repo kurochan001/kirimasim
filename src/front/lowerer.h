@@ -630,11 +630,24 @@ public:
                                              const ast::SubroutineSymbol& sym,
                                              slang::SourceLocation sl);
     sir::Type associativeType(const ast::Type& type, slang::SourceLocation sl);
-    std::vector<sir::Operand> associativeKey(const ast::Expression& key, slang::SourceLocation sl);
+    /// The index type of an associative array: the declared one, or that of
+    /// every array with a wildcard (lower_key.cpp).
+    const ast::Type& indexType(const ast::Type& array);
+    const ast::Type& wildcardIndex();
+    const ast::Type* wildcardIndex_ = nullptr;  ///< Made by wildcardIndex.
+    /// The parts of a key of this index type (SIR_SPEC.md 5.8), and whether
+    /// an assignment pattern can show it.
+    std::vector<sir::Type> keyParts(const ast::Type& index, slang::SourceLocation sl);
+    static bool printsKey(const ast::Type& index);
+    /// The value of an index of `array`, one operand for each part.
+    std::vector<sir::Operand> associativeKey(const ast::Expression& key, const ast::Type& array,
+                                             slang::SourceLocation sl);
     /// The key of an integral index expression for a key part of type
     /// `part`, with the X and Z bits that an implicit conversion to the
     /// index type would clear (7.8.4).
     Val integralKey(const ast::Expression& key, sir::Type part, slang::SourceLocation sl);
+    Val keyValue(const Val& value, sir::Type part, slang::SourceLocation sl);
+    void checkKeys(sir::Type from, sir::Type to, slang::SourceLocation sl);
     sir::Type interfaceType(const ast::Type& type, slang::SourceLocation sl);
     void bindInterfaceInstances();
     void numberLaterInterfaces();
@@ -943,16 +956,11 @@ public:
     void lowerDynamicForeach(const ast::ForeachLoopStatement&, std::size_t, slang::SourceLocation);
     void lowerMixedForeach(const ast::ForeachLoopStatement&, std::size_t dimension,
                            std::size_t owner, slang::SourceLocation);
-    template <class ReadContainer, class LowerBody, class Holders>
-    void lowerAssocForeach(sir::FrameVarId key, const Val& initial, std::size_t owner,
-                           slang::SourceLocation sl, ReadContainer readContainer,
-                           LowerBody lowerBody, Holders holders);
     Val foreachHas(const Val& container, const ast::VariableSymbol& iterator,
                    slang::SourceLocation sl);
     template <class ContainerAt>
     void foreachHolders(const ast::ForeachLoopStatement& f, std::size_t dimension,
                         sir::BlockId absent, slang::SourceLocation sl, ContainerAt containerAt);
-    sir::FrameVarId foreachKey(const ast::VariableSymbol& iterator, slang::SourceLocation sl);
     Val foreachElement(const Val& container, const ast::VariableSymbol& iterator,
                        slang::SourceLocation sl);
     Val foreachContainerAt(const ast::ForeachLoopStatement&, std::size_t dimension,
@@ -1922,6 +1930,15 @@ public:
     /// The single places of the leaves of type t at s, in order.
     void storagePlaces(const Storage& s, const ast::Type& t, std::vector<Place>& out,
                        slang::SourceLocation sl);
+    /// The places of a foreach loop's variable that takes a key, one for
+    /// each part, and the key there as one of `array` (lower_key.cpp).
+    std::vector<Place> keyPlaces(const ast::VariableSymbol& iterator, slang::SourceLocation sl);
+    std::vector<sir::Operand> currentKey(const std::vector<Place>& key, sir::Type array,
+                                         slang::SourceLocation sl);
+    template <class ReadContainer, class LowerBody, class Holders>
+    void lowerAssocForeach(const std::vector<Place>& key, const Val& initial, std::size_t owner,
+                           slang::SourceLocation sl, ReadContainer readContainer,
+                           LowerBody lowerBody, Holders holders);
     /// The places $fread reads of a structure at s of type t, its members'
     /// in declaration order (21.3.4.4); reported when one is not integral.
     void freadPlaces(const Storage& s, const ast::Type& t, std::vector<Place>& out,

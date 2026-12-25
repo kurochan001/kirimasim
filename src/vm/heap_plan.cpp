@@ -3,6 +3,7 @@
 #include "heap_plan.h"
 
 #include <algorithm>
+#include <iterator>
 #include <limits>
 #include <new>
 #include <stdexcept>
@@ -73,7 +74,8 @@ std::pmr::vector<kernel::HeapWord> words(sir::Type type, std::uint64_t elements,
 
 HeapPlan::HeapPlan(HeapPlan&& other) noexcept
     : heap_(std::exchange(other.heap_, nullptr)), design_(std::exchange(other.design_, nullptr)),
-      containers_(std::move(other.containers_)), fields_(std::move(other.fields_)) {}
+      containers_(std::move(other.containers_)), elements_(std::move(other.elements_)),
+      fields_(std::move(other.fields_)) {}
 
 kernel::HeapResult<HeapPlan> HeapPlan::compile(kernel::Heap& heap, const sir::Design& design,
                                                std::pmr::memory_resource* memory,
@@ -92,9 +94,7 @@ kernel::HeapResult<HeapPlan> HeapPlan::compile(kernel::Heap& heap, const sir::De
                 (type.kind != sir::TypeEntryKind::Queue && type.maxElements != 0) ||
                 ((type.kind == sir::TypeEntryKind::Assoc) != !type.keyParts.empty()) ||
                 std::ranges::any_of(type.keyParts, [&](sir::Type field) {
-                    return !supported(design, field, i) ||
-                           (!sir::isIntegral(field) && field.kind != sir::TypeKind::String &&
-                            !sir::isClass(field));
+                    return !supported(design, field, i) || !sir::isKeyPart(field);
                 }))
                 return {{}, {Error::InvalidType}};
             // SIR_SPEC 4.3. String defaults require the model's collecting
@@ -115,11 +115,26 @@ kernel::HeapResult<HeapPlan> HeapPlan::compile(kernel::Heap& heap, const sir::De
         HeapPlan plan(memory);
         plan.containers_.assign(design.types.size(), kernel::kNone);
         plan.fields_.resize(design.classes.size());
+        plan.elements_.resize(design.types.size());
         for (std::size_t i = 0; i < design.types.size(); ++i) {
             const auto& type = design.types[i];
             if (type.kind != sir::TypeEntryKind::DynArray &&
                 type.kind != sir::TypeEntryKind::Queue && type.kind != sir::TypeEntryKind::Assoc)
                 continue;
+            // The rows that the parts name come before this one.
+            const auto compared = [&](sir::Type t) {
+                kernel::KeyPart part{t.width, sir::isSigned(t), t.kind == sir::TypeKind::String,
+                                     sir::isClass(t)};
+                if (sir::isContainer(t))
+                    part.element = plan.elements_[t.detail.index()];
+                else
+                    part.handle = !sir::isIntegral(t) && !part.string && !part.object;
+                return part;
+            };
+            auto& parts = plan.elements_[i];
+            parts.reserve(type.keyParts.size() + 1);
+            std::ranges::transform(type.keyParts, std::back_inserter(parts), compared);
+            parts.push_back(compared(type.value));
             std::pmr::vector<kernel::HeapWord> shape(memory);
             for (const auto part : type.keyParts) {
                 const auto field = words(part, 1, plan.containers_, memory);

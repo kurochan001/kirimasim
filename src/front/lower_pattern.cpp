@@ -69,7 +69,7 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
                const auto record = recordContainer(t, &levels)) {
         // A container of structures: one operand per member
         // container, the first described by the value (SIR_SPEC.md 5.9).
-        if (levels.front().kind == ContainerLevel::Kind::Assoc && levels.front().key->isClass())
+        if (t.isAssociativeArray() && !printsKey(indexType(t)))
             unsupported(sl, "assignment-pattern formatting of this type");
         std::vector<Leaf> leaves;
         structLeaves(record->type(), "", leaves);
@@ -84,8 +84,7 @@ sir::PatternId Lowerer::patternLayout(const ast::Type& type, slang::SourceLocati
         row.kind = Kind::Container;
         row.value = wrapLevels(levels, leaves.front(), sl);
         row.element = patternLayout(*t.getArrayElementType(), sl);
-    } else if (t.isAssociativeArray() && t.getAssociativeIndexType() != nullptr &&
-               !t.getAssociativeIndexType()->isClass()) {
+    } else if (t.isAssociativeArray() && printsKey(indexType(t))) {
         // '{key:value, ...} in the order of the keys (SYSTEM_TASKS.md 3.9).
         row.kind = Kind::Container;
         row.value = typeOf(t, sl);

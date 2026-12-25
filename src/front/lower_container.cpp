@@ -73,12 +73,7 @@ bool changesOnlyBounds(const ast::Expression& e) {
 
 Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
     const auto& array = type.getCanonicalType().as<ast::AssociativeArrayType>();
-    if (!array.indexType) unsupported(sl, "wildcard associative index");
-    const auto& key = array.indexType->getCanonicalType();
-    if (key.kind != ast::SymbolKind::PackedStructType && !recordOf(key) && !key.isIntegral() &&
-        !key.isString() && !key.isClass())
-        unsupported(sl, "variable of type '" + type.toString() + "'");
-    return associativeRow(*array.indexType, typeOf(array.elementType, sl), sl);
+    return associativeRow(indexType(type), typeOf(array.elementType, sl), sl);
 }
 
 // The associative row of a key type and an element type: also the member
@@ -93,24 +88,15 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
         unsupported(sl, "associative element of this type");
     // The parts of the key before the search: an index class is registered
     // with its properties, and one of them can make the row searched for.
-    std::vector<Type> keyParts;
-    if (const auto record = recordOf(key)) {
-        if (record->tag() != nullptr) unsupported(sl, "a tagged union as an associative key");
-        for (const auto& field : record->parts()) {
-            const auto part = typeOf(field.getType(), sl);
-            if (!sir::isIntegral(part) && part.kind != sir::TypeKind::String)
-                unsupported(sl, "associative key field of this type");
-            keyParts.push_back(part);
-        }
-    } else
-        keyParts.push_back(typeOf(key, sl));
+    auto parts = keyParts(key, sl);
     // Arrays have one row when the standard makes their types equivalent, so
     // that one can be assigned to the other (7.9.9, 6.22.2): slang keeps a
     // type object for each declaration that writes "byte unsigned", and byte
-    // is also bit signed [7:0].
+    // is also bit signed [7:0]. Queues of equivalent types can have different
+    // bounds, and a key keeps to that of its own array.
     for (const auto& [id, known] : associativeKeys_) {
         const auto& row = design_.typeEntry(id);
-        if (row.value == element && key.isEquivalent(*known) &&
+        if (row.value == element && row.keyParts == parts && key.isEquivalent(*known) &&
             sir::sameConstant(design_, row.elementDefault, preset))
             return sir::assocType(id);
     }
@@ -119,10 +105,8 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
     row.name = index.toString();
     row.value = element;
     row.elementDefault = preset;
-    // A class key has one part, the handle, and no pattern layout: its order
-    // is that of object identity (SIR_SPEC.md 5.8, UNSPECIFIED_BEHAVIOR J8).
-    if (!key.isClass()) row.keyLayout = patternLayout(key, sl);
-    row.keyParts = std::move(keyParts);
+    if (printsKey(key)) row.keyLayout = patternLayout(key, sl);
+    row.keyParts = std::move(parts);
     const auto id = sir::TypeId{static_cast<std::uint32_t>(design_.types.size())};
     design_.types.push_back(std::move(row));
     associativeKeys_.emplace_back(id, &key);
@@ -147,7 +131,7 @@ std::vector<Val> Lowerer::associativePattern(const ast::Expression& e,
     std::vector<AssociativeEntry> entries;
     entries.reserve(pattern.indexSetters.size());
     for (const auto& setter : pattern.indexSetters) {
-        auto key = associativeKey(*setter.index, sl);
+        auto key = associativeKey(*setter.index, *e.type, sl);
         entries.push_back({std::move(key), elementOf(*setter.expr)});
     }
     return associativeArrays(rows, entries,
@@ -166,9 +150,22 @@ Val Lowerer::associativeConstant(const slang::AssociativeArray& array, Type t,
     for (const auto& [key, value] : array) {
         std::vector<Operand> operands;
         operands.reserve(parts.size());
-        for (std::size_t k = 0; k < parts.size(); ++k)
-            operands.push_back(
-                constantFrom(key.isUnpacked() ? key.elements()[k] : key, parts[k], sl).op);
+        // The values of a structure or an array, one part each, in turn.
+        const auto flatten = [&](const slang::ConstantValue& from, const auto& self) -> void {
+            if (operands.size() == parts.size()) unsupported(sl, "an associative key constant");
+            const auto part = parts[operands.size()];
+            if (from.isUnpacked() && !sir::isContainer(part)) {
+                for (const auto& member : from.elements())
+                    self(member, self);
+                return;
+            }
+            // Its index type has made the key what it is: an unsigned part
+            // extends it with zeros, a wildcard array's too (7.8.1).
+            auto one = from;
+            if (one.isInteger() && !sir::isSigned(part)) one.integer().setSigned(false);
+            operands.push_back(constantFrom(one, part, sl).op);
+        };
+        flatten(key, flatten);
         entries.push_back({std::move(operands), {constantFrom(value, element, sl)}});
     }
     std::vector<Val> fallback;
@@ -212,48 +209,6 @@ Val Lowerer::newArraySize(const ast::NewArrayExpression& e, slang::SourceLocatio
     // before container.new takes it as four-state (SIR_SPEC.md).
     const Val size = coerce(lowerExpr(e.sizeExpr()), sir::s2(64), sl);
     return coerce(size, sir::s4(64), sl);
-}
-
-std::vector<Operand> Lowerer::associativeKey(const ast::Expression& key, slang::SourceLocation sl) {
-    if (const auto it = capturedKeys_.find(&key); it != capturedKeys_.end()) return it->second;
-    if (!recordOf(*key.type)) {
-        const Type part = typeOf(*key.type, sl);
-        return {(sir::isIntegral(part) ? integralKey(key, part, sl) : lowerExpr(key)).op};
-    }
-    std::vector<Val> values;
-    aggregateValues(key, *key.type, values, sl);
-    std::vector<Operand> operands;
-    operands.reserve(values.size());
-    for (const auto& value : values)
-        operands.push_back(value.op);
-    return operands;
-}
-
-// A 4-state index expression with X or Z is invalid, before its cast to
-// the index type (7.8.4): the key of type `part` keeps the X and Z bits of
-// the expression that an implicit conversion would clear. A 2-state key
-// part takes it as the 4-state type of its width and sign (SIR_SPEC.md
-// 5.8), and a key whose conversion casts bits away is all x when the
-// expression has X or Z.
-Val Lowerer::integralKey(const ast::Expression& key, Type part, slang::SourceLocation sl) {
-    const ast::Expression* from = &key;
-    if (key.kind == ast::ExpressionKind::Conversion &&
-        key.as<ast::ConversionExpression>().isImplicit())
-        from = &key.as<ast::ConversionExpression>().operand();
-    if (!from->type->isIntegral() || !from->type->isFourState() || !sir::isIntegral(part) ||
-        part.detail != sir::kNone)
-        return coerce(lowerExpr(key), part, sl);
-    const Val v = lowerExpr(*from);
-    Val k = coerce(v, integral(true, sir::isSigned(part), part.width), sl);
-    if (v.type.width > part.width) {
-        // 0, or x when the expression has an X or Z bit: added, it makes
-        // every bit of the key x (11.4.3).
-        const Type bit = integral(true, false, 1);
-        const Val parity = emit(Op::Rxor, bit, {v.op}, sl);
-        const Val unknown = emit(Op::Xor, bit, {parity.op, parity.op}, sl);
-        k = emit(Op::Add, k.type, {k.op, coerce(unknown, k.type, sl).op}, sl);
-    }
-    return k;
 }
 
 Type Lowerer::containerType(const ast::Type& type, slang::SourceLocation sl) {
@@ -355,7 +310,6 @@ std::optional<Record> recordContainer(const ast::Type& type, std::vector<Contain
             t = &t->as<ast::DynamicArrayType>().elementType.getCanonicalType();
         } else if (t->kind == ast::SymbolKind::AssociativeArrayType) {
             const auto& a = t->as<ast::AssociativeArrayType>();
-            if (a.indexType == nullptr) return std::nullopt;
             found.push_back({ContainerLevel::Kind::Assoc, a.indexType, 0});
             t = &a.elementType.getCanonicalType();
         } else
@@ -391,7 +345,7 @@ Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& 
     sir::ConstId preset = memberElementDefault(leaf, t, sl);
     for (auto it = levels.rbegin(); it != levels.rend(); ++it) {
         if (it->kind == ContainerLevel::Kind::Assoc)
-            t = associativeRow(*it->key, t, sl, preset);
+            t = associativeRow(it->key != nullptr ? *it->key : wildcardIndex(), t, sl, preset);
         else
             t = containerRow(it->kind == ContainerLevel::Kind::Queue, t,
                              it->bound == 0 ? 0 : std::uint64_t{it->bound} + 1, fixed, preset, sl);
@@ -491,10 +445,25 @@ Type Lowerer::withoutRows(Type type, slang::SourceLocation sl) {
     return inner == row.value ? type : containerRow(queue, inner, 0, std::nullopt, sir::kNone, sl);
 }
 
+// Associative arrays with equivalent indices can be assigned to each other
+// (7.9.9), but the bound of a queue in the index is no part of its type's
+// equivalence: entries of one array could be the same entry of the other.
+void Lowerer::checkKeys(Type from, Type to, slang::SourceLocation sl) {
+    while (sir::isContainer(from) && sir::isContainer(to)) {
+        const auto &x = design_.typeEntry(from.detail), &y = design_.typeEntry(to.detail);
+        if (x.keyParts != y.keyParts)
+            unsupported(sl, "an assignment between associative arrays whose keys have "
+                            "different bounds");
+        from = x.value;
+        to = y.value;
+    }
+}
+
 // The one place that gives a container the type of another one. The heap
 // copies between equivalent elements; a queue that elements were gathered in
 // holds rows as plain values, which go to the rows of the array one by one.
 Val Lowerer::copyContainer(const Val& value, Type want, slang::SourceLocation sl) {
+    checkKeys(value.type, want, sl);
     const auto alike = [&](auto& self, Type a, Type b) -> bool {
         if (!sir::isContainer(a) || !sir::isContainer(b))
             return sir::isContainer(a) == sir::isContainer(b);
@@ -1071,17 +1040,13 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
                                   : lowerExpr(self);
     };
     const auto parts = design_.typeEntry(type.detail).keyParts;
-    const auto& index = *self.type->getCanonicalType().as<ast::AssociativeArrayType>().indexType;
     const Type result = call.type->isVoid() ? sir::voidType() : typeOf(*call.type, sl);
     Val none{Operand::temp(sir::TempId{0}), sir::voidType()};
     // assoc.find with the receiver's value and the key an argument gives.
     const auto find = [&](const ast::Expression& key) {
         std::vector<Operand> operands{selfValue().op};
-        if (recordOf(index)) {
-            for (const auto& part : associativeKey(key, sl))
-                operands.push_back(part);
-        } else
-            operands.push_back(integralKey(key, parts[0], sl).op);
+        const auto parts = associativeKey(key, *self.type, sl);
+        operands.insert(operands.end(), parts.begin(), parts.end());
         return emit(Op::AssocFind, sir::s2(64), std::move(operands), sl);
     };
     if ((name == "num" || name == "size") && args.size() == 1)
@@ -1112,12 +1077,18 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
     const bool firstOrLast = name == "first" || name == "last";
     if ((!firstOrLast && name != "next" && name != "prev") || args.size() != 2)
         unsupported(sl, "associative array method '" + std::string(name) + "'");
-    if (parts.size() != 1)
-        unsupported(sl, "associative array method '" + std::string(name) +
-                            "' with an unpacked structure key");
+    // The variable takes the whole key: a structure's or an array's in the
+    // single places of its leaves.
     const auto& written = *methodReceiver(args[1]);
-    const auto target = captureTarget(written, sl);
-    const Type variable = typeOf(*written.type, sl);
+    std::optional<TargetCapture> target;
+    std::vector<Place> places;
+    if (isAggregate(*written.type)) {
+        const auto storage = storageOf(written, sl);
+        if (!storage) unsupported(sl, "this variable for an associative key");
+        storagePlaces(*storage, *written.type, places, sl);
+    } else
+        target = captureTarget(written, sl);
+    const auto variable = target ? typeOf(*written.type, sl) : sir::voidType();
     Val array, at, found;
     if (firstOrLast) {
         array = selfValue();
@@ -1126,10 +1097,16 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
         at = name == "first" ? constant(sir::u2(64), 0)
                              : emit(Op::Sub, sir::u2(64), {n.op, constant(sir::u2(64), 1).op}, sl);
     } else {
-        const auto from = coerce(loadTarget(target), parts[0], sl);
+        std::vector<Operand> search;
+        if (target)
+            search.push_back(keyValue(loadTarget(*target), parts[0], sl).op);
+        else
+            for (std::size_t k = 0; k < places.size(); ++k)
+                search.push_back(keyValue(loadPlace(places[k], sl), parts[k], sl).op);
         array = selfValue();
+        search.insert(search.begin(), array.op);
         const auto p = emit(name == "next" ? Op::AssocNext : Op::AssocPrev, sir::s2(64),
-                            {array.op, from.op}, sl);
+                            std::move(search), sl);
         found = emit(Op::Ge, sir::u2(1), {p.op, constant(sir::s2(64), 0).op}, sl);
         at = coerce(p, sir::u2(64), sl);
     }
@@ -1142,9 +1119,13 @@ Val Lowerer::lowerAssociativeMethod(const ast::CallExpression& call, const ast::
               {found.op, Operand::block(assign), Operand::block(done, 1), constant(result, 0).op},
               sl);
     setBlock(assign);
-    const auto key = emit(Op::ContainerRead, parts[0],
-                          {array.op, Operand::str("key"), at.op, constant(sir::u2(32), 0).op}, sl);
-    storeTarget(target, coerce(key, variable, sl), sl);
+    const auto key = [&](std::size_t k) {
+        return emit(Op::ContainerRead, parts[k],
+                    {array.op, Operand::str("key"), at.op, constant(sir::u2(32), k).op}, sl);
+    };
+    if (target) storeTarget(*target, copyValue(key(0), variable, sl), sl);
+    for (std::size_t k = 0; k < places.size(); ++k)
+        storePlace(places[k], copyValue(key(k), places[k].type, sl), false, sl);
     terminate(Op::Br,
               {Operand::block(done, 1), constant(result, narrower ? ~std::uint64_t{0} : 1).op}, sl);
     setBlock(done);

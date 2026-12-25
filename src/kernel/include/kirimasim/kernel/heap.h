@@ -81,11 +81,17 @@ struct ObjectCell {
     CellToken cell;
     HeapLayoutId layout;
 };
+/// One value of a key, or of an element of a container that a key holds.
 struct KeyPart {
     std::uint32_t width;
     bool signedIntegral;
     bool string;
     bool object = false;  ///< A class handle, ordered by object identity, null first.
+    bool handle = false;  ///< Another handle, ordered by its bits, null first.
+    /// A container: the values of one of its elements, an associative one's
+    /// key first. Containers are ordered by their elements from the first,
+    /// and one that ends earlier comes before the longer one.
+    std::span<const KeyPart> element = {};
 };
 struct KeyPosition {
     std::int64_t index = 0;
@@ -259,7 +265,9 @@ public:
     HeapResult<ContainerToken> snapshot(ContainerToken source) noexcept;
     HeapResult<ContainerToken> fromValues(HeapTypeId type, std::span<const W4> values) noexcept;
     /// Lower bound of a key in sorted cells (IEEE 7.8.3-7.8.6). Integral parts
-    /// compare numerically, strings by bytes, class handles by object identity.
+    /// compare numerically, strings by bytes, class handles by object identity,
+    /// other handles by their bits and containers by their elements. An X or Z
+    /// bit anywhere in the key, also in a container, makes it invalid (7.8.5).
     HeapResult<KeyPosition> locateKey(HeapTypeId type, ContainerToken value, const Strings& strings,
                                       std::span<const KeyPart> parts, std::span<const W4> key,
                                       std::span<W4> cell) const noexcept;

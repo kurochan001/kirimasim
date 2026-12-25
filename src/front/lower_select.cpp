@@ -171,7 +171,7 @@ Val Lowerer::lowerElementSelect(const ast::Expression& e) {
     const ast::Type& vt = es.value().type->getCanonicalType();
     if (vt.isAssociativeArray()) {
         const auto array = lowerExpr(es.value());
-        auto keys = associativeKey(es.selector(), sl);
+        auto keys = associativeKey(es.selector(), vt, sl);
         keys.insert(keys.begin(), array.op);
         return emit(Op::ContainerRead, typeOf(*e.type, sl), std::move(keys), sl);
     }

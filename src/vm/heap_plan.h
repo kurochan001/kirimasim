@@ -57,6 +57,10 @@ public:
     [[nodiscard]] std::span<const kernel::HeapTypeId> containers() const noexcept {
         return containers_;
     }
+    /// How the values of an associative array's key compare.
+    [[nodiscard]] std::span<const kernel::KeyPart> keyParts(sir::TypeId row) const noexcept {
+        return std::span(elements_[row.index()]).first(design_->typeEntry(row).keyParts.size());
+    }
     [[nodiscard]] kernel::HeapResult<kernel::HeapLayoutId>
     fieldLayout(sir::ClassFieldId field) const noexcept;
     [[nodiscard]] kernel::ObjectResult<ObjectProperty>
@@ -65,10 +69,14 @@ public:
     [[nodiscard]] bool valid() const noexcept { return heap_ != nullptr; }
 
 private:
-    explicit HeapPlan(std::pmr::memory_resource* memory) : containers_(memory), fields_(memory) {}
+    explicit HeapPlan(std::pmr::memory_resource* memory)
+        : containers_(memory), elements_(memory), fields_(memory) {}
     kernel::Heap* heap_ = nullptr;
     const sir::Design* design_ = nullptr;
     std::pmr::vector<kernel::HeapTypeId> containers_;
+    /// The values of one element of each container row, an associative one's
+    /// key first.
+    std::pmr::vector<std::pmr::vector<kernel::KeyPart>> elements_;
     std::pmr::vector<std::pmr::vector<kernel::HeapLayoutId>> fields_;
 };
 }  // namespace kirimasim::vm::detail

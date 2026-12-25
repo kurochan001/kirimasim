@@ -132,7 +132,8 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
                 p.home = Place::Home::Heap;
                 p.container = typeOf(*base.type, sl);
                 p.receiver = containerReference(base, false, sl);
-                p.indices = associativeKey(lhs.as<ast::ElementSelectExpression>().selector(), sl);
+                p.indices = associativeKey(lhs.as<ast::ElementSelectExpression>().selector(),
+                                           *base.type, sl);
                 p.type = p.heapElement = typeOf(*lhs.type, sl);
                 return p;
             }
@@ -358,7 +359,7 @@ void Lowerer::captureSelectors(const ast::Expression& e, slang::SourceLocation s
             const auto& type = *select.value().type;
             captureSelectors(select.value(), sl);
             if (type.isAssociativeArray())
-                capturedKeys_.insert_or_assign(&selector, associativeKey(selector, sl));
+                capturedKeys_.insert_or_assign(&selector, associativeKey(selector, type, sl));
             else if (namesLast(selector)) {
                 const auto receiver = indexContainer(select.value(), sl);
                 substitutions_.insert_or_assign(
@@ -741,6 +742,7 @@ void Lowerer::storePlace(const Place& p, const Val& v, bool nonblocking, slang::
     if (p.home == Place::Home::Slot && clockvars_.contains(p.slot))
         unsupported(sl, "write to a read-only clocking input");
     if (sir::isContainer(p.type) && !nonblocking && p.home != Place::Home::Heap) {
+        checkKeys(v.type, p.type, sl);
         const auto ref = referencePlace(p, false, sl);
         emitVoid(Op::ContainerAssign, {Operand::typeRow(p.type.detail), ref.op, v.op}, sl);
         return;

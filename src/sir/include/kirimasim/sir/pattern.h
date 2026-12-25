@@ -31,6 +31,10 @@ bool patternOfColumns(const Design& design, PatternId element);
 std::size_t patternColumns(const Design& design, PatternId element);
 /// Type of one value or the integral cell of a fixed array member (5.9).
 Type patternCellType(const Design& design, PatternId layout);
+/// The parts of a key with this layout (SIR_SPEC.md 5.8): its single values,
+/// those of a structure's members and of an array's elements in their order.
+/// Empty for a layout that no key has.
+std::vector<Type> patternKeyParts(const Design& design, PatternId layout);
 struct PatternValidation {
     std::vector<PatternShape> shapes;
     std::vector<VerifyError> errors;

@@ -223,7 +223,10 @@ Val Lowerer::compareContainerValues(const std::vector<Val>& left, const std::vec
             const Val a = key(left.front()), c = key(right.front());
             leftKeys.push_back(a.op);
             rightKeys.push_back(c.op);
-            add(compareValues(sir::isIntegral(parts[part]) ? Op::Ceq : Op::Eq, a, c, sl));
+            // An equal key has no X or Z: which equality is asked makes no difference.
+            add(sir::isContainer(parts[part])
+                    ? compareContainerValues({a}, {c}, true, sl)
+                    : compareValues(sir::isIntegral(parts[part]) ? Op::Ceq : Op::Eq, a, c, sl));
         }
     }
     std::vector<Val> nestedLeft, nestedRight;

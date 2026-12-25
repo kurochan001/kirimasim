@@ -615,11 +615,6 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
     }
 }
 
-sir::FrameVarId Lowerer::foreachKey(const ast::VariableSymbol& iterator, slang::SourceLocation sl) {
-    // A structure key has one frame variable per member, in key-part order.
-    return recordOf(iterator.getType()) ? structFrameVars(iterator, sl) : frameVarOf(iterator, sl);
-}
-
 Val Lowerer::foreachElement(const Val& container, const ast::VariableSymbol& iterator,
                             slang::SourceLocation sl) {
     // The element of an outer dimension at its loop variable's current
@@ -627,13 +622,8 @@ Val Lowerer::foreachElement(const Val& container, const ast::VariableSymbol& ite
     const auto element = design_.types[container.type.detail.index()].value;
     std::vector<Operand> operands{container.op};
     if (container.type.kind == sir::TypeKind::Assoc) {
-        const auto parts = design_.typeEntry(container.type.detail).keyParts;
-        const auto first = foreachKey(iterator, sl);
-        for (std::uint32_t j = 0; j < parts.size(); ++j) {
-            const sir::FrameVarId part{first.index() + j};
-            const auto value = emit(Op::Fload, frameVar(part).type, {Operand::frame(part)}, sl);
-            operands.push_back(coerce(value, parts[j], sl).op);
-        }
+        const auto key = currentKey(keyPlaces(iterator, sl), container.type, sl);
+        operands.insert(operands.end(), key.begin(), key.end());
     } else {
         const auto index = frameVarOf(iterator, sl);
         operands.push_back(emit(Op::Fload, frameVar(index).type, {Operand::frame(index)}, sl).op);
@@ -647,14 +637,8 @@ Val Lowerer::foreachHas(const Val& container, const ast::VariableSymbol& iterato
     // current key or index is still in the container (J11): the key is
     // present, or the index is below the size.
     if (container.type.kind == sir::TypeKind::Assoc) {
-        const auto parts = design_.typeEntry(container.type.detail).keyParts;
-        const auto first = foreachKey(iterator, sl);
-        std::vector<Operand> operands{container.op};
-        for (std::uint32_t j = 0; j < parts.size(); ++j) {
-            const sir::FrameVarId part{first.index() + j};
-            const auto value = emit(Op::Fload, frameVar(part).type, {Operand::frame(part)}, sl);
-            operands.push_back(coerce(value, parts[j], sl).op);
-        }
+        auto operands = currentKey(keyPlaces(iterator, sl), container.type, sl);
+        operands.insert(operands.begin(), container.op);
         const auto at = emit(Op::AssocFind, sir::s2(64), std::move(operands), sl);
         return emit(Op::Ge, sir::u2(1), {at.op, constant(sir::s2(64), 0).op}, sl);
     }
@@ -696,9 +680,9 @@ bool foreachHeld(const ast::ForeachLoopStatement& f, std::size_t dimension) {
 // J9: retain the key across the body, then search the current array for its
 // successor. The array and position passed to visit come from the same lookup.
 template <class ReadContainer, class LowerBody, class Holders>
-void Lowerer::lowerAssocForeach(sir::FrameVarId key, const Val& initial, std::size_t owner,
-                                slang::SourceLocation sl, ReadContainer readContainer,
-                                LowerBody lowerBody, Holders holders) {
+void Lowerer::lowerAssocForeach(const std::vector<Place>& key, const Val& initial,
+                                std::size_t owner, slang::SourceLocation sl,
+                                ReadContainer readContainer, LowerBody lowerBody, Holders holders) {
     // Every index type takes the rule of next(): after each iteration the
     // least key now present that is greater than the key just visited, so
     // a deletion or insertion in the body moves no other key's turn
@@ -724,7 +708,7 @@ void Lowerer::lowerAssocForeach(sir::FrameVarId key, const Val& initial, std::si
         const auto current =
             emit(Op::ContainerRead, parts[j],
                  {array.op, Operand::str("key"), position.op, constant(sir::u2(32), j).op}, sl);
-        emitVoid(Op::Fstore, {Operand::frame(sir::FrameVarId{key.index() + j}), current.op}, sl);
+        storePlace(key[j], current, false, sl);
     }
     lowerBody();
     if (!b_.dead) jump(continueTarget(loop), sl);
@@ -732,12 +716,7 @@ void Lowerer::lowerAssocForeach(sir::FrameVarId key, const Val& initial, std::si
         setBlock(b_.loops[loop].continueTo);
         // The array is read again through the entries that hold it (J11).
         holders(breakTarget(loop));
-        std::vector<Operand> search;
-        for (std::uint32_t j = 0; j < parts.size(); ++j) {
-            const sir::FrameVarId part{key.index() + j};
-            const auto last = emit(Op::Fload, frameVar(part).type, {Operand::frame(part)}, sl);
-            search.push_back(coerce(last, parts[j], sl).op);
-        }
+        auto search = currentKey(key, initial.type, sl);
         const auto table = readContainer();
         search.insert(search.begin(), table.op);
         const auto next = emit(Op::AssocNext, sir::s2(64), std::move(search), sl);
@@ -774,7 +753,7 @@ void Lowerer::lowerDynamicForeach(const ast::ForeachLoopStatement& f, std::size_
     const auto& iterator = *f.loopDims[k].loopVar;
     if (value.type.kind == sir::TypeKind::Assoc) {
         lowerAssocForeach(
-            foreachKey(iterator, sl), value, b_.loops.size() - k, sl, dimensionValue,
+            keyPlaces(iterator, sl), value, b_.loops.size() - k, sl, dimensionValue,
             [&] { lowerDynamicForeach(f, k + 1, sl); }, holders);
         return;
     }
@@ -879,7 +858,7 @@ void Lowerer::lowerMixedForeach(const ast::ForeachLoopStatement& f, std::size_t 
         const auto value = foreachContainerAt(f, dimension, sl);
         if (value.type.kind == sir::TypeKind::Assoc) {
             lowerAssocForeach(
-                foreachKey(*dim.loopVar, sl), value, owner, sl,
+                keyPlaces(*dim.loopVar, sl), value, owner, sl,
                 [&] { return foreachContainerAt(f, dimension, sl); },
                 [&] { lowerMixedForeach(f, dimension + 1, owner, sl); }, holders);
             return;

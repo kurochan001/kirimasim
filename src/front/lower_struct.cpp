@@ -307,7 +307,7 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
             if (!base) return std::nullopt;
             std::vector<sir::Operand> select;
             if (levels.front().kind == ContainerLevel::Kind::Assoc)
-                select = associativeKey(es.selector(), sl);
+                select = associativeKey(es.selector(), *es.value().type, sl);
             else if (namesLast(es.selector()) && !substitutions_.contains(&es.selector())) {
                 // All member queues have the same indices (SIR_SPEC 4.2).
                 // Use the first one for $ and share the index across the leaves.
@@ -422,8 +422,10 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
     }
     if (const auto it = b_.structFrames.find(sym); it != b_.structFrames.end())
         return Storage{.frame = true, .var = it->second};
-    if (sym == nullptr || (!isVariable(*sym) && sym->kind != ast::SymbolKind::Net))
-        return std::nullopt;
+    if (sym == nullptr) return std::nullopt;
+    if (const std::optional<sir::FrameVarId> f = findFrameVar(*sym))
+        return Storage{.frame = true, .var = *f};
+    if (!isVariable(*sym) && sym->kind != ast::SymbolKind::Net) return std::nullopt;
     const auto& v = sym->as<ast::ValueSymbol>();
     Storage st;
     if (recordElement(v.getType()).has_value()) {
@@ -434,11 +436,6 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
     if (recordContainer(v.getType()).has_value()) {
         if (!inSlot(*sym)) unsupported(sl, "automatic variable '" + std::string(v.name) + "' here");
         st.slot = structContainerSlots(v, sl);
-        return st;
-    }
-    if (const std::optional<sir::FrameVarId> f = findFrameVar(*sym)) {
-        st.frame = true;
-        st.var = *f;
         return st;
     }
     if (!inSlot(*sym)) return std::nullopt;

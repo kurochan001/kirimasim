@@ -172,6 +172,30 @@ Type patternCellType(const Design& d, PatternId id) {
     return p.kind == Kind::Array ? fixedLeaf(d, id).cellType() : p.value;
 }
 
+std::vector<Type> patternKeyParts(const Design& d, PatternId id) {
+    constexpr std::size_t kMost = std::size_t{1} << 20;
+    std::vector<Type> parts;
+    std::vector<PatternId> stack{id};
+    // A bound on the steps, so that a cyclic layout, reported apart, ends.
+    for (std::size_t steps = 0; !stack.empty(); ++steps) {
+        const auto at = stack.back();
+        stack.pop_back();
+        if (steps > kMost || at.index() >= d.patterns.size()) return {};
+        const auto& p = d.patterns[at.index()];
+        if (p.kind == Kind::Record) {
+            for (auto i = p.members.rbegin(); i != p.members.rend(); ++i)
+                stack.push_back(i->layout);
+        } else if (p.kind == Kind::Array) {
+            if (p.count > kMost - std::min(kMost, stack.size())) return {};
+            stack.insert(stack.end(), static_cast<std::size_t>(p.count), p.element);
+        } else if (oneValue(p.kind) && isKeyPart(p.value)) {
+            parts.push_back(p.value);
+        } else
+            return {};
+    }
+    return parts;
+}
+
 PatternProjection projectPattern(const PatternLayout& layout) {
     std::uint64_t count = 0;
     switch (layout.kind) {
