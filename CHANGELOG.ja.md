@@ -13,6 +13,7 @@
 
 - VPI で、外部言語インターフェースのためのタスクと関数の宣言が分かります（`vpiAccessType`、`vpiDPICStr`、`vpiDPICIdentifier`、`vpiDPIPure`、`vpiDPIContext`）。インポートしたものにも、io 宣言、サイズ、`vpiReturn` があります（37.41）。
 - VPI で、インスタンスの既定のネット型、接続のないポートの駆動、束縛されたライブラリ、セル、構成が分かります（`vpiDefNetType`、`vpiUnconnDrive`、`vpiDefDelayMode`、`vpiProtected`、`vpiTop`、`vpiLibrary`、`vpiCell`、`vpiConfig`）（37.10、33.7）。
+- VPI で、属性の図にあるすべてのオブジェクト（インスタンス、ポート、文、演算、アサーションなど）の属性を読めます。`vpiDefAttribute`、`vpiDefFile`、`vpiDefLineNo`、`vpiParent` もあります（37.83）。これまでは、ネットと変数の属性だけでした。また、`vpiObjTypeVal` は文字列をベクタとして返していました。
 - VPI で、ユーザー定義プリミティブの定義を読めます。`vpiUdpDefn` と、その io 宣言、表の行、initial 文です（37.36）。
 
 ### 修正

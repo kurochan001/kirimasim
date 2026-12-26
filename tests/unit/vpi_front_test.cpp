@@ -240,6 +240,50 @@ endmodule
     EXPECT_EQ(vpi_scan(bits), nullptr);
 }
 
+// A design that an earlier version saved has the attributes of an object with
+// its declaration, and none in the object model.
+TEST(VpiFront, AttributesOfADesignSavedBefore) {
+    Capture out;
+    k::Context context({out.file, out.file});
+    Calls calls;
+    const auto routines = registration(context, calls);
+    Source source(R"(
+module top;
+    (* weight = 23 *) logic [3:0] data;
+    initial $test_vpi();
+endmodule
+)");
+    auto compiled = compile(source, routines);
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    auto saved = compiled.design();
+    for (auto& object : saved.foreignObjects)
+        EXPECT_TRUE(object.attributes.empty());
+    for (auto& row : saved.objectModel) {
+        if (row.type == vpiAttribute)
+            for (auto& object : saved.foreignObjects)
+                if (object.name == "top.data") object.attributes.push_back({"weight", row.value});
+        std::erase_if(row.links, [](const auto& link) { return link.relation == vpiAttribute; });
+    }
+    auto checked = s::verifyDesign(saved);
+    if (!checked.verified) FAIL() << "the design failed verification";
+    const auto result =
+        kirimasim::test::runVerified(checked.verified->design(), context, {.vpiCompileOnly = true});
+    ASSERT_EQ(result.reason, k::EndReason::Quiescent) << result.error;
+    k::Vpi::Entry enter(context);
+    auto data = vpi_handle_by_name(const_cast<char*>("top.data"), nullptr);
+    auto attributes = vpi_iterate(vpiAttribute, data);
+    ASSERT_NE(attributes, nullptr);
+    auto weight = vpi_scan(attributes);
+    ASSERT_NE(weight, nullptr);
+    EXPECT_STREQ(vpi_get_str(vpiName, weight), "weight");
+    s_vpi_value v{};
+    v.format = vpiIntVal;
+    vpi_get_value(weight, &v);
+    EXPECT_EQ(v.value.integer, 23);
+    EXPECT_EQ(vpi_compare_objects(vpi_handle(vpiParent, weight), data), 1);
+    EXPECT_EQ(vpi_scan(attributes), nullptr);
+}
+
 // IEEE 1800-2023 29.6 and 38.34: the transition reads the edited state,
 // the driver still uses its ordinary delay, and a rejected edit is inert.
 struct UdpEdit {

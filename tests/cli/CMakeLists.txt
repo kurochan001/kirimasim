@@ -692,6 +692,12 @@ add_test(NAME cli/vpi_instances
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_instances PROPERTIES LABELS Cli TIMEOUT 180)
 
+# IEEE 1800-2023 37.83: the attributes of the source.
+add_test(NAME cli/vpi_attributes
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_attributes_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_attributes PROPERTIES LABELS Cli TIMEOUT 180)
+
 # IEEE 1800-2023 37.36: the definitions of user-defined primitives.
 add_test(NAME cli/vpi_primitives
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_primitives_tests.py

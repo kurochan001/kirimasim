@@ -546,35 +546,36 @@ void Lowerer::buildForeignReflection() {
         if (const auto net = interconnects_.find(symbol); net != interconnects_.end())
             reflectInterconnect(net->second);
 }
-/// What a declaration gives a row whatever its type: the name, the scope,
-/// the place in the source and the attributes.
+/// What a declaration gives a row whatever its type: the name, the scope and
+/// the place in the source.
 void Lowerer::reflectDeclaration(sir::ForeignObject& row, const ast::ValueSymbol& symbol) {
     row.leafName = symbol.name;
     row.scope = foreignPath(symbol.getParentScope()->asSymbol());
-    const auto& compilation = symbol.getParentScope()->getCompilation();
-    for (const auto* attribute : compilation.getAttributes(symbol)) {
-        const auto& value = attribute->getValue();
-        sir::ConstId id = sir::kNone;
-        if (value.isInteger()) {
-            const auto& bits = value.integer();
-            const auto type =
-                bits.isSigned() ? sir::s4(bits.getBitWidth()) : sir::u4(bits.getBitWidth());
-            id = constantFrom(value, type, attribute->location).op.asConst();
-        } else if (value.isReal() || value.isShortReal()) {
-            const double n = value.isReal() ? double(value.real()) : double(value.shortReal());
-            id = realConstant({sir::TypeKind::Real, 0}, n).op.asConst();
-        } else
-            continue;
-        auto& list = row.attributes;
-        const auto existing =
-            std::ranges::find(list, attribute->name, &sir::ForeignAttribute::name);
-        if (existing == list.end())
-            list.push_back({std::string(attribute->name), id});
-        else
-            existing->value = id;
-    }
     row.location = loc(symbol.location);
     row.scale = timeScaleOf(*symbol.getParentScope());
+}
+/// The value of an attribute (5.12), kNone for one that has none here.
+sir::ConstId Lowerer::attributeValue(const ast::AttributeSymbol& attribute) {
+    using Spec = slang::syntax::AttributeSpecSyntax;
+    const auto* syntax = attribute.getSyntax();
+    if (const auto* spec = syntax != nullptr ? syntax->as_if<Spec>() : nullptr;
+        spec != nullptr && spec->value != nullptr)
+        if (const auto* text = spec->value->expr->as_if<slang::syntax::LiteralExpressionSyntax>();
+            text != nullptr && text->literal.kind == slang::parsing::TokenKind::StringLiteral)
+            return stringConstant(std::string(text->literal.valueText())).op.asConst();
+    const auto& value = attribute.getValue();
+    if (value.isInteger()) {
+        const auto& bits = value.integer();
+        const auto type =
+            bits.isSigned() ? sir::s4(bits.getBitWidth()) : sir::u4(bits.getBitWidth());
+        return constantFrom(value, type, attribute.location).op.asConst();
+    }
+    if (value.isReal() || value.isShortReal()) {
+        const double n = value.isReal() ? double(value.real()) : double(value.shortReal());
+        return realConstant({sir::TypeKind::Real, 0}, n).op.asConst();
+    }
+    if (value.isString()) return stringConstant(value.str()).op.asConst();
+    return sir::kNone;
 }
 /// 6.6.8, 37.24: an interconnect net has the shape of its declaration, and
 /// one without dimensions that of what it is connected to.
@@ -667,7 +668,6 @@ std::uint32_t Lowerer::reflectStructure(const sir::ForeignObject& place, const a
     reflect(std::move(row));
     std::vector<std::uint32_t> members;
     auto part = place;
-    part.attributes.clear();
     for (const auto* field : record->fields()) {
         part.leafName = field->name;
         members.push_back(

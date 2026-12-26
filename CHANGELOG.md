@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - VPI tells how a task or function is declared for the foreign language interface: `vpiAccessType`, `vpiDPICStr`, `vpiDPICIdentifier`, `vpiDPIPure` and `vpiDPIContext`. An imported one has its io declarations, its size and `vpiReturn` too (37.41).
 - VPI gives an instance its default net type, the drive of its unconnected ports, and the library, the cell and the configuration that it is bound to: `vpiDefNetType`, `vpiUnconnDrive`, `vpiDefDelayMode`, `vpiProtected`, `vpiTop`, `vpiLibrary`, `vpiCell` and `vpiConfig` (37.10, 33.7).
+- VPI gives the attributes of every object of the attribute diagram, such as instances, ports, statements, operations and assertions, with `vpiDefAttribute`, `vpiDefFile`, `vpiDefLineNo` and `vpiParent` (37.83). Only nets and variables had them, and `vpiObjTypeVal` gave a string as a vector.
 - VPI gives the definitions of user-defined primitives: `vpiUdpDefn` with its io declarations, the entries of its table and its initial statement (37.36).
 
 ### Fixed

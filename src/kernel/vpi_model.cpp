@@ -109,6 +109,7 @@ enum class From : std::uint8_t {
     Type,
     Class,
     ConstraintItem,
+    Attributed,
     One,  ///< Only the type that the row names.
 };
 bool from(From set, int only, int type) {
@@ -165,6 +166,17 @@ bool from(From set, int only, int type) {
         case From::ConstraintItem:
             return type == vpiImplication || type == vpiConstrIf || type == vpiConstrIfElse ||
                    type == vpiConstrForEach;
+        // 37.83.
+        case From::Attributed:
+            return instanceType(type) || type == vpiPackage || type == vpiPort || netType(type) ||
+                   type == vpiNetArray || from(From::Variable, only, type) ||
+                   type == vpiNamedEvent || type == vpiNamedEventArray || type == vpiPrimTerm ||
+                   type == vpiPathTerm || type == vpiModPath || type == vpiTchk ||
+                   type == vpiParamAssign || type == vpiSpecParam || type == vpiTask ||
+                   type == vpiFunction || primitiveType(type) || type == vpiTableEntry ||
+                   statementType(type) || processType(type) || type == vpiOperation ||
+                   concurrentType(type) || type == vpiSequenceDecl || type == vpiPropertyDecl ||
+                   type == vpiClockingBlock || type == vpiClassDefn || type == vpiConstraint;
         case From::One: return type == only;
     }
     return false;
@@ -203,6 +215,8 @@ constexpr Arrow arrows[] = {
     {From::Instance, vpiInterfaceArray, kOne},
     {From::Instance, vpiProgramArray, kOne},
     {From::Instance, vpiIndex, kOne | kMany},
+    {From::Attributed, vpiAttribute, kMany},
+    {From::One, vpiParent, kOne, vpiAttribute},
     {From::Primitive, vpiPrimTerm, kMany},
     {From::One, vpiUdpDefn, kOne, vpiUdp},
     {From::One, vpiUdpDefn, kOne, vpiIODecl},
@@ -585,6 +599,7 @@ vpiHandle Vpi::Impl::modelMake(std::uint32_t row) {
     made.named = false;
     made.row = row;
     made.info.kind = source.type;
+    made.info.scalar = source.type == vpiAttribute && source.value && source.value->type.width == 1;
     made.info.line = source.line;
     if (source.file < modelFiles.size()) made.info.file = modelFiles[source.file];
     return add(std::move(made));
@@ -849,6 +864,13 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::modelItems(vpiHandle reference,
                                                             PLI_INT32 relation) {
     const auto* object = get(reference);
     const auto* source = object ? modelOf(*object) : nullptr;
+    if (object && relation == vpiAttribute && from(From::Attributed, 0, object->info.kind)) {
+        // A use of an object is the object, and a part of one has none.
+        if (source && occurrence(object->row)) source = &model[source->reads];
+        auto items = source ? modelTargets(*source, reference, relation) : std::vector<vpiHandle>{};
+        // A design saved by an earlier version has them with the declaration.
+        return items.empty() && object->kind == Kind::Object ? object->items : items;
+    }
     // An argument is what the source has there.
     if (!source ||
         (arrowsOf(object->kind == Kind::Argument ? source->type : object->info.kind, relation) &
@@ -872,8 +894,9 @@ std::uint32_t Vpi::Impl::holderOf(std::uint32_t row) {
         modelOwners.assign(model.size(), UINT32_MAX);
         for (std::uint32_t i = 0; i < model.size(); ++i)
             for (const auto& link : model[i].links) {
-                // A disable statement names a block, and does not hold it.
-                if (link.relation == vpiExpr) continue;
+                // A disable statement names a block, and does not hold it. Nor
+                // does an attribute hold what it belongs to.
+                if (link.relation == vpiExpr || link.relation == vpiParent) continue;
                 // The specializations of a class name the statements of its
                 // definition, and neither hold them.
                 for (const auto row : link.rows)

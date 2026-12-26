@@ -692,8 +692,6 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                 iterator.items = {timing.outputs.front(), timing.inputs.front()};
             else
                 return unsupported();
-        } else if (kind == vpiAttribute && source && source->kind == Kind::Object) {
-            iterator.items = source->items;
         } else if (kind == vpiArgument && source && source->kind == Kind::Bound &&
                    info.kind == vpiSysTaskCall) {
             iterator.items = source->items;

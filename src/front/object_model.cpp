@@ -207,6 +207,7 @@ class ObjectModel {
 public:
     explicit ObjectModel(Lowerer& lowerer) : l_(lowerer), rows_(lowerer.design_.objectModel) {}
     void build(const ast::RootSymbol& root) {
+        compilation_ = &root.getCompilation();
         for (const auto& given : root.getCompilation().getDPIExports())
             exports_.emplace(given.subroutine, &given);
         for (const auto* top : root.topInstances)
@@ -274,6 +275,7 @@ private:
 
     using Row = std::uint32_t;
     Lowerer& l_;
+    const ast::Compilation* compilation_ = nullptr;
     std::map<Row, sir::ModelExecution> executions_;
     sir::ModelExecution& execution(Row row) {
         auto& one = executions_[row];
@@ -332,6 +334,7 @@ private:
     /// rows that arguments have for such blocks.
     std::map<const ast::Symbol*, Row> labels_;
     std::map<const ast::PrimitiveSymbol*, Row> udps_;  ///< The definitions of the primitives.
+    std::set<std::pair<Row, const slang::syntax::SyntaxNode*>> attributed_;
     /// What an export declaration names (35.7).
     std::map<const ast::Symbol*, const ast::Compilation::DPIExport*> exports_;
     std::vector<std::pair<Row, const ast::Symbol*>> named_;
@@ -386,7 +389,50 @@ private:
         const auto row = declare(symbol, type);
         known[&symbol] = row;
         home(symbol, row);
+        if (const auto* child = symbol.as_if<ast::InstanceSymbol>())
+            attributes(row, child->getDefinition(), true);
+        attributes(row, symbol, symbol.kind == ast::SymbolKind::Package);
         return row;
+    }
+    /// 37.83: the attributes that a construct has in the source, one row for
+    /// each. `definition` is for those of the definition of an instance, of a
+    /// port or of a parameter, which stand apart from the ones where the
+    /// instance is.
+    void attributes(Row row, const ast::Symbol& symbol, bool definition = false) {
+        const auto given = compilation_->getAttributes(symbol);
+        attributes(row, given, definition);
+        // slang keeps none for a class or a clocking block.
+        const auto* syntax = symbol.getSyntax();
+        const auto* member =
+            syntax != nullptr ? syntax->as_if<slang::syntax::MemberSyntax>() : nullptr;
+        if (given.empty() && member != nullptr && symbol.getParentScope() != nullptr)
+            attributes(row,
+                       ast::AttributeSymbol::fromSyntax(member->attributes,
+                                                        *symbol.getParentScope(), symbol),
+                       definition);
+    }
+    void attributes(Row row, std::span<const ast::AttributeSymbol* const> given,
+                    bool definition = false) {
+        for (const auto* one : given) {
+            const auto value = l_.attributeValue(*one);
+            if (value == sir::kNone) continue;
+            // slang gives those of a named block to its statement as well.
+            if (!attributed_.emplace(row, one->getSyntax()).second) continue;
+            const auto made = make(vpi::Attribute, one->location, kNoRow);
+            rows_[made].name = one->name;
+            rows_[made].value = value;
+            number(made, vpi::DefAttribute, definition);
+            definedAt(made, one->location);
+            link(made, vpi::Parent, row);
+            link(row, vpi::Attribute, made);
+        }
+    }
+    /// The file and the line of a definition.
+    void definedAt(Row row, slang::SourceLocation place) {
+        const auto at = l_.loc(place);
+        number(row, vpi::DefLineNo, at.line);
+        if (at.file < l_.design_.sources.size())
+            text(row, vpi::DefFile, l_.design_.sources[at.file]);
     }
     /// Where an automatic variable is while its scope is active (37.43).
     void home(const ast::Symbol& symbol, Row row) {
@@ -827,6 +873,7 @@ private:
                     continue;
                 for (const auto given : {row, whole}) {
                     const auto assign = make(vpi::ParamAssign, type.location, given);
+                    attributes(assign, parameter->symbol, true);
                     link(given, 0, assign);
                     link(assign, vpi::InterfaceTypespec, given);
                     if (value != nullptr) {
@@ -1288,7 +1335,10 @@ private:
     Row expression(const ast::Expression& given, Row scope) {
         const auto& e = written(given);
         if (const auto* let = expandedLet(e)) return letExpression(*let, e, scope);
-        return plain(e, scope, e.kind == ast::ExpressionKind::Streaming ? &assigned(given) : &e);
+        const auto row =
+            plain(e, scope, e.kind == ast::ExpressionKind::Streaming ? &assigned(given) : &e);
+        if (row != kNoRow) attributes(row, compilation_->getAttributes(e));
+        return row;
     }
     /// A stream with the conversion around it: it has a value only in the type
     /// that it is assigned to (11.4.14).
@@ -2580,6 +2630,9 @@ private:
         // knows its places already.
         if (row == kNoRow) return row;
         places(row, s);
+        attributes(row, compilation_->getAttributes(s));
+        if (const auto* only = s.as_if<ast::ExpressionStatement>())
+            attributes(row, compilation_->getAttributes(only->expr));
         if (!Lowerer::countedStatement(s)) return row;
         rows_[row].coverable = true;
         if (sites_ == nullptr) return row;
@@ -3172,7 +3225,11 @@ private:
             link(row, 0, terminal);
         }
         number(row, vpi::Size, inputs);
-        if (user) link(row, 0, primitiveDefinition(definition));
+        if (user) {
+            link(row, 0, primitiveDefinition(definition));
+            attributes(row, definition, true);
+        }
+        attributes(row, symbol);
         return row;
     }
     // 37.11: an array holds its elements, and each element its index.
@@ -3439,6 +3496,19 @@ private:
             const auto found = connections.find(member);
             const auto* connection = found != connections.end() ? found->second : nullptr;
             const auto* outer = connection != nullptr ? connection->getExpression() : nullptr;
+            // Without a list of declarations, those of what the port joins.
+            const auto* joined = member->as_if<ast::PortSymbol>();
+            const bool separate =
+                joined != nullptr && !joined->isAnsiPort && joined->internalSymbol != nullptr;
+            attributes(port, separate ? *joined->internalSymbol : *member, true);
+            if (connection != nullptr) attributes(port, compilation_->getAttributes(*connection));
+            // slang keeps none for a connection to nothing.
+            if (outer == nullptr && named)
+                for (const auto* one : syntax->connections)
+                    if (const auto* given = one->as_if<slang::syntax::NamedPortConnectionSyntax>();
+                        given != nullptr && given->name.valueText() == member->name)
+                        attributes(port, ast::AttributeSymbol::fromSyntax(
+                                             given->attributes, *symbol.getParentScope(), symbol));
             if (const auto* one = member->as_if<ast::PortSymbol>();
                 one != nullptr && !one->isNullPort)
                 link(port, vpi::Typespec, typespec(one->getType()));
@@ -3619,6 +3689,7 @@ private:
             if (target == nullptr) continue;
             const auto assign = make(vpi::ParamAssign, given->getFirstToken().location(), row);
             number(assign, vpi::ConnByName, named != nullptr);
+            attributes(assign, target->symbol, true);
             link(row, 0, assign);
             if (const auto* type = target->symbol.as_if<ast::TypeParameterSymbol>()) {
                 link(assign, vpi::Lhs, declared(*type, vpi::TypeParameter));
@@ -3845,10 +3916,7 @@ private:
                           scope);
     }
     void definition(Row row, const ast::InstanceSymbol& symbol) {
-        const auto at = l_.loc(symbol.getDefinition().location);
-        number(row, vpi::DefLineNo, at.line);
-        if (at.file < l_.design_.sources.size())
-            text(row, vpi::DefFile, l_.design_.sources[at.file]);
+        definedAt(row, symbol.getDefinition().location);
         const auto& cell = symbol.getDefinition();
         // 22.8 and 22.9: the directives that were in force where it begins.
         number(row, vpi::DefNetType, defaultNet(cell.defaultNetType));
@@ -4016,6 +4084,7 @@ private:
         if (rows_.size() != rows) {
             rows_[row].name = symbol.name;
             definitions_.emplace_back(&symbol, row);
+            attributes(row, symbol);
             // A class holds it by its definition, not by a specialization.
             const auto* around = classAround(symbol);
             const auto scope = around != nullptr ? classRow(*around) : holder(symbol);
@@ -4120,6 +4189,7 @@ private:
     Row assignedParameter(Row row, const ast::Symbol& symbol, bool byName) {
         const auto assign = make(vpi::ParamAssign, symbol.location, row);
         number(assign, vpi::ConnByName, byName);
+        attributes(assign, symbol, true);
         link(row, 0, assign);
         link(assign, vpi::ClassTypespec, row);
         link(assign, vpi::Lhs,
@@ -4574,8 +4644,10 @@ private:
                     if (block.isFromAssertion) {
                         // An assertion of a module has no process there, so
                         // that none executes it as a statement.
-                        each(block.getBody(), scope,
-                             [&](Row row) { rows_[row].coverable = false; });
+                        each(block.getBody(), scope, [&](Row row) {
+                            rows_[row].coverable = false;
+                            attributes(row, block);
+                        });
                         break;
                     }
                     using P = ast::ProceduralBlockKind;
@@ -4591,6 +4663,7 @@ private:
                                : kind == P::AlwaysLatch ? vpi::AlwaysLatch
                                                         : vpi::Always);
                     places(row, block, Part::Scope);
+                    attributes(row, block);
                     procedure_ = &block;
                     body(row, 0, &block.getBody(), scope);
                     procedure_ = nullptr;

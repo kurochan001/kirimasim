@@ -3250,6 +3250,7 @@ private:
     std::map<const ast::Symbol*, InterconnectNet> interconnects_;
     void reflectInterconnect(const InterconnectNet& net);
     void reflectDeclaration(sir::ForeignObject& row, const ast::ValueSymbol& symbol);
+    sir::ConstId attributeValue(const ast::AttributeSymbol& attribute);
     const ast::Type& shownType(const ast::ValueSymbol& symbol) const {
         const auto at = interconnectViews_.find(&symbol);
         return at == interconnectViews_.end() ? symbol.getType() : *at->second.type;
