@@ -16,13 +16,13 @@ kirimasim は、開発初期のオープンソース SystemVerilog シミュレ�
 実用的な速さを目指します。実装に AI を使い、仕様・期待値・レビューは人が承認します。
 [AI 方針](docs/spec/AI_POLICY.ja.md)を参照してください。
 
-[最新リリース 0.7.3](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.3) · [P7 完了](#現在の状態) · [関連リポジトリと kirima-meta](#関連リポジトリ)
+[最新リリース 0.7.4](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.4) · [P15 と P16 が完了](#現在の状態) · [関連リポジトリと kirima-meta](#関連リポジトリ)
 
-**0.7.3（2026-12-24）** では macOS の実行ファイルを速くし、最上位のパラメータを `-G` で上書きできるようにしました。ランダム化と連想配列の対応範囲も広げました。[バイナリと導入手順](docs/USER_MANUAL.ja.md#ビルドとバージョンの確認)
+**0.7.4（2026-12-26）** では、ネイティブ実行を[数倍速くしました](docs/SPEEDUPS.ja.md#073-から-074-へ)。複数クロックのアサーション、チェッカー、タグ付き共用体、ユーザー定義のネット型、VPI のオブジェクトモデルの大部分も加えました。[バイナリと導入手順](docs/USER_MANUAL.ja.md#ビルドとバージョンの確認)
 
 [P7 完了記録](docs/notes/p7-exit.ja.md) · [変更履歴](CHANGELOG.ja.md) · [テスト結果](#テスト結果) · [シミュレーション速度](#シミュレーション速度)
 
-[![P0〜P7 は完了しました。0.7.3 では設計照会と、行・分岐・トグル・式・FSM のカバレッジを利用できます。SPI は P7 の全 10 条件で時間基準を満たしました。他のシミュレータとの UVM 速度比較は保留中です。](docs/diagrams/development-progress.ja.svg)](#現在の状態)
+[![P0〜P7、P15、P16 は完了しました。0.7.4 では、ネイティブ実行が速くなり、複数クロックのアサーション、タグ付き共用体とネット型、VPI のオブジェクトモデルが加わりました。設計照会、回路図、コードカバレッジも使えます。他のシミュレータとの UVM 速度比較は保留中です。](docs/diagrams/development-progress.ja.svg)](#現在の状態)
 
 <details>
 <summary>P2〜P6 の完了時の記録（0.6.1 まで）</summary>
@@ -35,7 +35,7 @@ P2 完了時のローカル CI は 23 項目すべて成功しました。
 
 **0.3.0 で P3 が完了しました。** Ibex/CoreMark の native 実行は、4 状態で Icarus の **5.73 倍**、2 状態で単一スレッド Verilator の **1.018%** に達しました。通常実行は静的アイランドを有効にした 4 状態 VM です。`--tier=native` で対応する RTL を C++ にコンパイルでき、`--disable-pass=islands` で静的アイランドを無効にできます。[P3 完了時の実測](docs/BENCHMARKS.ja.md#p3-performance-targets)
 
-**0.4.0 で P4 が完了しました（2026-12-01 に `d7700a67` で判定）。** native 実行では、生成した C++ と VM が遅延やイベント待ちをまたいで互いを呼び出し、待機する本体の入口点はそれぞれ対応できる層で動きます。条件を満たす静的アイランドは、融合した 1 回の生成コードの呼び出しで評価し、観測者、force、VPI があるときは通常の経路で評価します。Ibex/CoreMark の native 実行は、4 状態で P4 開始時のビルドの **0.978 倍**の時間（上限 1.05 倍以内）、2 状態で単一スレッド Verilator の **1.083%** の速さでした。2 状態の目標 1.40% には届かず、現在は P15 で追跡しています。[P4 完了時の記録](docs/notes/p4-exit.ja.md)
+**0.4.0 で P4 が完了しました（2026-12-01 に `d7700a67` で判定）。** native 実行では、生成した C++ と VM が遅延やイベント待ちをまたいで互いを呼び出し、待機する本体の入口点はそれぞれ対応できる層で動きます。条件を満たす静的アイランドは、融合した 1 回の生成コードの呼び出しで評価し、観測者、force、VPI があるときは通常の経路で評価します。Ibex/CoreMark の native 実行は、4 状態で P4 開始時のビルドの **0.978 倍**の時間（上限 1.05 倍以内）、2 状態で単一スレッド Verilator の **1.083%** の速さでした。2 状態の目標 1.40% には届きませんでした。この目標は [0.7.3 で達成](docs/BENCHMARKS.ja.md#ibex-2026-12-26)しています。[P4 完了時の記録](docs/notes/p4-exit.ja.md)
 
 **0.5.0 で P5 が完了しました（2026-12-05 に `7ce341c4` で判定）。** kirimasim でテストベンチが動きます。Accellera UVM 2020.3.1 のライブラリ（kirimasim-uvm-tests の短いセット 31 件が、macOS と Linux arm64 の両方の層で、シード 1 と 73 で一致）、待機するインポートタスクを含む DPI-C のインポートとエクスポート、Z3 で解く制約付きランダム化、1 つのクロックの並行アサーション、クロッキングブロックと仮想インタフェース、併合できるカバレッジファイルを持つ機能カバレッジ、cocotb 2.1.0 が使う VPI です。[P5 終了の記録](docs/notes/p5-exit.ja.md)・[P5 計画](docs/notes/p5-plan.ja.md)
 
@@ -109,7 +109,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | P1 | フロントエンド、共有カーネル、第 1 実行層。[対象範囲と完了条件](docs/spec/P1_SCOPE.ja.md) | 2026-11-15 に `241e6aaf` で完了。[Icarus 13.0 との比較と判定結果](docs/notes/p1-m8-report.ja.md) |
 | P2 | SIR v1 と runtime 境界の確定 | 2026-11-22 完了。[終了時の検証結果](docs/notes/p2-runtime-review.ja.md#p2-完了時の検証) |
 | P3 | 第 2 層の C++ 生成と現実的な RTL 性能目標の達成 | 0.3.0 で完了。[完了時の実測](docs/BENCHMARKS.ja.md#p3-performance-targets) |
-| P4 | 待機をまたぐ VM・生成 C++ 呼び出し、中間信号の観測、静的アイランドの融合評価と直接の読み書き | 0.4.0 で完了。[完了時の記録](docs/notes/p4-exit.ja.md)。Ibex の 2 値の速度目標は [P15](docs/notes/p15-fewer-events-plan.ja.md) 以降に持ち越します。P8 に向けた準備を提案中（[4a、4b](docs/notes/p8-preparation.ja.md#p4)） |
+| P4 | 待機をまたぐ VM・生成 C++ 呼び出し、中間信号の観測、静的アイランドの融合評価と直接の読み書き | 0.4.0 で完了。[完了時の記録](docs/notes/p4-exit.ja.md)。Ibex の 2 値の速度目標は、[P15](docs/notes/p15-exit.ja.md) の途中の 0.7.3 で達成しました。P8 に向けた準備を提案中（[4a、4b](docs/notes/p8-preparation.ja.md#p4)） |
 | P5 | UVM の最小実行から DPI-C、制約付きランダム化、並行 SVA、機能カバレッジ、残り VPI までを段階的に追加 | 0.5.0 で完了。[終了の記録](docs/notes/p5-exit.ja.md)に、後回しにした形も載せた。[TEST_SUITE](docs/spec/TEST_SUITE.ja.md) の 145 件は P7 以降に人が規格と照合する。P8 に向けた準備を提案中（cocotb を含む [5a〜5e](docs/notes/p8-preparation.ja.md#p5)） |
 | P6 | スイッチレベルのモデル化、タイミング、埋め込み | [タイミングと SDF](docs/notes/p6-timing-plan.ja.md) は 0.6.0 で完了し、[ネットリストの受入試験](docs/notes/p6-acceptance-execution.ja.md)は両層で合格しました。[埋め込み](docs/notes/p6-embedding-plan.ja.md)は 0.6.1 で `lib-create` と[インスタンス別の波形出力](docs/notes/p6-embedding-m4-execution.ja.md)に対応しました。 |
 | P7 | テストベンチの高速化、RTL 性能の確認、並列実行の評価 | 0.7.0 で完了。[UVM W1〜W5](docs/notes/p7-uvm-baseline.ja.md)、[並列実行 M0〜M5](docs/notes/p6-parallel-execution-plan.ja.md#実装)、[完了記録](docs/notes/p7-exit.ja.md)。外部との UVM 速度比較は保留。 |
@@ -120,8 +120,8 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 | P12 | デザインのコードカバレッジ：行と分岐、トグル、式、FSM の状態と遷移。インスタンスごとに数え、評価順の設定ごとに各実行層で回数をそろえ、機能カバレッジ（P5.5、P10 M2）と同じカバレッジのファイルに書く。目標、除外、まとめ、報告書は [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) で行う | 0.6.2 に [M1〜M3](docs/notes/p12-code-coverage-plan.ja.md) を収録しました。行と分岐の計数は[照合 98 件](docs/measurements/2026-12-13/p12-m2/summary.ja.md)すべてに合格し、トグルは安定したタイムスロット間のビット遷移を数えます。0.7.1 では[論理式の各項（M4）と FSM の状態・遷移（M5）](docs/USER_MANUAL.ja.md#code-coverage)も計測できます。 |
 | P13 | 波形ビューア Surfer との連携：Surfer が使う読み込みライブラリで VCD と FST を確かめ、その制御プロトコル（WCP）の Python クライアントで、選んだ時刻と信号で波形を開き、P9 で一時停止した実行にビューアを追従させ、CXXRTL デバッグサーバープロトコルへのブリッジでライブ表示する。kirimasim は Surfer のものを何もリンクせず、ビューアを必要としない。[kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) はトリアージで失敗を Surfer で開く | 2026-11-30 に承認、未着手（[計画](docs/notes/p13-waveform-viewer-plan.ja.md)）。順序：M1 は P8 M1 の直後、M2 は P8 M3 の後、M3 は P9 M5 の後、M4 は M3 の後 |
 | P14 | 回路図、トレース、VS Code での統合デバッグ表示：SIR から作り、elkjs で配置し、VS Code の拡張機能で描く回路図。ドライバとロード、ファンインとファンアウトのコーン。波形や一時停止した実行の値を回路図とソースに注釈する。エディタ、回路図、Surfer の間の WCP によるクロスプロービング | 2026-12-23 に承認（[計画](docs/notes/p14-integrated-debug-plan.ja.md)）。M0 の試作は測定済み（[結果](docs/notes/p14-m0-measurements.ja.md)）。M1（モジュール単位の回路図）は 2026-12-26 に完了（[結果](docs/notes/p14-m1-measurements.ja.md)） |
-| P15 | イベント処理を減らした同期 RTL の実行：クロック付きメンバーを含む広い融合領域とメンバーをまたぐ NBA の区間、領域外のものが途中で動くことも観測することもないところでのクロック端ごとに 1 回のカーネルの入口、小さな生成本体、活動範囲のまとめての評価。どれも結果は参照アルゴリズムと等しく、イベント経路を戻り先とする。Ibex で Verilator との差を詰めることを目指す | [M0 の測定結果](docs/notes/p15-m0-measurements.ja.md)を公開済み。[M1 と M2](docs/notes/p15-fewer-events-plan.ja.md#implementation) は進行中です。循環する処理の中でも、生成できるものは C++、残りは VM で実行します。外部からの介入がないと確認できたクロック付きのコピーと後続の組合せコピー列を、1 回の生成コード呼び出しで実行できます。 M3 では条件を満たす分岐のない 2 値の処理に整数の一時変数を使います。ほかのシミュレータの公開文書から取り入れる [5 つの高速化の試作](docs/notes/p15-fewer-events-plan.ja.md#speed-trials)を 2026-12-19 に承認しました。まだ始めていません。 |
-| P16 | 複数クロックのアサーションと言語の残り：どのクロッキングイベントでも動く並行プロパティと標本履歴（`$past` のゲート式を含む）、手続きの中のアサーション、`expect` と推論されるクロッキングの関数、どのスコープでも使える `let`、値として使うイベントと `wait_order`、チェッカー、複数クロックのシーケンスとプロパティとグローバルクロッキング、非同期の打ち切りと再帰プロパティ、残りの `randsequence` の形と `shuffle` | 0.7.3 の後の 2026-12-24 に**完了**しました（本数と費用を載せた[終了記録](docs/notes/p16-exit.ja.md)、[計画](docs/notes/p16-assertions-language-plan.ja.md)）。0.7.1 と 0.7.2 には [M2](docs/notes/p16-m2-proposal.ja.md)、[M7](docs/notes/p16-m7-proposal.ja.md) と M1 の一部が入っています。次の版で、[どのクロッキングイベントでも動くプロパティ](docs/P1_FEATURES.ja.md#並行プロパティのクロック)、[複数クロックのプロパティ](docs/P1_FEATURES.ja.md#複数のクロック)、[手続きの中のアサーションと `expect`](docs/P1_FEATURES.ja.md#手続きが始めるアサーション)、[チェッカー](docs/P1_FEATURES.ja.md#チェッカー)、[`accept_on` と再帰プロパティ](docs/P1_FEATURES.ja.md#エッジの間の打ち切り再帰シーケンスの結果)が加わります |
+| P15 | イベント処理を減らした同期 RTL の実行：クロック付きメンバーを含む広い融合領域とメンバーをまたぐ NBA の区間、領域外のものが途中で動くことも観測することもないところでのクロック端ごとに 1 回のカーネルの入口、小さな生成本体、活動範囲のまとめての評価。どれも結果は参照アルゴリズムと等しく、イベント経路を戻り先とする。Ibex で Verilator との差を詰めることを目指す | 0.7.4 で**完了**しました（2026-12-26 に判定。[終了記録](docs/notes/p15-exit.ja.md)、[計画](docs/notes/p15-fewer-events-plan.ja.md)）。ネイティブ実行のホスト命令数は、0.7.3 より Ibex で 74%、CVA6 で 79%、小さな 28 回路で 56% 減りました。各段階は[速くするためにしたこと](docs/SPEEDUPS.ja.md)で説明しています |
+| P16 | 複数クロックのアサーションと言語の残り：どのクロッキングイベントでも動く並行プロパティと標本履歴（`$past` のゲート式を含む）、手続きの中のアサーション、`expect` と推論されるクロッキングの関数、どのスコープでも使える `let`、値として使うイベントと `wait_order`、チェッカー、複数クロックのシーケンスとプロパティとグローバルクロッキング、非同期の打ち切りと再帰プロパティ、残りの `randsequence` の形と `shuffle` | 0.7.4 で**完了**しました（2026-12-24 に判定。本数と費用を載せた[終了記録](docs/notes/p16-exit.ja.md)、[計画](docs/notes/p16-assertions-language-plan.ja.md)）。0.7.1 と 0.7.2 には [M2](docs/notes/p16-m2-proposal.ja.md)、[M7](docs/notes/p16-m7-proposal.ja.md) と M1 の一部が入っています。0.7.4 で、[どのクロッキングイベントでも動くプロパティ](docs/P1_FEATURES.ja.md#並行プロパティのクロック)、[複数クロックのプロパティ](docs/P1_FEATURES.ja.md#複数のクロック)、[手続きの中のアサーションと `expect`](docs/P1_FEATURES.ja.md#手続きが始めるアサーション)、[チェッカー](docs/P1_FEATURES.ja.md#チェッカー)、[`accept_on` と再帰プロパティ](docs/P1_FEATURES.ja.md#エッジの間の打ち切り再帰シーケンスの結果)が加わります |
 | P17 | 配列・構造体の全体と、配列のメソッド：`map`、どの `with` 句でも使える `item.index`、連想配列の検索メソッド、アンパック配列の連結、代入先としての代入パターン、アンパック構造体と動的配列のビットストリームキャスト、配列の全体の比較 | 2026-12-19 に承認（[計画](docs/notes/unsupported-reduction-plan.ja.md)）。配列のメソッドの M1（[結果](docs/notes/p17-m1-proposal.ja.md#結果2026-12-20)）、アンパック配列の連結の M2（[結果](docs/notes/p17-m2-proposal.ja.md#結果2026-12-20)）、代入先としての代入パターンの M3（[結果](docs/notes/p17-m3-proposal.ja.md#結果2026-12-20)）、ビットストリームキャストの M4（[結果](docs/notes/p17-m4-proposal.ja.md#結果2026-12-20)）、どこにある配列・構造体の全体も扱う M5（[結果](docs/notes/p17-m5-proposal.ja.md#結果2026-12-20)）がすべて完了。P16 の M2・M7 の後、P16 の残りの前に進める。kirimasim-tests の 1,083 本が、最初にこれらの形で止まる |
 
 仮想インターフェースの対応範囲は [SIR_SPEC](docs/spec/SIR_SPEC.ja.md) に記載しています。
@@ -149,7 +149,16 @@ C の `context` インポートタスクから、エクスポートした SV タ
 
 [他のシミュレータとの UVM 速度比較](docs/measurements/2026-12-19/p7-exit/README.ja.md#外部との速度比較は保留)は保留中です。Verilator 5.054 は SPI のシーケンス参照 2 か所を受け付けませんでした。Xezim 0.11.7 dev ではスコアボードの結果は一致しましたが、4 種類の転送幅すべてでデータが異なりました。
 
-**0.7.3 の変更**（[変更履歴](CHANGELOG.ja.md)）
+**0.7.4 の変更**（[変更履歴](CHANGELOG.ja.md)）
+
+- **速度**　`--tier=native` のホスト命令数が、0.7.3 より Ibex で 74%、CVA6 で 79%、小さな 28 回路の幾何平均で 56% 減りました。[したことと、自分の設計が速くなるか](docs/SPEEDUPS.ja.md)。設計ごとの最初のネイティブビルドは、前より長くかかります。パス遅延のあるネットリストは、どちらの実行層でも大幅に速くなりました。
+- **アサーション**　[任意のクロッキングイベント](docs/P1_FEATURES.ja.md#並行プロパティのクロック)と[複数のクロック](docs/P1_FEATURES.ja.md#複数のクロック)で動きます。手続きの中、`expect`、[チェッカー](docs/P1_FEATURES.ja.md#チェッカー)でも使え、`accept_on`、再帰、グローバルクロックにも対応しました。
+- **言語**　パターンマッチングを含むタグ付き共用体、アンパック共用体、複数の信号をまとめたポート、ユーザー定義のネット型、`interconnect`、`std::weak_reference`、型を指定しないメールボックス、配列の範囲のストリーミング。
+- **システムタスク**　`$dumpports` とその仲間、PLA のタスク、確率的キュー、`$coverage_control` と、コードカバレッジを読み出し、保存し、まとめる関数。
+- **VPI**　設計の文、型、クラス、制約、アサーション、接続、スレッドをたどれます。文とアサーションのコールバックも受け取れます。
+- **更新するとき**は、VPI アプリケーションを確認してください。インターフェースのインスタンスは `vpiModule` ではなく `vpiInterface`、パック構造体は `vpiStructVar` になり、`cbForce` のコールバックの `obj` は文を指します。パックされたタグ付き共用体で、タグが示していないメンバーを読むと、実行を終えます。`unique` と `priority` の違反は、1 つのタイムステップで 2 回報告していたものが 1 回になることがあります。
+
+**0.7.3 の変更**
 
 - macOS のアーカイブの実行ファイルを、[ThinLTO と実行の記録](docs/notes/release-pgo-proposal.ja.md)で最適化しました。28 のベンチマーク回路でホストの命令数が 7% から 24% 減ります。Ibex の CoreMark では、`--tier=native` で 9%、VM で 14% 減ります。
 - `-G<名前>=<値>` で、最上位モジュールのパラメータをコマンドラインから上書きできます。
@@ -359,6 +368,8 @@ kirimasim 0.7.3 を、測定日の最新版だった Xezim 0.11.8 と比べま�
 [![Ibex 上での CoreMark 1 反復の完走時間の中央値（2026 年 12 月 26 日）。4 値は Xezim 0.11.8 PGO + AOT 4.0831 秒、Xezim 0.11.8 JIT 4.5193 秒、kirimasim 0.7.3 native 5.0903 秒、Xezim 0.11.8 5.1845 秒、kirimasim 0.7.3 VM 15.6801 秒、Icarus 14.0 devel 49.2736 秒。2 値は Verilator 5.054 0.1027 秒、kirimasim 0.7.3 native 4.9557 秒、kirimasim 0.7.3 VM 15.5959 秒。](docs/diagrams/ibex-coremark-2026-12-26.ja.svg)](docs/BENCHMARKS.ja.md#ibex-2026-12-26)
 
 Apple M5 Max で、ビルドを除く起動から終了までの時間を各条件で 7 回測り、中央値を比較しました。すべての実行で 5 つの CRC が一致し、433,198 サイクルで完走しました。[測定条件、版、以前の結果](docs/BENCHMARKS.ja.md#ibex-2026-12-26)
+
+**0.7.4 はこの数値より速くなっています。** 同じ実行に要るホスト命令数が、0.7.3 より 74% 減りました（[変わったこと](docs/SPEEDUPS.ja.md#073-から-074-へ)）。0.7.4 のアーカイブで、この比較を測り直します。
 
 **Ibex と CVA6 での CoreMark 実行時間（2026-12-19）**
 

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-26
+
+This release makes native simulation several times faster. It adds assertions on any and on several clocks, checkers, tagged unions, user-defined nettypes, extended VCD files and most of the VPI object model.
+
 ### Added
 
 - Concurrent properties run on any clocking event: `negedge`, `edge`, a value change, `iff`, lists of terms, a named event, a clocking block and `$global_clock`. Their operands can be `#1step` inputs of a clocking block, and a clocking block can declare properties and sequences (14.3, 14.14, 16.5, 16.16, 16.18).
@@ -1648,7 +1652,8 @@ remaining boundaries.
   was moved whole for each new one. With 4,000,000 children that each
   wait for a delay, the release build took 16 s and now takes 6.7 s.
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.3...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.4...HEAD
+[0.7.4]: https://github.com/kurochan001/kirimasim/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/kurochan001/kirimasim/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/kurochan001/kirimasim/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/kurochan001/kirimasim/compare/v0.7.0...v0.7.1

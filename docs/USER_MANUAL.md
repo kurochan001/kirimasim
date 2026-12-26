@@ -16,7 +16,7 @@ and step-by-step workflow.
 For an existing simulator workflow, use the [Porting Guide](PORTING.md).
 The [Documentation Guide](README.md) maps the remaining documents by purpose.
 
-Version 0.7.3 defaults to the tier 1 four-state VM with static islands enabled. Use `--tier=native` to execute eligible RTL as generated C++. Both tiers use the shared kernel. Check the supported forms before using kirimasim on a production design. [P1 support inventory](P1_SUPPORT.md)
+Version 0.7.4 defaults to the tier 1 four-state VM with static islands enabled. Use `--tier=native` to execute eligible RTL as generated C++. Both tiers use the shared kernel. Check the supported forms before using kirimasim on a production design. [P1 support inventory](P1_SUPPORT.md)
 
 ## Contents
 
@@ -66,7 +66,7 @@ hold `bin/unr-targets`, which writes target tables for
 [kirimasim-unr](https://github.com/kurochan001/kirimasim-unr). Use the one from the
 archive of the simulator that measures.
 
-[Download the archive and SHA-256 sums](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.3) together. Use Linux x86-64 with glibc 2.38 or later, or an arm64 Mac running macOS 14 or later. [Verified platforms](VALIDATION.md#p7-checks)
+[Download the archive and SHA-256 sums](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.4) together. Use Linux x86-64 with glibc 2.38 or later, or an arm64 Mac running macOS 14 or later. [Verified platforms](VALIDATION.md#p7-checks)
 
 If you already have a checkout, start with `cmake --preset release` in its
 root directory. `KIRIMASIM` is a shell variable used by this manual; kirimasim
@@ -89,19 +89,19 @@ The remaining examples assume the repository root is your working directory.
 
 A GitHub Actions workflow can install a release's archive with the setup
 action that the same tag carries, and then run `kirimasim` from `PATH`.
-This example runs the counter included in 0.7.3.
+This example runs the counter included in 0.7.4.
 
 ```yaml
 - id: kirimasim
-  uses: kurochan001/kirimasim/setup@v0.7.3
+  uses: kurochan001/kirimasim/setup@v0.7.4
   with:
-    version: '0.7.3'
+    version: '0.7.4'
 - run: |
     EXAMPLE="${{ steps.kirimasim.outputs.path }}/share/kirimasim/examples/user_manual"
     kirimasim --top=tb -I "$EXAMPLE/include" "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv"
 ```
 
-`version` takes a release such as `0.7.3` or `v0.7.3`, or `latest`, the
+`version` takes a release such as `0.7.4` or `v0.7.4`, or `latest`, the
 default. The action runs on Linux x86-64 runners with glibc 2.38 or later,
 such as `ubuntu-24.04`, and on macOS 14 or later on arm64 runners. It checks the archive
 against the release's SHA-256 sums before unpacking it, and gives the version
@@ -253,7 +253,7 @@ From 0.6.2, the [format-1 limits](REFERENCE_MANUAL.md#saved-sir) are 256 MiB eac
 
 ### Choose between the VM and native C++
 
-Start with the default VM (`--tier=vm`) for a small smoke test or while editing RTL between short runs. Try `--tier=native` when a run takes a long time or when many tests reuse the same design. A small circuit exercised for millions of cycles can benefit, while a large design that spends most of its time in VM processes may gain little.
+Start with the default VM (`--tier=vm`) for a small smoke test or while editing RTL between short runs. Try `--tier=native` when a run takes a long time or when many tests reuse the same design. A small circuit exercised for millions of cycles can benefit, while a large design that spends most of its time in VM processes may gain little. [What each kind of design gains](SPEEDUPS.md#what-this-means-for-your-design)
 
 On the first native run, kirimasim compiles eligible RTL and caches the resulting modules. Later runs reuse matching modules. A change to the generated code or compiler can require a new build. `--cache-dir=<directory>` selects the cache. By default kirimasim uses `$XDG_CACHE_HOME/kirimasim` if `XDG_CACHE_HOME` is set and nonempty, or `$HOME/.cache/kirimasim` otherwise.
 

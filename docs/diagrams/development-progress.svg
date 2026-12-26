@@ -2,7 +2,7 @@
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">kirimasim · Development progress</title>
-  <desc id="desc">P0–P7 are complete. Version 0.7.3 includes design inspection and line, branch, toggle, expression and FSM coverage. SPI passed all ten P7 timing checks. External UVM timing remains pending.</desc>
+  <desc id="desc">P0–P7, P15 and P16 are complete. Version 0.7.4 brings faster native execution, assertions on several clocks, tagged unions and nettypes, and the VPI object model. It also has design inspection, schematics and code coverage. External UVM timing remains pending.</desc>
   <style>
     text { font-family: Inter, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; fill: #172c37; }
     .title { font-size: 28px; font-weight: 700; }
@@ -15,49 +15,50 @@
   <rect x="1" y="1" width="678" height="623" rx="12" fill="#fcfdfb" stroke="#cdd8d9"/>
   <path d="M25 25v22" stroke="#007d69" stroke-width="4"/>
   <text x="38" y="47" class="title">Development progress</text>
-  <text x="655" y="44" class="date" text-anchor="end">2026-12-24</text>
+  <text x="655" y="44" class="date" text-anchor="end">2026-12-26</text>
   <rect x="24" y="69" width="204" height="48" rx="6" fill="#edf2f2"/>
   <path d="M37 93l4 4 7-9" fill="none" stroke="#385866" stroke-width="2.5"/>
-  <text x="56" y="99" class="phase">P0–P6</text>
+  <text x="56" y="99" class="phase">P0–P7</text>
   <text x="216" y="99" class="status" text-anchor="end">Complete</text>
   <rect x="238" y="69" width="204" height="48" rx="6" fill="#edf2f2"/>
   <path d="M251 93l4 4 7-9" fill="none" stroke="#385866" stroke-width="2.5"/>
-  <text x="270" y="99" class="phase">P7</text>
+  <text x="270" y="99" class="phase">P15–P16</text>
   <text x="430" y="99" class="status" text-anchor="end">Complete</text>
   <rect x="452" y="69" width="204" height="48" rx="6" fill="#d7f0e9"/>
   <circle cx="470" cy="93" r="5.5" fill="#007461"/>
-  <text x="484" y="99" class="phase">P8</text>
-  <text x="644" y="99" class="status active" text-anchor="end">M1 implemented</text>
-  <text x="25" y="150" class="section">Included in 0.7.3</text>
+  <text x="484" y="99" class="phase">P8, P14</text>
+  <text x="644" y="99" class="status active" text-anchor="end">M1 done</text>
+  <text x="25" y="150" class="section">New in 0.7.4</text>
   <path d="M24 162h632" stroke="#bdccce"/>
-  <text x="26" y="187" class="name">P8 M1 · Design inspection</text>
-  <text x="654" y="187" class="status" text-anchor="end">kirimasim inspect (text or JSON)</text>
-  <path d="M24 196h632" stroke="#dce4e4"/>
-  <text x="26" y="220" class="name">P12 M1–M5 · Code coverage</text>
-  <text x="654" y="220" class="status" text-anchor="end">Line, branch, toggle, expression, FSM</text>
-  <text x="25" y="263" class="section">P7 results</text>
-  <path d="M24 275h632" stroke="#bdccce"/>
-  <text x="26" y="301" class="name">UVM and testbench speed</text>
-  <text x="654" y="301" class="status active" text-anchor="end">W1–W5 complete · 10 SPI timings passed</text>
-  <path d="M24 311h632" stroke="#dce4e4"/>
-  <text x="26" y="335" class="name">Parallel execution</text>
-  <text x="654" y="335" class="status" text-anchor="end">M0–M5 complete · CVA6 measured</text>
-  <path d="M24 345h632" stroke="#dce4e4"/>
-  <text x="26" y="369" class="name">RTL performance</text>
-  <text x="654" y="369" class="status" text-anchor="end">Ibex and CVA6 met the P7 targets</text>
-  <path d="M24 379h632" stroke="#dce4e4"/>
-  <text x="25" y="407" class="section">Distribution and results</text>
-  <path d="M24 420h632" stroke="#bdccce"/>
-  <text x="26" y="446" class="name">0.7.3 archives</text>
-  <text x="654" y="446" class="status" text-anchor="end">Linux x86-64 and macOS arm64</text>
-  <path d="M24 456h632" stroke="#dce4e4"/>
-  <text x="26" y="480" class="name">Installation in GitHub Actions</text>
-  <text x="654" y="480" class="status" text-anchor="end">Setup action available from 0.6.2</text>
-  <path d="M24 490h632" stroke="#dce4e4"/>
-  <text x="26" y="514" class="name">Coverage files</text>
-  <text x="654" y="514" class="status" text-anchor="end">--result records coverage file hashes (SHA-256)</text>
-  <path d="M24 524h632" stroke="#dce4e4"/>
-  <rect x="24" y="540" width="632" height="60" rx="6" fill="#e5f4ef"/>
-  <text x="37" y="565" class="name active">UVM timing against another simulator is pending</text>
-  <text x="37" y="587" class="status">Verilator rejected two sequences. SPI data differed in Xezim.</text>
+  <text x="26" y="187" class="name">Native speed (P15)</text>
+  <text x="654" y="187" class="status active" text-anchor="end">Ibex −74%, CVA6 −79% instructions</text>
+  <path d="M24 197h632" stroke="#dce4e4"/>
+  <text x="26" y="220" class="name">Assertions (P16)</text>
+  <text x="654" y="220" class="status" text-anchor="end">Several clocks, checkers, expect</text>
+  <path d="M24 230h632" stroke="#dce4e4"/>
+  <text x="26" y="253" class="name">Language</text>
+  <text x="654" y="253" class="status" text-anchor="end">Tagged unions, nettypes, interconnect</text>
+  <path d="M24 263h632" stroke="#dce4e4"/>
+  <text x="26" y="286" class="name">VPI</text>
+  <text x="654" y="286" class="status" text-anchor="end">Statements, types, classes, assertions</text>
+  <path d="M24 296h632" stroke="#dce4e4"/>
+  <text x="25" y="327" class="section">Also included</text>
+  <path d="M24 339h632" stroke="#bdccce"/>
+  <text x="26" y="364" class="name">Design inspection (P8 M1)</text>
+  <text x="654" y="364" class="status" text-anchor="end">kirimasim inspect, --schematic (P14 M1)</text>
+  <path d="M24 374h632" stroke="#dce4e4"/>
+  <text x="26" y="397" class="name">Code coverage (P12 M1–M5)</text>
+  <text x="654" y="397" class="status" text-anchor="end">Line, branch, toggle, expression, FSM</text>
+  <path d="M24 407h632" stroke="#dce4e4"/>
+  <text x="25" y="438" class="section">Distribution</text>
+  <path d="M24 450h632" stroke="#bdccce"/>
+  <text x="26" y="475" class="name">0.7.4 archives</text>
+  <text x="654" y="475" class="status" text-anchor="end">Linux x86-64 and macOS arm64</text>
+  <path d="M24 485h632" stroke="#dce4e4"/>
+  <text x="26" y="508" class="name">GitHub Actions</text>
+  <text x="654" y="508" class="status" text-anchor="end">Setup action</text>
+  <path d="M24 518h632" stroke="#dce4e4"/>
+  <rect x="24" y="545" width="632" height="60" rx="6" fill="#e5f4ef"/>
+  <text x="37" y="570" class="name active">UVM timing against another simulator is pending</text>
+  <text x="37" y="592" class="status">Verilator rejected two sequences. SPI data differed in Xezim.</text>
 </svg>

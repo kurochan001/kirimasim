@@ -15,7 +15,7 @@ counter、bit query、メモリ、強度、VCD/FSTの小規模な例を`kirimasi
 既存シミュレータの実行手順を移す場合は[移行ガイド](PORTING.ja.md)を参照してください。
 ほかの資料は[ドキュメント案内](README.ja.md)から目的別に探せます。
 
-0.7.3 は既定で、静的アイランドを有効にした第1層の4状態 VM で実行します。`--tier=native`で対応するRTLを生成したC++で実行できます。実プロジェクトへの適用時は、使う構文の範囲を確認してください。[P1の対応一覧](P1_SUPPORT.ja.md)
+0.7.4 は既定で、静的アイランドを有効にした第1層の4状態 VM で実行します。`--tier=native`で対応するRTLを生成したC++で実行できます。実プロジェクトへの適用時は、使う構文の範囲を確認してください。[P1の対応一覧](P1_SUPPORT.ja.md)
 
 ## 目次
 
@@ -64,7 +64,7 @@ export KIRIMASIM="$PWD/build/release/src/driver/kirimasim"
 0.7.2 以降のアーカイブには、[kirimasim-unr](https://github.com/kurochan001/kirimasim-unr) の対応表を作る
 `bin/unr-targets` も入ります。測定に使うシミュレータと同じアーカイブのものを使ってください。
 
-[アーカイブと SHA-256 一覧](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.3)は一緒に取得してください。対象は glibc 2.38 以降の Linux x86-64 と macOS arm64（配布対象の下限 14.0）です。[検証環境](VALIDATION.ja.md#p7-checks)
+[アーカイブと SHA-256 一覧](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.4)は一緒に取得してください。対象は glibc 2.38 以降の Linux x86-64 と macOS arm64（配布対象の下限 14.0）です。[検証環境](VALIDATION.ja.md#p7-checks)
 
 チェックアウトがすでにある場合は、そのルートディレクトリで
 `cmake --preset release`から実行してください。`KIRIMASIM`は、このマニュアルで使う
@@ -88,19 +88,19 @@ native FST 出力は、この固定版 libfst を使います。
 ### CI でリリースを使う
 
 GitHub Actions のワークフローは、リリースのアーカイブを、同じタグにある setup
-action で入れてから、`PATH` 上の `kirimasim` を実行できます。次の例では 0.7.3 に付属するカウンタを実行します。
+action で入れてから、`PATH` 上の `kirimasim` を実行できます。次の例では 0.7.4 に付属するカウンタを実行します。
 
 ```yaml
 - id: kirimasim
-  uses: kurochan001/kirimasim/setup@v0.7.3
+  uses: kurochan001/kirimasim/setup@v0.7.4
   with:
-    version: '0.7.3'
+    version: '0.7.4'
 - run: |
     EXAMPLE="${{ steps.kirimasim.outputs.path }}/share/kirimasim/examples/user_manual"
     kirimasim --top=tb -I "$EXAMPLE/include" "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv"
 ```
 
-`version` には `0.7.3` や `v0.7.3` のようなリリース、または既定の `latest` を
+`version` には `0.7.4` や `v0.7.4` のようなリリース、または既定の `latest` を
 与えます。action が動くのは、`ubuntu-24.04` のような glibc 2.38 以降の Linux x86-64
 のランナーと、macOS 14 以降の arm64 のランナーです。アーカイブは展開する前にリリースの SHA-256
 の一覧と照合し、入れた版とアーカイブのディレクトリを出力 `version` と `path` で返します。
@@ -246,7 +246,7 @@ JSON に `tb` と `tb.dut` が現れます。カウンタだけを調べるに�
 
 ### VM と native の使い分け
 
-短い動作確認を1回だけ行うときや、RTL を変更しながら短いテストを繰り返すときは、既定の VM（`--tier=vm`）から始めると手軽です。1回のシミュレーションが長い場合や、多数のテストで同じ設計を使う場合は `--tier=native` を試してください。小さな回路でも数百万サイクル動かせば効果が出ることがあります。一方、大規模な設計でも、実行時間の大半を VM のプロセスが占める場合は短縮幅が小さくなります。
+短い動作確認を1回だけ行うときや、RTL を変更しながら短いテストを繰り返すときは、既定の VM（`--tier=vm`）から始めると手軽です。1回のシミュレーションが長い場合や、多数のテストで同じ設計を使う場合は `--tier=native` を試してください。小さな回路でも数百万サイクル動かせば効果が出ることがあります。一方、大規模な設計でも、実行時間の大半を VM のプロセスが占める場合は短縮幅が小さくなります。[設計の種類ごとの効果](SPEEDUPS.ja.md#どんな設計が速くなるか)
 
 native は初回に対応する RTL をコンパイルし、モジュールをキャッシュに保存します。2回目以降は条件が一致するモジュールを再利用します。生成コードやコンパイラが変わると再コンパイルが必要になることがあります。`--cache-dir=<ディレクトリ>` で保存先を選べます。省略時は `XDG_CACHE_HOME` に値があれば `$XDG_CACHE_HOME/kirimasim`、それ以外は `$HOME/.cache/kirimasim` を使います。
 

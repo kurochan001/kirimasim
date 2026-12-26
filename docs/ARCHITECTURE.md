@@ -76,7 +76,7 @@ A static island groups combinational processes that depend on each other. Each p
 
 [![Four processes in three levels. The ordinary path takes four processes from a queue. Level functions make three calls.](diagrams/static-island-levels.svg)](diagrams/static-island-levels.svg)
 
-Since 0.7.2, `--tier=native` generates one function for up to 64 processes of a level. A store in a level function marks the processes it wakes in a bit mask, so they do not pass through the queue. Version 0.7.3 leaves flip-flops, feedback loops, array elements, calls and signals wider than 64 bits out of these functions; the current source takes them in. The other path stays available, and the kernel chooses for each run of the island:
+Since 0.7.2, `--tier=native` generates one function for up to 64 processes of a level. A store in a level function marks the processes it wakes in a bit mask, so they do not pass through the queue. Since 0.7.4 these functions also hold flip-flops, feedback loops, array elements, calls and signals wider than 64 bits. The other path stays available, and the kernel chooses for each run of the island:
 
 | Situation | Path |
 | --- | --- |

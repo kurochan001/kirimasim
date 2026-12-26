@@ -2,12 +2,22 @@
 
 [English](README.md) · 日英で食い違う場合は英語版を正本とします。
 
-P1は11月15日に `241e6aaf` で完了と判定しました。0.7.3 は通常、第1層の4状態 VM で実行します。`--tier=native` で対応する RTL を生成した C++ で実行できます。P2 は SIR v1 と実行カーネルとの境界を確定し、P3 は 0.3.0 で Ibex/CoreMark の両目標を達成しました。0.4.0 で完了した P4 では、生成した C++ と VM が待機をまたいで動き、条件を満たす静的アイランドを融合して評価します。0.5.0 で完了した P5 では、UVM、DPI-C、制約付きランダム化、並行アサーション、機能カバレッジ、cocotb が使う VPI が加わりました。0.6.0 で完了した P6 では、`trireg` ネット、パルスの制御を含むモジュールパス、負の制限を含むタイミングチェック、パスとチェックの VPI、`$sdf_annotate` が加わりました。0.6.1 では、P6 の埋め込みの計画から、設計を SystemVerilog のホスト向けの DPI-C のライブラリにする `kirimasim lib-create` が加わりました。[埋め込みの計画](notes/p6-embedding-plan.ja.md)・[P6 受け入れの記録](notes/p6-acceptance-execution.ja.md)・[P5 終了の記録](notes/p5-exit.ja.md)・[P4 完了時の記録](notes/p4-exit.ja.md)・[P3 完了時の実測](BENCHMARKS.ja.md#p3-performance-targets)・[公開時の検証](VALIDATION.ja.md)・[P2 完了時の検証](notes/p2-runtime-review.ja.md)・[P1完了報告](notes/p1-m8-report.ja.md)・[変更履歴](../CHANGELOG.ja.md)
+P1は11月15日に `241e6aaf` で完了と判定しました。0.7.4 は通常、第1層の4状態 VM で実行します。`--tier=native` で対応する RTL を生成した C++ で実行できます。P2 は SIR v1 と実行カーネルとの境界を確定し、P3 は 0.3.0 で Ibex/CoreMark の両目標を達成しました。0.4.0 で完了した P4 では、生成した C++ と VM が待機をまたいで動き、条件を満たす静的アイランドを融合して評価します。0.5.0 で完了した P5 では、UVM、DPI-C、制約付きランダム化、並行アサーション、機能カバレッジ、cocotb が使う VPI が加わりました。0.6.0 で完了した P6 では、`trireg` ネット、パルスの制御を含むモジュールパス、負の制限を含むタイミングチェック、パスとチェックの VPI、`$sdf_annotate` が加わりました。0.6.1 では、P6 の埋め込みの計画から、設計を SystemVerilog のホスト向けの DPI-C のライブラリにする `kirimasim lib-create` が加わりました。[埋め込みの計画](notes/p6-embedding-plan.ja.md)・[P6 受け入れの記録](notes/p6-acceptance-execution.ja.md)・[P5 終了の記録](notes/p5-exit.ja.md)・[P4 完了時の記録](notes/p4-exit.ja.md)・[P3 完了時の実測](BENCHMARKS.ja.md#p3-performance-targets)・[公開時の検証](VALIDATION.ja.md)・[P2 完了時の検証](notes/p2-runtime-review.ja.md)・[P1完了報告](notes/p1-m8-report.ja.md)・[変更履歴](../CHANGELOG.ja.md)
 
-0.7.3 の[導入手順](USER_MANUAL.ja.md#ビルドとバージョンの確認)、[設計照会](USER_MANUAL.ja.md#階層を調べる)、[並列実行](FAQ.ja.md#does-it-use-more-than-one-thread)、[コードカバレッジ](USER_MANUAL.ja.md#code-coverage)を確認できます。[P7 の検証](notes/p7-exit.ja.md)と [main の未リリースの変更](../CHANGELOG.ja.md)は別に記録しています。
+0.7.4 の[導入手順](USER_MANUAL.ja.md#ビルドとバージョンの確認)、[設計照会](USER_MANUAL.ja.md#階層を調べる)、[並列実行](FAQ.ja.md#does-it-use-more-than-one-thread)、[コードカバレッジ](USER_MANUAL.ja.md#code-coverage)を確認できます。[P7 の検証](notes/p7-exit.ja.md)と [main の未リリースの変更](../CHANGELOG.ja.md)は別に記録しています。
 
 
 固定188プローブでは11月19日のslang更新で密なUDPの例が通り、devビルドで187件を評価しました。必須範囲の不足は0件、対象外は `real_net` のみです。[プローブの比較](measurements/2026-11-19/slang-e81bcd25-probes.json)
+
+0.7.4 の新しい点：
+
+| 変更 | 読むところ |
+| --- | --- |
+| ネイティブ実行が数倍速くなった | [速くするためにしたこと](SPEEDUPS.ja.md)、[P15 の終了記録](notes/p15-exit.ja.md) |
+| 任意のクロック、複数のクロック、手続きの中で動くアサーションと、チェッカー | [機能の一覧](P1_FEATURES.ja.md#並行プロパティのクロック)、[P16 の終了記録](notes/p16-exit.ja.md) |
+| VPI で読める、設計の文、型、クラス、アサーション、接続 | [VPI の仕様](spec/VPI_SPEC.ja.md) |
+| `inspect --schematic` が書くモジュールのグラフ | [照会のモデル](spec/INTROSPECTION_SPEC.ja.md) |
+| そのほか | [変更履歴](../CHANGELOG.ja.md) |
 
 0.7.3 の新しい点：
 
@@ -115,7 +125,7 @@ P1は11月15日に `241e6aaf` で完了と判定しました。0.7.3 は通常�
 
 制約内の `$countones` に対応し、[SPI 転送試験](notes/p7-uvm-workloads.ja.md#再実行2026-12-11)で MOSI と MISO の照合が各 5 件成功しました。SPI の試験をもとに、[参照の走査を高速化](https://github.com/kurochan001/kirimasim/commit/c6069a4357c905048d8514a5a2cb1bc921a36f9b)し、[大規模な設計のカバレッジ出力を修正](https://github.com/kurochan001/kirimasim/commit/0e6d4da2f79310546eb9ac5f0339f830dbd56787)しました。[P7 の基準測定](notes/p7-uvm-baseline.ja.md)に W1〜W5 の背景を、[ベンチマーク結果](BENCHMARKS.ja.md#p7-spi-avip)に SIR の保存と再利用を含む 5 項目の測定内容をまとめています。
 
-[P15 計画](notes/p15-fewer-events-plan.ja.md)は同期 RTL を対象とします。[M0 の測定記録](notes/p15-m0-measurements.ja.md)と[実装状況](notes/p15-fewer-events-plan.ja.md)を参照してください。[M5 の報告](measurements/2026-12-19/p7-exit/README.ja.md)で CVA6 の並列実行と独立したテストの処理量を測りました。
+[P15 計画](notes/p15-fewer-events-plan.ja.md)は同期 RTL を対象とします。結果、代償、残っているものは[終了記録](notes/p15-exit.ja.md)にあります。[M0 の測定記録](notes/p15-m0-measurements.ja.md)と[実装状況](notes/p15-fewer-events-plan.ja.md)も参照してください。[M5 の報告](measurements/2026-12-19/p7-exit/README.ja.md)で CVA6 の並列実行と独立したテストの処理量を測りました。
 
 [P6 のスイッチレベルのモデル化、モジュールパス、タイミングチェックの計画](notes/p6-timing-plan.ja.md)（2026-12-05 に作成し、同日承認）は、P6 のうち待たずに始められる部分で、セルライブラリのパス、パルス制御、タイミングチェックを持つゲートレベルのネットリストと、電荷保持を扱います。[P6 の埋め込みの計画](notes/p6-embedding-plan.ja.md)（2026-12-06 に作成し、同日承認）は `lib-create` を扱います。設計の一部を、ほかのシミュレータが DPI-C で呼ぶライブラリにコンパイルし、4 値のポートを持つラッパーを生成します。[P4 以降の進め方のレビュー](notes/p4-onward-review-2026-11-29.ja.md)（2026-11-29 承認）は、P4〜P11 をまとめて見て、残っている速度差がどこにあるか、作業と承認の順序、計画の間の抜けを記載しています。そこから 3 つの提案書が出ています（いずれも 2026-11-29 承認）。P4 の[領域の 4 つの調査](notes/p4-region-censuses-proposal.ja.md)、P5.0 の[最小の UVM の前の棚卸し](notes/p5-uvm-inventory-proposal.ja.md)、P10 M1 の[結果ファイル](notes/p10-m1-proposal.ja.md)です。
 

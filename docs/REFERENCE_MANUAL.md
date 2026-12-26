@@ -2,7 +2,7 @@
 
 [日本語](REFERENCE_MANUAL.ja.md) · The English version is authoritative when the versions differ.
 
-This manual describes the command-line interface and runtime behavior of release 0.7.3. See the [P1 support inventory](P1_SUPPORT.md) for tested language forms.
+This manual describes the command-line interface and runtime behavior of release 0.7.4. See the [P1 support inventory](P1_SUPPORT.md) for tested language forms.
 For later fixes on `main`, see the [unreleased changes](../CHANGELOG.md#unreleased).
 For installation and a guided first run, use the [User Manual](USER_MANUAL.md).
 

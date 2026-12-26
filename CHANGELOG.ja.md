@@ -9,6 +9,10 @@
 
 ## [Unreleased]（未リリース）
 
+## [0.7.4] - 2026-12-26
+
+この版では、ネイティブ実行を数倍速くしました。また、任意のクロックと複数のクロックのアサーション、チェッカー、タグ付き共用体、ユーザー定義のネット型、拡張 VCD ファイル、VPI のオブジェクトモデルの大部分を加えました。
+
 ### 追加
 
 - 並行プロパティを、どのクロッキングイベントでも実行できます。`negedge`、`edge`、値の変化、`iff`、項のリスト、名前付きイベント、クロッキングブロック、`$global_clock` に対応しました。`#1step` でサンプルするクロッキングブロックの入力をオペランドに書くことも、クロッキングブロックの中でプロパティとシーケンスを宣言することもできます（14.3、14.14、16.5、16.16、16.18）。
@@ -1047,7 +1051,8 @@ P2 が完了し、P3 のネイティブ実行が使えるようになりまし�
 
 - 同時に生きている process を多数作る時間が、その数の 2 乗で増えなくなりました。新しい変数の組を作るたびに、空きの一覧を丸ごと移していました。遅延を待つ子を 4,000,000 個作る場合、release build で 16 秒かかっていたものが 6.7 秒になります。
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.3...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.4...HEAD
+[0.7.4]: https://github.com/kurochan001/kirimasim/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/kurochan001/kirimasim/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/kurochan001/kirimasim/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/kurochan001/kirimasim/compare/v0.7.0...v0.7.1

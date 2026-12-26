@@ -10,6 +10,10 @@ kirimasim の現在の状況は[README](../README.ja.md)にあります。この
 各区切りの詳しい記録は[P1の進捗](notes/p1-icarus-progress.ja.md)に、利用者から見た変更は
 [CHANGELOG](../CHANGELOG.ja.md)にあります。
 
+## 数倍速いネイティブ実行と P16（2026-12-26）
+
+[0.7.4](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.4) で、[P15](notes/p15-exit.ja.md) と [P16](notes/p16-exit.ja.md) が完了しました。ネイティブ実行のホスト命令数は、0.7.3 より Ibex で 74%、CVA6 で 79% 減りました（[各段階](SPEEDUPS.ja.md)）。アサーションは、複数のクロック、手続きの中、チェッカーで動きます。タグ付き共用体、ユーザー定義のネット型、拡張 VCD ファイル、VPI のオブジェクトモデルの大部分も加わりました。[変更履歴](../CHANGELOG.ja.md)
+
 ## macOS の実行ファイルの高速化とランダム化の拡張（2026-12-24）
 
 [0.7.3](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.3) では、macOS のアーカイブの実行ファイルを [ThinLTO と実行の記録](notes/release-pgo-proposal.ja.md)で最適化しました。最上位のパラメータを上書きする `-G` を加え、`randomize`、`randc`、連想配列の対応範囲を広げました。[変更履歴](../CHANGELOG.ja.md)
