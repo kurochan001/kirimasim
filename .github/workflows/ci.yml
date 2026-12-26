@@ -132,11 +132,14 @@ jobs:
   # how the nightly asan job found a reference into a table that lowering
   # had moved (2026-10-17). The nightly workflow runs them on macOS too.
   sanitizers:
-    name: sanitizers (linux, gcc, ${{ matrix.preset }})
+    name: sanitizers (linux, gcc, ${{ matrix.preset }}, ${{ matrix.part }} of 2)
     strategy:
       fail-fast: false
       matrix:
         preset: [asan, ubsan]
+        # Every second test each: all tests in one job come close to the six
+        # hours that a job may take.
+        part: [1, 2]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -166,7 +169,7 @@ jobs:
         run: cmake --build --preset ${{ matrix.preset }}
 
       - name: Test
-        run: ctest --preset ${{ matrix.preset }} --output-on-failure
+        run: ctest --preset ${{ matrix.preset }} -I ${{ matrix.part }},,2 --output-on-failure
 
   # The Context tests under ThreadSanitizer (RUNTIME_ABI.md 9.8; the tsan
   # preset builds and runs only them), with clang 23 as in build-test.
