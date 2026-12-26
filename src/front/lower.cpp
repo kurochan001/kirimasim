@@ -1290,10 +1290,19 @@ ignoredDirectives(const ast::Compilation& compilation) {
             if (trivia.kind != slang::parsing::TriviaKind::Directive) continue;
             const auto* directive = trivia.syntax();
             if (directive == nullptr) continue;
-            if (directive->kind == slang::syntax::SyntaxKind::DefaultDecayTimeDirective)
-                found.emplace_back(directive->sourceRange().start(), "default_decay_time");
-            else if (directive->kind == slang::syntax::SyntaxKind::DefaultTriregStrengthDirective)
-                found.emplace_back(directive->sourceRange().start(), "default_trireg_strength");
+            using S = slang::syntax::SyntaxKind;
+            const auto name = [&]() -> std::string_view {
+                switch (directive->kind) {
+                    case S::DefaultDecayTimeDirective: return "default_decay_time";
+                    case S::DefaultTriregStrengthDirective: return "default_trireg_strength";
+                    case S::DelayModeDistributedDirective: return "delay_mode_distributed";
+                    case S::DelayModePathDirective: return "delay_mode_path";
+                    case S::DelayModeUnitDirective: return "delay_mode_unit";
+                    case S::DelayModeZeroDirective: return "delay_mode_zero";
+                    default: return {};
+                }
+            }();
+            if (!name.empty()) found.emplace_back(directive->sourceRange().start(), name);
         }
     };
     for (const auto& tree : compilation.getSyntaxTrees()) {
@@ -1315,11 +1324,14 @@ void Lowerer::lower(const ast::RootSymbol& root) {
                                                           : 0;
     root_ = &root;
     // P6 M5 (UNSPECIFIED_BEHAVIOR.md O16): Annex E is informative; its
-    // charge directives are not applied.
+    // directives are not applied.
     for (const auto& [at, name] : ignoredDirectives(root.getCompilation()))
-        warning(at, "`" + std::string(name) +
-                        " is not applied; a trireg takes its charge strength and decay time "
-                        "from its declaration (IEEE 1800-2023 Annex E) [kirima-directive-ignored]");
+        warning(at, "`" + std::string(name) + " is not applied; " +
+                        (name.starts_with("delay_mode")
+                             ? "a module has the delays that it declares"
+                             : "a trireg takes its charge strength and decay time from its "
+                               "declaration") +
+                        " (IEEE 1800-2023 Annex E) [kirima-directive-ignored]");
     scanDisables(root);
     // Anonymous programs hold items that only programs use (24.6).
     for (const ast::CompilationUnitSymbol* unit : root.compilationUnits) {

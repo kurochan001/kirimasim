@@ -335,7 +335,7 @@ MUTANTS = [
     ('charge: tri1 inside dominates a trireg outside (Table 23-1)', 'src/front/lower.cpp', '"IeeeEeEEI",  // tri1', '"IeeeEeEEE",  // tri1'),
     ('charge: a dominating inner trireg gives its size', 'src/front/lower.cpp', 'design_.slot(root).charge = triregCharge(inner);', 'design_.slot(root).charge = 2;'),
     ('charge: a device starts a trireg net delay at x', 'src/front/lower_strength.cpp', 'connect(output.target);', 'if (design_.slot(output.target.slot).kind != sir::SlotKind::Trireg)\n                connectedBits[output.target.slot].push_back(output.target.lsb);'),
-    ('charge: the Annex E directives are reported', 'src/front/lower.cpp', 'found.emplace_back(directive->sourceRange().start(), "default_decay_time");', 'static_cast<void>(0);'),
+    ('charge: the Annex E directives are reported', 'src/front/lower.cpp', 'case S::DefaultDecayTimeDirective: return "default_decay_time";', ''),
     ('charge: only a trireg slot has a charge (verifier)', 'src/sir/verify.cpp', 'if (trireg != (slot.charge != 0) || (slot.decay && !trireg) ||', 'if ((slot.decay && !trireg) ||'),
     ('charge: a trireg node is a trireg bit (verifier)', 'src/sir/verify.cpp', 'if ((node.kind == SlotKind::Trireg) != (slot.kind == SlotKind::Trireg))', 'if (false)'),
     # P6 M5 step 3: alias statements joined bit by bit (10.11).
@@ -10588,6 +10588,9 @@ MUTANTS = [
      "cb.target.kind == vpiClassVar)"),
     ("VPI: a removed callback on an event is called", "src/kernel/vpi.cpp",
      "i < cb.elements && cb.live; ++i)", "i < cb.elements; ++i)"),
+    # Annex E (O16, #416).
+    ("front: a delay mode is ignored without a word", "src/front/lower.cpp",
+     'case S::DelayModePathDirective: return "delay_mode_path";', ""),
 ]
 
 

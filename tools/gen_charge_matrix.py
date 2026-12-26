@@ -346,6 +346,17 @@ def warned():
     trireg.drive(20 * TICK, ref.Z)
     yield ('directives', source, sample_lines('d', trireg, 60),
            ['`default_decay_time ' + DIRECTIVE, '`default_trireg_strength ' + DIRECTIVE])
+    modes = ('distributed', 'path', 'unit', 'zero')
+    source = '`timescale 1ns/100ps\n' + ''.join(
+        f'`delay_mode_{mode}\nmodule {mode}_m(output y, input a);\n  and #5 (y, a, a);\nendmodule\n'
+        for mode in modes)
+    source += ('module top;\n  reg a = 0;\n  wire [3:0] y;\n'
+               + ''.join(f'  {mode}_m u{i}(y[{i}], a);\n' for i, mode in enumerate(modes))
+               + '  initial begin\n    #10 a = 1;\n    #4 $display("%b", y);\n'
+                 '    #2 $display("%b", y);\n  end\nendmodule\n`delay_mode_zero\n')
+    yield ('delay_modes', source, ['0000', '1111'],
+           [f'`delay_mode_{mode} is not applied; a module has the delays that it declares '
+            '(IEEE 1800-2023 Annex E) [kirima-directive-ignored]' for mode in (*modes, 'zero')])
 
 
 def unsupported():
