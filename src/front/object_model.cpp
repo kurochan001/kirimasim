@@ -704,6 +704,7 @@ private:
         rows_[row].scope = type.isAlias() || type.isEnum() || shape.isStruct() || shape.isUnion()
                                ? holder(type)
                                : kNoRow;
+        if (shape.isIntegral()) number(row, vpi::Signed, shape.isSigned());
         // Details 1 and 6: the name of a typedef, and what it is another name
         // of. What a typedef itself describes has no name of its own.
         if (type.isAlias()) {

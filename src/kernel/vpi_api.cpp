@@ -923,7 +923,7 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
             info.packedSelection = true;
             if (!info.packedRanges.empty()) info.packedRanges.erase(info.packedRanges.begin());
             info.type.width = width;
-            info.type.signedValue = false;
+            info.type.signedValue = h.signedElement(h.typeOf(handle));
             info.scalar = info.packedRanges.empty();
             if (info.scalar) {
                 info.kind = info.binding.net ? vpiNetBit : vpiRegBit;

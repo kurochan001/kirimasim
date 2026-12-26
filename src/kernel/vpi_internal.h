@@ -411,6 +411,9 @@ struct Vpi::Impl {
     std::uint32_t typeOf(vpiHandle);
     /// That of the type without its leftmost dimension.
     std::uint32_t elementOf(vpiHandle);
+    /// Whether an element of a packed array, by the row of the array's type, is
+    /// signed: its type is, and is not only a part of a signed vector (7.4.1).
+    bool signedElement(std::uint32_t array) const;
     /// The ranges or the members of a typespec, in order.
     std::vector<std::uint32_t> typeParts(std::uint32_t type, int kind) const;
     std::pair<std::int64_t, std::int64_t> bounds(std::uint32_t range) const;

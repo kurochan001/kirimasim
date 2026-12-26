@@ -668,6 +668,12 @@ add_test(NAME cli/vpi_literals
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_literals PROPERTIES LABELS Cli TIMEOUT 180)
 
+# IEEE 1800-2023 6.19.4, 37.17: VPI gives an enumeration the bounds of its base type.
+add_test(NAME cli/vpi_bounds
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_bounds_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_bounds PROPERTIES LABELS Cli TIMEOUT 180)
+
 add_test(NAME cli/vpi_next_time
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_next_time_tests.py
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})

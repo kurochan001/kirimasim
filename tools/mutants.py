@@ -125,8 +125,8 @@ MUTANTS = [
     ('wildcard function dependencies: called bodies do not require observers', 'src/front/lower.cpp', 'if (!wildcard && !comb) {', 'if (!comb) {'),
     ('wildcard function dependencies: actual container reads remain rejected', 'src/front/lower.cpp', 'if (heapRead) report(at, "implicit sensitivity to dynamic container values");', 'if (false && heapRead) report(at, "implicit sensitivity to dynamic container values");'),
     ('VPI packed bits: selected values do not inherit parent signedness', 'src/kernel/vpi_api.cpp',
-     'info.type.signedValue = false;\n            info.scalar = info.packedRanges.empty();',
-     'info.scalar = info.packedRanges.empty();'),
+     'info.type.signedValue = h.signedElement(h.typeOf(handle));\n            info.scalar',
+     'info.scalar'),
     ('class implicit bodies: comb bodies execute objects', 'src/sir/class_observation.cpp', 'case ProcessKind::Comb:\n            case ProcessKind::Latch:', 'case ProcessKind::Comb: observers[i] = true; break;\n            case ProcessKind::Latch:'),
     ('class implicit bodies: latch bodies execute objects', 'src/sir/class_observation.cpp', 'case ProcessKind::Comb:\n            case ProcessKind::Latch:\n            case ProcessKind::Ff:', 'case ProcessKind::Comb: break;\n            case ProcessKind::Latch: observers[i] = true; break;\n            case ProcessKind::Ff:'),
     ('class implicit bodies: receiver bindings are not triggers', 'src/front/lower.cpp', 'if (b_.actions == 0 && b_.classReferenceDepth == 0)', 'if (b_.actions == 0)'),
@@ -10571,6 +10571,12 @@ MUTANTS = [
      "    return shape.isEnum() ? ", "    return shape.isVoid() ? "),
     ("front: a one-bit vector in a frame is a scalar", "src/front/object_model.cpp",
      "baseType(shape).isScalar();", "shape.getBitWidth() == 1;"),
+    # The sign of an element of a packed array (7.4.1, #414).
+    ("VPI: every element of a packed array is unsigned", "src/kernel/vpi_api.cpp",
+     "info.type.signedValue = h.signedElement(h.typeOf(handle));",
+     "info.type.signedValue = false;"),
+    ("VPI: an element of a signed vector is signed", "src/kernel/vpi_aggregate.cpp",
+     "return array < model.size() && !isSigned(array) &&", "return array < model.size() &&"),
 ]
 
 

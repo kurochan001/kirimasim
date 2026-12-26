@@ -97,6 +97,14 @@ std::uint32_t Vpi::Impl::elementOf(vpiHandle handle) {
     return type < model.size() ? linked(model[type], vpiElemTypespec) : UINT32_MAX;
 }
 
+bool Vpi::Impl::signedElement(std::uint32_t array) const {
+    const auto isSigned = [&](std::uint32_t type) {
+        return type < model.size() && numbered(model[type], vpiSigned).value_or(0) != 0;
+    };
+    return array < model.size() && !isSigned(array) &&
+           isSigned(linked(model[array], vpiElemTypespec));
+}
+
 std::uint32_t Vpi::Impl::typespecMember(const Object& object) {
     if (object.member != UINT32_MAX || object.kind != Kind::Object || !object.parent)
         return object.member;
