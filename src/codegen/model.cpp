@@ -8,6 +8,7 @@
 #include "kirimasim/sir/constant_index.h"
 #include "kirimasim/sir/frame_layout.h"
 #include "kirimasim/sir/process_policy.h"
+#include "kirimasim/sir/static_condition.h"
 #include "kirimasim/sir/violations.h"
 #include "known_values.h"
 
@@ -1203,6 +1204,16 @@ private:
                 const auto x = wide(0), y = wide(1);
                 return word("packed_product(" + dest() + x + "," + y);
             }
+            case Op::Div:
+            case Op::Mod: {
+                const auto words = (std::size_t{width} + 63) / 64;
+                if (scalar(in.type) || in.type.width != width || !alike() || words > 64)
+                    return false;
+                const auto x = wide(0), y = wide(1);
+                return word("packed_divide<" + std::to_string(in.op == Op::Mod) + "," +
+                            std::to_string(words) + ">(" + dest() + x + "," + y + "," +
+                            std::to_string(sign));
+            }
             case Op::Neg:
                 if (scalar(in.type) || in.type.width != width) return false;
                 return word("packed_sum<true>(" + dest() + "nullptr," + wide(0));
@@ -2120,6 +2131,31 @@ private:
             emitProbeFailure();
         return true;
     }
+    // $countbits (20.9): the control bits name the values to count.
+    bool countBits(const sir::Instr& in) {
+        const auto& counted = in.operands[1];
+        if (!sir::isIntegral(type(counted))) return false;
+        unsigned fixed = 0;  // By value: 0, 1, z and x.
+        std::string chosen;
+        for (const auto& control : std::span(in.operands).subspan(2)) {
+            if (const auto c = constantOf(control)) {
+                fixed |= 1U << ((c->aWords.front() & 1U) |
+                                (c->bWords.empty() ? 0 : c->bWords.front() & 1U) << 1U);
+                continue;
+            }
+            const auto v = value(control, true);
+            chosen.append("|1U<<((").append(v).append(".a&1U)|(").append(v).append(".b&1U)<<1U)");
+        }
+        const auto width = type(counted).width;
+        out_ << "  { const unsigned which=" << fixed << "U" << chosen << "; ";
+        const auto words =
+            scalar(type(counted)) ? std::string{"words"} : packedOperand(counted, "words");
+        if (scalar(type(counted)))
+            out_ << "const W4 v=" << value(counted) << "; const uint64_t words[]={v.a,v.b}; ";
+        out_ << "t[" << in.result.index() << "]={packed_count(" << words << "," << width
+             << ",which),0}; }\n";
+        return true;
+    }
     bool instruction(const sir::Instr& in) {
         if (in.op == Op::CodeExpr) {
             emitExpressionHit(in);
@@ -2131,6 +2167,7 @@ private:
         }
         if (in.op == Op::ReportDefer) return emitViolation(in);
         if (in.op == Op::Call) return emitCall(in);
+        if (sir::countsBits(in)) return countBits(in);
         if (in.result != sir::kNone && (readAlias_[in.result.index()] != in.result.index() ||
                                         folded_.contains(in.result.index())))
             return true;
@@ -2165,6 +2202,8 @@ private:
                     case Op::Add:
                     case Op::Sub:
                     case Op::Mul:
+                    case Op::Div:
+                    case Op::Mod:
                     case Op::Neg:
                     case Op::Shl:
                     case Op::Shr:
@@ -3356,6 +3395,64 @@ void packed_product(uint64_t* dst,const uint64_t* x,const uint64_t* y,unsigned w
         }
     }
     dst[2*n-2]&=mask(width-64*(n-1));
+}
+// The quotient or the remainder, whose sign is that of x: by digits of 32 bits
+// for a short divisor, and else bit by bit.
+template<bool Remainder,unsigned Words>
+void packed_divide(uint64_t* dst,const uint64_t* x,const uint64_t* y,bool sign,unsigned width,
+        bool two) {
+    if (packed_doubt(x,y,width)) return packed_unknown(dst,width,two);
+    const uint64_t last=mask(width-64*(Words-1));
+    const auto magnitude=[&](uint64_t* out,const uint64_t* in,unsigned step,bool negative) {
+        uint64_t carry=negative;
+        for (unsigned i=0;i<Words;++i) {
+            out[i*step]=(negative ? ~in[2*i] : in[2*i])+carry;
+            carry&=out[i*step]==0;
+        }
+        out[(Words-1)*step]&=last;
+    };
+    const bool minus=sign && bitAt(x,2,width-1), other=sign && bitAt(y,2,width-1);
+    uint64_t left[Words], by[Words], rest[Words]={}, high=0;
+    magnitude(left,x,1,minus);
+    magnitude(by,y,1,other);
+    for (unsigned i=1;i<Words;++i) high|=by[i];
+    if (!high && !by[0]) return packed_unknown(dst,width,two);
+    if (!high && by[0]>>32==0) {
+        for (unsigned i=Words;i--;) {
+            const uint64_t upper=rest[0]<<32|left[i]>>32;
+            const uint64_t lower=upper%by[0]<<32|(left[i]&0xffffffffU);
+            left[i]=upper/by[0]<<32|lower/by[0];
+            rest[0]=lower%by[0];
+        }
+    } else {
+        for (unsigned bit=width;bit--;) {
+            for (unsigned i=Words;--i;) rest[i]=rest[i]<<1|rest[i-1]>>63;
+            rest[0]=rest[0]<<1|(left[bit/64]>>bit%64&1U);
+            unsigned at=Words-1;
+            while (at && rest[at]==by[at]) --at;
+            const uint64_t one=uint64_t{1}<<bit%64;
+            left[bit/64]&=~one;
+            if (rest[at]<by[at]) continue;
+            left[bit/64]|=one;
+            uint64_t borrow=0;
+            for (unsigned i=0;i<Words;++i) {
+                const uint64_t less=rest[i]-by[i], next=(rest[i]<by[i])|(less<borrow);
+                rest[i]=less-borrow;
+                borrow=next;
+            }
+        }
+    }
+    uint64_t result[2*Words]={};
+    for (unsigned i=0;i<Words;++i) result[2*i]=Remainder ? rest[i] : left[i];
+    magnitude(dst,result,2,Remainder ? minus : minus!=other);
+    for (unsigned i=0;i<Words;++i) dst[2*i+1]=0;
+}
+uint64_t packed_count(const uint64_t* x,unsigned width,unsigned which) {
+    uint64_t n=0;
+    for (unsigned bit=0;bit<width;bit+=64)
+        n+=countBits4({x[bit/64*2],x[bit/64*2+1]},width-bit<64 ? width-bit : 64,which&1U,
+            which>>1&1U,which>>2&1U,which>>3&1U);
+    return n;
 }
 template<bool Left,bool Sign>
 void packed_shift(uint64_t* dst,const uint64_t* x,W4 amount,unsigned width,bool two) {

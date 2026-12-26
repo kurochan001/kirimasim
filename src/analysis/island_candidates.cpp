@@ -4,6 +4,7 @@
 #include "kirimasim/analysis/islands.h"
 #include "kirimasim/sir/constant_index.h"
 #include "kirimasim/sir/monitor_reads.h"
+#include "kirimasim/sir/static_condition.h"
 
 #include <algorithm>
 #include <map>
@@ -102,7 +103,8 @@ void inspectBody(const sir::Design& d, const auto& body, bool callee, IslandCand
                     (operand.kind == Operand::Kind::Temp && heapValue(temps[operand.id])))
                     reason(row, Reason::HeapValue);
             }
-            if (op == Op::Syscall || op == Op::Monitor || op == Op::Strobe)
+            const bool pure = sir::countsBits(in);
+            if ((op == Op::Syscall && !pure) || op == Op::Monitor || op == Op::Strobe)
                 reason(row, Reason::SystemTask);
             if (op == Op::ReportCall || op == Op::ReportCallNamed || op == Op::ReportCancel)
                 reason(row, Reason::ReportQueue);
@@ -115,7 +117,7 @@ void inspectBody(const sir::Design& d, const auto& body, bool callee, IslandCand
                 op == Op::DisableFork || op == Op::DisableTask || op == Op::Trigger ||
                 op == Op::TriggerNb || op == Op::OverrideStart || op == Op::OverrideStop ||
                 op == Op::StoreRef || op == Op::StoreRefElem || op == Op::StoreRefBits ||
-                (callee &&
+                (callee && !pure &&
                  (op == Op::Syscall || sir::postponedAccess(d, in) != sir::PostponedAccess::Local)))
                 reason(row, Reason::SideEffectCall);
             if (op == Op::Store || indexed(op)) slotAccess(d, in, temps, row, dynamicRanges);

@@ -4859,9 +4859,8 @@ private:
                                     const bool cast = sampledCast && (ins.op == Op::ContainerRead ||
                                                                       ins.op == Op::ContainerSize ||
                                                                       ins.op == Op::DesignError);
-                                    if (!staticIntegralConditionOp(ins.op) &&
-                                        !propertyBitCount(ins) && !propertyTime(ins) && !call &&
-                                        !cast)
+                                    if (!staticIntegralConditionOp(ins.op) && !countsBits(ins) &&
+                                        !propertyTime(ins) && !call && !cast)
                                         bad("concurrent property guard must be a pure integral "
                                             "expression");
                                     // Such a property takes a step later.

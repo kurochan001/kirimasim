@@ -190,18 +190,24 @@ class Random:
         if kind < 0.7:
             return f"({self.leaf(1)} ? {self.value(width, depth - 1)} : {self.value(width, depth - 1)})"
         if kind < 0.8:
-            return f"({self.value(width, depth - 1)} {self.r.choice('&|^+-*')} {self.value(width, depth - 1)})"
+            return f"({self.value(width, depth - 1)} {self.r.choice('&|^+-*&|^+-*&|^+-*/%')} {self.value(width, depth - 1)})"
         if kind < 0.85:
             if self.r.random() < 0.3:
                 return f"({self.leaf(width)} {self.r.choice(('<<', '>>', '>>>'))} {self.leaf(self.r.choice((1, 6, 8)))})"
             return f"{self.r.choice('~~-')}{self.leaf(width)}"
         if width == 1 and kind < 0.95:
             n = self.r.choice((8, 64, 65, 128, 140))
+            if kind < 0.86:
+                return f"{self.r.choice(('$onehot', '$onehot0', '$isunknown'))}({self.value(n, depth - 1)})"
             if kind < 0.88:
                 return f"({self.r.choice(('&', '|', '^', '~&', '~|', '~^', '!'))}{self.leaf(n)})"
             if kind < 0.91:
                 return f"({self.value(n, depth - 1)} {self.r.choice(('<', '<=', '>', '>=', '&&', '||'))} {self.value(n, depth - 1)})"
             return f"({self.value(n, depth - 1)} {self.r.choice(('==', '!=', '===', '!==', '==?', '!=?'))} {self.value(n, depth - 1)})"
+        if kind > 0.98:
+            n = self.r.choice((8, 64, 65, 140))
+            which = self.r.choice(("'1", "'x", "'z, 1'b0", "'x, 'z", self.leaf(1)))
+            return f"{width}'($countbits({self.value(n, depth - 1)}, {which}))"
         n = self.r.randrange(1, width + 1) if self.r.random() < 0.7 else self.r.randrange(width, width + 130)
         return f"{width}'({self.r.choice(('$signed', '$unsigned'))}({self.value(n, depth - 1)}))"
 
@@ -464,7 +470,8 @@ KEPT = {
                           "  assign o = w[199:136];", "level"),
     "part of a wide constant": ("localparam logic [199:0] W = {3{67'h2b3c4d5e6f7081923}};", "always_comb o = 64'(W[in[6:0] +: 8]);", "level"),
     "wide addition": ("logic [99:0] w;", "always_comb w = {in, in[35:0]} + 100'd3;\n  assign o = w[99:36];", "level"),
-    "wide division": ("logic [99:0] w;", "always_comb w = {in, in[35:0]} / 100'd3;\n  assign o = w[99:36];", "instruction div"),
+    "wide division": ("logic [99:0] w;", "always_comb w = {in, in[35:0]} / 100'd3;\n  assign o = w[99:36];", "level"),
+    "wide power": ("logic [99:0] w;", "always_comb w = {in, in[35:0]} ** in[1:0];\n  assign o = w[99:36];", "instruction pow"),
     "narrowed wide value": ("logic [99:0] w; assign w = {in, in[35:0]};", "always_comb o = 64'(8'(w) == in[7:0]);", "level"),
     "wide comparison": ("logic [99:0] w; assign w = {in, in[35:0]};", "always_comb o = 64'(w == {w[49:0], w[99:50]});", "level"),
 }

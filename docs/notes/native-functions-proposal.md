@@ -38,7 +38,8 @@ Most of what remains belongs to the test bench, not to the processor.
 | A `static` function, or one that calls itself | No |
 | A function that reads or writes a signal of the module | No |
 | `ref` arguments, unpacked arrays, `real`, strings, classes | No |
-| Division, remainder and power of values above 64 bits | No |
+| Division and remainder of values above 64 bits | [Since the same day](#division-and-bit-counts), up to 4,096 bits |
+| Power of values above 64 bits | No |
 
 A process that calls a function of the lower rows runs in the VM as before. The tier report names the function.
 
@@ -100,6 +101,22 @@ Host instructions per simulated cycle in native execution. Ibex runs 443,198 cyc
 | Ibex | 2 | 86,397 | 86,420 | 0.0% |
 
 The 28 daily circuits do not change (−0.1% to +0.1%). CVA6 needs fewer events, because one more process is a member of an island. The first build of CVA6's generated code takes 85 seconds of processor time, 3 more than before.
+
+## Division and bit counts
+
+Four of the 28 daily circuits still ran their loops in the VM after the [next step](shared-bodies-proposal.md). Three of them needed only two kinds of operation, which generated code now has:
+
+- **Bit counts.** `$countones`, `$onehot`, `$onehot0`, `$isunknown` and `$countbits` look like system tasks, but they only read their operands. A process or a function that calls them may now join a static island and be generated.
+- **Division and remainder above 64 bits.** A divisor of at most 32 bits divides word by word. Any other divisor goes bit by bit, as in the VM.
+
+| Circuit | Host instructions |
+| --- | ---: |
+| `fourstate_arith` | −83.2% |
+| `wide_divide` | −80.0% |
+| `fourstate_mix` | −59.2% |
+| the other 25 | −0.2% to +0.1% |
+
+Over the 28 circuits this is 14.2% fewer in the geometric mean. Random designs now contain these operations too, with signs, divisions by 0 and unknown bits, and thirteen new known mistakes are each caught by a test. The fourth circuit, `string_fmt`, formats a string in each round and stays in the VM.
 
 ## Next
 

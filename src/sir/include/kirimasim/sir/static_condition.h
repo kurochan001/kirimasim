@@ -66,7 +66,9 @@ inline bool staticIntegralConditionOp(Op op) {
     }
 }
 
-inline bool propertyBitCount(const Instr& in) {
+/// $countbits, and the functions that 20.9 defines by it. It reads only its
+/// operands, and its result is known.
+inline bool countsBits(const Instr& in) {
     return in.op == Op::Syscall && !in.operands.empty() &&
            in.operands.front().kind == Operand::Kind::Text &&
            in.operands.front().text == "$countbits";

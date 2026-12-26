@@ -75,6 +75,16 @@ FORMS = {
                            "f(g({V}[7:0]), g({V}[15:8]))"),
     "shifts and order": ("function automatic logic [7:0] f(logic signed [99:0] a, int n); logic signed [99:0] t = a >>> n; "
                          "return {t < a, t[70], |(a << n), ^t, &a, a >= 0, t == a, !t}; endfunction", "f({{{V}[35:0], {V}}}, {N})"),
+    "division": ("function automatic logic [63:0] f(logic [99:0] a, logic [3:0] n); logic [99:0] t = a / (n == 0 ? 100'd7 : {48'h0, a[99:48]}); "
+                 "return t[63:0] ^ 64'((a % {n, 30'h1}) >> 9) ^ 64'(a % {60'h0, n, 36'h0}); endfunction", "f({{36'h935bd0a71, {V}}}, 4'({N}))"),
+    "division with equal words": ("function automatic logic [63:0] f(logic [63:0] a); logic [191:0] t = {64'd2, a, 64'd3} % {64'd1, a, 64'd7}; "
+                                  "return t[191:128] ^ t[127:64] ^ t[63:0]; endfunction", "f({V})"),
+    "signed division": ("function automatic logic [63:0] f(logic signed [129:0] a, b, logic up); logic signed [129:0] t = up ? {1'b1, 129'b0} : a; "
+                        "return 64'(t / b) ^ 64'((t % b) >>> 5) ^ 64'(-t / -129'sd3) ^ 64'(t % 130'sd1099511627776) ^ 64'(a / 130'sd1); endfunction",
+                        "f({{{V}[1:0], {V}, ~{V}}}, {V}[2] ? -130'sd1 : $signed({{{V}[40:0], 9'h1}}), &{V}[1:0])"),
+    "bit counts": ("function automatic logic [31:0] f(logic [99:0] a, logic b); return {5'($countones(a)), 5'($countbits(a, 'x, 'z)), 7'($countbits(a, b)), "
+                   "7'($countbits(a[69:6], '0, b, '1)), $isunknown(a), $onehot(a[99:64]), $onehot0(a[70:60]), $onehot0(a), 4'($countbits(b, 1'bx))}; endfunction",
+                   "f({{{V}[35:0], {V}}}, {V}[4])"),
     "code after a return": ("function automatic logic [7:0] f(logic [7:0] a); if (a[7]) return 1; if (a[6]) begin f = 2; return f; end "
                             "f = a; return ~f; endfunction", "f({V}[7:0])"),
 }
@@ -317,7 +327,9 @@ KEPT = {
                                  "always_comb begin automatic logic [99:0] v; f(v, in); o0 = v[90:27]; end", "process-frame"),
     "counter as an output": ("function automatic void f(output int x, input int a); x = a + 1; endfunction",
                              "always_comb begin o0 = in; for (int i = 0; i < 9; i++) begin o0[i] = ~in[i]; f(i, i); end end", "process-frame"),
-    "division above 64 bits": ("function automatic logic [99:0] f(logic [99:0] a); return a / 7; endfunction", "always_comb o0 = f(in);", "call top.f"),
+    "power above 64 bits": ("function automatic logic [99:0] f(logic [99:0] a); return a ** a[1:0]; endfunction", "always_comb o0 = f(in);", "call top.f"),
+    "division above 4,096 bits": ("function automatic logic [4096:0] f(logic [4096:0] a); return a / 7; endfunction", "always_comb o0 = f(in);", "call top.f"),
+    "time in the function": ("function automatic logic [63:0] f(logic [63:0] a); return a ^ $time; endfunction", "always_comb o0 = f(in);", "side-effect-call system-task"),
     "long function": (f"function automatic logic [63:0] f(logic [63:0] t); {MANY} return t; endfunction", "always_comb o0 = f(in);", "level"),
     "too long a function": (f"function automatic logic [63:0] f(logic [63:0] t); {MANY} {MANY} return t; endfunction",
                             "always_comb o0 = f(in);", "call top.f"),

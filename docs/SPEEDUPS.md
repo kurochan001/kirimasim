@@ -29,6 +29,7 @@ Host instructions per simulated cycle do not depend on what else the computer do
 | [Wide signals and arrays](#wide-signals-and-arrays) | CVA6 27% fewer, Ibex 4% | Unreleased |
 | [Functions](#functions) in generated code | CVA6 11% fewer | Unreleased |
 | [Loops of the test bench](#loops-of-the-test-bench) in generated code | 35% fewer over 28 small circuits, up to 86% | Unreleased |
+| [Bit counts and wide division](#bit-counts-and-wide-division) in generated code | 14% fewer over the 28 circuits, up to 83% | Unreleased |
 | [Start of large netlists](#start-of-large-netlists) | 35 s became 0.5 s for 12,000 cells | Unreleased |
 
 "Unreleased" is on `main` and not yet in a release. Every step of the table adds to the ones above it, and each gain is against the state just before the step.
@@ -139,6 +140,10 @@ Generated code could call only small functions. It now also has functions with l
 
 The steps before were chosen by Ibex and CVA6, whose work is in the RTL. In 12 of 28 small circuits nearly all of the work is a loop in an `initial` block, and one `$display` kept the whole block in the interpreter. Generated code and the interpreter now run such a block in turns. Eight circuits need less than half of the instructions. [Proposal and result](notes/shared-bodies-proposal.md)
 
+### Bit counts and wide division
+
+`$isunknown`, `$countones` and their relatives look like system tasks, and one of them kept its loop in the interpreter. So did a division above 64 bits. Both now run in generated code. [Result](notes/native-functions-proposal.md#division-and-bit-counts)
+
 ### Start of large netlists
 
 The preparation of a flat netlist compared every cell with every other one in several places. For 12,000 cells with `specify` blocks, `--dump-sir=1` took 35 s of processor time and now takes 0.5 s.
@@ -166,7 +171,7 @@ A faster path must give the same result as the reference path. Each step passes 
 
 ## What is next
 
-- **System functions such as `$isunknown`,** and division above 64 bits. They keep the loops of four small circuits in the interpreter.
+- **Registers with many readers.** Level functions take the flip-flops of a clock only from four on. With fewer, an assignment wakes its readers one by one, which is most of the time of a multiplier of 5,888 gates between two registers.
 - **Functions that read signals,** and clocks that are bits of a wide signal.
 - **Groups with one test for several processes,** and shared code for equal instances ([plan](notes/p15-fewer-events-plan.md)).
 

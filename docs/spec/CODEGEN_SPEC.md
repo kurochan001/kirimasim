@@ -42,7 +42,7 @@ The first rule was approved on 2026-10-19, the rest on 2026-11-14 ([proposal](..
 | `side-effect-call` | it calls a subroutine with side effects. An output or inout argument that an automatic subroutine copies back to a local of its caller is not one (changed 2026-12-26) |
 | `net-resolver` | it is a `cont` that carries `netResolver` (SIR_SPEC.md 7.1) |
 | `heap-value` | it reads or writes a value on the heap: a string, a dynamic array, a queue or an object |
-| `system-task` | it calls a system task |
+| `system-task` | it calls a system task. Counting bits with `$countbits`, `$countones`, `$onehot`, `$onehot0` or `$isunknown` (20.9) only reads its operands and does not count (changed 2026-12-26) |
 | `dpi` | it calls a DPI subroutine |
 | `report-queue` | it queues the calls of deferred immediate assertions (SCHEDULER_SPEC.md 15). A report of a unique or priority violation does not count (changed 2026-12-26) |
 | `override-target` | it writes a slot that a procedural `assign` or `force` may target |
@@ -137,9 +137,13 @@ block, also as an element or a part at a run-time place. It may be
 concatenated, replicated, extended, truncated and converted between the
 state domains, selected by the conditional operator, combined bit by bit,
 and compared for equality. It may also be added, subtracted, multiplied,
-negated, shifted, compared for order, reduced to one bit, and used as a
-truth value. Any other operation on such a value, such as a division,
-keeps the body on the VM.
+negated, shifted, compared for order, reduced to one bit, used as a truth
+value and, up to 4,096 bits, divided. Any other operation on such a value,
+such as a power, keeps the body on the VM.
+
+A generated body may count bits (20.9) in a value of any width, also with
+a control bit that is known only at run time. Approved on 2026-12-26
+([result](../notes/native-functions-proposal.md#division-and-bit-counts)).
 
 ### Violations of unique and priority, and the items of casez (P15 M3)
 

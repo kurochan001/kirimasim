@@ -72,7 +72,7 @@ bool propertyFunction(const Design& design, SubroutineId root) {
                 } else if (ins.op == Op::Load || ins.op == Op::LoadElem ||
                            (!staticIntegralConditionOp(ins.op) && ins.op != Op::Fload &&
                             ins.op != Op::Fstore && ins.op != Op::CodeHit &&
-                            ins.op != Op::CodeExpr && !propertyBitCount(ins))) {
+                            ins.op != Op::CodeExpr && !countsBits(ins))) {
                     return false;
                 }
             }
