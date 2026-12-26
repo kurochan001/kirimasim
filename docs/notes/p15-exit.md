@@ -18,14 +18,14 @@ Both versions are builds without a profile, so the gain of the [profile in the m
 
 [![Ibex took 484,310 host instructions per cycle on 13 December, 313,655 with 0.7.3 and 76,907 now. That is below the rungs R1, R2 and R3 and above R4 at 13,000.](../diagrams/p15-ladder-2026-12-26.svg)](../diagrams/p15-ladder-2026-12-26.svg)
 
-One run of CoreMark on Ibex took 12.9 s of CPU time before and 3.5 s now. The host was busy during these two runs. Elapsed times are measured on a quiet host with the released 0.7.4 archive and go into [Performance measurements](../BENCHMARKS.md).
+One run of CoreMark on Ibex takes 1.54 s instead of 5.00 s in four-state mode, and 1.42 s instead of 4.93 s in two-state mode. These are [medians of seven runs](../BENCHMARKS.md#ibex-0-7-4) with ThinLTO and a profile, as in the released archives. The instruction counts here come from builds without a profile.
 
 ## Milestones
 
 | Milestone | Exit criterion | Result |
 | --- | --- | --- |
 | M0 | Published counts and the proposals for M1 and M2 | Done on December 12 ([measurements](p15-m0-measurements.md)) |
-| M1, wider regions | R1 on Ibex, at most 365,000 instructions per cycle, and 1.40% of Verilator's speed | **Met in 0.7.3**: 313,754, and [2.07%](../BENCHMARKS.md#ibex-2026-12-26) |
+| M1, wider regions | R1 on Ibex, at most 365,000 instructions per cycle, and 1.40% of Verilator's speed | **Met in 0.7.3**: 313,754, and [2.07%](../BENCHMARKS.md#ibex-2026-12-26). Now 76,887, and [7.3%](../BENCHMARKS.md#ibex-0-7-4) |
 | M2, one entry per clock edge | R2 on Ibex, at most 175,000 | **Met**: 90,257 after the [step for flip-flops](clocked-level-functions-proposal.md) |
 | M3, compact bodies | R3 on Ibex, at most 90,000 | **Met**: 76,887 in two-state and 82,411 in four-state mode |
 | M4, whole active ranges | R4 on Ibex, at most 13,000, or a recorded reason why the rest lies outside the event path | Not built. The [reason](#why-r4) is below |

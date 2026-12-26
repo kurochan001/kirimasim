@@ -363,13 +363,11 @@ kernel がスケジューリングと値演算を持ち、全実行層で共有�
 
 **Ibex / CoreMark でのシミュレータ比較（2026-12-26）**
 
-kirimasim 0.7.3 を、測定日の最新版だった Xezim 0.11.8 と比べました。4 値の kirimasim native は **5.090 秒**で完走し、Xezim の標準のビルド（5.185 秒）とほぼ同じ速さでした。Xezim は JIT を使うと native より速い 4.519 秒で、プロファイルに基づく最適化（PGO）でビルドして事前コンパイル（AOT）で動かすと最も速く、**4.083 秒**（native の 1.25 倍の速度）でした。native は Icarus Verilog の 9.68 倍の速度です。2 値では native が 4.956 秒、Verilator が 0.103 秒でした。
+4 値の kirimasim 0.7.4 native は **1.541 秒**で完走しました。0.7.3（5.001 秒）の 3.25 倍、Icarus Verilog の 31.8 倍の速度です。測定日の最新版だった Xezim 0.11.8 は、標準のビルドで 5.194 秒、JIT で 4.514 秒でした。最も速い、プロファイルに基づく最適化（PGO）でビルドして事前コンパイル（AOT）で動かす構成では 4.037 秒です。2 値の native は 1.419 秒でした。2 値では Verilator のほうがずっと速く、0.104 秒です。
 
-[![Ibex 上での CoreMark 1 反復の完走時間の中央値（2026 年 12 月 26 日）。4 値は Xezim 0.11.8 PGO + AOT 4.0831 秒、Xezim 0.11.8 JIT 4.5193 秒、kirimasim 0.7.3 native 5.0903 秒、Xezim 0.11.8 5.1845 秒、kirimasim 0.7.3 VM 15.6801 秒、Icarus 14.0 devel 49.2736 秒。2 値は Verilator 5.054 0.1027 秒、kirimasim 0.7.3 native 4.9557 秒、kirimasim 0.7.3 VM 15.5959 秒。](docs/diagrams/ibex-coremark-2026-12-26.ja.svg)](docs/BENCHMARKS.ja.md#ibex-2026-12-26)
+[![Ibex 上での CoreMark 1 反復の完走時間の中央値（2026 年 12 月 26 日）。4 値は kirimasim 0.7.4 native 1.5406 秒、Xezim 0.11.8 PGO + AOT 4.0368 秒、Xezim 0.11.8 JIT 4.5143 秒、kirimasim 0.7.3 native 5.0008 秒、Xezim 0.11.8 5.1937 秒、kirimasim 0.7.4 VM 15.3181 秒、Icarus 14.0 devel 48.9758 秒。2 値は Verilator 5.054 0.1039 秒、kirimasim 0.7.4 native 1.4187 秒、kirimasim 0.7.3 native 4.9323 秒、kirimasim 0.7.4 VM 15.2010 秒。](docs/diagrams/ibex-coremark-0.7.4.ja.svg)](docs/BENCHMARKS.ja.md#ibex-0-7-4)
 
-Apple M5 Max で、ビルドを除く起動から終了までの時間を各条件で 7 回測り、中央値を比較しました。すべての実行で 5 つの CRC が一致し、433,198 サイクルで完走しました。[測定条件、版、以前の結果](docs/BENCHMARKS.ja.md#ibex-2026-12-26)
-
-**0.7.4 はこの数値より速くなっています。** 同じ実行に要るホスト命令数が、0.7.3 より 74% 減りました（[変わったこと](docs/SPEEDUPS.ja.md#073-から-074-へ)）。0.7.4 のアーカイブで、この比較を測り直します。
+Apple M5 Max で、ビルドを除く起動から終了までの時間を各条件で 7 回測り、中央値を比較しました。すべての実行で 5 つの CRC が一致し、433,198 サイクルで完走しました。0.7.4 の実行ファイルは、アーカイブの公開前に、そのコミットから公開用と同じ手順でビルドしたものです。[測定条件、版、以前の結果](docs/BENCHMARKS.ja.md#ibex-0-7-4) · [0.7.4 が速くなった理由](docs/SPEEDUPS.ja.md#073-から-074-へ)
 
 **Ibex と CVA6 での CoreMark 実行時間（2026-12-19）**
 
