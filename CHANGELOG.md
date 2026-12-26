@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `always_comb` and `always_latch` that read a two-state member of a packed structure with four-state members no longer run again when stored x or z bits of the member become 0, as its value stays 0 (7.2.1, 9.2.2.2.1; #384). `always @*` waits for the whole structure and still runs.
+- An entry that comes or goes at an end of a queue or of an associative array takes the same time whatever the size. Before, the time to fill or empty one grew with the square of its entries. 100,000 entries take 84% to 97% fewer instructions, and keys in scattered order 69% fewer (#396).
 
 ## [0.7.4] - 2026-12-27
 

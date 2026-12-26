@@ -75,6 +75,7 @@ Host instructions per simulated cycle do not depend on what else the computer do
 | [Marks for later batches](#marks-for-later-batches) | Ibex 11% fewer | 0.7.4 |
 | [Netlists with path delays](#netlists-with-path-delays) | 94% fewer for a multiplier of 5,888 cells | 0.7.4 |
 | [Start of large netlists](#start-of-large-netlists) | 35 s became 0.5 s for 12,000 cells | 0.7.4 |
+| [Large queues and associative arrays](#large-queues-and-associative-arrays) | 84% to 97% fewer instructions with 100,000 entries | Unreleased |
 
 "Unreleased" is on `main` and not yet in a release. Every step of the table adds to the ones above it, and each gain is against the state just before the step.
 
@@ -201,6 +202,21 @@ A net that feeds a gate or a module path carries drive strengths, and its reader
 ### Start of large netlists
 
 The preparation of a flat netlist compared every cell with every other one in several places. For 12,000 cells with `specify` blocks, `--dump-sir=1` took 35 s of processor time and now takes 0.5 s.
+
+### Large queues and associative arrays
+
+Each new entry of a queue or an associative array moved the list of all entries to new memory, and each entry that came or went at the front moved all the others by one place. The time for n entries grew with the square of n, so that a memory model of 400,000 words took almost a minute to fill. The list now grows by half when it is full, and keeps room at its front ([#396](https://github.com/kurochan001/kirimasim/issues/396)).
+
+| 100,000 entries, interpreter | Instructions before | After | Change |
+| --- | ---: | ---: | ---: |
+| `q.push_back` | 4,405 million | 336 million | −92% |
+| `q.push_front` | 11,922 million | 335 million | −97% |
+| `q.push_back` and `q.pop_front` in turn, on a full queue | 20,098 million | 1,004 million | −95% |
+| New keys of an associative array in rising order | 4,837 million | 776 million | −84% |
+| The same in falling order | 12,398 million | 819 million | −93% |
+| The same in scattered order | 8,637 million | 2,697 million | −69% |
+
+The numbers include the start of the simulator and the filling of the full queue. Entries that go into the middle still move the shorter side of the list, which is why scattered keys gain less.
 
 ## Tried, and not kept or not useful yet
 

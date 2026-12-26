@@ -11,6 +11,7 @@
 
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/edge.h"
+#include "kirimasim/kernel/entry_list.h"
 
 namespace kirimasim::kernel {
 
@@ -82,12 +83,12 @@ std::optional<std::uint32_t> Scheduler::addProperty(PropertyBinding binding) {
             std::max(propertiesByEvent_.size(), std::size_t{occurs.back().index()} + 1));
     for (const auto event : occurs) {
         auto& entries = propertiesByEvent_[event.index()];
-        entries.reserve(entries.size() + 1);
+        reserveMore(entries);
     }
-    abortable_.reserve(abortable_.size() + 1);
+    reserveMore(abortable_);
     for (const auto slot : changes) {
         auto& entries = propertiesByInput_[slot.index()];
-        entries.reserve(entries.size() + 1);
+        reserveMore(entries);
     }
     const auto id = static_cast<std::uint32_t>(properties_.size());
     if (binding.site != UINT32_MAX) {

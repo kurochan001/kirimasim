@@ -11,6 +11,7 @@
 #include <stdexcept>
 
 #include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/entry_list.h"
 
 namespace kirimasim::kernel {
 namespace {
@@ -175,23 +176,23 @@ NbaEventRegistration Scheduler::registerNbaEvent(ProcessId origin, NbaTicket pay
             for (const auto key : keys) {
                 auto& list = index[key];
                 std::erase_if(list, [&](const auto ticket) { return !liveNbaEvent(ticket); });
-                list.reserve(list.size() + 1);
+                reserveMore(list);
             }
         };
         reserve(nbaEventSlots_, staged.slots);
         reserve(nbaEventNames_, staged.events);
         // Reserve every static dependency before publication. Dynamic reads
         // are captured by initialization, with the accepted owner already live.
-        heapMonitors_.reserve(heapMonitors_.size() + staged.monitors.size());
+        reserveMore(heapMonitors_, staged.monitors.size());
         for (const auto ref : staged.monitors) {
             const auto& monitor = monitors_[ref.id];
             for (const auto& part : monitor.spec.slots) {
                 auto& list = slotMonitors_[part.slot.index()];
-                list.reserve(list.size() + staged.monitors.size());
+                reserveMore(list, staged.monitors.size());
             }
             const auto reserveEvent = [&](EventId event) {
                 auto& list = events_[event.index()].monitors;
-                list.reserve(list.size() + staged.monitors.size());
+                reserveMore(list, staged.monitors.size());
             };
             for (const auto event : monitor.spec.events)
                 reserveEvent(event);

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "kirimasim/kernel/bits.h"
 #include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/entry_list.h"
 #include "kirimasim/kernel/format.h"
 #include "kirimasim/kernel/wide.h"
 #include "vpi_internal.h"
@@ -1315,7 +1316,7 @@ bool Vpi::Impl::observeSignal(int number) {
     struct sigaction actionInfo{};
     if (sigaction(number, nullptr, &actionInfo) != 0 || actionInfo.sa_handler != SIG_DFL)
         return false;
-    observedSignals.reserve(observedSignals.size() + 1);
+    reserveMore(observedSignals);
     sigset_t one, old;
     sigemptyset(&one);
     sigaddset(&one, number);

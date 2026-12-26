@@ -54,6 +54,7 @@
 #include "kirimasim/kernel/dpi_array.h"
 #include "kirimasim/kernel/dpi_task.h"
 #include "kirimasim/kernel/dump.h"
+#include "kirimasim/kernel/entry_list.h"
 #include "kirimasim/kernel/execution.h"
 #include "kirimasim/kernel/files.h"
 #include "kirimasim/kernel/format.h"
@@ -4588,7 +4589,7 @@ private:
         if (tooDeep(f, in)) return Exit::Error;
         const auto& ops = in.operands;
         const sir::Subroutine& s = d_.subroutines[ops[0].id];
-        f.calls.reserve(f.calls.size() + 1);
+        kernel::reserveMore(f.calls);
         Frame::TaskCall c;
         c.body = bodyOf(ops[0].asSubroutine());
         c.ownedSite = std::move(owned);

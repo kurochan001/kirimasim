@@ -24,6 +24,7 @@
 #include "kirimasim/kernel/dump.h"
 #include "kirimasim/kernel/dump_ports.h"
 #include "kirimasim/kernel/edge.h"
+#include "kirimasim/kernel/entry_list.h"
 #include "kirimasim/kernel/event_abi.h"
 #include "kirimasim/kernel/execution.h"
 #include "kirimasim/kernel/execution_abi.h"

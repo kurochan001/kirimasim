@@ -10,6 +10,7 @@
 
 #include "kirimasim/kernel/bits.h"
 #include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/entry_list.h"
 
 namespace kirimasim::kernel {
 
@@ -251,7 +252,7 @@ ClockingError Scheduler::addSampledInput(SlotBits source, SlotId current,
         subscribe([](auto& table, std::uint32_t id) {
             if (table.size() <= id) table.resize(std::size_t{id} + 1);
             auto& watchers = table[id];
-            watchers.reserve(watchers.size() + 1);
+            reserveMore(watchers);
         });
         const auto index = sampled_.size();
         sampled_.push_back({source, current, history, std::move(scratch)});
@@ -292,7 +293,7 @@ void Scheduler::prepareSampleChange(std::pmr::vector<LateChange>& changes, SlotI
 }
 
 void Scheduler::publishSampleChanges(std::pmr::vector<LateChange>& changes, std::size_t writes) {
-    lateChanges_.reserve(lateChanges_.size() + changes.size());
+    reserveMore(lateChanges_, changes.size());
     for (const auto& change : changes)
         std::ranges::copy(change.now, store_.element(change.slot, change.elem));
     counters_.increment(cWrites_, writes);

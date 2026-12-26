@@ -546,6 +546,11 @@ def banned_kernel(tmp: Path) -> None:
         ("unordered_include", "#include <unordered_map>", True),
         ("prose", "// a shared pointer would do; a function takes it", True),
         ("longer_name", "auto f = make_function<int>();", True),
+        ("reserve_one", "list.reserve(list.size() + 1);", False),
+        ("reserve_pointer", "at->reserve(at->size() + more);", False),
+        ("reserve_member", "events_[i].list.reserve(events_[i].list.size() + 1);", False),
+        ("reserve_half", "list.reserve(list.size() + std::max(n, list.size() / 2));", True),
+        ("reserve_other", "roots.reserve(other.size() + 1);", True),
     ]:
         for where in ("src/kernel", "src/vm"):
             root = tmp / ("banned_" + name + "_" + where.split("/")[1])

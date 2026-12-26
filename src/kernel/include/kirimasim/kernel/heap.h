@@ -14,6 +14,7 @@
 #include <string_view>
 #include <vector>
 
+#include "kirimasim/kernel/entry_list.h"
 #include "kirimasim/kernel/id.h"
 #include "kirimasim/kernel/objects.h"
 #include "kirimasim/kernel/urandom.h"
@@ -406,7 +407,7 @@ private:
     };
     struct Container {
         HeapTypeId type;
-        std::pmr::vector<CellToken> cells;
+        EntryList<CellToken> cells;
         CellToken fallback{};  ///< What a missing key gives; never changed in place, so shared.
         bool pattern = false;  ///< The value of an assignment pattern, not yet in a variable.
     };

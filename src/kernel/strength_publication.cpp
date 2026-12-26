@@ -4,6 +4,7 @@
 // Commit complete net snapshots before either internal or ordinary notices
 // (approved MOS/switch contract 6/7).
 #include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/entry_list.h"
 
 #include <algorithm>
 #include <new>
@@ -73,7 +74,7 @@ StrengthPublication Scheduler::publishStrengths(std::span<const StrengthUpdate> 
         }
         if (notices.size() > lateChanges_.max_size() - lateChanges_.size())
             throw std::length_error("strength notice capacity");
-        lateChanges_.reserve(lateChanges_.size() + notices.size());
+        reserveMore(lateChanges_, notices.size());
         storage.commit(plan);
         committed = true;
         for (const auto& element : plan.elements) {

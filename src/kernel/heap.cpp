@@ -392,7 +392,7 @@ ContainerToken Heap::clone(Transaction& tx, HeapTypeId type, ContainerToken sour
         const CellToken fallback =
             job.parent.bits != 0 && from != nullptr ? from->fallback : CellToken{};
         if (job.count != 0 || fallback.bits != 0) {
-            Container c{job.type, std::pmr::vector<CellToken>(memory_), fallback};
+            Container c{job.type, EntryList<CellToken>(memory_), fallback};
             c.cells.reserve(static_cast<std::size_t>(job.count));
             made.bits = containers_.add(std::move(c), tx.containers);
             const Container* src = containers_.get(job.source.bits);
@@ -445,8 +445,7 @@ ContainerToken Heap::withDefault(Transaction& tx, HeapTypeId type, ContainerToke
                                  CellToken fallback, bool pattern) {
     if (fallback.bits == 0 && !pattern) return value;
     if (value.bits == 0)
-        value.bits =
-            containers_.add(Container{type, std::pmr::vector<CellToken>(memory_)}, tx.containers);
+        value.bits = containers_.add(Container{type, EntryList<CellToken>(memory_)}, tx.containers);
     Container& c = *containers_.get(value.bits);
     c.fallback = fallback;
     c.pattern = pattern;
@@ -585,7 +584,7 @@ HeapResult<ContainerToken> Heap::fromValues(HeapTypeId type, std::span<const W4>
         tx.truncated = truncated;
         ContainerToken result;
         if (keep != 0) {
-            Container c{type, std::pmr::vector<CellToken>(memory_)};
+            Container c{type, EntryList<CellToken>(memory_)};
             c.cells.reserve(keep);
             result.bits = containers_.add(std::move(c), tx.containers);
             for (std::size_t i = 0; i < keep; ++i) {
@@ -786,11 +785,8 @@ HeapStatus Heap::insert(HeapTypeId type, ContainerToken& value, std::optional<st
         Transaction tx(*this);
         ContainerToken destination = value;
         if (!c) {
-            Container empty{type, std::pmr::vector<CellToken>(memory_)};
-            empty.cells.reserve(1);
+            Container empty{type, EntryList<CellToken>(memory_)};
             destination.bits = containers_.add(std::move(empty), tx.containers);
-        } else {
-            c->cells.reserve(count + 1);
         }
         // A new entry begins as the array's default (7.9.11), whose arrays it keeps.
         const Cell* fallback = c ? cells_.get(c->fallback.bits) : nullptr;
@@ -798,9 +794,9 @@ HeapStatus Heap::insert(HeapTypeId type, ContainerToken& value, std::optional<st
             cloneCell(tx, t.element, data,
                       fallback ? std::span<const W4>(fallback->words) : std::span<const W4>());
         auto& elements = containers_.get(destination.bits)->cells;
-        elements.insert(elements.begin() + static_cast<std::ptrdiff_t>(at), added);
+        elements.insert(at, added);
         const bool truncated = t.maxElements != 0 && elements.size() > t.maxElements;
-        if (truncated) elements.resize(static_cast<std::size_t>(t.maxElements));
+        if (truncated) elements.truncate(static_cast<std::size_t>(t.maxElements));
         tx.truncated = tx.truncated || truncated;
         value = destination;
         tx.committed = true;
@@ -836,10 +832,7 @@ HeapStatus Heap::pop(HeapTypeId type, ContainerToken& value, bool front,
         const auto& words = cells_.get(old.bits)->words;
         const auto copied = cloneWords(tx, t.element, words, words);
         auto& elements = containers_.get(value.bits)->cells;
-        if (front)
-            elements.erase(elements.begin());
-        else
-            elements.pop_back();
+        elements.erase(front ? 0 : elements.size() - 1);
         std::copy(copied.begin(), copied.end(), out.begin());
         tx.committed = true;
         removed = true;
@@ -856,7 +849,7 @@ HeapStatus Heap::erase(HeapTypeId type, ContainerToken& value,
     Container* c = containers_.get(value.bits);
     const auto at = element(index, c ? c->cells.size() : 0);
     if (!at) return {HeapError::None, HeapWarning::InvalidIndex};
-    c->cells.erase(c->cells.begin() + static_cast<std::ptrdiff_t>(*at));
+    c->cells.erase(*at);
     changed_ = true;
     recordChange(HeapRoot::container(value));
     return {};

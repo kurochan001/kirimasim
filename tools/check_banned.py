@@ -16,7 +16,9 @@ from outside, the process ID), ending the process (9.3.9: exit, _Exit,
 quick_exit, atexit), and writing to the process's standard output or
 standard error (9.3.10: stdout, stderr, std::cout, printf and the like).
 Banned in all of src/ (9.3.9): abort, std::terminate, assert and
-__builtin_trap.
+__builtin_trap. So is x.reserve(x.size() + n), which moves the whole list
+each time that it is called (#396): the kernel and the VM have
+reserveMore(x, n), and a plain push_back needs nothing.
 
 Banned in all of src/ (the simulator must know nothing of test suites):
 pass/fail strings such as "TEST PASSED", the names of test metadata
@@ -98,6 +100,8 @@ EVERYWHERE = [
     (re.compile(r"(?<![\w.>])(?:std\s*::\s*)?abort\s*\(|\bstd\s*::\s*terminate\b|\bassert\s*\("
                 r"|<c?assert(?:\.h)?>|\b__builtin_trap\b"),
      "abort, std::terminate or assert (RUNTIME_ABI.md 9.3.9)"),
+    (re.compile(r"([\w.\->\[\]]*\w[\])]*)(?:\.|->)reserve\(\s*\1(?:\.|->)size\(\)\s*\+(?!\s*std::max)"),
+     "room for just the entries that come next (kernel/entry_list.h, reserveMore)"),
 ]
 # Test-suite knowledge, checked in all of src/.
 SUITE_KNOWLEDGE = [

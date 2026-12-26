@@ -145,7 +145,6 @@ bool Lowerer::placeBits(const ast::Type& type, StaticPlace& place,
     const std::uint64_t width = view.type.width;
     if (first > width || (count != kAllBits && count > width - first)) return false;
     const auto end = count == kAllBits ? width : first + count;
-    bits.reserve(bits.size() + (end - first));
     for (auto bit = first; bit < end; ++bit)
         bits.push_back(
             {slot, static_cast<std::uint32_t>(ordinal), 1, static_cast<std::uint32_t>(bit), 1});

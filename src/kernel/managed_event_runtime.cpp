@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/entry_list.h"
 
 namespace kirimasim::kernel {
 
@@ -376,7 +377,7 @@ bool Scheduler::publishEventReads(std::uint32_t id, EventCapture& capture) {
     const MonitorRef ref{id, monitors_[id].serial};
     for (const auto& read : capture.reads) {
         auto& list = events_[read.event.index()].monitors;
-        list.reserve(list.size() + 1);
+        reserveMore(list);
     }
     if (monitors_[id].control != kNone) {
         for (const auto& old : monitors_[id].eventBindings) {

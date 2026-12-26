@@ -8,6 +8,7 @@
 
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/edge.h"
+#include "kirimasim/kernel/entry_list.h"
 #include "kirimasim/kernel/w4ops.h"
 
 namespace kirimasim::kernel {
@@ -94,7 +95,7 @@ bool Scheduler::addCoverageClock(Coverage::Handle handle, CoverageRead clock, bo
         if (coverageSlotClocks_.size() <= slot) coverageSlotClocks_.resize(slot + 1);
         at = &coverageSlotClocks_[slot];
     }
-    at->reserve(at->size() + 1);
+    reserveMore(*at);
     auto& registered = coverageClocks_.emplace(handle, std::move(state)).first->second;
     at->push_back(handle);
     for (const auto slot : registered.observedSlots) {
