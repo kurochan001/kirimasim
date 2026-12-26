@@ -6,8 +6,9 @@
 input and inout ports of instances delays of their own, which are 0. Every
 design of tests/suite with a port runs with the option and without it, in the
 VM, and one of every FEW with generated code too; what it prints, its messages
-and its exit code are the same. Only a waveform tells the runs apart: a port
-with a delay of its own is a net of its own, with its own code."""
+and its exit code are the same, but for the lines of STARTS. Else only a waveform
+tells the runs apart: a port with a delay of its own is a net of its own, with
+its own code."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -22,6 +23,12 @@ from run_suite_test import comparison_stderr, other_files, running_options  # no
 from suite_header import read_header  # noqa: E402
 
 FEW = 40
+# What differs before the first output of a delayed three-state gate: the port of
+# this design is a net of its own with the option, so the gate behind it drives a
+# network, where it starts at x (VALUE_SEMANTICS.md 5.3; VPI_SPEC.md, the table of
+# "Paths between modules").
+STARTS = {'tests/suite/nets/three_state_gate_start.sv':
+          ('1 ports    HiZ StX\n', '1 ports    StX StX\n')}
 
 
 def designs():
@@ -60,7 +67,13 @@ def main():
                                        timeout=120)
                 ran.append((made.returncode, made.stdout, comparison_stderr(made.stderr)))
                 work.rename(Path(folder) / f'before{len(ran)}')
-        if ran[0] == ran[1]:
+        code, output, messages = ran[0]
+        name = file.relative_to(ROOT).as_posix()
+        if name in STARTS:
+            before, after = STARTS[name]
+            assert output.count(before) == 1, output
+            output = output.replace(before, after)
+        if (code, output, messages) == ran[1]:
             return None
         return f'{file.relative_to(ROOT)} {tier}: exit {ran[0][0]}, and {ran[1][0]} with the ' \
             f'option\n{ran[1][2][-400:]}'

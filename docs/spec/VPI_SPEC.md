@@ -861,6 +861,7 @@ remains visible. A connected output and a net output retain their rules.
 | --- | --- | --- |
 | `vpi_get_delays` | 0 for every path | The delays of the path |
 | `vpi_put_delays` | An error that names the option | The delays count from the next change of the net |
+| A three-state gate with a delay, beside other drivers on a net that an inout port joins | Drives nothing (z) until its first output, as the port is one net with the net outside | Drives x until then, as the two nets are a network (VALUE_SEMANTICS.md 5.3) |
 
 With the option, `vpi_put_delays` still fails with a reason in these cases:
 
