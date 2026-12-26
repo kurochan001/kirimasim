@@ -413,14 +413,14 @@ CVA6 is a larger processor, which runs Linux. The table shows median times on th
 <details>
 <summary>Comparison on 25 fixed workloads and other measurements</summary>
 
-**25 fixed workloads (four-state, 2026-12-26).** We used the difference between the median times at the full iteration count and at one iteration, with five runs each. Speeds are geometric means relative to the reference in each row. Xezim did not match the expected output on `gate_udp`, so we excluded that workload.
+**25 fixed workloads (four-state, 2026-12-26).** We used the difference between the median times at the full iteration count and at one iteration, with five runs each. Speeds of kirimasim 0.7.4 native are geometric means relative to the reference in each row. Xezim did not match the expected output on `gate_udp`, so we excluded that workload.
 
 | Four-state reference | Matched workloads | kirimasim native faster | Native speed |
 | --- | ---: | ---: | ---: |
-| Xezim 0.11.8 | 24 | 20 | 5.02× |
-| Xezim 0.11.8, PGO + AOT | 24 | 20 | 3.89× |
+| Xezim 0.11.8 | 24 | 22 | 12.01× |
+| Xezim 0.11.8, PGO + AOT | 24 | 22 | 9.23× |
 
-[Per-workload chart and times](docs/BENCHMARKS.md#daily-2026-12-26) · [Comparison with the VM, Icarus and Verilator (2026-12-12)](docs/BENCHMARKS.md#p7-daily-2026-12-12) · [Earlier results for the 25 workloads](docs/BENCHMARKS.md#v030-native-vm) · [Linux comparison with Lyra](docs/BENCHMARKS.md#ibex-coremark-linux-lyra-single-unit)
+[Per-workload chart and times](docs/BENCHMARKS.md#daily-0-7-4) · [The same with 0.7.3](docs/BENCHMARKS.md#daily-2026-12-26) · [Comparison with the VM, Icarus and Verilator (2026-12-12)](docs/BENCHMARKS.md#p7-daily-2026-12-12) · [Earlier results for the 25 workloads](docs/BENCHMARKS.md#v030-native-vm) · [Linux comparison with Lyra](docs/BENCHMARKS.md#ibex-coremark-linux-lyra-single-unit)
 
 [SPI UVM regression](docs/BENCHMARKS.md#p7-g6) · [Parallel execution on CVA6](docs/BENCHMARKS.md#p7-exit) · [CoreMark before and after optimization](docs/BENCHMARKS.md#p15-coremark-2026-12-13)
 

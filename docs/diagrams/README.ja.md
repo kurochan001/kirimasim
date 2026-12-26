@@ -28,6 +28,7 @@
 - [ノンブロッキング代入の観測](nba-observation.ja.svg)は、取り込んだ値を Active、NBA、Postponed の順で追います。[リファレンスマニュアル](../REFERENCE_MANUAL.ja.md#階層手続きスケジューリング)
 - [融合アイランドの照合](fusion-tier-check.ja.svg)は、生成コードの書き込み記録と実状態を更新する VM の関係を示します。[構成資料](../ARCHITECTURE.ja.md#正しさと性能の確かめ方)
 - [0.7.4 での Ibex / CoreMark の実行時間](ibex-coremark-0.7.4.ja.svg)は、[kirimasim 0.7.4 と 0.7.3](../BENCHMARKS.ja.md#ibex-0-7-4) を Xezim 0.11.8、Icarus、Verilator と比べます。
+- [Xezim 0.11.8 と kirimasim 0.7.4 native の速度比](daily25-xezim-0.7.4.ja.svg)は、[固定 25 回路](../BENCHMARKS.ja.md#daily-0-7-4)で Xezim の 2 つの構成と 4 値の速度を比べます。
 - [12 月 26 日の Ibex / CoreMark の実行時間](ibex-coremark-2026-12-26.ja.svg)は、[kirimasim 0.7.3 と Xezim 0.11.8](../BENCHMARKS.ja.md#ibex-2026-12-26)（標準、JIT、PGO＋AOT）を、ほかのシミュレータとともに比べます。
 - [Xezim 0.11.8 と kirimasim 0.7.3 native の速度比](daily25-xezim-2026-12-26.ja.svg)は、[固定 25 回路](../BENCHMARKS.ja.md#daily-2026-12-26)で Xezim の 2 つの構成と 4 値の速度を比べます。
 - [12 月 12 日と 23 日の Ibex / CoreMark の実行時間](ibex-coremark-2026-12-23.ja.svg)は、次の図に kirimasim の [12 月 23 日の測定](../BENCHMARKS.ja.md#ibex-2026-12-23)を加えたものです。
