@@ -10516,6 +10516,13 @@ MUTANTS = [
     ("sir: the end of a program waits for its assertions", "src/sir/process_policy.cpp",
      "kind == InstanceKind::Program && !propertyDescriptor(p) ?",
      "kind == InstanceKind::Program ?"),
+    # The sign of operands in constraints (#401).
+    ("front: an operand of a constraint is extended by its own sign",
+     "src/front/lower_random.cpp", "sir::isSigned(to), from.width)), to);",
+     "sir::isSigned(from), from.width)), to);"),
+    ("front: a conversion around an operand of a constraint keeps the sign of the operand",
+     "src/front/lower_random.cpp", "conversionKind == ast::ConversionKind::Propagated\n",
+     "conversionKind == ast::ConversionKind::StreamingConcat\n"),
 ]
 
 

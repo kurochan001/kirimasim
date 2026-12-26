@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `%m` and the messages of the severity tasks name the label of a concurrent assertion in its action block, also in interfaces, programs, checkers and generate blocks, and write the escaped name of a named fork as they write other names (9.3.4, 16.3, 21.2.1.6; #402).
 - The simulation ends when the initial procedures of all programs have ended, also when a program has concurrent assertions. Before, such a design ran until `$finish` (24.3; #403).
 - `inside` compares with the elements of an associative array of any index type. Before, it read the entries 0, 1 and so on, and stopped with an internal error for string indices (11.4.13; #400).
+- A constraint that mixes signed and unsigned operands of different widths extends the signed ones with zeros, as the same expression does outside a constraint. Before, `randomize` could choose values that break the constraint (11.8.2; #401).
 
 ## [0.7.4] - 2026-12-27
 

@@ -932,6 +932,23 @@ Row convertRow(sir::Design& d, Row r, sir::Type to) {
     return operation(d, CO::Extract, to, {r}, 0);  // The low bits: truncation or a new type.
 }
 
+/// A row that takes the type of the expression around it, as propagate does
+/// outside constraints: it takes the sign of that type before it is extended,
+/// so that it is sign-extended only when that type is signed (11.8.2).
+Row propagateRow(sir::Design& d, Row r, sir::Type to) {
+    const auto from = rowType(d, r);
+    return convertRow(
+        d, convertRow(d, r, integral(sir::isFourState(from), sir::isSigned(to), from.width)), to);
+}
+
+/// The row of a conversion that slang has put around an operand or that the
+/// source writes.
+Row conversionRow(sir::Design& d, Row r, const ast::Expression& e, sir::Type to) {
+    return e.as<ast::ConversionExpression>().conversionKind == ast::ConversionKind::Propagated
+               ? propagateRow(d, r, to)
+               : convertRow(d, r, to);
+}
+
 /// The common type of the operands of a comparison or a set membership:
 /// the widest width, signed only when every operand is (11.8.1).
 sir::Type commonType(const sir::Design& d, const std::vector<Row>& rows) {
@@ -1123,7 +1140,7 @@ Row Lowerer::stateRow(const ast::Expression& e, ConstraintScope& scope) {
     if (e.kind == ast::ExpressionKind::Conversion) {
         const auto& operand = e.as<ast::ConversionExpression>().operand();
         if (operand.type->isIntegral() && !constantValue(e))
-            return convertRow(design_, stateRow(operand, scope), type);
+            return conversionRow(design_, stateRow(operand, scope), e, type);
     }
     if (const auto cv = constantValue(e); cv && cv->isInteger()) {
         if (cv->integer().hasUnknown())
@@ -1434,19 +1451,19 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
             const auto& operand = e.as<ast::ConversionExpression>().operand();
             if (!operand.type->isIntegral())
                 constraintUnsupported(sl, "a conversion of this type in a constraint");
-            return convertRow(d, constraintRow(operand, scope), type);
+            return conversionRow(d, constraintRow(operand, scope), e, type);
         }
         case ast::ExpressionKind::UnaryOp: {
             const auto& u = e.as<ast::UnaryExpression>();
             const auto x = constraintRow(u.operand(), scope);
             const auto xt = rowType(d, x);
             switch (u.op) {
-                case ast::UnaryOperator::Plus: return convertRow(d, x, type);
+                case ast::UnaryOperator::Plus: return propagateRow(d, x, type);
                 case ast::UnaryOperator::Minus:
                     return operation(d, CO::Sub, type,
-                                     {constantRow(type, 0), convertRow(d, x, type)});
+                                     {constantRow(type, 0), propagateRow(d, x, type)});
                 case ast::UnaryOperator::BitwiseNot:
-                    return operation(d, CO::Not, type, {convertRow(d, x, type)});
+                    return operation(d, CO::Not, type, {propagateRow(d, x, type)});
                 case ast::UnaryOperator::LogicalNot:
                     return convertRow(d, operation(d, CO::BoolNot, sir::u2(1), {truth(x)}), type);
                 case ast::UnaryOperator::BitwiseAnd:
@@ -1486,14 +1503,15 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
             const auto l = constraintRow(b.left(), scope);
             const auto r = constraintRow(b.right(), scope);
             const auto arithmetic = [&](CO op) {
-                return operation(d, op, type, {convertRow(d, l, type), convertRow(d, r, type)});
+                return operation(d, op, type, {propagateRow(d, l, type), propagateRow(d, r, type)});
             };
             const auto compare = [&](CO op) {
                 const auto common = commonType(d, {l, r});
-                return convertRow(d,
-                                  operation(d, op, sir::u2(1),
-                                            {convertRow(d, l, common), convertRow(d, r, common)}),
-                                  type);
+                return convertRow(
+                    d,
+                    operation(d, op, sir::u2(1),
+                              {propagateRow(d, l, common), propagateRow(d, r, common)}),
+                    type);
             };
             const auto logical = [&](CO op) {
                 return convertRow(d, operation(d, op, sir::u2(1), {truth(l), truth(r)}), type);
@@ -1529,7 +1547,7 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
                         b.op == BO::LogicalShiftLeft || b.op == BO::ArithmeticShiftLeft;
                     const bool fill = b.op == BO::ArithmeticShiftRight && sir::isSigned(type);
                     const auto op = left ? CO::Shl : fill ? CO::AShr : CO::Shr;
-                    const auto value = convertRow(d, l, type);
+                    const auto value = propagateRow(d, l, type);
                     const auto rt = rowType(d, r);
                     const auto amount =
                         convertRow(d, r, integral(sir::isFourState(rt), false, rt.width));
@@ -1559,8 +1577,8 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
             if (c.conditions.size() != 1 || c.conditions[0].pattern != nullptr) break;
             const auto p = truth(constraintRow(*c.conditions[0].expr, scope));
             return operation(d, CO::Conditional, type,
-                             {p, convertRow(d, constraintRow(c.left(), scope), type),
-                              convertRow(d, constraintRow(c.right(), scope), type)});
+                             {p, propagateRow(d, constraintRow(c.left(), scope), type),
+                              propagateRow(d, constraintRow(c.right(), scope), type)});
         }
         case ast::ExpressionKind::Concatenation: {
             std::vector<Row> parts;
@@ -1849,7 +1867,7 @@ Row Lowerer::insideRow(const ast::Expression& e, ConstraintScope& scope) {
     if (rows.size() < 3) constraintUnsupported(sl, "this set membership in a constraint");
     const auto common = commonType(design_, rows);
     for (auto& r : rows)
-        r = convertRow(design_, r, common);
+        r = propagateRow(design_, r, common);
     return operation(design_, CO::Inside, sir::u2(1), std::move(rows));
 }
 
@@ -1901,10 +1919,10 @@ Row Lowerer::distRow(const ast::Expression& e, ConstraintScope& scope) {
         weights.push_back(weightRow(*rest->expr));
         spread.push_back(2);
     }
-    std::vector<Row> operands{convertRow(design_, bounds[0], common)};
+    std::vector<Row> operands{propagateRow(design_, bounds[0], common)};
     for (std::size_t i = 0; i < weights.size(); ++i) {
-        operands.push_back(convertRow(design_, bounds[1 + 2 * i], common));
-        operands.push_back(convertRow(design_, bounds[2 + 2 * i], common));
+        operands.push_back(propagateRow(design_, bounds[1 + 2 * i], common));
+        operands.push_back(propagateRow(design_, bounds[2 + 2 * i], common));
         operands.push_back(weights[i]);
     }
     auto row = sir::ConstraintExpr{};
