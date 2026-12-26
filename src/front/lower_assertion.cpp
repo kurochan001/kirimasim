@@ -92,10 +92,7 @@ sir::Operand Lowerer::matchItemCall(const ast::CallExpression& call, slang::Sour
     b_.scale = saved.scale;
     b_.scope = saved.scope;
     try {
-        if (call.isSystemCall())
-            lowerSystemTask(call);
-        else
-            lowerCall(call);
+        lowerCallStatement(call, false, sl);
         if (!b_.dead) terminate(sir::Op::Ret, {}, sl);
     } catch (const Unsupported&) {
         b_ = std::move(saved);
@@ -1159,9 +1156,12 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
             if (inDetector)
                 unsupported(at, "a subroutine call in a sequence whose end point is read");
             SampleReads bound;
-            for (const auto* arg : call->arguments()) {
-                detectMethods(*arg);
-                bindSampleReads(*arg, std::nullopt, &bound, true);
+            const auto passed = call->arguments();
+            for (std::size_t i = 0; i < passed.size(); ++i) {
+                // The object of a method is the variable itself (7.10.2).
+                if (!passedByValue(*call, i)) continue;
+                detectMethods(*passed[i]);
+                bindSampleReads(*passed[i], std::nullopt, &bound, true);
             }
             struct Restore {
                 const SampleReads*& context;

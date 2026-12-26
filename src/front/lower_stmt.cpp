@@ -19,6 +19,7 @@
 #include "lower_expr_helpers.h"
 #include "lowerer.h"
 #include "slang/ast/ASTVisitor.h"
+#include "slang/ast/SystemSubroutine.h"
 #include "slang/ast/expressions/ConversionExpression.h"
 #include "slang/ast/expressions/MiscExpressions.h"
 #include "slang/ast/expressions/OperatorExpressions.h"
@@ -330,19 +331,13 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
             }
             if (e.kind == ast::ExpressionKind::Call) {
                 const auto& call = e.as<ast::CallExpression>();
-                if (discardArrayMethod(call, sl) || lowerContainerMethod(call, sl)) return;
                 // void'(f(...)) is the call of f as a function, its value
                 // discarded (13.4.1): a system subroutine that is both a task
                 // and a function is called as the function here.
                 const bool voidCast =
                     s.syntax != nullptr &&
                     s.syntax->kind == slang::syntax::SyntaxKind::VoidCastedCallStatement;
-                if (call.isSystemCall() && voidCast && !call.type->isVoid()) {
-                    if (!lowerStringCall(call, sl)) (void)lowerExpr(call);
-                } else if (call.isSystemCall())
-                    lowerSystemTask(call);
-                else
-                    lowerCall(call);
+                lowerCallStatement(call, voidCast, sl);
                 return;
             }
             if (e.kind == ast::ExpressionKind::Conversion && e.type->isVoid()) {
@@ -1867,6 +1862,25 @@ sir::Operand Lowerer::scopeOperand() const {
     return sir::Operand::name(b_.scope);
 }
 
+void Lowerer::lowerCallStatement(const ast::CallExpression& call, bool voidCast,
+                                 slang::SourceLocation sl) {
+    if (discardArrayMethod(call, sl) || lowerContainerMethod(call, sl)) return;
+    if (!call.isSystemCall())
+        lowerCall(call);
+    else if (!voidCast || call.type->isVoid())
+        lowerSystemTask(call);
+    else if (!lowerStringCall(call, sl))
+        (void)lowerExpr(call);
+}
+
+bool Lowerer::passedByValue(const ast::CallExpression& call, std::size_t argument) {
+    if (call.isSystemCall())
+        return !std::get<ast::CallExpression::SystemCallInfo>(call.subroutine)
+                    .subroutine->isArgByRef(argument);
+    const auto formals = std::get<0>(call.subroutine)->getArguments();
+    return argument < formals.size() && formals[argument]->direction == ast::ArgumentDirection::In;
+}
+
 void Lowerer::deferAction(const ast::Statement* action, bool final, slang::SourceLocation sl,
                           const sir::Operand& site) {
     // The action is one subroutine call (16.4): a function S runs it later
@@ -1888,12 +1902,7 @@ void Lowerer::deferAction(const ast::Statement* action, bool final, slang::Sourc
         const auto args = call->arguments();
         for (std::size_t i = 0; i < args.size(); ++i) {
             const ast::Expression* a = args[i];
-            bool byValue = true;
-            if (!call->isSystemCall()) {
-                const auto formals = std::get<0>(call->subroutine)->getArguments();
-                byValue = i < formals.size() && formals[i]->direction == ast::ArgumentDirection::In;
-            }
-            if (!byValue || a->kind == ast::ExpressionKind::StringLiteral ||
+            if (!passedByValue(*call, i) || a->kind == ast::ExpressionKind::StringLiteral ||
                 runtimeConstantValue(*a)) {
                 if (readsAutomatic(*a))
                     unsupported(sl, "deferred assertion action with an automatic variable as its "
@@ -1937,10 +1946,8 @@ void Lowerer::deferAction(const ast::Statement* action, bool final, slang::Sourc
         if (lineCoverage_ && action != nullptr) hitStatement(*action);
         if (call == nullptr)
             emitVoid(Op::Syscall, defaultFailure(), sl, sir::ErrorOrigin::DefaultAssertion);
-        else if (call->isSystemCall())
-            lowerSystemTask(*call);
         else
-            lowerCall(*call);
+            lowerCallStatement(*call, false, sl);
         terminate(Op::Ret, {}, sl);
         finishLexical();
     } catch (const Unsupported&) {

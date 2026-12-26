@@ -4626,8 +4626,8 @@ MUTANTS = [
      "if (node.isUninstantiated) return;",
      "if (node.isUninstantiated && node.name.empty()) return;"),
     ("front: a void cast calls a system function as a task", "src/front/lower_stmt.cpp",
-     "if (call.isSystemCall() && voidCast && !call.type->isVoid()) {",
-     "if (call.isSystemCall() && voidCast && !call.type->isVoid() && call.type->isVoid()) {"),
+     "    else if (!voidCast || call.type->isVoid())\n",
+     "    else if (!voidCast || call.type->isVoid() || !call.type->isVoid())\n"),
     ("driver: --error-limit and --single-unit do not reach slang", "src/driver/main.cpp",
      "            // With no number slang would take the next argument for it.\n"
      "            if (arg == \"--error-limit=\") {",
@@ -10538,6 +10538,9 @@ MUTANTS = [
      '"$assert.property", "$coverage.watch"};', '"$coverage.watch"};'),
     ("verifier: a net with strengths samples no covergroup", "src/sir/verify.cpp",
      '"$assert.property", "$coverage.watch"};', '"$assert.property"};'),
+    # Calls outside statements (#408).
+    ("front: the object of a method is passed by its value", "src/front/lower_stmt.cpp",
+     ".subroutine->isArgByRef(argument);", ".subroutine->isArgByRef(argument + 1);"),
 ]
 
 

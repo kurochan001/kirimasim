@@ -1702,6 +1702,13 @@ public:
                                            bool strength = false);
     Val formatPatternArgument(const PatternArgument& argument, bool positional,
                               slang::SourceLocation sl);
+    /// A call used as a statement, by a match item (16.11) or by a deferred
+    /// assertion (16.4): of a method, a subroutine or a system task.
+    void lowerCallStatement(const ast::CallExpression& call, bool voidCast,
+                            slang::SourceLocation sl);
+    /// Whether an argument is given its value when the call is reached: not an
+    /// output, an inout or a ref, nor the object of a built-in method.
+    static bool passedByValue(const ast::CallExpression& call, std::size_t argument);
     /// A system task call used as a statement.
     void lowerSystemTask(const ast::CallExpression& call);
     /// $strobe and $monitor and their b, o and h forms, and with file the
