@@ -659,6 +659,22 @@ SIR の行の型が符号化と GC ルートの種類を示す。先頭領域は
 参照のセルサイズは必要な記憶域の大きさを定める。参照先の識別と権限の照会は
 その参照を所有するランタイムが扱う。
 
+#### unique と priority の違反（P15 M3、サービス 25・版 1）
+
+```c
+#define KIRIMA_SERVICE_VIOLATION 25u
+#define KIRIMA_VIOLATION_VERSION 1u
+typedef struct kirima_violation_api_v1 {
+    uint32_t table_bytes;
+    kirima_status (*report)(kirima_context* ctx, uint32_t process,
+                            uint32_t site);
+} kirima_violation_api_v1;
+```
+
+2026-12-26 承認。unique、unique0、priority の違反を報告する本体を含むモジュールだけが `{25, 1}` を要求する。ローダーは、版、表の大きさ、入口を検査する。`process` は、動いている検証済み SIR プロセスの番号である。`site` は、設計全体の `report.defer` の中での番号で、プロセスの分、サブルーチンの分の順に、それぞれ設計の順序で数える。
+
+ホストは、この SIR プロセスを動かしているカーネルプロセスの報告として、現在の時刻で積み、`KIRIMA_DONE` を返す。範囲外の番号には `KIRIMA_ERROR` を、メモリーが足りないときは `KIRIMA_STOP` を返す。この呼び出しは、時刻を進めず、スロットに書かず、ほかのイベントを予定しない。照合のための再実行では、違反を記録するだけで、何も積まない。
+
 #### 生成した呼び出し元から待機付き VM タスクに入る操作（サービス 22・版 1）
 
 ```c

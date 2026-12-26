@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "native_model.h"
 #include "kirimasim/kernel/code_coverage_abi.h"
+#include "kirimasim/kernel/violation_abi.h"
 #include "kirimasim/kernel/waiting_task_abi.h"
 #include "kirimasim/sir/frame_layout.h"
 #include "native_headers.h"
@@ -235,6 +236,10 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
         append("waiting-task-emitter-v1");
         append(std::to_string(KIRIMA_SERVICE_WAITING_TASK));
         append(std::to_string(KIRIMA_WAITING_TASK_VERSION));
+    }
+    if (model.reportsViolations) {
+        append(std::to_string(KIRIMA_SERVICE_VIOLATION));
+        append(std::to_string(KIRIMA_VIOLATION_VERSION));
     }
     if (model.codeCoverage) {
         append(std::to_string(KIRIMA_SERVICE_CODE_COVERAGE));

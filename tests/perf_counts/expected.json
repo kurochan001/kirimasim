@@ -689,6 +689,11 @@
         "wait.monitor_evals": 0,
         "sim.end_time": 2,
         "sim.end_reason": "quiescent",
+        "island.count": 1,
+        "island.members": 1,
+        "island.evals4": 4,
+        "island.evals2": 0,
+        "island.member_evals": 4,
         "vm.instrs": 69
     }
 }

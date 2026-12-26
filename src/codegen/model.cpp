@@ -8,6 +8,7 @@
 #include "kirimasim/sir/constant_index.h"
 #include "kirimasim/sir/frame_layout.h"
 #include "kirimasim/sir/process_policy.h"
+#include "kirimasim/sir/violations.h"
 #include "known_values.h"
 
 #include <algorithm>
@@ -48,6 +49,7 @@ struct ScalarFunction {
 struct FunctionTable {
     bool allowDefinitions;
     std::map<std::uint32_t, ScalarFunction> entries;
+    std::map<const sir::Instr*, std::uint32_t> violations;  ///< By place (sir::violationSites).
 };
 constexpr std::size_t partSize = 192;
 
@@ -364,6 +366,7 @@ public:
                      bool allowFrameLoops = false,
                      std::span<const sir::ProcessId> slotOwners = {}) {
         if (record) record->attempted = true;
+        process_ = id;
         const auto reject = [&](std::string_view reason, std::string_view detail = {}) {
             if (record) {
                 record->rejection = reason;
@@ -605,6 +608,7 @@ public:
             if (!loops || !acyclic(loops)) return {};
         }
         if (!planPackedReads() && !planWideStorage()) return {};
+        process_ = id;
         fusedWords_ = &words;
         levelMarks_ = &marks;
         planRepeatedReads();
@@ -719,6 +723,7 @@ private:
     std::map<const sir::Instr*, std::size_t> siteIndices_;
     bool checkpoints_ = false;
     bool inPart_ = false;
+    sir::ProcessId process_ = sir::kNone;  ///< Whose body this is, or none for a function.
     std::size_t emittingBlock_ = 0;
     bool waiting_ = false;
     sir::SlotId countedSlot_ = sir::kNone;
@@ -924,6 +929,13 @@ private:
         out_ << "};\n";
     }
 
+    // Whether casex compares, which ignores unknown bits too.
+    static bool ignoresX(const sir::Instr& in) { return in.operands[2].text == "casex"; }
+    // The operands without the name of the statement that match.mask ends with.
+    static std::span<const Operand> compared(const sir::Instr& in) {
+        return std::span(in.operands).first(in.op == Op::MatchMask ? 2 : in.operands.size());
+    }
+
     bool wideLogic(const sir::Instr& in) {
         std::string_view operation;
         switch (in.op) {
@@ -940,12 +952,16 @@ private:
             case Op::Cne: operation = "ceq4(x,y)"; break;
             case Op::Weq:
             case Op::Wne: operation = "weq4(x,y)"; break;
+            case Op::MatchMask:
+                operation = ignoresX(in) ? "caseMatch4(x,y,true)" : "caseMatch4(x,y,false)";
+                break;
             default: return false;
         }
         const auto width = type(in.operands.front()).width;
         const bool equality = scalar(in.type);
         if (width <= 64 || (equality ? in.type.width != 1 : in.type.width != width)) return false;
-        for (const auto& op : in.operands)
+        const auto values = compared(in);
+        for (const auto& op : values)
             if ((op.kind != Operand::Kind::Temp && op.kind != Operand::Kind::Const) ||
                 type(op).width != width)
                 return false;
@@ -953,9 +969,9 @@ private:
         if (words > 4096) return false;
         out_ << "  {\n";
         const auto left = packedOperand(in.operands[0], "left", sir::seeksConstant(in.op, 0));
-        const auto right = in.operands.size() == 2 ? packedOperand(in.operands[1], "right",
-                                                                   sir::seeksConstant(in.op, 1))
-                                                   : "";
+        const auto right = values.size() == 2 ? packedOperand(in.operands[1], "right",
+                                                              sir::seeksConstant(in.op, 1))
+                                              : "";
         if (equality) out_ << "    W4 result=kW4One;\n";
         out_ << "    for (unsigned i=0;i<" << words * 2 << ";i+=2) { ";
         if (in.op == Op::Not || in.op == Op::Xnor)
@@ -1575,6 +1591,8 @@ private:
             case Op::Cne: return two("cne4");
             case Op::Weq: return two("weq4");
             case Op::Wne: return two("wne4");
+            case Op::MatchMask:
+                return "caseMatch4(" + v(0) + "," + v(1) + (ignoresX(in) ? ",true)" : ",false)");
             case Op::And: return two("and4");
             case Op::Or: return two("or4");
             case Op::Xor: return two("xor4");
@@ -1694,6 +1712,17 @@ private:
         if (args.size() == 3) emitIndex(1);
         out_ << "  }\n";
     }
+    // The host queues it for this process (SCHEDULER_SPEC 15.3).
+    bool emitViolation(const sir::Instr& in) {
+        if (guard_ || process_ == sir::kNone) return false;
+        out_ << "  if (violation(ctx,f.kernel," << process_.index() << ","
+             << functions_.violations.at(&in) << ") != KIRIMA_DONE) ";
+        if (levelMarks_)
+            out_ << "return false;\n";
+        else
+            emitProbeFailure();
+        return true;
+    }
     bool instruction(const sir::Instr& in) {
         if (in.op == Op::CodeExpr) {
             emitExpressionHit(in);
@@ -1703,6 +1732,7 @@ private:
             emitHit(in);
             return true;
         }
+        if (in.op == Op::ReportDefer) return emitViolation(in);
         if (in.result != sir::kNone && (readAlias_[in.result.index()] != in.result.index() ||
                                         folded_.contains(in.result.index())))
             return true;
@@ -1860,7 +1890,7 @@ private:
 
     bool scalarExpression(const sir::Instr& in) {
         if (in.result == sir::kNone || in.operands.empty() ||
-            !std::ranges::all_of(in.operands, [](const auto& o) {
+            !std::ranges::all_of(compared(in), [](const auto& o) {
                 return o.kind == Operand::Kind::Temp || o.kind == Operand::Kind::Const;
             }))
             return false;
@@ -2099,7 +2129,7 @@ bool clockedMember(const sir::Process& p) {
 // in a static island). The body generator rejects a loop and any instruction
 // that it cannot translate.
 bool levelMember(const sir::Design& d, const sir::Process& p,
-                 std::span<const sir::Trigger> triggers) {
+                 std::span<const sir::Trigger> triggers, bool looped) {
     const bool clocked = clockedMember(p);
     if ((!clocked && p.kind != sir::ProcessKind::Cont && p.kind != sir::ProcessKind::Comb &&
          p.kind != sir::ProcessKind::CombAt) ||
@@ -2131,6 +2161,12 @@ bool levelMember(const sir::Design& d, const sir::Process& p,
             if (in.op == Op::Ret || in.op == Op::Br || in.op == Op::BrIf) continue;
             // The function holds the locals itself.
             if (in.op == Op::Fload || in.op == Op::Fstore) continue;
+            // The kernel discards a member's reports before it calls the
+            // function, which repeats the members of a loop without asking.
+            if (in.op == Op::ReportDefer) {
+                if (looped) return false;
+                continue;
+            }
             const bool access =
                 in.op == Op::Load || in.op == Op::LoadElem ||
                 (clocked ? nonblocking(in)
@@ -2139,6 +2175,7 @@ bool levelMember(const sir::Design& d, const sir::Process& p,
             for (std::size_t i = 0; i < in.operands.size(); ++i) {
                 const auto& arg = in.operands[i];
                 if (arg.kind == Operand::Kind::Temp || arg.kind == Operand::Kind::Const) continue;
+                if (in.op == Op::MatchMask) continue;  // The name of the statement.
                 if (i) return false;
                 if (in.op == Op::Call) continue;
                 if (!access || arg.kind != Operand::Kind::Slot) return false;
@@ -2179,10 +2216,12 @@ std::string emitLevels(const sir::Design& d, const analysis::TableData& table,
         auto triggers = analysis::islandSensitivity(d, p);
         // The body generator decides about every instruction, as it does for
         // the member's ordinary entry. The marks do not matter for that.
-        if (levelMember(d, p, triggers) && !Body(d, p, slots, false, known[row.process.index()],
-                                                 nullptr, approximateTwo, functions)
-                                                .emitLevel(row.process, slots, unmarked, slotOwners)
-                                                .empty())
+        const bool looped = iterations[row.process.index()].component != UINT32_MAX;
+        if (levelMember(d, p, triggers, looped) &&
+            !Body(d, p, slots, false, known[row.process.index()], nullptr, approximateTwo,
+                  functions)
+                 .emitLevel(row.process, slots, unmarked, slotOwners)
+                 .empty())
             members.push_back({&row, std::move(triggers)});
     }
     // The kernel runs the clocked members of one clock together, and for a few
@@ -2442,7 +2481,9 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
             else if (site.kind == analysis::SiteKind::BlockParameter)
                 known[site.row][block.params[site.index].temp.index()] = true;
         }
-    FunctionTable functions{options.allowScalarFunctions && !guards, {}};
+    FunctionTable functions{options.allowScalarFunctions && !guards, {}, {}};
+    for (const auto* site : sir::violationSites(d))
+        functions.violations.emplace(site, static_cast<std::uint32_t>(functions.violations.size()));
     std::vector<bool> checkpoints(d.processes.size());
     // Loops counted in a module variable, inside islands and outside.
     const bool stars = std::ranges::any_of(
@@ -2591,6 +2632,7 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
             if (only != emittedBlocks.end() && !only->second[b]) continue;
             for (const auto& ins : blocks[b].instrs) {
                 probe(ins.op);
+                if (ins.op == Op::ReportDefer) result.reportsViolations = true;
                 if (ins.op == Op::Udp) udpTypes.insert(ins.operands.front().id);
                 if (ins.op == Op::Call) called.insert(ins.operands.front().id);
             }
@@ -2606,6 +2648,7 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
     const bool needsProcessService = !result.checkpointBodies.empty();
     if (result.codeCoverage) out << "#include \"kirimasim/kernel/code_coverage_abi.h\"\n";
     if (result.callsWaitingTasks) out << "#include \"kirimasim/kernel/waiting_task_abi.h\"\n";
+    if (result.reportsViolations) out << "#include \"kirimasim/kernel/violation_abi.h\"\n";
     if (needsProcessService) out << "#include \"kirimasim/kernel/process_abi.h\"\n";
     if (!result.countedLoopSlots.empty()) out << "#include \"kirimasim/kernel/signal_abi.h\"\n";
     if (!udpTypes.empty()) out << "#include \"kirimasim/kernel/udp.h\"\n";
@@ -2721,6 +2764,13 @@ W4 select_bits(W4 v,unsigned width,W4 index,unsigned indexWidth,bool sign,unsign
     return pos ? bits4(v,width,*pos,n) : allX(n);
 }
 )";
+    if (result.reportsViolations)
+        out << R"([[gnu::cold,gnu::noinline]] kirima_status violation(kirima_context* ctx,
+        const kirima_kernel_api* kernel,uint32_t process,uint32_t site) {
+    return static_cast<const kirima_violation_api_v1*>(kernel->query_service(
+        KIRIMA_SERVICE_VIOLATION,KIRIMA_VIOLATION_VERSION))->report(ctx,process,site);
+}
+)";
     if (options.approximateTwoState) {
         out << R"(uint64_t narrow(uint64_t value,unsigned width) { return value & mask(width); }
 uint64_t narrow(W4 value,unsigned width) { return narrow(to2(value).a,width); }
@@ -2833,7 +2883,7 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
     }
     out << "};\n";
     const auto serviceCount = unsigned(needsProcessService) + unsigned(result.callsWaitingTasks) +
-                              unsigned(result.codeCoverage);
+                              unsigned(result.codeCoverage) + unsigned(result.reportsViolations);
     if (serviceCount) {
         out << "constexpr kirima_service_requirement services[] = {";
         if (result.expressionCoverage)
@@ -2843,6 +2893,7 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
         if (needsProcessService) out << "{KIRIMA_SERVICE_PROCESS,KIRIMA_PROCESS_VERSION},";
         if (result.callsWaitingTasks)
             out << "{KIRIMA_SERVICE_WAITING_TASK,KIRIMA_WAITING_TASK_VERSION},";
+        if (result.reportsViolations) out << "{KIRIMA_SERVICE_VIOLATION,KIRIMA_VIOLATION_VERSION},";
         out << "};\n";
     }
     if (!siteBodies.empty()) {

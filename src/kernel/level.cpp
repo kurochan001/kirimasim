@@ -713,6 +713,12 @@ template <bool Loop>
         view_.window = members;
         view_.done = rearmed_ = 0;
     }
+    // Running again discards what a member has not reported yet
+    // (SCHEDULER_SPEC 15.3), as executeMember does. No member of a loop reports.
+    if constexpr (!Loop)
+        if (s.pendingProcesses_) [[unlikely]]
+            for (auto left = members; left; left &= left - 1)
+                s.flushReports(function.members[std::countr_zero(left)]);
     const auto done = function.body->evaluate(&view_, members);
     // The member that ended the run was evaluated, but waits no more.
     auto rest = members & ~done;

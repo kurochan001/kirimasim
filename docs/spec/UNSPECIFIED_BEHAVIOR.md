@@ -91,6 +91,7 @@ Found at elaboration where possible, stopped at a limit at run time, and reporte
 | A6 | Lint for a loop that is a real loop bit by bit | `kirima-comb-loop` | 4.5, 4.7 | P3 | Planned |
 | A7 | The dependency graph is built on bit ranges, so that a loop between different bits of a vector is cut. An index known only at run time is evaluated by iteration; until that is implemented, a process with such an index in a range it writes or reads as sensitivity stays out of islands | `kirima-comb-loop-unsplit` (also in `--report-state-opt`) | 9.4.2, 11.5.3 | P3 | later (P3); first version approved 2026-11-14 (CODEGEN_SPEC.md "Static islands") |
 | A8 | Inside an island, each process is evaluated once in level order, and tier 1 uses the same order | — | 4.7 | P3 | approved 2026-10-19 and 2026-11-14 (CODEGEN_SPEC.md "Static islands") |
+| A8 | A process of an island whose inputs change and change back in one time slot does not run again, so it does not repeat its report of a unique or priority violation | — | 4.7, 12.4.2.1 | P15 | approved 2026-12-26 (SCHEDULER_SPEC.md 15.3; CODEGEN_SPEC.md) |
 | A8 | `ff` and `ff-plain` members woken by the same trigger are evaluated in the order they started to wait, as without islands | — | 4.7 | P3 | approved 2026-11-14 (SCHEDULER_SPEC.md 4.3) |
 | A9 | The count of A1 includes moving from the NBA region back to Active | `--max-zero-delay` | 4.5 | P1 | in force (CLI.md 2.6) |
 | A9 | Lint for an `always` that waits on a variable it writes itself (`always @(x) x <= ~x;`) | `kirima-self-trigger` | 4.5 | P1 | approved 2026-10-19 |

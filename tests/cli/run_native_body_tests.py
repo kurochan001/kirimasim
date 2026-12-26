@@ -5,7 +5,9 @@
 The group `loops` crosses the counter of a loop, its bound, its direction, its
 place and its body. The group `wide` makes random statements over wide values:
 selects, concatenations, conversions, conditional operators, run-time elements
-and parts. Every design runs on the VM, natively, with --tier-check and
+and parts. The group `match` compares narrow and wide values with the items of
+case, casez, casex and case-inside statements, whose bits of X and Z come from
+literals and from signals. Every design runs on the VM, natively, with --tier-check and
 without level functions, in both state modes, with X and Z among its inputs.
 The group `ordinary` holds the bodies that stay in the VM. CODEGEN_SPEC
 "Locals, counted loops and wide values" gives the rules."""
@@ -258,6 +260,63 @@ def wide(exe, work, seeds):
     print(f"wide: {len(results)} designs, {sum(d for d, _ in results)} bodies generated")
 
 
+def match_design(seed):
+    """One process for each statement; the items are near the subject's value."""
+    r = random.Random(seed)
+    lines = ["module top;", "  logic ck = 0;"]
+    drive, show = [], []
+    for n in range(12):
+        width = r.choice((1, 4, 7, 32, 63, 64, 65, 100, 128, 129))
+        kind = r.choice(("casez", "casez", "casex", "casex", "case"))
+        base = [r.choice("01") for _ in range(width)]
+
+        def near(marks, few=2):
+            """The base value with a few digits replaced."""
+            digits = base[:]
+            for _ in range(r.randrange(few + 1)):
+                digits[r.randrange(width)] = r.choice("01")
+            for _ in range(r.randrange(width + 1) if marks else 0):
+                digits[r.randrange(width)] = r.choice(marks)
+            return f"{width}'b" + "".join(digits)
+        inside = kind == "case" and r.random() < 0.7
+        items = []
+        for k in range(r.randrange(2, 5)):
+            item = f"i{n}" if r.random() < 0.3 else near({"casez": "z?", "casex": "xz?", "case": "xz?" if inside else ""}[kind])
+            items.append(f"{item}: o{n} {'<=' if n % 3 == 0 else '='} {k + 1};")
+        own = r.choice(("", "", "unique0 ", "priority "))
+        text = f"{own}{kind} (s{n}){' inside' if inside else ''} {' '.join(items)} default: o{n} {'<=' if n % 3 == 0 else '='} 7; endcase"
+        t = r.choice(("logic", "logic", "bit"))
+        lines.append(f"  {t} [{width - 1}:0] s{n} = 0, i{n} = 0;\n  logic [2:0] o{n};")
+        lines.append(f"  always_ff @(posedge ck) {text}" if n % 3 == 0 else f"  always_comb {text}")
+        drive += [f"s{n} = {near(r.choice(('', 'x', 'z', 'xz')), 1)};" for _ in range(6)]
+        drive += [f"i{n} = {near(r.choice(('', 'x', 'z', 'xz')), 1)};" for _ in range(3)]
+        show.append(f"o{n}")
+    r.shuffle(drive)
+    lines.append("  initial begin")
+    for i in range(0, len(drive), 5):
+        lines.append(f"    #1 {' '.join(drive[i:i + 5])}\n    #1 ck = 1; #1 ck = 0; $display(\"{'%h ' * len(show)}\", {', '.join(show)});")
+    return "\n".join([*lines, "  end", "endmodule", ""])
+
+
+def match(exe, work, seeds):
+    def one(seed):
+        place = work / f"match-{seed}"
+        place.mkdir()
+        (place / "model.sv").write_text(match_design(seed))
+        values = set()
+        for state in (4, 2):
+            output, rows = tiers(exe, place, "model.sv", state)
+            values |= set(output.split())
+            for row in rows:
+                if "always" in row["name"]:
+                    assert row["generation"] == "available", (seed, state, row["name"], row["rejection"])
+        return values
+    with ThreadPoolExecutor(3) as pool:
+        values = set().union(*pool.map(one, seeds))
+    assert {"1", "2", "3", "4", "7"} <= values, values
+    print(f"match: {len(seeds)} designs")
+
+
 KEPT = {
     # name: declarations, body, how it runs: a reason of the report, or the
     # form of its evaluation ("level" or "alone").
@@ -332,7 +391,7 @@ endmodule
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--kirimasim", required=True)
-    parser.add_argument("--group", choices=("loops", "wide", "ordinary"))
+    parser.add_argument("--group", choices=("loops", "wide", "match", "ordinary"))
     parser.add_argument("--first", type=int, default=0)
     parser.add_argument("--count", type=int, default=12)
     args = parser.parse_args()
@@ -343,6 +402,8 @@ def main():
             loops(exe, work)
         if args.group in (None, "wide"):
             wide(exe, work, range(args.first, args.first + args.count))
+        if args.group in (None, "match"):
+            match(exe, work, range(args.first, args.first + args.count))
         if args.group in (None, "ordinary"):
             ordinary(exe, work)
 

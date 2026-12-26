@@ -91,8 +91,7 @@ void inspectBody(const sir::Design& d, const auto& body, bool callee, IslandCand
             }
             if (op == Op::Syscall || op == Op::Monitor || op == Op::Strobe)
                 reason(row, Reason::SystemTask);
-            if (op == Op::ReportCall || op == Op::ReportCallNamed || op == Op::ReportDefer ||
-                op == Op::ReportCancel)
+            if (op == Op::ReportCall || op == Op::ReportCallNamed || op == Op::ReportCancel)
                 reason(row, Reason::ReportQueue);
             if (op == Op::Call || op == Op::CallTask)
                 calls.push_back(in.operands[0].asSubroutine());

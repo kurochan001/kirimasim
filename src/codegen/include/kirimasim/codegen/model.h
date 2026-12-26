@@ -57,6 +57,7 @@ struct Model {
     /// (service 22) and bodies that enter their own waits (RUNTIME_ABI 4.3).
     std::vector<sir::ProcessId> waitingCallers;
     bool callsWaitingTasks = false;        ///< Some body requires service 22.
+    bool reportsViolations = false;        ///< Some body requires service 25.
     bool ownWaits = false;                 ///< Some body registers its own waits.
     std::vector<WaitEntries> waitEntries;  ///< One per body that enters its own waits.
     std::vector<sir::ProcessId> bodies;

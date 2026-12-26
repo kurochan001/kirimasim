@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "kirimasim/kernel/model_abi.h"
 #include "kirimasim/kernel/code_coverage_abi.h"
+#include "kirimasim/kernel/violation_abi.h"
 #include "kirimasim/kernel/waiting_task_abi.h"
 #include <cstring>
 namespace {
@@ -58,6 +59,12 @@ extern "C" uint32_t kirima_validate_module(const kirima_kernel_api* api,
             const auto* task = static_cast<const kirima_waiting_task_api_v1*>(entry);
             if (requirement.version != KIRIMA_WAITING_TASK_VERSION ||
                 task->table_bytes < sizeof(*task) || !task->call)
+                return KIRIMA_MODULE_SERVICE;
+        }
+        if (requirement.id == KIRIMA_SERVICE_VIOLATION) {
+            const auto* violation = static_cast<const kirima_violation_api_v1*>(entry);
+            if (requirement.version != KIRIMA_VIOLATION_VERSION ||
+                violation->table_bytes < sizeof(*violation) || !violation->report)
                 return KIRIMA_MODULE_SERVICE;
         }
     }

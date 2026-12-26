@@ -892,6 +892,31 @@ publishing any row. An overflowing design fails verification. A reference's
 cell size establishes its storage footprint. Operations that resolve its
 identity and permissions belong to the owning runtime.
 
+#### Violations of unique and priority (P15 M3, service 25, version 1)
+
+```c
+#define KIRIMA_SERVICE_VIOLATION 25u
+#define KIRIMA_VIOLATION_VERSION 1u
+typedef struct kirima_violation_api_v1 {
+    uint32_t table_bytes;
+    kirima_status (*report)(kirima_context* ctx, uint32_t process,
+                            uint32_t site);
+} kirima_violation_api_v1;
+```
+
+Approved on 2026-12-26. A module whose bodies report violations of unique,
+unique0 or priority requires `{25, 1}`, and no other module does. The loader
+checks the version, the table size and the entry. `process` is the number of
+the verified SIR process that runs. `site` is the place of the
+`report.defer` among all of the design: those of the processes first, then
+those of the subroutines, each in the order of the design.
+
+The host queues the report for the kernel process that runs this SIR
+process, at the present time, and returns `KIRIMA_DONE`. It returns
+`KIRIMA_ERROR` for a number out of range, and `KIRIMA_STOP` when memory runs
+out. The call does not advance time, write a slot or schedule another event.
+A check replay records the violation and queues nothing.
+
 #### Generated caller entering a waiting VM task (service 22, version 1)
 
 ```c

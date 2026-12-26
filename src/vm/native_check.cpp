@@ -4,6 +4,7 @@
 #include "kirimasim/kernel/bits.h"
 #include "kirimasim/kernel/code_coverage_abi.h"
 #include "kirimasim/kernel/process_abi.h"
+#include "kirimasim/kernel/violation_abi.h"
 #include "kirimasim/kernel/waiting_task_abi.h"
 #include <algorithm>
 
@@ -256,6 +257,13 @@ kirima_status NativeCheck::evaluate(kirima_resume_fn fn, std::uint32_t process,
             if (version == KIRIMA_CODE_COVERAGE_EXPR_VERSION) return &coverage;
             return nullptr;
         }
+        if (id == KIRIMA_SERVICE_VIOLATION && version == KIRIMA_VIOLATION_VERSION) {
+            static constexpr kirima_violation_api_v1 violations{
+                sizeof(kirima_violation_api_v1), [](kirima_context* ctx, uint32_t, uint32_t site) {
+                    return reinterpret_cast<NativeCheck*>(ctx)->compareHit(site, nullptr, true);
+                }};
+            return &violations;
+        }
         static constexpr auto service = [] {
             kirima_process_api table{};
             table.checkpoint = [](kirima_context* ctx, std::uint32_t kind,
@@ -323,10 +331,12 @@ kirima_status NativeCheck::evaluate(kirima_resume_fn fn, std::uint32_t process,
         wrong_ = counted_.slot.index();
     return status;
 }
-kirima_status NativeCheck::compareHit(std::uint32_t point, const std::uint64_t* states) {
+kirima_status NativeCheck::compareHit(std::uint32_t point, const std::uint64_t* states,
+                                      bool violation) {
     if (nextHit_ < hits_.size()) {
         const auto& expected = hits_[nextHit_];
-        if (point == expected.point && (states == nullptr) == expected.states.empty() &&
+        if (point == expected.point && violation == expected.violation &&
+            (states == nullptr) == expected.states.empty() &&
             (!states || std::equal(expected.states.begin(), expected.states.end(), states))) {
             ++nextHit_;
             return KIRIMA_DONE;

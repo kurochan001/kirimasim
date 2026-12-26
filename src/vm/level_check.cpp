@@ -4,6 +4,7 @@
 
 #include "kirimasim/kernel/bits.h"
 #include "kirimasim/kernel/process_abi.h"
+#include "kirimasim/kernel/violation_abi.h"
 
 #include <algorithm>
 #include <ranges>
@@ -32,6 +33,15 @@ LevelCheck::LevelCheck(const kirima_level_module_v3& module, const kernel::Store
     api_.ending = [](kirima_context*) -> int { return 0; };
     // A function that a member calls asks for interrupts at its branches.
     api_.query_service = [](std::uint32_t id, std::uint32_t version) -> const void* {
+        if (id == KIRIMA_SERVICE_VIOLATION && version == KIRIMA_VIOLATION_VERSION) {
+            static constexpr kirima_violation_api_v1 violations{
+                sizeof(kirima_violation_api_v1),
+                [](kirima_context* c, std::uint32_t, std::uint32_t site) {
+                    reinterpret_cast<LevelCheck*>(c)->violations_.push_back(site);
+                    return KIRIMA_DONE;
+                }};
+            return &violations;
+        }
         static constexpr auto service = [] {
             kirima_process_api table{};
             table.checkpoint = [](kirima_context*, std::uint32_t,
@@ -132,6 +142,7 @@ void LevelCheck::run(sir::ProcessId p, const std::vector<std::uint64_t>& before,
     std::ranges::fill(ready_, 0);
     next_ = 0;
     stores_ = changes_ = 0;
+    violations_.clear();
     const auto bit = bit_[p.index()];
     const auto f = function_[p.index()];
     const bool cyclic = module_.functions[f].kind == KIRIMA_LEVEL_CYCLIC;
@@ -152,7 +163,8 @@ void LevelCheck::run(sir::ProcessId p, const std::vector<std::uint64_t>& before,
               nbaWords_.data(),
               0,
               0};
-    if (module_.functions[f].evaluate(&batch_, cyclic ? 0 : bit) != bit && !wrong_)
+    const bool completed = module_.functions[f].evaluate(&batch_, cyclic ? 0 : bit) == bit;
+    if ((!completed || violations_ != expectedViolations_) && !wrong_)
         wrong_ = slots.front().index();
 }
 
@@ -165,6 +177,8 @@ std::optional<std::uint32_t> LevelCheck::mismatch(sir::ProcessId p,
         offsets_[slot.index()] = place;
         place += std::uint64_t{store_.layout(slot).elements} * store_.layout(slot).elemWords;
     }
+    expectedViolations_.clear();
+    vm.eachViolation([&](std::uint32_t site) { expectedViolations_.push_back(site); });
     const auto result = compare(p, before, vm);
     for (const auto slot : slots)
         offsets_[slot.index()] = direct_[slot.index()] = 0;

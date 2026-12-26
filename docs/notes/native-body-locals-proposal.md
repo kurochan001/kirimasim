@@ -92,7 +92,7 @@ Ibex hardly changes because its generated code already held nearly all of its pr
 
 ## Next
 
-- **`unique case`.** Of the VM instructions that CVA6 still runs, 88% belong to processes that report a violation of `unique` or `priority`. The report waits in a queue until the end of the time step, which generated code cannot fill yet.
+- **`unique case`.** Of the VM instructions that CVA6 still runs, 88% belong to processes that report a violation of `unique` or `priority`. The report waits in a queue until the end of the time step, which generated code cannot fill yet. Done the same day: [violations of unique and priority](native-violations-proposal.md).
 - **Functions with wide arguments or loops.** Processes that call them hold most of the rest.
 
 ## Questions

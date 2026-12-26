@@ -36,6 +36,8 @@ public:
     void codeHit(std::uint32_t point, std::span<const std::uint64_t> states = {}) {
         hits_.push_back({point, {states.begin(), states.end()}});
     }
+    /// The reference VM reported a violation (sir::violationSites).
+    void violation(std::uint32_t site) { hits_.push_back({site, {}, true}); }
     [[nodiscard]] std::string codeMismatch(std::uint32_t body) const;
     void branch(bool interrupted) {
         ++referenceBranches_;
@@ -65,6 +67,11 @@ public:
     void read(kernel::SlotId slot, std::uint32_t ordinal);
     void observe(kernel::SlotBits at, const std::uint64_t* value, std::optional<Nba> nba);
     [[nodiscard]] std::optional<std::uint32_t> mismatch() const;
+    /// The violations of the reference run, in order.
+    template <class Visit> void eachViolation(Visit visit) const {
+        for (const auto& hit : hits_)
+            if (hit.violation) visit(hit.point);
+    }
     /// The immediate stores of the reference run, in order.
     template <class Visit> void eachStore(Visit visit) const { each(false, visit); }
     /// Its nonblocking assignments, in order.
@@ -81,9 +88,11 @@ private:
     struct Hit {
         std::uint32_t point;
         std::vector<std::uint64_t> states;
+        bool violation = false;
     };
     std::vector<Hit> hits_;
-    kirima_status compareHit(std::uint32_t point, const std::uint64_t* states);
+    kirima_status compareHit(std::uint32_t point, const std::uint64_t* states,
+                             bool violation = false);
     std::size_t nextHit_ = 0;
     std::optional<std::uint32_t> wrongHit_;
     std::vector<kernel::W4> inputs_;

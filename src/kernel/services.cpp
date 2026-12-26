@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "kirimasim/kernel/code_coverage_abi.h"
 #include "kirimasim/kernel/context.h"
+#include "kirimasim/kernel/violation_abi.h"
 #include "kirimasim/kernel/waiting_task_abi.h"
 #include "service_tables.h"
 
@@ -105,6 +106,17 @@ const void* queryService(std::uint32_t id, std::uint32_t version) noexcept {
                                : KIRIMA_ERROR;
                 }};
             return version == KIRIMA_WAITING_TASK_VERSION ? &api : nullptr;
+        }
+        case KIRIMA_SERVICE_VIOLATION: {
+            static constexpr kirima_violation_api_v1 api{
+                sizeof(kirima_violation_api_v1),
+                [](kirima_context* ctx, uint32_t process, uint32_t site) {
+                    if (!ctx) return KIRIMA_ERROR;
+                    const auto dispatch = fromC(ctx).violation;
+                    return dispatch.call ? dispatch.call(dispatch.frame, process, site)
+                                         : KIRIMA_ERROR;
+                }};
+            return version == KIRIMA_VIOLATION_VERSION ? &api : nullptr;
         }
         case KIRIMA_SERVICE_SEVERITY:
             return version == KIRIMA_SEVERITY_VERSION ? severityService() : nullptr;

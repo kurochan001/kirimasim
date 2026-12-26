@@ -89,6 +89,7 @@
 #include "kirimasim/sir/timescale.h"
 #include "kirimasim/sir/types.h"
 #include "kirimasim/sir/verify.h"
+#include "kirimasim/sir/violations.h"
 #include <memory_resource>
 
 namespace kirimasim::vm {
@@ -1335,6 +1336,7 @@ public:
                 interpretFrame(f);
         prepareCombGroup();
         prepareLevels();
+        prepareViolations();
         prepareClockedRuns();
         if (!options_.tierCounts.empty()) sched_.enableFusedEvals();
         dump_.setup(dumpSetup());
@@ -2184,6 +2186,54 @@ private:
                              options_.knownCombFusion);
     }
 
+    // A violation of unique, unique0 or priority (SYSTEM_TASKS.md 10.4). The
+    // kernel holds it until the Observed region (SCHEDULER_SPEC.md 15.3).
+    void queueViolation(kernel::ProcessId process, const sir::Instr& in) {
+        const auto& ops = in.operands;
+        std::string line = in.loc.file < d_.sources.size() ? d_.sources[in.loc.file] : "?";
+        line += ':';
+        line += std::to_string(in.loc.line);
+        line += ": warning: ";
+        line += ops[0].text;
+        line += " violation: ";
+        line += ops[1].text;
+        line += " [";
+        line += ops[2].text;
+        line += " @ ";
+        line += sir::diagnosticTime(sched_.time(), d_.timePrecision);
+        line += ']';
+        sched_.deferReport(process, std::move(line),
+                           ops.size() > 3 ? static_cast<std::uint32_t>(
+                                                d_.constant(ops[3].asConst()).aWords.front())
+                                          : UINT32_MAX);
+    }
+
+    // The entry of service 25: a generated body has found the violation.
+    static kirima_status violated(void* host, std::uint32_t process, std::uint32_t site) noexcept {
+        auto& vm = *static_cast<Interpreter*>(host);
+        if (process >= vm.violators_.size() || site >= vm.violationSites_.size())
+            return KIRIMA_ERROR;
+        try {
+            vm.queueViolation(vm.violators_[process], *vm.violationSites_[site]);
+        } catch (const std::bad_alloc&) {
+            vm.sched_.outOfMemory();
+            return KIRIMA_STOP;
+        } catch (const std::length_error&) {
+            vm.sched_.outOfMemory();
+            return KIRIMA_STOP;
+        }
+        return KIRIMA_DONE;
+    }
+
+    void prepareViolations() {
+        violationSites_ = sir::violationSites(d_);
+        if (violationSites_.empty()) return;
+        violators_.assign(d_.processes.size(), kernel::kNone);
+        for (const auto& f : frames_)
+            violators_[f.process.index()] = f.kernelId;
+        context_.violation = {this, &violated};
+    }
+
     // The level functions of the module (CODEGEN_SPEC, P15 M1). --tier-check
     // compares them with the VM and leaves the run on the ordinary path.
     void prepareLevels() {
@@ -2561,7 +2611,9 @@ private:
         if (tempStack_.size() < a.base + bodyTemps(a.body))
             tempStack_.resize(a.base + bodyTemps(a.body));
     }
-    std::deque<Frame> frames_;  ///< A deque, so that frames never move.
+    std::deque<Frame> frames_;                       ///< A deque, so that frames never move.
+    std::vector<const sir::Instr*> violationSites_;  ///< By number (sir::violationSites).
+    std::vector<kernel::ProcessId> violators_;       ///< By SIR process.
     /// The processes process.self has given objects for, by object identity
     /// (SIR_SPEC.md 7.7): the frame until its record is released, and what
     /// the process ended with. Identities are never reused.
@@ -11703,23 +11755,10 @@ private:
                 return true;
             }
             case Op::ReportDefer: {
-                // SYSTEM_TASKS.md 10.4; the kernel holds it until the
-                // Observed region (SCHEDULER_SPEC.md 15.3).
-                std::string line = in.loc.file < d_.sources.size() ? d_.sources[in.loc.file] : "?";
-                line += ':';
-                line += std::to_string(in.loc.line);
-                line += ": warning: ";
-                line += ops[0].text;
-                line += " violation: ";
-                line += ops[1].text;
-                line += " [";
-                line += ops[2].text;
-                line += " @ ";
-                line += sir::diagnosticTime(sched_.time(), d_.timePrecision);
-                line += ']';
-                sched_.deferReport(f.kernelId, std::move(line),
-                                   ops.size() > 3 ? static_cast<std::uint32_t>(value(ops[3]).a)
-                                                  : UINT32_MAX);
+                queueViolation(f.kernelId, in);
+                if (nativeCheck_)
+                    nativeCheck_->violation(static_cast<std::uint32_t>(
+                        std::ranges::find(violationSites_, &in) - violationSites_.begin()));
                 return true;
             }
             case Op::Fload: set(frameVar(ops[0].asFrame())); return true;

@@ -64,6 +64,8 @@ private:
     std::vector<Store> expected_;            ///< The VM's stores, or its nonblocking assignments.
     std::vector<kirima_level_nba_v3> nbas_;  ///< Those of a clocked function.
     std::vector<std::uint64_t> nbaWords_;
+    std::vector<std::uint32_t> violations_,
+        expectedViolations_;  ///< Those of the function and the VM.
     std::size_t next_ = 0;
     std::uint64_t stores_ = 0, changes_ = 0;  ///< Through the kernel, in one run.
     std::optional<std::uint32_t> wrong_;

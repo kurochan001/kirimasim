@@ -127,6 +127,12 @@ public:
                               uint32_t) noexcept = nullptr;
     };
     WaitingTaskDispatch waitingTask;
+    /// Queues the report of a violation that generated code has found.
+    struct ViolationDispatch {
+        void* frame = nullptr;
+        kirima_status (*call)(void*, uint32_t process, uint32_t site) noexcept = nullptr;
+    };
+    ViolationDispatch violation;
     StackRange& stack() { return stack_; }
 
 private:

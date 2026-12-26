@@ -44,7 +44,7 @@ The first rule was approved on 2026-10-19, the rest on 2026-11-14 ([proposal](..
 | `heap-value` | it reads or writes a value on the heap: a string, a dynamic array, a queue or an object |
 | `system-task` | it calls a system task |
 | `dpi` | it calls a DPI subroutine |
-| `report-queue` | it queues reports of unique or priority violations, or deferred immediate assertions (SCHEDULER_SPEC.md 15) |
+| `report-queue` | it queues the calls of deferred immediate assertions (SCHEDULER_SPEC.md 15). A report of a unique or priority violation does not count (changed 2026-12-26) |
 | `override-target` | it writes a slot that a procedural `assign` or `force` may target |
 | `program` | it belongs to a program |
 | `scc` | analysis without feedback iteration excludes a strongly connected component. Normal simulation analyzes feedback with iteration enabled. |
@@ -135,6 +135,33 @@ concatenated, replicated, extended, truncated and converted between the
 state domains, selected by the conditional operator, combined bit by bit,
 and compared for equality. Any other operation on such a value keeps the
 body on the VM.
+
+### Violations of unique and priority, and the items of casez (P15 M3)
+
+Approved on 2026-12-26 ([proposal and result](../notes/native-violations-proposal.md)).
+
+A process that reports violations of unique, unique0 or priority may join a
+static island and may have a generated body, also one that waits. The body
+calls service 25 (RUNTIME_ABI.md 4.3) with its process and the number of
+the `report.defer`. The VM and the service queue the same report through one
+function, with the time, the assertion control and the flush points of
+SCHEDULER_SPEC.md 15.3. A function that reports violations is not
+generated.
+
+The kernel discards the pending reports of the members that a level
+function is about to run. The function of a feedback loop repeats its
+members itself, so none of them may report. Such a member runs alone.
+
+An island can leave out an evaluation that runs without islands: that of a
+process whose inputs changed and changed back. A violation that this
+evaluation would report again is then not repeated (UNSPECIFIED_BEHAVIOR.md
+A8). Tier 1 and tier 2 give the same reports in the same order.
+
+`--tier-check` compares the violations of a body, by number and order, with
+those of the VM, in generated bodies and in level functions.
+
+A generated body matches the items of `casez` and `casex` (`match.mask`) of
+any width, with the meaning that `valsem` gives.
 
 ### Tier 2, first version
 
@@ -324,6 +351,8 @@ clocked ones, then those of feedback loops. A qualifying member is a
   number of rounds of each loop has a constant bound, and one evaluation
   takes at most 65,536 SIR steps. A clocked member records at most 4,096
   assignments and 16,384 words of values above 64 bits in one evaluation;
+- reports no violation of unique or priority, if it belongs to a feedback
+  loop;
 - waits for fixed ranges without a guard: a clocked member for edges
   only, any other member for changes only;
 - names only integral signals of at most 4,096 64-bit words;
