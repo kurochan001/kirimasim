@@ -23,7 +23,10 @@ class Patch:
 
 
 def git(source, *args):
-    return subprocess.check_output(["git", "-C", source, *args], text=True).strip()
+    # Without the maintenance that git leaves running after a command: it writes into a
+    # temporary repository while the repository is removed.
+    return subprocess.check_output(["git", "-c", "maintenance.auto=false", "-C", source, *args],
+                                   text=True).strip()
 
 
 def regression(cell):

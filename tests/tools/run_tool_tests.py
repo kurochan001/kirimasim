@@ -929,7 +929,9 @@ def expected_change(tmp: Path) -> None:
     repo.mkdir()
 
     def git(*args: str) -> None:
-        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=", *args], cwd=repo,
+        # No maintenance left running, which would write while the scratch is removed.
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=",
+                        "-c", "maintenance.auto=false", *args], cwd=repo,
                        check=True, capture_output=True)
 
     def write(files: dict[str, str]) -> None:

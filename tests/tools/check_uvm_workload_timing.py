@@ -63,8 +63,9 @@ json.dump({"end": {"reason": "finish", "time": {"text": end}}}, open(result, "w"
 def git_repo(path: Path) -> str:
     path.mkdir(parents=True)
     (path / "README").write_text("stand-in\n")
-    run = lambda *a: subprocess.run(["git", "-C", str(path)] + list(a), check=True,
-                                    capture_output=True, text=True)
+    # No maintenance left running, which would write while the directory is removed.
+    run = lambda *a: subprocess.run(["git", "-c", "maintenance.auto=false", "-C", str(path)] + list(a),
+                                    check=True, capture_output=True, text=True)
     run("init", "-q")
     run("add", "README")
     run("-c", "user.name=test", "-c", "user.email=stand-in",
