@@ -7,6 +7,7 @@
 #include <new>
 #include <stdexcept>
 #include <tuple>
+#include <utility>
 
 #include "kirimasim/kernel/bits.h"
 #include "kirimasim/kernel/sim.h"
@@ -119,6 +120,10 @@ StrengthWatchResult StrengthStorage::subscribeImpl(SlotBits at, StrengthNoticeFn
         return {StrengthError::InvalidTarget};
     if (nextSerial_ == UINT64_MAX) return {StrengthError::ResourceLimit};
     try {
+        const auto state = bySlot_[at.slot.index()];
+        // announce() cannot fail, so its room is made here.
+        const std::size_t count = slots_[state].watchCount;
+        if (count >= told_.size()) told_.resize(count * 2 + 1);
         std::uint32_t id = freeWatch_;
         if (id == kNone) {
             if (watches_.size() >= UINT32_MAX) return {StrengthError::ResourceLimit};
@@ -134,7 +139,11 @@ StrengthWatchResult StrengthStorage::subscribeImpl(SlotBits at, StrengthNoticeFn
         watch.process = process;
         watch.waitGeneration = generation;
         watch.serial = nextSerial_++;
-        watch.next = kNone;
+        watch.next = slots_[state].watch;
+        watch.previous = kNone;
+        if (watch.next != kNone) watches_[watch.next].previous = id;
+        slots_[state].watch = id;
+        ++slots_[state].watchCount;
         watch.active = true;
         ++liveWatches_;
         return {StrengthError::None, {id, watch.generation}};
@@ -149,6 +158,10 @@ bool StrengthStorage::cancel(StrengthWatchToken token) noexcept {
     if (token.row >= watches_.size()) return false;
     auto& watch = watches_[token.row];
     if (!watch.active || watch.generation != token.generation) return false;
+    auto& state = slots_[bySlot_[watch.at.slot.index()]];
+    (watch.previous == kNone ? state.watch : watches_[watch.previous].next) = watch.next;
+    if (watch.next != kNone) watches_[watch.next].previous = watch.previous;
+    --state.watchCount;
     watch.active = false;
     watch.fn = nullptr;
     watch.frame = nullptr;
@@ -247,16 +260,21 @@ void StrengthStorage::commit(const Plan& plan) noexcept {
 void StrengthStorage::announce(const Plan& plan, const bool& stop) noexcept {
     for (const auto& part : plan.parts) {
         if (!part.rangeChanged) continue;
-        const auto count = watches_.size();
+        const auto common = [&](const Watch& watch) {
+            return std::pair{std::max(watch.at.lsb, part.at.lsb),
+                             std::min(watch.at.lsb + watch.at.width, part.at.lsb + part.at.width)};
+        };
+        std::size_t count = 0;
+        for (auto row = slots_[part.state].watch; row != kNone; row = watches_[row].next)
+            if (const auto [first, end] = common(watches_[row]);
+                watches_[row].at.elem == part.at.elem && first < end)
+                told_[count++] = row;
+        std::ranges::sort(std::span(told_).first(count));  // The order of the table.
         for (std::size_t i = 0; i < count; ++i) {
             if (stop) return;
-            const auto watch = watches_[i];  // Callback may grow or recycle the table.
-            if (!watch.active || watch.serial >= plan.watchCutoff ||
-                watch.at.slot != part.at.slot || watch.at.elem != part.at.elem)
-                continue;
-            const auto first = std::max(watch.at.lsb, part.at.lsb);
-            const auto end = std::min(watch.at.lsb + watch.at.width, part.at.lsb + part.at.width);
-            if (first >= end) continue;
+            const auto watch = watches_[told_[i]];  // Callback may grow or recycle the table.
+            if (watch.serial >= plan.watchCutoff || !watch.active) continue;
+            const auto [first, end] = common(watch);
             const auto before = std::span<const StrengthRange>(part.before)
                                     .subspan(first - part.at.lsb, end - first);
             const auto after = std::span<const StrengthRange>(part.after)

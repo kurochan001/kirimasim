@@ -30,6 +30,7 @@ Host instructions per simulated cycle do not depend on what else the computer do
 | [Functions](#functions) in generated code | CVA6 11% fewer | Unreleased |
 | [Loops of the test bench](#loops-of-the-test-bench) in generated code | 35% fewer over 28 small circuits, up to 86% | Unreleased |
 | [Bit counts and wide division](#bit-counts-and-wide-division) in generated code | 14% fewer over the 28 circuits, up to 83% | Unreleased |
+| [Netlists with path delays](#netlists-with-path-delays) | 94% fewer for a multiplier of 5,888 cells | Unreleased |
 | [Start of large netlists](#start-of-large-netlists) | 35 s became 0.5 s for 12,000 cells | Unreleased |
 
 "Unreleased" is on `main` and not yet in a release. Every step of the table adds to the ones above it, and each gain is against the state just before the step.
@@ -143,6 +144,10 @@ The steps before were chosen by Ibex and CVA6, whose work is in the RTL. In 12 o
 ### Bit counts and wide division
 
 `$isunknown`, `$countones` and their relatives look like system tasks, and one of them kept its loop in the interpreter. So did a division above 64 bits. Both now run in generated code. [Result](notes/native-functions-proposal.md#division-and-bit-counts)
+
+### Netlists with path delays
+
+A net that feeds a gate or a module path carries drive strengths, and its readers register for changes of the strength. Each change used to look at the readers of all nets of the design, so the work grew with the square of the number of gates. The kernel now keeps a list for each net. For a multiplier of 5,888 cells the processor time fell from 102 s to 18 s, and the gain grows with the netlist.
 
 ### Start of large netlists
 

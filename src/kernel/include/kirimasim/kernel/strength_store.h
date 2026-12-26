@@ -54,7 +54,8 @@ using StrengthNoticeFn = void (*)(void*, SlotBits, std::span<const StrengthRange
 class StrengthStorage {
 public:
     explicit StrengthStorage(Store& store, std::pmr::memory_resource* memory) noexcept
-        : store_(store), memory_(memory), slots_(memory), bySlot_(memory), watches_(memory) {}
+        : store_(store), memory_(memory), slots_(memory), bySlot_(memory), watches_(memory),
+          told_(memory) {}
     StrengthStorage(const StrengthStorage&) = delete;
     StrengthStorage& operator=(const StrengthStorage&) = delete;
 
@@ -83,6 +84,7 @@ private:
         SlotState(SlotState&&) noexcept = default;
         SlotId slot{0};
         std::pmr::vector<StrengthRange> values;
+        std::uint32_t watch = kNone, watchCount = 0;  ///< The list of the active rows.
     };
     struct Watch {
         SlotBits at;
@@ -92,7 +94,7 @@ private:
         std::uint32_t process = kNone;
         std::uint64_t waitGeneration = 0;
         std::uint64_t generation = 1, serial = 0;
-        std::uint32_t next = kNone;
+        std::uint32_t next = kNone, previous = kNone;  ///< Of the slot, or of the free rows.
         bool active = false;
     };
     struct Part {
@@ -123,6 +125,7 @@ private:
     std::pmr::vector<SlotState> slots_;
     std::pmr::vector<std::uint32_t> bySlot_;
     std::pmr::vector<Watch> watches_;
+    std::pmr::vector<std::uint32_t> told_;  ///< The rows that announce() found for one part.
     std::uint32_t freeWatch_ = kNone, liveWatches_ = 0;
     std::uint64_t nextSerial_ = 0;
     bool publishing_ = false;

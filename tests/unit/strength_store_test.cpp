@@ -6,8 +6,10 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory_resource>
 #include <new>
 #include <sstream>
@@ -653,5 +655,92 @@ TEST(StrengthStore, ContextsOwnIndependentPublishedValuesAndWatchRegistries) {
     EXPECT_EQ(bn.internal, 1U);
     EXPECT_FALSE(an.failure);
     EXPECT_FALSE(bn.failure);
+}
+
+// Each watch belongs to one net, and the table gives the order of the notices
+// of one publication. The rows come and go between publications.
+struct Names {
+    std::array<std::uint32_t, 4096> names{};
+    std::size_t count = 0;
+};
+struct Told {
+    Names* seen;
+    std::uint32_t name;
+    static void change(void* raw, k::SlotBits, std::span<const R>, std::span<const R>) noexcept {
+        const auto& self = *static_cast<Told*>(raw);
+        self.seen->names[self.seen->count++ % self.seen->names.size()] = self.name;
+    }
+};
+TEST(StrengthStore, WatchersOfTheChangedBitsAreToldInTheOrderOfTheTable) {
+    Memory memory;
+    k::Context ctx({stdout, stderr}, nullptr, &memory);
+    constexpr std::array<unsigned, 3> widths{1, 9, 70}, elements{1, 3, 2};
+    std::array<k::SlotId, 3> slots{};
+    for (std::size_t s = 0; s < slots.size(); ++s)
+        slots[s] = add(ctx, widths[s], elements[s], {0, 0});
+    struct Row {
+        std::size_t slot = 0;
+        k::SlotBits at;
+        std::uint32_t name = 0;
+        k::StrengthWatchToken token;
+    };
+    std::map<std::uint32_t, Row> rows;  // By the row of the table.
+    Names seen;
+    std::vector<std::uint32_t> expected;
+    std::deque<Told> frames;
+    std::uint64_t state = 1;
+    const auto pick = [&](std::uint64_t n) {
+        state = state * 6364136223846793005U + 1442695040888963407U;
+        return static_cast<std::uint32_t>((state >> 33U) % n);
+    };
+    const auto place = [&](std::size_t s) {
+        const auto lsb = pick(widths[s]);
+        return k::SlotBits{slots[s], pick(elements[s]), lsb, 1 + pick(widths[s] - lsb)};
+    };
+    std::size_t notices = 0, most = 0;
+    for (unsigned step = 0; step < 4000; ++step) {
+        const auto s = std::size_t{pick(3)};
+        // Now and then most of the rows go.
+        if (step % 900 < 600 ? pick(3) != 0 : pick(8) == 0) {
+            auto& frame = frames.emplace_back(&seen, step);
+            Row row{s, place(s), step, {}};
+            const auto made = ctx.strengths().subscribe(row.at, &Told::change, &frame);
+            ASSERT_EQ(made.error, E::None);
+            row.token = made.token;
+            ASSERT_TRUE(rows.emplace(made.token.row, row).second);
+        } else if (!rows.empty()) {
+            const auto it = std::next(rows.begin(), pick(rows.size()));
+            ASSERT_TRUE(ctx.strengths().cancel(it->second.token));
+            rows.erase(it);
+        }
+        ASSERT_EQ(ctx.strengths().liveWatches(), rows.size());
+        most = std::max(most, rows.size());
+        const auto to = std::size_t{pick(3)};
+        const auto at = place(to);
+        const auto before = read(ctx, at);
+        std::vector<R> value(at.width);
+        for (std::size_t bit = 0; bit < value.size(); ++bit)
+            value[bit] = pick(4) ? before[bit] : levels[pick(4)];
+        expected.clear();
+        for (const auto& [_, row] : rows)
+            if (row.slot == to && row.at.elem == at.elem) {
+                bool changed = false;
+                for (std::uint32_t bit = 0; bit < at.width; ++bit)
+                    changed = changed || (before[bit] != value[bit] && at.lsb + bit >= row.at.lsb &&
+                                          at.lsb + bit < row.at.lsb + row.at.width);
+                if (changed) expected.push_back(row.name);
+            }
+        seen.count = 0;
+        ASSERT_EQ(publish(ctx, at, value).error, E::None);
+        ASSERT_EQ(std::vector(seen.names.begin(), seen.names.begin() + seen.count), expected)
+            << step;
+        notices += seen.count;
+    }
+    EXPECT_GT(notices, 4000U);
+    EXPECT_GT(most, 100U);
+    ctx.strengths().clearWatches();
+    seen.count = 0;
+    ASSERT_EQ(publish(ctx, {slots[0]}, std::array<R, 1>{{{3, 6}}}).error, E::None);
+    EXPECT_EQ(seen.count, 0U);
 }
 }  // namespace
