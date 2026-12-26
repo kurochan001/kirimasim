@@ -31,6 +31,7 @@
 #include "kirimasim/sir/module_path.h"
 #include "kirimasim/sir/nba.h"
 #include "kirimasim/sir/pattern.h"
+#include "kirimasim/sir/process_policy.h"
 #include "kirimasim/sir/property_program.h"
 #include "kirimasim/sir/static_condition.h"
 #include "kirimasim/sir/strength.h"
@@ -549,13 +550,8 @@ private:
     std::map<std::uint64_t, const Instr*> propertyOfSite_;
 
     static const Instr* propertyOf(const Process& p) {
-        if (p.blocks.empty() || p.blocks[0].instrs.empty()) return nullptr;
-        const Instr& in = p.blocks[0].instrs[0];
-        return in.op == Op::Syscall && in.operands.size() >= 9 &&
-                       in.operands[0].kind == Operand::Kind::Text &&
-                       in.operands[0].text == "$assert.property"
-                   ? &in
-                   : nullptr;
+        const auto* in = propertyDescriptor(p);
+        return in && in->operands.size() >= 9 ? in : nullptr;
     }
 
     bool staticEvent(SlotId id) const {

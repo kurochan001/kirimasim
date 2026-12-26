@@ -29,6 +29,10 @@ struct ProcessPolicy {
     ProcessRegistration registration;
     bool procedureRng;
 };
+/// The `$assert.property` call of a process that describes a concurrent
+/// property (SIR_SPEC 5.12), or nullptr. The front writes such a process as an
+/// initial one, but it is no initial procedure (IEEE 1800-2023 24.3).
+const Instr* propertyDescriptor(const Process& process) noexcept;
 /// With approximateTwoState (--state=2) no input changes from x at time 0,
 /// so an always @* also starts at step 7 (SCHEDULER_SPEC 6.1). One with an
 /// empty sensitivity never starts (UNSPECIFIED_BEHAVIOR A3).

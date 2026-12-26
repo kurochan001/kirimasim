@@ -977,7 +977,9 @@ Dynamic subroutine calls and forks inherit their caller's thread set and
 originating program. Static initialization remains before process execution.
 The kernel counts each program's root initial procedures and owns completion,
 descendant termination and `$exit`; tier adapters supply instance/process
-metadata. See the approved amendment for 24.3, 24.3.1, 24.3.2, 24.6 and 24.7.
+metadata. An initial process that describes a concurrent property (5.12)
+is no initial procedure: it is reactive, belongs to no thread of the
+program, and the end of the program does not wait for it (24.3, 2026-12-27). See the approved amendment for 24.3, 24.3.1, 24.3.2, 24.6 and 24.7.
 
 
 Implementation status (2026-10-23): `program` instance rows select reactive

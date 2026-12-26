@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An entry that comes or goes at an end of a queue or of an associative array takes the same time whatever the size. Before, the time to fill or empty one grew with the square of its entries. 100,000 entries take 84% to 97% fewer instructions, and keys in scattered order 69% fewer (#396).
 - The literal arguments of a system task of an application have the kind of constant that the source writes: `vpiConstType` and the format of the value are decimal, octal, hexadecimal or time, no longer always binary or real (37.59, 38.15; #405).
 - `%m` and the messages of the severity tasks name the label of a concurrent assertion in its action block, also in interfaces, programs, checkers and generate blocks, and write the escaped name of a named fork as they write other names (9.3.4, 16.3, 21.2.1.6; #402).
+- The simulation ends when the initial procedures of all programs have ended, also when a program has concurrent assertions. Before, such a design ran until `$finish` (24.3; #403).
 
 ## [0.7.4] - 2026-12-27
 

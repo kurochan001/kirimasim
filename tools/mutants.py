@@ -10510,6 +10510,10 @@ MUTANTS = [
      "case L::Hex: return vpi::HexConst;", "case L::Hex: return vpi::DecConst;"),
     ("vpi: a time literal is a real one", "src/vm/vpi_interpreter.inc",
      ': kind == "time-literal"    ? vpiTimeConst', ': kind == "time-literal"    ? vpiRealConst'),
+    # The end of a program does not wait for its assertions (#403).
+    ("sir: the end of a program waits for its assertions", "src/sir/process_policy.cpp",
+     "kind == InstanceKind::Program && !propertyDescriptor(p) ?",
+     "kind == InstanceKind::Program ?"),
 ]
 
 

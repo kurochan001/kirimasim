@@ -1190,6 +1190,9 @@ set_tests_properties(tools/gen_inside_tolerance_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_inside_container_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_inside_container_matrix.py --check)
 set_tests_properties(tools/gen_inside_container_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_program_assertion_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_program_assertion_matrix.py --check)
+set_tests_properties(tools/gen_program_assertion_matrix PROPERTIES LABELS Tools)
 
 add_test(NAME tools/gen_case_item_order_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_case_item_order_matrix.py --check)

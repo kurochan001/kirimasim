@@ -5,6 +5,17 @@
 #include <algorithm>
 
 namespace kirimasim::sir {
+const Instr* propertyDescriptor(const Process& process) noexcept {
+    if (process.kind != ProcessKind::Initial || process.blocks.empty() ||
+        process.blocks[0].instrs.empty())
+        return nullptr;
+    const Instr& in = process.blocks[0].instrs[0];
+    return in.op == Op::Syscall && !in.operands.empty() &&
+                   in.operands[0].kind == Operand::Kind::Text &&
+                   in.operands[0].text == "$assert.property"
+               ? &in
+               : nullptr;
+}
 ProcessPolicy processPolicy(const Design& design, const Process& p, bool approximateTwoState) {
     using Start = ProcessStart;
     using Reg = ProcessRegistration;
@@ -19,7 +30,10 @@ ProcessPolicy processPolicy(const Design& design, const Process& p, bool approxi
                     p.netResolver ? Reg::NetResolver : group, false};
         case ProcessKind::Initial:
             return {p.armBeforeStart ? Start::RunEntryBeforeStart : Start::Initial,
-                    kind == InstanceKind::Program ? Reg::ProgramInitial : group, true};
+                    // The end of a program waits for its initial procedures (24.3).
+                    kind == InstanceKind::Program && !propertyDescriptor(p) ? Reg::ProgramInitial
+                                                                            : group,
+                    true};
         case ProcessKind::General:
             return {p.armBeforeStart ? Start::RunEntryBeforeStart : Start::Always, group, true};
         case ProcessKind::Comb:
