@@ -22,8 +22,8 @@ option(KIRIMASIM_WITH_Z3 "Build solver_adapter with Z3 (P5.3)" ON)
 # upstream. docs/notes/slang-patches.md lists every patch. With no patch, the
 # repository is upstream's and the pin equals the upstream base.
 #
-# Upstream master of 2026-12-17 (93c005b9) plus 71 patches. The maintainer
-# holds 68 reports and keeps patches 4 and 48 after upstream declined them.
+# Upstream master of 2026-12-17 (93c005b9) plus 79 patches. The maintainer
+# holds 76 reports and keeps patches 4 and 48 after upstream declined them.
 # Patch 49 now covers only clocking block access through virtual interface
 # expressions. See docs/notes/slang-patches.md for the history of each patch.
 # The nightly job slang-main tests the upstream default branch.
@@ -44,6 +44,17 @@ FetchContent_Declare(
     GIT_REPOSITORY ${KIRIMASIM_SLANG_REPOSITORY}
     GIT_TAG ${KIRIMASIM_SLANG_PIN} # kirimasim-93c005b9-12
 )
+# A build directory keeps the local copy that it was once given: say so when
+# that copy is no longer the pin.
+if(FETCHCONTENT_SOURCE_DIR_SLANG)
+    execute_process(
+        COMMAND git -C ${FETCHCONTENT_SOURCE_DIR_SLANG} rev-parse HEAD
+        OUTPUT_VARIABLE KIRIMASIM_SLANG_LOCAL OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(NOT KIRIMASIM_SLANG_LOCAL STREQUAL KIRIMASIM_SLANG_PIN)
+        message(WARNING "slang comes from FETCHCONTENT_SOURCE_DIR_SLANG, at "
+            "'${KIRIMASIM_SLANG_LOCAL}', which is not the pin ${KIRIMASIM_SLANG_PIN}")
+    endif()
+endif()
 
 # GoogleTest v1.18.0 (released 2026-08-10). Used only by the unit tests.
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
