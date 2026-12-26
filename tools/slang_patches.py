@@ -128,11 +128,29 @@ def replay(patches, source, upstream, build):
             needed.append(patch)
         else:
             raise RuntimeError(f"Could not run {patch.tests} on upstream (ctest {result.returncode})")
-    for patch in needed:
+    if conflicts := apply(needed, source, upstream):
+        raise SystemExit(f"{len(conflicts)} patch(es) do not apply to upstream: "
+                         + " ".join(patch.commit for patch in conflicts))
+
+
+def apply(patches, source, upstream):
+    """Applies the patches to upstream, and returns those that do not apply.
+    Upstream may have changed the same lines: the others still go in, so that
+    their tests say whether the rest works."""
+    conflicts = []
+    for patch in patches:
         git(upstream, "fetch", "--update-shallow", "--no-tags", str(source.resolve()), patch.commit)
-        git(upstream, "-c", "user.name=kirimasim CI", "-c", "user.email=ci@localhost",
-            "cherry-pick", patch.commit)
-        print(f"Applied {patch.commit} for {patch.issue}", flush=True)
+        picked = subprocess.run(["git", "-C", upstream, "-c", "user.name=kirimasim CI",
+                                 "-c", "user.email=ci@localhost", "cherry-pick", patch.commit],
+                                check=False)
+        if picked.returncode == 0:
+            print(f"Applied {patch.commit} for {patch.issue}", flush=True)
+            continue
+        print(f"{patch.commit}: does not apply to upstream (tests {patch.tests})", flush=True)
+        # A cherry-pick that found nothing to change is stopped by --abort too.
+        git(upstream, "cherry-pick", "--abort")
+        conflicts.append(patch)
+    return conflicts
 
 
 def main():

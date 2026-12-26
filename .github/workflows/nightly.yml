@@ -984,5 +984,11 @@ jobs:
         if: ${{ !cancelled() && steps.upstream-build.outcome == 'success' }}
         run: |
           python3 tools/slang_patches.py "$RUNNER_TEMP/slang-pin" --fetch --replay "$RUNNER_TEMP/slang" --build build/dev
+
+      # Also when some fixes no longer apply: a test that fails then, and is not
+      # one of theirs, shows another change of upstream.
+      - name: Test with the replayed fixes
+        if: ${{ !cancelled() && steps.upstream-build.outcome == 'success' }}
+        run: |
           cmake --build --preset dev
           ctest --preset dev --output-on-failure

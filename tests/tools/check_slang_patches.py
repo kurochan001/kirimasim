@@ -6,6 +6,8 @@
 languages list the same patches, the last one is the configured pin, and each
 names a registered test. CI also compares it with the history of the pin."""
 
+import contextlib
+import io
 from pathlib import Path
 import re
 import sys
@@ -52,6 +54,35 @@ def main():
                 assert "regression test" in str(error), error
                 got = None
         assert got == tests, (test, got)
+
+    # A patch that conflicts with upstream is named and left out, and the
+    # patches after it still go in.
+    with tempfile.TemporaryDirectory() as root:
+        upstream, fork = Path(root) / "upstream", Path(root) / "fork"
+
+        def git(repository, *args):
+            return slang_patches.git(repository, "-c", "user.name=t", "-c", "user.email=t@localhost",
+                                     *args)
+
+        def commit(repository, name, text):
+            (repository / name).write_text(text)
+            git(repository, "add", name)
+            git(repository, "commit", "-q", "-m", name)
+            return git(repository, "rev-parse", "HEAD")
+
+        upstream.mkdir()
+        git(upstream, "init", "-q")
+        commit(upstream, "a", "one\n")
+        git(upstream, "clone", "-q", str(upstream), str(fork))
+        fixes = [slang_patches.Patch(commit(fork, name, text), "held", "^t$")
+                 for name, text in (("b", "b\n"), ("a", "fork\n"), ("c", "c\n"))]
+        commit(upstream, "a", "upstream\n")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            left = slang_patches.apply(fixes, fork, upstream)
+        assert left == [fixes[1]], left
+        assert f"{fixes[1].commit}: does not apply" in output.getvalue(), output.getvalue()
+        assert [(upstream / name).read_text() for name in "abc"] == ["upstream\n", "b\n", "c\n"]
+        assert not git(upstream, "status", "--porcelain")
     print(f"{len(patches)} patches")
 
 
