@@ -57,6 +57,16 @@ struct KnownIsland {
     std::vector<sir::SlotRange> inputs;
 };
 
+/// A process body whose blocks generated code and the VM run in turns
+/// (CODEGEN_SPEC, entries).
+struct SharedBody {
+    /// By token, whether that entry runs generated code: 0 is the body's
+    /// entry, and 1 + b the block b.
+    std::vector<bool> tokens;
+    /// By block: 0 on the VM, 1 in generated code, 2 the head of a loop there.
+    std::vector<std::uint8_t> blocks;
+};
+
 struct ProcessTierCounts {
     std::uint64_t vmEntries = 0, vmInstructions = 0, nativeCalls = 0, fusedEvals = 0;
     std::uint64_t checkVmEntries = 0, checkVmInstructions = 0, checkNativeCalls = 0;
@@ -78,11 +88,8 @@ struct RunOptions {
     /// Verified initial and fork-child callers, indexed by SIR process. Descriptors outlive the
     /// run.
     std::vector<const kirima_model_body*> waitingCallers;
-    /// For a generated body that enters its own waits, indexed by SIR
-    /// process: by token (0 the entry, 1 + b the continuation block b),
-    /// whether that entry runs generated code. Empty runs every entry there
-    /// (CODEGEN_SPEC, entries).
-    std::vector<std::vector<bool>> generatedEntries;
+    /// Indexed by SIR process; empty for a body that the VM does not share.
+    std::vector<SharedBody> sharedBodies;
     std::vector<sir::SlotId> countedLoopSlots;     ///< By SIR process, or kNone.
     std::vector<sir::ProcessId> checkpointBodies;  ///< Replay their branches during tier checking.
     bool tierCheck = false;

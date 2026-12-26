@@ -368,7 +368,11 @@ struct Frame {
     const IslandMember* island = nullptr;
     kernel::PreparedWait nativeWait;
     kirima_resume_fn ordinaryNative = nullptr;
-    std::unique_ptr<kirima_model_activation> mixed;  ///< One per generated waiting caller.
+    std::unique_ptr<kirima_shared_activation> mixed;  ///< One per generated waiting caller.
+    /// While the VM runs a shared body: SharedBody::blocks, and whether the
+    /// VM stops at its own blocks too.
+    const std::uint8_t* roles = nullptr;
+    bool stopsAtKept = false;
     kirima_site_resume_v1 siteNative = nullptr;
     sir::ProcessId process{0};                   ///< Row in the SIR process table.
     kernel::ProcessId kernelId = kernel::kNone;  ///< Id in the kernel, once registered.
@@ -933,6 +937,11 @@ public:
             for (std::uint32_t p = 0; p < options_.waitingCallers.size(); ++p)
                 if (options_.waitingCallers[p]) budgetFor(sir::ProcessId{p});
         }
+        sharedSteps_.resize(std::min(options_.sharedBodies.size(), d_.processes.size()));
+        for (std::uint32_t p = 0; p < sharedSteps_.size(); ++p)
+            for (const auto& block : d_.process(sir::ProcessId{p}).blocks)
+                for (const auto& in : block.instrs)
+                    sharedSteps_[p] += in.op == Op::Call ? kFunctionSteps : 1;
         ownWaitSites_.resize(std::min(options_.waitingCallers.size(), d_.processes.size()));
         for (std::uint32_t p = 0; p < ownWaitSites_.size(); ++p) {
             if (!options_.waitingCallers[p]) continue;
@@ -940,8 +949,8 @@ public:
             ownWaitSites_[p].assign(blocks.size(), nullptr);
             for (const auto& block : blocks) {
                 const auto& end = block.instrs.back();
-                if (end.op == Op::WaitDelay || end.op == Op::WaitEvent)
-                    ownWaitSites_[p][end.operands.back().id] = &end;
+                if (end.op != Op::WaitDelay && end.op != Op::WaitEvent) continue;
+                if (auto& site = ownWaitSites_[p][end.operands.back().id]; !site) site = &end;
             }
         }
         compileTriggerWaits();
@@ -1726,8 +1735,10 @@ public:
                     else if (generated != KIRIMA_DONE &&
                              !(generated == KIRIMA_STOP && vm.sched_.ending()))
                         vm.sched_.fail("generated member did not return");
-                    else if (!check->matchesFrame(
-                                 f->vars, vm.nativeBudgets_[f->process.index()].checkBranches))
+                    else if (!check->matchesFrame(f->vars) ||
+                             ((!f->vars.empty() ||
+                               vm.nativeBudgets_[f->process.index()].checkBranches) &&
+                              !check->matchesBranches()))
                         vm.sched_.fail("tier-check frame or branch mismatch in process " +
                                        std::to_string(f->process.index()));
                     else {
@@ -1828,7 +1839,7 @@ private:
     std::unique_ptr<detail::NativeCheck> idleNativeCheck_;
     std::vector<detail::NativeCheck::Budget> nativeBudgets_;
     /// For each process with a generated body bound to its activation, the
-    /// wait each continuation block follows (RUNTIME_ABI.md 4.3).
+    /// first wait that each continuation block follows (RUNTIME_ABI.md 4.3).
     std::vector<std::vector<const sir::Instr*>> ownWaitSites_;
     struct GuardWord {
         std::uint64_t offset;
@@ -4109,6 +4120,9 @@ private:
             if (f.calls.empty()) break;
             if (!returnFromTask(f, steps)) return kernel::Status::Stop;
             if (stopAtCaller && f.calls.empty()) return kernel::Status::Done;
+            if (f.roles != nullptr && f.calls.empty() &&
+                sharedBody(f.process)->tokens[f.block.index() + 1])
+                return static_cast<kernel::Status>(Exit::HandOver);
         }
         switch (p.kind) {
             case sir::ProcessKind::Cont:
@@ -4139,6 +4153,7 @@ private:
         Error = static_cast<std::uint8_t>(kernel::Status::Error),
         Stop = static_cast<std::uint8_t>(kernel::Status::Stop),
         Killed = static_cast<std::uint8_t>(kernel::Status::Killed),
+        HandOver = 0xfb,  ///< Generated code goes on at f.block (RUNTIME_ABI 4.3).
         Watched = 0xfc,   ///< The words stop before watchedWord_.
         Disabled = 0xfd,  ///< A disable sends the frame to f.unwind.
         Entered = 0xfe,   ///< call.task made a new innermost call.
@@ -4169,15 +4184,15 @@ private:
 
     static void bindWaitingCaller(Frame& f, const kirima_model_body& body) {
         f.ordinaryNative = body.resume;
-        f.mixed = std::make_unique<kirima_model_activation>(kirima_model_activation{
-            kirima_get_kernel_api(), f.kernelId.index(), 0, f.vars.data(), nullptr});
+        f.mixed = std::make_unique<kirima_shared_activation>(kirima_shared_activation{
+            {kirima_get_kernel_api(), f.kernelId.index(), 0, f.vars.data(), nullptr}, 0, 0});
     }
 
     void disposeMixed(Frame& f) {
         if (!f.mixed) return;
         const auto p = f.process.index();
         if (auto dispose = options_.waitingCallers[p]->dispose)
-            dispose(kernel::toC(context_), f.mixed.get());
+            dispose(kernel::toC(context_), &f.mixed->base);
         f.mixed.reset();
     }
 
@@ -4198,7 +4213,7 @@ private:
             !f.calls.empty() || block != f.block.index() || block >= blocks.size())
             return kernel::Status::Error;
         const auto& site = blocks[block].instrs.back();
-        if (site.op != Op::CallTask || f.mixed->continuation != site.operands.back().id + 1)
+        if (site.op != Op::CallTask || f.mixed->base.continuation != site.operands.back().id + 1)
             return kernel::Status::Error;
         const auto& task = d_.subroutine(site.operands.front().asSubroutine());
         if (!task.automatic || !task.mayWait || inputs.size() != task.params.size())
@@ -4244,34 +4259,12 @@ private:
         }
     };
 
-    /// Whether the entry the activation resumes at runs generated code. A body
-    /// that enters its own waits keeps some entries on the VM; every entry of
-    /// other bodies is generated (CODEGEN_SPEC, entries).
-    bool generatedEntry(const Frame& f) const {
-        const auto p = f.process.index();
-        if (p >= options_.generatedEntries.size() || options_.generatedEntries[p].empty())
-            return true;
-        const auto& tokens = options_.generatedEntries[p];
-        const auto token = f.mixed->continuation;
-        return token < tokens.size() && tokens[token];
-    }
-
-    /// An entry kept on the VM runs its segment there from the recorded block,
-    /// in the frame the generated code shares, and passes on where the body
-    /// resumes as the next entry's token (RUNTIME_ABI.md 4.3). The body makes
-    /// no task call, so the run ends at its next wait or at its end.
-    kernel::Status resumeVmEntry(Frame& f, uint64_t& steps) {
-        const auto status = resumeVmTask(f, steps);
-        if (status == kernel::Status::Waiting) f.mixed->continuation = f.block.index() + 1;
-        return status;
-    }
-
     kernel::Status resumeMixed(Frame& f, uint64_t& steps) {
+        if (const auto* body = sharedBody(f.process)) return resumeShared(f, *body, steps);
         if (!f.calls.empty()) {
             const auto task = resumeVmTask(f, steps);
             if (task != kernel::Status::Done) return task;
         }
-        if (!generatedEntry(f)) return resumeVmEntry(f, steps);
         if (options_.tierCheck) return checkMixed(f, steps);
         MixedDispatch dispatch{f, steps};
         struct Restore {
@@ -4281,10 +4274,9 @@ private:
         } restore{context_, context_.waitingTask};
         context_.waitingTask = {&dispatch, &MixedDispatch::call};
         if (f.tierCounts) ++f.tierCounts->nativeCalls;
-        const auto status = f.ordinaryNative(kernel::toC(context_), f.mixed.get());
-        if (status == KIRIMA_WAITING && f.calls.empty()) return ownWait(f);
+        const auto status = f.ordinaryNative(kernel::toC(context_), &f.mixed->base);
         if (status == KIRIMA_ERROR ||
-            (status == KIRIMA_DONE && (!f.calls.empty() || f.mixed->continuation))) {
+            (status == KIRIMA_DONE && (!f.calls.empty() || f.mixed->base.continuation))) {
             if (!sched_.ending()) sched_.fail("invalid waiting task transfer");
             return kernel::Status::Error;
         }
@@ -4314,7 +4306,7 @@ private:
     /// block it resumes at, as the VM does, and report a delay past the
     /// largest time at that wait (RUNTIME_ABI.md 4.3).
     kernel::Status ownWait(Frame& f) {
-        const auto token = f.mixed->continuation;
+        const auto token = f.mixed->base.continuation;
         const auto& sites = ownWaitSites_[f.process.index()];
         if (token == 0 || token > sites.size() || !sites[token - 1]) {
             if (!sched_.ending()) sched_.fail("invalid generated wait");
@@ -4332,9 +4324,8 @@ private:
         detail::NativeCheck check{store_};
         for (;;) {
             const auto block = f.block.index();
-            const auto token = f.mixed->continuation;
+            const auto token = f.mixed->base.continuation;
             check.reset(nativeBudgets_[f.process.index()], f.vars);
-            check.acceptWaits();
             enter({bodyOfProcess(f.process), 0, f.varsId});
             W4 ret{};
             const auto before = steps;
@@ -4353,11 +4344,7 @@ private:
                 ++counts->checkNativeCalls;
             }
             const bool transfer = segment == Exit::Entered;
-            // A registered wait ends the entry; a delay past the largest time
-            // then makes the reference an error after that same boundary.
-            const bool waited = check.waited();
             const auto expected = transfer               ? KIRIMA_STOP
-                                  : waited               ? KIRIMA_WAITING
                                   : segment == Exit::Ret ? KIRIMA_DONE
                                                          : static_cast<kirima_status>(segment);
             const auto actual =
@@ -4366,24 +4353,163 @@ private:
                 sched_.fail(mismatch);
                 return kernel::Status::Error;
             }
-            if (actual != expected ||
-                !check.matchesFrame(f.vars, nativeBudgets_[f.process.index()].checkBranches) ||
+            if (actual != expected || !check.matchesFrame(f.vars) ||
+                ((!f.vars.empty() || nativeBudgets_[f.process.index()].checkBranches) &&
+                 !check.matchesBranches()) ||
                 check.mismatch()) {
                 sched_.fail("tier-check waiting caller mismatch in process " +
                             std::to_string(f.process.index()) + " block " + std::to_string(block));
                 return kernel::Status::Error;
             }
-            if (waited) {
-                if (segment == Exit::Waiting) f.mixed->continuation = f.block.index() + 1;
-                return static_cast<kernel::Status>(segment);
-            }
             if (!transfer) return static_cast<kernel::Status>(expected);
-            f.mixed->continuation =
+            f.mixed->base.continuation =
                 d_.process(f.process).blocks[block].instrs.back().operands.back().id + 1;
             const auto task =
                 enterMixedTask(f, f.kernelId.index(), block, check.taskInputs(), steps);
             if (task != kernel::Status::Done) return task;
         }
+    }
+
+    /// How many instructions a loop in generated code runs before it lets the
+    /// host look for an interrupt.
+    static constexpr std::uint64_t kLoopSlice = 4096;
+    /// By process, a bound for the instructions that a shared body runs
+    /// between two heads of loops, with the functions that it calls.
+    std::vector<std::uint64_t> sharedSteps_;
+    static constexpr std::uint64_t kFunctionSteps = 1U << 16U;  ///< At most, by the generator.
+
+    [[nodiscard]] const SharedBody* sharedBody(sir::ProcessId id) const {
+        if (id.index() >= options_.sharedBodies.size()) return nullptr;
+        const auto& body = options_.sharedBodies[id.index()];
+        return body.tokens.empty() ? nullptr : &body;
+    }
+
+    /// Whether the VM hands the body over before this block.
+    [[nodiscard]] static bool stopsAt(const Frame& f, sir::BlockId b) {
+        const auto role = f.roles[b.index()];
+        return role == 2 || (role == 0 && f.stopsAtKept);
+    }
+
+    /// Runs a body in turns: generated code from the entries that have it, and
+    /// the VM elsewhere, up to the head of a loop in generated code.
+    kernel::Status resumeShared(Frame& f, const SharedBody& body, std::uint64_t& steps) {
+        auto& token = f.mixed->base.continuation;
+        // A disable may have moved a body that waited.
+        if (token != 0) token = f.block.index() + 1;
+        // While the body runs, its limit covers both tiers. The caller counts
+        // what the VM ran.
+        struct Generated {
+            std::uint64_t& steps;
+            std::uint64_t count = 0;
+            ~Generated() { steps -= count; }
+        } generated{steps};
+        // A task, a DPI call and a join finish where they began.
+        bool interpret = !f.calls.empty() || f.dpiReturn || f.forkState.waiting();
+        std::unique_ptr<detail::NativeCheck> check;
+        for (;;) {
+            // Near --max-steps the VM counts each instruction.
+            const auto ahead = kLoopSlice + sharedSteps_[f.process.index()];
+            const bool close = !kernel::stepsFit(steps, ahead, options_.maxSteps);
+            if (std::exchange(interpret, false) || close || !body.tokens[token]) {
+                token = 0;
+                f.roles = body.blocks.data();
+                f.stopsAtKept = false;
+                const auto before = steps;
+                const auto status = runProcess(f, steps);
+                f.roles = nullptr;
+                if (auto* counts = f.tierCounts) {
+                    ++counts->vmEntries;
+                    counts->vmInstructions += steps - before;
+                }
+                const bool handed = status == static_cast<kernel::Status>(Exit::HandOver);
+                if (handed || status == kernel::Status::Waiting) token = f.block.index() + 1;
+                if (!handed) return status;
+                continue;
+            }
+            if (options_.tierCheck) {
+                if (!check) check = std::make_unique<detail::NativeCheck>(store_);
+                const auto status = checkShared(f, body, *check, steps);
+                if (status != static_cast<kernel::Status>(Exit::HandOver)) return status;
+                continue;
+            }
+            f.mixed->budget = kLoopSlice;
+            f.mixed->steps = 0;
+            if (f.tierCounts) ++f.tierCounts->nativeCalls;
+            const auto status = f.ordinaryNative(kernel::toC(context_), &f.mixed->base);
+            generated.count += f.mixed->steps;
+            steps += f.mixed->steps;
+            if (status == KIRIMA_WAITING) return ownWait(f);
+            if (status != KIRIMA_DONE || token == 0) return static_cast<kernel::Status>(status);
+            if (token > body.blocks.size()) {
+                if (!sched_.ending()) sched_.fail("invalid generated hand-over");
+                return kernel::Status::Error;
+            }
+            f.block = sir::BlockId{token - 1};
+            if (sched_.takeInterrupt()) return kernel::Status::Stop;
+        }
+    }
+
+    /// Runs one entry on the VM, up to where generated code stops at the
+    /// latest, and compares generated code with it.
+    kernel::Status checkShared(Frame& f, const SharedBody& body, detail::NativeCheck& check,
+                               std::uint64_t& steps) {
+        const auto block = f.block.index();
+        auto& token = f.mixed->base.continuation;
+        check.reset(nativeBudgets_[f.process.index()], f.vars);
+        check.acceptWaits();
+        enter({bodyOfProcess(f.process), 0, f.varsId});
+        W4 ret{};
+        const auto before = steps;
+        Exit segment;
+        {
+            struct Restore {
+                Frame& frame;
+                detail::NativeCheck*& active;
+                detail::NativeCheck* previous;
+                ~Restore() {
+                    active = previous;
+                    frame.roles = nullptr;
+                }
+            } restore{f, nativeCheck_, std::exchange(nativeCheck_, &check)};
+            f.roles = body.blocks.data();
+            f.stopsAtKept = true;
+            segment = runProcessBody(f, f.block, steps, ret);
+        }
+        if (auto* counts = f.tierCounts) {
+            ++counts->checkVmEntries;
+            counts->checkVmInstructions += steps - before;
+            ++counts->checkNativeCalls;
+        }
+        // Generated code looks for an interrupt only between its calls.
+        if (check.interrupted()) return static_cast<kernel::Status>(segment);
+        const bool handed = segment == Exit::HandOver;
+        if (handed) check.handedOver(f.block.index() + 1);
+        // A registered wait ends the entry; a delay past the largest time then
+        // makes the reference an error after that same boundary.
+        const bool waited = check.waited();
+        const auto expected = waited ? KIRIMA_WAITING
+                              : handed || segment == Exit::Ret
+                                  ? KIRIMA_DONE
+                                  : static_cast<kirima_status>(segment);
+        const auto actual = check.evaluate(f.ordinaryNative, f.kernelId.index(), nullptr, token);
+        if (const auto mismatch = check.codeMismatch(f.process.index()); !mismatch.empty()) {
+            sched_.fail(mismatch);
+            return kernel::Status::Error;
+        }
+        const bool counted = expected == KIRIMA_WAITING || expected == KIRIMA_DONE;
+        const char* differs = actual != expected                           ? "result"
+                              : !check.matchesFrame(f.vars)                ? "frame"
+                              : check.mismatch()                           ? "effects"
+                              : counted && check.steps() != steps - before ? "steps"
+                                                                           : nullptr;
+        if (differs != nullptr) {
+            sched_.fail("tier-check shared body mismatch (" + std::string{differs} +
+                        ") in process " + std::to_string(f.process.index()) + " block " +
+                        std::to_string(block));
+            return kernel::Status::Error;
+        }
+        token = handed || segment == Exit::Waiting ? f.block.index() + 1 : 0;
+        return segment == Exit::Ret ? kernel::Status::Done : static_cast<kernel::Status>(segment);
     }
 
     /// Where the innermost activation of a frame goes on after a wait.
@@ -7038,6 +7164,7 @@ private:
         const auto& blocks = scalarBlocks_[index];
         const auto& p = d_.process(f.process);
         const bool collects = bodyCollects_[index];
+        const bool shared = f.roles != nullptr && f.calls.empty() && !isSubBody(act_.body);
         for (;;) {
             sir::BlockId next = sir::kNone;
             const auto result = runScalarBlock(f, p, blocks[b.index()], steps, wasStopped,
@@ -7047,6 +7174,10 @@ private:
                 return runWatched(f, b, steps, ret);
             }
             b = next;
+            if (shared && stopsAt(f, b)) {
+                f.block = b;
+                return Exit::HandOver;
+            }
         }
     }
 
@@ -7123,6 +7254,7 @@ private:
         const auto& blocks = bodyBlocks(body);
         const auto& decoded = scalarBlocks_[body.index()];
         const auto& metadata = info_[body.index()];
+        const bool shared = f.roles != nullptr && !isSubBody(body);
         for (;;) {
             std::span<const ScalarCode> scalar = decoded[b.index()];
             const auto& instrs = blocks[b.index()].instrs;
@@ -7797,6 +7929,10 @@ private:
             if (!jumped) {
                 fail(p, "block bb" + std::to_string(b.index()) + " has no terminator");
                 return Exit::Error;
+            }
+            if (shared && stopsAt(f, b)) {
+                f.block = b;
+                return Exit::HandOver;
             }
         }
     }

@@ -103,7 +103,7 @@ The 28 daily circuits do not change (−0.1% to +0.1%). CVA6 needs fewer events,
 
 ## Next
 
-- **Loops of the test bench.** In 12 of the 28 daily circuits, nearly all of the work is a loop in an `initial` block. The block also prints a result, and one system task keeps the whole block in the VM. Generated code could run the loop and leave the rest to the VM.
+- **Loops of the test bench.** In 12 of the 28 daily circuits, nearly all of the work is a loop in an `initial` block. The block also prints a result, and one system task keeps the whole block in the VM. Generated code could run the loop and leave the rest to the VM. Done the same day: [loops of the test bench](shared-bodies-proposal.md).
 - **Functions that read signals,** and output arguments that go straight to a signal.
 
 ## Questions

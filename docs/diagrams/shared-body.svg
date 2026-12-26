@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" role="img" aria-labelledby="title description" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">One body, run in turns</title>
+  <desc id="description">An initial block has three parts: a system task that reads an argument, a loop, and a system task that prints. Before, the interpreter ran all three, and the loop was one million rounds of interpreted instructions. Now the interpreter runs the first part, stops at the head of the loop, generated C++ runs the rounds and hands back at the first block after the loop, where the interpreter prints. Both use the same frame, so no value is copied.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-size: 17px; fill: #152a37; }
+    .title { font-size: 26px; font-weight: 700; }
+    .label { font-size: 17px; font-weight: 650; }
+    .code { font-family: ui-monospace, Menlo, Consolas, 'Hiragino Sans', monospace; font-size: 15px; white-space: pre; }
+    .note { font-size: 16px; fill: #3d5361; }
+    .mid { text-anchor: middle; }
+    .band { fill: #f1f5f7; }
+    .vm { fill: #fff; stroke: #7f95a3; stroke-width: 1.5; }
+    .fn { fill: #e4f5f3; stroke: #68a7a0; stroke-width: 1.5; }
+    .link { stroke: #476274; fill: none; stroke-width: 2.2; marker-end: url(#arrow); }
+  </style>
+  <rect x="1" y="1" width="998" height="558" rx="16" fill="#fff" stroke="#d8e3e8"/>
+  <text x="32" y="46" class="title">One body, run in turns</text>
+  <text x="32" y="77" class="note">An initial block whose loop computes and whose other statements read an argument and print.</text>
+  <rect x="32" y="98" width="936" height="150" rx="12" class="band"/>
+  <text x="56" y="126" class="code">if (!$value$plusargs("n=%d", n)) n = 1;</text>
+  <text x="56" y="147" class="code">for (int i = 0; i &lt; n; i++) begin</text>
+  <text x="56" y="168" class="code">  data = data * 33 + i;</text>
+  <text x="56" y="189" class="code">  if (data[7:0] == 8'h3a) hits++;</text>
+  <text x="56" y="210" class="code">end</text>
+  <text x="56" y="231" class="code">$display("hits %0d", hits);</text>
+  <text x="32" y="305" class="label">Before</text>
+  <rect x="190" y="274" width="778" height="50" rx="9" class="vm"/>
+  <text x="579" y="305" class="mid">Interpreter: all of it, because of $display</text>
+  <text x="32" y="383" class="label">Now</text>
+  <text x="32" y="410" class="note">Interpreter</text>
+  <text x="32" y="474" class="note">Generated C++</text>
+  <rect x="190" y="378" width="180" height="50" rx="9" class="vm"/>
+  <text x="280" y="409" class="mid">read n</text>
+  <rect x="400" y="442" width="350" height="50" rx="9" class="fn"/>
+  <text x="575" y="473" class="mid">every round of the loop</text>
+  <rect x="788" y="378" width="180" height="50" rx="9" class="vm"/>
+  <text x="878" y="409" class="mid">print hits</text>
+  <path class="link" d="M370 403 H440 V438"/>
+  <path class="link" d="M710 442 V403 H784"/>
+  <text x="450" y="408" class="note">loop head</text>
+  <text x="700" y="408" class="note" text-anchor="end">at $display</text>
+  <rect x="190" y="508" width="778" height="34" rx="9" class="band"/>
+  <text x="579" y="531" class="note mid">One frame holds data, hits, i and n for both</text>
+</svg>

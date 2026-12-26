@@ -58,6 +58,8 @@ For each circuit, compare 1, 2, 4 and 8 threads against its own one-thread basel
 
 **M3, locals, loops and wide values in generated code (2026-12-26).** Generated bodies hold locals of at most 64 bits, nested loops whose rounds are found when code is generated, and the common operations on values above 64 bits ([proposal and result](native-body-locals-proposal.md)). CVA6 took 39.1% fewer host instructions in four-state mode. Processes with a `unique case` and the items of `casez` followed on the same day ([proposal and result](native-violations-proposal.md)): CVA6 took another 39.6% fewer. Parts of locals took off another 6.1%, and functions with loops, locals, wide arguments and outputs, together with arithmetic on wide values, 11.3% after the next step ([proposal and result](native-functions-proposal.md)).
 
+**M3, loops of the test bench (2026-12-26).** Generated code and the VM run one `initial` or `always` body in turns, so that a `$display` no longer keeps the loops beside it on the VM ([proposal and result](shared-bodies-proposal.md)). Ibex and CVA6 do not change. The 28 daily circuits took 35.3% fewer host instructions in the geometric mean, and eight of them less than half.
+
 **Results of the steps of 2026-12-26.** Host instructions per simulated cycle in native execution. Each row adds its step to the ones above it, and the output of every row is the same. Ibex runs 443,198 cycles of CoreMark, and CVA6 is measured from cycle 1,000 to 3,000.
 
 [![Ibex falls from 319 to 93 thousand host instructions per cycle, mostly with the step for flip-flops. CVA6 falls from 3,593 to 743 thousand, mostly with the steps for locals and for unique case.](../diagrams/p15-steps-2026-12-26.svg)](../diagrams/p15-steps-2026-12-26.svg)

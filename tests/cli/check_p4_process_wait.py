@@ -8,8 +8,8 @@ One saved SIR drives every run. Each state mode, end point and path (VM,
 native, native with --tier-check) runs once plainly and once with
 --stats=json and --report-tier; the output and the tier-independent counters
 must match the VM. The candidates are the processes that wait and call no
-system task. The controls keep the waits the first slice leaves to the VM on
-the VM, cancel generated fork branches while they wait and end a program
+system task. The controls leave the other waits to the VM and their
+continuations to generated code, cancel generated fork branches while they wait and end a program
 from generated code; a delay past the largest time reports the VM's error.
 With --reference-only the generated-entry requirements are only recorded, so
 the script can describe a build that still runs these bodies in the VM.
@@ -74,8 +74,9 @@ CONTROL_TRACE = [
     "1 2 3 4 5 6 7 0 0 10 11 0 t=7",
     "1 2 3 4 5 6 7 0 0 10 11 0 t=14",
 ]
-# Named event, iff, two items, variable delay, level wait, cycle without a wait.
-CONTROL_VM = [f"top.initial{i}" for i in range(6)]
+# Entries on the VM: named event, iff, two items, variable delay, level wait. A
+# continuation is generated, and so is a loop that waits in some rounds.
+CONTROL_VM = {f"top.initial{i}": 1 for i in range(5)} | {"top.initial5": 0}
 # Generated entries: the program's three, #0 after X folding, cancelled branches.
 CONTROL_GENERATED = {"ending.initial0": 3, "top.initial6": 2,
                      "top.initial7.fork0.0": 1, "top.initial7.fork0.1": 1}
@@ -111,12 +112,12 @@ def check_controls(binary, directory, missing):
                 raise ValueError(f"{case}: logical counters differ from VM: {reference} vs {logical}")
             rows = {row["name"]: row
                     for row in map(json.loads, (directory / "controls.tier").read_text().splitlines())}
-            for name in CONTROL_VM:
-                if rows[name]["native_calls"] or rows[name]["check_native_calls"]:
-                    raise ValueError(f"{case}: {name} must stay on the VM: {rows[name]}")
             if mode == "vm":
                 continue
             key = "native_calls" if mode == "native" else "check_native_calls"
+            for name, entries in CONTROL_VM.items():
+                if rows[name]["vm_entries"] != entries or not rows[name][key]:
+                    raise ValueError(f"{case}: {name} must enter the VM {entries} times: {rows[name]}")
             for name, entries in CONTROL_GENERATED.items():
                 row = rows[name]
                 if row[key] != entries or (mode == "native" and row["vm_instructions"]):

@@ -331,9 +331,9 @@ int main(int argc, char** argv) try {
             else
                 options.combinationalBodies[id.index()] = model->bodies[m].resume;
         }
-        options.generatedEntries.resize(design.processes.size());
-        for (const auto& entries : emitted.waitEntries)
-            options.generatedEntries[entries.process.index()] = entries.generated;
+        options.sharedBodies.resize(design.processes.size());
+        for (const auto& body : emitted.sharedBodies)
+            options.sharedBodies[body.process.index()] = {body.tokens, body.blocks};
     }
     if (mode.ends_with("grow-sites") || mode.ends_with("force-sites")) {
         if (!model || model->table_bytes < sizeof(kirima_site_module_v1)) return 2;

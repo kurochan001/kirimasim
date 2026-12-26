@@ -488,65 +488,85 @@ calls, cancellation and independent Contexts.
 
 ### Ordinary bodies that wait in generated code (pillar 1)
 
-**Scope.** A generated body may enter its own waits when its process row
-is an `initial`, a top-level `always` (kind `general`) that is not armed
-before start, or a fork branch. Admit `wait.delay` with a constant delay
-that fits in 64 bits after the SIR conversion (X or Z gives zero), and
-`wait.event` with exactly one item: a slot range at a fixed position with
-any edge, without `iff`, expression watch or named event. Frame rows are
-those the ordinary generator already supports, and no two waits name the
-same continuation block. Scope markers (disable targets), `disable`,
-`disable fork`, fork, `wait.fork` and task calls keep the whole process on
-the VM. A body that calls a waiting task keeps the rules of case 1a.
+Changed on 2026-12-26 for P15 M3
+([proposal and result](../notes/shared-bodies-proposal.md)).
 
-**Entries.** The body's entry and the continuation of each wait are its
-entries. The blocks an entry reaches without passing a wait form its
-segment, and one resumption runs exactly one segment. An entry is
-generated when it is the body's entry or follows an admitted wait, its
-segment is acyclic, the ordinary generator supports every instruction and
-operand in it, and every wait that ends it is admitted. Every other entry
-runs on the VM: a system task, a named-event trigger, a scalar function
-call, a wait that is not admitted or a cycle without a wait keeps only the
-segments that reach it on the VM. The instructions of all generated
-segments together stay within `--max-steps`. A body with at least one
-generated entry is generated. Choose the tier of each entry when the model
-is built, before any effect; it does not change during the run.
+**Scope.** Generated code and the VM may share a body when its process row
+is an `initial`, a top-level `always` (kind `general`) that is not armed
+before start, or a fork branch. Each basic block then runs either in
+generated code or on the VM. The VM keeps a block that
+
+- has an instruction or an operand that the ordinary generator does not
+  support. System tasks, scope markers (disable targets), `disable`,
+  `disable fork`, fork, `wait.fork` and task calls are among them;
+- ends in a wait that is not admitted. Admitted are `wait.delay` with a
+  constant delay that fits in 64 bits after the SIR conversion (X or Z
+  gives zero), and `wait.event` with exactly one item: a slot range at a
+  fixed position with any edge, without `iff`, expression watch or named
+  event. Of several waits with the same continuation block only the first
+  is admitted;
+- reads or writes a local that is not integral, is read-only, holds a
+  captured value or belongs to an activation of its own (SIR_SPEC 5.2);
+- hands a temporary or a block argument to a block of the other tier.
+
+A body that calls a waiting task and has only integral scalar locals keeps
+the rules of case 1a.
+
+**Entries.** A body has three kinds of entries: its first block, the
+continuation of each wait, and the head of each loop that has a round
+without a wait and without a block of the VM. A head is the target of an
+edge that goes back in a depth-first walk from the other entries in block
+order. The blocks an entry reaches without passing a wait or a block of the
+VM form its segment. A head is always generated. Another entry is generated
+when the VM does not keep its first block and its segment goes on to no
+block of the VM. If it does, the entry is generated only when the body comes
+back to it and the segment has at least 12 instructions. The VM runs every
+other entry. A body with at least one generated entry is generated. Choose
+the tier of each block and entry when the model is built, before any effect;
+it does not change during the run.
 
 **Execution.** At a wait the body stores one plus the continuation block
 as its continuation, registers that wait once through the base table
 (`wait_delay` or `wait_event`) and returns `KIRIMA_WAITING`; no effect
-follows the registration. On wake the host resumes the same activation.
-The body consumes the token and continues at that block in the same
-process, thread set and dispatch. Every branch takes the process service's
-interrupt checkpoint, as tier 1 does at its branches (RUNTIME_ABI 4.4).
-A zero delay resumes in the Inactive region, as on the VM. Kill, `disable`
-of an enclosing fork group and `disable fork` cancel the wait and dispose
-the activation once (RUNTIME_ABI 4.3). At each resumption the host runs
-the segment of the recorded entry: a generated entry through the generated
-function with that entry's token, any other entry on the VM from its
-block. Both tiers share the frame and the resume position. A VM segment
-that ends at a wait records its continuation as the VM does, and a
-generated segment may end at an admitted wait whose continuation runs on
-the VM. The generated function has no case for an entry that runs on the
-VM and returns `KIRIMA_ERROR` for its token.
+follows the registration. On wake the host resumes the same activation in
+the same process, thread set and dispatch. A zero delay resumes in the
+Inactive region, as on the VM. Kill, `disable` of an enclosing fork group
+and `disable fork` cancel the wait and dispose the activation once
+(RUNTIME_ABI 4.3).
 
-**Checking.** Under `--tier-check` compare every entry from identical
-state: ordered writes and NBAs, frame values, branch checkpoints and the
-boundary. At a wait also compare its kind, the delay in ticks or the item
-(slot, elements, bits and edge) and the continuation token. Only the
-committed VM registers the wait; the shadow records it. A mismatch fails
-the check. Acceptance replays VM, native and native with `--tier-check`
-from one saved SIR in both state modes. It requires generated entries
-before and after waits in separate normal and comparison runs, and covers
-X/Z locals held across waits, overlapping NBAs within and across
-processes, a `#0` resumption, cancellation, independent Contexts and the
-unsupported shapes above. Entries that run on the VM are not compared and
-count as VM entries. Acceptance also covers bodies whose entry, loop and
-exit segments change tier in both directions, X/Z frame values handed
-across a change of tier, a VM segment ending at an admitted wait followed
-by a generated segment and the reverse, the continuation of a wait that is
-not admitted, and the cancellation of a body that waits after a VM
-segment.
+Where generated code goes on to a block of the VM, it stores one plus that
+block as its continuation and returns `KIRIMA_DONE`, and the host lets the
+VM run on from there (RUNTIME_ABI 4.3, service 26). The VM runs up to a wait,
+the end, the head of a loop that is generated or the return of a task to a
+generated entry, and hands the body back there. Both tiers share the frame and the resume position, so every value is
+in place. The generated function has no case for an entry that the VM runs
+and returns `KIRIMA_ERROR` for its token.
+
+Generated code counts the SIR instructions that it runs, those of the
+functions it calls included. At the head of a loop it hands over to the host
+when it has run as many as the host allowed, 4,096 or more. The host adds the
+count to that of `--max-steps`, looks for an interrupt and goes on. When the
+next call could pass the limit, the VM runs the body, so that the error names
+the same instruction as without generated code. A shared body and the
+functions it calls take no checkpoint at a branch.
+
+**Checking.** Under `--tier-check` compare one generated entry at a time from
+identical state. The VM runs up to the first wait, end, head of a loop or
+block of the VM, and generated code stops there too, since the host allows it
+no instructions. Compare ordered writes and NBAs, frame values, the number of
+instructions, the boundary and the continuation. At a wait also compare its
+kind, the delay in ticks or the item (slot, elements, bits and edge). Only
+the committed VM registers the wait; the shadow records it. A mismatch fails
+the check. Entries that run on the VM are not compared and count as VM
+entries.
+
+Acceptance replays VM, native and native with `--tier-check` in both state
+modes. It covers every form of loop in every place of a test bench, with and
+without waits, reports and calls inside; X/Z locals, wide locals and local
+arrays handed across a change of tier in both directions; overlapping NBAs
+within and across processes; a `#0` resumption; cancellation, and a body that
+another process disables while it waits; independent Contexts; the limit of
+steps and an interrupt in an endless loop; and random test benches.
 
 ### Ordinary generated blocking variable stores (P4)
 

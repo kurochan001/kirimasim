@@ -675,6 +675,25 @@ typedef struct kirima_violation_api_v1 {
 
 ホストは、この SIR プロセスを動かしているカーネルプロセスの報告として、現在の時刻で積み、`KIRIMA_DONE` を返す。範囲外の番号には `KIRIMA_ERROR` を、メモリーが足りないときは `KIRIMA_STOP` を返す。この呼び出しは、時刻を進めず、スロットに書かず、ほかのイベントを予定しない。照合のための再実行では、違反を記録するだけで、何も積まない。
 
+#### VM と分担する本体（P15 M3、サービス 26・版 1）
+
+```c
+#define KIRIMA_SERVICE_SHARED_BODY 26u
+#define KIRIMA_SHARED_BODY_VERSION 1u
+typedef struct kirima_shared_activation {
+    kirima_model_activation base;
+    uint64_t budget;
+    uint64_t steps;
+} kirima_shared_activation;
+typedef struct kirima_shared_body_api_v1 {
+    uint32_t table_bytes, activation_bytes;
+} kirima_shared_body_api_v1;
+```
+
+2026-12-26 承認。生成コードと VM が交代で動かす本体（CODEGEN_SPEC.md「生成コードで待機する通常の本体」）をもつモジュールだけが `{26, 1}` を要求する。このサービスに関数はない。ホストがこうした本体の activation ごとに渡す記録の大きさを、ローダーに伝える。記録は `kirima_model_activation` で始まる。
+
+ホストは、呼び出しのたびに `steps` を 0 にし、`budget` を設定する。本体は、戻る前に、実行した SIR 命令の数を `steps` に加える。続きを渡すときは、続きのブロックの番号に 1 を足した値を再開位置に置き、`KIRIMA_DONE` を返す。VM が動かすブロックでは必ず渡し、ループの先頭では `budget` 個の命令を実行していれば渡す。再開位置が 0 の `KIRIMA_DONE` は、これまでどおりプロセスの終了を表す。`KIRIMA_WAITING` の意味は変わらない。
+
 #### 生成した呼び出し元から待機付き VM タスクに入る操作（サービス 22・版 1）
 
 ```c

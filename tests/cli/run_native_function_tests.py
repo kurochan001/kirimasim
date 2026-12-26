@@ -333,7 +333,7 @@ KEPT = {
     "static task": ("task f(output logic [63:0] x, input logic [63:0] a); x = ~a; endtask",
                     "always_comb begin automatic logic [63:0] v; f(v, in); o0 = v; end", "side-effect-call"),
     "waiting caller": ("function automatic logic [63:0] f(logic [63:0] a); return ~a; endfunction",
-                       "always begin #1 o0 = f(in); @(in); end", "alone and VM"),
+                       "always begin #1 o0 = f(in); @(in); end", "alone"),
 }
 
 

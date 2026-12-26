@@ -96,7 +96,9 @@ def check_two_calls(binary, directory):
                 calls = caller["native_calls"] + caller["check_native_calls"]
                 # A synchronous call continues inside one generated invocation. The checker
                 # starts a fresh shadow segment after each call, even a synchronous one.
-                entries = 0 if mode == "vm" or copy_out else 3 - int(immediate and mode == "native")
+                # A task that copies a value out returns to the VM, which hands the body over
+                # for the statement after the last call.
+                entries = 0 if mode == "vm" else 1 if copy_out else 3 - int(immediate and mode == "native")
                 if calls != entries:
                     raise ValueError(f"{variant} {mode}: expected {entries} native entries, got {calls}")
                 # The observer's entry, a lone #1, is generated; its reports keep the

@@ -178,11 +178,10 @@ void bindModules(RunOptions& run, const NativeFacts& regular, const AttachedModu
             run.countedLoopSlots.resize(std::size_t{process.index()} + 1, sir::kNone);
         run.countedLoopSlots[process.index()] = slot;
     }
-    // A body that enters its own waits runs its other entries on the VM.
-    for (const auto& [process, tokens] : regular.waitEntries) {
-        if (run.generatedEntries.size() <= process.index())
-            run.generatedEntries.resize(std::size_t{process.index()} + 1);
-        run.generatedEntries[process.index()] = tokens;
+    for (const auto& [process, body] : regular.sharedBodies) {
+        if (run.sharedBodies.size() <= process.index())
+            run.sharedBodies.resize(std::size_t{process.index()} + 1);
+        run.sharedBodies[process.index()] = body;
     }
     for (; first < regular.bodies.size(); ++first) {
         const auto process = regular.bodies[first].index();

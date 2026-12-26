@@ -5,6 +5,7 @@
 // every branch. Inspect the host payload and outstanding NBA prefix there.
 #include "kirimasim/kernel/model_abi.h"
 #include "kirimasim/kernel/process_abi.h"
+#include "kirimasim/kernel/shared_body_abi.h"
 #include "kirimasim/kernel/w4.h"
 #include <algorithm>
 #include <array>
@@ -13,6 +14,7 @@
 #include <dlfcn.h>
 #include <limits>
 #include <source_location>
+#include <span>
 #include <string_view>
 #include <vector>
 namespace {
@@ -72,8 +74,13 @@ int main(int argc, char** argv) {
         reinterpret_cast<kirima_module_query_fn>(dlsym(handle, "kirima_get_module_table"));
     check(get != nullptr);
     const auto* model = get(KIRIMA_ABI_MAJOR, KIRIMA_ABI_MINOR);
-    check(model && model->service_count == 1 &&
-          query(model->services[0].id, model->services[0].version));
+    check(model != nullptr);
+    // The body that this host runs needs the first one, the test bench the other.
+    const std::span services(model->services, model->service_count);
+    check(std::ranges::any_of(services, [](auto& s) { return query(s.id, s.version); }) &&
+          std::ranges::all_of(services, [](auto& s) {
+              return query(s.id, s.version) || s.id == KIRIMA_SERVICE_SHARED_BODY;
+          }));
     if (function) {
         // The island member comes first; the initial's delay segments follow.
         check(model->body_count == 2);

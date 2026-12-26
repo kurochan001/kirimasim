@@ -51,16 +51,18 @@ LOGICAL = ("sched.", "proc.", "slot.", "nba.", "wait.", "sim.")
 
 # Per process: generated entries, VM entries, and the reasons of the entries
 # kept on the VM in block order, with whether the first is the body's entry.
+# Under --tier-check each round of a generated loop is an entry too (a pair).
 EXPECTED = {
     # Plusarg read on entry, generated loop, report on exit.
     "top.initial0": (3, 2, ["instruction syscall", "instruction syscall"], True),
     # Generated entry and delay continuation; the edge continuation formats a string.
     "top.always1": (3, 2, ["instruction syscall"], False),
-    # The named-event wait ends the entry and starts the next entry.
-    "top.initial1": (1, 2, ["wait wait.named", "wait wait.named"], True),
+    # The VM registers the wait on the named event; its continuation is generated.
+    "top.initial1": (2, 1, ["wait wait.named"], True),
     "top.initial2": (1, 1, ["instruction trigger"], False),
-    "top.initial3": (2, 1, ["instruction call"], False),
-    "top.initial4": (2, 1, ["cyclic-control-flow"], False),
+    # The function call and the loop without a wait are generated.
+    "top.initial3": (3, 0, [], False),
+    "top.initial4": ((3, 8), 0, [], False),
     # Cancelled while waiting after a VM segment.
     "top.initial5.fork0.0": (0, 1, ["instruction syscall"], True),
     "top.initial5.fork0.1": (1, 1, ["instruction syscall"], False),
@@ -106,6 +108,8 @@ def check_state(binary, directory, state, missing):
                 raise ValueError(f"{case}: {name} must stay on the VM: {rows[name]}")
         for name, (generated, interpreted, reasons, entry) in EXPECTED.items():
             row = rows[name]
+            if isinstance(generated, tuple):
+                generated = generated[mode == "check"]
             native = row["native_calls"] if mode == "native" else row["check_native_calls"]
             got = (native, row["vm_entries"], [s["reason"] for s in row["vm_segments"]],
                    bool(row["vm_segments"]) and row["vm_segments"][0]["block"] == 0)

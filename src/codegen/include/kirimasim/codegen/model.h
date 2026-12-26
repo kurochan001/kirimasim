@@ -14,9 +14,9 @@ inline bool supportsScalarField(const sir::FrameVar& field) {
            field.captureSource == sir::kNone && field.activationScope == sir::kNone;
 }
 
-/// An entry of a body that waits, kept on the VM (CODEGEN_SPEC, entries).
+/// A part of a shared body that the VM runs (CODEGEN_SPEC, entries).
 struct VmSegment {
-    std::uint32_t block = 0;  ///< The entry's first block.
+    std::uint32_t block = 0;  ///< Where it begins.
     std::string reason;
 };
 
@@ -28,12 +28,15 @@ struct BodyEmission {
     std::vector<VmSegment> vmSegments;
 };
 
-/// For a body that enters its own waits, whether each entry runs generated
-/// code, by token: 0 is the body's entry and 1 + b the continuation block b
-/// of a wait (CODEGEN_SPEC, entries).
-struct WaitEntries {
+/// A body that generated code shares with the VM (CODEGEN_SPEC, entries).
+struct SharedBody {
     sir::ProcessId process;
-    std::vector<bool> generated;
+    /// By token, whether the entry runs generated code: 0 is the body's entry
+    /// and 1 + b the block b, the continuation of a wait or the head of a loop.
+    std::vector<bool> tokens;
+    /// By block: 0 runs on the VM, 1 in generated code, and 2 is the head of a
+    /// loop there.
+    std::vector<std::uint8_t> blocks;
 };
 
 struct CountedLoopSlot {
@@ -58,8 +61,7 @@ struct Model {
     std::vector<sir::ProcessId> waitingCallers;
     bool callsWaitingTasks = false;        ///< Some body requires service 22.
     bool reportsViolations = false;        ///< Some body requires service 25.
-    bool ownWaits = false;                 ///< Some body registers its own waits.
-    std::vector<WaitEntries> waitEntries;  ///< One per body that enters its own waits.
+    std::vector<SharedBody> sharedBodies;  ///< They require service 26.
     std::vector<sir::ProcessId> bodies;
     std::vector<CountedLoopSlot> countedLoopSlots;
     std::vector<sir::ProcessId> checkpointBodies;  ///< Replay original SIR branch checkpoints.

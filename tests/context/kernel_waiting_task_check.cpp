@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "kirimasim/front/front.h"
+#include "kirimasim/kernel/shared_body_abi.h"
 #include "kirimasim/kernel/waiting_task_abi.h"
 #include "kirimasim/vm/vm.h"
 
@@ -36,16 +37,25 @@ void dispose(kirima_context* ctx, kirima_model_activation*) {
 // wrongly resumes a fault completes it, so the check fails without hanging.
 enum class Token { Good, Outside, NotWait };
 template <Token token> kirima_status ownWait(kirima_context* ctx, void* raw) {
-    auto& a = *static_cast<kirima_model_activation*>(raw);
+    auto& shared = *static_cast<kirima_shared_activation*>(raw);
+    auto& a = shared.base;
     if (a.continuation != 0) {
         a.continuation = 0;
+        shared.steps += 2;
         const std::uint64_t one[2]{1, 0};
         a.kernel->write(ctx, 0, 0, 0, 0, one);
         return KIRIMA_DONE;
     }
     a.continuation = token == Token::Outside ? 7 : token == Token::NotWait ? 1 : 2;
+    shared.steps += 1;
     a.kernel->wait_delay(ctx, a.process, 3);
     return KIRIMA_WAITING;
+}
+
+// Both entries of own_wait.sv run generated code.
+void bindOwnWait(vm::RunOptions& options, const kirima_model_body& body) {
+    options.waitingCallers = {&body};
+    options.sharedBodies = {{{true, false, true}, {1, 1}}};
 }
 
 bool checkOwnWait() {
@@ -63,7 +73,7 @@ bool checkOwnWait() {
             k::Context context;
             const kirima_model_body body{{}, resume, dispose};
             vm::RunOptions options;
-            options.waitingCallers = {&body};
+            bindOwnWait(options, body);
             options.tierCheck = check;
             const auto result = vm::run(*input.verified, context, options);
             if (result.reason != k::EndReason::Internal || context.scheduler().time() != 0 ||
@@ -73,7 +83,7 @@ bool checkOwnWait() {
         k::Context context;
         const kirima_model_body body{{}, ownWait<Token::Good>, dispose};
         vm::RunOptions options;
-        options.waitingCallers = {&body};
+        bindOwnWait(options, body);
         options.tierCheck = check;
         const auto result = vm::run(*input.verified, context, options);
         if (result.reason != k::EndReason::Quiescent || context.scheduler().time() != 3 ||
@@ -84,7 +94,7 @@ bool checkOwnWait() {
     // Killing one cancels only its wait; the other resumes and completes.
     const kirima_model_body body{{}, ownWait<Token::Good>, dispose};
     vm::RunOptions options;
-    options.waitingCallers = {&body};
+    bindOwnWait(options, body);
     vm::RunResult result;
     auto first = std::make_unique<k::Context>();
     auto second = std::make_unique<k::Context>();

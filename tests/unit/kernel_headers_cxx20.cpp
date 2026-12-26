@@ -67,6 +67,7 @@
 #include "kirimasim/kernel/sdf_annotate.h"
 #include "kirimasim/kernel/severity.h"
 #include "kirimasim/kernel/severity_abi.h"
+#include "kirimasim/kernel/shared_body_abi.h"
 #include "kirimasim/kernel/signal_abi.h"
 #include "kirimasim/kernel/sim.h"
 #include "kirimasim/kernel/stack.h"

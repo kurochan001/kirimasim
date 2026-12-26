@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" role="img" aria-labelledby="title description" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">1 つの本体を交代で動かす</title>
+  <desc id="description">initial ブロックは、引数を読むシステムタスク、ループ、表示するシステムタスクの 3 つの部分からなる。以前は、3 つともインタープリターが動かし、ループの 100 万回の繰り返しも命令を 1 つずつ解釈していた。今は、最初の部分をインタープリターが動かしてループの先頭で止まり、生成した C++ が繰り返しを動かし、ループの後の最初のブロックでインタープリターに戻して表示する。両方が同じフレームを使うので、値の複写はない。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#476274"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-size: 17px; fill: #152a37; }
+    .title { font-size: 26px; font-weight: 700; }
+    .label { font-size: 17px; font-weight: 650; }
+    .code { font-family: ui-monospace, Menlo, Consolas, 'Hiragino Sans', monospace; font-size: 15px; white-space: pre; }
+    .note { font-size: 16px; fill: #3d5361; }
+    .mid { text-anchor: middle; }
+    .band { fill: #f1f5f7; }
+    .vm { fill: #fff; stroke: #7f95a3; stroke-width: 1.5; }
+    .fn { fill: #e4f5f3; stroke: #68a7a0; stroke-width: 1.5; }
+    .link { stroke: #476274; fill: none; stroke-width: 2.2; marker-end: url(#arrow); }
+  </style>
+  <rect x="1" y="1" width="998" height="558" rx="16" fill="#fff" stroke="#d8e3e8"/>
+  <text x="32" y="46" class="title">1 つの本体を交代で動かす</text>
+  <text x="32" y="77" class="note">initial ブロックの例。ループは計算だけを行い、ほかの文は引数の読み取りと表示を行う。</text>
+  <rect x="32" y="98" width="936" height="150" rx="12" class="band"/>
+  <text x="56" y="126" class="code">if (!$value$plusargs("n=%d", n)) n = 1;</text>
+  <text x="56" y="147" class="code">for (int i = 0; i &lt; n; i++) begin</text>
+  <text x="56" y="168" class="code">  data = data * 33 + i;</text>
+  <text x="56" y="189" class="code">  if (data[7:0] == 8'h3a) hits++;</text>
+  <text x="56" y="210" class="code">end</text>
+  <text x="56" y="231" class="code">$display("hits %0d", hits);</text>
+  <text x="32" y="305" class="label">以前</text>
+  <rect x="190" y="274" width="778" height="50" rx="9" class="vm"/>
+  <text x="579" y="305" class="mid">インタープリター：$display があるため、全体をインタープリターが動かす</text>
+  <text x="32" y="383" class="label">今</text>
+  <text x="32" y="410" class="note">インタープリター</text>
+  <text x="32" y="474" class="note">生成した C++</text>
+  <rect x="190" y="378" width="180" height="50" rx="9" class="vm"/>
+  <text x="280" y="409" class="mid">n を読む</text>
+  <rect x="400" y="442" width="350" height="50" rx="9" class="fn"/>
+  <text x="575" y="473" class="mid">ループのすべての繰り返し</text>
+  <rect x="788" y="378" width="180" height="50" rx="9" class="vm"/>
+  <text x="878" y="409" class="mid">hits を表示</text>
+  <path class="link" d="M370 403 H440 V438"/>
+  <path class="link" d="M710 442 V403 H784"/>
+  <text x="450" y="408" class="note">ループの先頭</text>
+  <text x="700" y="408" class="note" text-anchor="end">$display の手前</text>
+  <rect x="190" y="508" width="778" height="34" rx="9" class="band"/>
+  <text x="579" y="531" class="note mid">data、hits、i、n は、両方が使う 1 つのフレームにある</text>
+</svg>

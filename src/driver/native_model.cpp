@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "native_model.h"
 #include "kirimasim/kernel/code_coverage_abi.h"
+#include "kirimasim/kernel/shared_body_abi.h"
 #include "kirimasim/kernel/violation_abi.h"
 #include "kirimasim/kernel/waiting_task_abi.h"
 #include "kirimasim/sir/frame_layout.h"
@@ -108,11 +109,6 @@ NativeBuild openModel(const fs::path& file, const sir::VerifiedDesign& verified,
     if (!query) return {{}, "native module has no model query"};
     const auto* api = kirima_get_kernel_api();
     const auto* descriptor = query(api->abi_major, api->abi_minor);
-    for (auto id : model.bodies) {
-        const auto& frame = verified.design().process(id).frame;
-        if (!std::ranges::all_of(frame, codegen::supportsScalarField))
-            return {{}, "unrecognized native frame layout"};
-    }
     vm::AttachedModule attached;
     if (auto error = vm::attachModule(verified, nativeFacts(model), descriptor, digest, attached);
         !error.empty())
@@ -132,9 +128,9 @@ vm::NativeFacts nativeFacts(const codegen::Model& model) {
     for (const auto& s : model.variableSites)
         facts.variableSites.push_back(
             {s.process, s.ordinal, s.slot, s.element, s.lsb, s.width, s.elementWidth, s.domain});
-    facts.waitEntries.reserve(model.waitEntries.size());
-    for (const auto& w : model.waitEntries)
-        facts.waitEntries.emplace_back(w.process, w.generated);
+    facts.sharedBodies.reserve(model.sharedBodies.size());
+    for (const auto& body : model.sharedBodies)
+        facts.sharedBodies.push_back({body.process, {body.tokens, body.blocks}});
     facts.countedLoopSlots.reserve(model.countedLoopSlots.size());
     for (const auto& c : model.countedLoopSlots)
         facts.countedLoopSlots.emplace_back(c.process, c.slot);
@@ -248,7 +244,11 @@ static NativeBuild loadNativeModel(const sir::VerifiedDesign& verified, const co
         append(hex(digest));
         append(options.check ? "check" : "execute");
     }
-    if (model.ownWaits) append("own-wait-emitter-v2");
+    if (!model.sharedBodies.empty()) {
+        append("shared-body-emitter-v1");
+        append(std::to_string(KIRIMA_SERVICE_SHARED_BODY));
+        append(std::to_string(KIRIMA_SHARED_BODY_VERSION));
+    }
     if (model.hasLevels) {
         append("level-emitter-v1");
         append(std::to_string(KIRIMA_SERVICE_LEVEL));

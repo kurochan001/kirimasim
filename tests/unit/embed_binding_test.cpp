@@ -41,7 +41,7 @@ e::Binding full() {
     b.regular.callsWaitingTasks = true;
     b.regular.hasFusion = true;
     b.regular.variableSites = {{1, 0, 1, 0, 4, 1, 1, 1}};
-    b.regular.waitEntries = {{s::ProcessId{1}, {true, false, true}}};
+    b.regular.sharedBodies = {{s::ProcessId{1}, {{true, false, true}, {0, 2}}}};
     b.regular.countedLoopSlots = {{s::ProcessId{0}, s::SlotId{1}}};
     b.regular.checkpointBodies = {s::ProcessId{0}};
     b.hasKnown = true;
@@ -54,6 +54,7 @@ e::Binding full() {
 s::Design small() {
     s::Design d;
     d.processes.resize(2);
+    d.processes[1].blocks.resize(2);
     d.slots.resize(2);
     d.subroutines.resize(1);
     return d;
@@ -86,7 +87,9 @@ TEST(EmbedBinding, TheTextReadsBackAsItWasWritten) {
     EXPECT_EQ(read.islands[1].component, 3U);
     EXPECT_EQ(read.islands[0].component, UINT32_MAX);
     EXPECT_EQ(read.digest, full().digest);
-    EXPECT_EQ(read.regular.waitEntries.front().second, (std::vector<bool>{true, false, true}));
+    EXPECT_EQ(read.regular.sharedBodies.front().second.tokens,
+              (std::vector<bool>{true, false, true}));
+    EXPECT_EQ(read.regular.sharedBodies.front().second.blocks, (std::vector<std::uint8_t>{0, 2}));
     EXPECT_TRUE(read.regular.callsWaitingTasks);
     EXPECT_TRUE(read.regular.hasFusion);
     ASSERT_EQ(read.guards.size(), 2U);
@@ -164,7 +167,10 @@ TEST(EmbedBinding, EveryIdMustBeOneOfTheDesign) {
     b.regular.countedLoopSlots[0].second = s::SlotId{9};
     EXPECT_TRUE(refused(b));
     b = full();
-    b.known.waitEntries.push_back({s::ProcessId{3}, {}});
+    b.known.sharedBodies.push_back({s::ProcessId{3}, {{true}, {}}});
+    EXPECT_TRUE(refused(b));
+    b = full();
+    b.regular.sharedBodies[0].second = {{true, false}, {1}};  // One block too few.
     EXPECT_TRUE(refused(b));
     b = full();
     b.guards[0].inputs[0].slot = s::SlotId{7};

@@ -28,6 +28,7 @@ Host instructions per simulated cycle do not depend on what else the computer do
 | [Parts of local variables](#parts-of-local-variables) | CVA6 6% fewer | Unreleased |
 | [Wide signals and arrays](#wide-signals-and-arrays) | CVA6 27% fewer, Ibex 4% | Unreleased |
 | [Functions](#functions) in generated code | CVA6 11% fewer | Unreleased |
+| [Loops of the test bench](#loops-of-the-test-bench) in generated code | 35% fewer over 28 small circuits, up to 86% | Unreleased |
 | [Start of large netlists](#start-of-large-netlists) | 35 s became 0.5 s for 12,000 cells | Unreleased |
 
 "Unreleased" is on `main` and not yet in a release. Every step of the table adds to the ones above it, and each gain is against the state just before the step.
@@ -132,6 +133,12 @@ A write to a signal above 64 bits or to an array element looked at everyone who 
 
 Generated code could call only small functions. It now also has functions with loops, local variables, wide arguments and outputs, and arithmetic on values above 64 bits. A function that receives a configuration gets its own copy for each configuration, so that its loops have a known length. [Proposal and result](notes/native-functions-proposal.md)
 
+### Loops of the test bench
+
+[![Before, the interpreter runs the whole body because of $display. Now it runs the first part, generated C++ runs every round of the loop, and the interpreter prints. One frame holds the variables for both.](diagrams/shared-body.svg)](diagrams/shared-body.svg)
+
+The steps before were chosen by Ibex and CVA6, whose work is in the RTL. In 12 of 28 small circuits nearly all of the work is a loop in an `initial` block, and one `$display` kept the whole block in the interpreter. Generated code and the interpreter now run such a block in turns. Eight circuits need less than half of the instructions. [Proposal and result](notes/shared-bodies-proposal.md)
+
 ### Start of large netlists
 
 The preparation of a flat netlist compared every cell with every other one in several places. For 12,000 cells with `specify` blocks, `--dump-sir=1` took 35 s of processor time and now takes 0.5 s.
@@ -159,7 +166,7 @@ A faster path must give the same result as the reference path. Each step passes 
 
 ## What is next
 
-- **Loops of the test bench.** In 12 of the 28 small circuits all of the work is a loop in an `initial` block, which runs in the interpreter because the same block prints a result.
+- **System functions such as `$isunknown`,** and division above 64 bits. They keep the loops of four small circuits in the interpreter.
 - **Functions that read signals,** and clocks that are bits of a wide signal.
 - **Groups with one test for several processes,** and shared code for equal instances ([plan](notes/p15-fewer-events-plan.md)).
 

@@ -18,6 +18,8 @@ void NativeCheck::reset(Budget budget, std::span<const kernel::W4> frame,
     inputs_.clear();
     sawCall_ = false;
     acceptWaits_ = sawWait_ = false;
+    handOver_ = 0;
+    steps_ = 0;
     expectedWait_ = {};
     counted_ = {};
     counted_.slot = countedSlot;
@@ -316,15 +318,18 @@ kirima_status NativeCheck::evaluate(kirima_resume_fn fn, std::uint32_t process,
         return id == KIRIMA_SERVICE_PROCESS && version == KIRIMA_PROCESS_VERSION ? &service
                                                                                  : nullptr;
     };
-    kirima_model_activation frame{&api, process, continuation, frame_.data(), nullptr};
+    // Without a budget a shared body stops at the first head of a loop.
+    kirima_shared_activation shared{{&api, process, continuation, frame_.data(), nullptr}, 0, 0};
+    auto& frame = shared.base;
     activation_ = &frame;
     auto* ctx = reinterpret_cast<kirima_context*>(this);
     prepareSiteEffect();
     const auto status = site ? site(ctx, &frame, &shadowSites_) : fn(ctx, &frame);
     activation_ = nullptr;
+    steps_ = shared.steps;
     if (sawCall_ != callBlock_.has_value() || (sawCall_ && frame.continuation != returnToken_) ||
         sawWait_ != waited() || (sawWait_ && frame.continuation != expectedWait_.token) ||
-        (!sawCall_ && !sawWait_ && frame.continuation != 0))
+        (!sawCall_ && !sawWait_ && frame.continuation != handOver_))
         wrong_ = UINT32_MAX;
     if (shadowWrites_) wrong_ = UINT32_MAX;
     if (!wrong_ && counted_.writes && (!counted_.prepared || !counted_.committed))
@@ -355,8 +360,7 @@ std::string NativeCheck::codeMismatch(std::uint32_t body) const {
            (nextHit_ < hits_.size() ? std::to_string(hits_[nextHit_].point) : "end") + " got " +
            (wrongHit_ ? std::to_string(*wrongHit_) : "end");
 }
-bool NativeCheck::matchesFrame(std::span<const kernel::W4> frame, bool checkBranches) const {
-    if ((checkBranches || !frame.empty()) && referenceBranches_ != replayBranches_) return false;
+bool NativeCheck::matchesFrame(std::span<const kernel::W4> frame) const {
     return std::ranges::equal(frame_, frame,
                               [](auto x, auto y) { return x.a == y.a && x.b == y.b; });
 }

@@ -917,6 +917,34 @@ process, at the present time, and returns `KIRIMA_DONE`. It returns
 out. The call does not advance time, write a slot or schedule another event.
 A check replay records the violation and queues nothing.
 
+#### Bodies shared with the VM (P15 M3, service 26, version 1)
+
+```c
+#define KIRIMA_SERVICE_SHARED_BODY 26u
+#define KIRIMA_SHARED_BODY_VERSION 1u
+typedef struct kirima_shared_activation {
+    kirima_model_activation base;
+    uint64_t budget;
+    uint64_t steps;
+} kirima_shared_activation;
+typedef struct kirima_shared_body_api_v1 {
+    uint32_t table_bytes, activation_bytes;
+} kirima_shared_body_api_v1;
+```
+
+Approved on 2026-12-26. A module with a body that generated code and the VM
+run in turns (CODEGEN_SPEC.md, "Ordinary bodies that wait in generated code")
+requires `{26, 1}`, and no other module does. The service has no function. It
+tells the loader the size of the record that the host gives each activation of
+such a body, which begins with `kirima_model_activation`.
+
+Before each call the host clears `steps` and sets `budget`. The body adds the
+SIR instructions that it ran to `steps` before it returns. It hands over by
+returning `KIRIMA_DONE` with one plus the block to go on at as its
+continuation: always at a block that the VM runs, and at the head of a loop
+once it has run `budget` instructions. With a continuation of zero
+`KIRIMA_DONE` ends the process, as before. `KIRIMA_WAITING` keeps its meaning.
+
 #### Generated caller entering a waiting VM task (service 22, version 1)
 
 ```c

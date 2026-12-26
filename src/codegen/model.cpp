@@ -204,137 +204,237 @@ bool admittedWait(const sir::Design& d, const sir::Instr& in) {
            (in.op == Op::WaitEvent && singleSlotEvent(d, in));
 }
 
-// The entries of a body that enters its own waits (CODEGEN_SPEC, entries).
-// Token 0 is the body's entry and 1 + b the continuation block b of a wait.
-// An entry's segment holds the blocks it reaches without passing a wait; one
-// resumption runs one segment. An entry runs generated code while neither a
-// rule of its own nor a block of its segment keeps it on the VM.
+// The entries of a body that waits or loops (CODEGEN_SPEC, entries).
+// Token 0 is the body's entry and 1 + b the block b: the continuation of a
+// wait, or the head of a loop that needs neither a wait nor the VM. The VM
+// keeps the blocks that generated code cannot run. An entry's segment holds the
+// other blocks that it reaches without passing a wait. Where it goes on to a
+// kept block, generated code hands the body over to the VM, and the VM hands
+// it back at the head of a loop.
 class EntryPlan {
 public:
-    // Nothing when the whole process keeps the VM: another kind of process,
-    // a frame row, a transfer, a continuation two waits share, or no wait the
-    // generated code could register.
+    // Nothing when the VM runs the whole process.
     static std::optional<EntryPlan> of(const sir::Design& d, const sir::Process& p) {
-        if (!ownWaitKind(p) || !std::ranges::all_of(p.frame, supportsScalarField)) return {};
-        const auto& blocks = p.blocks;
-        EntryPlan plan;
-        plan.blocks_ = &blocks;
-        plan.blockReason_.resize(blocks.size());
-        plan.entryReason_.resize(blocks.size() + 1);
-        plan.isEntry_.assign(blocks.size() + 1, false);
-        plan.isEntry_[0] = true;
-        bool admitted = false;
-        for (std::uint32_t b = 0; b < blocks.size(); ++b) {
-            for (const auto& in : blocks[b].instrs) {
-                switch (in.op) {
-                    case Op::ScopeEnter:
-                    case Op::ScopeLeave:
-                    case Op::DisableScope:
-                    case Op::Disable:
-                    case Op::DisableFork:
-                    case Op::Fork:
-                    case Op::WaitFork:
-                    case Op::WaitOrder:  // Two continuations (P16 M2).
-                    case Op::WaitExpect:
-                    case Op::CallTask:
-                    case Op::ObjectCallTask:
-                    case Op::ObjectCallTaskDirect: return {};
-                    // A scalar function call keeps its segment on the VM.
-                    case Op::Call: plan.exclude(b, "instruction call"); break;
-                    default: break;
-                }
+        if (!ownWaitKind(p)) return {};
+        EntryPlan plan{p};
+        std::vector<bool> continues(p.blocks.size());
+        for (std::uint32_t b = 0; b < p.blocks.size(); ++b) {
+            for (const auto& in : p.blocks[b].instrs) {
+                // The VM registers the other waits.
+                if (sir::isWait(in) && !admittedWait(d, in))
+                    plan.keep(b, std::string{"wait "} + sir::opName(in.op));
+                for (const auto& o : in.operands)
+                    if (o.kind == Operand::Kind::Frame && !reachable(p.frame[o.id]))
+                        plan.keep(b, std::string{"instruction "} + sir::opName(in.op));
             }
-            const auto& end = blocks[b].instrs.back();
-            if (!sir::isWait(end)) continue;
-            const auto next = end.operands.back().id;
-            if (plan.isEntry_[next + 1]) return {};
-            plan.isEntry_[next + 1] = true;
-            if (admittedWait(d, end)) {
-                admitted = true;
-                continue;
-            }
-            // The VM registers this wait, so its segment and its continuation
-            // run there.
-            const auto reason = std::string{"wait "} + sir::opName(end.op);
-            plan.exclude(b, reason);
-            plan.entryReason_[next + 1] = reason;
+            // The host finds a generated wait by its continuation.
+            const auto& end = p.blocks[b].instrs.back();
+            if (sir::isWait(end) && continues[end.operands.back().id])
+                plan.keep(b, "shared continuation");
+            if (sir::isWait(end)) continues[end.operands.back().id] = true;
         }
-        if (!admitted) return {};
-        plan.segments_.resize(blocks.size() + 1);
-        std::vector<bool> inSegment(blocks.size());
-        for (std::uint32_t t = 0; t < plan.isEntry_.size(); ++t) {
-            if (!plan.isEntry_[t]) continue;
-            auto& segment = plan.segments_[t];
-            std::ranges::fill(inSegment, false);
-            segment.push_back(t ? t - 1 : 0);
-            inSegment[segment.front()] = true;
-            for (std::size_t i = 0; i < segment.size(); ++i) {
-                const auto& end = blocks[segment[i]].instrs.back();
-                if (sir::isWait(end)) continue;
-                for (const auto& o : end.operands)
-                    if (o.kind == Operand::Kind::Block && !inSegment[o.id]) {
-                        inSegment[o.id] = true;
-                        segment.push_back(o.id);
-                    }
-            }
-            const auto outside = [&](auto b) {
-                return !inSegment[b] || sir::isWait(blocks[b].instrs.back());
-            };
-            if (plan.entryReason_[t].empty() && !acyclicBlocks(blocks, outside))
-                plan.entryReason_[t] = "cyclic-control-flow";
-        }
+        plan.update();
+        if (!plan.anyGenerated()) return {};
         return plan;
     }
 
-    // A block of this body keeps every segment that reaches it on the VM.
-    void exclude(std::uint32_t block, std::string reason) {
-        if (blockReason_[block].empty()) blockReason_[block] = std::move(reason);
-    }
-
-    // Why the entry runs on the VM, or nothing when it runs generated code.
-    std::string_view reason(std::uint32_t token) const {
-        if (!entryReason_[token].empty()) return entryReason_[token];
-        for (const auto b : segments_[token])
-            if (!blockReason_[b].empty()) return blockReason_[b];
-        return {};
+    // The generator cannot run a block of this body.
+    void exclude(std::uint32_t block, std::string reason) { keep(block, std::move(reason)); }
+    // Follows a round of exclusions.
+    void update() {
+        const auto n = blocks_->size();
+        // A value cannot cross a change of tier.
+        const auto keepBefore = [&](std::uint32_t b) {
+            for (std::uint32_t p = 0; p < n; ++p)
+                if (std::ranges::contains(next_[p], b)) keep(p, std::string{reason_[b]});
+        };
+        for (bool again = true; again;) {
+            again = false;
+            for (std::uint32_t b = 0; b < n; ++b) {
+                if (!carries_[b]) continue;
+                if (reason_[b].empty() && head(b)) keep(b, "loop value");
+                const auto before = kept_;
+                if (!reason_[b].empty()) keepBefore(b);
+                again = again || kept_ != before;
+            }
+        }
+        tokens_.assign(n + 1, false);
+        blocks.assign(n, 0);
+        vmSegments_.clear();
+        for (std::uint32_t t = 0; t <= n; ++t) {
+            const auto b = t ? t - 1 : 0;
+            const bool loop = t && head(b);
+            if (!loop && !entry_[t]) continue;
+            std::string_view reason = reason_[b];
+            if (reason.empty() && !loop) {
+                // An entry that ends in the VM pays only when it runs again
+                // and again and does enough before.
+                std::size_t work = 0;
+                for (const auto at : segment(b)) {
+                    work += (*blocks_)[at].instrs.size();
+                    for (const auto to : next_[at])
+                        if (reason.empty()) reason = reason_[to];
+                }
+                if (work >= kWorth && repeats(b)) reason = {};
+            }
+            if (!reason.empty()) {
+                vmSegments_.push_back({b, std::string{reason}});
+                continue;
+            }
+            tokens_[t] = true;
+            for (const auto at : segment(b))
+                blocks[at] = std::max<std::uint8_t>(blocks[at], 1);
+            if (loop) blocks[b] = 2;
+        }
     }
 
     // By token, whether the entry runs generated code.
-    std::vector<bool> tokens() const {
-        std::vector<bool> generated(isEntry_.size());
-        for (std::uint32_t t = 0; t < isEntry_.size(); ++t)
-            generated[t] = isEntry_[t] && reason(t).empty();
-        return generated;
-    }
-
-    // By block, whether a generated segment holds it.
-    std::vector<bool> emitted() const {
-        std::vector<bool> blocks(blocks_->size());
-        const auto generated = tokens();
-        for (std::uint32_t t = 0; t < generated.size(); ++t)
-            if (generated[t])
-                for (const auto b : segments_[t])
-                    blocks[b] = true;
-        return blocks;
-    }
-
-    bool anyGenerated() const { return std::ranges::any_of(tokens(), std::identity{}); }
-
-    // The entries kept on the VM in block order (the body's entry first).
+    const std::vector<bool>& tokens() const { return tokens_; }
+    // By block: 0 on the VM, 1 in generated code, 2 there and the head of a loop.
+    std::vector<std::uint8_t> blocks;
+    // The entries kept on the VM in block order (the body's entry first), and
+    // the blocks where generated code hands the body over.
     std::vector<VmSegment> kept() const {
-        std::vector<VmSegment> entries;
-        for (std::uint32_t t = 0; t < isEntry_.size(); ++t)
-            if (isEntry_[t] && !reason(t).empty())
-                entries.push_back({t ? t - 1 : 0, std::string{reason(t)}});
-        return entries;
+        auto rows = vmSegments_;
+        for (std::uint32_t b = 0; b < blocks.size(); ++b)
+            for (const auto to : next_[b])
+                if (blocks[b] && !blocks[to] && !std::ranges::contains(rows, to, &VmSegment::block))
+                    rows.push_back({to, reason_[to]});
+        std::ranges::stable_sort(rows, {}, &VmSegment::block);
+        return rows;
     }
+    bool anyGenerated() const { return std::ranges::contains(tokens_, true); }
 
 private:
-    const std::vector<sir::BasicBlock>* blocks_ = nullptr;
-    std::vector<bool> isEntry_;
-    std::vector<std::vector<std::uint32_t>> segments_;
-    std::vector<std::string> blockReason_;
-    std::vector<std::string> entryReason_;
+    static constexpr std::size_t kWorth = 12;
+    explicit EntryPlan(const sir::Process& p)
+        : blocks_(&p.blocks), general_(p.kind == sir::ProcessKind::General),
+          reason_(p.blocks.size()), next_(p.blocks.size()), entry_(p.blocks.size() + 1),
+          target_(p.blocks.size()), carries_(p.blocks.size()) {
+        const auto n = p.blocks.size();
+        entry_[0] = true;
+        std::vector<std::vector<std::uint32_t>> before(n);
+        for (std::uint32_t b = 0; b < n; ++b) {
+            const auto& end = p.blocks[b].instrs.back();
+            carries_[b] = !p.blocks[b].params.empty();
+            for (const auto& o : end.operands) {
+                if (o.kind != Operand::Kind::Block) continue;
+                if (sir::isWait(end))
+                    entry_[o.id + 1] = true;
+                else
+                    next_[b].push_back(o.id), before[o.id].push_back(b);
+            }
+        }
+        findLoops();
+        // The blocks that a temporary enters from outside.
+        std::map<std::uint32_t, std::uint32_t> made;
+        for (std::uint32_t b = 0; b < n; ++b) {
+            for (const auto& param : p.blocks[b].params)
+                made[param.temp.index()] = b;
+            for (const auto& in : p.blocks[b].instrs)
+                if (in.result != sir::kNone) made[in.result.index()] = b;
+        }
+        for (std::uint32_t b = 0; b < n; ++b)
+            for (const auto& in : p.blocks[b].instrs)
+                for (const auto& o : in.operands) {
+                    if (o.kind != Operand::Kind::Temp || made.at(o.id) == b) continue;
+                    std::vector<bool> seen(n);
+                    std::vector<std::uint32_t> todo{b};
+                    while (!todo.empty()) {
+                        const auto at = todo.back();
+                        todo.pop_back();
+                        if (at == made.at(o.id) || seen[at]) continue;
+                        seen[at] = carries_[at] = true;
+                        todo.insert(todo.end(), before[at].begin(), before[at].end());
+                    }
+                }
+    }
+
+    // A local that has a place in the frame both tiers share.
+    static bool reachable(const sir::FrameVar& row) {
+        return row.home == sir::FrameHome::Ordinary && sir::isIntegral(row.type) && !row.readonly;
+    }
+    void keep(std::uint32_t b, std::string reason) {
+        if (!reason_[b].empty()) return;
+        reason_[b] = std::move(reason);
+        ++kept_;
+    }
+    // The targets of the edges that go back in a walk of the body. Every loop
+    // holds one of them.
+    void findLoops() {
+        enum : std::uint8_t { New, Open, Done };
+        std::vector<std::uint8_t> state(next_.size());
+        std::vector<std::pair<std::uint32_t, std::size_t>> path;
+        for (std::uint32_t t = 0; t < entry_.size(); ++t) {
+            const auto root = t ? t - 1 : 0;
+            if (!entry_[t] || state[root] != New) continue;
+            path.emplace_back(root, 0);
+            state[root] = Open;
+            while (!path.empty()) {
+                auto& [b, edge] = path.back();
+                if (edge == next_[b].size()) {
+                    state[b] = Done;
+                    path.pop_back();
+                    continue;
+                }
+                const auto to = next_[b][edge++];
+                if (state[to] == Open) target_[to] = true;
+                if (state[to] != New) continue;
+                state[to] = Open;
+                path.emplace_back(to, 0);
+            }
+        }
+    }
+    // The blocks from b on that the VM does not keep, up to the waits.
+    std::vector<std::uint32_t> segment(std::uint32_t b) const {
+        std::vector<bool> seen(next_.size());
+        std::vector<std::uint32_t> found;
+        const auto visit = [&](std::uint32_t at) {
+            if (seen[at] || !reason_[at].empty()) return;
+            seen[at] = true;
+            found.push_back(at);
+        };
+        visit(b);
+        for (std::size_t i = 0; i < found.size(); ++i)
+            for (const auto to : next_[found[i]])
+                visit(to);
+        return found;
+    }
+    // Whether a loop starts at b and has a round without the VM.
+    bool head(std::uint32_t b) const {
+        return target_[b] && reason_[b].empty() && std::ranges::any_of(segment(b), [&](auto at) {
+                   return std::ranges::contains(next_[at], b);
+               });
+    }
+    // Whether the body comes back to b, through waits or the VM.
+    bool repeats(std::uint32_t b) const {
+        if (general_) return true;
+        std::vector<bool> seen(next_.size());
+        std::vector<std::uint32_t> todo{b};
+        while (!todo.empty()) {
+            const auto at = todo.back();
+            todo.pop_back();
+            for (const auto& o : (*blocks_)[at].instrs.back().operands) {
+                if (o.kind != Operand::Kind::Block) continue;
+                if (o.id == b) return true;
+                if (!seen[o.id]) {
+                    seen[o.id] = true;
+                    todo.push_back(o.id);
+                }
+            }
+        }
+        return false;
+    }
+
+    const std::vector<sir::BasicBlock>* blocks_;
+    bool general_;
+    std::vector<std::string> reason_;               // By block, why the VM keeps it.
+    std::vector<std::vector<std::uint32_t>> next_;  // By block, where it goes on without a wait.
+    std::vector<bool> entry_;                       // By token: the entry and the continuations.
+    std::vector<bool> target_, carries_;
+    std::size_t kept_ = 0;
+    std::vector<bool> tokens_;
+    std::vector<VmSegment> vmSegments_;
 };
 
 bool nonblocking(const sir::Instr& in) {
@@ -365,13 +465,15 @@ public:
         }
     }
 
-    // A body that waits, generated in part (CODEGEN_SPEC, entries): emit only
-    // the blocks of generated segments and serve only the generated entries,
-    // by token. Temporaries do not cross waits (SIR_SPEC 5.1), so the other
-    // blocks' temporaries are never read here.
-    void restrict(std::vector<bool> blocks, std::vector<bool> tokens) {
-        emitted_ = std::move(blocks);
-        tokens_ = std::move(tokens);
+    // A body that it shares with the VM (CODEGEN_SPEC, entries): emit only the
+    // blocks of generated segments and serve only the generated entries, by
+    // token. No temporary crosses a wait (SIR_SPEC 5.1) or a change of tier, so
+    // the other blocks' temporaries are never read here.
+    void share(const EntryPlan& plan) {
+        roles_ = plan.blocks;
+        tokens_ = plan.tokens();
+        shared_ = true;
+        emitted_.assign(roles_.begin(), roles_.end());
         for (std::size_t b = 0; b < blocks_.size(); ++b) {
             if (emitted_[b]) continue;
             for (const auto& param : blocks_[b].params)
@@ -406,12 +508,22 @@ public:
         const bool hasFrame = !d_.process(id).frame.empty();
         const bool mixed = mixedKind(d_.process(id));
         waiting_ = mixed;
+        if (hasFrame && mixed) {
+            offsets_.resize(frame_.size());
+            const auto place = [](void* raw, const sir::FrameVar&,
+                                  const sir::FrameFieldLayout& field) {
+                (*static_cast<std::vector<std::uint64_t>*>(raw))[field.id.index()] =
+                    field.offset.value_or(0) / sir::kFrameCellBytes;
+            };
+            if (!sir::framePayloadLayout(frame_, place, &offsets_)) return reject("process-frame");
+        }
         if (hasFrame && !mixed) {
             if (allowFrameLoops) loops = frameLoops(d_, id);
             if (!loops) return reject("process-frame");
         }
         if (blocks_.empty()) return reject("no-body");
-        if (!acyclic(loops)) {
+        // A shared body counts its instructions and stops at the head of a loop.
+        if (!shared_ && !acyclic(loops)) {
             if (mixed || slotOwners.empty() || hasFrame) return reject("cyclic-control-flow");
             loops = slotLoops(d_, id, slotOwners);
             if (!loops || !acyclic(loops)) return reject("cyclic-control-flow");
@@ -420,7 +532,7 @@ public:
         checkpoints_ = loops.has_value();
         for (std::size_t b = 0; b < blocks_.size(); ++b) {
             const auto op = blocks_[b].instrs.back().op;
-            if (mixed && emits(b) && (op == Op::Br || op == Op::BrIf)) checkpoints_ = true;
+            if (mixed && !shared_ && (op == Op::Br || op == Op::BrIf)) checkpoints_ = true;
         }
         if (bindCounter_ && loops && loops->slotCounter != sir::kNone &&
             std::ranges::all_of(blocks_, [&](const auto& block) {
@@ -448,8 +560,15 @@ public:
             for (const auto& in : block.instrs) {
                 if (in.op != Op::Call) continue;
                 const auto& fn = function(in);
-                if (!fn.steps) return reject("call", d_.subroutines[fn.key->subroutine].name);
-                if (!fn.returnedInput && (blocks_.size() > 1 || fn.branches)) checkpoints_ = true;
+                if (!fn.steps) {
+                    const auto& name = d_.subroutines[fn.key->subroutine].name;
+                    if (!shared_) return reject("call", name);
+                    failed_.emplace_back(b, "call " + name);
+                    break;
+                }
+                countsCalls_ = countsCalls_ || !fn.returnedInput;
+                if (!shared_ && !fn.returnedInput && (blocks_.size() > 1 || fn.branches))
+                    checkpoints_ = true;
                 const auto n = fn.steps;
                 if (n > UINT64_MAX - cost) return reject("step-overflow");
                 cost += n;
@@ -459,7 +578,9 @@ public:
             if (cost > (UINT64_MAX - steps) / visits) return reject("step-overflow");
             steps += cost * visits;
         }
-        if (maxSteps && steps > maxSteps) return reject("step-budget");
+        if (!failed_.empty()) return reject(failed_.front().second);
+        // The host stops a shared body near the limit.
+        if (!shared_ && maxSteps && steps > maxSteps) return reject("step-budget");
         // Bound the compiler's per-function optimization work on deep but
         // valid straight-line expressions. Each part consumes the same SSA
         // array and writes through the same kernel table in program order.
@@ -510,6 +631,9 @@ public:
         out_ << "  auto& f = *static_cast<kirima_model_activation*>(raw);\n";
         if (hasFrame) out_ << "  auto* locals = static_cast<W4*>(f.payload);\n";
         if (checkpoints_ && blocks_.size() > 1) emitProcessService();
+        if (shared_)
+            out_ << "  auto& shared = *static_cast<kirima_shared_activation*>(raw);\n"
+                    "  uint64_t n=0;\n";
         if (wideWords_) out_ << "  uint64_t w[" << wideWords_ << "];\n";
         declareTemps();
         if (mixed) {
@@ -519,13 +643,14 @@ public:
                 if (block.instrs.back().op == Op::CallTask || sir::isWait(block.instrs.back()))
                     returns.insert(block.instrs.back().operands.back().id);
             // An entry kept on the VM has no case (CODEGEN_SPEC, entries).
-            const auto serves = [&](std::uint32_t token) {
-                return tokens_.empty() || tokens_[token];
-            };
-            if (serves(0)) out_ << "case 0: goto b0;";
+            if (shared_) {
+                returns.clear();
+                for (std::uint32_t b = 0; b < blocks_.size(); ++b)
+                    if (tokens_[b + 1]) returns.insert(b);
+            }
+            if (!shared_ || tokens_[0]) out_ << "case 0: goto b0;";
             for (auto target : returns)
-                if (serves(target + 1))
-                    out_ << "case " << target + 1 << ": f.continuation=0; goto b" << target << ";";
+                out_ << "case " << target + 1 << ": f.continuation=0; goto b" << target << ";";
             out_ << "default: return KIRIMA_ERROR;}\n";
         }
         for (std::size_t b = 0; b < blocks_.size(); ++b) {
@@ -533,6 +658,7 @@ public:
             const auto& ins = blocks_[b].instrs;
             emittingBlock_ = b;
             out_ << "b" << b << ":\n";
+            if (shared_) out_ << "  n+=" << ownSteps(blocks_[b]) << ";\n";
             if (ins.size() > partSize) {
                 for (std::size_t first = 0; first < ins.size() - 1; first += partSize)
                     out_ << "  { kirima_status status = KIRIMA_DONE; " << name(b, first)
@@ -714,8 +840,11 @@ private:
              << ",changed)) return false;\n"
              << (marks.empty() ? "" : "    if (changed) {" + marks + "}\n") << "  }\n";
     }
-    std::vector<bool> emitted_;  ///< By block; empty emits every block.
-    std::vector<bool> tokens_;   ///< By token; empty serves every entry.
+    std::vector<bool> emitted_;        ///< By block; empty emits every block.
+    std::vector<bool> tokens_;         ///< By token; the entries that a shared body serves.
+    std::vector<std::uint8_t> roles_;  ///< Of a shared body (EntryPlan::blocks).
+    bool shared_ = false, countsCalls_ = false;
+    std::vector<std::uint64_t> offsets_;  ///< Of the locals, in the frame shared with the VM.
     std::vector<std::pair<std::uint32_t, std::string>> failed_;
     bool emits(std::size_t b) const { return emitted_.empty() || emitted_[b]; }
 
@@ -769,7 +898,7 @@ private:
 
     void emitProcessService() {
         out_ << "  [[maybe_unused]] const kirima_process_api* process = "
-             << (function_ ? "!Checks ? nullptr : " : "")
+             << (function_ ? "Checks != 1 ? nullptr : " : "")
              << "static_cast<const kirima_process_api*>("
                 "f.kernel->query_service(KIRIMA_SERVICE_PROCESS,KIRIMA_PROCESS_VERSION));\n";
     }
@@ -1372,8 +1501,28 @@ private:
             else if (crossed)
                 copy(wideTemp(params[i].temp.index()), name, params[i].type.width);
         }
-        out_ << "    goto b" << edge.id << ";\n  }\n";
+        out_ << "    ";
+        if (shared_ && !roles_[edge.id])
+            handOver(edge.id);
+        else if (shared_ && roles_[edge.id] == 2)
+            out_ << "if (n" << (countsCalls_ ? "+shared.steps" : "") << ">=shared.budget) { ",
+                handOver(edge.id), out_ << " } ";
+        if (!shared_ || roles_[edge.id]) out_ << "goto b" << edge.id << ";";
+        out_ << "\n  }\n";
         return true;
+    }
+    // The VM or the host goes on at this block.
+    void handOver(std::uint32_t block) {
+        out_ << "f.continuation=" << block + 1 << "; shared.steps+=n; return KIRIMA_DONE;";
+    }
+    // The instructions of a block, with those of a call that only returns its
+    // argument. The other functions count their own.
+    std::uint64_t ownSteps(const sir::BasicBlock& block) {
+        std::uint64_t n = block.instrs.size();
+        for (const auto& in : block.instrs)
+            if (in.op == Op::Call)
+                if (const auto& fn = function(in); fn.returnedInput) n += fn.steps;
+        return n;
     }
     std::optional<std::uint32_t> element(const sir::Instr& in, const sir::Slot& slot) const {
         if (in.op == Op::Store || in.op == Op::Load || in.op == Op::Nba)
@@ -1446,6 +1595,18 @@ private:
                  << "); if(f.kernel->ending(ctx)) " << (inPart_ ? "return;" : leave("KIRIMA_STOP"));
         out_ << (bits ? " } }" : "") << " } }\n";
     }
+    // Opens a scope with `e`, the element that the indices select, if any.
+    void findElement(std::span<const Operand> ops, const auto& dims) {
+        out_ << "  { std::optional<uint32_t> e=0; ";
+        for (std::size_t i = 0; i < dims.size(); ++i) {
+            const auto& index = ops[i + 1];
+            const auto dim = dims[i];
+            out_ << "e=element_at(e," << value(index) << "," << type(index).width << ","
+                 << sir::isSigned(type(index)) << ",static_cast<int64_t>("
+                 << static_cast<std::uint64_t>(dim.left) << "ULL),static_cast<int64_t>("
+                 << static_cast<std::uint64_t>(dim.right) << "ULL)); ";
+        }
+    }
     bool indexedStorage(const sir::Instr& in, const sir::Slot& slot) {
         if (bounds_ || guard_ || !sir::isIntegral(slot.type)) return false;
         const auto& ops = in.operands;
@@ -1463,15 +1624,7 @@ private:
         for (std::size_t i = 0; i < slot.dims.size(); ++i)
             if (!scalar(type(ops[i + 1]))) return false;
         if (bits && !scalar(type(ops[1 + slot.dims.size()]))) return false;
-        out_ << "  { std::optional<uint32_t> e=0; ";
-        for (std::size_t i = 0; i < slot.dims.size(); ++i) {
-            const auto& index = ops[i + 1];
-            const auto dim = slot.dims[i];
-            out_ << "e=element_at(e," << value(index) << "," << type(index).width << ","
-                 << sir::isSigned(type(index)) << ",static_cast<int64_t>("
-                 << static_cast<std::uint64_t>(dim.left) << "ULL),static_cast<int64_t>("
-                 << static_cast<std::uint64_t>(dim.right) << "ULL)); ";
-        }
+        findElement(ops, slot.dims);
         if (wide) {
             indexedWide(in, slot, width, read, bits, nba);
             return true;
@@ -1841,7 +1994,14 @@ private:
         out_ << "  }\n";
     }
     // The place of a local. Only a function keeps a local above 64 bits.
+    void countShared() {
+        if (shared_) out_ << "  shared.steps+=n;\n";
+    }
     std::string local(std::uint32_t id) const {
+        if (!offsets_.empty()) {
+            const auto place = "locals[" + std::to_string(offsets_[id]) + "]";
+            return scalar(frame_[id].type) ? place : "(&" + place + ".a)";
+        }
         return scalar(frame_[id].type) ? "locals[" + std::to_string(id) + "]"
                                        : "l" + std::to_string(id);
     }
@@ -1874,28 +2034,76 @@ private:
     }
     // A part of a local at a place that may be known only at run time.
     bool localPart(const sir::Instr& in) {
+        if (in.operands.size() != 3) return false;
+        return partAt(in, 1, scalar(frame_[in.operands[0].id].type), local(in.operands[0].id));
+    }
+    bool partAt(const sir::Instr& in, std::size_t at, bool narrow, std::string_view to) {
         const auto& ops = in.operands;
         const auto& whole = frame_[ops[0].id].type;
-        if (bounds_ || ops.size() != 3 || !scalar(type(ops[1])) ||
-            (scalar(whole) && !scalar(type(ops[2]))))
-            return false;
-        const auto place = value(ops[1]) + "," + std::to_string(type(ops[1]).width) + "," +
-                           std::to_string(sir::isSigned(type(ops[1])));
-        const auto range = std::to_string(type(ops[2]).width) + "," + std::to_string(whole.width) +
+        const auto& part = ops[at + 1];
+        if (bounds_ || !scalar(type(ops[at])) || (narrow && !scalar(type(part)))) return false;
+        const auto place = value(ops[at]) + "," + std::to_string(type(ops[at]).width) + "," +
+                           std::to_string(sir::isSigned(type(ops[at])));
+        const auto range = std::to_string(type(part).width) + "," + std::to_string(whole.width) +
                            "," + std::to_string(ops[0].lsb) + "," + std::to_string(ops[0].width);
-        if (scalar(whole)) {
-            out_ << "  put_bits(" << local(ops[0].id) << "," << place << "," << value(ops[2]) << ","
-                 << range << ");\n";
+        if (narrow) {
+            out_ << "  put_bits(" << to << "," << place << "," << value(part) << "," << range
+                 << ");\n";
             return true;
         }
         out_ << "  { ";
-        std::string part = "part";
-        if (scalar(type(ops[2])))
-            out_ << "const W4 v=" << value(ops[2]) << "; const uint64_t part[]={v.a,v.b}; ";
+        std::string from = "part";
+        if (scalar(type(part)))
+            out_ << "const W4 v=" << value(part) << "; const uint64_t part[]={v.a,v.b}; ";
         else
-            part = packedOperand(ops[2], "part");
-        out_ << "packed_put_bits(" << local(ops[0].id) << "," << place << "," << part << ","
-             << range << "); }\n";
+            from = packedOperand(part, "part");
+        out_ << "packed_put_bits(" << to << "," << place << "," << from << "," << range << "); }\n";
+        return true;
+    }
+    // An element of an array in the frame that the VM shares.
+    bool localElement(const sir::Instr& in) {
+        const auto& ops = in.operands;
+        const auto& row = frame_[ops[0].id];
+        const auto n = row.dims.size();
+        const bool bits = in.op == Op::StoreBits, read = in.op == Op::LoadElem;
+        if (offsets_.empty() || bounds_ ||
+            ops.size() != n + (read   ? 1
+                               : bits ? 3
+                                      : 2) ||
+            (!bits && (ops[0].lsb || ops[0].width)))
+            return false;
+        for (std::size_t i = 1; i <= n; ++i)
+            if (!scalar(type(ops[i]))) return false;
+        const bool narrow = scalar(row.type);
+        const auto cell = "locals[" + std::to_string(offsets_[ops[0].id]) + "+*e*size_t{" +
+                          std::to_string(planeWords(row.type) / 2) + "}]";
+        const auto place = narrow ? cell : "(&" + cell + ".a)";
+        if ((read ? in.type : type(ops[n + 1])).width != row.type.width && !bits) return false;
+        findElement(ops, row.dims);
+        if (read) {
+            const auto to = in.result.index();
+            if (narrow) {
+                out_ << "t[" << to << "]=e ? " << cell << " : "
+                     << (fourResult(in.type) ? "allX(" + std::to_string(in.type.width) + ")"
+                                             : "W4{}")
+                     << "; }\n";
+                return true;
+            }
+            out_ << "if(e) {";
+            copyWords(wideTemp(to), place, in.type);
+            out_ << "} else packed_unknown(" << wideTemp(to) << "," << in.type.width << ","
+                 << !fourResult(in.type) << "); }\n";
+            return true;
+        }
+        out_ << "if(e) {";
+        if (bits) {
+            if (!partAt(in, n + 1, narrow, place)) return false;
+        } else if (narrow) {
+            out_ << cell << "=" << value(ops[n + 1]) << ";";
+        } else {
+            copyWords(place, packedOperand(ops[n + 1], "source"), row.type);
+        }
+        out_ << "} }\n";
         return true;
     }
     // The process that a report belongs to. A function gets it from its caller.
@@ -1934,8 +2142,9 @@ private:
         };
         if (in.op == Op::Fload) return loadLocal(in);
         if (in.op == Op::Fstore) return storeLocal(in);
-        if (in.op == Op::StoreBits && in.operands.front().kind == Operand::Kind::Frame)
-            return localPart(in);
+        if ((in.op == Op::StoreBits || in.op == Op::LoadElem || in.op == Op::StoreElem) &&
+            in.operands.front().kind == Operand::Kind::Frame)
+            return frame_[in.operands.front().id].dims.empty() ? localPart(in) : localElement(in);
         if (in.op == Op::Ret && function_) return emitReturn(in);
         if (!branches &&
             (wide_ || (wideOperand(Operand::Kind::Const) && !wideOperand(Operand::Kind::Temp)))) {
@@ -1986,7 +2195,7 @@ private:
             return false;
         if (checkpoints_ && (in.op == Op::Br || in.op == Op::BrIf))
             out_
-                << (function_ ? "  if constexpr (Checks)" : " ")
+                << (function_ ? "  if constexpr (Checks == 1)" : " ")
                 << " { uint32_t taken; if (process->checkpoint(ctx,KIRIMA_TAKE_INTERRUPT,&taken)"
                    " != KIRIMA_PROCESS_OK) return KIRIMA_ERROR; if (taken) return KIRIMA_STOP; }\n";
         switch (in.op) {
@@ -2003,7 +2212,7 @@ private:
                 return true;
             }
             case Op::CallTask: {
-                if (!waiting_) return false;
+                if (!waiting_ || shared_) return false;
                 const auto& sub = d_.subroutine(in.operands.front().asSubroutine());
                 const auto target = in.operands.back().id;
                 out_ << "  { ";
@@ -2030,6 +2239,7 @@ private:
             case Op::WaitDelay: {
                 const auto ticks = fixedTicks(d_, in.operands.front());
                 if (!waiting_ || !ticks) return false;
+                countShared();
                 out_ << "  f.continuation=" << in.operands.back().id + 1
                      << "; f.kernel->wait_delay(ctx,f.process," << *ticks
                      << "ULL); return KIRIMA_WAITING;\n";
@@ -2042,6 +2252,7 @@ private:
                                    : item.edge == sir::Edge::Neg  ? "KIRIMA_EDGE_NEG"
                                    : item.edge == sir::Edge::Both ? "KIRIMA_EDGE_BOTH"
                                                                   : "KIRIMA_EDGE_ANY";
+                countShared();
                 out_ << "  { const kirima_wait_item item{{" << slots_[item.id] << "u,"
                      << item.firstElem << "u," << item.numElems << "u," << item.lsb << "u,"
                      << item.width << "u}," << edge
@@ -2050,6 +2261,7 @@ private:
                 return true;
             }
             case Op::Ret:
+                countShared();
                 out_ << (levelMarks_ ? "  return true;\n" : "  return KIRIMA_DONE;\n");
                 return true;
             case Op::Br: return jump(in, 0);
@@ -2113,9 +2325,10 @@ private:
                 args += "," + packedOperand(actual, "arg" + std::to_string(i));
         }
         out_ << "const auto status = " << fn.name << "<"
-             << (levelMarks_ ? "false"
+             << (levelMarks_ ? "0"
                  : function_ ? "Checks"
-                             : "true")
+                 : shared_   ? "2"
+                             : "1")
              << ">(" << args << "); if (status != KIRIMA_DONE) "
              << (inPart_ ? "{result=status; return;}" : leave("status")) << " }\n";
         return true;
@@ -2286,7 +2499,7 @@ FunctionCode Body::emitFunction(const FunctionKey& key, const sir::Subroutine& s
                     wideNames_.emplace(in.result.index(), "arg" + std::to_string(i));
     }
     if (!planWideStorage()) return {};
-    out_ << "template<bool Checks> " << (size > partSize ? "[[gnu::noinline]] " : "")
+    out_ << "template<unsigned Checks> " << (size > partSize ? "[[gnu::noinline]] " : "")
          << "static kirima_status " << code.name
          << "([[maybe_unused]] kirima_context* ctx,"
             "[[maybe_unused]] kirima_model_activation& f"
@@ -2325,6 +2538,10 @@ FunctionCode Body::emitFunction(const FunctionKey& key, const sir::Subroutine& s
     planRepeatedReads();
     for (std::size_t b = 0; b < blocks_.size(); ++b) {
         if (blocks_.size() > 1) out_ << "b" << b << ":;\n";
+        // A body that is shared with the VM counts what its functions run.
+        out_
+            << "  if constexpr (Checks == 2) reinterpret_cast<kirima_shared_activation&>(f).steps+="
+            << ownSteps(blocks_[b]) << ";\n";
         for (const auto& in : blocks_[b].instrs)
             if (!instruction(in)) return {};
     }
@@ -2895,9 +3112,9 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
             make();
             body = generator->emit(id, maxSteps, record(id), false, slotOwners);
         } else {
-            // Leave every segment that reaches an unsupported block to the VM
-            // and emit the rest again; each attempt leaves at least one more
-            // block out (CODEGEN_SPEC, entries).
+            // Leave the unsupported blocks to the VM and emit the rest again;
+            // each attempt leaves at least one more block out (CODEGEN_SPEC,
+            // entries).
             auto& entries = plan->second;
             auto* report = record(id);
             for (;;) {
@@ -2909,19 +3126,21 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
                     break;
                 }
                 make();
-                generator->restrict(entries.emitted(), entries.tokens());
+                generator->share(entries);
                 body = generator->emit(id, maxSteps, report, false, slotOwners);
                 if (!body.empty() || generator->failedBlocks().empty()) break;
                 for (const auto& [block, reason] : generator->failedBlocks())
                     entries.exclude(block, reason);
+                entries.update();
             }
             if (!body.empty()) {
                 if (report) {
                     report->rejection.clear();
                     report->vmSegments = entries.kept();
                 }
-                result.waitEntries.push_back({id, entries.tokens()});
-                emittedBlocks.emplace(id.index(), entries.emitted());
+                result.sharedBodies.push_back({id, entries.tokens(), entries.blocks});
+                emittedBlocks.emplace(
+                    id.index(), std::vector<bool>(entries.blocks.begin(), entries.blocks.end()));
             }
         }
         if (!body.empty()) {
@@ -2930,8 +3149,8 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
                 result.waitingCallers.push_back(id);
                 for (const auto& block : d.process(id).blocks) {
                     const auto& end = block.instrs.back();
-                    if (end.op == Op::CallTask) result.callsWaitingTasks = true;
-                    if (end.op == Op::WaitDelay || end.op == Op::WaitEvent) result.ownWaits = true;
+                    if (plan == entryPlans.end() && end.op == Op::CallTask)
+                        result.callsWaitingTasks = true;
                 }
             }
             if (generator->countedSlot() != sir::kNone)
@@ -2995,10 +3214,14 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
                 probe(in.op);
     }
     const bool needsProcessService = !result.checkpointBodies.empty();
+    // The functions name both records, whoever calls them.
+    const bool countsSteps = !result.sharedBodies.empty() || !called.empty();
     if (result.codeCoverage) out << "#include \"kirimasim/kernel/code_coverage_abi.h\"\n";
     if (result.callsWaitingTasks) out << "#include \"kirimasim/kernel/waiting_task_abi.h\"\n";
     if (result.reportsViolations) out << "#include \"kirimasim/kernel/violation_abi.h\"\n";
-    if (needsProcessService) out << "#include \"kirimasim/kernel/process_abi.h\"\n";
+    if (countsSteps) out << "#include \"kirimasim/kernel/shared_body_abi.h\"\n";
+    if (needsProcessService || !called.empty())
+        out << "#include \"kirimasim/kernel/process_abi.h\"\n";
     if (!result.countedLoopSlots.empty()) out << "#include \"kirimasim/kernel/signal_abi.h\"\n";
     if (!udpTypes.empty()) out << "#include \"kirimasim/kernel/udp.h\"\n";
     out << R"(#include "kirimasim/kernel/model_abi.h"
@@ -3327,7 +3550,8 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
     }
     out << "};\n";
     const auto serviceCount = unsigned(needsProcessService) + unsigned(result.callsWaitingTasks) +
-                              unsigned(result.codeCoverage) + unsigned(result.reportsViolations);
+                              unsigned(result.codeCoverage) + unsigned(result.reportsViolations) +
+                              unsigned(!result.sharedBodies.empty());
     if (serviceCount) {
         out << "constexpr kirima_service_requirement services[] = {";
         if (result.expressionCoverage)
@@ -3338,6 +3562,8 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
         if (result.callsWaitingTasks)
             out << "{KIRIMA_SERVICE_WAITING_TASK,KIRIMA_WAITING_TASK_VERSION},";
         if (result.reportsViolations) out << "{KIRIMA_SERVICE_VIOLATION,KIRIMA_VIOLATION_VERSION},";
+        if (!result.sharedBodies.empty())
+            out << "{KIRIMA_SERVICE_SHARED_BODY,KIRIMA_SHARED_BODY_VERSION},";
         out << "};\n";
     }
     if (!siteBodies.empty()) {

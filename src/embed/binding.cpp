@@ -75,12 +75,14 @@ void facts(std::string& out, std::string_view name, const vm::NativeFacts& f) {
              {s.process, s.ordinal, s.slot, s.element, s.lsb, s.width, s.elementWidth, s.domain})
             number(out, v);
     out += '\n';
-    for (const auto& [process, tokens] : f.waitEntries) {
-        out += "entries";
+    for (const auto& [process, body] : f.sharedBodies) {
+        out += "shared";
         number(out, process.index());
-        number(out, tokens.size());
-        for (const bool t : tokens)
+        number(out, body.blocks.size());
+        for (const bool t : body.tokens)
             number(out, t ? 1 : 0);
+        for (const auto role : body.blocks)
+            number(out, role);
         out += '\n';
     }
     for (const auto& [process, slot] : f.countedLoopSlots) {
@@ -202,17 +204,22 @@ bool readFacts(std::string_view key, Line& line, vm::NativeFacts& f) {
                 if (!line.small(*field)) return false;
         return true;
     }
-    if (key == "entries") {
+    if (key == "shared") {
         std::uint32_t process = 0;
         std::size_t n = 0;
-        if (!line.small(process) || !line.count(n, 1)) return false;
-        std::vector<bool> tokens(n);
-        for (std::size_t i = 0; i < n; ++i) {
+        if (!line.small(process) || !line.count(n, 2)) return false;
+        vm::SharedBody body;
+        for (std::size_t i = 0; i < n + 1; ++i) {
             std::uint32_t t = 0;
             if (!line.small(t) || t > 1) return false;
-            tokens[i] = t == 1;
+            body.tokens.push_back(t == 1);
         }
-        f.waitEntries.emplace_back(sir::ProcessId{process}, std::move(tokens));
+        for (std::size_t i = 0; i < n; ++i) {
+            std::uint32_t role = 0;
+            if (!line.small(role) || role > 2) return false;
+            body.blocks.push_back(static_cast<std::uint8_t>(role));
+        }
+        f.sharedBodies.emplace_back(sir::ProcessId{process}, std::move(body));
         return true;
     }
     if (key == "loop") {
@@ -378,8 +385,12 @@ std::string checkBinding(const sir::Design& design, const Binding& b) {
                                        return s.process < design.processes.size() &&
                                               s.slot < design.slots.size();
                                    }) &&
-               std::ranges::all_of(f.waitEntries,
-                                   [&](const auto& w) { return process(w.first); }) &&
+               std::ranges::all_of(f.sharedBodies,
+                                   [&](const auto& b) {
+                                       return process(b.first) &&
+                                              b.second.blocks.size() ==
+                                                  design.process(b.first).blocks.size();
+                                   }) &&
                std::ranges::all_of(f.countedLoopSlots, [&](const auto& c) {
                    return process(c.first) && slot(c.second);
                });

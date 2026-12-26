@@ -4,6 +4,7 @@
 
 #include "kirimasim/kernel/context.h"
 #include "kirimasim/kernel/model_abi.h"
+#include "kirimasim/kernel/shared_body_abi.h"
 #include "kirimasim/kernel/signal_abi.h"
 
 namespace kirimasim::vm::detail {
@@ -43,7 +44,8 @@ public:
         ++referenceBranches_;
         if (interrupted) interruptedBranch_ = referenceBranches_;
     }
-    [[nodiscard]] bool matchesFrame(std::span<const kernel::W4> frame, bool checkBranches) const;
+    [[nodiscard]] bool matchesFrame(std::span<const kernel::W4> frame) const;
+    [[nodiscard]] bool matchesBranches() const { return referenceBranches_ == replayBranches_; }
     struct BoundSite {
         std::size_t index;
         kernel::SlotId slot;
@@ -56,6 +58,12 @@ public:
     void expectTask(uint32_t block, uint32_t token,
                     const std::vector<std::vector<kernel::W4>>& args);
     std::span<const kernel::W4> taskInputs() const { return inputs_; }
+    /// The reference VM stopped where the body is handed over, with this token.
+    void handedOver(std::uint32_t token) { handOver_ = token; }
+    /// The instructions that a shared body counted (kirima_shared_activation).
+    [[nodiscard]] std::uint64_t steps() const { return steps_; }
+    /// The reference VM took an interrupt.
+    [[nodiscard]] bool interrupted() const { return interruptedBranch_ != 0; }
     /// The entry being checked may end at a wait of its own body.
     void acceptWaits() { acceptWaits_ = true; }
     /// The reference VM registered this wait; only the committed run registers.
@@ -100,6 +108,8 @@ private:
     uint32_t returnToken_ = 0;
     bool sawCall_ = false;
     bool acceptWaits_ = false, sawWait_ = false;
+    std::uint32_t handOver_ = 0;
+    std::uint64_t steps_ = 0;
     Wait expectedWait_;
     void shadowWait(std::uint32_t process, Wait wait);
     kirima_model_activation* activation_ = nullptr;
