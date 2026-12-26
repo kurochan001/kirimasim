@@ -52,6 +52,12 @@ Scheduler::Levels::Levels(Scheduler& owner, const kirima_level_module_v3& module
     api_.write = [](kirima_context* c, std::uint32_t slot, std::uint32_t elem, std::uint32_t lsb,
                     std::uint32_t width, const std::uint64_t* value) -> int {
         auto& s = fromC(c).scheduler();
+        if (s.levels_->stores(slot)) {
+            const bool changed = s.levels_->store({SlotId{slot}, elem, lsb, width}, value).changed;
+            ++s.levels_->view_.writes;
+            s.levels_->view_.changes += changed;
+            return changed ? 1 : 0;
+        }
         bool changed = false;
         if (s.levels_->running_) s.levels_->beforeWrite();
         try {
@@ -313,6 +319,87 @@ void Scheduler::Levels::watchSlots() {
         else if (!waits.empty())
             direct_[slot] = island + 1;
     }
+    placeReaders();
+}
+
+void Scheduler::Levels::placeReaders() {
+    const auto& s = owner_;
+    readers_.clear();
+    firstReader_.clear();
+    wordsOf_.assign(s.store_.size(), kNone32);
+    std::vector<std::vector<Reader>> words;
+    for (std::uint32_t slot = 0; slot < s.store_.size(); ++slot) {
+        const auto& layout = s.store_.layout(SlotId{slot});
+        if (direct_[slot] == KIRIMA_LEVEL_KERNEL || (layout.width <= 64 && layout.elements == 1) ||
+            (layout.domain != Domain::Two && layout.domain != Domain::Four))
+            continue;
+        words.assign(wordsFor(layout.width), {});
+        for (const auto& arm : s.subscriptions_[slot].bound) {
+            const auto& part = s.preparedArms_[arm.index].item.part;
+            const auto rank = rank_[arm.process.index()];
+            const auto first = part.numElems ? part.firstElem : 0;
+            const auto count = part.numElems ? part.numElems : layout.elements;
+            const auto lsb = part.width ? part.lsb : 0;
+            const auto end = lsb + (part.width ? part.width : layout.width);
+            for (auto w = lsb / 64; w * 64 < end; ++w) {
+                const auto low = std::max(lsb, w * 64), high = std::min(end, w * 64 + 64);
+                words[w].push_back({first, first + count, mask(high - low) << (low % 64),
+                                    UINT64_C(1) << (rank % 64), rank / 64});
+            }
+        }
+        wordsOf_[slot] = static_cast<std::uint32_t>(firstReader_.size());
+        for (auto& list : words) {
+            firstReader_.push_back(static_cast<std::uint32_t>(readers_.size()));
+            const auto place = [](const Reader& r) {
+                return std::tuple{r.first, r.end, r.function, r.bits};
+            };
+            // Members of one function that wait for the same bits share a row.
+            std::ranges::sort(list, {}, place);
+            for (const auto& reader : list)
+                if (readers_.size() > firstReader_.back() &&
+                    place(readers_.back()) == place(reader))
+                    readers_.back().members |= reader.members;
+                else
+                    readers_.push_back(reader);
+        }
+        firstReader_.push_back(static_cast<std::uint32_t>(readers_.size()));
+    }
+}
+
+Scheduler::Levels::Stored Scheduler::Levels::store(SlotBits at, const std::uint64_t* value) {
+    auto& store = owner_.store_;
+    const auto& layout = store.layout(at.slot);
+    const auto lsb = at.width ? at.lsb : 0;
+    const auto end = lsb + (at.width ? at.width : layout.width);
+    const bool four = layout.domain == Domain::Four, known = four && store.approximateTwoState();
+    const unsigned planes = four ? 2 : 1;
+    auto* element = store.element(at.slot, at.elem);
+    const auto* readers = firstReader_.data() + wordsOf_[at.slot.index()];
+    Stored stored;
+    for (auto w = lsb / 64; w * 64 < end; ++w) {
+        const auto low = std::max(lsb, w * 64), count = std::min(end, w * 64 + 64) - low;
+        const auto bits = mask(count) << (low % 64);
+        auto a = readField(value, planes, low - lsb, count) << (low % 64);
+        auto b = four ? readField(value + 1, planes, low - lsb, count) << (low % 64) : 0;
+        if (known) {
+            a &= ~b;
+            b = 0;
+        }
+        auto* word = element + std::size_t{w} * planes;
+        const auto changed = ((word[0] ^ a) & bits) | (four ? (word[1] ^ b) & bits : 0);
+        if (!changed) continue;
+        stored.changed = true;
+        word[0] = (word[0] & ~bits) | a;
+        if (four) word[1] = (word[1] & ~bits) | b;
+        for (auto r = readers[w]; r != readers[w + 1]; ++r) {
+            const auto& reader = readers_[r];
+            if (!(changed & reader.bits) || at.elem < reader.first || at.elem >= reader.end)
+                continue;
+            ready_[reader.function] |= reader.members;
+            stored.woke = true;
+        }
+    }
+    return stored;
 }
 
 // A clock: the clocked members that wait on the slot wait for the edges of the
@@ -852,6 +939,16 @@ void Scheduler::Levels::apply(const Event& event) {
                 if (woke) mark(s.islandBatch(own - 1));
                 continue;
             }
+        } else if (const auto own = direct_[n.slot];
+                   direct && wordsOf_[n.slot] != kNone32 &&
+                   (own == KIRIMA_LEVEL_UNWATCHED ||
+                    (own != KIRIMA_LEVEL_KERNEL && markable(own - 1)))) {
+            const auto stored =
+                store({slot, n.elem, n.lsb, n.width}, n.width > 64 ? words_.data() + n.a : value);
+            ++writes;
+            changes += stored.changed;
+            if (stored.woke) mark(s.islandBatch(own - 1));
+            continue;
         } else if (n.width <= 64) {
             const auto planes = four ? 2U : 1U;
             const auto* words = s.store_.element(slot, n.elem);

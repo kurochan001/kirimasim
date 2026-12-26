@@ -829,7 +829,7 @@ version.
   registered waits, and the rows with the members' islands, levels and
   order. It declines the island when they differ. A slot wider than 64
   bits or with several elements has no marks, as every changed value of it
-  goes through the kernel.
+  goes through the kernel, which finds the members from their waits.
 - **Stores.** `domains` and `offsets` locate the words of a slot. `direct`
   holds, by slot, `KIRIMA_LEVEL_KERNEL`, `KIRIMA_LEVEL_UNWATCHED` when
   nothing waits for the slot, or the number of the only island whose

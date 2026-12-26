@@ -3565,6 +3565,60 @@ MUTANTS = [
     ("level: clock: outside waits are woken without a look at the edge", "src/kernel/level.cpp",
      "        if (matches(s.preparedArms_[arm.index].match)) take(arm.process, true);\n",
      "        take(arm.process, true);\n"),
+    ("level: wide: a change in any bit of a word wakes every reader", "src/kernel/level.cpp",
+     "            if (!(changed & reader.bits) || at.elem < reader.first || at.elem >= reader.end)\n",
+     "            if (at.elem < reader.first || at.elem >= reader.end)\n"),
+    ("level: wide: a change in one element wakes the readers of all", "src/kernel/level.cpp",
+     "            if (!(changed & reader.bits) || at.elem < reader.first || at.elem >= reader.end)\n",
+     "            if (!(changed & reader.bits))\n"),
+    ("level: wide: the first element after a reader's range wakes it", "src/kernel/level.cpp",
+     "at.elem >= reader.end)\n",
+     "at.elem > reader.end)\n"),
+    ("level: wide: only the first word of a value is stored", "src/kernel/level.cpp",
+     "    for (auto w = lsb / 64; w * 64 < end; ++w) {\n"
+     "        const auto low = std::max(lsb, w * 64), count",
+     "    for (auto w = lsb / 64; w == lsb / 64; ++w) {\n"
+     "        const auto low = std::max(lsb, w * 64), count"),
+    ("level: wide: a change from 0 to X wakes nothing", "src/kernel/level.cpp",
+     "(four ? (word[1] ^ b) & bits : 0);\n"
+     "        if (!changed) continue;",
+     "0;\n"
+     "        if (!changed) continue;"),
+    ("level: wide: two-state execution keeps an X", "src/kernel/level.cpp",
+     "        if (known) {\n"
+     "            a &= ~b;\n"
+     "            b = 0;\n"
+     "        }\n"
+     "        auto* word",
+     "        auto* word"),
+    ("level: wide: a reader waits only for the first word of its range", "src/kernel/level.cpp",
+     "            for (auto w = lsb / 64; w * 64 < end; ++w) {\n"
+     "                const auto low = std::max(lsb, w * 64), high",
+     "            for (auto w = lsb / 64; w == lsb / 64; ++w) {\n"
+     "                const auto low = std::max(lsb, w * 64), high"),
+    ("level: wide: members that wait for the same bits lose one", "src/kernel/level.cpp",
+     "                    readers_.back().members |= reader.members;\n",
+     "                    readers_.back().members = reader.members;\n"),
+    ("level: wide: an assignment that wakes a member does not queue the island", "src/kernel/level.cpp",
+     "            if (stored.woke) mark(s.islandBatch(own - 1));\n",
+     ""),
+    ("level: wide: the changes of assignments are not counted", "src/kernel/level.cpp",
+     "            changes += stored.changed;\n",
+     ""),
+    ("level: wide: the changes of level functions are not counted", "src/kernel/level.cpp",
+     "            s.levels_->view_.changes += changed;\n",
+     ""),
+    ("level: wide: an assignment wakes members while their island runs", "src/kernel/level.cpp",
+     "                    (own != KIRIMA_LEVEL_KERNEL && markable(own - 1)))) {\n"
+     "            const auto stored",
+     "                    own != KIRIMA_LEVEL_KERNEL)) {\n"
+     "            const auto stored"),
+    ("level: wide: a function wakes members before a queued process", "src/kernel/level.h",
+     "        return wordsOf_[slot] != kNone32 && (own == view_.island || own == KIRIMA_LEVEL_UNWATCHED);\n",
+     "        return wordsOf_[slot] != kNone32 && own != KIRIMA_LEVEL_KERNEL;\n"),
+    ("level: wide: a function stores in an observed slot by itself", "src/kernel/level.h",
+     "        return wordsOf_[slot] != kNone32 && (own == view_.island || own == KIRIMA_LEVEL_UNWATCHED);\n",
+     "        return wordsOf_[slot] != kNone32 && view_.island != KIRIMA_LEVEL_QUEUED;\n"),
     ("waits: bound waits come after the others", "src/kernel/sim.cpp",
      "        visitBefore(sub.order);\n",
      ""),

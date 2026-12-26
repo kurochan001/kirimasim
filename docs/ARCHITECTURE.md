@@ -92,7 +92,7 @@ Flip-flops on one clock take the same path. The kernel looks for the edge once, 
 
 [![Four flip-flops on one clock. One at a time they take four queue entries, four calls, four events and four writes. In level functions they take one row, one call, one event and one step that marks the readers.](diagrams/level-function-clock.svg)](diagrams/level-function-clock.svg)
 
-Values, evaluation order and counters are the same on both paths. The gain grows with the number of processes that wake in one run of the island. Ibex, with 831 processes in one island, gains most. [See which path your design takes](USER_MANUAL.md#read-the-tier-report) · [Rules](spec/CODEGEN_SPEC.md#level-functions-in-a-static-island-p15-m1) · Measurements of the [first version](notes/level-functions-proposal.md#result-2026-12-23), of [feedback loops](notes/loop-level-functions-proposal.md) and of [flip-flops](notes/clocked-level-functions-proposal.md)
+Values, evaluation order and counters are the same on both paths. The gain grows with the number of processes that wake in one run of the island. Ibex, with 831 processes in one island, gains most. [See which path your design takes](USER_MANUAL.md#read-the-tier-report) · [Rules](spec/CODEGEN_SPEC.md#level-functions-in-a-static-island-p15-m1) · Measurements of the [first version](notes/level-functions-proposal.md#result-2026-12-23), of [feedback loops](notes/loop-level-functions-proposal.md), of [flip-flops](notes/clocked-level-functions-proposal.md) and of [wide signals](notes/wide-slot-marks-proposal.md)
 
 ### Feedback between generated code and the VM
 

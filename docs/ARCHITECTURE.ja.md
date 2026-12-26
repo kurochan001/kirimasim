@@ -70,7 +70,7 @@ P2 は `241e6aaf` を基準に SIR 形式 1 と実行時の C ABI 0.5 を確定�
 
 [![同じクロックの 4 個のフリップフロップです。1 つずつの経路では、待ち行列、呼び出し、イベント、書き込みがそれぞれ 4 回必要です。レベル関数では、1 行、1 回の呼び出し、1 個のイベント、読み手に印を付ける 1 回の処理で済みます。](diagrams/level-function-clock.ja.svg)](diagrams/level-function-clock.ja.svg)
 
-値、評価の順序、カウンターは、どちらの経路でも同じです。効果は、アイランドの 1 回の実行で起きるプロセスが多いほど大きくなります。831 プロセスのアイランドを持つ Ibex で、最も大きな効果が出ました。[自分の設計がどちらを通るかを調べる](USER_MANUAL.ja.md#read-the-tier-report)・[規則](spec/CODEGEN_SPEC.ja.md)・測定結果は[最初の版](notes/level-functions-proposal.ja.md#結果2026-12-23)、[帰還ループ](notes/loop-level-functions-proposal.ja.md)、[フリップフロップ](notes/clocked-level-functions-proposal.ja.md)
+値、評価の順序、カウンターは、どちらの経路でも同じです。効果は、アイランドの 1 回の実行で起きるプロセスが多いほど大きくなります。831 プロセスのアイランドを持つ Ibex で、最も大きな効果が出ました。[自分の設計がどちらを通るかを調べる](USER_MANUAL.ja.md#read-the-tier-report)・[規則](spec/CODEGEN_SPEC.ja.md)・測定結果は[最初の版](notes/level-functions-proposal.ja.md#結果2026-12-23)、[帰還ループ](notes/loop-level-functions-proposal.ja.md)、[フリップフロップ](notes/clocked-level-functions-proposal.ja.md)、[幅の広い信号](notes/wide-slot-marks-proposal.ja.md)
 
 ### 生成コードと VM の間のフィードバック
 

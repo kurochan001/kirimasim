@@ -7,8 +7,8 @@
 The matrix crosses the destination of a member, its body, its place beside
 a member of the same level outside the functions, and the reader of its
 result. The bodies read and write array elements, parts at a run-time index
-and values above 64 bits, call functions, loop, and form feedback loops. Every
-design runs without islands, on the VM, natively and with --tier-check, in
+and values above 64 bits, call functions, loop, and form feedback loops. A
+second matrix has wide values and arrays as destinations. Every design runs without islands, on the VM, natively and with --tier-check, in
 both state modes. CODEGEN_SPEC "Level functions in a static island" gives the
 rules, and RUNTIME_ABI service 24 the tables."""
 import argparse
@@ -74,6 +74,44 @@ OUTER = {
   endfunction
 """,
 }
+# Destinations of several words: the declaration, the target and the source of
+# each member, and what the readers use: all of it, a value to wait for, four
+# bits that can cross from one word to the next, and one bit.
+WHOLE = (("o", "{34{in}}"), ("p", "{34{in}}"))
+PARTS = (("o[69:0]", "{35{in[3:2]}}"), ("o[135:70]", "{33{in[1:0]}}"))
+ELEMENTS = (("{o[0], o[1], o[2]}", "{3{in}}"), ("{p[0], p[1], p[2]}", "{3{in}}"))
+WIDE_VIEW = ("o", "o", "o[66:63]", "o[64]")
+ARRAY_VIEW = ("{o[0], o[1], o[2]}", "o[1]", "o[2]", "o[1][0]")
+WIDE = {
+    "wide": ("logic [135:0] o, p;", WHOLE, WIDE_VIEW),
+    "wide-two-state": ("bit [135:0] o, p;", WHOLE, WIDE_VIEW),
+    "wide-part": ("logic [135:0] o;", PARTS, WIDE_VIEW),
+    "wide-net": ("wire [135:0] o, p;", WHOLE, WIDE_VIEW),
+    "wide-net-part": ("wire [135:0] o;", PARTS, WIDE_VIEW),
+    "array": ("logic [3:0] o [3], p [3];", ELEMENTS, ARRAY_VIEW),
+    "array-part": ("logic [3:0] o [3];", (("{o[0], o[1]}", "{2{in}}"), ("o[2]", "in")), ARRAY_VIEW),
+    "array-net": ("wire [3:0] o [3], p [3];", ELEMENTS, ARRAY_VIEW),
+    "wide-element": ("logic [69:0] o [2], p [2];",
+                     (("{o[0], o[1]}", "{35{in}}"), ("{p[0], p[1]}", "{35{in}}")),
+                     ("{o[0], o[1]}", "o[1]", "o[1][66:63]", "o[1][64]")),
+}
+# Whole members for them. Those of a loop read each other.
+WIDE_SHAPES = {
+    "run-time wide part": ("wide", "always_comb begin o = {34{in}}; o[in * 8 +: 5] = ~in; o[130 + in] = in[0]; end",
+                           "always_comb begin p = 0; p[in + 60 -: 4] = in; p[in + 64] = in[1]; end"),
+    "run-time element": ("array", "always_comb begin {o[0], o[1], o[2]} = {3{in}}; o[in[1:0]] = ~in; end",
+                         "always_comb begin {p[0], p[1], p[2]} = 0; p[in[2:1]][in[1:0]] = in[0]; end"),
+    "loop over elements": ("array", "integer io; always @* for (io = 0; io < 3; io = io + 1) o[io] = in + io;",
+                           "integer ip; always @* for (ip = 0; ip < 3; ip = ip + 1) p[2 - ip] = in ^ ip;"),
+    "wide loop": ("wide", "always_comb o = {34{in & 4'd3}} | (p & {34{4'd12}});",
+                  "always_comb p = {34{in & 4'd12}} | (o & {34{4'd3}});"),
+    "holding wide loop": ("wide", "always_comb if (in[0]) o = {34{in}}; else o = {p[3:0], p[135:4]};",
+                          "always_comb if (in[0]) p = {34{in & 4'd13}}; else p = o & {34{4'd13}};"),
+    "wide loop of parts": ("wide", "always_comb begin o[59:0] = {15{in}}; o[70:60] = p[20:10]; o[135:71] = {17{in}}; end",
+                           "always_comb begin p = ~{34{in}}; p[130:120] = o[70:60]; p[8:5] = p[127:124]; end"),
+    "loop of elements": ("array", "always_comb begin o[1] = (in & 4'd3) | (p[1] & 4'd12); o[0] = o[1]; o[2] = p[2]; end",
+                         "always_comb begin p[1] = (in & 4'd12) | (o[1] & 4'd3); p[2] = ~p[1]; p[0] = o[0]; end"),
+}
 PLACES = {"before": "OLH", "between": "LOH", "after": "LHO"}
 # Members that no function holds: one with an entry of its own, one in the VM.
 OUTSIDE = ("always_comb x = big[in] ^ big[in[3:2]];",
@@ -81,6 +119,8 @@ OUTSIDE = ("always_comb x = big[in] ^ big[in[3:2]];",
 READERS = ("none", "inside", "outside", "clocked", "feedback", "late-event", "monitor", "waveform")
 CELLS = [*itertools.product(DESTINATIONS, BODIES, PLACES),
          *itertools.product(("variable",), [*SHAPES, *LOOPS, *COUNTED], PLACES)]
+WIDE_CELLS = [*itertools.product(WIDE, BODIES, PLACES),
+              *((shape[0], body, place) for body, shape in WIDE_SHAPES.items() for place in PLACES)]
 STEPS = ["4'd1", "4'd3", "4'bx01z", "4'd3", "4'd0", "4'd0", "4'd7", "4'bzzzz", "4'd9", "4'd1"]
 
 VPI = r'''#include <string.h>
@@ -129,62 +169,78 @@ def members(destination, body):
     """The two members of the level that go into a function."""
     if body in LOOPS or body in COUNTED:
         return {**LOOPS, **COUNTED}[body]
+    if body in WIDE_SHAPES:
+        return WIDE_SHAPES[body][1:]
     if body in SHAPES:
         names = [{"T": o, "S": "in", "M": f"m{o}", "W": f"w{o}"} for o in "op"]
         return ["always_comb begin " + re.sub(r"\b[TSMW]\b", lambda m: name[m[0]], SHAPES[body]) + " end"
                 for name in names]
     whole = not destination.endswith("part")
     halves = (("o", "in"), ("p", "in")) if whole else (("o[1:0]", "in[3:2]"), ("o[3:2]", "in[1:0]"))
+    if destination in WIDE:
+        halves = WIDE[destination][1]
     text = []
     for target, source in halves:
-        if destination.startswith("net"):
-            text.append(f"assign {target} = {NETS[body].replace('S', source)};")
+        if "net" in destination:
+            line = f"assign {target} = {NETS[body].replace('S', source)};"
         else:
-            text.append("always_comb begin " +
-                        re.sub(r"\b[TS]\b", lambda m: target if m[0] == "T" else source, BODIES[body]) + " end")
+            line = ("always_comb begin " +
+                    re.sub(r"\b[TS]\b", lambda m: target if m[0] == "T" else source, BODIES[body]) + " end")
+        # A sum above 64 bits has no generated code.
+        text.append(line.replace("} + in", "} ^ in") if destination in WIDE else line)
     return text
 
 
-def design(reader):
+def views(destination):
+    """What the readers use of a destination, and the same bits of the other."""
+    seen = WIDE[destination][2] if destination in WIDE else ("o", "o", "o", "o[0]")
+    return seen, "4'd0" if destination.endswith("part") else seen[2].replace("o", "p")
+
+
+def design(reader, cells):
     text = []
-    for n, (destination, body, place) in enumerate(CELLS):
+    for n, (destination, body, place) in enumerate(cells):
         low, high = members(destination, body)
         lines = {"L": low, "H": high, "O": OUTSIDE[n % 2]}
         kind = "wire" if destination.startswith("net") else "logic"
-        second = "p" if not destination.endswith("part") else "4'd0"
+        declared = WIDE[destination][0] if destination in WIDE else f"{kind} [3:0] o, p;"
+        (_, _, first, _), second = views(destination)
         text.append(f"""module cell{n}(input logic [3:0] in, back, output logic [3:0] out);
   // {destination}, {body}, {place}
-  {kind} [3:0] o, p;
+  {declared}
   logic [3:0] x, big [5000], mid, mo [4], mp [4];
   logic [135:0] wo, wp, wide = 0;
   initial foreach (big[i]) big[i] = i * 7;
 {OUTER.get(body.split()[-1], "")}  {chr(10).join('  ' + lines[letter] for letter in PLACES[place]).strip()}
-  always_comb mid = (o ^ {second}) + back;
+  always_comb mid = ({first} ^ {second}) + back;
   assign out = mid ^ x;
 endmodule""")
     text.append("module top;")
-    for n in range(len(CELLS)):
+    for n in range(len(cells)):
         text.append(f"  logic [3:0] in{n}, r{n}, back{n} = 0; cell{n} c{n}(.in(in{n}), .back(back{n}), .out(r{n}));")
-    values = ", ".join(f"r{n}" for n in range(len(CELLS)))
-    shape = " ".join(["%b"] * len(CELLS))
+    values = ", ".join(f"r{n}" for n in range(len(cells)))
+    shape = " ".join(["%b"] * len(cells))
     extra = ""
-    for n in range(len(CELLS)):
+    shown = []
+    for n, (destination, _, _) in enumerate(cells):
+        everything, waited, part, bit = (re.sub(r"\bo\b", f"c{n}.o", view) for view in views(destination)[0])
+        shown.append(everything)
         # Each prints what the island has done when the process runs.
-        event = f'$display("event {n} %0t %b %b %b %b", $time, c{n}.o, c{n}.x, c{n}.mid, r{n});'
+        event = f'$display("event {n} %0t %b %b %b %b", $time, {everything}, c{n}.x, c{n}.mid, r{n});'
         if reader == "inside":
-            text.append(f"  logic [3:0] seen{n}; always_comb seen{n} = c{n}.o ^ 4'd6;")
+            text.append(f"  logic [3:0] seen{n}; always_comb seen{n} = {part} ^ 4'd6;")
         elif reader == "outside":
-            text += [f"  always @(c{n}.o) {event}", f"  always @(r{n}) {event}"]
+            text += [f"  always @({waited}) {event}", f"  always @(r{n}) {event}"]
         elif reader == "clocked":
-            text.append(f"  logic [3:0] seen{n} = 0; always_ff @(posedge c{n}.o[0]) seen{n} <= seen{n} + in{n};")
+            text.append(f"  logic [3:0] seen{n} = 0; always_ff @(posedge {bit}) seen{n} <= seen{n} + in{n};")
         elif reader == "feedback":
-            text.append(f"  always @(c{n}.o) begin {event} back{n} = c{n}.o >> 2; end")
+            text.append(f"  always @({waited}) begin {event} back{n} = {part} >> 2; end")
         elif reader == "late-event":
-            text.append(f"  initial begin #5; forever @(c{n}.o) {event} end")
+            text.append(f"  initial begin #5; forever @({waited}) {event} end")
     if reader in ("inside", "clocked"):
-        extra = f' $display("settled seen {shape}", {", ".join(f"seen{n}" for n in range(len(CELLS)))});'
+        extra = f' $display("settled seen {shape}", {", ".join(f"seen{n}" for n in range(len(cells)))});'
     elif reader == "monitor":
-        text.append(f'  initial #3 $monitor("monitor %0t {shape}", $time, {values.replace("r", "c").replace(",", ".o,")}.o);')
+        text.append(f'  initial #3 $monitor("monitor %0t {shape}", $time, {", ".join(shown)});')
     elif reader == "waveform":
         text.append('  initial begin $dumpfile("wave.vcd"); $dumpvars(0, top); end')
     show = f'$display("settled %0t {shape}", $time, {values});' + extra
@@ -192,7 +248,7 @@ endmodule""")
     # First each island wakes alone, then all of them in one time step.
     for delay in ("#1 ", ""):
         for value in STEPS:
-            text.append("    " + "".join(f"in{n} = {value}; {delay}" for n in range(len(CELLS))) + f"#1 {show}")
+            text.append("    " + "".join(f"in{n} = {value}; {delay}" for n in range(len(cells))) + f"#1 {show}")
     text.append("    $finish;\n  end\nendmodule")
     return "\n".join(text) + "\n"
 
@@ -230,11 +286,11 @@ def difference(a, b):
     return first, counts, a[2] == b[2]
 
 
-def matrix(exe, root, reader):
+def matrix(exe, root, reader, cells=CELLS):
     def one(state):
         work = root / f"{reader}-{state}"
         work.mkdir()
-        (work / "model.sv").write_text(design(reader))
+        (work / "model.sv").write_text(design(reader, cells))
         flat = run(exe, work, f"--state={state}", "--disable-pass=islands", "model.sv").stdout.splitlines()
         output, rows = tiers(exe, work, "model.sv", state)
         # The order inside one time step may differ from a run without
@@ -242,15 +298,15 @@ def matrix(exe, root, reader):
         settled = [[line for line in lines if line.startswith("settled")] for lines in (flat, output)]
         assert settled[0] == settled[1] and len(settled[0]) > 2 * len(STEPS), (reader, state, settled)
         assert reader not in ("outside", "feedback", "late-event") or any("event" in l for l in output)
-        for n, (destination, body, place) in enumerate(CELLS):
+        for n, (destination, body, place) in enumerate(cells):
             own = [row for name, row in rows.items()
                    if name.startswith(f"top.c{n}.") and "$port" not in name and row["island"] is not None]
             fused = [row["fused_evals"] > 0 for row in own]
             position = PLACES[place].index("O")
             expected = [i != position for i in range(3)] + [True, True]
             # The report lists the processes in their order in the module.
-            assert fused == expected, (reader, state, CELLS[n], own)
-        return len(CELLS)
+            assert fused == expected, (reader, state, cells[n], own)
+        return len(cells)
     with ThreadPoolExecutor(2) as pool:
         return sum(pool.map(one, (2, 4)))
 
@@ -590,14 +646,17 @@ GROUPS = {"order": order, "sizes": sizes, "loops": loops, "ordinary": ordinary, 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kirimasim", type=Path, required=True)
-    parser.add_argument("--group", choices=(*READERS, *GROUPS))
+    parser.add_argument("--group", choices=(*READERS, *(f"wide-{reader}" for reader in READERS), *GROUPS))
     args = parser.parse_args()
     exe = args.kirimasim.resolve()
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp).resolve()
-        for reader in READERS:
-            if args.group in (None, reader):
-                print(f"{reader}: {matrix(exe, work, reader)} cells")
+        for prefix, cells in (("", CELLS), ("wide-", WIDE_CELLS)):
+            for reader in READERS:
+                if args.group in (None, prefix + reader):
+                    place = work / (prefix or "narrow")
+                    place.mkdir(exist_ok=True)
+                    print(f"{prefix}{reader}: {matrix(exe, place, reader, cells)} cells")
         for name, check in GROUPS.items():
             if args.group in (None, name):
                 check(exe, work)

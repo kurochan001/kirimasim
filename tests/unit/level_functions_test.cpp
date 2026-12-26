@@ -33,10 +33,21 @@ namespace {
 namespace k = kirimasim::kernel;
 using k::W4;
 
+constexpr std::uint32_t kWidth = 8;
+/// Where a slot keeps its values of kWidth bits. One that has several copies
+/// can be wider than a word, with copies that cross from one word to the next.
+struct Place {
+    std::uint32_t copies = 1, shift = 0, elements = 1;
+    [[nodiscard]] std::uint32_t width() const { return shift + copies * kWidth; }
+    [[nodiscard]] bool word() const { return width() <= 64 && elements == 1; }
+};
 struct Range {
     std::uint32_t slot, lsb, width;
+    std::uint32_t copy = 0, elem = 0;
+    /// A write puts the value in every copy. A read waits for all copies of
+    /// all elements, and reads one.
+    bool all = false;
 };
-constexpr std::uint32_t kWidth = 8;
 
 /// Writes the sum of what it reads, plus a constant, to each destination. In a
 /// feedback loop it can take the AND or the OR instead, which often settles.
@@ -52,6 +63,7 @@ struct Member {
     /// It waits for these edges, of the first bit, and its writes are
     /// nonblocking. Otherwise it waits for any change of what it reads.
     std::vector<std::pair<std::uint32_t, k::Edge>> edges;
+    std::uint64_t unknown = 0;  ///< The bits of the constant that are X or Z.
 };
 struct Watcher {
     /// Any change of a slot, or an edge of its first bit.
@@ -69,6 +81,7 @@ struct Plan {
     std::uint32_t inputs = 0;
     std::vector<std::uint32_t> clocks;
     std::vector<k::Domain> slots;
+    std::vector<Place> places;  ///< By slot; one word each when it is empty.
     std::vector<Member> members;
     std::vector<Watcher> watchers;
     std::vector<std::vector<std::pair<std::uint32_t, W4>>> steps;
@@ -78,7 +91,37 @@ struct Plan {
     bool two = false;
     std::uint64_t maxRounds = 0;  ///< Of a feedback loop in one time step.
     std::uint64_t maxEvents = 0;  ///< In one time slot.
+    [[nodiscard]] Place place(std::uint32_t slot) const {
+        return places.empty() ? Place{} : places[slot];
+    }
 };
+
+/// The bits that a range writes in its element, and their words.
+struct Stored {
+    std::uint32_t lsb = 0, width = 0;
+    std::array<std::uint64_t, 8> words{};
+};
+Stored stored(const Plan& plan, const Range& range, W4 value) {
+    const auto place = plan.place(range.slot);
+    const auto copies = range.all ? place.copies : 1;
+    const unsigned planes = plan.slots[range.slot] == k::Domain::Four ? 2 : 1;
+    Stored result{place.shift + (range.all ? 0 : range.copy * kWidth) + range.lsb,
+                  range.all ? copies * kWidth : range.width,
+                  {}};
+    for (std::uint32_t copy = 0; copy < copies; ++copy) {
+        const auto at = copy * kWidth;
+        k::writeField(result.words.data(), planes, at, range.width, value.a);
+        if (planes == 2) k::writeField(result.words.data() + 1, planes, at, range.width, value.b);
+    }
+    return result;
+}
+/// The copy that a range names, in place.
+W4 copyOf(const Plan& plan, const Range& range, const std::uint64_t* element) {
+    const auto at = plan.place(range.slot).shift + range.copy * kWidth;
+    const bool four = plan.slots[range.slot] == k::Domain::Four;
+    return {k::readField(element, four ? 2 : 1, at, kWidth),
+            four ? k::readField(element + 1, 2, at, kWidth) : 0};
+}
 
 struct Run;
 struct Module;
@@ -109,19 +152,22 @@ struct Run : k::Context {
     std::string values() {
         std::string text;
         for (const auto slot : slots) {
+            const auto& layout = store().layout(slot);
             const auto* words = store().element(slot, 0);
-            text += ' ' + std::to_string(words[0]);
-            if (store().layout(slot).domain == k::Domain::Four && words[1])
-                text += '/' + std::to_string(words[1]);
+            const std::uint32_t planes = layout.domain == k::Domain::Four ? 2 : 1;
+            for (std::uint32_t i = 0; i < layout.elements * layout.elemWords; i += planes) {
+                text += ' ' + std::to_string(words[i]);
+                if (planes == 2 && words[i + 1]) text += '/' + std::to_string(words[i + 1]);
+            }
         }
         return text;
     }
 };
 
 template <class Read> W4 evaluate(const Member& m, Read read) {
-    W4 sum{m.salt, 0};
+    W4 sum{m.salt, m.unknown};
     for (const auto& range : m.reads) {
-        const W4 word = read(range.slot);
+        const W4 word = read(range);
         const auto a = (word.a >> range.lsb) & k::mask(range.width);
         const auto b = (word.b >> range.lsb) & k::mask(range.width);
         switch (m.op) {
@@ -137,13 +183,12 @@ template <class Read> W4 evaluate(const Member& m, Read read) {
 }
 
 void writeLive(Run& run, const Range& range, W4 value) {
-    const std::uint64_t words[] = {value.a & k::mask(range.width), value.b & k::mask(range.width)};
-    run.scheduler().write({run.slots[range.slot], 0, range.lsb, range.width}, words);
+    const auto at = stored(*run.plan, range, value);
+    run.scheduler().write({run.slots[range.slot], range.elem, at.lsb, at.width}, at.words.data());
 }
 
-W4 readLive(Run& run, std::uint32_t slot) {
-    const auto* words = run.store().element(run.slots[slot], 0);
-    return {words[0], run.plan->slots[slot] == k::Domain::Four ? words[1] : 0};
+W4 readLive(Run& run, const Range& range) {
+    return copyOf(*run.plan, range, run.store().element(run.slots[range.slot], range.elem));
 }
 
 kirima_status resumeMember(kirima_context*, void* raw) {
@@ -155,20 +200,20 @@ kirima_status resumeMember(kirima_context*, void* raw) {
     if (!m.leveled && ++run.evaluations == run.plan->interruptAt) run.interrupt = 1;
     if (m.holds != UINT32_MAX && ++f.count == 3) {
         // A held slot sends the rest of the batch to the ordinary path.
-        const k::SlotPart part{.slot = run.slots[m.holds]};
+        const k::SlotPart part{run.slots[m.holds], 0, 1, run.plan->place(m.holds).shift, kWidth};
         const std::uint64_t words[] = {5, 0};
         s.markHeld(part.slot, false, false);
         s.hold(k::Hold::Force, f.process, part);
-        s.writeHeld(k::Hold::Force, f.process, {part.slot, 0, 0, kWidth}, words);
+        s.writeHeld(k::Hold::Force, f.process, {part.slot, 0, part.lsb, part.width}, words);
     }
     for (const auto& range : m.writes) {
-        const auto value = evaluate(m, [&](auto slot) { return readLive(run, slot); });
+        const auto value = evaluate(m, [&](const auto& read) { return readLive(run, read); });
         if (m.edges.empty()) {
             writeLive(run, range, value);
         } else {
-            const std::uint64_t words[] = {value.a & k::mask(range.width),
-                                           value.b & k::mask(range.width)};
-            s.scheduleNba(f.process, {run.slots[range.slot], 0, range.lsb, range.width}, words, 0);
+            const auto at = stored(*run.plan, range, value);
+            s.scheduleNba(f.process, {run.slots[range.slot], range.elem, at.lsb, at.width},
+                          at.words.data(), 0);
         }
         if (s.ending()) return KIRIMA_STOP;
     }
@@ -190,11 +235,17 @@ bool storeLeveled(kirima_level_batch_v3& b, const Range& range, W4 value) {
     const auto& run = static_cast<const Run&>(k::fromC(b.ctx));
     const auto& module = *run.module;
     const bool four = run.plan->slots[range.slot] == k::Domain::Four;
-    const bool two = !four || run.plan->two;
     const auto slot = run.slots[range.slot].index();
-    const auto bits = k::mask(range.width) << range.lsb;
-    const auto x = ((four && two ? value.a & ~value.b : value.a) << range.lsb) & bits;
-    const auto y = two ? 0 : (value.b << range.lsb) & bits;
+    if (!run.plan->place(range.slot).word()) {
+        // The kernel turns X and Z into 0 for two-state execution.
+        const auto at = stored(*run.plan, range, value);
+        b.kernel->write(b.ctx, slot, range.elem, at.lsb, at.width, at.words.data());
+        return !b.kernel->ending(b.ctx);
+    }
+    if (four && run.plan->two) value = {value.a & ~value.b, 0};
+    const auto at = stored(*run.plan, range, value);
+    const auto bits = k::mask(at.width) << at.lsb;
+    const auto x = at.words[0] << at.lsb, y = four ? at.words[1] << at.lsb : 0;
     auto* words = b.domains[four] + b.offsets[slot];
     const auto changed = ((x ^ words[0]) & bits) | (four ? (y ^ words[1]) & bits : 0);
     if (!changed) {
@@ -202,8 +253,7 @@ bool storeLeveled(kirima_level_batch_v3& b, const Range& range, W4 value) {
         return true;
     }
     if (b.direct[slot] != b.island && b.direct[slot] != KIRIMA_LEVEL_UNWATCHED) {
-        const std::uint64_t value4[] = {x >> range.lsb, y >> range.lsb};
-        b.kernel->write(b.ctx, slot, 0, range.lsb, range.width, value4);
+        b.kernel->write(b.ctx, slot, 0, at.lsb, at.width, at.words.data());
         return !b.kernel->ending(b.ctx);
     }
     ++b.writes;
@@ -218,14 +268,17 @@ bool storeLeveled(kirima_level_batch_v3& b, const Range& range, W4 value) {
 
 bool assignLeveled(kirima_level_batch_v3& b, const Range& range, W4 value) {
     const auto& run = static_cast<const Run&>(k::fromC(b.ctx));
-    if (run.plan->two) value.a &= ~value.b;
-    if (run.plan->two || run.plan->slots[range.slot] == k::Domain::Two) value.b = 0;
-    b.nbas[b.nba_count++] = {value.a & k::mask(range.width),
-                             value.b & k::mask(range.width),
-                             run.slots[range.slot].index(),
-                             0,
-                             range.lsb,
-                             range.width};
+    const bool four = run.plan->slots[range.slot] == k::Domain::Four;
+    if (four && run.plan->two) value = {value.a & ~value.b, 0};
+    const auto at = stored(*run.plan, range, value);
+    auto& nba = b.nbas[b.nba_count++];
+    nba = {at.words[0], four ? at.words[1] : 0, run.slots[range.slot].index(), range.elem, at.lsb,
+           at.width};
+    if (at.width > 64) {
+        nba.a = b.word_count;
+        for (std::size_t i = 0; i < std::size_t{k::wordsFor(at.width)} * (four ? 2 : 1); ++i)
+            b.words[b.word_count++] = at.words[i];
+    }
     return true;
 }
 
@@ -240,10 +293,12 @@ template <std::size_t F> std::uint64_t level(kirima_level_batch_v3* b, std::uint
         ++run.levelEvaluations;
         run.ran(rows[i]);
         const auto& m = run.plan->members[rows[i]];
-        const auto read = [&](std::uint32_t slot) {
-            const bool four = run.plan->slots[slot] == k::Domain::Four;
-            const auto* words = b->domains[four] + b->offsets[run.slots[slot].index()];
-            return W4{words[0], four ? words[1] : 0};
+        const auto read = [&](const Range& range) {
+            const auto slot = run.slots[range.slot];
+            const bool four = run.plan->slots[range.slot] == k::Domain::Four;
+            return copyOf(*run.plan, range,
+                          b->domains[four] + b->offsets[slot.index()] +
+                              std::uint64_t{range.elem} * run.store().layout(slot).elemWords);
         };
         for (const auto& range : m.writes)
             if (!(m.edges.empty() ? storeLeveled : assignLeveled)(*b, range, evaluate(m, read)))
@@ -288,12 +343,19 @@ Module moduleFor(const Plan& plan, std::size_t perFunction) {
         const auto bit = UINT64_C(1) << module.rows.back().size();
         module.rows.back().push_back(i);
         if (!m.edges.empty()) {
-            module.functions.back().nbas += static_cast<std::uint32_t>(m.writes.size());
+            auto& function = module.functions.back();
+            function.nbas += static_cast<std::uint32_t>(m.writes.size());
+            for (const auto& range : m.writes)
+                function.words += 2 * k::wordsFor(plan.place(range.slot).width());
             continue;
         }
         std::map<std::uint32_t, std::uint64_t> bits;
         for (const auto& range : m.reads)
-            bits[range.slot] |= k::mask(range.width) << range.lsb;
+            if (const auto place = plan.place(range.slot); place.word())
+                bits[range.slot] |= range.all
+                                        ? k::mask(place.width())
+                                        : k::mask(range.width)
+                                              << (place.shift + range.copy * kWidth + range.lsb);
         for (const auto& [slot, changed] : bits)
             marks[slot][{f, changed}] |= bit;
     }
@@ -328,7 +390,8 @@ std::vector<k::WaitItem> watched(Run& run, Frame& f) {
     items.reserve(w.waits.size());
     for (const auto& [slot, edge] : w.waits) {
         k::WaitItem item{{.slot = run.slots[slot]}, edge};
-        if (edge != k::Edge::Any) item.part = {run.slots[slot], 0, 1, 0, 1};
+        if (edge != k::Edge::Any)
+            item.part = {run.slots[slot], 0, 1, run.plan->place(slot).shift, 1};
         if (w.guarded) {
             item.guard = [](kirima_context*, void* raw) -> std::int32_t {
                 return static_cast<Frame*>(raw)->asked++ % 2;
@@ -351,11 +414,13 @@ kirima_status resumeWatcher(kirima_context*, void* raw) {
         run.log += std::to_string(f.index) + '@' + std::to_string(s.time()) + run.values() + '\n';
         if (f.count == w.after) {
             const W4 value{(std::uint64_t{f.count} * 3 + s.time()) & k::mask(kWidth), 0};
-            const std::uint64_t words[] = {value.a, 0};
+            const Range target{w.target, 0, kWidth};
+            const auto at = stored(*run.plan, target, value);
             if (w.late)
-                s.scheduleNba(f.process, {run.slots[w.target], 0, 0, kWidth}, words, 0);
+                s.scheduleNba(f.process, {run.slots[w.target], 0, at.lsb, at.width},
+                              at.words.data(), 0);
             else
-                writeLive(run, {w.target, 0, kWidth}, value);
+                writeLive(run, target, value);
         }
         if (w.pause && f.count % 3 == 0) {
             f.resting = true;
@@ -389,7 +454,8 @@ kirima_status resumeDriver(kirima_context*, void* raw) {
         if (f.count == run.plan->monitorAt)
             run.scheduler().setMonitor(run.monitor.process, {&part, 1});
         for (const auto& [slot, value] : run.plan->steps[f.count - 1])
-            writeLive(run, {slot, 0, kWidth}, value);
+            writeLive(run, {.slot = slot, .lsb = 0, .width = kWidth, .all = value.a % 2 != 0},
+                      value);
     }
     ++f.count;
     run.scheduler().waitDelay(f.process, 1);
@@ -410,8 +476,9 @@ Result simulate(const Plan& plan, const Module* module) {
     auto& s = run.scheduler();
     run.store().setApproximateTwoState(plan.two);
     s.setLimits({.maxSlotEvents = plan.maxEvents, .maxSccIter = plan.maxRounds});
-    for (const auto domain : plan.slots)
-        run.slots.push_back(run.store().add(domain, kWidth, 1, k::Init::Zero));
+    for (std::uint32_t i = 0; i < plan.slots.size(); ++i)
+        run.slots.push_back(run.store().add(plan.slots[i], plan.place(i).width(),
+                                            plan.place(i).elements, k::Init::Zero));
     run.members.resize(plan.members.size());
     run.watchers.resize(plan.watchers.size());
     if (plan.interruptAt) s.setInterruptFlag(&run.interrupt);
@@ -425,11 +492,14 @@ Result simulate(const Plan& plan, const Module* module) {
         std::vector<k::WaitItem> items;
         items.reserve(m.reads.size() + m.edges.size());
         for (const auto& [slot, edge] : m.edges)
-            items.push_back({{run.slots[slot], 0, 1, 0, 1}, edge});
+            items.push_back({{run.slots[slot], 0, 1, plan.place(slot).shift, 1}, edge});
         if (m.edges.empty())
-            for (const auto& range : m.reads)
-                items.push_back(
-                    {{run.slots[range.slot], 0, 1, range.lsb, range.width}, k::Edge::Any});
+            for (const auto& range : m.reads) {
+                k::SlotPart part{.slot = run.slots[range.slot]};
+                const auto lsb = plan.place(range.slot).shift + range.copy * kWidth + range.lsb;
+                if (!range.all) part = {run.slots[range.slot], range.elem, 1, lsb, range.width};
+                items.push_back({part, k::Edge::Any});
+            }
         f.wait = s.prepareWait(items);
         s.bindPreparedWait(f.process, f.wait);
         rows.push_back(f.process);
@@ -642,6 +712,28 @@ Plan randomPlan(std::mt19937_64& random) {
             step.push_back(
                 {below(plan.inputs), W4{random() & 0xff, below(3) ? 0 : random() & 0xff}});
     }
+    // Some slots are wider than a word, or arrays.
+    if (below(3)) {
+        for (std::size_t i = 0; i < plan.slots.size(); ++i) {
+            constexpr std::uint32_t copies[] = {1, 2, 8, 9, 17, 20};
+            plan.places.push_back(
+                below(2) ? Place{}
+                         : Place{copies[below(6)], below(2) ? 0 : below(20), 1 + below(3)});
+        }
+        const auto choose = [&](Range& range) {
+            const auto place = plan.places[range.slot];
+            range.copy = below(3) ? 0 : below(place.copies);
+            range.elem = below(3) ? 0 : below(place.elements);
+            range.all = range.width == kWidth && !place.word() && below(3) == 0;
+        };
+        for (auto& m : plan.members) {
+            std::ranges::for_each(m.reads, choose);
+            std::ranges::for_each(m.writes, choose);
+        }
+    }
+    if (below(4) == 0)
+        for (auto& m : plan.members)
+            if (m.component == UINT32_MAX && below(4) == 0) m.unknown = random() & 0xff;
     if (below(8) == 0) plan.interruptAt = 1 + below(30);
     if (below(6) == 0) {
         plan.monitorAt = 1 + below(plan.steps.size());

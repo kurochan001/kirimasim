@@ -189,6 +189,18 @@ private:
         anyApart_ = true;
     }
     void beforeWrite();
+    /// Whether store() may take what a level function writes in a slot now, as
+    /// the function itself does for a slot of one word.
+    [[nodiscard]] bool stores(std::uint32_t slot) const {
+        const auto own = direct_[slot];
+        return wordsOf_[slot] != kNone32 && (own == view_.island || own == KIRIMA_LEVEL_UNWATCHED);
+    }
+    struct Stored {
+        bool changed = false, woke = false;
+    };
+    /// Stores in a slot of several words and marks the members that wait for
+    /// the bits that change. Nothing else waits for the slot or looks at it.
+    Stored store(SlotBits at, const std::uint64_t* value);
     void queueNbas();
     [[nodiscard]] bool markable(std::uint32_t island) const;
     void toHeap(std::uint32_t batch, std::uint32_t f, std::uint32_t bit, std::uint64_t round,
@@ -198,6 +210,7 @@ private:
     void compareMarks(std::vector<bool>& declined) const;
     void placeOthers();
     void watchSlots();
+    void placeReaders();
     bool bindClock(std::uint32_t slot);
     [[nodiscard]] bool observed(std::uint32_t slot) const;
     // What a process outside the batch does next comes before what a store of
@@ -223,6 +236,20 @@ private:
     std::vector<std::uint64_t> apart_;  ///< By function: members that wait in the heap.
     bool anyApart_ = false;
     std::vector<std::uint32_t> direct_;  ///< By slot (kirima_level_batch_v3).
+    // The marks of the slots of several words, which the module does not have.
+    // They come from the registered waits. A change in `bits` of one word of an
+    // element wakes `members` when the element is one of those from `first` to
+    // before `end`.
+    struct Reader {
+        std::uint32_t first, end;
+        std::uint64_t bits, members;
+        std::uint32_t function;
+    };
+    std::vector<Reader> readers_;
+    // Where the readers of each word of an element begin, and after the last
+    // word where they end.
+    std::vector<std::uint32_t> firstReader_;
+    std::vector<std::uint32_t> wordsOf_;  ///< By slot: its first word in firstReader_, or kNone32.
     // The clocks. A change of a clock wakes its members in the order of their
     // waits, which is the order in which they last ran. While the same members
     // wake together, that order stays, and a pass keeps it as rows: members of

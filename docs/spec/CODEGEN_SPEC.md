@@ -376,6 +376,12 @@ value goes through the kernel at that point.
   When another observer registers on a slot, use the kernel for that slot
   from then on.
 
+The kernel may treat a slot of several words or elements in the same way
+when a level function or a recorded assignment gives it a value, under
+the other two conditions. It takes the members to mark from their
+registered waits, by the words and the elements that change. Approved on
+2026-12-26 ([proposal and result](../notes/wide-slot-marks-proposal.md)).
+
 Keep the reference order of members, levels and waits. Evaluate members
 outside the functions at their own place. A member does not wait while it
 runs, so its own stores do not wake it.

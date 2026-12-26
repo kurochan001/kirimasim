@@ -60,7 +60,7 @@ For each circuit, compare 1, 2, 4 and 8 threads against its own one-thread basel
 
 **Results of the steps of 2026-12-26.** Host instructions per simulated cycle in native execution. Each row adds its step to the ones above it, and the output of every row is the same. Ibex runs 443,198 cycles of CoreMark, and CVA6 is measured from cycle 1,000 to 3,000.
 
-[![Ibex falls from 319 to 97 thousand host instructions per cycle, mostly with the step for flip-flops. CVA6 falls from 3,593 to 1,151 thousand, mostly with the steps for locals and for unique case.](../diagrams/p15-steps-2026-12-26.svg)](../diagrams/p15-steps-2026-12-26.svg)
+[![Ibex falls from 319 to 93 thousand host instructions per cycle, mostly with the step for flip-flops. CVA6 falls from 3,593 to 838 thousand, mostly with the steps for locals and for unique case.](../diagrams/p15-steps-2026-12-26.svg)](../diagrams/p15-steps-2026-12-26.svg)
 
 | After the step | Ibex, 4 states | Ibex, 2 states | CVA6, 4 states | CVA6, 2 states |
 | --- | ---: | ---: | ---: | ---: |
@@ -71,7 +71,8 @@ For each circuit, compare 1, 2, 4 and 8 threads against its own one-thread basel
 | [Locals, counted loops, wide values](native-body-locals-proposal.md) | 96,729 | 90,080 | 2,031,147 | 2,068,859 |
 | [`unique`, `priority` and `casez`](native-violations-proposal.md) | 96,795 | 90,151 | 1,232,243 | 1,273,376 |
 | [Parts of locals](native-body-locals-proposal.md#parts-of-locals) | 96,757 | 90,080 | 1,150,515 | 1,191,778 |
-| Change | −69.6% | −71.3% | −68.0% | −68.7% |
+| [Wide signals and arrays](wide-slot-marks-proposal.md) | 93,328 | 86,573 | 837,778 | 868,073 |
+| Change | −70.7% | −72.4% | −76.7% | −77.2% |
 
 **M2.** A [single generated call](../spec/SCHEDULER_SPEC.md#one-generated-entry-for-a-closed-clock-domain-p15-m2) can handle 2–64 clocked copies on the same rising edge and a chain of combinational copies from one NBA target. The limit is 65 members in total and 64 bits per value. If the runtime cannot establish the order of effects or rule out interference, it keeps the event path.
 

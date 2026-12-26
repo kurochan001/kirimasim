@@ -96,7 +96,8 @@ def design(reader):
         event = CLOCKS[clock][0].split()[1].rstrip(",").split("[")[0]
         show = f"$time, c{n}.q0, c{n}.q3, c{n}.all, c{n}.sum, r{n}"
         if reader == "outside":
-            text.append(f'  always @(c{n}.q0 or c{n}.all) $display("q {n} %0t %b %b %b %b %b", {show});')
+            text.append(f'  always @(c{n}.q0 or c{n}.all or c{n}.w1 or c{n}.m[2]) $display('
+                        f'"q {n} %0t %b %b %b %b %b %h %b", {show}, c{n}.w1, c{n}.m[2]);')
         elif reader == "clock":
             text.append(f'  always @(c{n}.{event}) $display("ck {n} %0t %b %b %b %b %b", {show});')
         elif reader == "late-clock":
@@ -334,6 +335,8 @@ endmodule
          (), 5),
         ("other bits", registers(5, "qK <= qK + in;", "  wire [4:0] v = {5{ck}};")
          .replace("posedge ck", "posedge v[0]").replace("v[0]", "v[1]", 1), (), 0),
+        ("wide clock", registers(5, "qK <= qK + in;", "  wire [129:0] v = {in, ck, 125'd0};")
+         .replace("posedge ck", "posedge v[125]"), (), 0),
         ("glitches", registers(5, "qK <= qK + in;", "  initial begin $dumpfile(\"g.vcd\"); $dumpvars; end"),
          ("--wave-glitches",), 0),
         ("wall time", registers(5, "qK <= qK + in;"), ("--max-wall-time=100",), 0),
