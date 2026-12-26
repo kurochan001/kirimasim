@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The simulation ends when the initial procedures of all programs have ended, also when a program has concurrent assertions. Before, such a design ran until `$finish` (24.3; #403).
 - `inside` compares with the elements of an associative array of any index type. Before, it read the entries 0, 1 and so on, and stopped with an internal error for string indices (11.4.13; #400).
 - A constraint that mixes signed and unsigned operands of different widths extends the signed ones with zeros, as the same expression does outside a constraint. Before, `randomize` could choose values that break the constraint (11.8.2; #401).
+- A net that keeps the strengths of its drivers, such as one joined by `tran`, can be the clock of a concurrent assertion, a sequence, `expect` or a covergroup. Before, such a design stopped with an internal error (9.4.2, 16.14, 19.3; #409).
 
 ## [0.7.4] - 2026-12-27
 

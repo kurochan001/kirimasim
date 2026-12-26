@@ -1,0 +1,57 @@
+We0 We1
+posedge_always 5 15 25 35
+posedge_assert 5 15 25 35
+posedge_assert_label 5 15 25 35
+posedge_assume 5 15 25 35
+posedge_cover_property 5 15 25 35
+posedge_cover_sequence 5 15 25 35
+posedge_delayed 15 25 35
+posedge_condition 5 15 25 35
+posedge_clocking 5 15 25 35
+posedge_sequence_event 5 15 25 35
+posedge_procedural 5 15 25 35
+posedge_expect 5 15 25 35
+posedge_checker 5 15 25 35
+posedge_cover rise 100 fall 0, past 34 24
+negedge_always 10 20 30 40
+negedge_assert 10 20 30 40
+negedge_assert_label 10 20 30 40
+negedge_assume 10 20 30 40
+negedge_cover_property 10 20 30 40
+negedge_cover_sequence 10 20 30 40
+negedge_delayed 20 30 40
+negedge_condition 10 20 30 40
+negedge_clocking 10 20 30 40
+negedge_sequence_event 10 20 30 40
+negedge_procedural 10 20 30 40
+negedge_expect 10 20 30 40
+negedge_checker 10 20 30 40
+negedge_cover rise 0 fall 100, past 39 29
+edge_always 5 10 15 20 25 30 35 40
+edge_assert 5 10 15 20 25 30 35 40
+edge_assert_label 5 10 15 20 25 30 35 40
+edge_assume 5 10 15 20 25 30 35 40
+edge_cover_property 5 10 15 20 25 30 35 40
+edge_cover_sequence 5 10 15 20 25 30 35 40
+edge_delayed 10 15 20 25 30 35 40
+edge_condition 5 10 15 20 25 30 35 40
+edge_clocking 5 10 15 20 25 30 35 40
+edge_sequence_event 5 10 15 20 25 30 35 40
+edge_procedural 5 10 15 20 25 30 35 40
+edge_expect 5 10 15 20 25 30 35 40
+edge_checker 5 10 15 20 25 30 35 40
+edge_cover rise 100 fall 100, past 39 34
+change_always 5 10 15 20 25 30 35 40
+change_assert 5 10 15 20 25 30 35 40
+change_assert_label 5 10 15 20 25 30 35 40
+change_assume 5 10 15 20 25 30 35 40
+change_cover_property 5 10 15 20 25 30 35 40
+change_cover_sequence 5 10 15 20 25 30 35 40
+change_delayed 10 15 20 25 30 35 40
+change_condition 5 10 15 20 25 30 35 40
+change_clocking 5 10 15 20 25 30 35 40
+change_sequence_event 5 10 15 20 25 30 35 40
+change_procedural 5 10 15 20 25 30 35 40
+change_expect 5 10 15 20 25 30 35 40
+change_checker 5 10 15 20 25 30 35 40
+change_cover rise 100 fall 100, past 39 34

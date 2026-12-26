@@ -10523,6 +10523,11 @@ MUTANTS = [
     ("front: a conversion around an operand of a constraint keeps the sign of the operand",
      "src/front/lower_random.cpp", "conversionKind == ast::ConversionKind::Propagated\n",
      "conversionKind == ast::ConversionKind::StreamingConcat\n"),
+    # Clocks on nets with strengths (#409).
+    ("verifier: a net with strengths clocks no property", "src/sir/verify.cpp",
+     '"$assert.property", "$coverage.watch"};', '"$coverage.watch"};'),
+    ("verifier: a net with strengths samples no covergroup", "src/sir/verify.cpp",
+     '"$assert.property", "$coverage.watch"};', '"$assert.property"};'),
 ]
 
 

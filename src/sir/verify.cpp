@@ -2942,10 +2942,12 @@ private:
             if (in.op == Op::Syscall && !ops.empty() && ops[0].kind == Operand::Kind::Text) {
                 const auto& name = ops[0].text;
                 static constexpr std::string_view calls[]{
-                    "$display",   "$displayb",  "$displayo", "$displayh", "$write",
-                    "$writeb",    "$writeo",    "$writeh",   "$fdisplay", "$fdisplayb",
-                    "$fdisplayo", "$fdisplayh", "$fwrite",   "$fwriteb",  "$fwriteo",
-                    "$fwriteh",   "$sformatf",  "$dumpvars", "$dumpports"};
+                    "$display", "$displayb", "$displayo", "$displayh", "$write", "$writeb",
+                    "$writeo", "$writeh", "$fdisplay", "$fdisplayb", "$fdisplayo", "$fdisplayh",
+                    "$fwrite", "$fwriteb", "$fwriteo", "$fwriteh", "$sformatf", "$dumpvars",
+                    "$dumpports",
+                    // The clock of a property and the event of a covergroup.
+                    "$assert.property", "$coverage.watch"};
                 readOnly = std::ranges::find(calls, name) != std::end(calls);
             }
             if ((in.op == Op::OverrideStart && i >= 2) || (in.op == Op::OverrideStop && i >= 1) ||
