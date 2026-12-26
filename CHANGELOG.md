@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The literal arguments of a system task of an application have the kind of constant that the source writes: `vpiConstType` and the format of the value are decimal, octal, hexadecimal or time, no longer always binary or real (37.59, 38.15; #405).
 - `%m` and the messages of the severity tasks name the label of a concurrent assertion in its action block, also in interfaces, programs, checkers and generate blocks, and write the escaped name of a named fork as they write other names (9.3.4, 16.3, 21.2.1.6; #402).
 - The simulation ends when the initial procedures of all programs have ended, also when a program has concurrent assertions. Before, such a design ran until `$finish` (24.3; #403).
+- `inside` compares with the elements of an associative array of any index type. Before, it read the entries 0, 1 and so on, and stopped with an internal error for string indices (11.4.13; #400).
 
 ## [0.7.4] - 2026-12-27
 

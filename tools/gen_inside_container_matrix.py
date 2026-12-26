@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 The kirimasim Authors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Dynamic arrays and queues in the set of inside and case inside (IEEE 1800-2023 11.4.13).
+"""Dynamic arrays, queues and associative arrays in the set of inside and case inside (IEEE 1800-2023 11.4.13).
 
 A container in the set stands for its elements at the time of the operator. An
 integral element is compared with ==?, so its x and z bits match any value and
 those of the left operand give x; others are compared with ==. The result is the
-OR of the comparisons, and an empty container matches nothing. Every expected
+OR of the comparisons, and an empty container matches nothing. An associative
+array (7.8) stands for its values, not for its keys: the integral keys here are
+values that no element has, and one more of the values looked for. Every expected
 result is computed here from these rules, not from a run.
 """
 import argparse
@@ -68,19 +70,19 @@ KINDS = {
 }
 
 
-def source(name, description, text, expected):
+def source(name, description, text, expected, version=1, lrm='11.4.13 12.5.4 7.5 7.10'):
     name = 'inside_container_' + name
     return name, f'''/*
 :name: {name}
 :description: {description}
 :tags: containers inside
 :type: simulation
-:lrm: 1800-2023 11.4.13 12.5.4 7.5 7.10
+:lrm: 1800-2023 {lrm}
 :oracle: spec
 :spec_check: ai
 :fourstate: yes
 :nondeterministic: no
-:generator: gen_inside_container_matrix.py@1
+:generator: gen_inside_container_matrix.py@{version}
 :top_module: top
 :expected_stdout: {expected}
 :timeout: 15
@@ -190,28 +192,135 @@ LOCALS = 'int q[$];\nint d[];\nint v;\nlogic r;\n'
 PLACE_EXPECTED = '101010'
 
 
+SAME = 'A container in the set does not depend on its place'
+PLACES = [
+    ('place_module', SAME,
+     f'module top;\n{LOCALS}initial begin\n{PLACE_BODY}\nend\nendmodule\n', PLACE_EXPECTED),
+    ('place_automatic_task', SAME,
+     f'module top;\ntask automatic run();\n{LOCALS}{PLACE_BODY}\nendtask\ninitial run();\nendmodule\n', PLACE_EXPECTED),
+    ('place_function', SAME,
+     f'module top;\nfunction automatic void run();\n{LOCALS}{PLACE_BODY}\nendfunction\ninitial run();\nendmodule\n', PLACE_EXPECTED),
+    ('place_fork', SAME,
+     f'module top;\n{LOCALS}initial begin\nfork\nbegin\n{PLACE_BODY}\nend\njoin\nend\nendmodule\n', PLACE_EXPECTED),
+    ('place_generate', SAME,
+     f'module top;\nif(1) begin:g\n{LOCALS}initial begin\n{PLACE_BODY}\nend\nend\nendmodule\n', PLACE_EXPECTED),
+    ('place_method', SAME,
+     f'class box;\nfunction void run();\n{LOCALS}{PLACE_BODY}\nendfunction\nendclass\nmodule top;\nbox k;\ninitial begin k=new; k.run(); end\nendmodule\n', PLACE_EXPECTED),
+    ('place_interface', SAME,
+     f'interface unit;\n{LOCALS}initial begin\n{PLACE_BODY}\nend\nendinterface\nmodule top;\nunit u();\nendmodule\n', PLACE_EXPECTED),
+]
+
+
 def places():
-    yield source('place_module', 'A container in the set does not depend on its place',
-                 f'module top;\n{LOCALS}initial begin\n{PLACE_BODY}\nend\nendmodule\n', PLACE_EXPECTED)
-    yield source('place_automatic_task', 'A container in the set does not depend on its place',
-                 f'module top;\ntask automatic run();\n{LOCALS}{PLACE_BODY}\nendtask\ninitial run();\nendmodule\n', PLACE_EXPECTED)
-    yield source('place_function', 'A container in the set does not depend on its place',
-                 f'module top;\nfunction automatic void run();\n{LOCALS}{PLACE_BODY}\nendfunction\ninitial run();\nendmodule\n', PLACE_EXPECTED)
-    yield source('place_fork', 'A container in the set does not depend on its place',
-                 f'module top;\n{LOCALS}initial begin\nfork\nbegin\n{PLACE_BODY}\nend\njoin\nend\nendmodule\n', PLACE_EXPECTED)
-    yield source('place_generate', 'A container in the set does not depend on its place',
-                 f'module top;\nif(1) begin:g\n{LOCALS}initial begin\n{PLACE_BODY}\nend\nend\nendmodule\n', PLACE_EXPECTED)
-    yield source('place_method', 'A container in the set does not depend on its place',
-                 f'class box;\nfunction void run();\n{LOCALS}{PLACE_BODY}\nendfunction\nendclass\nmodule top;\nbox k;\ninitial begin k=new; k.run(); end\nendmodule\n', PLACE_EXPECTED)
-    yield source('place_interface', 'A container in the set does not depend on its place',
-                 f'interface unit;\n{LOCALS}initial begin\n{PLACE_BODY}\nend\nendinterface\nmodule top;\nunit u();\nendmodule\n', PLACE_EXPECTED)
+    for row in PLACES:
+        yield source(*row)
     yield source('place_input_argument', 'A container argument in the set has the contents it was given',
                  'module top;\nint q[$];\nfunction automatic void run(input int c[$]);\nint v=4;\nlogic r=v inside {c};\n$display("%b",r);\nendfunction\ninitial begin\nq.push_back(4);\nrun(q);\nend\nendmodule\n', '1')
+
+
+def assoc(name, description, text, expected):
+    return source('assoc_' + name, description, text, expected, 2, '11.4.13 12.5.4 7.8 7.9.11')
+
+
+# The type of the index, and the keys of the entries: as many as there are
+# elements, in another order than the one they are written in.
+KEYS = {
+    'string': ('string', '', lambda kind: ['"z"', '"a"', '""']),
+    'int': ('int', '', lambda kind: [str(n) for n in absent(kind)]),
+    'wildcard': ('*', '', lambda kind: [f"16'd{n}" for n in absent(kind)]),
+    'enum': ('key_t', 'typedef enum {K0,K1,K2} key_t;\n', lambda kind: ['K2', 'K0', 'K1']),
+    'struct': ('key_t', 'typedef struct {int a; string b;} key_t;\n',
+               lambda kind: ["key_t'{2,\"x\"}", "key_t'{1,\"y\"}", "key_t'{1,\"x\"}"]),
+}
+
+
+def absent(kind):
+    """Three keys that are no element, the ones looked for among them first."""
+    looked = [n for n in kind.needles if isinstance(n, int) and n < 1 << 15 and
+              n not in kind.elements]
+    return (looked + [n for n in (1000, 700, 900) if n not in looked])[:3]
+
+
+def associative():
+    for name, kind in KINDS.items():
+        for key, (index, types, keys) in KEYS.items():
+            head = f'module top;\n{types}{kind.text} c[{index}];\n{kind.text} v;\nlogic r;\n'
+            stored = ''.join(f'c[{k}]={literal(e, kind)};\n'
+                             for k, e in zip(keys(kind), kind.elements))
+            whole, all_of_them = probes(kind, 'c', lambda n: [member(n, e, kind) for e in kind.elements])
+            extra = kind.needles[-1]
+            mixed, with_value = probes(kind, f'{literal(extra, kind)},c',
+                                       lambda n: [member(n, extra, kind)] +
+                                                 [member(n, e, kind) for e in kind.elements])
+            # The lines of one test are joined, as the header holds one line.
+            body = (whole + mixed).replace('$display("");\n', '') + '$display("");\n'
+            empty, nothing = probes(kind, 'c', lambda n: [])
+            yield assoc(f'{name}_{key}', 'The values of an associative array in the set are compared, not its keys',
+                        head + 'initial begin\n' + empty.replace('$display("");\n', '') + stored + body +
+                        'end\nendmodule\n', nothing + all_of_them + with_value)
+    yield assoc('contents_at_the_operator', 'An associative array in the set has the contents it has at the operator', '''module top;
+int a[string];
+int v=7;
+logic r;
+initial begin
+a["b"]=1;
+r=v inside {a}; $write("%b",r);
+a["a"]=7;
+r=v inside {a}; $write("%b",r);
+a["a"]=8;
+r=v inside {a}; $write("%b",r);
+a["b"]=7;
+r=v inside {a}; $write("%b",r);
+a.delete("b");
+r=v inside {a}; $write("%b",r);
+$display("%0d",a.size());
+end
+endmodule
+''', '010101')
+    yield assoc('nested', 'Associative arrays in and around other arrays share one set', '''module top;
+int a[string];
+int f[2][int];
+int q[$][int];
+int n[int][string];
+int l[int][$];
+int v;
+logic r;
+initial begin
+a["x"]=1;
+f[0][50]=2;
+f[1][51]=3;
+q.push_back('{60:4});
+q.push_back('{61:5,62:6});
+n[70]["y"]=7;
+n[71]["z"]=8;
+l[80].push_back(9);
+l[81].push_back(10);
+v=1; r=v inside {a,f,q,n,l}; $write("%b",r);
+v=3; r=v inside {a,f,q,n,l}; $write("%b",r);
+v=6; r=v inside {a,f,q,n,l}; $write("%b",r);
+v=8; r=v inside {a,f,q,n,l}; $write("%b",r);
+v=10; r=v inside {a,f,q,n,l}; $write("%b",r);
+v=51; r=v inside {a,f,q,n,l}; $write("%b",r);
+v=62; r=v inside {a,f,q,n,l}; $write("%b",r);
+v=71; r=v inside {a,f,q,n,l}; $write("%b",r);
+v=81; r=v inside {a,f,q,n,l}; $write("%b",r);
+v=0; r=v inside {a,f,q,n,l}; $write("%b",r);
+$display("%0d%0d",n.size(),l.size());
+end
+endmodule
+''', '111110000022')
+    # The same statements in each container of statements.
+    body = PLACE_BODY.replace('q.push_back(3);\nq.push_back(4);', 'q["k"]=3;\nq["j"]=4;').replace('d=new[2]; d[0]=5; d[1]=6;', 'd[9]=5; d[4]=6;')
+    declared = LOCALS.replace('int q[$];', 'int q[string];').replace('int d[];', 'int d[int];')
+    for name, _, text, expected in PLACES:
+        yield assoc(name, 'An associative array in the set does not depend on its place',
+                    text.replace(LOCALS, declared).replace(PLACE_BODY, body), expected)
 
 
 def cases():
     yield from forms()
     yield from places()
+    yield from associative()
 
 
 def main():

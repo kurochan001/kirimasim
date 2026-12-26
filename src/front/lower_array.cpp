@@ -102,21 +102,24 @@ Lowerer::Storage Lowerer::ArrayWalk::place(Lowerer& lower, Storage array, const 
     return array;
 }
 
-std::vector<Operand> Lowerer::ArrayWalk::select(Lowerer& lower, const Val& position,
-                                                slang::SourceLocation sl) const {
-    if (!type->isAssociativeArray()) return {position.op};
+std::vector<Operand> Lowerer::entryAt(const Val& container, const Val& position,
+                                      slang::SourceLocation sl) {
+    if (container.type.kind != sir::TypeKind::Assoc) return {position.op};
     // The parts of the key there, as foreach reads them (SIR_SPEC.md 5.8).
-    const auto parts = lower.design_.typeEntry(container.type.detail).keyParts;
+    const auto parts = design_.typeEntry(container.type.detail).keyParts;
     std::vector<Operand> key;
     key.reserve(parts.size());
     for (std::uint32_t k = 0; k < parts.size(); ++k)
-        key.push_back(lower
-                          .emit(Op::ContainerRead, parts[k],
-                                {container.op, Operand::str("key"), position.op,
-                                 lower.constant(sir::u2(32), k).op},
-                                sl)
-                          .op);
+        key.push_back(
+            emit(Op::ContainerRead, parts[k],
+                 {container.op, Operand::str("key"), position.op, constant(sir::u2(32), k).op}, sl)
+                .op);
     return key;
+}
+
+std::vector<Operand> Lowerer::ArrayWalk::select(Lowerer& lower, const Val& position,
+                                                slang::SourceLocation sl) const {
+    return lower.entryAt(container, position, sl);
 }
 
 Lowerer::ArrayItem Lowerer::ArrayWalk::item(Lowerer& lower, const Val& position,

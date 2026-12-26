@@ -2227,7 +2227,9 @@ Val Lowerer::containerMatch(const Val& v, const Val& container, slang::SourceLoc
     const auto more = emit(Op::Lt, sir::u2(1), {current.op, count.op}, sl);
     terminate(Op::BrIf, {more.op, Operand::block(body), Operand::block(done)}, sl);
     setBlock(body);
-    const auto cell = emit(Op::ContainerRead, element, {container.op, current.op}, sl);
+    auto read = entryAt(container, current, sl);
+    read.insert(read.begin(), container.op);
+    const auto cell = emit(Op::ContainerRead, element, std::move(read), sl);
     const auto so_far = emit(Op::Fload, sir::u4(1), {Operand::frame(found)}, sl);
     const auto match = bitOp(Op::Or, so_far, memberMatch(v, cell, sl), sl);
     emitVoid(Op::Fstore, {Operand::frame(found), coerce(match, sir::u4(1), sl).op}, sl);
