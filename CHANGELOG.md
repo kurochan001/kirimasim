@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An enumeration has the bounds of its base type: in one of type `logic [7:4]`, bit 7 is the first, and `$left` gives 7. Before, the bounds were always `[3:0]` (6.19.4, 11.5.1; #406).
 - `$bits(CrossValType)` gives the width of all the items of the cross, no longer 0 (19.6.1.3, 20.6.2; #407).
 - The front end takes five more legal forms (#408): a built-in void method such as `q.push_back(x)` as a match item or the action of a deferred assertion (16.4, 16.11); names of the enclosing scope in the default arguments of `sample` (13.5.3, 19.8.1); several selects in a port expression, as in `.a(v[1][3])` (23.2.2.1); an assignment pattern as the default of an associative array of structures (7.9.11, 10.9); and a delay whose value is a name before another delay, as in `#D #3` (9.4).
+- A circular `solve ... before` that names the size of an array is an error where the class is declared, as one of variables is, whether or not an object is randomized. Before, only the call reported it (18.5.9; #404).
 - A block that has to be sensitive to an array in a structure read through a virtual interface, as in `always_comb y = v.s.a[1];`, is an error, as for other members. Before, no error was given and the block did not run again (9.2.2.2.1, 25.9; #410).
 - VCD and FST waveforms give an enumeration the bounds of its base type, as for the base type itself: `[7:4]` for one of type `logic [7:4]`, no longer `[3:0]` (21.7.2.3; #411).
 

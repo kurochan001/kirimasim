@@ -10556,6 +10556,16 @@ MUTANTS = [
     ("front: an enumeration loses the bounds of its base type in a waveform",
      "src/front/lower_dump.cpp", "    if (base.kind == ast::SymbolKind::PackedArrayType) {\n",
      "    if (t.kind == ast::SymbolKind::PackedArrayType) {\n"),
+    # Circular orderings with sizes (#404).
+    ("front: the orderings of a base class do not count", "src/front/lower_random.cpp",
+     "        constraints.insert(constraints.begin(), own.begin(), own.end());\n",
+     "        if (c == &type) constraints.insert(constraints.begin(), own.begin(), own.end());\n"),
+    ("front: an ordering of a hidden block counts", "src/front/lower_random.cpp",
+     "            if (hidden.insert(block.name).second &&\n",
+     "            if (hidden.insert(block.name).first != hidden.end() &&\n"),
+    ("front: the orderings of a call are not checked", "src/front/lower_random.cpp",
+     "    if (scope.kind != ConstraintScope::Kind::Class) checkOrdering({&constraint, 1});\n",
+     "    if (scope.kind == ConstraintScope::Kind::Class) checkOrdering({&constraint, 1});\n"),
 ]
 
 

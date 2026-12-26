@@ -213,6 +213,85 @@ void Lowerer::checkConstraint(const ast::Constraint& c) {
     }
 }
 
+namespace {
+/// What an item of a `solve ... before` list names (18.5.9): a variable,
+/// through the handles that lead to it from the object, or an array for its
+/// size, as no list names a whole array. None for the other expressions,
+/// which are reported where the constraint is lowered.
+using OrderedName = std::vector<const ast::Symbol*>;
+std::optional<OrderedName> orderedName(const ast::Expression& e) {
+    if (const auto* call = e.as_if<ast::CallExpression>()) {
+        if (!call->isSystemCall() || call->getSubroutineName() != "size" ||
+            call->arguments().empty())
+            return {};
+        return orderedName(*call->arguments()[0]);
+    }
+    if (const auto* name = e.as_if<ast::NamedValueExpression>()) {
+        const auto* variable = name->symbol.as_if<ast::VariableSymbol>();
+        const bool object =
+            variable != nullptr && variable->flags.has(ast::VariableFlags::CompilerGenerated);
+        return object ? OrderedName{} : OrderedName{&name->symbol};
+    }
+    if (const auto* member = e.as_if<ast::MemberAccessExpression>()) {
+        auto name = orderedName(member->value());
+        if (name) name->push_back(&member->member);
+        return name;
+    }
+    return {};
+}
+void collectOrders(const ast::Constraint& c, std::vector<const ast::SolveBeforeConstraint*>& out) {
+    if (const auto* list = c.as_if<ast::ConstraintList>())
+        for (const auto* child : list->list)
+            collectOrders(*child, out);
+    else if (const auto* order = c.as_if<ast::SolveBeforeConstraint>())
+        out.push_back(order);
+}
+}  // namespace
+
+void Lowerer::checkOrdering(std::span<const ast::Constraint* const> constraints) {
+    std::vector<const ast::SolveBeforeConstraint*> orders;
+    for (const auto* c : constraints)
+        collectOrders(*c, orders);
+    std::map<OrderedName, std::uint32_t> names;
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> edges;
+    for (const auto* order : orders) {
+        for (const auto* first : order->solve)
+            for (const auto* after : order->after) {
+                const auto from = orderedName(*first), to = orderedName(*after);
+                if (!from || !to) continue;
+                const auto number = [&](const OrderedName& name) {
+                    return names.try_emplace(name, names.size()).first->second;
+                };
+                edges.emplace_back(number(*from), number(*to));
+            }
+        if (sir::validConstraintOrdering(names.size(), edges)) continue;
+        // At the ordering that closes the circle.
+        constraintError(order->syntax != nullptr ? order->syntax->sourceRange().start()
+                                                 : slang::SourceLocation{},
+                        "circular solve-before ordering");
+        return;
+    }
+}
+
+void Lowerer::checkOrdering(const ast::ClassType& type) {
+    // The blocks of an object of the class: one of a derived class takes the
+    // place of the base's of the same name (18.5.2). Those of the base come
+    // first, so the class that closes a circle is where it is reported.
+    std::set<std::string_view> hidden;
+    std::vector<const ast::Constraint*> constraints;
+    for (const auto* c = &type; c != nullptr;) {
+        std::vector<const ast::Constraint*> own;
+        for (const auto& block : c->membersOfType<ast::ConstraintBlockSymbol>())
+            if (hidden.insert(block.name).second &&
+                !block.flags.has(ast::ConstraintBlockFlags::Pure))
+                own.push_back(&block.getConstraints());
+        constraints.insert(constraints.begin(), own.begin(), own.end());
+        const auto* base = c->getBaseClass();
+        c = base != nullptr ? base->getCanonicalType().as_if<ast::ClassType>() : nullptr;
+    }
+    checkOrdering(constraints);
+}
+
 void Lowerer::constraintError(slang::SourceLocation sl, std::string_view what) {
     if (reported_.emplace(sl.buffer().getId(), sl.offset(), std::string(what)).second)
         reportError(sl, what);
@@ -235,6 +314,7 @@ void Lowerer::declareRandomization(const ast::ClassType& type, sir::ClassId id) 
             checkConstraint(block.getConstraints());
         blocks.push_back(&block);
     }
+    if (!blocks.empty()) checkOrdering(type);
     if (variables.empty() && blocks.empty()) return;
     // The modes of 18.8 and 18.9 are state of each object: one bit per
     // random variable and per block the class declares, in declaration
@@ -2016,8 +2096,9 @@ void Lowerer::lowerConstraintBlock(const ast::Constraint& c, ConstraintScope& sc
                                    std::vector<sir::ConstraintItem>& items) {
     std::vector<Row> guards;
     lowerConstraint(c, scope, guards, items);
-    const auto message = sir::constraintOrderError(design_, scope.orders);
-    if (!message.empty()) error(scope.orderLocation, message);
+    // Those of a class are checked where it is declared.
+    const auto* const constraint = &c;
+    if (scope.kind != ConstraintScope::Kind::Class) checkOrdering({&constraint, 1});
 }
 
 void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
@@ -2068,7 +2149,6 @@ void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
         }
         case ast::ConstraintKind::SolveBefore: {
             const auto& sb = c.as<ast::SolveBeforeConstraint>();
-            scope.orderLocation = sl;
             if (!guards.empty()) constraintUnsupported(sl, "solve before under a condition");
             const auto variable = [&](const ast::Expression& v) {
                 const auto r = constraintRow(v, scope);

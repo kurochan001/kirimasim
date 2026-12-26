@@ -101,6 +101,82 @@ endmodule
 """
 
 
+# The three names of a circle that takes in a size (18.4, 18.5.9): the size of an array is
+# another variable than its elements, and one through a handle belongs to that object.
+SIZES = {"first": ("q.size()", "b", "c"), "middle": ("a", "q.size()", "c"),
+         "last": ("a", "b", "q.size"), "two": ("q.size()", "r.size()", "c"),
+         "all": ("q.size()", "r.size()", "s.size()"), "member": ("h.q.size()", "q.size()", "h.a"),
+         "this": ("this.q.size()", "b", "this.c")}
+
+
+def sized_case(form, names, cycle, called):
+    """The design, and the line of the ordering that closes the circle."""
+    a, b, c = names
+    first, second = f"solve {a} before {b};", f"solve {b} before {c};"
+    last = f"solve {c} before {a};" if cycle else f"solve {a} before {c};"
+    own, derived, inline, setup = [first, second], [], "", ""
+    if form == "self":
+        own = [f"solve {a} before {a if cycle else b};"]
+    elif form == "named":
+        own.append(last)
+    elif form == "split":
+        own.append("} constraint later {\n" + last)
+    elif form == "listed":
+        own = [f"solve {a} before {b}, {c};", f"solve {b}, {c} before {a if cycle else 'd'};"]
+    elif form == "inherited":
+        derived = ["constraint later {", last, "}"]
+    elif form == "inline":
+        own, inline = [], "\n".join([" with {", first, second, last, "}"])
+    else:  # combined, disabled, hidden
+        inline = "\n".join([" with {", last, "}"])
+        setup = "o.p.constraint_mode(0);" if form == "disabled" else ""
+        derived = ["constraint p { }"] if form == "hidden" else []
+    text = "\n".join(["class leaf; rand bit [1:0] a; rand byte q[$]; endclass", "class parent;",
+                      "  rand bit [1:0] a, b, c, d;", "  rand byte q[$], r[$], s[$];",
+                      "  rand leaf h = new;",
+                      "  constraint few { q.size() < 3; r.size() < 3; s.size() < 3; h.q.size() < 3; }",
+                      "  constraint p {", *own, "  }", "endclass",
+                      "class child extends parent;", *derived, "endclass", "module top;",
+                      "  child o = new;", "  initial begin", f"    {setup}",
+                      f"    if (!o.randomize(){inline}) $fatal;" if called else "",
+                      '    $display("chosen");', "  end", "endmodule", ""])
+    closing = own[-1].splitlines()[-1] if form in ("self", "listed") else last
+    lines = text.splitlines()
+    return text, max(i for i, line in enumerate(lines, 1) if line == closing) if closing in lines else 0
+
+
+def check_sizes(run, root):
+    declared = ("self", "named", "split", "listed", "inherited")
+    for (kind, names), form, cycle, called in itertools.product(
+            SIZES.items(), (*declared, "inline", "combined", "disabled", "hidden"), (False, True),
+            (False, True)):
+        if not called and form not in declared:
+            continue
+        label = (kind, form, cycle, called)
+        text, line = sized_case(form, names, cycle, called)
+        source = root / "sized.sv"
+        source.write_text(text)
+        for tier in ("vm", "native"):
+            r = run("--tier=" + tier, source)
+            if not cycle or form in ("disabled", "hidden"):
+                assert (r.returncode, r.stdout) == (0, "chosen\n"), (label, r.stderr)
+                assert "error" not in r.stderr, (label, r.stderr)
+            elif form == "combined":
+                # The pairs of the class and those of the call meet at the call.
+                assert r.returncode == 2 and not r.stdout, (label, r.stderr)
+                assert "circular solve-before ordering in randomize()" in r.stderr, (label, r.stderr)
+            else:
+                assert r.returncode == 2 and not r.stdout, (label, r.stderr)
+                if form == "listed" and "size" not in names[0] and (
+                        "size" not in names[1] or "size" not in names[2]):
+                    # Two variables make a circle without the size.
+                    assert "error: circular dependency" in r.stderr, (label, r.stderr)
+                    continue
+                found = re.findall(r"sized\.sv:(\d+):\d+: error: circular solve-before ordering\n",
+                                   r.stderr)
+                assert found == [str(line)], (label, line, r.stderr)
+
+
 def legacy_set_order(dumped):
     match = re.search(r'(constraintBlock\{name="ordering";modeBit=\d+;items=\[\];)orders=(\[[^\]]+\]);}', dumped)
     assert match
@@ -169,6 +245,8 @@ def check(exe, root):
             assert (r.returncode, r.stdout) == ((2, "") if invalid else (0, "chosen\n"))
             if invalid:
                 assert "circular solve-before ordering" in r.stderr
+
+    check_sizes(run, root)
 
     source = root / "aliases.sv"
     source.write_text(ALIAS)

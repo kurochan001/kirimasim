@@ -598,7 +598,6 @@ public:
         std::optional<Val> object;
         std::vector<std::pair<const ast::Expression*, sir::ConstraintExprId>> handleMatches;
         std::vector<sir::ConstraintOrder> orders;
-        slang::SourceLocation orderLocation;
         std::vector<const ast::ForeachConstraint*> loops;
         std::vector<sir::ConstraintLoop> loopPaths;
         std::vector<StateField> inlineStates;
@@ -649,6 +648,10 @@ public:
     /// Checks a constraint of a class's block for what slang does not
     /// (RANDOMIZE_SPEC.md, "Checks of a class's constraint blocks").
     void checkConstraint(const ast::Constraint& c);
+    /// Reports a circular `solve ... before` ordering of a class's blocks, or
+    /// of the constraints given (18.5.9): of variables and of sizes.
+    void checkOrdering(const ast::ClassType& type);
+    void checkOrdering(std::span<const ast::Constraint* const> constraints);
     /// Reports an error in a constraint once for each place.
     void constraintError(slang::SourceLocation sl, std::string_view what);
     void lowerConstraintBlock(const ast::Constraint&, ConstraintScope&,
