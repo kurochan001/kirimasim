@@ -19,7 +19,7 @@ and reviews under the [AI policy](docs/spec/AI_POLICY.md).
 
 [Latest release 0.7.4](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.4) · [P15 and P16 complete](#current-status) · [Related repositories and kirima-meta](#related-repositories)
 
-**Release 0.7.4 (2026-12-26)** makes native simulation [several times faster](docs/SPEEDUPS.md#from-073-to-074), and adds assertions on several clocks, checkers, tagged unions, user-defined nettypes and most of the VPI object model. [Binary archives and installation](docs/USER_MANUAL.md#build-and-version)
+**Release 0.7.4 (2026-12-27)** makes native simulation [several times faster](docs/SPEEDUPS.md#from-073-to-074), and adds assertions on several clocks, checkers, tagged unions, user-defined nettypes and most of the VPI object model. [Binary archives and installation](docs/USER_MANUAL.md#build-and-version)
 
 [P7 exit record](docs/notes/p7-exit.md) · [Changelog](CHANGELOG.md) · [Test results](#test-results) · [Simulation speed](#simulation-speed)
 

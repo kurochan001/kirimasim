@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.7.4] - 2026-12-26
+## [0.7.4] - 2026-12-27
 
 This release makes native simulation several times faster. It adds assertions on any and on several clocks, checkers, tagged unions, user-defined nettypes, extended VCD files and most of the VPI object model.
 
