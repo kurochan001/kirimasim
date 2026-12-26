@@ -3,6 +3,7 @@
 // The object model of VPI (IEEE 1800-2023 37; VPI_SPEC.md, "The object
 // model"): what each construct of the elaborated design is, in rows that the
 // kernel hands to an application without knowing the constructs.
+#include "base_type.h"
 #include "kirimasim/sir/module_path.h"
 #include "lowerer.h"
 #include "slang/ast/ASTVisitor.h"
@@ -491,7 +492,7 @@ private:
             const auto& shape = value->getType();
             number(row, vpi::Size, shape.getBitWidth());
             number(row, vpi::Signed, shape.isSigned());
-            const bool scalar = !shape.isPackedArray() && shape.getBitWidth() == 1;
+            const bool scalar = baseType(shape).isScalar();
             number(row, vpi::Scalar, scalar);
             number(row, vpi::Vector, shape.isIntegral() && !scalar);
         }

@@ -18,6 +18,7 @@
 #include <string>
 #include <string_view>
 
+#include "base_type.h"
 #include "lowerer.h"
 #include "slang/ast/symbols/BlockSymbols.h"
 #include "slang/ast/symbols/CompilationUnitSymbols.h"
@@ -51,7 +52,7 @@ std::optional<DumpShape> dumpShape(const ast::Type& type) {
     s.width = static_cast<std::uint32_t>(t.getBitWidth());
     // int and integer are integer, time is time; an enum takes its base
     // type's; byte, shortint, longint and the rest are reg.
-    const ast::Type& base = t.isEnum() ? t.as<ast::EnumType>().baseType.getCanonicalType() : t;
+    const ast::Type& base = baseType(t);
     if (base.kind == ast::SymbolKind::PredefinedIntegerType) {
         switch (base.as<ast::PredefinedIntegerType>().integerKind) {
             case ast::PredefinedIntegerType::Int:

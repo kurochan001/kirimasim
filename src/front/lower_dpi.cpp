@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include "base_type.h"
 #include "elaborate.h"
 #include "kirimasim/sir/dpi.h"
 #include "lowerer.h"
@@ -13,9 +14,7 @@
 namespace kirimasim::front {
 namespace {
 char dpiTypeCode(const ast::Type& formal) {
-    const auto& canonical = formal.getCanonicalType();
-    const auto& type =
-        canonical.isEnum() ? canonical.as<ast::EnumType>().baseType.getCanonicalType() : canonical;
+    const auto& type = baseType(formal);
     if (type.isVoid()) return 'v';
     if (type.isString()) return 's';
     if (type.isCHandle()) return 'p';

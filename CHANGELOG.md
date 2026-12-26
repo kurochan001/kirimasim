@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A circular `solve ... before` that names the size of an array is an error where the class is declared, as one of variables is, whether or not an object is randomized. Before, only the call reported it (18.5.9; #404).
 - A block that has to be sensitive to an array in a structure read through a virtual interface, as in `always_comb y = v.s.a[1];`, is an error, as for other members. Before, no error was given and the block did not run again (9.2.2.2.1, 25.9; #410).
 - VCD and FST waveforms give an enumeration the bounds of its base type, as for the base type itself: `[7:4]` for one of type `logic [7:4]`, no longer `[3:0]` (21.7.2.3; #411).
+- VPI gives a variable or a net of an enumeration the bounds of its base type: for one of type `logic [7:4]`, `vpiLeftRange` is 7 and bit 7 is the first, no longer `[3:0]`. One with the base type `logic` or `bit` is a scalar (6.19.4, 37.17; #413).
 
 ## [0.7.4] - 2026-12-27
 

@@ -10566,6 +10566,11 @@ MUTANTS = [
     ("front: the orderings of a call are not checked", "src/front/lower_random.cpp",
      "    if (scope.kind != ConstraintScope::Kind::Class) checkOrdering({&constraint, 1});\n",
      "    if (scope.kind == ConstraintScope::Kind::Class) checkOrdering({&constraint, 1});\n"),
+    # The bits of an enumeration are those of its base type (#413).
+    ("front: an enumeration has bits of its own", "src/front/base_type.h",
+     "    return shape.isEnum() ? ", "    return shape.isVoid() ? "),
+    ("front: a one-bit vector in a frame is a scalar", "src/front/object_model.cpp",
+     "baseType(shape).isScalar();", "shape.getBitWidth() == 1;"),
 ]
 
 

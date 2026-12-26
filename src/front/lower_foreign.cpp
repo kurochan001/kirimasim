@@ -1,5 +1,6 @@
 // Copyright (c) 2026 The kirimasim Authors
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include "base_type.h"
 #include "kirimasim/sir/strength.h"
 #include "kirimasim/sir/verify.h"
 #include "lowerer.h"
@@ -77,18 +78,20 @@ DeclarationShape declarationShape(const ast::Type& source, sir::Type value) {
     const ast::Type* type = &source.getCanonicalType();
     while (type->kind == ast::SymbolKind::FixedSizeUnpackedArrayType)
         type = &type->as<ast::FixedSizeUnpackedArrayType>().elementType.getCanonicalType();
+    shape.variable = variableKind(*type);
+    type = &baseType(*type);
     shape.scalar = type->isScalar();
     if (type->kind == ast::SymbolKind::PackedArrayType) {
         const auto& array = type->as<ast::PackedArrayType>();
         shape.left = array.range.left;
         shape.right = array.range.right;
     }
-    if (type->kind == ast::SymbolKind::PredefinedIntegerType) {
+    if (type->kind == ast::SymbolKind::PredefinedIntegerType &&
+        shape.variable != sir::ForeignVariableKind::Enum) {
         const auto kind = type->as<ast::PredefinedIntegerType>().integerKind;
         shape.integer =
             kind == ast::PredefinedIntegerType::Int || kind == ast::PredefinedIntegerType::Integer;
     }
-    shape.variable = variableKind(*type);
     return shape;
 }
 /// The packed dimensions of a type, if it has more than one.
