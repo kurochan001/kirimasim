@@ -126,7 +126,7 @@ The order is set by sections 2 and 3. Code that relies on it is reported by lint
 | B7 | The regions of clocking block skews: inputs `#1step` at the end of the previous time step, `#0` in Observed, `#d` at the end of the time step d ticks before the event; outputs in the Re-NBA region of the event's time step plus the skew. A skew written above zero that rounds to zero ticks acts as `#0`, and a `##` count with x or z bits or below zero ends the run with a design run-time error | — | 14.4, 14.11, 14.13, 14.16 | P5 | approved 2026-12-05 (SCHEDULER_SPEC.md, "Approved clocking blocks") |
 | B8 | Initial values in declarations make no events and no edges | — | 6.8 | P1 | in force (SCHEDULER_SPEC.md 6.1) |
 | B9 | `always_comb` and `always_latch` start last at time 0 | — | 9.2.2.2.2 | P1 | in force (SCHEDULER_SPEC.md 6.1) |
-| B10 | Initial values of nets: bits with no driver are z (or the value of the net type), bits with a driver are x until it first writes | — | 6.6, 10.3 | P1 | in force (VALUE_SEMANTICS.md 5.3, 5.4) |
+| B10 | Initial values of nets: bits with no driver are z (or the value of the net type), bits with a driver are x until it first writes; a three-state gate beside other drivers gives z until then (written down 2026-12-27) | — | 6.6, 10.3 | P1 | in force (VALUE_SEMANTICS.md 5.3, 5.4) |
 | B11 | After `$finish`, no further event of the same time runs; `final` runs | — | 20.2 | P1 | in force (SCHEDULER_SPEC.md 6.2, 16.2) |
 | B11 | Race exploration reports results that depend on the order | `--race-check` | 20.2 | P3 | Implemented in 0.3.0 |
 | B12 | Reading in `always_comb` before writing sees the previous value, as the standard says | — | 9.2.2.2.1 | P1 | in force (SCHEDULER_SPEC.md 6.3) |

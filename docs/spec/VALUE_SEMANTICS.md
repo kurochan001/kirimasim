@@ -305,6 +305,9 @@ The output of one bit of one driver is decided by its value, its 0 strength s0 a
   - Interpretation: 6.6 and 6.7.1 say the value of a net with drivers is decided by the drivers' outputs, but do not say what a driver not yet evaluated outputs. Icarus 13.0 too gives x (checked 2026-10-17). Whether an older edition (IEEE 1364) had a sentence like "the default output of a driver is x" is not confirmed.
   - This is visible between time 0 and the first write of a driver with a delay, and when the net is read at time 0 before its driver is first evaluated. The latter depends on the order of processes at time 0, which the standard does not set (4.7; SCHEDULER_SPEC.md 6.1).
   - The last item of 5.4 (nets with no driver at all) does not change. Bits a driver does not write are treated the same as having no driver.
+  - **Exception for three-state gates beside other drivers (approved 2026-12-27):** a `bufif0`, `bufif1`, `notif0` or `notif1` drives nothing (z) until it first writes on a bit that has another driver, the implicit one of `tri0`, `tri1`, `supply0` and `supply1` included. The other drivers alone decide the bit until then: two such gates give z, and one beside a weak 1 gives We1. The side slot of the gate starts with no side driven (SIR_SPEC.md 3.5; item 3 of the [amendments approved on 2026-10-25](../notes/delayed-gate-side-proposal.md#proposed-amendments)).
+    - The gate drives x like any driver where it is the only driver of the bit, and in a net that belongs to a network: one with a MOS or bidirectional switch (5.1), or with an inout connection that is not collapsed (SIR_SPEC.md 3.5). The drivers of a network keep their first strength.
+    - Interpretation: 28.16 says when a new output takes effect, not what stands before the first one. Icarus Verilog 14.0 (devel) gives x for two such gates, and 1 for one beside a weak 1 or on a `tri1` (checked 2026-12-27).
 
 ### 5.4 Rules of resolution
 

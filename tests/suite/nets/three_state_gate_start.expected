@@ -1,0 +1,15 @@
+1 alone    StX StX PuH StXStX
+1 drivers  HiZ HiZ We1 WeX StX
+1 implicit Pu1 Pu1 Pu0 HiZHiZ HiZ
+1 ports    HiZ StX
+1 switches StX StX StX
+4 alone    HiZ St0 HiZ HiZHiZ
+4 drivers  HiZ HiZ We1 WeX StX
+4 implicit Pu1 Pu1 Pu0 HiZHiZ HiZ
+4 ports    HiZ HiZ
+4 switches HiZ HiZ HiZ
+6 alone    HiZ St0 HiZ HiZHiZ
+6 drivers  HiZ HiZ We1 We1 St1
+6 implicit Pu1 Pu1 Pu0 HiZHiZ HiZ
+6 ports    HiZ HiZ
+6 switches HiZ HiZ HiZ
