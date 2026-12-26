@@ -183,15 +183,21 @@ std::optional<BoundedLoops> frameLoops(const sir::Design& design, sir::ProcessId
     for (const auto& trigger : process.triggers)
         if (trigger.guard != sir::kNone || trigger.watch != sir::kNone) return {};
     if (!std::ranges::all_of(process.frame, supportsScalarField)) return {};
-    // Nothing but whole loads and stores of this body reaches a local.
+    // Nothing but loads and stores of this body reaches a local. It is read as
+    // a whole, and a part of it is written only by store.bits.
+    std::vector<bool> parts(process.frame.size());
     for (const auto& block : process.blocks)
         for (const auto& in : block.instrs) {
-            if (clocked && (in.op == Op::Store || in.op == Op::StoreElem || in.op == Op::StoreBits))
+            if (clocked &&
+                (in.op == Op::Store || in.op == Op::StoreElem || in.op == Op::StoreBits) &&
+                in.operands[0].kind != Operand::Kind::Frame)
                 return {};
             for (std::size_t i = 0; i < in.operands.size(); ++i) {
                 const auto& arg = in.operands[i];
-                if (arg.kind == Operand::Kind::Frame &&
-                    (i || arg.lsb || arg.width || (in.op != Op::Fload && in.op != Op::Fstore)))
+                if (arg.kind != Operand::Kind::Frame) continue;
+                if (in.op == Op::StoreBits && !i)
+                    parts[arg.id] = true;
+                else if (i || arg.lsb || arg.width || (in.op != Op::Fload && in.op != Op::Fstore))
                     return {};
             }
         }
@@ -213,7 +219,7 @@ std::optional<BoundedLoops> frameLoops(const sir::Design& design, sir::ProcessId
         const auto region = loopBlocks(incoming, latch, header);
         if (region.empty()) return {};
         const auto n = rounds(design, process, incoming, latch, header, region);
-        if (!n || n->counter.kind != Operand::Kind::Frame) return {};
+        if (!n || n->counter.kind != Operand::Kind::Frame || parts[n->counter.id]) return {};
         for (const auto b : region) {
             // A nested loop repeats its rounds in each round of the outer one.
             visits[b] *= std::uint64_t{n->count} + (b == header ? 1 : 0);

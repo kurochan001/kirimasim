@@ -108,8 +108,10 @@ Approved on 2026-12-26 ([proposal and result](../notes/native-body-locals-propos
 
 A generated body that never waits may hold the locals of its process frame
 when each is one integral value of at most 64 bits that is neither
-read-only nor captured, and when nothing but whole loads and stores of the
-body itself reaches it. In a level function the locals belong to the call.
+read-only nor captured, and when only the body itself reaches it: by loads
+and stores of the whole, and by stores of a part, also at a place that is
+known only at run time (`store.bits`, VALUE_SEMANTICS.md 3.11). In a level
+function the locals belong to the call.
 In a body that runs alone they stay in the frame of the activation, and the
 tier check compares them after the body.
 
@@ -117,7 +119,8 @@ Such a body may loop. Each cycle of its blocks is then a loop with one
 entry, the header, and one edge back to it, from the latch:
 
 - The header tests the counter, and one branch of the test leaves the loop.
-- The latch steps the counter, and nothing else in the loop stores it.
+- The latch steps the counter, and nothing else in the loop stores it. No
+  instruction of the body stores a part of it.
 - The generator finds the number of rounds by following header and latch
   from the value that the counter has before the loop. Every other value in
   the test and the step is a constant, a part of one, or an operation over

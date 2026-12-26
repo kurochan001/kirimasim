@@ -382,11 +382,7 @@ public:
         const bool mixed = mixedKind(d_.process(id));
         waiting_ = mixed;
         if (hasFrame && !mixed) {
-            // Keep branch checkpoints and the frame in one generated function.
-            if (allowFrameLoops && std::ranges::all_of(blocks_, [](const auto& b) {
-                    return b.instrs.size() <= partSize;
-                }))
-                loops = frameLoops(d_, id);
+            if (allowFrameLoops) loops = frameLoops(d_, id);
             if (!loops) return reject("process-frame");
         }
         if (blocks_.empty()) return reject("no-body");
@@ -1712,6 +1708,20 @@ private:
         if (args.size() == 3) emitIndex(1);
         out_ << "  }\n";
     }
+    // A part of a local at a place that may be known only at run time.
+    bool localPart(const sir::Instr& in) {
+        const auto& ops = in.operands;
+        const auto& local = d_.process(process_).frame[ops[0].id].type;
+        if (bounds_ || ops.size() != 3 || !scalar(type(ops[1])) || !scalar(type(ops[2])))
+            return false;
+        const bool two = !sir::isFourState(local) || approximateTwo_;
+        out_ << "  put_bits(locals[" << ops[0].id << "]," << value(ops[1]) << ","
+             << type(ops[1]).width << "," << sir::isSigned(type(ops[1])) << ","
+             << (two ? "to2(" : "") << value(ops[2]) << (two ? ")" : "") << ","
+             << type(ops[2]).width << "," << local.width << "," << ops[0].lsb << "," << ops[0].width
+             << ");\n";
+        return true;
+    }
     // The host queues it for this process (SCHEDULER_SPEC 15.3).
     bool emitViolation(const sir::Instr& in) {
         if (guard_ || process_ == sir::kNone) return false;
@@ -1780,6 +1790,9 @@ private:
                 out_ << "  locals[" << in.operands[0].id << "] = " << value(in.operands[1])
                      << ";\n";
                 return true;
+            case Op::StoreBits:
+                return in.operands.front().kind == Operand::Kind::Frame ? localPart(in)
+                                                                        : storage(in);
             case Op::Udp: {
                 const auto id = in.operands.front().id;
                 if (!smallLevelUdp(d_.types[id])) return false;
@@ -1881,8 +1894,7 @@ private:
             case Op::StoreElem:
             case Op::Nba:
             case Op::NbaElem:
-            case Op::NbaBits:
-            case Op::StoreBits: return storage(in);
+            case Op::NbaBits: return storage(in);
             default: break;
         }
         return scalarExpression(in);
@@ -2160,7 +2172,9 @@ bool levelMember(const sir::Design& d, const sir::Process& p,
             if (++size > 16 * partSize) return false;
             if (in.op == Op::Ret || in.op == Op::Br || in.op == Op::BrIf) continue;
             // The function holds the locals itself.
-            if (in.op == Op::Fload || in.op == Op::Fstore) continue;
+            if (in.op == Op::Fload || in.op == Op::Fstore ||
+                (in.op == Op::StoreBits && in.operands[0].kind == Operand::Kind::Frame))
+                continue;
             // The kernel discards a member's reports before it calls the
             // function, which repeats the members of a loop without asking.
             if (in.op == Op::ReportDefer) {
@@ -2662,6 +2676,14 @@ W4 load(const uint64_t* p,unsigned lsb,unsigned width,unsigned stride,bool readU
 W4 load(kirima_context* ctx,kirima_model_activation& f,unsigned slot,unsigned elem,
         unsigned lsb,unsigned width,unsigned stride,bool readUnknown) {
     return load(f.kernel->slot_words(ctx,slot,elem),lsb,width,stride,readUnknown);
+}
+void put_bits(W4& to,W4 index,unsigned iw,bool sign,W4 v,unsigned width,unsigned whole,
+              unsigned lsb,unsigned limit) {
+    const auto pos=position4(index,iw,sign);
+    const auto at=pos ? inside(*pos,width,whole,lsb,limit) : std::nullopt;
+    if (!at) return;
+    const auto bits=mask(at->n)<<at->lo;
+    to={(to.a&~bits)|((v.a>>at->skip<<at->lo)&bits),(to.b&~bits)|((v.b>>at->skip<<at->lo)&bits)};
 }
 std::optional<uint32_t> element_at(std::optional<uint32_t> prior,W4 index,unsigned width,
                                    bool sign,int64_t left,int64_t right) {

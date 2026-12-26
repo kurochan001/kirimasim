@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 478" role="img" aria-labelledby="title description" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">Host instructions per cycle after each step of P15</title>
+  <desc id="description">Two bar charts over the seven steps of 26 December 2026. Ibex falls from 319 to 97 thousand host instructions per simulated cycle, mostly with the step for flip-flops. CVA6 falls from 3,593 to 1,151 thousand, mostly with the steps for locals and for unique case.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #162f42; }
+    .title { font-size: 26px; font-weight: 700; }
+    .sub { font-size: 16px; fill: #3c5365; }
+    .head { font-size: 16px; font-weight: 700; }
+    .label { font-size: 16px; font-weight: 500; }
+    .num { font-size: 15px; fill: #3c5365; }
+    .now { font-size: 15px; font-weight: 700; }
+    .note { font-size: 15px; fill: #3c5365; }
+  </style>
+  <rect x="1" y="1" width="998" height="476" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <text class="title" x="30" y="44">Host instructions per cycle after each step of P15</text>
+  <text class="sub" x="30" y="72">26 December 2026, native execution, four-state mode; shorter is faster</text>
+  <text class="head" x="276" y="118">Ibex, thousand instructions</text>
+  <text class="head" x="636" y="118">CVA6, thousand instructions</text>
+  <path d="M276 130 v284 M636 130 v284" stroke="#567184" stroke-width="1.5"/>
+  <text class="label" x="262" y="155" text-anchor="end">Before</text>
+  <path d="M276 140 H542.0 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#a9bac6"/>
+  <text class="num" x="554.0" y="155">319</text>
+  <path d="M636 140 H902.0 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#a9bac6"/>
+  <text class="num" x="914.0" y="155">3,593</text>
+  <text class="label" x="262" y="195" text-anchor="end">Feedback loops, arrays</text>
+  <path d="M276 180 H483.7 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="num" x="495.7" y="195">250</text>
+  <path d="M636 180 H890.6 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="num" x="902.6" y="195">3,441</text>
+  <text class="label" x="262" y="235" text-anchor="end">Flip-flops</text>
+  <path d="M276 220 H354.2 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="num" x="366.2" y="235">97</text>
+  <path d="M636 220 H882.1 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="num" x="894.1" y="235">3,328</text>
+  <text class="label" x="262" y="275" text-anchor="end">Clocks with other waiters</text>
+  <path d="M276 260 H353.9 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="num" x="365.9" y="275">97</text>
+  <path d="M636 260 H881.9 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="num" x="893.9" y="275">3,325</text>
+  <text class="label" x="262" y="315" text-anchor="end">Locals, loops, wide values</text>
+  <path d="M276 300 H353.9 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="num" x="365.9" y="315">97</text>
+  <path d="M636 300 H784.6 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="num" x="796.6" y="315">2,031</text>
+  <text class="label" x="262" y="355" text-anchor="end">unique case and casez</text>
+  <path d="M276 340 H354.0 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="num" x="366.0" y="355">97</text>
+  <path d="M636 340 H724.6 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="num" x="736.6" y="355">1,232</text>
+  <text class="label" x="262" y="395" text-anchor="end">Parts of locals</text>
+  <path d="M276 380 H354.0 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="now" x="366.0" y="395">97</text>
+  <path d="M636 380 H718.5 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="now" x="730.5" y="395">1,151</text>
+  <text class="note" x="30" y="458">Each row adds its step to the ones above it. Ibex: 443,198 cycles of CoreMark. CVA6: cycles 1,000 to 3,000.</text>
+</svg>

@@ -7,7 +7,8 @@ place and its body. The group `wide` makes random statements over wide values:
 selects, concatenations, conversions, conditional operators, run-time elements
 and parts. The group `match` compares narrow and wide values with the items of
 case, casez, casex and case-inside statements, whose bits of X and Z come from
-literals and from signals. Every design runs on the VM, natively, with --tier-check and
+literals and from signals. The group `parts` writes parts of locals at known
+and run-time places, in and out of range. Every design runs on the VM, natively, with --tier-check and
 without level functions, in both state modes, with X and Z among its inputs.
 The group `ordinary` holds the bodies that stay in the VM. CODEGEN_SPEC
 "Locals, counted loops and wide values" gives the rules."""
@@ -317,11 +318,82 @@ def match(exe, work, seeds):
     print(f"match: {len(seeds)} designs")
 
 
+def parts_design(seed):
+    """Processes whose locals are written in parts, at known and run-time places."""
+    r = random.Random(seed)
+    lines = ["module top;", "  logic ck = 0;", "  logic [63:0] s = 0;", "  logic [6:0] n = 0;", "  logic signed [4:0] m = 0;"]
+    show = []
+    for p in range(8):
+        clocked = p % 3 == 0
+        sizes = [r.choice((2, 5, 8, 31, 32, 33, 64)) for _ in range(3)]
+        text = [f"automatic {r.choice(('logic', 'logic', 'bit'))}{r.choice(('', ' signed'))} [{w - 1}:0] l{i}"
+                f"{r.choice((f' = {w}&(s)', '', chr(32) + '= ' + chr(39) + '0'))};".replace("&", "'") for i, w in enumerate(sizes)]
+        text += ["automatic struct packed { logic [6:0] a; logic [2:0][4:0] b; bit [9:0] c; } r = '0;",
+                 "automatic logic [3:0][7:0] q = s[31:0];"]
+
+        def index(inner=False):
+            return r.choice(("n", "n[2:0]", "n[4:0]", "m", "i", "n[3:0] - 2", *(() if inner else ("2", "-1"))))
+
+        def write():
+            i = r.randrange(3)
+            k = r.randrange(1, sizes[i] + 1)
+            low = r.randrange(sizes[i] - k + 1)
+            return r.choice((
+                f"l{i}[{index()}] = s[{r.randrange(64)}];", f"l{i}[{index()} +: {k}] = s[n[5:0] +: {k}];",
+                f"l{i}[{index()} -: {k}] = {k}'(s >> {low});", f"l{i}[{low + k - 1}:{low}] = l{(i + 1) % 3};",
+                f"l{i} = l{(i + 1) % 3} ^ {sizes[i]}'(n);", f"q[{index()}] = l{i};", f"q[{r.randrange(4)}][{index(True)}] = s[3];",
+                f"r.b[{index(True)}] = l{i};", f"r.a[{index(True)} +: 3] = s[9:7];", f"r.c[{index(True)}] = s[1];", f"r.b[1][{index(True)}] = m[0];"))
+        # The last body is long enough to be generated in several functions.
+        body = " ".join(write() for _ in range(80 if p == 7 else r.randrange(2, 5)))
+        body += f" for (int i = 0; i < {r.randrange(2, 9)}; i++) begin {write()} if (s[i]) {write()} end"
+        body = " ".join(text) + " " + body
+        # The index i belongs to the loop; outside it a signal takes its place.
+        head, loop = body.split(" for (int i", 1)
+        head = re.sub(r"\bi\b", "n", head)
+        t = "<=" if clocked else "="
+        out = f"o{p} {t} {{l0, l1, l2, r, q}};"
+        width = sum(sizes) + 32 + 32
+        lines.append(f"  logic [{width - 1}:0] o{p};")
+        lines.append(f"  {'always_ff @(posedge ck)' if clocked else 'always_comb'} begin {head} for (int i{loop} {out} end")
+        show.append(f"o{p}")
+    lines.append("  initial begin")
+    for step in range(14):
+        digits = "".join(r.choice("0101xz" if step % 4 == 3 else "01") for _ in range(64))
+        lines.append(f"    #1 s = 64'b{digits}; n = {r.choice((r.randrange(128), r.randrange(8)))}; m = {r.randrange(-16, 16)};"
+                     f"{' n[1] = 1' + chr(39) + 'bx;' if step % 5 == 4 else ''}")
+        lines.append(f"    #1 ck = 1; #1 ck = 0; $display(\"{'%h ' * len(show)}\", {', '.join(show)});")
+    return "\n".join([*lines, "  end", "endmodule", ""])
+
+
+def parts(exe, work, seeds):
+    def one(seed):
+        place = work / f"parts-{seed}"
+        place.mkdir()
+        (place / "model.sv").write_text(parts_design(seed))
+        for state in (4, 2):
+            _, rows = tiers(exe, place, "model.sv", state)
+            for row in rows:
+                if "always" in row["name"]:
+                    assert row["generation"] == "available", (seed, state, row["name"], row["rejection"])
+    with ThreadPoolExecutor(3) as pool:
+        list(pool.map(one, seeds))
+    print(f"parts: {len(seeds)} designs")
+
+
 KEPT = {
     # name: declarations, body, how it runs: a reason of the report, or the
     # form of its evaluation ("level" or "alone").
     "local above 64 bits": ("", "always_comb begin automatic logic [64:0] v = {in, in[0]}; o = v[64:1] ^ 64'(v[0]); end", "process-frame"),
     "local of 64 bits": ("", "always_comb begin automatic logic [63:0] v = ~in; o = {v[0], v[63:1]}; end", "level"),
+    "part of a local": ("", "always_comb begin automatic logic [63:0] v = in; v[in[5:0] +: 9] = ~in[8:0]; o = v; end", "level"),
+    "long block": ("", "always_comb begin automatic logic [63:0] v = in; "
+                   + "v = {v[62:0], ^v[7:0]}; v[in[5:0]] = v[3]; " * 40 + "o = v; end", "level"),
+    "long round of a loop": ("", "always_comb begin automatic logic [63:0] v = in; for (int i = 0; i < 9; i++) begin "
+                             + "v = {v[62:0], ^v[7:0]}; v[in[5:0] + i] = v[i]; " * 40 + "end o = v; end", "level"),
+    "long block that runs alone": ("", "always_comb begin automatic logic [63:0] v = in; for (int i = 0; i < 400; i++) begin "
+                                   + "v = {v[62:0], ^v[7:0]}; v[in[5:0] + i] = v[i]; " * 40 + "end o = v; end", "alone"),
+    "counter written in part": ("", "always_comb begin o = in; for (int i = 0; i < 9; i++) begin o[i] = ~in[i]; i[0] = 1'b1; end end",
+                                "process-frame"),
     "local array": ("", "always_comb begin automatic logic [7:0] v [2] = '{in[7:0], in[15:8]}; o = 64'(v[in[0]]); end", "process-frame"),
     "real local": ("", "always_comb begin automatic real v = in[7:0]; o = 64'(int'(v * 2.0)); end", "process-frame"),
     "bound of a signal": ("", "always_comb begin o = 0; for (int i = 0; i < in[3:0]; i++) o[i] = in[i + 8]; end", "process-frame"),
@@ -391,7 +463,7 @@ endmodule
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--kirimasim", required=True)
-    parser.add_argument("--group", choices=("loops", "wide", "match", "ordinary"))
+    parser.add_argument("--group", choices=("loops", "wide", "match", "parts", "ordinary"))
     parser.add_argument("--first", type=int, default=0)
     parser.add_argument("--count", type=int, default=12)
     args = parser.parse_args()
@@ -404,6 +476,8 @@ def main():
             wide(exe, work, range(args.first, args.first + args.count))
         if args.group in (None, "match"):
             match(exe, work, range(args.first, args.first + args.count))
+        if args.group in (None, "parts"):
+            parts(exe, work, range(args.first, args.first + args.count))
         if args.group in (None, "ordinary"):
             ordinary(exe, work)
 

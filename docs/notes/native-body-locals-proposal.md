@@ -40,6 +40,8 @@ A local variable is part of the *frame* of its process. Generated code takes a f
 
 A local above 64 bits, an unpacked array, a `real`, or a variable that a `fork` branch shares keeps the process on the VM.
 
+**Parts of a local, added later the same day.** An assignment to a part of a local, such as `hit[i] = …`, a bit field or a member of a packed structure, is generated too, also when the place is known only at run time. Bits outside the local are left out, as on the VM. A loop counter that is assigned in part has no known number of rounds. A body with locals may now also have blocks of more than 192 instructions, which are generated as several functions that share the locals.
+
 ## 3. How many rounds a loop takes
 
 A level function may not run without a bound, because it looks at an interrupt only between calls. The generator therefore needs the number of rounds. It follows the counter itself:
@@ -73,7 +75,8 @@ Bitwise operators and equality existed before. Wide addition, multiplication, sh
 - **Wide values:** 1,500 random designs with ten bodies each gave the same values on every path, in both state modes. The operations are the ones of section 4, with unknown bits in the inputs.
 - **Bodies at the edge of a rule:** 16 designs state whether a body runs in a level function, alone, or on the VM, and for what reason.
 - **Known values:** the unit test compares every operator that the generator evaluates with the reference implementation `valsem`, for 100,000 random operands of 1 to 64 bits.
-- **Mutants:** 17 new known mistakes are each caught by a test. The random designs found one real mistake before it reached `main`: a wide assignment that ends past its variable, and is cut to 64 bits or fewer, was recorded with the place of its value instead of the value.
+- **Parts of locals:** 150 random designs write parts of locals at known and run-time places, in and out of range, inside and outside loops and in blocks of more than 192 instructions.
+- **Mutants:** 20 new known mistakes are each caught by a test. The random designs found one real mistake before it reached `main`: a wide assignment that ends past its variable, and is cut to 64 bits or fewer, was recorded with the place of its value instead of the value.
 
 ## 6. Measurements
 
@@ -89,6 +92,19 @@ Host instructions per simulated cycle. Outputs and logical counters are equal.
 The 28 daily circuits change by −4.1% in the geometric mean. The largest gains are `stream_pipeline` −44.4%, `nba_shift` −42.0%. No circuit became slower.
 
 Ibex hardly changes because its generated code already held nearly all of its processes.
+
+### Parts of locals
+
+This was measured on top of the [reports of `unique` and `priority`](native-violations-proposal.md) in generated code. The four processes that still had such locals leave the VM: CVA6 runs 131,705 VM instructions in the 300 cycles instead of 295,102.
+
+| Design | States | Before | Now | Change |
+| --- | ---: | ---: | ---: | ---: |
+| CVA6 | 4 | 1,229,064 | 1,154,308 | −6.1% |
+| CVA6 | 2 | 1,268,158 | 1,189,406 | −6.2% |
+| Ibex | 4 | 96,758 | 96,754 | 0.0% |
+| Ibex | 2 | 90,062 | 90,075 | 0.0% |
+
+The 28 daily circuits do not change (−0.2% to 0.0%).
 
 ## Next
 

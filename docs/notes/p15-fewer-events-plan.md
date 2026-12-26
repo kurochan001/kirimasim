@@ -56,7 +56,22 @@ For each circuit, compare 1, 2, 4 and 8 threads against its own one-thread basel
 
 **M1 and M2, flip-flops in level functions (2026-12-26).** The kernel finds a clock edge once for all flip-flops of an island, one call evaluates up to 64 of them in the order of their waits, and their NBAs share one event ([proposal and result](clocked-level-functions-proposal.md)). Ibex took another 61.7% fewer host instructions in four-state mode, and CVA6 3.4% fewer. Other processes may wait for the same clock and keep their place in the order ([proposal and result](shared-clock-passes-proposal.md)).
 
-**M3, locals, loops and wide values in generated code (2026-12-26).** Generated bodies hold locals of at most 64 bits, nested loops whose rounds are found when code is generated, and the common operations on values above 64 bits ([proposal and result](native-body-locals-proposal.md)). CVA6 took 39.1% fewer host instructions in four-state mode. Processes with a `unique case` and the items of `casez` followed on the same day ([proposal and result](native-violations-proposal.md)): CVA6 took another 39.6% fewer.
+**M3, locals, loops and wide values in generated code (2026-12-26).** Generated bodies hold locals of at most 64 bits, nested loops whose rounds are found when code is generated, and the common operations on values above 64 bits ([proposal and result](native-body-locals-proposal.md)). CVA6 took 39.1% fewer host instructions in four-state mode. Processes with a `unique case` and the items of `casez` followed on the same day ([proposal and result](native-violations-proposal.md)): CVA6 took another 39.6% fewer. Parts of locals took off another 6.1%.
+
+**Results of the steps of 2026-12-26.** Host instructions per simulated cycle in native execution. Each row adds its step to the ones above it, and the output of every row is the same. Ibex runs 443,198 cycles of CoreMark, and CVA6 is measured from cycle 1,000 to 3,000.
+
+[![Ibex falls from 319 to 97 thousand host instructions per cycle, mostly with the step for flip-flops. CVA6 falls from 3,593 to 1,151 thousand, mostly with the steps for locals and for unique case.](../diagrams/p15-steps-2026-12-26.svg)](../diagrams/p15-steps-2026-12-26.svg)
+
+| After the step | Ibex, 4 states | Ibex, 2 states | CVA6, 4 states | CVA6, 2 states |
+| --- | ---: | ---: | ---: | ---: |
+| Before (`e4292011d`) | 318,717 | 313,655 | 3,592,805 | 3,805,670 |
+| [Feedback loops, arrays and calls](loop-level-functions-proposal.md) | 249,879 | 243,412 | 3,441,030 | 3,651,012 |
+| [Flip-flops](clocked-level-functions-proposal.md) | 96,975 | 90,257 | 3,327,993 | 3,539,222 |
+| [Clocks that others wait for too](shared-clock-passes-proposal.md) | 96,726 | 90,008 | 3,324,699 | 3,539,789 |
+| [Locals, counted loops, wide values](native-body-locals-proposal.md) | 96,729 | 90,080 | 2,031,147 | 2,068,859 |
+| [`unique`, `priority` and `casez`](native-violations-proposal.md) | 96,795 | 90,151 | 1,232,243 | 1,273,376 |
+| [Parts of locals](native-body-locals-proposal.md#parts-of-locals) | 96,757 | 90,080 | 1,150,515 | 1,191,778 |
+| Change | −69.6% | −71.3% | −68.0% | −68.7% |
 
 **M2.** A [single generated call](../spec/SCHEDULER_SPEC.md#one-generated-entry-for-a-closed-clock-domain-p15-m2) can handle 2–64 clocked copies on the same rising edge and a chain of combinational copies from one NBA target. The limit is 65 members in total and 64 bits per value. If the runtime cannot establish the order of effects or rule out interference, it keeps the event path.
 

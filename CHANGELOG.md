@@ -89,6 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Flip-flops keep this gain when another process waits for the same clock signal, such as a monitor with `@(posedge clk)` or a clock gate. A circuit with 1,024 registers and such a test bench needs 55.3% fewer host instructions ([result](docs/notes/shared-clock-passes-proposal.md)).
 - Native runs take processes with local variables, nested `for` loops with a known number of rounds, and concatenations, selections and conversions of values above 64 bits, which the interpreter ran before. CVA6 needs 39.1% fewer host instructions, with the same output, order and counters. Its first build of the generated code takes 8% longer ([result](docs/notes/native-body-locals-proposal.md)).
 - Native runs take processes with a `unique case`, `unique if` or `priority case`, and the items of `casez` and `casex`, which the interpreter ran before. CVA6 needs 39.6% fewer host instructions, with the same output. Such a process no longer runs again when an input changes and changes back in one time step, so that it does not repeat its violation report ([result](docs/notes/native-violations-proposal.md)).
+- Native runs take processes that assign a part of a local variable, such as `hit[i] = …`, and processes with local variables and long blocks. CVA6 needs another 6.1% fewer host instructions, with the same output ([result](docs/notes/native-body-locals-proposal.md#parts-of-locals)).
 
 ### Fixed
 

@@ -925,7 +925,7 @@ foreach(group IN ITEMS none outside clock late-clock late-monitor force second-c
 endforeach()
 # Generated bodies with locals, counted loops, wide values and the items of
 # case statements.
-foreach(group IN ITEMS loops wide match ordinary)
+foreach(group IN ITEMS loops wide match parts ordinary)
     add_test(NAME cli/native_bodies_${group}
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_native_body_tests.py
                 --kirimasim $<TARGET_FILE:kirimasim> --group ${group})
