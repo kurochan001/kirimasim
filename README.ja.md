@@ -367,7 +367,7 @@ kernel がスケジューリングと値演算を持ち、全実行層で共有�
 
 [![Ibex 上での CoreMark 1 反復の完走時間の中央値（2026 年 12 月 26 日）。4 値は kirimasim 0.7.4 native 1.5406 秒、Xezim 0.11.8 PGO + AOT 4.0368 秒、Xezim 0.11.8 JIT 4.5143 秒、kirimasim 0.7.3 native 5.0008 秒、Xezim 0.11.8 5.1937 秒、kirimasim 0.7.4 VM 15.3181 秒、Icarus 14.0 devel 48.9758 秒。2 値は Verilator 5.054 0.1039 秒、kirimasim 0.7.4 native 1.4187 秒、kirimasim 0.7.3 native 4.9323 秒、kirimasim 0.7.4 VM 15.2010 秒。](docs/diagrams/ibex-coremark-0.7.4.ja.svg)](docs/BENCHMARKS.ja.md#ibex-0-7-4)
 
-Apple M5 Max で、ビルドを除く起動から終了までの時間を各条件で 7 回測り、中央値を比較しました。すべての実行で 5 つの CRC が一致し、433,198 サイクルで完走しました。0.7.4 の実行ファイルは、アーカイブの公開前に、そのコミットから公開用と同じ手順でビルドしたものです。[測定条件、版、以前の結果](docs/BENCHMARKS.ja.md#ibex-0-7-4) · [0.7.4 が速くなった理由](docs/SPEEDUPS.ja.md#073-から-074-へ)
+Apple M5 Max で、ビルドを除く起動から終了までの時間を各条件で 7 回測り、中央値を比較しました。すべての実行で 5 つの CRC が一致し、433,198 サイクルで完走しました。0.7.4 の実行ファイルは、アーカイブの公開前に公開用と同じ手順でビルドしたもので、公開したアーカイブも同じ速さです。[測定条件、版、以前の結果](docs/BENCHMARKS.ja.md#ibex-0-7-4) · [0.7.4 が速くなった理由](docs/SPEEDUPS.ja.md#073-から-074-へ)
 
 **Ibex と CVA6 での CoreMark 実行時間（2026-12-26）**
 

@@ -66,6 +66,8 @@ Four-state native ran at 3.25× the speed of 0.7.3, with 73% fewer instructions.
 
 The warm-up runs filled the caches, so the times contain no compilation. All 84 timed full runs matched the five CRCs, firmware exit code 0 and final cycle 433,198. The one-minute load at the start and end of each accepted sample ranged from 2.72 to 8.27. Two rounds with a load above 9 were repeated. [Samples, loads and hashes](measurements/2026-12-26/ibex-coremark-0.7.4.json)
 
+On December 27 we compared the published macOS archive with that executable, native on Ibex and CVA6 in both modes and the VM on Ibex in four-state mode. The archive took 0.01% to 0.03% fewer instructions and 0.5% to 2.3% less time, which is within the variation between runs. The tables here therefore hold for the archive too. [Samples](measurements/2026-12-27/archive-0.7.4.json)
+
 <a id="cva6-0-7-4"></a>
 
 ### One CoreMark iteration on CVA6 with 0.7.4
