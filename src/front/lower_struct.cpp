@@ -547,11 +547,7 @@ Lowerer::Place Lowerer::storagePlace(Storage st) {
             p.indices = std::move(st.elem);
         } else if (ref)
             p.home = Place::Home::Ref;
-        if (const auto bound = b_.virtualRefs.find(st.var); bound != b_.virtualRefs.end()) {
-            p.virtualMember = true;
-            p.virtualHandle = bound->second.handle;
-            p.virtualSlots = bound->second.slots;
-        }
+        throughInterface(p);
         return p;
     }
     const sir::Slot& slot = design().slot(st.slot);

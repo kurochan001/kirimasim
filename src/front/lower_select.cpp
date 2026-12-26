@@ -144,6 +144,7 @@ Lowerer::Place Lowerer::arrayElementPlace(const ast::Expression& base,
             add(iv);
         }
         p.type = homeType(p);
+        throughInterface(p);
         return p;
     }
     if (design().slot(st->slot).dims.size() != st->elem.size() + indices.size())

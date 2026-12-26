@@ -1307,7 +1307,11 @@ public:
     /// place.
     void virtualSensitivityError(const VirtualRead& read, std::string_view what,
                                  slang::SourceLocation procedure);
+    /// The place of a member through a virtual interface.
     Place interfaceMember(const ast::MemberAccessExpression& member, slang::SourceLocation sl);
+    /// Gives a place in what a variable of interfaceStorage refers to the
+    /// handle and the slot in each instance.
+    void throughInterface(Place& p) const;
     void noteVirtual(sir::FrameVarId var, bool write, slang::SourceLocation sl);
     /// Branch on a virtual interface handle over the instances bound to its
     /// type: `each(identity, instance)` runs in the branch of each one, and

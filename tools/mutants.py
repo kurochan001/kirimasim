@@ -10541,6 +10541,11 @@ MUTANTS = [
     # Calls outside statements (#408).
     ("front: the object of a method is passed by its value", "src/front/lower_stmt.cpp",
      ".subroutine->isArgByRef(argument);", ".subroutine->isArgByRef(argument + 1);"),
+    # Places in what a virtual interface leads to (#410).
+    ("front: an element through a virtual interface is of no instance", "src/front/lower_select.cpp",
+     "        throughInterface(p);\n", ""),
+    ("front: a part through a virtual interface is of no instance", "src/front/lower_place.cpp",
+     "            throughInterface(p);\n", ""),
 ]
 
 

@@ -284,8 +284,19 @@ void Lowerer::noteVirtual(sir::FrameVarId var, bool write, slang::SourceLocation
     if (!write && !found->second.object) b_.virtualReads.push_back({sl, std::move(slots)});
 }
 
+void Lowerer::throughInterface(Place& p) const {
+    if (p.home != Place::Home::Ref) return;
+    const auto bound = b_.virtualRefs.find(p.frame);
+    if (bound == b_.virtualRefs.end()) return;
+    p.virtualMember = true;
+    p.virtualHandle = bound->second.handle;
+    p.virtualSlots = bound->second.slots;
+}
+
 Lowerer::Place Lowerer::interfaceMember(const ast::MemberAccessExpression& member,
                                         slang::SourceLocation sl) {
+    if (recordElement(*member.type).has_value())
+        unsupported(sl, "unpacked structure used as a whole here");
     return storagePlace(interfaceStorage(member, sl));
 }
 

@@ -273,6 +273,7 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
             }
             p.width = w;
             p.type = integral(sir::isFourState(homeType(p)), false, w);
+            throughInterface(p);
             return p;
         }
         case ast::ExpressionKind::MemberAccess: {
