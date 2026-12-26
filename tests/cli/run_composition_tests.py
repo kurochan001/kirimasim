@@ -174,7 +174,6 @@ ROW_STATEMENTS = {"ref": ("next_row(L);", step),
 DYNAMIC = "(queue( last)?|dynamic array|associative array|string key)( property)?"
 AUTOMATIC = "automatic|automatic array|ref argument|inout argument"
 PROPERTY = "property|array property|structure property|object of an (object|array)|method"
-HANDLE = "(array of a )?virtual interface( property)?"
 PARTS = ("part|bit at i|part at i|part of int|packed member|part of packed|part of element|"
          "bit of element|part of tagged member|packed tagged member|part of packed tagged|"
          "part (at i )?of union member|packed member in a union")
@@ -187,10 +186,11 @@ ILLEGAL = [
      "13.5.2: another type"),
     (DYNAMIC, ".*", f"{UPDATES}|force", "10.4.2, 10.6.2: an element of a dynamically sized array"),
     (AUTOMATIC, ".*", f"{UPDATES}|force", "6.21: an automatic variable"),
-    (f"{PROPERTY}|{HANDLE}", ".*", "force", "10.6.2: no object and no handle"),
+    (PROPERTY, ".*", "force", "10.6.2: no object"),
     (".*", PARTS, "force", "10.6.2: no part of a variable"),
     (".*", "(array|union) element at j", "force", "10.6.2: the index is constant"),
-    ("element at k|row of rows", ".*", "force", "10.6.2: the index is constant"),
+    ("element at k|array of a virtual interface|row of rows", ".*", "force",
+     "10.6.2: the index is constant"),
     # Every selection in this matrix includes a member access.
     (".*", ".*", "randomize", "18.12: the name of a variable"),
 ]
