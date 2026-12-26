@@ -10,6 +10,8 @@ with registers and feedback loops. Every design runs on the VM, natively, with
 times and their order must be those of the VM. A stimulus changes its inputs
 more than once in a time slot, before and after the Observed region, so that
 some violations are discarded and others are reported twice. The group
+`fork` puts the statements into processes that a fork starts, of which several
+can live at once and which can end before their reports are given. The group
 `ordinary` holds how each kind of body runs."""
 
 import argparse
@@ -179,6 +181,61 @@ def matrix(exe, work):
     assert not any(place == "function" for _, _, place in kept), kept
     assert any(k[1] == "function" for k in ran)
     print(f"matrix: {len(cells)} cells, {found} reports")
+
+
+FORKS = {
+    # name: declarations and processes; {s} is the statement and {j} the join
+    "statement": "always @(posedge ck) fork {s} #1; {j}",
+    "block": "always @(posedge ck) fork begin {s} #2; end begin #1; {s} end {j}",
+    "after waits": "always @(posedge ck) fork begin #1; {s} end begin @(a); {s} end {j}",
+    "nested": "always @(posedge ck) fork begin fork begin #1; {s} end {s} {j} end {j}",
+    "loop": "initial forever begin @(posedge ck); for (int i = 0; i < 3; i++) fork automatic int k = i;"
+            " begin #(k); {s} o = o ^ 4'(k); end {j} end",
+    "function": "function automatic logic [3:0] f(logic [3:0] a, b); f = 0; {f} endfunction\n"
+                "  always @(posedge ck) fork begin o = f(a, b); #1 o = f(b, a); end o = f(~a, b); {j}",
+    "task": "task automatic t(); #1; {s} endtask\n  always @(posedge ck) fork t(); begin #2 t(); end {j}",
+    "static task": "task t(); fork {s} begin #1; {s} end {j} endtask\n  always @(posedge ck) t();",
+    "own variables": "always @(posedge ck) fork begin automatic logic [3:0] a = m.a ^ 4'd1, o; {s} #1; {s} m.o = o; end {j}",
+    # The children that ended keep their reports until the Observed region.
+    "disabled": "always @(posedge ck) begin fork begin {s} #3; {s} end {s} {j} #0 disable fork; end",
+    "block disabled": "always @(posedge ck) begin : outer fork begin {s} #1; {s} end {j} end\n"
+                      "  always @(negedge ck) disable outer;",
+}
+
+
+def forks(exe, work):
+    cells = list(itertools.product(STATEMENTS, FORKS, ("join", "join_any", "join_none")))
+    random.Random(5).shuffle(cells)
+    groups = [cells[i:i + 39] for i in range(0, len(cells), 39)]
+
+    def one(n):
+        place = work / f"fork-{n}"
+        place.mkdir(parents=True)
+        text = ["module top;\n  logic ck = 0;\n  logic [3:0] a = 0, b = 0;\n  event late;\n",
+                f"  logic [3:0] o [{len(groups[n])}];\n"]
+        text += [f"  m{k} u{k}(ck, a, b, o[{k}]);\n" for k in range(len(groups[n]))]
+        text += ["  function automatic void show(int i);\n    $write(\"%0d\", i);\n",
+                 f"    for (int k = 0; k < {len(groups[n])}; k++) $write(\" %h\", o[k]);\n    $display();\n  endfunction\n",
+                 STIMULUS, "  initial #400 $finish;\nendmodule\n"]
+        for k, (statement, shape, join) in enumerate(groups[n]):
+            body = FORKS[shape].replace("{s}", STATEMENTS[statement].format(t="o", n="="))
+            body = body.replace("{f}", STATEMENTS[statement].format(t="f", n="=")).replace("{j}", join)
+            body = body.replace("m.a", f"m{k}.a").replace("m.o", f"m{k}.o")
+            text.append(f"module m{k}(input logic ck, input logic [3:0] a, b, output logic [3:0] o);\n  {body}\nendmodule\n")
+        (place / "model.sv").write_text("".join(text))
+        found, native = 0, 0
+        for state in (4, 2):
+            reports, rows = tiers(exe, place, "model.sv", state)
+            found += len(reports)
+            silent = {cell for k, cell in enumerate(groups[n])
+                      if not any(re.search(rf"\[top\.u{k}[. ]", line) for line in reports)}
+            assert {cell[0] for cell in silent} <= {"default", "unique0 case", "unique0 if"}, (silent, state, str(place))
+            native += sum(bool(row["native_calls"]) and "fork" in row["name"] for row in rows)
+        return found, native
+    with ThreadPoolExecutor(3) as pool:
+        found, native = map(sum, zip(*pool.map(one, range(len(groups)))))
+    assert native > 100, native
+    print(f"fork: {len(cells)} cells, {found} reports, {native} forked bodies in C++")
 
 
 def network(seed):
@@ -353,7 +410,7 @@ endmodule
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kirimasim", required=True)
-    parser.add_argument("--group", required=True, choices=("matrix", "random", "ordinary", "control"))
+    parser.add_argument("--group", required=True, choices=("matrix", "fork", "random", "ordinary", "control"))
     parser.add_argument("--first", type=int, default=0)
     parser.add_argument("--count", type=int, default=16)
     parser.add_argument("--work", type=Path)
@@ -363,6 +420,8 @@ def main():
         work = (args.work or Path(temporary)).resolve()
         if args.group == "matrix":
             matrix(exe, work)
+        elif args.group == "fork":
+            forks(exe, work)
         elif args.group == "random":
             networks(exe, work, range(args.first, args.first + args.count))
         elif args.group == "control":

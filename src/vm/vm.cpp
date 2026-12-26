@@ -2224,8 +2224,15 @@ private:
         auto& vm = *static_cast<Interpreter*>(host);
         if (process >= vm.violators_.size() || site >= vm.violationSites_.size())
             return KIRIMA_ERROR;
+        auto owner = vm.violators_[process];
+        if (owner == kernel::kNone) {
+            // A process of a fork: each start has its own, and the body that
+            // reports is the one that runs.
+            if (!vm.running_ || vm.running_->process.index() != process) return KIRIMA_ERROR;
+            owner = vm.running_->kernelId;
+        }
         try {
-            vm.queueViolation(vm.violators_[process], *vm.violationSites_[site]);
+            vm.queueViolation(owner, *vm.violationSites_[site]);
         } catch (const std::bad_alloc&) {
             vm.sched_.outOfMemory();
             return KIRIMA_STOP;
@@ -2624,7 +2631,7 @@ private:
     }
     std::deque<Frame> frames_;                       ///< A deque, so that frames never move.
     std::vector<const sir::Instr*> violationSites_;  ///< By number (sir::violationSites).
-    std::vector<kernel::ProcessId> violators_;       ///< By SIR process.
+    std::vector<kernel::ProcessId> violators_;       ///< By SIR process; none for a fork's.
     /// The processes process.self has given objects for, by object identity
     /// (SIR_SPEC.md 7.7): the frame until its record is released, and what
     /// the process ended with. Identities are never reused.

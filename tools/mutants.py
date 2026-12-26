@@ -1786,6 +1786,8 @@ MUTANTS = [
     ('vm: an unknown condition picks the first string', 'src/kernel/run_policy.cpp',
      'return strings.get(yes.a) == strings.get(no.a) ? yes : W4{};',
      'return yes;'),
+    ("violations: one of a fork's process belongs to the first process", "src/vm/vm.cpp",
+     "owner = vm.running_->kernelId;", "owner = kernel::ProcessId{0};"),
     ("vm: a violation report names the process's instance", "src/vm/vm.cpp",
      "        line += ops[2].text;\n        line += \" @ \";",
      "        line += d_.instance(d_.processes.front().instance).scopeName;\n"
@@ -3761,8 +3763,7 @@ MUTANTS = [
      'member() << "," << functions_.violations.at(&in)',
      'member() << "," << functions_.violations.at(&in) / 2'),
     ("violations: a generated body names another process", "src/vm/vm.cpp",
-     'vm.queueViolation(vm.violators_[process], *vm.violationSites_[site]);',
-     'vm.queueViolation(vm.violators_[process / 2], *vm.violationSites_[site]);'),
+     'auto owner = vm.violators_[process];', 'auto owner = vm.violators_[process / 2];'),
     ("violations: a site switched off reports from generated code", "src/vm/vm.cpp",
      '        sched_.deferReport(process, std::move(line),\n                           ops.size() > 3 ? ',
      '        sched_.deferReport(process, std::move(line),\n                           false ? '),

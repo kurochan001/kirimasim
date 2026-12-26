@@ -955,7 +955,7 @@ foreach(group IN ITEMS matrix random limits report)
     set_tests_properties(cli/shared_bodies_${group} PROPERTIES LABELS Cli)
 endforeach()
 # Violations of unique, unique0 and priority found by generated code.
-foreach(group IN ITEMS matrix random control ordinary)
+foreach(group IN ITEMS matrix fork random control ordinary)
     add_test(NAME cli/native_violations_${group}
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_native_violation_tests.py
                 --kirimasim $<TARGET_FILE:kirimasim> --group ${group})
