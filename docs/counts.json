@@ -1,5 +1,5 @@
 {
-  "measured": "2026-11-22",
+  "measured": "2026-12-26",
   "ctest": {
     "total": 29050,
     "passed": 29050,
@@ -19,7 +19,7 @@
     "total": 344,
     "icarus_build": "14.0 devel, 04cc493",
     "linux": {
-      "kirimasim": 269,
+      "kirimasim": 276,
       "icarus": 211
     },
     "macos": {
@@ -27,7 +27,7 @@
       "icarus": 210
     },
     "measured": {
-      "linux": "2026-12-19",
+      "linux": "2026-12-26",
       "macos": "2026-12-25"
     }
   },

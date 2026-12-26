@@ -263,7 +263,7 @@ The recorded dev run has **29,050 / 29,050 tests passing**, 0 skipped and 0 fail
 
 See the [December 21 checks on `main`](docs/VALIDATION.md#main-2026-12-21) and [open issues](docs/notes/composition-proposal.md#follow-up-work). External suites have separate totals.
 
-- [sv-tests](docs/VALIDATION_COUNTS.md) passed 269 of 344 tests on Linux (2026-12-19) and 276 on macOS (2026-12-25).
+- [sv-tests](docs/VALIDATION_COUNTS.md) passed 276 of 344 tests on Linux (2026-12-26) and on macOS (2026-12-25).
 - The [UVM 2020.3.2 nightly run](https://github.com/kurochan001/kirimasim-uvm-tests/blob/5a58097a7837917db97dfefd4899d87418aa3cdd/README.md) on 2026-12-17 (kirimasim `00e538d1`, suite `6be5a23`, DPI disabled) matched **2,277 of 2,826 expectations (80.6%)**, including 2,178 matching runs and 99 expected rejections. The suite attributed 314 mismatches to the library implementation and 65 to differences in interpretation. The 170 unsupported cases include 61 requiring DPI. See the [latest nightly results](https://github.com/kurochan001/kirimasim-uvm-tests/blob/results/README.md) for classifications and run settings.
 
 Release has one additional default event-limit test. Full local CI checks

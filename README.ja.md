@@ -244,7 +244,7 @@ CTest・固定母集団・機能プローブは数える単位が異なるため
 
 開発版の[12 月 21 日の検証結果](docs/VALIDATION.ja.md#main-2026-12-21)と[今後の課題](docs/notes/composition-proposal.ja.md#今後の課題)を参照してください。外部テストは別に集計しています。
 
-- [sv-tests](docs/VALIDATION_COUNTS.ja.md) は、344 件中、Linux（2026-12-19）で 269 件、macOS（2026-12-25）で 276 件に合格しました。
+- [sv-tests](docs/VALIDATION_COUNTS.ja.md) は、Linux（2026-12-26）と macOS（2026-12-25）のどちらでも、344 件中 276 件に合格しました。
 - [UVM 2020.3.2 の夜間実行](https://github.com/kurochan001/kirimasim-uvm-tests/blob/5a58097a7837917db97dfefd4899d87418aa3cdd/README.ja.md)（2026-12-17、kirimasim `00e538d1`、試験群 `6be5a23`、DPI 無効）では **2,826 件中 2,277 件（80.6%）** が期待値と一致しました。内訳は実行結果の一致 2,178 件、期待どおりの拒否 99 件です。不一致 379 件の内訳はライブラリ実装 314 件、規格解釈 65 件です。未対応 170 件には DPI 必須の 61 件を含みます。[最新の夜間結果](https://github.com/kurochan001/kirimasim-uvm-tests/blob/results/README.ja.md)で分類と実行条件を確認できます。
 
 releaseは既定のイベント上限の検査が1件多くなります。local CIは、pushの前に毎回
