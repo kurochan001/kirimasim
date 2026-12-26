@@ -692,6 +692,18 @@ add_test(NAME cli/vpi_instances
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_instances PROPERTIES LABELS Cli TIMEOUT 180)
 
+# IEEE 1800-2023 37.80, 38.36.3: the callbacks of an object and of the scope.
+add_test(NAME cli/vpi_callback_objects
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_callback_objects_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_callback_objects PROPERTIES LABELS Cli TIMEOUT 180)
+
+# IEEE 1800-2023 37.42: the properties of calls.
+add_test(NAME cli/vpi_calls
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_calls_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_calls PROPERTIES LABELS Cli TIMEOUT 180)
+
 # IEEE 1800-2023 37.83: the attributes of the source.
 add_test(NAME cli/vpi_attributes
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_attributes_tests.py

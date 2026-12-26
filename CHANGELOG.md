@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `vpi_handle(vpiCallback, object)` gives the callback of a signal, a terminal, an expression, a statement or a time queue, and `vpi_iterate(vpiCallback, NULL)` no longer lists the callbacks that wait in the time queue (37.80, #417). `vpi_register_cb` accepts `cbInteractiveScopeChange`, and the interactive scope can be any named scope (38.36.3, 38.4, #418).
+- Calls that VPI finds in the source, such as the arguments of a call, have `vpiFuncType`, `vpiUserDefn` and, for the routines of an application, `vpiUserSystf` (37.42, #419).
 - `always_comb` and `always_latch` that read a two-state member of a packed structure with four-state members no longer run again when stored x or z bits of the member become 0, as its value stays 0 (7.2.1, 9.2.2.2.1; #384). `always @*` waits for the whole structure and still runs.
 - An entry that comes or goes at an end of a queue or of an associative array takes the same time whatever the size. Before, the time to fill or empty one grew with the square of its entries. 100,000 entries take 84% to 97% fewer instructions, and keys in scattered order 69% fewer (#396).
 - The literal arguments of a system task of an application have the kind of constant that the source writes: `vpiConstType` and the format of the value are decimal, octal, hexadecimal or time, no longer always binary or real (37.59, 38.15; #405).

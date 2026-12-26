@@ -4095,7 +4095,7 @@ MUTANTS = [
     ("VPI registration data: lose the per-call pointer", "src/kernel/vpi_api.cpp",
      "site->userData = data;", "site->userData = data ? nullptr : data;"),
     ("VPI registration data: list removed callbacks", "src/kernel/vpi_api.cpp",
-     "if (!cb->live || !cb->handle) continue;", "if (!cb->handle) continue;"),
+     "if (!cb.live || !cb.handle) continue;", "if (!cb.handle) continue;"),
     ("VPI registration data: sign extend time results", "src/kernel/vpi_api.cpp",
      "type = {.width = 64, .four = true};",
      "type = {.width = 64, .four = true, .signedValue = true};"),
@@ -10601,6 +10601,23 @@ MUTANTS = [
     # Annex E (O16, #416).
     ("front: a delay mode is ignored without a word", "src/front/lower.cpp",
      'case S::DelayModePathDirective: return "delay_mode_path";', ""),
+    # The callbacks of an object and of the interactive scope (37.80, 38.36.3).
+    ("VPI: the callbacks of a time in the queue are unrelated to it", "src/kernel/vpi_api.cpp",
+     "!target && !waiting[i])", "!target)"),
+    ("VPI: vpi_handle gives the last callback of an object", "src/kernel/vpi_api.cpp",
+     "return found.empty() ? vpiHandle{} : found.front();",
+     "return found.empty() ? vpiHandle{} : found.back();"),
+    ("VPI: an object has the callbacks of every object", "src/kernel/vpi_api.cpp",
+     "reference ? target && sameReference(h, reference, target)", "reference ? target != nullptr"),
+    ("VPI: a change of the interactive scope is told to nobody", "src/kernel/vpi_api.cpp",
+     "            x.action(cbInteractiveScopeChange, scope);\n", ""),
+    # The calls of the object model (37.42).
+    ("VPI: a call of the source has no registration", "src/kernel/vpi_api.cpp",
+     "return found == h.routines.end() ? nullptr : &*found;", "return nullptr;"),
+    ("front: a built-in method is a user's", "src/front/object_model.cpp",
+     "            number(row, vpi::UserDefn, 0);\n", "            number(row, vpi::UserDefn, 1);\n"),
+    ("front: a call has no type of function", "src/front/object_model.cpp",
+     "if (!task && !method) number(row, vpi::FuncType, functionType(*e.type));", ""),
     # The attributes of the source (37.83).
     ("front: an instance loses the attributes of its definition", "src/front/object_model.cpp",
      "            attributes(row, child->getDefinition(), true);\n",

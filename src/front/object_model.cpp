@@ -1801,6 +1801,7 @@ private:
         text(row, vpi::Decompile, decompile(e));
         if (!task && (e.type->isIntegral() || e.type->isFloating()))
             number(row, vpi::Size, e.type->getBitWidth());
+        if (!task && !method) number(row, vpi::FuncType, functionType(*e.type));
         // Each keeps its place, which a handle of the running call goes by.
         for (const auto* argument : given) {
             const auto written = expression(actual(argument), scope);
@@ -1813,11 +1814,13 @@ private:
         if (const auto* with = withOf(e)) link(row, vpi::With, expression(*with, scope));
         if (!e.isSystemCall()) {
             const auto& routine = *std::get<0>(e.subroutine);
+            if (method) number(row, vpi::UserDefn, !routine.flags.has(ast::MethodFlags::BuiltIn));
             link(row, 0,
                  declared(routine, routine.subroutineKind == ast::SubroutineKind::Task
                                        ? vpi::Task
                                        : vpi::Function));
-        }
+        } else if (method)
+            number(row, vpi::UserDefn, 0);
         // 37.42: a system call has a name; another call only its label.
         if (system) {
             rows_[row].name = name;
@@ -3721,22 +3724,26 @@ private:
         link(row, vpi::Rhs, expression(symbol.getInitializer(), scope));
         link(scope, 0, row);
     }
-    /// What a function gives (37.41).
-    void result(Row row, const ast::SubroutineSymbol& routine) {
-        if (routine.subroutineKind == ast::SubroutineKind::Task) return;
-        const auto& type = routine.getReturnType();
+    /// vpiFuncType of a function that gives a type, and of a call of it (37.41, 37.42).
+    static int functionType(const ast::Type& type) {
         const auto& shape = type.getCanonicalType();
         const auto* whole = shape.as_if<ast::PredefinedIntegerType>();
         using I = ast::PredefinedIntegerType;
-        number(row, vpi::FuncType,
-               shape.isFloating()                                  ? vpi::RealFunc
+        return shape.isFloating()                                  ? vpi::RealFunc
                : whole != nullptr && whole->integerKind == I::Time ? vpi::TimeFunc
                : whole != nullptr &&
                        (whole->integerKind == I::Integer || whole->integerKind == I::Int)
                    ? vpi::IntFunc
                : !shape.isIntegral() ? vpi::OtherFunc
                : shape.isSigned()    ? vpi::SizedSignedFunc
-                                     : vpi::SizedFunc);
+                                     : vpi::SizedFunc;
+    }
+    /// What a function gives (37.41).
+    void result(Row row, const ast::SubroutineSymbol& routine) {
+        if (routine.subroutineKind == ast::SubroutineKind::Task) return;
+        const auto& type = routine.getReturnType();
+        const auto& shape = type.getCanonicalType();
+        number(row, vpi::FuncType, functionType(type));
         number(row, vpi::Signed, shape.isIntegral() ? shape.isSigned() : shape.isFloating());
         if (shape.isIntegral() || shape.isVoid())
             number(row, vpi::Size, shape.isVoid() ? 0 : shape.getBitWidth());

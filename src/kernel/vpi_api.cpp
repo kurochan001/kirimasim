@@ -346,6 +346,18 @@ Host::Site* systemCallSite(Host& h, vpiHandle handle) {
     }
     return &h.sites[object->site];
 }
+/// The registration that a call of a system task or function runs (37.42),
+/// whether the call is running or only one of the source. Null for others.
+const Host::Routine* routineOf(Host& h, const Host::Object& call) {
+    if (call.kind == Kind::Call) return &h.routines[h.sites[call.site].routine];
+    const auto* source = h.modelOf(call);
+    if (!source || (source->type != vpiSysFuncCall && source->type != vpiSysTaskCall))
+        return nullptr;
+    const auto found = std::ranges::find_if(h.routines, [&](const Host::Routine& routine) {
+        return routine.handle && routine.description.name == source->name;
+    });
+    return found == h.routines.end() ? nullptr : &*found;
+}
 }  // namespace
 
 extern "C" void* vpi_get_userdata(vpiHandle handle) {
@@ -366,13 +378,13 @@ extern "C" void vpi_get_systf_info(vpiHandle handle, p_vpi_systf_data data) {
     checked<int>(0, [&](Host& h) {
         const auto* object = h.get(handle);
         if (!object) return 0;
-        if (!data || (object->kind != Kind::Routine && object->kind != Kind::Call)) {
+        const auto* routine =
+            object->kind == Kind::Routine ? &h.routines[object->site] : routineOf(h, *object);
+        if (!data || !routine) {
             h.fail("VPI system routine query needs a registration or call and an output record");
             return 0;
         }
-        const auto index =
-            object->kind == Kind::Call ? h.sites[object->site].routine : object->site;
-        *data = h.routines[index].data;
+        *data = routine->data;
         return 1;
     });
 }
@@ -458,6 +470,31 @@ extern "C" vpiHandle vpi_handle_by_name(PLI_BYTE8* name, vpiHandle scope) {
         return h.handleOf(std::move(path));
     });
 }
+namespace {
+/// The live callbacks of an object (37.80), or with none those that neither an
+/// object nor a time of the queue leads to.
+std::vector<vpiHandle> callbacksOf(Host& h, vpiHandle reference) {
+    std::vector<vpiHandle> found;
+    const auto* source = reference ? h.get(reference) : nullptr;
+    const bool queue = source && source->kind == Kind::TimeQueue;
+    std::vector<bool> waiting(h.callbacks.size());
+    if (!reference || queue)
+        for (const auto& row : h.context.scheduler().queuedTimes())
+            if (row.callback < waiting.size() && (!queue || row.ticks == source->ticks)) {
+                waiting[row.callback] = true;
+                if (queue) found.push_back(h.callbacks[row.callback]->handle);
+            }
+    if (queue) return found;
+    for (std::size_t i = 0; i < h.callbacks.size(); ++i) {
+        const auto& cb = *h.callbacks[i];
+        if (!cb.live || !cb.handle) continue;
+        const auto target = cb.data.obj;
+        if (reference ? target && sameReference(h, reference, target) : !target && !waiting[i])
+            found.push_back(cb.handle);
+    }
+    return found;
+}
+}  // namespace
 extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {
         if (relation == vpiActiveTimeFormat && !reference) return h.timeFormatHandle();
@@ -468,6 +505,11 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
             }
             return h.sites[h.stack.back()->site].handle;
         }
+        if (relation == vpiCallback && reference) {
+            // 37.80 draws one; vpi_iterate gives every one.
+            const auto found = callbacksOf(h, reference);
+            return found.empty() ? vpiHandle{} : found.front();
+        }
         if (const auto target = h.runningRelation(reference, relation)) return *target;
         if (reference) {
             const auto* object = h.get(reference);
@@ -476,8 +518,8 @@ extern "C" vpiHandle vpi_handle(PLI_INT32 relation, vpiHandle reference) {
                 h.fail("unsupported VPI handle relation");
                 return vpiHandle{};
             }
-            if (relation == vpiUserSystf && object->kind == Kind::Call)
-                return h.routines[h.sites[object->site].routine].handle;
+            if (relation == vpiUserSystf)
+                if (const auto* routine = routineOf(h, *object)) return routine->handle;
             if (relation == vpiUse && object->kind == Kind::Iterator) return object->parent;
             if (object->timing) return timingHandle(h, relation, *object);
             if (const auto target = h.modelRelation(reference, relation)) return *target;
@@ -631,7 +673,7 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
             h.fail("unsupported VPI iteration for this parent");
             return vpiHandle{};
         };
-        auto modelled = h.runningItems(parent, kind);
+        auto modelled = kind == vpiCallback ? callbacksOf(h, parent) : h.runningItems(parent, kind);
         if (source && source->kind == Kind::Running && !modelled) return unsupported();
         if (source && !modelled) modelled = h.modelItems(parent, kind);
         if (source && !modelled) modelled = h.connections(parent, kind);
@@ -663,18 +705,6 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
                 queue.info.unit = h.precision;
                 queue.ticks = row.ticks;
                 iterator.items.push_back(h.add(std::move(queue)));
-            }
-        } else if (kind == vpiCallback && source && source->kind == Kind::TimeQueue) {
-            for (const auto& row : h.context.scheduler().queuedTimes()) {
-                if (row.ticks == source->ticks && row.callback < h.callbacks.size())
-                    iterator.items.push_back(h.callbacks[row.callback]->handle);
-            }
-        } else if (kind == vpiCallback) {
-            for (const auto& cb : h.callbacks) {
-                if (!cb->live || !cb->handle) continue;
-                const auto target = cb->data.obj;
-                if (parent ? target && sameReference(h, parent, target) : !target)
-                    iterator.items.push_back(cb->handle);
             }
         } else if (source && source->timing) {
             // The terms of a path (37.39); nothing else iterates from a
@@ -1021,9 +1051,11 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
         }
         if (object->kind == Kind::Call) {
             if (property == vpiUserDefn) return 1;
-            if (property == vpiFuncType && object->info.kind == vpiSysFuncCall)
-                return h.routines[h.sites[object->site].routine].data.sysfunctype;
         }
+        if (property == vpiFuncType)
+            if (const auto* routine = routineOf(h, *object);
+                routine && routine->data.type == vpiSysFunc)
+                return routine->data.sysfunctype;
         if (object->kind == Kind::Routine || object->kind == Kind::Callback) {
             if (property == vpiType)
                 return object->kind == Kind::Routine ? vpiUserSystf : vpiCallback;
@@ -2196,10 +2228,10 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
             data = &request;
         }
         // Time callbacks ignore the value descriptor entirely (38.36.2).
-        const bool action = data->reason == cbSignal || data->reason == cbError ||
-                            data->reason == cbPLIError || data->reason == cbTchkViolation ||
-                            data->reason == cbUnresolvedSystf ||
-                            Host::assertionSystemReason(data->reason);
+        const bool action =
+            data->reason == cbSignal || data->reason == cbError || data->reason == cbPLIError ||
+            data->reason == cbTchkViolation || data->reason == cbUnresolvedSystf ||
+            data->reason == cbInteractiveScopeChange || Host::assertionSystemReason(data->reason);
         const bool timed = data->reason == cbNextSimTime || Host::callbackRegion(data->reason);
         const bool statement = h.aboutStatement(*data);
         if (h.aboutRunning(*data)) return h.registerRunning(*data);
@@ -2269,6 +2301,7 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                 }
                 break;
             case cbTchkViolation:
+            case cbInteractiveScopeChange:
             case cbUnresolvedSystf:
             case cbError:
             case cbPLIError: break;
@@ -2610,12 +2643,12 @@ PLI_INT32 control(PLI_INT32 operation, va_list& args) {
         if (operation == vpiSetInteractiveScope) {
             const auto scope = va_arg(args, vpiHandle);
             auto* selected = x.get(scope);
-            if (!selected || selected->kind != Kind::Object ||
-                (!instanceType(selected->info.kind) && selected->info.kind != vpiGenScope)) {
-                x.fail("VPI interactive scope requires a module or generate scope");
+            if (!selected || selected->kind != Kind::Object || !scopeType(selected->info.kind)) {
+                x.fail("the VPI interactive scope is a named scope of the design");
                 return 0;
             }
             x.interactiveScope = scope;
+            x.action(cbInteractiveScopeChange, scope);
             return 1;
         }
         if (const auto done = x.controlAssertion(operation, args)) return *done;
