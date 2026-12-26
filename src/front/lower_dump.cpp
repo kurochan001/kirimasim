@@ -62,8 +62,8 @@ std::optional<DumpShape> dumpShape(const ast::Type& type) {
     }
     // One packed range of bits as declared; any other type wider than a
     // bit, [width-1:0].
-    if (t.kind == ast::SymbolKind::PackedArrayType) {
-        const auto& p = t.as<ast::PackedArrayType>();
+    if (base.kind == ast::SymbolKind::PackedArrayType) {
+        const auto& p = base.as<ast::PackedArrayType>();
         if (p.elementType.getCanonicalType().kind == ast::SymbolKind::ScalarType)
             s.range =
                 "[" + std::to_string(p.range.left) + ":" + std::to_string(p.range.right) + "]";

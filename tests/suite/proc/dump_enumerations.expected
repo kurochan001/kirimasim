@@ -1,0 +1,47 @@
+$date
+$end
+$version
+	$dumpfile("d.vcd")
+$end
+$timescale
+	1 ns
+$end
+$scope module top $end
+$var reg 4 ! down [7:4] $end
+$var reg 4 " rising [0:3] $end
+$var reg 4 # below [1:-2] $end
+$var reg 1 $ one [3:3] $end
+$var reg 1 % scalar $end
+$var integer 32 & plain [31:0] $end
+$var reg 4 ' named [6:3] $end
+$var reg 8 ( both [7:0] $end
+$var wire 4 ) driven [6:3] $end
+$scope fork us $end
+$var reg 4 * held [6:3] $end
+$upscope $end
+$upscope $end
+$enddefinitions $end
+#0
+$dumpvars
+b1100 !
+b1 "
+b1101 #
+0$
+0%
+b1 &
+b1001 '
+b10010110 (
+b1001 )
+b1001 *
+$end
+#1
+b11 !
+b10 "
+b10 #
+1$
+1%
+b10 &
+b110 '
+b1100110 (
+b110 )
+b110 *

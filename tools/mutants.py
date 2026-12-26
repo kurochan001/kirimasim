@@ -4356,8 +4356,8 @@ MUTANTS = [
     ("kernel: --wave-glitches writes an event once a time slot", "src/kernel/sim.cpp",
      "    if (ctx_.dump().glitches()) ctx_.dump().triggered(e.index(), time_);  // --wave-glitches\n", ""),
     ("front: a declared packed range is dumped as [width-1:0]", "src/front/lower_dump.cpp",
-     "    if (t.kind == ast::SymbolKind::PackedArrayType) {",
-     "    if (t.kind == ast::SymbolKind::PackedArrayType && false) {"),
+     "    if (base.kind == ast::SymbolKind::PackedArrayType) {",
+     "    if (base.kind == ast::SymbolKind::PackedArrayType && false) {"),
     ("front: a dumped scope keeps the backslash of its escaped name (5.6.1, #147)",
      "src/front/lower_dump.cpp",
      "            name = dumpName(std::string_view(path).substr(outer.size() + 1));",
@@ -10552,6 +10552,10 @@ MUTANTS = [
     ("front: a constant element through a virtual interface is one of run time",
      "src/front/lower_interface.cpp", "    if (!fixed.empty()) q.elem =",
      "    if (q.indices.empty()) q.elem ="),
+    # The bounds of an enumeration in a waveform (#411).
+    ("front: an enumeration loses the bounds of its base type in a waveform",
+     "src/front/lower_dump.cpp", "    if (base.kind == ast::SymbolKind::PackedArrayType) {\n",
+     "    if (t.kind == ast::SymbolKind::PackedArrayType) {\n"),
 ]
 
 

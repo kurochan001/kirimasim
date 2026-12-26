@@ -432,6 +432,46 @@ def types_test():
     return name, lines, vcd.lines, []
 
 
+# (name, declaration, VCD type, size, range, values, new values). An
+# enumeration has the type, the size and the bounds of its base type.
+ENUMERATIONS = [
+    ("down", "enum logic [7:4] {D0 = 4'b0011, D1 = 4'b1100} down = D1;", "reg", 4, "[7:4]",
+     ["1100", "11"], "down = D0;"),
+    ("rising", "enum bit [0:3] {U0, U1, U2} rising = U1;", "reg", 4, "[0:3]",
+     ["1", "10"], "rising = U2;"),
+    ("below", "enum logic signed [1:-2] {N0 = -4'sd3, N1 = 4'sd2} below = N0;", "reg", 4, "[1:-2]",
+     ["1101", "10"], "below = N1;"),
+    ("one", "enum logic [3:3] {S0, S1} one = S0;", "reg", 1, "[3:3]", ["0", "1"], "one = S1;"),
+    ("scalar", "enum logic {C0, C1} scalar = C0;", "reg", 1, "", ["0", "1"], "scalar = C1;"),
+    ("plain", "enum {E0, E1, E2} plain = E1;", "integer", 32, "[31:0]",
+     [bits(1, 32), bits(2, 32)], "plain = E2;"),
+    ("named", "typedef logic [6:3] nibble_t; typedef enum nibble_t {T0 = 4'd9, T1 = 4'd6} state_t; "
+              "state_t named = T0;", "reg", 4, "[6:3]", ["1001", "110"], "named = T1;"),
+    ("both", "state_t [1:0] both = {T0, T1};", "reg", 8, "[7:0]",
+     ["10010110", "1100110"], "both = {T1, T1};"),
+    ("driven", "wire state_t driven; assign driven = named;", "wire", 4, "[6:3]",
+     ["1001", "110"], ""),
+]
+
+
+def enumerations_test():
+    name = "dump_enumerations"
+    lines = header(name, "the VCD type, size and range of an enumeration are those of its base "
+                         "type (6.19, 21.7.2.3, 21.7.5)", "6.19 21.7.2.3 21.7.5")
+    lines += ["module top;"] + [f"  {t[1]}" for t in ENUMERATIONS]
+    lines += ["  struct { state_t held; } us = '{T0};"]
+    lines += [SHOW, "  initial begin", '    $dumpfile("d.vcd");', "    $dumpvars(0, top);"]
+    lines += ["    #1 " + " ".join(t[6] for t in ENUMERATIONS if t[6]) + " us.held = T1;",
+              "    #1 show_vcd;", "  end", "endmodule"]
+    variables = [Var(n, vt, size, rng, values) for n, _, vt, size, rng, values, _ in ENUMERATIONS]
+    top = Scope("module", "top", variables,
+                [Scope("fork", "us", [Var("held", "reg", 4, "[6:3]", ["1001", "110"])])])
+    vcd = Vcd(top, choose(top, [(0, ["top"], [])]), '$dumpfile("d.vcd")')
+    vcd.section("$dumpvars", 0, 0)
+    vcd.changes(1, 1)
+    return name, lines, vcd.lines, []
+
+
 # --- control: when the tasks take effect ---------------------------------------
 
 LATE = {"$dumpvars": "dumping started at an earlier time; the call is ignored",
@@ -569,7 +609,7 @@ def files():
     tests = [names_test(c, "initial") for c in NAMES]
     tests += [names_test(c, k) for k in CONTAINERS[1:] for c in NAMES
               if c[0] in NAMES_IN_EVERY_CONTAINER]
-    tests += [types_test(), control_test(), limit_test(), wave_test(), wave_scope_test(),
+    tests += [types_test(), enumerations_test(), control_test(), limit_test(), wave_test(), wave_scope_test(),
               wave_glitches_test()]
     out = {}
     for name, lines, stdout, stderr in tests:
