@@ -406,7 +406,8 @@ def check_assertion_lines(exe, work, run):
     for kind, form in kinds.items():
         container = 'module' if kind == 'generate' else kind
         # A program has neither an always nor a deferred assertion item (24.3, A.1.7).
-        procedures = [] if kind == 'program' else [
+        # It keeps the simulation going for the four edges: no assertion does (24.3).
+        procedures = ['initial #8;'] if kind == 'program' else [
             'always @(posedge clk) assert property (a |-> b);', 'd: assert #0 (a);']
         for name, statement in concurrent.items():
             for label in ('', 'l: '):
@@ -418,9 +419,8 @@ def check_assertion_lines(exe, work, run):
                          '  function automatic void hits(); endfunction', '  ' + form.format(body),
                          *procedures, '  initial assert property (@(posedge clk) a);',
                          f'end{container}']
-                want = [('initial', [1])]
-                if procedures:
-                    want += [('always', [5, 4]), ('#0', [1])]
+                want = [('initial', [1, 1])] if kind == 'program' else [
+                    ('initial', [1]), ('always', [5, 4]), ('#0', [1])]
                 if name != 'restrict':
                     want.append(('ACT', [4]))
                 expected[f'top.i_{unit}'] = sorted(want)

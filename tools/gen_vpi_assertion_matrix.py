@@ -355,7 +355,9 @@ CONTENTS = [sequences, properties, asserted_sequences, asserted_properties, form
 # where: the text before and after, the name of the scope.
 PLACES = {'module': ('', '', 'top'),
           'interface': ('interface held;', 'endinterface', 'top.u'),
-          'program': ('program held;', 'endprogram', 'top.u'),
+          # Its initial procedures end before the calls below, and with the last of
+          # them the simulation (24.3).
+          'program': ('program held;', 'initial #3;\nendprogram', 'top.u'),
           'package': ('package pack;', 'endpackage', 'pack::'),
           'unit': ('', '', '$unit::'),
           'generate': ('if (1) begin : g', 'end', 'top.g')}
