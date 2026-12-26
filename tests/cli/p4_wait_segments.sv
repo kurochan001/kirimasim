@@ -56,8 +56,8 @@ module top;
     order = {order[59:0], 4'h4};
   end
 
-  // A named-event wait and its continuation stay on the VM; the delay after
-  // it continues in generated code.
+  // The VM registers the wait on the named event; its continuation and the
+  // delay after it run in generated code.
   initial begin : named
     @ev;
     order = {order[59:0], 4'h5};
@@ -69,7 +69,7 @@ module top;
     #4 ->ev;
   end
 
-  // A function call keeps only its own segment on the VM.
+  // A function call in generated code.
   initial begin : calls
     automatic logic [7:0] v = src;
     #4;
@@ -81,7 +81,7 @@ module top;
     order = {order[59:0], 4'h8};
   end
 
-  // A loop without a wait keeps only the segment that holds it on the VM.
+  // A loop without a wait in generated code.
   initial begin : spin
     automatic int k = 0;
     #5;
