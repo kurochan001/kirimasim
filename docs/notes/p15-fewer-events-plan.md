@@ -154,6 +154,8 @@ On 2026-12-19 the maintainer asked for an analysis of how Verilator and Xezim ga
 
 **S2 after its count (2026-12-26):** not continued now. `--state=2` never tests an input for X or Z, so it bounds the gain from above. On Ibex, 0.7.3 took 1.3% fewer instructions and 2.6% less time with it ([details](loop-level-functions-proposal.md#8-the-count-for-trial-s2)). CVA6 was not counted.
 
+**S3 to S5 after their counts (2026-12-26):** none is built. S4 is worth a trial: 53% of the SIR instructions of CVA6 are in bodies that repeat with other signals. The work that S3 and S5 could save is at most 7% and 11% of the time on Ibex. The [exit record](p15-exit.md#trials-of-ideas-from-other-simulators) has the counts.
+
 ### Why these five
 
 - **S1 changes no meaning**, so it is the cheapest trial. Verilator's guide gives 5–15% as typical for the compiler's profile-guided optimization. Xezim's documents show how much the training matters: 14.6% less time when the profile came from the measured run itself, and 0.3–0.7% fewer instructions on CoreMark (12% on a loop-heavy memory model) with the bundled training. The ESSENT paper gained 2.86–2.99× on one processor, and 1.02–1.13× on two others, mainly by telling the compiler which branches are rare: the code in frequent use then fitted the cache. A profile gives the compiler this information.

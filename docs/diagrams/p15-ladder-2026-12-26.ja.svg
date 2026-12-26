@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" role="img" aria-labelledby="title description" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">Ibex と、はしごの各段</title>
+  <desc id="description">1 サイクルあたりのホスト命令数の対数目盛。kirimasim は 2026 年 12 月 13 日の 484,310 から、0.7.3 で 313,655、P15 の終わりで 76,907 に減った。段 R1（365,000）、R2（175,000）、R3（90,000）を越えた。段 R4 は 13,000、Verilator は 6,492。</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #162f42; }
+    .title { font-size: 26px; font-weight: 700; }
+    .sub { font-size: 16px; fill: #3c5365; }
+    .rung { font-size: 16px; font-weight: 700; fill: #3c5365; }
+    .label { font-size: 16px; font-weight: 500; }
+    .now { font-size: 16px; font-weight: 700; }
+    .num { font-size: 15px; fill: #3c5365; }
+    .note { font-size: 15px; fill: #3c5365; }
+  </style>
+  <rect x="1" y="1" width="998" height="328" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <text class="title" x="30" y="44">Ibex と、はしごの各段</text>
+  <text class="sub" x="30" y="72">2 状態のネイティブ実行での、シミュレーション 1 サイクルあたりのホスト命令数。対数目盛、少ないほど速い</text>
+  <path d="M235.6 128 V222" stroke="#a9bac6" stroke-width="1.5"/>
+  <text class="rung" x="235.6" y="120" text-anchor="middle">R4</text>
+  <path d="M591.3 128 V222" stroke="#a9bac6" stroke-width="1.5"/>
+  <text class="rung" x="591.3" y="120" text-anchor="middle">R3</text>
+  <path d="M713.5 128 V222" stroke="#a9bac6" stroke-width="1.5"/>
+  <text class="rung" x="713.5" y="120" text-anchor="middle">R2</text>
+  <path d="M848.6 128 V222" stroke="#a9bac6" stroke-width="1.5"/>
+  <text class="rung" x="848.6" y="120" text-anchor="middle">R1</text>
+  <path d="M60 200 H940" stroke="#567184" stroke-width="1.5"/>
+  <path d="M820.8 200 H562.4" stroke="#285fb5" stroke-width="4"/>
+  <circle cx="900.6" cy="200" r="8" fill="#285fb5" stroke="#fff" stroke-width="2"/>
+  <text class="label" x="940.0" y="242" text-anchor="end">2026 年 12 月 13 日</text>
+  <text class="num" x="940.0" y="262" text-anchor="end">484,310</text>
+  <circle cx="820.8" cy="200" r="8" fill="#285fb5" stroke="#fff" stroke-width="2"/>
+  <text class="label" x="802.8" y="164" text-anchor="middle">0.7.3</text>
+  <text class="num" x="802.8" y="183" text-anchor="middle">313,655</text>
+  <circle cx="562.4" cy="200" r="8" fill="#285fb5" stroke="#fff" stroke-width="2"/>
+  <text class="now" x="562.4" y="242" text-anchor="middle">P15、12 月 26 日</text>
+  <text class="num" x="562.4" y="262" text-anchor="middle">76,907</text>
+  <circle cx="108.0" cy="200" r="8" fill="#a9bac6" stroke="#fff" stroke-width="2"/>
+  <text class="label" x="108.0" y="242" text-anchor="middle">Verilator 5.054</text>
+  <text class="num" x="108.0" y="262" text-anchor="middle">6,492</text>
+  <text class="note" x="30" y="310">縦線は、各段で許される最大の値。CoreMark の 433,198 サイクル。kirimasim の値は、どれもプロファイルを使わないビルドのもの。</text>
+</svg>

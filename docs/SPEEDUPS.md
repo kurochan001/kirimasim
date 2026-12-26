@@ -4,6 +4,46 @@
 
 This page collects what was done for simulation speed: what cost time, what changed, how much it gained and since which version. Each entry links to its detailed note. The page grows with [each step](#adding-a-step). Speeds against other simulators are in [Performance measurements](BENCHMARKS.md).
 
+| You want to know | Read |
+| --- | --- |
+| How much faster the newest version is | [From 0.7.3 to 0.7.4](#from-073-to-074) |
+| Whether your design gains | [What this means for your design](#what-this-means-for-your-design) |
+| Every step with its gain and version | [At a glance](#at-a-glance) |
+| How the steps work | [Where the time goes](#where-the-time-goes) and [The steps](#the-steps) |
+| What did not work | [Tried, and not kept](#tried-and-not-kept-or-not-useful-yet) |
+
+## From 0.7.3 to 0.7.4
+
+Version 0.7.4 holds the work of phase P15, and its gains are for `--tier=native`. The table compares host instructions of the same run in four-state mode, with the same output.
+
+| Design | Change | What made the difference |
+| --- | ---: | --- |
+| Netlist of 5,888 cells with path delays | −94% | [A list of readers for each net](#netlists-with-path-delays) |
+| Systolic array for matrix products, one element per cycle | −81% | [Local variables and loops](#local-variables-loops-wide-values), [flip-flops](#flip-flops) |
+| CVA6, a processor that runs Linux | −79% | [Local variables](#local-variables-loops-wide-values), [`unique case`](#unique-case-and-casez), [wide signals](#wide-signals-and-arrays) |
+| Ibex, a small processor | −74% | [Flip-flops](#flip-flops), [feedback loops](#feedback-loops-arrays-and-calls), [marks for later batches](#marks-for-later-batches) |
+| 28 small circuits, geometric mean | −56% | [Loops of the test bench](#loops-of-the-test-bench), [flip-flops](#flip-flops), [bit counts](#bit-counts-and-wide-division) |
+| XuanTie E902, a microcontroller core | −29% | The same steps as for Ibex |
+| Bus with a VCD or FST waveform | −21%, −25% | [Flip-flops](#flip-flops) |
+| SPI test bench in UVM | None beyond the spread | Its time is in classes and constraints |
+| Tests on classes, containers, interfaces, reals and files | −0.3% to +0.7% | None of the steps touches them |
+
+Of the 28 small circuits, 15 need less than half of the instructions, and the worst one takes 0.4% more. The [exit record of P15](notes/p15-exit.md#beyond-the-two-processors) lists all of them. More of the design is compiled as C++, so the first native run takes longer: for CVA6 the compiler needs 85 s of CPU time instead of 52 s. Later runs use the cache.
+
+## What this means for your design
+
+| Your design has | What happens with `--tier=native` |
+| --- | --- |
+| Many flip-flops on one clock | One call evaluates up to 64 of them. This gains most |
+| `unique case`, `casez`, local variables, functions, loops with a known number of rounds | They run as C++. Before 0.7.4 many of them ran in the interpreter |
+| Structures, arrays and signals above 64 bits | A write looks only at the readers of the words that changed |
+| A long loop in an `initial` block that also calls `$display` | The loop runs as C++, and only the `$display` in the interpreter |
+| Classes, queues, strings, constraints, UVM | They stay in the interpreter, so little changes |
+| A `$monitor` or a waveform | Only the signals that they watch take the ordinary path |
+| `force`, a VPI application, code coverage, a clocking block, `--race-check` or `--sim-threads` above 1 | Each process runs by itself, on the ordinary path |
+
+Run once with `--report-tier=tiers.jsonl` to [see which path each process takes](USER_MANUAL.md#read-the-tier-report). The default, `--tier=vm`, needs no compiler and starts faster, so it suits short runs.
+
 ## At a glance
 
 [![Host instructions per cycle after each step. Ibex falls from 491 to 82 thousand, mostly with the step for flip-flops. CVA6 falls from 3,593 to 740 thousand, mostly with local variables and unique case.](diagrams/speedups.svg)](diagrams/speedups.svg)
@@ -20,19 +60,19 @@ Host instructions per simulated cycle do not depend on what else the computer do
 | [`always @*` in static islands](#always--in-static-islands) | Ibex 18% fewer instructions | 0.7.2 |
 | [Level functions](#level-functions) | Ibex 22% fewer | 0.7.2 |
 | [ThinLTO and a profile](#thinlto-and-a-profile) for the released executable | Ibex 14% less time | 0.7.3, macOS |
-| [Feedback loops, arrays and calls](#feedback-loops-arrays-and-calls) in level functions | Ibex 22% fewer instructions, CVA6 4% | Unreleased |
-| [Flip-flops](#flip-flops) in level functions | Ibex 62% fewer, CVA6 3% | Unreleased |
-| [Clocks that others wait for too](#clocks-that-others-wait-for-too) | 55% fewer on a circuit with 1,024 registers | Unreleased |
-| [Local variables, loops, wide values](#local-variables-loops-wide-values) in generated code | CVA6 39% fewer | Unreleased |
-| [`unique case` and `casez`](#unique-case-and-casez) in generated code | CVA6 40% fewer | Unreleased |
-| [Parts of local variables](#parts-of-local-variables) | CVA6 6% fewer | Unreleased |
-| [Wide signals and arrays](#wide-signals-and-arrays) | CVA6 27% fewer, Ibex 4% | Unreleased |
-| [Functions](#functions) in generated code | CVA6 11% fewer | Unreleased |
-| [Loops of the test bench](#loops-of-the-test-bench) in generated code | 35% fewer over 28 small circuits, up to 86% | Unreleased |
-| [Bit counts and wide division](#bit-counts-and-wide-division) in generated code | 14% fewer over the 28 circuits, up to 83% | Unreleased |
-| [Marks for later batches](#marks-for-later-batches) | Ibex 11% fewer | Unreleased |
-| [Netlists with path delays](#netlists-with-path-delays) | 94% fewer for a multiplier of 5,888 cells | Unreleased |
-| [Start of large netlists](#start-of-large-netlists) | 35 s became 0.5 s for 12,000 cells | Unreleased |
+| [Feedback loops, arrays and calls](#feedback-loops-arrays-and-calls) in level functions | Ibex 22% fewer instructions, CVA6 4% | 0.7.4 |
+| [Flip-flops](#flip-flops) in level functions | Ibex 62% fewer, CVA6 3% | 0.7.4 |
+| [Clocks that others wait for too](#clocks-that-others-wait-for-too) | 55% fewer on a circuit with 1,024 registers | 0.7.4 |
+| [Local variables, loops, wide values](#local-variables-loops-wide-values) in generated code | CVA6 39% fewer | 0.7.4 |
+| [`unique case` and `casez`](#unique-case-and-casez) in generated code | CVA6 40% fewer | 0.7.4 |
+| [Parts of local variables](#parts-of-local-variables) | CVA6 6% fewer | 0.7.4 |
+| [Wide signals and arrays](#wide-signals-and-arrays) | CVA6 27% fewer, Ibex 4% | 0.7.4 |
+| [Functions](#functions) in generated code | CVA6 11% fewer | 0.7.4 |
+| [Loops of the test bench](#loops-of-the-test-bench) in generated code | 35% fewer over 28 small circuits, up to 86% | 0.7.4 |
+| [Bit counts and wide division](#bit-counts-and-wide-division) in generated code | 14% fewer over the 28 circuits, up to 83% | 0.7.4 |
+| [Marks for later batches](#marks-for-later-batches) | Ibex 11% fewer | 0.7.4 |
+| [Netlists with path delays](#netlists-with-path-delays) | 94% fewer for a multiplier of 5,888 cells | 0.7.4 |
+| [Start of large netlists](#start-of-large-netlists) | 35 s became 0.5 s for 12,000 cells | 0.7.4 |
 
 "Unreleased" is on `main` and not yet in a release. Every step of the table adds to the ones above it, and each gain is against the state just before the step.
 
@@ -49,12 +89,14 @@ flowchart LR
     store --> change
 ```
 
-On Ibex, a small processor, about 340 processes run in each clock cycle. In December 2026 the box "run one process" took less than a fifth of the time, and the four boxes around it took the rest. This gives the two directions of all the steps below:
+On Ibex, a small processor, about 340 processes run in each clock cycle. In December 2026 the box "run one process" took less than a fifth of the time, and the four boxes around it took the rest. This gave the two directions of all the steps below:
 
 1. **Make each box cheaper.** Run generated C++ instead of the interpreter, and find waiting processes from tables.
 2. **Go around the circle less often.** One turn handles many processes, when nobody can see the difference.
 
-The second direction has one strict condition: output, order, waveforms and counters stay as the standard and the reference path give them. A monitor, a waveform, a `force` or a VPI callback sends the signals it touches back to the ordinary path.
+The second direction has one strict condition: output, order, waveforms and counters stay as the standard and the reference path give them. Where a monitor, a waveform, a `force` or a VPI callback could see a difference, the ordinary path stays.
+
+After the steps of P15 the shares on Ibex have turned around. Generated code takes 55% of the time, the kernel around it 36%, and the interpreter, which runs the test bench, 9%. The next gains have to come from smaller generated code.
 
 ## The steps
 
@@ -166,6 +208,8 @@ The preparation of a flat netlist compared every cell with every other one in se
 | Several threads for one simulation (`--sim-threads`) | It works and is off by default. CVA6 took 211.8 s with one thread and 212.4 s with eight, because the work between two meetings of the threads is too small ([measurements](measurements/2026-12-19/p7-exit/README.md)) |
 | `-O3` for generated code | No change on Ibex, 5% fewer instructions on CVA6. The default stays `-O2` ([measurements](notes/release-pgo-proposal.md#1-options-compared)) |
 | A just-in-time compiler | Put off. Ibex already runs nearly all of its RTL as C++, and what remained was the work around it |
+| Skip flip-flops whose inputs did not change | Counted, not built. On CVA6 91% of the assignments of flip-flops store the value that is already there, but all work on them is only 7% of the time ([count](notes/p15-exit.md#trials-of-ideas-from-other-simulators)) |
+| Copy whole words in the kernel's stores above 64 bits | A prototype took 0.2% fewer instructions on CVA6. Not kept |
 
 ## How a step is checked
 
@@ -181,9 +225,12 @@ A faster path must give the same result as the reference path. Each step passes 
 
 ## What is next
 
+P15 is complete. These ideas are left, and need a plan of their own ([exit record](notes/p15-exit.md#what-stays-open)):
+
+- **One body for equal instances.** On CVA6, bodies that differ only in their signals hold 53% of the instructions. Sharing them makes the code smaller and the first compilation shorter.
+- **Fewer loads and stores.** Generated code writes every signal back, also those that nobody watches.
 - **Groups of logic that share registers.** When several rounds of work of one group wait at the same time, the kernel still wakes the readers of a signal one by one. This is most of the time of a multiplier of 5,888 gates between two registers.
 - **Functions that read signals,** and clocks that are bits of a wide signal.
-- **Groups with one test for several processes,** and shared code for equal instances ([plan](notes/p15-fewer-events-plan.md)).
 
 ## Adding a step
 

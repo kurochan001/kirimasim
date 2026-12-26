@@ -1,0 +1,272 @@
+{
+ "date": "2026-12-26",
+ "versions": {
+  "before": "0.7.3 built without a profile (e4292011d)",
+  "after": "end of P15, built without a profile"
+ },
+ "unit": "host instructions (macOS, Apple M5 Max), --tier=native, warm cache",
+ "instructions_per_cycle": {
+  "ibex_coremark": {
+   "4-state": {
+    "before": 318690,
+    "after": 82411
+   },
+   "2-state": {
+    "before": 313754,
+    "after": 76887
+   }
+  },
+  "cva6_coremark": {
+   "4-state": {
+    "before": 3592805,
+    "after": 739559
+   },
+   "2-state": {
+    "before": 3805670,
+    "after": 757262
+   }
+  }
+ },
+ "circuits_whole_run": {
+  "bus_fabric": {
+   "before": 8604153199,
+   "after": 4517158712
+  },
+  "casez_struct": {
+   "before": 33822180351,
+   "after": 5283244277
+  },
+  "clock_domains": {
+   "before": 1328669760,
+   "after": 1321337348
+  },
+  "comb_chain": {
+   "before": 16739884434,
+   "after": 16608452063
+  },
+  "dyn_queue": {
+   "before": 65480338737,
+   "after": 65459298898
+  },
+  "event_fanout": {
+   "before": 10182824848,
+   "after": 1083084057
+  },
+  "fifo_stream": {
+   "before": 4029389786,
+   "after": 3538833639
+  },
+  "fork_join": {
+   "before": 74651189097,
+   "after": 71461333237
+  },
+  "fourstate_arith": {
+   "before": 1558820348,
+   "after": 261803554
+  },
+  "fourstate_mix": {
+   "before": 10553579400,
+   "after": 4315465018
+  },
+  "func_call": {
+   "before": 72161795890,
+   "after": 72234666475
+  },
+  "gate_udp": {
+   "before": 38251959857,
+   "after": 37842071080
+  },
+  "hierarchy_fanout": {
+   "before": 69642023836,
+   "after": 50399966197
+  },
+  "large_hierarchy": {
+   "before": 87871955736,
+   "after": 16197727529
+  },
+  "large_memory": {
+   "before": 146895992607,
+   "after": 43167494046
+  },
+  "mem_rw": {
+   "before": 32963064178,
+   "after": 33098519069
+  },
+  "memory_scatter": {
+   "before": 30515924432,
+   "after": 10450025081
+  },
+  "nba_burst": {
+   "before": 1047521187,
+   "after": 409094921
+  },
+  "nba_shift": {
+   "before": 74056206357,
+   "after": 21103229142
+  },
+  "packed_slice": {
+   "before": 24280918021,
+   "after": 5323724182
+  },
+  "proc_wait": {
+   "before": 62774963742,
+   "after": 62445502759
+  },
+  "resolved_bus": {
+   "before": 2229964441,
+   "after": 785537596
+  },
+  "stream_pipeline": {
+   "before": 49895025410,
+   "after": 13834646952
+  },
+  "string_fmt": {
+   "before": 51330739304,
+   "after": 51327313228
+  },
+  "uart_loopback": {
+   "before": 4562373146,
+   "after": 4563499387
+  },
+  "wide_arith": {
+   "before": 38635018337,
+   "after": 5501679954
+  },
+  "wide_divide": {
+   "before": 1858795375,
+   "after": 368205817
+  },
+  "word_boundary": {
+   "before": 69018474463,
+   "after": 12087776158
+  }
+ },
+ "other_designs_whole_run": {
+  "gemm_1": {
+   "before": 11392035858,
+   "after": 2194576142
+  },
+  "gemm_16": {
+   "before": 7435226667,
+   "after": 2680066417
+  },
+  "mult_gates": {
+   "before": 586045090,
+   "after": 580901955
+  },
+  "mult_cells": {
+   "before": 928212308031,
+   "after": 60362361844
+  },
+  "class_pool": {
+   "before": 38455726791,
+   "after": 38496777154
+  },
+  "dynarray_resize": {
+   "before": 12642333994,
+   "after": 12646063631
+  },
+  "intf_modport": {
+   "before": 17239715586,
+   "after": 17354597448
+  },
+  "real_filter": {
+   "before": 20043731931,
+   "after": 19991828483
+  },
+  "force_release": {
+   "before": 23658578143,
+   "after": 18410592244
+  },
+  "delayed_nets": {
+   "before": 19124224836,
+   "after": 18310129568
+  },
+  "specify_paths": {
+   "before": 40304428404,
+   "after": 39610603623
+  },
+  "file_output": {
+   "before": 28726659281,
+   "after": 28939318885
+  },
+  "bus_fabric_vcd": {
+   "before": 10227948837,
+   "after": 8034359752
+  },
+  "bus_fabric_fst": {
+   "before": 11007248871,
+   "after": 8281353568
+  },
+  "xuantie_e902_hello": {
+   "before": 18722000000.0,
+   "after": 13254000000.0
+  },
+  "xuantie_e906_hello": {
+   "before": 60667000000.0,
+   "after": 46973000000.0
+  }
+ },
+ "members": {
+  "ibex-base": {
+   "in_islands": 910,
+   "in_shared_functions": 348,
+   "evaluated_in_shared_functions": 274284,
+   "called_one_by_one": 258488,
+   "in_vm": 0
+  },
+  "ibex-new": {
+   "in_islands": 910,
+   "in_shared_functions": 514,
+   "evaluated_in_shared_functions": 529470,
+   "called_one_by_one": 3302,
+   "in_vm": 0
+  },
+  "cva6-base": {
+   "in_islands": 11801,
+   "in_shared_functions": 2337,
+   "evaluated_in_shared_functions": 152125,
+   "called_one_by_one": 543626,
+   "in_vm": 65525
+  },
+  "cva6-new": {
+   "in_islands": 11844,
+   "in_shared_functions": 4774,
+   "evaluated_in_shared_functions": 657540,
+   "called_one_by_one": 45284,
+   "in_vm": 103
+  }
+ },
+ "time": {
+  "unit": "CPU seconds of one run on a busy host",
+  "values": {
+   "ibex_coremark": {
+    "4-state": [
+     12.91,
+     3.48
+    ],
+    "2-state": [
+     12.48,
+     3.21
+    ]
+   }
+  }
+ },
+ "build": {
+  "unit": "CPU seconds of the first native build beyond a warm run, median",
+  "runs": {
+   "ibex": 3,
+   "cva6": 2
+  },
+  "values": {
+   "ibex": {
+    "before": 5.15,
+    "after": 6.57
+   },
+   "cva6": {
+    "before": 52.025,
+    "after": 85.03999999999999
+   }
+  }
+ }
+}

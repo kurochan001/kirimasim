@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" role="img" aria-labelledby="title description" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">Ibex against the rungs of the ladder</title>
+  <desc id="description">A logarithmic scale of host instructions per cycle. kirimasim fell from 484,310 on 13 December 2026 to 313,655 with 0.7.3 and to 76,907 at the end of P15. It passed rung R1 at 365,000, R2 at 175,000 and R3 at 90,000. Rung R4 is at 13,000, and Verilator needs 6,492.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #162f42; }
+    .title { font-size: 26px; font-weight: 700; }
+    .sub { font-size: 16px; fill: #3c5365; }
+    .rung { font-size: 16px; font-weight: 700; fill: #3c5365; }
+    .label { font-size: 16px; font-weight: 500; }
+    .now { font-size: 16px; font-weight: 700; }
+    .num { font-size: 15px; fill: #3c5365; }
+    .note { font-size: 15px; fill: #3c5365; }
+  </style>
+  <rect x="1" y="1" width="998" height="328" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <text class="title" x="30" y="44">Ibex against the rungs of the ladder</text>
+  <text class="sub" x="30" y="72">Host instructions per simulated cycle in two-state native execution, on a logarithmic scale; fewer is faster</text>
+  <path d="M235.6 128 V222" stroke="#a9bac6" stroke-width="1.5"/>
+  <text class="rung" x="235.6" y="120" text-anchor="middle">R4</text>
+  <path d="M591.3 128 V222" stroke="#a9bac6" stroke-width="1.5"/>
+  <text class="rung" x="591.3" y="120" text-anchor="middle">R3</text>
+  <path d="M713.5 128 V222" stroke="#a9bac6" stroke-width="1.5"/>
+  <text class="rung" x="713.5" y="120" text-anchor="middle">R2</text>
+  <path d="M848.6 128 V222" stroke="#a9bac6" stroke-width="1.5"/>
+  <text class="rung" x="848.6" y="120" text-anchor="middle">R1</text>
+  <path d="M60 200 H940" stroke="#567184" stroke-width="1.5"/>
+  <path d="M820.8 200 H562.4" stroke="#285fb5" stroke-width="4"/>
+  <circle cx="900.6" cy="200" r="8" fill="#285fb5" stroke="#fff" stroke-width="2"/>
+  <text class="label" x="940.0" y="242" text-anchor="end">13 December 2026</text>
+  <text class="num" x="940.0" y="262" text-anchor="end">484,310</text>
+  <circle cx="820.8" cy="200" r="8" fill="#285fb5" stroke="#fff" stroke-width="2"/>
+  <text class="label" x="802.8" y="164" text-anchor="middle">0.7.3</text>
+  <text class="num" x="802.8" y="183" text-anchor="middle">313,655</text>
+  <circle cx="562.4" cy="200" r="8" fill="#285fb5" stroke="#fff" stroke-width="2"/>
+  <text class="now" x="562.4" y="242" text-anchor="middle">P15, 26 December</text>
+  <text class="num" x="562.4" y="262" text-anchor="middle">76,907</text>
+  <circle cx="108.0" cy="200" r="8" fill="#a9bac6" stroke="#fff" stroke-width="2"/>
+  <text class="label" x="108.0" y="242" text-anchor="middle">Verilator 5.054</text>
+  <text class="num" x="108.0" y="262" text-anchor="middle">6,492</text>
+  <text class="note" x="30" y="310">Each vertical line is the most that a rung allows. CoreMark, 433,198 cycles. All kirimasim values are from builds without a profile.</text>
+</svg>
