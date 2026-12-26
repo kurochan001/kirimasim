@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `always_comb` and `always_latch` that read a two-state member of a packed structure with four-state members no longer run again when stored x or z bits of the member become 0, as its value stays 0 (7.2.1, 9.2.2.2.1; #384). `always @*` waits for the whole structure and still runs.
+
 ## [0.7.4] - 2026-12-27
 
 This release makes native simulation several times faster. It adds assertions on any and on several clocks, checkers, tagged unions, user-defined nettypes, extended VCD files and most of the VPI object model.

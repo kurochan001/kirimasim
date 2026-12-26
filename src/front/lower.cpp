@@ -1239,19 +1239,26 @@ void Lowerer::noteWrite(const sir::SlotRange& logical) {
     writes.push_back(r);
 }
 
-void Lowerer::noteRead(const sir::SlotRange& r) {
+void Lowerer::noteRead(const sir::SlotRange& r, bool twoState) {
     if (b_.timingControls != 0) return;
     if (b_.actions == 0 && b_.classReferenceDepth == 0)
-        b_.reads.push_back({sir::physicalRange(design_, r), b_.throughHandle});
+        b_.reads.push_back({{sir::physicalRange(design_, r),
+                             twoState && sir::isFourState(design_.slot(r.slot).type)},
+                            b_.throughHandle});
 }
 
 void Lowerer::noteTags(const std::vector<NotedRead>& tags) {
     b_.reads.insert(b_.reads.end(), tags.begin(), tags.end());
 }
 
-std::vector<sir::SlotRange> Lowerer::readsOf(const std::vector<NotedRead>& reads,
-                                             bool throughHandle) {
-    std::vector<sir::SlotRange> out;
+bool Lowerer::wakesFor(const ReadRange& outer, const ReadRange& inner) const {
+    return outer.slot == inner.slot && (inner.twoState || !outer.twoState) &&
+           sir::covers(design_.slot(outer.slot), outer, inner);
+}
+
+std::vector<Lowerer::ReadRange> Lowerer::readsOf(const std::vector<NotedRead>& reads,
+                                                 bool throughHandle) {
+    std::vector<ReadRange> out;
     for (const NotedRead& r : reads)
         if (r.throughHandle == throughHandle) out.push_back(r);
     return out;
@@ -1478,10 +1485,16 @@ void Lowerer::finishDesign() {
             uniqueTargets(calls->byProcess);
         }
     using Ranges = std::vector<sir::SlotRange>;
-    const auto add = [&](Ranges& set, const sir::SlotRange& r) {
-        const sir::Slot& s = design_.slot(r.slot);
-        for (const sir::SlotRange& w : set)
-            if (w.slot == r.slot && sir::covers(s, w, r)) return;
+    using Reads = std::vector<ReadRange>;
+    const auto readRange = []<class Range>(const Range& r) {
+        if constexpr (std::is_same_v<Range, ReadRange>)
+            return r;
+        else
+            return ReadRange{r};
+    };
+    const auto add = [&](auto& set, const auto& r) {
+        for (const auto& w : set)
+            if (wakesFor(readRange(w), readRange(r))) return;
         set.push_back(r);
     };
     // What each subroutine writes, with the functions it calls, and what it
@@ -1497,12 +1510,16 @@ void Lowerer::finishDesign() {
                actions_.contains(c);
     };
     using Summary = std::map<sir::SubroutineId, Ranges>;
-    Summary writes = subWrites_, reads = subReads_;
+    using ReadSummary = std::map<sir::SubroutineId, Reads>;
+    Summary writes = subWrites_;
+    ReadSummary reads = subReads_;
     // Only processes consume these summaries. A task body is a separate
     // process, and reads are needed only for inferred sensitivities. The
     // ranges go along `graph`; every call of `reach` counts for what is needed.
-    const auto propagate = [&](const Calls& graph, const Calls& reach, Summary& ranges,
+    const auto propagate = [&](const Calls& graph, const Calls& reach, auto& ranges,
                                bool forReads) {
+        using List = typename std::remove_reference_t<decltype(ranges)>::mapped_type;
+        using Range = typename List::value_type;
         std::set<sir::SubroutineId> needed;
         std::vector<sir::SubroutineId> pending;
         const auto enqueue = [&](std::span<const sir::SubroutineId> targets) {
@@ -1529,16 +1546,17 @@ void Lowerer::finishDesign() {
         // takes the coverage test. So each offer has the outcome and the
         // order it would have without the numbers, and the common case, a
         // range held already, costs one mark (P7 W4).
-        using RangeKey =
-            std::tuple<std::size_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t>;
+        using RangeKey = std::tuple<std::size_t, std::uint32_t, std::uint32_t, std::uint32_t,
+                                    std::uint32_t, bool>;
         std::map<RangeKey, std::uint32_t> numbers;
-        Ranges numbered;
+        List numbered;
         std::map<sir::SubroutineId, std::vector<std::uint32_t>> numbersOf;
         const auto numbersFor = [&](sir::SubroutineId sub) -> std::vector<std::uint32_t>& {
             auto [it, fresh] = numbersOf.try_emplace(sub);
             if (fresh)
                 for (const auto& r : ranges[sub]) {
-                    const RangeKey key{r.slot.index(), r.firstElem, r.numElems, r.lsb, r.width};
+                    const RangeKey key{r.slot.index(), r.firstElem, r.numElems,
+                                       r.lsb,          r.width,     readRange(r).twoState};
                     const auto [at, added] =
                         numbers.try_emplace(key, static_cast<std::uint32_t>(numbered.size()));
                     if (added) numbered.push_back(r);
@@ -1551,7 +1569,7 @@ void Lowerer::finishDesign() {
             std::size_t consumed = 0;
         };
         struct Caller {
-            Ranges& ranges;
+            List& ranges;
             std::vector<std::uint32_t>& numbers;
             std::vector<Edge> edges;
         };
@@ -1581,11 +1599,13 @@ void Lowerer::finishDesign() {
             auto& head = heads[slot.index()];
             links.push_back(std::exchange(head, links.size()));
         };
-        const auto addIndexed = [&](Ranges& set, const sir::SlotRange& r) {
+        const auto addIndexed = [&](List& set, const Range& r) {
             const auto& slot = design_.slot(r.slot);
             const auto elements = elementCounts[r.slot.index()];
             for (auto i = heads[r.slot.index()]; i != noRange; i = links[i])
-                if (sir::covers(elements, slot.type.width, set[i], r)) return false;
+                if ((readRange(r).twoState || !readRange(set[i]).twoState) &&
+                    sir::covers(elements, slot.type.width, set[i], r))
+                    return false;
             indexRange(r.slot);
             set.push_back(r);
             return true;
@@ -1625,7 +1645,8 @@ void Lowerer::finishDesign() {
     // What only a virtual interface leads to is kept apart: the variable is
     // one of any instance's (SIR_SPEC.md 3.4). It begins where a body names
     // a member through a handle or calls a subroutine through one.
-    Summary handleWrites = subHandleWrites_, handleReads = subHandleReads_;
+    Summary handleWrites = subHandleWrites_;
+    ReadSummary handleReads = subHandleReads_;
     for (const auto& [caller, called] : callees_.handle.bySubroutine)
         for (const sir::SubroutineId c : called)
             if (!later(c))
@@ -1633,7 +1654,7 @@ void Lowerer::finishDesign() {
                     add(handleWrites[caller], r);
     for (const auto& [caller, called] : readCallees_.handle.bySubroutine)
         for (const sir::SubroutineId c : called)
-            for (const sir::SlotRange& r : reads[c])
+            for (const ReadRange& r : reads[c])
                 add(handleReads[caller], r);
     if (!handleWrites.empty()) propagate(callees_.all, callees_.all, handleWrites, false);
     if (!handleReads.empty()) propagate(readCallees_.all, readCallees_.all, handleReads, true);
@@ -1657,8 +1678,8 @@ void Lowerer::finishDesign() {
     const auto throughHandle = [&](sir::ProcessId p) -> Ranges& { return handleWrites_[p]; };
     take(callees_.handle, writes, throughHandle);
     take(callees_.all, handleWrites, throughHandle);
-    std::map<sir::ProcessId, Ranges> combHandleReads;
-    const auto takeReads = [&](const Calls& calls, Summary& from, auto& into) {
+    std::map<sir::ProcessId, Reads> combHandleReads;
+    const auto takeReads = [&](const Calls& calls, ReadSummary& from, auto& into) {
         for (const auto& [p, called] : calls.byProcess) {
             if (combReads_.count(p) == 0) continue;
             for (const sir::SubroutineId c : called)
@@ -1718,14 +1739,15 @@ void Lowerer::finishDesign() {
                     skip = skip || sir::covers(s, w, r);
             return skip;
         };
-        const auto subscribe = [&](const Ranges& ranges, bool throughHandle) {
-            for (const sir::SlotRange& r : ranges) {
-                const sir::Slot& s = design_.slot(r.slot);
-                if (comb && objectReference(s.type)) continue;
+        // The expression of a part of two states has a change only when what
+        // is read changes (7.2.1, 9.4.2).
+        const auto subscribe = [&](const Reads& ranges, bool throughHandle) {
+            for (const ReadRange& r : ranges) {
+                if (comb && objectReference(design_.slot(r.slot).type)) continue;
                 bool skip = excluded(r, throughHandle);
                 for (const sir::Trigger& t : proc.triggers)
-                    skip = skip || sir::covers(s, t.range, r);
-                if (!skip) proc.triggers.push_back({r, sir::Edge::Any});
+                    skip = skip || wakesFor({t.range, t.twoState}, r);
+                if (!skip) proc.triggers.push_back({.range = r, .twoState = comb && r.twoState});
             }
         };
         subscribe(procReads, false);

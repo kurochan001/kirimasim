@@ -224,6 +224,11 @@ std::vector<sir::Trigger> islandSensitivity(const sir::Design& d, const sir::Pro
         }
     std::vector<sir::Trigger> result;
     for (const auto& trigger : p.triggers) {
+        // Such a part is exactly what is read of the slot there.
+        if (trigger.twoState) {
+            result.push_back(trigger);
+            continue;
+        }
         if (trigger.edge != sir::Edge::Any || trigger.guard != sir::kNone ||
             trigger.watch != sir::kNone)
             return p.triggers;

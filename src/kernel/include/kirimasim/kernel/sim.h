@@ -222,6 +222,9 @@ struct WaitItem {
     Edge edge = Edge::Any;
     GuardFn guard = nullptr;
     void* guardFrame = nullptr;
+    /// With Edge::Any: x and z of the part read as 0, and only a change of
+    /// what is read counts.
+    bool twoState = false;
 };
 
 /// Range of immutable, unguarded slot triggers owned by one scheduler.

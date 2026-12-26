@@ -1161,6 +1161,7 @@ void Lowerer::narrowRead(const ast::Expression& e, const ast::Expression& base,
     // within a previously selected packed parent.
     read.lsb += static_cast<std::uint32_t>(lo - parentLo);
     read.width = static_cast<std::uint32_t>(hi - lo + 1);
+    read.twoState = !e.type->isFourState() && sir::isFourState(design_.slot(read.slot).type);
 }
 
 void Lowerer::zeroReplicationEffects(const ast::Expression& e) {

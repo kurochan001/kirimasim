@@ -2105,8 +2105,16 @@ private:
         }
         for (const Trigger& t : p.triggers) {
             if (t.watch == kNone) {
-                if (!rangeOk(t.range)) error(where, "trigger slot range is invalid");
+                if (!rangeOk(t.range))
+                    error(where, "trigger slot range is invalid");
+                else if (t.twoState &&
+                         ((p.kind != ProcessKind::Comb && p.kind != ProcessKind::Latch) ||
+                          t.edge != Edge::Any || t.guard != kNone ||
+                          !isFourState(d_.slot(t.range.slot).type)))
+                    error(where, "two-state trigger needs comb or latch and a four-state slot",
+                          p.loc);
             } else {
+                if (t.twoState) error(where, "expression trigger is marked two-state", p.loc);
                 if (p.kind != ProcessKind::Ff && p.kind != ProcessKind::FfPlain)
                     error(where, "expression trigger needs ff or ff-plain", p.loc);
                 if (t.range.slot != kNone || t.range.firstElem != 0 || t.range.numElems != 0 ||

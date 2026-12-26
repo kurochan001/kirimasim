@@ -868,6 +868,13 @@ runtime allocation. Format 0 prints these as `implicit-container=%sN:!tT` and
 preserves dumps without the metadata. Selection, exclusions and execution follow
 the [approved contract](../notes/implicit-container-observers-proposal.md#1-first-executable-subset).
 
+**Two-state parts (approved 2026-12-26 under the maintainer's standing approval; #384):** a
+trigger of a `comb` or `latch` process may carry `twoState`. Its range is then a
+part of two states in a four-state slot: x and z of the range read as 0, and only
+a change of what is read wakes the process (SCHEDULER_SPEC.md 6.3). The trigger
+has no edge, guard or watch. Format 0 prints `any(%s0[3:0] two-state)`. Format 1
+writes the field only when it is set, so that other designs keep their text.
+
 ### 7.2 Wait instructions and basic blocks
 
 - A sequence of procedural statements becomes a sequence of basic blocks cut at the points of waits. A wait instruction ends a basic block and points to the basic block that continues after the wait (the continuation block). Continuation blocks have no arguments (5.1).

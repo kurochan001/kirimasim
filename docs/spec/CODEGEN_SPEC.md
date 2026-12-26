@@ -399,7 +399,8 @@ clocked ones, then those of feedback loops. A qualifying member is a
 - reports no violation of unique or priority, if it belongs to a feedback
   loop;
 - waits for fixed ranges without a guard: a clocked member for edges
-  only, any other member for changes only;
+  only, any other member for changes only. A range marked `twoState`
+  (SIR_SPEC.md 7) does not qualify, as the marks compare stored bits;
 - names only integral signals of at most 4,096 64-bit words;
 - writes no range it waits for, if it is a `cont`.
 

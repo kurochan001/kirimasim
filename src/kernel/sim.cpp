@@ -94,6 +94,21 @@ bool sameBits(Domain d, const std::uint64_t* x, const std::uint64_t* y, std::uin
     return true;
 }
 
+/// The same for a part of two states in a value of four: x and z read as 0
+/// (7.2.1).
+bool sameKnownOnes(const std::uint64_t* x, const std::uint64_t* y, std::uint64_t lsb,
+                   std::uint64_t width) {
+    for (std::uint64_t done = 0; done < width;) {
+        const auto at = lsb + done, bit = at % 64, n = std::min(width - done, 64 - bit);
+        const auto* p = x + 2 * (at / 64);
+        const auto* q = y + 2 * (at / 64);
+        if ((((p[0] & ~p[1]) ^ (q[0] & ~q[1])) >> bit) & mask(static_cast<std::uint32_t>(n)))
+            return false;
+        done += n;
+    }
+    return true;
+}
+
 /// Whether a value is true: some bit is a known 1 (VALUE_SEMANTICS.md 3.5),
 /// or a real is not 0.0.
 bool isTrue(Domain d, std::uint32_t width, const std::uint64_t* p) {
@@ -1050,7 +1065,7 @@ void Scheduler::bindCombGroup(std::vector<CombMember> members, bool (*ready)(voi
             }
             const auto rank = static_cast<std::size_t>(at - members.begin());
             const auto& item = preparedArms_[arm.index].item;
-            if (rank <= steps.size() || item.edge != Edge::Any || item.guard) {
+            if (rank <= steps.size() || item.edge != Edge::Any || item.guard || item.twoState) {
                 blocked |= producer;
                 continue;
             }
@@ -2622,7 +2637,9 @@ PreparedWait Scheduler::prepareWait(std::span<const WaitItem> items) {
             part.numElems == 0 || (part.firstElem == 0 && part.numElems == layout.elements);
         const bool allBits = part.width == 0 || (part.lsb == 0 && part.width == layout.width);
         std::uint64_t anyBits = 0;
-        if (allElements && allBits) {
+        if (item.twoState && layout.domain == Domain::Four) {
+            // Compared as it reads, by slotEventMatches.
+        } else if (allElements && allBits) {
             switch (item.edge) {
                 case Edge::Any:
                     test = kAnySlot;
@@ -3562,6 +3579,8 @@ bool Scheduler::slotEventMatches(const WaitItem& item, SlotId s, const SlotLayou
     const auto pwidth = part.width == 0 ? layout.width : part.width;
     if (!overlaps(part.firstElem, part.numElems, elem, 1) || !overlaps(plsb, pwidth, lsb, width))
         return false;
+    if (item.twoState && layout.domain == Domain::Four)
+        return !sameKnownOnes(old, now, plsb, pwidth);
     if (item.edge == Edge::Any) return !sameBits(layout.domain, old, now, plsb, pwidth);
     return edgeMatches(item.edge, logicAt(layout.domain, old, plsb),
                        logicAt(layout.domain, now, plsb));

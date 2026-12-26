@@ -1207,9 +1207,14 @@ public:
     void lowerStore(const ast::Expression& lhs, const Val& v, bool nonblocking,
                     slang::SourceLocation sl);
     /// The state of the procedure being lowered.
+    /// What a read adds to an implicit sensitivity, and whether it is a part
+    /// of two states in a value of four, whose x and z read as 0 (7.2.1).
+    struct ReadRange : sir::SlotRange {
+        bool twoState = false;
+    };
     /// A read, and whether a virtual interface leads to it: the variable is
     /// then one of any instance's (SIR_SPEC.md 3.4).
-    struct NotedRead : sir::SlotRange {
+    struct NotedRead : ReadRange {
         bool throughHandle = false;
     };
     /// An index that may name no element of a type whose members declare
@@ -2589,7 +2594,7 @@ public:
     std::string sourceText(slang::SourceRange r) const;
 
     void noteWrite(const sir::SlotRange& r);
-    void noteRead(const sir::SlotRange& r);
+    void noteRead(const sir::SlotRange& r, bool twoState = false);
     void noteTags(const std::vector<NotedRead>& tags);
     /// An expression of a timing control, such as a delay value or the
     /// count of a repeat event control: its value, with nothing it reads
@@ -2605,8 +2610,9 @@ public:
         std::optional<std::size_t> breakOwner;  ///< All dimensions of one foreach share its exit.
     };
 
-    static std::vector<sir::SlotRange> readsOf(const std::vector<NotedRead>& reads,
-                                               bool throughHandle);
+    static std::vector<ReadRange> readsOf(const std::vector<NotedRead>& reads, bool throughHandle);
+    /// Whether a subscription to `outer` wakes whenever one to `inner` does.
+    [[nodiscard]] bool wakesFor(const ReadRange& outer, const ReadRange& inner) const;
     /// What happens to a statement, block or routine at an instruction
     /// (SIR_SPEC.md, "Object model rows"): it executes, has executed, goes on,
     /// has initialized its declarations, or is called.
@@ -3425,7 +3431,7 @@ private:
     /// unpacked structure has one per leaf. An aggregate return value's
     /// ($return) come after them (SIR_SPEC.md 8).
     std::map<sir::SubroutineId, std::vector<std::pair<std::uint32_t, std::uint32_t>>> argParams_;
-    std::map<sir::SubroutineId, std::vector<sir::SlotRange>> subReads_, subHandleReads_;
+    std::map<sir::SubroutineId, std::vector<ReadRange>> subReads_, subHandleReads_;
     std::map<sir::SubroutineId, std::vector<VirtualRead>> subVirtualReads_;
     /// Event-object reads need named-event sensitivity, not slot changes.
     std::set<sir::SubroutineId> triggeredReaders_;
@@ -3465,7 +3471,7 @@ private:
     /// their caller's (SIR_SPEC.md 3.4).
     std::map<sir::SubroutineId, slang::SourceLocation> actions_;
     /// The reads of each always_comb and always_latch, for its sensitivity.
-    std::map<sir::ProcessId, std::vector<sir::SlotRange>> combReads_;
+    std::map<sir::ProcessId, std::vector<ReadRange>> combReads_;
     std::map<sir::ProcessId, std::vector<VirtualRead>> combVirtualReads_;
     std::map<sir::ProcessId, std::set<sir::SlotId>> combLocals_;
     std::map<sir::ProcessId, slang::SourceLocation> implicitLocations_;

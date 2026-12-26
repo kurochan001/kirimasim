@@ -569,6 +569,20 @@ std::vector<Case> cases() {
              p.blocks = {{{}, {none(Op::Ret, {})}}};
              d.processes.push_back(p);
          }},
+        {"two-state trigger of an initial", "two-state trigger needs comb or latch",
+         [](Design& d) {
+             d.processes[0].triggers = {{.range = {SlotId{sA}, 0, 0, 0, 0}, .twoState = true}};
+         }},
+        {"two-state trigger of a two-state slot", "two-state trigger needs comb or latch",
+         [](Design& d) {
+             Process p;
+             p.name = "comb";
+             p.kind = ProcessKind::Comb;
+             p.loc = at(1);
+             p.triggers = {{.range = {SlotId{sB}, 0, 0, 0, 0}, .twoState = true}};
+             p.blocks = {{{}, {none(Op::Ret, {})}}};
+             d.processes.push_back(p);
+         }},
         {"forked process kind", "a forked process must be of kind general",
          [](Design& d) {
              Process p;

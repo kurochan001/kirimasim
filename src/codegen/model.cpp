@@ -2737,8 +2737,10 @@ bool levelMember(const sir::Design& d, const sir::Process& p,
         triggers.empty())
         return false;
     for (const auto& trigger : triggers) {
+        // The marks of a level function compare stored bits, not what a part
+        // of two states reads.
         if ((trigger.edge != sir::Edge::Any) != clocked || trigger.guard != sir::kNone ||
-            trigger.watch != sir::kNone)
+            trigger.watch != sir::kNone || trigger.twoState)
             return false;
         // A procedural member does not wait while it runs, so that its own
         // stores do not wake it. A continuous assignment has no such rule.

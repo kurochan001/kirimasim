@@ -185,7 +185,7 @@ bool Scheduler::Levels::placeRows(std::vector<bool>& declined) {
                 declined[body.island] = true;
             for (std::uint32_t arm = 0; arm < wait.count; ++arm) {
                 const auto& item = s.preparedArms_[wait.first + arm].item;
-                if ((item.edge != Edge::Any) != proc.clocked || item.guard)
+                if ((item.edge != Edge::Any) != proc.clocked || item.guard || item.twoState)
                     declined[body.island] = true;
             }
             for (std::uint32_t bit = 0; wait.count >> bit; ++bit) {
@@ -497,6 +497,7 @@ bool Scheduler::Levels::bindClock(std::uint32_t slot) {
         const auto p = arm.process.index();
         const auto& proc = s.processes_[p];
         const auto& item = s.preparedArms_[arm.index].item;
+        if (item.twoState) return false;  // The wakes below compare stored bits.
         if (proc.island != clock.island) {
             if (inPass(arm)) return false;
             clock.outside.push_back(arm);

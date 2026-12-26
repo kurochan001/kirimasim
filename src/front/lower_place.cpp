@@ -586,7 +586,7 @@ Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {
     // A read of a slot: its own range, or what its storage says the
     // implicit sensitivity takes (sensitivityOf).
     const auto noteSlotRead = [&] {
-        if (p.reads.empty()) noteRead(rangeOf(p));
+        if (p.reads.empty()) noteRead(rangeOf(p), !p.pos && !sir::isFourState(p.type));
         for (const sir::SlotRange& r : p.reads)
             noteRead(r);
     };

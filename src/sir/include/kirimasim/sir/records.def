@@ -285,6 +285,7 @@ KIRIMASIM_SIR_FIELD(Trigger, range, value)
 KIRIMASIM_SIR_FIELD(Trigger, edge, value)
 KIRIMASIM_SIR_FIELD(Trigger, guard, value)
 KIRIMASIM_SIR_FIELD(Trigger, watch, value)
+KIRIMASIM_SIR_FIELD(Trigger, twoState, optional)
 
 KIRIMASIM_SIR_RECORD(BasicBlock, "block")
 KIRIMASIM_SIR_FIELD(BasicBlock, params, value)

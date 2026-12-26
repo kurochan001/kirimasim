@@ -3579,7 +3579,10 @@ private:
     kernel::WaitItem triggerItem(const sir::Trigger& t) const {
         return {{kernelSlot(t.range.slot), t.range.firstElem, t.range.numElems, t.range.lsb,
                  t.range.width},
-                kernelEdge(t.edge)};
+                kernelEdge(t.edge),
+                nullptr,
+                nullptr,
+                t.twoState};
     }
 
     void compileTriggerWaits() {

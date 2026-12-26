@@ -210,6 +210,8 @@ Lowerer::Place Lowerer::overlaidValue(const ast::Expression& part, Val& whole,
         if (!held.pos && held.lsb >= 0) {
             read.lsb += held.windowLsb + static_cast<std::uint32_t>(held.lsb);
             read.width = held.width;
+            read.twoState =
+                !part.type->isFourState() && sir::isFourState(design_.slot(read.slot).type);
         } else if (held.windowWidth != 0) {
             read.lsb += held.windowLsb;
             read.width = held.windowWidth;

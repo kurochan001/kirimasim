@@ -1138,6 +1138,10 @@ struct Trigger {
     Edge edge = Edge::Any;
     SubroutineId guard = kNone;  ///< kNone: no iff.
     SubroutineId watch = kNone;  ///< Otherwise range is empty with slot kNone.
+    /// The range is a part of two states in a value of four, so that its x
+    /// and z bits read as 0 (7.2.1): only a change of what is read then
+    /// counts. Of the implicit sensitivity of comb and latch processes.
+    bool twoState = false;
 };
 
 /// One static whole-container dependency, distinct from token-word triggers.

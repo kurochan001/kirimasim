@@ -171,13 +171,14 @@ bool readIsland(Line& line, vm::IslandMember& m) {
     m.process = sir::ProcessId{process};
     m.triggers.resize(n);
     for (auto& t : m.triggers) {
-        std::uint32_t edge = 0, guard = 0, watch = 0;
+        std::uint32_t edge = 0, guard = 0, watch = 0, twoState = 0;
         if (!readRange(line, t.range) || !line.small(edge) || edge > 3 || !line.small(guard) ||
-            !line.small(watch))
+            !line.small(watch) || !line.small(twoState) || twoState > 1)
             return false;
         t.edge = static_cast<sir::Edge>(edge);
         t.guard = sir::SubroutineId{guard};
         t.watch = sir::SubroutineId{watch};
+        t.twoState = twoState != 0;
     }
     return true;
 }
@@ -256,6 +257,7 @@ std::string bindingText(const Binding& b) {
             number(out, static_cast<std::uint64_t>(t.edge));
             number(out, t.guard.index());
             number(out, t.watch.index());
+            number(out, t.twoState);
         }
         out += '\n';
     }

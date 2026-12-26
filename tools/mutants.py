@@ -7234,6 +7234,20 @@ MUTANTS = [
     ("unions: the layout may be wider than the value", "src/sir/pattern.cpp",
      "width == 0 || width > p.value.width)",
      "width == 0)"),
+    ("sensitivity: a two-state member wakes for its stored bits", "src/front/lower_expr.cpp",
+     "read.twoState = !e.type->isFourState() &&", "read.twoState = false &&"),
+    ("sensitivity: a two-state member of a union wakes for its stored bits",
+     "src/front/lower_union.cpp", "!part.type->isFourState() &&", "false &&"),
+    ("sensitivity: a two-state part stands for the whole value", "src/front/lower.cpp",
+     "(inner.twoState || !outer.twoState) &&", ""),
+    ("sensitivity: z reads as 1 in a two-state part", "src/kernel/sim.cpp",
+     "(p[0] & ~p[1]) ^ (q[0] & ~q[1])", "p[0] ^ q[0]"),
+    ("sensitivity: a two-state part ends at its first word", "src/kernel/sim.cpp",
+     "const auto at = lsb + done, bit = at % 64,", "const auto at = lsb % 64 + done, bit = at % 64,"),
+    ("sensitivity: an island drops the mark of a two-state part",
+     "src/analysis/island_candidates.cpp",
+     "        if (trigger.twoState) {\n            result.push_back(trigger);",
+     "        if (trigger.twoState) {\n            result.push_back({trigger.range});"),
     ("event control: the value of a real is its truncated number", "src/front/lower_stmt.cpp",
      "if (e.type->isFloating()) result = watchedReal(result, sl);",
      "if (e.type->isFloating()) result = coerce(result, sir::u2(64), sl);"),
@@ -8755,7 +8769,7 @@ MUTANTS = [
      "src/front/lower_sub.cpp", "readCallees_.add(b_, id, callee != nullptr);",
      "readCallees_.add(b_, id);"),
     ("VIF writes: a function's own writes through a handle are lost", "src/front/lower.cpp",
-     "Summary handleWrites = subHandleWrites_,", "Summary handleWrites,"),
+     "Summary handleWrites = subHandleWrites_;", "Summary handleWrites;"),
     ("VIF writes: a function's own reads through a handle are lost", "src/front/lower.cpp",
      "handleReads = subHandleReads_;", "handleReads;"),
     ("VIF writes: a function that calls through a handle writes nothing there",
@@ -8840,7 +8854,8 @@ MUTANTS = [
     # A reference to a class object adds nothing to the sensitivity of
     # always_comb (9.2.2.2.1; suite proc/comb_sensitivity_*_class_*).
     ("Comb sensitivity: a class handle adds nothing", "src/front/lower.cpp",
-     "if (comb && objectReference(s.type)) continue;", "if (false) continue;"),
+     "if (comb && objectReference(design_.slot(r.slot).type)) continue;",
+     "if (false) continue;"),
     # A net outside the strength network takes VPI writes through held
     # storage (VPI_SPEC.md, held net-write amendment; cli/vpi_net and
     # unit HeldNetWrites).

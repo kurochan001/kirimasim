@@ -239,7 +239,7 @@ record Subroutine subroutine name kind automatic mayWait instance params returnT
 record Param param name dir type slot frameVar refStatic
 record FrameVar frameVar name type declType dims target home activationScope captureSource readonly refStatic defaultInit
 record Process process name kind instance triggers writes drives frame blocks numTemps parent loc implicitContainers activation strengthTriggers strengthWrites strengthEdgeWrites netResolver outermostScope armBeforeStart ?through
-record Trigger trigger range edge guard watch
+record Trigger trigger range edge guard watch ?twoState
 record BasicBlock block params instrs
 record BlockParam blockParam temp type
 record Instr instr op type result operands loc errorOrigin
