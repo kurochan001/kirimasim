@@ -10588,6 +10588,16 @@ MUTANTS = [
      "cb.target.kind == vpiClassVar)"),
     ("VPI: a removed callback on an event is called", "src/kernel/vpi.cpp",
      "i < cb.elements && cb.live; ++i)", "i < cb.elements; ++i)"),
+    # The routines of the foreign language interface (37.41).
+    ("front: an import is an export for VPI", "src/front/object_model.cpp",
+     "            tell(vpi::DPIImportAcc,", "            tell(vpi::DPIExportAcc,"),
+    ("front: an import with a C name has that of the routine", "src/front/object_model.cpp",
+     "name.empty() ? routine.name : name);", "routine.name);"),
+    # The directives and the binding of an instance (37.10, 33.7).
+    ("front: a definition without a default net type has wire", "src/front/object_model.cpp",
+     "type.netKind == ast::NetType::Unknown ? vpi::None", "type.netKind == ast::NetType::Unknown ? vpi::Wire"),
+    ("front: the configuration has the name of the cell", "src/front/object_model.cpp",
+     "libraryCell(given->useConfig)", "libraryCell(cell)"),
     # Annex E (O16, #416).
     ("front: a delay mode is ignored without a word", "src/front/lower.cpp",
      'case S::DelayModePathDirective: return "delay_mode_path";', ""),

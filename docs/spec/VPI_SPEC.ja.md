@@ -240,9 +240,11 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **タスク、関数、パッケージ（37.10、37.41）。** モジュール、generate ブロック、パッケージが宣言するすべてのタスクと関数を、呼び出しの有無によらず返します。`vpi_iterate(vpiTaskFunc, scope)` は両方を返します。`vpi_iterate(vpiInstance, NULL)` は、最上位のインスタンスの後にパッケージを返します。パッケージの完全な名前は `::` で終わり、`vpi_handle_by_name` は付けても付けなくても受け付けます。コンパイル単位のスコープは「[スコープ](#スコープ)」に従います。
 
+**インスタンスの指示子と束縛（37.10、33.7）。** モジュール、インターフェース、プログラム、パッケージの `vpiDefNetType` は、定義が始まる位置で効いている既定のネット型を返します。`` `default_nettype none `` の後では `vpiNone` です。`vpiUnconnDrive` も同じように `vpiPull0`、`vpiPull1`、`vpiHighZ` のどれかを返します。附属書 E の指示子は適用しないので（UNSPECIFIED_BEHAVIOR.md の O16）、`vpiDefDelayMode` はいつも `vpiDelayModeNone` です。暗号化されたソースは読まないので、`vpiProtected` は 0 です。`vpiTop` は、最上位のインスタンスだけで 1 です。`vpiLibrary` と `vpiCell` は、インスタンスが束縛されたライブラリとセルの名前で、`%l` が表示するものと同じです。`vpiConfig` は、束縛を決めた構成の `library.cell` の名前で、なければ NULL です（2026-12-27 に追加）。
+
 **遅延（38.10）。** 継続的代入、プリミティブ、遅延制御の `vpi_get_delays` は、定数の遅延を書いたとおり、立ち上がり、立ち下がり、ターンオフの順に返します。`vpi_put_delays` はエラーです。宣言に遅延のあるネットは、その遅延の式を `vpiDelay` で返します（37.16）。継続的代入のビットは、代入の遅延の式を返します（37.47）。
 
-**値の名前。** `vpi_get_str` は、`vpiType`、`vpiOpType`、`vpiConstType`、`vpiPrimType`、`vpiNetType`、`vpiAlwaysType`、`vpiCaseType`、`vpiJoinType`、`vpiDirection`、`vpiStrength0`、`vpiStrength1`、`vpiIndexedPartSelectType`、`vpiArrayType`、`vpiRandType`、`vpiFuncType` に定数の名前を返します。
+**値の名前。** `vpi_get_str` は、`vpiType`、`vpiOpType`、`vpiConstType`、`vpiPrimType`、`vpiNetType`、`vpiAlwaysType`、`vpiCaseType`、`vpiJoinType`、`vpiDirection`、`vpiStrength0`、`vpiStrength1`、`vpiIndexedPartSelectType`、`vpiArrayType`、`vpiRandType`、`vpiFuncType`、`vpiAccessType`、`vpiDPICStr`、`vpiDefNetType`、`vpiUnconnDrive`、`vpiDefDelayMode` に定数の名前を返します。
 
 ### 式の値
 
@@ -385,6 +387,8 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 **パラメータ（37.28）。** パラメータの `vpiExpr` は、インスタンスが別の値を与えたときも、宣言の既定値を返します。有効な値は `vpi_get_value` で読みます。`vpiParamAssign` はインスタンス文に書いたものを表し、`vpiConnByName` を持ちます。`vpiDefParam` は、`defparam` を書いたスコープにあります。型も範囲もなく宣言したパラメータは、値の型を持ち、範囲を持ちません。
 
 **関数。** `vpiFuncType` は、`integer` か `int` を返す関数で `vpiIntFunc`、`time` で `vpiTimeFunc`、実数の型で `vpiRealFunc`、そのほかの整数的な型で `vpiSizedFunc` か `vpiSizedSignedFunc`、残りの、文字列や unpacked 構造体などで `vpiOtherFunc` です。`vpiIntFunc` の説明は Verilog の `integer` の時代のものなので、`int` をこれとする解釈は確認できていません。
+
+**外部言語インターフェースのルーチン（37.41、詳細 6〜10）。** `vpiAccessType` は、インポートしたタスクと関数では `vpiDPIImportAcc`、エクスポートしたものでは `vpiDPIExportAcc` です。`vpiDPICStr` は、宣言の版の文字列を `vpiDPIC` か `vpiDPI` で返し、`vpiDPICIdentifier` は C での名前を返します。宣言が名前を与えなければ、ルーチンの名前です。`vpiDPIPure` と `vpiDPIContext` はインポートの修飾子を返し、ほかのルーチンでは 0 です。インポートしたルーチンにも、ほかと同じく io 宣言、サイズ、`vpiReturn` があり、文はありません（2026-12-27 に追加）。
 
 **式。** どの演算が typespec を持つかを、37.59 は実装に任せています。kirimasim では、キャストと代入パターンが持ちます。
 

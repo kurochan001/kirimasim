@@ -18,6 +18,7 @@
 #include <string_view>
 #include <vector>
 
+#include "library_cell.h"
 #include "lower_expr_helpers.h"
 #include "lowerer.h"
 #include "slang/ast/ASTVisitor.h"
@@ -195,7 +196,7 @@ void Lowerer::lowerFormatArgs(std::span<const ast::Expression* const> args,
     for (const ast::Symbol* sy = evalSymbol_; sy != nullptr && cell.empty();
          sy = sy->getParentScope() != nullptr ? &sy->getParentScope()->asSymbol() : nullptr)
         if (sy->kind == ast::SymbolKind::InstanceBody)
-            cell = "work." + std::string(sy->as<ast::InstanceBodySymbol>().getDefinition().name);
+            cell = libraryCell(sy->as<ast::InstanceBodySymbol>().getDefinition());
     const auto takeFormat = [&](const std::string& text, slang::SourceLocation at) {
         std::vector<char> convs;
         std::string bad;

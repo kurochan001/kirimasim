@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- VPI tells how a task or function is declared for the foreign language interface: `vpiAccessType`, `vpiDPICStr`, `vpiDPICIdentifier`, `vpiDPIPure` and `vpiDPIContext`. An imported one has its io declarations, its size and `vpiReturn` too (37.41).
+- VPI gives an instance its default net type, the drive of its unconnected ports, and the library, the cell and the configuration that it is bound to: `vpiDefNetType`, `vpiUnconnDrive`, `vpiDefDelayMode`, `vpiProtected`, `vpiTop`, `vpiLibrary`, `vpiCell` and `vpiConfig` (37.10, 33.7).
+
 ### Fixed
 
 - `always_comb` and `always_latch` that read a two-state member of a packed structure with four-state members no longer run again when stored x or z bits of the member become 0, as its value stays 0 (7.2.1, 9.2.2.2.1; #384). `always @*` waits for the whole structure and still runs.

@@ -81,7 +81,10 @@ inline constexpr N Size = 4, DefName = 9, Direction = 20, TermIndex = 30, Streng
                    Automatic = 50, Visibility = 620, AccessType = 604, AllocScheme = 658,
                    AutomaticScheme = 1, ConstantVariable = 612, Method = 645, ClassKind = 640,
                    DistType = 625, IsClockInferred = 649, IsCoverSequence = 659, OpStrong = 656,
-                   StartLine = 661, Column = 662, EndLine = 663, EndColumn = 664;
+                   StartLine = 661, Column = 662, EndLine = 663, EndColumn = 664, DPIPure = 665,
+                   DPIContext = 666, DPICStr = 667, DPICIdentifier = 668, DefNetType = 13,
+                   UnconnDrive = 14, DefDelayMode = 47, Protected = 10, Cell = 51, Config = 52,
+                   Library = 58;
 // Values of properties.
 inline constexpr N Input = 1, Output = 2, Inout = 3, PosIndexed = 1, NegIndexed = 2, CaseExact = 1,
                    CaseX = 2, CaseZ = 3, AlwaysComb = 2, AlwaysFF = 3, AlwaysLatch = 4,
@@ -97,13 +100,14 @@ inline constexpr N Undefined = -1, Ref = 6, InterfacePort = 1, ModportPort = 2, 
                    AssocArray = 3, QueueArray = 4, NotRand = 1, Rand = 2, RandC = 3, IntFunc = 1,
                    RealFunc = 2, TimeFunc = 3, SizedFunc = 4, SizedSignedFunc = 5, OtherFunc = 6,
                    NoEdge = 0, Posedge = 13, Negedge = 50, AnyEdge = 63, PublicVis = 1,
-                   ProtectedVis = 2, LocalVis = 3, ExternAcc = 2, OtherScheme = 3, MailboxClass = 1,
+                   ProtectedVis = 2, LocalVis = 3, ExternAcc = 2, DPIExportAcc = 3,
+                   DPIImportAcc = 4, DPI = 1, DPIC = 2, OtherScheme = 3, MailboxClass = 1,
                    SemaphoreClass = 2, UserDefinedClass = 3, ProcessClass = 4, EqualDist = 1,
-                   DivDist = 2, NoDirection = 5;
+                   DivDist = 2, NoDirection = 5, HighZ = 1, Pull1 = 2, Pull0 = 3, DelayModeNone = 1;
 // Kinds of nets.
 inline constexpr N Wire = 1, Wand = 2, Wor = 3, Tri = 4, Tri0 = 5, Tri1 = 6, TriReg = 7, TriAnd = 8,
                    TriOr = 9, Supply1 = 10, Supply0 = 11, Uwire = 13, NettypeNet = 14,
-                   Interconnect = 16;
+                   Interconnect = 16, None = 12;
 // Kinds of primitives.
 inline constexpr N AndPrim = 1, NandPrim = 2, NorPrim = 3, OrPrim = 4, XorPrim = 5, XnorPrim = 6,
                    BufPrim = 7, NotPrim = 8, Bufif0Prim = 9, Bufif1Prim = 10, Notif0Prim = 11,

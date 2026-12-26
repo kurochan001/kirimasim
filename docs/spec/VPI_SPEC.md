@@ -281,9 +281,11 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Tasks, functions and packages (37.10, 37.41).** Every task and function that a module, a generate block or a package declares is given, called or not. `vpi_iterate(vpiTaskFunc, scope)` gives both kinds. `vpi_iterate(vpiInstance, NULL)` gives the packages after the top-level instances. The full name of a package ends with `::`, and `vpi_handle_by_name` takes it with and without. For the compilation unit scope, see ["Scopes"](#scopes).
 
+**Directives and the binding of an instance (37.10, 33.7).** `vpiDefNetType` of a module, an interface, a program or a package gives the default net type in force where its definition begins, `vpiNone` after `` `default_nettype none ``. `vpiUnconnDrive` gives `vpiPull0`, `vpiPull1` or `vpiHighZ` in the same way. `vpiDefDelayMode` is always `vpiDelayModeNone`, as the directives of Annex E are not applied (UNSPECIFIED_BEHAVIOR.md, O16), and `vpiProtected` is 0, as no encrypted source is read. `vpiTop` is 1 for a top-level instance only. `vpiLibrary` and `vpiCell` name the library and the cell that an instance is bound to, which `%l` prints as well. `vpiConfig` is the `library.cell` name of the configuration that controls the binding, and NULL without one (added 2026-12-27).
+
 **Delays (38.10).** `vpi_get_delays` on a continuous assignment, a primitive or a delay control gives the delays as written, in the order rise, fall, turn-off, when they are constant. `vpi_put_delays` on them is an error. A net with a delay in its declaration gives the expression of this delay by `vpiDelay` (37.16), and a bit of a continuous assignment that of the assignment (37.47).
 
-**Names of values.** `vpi_get_str` gives the constant's name for `vpiType`, `vpiOpType`, `vpiConstType`, `vpiPrimType`, `vpiNetType`, `vpiAlwaysType`, `vpiCaseType`, `vpiJoinType`, `vpiDirection`, `vpiStrength0`, `vpiStrength1`, `vpiIndexedPartSelectType`, `vpiArrayType`, `vpiRandType` and `vpiFuncType`.
+**Names of values.** `vpi_get_str` gives the constant's name for `vpiType`, `vpiOpType`, `vpiConstType`, `vpiPrimType`, `vpiNetType`, `vpiAlwaysType`, `vpiCaseType`, `vpiJoinType`, `vpiDirection`, `vpiStrength0`, `vpiStrength1`, `vpiIndexedPartSelectType`, `vpiArrayType`, `vpiRandType`, `vpiFuncType`, `vpiAccessType`, `vpiDPICStr`, `vpiDefNetType`, `vpiUnconnDrive` and `vpiDefDelayMode`.
 
 ### Values of expressions
 
@@ -426,6 +428,8 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 **Parameters (37.28).** `vpiExpr` of a parameter gives the default of its declaration, also when an instance gives another value; `vpi_get_value` gives the value in effect. `vpiParamAssign` stands for what the instance statement writes, with `vpiConnByName`, and `vpiDefParam` for a `defparam` in the scope that writes it. A parameter declared without a type or a range has the type of its value and no bounds.
 
 **Functions.** `vpiFuncType` gives `vpiIntFunc` for a function that returns `integer` or `int`, `vpiTimeFunc` for `time`, `vpiRealFunc` for the real types, `vpiSizedFunc` or `vpiSizedSignedFunc` for every other integral type, and `vpiOtherFunc` for the rest, such as strings and unpacked structures. That `int` gives `vpiIntFunc`, whose text dates from the `integer` of Verilog, is not confirmed.
+
+**Routines of the foreign language interface (37.41, details 6 to 10).** `vpiAccessType` is `vpiDPIImportAcc` for an imported task or function and `vpiDPIExportAcc` for an exported one. `vpiDPICStr` gives the version string of the declaration as `vpiDPIC` or `vpiDPI`, and `vpiDPICIdentifier` the name in C, which is that of the routine when the declaration gives none. `vpiDPIPure` and `vpiDPIContext` tell the qualifier of an import, and are 0 for every other routine. An imported routine has io declarations, a size and a `vpiReturn` as any other, and no statement (added 2026-12-27).
 
 **Expressions.** 37.59 leaves it to the implementation which operations have a typespec. In kirimasim these are casts and assignment patterns.
 

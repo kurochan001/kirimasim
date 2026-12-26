@@ -9,6 +9,11 @@
 
 ## [Unreleased]（未リリース）
 
+### 追加
+
+- VPI で、外部言語インターフェースのためのタスクと関数の宣言が分かります（`vpiAccessType`、`vpiDPICStr`、`vpiDPICIdentifier`、`vpiDPIPure`、`vpiDPIContext`）。インポートしたものにも、io 宣言、サイズ、`vpiReturn` があります（37.41）。
+- VPI で、インスタンスの既定のネット型、接続のないポートの駆動、束縛されたライブラリ、セル、構成が分かります（`vpiDefNetType`、`vpiUnconnDrive`、`vpiDefDelayMode`、`vpiProtected`、`vpiTop`、`vpiLibrary`、`vpiCell`、`vpiConfig`）（37.10、33.7）。
+
 ### 修正
 
 - 4 値のメンバーも持つパック構造体の 2 値のメンバーを読む `always_comb` と `always_latch` が、そのメンバーに格納された x や z が 0 になっただけで、もう一度動くことがなくなりました。読む値は 0 のまま変わらないからです（7.2.1、9.2.2.2.1、#384）。`always @*` は構造体の全体を待つので、これまでどおり動きます。

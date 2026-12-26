@@ -773,7 +773,9 @@ std::optional<PLI_INT32> Vpi::Impl::modelUsual(vpiHandle handle, PLI_INT32 prope
     if (kind == vpiTask || kind == vpiFunction || variableType(kind) || kind == vpiArrayVar) {
         const bool routine = kind == vpiTask || kind == vpiFunction;
         if (property == vpiVisibility) return vpiPublicVis;
-        if (property == vpiMethod && routine) return 0;
+        if (routine && (property == vpiMethod || property == vpiAccessType ||
+                        property == vpiDPIPure || property == vpiDPIContext))
+            return 0;
         if (property == vpiConstantVariable && !routine) return 0;
     }
     if (property == vpiAllocScheme || property == vpiHasActual)

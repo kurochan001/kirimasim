@@ -680,6 +680,18 @@ add_test(NAME cli/vpi_event_callbacks
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_event_callbacks PROPERTIES LABELS Cli TIMEOUT 180)
 
+# IEEE 1800-2023 37.41: what VPI says of the routines of the foreign language interface.
+add_test(NAME cli/vpi_routines
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_routines_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_routines PROPERTIES LABELS Cli TIMEOUT 180)
+
+# IEEE 1800-2023 37.10, 33.7: the directives and the binding of an instance.
+add_test(NAME cli/vpi_instances
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_instances_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_instances PROPERTIES LABELS Cli TIMEOUT 180)
+
 add_test(NAME cli/vpi_next_time
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_next_time_tests.py
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})

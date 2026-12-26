@@ -5,6 +5,7 @@
 // kernel hands to an application without knowing the constructs.
 #include "base_type.h"
 #include "kirimasim/sir/module_path.h"
+#include "library_cell.h"
 #include "lowerer.h"
 #include "slang/ast/ASTVisitor.h"
 #include "slang/ast/Constraints.h"
@@ -206,6 +207,8 @@ class ObjectModel {
 public:
     explicit ObjectModel(Lowerer& lowerer) : l_(lowerer), rows_(lowerer.design_.objectModel) {}
     void build(const ast::RootSymbol& root) {
+        for (const auto& given : root.getCompilation().getDPIExports())
+            exports_.emplace(given.subroutine, &given);
         for (const auto* top : root.topInstances)
             (void)instance(*top, kNoRow);
         // 3.12.1 and 37.10: a compilation unit is a package that says so.
@@ -220,6 +223,7 @@ public:
                 // 37.3.7: the default lifetime of what its routines declare.
                 number(row, vpi::Automatic,
                        package->defaultLifetime == ast::VariableLifetime::Automatic);
+                number(row, vpi::DefNetType, defaultNet(package->defaultNetType));
                 members(*package, row);
             }
         // What a class names adds more classes.
@@ -327,6 +331,8 @@ private:
     /// The assertions by the blocks that slang makes of their labels, and the
     /// rows that arguments have for such blocks.
     std::map<const ast::Symbol*, Row> labels_;
+    /// What an export declaration names (35.7).
+    std::map<const ast::Symbol*, const ast::Compilation::DPIExport*> exports_;
     std::vector<std::pair<Row, const ast::Symbol*>> named_;
     /// The code points of the instance that is being given, if it has any.
     const Lowerer::CodeSites* sites_ = nullptr;
@@ -462,6 +468,15 @@ private:
         return symbol.name.empty() && around != nullptr &&
                symbol.getHierarchicalPath() == around->asSymbol().getHierarchicalPath();
     }
+    /// The shape of a variable that has no storage outside a call.
+    void shaped(Row row, const ast::Type& shape) {
+        if (!shape.isIntegral() && !shape.isFloating()) return;
+        number(row, vpi::Size, shape.getBitWidth());
+        number(row, vpi::Signed, shape.isSigned());
+        const bool scalar = baseType(shape).isScalar();
+        number(row, vpi::Scalar, scalar);
+        number(row, vpi::Vector, shape.isIntegral() && !scalar);
+    }
     Row declare(const ast::Symbol& symbol, vpi::N type) {
         auto row = kNoRow;
         const bool unit = symbol.kind == ast::SymbolKind::CompilationUnit;
@@ -487,14 +502,8 @@ private:
         typed(row, symbol);
         // Reflection has the shape of what has storage outside a call.
         if (const auto* value = symbol.as_if<ast::ValueSymbol>();
-            value != nullptr && !inSlot(symbol) &&
-            (value->getType().isIntegral() || value->getType().isFloating())) {
-            const auto& shape = value->getType();
-            number(row, vpi::Size, shape.getBitWidth());
-            number(row, vpi::Signed, shape.isSigned());
-            const bool scalar = baseType(shape).isScalar();
-            number(row, vpi::Scalar, scalar);
-            number(row, vpi::Vector, shape.isIntegral() && !scalar);
+            value != nullptr && !inSlot(symbol)) {
+            shaped(row, value->getType());
         }
         return row;
     }
@@ -3585,6 +3594,35 @@ private:
         if (routine.returnValVar != nullptr)
             link(row, vpi::Return,
                  declared(*routine.returnValVar, typeOfVariable(routine.returnValVar->getType())));
+        else if (!shape.isVoid()) {
+            // Details 1 to 3: that of an import, which has no frame here.
+            const auto given = make(typeOfVariable(type), routine.location, row);
+            rows_[given].name = routine.name;
+            text(given, vpi::FullName, l_.foreignPath(routine) + "." + std::string(routine.name));
+            link(given, vpi::Typespec, typespec(type));
+            shaped(given, type);
+            link(row, vpi::Return, given);
+        }
+    }
+    /// What the declarations of the foreign language interface say of a routine
+    /// (37.41, details 6 to 10; 35.5.4, 35.7).
+    void linkage(Row row, const ast::SubroutineSymbol& routine) {
+        const auto tell = [&](vpi::N access, std::string_view version, std::string_view name) {
+            number(row, vpi::AccessType, access);
+            number(row, vpi::DPICStr, version == "DPI" ? vpi::DPI : vpi::DPIC);
+            text(row, vpi::DPICIdentifier, std::string(name));
+        };
+        if (routine.flags.has(ast::MethodFlags::DPIImport)) {
+            const auto& given = routine.getSyntax()->as<slang::syntax::DPIImportSyntax>();
+            const auto name = given.c_identifier.valueText();
+            tell(vpi::DPIImportAcc, given.specString.valueText(),
+                 name.empty() ? routine.name : name);
+            number(row, vpi::DPIPure, routine.flags.has(ast::MethodFlags::Pure));
+            number(row, vpi::DPIContext, routine.flags.has(ast::MethodFlags::DPIContext));
+        }
+        if (const auto given = exports_.find(&routine); given != exports_.end())
+            tell(vpi::DPIExportAcc, given->second->syntax->specString.valueText(),
+                 given->second->cIdentifier);
     }
     /// 37.17: a variable, with the value that its declaration gives.
     void variable(const ast::VariableSymbol& symbol, Row scope) {
@@ -3732,6 +3770,25 @@ private:
         number(row, vpi::DefLineNo, at.line);
         if (at.file < l_.design_.sources.size())
             text(row, vpi::DefFile, l_.design_.sources[at.file]);
+        const auto& cell = symbol.getDefinition();
+        // 22.8 and 22.9: the directives that were in force where it begins.
+        number(row, vpi::DefNetType, defaultNet(cell.defaultNetType));
+        using Drive = ast::UnconnectedDrive;
+        number(row, vpi::UnconnDrive,
+               cell.unconnectedDrive == Drive::Pull0   ? vpi::Pull0
+               : cell.unconnectedDrive == Drive::Pull1 ? vpi::Pull1
+                                                       : vpi::HighZ);
+        // Annex E is not applied (O16), and an encrypted source not read.
+        number(row, vpi::DefDelayMode, vpi::DelayModeNone);
+        number(row, vpi::Protected, 0);
+        // 33.7: the cell, its library and the configuration that chose it.
+        text(row, vpi::Library, libraryOf(cell));
+        text(row, vpi::Cell, std::string(cell.name));
+        if (const auto* given = symbol.resolvedConfig)
+            text(row, vpi::Config, libraryCell(given->useConfig));
+    }
+    static vpi::N defaultNet(const ast::NetType& type) {
+        return type.netKind == ast::NetType::Unknown ? vpi::None : netNumber(type.netKind);
     }
     /// The clocking blocks and the condition that an instance uses where the
     /// source names none (14.12, 14.14, 16.15).
@@ -4463,13 +4520,14 @@ private:
                 }
                 case K::Subroutine: {
                     const auto& routine = member.as<ast::SubroutineSymbol>();
-                    if (routine.name.empty() || routine.flags.has(ast::MethodFlags::DPIImport))
-                        break;
+                    if (routine.name.empty()) break;
                     const auto row = within(routine, scope);
                     places(row, routine, Part::Scope);
+                    linkage(row, routine);
                     result(row, routine);
                     for (const auto* argument : routine.getArguments())
                         declaration(row, *argument, argument->direction);
+                    if (routine.flags.has(ast::MethodFlags::DPIImport)) break;
                     if (const auto body = routineBody(routine, row); body != kNoRow)
                         link(row, 0, body);
                     break;

@@ -1082,6 +1082,10 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
             case vpiLocalParam: return int(info.localParameter);
             case vpiUnit: return int(info.unitScope);
             case vpiTopModule: return int(info.kind == vpiModule && info.scopeName.empty());
+            case vpiTop:
+                return int((info.kind == vpiModule || info.kind == vpiProgram ||
+                            info.kind == vpiInterface) &&
+                           info.scopeName.empty());
             case vpiCellInstance: return int(info.cell);
             case vpiAutomatic:
                 return int(info.automatic || (info.binding.read && !info.binding.isSlot));
@@ -1396,6 +1400,10 @@ constexpr ConstantName constantNames[] = {
     KIRIMASIM_VPI_NAME(vpiDistType, vpiEqualDist),
     KIRIMASIM_VPI_NAME(vpiDistType, vpiDivDist),
     KIRIMASIM_VPI_NAME(vpiAccessType, vpiExternAcc),
+    KIRIMASIM_VPI_NAME(vpiAccessType, vpiDPIExportAcc),
+    KIRIMASIM_VPI_NAME(vpiAccessType, vpiDPIImportAcc),
+    KIRIMASIM_VPI_NAME(vpiDPICStr, vpiDPI),
+    KIRIMASIM_VPI_NAME(vpiDPICStr, vpiDPIC),
     KIRIMASIM_VPI_NAME(vpiAllocScheme, vpiAutomaticScheme),
     KIRIMASIM_VPI_NAME(vpiAllocScheme, vpiDynamicScheme),
     KIRIMASIM_VPI_NAME(vpiAllocScheme, vpiOtherScheme),
@@ -1531,6 +1539,21 @@ constexpr ConstantName constantNames[] = {
     KIRIMASIM_VPI_NAME(vpiPrimType, vpiPulldownPrim),
     KIRIMASIM_VPI_NAME(vpiPrimType, vpiSeqPrim),
     KIRIMASIM_VPI_NAME(vpiPrimType, vpiCombPrim),
+    KIRIMASIM_VPI_NAME(vpiDefNetType, vpiWire),
+    KIRIMASIM_VPI_NAME(vpiDefNetType, vpiWand),
+    KIRIMASIM_VPI_NAME(vpiDefNetType, vpiWor),
+    KIRIMASIM_VPI_NAME(vpiDefNetType, vpiTri),
+    KIRIMASIM_VPI_NAME(vpiDefNetType, vpiTri0),
+    KIRIMASIM_VPI_NAME(vpiDefNetType, vpiTri1),
+    KIRIMASIM_VPI_NAME(vpiDefNetType, vpiTriReg),
+    KIRIMASIM_VPI_NAME(vpiDefNetType, vpiTriAnd),
+    KIRIMASIM_VPI_NAME(vpiDefNetType, vpiTriOr),
+    KIRIMASIM_VPI_NAME(vpiDefNetType, vpiNone),
+    KIRIMASIM_VPI_NAME(vpiDefNetType, vpiUwire),
+    KIRIMASIM_VPI_NAME(vpiUnconnDrive, vpiHighZ),
+    KIRIMASIM_VPI_NAME(vpiUnconnDrive, vpiPull1),
+    KIRIMASIM_VPI_NAME(vpiUnconnDrive, vpiPull0),
+    KIRIMASIM_VPI_NAME(vpiDefDelayMode, vpiDelayModeNone),
     KIRIMASIM_VPI_NAME(vpiNetType, vpiWire),
     KIRIMASIM_VPI_NAME(vpiNetType, vpiWand),
     KIRIMASIM_VPI_NAME(vpiNetType, vpiWor),
