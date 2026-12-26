@@ -118,7 +118,9 @@ CTEST_PARALLEL_LEVEL=4 python3 tools/local_ci.py
 
 Choose parallelism to fit the machine. The default run configures/builds/tests
 dev, release, ASan and UBSan, then checks release flags, project policies,
-unpushed commits, README counts, clang-format and clang-tidy. Read the summary
+unpushed commits, README counts, clang-format and clang-tidy. The release preset
+compares the [execution modes](#compare-execution-modes) on the whole suite, as
+in CI. Read the summary
 and the logs in `build/local-ci/`; the dev JUnit file is `ctest-dev.xml`.
 The summary's `compiler:` lines name the C++ and C compilers that each
 preset's build tree records in its `CMakeCache.txt`. A tree keeps the

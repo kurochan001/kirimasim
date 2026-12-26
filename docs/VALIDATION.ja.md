@@ -111,7 +111,8 @@ CTEST_PARALLEL_LEVEL=4 python3 tools/local_ci.py
 
 並列数は環境に合わせます。既定ではdev・release・ASan・UBSanの構成・ビルド・テスト、
 releaseのフラグ、プロジェクトの規則、未pushコミット、READMEの件数、clang-format・
-clang-tidyを検査します。要約と`build/local-ci/`のログを確認してください。
+clang-tidyを検査します。releaseでは、CIと同じく全スイートで
+[実行経路を照合](#compare-execution-modes)します。要約と`build/local-ci/`のログを確認してください。
 devのJUnitは`ctest-dev.xml`です。要約の`compiler:`の行は、各構成のビルドツリーが
 `CMakeCache.txt`に記録したC++とCのコンパイラを示します。ビルドツリーは最初に構成した
 ときのコンパイラを使い続けるので、`CC`と`CXX`が効くのは新しいツリーだけです。最初の実行の

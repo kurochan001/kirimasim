@@ -189,7 +189,10 @@ def main() -> int:
         # builds (KIRIMASIM_WERROR in CMakeLists.txt).
         # The dev preset's results give the READMEs' counts (step 7).
         junit = ["--output-junit", str(logs / "ctest-dev.xml")] if preset == "dev" else []
-        for kind, cmd in (("configure", ["cmake", "--preset", preset, "-DKIRIMASIM_WERROR=ON"]),
+        # The release preset runs the suite on both tiers, as in CI.
+        compare = "ON" if preset == "release" else "OFF"
+        for kind, cmd in (("configure", ["cmake", "--preset", preset, "-DKIRIMASIM_WERROR=ON",
+                                         f"-DKIRIMASIM_SUITE_COMPARE_EXECUTION={compare}"]),
                           ("build", ["cmake", "--build", "--preset", preset]),
                           ("test", ["ctest", "--preset", preset, *junit])):
             step = timed(f"{preset}: {kind}", cmd, logs / f"{preset}-{kind}.log")
