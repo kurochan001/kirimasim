@@ -67,7 +67,7 @@ A wide value is an array of words in the function. New operations are:
 - zero extension, sign extension, truncation, and conversion between two and four states;
 - the conditional operator, and wide values that a branch passes on.
 
-Bitwise operators and equality existed before. Wide addition, multiplication, shifts and order comparisons still keep a body on the VM.
+Bitwise operators and equality existed before. Wide addition, multiplication, shifts and order comparisons kept a body on the VM until [arithmetic on wide values](native-functions-proposal.md#4-arithmetic-on-wide-values) followed on the same day.
 
 ## 5. Checks
 
@@ -109,10 +109,10 @@ The 28 daily circuits do not change (−0.2% to 0.0%).
 ## Next
 
 - **`unique case`.** Of the VM instructions that CVA6 still runs, 88% belong to processes that report a violation of `unique` or `priority`. The report waits in a queue until the end of the time step, which generated code cannot fill yet. Done the same day: [violations of unique and priority](native-violations-proposal.md).
-- **Functions with wide arguments or loops.** Processes that call them hold most of the rest.
+- **Functions with wide arguments or loops.** Processes that call them hold most of the rest. Done the same day: [functions](native-functions-proposal.md).
 
 ## Questions
 
 1. **Locals of at most 64 bits in generated code.** *Recommended:* yes.
 2. **At most 4,096 rounds for one loop, found by following the counter.** *Recommended:* yes. A design beyond the limit runs as before.
-3. **The listed operations on wide values, and no wide arithmetic yet.** *Recommended:* yes. No process of Ibex or CVA6 needs wide arithmetic.
+3. **The listed operations on wide values, and no wide arithmetic yet.** *Recommended:* yes. No process of Ibex or CVA6 needs wide arithmetic. The [functions](native-functions-proposal.md#4-arithmetic-on-wide-values) of CVA6 do, so it was added with them.

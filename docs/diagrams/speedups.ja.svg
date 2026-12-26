@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 616" role="img" aria-labelledby="title description" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">各段階の後の、1 サイクルあたりのホスト命令数</title>
+  <desc id="description">2026 年 12 月の各段階を示す 2 つの棒グラフ。Ibex のシミュレーション 1 サイクルあたりのホスト命令数は 491 千から 93 千に減り、その大半はフリップフロップの段階による。CVA6 は 3,593 千から 743 千に減り、その大半はローカル変数の段階と unique case の段階による。</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #162f42; }
+    .title { font-size: 26px; font-weight: 700; }
+    .sub { font-size: 16px; fill: #3c5365; }
+    .head { font-size: 16px; font-weight: 700; }
+    .label { font-size: 16px; font-weight: 500; }
+    .num { font-size: 15px; fill: #3c5365; }
+    .now { font-size: 15px; font-weight: 700; }
+    .note { font-size: 14px; fill: #3c5365; }
+  </style>
+  <rect x="1" y="1" width="998" height="614" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <text class="title" x="30" y="44">各段階の後の、1 サイクルあたりのホスト命令数</text>
+  <text class="sub" x="30" y="72">2026 年 12 月、ネイティブ実行、4 状態。短いほど速い</text>
+  <text class="head" x="276" y="118">Ibex（千命令）</text>
+  <text class="head" x="636" y="118">CVA6（千命令）</text>
+  <path d="M276 130 v422 M636 130 v422" stroke="#567184" stroke-width="1.5"/>
+  <text class="label" x="262" y="155" text-anchor="end">2026 年 12 月 13 日</text>
+  <path d="M276 140 H542.0 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#a9bac6"/>
+  <text class="num" x="554.0" y="155">491</text>
+  <text class="num" x="644" y="155">未測定</text>
+  <text class="label" x="262" y="193" text-anchor="end">アイランドの always @*</text>
+  <path d="M276 178 H493.1 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="num" x="505.1" y="193">402</text>
+  <text class="num" x="644" y="193">未測定</text>
+  <text class="label" x="262" y="231" text-anchor="end">レベル関数</text>
+  <path d="M276 216 H446.7 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="num" x="458.7" y="231">318</text>
+  <path d="M636 216 H902.0 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="num" x="914.0" y="231">3,593</text>
+  <text class="label" x="262" y="269" text-anchor="end">帰還ループ、配列</text>
+  <path d="M276 254 H409.3 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="num" x="421.3" y="269">250</text>
+  <path d="M636 254 H890.6 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="num" x="902.6" y="269">3,441</text>
+  <text class="label" x="262" y="307" text-anchor="end">フリップフロップ</text>
+  <path d="M276 292 H325.3 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="num" x="337.3" y="307">97</text>
+  <path d="M636 292 H882.1 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="num" x="894.1" y="307">3,328</text>
+  <text class="label" x="262" y="345" text-anchor="end">ほかの待ちがあるクロック</text>
+  <path d="M276 330 H325.2 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="num" x="337.2" y="345">97</text>
+  <path d="M636 330 H881.9 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="num" x="893.9" y="345">3,325</text>
+  <text class="label" x="262" y="383" text-anchor="end">ローカル変数、幅の広い値</text>
+  <path d="M276 368 H325.2 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="num" x="337.2" y="383">97</text>
+  <path d="M636 368 H784.6 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="num" x="796.6" y="383">2,031</text>
+  <text class="label" x="262" y="421" text-anchor="end">unique case と casez</text>
+  <path d="M276 406 H325.2 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="num" x="337.2" y="421">97</text>
+  <path d="M636 406 H724.6 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="num" x="736.6" y="421">1,232</text>
+  <text class="label" x="262" y="459" text-anchor="end">ローカル変数の一部</text>
+  <path d="M276 444 H325.2 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="num" x="337.2" y="459">97</text>
+  <path d="M636 444 H718.5 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="num" x="730.5" y="459">1,151</text>
+  <text class="label" x="262" y="497" text-anchor="end">幅の広い信号、配列</text>
+  <path d="M276 482 H323.3 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="num" x="335.3" y="497">93</text>
+  <path d="M636 482 H695.0 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="num" x="707.0" y="497">838</text>
+  <text class="label" x="262" y="535" text-anchor="end">関数</text>
+  <path d="M276 520 H323.2 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="now" x="335.2" y="535">93</text>
+  <path d="M636 520 H687.8 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="now" x="699.8" y="535">743</text>
+  <text class="note" x="30" y="596">各行は、その上のすべての段階に 1 つを加えたもの。レベル関数までは 0.7.2 に入っている。どちらも CoreMark で測定。</text>
+</svg>

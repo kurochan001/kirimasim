@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #pragma once
 
-#include "kirimasim/sir/design.h"
+#include "known_values.h"
 #include <optional>
 #include <span>
 
@@ -20,6 +20,10 @@ struct BoundedLoops {
 // whose locals or loops generated code cannot take. The caller must also prove
 // that removing the latch edges leaves the entire process acyclic.
 std::optional<BoundedLoops> frameLoops(const sir::Design&, sir::ProcessId);
+// The loops of a function that keeps its values in locals. `constants` are the
+// temporaries that are known when code is generated.
+std::optional<BoundedLoops> functionLoops(const sir::Design&, const sir::Subroutine&,
+                                          const KnownValues& constants);
 // A module variable used as an induction counter must have no other writer or
 // writable alias. An empty table means the design has unanalysed capabilities.
 std::vector<sir::ProcessId> exclusiveSlotOwners(const sir::Design&);

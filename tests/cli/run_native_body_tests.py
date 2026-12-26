@@ -4,8 +4,10 @@
 
 The group `loops` crosses the counter of a loop, its bound, its direction, its
 place and its body. The group `wide` makes random statements over wide values:
-selects, concatenations, conversions, conditional operators, run-time elements
-and parts. The group `match` compares narrow and wide values with the items of
+selects, concatenations, conversions, conditional operators, arithmetic,
+shifts, run-time elements and parts. The group `operations` crosses the
+operators with widths around those of the words, both signednesses and values
+at the ends of the range, with and without X and Z. The group `match` compares narrow and wide values with the items of
 case, casez, casex and case-inside statements, whose bits of X and Z come from
 literals and from signals. The group `parts` writes parts of locals at known
 and run-time places, in and out of range. Every design runs on the VM, natively, with --tier-check and
@@ -188,11 +190,17 @@ class Random:
         if kind < 0.7:
             return f"({self.leaf(1)} ? {self.value(width, depth - 1)} : {self.value(width, depth - 1)})"
         if kind < 0.8:
-            return f"({self.value(width, depth - 1)} {self.r.choice('&|^')} {self.value(width, depth - 1)})"
+            return f"({self.value(width, depth - 1)} {self.r.choice('&|^+-*')} {self.value(width, depth - 1)})"
         if kind < 0.85:
-            return f"~{self.leaf(width)}"
+            if self.r.random() < 0.3:
+                return f"({self.leaf(width)} {self.r.choice(('<<', '>>', '>>>'))} {self.leaf(self.r.choice((1, 6, 8)))})"
+            return f"{self.r.choice('~~-')}{self.leaf(width)}"
         if width == 1 and kind < 0.95:
             n = self.r.choice((8, 64, 65, 128, 140))
+            if kind < 0.88:
+                return f"({self.r.choice(('&', '|', '^', '~&', '~|', '~^', '!'))}{self.leaf(n)})"
+            if kind < 0.91:
+                return f"({self.value(n, depth - 1)} {self.r.choice(('<', '<=', '>', '>=', '&&', '||'))} {self.value(n, depth - 1)})"
             return f"({self.value(n, depth - 1)} {self.r.choice(('==', '!=', '===', '!==', '==?', '!=?'))} {self.value(n, depth - 1)})"
         n = self.r.randrange(1, width + 1) if self.r.random() < 0.7 else self.r.randrange(width, width + 130)
         return f"{width}'({self.r.choice(('$signed', '$unsigned'))}({self.value(n, depth - 1)}))"
@@ -380,6 +388,49 @@ def parts(exe, work, seeds):
     print(f"parts: {len(seeds)} designs")
 
 
+OPERATORS = {
+    # name: the operator over x and y of w bits and the amount n of 8 bits
+    **{name: f"x {op} y" for name, op in {
+        "add": "+", "subtract": "-", "multiply": "*", "and": "&", "or": "|", "xor": "^", "xnor": "~^", "less": "<", "at most": "<=",
+        "more": ">", "at least": ">=", "equal": "==", "differ": "!=", "case equal": "===", "both": "&&", "either": "||"}.items()},
+    **{name: f"{op}x" for name, op in {
+        "negate": "-", "invert": "~", "all": "&", "not all": "~&", "any": "|", "none": "~|", "parity": "^", "even": "~^", "not": "!"}.items()},
+    "left": "x << n", "right": "x >> n", "arithmetic right": "x >>> n", "one and a narrow one": "x && n", "a narrow one or one": "n || x",
+    "plus a constant": "x + 3", "less than a constant": "x < 'h1_0000_0000_0000_0000", "order of the left": "y < x", "sum compared": "x + y < x",
+    "product shifted": "(x * y) >> 1", "product compared": "x * y == x * 5",
+}
+
+
+def operations(exe, work):
+    def one(item):
+        w, sign = item
+        place = work / f"operations-{w}{sign.strip()}"
+        place.mkdir()
+        lines = ["module top;", f"  logic{sign} [{w - 1}:0] x = 0, y = 0;", "  logic [7:0] n = 0;"]
+        for i, text in enumerate(OPERATORS.values()):
+            lines.append(f"  logic [{w - 1}:0] o{i}; always_comb o{i} = {text};")
+        ends = ["'0", "'1", f"{w}'(1)", f"{{1'b1, {w - 1}'b0}}", f"{{1'b0, {{{w - 1}{{1'b1}}}}}}", f"{w}'(64'hffff_ffff_ffff_ffff)",
+                f"{{{w // 5 + 1}{{5'b10110}}}}", f"{{{w // 7 + 1}{{7'b0100111}}}}", f"{w}'(64'h1_0000_0001) << 40"]
+        doubt = [f"{{1'bx, {w - 1}'b0}}", f"{{1'bz, {{{w - 1}{{1'b1}}}}}}", f"{w}'(4'b01x1)", f"{{{w}{{1'bx}}}}"]
+        lines += ["  initial begin"]
+        for i, first in enumerate(ends + doubt):
+            for j, second in enumerate(ends + doubt[i % 4:i % 4 + 1]):
+                amount = ("0", "1", "63", "64", "65", str(w - 1), str(w), "200", "8'b1x")[(i * 3 + j) % 9]
+                lines.append(f"    #1 x = {first}; y = {second}; n = {amount}; #1 show();")
+        shown = ", ".join(f"o{i}" for i in range(len(OPERATORS)))
+        lines += ["  end", f"  function automatic void show(); $display(\"%0d{' %h' * len(OPERATORS)}\", $time, {shown}); endfunction",
+                  "endmodule", ""]
+        (place / "model.sv").write_text("\n".join(lines))
+        for state in (4, 2):
+            _, rows = tiers(exe, place, "model.sv", state)
+            for name, row in zip(OPERATORS, (row for row in rows if "always" in row["name"]), strict=True):
+                assert row["generation"] == "available", (w, sign, name, row["rejection"])
+    sizes = [(w, sign) for w in (33, 64, 65, 96, 127, 128, 129, 200) for sign in ("", " signed")]
+    with ThreadPoolExecutor(3) as pool:
+        list(pool.map(one, sizes))
+    print(f"operations: {len(OPERATORS)} operators, {len(sizes)} types")
+
+
 KEPT = {
     # name: declarations, body, how it runs: a reason of the report, or the
     # form of its evaluation ("level" or "alone").
@@ -412,7 +463,8 @@ KEPT = {
     "part past the end": ("logic [199:0] w = 0;", "always_ff @(posedge ck) w[in[6:0] + 60 +: 137] <= {in[8:0], in, ~in};\n"
                           "  assign o = w[199:136];", "level"),
     "part of a wide constant": ("localparam logic [199:0] W = {3{67'h2b3c4d5e6f7081923}};", "always_comb o = 64'(W[in[6:0] +: 8]);", "level"),
-    "wide addition": ("logic [99:0] w;", "always_comb w = {in, in[35:0]} + 100'd3;\n  assign o = w[99:36];", "instruction add"),
+    "wide addition": ("logic [99:0] w;", "always_comb w = {in, in[35:0]} + 100'd3;\n  assign o = w[99:36];", "level"),
+    "wide division": ("logic [99:0] w;", "always_comb w = {in, in[35:0]} / 100'd3;\n  assign o = w[99:36];", "instruction div"),
     "narrowed wide value": ("logic [99:0] w; assign w = {in, in[35:0]};", "always_comb o = 64'(8'(w) == in[7:0]);", "level"),
     "wide comparison": ("logic [99:0] w; assign w = {in, in[35:0]};", "always_comb o = 64'(w == {w[49:0], w[99:50]});", "level"),
 }
@@ -463,7 +515,7 @@ endmodule
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--kirimasim", required=True)
-    parser.add_argument("--group", choices=("loops", "wide", "match", "parts", "ordinary"))
+    parser.add_argument("--group", choices=("loops", "wide", "operations", "match", "parts", "ordinary"))
     parser.add_argument("--first", type=int, default=0)
     parser.add_argument("--count", type=int, default=12)
     args = parser.parse_args()
@@ -474,6 +526,8 @@ def main():
             loops(exe, work)
         if args.group in (None, "wide"):
             wide(exe, work, range(args.first, args.first + args.count))
+        if args.group in (None, "operations"):
+            operations(exe, work)
         if args.group in (None, "match"):
             match(exe, work, range(args.first, args.first + args.count))
         if args.group in (None, "parts"):

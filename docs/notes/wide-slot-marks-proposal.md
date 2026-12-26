@@ -52,7 +52,7 @@ The 28 daily circuits change by −6.9% in the geometric mean. Five gain: `large
 
 ## Next
 
-- **Functions with wide arguments or loops.** Processes that call them hold most of what CVA6 still runs on the VM.
+- **Functions with wide arguments or loops.** Processes that call them hold most of what CVA6 still runs on the VM. Done the same day: [functions](native-functions-proposal.md).
 - **Clocks that are bits of a wide signal.** Their flip-flops stay on the ordinary path. Neither processor has one.
 
 ## Questions

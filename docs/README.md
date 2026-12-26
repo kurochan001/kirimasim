@@ -97,6 +97,8 @@ Manual for individual questions.
 - [Status history](STATUS_HISTORY.md) keeps the dated checkpoints, probe
   counts and validation records that the README listed earlier; the README
   itself gives the current status.
+- [How kirimasim became faster](SPEEDUPS.md) lists each step for speed: what
+  cost time, what changed, the gain and the version.
 - [Performance measurements](BENCHMARKS.md) explains the measured designs,
   machines, dates and reproduction commands. Operation counts and elapsed
   time answer different questions.

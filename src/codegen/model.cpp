@@ -41,17 +41,41 @@ bool smallLevelUdp(const sir::TypeEntry& t) {
            });
 }
 
-struct ScalarFunction {
+// A function and the wide constants that a call passes to parameters that the
+// function only reads. They are part of the function that is generated, so
+// that its loops can count up to a member of a configuration.
+struct FunctionKey {
+    struct Constant {
+        std::uint32_t param, number;
+        std::uint64_t lsb;
+        auto operator<=>(const Constant&) const = default;
+    };
+    std::uint32_t subroutine;
+    std::vector<Constant> constants;
+    auto operator<=>(const FunctionKey&) const = default;
+    bool holds(std::size_t param) const {
+        return std::ranges::contains(constants, param, &Constant::param);
+    }
+};
+struct FunctionCode {
+    const FunctionKey* key = nullptr;
     std::optional<std::uint32_t> returnedInput;
-    std::string source;
-    std::size_t steps = 0;
+    std::string name, source;
+    std::uint64_t steps = 0;  ///< At most, with the functions it calls. 0: only the VM runs it.
+    bool branches = false;    ///< It or a function that it calls has several blocks.
+    bool reports = false;     ///< It or a function that it calls reports violations.
+    std::vector<const FunctionCode*> calls{};
 };
 struct FunctionTable {
     bool allowDefinitions;
-    std::map<std::uint32_t, ScalarFunction> entries;
+    std::map<FunctionKey, FunctionCode> entries;
+    std::vector<const FunctionCode*>
+        order;  ///< Those that are generated, each after those it calls.
     std::map<const sir::Instr*, std::uint32_t> violations;  ///< By place (sir::violationSites).
 };
 constexpr std::size_t partSize = 192;
+// A call checks for an interrupt only when it ends.
+constexpr std::uint64_t mostSteps = 1U << 16U;
 
 // The serialized order need not be a topological order. Acyclic
 // control flow lets total instruction count bound every path.
@@ -321,9 +345,10 @@ class Body {
 public:
     Body(const sir::Design& design, const auto& body, const std::vector<std::uint32_t>& slots,
          bool bounds, const std::vector<bool>& known, std::vector<sir::SlotRange>* guard,
-         bool approximateTwo, FunctionTable& functions)
-        : d_(design), blocks_(body.blocks), slots_(slots), bounds_(bounds), types_(body.numTemps),
-          known_(known), guard_(guard), approximateTwo_(approximateTwo), functions_(functions) {
+         bool approximateTwo, FunctionTable& functions, KnownValues constants = {})
+        : folded_(std::move(constants)), d_(design), blocks_(body.blocks), frame_(body.frame),
+          slots_(slots), bounds_(bounds), types_(body.numTemps), known_(known), guard_(guard),
+          approximateTwo_(approximateTwo), functions_(functions) {
         for (const auto& block : blocks_) {
             for (const auto& param : block.params)
                 types_[param.temp.index()] = param.type;
@@ -422,12 +447,9 @@ public:
             std::uint64_t cost = block.instrs.size();
             for (const auto& in : block.instrs) {
                 if (in.op != Op::Call) continue;
-                const auto sub = in.operands.front().asSubroutine();
-                const auto& fn = function(sub);
-                if (!fn.steps) return reject("call", d_.subroutine(sub).name);
-                if (!fn.returnedInput &&
-                    (blocks_.size() > 1 || d_.subroutine(sub).blocks.size() > 1))
-                    checkpoints_ = true;
+                const auto& fn = function(in);
+                if (!fn.steps) return reject("call", d_.subroutines[fn.key->subroutine].name);
+                if (!fn.returnedInput && (blocks_.size() > 1 || fn.branches)) checkpoints_ = true;
                 const auto n = fn.steps;
                 if (n > UINT64_MAX - cost) return reject("step-overflow");
                 cost += n;
@@ -591,7 +613,7 @@ public:
     // generated function reports that a write through the kernel ended the run.
     std::string emitLevel(sir::ProcessId id, const std::vector<std::uint32_t>& words,
                           const std::vector<std::string>& marks,
-                          std::span<const sir::ProcessId> slotOwners) {
+                          std::span<const sir::ProcessId> slotOwners, bool looped) {
         std::optional<BoundedLoops> loops;
         const auto& frame = d_.process(id).frame;
         if (!frame.empty()) {
@@ -608,15 +630,13 @@ public:
         fusedWords_ = &words;
         levelMarks_ = &marks;
         planRepeatedReads();
-        // A call checks for an interrupt only when it ends.
-        constexpr std::uint64_t mostSteps = 1U << 16U;
         std::uint64_t steps = 0, size = 0;
         for (std::size_t b = 0; b < blocks_.size(); ++b) {
             auto cost = blocks_[b].instrs.size();
             size += cost;
             for (const auto& in : blocks_[b].instrs) {
                 if (in.op != Op::Call) continue;
-                const auto n = function(in.operands.front().asSubroutine()).steps;
+                const auto n = function(in).steps;
                 if (!n || n > mostSteps) return {};
                 cost += n;
             }
@@ -647,9 +667,14 @@ public:
                 if (!instruction(in)) return {};
         }
         out_ << "}\n";
+        // The kernel discards a member's reports before it calls the
+        // function, which repeats the members of a loop without asking.
+        if (looped && reports_) return {};
         return out_.str();
     }
 
+    /// The functions that the emitted body calls.
+    const std::vector<const FunctionCode*>& calls() const { return calls_; }
     /// The most assignments, and words of wide ones, that one call of the
     /// emitted level member records.
     std::uint64_t nbas() const { return nbas_; }
@@ -657,7 +682,9 @@ public:
 
 private:
     std::uint64_t nbas_ = 0, nbaWords_ = 0;
-    KnownValues folded_;                                    ///< Temporaries that need no code.
+    std::vector<const FunctionCode*> calls_;
+    bool reports_ = false;  ///< The emitted body reports violations.
+    KnownValues folded_;    ///< Temporaries that need no code.
     const std::vector<std::string>* levelMarks_ = nullptr;  ///< By kernel slot.
     // How a statement of the body gives up: the run has ended or failed.
     std::string leave(std::string_view status) const {
@@ -726,6 +753,8 @@ private:
     bool bindCounter_ = true;
     const sir::Design& d_;
     const std::vector<sir::BasicBlock>& blocks_;
+    const std::vector<sir::FrameVar>& frame_;
+    const sir::Subroutine* function_ = nullptr;  ///< Whose body this is, or none for a process.
     const std::vector<std::uint32_t>& slots_;
     bool bounds_;
     std::vector<sir::Type> types_;
@@ -739,11 +768,13 @@ private:
     std::ostringstream out_;
 
     void emitProcessService() {
-        out_ << "  const auto* process = static_cast<const kirima_process_api*>("
+        out_ << "  [[maybe_unused]] const kirima_process_api* process = "
+             << (function_ ? "!Checks ? nullptr : " : "")
+             << "static_cast<const kirima_process_api*>("
                 "f.kernel->query_service(KIRIMA_SERVICE_PROCESS,KIRIMA_PROCESS_VERSION));\n";
     }
-    const ScalarFunction& function(sir::SubroutineId id);
-    ScalarFunction emitFunction(sir::SubroutineId id, const sir::Subroutine& sub);
+    const FunctionCode& function(const sir::Instr& call);
+    FunctionCode emitFunction(const FunctionKey& key, const sir::Subroutine& sub, std::string name);
 
     // A wait ends an entry of a body that waits, so its continuation edge
     // closes no cycle within one entry.
@@ -773,6 +804,7 @@ private:
             block.instrs.back().op != Op::Ret)
             return false;
         return std::ranges::all_of(block.instrs, [&](const sir::Instr& in) {
+            if (in.op == Op::Call) return false;
             if (in.result == sir::kNone) return true;
             if (in.op == Op::Load || in.op == Op::LoadElem) {
                 // planPackedReads has proved that every use of a wide load is
@@ -855,8 +887,14 @@ private:
         }
     }
 
+    // Large snapshots need a negotiated frame, not unbounded stack.
+    static constexpr std::size_t mostWideWords = 8192;
     std::vector<std::size_t> wideOffsets_;
     std::size_t wideWords_ = 0;
+    bool wide_ = false;  ///< Values above 64 bits have a place, or need none.
+    std::map<std::uint32_t, std::string> wideNames_;  ///< Temporaries that name another value.
+
+    static std::size_t planeWords(sir::Type t) { return (std::size_t{t.width} + 63) / 64 * 2; }
 
     bool planWideStorage() {
         packedReads_.clear();
@@ -865,15 +903,19 @@ private:
             const auto t = types_[i];
             if (t.kind == sir::TypeKind::Void || scalar(t)) continue;
             if (!sir::isIntegral(t)) return false;
+            wide_ = true;
+            const auto id = static_cast<std::uint32_t>(i);
+            if (folded_.contains(id) || wideNames_.contains(id)) continue;
             wideOffsets_[i] = wideWords_;
-            wideWords_ += ((std::size_t{t.width} + 63) / 64) * 2;
-            // Large snapshots need a negotiated frame, not unbounded stack.
-            if (wideWords_ > 8192) return false;
+            wideWords_ += planeWords(t);
+            if (wideWords_ > mostWideWords) return false;
         }
-        return wideWords_ != 0;
+        return true;
     }
 
     std::string wideTemp(std::uint32_t id) const {
+        const auto named = wideNames_.find(id);
+        if (named != wideNames_.end()) return named->second;
         return "(w+" + std::to_string(wideOffsets_[id]) + ")";
     }
 
@@ -988,6 +1030,96 @@ private:
                  << "[i+1]=v.b; } }\n";
         }
         return true;
+    }
+
+    // Addition, multiplication, order, reduction, truth and shifts, whose
+    // result bits depend on more than one word.
+    bool wideArithmetic(const sir::Instr& in) {
+        const auto& ops = in.operands;
+        if (in.result == sir::kNone || ops.empty() ||
+            !std::ranges::all_of(ops, [&](const auto& op) {
+                return (op.kind == Operand::Kind::Temp || op.kind == Operand::Kind::Const) &&
+                       sir::isIntegral(type(op));
+            }))
+            return false;
+        const auto width = type(ops[0]).width;
+        const auto bits = std::to_string(width);
+        const bool sign = sir::isSigned(type(ops[0]));
+        const auto two = std::to_string(!fourResult(in.type));
+        const auto wide = [&](std::size_t i) {
+            return packedOperand(ops[i], "x" + std::to_string(i));
+        };
+        const auto alike = [&] { return ops.size() == 2 && type(ops[1]).width == width; };
+        const auto bit = [&](std::string_view v) {
+            out_ << "t[" << in.result.index() << "] = " << (fourResult(in.type) ? "" : "to2(") << v
+                 << (fourResult(in.type) ? "" : ")") << "; }\n";
+            return true;
+        };
+        const auto word = [&](std::string_view call) {
+            out_ << call << "," << bits << "," << two << "); }\n";
+            return true;
+        };
+        const auto dest = [&] { return wideTemp(in.result.index()) + ","; };
+        out_ << "  { ";
+        switch (in.op) {
+            case Op::Add:
+            case Op::Sub: {
+                if (scalar(in.type) || in.type.width != width || !alike()) return false;
+                const auto x = wide(0), y = wide(1);
+                return word((in.op == Op::Add ? "packed_sum<false>(" : "packed_sum<true>(") +
+                            dest() + x + "," + y);
+            }
+            case Op::Mul: {
+                if (scalar(in.type) || in.type.width != width || !alike()) return false;
+                const auto x = wide(0), y = wide(1);
+                return word("packed_product(" + dest() + x + "," + y);
+            }
+            case Op::Neg:
+                if (scalar(in.type) || in.type.width != width) return false;
+                return word("packed_sum<true>(" + dest() + "nullptr," + wide(0));
+            case Op::Shl:
+            case Op::Shr:
+            case Op::Ashr: {
+                if (scalar(in.type) || in.type.width != width || ops.size() != 2 ||
+                    !scalar(type(ops[1])))
+                    return false;
+                const char* name = in.op == Op::Shl ? "packed_shift<true,false>("
+                                   : in.op == Op::Ashr && sir::isSigned(in.type)
+                                       ? "packed_shift<false,true>("
+                                       : "packed_shift<false,false>(";
+                return word(name + dest() + wide(0) + "," + value(ops[1]));
+            }
+            case Op::Lt:
+            case Op::Le:
+            case Op::Gt:
+            case Op::Ge: {
+                if (scalar(type(ops[0])) || !alike()) return false;
+                const auto x = wide(0), y = wide(1);
+                const bool less = in.op == Op::Lt || in.op == Op::Le;
+                const bool equal = in.op == Op::Le || in.op == Op::Ge;
+                return bit("packed_less(" + (less ? x + "," + y : y + "," + x) + "," + bits + "," +
+                           std::to_string(sign) + "," + std::to_string(equal) + ")");
+            }
+            case Op::Rand: return bit("packed_all(" + wide(0) + "," + bits + ")");
+            case Op::Rnand: return bit("negate1(packed_all(" + wide(0) + "," + bits + "))");
+            case Op::Truth:
+            case Op::Ror: return bit("packed_any(" + wide(0) + "," + bits + ")");
+            case Op::Lnot:
+            case Op::Rnor: return bit("negate1(packed_any(" + wide(0) + "," + bits + "))");
+            case Op::Rxor: return bit("packed_parity(" + wide(0) + "," + bits + ")");
+            case Op::Rxnor: return bit("negate1(packed_parity(" + wide(0) + "," + bits + "))");
+            case Op::Land:
+            case Op::Lor: {
+                if (ops.size() != 2) return false;
+                const auto truth = [&](std::size_t i) {
+                    if (scalar(type(ops[i]))) return value(ops[i]);
+                    return "packed_any(" + wide(i) + "," + std::to_string(type(ops[i]).width) + ")";
+                };
+                const auto x = truth(0), y = truth(1);
+                return bit((in.op == Op::Land ? "land4(" : "lor4(") + x + "," + y + ")");
+            }
+            default: return false;
+        }
     }
 
     // Conversions, concatenations and the conditional operator with a wide
@@ -1222,7 +1354,7 @@ private:
             if (scalar(params[i].type)) {
                 out_ << "    const W4 " << name << " = " << value(arg(i)) << ";\n";
             } else {
-                if (!wideWords_ || type(arg(i)).width != width) return false;
+                if (!wide_ || type(arg(i)).width != width) return false;
                 const auto from = packedOperand(arg(i), "c" + std::to_string(i));
                 if (!crossed) {
                     copy(wideTemp(params[i].temp.index()), from, width);
@@ -1256,7 +1388,7 @@ private:
         const auto& target = ops.front();
         const auto id = slots_[target.id];
         const bool four = sir::isFourState(slot.type);
-        if (read && !wideWords_) {
+        if (read && !wide_) {
             // Only parts at fixed positions of the element are used.
             out_ << "const uint64_t* words=e ? "
                  << (levelMarks_
@@ -1325,7 +1457,7 @@ private:
         const bool nba = in.op == Op::NbaElem || in.op == Op::NbaBits;
         const auto& rhs = ops.back();
         const bool wide = read ? !scalar(in.type) : !scalar(type(rhs));
-        if (wide && read && (in.type.width != width || (!wideWords_ && packedReads_.empty())))
+        if (wide && read && (in.type.width != width || (!wide_ && packedReads_.empty())))
             return false;
         if (!wide && !bits && width > 64) return false;
         for (std::size_t i = 0; i < slot.dims.size(); ++i)
@@ -1436,7 +1568,7 @@ private:
                 loadField(in.result.index(), target, *elem, target.lsb, width, !fourResult(in.type),
                           source);
             } else {
-                if (wideWords_) {
+                if (wide_) {
                     if (in.type.width != width) return false;
                     const bool four = sir::isFourState(slot.type);
                     if (guard_ && four)
@@ -1478,7 +1610,7 @@ private:
                               (inPart_ ? "return;" : leave("KIRIMA_STOP"));
         const auto& rhs = in.operands.back();
         if (width > 64) {
-            if ((rhs.kind == Operand::Kind::Temp && !wideWords_) || type(rhs).width != width)
+            if ((rhs.kind == Operand::Kind::Temp && !wide_) || type(rhs).width != width)
                 return false;
             out_ << "  { ";
             auto words = packedOperand(rhs, "source");
@@ -1708,25 +1840,72 @@ private:
         if (args.size() == 3) emitIndex(1);
         out_ << "  }\n";
     }
+    // The place of a local. Only a function keeps a local above 64 bits.
+    std::string local(std::uint32_t id) const {
+        return scalar(frame_[id].type) ? "locals[" + std::to_string(id) + "]"
+                                       : "l" + std::to_string(id);
+    }
+    void copyWords(std::string_view to, std::string_view from, sir::Type t) {
+        out_ << "for (unsigned i=0;i<" << planeWords(t) << ";++i) " << to << "[i]=" << from
+             << "[i];";
+    }
+    bool loadLocal(const sir::Instr& in) {
+        const auto id = in.operands[0].id;
+        if (scalar(in.type)) {
+            out_ << "  t[" << in.result.index() << "] = " << local(id) << ";\n";
+        } else if (!wideNames_.contains(in.result.index())) {
+            out_ << "  ";
+            copyWords(wideTemp(in.result.index()), local(id), in.type);
+            out_ << "\n";
+        }
+        return true;
+    }
+    bool storeLocal(const sir::Instr& in) {
+        const auto id = in.operands[0].id;
+        if (scalar(frame_[id].type)) {
+            out_ << "  " << local(id) << " = " << value(in.operands[1]) << ";\n";
+            return true;
+        }
+        if (type(in.operands[1]) != frame_[id].type) return false;
+        out_ << "  { ";
+        copyWords(local(id), packedOperand(in.operands[1], "source"), frame_[id].type);
+        out_ << " }\n";
+        return true;
+    }
     // A part of a local at a place that may be known only at run time.
     bool localPart(const sir::Instr& in) {
         const auto& ops = in.operands;
-        const auto& local = d_.process(process_).frame[ops[0].id].type;
-        if (bounds_ || ops.size() != 3 || !scalar(type(ops[1])) || !scalar(type(ops[2])))
+        const auto& whole = frame_[ops[0].id].type;
+        if (bounds_ || ops.size() != 3 || !scalar(type(ops[1])) ||
+            (scalar(whole) && !scalar(type(ops[2]))))
             return false;
-        const bool two = !sir::isFourState(local) || approximateTwo_;
-        out_ << "  put_bits(locals[" << ops[0].id << "]," << value(ops[1]) << ","
-             << type(ops[1]).width << "," << sir::isSigned(type(ops[1])) << ","
-             << (two ? "to2(" : "") << value(ops[2]) << (two ? ")" : "") << ","
-             << type(ops[2]).width << "," << local.width << "," << ops[0].lsb << "," << ops[0].width
-             << ");\n";
+        const auto place = value(ops[1]) + "," + std::to_string(type(ops[1]).width) + "," +
+                           std::to_string(sir::isSigned(type(ops[1])));
+        const auto range = std::to_string(type(ops[2]).width) + "," + std::to_string(whole.width) +
+                           "," + std::to_string(ops[0].lsb) + "," + std::to_string(ops[0].width);
+        if (scalar(whole)) {
+            out_ << "  put_bits(" << local(ops[0].id) << "," << place << "," << value(ops[2]) << ","
+                 << range << ");\n";
+            return true;
+        }
+        out_ << "  { ";
+        std::string part = "part";
+        if (scalar(type(ops[2])))
+            out_ << "const W4 v=" << value(ops[2]) << "; const uint64_t part[]={v.a,v.b}; ";
+        else
+            part = packedOperand(ops[2], "part");
+        out_ << "packed_put_bits(" << local(ops[0].id) << "," << place << "," << part << ","
+             << range << "); }\n";
         return true;
     }
+    // The process that a report belongs to. A function gets it from its caller.
+    std::string member() const { return function_ ? "member" : std::to_string(process_.index()); }
     // The host queues it for this process (SCHEDULER_SPEC 15.3).
     bool emitViolation(const sir::Instr& in) {
-        if (guard_ || process_ == sir::kNone) return false;
-        out_ << "  if (violation(ctx,f.kernel," << process_.index() << ","
-             << functions_.violations.at(&in) << ") != KIRIMA_DONE) ";
+        if (guard_ || (process_ == sir::kNone && !function_)) return false;
+        reports_ = true;
+        out_ << "  if (violation(ctx,f.kernel," << member() << "," << functions_.violations.at(&in)
+             << ") != KIRIMA_DONE) ";
         if (levelMarks_)
             out_ << "return false;\n";
         else
@@ -1743,6 +1922,7 @@ private:
             return true;
         }
         if (in.op == Op::ReportDefer) return emitViolation(in);
+        if (in.op == Op::Call) return emitCall(in);
         if (in.result != sir::kNone && (readAlias_[in.result.index()] != in.result.index() ||
                                         folded_.contains(in.result.index())))
             return true;
@@ -1752,8 +1932,13 @@ private:
             return std::ranges::any_of(
                 in.operands, [&](const auto& o) { return o.kind == kind && !scalar(type(o)); });
         };
-        if (!branches && (wideWords_ || (wideOperand(Operand::Kind::Const) &&
-                                         !wideOperand(Operand::Kind::Temp)))) {
+        if (in.op == Op::Fload) return loadLocal(in);
+        if (in.op == Op::Fstore) return storeLocal(in);
+        if (in.op == Op::StoreBits && in.operands.front().kind == Operand::Kind::Frame)
+            return localPart(in);
+        if (in.op == Op::Ret && function_) return emitReturn(in);
+        if (!branches &&
+            (wide_ || (wideOperand(Operand::Kind::Const) && !wideOperand(Operand::Kind::Temp)))) {
             if (wideOperand(Operand::Kind::Temp) || wideOperand(Operand::Kind::Const) ||
                 (in.result != sir::kNone && !scalar(in.type))) {
                 switch (in.op) {
@@ -1768,6 +1953,27 @@ private:
                     case Op::NbaElem:
                     case Op::NbaBits:
                     case Op::StoreBits: return storage(in);
+                    case Op::Add:
+                    case Op::Sub:
+                    case Op::Mul:
+                    case Op::Neg:
+                    case Op::Shl:
+                    case Op::Shr:
+                    case Op::Ashr:
+                    case Op::Lt:
+                    case Op::Le:
+                    case Op::Gt:
+                    case Op::Ge:
+                    case Op::Rand:
+                    case Op::Rnand:
+                    case Op::Ror:
+                    case Op::Rnor:
+                    case Op::Rxor:
+                    case Op::Rxnor:
+                    case Op::Truth:
+                    case Op::Lnot:
+                    case Op::Land:
+                    case Op::Lor: return wideArithmetic(in);
                     default: return wideLogic(in) || wideMove(in);
                 }
             }
@@ -1780,19 +1986,10 @@ private:
             return false;
         if (checkpoints_ && (in.op == Op::Br || in.op == Op::BrIf))
             out_
-                << "  { uint32_t taken; if (process->checkpoint(ctx,KIRIMA_TAKE_INTERRUPT,&taken)"
+                << (function_ ? "  if constexpr (Checks)" : " ")
+                << " { uint32_t taken; if (process->checkpoint(ctx,KIRIMA_TAKE_INTERRUPT,&taken)"
                    " != KIRIMA_PROCESS_OK) return KIRIMA_ERROR; if (taken) return KIRIMA_STOP; }\n";
         switch (in.op) {
-            case Op::Fload:
-                out_ << "  t[" << in.result.index() << "] = locals[" << in.operands[0].id << "];\n";
-                return true;
-            case Op::Fstore:
-                out_ << "  locals[" << in.operands[0].id << "] = " << value(in.operands[1])
-                     << ";\n";
-                return true;
-            case Op::StoreBits:
-                return in.operands.front().kind == Operand::Kind::Frame ? localPart(in)
-                                                                        : storage(in);
             case Op::Udp: {
                 const auto id = in.operands.front().id;
                 if (!smallLevelUdp(d_.types[id])) return false;
@@ -1803,33 +2000,6 @@ private:
                     out_ << "(udp_digit(" << value(in.operands[i]) << ") << " << 2 * (i - 1) << ")";
                 }
                 out_ << "])" << (fourResult(in.type) ? "" : ")") << ";\n";
-                return true;
-            }
-            case Op::Call: {
-                const auto id = in.operands.front().asSubroutine();
-                const auto& sub = d_.subroutine(id);
-                const auto& fn = functions_.entries.at(id.index());
-                if (in.result == sir::kNone || in.type != sub.returnType) return false;
-                if (fn.returnedInput) {
-                    const auto& input = in.operands[*fn.returnedInput + 1];
-                    if (type(input) != sub.returnType) return false;
-                    // The only remaining effects of this straight-line copy
-                    // are its probes, in the callee's original order.
-                    if (!d_.codeKinds.empty())
-                        for (const auto& op : sub.blocks.front().instrs)
-                            if (op.op == Op::CodeHit) emitHit(op);
-                    out_ << "  t[" << in.result.index() << "] = " << value(input) << ";\n";
-                    return true;
-                }
-                out_ << "  { auto status = fn" << id.index() << "(ctx,f,t[" << in.result.index()
-                     << "]";
-                for (std::size_t i = 0; i < sub.params.size(); ++i) {
-                    const auto& actual = in.operands[i + 1];
-                    if (type(actual) != sub.params[i].type) return false;
-                    out_ << "," << value(actual);
-                }
-                out_ << "); if (status != KIRIMA_DONE) "
-                     << (inPart_ ? "{result=status; return;}" : leave("status")) << " }\n";
                 return true;
             }
             case Op::CallTask: {
@@ -1894,10 +2064,87 @@ private:
             case Op::StoreElem:
             case Op::Nba:
             case Op::NbaElem:
+            case Op::StoreBits:
             case Op::NbaBits: return storage(in);
             default: break;
         }
         return scalarExpression(in);
+    }
+
+    bool emitCall(const sir::Instr& in) {
+        const auto& fn = function(in);
+        const auto& sub = d_.subroutines[fn.key->subroutine];
+        const bool returns = sub.returnType.kind != sir::TypeKind::Void;
+        if (!fn.steps || guard_ || in.type != sub.returnType ||
+            returns != (in.result != sir::kNone))
+            return false;
+        calls_.push_back(&fn);
+        if (fn.returnedInput) {
+            const auto& input = in.operands[*fn.returnedInput + 1];
+            if (type(input) != sub.returnType) return false;
+            // The only remaining effects of this straight-line copy
+            // are its probes, in the callee's original order.
+            if (!d_.codeKinds.empty())
+                for (const auto& op : sub.blocks.front().instrs)
+                    if (op.op == Op::CodeHit) emitHit(op);
+            out_ << "  t[" << in.result.index() << "] = " << value(input) << ";\n";
+            return true;
+        }
+        reports_ = reports_ || fn.reports;
+        out_ << "  { ";
+        std::string args = "ctx,f";
+        if (fn.reports) args += "," + member();
+        if (returns)
+            args += "," + (scalar(in.type) ? "t[" + std::to_string(in.result.index()) + "]"
+                                           : wideTemp(in.result.index()));
+        for (std::size_t i = 0; i < sub.params.size(); ++i) {
+            const auto& param = sub.params[i];
+            const auto& actual = in.operands[i + 1];
+            if (param.dir != sir::Direction::Input) {
+                if (actual.kind != Operand::Kind::Frame || frame_[actual.id].type != param.type)
+                    return false;
+                args += "," + local(actual.id);
+                continue;
+            }
+            if (type(actual) != param.type) return false;
+            if (scalar(param.type))
+                args += "," + value(actual);
+            else if (!fn.key->holds(i))
+                args += "," + packedOperand(actual, "arg" + std::to_string(i));
+        }
+        out_ << "const auto status = " << fn.name << "<"
+             << (levelMarks_ ? "false"
+                 : function_ ? "Checks"
+                             : "true")
+             << ">(" << args << "); if (status != KIRIMA_DONE) "
+             << (inPart_ ? "{result=status; return;}" : leave("status")) << " }\n";
+        return true;
+    }
+
+    // The end of a function: its value, and then its outputs (13.5.1).
+    bool emitReturn(const sir::Instr& in) {
+        const bool returns = function_->returnType.kind != sir::TypeKind::Void;
+        if (in.operands.size() != (returns ? 1U : 0U)) return false;
+        out_ << "  { ";
+        if (returns) {
+            const auto& from = in.operands[0];
+            if (type(from) != function_->returnType) return false;
+            if (scalar(function_->returnType))
+                out_ << "result = " << value(from) << "; ";
+            else
+                copyWords("result", packedOperand(from, "source"), function_->returnType);
+        }
+        for (std::size_t i = 0; i < function_->params.size(); ++i) {
+            const auto& param = function_->params[i];
+            if (param.dir == sir::Direction::Input) continue;
+            const auto to = "arg" + std::to_string(i), from = local(param.frameVar.index());
+            if (scalar(param.type))
+                out_ << to << " = " << from << "; ";
+            else
+                copyWords(to, from, param.type);
+        }
+        out_ << "return KIRIMA_DONE; }\n";
+        return true;
     }
 
     bool scalarExpression(const sir::Instr& in) {
@@ -1917,88 +2164,174 @@ private:
         return true;
     }
 };
-const ScalarFunction& Body::function(sir::SubroutineId id) {
-    auto [it, inserted] = functions_.entries.try_emplace(id.index());
-    auto& fn = it->second;
-    if (!inserted || d_.foreignReflection) return fn;
+
+// Whether a function only reads a parameter.
+bool readOnly(const sir::Subroutine& sub, const sir::Param& param) {
+    return param.dir == sir::Direction::Input && param.frameVar != sir::kNone &&
+           std::ranges::all_of(sub.blocks, [&](const auto& block) {
+               return std::ranges::all_of(block.instrs, [&](const auto& in) {
+                   return in.op == Op::Fload ||
+                          std::ranges::none_of(in.operands, [&](const auto& arg) {
+                              return arg.kind == Operand::Kind::Frame &&
+                                     arg.id == param.frameVar.index();
+                          });
+               });
+           });
+}
+
+// The function that a call runs, generated at its first use. While that goes
+// on, a function has no steps, so that one that calls itself stays on the VM.
+const FunctionCode& Body::function(const sir::Instr& call) {
+    const auto id = call.operands.front().asSubroutine();
     const auto& sub = d_.subroutine(id);
+    FunctionKey key{id.index(), {}};
+    KnownValues constants;
+    for (std::uint32_t i = 0; i < sub.params.size(); ++i) {
+        const auto& param = sub.params[i];
+        if (scalar(param.type) || !sir::isIntegral(param.type)) continue;
+        const auto v = knownOperand(d_, call.operands[i + 1], folded_);
+        if (!v || !v->words || v->type != param.type || !readOnly(sub, param)) continue;
+        const auto number = static_cast<std::uint32_t>(v->words - d_.constants.data());
+        key.constants.push_back({i, number, v->lsb});
+        for (const auto& block : sub.blocks)
+            for (const auto& in : block.instrs)
+                if (in.op == Op::Fload && in.operands[0].id == param.frameVar.index())
+                    constants.emplace(in.result.index(), *v);
+    }
+    const auto [it, inserted] = functions_.entries.try_emplace(std::move(key));
+    auto& fn = it->second;
+    if (!inserted) return fn;
+    fn.key = &it->first;
+    auto name = "fn" + std::to_string(functions_.entries.size() - 1);
+    if (d_.foreignReflection) return fn;
     if (auto input = sir::returnedScalarInput(sub, true)) {
         fn.returnedInput = input;
         fn.steps = sub.blocks.front().instrs.size();
-    } else if (functions_.allowDefinitions && sub.numTemps <= partSize) {
+    } else if (functions_.allowDefinitions) {
         // Value facts in the caller do not describe the callee's temporaries.
         const std::vector<bool> unknown(sub.numTemps);
-        Body callee(d_, sub, slots_, bounds_, unknown, nullptr, approximateTwo_, functions_);
-        fn = callee.emitFunction(id, sub);
+        Body callee(d_, sub, slots_, bounds_, unknown, nullptr, approximateTwo_, functions_,
+                    std::move(constants));
+        fn = callee.emitFunction(it->first, sub, std::move(name));
+        fn.key = &it->first;
+        if (fn.steps) functions_.order.push_back(&fn);
     }
     return fn;
 }
 
-ScalarFunction Body::emitFunction(sir::SubroutineId id, const sir::Subroutine& sub) {
-    if (sub.kind != sir::SubroutineKind::Function || !sub.automatic || sub.mayWait ||
-        sub.classRole != sir::ClassRole::None || sub.frameOf.kind != sir::Owner::Kind::None ||
-        !sub.activation.scopes.empty() || !sub.activation.extents.empty() ||
-        sub.activation.inheritCaptures || !scalar(sub.returnType) || sub.params.size() > partSize ||
-        blocks_.empty() || blocks_.size() > partSize ||
-        !std::ranges::all_of(sub.frame, [](const auto& field) {
+// A function without static variables that neither waits nor reaches a signal
+// or the frame of another activation (CODEGEN_SPEC, functions).
+FunctionCode Body::emitFunction(const FunctionKey& key, const sir::Subroutine& sub,
+                                std::string name) {
+    constexpr std::size_t mostInstructions = 16 * partSize;
+    const auto integral = [](sir::Type t) { return sir::isIntegral(t) && t.width; };
+    if ((sub.kind != sir::SubroutineKind::Function && sub.kind != sir::SubroutineKind::Task) ||
+        !sub.automatic || sub.mayWait || sub.classRole != sir::ClassRole::None ||
+        sub.frameOf.kind != sir::Owner::Kind::None || !sub.activation.scopes.empty() ||
+        !sub.activation.extents.empty() || sub.activation.inheritCaptures ||
+        (sub.returnType.kind != sir::TypeKind::Void && !integral(sub.returnType)) ||
+        sub.params.size() > partSize || types_.size() > mostInstructions || blocks_.empty() ||
+        !std::ranges::all_of(sub.frame, [&](const auto& field) {
             return field.home == sir::FrameHome::Ordinary && !field.defaultInit &&
-                   field.dims.empty() && scalar(field.type);
+                   field.dims.empty() && integral(field.type) &&
+                   field.captureSource == sir::kNone && field.activationScope == sir::kNone;
         }))
         return {};
-    // This is a leaf call from a top-level process. No instruction can suspend,
-    // change a frame or signal, or enter another activation. Count the original
-    // instructions, including the input loads and returns, toward --max-steps.
-    std::size_t steps = 0;
-    for (const auto& block : blocks_) {
-        if (block.instrs.size() > partSize - steps ||
-            !std::ranges::all_of(block.params, [](const auto& p) { return scalar(p.type); }))
-            return {};
-        steps += block.instrs.size();
+    function_ = &sub;
+    FunctionCode code{.name = std::move(name), .branches = blocks_.size() > 1};
+    const auto loops = functionLoops(d_, sub, folded_);
+    if (!loops || !acyclic(loops)) return {};
+    // Count the original instructions, including the input loads and returns,
+    // toward --max-steps.
+    std::size_t size = 0;
+    for (std::size_t b = 0; b < blocks_.size(); ++b) {
+        std::uint64_t cost = blocks_[b].instrs.size();
+        size += cost;
+        for (const auto& in : blocks_[b].instrs) {
+            if (std::ranges::contains(in.operands, Operand::Kind::Slot, &Operand::kind)) return {};
+            code.reports = code.reports || in.op == Op::ReportDefer;
+            if (in.op != Op::Call) continue;
+            const auto& callee = function(in);
+            if (!callee.steps) return {};
+            cost += callee.steps;
+            code.branches = code.branches || callee.branches;
+            code.reports = code.reports || callee.reports;
+        }
+        code.steps += cost * (std::uint64_t{1} + loops->extraVisits[b]);
+        if (size > mostInstructions || code.steps > mostSteps) return {};
     }
-    if (!acyclic(std::nullopt)) return {};
-    std::vector<std::optional<std::size_t>> inputs(sub.frame.size());
-    out_ << "static kirima_status fn" << id.index()
-         << "(kirima_context* ctx,kirima_model_activation& f,W4& result";
+
+    std::vector<std::optional<std::size_t>> parameter(frame_.size());
+    std::ostringstream args;
+    if (code.reports) args << ",uint32_t member";
+    if (sub.returnType.kind != sir::TypeKind::Void)
+        args << (scalar(sub.returnType) ? ",W4& result" : ",uint64_t* result");
     for (std::size_t i = 0; i < sub.params.size(); ++i) {
         const auto& p = sub.params[i];
-        if (p.dir != sir::Direction::Input || p.frameVar == sir::kNone ||
-            sub.frame[p.frameVar.index()].type != p.type || inputs[p.frameVar.index()])
+        const bool input = p.dir == sir::Direction::Input;
+        if ((!input && p.dir != sir::Direction::Output && p.dir != sir::Direction::Inout) ||
+            p.frameVar == sir::kNone || frame_[p.frameVar.index()].type != p.type ||
+            parameter[p.frameVar.index()])
             return {};
-        inputs[p.frameVar.index()] = i;
-        out_ << ",W4 arg" << i;
+        parameter[p.frameVar.index()] = i;
+        if (key.holds(i)) continue;
+        args << (scalar(p.type) ? input ? ",W4 arg" : ",W4& arg"
+                 : input        ? ",const uint64_t* arg"
+                                : ",uint64_t* arg")
+             << i;
+        if (scalar(p.type) || !readOnly(sub, p)) continue;
+        for (const auto& block : blocks_)
+            for (const auto& in : block.instrs)
+                if (in.op == Op::Fload && in.operands[0].id == p.frameVar.index())
+                    wideNames_.emplace(in.result.index(), "arg" + std::to_string(i));
     }
-    out_ << ") {\n";
-    if (!types_.empty()) out_ << "  W4 t[" << types_.size() << "];\n";
+    if (!planWideStorage()) return {};
+    out_ << "template<bool Checks> " << (size > partSize ? "[[gnu::noinline]] " : "")
+         << "static kirima_status " << code.name
+         << "([[maybe_unused]] kirima_context* ctx,"
+            "[[maybe_unused]] kirima_model_activation& f"
+         << args.view() << ") {\n";
+    if (wideWords_) out_ << "  uint64_t w[" << wideWords_ << "];\n";
+    if (!frame_.empty()) out_ << "  [[maybe_unused]] W4 locals[" << frame_.size() << "];\n";
+    std::size_t words = wideWords_;
+    for (std::uint32_t i = 0; i < frame_.size(); ++i) {
+        // A local begins with the default of its type (SIR_SPEC 3.2).
+        const auto t = frame_[i].type;
+        const auto& p = parameter[i];
+        const bool passed = p && sub.params[*p].dir != sir::Direction::Output;
+        const auto arg = p ? "arg" + std::to_string(*p) : "";
+        if (scalar(t)) {
+            out_ << "  " << local(i) << " = "
+                 << (passed          ? arg
+                     : fourResult(t) ? "allX(" + std::to_string(t.width) + ")"
+                                     : "W4{}")
+                 << ";\n";
+            continue;
+        }
+        if (p && readOnly(sub, sub.params[*p])) continue;
+        words += planeWords(t);
+        if (words > mostWideWords) return {};
+        out_ << "  uint64_t " << local(i) << "[" << planeWords(t) << "]; ";
+        if (passed)
+            copyWords(local(i), arg, t);
+        else
+            out_ << "packed_unknown(" << local(i) << "," << t.width << "," << !fourResult(t)
+                 << ");";
+        out_ << "\n";
+    }
     checkpoints_ = blocks_.size() > 1;
     if (checkpoints_) emitProcessService();
-    readAlias_.resize(types_.size());
-    std::iota(readAlias_.begin(), readAlias_.end(), 0U);
+    if (!types_.empty()) out_ << "  [[maybe_unused]] W4 t[" << types_.size() << "];\n";
+    planRepeatedReads();
     for (std::size_t b = 0; b < blocks_.size(); ++b) {
-        out_ << "b" << b << ":\n";
-        for (const auto& in : blocks_[b].instrs) {
-            if (in.op == Op::Fload) {
-                const auto& field = in.operands[0];
-                const auto& input = inputs[field.id];
-                if (field.lsb || field.width || field.firstElem || field.numElems || !input ||
-                    in.type != sub.frame[field.id].type)
-                    return {};
-                out_ << "  t[" << in.result.index() << "] = arg" << *input << ";\n";
-            } else if (in.op == Op::Ret) {
-                if (in.operands.size() != 1 || type(in.operands[0]) != sub.returnType) return {};
-                out_ << "  result = " << value(in.operands[0]) << "; return KIRIMA_DONE;\n";
-            } else if (in.op == Op::Br || in.op == Op::BrIf || in.op == Op::CodeHit ||
-                       in.op == Op::CodeExpr) {
-                if (!instruction(in)) return {};
-            } else if (!scalar(in.type) ||
-                       !std::ranges::all_of(in.operands,
-                                            [&](const auto& op) { return scalar(type(op)); }) ||
-                       !scalarExpression(in)) {
-                return {};
-            }
-        }
+        if (blocks_.size() > 1) out_ << "b" << b << ":;\n";
+        for (const auto& in : blocks_[b].instrs)
+            if (!instruction(in)) return {};
     }
     out_ << "}\n";
-    return {std::nullopt, out_.str(), steps};
+    code.source = out_.str();
+    code.calls = std::move(calls_);
+    return code;
 }
 
 std::string emitFusion(const sir::Design& d, std::vector<analysis::IslandMember> members,
@@ -2141,7 +2474,7 @@ bool clockedMember(const sir::Process& p) {
 // in a static island). The body generator rejects a loop and any instruction
 // that it cannot translate.
 bool levelMember(const sir::Design& d, const sir::Process& p,
-                 std::span<const sir::Trigger> triggers, bool looped) {
+                 std::span<const sir::Trigger> triggers) {
     const bool clocked = clockedMember(p);
     if ((!clocked && p.kind != sir::ProcessKind::Cont && p.kind != sir::ProcessKind::Comb &&
          p.kind != sir::ProcessKind::CombAt) ||
@@ -2171,16 +2504,12 @@ bool levelMember(const sir::Design& d, const sir::Process& p,
         for (const auto& in : block.instrs) {
             if (++size > 16 * partSize) return false;
             if (in.op == Op::Ret || in.op == Op::Br || in.op == Op::BrIf) continue;
-            // The function holds the locals itself.
-            if (in.op == Op::Fload || in.op == Op::Fstore ||
+            // The function holds the locals itself, and the body generator
+            // decides about calls and reports.
+            if (in.op == Op::Fload || in.op == Op::Fstore || in.op == Op::Call ||
+                in.op == Op::ReportDefer ||
                 (in.op == Op::StoreBits && in.operands[0].kind == Operand::Kind::Frame))
                 continue;
-            // The kernel discards a member's reports before it calls the
-            // function, which repeats the members of a loop without asking.
-            if (in.op == Op::ReportDefer) {
-                if (looped) return false;
-                continue;
-            }
             const bool access =
                 in.op == Op::Load || in.op == Op::LoadElem ||
                 (clocked ? nonblocking(in)
@@ -2190,9 +2519,7 @@ bool levelMember(const sir::Design& d, const sir::Process& p,
                 const auto& arg = in.operands[i];
                 if (arg.kind == Operand::Kind::Temp || arg.kind == Operand::Kind::Const) continue;
                 if (in.op == Op::MatchMask) continue;  // The name of the statement.
-                if (i) return false;
-                if (in.op == Op::Call) continue;
-                if (!access || arg.kind != Operand::Kind::Slot) return false;
+                if (i || !access || arg.kind != Operand::Kind::Slot) return false;
                 const auto& slot = d.slot(arg.asSlot());
                 if (!sir::isIntegral(slot.type) || slot.viewOf != sir::kNone ||
                     std::uint64_t{sir::elementCount(slot)} * ((slot.type.width + 63) / 64) >
@@ -2231,10 +2558,10 @@ std::string emitLevels(const sir::Design& d, const analysis::TableData& table,
         // The body generator decides about every instruction, as it does for
         // the member's ordinary entry. The marks do not matter for that.
         const bool looped = iterations[row.process.index()].component != UINT32_MAX;
-        if (levelMember(d, p, triggers, looped) &&
+        if (levelMember(d, p, triggers) &&
             !Body(d, p, slots, false, known[row.process.index()], nullptr, approximateTwo,
                   functions)
-                 .emitLevel(row.process, slots, unmarked, slotOwners)
+                 .emitLevel(row.process, slots, unmarked, slotOwners, looped)
                  .empty())
             members.push_back({&row, std::move(triggers)});
     }
@@ -2357,7 +2684,8 @@ inline void level_nba(kirima_level_batch_v3& b, unsigned slot, unsigned elem, un
         for (const auto id : levels[i].rows) {
             Body generator(d, d.process(id), slots, false, known[id.index()], nullptr,
                            approximateTwo, functions);
-            out << generator.emitLevel(id, slots, marks, slotOwners);
+            out << generator.emitLevel(id, slots, marks, slotOwners,
+                                       levels[i].kind == LevelKind::Cyclic);
             sizes[i].first += generator.nbas();
             sizes[i].second += generator.nbaWords();
         }
@@ -2495,7 +2823,7 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
             else if (site.kind == analysis::SiteKind::BlockParameter)
                 known[site.row][block.params[site.index].temp.index()] = true;
         }
-    FunctionTable functions{options.allowScalarFunctions && !guards, {}, {}};
+    FunctionTable functions{options.allowScalarFunctions && !guards, {}, {}, {}};
     for (const auto* site : sir::violationSites(d))
         functions.violations.emplace(site, static_cast<std::uint32_t>(functions.violations.size()));
     std::vector<bool> checkpoints(d.processes.size());
@@ -2506,6 +2834,8 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
         stars && !checkBounds ? exclusiveSlotOwners(d) : std::vector<sir::ProcessId>{};
     std::vector<std::string> bodies;
     bodies.reserve(table.members.size());
+    std::vector<std::vector<const FunctionCode*>> calls;  // Of each member.
+    std::set<const FunctionCode*> called;
     std::vector<bool> supported;
     for (const auto& row : table.members) {
         if (supported.size() <= row.island) supported.resize(row.island + 1, true);
@@ -2518,6 +2848,7 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
         bodies.push_back(generator.emit(
             row.process, maxSteps, record(row.process), options.allowFrameLoops && !guard,
             guard ? std::span<const sir::ProcessId>{} : std::span{slotOwners}));
+        calls.push_back(generator.calls());
         checkpoints[row.process.index()] = generator.usesCheckpoints();
         if (bodies.back().empty()) supported[row.island] = false;
     }
@@ -2547,6 +2878,7 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
         }
         result.bodies.push_back(member.process);
         if (checkpoints[p]) result.checkpointBodies.push_back(member.process);
+        called.insert(calls[i].begin(), calls[i].end());
         emitted.push_back(std::move(bodies[i]));
     }
     // The blocks generated for each body that enters its own waits.
@@ -2605,6 +2937,7 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
             if (generator->countedSlot() != sir::kNone)
                 result.countedLoopSlots.push_back({id, generator->countedSlot()});
             if (generator->usesCheckpoints()) result.checkpointBodies.push_back(id);
+            called.insert(generator->calls().begin(), generator->calls().end());
             emitted.push_back(std::move(body));
         }
     }
@@ -2634,7 +2967,10 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
         fusion = emitFusion(d, table.members, slots, known, guards != nullptr, checkBounds,
                             options.approximateTwoState, options.checkFusion, functions);
     result.hasFusion = !fusion.empty();
-    std::set<std::uint32_t> udpTypes, called;
+    // A function comes after those that it calls.
+    for (const auto* fn : functions.order | std::views::reverse)
+        if (called.contains(fn)) called.insert(fn->calls.begin(), fn->calls.end());
+    std::set<std::uint32_t> udpTypes;
     const auto probe = [&](Op op) {
         if (op == Op::CodeHit || op == Op::CodeExpr) result.codeCoverage = true;
         if (op == Op::CodeExpr) result.expressionCoverage = true;
@@ -2648,16 +2984,15 @@ Model makeModel(const sir::VerifiedDesign& verified, const analysis::TableData& 
                 probe(ins.op);
                 if (ins.op == Op::ReportDefer) result.reportsViolations = true;
                 if (ins.op == Op::Udp) udpTypes.insert(ins.operands.front().id);
-                if (ins.op == Op::Call) called.insert(ins.operands.front().id);
             }
         }
     }
     std::ostringstream out;
-    if (!d.codeKinds.empty()) {
-        for (const auto id : called)
-            for (const auto& block : d.subroutines[id].blocks)
-                for (const auto& in : block.instrs)
-                    probe(in.op);
+    for (const auto* fn : called) {
+        result.reportsViolations = result.reportsViolations || fn->reports;
+        for (const auto& block : d.subroutines[fn->key->subroutine].blocks)
+            for (const auto& in : block.instrs)
+                probe(in.op);
     }
     const bool needsProcessService = !result.checkpointBodies.empty();
     if (result.codeCoverage) out << "#include \"kirimasim/kernel/code_coverage_abi.h\"\n";
@@ -2684,6 +3019,17 @@ void put_bits(W4& to,W4 index,unsigned iw,bool sign,W4 v,unsigned width,unsigned
     if (!at) return;
     const auto bits=mask(at->n)<<at->lo;
     to={(to.a&~bits)|((v.a>>at->skip<<at->lo)&bits),(to.b&~bits)|((v.b>>at->skip<<at->lo)&bits)};
+}
+void packed_put_bits(uint64_t* to,W4 index,unsigned iw,bool sign,const uint64_t* v,unsigned width,
+                     unsigned whole,unsigned lsb,unsigned limit) {
+    const auto pos=position4(index,iw,sign);
+    const auto at=pos ? inside(*pos,width,whole,lsb,limit) : std::nullopt;
+    if (!at) return;
+    for (unsigned i=0;i<at->n;i+=64) {
+        const unsigned n=at->n-i<64 ? at->n-i : 64;
+        for (unsigned plane=0;plane<2;++plane)
+            writeField(to+plane,2,at->lo+i,n,readField(v+plane,2,at->skip+i,n));
+    }
 }
 std::optional<uint32_t> element_at(std::optional<uint32_t> prior,W4 index,unsigned width,
                                    bool sign,int64_t left,int64_t right) {
@@ -2748,6 +3094,82 @@ void packed_known(uint64_t* dst,unsigned width) {
 void packed_unknown(uint64_t* dst,unsigned width,bool two) {
     for (unsigned bit=0;bit<width;bit+=64)
         dst[bit/64*2]=dst[bit/64*2+1]=two ? 0 : mask(width-bit<64 ? width-bit : 64);
+}
+// Whether a bit of one of the values is X or Z. x can be null.
+bool packed_doubt(const uint64_t* x,const uint64_t* y,unsigned width) {
+    uint64_t doubt=0;
+    for (unsigned i=1;i<wordsFor(width)*2;i+=2) doubt|=(x ? x[i] : 0)|y[i];
+    return doubt!=0;
+}
+// x+y, or x-y as x+~y+1. A null x is 0.
+template<bool Subtract>
+void packed_sum(uint64_t* dst,const uint64_t* x,const uint64_t* y,unsigned width,bool two) {
+    if (packed_doubt(x,y,width)) return packed_unknown(dst,width,two);
+    uint64_t carry=Subtract;
+    for (unsigned bit=0;bit<width;bit+=64) {
+        const auto i=bit/64*2;
+        const uint64_t p=x ? x[i] : 0, q=Subtract ? ~y[i] : y[i];
+        const uint64_t part=p+q, sum=part+carry;
+        carry=(part<q)|(sum<part);
+        dst[i]=sum&mask(width-bit<64 ? width-bit : 64);
+        dst[i+1]=0;
+    }
+}
+void packed_product(uint64_t* dst,const uint64_t* x,const uint64_t* y,unsigned width,bool two) {
+    if (packed_doubt(x,y,width)) return packed_unknown(dst,width,two);
+    const unsigned n=wordsFor(width);
+    for (unsigned i=0;i<2*n;++i) dst[i]=0;
+    // By halves of words: a product of two halves and two more halves fits
+    // in a word.
+    const auto half=[](const uint64_t* v,unsigned i) { return v[i/2*2]>>(i%2*32)&0xffffffffU; };
+    for (unsigned i=0;i<2*n;++i) {
+        uint64_t carry=0;
+        for (unsigned j=0;i+j<2*n;++j) {
+            const auto at=i+j;
+            const auto sum=half(x,i)*half(y,j)+half(dst,at)+carry;
+            const auto shift=at%2*32;
+            dst[at/2*2]=(dst[at/2*2]&~(uint64_t{0xffffffffU}<<shift))|(sum&0xffffffffU)<<shift;
+            carry=sum>>32;
+        }
+    }
+    dst[2*n-2]&=mask(width-64*(n-1));
+}
+template<bool Left,bool Sign>
+void packed_shift(uint64_t* dst,const uint64_t* x,W4 amount,unsigned width,bool two) {
+    if (amount.b) return packed_unknown(dst,width,two);
+    const unsigned n=amount.a<width ? static_cast<unsigned>(amount.a) : width;
+    for (unsigned plane=0;plane<2;++plane) {
+        const bool fill=Sign && bitAt(x+plane,2,width-1);
+        for (unsigned bit=0;bit<width;bit+=64)
+            dst[bit/64*2+plane]=fill ? mask(width-bit<64 ? width-bit : 64) : 0;
+        copyBits(dst+plane,2,Left ? n : 0,x+plane,2,Left ? 0 : n,width-n);
+    }
+}
+// x<y, or x<=y.
+W4 packed_less(const uint64_t* x,const uint64_t* y,unsigned width,bool sign,bool equal) {
+    if (packed_doubt(x,y,width)) return kW4X;
+    uint64_t flip=sign ? uint64_t{1}<<(width-1)%64 : 0;
+    for (unsigned i=wordsFor(width);i--;flip=0) {
+        const uint64_t p=x[2*i]^flip, q=y[2*i]^flip;
+        if (p!=q) return {p<q,0};
+    }
+    return {equal,0};
+}
+W4 packed_any(const uint64_t* x,unsigned width) {
+    uint64_t one=0;
+    for (unsigned i=0;i<wordsFor(width)*2;i+=2) one|=x[i]&~x[i+1];
+    return one ? kW4One : packed_doubt(nullptr,x,width) ? kW4X : kW4Zero;
+}
+W4 packed_all(const uint64_t* x,unsigned width) {
+    for (unsigned bit=0;bit<width;bit+=64)
+        if (~x[bit/64*2]&~x[bit/64*2+1]&mask(width-bit<64 ? width-bit : 64)) return kW4Zero;
+    return packed_doubt(nullptr,x,width) ? kW4X : kW4One;
+}
+W4 packed_parity(const uint64_t* x,unsigned width) {
+    if (packed_doubt(nullptr,x,width)) return kW4X;
+    uint64_t v=0;
+    for (unsigned i=0;i<wordsFor(width)*2;i+=2) v^=x[i];
+    return redXor4({v,0});
 }
 void packed_put(uint64_t* dst,unsigned at,const uint64_t* src,unsigned width) {
     copyBits(dst,2,at,src,2,0,width);
@@ -2871,8 +3293,8 @@ bool equal_site(const kirima_site_binding_v1* binding, W4 v) {
                 << s.lsb << ',' << s.width << ',' << s.elementWidth << ',' << s.domain << "},\n";
         out << "};\n";
     }
-    for (const auto id : called)
-        out << functions.entries.at(id).source;
+    for (const auto* fn : functions.order)
+        if (called.contains(fn)) out << fn->source;
     for (const auto& body : emitted)
         out << body;
     out << fusion;

@@ -63,6 +63,19 @@ void slotAccess(const sir::Design& d, const sir::Instr& in, const std::vector<si
         row.immediate.push_back(*range);
 }
 
+// Whether a call changes nothing but locals of its caller: an output or inout
+// argument is copied back to one, and no argument is a ref.
+bool argumentsStay(const sir::Subroutine& sub, const sir::Instr& call) {
+    for (std::size_t i = 0; i < sub.params.size(); ++i) {
+        const auto dir = sub.params[i].dir;
+        if (dir == sir::Direction::Input || dir == sir::Direction::ConstRef) continue;
+        if (dir == sir::Direction::Ref || !sub.automatic ||
+            call.operands[i + 1].kind != Operand::Kind::Frame)
+            return false;
+    }
+    return true;
+}
+
 void inspectBody(const sir::Design& d, const auto& body, bool callee, IslandCandidate& row,
                  std::vector<sir::SubroutineId>& calls, bool dynamicRanges) {
     std::vector<sir::Type> temps(body.numTemps);
@@ -93,8 +106,11 @@ void inspectBody(const sir::Design& d, const auto& body, bool callee, IslandCand
                 reason(row, Reason::SystemTask);
             if (op == Op::ReportCall || op == Op::ReportCallNamed || op == Op::ReportCancel)
                 reason(row, Reason::ReportQueue);
-            if (op == Op::Call || op == Op::CallTask)
-                calls.push_back(in.operands[0].asSubroutine());
+            if (op == Op::Call || op == Op::CallTask) {
+                const auto id = in.operands[0].asSubroutine();
+                calls.push_back(id);
+                if (!argumentsStay(d.subroutine(id), in)) reason(row, Reason::SideEffectCall);
+            }
             if (op == Op::CallTask || op == Op::Fork || op == Op::Disable ||
                 op == Op::DisableFork || op == Op::DisableTask || op == Op::Trigger ||
                 op == Op::TriggerNb || op == Op::OverrideStart || op == Op::OverrideStop ||
@@ -325,13 +341,8 @@ std::vector<IslandCandidate> islandCandidates(const sir::Design& d, bool dynamic
             if (visited[id.index()] == i) continue;
             visited[id.index()] = i;
             const auto& sub = d.subroutine(id);
-            if (sub.mayWait ||
-                (!sub.automatic && sub.kind == sir::SubroutineKind::Function &&
-                 !sub.params.empty()) ||
-                std::ranges::any_of(sub.params, [](const auto& param) {
-                    return param.dir != sir::Direction::Input &&
-                           param.dir != sir::Direction::ConstRef;
-                }))
+            if (sub.mayWait || (!sub.automatic && sub.kind == sir::SubroutineKind::Function &&
+                                !sub.params.empty()))
                 reason(row, Reason::SideEffectCall);
             inspectBody(d, sub, true, row, calls, dynamicRanges);
         }

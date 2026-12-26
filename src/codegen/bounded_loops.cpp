@@ -12,6 +12,7 @@ namespace {
 using sir::Op;
 using sir::Operand;
 using Edges = std::vector<std::vector<std::size_t>>;
+using Blocks = std::vector<sir::BasicBlock>;
 
 // The counter of a loop: a whole local, or a whole variable of the module.
 struct Counter {
@@ -33,12 +34,13 @@ struct Counter {
 // rounds.
 class CounterWalk {
 public:
-    CounterWalk(const sir::Design& design, Counter counter) : d_(design), counter_(counter) {}
+    CounterWalk(const sir::Design& design, Counter counter, const KnownValues& constants)
+        : d_(design), counter_(counter), constants_(constants) {}
 
     // Runs one block. False when it stores a value into the counter that is
     // not known.
     bool run(const sir::BasicBlock& block) {
-        values_.clear();
+        values_ = constants_;
         test_.reset();
         for (const auto& in : block.instrs) {
             if (counter_.stored(in)) {
@@ -59,6 +61,7 @@ public:
 private:
     const sir::Design& d_;
     Counter counter_;
+    const KnownValues& constants_;  ///< Values that are known wherever they are used.
     std::optional<KnownValue> counterValue_;
     std::optional<bool> test_;
     KnownValues values_;
@@ -115,10 +118,9 @@ struct Rounds {
     std::uint32_t count;
 };
 constexpr std::uint32_t kMostRounds = 4096;
-std::optional<Rounds> rounds(const sir::Design& design, const sir::Process& process,
-                             const Edges& incoming, std::size_t latch, std::size_t header,
-                             const std::vector<std::size_t>& region) {
-    const auto& blocks = process.blocks;
+std::optional<Rounds> rounds(const sir::Design& design, const Blocks& blocks,
+                             const KnownValues& constants, const Edges& incoming, std::size_t latch,
+                             std::size_t header, const std::vector<std::size_t>& region) {
     if (!header || latch == header || incoming[header].size() != 2 ||
         blocks[header].instrs.back().op != Op::BrIf || blocks[latch].instrs.back().op != Op::Br ||
         !blocks[header].params.empty())
@@ -141,7 +143,7 @@ std::optional<Rounds> rounds(const sir::Design& design, const sir::Process& proc
         if (b != latch && std::ranges::any_of(blocks[b].instrs,
                                               [&](const auto& in) { return counter->stored(in); }))
             return {};
-    CounterWalk walk(design, *counter);
+    CounterWalk walk(design, *counter, constants);
     if (!walk.run(blocks[before])) return {};
     for (std::uint32_t round = 0; round <= kMostRounds; ++round) {
         walk.run(blocks[header]);
@@ -152,9 +154,9 @@ std::optional<Rounds> rounds(const sir::Design& design, const sir::Process& proc
     return {};
 }
 
-bool edges(const sir::Process& process, Edges& incoming, Edges& outgoing) {
-    for (std::size_t b = 0; b < process.blocks.size(); ++b) {
-        const auto& block = process.blocks[b];
+bool edges(const Blocks& blocks, Edges& incoming, Edges& outgoing) {
+    for (std::size_t b = 0; b < blocks.size(); ++b) {
+        const auto& block = blocks[b];
         if (block.instrs.empty() || std::ranges::any_of(block.params, [](const auto& p) {
                 return !sir::isIntegral(p.type);
             }))
@@ -167,7 +169,61 @@ bool edges(const sir::Process& process, Edges& incoming, Edges& outgoing) {
     }
     return true;
 }
+
+// Whether a local can be a loop counter, by number: it is read and written
+// as a whole, and by loads and stores only. Nothing is returned for a body
+// that reaches a local in a way that generated code does not follow.
+std::optional<std::vector<bool>> counters(const Blocks& blocks, std::size_t locals) {
+    std::vector<bool> whole(locals, true);
+    for (const auto& block : blocks)
+        for (const auto& in : block.instrs)
+            for (std::size_t i = 0; i < in.operands.size(); ++i) {
+                const auto& arg = in.operands[i];
+                if (arg.kind != Operand::Kind::Frame) continue;
+                if (in.op == Op::StoreBits && !i)
+                    whole[arg.id] = false;
+                else if (arg.lsb || arg.width)
+                    return {};
+                else if (in.op == Op::Call)  // An output of the function.
+                    whole[arg.id] = false;
+                else if (i || (in.op != Op::Fload && in.op != Op::Fstore))
+                    return {};
+            }
+    return whole;
+}
+
+// The loops of a body that count in one of its locals.
+std::optional<BoundedLoops> localLoops(const sir::Design& design, const Blocks& blocks,
+                                       std::size_t locals, const KnownValues& constants) {
+    const auto whole = counters(blocks, locals);
+    if (!whole) return {};
+    const auto count = blocks.size();
+    Edges incoming(count), outgoing(count);
+    if (!edges(blocks, incoming, outgoing)) return {};
+    BoundedLoops plan(count);
+    std::vector<std::uint64_t> visits(count, 1);
+    for (const auto& [latch, header] : backEdges(outgoing)) {
+        const auto region = loopBlocks(incoming, latch, header);
+        if (region.empty()) return {};
+        const auto n = rounds(design, blocks, constants, incoming, latch, header, region);
+        if (!n || n->counter.kind != Operand::Kind::Frame || !(*whole)[n->counter.id]) return {};
+        for (const auto b : region) {
+            // A nested loop repeats its rounds in each round of the outer one.
+            visits[b] *= std::uint64_t{n->count} + (b == header ? 1 : 0);
+            if (visits[b] > std::uint64_t{1} << 24U) return {};
+        }
+        plan.latch[latch] = true;
+    }
+    for (std::size_t b = 0; b < count; ++b)
+        plan.extraVisits[b] = static_cast<std::uint32_t>(visits[b] ? visits[b] - 1 : 0);
+    return plan;
+}
 }  // namespace
+
+std::optional<BoundedLoops> functionLoops(const sir::Design& design, const sir::Subroutine& sub,
+                                          const KnownValues& constants) {
+    return localLoops(design, sub.blocks, sub.frame.size(), constants);
+}
 
 std::optional<BoundedLoops> frameLoops(const sir::Design& design, sir::ProcessId id) {
     const auto& process = design.process(id);
@@ -183,24 +239,12 @@ std::optional<BoundedLoops> frameLoops(const sir::Design& design, sir::ProcessId
     for (const auto& trigger : process.triggers)
         if (trigger.guard != sir::kNone || trigger.watch != sir::kNone) return {};
     if (!std::ranges::all_of(process.frame, supportsScalarField)) return {};
-    // Nothing but loads and stores of this body reaches a local. It is read as
-    // a whole, and a part of it is written only by store.bits.
-    std::vector<bool> parts(process.frame.size());
     for (const auto& block : process.blocks)
-        for (const auto& in : block.instrs) {
+        for (const auto& in : block.instrs)
             if (clocked &&
                 (in.op == Op::Store || in.op == Op::StoreElem || in.op == Op::StoreBits) &&
                 in.operands[0].kind != Operand::Kind::Frame)
                 return {};
-            for (std::size_t i = 0; i < in.operands.size(); ++i) {
-                const auto& arg = in.operands[i];
-                if (arg.kind != Operand::Kind::Frame) continue;
-                if (in.op == Op::StoreBits && !i)
-                    parts[arg.id] = true;
-                else if (i || arg.lsb || arg.width || (in.op != Op::Fload && in.op != Op::Fstore))
-                    return {};
-            }
-        }
     const auto ownsFrame = [&](sir::Owner owner) {
         return owner.kind == sir::Owner::Kind::Process && owner.asProcess() == id;
     };
@@ -209,27 +253,7 @@ std::optional<BoundedLoops> frameLoops(const sir::Design& design, sir::ProcessId
         std::ranges::any_of(design.processes,
                             [&](const auto& child) { return ownsFrame(child.parent); }))
         return {};
-
-    const auto count = process.blocks.size();
-    Edges incoming(count), outgoing(count);
-    if (!edges(process, incoming, outgoing)) return {};
-    BoundedLoops plan(count);
-    std::vector<std::uint64_t> visits(count, 1);
-    for (const auto& [latch, header] : backEdges(outgoing)) {
-        const auto region = loopBlocks(incoming, latch, header);
-        if (region.empty()) return {};
-        const auto n = rounds(design, process, incoming, latch, header, region);
-        if (!n || n->counter.kind != Operand::Kind::Frame || parts[n->counter.id]) return {};
-        for (const auto b : region) {
-            // A nested loop repeats its rounds in each round of the outer one.
-            visits[b] *= std::uint64_t{n->count} + (b == header ? 1 : 0);
-            if (visits[b] > std::uint64_t{1} << 24U) return {};
-        }
-        plan.latch[latch] = true;
-    }
-    for (std::size_t b = 0; b < count; ++b)
-        plan.extraVisits[b] = static_cast<std::uint32_t>(visits[b] ? visits[b] - 1 : 0);
-    return plan;
+    return localLoops(design, process.blocks, process.frame.size(), {});
 }
 
 std::vector<sir::ProcessId> exclusiveSlotOwners(const sir::Design& d) {
@@ -299,14 +323,14 @@ std::optional<BoundedLoops> slotLoops(const sir::Design& d, sir::ProcessId id,
         return {};
     const auto count = p.blocks.size();
     Edges incoming(count), outgoing(count);
-    if (!edges(p, incoming, outgoing)) return {};
+    if (!edges(p.blocks, incoming, outgoing)) return {};
     // One loop, which the caller takes out of the control flow.
     const auto back = backEdges(outgoing);
     if (back.size() != 1) return {};
     const auto [latch, header] = back.front();
     const auto region = loopBlocks(incoming, latch, header);
     if (region.empty()) return {};
-    const auto loop = rounds(d, p, incoming, latch, header, region);
+    const auto loop = rounds(d, p.blocks, {}, incoming, latch, header, region);
     if (!loop || loop->counter.kind != Operand::Kind::Slot || owners[loop->counter.id] != id)
         return {};
     const auto type = d.slots[loop->counter.id].type;

@@ -95,7 +95,7 @@ The 28 daily circuits do not change (−0.2% to +0.2%), as none of them has such
 ## Next
 
 - **Locals that are written in part.** The four processes with locals that generated code cannot hold run 55% of the VM instructions that remain on CVA6. They assign one bit or one part of a local. Done the same day: [parts of locals](native-body-locals-proposal.md#parts-of-locals).
-- **Functions with wide arguments, loops, or a `unique case`.** Processes that call them hold most of the rest.
+- **Functions with wide arguments, loops, or a `unique case`.** Processes that call them hold most of the rest. Done the same day: [functions](native-functions-proposal.md).
 
 ## Questions
 

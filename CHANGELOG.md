@@ -91,6 +91,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Native runs take processes with a `unique case`, `unique if` or `priority case`, and the items of `casez` and `casex`, which the interpreter ran before. CVA6 needs 39.6% fewer host instructions, with the same output. Such a process no longer runs again when an input changes and changes back in one time step, so that it does not repeat its violation report ([result](docs/notes/native-violations-proposal.md)).
 - Native runs take processes that assign a part of a local variable, such as `hit[i] = …`, and processes with local variables and long blocks. CVA6 needs another 6.1% fewer host instructions, with the same output ([result](docs/notes/native-body-locals-proposal.md#parts-of-locals)).
 - Native runs of designs with signals above 64 bits and arrays take less time. A write to one of them looks only at the processes that read the changed words, when only generated code reads the signal. CVA6 needs another 26.8% fewer host instructions and Ibex 3.9% fewer, with the same output, order and counters. A pipeline that keeps its registers in arrays needs 47.9% fewer ([result](docs/notes/wide-slot-marks-proposal.md)).
+- Native runs take processes that call functions and tasks with local variables, loops, output arguments or values above 64 bits, and add, multiply, shift and compare such values. CVA6 needs another 11.3% fewer host instructions, with the same output ([result](docs/notes/native-functions-proposal.md)).
+- [How kirimasim became faster](docs/SPEEDUPS.md) lists every step for speed, its gain and its version.
 
 ### Fixed
 

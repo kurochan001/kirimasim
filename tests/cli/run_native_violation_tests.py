@@ -164,15 +164,20 @@ def matrix(exe, work):
             # Only a default and unique0 can hold in every sample.
             assert silent <= {"default", "unique0 case", "unique0 if"}, (silent, state, str(place))
             for row in rows:
-                if match := re.match(r"top\.u(\d+)\.(?:g\.|it\.)?(always|f\b)", row["name"]):
+                if match := re.match(r"top\.u(\d+)\.(g\.|it\.)?(always|assign)", row["name"]):
                     cell = groups[n][int(match[1])]
-                    if cell[1] in ("function", "task"):
+                    # The task writes a signal, and an interface needs an assignment of its own.
+                    if cell[1] == "task" or (match[3] == "assign" and (cell[1] != "function" or
+                                                                       (cell[2] == "interface" and not match[2]))):
                         continue
                     ran.setdefault((cell[0], cell[1], form(row)), cell[2])
         return found
     with ThreadPoolExecutor(3) as pool:
         found = sum(pool.map(one, range(len(groups))))
-    print(sorted((k[2], k[0], k[1]) for k in ran if k[2] not in ("level", "alone")))
+    kept = sorted((k[2], k[0], k[1]) for k in ran if k[2] not in ("level", "alone"))
+    print(kept)
+    assert not any(place == "function" for _, _, place in kept), kept
+    assert any(k[1] == "function" for k in ran)
     print(f"matrix: {len(cells)} cells, {found} reports")
 
 
@@ -184,7 +189,7 @@ def network(seed):
     lines = ["module top;", "  logic ck = 0, started = 0;", "  logic [3:0] a = 0, b = 0;", "  event late;",
              "  initial #1 started = 1;"]
     forms = [s for s in STATEMENTS]
-    kinds = [r.choice(("comb", "comb", "comb", "ff", "ff", "star", "assign", "loop")) for _ in range(count)]
+    kinds = [r.choice(("comb", "comb", "comb", "ff", "ff", "star", "assign", "loop", "call", "calls")) for _ in range(count)]
     for n, kind in enumerate(kinds):
         # A continuous assignment is the only writer of its variable.
         lines.append(f"  logic [3:0] s{n}{' = 0' if kind not in ('assign', 'loop') and r.random() < 0.5 else ''};")
@@ -209,6 +214,11 @@ def network(seed):
             body = f"always @* begin s{n} = started ? {y} : 4'd0; {text} end"
         elif kind == "assign":
             body = f"assign s{n} = {x} ^ {y};"
+        elif kind in ("call", "calls"):
+            text = text.replace(f"s{n}", "f")
+            body = (f"function automatic logic [3:0] f(logic [3:0] xx, yy); f = yy; {text} endfunction\n"
+                    f"    function automatic logic [3:0] g(logic [3:0] v); g = 0; for (int i = 0; i < 2; i++) g ^= f(v + 4'(i), ~v); endfunction\n"
+                    f"    always_comb s{n} = {'f(xx, yy)' if kind == 'call' else 'f(g(xx), g(~xx))'};")
         elif kind == "loop":
             # Bits of two variables that depend on each other and settle.
             text = text.replace(f"s{n}", "lo")
@@ -246,7 +256,13 @@ KINDS = {
     "feedback": ("logic [1:0] p, q;\n  always_comb begin p[0] = a[0]; p[1] = q[0]; unique if (a[1]) o = 1; else if (p[1]) o = 2; end\n"
                  "  if (1) begin : other always_comb begin q[0] = p[0]; q[1] = p[1]; end end", "alone"),
     "function": ("function automatic logic [3:0] f(logic [3:0] v); unique case (v) 1: f = 1; 2: f = 2; endcase endfunction\n"
-                 "  always_comb o = f(a);", "call top.f"),
+                 "  always_comb o = f(a);", "level"),
+    "nested function": ("function automatic logic [3:0] f(logic [3:0] v); unique case (v) 1: f = 1; 2: f = 2; endcase endfunction\n"
+                        "  function automatic logic [3:0] g(logic [3:0] v); return f(v) ^ f(~v); endfunction\n"
+                        "  always_ff @(posedge ck) o <= g(a);", "level"),
+    "function in feedback": ("function automatic logic [3:0] f(logic [3:0] v); f = 0; unique if (v[0]) f = 1; else if (v[1]) f = 2; endfunction\n"
+                             "  logic [1:0] p, q;\n  always_comb begin p[0] = a[0]; p[1] = q[0]; o = f({2'b0, p}); end\n"
+                             "  if (1) begin : other always_comb begin q[0] = p[0]; q[1] = p[1]; end end", "alone"),
     "deferred assertion": ("always_comb begin o = a; assert #0 (a != 3); end", "VM"),
     "wait before": ("always begin @(posedge ck); unique case (a) 1: o = 1; 2: o = 2; endcase end", "alone"),
     "wait after": ("always begin unique case (a) 1: o = 1; 2: o = 2; endcase @(posedge ck); end", "alone"),

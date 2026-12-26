@@ -39,7 +39,7 @@ The first rule was approved on 2026-10-19, the rest on 2026-11-14 ([proposal](..
 | `kind` | its kind is ineligible, or a `comb-at` does not meet the conditions above |
 | `delay` | it has a delay |
 | `mid-event-control` | it has an event control other than at its start |
-| `side-effect-call` | it calls a subroutine with side effects |
+| `side-effect-call` | it calls a subroutine with side effects. An output or inout argument that an automatic subroutine copies back to a local of its caller is not one (changed 2026-12-26) |
 | `net-resolver` | it is a `cont` that carries `netResolver` (SIR_SPEC.md 7.1) |
 | `heap-value` | it reads or writes a value on the heap: a string, a dynamic array, a queue or an object |
 | `system-task` | it calls a system task |
@@ -136,8 +136,10 @@ A value above 64 bits may be loaded, stored, assigned and passed to a
 block, also as an element or a part at a run-time place. It may be
 concatenated, replicated, extended, truncated and converted between the
 state domains, selected by the conditional operator, combined bit by bit,
-and compared for equality. Any other operation on such a value keeps the
-body on the VM.
+and compared for equality. It may also be added, subtracted, multiplied,
+negated, shifted, compared for order, reduced to one bit, and used as a
+truth value. Any other operation on such a value, such as a division,
+keeps the body on the VM.
 
 ### Violations of unique and priority, and the items of casez (P15 M3)
 
@@ -148,12 +150,13 @@ static island and may have a generated body, also one that waits. The body
 calls service 25 (RUNTIME_ABI.md 4.3) with its process and the number of
 the `report.defer`. The VM and the service queue the same report through one
 function, with the time, the assertion control and the flush points of
-SCHEDULER_SPEC.md 15.3. A function that reports violations is not
-generated.
+SCHEDULER_SPEC.md 15.3. A generated function that reports violations gets
+the process from its caller.
 
 The kernel discards the pending reports of the members that a level
 function is about to run. The function of a feedback loop repeats its
-members itself, so none of them may report. Such a member runs alone.
+members itself, so none of them may report, also not in a function that it
+calls. Such a member runs alone.
 
 An island can leave out an evaluation that runs without islands: that of a
 process whose inputs changed and changed back. A violation that this
@@ -165,6 +168,41 @@ those of the VM, in generated bodies and in level functions.
 
 A generated body matches the items of `casez` and `casex` (`match.mask`) of
 any width, with the meaning that `valsem` gives.
+
+### Functions (P15 M3)
+
+Approved on 2026-12-26 ([proposal and result](../notes/native-functions-proposal.md)).
+
+A generated body that never waits may call a function or a task that is
+generated too. A subroutine is generated when all of the following hold:
+
+- It is automatic, belongs to no class and never waits. It does not call
+  itself, directly or through others.
+- Its arguments are `input`, `output` or `inout`. They, its result and its
+  locals are integral values of any width, and none is an unpacked array.
+- It names no signal. Its values come from its arguments and from
+  constants.
+- The number of rounds of each loop is known by the rules of "Locals,
+  counted loops and wide values". One call takes at most 65,536 SIR steps
+  with the functions that it calls, and the subroutine has at most 3,072
+  instructions.
+- The generator supports each of its operations, and each subroutine that
+  it calls is generated.
+
+An `output` or `inout` argument of the call must be a local of the caller.
+The function copies such arguments back when it returns, in the order of
+the parameters (IEEE 1800-2023 13.5). At each call, a local that is not an
+input begins with the default of its type (SIR_SPEC.md 3.2).
+
+When a call passes a constant above 64 bits, or a part of one, to a
+parameter that the subroutine only reads, that constant belongs to the
+generated function. A loop can then count up to a member of a
+configuration. A call with another constant uses another generated
+function.
+
+In a body that runs alone, its functions take the interrupt checkpoint at
+their branches, as the body does (RUNTIME_ABI.md 4.4). In a level function
+they take none.
 
 ### Tier 2, first version
 
