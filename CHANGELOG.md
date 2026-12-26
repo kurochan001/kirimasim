@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VCD and FST waveforms give an enumeration the bounds of its base type, as for the base type itself: `[7:4]` for one of type `logic [7:4]`, no longer `[3:0]` (21.7.2.3; #411).
 - VPI gives a variable or a net of an enumeration the bounds of its base type: for one of type `logic [7:4]`, `vpiLeftRange` is 7 and bit 7 is the first, no longer `[3:0]`. One with the base type `logic` or `bit` is a scalar (6.19.4, 37.17; #413).
 - VPI gives an element of a packed array the sign of its type when that is a named type declared as signed. Before, every element was unsigned, and `vpiDecStrVal` of one with the value -1 was `15` (7.4.1; #414).
+- `cbValueChange` on a named event, or on an array of them, is called at each trigger of the event. Before, `vpi_register_cb` took it and never called it (38.36.1, 15.5.1; #415).
 
 ## [0.7.4] - 2026-12-27
 

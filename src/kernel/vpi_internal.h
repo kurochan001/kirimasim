@@ -746,6 +746,7 @@ struct Vpi::Impl {
     std::vector<std::uint32_t> valueChanges;
     std::vector<std::uint32_t> sizeChanges;
     std::vector<std::uint32_t> elementCallbacks;  ///< On the values of elements of containers.
+    std::vector<std::uint32_t> eventCallbacks;    ///< On named events and arrays of them.
     struct StringChange {
         SlotBits slot;
         std::string oldValue;
@@ -763,7 +764,8 @@ struct Vpi::Impl {
         ~Telling() {
             if (--host.notifying != 0 || !host.valueChangesStale) return;
             host.valueChangesStale = false;
-            for (auto& ids : {std::ref(host.valueChanges), std::ref(host.elementCallbacks)})
+            for (auto& ids : {std::ref(host.valueChanges), std::ref(host.elementCallbacks),
+                              std::ref(host.eventCallbacks)})
                 std::erase_if(ids.get(),
                               [&](std::uint32_t id) { return !host.callbacks[id]->live; });
         }
@@ -848,6 +850,7 @@ struct Vpi::Impl {
     /// The target is a property of an object, or a part of one, and the
     /// callback goes with that object (38.36.1).
     bool watchProperty(Callback&, std::uint64_t object);
+    bool watchEvent(Callback&, vpiHandle event);
     /// Whether a value callback on an element is possible; it is then watched.
     bool monitorElement(Callback&);
     void elementChanged(Callback&);

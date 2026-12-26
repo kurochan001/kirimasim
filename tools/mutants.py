@@ -4545,7 +4545,8 @@ MUTANTS = [
      "                    std::erase(ids.get(), object->site);",
      "                    static_cast<void>(ids);"),
     ('kernel: a value-change callback removed while told stays in the list (#198)', 'src/kernel/vpi_internal.h',
-     '            for (auto& ids : {std::ref(host.valueChanges), std::ref(host.elementCallbacks)})\n'
+     '            for (auto& ids : {std::ref(host.valueChanges), std::ref(host.elementCallbacks),\n'
+     '                              std::ref(host.eventCallbacks)})\n'
      '                std::erase_if(ids.get(),\n'
      '                              [&](std::uint32_t id) { return !host.callbacks[id]->live; });\n',
      ''),
@@ -8189,8 +8190,8 @@ MUTANTS = [
      "auto text = own ? h.argumentText(*arg) : std::nullopt;",
      "auto text = h.argumentText(*arg);"),
     ("VPI callbacks: one on a class variable has a value", "src/kernel/vpi.cpp",
-     "if (data.reason == cbValueChange && cb.target.kind == vpiClassVar) data.value = nullptr;",
-     ""),
+     "(cb.target.kind == vpiClassVar || cb.target.kind == vpiNamedEvent))",
+     "cb.target.kind == vpiNamedEvent)"),
     ("VPI units: a call has another name for storage than reflection", "src/vm/vpi_interpreter.inc",
      "arg.name = sir::reflectedName(d_, source);",
      "arg.name = d_.slot(source).name;"),
@@ -9656,8 +9657,7 @@ MUTANTS = [
      'if (!source || modelNumber(*object, vpiOpType) != vpiConcatOp) {',
      'if (!source) {'),
     ('VPI writes: the index of an element that changed counts from its left bound', 'src/kernel/vpi.cpp',
-     'cb.target.index = left <= right ? left + place : left - place;',
-     'cb.target.index = left + place;'),
+     'return left <= right ? left + place : left - place;', 'return left + place;'),
     ('VPI writes: a callback on an array has the index of the rightmost dimension', 'src/kernel/vpi_api.cpp',
      'cb->range = ranges.back();',
      'cb->range = ranges.front();'),
@@ -10577,6 +10577,17 @@ MUTANTS = [
      "info.type.signedValue = false;"),
     ("VPI: an element of a signed vector is signed", "src/kernel/vpi_aggregate.cpp",
      "return array < model.size() && !isSigned(array) &&", "return array < model.size() &&"),
+    # Callbacks on named events (38.36.1, #415).
+    ("VPI: a callback on an event hears of every event", "src/kernel/vpi.cpp",
+     "return held && held.value == event;", "return bool(held);"),
+    ("VPI: a callback on events gives the place in place of the index", "src/kernel/vpi.cpp",
+     "cb.target.index = indexAt(*cb.range, i);",
+     "cb.target.index = static_cast<std::int64_t>(i);"),
+    ("VPI: an event has a value in its callback", "src/kernel/vpi.cpp",
+     "(cb.target.kind == vpiClassVar || cb.target.kind == vpiNamedEvent))",
+     "cb.target.kind == vpiClassVar)"),
+    ("VPI: a removed callback on an event is called", "src/kernel/vpi.cpp",
+     "i < cb.elements && cb.live; ++i)", "i < cb.elements; ++i)"),
 ]
 
 

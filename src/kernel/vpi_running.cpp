@@ -128,8 +128,8 @@ void Vpi::Impl::endRunning(std::uint64_t id, std::initializer_list<int> reasons)
                 cb.live = false;
                 return true;
             });
-    for (auto& ids :
-         {std::ref(propertyCallbacks), std::ref(elementCallbacks), std::ref(sizeChanges)})
+    for (auto& ids : {std::ref(propertyCallbacks), std::ref(elementCallbacks),
+                      std::ref(sizeChanges), std::ref(eventCallbacks)})
         std::erase_if(ids.get(), [&](std::uint32_t number) {
             auto& cb = *callbacks[number];
             if (cb.running == id) cb.live = false;

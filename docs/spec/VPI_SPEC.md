@@ -336,6 +336,8 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 
 **Callbacks on an array (38.36.1).** `cbValueChange` on an array or subarray of nets or variables reports each element that changes. `value` is the value of the element, and `index` its index in the rightmost dimension. Arrays of strings, class handles and other arrays are refused, and so is `vpiStrengthVal`.
 
+**Callbacks on a named event (38.36.1, 15.5).** `cbValueChange` on a named event is called at each trigger of the event that the variable holds at that time, whichever variable the trigger names, and before the processes that wait for the event run. A variable that is null hears of nothing. An event has no value, so `value` is NULL in the call. On an array of events, `index` is the index in the rightmost dimension of the one that was triggered. An event in a frame is refused, as other automatic variables are (added 2026-12-27, #415).
+
 **Arrays at once (38.35).** `vpi_put_value_array` deposits on arrays of nets, element by element. With `vpiPropagateOff`, an array of variables has the new values for later reads, and nothing that waits for a change hears of them: no process, no continuous assignment, no callback and no waveform. A forced element keeps the value of the force. Arrays of nets refuse this flag.
 
 **What stays outside.** A net joined to another by a switch takes no deposit, as before.

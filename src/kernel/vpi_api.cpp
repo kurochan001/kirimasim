@@ -2284,6 +2284,10 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
                     break;
                 }
                 cb->target = h.info(data->obj);
+                if (cb->target.kind == vpiNamedEvent || cb->target.kind == vpiNamedEventArray) {
+                    if (!h.watchEvent(*cb, data->obj)) return vpiHandle{};
+                    break;
+                }
                 if (h.get(data->obj)->instance != 0 && cb->target.dimensions.empty() &&
                     (!cb->target.managed || cb->target.kind == vpiClassVar ||
                      !cb->target.steps.empty())) {
@@ -2402,9 +2406,10 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
         h.callbacks.push_back(std::move(cb));
         if (data->reason == cbNextSimTime) h.nextTimeCallbacks.push_back(id);
         if (data->reason == cbValueChange)
-            (!h.callbacks[id]->target.steps.empty() ? h.elementCallbacks
-             : h.callbacks[id]->cell != 0           ? h.propertyCallbacks
-                                                    : h.valueChanges)
+            (h.callbacks[id]->target.kind == vpiNamedEvent ? h.eventCallbacks
+             : !h.callbacks[id]->target.steps.empty()      ? h.elementCallbacks
+             : h.callbacks[id]->cell != 0                  ? h.propertyCallbacks
+                                                           : h.valueChanges)
                 .push_back(id);
         if (data->reason == cbSizeChange) h.sizeChanges.push_back(id);
         Host::Object handle;
@@ -2452,7 +2457,8 @@ extern "C" PLI_INT32 vpi_remove_cb(vpiHandle handle) {
             if (h.notifying != 0)
                 h.valueChangesStale = true;
             else
-                for (auto& ids : {std::ref(h.valueChanges), std::ref(h.elementCallbacks)})
+                for (auto& ids : {std::ref(h.valueChanges), std::ref(h.elementCallbacks),
+                                  std::ref(h.eventCallbacks)})
                     std::erase(ids.get(), object->site);
         }
         h.context.scheduler().vpiCanceled();

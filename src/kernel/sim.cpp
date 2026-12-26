@@ -4375,6 +4375,7 @@ void Scheduler::trigger(EventId e) {
     NamedEvent& ev = events_[e.index()];
     ev.triggeredAt = time_;
     ev.wasTriggered = true;
+    if (ctx_.vpi().enabled()) ctx_.vpi().triggered(e);
     if (clockingSealed_ && e.index() < samplesByEvent_.size())
         markHistories(samplesByEvent_[e.index()], [&](const auto& binding) {
             const auto* event = std::get_if<EventId>(&binding);

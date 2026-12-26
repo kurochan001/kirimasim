@@ -445,6 +445,8 @@ public:
     void heapChanged(HeapRoot root);
     void propertyChanged(std::uint64_t cell);
     void changed(SlotId, std::uint32_t element, const std::uint64_t* words);
+    /// A named event has been triggered (15.5.1).
+    void triggered(EventId event);
     /// After a strength publication: the vpiStrengthVal value-change
     /// callbacks whose net's strengths it changed (VPI_SPEC.md, "Strength
     /// values").

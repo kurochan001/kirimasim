@@ -1196,6 +1196,13 @@ namespace {
 bool sameWords(std::span<const W4> a, std::span<const W4> b) {
     return std::ranges::equal(a, b, [](W4 x, W4 y) { return x.a == y.a && x.b == y.b; });
 }
+/// The index in the rightmost dimension of an array of its nth element.
+std::int64_t indexAt(const std::pair<std::int64_t, std::int64_t>& range, std::uint64_t n) {
+    const auto [left, right] = range;
+    const auto place =
+        static_cast<std::int64_t>(n % static_cast<std::uint64_t>(std::abs(left - right) + 1));
+    return left <= right ? left + place : left - place;
+}
 }  // namespace
 void Vpi::changed(SlotId slot, std::uint32_t element, const std::uint64_t* words) {
     if (!impl_) return;
@@ -1224,10 +1231,7 @@ void Vpi::changed(SlotId slot, std::uint32_t element, const std::uint64_t* words
         const auto& at = cb.target.binding.slot;
         if (!cb.live || at.slot != slot || element - at.elem >= cb.elements || cb.watch) continue;
         if (cb.range) {
-            const auto [left, right] = *cb.range;
-            const auto place = static_cast<std::int64_t>(
-                (element - at.elem) % static_cast<std::uint64_t>(std::abs(left - right) + 1));
-            cb.target.index = left <= right ? left + place : left - place;
+            cb.target.index = indexAt(*cb.range, element - at.elem);
             cb.last = host.slotValue(cb.target, words);
             if (!cb.told.empty()) {
                 const auto size = cb.last.words.size();
@@ -1250,6 +1254,50 @@ void Vpi::changed(SlotId slot, std::uint32_t element, const std::uint64_t* words
             cb.last = std::move(value);
             host.invoke(cb);
         }
+    }
+}
+/// A callback on a named event or on an array of them (38.36.1) hears of each
+/// trigger of what the variable holds at that time (15.5.1, 15.5.5).
+bool Vpi::Impl::watchEvent(Callback& cb, vpiHandle event) {
+    const auto& object = *get(event);
+    auto& target = cb.target;
+    if (object.instance != 0) {
+        if (!watchProperty(cb, object.instance)) return false;
+    } else if ((target.binding.read && !target.binding.isSlot) || object.holder() != 0) {
+        fail("vpi_register_cb cannot monitor an automatic variable");
+        return false;
+    }
+    if (auto& ranges = target.dimensions; !ranges.empty()) {
+        cb.range = ranges.back();
+        for (const auto& [left, right] : ranges)
+            cb.elements *= static_cast<std::uint64_t>(std::abs(left - right)) + 1;
+        ranges.clear();
+        target.indexed = true;
+    }
+    target.kind = vpiNamedEvent;
+    return handleWord(target).has_value();
+}
+void Vpi::triggered(EventId event) {
+    if (!impl_ || impl_->eventCallbacks.empty()) return;
+    auto& host = *impl_;
+    const Impl::Telling telling(host);
+    const auto count = host.eventCallbacks.size();
+    const auto holds = [&](const VpiObjectInfo& variable) {
+        const Impl::Quiet quiet(host);
+        const auto word = host.handleWord(variable);
+        const auto held = host.context.scheduler().resolveEventValue({word.value_or(0)});
+        return held && held.value == event;
+    };
+    for (std::size_t k = 0; k < count; ++k) {
+        auto& cb = *host.callbacks[host.eventCallbacks[k]];
+        const auto first = cb.target.binding.slot.elem;
+        for (std::uint64_t i = 0; i < cb.elements && cb.live; ++i) {
+            cb.target.binding.slot.elem = first + static_cast<std::uint32_t>(i);
+            if (!holds(cb.target)) continue;
+            if (cb.range) cb.target.index = indexAt(*cb.range, i);
+            host.invoke(cb);
+        }
+        cb.target.binding.slot.elem = first;
     }
 }
 void Vpi::Impl::tellStrengths(Callback& cb, VpiValue value) {
@@ -1444,8 +1492,10 @@ void Vpi::Impl::invoke(Callback& cb, vpiHandle object, char* unresolved) {
     // The value may be that of a select, which looks its object up.
     Entry entry(context);
     // The value of a class variable cannot be obtained, whatever the format of
-    // the registration (38.36.1).
-    if (data.reason == cbValueChange && cb.target.kind == vpiClassVar) data.value = nullptr;
+    // the registration (38.36.1), and an event has none.
+    if (data.reason == cbValueChange &&
+        (cb.target.kind == vpiClassVar || cb.target.kind == vpiNamedEvent))
+        data.value = nullptr;
     if (data.value) {
         if (value.format != vpiSuppressVal) {
             // An error of the application's last call is not one of this value.
