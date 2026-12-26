@@ -28,7 +28,7 @@ Version 0.7.4 holds the work of phase P15, and its gains are for `--tier=native`
 | SPI test bench in UVM | None beyond the spread | Its time is in classes and constraints |
 | Tests on classes, containers, interfaces, reals and files | −0.3% to +0.7% | None of the steps touches them |
 
-In time, one run of CoreMark on Ibex went from 5.00 s to 1.54 s. That is 31.8× the speed of Icarus Verilog and 2.62× that of Xezim 0.11.8 at its fastest. With `--state=2` it takes 1.42 s, and Verilator, at 0.10 s, stays far ahead. [Figure and method](BENCHMARKS.md#ibex-0-7-4)
+In time, one run of CoreMark on Ibex went from 5.00 s to 1.54 s. That is 31.8× the speed of Icarus Verilog and 2.62× that of Xezim 0.11.8 at its fastest. With `--state=2` it takes 1.42 s, and Verilator, at 0.10 s, stays far ahead. On CVA6 the same program went from 198 s to 42 s with `--state=2`. [Figure and method](BENCHMARKS.md#ibex-0-7-4)
 
 Of the 28 small circuits, 15 need less than half of the instructions, and the worst one takes 0.4% more. The [exit record of P15](notes/p15-exit.md#beyond-the-two-processors) lists all of them. More of the design is compiled as C++, so the first native run takes longer: for CVA6 the compiler needs 85 s of CPU time instead of 52 s. Later runs use the cache.
 

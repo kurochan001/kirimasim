@@ -398,15 +398,17 @@ In four-state mode kirimasim 0.7.4 native finished in **1.541 s**. That is 3.25�
 
 Median times of seven runs per configuration on an Apple M5 Max, from process start to exit with builds excluded. All runs matched the five CRCs and finished at cycle 433,198. The 0.7.4 executable was built from its commit with the steps of the release, before the archive was published. [Method, versions and earlier results](docs/BENCHMARKS.md#ibex-0-7-4) · [What made 0.7.4 faster](docs/SPEEDUPS.md#from-073-to-074)
 
-**CoreMark runtimes on Ibex and CVA6 (2026-12-19)**
+**CoreMark runtimes on Ibex and CVA6 (2026-12-26)**
 
-The [P7 exit measurements](docs/measurements/2026-12-19/p7-exit/README.md) show median times for five warm runs per configuration on an Apple M5 Max. Verilator used one thread.
+CVA6 is a larger processor, which runs Linux. The table shows median times on the same computer, seven runs per configuration for Ibex and five for CVA6. Verilator used one thread.
 
-| Design | Mode | kirimasim native | Reference | Reference time |
-| --- | --- | ---: | --- | ---: |
-| Ibex | Four-state | 9.739 s | Icarus Verilog 14.0 devel | 48.467 s |
-| Ibex | Two-state | 9.628 s | Verilator 5.054 | 0.100 s |
-| CVA6 | Two-state | 211.813 s | Verilator 5.054 | 0.849 s |
+| Design | Mode | kirimasim 0.7.4 native | kirimasim 0.7.3 native | Reference | Reference time |
+| --- | --- | ---: | ---: | --- | ---: |
+| Ibex | Four-state | 1.541 s | 5.001 s | Icarus Verilog 14.0 devel | 48.976 s |
+| Ibex | Two-state | 1.419 s | 4.932 s | Verilator 5.054 | 0.104 s |
+| CVA6 | Two-state | 42.253 s | 198.460 s | Verilator 5.054 | 0.860 s |
+
+[Method and ranges](docs/BENCHMARKS.md#cva6-0-7-4) · [Several threads on CVA6 (2026-12-19)](docs/measurements/2026-12-19/p7-exit/README.md)
 
 <details>
 <summary>Comparison on 25 fixed workloads and other measurements</summary>

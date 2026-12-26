@@ -66,6 +66,23 @@ Four-state native ran at 3.25× the speed of 0.7.3, with 73% fewer instructions.
 
 The warm-up runs filled the caches, so the times contain no compilation. All 84 timed full runs matched the five CRCs, firmware exit code 0 and final cycle 433,198. The one-minute load at the start and end of each accepted sample ranged from 2.72 to 8.27. Two rounds with a load above 9 were repeated. [Samples, loads and hashes](measurements/2026-12-26/ibex-coremark-0.7.4.json)
 
+<a id="cva6-0-7-4"></a>
+
+### One CoreMark iteration on CVA6 with 0.7.4
+
+The runs of [December 19](measurements/2026-12-19/p7-exit/README.md) again, with the same saved design, firmware and Verilator model, and the executables above. Each configuration ran five times.
+
+| Engine | States | Full median (s) | Range (s) | One-cycle median (s) | Host instructions per cycle |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| kirimasim 0.7.4 native | 4 | 42.316 | 42.130–43.505 | 0.555 | 706,602 |
+| Verilator 5.054 | 2 | 0.860 | 0.853–0.865 | 0.016 | 21,931 |
+| kirimasim 0.7.4 native | 2 | 42.253 | 42.137–43.335 | 0.550 | 718,533 |
+| kirimasim 0.7.3 native | 2 | 198.460 | 197.011–200.456 | 0.469 | 3,277,842 |
+
+In two-state mode 0.7.4 ran at 4.70× the speed of 0.7.3, with 78% fewer instructions. That is 2.0% of the speed of Verilator, up from 0.4%. Four-state mode took about as long as two-state mode.
+
+All 20 timed full runs matched the five CRCs, firmware exit code 0 and final cycle 1,051,805. The one-minute load ranged from 2.75 to 4.17, and no round was repeated. [Samples, loads and hashes](measurements/2026-12-26/cva6-coremark-0.7.4.json)
+
 <a id="ibex-2026-12-26"></a>
 
 ## kirimasim 0.7.3 and Xezim 0.11.8 (2026-12-26)
