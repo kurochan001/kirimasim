@@ -13,12 +13,15 @@ permissions:
 
 jobs:
   sanitizers:
-    name: sanitizers (${{ matrix.os }}, ${{ matrix.preset }})
+    name: sanitizers (${{ matrix.os }}, ${{ matrix.preset }}, ${{ matrix.part }} of 2)
     strategy:
       fail-fast: false
       matrix:
         os: [macos-26, ubuntu-24.04]
         preset: [asan, ubsan]
+        # Two jobs with every second test each, as in ci.yml: on macOS the
+        # asan tests took 5 h 46 min of the six hours of a job (2026-12-26).
+        part: [1, 2]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,13 +46,14 @@ jobs:
 
       - run: cmake --preset ${{ matrix.preset }}
       - run: cmake --build --preset ${{ matrix.preset }}
-      - run: ctest --preset ${{ matrix.preset }} --output-on-failure
+      - run: ctest --preset ${{ matrix.preset }} -I ${{ matrix.part }},,2 --output-on-failure
 
       # The unit tests in one process, in shuffled orders, three times over
       # (TEST_SUITE.md, list of required tests; RUNTIME_ABI.md 9.8): state
       # that one test leaves behind shows in another. gtest prints the seed
       # of each round; the first is the day of the year.
       - name: Unit tests shuffled in one process
+        if: matrix.part == 1
         run: >
           build/${{ matrix.preset }}/tests/unit/kirimasim_unit_tests
           --gtest_shuffle --gtest_repeat=3 --gtest_random_seed="$(date -u +%j)"
