@@ -247,7 +247,9 @@ def changing():
             ('object', 'o.m = null; #1 o.m = null; o.m = new; o.m.id = 5;', ['null', '#3']),
             ('rand', 'void\'(o.randomize() with { m == 9; });', ['1001']),
             ('static', 'Base::m = 4;', ['4']), ('enum', 'o.m = IDLE;', ['01']),
-            ('struct', "o.m.b = 0;", ['1000']))
+            ('struct', "o.m.b = 0;", ['1000']),
+            # An event has no value: each trigger is told (15.5.1).
+            ('event', '-> o.m; #1 -> o.m;', ['event', 'event']))
     for kind, change, values in rows:
         declaration = KINDS[kind][0].replace('{}', 'm', 1)
         for how in ('here', 'other', 'gone'):
@@ -265,7 +267,7 @@ def changing():
                     continue
             yield (f'change_{kind}_{how}', design(classes_of([declaration], []), ['Base x;'], body),
                    expected)
-    for kind in ('string', 'array', 'dynamic', 'event', 'interface'):
+    for kind in ('string', 'array', 'dynamic', 'interface'):
         yield (f'change_{kind}_refused',
                design(classes_of([KINDS[kind][0].replace('{}', 'm', 1)], []), [],
                       ['o = new(4);', '$watch("top.o.m");']), ['top.o.m refused'])
