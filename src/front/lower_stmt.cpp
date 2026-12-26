@@ -124,7 +124,7 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
                     : !b_.lexicalStack.empty() &&
                           b_.lexical[b_.lexicalStack.back()].defaultAutomatic;
             if (named) {
-                b_.scope += "." + blockName(b.blockSymbol->name);
+                b_.scope = scopeInside(b.blockSymbol);
                 Body::Named n{b.blockSymbol, std::nullopt, false, std::nullopt,
                               b_.lexicalStack.size()};
                 // A block that disable reaches from another activation, or
@@ -1013,9 +1013,7 @@ void Lowerer::lowerFork(const ast::BlockStatement& b) {
     if (b.blockKind != ast::StatementBlockKind::JoinAll)
         for (Body::Named& n : b_.named)
             n.spawns = true;
-    std::string scope = b_.scope;  // a named fork is a scope (9.3.5)
-    if (b.blockSymbol != nullptr && !b.blockSymbol->name.empty())
-        scope += "." + std::string(b.blockSymbol->name);
+    const std::string scope = scopeInside(b.blockSymbol);
     // Declarations belong to the parallel scope, not to its child processes.
     // Static initializers use the existing pre-time-zero path; automatic
     // initializers run in the parent before any child is made (9.3.2).

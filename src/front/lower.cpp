@@ -886,6 +886,10 @@ std::string Lowerer::scopeNameOf(const ast::Symbol& sym) const {
     return design_.instance(instance_).scopeName;
 }
 
+std::string Lowerer::scopeInside(const ast::Symbol* block) const {
+    return block && !block->name.empty() ? b_.scope + "." + blockName(block->name) : b_.scope;
+}
+
 std::string Lowerer::blockName(std::string_view name) {
     // slang's paths write an escaped identifier with its backslash and the
     // space that ends it for instances, generate blocks and subroutines,

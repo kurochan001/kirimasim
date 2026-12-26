@@ -2334,6 +2334,10 @@ public:
     static std::string hierarchicalName(const ast::Symbol& s);
     /// The name of a named block of statements as a part of such a name.
     static std::string blockName(std::string_view name);
+    /// The scope of the statements in a block of the current scope: a named
+    /// block, a named fork or the label of a statement (9.3.5) adds its name,
+    /// and a block without one (or none at all) adds nothing.
+    std::string scopeInside(const ast::Symbol* block) const;
     /// What an unsupported construct is called in a report: words of the
     /// language for the kinds that have them here, else `category 'kind'`
     /// with slang's name of the kind.

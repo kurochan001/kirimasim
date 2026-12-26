@@ -298,6 +298,7 @@ bool Lowerer::lowerConcurrentModule(const ast::Statement& body) {
                                    ? block->blockSymbol
                                    : nullptr;
     if (label) proc().name = label->getHierarchicalPath();
+    b_.scope = scopeInside(label);
     proc().kind = sir::ProcessKind::Initial;
     // restrict is not checked in simulation (16.14.4).
     if (assertion->assertionKind != ast::AssertionKind::Restrict)
