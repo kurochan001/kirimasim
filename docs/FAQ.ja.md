@@ -188,7 +188,7 @@ kirimasimは承認済みの4値と全リージョンのスケジューリング�
 
 どちらも使えます。[クラスオブジェクト](P1_FEATURES.ja.md#class-objects-and-virtual-dispatch)は型付きフィールド、段階的な構築、継承、直接・仮想メソッド、待機するタスク、浅いコピー、受け手の保持に対応します。static プロパティは同じ特殊化の中で共有します。
 プロパティのビットへの書き込み、対応するプロパティの関数への `ref` 渡し、単一のイベントフィールドの発火、手続き内での `wait (obj.ready)` が可能です。
-プロパティへの NBA、イベントの配列、オブジェクトの状態に依存する静的な監視には[制限](P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)があります。
+文字列、ハンドル、コンテナ、構造体のプロパティへの NBA と、オブジェクトの状態に依存する `@*` と連続代入には[制限](P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)があります。
 
 <a id="can-an-explicitly-clocked-process-use-class-objects"></a>
 
@@ -196,8 +196,9 @@ kirimasimは承認済みの4値と全リージョンのスケジューリング�
 
 はい。通常の`always @(posedge clock)`と`always_ff`の本体で、対応済みのプロパティ操作、
 メソッド、確保を実行できます。プロパティの値を、static変数への通常のNBAのRHSとして保持することも
-できます。プロパティが変わっただけでは再起動しません。通常の信号に基づく条件・式イベントは既存の規則です。
-objectに依存するトリガー・guard・watchの評価や、objectの暗黙感度は未対応です。nullの受け手は
+できます。`always @(obj.v)`、`always @(posedge obj.clk)`、`always @(obj.e)` と書いたプロセスは、
+プロパティの変化やイベントの発火でも動きます。プロパティを待つ `always_ff`、`always` の中でプロパティを読む `iff`、
+プロパティへの `@*` は未対応です。nullの受け手は
 引き続き位置付きの実行時エラーです。[範囲と検証](notes/class-clocked-execution.ja.md)を参照してください。
 
 <a id="can-a-wildcard-function-read-a-queue-internally"></a>
@@ -257,7 +258,7 @@ netの書込みやforceの対象を追加する変更ではありません。
 [対応する整数引数全体](notes/vpi-argument-declarations.ja.md)で可能です。
 引数は昇順・負の添字も含めた宣言範囲を保ちます。ビット・親のviewはその呼出しを捕捉し、
 フレームが再利用されても、期限切れのviewはVPIエラーを返します。即時書込みもconst-refなどの
-アクセス検査を保ちます。これらの局所変数は全体の名前検索には追加しません。
+アクセス検査を保ちます。`vpi_handle_by_name` でも見つかります。値は[フレーム](spec/VPI_SPEC.ja.md)を通して読みます。
 
 <a id="how-do-vpi-net-deposits-differ-from-forcerelease"></a>
 
@@ -276,7 +277,7 @@ vector全体の確定後にcallbackを呼び、そこで対応する別の書込
 
 ### slang は改変していますか？
 
-はい。フォークでは、同じ整数型を引数にしたクラス特殊化が一つになるよう修正しています。パッチ、回帰テスト、上流の Issue は[台帳](notes/slang-patches.ja.md)にあります。[フォークの運用規則](notes/slang-fork-proposal.ja.md)に従って、上流で修正されたものから外します。
+はい。上流への取り込みを待つバグの修正 71 件を載せています。それぞれの根拠、テスト、上流への報告は[台帳](notes/slang-patches.ja.md)にあります。[フォークの運用規則](notes/slang-fork-proposal.ja.md)に従って、上流で修正されたものから外します。
 フロントエンドのソース処理の上限とカーネルの実行上限は別なので、切り分けには`parse`も使ってください。
 上流の新しい版で例が通っても、リポジトリの固定版が通る証拠にはなりません。実際の版を残してください。
 
@@ -358,7 +359,7 @@ NBAは更新を予約するので、発行元の次の文は更新より先に�
 [wired・pull・supplyの実効種別をbitごとに扱います](notes/port-kind-execution.ja.md)。
 [変換を伴う整数ポート](notes/converting-port-execution.ja.md)はstrongの方向付き代入を使います。
 [静的な部分inout](notes/partial-inout-port-execution.ja.md)はidentityです。
-inoutの変換、uwire、forceを観測するidentity接続には制限が残ります。
+整数型でない inout の変換と、force を観測する identity 接続には制限が残ります。
 [二つのポートの形](P1_FEATURES.ja.md#固定配列ポート)を参照してください。
 
 <a id="why-does-a-width-changing-net-port-use-strong-strength"></a>
@@ -525,4 +526,4 @@ API・CLIからの投稿、投稿後のコメントや添付を完全に防げ�
 
 ### specify pathを通る短いパルスが消えるのはなぜですか？
 
-[最初のスカラー実装](notes/specify-execution.ja.md)は、承認済みの既定の慣性規則を使います。予約した立上がりの公開前に確定した寄与へ戻ると、そのパルスを取り消します。予約値が同じなら期限を保ちます。forceは公開netを固定し、その間も下の更新は続け、releaseは現在の確定した寄与を読みます。同じセル内では、分布遅延の機能到着とpath期限の大きい方を使います。直列に接続した別のセルは、前段の公開到着から自分のpathの時計を更新します。[単純な条件付き・既定パス](notes/specify-state-execution.ja.md)は、変化した機能値の到着時に条件を読み、LSBが1/X/Zなら有効、0なら無効にします。条件だけの変化では予約済みの出力期限を変えません。vector・条件付きエッジ依存のpath、明示的なpulse control、timing checkは未対応です。
+[最初のスカラー実装](notes/specify-execution.ja.md)は、承認済みの既定の慣性規則を使います。予約した立上がりの公開前に確定した寄与へ戻ると、そのパルスを取り消します。予約値が同じなら期限を保ちます。forceは公開netを固定し、その間も下の更新は続け、releaseは現在の確定した寄与を読みます。同じセル内では、分布遅延の機能到着とpath期限の大きい方を使います。直列に接続した別のセルは、前段の公開到着から自分のpathの時計を更新します。[単純な条件付き・既定パス](notes/specify-state-execution.ja.md)は、変化した機能値の到着時に条件を読み、LSBが1/X/Zなら有効、0なら無効にします。条件だけの変化では予約済みの出力期限を変えません。ベクトルのパス、条件付きのエッジ依存パス、パルス制御、タイミングチェックには、[P6](notes/p6-timing-plan.ja.md) で対応しました。

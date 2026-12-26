@@ -381,7 +381,7 @@ and the forms left for later in the [P5 exit record](notes/p5-exit.md#left-for-l
 
 ### Read an array from a VPI plugin
 
-`vpi_get_value_array` reads several elements of a static variable array or a net array in one call. `vpi_put_value_array` writes elements of a static variable array at once. This plugin reads four elements of `int bank[2:1][0:2]` and then changes one:
+`vpi_get_value_array` reads several elements of a static variable array or a net array in one call. `vpi_put_value_array` writes several elements at once. This plugin reads four elements of `int bank[2:1][0:2]` and then changes one:
 
 ```sh
 cc -std=c11 -fPIC -shared -undefined dynamic_lookup -I"$KIRIMASIM_INCLUDE" \
@@ -406,7 +406,7 @@ bank[1][0] is now 99
 | Check for an error | `vpi_chk_error(0)` returns 0 |
 | Use the values before the next array read | kirimasim owns the buffer, unless `vpiUserAllocFlag` gives your own |
 
-Net arrays can be read but not written this way. [Sources](examples/vpi/) · [VPI specification](spec/VPI_SPEC.md)
+Writing a net array deposits on each element, and it does not take `vpiPropagateOff`. [Sources](examples/vpi/) · [VPI specification](spec/VPI_SPEC.md)
 
 ### Try the latest execution subsets
 

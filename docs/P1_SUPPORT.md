@@ -14,9 +14,9 @@ Unfiltered dev passes 12,140/12,140 with no failures/skips; external measurement
 
 **Clocked class update (2026-11-04):** [Explicitly clocked object bodies](notes/class-clocked-execution.md) close three newly inventoried Icarus-passing gaps. The 180-probe inventory retains one required-scope gap, the independently failing dense UDP frontend timeout; full P1 coverage remains unconfirmed.
 
-**State-dependent specify update (2026-11-03):** [Simple scalar `if`/`ifnone` paths](notes/specify-state-execution.md) now execute with functional-arrival condition snapshots, including X/Z enables and declaration-based fallback groups. Conditional edge-sensitive paths remain unsupported.
+**State-dependent specify update (2026-11-03):** [Simple scalar `if`/`ifnone` paths](notes/specify-state-execution.md) now execute with functional-arrival condition snapshots, including X/Z enables and declaration-based fallback groups. P6 added conditional edge-sensitive paths.
 
-**Scalar specify update (2026-11-02):** [module paths](notes/specify-execution.md) in the approved first scalar subset execute with fixed-strength functional drivers, delay selection, inertial filtering and force continuation. Broader timing coverage remains required work.
+**Scalar specify update (2026-11-02):** [module paths](notes/specify-execution.md) in the approved first scalar subset execute with fixed-strength functional drivers, delay selection, inertial filtering and force continuation. P6 completed the [timing features](notes/p6-timing-plan.md).
 
 **November 4 checkpoint.** The [integration record](notes/main-integration-2026-11-04.md) gives the subsets and CI results for `91139559`.
 
@@ -103,28 +103,28 @@ expected 0 for a negative string accept either reading since kirimasim-tests
 | Area | Supported forms | Important limits |
 | --- | --- | --- |
 | Front end | Preprocessing, parsing, type checking and elaboration through pinned slang ([ledger](notes/slang-patches.md)) | slang accepting a construct does not make it executable in kirimasim |
-| Hierarchy | Modules; `input`, `output`, `inout`, also of selected bits and of several signals, `.p({a, b[5:2]})` ([rules](notes/multi-signal-ports-proposal.md)); parameters, `localparam`, `defparam`; generate blocks; instance arrays; hierarchical names. An `input` port of a real, string, queue, dynamic array or unpacked-structure type declared with no `var` keyword runs as the variable that `input var` declares (rule approved 2026-11-12: 23.2.2.3 makes such a port a net, which 6.7.1 allows only for 4-state types; slang takes the declaration, and the port has one source, its connection) | Module `ref` ports remain unsupported; other nets of an unpacked structure type (a `wire` of one, an `inout` port of one) remain unsupported; static partial `inout` connections use the [documented physical-identity subset](notes/partial-inout-port-execution.md) |
+| Hierarchy | Modules; `input`, `output`, `inout`, also of selected bits and of several signals, `.p({a, b[5:2]})` ([rules](notes/multi-signal-ports-proposal.md)); parameters, `localparam`, `defparam`; generate blocks; instance arrays; hierarchical names. An `input` port of a real, string, queue, dynamic array or unpacked-structure type declared with no `var` keyword runs as the variable that `input var` declares (rule approved 2026-11-12: 23.2.2.3 makes such a port a net, which 6.7.1 allows only for 4-state types; slang takes the declaration, and the port has one source, its connection) | Module `ref` ports remain unsupported; static partial `inout` connections use the [documented physical-identity subset](notes/partial-inout-port-execution.md) |
 | Shared declarations | Packages, imports, `$unit`, interfaces and modports | Virtual interfaces run since P5 ([exit record](notes/p5-exit.md)); source class objects and static properties, including those of parameterized classes, have the execution subsets below |
 | Configuration and module timing | Source-level configs, top selection and bindings; specparams; the [first scalar specify module-path subset](notes/specify-execution.md), including edge qualification, twelve-transition delays and force continuation; [simple conditional/fallback paths](notes/specify-state-execution.md) | Vector and conditional edge-sensitive paths, pulse control, timing checks and [SDF annotation](notes/p6-sdf-execution.md) run within the P6 subset. Library map files and passive paths remain unsupported. |
 | Integral values | Arbitrary-width 2-state and 4-state values, signed and unsigned arithmetic, X/Z propagation and conversions | Practical memory and execution limits still apply |
 | Other scalar values | `real`, `shortreal`, `realtime`, `string`, named events, null and non-null `chandle` values exchanged with scalar DPI-C imports | DPI-C imports, exports and import tasks run since P5 ([reference](REFERENCE_MANUAL.md#dpi-scalar-imports)); the forms left for later are in the [P5 exit record](notes/p5-exit.md#left-for-later) |
-| Aggregates | Packed/unpacked structures, packed unions, packed and unpacked tagged unions ([rules](notes/tagged-unions-proposal.md)), fixed unpacked arrays, multidimensional arrays, static and automatic arrays of structures, unpacked array parameters; slices of fixed-size arrays (`a[l:r]`, `a[b+:w]`, `a[b-:w]`) read, written, compared and passed to input/output/inout | Dynamic arrays/queues have the tested subset below; associative arrays run ([SIR_SPEC](spec/SIR_SPEC.md), [changelog](../CHANGELOG.md)); untagged unpacked unions are not implemented; a slice is not taken as a `ref` actual, by array methods or by streaming |
+| Aggregates | Packed/unpacked structures, packed unions, packed and unpacked tagged unions ([rules](notes/tagged-unions-proposal.md)), fixed unpacked arrays, multidimensional arrays, static and automatic arrays of structures, unpacked array parameters; slices of fixed-size arrays (`a[l:r]`, `a[b+:w]`, `a[b-:w]`) read, written, compared and passed to input/output/inout | Dynamic arrays/queues have the tested subset below; associative arrays run ([SIR_SPEC](spec/SIR_SPEC.md), [changelog](../CHANGELOG.md)); untagged unpacked unions run ([changelog](../CHANGELOG.md)); a slice is not taken as a `ref` actual, by array methods or as the target of a stream |
 | Enumerations | Enum values and `first`, `last`, `num`, `name`, `next`, `prev` | Runtime `next(n)` / `prev(n)` counts are converted to 32-bit unsigned values; see the example guide |
 | Expressions | Arithmetic, bitwise, logical, reduction and comparison operations; shifts; ternary expressions; concatenation, replication, casts, `inside`, wildcard equality, assignment operators, increments, assignment patterns, `tagged` expressions and `matches` in the conditional operator | A constant in a pattern must be integral (12.6) |
 | Selections | Packed bit/part/indexed-part selects, packed dimensions, fixed unpacked-array indexing, structure members; runtime writes/compound reads inside a statically bounded packed member or part, including NBA/delayed NBA | Runtime child selects whose parent position also varies, or whose constant parent range itself lies outside storage, remain unsupported |
-| Streaming | `>>` and `<<` with constant slice sizes; operands of every bit-stream type, also with dynamically sized parts; unpacking into integral, fixed-array and structure targets, including widths above 64 bits, and into targets that contain streams, each reordering its own share; blocking and nonblocking assignments, including delayed streaming NBAs | No `with` clause or string target (P5, VALUE_SEMANTICS.md 8); automatic targets cannot receive an NBA |
+| Streaming | `>>` and `<<` with constant slice sizes; operands of every bit-stream type, also with dynamically sized parts; unpacking into integral, fixed-array and structure targets, including widths above 64 bits, and into targets that contain streams, each reordering its own share; `with` ranges of dynamic arrays and queues, and strings as targets; blocking and nonblocking assignments, including delayed streaming NBAs | Automatic targets cannot receive an NBA |
 | Branches and loops | `if`, `case`, `casez`, `casex`, `case inside`, `case … matches` and `matches` in `if`, `randcase`; `unique`, `unique0`, `priority` reports; `for` (including `for (;;)`), `while`, `do`, `repeat`, `forever`, `foreach`, `break`, `continue`, `return`; `wait_order`; `randsequence` with `rand join`, arguments, return values and recursion (P16 M7) | In `randsequence`: a `rand join` of a production with a `ref` argument or of itself; in a production that generates itself, a process that outlives it and uses an automatic variable around the statement, and, in a function, a `disable` of a block around the statement |
 | Procedures | `initial`, `always`, `always_comb`, `always_latch`, `always_ff`, `final`; named programs and anonymous-program subroutines | Programs use Reactive/Re-Inactive/Re-NBA and program completion rules; `final` cannot wait |
 | Assignment and delay | Blocking and nonblocking assignment; scalar and whole-aggregate blocking intra-assignment delay/event/repeat controls, `#` controls, time units/precision and rounding, min/typ/max selection; delayed NBAs to runtime fixed-array elements, packed bit/part selects and concatenations; fixed-array/unpacked-structure delayed NBA snapshots; NBAs with and without a delay through scalar/fixed-array refs to static storage, including packed selections; source event-NBA with retained values/count/targets, signal/named/expression controls and guards; NBAs to string characters with a delay, an event control or neither, through variables, string-array elements and `ref static` strings, written into the string held when they apply (SCHEDULER_SPEC.md 13); writes, plain or NBA, to a bit or element chosen at run time inside a packed element chosen at run time, an invalid index writing nothing | Event-NBA managed-event value forms remain unsupported or unconfirmed; automatic NBA targets remain illegal; a runtime part-select inside a packed element chosen at run time is unsupported |
-| Event controls | Signal edges, integral expressions, `iff`, `wait (expr)`, named events mixed with signals/watches, per-item named-event `iff`, `->`, `->>`, `.triggered`; runtime fixed-array named-event selections; events as values: assignment, comparison, conditions, arguments, returned values, members of structures and classes, and `null` (15.5.5) | Existing variable-write restrictions on event/wait conditions remain; event-controlled `->>` remains unsupported. Integral computed/runtime-selected `always_ff` events use the typed-watch subset below. Events as elements or keys of dynamic arrays, queues and associative arrays, `%p` of an event, and an event property of a class as a `ref` argument remain unsupported |
+| Event controls | Signal edges, integral expressions, `iff`, `wait (expr)`, named events mixed with signals/watches, per-item named-event `iff`, `->`, `->>` with a delay or an event control, `.triggered`; runtime fixed-array named-event selections; events as values: assignment, comparison, conditions, arguments, returned values, members of structures and classes, and `null` (15.5.5) | Existing variable-write restrictions on event/wait conditions remain. Integral computed/runtime-selected `always_ff` events use the typed-watch subset below. Events as elements of dynamic arrays, queues and associative arrays, `%p` of an event, and an event property of a class as a `ref` argument remain unsupported |
 | Concurrency | `fork` / `join`, `join_any`, `join_none`, `wait fork`, `disable fork`, parent execution of fork-local declarations with shared static storage, shared lexical automatic capture, disable of named sequential/parallel blocks and tasks | Capture follows the typed subset below; object/event boundaries and automatic event limits remain as listed below. [Named-fork scope activity](notes/named-fork-disable-execution.md) retains descendants after scope/call exit |
-| Subroutines | Static/automatic functions and tasks, recursion, default arguments, `input`, `output`, `inout`, `ref`, `const ref`; fixed-array, unpacked-structure and array-of-structures arguments/results, including `ref`/`const ref`/`ref static` structure arguments (one reference per member); [aggregate return variables follow the function lifetime](notes/static-aggregate-return-lifetimes.md); tasks that wait | No slice as a `ref` actual (whether 13.5.2 allows one is not confirmed); structures containing events remain unsupported as return values |
-| Nets and resolution | `wire`, `tri`, `wand`, `wor`, `tri0`, `tri1`, `supply0`, `supply1`, `uwire`; multiple drivers and drive strengths | Nets of user-defined nettypes and of unpacked structures run too ([record](notes/nettypes-proposal.md)); so do `interconnect` nets ([record](notes/interconnect-proposal.md)); `trireg` runs since P6 M5 ([record](notes/p6-charge-storage-execution.md)). Eligible four-state input/output ports with matching width/signedness/domain use per-bit effective wire/tri, wired, pull or supply kinds, including fixed-array elements and static packed parts/concatenations ([scope](notes/port-kind-execution.md)). [Integral conversions](notes/converting-port-execution.md) use strong directed carriers, including explicit casts. [Static partial inout](notes/partial-inout-port-execution.md) uses physical identity too. Nonintegral conversions, inout conversions, partial uwire root legality and force-observable identity connections retain limits |
+| Subroutines | Static/automatic functions and tasks, recursion, default arguments, `input`, `output`, `inout`, `ref`, `const ref`; fixed-array, unpacked-structure and array-of-structures arguments/results, including `ref`/`const ref`/`ref static` structure arguments (one reference per member); [aggregate return variables follow the function lifetime](notes/static-aggregate-return-lifetimes.md); tasks that wait | No slice as a `ref` actual (whether 13.5.2 allows one is not confirmed) |
+| Nets and resolution | `wire`, `tri`, `wand`, `wor`, `tri0`, `tri1`, `supply0`, `supply1`, `uwire`; multiple drivers and drive strengths | Nets of user-defined nettypes and of unpacked structures run too ([record](notes/nettypes-proposal.md)); so do `interconnect` nets ([record](notes/interconnect-proposal.md)); `trireg` runs since P6 M5 ([record](notes/p6-charge-storage-execution.md)). Eligible four-state input/output ports with matching width/signedness/domain use per-bit effective wire/tri, wired, pull or supply kinds, including fixed-array elements and static packed parts/concatenations ([scope](notes/port-kind-execution.md)). [Integral conversions](notes/converting-port-execution.md) use strong directed carriers, including explicit casts. [Static partial inout](notes/partial-inout-port-execution.md) uses physical identity too. Nonintegral conversions and force-observable identity connections retain limits. A `uwire` that is not merged with the net at the other side of a port gives a warning |
 | Continuous drivers | Continuous assignments and their rise/fall/turn-off delays, including net declaration assignments | A delay on a net declaration such as `wire #5 n;` applies to the resolved net. [Net delays](notes/p6-module-paths-execution.md) |
 | Primitives | Built-in logic gates and pulls; six directed MOS and six passive switch kinds on eligible fixed terminals; combinational/sequential UDPs | Switch support is partial: broader partial/retained ports remain; no UDP instances with unconnected ports |
 | Net aliases | Whole nets, parts, concatenations and arrays of compatible nets | [P6 alias and port rules](notes/p6-charge-storage-execution.md) apply bit by bit. Incompatible net types remain errors. |
-| Procedural drivers | `assign` / `deassign`, `force` / `release` on supported integral targets | No real/whole-unpacked-array target or force of a scalar net connected through a port; constant array elements are supported |
-| Assertions | Immediate `assert`, `assume`, `cover`; deferred immediate assertions (`#0`, `final`); [selective pending-report cancellation by label](notes/deferred-label-cancellation.md) | P5 added [single-clock concurrent assertions](spec/ASSERTION_COVERAGE_SPEC.md). In 0.7.1, sample histories accept event lists and `$past` accepts a gate. In 0.7.2, unary operators can be applied to sampled-value calls. Predicates also accept `$countones`, `$countbits` and automatic functions that compute integral results solely from integral value inputs and constants. A predicate can select a packed bit or a fixed unpacked array element with a [sampled run-time index](https://github.com/kurochan001/kirimasim/issues/228), including in `$past`. After 0.7.3, a property may use any clocking event as its clock, and `#1step` inputs of a clocking block as operands ([example](P1_FEATURES.md#clocks-of-concurrent-properties)), procedures may contain concurrent assertions and `expect`, and wait for sequences ([example](P1_FEATURES.md#assertions-started-by-procedures)). A deferred assertion action cannot call a task that may wait. |
+| Procedural drivers | `assign` / `deassign`, `force` / `release` on supported integral targets | No whole-unpacked-array target or force of a scalar net connected through a port; constant array elements are supported |
+| Assertions | Immediate `assert`, `assume`, `cover`; deferred immediate assertions (`#0`, `final`); [selective pending-report cancellation by label](notes/deferred-label-cancellation.md) | P5 added [single-clock concurrent assertions](spec/ASSERTION_COVERAGE_SPEC.md). In 0.7.1, sample histories accept event lists and `$past` accepts a gate. In 0.7.2, unary operators can be applied to sampled-value calls. Predicates also accept `$countones`, `$countbits` and automatic functions that compute integral results solely from integral value inputs and constants. A predicate can select a packed bit or a fixed unpacked array element with a [sampled run-time index](https://github.com/kurochan001/kirimasim/issues/228), including in `$past`. Since 0.7.4, a property may use any clocking event as its clock, and `#1step` inputs of a clocking block as operands ([example](P1_FEATURES.md#clocks-of-concurrent-properties)), procedures may contain concurrent assertions and `expect`, and wait for sequences ([example](P1_FEATURES.md#assertions-started-by-procedures)). A deferred assertion action cannot call a task that may wait. |
 | Scheduler | All time-slot regions and the reference scheduling algorithm. Clocking blocks support input, output and inout signals. | Clocking events accept `iff` and terms joined by `or` or a comma. Inputs can sample pure integral expressions, including hierarchical reads. Outputs accept a `#1step` skew. Edge skews remain unsupported. [Clocking and assertion limits](REFERENCE_MANUAL.md) |
 
 `randcase` weights wider than 32 bits are not implemented.
@@ -177,7 +177,7 @@ The following parts of the [class runtime contract](notes/class-runtime-proposal
 - A [`ref` or `const ref` argument of a function or task](notes/targets-proposal.md) can name a non-const integral, `real`, `shortreal`, `string` or container property, including fixed-array elements and structure members.
 - Nonblocking assignments can update an integral, `real` or `shortreal` instance property, including fixed-array elements, structure members and packed selections. With a delay or event control, the update [keeps the original object and indices](../tests/cli/run_sir_file_tests.py) and changes only the selected bits at delivery (8.29, 10.4.2). Other property types remain unsupported as nonblocking targets.
 - Blocking writes can select bits, parts and packed members. For a fixed array of containers, `obj.pool[port].push_back(pkt)` changes only the selected queue. Bounded queues, dynamic arrays and associative arrays also support their corresponding methods on selected elements.
-- Objects support scalar `event` fields. Arrays of events remain unsupported. A procedural `wait (obj.ready)` can resume when the field changes. [Ordinary observers](notes/class-independent-observers.md) include signal and event waits, monitors and eligible event-controlled NBAs. Static trigger, guard and watch evaluators, `@*` and continuous assignments must remain independent of object state. References in observer evaluation and event-controlled NBA payloads remain restricted.
+- Objects support `event` fields and arrays of them. A procedural `wait (obj.ready)` can resume when the field changes. [Ordinary observers](notes/class-independent-observers.md) include signal and event waits, monitors and eligible event-controlled NBAs. An `always @(...)` can wait for a property or an event of an object. An `always_ff` on a property, an `iff` that reads one in an `always`, `@*` and continuous assignments must remain independent of object state. References in observer evaluation and event-controlled NBA payloads remain restricted.
 - Designs with objects can use `force` and `release` on nets and variables and procedural `assign` and `deassign` on variables. The override must be independent of objects, including functions called directly or indirectly by its right-hand side. Nonstandard `--init-values` overrides remain unsupported with objects.
 
 The [46-program investigation](notes/class-execution-investigation.md) records earlier results.
@@ -202,9 +202,7 @@ stores for ordinary assignment, NBA and delayed NBA. Automatic/static
 functions can return structures with fixed-array members. Explicit automatic
 structures now also support [fixed leaf-array members](notes/automatic-struct-array-members.md),
 including nested records, typed copies and retained captures. Automatic arrays of
-structures have a frame variable per member with the array's dimensions;
-event-array members and events in arrays of structures retain their existing
-limitations.
+structures have a frame variable per member with the array's dimensions.
 The [72 original source cases and verification](notes/aggregate-value-capture.md)
 cover these forms. Another [74 original cases](notes/blocking-aggregate-timing.md) cover
 whole-aggregate blocking delay/event/repeat, per-activation typed snapshots
@@ -374,8 +372,7 @@ strength resolution, sparse private drivers, constant-element force/release
 and inertial delay, unconnected defaults and pulls share the existing kernel.
 Supported integral/real/shortreal/string values and program origin are retained.
 See [implementation and 358-source validation](notes/fixed-array-port-execution.md).
-Partial-array/ref ports, resolved array three-state sides and explicit array
-aliases remain work. Strict two-state-net/chandle-port diagnostics stay enabled.
+`ref` ports remain work. Strict two-state-net/chandle-port diagnostics stay enabled.
 
 ### Program completion
 
@@ -416,7 +413,7 @@ kinds per connected bit, with one implicit root per identity component.
 Strength origins and untouched elements/bits are preserved.
 [Converting integral input/output ports](notes/converting-port-execution.md)
 instead retain strong directed value carriers. [Static partial inout](notes/partial-inout-port-execution.md)
-uses identity without value carriers. Inout conversions, uwire, force-observable
+uses identity without value carriers. Force-observable
 identity nets and array clocking sources retain their boundaries.
 
 
@@ -532,8 +529,7 @@ errors. Existing source bodies and expectations are unchanged.
   [matrix of 183 cases](../tools/gen_pattern_target_matrix.py) covers the kinds of
   elements, types, sources, forms, places and orders.
 - Still refused: nonblocking assignments to containers of structures, and items
-  that are associative arrays of structures, or slices of a dynamic array of
-  structures.
+  that are associative arrays of structures.
 - A whole array, structure or container is the same value wherever it is held: in
   a variable, an object, a parameter, behind a virtual interface, or as an element
   of another array ([assignment](spec/VALUE_SEMANTICS.md#313-aggregate-assignment-unpacked-arrays-and-structures),
@@ -557,7 +553,7 @@ errors. Existing source bodies and expectations are unchanged.
 - An element of a fixed-size row can be a `ref` or `const ref` argument.
   A waiting task keeps its reference even when the caller removes the
   element or resizes the array (7.10.3, 13.5.2).
-- A row of a queue or dynamic array still cannot be a `ref` argument or the
+- A row of a queue or dynamic array can be a `ref` argument, and still not the
   target of the ordering methods, `$readmem` or `$fread`. Functions returning
   a container of structures remain unsupported.
 - Reading `q[low:high]` slices evaluates the queue once and snapshots its
@@ -649,7 +645,7 @@ assignment only. These forms are still refused:
 - `index` with a dimension other than 1, and `index` or an `_index` form for an associative array with structure keys;
 - the locators that give rows of a two-dimensional array;
 - `sort` and `rsort` on a queue or dynamic array of structures;
-- array methods in constraints and in sampled values of assertions.
+- array methods in sampled values of assertions.
 
 The [matrix of 169 cases](../tools/gen_array_map_index_matrix.py) covers the kinds
 of arrays, key and element types, places, uses of the result and clauses that write.
@@ -712,8 +708,8 @@ renderer and typed SIR for supported scalars, enums, fixed arrays/records and
 dynamic arrays/queues. Literal and runtime formats, file/string targets and
 eligible postponed calls share the implementation. [Class handles](spec/SYSTEM_TASKS.md#39-p-and-0p)
 print the object's class and creation number, for example `Item@1`. Aliases print the
-same identifier. A null class handle prints `null`. Limits remain for associative
-storage and untagged unpacked unions.
+same identifier. A null class handle prints `null`. Associative arrays print in the order of
+their keys. Limits remain for class keys and events.
 
 A display monitor follows a value change in an existing queue cell, checked
 with [original source and SIR](notes/pattern-sir-execution.md).
@@ -872,9 +868,9 @@ In 0.7.1, [VPI plugins](REFERENCE_MANUAL.md#traversing-vpi-scopes) can compare h
 [Whole automatic integral arguments](notes/vpi-argument-declarations.md) preserve
 declared ranges, scalar/vector and existing integer classification. Packed bit
 views support reads and permitted immediate writes; saved parents capture the
-original activation, and expired/readonly bindings remain checked. This does
-not add automatic variables to global name lookup or extend selected/aggregate
-argument metadata support.
+original activation, and expired/readonly bindings remain checked. A lookup
+by name finds an automatic variable, whose value is read through a
+[frame](spec/VPI_SPEC.md).
 
 [Next-time callbacks](notes/vpi-next-time-callback.md) validate the time format
 while ignoring numeric payloads, including negative/nonfinite real fields. They

@@ -58,8 +58,8 @@ step=5 value=5
 基底classのハンドルから、受け手の派生classの仮想メソッドを呼びます。ハンドルの代入は同じオブジェクトを参照し、フィールドをコピーしません。この例には依存の観測やpropertyのref/NBA対象はありません。[ソース実行の制限](notes/class-source-execution.ja.md)を参照してください。classの対応だけでUVMが動くとは判断できません。
 
 [明示クロック本体](notes/class-clocked-execution.ja.md)でも、`always @(posedge clock)`と
-`always_ff`から対応するobject操作を実行できます。トリガー・guard・watchの評価はobjectに
-依存しない範囲です。classプロパティへの感度は別の境界として残ります。
+`always_ff`から対応するobject操作を実行できます。`always @(...)` は
+クラスのプロパティを待てます。プロパティを待つ `always_ff` と、プロパティへの `@*` は未対応です。
 
 <a id="disable-of-a-named-fork"></a>
 
@@ -144,7 +144,7 @@ xz x zz
 zz z zz
 ```
 
-選んだbitで二つのweakの出所を解決し、駆動を外すと0、次にZになります。他のbitと要素は駆動しません。slangはstderrにoutputポートの方向変更の警告も出します。幅・符号・domainの一致する4値input/outputでは、静的な配列要素・packed部分・連結を使い、[wired・pull・supplyの実効種別をbitごとに決めます](notes/port-kind-execution.ja.md)。[変換を伴う整数ポート](notes/converting-port-execution.ja.md)はstrongの方向付き代入を保ちます。[静的な部分inout](notes/partial-inout-port-execution.ja.md)は値carrierを作らないidentityです。inoutの変換、uwire、forceを観測するidentity接続は記載した境界を保ちます。
+選んだbitで二つのweakの出所を解決し、駆動を外すと0、次にZになります。他のbitと要素は駆動しません。slangはstderrにoutputポートの方向変更の警告も出します。幅・符号・domainの一致する4値input/outputでは、静的な配列要素・packed部分・連結を使い、[wired・pull・supplyの実効種別をbitごとに決めます](notes/port-kind-execution.ja.md)。[変換を伴う整数ポート](notes/converting-port-execution.ja.md)はstrongの方向付き代入を保ちます。[静的な部分inout](notes/partial-inout-port-execution.ja.md)は値carrierを作らないidentityです。force を観測する identity 接続は記載した境界を保ちます。
 
 ## 除去されたパルスの報告
 
@@ -355,7 +355,7 @@ collectorは物理event行を増やす前に全typed rootを公開し、コン�
 遅延アクションで同じobjectを共有します。[宣言初期化](notes/event-initializer-execution.ja.md)も、
 nullを含むscalarと固定配列patternで既存event objectを共有します。staticは時刻0前に一度、
 automaticは宣言へ入るたびに初期化します。[automatic構造体のeventメンバー](notes/automatic-struct-events.ja.md)も
-同じ型付き転送を使います。scalar eventの戻り値/条件式、広い再関連付け/比較の契約は残作業です。
+同じ型付き転送を使います。関数はイベントを返せます。イベントの代入と比較もできます。
 
 ```sh
 build/dev/src/driver/kirimasim tests/suite/sched/event_initializer_capture_module_join_none_named_managed_nba.sv
@@ -432,7 +432,6 @@ endmodule
 ```
 
 実行時に選ぶ固定の部分配列と、構造体要素の配列メンバー全体も代入先にできます。
-明示的なautomaticの配列メンバー付き構造体には既存の制限が残ります。
 集約値全体へのブロッキング代入内の遅延・イベント・repeatにも、専用の型付きフレームの
 スナップショットで対応しました。[実装と別レビューの検証](notes/blocking-aggregate-timing.ja.md)を
 参照してください。イベント制御付きNBAは独立した保留処理で実行します。
@@ -583,8 +582,8 @@ packed添字だけを反復します。全変数を省略した場合は本体�
 automatic処理でも独立した状態を保ちます。`break`はforeach全体を終了し、`continue`は
 最内の名前付き次元を進めます。内側の通常ループは自身のbreak/continueの範囲を保ちます。
 反復対象をforeach中にサイズ変更した結果はIEEE 1800-2023の12.7.3で未定義であり、
-この実装で移植可能なサイズ変更規則は追加しません。固定unpacked複合型を要素とする
-動的コンテナは引き続き未対応です。
+この実装で移植可能なサイズ変更規則は追加しません。動的コンテナの要素には、
+固定長の unpacked 配列と構造体も使えます。
 
 ## 実行時の配列クエリの次元
 
@@ -734,7 +733,7 @@ automaticなunpacked構造体で、固定leaf配列メンバーに対応しま�
 多次元配列、宣言・メンバーの既定値、構造体のinput・output・inoutと戻り値、
 配列メンバーのref、forkによる保持に、既存の型付き記憶域と要素ごとのコピーを使います。
 [実行例と検証](notes/automatic-struct-array-members.ja.md)を参照してください。
-automatic構造体配列と固定event配列メンバーは未対応です。
+automatic な構造体の配列と、イベントの配列のメンバーも使えます。
 
 ## automatic構造体のeventメンバー
 
@@ -742,8 +741,7 @@ automaticなunpacked構造体のスカラーeventメンバーも、単独のauto
 型付き記憶域を使います。入れ子、宣言時のコピー・パターン、nullのメンバー既定値、inputコピーに
 対応します。forkの子孫は待機・保留triggerの間も元の構造体を保持します。
 [実行例と検証](notes/automatic-struct-events.ja.md)を参照してください。
-一般の再束縛、eventを含むoutput/inout・戻り値の構造体、automaticな構造体配列・
-固定配列メンバーは、この対応範囲には含めません。
+関数はイベントを含む構造体を返せます。その構造体の配列は automatic にもできます。
 
 ## 名前付きeventの状態と関数での読み出し
 
@@ -837,7 +835,7 @@ ref先で静的に選んだpackedな親の境界を、event-NBAでも保ちま�
 ビット順、右辺の左側からの切り詰め、短い最終ブロック、2値への変換は通常の
 ストリーミングと共通です。右辺を先に、遅延と対象の添字をそれぞれ1回評価してから、
 共通の遅延書き込みで各leafを保持します。その後に値や添字を変えても予約した更新は
-変わりません。automaticな対象、入れ子のストリーミング対象、`with`の制限は残ります。
+変わりません。automatic な対象には NBA を使えません。
 
 ```systemverilog
 `timescale 1ns/1ns
@@ -895,7 +893,7 @@ after 12 34
 [スカラーref経由の単一値全体](notes/delayed-ref-nba.ja.md)にも対応し、選択した固定配列要素を
 含む静的な実引数を保持します。[ref先の選択対象](notes/delayed-ref-selections.ja.md)も、
 固定配列の仮引数と静的なpacked親範囲内のビット・部分選択へ拡張しました。
-文字列の文字要素への遅延付き更新は未対応です。イベント制御付きNBAは、
+文字列の 1 文字も、遅延付きの代入先にできます。イベント制御付きNBAは、
 別途[対応範囲と残る制限](notes/event-nba-source-execution.ja.md)を記載しています。
 
 ```systemverilog
@@ -930,7 +928,7 @@ module・package・interfaceでも同じです。この例では設計側のNBA�
 暗黙のfinishでfinalを実行します。そのためmoduleの後続の `future` は出ません。
 `$exit` は起源のprogramのinitialと子孫を明示的に終了し、programのinitialを起源に
 持たなければ無視します。空のprogramだけではfinishしません。anonymous programの
-サブルーチンにも対応し、外からの参照にはslangの制限が適用されます。静的なprogram信号をVCDに記録でき、クロッキングブロックは `input #1step` に対応します。並行アサーションは今後の予定です。[対応一覧](P1_SUPPORT.ja.md)
+サブルーチンにも対応し、外からの参照にはslangの制限が適用されます。静的なprogram信号をVCDに記録でき、クロッキングブロックは `input #1step` に対応します。program の中でも[並行アサーション](#並行プロパティのクロック)を使えます。[対応一覧](P1_SUPPORT.ja.md)
 
 ```systemverilog
 module top;
@@ -1503,7 +1501,7 @@ kirimasimの出力です。
 フィールドの空白は本プロジェクトの規則に従います。移植可能な検査では、空白幅を要求せず値を比べてください。
 activeなオブジェクトメソッド内で合法に読み取れる、対応済みのスカラーも表示できます。
 [クラスハンドル](spec/SYSTEM_TASKS.ja.md#39-p-と-0p)の `%p` 表示では、最初の `Item` を指すどのハンドルも `Item@1` になり、null のハンドルは `null` になります。
-連想配列の格納形式とオブジェクトに依存する監視には制限が残ります。
+連想配列はキーの順に表示します。キーがクラスのものは表示できません。
 [ソースの書式](notes/source-pattern-formatting.ja.md)を参照してください。
 
 ## VPIの最初の範囲

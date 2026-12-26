@@ -14,9 +14,9 @@
 
 **クロック処理とclassの更新（2026-11-04）：** [明示クロック本体のobject操作](notes/class-clocked-execution.ja.md)で、新たに確認したIcarus通過の差3件を解消しました。180プローブでは、独立した不具合として記録するdense UDPの時間切れ1件が必須範囲の差に残り、P1全体の網羅は未確認です。
 
-**状態依存specifyの更新（2026-11-03）：** [単純なスカラーの`if`／`ifnone`](notes/specify-state-execution.ja.md)を、機能到着時の条件で実行します。X/Zでの有効化と、宣言ごとの既定パスのグループを含みます。条件付きエッジ依存パスは未対応です。
+**状態依存specifyの更新（2026-11-03）：** [単純なスカラーの`if`／`ifnone`](notes/specify-state-execution.ja.md)を、機能到着時の条件で実行します。X/Zでの有効化と、宣言ごとの既定パスのグループを含みます。条件付きエッジ依存パスは P6 で加わりました。
 
-**スカラーspecifyの更新（2026-11-02）：** 承認済みの最初のスカラー[module path](notes/specify-execution.ja.md)を、固定強度の機能ドライバ、遅延選択、慣性除去、force中の継続とともに実行します。広い時間処理の機能範囲は引き続き必要な作業です。
+**スカラーspecifyの更新（2026-11-02）：** 承認済みの最初のスカラー[module path](notes/specify-execution.ja.md)を、固定強度の機能ドライバ、遅延選択、慣性除去、force中の継続とともに実行します。残りの[時間処理の機能](notes/p6-timing-plan.ja.md)は P6 で完成しました。
 
 **11月4日時点の記録**　`91139559` に含まれる機能とCI結果は[統合記録](notes/main-integration-2026-11-04.ja.md)にあります。
 
@@ -93,28 +93,28 @@ automatic scalar/固定配列 event の既定値、task/fork の保持範囲、�
 | 分野 | 対応する形 | 主な制限 |
 | --- | --- | --- |
 | フロントエンド | 版を固定した slang（[台帳](notes/slang-patches.ja.md)）によるプリプロセス、構文解析、型検査、エラボレーション | slang が受け付けても、kirimasim で実行できるとは限らない |
-| 階層 | module、`input`・`output`・`inout`（選択したビットや、`.p({a, b[5:2]})` のように複数の信号をまとめたものを含む。[規則](notes/multi-signal-ports-proposal.ja.md)）、parameter、`localparam`、`defparam`、generate、インスタンス配列、階層名。`var` を付けずに宣言した real、string、queue、動的配列、unpacked 構造体の型の `input` ポートは、`input var` で宣言した変数として動かす（2026-11-12 に承認した決まり。23.2.2.3 ではこのポートはネットになり、6.7.1 がネットに認めるのは 4 状態の型だけだが、slang はこの宣言を受け付け、ポートの駆動元は接続の 1 つだけである） | moduleの`ref`ポートは未対応。unpacked 構造体の型のほかのネット（その型の `wire`、`inout` ポート）は未対応。静的な部分`inout`接続は、[文書化した物理identityの範囲](notes/partial-inout-port-execution.ja.md)に対応 |
+| 階層 | module、`input`・`output`・`inout`（選択したビットや、`.p({a, b[5:2]})` のように複数の信号をまとめたものを含む。[規則](notes/multi-signal-ports-proposal.ja.md)）、parameter、`localparam`、`defparam`、generate、インスタンス配列、階層名。`var` を付けずに宣言した real、string、queue、動的配列、unpacked 構造体の型の `input` ポートは、`input var` で宣言した変数として動かす（2026-11-12 に承認した決まり。23.2.2.3 ではこのポートはネットになり、6.7.1 がネットに認めるのは 4 状態の型だけだが、slang はこの宣言を受け付け、ポートの駆動元は接続の 1 つだけである） | moduleの`ref`ポートは未対応。静的な部分`inout`接続は、[文書化した物理identityの範囲](notes/partial-inout-port-execution.ja.md)に対応 |
 | 共有する宣言 | package、import、`$unit`、interface、modport | virtual interfaceは P5 で動く（[終了記録](notes/p5-exit.ja.md)）。クラスオブジェクトと、パラメータ付きクラスを含む static プロパティの実行範囲は下記参照 |
 | 構成とモジュールの時間処理 | ソース内のconfigによるトップ選択と束縛、specparam、[最初のスカラーspecify module path範囲](notes/specify-execution.ja.md)。辺の資格、12遷移の遅延、force中の継続、[単純な条件付き・既定パス](notes/specify-state-execution.ja.md)を含む | P6 でベクトル端子、条件付きエッジ依存パス、パルス制御、タイミングチェック、[SDF の反映](notes/p6-sdf-execution.ja.md)に対応しました。ライブラリマップファイルと受動接続のパスは未対応です。 |
 | 整数値 | 任意の幅の 2 値・4 値、符号付き・符号なしの演算、X/Z の伝播と変換 | 実際にはメモリと実行量の制約を受ける |
 | その他の単一値 | `real`、`shortreal`、`realtime`、`string`、名前付きイベント、スカラー DPI-C import で受け渡す `chandle` と null | DPI-C の import、export、import タスクは P5 で動く（[リファレンス](REFERENCE_MANUAL.ja.md#dpi-scalar-imports)）。後回しにした形は [P5 の終了記録](notes/p5-exit.ja.md#left-for-later)にある |
-| 複合型 | packed/unpacked 構造体、packed 共用体、packed と unpacked のタグ付き共用体（[規則](notes/tagged-unions-proposal.ja.md)）、固定長の unpacked 配列、多次元配列、static と automatic な構造体配列、unpacked 配列のパラメータ。固定長配列のスライス（`a[l:r]`、`a[b+:w]`、`a[b-:w]`）の読み書き、比較、input/output/inout への受け渡し | 動的配列・キューは下記の範囲に対応。連想配列は動く（[SIR_SPEC](spec/SIR_SPEC.ja.md)、[変更履歴](../CHANGELOG.ja.md)）。タグのない unpacked 共用体は未対応。スライスは `ref` の実引数、配列のメソッド、ストリーミングには使えない |
+| 複合型 | packed/unpacked 構造体、packed 共用体、packed と unpacked のタグ付き共用体（[規則](notes/tagged-unions-proposal.ja.md)）、固定長の unpacked 配列、多次元配列、static と automatic な構造体配列、unpacked 配列のパラメータ。固定長配列のスライス（`a[l:r]`、`a[b+:w]`、`a[b-:w]`）の読み書き、比較、input/output/inout への受け渡し | 動的配列・キューは下記の範囲に対応。連想配列は動く（[SIR_SPEC](spec/SIR_SPEC.ja.md)、[変更履歴](../CHANGELOG.ja.md)）。タグのない unpacked 共用体も動く（[変更履歴](../CHANGELOG.ja.md)）。スライスは `ref` の実引数、配列のメソッド、ストリーミングの代入先には使えない |
 | 列挙型 | 列挙値と `first`、`last`、`num`、`name`、`next`、`prev` | 実行時の `next(n)` / `prev(n)` の移動数は 32 ビット符号なしに変換する。使用例を参照 |
 | 式 | 算術、ビット、論理、リダクション、比較、シフト、三項式、連結、反復、キャスト、`inside`、ワイルドカード等価、代入演算子、増減、代入パターン、`tagged` の式、三項式の `matches` | パターンの中の定数は整数型に限る（12.6） |
 | 選択 | packedのビット・部分範囲・indexed-part選択、packedの次元、固定unpacked配列の添字、構造体メンバー。静的な親範囲内の実行時の書き込み・複合読み取り（NBA・遅延付きNBAを含む） | 親の位置も実行時に変わる入れ子、親の定数範囲自体が格納先をはみ出す実行時の子選択は未対応 |
-| ストリーミング | 定数のスライス幅による `>>`・`<<`。動的な大きさの部分を含むものも含めて、すべてのビットストリーム型の入力。64 ビット超を含む整数値・固定長配列・構造体への分解と、ストリーミングを含む代入先への分解（それぞれが自分の分を並べ替える）。ブロッキング代入とNBA、ストリーミング対象への遅延付きNBA | `with`、文字列の代入先は未対応（P5。VALUE_SEMANTICS.md の 8 節）。automatic な代入先への NBA は不可 |
+| ストリーミング | 定数のスライス幅による `>>`・`<<`。動的な大きさの部分を含むものも含めて、すべてのビットストリーム型の入力。64 ビット超を含む整数値・固定長配列・構造体への分解と、ストリーミングを含む代入先への分解（それぞれが自分の分を並べ替える）。動的配列とキューの `with` の範囲と、文字列の代入先。ブロッキング代入とNBA、ストリーミング対象への遅延付きNBA | automatic な代入先への NBA は不可 |
 | 分岐とループ | `if`、`case`、`casez`、`casex`、`case inside`、`case … matches` と `if` の `matches`、`randcase`。`unique`・`unique0`・`priority` の違反報告。`for`（`for (;;)` も）、`while`、`do`、`repeat`、`forever`、`foreach`、`break`、`continue`、`return`。`wait_order`。`rand join`・引数・戻り値・再帰を含む `randsequence`（P16 M7） | `randsequence` のうち、`ref` 引数を持つ生成規則や自分自身の `rand join`。自分自身を生成する生成規則では、文の外側の自動変数を使ったまま残るプロセスと、関数の中で文の外側のブロックを終わらせる `disable` |
 | 手続き | `initial`、`always`、`always_comb`、`always_latch`、`always_ff`、`final`、名前付きprogram、anonymous programのサブルーチン | programはReactive・Re-Inactive・Re-NBAとprogramの終了規則を使う。`final` は待てない |
 | 代入と遅延 | ブロッキング代入と NBA、対応する代入内遅延、単一値・集約値全体のブロッキング代入内遅延・イベント・repeat、`#`、時間単位・精度と丸め、min/typ/max の選択。実行時に選ぶ固定配列要素・packedのビット/部分範囲・連結、固定配列・unpacked構造体全体、静的記憶域を指すスカラー／固定配列ref経由の遅延付き・遅延なしのNBA（packed選択も含む）。値/回数/対象を保持するソースevent-NBA、信号/名前付き/式の制御とguard。遅延・イベント制御の有無によらない文字列の文字へのNBA（変数、文字列配列の要素、`ref static`の文字列。反映時の文字列に書く。SCHEDULER_SPEC.md 13節）。実行時に選ぶpacked要素の中で実行時に選ぶビット・要素への書き込み（NBAも含む。無効な添字は何も書かない） | event-NBAのmanaged-event値の形は未対応または未確認。automaticな対象へのNBAは禁止。実行時に選ぶpacked要素の中の実行時の部分選択は未対応 |
-| イベント制御 | 信号エッジ、整数の式、`iff`、`wait (式)`、信号・式と混ぜた名前付きイベント、項ごとの名前付きイベントの `iff`、`->`、`->>`、`.triggered`、実行時indexでの固定配列event選択、値としてのイベント：代入、比較、条件、引数、戻り値、構造体とクラスのメンバ、`null`（15.5.5） | イベント式・`iff`・wait条件の変数書き込みに関する制約は従来どおり。イベント制御付き `->>` は未対応。`always_ff`の整数の式・実行時選択は下記の型付きwatchの範囲で対応。動的配列・キュー・連想配列の要素やキーとしてのイベント、イベントの `%p`、クラスのイベントのプロパティを渡す `ref` 引数は未対応 |
+| イベント制御 | 信号エッジ、整数の式、`iff`、`wait (式)`、信号・式と混ぜた名前付きイベント、項ごとの名前付きイベントの `iff`、`->`、遅延やイベント制御の付いた `->>`、`.triggered`、実行時indexでの固定配列event選択、値としてのイベント：代入、比較、条件、引数、戻り値、構造体とクラスのメンバ、`null`（15.5.5） | イベント式・`iff`・wait条件の変数書き込みに関する制約は従来どおり。`always_ff`の整数の式・実行時選択は下記の型付きwatchの範囲で対応。動的配列・キュー・連想配列の要素としてのイベント、イベントの `%p`、クラスのイベントのプロパティを渡す `ref` 引数は未対応 |
 | 並行実行 | `fork` / `join`、`join_any`、`join_none`、`wait fork`、`disable fork`、親でのfork内宣言と共有static記憶域、字句的なautomatic共有捕捉、名前付きsequential/parallelブロックとタスクのdisable | 捕捉は下記の型付き部分集合に対応。object/eventとautomatic eventの制限は下記を参照。[名前付きforkの活動](notes/named-fork-disable-execution.ja.md)はスコープ/呼び出しの終了後の子孫も保持 |
-| サブルーチン | static/automatic な関数とタスク、再帰、既定の引数、`input`・`output`・`inout`・`ref`・`const ref`。固定長配列、unpacked 構造体、構造体配列の引数・戻り値（構造体の `ref`・`const ref`・`ref static` の引数を含む。メンバごとの参照）。[集約型の戻り値変数も関数の寿命に従う](notes/static-aggregate-return-lifetimes.ja.md)。待つタスク | スライスを `ref` の実引数にはできない（13.5.2 が許すかは未確認）。eventを含む構造体の戻り値は未対応 |
-| ネットと解決 | `wire`、`tri`、`wand`、`wor`、`tri0`、`tri1`、`supply0`、`supply1`、`uwire`。複数ドライバと駆動強度 | 利用者定義の nettype のネットと、アンパックの構造体のネットも動く（[記録](notes/nettypes-proposal.ja.md)）。`interconnect` のネットも動く（[記録](notes/interconnect-proposal.ja.md)）。`trireg` は P6 の M5 で動く（[記録](notes/p6-charge-storage-execution.ja.md)）。幅・符号・domainが一致する4値のinput/outputで、wire/tri・wired・pull・supplyの実効種別をbitごとに解決する。固定配列要素と静的なpacked部分・連結も含む（[範囲](notes/port-kind-execution.ja.md)）。[整数の変換](notes/converting-port-execution.ja.md)は明示castも含めstrongの方向付き代入を使う。[静的な部分inout](notes/partial-inout-port-execution.ja.md)も物理的identityを使う。非整数の変換、inoutの変換、部分uwireの根の合法性、forceを観測するidentity接続には制限が残る |
+| サブルーチン | static/automatic な関数とタスク、再帰、既定の引数、`input`・`output`・`inout`・`ref`・`const ref`。固定長配列、unpacked 構造体、構造体配列の引数・戻り値（構造体の `ref`・`const ref`・`ref static` の引数を含む。メンバごとの参照）。[集約型の戻り値変数も関数の寿命に従う](notes/static-aggregate-return-lifetimes.ja.md)。待つタスク | スライスを `ref` の実引数にはできない（13.5.2 が許すかは未確認） |
+| ネットと解決 | `wire`、`tri`、`wand`、`wor`、`tri0`、`tri1`、`supply0`、`supply1`、`uwire`。複数ドライバと駆動強度 | 利用者定義の nettype のネットと、アンパックの構造体のネットも動く（[記録](notes/nettypes-proposal.ja.md)）。`interconnect` のネットも動く（[記録](notes/interconnect-proposal.ja.md)）。`trireg` は P6 の M5 で動く（[記録](notes/p6-charge-storage-execution.ja.md)）。幅・符号・domainが一致する4値のinput/outputで、wire/tri・wired・pull・supplyの実効種別をbitごとに解決する。固定配列要素と静的なpacked部分・連結も含む（[範囲](notes/port-kind-execution.ja.md)）。[整数の変換](notes/converting-port-execution.ja.md)は明示castも含めstrongの方向付き代入を使う。[静的な部分inout](notes/partial-inout-port-execution.ja.md)も物理的identityを使う。非整数の変換と、force を観測する identity 接続には制限が残る。ポートの反対側のネットと 1 つにならない `uwire` には警告を出す |
 | 連続ドライバ | ネット宣言の代入を含む連続代入と、立ち上がり・立ち下がり・ターンオフの遅延 | `wire #5 n;` のようにネット宣言に書いた遅延は解決後のネットに適用します。[ネットの遅延](notes/p6-module-paths-execution.ja.md) |
 | プリミティブ | 組み込み論理ゲートとプル、対応する固定端子での方向付きMOS全6種と受動スイッチ全6種、組み合わせ・順序 UDP | スイッチは部分対応：より広い部分・保持ポートは残作業。未接続ポートのあるUDPは未対応 |
 | ネットの alias | 互換性のあるネットの全体、部分、連結、配列 | [P6 の alias とポートの規則](notes/p6-charge-storage-execution.ja.md)をビットごとに適用します。互換性のないネット型はエラーです。 |
 | 手続きからの駆動 | 対応する整数型の代入先への `assign` / `deassign`、`force` / `release` | 実数・unpacked 配列全体への指定と、スカラーのポートnetへの force は未対応（定数配列要素は対応） |
-| アサーション | 即時の `assert`、`assume`、`cover`。遅延即時アサーション（`#0`、`final`）。[ラベル指定の待機報告取消し](notes/deferred-label-cancellation.ja.md) | P5 で[単一クロックの並行アサーション](spec/ASSERTION_COVERAGE_SPEC.ja.md)にも対応しました。0.7.1 ではサンプル履歴にイベントリストを、`$past` にゲート式を指定できます。0.7.2 ではサンプル値関数の結果に単項演算子を適用できます。述語では `$countones`、`$countbits` に加え、値渡しの整数引数と定数だけを使い整数を返す自動関数を呼べます。述語内では `$past` も含め、[実行時の添字のサンプル値](https://github.com/kurochan001/kirimasim/issues/228)で packed 信号のビットや固定長 unpacked 配列の要素を選択できます。0.7.3 より後の版では、プロパティのクロックにどのクロッキングイベントでも使え、`#1step` でサンプルするクロッキングブロックの入力をオペランドに書けます（[例](P1_FEATURES.ja.md#並行プロパティのクロック)）。手続きの中に並行アサーションと `expect` を書くことも、シーケンスを待つこともできます（[例](P1_FEATURES.ja.md#手続きが始めるアサーション)）。遅延アサーションのアクションから待機しうるタスクは呼べません。 |
+| アサーション | 即時の `assert`、`assume`、`cover`。遅延即時アサーション（`#0`、`final`）。[ラベル指定の待機報告取消し](notes/deferred-label-cancellation.ja.md) | P5 で[単一クロックの並行アサーション](spec/ASSERTION_COVERAGE_SPEC.ja.md)にも対応しました。0.7.1 ではサンプル履歴にイベントリストを、`$past` にゲート式を指定できます。0.7.2 ではサンプル値関数の結果に単項演算子を適用できます。述語では `$countones`、`$countbits` に加え、値渡しの整数引数と定数だけを使い整数を返す自動関数を呼べます。述語内では `$past` も含め、[実行時の添字のサンプル値](https://github.com/kurochan001/kirimasim/issues/228)で packed 信号のビットや固定長 unpacked 配列の要素を選択できます。0.7.4 からは、プロパティのクロックにどのクロッキングイベントでも使え、`#1step` でサンプルするクロッキングブロックの入力をオペランドに書けます（[例](P1_FEATURES.ja.md#並行プロパティのクロック)）。手続きの中に並行アサーションと `expect` を書くことも、シーケンスを待つこともできます（[例](P1_FEATURES.ja.md#手続きが始めるアサーション)）。遅延アサーションのアクションから待機しうるタスクは呼べません。 |
 | スケジューラ | タイムスロット内の全イベントリージョンと参照アルゴリズム。クロッキングブロックの入力、出力、入出力。 | クロッキングイベントでは `iff` を使えます。複数の項は `or` またはコンマでつなげます。入力は階層参照を含む副作用のない整数式をサンプリングでき、出力は `#1step` のスキューを指定できます。エッジ指定のスキューは未対応です。[クロッキングとアサーションの制限](REFERENCE_MANUAL.ja.md) |
 
 32 ビットを超える重みの `randcase` は未対応です。
@@ -156,7 +156,7 @@ NBAペイロードを実行します。objectに依存するトリガー評価�
 - [関数やタスクの `ref` または `const ref` 引数](notes/targets-proposal.ja.md)には、`const` でない整数型、`real`、`shortreal`、`string`、コンテナのプロパティと、その固定配列の要素や構造体のメンバを渡せます。
 - 整数型、`real`、`shortreal` のインスタンスプロパティをノンブロッキング代入で更新できます。固定長配列の要素、構造体のメンバ、ビットや範囲の選択を含みます。遅延やイベント制御がある場合も[代入文を実行した時点のオブジェクトと添字](../tests/cli/run_sir_file_tests.py)を保持し、更新時には選択した部分だけを書き換えます（8.29、10.4.2）。他の型のプロパティへのノンブロッキング代入は未対応です。
 - プロパティのビット、範囲、packed メンバーにブロッキング代入できます。コンテナの固定配列では、`obj.pool[port].push_back(pkt)` が選択したキューだけを変更します。上限付きキュー、動的配列、連想配列でも、添字で選んだ要素に対してそれぞれのメソッドを呼べます。
-- 単一の `event` フィールドを使えます。イベントの配列は未対応です。手続き内の `wait (obj.ready)` はフィールドの変更で再開できます。[通常の監視](notes/class-independent-observers.ja.md)には信号やイベントの待機、モニター、対応するイベント制御付き NBA があります。静的なトリガー・ガード・監視の評価、`@*`、連続代入はオブジェクトの状態に依存できません。監視の評価やイベント制御付き NBA のペイロードでの参照にも制限があります。
+- `event` のフィールドと、その配列を使えます。手続き内の `wait (obj.ready)` はフィールドの変更で再開できます。[通常の監視](notes/class-independent-observers.ja.md)には信号やイベントの待機、モニター、対応するイベント制御付き NBA があります。`always @(...)` は、オブジェクトのプロパティやイベントを待てます。プロパティを待つ `always_ff`、`always` の中でプロパティを読む `iff`、`@*`、連続代入は、オブジェクトの状態に依存できません。監視の評価やイベント制御付き NBA のペイロードでの参照にも制限があります。
 - オブジェクトを使う設計でも、ネットと変数への `force`・`release`、変数への手続き的な `assign`・`deassign` を使えます。右辺が直接または間接に呼ぶ関数を含め、上書き処理はオブジェクトに依存できません。非標準の初期値を指定する `--init-values` との併用は未対応です。
 
 [46 プログラムの調査](notes/class-execution-investigation.ja.md)は当時の結果を記録しています。
@@ -178,7 +178,7 @@ NBAペイロードを実行します。objectに依存するトリガー評価�
 自動・static functionは固定配列メンバー付き構造体を返せます。明示的なautomaticの
 [固定leaf配列メンバー](notes/automatic-struct-array-members.ja.md)にも対応し、入れ子・
 型付きコピー・保持された捕捉を扱います。automatic構造体配列は、メンバごとに配列の次元を
-持つフレーム変数を持ちます。event配列メンバーと構造体配列の中のeventには既存の制限が残ります。[独自72件と検証](notes/aggregate-value-capture.ja.md)を
+持つフレーム変数を持ちます。[独自72件と検証](notes/aggregate-value-capture.ja.md)を
 参照してください。別の[独自74件](notes/blocking-aggregate-timing.ja.md)で、集約値全体の
 ブロッキング遅延・イベント・repeat、活動ごとの型付き保持、異なる範囲の構造体コピーも
 検査しています。イベントNBAのソース段階は上記を参照してください。
@@ -316,7 +316,7 @@ dev/ASan/UBSanは5,139/5,141、releaseは5,140/5,142で、各失敗0・既知ス
 別名ビュー、要素ごとの強度解決、疎なドライバ領域、定数要素のforce/release・慣性遅延、
 未接続時の既定値・pullを含みます。整数・real・shortreal・stringの対応する値を扱い、
 programの起源も保ちます。[実装と358ソースの検証](notes/fixed-array-port-execution.ja.md)を参照してください。
-部分配列・refポート、複数ドライバと合流する配列三状態side、明示的配列aliasは残作業です。
+refポートは残作業です。
 二状態net・chandleポートに対する厳格な診断は緩めません。
 
 ### programの終了
@@ -349,7 +349,7 @@ ffの単一writer、追加の待機禁止、借りるフレームの所有を保
 identityでつながる組ごとに暗黙の根を1つ作ります。強度の出所と未接続の要素・bitは保ちます。
 [変換を伴う整数input/output](notes/converting-port-execution.ja.md)はstrongの方向付き代入を保ちます。
 [静的な部分inout](notes/partial-inout-port-execution.ja.md)は値carrierを作らないidentityです。
-inoutの変換、uwire、forceを観測するidentity接続、配列を使うclocking sourceは既存の境界を保ちます。
+force を観測する identity 接続と、配列を使う clocking source は既存の境界を保ちます。
 
 
 ## 動的コンテナの共通基盤
@@ -439,8 +439,8 @@ frontから共通ヒープへ接続し、SystemVerilogから実行できるよ�
   （[規則](spec/VALUE_SEMANTICS.ja.md#313-集合の代入unpacked-の配列と構造体)）。
   [183件の行列](../tools/gen_pattern_target_matrix.py)で、要素の種類、型、代入元、代入の形、
   場所、順序を検査します。
-- 引き続き未対応の形は、構造体のコンテナへのノンブロッキング代入と、構造体の連想配列か、
-  構造体の動的配列のスライスを項目にする連結です。
+- 引き続き未対応の形は、構造体のコンテナへのノンブロッキング代入と、構造体の連想配列を
+  項目にする連結です。
 - 配列、構造体、コンテナの全体は、どこにあっても同じ値として扱えます。変数、オブジェクト、
   パラメータ、仮想インターフェースの先、ほかの配列の要素のどれでも同じです
   （[代入](spec/VALUE_SEMANTICS.ja.md#313-集合の代入unpacked-の配列と構造体)、
@@ -460,9 +460,8 @@ frontから共通ヒープへ接続し、SystemVerilogから実行できるよ�
 - 固定長の行の 1 要素を `ref` または `const ref` 引数にできます。タスクの待機中に
   呼び出し元が要素を削除したり配列のサイズを変えたりしても、タスクは元の要素を参照し続けます
   （7.10.3、13.5.2）。
-- 引き続き未対応の形は、`ref`引数にする
-  キュー・動的配列の行、その行に対する並べ替えのメソッド・`$readmem`・`$fread`と、構造体のコンテナを
-  返す関数です。
+- キューと動的配列の行は、`ref` 引数に渡せます。引き続き未対応の形は、行に対する並べ替えの
+  メソッド・`$readmem`・`$fread` と、構造体のコンテナを返す関数です。
 - `q[low:high]`の読み取りは、キューを1回評価して境界式より前に値を捕捉します。
   境界は左から1回ずつ評価し、`$`は捕捉した長さを使います。負の下限・過大な上限は切り詰め、
   逆順・X/Z・範囲が重ならない場合は空を返します。広い符号なし境界は符号用の1ビットを確保します。
@@ -536,7 +535,7 @@ min/maxは独立した上限なしキューを返し、空入力なら0要素、
 - 1 以外の次元を指定した`index`と、構造体をキーにする連想配列の`index`・`_index`の形
 - 2次元配列の行を返す検索メソッド
 - 構造体のキューと動的配列の`sort`・`rsort`
-- 制約の中と、アサーションのサンプル値の中の配列メソッド
+- アサーションのサンプル値の中の配列メソッド
 
 [169件の行列](../tools/gen_array_map_index_matrix.py)で、配列の種類、キーと要素の型、場所、
 結果の使い方、書き換える`with`句を検査します。
@@ -582,7 +581,7 @@ min/maxは独立した上限なしキューを返し、空入力なら0要素、
 [ソースの`%p`・`%0p`](notes/source-pattern-formatting.ja.md)は共有の描画処理と型付きSIRへ接続済みです。
 対応済みのスカラー・列挙型・固定配列/構造体・動的配列/キューを、定数/実行時の書式、
 ファイル/文字列への出力、合法な遅延表示で扱います。[クラスハンドル](spec/SYSTEM_TASKS.ja.md#39-p-と-0p)は `Item@1` のようにオブジェクトのクラス名と生成順の番号で表示します。
-同じオブジェクトを指すハンドルは同じ識別子になります。null のクラスハンドルは `null` と表示します。連想配列の格納形式とタグのない unpacked 共用体には制限が残ります。
+同じオブジェクトを指すハンドルは同じ識別子になります。null のクラスハンドルは `null` と表示します。連想配列はキーの順に表示します。キーがクラスのものと、イベントには制限が残ります。
 
 [固定集約値へのビット問い合わせ](notes/aggregate-bit-queries.ja.md)は、整数の末端要素を持つ
 固定配列・構造体・構造体配列を既存のストリーミング処理へ通します（新規ソース136件）。
@@ -730,8 +729,8 @@ P1 完了時点では `--max-scc-iter` は予約されていました。P3 で�
 
 [automaticの整数引数全体](notes/vpi-argument-declarations.ja.md)は、宣言範囲、scalar/vectorと既存の整数分類を保ちます。
 packedビットのviewで読み取りと許可された即時書込みを行え、保存した親は元の呼び出しを捕捉します。
-期限切れ・読み取り専用のbindingの検査も保ちます。automatic変数を全体の名前検索へ追加する変更ではなく、
-部分選択・集約型引数のメタデータの対応範囲も広げません。
+期限切れ・読み取り専用のbindingの検査も保ちます。automatic 変数は名前の検索でも
+見つかり、値は[フレーム](spec/VPI_SPEC.ja.md)を通して読みます。
 
 [次時刻のコールバック](notes/vpi-next-time-callback.ja.md)は時刻形式を検査し、負値・非有限の実数も含めて数値の値を無視します。読み取り専用コールバックからも登録でき、次の実際のスロットを観測し、自らスロットを作りません。通常のtimerの遅延の検査と丸めは保ちます。
 

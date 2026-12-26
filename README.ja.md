@@ -46,7 +46,7 @@ P2 完了時のローカル CI は 23 項目すべて成功しました。
 </details>
 
 フロントエンドは [slang](https://github.com/MikePopoloski/slang) のパーサとエラボレータを使います。
-固定したフォークの修正 56 件と上流への報告状況は[パッチ台帳](docs/notes/slang-patches.ja.md)にあります。
+固定したフォークの修正 71 件と上流への報告状況は[パッチ台帳](docs/notes/slang-patches.ja.md)にあります。
 
 Xは不定、Zは高インピーダンスを表し、4値の`logic`と2値の`bit`の違いは[値の用語説明](docs/GLOSSARY.ja.md#four-state)で確認できます。
 
@@ -126,7 +126,7 @@ kirimasim 単体を使う場合は、このリポジトリの[ビルド手順](#
 
 仮想インターフェースの対応範囲は [SIR_SPEC](docs/spec/SIR_SPEC.ja.md) に記載しています。
 P5 が後回しにした形は、[P5 の終了記録](docs/notes/p5-exit.ja.md#後回しにしたもの)にあります。
-デザインのコードカバレッジ（P12）、波形ビューア Surfer との連携（P13）、VS Code での統合デバッグ表示（P14）、同期 RTL のイベント処理の削減（P15）は計画が承認済みです。
+波形ビューア Surfer との連携（P13）、VS Code での統合デバッグ表示（P14）は計画が承認済みです。
 VHDL とアナログ・混合信号の実行は現在の言語対象外です。
 
 DPI-C 関数の import は、両方の実行方式でスカラー、packed 引数、固定長配列を渡せます。DPI-C の import では、固定長の unpacked 配列を仮引数に指定すると C に先頭要素のポインターを渡し、open array なら `svOpenArrayHandle` を渡します。macOS と Linux で、open array の 20 の設計（次元 1〜4 × 要素の種類 5 つ）を、両方の実行方式で、ソースからと保存した SIR からそれぞれ動かして確かめました。新しい検証には UVM 2020.3.2 を使います。`--uvm-dpi` でコマンドライン取得、正規表現、HDL 信号の読み書きと force・release を有効にできます。[リファレンスマニュアル](docs/REFERENCE_MANUAL.ja.md#dpi-scalar-imports)
@@ -145,7 +145,7 @@ C の `context` インポートタスクから、エクスポートした SV タ
 
 **0.7.0 で P7 が完了しました。** 2026-12-14 に保守者が [UVM 高速化の 5 項目](docs/notes/p7-uvm-baseline.ja.md)を完了と判定しました。W1 で段階別の計測ツールを追加し、W2 で VM がヒープを回収するタイミングを変更しました。W3 で 1 回の VM 実行内でのみ使う解析表の設計ダイジェストの計算を省き、W4 でサブルーチンの書き込み範囲の解析を高速化しました。W5 で保存 SIR のテキストとリストの記憶域の上限をそれぞれ 256 MiB に引き上げ、`spi_avip` の全 5 試験を[保存した SIR から実行](#シミュレーション速度)できるようになりました。標準出力はソースからの実行と一致しました。
 
-[完了時の測定](docs/measurements/2026-12-19/p7-exit/README.ja.md)では UVM 2020.3.2 で SPI の全 10 条件が時間基準を満たしました。[名前表の試験](tests/context/run_name_table.py)では、固定 25 回路と Ibex の全 1,872 宣言が両モードで見つかりました。測定開始時に `bug` ラベルの未解決 Issue は [#286](https://github.com/kurochan001/kirimasim/issues/286) と [#287](https://github.com/kurochan001/kirimasim/issues/287) の 2 件で、修正はこのリリースの後に入れます。
+[完了時の測定](docs/measurements/2026-12-19/p7-exit/README.ja.md)では UVM 2020.3.2 で SPI の全 10 条件が時間基準を満たしました。[名前表の試験](tests/context/run_name_table.py)では、固定 25 回路と Ibex の全 1,872 宣言が両モードで見つかりました。測定開始時に `bug` ラベルの未解決 Issue は [#286](https://github.com/kurochan001/kirimasim/issues/286) と [#287](https://github.com/kurochan001/kirimasim/issues/287) の 2 件でした。どちらも 0.7.1 で直しました。
 
 [他のシミュレータとの UVM 速度比較](docs/measurements/2026-12-19/p7-exit/README.ja.md#外部との速度比較は保留)は保留中です。Verilator 5.054 は SPI のシーケンス参照 2 か所を受け付けませんでした。Xezim 0.11.7 dev ではスコアボードの結果は一致しましたが、4 種類の転送幅すべてでデータが異なりました。
 
@@ -184,7 +184,7 @@ C の `context` インポートタスクから、エクスポートした SV タ
 
 既定の VM は SIR を直接解釈します。`--tier=native` では対応する処理を生成 C++ で実行し、それ以外は VM で実行します。開発中のため、本番プロジェクトでの利用にはまだ適していません。
 
-フロントエンドは slang の [`79e5421f`](cmake/Dependencies.cmake) に固定しています。上流の `93c005b9` に[修正 56 件](docs/notes/slang-patches.ja.md)を載せた版です。53 件は上流への報告を保留中です。4 番と 48 番は上流が変更を見送った後も独自に維持しています。仮想インターフェース型の式に対する通常のメンバー選択には上流の修正を使い、49 番は `get().cb.sig` のようにクロッキングブロックを経由する参照に絞りました。
+フロントエンドは slang の [`dd1a0924`](cmake/Dependencies.cmake) に固定しています。上流の `93c005b9` に[修正 71 件](docs/notes/slang-patches.ja.md)を載せた版です。68 件は上流への報告を保留中です。4 番と 48 番は上流が変更を見送った後も独自に維持しています。仮想インターフェース型の式に対する通常のメンバー選択には上流の修正を使い、49 番は `get().cb.sig` のようにクロッキングブロックを経由する参照に絞りました。
 構文を受理しても実行用の変換が未対応の場合があり、未対応の形は原則としてソース位置付きの診断で止まります。
 [依存更新の記録](docs/notes/slang-93c005b9-update.ja.md)に修正、互換性の確認と残る差分を記載しています。
 
@@ -205,7 +205,7 @@ C の `context` インポートタスクから、エクスポートした SV タ
   直接・virtual method、待機する task、浅いコピー、cast。非 parameterized static プロパティは記憶域を共有します。
   [通常の信号・イベントの監視](docs/notes/class-independent-observers.ja.md)とも併用できます。
   [明示的なクロック処理の本体](docs/notes/class-clocked-execution.ja.md)でも、プロパティの読み書きや
-  メソッドを実行できます。トリガー評価はobjectに依存しない範囲です。
+  メソッドを実行できます。`always @(...)` でプロパティの変化も待てます。
   [task形式のclass cast](docs/notes/class-task-casts.ja.md)は失敗時に代入先を保持します。
   プロパティの bit、part、packed メンバーへのブロッキング書き込みも動きます。
 - **ネット：** 強度、複数ドライバの解決、gate、広幅 UDP、alias、対応する静的端子の 6 種の有向 MOS・
@@ -235,7 +235,7 @@ CTest・固定母集団・機能プローブは数える単位が異なるため
 
 開発版の[12 月 21 日の検証結果](docs/VALIDATION.ja.md#main-2026-12-21)と[今後の課題](docs/notes/composition-proposal.ja.md#今後の課題)を参照してください。外部テストは別に集計しています。
 
-- [sv-tests](docs/VALIDATION_COUNTS.ja.md)（2026-12-19）は Linux・macOS ともに 344 件中 269 件に合格しました。
+- [sv-tests](docs/VALIDATION_COUNTS.ja.md) は、344 件中、Linux（2026-12-19）で 269 件、macOS（2026-12-25）で 276 件に合格しました。
 - [UVM 2020.3.2 の夜間実行](https://github.com/kurochan001/kirimasim-uvm-tests/blob/5a58097a7837917db97dfefd4899d87418aa3cdd/README.ja.md)（2026-12-17、kirimasim `00e538d1`、試験群 `6be5a23`、DPI 無効）では **2,826 件中 2,277 件（80.6%）** が期待値と一致しました。内訳は実行結果の一致 2,178 件、期待どおりの拒否 99 件です。不一致 379 件の内訳はライブラリ実装 314 件、規格解釈 65 件です。未対応 170 件には DPI 必須の 61 件を含みます。[最新の夜間結果](https://github.com/kurochan001/kirimasim-uvm-tests/blob/results/README.ja.md)で分類と実行条件を確認できます。
 
 releaseは既定のイベント上限の検査が1件多くなります。local CIは、pushの前に毎回

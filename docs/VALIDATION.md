@@ -151,8 +151,8 @@ judge. A source expected to be rejected can pass the test with design exit 2
 and the required diagnostic. Conversely, design exit 0 alone may not satisfy
 the expected stdout, stderr or other metadata. One suite source is judged as
 follows (where the diagram differs from this guide and the tool, those hold;
-a test with `:dpi_c:` or `:vpi_c:` is not run and follows the unsupported
-branch below):
+the runner first builds the C sources that `:dpi_c:` and `:vpi_c:` name. A test
+with `:dpi_c:` follows the unsupported branch in a build without DPI calls):
 
 ```mermaid
 flowchart TD

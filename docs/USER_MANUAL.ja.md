@@ -376,7 +376,7 @@ C のアプリケーションは、同じ計数を VPI で読み、制御でき�
 
 ### VPI プラグインから配列を読む
 
-`vpi_get_value_array` は、静的な変数の配列やネットの配列から、複数の要素を 1 回の呼び出しで読みます。`vpi_put_value_array` は、静的な変数の配列の要素をその場で書き換えます。次のプラグインは、`int bank[2:1][0:2]` の要素を 4 つ読み、1 つを書き換えます。
+`vpi_get_value_array` は、静的な変数の配列やネットの配列から、複数の要素を 1 回の呼び出しで読みます。`vpi_put_value_array` は、複数の要素を 1 回で書き換えます。次のプラグインは、`int bank[2:1][0:2]` の要素を 4 つ読み、1 つを書き換えます。
 
 ```sh
 cc -std=c11 -fPIC -shared -undefined dynamic_lookup -I"$KIRIMASIM_INCLUDE" \
@@ -401,7 +401,7 @@ bank[1][0] is now 99
 | エラーを調べる | `vpi_chk_error(0)` が 0 を返せば成功 |
 | 次の配列の読み取りより前に値を使う | バッファは kirimasim のもの。`vpiUserAllocFlag` を付けると自分のバッファを渡せる |
 
-ネットの配列は読めますが、この関数では書けません。[ソース](examples/vpi/)・[VPI 仕様](spec/VPI_SPEC.ja.md)
+ネットの配列に書くと、要素ごとの置き値（deposit）になります。`vpiPropagateOff` は使えません。[ソース](examples/vpi/)・[VPI 仕様](spec/VPI_SPEC.ja.md)
 
 ### 最近の実行範囲を試す
 

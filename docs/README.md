@@ -120,9 +120,9 @@ The [P5 plan](notes/p5-plan.md) (written on 2026-12-02, the day P5 started, and 
 
 - [P8](notes/p8-design-introspection-plan.md) is approved. M1 shipped `kirimasim inspect` in 0.6.2. The saved database is planned for M1b. [Preparation for P8](notes/p8-preparation.md) includes the G9 name check.
 - [P10](notes/p10-regression-outputs-plan.md) implements the result file (M1) and coverage output (M2a and M2b) for [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress). M3 remains proposed.
-- The [P12 plan](notes/p12-code-coverage-plan.md) was approved on 2026-12-13. Version 0.6.2 includes line, branch and toggle coverage. Expression and FSM coverage follow P7.
+- The [P12 plan](notes/p12-code-coverage-plan.md) was approved on 2026-12-13. Version 0.6.2 includes line, branch and toggle coverage. Expression and FSM coverage came with 0.7.1, and assertion coverage with 0.7.4.
 - [Surfer integration (P13)](notes/p13-waveform-viewer-plan.md) is an approved plan. [Assertions and language features (P16)](notes/p16-assertions-language-plan.md) are complete: the [exit record](notes/p16-exit.md) gives the counts of tests, the cost and what stays unsupported.
-- The [object model of VPI](notes/vpi-object-model-proposal.md) was approved on 2026-12-24. Its parts V1 and V2, the names and the behaviour of a module, are done and have their results there.
+- The [object model of VPI](notes/vpi-object-model-proposal.md) was approved on 2026-12-24. Its table lists the parts that are done, with their results.
 - The [plan to reduce the Unsupported results](notes/unsupported-reduction-plan.md) of kirimasim-tests gives the order of the missing forms, with the new phase P17. The [proposal of its first milestone, M1](notes/p17-m1-proposal.md), was approved and done on 2026-12-20. The [proposal of M2](notes/p17-m2-proposal.md), unpacked array concatenation, was approved and done the same day. The [proposal of M3](notes/p17-m3-proposal.md), assignment patterns as targets, was approved and done the same day. The [proposal of M4](notes/p17-m4-proposal.md), bit-stream casts of unpacked types, was approved and done the same day. The [proposal of M5](notes/p17-m5-proposal.md), whole arrays everywhere and the single forms that are left, was approved and done the same day.
 - [Features where other simulators are ahead](notes/feature-gaps.md) compares 0.7.2 with Icarus Verilog, Verilator, Lyra and Xezim on 2026-12-24, with the approved order of work. Its first steps are the proposals of the [forms that stop UVM tests](notes/uvm-library-forms-proposal.md) and of an [option that overrides a parameter](notes/parameter-override-proposal.md).
 - [Finding the bugs between mechanisms](notes/composition-proposal.md) was approved on 2026-12-20: random programs compared every night, signs that stop the work on single faults, and the missing targets of assignments as one step.
@@ -220,7 +220,7 @@ measurement records with their original scope.
 
 - [Simple state-dependent specify paths](notes/specify-state-execution.md): scalar `if`/`ifnone`, with 322 original inputs and separate reference differences.
 - The [whole-net VPI note](notes/vpi-net-write-execution.md) covers the original point-net deposits and registered-net force/release. See [delay modes and net bits](spec/VPI_SPEC.md#values-delay-modes-and-scheduled-events-p56-slice-2) for immediate and delayed deposits on writable nets and individual bits.
-- [Explicitly clocked class bodies](notes/class-clocked-execution.md): property operations and method calls under ordinary signal triggers; object-dependent trigger evaluation remains unsupported.
+- [Explicitly clocked class bodies](notes/class-clocked-execution.md): property operations and method calls under ordinary signal triggers.
 - [Native FST](notes/fst-execution.md): binary output through `--wave=<file>.fst`, with decoded-value tests; viewer interoperability and performance remain unconfirmed.
 
 - [Wildcard function dependencies](notes/wildcard-function-dependencies.md): argument-only triggers, internal container reads and preserved event/object boundaries.

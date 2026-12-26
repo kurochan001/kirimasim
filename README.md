@@ -47,7 +47,7 @@ All 23 local CI checks passed at P2 exit.
 </details>
 
 The front end uses the [slang](https://github.com/MikePopoloski/slang) parser and elaborator.
-The [patch ledger](docs/notes/slang-patches.md) lists the 56 fixes in the pinned fork and the status of each upstream report.
+The [patch ledger](docs/notes/slang-patches.md) lists the 71 fixes in the pinned fork and the status of each upstream report.
 
 X denotes an unknown value and Z denotes high impedance; the
 [value glossary](docs/GLOSSARY.md#four-state) distinguishes four-state `logic`
@@ -129,7 +129,7 @@ tier 2.
 | P17 | Whole arrays and structures, and array methods: `map`, `item.index` in every `with` clause and the locators of associative arrays; unpacked array concatenation; assignment patterns as targets; bit-stream casts of unpacked structures and dynamic arrays; comparison of whole arrays | Approved on 2026-12-19 ([plan](docs/notes/unsupported-reduction-plan.md)). M1, the array methods ([result](docs/notes/p17-m1-proposal.md#result-2026-12-20)), M2, unpacked array concatenation ([result](docs/notes/p17-m2-proposal.md#result-2026-12-20)), M3, assignment patterns as targets ([result](docs/notes/p17-m3-proposal.md#result-2026-12-20)), M4, bit-stream casts ([result](docs/notes/p17-m4-proposal.md#result-2026-12-20)), and M5, whole arrays and structures wherever they are held ([result](docs/notes/p17-m5-proposal.md#result-2026-12-20)), are done. Follows P16 M2 and M7, before the rest of P16. 1,083 tests of kirimasim-tests stop first at these forms |
 
 The implemented virtual-interface subset is documented in [SIR_SPEC](docs/spec/SIR_SPEC.md).
-The forms that P5 leaves for later are listed in its [exit record](docs/notes/p5-exit.md#left-for-later). The plans for code coverage (P12), Surfer integration (P13), integrated debugging in VS Code (P14) and reducing event work in synchronous RTL (P15) are approved. VHDL and analog/mixed-signal
+The forms that P5 leaves for later are listed in its [exit record](docs/notes/p5-exit.md#left-for-later). The plans for Surfer integration (P13) and integrated debugging in VS Code (P14) are approved. VHDL and analog/mixed-signal
 simulation are outside the current language targets.
 
 DPI-C function imports accept scalar values, packed arguments and fixed-size arrays on both tiers. DPI-C imports pass fixed-size unpacked formals by a pointer to the first element and open formals by `svOpenArrayHandle`. On macOS and Linux, 20 open-array designs (ranks 1 to 4, five element kinds) each run on both tiers, from source and from saved SIR. For new checks, use UVM 2020.3.2. Set `--uvm-dpi` for command-line access, regular expressions and HDL reads, writes, force and release. [Reference manual](docs/REFERENCE_MANUAL.md#dpi-scalar-imports)
@@ -148,7 +148,7 @@ Functional coverage supports `wildcard bins`, `ignore_bins` and `illegal_bins` a
 
 **P7 is complete in 0.7.0.** On 2026-12-14 the maintainer marked the [five UVM optimization tasks](docs/notes/p7-uvm-baseline.md) complete. W1 added timing by stage. W2 changed when the VM collects the heap. W3 skips the design digest for tables used only within a single VM run, and W4 speeds up analysis of subroutine writes. W5 raised the saved-SIR text and list storage limits to 256 MiB each. All five `spi_avip` tests now [run from saved SIR](#simulation-speed) with the same standard output as from source.
 
-In the [exit measurements](docs/measurements/2026-12-19/p7-exit/README.md), all ten SPI timings met the limit with UVM 2020.3.2. The [name-table test](tests/context/run_name_table.py) found all 1,872 declarations across the fixed 25 workloads and Ibex in both modes. Two issues labelled `bug` were open at the start of the series, [#286](https://github.com/kurochan001/kirimasim/issues/286) and [#287](https://github.com/kurochan001/kirimasim/issues/287). Their fixes follow this release.
+In the [exit measurements](docs/measurements/2026-12-19/p7-exit/README.md), all ten SPI timings met the limit with UVM 2020.3.2. The [name-table test](tests/context/run_name_table.py) found all 1,872 declarations across the fixed 25 workloads and Ibex in both modes. Two issues labelled `bug` were open at the start of the series, [#286](https://github.com/kurochan001/kirimasim/issues/286) and [#287](https://github.com/kurochan001/kirimasim/issues/287). Both are fixed in 0.7.1.
 
 [External UVM timing](docs/measurements/2026-12-19/p7-exit/README.md#external-comparison-pending) is pending. Verilator 5.054 rejected two SPI sequence references. Xezim 0.11.7 dev matched the scoreboard but transferred different data at all four widths.
 
@@ -187,9 +187,9 @@ In the [exit measurements](docs/measurements/2026-12-19/p7-exit/README.md), all 
 
 The default VM interprets SIR directly. With `--tier=native`, eligible processes run as generated C++ and the rest run on the VM. The simulator is still in development and is not ready for production projects.
 
-The slang pin is [`79e5421f`](cmake/Dependencies.cmake), based on upstream `93c005b9`
-with [fifty-six fixes](docs/notes/slang-patches.md).
-The maintainer holds 53 reports and keeps patches 4 and 48 after upstream closed the issues without changes. Upstream now handles ordinary member selection on virtual interface expressions. Patch 49 remains only for paths through a clocking block, such as `get().cb.sig`.
+The slang pin is [`dd1a0924`](cmake/Dependencies.cmake), based on upstream `93c005b9`
+with [seventy-one fixes](docs/notes/slang-patches.md).
+The maintainer holds 68 reports and keeps patches 4 and 48 after upstream closed the issues without changes. Upstream now handles ordinary member selection on virtual interface expressions. Patch 49 remains only for paths through a clocking block, such as `get().cb.sig`.
 Accepted syntax can still lack executable
 lowering; unsupported forms generally stop with a source-position diagnostic.
 The [dependency update record](docs/notes/slang-93c005b9-update.md) covers the
@@ -216,7 +216,7 @@ See also the [runnable examples](docs/P1_FEATURES.md) and the [reference manual]
   static properties use shared storage. Objects also coexist with
   [ordinary signal/event observers](docs/notes/class-independent-observers.md).
   [Explicitly clocked bodies](docs/notes/class-clocked-execution.md) can read/write
-  properties and call methods while trigger evaluation remains object-free.
+  properties and call methods, and an `always @(...)` can wait for a property.
   [Task-form class casts](docs/notes/class-task-casts.md) preserve destinations on failure.
   Blocking writes to bits, parts and packed members of properties run.
 - **Nets:** strengths, multiple-driver resolution, gates, wide UDPs, aliases,
@@ -254,7 +254,7 @@ The recorded dev run has **29,043 / 29,043 tests passing**, 0 skipped and 0 fail
 
 See the [December 21 checks on `main`](docs/VALIDATION.md#main-2026-12-21) and [open issues](docs/notes/composition-proposal.md#follow-up-work). External suites have separate totals.
 
-- [sv-tests](docs/VALIDATION_COUNTS.md) on 2026-12-19 passed 269 of 344 tests on each of Linux and macOS.
+- [sv-tests](docs/VALIDATION_COUNTS.md) passed 269 of 344 tests on Linux (2026-12-19) and 276 on macOS (2026-12-25).
 - The [UVM 2020.3.2 nightly run](https://github.com/kurochan001/kirimasim-uvm-tests/blob/5a58097a7837917db97dfefd4899d87418aa3cdd/README.md) on 2026-12-17 (kirimasim `00e538d1`, suite `6be5a23`, DPI disabled) matched **2,277 of 2,826 expectations (80.6%)**, including 2,178 matching runs and 99 expected rejections. The suite attributed 314 mismatches to the library implementation and 65 to differences in interpretation. The 170 unsupported cases include 61 requiring DPI. See the [latest nightly results](https://github.com/kurochan001/kirimasim-uvm-tests/blob/results/README.md) for classifications and run settings.
 
 Release has one additional default event-limit test. Full local CI checks

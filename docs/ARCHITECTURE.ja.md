@@ -112,7 +112,7 @@ RUNTIME_ABI 6に反映済みです。Contextはスロットと文字列に加え
 プロセス・guardの呼び出し中、終了要求後、final処理中は実行しません。
 SSA一時値は待機をまたげません（SIR_SPEC 5.1）。classオブジェクトは下記の型付き記憶域とルート経路に対応します。
 VPIの静的な数値bindingと、検証済みの物理net書込みは接続済みです。
-object・コンテナhandle向けのDPI・VPIルートの提供は今後の実装です。
+VPI は、オブジェクトとコンテナの要素を渡します。VPI のハンドルは、オブジェクトを生かし続けません。
 ヒープの読み取り・変更フックは要素列とセルの値を区別し、確定後に通知します。
 スケジューラは読み取りを捕捉し、弱い型付きの依存先を付け直します。呼び出した関数の
 関数ローカルのコンテナは読み取り専用の到達性の問い合わせで除外します。共通の変更順序へ通知を
@@ -237,7 +237,7 @@ Contextが所有する型付きオブジェクト記憶域とVMのルートが�
 [force基盤](notes/strength-force-foundation.ja.md)は、カーネルでノード単位の原子的な一括更新を提供します。
 [ソースのforce/release](notes/strength-format-execution.ja.md)、[捕捉した強度の書式](notes/strength-format-execution.ja.md)、
 [VPIのnet全体への書込み](notes/vpi-net-write-execution.ja.md)は、共有の物理ドライバモデルを使います。
-より広いportの形と、VPIのnet部分・遅延書込みは残作業です。
+より広いポートの形は残作業です。
 現行の制限は[P1の対応一覧](P1_SUPPORT.ja.md)を参照してください。
 
 ## ライブラリ

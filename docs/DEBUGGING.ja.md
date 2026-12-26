@@ -98,7 +98,7 @@ build/release/src/driver/kirimasim --tier=native \
 | 観測したこと | 調べる箇所 |
 | --- | --- |
 | native が実行前に終了コード 2 で止まる | コンパイラまたはローダーの診断を読み、`--cxx` とキャッシュの保存先を記録します。 |
-| native は実行できるが、対象の `native_calls` が 0 | レポートの生成状態・`rejection`・`blocking_members` を調べます。解析の除外理由は `--report-islands` に出ます。 |
+| native は実行できるが、対象の `native_calls` と `fused_evals` がどちらも 0 | レポートの生成状態・`rejection`・`blocking_members` を調べます。解析の除外理由は `--report-islands` に出ます。 |
 | VM と native の効果が異なる | 同じ状態モードで `--tier-check` を使い、診断に出たプロセス、スロット、シミュレーション時刻を保存します。 |
 | 出力は一致するが実行が遅い | 初回と、キャッシュを再利用した複数回を比べます。別の診断実行の `vm_instructions` で VM に残る処理を調べます。待機する本体では、`vm_segments` が VM に残した入口点とその理由を示します。 |
 
@@ -106,25 +106,26 @@ build/release/src/driver/kirimasim --tier=native \
 
 ### フロントエンドで受理されても実行は未対応の場合がある
 
-以前の[objectの例](examples/debugging/unsupported_object.sv)は、現在はparse・変換・実行がすべて成功します。
-ファイル名は当時のまま保っています。現在の変換の境界には、独自の[property-refの例](examples/debugging/unsupported_property_ref.sv)を使います。
+構文解析は通っても、kirimasim がまだ実行できない形があります。配列のスライスを `ref` の引数に渡す形がその 1 つで、
+[この例](examples/debugging/unsupported_slice_ref.sv)にあります。以前の[オブジェクトの例](examples/debugging/unsupported_object.sv)と
+[プロパティの参照の例](examples/debugging/unsupported_property_ref.sv)は、今は実行できます。ファイル名は当時のままです。
 各段階を分けて実行してください。
 
 ```sh
-build/dev/src/driver/kirimasim parse --top=unsupported_property_ref \
-  docs/examples/debugging/unsupported_property_ref.sv
+build/dev/src/driver/kirimasim parse --top=unsupported_slice_ref \
+  docs/examples/debugging/unsupported_slice_ref.sv
 ```
 
 parseは0で終了します。次のコマンドは**2**で終了します。
 
 ```sh
-build/dev/src/driver/kirimasim --dump-sir --top=unsupported_property_ref \
-  docs/examples/debugging/unsupported_property_ref.sv \
+build/dev/src/driver/kirimasim --dump-sir --top=unsupported_slice_ref \
+  docs/examples/debugging/unsupported_slice_ref.sv \
   > build/debugging-guide/unsupported.sir 2> build/debugging-guide/unsupported.err
 ```
 
-位置付きの診断は`unsupported: a ref argument of this actual`です。実引数はインスタンスのプロパティで、
-そのref束縛は未対応です。出力ファイルが存在しても変換成功の証拠にはなりません。これらは文書用の例で、
+位置付きの診断は`unsupported: a ref argument of this actual`です。実引数はスライス `a[1:2]` です。
+出力ファイルが存在しても変換成功の証拠にはなりません。これらは文書用の例で、
 suiteへ自動登録するテストではありません。期待した拒否をシミュレーション成功には数えません。
 
 ## 推測せずにSIRを確認する

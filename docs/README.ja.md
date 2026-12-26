@@ -103,9 +103,9 @@ P1は11月15日に `241e6aaf` で完了と判定しました。0.7.3 は通常�
 
 - [P8](notes/p8-design-introspection-plan.ja.md) は承認済みで、M1 の `kirimasim inspect` を 0.6.2 に収録しました。設計データベースの保存は M1b の予定です。[P8 への準備](notes/p8-preparation.ja.md)に G9 の名前表の検査を含みます。
 - [P10](notes/p10-regression-outputs-plan.ja.md) は [kirimasim-regress](https://github.com/kurochan001/kirimasim-regress) が読む結果ファイル（M1）とカバレッジ出力（M2a、M2b）を実装済みです。M3 は提案中です。
-- [P12 計画](notes/p12-code-coverage-plan.ja.md)は 2026-12-13 に承認され、0.6.2 に行・分岐・トグルのカバレッジを収録しました。式と FSM のカバレッジは P7 の後に実装します。
+- [P12 計画](notes/p12-code-coverage-plan.ja.md)は 2026-12-13 に承認され、0.6.2 に行・分岐・トグルのカバレッジを収録しました。式と FSM のカバレッジは 0.7.1、アサーションのカバレッジは 0.7.4 で加わりました。
 - [Surfer 連携（P13）](notes/p13-waveform-viewer-plan.ja.md)の計画は承認済みです。[アサーションと言語機能（P16）](notes/p16-assertions-language-plan.ja.md)は完了しました。[終了記録](notes/p16-exit.ja.md)に、テストの本数、費用、未対応のまま残るものがあります。
-- [VPI のオブジェクトモデル](notes/vpi-object-model-proposal.ja.md)は 2026-12-24 に承認されました。V1（名前）と V2（モジュールの動作）は完了し、結果も同じ文書にあります。
+- [VPI のオブジェクトモデル](notes/vpi-object-model-proposal.ja.md)は 2026-12-24 に承認されました。完了した部分とその結果は、同じ文書の表にあります。
 - kirimasim-tests の[未対応を減らす計画](notes/unsupported-reduction-plan.ja.md)に、足りない形を進める順序と、新しいフェーズ P17 があります。その最初のマイルストーン [M1 の提案](notes/p17-m1-proposal.ja.md)は 2026-12-20 に承認され、同じ日に完了しました。アンパック配列の連結を扱う [M2 の提案](notes/p17-m2-proposal.ja.md)も、同じ日に承認され、完了しました。代入先としての代入パターンを扱う [M3 の提案](notes/p17-m3-proposal.ja.md)も、同じ日に承認され、完了しました。アンパック型のビットストリームキャストを扱う [M4 の提案](notes/p17-m4-proposal.ja.md)も、同じ日に承認され、完了しました。どこでも使える配列全体の値と、残りの単独の形を扱う [M5 の提案](notes/p17-m5-proposal.ja.md)も、同じ日に承認され、完了しました。
 - [ほかのシミュレータのほうが進んでいる機能](notes/feature-gaps.ja.md)は、2026-12-24 に 0.7.2 を Icarus Verilog、Verilator、Lyra、Xezim と比べた記録で、承認された進める順序を含みます。最初に進めるのは、[UVM のテストを止めている書き方](notes/uvm-library-forms-proposal.ja.md)と[パラメータを上書きするオプション](notes/parameter-override-proposal.ja.md)の提案です。
 - [仕組みと仕組みの間のバグを見つける](notes/composition-proposal.ja.md)は 2026-12-20 に承認されました。乱数で作ったプログラムを毎晩比べること、1 件ずつの修正を止める合図、足りない代入先を 1 つの段階で作ることを含みます。
@@ -186,7 +186,7 @@ README は現在の実装・制限・ビルドと実行の入口を中心にし�
 
 - [単純な状態依存specify](notes/specify-state-execution.ja.md)：スカラーの`if`・`ifnone`。独自322入力を検査し、参照差は別に保ちます。
 - [ネット全体への VPI 書き込み](notes/vpi-net-write-execution.ja.md)は当初の point net への deposit と登録済みネットの force/release を説明します。書き込み可能なネット全体と各ビットへの即時・遅延付き deposit は[遅延モードとネットのビット](spec/VPI_SPEC.ja.md#値遅延モード予定されたイベントp56-スライス-2)を参照してください。
-- [明示クロック本体のclass操作](notes/class-clocked-execution.ja.md)：通常の信号トリガーでプロパティやメソッドを実行。object依存のトリガー評価は未対応です。
+- [明示クロック本体のclass操作](notes/class-clocked-execution.ja.md)：通常の信号トリガーでプロパティやメソッドを実行します。
 - [native FST](notes/fst-execution.ja.md)：`--wave=<file>.fst`のバイナリ出力を復号して検査。viewer互換性と性能は未確認です。
 
 - [ワイルドカード関数の依存](notes/wildcard-function-dependencies.ja.md)：実引数だけのトリガー、関数内のcontainer読み取り、保持するevent・object監視の境界。

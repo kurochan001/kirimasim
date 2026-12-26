@@ -59,8 +59,8 @@ step=5 value=5
 A base-class handle dispatches the virtual call to its receiver’s derived class. Handle assignment aliases the same object; it does not copy the fields. This example has no dependency observation or property ref/NBA target. See the [source execution limits](notes/class-source-execution.md); class support does not establish UVM support.
 
 [Explicit clocked bodies](notes/class-clocked-execution.md) also execute supported
-object operations in `always @(posedge clock)` and `always_ff`. Trigger/guard/watch
-evaluation must remain object-free; class-property sensitivity is a separate boundary.
+object operations in `always @(posedge clock)` and `always_ff`. An `always @(...)`
+can wait for a class property; `always_ff` on a property and `@*` over properties cannot.
 
 ## Disable of a named fork
 
@@ -139,7 +139,7 @@ xz x zz
 zz z zz
 ```
 
-The selected bit resolves the two weak origins; removing them reveals zero then Z. Other bits/elements remain undriven. Strict slang also reports the output-port coercion warning on stderr. Matching-width/signedness/domain four-state input/output mappings include static array elements, packed parts and concatenations, with [effective wired/pull/supply kinds per bit](notes/port-kind-execution.md). [Converting integral ports](notes/converting-port-execution.md) instead retain directed strong carriers. [Static partial inout](notes/partial-inout-port-execution.md) uses identity without value carriers. Inout conversions, uwire and force-observable identity connections retain their boundaries.
+The selected bit resolves the two weak origins; removing them reveals zero then Z. Other bits/elements remain undriven. Strict slang also reports the output-port coercion warning on stderr. Matching-width/signedness/domain four-state input/output mappings include static array elements, packed parts and concatenations, with [effective wired/pull/supply kinds per bit](notes/port-kind-execution.md). [Converting integral ports](notes/converting-port-execution.md) instead retain directed strong carriers. [Static partial inout](notes/partial-inout-port-execution.md) uses identity without value carriers. Force-observable identity connections retain their boundaries.
 
 ## Report removed pulses
 
@@ -371,8 +371,7 @@ and deferred actions. [Declaration initializers](notes/event-initializer-executi
 now share an existing event object for scalar values and fixed-array patterns,
 including null. Static initializers run once before time zero; automatic ones
 run at each declaration entry. [Automatic structure event fields](notes/automatic-struct-events.md)
-use the same typed transport. Scalar event-return/conditional expressions and
-the broader rebinding/comparison contract remain work.
+use the same typed transport. Functions can return events, and events can be assigned and compared.
 
 ```sh
 build/dev/src/driver/kirimasim tests/suite/sched/event_initializer_capture_module_join_none_named_managed_nba.sv
@@ -451,8 +450,7 @@ endmodule
 ```
 
 Runtime-selected fixed subarrays and structure elements' array members can
-be whole assignment targets. Explicit automatic structures with array
-members retain their existing restriction. Whole aggregates now also support
+be whole assignment targets. Whole aggregates now also support
 blocking intra-assignment delay/event/repeat controls through private typed
 frame snapshots. See the [implementation and review evidence](notes/blocking-aggregate-timing.md).
 Event-controlled NBAs use a separate pending-operation path; see
@@ -612,7 +610,7 @@ frames, so waits and concurrent automatic calls keep independent state.
 foreach dimension. A nested user loop retains its own break/continue scope.
 Resizing the iterated array during a foreach has undefined results in
 IEEE 1800-2023 12.7.3; this implementation does not add a portable resize rule.
-Fixed unpacked aggregate elements inside dynamic containers remain unsupported.
+Elements of dynamic containers can be fixed unpacked arrays and structures too.
 
 ## Runtime array query dimensions
 
@@ -775,7 +773,7 @@ multidimensional arrays in nested records. Declaration and member defaults,
 structure input/output/inout copies, returns, array-member refs and retained
 fork captures use existing typed storage and element-copy rules.
 See the [example and validation](notes/automatic-struct-array-members.md).
-Automatic arrays of structures and fixed event-array members remain unsupported.
+Automatic arrays of structures and members that are arrays of events run too.
 
 ## Automatic structure event fields
 
@@ -784,8 +782,7 @@ storage as automatic scalar events. Nested records, declaration copies and
 patterns, null member defaults and input copies are supported. Fork descendants
 retain their owner's record through waits and pending triggers. See the
 [example and validation](notes/automatic-struct-events.md).
-General event rebinding, event-bearing output/inout or return records, automatic
-arrays of structures and fixed-array members remain outside this subset.
+Functions can return structures with events, and arrays of such structures can be automatic.
 
 ## Named-event state and function reads
 
@@ -892,8 +889,8 @@ They share ordinary streaming's bit order, leftmost-source truncation,
 short final block handling and two-state conversion. The right value is
 computed before the delay and target selectors, each evaluated once. The
 shared delayed-store path then captures each leaf; later changes do not
-alter the pending update. Automatic targets, nested streaming targets and
-`with` clauses retain their existing restrictions.
+alter the pending update. An automatic target cannot receive a nonblocking
+assignment.
 
 ```systemverilog
 `timescale 1ns/1ns
@@ -953,8 +950,8 @@ the issuing thread's NBA/Re-NBA set and survive its task/fork returning.
 Automatic targets remain illegal. [Whole-value delayed NBAs through scalar refs](notes/delayed-ref-nba.md)
 now capture static actuals, including selected fixed-array elements.
 [Delayed selected ref targets](notes/delayed-ref-selections.md) also include
-fixed-array formals and bounded packed bit/part selections. String-character
-delayed targets remain unsupported. Event-controlled NBAs have a separate
+fixed-array formals and bounded packed bit/part selections. A character of a string
+can be a delayed target too. Event-controlled NBAs have a separate
 [supported subset and remaining boundaries](notes/event-nba-source-execution.md).
 
 ```systemverilog
@@ -994,7 +991,7 @@ prevents the module's later `future` line. `$exit` explicitly ends the
 originating program's initials and descendants; it is ignored outside a
 program-initial thread. Empty programs do not force finish. Anonymous-program
 subroutines are accepted, while slang keeps restrictions on outside references.
-Static program signals can appear in VCD. The supported clocking subset samples `input #1step`. Concurrent assertions remain future work. [Support inventory](P1_SUPPORT.md)
+Static program signals can appear in VCD. The supported clocking subset samples `input #1step`. Programs can hold [concurrent assertions](#clocks-of-concurrent-properties). [Support inventory](P1_SUPPORT.md)
 
 ```systemverilog
 module top;
@@ -1591,7 +1588,7 @@ Field spaces follow the documented project form; portable tests should compare
 pattern values without requiring those spaces. Supported scalar fields read
 legally in active object methods can also be formatted. For [class handles](spec/SYSTEM_TASKS.md#39-p-and-0p),
 `%p` prints `Item@1` for every alias of the first `Item` object and `null` for a null handle.
-Limits remain for associative storage and object-dependent observers. See [source formatting](notes/source-pattern-formatting.md).
+Associative arrays print in the order of their keys, those with class keys excepted. See [source formatting](notes/source-pattern-formatting.md).
 
 ## First VPI subset
 

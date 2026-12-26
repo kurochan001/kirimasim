@@ -405,8 +405,8 @@ precise storage, argument and source-shape limits, consult [P1 Support](P1_SUPPO
   equality; `case`, `casez`, `casex` and `case inside` have different matching rules.
 - Fixed-aggregate copies, comparisons and streaming work for supported
   representations. A stream takes any bit-stream value, also with dynamically
-  sized parts. Streaming requires constant slice sizes; streaming `with`,
-  string targets and nested streaming targets remain unsupported.
+  sized parts. Slice sizes are constant. `with` ranges, string targets and
+  streams inside a target run. A slice of an array as a target remains unsupported.
 
 See [value semantics](spec/VALUE_SEMANTICS.md) for operator-specific rules.
 Specification entries for unimplemented representations are not support claims.
@@ -448,8 +448,8 @@ block. A block can wait for a change, `posedge`, `negedge` or `edge` on one
 static signal or fixed packed range. In `clocking cb @(edge clk iff en);`
 each rising or falling edge counts only if `en` is true at that change.
 A later change to `en` alone has no effect. The condition can combine
-local integral variables and nets, constants and fixed selections with
-pure operators.
+integral variables and nets, also of other scopes, constants, and selections with
+run-time indices with pure operators.
 
 Join events with `or` or a comma, as in
 `clocking cb @(posedge clk iff en or negedge rst_n);`. A falling reset
@@ -484,8 +484,8 @@ use integral typed watches and optional iff while retaining ff writer/timing
 restrictions; initial arming does not execute the body.
 
 In addition to immediate and deferred assertions, `assert property`, `assume property`,
-`cover property`, `cover sequence` and `restrict property` at module scope of a module,
-interface or program accept a static one-bit positive-edge clock, written in the property,
+`cover property`, `cover sequence` and `restrict property` in a module, interface,
+program, checker or procedure accept any clocking event, written in the property,
 in a named property, or given by `default clocking`; `default disable iff` applies too.
 Sequences take delays and ranges, the repetitions `[*]`, `[->]` and `[=]`, `and`, `or`,
 `intersect`, `within`, `throughout` and `first_match`; properties take `not`, `and`, `or`,
@@ -519,12 +519,12 @@ clock can be inferred, the event of a `default clocking` in scope applies.
 If there is no such default, supply the clock explicitly.
 
 Named sequences and properties may declare integral local variables, with or without an
-initial value, and take `local input` arguments; match items assign them (`(a, x = d)`,
+initial value, and take `local input`, `local output` and `local inout` arguments; match items assign them (`(a, x = d)`,
 `n += d`, `n++`) and call void functions, tasks that do not wait and system tasks, which run
 in Reactive at each end point. `triggered` and `matched` read the end points of a named
-sequence on the same clock. Output and `ref` local arguments, multiple clocks, asynchronous
-aborts and recursive properties are diagnosed (the full list is
-in [ASSERTION_COVERAGE_SPEC](spec/ASSERTION_COVERAGE_SPEC.md)).
+sequence, `matched` also those on another clock. Properties can use several clocks,
+`accept_on` and `reject_on`, and recursion. [ASSERTION_COVERAGE_SPEC](spec/ASSERTION_COVERAGE_SPEC.md)
+lists what is diagnosed.
 Operands use Preponed samples, `disable iff` reads current values, and actions run in
 Reactive. The `assertion.*` counters in `--stats=json` report attempts, nonvacuous and
 vacuous successes, failures, disabled attempts, and attempts still open at the end. See the [scheduler](spec/SCHEDULER_SPEC.md)
@@ -586,7 +586,7 @@ inheritance, direct and virtual methods, waiting tasks, shallow copies and retai
 Blocking writes can select bits, parts and packed members. You can call container
 methods on a fixed array element such as `obj.pool[port]`. An eligible property without
 fixed dimensions can be passed to a function by `ref` or `const ref`.
-Property NBA targets and event arrays remain unsupported.
+Nonblocking assignments reach integral and real properties, and not strings, handles, containers or structures.
 Procedural overrides can coexist with objects if the override and its callees are independent
 of object state. See [class property limits](P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary).
 
@@ -594,7 +594,8 @@ A `weak_reference #(T)` finds an object without keeping it: `get()` gives the ob
 after `clear()` or once a collection has reclaimed it ([rules](notes/weak-reference-proposal.md#rules)).
 
 [Explicitly clocked bodies](notes/class-clocked-execution.md) may use supported
-object operations while their trigger, guard and watch evaluators remain object-free.
+object operations. An `always @(...)` can also wait for a property or an event of an object;
+`always_ff` on a property, `iff` conditions of an `always` that read a property, and `@*` cannot.
 
 Supported nets include ordinary resolved nets, wired nets, pulls and strengths;
 gates, UDPs, six directed MOS and six passive switch kinds execute on documented
@@ -834,8 +835,8 @@ when present in detailed plans or supported by standalone slang:
 - Compiled-model subcommands `build` and `run <model>` are planned
   interfaces, not current subcommands.
 
-Passive module paths and the forms that the [P5 exit record](notes/p5-exit.md#left-for-later) leaves for
-later remain unsupported, and kirimasim reports them as unsupported. The command below compares clock and reset behavior, synchronization callbacks, parameters, memory and force/release with Icarus 13.0 through cocotb 2.1.0. Required Icarus-supported
+Passive module paths and the forms that the [P16 exit record](notes/p16-exit.md) lists
+remain unsupported, and kirimasim reports them as unsupported. The command below compares clock and reset behavior, synchronization callbacks, parameters, memory and force/release with Icarus 13.0 through cocotb 2.1.0. Required Icarus-supported
 mechanisms still belong to P1 under [P1 Scope](spec/P1_SCOPE.md); phase labels
 do not remove those requirements. Full IEEE/Icarus feature equivalence remains
 unconfirmed; the [remaining inventory](P1_SUPPORT.md#remaining-work-and-scope)
@@ -850,7 +851,7 @@ python3 tools/run_cocotb_checks.py --kirimasim build/release/src/driver/kirimasi
 
 ## Functional coverage
 
-Call `sample()` to count integral bins and crosses of coverpoints. An integral point without explicit bins uses up to 64 bins by default, or one per enumerator for an enum. `get_inst_coverage(n, total)` returns the instance percentage and writes covered and defined bin counts. With the default unmerged calculation, `group_type::get_coverage(n, total)` returns a weighted mean across instances and adds their counts.
+Call `sample()` to count integral and real bins and crosses of coverpoints. An integral point without explicit bins uses up to 64 bins by default, or one per enumerator for an enum. `get_inst_coverage(n, total)` returns the instance percentage and writes covered and defined bin counts. With the default unmerged calculation, `group_type::get_coverage(n, total)` returns a weighted mean across instances and adds their counts.
 
 With `type_option.merge_instances=1`, add the hits from each instance of the same type before comparing each bin with its threshold. For example, if two instances each hit a bin once and the threshold is two, the bin is covered in the type score. Set `option.get_inst_coverage=1` to obtain individual instance scores. Module, interface and embedded class covergroups accept explicit samples, including arguments declared by `with function sample`. A group can also sample on an event, and each occurrence samples the values of its instant, including several in the same simulation time.
 

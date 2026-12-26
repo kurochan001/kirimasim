@@ -104,7 +104,7 @@ build/release/src/driver/kirimasim --tier=native \
 | Observation | Where to look |
 | --- | --- |
 | Native exits with code 2 before simulation | Read the compiler or loader diagnostic and record `--cxx` and the cache directory. |
-| Native runs but a process has zero `native_calls` | Inspect its generation status, `rejection` and `blocking_members` in the tier report. `--report-islands` gives analysis exclusions. |
+| Native runs but a process has zero `native_calls` and zero `fused_evals` | Inspect its generation status, `rejection` and `blocking_members` in the tier report. `--report-islands` gives analysis exclusions. |
 | VM and native effects differ | Rerun with `--tier-check` in the same state mode. Preserve the failing process, slot and simulation time from the diagnostic if reported. |
 | Native output matches and execution is slow | Compare the cold run and repeated warm-cache runs. Use `vm_instructions` to identify remaining interpreter work in a separate diagnostic run; for a body that waits, `vm_segments` names the entries kept on the VM and why. |
 
@@ -112,26 +112,28 @@ build/release/src/driver/kirimasim --tier=native \
 
 ### Frontend acceptance does not guarantee execution support
 
-The older [object example](examples/debugging/unsupported_object.sv) now parses,
-lowers and runs successfully; its filename is historical. Use the original
-[property-ref example](examples/debugging/unsupported_property_ref.sv) for a
-current lowering boundary. Run the stages separately:
+The parser can accept a form that kirimasim does not run yet. A slice of an
+array as a `ref` argument is one, in
+[this example](examples/debugging/unsupported_slice_ref.sv). The older examples
+for [objects](examples/debugging/unsupported_object.sv) and
+[references to properties](examples/debugging/unsupported_property_ref.sv) run
+now; their filenames are historical. Run the stages separately:
 
 ```sh
-build/dev/src/driver/kirimasim parse --top=unsupported_property_ref \
-  docs/examples/debugging/unsupported_property_ref.sv
+build/dev/src/driver/kirimasim parse --top=unsupported_slice_ref \
+  docs/examples/debugging/unsupported_slice_ref.sv
 ```
 
 Parsing returns 0. The following command returns **2**:
 
 ```sh
-build/dev/src/driver/kirimasim --dump-sir --top=unsupported_property_ref \
-  docs/examples/debugging/unsupported_property_ref.sv \
+build/dev/src/driver/kirimasim --dump-sir --top=unsupported_slice_ref \
+  docs/examples/debugging/unsupported_slice_ref.sv \
   > build/debugging-guide/unsupported.sir 2> build/debugging-guide/unsupported.err
 ```
 
 The positioned message is `unsupported: a ref argument of this actual`: the
-actual is an instance property, whose ref binding remains unsupported. The
+actual is the slice `a[1:2]`. The
 output file's existence is not proof of successful lowering. These are
 manual examples, not automatically registered suite tests; the expected
 rejection does not count as successful simulation.

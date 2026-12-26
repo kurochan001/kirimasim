@@ -139,10 +139,10 @@ project reader or `run`, `check`, `build`, `emit cpp` or `dump` subcommands.
   spelling; rewrite file-directory-relative lists for the chosen working
   directory. Keep runtime options and runtime plusargs on the actual command
   line, outside frontend lists. Do not copy shell commands into a list.
-- **Tops and parameters:** select `--top=<name>` explicitly. Icarus `-P`
-  and Verilator `-G` are not kirimasim driver options. Use a source wrapper
-  with supported parameter overrides when necessary; a macro works only if
-  the source actually uses that macro.
+- **Tops and parameters:** select `--top=<name>` explicitly. Override a
+  parameter of the top module with `-G<name>=<value>`, as with Verilator
+  ([forms](USER_MANUAL.md#override-a-parameter-of-the-top-module)). Icarus
+  `-P` is not an option of kirimasim.
 - **Data files:** relative `$fopen` and `$readmem*` paths use the working
   directory. Include and module-library search paths do not relocate data.
 

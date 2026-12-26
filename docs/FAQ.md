@@ -186,17 +186,17 @@ staged construction, inheritance, direct and virtual methods, waiting tasks,
 shallow copies and retained receivers. Each specialization shares its own static properties.
 You can update a selected bit of a property, pass a supported property to a function
 by `ref`, trigger a scalar event field and wait for `obj.ready` in a procedure.
-The [class limits](P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary) include property NBA targets, event arrays
-and static observers that depend on object state.
+The [class limits](P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary) include nonblocking assignments to string, handle, container and structure properties,
+and `@*` and continuous assignments that depend on object state.
 
 ### Can an explicitly clocked process use class objects?
 
 Yes. Ordinary `always @(posedge clock)` and `always_ff` bodies can use supported
 property operations, method calls and allocation. A property read can supply
-the captured RHS of an ordinary NBA to a static variable. Changing an object
-property alone does not retrigger the process. Signal-based guards and expression
-events retain their existing behavior. Object-dependent trigger/guard/watch
-evaluation and implicit object sensitivity remain unsupported. A null receiver
+the captured RHS of an ordinary NBA to a static variable. A process with
+`always @(obj.v)`, `always @(posedge obj.clk)` or `always @(obj.e)` also runs when the
+property changes or the event triggers. An `always_ff` on a property, an `iff` that reads a
+property in an `always`, and `@*` over properties remain unsupported. A null receiver
 still causes a positioned runtime error. See the [scope and checks](notes/class-clocked-execution.md).
 
 ### Can a wildcard function read a queue internally?
@@ -255,7 +255,7 @@ Yes, for [supported whole integral arguments](notes/vpi-argument-declarations.md
 The argument retains its declared bounds, including ascending and negative
 indices. Bit/parent views capture that invocation; an expired view reports a
 VPI error even if its frame is reused. Immediate writes retain const-ref and
-other access checks. These local variables are not added to global name lookup.
+other access checks. `vpi_handle_by_name` finds such a variable too. Read its value through a [frame](spec/VPI_SPEC.md).
 
 ### How do VPI net deposits differ from force/release?
 
@@ -271,9 +271,9 @@ perform another supported write. See the [scope and checks](notes/vpi-net-write-
 
 ### Is slang modified?
 
-Yes. The fork fixes the identity of a generic class specialized with matching integer types.
-The [ledger](notes/slang-patches.md) links the patch, its regression tests and its upstream issue.
-The [fork policy](notes/slang-fork-proposal.md) sets the conditions for removing the patch. A frontend source-processing
+Yes. The fork carries 71 bug fixes that wait for upstream.
+The [ledger](notes/slang-patches.md) gives the ground, the test and the upstream report of each.
+The [fork policy](notes/slang-fork-proposal.md) sets the conditions for removing a patch. A frontend source-processing
 limit is distinct from a kernel execution limit; use `parse` when narrowing
 one down. A newer upstream revision passing a case does not establish that
 the repository's pinned build passes it. Record the exact versions.
@@ -347,7 +347,7 @@ input/output ports preserve physical strengths and now apply
 [effective wired/pull/supply kinds per bit](notes/port-kind-execution.md).
 [Converting integral ports](notes/converting-port-execution.md) instead use
 directed strong carriers. [Static partial inout](notes/partial-inout-port-execution.md)
-uses identity. Inout conversions, uwire and force-observable identity connections
+uses identity. Nonintegral inout conversions and force-observable identity connections
 retain limits. See [the two port forms](P1_FEATURES.md#fixed-array-ports).
 
 ### Why does a width-changing net port use strong strength?
@@ -509,4 +509,4 @@ pinned slang still rejects literal field widths such as `%0v`. See the
 
 ### Why can a short pulse disappear through a specify path?
 
-The [first scalar implementation](notes/specify-execution.md) uses the approved default inertial rule. Returning to the committed contribution before the pending leading edge cancels that pulse. An identical pending contribution keeps its deadline. A force clamps the public net while these underlying updates continue; release reads the current committed contribution. A distributed functional delay and a path deadline combine by their maximum within one cell; distinct cascaded cells clock their paths from each preceding public arrival. [Simple conditional/fallback paths](notes/specify-state-execution.md) read their conditions at changed functional arrival: an LSB of 1/X/Z enables a path; 0 disables it. A condition-only change does not retime pending output. Vector and conditional edge-sensitive paths, explicit pulse controls and timing checks remain unsupported.
+The [first scalar implementation](notes/specify-execution.md) uses the approved default inertial rule. Returning to the committed contribution before the pending leading edge cancels that pulse. An identical pending contribution keeps its deadline. A force clamps the public net while these underlying updates continue; release reads the current committed contribution. A distributed functional delay and a path deadline combine by their maximum within one cell; distinct cascaded cells clock their paths from each preceding public arrival. [Simple conditional/fallback paths](notes/specify-state-execution.md) read their conditions at changed functional arrival: an LSB of 1/X/Z enables a path; 0 disables it. A condition-only change does not retime pending output. [P6](notes/p6-timing-plan.md) added vector paths, conditional edge-sensitive paths, pulse control and the timing checks.

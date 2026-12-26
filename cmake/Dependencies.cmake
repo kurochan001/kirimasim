@@ -22,8 +22,8 @@ option(KIRIMASIM_WITH_Z3 "Build solver_adapter with Z3 (P5.3)" ON)
 # upstream. docs/notes/slang-patches.md lists every patch. With no patch, the
 # repository is upstream's and the pin equals the upstream base.
 #
-# Upstream master of 2026-12-17 (93c005b9) plus 51 patches. The maintainer
-# holds 48 reports and keeps patches 4 and 48 after upstream declined them.
+# Upstream master of 2026-12-17 (93c005b9) plus 71 patches. The maintainer
+# holds 68 reports and keeps patches 4 and 48 after upstream declined them.
 # Patch 49 now covers only clocking block access through virtual interface
 # expressions. See docs/notes/slang-patches.md for the history of each patch.
 # The nightly job slang-main tests the upstream default branch.

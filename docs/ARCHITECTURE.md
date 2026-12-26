@@ -140,7 +140,7 @@ No callback runs inside process/guard execution, after termination is requested
 or during final cleanup. SSA temporaries cannot cross waits (SIR_SPEC 5.1).
 Class objects now have their typed storage/root path described below.
 VPI static numeric bindings are connected, including checked physical-net writes.
-DPI and VPI root providers for object/container handles remain future work.
+VPI gives objects and the elements of containers. Its handles do not keep an object alive.
 Heap read/change hooks distinguish structure and cell values after commit;
 the scheduler captures these reads and reattaches weak typed dependencies.
 Private containers of called functions are filtered with a read-only graph
@@ -299,7 +299,7 @@ for the documented static terminals. The
 updates in the kernel. [Source force/release](notes/strength-format-execution.md),
 [captured-strength formatting](notes/strength-format-execution.md) and
 [VPI whole-net writes](notes/vpi-net-write-execution.md) use the shared physical
-driver model. Broader port shapes and selected/delayed VPI net writes remain work; see the
+driver model. Broader port shapes remain work; see the
 [current net and switch boundaries](P1_SUPPORT.md#strength-resolution-kernel).
 
 ## Libraries

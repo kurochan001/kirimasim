@@ -382,8 +382,8 @@ C の `context` インポートタスクから、選択したスコープの `ex
   `case`・`casez`・`casex`・`case inside`も一致規則が異なります。
 - 固定集約値のコピー・比較・ストリーミングは、対応する表現で使えます。
   ストリームには、動的な大きさの部分を含むものも含めて、どのビットストリーム型の値も入れられます。
-  ストリーミングのスライス幅は定数が必要で、`with`、文字列の代入先、入れ子の
-  ストリーミング代入先は未対応です。
+  スライス幅は定数で指定します。`with` の範囲、文字列の代入先、代入先の中のストリームも使えます。
+  配列のスライスを代入先にする形は未対応です。
 
 演算ごとの規則は[値の意味論](spec/VALUE_SEMANTICS.ja.md)を参照してください。
 仕様書内の未実装の表現に関する記載は、対応済みの宣言ではありません。
@@ -418,8 +418,8 @@ C の `context` インポートタスクから、選択したスコープの `ex
 ハンドルが持つインスタンスのブロックを使います（modport がブロックを名指す場合も同じです）。
 静的な信号 1 個または packed 信号の固定範囲で、値変化、`posedge`、`negedge`、`edge` を待てます。
 `clocking cb @(edge clk iff en);` なら、立ち上がりや立ち下がりの時点で `en` が真の場合だけ数えます。
-その後 `en` だけが変わっても影響はありません。条件には同じインスタンスの整数変数やネット、定数、
-固定選択を副作用のない演算子で組み合わせて使えます。
+その後 `en` だけが変わっても影響はありません。条件には、ほかのスコープのものを含む整数の変数とネット、定数、
+実行時の添字による選択を、副作用のない演算子で組み合わせて使えます。
 
 `clocking cb @(posedge clk iff en or negedge rst_n);` のように、イベントを `or` またはコンマでつなげます。
 この例では `en` が偽でもリセットの立ち下がりを数えます。1 回の変化が複数の項に一致しても
@@ -449,9 +449,9 @@ C の `context` インポートタスクから、選択したスコープの `ex
 [always_ffの式のイベント](notes/always-ff-expression-execution.ja.md)は整数の型付きwatchと任意のiffを使い、
 ffのwriterと待機の制限を保ちます。最初の監視登録だけでは本体は実行しません。
 
-即時・遅延即時アサーションに加え、モジュール、インタフェース、program の直下の `assert property`、
+即時・遅延即時アサーションに加え、モジュール、インタフェース、program、チェッカーの直下と手続きの中の `assert property`、
 `assume property`、`cover property`、`cover sequence`、`restrict property` に対応しています。
-クロックは静的な1ビット信号の立ち上がりで、プロパティの中、名前付きのプロパティの中、
+クロックにはどのクロッキングイベントでも使え、プロパティの中、名前付きのプロパティの中、
 `default clocking` のいずれかで与えます。`default disable iff` も使えます。
 シーケンスでは遅延と範囲、繰り返し `[*]`、`[->]`、`[=]`、`and`、`or`、`intersect`、`within`、
 `throughout`、`first_match` を、プロパティでは `not`、`and`、`or`、`implies`、`iff`、含意と
@@ -480,11 +480,11 @@ followed-by、`if`/`else`、`case`、`nexttime`、`always`、`eventually`、`unt
 スコープ内の `default clocking` のイベントを使います。既定の指定もない場合はクロックを明示してください。
 
 名前付きのシーケンスとプロパティは整数型のローカル変数を（初期値の有無を問わず）宣言でき、
-`local input` の引数をとれます。一致の項目でそれに代入し（`(a, x = d)`、`n += d`、`n++`）、
+`local input`、`local output`、`local inout` の引数をとれます。一致の項目でそれに代入し（`(a, x = d)`、`n += d`、`n++`）、
 void の関数、待たないタスク、システムタスクを呼べます。呼び出しは各終点で Reactive に実行します。
-`triggered` と `matched` で同じクロックの名前付きのシーケンスの終点を読めます。output や `ref` の
-ローカルの引数、複数のクロック、非同期の中断、再帰的なプロパティは診断します
-（一覧は [ASSERTION_COVERAGE_SPEC](spec/ASSERTION_COVERAGE_SPEC.ja.md)）。オペランドは Preponed で採取し、
+`triggered` と `matched` で名前付きのシーケンスの終点を読めます。`matched` は別のクロックの終点も読めます。
+プロパティでは、複数のクロック、`accept_on` と `reject_on`、再帰も使えます。診断する形の一覧は
+[ASSERTION_COVERAGE_SPEC](spec/ASSERTION_COVERAGE_SPEC.ja.md) にあります。オペランドは Preponed で採取し、
 `disable iff` は現在値を読みます。アクションは Reactive で実行します。
 `--stats=json` の `assertion.*` で評価回数、通常の成功、空虚な成功、失敗、無効化、未完了の件数を確認できます。
 [スケジューラ](spec/SCHEDULER_SPEC.ja.md)と
@@ -515,13 +515,13 @@ levels、スコープかアサーションのラベルのリストで選びま�
 static プロパティと static メソッドはオブジェクトを構築せずに使えます。特殊化ごとに、そのクラスで宣言した static プロパティをインスタンス間で共有します。
 [クラスオブジェクト](notes/class-source-execution.ja.md)は段階的な構築、型付きフィールド、継承、直接・仮想メソッド、待機するタスク、浅いコピー、受け手の保持に対応します。
 プロパティのビット、範囲、packed メンバーにブロッキング代入できます。`obj.pool[port]` のように固定配列の要素を選んでコンテナのメソッドを呼べます。
-条件を満たす固定次元のないプロパティは、関数に `ref` または `const ref` で渡せます。プロパティへの NBA とイベント配列は未対応です。
+条件を満たす固定次元のないプロパティは、関数に `ref` または `const ref` で渡せます。NBA は整数型と実数型のプロパティに使え、文字列、ハンドル、コンテナ、構造体には使えません。
 手続きによる上書きは、上書き処理と呼び出し先がオブジェクトの状態に依存しなければ、オブジェクトと併用できます。[クラスプロパティの制限](P1_SUPPORT.ja.md#クラスのstaticプロパティと残るオブジェクトの境界)も参照してください。
 
 `weak_reference #(T)` は、オブジェクトを生かし続けずに指します。`get()` はそのオブジェクトを返し、`clear()` の後と、回収がオブジェクトを片付けた後は null を返します（[規則](notes/weak-reference-proposal.ja.md#規則)）。
 
-[明示クロック本体](notes/class-clocked-execution.ja.md)では対応するobject操作を実行できますが、
-トリガー・guard・watchの評価はobjectに依存しない範囲です。
+[明示クロック本体](notes/class-clocked-execution.ja.md)では、対応するオブジェクトの操作を実行できます。
+`always @(...)` は、オブジェクトのプロパティやイベントも待てます。プロパティを待つ `always_ff`、`always` の中でプロパティを読む `iff`、`@*` は未対応です。
 
 通常の解決net、wired net、pull、駆動強度を扱い、ゲート、UDP、6種の方向付きMOSと
 6種の受動スイッチは、記載した端子の形で実行できます。静的なinput/outputの部分ポートには
@@ -723,7 +723,7 @@ OSの終了コードは別のインターフェースで、`--max-time-ok`はコ
 - コンパイル済みモデル向けの`build`・`run <model>`は、予定のインターフェースで、
   現在のサブコマンドではありません。
 
-受動接続のモジュールパスと、[P5 終了の記録](notes/p5-exit.ja.md#left-for-later)が後回しにした形は未対応で、kirimasim は未対応として報告します。
+受動接続のモジュールパスと、[P16 の終了記録](notes/p16-exit.ja.md)に挙げた形は未対応で、kirimasim は未対応として報告します。
 cocotb 2.1.0 では、次のコマンドでクロック、リセット、同期コールバック、パラメータ、メモリ、force・release を Icarus 13.0 と照合できます。Icarus が対応する必要な機構は、
 [P1の範囲](spec/P1_SCOPE.ja.md)に従って引き続きP1の対象であり、段階の分類で除外しません。
 IEEE・Icarusの全機能との同等性は未確認です。[残る機能の一覧](P1_SUPPORT.ja.md#残っている作業と対象範囲)と
@@ -738,7 +738,7 @@ python3 tools/run_cocotb_checks.py --kirimasim build/release/src/driver/kirimasi
 
 ## 機能カバレッジ
 
-covergroup の `sample()` で整数ビンと coverpoint の cross を集計できます。明示ビンがない整数の点は既定で最大 64 ビンに分け、列挙型には各列挙子のビンを作ります。`get_inst_coverage(n, total)` はインスタンスの達成率を返し、達成ビン数と定義ビン数を引数に書き込みます。既定の非マージ設定では `型名::get_coverage(n, total)` が全インスタンスの達成率を重み付き平均し、件数を合計します。
+covergroup の `sample()` で整数と実数のビンと coverpoint の cross を集計できます。明示ビンがない整数の点は既定で最大 64 ビンに分け、列挙型には各列挙子のビンを作ります。`get_inst_coverage(n, total)` はインスタンスの達成率を返し、達成ビン数と定義ビン数を引数に書き込みます。既定の非マージ設定では `型名::get_coverage(n, total)` が全インスタンスの達成率を重み付き平均し、件数を合計します。
 
 `type_option.merge_instances=1` を指定すると、同じ型の各インスタンスが同じビンに記録したヒット数を合計し、しきい値に達したビンを1件として数えます。たとえば、しきい値が2のビンに2つのインスタンスが1回ずつヒットすると、型の集計ではそのビンが達成済みになります。個別の達成率を取得するには `option.get_inst_coverage=1` を指定します。モジュール、インターフェース、クラス内の covergroup に対応し、`with function sample` の引数も渡せます。イベントでも採取でき、同じ時刻に何度起きても、そのたびにその瞬間の値を数えます。
 
