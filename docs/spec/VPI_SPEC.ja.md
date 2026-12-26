@@ -80,7 +80,7 @@ P1 VPI 提案の第 2、3 節の該当箇所に優先します。登録により
 
 ### ハンドルの解放とスコープの走査
 
-システム呼び出しの引数が反映済みのモジュールまたは generate スコープを指す場合、`vpiArgument` でそのスコープのハンドルを取得できます。データ値は持ちません。同じように、静的な配列、構造体、文字列、イベント、クラス変数、仮想インターフェースの全体を渡すと、その宣言のオブジェクトになります（2026-12-24 に改定）。automatic 変数の配列や構造体の全体は未対応です。プリミティブの引数は引き続き未対応です。
+システム呼び出しの引数が反映済みのモジュールまたは generate スコープを指す場合、`vpiArgument` でそのスコープのハンドルを取得できます。データ値は持ちません。同じように、静的な配列、構造体、文字列、イベント、クラス変数、仮想インターフェース、`chandle` の全体を渡すと、その宣言のオブジェクトになります（2026-12-24 と 2026-12-27 に改定）。automatic 変数の配列や構造体の全体は未対応です。プリミティブの引数は引き続き未対応です。
 
 **オブジェクトの同一性（37.2.2、38.3）。** `vpi_compare_objects` は、
 現在の Context で有効な 2 個の参照が、実在する同じオブジェクトを指すときに 1 を返す。
@@ -162,7 +162,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 
 **スライス 3 の範囲。** 提案は、cocotb と UVM が届くオブジェクトをまず確かめるよう求めています。cocotb 2.1.0 の VPI 層（BSD ライセンスの GPI のソース、2026-12-05 に読んだもの）は、スコープの関係を反復してオブジェクトを見つけ、範囲を `vpiRange`、または `vpiLeftRange` と `vpiRightRange` で読み、ベクトルと配列を `vpi_handle_by_index` で添字付けし、ハンドルを 37 章と Annex M の型で分けます。ポート、部分選択、typespec は使いません。UVM は kirimasim の `uvm_hdl` ルーチン（`--uvm-dpi`）を通して設計に届き、それらは名前、サイズ、値、force、release を使います。そのためスライス 3 は、オブジェクトに型を与え、cocotb が使う範囲と反復の関係を加え、`sv_vpi_user.h` を同梱します。ポート、部分選択、`vpi_handle_by_multi_index`、文字列の変数、構造体と共用体のメンバー、typespec、インターフェースとパッケージのスコープは P5 の範囲外で、終了記録に載せます。
 
-**変数の型。** 変数は、宣言したデータ型が与える型を持ちます（37.17、Annex M）。`logic` と `reg` は `vpiLogicVar`（`vpiReg` と同じ番号）、`bit` は `vpiBitVar`、`byte` は `vpiByteVar`、`shortint` は `vpiShortIntVar`、`int` は `vpiIntVar`、`longint` は `vpiLongIntVar`、`integer` は `vpiIntegerVar`、`time` は `vpiTimeVar`、`real` と `realtime` は `vpiRealVar`、`shortreal` は `vpiShortRealVar`、列挙は `vpiEnumVar` です。構造体は `vpiStructVar`、共用体は `vpiUnionVar`、要素が列挙、構造体、共用体の packed 配列は `vpiPackedArrayVar` です（[後述](#構造体共用体packed-配列)）。ビットだけの型は、packed 次元がいくつあっても `vpiLogicVar` か `vpiBitVar` です（2026-12-24 に改定）。タスクと関数の引数も同じ規則に従います。`shortreal` の変数はまだ反映されず、`shortreal` の引数は、このスライスの前と同じく設計のコンパイル時に拒否されます。それらの反映は P5 の範囲外で、終了記録に挙げます。ネットも、データ型から同じ規則でネットの型を持ちます。`logic` は `vpiNet`（`vpiLogicNet`）で、ほかに `vpiIntNet`、`vpiTimeNet`、`vpiEnumNet`、`vpiStructNet` などがあります（37.16、2026-12-24 に改定）。Verilog の互換モードでは、どれも `vpiNet` です。`vpiNet` の列挙にはすべてを含めます。`vpiScalar`、`vpiVector`、`vpiSize`、`vpiSigned` の意味は変わりません。
+**変数の型。** 変数は、宣言したデータ型が与える型を持ちます（37.17、Annex M）。`logic` と `reg` は `vpiLogicVar`（`vpiReg` と同じ番号）、`bit` は `vpiBitVar`、`byte` は `vpiByteVar`、`shortint` は `vpiShortIntVar`、`int` は `vpiIntVar`、`longint` は `vpiLongIntVar`、`integer` は `vpiIntegerVar`、`time` は `vpiTimeVar`、`real` と `realtime` は `vpiRealVar`、`shortreal` は `vpiShortRealVar`、列挙は `vpiEnumVar`、`chandle` は `vpiChandleVar` です。`chandle` の値は VPI では取得できません（2026-12-27 に改定）。構造体は `vpiStructVar`、共用体は `vpiUnionVar`、要素が列挙、構造体、共用体の packed 配列は `vpiPackedArrayVar` です（[後述](#構造体共用体packed-配列)）。ビットだけの型は、packed 次元がいくつあっても `vpiLogicVar` か `vpiBitVar` です（2026-12-24 に改定）。タスクと関数の引数も同じ規則に従います。システムタスク・関数の引数は、`real` と同じように `shortreal` でも渡せます。VPI は、どちらの値も double で扱います（2026-12-27 に改定）。ネットも、データ型から同じ規則でネットの型を持ちます。`logic` は `vpiNet`（`vpiLogicNet`）で、ほかに `vpiIntNet`、`vpiTimeNet`、`vpiEnumNet`、`vpiStructNet` などがあります（37.16、2026-12-24 に改定）。Verilog の互換モードでは、どれも `vpiNet` です。`vpiNet` の列挙にはすべてを含めます。`vpiScalar`、`vpiVector`、`vpiSize`、`vpiSigned` の意味は変わりません。
 
 **配列とその要素。** 変数の unpacked 配列は型 `vpiArrayVar`（`vpiRegArray` と同じ番号）を、ネットの unpacked 配列は `vpiNetArray` を持ちます（36.12.1、C.4.3）。`vpiMemory` は関係としてだけ残ります。`vpi_handle_by_index` や反復から得た要素は、要素型の変数の型（上記）か `vpiNet` を持ちます。`vpiMemoryWord` は関係としてだけ残ります。
 

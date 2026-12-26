@@ -620,6 +620,7 @@ static int managedKind(const sir::Type& type) {
            : type.kind == sir::TypeKind::Event            ? vpiNamedEvent
            : type.kind == sir::TypeKind::Class            ? vpiClassVar
            : type.kind == sir::TypeKind::VirtualInterface ? vpiVirtualInterfaceVar
+           : type.kind == sir::TypeKind::Chandle          ? vpiChandleVar
                                                           : 0;
 }
 kernel::VpiThreads vpiThreads() {

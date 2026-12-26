@@ -2020,9 +2020,8 @@ private:
                 s.returnType.kind != TypeKind::String)
                 error(where, "a watch returns an integral value or a string", s.loc);
             if (s.kind == SubroutineKind::VpiArgument &&
-                (!s.frame.empty() ||
-                 (!isIntegral(s.returnType) && s.returnType.kind != TypeKind::Real &&
-                  s.returnType.kind != TypeKind::String)))
+                (!s.frame.empty() || (!isIntegral(s.returnType) && !isReal(s.returnType) &&
+                                      s.returnType.kind != TypeKind::String)))
                 error(where, "a VPI argument must return a value and use only its caller's frame",
                       s.loc);
             const Owner& o = s.frameOf;
@@ -2426,8 +2425,8 @@ private:
                             error(bw(b), "VPI whole-net capability differs from physical storage",
                                   in.loc);
                     }
-                    if ((!isIntegral(storage) && storage.kind != TypeKind::Real) ||
-                        (storage.kind == TypeKind::Real) != (value.kind == TypeKind::Real))
+                    if ((!isIntegral(storage) && !isReal(storage)) ||
+                        ((isReal(storage) || isReal(value)) && storage.kind != value.kind))
                         error(bw(b), "VPI binding differs from numeric storage", in.loc);
                     if (base.kind == Operand::Kind::Slot && base.id < d_.slots.size() &&
                         ((d_.slots[base.id].kind == SlotKind::Var) !=
@@ -3887,7 +3886,7 @@ private:
                 Type target = s->type;
                 if (s->frame && target.kind == TypeKind::Ref)
                     target = (*body.frame)[ops[0].id].target;
-                if (foreign && !isIntegral(target) && target.kind != TypeKind::Real)
+                if (foreign && !isIntegral(target) && !isReal(target))
                     bad("foreign ref requires scalar numeric storage");
                 const bool single = s->dims->empty() || n == s->dims->size();
                 const Type want =
@@ -5186,10 +5185,9 @@ private:
                         const bool deferred = ops[i].kind == Operand::Kind::Subroutine;
                         if (deferred) {
                             checkWaiter(body, ops[i], SubroutineKind::VpiArgument, bad);
-                        } else if (!isValue(i) ||
-                                   (!isIntegral(ty(i)) && ty(i).kind != TypeKind::Real &&
-                                    !(isContainer(ty(i)) && i + 4 < ops.size() &&
-                                      ops[i + 4].text == "container"))) {
+                        } else if (!isValue(i) || (!isIntegral(ty(i)) && !isReal(ty(i)) &&
+                                                   !(isContainer(ty(i)) && i + 4 < ops.size() &&
+                                                     ops[i + 4].text == "container"))) {
                             bad("unsupported VPI argument type");
                         }
                         const bool unbound =
@@ -6286,6 +6284,7 @@ std::vector<VerifyError> verify(const Design& design) {
             design.slot(object.slot).type.kind != TypeKind::Class &&
             design.slot(object.slot).type.kind != TypeKind::Event &&
             design.slot(object.slot).type.kind != TypeKind::VirtualInterface &&
+            design.slot(object.slot).type.kind != TypeKind::Chandle &&
             design.slot(object.slot).type.kind != TypeKind::String &&
             !isContainer(design.slot(object.slot).type))
             errors.push_back({"foreign objects", "unsupported storage for reflected value"});

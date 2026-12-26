@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VPI gives an instance its default net type, the drive of its unconnected ports, and the library, the cell and the configuration that it is bound to: `vpiDefNetType`, `vpiUnconnDrive`, `vpiDefDelayMode`, `vpiProtected`, `vpiTop`, `vpiLibrary`, `vpiCell` and `vpiConfig` (37.10, 33.7).
 - VPI gives the attributes of every object of the attribute diagram, such as instances, ports, statements, operations and assertions, with `vpiDefAttribute`, `vpiDefFile`, `vpiDefLineNo` and `vpiParent` (37.83). Only nets and variables had them, and `vpiObjTypeVal` gave a string as a vector.
 - VPI gives the definitions of user-defined primitives: `vpiUdpDefn` with its io declarations, the entries of its table and its initial statement (37.36).
+- VPI has variables of type `chandle` as objects, and an application's system task takes a `chandle` and a `shortreal` as an argument (37.17, #420, #421).
 
 ### Fixed
 

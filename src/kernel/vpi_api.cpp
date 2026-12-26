@@ -57,7 +57,7 @@ struct ScopeRow {
 bool sameType(PLI_INT32 relation, const VpiObjectInfo& o) {
     return o.kind == relation && !array(o);
 }
-constexpr std::array<ScopeRow, 62> scopeRows{{
+constexpr std::array<ScopeRow, 63> scopeRows{{
     {vpiPropertyDecl, false, sameType},
     {vpiAssertion, false, sameType},
     {vpiClassDefn, false, sameType},
@@ -68,6 +68,7 @@ constexpr std::array<ScopeRow, 62> scopeRows{{
      [](PLI_INT32, const VpiObjectInfo& o) { return o.kind == vpiNamedEventArray; }},
     {vpiClassVar, false, sameType},
     {vpiVirtualInterfaceVar, false, sameType},
+    {vpiChandleVar, false, sameType},
     {vpiPackage, true, sameType},
     {vpiGenScopeArray, false, sameType},
     {vpiClockingBlock, false, sameType},

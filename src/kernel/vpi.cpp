@@ -371,7 +371,7 @@ VpiValue Vpi::Impl::read(const VpiObjectInfo& info) {
         fail("VPI object has no live value binding");
         return {};
     }
-    present(info, out);
+    present(info.type, out);
     return out;
 }
 /// The value of an object of a slot, from the words of its element.
@@ -386,19 +386,19 @@ VpiValue Vpi::Impl::slotValue(const VpiObjectInfo& info, const std::uint64_t* wo
             out.words[bit / 64].b |= ((words[(b / 64) * stride + 1] >> (b % 64)) & 1U)
                                      << (bit % 64);
     }
-    present(info, out);
+    present(info.type, out);
     return out;
 }
 /// Makes the bits that an object holds the value that VPI has of it.
-void Vpi::Impl::present(const VpiObjectInfo& info, VpiValue& out) {
+void Vpi::Impl::present(const VpiType& type, VpiValue& out) {
     // 7.2.1: a two-state member of a four-state packed structure is converted
     // when it is read, as one of a four-state union is.
-    if (!info.type.four)
+    if (!type.four)
         for (auto& word : out.words)
             word = {word.a & ~word.b, 0};
     // VPI represents floating-point scalar values as doubles. A shortreal
     // variable holds only its IEEE 754 binary32 bits.
-    if (info.type.real && info.type.width == 32) {
+    if (type.real && type.width == 32) {
         const auto bits = static_cast<std::uint32_t>(out.words.front().a);
         const double number = std::bit_cast<float>(bits);
         out.words.front().a = std::bit_cast<std::uint64_t>(number);
@@ -436,13 +436,16 @@ VpiValue Vpi::Impl::read(vpiHandle handle) {
                      : "VPI expression value is unavailable outside its invocation");
             return {};
         }
-        if (!arg->evaluate) return arg->value;
-        // IEEE 1800-2023 37.3.5: every read evaluates the whole expression.
-        VpiValue out{arg->value.type, std::vector<W4>(wide::chunks(arg->value.type.width))};
-        if (!arg->evaluate(arg->context, arg->evaluator, out.words)) {
-            fail("VPI argument evaluation failed");
-            return {};
+        VpiValue out = arg->value;
+        if (arg->evaluate) {
+            // IEEE 1800-2023 37.3.5: every read evaluates the whole expression.
+            out.words.assign(wide::chunks(out.type.width), {});
+            if (!arg->evaluate(arg->context, arg->evaluator, out.words)) {
+                fail("VPI argument evaluation failed");
+                return {};
+            }
         }
+        present(out.type, out);
         return out;
     }
     if (object->kind == Kind::Call) {

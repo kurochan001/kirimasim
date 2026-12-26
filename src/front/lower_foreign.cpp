@@ -622,7 +622,7 @@ bool Lowerer::reflectable(const sir::Type& type) {
     using K = sir::TypeKind;
     return sir::isIntegral(type) || sir::isContainer(type) || type.kind == K::Real ||
            type.kind == K::ShortReal || type.kind == K::Class || type.kind == K::Event ||
-           type.kind == K::VirtualInterface || type.kind == K::String;
+           type.kind == K::VirtualInterface || type.kind == K::String || type.kind == K::Chandle;
 }
 /// The bounds and the kind of a declaration that has a slot; false for one
 /// that no VPI object can stand for.
@@ -711,7 +711,7 @@ std::string Lowerer::wholeObject(const ast::Symbol& symbol) const {
     const auto& type = value->getType();
     if (!isAggregate(type) && !isOverlay(type) && !isDynamicContainer(type) &&
         !type.isAssociativeArray() && !type.isString() && !type.isClass() && !type.isEvent() &&
-        !type.isVirtualInterface())
+        !type.isVirtualInterface() && !type.isCHandle())
         return {};
     const auto slot = slots_.find(value), first = structSlots_.find(value);
     const auto id = slot != slots_.end()          ? slot->second
@@ -805,7 +805,7 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
         constant(sir::s2(32), static_cast<std::uint64_t>(timeScale().precision)).op};
     const auto valued = [](const sir::Type& type) {
         return sir::isIntegral(type) || type.kind == sir::TypeKind::Real ||
-               type.kind == sir::TypeKind::String;
+               type.kind == sir::TypeKind::ShortReal || type.kind == sir::TypeKind::String;
     };
     for (const auto* actual : call.arguments()) {
         if (actual->kind == ast::ExpressionKind::ArbitrarySymbol) {
@@ -904,7 +904,8 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
             value = lowerExpr(*expression);
         } else if (expression != root && variable &&
                    (isAggregate(*expression->type) || isDynamicContainer(*expression->type) ||
-                    expression->type->isAssociativeArray() || expression->type->isClass())) {
+                    expression->type->isAssociativeArray() || expression->type->isClass() ||
+                    expression->type->isCHandle())) {
             // A part that is several values, or a handle: the source tells
             // which it is.
             kind = "container";

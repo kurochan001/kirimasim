@@ -704,6 +704,18 @@ add_test(NAME cli/vpi_calls
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_calls PROPERTIES LABELS Cli TIMEOUT 180)
 
+# IEEE 1800-2023 37.17: variables of type chandle.
+add_test(NAME cli/vpi_chandles
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_chandles_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_chandles PROPERTIES LABELS Cli TIMEOUT 180)
+
+# IEEE 1800-2023 37.42: real and shortreal arguments.
+add_test(NAME cli/vpi_real_arguments
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_real_arguments_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_real_arguments PROPERTIES LABELS Cli TIMEOUT 180)
+
 # IEEE 1800-2023 37.83: the attributes of the source.
 add_test(NAME cli/vpi_attributes
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_attributes_tests.py

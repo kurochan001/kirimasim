@@ -886,6 +886,7 @@ bool prepareVpi() {
         const bool opaque = slot.type.kind == sir::TypeKind::Event ||
                             slot.type.kind == sir::TypeKind::Class ||
                             slot.type.kind == sir::TypeKind::VirtualInterface ||
+                            slot.type.kind == sir::TypeKind::Chandle ||
                             slot.type.kind == sir::TypeKind::String || sir::isContainer(slot.type);
         info.managed = opaque;
         for (const auto& range : declaration.packedRanges)
@@ -905,7 +906,9 @@ bool prepareVpi() {
                                : slot.type.kind == sir::TypeKind::String ? vpiStringVar
                                : slot.type.kind == sir::TypeKind::Event  ? vpiNamedEvent
                                : slot.type.kind == sir::TypeKind::Class  ? vpiClassVar
-                                                                         : vpiVirtualInterfaceVar;
+                               : slot.type.kind == sir::TypeKind::Chandle
+                                   ? vpiChandleVar
+                                   : vpiVirtualInterfaceVar;
         }
         info.kind = slot.dims.empty()                        ? info.elementKind
                     : net                                    ? vpiNetArray

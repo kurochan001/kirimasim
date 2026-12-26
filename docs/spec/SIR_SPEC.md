@@ -1369,8 +1369,8 @@ or dynamic array as an object without a packed value. The value operand of
 one of an activation or of an object is the container itself, which stays
 the actual until the call is over (2026-12-25). An `object`
 argument (2026-12-24) names a static array, structure or string and is
-the reflected object of that name, also a static event, class variable or
-virtual interface. An `empty` argument was left out of the call and a
+the reflected object of that name, also a static event, class variable,
+virtual interface or `chandle` (2026-12-27). An `empty` argument was left out of the call and a
 `null` one is the null handle; both have a one-bit constant as value
 operand and no other data. A `variable-value` is a variable without a
 binding, as a property of an object, an element of a container or an
@@ -1381,7 +1381,7 @@ unsupported value conversion reports a VPI error.
 The value operand may instead name a `vpi-argument` subroutine, with
 `frameOf` the process or subroutine owning the call. Like a watch, it
 uses that live frame. It cannot wait, has no formal parameters and returns
-the argument's value, which is integral, real or a string. The value of a
+the argument's value, which is integral, real, shortreal (2026-12-27) or a string. The value of a
 `variable-value` and a `parameter-value` is always one, and the
 declaration row of the argument gives the bounds and the kind of an
 integral `variable-value`. Unlike a watch it can have side effects. Each
@@ -1407,7 +1407,7 @@ An uppercase direction `I`, `O` or `M` in a DPI signature denotes an input, outp
 
 For an imported DPI-C subroutine with all unpacked dimensions fixed, `r`, `w` and `u` denote input, output and inout arrays (2026-12-22). The operand is an entire array frame with the formal ranges. The same element codes and copy rules apply as for open arrays. For a given C symbol the rank, extent of each fixed dimension, element code and packed width must agree. The driver passes the address of the first element of the normalized data buffer. See RUNTIME_ABI 9.6.
 
-The scope kind of a named foreign object row tells an instance of an interface or a program from one of a module by `Interface` and `Program` (2026-12-24). Older rows give `Module` for all three. An array of events is a slot of event type with dimensions, as before.
+The scope kind of a named foreign object row tells an instance of an interface or a program from one of a module by `Interface` and `Program` (2026-12-24). Older rows give `Module` for all three. An array of events is a slot of event type with dimensions, as before. A row can stand for a slot of type `chandle` too (2026-12-27).
 
 Reflected value parameters carry the identifier of their elaborated constant and a localparam flag in their named foreign object row. They have neither a storage slot nor a scope kind. Older format-1 rows that omit the two fields retain their original meaning.
 

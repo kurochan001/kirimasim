@@ -89,6 +89,7 @@ constexpr bool variableType(int kind) noexcept {
         case vpiStringVar:
         case vpiClassVar:
         case vpiVirtualInterfaceVar:
+        case vpiChandleVar:
         case vpiLongIntVar:
         case vpiIntegerVar:
         case vpiTimeVar:
@@ -864,7 +865,7 @@ struct Vpi::Impl {
     VpiValue read(vpiHandle);
     VpiValue read(const VpiObjectInfo&);
     VpiValue slotValue(const VpiObjectInfo&, const std::uint64_t* words);
-    static void present(const VpiObjectInfo&, VpiValue&);
+    static void present(const VpiType& type, VpiValue& out);
     bool transferArray(vpiHandle, p_vpi_arrayvalue, const PLI_INT32* indices, PLI_UINT32 count,
                        bool writing);
     bool write(const VpiObjectInfo&, const VpiValue&, int flag);
