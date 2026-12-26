@@ -204,6 +204,13 @@ constexpr Arrow arrows[] = {
     {From::Instance, vpiProgramArray, kOne},
     {From::Instance, vpiIndex, kOne | kMany},
     {From::Primitive, vpiPrimTerm, kMany},
+    {From::One, vpiUdpDefn, kOne, vpiUdp},
+    {From::One, vpiUdpDefn, kOne, vpiIODecl},
+    {From::One, vpiUdpDefn, kOne, vpiTableEntry},
+    {From::One, vpiUdpDefn, kOne, vpiInitial},
+    {From::One, vpiIODecl, kMany, vpiUdpDefn},
+    {From::One, vpiTableEntry, kMany, vpiUdpDefn},
+    {From::One, vpiInitial, kOne, vpiUdpDefn},
     {From::Primitive, vpiDelay, kOne},
     {From::Primitive, vpiIndex, kOne | kMany},
     {From::Primitive, vpiPrimitiveArray, kOne},
@@ -706,12 +713,45 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::modelAssertions(vpiHandle refer
     return items;
 }
 
+bool Vpi::Impl::tableEntryValue(const Object& entry, s_vpi_value& value) {
+    if (value.format != vpiStringVal && value.format != vpiVectorVal) {
+        fail("a table entry gives only vpiStringVal and vpiVectorVal");
+        return false;
+    }
+    const auto written = modelText(entry, vpiDecompile).value_or(std::string{});
+    if (value.format == vpiStringVal) {
+        values.text = written;
+        value.value.str = values.text.data();
+        return true;
+    }
+    // Two characters for each symbol, the second one NUL unless it is an edge
+    // with two values, and four symbols in an element from aval's upper half.
+    values.vector.clear();
+    std::size_t symbols = 0;
+    for (std::size_t at = 0; at < written.size(); ++at) {
+        std::uint32_t symbol = static_cast<unsigned char>(written[at]) * 256U;
+        if (written[at] == ' ' || written[at] == ':') continue;
+        if (written[at] == '(') {
+            symbol = static_cast<unsigned char>(written[at + 1]) * 256U +
+                     static_cast<unsigned char>(written[at + 2]);
+            at += 3;
+        }
+        if (symbols % 4 == 0) values.vector.push_back({});
+        auto& to = values.vector.back();
+        const auto place = symbol << (symbols % 2 == 0 ? 16 : 0);
+        (symbols % 4 < 2 ? to.aval : to.bval) |= static_cast<PLI_UINT32>(place);
+        ++symbols;
+    }
+    value.value.vector = values.vector.data();
+    return true;
+}
 std::vector<vpiHandle> Vpi::Impl::modelAll(PLI_INT32 type) {
-    // 37.31, 37.34: from NULL, the classes and the constraints that they define.
+    // 37.31, 37.34, 37.36: from NULL, the classes, the constraints that they
+    // define and the definitions of the primitives.
     std::vector<vpiHandle> items;
     for (std::uint32_t row = 0; row < model.size(); ++row)
         if (model[row].type == type &&
-            (type == vpiClassDefn ||
+            (type == vpiClassDefn || type == vpiUdpDefn ||
              (model[row].scope < model.size() && model[model[row].scope].type == vpiClassDefn)))
             items.push_back(modelHandle(row));
     return items;

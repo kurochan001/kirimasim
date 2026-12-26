@@ -8044,8 +8044,8 @@ MUTANTS = [
      "(kind == vpiVirtualInterfaceVar && info.kind == vpiClassDefn) ||",
      ""),
     ("VPI classes: the constraints of specializations come from NULL too", "src/kernel/vpi_model.cpp",
-     "(type == vpiClassDefn ||\n",
-     "(true || type == vpiClassDefn ||\n"),
+     "(type == vpiClassDefn || type == vpiUdpDefn ||\n",
+     "(true || type == vpiClassDefn || type == vpiUdpDefn ||\n"),
     ("VPI classes: the members of a class have no name to look up", "src/kernel/vpi_model.cpp",
      "if (!member && type != vpiClassDefn &&",
      "if ((!member || type != vpiClassDefn) && type != vpiClassDefn &&"),
@@ -10601,6 +10601,19 @@ MUTANTS = [
     # Annex E (O16, #416).
     ("front: a delay mode is ignored without a word", "src/front/lower.cpp",
      'case S::DelayModePathDirective: return "delay_mode_path";', ""),
+    # The definitions of user-defined primitives (37.36, 38.15).
+    ("front: an edge of a table is two symbols", "src/front/object_model.cpp",
+     'std::string(edge->second.rawText()) + ")", 1);',
+     'std::string(edge->second.rawText()) + ")", 2);'),
+    ("front: each instance has a definition of its own", "src/front/object_model.cpp",
+     "known = udps_.find(&symbol); known != udps_.end())",
+     "known = udps_.find(&symbol); false && known != udps_.end())"),
+    ("VPI: the characters of a symbol change places", "src/kernel/vpi_model.cpp",
+     "static_cast<unsigned char>(written[at]) * 256U;", "static_cast<unsigned char>(written[at]);"),
+    ("VPI: a table entry fills bval first", "src/kernel/vpi_model.cpp",
+     "(symbols % 4 < 2 ? to.aval : to.bval)", "(symbols % 4 < 2 ? to.bval : to.aval)"),
+    ("VPI: a combinational primitive is written", "src/kernel/vpi_api.cpp",
+     "vpi_get(vpiPrimType, handle) != vpiSeqPrim", "target.kind != vpiUdp"),
 ]
 
 

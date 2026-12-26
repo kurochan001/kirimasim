@@ -207,6 +207,9 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 | インスタンスやプリミティブの配列 | `vpiLeftRange`、`vpiRightRange`、`vpiDelay`、接続のリストの `vpiExpr` | `vpiRange` と、型ごとの要素 | 37.11、37.35 |
 | プリミティブ | `vpiDelay`、`vpiIndex`、それを含む配列 | `vpiPrimTerm` | 37.35 |
 | プリミティブの端子 | `vpiExpr`、`vpiPrimitive`、`vpiGate`、`vpiSwitch`、`vpiUdp` | | 37.35 |
+| ユーザー定義プリミティブ | `vpiUdpDefn` | | 37.36 |
+| その定義 | `vpiInitial` | `vpiIODecl`、`vpiTableEntry` | 37.36 |
+| 定義の io 宣言、表の行、initial 文 | `vpiUdpDefn` | | 37.36 |
 | `vpiContAssign` | `vpiLhs`、`vpiRhs`、`vpiDelay` | `vpiBit` | 37.47 |
 | プロセス、タスク、関数 | `vpiStmt` | | 37.41、37.60 |
 | `vpiBegin`、`vpiNamedBegin`、`vpiFork`、`vpiNamedFork` | | `vpiStmt` とブロックの宣言 | 37.12、37.61 |
@@ -241,6 +244,8 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 **タスク、関数、パッケージ（37.10、37.41）。** モジュール、generate ブロック、パッケージが宣言するすべてのタスクと関数を、呼び出しの有無によらず返します。`vpi_iterate(vpiTaskFunc, scope)` は両方を返します。`vpi_iterate(vpiInstance, NULL)` は、最上位のインスタンスの後にパッケージを返します。パッケージの完全な名前は `::` で終わり、`vpi_handle_by_name` は付けても付けなくても受け付けます。コンパイル単位のスコープは「[スコープ](#スコープ)」に従います。
 
 **インスタンスの指示子と束縛（37.10、33.7）。** モジュール、インターフェース、プログラム、パッケージの `vpiDefNetType` は、定義が始まる位置で効いている既定のネット型を返します。`` `default_nettype none `` の後では `vpiNone` です。`vpiUnconnDrive` も同じように `vpiPull0`、`vpiPull1`、`vpiHighZ` のどれかを返します。附属書 E の指示子は適用しないので（UNSPECIFIED_BEHAVIOR.md の O16）、`vpiDefDelayMode` はいつも `vpiDelayModeNone` です。暗号化されたソースは読まないので、`vpiProtected` は 0 です。`vpiTop` は、最上位のインスタンスだけで 1 です。`vpiLibrary` と `vpiCell` は、インスタンスが束縛されたライブラリとセルの名前で、`%l` が表示するものと同じです。`vpiConfig` は、束縛を決めた構成の `library.cell` の名前で、なければ NULL です（2026-12-27 に追加）。
+
+**ユーザー定義プリミティブの定義（37.36、38.15）。** `vpi_iterate(vpiUdpDefn, NULL)` は、設計にインスタンスのある定義を返します。オブジェクトは、一つの定義のすべてのインスタンスに一つです。表の行は、`vpiStringVal` では、ソースに書いたとおりの記号を返します。記号の間は空白一つ、部分の間は ` : ` で、`(01) ? : 0 : 1` のようになります。`vpiVectorVal` では、記号の文字を返します。記号ごとに 2 バイトで、2 つの値で書いたエッジでなければ 2 バイト目は NUL です。一つの要素に、`aval` の上半分から `bval` の下半分まで、4 つの記号が入ります。ほかの形式はエラーです。定義の名前は `vpiDefName` です。`vpiInitial` は initial 文です。出力の宣言の中の初期値（`output reg q = 1`）は含みません。ゲート、スイッチ、組み合わせ回路のプリミティブへの `vpi_put_value` は、そのことを述べるエラーです（38.34、2026-12-27 に追加）。
 
 **遅延（38.10）。** 継続的代入、プリミティブ、遅延制御の `vpi_get_delays` は、定数の遅延を書いたとおり、立ち上がり、立ち下がり、ターンオフの順に返します。`vpi_put_delays` はエラーです。宣言に遅延のあるネットは、その遅延の式を `vpiDelay` で返します（37.16）。継続的代入のビットは、代入の遅延の式を返します（37.47）。
 

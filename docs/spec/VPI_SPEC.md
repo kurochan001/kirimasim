@@ -248,6 +248,9 @@ With VPI reflection enabled, a module or generate scope exposes its directly dec
 | An array of instances or primitives | `vpiLeftRange`, `vpiRightRange`, `vpiDelay`; `vpiExpr`, the list of its connections | `vpiRange`, and its elements by their type | 37.11, 37.35 |
 | A primitive | `vpiDelay`, `vpiIndex`, the array that holds it | `vpiPrimTerm` | 37.35 |
 | A terminal of a primitive | `vpiExpr`, `vpiPrimitive`, `vpiGate`, `vpiSwitch`, `vpiUdp` | | 37.35 |
+| A user-defined primitive | `vpiUdpDefn` | | 37.36 |
+| The definition of one | `vpiInitial` | `vpiIODecl`, `vpiTableEntry` | 37.36 |
+| An io declaration, a table entry or the initial statement of a definition | `vpiUdpDefn` | | 37.36 |
 | `vpiContAssign` | `vpiLhs`, `vpiRhs`, `vpiDelay` | `vpiBit` | 37.47 |
 | A process, a task or a function | `vpiStmt` | | 37.41, 37.60 |
 | `vpiBegin`, `vpiNamedBegin`, `vpiFork`, `vpiNamedFork` | | `vpiStmt`, and the declarations of the block | 37.12, 37.61 |
@@ -282,6 +285,8 @@ Every object also gives its `vpiScope`, `vpiModule` and `vpiInstance`, and a sta
 **Tasks, functions and packages (37.10, 37.41).** Every task and function that a module, a generate block or a package declares is given, called or not. `vpi_iterate(vpiTaskFunc, scope)` gives both kinds. `vpi_iterate(vpiInstance, NULL)` gives the packages after the top-level instances. The full name of a package ends with `::`, and `vpi_handle_by_name` takes it with and without. For the compilation unit scope, see ["Scopes"](#scopes).
 
 **Directives and the binding of an instance (37.10, 33.7).** `vpiDefNetType` of a module, an interface, a program or a package gives the default net type in force where its definition begins, `vpiNone` after `` `default_nettype none ``. `vpiUnconnDrive` gives `vpiPull0`, `vpiPull1` or `vpiHighZ` in the same way. `vpiDefDelayMode` is always `vpiDelayModeNone`, as the directives of Annex E are not applied (UNSPECIFIED_BEHAVIOR.md, O16), and `vpiProtected` is 0, as no encrypted source is read. `vpiTop` is 1 for a top-level instance only. `vpiLibrary` and `vpiCell` name the library and the cell that an instance is bound to, which `%l` prints as well. `vpiConfig` is the `library.cell` name of the configuration that controls the binding, and NULL without one (added 2026-12-27).
+
+**Definitions of user-defined primitives (37.36, 38.15).** `vpi_iterate(vpiUdpDefn, NULL)` gives the definitions that the design has instances of, one object for all instances of a definition. A row of the table gives its symbols as the source writes them with `vpiStringVal`, one blank between two symbols and ` : ` between the parts, as in `(01) ? : 0 : 1`. With `vpiVectorVal` it gives their characters: two bytes for each symbol, the second NUL unless the symbol is an edge written with two values, and four symbols in an element, from the upper half of `aval` to the lower half of `bval`. Every other format is an error. The name of a definition is its `vpiDefName`. `vpiInitial` is the initial statement; an initial value in the declaration of the output (`output reg q = 1`) is none. `vpi_put_value` to a gate, a switch or a combinational primitive is an error that says so (38.34; added 2026-12-27).
 
 **Delays (38.10).** `vpi_get_delays` on a continuous assignment, a primitive or a delay control gives the delays as written, in the order rise, fall, turn-off, when they are constant. `vpi_put_delays` on them is an error. A net with a delay in its declaration gives the expression of this delay by `vpiDelay` (37.16), and a bit of a continuous assignment that of the assignment (37.47).
 

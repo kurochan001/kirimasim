@@ -642,7 +642,8 @@ vpiHandle iterate(PLI_INT32 kind, vpiHandle parent, Edition edition) {
         if (source && source->kind == Kind::Model && !modelled) return unsupported();
         if (modelled) {
             iterator.items = *modelled;
-        } else if (!source && (kind == vpiClassDefn || kind == vpiConstraint)) {
+        } else if (!source &&
+                   (kind == vpiClassDefn || kind == vpiConstraint || kind == vpiUdpDefn)) {
             iterator.items = h.modelAll(kind);
         } else if (kind == vpiUserSystf && !source) {
             for (const auto& routine : h.routines)
@@ -1783,6 +1784,11 @@ extern "C" void vpi_get_value(vpiHandle handle, p_vpi_value value) {
                 value->value.str = h.values.text.data();
                 return 0;
             }
+        if (const auto* source = h.get(handle);
+            value && source && source->info.kind == vpiTableEntry) {
+            if (!h.tableEntryValue(*source, *value)) value->format = vpiSuppressVal;
+            return 0;
+        }
         if (const auto row = value ? h.computed(handle) : std::nullopt) {
             // One evaluation for each request, whatever the format (37.3.5).
             auto now = h.evaluate(*row);
@@ -2026,6 +2032,13 @@ extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_ti
         if (h.errorPending) return vpiHandle{};
         if (target.overlaid) {
             h.fail("an unpacked structure or union has no value of its own");
+            return vpiHandle{};
+        }
+        if (kirimasim::kernel::primitiveType(target.kind) &&
+            vpi_get(vpiPrimType, handle) != vpiSeqPrim) {
+            h.fail(target.kind == vpiUdp
+                       ? "vpi_put_value writes a sequential UDP, not a combinational one"
+                       : "vpi_put_value does not write a gate or a switch");
             return vpiHandle{};
         }
         if (target.kind == vpiUdp && (mode != vpiNoDelay || returnEvent)) {

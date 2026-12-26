@@ -462,6 +462,8 @@ SAME(Column, vpiColumn);
 SAME(EndLine, vpiEndLine);
 SAME(EndColumn, vpiEndColumn);
 SAME(NoDirection, vpiNoDirection);
+SAME(UdpDefn, vpiUdpDefn);
+SAME(TableEntry, vpiTableEntry);
 SAME(DPIPure, vpiDPIPure);
 SAME(DPIContext, vpiDPIContext);
 SAME(DPICStr, vpiDPICStr);

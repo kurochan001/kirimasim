@@ -692,6 +692,12 @@ add_test(NAME cli/vpi_instances
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_instances PROPERTIES LABELS Cli TIMEOUT 180)
 
+# IEEE 1800-2023 37.36: the definitions of user-defined primitives.
+add_test(NAME cli/vpi_primitives
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_primitives_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_primitives PROPERTIES LABELS Cli TIMEOUT 180)
+
 add_test(NAME cli/vpi_next_time
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_next_time_tests.py
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})

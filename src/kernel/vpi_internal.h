@@ -407,6 +407,9 @@ struct Vpi::Impl {
     /// One of the like objects that a row stands for, such as a bit.
     vpiHandle modelCopy(std::uint32_t row, vpiHandle owner, std::uint32_t position);
     // Structures, unions and packed arrays (vpi_aggregate.cpp).
+    /// A row of the table of a primitive, as text or as the characters of its
+    /// symbols (37.36, 38.15).
+    bool tableEntryValue(const Object&, s_vpi_value&);
     /// The row of the typespec of an object, UINT32_MAX without one.
     std::uint32_t typeOf(vpiHandle);
     /// That of the type without its leftmost dimension.

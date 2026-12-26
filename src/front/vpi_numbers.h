@@ -16,9 +16,10 @@ inline constexpr N Always = 1, AssignStmt = 2, Assignment = 3, Begin = 4, Case =
                    NullStmt = 38, Operation = 39, Parameter = 41, PartSelect = 42, PrimTerm = 46,
                    Reg = 48, Release = 50, Repeat = 51, RepeatControl = 52, Switch = 55,
                    SysFuncCall = 56, SysTaskCall = 57, Task = 59, TaskCall = 60, Udp = 65,
-                   VarSelect = 68, Wait = 69, While = 70, BitSelect = 106, GateArray = 111,
-                   ModuleArray = 112, Range = 115, SwitchArray = 117, UdpArray = 118,
-                   ContAssignBit = 128, IndexedPartSelect = 130, GenScope = 134, GenVar = 135;
+                   UdpDefn = 66, TableEntry = 58, VarSelect = 68, Wait = 69, While = 70,
+                   BitSelect = 106, GateArray = 111, ModuleArray = 112, Range = 115,
+                   SwitchArray = 117, UdpArray = 118, ContAssignBit = 128, IndexedPartSelect = 130,
+                   GenScope = 134, GenVar = 135;
 inline constexpr N Package = 600, Interface = 601, Program = 602, InterfaceArray = 603,
                    ProgramArray = 604, EnumConst = 634, MethodFuncCall = 648, MethodTaskCall = 649,
                    DoWhile = 670, OrderedWait = 671, WaitFork = 672, DisableFork = 673,

@@ -331,6 +331,7 @@ private:
     /// The assertions by the blocks that slang makes of their labels, and the
     /// rows that arguments have for such blocks.
     std::map<const ast::Symbol*, Row> labels_;
+    std::map<const ast::PrimitiveSymbol*, Row> udps_;  ///< The definitions of the primitives.
     /// What an export declaration names (35.7).
     std::map<const ast::Symbol*, const ast::Compilation::DPIExport*> exports_;
     std::vector<std::pair<Row, const ast::Symbol*>> named_;
@@ -3036,6 +3037,83 @@ private:
         if (tested != nullptr) link(term, vpi::ConditionR, expression(*tested, scope));
         return term;
     }
+    /// 37.36: the definition of a user-defined primitive, one for all instances.
+    Row primitiveDefinition(const ast::PrimitiveSymbol& symbol) {
+        if (const auto known = udps_.find(&symbol); known != udps_.end()) return known->second;
+        const auto row = make(vpi::UdpDefn, symbol.location, kNoRow);
+        udps_.emplace(&symbol, row);
+        text(row, vpi::DefName, std::string(symbol.name));
+        number(row, vpi::Size, static_cast<std::int64_t>(symbol.ports.size()) - 1);
+        number(row, vpi::PrimType, symbol.isSequential ? vpi::SeqPrim : vpi::CombPrim);
+        number(row, vpi::Protected, 0);
+        const auto part = [&](vpi::N type, slang::SourceLocation at) {
+            const auto made = make(type, at, row);
+            link(row, 0, made);
+            link(made, 0, row);
+            return made;
+        };
+        for (const auto* port : symbol.ports) {
+            const auto made = part(vpi::IODecl, port->location);
+            rows_[made].name = port->name;
+            number(made, vpi::Direction,
+                   port->direction == ast::PrimitivePortDirection::In ? vpi::Input : vpi::Output);
+            shaped(made, port->getType());
+        }
+        const auto& body = symbol.getSyntax()->as<slang::syntax::UdpDeclarationSyntax>().body;
+        for (const auto* entry : body->entries) {
+            const auto made = part(vpi::TableEntry, entry->getFirstToken().location());
+            const auto [symbols, written] = tableEntry(*entry);
+            number(made, vpi::Size, symbols);
+            text(made, vpi::Decompile, written);
+        }
+        if (body->initialStmt != nullptr) {
+            const auto& given = *body->initialStmt;
+            const auto at = given.getFirstToken().location();
+            const auto made = part(vpi::Initial, at);
+            const auto set = make(vpi::Assignment, given.name.location(), made);
+            number(set, vpi::OpType, vpi::AssignmentOp);
+            number(set, vpi::Blocking, 1);
+            const auto& output = *symbol.ports.front();
+            const auto target = make(typeOfVariable(output.getType()), output.location, row);
+            rows_[target].name = output.name;
+            shaped(target, output.getType());
+            link(set, vpi::Lhs, target);
+            const ast::ASTContext context(symbol, ast::LookupLocation::max);
+            link(set, vpi::Rhs, expression(ast::Expression::bind(*given.value, context), made));
+            link(made, 0, set);
+        }
+        return row;
+    }
+    /// How many symbols a row of a table has, and the row as the source writes
+    /// it, with a blank between two symbols. An edge is one symbol (29.3.6).
+    static std::pair<int, std::string> tableEntry(const slang::syntax::UdpEntrySyntax& entry) {
+        std::pair<int, std::string> made;
+        const auto add = [&](std::string_view written, int symbols) {
+            made.first += symbols;
+            if (!made.second.empty()) made.second += ' ';
+            made.second += written;
+        };
+        const auto field = [&](const slang::syntax::UdpFieldBaseSyntax* given) {
+            if (given == nullptr) return;
+            if (const auto* edge = given->as_if<slang::syntax::UdpEdgeFieldSyntax>()) {
+                const std::string before(edge->first.rawText());
+                add("(" + before + std::string(edge->second.rawText()) + ")", 1);
+            } else
+                // Symbols without a blank between them can be one token.
+                for (const char c :
+                     given->as<slang::syntax::UdpSimpleFieldSyntax>().field.rawText())
+                    add({&c, 1}, 1);
+        };
+        for (const auto* input : entry.inputs)
+            field(input);
+        add(":", 0);
+        if (entry.current != nullptr) {
+            field(entry.current);
+            add(":", 0);
+        }
+        field(entry.next);
+        return made;
+    }
     /// `element` is the full name that slang does not give to an element of an
     /// array of primitives.
     Row primitive(const ast::PrimitiveInstanceSymbol& symbol, Row scope, std::string element = {}) {
@@ -3094,6 +3172,7 @@ private:
             link(row, 0, terminal);
         }
         number(row, vpi::Size, inputs);
+        if (user) link(row, 0, primitiveDefinition(definition));
         return row;
     }
     // 37.11: an array holds its elements, and each element its index.
