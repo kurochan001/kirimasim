@@ -1,0 +1,119 @@
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+name: Acceptance of 0.7.4
+
+# The Linux archive of run 52001092371, before the release.
+on:
+  push:
+    branches: [ci/accept-0.7.4]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  accept:
+    name: accept (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x86_64
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: v0.7.4
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download the built archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive-linux-x86_64
+          path: dist
+          run-id: 52001092371
+          github-token: ${{ github.token }}
+
+      - name: Show the sum
+        run: sha256sum dist/*
+
+      - name: Run the release
+        run: |
+          VERSION="${TAG#v}"
+          ROOT="kirimasim-$VERSION-${{ matrix.platform }}"
+          EXE="dist/$ROOT/bin/kirimasim"
+          EXAMPLE="dist/$ROOT/share/kirimasim/examples/user_manual"
+          tar -xzf "dist/$ROOT.tar.gz" -C dist
+          "$EXE" --version | tee version.txt
+          grep -q "^kirimasim $VERSION " version.txt
+          "$EXE" --top=tb -I "$EXAMPLE/include" \
+            "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv" > vm.txt
+          grep -q '^width=4 cycles=4$' vm.txt
+          grep -q '^t=50 ns q=4$' vm.txt
+          "$EXE" --tier=native --top=tb -I "$EXAMPLE/include" \
+            "$EXAMPLE/counter.sv" "$EXAMPLE/tb.sv" > native.txt
+          grep -q '^t=50 ns q=4$' native.txt
+
+      # The table names the points that the simulator of the archive counts:
+      # each statement and arm of the design has a row in both.
+      - name: Write a target table
+        run: |
+          BIN="$PWD/dist/kirimasim-${TAG#v}-${{ matrix.platform }}/bin"
+          mkdir targets
+          cd targets
+          cat > dut.sv <<'END'
+          module dut(input logic clk, en, output logic q = 1'b0);
+            always_ff @(posedge clk)
+              if (en) q <= 1'b1;
+          endmodule
+          END
+          "$BIN/unr-targets" dut clk dut.sv > table.json
+          "$BIN/kirimasim" --top=dut --code-coverage=line,branch --coverage=c.json dut.sv
+          python3 - <<'END'
+          import json
+          rows = json.load(open("table.json"))["targets"]
+          table = {(r["kind"], r["line"], r["column"], r["ordinal"], r["arm"]) for r in rows}
+          rows = json.load(open("c.json"))["code"]["points"]
+          points = {(r["kind"], *r["source"][1:], r["ordinal"], r["arm"]) for r in rows}
+          assert len(table) == 4 and table <= points, (table, points)
+          END
+          # A design outside the subset gives no table.
+          status=0
+          "$BIN/unr-targets" dut q dut.sv > refused.json || status=$?
+          test "$status" = 2
+          test ! -s refused.json
+
+      # A library that calls the functions of svdpi.h finds them in the
+      # executable (IEEE 1800-2023 35.5.6.1 and Annex H; #289).
+      - name: Load a DPI-C library
+        run: |
+          ROOT="$PWD/dist/kirimasim-${TAG#v}-${{ matrix.platform }}"
+          mkdir dpi
+          cd dpi
+          cat > total.c <<'END'
+          #include "svdpi.h"
+          int total(const svOpenArrayHandle a) {
+              int sum = 0;
+              for (int i = svLow(a, 1); i <= svHigh(a, 1); i++)
+                  sum += *(const int*)svGetArrElemPtr1(a, i);
+              return sum;
+          }
+          END
+          cat > t.sv <<'END'
+          module t;
+            import "DPI-C" function int total(input int a[]);
+            int a[3] = '{1, 2, 3};
+            initial $display("total=%0d", total(a));
+          endmodule
+          END
+          if [ "$(uname)" = Darwin ]; then
+            cc -shared -undefined dynamic_lookup -I"$ROOT/include" -o libtotal.dylib total.c
+          else
+            cc -shared -fPIC -I"$ROOT/include" -o libtotal.so total.c
+          fi
+          for tier in vm native; do
+            "$ROOT/bin/kirimasim" --tier=$tier --top=t -sv_lib ./libtotal t.sv > $tier.txt
+            grep -q '^total=6$' $tier.txt
+          done
+
