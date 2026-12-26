@@ -662,6 +662,12 @@ add_test(NAME cli/vpi_argument_declaration
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_argument_declaration PROPERTIES LABELS Cli TIMEOUT 180)
 
+# IEEE 1800-2023 38.9, 38.15, 38.34: what the literal arguments of a call are.
+add_test(NAME cli/vpi_literals
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_literal_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_literals PROPERTIES LABELS Cli TIMEOUT 180)
+
 add_test(NAME cli/vpi_next_time
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_next_time_tests.py
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})

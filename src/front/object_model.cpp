@@ -183,6 +183,23 @@ const ast::Expression& chosenFrom(const ast::Expression& select, const ast::Expr
     return *inner;
 }
 }  // namespace
+std::int32_t literalKind(const ast::Expression& e) {
+    using E = ast::ExpressionKind;
+    using L = slang::LiteralBase;
+    if (e.kind == E::UnbasedUnsizedIntegerLiteral) return vpi::BinaryConst;
+    if (e.kind == E::RealLiteral) return vpi::RealConst;
+    if (e.kind == E::TimeLiteral) return vpi::TimeConst;
+    if (e.kind != E::IntegerLiteral) return 0;
+    const auto* based =
+        e.syntax ? e.syntax->as_if<slang::syntax::IntegerVectorExpressionSyntax>() : nullptr;
+    switch (based ? based->base.numericFlags().base() : L::Decimal) {
+        case L::Binary: return vpi::BinaryConst;
+        case L::Octal: return vpi::OctConst;
+        case L::Hex: return vpi::HexConst;
+        case L::Decimal: break;
+    }
+    return vpi::DecConst;
+}
 
 class ObjectModel {
 public:
@@ -1140,21 +1157,6 @@ private:
             if (operand != nullptr) link(row, vpi::Operand, expression(*operand, scope));
         return row;
     }
-    static vpi::N constantBase(const ast::Expression& e) {
-        if (e.syntax == nullptr ||
-            e.syntax->kind != slang::syntax::SyntaxKind::IntegerVectorExpression)
-            return vpi::DecConst;
-        using L = slang::LiteralBase;
-        switch (e.syntax->as<slang::syntax::IntegerVectorExpressionSyntax>()
-                    .base.numericFlags()
-                    .base()) {
-            case L::Binary: return vpi::BinaryConst;
-            case L::Octal: return vpi::OctConst;
-            case L::Hex: return vpi::HexConst;
-            case L::Decimal: break;
-        }
-        return vpi::DecConst;
-    }
     Row constant(vpi::N kind, sir::ConstId value, std::string spelling, slang::SourceLocation at,
                  Row scope) {
         const auto row = make(vpi::Constant, at, scope);
@@ -1464,7 +1466,7 @@ private:
                                        ? e.as<ast::IntegerLiteral>().getValue()
                                        : e.as<ast::UnbasedUnsizedIntegerLiteral>().getValue();
                 const auto row = constant(
-                    e.kind == E::IntegerLiteral ? constantBase(e) : vpi::N(vpi::BinaryConst),
+                    literalKind(e),
                     l_.constantFrom(slang::ConstantValue(value), l_.typeOf(*e.type, at), at)
                         .op.asConst(),
                     decompile(e), at, scope);
@@ -1476,7 +1478,7 @@ private:
                 const auto value = e.kind == E::RealLiteral ? e.as<ast::RealLiteral>().getValue()
                                                             : e.as<ast::TimeLiteral>().getValue();
                 return constant(
-                    e.kind == E::RealLiteral ? vpi::N(vpi::RealConst) : vpi::N(vpi::TimeConst),
+                    literalKind(e),
                     l_.realConstant(sir::Type{sir::TypeKind::Real, 0}, value).op.asConst(),
                     decompile(e), at, scope);
             }

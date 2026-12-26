@@ -17,6 +17,7 @@
 #include "slang/ast/symbols/SubroutineSymbols.h"
 #include "slang/ast/types/NetType.h"
 #include "slang/syntax/AllSyntax.h"
+#include "vpi_numbers.h"
 #include <algorithm>
 namespace kirimasim::front {
 namespace {
@@ -742,6 +743,19 @@ bool inObject(const ast::Expression& expression) {
         at = base;
     }
 }
+/// The access kind of a literal argument (SIR_SPEC.md, "VPI argument
+/// evaluation"), from literalKind.
+std::string_view literalAccess(std::int32_t kind) {
+    switch (kind) {
+        case vpi::DecConst: return "decimal-literal";
+        case vpi::BinaryConst: return "binary-literal";
+        case vpi::OctConst: return "octal-literal";
+        case vpi::HexConst: return "hex-literal";
+        case vpi::RealConst: return "real-literal";
+        case vpi::TimeConst: return "time-literal";
+        default: return "string-literal";
+    }
+}
 }  // namespace
 std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
                                              slang::SourceLocation sl) {
@@ -953,10 +967,8 @@ std::optional<Val> Lowerer::lowerForeignCall(const ast::CallExpression& call,
             kind = "parameter";
             spelling = foreignPath(*symbol);
             value = lowerExpr(*actual);
-        } else if (expression->kind == E::StringLiteral || expression->kind == E::IntegerLiteral ||
-                   expression->kind == E::RealLiteral ||
-                   expression->kind == E::UnbasedUnsizedIntegerLiteral) {
-            if (expression->kind == E::StringLiteral) kind = "string-literal";
+        } else if (expression->kind == E::StringLiteral || literalKind(*expression) != 0) {
+            kind = literalAccess(literalKind(*expression));
             value = lowerExpr(*actual);
         } else {
             // 37.42: lowering the argument into the caller would evaluate

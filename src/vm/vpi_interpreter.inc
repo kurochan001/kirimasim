@@ -90,9 +90,15 @@ static void argumentMetadata(kernel::VpiArgument& arg, const std::string& kind) 
     } else if (kind == "parameter-value") {
         arg.kind = vpiParameter;
         arg.constantType = vpiStringConst;
-    } else if (kind == "string-literal") {
+    } else if (kind.ends_with("-literal")) {
         arg.kind = vpiConstant;
-        arg.constantType = vpiStringConst;
+        arg.constantType = kind == "string-literal"    ? vpiStringConst
+                           : kind == "decimal-literal" ? vpiDecConst
+                           : kind == "octal-literal"   ? vpiOctConst
+                           : kind == "hex-literal"     ? vpiHexConst
+                           : kind == "real-literal"    ? vpiRealConst
+                           : kind == "time-literal"    ? vpiTimeConst
+                                                       : vpiBinaryConst;
     } else if (kind == "parameter" || kind == "value") {
         arg.kind = kind == "parameter" ? vpiParameter : vpiConstant;
         arg.constantType = arg.value.type.real ? vpiRealConst : vpiBinaryConst;

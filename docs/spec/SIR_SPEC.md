@@ -1359,7 +1359,10 @@ For an unbound value the kind can also identify a `string-literal`,
 `parameter`, `system-function`, `function`, `operation` or `select`.
 The name preserves the declared path or routine name where applicable.
 An integral string literal retains its bytes and has constant kind
-`vpiStringConst`. A `container` argument may describe a string, queue
+`vpiStringConst`. A number is a `decimal-literal`, `binary-literal`,
+`octal-literal`, `hex-literal`, `real-literal` or `time-literal`, whose
+constant kind VPI_SPEC.md gives under "Constants" (2026-12-27). The kind
+`value` of older designs reads as a binary or a real one. A `container` argument may describe a string, queue
 or dynamic array as an object without a packed value. The value operand of
 one of an activation or of an object is the container itself, which stays
 the actual until the call is over (2026-12-25). An `object`

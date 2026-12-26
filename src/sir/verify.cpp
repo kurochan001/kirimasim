@@ -5209,7 +5209,12 @@ private:
                                                 access == "function" || access == "operation" ||
                                                 access == "select" || access == "variable-value" ||
                                                 access == "parameter-value";
-                        const bool literal = access == "string-literal" || access == "parameter" ||
+                        const bool real = access == "real-literal" || access == "time-literal";
+                        const bool bits = access == "string-literal" ||
+                                          access == "decimal-literal" ||
+                                          access == "binary-literal" || access == "octal-literal" ||
+                                          access == "hex-literal";
+                        const bool literal = real || bits || access == "parameter" ||
                                              access == "container" || access == "scope" ||
                                              access == "object" || access == "empty" ||
                                              access == "null";
@@ -5235,9 +5240,11 @@ private:
                         const bool held = access == "container" && isValue(i) && isContainer(ty(i));
                         if (literal && !held && ops[i].kind != Operand::Kind::Const)
                             bad("VPI literal or object metadata requires a constant");
-                        if ((access == "string-literal" || access == "container") && !held &&
+                        if ((bits || access == "container") && !held &&
                             (!isValue(i) || !isIntegral(ty(i))))
-                            bad("VPI string or container needs integral data");
+                            bad("VPI string, number or container needs integral data");
+                        if (real && (!isValue(i) || ty(i).kind != TypeKind::Real))
+                            bad("VPI real or time literal needs a real value");
                         if (ops[3].kind == Operand::Kind::Const &&
                             ops[3].id < d_.constants.size() &&
                             !d_.constants[ops[3].id].aWords.empty())

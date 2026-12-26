@@ -10500,6 +10500,11 @@ MUTANTS = [
      "            return &member->member;\n"
      "        else\n"
      "            return namedSymbol(*at);"),
+    # The kinds of literal arguments of a VPI call (#405).
+    ("front: a hexadecimal literal is a decimal one", "src/front/object_model.cpp",
+     "case L::Hex: return vpi::HexConst;", "case L::Hex: return vpi::DecConst;"),
+    ("vpi: a time literal is a real one", "src/vm/vpi_interpreter.inc",
+     ': kind == "time-literal"    ? vpiTimeConst', ': kind == "time-literal"    ? vpiRealConst'),
 ]
 
 

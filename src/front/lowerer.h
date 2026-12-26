@@ -121,6 +121,9 @@ bool hasWaitingDpiExport(ast::Compilation& compilation);
 /// The symbol a simple or hierarchical name refers to, or nullptr for any
 /// other expression.
 const ast::Symbol* namedSymbol(const ast::Expression& e);
+/// The vpiConstType (37.59) of a number or time literal, which its spelling
+/// tells (VPI_SPEC.md, "Constants"), and 0 for any other expression.
+std::int32_t literalKind(const ast::Expression& e);
 /// Whether a symbol is a net of a user-defined nettype (6.6.7).
 bool isNettypeNet(const ast::Symbol& symbol);
 /// Whether a net is declared interconnect (6.6.8), and whether an expression
