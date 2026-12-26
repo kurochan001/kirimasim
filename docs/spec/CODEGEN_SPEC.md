@@ -413,7 +413,9 @@ value goes through the kernel at that point.
 
 - The slot has one element of at most 64 bits. It is a variable, or a net
   that verified SIR writes with an ordinary store.
-- The Active queue is empty.
+- The Active queue is empty, or the last work in it is a batch of the
+  same island and no other batch of the island waits. That batch then
+  takes the marks.
 - Every wait on the slot belongs to a level function of the same island.
   When another observer registers on a slot, use the kernel for that slot
   from then on.
@@ -423,6 +425,20 @@ when a level function or a recorded assignment gives it a value, under
 the other two conditions. It takes the members to mark from their
 registered waits, by the words and the elements that change. Approved on
 2026-12-26 ([proposal and result](../notes/wide-slot-marks-proposal.md)).
+
+The kernel may also mark the members that a change from elsewhere wakes:
+from a process or a member outside the functions, an assignment, or a
+function of another island. The last condition above holds for the slot,
+and the marks go to the batch that the members would join. When Active
+holds other work, that batch is a new one or the last work in Active,
+and no other batch of the island waits. The present batch takes no such
+mark for a member of a feedback loop, and no batch does while a loop is
+under way. Wherever a mark is for a later batch, leave out a member that
+already waits to run in the present one.
+Use the marks for later batches, and those for changes from elsewhere,
+only for an island with at least eight members in level functions.
+Approved on 2026-12-26
+([proposal and result](../notes/later-batch-marks-proposal.md)).
 
 Keep the reference order of members, levels and waits. Evaluate members
 outside the functions at their own place. A member does not wait while it
@@ -460,7 +476,8 @@ Use the ordinary path at time zero and whenever an observer, a held
 value, race exploration, parallel evaluation, code coverage or a
 wall-clock limit is active. Do the same for a batch that starts while
 other Active work waits and fewer than four of the island's members are
-awake; this choice changes no value, order or logical counter. Keep
+awake, none of them by a mark; this choice changes no value, order or
+logical counter. Keep
 every logical counter. Look at an interrupt before each level function;
 its members are complete when the run stops. With `--tier-check`, run
 the function on a private copy, compare each write, value and mark in

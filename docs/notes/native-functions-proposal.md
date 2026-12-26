@@ -91,7 +91,7 @@ X and Z follow the reference implementation `valsem`: one unknown bit makes a su
 
 ## 6. Measurements
 
-Host instructions per simulated cycle in native execution. Ibex runs 443,198 cycles of CoreMark, and CVA6 is measured from cycle 1,000 to 3,000. The output is the same.
+Host instructions per simulated cycle in native execution. Ibex runs 433,198 cycles of CoreMark, and CVA6 is measured from cycle 1,000 to 3,000. The output is the same.
 
 | Design | States | Before | Now | Change |
 | --- | ---: | ---: | ---: | ---: |

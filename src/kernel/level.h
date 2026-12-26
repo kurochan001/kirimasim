@@ -85,7 +85,8 @@ public:
     [[nodiscard]] bool marked(ProcessId p) const {
         if (p.index() >= rank_.size() || rank_[p.index()] == kNone32) return false;
         const auto rank = rank_[p.index()];
-        return ((ready_[rank / 64] | awake_[rank / 64]) >> (rank % 64) & 1U) != 0;
+        const auto awake = ready_[rank / 64] | later_[rank / 64] | awake_[rank / 64];
+        return (awake >> (rank % 64) & 1U) != 0;
     }
     /// The members marked for a batch that takes the ordinary path go to its heap.
     void unmark(std::uint32_t batch);
@@ -94,6 +95,12 @@ public:
     /// Wakes what waits for a clock. False leaves the change to the ordinary path.
     bool edge(SlotId slot, const SlotLayout& layout, const std::uint64_t* old,
               const std::uint64_t* now);
+    /// Whether a change of the slot may take deliver().
+    [[nodiscard]] bool marks(SlotId slot) const { return marks_[slot.index()] != 0; }
+    /// Marks the members that wait for a change of a slot that only plain
+    /// members of one island read. False leaves the change to the ordinary path.
+    bool deliver(SlotId slot, const SlotLayout& layout, std::uint32_t elem, std::uint32_t lsb,
+                 std::uint32_t width, const std::uint64_t* old, const std::uint64_t* now);
     /// Gives the clocked members the wait order that they would have on the
     /// ordinary path, before anything looks at it.
     void settleOrders() {
@@ -122,6 +129,7 @@ public:
     void taken(std::uint32_t process) {
         if (!anyApart_ || rank_[process] == kNone32) return;
         const auto bit = UINT64_C(1) << (rank_[process] % 64);
+        later_[rank_[process] / 64] &= ~bit;
         apart_[rank_[process] / 64] &= ~bit;
         ready_[rank_[process] / 64] &= ~bit;
     }
@@ -200,7 +208,7 @@ private:
     };
     /// Stores in a slot of several words and marks the members that wait for
     /// the bits that change. Nothing else waits for the slot or looks at it.
-    Stored store(SlotBits at, const std::uint64_t* value);
+    Stored store(SlotBits at, const std::uint64_t* value, std::uint64_t* marks);
     void queueNbas();
     [[nodiscard]] bool markable(std::uint32_t island) const;
     void toHeap(std::uint32_t batch, std::uint32_t f, std::uint32_t bit, std::uint64_t round,
@@ -214,9 +222,24 @@ private:
     bool bindClock(std::uint32_t slot);
     [[nodiscard]] bool observed(std::uint32_t slot) const;
     // What a process outside the batch does next comes before what a store of
-    // the batch wakes, so stores mark members only while Active is empty.
-    [[nodiscard]] std::uint32_t mode() const {
-        return activeEmpty() ? island_ + 1 : KIRIMA_LEVEL_QUEUED;
+    // the batch wakes. Stores mark members for this batch while Active is empty,
+    // and for the next one of the island once it waits at the end of Active.
+    void chooseMarks(bool loop) {
+        const bool here = activeEmpty();
+        view_.ready = ready_.data();
+        view_.island = here ? island_ + 1 : KIRIMA_LEVEL_QUEUED;
+        if (here || loop || !large_[island_] || !owner_.runLevels_ ||
+            !owner_.waitingBatches_[island_] || !markable(island_))
+            return;
+        mark(owner_.regions_[static_cast<int>(Region::Active)].back().id);
+        view_.ready = later_.data();
+        view_.island = island_ + 1;
+        anyLater_ = true;
+    }
+    /// A member of the function that is awake now did not wait for what the
+    /// batch has stored.
+    void dropLater(std::uint32_t f) {
+        if (anyLater_) later_[f] &= ~(ready_[f] | apart_[f]);
     }
 
     Scheduler& owner_;
@@ -234,8 +257,16 @@ private:
     std::vector<std::uint32_t> after_;  ///< By process outside: the first rank after it.
     std::vector<std::uint64_t> planes_, ready_, offsets_;
     std::vector<std::uint64_t> apart_;  ///< By function: members that wait in the heap.
-    bool anyApart_ = false;
+    bool anyApart_ = false, anyLater_ = false;
+    // By function: the members that the running batch has woken behind other
+    // work in Active. The next batch of the island takes them.
+    std::vector<std::uint64_t> later_;
     std::vector<std::uint32_t> direct_;  ///< By slot (kirima_level_batch_v3).
+    std::vector<bool> looped_;           ///< By slot: whether a member of a loop waits for it.
+    std::vector<std::uint8_t> marks_;    ///< By slot: whether deliver() takes its changes.
+    /// By island: whether it has members enough for marks to save more outside
+    /// a batch, and behind other work, than they cost.
+    std::vector<std::uint8_t> large_;
     // The marks of the slots of several words, which the module does not have.
     // They come from the registered waits. A change in `bits` of one word of an
     // element wakes `members` when the element is one of those from `first` to

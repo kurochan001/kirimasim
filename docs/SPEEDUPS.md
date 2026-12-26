@@ -6,7 +6,7 @@ This page collects what was done for simulation speed: what cost time, what chan
 
 ## At a glance
 
-[![Host instructions per cycle after each step. Ibex falls from 491 to 93 thousand, mostly with the step for flip-flops. CVA6 falls from 3,593 to 743 thousand, mostly with local variables and unique case.](diagrams/speedups.svg)](diagrams/speedups.svg)
+[![Host instructions per cycle after each step. Ibex falls from 491 to 82 thousand, mostly with the step for flip-flops. CVA6 falls from 3,593 to 740 thousand, mostly with local variables and unique case.](diagrams/speedups.svg)](diagrams/speedups.svg)
 
 Host instructions per simulated cycle do not depend on what else the computer does, so most steps are judged by them. They are not the same as time: a step can save instructions that were cheap.
 
@@ -30,6 +30,7 @@ Host instructions per simulated cycle do not depend on what else the computer do
 | [Functions](#functions) in generated code | CVA6 11% fewer | Unreleased |
 | [Loops of the test bench](#loops-of-the-test-bench) in generated code | 35% fewer over 28 small circuits, up to 86% | Unreleased |
 | [Bit counts and wide division](#bit-counts-and-wide-division) in generated code | 14% fewer over the 28 circuits, up to 83% | Unreleased |
+| [Marks for later batches](#marks-for-later-batches) | Ibex 11% fewer | Unreleased |
 | [Netlists with path delays](#netlists-with-path-delays) | 94% fewer for a multiplier of 5,888 cells | Unreleased |
 | [Start of large netlists](#start-of-large-netlists) | 35 s became 0.5 s for 12,000 cells | Unreleased |
 
@@ -145,6 +146,10 @@ The steps before were chosen by Ibex and CVA6, whose work is in the RTL. In 12 o
 
 `$isunknown`, `$countones` and their relatives look like system tasks, and one of them kept its loop in the interpreter. So did a division above 64 bits. Both now run in generated code. [Result](notes/native-functions-proposal.md#division-and-bit-counts)
 
+### Marks for later batches
+
+A level function marks the processes that it wakes, but only while nothing else waited to run. When a flip-flop or the test bench changed a signal, or when other work was waiting, the kernel woke each reader by itself and sorted it into a queue. It now marks the readers in these cases too, for the round of work in which they will run. The order stays the same. [Proposal and result](notes/later-batch-marks-proposal.md)
+
 ### Netlists with path delays
 
 A net that feeds a gate or a module path carries drive strengths, and its readers register for changes of the strength. Each change used to look at the readers of all nets of the design, so the work grew with the square of the number of gates. The kernel now keeps a list for each net. For a multiplier of 5,888 cells the processor time fell from 102 s to 18 s, and the gain grows with the netlist.
@@ -176,7 +181,7 @@ A faster path must give the same result as the reference path. Each step passes 
 
 ## What is next
 
-- **Registers with many readers.** Level functions take the flip-flops of a clock only from four on. With fewer, an assignment wakes its readers one by one, which is most of the time of a multiplier of 5,888 gates between two registers.
+- **Groups of logic that share registers.** When several rounds of work of one group wait at the same time, the kernel still wakes the readers of a signal one by one. This is most of the time of a multiplier of 5,888 gates between two registers.
 - **Functions that read signals,** and clocks that are bits of a wide signal.
 - **Groups with one test for several processes,** and shared code for equal instances ([plan](notes/p15-fewer-events-plan.md)).
 

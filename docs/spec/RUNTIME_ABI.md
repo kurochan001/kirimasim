@@ -834,13 +834,15 @@ version.
   holds, by slot, `KIRIMA_LEVEL_KERNEL`, `KIRIMA_LEVEL_UNWATCHED` when
   nothing waits for the slot, or the number of the only island whose
   level functions wait for it, plus one. `island` holds the number of the
-  running island plus one while the Active queue is empty, and
+  running island plus one while the Active queue is empty, or while a
+  later batch of the island takes the marks (CODEGEN_SPEC). It holds
   `KIRIMA_LEVEL_QUEUED` otherwise. A store with an unchanged value adds
   one to `writes`. A changed value is stored directly when `direct` is
   `KIRIMA_LEVEL_UNWATCHED` or equals `island`: it adds one to `writes` and
   `changes` and sets the marks in `ready`, one word per function. Any
   other changed value is passed to `kernel->write`, which counts it and
-  may change `island`.
+  may change `island` and `ready`. For an acyclic function, `ready` can
+  name the marks of the later batch; a cyclic one always has its own.
 - **Own stores.** A member keeps its bit in `ready` until it has run, so
   its own stores do not wake it. The host clears the bits of an acyclic
   function after the call.

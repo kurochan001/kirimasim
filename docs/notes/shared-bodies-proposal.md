@@ -93,7 +93,7 @@ The geometric mean is −35.3%.
 | CVA6 | 4 | 751,580 | 746,790 | −0.6% |
 | CVA6 | 2 | 764,652 | 759,859 | −0.6% |
 
-Host instructions per simulated cycle; Ibex runs 443,198 cycles of CoreMark, and CVA6 is measured from cycle 1,000 to 3,000.
+Host instructions per simulated cycle; Ibex runs 433,198 cycles of CoreMark, and CVA6 is measured from cycle 1,000 to 3,000.
 
 ## Next
 

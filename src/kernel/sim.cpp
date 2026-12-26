@@ -873,7 +873,7 @@ void Scheduler::freeMonitor(ProcessId p) {
 
 void Scheduler::wake(ProcessId p, bool flushPoint) {
     if (batchLevels_ && batchLevels_->wake(p)) return;
-    if (levelClocks_ && processes_[p.index()].island != UINT32_MAX) {
+    if (levelMarks_ && processes_[p.index()].island != UINT32_MAX) {
         if (markedBatches_ && levels_->marked(p)) return;
         if (processes_[p.index()].clocked) levels_->loosen(p);
     }
@@ -917,7 +917,7 @@ void Scheduler::wake(ProcessId p, bool flushPoint) {
     fresh.island = island;
     fresh.phase = phase;
     enqueueRegion(Region::Active, {Kind::Island, Region::Active, batch, 0});
-    if (levelClocks_) ++waitingBatches_[island];
+    if (levelMarks_) ++waitingBatches_[island];
     return batch;
 }
 std::uint32_t Scheduler::islandBatch(std::uint32_t island) { return batchOf(island, 0); }
@@ -1442,7 +1442,7 @@ void Scheduler::evaluateCombGroup(std::uint32_t batch, FusionRegion& region) {
 
 void Scheduler::evaluateIsland(std::uint32_t batch) {
     runningBatch_ = batch;
-    if (levelClocks_) --waitingBatches_[islandBatches_[batch].island];
+    if (levelMarks_) --waitingBatches_[islandBatches_[batch].island];
     counters_.increment(cWakeups_);
     const bool known =
         islandState_.known && islandState_.known(islandState_.frame, islandBatches_[batch].island);
@@ -3598,8 +3598,11 @@ void Scheduler::deliverSubscriptions(SlotId s, const SlotLayout& layout, std::ui
                                      std::uint32_t lsb, std::uint32_t width,
                                      const std::uint64_t* old, const std::uint64_t* now) {
     auto& fixed = subscriptions_[s.index()];
-    if (levelClocks_) {
-        if (levels_->clock(s) && levels_->edge(s, layout, old, now)) return;
+    if (levelMarks_) {
+        if (levels_->clock(s)
+                ? levels_->edge(s, layout, old, now)
+                : levels_->marks(s) && levels_->deliver(s, layout, elem, lsb, width, old, now))
+            return;
         levels_->settleOrders();
     }
     // Waking only enqueues a process. No user code runs before the complete

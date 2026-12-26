@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 616" role="img" aria-labelledby="title description" xml:lang="en">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 654" role="img" aria-labelledby="title description" xml:lang="en">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">Host instructions per simulated cycle after each step</title>
-  <desc id="description">Two bar charts over the steps of December 2026. Ibex falls from 491 to 93 thousand host instructions per simulated cycle, mostly with the step for flip-flops. CVA6 falls from 3,593 to 743 thousand, mostly with the steps for local variables and for unique case.</desc>
+  <desc id="description">Two bar charts over the steps of December 2026. Ibex falls from 491 to 82 thousand host instructions per simulated cycle, mostly with the step for flip-flops. CVA6 falls from 3,593 to 740 thousand, mostly with the steps for local variables and for unique case.</desc>
   <style>
     text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #162f42; }
     .title { font-size: 26px; font-weight: 700; }
@@ -13,12 +13,12 @@
     .now { font-size: 15px; font-weight: 700; }
     .note { font-size: 14px; fill: #3c5365; }
   </style>
-  <rect x="1" y="1" width="998" height="614" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <rect x="1" y="1" width="998" height="652" rx="15" fill="#fff" stroke="#d8e3e8"/>
   <text class="title" x="30" y="44">Host instructions per simulated cycle after each step</text>
   <text class="sub" x="30" y="72">December 2026, native execution, four-state mode; shorter is faster</text>
   <text class="head" x="276" y="118">Ibex, thousand instructions</text>
   <text class="head" x="636" y="118">CVA6, thousand instructions</text>
-  <path d="M276 130 v422 M636 130 v422" stroke="#567184" stroke-width="1.5"/>
+  <path d="M276 130 v460 M636 130 v460" stroke="#567184" stroke-width="1.5"/>
   <text class="label" x="262" y="155" text-anchor="end">13 December 2026</text>
   <path d="M276 140 H542.0 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#a9bac6"/>
   <text class="num" x="554.0" y="155">491</text>
@@ -69,8 +69,13 @@
   <text class="num" x="707.0" y="497">838</text>
   <text class="label" x="262" y="535" text-anchor="end">Functions</text>
   <path d="M276 520 H323.2 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
-  <text class="now" x="335.2" y="535">93</text>
+  <text class="num" x="335.2" y="535">93</text>
   <path d="M636 520 H687.8 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
-  <text class="now" x="699.8" y="535">743</text>
-  <text class="note" x="30" y="596">Each row adds its step to the ones above it. The rows up to level functions are in 0.7.2. CoreMark on both processors.</text>
+  <text class="num" x="699.8" y="535">743</text>
+  <text class="label" x="262" y="573" text-anchor="end">Marks for later batches</text>
+  <path d="M276 558 H317.3 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="now" x="329.3" y="573">82</text>
+  <path d="M636 558 H687.6 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="now" x="699.6" y="573">740</text>
+  <text class="note" x="30" y="634">Each row adds its step to the ones above it. The rows up to level functions are in 0.7.2. CoreMark on both processors.</text>
 </svg>

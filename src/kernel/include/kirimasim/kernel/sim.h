@@ -2830,8 +2830,8 @@ private:
     Levels* batchLevels_ = nullptr;              ///< levels_ while a batch runs level functions.
     std::vector<std::uint32_t> waitingBatches_;  ///< By island: its batches in Active.
     std::uint32_t markedBatches_ = 0;
-    bool levelClocks_ = false;  ///< levels_ has found a clock whose members run together.
-    bool runLevels_ = false;    ///< Not in --tier-check, which only compares them.
+    bool levelMarks_ = false;                ///< levels_ is bound and may mark what a change wakes.
+    bool runLevels_ = false;                 ///< Not in --tier-check, which only compares them.
     std::vector<std::uint64_t> fusedEvals_;  ///< By process; empty when not counted.
 };
 

@@ -95,6 +95,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Native runs take processes that call functions and tasks with local variables, loops, output arguments or values above 64 bits, and add, multiply, shift and compare such values. CVA6 needs another 11.3% fewer host instructions, with the same output ([result](docs/notes/native-functions-proposal.md)).
 - Native runs take the loops of an `initial` or `always` block also when the same block calls `$display` or another statement that only the interpreter runs. Over 28 small circuits the host instructions fall by 35.3% in the geometric mean, with the same output ([result](docs/notes/shared-bodies-proposal.md)). The tier report lists in `vm_segments` where generated code hands over.
 - Native runs take `$countbits`, `$countones`, `$onehot`, `$onehot0` and `$isunknown`, and division and remainder of values from 65 to 4,096 bits. Three small circuits need 59% to 83% fewer host instructions, with the same output ([result](docs/notes/native-functions-proposal.md#division-and-bit-counts)).
+- Native runs mark the processes that a change wakes also when the change comes from a flip-flop, the test bench or an interpreted process, and while other work waits. Ibex needs another 11.4% fewer host instructions, with the same output, order and counters ([result](docs/notes/later-batch-marks-proposal.md)).
 - [How kirimasim became faster](docs/SPEEDUPS.md) lists every step for speed, its gain and its version.
 
 ### Fixed

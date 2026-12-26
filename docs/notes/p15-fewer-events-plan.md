@@ -60,9 +60,11 @@ For each circuit, compare 1, 2, 4 and 8 threads against its own one-thread basel
 
 **M3, loops of the test bench (2026-12-26).** Generated code and the VM run one `initial` or `always` body in turns, so that a `$display` no longer keeps the loops beside it on the VM ([proposal and result](shared-bodies-proposal.md)). Ibex and CVA6 do not change. The 28 daily circuits took 35.3% fewer host instructions in the geometric mean, and eight of them less than half.
 
-**Results of the steps of 2026-12-26.** Host instructions per simulated cycle in native execution. Each row adds its step to the ones above it, and the output of every row is the same. Ibex runs 443,198 cycles of CoreMark, and CVA6 is measured from cycle 1,000 to 3,000.
+**M3, marks for later batches (2026-12-26).** A change that comes from outside the running level functions, or while other work waits, sets the marks of its readers for the batch in which they will run ([proposal and result](later-batch-marks-proposal.md)). Ibex took 11.4% fewer host instructions in four-state mode.
 
-[![Ibex falls from 319 to 93 thousand host instructions per cycle, mostly with the step for flip-flops. CVA6 falls from 3,593 to 743 thousand, mostly with the steps for locals and for unique case.](../diagrams/p15-steps-2026-12-26.svg)](../diagrams/p15-steps-2026-12-26.svg)
+**Results of the steps of 2026-12-26.** Host instructions per simulated cycle in native execution. Each row adds its step to the ones above it, and the output of every row is the same. Ibex runs 433,198 cycles of CoreMark, and CVA6 is measured from cycle 1,000 to 3,000.
+
+[![Ibex falls from 319 to 82 thousand host instructions per cycle, mostly with the step for flip-flops. CVA6 falls from 3,593 to 740 thousand, mostly with the steps for locals and for unique case.](../diagrams/p15-steps-2026-12-26.svg)](../diagrams/p15-steps-2026-12-26.svg)
 
 | After the step | Ibex, 4 states | Ibex, 2 states | CVA6, 4 states | CVA6, 2 states |
 | --- | ---: | ---: | ---: | ---: |
@@ -75,7 +77,8 @@ For each circuit, compare 1, 2, 4 and 8 threads against its own one-thread basel
 | [Parts of locals](native-body-locals-proposal.md#parts-of-locals) | 96,757 | 90,080 | 1,150,515 | 1,191,778 |
 | [Wide signals and arrays](wide-slot-marks-proposal.md) | 93,328 | 86,573 | 837,778 | 868,073 |
 | [Functions, wide arithmetic](native-functions-proposal.md) | 93,087 | 86,420 | 743,100 | 757,323 |
-| Change | −70.8% | −72.4% | −79.3% | −80.1% |
+| [Marks for later batches](later-batch-marks-proposal.md) | 82,446 | 76,907 | 739,559 | 757,262 |
+| Change | −74.1% | −75.5% | −79.4% | −80.1% |
 
 **M2.** A [single generated call](../spec/SCHEDULER_SPEC.md#one-generated-entry-for-a-closed-clock-domain-p15-m2) can handle 2–64 clocked copies on the same rising edge and a chain of combinational copies from one NBA target. The limit is 65 members in total and 64 bits per value. If the runtime cannot establish the order of effects or rule out interference, it keeps the event path.
 

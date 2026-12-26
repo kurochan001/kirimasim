@@ -39,7 +39,7 @@ The [rule for direct stores](../spec/CODEGEN_SPEC.md#level-functions-in-a-static
 
 ## 4. Measurements
 
-Host instructions per simulated cycle in native execution, on top of [parts of locals](native-body-locals-proposal.md#parts-of-locals). Ibex runs 443,198 cycles of CoreMark, and CVA6 is measured from cycle 1,000 to 3,000.
+Host instructions per simulated cycle in native execution, on top of [parts of locals](native-body-locals-proposal.md#parts-of-locals). Ibex runs 433,198 cycles of CoreMark, and CVA6 is measured from cycle 1,000 to 3,000.
 
 | Design | States | Before | Now | Change |
 | --- | ---: | ---: | ---: | ---: |

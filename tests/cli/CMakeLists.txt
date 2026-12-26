@@ -924,6 +924,14 @@ foreach(group IN ITEMS none outside clock late-clock late-monitor force second-c
                 --kirimasim $<TARGET_FILE:kirimasim> --group ${group})
     set_tests_properties(cli/clocked_levels_${name} PROPERTIES LABELS Cli)
 endforeach()
+# Marks for changes that come from elsewhere or while other work waits.
+foreach(group IN ITEMS nothing event late-event random-0 random-1 random-2 random-3)
+    string(REPLACE "-" "_" name ${group})
+    add_test(NAME cli/level_marks_${name}
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_level_marks_tests.py
+                --kirimasim $<TARGET_FILE:kirimasim> --group ${group})
+    set_tests_properties(cli/level_marks_${name} PROPERTIES LABELS Cli)
+endforeach()
 # Generated bodies with locals, counted loops, wide values and the items of
 # case statements.
 foreach(group IN ITEMS loops wide operations match parts ordinary)

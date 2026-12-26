@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 558" role="img" aria-labelledby="title description" xml:lang="ja">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 598" role="img" aria-labelledby="title description" xml:lang="ja">
   <!-- Copyright (c) 2026 The kirimasim Authors -->
   <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
   <title id="title">P15 の各段階の後の、1 サイクルあたりのホスト命令数</title>
-  <desc id="description">2026 年 12 月 26 日の作業前と、8 つの段階の後を示す 2 つの棒グラフ。Ibex のシミュレーション 1 サイクルあたりのホスト命令数は 319 千から 93 千に減り、その大半はフリップフロップの段階による。CVA6 は 3,593 千から 743 千に減り、その大半はローカル変数の段階と unique case の段階による。</desc>
+  <desc id="description">2026 年 12 月 26 日の作業前と、9 つの段階の後を示す 2 つの棒グラフ。Ibex のシミュレーション 1 サイクルあたりのホスト命令数は 319 千から 82 千に減り、その大半はフリップフロップの段階による。CVA6 は 3,593 千から 740 千に減り、その大半はローカル変数の段階と unique case の段階による。</desc>
   <style>
     text { font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif; font-variant-numeric: tabular-nums; fill: #162f42; }
     .title { font-size: 26px; font-weight: 700; }
@@ -13,12 +13,12 @@
     .now { font-size: 15px; font-weight: 700; }
     .note { font-size: 15px; fill: #3c5365; }
   </style>
-  <rect x="1" y="1" width="998" height="556" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <rect x="1" y="1" width="998" height="596" rx="15" fill="#fff" stroke="#d8e3e8"/>
   <text class="title" x="30" y="44">P15 の各段階の後の、1 サイクルあたりのホスト命令数</text>
   <text class="sub" x="30" y="72">2026 年 12 月 26 日、ネイティブ実行、4 状態。短いほど速い</text>
   <text class="head" x="276" y="118">Ibex（千命令）</text>
   <text class="head" x="636" y="118">CVA6（千命令）</text>
-  <path d="M276 130 v364 M636 130 v364" stroke="#567184" stroke-width="1.5"/>
+  <path d="M276 130 v404 M636 130 v404" stroke="#567184" stroke-width="1.5"/>
   <text class="label" x="262" y="155" text-anchor="end">以前</text>
   <path d="M276 140 H542.0 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#a9bac6"/>
   <text class="num" x="554.0" y="155">319</text>
@@ -61,8 +61,13 @@
   <text class="num" x="707.0" y="435">838</text>
   <text class="label" x="262" y="475" text-anchor="end">関数、幅の広い算術</text>
   <path d="M276 460 H350.9 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
-  <text class="now" x="362.9" y="475">93</text>
+  <text class="num" x="362.9" y="475">93</text>
   <path d="M636 460 H687.8 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
-  <text class="now" x="699.8" y="475">743</text>
-  <text class="note" x="30" y="538">各行は、その上のすべての段階に 1 つを加えたもの。Ibex は CoreMark の 443,198 サイクル、CVA6 は 1,000～3,000 サイクル。</text>
+  <text class="num" x="699.8" y="475">743</text>
+  <text class="label" x="262" y="515" text-anchor="end">後の回に付ける印</text>
+  <path d="M276 500 H341.8 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H276 z" fill="#285fb5"/>
+  <text class="now" x="353.8" y="515">82</text>
+  <path d="M636 500 H687.6 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 H636 z" fill="#285fb5"/>
+  <text class="now" x="699.6" y="515">740</text>
+  <text class="note" x="30" y="578">各行は、その上のすべての段階に 1 つを加えたもの。Ibex は CoreMark の 433,198 サイクル、CVA6 は 1,000～3,000 サイクル。</text>
 </svg>
