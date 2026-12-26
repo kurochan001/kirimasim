@@ -914,8 +914,9 @@ public:
         sir::Operand range;
         sir::Type type;
     };
-    std::vector<HeldTarget> heldTargets(const ast::Expression& lhs, slang::SourceLocation sl);
     void lowerOverride(const ast::ProceduralAssignStatement& s);
+    void lowerOverride(const ast::ProceduralAssignStatement& s,
+                       const std::vector<HeldTarget>& targets);
     /// The processes of each procedural assign and force, with reflection on.
     std::map<const ast::Statement*, std::vector<sir::ProcessId>> overrides_;
     void lowerUniqueIf(const ast::ConditionalStatement& s);
@@ -1156,11 +1157,11 @@ public:
     Part partOf(const ast::Expression& e, bool checkAlignment = false);
     std::optional<std::uint64_t> indexResidue(const ast::Expression& e, std::uint64_t mask,
                                               unsigned depth);
-    /// The number of the element that constant indices select in an
-    /// unpacked array slot (SIR_SPEC.md 4.2), or nullopt when an index is
-    /// not constant or is outside its range.
-    /// The element number of constant declared indices, or nothing when one
-    /// is outside its range.
+    /// The value of an index that is a constant without x and z bits.
+    std::optional<std::int64_t> constantIndex(const sir::Operand& o) const;
+    /// The number of the element that constant declared indices select in an
+    /// unpacked array slot (SIR_SPEC.md 4.2), or nothing when one is outside
+    /// its range.
     static std::optional<std::uint32_t> constElementOf(const sir::Slot& slot,
                                                        const std::vector<std::int64_t>& indices);
     /// Converts a value to another integral type (VALUE_SEMANTICS.md 2).
@@ -1318,6 +1319,16 @@ public:
     /// a null handle (or one of no instance) is the fatal error of 25.9.
     template <typename Each>
     void dispatchInterface(const Val& handle, slang::SourceLocation sl, Each&& each);
+    Place overridePlace(const ast::Expression& lhs, slang::SourceLocation sl);
+    std::vector<HeldTarget> heldTargets(const Place& place, slang::SourceLocation sl);
+    /// `each(targets)` with the targets that the statement holds. A virtual
+    /// interface in them is one of its instances when the statement executes,
+    /// so `each` is lowered in the branch of every instance (25.9).
+    void withHeldTargets(const ast::Expression& lhs, slang::SourceLocation sl,
+                         const std::function<void(const std::vector<HeldTarget>&)>& each);
+    /// The place p of a member through a virtual interface in the instance
+    /// that the handle names by `identity`, with the same selects.
+    Place inInstance(const Place& p, std::uint64_t identity);
     /// A deferred update through a virtual interface: the static update of
     /// the instance the handle holds now (SIR_SPEC.md 3.2.3).
     void storeVirtual(const Place& p, const Val& v, bool nonblocking, slang::SourceLocation sl,

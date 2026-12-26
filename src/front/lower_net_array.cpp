@@ -34,17 +34,6 @@ void Lowerer::resolveArrayNet(sir::SlotId net, const NetWrites& writes,
         }
     const sir::Type carrier =
         sir::isFourState(shape.type) ? shape.type : sir::otherDomain(shape.type);
-    const auto index = [&](const sir::Operand& o) -> std::optional<std::int64_t> {
-        if (o.kind != sir::Operand::Kind::Const) return std::nullopt;
-        const auto& c = design_.constant(o.asConst());
-        if (!sir::isIntegral(c.type) || c.type.width > 64 || c.aWords.empty() ||
-            std::ranges::any_of(c.bWords, [](auto b) { return b != 0; }))
-            return std::nullopt;
-        std::uint64_t v = c.aWords[0];
-        if (sir::isSigned(c.type) && c.type.width < 64 && ((v >> (c.type.width - 1)) & 1U) != 0)
-            v |= ~std::uint64_t{0} << c.type.width;
-        return static_cast<std::int64_t>(v);
-    };
     struct Target {
         std::uint32_t element = 0, lsb = 0, width = 0;
         std::size_t value = 1;
@@ -77,7 +66,7 @@ void Lowerer::resolveArrayNet(sir::SlotId net, const NetWrites& writes,
         const auto& dims = design_.slot(o.asSlot()).dims;
         std::uint64_t element = 0;
         for (std::size_t k = 0; k < dims.size(); ++k) {
-            const auto at = index(ops[1 + k]);
+            const auto at = constantIndex(ops[1 + k]);
             const auto lo = std::min(dims[k].left, dims[k].right);
             const auto hi = std::max(dims[k].left, dims[k].right);
             if (!at || *at < lo || *at > hi) return std::nullopt;
@@ -91,7 +80,7 @@ void Lowerer::resolveArrayNet(sir::SlotId net, const NetWrites& writes,
         t.element = static_cast<std::uint32_t>(element);
         t.value = dims.size() + 1;
         if (in.op == sir::Op::StoreBits) {
-            const auto pos = index(ops[t.value++]);
+            const auto pos = constantIndex(ops[t.value++]);
             const auto width = valueType(driver, ops[t.value]).width;
             const auto limit = o.width == 0 ? shape.type.width : o.width;
             if (!pos || *pos < 0 || static_cast<std::uint64_t>(*pos) > limit ||

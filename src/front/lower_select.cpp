@@ -80,6 +80,18 @@ Val Lowerer::indexPosition(Val i, const slang::ConstantRange& r, std::uint32_t e
     return pos;
 }
 
+std::optional<std::int64_t> Lowerer::constantIndex(const sir::Operand& o) const {
+    if (o.kind != sir::Operand::Kind::Const) return std::nullopt;
+    const auto& c = design_.constant(o.asConst());
+    if (!sir::isIntegral(c.type) || c.type.width > 64 || c.aWords.empty() ||
+        std::ranges::any_of(c.bWords, [](auto b) { return b != 0; }))
+        return std::nullopt;
+    std::uint64_t v = c.aWords[0];
+    if (sir::isSigned(c.type) && c.type.width < 64 && ((v >> (c.type.width - 1)) & 1U) != 0)
+        v |= ~std::uint64_t{0} << c.type.width;
+    return static_cast<std::int64_t>(v);
+}
+
 std::optional<std::uint32_t> Lowerer::constElementOf(const sir::Slot& slot,
                                                      const std::vector<std::int64_t>& indices) {
     // The element number of constant declared indices, or nothing when one

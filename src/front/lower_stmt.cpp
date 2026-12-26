@@ -602,10 +602,12 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
             // deassign and release end the holds of their level on the
             // targets (SCHEDULER_SPEC.md 14, SIR_SPEC.md 5.6).
             const auto& d = s.as<ast::ProceduralDeassignStatement>();
-            std::vector<Operand> ops{Operand::str(d.isRelease ? "force" : "assign")};
-            for (const HeldTarget& h : heldTargets(d.lvalue, sl))
-                ops.push_back(h.range);
-            emitVoid(Op::OverrideStop, std::move(ops), sl);
+            withHeldTargets(d.lvalue, sl, [&](const std::vector<HeldTarget>& targets) {
+                std::vector<Operand> ops{Operand::str(d.isRelease ? "force" : "assign")};
+                for (const HeldTarget& h : targets)
+                    ops.push_back(h.range);
+                emitVoid(Op::OverrideStop, std::move(ops), sl);
+            });
             placeStatement(&s, Mark::End);
             return;
         }
@@ -1458,7 +1460,7 @@ bool Lowerer::writesOutside(sir::SubroutineId id, std::set<sir::SubroutineId>& s
     return false;
 }
 
-std::vector<Lowerer::HeldTarget> Lowerer::heldTargets(const ast::Expression& lhs,
+std::vector<Lowerer::HeldTarget> Lowerer::heldTargets(const Place& place,
                                                       slang::SourceLocation sl) {
     // The places of a target of assign, force, deassign and release: a
     // variable, a net, a constant part of a net, or a concatenation of
@@ -1511,19 +1513,22 @@ std::vector<Lowerer::HeldTarget> Lowerer::heldTargets(const ast::Expression& lhs
         slot.flags |= sir::kForceTarget;
         out.push_back({o, type});
     };
+    add(place, add);
+    return out;
+}
+
+Lowerer::Place Lowerer::overridePlace(const ast::Expression& lhs, slang::SourceLocation sl) {
     if (const auto* symbol = namedSymbol(lhs);
         symbol != nullptr && isAggregate(*lhs.type) && isNettypeNet(*symbol)) {
         // A net of a user-defined nettype as a whole: each value in it.
         const auto& net = nettypeNet(symbol->as<ast::NetSymbol>(), sl);
         if (net.nodes != 1) unsupported(sl, "force of an array of nets");
-        std::vector<Place> places;
-        storagePlaces(nettypeStorage(net, net.first, net.firstNode, sl), *lhs.type, places, sl);
-        for (const Place& place : places)
-            add(place, add);
-        return out;
+        Place whole;
+        whole.kind = Place::Kind::Concat;
+        storagePlaces(nettypeStorage(net, net.first, net.firstNode, sl), *lhs.type, whole.base, sl);
+        return whole;
     }
-    add(placeOf(lhs, sl), add);
-    return out;
+    return placeOf(lhs, sl);
 }
 
 void Lowerer::lowerOverride(const ast::ProceduralAssignStatement& s) {
@@ -1533,9 +1538,15 @@ void Lowerer::lowerOverride(const ast::ProceduralAssignStatement& s) {
     const slang::SourceLocation sl = s.sourceRange.start();
     if (s.assignment.kind != ast::ExpressionKind::Assignment)
         unsupported(sl, "this procedural continuous assignment");
+    withHeldTargets(s.assignment.as<ast::AssignmentExpression>().left(), sl,
+                    [&](const std::vector<HeldTarget>& targets) { lowerOverride(s, targets); });
+}
+
+void Lowerer::lowerOverride(const ast::ProceduralAssignStatement& s,
+                            const std::vector<HeldTarget>& targets) {
+    const slang::SourceLocation sl = s.sourceRange.start();
     const auto& a = s.assignment.as<ast::AssignmentExpression>();
     const std::string level = s.isForce ? "force" : "assign";
-    const std::vector<HeldTarget> targets = heldTargets(a.left(), sl);
     const sir::InstanceId inst = b_.isSub ? design_.subroutine(b_.sub).instance : proc().instance;
     sir::Process p;
     p.name = processName(design_.instance(inst).scopeName, "$" + level);

@@ -8759,7 +8759,9 @@ MUTANTS = [
      "        call.thisClass()->type->isVirtualInterface())\n        return lowerInterfaceCall",
      "        false)\n        return lowerInterfaceCall"),
     ("VIF updates: a deferred update goes to the instance held", "src/front/lower_interface.cpp",
-     "        q.slot = slot;\n", "        q.slot = p.virtualSlots.front().second;\n"),
+     "    q.slot =\n        std::ranges::find(p.virtualSlots, identity, "
+     "&std::pair<std::uint64_t, sir::SlotId>::first)\n            ->second;\n",
+     "    q.slot = identity == 0 ? p.slot : p.virtualSlots.front().second;\n"),
     ("VIF members: a member is the held instance's",
      'src/front/lower_interface.cpp',
      'b_.virtualRefs.at(var).slotOf(identity)',
@@ -10546,6 +10548,10 @@ MUTANTS = [
      "        throughInterface(p);\n", ""),
     ("front: a part through a virtual interface is of no instance", "src/front/lower_place.cpp",
      "            throughInterface(p);\n", ""),
+    # Holds through virtual interfaces (#408).
+    ("front: a constant element through a virtual interface is one of run time",
+     "src/front/lower_interface.cpp", "    if (!fixed.empty()) q.elem =",
+     "    if (q.indices.empty()) q.elem ="),
 ]
 
 

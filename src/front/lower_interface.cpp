@@ -346,26 +346,60 @@ void Lowerer::driveVirtualClocking(const Place& p, const std::vector<sir::Operan
     });
 }
 
+Lowerer::Place Lowerer::inInstance(const Place& p, std::uint64_t identity) {
+    Place q = p;
+    q.virtualMember = false;
+    q.virtualHandle.reset();
+    q.virtualSlots.clear();
+    if (q.kind == Place::Kind::Ref) q.kind = Place::Kind::Slot;
+    q.home = Place::Home::Slot;
+    q.slot =
+        std::ranges::find(p.virtualSlots, identity, &std::pair<std::uint64_t, sir::SlotId>::first)
+            ->second;
+    // Constant indices select the same element in every instance.
+    std::vector<std::int64_t> fixed;
+    for (const auto& index : q.indices) {
+        const auto known = constantIndex(index);
+        if (!known) return q;
+        fixed.push_back(*known);
+    }
+    if (!fixed.empty()) q.elem = constElementOf(design_.slot(q.slot), fixed);
+    return q;
+}
+
 void Lowerer::storeVirtual(const Place& p, const Val& v, bool nonblocking, slang::SourceLocation sl,
                            std::optional<Val> delay) {
     // The instance is the one the handle holds now; each branch makes the
     // static update of that instance's member, with the same selects.
     if (!p.virtualHandle) unsupported(sl, "update through a virtual interface");
     dispatchInterface(p.virtualHandle.value(), sl, [&](std::uint64_t identity, sir::InstanceId) {
-        const auto slot = std::ranges::find(p.virtualSlots, identity,
-                                            &std::pair<std::uint64_t, sir::SlotId>::first)
-                              ->second;
-        Place q = p;
-        q.virtualMember = false;
-        q.virtualHandle.reset();
-        q.virtualSlots.clear();
-        if (q.kind == Place::Kind::Ref) q.kind = Place::Kind::Slot;
-        q.home = Place::Home::Slot;
-        q.slot = slot;
         const bool outer = std::exchange(b_.throughHandle, true);
-        storePlace(q, v, nonblocking, sl, delay);
+        storePlace(inInstance(p, identity), v, nonblocking, sl, delay);
         b_.throughHandle = outer;
     });
+}
+
+void Lowerer::withHeldTargets(const ast::Expression& lhs, slang::SourceLocation sl,
+                              const std::function<void(const std::vector<HeldTarget>&)>& each) {
+    Place place = overridePlace(lhs, sl);
+    const auto firstVirtual = [](Place& p, const auto& self) -> Place* {
+        if (p.virtualHandle) return &p;
+        if (p.kind != Place::Kind::Concat) return nullptr;
+        for (Place& part : p.base)
+            if (Place* const found = self(part, self)) return found;
+        return nullptr;
+    };
+    const auto resolve = [&](const auto& self) -> void {
+        Place* const member = firstVirtual(place, firstVirtual);
+        if (member == nullptr) return each(heldTargets(place, sl));
+        const Place through = *member;
+        dispatchInterface(*through.virtualHandle, sl, [&](std::uint64_t identity, sir::InstanceId) {
+            *member = inInstance(through, identity);
+            self(self);
+        });
+        *member = through;
+    };
+    resolve(resolve);
 }
 
 Val Lowerer::lowerInterfaceCall(const ast::CallExpression& call, const Storage* retTo) {
