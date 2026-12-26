@@ -23,7 +23,18 @@ runs:
         LLVM_SH_SHA256: 03878e08f47b66cc95bc4b544b0db3c6d9ce8d60e6cf2492ae357984330a9eae
       run: |
         script="$(mktemp -p "$RUNNER_TEMP" llvm.XXXXXX)"
-        wget -q -O "$script" "$LLVM_SH_URL"
+        # The server refuses a download now and then, so wait and try again. The
+        # second address may serve another version of the script, which the hash
+        # then refuses. Only the check after the loop lets the script run.
+        for wait in 0 10 30 60 120; do
+          sleep "$wait"
+          for url in "$LLVM_SH_URL" https://apt.llvm.org/llvm.sh; do
+            if wget -nv -O "$script" "$url" &&
+              echo "$LLVM_SH_SHA256  $script" | sha256sum --check --strict -; then
+              break 2
+            fi
+          done
+        done
         echo "$LLVM_SH_SHA256  $script" | sha256sum --check --strict -
         chmod +x "$script"
         sudo "$script" "$LLVM_VERSION"
