@@ -8,7 +8,9 @@ that some test fails. A mistake that no test catches is a hole in the
 tests.
 
   tools/mutants.py [--preset dev] [--only <name>] [--shard <k>/<n>]
-                   [--memory <file>] [--learned <file>] [--stop-after <minutes>]
+                   [--memory <file>] [--learned <file>] [--baseline <file>]
+                   [--stop-after <minutes>] [--within <days>]
+  tools/mutants.py [--preset dev] --save-baseline <file>
   tools/mutants.py --check [--root <dir>]
   tools/mutants.py --merge <out> <in>...
 
@@ -24,20 +26,27 @@ failing run of the unchanged sources names its failed tests, so that a
 nightly job that reaches its time limit shows where the time went.
 
 --memory names a file that maps each mistake to the test that caught it
-last time. That test runs first, alone, and the whole suite runs only if it
-passes; mistakes with a remembered test come first. --learned writes, after
-each mistake, what this run found: the test that caught it, or null when
-none did. --merge applies files of that form in order to an empty map (a
-later file wins, null removes) and writes the result, so that the nightly
-jobs pool what their shards learned. --stop-after starts no new mistake
-after that many minutes; the mistakes not run count as problems. A
-remembered test cannot make a mistake look caught that is not: the
-unchanged sources pass every test first, as before.
+last time and the day of that run. That test runs first, alone, and the
+whole suite runs only if it passes. The mistakes checked longest ago come
+first, before them those never checked or not caught last time, and of the
+same day those with a remembered test: a night has time for a part of the
+list, and in this order the nights take turns. --learned writes, after each
+mistake, what this run found: the test that caught it and today (UTC), or
+null when none did. --merge applies files of that form in order to an empty
+map (a later file wins, null removes) and writes the result, so that the
+nightly jobs pool what their shards learned. --stop-after starts no new
+mistake after that many minutes. The mistakes not run count as problems;
+with --within, only those not checked in that many days do. A remembered
+test cannot make a mistake look caught that is not: the unchanged sources
+pass every test first, as before.
 
 A test that fails on the unchanged sources has its output printed, and
 runs again, alone. If every such test passes then, the mistakes run
 without those tests, which count as problems at the end; one that fails
-again stops the run, as before.
+again stops the run, as before. --save-baseline runs only this part, and
+writes the tests that were skipped and those set aside. --baseline reads
+that file in place of the run, so that the nightly jobs share one run of
+the unchanged sources, whose job reports its problems.
 
 Each mistake is a text replacement that must match exactly once. The source
 file is always restored, even when the run is interrupted; the script
@@ -60,6 +69,7 @@ every test run, not first by the nightly run of the mistakes.
 
 import argparse
 import contextlib
+import datetime
 import json
 import os
 import re
@@ -10603,17 +10613,21 @@ def run_tests(cmd: list[str], max_rss_mib: int = MAX_TEST_RSS_MIB,
 
 
 def failure_output(out: str, test: str, lines: int = 60) -> list[str]:
-    """The last lines that ctest --output-on-failure printed for a failed
-    test, from its result line to the next test's."""
+    """How a failed test ended, as ***Timeout and its seconds, and the last
+    lines that ctest --output-on-failure printed for it, from its result line
+    to the next test's."""
     kept: list[str] = []
+    ended = ""
     inside = False
     for line in out.splitlines():
         if re.match(r"\s*(Start\s+\d+:|\d+/\d+ Test\s+#)", line):
             inside = re.search(rf"Test +#\d+: {re.escape(test)} ", line) is not None
+            if inside and "***" in line:
+                ended = line[line.index("***"):]
             continue
         if inside:
             kept.append(line)
-    return kept[-lines:]
+    return ([ended] if ended else []) + kept[-lines:]
 
 
 def rerun_alone(preset: str, test: str, lines: int = 60) -> bool:
@@ -10637,19 +10651,56 @@ def name_pattern(test: str) -> str:
 def merge(out: Path, inputs: list[Path]) -> int:
     """Writes to out the map that the --learned files inputs give, applied
     in order to an empty map; a file that does not exist adds nothing."""
-    memory: dict[str, str] = {}
+    memory: dict[str, dict[str, str]] = {}
     for path in inputs:
         if not path.exists():
             continue
-        for name, test in json.loads(path.read_text(encoding="utf-8")).items():
-            if isinstance(test, str):
-                memory[name] = test
+        for name, caught in json.loads(path.read_text(encoding="utf-8")).items():
+            if (entry := remembered(caught)) is not None:
+                memory[name] = entry
             else:
                 memory.pop(name, None)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(dict(sorted(memory.items())), indent=1) + "\n", encoding="utf-8")
     print(f"mutants: {len(memory)} remembered test(s) in {out}")
     return 0
+
+
+def remembered(caught: object) -> dict[str, str] | None:
+    """An entry of a --memory or --learned file: the test and the day. The
+    files had the name of the test alone before 2026-12-27."""
+    if isinstance(caught, str):
+        return {"test": caught, "on": ""}
+    if isinstance(caught, dict) and isinstance(caught.get("test"), str):
+        return {"test": caught["test"], "on": str(caught.get("on", ""))}
+    return None
+
+
+def today() -> datetime.date:
+    """The day that --learned notes and --within counts from."""
+    return datetime.datetime.now(datetime.UTC).date()
+
+
+def baseline(test: list[str], preset: str) -> tuple[set[str], list[str]] | None:
+    """Runs every test on the unchanged sources: those skipped, and those that
+    failed and then passed alone. None if one failed again."""
+    out: list[str] = []
+    rc, skipped, failed = run_tests(test + ["--output-on-failure"], output=out)
+    if rc == 0:
+        return skipped, []
+    print("mutants: tests fail on the unchanged sources", file=sys.stderr)
+    for t in failed:
+        print(f"mutants: failed on the unchanged sources: {t}", file=sys.stderr)
+        for line in failure_output(out[0], t):
+            print(f"  | {line}", file=sys.stderr)
+    again = [t for t in failed if not rerun_alone(preset, t)]
+    if again or not failed:
+        return None
+    # Each passed alone: the mistakes run without them, so that such a
+    # test can neither stop the night's run nor seem to catch a mistake.
+    print(f"mutants: {len(failed)} test(s) passed alone; the mistakes run without "
+          "them, and they count as problems", file=sys.stderr)
+    return skipped, failed
 
 
 def named_near(mutant: tuple[str, str, str, str], text: str, lines: int = 12) -> bool:
@@ -10691,6 +10742,14 @@ def main() -> int:
                     help="write what this run found for each mistake (JSON)")
     ap.add_argument("--stop-after", type=float, default=0.0, metavar="MINUTES",
                     help="start no new mistake after this many minutes (0: no limit)")
+    ap.add_argument("--within", type=int, default=0, metavar="DAYS",
+                    help="a mistake that --stop-after leaves is a problem only if it was not "
+                         "checked in this many days (0: always)")
+    ap.add_argument("--save-baseline", type=Path, default=None, metavar="FILE",
+                    help="run the tests on the unchanged sources, write what the mistakes need "
+                         "to know of them, and put no mistake")
+    ap.add_argument("--baseline", type=Path, default=None, metavar="FILE",
+                    help="read what --save-baseline wrote in place of that run")
     ap.add_argument("--merge", type=Path, nargs="+", default=None, metavar="FILE",
                     help="<out> <in>...: pool --learned files into one --memory file")
     args = ap.parse_args()
@@ -10702,11 +10761,11 @@ def main() -> int:
             return 2
         return merge(args.merge[0], args.merge[1:])
     started = time.monotonic()
-    memory: dict[str, str] = {}
+    memory: dict[str, dict[str, str]] = {}
     if args.memory is not None and args.memory.exists():
-        memory = {name: test for name, test in
+        memory = {name: entry for name, caught in
                   json.loads(args.memory.read_text(encoding="utf-8")).items()
-                  if isinstance(test, str)}
+                  if (entry := remembered(caught)) is not None}
     m = re.fullmatch(r"(\d+)/(\d+)", args.shard)
     if not m or not 1 <= int(m.group(1)) <= int(m.group(2)):
         print(f"mutants: --shard {args.shard}: expected k/n with 1 <= k <= n", file=sys.stderr)
@@ -10720,7 +10779,9 @@ def main() -> int:
               file=sys.stderr)
         return 2
     build = ["cmake", "--build", "--preset", args.preset]
-    test = ["ctest", "--preset", args.preset, "-j8"]
+    # More tests at once than processors make the long ones reach their
+    # time-outs, as on the runners with four (2026-12-26).
+    test = ["ctest", "--preset", args.preset, f"-j{min(8, os.cpu_count() or 8)}"]
     # Replacing an anchor intentionally makes these self-checks fail. That
     # failure proves nothing about simulated values. Keep both on the clean
     # baseline, but require another test to detect each compiled mutation.
@@ -10729,39 +10790,47 @@ def main() -> int:
     if run(build) != 0:
         print("mutants: the unchanged sources do not build", file=sys.stderr)
         return 2
-    base_out: list[str] = []
-    rc, skipped_before, failed = run_tests(test + ["--output-on-failure"], output=base_out)
-    unsteady: list[str] = []
-    if rc != 0:
-        print("mutants: tests fail on the unchanged sources", file=sys.stderr)
-        for t in failed:
-            print(f"mutants: failed on the unchanged sources: {t}", file=sys.stderr)
-            for line in failure_output(base_out[0], t):
-                print(f"  | {line}", file=sys.stderr)
-        again = [t for t in failed if not rerun_alone(args.preset, t)]
-        if again or not failed:
+    if args.baseline is not None:
+        if not args.baseline.exists():
+            print(f"mutants: {args.baseline} is missing", file=sys.stderr)
             return 2
-        # Each passed alone: the mistakes run without them, so that such a
-        # test can neither stop the night's run nor seem to catch a mistake.
-        unsteady = failed
+        saved = json.loads(args.baseline.read_text(encoding="utf-8"))
+        skipped_before, unsteady = set(saved["skipped"]), list(saved["unsteady"])
+    else:
+        clean = baseline(test, args.preset)
+        if clean is None:
+            return 2
+        skipped_before, unsteady = clean
+    if args.save_baseline is not None:
+        args.save_baseline.parent.mkdir(parents=True, exist_ok=True)
+        args.save_baseline.write_text(json.dumps(
+            {"skipped": sorted(skipped_before), "unsteady": unsteady}, indent=1) + "\n",
+            encoding="utf-8")
+        print(f"mutants: {len(skipped_before)} test(s) skipped, {len(unsteady)} set aside")
+        return 1 if unsteady else 0
+    if unsteady:
         mutated_test[mutated_test.index("-E") + 1] = (
             "^(tools/mutants_apply|tools/negative_controls|"
             + "|".join(name_pattern(t)[1:-1] for t in unsteady) + ")$")
-        print(f"mutants: {len(unsteady)} test(s) passed alone; the mistakes run without "
-              "them, and they count as problems", file=sys.stderr)
 
-    # A mistake with a remembered test takes a build and one test, so a run
-    # that reaches --stop-after has still checked all of those.
-    chosen.sort(key=lambda mu: mu[0] not in memory)
+    # The mistake checked longest ago first, so that nights which have time
+    # for a part of the list each take another part. Of the same day, those
+    # with a remembered test, which take a build and one test.
+    chosen.sort(key=lambda mu: (memory.get(mu[0], {}).get("on", ""), mu[0] not in memory))
     print(f"mutants: {len(chosen)} of {len(MUTANTS)} (shard {k}/{n}), "
           f"{sum(mu[0] in memory for mu in chosen)} with a remembered test")
     bad = 0
-    learned: dict[str, str | None] = {}
+    learned: dict[str, dict[str, str] | None] = {}
     for done, (name, rel, old, new) in enumerate(chosen):
         if args.stop_after and time.monotonic() - started > args.stop_after * 60:
-            left = len(chosen) - done
-            print(f"mutants: stopped after {args.stop_after:g} minutes; {left} mistake(s) not run")
-            bad += left
+            left = [mu[0] for mu in chosen[done:]]
+            print(f"mutants: stopped after {args.stop_after:g} minutes; "
+                  f"{len(left)} mistake(s) not run")
+            if args.within:
+                since = (today() - datetime.timedelta(days=args.within)).isoformat()
+                left = [name for name in left if memory.get(name, {}).get("on", "") < since]
+                print(f"mutants: {len(left)} of them not checked in the last {args.within} days")
+            bad += len(left)
             break
         path = ROOT / rel
         original = path.read_text(encoding="utf-8")
@@ -10778,8 +10847,9 @@ def main() -> int:
                 continue
             built = time.monotonic()
             caught = False
-            if name in memory and memory[name] not in unsteady:
-                rc, skipped, failed = run_tests(test + ["-R", name_pattern(memory[name])])
+            if name in memory and memory[name]["test"] not in unsteady:
+                rc, skipped, failed = run_tests(
+                    test + ["-R", name_pattern(memory[name]["test"])])
                 caught = rc != 0 or not skipped <= skipped_before
             if not caught:
                 rc, skipped, failed = run_tests(mutated_test)
@@ -10790,7 +10860,8 @@ def main() -> int:
         by = failed[0] if failed else next(iter(sorted(skipped - skipped_before)), "-")
         print(f"{'caught' if caught else 'SURVIVED':14}  {name}  "
               f"[build {built - start:.0f} s, tests {tested - built:.0f} s, {by}]")
-        learned[name] = by if caught and by != "-" else None
+        learned[name] = ({"test": by, "on": today().isoformat()} if caught and by != "-"
+                         else None)
         if args.learned is not None:
             args.learned.parent.mkdir(parents=True, exist_ok=True)
             args.learned.write_text(json.dumps(learned, indent=1) + "\n", encoding="utf-8")
@@ -10800,7 +10871,8 @@ def main() -> int:
         return 2
     for t in unsteady:
         print(f"mutants: failed on the unchanged sources, then passed alone: {t}")
-    bad += len(unsteady)
+    if args.baseline is None:
+        bad += len(unsteady)
     print(f"mutants: {bad} problem(s)")
     return 1 if bad else 0
 

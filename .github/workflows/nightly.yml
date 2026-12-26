@@ -711,37 +711,22 @@ jobs:
             build/bench/summary.md
           retention-days: 30
 
-  # Negative controls (TEST_SUITE.md): each known mistake put into the
-  # sources must make some test fail. Thirty-two jobs share the complete
-  # list (tools/mutants.py --shard). All eight previous shards reached the
-  # hosted runner's six-hour limit with the 1,126-entry catalogue. Keep
-  # every check, with at most 36 mutations per shard at that checkpoint.
-  # With 2,088 entries (66 a shard) every shard reached the limit again
-  # (2026-12-11): a mistake took 10.5 minutes, most of it the whole suite.
-  # The test that caught a mistake the night before now runs first, alone
-  # (--memory), and the Z3 build is kept between nights.
-  mutants:
-    name: mutants (${{ matrix.shard }}/32)
-    # actions: read finds and downloads the map of an earlier run.
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      # At most 12 shards at once. GitHub-hosted runners take a limited number
-      # of jobs at once per account, shared with ci.yml and the test
-      # repository, and a shard takes about 3.5 hours. Without a limit the
-      # shards held every slot, and the CI of a push waited for hours
-      # (2026-11-14).
-      max-parallel: 12
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8,
-                9, 10, 11, 12, 13, 14, 15, 16,
-                17, 18, 19, 20, 21, 22, 23, 24,
-                25, 26, 27, 28, 29, 30, 31, 32]
+  # The tests on the unchanged sources, once for all the shards of mutants
+  # below: each shard ran them itself, 50 minutes of its night. A test that
+  # fails here and then passes alone is set aside for the night, and fails
+  # this job.
+  mutants-baseline:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The build and the outputs of the tests filled the disk of a runner
+      # (2026-12-26: "No space left on device"). The Android SDK and .NET of
+      # the image are not used here.
+      - name: Make room on the disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+          df -h /
 
       - name: Prepare FST compression dependencies
         uses: ./.github/actions/fst-dependencies
@@ -764,7 +749,7 @@ jobs:
       # but not libz3.a, as large as the objects and archived in seconds.
       # The Actions cache of the repository is full, so it keeps no more.
       # Restored after the FetchContent cache, so that the sources and the
-      # objects come from one build. Shard 1 saves it after its build.
+      # objects come from one build. mutants-baseline saves it after its build.
       - id: image
         run: echo "name=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
       - name: Restore the Z3 build
@@ -784,7 +769,7 @@ jobs:
       - run: cmake --build --preset dev
 
       - name: Save the Z3 build
-        if: matrix.shard == 1 && steps.z3.outputs.cache-hit != 'true'
+        if: steps.z3.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -795,6 +780,103 @@ jobs:
             build/dev/.ninja_log
             build/dev/.ninja_deps
           key: ${{ steps.z3.outputs.cache-primary-key }}
+
+      - shell: bash
+        run: >
+          python3 -u tools/mutants.py --preset dev
+          --save-baseline build/mutants-baseline.json
+          | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep what the shards need of it
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutants-baseline
+          path: build/mutants-baseline.json
+          if-no-files-found: error
+          retention-days: 3
+
+  # Negative controls (TEST_SUITE.md): each known mistake put into the
+  # sources must make some test fail. Thirty-two jobs share the complete
+  # list (tools/mutants.py --shard). A night has time for a part of it: with
+  # 3,522 entries, 1,341 ran in 280 minutes a shard, four minutes of build
+  # and one of tests each (2026-12-26). So the nights take turns: the
+  # mistakes checked longest ago run first (--memory), and one that no night
+  # reached in seven days fails the job (--within). The test that caught a
+  # mistake the last time runs first, alone, and the Z3 build is kept between
+  # nights.
+  mutants:
+    name: mutants (${{ matrix.shard }}/32)
+    needs: mutants-baseline
+    # Also when mutants-baseline set tests aside, and so failed. Without its
+    # file a shard ends at the download.
+    if: ${{ !cancelled() }}
+    # actions: read finds and downloads the map of an earlier run.
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      # At most 12 shards at once. GitHub-hosted runners take a limited number
+      # of jobs at once per account, shared with ci.yml and the test
+      # repository, and a shard takes about 5.5 hours. Without a limit the
+      # shards held every slot, and the CI of a push waited for hours
+      # (2026-11-14).
+      max-parallel: 12
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8,
+                9, 10, 11, 12, 13, 14, 15, 16,
+                17, 18, 19, 20, 21, 22, 23, 24,
+                25, 26, 27, 28, 29, 30, 31, 32]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # First, so that a shard without it ends before the build.
+      - name: Download what the unchanged sources gave
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutants-baseline
+          path: build
+
+      # The build and the outputs of the tests filled the disk of a runner
+      # (2026-12-26: "No space left on device"). The Android SDK and .NET of
+      # the image are not used here.
+      - name: Make room on the disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+          df -h /
+
+      - name: Prepare FST compression dependencies
+        uses: ./.github/actions/fst-dependencies
+
+      - name: Cache FetchContent downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/dev/_deps/*-src
+            build/dev/_deps/*-subbuild
+            build/dev/_deps/*-tmp
+            build/dev/CMakeFiles/fc-stamp
+          key: fetchcontent-ubuntu-24.04-dev-${{ hashFiles('cmake/*.cmake', 'cmake/*.in') }}
+
+      - id: image
+        run: echo "name=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      - name: Restore the Z3 build
+        id: z3
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/dev/_deps/z3-src
+            build/dev/_deps/z3-subbuild
+            build/dev/_deps/z3-build
+            !build/dev/_deps/z3-build/libz3.a
+            build/dev/.ninja_log
+            build/dev/.ninja_deps
+          key: z3-build-${{ steps.image.outputs.name }}-dev-${{ hashFiles('cmake/*.cmake', 'cmake/*.in', 'CMakeLists.txt', 'CMakePresets.json') }}
+
+      - run: cmake --preset dev
+      - run: cmake --build --preset dev
 
       # The map from each mistake to the test that caught it, as the
       # mutants-memory job pooled it from the shards of the last night. It is
@@ -813,8 +895,9 @@ jobs:
       - shell: bash
         run: >
           python3 -u tools/mutants.py --preset dev --shard ${{ matrix.shard }}/32
+          --baseline build/mutants-baseline.json
           --memory build/mutants-memory.json --learned build/mutants-learned.json
-          --stop-after 280
+          --stop-after 280 --within 7
           | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep what this shard learned

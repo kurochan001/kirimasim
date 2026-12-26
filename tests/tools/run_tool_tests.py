@@ -10,6 +10,7 @@ which must pass.
 
 import argparse
 import contextlib
+import datetime
 import importlib.util
 import io
 import json
@@ -1145,7 +1146,7 @@ def mutant_unsteady_baseline(tmp: Path) -> None:
             if len(calls) == 1:
                 if output is not None:
                     output.append("    Start 7: tools/flaky\n"
-                                  "1/9 Test #7: tools/flaky ....***Failed    0.50 sec\n"
+                                  "1/9 Test #7: tools/flaky ....***Timeout 300.05 sec\n"
                                   "flaky reason\n"
                                   "2/9 Test #8: suite/x ....   Passed    0.10 sec\n")
                 return 8, set(), ["tools/flaky"]
@@ -1164,7 +1165,8 @@ def mutant_unsteady_baseline(tmp: Path) -> None:
              contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             result = runner.main()
         mistakes = [c for c in calls if "--stop-on-failure" in c]
-        if "flaky reason" not in err.getvalue() or "rerun output" not in err.getvalue():
+        if any(part not in err.getvalue()
+               for part in ("***Timeout 300.05 sec", "flaky reason", "rerun output")):
             failures.append("mutants: a failure on the unchanged sources does not print its output")
         if passes_alone:
             excluded = mistakes[0][mistakes[0].index("-E") + 1] if mistakes else ""
@@ -1180,9 +1182,11 @@ def mutant_unsteady_baseline(tmp: Path) -> None:
 
 def mutant_memory(tmp: Path) -> None:
     """A remembered test runs first and alone, and the whole suite runs only
-    when it passes; mistakes with a remembered test come first; --learned
-    records the catching test or null; --merge pools such files; and
-    --stop-after leaves the mistakes it does not reach as problems."""
+    when it passes; the mistakes checked longest ago come first, and of the
+    same day those with a remembered test; --learned records the catching
+    test and the day, or null; --merge pools such files; --stop-after leaves
+    the mistakes it does not reach as problems, with --within only the old
+    ones; and --baseline takes the place of the run that --save-baseline made."""
     spec = importlib.util.spec_from_file_location("mutants_memory_map", TOOLS / "mutants.py")
     runner = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(runner)
@@ -1212,6 +1216,7 @@ def mutant_memory(tmp: Path) -> None:
     def run_main(extra, clock=None):
         output = io.StringIO()
         with mock.patch.object(runner, "ROOT", root), \
+             mock.patch.object(runner, "today", return_value=datetime.date(2026, 12, 27)), \
              mock.patch.object(runner.time, "monotonic", side_effect=clock) if clock \
              else contextlib.nullcontext(), \
              mock.patch.object(runner, "MUTANTS", mistakes), \
@@ -1232,18 +1237,21 @@ def mutant_memory(tmp: Path) -> None:
         failures.append(f"mutant memory: remembered tests ran as {alone}")
     if len(whole) != 2 or result != 1:
         failures.append(f"mutant memory: {len(whole)} whole-suite runs, exit code {result}")
-    if json.loads(learned.read_text()) != {"gone": "suite/other", "old": "suite/a.b",
-                                            "kept": "suite/k", "new": None}:
+    on = {"on": "2026-12-27"}
+    if json.loads(learned.read_text()) != {"gone": {"test": "suite/other", **on},
+                                            "old": {"test": "suite/a.b", **on},
+                                            "kept": {"test": "suite/k", **on}, "new": None}:
         failures.append(f"mutant memory: learned {learned.read_text()!r}")
 
     pooled = root / "pooled.json"
     shard = root / "shard.json"
-    shard.write_text(json.dumps({"old": None, "gone": "suite/other"}))
+    shard.write_text(json.dumps({"old": None, "gone": {"test": "suite/other", **on}}))
     with mock.patch.object(sys, "argv", ["mutants.py", "--merge", str(pooled), str(memory),
                                          str(root / "missing.json"), str(shard)]), \
          contextlib.redirect_stdout(io.StringIO()):
         merged = runner.main()
-    if merged != 0 or json.loads(pooled.read_text()) != {"gone": "suite/other", "kept": "suite/k"}:
+    if merged != 0 or json.loads(pooled.read_text()) != {"gone": {"test": "suite/other", **on},
+                                                         "kept": {"test": "suite/k", "on": ""}}:
         failures.append(f"mutant memory: merge gave {pooled.read_text()!r}")
 
     calls.clear()
@@ -1252,6 +1260,40 @@ def mutant_memory(tmp: Path) -> None:
     result, output = run_main(["--stop-after", "1"], clock=(60.0 * i for i in range(100)))
     if result != 1 or "3 mistake(s) not run" not in output or "4 problem(s)" not in output:
         failures.append(f"mutant memory: --stop-after gave {result}, {output!r}")
+    # The nights take turns: the mistake never checked, then the oldest day.
+    # Of those that the limit leaves, the old ones are problems.
+    memory.write_text(json.dumps({name: {"test": test, "on": day} for name, test, day in (
+        ("old", "suite/a.b", "2026-12-19"), ("gone", "suite/renamed", "2026-12-26"),
+        ("kept", "suite/k", "2026-12-20"))}))
+    result, output = run_main(["--memory", str(memory)])
+    order = [line.split()[1] for line in output.splitlines()
+             if line.startswith(("caught", "SURVIVED"))]
+    if order != ["new", "old", "kept", "gone"]:
+        failures.append(f"mutant memory: the oldest mistakes do not come first: {order}")
+    for days, wanted in ((7, 2), (8, 1), (0, 4)):
+        result, output = run_main(["--memory", str(memory), "--stop-after", "1", "--within",
+                                   str(days)], clock=(60.0 * i for i in range(100)))
+        # new survives, and is a problem of its own.
+        if result != 1 or f"{wanted} problem(s)" not in output:
+            failures.append(f"mutant memory: --within {days} gave {result}, {output!r}")
+
+    # One run of the unchanged sources for many jobs.
+    saved = root / "baseline.json"
+    calls.clear()
+    result, output = run_main(["--save-baseline", str(saved)])
+    if result != 0 or len(calls) != 1 or json.loads(saved.read_text()) != {"skipped": [],
+                                                                           "unsteady": []}:
+        failures.append(f"mutant baseline: saved {result}, {calls}")
+    saved.write_text(json.dumps({"skipped": ["suite/s"], "unsteady": ["tools/flaky"]}))
+    calls.clear()
+    result, output = run_main(["--baseline", str(saved), "--memory", str(memory)])
+    if (any("--output-on-failure" in c for c in calls) or "1 problem(s)" not in output
+            or not all("tools/flaky" in c[c.index("-E") + 1] for c in calls if "-E" in c)):
+        failures.append(f"mutant baseline: read {result}, {output!r}, {calls}")
+    with contextlib.redirect_stderr(io.StringIO()):
+        result, _ = run_main(["--baseline", str(root / "missing.json")])
+    if result != 2:
+        failures.append(f"mutant baseline: a missing file gave {result}")
     for name in ("old", "new", "gone", "kept"):
         if (root / f"src/{name}.cpp").read_text() != "correct":
             failures.append(f"mutant memory: src/{name}.cpp was not restored")
