@@ -196,9 +196,9 @@ In the [exit measurements](docs/measurements/2026-12-19/p7-exit/README.md), all 
 
 The default VM interprets SIR directly. With `--tier=native`, eligible processes run as generated C++ and the rest run on the VM. The simulator is still in development and is not ready for production projects.
 
-The slang pin is [`dd1a0924`](cmake/Dependencies.cmake), based on upstream `93c005b9`
-with [seventy-one fixes](docs/notes/slang-patches.md).
-The maintainer holds 68 reports and keeps patches 4 and 48 after upstream closed the issues without changes. Upstream now handles ordinary member selection on virtual interface expressions. Patch 49 remains only for paths through a clocking block, such as `get().cb.sig`.
+The slang pin is [`fb260a86`](cmake/Dependencies.cmake), based on upstream `93c005b9`
+with [seventy-nine fixes](docs/notes/slang-patches.md).
+The maintainer holds 76 reports and keeps patches 4 and 48 after upstream closed the issues without changes. Upstream now handles ordinary member selection on virtual interface expressions. Patch 49 remains only for paths through a clocking block, such as `get().cb.sig`.
 Accepted syntax can still lack executable
 lowering; unsupported forms generally stop with a source-position diagnostic.
 The [dependency update record](docs/notes/slang-93c005b9-update.md) covers the

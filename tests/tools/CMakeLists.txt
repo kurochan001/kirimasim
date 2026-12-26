@@ -1196,6 +1196,27 @@ set_tests_properties(tools/gen_program_assertion_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_strength_clock_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_strength_clock_matrix.py --check)
 set_tests_properties(tools/gen_strength_clock_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_enum_range_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_enum_range_matrix.py --check)
+set_tests_properties(tools/gen_enum_range_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_cross_value_width_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_cross_value_width_matrix.py --check)
+set_tests_properties(tools/gen_cross_value_width_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_match_method_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_match_method_matrix.py --check)
+set_tests_properties(tools/gen_match_method_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_sample_default_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_sample_default_matrix.py --check)
+set_tests_properties(tools/gen_sample_default_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_port_nested_select_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_port_nested_select_matrix.py --check)
+set_tests_properties(tools/gen_port_nested_select_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_associative_element_default_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_associative_element_default_matrix.py --check)
+set_tests_properties(tools/gen_associative_element_default_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_delay_chain_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_delay_chain_matrix.py --check)
+set_tests_properties(tools/gen_delay_chain_matrix PROPERTIES LABELS Tools)
 
 add_test(NAME tools/gen_case_item_order_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_case_item_order_matrix.py --check)

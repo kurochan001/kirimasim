@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+"""Generates the tests of an assignment pattern as the default of an associative
+array (IEEE 1800-2023 7.9.11, 10.9).
+
+  tools/gen_associative_element_default_matrix.py           # writes the files
+  tools/gen_associative_element_default_matrix.py --check   # exit 1 if a file differs
+
+The default is a value of the element type, so a pattern there has that type.
+The axes: the element type and how its pattern is written (every design), and
+what the array literal is given to (a file each). Each design prints an entry
+that exists, one that does not, and the size, which the default does not change.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+OUT = Path(__file__).resolve().parent.parent / 'tests/suite/containers'
+
+TYPES = """package pack;
+  typedef struct { int a; int b; } pair_t;
+  typedef struct { string s; pair_t p; int l[2]; } deep_t;
+  typedef struct packed { bit [3:0] hi, lo; } nibbles_t;
+  typedef int table_t[string];
+  typedef int list_t[$];
+  typedef int dyn_t[];
+endpackage
+"""
+# name: (the element type, an entry as written and printed, the default as written and printed)
+ELEMENTS = {
+    'positional': ('pair_t', "'{1, 2}", "'{1, 2}", "'{7, 8}", "'{7, 8}"),
+    'named': ('pair_t', "'{a: 3, b: 4}", "'{3, 4}", "'{b: 8, a: 7}", "'{7, 8}"),
+    'inner_default': ('pair_t', "'{a: 5, default: 6}", "'{5, 6}", "'{a: 1, default: 2}", "'{1, 2}"),
+    'by_type': ('pair_t', "'{int: 5}", "'{5, 5}", "'{int: 9}", "'{9, 9}"),
+    'typed': ('pair_t', "pair_t'{1, 2}", "'{1, 2}", "pair_t'{3, 4}", "'{3, 4}"),
+    'parentheses': ('pair_t', "('{1, 2})", "'{1, 2}", "('{5, 6})", "'{5, 6}"),
+    'scalar': ('pair_t', "'{default: 1}", "'{1, 1}", '3', "'{3, 3}"),
+    'deep': ('deep_t', "'{\"x\", '{1, 2}, '{3, 4}}", "'{\"x\", '{1, 2}, '{3, 4}}",
+             "'{s: \"y\", p: '{b: 5, a: 6}, l: '{default: 7}}", "'{\"y\", '{6, 5}, '{7, 7}}"),
+    'packed_type': ('nibbles_t', "'{1, 2}", "'{1, 2}", "'{lo: 3, hi: 4}", "'{4, 3}"),
+    'queue': ('list_t', "'{1, 2, 3}", "'{1, 2, 3}", "'{4, 5}", "'{4, 5}"),
+    'dynamic': ('dyn_t', "'{1, 2, 3}", "'{1, 2, 3}", "'{4}", "'{4}"),
+}
+# name: (declarations outside the module, inside it, statements); @t the type, @l the literal, @n the name.
+TARGETS = {
+    'declaration': ('', '  @t @n[int] = @l;\n', '', '@n'),
+    'assignment': ('', '  @t @n[int];\n', '    @n = @l;\n', '@n'),
+    'automatic': ('', '', '', None),
+    'property': ('class c_@n;\n  @t m[int] = @l;\nendclass\n', '  c_@n @n = new;\n', '', '@n.m'),
+    'static_property': ('class c_@n;\n  static @t m[int] = @l;\nendclass\n', '', '', 'c_@n::m'),
+    'element': ('', '  typedef @t t_@n[int];\n  t_@n @n[$];\n', '    @n.push_back(@l);\n', '@n[0]'),
+    'nested': ('', '  typedef @t t_@n[int];\n  t_@n @n[int];\n',
+               "    @n = '{4: @l};\n", '@n[4]'),
+    'argument': ('', '  task automatic show_@n(input @t m[int]);\n    int none = 9;\n'
+                 '    $display("@n %0p %0p %0d", m[5], m[none], m.size());\n  endtask\n',
+                 '    show_@n(@l);\n', None),
+}
+
+
+def files():
+    for target, (outside, inside, statement, read) in TARGETS.items():
+        test = f'associative_element_default_{target}'
+        out, body, run, expected = [], [], [], []
+        for name, (kind, entry, entry_text, default, default_text) in ELEMENTS.items():
+            literal = f"'{{5: {entry}, default: {default}}}"
+
+            def fill(text):
+                return text.replace('@l', literal).replace('@t', kind).replace('@n', name)
+            out.append(fill(outside))
+            body.append(fill(inside))
+            run.append(fill(statement))
+            if target == 'automatic':
+                run.append(fill('    begin\n      automatic @t m[int] = @l;\n'
+                                '      $display("@n %0p %0p %0d", m[5], m[none], m.size());\n    end\n'))
+            elif read:
+                m = fill(read)
+                run.append(f'    $display("{name} %0p %0p %0d", {m}[5], {m}[none], {m}.size());\n')
+            expected.append(f'{name} {entry_text} {default_text} 1')
+        yield test + '.sv', header(test, 'A pattern as the default of an associative array') + TYPES + \
+            'import pack::*;\n' + ''.join(out) + 'module top;\n  int none = 9;\n' + ''.join(body) + \
+            '  initial begin\n' + ''.join(run) + '  end\nendmodule\n'
+        yield test + '.expected', '\n'.join(expected) + '\n'
+
+
+def header(test, description):
+    return f'''/*
+:name: {test}
+:description: {description}
+:tags: arrays associative pattern
+:type: simulation
+:lrm: 1800-2023 7.8.6 7.9.11 10.9 10.9.1 10.9.2
+:oracle: spec
+:spec_check: ai
+:fourstate: no
+:nondeterministic: no
+:issue: 408
+:generator: gen_associative_element_default_matrix.py@1
+:top_module: top
+:expected_stdout: @{test}.expected
+*/
+// Generated by tools/gen_associative_element_default_matrix.py; edit the generator.
+`timescale 1ns/1ns
+'''
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check', action='store_true')
+    args = parser.parse_args()
+    made = dict(files())
+    wrong = [n for n, text in made.items()
+             if not (OUT / n).exists() or (OUT / n).read_text() != text]
+    if args.check:
+        for name in wrong:
+            print(f'out of date: tests/suite/containers/{name}')
+        return 1 if wrong else 0
+    for name in wrong:
+        (OUT / name).write_text(made[name])
+    print(f'associative element default matrix: {len(made) // 2} tests')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

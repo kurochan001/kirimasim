@@ -91,3 +91,7 @@ The upstream base stays at `93c005b9`. [Patch 70](slang-patches.md) moves the pi
 ## Tag kirimasim-93c005b9-11 (2026-12-25)
 
 The upstream base stays at `93c005b9`. [Patch 71](slang-patches.md) moves the pin to [`dd1a0924`](https://github.com/kurochan001/slang/commit/dd1a0924f3b595ed82b01cd6d26920b94a2396ce). Its report is held. No expected result of slang's unit tests changes, and all 3,187 cases pass, 1 of them new.
+
+## Tag kirimasim-93c005b9-12 (2026-12-27)
+
+The upstream base stays at `93c005b9`. [Patches 72 to 79](slang-patches.md) move the pin to [`fb260a86`](https://github.com/kurochan001/slang/commit/fb260a86c2ed4f496b68a028ddaedd6a0220b91a). The eight reports are held. Patch 76 adds a member to the syntax node of a port reference for the selects after the first; the other members stay, so code that reads the node builds as before. No expected result of slang's unit tests changes, and all 3,201 cases pass, 14 of them new.

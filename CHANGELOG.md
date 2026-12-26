@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `inside` compares with the elements of an associative array of any index type. Before, it read the entries 0, 1 and so on, and stopped with an internal error for string indices (11.4.13; #400).
 - A constraint that mixes signed and unsigned operands of different widths extends the signed ones with zeros, as the same expression does outside a constraint. Before, `randomize` could choose values that break the constraint (11.8.2; #401).
 - A net that keeps the strengths of its drivers, such as one joined by `tran`, can be the clock of a concurrent assertion, a sequence, `expect` or a covergroup. Before, such a design stopped with an internal error (9.4.2, 16.14, 19.3; #409).
+- An enumeration has the bounds of its base type: in one of type `logic [7:4]`, bit 7 is the first, and `$left` gives 7. Before, the bounds were always `[3:0]` (6.19.4, 11.5.1; #406).
+- `$bits(CrossValType)` gives the width of all the items of the cross, no longer 0 (19.6.1.3, 20.6.2; #407).
+- The front end takes five more legal forms (#408): a built-in void method such as `q.push_back(x)` as a match item or the action of a deferred assertion (16.4, 16.11); names of the enclosing scope in the default arguments of `sample` (13.5.3, 19.8.1); several selects in a port expression, as in `.a(v[1][3])` (23.2.2.1); an assignment pattern as the default of an associative array of structures (7.9.11, 10.9); and a delay whose value is a name before another delay, as in `#D #3` (9.4).
 - A block that has to be sensitive to an array in a structure read through a virtual interface, as in `always_comb y = v.s.a[1];`, is an error, as for other members. Before, no error was given and the block did not run again (9.2.2.2.1, 25.9; #410).
 
 ## [0.7.4] - 2026-12-27

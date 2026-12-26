@@ -1,0 +1,110 @@
+variable first bit 1
+variable last bit 1
+variable part 11
+variable whole 1101
+variable up 10
+variable down 10
+variable variable 1
+variable variable up 10
+variable bounds 0 3 0 3 -1 4 4
+net first bit 1
+net last bit 1
+net part 11
+net whole 1101
+net up 10
+net down 10
+net variable 1
+net variable up 10
+net bounds 0 3 0 3 -1 4 4
+parameter first bit 1
+parameter last bit 1
+parameter part 11
+parameter whole 1101
+parameter up 10
+parameter down 10
+parameter variable 1
+parameter variable up 10
+parameter bounds 0 3 0 3 -1 4 4
+member first bit 1
+member last bit 1
+member part 11
+member whole 1101
+member up 10
+member down 10
+member variable 1
+member variable up 10
+member bounds 0 3 0 3 -1 4 4
+packed_member first bit 1
+packed_member last bit 1
+packed_member part 11
+packed_member whole 1101
+packed_member up 10
+packed_member down 10
+packed_member variable 1
+packed_member variable up 10
+packed_member bounds 0 3 0 3 -1 4 4
+element first bit 1
+element last bit 1
+element part 11
+element whole 1101
+element up 10
+element down 10
+element variable 1
+element variable up 10
+element bounds 0 3 0 3 -1 4 4
+entry first bit 1
+entry last bit 1
+entry part 11
+entry whole 1101
+entry up 10
+entry down 10
+entry variable 1
+entry variable up 10
+entry bounds 0 3 0 3 -1 4 4
+property first bit 1
+property last bit 1
+property part 11
+property whole 1101
+property up 10
+property down 10
+property variable 1
+property variable up 10
+property bounds 0 3 0 3 -1 4 4
+static_property first bit 1
+static_property last bit 1
+static_property part 11
+static_property whole 1101
+static_property up 10
+static_property down 10
+static_property variable 1
+static_property variable up 10
+static_property bounds 0 3 0 3 -1 4 4
+other_scope first bit 1
+other_scope last bit 1
+other_scope part 11
+other_scope whole 1101
+other_scope up 10
+other_scope down 10
+other_scope variable 1
+other_scope variable up 10
+other_scope bounds 0 3 0 3 -1 4 4
+below first bit 1
+below last bit 1
+below part 11
+below whole 1101
+below up 10
+below down 10
+below variable 1
+below variable up 10
+below bounds 0 3 0 3 -1 4 4
+vector first bit 1
+vector last bit 1
+vector part 11
+vector whole 1101
+vector up 10
+vector down 10
+vector variable 1
+vector variable up 10
+vector bounds 0 3 0 3 -1 4 4
+outside x
+outside x

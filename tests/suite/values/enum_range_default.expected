@@ -1,0 +1,101 @@
+variable first bit 1
+variable last bit 0
+variable part 11
+variable whole 11010010110001110101001011110000
+variable up 00
+variable down 00
+variable variable 0
+variable variable up 00
+variable bounds 31 0 0 31 1 32 32
+parameter first bit 1
+parameter last bit 0
+parameter part 11
+parameter whole 11010010110001110101001011110000
+parameter up 00
+parameter down 00
+parameter variable 0
+parameter variable up 00
+parameter bounds 31 0 0 31 1 32 32
+member first bit 1
+member last bit 0
+member part 11
+member whole 11010010110001110101001011110000
+member up 00
+member down 00
+member variable 0
+member variable up 00
+member bounds 31 0 0 31 1 32 32
+packed_member first bit 1
+packed_member last bit 0
+packed_member part 11
+packed_member whole 11010010110001110101001011110000
+packed_member up 00
+packed_member down 00
+packed_member variable 0
+packed_member variable up 00
+packed_member bounds 31 0 0 31 1 32 32
+element first bit 1
+element last bit 0
+element part 11
+element whole 11010010110001110101001011110000
+element up 00
+element down 00
+element variable 0
+element variable up 00
+element bounds 31 0 0 31 1 32 32
+entry first bit 1
+entry last bit 0
+entry part 11
+entry whole 11010010110001110101001011110000
+entry up 00
+entry down 00
+entry variable 0
+entry variable up 00
+entry bounds 31 0 0 31 1 32 32
+property first bit 1
+property last bit 0
+property part 11
+property whole 11010010110001110101001011110000
+property up 00
+property down 00
+property variable 0
+property variable up 00
+property bounds 31 0 0 31 1 32 32
+static_property first bit 1
+static_property last bit 0
+static_property part 11
+static_property whole 11010010110001110101001011110000
+static_property up 00
+static_property down 00
+static_property variable 0
+static_property variable up 00
+static_property bounds 31 0 0 31 1 32 32
+other_scope first bit 1
+other_scope last bit 0
+other_scope part 11
+other_scope whole 11010010110001110101001011110000
+other_scope up 00
+other_scope down 00
+other_scope variable 0
+other_scope variable up 00
+other_scope bounds 31 0 0 31 1 32 32
+below first bit 1
+below last bit 0
+below part 11
+below whole 11010010110001110101001011110000
+below up 00
+below down 00
+below variable 0
+below variable up 00
+below bounds 31 0 0 31 1 32 32
+vector first bit 1
+vector last bit 0
+vector part 11
+vector whole 11010010110001110101001011110000
+vector up 00
+vector down 00
+vector variable 0
+vector variable up 00
+vector bounds 31 0 0 31 1 32 32
+outside 0
+outside 0

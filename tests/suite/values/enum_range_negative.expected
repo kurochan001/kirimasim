@@ -1,0 +1,110 @@
+variable first bit 1
+variable last bit 0
+variable part 11
+variable whole 110100
+variable up 10
+variable down 10
+variable variable 0
+variable variable up 10
+variable bounds 2 -3 -3 2 1 6 6
+net first bit 1
+net last bit 0
+net part 11
+net whole 110100
+net up 10
+net down 10
+net variable 0
+net variable up 10
+net bounds 2 -3 -3 2 1 6 6
+parameter first bit 1
+parameter last bit 0
+parameter part 11
+parameter whole 110100
+parameter up 10
+parameter down 10
+parameter variable 0
+parameter variable up 10
+parameter bounds 2 -3 -3 2 1 6 6
+member first bit 1
+member last bit 0
+member part 11
+member whole 110100
+member up 10
+member down 10
+member variable 0
+member variable up 10
+member bounds 2 -3 -3 2 1 6 6
+packed_member first bit 1
+packed_member last bit 0
+packed_member part 11
+packed_member whole 110100
+packed_member up 10
+packed_member down 10
+packed_member variable 0
+packed_member variable up 10
+packed_member bounds 2 -3 -3 2 1 6 6
+element first bit 1
+element last bit 0
+element part 11
+element whole 110100
+element up 10
+element down 10
+element variable 0
+element variable up 10
+element bounds 2 -3 -3 2 1 6 6
+entry first bit 1
+entry last bit 0
+entry part 11
+entry whole 110100
+entry up 10
+entry down 10
+entry variable 0
+entry variable up 10
+entry bounds 2 -3 -3 2 1 6 6
+property first bit 1
+property last bit 0
+property part 11
+property whole 110100
+property up 10
+property down 10
+property variable 0
+property variable up 10
+property bounds 2 -3 -3 2 1 6 6
+static_property first bit 1
+static_property last bit 0
+static_property part 11
+static_property whole 110100
+static_property up 10
+static_property down 10
+static_property variable 0
+static_property variable up 10
+static_property bounds 2 -3 -3 2 1 6 6
+other_scope first bit 1
+other_scope last bit 0
+other_scope part 11
+other_scope whole 110100
+other_scope up 10
+other_scope down 10
+other_scope variable 0
+other_scope variable up 10
+other_scope bounds 2 -3 -3 2 1 6 6
+below first bit 1
+below last bit 0
+below part 11
+below whole 110100
+below up 10
+below down 10
+below variable 0
+below variable up 10
+below bounds 2 -3 -3 2 1 6 6
+vector first bit 1
+vector last bit 0
+vector part 11
+vector whole 110100
+vector up 10
+vector down 10
+vector variable 0
+vector variable up 10
+vector bounds 2 -3 -3 2 1 6 6
+outside x
+outside x

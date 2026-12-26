@@ -1,0 +1,14 @@
+push_back '{9, 2, 3, 4}
+push_front '{4, 3, 2, 9}
+insert '{8, 4, 3, 2, 9}
+delete_one '{8, 9}
+delete_all '{}
+dynamic '{}
+reverse '{7, 6, 5}
+sort '{5, 6, 7}
+rsort '{7, 6, 5}
+entry '{1:4, 8:6}
+string "abzzz"
+itoa "4"
+nested '{'{}, '{9, 2, 3, 4}}
+property '{2, 3, 4}
