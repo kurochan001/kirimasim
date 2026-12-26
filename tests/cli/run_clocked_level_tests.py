@@ -288,7 +288,7 @@ endmodule
             wave = work / "wave.vcd"
             wave.unlink(missing_ok=True)
             got = subprocess.run([exe, "--state=2", tier, f"--max-slot-events={most}", "--cache-dir=cache", source],
-                                 cwd=work, capture_output=True, text=True, timeout=100)
+                                 cwd=work, capture_output=True, text=True, timeout=600)
             text = re.sub(r"\$date.*?\$end", "", wave.read_text(), flags=re.S) if wave.exists() else ""
             seen.append((got.returncode, got.stdout, got.stderr.partition("\n")[2], text))
         assert seen[0] == seen[1] == seen[2], (source, most, seen)

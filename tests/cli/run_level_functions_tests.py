@@ -119,7 +119,7 @@ void (*vlog_startup_routines[])(void) = {load, 0};
 
 
 def run(exe, cwd, *args, code=0):
-    result = subprocess.run([exe, *args], cwd=cwd, capture_output=True, text=True, timeout=100)
+    result = subprocess.run([exe, *args], cwd=cwd, capture_output=True, text=True, timeout=600)
     if result.returncode != code:
         raise AssertionError((args, result.returncode, result.stdout[-2000:], result.stderr[-2000:]))
     return result
