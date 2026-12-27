@@ -517,6 +517,49 @@ TEST(Objects, ForeignContextsAndWrongViewsNeverResolveThroughMatchingPoolIndices
     EXPECT_TRUE(first.objectInfo(a.value.token()));
 }
 
+TEST(Objects, FieldsAndHandlesOfOtherClassesAreRefusedInPlace) {
+    Heap heap;
+    const auto value = bits(heap);
+    const auto toFirst = handle(heap, ObjectClassId{0});
+    const std::array<ObjectField, 2> fields{ObjectField{value}, ObjectField{toFirst}};
+    std::array<ObjectClass, 3> types{};
+    types[0].name = "First";
+    types[0].fields = fields;
+    types[1].name = "Second";
+    types[1].fields = fields;
+    types[2].name = "Extended";
+    types[2].base = ObjectClassId{0};
+    types[2].fields = {fields.data(), 1};
+    ASSERT_EQ(heap.addClasses(types), ObjectError::None);
+    Rng rng;
+    auto first = heap.newObject(ObjectClassId{0}, rng);
+    auto second = heap.newObject(ObjectClassId{1}, rng);
+    auto extended = heap.newObject(ObjectClassId{2}, rng);
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(second);
+    ASSERT_TRUE(extended);
+    // Both classes hold a field at this place; it is not the same field.
+    for (const std::uint32_t field : {0U, 1U}) {
+        EXPECT_EQ(heap.objectRef(first.value.token(), {ObjectClassId{1}, field}).error,
+                  ObjectError::InvalidField);
+        EXPECT_EQ(heap.objectRef(second.value.token(), {ObjectClassId{0}, field}).error,
+                  ObjectError::InvalidField);
+        EXPECT_TRUE(heap.objectRef(extended.value.token(), {ObjectClassId{0}, field}));
+    }
+    EXPECT_EQ(heap.objectRef(first.value.token(), {ObjectClassId{2}, 0}).error,
+              ObjectError::InvalidField);
+    EXPECT_EQ(heap.objectRef(first.value.token(), {ObjectClassId{3}, 0}).error,
+              ObjectError::InvalidField);
+    const auto target = ref(heap, first.value.token(), 0, 1);
+    const auto good = heap.objectWord(extended.value.token());
+    ASSERT_EQ(heap.writeObject(target, {&good, 1}), ObjectError::None);
+    auto wrong = heap.objectWord(second.value.token());
+    EXPECT_EQ(heap.writeObject(target, {&wrong, 1}), ObjectError::InvalidValue);
+    wrong = {good.a, good.b + 1};
+    EXPECT_EQ(heap.writeObject(target, {&wrong, 1}), ObjectError::InvalidValue);
+    EXPECT_EQ(read(heap, target)[0].a, good.a);
+}
+
 TEST(Objects, InterfaceViewsAndHiddenFieldsRetainOneDynamicIdentity) {
     Heap heap;
     const auto layout = bits(heap);

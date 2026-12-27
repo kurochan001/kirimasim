@@ -68,20 +68,6 @@ void Heap::recordChanges(std::span<const HeapRoot> roots) const noexcept {
     lastChange_ = previous;
 }
 
-template <class T> T* Heap::Pool<T>::get(std::uint64_t token) noexcept {
-    const std::uint32_t low = static_cast<std::uint32_t>(token);
-    if (low == 0 || low > entries.size()) return nullptr;
-    Entry<T>& e = entries[low - 1];
-    if (e.generation != token >> 32 || !e.value) return nullptr;
-    return &*e.value;
-}
-template <class T> const T* Heap::Pool<T>::get(std::uint64_t token) const noexcept {
-    const std::uint32_t low = static_cast<std::uint32_t>(token);
-    if (low == 0 || low > entries.size()) return nullptr;
-    const Entry<T>& e = entries[low - 1];
-    if (e.generation != token >> 32 || !e.value) return nullptr;
-    return &*e.value;
-}
 template <class T> std::uint64_t* Heap::Pool<T>::watcherCount(std::uint64_t token) noexcept {
     if (!get(token)) return nullptr;
     return &entries[static_cast<std::uint32_t>(token) - 1].watchers;
@@ -457,6 +443,12 @@ std::pmr::vector<W4> Heap::cloneWords(Transaction& tx, HeapLayoutId layout,
     const auto& ws = layouts_[layout.index()].words;
     return cloneWordValues(tx, ws, data, current);
 }
+W4 Heap::leafWord(const HeapWord& w, W4 value) noexcept {
+    // Object-valued leaves copy their handles, preserving aliasing.
+    if (w.object != kNone) return value;
+    if (w.fourState) return {value.a & w.mask, value.b & w.mask};
+    return {value.a & ~value.b & w.mask, 0};
+}
 std::pmr::vector<W4> Heap::cloneWordValues(Transaction& tx, std::span<const HeapWord> ws,
                                            std::span<const W4> data, std::span<const W4> current) {
     std::pmr::vector<W4> out(data.begin(), data.end(), memory_);
@@ -472,13 +464,8 @@ std::pmr::vector<W4> Heap::cloneWordValues(Transaction& tx, std::span<const Heap
             const Container* c = containers_.get(value.bits);
             out[i] = {placed(tx, w.nested, value, c != nullptr ? c->cells.size() : 0, place).bits,
                       0};
-        } else if (w.object != kNone) {
-            // Object-valued leaves copy their handles, preserving aliasing.
-        } else if (w.fourState) {
-            out[i].a &= w.mask;
-            out[i].b &= w.mask;
         } else {
-            out[i] = {out[i].a & ~out[i].b & w.mask, 0};
+            out[i] = leafWord(w, out[i]);
         }
     }
     return out;

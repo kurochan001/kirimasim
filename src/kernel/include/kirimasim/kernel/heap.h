@@ -12,6 +12,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "kirimasim/kernel/entry_list.h"
@@ -422,6 +423,7 @@ private:
         std::pmr::vector<ObjectClassId> stages;
         std::pmr::vector<ObjectField> fields;
         std::pmr::vector<ObjectFieldId> flatFields;
+        std::size_t firstField = 0;  ///< The place of its own fields in flatFields.
         std::pmr::vector<std::uint32_t> virtualMethods;
         std::uint64_t ordinal = 0;
         bool abstract = false;
@@ -449,8 +451,16 @@ private:
         std::pmr::vector<Entry<T>> entries;
         std::pmr::vector<std::uint32_t> free;
         std::size_t freeCount = 0;
-        T* get(std::uint64_t token) noexcept;
-        const T* get(std::uint64_t token) const noexcept;
+        T* get(std::uint64_t token) noexcept {
+            return const_cast<T*>(std::as_const(*this).get(token));
+        }
+        const T* get(std::uint64_t token) const noexcept {
+            const auto low = static_cast<std::uint32_t>(token);
+            if (low == 0 || low > entries.size()) return nullptr;
+            const Entry<T>& e = entries[low - 1];
+            if (e.generation != token >> 32 || !e.value) return nullptr;
+            return &*e.value;
+        }
         std::uint64_t* watcherCount(std::uint64_t token) noexcept;
         std::uint64_t add(T value, std::pmr::vector<std::uint32_t>& allocated);
         void release(std::uint32_t index) noexcept;
@@ -518,6 +528,8 @@ private:
                         std::span<const W4> current);
     std::pmr::vector<W4> cloneWords(Transaction& tx, HeapLayoutId layout, std::span<const W4> data,
                                     std::span<const W4> current);
+    /// A word of a place that holds no container, as the place keeps it.
+    static W4 leafWord(const HeapWord& w, W4 value) noexcept;
     std::pmr::vector<W4> cloneWordValues(Transaction& tx, std::span<const HeapWord> words,
                                          std::span<const W4> data, std::span<const W4> current);
     /// The elements; the default of the outermost array is the caller's.

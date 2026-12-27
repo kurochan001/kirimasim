@@ -174,6 +174,7 @@ ObjectError Heap::addClasses(std::span<const ObjectClass> descriptions) noexcept
                        std::unique(target.ancestors.begin(), target.ancestors.end()),
                        target.ancestors.end());
                    if (!source.interfaceClass) target.stages.push_back(type);
+                   target.firstField = target.flatFields.size();
                    for (std::uint32_t i = 0; i < target.fields.size(); ++i)
                        target.flatFields.push_back({type, i});
                }
@@ -189,6 +190,7 @@ ObjectError Heap::addClasses(std::span<const ObjectClass> descriptions) noexcept
 }
 bool Heap::assignable(ObjectClassId dynamic, ObjectClassId view) const noexcept {
     if (dynamic.index() >= classes_.size() || view.index() >= classes_.size()) return false;
+    if (dynamic == view) return true;
     const auto& ancestors = classes_[dynamic.index()].ancestors;
     return std::binary_search(ancestors.begin(), ancestors.end(), view);
 }
@@ -371,16 +373,15 @@ ObjectResult<std::uint32_t> Heap::virtualMethod(ObjectToken value, ObjectClassId
     return {methods[slot], ObjectError::None};
 }
 ObjectResult<std::size_t> Heap::objectField(ObjectToken value, ObjectFieldId field) const noexcept {
-    const auto error = checkObject(value);
-    if (error != ObjectError::None) return {{}, error};
-    const auto type = objects_.get(value.bits)->type;
-    if (!assignable(type, field.declaring) ||
-        field.index >= classes_[field.declaring.index()].fields.size())
-        return {{}, ObjectError::InvalidField};
-    const auto& fields = classes_[type.index()].flatFields;
-    const auto found = std::find(fields.begin(), fields.end(), field);
-    if (found == fields.end()) return {{}, ObjectError::InvalidField};
-    return {static_cast<std::size_t>(found - fields.begin()), ObjectError::None};
+    const auto* object = value.owner == this ? objects_.get(value.bits) : nullptr;
+    if (object == nullptr) return {{}, checkObject(value)};
+    if (field.declaring.index() >= classes_.size()) return {{}, ObjectError::InvalidField};
+    // The fields of a class stand after those of its base, in every class
+    // that extends it. In any other class another field is there, or none.
+    const auto at = classes_[field.declaring.index()].firstField + field.index;
+    const auto& fields = classes_[object->type.index()].flatFields;
+    if (at >= fields.size() || fields[at] != field) return {{}, ObjectError::InvalidField};
+    return {at, ObjectError::None};
 }
 ObjectResult<ObjectRef> Heap::objectRef(ObjectToken value, ObjectFieldId field,
                                         bool readonly) const noexcept {
@@ -554,6 +555,25 @@ ObjectError Heap::writeObject(ObjectRef ref, std::span<const W4> input,
         if (ref.first > old.size() || ref.count == 0 || ref.count > old.size() - ref.first ||
             input.size() != ref.count)
             throw ObjectFault{ObjectError::InvalidField};
+        const auto leaves =
+            std::span(layouts_[descriptor.layout.index()].words).subspan(ref.first, ref.count);
+        if (std::ranges::all_of(leaves, [](const auto& w) { return w.nested == kNone; })) {
+            // Without a container in it nothing is copied, and nothing fails
+            // after the first word is written.
+            for (std::size_t i = 0; i < leaves.size(); ++i)
+                if (leaves[i].object != kNone && !wordObject(input[i], leaves[i].object))
+                    throw ObjectFault{ObjectError::InvalidValue};
+            auto& words = cells_.get(cell.bits)->words;
+            for (std::size_t i = 0; i < leaves.size(); ++i) {
+                auto& word = words[ref.first + i];
+                const auto value = leafWord(leaves[i], input[i]);
+                if (word.a != value.a || word.b != value.b) changed = cell;
+                word = value;
+            }
+            if (descriptor.constant || (ownStage && !object->body))
+                object->initialized[index.value] = 1;
+            return true;
+        }
         std::pmr::vector<W4> assembled(old.begin(), old.end(), memory_);
         std::copy(input.begin(), input.end(),
                   assembled.begin() + static_cast<std::ptrdiff_t>(ref.first));

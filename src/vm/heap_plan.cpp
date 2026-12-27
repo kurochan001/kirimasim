@@ -249,17 +249,17 @@ kernel::ObjectResult<ObjectProperty> ObjectProperty::element(std::uint64_t index
 }
 ObjectError ObjectProperty::read(std::span<kernel::W4> output) const noexcept {
     if (!heap_ || output.size() != ref_.count) return ObjectError::InvalidField;
+    if (!sir::isClass(type_)) return heap_->readObject(ref_, output);
     try {
         std::pmr::vector<kernel::W4> values(output.size(), heap_->memoryResource());
         const auto error = heap_->readObject(ref_, values);
         if (error != ObjectError::None) return error;
-        if (sir::isClass(type_))
-            for (auto& value : values) {
-                const auto token =
-                    heap_->wordObject(value, kernel::ObjectClassId{type_.object.index()});
-                if (!token) return token.error;
-                value = {token.value.bits, 0};
-            }
+        for (auto& value : values) {
+            const auto token =
+                heap_->wordObject(value, kernel::ObjectClassId{type_.object.index()});
+            if (!token) return token.error;
+            value = {token.value.bits, 0};
+        }
         std::copy(values.begin(), values.end(), output.begin());
         return ObjectError::None;
     } catch (const std::bad_alloc&) {
@@ -271,14 +271,14 @@ ObjectError ObjectProperty::read(std::span<kernel::W4> output) const noexcept {
 ObjectError ObjectProperty::write(std::span<const kernel::W4> input,
                                   const kernel::ObjectStage* stage) const noexcept {
     if (!heap_ || input.size() != ref_.count) return ObjectError::InvalidField;
+    if (!sir::isClass(type_)) return heap_->writeObject(ref_, input, stage);
     try {
         std::pmr::vector<kernel::W4> values(input.begin(), input.end(), heap_->memoryResource());
-        if (sir::isClass(type_))
-            for (auto& value : values) {
-                const auto token = localObject(*heap_, type_, value);
-                if (!token) return token.error;
-                value = heap_->objectWord(token.value);
-            }
+        for (auto& value : values) {
+            const auto token = localObject(*heap_, type_, value);
+            if (!token) return token.error;
+            value = heap_->objectWord(token.value);
+        }
         return heap_->writeObject(ref_, values, stage);
     } catch (const std::bad_alloc&) {
         return ObjectError::ResourceLimit;

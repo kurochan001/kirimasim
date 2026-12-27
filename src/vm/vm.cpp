@@ -587,8 +587,11 @@ public:
         // frame variables come in order, one chunk each when narrow, and the
         // elements of the arrays after them.
         layouts_.reserve(bodies);
-        for (std::uint32_t p = 0; p < bodies; ++p)
+        bodyFrames_.reserve(bodies);
+        for (std::uint32_t p = 0; p < bodies; ++p) {
+            bodyFrames_.push_back(&sir::effectiveFrame(d_, bodyOwner(BodyId{p})));
             layouts_.emplace_back(bodyFrame(BodyId{p}));
+        }
         // Plans remain at stable addresses until every descendant is gone.
         plans_.reserve(bodies);
         referenceShapes_.resize(bodies, sir::kNone);
@@ -2433,8 +2436,9 @@ private:
     /// base; and by body, the chunks of all its temps.
     std::vector<std::vector<std::uint32_t>> tempOff_;
     std::vector<std::uint32_t> tempTotal_;
-    std::vector<std::vector<sir::Type>> tempTypes_;          ///< [process][temp]
-    std::vector<std::vector<std::vector<InstrInfo>>> info_;  ///< [process][block][instr]
+    std::vector<const std::vector<sir::FrameVar>*> bodyFrames_;  ///< By body.
+    std::vector<std::vector<sir::Type>> tempTypes_;              ///< [process][temp]
+    std::vector<std::vector<std::vector<InstrInfo>>> info_;      ///< [process][block][instr]
     std::vector<std::vector<std::vector<ScalarCode>>> scalarBlocks_;
     std::vector<ScalarEdge> scalarEdges_;
     std::vector<ScalarTransfer> scalarTransfers_;
@@ -2601,7 +2605,7 @@ private:
                                : sir::Owner::of(sir::ProcessId{body.index()});
     }
     const std::vector<sir::FrameVar>& bodyFrame(BodyId body) const {
-        return sir::effectiveFrame(d_, bodyOwner(body));
+        return *bodyFrames_[body.index()];
     }
     std::uint32_t numTemps(BodyId body) const {
         return isSubBody(body) ? subOf(body).numTemps : processOf(body).numTemps;
@@ -5636,10 +5640,12 @@ private:
         return false;
     }
     bool heapStatus(Frame& f, const sir::Instr& in, kernel::HeapStatus s) {
+        if (s.error == kernel::HeapError::None && s.warning == kernel::HeapWarning::None)
+            return true;
         return reportStatus(f, in, kernel::heapDiagnostic(s));
     }
     bool objectStatus(Frame& f, const sir::Instr& in, kernel::ObjectError e) {
-        return reportStatus(f, in, kernel::objectDiagnostic(e));
+        return e == kernel::ObjectError::None || reportStatus(f, in, kernel::objectDiagnostic(e));
     }
     bool objectWords(Frame& f, const sir::Instr& in, sir::Type type, std::span<W4> words,
                      bool importing) {

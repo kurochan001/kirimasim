@@ -89,6 +89,7 @@ Host instructions per simulated cycle do not depend on what else the computer do
 | [Random values](#random-values) of at most 16 bits | 6 times fewer instructions in a test bench with ten kinds of random objects | Unreleased |
 | [Bins with many values](#bins-with-many-values) | 30 times fewer instructions in a test bench whose bins hold 61,184 values | Unreleased |
 | [States of assertions](#states-of-assertions) | 21% fewer instructions in a test bench with 50 assertions | Unreleased |
+| [Properties of objects](#properties-of-objects) | 19% to 22% fewer instructions in test benches made of classes | Unreleased |
 
 A step that says "Unreleased" is on `main` and not yet in a release. Every step of the table adds to the ones above it, and each gain is against the state just before the step.
 
@@ -294,6 +295,20 @@ Now a hash of the state leads to the place of its number in a table, and one com
 | --- | ---: | ---: | ---: |
 | `assertion_bus` of the [M0 measurements](notes/native-testbench-m0-measurements.md), 30,000 cycles, instructions | 13,126 million | 10,308 million | −21% |
 | The same, memory | 48 MB | 35 MB | −28% |
+
+### Properties of objects
+
+Every read or write of a property starts from a handle: the simulator checks that the object is alive and that its class has the property, and finds the place of the value. Test benches made of classes do this all the time, and four parts of it did more than they had to:
+
+- **The place of a property** was looked for in the list of all properties of the object's class. The properties of a class stand after those of the class it extends, so the place is one addition.
+- **A write** copied all words of the property, checked them and copied them back. This is needed only for a property that holds a container. Others are now checked and written in place.
+- **A read** went through a list allocated for it, which only handles need.
+- **The variables of the running method** were found through the design at each use. The table is now at hand.
+
+| Test bench, interpreter | Instructions before | After | Change |
+| --- | ---: | ---: | ---: |
+| `class_scoreboard` of the [M0 measurements](notes/native-testbench-m0-measurements.md), 40,000 items | 24,768 million | 19,442 million | −22% |
+| `uvm_stream`, 8,000 items, without the start | 26,575 million | 21,516 million | −19% |
 
 ## Tried, and not kept or not useful yet
 
