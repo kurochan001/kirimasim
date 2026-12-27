@@ -643,7 +643,7 @@ structures, from a locator, `min`, `max`, `unique` or `map`, are taken by an
 assignment only. These forms are still refused:
 
 - `index` with a dimension other than 1, and `index` or an `_index` form for an associative array with structure keys;
-- the locators that give rows of a two-dimensional array;
+- the ordering methods on one array of a container, as `q[0].sort`, with a clause that writes something;
 - `sort` and `rsort` on a queue or dynamic array of structures;
 - array methods in sampled values of assertions.
 

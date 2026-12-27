@@ -2828,6 +2828,8 @@ public:
     /// The value that holds such an array, from its elements in the order from
     /// the left, and those elements again.
     Val packRow(std::span<const Val> elements, sir::Type value, slang::SourceLocation sl);
+    /// The array of a cell in a storage of its own.
+    Storage unpackedRow(const Val& value, const ast::Type& type, slang::SourceLocation sl);
     void unpackRow(const Val& value, const sir::FixedRow& row, std::vector<Val>& out,
                    slang::SourceLocation sl);
     /// One value per member container (4.2), including a fixed row as a

@@ -130,10 +130,16 @@ Lowerer::ArrayItem Lowerer::ArrayWalk::item(Lowerer& lower, const Val& position,
         if (isAggregate(*type->getArrayElementType())) return element;
         return lower.loadPlace(lower.storagePlace(std::move(element)), sl);
     }
-    const auto element = lower.typeOf(*type->getArrayElementType(), sl);
+    const auto& held = *type->getArrayElementType();
+    std::optional<sir::FixedRow> row;
+    const auto element = lower.elementType(held, row, sl);
     auto operands = select(lower, position, sl);
     operands.insert(operands.begin(), container.op);
-    return lower.emit(Op::ContainerRead, element, std::move(operands), sl);
+    auto value = lower.emit(Op::ContainerRead, element, std::move(operands), sl);
+    if (!row) return value;
+    // A fixed-size array in one cell (SIR_SPEC.md 5.8): the clause selects
+    // from an array of its own.
+    return lower.unpackedRow(value, held, sl);
 }
 
 Val Lowerer::ArrayWalk::index(Lowerer& lower, const Val& position, slang::SourceLocation sl) const {
@@ -224,6 +230,7 @@ private:
     const Val zero_, one_;
     ArrayWalk walk_;
     std::optional<Val> receiver_;  ///< Ordering: the container that changes.
+    std::optional<Place> row_;     ///< Ordering: the cell of the array that changes.
 
     Val emit(Op op, Type type, std::vector<Operand> operands) {
         return lower_.emit(op, type, std::move(operands), sl_);
@@ -258,7 +265,10 @@ private:
                 lower_.unsupported(sl_, "container of unpacked structures used as a whole here");
             captureMembers(*from, leafCount(record->type()), keep);
         } else if (isFixedArray(*method_.type)) {
-            walk_.fixed = lower_.storageOf(*method_.self, sl_);
+            if (lower_.isRow(*method_.self))
+                captureRow(ordering);
+            else
+                walk_.fixed = lower_.storageOf(*method_.self, sl_);
             if (!walk_.fixed) lower_.unsupported(sl_, "array method on this source representation");
             walk_.count = lower_.constant(
                 position_, method_.type->as<ast::FixedSizeUnpackedArrayType>().range.width());
@@ -274,6 +284,21 @@ private:
             if (keep) walk_.container = lower_.snapshotValue(walk_.container, sl_);
         }
         walk_.count = emit(Op::ContainerSize, size_, {walk_.container.op});
+    }
+
+    /// A fixed-size array that a container holds in one cell (SIR_SPEC.md
+    /// 5.8): the method walks a copy, which an ordering method writes back.
+    void captureRow(bool ordering) {
+        if (!ordering) {
+            walk_.fixed =
+                lower_.unpackedRow(lower_.rowValue(*method_.self, sl_), *method_.type, sl_);
+            return;
+        }
+        // The copy would hide what a clause writes to the array itself.
+        if (method_.with != nullptr && lower_.effects_.mayWrite(*method_.with))
+            lower_.unsupported(sl_, "ordering an array of a container by a clause that may write");
+        row_ = lower_.placeOf(*method_.self, sl_);
+        walk_.fixed = lower_.unpackedRow(lower_.loadPlace(*row_, sl_), *method_.type, sl_);
     }
 
     /// The member containers of a container of structures (SIR_SPEC.md 4.2),
@@ -374,13 +399,23 @@ private:
                 values.push_back(lower_.loadStorage(leafAt(storage, k), sl_));
             return values;
         }
+        return cellsOf(storage, element_);
+    }
+
+    /// The values of a structure or a fixed-size array as the cells that a
+    /// container has for one: an array is a row in one cell (SIR_SPEC.md 5.8).
+    std::vector<Val> cellsOf(const Storage& storage, const ast::Type& type) {
         std::vector<Place> places;
-        lower_.storagePlaces(storage, element_, places, sl_);
+        lower_.storagePlaces(storage, type, places, sl_);
+        std::vector<Val> values;
+        values.reserve(places.size());
         for (const auto& place : places)
             values.push_back(lower_.loadPlace(place, sl_));
-        // The member containers of a result hold an array member as a row.
-        if (const auto record = recordOf(element_)) lower_.packMemberRows(*record, values, sl_);
-        return values;
+        if (const auto record = recordOf(type)) lower_.packMemberRows(*record, values, sl_);
+        if (!isFixedArray(type)) return values;
+        const auto row = lower_.packedRow(type, sl_);
+        if (!row) lower_.unsupported(sl_, "elements of this type found by an array method");
+        return {lower_.packRow(values, row->value, sl_)};
     }
 
     /// The type of the value that a method compares or folds. Aggregates
@@ -424,7 +459,8 @@ private:
             // pushed in order for every other kind.
             const auto type = row.kind == sir::TypeKind::Assoc
                                   ? row
-                                  : lower_.queueOf(entry.value, sl_, entry.elementDefault);
+                                  : lower_.containerRow(true, entry.value, 0, entry.fixedRow,
+                                                        entry.elementDefault, sl_);
             const auto at = variable(lower_.constant(type, 0));
             out.refs.push_back(emit(Op::RefMake, sir::refType(type.detail), {Operand::frame(at)}));
         }
@@ -585,10 +621,10 @@ private:
                 return;
             }
             Stores stores;
-            lower_.assignAggregate(lower_.tempStorage(type, sl_), type, *method_.with, stores, sl_);
-            values.reserve(stores.size());
-            for (const auto& [place, value] : stores)
-                values.push_back(value);
+            const auto made = lower_.tempStorage(type, sl_);
+            lower_.assignAggregate(made, type, *method_.with, stores, sl_);
+            lower_.flushStores(stores, false, sl_);
+            values = cellsOf(made, type);
         });
         return values;
     }
@@ -699,6 +735,8 @@ private:
         } else {
             sort();
         }
+        if (row_ && walk_.fixed)
+            lower_.storePlace(*row_, cellsOf(*walk_.fixed, *method_.type)[0], false, sl_);
     }
 
     void sort() {

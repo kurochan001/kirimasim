@@ -233,6 +233,20 @@ void Lowerer::unpackRow(const Val& value, const sir::FixedRow& row, std::vector<
     }
 }
 
+Lowerer::Storage Lowerer::unpackedRow(const Val& value, const ast::Type& type,
+                                      slang::SourceLocation sl) {
+    const auto row = packedRow(type, sl);
+    if (!row) unsupported(sl, "an unpacked array as a value");
+    const auto storage = tempStorage(type, sl);
+    std::vector<Val> values;
+    std::vector<Place> places;
+    unpackRow(value, row->row, values, sl);
+    storagePlaces(storage, type, places, sl);
+    for (std::size_t k = 0; k < values.size(); ++k)
+        storePlace(places[k], values[k], false, sl);
+    return storage;
+}
+
 void Lowerer::packMemberRows(const Record& record, std::vector<Val>& values,
                              slang::SourceLocation sl) {
     std::vector<Leaf> leaves;
