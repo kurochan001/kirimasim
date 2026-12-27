@@ -90,6 +90,7 @@ Host instructions per simulated cycle do not depend on what else the computer do
 | [Bins with many values](#bins-with-many-values) | 30 times fewer instructions in a test bench whose bins hold 61,184 values | Unreleased |
 | [States of assertions](#states-of-assertions) | 21% fewer instructions in a test bench with 50 assertions | Unreleased |
 | [Properties of objects](#properties-of-objects) | 19% to 22% fewer instructions in test benches made of classes | Unreleased |
+| [Calls of methods](#calls-of-methods) | 30% to 33% fewer instructions in the same test benches | Unreleased |
 
 A step that says "Unreleased" is on `main` and not yet in a release. Every step of the table adds to the ones above it, and each gain is against the state just before the step.
 
@@ -309,6 +310,20 @@ Every read or write of a property starts from a handle: the simulator checks tha
 | --- | ---: | ---: | ---: |
 | `class_scoreboard` of the [M0 measurements](notes/native-testbench-m0-measurements.md), 40,000 items | 24,768 million | 19,442 million | −22% |
 | `uvm_stream`, 8,000 items, without the start | 26,575 million | 21,516 million | −19% |
+
+### Calls of methods
+
+The interpreter works out once what a run of simple instructions needs, and keeps it in a compact form. This form covered numbers only. The methods of a test bench spend their time on handles, properties and calls of other methods:
+
+- **Handles, strings and virtual interfaces** in variables, the comparison of two handles, and properties of one word are in the compact form too.
+- **A call of a method** copied its instruction, to write the chosen method into it. The method is passed beside the instruction now. The call of a constructor is prepared once, before the run.
+- **The variables of a method** started from their types at each call. They are now copied from a prepared set. Only the defaults that `--init-values=random` draws are made at each call.
+- **The arguments** went through lists, with a check for each kind. If all of them are inputs of one word, they are written straight into the variables of the method.
+
+| Test bench, interpreter | Instructions before | After | Change |
+| --- | ---: | ---: | ---: |
+| `class_scoreboard`, 40,000 items | 19,410 million | 13,515 million | −30% |
+| `uvm_stream`, 8,000 items, without the start | 21,527 million | 14,349 million | −33% |
 
 ## Tried, and not kept or not useful yet
 

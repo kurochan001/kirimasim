@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `randomize()` with at most 16 constrained random bits keeps the list of legal combinations and draws from it again while the constraints and the state that they read stay the same: 6 times fewer instructions in a test bench with ten kinds of random objects. The values for a seed do not change ([SPEEDUPS](docs/SPEEDUPS.md#random-values)).
 - A test bench with many concurrent assertions takes about 20% fewer instructions, and less memory ([SPEEDUPS](docs/SPEEDUPS.md#states-of-assertions)).
 - Reading and writing the properties of objects is faster: about 20% fewer instructions in test benches made of classes, also with UVM ([SPEEDUPS](docs/SPEEDUPS.md#properties-of-objects)).
+- Calls of methods and the use of handles are faster: about 30% fewer instructions in the same test benches ([SPEEDUPS](docs/SPEEDUPS.md#calls-of-methods)).
 
 ## [0.7.5] - 2026-12-28
 

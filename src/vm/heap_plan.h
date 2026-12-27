@@ -63,6 +63,13 @@ public:
     }
     [[nodiscard]] kernel::HeapResult<kernel::HeapLayoutId>
     fieldLayout(sir::ClassFieldId field) const noexcept;
+    /// Reads or writes one word of a property that holds no container, `word`
+    /// words after its start: what property() does, in one step and without a
+    /// pin, as nothing is collected in between.
+    [[nodiscard]] kernel::ObjectError readWord(kernel::ObjectToken object, sir::ClassFieldId field,
+                                               std::size_t word, kernel::W4& output) const noexcept;
+    [[nodiscard]] kernel::ObjectError writeWord(kernel::ObjectToken object, sir::ClassFieldId field,
+                                                std::size_t word, kernel::W4 input) const noexcept;
     [[nodiscard]] kernel::ObjectResult<ObjectProperty>
     property(kernel::ObjectToken object, sir::ClassFieldId field,
              bool readonly = false) const noexcept;

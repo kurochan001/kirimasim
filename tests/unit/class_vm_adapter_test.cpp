@@ -274,6 +274,56 @@ TEST(ClassVmAdapter, ClassArraysTranslateOwnerTagsAndTraceRecursiveEdgesAfterSou
     EXPECT_EQ(heap.objectStats().live, 0U);
 }
 
+TEST(ClassVmAdapter, OneWordOfAPropertyIsWhatThePropertyReadsAndWrites) {
+    Fixture f(s::u2(40));
+    k::Heap heap;
+    auto plan = v::HeapPlan::compile(heap, f.d);
+    ASSERT_TRUE(plan);
+    k::Rng rng;
+    auto owner = heap.newObject(k::ObjectClassId{0}, rng);
+    auto base = heap.newObject(k::ObjectClassId{1}, rng);
+    auto other = heap.newObject(k::ObjectClassId{3}, rng);
+    ASSERT_TRUE(owner);
+    ASSERT_TRUE(base);
+    ASSERT_TRUE(other);
+    const s::ClassFieldId values{s::ClassId{1}, 0}, next{s::ClassId{1}, 1},
+        objects{s::ClassId{1}, 2};
+    W word{};
+    // An element of an array, two-state: unknown bits are 0.
+    ASSERT_EQ(plan.value.writeWord(token(owner), values, 1, {0xff, 0x0f}), E::None);
+    ASSERT_EQ(plan.value.readWord(token(owner), values, 1, word), E::None);
+    EXPECT_EQ(word.a, 0xf0U);
+    EXPECT_EQ(word.b, 0U);
+    auto property = plan.value.property(token(owner), values);
+    ASSERT_TRUE(property);
+    std::array<W, 3> all{};
+    ASSERT_EQ(property.value.read(all), E::None);
+    EXPECT_EQ(all[0].a, 0U);
+    EXPECT_EQ(all[1].a, 0xf0U);
+    EXPECT_EQ(all[2].a, 0U);
+    // A handle has the form of a frame, of its own class or of one that extends it.
+    ASSERT_EQ(plan.value.writeWord(token(base), objects, 2, raw(heap, token(owner))), E::None);
+    ASSERT_EQ(plan.value.readWord(token(base), objects, 2, word), E::None);
+    EXPECT_EQ(word.a, raw(heap, token(owner)).a);
+    EXPECT_EQ(word.b, 0U);
+    ASSERT_EQ(plan.value.readWord(token(base), objects, 1, word), E::None);
+    EXPECT_EQ(word.a, 0U);
+    ASSERT_EQ(plan.value.writeWord(token(base), next, 0, raw(heap, token(owner))), E::None);
+    for (const auto wrong : {token(base), token(other)})
+        EXPECT_NE(plan.value.writeWord(token(base), next, 0, {wrong.bits, 0}), E::None);
+    EXPECT_NE(plan.value.writeWord(token(base), next, 0, {raw(heap, token(owner)).a, 1}), E::None);
+    ASSERT_EQ(plan.value.readWord(token(base), next, 0, word), E::None);
+    EXPECT_EQ(word.a, raw(heap, token(owner)).a);
+    // No object, no such field, and no such element: the word stays.
+    EXPECT_EQ(plan.value.readWord({}, next, 0, word), E::Null);
+    EXPECT_EQ(plan.value.writeWord({}, next, 0, {}), E::Null);
+    EXPECT_NE(plan.value.readWord(token(other), next, 0, word), E::None);
+    EXPECT_NE(plan.value.readWord(token(owner), {s::ClassId{1}, 9}, 0, word), E::None);
+    EXPECT_NE(plan.value.readWord(token(owner), values, 3, word), E::None);
+    EXPECT_NE(plan.value.writeWord(token(owner), values, 3, {}), E::None);
+    EXPECT_EQ(word.a, raw(heap, token(owner)).a);
+}
+
 TEST(ClassVmAdapter, RetainedPropertyAndItsMovesKeepTheOriginallySelectedObject) {
     Fixture f;
     k::Heap heap;

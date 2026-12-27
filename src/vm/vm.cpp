@@ -159,6 +159,10 @@ enum class ScalarOp : std::uint8_t {
     StoreBits,
     NbaBits,
     IdentityCall,
+    ReadProperty,
+    WriteProperty,
+    SameObject,
+    OtherObject,
     Add,
     Sub,
     Mul,
@@ -255,6 +259,7 @@ struct InstrInfo {
     union {
         std::uint32_t driver = 0;  ///< For drive.delay: its kernel driver.
         std::uint32_t dpiCall;     ///< For $dpi.call: its arguments, in dpiCalls_.
+        std::uint32_t construct;   ///< For object.new, object.base.init: in constructions_.
     };
     /// For the delayed writes of a gate written without a delay (SIR's
     /// gate-delay rows, P6 M6 step 3): its row; UINT32_MAX for the others.
@@ -588,6 +593,7 @@ public:
         // elements of the arrays after them.
         layouts_.reserve(bodies);
         bodyFrames_.reserve(bodies);
+        startVars_.resize(bodies);
         for (std::uint32_t p = 0; p < bodies; ++p) {
             bodyFrames_.push_back(&sir::effectiveFrame(d_, bodyOwner(BodyId{p})));
             layouts_.emplace_back(bodyFrame(BodyId{p}));
@@ -719,6 +725,11 @@ public:
                             &in, CoverageConstructor{{sub ? 1U : 0U, sub ? p - processCount() : p,
                                                       static_cast<std::uint32_t>(b),
                                                       static_cast<std::uint32_t>(k)}});
+                    }
+                    if (in.op == Op::ObjectNew || in.op == Op::ObjectBaseInit) {
+                        info_[p][b][k].construct =
+                            static_cast<std::uint32_t>(constructions_.size());
+                        constructions_.push_back(constructionOf(BodyId{p}, in));
                     }
                     if (!in.operands.empty())
                         info_[p][b][k].firstType = typeIn(BodyId{p}, in.operands[0]);
@@ -2436,6 +2447,13 @@ private:
     /// base; and by body, the chunks of all its temps.
     std::vector<std::vector<std::uint32_t>> tempOff_;
     std::vector<std::uint32_t> tempTotal_;
+    /// What newVars() makes a frame from.
+    struct StartVars {
+        std::vector<W4> words;
+        std::vector<std::uint32_t> drawn;  ///< The rows whose default each call makes.
+    };
+    std::vector<std::optional<StartVars>> startVars_;            ///< By body, once it is called.
+    std::vector<sir::Instr> constructions_;                      ///< By InstrInfo::construct.
     std::vector<const std::vector<sir::FrameVar>*> bodyFrames_;  ///< By body.
     std::vector<std::vector<sir::Type>> tempTypes_;              ///< [process][temp]
     std::vector<std::vector<std::vector<InstrInfo>>> info_;      ///< [process][block][instr]
@@ -4587,9 +4605,9 @@ private:
                 return pumpDpi(f, std::move(pending), steps, reply) == Exit::Entered;
             }
             const bool copied = f.calls.empty()
-                                    ? writeOuts(f, *c.site, s, c.site->operands, outs, f.varsId,
-                                                bodyOfProcess(f.process))
-                                    : writeOuts(f, *c.site, s, c.site->operands, outs,
+                                    ? writeOuts(f, *c.site, c.body, s, c.site->operands, outs,
+                                                f.varsId, bodyOfProcess(f.process))
+                                    : writeOuts(f, *c.site, c.body, s, c.site->operands, outs,
                                                 f.calls.back().varsId, f.calls.back().body);
             native.clear();
             retire(c.varsId);
@@ -4663,27 +4681,38 @@ private:
     /// The frame variables of a new activation of a body: a subroutine's at
     /// their defaults, a process's at 0 until its declarations run; array
     /// elements at their defaults.
+    /// The frame variables of a body as they stand at its start. The words that
+    /// follow from the types alone are made at the first call and copied; a
+    /// default of --init-values may be drawn, so each call makes its own.
     std::vector<W4> newVars(BodyId body) {
-        const auto& frame = bodyFrame(body);
-        const Layout& l = layouts_[body.index()];
-        std::vector<W4> vars(l.size, W4{0, 0});
-        for (std::size_t i = 0; i < frame.size(); ++i) {
-            if (frame[i].home != sir::FrameHome::Ordinary) continue;
-            const bool array = !frame[i].dims.empty() && frame[i].type.kind != sir::TypeKind::Ref;
-            if (frame[i].defaultInit) {
-                for (std::uint64_t e = 0; e < sir::elementCount(frame[i]); ++e)
-                    fillSourceDefault(&vars[l.offset[i] + e * l.chunks[i]], frame[i].type);
-                continue;
-            }
-            if (!array) {
-                if (isSubBody(body)) fillDefault(&vars[l.offset[i]], frame[i].type);
-                continue;
-            }
-            const std::uint64_t n = sir::elementCount(frame[i]);
-            for (std::uint64_t e = 0; e < n; ++e)
-                fillDefault(&vars[l.offset[i] + e * l.chunks[i]], frame[i].type);
+        auto& made = startVars_[body.index()];
+        if (!made) made = startVars(body);
+        std::vector<W4> vars = made->words;
+        for (const auto i : made->drawn) {
+            const auto& row = bodyFrame(body)[i];
+            const Layout& l = layouts_[body.index()];
+            for (std::uint64_t e = 0; e < sir::elementCount(row); ++e)
+                fillSourceDefault(&vars[l.offset[i] + e * l.chunks[i]], row.type);
         }
         return vars;
+    }
+    StartVars startVars(BodyId body) const {
+        const auto& frame = bodyFrame(body);
+        const Layout& l = layouts_[body.index()];
+        StartVars made{std::vector<W4>(l.size, W4{0, 0}), {}};
+        for (std::uint32_t i = 0; i < frame.size(); ++i) {
+            if (frame[i].home != sir::FrameHome::Ordinary) continue;
+            if (frame[i].defaultInit) {
+                made.drawn.push_back(i);
+                continue;
+            }
+            const bool array = !frame[i].dims.empty() && frame[i].type.kind != sir::TypeKind::Ref;
+            if (!array && !isSubBody(body)) continue;
+            const std::uint64_t n = array ? sir::elementCount(frame[i]) : 1;
+            for (std::uint64_t e = 0; e < n; ++e)
+                fillDefault(&made.words[l.offset[i] + e * l.chunks[i]], frame[i].type);
+        }
+        return made;
     }
 
     /// Gives an activation's frame variables a number for refs.
@@ -4842,6 +4871,14 @@ private:
     }
     W4 frameVar(sir::FrameVarId fv) const { return frameElem(fv, 0); }
 
+    /// The object of a handle in a frame or a temp, and the property that a
+    /// word of the compact form names.
+    kernel::ObjectToken objectOf(W4 value) const {
+        return {value.a, value.a == 0 ? nullptr : &heap_};
+    }
+    static sir::ClassFieldId propertyOf(const ScalarCode& word) {
+        return {sir::ClassId{word.slot}, word.element};
+    }
     W4* scalarFrameWord(const ScalarCode& word) const {
         if (!word.directFrame || act_.varsId.index() >= varSets_.size()) return nullptr;
         const auto& set = varSets_[act_.varsId.index()];
@@ -4975,15 +5012,15 @@ private:
 
     /// Copies the outputs and inouts back to the caller's places like
     /// blocking assignments (4.9.7).
-    bool writeOuts(Frame& f, const sir::Instr& site, const sir::Subroutine& s,
+    bool writeOuts(Frame& f, const sir::Instr& site, BodyId callee, const sir::Subroutine& s,
                    const std::vector<Operand>& ops, const std::vector<std::vector<W4>>& outs,
                    VarsId callerVars, BodyId callerBody) {
         const TransferProgress progress{*this, f};
         detail::ObjectTransfers objectOutputs{heap_};
         if (!objectStatus(f, site, objectOutputs.retainArguments(s.params, outs))) return false;
         detail::EventTransfers outputPins{events_, heap_.memoryResource()};
-        const auto body = bodyOf(ops[0].asSubroutine());
-        if (!eventStatus(f, site, outputPins.retainArguments(outs, eventParameters_[body.index()])))
+        if (!eventStatus(f, site,
+                         outputPins.retainArguments(outs, eventParameters_[callee.index()])))
             return false;
         const Layout& l = layouts_[callerBody.index()];
         for (std::size_t i = 0; i < s.params.size(); ++i) {
@@ -5664,7 +5701,28 @@ private:
         }
         return true;
     }
-    Exit objectInstruction(Frame& f, const sir::Instr& in, std::uint64_t& steps) {
+    /// The call of the constructor that an object.new or object.base.init of
+    /// this body makes, with the object as its first argument.
+    sir::Instr constructionOf(BodyId body, const sir::Instr& in) const {
+        sir::Instr made = in;
+        made.op = Op::Call;
+        auto receiver = Operand::temp(in.result);
+        auto owner = in.type.object;
+        if (in.op == Op::ObjectNew) {
+            made.type = sir::voidType();
+            made.result = sir::kNone;
+        } else {
+            const auto& sub = subOf(body);
+            receiver = Operand::frame(sub.params[0].frameVar);
+            owner = d_.classes[sub.classOwner.index()].base;
+        }
+        made.operands.insert(
+            made.operands.begin(),
+            {Operand::subroutine(d_.classes[owner.index()].constructor), std::move(receiver)});
+        return made;
+    }
+    Exit objectInstruction(Frame& f, const sir::Instr& in, const InstrInfo& info,
+                           std::uint64_t& steps) {
         using E = kernel::ObjectError;
         const auto& ops = in.operands;
         const auto get = [&](std::size_t at) {
@@ -5702,15 +5760,7 @@ private:
                 return !tellsObjects_ || objectMade(f, in, allocated.value.token().bits)
                            ? Exit::Ret
                            : Exit::Stop;
-            sir::Instr invocation = in;
-            invocation.op = Op::Call;
-            invocation.type = sir::voidType();
-            invocation.result = sir::kNone;
-            invocation.operands.insert(invocation.operands.begin(), Operand::temp(in.result));
-            invocation.operands.insert(
-                invocation.operands.begin(),
-                Operand::subroutine(d_.classes[in.type.object.index()].constructor));
-            const auto constructed = call(f, invocation, steps);
+            const auto constructed = call(f, constructions_[info.construct], steps);
             if (tellsObjects_ && constructed == Exit::Ret) [[unlikely]]
                 if (!objectMade(f, in, allocated.value.token().bits)) return Exit::Stop;
             return constructed;
@@ -5718,15 +5768,7 @@ private:
         if (in.op == Op::ObjectBaseInit) {
             const auto object = receiver();
             if (!objectStatus(f, in, object.error)) return Exit::Error;
-            const auto& sub = subOf(act_.body);
-            const auto base = d_.classes[sub.classOwner.index()].base;
-            sir::Instr invocation = in;
-            invocation.op = Op::Call;
-            invocation.operands.insert(invocation.operands.begin(),
-                                       Operand::frame(sub.params[0].frameVar));
-            invocation.operands.insert(invocation.operands.begin(),
-                                       Operand::subroutine(d_.classes[base.index()].constructor));
-            return call(f, invocation, steps);
+            return call(f, constructions_[info.construct], steps);
         }
         if (in.op == Op::ObjectStageBegin || in.op == Op::ObjectStageBody ||
             in.op == Op::ObjectStageEnd) {
@@ -5776,10 +5818,22 @@ private:
         if (in.op == Op::ObjectInit || in.op == Op::ObjectRead || in.op == Op::ObjectWrite) {
             const auto object = in.op == Op::ObjectInit ? receiver() : get(1);
             if (!objectStatus(f, in, object.error)) return Exit::Error;
-            auto property =
-                heapPlan().property(object.value, {sir::ClassId{ops[0].id}, ops[0].member});
-            if (!objectStatus(f, in, property.error)) return Exit::Error;
+            const sir::ClassFieldId name{sir::ClassId{ops[0].id}, ops[0].member};
             const auto& field = d_.classes[ops[0].id].fields[ops[0].member];
+            if (in.op != Op::ObjectInit && chunksOf(field.type) == 1 &&
+                !sir::isContainer(field.type)) {
+                const auto word = field.dims.empty() ? std::optional<std::uint32_t>{0}
+                                                     : elementOf(field.dims, ops, 2);
+                if (word) {
+                    const auto error =
+                        in.op == Op::ObjectRead
+                            ? heapPlan().readWord(object.value, name, *word, temp(in.result))
+                            : heapPlan().writeWord(object.value, name, *word, value(ops.back()));
+                    return objectStatus(f, in, error) ? Exit::Ret : Exit::Error;
+                }
+            }
+            auto property = heapPlan().property(object.value, name);
+            if (!objectStatus(f, in, property.error)) return Exit::Error;
             if (in.op == Op::ObjectInit) {
                 std::vector<W4> data;
                 for (std::size_t i = 1; i < ops.size(); ++i) {
@@ -5812,8 +5866,8 @@ private:
             const auto object = get(1);
             if (!objectStatus(f, in, object.error)) return Exit::Error;
             // pinObject accepts null; selecting/calling an instance body does not.
-            const auto info = heap_.objectInfo(object.value);
-            if (!objectStatus(f, in, info.error)) return Exit::Error;
+            const auto called = heap_.objectInfo(object.value);
+            if (!objectStatus(f, in, called.error)) return Exit::Error;
             auto retained = heap_.pinObject(object.value);
             if (!objectStatus(f, in, retained.error)) return Exit::Error;
             std::uint32_t method = ops[0].id;
@@ -5824,16 +5878,15 @@ private:
                 if (!objectStatus(f, in, resolved.error)) return Exit::Error;
                 method = resolved.value;
             }
+            calling_ = &in;
+            if (in.op == Op::ObjectCall || in.op == Op::ObjectCallDirect)
+                return call(f, in, steps, sir::SubroutineId{method});
+            // The site of a task outlives this step, and names what it entered.
             auto invocation = std::make_unique<sir::Instr>(in);
             invocation->operands[0] = Operand::subroutine(sir::SubroutineId{method});
-            const bool task = in.op == Op::ObjectCallTask || in.op == Op::ObjectCallTaskDirect;
-            invocation->op = task ? Op::CallTask : Op::Call;
-            calling_ = &in;
-            if (task) {
-                const auto* site = invocation.get();
-                return enterTask(f, *site, std::move(invocation));
-            }
-            return call(f, *invocation, steps);
+            invocation->op = Op::CallTask;
+            const auto* site = invocation.get();
+            return enterTask(f, *site, std::move(invocation));
         }
         const auto object = get(in.op == Op::ObjectCastCheck ? 1 : 0);
         if (!objectStatus(f, in, object.error)) return Exit::Error;
@@ -6522,9 +6575,24 @@ private:
 
     /// Decode consecutive scalar instructions, skipping over generic instructions.
     std::vector<std::optional<std::uint32_t>> returnedInputs_;
+    /// By subroutine: every parameter is an input of one word that the frame
+    /// holds itself. Events are left out: their transfer counts references.
+    std::vector<bool> plainInputs_;
+    bool plainInputs(const sir::Subroutine& s) const {
+        return std::ranges::all_of(s.params, [&](const sir::Param& p) {
+            if (p.dir != sir::Direction::Input || p.frameVar == sir::kNone) return false;
+            const auto& row = s.frame[p.frameVar.index()];
+            return row.home == sir::FrameHome::Ordinary && !row.readonly && row.dims.empty() &&
+                   chunksOf(row.type) == 1 && row.type.kind != sir::TypeKind::Event &&
+                   row.type.kind != sir::TypeKind::Ref;
+        });
+    }
 
     void compileScalarBlocks() {
         returnedInputs_.reserve(d_.subroutines.size());
+        plainInputs_.reserve(d_.subroutines.size());
+        for (const auto& s : d_.subroutines)
+            plainInputs_.push_back(plainInputs(s));
         for (const auto& sub : d_.subroutines)
             returnedInputs_.push_back(d_.foreignReflection ? std::nullopt
                                                            : sir::returnedScalarInput(sub));
@@ -6580,11 +6648,17 @@ private:
             const auto scalar = [](sir::Type type) {
                 return sir::isIntegral(type) && type.width != 0 && type.width <= 64;
             };
-            const auto input = [&](unsigned i, const Operand& operand) {
+            // What is copied as one word: a handle too, as strings are interned
+            // and the heap keeps objects alive by their place.
+            const auto word = [&](sir::Type type) {
+                return scalar(type) || sir::isClass(type) || type.kind == sir::TypeKind::String ||
+                       type.kind == sir::TypeKind::VirtualInterface;
+            };
+            const auto input = [&](unsigned i, const Operand& operand, bool handles = false) {
                 if (operand.kind != Operand::Kind::Temp && operand.kind != Operand::Kind::Const)
                     return false;
                 const auto type = typeIn(body, operand);
-                if (!scalar(type)) return false;
+                if (handles ? !word(type) : !scalar(type)) return false;
                 code.inputWidths[i] = static_cast<std::uint8_t>(type.width);
                 if (i == 0) code.argumentSigned = sir::isSigned(type);
                 code.inputs[i] = operand.kind == Operand::Kind::Temp
@@ -6627,7 +6701,7 @@ private:
             const auto frame = [&](const Operand& operand) {
                 if (operand.kind != Operand::Kind::Frame) return false;
                 const auto& row = bodyFrame(body)[operand.id];
-                if (!scalar(row.type)) return false;
+                if (!word(row.type)) return false;
                 code.slot = operand.id;
                 if (row.home == sir::FrameHome::Ordinary && !row.readonly && row.dims.empty()) {
                     const auto offset = layouts_[body.index()].wordOf(operand.asFrame());
@@ -6716,14 +6790,28 @@ private:
                     break;
                 case Op::Fload:
                     code.op = ScalarOp::LoadFrame;
-                    ok = scalar(in.type) && in.operands.size() == 1 && frame(in.operands[0]);
+                    ok = word(in.type) && in.operands.size() == 1 && frame(in.operands[0]);
                     break;
                 case Op::Fstore:
                     code.op = ScalarOp::StoreFrame;
                     code.count = 1;
                     ok = in.operands.size() == 2 && frame(in.operands[0]) &&
-                         input(0, in.operands[1]);
+                         input(0, in.operands[1], true);
                     break;
+                case Op::ObjectRead:
+                case Op::ObjectWrite: {
+                    // One word of a property that is no array and no container.
+                    const auto& ops = in.operands;
+                    const bool read = in.op == Op::ObjectRead;
+                    const auto& field = d_.classes[ops[0].id].fields[ops[0].member];
+                    code.op = read ? ScalarOp::ReadProperty : ScalarOp::WriteProperty;
+                    code.count = read ? 1 : 2;
+                    code.slot = ops[0].id;
+                    code.element = ops[0].member;
+                    ok = word(field.type) && field.dims.empty() && ops.size() == code.count + 1U &&
+                         input(0, ops[1], true) && (read || input(1, ops[2], true));
+                    break;
+                }
                 case Op::Udp:
                     code.op = ScalarOp::Udp;
                     if (scalar(in.type) && !in.operands.empty() &&
@@ -6767,8 +6855,19 @@ private:
                 case Op::Le: ok = plain(ScalarOp::Le, 2); break;
                 case Op::Gt: ok = plain(ScalarOp::Gt, 2); break;
                 case Op::Ge: ok = plain(ScalarOp::Ge, 2); break;
-                case Op::Eq: ok = plain(ScalarOp::Eq, 2); break;
-                case Op::Ne: ok = plain(ScalarOp::Ne, 2); break;
+                case Op::Eq:
+                case Op::Ne:
+                    if (const auto kind = typeIn(body, in.operands[0]).kind;
+                        kind == sir::TypeKind::Class || kind == sir::TypeKind::VirtualInterface) {
+                        code.op = in.op == Op::Eq ? ScalarOp::SameObject : ScalarOp::OtherObject;
+                        if (kind != sir::TypeKind::Class)
+                            code.op = in.op == Op::Eq ? ScalarOp::Eq : ScalarOp::Ne;
+                        code.count = 2;
+                        ok = input(0, in.operands[0], true) && input(1, in.operands[1], true);
+                    } else {
+                        ok = plain(in.op == Op::Eq ? ScalarOp::Eq : ScalarOp::Ne, 2);
+                    }
+                    break;
                 case Op::Ceq: ok = plain(ScalarOp::Ceq, 2); break;
                 case Op::Cne: ok = plain(ScalarOp::Cne, 2); break;
                 case Op::And: ok = plain(ScalarOp::And, 2); break;
@@ -6840,8 +6939,9 @@ private:
                 code.op == ScalarOp::StoreElem || code.op == ScalarOp::NbaElem ||
                 code.op == ScalarOp::LoadElem || code.op == ScalarOp::LoadFrame ||
                 code.op == ScalarOp::StoreFrame || code.op == ScalarOp::StoreBits ||
-                code.op == ScalarOp::NbaBits || code.op == ScalarOp::IdentityCall ||
-                code.op == ScalarOp::Br || code.op == ScalarOp::BrIf;
+                code.op == ScalarOp::WriteProperty || code.op == ScalarOp::NbaBits ||
+                code.op == ScalarOp::IdentityCall || code.op == ScalarOp::Br ||
+                code.op == ScalarOp::BrIf;
             result.push_back(code);
             // Packed indexing commonly widens an index, subtracts the lower
             // bound, and multiplies by the element width. Keep the three SIR
@@ -6988,6 +7088,29 @@ private:
                     else
                         writeFrame(sir::FrameVarId{word.slot}, v(0));
                     break;
+                case ScalarOp::ReadProperty: {
+                    W4 value{};
+                    if (!objectStatus(
+                            f, *word.source,
+                            heapPlan().readWord(objectOf(v(0)), propertyOf(word), 0, value)))
+                        return Exit::Error;
+                    set(value);
+                    break;
+                }
+                case ScalarOp::WriteProperty:
+                    if (!objectStatus(
+                            f, *word.source,
+                            heapPlan().writeWord(objectOf(v(0)), propertyOf(word), 0, v(1))))
+                        return Exit::Error;
+                    sched_.flushHeapChanges();
+                    break;
+                case ScalarOp::SameObject:
+                case ScalarOp::OtherObject: {
+                    const auto same = heap_.equalObjects(objectOf(v(0)), objectOf(v(1)));
+                    if (!objectStatus(f, *word.source, same.error)) return Exit::Error;
+                    set({same.value == (word.op == ScalarOp::SameObject) ? 1U : 0U, 0});
+                    break;
+                }
                 case ScalarOp::Udp: {
                     std::array<std::uint8_t, 3> values{};
                     for (unsigned i = 0; i < word.count; ++i) {
@@ -7362,7 +7485,7 @@ private:
                     if (const auto stop = statementsAt(f, in, wasStopped, wasFinished))
                         return *stop;
                 if ((apart & InstrInfo::kObjectOp) != 0) {
-                    const auto result = objectInstruction(f, in, steps);
+                    const auto result = objectInstruction(f, in, blockInfo[k], steps);
                     if (result == Exit::Disabled && unwindsHere(f)) {
                         b = goOn(f, b, jumped);
                         continue;
@@ -10778,10 +10901,15 @@ private:
     /// Inputs and inouts are copied in, outputs and inouts copied back to
     /// the caller's places like blocking assignments (SIR_SPEC.md 8, 4.9.7).
     Exit call(Frame& f, const sir::Instr& in, std::uint64_t& steps) {
+        return call(f, in, steps, in.operands[0].asSubroutine());
+    }
+    /// The call of `callee` by `in`, whose operands from the second on are the
+    /// arguments; the first names a virtual slot when `in` is an object.call.
+    Exit call(Frame& f, const sir::Instr& in, std::uint64_t& steps, sir::SubroutineId callee) {
         const auto& ops = in.operands;
-        const sir::Subroutine& s = d_.subroutine(ops[0].asSubroutine());
+        const sir::Subroutine& s = d_.subroutine(callee);
         if (tooDeep(f, in)) return Exit::Error;
-        const auto returned = returnedInputs_[ops[0].id];
+        const auto returned = returnedInputs_[callee.index()];
         if (returned && !threadRows_ && !sched_.inPostponed() && in.result != sir::kNone &&
             typeOf(ops[*returned + 1]) == s.returnType) {
             const auto count = s.blocks.front().instrs.size();
@@ -10793,22 +10921,34 @@ private:
         }
         CollectionHold transport{*this};
         const Act caller = act_;
-        const BodyId body = bodyOf(ops[0].asSubroutine());
+        const BodyId body = bodyOf(callee);
         std::vector<W4> vars = newVars(body);
         // The arguments are read in the caller before anything is written.
-        const std::vector<std::vector<W4>> args = readArgs(s, ops);
+        const bool plain = plainInputs_[callee.index()];
+        std::vector<std::vector<W4>> args;
         detail::EventTransfers inputPins{events_, heap_.memoryResource()};
         detail::ObjectTransfers objectInputs{heap_};
-        if (!objectStatus(f, in, objectInputs.retainArguments(s.params, args))) return Exit::Error;
-        if (!eventStatus(f, in, inputPins.retainArguments(args, eventParameters_[body.index()])))
-            return Exit::Error;
-        const VarsId callee = enroll(vars, body);
-        CallCleanup cleanup{*this, f, caller, callee, callDepth_, f.syncCalls.size()};
-        enter({body, caller.base + bodyTemps(caller.body), callee});
+        if (plain) {
+            // Into the frame at once: nothing is collected before it is a root.
+            const Layout& l = layouts_[body.index()];
+            for (std::size_t i = 0; i < s.params.size(); ++i)
+                vars[l.wordOf(s.params[i].frameVar)] = value(ops[i + 1]);
+        } else {
+            args = readArgs(s, ops);
+            if (!objectStatus(f, in, objectInputs.retainArguments(s.params, args)))
+                return Exit::Error;
+            if (!eventStatus(f, in,
+                             inputPins.retainArguments(args, eventParameters_[body.index()])))
+                return Exit::Error;
+        }
+        const VarsId activation = enroll(vars, body);
+        CallCleanup cleanup{*this, f, caller, activation, callDepth_, f.syncCalls.size()};
+        enter({body, caller.base + bodyTemps(caller.body), activation});
         ++callDepth_;
         f.syncCalls.push_back({body, f.forkState.births(), &in, act_.varsId});
-        if (const auto bound = bindArgs(f, body, s, args, act_.varsId); bound != Exit::Ret)
-            return bound;
+        if (!plain)
+            if (const auto bound = bindArgs(f, body, s, args, act_.varsId); bound != Exit::Ret)
+                return bound;
         if (threadRows_) [[unlikely]]
             enterRoutine(f, body, act_.varsId, takeCall(in));
         inputPins.clear();
@@ -10825,10 +10965,11 @@ private:
         transport.acquire();
         std::vector<W4> wide;
         if (in.result != sir::kNone && chunksOf(in.type) > 1) wide = std::move(retWide_);
-        const std::vector<std::vector<W4>> outs =
-            e == Exit::Ret ? readOuts(body, s, act_.varsId) : std::vector<std::vector<W4>>{};
+        std::vector<std::vector<W4>> outs;
+        if (e == Exit::Ret && !plain) outs = readOuts(body, s, act_.varsId);
         act_ = caller;
-        if (e == Exit::Ret && !writeOuts(f, in, s, ops, outs, caller.varsId, caller.body))
+        if (e == Exit::Ret && !plain &&
+            !writeOuts(f, in, body, s, ops, outs, caller.varsId, caller.body))
             return Exit::Error;
         if (e == Exit::Waiting) {
             fail(d_.process(f.process),

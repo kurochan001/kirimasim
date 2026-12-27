@@ -247,6 +247,46 @@ kernel::ObjectResult<ObjectProperty> ObjectProperty::element(std::uint64_t index
     ref.count = chunks(type_);
     return {ObjectProperty{*heap_, std::move(pin.value), ref, type_, 1}, {}};
 }
+/// A handle as a frame holds it, from the word that the heap keeps.
+static ObjectError fromHeap(const kernel::Heap& heap, sir::Type type, kernel::W4& value) noexcept {
+    const auto token = heap.wordObject(value, kernel::ObjectClassId{type.object.index()});
+    if (!token) return token.error;
+    value = {token.value.bits, 0};
+    return ObjectError::None;
+}
+/// The word that the heap keeps, from a handle as a frame holds it.
+static ObjectError toHeap(kernel::Heap& heap, sir::Type type, kernel::W4& value) noexcept {
+    const auto token = localObject(heap, type, value);
+    if (!token) return token.error;
+    value = heap.objectWord(token.value);
+    return ObjectError::None;
+}
+static kernel::ObjectRef oneWord(kernel::ObjectToken object, sir::ClassFieldId field,
+                                 std::size_t word) noexcept {
+    return {object, {kernel::ObjectClassId{field.declaring.index()}, field.index}, word, 1};
+}
+ObjectError HeapPlan::readWord(kernel::ObjectToken object, sir::ClassFieldId field,
+                               std::size_t word, kernel::W4& output) const noexcept {
+    if (!fieldLayout(field)) return ObjectError::InvalidField;
+    const auto type = design_->classes[field.declaring.index()].fields[field.index].type;
+    kernel::W4 value{};
+    const auto error = heap_->readObject(oneWord(object, field, word), {&value, 1});
+    if (error != ObjectError::None) return error;
+    if (sir::isClass(type))
+        if (const auto failed = fromHeap(*heap_, type, value); failed != ObjectError::None)
+            return failed;
+    output = value;
+    return ObjectError::None;
+}
+ObjectError HeapPlan::writeWord(kernel::ObjectToken object, sir::ClassFieldId field,
+                                std::size_t word, kernel::W4 input) const noexcept {
+    if (!fieldLayout(field)) return ObjectError::InvalidField;
+    const auto type = design_->classes[field.declaring.index()].fields[field.index].type;
+    if (sir::isClass(type))
+        if (const auto failed = toHeap(*heap_, type, input); failed != ObjectError::None)
+            return failed;
+    return heap_->writeObject(oneWord(object, field, word), {&input, 1});
+}
 ObjectError ObjectProperty::read(std::span<kernel::W4> output) const noexcept {
     if (!heap_ || output.size() != ref_.count) return ObjectError::InvalidField;
     if (!sir::isClass(type_)) return heap_->readObject(ref_, output);
@@ -254,12 +294,9 @@ ObjectError ObjectProperty::read(std::span<kernel::W4> output) const noexcept {
         std::pmr::vector<kernel::W4> values(output.size(), heap_->memoryResource());
         const auto error = heap_->readObject(ref_, values);
         if (error != ObjectError::None) return error;
-        for (auto& value : values) {
-            const auto token =
-                heap_->wordObject(value, kernel::ObjectClassId{type_.object.index()});
-            if (!token) return token.error;
-            value = {token.value.bits, 0};
-        }
+        for (auto& value : values)
+            if (const auto failed = fromHeap(*heap_, type_, value); failed != ObjectError::None)
+                return failed;
         std::copy(values.begin(), values.end(), output.begin());
         return ObjectError::None;
     } catch (const std::bad_alloc&) {
@@ -274,11 +311,9 @@ ObjectError ObjectProperty::write(std::span<const kernel::W4> input,
     if (!sir::isClass(type_)) return heap_->writeObject(ref_, input, stage);
     try {
         std::pmr::vector<kernel::W4> values(input.begin(), input.end(), heap_->memoryResource());
-        for (auto& value : values) {
-            const auto token = localObject(*heap_, type_, value);
-            if (!token) return token.error;
-            value = heap_->objectWord(token.value);
-        }
+        for (auto& value : values)
+            if (const auto failed = toHeap(*heap_, type_, value); failed != ObjectError::None)
+                return failed;
         return heap_->writeObject(ref_, values, stage);
     } catch (const std::bad_alloc&) {
         return ObjectError::ResourceLimit;
