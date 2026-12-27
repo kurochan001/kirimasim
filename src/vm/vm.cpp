@@ -30,6 +30,7 @@
 #include <cstring>
 #include <deque>
 #include <exception>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <memory>
@@ -2407,6 +2408,8 @@ private:
     /// warnings named (P6 M6 step 2b).
     bool negativeTimingStarted_ = false;
     std::set<std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>> negativeTimingWarned_;
+    /// What sizedHandles() found, once a call of randomize() has asked for it.
+    std::optional<std::set<std::pair<std::uint32_t, std::uint32_t>>> sizedHandles_;
     kernel::SafePointHook oldSafePoint_{};
     kernel::PulseHook oldPulse_{};
     kernel::IslandStateHook oldIsland_{};
@@ -8370,7 +8373,13 @@ private:
     bool solverOperand(sir::ConstraintExprId id) const {
         const auto& row = d_.constraintExprs[id.index()];
         using RK = sir::ConstraintExpr::Kind;
-        return row.kind != RK::Argument && (row.kind != RK::Field || !row.path.empty());
+        return row.kind != RK::Argument && (row.kind != RK::Field || !row.path.empty()) &&
+               !isKeyVariable(row);
+    }
+    /// The variable of a loop over an associative array whose keys are strings.
+    static bool isKeyVariable(const sir::ConstraintExpr& row) {
+        return row.kind == sir::ConstraintExpr::Kind::Loop &&
+               row.type.kind == sir::TypeKind::String;
     }
     std::optional<std::uint64_t> callConstraintFunction(Frame& f, const sir::Instr& in,
                                                         ConstraintCalls& calls,
@@ -8388,6 +8397,8 @@ private:
             const auto& o = d_.constraintExprs[operand.index()];
             if (solverOperand(operand)) {
                 args.push_back({W4{arguments[next++], 0}});
+            } else if (isKeyVariable(o)) {
+                args.push_back({W4{static_cast<std::uint64_t>(call.loops.at(o.index)), 0}});
             } else if (o.kind == sir::ConstraintExpr::Kind::Argument) {
                 args.push_back(chunks(in.operands[calls.first + o.index]));
             } else {
@@ -8426,6 +8437,22 @@ private:
     /// object's generator; only then are the arrays resized (18.4) and the
     /// values written. When the constraints cannot be met the result is 0
     /// and nothing is written (K5).
+    /// The arrays of handles, by class and field, whose size some row names
+    /// and through whose elements another names a size.
+    const std::set<std::pair<std::uint32_t, std::uint32_t>>& sizedHandles() {
+        if (sizedHandles_) return *sizedHandles_;
+        std::set<std::pair<std::uint32_t, std::uint32_t>> named, through, both;
+        for (const auto& row : d_.constraintExprs) {
+            if (row.kind != sir::ConstraintExpr::Kind::Size || row.path.empty()) continue;
+            named.emplace(row.path.back().declaring.index(), row.path.back().index);
+            for (std::size_t i = 0; i + 1 < row.selects.size(); ++i)
+                if (row.selects[i] != 0)
+                    through.emplace(row.path[i].declaring.index(), row.path[i].index);
+        }
+        std::ranges::set_intersection(named, through, std::inserter(both, both.end()));
+        return sizedHandles_.emplace(std::move(both));
+    }
+
     Exit randomizeObject(Frame& f, const sir::Instr& in, std::uint64_t& steps) {
         const auto& ops = in.operands;
         const auto root = detail::localObject(heap_, typeOf(ops[1]), value(ops[1]));
@@ -8445,9 +8472,10 @@ private:
         const auto bit = [](const std::vector<W4>& w, std::uint32_t k) {
             return k / 64 < w.size() && ((w[k / 64].a >> (k % 64)) & 1) != 0;
         };
-        // Arrays: a field of one fixed dimension, or a dynamic array or queue.
-        const auto isContainer = [](sir::Type t) {
-            return t.kind == sir::TypeKind::DynArray || t.kind == sir::TypeKind::Queue;
+        // Arrays: a field of fixed dimensions, or a container of single values.
+        const auto isContainer = [](sir::Type t) { return sir::isContainer(t); };
+        const auto isAssociative = [](const sir::ClassField& field) {
+            return field.dims.empty() && field.type.kind == sir::TypeKind::Assoc;
         };
         const auto elementType = [&](const sir::ClassField& field) {
             return field.dims.empty() ? d_.types[field.type.detail.index()].value : field.type;
@@ -8455,14 +8483,23 @@ private:
         const auto heapType = [&](const sir::ClassField& field) {
             return heapPlan().containers()[field.type.detail.index()];
         };
+        const auto extentOf = [](const sir::ArrayDim& dim) {
+            return static_cast<std::uint64_t>(std::max(dim.left, dim.right) -
+                                              std::min(dim.left, dim.right)) +
+                   1;
+        };
+        // Whether constraints both size this array of handles and go through
+        // its elements: the sizes of what they hold wait for it.
+        const auto sizedOnTheWay = [&](sir::ClassFieldId id) {
+            return sizedHandles().contains({id.declaring.index(), id.index});
+        };
         const auto currentSize = [&](kernel::ObjectToken o, sir::ClassFieldId id,
                                      std::uint64_t& n) {
             const auto& field = fieldOf(id);
             if (!field.dims.empty()) {
-                const auto& dim = field.dims[0];
-                n = static_cast<std::uint64_t>(std::int64_t{std::max(dim.left, dim.right)} -
-                                               std::min(dim.left, dim.right)) +
-                    1;
+                n = 1;
+                for (const auto& dim : field.dims)
+                    n *= extentOf(dim);
                 return true;
             }
             std::vector<W4> w;
@@ -8472,24 +8509,81 @@ private:
             n = size.value;
             return true;
         };
-        // The position of index i of an array, or nothing when it is out of range.
-        const auto position = [&](const sir::ClassField& field, std::int64_t i,
-                                  std::uint64_t size) -> std::optional<std::uint64_t> {
-            if (field.dims.empty())
-                return i >= 0 && static_cast<std::uint64_t>(i) < size
-                           ? std::optional{static_cast<std::uint64_t>(i)}
-                           : std::nullopt;
-            const auto& dim = field.dims[0];
-            const auto lo = std::min(dim.left, dim.right), hi = std::max(dim.left, dim.right);
-            if (i < lo || i > hi) return std::nullopt;
-            return static_cast<std::uint64_t>(dim.left <= dim.right ? i - dim.left : dim.left - i);
+        // The position of a key of an associative array, if it has the key.
+        const auto locate = [&](const sir::ClassField& field, kernel::ContainerToken token, W4 key,
+                                std::vector<W4>& cell, kernel::KeyPosition& at) {
+            cell.assign(1 + chunksOf(elementType(field)), {});
+            // An index is a value of 64 bits, and a key one of its own width.
+            const auto type = d_.typeEntry(field.type.detail).keyParts.front();
+            if (sir::isIntegral(type) && type.width < 64)
+                key.a &= (std::uint64_t{1} << type.width) - 1;
+            const auto found =
+                heap_.locateKey(heapType(field), token, strings_,
+                                heapPlan().keyParts(field.type.detail), {&key, 1}, cell);
+            at = found.value;
+            return heapStatus(f, in, found.status);
         };
-        // The index a loop gives at a position: left to right (18.5.7.1).
-        const auto indexAt = [&](const sir::ClassField& field, std::uint64_t at) {
-            if (field.dims.empty()) return static_cast<std::int64_t>(at);
-            const auto& dim = field.dims[0];
-            return dim.left <= dim.right ? dim.left + static_cast<std::int64_t>(at)
-                                         : dim.left - static_cast<std::int64_t>(at);
+        // The position of the element that the indices select, or nothing when
+        // one is out of range or no element has the key. The elements of a
+        // fixed-size array lie with the last dimension varying first.
+        const auto position = [&](kernel::ObjectToken o, sir::ClassFieldId id,
+                                  std::span<const std::int64_t> at, std::uint64_t size,
+                                  std::optional<std::uint64_t>& out) {
+            const auto& field = fieldOf(id);
+            out.reset();
+            if (isAssociative(field)) {
+                std::vector<W4> w, cell;
+                if (!words(o, id, w)) return false;
+                kernel::KeyPosition found;
+                if (!locate(field, {w[0].a}, {static_cast<std::uint64_t>(at[0]), 0}, cell, found))
+                    return false;
+                if (found.valid && found.found) out = found.index;
+                return true;
+            }
+            if (field.dims.empty()) {
+                if (at[0] >= 0 && static_cast<std::uint64_t>(at[0]) < size)
+                    out = static_cast<std::uint64_t>(at[0]);
+                return true;
+            }
+            std::uint64_t pos = 0;
+            for (std::size_t k = 0; k < field.dims.size(); ++k) {
+                const auto& dim = field.dims[k];
+                if (at[k] < std::min(dim.left, dim.right) || at[k] > std::max(dim.left, dim.right))
+                    return true;
+                pos = pos * extentOf(dim) + static_cast<std::uint64_t>(dim.left <= dim.right
+                                                                           ? at[k] - dim.left
+                                                                           : dim.left - at[k]);
+            }
+            out = pos;
+            return true;
+        };
+        // The indices of the element at a position: a loop goes from left to
+        // right (18.5.7.1), or over the keys in their order.
+        const auto indicesAt = [&](kernel::ObjectToken o, sir::ClassFieldId id, std::uint64_t at,
+                                   std::vector<std::int64_t>& out) {
+            const auto& field = fieldOf(id);
+            if (isAssociative(field)) {
+                std::vector<W4> w, cell(1 + chunksOf(elementType(field)));
+                if (!words(o, id, w) ||
+                    !heapStatus(f, in,
+                                heap_.read(heapType(field), kernel::ContainerToken{w[0].a},
+                                           static_cast<std::int64_t>(at), cell)))
+                    return false;
+                out.assign(1, static_cast<std::int64_t>(cell[0].a));
+                return true;
+            }
+            if (field.dims.empty()) {
+                out.assign(1, static_cast<std::int64_t>(at));
+                return true;
+            }
+            out.resize(field.dims.size());
+            for (std::size_t k = out.size(); k-- > 0;) {
+                const auto& dim = field.dims[k];
+                const auto step = static_cast<std::int64_t>(at % extentOf(dim));
+                at /= extentOf(dim);
+                out[k] = dim.left <= dim.right ? dim.left + step : dim.left - step;
+            }
+            return true;
         };
         const auto readElement = [&](kernel::ObjectToken o, sir::ClassFieldId id, std::uint64_t at,
                                      W4& out) {
@@ -8503,9 +8597,24 @@ private:
             }
             std::vector<W4> w;
             if (!words(o, id, w)) return false;
-            return heapStatus(f, in,
-                              heap_.read(heapType(field), kernel::ContainerToken{w[0].a},
-                                         static_cast<std::int64_t>(at), {&out, 1}));
+            // An entry of an associative array is its key and its value.
+            std::vector<W4> cell(isAssociative(field) ? 2 : 1);
+            if (!heapStatus(f, in,
+                            heap_.read(heapType(field), kernel::ContainerToken{w[0].a},
+                                       static_cast<std::int64_t>(at), cell)))
+                return false;
+            out = cell.back();
+            return true;
+        };
+        // The object of a handle, which an array can hold.
+        const auto handleOf = [&](const sir::ClassField& field, W4 w, kernel::ObjectToken& out) {
+            const bool held = field.dims.empty() && isContainer(field.type);
+            const auto type = held ? elementType(field) : field.type;
+            const auto handle =
+                held ? heap_.wordObject(w, kernel::ObjectClassId{type.object.index()})
+                     : detail::localObject(heap_, type, w);
+            out = handle.value;
+            return objectStatus(f, in, handle.error);
         };
         struct Variable {
             kernel::ObjectToken object;
@@ -8517,6 +8626,7 @@ private:
             kernel::ObjectToken object;
             std::uint64_t identity;
             sir::ClassFieldId field;
+            std::uint32_t cycleField = sir::kNone;
         };
         struct Block {
             kernel::ObjectToken object;
@@ -8532,12 +8642,18 @@ private:
             kernel::ObjectToken object;
             std::uint64_t identity;
             sir::ConstraintExprId row;
+            /// An array, whose row holds for each element with its indices as loops.
+            sir::ClassFieldId array{sir::kNone, sir::kNone};
         };
         struct Gathered {
             std::vector<Variable> scalars;
             std::vector<Array> arrays;  ///< Active random arrays.
             std::vector<Block> blocks;
             std::vector<Domain> domains;
+            /// The round in which the sizes of an object's arrays are chosen, 0
+            /// when it is not here: after those of the arrays of handles on the
+            /// way to it that a constraint both sizes and goes through.
+            std::map<std::uint64_t, std::uint32_t> rounds;
         };
         // Sizes chosen in the first phase, by (object identity, field).
         std::map<std::tuple<std::uint64_t, std::uint32_t, std::uint32_t>, std::uint64_t> sizes;
@@ -8567,6 +8683,7 @@ private:
             // and its identity, for the soft priorities.
             std::vector<std::vector<std::size_t>> held(1);
             std::vector<std::uint64_t> identities;
+            std::vector<std::uint32_t> rounds{0};
             std::vector<W4> scratch;
             for (std::size_t q = 0; q < queue.size(); ++q) {
                 const auto o = queue[q];
@@ -8577,6 +8694,7 @@ private:
                 if (std::find(visited.begin(), visited.end(), info.value.identity) != visited.end())
                     continue;
                 visited.push_back(info.value.identity);
+                if (rounds[q] != 0) g.rounds[info.value.identity] = rounds[q];
                 std::vector<std::uint32_t> chain;  // The base first: declaration order.
                 for (sir::ClassId c{info.value.dynamicClass.index()}; c != sir::kNone;
                      c = d_.classes[c.index()].base)
@@ -8621,7 +8739,7 @@ private:
                         const auto& field = fieldOf(id);
                         const bool array = !field.dims.empty() || isContainer(field.type);
                         const auto type = array ? elementType(field) : field.type;
-                        if (array) g.arrays.push_back({o, info.value.identity, id});
+                        if (array) g.arrays.push_back({o, info.value.identity, id, cycle});
                         if (sir::isClass(type)) {
                             std::uint64_t n = 1;
                             if (array && !sizeOf(o, info.value.identity, id, n)) return false;
@@ -8636,29 +8754,22 @@ private:
                                     w = scratch[0];
                                 }
                                 kernel::ObjectToken handle;
-                                if (array && field.dims.empty()) {
-                                    const auto h = heap_.wordObject(
-                                        w, kernel::ObjectClassId{type.object.index()});
-                                    if (!objectStatus(f, in, h.error)) return false;
-                                    handle = h.value;
-                                } else {
-                                    const auto h = detail::localObject(heap_, type, w);
-                                    if (!objectStatus(f, in, h.error)) return false;
-                                    handle = h.value;
-                                }
+                                if (!handleOf(field, w, handle)) return false;
                                 if (!(handle == kernel::ObjectToken{})) {
                                     held[q].push_back(queue.size());
                                     queue.push_back(handle);
                                     held.emplace_back();
+                                    rounds.push_back(rounds[q] + (sizedOnTheWay(id) ? 1 : 0));
                                 }
                             }
                             continue;
                         }
-                        if (array) continue;
-                        g.scalars.push_back({o, id, -1, cycle});
                         // An enumeration takes its named values only (18.3).
                         if (domain != sir::kNone)
-                            g.domains.push_back({o, info.value.identity, domain});
+                            g.domains.push_back(
+                                {o, info.value.identity, domain,
+                                 array ? id : sir::ClassFieldId{sir::kNone, sir::kNone}});
+                        if (!array) g.scalars.push_back({o, id, -1, cycle});
                     }
                     if (set == nullptr) continue;
                     std::vector<W4> blockModes;
@@ -8734,8 +8845,12 @@ private:
             Array array;
             std::uint32_t variable;
         };
-        const auto build = [&](bool first, const Gathered& g, detail::ConstraintProblem& problem,
-                               std::vector<Variable>& variables, std::vector<Size>& sized) {
+        // `round`: which sizes are the variables of the first phase; those of
+        // the rounds before it are chosen, and what reads those of the rounds
+        // after it is left out.
+        const auto build = [&](bool first, std::uint32_t round, const Gathered& g,
+                               detail::ConstraintProblem& problem, std::vector<Variable>& variables,
+                               std::vector<Size>& sized) {
             problem = {};
             variables.clear();
             sized.clear();
@@ -8763,7 +8878,8 @@ private:
                         variableOf[{a.identity, a.field.declaring.index(), a.field.index,
                                     static_cast<std::int64_t>(at)}] =
                             static_cast<std::uint32_t>(variables.size());
-                        variables.push_back({a.object, a.field, static_cast<std::int64_t>(at)});
+                        variables.push_back(
+                            {a.object, a.field, static_cast<std::int64_t>(at), a.cycleField});
                         problem.variables.push_back({type.width, sir::isSigned(type), 0});
                     }
                 }
@@ -8787,33 +8903,165 @@ private:
                 v = w.a;
                 return true;
             };
-            const auto walk = [&](kernel::ObjectToken from,
-                                  const std::vector<sir::ClassFieldId>& path,
-                                  kernel::ObjectToken& at) {
-                at = from;
-                for (std::size_t i = 0; i + 1 < path.size(); ++i) {
-                    const auto type = fieldOf(path[i]).type;
-                    std::vector<W4> w;
-                    if (!words(at, path[i], w)) return false;
-                    const auto handle = detail::localObject(heap_, type, w[0]);
-                    if (!objectStatus(f, in, handle.error)) return false;
-                    if (handle.value == kernel::ObjectToken{}) {
-                        invalidAccess = true;
-                        unknownState = false;
-                        error = "a constraint reads through a rand handle that is null";
-                        return false;
-                    }
-                    at = handle.value;
+            bool leftOut = false;
+            const auto outside = [&](std::span<const std::int64_t> at, bool key) {
+                invalidAccess = true;
+                unknownState = false;
+                if (key) {
+                    error = "a constraint selects an element of an associative array by a key "
+                            "that it does not have (18.5.7.1)";
+                    return;
                 }
-                return true;
+                error = "a constraint selects an element at index ";
+                for (std::size_t k = 0; k < at.size(); ++k)
+                    error += (k != 0 ? "][" : at.size() > 1 ? "[" : "") + std::to_string(at[k]);
+                error += at.size() > 1 ? "], outside its array (18.5.7.1)"
+                                       : ", outside its array (18.5.7.1)";
+            };
+            const auto roundOf = [&](std::uint64_t identity) {
+                const auto found = g.rounds.find(identity);
+                return found == g.rounds.end() ? 0U : found->second;
             };
             const auto randomArray = [&](kernel::ObjectToken o, sir::ClassFieldId id) {
                 for (const auto& a : g.arrays)
                     if (a.object == o && a.field == id) return std::optional{a};
                 return std::optional<Array>{};
             };
+            // The place that the path of a row names: the object of its last
+            // field, and of its operands the first that is not an index of a
+            // field before that one.
+            struct Place {
+                kernel::ObjectToken object;
+                std::uint64_t identity = 0;
+                std::size_t first = 0;
+            };
+            // `index` gives the value of a row that is an index.
+            const auto walk = [&](kernel::ObjectToken from, const sir::ConstraintExpr& row,
+                                  const auto& index, Place& place) {
+                place = {from, 0, 0};
+                for (std::size_t i = 0;; ++i) {
+                    const auto info = heap_.objectInfo(place.object);
+                    if (!objectStatus(f, in, info.error)) return false;
+                    place.identity = info.value.identity;
+                    if (i + 1 >= row.path.size()) return true;
+                    const auto id = row.path[i];
+                    const auto& field = fieldOf(id);
+                    const auto n = row.selects.empty() ? 0U : row.selects[i];
+                    W4 w{};
+                    if (n == 0) {
+                        std::vector<W4> all;
+                        if (!words(place.object, id, all)) return false;
+                        w = all[0];
+                    } else {
+                        // Its size may change in this round or after it.
+                        if (first && sizedOnTheWay(id) && roundOf(place.identity) >= round &&
+                            randomArray(place.object, id)) {
+                            leftOut = true;
+                            return false;
+                        }
+                        std::vector<std::int64_t> at(n);
+                        for (std::uint32_t k = 0; k < n; ++k)
+                            if (!index(row.operands[place.first + k], at[k])) return false;
+                        std::uint64_t size = 0, now = 0;
+                        std::optional<std::uint64_t> pos;
+                        if (!sizeOf(place.object, place.identity, id, size) ||
+                            !currentSize(place.object, id, now) ||
+                            !position(place.object, id, at, size, pos))
+                            return false;
+                        if (!pos) {
+                            outside(at, isAssociative(field));
+                            return false;
+                        }
+                        // An element that the call adds is null (18.4).
+                        if (*pos < now && !readElement(place.object, id, *pos, w)) return false;
+                        place.first += n;
+                    }
+                    kernel::ObjectToken next;
+                    if (!handleOf(field, w, next)) return false;
+                    if (next == kernel::ObjectToken{}) {
+                        invalidAccess = true;
+                        unknownState = false;
+                        error = "a constraint reads through a rand handle that is null";
+                        return false;
+                    }
+                    place.object = next;
+                }
+            };
+            // The value of a row that is an index: of a string, its number.
+            const auto indexOf = [&](auto& bind, kernel::ObjectToken context,
+                                     std::uint64_t identity, const std::vector<std::int64_t>& loops,
+                                     sir::ConstraintExprId of, std::int64_t& out) -> bool {
+                const auto& selector = d_.constraintExprs[of.index()];
+                const auto value = [&](sir::ConstraintExprId id) -> std::optional<std::uint32_t> {
+                    const auto n = bind(bind, context, identity, id, loops);
+                    if (!n || isKnown[*n]) return n;
+                    error = "a constraint selects an element at a random position";
+                    return std::nullopt;
+                };
+                if (selector.type.kind == sir::TypeKind::String) {
+                    if (selector.kind == sir::ConstraintExpr::Kind::Loop) {
+                        leftOut = first && selector.index >= loops.size();
+                        if (!leftOut) out = loops.at(selector.index);
+                        return !leftOut;
+                    }
+                    std::vector<std::uint64_t> arguments;
+                    for (const auto operand : selector.operands) {
+                        if (!solverOperand(operand)) continue;
+                        const auto n = value(operand);
+                        if (!n) return false;
+                        arguments.push_back(known[*n]);
+                    }
+                    const auto v = callConstraintFunction(
+                        f, in, calls, {of, context, identity, loops}, arguments, steps);
+                    out = static_cast<std::int64_t>(v.value_or(0));
+                    return v.has_value();
+                }
+                const auto n = value(of);
+                if (!n) return false;
+                const auto& at = problem.nodes[*n];
+                const auto sign = std::uint64_t{1} << (at.width - 1);
+                out = static_cast<std::int64_t>(
+                    at.isSigned && at.width < 64 ? (known[*n] ^ sign) - sign : known[*n]);
+                return true;
+            };
+            // The loop variables of each step of a reduction (18.5.7.2), whose
+            // number the size phase has chosen, or a count gives.
+            const auto stepsOf = [&](auto& bind, const sir::ConstraintExpr& row,
+                                     kernel::ObjectToken context, std::uint64_t identity,
+                                     const std::vector<std::int64_t>& loops,
+                                     std::vector<std::vector<std::int64_t>>& each) -> bool {
+                const auto index = [&](sir::ConstraintExprId of, std::int64_t& out) {
+                    return indexOf(bind, context, identity, loops, of, out);
+                };
+                Place at;
+                std::uint64_t n = 0;
+                if (row.path.empty()) {
+                    std::int64_t count = 0;
+                    if (!index(row.operands[1], count)) return false;
+                    n = static_cast<std::uint64_t>(std::max<std::int64_t>(count, 0));
+                } else {
+                    if (!walk(context, row, index, at)) return false;
+                    leftOut = first && randomArray(at.object, row.path.back()).has_value();
+                    if (leftOut || !sizeOf(at.object, at.identity, row.path.back(), n))
+                        return false;
+                }
+                each.assign(n, loops);
+                std::vector<std::int64_t> element{0};
+                for (std::uint64_t k = 0; k < n; ++k) {
+                    if (row.path.empty())
+                        element[0] = static_cast<std::int64_t>(k);
+                    else if (!indicesAt(at.object, row.path.back(), k, element))
+                        return false;
+                    each[k].resize(row.index + std::size_t{1});
+                    each[k].back() = element[0];
+                }
+                return true;
+            };
+            // What a constraint expression names (18.5.13.2): of an object, a
+            // field, and -1 for its value, -2 for its size or an element.
+            using Name = std::tuple<std::uint64_t, std::uint32_t, std::uint32_t, std::int64_t>;
+            std::map<std::uint32_t, Name> nodeNames;  // By the nodes that stand for it.
             std::map<std::pair<std::uint64_t, std::uint32_t>, std::uint32_t> bound;
-            bool leftOut = false;
             const auto bind =
                 [&](auto& self, kernel::ObjectToken context, std::uint64_t identity,
                     sir::ConstraintExprId id,
@@ -8828,6 +9076,10 @@ private:
                     return std::nullopt;
                 }
                 std::optional<std::uint32_t> made;
+                const auto index = [&](sir::ConstraintExprId of, std::int64_t& out) {
+                    return indexOf(self, context, identity, loops, of, out);
+                };
+                std::optional<Name> name;
                 switch (row.kind) {
                     case RK::Constant: {
                         const auto& c = d_.constants[row.constant.index()];
@@ -8845,18 +9097,19 @@ private:
                             leftOut = true;
                             return {};
                         }
-                        made =
-                            constantNode(row.type, static_cast<std::uint32_t>(loops.at(row.index)));
+                        made = constantNode(row.type,
+                                            static_cast<std::uint64_t>(loops.at(row.index)) &
+                                                (~std::uint64_t{0} >> (64 - row.type.width)));
                         break;
                     case RK::Random:
                     case RK::Field: {
-                        kernel::ObjectToken at;
-                        if (!walk(context, row.path, at)) return std::nullopt;
-                        const auto info = heap_.objectInfo(at);
-                        if (!objectStatus(f, in, info.error)) return std::nullopt;
+                        Place at;
+                        if (!walk(context, row, index, at)) return std::nullopt;
                         const auto field = row.path.back();
+                        if (row.kind == RK::Random)
+                            name = {at.identity, field.declaring.index(), field.index, -1};
                         if (const auto found = variableOf.find(
-                                {info.value.identity, field.declaring.index(), field.index, -1});
+                                {at.identity, field.declaring.index(), field.index, -1});
                             found != variableOf.end()) {
                             detail::ConstraintNode n;
                             n.kind = detail::ConstraintNode::Kind::Variable;
@@ -8868,30 +9121,33 @@ private:
                             break;
                         }
                         std::vector<W4> w;  // An inactive variable or a field: its value now.
-                        if (!words(at, field, w)) return std::nullopt;
+                        if (!words(at.object, field, w)) return std::nullopt;
                         std::uint64_t v = 0;
                         if (!twoState(w[0], v)) return std::nullopt;
                         made = constantNode(row.type, v);
                         break;
                     }
                     case RK::Size: {
-                        kernel::ObjectToken at;
-                        if (!walk(context, row.path, at)) return std::nullopt;
-                        const auto info = heap_.objectInfo(at);
-                        if (!objectStatus(f, in, info.error)) return std::nullopt;
+                        Place at;
+                        if (!walk(context, row, index, at)) return std::nullopt;
                         const auto field = row.path.back();
-                        const auto array = randomArray(at, field);
-                        if (first && array) {
+                        name = {at.identity, field.declaring.index(), field.index, -2};
+                        const auto array = randomArray(at.object, field);
+                        if (first && array && roundOf(at.identity) > round) {
+                            leftOut = true;
+                            return std::nullopt;
+                        }
+                        if (first && array && roundOf(at.identity) == round) {
                             std::uint32_t v = 0;
                             bool have = false;
                             for (const auto& s : sized)
-                                if (s.array.object == at && s.array.field == field) {
+                                if (s.array.object == at.object && s.array.field == field) {
                                     v = s.variable;
                                     have = true;
                                 }
                             if (!have) {
                                 v = static_cast<std::uint32_t>(variables.size());
-                                variables.push_back({at, field, -2});
+                                variables.push_back({at.object, field, -2});
                                 const auto capacity =
                                     d_.types[fieldOf(field).type.detail.index()].maxElements;
                                 constexpr std::uint64_t intSizes = std::uint64_t{1} << 31;
@@ -8909,48 +9165,38 @@ private:
                             break;
                         }
                         std::uint64_t n = 0;
-                        if (!sizeOf(at, info.value.identity, field, n)) return std::nullopt;
+                        if (!sizeOf(at.object, at.identity, field, n)) return std::nullopt;
                         made = constantNode(row.type, n);
                         break;
                     }
                     case RK::Element: {
-                        kernel::ObjectToken at;
-                        if (!walk(context, row.path, at)) return std::nullopt;
-                        const auto info = heap_.objectInfo(at);
-                        if (!objectStatus(f, in, info.error)) return std::nullopt;
+                        Place at;
+                        if (!walk(context, row, index, at)) return std::nullopt;
                         const auto fieldId = row.path.back();
                         const auto& field = fieldOf(fieldId);
-                        const auto array = randomArray(at, fieldId);
+                        const auto array = randomArray(at.object, fieldId);
                         if (first && array) {
                             leftOut = true;  // Read in the second phase.
                             return std::nullopt;
                         }
-                        const auto index = self(self, context, identity, row.operands[0], loops);
-                        if (!index) return std::nullopt;
-                        if (!isKnown[*index]) {
-                            error = "a constraint selects an element at a random position";
-                            return std::nullopt;
-                        }
-                        const auto& in0 = problem.nodes[*index];
-                        const auto i =
-                            in0.isSigned && in0.width < 64
-                                ? static_cast<std::int64_t>(
-                                      (known[*index] ^ (std::uint64_t{1} << (in0.width - 1))) -
-                                      (std::uint64_t{1} << (in0.width - 1)))
-                                : static_cast<std::int64_t>(known[*index]);
+                        std::vector<std::int64_t> indices(
+                            std::max<std::size_t>(field.dims.size(), 1));
+                        for (std::size_t k = 0; k < indices.size(); ++k)
+                            if (!index(row.operands[at.first + k], indices[k])) return std::nullopt;
                         std::uint64_t n = 0;
-                        if (!sizeOf(at, info.value.identity, fieldId, n)) return std::nullopt;
-                        const auto pos = position(field, i, n);
+                        std::optional<std::uint64_t> pos;
+                        if (!sizeOf(at.object, at.identity, fieldId, n) ||
+                            !position(at.object, fieldId, indices, n, pos))
+                            return std::nullopt;
                         if (!pos) {
-                            invalidAccess = true;
-                            unknownState = false;
-                            error = "a constraint selects an element at index " +
-                                    std::to_string(i) + ", outside its array (18.5.7.1)";
+                            outside(indices, isAssociative(field));
                             return std::nullopt;
                         }
-                        if (row.operands.size() == 2) {
+                        name = {at.identity, fieldId.declaring.index(), fieldId.index,
+                                static_cast<std::int64_t>(*pos)};
+                        if (row.operands.size() > at.first + indices.size()) {
                             const auto present =
-                                self(self, context, identity, row.operands[1], loops);
+                                self(self, context, identity, row.operands.back(), loops);
                             if (!present) return std::nullopt;
                             if (!isKnown[*present] || known[*present] == 0) {
                                 invalidAccess = isKnown[*present];
@@ -8964,7 +9210,7 @@ private:
                         }
                         if (array) {
                             const auto found =
-                                variableOf.find({info.value.identity, fieldId.declaring.index(),
+                                variableOf.find({at.identity, fieldId.declaring.index(),
                                                  fieldId.index, static_cast<std::int64_t>(*pos)});
                             if (found == variableOf.end()) return std::nullopt;
                             detail::ConstraintNode n2;
@@ -8978,30 +9224,18 @@ private:
                             break;
                         }
                         W4 w{};
-                        if (!readElement(at, fieldId, *pos, w)) return std::nullopt;
+                        if (!readElement(at.object, fieldId, *pos, w)) return std::nullopt;
                         std::uint64_t v = 0;
                         if (!twoState(w, v)) return std::nullopt;
                         made = constantNode(row.type, v);
                         break;
                     }
                     case RK::Reduce: {
-                        // The elements joined by the operator (18.5.7.2), whose
-                        // number the size phase has chosen.
-                        kernel::ObjectToken at;
-                        if (!walk(context, row.path, at)) return std::nullopt;
-                        const auto info = heap_.objectInfo(at);
-                        if (!objectStatus(f, in, info.error)) return std::nullopt;
-                        const auto field = row.path.back();
-                        if (first && randomArray(at, field)) {
-                            leftOut = true;
+                        // The elements joined by the operator (18.5.7.2).
+                        std::vector<std::vector<std::int64_t>> steps;
+                        if (!stepsOf(self, row, context, identity, loops, steps))
                             return std::nullopt;
-                        }
-                        std::uint64_t n = 0;
-                        if (!sizeOf(at, info.value.identity, field, n)) return std::nullopt;
-                        auto inner = loops;
-                        inner.resize(row.index + std::size_t{1});
-                        for (std::uint64_t k = 0; k < n; ++k) {
-                            inner.back() = indexAt(fieldOf(field), k);
+                        for (const auto& inner : steps) {
                             const auto each = self(self, context, identity, row.operands[0], inner);
                             if (!each) return std::nullopt;
                             if (!made) {
@@ -9035,6 +9269,11 @@ private:
                         std::vector<std::uint64_t> arguments;
                         bool all = true;
                         for (const auto operand : row.operands) {
+                            const auto& of = d_.constraintExprs[operand.index()];
+                            if (first && isKeyVariable(of) && of.index >= loops.size()) {
+                                leftOut = true;
+                                return {};
+                            }
                             if (!solverOperand(operand)) continue;
                             const auto o = self(self, context, identity, operand, loops);
                             if (!o) return std::nullopt;
@@ -9084,6 +9323,7 @@ private:
                     }
                 }
                 if (loops.empty()) bound.emplace(std::make_pair(identity, id.index()), *made);
+                if (name) nodeNames.emplace(*made, *name);
                 return made;
             };
             // An item, once for each index of its loops. A guard that is
@@ -9093,9 +9333,6 @@ private:
             // its class's among the object's classes, the item's in the class
             // (sir::ConstraintItem::priority), its iteration's in a foreach.
             std::vector<std::array<std::uint64_t, 4>> places;
-            // What a constraint expression names (18.5.13.2): of an object, a
-            // field, and -1 for its value, -2 for its size or an element.
-            using Name = std::tuple<std::uint64_t, std::uint32_t, std::uint32_t, std::int64_t>;
             const auto namesOf = [&](auto& self, kernel::ObjectToken context,
                                      std::uint64_t identity, sir::ConstraintExprId id,
                                      const std::vector<std::int64_t>& loops,
@@ -9104,38 +9341,18 @@ private:
                 using RK = sir::ConstraintExpr::Kind;
                 if (row.kind == RK::Random || row.kind == RK::Size || row.kind == RK::Element ||
                     row.kind == RK::Reduce) {
-                    kernel::ObjectToken at;
-                    if (!walk(context, row.path, at)) return false;
-                    const auto info = heap_.objectInfo(at);
-                    if (!objectStatus(f, in, info.error)) return false;
-                    const auto field = row.path.back();
-                    const auto add = [&](std::int64_t element) {
-                        names.emplace(info.value.identity, field.declaring.index(), field.index,
-                                      element);
-                    };
-                    if (row.kind == RK::Random) add(-1);
-                    if (row.kind == RK::Size) add(-2);
-                    std::uint64_t n = 0;
-                    if ((row.kind == RK::Element || row.kind == RK::Reduce) &&
-                        !sizeOf(at, info.value.identity, field, n))
-                        return false;
-                    if (row.kind == RK::Element) {
-                        const auto index = bind(bind, context, identity, row.operands[0], loops);
-                        if (!index || !isKnown[*index]) return false;
-                        if (const auto pos = position(fieldOf(field),
-                                                      static_cast<std::int32_t>(known[*index]), n))
-                            add(static_cast<std::int64_t>(*pos));
-                    }
                     if (row.kind == RK::Reduce) {
-                        auto inner = loops;
-                        inner.resize(row.index + std::size_t{1});
-                        for (std::uint64_t k = 0; k < n; ++k) {
-                            inner.back() = indexAt(fieldOf(field), k);
+                        std::vector<std::vector<std::int64_t>> each;
+                        if (!stepsOf(bind, row, context, identity, loops, each)) return false;
+                        for (const auto& inner : each)
                             if (!self(self, context, identity, row.operands[0], inner, names))
                                 return false;
-                        }
                         return true;
                     }
+                    const auto n = bind(bind, context, identity, id, loops);
+                    if (!n) return false;
+                    if (const auto at = nodeNames.find(*n); at != nodeNames.end())
+                        names.insert(at->second);
                 }
                 for (const auto operand : row.operands)
                     if (!self(self, context, identity, operand, loops, names)) return false;
@@ -9160,7 +9377,9 @@ private:
                     // Discover every size independently of operand order. An element
                     // or foreach defers the predicate until sizes have been chosen.
                     // The iterated array's own size is state inside its foreach.
-                    bool deferred = !item.loops.empty();
+                    // Only a foreach that sizes what the elements of an array
+                    // hold takes part here, once for each of its indices.
+                    bool deferred = false, within = item.loops.empty();
                     std::vector<std::uint32_t> read;
                     std::vector<sir::ConstraintExprId> pending{item.expr};
                     std::set<std::uint32_t> seen;
@@ -9186,11 +9405,20 @@ private:
                         }
                         if (row.kind == sir::ConstraintExpr::Kind::Size) {
                             const bool iterated = std::any_of(
-                                item.loops.begin(), item.loops.end(),
-                                [&](const auto& loop) { return loop.path == row.path; });
-                            if (!iterated) {
+                                item.loops.begin(), item.loops.end(), [&](const auto& loop) {
+                                    if (loop.count == sir::kNone) return loop.path == row.path;
+                                    const auto& count = d_.constraintExprs[loop.count.index()];
+                                    return count.kind == row.kind && count.path == row.path &&
+                                           count.selects == row.selects;
+                                });
+                            deferred = deferred || iterated;
+                            within = within || !row.selects.empty();
+                            if (!iterated && (item.loops.empty() || row.selects.empty())) {
+                                leftOut = false;
                                 if (const auto n = bind(bind, context, identity, id, {})) {
                                     read.push_back(*n);
+                                } else if (leftOut) {
+                                    leftOut = false;
                                 } else if (!invalidAccess) {
                                     return false;
                                 } else {
@@ -9205,31 +9433,14 @@ private:
                                    row.kind == sir::ConstraintExpr::Kind::Reduce;
                         pending.insert(pending.end(), row.operands.begin(), row.operands.end());
                     }
-                    if (deferred) {
+                    if (deferred || !within) {
                         if (item.disables == sir::kNone)
                             constraining.insert(constraining.end(), read.begin(), read.end());
                         return true;
                     }
                 }
-                std::vector<std::uint64_t> counts;
-                std::vector<const sir::ClassField*> loopFields;
-                for (const auto& loop : item.loops) {
-                    kernel::ObjectToken at;
-                    if (!walk(context, loop.path, at)) return false;
-                    const auto info = heap_.objectInfo(at);
-                    if (!objectStatus(f, in, info.error)) return false;
-                    std::uint64_t n = 0;
-                    if (!sizeOf(at, info.value.identity, loop.path.back(), n)) return false;
-                    counts.push_back(n);
-                    loopFields.push_back(&fieldOf(loop.path.back()));
-                }
-                std::vector<std::uint64_t> at(counts.size(), 0);
-                for (const auto c : counts)
-                    if (c == 0) return true;
-                std::vector<std::int64_t> indices(at.size());
-                for (std::uint64_t iteration = 0;; ++iteration) {
-                    for (std::size_t k = 0; k < at.size(); ++k)
-                        indices[k] = indexAt(*loopFields[k], at[k]);
+                std::uint64_t iteration = 0;
+                const auto bindOnce = [&](const std::vector<std::int64_t>& indices) -> bool {
                     leftOut = false;
                     const auto n = bind(bind, context, identity, item.expr, indices);
                     if (!n) {
@@ -9257,15 +9468,56 @@ private:
                         places.resize(problem.items.size());
                         places.back() = {order, depth, item.priority, iteration};
                     }
-                    std::size_t k = at.size();
-                    while (k > 0) {
-                        --k;
-                        if (++at[k] < counts[k]) break;
-                        at[k] = 0;
-                        if (k == 0) return true;
+                    ++iteration;
+                    return true;
+                };
+                // The iterations of the loops, the last one varying first; the
+                // count of one can depend on those around it.
+                std::vector<std::int64_t> indices;
+                const auto iterate = [&](auto& self) -> bool {
+                    if (indices.size() == item.loops.size()) return bindOnce(indices);
+                    const auto& loop = item.loops[indices.size()];
+                    const auto index = [&](sir::ConstraintExprId of, std::int64_t& out) {
+                        return indexOf(bind, context, identity, indices, of, out);
+                    };
+                    leftOut = false;
+                    Place at;
+                    std::uint64_t n = 0;
+                    if (loop.count != sir::kNone) {
+                        const auto count = bind(bind, context, identity, loop.count, indices);
+                        // A size that this round chooses, or that waits for it.
+                        if (first && (count ? !isKnown[*count] : leftOut)) return true;
+                        if (!count) return false;
+                        if (!isKnown[*count]) {
+                            error = "a foreach constraint iterates a random number of times";
+                            return false;
+                        }
+                        n = static_cast<std::uint64_t>(
+                            std::max<std::int64_t>(static_cast<std::int32_t>(known[*count]), 0));
+                    } else {
+                        sir::ConstraintExpr array;
+                        array.path = loop.path;
+                        if (!walk(context, array, index, at) ||
+                            !sizeOf(at.object, at.identity, loop.path.back(), n))
+                            return false;
+                        if (first && sizedOnTheWay(loop.path.back()) &&
+                            roundOf(at.identity) >= round &&
+                            randomArray(at.object, loop.path.back()))
+                            return true;
                     }
-                    if (at.empty()) return true;
-                }
+                    std::vector<std::int64_t> element{0};
+                    for (std::uint64_t k = 0; k < n; ++k) {
+                        if (loop.count != sir::kNone)
+                            element[0] = static_cast<std::int64_t>(k);
+                        else if (!indicesAt(at.object, loop.path.back(), k, element))
+                            return false;
+                        indices.push_back(element[0]);
+                        if (!self(self)) return false;
+                        indices.pop_back();
+                    }
+                    return true;
+                };
+                return iterate(iterate);
             };
             const auto addOrders = [&](kernel::ObjectToken context, std::uint64_t identity,
                                        const std::vector<sir::ConstraintOrder>& orders) {
@@ -9294,13 +9546,21 @@ private:
                     if (!addItem(b.object, b.identity, item, b.order, b.depth)) return false;
             }
             for (const auto& domain : g.domains) {
-                leftOut = false;
-                const auto n = bind(bind, domain.object, domain.identity, domain.row, {});
-                if (!n) {
-                    if (leftOut) continue;
-                    return false;
+                const bool array = domain.array.declaring != sir::kNone;
+                if (first && array) continue;
+                std::uint64_t n = 1;
+                if (array && !sizeOf(domain.object, domain.identity, domain.array, n)) return false;
+                std::vector<std::int64_t> indices;
+                for (std::uint64_t k = 0; k < n; ++k) {
+                    if (array && !indicesAt(domain.object, domain.array, k, indices)) return false;
+                    leftOut = false;
+                    const auto held =
+                        bind(bind, domain.object, domain.identity, domain.row, indices);
+                    if (held)
+                        problem.items.push_back({*held, false, 0});
+                    else if (!leftOut)
+                        return false;
                 }
-                problem.items.push_back({*n, false, 0});
             }
             // The inline set's items rank above every class's (18.5.13).
             if (ops[0].id != sir::kNone) {
@@ -9431,8 +9691,119 @@ private:
                 return report(choice, chosen);
             };
         const auto stopped = [&] { return endedByCall(f, in, calls).value_or(Exit::Error); };
-        // The permutations of the randc variables of a problem (18.4.2), and
-        // their storage once the call has succeeded.
+        // The storage of a randc variable (SIR_SPEC.md 5.11): of the first
+        // hidden field its two sets of values, of the second the text of its
+        // constraints. An element of an array has its own, and none before its
+        // first draw.
+        struct History {
+            kernel::ObjectToken object;
+            sir::ClassFieldId field;
+            std::int64_t element = -1;
+        };
+        const auto historyOf = [&](const Variable& var, std::uint32_t part) {
+            return History{var.object, {var.field.declaring, var.cycleField + part}, var.element};
+        };
+        // The property that holds it, that of its element in a fixed-size array.
+        const auto historyProperty = [&](const History& at, auto&& use) {
+            auto property = heapPlan().property(at.object, at.field);
+            if (!objectStatus(f, in, property.error)) return false;
+            if (at.element < 0 || fieldOf(at.field).dims.empty()) return use(property.value);
+            auto element = property.value.element(static_cast<std::uint32_t>(at.element));
+            return objectStatus(f, in, element.error) && use(element.value);
+        };
+        // Where it is in a container: the one element of more than eight bits,
+        // or beside the element of the variable, by the same key if it has one.
+        struct Beside {
+            kernel::HeapTypeId type{};
+            kernel::ContainerToken token{};
+            std::uint64_t index = 0, size = 0;
+            std::vector<W4> key;  ///< Of an associative array.
+            bool found = false;
+        };
+        const auto besideOf = [&](const Variable& var, const History& at, Beside& out) {
+            const auto& field = fieldOf(at.field);
+            out = {};
+            out.type = heapType(field);
+            W4 word{};
+            if (!historyProperty(at,
+                                 [&](auto& p) { return objectStatus(f, in, p.read({&word, 1})); }))
+                return false;
+            out.token = {word.a};
+            const auto size = heap_.size(out.type, out.token);
+            if (!heapStatus(f, in, size.status)) return false;
+            out.size = size.value;
+            const auto& own = fieldOf(var.field);
+            if (at.element >= 0 && own.dims.empty()) {
+                out.index = static_cast<std::uint64_t>(at.element);
+                if (isAssociative(own)) {
+                    std::vector<std::int64_t> key;
+                    if (!indicesAt(var.object, var.field, out.index, key)) return false;
+                    out.key = {{static_cast<std::uint64_t>(key[0]), 0}};
+                    std::vector<W4> cell;
+                    kernel::KeyPosition where;
+                    if (!locate(field, out.token, out.key[0], cell, where)) return false;
+                    out.index = where.index;
+                    out.found = where.found;
+                    return true;
+                }
+            }
+            out.found = out.index < out.size;
+            return true;
+        };
+        const auto readHistory = [&](const Variable& var, std::uint32_t part,
+                                     std::vector<W4>& stored) {
+            const auto at = historyOf(var, part);
+            const auto& field = fieldOf(at.field);
+            if (!isContainer(field.type)) {
+                stored.assign(chunksOf(field.type), {});
+                return historyProperty(
+                    at, [&](auto& p) { return objectStatus(f, in, p.read(stored)); });
+            }
+            Beside beside;
+            if (!besideOf(var, at, beside)) return false;
+            stored.clear();
+            if (!beside.found) return true;
+            stored.assign(beside.key.size() + chunksOf(elementType(field)), {});
+            if (!heapStatus(f, in,
+                            heap_.read(beside.type, beside.token,
+                                       static_cast<std::int64_t>(beside.index), stored)))
+                return false;
+            stored.erase(stored.begin(),
+                         stored.begin() + static_cast<std::ptrdiff_t>(beside.key.size()));
+            return true;
+        };
+        const auto writeHistory = [&](const Variable& var, std::uint32_t part,
+                                      std::vector<W4> stored) {
+            const auto at = historyOf(var, part);
+            const auto& field = fieldOf(at.field);
+            if (isContainer(field.type)) {
+                Beside beside;
+                if (!besideOf(var, at, beside)) return false;
+                stored.resize(chunksOf(elementType(field)));
+                const auto index = static_cast<std::int64_t>(beside.index);
+                if (!beside.key.empty()) {
+                    stored.insert(stored.begin(), beside.key.front());
+                    if (!heapStatus(f, in,
+                                    beside.found
+                                        ? heap_.write(beside.type, beside.token, index, stored)
+                                        : heap_.insert(beside.type, beside.token, index, stored)))
+                        return false;
+                } else {
+                    const std::vector<W4> none(stored.size());
+                    for (auto n = beside.size; n <= beside.index; ++n)
+                        if (!heapStatus(f, in, heap_.push(beside.type, beside.token, false, none)))
+                            return false;
+                    if (!heapStatus(f, in, heap_.write(beside.type, beside.token, index, stored)))
+                        return false;
+                }
+                stored.assign(1, {beside.token.bits, 0});
+            } else {
+                stored.resize(chunksOf(field.type));
+            }
+            return historyProperty(at,
+                                   [&](auto& p) { return objectStatus(f, in, p.write(stored)); });
+        };
+        // The permutations of the randc variables of a problem (18.4.2).
         const auto readCycles = [&](detail::ConstraintProblem& problem,
                                     const std::vector<Variable>& variables,
                                     std::vector<detail::CycleHistory>& cycles) {
@@ -9441,24 +9812,12 @@ private:
                 if (var.cycleField == sir::kNone) continue;
                 if (cycles.empty()) cycles.resize(variables.size());
                 std::vector<W4> stored;
-                const sir::ClassFieldId storage{var.field.declaring, var.cycleField};
-                if (!words(var.object, storage, stored)) return false;
-                if (isContainer(fieldOf(storage).type)) {
-                    // More than eight bits: one element, made at the first draw.
-                    const kernel::ContainerToken token{stored[0].a};
-                    const auto t = heapType(fieldOf(storage));
-                    const auto made = heap_.size(t, token);
-                    if (!heapStatus(f, in, made.status)) return false;
-                    stored.assign(made.value * chunksOf(elementType(fieldOf(storage))), {});
-                    if (made.value != 0 && !heapStatus(f, in, heap_.read(t, token, 0, stored)))
-                        return false;
-                }
+                if (!readHistory(var, 0, stored)) return false;
                 for (std::size_t i = 0; i < stored.size(); ++i)
                     (i < stored.size() / 2 ? cycles[v].used : cycles[v].domain)
                         .push_back(stored[i].a);
-                if (!words(var.object, {var.field.declaring, var.cycleField + 1}, stored))
-                    return false;
-                cycles[v].constraints = strings_.get(stored[0].a);
+                if (!readHistory(var, 1, stored)) return false;
+                if (!stored.empty()) cycles[v].constraints = strings_.get(stored[0].a);
                 problem.variables[v].cycle = &cycles[v];
             }
             return true;
@@ -9469,14 +9828,39 @@ private:
         bool contradiction = false;
         // The variables that functions of the first phase order before a size:
         // chosen there, and values of the state in the second.
-        std::vector<Variable> earlyVariables;
-        std::vector<detail::CycleHistory> earlyCycles;
-        std::vector<std::pair<std::size_t, std::uint64_t>> early;
-        // The first phase: the sizes (18.5.7.1).
-        {
+        struct Early {
+            Variable variable;
+            std::uint64_t value;
+            std::optional<detail::CycleHistory> cycle;
+        };
+        std::vector<Early> early;
+        const auto givenOf = [&](const std::vector<Variable>& variables,
+                                 std::vector<detail::CycleHistory>& cycles) {
+            std::vector<std::optional<std::uint64_t>> given(early.empty() ? 0 : variables.size());
+            for (const auto& e : early)
+                for (std::size_t k = 0; k < variables.size(); ++k) {
+                    if (!(variables[k].object == e.variable.object) ||
+                        variables[k].field != e.variable.field || variables[k].element != -1)
+                        continue;
+                    given[k] = e.value;
+                    if (!cycles.empty() && e.cycle) cycles[k] = *e.cycle;
+                }
+            return given;
+        };
+        // The first phase: the sizes (18.5.7.1), those that wait for others in
+        // rounds of their own.
+        const auto lastRound = [&] {
+            std::uint32_t last = 0;
+            for (const auto& [identity, round] : g.rounds)
+                last = std::max(last, round);
+            return last;
+        };
+        for (std::uint32_t round = 0; !contradiction && round <= lastRound(); ++round) {
             detail::ConstraintProblem problem;
             std::vector<Size> sized;
-            if (!build(true, g, problem, earlyVariables, sized)) return failed();
+            std::vector<Variable> earlyVariables;
+            std::vector<detail::CycleHistory> earlyCycles;
+            if (!build(true, round, g, problem, earlyVariables, sized)) return failed();
             if (!sized.empty()) {
                 // A size that may pass the bound is an error (RANDOMIZE_SPEC).
                 const auto bounded = [&](detail::ConstraintProblem& problem,
@@ -9522,13 +9906,14 @@ private:
                     return true;
                 };
                 std::optional<std::vector<std::uint64_t>> first;
-                if (!detail::hasCalls(problem)) {
+                if (!detail::hasCalls(problem) && early.empty()) {
                     if (!bounded(problem, sized) ||
                         !chooseOrReport(problem, rng, kExactSizeCombinations, first))
                         return Exit::Error;
                 } else {
                     if (!readCycles(problem, earlyVariables, earlyCycles)) return Exit::Error;
-                    detail::CallSets sets(problem, {});
+                    const auto given = givenOf(earlyVariables, earlyCycles);
+                    detail::CallSets sets(problem, given);
                     const auto prepare = [&](detail::ConstraintProblem& set,
                                              const std::vector<std::uint32_t>& numbers) {
                         std::vector<Size> own;
@@ -9540,7 +9925,7 @@ private:
                         }
                         return bounded(set, own);
                     };
-                    if (!chooseInSets(problem, sets, {}, kExactSizeCombinations, first, prepare))
+                    if (!chooseInSets(problem, sets, given, kExactSizeCombinations, first, prepare))
                         return stopped();
                     if (first) {
                         auto last = sets.top();
@@ -9548,8 +9933,12 @@ private:
                             last = std::min(last, sets.setOf(s.variable));
                         for (std::size_t v = 0; v < earlyVariables.size(); ++v)
                             if (earlyVariables[v].element != -2 &&
+                                (v >= given.size() || !given[v]) &&
                                 sets.setOf(static_cast<std::uint32_t>(v)) > last)
-                                early.emplace_back(v, (*first)[v]);
+                                early.push_back({earlyVariables[v], (*first)[v],
+                                                 earlyCycles.empty()
+                                                     ? std::nullopt
+                                                     : std::optional{earlyCycles[v]}});
                     }
                 }
                 if (!first) {
@@ -9568,17 +9957,9 @@ private:
         std::vector<Size> unused;
         std::vector<detail::CycleHistory> cycles;
         if (!contradiction) {
-            if (!build(false, g, problem, variables, unused)) return failed();
+            if (!build(false, 0, g, problem, variables, unused)) return failed();
             if (!readCycles(problem, variables, cycles)) return Exit::Error;
-            std::vector<std::optional<std::uint64_t>> given(early.empty() ? 0 : variables.size());
-            for (const auto& [v, value] : early)
-                for (std::size_t k = 0; k < variables.size(); ++k) {
-                    if (!(variables[k].object == earlyVariables[v].object) ||
-                        variables[k].field != earlyVariables[v].field || variables[k].element != -1)
-                        continue;
-                    given[k] = value;
-                    if (!cycles.empty()) cycles[k] = earlyCycles[v];
-                }
+            const auto given = givenOf(variables, cycles);
             if (!detail::hasCalls(problem) && given.empty()) {
                 if (!chooseOrReport(problem, rng, std::uint64_t{1} << detail::kExactBits, chosen))
                     return Exit::Error;
@@ -9669,7 +10050,12 @@ private:
             std::vector<W4> words0;
             if (!words(var.object, var.field, words0)) return Exit::Error;
             kernel::ContainerToken token{words0[0].a};
-            if (!heapStatus(f, in, heap_.write(heapType(field), token, var.element, {&w, 1})))
+            std::vector<W4> cell(isAssociative(field) ? 2 : 1);
+            if (isAssociative(field) &&
+                !heapStatus(f, in, heap_.read(heapType(field), token, var.element, cell)))
+                return Exit::Error;
+            cell.back() = w;
+            if (!heapStatus(f, in, heap_.write(heapType(field), token, var.element, cell)))
                 return Exit::Error;
             if (token.bits != words0[0].a) {
                 auto property = heapPlan().property(var.object, var.field);
@@ -9685,28 +10071,8 @@ private:
             for (const auto* set : {&cycles[v].used, &cycles[v].domain})
                 for (const auto word : *set)
                     stored.push_back({word, 0});
-            const sir::ClassFieldId storage{var.field.declaring, var.cycleField};
-            auto property = heapPlan().property(var.object, storage);
-            if (!objectStatus(f, in, property.error)) return Exit::Error;
-            if (isContainer(fieldOf(storage).type)) {
-                std::vector<W4> held;
-                if (!words(var.object, storage, held)) return Exit::Error;
-                kernel::ContainerToken token{held[0].a};
-                const auto t = heapType(fieldOf(storage));
-                const auto made = heap_.size(t, token);
-                if (!heapStatus(f, in, made.status) ||
-                    !heapStatus(f, in,
-                                made.value != 0 ? heap_.write(t, token, 0, stored)
-                                                : heap_.push(t, token, false, stored)))
-                    return Exit::Error;
-                stored.assign(1, {token.bits, 0});
-            }
-            if (!objectStatus(f, in, property.value.write(stored))) return Exit::Error;
-            auto signature =
-                heapPlan().property(var.object, {var.field.declaring, var.cycleField + 1});
-            const W4 text{strings_.intern(cycles[v].constraints), 0};
-            if (!objectStatus(f, in, signature.error) ||
-                !objectStatus(f, in, signature.value.write({&text, 1})))
+            if (!writeHistory(var, 0, std::move(stored)) ||
+                !writeHistory(var, 1, {{strings_.intern(cycles[v].constraints), 0}}))
                 return Exit::Error;
         }
         temp(in.result) = {1, 0};

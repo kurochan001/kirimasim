@@ -29,23 +29,62 @@ bool canBeRandom(const Design& d, ClassFieldId id, const Named& named) {
            named.contains({id.declaring.index(), id.index});
 }
 
-// The field a path names, through handle fields that can be random; null if
-// the path does not hold.
-const ClassField* follow(const Design& d, const std::vector<ClassFieldId>& path,
-                         const Named& named) {
-    if (path.empty()) return nullptr;
+/// The container row of a field without dimensions whose elements a
+/// constraint can name: of single values, by one index; else null.
+const TypeEntry* containerOf(const Design& d, const ClassField& field) {
+    if (!field.dims.empty() || !isContainer(field.type) ||
+        field.type.detail.index() >= d.types.size())
+        return nullptr;
+    const auto& row = d.types[field.type.detail.index()];
+    if (row.fixedRow || isContainer(row.value)) return nullptr;
+    return field.type.kind != TypeKind::Assoc || constraintKey(row) ? &row : nullptr;
+}
+
+/// A field that a path names, and the operands that are the indices of its last field.
+struct Place {
     const ClassField* field = nullptr;
+    Type element;  ///< What the indices of its last field select.
+    std::size_t first = 0, count = 0;
+};
+
+/// The place that the path of a row names, through handle fields that can be
+/// random and their elements; nothing if it does not hold. `last`: the last
+/// field has indices, too.
+std::optional<Place> placeOf(const Design& d, const std::vector<ClassFieldId>& path,
+                             const std::vector<std::uint32_t>& selects,
+                             std::span<const ConstraintExprId> operands, bool last,
+                             const Named& named) {
+    if (path.empty() || (!selects.empty() && selects.size() != path.size())) return std::nullopt;
+    Place place;
     for (std::size_t i = 0; i < path.size(); ++i) {
         const auto& at = path[i];
-        if (at.declaring.index() >= d.classes.size()) return nullptr;
+        if (at.declaring.index() >= d.classes.size()) return std::nullopt;
         const auto& cls = d.classes[at.declaring.index()];
-        if (at.index >= cls.fields.size()) return nullptr;
-        field = &cls.fields[at.index];
-        if (i + 1 < path.size() &&
-            (!field->dims.empty() || !isClass(field->type) || !canBeRandom(d, at, named)))
-            return nullptr;
+        if (at.index >= cls.fields.size()) return std::nullopt;
+        const auto& field = cls.fields[at.index];
+        const bool end = i + 1 == path.size();
+        place.field = &field;
+        place.element = field.type;
+        place.first += place.count;
+        const auto* const row = containerOf(d, field);
+        const auto rank = row != nullptr ? 1 : field.dims.size();
+        place.count = end && !last ? 0 : rank;
+        if ((!selects.empty() || (!end && rank != 0)) &&
+            (selects.empty() || selects[i] != place.count))
+            return std::nullopt;
+        if (place.count != 0 && row != nullptr) place.element = row->value;
+        if (!end && (!isClass(place.element) || !canBeRandom(d, at, named))) return std::nullopt;
+        if (end && last && rank == 0) return std::nullopt;
+        for (std::size_t k = 0; k < place.count; ++k) {
+            if (place.first + k >= operands.size() ||
+                operands[place.first + k].index() >= d.constraintExprs.size())
+                return std::nullopt;
+            const auto index = d.constraintExprs[operands[place.first + k].index()].type;
+            const bool key = row != nullptr && field.type.kind == TypeKind::Assoc;
+            if (key ? index != row->keyParts[0] : !isIntegral(index)) return std::nullopt;
+        }
     }
-    return field;
+    return place;
 }
 
 bool derivesFrom(const Design& d, ClassId c, ClassId base) {
@@ -56,20 +95,29 @@ bool derivesFrom(const Design& d, ClassId c, ClassId base) {
     return false;
 }
 
-// The element type of an array a path names: a dynamic array or a queue,
-// or a field of one fixed dimension (RANDOMIZE_SPEC, the second slice).
-std::optional<Type> arrayElement(const Design& d, const std::vector<ClassFieldId>& path,
-                                 const Named& named) {
-    const auto* field = follow(d, path, named);
-    if (!field) return std::nullopt;
-    if (field->dims.size() == 1) return field->type;
-    if (!field->dims.empty()) return std::nullopt;
-    if (field->type.kind != TypeKind::DynArray && field->type.kind != TypeKind::Queue)
-        return std::nullopt;
-    if (field->type.detail.index() >= d.types.size()) return std::nullopt;
-    return d.types[field->type.detail.index()].value;
+// The array of one dimension that a path names, whose elements a loop or a
+// reduction takes (RANDOMIZE_SPEC, the second slice).
+const ClassField* loopedArray(const Design& d, const std::vector<ClassFieldId>& path,
+                              const Named& named) {
+    const auto place = placeOf(d, path, {}, {}, false, named);
+    if (!place || (place->field->dims.size() != 1 && containerOf(d, *place->field) == nullptr))
+        return nullptr;
+    return place->field;
+}
+
+/// The type of the variable of a loop over an array.
+Type loopVariable(const Design& d, const ClassField& array) {
+    return array.type.kind == TypeKind::Assoc && array.dims.empty()
+               ? d.types[array.type.detail.index()].keyParts[0]
+               : s2(32);
 }
 }  // namespace
+
+bool constraintKey(const TypeEntry& row) {
+    if (row.keyParts.size() != 1) return false;
+    const auto key = row.keyParts[0];
+    return key.kind == TypeKind::String || (isIntegral(key) && key.width != 0 && key.width <= 64);
+}
 
 bool randomArrayElement(Type t) { return (randomFieldType(t) && t.width <= 64) || isClass(t); }
 
@@ -77,12 +125,10 @@ bool randomFieldType(Type t) { return isIntegral(t) && t.width != 0; }
 
 namespace {
 /// What a random variable of an object can be: an integral value or a class
-/// handle, or an array of one dimension of them (SIR_SPEC.md 5.11).
+/// handle, or a fixed-size array or a container of them (SIR_SPEC.md 5.11).
 bool randomField(const Design& d, const ClassField& f) {
-    if (!f.dims.empty()) return f.dims.size() == 1 && randomArrayElement(f.type);
-    if (f.type.kind == TypeKind::DynArray || f.type.kind == TypeKind::Queue)
-        return f.type.detail.index() < d.types.size() &&
-               randomArrayElement(d.types[f.type.detail.index()].value);
+    if (!f.dims.empty()) return randomArrayElement(f.type);
+    if (const auto* row = containerOf(d, f)) return randomArrayElement(row->value);
     return randomFieldType(f.type) || isClass(f.type);
 }
 }  // namespace
@@ -111,27 +157,30 @@ std::string_view constraintOrderError(const Design& d, std::span<const Constrain
     // Distinct expression rows can name the same variable. Member paths
     // retain every declaring class and field, including their receiver.
     using Path = std::vector<std::pair<std::uint32_t, std::uint32_t>>;
-    std::map<std::tuple<Path, Kind, std::uint64_t>, std::uint32_t> ids;
+    std::map<std::tuple<Path, Kind, std::vector<std::uint64_t>>, std::uint32_t> ids;
     const auto variable = [&](const ConstraintExpr& expr) {
         Path path;
         for (const auto field : expr.path)
             path.emplace_back(field.declaring.index(), field.index);
-        std::uint64_t index = path.empty() ? expr.index : 0;
-        if (expr.kind == Kind::Element)
-            index =
-                d.constants[d.constraintExprs[expr.operands[0].index()].constant.index()].aWords[0];
-        return ids.try_emplace({std::move(path), expr.kind, index}, ids.size()).first->second;
+        std::vector<std::uint64_t> index{path.empty() ? expr.index : 0};
+        for (const auto operand : expr.operands)
+            index.push_back(
+                d.constants[d.constraintExprs[operand.index()].constant.index()].aWords[0]);
+        return ids.try_emplace({std::move(path), expr.kind, std::move(index)}, ids.size())
+            .first->second;
     };
     // A random variable, the size of an array (18.4), or an element of one
-    // at a constant index.
+    // at constant indices.
     const auto orderable = [&](const ConstraintExpr& expr) {
-        if (expr.kind == Kind::Random || expr.kind == Kind::Size) return true;
-        if (expr.kind != Kind::Element || expr.operands.size() != 1 ||
-            expr.operands[0].index() >= d.constraintExprs.size())
+        if (expr.kind != Kind::Random && expr.kind != Kind::Size &&
+            (expr.kind != Kind::Element || expr.operands.empty()))
             return false;
-        const auto& at = d.constraintExprs[expr.operands[0].index()];
-        return at.kind == Kind::Constant && at.constant.index() < d.constants.size() &&
-               !d.constants[at.constant.index()].aWords.empty();
+        return std::ranges::all_of(expr.operands, [&](ConstraintExprId id) {
+            if (id.index() >= d.constraintExprs.size()) return false;
+            const auto& at = d.constraintExprs[id.index()];
+            return at.kind == Kind::Constant && at.constant.index() < d.constants.size() &&
+                   !d.constants[at.constant.index()].aWords.empty();
+        });
     };
     std::vector<std::pair<std::uint32_t, std::uint32_t>> edges;
     for (const auto& order : orders) {
@@ -148,6 +197,51 @@ std::string_view constraintOrderError(const Design& d, std::span<const Constrain
     return {};
 }
 
+namespace {
+/// The loop variables that the rows under one read are those of the loops
+/// around it, whose types are given, and in a reduction the reduction's own,
+/// which follows those around it.
+template <class Bad>
+void checkLoops(const Design& d, const ConstraintSet& set, ConstraintExprId from,
+                const std::vector<Type>& around, const Named& named, const Bad& bad) {
+    // The scopes met: the loops around, and one more for each reduction.
+    std::vector<std::vector<Type>> scopes{around};
+    std::vector<std::pair<ConstraintExprId, std::size_t>> todo{{from, 0}};
+    std::set<std::pair<std::uint32_t, std::size_t>> seen;
+    while (!todo.empty()) {
+        const auto [id, scope] = todo.back();
+        todo.pop_back();
+        if (id.index() >= d.constraintExprs.size() || !seen.emplace(id.index(), scope).second)
+            continue;
+        const auto& e = d.constraintExprs[id.index()];
+        if (e.kind == Kind::Loop &&
+            (e.index >= scopes[scope].size() || scopes[scope][e.index] != e.type))
+            bad("a loop variable needs a loop of its type around its item");
+        if (e.kind == Kind::Field && e.path.empty() &&
+            (set.owner.index() >= d.classes.size() || !derivesFrom(d, set.owner, e.type.object)))
+            bad("the object of a block has a class of the block's");
+        auto inner = scope;
+        if (e.kind == Kind::Reduce) {
+            if (e.index > scopes[scope].size()) {
+                bad("a reduction's variable follows those of the loops around it");
+                continue;
+            }
+            auto variables = scopes[scope];
+            variables.resize(e.index);
+            const auto* array = loopedArray(d, e.path, named);
+            variables.push_back(array != nullptr ? loopVariable(d, *array) : s2(32));
+            const auto found = std::ranges::find(scopes, variables);
+            inner = static_cast<std::size_t>(found - scopes.begin());
+            if (found == scopes.end()) scopes.push_back(std::move(variables));
+            // The count is of the loops around the reduction.
+            if (e.operands.size() == 2) todo.emplace_back(e.operands[1], scope);
+        }
+        for (std::size_t k = 0; k < e.operands.size(); ++k)
+            if (e.kind != Kind::Reduce || k == 0) todo.emplace_back(e.operands[k], inner);
+    }
+}
+}  // namespace
+
 std::vector<VerifyError> verifyConstraints(const Design& d) {
     std::vector<VerifyError> errors;
     const auto& rows = d.constraintExprs;
@@ -162,20 +256,30 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
         const auto& e = rows[i];
         const std::string where = "constraint expression " + std::to_string(i);
         // A call takes values of other types too: of the caller, and the
-        // object whose block it is in.
+        // object whose block it is in. A key of an associative array can be
+        // a string, that a loop or a call gives.
         const bool integral = isIntegral(e.type) && e.type.width != 0;
         const bool object = e.kind == Kind::Field && e.path.empty();
-        if (!integral && !object && e.kind != Kind::Argument) bad(where, "needs an integral type");
+        const bool key =
+            e.type.kind == TypeKind::String && (e.kind == Kind::Loop || e.kind == Kind::Call);
+        if (!integral && !object && !key && e.kind != Kind::Argument)
+            bad(where, "needs an integral type");
+        // The indices of an element, whose types its array decides.
+        const bool indexed = e.kind == Kind::Element || !e.selects.empty();
         for (const auto operand : e.operands) {
             if (operand.index() >= i)
                 bad(where, "operands must be earlier rows");
             else if (const auto& o = rows[operand.index()];
-                     e.kind != Kind::Call && (!isIntegral(o.type) || o.type.width == 0))
+                     e.kind != Kind::Call && (!isIntegral(o.type) || o.type.width == 0) &&
+                     !(indexed && o.type.kind == TypeKind::String))
                 bad(where, "only a call has operands that are not integral");
         }
         if (e.kind != Kind::Operation && e.kind != Kind::Element && e.kind != Kind::Reduce &&
-            e.kind != Kind::Call && !e.operands.empty())
+            e.kind != Kind::Call && e.selects.empty() && !e.operands.empty())
             bad(where, "only an operation, an element, a reduction and a call have operands");
+        if (!e.selects.empty() && e.kind != Kind::Random && e.kind != Kind::Field &&
+            e.kind != Kind::Size && e.kind != Kind::Element)
+            bad(where, "only a place in the object tree has indices on its path");
         if (e.kind != Kind::Call && e.subroutine != kNone) bad(where, "only a call has a function");
         if (e.op != CO::Dist && !e.spread.empty()) bad(where, "only dist has spreads");
         const auto operand = [&](std::size_t k) -> const ConstraintExpr* {
@@ -189,10 +293,11 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                     bad(where, "a constant needs a constant of its type");
                 break;
             case Kind::Random:
-                if (!e.path.empty()) {
-                    const auto* f = follow(d, e.path, named);
-                    if (f == nullptr || !f->dims.empty() || !canBeRandom(d, e.path.back(), named) ||
-                        !randomFieldType(f->type) || f->type != e.type)
+                if (!e.path.empty() || !e.selects.empty()) {
+                    const auto p = placeOf(d, e.path, e.selects, e.operands, false, named);
+                    if (!p || !p->field->dims.empty() || p->first != e.operands.size() ||
+                        !canBeRandom(d, e.path.back(), named) || !randomFieldType(p->field->type) ||
+                        p->field->type != e.type)
                         bad(where, "a random variable needs a path to a rand field of its type");
                 }
                 break;
@@ -202,8 +307,9 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                         bad(where, "the object of a block has a class type");
                     break;
                 }
-                const auto* f = follow(d, e.path, named);
-                if (f == nullptr || !f->dims.empty() || f->type != e.type)
+                const auto p = placeOf(d, e.path, e.selects, e.operands, false, named);
+                if (!p || !p->field->dims.empty() || p->first != e.operands.size() ||
+                    p->field->type != e.type)
                     bad(where, "a field needs a path to a field of its type");
                 break;
             }
@@ -213,34 +319,43 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                     bad(where, "a slot needs a scalar slot of its type");
                 break;
             case Kind::Argument: break;  // Typed by the instruction (randomizeArguments).
-            case Kind::Size:
-                if (!arrayElement(d, e.path, named) || e.type != s2(32) ||
-                    (!e.path.empty() && !d.classes[e.path.back().declaring.index()]
-                                             .fields[e.path.back().index]
-                                             .dims.empty()))
+            case Kind::Size: {
+                const auto p = placeOf(d, e.path, e.selects, e.operands, false, named);
+                if (!p || e.type != s2(32) || !p->field->dims.empty() ||
+                    p->first != e.operands.size() ||
+                    (p->field->type.kind != TypeKind::DynArray &&
+                     p->field->type.kind != TypeKind::Queue))
                     bad(where, "a size needs a path to a dynamic array or a queue, and type int");
                 break;
+            }
             case Kind::Element: {
-                const auto element = arrayElement(d, e.path, named);
-                const auto* index = operand(0);
-                if (!element || *element != e.type || e.operands.empty() || e.operands.size() > 2 ||
-                    index == nullptr || !isIntegral(index->type))
-                    bad(where, "an element needs a path to an array of its type and an index");
-                if (e.operands.size() == 2 && (!operand(1) || operand(1)->type != u2(1)))
+                const auto p = placeOf(d, e.path, e.selects, e.operands, true, named);
+                const auto indices = p ? p->first + p->count : 0;
+                if (!p || p->element != e.type || e.operands.size() > indices + 1) {
+                    bad(where, "an element needs a path to an array of its type and an index for "
+                               "each dimension");
+                    break;
+                }
+                if (e.operands.size() == indices + 1 &&
+                    (!operand(indices) || operand(indices)->type != u2(1)))
                     bad(where, "an element's presence flag must be a bit");
                 break;
             }
             case Kind::Loop:
-                if (e.type != s2(32)) bad(where, "a loop variable has type int");
+                if (e.type.kind != TypeKind::String && e.type.width > 64)
+                    bad(where, "a loop variable has type int or that of a key");
                 break;
-            case Kind::Reduce:
-                if (!arrayElement(d, e.path, named) || e.operands.size() != 1 ||
+            case Kind::Reduce: {
+                const bool counted = e.path.empty() && e.operands.size() == 2;
+                if ((!counted && (e.operands.size() != 1 || !loopedArray(d, e.path, named))) ||
                     operand(0) == nullptr || operand(0)->type != e.type ||
+                    (counted && (operand(1) == nullptr || operand(1)->type != s2(32))) ||
                     (e.op != CO::Add && e.op != CO::Mul && e.op != CO::And && e.op != CO::Or &&
                      e.op != CO::Xor))
-                    bad(where, "a reduction needs a path to an array, one operand of its type, and "
-                               "add, mul, and, or or xor");
+                    bad(where, "a reduction needs a path to an array or a count, an operand of its "
+                               "type, and add, mul, and, or or xor");
                 break;
+            }
             case Kind::Call: {
                 if (e.subroutine.index() >= d.subroutines.size()) {
                     bad(where, "a call needs a function");
@@ -251,7 +366,9 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                           s.params.size() == e.operands.size();
                 for (std::size_t k = 0; ok && k < s.params.size(); ++k)
                     ok = operand(k) != nullptr && s.params[k].dir == Direction::Input &&
-                         s.params[k].type == operand(k)->type;
+                         s.params[k].type == operand(k)->type &&
+                         // The string that a function gives is a key and no input.
+                         (operand(k)->kind != Kind::Call || isIntegral(operand(k)->type));
                 if (!ok)
                     bad(where, "a call needs a function of its type whose inputs are its operands");
                 break;
@@ -380,9 +497,21 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
             for (const auto& item : block.items) {
                 if (const auto* e = row(item.expr); e == nullptr || !condition(e->type))
                     bad(where, "an item needs a condition row");
-                for (const auto& loop : item.loops)
-                    if (!arrayElement(d, loop.path, named))
-                        bad(where, "a loop needs a path to an array");
+                // The types of the loop variables, outermost first.
+                std::vector<Type> variables;
+                const auto within = [&](ConstraintExprId from, const std::vector<Type>& around) {
+                    checkLoops(d, s, from, around, named,
+                               [&](const std::string& message) { bad(where, message); });
+                };
+                for (const auto& loop : item.loops) {
+                    const auto* array =
+                        loop.count == kNone ? loopedArray(d, loop.path, named) : nullptr;
+                    const auto* count = loop.path.empty() ? row(loop.count) : nullptr;
+                    if (array == nullptr && (count == nullptr || count->type != s2(32)))
+                        bad(where, "a loop needs a path to an array or a count of type int");
+                    if (count != nullptr) within(loop.count, variables);
+                    variables.push_back(array != nullptr ? loopVariable(d, *array) : s2(32));
+                }
                 if (item.guards != 0) {
                     const auto* guarded = item.soft ? row(item.expr) : nullptr;
                     for (std::uint32_t k = 0; k < item.guards && guarded != nullptr; ++k)
@@ -401,30 +530,8 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                         bad(where, "disable soft names a random variable, the size of an array or "
                                    "an element, and is not soft");
                 }
-                // Its loop variables are those of its loops, and in a reduction
-                // the reduction's own, which follows those around it.
-                std::vector<std::pair<ConstraintExprId, std::size_t>> todo{
-                    {item.expr, item.loops.size()}};
-                if (item.disables != kNone) todo.emplace_back(item.disables, item.loops.size());
-                std::set<std::pair<std::uint32_t, std::size_t>> seen;
-                while (!todo.empty()) {
-                    const auto [id, loops] = todo.back();
-                    todo.pop_back();
-                    if (id.index() >= rows.size() || !seen.emplace(id.index(), loops).second)
-                        continue;
-                    const auto& e = rows[id.index()];
-                    if (e.kind == Kind::Loop && e.index >= loops)
-                        bad(where, "a loop variable needs a loop around its item");
-                    if (e.kind == Kind::Field && e.path.empty() &&
-                        (s.owner.index() >= d.classes.size() ||
-                         !derivesFrom(d, s.owner, e.type.object)))
-                        bad(where, "the object of a block has a class of the block's");
-                    if (e.kind == Kind::Reduce && e.index > loops)
-                        bad(where, "a reduction's variable follows those of the loops around it");
-                    for (const auto operand : e.operands)
-                        todo.emplace_back(operand, e.kind == Kind::Reduce ? std::size_t{e.index} + 1
-                                                                          : loops);
-                }
+                within(item.expr, variables);
+                if (item.disables != kNone) within(item.disables, variables);
             }
         const auto checkOrders = [&](const auto& orders) {
             const auto message = constraintOrderError(d, orders);
@@ -447,10 +554,24 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                                             : std::size_t{s.references};
         if (!s.domains.empty() && s.domains.size() != count)
             bad(where, "domains need one entry per random variable");
-        for (const auto id : s.domains)
-            if (id != kNone)
-                if (const auto* e = row(id); e == nullptr || !condition(e->type))
-                    bad(where, "a domain needs a condition row");
+        for (std::size_t k = 0; k < s.domains.size(); ++k) {
+            const auto id = s.domains[k];
+            if (id == kNone) continue;
+            if (const auto* e = row(id); e == nullptr || !condition(e->type))
+                bad(where, "a domain needs a condition row");
+            // Of an array: its loop variables are the indices of an element.
+            std::vector<Type> indices;
+            auto field = ClassFieldId{s.owner, k < s.variables.size() ? s.variables[k] : kNone};
+            if (s.named && k < s.fields.size()) field = s.fields[k];
+            if (field.declaring.index() < d.classes.size() &&
+                field.index < d.classes[field.declaring.index()].fields.size()) {
+                const auto& f = d.classes[field.declaring.index()].fields[field.index];
+                indices.assign(f.dims.size(), s2(32));
+                if (containerOf(d, f) != nullptr) indices.push_back(loopVariable(d, f));
+            }
+            checkLoops(d, s, id, indices, named,
+                       [&](const std::string& message) { bad(where, message); });
+        }
         if (!s.variableTypes.empty() &&
             (s.owner != kNone || s.variableTypes.size() != s.references))
             bad(where, "variable types belong to a variable set, one per reference");
@@ -510,29 +631,48 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                 const auto storage = s.cycleStorage[k];
                 if (storage == kNone) continue;
                 const auto variable = s.variables[k];
-                const auto width =
-                    variable < cls.fields.size() ? cls.fields[variable].type.width : 0;
-                // Two sets of its values: in the field up to eight bits, else
-                // in the one element of a queue.
-                const auto history = [&] {
-                    if (width <= 8) return mode(storage, 512);
-                    if (width > 16 || storage >= cls.fields.size()) return false;
-                    const auto& f = cls.fields[storage];
-                    return f.dims.empty() && !f.random && f.type.kind == TypeKind::Queue &&
-                           f.type.detail.index() < d.types.size() &&
-                           d.types[f.type.detail.index()].value == u2(2U << width);
+                // Two sets of its values and the text of its constraints. The
+                // sets are in the field up to eight bits, else in the one
+                // element of a queue. Those of an array of fixed size have its
+                // dimensions, and those of a container are the elements of a
+                // queue, or with the keys of an associative one.
+                const auto valid = [&] {
+                    if (variable >= cls.fields.size() || storage + 1U >= cls.fields.size())
+                        return false;
+                    const auto& random = cls.fields[variable];
+                    const auto& history = cls.fields[storage];
+                    const auto& text = cls.fields[storage + 1];
+                    const auto* const row = containerOf(d, random);
+                    const auto value = row != nullptr ? row->value : random.type;
+                    const auto one = [&](const ClassField& field) -> std::optional<Type> {
+                        if (!isContainer(field.type) || field.type.detail.index() >= d.types.size())
+                            return std::nullopt;
+                        return d.types[field.type.detail.index()].value;
+                    };
+                    const auto beside = [&](const ClassField& field) {
+                        if (row == nullptr || !isContainer(field.type)) return false;
+                        const auto& own = d.types[field.type.detail.index()];
+                        return random.type.kind == TypeKind::Assoc
+                                   ? field.type.kind == TypeKind::Assoc &&
+                                         own.keyParts == row->keyParts
+                                   : field.type.kind == TypeKind::Queue;
+                    };
+                    const Type string{TypeKind::String, 0};
+                    if (!randomFieldType(value) || value.width > 16) return false;
+                    const auto sets = u2(value.width <= 8 ? 512 : 2U << value.width);
+                    const bool held = row != nullptr     ? one(history) == sets && beside(history)
+                                      : value.width <= 8 ? history.type == sets
+                                                         : history.type.kind == TypeKind::Queue &&
+                                                               one(history) == sets;
+                    const bool told =
+                        row != nullptr ? one(text) == string && beside(text) : text.type == string;
+                    return held && told && history.dims == random.dims &&
+                           text.dims == random.dims && !history.random && !text.random &&
+                           storage != s.randModeField && storage != s.constraintModeField &&
+                           history.name == "$randc." + std::to_string(variable) &&
+                           text.name == "$randc.constraints." + std::to_string(variable);
                 };
-                if (variable >= cls.fields.size() || !history() ||
-                    storage + 1U >= cls.fields.size() ||
-                    cls.fields[storage + 1].type != Type{TypeKind::String, 0} ||
-                    !cls.fields[storage + 1].dims.empty() || cls.fields[storage + 1].random ||
-                    cls.fields[storage + 1].name !=
-                        "$randc.constraints." + std::to_string(variable) ||
-                    !cls.fields[variable].dims.empty() ||
-                    !randomFieldType(cls.fields[variable].type) || storage == s.randModeField ||
-                    storage == s.constraintModeField ||
-                    cls.fields[storage].name != "$randc." + std::to_string(variable))
-                    bad(where, "invalid cyclic variable or history field");
+                if (!valid()) bad(where, "invalid cyclic variable or history field");
             }
         }
         if (!mode(s.randModeField, s.variables.size()) ||
@@ -552,7 +692,7 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
             if (!ok)
                 errors.push_back({"class " + std::to_string(c),
                                   "a rand field must be integral or a class handle, or an array "
-                                  "of one dimension of them"});
+                                  "or a container of them"});
         }
     }
     return errors;
@@ -576,6 +716,8 @@ std::vector<Type> randomizeArguments(const Design& d, ConstraintSetId set, std::
         for (const auto& item : block.items) {
             pending.push_back(item.expr);
             if (item.disables != kNone) pending.push_back(item.disables);
+            for (const auto& loop : item.loops)
+                if (loop.count != kNone) pending.push_back(loop.count);
         }
     while (!pending.empty()) {
         const auto id = pending.back();

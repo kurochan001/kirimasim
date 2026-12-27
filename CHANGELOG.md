@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - DPI-C arguments of unpacked structures, also nested, with arrays as members and in arrays, laid out as the C compiler lays out the corresponding `struct`; arrays of strings and chandles; formals with sized and unsized dimensions together; unsized packed dimensions, as `input logic [] v`; and arrays and structures as arguments of exported subroutines (35.5.6, H.7.8, H.8.10.1, H.12.1).
+- Fixed-size arrays of several dimensions, associative arrays, unpacked structures and arrays of structures may be `rand`, and any array of integral values `randc` (18.4). Constraints name their elements at any depth, as `u[i].part.v[j]`, and `foreach` goes over several dimensions, packed ones and arrays of the state (18.5.7.1) ([RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md#random-arrays-of-any-shape-and-structures-184-1857-approved-2026-12-27)).
 - Constraints may call functions of the design, as `x == f(y)` (18.5.11). The random variables that are arguments are chosen first, without a look at the constraints that use the result, so the call can fail where another choice would have worked ([RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md#functions-in-constraints-18511-approved-2026-12-27)).
 - `null` for the handles of covergroups: it can be assigned, passed, returned, chosen and compared with, as `if (cg == null)` (19.3).
 - The coverage file gives each bin its name, as `v[3]`, `auto[RED]` or `<low,write>` (`name`, 19.5.1 to 19.5.3, 19.6), and `type_option.merge_instances` merges instances whose arguments give them other bins, by these names (19.11.3) ([ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.md#names-of-bins-approved-2026-12-27)).
@@ -32,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `o.randomize() with { o.next.v == 5; }`, where `next` is a `rand` handle, constrains the variable of the object that `next` holds. It read the value of the variable before the call, and the call returned 0 (18.7).
 - The use of a null covergroup handle, a negative `weight` and an `at_least` below 1 written by a statement are errors of the design with the statement's position and exit code 2. They were internal errors with exit code 3 (#430).
 - A match item of a sequence may assign a member of a packed local variable, as `(b, n.lo = v)` (A.8.5, #427).
 - A static property of a class is no part of its objects: `$bits` of a handle does not count it (8.9, 11.4.14.1, #428).

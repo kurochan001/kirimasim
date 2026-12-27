@@ -11,6 +11,7 @@
 #include <string>
 #include <tuple>
 
+#include "constraint_rows.h"
 #include "kirimasim/sir/constraints.h"
 #include "lower_expr_helpers.h"
 #include "lowerer.h"
@@ -41,7 +42,9 @@ bool sequenceArray(const ast::Type& type) {
 bool Lowerer::canBeInvalid(const ast::Expression& e) {
     if (const auto* access = e.as_if<ast::MemberAccessExpression>()) {
         const auto* property = access->member.as_if<ast::ClassPropertySymbol>();
-        return property != nullptr && property->lifetime != ast::VariableLifetime::Static;
+        // The object of a constraint block is there.
+        return property != nullptr && property->lifetime != ast::VariableLifetime::Static &&
+               ownSymbol(e) == nullptr;
     }
     if (const auto* select = e.as_if<ast::ElementSelectExpression>())
         return sequenceArray(*select->value().type) || select->value().type->isIntegral();
@@ -49,6 +52,14 @@ bool Lowerer::canBeInvalid(const ast::Expression& e) {
     const auto* call = e.as_if<ast::CallExpression>();
     return call != nullptr && !call->isSystemCall() && call->thisClass() != nullptr &&
            !std::get<0>(call->subroutine)->flags.has(ast::MethodFlags::Static);
+}
+
+// Whether a call evaluates an expression for each element (7.12).
+bool Lowerer::hasIterator(const ast::CallExpression& call) {
+    if (!call.isSystemCall()) return false;
+    const auto* with =
+        std::get_if<ast::CallExpression::IteratorCallInfo>(&std::get<1>(call.subroutine).extraInfo);
+    return with != nullptr && with->iterExpr != nullptr;
 }
 
 // Only reads that can be invalid need a presence bit. Check inner reads
@@ -65,7 +76,14 @@ std::vector<const ast::Expression*> Lowerer::checkedAccesses(const ast::Expressi
             if (canBeInvalid(select)) checks.push_back(&select);
         },
         [&](auto& self, const ast::CallExpression& call) {
+            const auto held = checks.size();
             self.visitDefault(call);
+            // What a with clause reads for each element is the call's own.
+            if (hasIterator(call)) {
+                checks.resize(held);
+                for (const auto* argument : call.arguments())
+                    argument->visit(self);
+            }
             if (canBeInvalid(call)) checks.push_back(&call);
         });
     expr.visit(visitor);
@@ -81,16 +99,57 @@ void Lowerer::constraintUnsupported(slang::SourceLocation sl, std::string_view w
     throw Unsupported{};
 }
 
+bool Lowerer::randomValue(const sir::Type& type) { return sir::randomArrayElement(type); }
+
+std::vector<Lowerer::RandomLeaf>
+Lowerer::randomLeaves(const ast::ClassPropertySymbol& property) const {
+    const auto first = classFields_.at(&property);
+    const auto& type = property.getType();
+    if (!recordElement(type)) return {{first, &type, property.randMode == ast::RandMode::RandC}};
+    std::vector<Leaf> leaves;
+    structLeaves(type, "", leaves);
+    std::vector<RandomLeaf> random;
+    for (std::uint32_t k = 0; k < leaves.size(); ++k)
+        if (leaves[k].random != ast::RandMode::None)
+            random.push_back({{first.declaring, first.index + k},
+                              leaves[k].type,
+                              leaves[k].random == ast::RandMode::RandC});
+    return random;
+}
+
 std::string_view Lowerer::randomLimit(const ast::ClassPropertySymbol& property) {
-    const auto& type = property.getType().getCanonicalType();
-    if (property.randMode == ast::RandMode::RandC &&
-        (!type.isIntegral() || type.getBitWidth() > 16))
-        return "randc variable outside the scalar sixteen-bit limit";
-    const bool array = sequenceArray(type);
-    const auto& value = array ? type.getArrayElementType()->getCanonicalType() : type;
-    if ((!value.isIntegral() && !value.isClass()) || (array && value.isEnum()))
-        return "rand variable of this type in randomization";
-    if (value.isIntegral() && value.getBitWidth() > 64) return "rand variable wider than 64 bits";
+    constexpr std::string_view outside = "rand variable of this type in randomization";
+    const auto limit = [&](const ast::Type& type, bool cyclic) -> std::string_view {
+        std::vector<sir::ArrayDim> dims;
+        const auto* value = &arrayElement(type, dims).getCanonicalType();
+        if (value->isUnpackedArray()) {
+            // One container of single values, whose keys a constraint can name.
+            if (!dims.empty()) return outside;
+            if (value->isAssociativeArray()) {
+                const auto& key = indexType(*value).getCanonicalType();
+                if (!key.isString() && (!key.isIntegral() || key.getBitWidth() > 64))
+                    return outside;
+            }
+            value = &value->getArrayElementType()->getCanonicalType();
+        }
+        if (!value->isIntegral() && !value->isClass()) return outside;
+        if (value->isIntegral() && value->getBitWidth() > 64)
+            return "rand variable wider than 64 bits";
+        if (cyclic && (!value->isIntegral() || value->getBitWidth() > 16))
+            return "randc variable outside the scalar sixteen-bit limit";
+        return {};
+    };
+    const auto& type = property.getType();
+    const auto record = recordElement(type);
+    if (!record) return limit(type, property.randMode == ast::RandMode::RandC);
+    if (record->tag() != nullptr || property.randMode == ast::RandMode::RandC) return outside;
+    std::vector<Leaf> leaves;
+    structLeaves(type, "", leaves);
+    for (const auto& leaf : leaves)
+        if (leaf.random != ast::RandMode::None)
+            if (const auto what = limit(*leaf.type, leaf.random == ast::RandMode::RandC);
+                !what.empty())
+                return what;
     return {};
 }
 
@@ -343,22 +402,17 @@ void Lowerer::declareRandomization(const ast::ClassType& type, sir::ClassId id) 
     for (const auto& member : type.members()) {
         if (member.kind != ast::SymbolKind::ClassProperty) continue;
         const auto& property = member.as<ast::ClassPropertySymbol>();
-        if (property.randMode != ast::RandMode::RandC) continue;
+        if (property.randMode == ast::RandMode::None) continue;
         const auto field = classFields_.find(&property);
         if (field == classFields_.end() || field->second.declaring != id) continue;
-        const auto found = std::find(variables.begin(), variables.end(), field->second.index);
-        if (found == variables.end()) continue;
-        if (set.cycleStorage.empty()) set.cycleStorage.resize(variables.size(), sir::kNone);
-        set.cycleStorage[static_cast<std::size_t>(found - variables.begin())] =
-            static_cast<std::uint32_t>(cls.fields.size());
-        const auto suffix = std::to_string(field->second.index);
-        // The history of more than eight bits is made at the first draw.
-        const auto width = cls.fields[field->second.index].type.width;
-        const auto history =
-            width <= 8 ? sir::u2(512) : queueOf(sir::u2(2U << width), property.location);
-        cls.fields.push_back({"$randc." + suffix, history, {}, sir::kNone});
-        cls.fields.push_back(
-            {"$randc.constraints." + suffix, sir::Type{sir::TypeKind::String, 0}, {}, sir::kNone});
+        for (const auto& leaf : randomLeaves(property)) {
+            const auto found = std::find(variables.begin(), variables.end(), leaf.field.index);
+            if (!leaf.cyclic || found == variables.end()) continue;
+            if (set.cycleStorage.empty()) set.cycleStorage.resize(variables.size(), sir::kNone);
+            set.cycleStorage[static_cast<std::size_t>(found - variables.begin())] =
+                static_cast<std::uint32_t>(cls.fields.size());
+            declareCycle(cls, leaf, property.location);
+        }
     }
     const auto bits = [](std::size_t n) {
         return sir::u2(static_cast<std::uint32_t>(std::max<std::size_t>(n, 1)));
@@ -382,6 +436,30 @@ void Lowerer::declareRandomization(const ast::ClassType& type, sir::ClassId id) 
     cls.constraints =
         sir::ConstraintSetId{static_cast<std::uint32_t>(design_.constraintSets.size())};
     design_.constraintSets.push_back(std::move(set));
+}
+
+// The history of a randc variable: the values that its permutation has given
+// and those that its domain had, and the text of its constraints. Each element
+// of an array has its own (18.4), in an array beside it.
+void Lowerer::declareCycle(sir::ClassDescriptor& cls, const RandomLeaf& leaf,
+                           slang::SourceLocation sl) {
+    const auto field = cls.fields[leaf.field.index];
+    const auto suffix = std::to_string(leaf.field.index);
+    const sir::Type string{sir::TypeKind::String, 0};
+    const auto value =
+        sir::isContainer(field.type) ? design_.typeEntry(field.type.detail).value : field.type;
+    const auto sets = sir::u2(value.width <= 8 ? 512 : 2U << value.width);
+    const auto beside = [&](sir::Type element) {
+        if (field.type.kind != sir::TypeKind::Assoc) return queueOf(element, sl);
+        const auto& array = leaf.type->getCanonicalType();
+        return associativeRow(indexType(array), element, sl, sir::ConstId{sir::kNone});
+    };
+    const bool container = sir::isContainer(field.type);
+    // The history of more than eight bits is made at the first draw.
+    const auto history = container ? beside(sets) : value.width <= 8 ? sets : queueOf(sets, sl);
+    const auto text = container ? beside(string) : string;
+    cls.fields.push_back({"$randc." + suffix, history, field.dims, sir::kNone});
+    cls.fields.push_back({"$randc.constraints." + suffix, text, field.dims, sir::kNone});
 }
 
 void Lowerer::initializeModes(sir::ClassId id, slang::SourceLocation sl) {
@@ -441,8 +519,22 @@ std::optional<Val> Lowerer::lowerModeMethod(const ast::CallExpression& call,
     } else {
         symbol = namedSymbol(subject);
     }
+    // A member of an unpacked structure has a mode of its own, and the
+    // structure those of its random members (18.4, 18.8).
+    std::uint32_t member = 0;
+    const auto* part = &subject;
+    while (variable && symbol != nullptr && symbol->kind == ast::SymbolKind::Field) {
+        const auto& access = part->as<ast::MemberAccessExpression>();
+        const auto record = recordOf(*access.value().type);
+        if (!record) break;
+        member += leafOffset(*record, symbol->as<ast::FieldSymbol>());
+        part = &access.value();
+        const auto* outer = part->as_if<ast::MemberAccessExpression>();
+        symbol = outer != nullptr ? &outer->member : namedSymbol(*part);
+        object = outer != nullptr ? &outer->value() : nullptr;
+    }
     sir::ClassId owner{sir::kNone};
-    std::uint32_t bit = 0;
+    std::uint32_t bit = 0, bits = 1;
     if (variable) {
         if (symbol == nullptr || symbol->kind != ast::SymbolKind::ClassProperty)
             constraintUnsupported(sl, "rand_mode of an element of a random variable");
@@ -455,9 +547,24 @@ std::optional<Val> Lowerer::lowerModeMethod(const ast::CallExpression& call,
         const auto setId = design_.classes[owner.index()].constraints;
         if (setId == sir::kNone) constraintUnsupported(sl, outside);
         const auto& vars = design_.constraintSets[setId.index()].variables;
-        const auto at = std::find(vars.begin(), vars.end(), found->second.index);
-        if (at == vars.end()) constraintUnsupported(sl, outside);
+        const auto first = found->second.index + member;
+        const auto at = std::lower_bound(vars.begin(), vars.end(), first);
+        const auto end = std::lower_bound(at, vars.end(), first + leafCount(*subject.type));
+        if (at == end) {
+            // 18.8: the method is one of random variables.
+            if (property.randMode == ast::RandMode::None || !randomLimit(property).empty())
+                constraintUnsupported(sl, outside);
+            constraintError(sl, "rand_mode() of a structure or a member that has no random "
+                                "variable (IEEE 1800-2023 18.8)");
+            throw Unsupported{};
+        }
         bit = static_cast<std::uint32_t>(at - vars.begin());
+        bits = static_cast<std::uint32_t>(end - at);
+        if (args.size() == 1 && recordElement(*subject.type)) {
+            constraintError(sl, "rand_mode() gives the mode of a singular variable, not of an "
+                                "unpacked structure (IEEE 1800-2023 18.8)");
+            throw Unsupported{};
+        }
     } else {
         if (symbol == nullptr || symbol->kind != ast::SymbolKind::ConstraintBlock)
             unsupported(sl, "constraint_mode of this expression");
@@ -495,11 +602,12 @@ std::optional<Val> Lowerer::lowerModeMethod(const ast::CallExpression& call,
             emit(Op::Partsel, sir::u2(1), {modes.op, constant(sir::u2(32), bit).op}, sl);
         return coerce(active, typeOf(*call.type, sl), sl);
     }
-    const auto on = given();
+    auto on = given();
+    if (bits > 1) on = emit(Op::Repl, sir::u2(bits), {constant(sir::u2(32), bits).op, on.op}, sl);
     std::vector<Operand> parts;
-    if (bit + 1 < type.width)
-        parts.push_back(emit(Op::Partsel, sir::u2(type.width - bit - 1),
-                             {modes.op, constant(sir::u2(32), bit + 1).op}, sl)
+    if (bit + bits < type.width)
+        parts.push_back(emit(Op::Partsel, sir::u2(type.width - bit - bits),
+                             {modes.op, constant(sir::u2(32), bit + bits).op}, sl)
                             .op);
     parts.push_back(on.op);
     if (bit > 0)
@@ -539,16 +647,13 @@ const ast::SubroutineSymbol* Lowerer::calledMethod(const ast::SubroutineSymbol* 
 
 Type Lowerer::randomElement(sir::ClassFieldId id) const {
     const auto& type = design_.classes[id.declaring.index()].fields[id.index].type;
-    return type.kind == sir::TypeKind::Queue || type.kind == sir::TypeKind::DynArray
-               ? design_.types[type.detail.index()].value
-               : type;
+    return sir::isContainer(type) ? design_.types[type.detail.index()].value : type;
 }
 
 void Lowerer::callObjects(MadeMethod kind, sir::ClassFieldId field,
                           slang::function_ref<Val()> object, slang::SourceLocation sl) {
     const auto member = design_.classes[field.declaring.index()].fields[field.index];
-    const bool dynamic =
-        member.type.kind == sir::TypeKind::Queue || member.type.kind == sir::TypeKind::DynArray;
+    const bool dynamic = sir::isContainer(member.type);
     const auto handleType = randomElement(field);
     const auto callPresent = [&](const Val& handle) {
         const auto present = emit(Op::Ne, sir::u2(1), {handle.op, constant(handleType, 0).op}, sl);
@@ -566,28 +671,42 @@ void Lowerer::callObjects(MadeMethod kind, sir::ClassFieldId field,
         countUp(
             constant(sir::u2(64), 0), count,
             [&](const Val& pos) {
-                callPresent(emit(Op::ContainerRead, handleType, {array.op, pos.op}, sl));
+                std::vector<Operand> at{array.op};
+                const auto key = entryAt(array, pos, sl);
+                at.insert(at.end(), key.begin(), key.end());
+                callPresent(emit(Op::ContainerRead, handleType, std::move(at), sl));
             },
             sl);
-    } else if (!member.dims.empty()) {
-        const auto dim = member.dims.front();
+        return;
+    }
+    // One value, or each element of an array of fixed size, whose first index
+    // varies last.
+    std::vector<Operand> place{fieldId, {}};
+    const auto each = [&](auto& self, std::size_t k) -> void {
+        if (k == member.dims.size()) {
+            place[1] = object().op;
+            callPresent(emit(Op::ObjectRead, handleType, std::vector<Operand>(place), sl));
+            return;
+        }
+        const auto dim = member.dims[k];
         const auto count = static_cast<std::uint64_t>(std::int64_t{std::max(dim.left, dim.right)} -
                                                       std::min(dim.left, dim.right)) +
                            1;
         countUp(
             constant(sir::u2(64), 0), constant(sir::u2(64), count),
             [&](const Val& pos) {
-                const auto index =
+                place.push_back(
                     emit(dim.left <= dim.right ? Op::Add : Op::Sub, sir::s2(64),
                          {constant(sir::s2(64), static_cast<std::uint64_t>(dim.left)).op,
                           coerce(pos, sir::s2(64), sl).op},
-                         sl);
-                callPresent(emit(Op::ObjectRead, handleType, {fieldId, object().op, index.op}, sl));
+                         sl)
+                        .op);
+                self(self, k + 1);
+                place.pop_back();
             },
             sl);
-    } else {
-        callPresent(emit(Op::ObjectRead, handleType, {fieldId, object().op}, sl));
-    }
+    };
+    each(each, 0);
 }
 
 void Lowerer::lowerRandomMethodBody(MadeMethod kind, sir::ClassId owner, slang::SourceLocation sl) {
@@ -889,65 +1008,6 @@ namespace kirimasim::front {
 
 namespace {
 
-using CO = sir::ConstraintOp;
-using Row = sir::ConstraintExprId;
-using RowKind = sir::ConstraintExpr::Kind;
-
-Row addRow(sir::Design& d, sir::ConstraintExpr row) {
-    const Row id{static_cast<std::uint32_t>(d.constraintExprs.size())};
-    d.constraintExprs.push_back(std::move(row));
-    return id;
-}
-
-sir::Type rowType(const sir::Design& d, Row r) { return d.constraintExprs[r.index()].type; }
-
-Row operation(sir::Design& d, CO op, sir::Type type, std::vector<Row> operands,
-              std::uint32_t index = 0) {
-    sir::ConstraintExpr row;
-    row.kind = RowKind::Operation;
-    row.type = type;
-    row.op = op;
-    row.operands = std::move(operands);
-    row.index = index;
-    return addRow(d, std::move(row));
-}
-
-Row underGuards(sir::Design& d, Row predicate, std::span<const Row> guards) {
-    for (auto it = guards.rbegin(); it != guards.rend(); ++it)
-        predicate = operation(d, CO::Implies, sir::u2(1), {*it, predicate});
-    return predicate;
-}
-
-/// A row of another integral type: SystemVerilog's extension by the
-/// operand's own signedness, or truncation (11.6, 11.8). Rows never convert
-/// implicitly, so every change of width or type is a row of its own.
-Row convertRow(sir::Design& d, Row r, sir::Type to) {
-    const auto from = rowType(d, r);
-    // Rows hold two-state values (18.3), so four-state types are kept only
-    // to match the fields they name: a change of that alone is no row.
-    if (from.width == to.width && sir::isSigned(from) == sir::isSigned(to)) return r;
-    if (from.width < to.width)
-        return operation(d, sir::isSigned(from) ? CO::SignExtend : CO::ZeroExtend, to, {r});
-    return operation(d, CO::Extract, to, {r}, 0);  // The low bits: truncation or a new type.
-}
-
-/// A row that takes the type of the expression around it, as propagate does
-/// outside constraints: it takes the sign of that type before it is extended,
-/// so that it is sign-extended only when that type is signed (11.8.2).
-Row propagateRow(sir::Design& d, Row r, sir::Type to) {
-    const auto from = rowType(d, r);
-    return convertRow(
-        d, convertRow(d, r, integral(sir::isFourState(from), sir::isSigned(to), from.width)), to);
-}
-
-/// The row of a conversion that slang has put around an operand or that the
-/// source writes.
-Row conversionRow(sir::Design& d, Row r, const ast::Expression& e, sir::Type to) {
-    return e.as<ast::ConversionExpression>().conversionKind == ast::ConversionKind::Propagated
-               ? propagateRow(d, r, to)
-               : convertRow(d, r, to);
-}
-
 /// The common type of the operands of a comparison or a set membership:
 /// the widest width, signed only when every operand is (11.8.1).
 sir::Type commonType(const sir::Design& d, const std::vector<Row>& rows) {
@@ -991,76 +1051,6 @@ Row Lowerer::enumDomain(const ast::Type& type, Row variable, slang::SourceLocati
     return operation(design_, CO::Inside, sir::u2(1), std::move(operands));
 }
 
-std::optional<Lowerer::ConstraintName> Lowerer::constraintName(const ast::Expression& e,
-                                                               ConstraintScope& scope) {
-    const auto& d = design_;
-    if (scope.kind == ConstraintScope::Kind::Variables) {
-        const auto* symbol = ownSymbol(e);
-        if (symbol == nullptr) return {};
-        const auto at = std::find(scope.variables.begin(), scope.variables.end(), symbol);
-        if (at == scope.variables.end()) return {};
-        ConstraintName name;
-        name.variable = static_cast<std::uint32_t>(at - scope.variables.begin());
-        name.random = true;
-        name.type = typeOf(*e.type, e.sourceRange.start());
-        return name;
-    }
-    if (e.kind == ast::ExpressionKind::NamedValue) {
-        const auto& symbol = e.as<ast::NamedValueExpression>().symbol;
-        if (&symbol == scope.thisVar) {
-            ConstraintName name;  // The randomized object itself.
-            name.type = sir::classType(scope.owner);
-            return name;
-        }
-        if (symbol.kind != ast::SymbolKind::ClassProperty || !scope.implicitThis) return {};
-        const auto& property = symbol.as<ast::ClassPropertySymbol>();
-        if (property.lifetime == ast::VariableLifetime::Static) return {};
-        const auto found = classFields_.find(&property);
-        if (found == classFields_.end()) return {};
-        const auto& field = d.classes[found->second.declaring.index()].fields[found->second.index];
-        if (field.dims.size() > 1) return {};
-        ConstraintName name;
-        name.path = {found->second};
-        name.random = field.random || namedRandom(property, scope);
-        name.type = field.type;
-        return name;
-    }
-    if (e.kind != ast::ExpressionKind::MemberAccess) return {};
-    const auto& access = e.as<ast::MemberAccessExpression>();
-    if (access.member.kind != ast::SymbolKind::ClassProperty) return {};
-    const auto& property = access.member.as<ast::ClassPropertySymbol>();
-    if (property.lifetime == ast::VariableLifetime::Static) return {};
-    const auto found = classFields_.find(&property);
-    if (found == classFields_.end()) return {};
-    const auto& field = d.classes[found->second.declaring.index()].fields[found->second.index];
-    if (field.dims.size() > 1) return {};
-    const auto random = field.random || namedRandom(property, scope);
-    const auto type = field.type;
-    auto base = constraintName(access.value(), scope);
-    if (base && !base->variable && !base->handleMatch && sir::isClass(base->type) &&
-        (base->path.empty() || base->random)) {
-        // The object itself or its syntactic rand handles: the remaining path
-        // belongs to the object (18.4.1). A conditional handle is not followed:
-        // the next member access has its own base handle to compare (18.7).
-        base->path.push_back(found->second);
-        // A name of the call is the object's own property.
-        base->random = field.random || (base->path.size() == 1 && random);
-        base->type = type;
-        return base;
-    }
-    if (scope.kind != ConstraintScope::Kind::Inline || !scope.object ||
-        !access.value().type->isClass())
-        return {};
-    const auto match = constraintHandleMatch(access.value(), scope);
-    if (!match) return {};
-    ConstraintName name;
-    name.path = {found->second};
-    name.random = random;
-    name.type = type;
-    name.handleMatch = match;
-    return name;
-}
-
 std::optional<Row> Lowerer::constraintHandleMatch(const ast::Expression& handle,
                                                   ConstraintScope& scope) {
     const auto entry =
@@ -1072,15 +1062,17 @@ std::optional<Row> Lowerer::constraintHandleMatch(const ast::Expression& handle,
     // 18.5.11). If the receiver uses a foreach index, capture a match for each
     // iteration using the same indexing as an ordinary state value.
     const auto bit = sir::u2(1);
-    const auto loop = loopRead(handle, scope);
+    const auto loops = loopsRead(handle, scope);
+    // A handle of an unrelated class cannot be that of the randomized object.
+    const auto handleClass = classOf(*handle.type);
+    if (!derivesFrom(handleClass, scope.owner) && !derivesFrom(scope.owner, handleClass)) return {};
     Row match;
-    if (loop) {
-        // An unrelated class cannot alias the randomized object. Its properties
-        // already have a per-iteration state capture.
-        const auto handleClass = classOf(*handle.type);
-        if (!derivesFrom(handleClass, scope.owner) && !derivesFrom(scope.owner, handleClass))
-            return {};
-        match = stateFieldRow(handle, scope, bit, loop, true);
+    if (!loops.empty() || readsIteration(handle, scope)) {
+        // A snapshot goes over one loop only.
+        const bool one = loops.size() == 1 && !readsIteration(handle, scope) &&
+                         snapshotOf(handle, loops.front(), scope);
+        match = one ? stateFieldRow(handle, scope, bit, loops.front(), true)
+                    : objectMatchRow(handle, scope);
     } else {
         const auto index = scope.argumentCount++;
         scope.arguments.push_back({&handle, checkedAccesses(handle),
@@ -1093,36 +1085,6 @@ std::optional<Row> Lowerer::constraintHandleMatch(const ast::Expression& handle,
     }
     scope.handleMatches.emplace_back(&handle, match);
     return match;
-}
-
-std::optional<std::uint32_t> Lowerer::loopRead(const ast::Expression& e,
-                                               const ConstraintScope& scope) {
-    std::optional<std::uint32_t> result;
-    auto visitor = ast::makeVisitor([&](auto&, const ast::NamedValueExpression& name) {
-        for (std::uint32_t k = 0; k < scope.loops.size(); ++k)
-            if (scope.loops[k]->loopDims.front().loopVar == &name.symbol) result = k;
-    });
-    e.visit(visitor);
-    return result;
-}
-
-bool Lowerer::readsRandom(const ast::Expression& e, ConstraintScope& scope) {
-    bool found = false;
-    auto visitor = ast::makeVisitor([&](auto& self, const auto& node) {
-        using T = std::remove_cvref_t<decltype(node)>;
-        if constexpr (std::is_base_of_v<ast::Expression, T>) {
-            if (found) return;
-            if (const auto name = constraintName(node, scope);
-                name && (name->handleMatch || name->random) &&
-                (sir::isIntegral(name->type) || node.type->isUnpackedArray())) {
-                found = true;
-                return;
-            }
-        }
-        self.visitDefault(node);
-    });
-    e.visit(visitor);
-    return found;
 }
 
 Row Lowerer::stateRow(const ast::Expression& e, ConstraintScope& scope) {
@@ -1151,16 +1113,24 @@ Row Lowerer::stateRow(const ast::Expression& e, ConstraintScope& scope) {
         return addRow(design_, std::move(row));
     }
     if (scope.kind != ConstraintScope::Kind::Variables) {
-        if (const auto name = constraintName(e, scope);
-            name && !name->handleMatch && !name->path.empty() && sir::isIntegral(name->type)) {
-            sir::ConstraintExpr row;
-            row.kind = RowKind::Field;
-            row.type = name->type;
-            row.path = name->path;
-            return convertRow(design_, addRow(design_, std::move(row)), type);
-        }
+        if (const auto name = constraintName(e, scope); name && !name->handleMatch &&
+                                                        !name->path.empty() && !name->indexed() &&
+                                                        sir::isIntegral(name->type))
+            return convertRow(design_, placeRow(*name, RowKind::Field, scope), type);
     }
-    const auto loop = loopRead(e, scope);
+    const auto loops = loopsRead(e, scope);
+    std::optional<std::uint32_t> loop;
+    if (!loops.empty() || readsIteration(e, scope)) {
+        // A snapshot holds the values for the iterations of one loop over an
+        // array; a function gives those of any others when they are asked for.
+        if (loops.size() != 1 || readsIteration(e, scope) || !snapshotOf(e, loops.front(), scope)) {
+            const bool outer = std::exchange(scope.asState, true);
+            const auto row = constraintCallRow(e, scope);
+            scope.asState = outer;
+            return row;
+        }
+        loop = loops.front();
+    }
     if (scope.kind == ConstraintScope::Kind::Class ||
         (loop && scope.kind == ConstraintScope::Kind::Inline))
         return stateFieldRow(e, scope, type, loop);
@@ -1184,13 +1154,27 @@ Row Lowerer::stateRow(const ast::Expression& e, ConstraintScope& scope) {
                      {value, addRow(design_, std::move(presence))});
 }
 
+// Whether the values for the iterations of a loop can be taken before the
+// sizes are chosen: they are of the elements of an array of the state, or of
+// members reached from the iterated one.
+bool Lowerer::snapshotOf(const ast::Expression& e, std::uint32_t loop,
+                         const ConstraintScope& scope) {
+    if (scope.kind == ConstraintScope::Kind::Variables || scope.loops[loop].simple == nullptr)
+        return false;
+    if (e.kind == ast::ExpressionKind::MemberAccess) return true;
+    const auto* select = e.as_if<ast::ElementSelectExpression>();
+    return select != nullptr && sequenceArray(*select->value().type) &&
+           loopsRead(select->value(), scope).empty();
+}
+
 // Whether a property that is not rand can be random, because a randomize()
 // names it (18.11): in a block of its class any call, and in `with` that one.
-bool Lowerer::namedRandom(const ast::ClassPropertySymbol& property,
+bool Lowerer::namedRandom(sir::ClassFieldId field, const ast::ClassPropertySymbol& property,
                           const ConstraintScope& scope) const {
-    if (scope.kind == ConstraintScope::Kind::Class) return namedProperties_.contains(&property);
-    return std::find(scope.named.begin(), scope.named.end(), classFields_.at(&property)) !=
-           scope.named.end();
+    if (scope.kind != ConstraintScope::Kind::Class)
+        return std::ranges::contains(scope.named, field);
+    return namedProperties_.contains(&property) &&
+           std::ranges::contains(randomLeaves(property), field, &RandomLeaf::field);
 }
 
 void Lowerer::discoverNamedVariables(const ast::CallExpression& call) {
@@ -1214,7 +1198,7 @@ Row Lowerer::stateFieldRow(const ast::Expression& e, ConstraintScope& scope, sir
     const auto field = static_cast<std::uint32_t>(fields.size());
     auto& states = scope.kind == ConstraintScope::Kind::Class ? stateFields_[scope.owner.index()]
                                                               : scope.inlineStates;
-    const auto* loop = loopIndex ? scope.loops[*loopIndex] : nullptr;
+    const auto* loop = loopIndex ? scope.loops[*loopIndex].simple : nullptr;
     const auto storage = loop ? queueOf(type, e.sourceRange.start()) : type;
     fields.push_back(
         {(scope.kind == ConstraintScope::Kind::Class ? "$state" + std::to_string(states.size())
@@ -1232,7 +1216,7 @@ Row Lowerer::stateFieldRow(const ast::Expression& e, ConstraintScope& scope, sir
         base = &base->as<ast::MemberAccessExpression>().value();
     if (loop && base->kind == ast::ExpressionKind::ElementSelect) {
         const auto& select = base->as<ast::ElementSelectExpression>();
-        if (sequenceArray(*select.value().type) && !loopRead(select.value(), scope))
+        if (sequenceArray(*select.value().type) && loopsRead(select.value(), scope).empty())
             selection = &select;
     }
     std::uint32_t validField = sir::kNone;
@@ -1258,11 +1242,7 @@ Row Lowerer::stateFieldRow(const ast::Expression& e, ConstraintScope& scope, sir
         if (selection) {
             pos = constraintRow(selection->selector(), scope);
         } else {
-            sir::ConstraintExpr index;
-            index.kind = RowKind::Loop;
-            index.type = sir::s2(32);
-            index.index = *loopIndex;
-            pos = addRow(design_, std::move(index));
+            pos = loopRow(scope.loops[*loopIndex].variable);
         }
         const auto& array = selection ? selection->value() : loop->arrayRef;
         if (array.type->getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
@@ -1321,84 +1301,39 @@ Row Lowerer::conditionRow(const ast::Expression& e, ConstraintScope& scope) {
 Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
     const auto sl = e.sourceRange.start();
     checkStack(sl);
-    if (const auto item = iterationRow(e, scope)) return *item;
-    const auto loop = loopRead(e, scope);
-    if (loop && namedSymbol(e) == scope.loops[*loop]->loopDims.front().loopVar) {
-        sir::ConstraintExpr row;
-        row.kind = RowKind::Loop;
-        row.type = sir::s2(32);
-        row.index = *loop;
-        return addRow(design_, std::move(row));
+    if (const auto item = iterationRow(e, scope); item && sir::isIntegral(rowType(design_, *item)))
+        return *item;
+    const auto loops = loopsRead(e, scope);
+    if (const auto* symbol = namedSymbol(e); !loops.empty() && symbol != nullptr) {
+        const auto& variable = scope.loops[loops.front()].variable;
+        if (!sir::isIntegral(variable.type))
+            constraintUnsupported(sl, "a value of this type in a constraint");
+        return loopRow(variable);
     }
-    const auto selectHandle = [&](const Lowerer::ConstraintName& name, Row objectRow,
-                                  Row valueRow) {
-        if (!name.handleMatch) return objectRow;
-        return operation(design_, CO::Conditional, rowType(design_, objectRow),
-                         {*name.handleMatch, objectRow, valueRow});
-    };
-    if (const auto name = constraintName(e, scope); name && name->handleMatch) {
-        sir::ConstraintExpr objectRow;
-        objectRow.kind = name->random ? RowKind::Random : RowKind::Field;
-        objectRow.type = name->type;
-        objectRow.path = name->path;
-        objectRow.index = name->variable.value_or(0);
-        return selectHandle(*name, addRow(design_, std::move(objectRow)), stateRow(e, scope));
+    const auto name = constraintName(e, scope);
+    if (name && name->handleMatch) {
+        if (e.type->isIntegral() && e.type->getBitWidth() > 64)
+            constraintUnsupported(sl, "a value wider than 64 bits in a constraint");
+        return matchedRow(*name, stateRow(e, scope),
+                          [&](const ConstraintName& of) { return valueRow(of, scope); });
     }
     // With calls of functions, an expression whose random variables are all
     // arguments of one is a value of these arguments as a whole (18.5.11).
     const bool calls = callsDesign(e);
-    const bool ofArguments = calls && !readsOutsideCalls(e, scope);
-    if (e.kind == ast::ExpressionKind::ElementSelect && !ofArguments) {
-        const auto& select = e.as<ast::ElementSelectExpression>();
-        if (sequenceArray(*select.value().type) && e.type->isIntegral()) {
-            if (const auto name = constraintName(select.value(), scope);
-                name && !name->path.empty()) {
-                if (e.type->getBitWidth() > 64)
-                    constraintUnsupported(sl, "an array element wider than 64 bits");
-                sir::ConstraintExpr row;
-                row.kind = RowKind::Element;
-                row.type = typeOf(*e.type, sl);
-                row.path = name->path;
-                row.operands = {constraintRow(select.selector(), scope)};
-                const auto objectRow = addRow(design_, std::move(row));
-                return name->handleMatch ? selectHandle(*name, objectRow, stateRow(e, scope))
-                                         : objectRow;
-            }
-        }
+    const bool ofArguments = calls && !readsRandom(e, scope, true);
+    if (name && name->indexed() && e.type->isIntegral() && !ofArguments) {
+        if (e.type->getBitWidth() > 64)
+            constraintUnsupported(sl, "an array element wider than 64 bits");
+        return valueRow(*name, scope);
     }
     if (e.kind == ast::ExpressionKind::Call) {
-        const auto& call = e.as<ast::CallExpression>();
-        if (call.isSystemCall() && call.getSubroutineName() == "size" &&
-            call.arguments().size() == 1) {
-            const auto& array = *call.arguments().front();
-            if (array.type->isQueue() ||
-                array.type->getCanonicalType().kind == ast::SymbolKind::DynamicArrayType) {
-                if (const auto name = constraintName(array, scope); name && !name->path.empty()) {
-                    sir::ConstraintExpr row;
-                    row.kind = RowKind::Size;
-                    row.type = sir::s2(32);
-                    row.path = name->path;
-                    // A size row is never Select-wrapped: randomize() already
-                    // reads the size of its own object's arrays in the first
-                    // phase.  A handle argument that is not randomize()'s own
-                    // receiver would randomize another object's array size,
-                    // which the constraint solver does not support.
-                    return addRow(design_, std::move(row));
-                }
-            }
-        }
+        if (const auto size = sizeRow(e.as<ast::CallExpression>(), scope)) return *size;
     }
-    // What reads the element of a reduction has another value for each.
-    bool iterated = false;
-    if (!scope.iterations.empty()) {
-        auto iterators = ast::makeVisitor([&](auto&, const ast::NamedValueExpression& name) {
-            iterated = iterated || std::ranges::contains(scope.iterations, &name.symbol,
-                                                         &ConstraintScope::Iteration::item);
-        });
-        e.visit(iterators);
-    }
-    const bool state = !readsRandom(e, scope) && !iterated &&
-                       (!loop || e.kind == ast::ExpressionKind::MemberAccess);
+    // What reads the element of a reduction or a loop variable has another
+    // value for each: its operations are rows, unless an operand has no row.
+    const bool iterated = !loops.empty() || readsIteration(e, scope);
+    const bool random = readsRandom(e, scope);
+    const bool state = !random && (!iterated || !integralOperation(e));
     if (calls ? ofArguments : state) {
         // Preserve a conditional choice inside, for example, a comparison
         // used as a guard. A snapshot of both arms would check an unused read.
@@ -1422,15 +1357,10 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
     }
     if (const auto* call = e.as_if<ast::CallExpression>(); call != nullptr && !call->isSystemCall())
         return constraintCallRow(e, scope);
-    if (const auto name = constraintName(e, scope); name && name->random) {
+    if (name && name->random) {
         if (!sir::isIntegral(name->type) || name->type.width == 0)
             constraintUnsupported(sl, "a random variable of this type in an expression");
-        sir::ConstraintExpr row;
-        row.kind = RowKind::Random;
-        row.type = name->type;
-        row.path = name->path;
-        row.index = name->variable.value_or(0);
-        return addRow(design_, std::move(row));
+        return valueRow(*name, scope);
     }
     const auto type = typeOf(*e.type, sl);
     if (!sir::isIntegral(type) || type.width == 0)
@@ -1626,93 +1556,6 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
     constraintUnsupported(sl, "this expression in a constraint");
 }
 
-std::optional<Row> Lowerer::iterationRow(const ast::Expression& e, const ConstraintScope& scope) {
-    const auto of = [&](const ast::Expression& name) {
-        const auto* symbol = name.kind == ast::ExpressionKind::NamedValue
-                                 ? &name.as<ast::NamedValueExpression>().symbol
-                                 : nullptr;
-        return std::ranges::find(scope.iterations, symbol, &ConstraintScope::Iteration::item);
-    };
-    const auto loopVariable = [&](const ConstraintScope::Iteration& iteration) {
-        sir::ConstraintExpr row;
-        row.kind = RowKind::Loop;
-        row.type = sir::s2(32);
-        row.index = iteration.loop;
-        return addRow(design_, std::move(row));
-    };
-    if (const auto item = of(e); item != scope.iterations.end()) {
-        sir::ConstraintExpr row;
-        row.kind = RowKind::Element;
-        row.type = item->element;
-        row.path = item->path;
-        row.operands = {loopVariable(*item)};
-        return addRow(design_, std::move(row));
-    }
-    const auto* call = e.as_if<ast::CallExpression>();
-    if (call == nullptr || !call->isSystemCall() || call->getSubroutineName() != "index" ||
-        call->arguments().empty())
-        return {};
-    const auto item = of(*call->arguments().front());
-    if (item == scope.iterations.end()) return {};
-    return convertRow(design_, loopVariable(*item), typeOf(*e.type, e.sourceRange.start()));
-}
-
-std::optional<Row> Lowerer::reductionRow(const ast::CallExpression& call, ConstraintScope& scope) {
-    if (!call.isSystemCall() || call.arguments().empty()) return {};
-    static constexpr std::array<std::pair<std::string_view, CO>, 5> kMethods{{{"sum", CO::Add},
-                                                                              {"product", CO::Mul},
-                                                                              {"and", CO::And},
-                                                                              {"or", CO::Or},
-                                                                              {"xor", CO::Xor}}};
-    const auto method = std::ranges::find(kMethods, call.getSubroutineName(),
-                                          &decltype(kMethods)::value_type::first);
-    const auto& array = *call.arguments().front();
-    if (method == kMethods.end() || !array.type->isUnpackedArray()) return {};
-    const auto sl = call.sourceRange.start();
-    const auto name = constraintName(array, scope);
-    const auto* element = array.type->getArrayElementType();
-    if (!name || name->path.empty() || !sequenceArray(*array.type) || !element->isIntegral() ||
-        element->getBitWidth() > 64)
-        constraintUnsupported(sl, "an array reduction over this array in a constraint");
-    sir::ConstraintExpr row;
-    row.kind = RowKind::Reduce;
-    row.type = typeOf(*call.type, sl);
-    row.op = method->second;
-    row.path = name->path;
-    row.index = static_cast<std::uint32_t>(scope.loopPaths.size());
-    if (!scope.iterations.empty())
-        row.index = std::max(row.index, scope.iterations.back().loop + 1);
-    const auto* with =
-        std::get_if<ast::CallExpression::IteratorCallInfo>(&std::get<1>(call.subroutine).extraInfo);
-    scope.iterations.push_back(
-        {with != nullptr ? with->iterVar : nullptr, name->path, typeOf(*element, sl), row.index});
-    Row each{sir::kNone};
-    if (with != nullptr && with->iterExpr != nullptr) {
-        if (name->handleMatch && readsRandom(*with->iterExpr, scope))
-            constraintUnsupported(sl, "an array reduction through a handle whose with clause reads "
-                                      "a random variable");
-        each = constraintRow(*with->iterExpr, scope);
-    } else {
-        sir::ConstraintExpr index;
-        index.kind = RowKind::Loop;
-        index.type = sir::s2(32);
-        index.index = row.index;
-        sir::ConstraintExpr value;
-        value.kind = RowKind::Element;
-        value.type = scope.iterations.back().element;
-        value.path = name->path;
-        value.operands = {addRow(design_, std::move(index))};
-        each = addRow(design_, std::move(value));
-    }
-    scope.iterations.pop_back();
-    row.operands = {convertRow(design_, each, row.type)};
-    const auto type = row.type;
-    const auto reduced = addRow(design_, std::move(row));
-    if (!name->handleMatch) return reduced;
-    return operation(design_, CO::Conditional, type,
-                     {*name->handleMatch, reduced, stateRow(call, scope)});
-}
-
 Row Lowerer::selectRow(const ast::Expression& e, ConstraintScope& scope) {
     // A part of a packed value at a constant position (7.4, 11.5.1).
     const auto sl = e.sourceRange.start();
@@ -1741,6 +1584,8 @@ Row Lowerer::selectRow(const ast::Expression& e, ConstraintScope& scope) {
         if (e.kind == ast::ExpressionKind::ElementSelect) {
             const auto& es = e.as<ast::ElementSelectExpression>();
             const auto i = constInt(es.selector());
+            if (!i && !readsRandom(es.selector(), scope))
+                return movingSelectRow(e, es.value(), es.selector(), 0, scope);
             if (!i || !range.containsPoint(static_cast<std::int32_t>(*i)))
                 constraintUnsupported(sl, "a select at a position not fixed in a constraint");
             value = &es.value();
@@ -1752,9 +1597,13 @@ Row Lowerer::selectRow(const ast::Expression& e, ConstraintScope& scope) {
             const auto r = rs.getSelectionKind() == ast::RangeSelectionKind::Simple
                                ? constInt(rs.right())
                                : std::optional<std::int64_t>{0};
+            const std::int64_t n = type.width / ew;
+            const bool up = rs.getSelectionKind() == ast::RangeSelectionKind::IndexedUp;
+            if (!l && r && !readsRandom(rs.left(), scope))
+                return movingSelectRow(e, rs.value(), rs.left(),
+                                       up == down ? 0 : (up ? n - 1 : 1 - n), scope);
             if (!l || !r)
                 constraintUnsupported(sl, "a select at a position not fixed in a constraint");
-            const std::int64_t n = type.width / ew;
             std::int64_t near = 0;
             if (rs.getSelectionKind() == ast::RangeSelectionKind::Simple)
                 near = down ? std::min(*l, *r) : std::max(*l, *r);
@@ -1768,21 +1617,83 @@ Row Lowerer::selectRow(const ast::Expression& e, ConstraintScope& scope) {
     if (const auto name = constraintName(*value, scope); name && name->handleMatch) {
         if (lsb < 0 || static_cast<std::uint64_t>(lsb) + type.width > name->type.width)
             constraintUnsupported(sl, "a select outside its value in a constraint");
-        sir::ConstraintExpr objectRow;
-        objectRow.kind = name->random ? RowKind::Random : RowKind::Field;
-        objectRow.type = name->type;
-        objectRow.path = name->path;
-        const auto selected =
-            operation(design_, CO::Extract, type, {addRow(design_, std::move(objectRow))},
-                      static_cast<std::uint32_t>(lsb));
-        return operation(design_, CO::Conditional, type,
-                         {*name->handleMatch, selected, stateRow(e, scope)});
+        return matchedRow(*name, stateRow(e, scope), [&](const ConstraintName& of) {
+            return operation(design_, CO::Extract, type, {valueRow(of, scope)},
+                             static_cast<std::uint32_t>(lsb));
+        });
     }
     const auto whole = constraintRow(*value, scope);
     const auto wt = rowType(design_, whole);
     if (lsb < 0 || static_cast<std::uint64_t>(lsb) + type.width > wt.width)
         constraintUnsupported(sl, "a select outside its value in a constraint");
     return operation(design_, CO::Extract, type, {whole}, static_cast<std::uint32_t>(lsb));
+}
+
+// Whether an expression has a row of its own over those of its operands,
+// which are integral values.
+bool Lowerer::integralOperation(const ast::Expression& e) {
+    const auto integral = [](const ast::Expression& operand) { return operand.type->isIntegral(); };
+    switch (e.kind) {
+        case ast::ExpressionKind::Conversion:
+            return integral(e.as<ast::ConversionExpression>().operand());
+        case ast::ExpressionKind::UnaryOp: return integral(e.as<ast::UnaryExpression>().operand());
+        case ast::ExpressionKind::BinaryOp: {
+            const auto& binary = e.as<ast::BinaryExpression>();
+            return integral(binary.left()) && integral(binary.right());
+        }
+        case ast::ExpressionKind::ElementSelect: {
+            const auto& select = e.as<ast::ElementSelectExpression>();
+            return integral(select.value()) && constInt(select.selector()).has_value();
+        }
+        case ast::ExpressionKind::RangeSelect: {
+            const auto& select = e.as<ast::RangeSelectExpression>();
+            return integral(select.value()) && constInt(select.left()).has_value();
+        }
+        case ast::ExpressionKind::Inside: return integral(e.as<ast::InsideExpression>().left());
+        case ast::ExpressionKind::Call: {
+            const auto& call = e.as<ast::CallExpression>();
+            return !call.isSystemCall() || call.getSubroutineName() == "$countones" ||
+                   call.getSubroutineName() == "index";
+        }
+        case ast::ExpressionKind::ConditionalOp:
+        case ast::ExpressionKind::Concatenation:
+        case ast::ExpressionKind::Replication: return true;
+        default: return false;
+    }
+}
+
+// A part of a packed value at a position that the state or a loop variable
+// gives (7.4, 11.5.1): `offset` elements from the index. One that is not whole
+// in the value reads x, which no constraint takes (18.3).
+Row Lowerer::movingSelectRow(const ast::Expression& e, const ast::Expression& value,
+                             const ast::Expression& index, std::int64_t offset,
+                             ConstraintScope& scope) {
+    auto& d = design_;
+    const auto type = typeOf(*e.type, e.sourceRange.start());
+    const auto wide = sir::s2(64), bit = sir::u2(1);
+    const auto constant = [&](std::int64_t v) {
+        return constantRow(wide, static_cast<std::uint64_t>(v));
+    };
+    const auto& packed = value.type->getCanonicalType();
+    const auto range = packed.getFixedRange();
+    const std::int64_t width = packed.getBitWidth(), element = width / range.width();
+    const auto whole = constraintRow(value, scope);
+    const auto at = operation(d, CO::Add, wide,
+                              {convertRow(d, constraintRow(index, scope), wide), constant(offset)});
+    const auto right = constant(range.right);
+    const auto lsb = operation(d, CO::Mul, wide,
+                               {operation(d, CO::Sub, wide,
+                                          range.left >= range.right ? std::vector<Row>{at, right}
+                                                                    : std::vector<Row>{right, at}),
+                                constant(element)});
+    const auto held = operation(d, CO::Inside, bit,
+                                {lsb, constant(0), constant(width - std::int64_t{type.width})});
+    // The shift takes a position of the value's own width; one outside the
+    // value has been found by then.
+    const auto wt = rowType(d, whole);
+    const auto moved = operation(d, CO::Shr, wt, {whole, convertRow(d, lsb, wt)});
+    return operation(d, CO::CheckedState, type,
+                     {operation(d, CO::Extract, type, {moved}, 0), held});
 }
 
 Row Lowerer::rangeBoundRow(const ast::Expression& bound, bool high, Row subject,
@@ -1930,84 +1841,6 @@ Row Lowerer::distRow(const ast::Expression& e, ConstraintScope& scope) {
     return addRow(design_, std::move(row));
 }
 
-void Lowerer::lowerUnique(std::span<const ast::Expression* const> operands, ConstraintScope& scope,
-                          std::span<const Row> guards, std::vector<sir::ConstraintItem>& items,
-                          slang::SourceLocation sl) {
-    auto& d = design_;
-    // Represent an array operand by an iteration, so its length can be
-    // chosen at run time by the size phase (18.4, 18.5.4).
-    struct Member {
-        Row scalar{sir::kNone};
-        std::vector<sir::ClassFieldId> path;
-        sir::Type type;
-        std::optional<std::pair<std::int64_t, std::int64_t>> slice;
-    };
-    std::vector<Member> members;
-    for (const auto* item : operands) {
-        Member m{};
-        if (item->type->isIntegral()) {
-            m.scalar = constraintRow(*item, scope);
-        } else {
-            const ast::Expression* array = item;
-            if (item->kind == ast::ExpressionKind::RangeSelect) {
-                const auto& selection = item->as<ast::RangeSelectExpression>();
-                const auto left = constInt(selection.left());
-                const auto right = constInt(selection.right());
-                if (!left || !right ||
-                    selection.getSelectionKind() != ast::RangeSelectionKind::Simple)
-                    constraintUnsupported(sl, "this uniqueness array slice");
-                m.slice = std::minmax(*left, *right);
-                array = &selection.value();
-            }
-            const auto name = constraintName(*array, scope);
-            const auto* element = array->type->getArrayElementType();
-            if (!sequenceArray(*array->type) || !element || !element->isIntegral() ||
-                element->getBitWidth() > 64 || !name || name->path.empty())
-                constraintUnsupported(sl, "this uniqueness array");
-            m.type = typeOf(*element, sl);
-            m.path = name->path;
-        }
-        members.push_back(std::move(m));
-    }
-
-    for (std::size_t i = 0; i < members.size(); ++i) {
-        for (std::size_t j = 0; j <= i; ++j) {
-            if (i == j && members[i].path.empty()) continue;
-            auto loops = scope.loopPaths;
-            std::vector<Row> conditions(guards.begin(), guards.end());
-            const auto memberValue = [&](const Member& m, Row& index) {
-                if (m.path.empty()) return m.scalar;
-                sir::ConstraintExpr iterator;
-                iterator.kind = RowKind::Loop;
-                iterator.type = sir::s2(32);
-                iterator.index = static_cast<std::uint32_t>(loops.size());
-                index = addRow(d, std::move(iterator));
-                loops.push_back({m.path});
-                if (m.slice) {
-                    const auto [lo, hi] = *m.slice;
-                    conditions.push_back(
-                        operation(d, CO::Inside, sir::u2(1),
-                                  {index, constantRow(sir::s2(32), static_cast<std::uint64_t>(lo)),
-                                   constantRow(sir::s2(32), static_cast<std::uint64_t>(hi))}));
-                }
-                sir::ConstraintExpr element;
-                element.kind = RowKind::Element;
-                element.type = m.type;
-                element.path = m.path;
-                element.operands = {index};
-                return addRow(d, std::move(element));
-            };
-            Row leftIndex{sir::kNone}, rightIndex{sir::kNone};
-            const auto left = memberValue(members[j], leftIndex);
-            const auto right = memberValue(members[i], rightIndex);
-            if (i == j)
-                conditions.push_back(operation(d, CO::Lt, sir::u2(1), {leftIndex, rightIndex}));
-            const Row ne = operation(d, CO::Ne, sir::u2(1), {left, right});
-            items.push_back({underGuards(d, ne, conditions), false, 0, std::move(loops)});
-        }
-    }
-}
-
 void Lowerer::lowerConstraintBlock(const ast::Constraint& c, ConstraintScope& scope,
                                    std::vector<sir::ConstraintItem>& items) {
     std::vector<Row> guards;
@@ -2069,7 +1902,12 @@ void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
             const auto variable = [&](const ast::Expression& v) {
                 const auto r = constraintRow(v, scope);
                 const auto kind = d.constraintExprs[r.index()].kind;
-                if (kind != RowKind::Random && kind != RowKind::Size)
+                const auto constant = [&](Row index) {
+                    return d.constraintExprs[index.index()].kind == RowKind::Constant;
+                };
+                if ((kind != RowKind::Random && kind != RowKind::Size &&
+                     (kind != RowKind::Element || d.constraintExprs[r.index()].operands.empty())) ||
+                    !std::ranges::all_of(d.constraintExprs[r.index()].operands, constant))
                     constraintUnsupported(v.sourceRange.start(), "solve before of this expression");
                 return r;
             };
@@ -2101,17 +1939,10 @@ void Lowerer::lowerConstraint(const ast::Constraint& c, ConstraintScope& scope,
         }
         case ast::ConstraintKind::Foreach: {
             const auto& f = c.as<ast::ForeachConstraint>();
-            const auto array = constraintName(f.arrayRef, scope);
-            if (!array || array->path.empty() || !sequenceArray(*f.arrayRef.type) ||
-                f.arrayRef.type->getArrayElementType()->isUnpackedArray() ||
-                f.loopDims.size() != 1 || f.loopDims.front().loopVar == nullptr ||
-                (!scope.loops.empty() && !array->random))
-                constraintUnsupported(sl, "a foreach constraint over this array");
-            scope.loops.push_back(&f);
-            scope.loopPaths.push_back({array->path});
+            const auto entered = enterForeach(f, scope, sl);
             lowerConstraint(f.body, scope, guards, items);
-            scope.loopPaths.pop_back();
-            scope.loops.pop_back();
+            scope.loopPaths.resize(scope.loopPaths.size() - entered);
+            scope.loops.resize(scope.loops.size() - entered);
             return;
         }
         default: constraintUnsupported(sl, "this constraint");
@@ -2138,21 +1969,16 @@ void Lowerer::ensureConstraintBlocks(sir::ClassId id) {
             if (member.kind != ast::SymbolKind::ClassProperty) continue;
             const auto& property = member.as<ast::ClassPropertySymbol>();
             const auto found = classFields_.find(&property);
-            if (found == classFields_.end()) continue;
-            const auto& vars = design_.constraintSets[setId.index()].variables;
-            const auto at = std::find(vars.begin(), vars.end(), found->second.index);
-            if (at == vars.end()) continue;
-            const auto& field = design_.classes[id.index()].fields[found->second.index];
-            if (!sir::isIntegral(field.type) || !field.dims.empty()) continue;
-            sir::ConstraintExpr variable;
-            variable.kind = sir::ConstraintExpr::Kind::Random;
-            variable.type = field.type;
-            variable.path = {found->second};
-            const auto row = addRow(design_, std::move(variable));
-            const auto domain = enumDomain(property.getType(), row, property.location);
-            if (domain == sir::kNone) continue;
-            domains[static_cast<std::size_t>(at - vars.begin())] = domain;
-            any = true;
+            if (found == classFields_.end() || found->second.declaring != id) continue;
+            for (const auto& leaf : randomLeaves(property)) {
+                const auto& vars = design_.constraintSets[setId.index()].variables;
+                const auto at = std::find(vars.begin(), vars.end(), leaf.field.index);
+                if (at == vars.end()) continue;
+                const auto domain = fieldDomain(leaf.field, *leaf.type, property.location);
+                if (domain == sir::kNone) continue;
+                domains[static_cast<std::size_t>(at - vars.begin())] = domain;
+                any = true;
+            }
         }
         if (any) design_.constraintSets[setId.index()].domains = std::move(domains);
     }
@@ -2207,30 +2033,25 @@ void Lowerer::nameVariables(std::span<const ast::Expression* const> names, sir::
             constraintUnsupported(sl, "randomize() of a static property");
         if (const auto limit = randomLimit(property); !limit.empty())
             constraintUnsupported(sl, limit);
-        const auto id = at->second;
-        if (std::any_of(found.begin(), found.end(),
-                        [&](const auto& f) { return std::get<1>(f) == id; }))
-            continue;
-        const auto& field = design_.classes[id.declaring.index()].fields[id.index];
-        sir::ConstraintExprId domain{sir::kNone};
-        if (!field.random) {
-            // The class's set has no row for it. Its blocks can have taken it
-            // for a value of the state if the call was not found before.
-            if (!namedProperties_.contains(&property))
-                constraintUnsupported(sl, "randomize() of a property that is not rand here");
-            if (sir::isIntegral(field.type) && field.dims.empty()) {
-                sir::ConstraintExpr variable;
-                variable.kind = RowKind::Random;
-                variable.type = field.type;
-                variable.path = {id};
-                domain = enumDomain(property.getType(), addRow(design_, std::move(variable)), sl);
-            }
-        }
         std::uint32_t depth = 0;
-        for (auto c = owner; c != id.declaring && c != sir::kNone;
+        for (auto c = owner; c != at->second.declaring && c != sir::kNone;
              c = design_.classes[c.index()].base)
             ++depth;
-        found.emplace_back(depth, id, domain);
+        for (const auto& leaf : randomLeaves(property)) {
+            const auto id = leaf.field;
+            if (std::any_of(found.begin(), found.end(),
+                            [&](const auto& f) { return std::get<1>(f) == id; }))
+                continue;
+            sir::ConstraintExprId domain{sir::kNone};
+            if (!design_.classes[id.declaring.index()].fields[id.index].random) {
+                // The class's set has no row for it. Its blocks can have taken it
+                // for a value of the state if the call was not found before.
+                if (!namedProperties_.contains(&property))
+                    constraintUnsupported(sl, "randomize() of a property that is not rand here");
+                domain = fieldDomain(id, *leaf.type, sl);
+            }
+            found.emplace_back(depth, id, domain);
+        }
     }
     // In the order of the hooks of a call without names, whatever the order here.
     std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) {

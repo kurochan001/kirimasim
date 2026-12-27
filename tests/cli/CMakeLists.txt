@@ -1269,6 +1269,10 @@ if(KIRIMASIM_WITH_Z3)
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_constraint_function_tests.py
             --kirimasim $<TARGET_FILE:kirimasim>)
     set_tests_properties(cli/constraint_functions PROPERTIES LABELS Cli TIMEOUT 600)
+    add_test(NAME cli/random_arrays
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_random_array_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim>)
+    set_tests_properties(cli/random_arrays PROPERTIES LABELS Cli TIMEOUT 600)
 endif()
 
 # IEEE 1800-2023 11.6.1, 11.8.2: the width and the sign of what a constraint

@@ -1471,7 +1471,6 @@ TEST(ClassSir, CyclicHistoriesHaveTheSizeOfTheirVariable) {
             << width << ' ' << element << ": " << cyclic(width, element);
 }
 
-// The inline set of a call that names its variables (18.11).
 // The calls of functions (18.5.11; SIR_SPEC.md 5.11): each table is right
 // before the one change that the verifier must find.
 TEST(ClassSir, CallsInConstraintsNeedAFunctionOfTheirTypes) {
@@ -1551,6 +1550,214 @@ TEST(ClassSir, CallsInConstraintsNeedAFunctionOfTheirTypes) {
     broken("needs an integral type", [](Calls& c) { c.row(c.call).type = Type(TypeKind::Real); });
 }
 
+// Random arrays of any shape (18.4, 18.5.7; SIR_SPEC.md 5.11): the indices of a
+// place, the loops around an item, and the history of each element.
+TEST(ClassSir, PlacesInRandomArraysNeedTheirIndicesAndLoops) {
+    using Kind = ConstraintExpr::Kind;
+    struct Arrays : RandomFixture {
+        static ClassFieldId at(std::uint32_t field) { return {ClassId{4}, field}; }
+        TypeId type(TypeEntryKind kind, Type value, std::vector<Type> keys = {}) {
+            TypeEntry entry;
+            entry.kind = kind;
+            entry.value = value;
+            // The text of a key, as every associative type of one key gives it.
+            for (const auto& key : keys) {
+                PatternLayout text;
+                if (key.kind == TypeKind::String) text.kind = PatternLayout::Kind::String;
+                text.value = key;
+                entry.keyLayout = PatternId{static_cast<std::uint32_t>(d.patterns.size())};
+                d.patterns.push_back(std::move(text));
+            }
+            entry.keyParts = std::move(keys);
+            d.types.push_back(std::move(entry));
+            return TypeId{static_cast<std::uint32_t>(d.types.size() - 1)};
+        }
+        ConstraintExprId number(std::uint64_t v) {
+            ConstraintExpr e;
+            e.kind = Kind::Constant;
+            e.type = s2(32);
+            e.constant = value(s2(32), v);
+            return row(e);
+        }
+        ConstraintExprId loop(std::uint32_t index, Type of = s2(32)) {
+            ConstraintExpr e;
+            e.kind = Kind::Loop;
+            e.type = of;
+            e.index = index;
+            return row(e);
+        }
+        ConstraintExprId place(Kind kind, std::vector<ClassFieldId> path,
+                               std::vector<ConstraintExprId> operands,
+                               std::vector<std::uint32_t> selects = {}) {
+            ConstraintExpr e;
+            e.kind = kind;
+            e.type = u2(8);
+            e.path = std::move(path);
+            e.operands = std::move(operands);
+            e.selects = std::move(selects);
+            return row(e);
+        }
+        ConstraintExprId below(ConstraintExprId place) {
+            ConstraintExpr e;
+            e.kind = Kind::Operation;
+            e.type = u2(1);
+            e.op = ConstraintOp::Lt;
+            e.operands = {place, ConstraintExprId{1}};
+            return row(e);
+        }
+        const Type string{TypeKind::String, 0};
+        ConstraintExprId grid{0}, name{0}, kid{0}, first{0}, second{0}, key{0}, three{0};
+        Arrays() {
+            auto& cls = d.classes[4];
+            const auto add = [&](const char* field, Type of, std::vector<ArrayDim> dims = {}) {
+                cls.fields.push_back({field, of, std::move(dims)});
+                cls.fields.back().random = true;
+            };
+            add("grid", u2(8), {{1, 0}, {-1, 1}});
+            add("names", assocType(type(TypeEntryKind::Assoc, u2(8), {string})));
+            add("kids", classType(ClassId{4}), {{0, 1}});
+            cls.fields[1].type = u2(4);
+            auto& set = d.constraintSets[0];
+            set.variables = {0, 3, 4, 5};
+            first = loop(0);
+            second = loop(1);
+            key = loop(0, string);
+            grid = place(Kind::Element, {at(3)}, {first, second});
+            name = place(Kind::Element, {at(4)}, {key});
+            kid = place(Kind::Random, {at(5), at(0)}, {first}, {1, 0});
+            const auto two = number(2);
+            three = number(3);
+            auto& items = set.blocks[0].items;
+            items.push_back({below(grid)});
+            items.back().loops = {{{}, two}, {{}, three}};
+            items.push_back({below(name)});
+            items.back().loops = {{{at(4)}}};
+            items.push_back({below(kid)});
+            items.back().loops = {{{at(5)}}};
+        }
+        ConstraintExpr& of(ConstraintExprId id) { return d.constraintExprs[id.index()]; }
+        ConstraintSet& set() { return d.constraintSets[0]; }
+        std::vector<ConstraintItem>& items() { return set().blocks[0].items; }
+        ClassField& field(std::uint32_t k) { return d.classes[4].fields[k]; }
+        // The history of a variable: its sets and the text of its constraints.
+        void cycle(std::size_t variable, Type sets, Type text, std::vector<ArrayDim> dims) {
+            auto& fields = d.classes[4].fields;
+            set().cycleStorage.assign(set().variables.size(), kNone);
+            set().cycleStorage[variable] = static_cast<std::uint32_t>(fields.size());
+            const auto suffix = std::to_string(set().variables[variable]);
+            fields.push_back({"$randc." + suffix, sets, dims});
+            fields.push_back({"$randc.constraints." + suffix, text, dims});
+        }
+    };
+    const auto right = [](auto change) {
+        Arrays a;
+        change(a);
+        EXPECT_EQ(errors(a.d), "");
+        const auto verified = verifyDesign(std::move(a.d));
+        if (!verified.verified) FAIL() << "the arrays did not verify";
+        const auto text = print1(*verified.verified);
+        if (!text) FAIL() << "cannot serialize the arrays";
+        const auto parsed = parse1(*text);
+        if (!parsed.verified) FAIL() << "cannot read back the arrays";
+        EXPECT_EQ(print1(*parsed.verified), text);
+    };
+    const auto broken = [](const char* message, auto change) {
+        Arrays a;
+        change(a);
+        const auto found = errors(a.d);
+        EXPECT_NE(found.find(message), std::string::npos) << message << "\n" << found;
+    };
+    right([](Arrays&) {});
+    // The indices.
+    const char* element = "an element needs a path to an array of its type and an index for each";
+    broken(element, [](Arrays& a) { a.of(a.grid).operands.pop_back(); });
+    broken(element, [](Arrays& a) { a.of(a.grid).operands[1] = a.key; });
+    broken(element, [](Arrays& a) { a.of(a.grid).type = u2(9); });
+    broken(element, [](Arrays& a) { a.of(a.name).operands[0] = a.first; });
+    broken(element, [](Arrays& a) { a.of(a.name).path = {Arrays::at(0)}; });
+    const char* random = "a random variable needs a path to a rand field of its type";
+    broken(random, [](Arrays& a) { a.of(a.kid).selects = {0, 0}; });
+    broken(random, [](Arrays& a) { a.of(a.kid).selects = {1}; });
+    broken(random, [](Arrays& a) { a.of(a.kid).selects = {}; });
+    broken(random, [](Arrays& a) { a.of(a.kid).operands.push_back(a.first); });
+    broken(random, [](Arrays& a) { a.field(5).random = false; });
+    broken("only a place in the object tree has indices on its path",
+           [](Arrays& a) { a.of(ConstraintExprId{2}).selects = {1, 1}; });
+    // The loops.
+    const char* loop = "a loop needs a path to an array or a count of type int";
+    broken(loop, [](Arrays& a) { a.items()[1].loops[0].path = {Arrays::at(3)}; });
+    broken(loop, [](Arrays& a) { a.items()[3].loops[0].path = {Arrays::at(0)}; });
+    broken(loop, [](Arrays& a) { a.items()[2].loops = {{{Arrays::at(3)}}}; });
+    broken(loop, [](Arrays& a) { a.items()[1].loops[0].count = ConstraintExprId{1}; });
+    broken(loop, [](Arrays& a) { a.items()[3].loops[0].count = a.three; });
+    broken(loop, [](Arrays& a) { a.items()[1].loops[0].count = kNone; });
+    const char* variable = "a loop variable needs a loop of its type around its item";
+    broken(variable, [](Arrays& a) { a.items()[1].loops.pop_back(); });
+    broken(variable, [](Arrays& a) { a.items()[2].loops[0].path = {Arrays::at(5)}; });
+    broken(variable, [](Arrays& a) { a.items()[3].loops[0].path = {Arrays::at(4)}; });
+    broken(variable, [](Arrays& a) { a.items()[1].loops[1].count = a.second; });
+    right([](Arrays& a) { a.items()[1].loops[1].count = a.first; });
+    // The named values of an array of enumerations are of each element.
+    right(
+        [](Arrays& a) { a.set().domains = {kNone, a.items()[1].expr, a.items()[2].expr, kNone}; });
+    broken(variable, [](Arrays& a) { a.set().domains = {kNone, a.items()[2].expr, kNone, kNone}; });
+    // The order of elements at constant indices.
+    const auto order = [](Arrays& a, ConstraintExprId row, ConstraintExprId column) {
+        const auto before = a.place(Kind::Element, {Arrays::at(3)}, {row, column});
+        a.set().orders = {{before, ConstraintExprId{0}}};
+    };
+    right([&](Arrays& a) { order(a, a.three, a.three); });
+    broken("solve before names random-variable rows",
+           [&](Arrays& a) { order(a, a.three, a.first); });
+    broken("circular solve-before ordering", [&](Arrays& a) {
+        order(a, a.three, a.number(1));
+        const auto again = a.place(Kind::Element, {Arrays::at(3)}, {a.number(3), a.number(1)});
+        a.set().orders.push_back({ConstraintExprId{0}, again});
+    });
+    right([&](Arrays& a) {
+        order(a, a.three, a.number(1));
+        const auto other = a.place(Kind::Element, {Arrays::at(3)}, {a.three, a.number(0)});
+        a.set().orders.push_back({ConstraintExprId{0}, other});
+    });
+    // What can be random.
+    const char* what = "a rand field must be integral or a class handle, or an array";
+    broken(what, [](Arrays& a) { a.field(3).type = Type(TypeKind::Real); });
+    broken(what, [](Arrays& a) { a.field(3).type = u2(65); });
+    broken(what, [](Arrays& a) { a.field(4).dims = {{0, 1}}; });
+    broken(what, [](Arrays& a) {
+        a.d.types[a.field(4).type.detail.index()].value =
+            queueType(a.type(TypeEntryKind::Queue, u2(8)));
+    });
+    broken(what, [](Arrays& a) {
+        a.d.types[a.field(4).type.detail.index()].keyParts = {Arrays{}.string, u2(8)};
+    });
+    // The histories of cyclic elements.
+    const std::vector<ArrayDim> dims{{1, 0}, {-1, 1}};
+    right([&](Arrays& a) { a.cycle(1, u2(512), a.string, dims); });
+    right([](Arrays& a) {
+        a.cycle(2, assocType(a.type(TypeEntryKind::Assoc, u2(512), {a.string})),
+                assocType(a.type(TypeEntryKind::Assoc, a.string, {a.string})), {});
+    });
+    const char* history = "invalid cyclic variable or history field";
+    broken(history, [&](Arrays& a) { a.cycle(1, u2(256), a.string, dims); });
+    broken(history, [](Arrays& a) { a.cycle(1, u2(512), a.string, {{1, 0}}); });
+    broken(history, [&](Arrays& a) {
+        a.cycle(1, u2(512), a.string, dims);
+        a.d.classes[4].fields.back().dims.clear();
+    });
+    broken(history, [](Arrays& a) { a.cycle(3, u2(512), a.string, {{0, 1}}); });
+    broken(history, [](Arrays& a) { a.cycle(2, u2(512), a.string, {}); });
+    broken(history, [](Arrays& a) {
+        a.cycle(2, queueType(a.type(TypeEntryKind::Queue, u2(512))),
+                assocType(a.type(TypeEntryKind::Assoc, a.string, {a.string})), {});
+    });
+    broken(history, [](Arrays& a) {
+        a.cycle(2, assocType(a.type(TypeEntryKind::Assoc, u2(512), {a.string})),
+                assocType(a.type(TypeEntryKind::Assoc, a.string, {u2(8)})), {});
+    });
+}
+
+// The inline set of a call that names its variables (18.11).
 TEST(ClassSir, NamedVariablesVerifyAndRoundTrip) {
     // Field 0 is not rand; the class's block and the domain read it.
     const auto named = [](RandomFixture& f, std::vector<ClassFieldId> fields) {

@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "constraint_rows.h"
 #include "lowerer.h"
 #include "slang/ast/ASTVisitor.h"
 #include "slang/ast/expressions/CallExpression.h"
@@ -29,42 +30,12 @@ namespace kirimasim::front {
 
 using sir::Op;
 using sir::Operand;
-using Row = sir::ConstraintExprId;
-using RowKind = sir::ConstraintExpr::Kind;
 
 bool Lowerer::callsDesign(const ast::Expression& e) {
     bool found = false;
     auto visitor = ast::makeVisitor([&](auto& self, const ast::CallExpression& call) {
         found = found || !call.isSystemCall();
         self.visitDefault(call);
-    });
-    e.visit(visitor);
-    return found;
-}
-
-bool Lowerer::readsOutsideCalls(const ast::Expression& e, ConstraintScope& scope) {
-    bool found = false;
-    auto visitor = ast::makeVisitor([&](auto& self, const auto& node) {
-        using T = std::remove_cvref_t<decltype(node)>;
-        if (found) return;
-        if constexpr (std::is_same_v<T, ast::CallExpression>) {
-            if (!node.isSystemCall()) {
-                if (node.thisClass() != nullptr) node.thisClass()->visit(self);
-                return;
-            }
-            // The index of an element (7.12.4) is one of a loop.
-            if (node.getSubroutineName() == "index") return;
-        }
-        if constexpr (std::is_same_v<T, ast::NamedValueExpression>)
-            found = std::ranges::contains(scope.iterations, &node.symbol,
-                                          &ConstraintScope::Iteration::item);
-        if constexpr (std::is_base_of_v<ast::Expression, T>) {
-            const auto name = constraintName(node, scope);
-            found = found || (name && (name->handleMatch || name->random) &&
-                              (sir::isIntegral(name->type) || node.type->isUnpackedArray()));
-            if (found) return;
-        }
-        self.visitDefault(node);
     });
     e.visit(visitor);
     return found;
@@ -77,29 +48,37 @@ std::optional<Row> Lowerer::constraintInput(const ast::Expression& e, Constraint
     if (const auto item = iterationRow(e, scope)) return item;
     const auto* named = e.as_if<ast::NamedValueExpression>();
     if (named != nullptr)
-        for (const auto* loop : scope.loops)
-            if (&named->symbol == loop->loopDims.front().loopVar) return constraintRow(e, scope);
-    const auto random = [&](const ast::Expression& of) {
-        const auto name = constraintName(of, scope);
-        return name && (name->random || name->handleMatch);
-    };
-    if (e.type->isUnpackedArray()) {
-        // The handles of an array are of the state; their objects are chosen.
-        const auto* element = e.type->getArrayElementType();
-        if (element != nullptr && !element->isClass() && random(e))
-            constraintUnsupported(sl, "a random array that a function in a constraint reads whole");
-    } else if (random(e) && e.type->isIntegral()) {
-        return constraintRow(e, scope);
+        for (const auto& loop : scope.loops)
+            if (&named->symbol == loop.symbol) return loopRow(loop.variable);
+    if (const auto name = constraintName(e, scope);
+        name && (name->random || name->handleMatch || name->iterated) &&
+        !(scope.asState && name->handleMatch)) {
+        if (e.type->isIntegral()) return constraintRow(e, scope);
+        // Of the state, whichever object the handle holds.
+        const bool random =
+            name->random || std::ranges::any_of(name->others, &ConstraintName::random);
+        if (!random && !name->iterated) return {};
+        // A handle is of the state, and so are those of an array; what their
+        // objects hold is chosen. The function has no element of a reduction.
+        const ast::Type* leaf = e.type;
+        while (leaf->isUnpackedArray())
+            leaf = leaf->getArrayElementType();
+        if (!leaf->isClass() || name->iterated)
+            constraintUnsupported(sl, e.type->isUnpackedArray()
+                                          ? "a random array that a function in a constraint reads "
+                                            "whole"
+                                          : "a random value of this type that a function in a "
+                                            "constraint reads");
     }
-    if (const auto* select = e.as_if<ast::ElementSelectExpression>();
-        select != nullptr && e.type->isIntegral() && select->value().type->isUnpackedArray() &&
-        random(select->value()))
-        return constraintRow(e, scope);
     // The size of a random array, and its reductions (18.4, 18.5.7.2).
     if (const auto* call = e.as_if<ast::CallExpression>();
         call != nullptr && call->isSystemCall() && !call->arguments().empty() &&
-        call->arguments().front()->type->isUnpackedArray() && random(*call->arguments().front()))
-        return constraintRow(e, scope);
+        call->arguments().front()->type->isUnpackedArray() && !readsKeys(*call)) {
+        const auto name = constraintName(*call->arguments().front(), scope);
+        if (name && (name->random || name->handleMatch || name->iterated) &&
+            !(scope.asState && name->handleMatch))
+            return constraintRow(e, scope);
+    }
     if (scope.kind == ConstraintScope::Kind::Class || named == nullptr ||
         !findFrameVar(named->symbol))
         return {};
@@ -113,13 +92,7 @@ std::optional<Row> Lowerer::constraintInput(const ast::Expression& e, Constraint
     row.index = scope.argumentCount++;
     scope.arguments.push_back(
         {&e, {}, ConstraintScope::ArgumentKind::State, row.index, sir::kNone, {}});
-    return addConstraintRow(std::move(row));
-}
-
-Row Lowerer::addConstraintRow(sir::ConstraintExpr row) {
-    const Row id{static_cast<std::uint32_t>(design_.constraintExprs.size())};
-    design_.constraintExprs.push_back(std::move(row));
-    return id;
+    return addRow(design_, std::move(row));
 }
 
 // The object that `this` is in the expression: of the block in a class, and
@@ -139,22 +112,28 @@ std::optional<Row> Lowerer::constraintReceiver(ConstraintScope& scope, slang::So
         scope.arguments.push_back(
             {nullptr, {}, ConstraintScope::ArgumentKind::State, row.index, sir::kNone, self});
     }
-    scope.receiver = addConstraintRow(std::move(row));
+    scope.receiver = addRow(design_, std::move(row));
     return scope.receiver;
 }
 
 Row Lowerer::constraintCallRow(const ast::Expression& e, ConstraintScope& scope) {
     const auto sl = e.sourceRange.start();
     const auto type = typeOf(*e.type, sl);
-    if (!sir::isIntegral(type) || type.width == 0)
+    // A string can be the key of an associative array.
+    if (type.kind != sir::TypeKind::String && (!sir::isIntegral(type) || type.width == 0))
         constraintUnsupported(sl, "a value of this type in a constraint");
     if (type.width > 64) constraintUnsupported(sl, "a value wider than 64 bits in a constraint");
+    return constraintFunctionRow(e, type, scope, [&] { return coerce(lowerExpr(e), type, sl); });
+}
+
+// The inputs of a function that gives the value of the expression.
+Lowerer::ConstraintFunction Lowerer::constraintInputs(const ast::Expression& e,
+                                                      ConstraintScope& scope) {
+    const auto sl = e.sourceRange.start();
     ConstraintFunction function;
     if (const auto receiver = constraintReceiver(scope, sl)) function.operands.push_back(*receiver);
     function.method = !function.operands.empty();
-    // What can be invalid is checked first, inside out, but for a part that a
-    // condition can leave out: evaluating it is the function's own (18.5.12).
-    std::vector<const ast::Expression*> checks;
+    auto& checks = function.checks;
     auto visitor = ast::makeVisitor([&](auto& self, const auto& node) {
         using T = std::remove_cvref_t<decltype(node)>;
         if constexpr (std::is_base_of_v<ast::Expression, T>) {
@@ -181,7 +160,32 @@ Row Lowerer::constraintCallRow(const ast::Expression& e, ConstraintScope& scope)
                     checks = held;
                 return;
             } else {
+                if constexpr (std::is_same_v<T, ast::CallExpression>) {
+                    // The keys of an associative array are of the state: the
+                    // function reads the array, for them alone.
+                    if (readsKeys(node)) {
+                        const auto* array = node.arguments().front();
+                        if (const auto name = constraintName(*array, scope)) {
+                            for (const auto& of : name->indices)
+                                for (const auto& index : of)
+                                    if (index.selector != nullptr) index.selector->visit(self);
+                            for (const auto* access : checkedAccesses(*array))
+                                checks.push_back(access);
+                            for (const auto* argument : node.arguments().subspan(1))
+                                argument->visit(self);
+                            return;
+                        }
+                    }
+                }
+                const auto held = checks;
                 self.visitDefault(node);
+                if constexpr (std::is_same_v<T, ast::CallExpression>) {
+                    if (hasIterator(node)) {
+                        checks = held;
+                        for (const auto* access : checkedAccesses(*node.arguments().front()))
+                            checks.push_back(access);
+                    }
+                }
                 if (canBeInvalid(node)) checks.push_back(&node);
             }
         } else {
@@ -189,17 +193,68 @@ Row Lowerer::constraintCallRow(const ast::Expression& e, ConstraintScope& scope)
         }
     });
     e.visit(visitor);
-    const auto call = [&](const ConstraintFunction& made, sir::Type result, bool valid) {
-        sir::ConstraintExpr row;
-        row.kind = RowKind::Call;
-        row.type = result;
-        row.operands = made.operands;
-        row.subroutine = constraintFunction(e, made, checks, valid, scope);
-        return addConstraintRow(std::move(row));
-    };
-    if (checks.empty()) return call(function, type, false);
-    // The validity takes only the inputs that decide it: with none that is
-    // random it is known before anything is chosen, as that of a snapshot is.
+    return function;
+}
+
+Row Lowerer::functionCall(const ConstraintFunction& function, sir::Type result,
+                          const ConstraintScope& scope, slang::SourceLocation sl,
+                          slang::function_ref<Val()> gives) {
+    sir::ConstraintExpr row;
+    row.kind = RowKind::Call;
+    row.type = result;
+    row.operands = function.operands;
+    row.subroutine = constraintFunction(function, result, &scope, sl, gives);
+    return addRow(design_, std::move(row));
+}
+
+Row Lowerer::constraintFunctionRow(const ast::Expression& e, sir::Type type, ConstraintScope& scope,
+                                   slang::function_ref<Val()> body) {
+    const auto sl = e.sourceRange.start();
+    const auto function = constraintInputs(e, scope);
+    if (function.checks.empty()) return functionCall(function, type, scope, sl, body);
+    if (type.kind == sir::TypeKind::String)
+        constraintUnsupported(sl, "a string key that is read through a handle or an index");
+    const auto valid = validityRow(function, scope, sl);
+    sir::ConstraintExpr row;
+    row.kind = RowKind::Operation;
+    row.op = CO::CheckedState;
+    row.type = type;
+    row.operands = {functionCall(function, type, scope, sl, body), valid};
+    return addRow(design_, std::move(row));
+}
+
+// One that is read through a null handle or an invalid index names no object;
+// the state read through it meets the error itself (18.5.12).
+Row Lowerer::objectMatchRow(const ast::Expression& handle, ConstraintScope& scope) {
+    const auto sl = handle.sourceRange.start();
+    const auto bit = sir::u2(1);
+    const bool outer = std::exchange(scope.asState, true);
+    auto function = constraintInputs(handle, scope);
+    scope.asState = outer;
+    if (!scope.object) constraintUnsupported(sl, "a handle outside randomize() with");
+    const auto object = *scope.object;
+    sir::ConstraintExpr row;
+    row.kind = RowKind::Argument;
+    row.type = object.type;
+    row.index = scope.argumentCount++;
+    scope.arguments.push_back(
+        {nullptr, {}, ConstraintScope::ArgumentKind::State, row.index, sir::kNone, object});
+    const sir::FrameVarId var{static_cast<std::uint32_t>(function.operands.size())};
+    function.inputs.push_back(nullptr);
+    function.operands.push_back(addRow(design_, std::move(row)));
+    const auto same = functionCall(function, bit, scope, sl, [&] {
+        const auto held = emit(Op::Fload, object.type, {Operand::frame(var)}, sl);
+        return coerce(compareValues(Op::Eq, lowerExpr(handle), held, sl), bit, sl);
+    });
+    if (function.checks.empty()) return same;
+    return operation(design_, CO::BoolAnd, bit, {validityRow(function, scope, sl), same});
+}
+
+// The validity takes only the inputs that decide it: with none that is random
+// it is known before anything is chosen, as that of a snapshot is.
+Row Lowerer::validityRow(const ConstraintFunction& function, const ConstraintScope& scope,
+                         slang::SourceLocation sl) {
+    const auto& checks = function.checks;
     ConstraintFunction validity;
     validity.method = function.method;
     if (function.method) validity.operands.push_back(function.operands.front());
@@ -222,23 +277,33 @@ Row Lowerer::constraintCallRow(const ast::Expression& e, ConstraintScope& scope)
         validity.inputs.push_back(function.inputs[k]);
         validity.operands.push_back(function.operands[k + (function.method ? 1 : 0)]);
     }
-    const auto valid = call(validity, sir::u2(1), true);
-    sir::ConstraintExpr row;
-    row.kind = RowKind::Operation;
-    row.op = sir::ConstraintOp::CheckedState;
-    row.type = type;
-    row.operands = {call(function, type, false), valid};
-    return addConstraintRow(std::move(row));
+    return functionCall(validity, sir::u2(1), scope, sl, [&] { return accessesHold(checks, sl); });
 }
 
-// The function that gives the value of the expression for its inputs, or with
-// `valid`, whether what it reads through handles and indices is there.
-sir::SubroutineId Lowerer::constraintFunction(const ast::Expression& e,
-                                              const ConstraintFunction& function,
-                                              std::span<const ast::Expression* const> checks,
-                                              bool valid, const ConstraintScope& scope) {
-    const auto sl = e.sourceRange.start();
-    const auto result = valid ? sir::u2(1) : typeOf(*e.type, sl);
+Row Lowerer::stringOrderRow(Row left, Row right, slang::SourceLocation sl) {
+    ConstraintFunction function;
+    function.operands = {left, right};
+    function.inputs = {nullptr, nullptr};
+    const auto text = [&](std::uint32_t k) {
+        return emit(Op::Fload, sir::Type{sir::TypeKind::String, 0},
+                    {Operand::frame(sir::FrameVarId{k})}, sl);
+    };
+    sir::ConstraintExpr row;
+    row.kind = RowKind::Call;
+    row.type = sir::u2(1);
+    row.operands = function.operands;
+    row.subroutine = constraintFunction(function, row.type, nullptr, sl, [&] {
+        const auto first = text(0), second = text(1);
+        return coerce(compareValues(Op::Lt, first, second, sl), sir::u2(1), sl);
+    });
+    return addRow(design_, std::move(row));
+}
+
+// The function of the inputs that returns what the body gives.
+sir::SubroutineId Lowerer::constraintFunction(const ConstraintFunction& function, sir::Type result,
+                                              const ConstraintScope* scope,
+                                              slang::SourceLocation sl,
+                                              slang::function_ref<Val()> body) {
     const auto id = static_cast<sir::SubroutineId>(design_.subroutines.size());
     sir::Subroutine made;
     made.name = b_.scope + ".$constraint" + std::to_string(id.index());
@@ -259,7 +324,8 @@ sir::SubroutineId Lowerer::constraintFunction(const ast::Expression& e,
             made.classOwner = type.object;
             made.classRole = sir::ClassRole::Method;
         } else {
-            held[function.inputs[k - (function.method ? 1 : 0)]] = {var, type};
+            const auto* input = function.inputs[k - (function.method ? 1 : 0)];
+            if (input != nullptr) held[input] = {var, type};
         }
     }
     design_.subroutines.push_back(std::move(made));
@@ -272,15 +338,16 @@ sir::SubroutineId Lowerer::constraintFunction(const ast::Expression& e,
     b_.sub = id;
     b_.scale = saved.scale;
     b_.scope = saved.scope;
-    if (scope.kind == ConstraintScope::Kind::Class && scope.thisVar != nullptr)
-        b_.frameVars[scope.thisVar] = sir::FrameVarId{0};
+    if (scope != nullptr && scope->kind == ConstraintScope::Kind::Class &&
+        scope->thisVar != nullptr)
+        b_.frameVars[scope->thisVar] = sir::FrameVarId{0};
     const auto restore = [&] {
         b_ = std::move(saved);
         substitutions_.swap(substituted);
         heldValues_.swap(held);
     };
     try {
-        const auto value = valid ? accessesHold(checks, sl) : coerce(lowerExpr(e), result, sl);
+        const auto value = body();
         terminate(Op::Ret, {value.op}, sl);
         finishLexical();
     } catch (...) {

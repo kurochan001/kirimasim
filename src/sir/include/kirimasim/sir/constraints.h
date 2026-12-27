@@ -19,6 +19,9 @@ namespace kirimasim::sir {
 bool randomFieldType(Type t);
 /// An element type of a random array: integral of at most 64 bits, or a class handle.
 bool randomArrayElement(Type t);
+/// Whether a constraint can name the elements of an associative array of this
+/// row: by one index, a string or an integral value of at most 64 bits.
+bool constraintKey(const TypeEntry& row);
 /// The endpoints are numbered variable identities. Every active ordering must be acyclic (18.5.9).
 bool validConstraintOrdering(std::size_t variables,
                              std::span<const std::pair<std::uint32_t, std::uint32_t>> edges);

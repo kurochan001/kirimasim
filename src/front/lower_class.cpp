@@ -234,7 +234,8 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
                                       std::move(leafDims), declared,
                                       property.flags.has(ast::VariableFlags::Const),
                                       property.getInitializer() != nullptr || l.initialized ||
-                                          leaf.getCanonicalType().isEvent()});
+                                          leaf.getCanonicalType().isEvent(),
+                                      random && l.random != ast::RandMode::None});
                 }
                 const sir::ClassFieldId first{
                     id, static_cast<std::uint32_t>(design_.classes[id.index()].fields.size())};

@@ -338,12 +338,16 @@ struct Leaf {
     /// When initialized, that it is the default value of a union's own type
     /// (7.3) and no enclosing declaration that gives the value.
     bool own = false;
+    /// Whether the leaf is random in a structure that is, and how: every member
+    /// on the way to it is declared rand, or the last one randc (18.4).
+    ast::RandMode random = ast::RandMode::Rand;
 };
 /// The leaves of a type, in declaration order (SIR_SPEC.md 4.2). `value` is
 /// the constant that an enclosing member declaration gives `t`, if any.
 void structLeaves(const ast::Type& t, const std::string& prefix, std::vector<Leaf>& out,
                   const std::vector<sir::ArrayDim>& outer = {}, bool initialized = false,
-                  const slang::ConstantValue* value = nullptr);
+                  const slang::ConstantValue* value = nullptr,
+                  ast::RandMode random = ast::RandMode::Rand);
 /// The element type of a fixed-size unpacked array (of any dimensions), its
 /// dimensions added to `dims` outermost first; any other type is itself.
 const ast::Type& arrayElement(const ast::Type& type, std::vector<sir::ArrayDim>& dims);
@@ -584,8 +588,10 @@ public:
     void reportConstraintUnsupported(slang::SourceLocation sl, std::string_view what);
     [[noreturn]] void constraintUnsupported(slang::SourceLocation sl, std::string_view what);
     /// What keeps a property from being a random variable, or nothing.
-    static std::string_view randomLimit(const ast::ClassPropertySymbol& property);
-    /// Whether a rand property is in the first slice; notes it otherwise.
+    std::string_view randomLimit(const ast::ClassPropertySymbol& property);
+    /// Whether a random variable can have values of the type.
+    static bool randomValue(const sir::Type& type);
+    /// Whether a rand property can be a random variable; notes it otherwise.
     bool randomProperty(const ast::ClassPropertySymbol& property, sir::ClassId owner);
     /// A construct outside the first slice in a class, reported when the
     /// class's randomization is reached (ensureConstraintBlocks), so that
@@ -609,6 +615,38 @@ public:
                                             slang::SourceLocation sl);
     void captureLoopState(const StateField& state, sir::ClassId owner, const Val& object,
                           slang::SourceLocation sl);
+    /// A loop variable of an item of a constraint: its number and type, and
+    /// for a loop that counts the elements of a range, that range.
+    struct LoopVariable {
+        std::uint32_t number = 0;
+        sir::Type type;
+        std::optional<slang::ConstantRange> range;
+    };
+    /// An index of a place: an expression, or a loop variable if it has none.
+    struct ConstraintIndex {
+        const ast::Expression* selector = nullptr;
+        LoopVariable variable;
+    };
+    /// What a name in a constraint is: a field path from the randomized
+    /// object (through rand handles), with the indices of each field, or the
+    /// k-th variable of std::randomize.
+    struct ConstraintName {
+        std::vector<sir::ClassFieldId> path;
+        std::vector<std::vector<ConstraintIndex>> indices;   ///< One entry for each field.
+        const ast::ClassPropertySymbol* property = nullptr;  ///< That of the last field.
+        std::optional<std::uint32_t> variable;
+        /// Inline: the row holding `handle == object` for this path.
+        std::optional<sir::ConstraintExprId> handleMatch;
+        bool random = false;
+        bool iterated = false;  ///< Of the element of a reduction.
+        sir::Type type;
+        /// Inline: what the name is when that handle is of another object: the
+        /// next handle on the way can be that of the randomized object.
+        std::vector<ConstraintName> others;
+
+        bool indexed() const;
+        bool selectsOnTheWay() const;
+    };
     /// How the names of a constraint resolve, and where its rows go.
     struct ConstraintScope {
         enum class Kind : std::uint8_t { Class, Inline, Variables } kind = Kind::Class;
@@ -635,7 +673,16 @@ public:
         std::optional<Val> object;
         std::vector<std::pair<const ast::Expression*, sir::ConstraintExprId>> handleMatches;
         std::vector<sir::ConstraintOrder> orders;
-        std::vector<const ast::ForeachConstraint*> loops;
+        /// The variables of the foreach around the expression, outermost first,
+        /// and the loop that each of them has in the item.
+        struct Loop {
+            const ast::Symbol* symbol;
+            LoopVariable variable;
+            /// The foreach over a whole array, which a snapshot of the state
+            /// goes over too.
+            const ast::ForeachConstraint* simple = nullptr;
+        };
+        std::vector<Loop> loops;
         std::vector<sir::ConstraintLoop> loopPaths;
         std::vector<StateField> inlineStates;
         std::vector<sir::ClassFieldId> named;  ///< Inline: the call's variables (18.11).
@@ -645,32 +692,64 @@ public:
         /// (18.5.7.2): the iterator, and the element that it stands for.
         struct Iteration {
             const ast::Symbol* item;
-            std::vector<sir::ClassFieldId> path;
-            sir::Type element;
-            std::uint32_t loop;  ///< The number of its loop variable.
+            ConstraintName element;
+            LoopVariable variable;
         };
         std::vector<Iteration> iterations;
+        /// Whether a function reads what a handle leads to as of the state,
+        /// for when it is not that of the randomized object (18.7).
+        bool asState = false;
         /// The row of `this` for the functions of the constraints (18.5.11).
         std::optional<sir::ConstraintExprId> receiver;
     };
     void captureArguments(const ConstraintScope& scope, const std::optional<Val>& object,
                           std::vector<sir::Operand>& operands, slang::SourceLocation sl);
-    /// What a name in a constraint is: a field path from the randomized
-    /// object (through rand handles) or the k-th variable of std::randomize.
-    struct ConstraintName {
-        std::vector<sir::ClassFieldId> path;
-        std::optional<std::uint32_t> variable;
-        /// Inline: the row holding `handle == object` for this path.
-        std::optional<sir::ConstraintExprId> handleMatch;
-        bool random = false;
-        sir::Type type;
-    };
+    // The names in constraints and their loops, in lower_constraint_names.cpp.
     std::optional<ConstraintName> constraintName(const ast::Expression& e, ConstraintScope& scope);
+    void describe(ConstraintName& name, const ast::Type& type, const ConstraintScope& scope) const;
+    sir::ConstraintExprId indexRow(const ConstraintIndex& index, std::optional<sir::Type> key,
+                                   ConstraintScope& scope);
+    sir::ConstraintExprId placeRow(const ConstraintName& name, sir::ConstraintExpr::Kind kind,
+                                   ConstraintScope& scope);
+    sir::ConstraintExprId valueRow(const ConstraintName& name, ConstraintScope& scope);
+    sir::ConstraintExprId loopRow(const LoopVariable& variable);
+    static std::uint32_t nextLoop(const ConstraintScope& scope);
+    std::pair<sir::ConstraintLoop, LoopVariable> dimensionLoop(const ConstraintName& name,
+                                                               std::uint32_t number,
+                                                               ConstraintScope& scope,
+                                                               slang::SourceLocation sl);
+    std::size_t enterForeach(const ast::ForeachConstraint& f, ConstraintScope& scope,
+                             slang::SourceLocation sl);
+    sir::ConstraintExprId dynamicSizeRow(const ast::ForeachConstraint& f, std::size_t dimension,
+                                         ConstraintScope& scope, slang::SourceLocation sl);
+    sir::ConstraintExprId precedesRow(std::span<const LoopVariable> before,
+                                      std::span<const LoopVariable> after,
+                                      slang::SourceLocation sl);
+    std::pair<sir::ConstraintExprId, sir::ConstraintExprId>
+    sliceRows(const ast::RangeSelectExpression& slice, ConstraintScope& scope,
+              slang::SourceLocation sl);
+    sir::ConstraintExprId fieldDomain(sir::ClassFieldId field, const ast::Type& type,
+                                      slang::SourceLocation sl);
+    static bool readsKeys(const ast::CallExpression& call);
+    static bool hasIterator(const ast::CallExpression& call);
+    sir::ConstraintExprId matchedRow(
+        const ConstraintName& name, sir::ConstraintExprId otherwise,
+        slang::function_ref<sir::ConstraintExprId(const ConstraintName&)> made);
+    std::optional<sir::ConstraintExprId> sizeRow(const ast::CallExpression& call,
+                                                 ConstraintScope& scope);
+    static bool snapshotOf(const ast::Expression& e, std::uint32_t loop,
+                           const ConstraintScope& scope);
+    bool integralOperation(const ast::Expression& e);
+    sir::ConstraintExprId movingSelectRow(const ast::Expression& e, const ast::Expression& value,
+                                          const ast::Expression& index, std::int64_t offset,
+                                          ConstraintScope& scope);
+    static bool readsIteration(const ast::Expression& e, const ConstraintScope& scope);
     std::optional<sir::ConstraintExprId> constraintHandleMatch(const ast::Expression& handle,
                                                                ConstraintScope& scope);
-    std::optional<std::uint32_t> loopRead(const ast::Expression& e, const ConstraintScope& scope);
-    /// The value of the iterator of an array reduction, or of its index;
-    /// nothing for any other expression.
+    /// The loops of foreach whose variables an expression reads.
+    static std::vector<std::uint32_t> loopsRead(const ast::Expression& e,
+                                                const ConstraintScope& scope);
+    /// The index of the element of an array reduction, or nothing.
     std::optional<sir::ConstraintExprId> iterationRow(const ast::Expression& e,
                                                       const ConstraintScope& scope);
     /// An array reduction method over an array of the object (18.5.7.2).
@@ -680,8 +759,22 @@ public:
     std::pair<sir::ConstraintExprId, sir::ConstraintExprId>
     rangeRows(const ast::ValueRangeExpression& range, sir::ConstraintExprId subject,
               ConstraintScope& scope);
-    bool readsRandom(const ast::Expression& e, ConstraintScope& scope);
-    bool namedRandom(const ast::ClassPropertySymbol& property, const ConstraintScope& scope) const;
+    /// Whether an expression reads a random variable; or with `outsideCalls`,
+    /// one that is no argument of a function of the design, or an element of a
+    /// reduction.
+    bool readsRandom(const ast::Expression& e, ConstraintScope& scope, bool outsideCalls = false);
+    bool namedRandom(sir::ClassFieldId field, const ast::ClassPropertySymbol& property,
+                     const ConstraintScope& scope) const;
+    /// The fields of a property that a random variable can be: itself, or the
+    /// members of an unpacked structure that are declared rand, each with its
+    /// type (18.4).
+    struct RandomLeaf {
+        sir::ClassFieldId field;
+        const ast::Type* type;
+        bool cyclic;
+    };
+    std::vector<RandomLeaf> randomLeaves(const ast::ClassPropertySymbol& property) const;
+    void declareCycle(sir::ClassDescriptor& cls, const RandomLeaf& leaf, slang::SourceLocation sl);
     /// Notes the properties that a call of randomize() names and that are not rand.
     void discoverNamedVariables(const ast::CallExpression& call);
     /// Checks a constraint of a class's block for what slang does not
@@ -711,20 +804,37 @@ public:
         bool method = false;
         std::vector<const ast::Expression*> inputs;
         std::vector<sir::ConstraintExprId> operands;
+        /// What can be invalid is checked first, inside out, but for a part that
+        /// a condition can leave out: evaluating it is the function's own
+        /// (18.5.12).
+        std::vector<const ast::Expression*> checks;
     };
+    ConstraintFunction constraintInputs(const ast::Expression& e, ConstraintScope& scope);
+    sir::ConstraintExprId functionCall(const ConstraintFunction& function, sir::Type result,
+                                       const ConstraintScope& scope, slang::SourceLocation sl,
+                                       slang::function_ref<Val()> gives);
+    sir::ConstraintExprId validityRow(const ConstraintFunction& function,
+                                      const ConstraintScope& scope, slang::SourceLocation sl);
     static bool callsDesign(const ast::Expression& e);
-    /// Whether it reads a random variable that is no argument of one.
-    bool readsOutsideCalls(const ast::Expression& e, ConstraintScope& scope);
     std::optional<sir::ConstraintExprId> constraintInput(const ast::Expression& e,
                                                          ConstraintScope& scope);
     std::optional<sir::ConstraintExprId> constraintReceiver(ConstraintScope& scope,
                                                             slang::SourceLocation sl);
     sir::ConstraintExprId constraintCallRow(const ast::Expression& e, ConstraintScope& scope);
-    sir::SubroutineId constraintFunction(const ast::Expression& e,
-                                         const ConstraintFunction& function,
-                                         std::span<const ast::Expression* const> checks, bool valid,
-                                         const ConstraintScope& scope);
-    sir::ConstraintExprId addConstraintRow(sir::ConstraintExpr row);
+    /// The row of what `body` gives for an expression, once what the
+    /// expression reads through handles and indices is there.
+    sir::ConstraintExprId constraintFunctionRow(const ast::Expression& e, sir::Type type,
+                                                ConstraintScope& scope,
+                                                slang::function_ref<Val()> body);
+    /// Whether a handle that only a run can select is that of the randomized
+    /// object.
+    sir::ConstraintExprId objectMatchRow(const ast::Expression& handle, ConstraintScope& scope);
+    /// Whether one string is before another.
+    sir::ConstraintExprId stringOrderRow(sir::ConstraintExprId left, sir::ConstraintExprId right,
+                                         slang::SourceLocation sl);
+    sir::SubroutineId constraintFunction(const ConstraintFunction& function, sir::Type result,
+                                         const ConstraintScope* scope, slang::SourceLocation sl,
+                                         slang::function_ref<Val()> body);
     /// Whether an expression reads through a handle or an index, so that
     /// there can be nothing to read (18.5.12).
     static bool canBeInvalid(const ast::Expression& e);

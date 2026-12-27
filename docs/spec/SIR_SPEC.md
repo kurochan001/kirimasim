@@ -730,6 +730,16 @@ The hooks of such a call are three virtual methods more, made only where a call 
 
 The verifier checks the operator and the types of `Reduce`, the loops that a row can read, that a `dist` has one `default` at most, with constant bounds, that only a soft item has `guards` and that they are implications, that `disables` is a random row without `soft`, and the type of `offSlot`. The fields are written only when they are set, so existing documents keep their bytes.
 
+**Random arrays of any shape and structures (approved 2026-12-27; RANDOMIZE_SPEC under this name).** A random field can have any number of dimensions, or be an associative array with one key part, a string or an integral value of at most 64 bits. A member of a structure is a field as any other (4.2) and has the flag `rand` by itself.
+
+- **Places.** An `Element` row has an index row for each dimension. A path can go through arrays of handles: then the optional field `selects` of a `Random`, `Field`, `Size` or `Element` row gives, for each field of the path, how many of the operands, in order, are its indices. An index of an associative array has the type of the key. The verifier checks the number and the types of the indices, and that each field on the way holds handles that can be random.
+- **Loops.** A loop of an item names an array of one dimension, a container or an associative array, or has instead of the path the optional row `count`, of type `s2<32>`: the loop then runs from 0 below it. The row can read the loops outside its own, and the size of a random array. `front` writes the loops over the dimensions of other arrays so, and computes each index from the bound on the left. `Reduce` can have the count as a second operand in place of its path. A `Loop` row has the type `s2<32>`, or that of the key.
+- **Strings** stand only as the indices of an associative array, given by a `Loop` or a `Call`, and as operands of a `Call`.
+- **Domains.** The condition of a variable that is an array reads the indices of the element as the `Loop` rows from 0.
+- **Cyclic history.** The two hidden fields of an array of fixed size have its dimensions. Those of a dynamic array or a queue are queues with the history and the text of each element, and those of an associative array are associative arrays with its key.
+
+The fields `selects` and `count` are written only when they are set, so existing documents keep their bytes.
+
 ### 5.12 Assertion sites (approved 2026-12-05)
 
 The sites of the assertion control tasks (ASSERTION_COVERAGE_SPEC, "Assertion control"), added to format 1 by the rule of section 1:

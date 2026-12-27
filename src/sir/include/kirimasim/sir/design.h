@@ -1360,9 +1360,12 @@ struct ConstraintExpr {
         Slot,       ///< a static variable
         Operation,  ///< `op` over `operands`
         Size,       ///< the size of the array at `path` (int; RANDOMIZE_SPEC, second slice)
-        Element,    ///< array element at index operands[0]; optional state presence bit operands[1]
-        Loop,       ///< loop variable `index` of the item's loops, outermost first (int)
-        Reduce,  ///< `op` over operands[0] for each element of `path`, as Loop `index` (18.5.7.2)
+        Element,    ///< array element at the indices `operands`, one for each dimension, and
+                    ///< an optional state presence bit after them
+        Loop,       ///< loop variable `index` of the item's loops, outermost first: int, or the
+                    ///< key of an associative array
+        Reduce,  ///< `op` over operands[0] for each element of `path`, as Loop `index` (18.5.7.2);
+                 ///< without a path, for each count from 0 below operands[1]
         Call,    ///< the value that `subroutine` returns for `operands` (18.5.11)
     };
     Kind kind = Kind::Constant;
@@ -1379,14 +1382,21 @@ struct ConstraintExpr {
     /// range is the whole type and holds the values that no other item has.
     std::vector<std::uint32_t> spread;
     SubroutineId subroutine = kNone;  ///< Call: a function of input arguments.
+    /// Random, Field, Size, Element: how many of the operands, in order, are
+    /// the indices of each field of the path. Empty when no field but the last
+    /// has any.
+    std::vector<std::uint32_t> selects;
 };
 
 /// An item of a constraint block: a condition, soft or not; among soft
 /// items a higher priority wins (18.5.13).
 /// A foreach (18.5.7.1): the item is bound once for each index of the
-/// array at `path`, a random array or an array of the state.
+/// array at `path`, a random array or an array of the state, or without a
+/// path for each count from 0 below `count`, a row that no variable but the
+/// size of an array decides and that can read the loops outside it.
 struct ConstraintLoop {
     std::vector<ClassFieldId> path;
+    ConstraintExprId count = kNone;
 };
 struct ConstraintItem {
     ConstraintExprId expr = kNone;
@@ -1434,7 +1444,8 @@ struct ConstraintSet {
     std::vector<ClassFieldId> fields;
     /// Per random variable (of variables, of fields, or of the references), a
     /// condition row that holds while the variable is active, or kNone: the
-    /// named values of an enumeration (18.3). Empty when there is none.
+    /// named values of an enumeration (18.3). Empty when there is none. That of
+    /// an array holds for each element, whose indices are its loop variables.
     std::vector<ConstraintExprId> domains;
     /// A variable set: the type of each referenced variable.
     std::vector<Type> variableTypes;

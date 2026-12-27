@@ -603,12 +603,13 @@ bool hasEventLeaves(const ast::Type& t) {
 
 void structLeaves(const ast::Type& t, const std::string& prefix, std::vector<Leaf>& out,
                   const std::vector<sir::ArrayDim>& outer, bool initialized,
-                  const slang::ConstantValue* value) {
+                  const slang::ConstantValue* value, ast::RandMode random) {
     // An array of structures adds its dimensions to every leaf of the
     // structure (SIR_SPEC.md 4.2).
     if (!recordElement(t).has_value()) {
         const bool own = !initialized && hasMemberDefaults(t);  // of a union (7.3)
-        out.push_back({prefix, &t, outer, initialized || own, initialized ? value : nullptr, own});
+        out.push_back(
+            {prefix, &t, outer, initialized || own, initialized ? value : nullptr, own, random});
         return;
     }
     std::vector<sir::ArrayDim> dims = outer;
@@ -635,8 +636,10 @@ void structLeaves(const ast::Type& t, const std::string& prefix, std::vector<Lea
             member = known ? &value->elements()[k] : nullptr;
         else if (init != nullptr && init->getConstant() != nullptr && !init->getConstant()->bad())
             member = init->getConstant();
+        const auto declared = f.field != nullptr ? f.field->randMode : ast::RandMode::None;
         structLeaves(f.getType(), prefix + "." + std::string(f.name()), out, dims,
-                     initialized || init != nullptr, member);
+                     initialized || init != nullptr, member,
+                     random == ast::RandMode::None ? random : declared);
     }
 }
 
