@@ -1724,7 +1724,6 @@ TEST(ClassSir, PlacesInRandomArraysNeedTheirIndicesAndLoops) {
     // What can be random.
     const char* what = "a rand field must be integral or a class handle, or an array";
     broken(what, [](Arrays& a) { a.field(3).type = Type(TypeKind::Real); });
-    broken(what, [](Arrays& a) { a.field(3).type = u2(65); });
     broken(what, [](Arrays& a) { a.field(4).dims = {{0, 1}}; });
     broken(what, [](Arrays& a) {
         a.d.types[a.field(4).type.detail.index()].value =

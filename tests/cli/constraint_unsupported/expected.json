@@ -300,68 +300,131 @@
    "errors": [],
    "stdout": "0\n"
   },
-  "wide_expression_derived": {
+  "wide_distribution_derived": {
    "errors": [
     {
      "column": 18,
      "line": 7,
-     "message": "unsupported: an expression wider than 64 bits in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+     "message": "unsupported: a distribution over more than 64 bits (not implemented yet) [kirima-constraint-unsupported]"
     }
    ]
+  },
+  "wide_distribution_handle": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: a distribution over more than 64 bits (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "wide_distribution_member": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: a distribution over more than 64 bits (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "wide_distribution_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "wide_expression_derived": {
+   "errors": [],
+   "stdout": ""
   },
   "wide_expression_handle": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 7,
-     "message": "unsupported: an expression wider than 64 bits in a constraint (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "wide_expression_member": {
-   "errors": [
-    {
-     "column": 18,
-     "line": 7,
-     "message": "unsupported: an expression wider than 64 bits in a constraint (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "wide_expression_unreached": {
    "errors": [],
    "stdout": "0\n"
   },
-  "wide_variable_derived": {
+  "wide_list_derived": {
    "errors": [
     {
-     "column": 19,
-     "line": 6,
-     "message": "unsupported: rand variable wider than 64 bits (not implemented yet) [kirima-constraint-unsupported]"
+     "column": 18,
+     "line": 8,
+     "message": "unsupported: set membership in an array of values of more than 64 bits (not implemented yet) [kirima-constraint-unsupported]"
     }
    ]
+  },
+  "wide_list_handle": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 8,
+     "message": "unsupported: set membership in an array of values of more than 64 bits (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "wide_list_member": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 8,
+     "message": "unsupported: set membership in an array of values of more than 64 bits (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "wide_list_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "wide_product_derived": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: a product, quotient or remainder of more than 64 bits in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "wide_product_handle": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: a product, quotient or remainder of more than 64 bits in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "wide_product_member": {
+   "errors": [
+    {
+     "column": 18,
+     "line": 7,
+     "message": "unsupported: a product, quotient or remainder of more than 64 bits in a constraint (not implemented yet) [kirima-constraint-unsupported]"
+    }
+   ]
+  },
+  "wide_product_unreached": {
+   "errors": [],
+   "stdout": "0\n"
+  },
+  "wide_variable_derived": {
+   "errors": [],
+   "stdout": ""
   },
   "wide_variable_handle": {
-   "errors": [
-    {
-     "column": 19,
-     "line": 6,
-     "message": "unsupported: rand variable wider than 64 bits (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "wide_variable_member": {
-   "errors": [
-    {
-     "column": 19,
-     "line": 6,
-     "message": "unsupported: rand variable wider than 64 bits (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "wide_variable_unreached": {
    "errors": [],
    "stdout": "0\n"
   }
  },
- "generator": "gen_constraint_unsupported_matrix.py@6"
+ "generator": "gen_constraint_unsupported_matrix.py@7"
 }

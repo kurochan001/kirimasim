@@ -146,11 +146,6 @@ TEST(RandomFront, ConstraintCallsKeepTheirUnsupportedDiagnostic) {
     EXPECT_NE(unsupported.diagnostics.find("a call to $countbits in a constraint"),
               std::string::npos)
         << unsupported.diagnostics;
-    const auto tooWide = compile(program("$countones({64'd0, a})"));
-    EXPECT_FALSE(tooWide.success);
-    EXPECT_NE(tooWide.diagnostics.find("an expression wider than 64 bits in a constraint"),
-              std::string::npos)
-        << tooWide.diagnostics;
 }
 
 // SIR_SPEC.md 5.11, "Values of more than 64 bits": the words of a value are
