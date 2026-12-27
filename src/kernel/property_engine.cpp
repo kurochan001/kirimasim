@@ -4,7 +4,6 @@
 #include "kirimasim/kernel/property_engine.h"
 
 #include <algorithm>
-#include <tuple>
 #include <utility>
 
 namespace kirimasim::kernel {
@@ -34,16 +33,36 @@ std::uint64_t addWeights(std::uint64_t x, std::uint64_t y) { return std::min(x +
 std::uint64_t mulWeights(std::uint64_t x, std::uint64_t y) {
     return x != 0 && y > kWeightCap / x ? kWeightCap : std::min(x * y, kWeightCap);
 }
+/// A hash of numbers, for RowIndex.
+class Hash {
+public:
+    Hash& operator<<(std::uint64_t x) {
+        state_ = (state_ ^ x) * 0x9E3779B97F4A7C15U;
+        state_ ^= state_ >> 32;
+        return *this;
+    }
+    template <typename T> Hash& operator<<(const std::vector<T>& list) {
+        *this << list.size();
+        for (const auto x : list)
+            *this << x;
+        return *this;
+    }
+    std::uint32_t value() const { return static_cast<std::uint32_t>(state_); }
+
+private:
+    std::uint64_t state_ = 0;
+};
 }  // namespace
 
-bool PropertyEngine::Node::operator<(const Node& o) const {
-    return std::tie(kind, a, b, pred, flag, lo, hi, env, clock, list, weights) <
-           std::tie(o.kind, o.a, o.b, o.pred, o.flag, o.lo, o.hi, o.env, o.clock, o.list,
-                    o.weights);
-}
-
 std::uint32_t PropertyEngine::make(Node n) {
-    if (const auto found = unique_.find(n); found != unique_.end()) return found->second;
+    const auto pair = [](std::uint32_t x, std::uint32_t y) { return std::uint64_t{x} << 32 | y; };
+    const auto hash =
+        (Hash{} << (static_cast<std::uint64_t>(n.kind) << 1 | (n.flag ? 1 : 0)) << pair(n.a, n.b)
+                << pair(n.pred, n.env) << n.clock << n.lo << n.hi << n.list << n.weights)
+            .value();
+    if (const auto found = unique_.find(hash, [&](auto row) { return nodes_[row] == n; });
+        found != RowIndex::kNone)
+        return found;
     const auto id = static_cast<std::uint32_t>(nodes_.size());
     bool null = false;
     switch (n.kind) {
@@ -61,9 +80,9 @@ std::uint32_t PropertyEngine::make(Node n) {
         case Kind::SRep: null = n.lo == 0 || nullable_[n.a]; break;
         default: break;
     }
-    nodes_.push_back(n);
+    nodes_.push_back(std::move(n));
     nullable_.push_back(null);
-    unique_.emplace(std::move(n), id);
+    unique_.add(hash, id);
     return id;
 }
 
@@ -440,8 +459,7 @@ std::uint64_t PropertyEngine::flowFrom(std::uint64_t in, std::uint32_t code) {
 // Code begun with context env.
 std::uint32_t PropertyEngine::start(std::uint32_t code, std::uint32_t env) {
     if (!locals_) return code;
-    const auto key = std::pair{code, env};
-    if (const auto found = started_.find(key); found != started_.end()) return found->second;
+    if (const auto* found = findStarted(code, env)) return found->node;
     const Node n = nodes_[code];
     std::uint32_t r = code;
     switch (n.kind) {
@@ -503,7 +521,7 @@ std::uint32_t PropertyEngine::start(std::uint32_t code, std::uint32_t env) {
         case Kind::SScope: r = scoped(n.lo, env, start(n.a, narrow(env, ~n.lo))); break;
         default: break;  // SEmpty
     }
-    started_.emplace(key, r);
+    keepStarted(code, env, r);
     return r;
 }
 
@@ -511,8 +529,7 @@ std::uint32_t PropertyEngine::start(std::uint32_t code, std::uint32_t env) {
 // consequent of an implication begins with each match of its antecedent.
 std::uint32_t PropertyEngine::startProperty(std::uint32_t code, std::uint32_t env) {
     if (!locals_ || isConst(code)) return code;
-    const auto key = std::pair{code, env};
-    if (const auto found = started_.find(key); found != started_.end()) return found->second;
+    if (const auto* found = findStarted(code, env)) return found->node;
     const Node n = nodes_[code];
     const auto p = [&](std::uint32_t c) { return startProperty(c, env); };
     Node m = n;
@@ -565,16 +582,32 @@ std::uint32_t PropertyEngine::startProperty(std::uint32_t code, std::uint32_t en
             break;
         default: break;
     }
-    started_.emplace(key, r);
+    keepStarted(code, env, r);
     return r;
 }
 
 std::uint32_t PropertyEngine::intern(std::vector<std::uint64_t> words) {
-    if (const auto found = envIds_.find(words); found != envIds_.end()) return found->second;
+    const auto hash = (Hash{} << words).value();
+    if (const auto found = envIds_.find(hash, [&](auto row) { return envs_[row] == words; });
+        found != RowIndex::kNone)
+        return found;
     const auto id = static_cast<std::uint32_t>(envs_.size());
-    envs_.push_back(words);
-    envIds_.emplace(std::move(words), id);
+    envs_.push_back(std::move(words));
+    envIds_.add(hash, id);
     return id;
+}
+
+const PropertyEngine::Started* PropertyEngine::findStarted(std::uint32_t code,
+                                                           std::uint32_t env) const {
+    const auto found = startedIds_.find((Hash{} << code << env).value(), [&](auto row) {
+        return started_[row].code == code && started_[row].env == env;
+    });
+    return found == RowIndex::kNone ? nullptr : &started_[found];
+}
+
+void PropertyEngine::keepStarted(std::uint32_t code, std::uint32_t env, std::uint32_t node) {
+    startedIds_.add((Hash{} << code << env).value(), static_cast<std::uint32_t>(started_.size()));
+    started_.push_back({code, env, node});
 }
 
 // env without the locals outside `keep`.
@@ -1206,8 +1239,7 @@ std::optional<PropertyEngine> PropertyEngine::compile(std::span<const PropertyNo
         e.offsets_.push_back(static_cast<std::uint32_t>(words));
         words += 2 * std::size_t{c};
     }
-    e.envs_.emplace_back(words, 0);
-    e.envIds_.emplace(e.envs_[0], 0);
+    e.intern(std::vector<std::uint64_t>(words, 0));  // Context 0.
     const auto constant = [&](Kind k) {
         Node n;
         n.kind = k;
@@ -1907,6 +1939,7 @@ void PropertyEngine::collect() {
         if (live[node]) states.emplace(renumber[node], number);
     states_ = std::move(states);
     started_.clear();
+    startedIds_.clear();
     flows_.clear();
     flowKnown_.clear();
     nulls_.clear();

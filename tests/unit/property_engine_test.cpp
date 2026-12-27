@@ -47,6 +47,33 @@ std::string why(std::string_view text, std::uint32_t predicates, std::uint32_t l
     return error;
 }
 
+// The index gives the row whose content is asked for, also among rows with
+// the same hash and after it has grown, and nothing once it is cleared.
+TEST(PropertyEngine, RowIndexFindsRowsByTheirContent) {
+    using kirimasim::kernel::RowIndex;
+    for (const std::uint32_t hashes : {1U, 7U, 100000U}) {
+        RowIndex index;
+        std::vector<std::uint32_t> rows;
+        const auto find = [&](std::uint32_t content) {
+            return index.find(content % hashes, [&](auto row) { return rows[row] == content; });
+        };
+        for (int round = 0; round < 2; ++round) {
+            for (std::uint32_t k = 0; k < 500; ++k) {
+                const auto content = k * 2654435761U;
+                ASSERT_EQ(find(content), RowIndex::kNone);
+                index.add(content % hashes, k);
+                rows.push_back(content);
+            }
+            for (std::uint32_t k = 0; k < 500; ++k)
+                ASSERT_EQ(find(rows[k]), k);
+            EXPECT_EQ(find(12345), RowIndex::kNone);
+            index.clear();
+            rows.clear();
+            EXPECT_EQ(find(0), RowIndex::kNone);
+        }
+    }
+}
+
 TEST(PropertyFunction, ChecksTheWholeCallGraphWithoutExpandingRecursion) {
     namespace s = kirimasim::sir;
     s::Design d;

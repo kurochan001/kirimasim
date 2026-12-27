@@ -88,6 +88,7 @@ Host instructions per simulated cycle do not depend on what else the computer do
 | [Random values](#random-values) | 100 to 1,600 times fewer instructions for usual constraints on wide variables | 0.7.5 |
 | [Random values](#random-values) of at most 16 bits | 6 times fewer instructions in a test bench with ten kinds of random objects | Unreleased |
 | [Bins with many values](#bins-with-many-values) | 30 times fewer instructions in a test bench whose bins hold 61,184 values | Unreleased |
+| [States of assertions](#states-of-assertions) | 21% fewer instructions in a test bench with 50 assertions | Unreleased |
 
 A step that says "Unreleased" is on `main` and not yet in a release. Every step of the table adds to the ones above it, and each gain is against the state just before the step.
 
@@ -282,6 +283,17 @@ Two changes make the length of the list matter little:
 | Odd and even values in arrays of four bins, 2,000 cycles | 6,304 million | 1,116 million | 5.6 |
 
 The bins, their names and their counts are the same as before.
+
+### States of assertions
+
+An attempt of a concurrent assertion is in one state after each clock tick, and a state is a node of a graph. Equal states are one node, so many attempts share the work of a tick. To keep them equal, every step asks whether a state like the new one is known already. An ordered map answered that by comparing the new state with others, field by field: up to 12 of them among 4,096 states. The map also held a copy of every state.
+
+Now a hash of the state leads to the place of its number in a table, and one comparison confirms it. The table holds only the numbers. The same table serves the values of local variables and the states begun with them.
+
+| Test bench, interpreter | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| `assertion_bus` of the [M0 measurements](notes/native-testbench-m0-measurements.md), 30,000 cycles, instructions | 13,126 million | 10,308 million | −21% |
+| The same, memory | 48 MB | 35 MB | −28% |
 
 ## Tried, and not kept or not useful yet
 

@@ -2,14 +2,60 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <map>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace kirimasim::kernel {
+
+/// The numbers of the rows of a table, found by the content of a row. It is
+/// an open hash table that holds the numbers alone, so a row is stored once,
+/// and nothing goes through it in its order.
+class RowIndex {
+public:
+    static constexpr std::uint32_t kNone = UINT32_MAX;
+    /// The number of a row with this hash that `same` holds for, or kNone.
+    template <typename Same> std::uint32_t find(std::uint32_t hash, Same&& same) const {
+        if (slots_.empty()) return kNone;
+        for (auto at = hash & (slots_.size() - 1);; at = (at + 1) & (slots_.size() - 1)) {
+            const auto& slot = slots_[at];
+            if (slot.row == kNone || (slot.hash == hash && same(slot.row))) return slot.row;
+        }
+    }
+    /// Adds a row that find() does not give.
+    void add(std::uint32_t hash, std::uint32_t row) {
+        if (2 * (used_ + 1) > slots_.size()) {
+            const std::vector<Slot> old = std::exchange(
+                slots_, std::vector<Slot>(std::max<std::size_t>(16, 2 * slots_.size())));
+            for (const auto& slot : old)
+                if (slot.row != kNone) place(slot);
+        }
+        place({hash, row});
+        ++used_;
+    }
+    void clear() {
+        slots_.clear();
+        used_ = 0;
+    }
+
+private:
+    struct Slot {
+        std::uint32_t hash = 0, row = kNone;
+    };
+    void place(Slot slot) {
+        auto at = slot.hash & (slots_.size() - 1);
+        while (slots_[at].row != kNone)
+            at = (at + 1) & (slots_.size() - 1);
+        slots_[at] = slot;
+    }
+    std::vector<Slot> slots_;  ///< A power of two of them, at most half used.
+    std::size_t used_ = 0;
+};
 
 /// The operators of a concurrent property program in source form
 /// (SIR_SPEC, "A module-scope concurrent property"; IEEE 1800-2023 16.9 and
@@ -244,7 +290,7 @@ private:
         std::uint32_t clock = 0;       ///< The clock it waits for, or kAnyClock
         std::vector<std::uint32_t> list;
         std::vector<std::uint64_t> weights;  ///< SSum: the weight of each of list
-        bool operator<(const Node& o) const;
+        bool operator==(const Node& o) const = default;
     };
     struct Attempt {
         std::uint64_t serial = 0;
@@ -267,6 +313,10 @@ private:
         /// distinct valuations of them that these matches ended with (16.10).
         std::uint64_t outs = 0;
         std::vector<std::vector<std::uint64_t>> nowEnds, heldEnds, beforeEnds;
+    };
+    /// Code begun with a context.
+    struct Started {
+        std::uint32_t code = 0, env = 0, node = 0;
     };
     using Effect = std::pair<std::uint32_t, std::uint32_t>;  ///< env, item
     /// With this bit, an item is a predicate that was read, and env its result.
@@ -309,6 +359,8 @@ private:
     Flow flowOf(std::uint32_t code);
     std::uint64_t flowFrom(std::uint64_t in, std::uint32_t code);
     std::uint32_t intern(std::vector<std::uint64_t> words);
+    const Started* findStarted(std::uint32_t code, std::uint32_t env) const;
+    void keepStarted(std::uint32_t code, std::uint32_t env, std::uint32_t node);
     std::uint64_t domain(std::uint32_t env) const { return envs_[env][0]; }
     std::uint32_t narrow(std::uint32_t env, std::uint64_t keep);
     std::uint32_t merge(std::uint32_t x, std::uint64_t mx, std::uint32_t y, std::uint64_t my);
@@ -343,7 +395,7 @@ private:
 
     std::vector<Node> nodes_;
     std::vector<bool> nullable_;
-    std::map<Node, std::uint32_t> unique_;
+    RowIndex unique_;  ///< Of nodes_.
     std::uint32_t empty_ = 0, eps_ = 0;
     std::uint32_t trueV_ = 0, trueN_ = 0, falseV_ = 0, falseN_ = 0;
     std::uint32_t code_ = 0;  ///< The property or sequence, not begun.
@@ -356,13 +408,14 @@ private:
     bool locals_ = false, calls_ = false, inDetector_ = false;
     std::vector<std::uint32_t> chunks_, offsets_;
     std::vector<std::vector<std::uint64_t>> envs_;
-    std::map<std::vector<std::uint64_t>, std::uint32_t> envIds_;
+    RowIndex envIds_;  ///< Of envs_.
     std::vector<Detector> detectors_;
     std::vector<std::uint32_t> asyncAborts_;
     std::uint64_t statusLocals_ = 0;
     std::vector<std::uint32_t> zero_{0};
     // Until the next collection: begun code, flows and contexts of matches.
-    std::map<std::pair<std::uint32_t, std::uint32_t>, std::uint32_t> started_;
+    std::vector<Started> started_;
+    RowIndex startedIds_;
     std::vector<Flow> flows_;
     std::vector<std::uint8_t> flowKnown_;
     std::vector<std::vector<std::uint32_t>> nulls_;
