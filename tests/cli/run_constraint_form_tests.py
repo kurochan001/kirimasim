@@ -242,6 +242,16 @@ def soft_cases():
   end
 endmodule
 ''', lambda got: None if {int(v) for v in got} == set(range(32, 40)) else f'{sorted(set(got))}')
+    yield exact('std::randomize, an item after it', '''module top;
+  bit [2:0] x;
+  initial begin
+    automatic int bad = 0;
+    repeat (100)
+      if (!std::randomize(x) with { soft x == 3; disable soft x; soft x == 5; } || x != 5) bad++;
+    $display("%0d", bad);
+  end
+endmodule
+''', ['0'])
 
 
 def cases(seeds):
