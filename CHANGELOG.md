@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A test bench with many concurrent assertions takes about 20% fewer instructions, and less memory ([SPEEDUPS](docs/SPEEDUPS.md#states-of-assertions)).
 - Reading and writing the properties of objects is faster: about 20% fewer instructions in test benches made of classes, also with UVM ([SPEEDUPS](docs/SPEEDUPS.md#properties-of-objects)).
 - Calls of methods and the use of handles are faster: about 30% fewer instructions in the same test benches ([SPEEDUPS](docs/SPEEDUPS.md#calls-of-methods)).
+- An entry in the middle of a large queue, or a new index between others in a large associative array, no longer moves all entries on one side: filling an associative array with a million scattered indices takes 4.0 s instead of 23.9 s (#437, [SPEEDUPS](docs/SPEEDUPS.md#entries-in-the-middle-of-large-containers)).
 
 ## [0.7.5] - 2026-12-28
 

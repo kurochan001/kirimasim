@@ -145,24 +145,31 @@ HeapResult<KeyPosition> Heap::locateKey(HeapTypeId type, ContainerToken value,
         const bool known = order.known(parts, key.data());
         if (!order.status) return {{}, order.status};
         if (!known) return {};  // An invalid index (7.8.5, 7.8.6).
-        const auto length = size(type, value);
-        if (!length) return {{}, length.status};
-        if (length.value > std::numeric_limits<std::int64_t>::max())
+        if (const HeapError e = check(type, value); e != HeapError::None) return {{}, {e}};
+        const Container* c = containers_.get(value.bits);
+        if (c) recordRead(HeapRoot::container(value));
+        if (!c || c->cells.empty()) return {{0, false, true}, {}};
+        // The keys are compared where they are. An entry that is not the one
+        // looked for tells nothing but its key, which never changes.
+        const auto layout = types_[type.index()].element;
+        if (words(layout) != cell.size()) return {{}, {HeapError::InvalidType}};
+        const auto place = c->cells.find([&](CellToken token) {
+            const Cell* entry = cells_.get(token.bits);
+            if (!entry || entry->layout != layout) {
+                order.status = {HeapError::InvalidHandle};
+                return 0;
+            }
+            const int found = order.compare(parts, entry->words.data(), key.data());
+            return order.status ? found : 0;
+        });
+        if (!order.status) return {{}, order.status};
+        if (place.at > std::numeric_limits<std::int64_t>::max())
             return {{}, {HeapError::ResourceLimit}};
-        std::int64_t low = 0, high = static_cast<std::int64_t>(length.value);
-        while (low < high) {
-            const auto mid = low + (high - low) / 2;
-            const auto status = read(type, value, mid, cell);
-            if (!status) return {{}, status};
-            const auto found = order.compare(parts, cell.data(), key.data());
-            if (!order.status) return {{}, order.status};
-            if (found == 0) return {{mid, true, true}, {}};
-            if (found < 0)
-                low = mid + 1;
-            else
-                high = mid;
-        }
-        return {{low, false, true}, {}};
+        const auto index = static_cast<std::int64_t>(place.at);
+        if (place.exact)
+            if (const auto status = readCellWords(layout, c->cells[place.at], 0, cell); !status)
+                return {{}, status};
+        return {{index, place.exact, true}, {}};
     } catch (const std::bad_alloc&) {
         return {{}, {HeapError::ResourceLimit}};
     } catch (const std::length_error&) {

@@ -91,6 +91,7 @@ Host instructions per simulated cycle do not depend on what else the computer do
 | [States of assertions](#states-of-assertions) | 21% fewer instructions in a test bench with 50 assertions | Unreleased |
 | [Properties of objects](#properties-of-objects) | 19% to 22% fewer instructions in test benches made of classes | Unreleased |
 | [Calls of methods](#calls-of-methods) | 30% to 33% fewer instructions in the same test benches | Unreleased |
+| [Entries in the middle of large containers](#entries-in-the-middle-of-large-containers) | 2 times fewer instructions with 100,000 entries, 10 to 16 times fewer with 1,000,000 | Unreleased |
 
 A step that says "Unreleased" is on `main` and not yet in a release. Every step of the table adds to the ones above it, and each gain is against the state just before the step.
 
@@ -231,7 +232,7 @@ Each new entry of a queue or an associative array moved the list of all entries 
 | The same in falling order | 12,398 million | 819 million | −93% |
 | The same in scattered order | 8,637 million | 2,697 million | −69% |
 
-The numbers include the start of the simulator and the filling of the full queue. Entries that go into the middle still move the shorter side of the list, which is why scattered keys gain less.
+The numbers include the start of the simulator and the filling of the full queue. Entries that go into the middle still moved the shorter side of the list, which is why scattered keys gained less. A [later step](#entries-in-the-middle-of-large-containers) changed that.
 
 ### Random values
 
@@ -324,6 +325,23 @@ The interpreter works out once what a run of simple instructions needs, and keep
 | --- | ---: | ---: | ---: |
 | `class_scoreboard`, 40,000 items | 19,410 million | 13,515 million | −30% |
 | `uvm_stream`, 8,000 items, without the start | 21,527 million | 14,349 million | −33% |
+
+### Entries in the middle of large containers
+
+A new entry in the middle of a queue, or a new index of an associative array between two others, moved all entries on its shorter side. A sparse memory model that is written at scattered addresses does this all the time ([#437](https://github.com/kurochan001/kirimasim/issues/437)).
+
+- **Blocks:** once an entry would move more than 2,048 others, the list is cut into blocks of up to 1,024 entries. An entry then moves at most half of a block. Smaller lists, and those that are used at their ends only, stay as they were.
+- **The search for an index** copied every entry that it looked at, with its value. It now compares the indices where they are.
+
+| Filled, and then read once in order; interpreter | Instructions before | After | Change |
+| --- | ---: | ---: | ---: |
+| Associative array, 100,000 scattered indices | 4,300 million | 1,893 million | −56% |
+| The same with 1,000,000 | 213.8 billion | 19.8 billion | −91% |
+| Associative array, 1,000,000 rising indices | 25.1 billion | 17.1 billion | −32% |
+| `q.insert` at 100,000 scattered places | 3,061 million | 1,274 million | −58% |
+| The same with 1,000,000 | 199.1 billion | 12.5 billion | −94% |
+
+A million scattered indices took 23.9 s of processor time and now take 4.0 s.
 
 ## Tried, and not kept or not useful yet
 
