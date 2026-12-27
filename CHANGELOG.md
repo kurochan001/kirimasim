@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Covergroups that extend one of a base class (`covergroup extends g;`, 19.4.1), with overridden coverpoints, crosses and options, and with everything that reaches the instance through a handle or a method of a base class ([ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.md#covergroups-that-extend-others-approved-2026-12-27)).
 - Objects in streams and bit-stream casts: `{>>{h}}` packs the members of the object that `h` refers to and skips null handles, and `{>>{h}} = bits` unpacks into them (11.4.14.1, 11.4.14.3). Handles may stand in structures, arrays, `with` ranges and other objects (#429). A target may also be a structure or a fixed-size array with queues, dynamic arrays and strings inside.
 - `#1step` may be the delay of a statement, an intra-assignment delay, and the delay of a net, a continuous assignment, a gate, a switch or a user-defined primitive. It is one unit of the finest precision of the design (3.14.3). Only clocking skews took it.
 - A match item of a sequence may assign, increment or decrement a part of a local variable that constant selects name, as `(b, v[1:0] = d)` (16.10, A.10 note 51).

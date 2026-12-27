@@ -102,6 +102,9 @@ struct CoverageItemGroups {
     /// cross_retain_auto_bins is false: a cross with bins of its own has
     /// no automatic bins (19.7).
     bool withoutAutomatic = false;
+    /// A point that a derived covergroup overrides and that a cross of its
+    /// base still reads: it is no part of the coverage (19.4.1).
+    bool onlyInCrosses = false;
     std::uint32_t guards = 0;  ///< One more than the largest guard index.
     std::uint32_t counted() const {
         std::uint32_t n = 0;
@@ -301,6 +304,9 @@ std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops,
         } else if (marker == "without automatic cross bins") {
             ok = !out.withoutAutomatic;
             out.withoutAutomatic = true;
+        } else if (marker == "only in crosses") {
+            ok = !out.onlyInCrosses;
+            out.onlyInCrosses = true;
         } else if (marker == "cross bin" || marker == "ignored cross" ||
                    marker == "illegal cross") {
             auto& b = out.crossBins.emplace_back();

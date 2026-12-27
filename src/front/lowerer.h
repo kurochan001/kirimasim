@@ -726,6 +726,15 @@ public:
         Pack,     ///< appends the bits of the properties to a stream
         Measure,  ///< adds what the properties need from a stream
         Unpack,   ///< gives the properties their bits of a stream
+        /// An operation on an embedded covergroup that a derived class may
+        /// extend (19.4.1); `which` numbers it in coverageOperations_.
+        Covergroup,
+    };
+    /// A made method, and which one of its kind where a kind has several.
+    struct MadeOperation {
+        MadeMethod kind;
+        std::uint32_t which = 0;
+        MadeOperation(MadeMethod k, std::uint32_t w = 0) : kind(k), which(w) {}
     };
     struct MadeParameter {
         std::string_view name;
@@ -733,9 +742,11 @@ public:
         sir::Type type;
     };
     /// What such a method has besides the object.
-    std::vector<MadeParameter> madeParameters(MadeMethod kind, slang::SourceLocation sl);
-    sir::VirtualSlotId madeSlot(MadeMethod kind, sir::ClassId of, slang::SourceLocation sl);
-    sir::SubroutineId madeMethod(MadeMethod kind, sir::ClassId owner);
+    std::vector<MadeParameter> madeParameters(MadeOperation made, slang::SourceLocation sl);
+    std::string_view madeMethodName(MadeOperation made) const;
+    sir::Type madeResult(MadeOperation made) const;
+    sir::VirtualSlotId madeSlot(MadeOperation made, sir::ClassId of, slang::SourceLocation sl);
+    sir::SubroutineId madeMethod(MadeOperation made, sir::ClassId owner);
     void lowerRandomMethodBody(MadeMethod kind, sir::ClassId owner, slang::SourceLocation sl);
     /// The type of a random field, or of its elements when it is an array.
     sir::Type randomElement(sir::ClassFieldId id) const;
@@ -757,8 +768,8 @@ public:
     /// does nothing, when there is none (18.6.2). Any other `sym` unchanged.
     static const ast::SubroutineSymbol* calledMethod(const ast::SubroutineSymbol* sym);
     /// The virtual call of one of them on a class value.
-    void callMadeMethod(MadeMethod kind, const Val& receiver, std::vector<sir::Operand> actuals,
-                        slang::SourceLocation sl);
+    Val callMadeMethod(MadeOperation made, const Val& receiver, std::vector<sir::Operand> actuals,
+                       slang::SourceLocation sl);
     /// obj.rand_mode(b) and obj.constraint_mode(b); nothing for other methods.
     std::optional<Val> lowerObjectModeMethod(const ast::CallExpression& call,
                                              const ast::SubroutineSymbol& sym,
@@ -1588,6 +1599,9 @@ public:
         std::vector<CrossBin> crossBins;
         /// cross_retain_auto_bins of a cross and detect_overlap of a point (19.7).
         bool retainAutomatic = true, detectOverlap = false;
+        /// Not a point that a derived covergroup overrides and that only a
+        /// cross of its base still reads (19.4.1).
+        bool counted = true;
         bool matchesValues() const { return !transitions.empty() || !defaults.empty(); }
     };
     /// An instance option that a construction sets (19.7): a constant, or
@@ -1678,6 +1692,74 @@ public:
                               const std::vector<CoverageRange>& ranges, sir::Type type,
                               slang::SourceLocation sl);
     Val lowerCoverageNew(const ast::NewCovergroupExpression& expression);
+    /// The construction of an instance of `group`, which is that of the
+    /// expression or extends it. `given` has the values of the actuals, by
+    /// formal, when they are evaluated already; one that the instance does
+    /// not keep has no type.
+    Val constructCoverage(const ast::CovergroupType& group,
+                          const ast::NewCovergroupExpression& expression,
+                          const std::vector<Val>* given);
+
+    // Covergroups that extend others (19.4.1; lower_covergroup_inheritance.cpp).
+    /// An item of a covergroup, its own or inherited.
+    struct CoverageMember {
+        const ast::Symbol* symbol = nullptr;
+        /// False for a point that only a cross of the base still reads.
+        bool counted = true;
+    };
+    /// The points and crosses of a covergroup. Those of its base come first
+    /// and in the same places, where an item of the same name replaces one,
+    /// so that an ordinal of the base is one of every covergroup that
+    /// extends it; the points that do not count come last.
+    static std::vector<CoverageMember> coverageItems(const ast::CovergroupType& group);
+    /// The options of a covergroup and those of its base that it does not
+    /// give itself.
+    static std::vector<const ast::CoverageOptionSetter*>
+    coverageOptions(const ast::CovergroupType& group);
+    static const ast::CovergroupType* coverageBase(const ast::CovergroupType& group);
+    static bool extendsCoverage(const ast::CovergroupType& group, const ast::CovergroupType& base);
+    /// Whether a class may extend the covergroup: which one an object has
+    /// then follows its class, which only the run knows.
+    bool coverageMayBeExtended(const ast::CovergroupType& group);
+    std::optional<std::set<std::string_view>> extendedCoverage_;
+    /// The property of the base class whose covergroup that of `property`
+    /// extends: the two are one property of the object. None for others.
+    static const ast::ClassPropertySymbol*
+    extendedCovergroup(const ast::ClassPropertySymbol& property);
+    /// The object whose covergroup the expression names.
+    Val coverageObject(const ast::Expression& handle, slang::SourceLocation sl);
+    /// What a made method does with the covergroup of the object's class.
+    struct CoverageOperation {
+        enum class Kind : std::uint8_t {
+            New,
+            Sample,
+            Percent,         ///< get_coverage
+            Covered,         ///< its count of covered bins
+            Defined,         ///< its count of all bins
+            TypeOption,      ///< reads type_option.member
+            StoreTypeOption  ///< writes it
+        };
+        Kind kind = Kind::New;
+        const ast::CovergroupType* group = nullptr;  ///< As the source names it.
+        const ast::Symbol* item = nullptr;
+        std::string_view member;                                ///< Of type_option.
+        const ast::NewCovergroupExpression* created = nullptr;  ///< Of New.
+        const ast::SubroutineSymbol* method = nullptr;          ///< Of Sample.
+        bool operator==(const CoverageOperation&) const = default;
+    };
+    std::vector<CoverageOperation> coverageOperations_;
+    /// The call of the made method that does `operation` for the object.
+    Val dispatchCoverage(const CoverageOperation& operation, const Val& object,
+                         std::vector<sir::Operand> actuals, slang::SourceLocation sl);
+    std::vector<MadeParameter> coverageParameters(const CoverageOperation& operation,
+                                                  slang::SourceLocation sl);
+    static sir::Type coverageResult(const CoverageOperation& operation);
+    /// Its body in one class: what it returns.
+    Val lowerCoverageOperation(const CoverageOperation& operation, sir::ClassId owner,
+                               slang::SourceLocation sl);
+    /// Gives the formals of sample() their values (19.8.1).
+    void bindSampleFormals(const ast::CovergroupType& group, const ast::SubroutineSymbol& method,
+                           std::span<const Val> actuals, slang::SourceLocation sl);
     /// One sample of an instance: its guards, values and bins (19.3, 19.8).
     void lowerCoverageSample(const ast::CovergroupType& group, const CoverageLayout& layout,
                              const Val& handle, slang::SourceLocation sl);
@@ -1691,7 +1773,7 @@ public:
     struct CoverageOptionAccess {
         const ast::CovergroupType* group = nullptr;
         const ast::Symbol* item = nullptr;          ///< A point or cross; none for the group.
-        const ast::Expression* instance = nullptr;  ///< The covergroup handle of an option.
+        const ast::Expression* instance = nullptr;  ///< The covergroup handle, if named.
         bool type = false;
         std::string_view member;
         const ast::Type* valueType = nullptr;
@@ -1716,7 +1798,6 @@ public:
                                  const ast::AssignmentExpression& a);
     std::uint32_t coverageItemOrdinal(const ast::CovergroupType& group, const ast::Symbol* item,
                                       slang::SourceLocation sl);
-    void inheritedCoverage(const ast::Expression& handle, slang::SourceLocation sl);
     void checkTransitionLengths(const ast::CoverageBinSymbol& bin);
     void checkCoverageDeclaration(const ast::CovergroupType& group);
     std::optional<std::uint64_t> coverageMatches(const ast::CovergroupType& group,
@@ -3021,12 +3102,16 @@ private:
     /// A constraint block's class and its bit in that class's $constraint_mode.
     std::map<const ast::ConstraintBlockSymbol*, std::pair<sir::ClassId, std::uint32_t>>
         constraintBlocks_;
-    /// The slots of MadeMethod by (kind, root class), what each slot is,
-    /// and the implementations by (kind, class). virtualMethods_ holds null
-    /// for these slots.
-    std::map<std::pair<std::uint8_t, std::uint32_t>, sir::VirtualSlotId> madeSlots_;
-    std::map<std::uint32_t, std::pair<MadeMethod, sir::ClassId>> madeSlotKinds_;
-    std::map<std::pair<std::uint8_t, std::uint32_t>, sir::SubroutineId> madeMethods_;
+    /// The slots of MadeMethod by (kind, which, root class), what each slot
+    /// is, and the implementations by (kind, which, class). virtualMethods_
+    /// holds null for these slots.
+    using MadeKey = std::tuple<std::uint8_t, std::uint32_t, std::uint32_t>;
+    static MadeKey madeKey(MadeOperation made, sir::ClassId of) {
+        return {static_cast<std::uint8_t>(made.kind), made.which, of.index()};
+    }
+    std::map<MadeKey, sir::VirtualSlotId> madeSlots_;
+    std::map<std::uint32_t, std::pair<MadeOperation, sir::ClassId>> madeSlotKinds_;
+    std::map<MadeKey, sir::SubroutineId> madeMethods_;
     /// A class's state fields: the expression, the `this` it names, the field.
     std::map<std::uint32_t, std::vector<StateField>> stateFields_;
     /// The properties that are not rand and that some randomize() names: a

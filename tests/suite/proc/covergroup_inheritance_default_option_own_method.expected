@@ -1,0 +1,3 @@
+base 56.25 v 50.00 vf 25.00 type 56.25 8/18 weight 3 1 least 1 comment base
+derived 55.00 v 50.00 vf 25.00 type 55.00 9/20 weight 3 1 least 2 comment base
+own w 50.00

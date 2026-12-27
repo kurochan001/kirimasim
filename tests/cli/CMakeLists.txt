@@ -1092,6 +1092,10 @@ add_test(NAME cli/process_suspend
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/process_suspend PROPERTIES LABELS Cli)
 
+add_test(NAME cli/covergroup_inheritance
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_covergroup_inheritance_tests.py
+        $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/covergroup_inheritance PROPERTIES LABELS Cli)
 add_test(NAME cli/object_stream
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_object_stream_tests.py
         $<TARGET_FILE:kirimasim>)

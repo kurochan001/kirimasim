@@ -135,7 +135,8 @@ std::string writeCoverage(const std::string& path, const CoveragePaths& paths,
         if (i) out << ',';
         out << "{\"id\":";
         writeIndices(out, instance.id);
-        out << ",\"type\":" << quotedText(instance.name) << ",\"items\":" << instance.items.size()
+        out << ",\"type\":" << quotedText(instance.name) << ",\"items\":"
+            << std::ranges::count(instance.items, true, &kernel::CoverageItem::counted)
             << ",\"percentage\":" << score;
         if (!instance.weight) out << ",\"weight\":0";
         // Options that only shape reports, when they are not the defaults
@@ -159,7 +160,7 @@ std::string writeCoverage(const std::string& path, const CoveragePaths& paths,
                 const auto counters = item.bins + item.defaultCounters();
                 const auto begin = offset;
                 offset += counters;
-                if (empty && item.bins != 0) continue;
+                if (!item.counted || (empty && item.bins != 0)) continue;
                 const auto rows = empty ? 1U : counters;
                 for (std::uint32_t bin = 0; bin < rows; ++bin) {
                     if (!first) out << ',';

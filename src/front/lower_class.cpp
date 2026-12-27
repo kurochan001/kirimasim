@@ -180,6 +180,14 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
                 noteRandomUnsupported(id, property.location, "static rand variable");
             continue;
         }
+        // A covergroup that extends one of a base class takes its place in
+        // the object: every reference to either name is to one instance
+        // (19.4.1).
+        if (const auto* extended = extendedCovergroup(property)) {
+            if (const auto field = classFields_.find(extended); field != classFields_.end())
+                classFields_.emplace(&property, sir::ClassFieldId{field->second});
+            continue;
+        }
         const bool random =
             property.randMode != ast::RandMode::None && randomProperty(property, id);
         try {
@@ -237,12 +245,16 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
             }
             const auto value = storageLeafType(element, dims, {}, property.location);
             const auto declared = memoryDeclType(element, dims, property.location);
+            // The constructor of a class that extends the covergroup may
+            // construct it too (19.4.1).
+            const auto* group = element.getCanonicalType().as_if<ast::CovergroupType>();
+            const bool extended = group && coverageMayBeExtended(*group);
             const auto index =
                 static_cast<std::uint32_t>(design_.classes[id.index()].fields.size());
             classFields_.emplace(&property, sir::ClassFieldId{id, index});
             design_.classes[id.index()].fields.push_back(
                 {std::string(property.name), value, std::move(dims), declared,
-                 property.flags.has(ast::VariableFlags::Const),
+                 property.flags.has(ast::VariableFlags::Const) && !extended,
                  property.getInitializer() != nullptr || hasMemberDefaults(property.getType()) ||
                      value.kind == sir::TypeKind::Event,
                  random});

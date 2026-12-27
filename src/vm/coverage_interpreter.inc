@@ -144,6 +144,7 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
                 item.threshold = static_cast<std::uint32_t>(arg(i + 1));
                 item.weight = static_cast<std::uint32_t>(arg(i + 2));
                 const auto& groups = record.groups;
+                item.counted = !groups.onlyInCrosses;
                 if (arg(i + 3) != UINT32_MAX) {
                     auto& cross = item.cross.emplace();
                     cross.points = groups.crossPoints;

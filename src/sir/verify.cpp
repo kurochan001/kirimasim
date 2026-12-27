@@ -2547,8 +2547,8 @@ private:
         return subject;
     }
 
-    /// The number of tuples of a cross whose points are the earlier items
-    /// with `regularBins`, or nothing if its points or the boxes of its bins
+    /// The number of tuples of a cross whose points are the items with
+    /// `regularBins`, or nothing if its points or the boxes of its bins
     /// are invalid or a cross with bins of its own has too many tuples.
     static std::optional<std::uint64_t>
     crossTuples(const CoverageItemGroups& groups, std::uint32_t left, std::uint32_t right,
@@ -4936,7 +4936,19 @@ private:
                                       "records");
                             break;
                         }
+                        // The counted bins of each point; a cross has none that
+                        // another cross could take.
                         std::vector<std::optional<std::uint32_t>> regularBins;
+                        for (const auto& record : *records) {
+                            const auto bins = u32(record.at + 4), left = u32(record.at + 7);
+                            regularBins.push_back(
+                                bins && left == UINT32_MAX
+                                    ? std::optional{static_cast<std::uint32_t>(
+                                          std::min<std::uint64_t>(
+                                              *bins + std::uint64_t{record.groups.counted()},
+                                              UINT32_MAX))}
+                                    : std::nullopt);
+                        }
                         std::uint64_t totalBins = 0;
                         for (const auto& record : *records) {
                             const auto i = record.at;
@@ -4973,13 +4985,10 @@ private:
                             } else {
                                 bad("invalid coverage bins or cross targets");
                             }
+                            if (groups.onlyInCrosses && left != UINT32_MAX)
+                                bad("only a point can be only in crosses");
                             if (totalBins > UINT32_MAX || counted > UINT32_MAX)
                                 bad("coverage definition exceeds bin limit");
-                            regularBins.push_back(
-                                left == UINT32_MAX
-                                    ? std::optional{static_cast<std::uint32_t>(
-                                          std::min<std::uint64_t>(counted, UINT32_MAX))}
-                                    : std::nullopt);
                         }
                     } else if (name == "$coverage.self") {
                         // Only a sampling process reads the instance it samples.

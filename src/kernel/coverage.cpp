@@ -326,7 +326,7 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
             std::uint64_t product = 1;
             for (std::size_t k = 0; k < points.size(); ++k) {
                 const auto p = points[k];
-                if (p >= i || items[p].cross ||
+                if (p >= items.size() || items[p].cross ||
                     std::find(points.begin(), points.begin() + k, p) != points.begin() + k)
                     return {};
                 product *= items[p].bins;
@@ -336,8 +336,7 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
                 if (item.guards) return {};
                 item.bins = static_cast<std::uint32_t>(product);
             } else if (product > kCrossTuples ||
-                       !buildCrossTable(*item.cross, item.guards, std::span(items).first(i),
-                                        table)) {
+                       !buildCrossTable(*item.cross, item.guards, items, table)) {
                 return {};
             } else {
                 item.bins = static_cast<std::uint32_t>(table.guard.size());
@@ -850,6 +849,7 @@ std::optional<CoverageScore> Coverage::instanceScore(Handle h, std::uint32_t ite
     CoverageScore result;
     std::uint64_t weights = 0;
     for (std::size_t i = 0; i < type.items.size(); ++i) {
+        if (!type.items[i].counted) continue;
         const auto weight = static_cast<std::uint64_t>(inst.options[i + 1].weight);
         const auto score = itemScore(h, static_cast<std::uint32_t>(i));
         if (!score) return {};
@@ -904,6 +904,7 @@ std::optional<CoverageScore> Coverage::mergedScore(const Instance& reference,
     double weights = 0;
     for (std::size_t i = first; i < last; ++i) {
         const auto& point = type.items[i];
+        if (!point.counted) continue;
         const auto weight = static_cast<double>(typeWeight(type, static_cast<std::uint32_t>(i)));
         if (!point.bins) {
             if (!group) return zeroDenominator(type, item);

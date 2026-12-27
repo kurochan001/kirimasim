@@ -146,6 +146,9 @@ struct CoverageItem {
     std::vector<CoverageTransition> transitions;
     std::vector<CoverageDefault> defaults;
     std::uint32_t guards = 0;
+    /// Whether the item is part of the coverage: not a point that a derived
+    /// covergroup overrides and that only a cross still reads (19.4.1).
+    bool counted = true;
     bool operator==(const CoverageItem&) const = default;
     bool matchesValues() const {
         return !values.empty() || !transitions.empty() || !defaults.empty();
