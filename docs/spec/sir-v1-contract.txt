@@ -269,7 +269,7 @@ record ActivationInfo activation scopes root extents inheritCaptures
 record ActivationScope activationScope parent fields
 record ImplicitContainerBinding implicitContainer slot type
 record ClassDescriptor classDescriptor name scope base interfaces fields statics constructor virtualMethods abstract interfaceClass final weakTarget ?constraints loc
-record ClassField classField name type dims declType constant hasInitializer ?random
+record ClassField classField name type dims declType constant hasInitializer ?random ?uncopied
 record ClassStatic classStatic name slot
 record ClassParameter classParameter dir type dims declType refStatic
 record VirtualSlot virtualSlot name declaring kind result parameters mayWait

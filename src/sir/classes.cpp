@@ -241,6 +241,8 @@ ClassValidation validateClasses(const Design& d) {
                 bad(where, "invalid or duplicate own field name", type.loc);
             if (!valueType(d, field.type))
                 bad(where, "field needs an ordinary typed value", type.loc);
+            if (field.uncopied && field.type != u2(64) && field.type.kind != TypeKind::Event)
+                bad(where, "a field that is not copied holds a covergroup or an event", type.loc);
             const auto count = elementCount(field);
             const auto chunks = isIntegral(field.type) ? integralWords(field.type.width) : 1;
             const auto limit =

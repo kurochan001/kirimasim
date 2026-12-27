@@ -34,6 +34,7 @@ struct ObjectField {
     HeapLayoutId layout;
     bool constant = false;
     bool hasInitializer = false;
+    bool uncopied = false;  ///< A copy of the object has the default here (8.12).
 };
 /// Immutable descriptors are installed together, allowing recursive fields
 /// and first-encounter IDs independently of the base-declaration order.

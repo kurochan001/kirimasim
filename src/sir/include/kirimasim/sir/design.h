@@ -1276,6 +1276,9 @@ struct ClassField {
     bool constant = false;
     bool hasInitializer = false;
     bool random = false;  ///< Declared `rand` (SIR_SPEC.md 5.11).
+    /// A copy of the object has the default of the type here, and not the
+    /// value of the original: the handle of an embedded covergroup (8.12).
+    bool uncopied = false;
 };
 struct ClassParameter {
     Direction dir = Direction::Input;

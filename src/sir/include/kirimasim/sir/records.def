@@ -465,6 +465,7 @@ KIRIMASIM_SIR_FIELD(ClassField, declType, value)
 KIRIMASIM_SIR_FIELD(ClassField, constant, value)
 KIRIMASIM_SIR_FIELD(ClassField, hasInitializer, value)
 KIRIMASIM_SIR_FIELD(ClassField, random, optional)
+KIRIMASIM_SIR_FIELD(ClassField, uncopied, optional)
 
 KIRIMASIM_SIR_RECORD(ClassStatic, "classStatic")
 KIRIMASIM_SIR_FIELD(ClassStatic, name, value)

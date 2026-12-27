@@ -656,6 +656,7 @@ std::string toText(const Design& d) {
             if (member.declType != kNone) out += " type=" + typeRef(member.declType);
             if (member.constant) out += " const";
             if (member.hasInitializer) out += " initializer";
+            if (member.uncopied) out += " uncopied";
             out += '\n';
         }
         for (const auto& member : type.statics)

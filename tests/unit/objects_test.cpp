@@ -157,6 +157,33 @@ TEST(Objects, DefaultsNormalizationIdentityDispatchAndCopyAcrossWidthsAndStates)
     }
 }
 
+TEST(Objects, ACopyHasTheDefaultInAFieldThatIsNotCopied) {
+    Heap heap;
+    const auto word = bits(heap);
+    std::array<ObjectField, 2> fields{{{word}, {word}}};
+    fields[1].uncopied = true;
+    std::array<ObjectClass, 1> types{};
+    types[0].name = "Covered";
+    types[0].fields = fields;
+    ASSERT_EQ(heap.addClasses(types), ObjectError::None);
+    Rng rng;
+    auto made = heap.newObject(ObjectClassId{0}, rng);
+    ASSERT_TRUE(made);
+    const auto object = made.value.token();
+    ASSERT_EQ(write(heap, ref(heap, object, 0, 0), 7), ObjectError::None);
+    ASSERT_EQ(write(heap, ref(heap, object, 0, 1), 9), ObjectError::None);
+    auto copy = heap.copyObject(object);
+    ASSERT_TRUE(copy);
+    const auto initial = heap.newObject(ObjectClassId{0}, rng);
+    ASSERT_TRUE(initial);
+    const auto value = [&](ObjectToken of, std::uint32_t field) {
+        return read(heap, ref(heap, of, 0, field)).at(0).a;
+    };
+    EXPECT_EQ(value(copy.value.token(), 0), 7U);
+    EXPECT_EQ(value(copy.value.token(), 1), value(initial.value.token(), 1));
+    EXPECT_EQ(value(object, 1), 9U);
+}
+
 TEST(Objects, ShallowCopiesAliasObjectFieldsAndDeepCopyContainersInOneCollectibleGraph) {
     Heap heap;
     const auto scalar = bits(heap);

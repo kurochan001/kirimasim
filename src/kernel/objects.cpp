@@ -256,9 +256,10 @@ std::uint64_t Heap::makeObject(Transaction& tx, ObjectClassId type, ObjectToken 
     const auto made = objects_.add(std::move(value), tx.objects);
     for (std::size_t i = 0; i < descriptor.flatFields.size(); ++i) {
         const auto field = descriptor.flatFields[i];
-        const auto layout = classes_[field.declaring.index()].fields[field.index].layout;
+        const auto& descriptorOf = classes_[field.declaring.index()].fields[field.index];
+        const auto layout = descriptorOf.layout;
         std::pmr::vector<W4> data(memory_);
-        if (copy.bits != 0) {
+        if (copy.bits != 0 && !descriptorOf.uncopied) {
             const auto old = objects_.get(copy.bits)->fields[i];
             const auto& words = cells_.get(old.bits)->words;
             data.assign(words.begin(), words.end());

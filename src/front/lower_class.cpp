@@ -250,6 +250,7 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
             // construct it too (19.4.1).
             const auto* group = element.getCanonicalType().as_if<ast::CovergroupType>();
             const bool extended = group && coverageMayBeExtended(*group);
+            const bool embedded = group && group->getParentScope()->asSymbol().isType();
             const auto index =
                 static_cast<std::uint32_t>(design_.classes[id.index()].fields.size());
             classFields_.emplace(&property, sir::ClassFieldId{id, index});
@@ -258,7 +259,7 @@ sir::ClassId Lowerer::classOf(const ast::Type& type, slang::SourceLocation use) 
                  property.flags.has(ast::VariableFlags::Const) && !extended,
                  property.getInitializer() != nullptr || hasMemberDefaults(property.getType()) ||
                      value.kind == sir::TypeKind::Event,
-                 random});
+                 random, embedded});
         } catch (const Unsupported&) {
             // Reported at the property (CLI.md 5). Each property recovers, as
             // procedures and variables do, so one run lists every one reached.

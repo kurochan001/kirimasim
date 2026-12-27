@@ -171,7 +171,8 @@ kernel::HeapResult<HeapPlan> HeapPlan::compile(kernel::Heap& heap, const sir::De
                 const auto layout = heap.addLayout(shape);
                 if (!layout) return {{}, layout.status};
                 plan.fields_[i].push_back(layout.value);
-                fields[i].push_back({layout.value, field.constant, field.hasInitializer});
+                fields[i].push_back(
+                    {layout.value, field.constant, field.hasInitializer, field.uncopied});
             }
             for (const auto parent : type.interfaces)
                 interfaces[i].push_back(kernel::ObjectClassId{parent.index()});

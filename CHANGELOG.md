@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A shallow copy of an object (`new h`) has null for the handle of its embedded covergroup (8.12). It kept the handle of the original, so that the copy sampled the covergroup of the original (#432).
 - A fixed-size array held by a queue or a dynamic array in a fixed-size array, as `a[1][0]` of `row_t a[2][$];`, can be used as a whole with constant indices. `%p` and a comparison ran on without an end and took more and more memory, and as an argument of a function it was an internal error (#431).
 - `o.randomize() with { o.next.v == 5; }`, where `next` is a `rand` handle, constrains the variable of the object that `next` holds. It read the value of the variable before the call, and the call returned 0 (18.7).
 - The use of a null covergroup handle, a negative `weight` and an `at_least` below 1 written by a statement are errors of the design with the statement's position and exit code 2. They were internal errors with exit code 3 (#430).

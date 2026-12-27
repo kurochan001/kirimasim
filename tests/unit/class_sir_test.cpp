@@ -209,7 +209,8 @@ TEST(ClassSir, InheritanceRejectsCyclesKindMismatchesFinalBasesAndDuplicateInter
 
 TEST(ClassSir, OwnFieldTypesDimensionsAndDeclaringStaticSlotsAreChecked) {
     using Change = void (*)(Fixture&);
-    const std::array<Change, 10> changes{
+    const std::array<Change, 11> changes{
+        +[](Fixture& f) { f.d.classes[1].fields[0].uncopied = true; },
         +[](Fixture& f) { f.d.classes[1].fields[0].type = voidType(); },
         +[](Fixture& f) { f.d.classes[1].fields[0].type = classType(ClassId{99}); },
         +[](Fixture& f) { f.d.classes[1].fields[0].type.object = ClassId{1}; },
