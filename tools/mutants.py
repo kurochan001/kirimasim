@@ -12440,8 +12440,8 @@ MUTANTS = [
      "                if (false) {\n"
      "                    std::vector<std::int64_t> key;"),
     ("random arrays: the sizes of what an array holds do not wait for its own", "src/vm/vm.cpp",
-     "return sizedHandles().contains({id.declaring.index(), id.index});",
-     "return false && sizedHandles().contains({id.declaring.index(), id.index});"),
+     "return sizedArrays().onTheWay.contains({id.declaring.index(), id.index});",
+     "return false && sizedArrays().onTheWay.contains({id.declaring.index(), id.index});"),
     ("random arrays: sir: a place may lack an index", "src/sir/constraints.cpp",
      "            if (place.first + k >= operands.size() ||\n",
      "            if (place.first + k >= operands.size()) return place;\n"
@@ -12552,6 +12552,20 @@ MUTANTS = [
      "        for (std::size_t i = 0; i < places.size(); ++i)",
      "        std::ranges::sort(ranked, std::greater{});\n"
      "        for (std::size_t i = 0; i < places.size(); ++i)"),
+    # Sizes that elements of arrays of the state decide (#446).
+    ("random sizes: a foreach over an array that nothing sizes waits", "src/vm/vm.cpp",
+     "                            sizedArrays().named.contains({id.declaring.index(), id.index}) &&\n",
+     ""),
+    ("random sizes: a size of a constraint that waits is not chosen", "src/vm/vm.cpp",
+     "                    if (item.disables == sir::kNone)\n"
+     "                        constraining.insert(constraining.end(), read.begin(), read.end());\n",
+     ""),
+    ("random sizes: a disable soft under a size is an error", "src/vm/vm.cpp",
+     "                            if (waits) return true;\n",
+     ""),
+    ("random sizes: what waits in one iteration is forgotten", "src/vm/vm.cpp",
+     "return iterate(iterate) && (!waits || postpone());",
+     "return iterate(iterate);"),
     # Random indexes in constraints (#397).
     ("random index: front: the innermost dimension is chosen first", "src/front/lower_constraint_names.cpp",
      "            if (readsRandom(select->selector(), scope)) found = select;\n",

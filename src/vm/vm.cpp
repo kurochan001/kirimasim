@@ -2435,8 +2435,13 @@ private:
     /// warnings named (P6 M6 step 2b).
     bool negativeTimingStarted_ = false;
     std::set<std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>> negativeTimingWarned_;
-    /// What sizedHandles() found, once a call of randomize() has asked for it.
-    std::optional<std::set<std::pair<std::uint32_t, std::uint32_t>>> sizedHandles_;
+    /// The arrays whose sizes constraints name, and of these the ones through
+    /// whose elements they go: what the latter hold is sized after them.
+    struct SizedArrays {
+        std::set<std::pair<std::uint32_t, std::uint32_t>> named, onTheWay;
+    };
+    /// What sizedArrays() found, once a call of randomize() has asked for it.
+    std::optional<SizedArrays> sizedArrays_;
     kernel::SafePointHook oldSafePoint_{};
     kernel::PulseHook oldPulse_{};
     kernel::IslandStateHook oldIsland_{};
@@ -8756,16 +8761,16 @@ private:
     /// handles and arrays of handles, with the inline set, bound into
     /// problems whose state is taken now. First the sizes of the random
     /// arrays that an active constraint sizes, with the constraints that
-    /// read no element (18.5.7.1); then every variable and element, with
-    /// every constraint and every foreach unrolled at those sizes. The
-    /// values are chosen as UNSPECIFIED_BEHAVIOR.md K7 says, from the
-    /// object's generator; only then are the arrays resized (18.4) and the
-    /// values written. When the constraints cannot be met the result is 0
+    /// read no element of a random array (18.5.7.1); then every variable and
+    /// element, with every constraint and every foreach unrolled at those
+    /// sizes. The values are chosen as UNSPECIFIED_BEHAVIOR.md K7 says, from
+    /// the object's generator; only then are the arrays resized (18.4) and
+    /// the values written. When the constraints cannot be met the result is 0
     /// and nothing is written (K5).
-    /// The arrays of handles, by class and field, whose size some row names
-    /// and through whose elements another names a size.
-    const std::set<std::pair<std::uint32_t, std::uint32_t>>& sizedHandles() {
-        if (sizedHandles_) return *sizedHandles_;
+    /// The arrays, by class and field, whose size some row names, and those of
+    /// handles through whose elements another names a size.
+    const SizedArrays& sizedArrays() {
+        if (sizedArrays_) return *sizedArrays_;
         std::set<std::pair<std::uint32_t, std::uint32_t>> named, through, both;
         for (const auto& row : d_.constraintExprs) {
             if (row.kind != sir::ConstraintExpr::Kind::Size || row.path.empty()) continue;
@@ -8775,7 +8780,7 @@ private:
                     through.emplace(row.path[i].declaring.index(), row.path[i].index);
         }
         std::ranges::set_intersection(named, through, std::inserter(both, both.end()));
-        return sizedHandles_.emplace(std::move(both));
+        return sizedArrays_.emplace(std::move(named), std::move(both));
     }
 
     Exit randomizeObject(Frame& f, const sir::Instr& in, std::uint64_t& steps) {
@@ -8816,7 +8821,7 @@ private:
         // Whether constraints both size this array of handles and go through
         // its elements: the sizes of what they hold wait for it.
         const auto sizedOnTheWay = [&](sir::ClassFieldId id) {
-            return sizedHandles().contains({id.declaring.index(), id.index});
+            return sizedArrays().onTheWay.contains({id.declaring.index(), id.index});
         };
         const auto currentSize = [&](kernel::ObjectToken o, sir::ClassFieldId id,
                                      std::uint64_t& n) {
@@ -9185,6 +9190,11 @@ private:
             problem = {};
             variables.clear();
             sized.clear();
+            // Without an array whose size is random there is none to choose.
+            if (first && std::ranges::none_of(g.arrays, [&](const Array& a) {
+                    return isContainer(fieldOf(a.field).type);
+                }))
+                return true;
             std::vector<std::uint64_t> known;  // Values of the nodes that are known.
             std::vector<bool> isKnown;
             std::map<std::tuple<std::uint64_t, std::uint32_t, std::uint32_t, std::int64_t>,
@@ -9327,6 +9337,9 @@ private:
                 const auto value = [&](sir::ConstraintExprId id) -> std::optional<std::uint32_t> {
                     const auto n = bind(bind, context, identity, id, loops);
                     if (!n || isKnown[*n]) return n;
+                    // A size can be what the index waits for.
+                    leftOut = first;
+                    if (first) return std::nullopt;
                     error = "a constraint selects an element at a random position "
                             "[kirima-constraint-unsupported]";
                     return std::nullopt;
@@ -9728,14 +9741,13 @@ private:
             const auto addItem = [&](kernel::ObjectToken context, std::uint64_t identity,
                                      const sir::ConstraintItem& item, std::uint64_t order,
                                      std::uint64_t depth) {
+                // The sizes that the item reads, and whether a part of it waits for
+                // the second phase, as one that reads an element of a random array.
+                std::vector<std::uint32_t> read;
+                bool waits = false;
                 if (first) {
-                    // Discover every size independently of operand order. An element
-                    // or foreach defers the predicate until sizes have been chosen.
-                    // The iterated array's own size is state inside its foreach.
-                    // Only a foreach that sizes what the elements of an array
-                    // hold takes part here, once for each of its indices.
-                    bool deferred = false, within = item.loops.empty();
-                    std::vector<std::uint32_t> read;
+                    // Discover every size independently of operand order. The
+                    // iterated array's own size is state inside its foreach.
                     std::vector<sir::ConstraintExprId> pending{item.expr};
                     std::set<std::uint32_t> seen;
                     while (!pending.empty()) {
@@ -9766,8 +9778,7 @@ private:
                                     return count.kind == row.kind && count.path == row.path &&
                                            count.selects == row.selects;
                                 });
-                            deferred = deferred || iterated;
-                            within = within || !row.selects.empty();
+                            waits = waits || iterated;
                             if (!iterated && (item.loops.empty() || row.selects.empty())) {
                                 leftOut = false;
                                 if (const auto n = bind(bind, context, identity, id, {})) {
@@ -9784,24 +9795,29 @@ private:
                                 }
                             }
                         }
-                        deferred = deferred || row.kind == sir::ConstraintExpr::Kind::Element ||
-                                   row.kind == sir::ConstraintExpr::Kind::Reduce;
                         pending.insert(pending.end(), row.operands.begin(), row.operands.end());
                     }
-                    if (deferred || !within) {
-                        if (item.disables == sir::kNone)
-                            constraining.insert(constraining.end(), read.begin(), read.end());
-                        return true;
-                    }
                 }
+                // Its other sizes are still constrained, and so chosen (18.4).
+                const auto postpone = [&] {
+                    if (item.disables == sir::kNone)
+                        constraining.insert(constraining.end(), read.begin(), read.end());
+                    return true;
+                };
+                if (waits) return postpone();
                 std::uint64_t iteration = 0;
                 const auto bindOnce = [&](const std::vector<std::int64_t>& indices) -> bool {
                     leftOut = false;
                     const auto n = bind(bind, context, identity, item.expr, indices);
                     if (!n) {
                         if (!leftOut) return false;
+                        waits = true;
                     } else if (item.disables != sir::kNone) {
                         if (!isKnown[*n]) {
+                            // One that a size decides is known in the second phase.
+                            waits = first && d_.constraintExprs[item.disables.index()].kind !=
+                                                 sir::ConstraintExpr::Kind::Size;
+                            if (waits) return true;
                             error = "disable soft under a condition that a random variable "
                                     "decides [kirima-constraint-unsupported]";
                             return false;
@@ -9841,7 +9857,7 @@ private:
                     if (loop.count != sir::kNone) {
                         const auto count = bind(bind, context, identity, loop.count, indices);
                         // A size that this round chooses, or that waits for it.
-                        if (first && (count ? !isKnown[*count] : leftOut)) return true;
+                        if (first && (count ? !isKnown[*count] : leftOut)) return waits = true;
                         if (!count) return false;
                         if (!isKnown[*count]) {
                             error = "a foreach constraint iterates a random number of times "
@@ -9856,10 +9872,12 @@ private:
                         if (!walk(context, array, index, at) ||
                             !sizeOf(at.object, at.identity, loop.path.back(), n))
                             return false;
-                        if (first && sizedOnTheWay(loop.path.back()) &&
-                            roundOf(at.identity) >= round &&
-                            randomArray(at.object, loop.path.back()))
-                            return true;
+                        // An array whose size no constraint names keeps it (18.4).
+                        const auto id = loop.path.back();
+                        if (first &&
+                            sizedArrays().named.contains({id.declaring.index(), id.index}) &&
+                            roundOf(at.identity) >= round && randomArray(at.object, id))
+                            return waits = true;
                     }
                     std::vector<std::int64_t> element{0};
                     for (std::uint64_t k = 0; k < n; ++k) {
@@ -9873,7 +9891,7 @@ private:
                     }
                     return true;
                 };
-                return iterate(iterate);
+                return iterate(iterate) && (!waits || postpone());
             };
             const auto addOrders = [&](kernel::ObjectToken context, std::uint64_t identity,
                                        const std::vector<sir::ConstraintOrder>& orders) {

@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The constructor of a covergroup evaluates every actual argument. It left out those whose formals are strings, arrays, structures, handles or vectors wider than 64 bits, so a function that such an actual calls did not run (#441).
 - An array of default bins of size 0, as `bins d[0] = default;`, is an error like one of value bins; compiling it did not end (#438).
 - An element of an associative array that is a `const ref` argument can be passed by reference, as in `one(v[1])`; the run ended with an internal error. An element that such an argument or a `const` variable lacks no longer enters the array when it is passed (#444; [UNSPECIFIED_BEHAVIOR](docs/spec/UNSPECIFIED_BEHAVIOR.md) J15).
+- The size of a random array follows a constraint that reads an element of an array that is not random, as `p.size() == lens[1];`. It was chosen without this constraint, so `randomize()` could return 0 though a solution existed (#446).
 
 ## [0.7.5] - 2026-12-28
 
