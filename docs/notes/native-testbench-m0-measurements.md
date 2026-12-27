@@ -115,7 +115,7 @@ K1 to K4 were made on 2026-12-28, and after them a fifth step in the interpreter
 - **The aim of M1 cannot be reached by M1 alone.** With these shares it gives at most 1.28× on `class_scoreboard` and 1.29× on `uvm_stream`. M1 and M2 together give at most 1.32× and 1.85×.
 - **All of the interpreter** is worth at most 2.2× and 2.4×. Much of it runs bodies that wait, fork or use a mailbox, which neither M1 nor M2 covers.
 
-**Recommendation now:** do not start M1 yet, and go on with K5's way first: containers, strings and calls with outputs still take the long path. How much this gains is not confirmed. In `class_scoreboard` no single kind of instruction stands out any more, so each further step will gain less than K5 did. Then measure again. M1 is worth a new look when the compact form has no more to give.
+**Recommendation now:** do not start M1 yet, and go on with K5's way first: containers, strings and calls with outputs still take the long path. How much this gains is not confirmed. In `class_scoreboard` no single kind of instruction stands out any more, so each further step will gain less than K5 did. Then measure again. M1 is worth a new look when the compact form has no more to give. *The maintainer decided on 2026-12-28 not to start M1 yet.*
 
 The shares are the median of three samples of 4 s for each test bench, one at a time, while other work kept the machine busy. The bounds use the instruction counts of the table above, and assume that every instruction costs the same.
 
