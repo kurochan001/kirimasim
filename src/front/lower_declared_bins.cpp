@@ -58,6 +58,7 @@ bool Lowerer::laysOutAtConstruction(const ast::CovergroupType& group) {
         if (!point) continue;
         for (const auto& bin : point->membersOfType<ast::CoverageBinSymbol>()) {
             look(bin.getNumberOfBinsExpr());
+            look(bin.getSetCoverageExpr());
             for (const auto* e : bin.getValues())
                 look(e);
             for (const auto& set : bin.getTransList())
@@ -83,6 +84,12 @@ SVInt Lowerer::writtenCoverageBound(const ast::CovergroupType& group, const ast:
              : SVInt::createFillX(point.width, point.isSigned);
 }
 
+void Lowerer::checkRunPoint(const CoveragePoint& point, slang::SourceLocation at) {
+    if (point.real) unsupported(at, "a bin of a real coverpoint that reads values of the run");
+    if (point.width > 64)
+        unsupported(at, "a bin of a coverpoint wider than 64 bits that reads values of the run");
+}
+
 std::optional<Lowerer::CoveragePoint::RunValue>
 Lowerer::runCoverageValue(const ast::CovergroupType& group, const ast::CoverageBinSymbol& bin,
                           const ast::Expression& entry, const CoveragePoint& point) {
@@ -96,9 +103,7 @@ Lowerer::runCoverageValue(const ast::CovergroupType& group, const ast::CoverageB
     if (range ? !reads(range->left()) && !reads(range->right()) : !reads(entry))
         return std::nullopt;
     const auto at = entry.sourceRange.start();
-    if (point.real) unsupported(at, "a bin of a real coverpoint that reads values of the run");
-    if (point.width > 64)
-        unsupported(at, "a bin of a coverpoint wider than 64 bits that reads values of the run");
+    checkRunPoint(point, at);
     if (const auto* with = bin.getWithExpr())
         unsupported(with->sourceRange.start(), "a with clause over values of the run");
     if (range && range->rangeKind != ast::ValueRangeKind::Simple)
@@ -120,6 +125,26 @@ Lowerer::runCoverageValue(const ast::CovergroupType& group, const ast::CoverageB
         out.low = bound(entry, false);
     }
     return out;
+}
+
+Lowerer::CoveragePoint::RunValue Lowerer::runCoverageSet(const ast::CoverageBinSymbol& bin,
+                                                         const ast::Expression& set,
+                                                         const CoveragePoint& point) {
+    const auto at = set.sourceRange.start();
+    checkRunPoint(point, at);
+    if (!set.type->getArrayElementType()->isIntegral())
+        unsupported(at, "nonconstant or nonintegral coverage bin set");
+    CoveragePoint::RunValue out;
+    out.kind = bin.isWildcard ? "pattern elements" : "elements";
+    out.at = at;
+    out.low.expression = &set;
+    return out;
+}
+
+Val Lowerer::coverageSetElements(const ast::Expression& set) {
+    const auto sl = set.sourceRange.start();
+    const auto& element = *set.type->getArrayElementType();
+    return joinedElements(set, element, {queueOf(typeOf(element, sl), sl)}, sl).front();
 }
 
 Lowerer::CoveragePoint::RunBound Lowerer::runCoverageCount(const ast::CovergroupType& group,
@@ -224,6 +249,14 @@ void Lowerer::appendDeclaredBins(const CoveragePoint& item, slang::SourceLocatio
         for (const auto n : {source.file, source.line, source.column})
             u32(n);
     };
+    const auto checkActuals = [&](const ast::Expression& e) {
+        e.visit(ast::makeVisitor([&](auto& v, const ast::NamedValueExpression& n) {
+            if (n.symbol.kind == ast::SymbolKind::FormalArgument && !iterators_.contains(&n.symbol))
+                unsupported(site, "a covergroup argument that its bins or options read without a "
+                                  "constant actual");
+            v.visitDefault(n);
+        }));
+    };
     const auto bound = [&](const CoveragePoint::RunBound& b, slang::SourceLocation at) {
         if (b.value) {
             const auto width = b.value->getBitWidth();
@@ -231,12 +264,7 @@ void Lowerer::appendDeclaredBins(const CoveragePoint& item, slang::SourceLocatio
             args.push_back(constantFrom(slang::ConstantValue(*b.value), own, at).op);
             return;
         }
-        b.expression->visit(ast::makeVisitor([&](auto& v, const ast::NamedValueExpression& n) {
-            if (n.symbol.kind == ast::SymbolKind::FormalArgument && !iterators_.contains(&n.symbol))
-                unsupported(site, "a covergroup argument that its bins or options read without a "
-                                  "constant actual");
-            v.visitDefault(n);
-        }));
+        checkActuals(*b.expression);
         const auto value = lowerExpr(*b.expression);
         if (!sir::isIntegral(value.type)) unsupported(at, "nonintegral covergroup value");
         args.push_back(value.op);
@@ -262,6 +290,11 @@ void Lowerer::appendDeclaredBins(const CoveragePoint& item, slang::SourceLocatio
             }
             text(value.kind);
             place(value.at);
+            if (std::string_view(value.kind).ends_with("elements")) {
+                checkActuals(*value.low.expression);
+                args.push_back(coverageSetElements(*value.low.expression).op);
+                continue;
+            }
             bound(value.low, value.at);
             if (value.high.value || value.high.expression) bound(value.high, value.at);
         }

@@ -96,6 +96,16 @@ SAME = {
                 ' bins v[] = {[a:b]}; bins w = {0}; }', [(2, 7), (1, 3)]),
     'negative': ('', 'coverpoint s { bins v[] = {[a:b]}; bins w = {-1, a}; bins d = default; }',
                  [(-3, 2), (-8, 7)]),
+    # Sets (19.5.1.2): q is a queue, f a fixed array and d a dynamic one.
+    'sets': ('', 'coverpoint x { bins v[] = q; bins w[2] = f; bins o = d; ignore_bins i = {a}; bins z = default; }'
+             ' other: coverpoint x { bins o = q; ignore_bins n = f; }',
+             [(3, 0, (1, 5, 5, 3), (2, 4), (7, 3)), (3, 0, (9,), (2, 2), (0, 1, 2)), (9, 0, (1, 5, 5, 3), (2, 4), (7, 3))]),
+    'sets_beside_constants': ('localparam int CHOICE[2] = \'{8, 9};', 'coverpoint x { bins c[] = CHOICE; bins q0[] = q;'
+                              ' bins r = {[a:b]}; } coverpoint s { bins c[] = q; }',
+                              [(3, 4, (1, 2), (0, 0), (0,))]),
+    'parts_of_sets': ('', 'coverpoint x { bins s[] = q[1:2]; bins e[] = {q[0], f[1], [f[0]:q[$]]}; bins n[q.size()] ='
+                      ' {[0:d.size()]}; } coverpoint y { bins t[] = (q[0] => f[0], f[1]); }',
+                      [(0, 0, (1, 5, 6), (2, 4), (7, 3)), (0, 0, (3, 2, 1, 9), (7, 0), (1,))]),
     'overlap_not_asked': ('', 'coverpoint x { bins v = {[a:b]}; bins w = {[a:b]}; }', [(1, 3)]),
 }
 
@@ -110,21 +120,33 @@ SAMPLES = """    for (int i = 0; i < 16; ++i) begin
 """
 
 
+ARRAYS = {"q": "int q[$]", "f": "bit [5:0] f[2]", "d": "logic [5:0] d[]"}
+
+
 def same_design(declarations, body, instances, passed):
     lines = [HEAD + "  " + declarations]
+    arrays = [v[2:] for v in instances]  # of q, f and d, if the design has them
+    formals = ", ".join(["int a", "int b", *(ARRAYS.values() if arrays[0] else [])])
     if passed == "arguments":
-        lines.append(f"  covergroup cg0(int a, int b); option.per_instance = 1; {body} endgroup")
-        lines.append("  int a, b;")
+        lines.append(f"  covergroup cg0({formals}); option.per_instance = 1; {body} endgroup")
+        lines.append("  " + formals.replace(", ", "; ") + ";")
     else:
         for n, values in enumerate(instances):
+            for name, array in zip("qfd", arrays[n]):
+                declared = ARRAYS[name].replace(name, f"{name}{n}", 1)
+                lines.append(f"  localparam {declared} = '{{{', '.join(map(str, array))}}};")
             text = re.sub(r"\b([ab])\b", lambda m: f"({values['ab'.index(m[1])]})", body)
+            text = re.sub(r"\b([qfd])\b(?! =|\[?\] =)", rf"\g<1>{n}", text) if arrays[n] else text
             lines.append(f"  covergroup cg{n}; option.per_instance = 1; {text} endgroup")
     kind = (lambda n: "cg0") if passed == "arguments" else (lambda n: f"cg{n}")
     lines += [f"  {kind(n)} c{n};" for n in range(len(instances))]
     lines.append("  initial begin")
-    for n, (a, b) in enumerate(instances):
-        lines.append(f"    a = {a}; b = {b}; c{n} = new(a, b);" if passed == "arguments"
-                     else f"    c{n} = new;")
+    for n, (a, b, *_) in enumerate(instances):
+        if passed != "arguments":
+            lines.append(f"    c{n} = new;")
+            continue
+        values = [f"{name} = '{{{', '.join(map(str, array))}}};" for name, array in zip("qfd", arrays[n])]
+        lines.append(f"    a = {a}; b = {b}; {' '.join(values)} c{n} = new(a, b{', q, f, d' * bool(values)});")
     lines.append(SAMPLES.replace("@SAMPLE@", " ".join(f"c{n}.sample();" for n in range(len(instances)))))
     lines += [f'    $display("%0.4f", c{n}.get_inst_coverage());' for n in range(len(instances))]
     lines += ["  end", "endmodule", ""]
@@ -236,7 +258,8 @@ RUNS = {
     'overridden': ("""
   class base;
     const int n; bit [3:0] v; bit w;
-    covergroup cg; a: coverpoint v { bins b[] = {[0:n]}; illegal_bins z = {n}; illegal_bins d = default; }
+    covergroup cg; a: coverpoint v { bins b[] = {[0:n]}; illegal_bins z = {n}; illegal_bins d = default;
+      illegal_bins t = (n => 9); }
       b: coverpoint w; c: cross a, b; endgroup
     function new(int k); n = k; cg = new; endfunction
   endclass
@@ -250,6 +273,73 @@ RUNS = {
     d = new(k); d.v = 4; d.cg.sample(); d.v = 9; d.cg.sample(); d.v = 1; d.cg.sample();
     $display("%0.2f %0.2f", d.cg.a.get_inst_coverage(), d.cg.c.get_inst_coverage());
   end""", 0, "100.00 12.50\n", []),
+    # The construction has the elements of its time; an array of another object
+    # or a later change makes no difference.
+    'arrays': ("""
+  int calls;
+  function int next(int n); ++calls; return n; endfunction
+  covergroup cg(int q[$], int f[2]); coverpoint x { bins v[] = q; bins w = f; } endgroup
+  cg c, d;
+  int q[$] = '{1, 2};
+  initial begin
+    c = new(q, '{next(4), next(5)}); q.push_back(3); d = new(q, '{4, 5}); q = {};
+    x = 5; c.sample(); d.sample();
+    $display("%0d %0.2f %0.2f", calls, c.get_inst_coverage(), d.get_inst_coverage());
+    c = new({}, '{0, 0}); x = 0; c.sample(); $display("%0.2f", c.get_inst_coverage());
+  end""", 0, "2 33.33 25.00\n100.00\n", []),
+    # Constructions of one place whose arrays are not the same.
+    'arrays_of_one_place': ("""
+  covergroup cg(int q[$], int r[$], logic [3:0] p[]);
+    coverpoint x { bins v = q; bins w = r; wildcard bins u = p; }
+  endgroup
+  cg c;
+  task automatic one(int q[$], int r[$], logic [3:0] p[], bit [3:0] value);
+    c = new(q, r, p); x = value; c.sample(); $write(" %0.2f", c.get_inst_coverage());
+  endtask
+  initial begin
+    one('{1, 2}, {}, '{7}, 2); one('{1}, '{2}, '{7}, 2); one('{1}, '{3}, '{7}, 2); one('{1, 3}, {}, '{7}, 2);
+    $display;
+    one('{1}, '{1}, '{4'b1000}, 8); one('{1}, '{1}, '{4'b1010}, 8); one('{1}, '{1}, '{4'b10x0}, 8);
+    one('{1}, '{1}, '{4'b10z0}, 10);
+    $display;
+  end""", 0, " 50.00 33.33 0.00 0.00\n 33.33 0.00 33.33 33.33\n", []),
+    # The formals have their own types: an array of a bound loses elements, and
+    # a dynamic array takes a queue.
+    'arrays_of_other_types': ("""
+  covergroup cg(int q[$:1], int d[], byte n); coverpoint x { bins v[] = q; bins w[] = d; bins u = {n}; } endgroup
+  cg c;
+  int q[$] = '{3, 4, 5}, big = 259;
+  initial begin
+    c = new(@q, q, big);
+    foreach (q[i]) begin x = q[i]; c.sample(); end
+    $display("%0d %0d", c.get_inst_coverage(), $size(q));
+  end""", 0, "100 3\n", ["warning: queue operation exceeds its declared bound"]),
+    'array_of_an_object': ("""
+  class choice;
+    const int values[$];
+    covergroup cg; coverpoint x { bins v[] = values; } endgroup
+    function new(int n);
+      int q[$];
+      for (int i = 0; i < n; ++i) q.push_back(i * 2);
+      values = q; cg = new;
+    endfunction
+  endclass
+  choice a, b;
+  int k = 2;
+  initial begin
+    a = new(k); b = new(k + 2); x = 2; a.cg.sample(); b.cg.sample();
+    $display("%0.2f %0.2f", a.cg.get_inst_coverage(), b.cg.get_inst_coverage());
+  end""", 0, "50.00 25.00\n", []),
+    # An array that no bin reads: the instance has nothing of it.
+    'array_not_read': ("""
+  covergroup cg(int f[2], int p); coverpoint x { bins v = {p}; } endgroup
+  covergroup constant(int f[2], int p); coverpoint x { bins v = {p}; } endgroup
+  cg c; constant k = new('{1, 2}, 3);
+  int f[2], p = 3;
+  initial begin
+    c = new(f, p); x = 3; c.sample(); k.sample();
+    $display("%0d %0d", c.get_inst_coverage(), k.get_inst_coverage());
+  end""", 0, "100 100\n", []),
     'warnings_once': ("""
   covergroup cg(int p, logic [3:0] u);
     coverpoint x { bins v = {@p, 1}; bins r[] = {@[0:p]}; bins z = {@u, 2}; bins q = {@[u:3], 3}; }
@@ -536,6 +626,12 @@ SAVED_TRANSITIONS_REJECTED = [
     ("declared bins", {12: (0, "Real", 64)}, "a repetition of declared coverage bins must be integral"),
     ("declared bins", {21: (0, "U2", 8), 22: (0, "U2", 8)}, "coverage bin groups need one point type"),
 ]
+SAVED_ARRAYS = """module top; bit [3:0] x; int k[$] = '{1, 2}; string s[$] = '{"a"}, t[$];
+  int n[int] = '{1: 2}, m[int], f[$][2] = '{'{1, 2}}, g[$][2];
+  covergroup cg(int q[$]); coverpoint x { bins v = q; } endgroup
+  cg c; initial begin t = s; m = n; g = f; c = new(k); x = 1; c.sample(); end
+endmodule
+"""
 # A design, its rejected places, and texts of its record with others in their
 # place and whether the verifier accepts them.
 SAVED_DESIGNS = [
@@ -546,6 +642,9 @@ SAVED_DESIGNS = [
     (SAVED_TRANSITIONS, SAVED_TRANSITIONS_REJECTED, [
         ("transitions", "bins", False), ("transitions", "default", False), ("value", "range", False),
         ("illegal transitions", "ignored transitions", True)]),
+    (SAVED_ARRAYS, [("declared bins", {10: 9}, "source file out of range")], [
+        ("elements", "pattern elements", True), ("elements", "value", "a value of declared coverage bins must be integral"),
+        ("elements", "element", False)]),
 ]
 
 
@@ -587,11 +686,21 @@ def check_saved(exe, work, design, places_rejected, texts):
         at = dump.index(f'text{{text="{old}";}}', group)
         text = f'text{{text="{old}";}}'
         changed = dump[:at] + text.replace(old + '"', new + '"') + dump[at + len(text):]
-        if accepted:
+        if accepted is True:
             path.write_text(changed)
             run(exe, work, "--load-sir=saved.sir")
         else:
-            rejected(changed, GROUP)
+            rejected(changed, GROUP if accepted is False else accepted)
+    # Only a queue or a dynamic array of integral elements has `elements`.
+    for found in re.finditer(r'text\{text="elements";\}(?:,const\{id=\d+;\}){3},temp\{id=(\d+);\}', dump):
+        types = {m[3]: (m[1], m[2]) for m in re.finditer(
+            r"type=type\{kind=(\w+);width=\d+;detail=(\w+);[^}]*\};result=(\d+);", dump[:found.start()])}
+        other = {of: temp for temp, of in types.items() if of != types[found[1]]}
+        kinds = [kind for kind, _ in other]
+        assert kinds.count("Queue") == 2 and {"Assoc", "U2"} <= set(kinds), other
+        for temp in other.values():
+            rejected(dump[:found.start(1)] + temp + dump[found.end(1):],
+                     "the elements of declared coverage bins must be integral")
 
 
 def main():

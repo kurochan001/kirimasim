@@ -107,16 +107,19 @@ struct CoverageItemGroups {
     /// before the point takes them (19.5.7).
     struct DeclaredValue {
         enum class Kind : std::uint8_t {
-            Held,    ///< `held`, which `front` has given the point's type.
-            Value,   ///< The value `low`.
-            Range,   ///< The values from `low` to `high`.
-            Pattern  ///< The values that the bits of `low` match (19.5.4).
+            Held,            ///< `held`, which `front` has given the point's type.
+            Value,           ///< The value `low`.
+            Range,           ///< The values from `low` to `high`.
+            Pattern,         ///< The values that the bits of `low` match (19.5.4).
+            Elements,        ///< The elements of `low`, a queue or dynamic array.
+            PatternElements  ///< The values that each of them matches.
         };
         Kind kind = Kind::Held;
         CoverageRangeOperands held;
         const Operand* low = nullptr;
         const Operand* high = nullptr;
         std::array<std::uint32_t, 3> source{};  ///< File, line and column; not of Held.
+        bool ofElements() const { return kind >= Kind::Elements; }
     };
     /// An item of a transition: its values and its repetition, as those of
     /// Step but with operands for the numbers (19.5.2).
@@ -344,10 +347,12 @@ std::optional<std::size_t> parseDeclaredBins(std::span<const Operand> ops, std::
             if (at >= ops.size()) return false;
             const auto word = ops[at].kind == Operand::Kind::Text ? std::string_view(ops[at].text)
                                                                   : std::string_view{};
-            value.kind = word == "value"     ? Value::Kind::Value
-                         : word == "range"   ? Value::Kind::Range
-                         : word == "pattern" ? Value::Kind::Pattern
-                                             : Value::Kind::Held;
+            value.kind = word == "value"              ? Value::Kind::Value
+                         : word == "range"            ? Value::Kind::Range
+                         : word == "pattern"          ? Value::Kind::Pattern
+                         : word == "elements"         ? Value::Kind::Elements
+                         : word == "pattern elements" ? Value::Kind::PatternElements
+                                                      : Value::Kind::Held;
             if (value.kind == Value::Kind::Held) {
                 const auto held = parseCoverageRange(ops, at);
                 if (!held) return false;

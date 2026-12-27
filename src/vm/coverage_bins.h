@@ -44,8 +44,8 @@ struct DeclaredPoint {
 };
 
 /// Reads the declarations of a record. `read` gives the BinOperand of an
-/// operand.
-template <class Read>
+/// operand, and `elements` the values of the elements of an array.
+template <class Read, class Elements>
 DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declared,
                                 const Read& read);
 
@@ -56,9 +56,9 @@ DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declare
 std::optional<CoverageNotice> layOutCoverageBins(const sir::CoverageItemGroups::Declared& declared,
                                                  DeclaredPoint& point, kernel::CoverageItem& item);
 
-template <class Read>
-DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declared,
-                                const Read& read) {
+template <class Read, class Elements>
+DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declared, const Read& read,
+                                const Elements& elements) {
     using Record = sir::CoverageItemGroups;
     using Kind = Record::DeclaredBin::Kind;
     using Role = sir::DeclaredBins<sir::BinValue>::Role;
@@ -97,28 +97,44 @@ DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declare
                               value.held.kind == Held::Exact});
                 continue;
             }
-            auto low = read(*value.low).value;
-            if (value.kind == Value::Pattern) {
+            const auto addPattern = [&](sir::BinValue bits) {
                 bool outside = false;
                 for (auto& pattern :
-                     sir::wildcardBinPatterns(std::move(low), width, isSigned, false, outside)) {
+                     sir::wildcardBinPatterns(std::move(bits), width, isSigned, false, outside)) {
                     const bool wildcard = N::hasUnknown(pattern);
                     to.push_back({pattern, pattern, wildcard});
                 }
                 if (outside) warn(sir::kBinPatternNotHeld);
+            };
+            const auto addValue = [&](const sir::BinValue& written) {
+                if (N::hasUnknown(written))  // Bits that the source does not write (19.5.7).
+                    warn(sir::kBinValueUnknown);
+                else if (auto held =
+                             sir::resolveBinValue(written, width, isSigned, shape.fourState))
+                    to.push_back({*held, *held});
+                else
+                    warn(sir::kBinValueNotHeld);
+            };
+            if (value.ofElements()) {
+                for (auto& element : elements(*value.low)) {
+                    if (value.kind == Value::PatternElements)
+                        addPattern(std::move(element));
+                    else
+                        addValue(element);
+                }
+                continue;
+            }
+            auto low = read(*value.low).value;
+            if (value.kind == Value::Pattern) {
+                addPattern(std::move(low));
             } else if (value.kind == Value::Range) {
                 bool narrowed = false;
                 if (auto held = sir::resolveBinRange(low, read(*value.high).value, width, isSigned,
                                                      narrowed))
                     to.push_back(std::move(*held));
                 if (narrowed) warn(sir::kBinRangeNotHeld);
-            } else if (N::hasUnknown(low)) {
-                // Bits that the source does not write (19.5.7).
-                warn(sir::kBinValueUnknown);
-            } else if (auto held = sir::resolveBinValue(low, width, isSigned, shape.fourState)) {
-                to.push_back({*held, *held});
             } else {
-                warn(sir::kBinValueNotHeld);
+                addValue(low);
             }
         }
     };

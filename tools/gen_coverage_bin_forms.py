@@ -169,11 +169,14 @@ class Written:
     def size(self, n):
         return str(n)
 
+    def set_(self, name, _):
+        return name  # of a parameter
+
 
 class Passed(Written):
     """The same values in names, which each construction reads: values and
-    bounds, patterns, sizes and repetitions. An entry with x stays as it is, since x bits
-    that an expression computes take no part (19.5.7)."""
+    bounds, patterns, sets, sizes and repetitions. An entry with x stays as it
+    is, since x bits that an expression computes take no part (19.5.7)."""
 
     def __init__(self, kind, type_name):
         super().__init__(kind)
@@ -199,6 +202,15 @@ class Passed(Written):
     def size(self, n):
         return self.name("byte", str(n))
 
+    def set_(self, name, values):
+        # A queue, a dynamic array or a fixed one.
+        dimension = ("[$]", "[]", f"[{len(values)}]")[len(self.names) % 3]
+        return self.name(f"int {{}}{dimension}", "'{" + ", ".join(map(str, values)) + "}")
+
+
+def declared(type_name, name):
+    return type_name.format(name) if "{}" in type_name else f"{type_name} {name}"
+
 
 def bins_sv(kind, bins, cell, written=None):
     written = written or Written(kind)
@@ -223,7 +235,7 @@ def bins_sv(kind, bins, cell, written=None):
                 alts.append("(" + " => ".join(steps) + ")")
             rhs = ", ".join(alts)
         elif b.set_ is not None:
-            rhs = f"SET_{cell}_{b.name}"
+            rhs = written.set_(f"SET_{cell}_{b.name}", b.set_)
         elif b.over_point:
             rhs = f"cp with ({b.with_[0]})"
         else:
@@ -722,11 +734,11 @@ def design(selected, passed=None):
         body = bins_sv(c.kind, c.bins, c.name, written)
         names = {name: key for key, name in written.names.items()} if passed else {}
         for name, (type_name, _) in names.items():
-            lines.append(f"  {type_name} {name}_{c.name};")
+            lines.append(f"  {declared(type_name, f'{name}_{c.name}')};")
         if passed == "object":
             lines.append(f"  class k_{c.name};")
-            lines.extend(f"  const {type_name} {name};" for name, (type_name, _) in names.items())
-        formals = ", ".join(f"{t} {name}" for name, (t, _) in names.items()) \
+            lines.extend(f"  const {declared(type_name, name)};" for name, (type_name, _) in names.items())
+        formals = ", ".join(declared(t, name) for name, (t, _) in names.items()) \
             if passed == "argument" else ""
         lines.append(f"  covergroup cg_{c.name}{f'({formals})' if formals else ''}{event};")
         lines.append(f"    cp: coverpoint v_{c.name}{guard} {{")

@@ -156,6 +156,8 @@ RANGES = [
     (lit("5", 5), lit("2", 2)), (lit("4'b1000", 8, 4, False), lit("4'b1111", 15, 4, False)),
     (DOLLAR, lit("3", 3)), (lit("-3", -3), DOLLAR), (DOLLAR, lit("-3", -3)),
 ]
+# The arrays that arguments pass, and their dimensions.
+ARRAYS = {"queue": "[$]", "dynamic": "[]", "fixed": "[{}]"}
 # Values of wildcard bins, in a list and as an array.
 PATTERNS = [
     ("logic [5:0]", [lit(f"6'b{b}", bits=b, signed=False) for b in ("01x011", "00001x", "0x0100", "001xx1")]),
@@ -182,6 +184,7 @@ class Cell:
     warnings: int
     set_decl: str = ""
     passed: tuple = ()  # the literals of the arguments p0 and p1
+    array: tuple = ()  # of an argument p0: the element type, the dimension and the literals
 
 
 def argument(b):
@@ -230,6 +233,9 @@ def cells():
             out.append(Cell(f"set{i}_{point.key}", point, "set", "bins b[] = SET;", members,
                             min(warnings, 1),
                             f"localparam {element} SET_{{name}}[{len(values)}] = '{{{texts}}};"))
+            for kind, dimension in ARRAYS.items():
+                out.append(Cell(f"set_{kind}{i}_{point.key}", point, "set", "bins b[] = p0;", members,
+                                min(warnings, 1), array=(element, dimension.format(len(values)), values)))
         for i, (element, values) in enumerate(PATTERNS):
             resolved = [resolve_pattern(point, b) for b in values]
             members = [m for found, _ in resolved for m in found]
@@ -241,6 +247,9 @@ def cells():
             out.append(Cell(f"wildcard_set{i}_{point.key}", point, "set", "wildcard bins b[] = SET;",
                             members, warnings,
                             f"localparam {element} SET_{{name}}[{len(values)}] = '{{{texts}}};"))
+            for kind, dimension in ARRAYS.items():
+                out.append(Cell(f"wildcard_{kind}{i}_{point.key}", point, "set", "wildcard bins b[] = p0;",
+                                members, warnings, array=(element, dimension.format(len(values)), values)))
     return out
 
 
@@ -292,18 +301,25 @@ def design(selected):
             lines.append("  " + c.set_decl.replace("{name}", c.name))
         body = c.text.replace("SET", f"SET_{c.name}")
         formals = ", ".join(f"{argument(b)} p{i}" for i, b in enumerate(c.passed))
+        if c.array:
+            formals = f"{c.array[0]} p0{c.array[1]}"
         lines.append(f"  covergroup cg_{c.name}{f'({formals})' if formals else ''}; "
                      f"cp: coverpoint v_{c.name} {{ {body} bins d = default; }} endgroup")
         where[len(lines)] = c.name
         for i, b in enumerate(c.passed):
             lines.append(f"  {argument(b)} a{i}_{c.name};")
-        lines.append(f"  cg_{c.name} h_{c.name}{'' if c.passed else ' = new'};")
+        if c.array:
+            texts = ", ".join(b.text for b in c.array[2])
+            lines.append(f"  {c.array[0]} a0_{c.name}{c.array[1]} = '{{{texts}}};")
+        lines.append(f"  cg_{c.name} h_{c.name}{'' if c.passed or c.array else ' = new'};")
     lines.append("  initial begin")
     for c in selected:
         if c.passed:
             lines += [f"    a{i}_{c.name} = {b.text};" for i, b in enumerate(c.passed)]
             actuals = ", ".join(f"a{i}_{c.name}" for i in range(len(c.passed)))
             lines.append(f"    h_{c.name} = new({actuals});")
+        if c.array:
+            lines.append(f"    h_{c.name} = new(a0_{c.name});")
     for c in selected:
         seq = samples(c.point)
         values = ", ".join(f"4'b{s}" for s in seq)

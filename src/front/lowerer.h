@@ -1879,11 +1879,18 @@ public:
     /// (19.5.7); '0, '1, 'x and 'z fill the point (5.7.1).
     slang::SVInt writtenCoverageBound(const ast::CovergroupType& group, const ast::Expression& e,
                                       const CoveragePoint& point);
+    /// Refuses values of the run in the bins of a point that has none.
+    void checkRunPoint(const CoveragePoint& point, slang::SourceLocation at);
     /// An entry of a bin's list that reads values of the run, or nothing.
     std::optional<CoveragePoint::RunValue> runCoverageValue(const ast::CovergroupType& group,
                                                             const ast::CoverageBinSymbol& bin,
                                                             const ast::Expression& entry,
                                                             const CoveragePoint& point);
+    /// The same for a set expression (19.5.1.2) that does.
+    CoveragePoint::RunValue runCoverageSet(const ast::CoverageBinSymbol& bin,
+                                           const ast::Expression& set, const CoveragePoint& point);
+    /// The elements of a set expression as a queue, for the construction.
+    Val coverageSetElements(const ast::Expression& set);
     /// A size of an array of bins or a repetition of a transition.
     CoveragePoint::RunBound runCoverageCount(const ast::CovergroupType& group,
                                              const ast::Expression& e);

@@ -2630,6 +2630,12 @@ private:
                 if (why) return why;
             } else if (value.source[0] >= d_.sources.size()) {
                 return "source file out of range";
+            } else if (value.ofElements()) {
+                const auto array = typeOf(*value.low);
+                if ((array.kind != TypeKind::DynArray && array.kind != TypeKind::Queue) ||
+                    !isIntegral(d_.types[array.detail.index()].value) ||
+                    d_.types[array.detail.index()].fixedRow)
+                    return "the elements of declared coverage bins must be integral";
             } else if (!isIntegral(typeOf(*value.low)) ||
                        (value.high && !isIntegral(typeOf(*value.high)))) {
                 return "a value of declared coverage bins must be integral";

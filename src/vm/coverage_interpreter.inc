@@ -79,10 +79,40 @@ std::int32_t coverageFunction(const sir::Instr& in, SysTask task) {
                                       : access.maximum(number(2), number(3), target);
 }
 
+/// The elements of the queues and dynamic arrays that bins read, by operand.
+using CoverageArrays = std::map<const Operand*, std::vector<sir::BinValue>>;
+
+/// Reads those of an operand (19.5.1.2).
+bool coverageElements(Frame& f, const sir::Instr& in, const Operand& op, CoverageArrays& arrays) {
+    const auto element = d_.types[typeOf(op).detail.index()].value;
+    const kernel::ContainerToken token{value(op).a};
+    const auto heapType = valueHeapType(typeOf(op), token);
+    if (!heapStatus(f, in, heapType.status)) return false;
+    const auto size = heap_.size(heapType.value, token);
+    if (!heapStatus(f, in, size.status)) return false;
+    auto& out = arrays[&op];
+    out.reserve(size.value);
+    std::vector<W4> cell(chunksOf(element));
+    for (std::uint64_t n = 0; n < size.value; ++n) {
+        if (!heapStatus(f, in,
+                        heap_.read(heapType.value, token, static_cast<std::int64_t>(n), cell)))
+            return false;
+        std::vector<std::uint64_t> a, b;
+        for (const auto& word : cell) {
+            a.push_back(word.a);
+            b.push_back(word.b);
+        }
+        out.push_back(
+            sir::BinValue::of(element.width, sir::isSigned(element), std::move(a), std::move(b)));
+    }
+    return true;
+}
+
 /// Gives a point the bins that its declarations make of the values of the
 /// operands (19.3, 19.5), or ends the run with the error of a declaration.
 bool coverageBins(const sir::Process& process,
-                  const sir::CoverageItemGroups::Declared& declared, kernel::CoverageItem& item) {
+                  const sir::CoverageItemGroups::Declared& declared,
+                  const CoverageArrays& arrays, kernel::CoverageItem& item) {
     const auto read = [&](const Operand& op) {
         const auto type = typeOf(op);
         std::vector<std::uint64_t> a, b;
@@ -94,7 +124,8 @@ bool coverageBins(const sir::Process& process,
             sir::BinValue::of(type.width, sir::isSigned(type), std::move(a), std::move(b)),
             sir::isFourState(type)};
     };
-    auto point = detail::readDeclaredPoint(declared, read);
+    auto point = detail::readDeclaredPoint(
+        declared, read, [&](const Operand& op) { return arrays.at(&op); });
     const auto error = detail::layOutCoverageBins(declared, point, item);
     for (const auto& [source, text] : point.warnings) {
         if (context_.requested() || !coverageWarned_.insert(source).second) continue;
@@ -194,9 +225,21 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
         }
         // Constructions whose bins read equal values share a definition.
         std::vector<std::uint64_t> read;
-        for (const auto n : *constructor.reads)
-            for (const auto& word : chunks(ops[n]))
-                read.insert(read.end(), {word.a, word.b});
+        CoverageArrays arrays;
+        for (const auto n : *constructor.reads) {
+            if (!sir::isContainer(typeOf(ops[n]))) {
+                for (const auto& word : chunks(ops[n]))
+                    read.insert(read.end(), {word.a, word.b});
+                continue;
+            }
+            if (!coverageElements(f, in, ops[n], arrays)) return false;
+            const auto& elements = arrays.at(&ops[n]);
+            read.push_back(elements.size());
+            for (const auto& element : elements) {
+                read.insert(read.end(), element.a.begin(), element.a.end());
+                read.insert(read.end(), element.b.begin(), element.b.end());
+            }
+        }
         auto type = constructor.types.find(read);
         if (type == constructor.types.end()) {
             std::vector<kernel::CoverageItem> items;
@@ -290,7 +333,7 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
                         out.sets.push_back(ranges(set));
                 }
                 item.guards = groups.guards;
-                if (groups.declared && !coverageBins(process, *groups.declared, item))
+                if (groups.declared && !coverageBins(process, *groups.declared, arrays, item))
                     return false;
                 item.bins += groups.counted();
                 items.push_back(std::move(item));

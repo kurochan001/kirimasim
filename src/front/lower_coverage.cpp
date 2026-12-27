@@ -967,7 +967,11 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                 // The values and intervals of an array of real bins, with
                 // the names that tell them apart.
                 std::vector<RealCoverageMember> reals;
-                if (const auto* set = bin.getSetCoverageExpr()) {
+                const auto* set = bin.getSetCoverageExpr();
+                if (set && readsRunValue(group, *set)) {
+                    readsRun = true;
+                    run.values.push_back(runCoverageSet(bin, *set, item));
+                } else if (set) {
                     // A set expression is evaluated at construction (19.5.1.2);
                     // without constructor arguments that is at elaboration.
                     ast::EvalContext context(group, ast::EvalFlags::SpecparamsAllowed);
