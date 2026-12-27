@@ -850,7 +850,7 @@ typed instructions of 5.8 rather than embedded heap objects.
 | `cont` | Continuous assignments (including the implicit ones of ports), built-in gates, UDP instances (approved 2026-10-17) | When an operand of the right side changes. Once at time 0 (5, 6.1, 12) |
 | `comb` | `always_comb` | Once at time 0, and on changes of the implicit sensitivity (6.2, 6.3) |
 | `latch` | `always_latch` | The same as `comb`; distinguished as a latch |
-| `comb-at` | `always @*` with a statement that never waits (any other `@*` is a `wait.event` on what its statement reads, SCHEDULER_SPEC 9.2) | Not started at time 0, except with `--state=2` (SCHEDULER_SPEC 6.1). Sensitivity by the rules of 9.2 |
+| `comb-at` | `always @*` or `always_ff @*` with a statement that never waits (any other `@*` is a `wait.event` on what its statement reads, SCHEDULER_SPEC 9.2) | Not started at time 0, except with `--state=2` (SCHEDULER_SPEC 6.1). Sensitivity by the rules of 9.2 |
 | `ff` | `always_ff` | Waits for an edge. The restrictions of 9.2.2.4 (no other process writes, exactly one event control) apply |
 | `ff-plain` | An ordinary `always` that starts with only an edge wait and has no other wait. Excluded if it calls a task that may wait (then `general`) | Waits for an edge. The restrictions of 9.2.2.4 do not apply (ordinary `always` has none; 9.2.2.1) |
 | `initial`, `final` | `initial`, `final` | 6.2 |

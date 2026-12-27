@@ -1949,6 +1949,8 @@ MUTANTS = [
     ("front: an element of a queue is a sub-array of the array around the queue (7.10)",
      "src/front/lower_assign.cpp", "        if (!isFixedArray(*es.value().type)) return std::nullopt;",
      "        if (!es.value().type->isUnpackedArray()) return std::nullopt;"),
+    ("front: always_ff @* waits like one with a clock (9.2.2.4)", "src/front/lower.cpp",
+     "                if (ff && !implicit)", "                if (ff)"),
     ("vm: the object that a waiting update of a property writes is not kept (8.29)",
      "src/vm/vm.cpp", "            vm.rootObject(object.value.bits);\n            return true;",
      "            return true;"),

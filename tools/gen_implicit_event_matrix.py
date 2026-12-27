@@ -73,6 +73,21 @@ CONTAINERS = {
     'fork_branch': 'initial fork\nforever @* {}\njoin\n',
     'generate': 'if (1) begin : g\nalways @* {}\nend\n',
 }
+# always_ff takes @* as well (9.2.2.4). Its statement does not wait, and no other
+# process writes what it writes.
+FLOP = 'int q = 0;\nalways_ff @{} {{}}\n'
+FLOP_STATEMENTS = {
+    'assign': ('*', 'q <= a;', 'a'),
+    'blocking': ('(*)', 'q = a + b;', 'a b'),
+    'if': ('*', 'if (c) q <= a; else q <= b;', 'c a b'),
+    'case': ('*', 'case (s) 0: q <= a; b: q <= 5; default: q <= i; endcase', 's a b i'),
+    'element': ('*', 'q <= m[i];', 'i m[2]'),
+    'select': ('(*)', 'q[0] <= v[i];', 'i v[3]'),
+    'member': ('*', 'q <= r.f;', 'r.g'),
+    'function': ('*', 'q <= plus(a);', 'a'),
+    'loop': ('*', 'for (int j = 0; j < n; j++) q <= a;', 'n a'),
+    'nothing': ('*', 'q <= 1;', ''),
+}
 # Each statement in an always procedure, and these in every container.
 EVERYWHERE = ['delay', 'fork', 'index', 'task']
 
@@ -99,13 +114,18 @@ def source(name, description, text, expected):
 
 
 def one(statement, container, interface=False):
-    text, reads = STATEMENTS[statement]
+    if container == 'always_ff':
+        event, text, reads = FLOP_STATEMENTS[statement]
+        procedure = FLOP.format(event)
+    else:
+        text, reads = STATEMENTS[statement]
+        procedure = CONTAINERS[container]
     body = f'begin runs++; {text} end'
     # The last change of e lets a statement go on that waits for it; it is the
     # second one, so that a run that e itself starts is seen.
     changes = ''.join(f'was = runs; {name} = {name} + 1; #3 e++; -> k[0]; -> k[1]; #3 seen = {{seen, runs == was ? "0" : "1"}};\n'
                       for name in CHANGED)
-    inner = (f'{DECLARED}{CONTAINERS[container].replace("{}", body)}int was;\nstring seen = "";\n'
+    inner = (f'{DECLARED}{procedure.replace("{}", body)}int was;\nstring seen = "";\n'
              f'initial begin\n#5;\n{changes}$display("%s", seen);\n$finish(0);\nend\n')
     if interface:
         return f'interface unit;\n{inner}endinterface\nmodule top;\nunit u();\nendmodule\n', reads
@@ -116,10 +136,12 @@ def cases():
     pairs = [(s, 'always', False) for s in STATEMENTS]
     pairs += [(s, c, False) for c in CONTAINERS if c != 'always' for s in EVERYWHERE]
     pairs += [(s, 'always', True) for s in EVERYWHERE]
+    pairs += [(s, 'always_ff', False) for s in FLOP_STATEMENTS] + [('assign', 'always_ff', True)]
     for statement, container, interface in pairs:
         text, reads = one(statement, container, interface)
         expected = ''.join('1' if name in reads.split() else '0' for name in CHANGED)
-        yield source(f'{statement}_{"interface" if interface else container}',
+        flop = 'ff_' if container == 'always_ff' else ''
+        yield source(f'{flop}{statement}_{"interface" if interface else "always" if flop else container}',
                      '@* waits for what its statement reads outside timing controls', text, expected)
     # An inner @* waits for its own statement, the outer one for all of it.
     text = ('module top;\nint a = 0, b = 0, c = 0, d = 0, x = 0, y = 0, outer = 0, inner = 0;\n'

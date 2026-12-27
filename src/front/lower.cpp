@@ -4578,7 +4578,6 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                 const ast::Statement* inner = nullptr;
                 const ast::TimedStatement* controlled = nullptr;
                 std::vector<const ast::SignalEventControl*> items;
-                bool expression = false;  // an item on an expression
                 bool instrumentedFixed = false;
                 if (bodyStmt.kind == ast::StatementKind::Timed) {
                     const auto& ts = bodyStmt.as<ast::TimedStatement>();
@@ -4607,7 +4606,6 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                         }
                         if (!r) {
                             fixed = false;
-                            expression = true;
                             break;
                         }
                         triggers.push_back({*r, edgeOf(se.edge)});
@@ -4658,18 +4656,18 @@ void Lowerer::lowerProcedure(const ast::ProceduralBlockSymbol& pb, const std::st
                     endFixedControl(bodyStmt, pb.location);
                     break;
                 }
-                if (ff)
-                    unsupported(pb.location,
-                                expression ? "always_ff with an event control on an expression"
-                                           : "always_ff without a single event control");
-                if (bodyStmt.kind == ast::StatementKind::Timed &&
-                    bodyStmt.as<ast::TimedStatement>().timing.kind ==
-                        ast::TimingControlKind::ImplicitEvent &&
-                    !mayWait(bodyStmt.as<ast::TimedStatement>().stmt)) {
+                const bool implicit = bodyStmt.kind == ast::StatementKind::Timed &&
+                                      bodyStmt.as<ast::TimedStatement>().timing.kind ==
+                                          ast::TimingControlKind::ImplicitEvent &&
+                                      !mayWait(bodyStmt.as<ast::TimedStatement>().stmt, !ff);
+                if (ff && !implicit)
+                    unsupported(pb.location, "always_ff without a single event control");
+                if (implicit) {
                     // always @* with a statement that never waits: comb-at,
                     // sensitive to what the statement reads (SIR_SPEC.md
                     // 7.1, SCHEDULER_SPEC.md 9.2): not what it only writes,
-                    // and not what the functions it calls read inside.
+                    // and not what the functions it calls read inside. @* is
+                    // the one event control of an always_ff too (9.2.2.4).
                     proc().kind = sir::ProcessKind::CombAt;
                     lowerStatement(bodyStmt.as<ast::TimedStatement>().stmt);
                     endFixedControl(bodyStmt, pb.location);
