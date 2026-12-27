@@ -508,9 +508,6 @@ std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops,
                     // Excluded sequences are bounded (19.5.5, 19.5.6).
                     ok = ok && step.set < out.sets.size() &&
                          (t.role == Role::Counted || step.kind == 0);
-            // A single step that takes one sample has no transition (19.5.2).
-            for (const auto& alternative : t.alternatives)
-                ok = ok && !(alternative.size() == 1 && alternative[0].max == 1);
         } else if (marker == "default bin" || marker == "illegal default") {
             auto& d = out.defaults.emplace_back();
             d.kind = marker == "default bin" ? DefaultKind::Bin : DefaultKind::Illegal;

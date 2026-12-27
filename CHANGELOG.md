@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An array of transition bins over an item alone with a range of repetitions from 1, as `bins t[] = ([0:2] [*1:2]);`, compiles; it ended in an internal error of the SIR verifier. It has a bin for each value, too (#439).
 - An array of default bins of size 0, as `bins d[0] = default;`, is an error like one of value bins; compiling it did not end (#438).
 
 ## [0.7.5] - 2026-12-28
