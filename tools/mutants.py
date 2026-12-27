@@ -7469,7 +7469,7 @@ MUTANTS = [
      "        if (prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) {\n"
      "            refArguments(",
      "        if ((prm.dir == sir::Direction::Ref || prm.dir == sir::Direction::ConstRef) &&\n"
-     "            structContainer(ft) == nullptr) {\n"
+     "            !recordContainer(ft)) {\n"
      "            refArguments("),
     # The conditional operator on containers of structures with array members
     # (tools/gen_struct_container_conditional_matrix.py).
