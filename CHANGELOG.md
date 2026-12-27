@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A design with a three-state gate (`bufif0`, `bufif1`, `notif0`, `notif1`) and a variable of a class type no longer crashes the simulator (28.6, #426).
 - A real literal whose value is subnormal, such as `4.9e-324`, no longer gets the warning that it is too large. The value was right (5.7.2, #424).
 - `disable` of a named block or label that holds only an `expect` statement had no effect; the process went on waiting. It now goes on after the block at once (9.6.2, 16.17, #425).
 - A nonblocking assignment whose event control names a virtual interface, as `y <= @(vif) 5;`, no longer ends with an internal error, and an event control on a virtual interface works also where it is a property, an element of a queue, a local variable or a reference argument (#423).

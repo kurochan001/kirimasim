@@ -1430,7 +1430,6 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     if (joinedWrites_) dropJoinedWrites();
     if (numErrors_ != 0) return;
     finishDesign();
-    checkClassExecutionSupport();
     if (numErrors_ != 0) return;
     connectPartialNetPorts();
     checkModulePathDrivers();
@@ -1441,6 +1440,10 @@ void Lowerer::lower(const ast::RootSymbol& root) {
     prepareStrengthNets();
     if (numErrors_ != 0) return;
     resolveNets();
+    // Once every instruction names its slot: a gate that drives L and H has
+    // its stores of the sides completed or removed there.
+    checkClassExecutionSupport();
+    if (numErrors_ != 0) return;
     finishStrengthNets();
     finishNetDelays();
     finishModulePaths();
