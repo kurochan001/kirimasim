@@ -186,6 +186,8 @@ bool isPattern(const ast::Expression& e);
 /// their bits in order as a concatenation of them does (10.11). Empty for
 /// any other expression.
 std::vector<const ast::Expression*> netLvalueParts(const ast::Expression& e);
+/// The variable of which `e` is the whole or a selected part, or null.
+const ast::Symbol* selectedVariable(const ast::Expression& e);
 /// The lvalue an output or inout argument, or an output port connection,
 /// names. slang binds one as an assignment to the lvalue of the formal,
 /// an empty argument under the conversions to the lvalue's type; the copy
@@ -1385,6 +1387,9 @@ public:
     Val loadPlace(const Place& p, slang::SourceLocation sl);
     /// The selected bits of `all`, the whole value that a Bits place is in.
     Val selectedBits(const Place& p, Val all, slang::SourceLocation sl);
+    /// `all` with `bits` in place of those that a Bits place at a constant
+    /// position selects; a bit outside the value goes nowhere (11.5.1).
+    Val replacedBits(const Place& p, const Val& all, const Val& bits, slang::SourceLocation sl);
     struct EventNbaCapture {
         sir::NbaLayout layout;
         std::vector<sir::Operand> values;

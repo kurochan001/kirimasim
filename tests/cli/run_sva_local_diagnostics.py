@@ -34,8 +34,6 @@ endmodule
 CASES = [
     ("  property p;\n    real r;\n    (a, r = 1.0) |-> b;\n  endproperty",
      "p", "(posedge clk) p", "an assertion local variable of this type"),
-    ("  property p;\n    bit [3:0] x;\n    (a, x[0] = b) |-> b;\n  endproperty",
-     "p", "x[0] = b", "a match item that assigns anything but a whole local variable"),
     ("  sequence e;\n    bit [3:0] x;\n    @(posedge clk) (a, x = v, note(x)) ##1 b;\n"
      "  endsequence", "b |-> e.triggered", "note(x)",
      "a subroutine call in a sequence whose end point is read"),

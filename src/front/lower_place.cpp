@@ -95,6 +95,12 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
                 return placeOf(*c, sl);
             }
             if (const auto* part = refPart(lhs)) return placeOf(*part, sl);
+            // The value that an attempt of an assertion has (16.10).
+            if (const auto it = assertionLocals_.find(&sym); it != assertionLocals_.end()) {
+                p.slot = it->second;
+                p.type = design_.slot(p.slot).type;
+                return p;
+            }
             if (const std::optional<sir::FrameVarId> f = findFrameVar(sym)) {
                 const sir::FrameVar& fv = frameVar(*f);
                 if (!fv.dims.empty()) unsupported(sl, "assignment to a whole unpacked array");
@@ -582,6 +588,31 @@ Val Lowerer::selectedBits(const Place& p, Val all, slang::SourceLocation sl) {
     // The bits are unsigned (11.8.1). An element of a row (SIR_SPEC.md 4.3)
     // has the sign of its type.
     return coerce(select(integral(sir::isFourState(p.type), false, p.width)), p.type, sl);
+}
+
+Val Lowerer::replacedBits(const Place& p, const Val& all, const Val& bits,
+                          slang::SourceLocation sl) {
+    if (p.kind != Place::Kind::Bits || p.pos || !sir::isIntegral(p.type))
+        unsupported(sl, "a change of this part of a value");
+    const std::int64_t width = all.type.width;
+    const std::int64_t low = p.windowLsb, high = p.windowWidth ? low + p.windowWidth : width;
+    const auto lsb = low + p.lsb;
+    const auto from = std::max(lsb, low), to = std::min(lsb + p.width, high);
+    if (from >= to) return all;
+    const bool four = sir::isFourState(all.type);
+    std::vector<Operand> parts;
+    const auto add = [&](const Val& value, std::int64_t at, std::int64_t end) {
+        if (end <= at) return;
+        parts.push_back(
+            emit(Op::Partsel, integral(four, false, static_cast<std::uint32_t>(end - at)),
+                 {value.op, constant(sir::u2(32), static_cast<std::uint64_t>(at)).op}, sl)
+                .op);
+    };
+    add(all, to, width);
+    add(coerce(bits, integral(four, false, p.width), sl), from - lsb, to - lsb);
+    add(all, 0, from);
+    return coerce(emit(Op::Concat, integral(four, false, all.type.width), std::move(parts), sl),
+                  all.type, sl);
 }
 
 Val Lowerer::loadPlace(const Place& p, slang::SourceLocation sl) {

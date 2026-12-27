@@ -443,6 +443,9 @@ std::optional<Lowerer::Storage> Lowerer::storageAt(const ast::Expression& e,
     if (const auto it = b_.structFrames.find(sym); it != b_.structFrames.end())
         return Storage{.frame = true, .var = it->second};
     if (sym == nullptr) return std::nullopt;
+    // The value that an attempt of an assertion has (16.10).
+    if (const auto it = assertionLocals_.find(sym); it != assertionLocals_.end())
+        return Storage{.slot = it->second};
     if (const std::optional<sir::FrameVarId> f = findFrameVar(*sym))
         return Storage{.frame = true, .var = *f};
     if (!isVariable(*sym) && sym->kind != ast::SymbolKind::Net) return std::nullopt;

@@ -316,6 +316,24 @@ bool isPattern(const ast::Expression& e) {
            e.kind == ast::ExpressionKind::ReplicatedAssignmentPattern;
 }
 
+const ast::Symbol* selectedVariable(const ast::Expression& e) {
+    const ast::Expression* root = &e;
+    for (;;) {
+        if (const auto* element = root->as_if<ast::ElementSelectExpression>())
+            root = &element->value();
+        else if (const auto* range = root->as_if<ast::RangeSelectExpression>())
+            root = &range->value();
+        else if (const auto* member = root->as_if<ast::MemberAccessExpression>();
+                 member != nullptr && member->member.kind == ast::SymbolKind::Field)
+            root = &member->value();
+        else
+            break;
+    }
+    return root->kind == ast::ExpressionKind::NamedValue
+               ? &root->as<ast::NamedValueExpression>().symbol
+               : nullptr;
+}
+
 std::vector<const ast::Expression*> netLvalueParts(const ast::Expression& e) {
     if (e.kind == ast::ExpressionKind::Concatenation) {
         const auto operands = e.as<ast::ConcatenationExpression>().operands();

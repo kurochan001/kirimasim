@@ -1100,13 +1100,10 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
     const auto fuse = [](const std::string& a, const std::string& b) {
         return a.empty() ? b : "(delay 0 0 " + a + " " + b + ")";
     };
-    const auto localIndex = [&](const ast::Expression& target, slang::SourceLocation at) {
-        const auto* sym = target.kind == ast::ExpressionKind::NamedValue
-                              ? &target.as<ast::ValueExpressionBase>().symbol
-                              : nullptr;
+    const auto localIndex = [&](const ast::Symbol* sym, slang::SourceLocation at) {
         const auto it = sym ? assertionLocals_.find(sym) : assertionLocals_.end();
         if (it == assertionLocals_.end())
-            unsupported(at, "a match item that assigns anything but a whole local variable");
+            unsupported(at, "a match item that assigns anything but a local variable");
         return static_cast<std::uint32_t>(std::ranges::find(locals, it->second) - locals.begin());
     };
     const auto assignWord = [&](std::uint32_t local, std::span<const ast::Expression* const> reads,
@@ -1121,6 +1118,23 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         const auto type = design_.slot(locals[local]).type;
         return assignWord(local, reads, at, [&] { return coerce(lowerExpr(value), type, at); });
     };
+    // An item that gives `value` to `target`, a local or a part of one, which
+    // leaves the rest of the local as it is (16.10).
+    const auto changeItem = [&](const ast::Expression& target, const ast::Expression& reads,
+                                slang::SourceLocation at, const std::function<Val()>& value) {
+        const auto local = localIndex(selectedVariable(target), at);
+        const auto slot = locals[local];
+        const auto type = design_.slot(slot).type;
+        const ast::Expression* const all[] = {&target, &reads};
+        return assignWord(local, all, at, [&] {
+            const Place place = Lowerer::placeOf(target, at);
+            Val part = coerce(value(), place.type, at);
+            if (place.kind == Place::Kind::Slot) return part;
+            noteRead({slot});
+            const auto old = emit(sir::Op::Load, type, {sir::Operand::slot(slot)}, at);
+            return replacedBits(place, old, part, at);
+        });
+    };
     // A match item: an assignment, an increment or decrement of a local, or
     // a subroutine call (16.10, 16.11).
     const auto matchItem = [&](const ast::Expression& item) -> std::string {
@@ -1128,14 +1142,11 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         if (const auto* a = item.as_if<ast::AssignmentExpression>()) {
             if (a->isNonBlocking() || a->timingControl)
                 unsupported(at, "a match item that is not a blocking assignment");
-            const auto local = localIndex(a->left(), at);
-            const auto type = design_.slot(locals[local]).type;
-            const ast::Expression* const reads[] = {&a->right()};
-            return assignWord(local, reads, at, [&] {
-                if (!a->isCompound()) return coerce(lowerExpr(a->right()), type, at);
+            return changeItem(a->left(), a->right(), at, [&] {
+                if (!a->isCompound()) return lowerExpr(a->right());
                 // slang gives the right side of v op= e as <v> op e.
                 b_.lvalueRefs.push_back(lowerExpr(a->left()));
-                const Val v = coerce(lowerExpr(a->right()), type, at);
+                const Val v = lowerExpr(a->right());
                 b_.lvalueRefs.pop_back();
                 return v;
             });
@@ -1143,16 +1154,12 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
         if (const auto* u = item.as_if<ast::UnaryExpression>()) {
             using U = ast::UnaryOperator;
             const bool up = u->op == U::Preincrement || u->op == U::Postincrement;
-            if (up || u->op == U::Predecrement || u->op == U::Postdecrement) {
-                const auto local = localIndex(u->operand(), at);
-                const auto type = design_.slot(locals[local]).type;
-                const ast::Expression* const reads[] = {&u->operand()};
-                return assignWord(local, reads, at, [&] {
-                    const Val v = coerce(lowerExpr(u->operand()), type, at);
-                    return emit(up ? sir::Op::Add : sir::Op::Sub, type,
-                                {v.op, constant(type, 1).op}, at);
+            if (up || u->op == U::Predecrement || u->op == U::Postdecrement)
+                return changeItem(u->operand(), u->operand(), at, [&] {
+                    const Val v = lowerExpr(u->operand());
+                    return emit(up ? sir::Op::Add : sir::Op::Sub, v.type,
+                                {v.op, constant(v.type, 1).op}, at);
                 });
-            }
         }
         if (const auto* call = item.as_if<ast::CallExpression>()) {
             if (inDetector)
@@ -1308,8 +1315,10 @@ sir::Operand Lowerer::lowerProperty(const PropertyStatement& statement, Captures
                 std::string items;
                 for (const auto* var : inst.localVars | std::views::filter(isOutput))
                     items =
-                        fuse(items, copyItem(placeOfLocal(*var),
-                                             localIndex(actualOf(inst, *var->formalPort), at), at));
+                        fuse(items,
+                             copyItem(placeOfLocal(*var),
+                                      localIndex(namedSymbol(actualOf(inst, *var->formalPort)), at),
+                                      at));
                 return items;
             }));
     };

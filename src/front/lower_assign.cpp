@@ -283,21 +283,9 @@ void Lowerer::checkNonblockingTargets(const ast::Expression& target) {
     // slang checks every target but the elements of a pattern.
     for (const ast::Expression* part : netLvalueParts(target)) {
         checkNonblockingTargets(*part);
-        const ast::Expression* root = part;
-        for (;;) {
-            if (const auto* element = root->as_if<ast::ElementSelectExpression>())
-                root = &element->value();
-            else if (const auto* range = root->as_if<ast::RangeSelectExpression>())
-                root = &range->value();
-            else if (const auto* member = root->as_if<ast::MemberAccessExpression>();
-                     member != nullptr && member->member.kind == ast::SymbolKind::Field)
-                root = &member->value();
-            else
-                break;
-        }
-        if (root->kind != ast::ExpressionKind::NamedValue) continue;
-        const ast::ValueSymbol& symbol = root->as<ast::NamedValueExpression>().symbol;
-        const auto* variable = symbol.as_if<ast::VariableSymbol>();
+        const auto* symbol = selectedVariable(*part);
+        if (symbol == nullptr) continue;
+        const auto* variable = symbol->as_if<ast::VariableSymbol>();
         if (variable != nullptr && variable->kind != ast::SymbolKind::ClassProperty &&
             variable->lifetime == ast::VariableLifetime::Automatic &&
             !variable->flags.has(ast::VariableFlags::RefStatic))

@@ -106,6 +106,32 @@ for spelling, sv, f in SPELLINGS:
          {1: item(V), 4: item(lambda r, L, f=f: {0: f(L[0], r["v"]) & 3})}, {1: 0, 4: 0},
          containers=("outer",), directives=("assert property",))
 
+# A part of a local as the target, which leaves its other bits (16.10; A.8.4
+# asks for constant selects).
+PARTS = [
+    ("bit", "bit [1:0] n;", "n[0] = v[1]", lambda n, v: (n & 2) | (v >> 1)),
+    ("bit_ascending", "bit [0:1] n;", "n[0] = v[0]", lambda n, v: (n & 1) | (v & 1) << 1),
+    ("range", "bit [2:0] n;", "n[2:1] = v", lambda n, v: (n & 1) | v << 1),
+    ("up", "bit [2:0] n;", "n[1 +: 2] = v", lambda n, v: (n & 1) | v << 1),
+    ("down", "bit [2:0] n;", "n[1 -: 2] = v", lambda n, v: (n & 4) | v),
+    # 11.5.1: a bit outside the variable goes nowhere.
+    ("above", "bit [1:0] n;", "n[2:1] = v", lambda n, v: (n & 1) | (v & 1) << 1),
+    ("below", "bit [1:0] n;", "n[0 -: 2] = v", lambda n, v: (n & 2) | (v >> 1)),
+    ("outside", "bit [1:0] n;", "n[5] = v[0]", lambda n, v: n),
+    ("element", "bit [1:0][0:0] n;", "n[1] = v[0]", lambda n, v: (n & 1) | (v & 1) << 1),
+    ("operator", "bit [2:0] n;", "n[2:1] += v", lambda n, v: (n & 1) | ((n >> 1) + v & 3) << 1),
+    ("postinc", "bit [2:0] n;", "n[1:0]++", lambda n, v: (n & 4) | (n + 1 & 3)),
+    ("predec", "bit [2:0] n;", "--n[2:1]", lambda n, v: (n & 1) | ((n >> 1) - 1 & 3) << 1),
+]
+for part, decl, sv, f in PARTS:
+    mask = 7 if "[2:0]" in decl else 3
+    cell(f"part_{part}", "property", decl, f"(a, n = v) ##1 (b, {sv})[*2] |-> ##1 (v == 2'(n))",
+         "(ovl (delay 1 1 (delay 0 0 (b 0) (assign 1)) (rep 2 2 (delay 0 0 (b 3) (assign 4))))"
+         " (weak (delay 1 1 true (b 2))))",
+         {2: pred(lambda r, L, d, t: r["v"] == L[0] & 3)},
+         {1: item(V), 4: item(lambda r, L, f=f, m=mask: {0: f(L[0], r["v"]) & m})}, {1: 0, 4: 0},
+         containers=("outer",), directives=("assert property",))
+
 # One context per number of iterations.
 cell("count_range", "property", "bit [1:0] n;", "(a, n = 0) ##1 (b, n++)[*1:3] ##1 c |-> (v == n)",
      "(ovl (delay 1 1 (delay 1 1 (delay 0 0 (b 0) (assign 1)) (rep 1 3 (delay 0 0 (b 3) (assign 4))))"
