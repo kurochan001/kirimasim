@@ -518,6 +518,8 @@ q = '{1, 2}             q[1] is there again         value 2
 | A scope | | `vpiParameter`, `vpiTypedef`, `vpiLetDecl`, `vpiSequenceDecl`, `vpiNamedEvent`, `vpiNamedEventArray`, `vpiVirtualInterfaceVar`, `vpiAliasStmt`, `vpiClockingBlock`, `vpiGenScopeArray`, `vpiInterface`, `vpiProgram`, `vpiImport` | 37.10, 37.12 |
 | An instance | `vpiDefaultClocking`, `vpiDefaultDisableIff`; `vpiGlobalClocking` of a module or an interface | `vpiSpecParam`; `vpiModport` of an interface | 37.5, 37.6, 37.9 |
 | `vpiModport` | | `vpiIODecl` | 37.7 |
+| `vpiInterface` | | `vpiInterfaceTfDecl` | 37.6 |
+| `vpiInterfaceTfDecl` | `vpiTask`, `vpiFunction` | `vpiTask`, `vpiFunction` | 37.8 |
 | `vpiClockingBlock` | `vpiClockingEvent`, `vpiInputSkew`, `vpiOutputSkew` | `vpiClockingIODecl`, `vpiSequenceDecl`, `vpiPropertyDecl` | 37.48 |
 | `vpiClockingIODecl` | `vpiExpr`, `vpiInputSkew`, `vpiOutputSkew` | | 37.48 |
 | `vpiAliasStmt` | `vpiLhs`, `vpiRhs` | | 37.76 |
@@ -535,6 +537,8 @@ q = '{1, 2}             q[1] is there again         value 2
 **Generate blocks.** The blocks of a loop form a `vpiGenScopeArray`, whose `vpiSize` is their number. Each has `vpiArrayMember` 1 and its index. A loop that uses a declared `genvar` shares it with the other loops that do; a `genvar` in the loop's own header belongs to that loop. A block without a name has the name of 27.6 and `vpiImplicitDecl` 1.
 
 **Virtual interfaces.** `vpiActual` is the instance that the variable holds now, or its modport when the type names one, and NULL while it is null. `vpiExpr` is the initializer of the declaration. `vpiIsModPort` tells whether the type names a modport. The typespec of a type with a modport has as `vpiParent` the typespec without it, and `vpiParamAssign` gives the parameters whose values differ from the defaults. As an expression, the name of an interface is the `vpiInterface`, and that of a modport, `bus.r`, the `vpiModport` (amended 2026-12-27). One that begins with a port of the module is a `vpiRefObj`, whose `vpiName` is as written and whose `vpiActual` is the interface, the element of the array or the modport that the name chooses.
+
+**Tasks and functions that modules define for an interface (37.8; approved 2026-12-27 under the maintainer's standing approval).** An interface has one `vpiInterfaceTfDecl` for each task or function that it declares `extern` or that only the `export` of a modport declares. `vpiAccessType` is `vpiForkJoinAcc` for an `extern forkjoin` task and `vpiExternAcc` for the others. `vpi_iterate` with `vpiTask` or `vpiFunction` gives every definition, each a `vpiTask` or `vpiFunction` of the module that has it, and `vpi_handle` the first of them; without a definition both give NULL. The `vpiTask` or `vpiFunction` of a call is the definition that it runs, and NULL for a call that runs those of several modules, or that goes through a virtual interface to such a method, as no one routine is what the source names. The full name of a definition has the port, as in `top.mem.bus.read` (25.7.4).
 
 **Net aliases (37.76).** `alias a = b = c` gives one `vpiAliasStmt` for each name but the last, `a = c` and `b = c`.
 

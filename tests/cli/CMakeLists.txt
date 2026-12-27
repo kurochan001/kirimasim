@@ -728,6 +728,12 @@ add_test(NAME cli/vpi_references
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_references PROPERTIES LABELS Cli TIMEOUT 180)
 
+# IEEE 1800-2023 37.8: the tasks and functions of an interface that modules define.
+add_test(NAME cli/vpi_interface_methods
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_interface_methods_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_interface_methods PROPERTIES LABELS Cli TIMEOUT 180)
+
 # IEEE 1800-2023 37.83: the attributes of the source.
 add_test(NAME cli/vpi_attributes
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_attributes_tests.py

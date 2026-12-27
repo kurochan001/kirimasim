@@ -4,6 +4,7 @@
 // model"): what each construct of the elaborated design is, in rows that the
 // kernel hands to an application without knowing the constructs.
 #include "base_type.h"
+#include "extern_methods.h"
 #include "kirimasim/sir/module_path.h"
 #include "library_cell.h"
 #include "lowerer.h"
@@ -1975,10 +1976,14 @@ private:
         if (!e.isSystemCall()) {
             const auto& routine = *std::get<0>(e.subroutine);
             if (method) number(row, vpi::UserDefn, !routine.flags.has(ast::MethodFlags::BuiltIn));
-            link(row, 0,
-                 declared(routine, routine.subroutineKind == ast::SubroutineKind::Task
-                                       ? vpi::Task
-                                       : vpi::Function));
+            // A call that runs several definitions at once has no one routine;
+            // the declaration in the interface leads to them (37.8).
+            const auto all = definitionsOf(routine);
+            const auto* called = all.size() == 1 ? all.front()
+                                 : isBroadcast(routine) && place_ != nullptr
+                                     ? definitionNamed(e, place_->asSymbol())
+                                     : nullptr;
+            if (called != nullptr) link(row, 0, declared(*called, scopeType(*called)));
         } else if (method)
             number(row, vpi::UserDefn, 0);
         // 37.42: a system call has a name; another call only its label.
@@ -4206,6 +4211,17 @@ private:
         }
         link(scope, 0, row);
     }
+    /// 37.8: what an interface declares of a task or function that modules
+    /// define, with every definition (detail 1).
+    void interfaceRoutine(const ast::MethodPrototypeSymbol& prototype, Row scope) {
+        const auto* method = prototype.getSubroutine();
+        if (method == nullptr || !isExternMethod(*method)) return;
+        const auto row = make(vpi::InterfaceTfDecl, prototype.location, scope);
+        number(row, vpi::AccessType, isBroadcast(*method) ? vpi::ForkJoinAcc : vpi::ExternAcc);
+        for (const auto* definition : definitionsOf(*method))
+            link(row, 0, declared(*definition, scopeType(*definition)));
+        link(scope, 0, row);
+    }
     /// 37.76: one statement for each name but the last, which is its other side.
     void alias(const ast::NetAliasSymbol& symbol, Row scope) {
         const auto nets = symbol.getNetReferences();
@@ -4897,6 +4913,9 @@ private:
                         link(row, 0, body);
                     break;
                 }
+                case K::MethodPrototype:
+                    interfaceRoutine(member.as<ast::MethodPrototypeSymbol>(), scope);
+                    break;
                 default: (void)declares(member, scope); break;
             }
         }

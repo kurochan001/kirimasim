@@ -477,6 +477,8 @@ q = '{1, 2}             q[1] がまたある             値は 2
 | スコープ | | `vpiParameter`、`vpiTypedef`、`vpiLetDecl`、`vpiSequenceDecl`、`vpiNamedEvent`、`vpiNamedEventArray`、`vpiVirtualInterfaceVar`、`vpiAliasStmt`、`vpiClockingBlock`、`vpiGenScopeArray`、`vpiInterface`、`vpiProgram`、`vpiImport` | 37.10、37.12 |
 | インスタンス | `vpiDefaultClocking`、`vpiDefaultDisableIff`。モジュールとインターフェースは `vpiGlobalClocking` も | `vpiSpecParam`。インターフェースは `vpiModport` も | 37.5、37.6、37.9 |
 | `vpiModport` | | `vpiIODecl` | 37.7 |
+| `vpiInterface` | | `vpiInterfaceTfDecl` | 37.6 |
+| `vpiInterfaceTfDecl` | `vpiTask`、`vpiFunction` | `vpiTask`、`vpiFunction` | 37.8 |
 | `vpiClockingBlock` | `vpiClockingEvent`、`vpiInputSkew`、`vpiOutputSkew` | `vpiClockingIODecl`、`vpiSequenceDecl`、`vpiPropertyDecl` | 37.48 |
 | `vpiClockingIODecl` | `vpiExpr`、`vpiInputSkew`、`vpiOutputSkew` | | 37.48 |
 | `vpiAliasStmt` | `vpiLhs`、`vpiRhs` | | 37.76 |
@@ -494,6 +496,8 @@ q = '{1, 2}             q[1] がまたある             値は 2
 **generate ブロック。** ループのブロックは `vpiGenScopeArray` を作り、その `vpiSize` はブロックの数です。それぞれの `vpiArrayMember` は 1 で、添字を持ちます。宣言した `genvar` を使うループは、同じものを使うほかのループとそれを共有します。ループの見出しで宣言した `genvar` は、そのループだけのものです。名前のないブロックは、27.6 の名前を持ち、`vpiImplicitDecl` が 1 です。
 
 **仮想インターフェース。** `vpiActual` は、変数がいま指しているインスタンスです。型が modport を指定していれば、その modport です。null の間は NULL です。`vpiExpr` は、宣言の初期値です。`vpiIsModPort` は、型が modport を指定しているかを表します。modport を指定した型の typespec は、指定のない typespec を `vpiParent` に持ちます。`vpiParamAssign` は、値が既定値と違うパラメータを返します。式としては、インターフェースの名前は `vpiInterface`、modport の名前 `bus.r` は `vpiModport` です（2026-12-27 に改定）。モジュールのポートで始まる名前は `vpiRefObj` です。その `vpiName` は書いたとおりの名前で、`vpiActual` は、名前が選ぶインターフェース、配列の要素、modport のどれかです。
+
+**モジュールがインターフェースのために定義するタスクと関数（37.8。2026-12-27、メンテナーの包括承認に基づき承認）。** インターフェースには、`extern` で宣言したタスクと関数、および modport の `export` だけが宣言したものごとに、`vpiInterfaceTfDecl` が 1 つずつあります。`vpiAccessType` は、`extern forkjoin` のタスクなら `vpiForkJoinAcc`、ほかは `vpiExternAcc` です。`vpiTask` か `vpiFunction` の `vpi_iterate` は、すべての定義を返します。それぞれは、定義を書いたモジュールの `vpiTask` か `vpiFunction` です。`vpi_handle` はその先頭を返します。定義が無ければ、どちらも NULL です。呼び出しの `vpiTask` と `vpiFunction` は、その呼び出しが実行する定義です。複数のモジュールの定義を実行する呼び出しと、仮想インターフェースを通してこうしたメソッドを呼ぶ呼び出しでは、ソースの名前が 1 つのルーチンに決まらないので NULL です。定義の完全名には、`top.mem.bus.read` のようにポートの名前が入ります（25.7.4）。
 
 **ネットの alias（37.76）。** `alias a = b = c` は、最後の名前を除く名前ごとに一つ、`a = c` と `b = c` の `vpiAliasStmt` になります。
 

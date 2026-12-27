@@ -32,10 +32,11 @@ inline constexpr N IntegerVar = 25, RealVar = 47, TimeVar = 63, RegArray = 116,
                    EnumVar = 617, StructVar = 618, UnionVar = 619, BitVar = 620, ChandleVar = 622,
                    PackedArrayVar = 623, VirtualInterfaceVar = 728;
 inline constexpr N TypeParameter = 609, ParamAssign = 40, DefParam = 10, Fsm = 758, FsmHandle = 759;
-inline constexpr N Port = 44, PortBit = 45, IODecl = 28, Modport = 606, RefObj = 608, RegBit = 49,
-                   ClockingBlock = 650, ClockingIODecl = 651, PropertyDecl = 655,
-                   SequenceDecl = 661, LetDecl = 903, AliasStmt = 646, GenScopeArray = 133,
-                   SpecParam = 54, ModPath = 31, PathTerm = 43, Tchk = 61, TchkTerm = 62;
+inline constexpr N Port = 44, PortBit = 45, IODecl = 28, Modport = 606, InterfaceTfDecl = 607,
+                   RefObj = 608, RegBit = 49, ClockingBlock = 650, ClockingIODecl = 651,
+                   PropertyDecl = 655, SequenceDecl = 661, LetDecl = 903, AliasStmt = 646,
+                   GenScopeArray = 133, SpecParam = 54, ModPath = 31, PathTerm = 43, Tchk = 61,
+                   TchkTerm = 62;
 inline constexpr N ClassDefn = 652, NettypeDecl = 523, Constraint = 653, ConstraintOrdering = 654,
                    DistItem = 645, Extends = 677, Distribution = 678, Implication = 749,
                    ConstrIf = 738, ConstrIfElse = 739, ConstrForEach = 736, SoftDisable = 733;
@@ -101,7 +102,7 @@ inline constexpr N Undefined = -1, Ref = 6, InterfacePort = 1, ModportPort = 2, 
                    AssocArray = 3, QueueArray = 4, NotRand = 1, Rand = 2, RandC = 3, IntFunc = 1,
                    RealFunc = 2, TimeFunc = 3, SizedFunc = 4, SizedSignedFunc = 5, OtherFunc = 6,
                    NoEdge = 0, Posedge = 13, Negedge = 50, AnyEdge = 63, PublicVis = 1,
-                   ProtectedVis = 2, LocalVis = 3, ExternAcc = 2, DPIExportAcc = 3,
+                   ProtectedVis = 2, LocalVis = 3, ForkJoinAcc = 1, ExternAcc = 2, DPIExportAcc = 3,
                    DPIImportAcc = 4, DPI = 1, DPIC = 2, OtherScheme = 3, MailboxClass = 1,
                    SemaphoreClass = 2, UserDefinedClass = 3, ProcessClass = 4, EqualDist = 1,
                    DivDist = 2, NoDirection = 5, HighZ = 1, Pull1 = 2, Pull0 = 3, DelayModeNone = 1;
