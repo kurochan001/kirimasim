@@ -125,6 +125,8 @@ P1は11月15日に `241e6aaf` で完了と判定しました。0.7.4 は通常�
 
 制約内の `$countones` に対応し、[SPI 転送試験](notes/p7-uvm-workloads.ja.md#再実行2026-12-11)で MOSI と MISO の照合が各 5 件成功しました。SPI の試験をもとに、[参照の走査を高速化](https://github.com/kurochan001/kirimasim/commit/c6069a4357c905048d8514a5a2cb1bc921a36f9b)し、[大規模な設計のカバレッジ出力を修正](https://github.com/kurochan001/kirimasim/commit/0e6d4da2f79310546eb9ac5f0339f830dbd56787)しました。[P7 の基準測定](notes/p7-uvm-baseline.ja.md)に W1〜W5 の背景を、[ベンチマーク結果](BENCHMARKS.ja.md#p7-spi-avip)に SIR の保存と再利用を含む 5 項目の測定内容をまとめています。
 
+[テストベンチを native で動かす提案書](notes/native-testbench-proposal.ja.md)は、下見で分かった時間の使われ方を示します。まず測定の承認をお願いするもので、まだ承認されていません。
+
 [P15 計画](notes/p15-fewer-events-plan.ja.md)は同期 RTL を対象とします。結果、代償、残っているものは[終了記録](notes/p15-exit.ja.md)にあります。[M0 の測定記録](notes/p15-m0-measurements.ja.md)と[実装状況](notes/p15-fewer-events-plan.ja.md)も参照してください。[2 状態の実行が Verilator より遅い原因と対策案](notes/two-state-verilator-gap.ja.md)は分析と提案で、まだ承認されていません。[M5 の報告](measurements/2026-12-19/p7-exit/README.ja.md)で CVA6 の並列実行と独立したテストの処理量を測りました。
 
 [P6 のスイッチレベルのモデル化、モジュールパス、タイミングチェックの計画](notes/p6-timing-plan.ja.md)（2026-12-05 に作成し、同日承認）は、P6 のうち待たずに始められる部分で、セルライブラリのパス、パルス制御、タイミングチェックを持つゲートレベルのネットリストと、電荷保持を扱います。[P6 の埋め込みの計画](notes/p6-embedding-plan.ja.md)（2026-12-06 に作成し、同日承認）は `lib-create` を扱います。設計の一部を、ほかのシミュレータが DPI-C で呼ぶライブラリにコンパイルし、4 値のポートを持つラッパーを生成します。[P4 以降の進め方のレビュー](notes/p4-onward-review-2026-11-29.ja.md)（2026-11-29 承認）は、P4〜P11 をまとめて見て、残っている速度差がどこにあるか、作業と承認の順序、計画の間の抜けを記載しています。そこから 3 つの提案書が出ています（いずれも 2026-11-29 承認）。P4 の[領域の 4 つの調査](notes/p4-region-censuses-proposal.ja.md)、P5.0 の[最小の UVM の前の棚卸し](notes/p5-uvm-inventory-proposal.ja.md)、P10 M1 の[結果ファイル](notes/p10-m1-proposal.ja.md)です。
