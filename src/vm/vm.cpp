@@ -37,6 +37,7 @@
 #include <map>
 #include <memory>
 #include <new>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <span>
@@ -14186,6 +14187,7 @@ private:
             case SysTask::AssertControl: return assertControl(in);
             case SysTask::CoverageNew:
             case SysTask::CoverageMembers:
+            case SysTask::CoverageTuples:
             case SysTask::CoverageOwner:
             case SysTask::CoverageActive:
             case SysTask::CoverageEnable:

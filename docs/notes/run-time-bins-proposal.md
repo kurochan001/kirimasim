@@ -2,7 +2,7 @@
 
 [日本語](run-time-bins-proposal.ja.md) · This English text is the main version; the Japanese version follows it, and where they differ, this text holds.
 
-Date: 2026-12-28. Status: **approved on 2026-12-28** under the maintainer's standing approval of recommended answers; steps 1 to 3 are done. Issue [#433](https://github.com/kurochan001/kirimasim/issues/433).
+Date: 2026-12-28. Status: **approved on 2026-12-28** under the maintainer's standing approval of recommended answers; all steps are done. Issue [#433](https://github.com/kurochan001/kirimasim/issues/433).
 
 ## Summary
 

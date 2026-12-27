@@ -34,6 +34,7 @@
 #include "coverage_real.h"
 #include "fsm_pragmas.h"
 #include "kirimasim/front/front.h"
+#include "kirimasim/sir/coverage_cross.h"
 #include "kirimasim/sir/design.h"
 #include "kirimasim/sir/timescale.h"
 #include "randsequence.h"
@@ -1772,6 +1773,7 @@ public:
             std::vector<RunValue> values;
         };
         struct RunBin {
+            const ast::Symbol* symbol = nullptr;
             const char* kind = "bins";
             std::string name;
             slang::SourceLocation at;
@@ -1806,14 +1808,41 @@ public:
         /// A cross of more than two points: all of them, `left` and `right`
         /// first. Its bins of its own, as boxes of the points' bin ordinals.
         std::vector<std::uint32_t> points;
+        /// The points of any cross.
+        std::vector<std::uint32_t> crossed() const {
+            return points.empty() ? std::vector{left, right} : points;
+        }
         using Box = std::vector<std::vector<std::pair<std::uint32_t, std::uint32_t>>>;
+        /// A step of a select expression that the construction evaluates, as
+        /// SIR_SPEC's "declared cross" has it.
+        struct RunSelect {
+            const char* step = "all";
+            std::uint32_t point = 0;  ///< Its ordinal in the cross.
+            sir::CrossRanges ordinals;
+            std::uint32_t declaration = UINT32_MAX;
+            bool intersects = false;
+            std::vector<RunValue> values;
+            /// Of a `with` clause and a set expression: the expression, where
+            /// it is, and how many value tuples it needs, or nothing for all.
+            const ast::Expression* expression = nullptr;
+            std::optional<RunBound> need;
+            /// Of a clause: the first step of what it filters, and the
+            /// iterators that it reads, by the ordinals of their points.
+            std::size_t first = 0;
+            std::map<std::uint32_t, const ast::ValueSymbol*> reads;
+        };
         struct CrossBin {
             const char* marker = "cross bin";
             std::string name;
             std::uint32_t guard = UINT32_MAX;
             std::vector<Box> boxes;
+            slang::SourceLocation at;
+            std::vector<RunSelect> run;
         };
         std::vector<CrossBin> crossBins;
+        /// Whether `crossBins` have `run` and no boxes: some of them depend on
+        /// values of the run.
+        bool runCross = false;
         /// cross_retain_auto_bins of a cross and detect_overlap of a point (19.7).
         bool retainAutomatic = true, detectOverlap = false;
         /// Not a point that a derived covergroup overrides and that only a
@@ -1892,9 +1921,9 @@ public:
     void checkRunPoint(const CoveragePoint& point, slang::SourceLocation at);
     /// An entry of a bin's list that reads values of the run, or nothing.
     std::optional<CoveragePoint::RunValue> runCoverageValue(const ast::CovergroupType& group,
-                                                            const ast::CoverageBinSymbol& bin,
                                                             const ast::Expression& entry,
-                                                            const CoveragePoint& point);
+                                                            const CoveragePoint& point,
+                                                            bool wildcard);
     /// The same for a set expression (19.5.1.2) that does.
     CoveragePoint::RunValue runCoverageSet(const ast::CoverageBinSymbol& bin,
                                            const ast::Expression& set, const CoveragePoint& point);
@@ -1923,6 +1952,24 @@ public:
     /// record, and the guards that it names to `guards`.
     void appendDeclaredBins(const CoveragePoint& item, slang::SourceLocation site,
                             std::vector<sir::Operand>& args, std::set<std::uint32_t>& guards);
+    /// One bit for each of `count` positions: whether a `with` clause is
+    /// true with the iterators that `bind` sets there.
+    Val keptBits(const Val& count, const ast::Expression& clause,
+                 slang::function_ref<void(const Val&)> bind);
+    /// The same as appendDeclaredBins for the group `declared cross` of a
+    /// cross. `records` has the operands of each point's record.
+    void appendDeclaredCross(const CoverageLayout& layout, const CoveragePoint& item,
+                             slang::SourceLocation site,
+                             const std::vector<std::vector<sir::Operand>>& records,
+                             std::vector<sir::Operand>& args, std::set<std::uint32_t>& guards);
+    /// The values of a list as entries of a declaration. `site` is the place of
+    /// the construction.
+    void appendRunValues(const std::vector<CoveragePoint::RunValue>& values, sir::Type type,
+                         slang::SourceLocation site, std::vector<sir::Operand>& args);
+    void appendRunBound(const CoveragePoint::RunBound& bound, slang::SourceLocation at,
+                        slang::SourceLocation site, std::vector<sir::Operand>& args);
+    /// Reports an argument that has no value at a construction.
+    void checkCoverageActuals(const ast::Expression& e, slang::SourceLocation site);
     /// The covergroups whose declarations checkCoverageDeclaration has
     /// checked, and whether each kept the rules.
     std::map<const ast::CovergroupType*, bool> coverageChecked_;
@@ -2120,6 +2167,11 @@ public:
                                       slang::SourceLocation sl);
     void checkTransitionLengths(const ast::CoverageBinSymbol& bin);
     void checkCoverageDeclaration(const ast::CovergroupType& group);
+    /// The bins of a cross of its own, in order.
+    static std::vector<const ast::CoverageBinSymbol*>
+    coverageCrossBins(const ast::CoverCrossSymbol& cross);
+    /// Whether a select expression reads a value of the run.
+    bool selectReadsRunValue(const ast::CovergroupType& group, const ast::BinsSelectExpr& e) const;
     std::optional<std::uint64_t> coverageMatches(const ast::CovergroupType& group,
                                                  const ast::Expression* e);
     /// The value of a type option as the declaration gives it (19.7.1).

@@ -12,13 +12,17 @@ main design. A few more cells hit an illegal bin and run alone. The model
 below is written from 19.5 and 19.6 and shares no code with kirimasim: it
 takes the bins of each point from their declarations, the tuples of each
 select expression as sets, the automatic bins as the tuples no bin of the
-cross chooses, and the hits of a sequence of samples.
+cross chooses, and the hits of a sequence of samples. The same cells can also
+pass the numbers of the bins of the points, of the cross or of both as
+arguments of the covergroup, whose construction then lays the bins out
+("Bins that read values of the run").
 tests/cli/run_coverage_cross_forms.py runs the cells on both tiers and from
 saved SIR, and compares the coverage file and the queries."""
 
 import argparse
 import itertools
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -352,16 +356,24 @@ def error_cells():
     return out
 
 
-def covergroup(c):
+def covergroup(c, passed=""):
+    """The lines of the covergroup and the arguments of its construction:
+    `passed` names whose numbers are arguments, "points" or "cross"."""
     points = CROSSES[c.cross]
-    lines = []
-    clock = f" @(posedge clk_{c.name})" if c.clocked else ""
-    lines.append(f"  covergroup cg_{c.name}{clock};")
+    lines = [""]
+    numbers = set()
+
+    def written(part, text):
+        if part not in passed:
+            return text
+        numbers.update(int(n) for n in re.findall(r"\b\d+\b", text))
+        return re.sub(r"\b(\d+)\b", r"n\1", text)
+
     for p in points:
         if p.text:
             text = p.text.replace(f"coverpoint {p.var} ", f"coverpoint {p.var}_{c.name} ").replace(
                 f"coverpoint {p.var};", f"coverpoint {p.var}_{c.name};")
-            lines.append("    " + text)
+            lines.append("    " + written("points", text))
     cross = "x"
     targets = ", ".join(p.key if p.text else f"{p.var}_{c.name}" for p in points)
     names = points if all(p.text for p in points) else [
@@ -374,26 +386,39 @@ def covergroup(c):
         kind = "ignore_bins" if exclusion[0] == "ignore" else "illegal_bins"
         ill = f" iff (ill_{c.name})" if exclusion[0] == "illegal" else ""
         body.append(f"{kind} e = {render(exclusion[1], names, cross)}{ill};")
-    lines.append(f"    {cross}: cross {targets} {{ {' '.join(body)} }}")
+    lines.append(f"    {cross}: cross {targets} {{ {written('cross', ' '.join(body))} }}")
     lines.append("  endgroup")
-    return lines
+    clock = f" @(posedge clk_{c.name})" if c.clocked else ""
+    formals = f"({', '.join(f'int n{n}' for n in sorted(numbers))})" if numbers else ""
+    lines[0] = f"  covergroup cg_{c.name}{formals}{clock};"
+    return lines, sorted(numbers)
 
 
-def design(selected, report=True):
+# Whose numbers the cells pass as arguments, in turn: the six cells of a
+# select expression over the points of a cross have each of them twice.
+PASSED = ("points", "cross", "points and cross")
+
+
+def design(selected, report=True, passed=False):
     """The design and, for each cell, the lines of its covergroup, its
     construction and its sampling loop."""
     lines = ["module top;"]
+    if passed:
+        lines.append(f"  int v[16] = '{{{', '.join(map(str, range(16)))}}};")
     where = {}
-    for c in selected:
+    for i, c in enumerate(selected):
         for var, width in VARIABLES.items():
             kind = "logic" if var == "c" else "bit"
             lines.append(f"  {kind} [{width - 1}:0] {var}_{c.name};")
         lines.append(f"  bit en_{c.name}, ill_{c.name}, clk_{c.name};")
         start = len(lines) + 1
-        lines += covergroup(c)
+        group, numbers = covergroup(c, PASSED[i % len(PASSED)] if passed else "")
+        lines += group
         for n in range(start, len(lines) + 1):
             where[n] = c.name
-        lines.append(f"  cg_{c.name} h_{c.name} = new;")
+        # The construction reads variables, which are not constant.
+        actuals = f"({', '.join(f'v[{n}]' for n in numbers)})" if numbers else ""
+        lines.append(f"  cg_{c.name} h_{c.name} = new{actuals};")
         where[len(lines)] = c.name
     lines.append("  initial begin")
     for c in selected:

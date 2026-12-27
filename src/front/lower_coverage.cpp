@@ -807,7 +807,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             const auto entryValues =
                 [&](const ast::CoverageBinSymbol& bin, const ast::Expression& entry,
                     std::vector<CoverageRange>& out, std::vector<CoveragePoint::RunValue>& run) {
-                    if (auto value = runCoverageValue(group, bin, entry, item)) {
+                    if (auto value = runCoverageValue(group, entry, item, bin.isWildcard)) {
                         readsRun = true;
                         run.push_back(std::move(*value));
                         return;
@@ -1063,6 +1063,8 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                         selection.values.push_back(value);
                         selection.kept.push_back(keep.isTrue());
                     }
+                    run.with = with;
+                    run.iterator = iterator;
                     if (!constant) {
                         const auto at = with->sourceRange.start();
                         if (!members.empty() && !namesRunValue(group, *with))
@@ -1070,8 +1072,6 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                                         "a with clause that is not a constant function of item");
                         checkRunPoint(item, at);
                         declaration.with.reset();
-                        run.with = with;
-                        run.iterator = iterator;
                         readsRun = true;
                     }
                 }
@@ -1099,6 +1099,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     bin.kind = transitions[k].role == Role::Counted   ? "transitions"
                                : transitions[k].role == Role::Ignored ? "ignored transitions"
                                                                       : "illegal transitions";
+                    bin.symbol = &symbol;
                     bin.name = symbol.name;
                     bin.at = symbol.location;
                     bin.guard = guardIndex(symbol.getIffExpr());
@@ -1329,11 +1330,12 @@ Val Lowerer::constructCoverage(const ast::CovergroupType& group,
     // A sample gives every guard of the declaration. The record states their
     // number when a bin that is empty, and so has no counter and no record
     // (19.5.5, 19.11.1), leaves one of them unnamed.
-    const auto guardCount = [&](const CoveragePoint& item, std::set<std::uint32_t> named) {
+    const auto guardCount = [&](const CoveragePoint& item, std::set<std::uint32_t> named,
+                                std::vector<sir::Operand>& to) {
         named.erase(UINT32_MAX);
         if (named.size() == item.guards.size()) return;
-        args.push_back(sir::Operand::str("bin guards"));
-        args.push_back(u32(static_cast<std::uint32_t>(item.guards.size())));
+        to.push_back(sir::Operand::str("bin guards"));
+        to.push_back(u32(static_cast<std::uint32_t>(item.guards.size())));
     };
     // The names of the bins, which merge the instances whose bins differ
     // (19.11.3) and which the coverage file has.
@@ -1350,8 +1352,14 @@ Val Lowerer::constructCoverage(const ast::CovergroupType& group,
                 args.push_back(constant(sir::s2(64), static_cast<std::uint64_t>(n)).op);
         }
     };
+    // The place of the record of each item, and of the bins that a cross
+    // makes of the records of its points: a base's cross may take a point
+    // whose record follows its own.
+    std::vector<std::size_t> starts;
+    std::vector<std::pair<std::size_t, const CoveragePoint*>> later;
     for (const auto& item : layout.items) {
         std::set<std::uint32_t> named;
+        starts.push_back(args.size());
         args.push_back(sir::Operand::str(std::string(item.symbol->name)));
         const auto source = loc(item.symbol->location);
         for (auto n :
@@ -1370,6 +1378,10 @@ Val Lowerer::constructCoverage(const ast::CovergroupType& group,
             }
             if (!item.retainAutomatic && !item.crossBins.empty())
                 args.push_back(sir::Operand::str("without automatic cross bins"));
+            if (item.runCross) {
+                later.emplace_back(args.size(), &item);
+                continue;
+            }
             for (const auto& bin : item.crossBins) {
                 const std::string_view marker = bin.marker;
                 args.push_back(sir::Operand::str(std::string(marker)));
@@ -1388,7 +1400,7 @@ Val Lowerer::constructCoverage(const ast::CovergroupType& group,
                         }
                     }
             }
-            guardCount(item, std::move(named));
+            guardCount(item, std::move(named), args);
             binNames(item);
             continue;
         }
@@ -1471,8 +1483,26 @@ Val Lowerer::constructCoverage(const ast::CovergroupType& group,
                 appendSet(ranges);
         }
         if (!item.run.empty()) appendDeclaredBins(item, actuals.site, args, named);
-        guardCount(item, std::move(named));
+        guardCount(item, std::move(named), args);
     }
+    starts.push_back(args.size());
+    std::vector<std::vector<sir::Operand>> groups;
+    for (const auto& [at, cross] : later) {
+        // The records of its points, without the weight in the type.
+        std::vector<std::vector<sir::Operand>> records;
+        for (const auto p : cross->crossed()) {
+            auto& record =
+                records.emplace_back(args.begin() + static_cast<std::ptrdiff_t>(starts[p]),
+                                     args.begin() + static_cast<std::ptrdiff_t>(starts[p + 1]));
+            if (typed) record.erase(record.begin() + 9);
+        }
+        std::set<std::uint32_t> named;
+        appendDeclaredCross(layout, *cross, actuals.site, records, groups.emplace_back(), named);
+        guardCount(*cross, std::move(named), groups.back());
+    }
+    for (std::size_t k = later.size(); k-- > 0;)
+        args.insert(args.begin() + static_cast<std::ptrdiff_t>(later[k].first), groups[k].begin(),
+                    groups[k].end());
     restore.reset();
     auto handle = emit(sir::Op::Syscall, sir::u2(64), std::move(args), sl);
     if (!formals.empty()) {

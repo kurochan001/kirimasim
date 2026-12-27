@@ -132,6 +132,59 @@ SAME = {
                           [(3, 9), (4, 8), (1, 1)]),
     'with_crosses': ('', 'p: coverpoint x { bins v[] = {[a:b]} with (item != 4); } q: coverpoint y {'
                      ' bins lo = {[0:7]} with (item < a); bins hi = {[a:7]}; } cross p, q;', [(3, 7), (2, 3)]),
+    # Bins of crosses (19.6.1): over points whose bins read values of the run,
+    # or with select expressions that do.
+    'cross_binsof': ('', 'p: coverpoint x { bins v[] = {[a:b]}; bins w = {[0:a]}; bins t = (a => b); ignore_bins i = {b}; }'
+                     ' q: coverpoint y { bins lo = {[0:a]}; bins hi[] = {[a+1:7]}; } c: cross p, q {'
+                     ' bins m = binsof(p.v) && binsof(q) intersect {[a:$]}; bins t = binsof(p.t);'
+                     ' ignore_bins n = binsof(p) intersect {a, 200} && !binsof(q.lo);'
+                     ' illegal_bins l = binsof(p.w) && binsof(q.hi) intersect {7} iff (x > 14 && y < 5);'
+                     ' bins z = !binsof(p.w) && binsof(q.lo) intersect {1} || binsof(p) intersect {[b:a]};'
+                     ' bins none = binsof(p.i); bins all = c iff (en); }', [(3, 7), (2, 3), (6, 1)]),
+    'cross_intersect': ('', 'p: coverpoint x { bins v[4] = {[0:15]}; bins t = (3 => 4); } q: coverpoint y; r: coverpoint s;'
+                        ' c: cross p, q { bins m = binsof(p) intersect {a, [b:$]}; bins k = binsof(p) intersect {2} ||'
+                        ' binsof(q) intersect {5}; bins o = binsof(p.v) intersect {[a:b]} && binsof(p.t) intersect {4};'
+                        ' ignore_bins i = binsof(p.t) && binsof(q) intersect {a}; } d: cross r, q, p {'
+                        ' bins m = binsof(r) intersect {[-2:a - 5]} && !binsof(p) intersect {b};'
+                        ' option.cross_retain_auto_bins = 0; }', [(3, 7), (0, 15), (7, 2)]),
+    'cross_with': ('function automatic bit near(int v, int w); return v - w < 2 && w - v < 2; endfunction',
+                   'p: coverpoint x { bins v[] = {[a:b]}; bins w = {[8:15]}; } q: coverpoint y { bins e[4] = {[0:7]}; }'
+                   ' c: cross p, q { bins m = c with (p + q < a + 4); bins k = c with (near(p, q));'
+                   ' bins n = binsof(p.v) with (p > a) matches 2; bins l = c with (p > q) matches $;'
+                   ' bins o = binsof(q) intersect {a} && (c with (q == a || p == b)); bins none = c with (a > 100);'
+                   ' bins one = c with (1); ignore_bins i = (c with (p >= 2 * a)) with (q < 2) matches b - a; }',
+                   [(3, 7), (2, 3), (5, 6)]),
+    'cross_with_constant_points': ('', 'p: coverpoint x { bins v[5] = {[0:15]}; } q: coverpoint y { bins e[] = {[0:3]}; }'
+                                   ' c: cross p, q { bins m = c with (p + q == a); bins k = c with (p < q); bins z = c;'
+                                   ' bins y = binsof(p) intersect {a} && (c with (p == q)); bins none = c with (p < q && q == 0);'
+                                   ' bins n = c with (p * q > b) matches a; bins x = (c with (q > 1)) with (p > a); }',
+                                   [(3, 7), (2, 3)]),
+    'cross_with_kinds': ("logic [1:0] l;", "p: coverpoint l { bins u = {2'bxx}; bins v[] = {[0:3]}; } q: coverpoint s"
+                         " { bins v[4] = {[-8:7]}; } r: coverpoint e; c: cross p, q, r { bins m = c with (p === 2'bxx &&"
+                         " q < a - 6); bins n = c with (p == a || q == b); bins o = c with (r == RED && q >>> 1 == -a);"
+                         " bins g = c with (r inside {[a:b]} && p !== 2'bxx) matches b; }", [(1, 2), (2, 5)]),
+    'cross_with_transitions': ('', 'p: coverpoint x { bins v = {a, 1}; bins t[] = (a => a, b); bins u = (1, 2 => 3), (5 => 6); }'
+                               ' q: coverpoint y; c: cross p, q { bins m = c with (p == b); bins n = c with (p == q)'
+                               ' matches $; bins l = c with (p == 6); }', [(3, 4), (2, 3)]),
+    'cross_sets': ('', "p: coverpoint x { bins v[] = {[a:b]}; bins w = {[0:3]}; } q: coverpoint y { bins e[4] = {[0:7]}; }"
+                   " c: cross p, q { bins m = '{'{a, 1}, '{b, a}, '{a, 1}, '{9, 9}}; bins n = '{'{0, 0}, '{1, 1}, '{a, b}}"
+                   " matches 2; bins l = '{'{a, 2}, '{a, 3}, '{b, 0}} matches $; ignore_bins i = '{'{b, b}} matches a - a + 1; }",
+                   [(3, 7), (2, 3), (4, 4)]),
+    'cross_sets_of_constant_points': ('', "p: coverpoint x { bins v[4] = {[0:15]}; } q: coverpoint y;"
+                                      " c: cross p, q { bins m = '{'{a, 1}, '{b, a}}; bins n = '{'{4, 0}, '{5, 0}}"
+                                      " matches 2; bins none = '{'{a, 1}} matches b; }", [(3, 7), (2, 3)]),
+    'cross_weights': ('', "type_option.weight = 3; p: coverpoint x { type_option.weight = 2; bins v[] = {[a:b]}; bins t = (a => b); }"
+                      " q: coverpoint y { type_option.weight = 0; bins e[] = {[0:3]}; }"
+                      " c: cross p, q { type_option.weight = 5; bins m = c with (p + q > a); ignore_bins i = c with (p == q); }",
+                      [(1, 5), (2, 3)]),
+    'cross_of_excluded': ('', 'p: coverpoint x { bins v[] = {[0:b]}; bins t = (a => b); ignore_bins s = (b => a);'
+                          ' illegal_bins i = {a + 9} iff (x > 14 && y < 5); illegal_bins u = (a => a) iff (x > 14 && y < 5); }'
+                          ' q: coverpoint y { bins e[2] = {[0:7]}; } c: cross p, q { bins m = binsof(p) intersect {a};'
+                          ' bins n = c with (p > q); } d: cross p, q;', [(1, 5), (2, 3)]),
+    'cross_retained': ('', 'p: coverpoint x { bins v[] = {[a:b]}; } q: coverpoint y { bins lo = {[0:a]}; }'
+                       ' c: cross p, q { bins m = binsof(p) intersect {a}; option.cross_retain_auto_bins = 0; }'
+                       ' d: cross p, q { ignore_bins m = binsof(p) intersect {a}; } f: cross p, en { bins e = f with (p > a); }',
+                       [(3, 7), (2, 3)]),
     'overlap_not_asked': ('', 'coverpoint x { bins v = {[a:b]}; bins w = {[a:b]}; }', [(1, 3)]),
 }
 
@@ -206,7 +259,8 @@ def check_same(exe, work, name, case):
 
 SIZE = "error: the size of an array of coverage bins is not a positive number (19.5.1)"
 # A design of `module top`, the exit code, the output and the diagnostics. @ in
-# the design stands before the column of a warning.
+# the design stands before the column of a warning, but for that of an event.
+MARK = r"@(?!\()"
 RUNS = {
     # Each construction evaluates each actual once and in its order.
     'evaluated_once': ("""
@@ -299,6 +353,24 @@ RUNS = {
     d = new(k); d.v = 4; d.cg.sample(); d.v = 9; d.cg.sample(); d.v = 1; d.cg.sample();
     $display("%0.2f %0.2f", d.cg.a.get_inst_coverage(), d.cg.c.get_inst_coverage());
   end""", 0, "100.00 12.50\n", []),
+    'overridden_clause': ("""
+  class base;
+    const int n; bit [3:0] v; bit w;
+    covergroup cg; a: coverpoint v { bins b[] = {[0:n]}; }
+      b: coverpoint w; c: cross a, b { bins m = c with (a > n - 2) iff (w); bins k = binsof(a) intersect {[0:n - 3]}; }
+      d: cross b, a { bins m = binsof(a) with (a == b); } endgroup
+    function new(int k); n = k; cg = new; endfunction
+  endclass
+  class derived extends base;
+    covergroup extends cg; a: coverpoint v { bins e = {[n:$]}; } endgroup
+    function new(int k); super.new(k); cg = new; endfunction
+  endclass
+  derived d;
+  int k = 4;
+  initial begin
+    d = new(k); d.v = 4; d.w = 1; d.cg.sample(); d.v = 1; d.cg.sample();
+    $display("%0.2f %0.2f %0.2f", d.cg.a.get_inst_coverage(), d.cg.c.get_inst_coverage(), d.cg.d.get_inst_coverage());
+  end""", 0, "100.00 50.00 22.22\n", []),
     # The construction has the elements of its time; an array of another object
     # or a later change makes no difference.
     'arrays': ("""
@@ -568,6 +640,103 @@ RUNS |= {
   initial begin
     c = new(k); $display("held"); c = new(k + 1); $display("not reached");
   end""", 2, "held\n", ["error: an array of more than 65536 coverage bins"]),
+    # The clauses and set expressions of crosses read constants of an object
+    # and call its methods.
+    # Only the cross reads the object, and the kernel watches the event.
+    'object_cross_event': ("""
+  bit clk;
+  class pair;
+    const int n;
+    covergroup cg @(posedge clk); a: coverpoint x; b: coverpoint en;
+      c: cross a, b { bins low = binsof(a) intersect {[0:n]}; ignore_bins rest = !binsof(a) intersect {[0:n]}; }
+    endgroup
+    function new(int k); n = k; cg = new; endfunction
+  endclass
+  pair p, q;
+  int k = 2;
+  initial begin
+    p = new(k); q = new(7); x = 5; en = 1; #1 clk = 1; #1;
+    $display("%0.2f %0.2f", p.cg.c.get_inst_coverage(), q.cg.c.get_inst_coverage());
+    clk = 0; x = 1; #1 clk = 1; #1;
+    $display("%0.2f %0.2f", p.cg.c.get_inst_coverage(), q.cg.c.get_inst_coverage());
+  end""", 0, "0.00 100.00\n100.00 100.00\n", []),
+    'object_crosses': ("""
+  class box;
+    const int k; const int q[$]; const bit [5:0] z[$];
+    bit [3:0] u; bit [1:0] w;
+    covergroup cg; p: coverpoint u { bins v[] = {[0:k]}; } r: coverpoint w;
+      c: cross p, r { bins m = c with (p > q.size()); bins n = binsof(r) intersect {q[0]} && (c with (below(p)));
+        bins s = '{'{q[1], q[0]}, '{k, 3}}; bins t = CrossQueueType'(z); } endgroup
+    function bit below(int v); return v < k; endfunction
+    function new(int n, int a[$]); k = n; q = a; z = '{6'b0010_01, 6'b0000_11}; cg = new; endfunction
+  endclass
+  box b, d;
+  initial begin
+    b = new(3, '{1, 2}); d = new(1, '{0});
+    for (int i = 0; i < 8; ++i) begin
+      b.u = 4'(i); b.w = 2'(i); d.u = 4'(i); d.w = 2'(i / 2); b.cg.sample(); d.cg.sample();
+    end
+    $display("%0.3f %0.3f", b.cg.c.get_inst_coverage(), d.cg.c.get_inst_coverage());
+  end""", 0, "41.667 37.500\n", []),
+    'cross_matches': ("""
+  int k = 1;
+  covergroup cg(int p); a: coverpoint x; b: coverpoint en;
+    c: cross a, b { bins v = c with (a > p) matches p; } endgroup
+  cg c;
+  initial begin c = new(k); $display("held"); c = new(k - 1); $display("not reached"); end""", 2, "held\n",
+                      ["error: a matches count is not a positive number (19.6.1.2)"]),
+    'cross_matches_unknown': ("""
+  int k = -1; logic [1:0] u = 2'b01;
+  covergroup cg(int p, logic [1:0] n); a: coverpoint x; b: coverpoint en;
+    c: cross a, b { bins v = c with (a > p); bins w = '{'{1, 1}} matches n; } endgroup
+  cg c;
+  initial begin c = new(k, u); $display("held"); u[1] = 1'bx; c = new(k, u); end""", 2, "held\n",
+                              ["error: a matches count is not a positive number (19.6.1.2)"]),
+    'inner_cross_matches': ("""
+  int k = 1;
+  covergroup cg(int p); a: coverpoint x; b: coverpoint en;
+    c: cross a, b { bins v = (c with (a > 1) matches p) with (b); } endgroup
+  cg c;
+  initial begin c = new(k); $display("held"); c = new(k - 1); $display("not reached"); end""", 2, "held\n",
+                            ["error: a matches count is not a positive number (19.6.1.2)"]),
+    'cross_bin_tuples': ("""
+  int k = 1023; int z;
+  covergroup cg(int p); a: coverpoint z { bins v[] = {[0:p]}; } b: coverpoint z { bins v[] = {[0:1023]}; }
+    c: cross a, b { bins v = binsof(a) intersect {p}; } endgroup
+  cg c;
+  initial begin c = new(k); $display("held"); c = new(k + 1); $display("not reached"); end""", 2, "held\n",
+                         ["error: a cross with bins of its own over more than 1048576 bin tuples"]),
+    'cross_bin_tuples_of_a_clause': ("""
+  int k = 1024; int z;
+  covergroup cg(int p); a: coverpoint z { bins v[] = {[0:p]}; } b: coverpoint z { bins v[] = {[0:1023]}; }
+    c: cross a, b { bins v = binsof(a) intersect {p} with (b < p); } endgroup
+  cg c;
+  initial begin c = new(k); $display("not reached"); end""", 2, "",
+                                     ["error: a cross with bins of its own over more than 1048576 bin tuples"]),
+    'cross_values': ("""
+  int k = 1048575; int z;
+  covergroup cg(int p); a: coverpoint z { bins v = {[0:p]}; } b: coverpoint en;
+    c: cross a, b { bins v = binsof(b) intersect {0}; bins w = binsof(b) intersect {1} with (a == 7 || p < 0); } endgroup
+  cg c;
+  initial begin
+    c = new(k); z = 5; en = 1; c.sample(); $display("%0.2f", c.c.get_inst_coverage());
+    c = new(k + 1); $display("not reached");
+  end""", 2, "50.00\n", ["error: a with clause over more than 1048576 values"]),
+    'cross_value_tuples': ("""
+  int k = 1023; int z;
+  covergroup cg(int p); a: coverpoint z { bins v = {[0:p]}; } b: coverpoint z { bins v = {[0:1023]}; }
+    c: cross a, b { bins v = c with (a < 0 && b < 0); } endgroup
+  cg c;
+  initial begin c = new(k); $display("held"); c = new(k + 1); $display("not reached"); end""", 2, "held\n",
+                           ["error: with clauses of a cross over more than 1048576 value tuples"]),
+    'cross_set_elements': ("""
+  bit [4:0] q[$];
+  covergroup cg(bit [4:0] q[$]); a: coverpoint x; b: coverpoint en; c: cross a, b { bins v = CrossQueueType'(q); } endgroup
+  cg c;
+  initial begin
+    q = '{5'd7}; repeat (20) q = {q, q}; q[9] = 5'd6; c = new(q); x = 3; en = 1; c.sample();
+    $display("%0.3f", c.c.get_inst_coverage()); q.push_back(5'd5); c = new(q); $display("not reached");
+  end""", 2, "3.226\n", ["error: a cross bin set expression of more than 1048576 tuples"]),
     'large_cross': ("""
   int k = 65535, z;
   covergroup cg(int p);
@@ -585,10 +754,10 @@ def check_run(exe, work, name, case):
     text = f"module top;\n  bit [3:0] x; bit en;{body}\nendmodule\n"
     places = []
     for number, line in enumerate(text.splitlines(), 1):
-        while "@" in line:
-            places.append(f"{number}:{line.index('@') + 1}: ")
-            line = line.replace("@", "", 1)
-    source.write_text(text.replace("@", ""))
+        while mark := re.search(MARK, line):
+            places.append(f"{number}:{mark.start() + 1}: ")
+            line = line[:mark.start()] + line[mark.end():]
+    source.write_text(re.sub(MARK, "", text))
     saved = work / f"{name}.sir"
     saved.write_text(run(exe, work, "--dump-sir=1", source.name).stdout)
     for args in (["--tier=vm", source.name], ["--tier=native", source.name],
@@ -629,6 +798,18 @@ def check_rejected(exe, work):
         lines = [s for s in run(exe, work, source.name, code=2).stderr.splitlines() if "error: " in s]
         assert lines == [f"rejected.sv:2:{line.index('@') + 1}: error: unsupported: {message} "
                          "(not implemented yet)"], (bins, lines)
+    # The value tuples of a cross with a real or a wide point.
+    for decl, message in (("real", "a cross bin over the values of a real coverpoint that reads values of the run"),
+                          ("bit [64:0]", "a cross bin over the values of a coverpoint wider than 64 bits")):
+        for select in ("c with (b > p)", "'{'{0, p}}"):
+            source = work / "rejected.sv"
+            line = f"  a: coverpoint w {{ bins v = {{1}}; }} b: coverpoint x; c: cross a, b {{ bins w = @{select}; }}"
+            source.write_text(f"module top; {decl} w; bit [3:0] x; int k; covergroup cg(int p);\n" +
+                              line.replace("@", "") + "\n  endgroup cg g; initial g = new(k);\nendmodule\n")
+            lines = [s for s in run(exe, work, source.name, code=2).stderr.splitlines() if "error: " in s]
+            # The wide point has a diagnostic of its own.
+            assert lines[decl != "real":] == [f"rejected.sv:2:{line.index('@') + 1}: error: unsupported: "
+                                              f"{message} (not implemented yet)"], (decl, select, lines)
 
 
 SAVED = """module top; bit [3:0] x; int k = 2;
@@ -684,7 +865,7 @@ SAVED_ARRAYS = """module top; bit [3:0] x; int k[$] = '{1, 2}; string s[$] = '{"
   cg c; initial begin t = s; m = n; g = f; c = new(k); x = 1; c.sample(); end
 endmodule
 """
-SAVED_WITH = """module top; bit [3:0] x; int k = 2; bit f[$][2] = '{'{1, 0}}, g[$][2]; int n[$] = '{1}, m[$];
+SAVED_WITH = """module top; bit [3:0] x; int k = 2; bit f[$][1] = '{'{1}}, g[$][1]; int n[$] = '{1}, m[$];
   covergroup cg(int p); coverpoint x { bins v[] = {[0:p]} with (item != 1); } endgroup
   cg c; initial begin g = f; m = n; c = new(k); x = 2; c.sample(); end
 endmodule
@@ -702,8 +883,54 @@ SAVED_WITH_REJECTED = [
     ("$coverage.members", {2: 9}, "source file out of range"),
     ("$coverage.members", {5: (0, "Real", 64)}, "a value of declared coverage bins must be integral"),
 ]
+SAVED_CROSS = """module top; bit [3:0] x, y; int k = 2; bit f[$][1] = '{'{1}}, g[$][1]; int n[$] = '{1}, m[$];
+  bit h[$] = '{1}, i[$]; bit [3:0] o[$] = '{1}, r[$];
+  covergroup cg(int p); u: coverpoint x { bins v = {p}; bins w = {3}; } w: coverpoint y { bins a[] = {[0:3]}; }
+    c: cross u, w { bins m = c with (u > w) matches p; bins n = binsof(u.v) && !binsof(w) intersect {[p:$]};
+      bins s = '{'{p, 1}, '{3, 2}}; bins o = binsof(w) intersect {1}; } endgroup
+  cg c; initial begin g = f; m = n; i = h; r = o; c = new(k); x = 3; y = 1; c.sample(); end
+endmodule
+"""
+# After `declared cross`: 0 and 1 the types of the points, 2 the count of bins.
+# Of m: 3 to 5 its place, 6 its guard, 7 the count of its steps; of the clause
+# 8 the count of the points that it reads, 9 and 10 these, 11 whether it has a
+# count. Of n: 12 to 16 as before, 17 to 19 the point, the declaration and
+# whether it has a list, 20 to 22 the same for the other point, 23 the count
+# and 24 to 26 the place of its values and 27 a bound. Of s: 28 to 32, 33 as
+# 11 and 34 the count. Of o: 35 to 39, 40 its point, 41 the count of its
+# ranges and 42 and 43 one of them. After `$coverage.tuples`: 0 the count of
+# the points, 1 and 2 their types, 3 to 5 as 8 to 10, 6 the count of steps and
+# 7 to 14 the fields of the first point, then those of its bins.
+WHOLE = "coverage tuples need the points of a cross and whole selections"
+WIDTH = "declared coverage bins need a point type of 1 to 64 bits"
+SAVED_CROSS_REJECTED = [
+    ("declared cross", {2: 0}, GROUP), ("declared cross", {2: 9000}, GROUP), ("declared cross", {3: 9}, "source file out of range"),
+    ("declared cross", {4: 0}, GROUP), ("declared cross", {5: 0}, GROUP), ("declared cross", {7: 0}, GROUP),
+    ("declared cross", {7: 9000}, GROUP), ("declared cross", {7: 1}, GROUP), ("declared cross", {8: 3}, GROUP),
+    ("declared cross", {9: 1}, GROUP), ("declared cross", {9: 1, 10: 0}, GROUP), ("declared cross", {10: 2}, GROUP),
+    ("declared cross", {11: 2}, GROUP), ("declared cross", {16: 3}, GROUP), ("declared cross", {17: 2}, GROUP),
+    ("declared cross", {18: 2}, "declared cross bins name a declaration that a point lacks"),
+    ("declared cross", {21: 0}, "declared cross bins name a declaration that a point lacks"),
+    ("declared cross", {19: 2}, GROUP), ("declared cross", {24: 9}, "source file out of range"),
+    ("declared cross", {27: (0, "Real", 64)}, "a value of declared coverage bins must be integral"),
+    ("declared cross", {33: 2}, GROUP), ("declared cross", {40: 2}, GROUP), ("declared cross", {41: 9000}, GROUP),
+    ("declared cross", {34: (0, "Real", 64)}, "a matches count of declared cross bins must be integral"),
+    ("declared cross", {43: 0}, GROUP), ("declared cross", {43: 4}, "declared cross bins name bins that a point lacks"),
+    ("declared cross", {40: 0}, "declared cross bins name bins that a point lacks"),
+    ("declared cross", {1: ("0,0", "U2", 65)}, WIDTH), ("declared cross", {0: (0, "Real", 64)}, WIDTH),
+    ("declared cross", {1: (0, "U4", 5)}, "the value tuples of declared cross bins need arrays of the types of the points"),
+    ("$coverage.tuples", {0: 1}, WHOLE), ("$coverage.tuples", {0: 65}, WHOLE), ("$coverage.tuples", {3: 3}, WHOLE),
+    ("$coverage.tuples", {4: 1}, WHOLE), ("$coverage.tuples", {5: 2}, WHOLE), ("$coverage.tuples", {6: 0}, WHOLE),
+    ("$coverage.tuples", {1: ("0,0", "U2", 65)}, WIDTH), ("$coverage.tuples", {2: (0, "Real", 64)}, WIDTH),
+    ("$coverage.tuples", {7: 9}, "invalid coverage item location or threshold"),
+    ("$coverage.tuples", {11: 0}, "invalid coverage item location or threshold"),
+    ("$coverage.tuples", {13: 0, 14: 1}, "coverage tuples are of coverpoints"),
+    ("$coverage.tuples", {14: 1}, "coverage tuples are of coverpoints"),
+    ("$coverage.tuples", {10: 1}, "declared coverage bins must be all the bins of the item"),
+]
 # A design, its rejected places, and texts of its record with others in their
-# place and whether the verifier accepts them.
+# place and whether the verifier accepts them; the first of its groups, if it
+# is not the bins of a point.
 SAVED_DESIGNS = [
     (SAVED, SAVED_REJECTED, [
         ("bins", "binz", False), ("bins", "ignore_bins", False), ("bins", "transitions", False),
@@ -716,10 +943,61 @@ SAVED_DESIGNS = [
         ("elements", "pattern elements", True), ("elements", "value", "a value of declared coverage bins must be integral"),
         ("elements", "element", False)]),
     (SAVED_WITH, SAVED_WITH_REJECTED, [("bins", "transitions", False)]),
+    (SAVED_CROSS, SAVED_CROSS_REJECTED, [
+        ("cross bin", "illegal cross", True), ("cross bin", "bins", False), ("all", "not", False),
+        ("not", "all", False), ("not", "and", False), ("and", "or", True), ("with", "values", False), ("m", "", False),
+        ("values", "with", False), ("ordinals", "bins", False)], "declared cross"),
 ]
 
 
-def check_saved(exe, work, design, places_rejected, texts):
+def check_operands_of_cross(dump, group, rejected):
+    """The bits of a clause and the values of a set expression have a type."""
+    def types_before(end):
+        return {m[3]: (m[1], m[2]) for m in re.finditer(
+            r"type=type\{kind=(\w+);width=\d+;detail=(\w+);[^}]*\};result=(\d+);", dump[:end])}
+
+    types = types_before(group)
+    const, temp = r"const\{id=\d+;\},", r"temp\{id=(\d+);\}"
+    bits = "the with clause of declared cross bins needs an array of bits"
+    fields = "the value tuples of declared cross bins need arrays of the types of the points"
+    # A cast gives the queues the types of the points; that of `$coverage.tuples` has 64 bits.
+    for pattern, message in ((rf'"with";\}},(?:{const}){{4}}temp\{{id=\d+;\}},{temp}', bits),
+                             (rf'"values";\}},(?:{const}){{2}}{temp}', fields),
+                             (rf'"values";\}},(?:{const}){{2}}temp\{{id=\d+;\}},{temp}', fields)):
+        found = re.compile(pattern).search(dump, group)
+        other = {of: t for t, of in types.items() if of != types[found[1]]}
+        assert [kind for kind, _ in other].count("Queue") >= 3 and len(other) > 4, other
+        for t in other.values():
+            rejected(dump[:found.start(1)] + t + dump[found.end(1):], message)
+        # Another array of the type has not as many elements.
+        short = next(t for t, of in types.items() if of == types[found[1]] and t != found[1])
+        rejected(dump[:found.start(1)] + short + dump[found.end(1):],
+                 "the with clause of a cross bin has other value tuples than the cross" if message is bits else
+                 "the value tuples of a cross bin lack a value")
+    # Each step has the sets that it takes before it.
+    steps = dump.index('text{text="bins";}', group)
+    last = dump.index('text{text="and";},', steps)
+    rejected(dump[:steps] + 'text{text="and";},' + dump[steps:last] + dump[last + len('text{text="and";},'):], GROUP)
+    # A count is integral, and the tuples are a queue of 64 four-state bits.
+    count = re.compile(rf'"with";\}},(?:{const}){{4}}{temp}').search(dump, group)
+    queue = next(t for t, (kind, _) in types.items() if kind == "Queue")
+    rejected(dump[:count.start(1)] + queue + dump[count.end(1):],
+             "a matches count of declared cross bins must be integral")
+    call = dump.index('text{text="$coverage.tuples";}')
+    kind = [m for m in re.finditer(r"kind=Queue;width=\d+;detail=(\w+);", dump[:call])][-1]
+    for detail in {d for k, d in types.values() if k == "Queue"} - {kind[1]}:
+        rejected(dump[:kind.start(1)] + detail + dump[kind.end(1):], "coverage tuples are a queue of 64 four-state bits")
+    # The record of each point follows, of two points at least.
+    end = dump.index("];", call)
+    operands = [m[0] for m in re.finditer(r"\w+\{[^{}]*\}", dump[call:end])]
+    second = len(operands) - 1 - operands[::-1].index('text{text="w";}')  # The first is a bin of u.
+    one = operands[6]
+    for kept in (operands[:second],
+                 [operands[0], one, operands[2], one, operands[5], *operands[7:second]]):
+        rejected(dump[:call] + ",".join(kept) + dump[end:], WHOLE)
+
+
+def check_saved(exe, work, design, places_rejected, texts, first="declared bins"):
     source = work / "saved.sv"
     source.write_text(design)
     dump = run(exe, work, "--dump-sir=1", source.name).stdout
@@ -739,7 +1017,7 @@ def check_saved(exe, work, design, places_rejected, texts):
         depth += {"[": 1, "]": -1}.get(dump[end], 0)
         end += 1
     count = dump.count("constant{type=", table, end)
-    group = dump.index('text{text="declared bins";}')
+    group = dump.index(f'text{{text="{first}";}}')
     for marker, places, message in places_rejected:
         text = dump
         name = f'text{{text="{marker}";}}'
@@ -774,6 +1052,8 @@ def check_saved(exe, work, design, places_rejected, texts):
                      "the elements of declared coverage bins must be integral")
 
 
+    if first == "declared cross":
+        check_operands_of_cross(dump, group, rejected)
     # The kept values are an array of single bits.
     for found in re.finditer(r'text\{text="range";\}(?:,const\{id=\d+;\}){4},temp\{id=\d+;\},const\{id=\d+;\},'
                              r'temp\{id=(\d+);\}', dump[group:] if design == SAVED_WITH else ""):

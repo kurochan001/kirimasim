@@ -127,7 +127,8 @@ auto coverageOperandReader() {
 /// operands (19.3, 19.5), or ends the run with the error of a declaration.
 bool coverageBins(const sir::Process& process,
                   const sir::CoverageItemGroups::Declared& declared,
-                  const CoverageArrays& arrays, kernel::CoverageItem& item) {
+                  const CoverageArrays& arrays, kernel::CoverageItem& item,
+                  std::vector<std::uint32_t>& counted) {
     auto point = detail::readDeclaredPoint(
         declared, coverageOperandReader(), [&](const Operand& op) { return arrays.at(&op); });
     const auto error = detail::layOutCoverageBins(declared, point, item);
@@ -137,7 +138,191 @@ bool coverageBins(const sir::Process& process,
                         std::to_string(source[2]) + ": warning: " + text);
     }
     if (error) coverageError(process, error->source, error->text);
+    counted = std::move(point.counted);
     return !error;
+}
+
+/// The items of a covergroup that a construction makes, and for those whose
+/// bins it lays out the declaration of each bin.
+struct CoverageItemsMade {
+    std::vector<kernel::CoverageItem> items;
+    std::vector<std::vector<std::uint32_t>> counted;
+};
+
+/// Adds the item of a record of `ops`, but for the bins that a cross makes of
+/// its declarations.
+bool coverageItem(const sir::Process& process, std::span<const Operand> ops,
+                  const sir::CoverageItemRecord& record, const CoverageArrays& arrays,
+                  CoverageItemsMade& made) {
+    const auto j = record.at;
+    const auto arg = [&](std::size_t n) { return value(ops[n]).a; };
+    kernel::CoverageItem item;
+    item.label = ops[j].text;
+    for (std::size_t k = 0; k < item.source.size(); ++k)
+        item.source[k] = static_cast<std::uint32_t>(arg(j + 1 + k));
+    const auto i = j + 4;
+    item.bins = static_cast<std::uint32_t>(arg(i));
+    item.threshold = static_cast<std::uint32_t>(arg(i + 1));
+    item.weight = static_cast<std::uint32_t>(arg(i + 2));
+    const auto& groups = record.groups;
+    item.counted = !groups.onlyInCrosses;
+    for (const auto& run : groups.names)
+        item.names.push_back({run.text, run.count, run.first, run.size});
+    if (arg(i + 3) != UINT32_MAX) {
+        auto& cross = item.cross.emplace();
+        cross.points = groups.crossPoints;
+        if (cross.points.empty())
+            cross.points = {static_cast<std::uint32_t>(arg(i + 3)),
+                            static_cast<std::uint32_t>(arg(i + 4))};
+        for (const auto& bin : groups.crossBins)
+            cross.bins.push_back({static_cast<kernel::CoverageCrossBin::Role>(bin.role),
+                                  bin.name, bin.guard, bin.boxes});
+        cross.retainAutomatic = !groups.withoutAutomatic;
+    }
+    bool ordered = false;
+    const auto ranges = [&](const sir::CoverageRangeList& list) {
+        std::vector<kernel::CoverageRange> out;
+        for (const auto& range : list) {
+            auto& r = out.emplace_back();
+            r.kind = static_cast<kernel::CoverageRange::Kind>(range.kind);
+            r.low = value(*range.low);
+            r.high = range.high ? value(*range.high) : r.low;
+            // Every bound has the width of the sampled value; an
+            // ordered range also has its signedness.
+            const auto type = typeOf(*range.low);
+            if (!item.width) item.width = type.width;
+            if (range.kind == sir::CoverageRangeOperands::Kind::Range && !ordered) {
+                item.isSigned = sir::isSigned(type);
+                ordered = true;
+            }
+        }
+        return out;
+    };
+    for (const auto& set : groups.sets)
+        item.sets.push_back(ranges(set));
+    for (const auto& v : groups.valueBins)
+        item.values.push_back({v.role == sir::CoverageItemGroups::Role::Counted
+                                   ? kernel::CoverageValueBin::Role::Counted
+                                   : kernel::CoverageValueBin::Role::Illegal,
+                               v.name, v.guard, v.set});
+    for (const auto& transition : groups.transitions) {
+        auto& t = item.transitions.emplace_back();
+        t.role = static_cast<kernel::CoverageTransition::Role>(transition.role);
+        t.name = transition.name;
+        t.guard = transition.guard;
+        for (const auto& alternative : transition.alternatives) {
+            auto& steps = t.alternatives.emplace_back();
+            for (const auto& step : alternative)
+                steps.push_back({step.set,
+                                 static_cast<kernel::CoverageStep::Kind>(step.kind),
+                                 step.min, step.max});
+        }
+    }
+    for (const auto& d : groups.defaults) {
+        auto& out = item.defaults.emplace_back();
+        out.kind = static_cast<kernel::CoverageDefault::Kind>(d.kind);
+        out.name = d.name;
+        out.guard = d.guard;
+        for (const auto& set : d.sets)
+            out.sets.push_back(ranges(set));
+    }
+    item.guards = groups.guards;
+    auto& counted = made.counted.emplace_back();
+    if (groups.declared && !coverageBins(process, *groups.declared, arrays, item, counted))
+        return false;
+    item.bins += groups.counted();
+    made.items.push_back(std::move(item));
+    return true;
+}
+
+/// The bins of some of the items as a cross takes them, whose types the
+/// constants `types` have.
+std::vector<sir::CrossAxis<sir::BinValue>>
+coverageAxes(const CoverageItemsMade& made, const std::vector<std::uint32_t>& points,
+             const std::vector<detail::BinOperand>& types) {
+    std::vector<sir::CrossAxis<sir::BinValue>> axes;
+    axes.reserve(points.size());
+    for (std::size_t k = 0; k < points.size(); ++k)
+        axes.push_back(
+            detail::crossAxis(made.items[points[k]], types[k], made.counted[points[k]]));
+    return axes;
+}
+std::vector<detail::BinOperand> coverageTypes(const std::vector<const Operand*>& constants) {
+    std::vector<detail::BinOperand> types;
+    types.reserve(constants.size());
+    for (const auto* type : constants)
+        types.push_back(coverageOperandReader()(*type));
+    return types;
+}
+
+/// Gives a cross the bins that its declarations make of the bins of its
+/// points (19.6.1).
+bool coverageCrossBins(const sir::Process& process,
+                       const sir::CoverageItemGroups::DeclaredCross& declared,
+                       const CoverageArrays& arrays, CoverageItemsMade& made, std::size_t cross) {
+    const auto types = coverageTypes(declared.types);
+    std::vector<std::vector<detail::CrossStep>> read;
+    read.reserve(declared.bins.size());
+    for (const auto& bin : declared.bins)
+        read.push_back(detail::readCrossSelect(bin.select, types, coverageOperandReader(),
+                                               [&](const Operand& op) { return arrays.at(&op); }));
+    auto& item = made.items[cross];
+    const auto error = detail::layOutCrossBins(
+        declared, coverageAxes(made, item.cross->points, types), read, item);
+    if (error) coverageError(process, error->source, error->text);
+    return !error;
+}
+
+/// Gives the value tuples of the bin tuples that a select expression selects
+/// (19.6.1.2), which a `with` clause of a cross is asked about.
+bool coverageTuples(Frame& f, const sir::Process& process, const sir::Instr& in) {
+    const auto& ops = in.operands;
+    const auto asked = sir::parseCoverageTuples(
+        ops, [this](const Operand& o) { return constantU32(o); },
+        [this](const Operand& o) { return constantS64(o); });
+    if (!asked) {
+        fail(process, "invalid coverage definition");
+        return false;
+    }
+    if (!prepareHeap(f, in)) return false;
+    CoverageArrays arrays;
+    for (const auto& op : ops)
+        if (op.kind == Operand::Kind::Temp && sir::isContainer(typeOf(op)) &&
+            !coverageElements(f, in, op, arrays))
+            return false;
+    CoverageItemsMade made;
+    for (const auto& point : asked->points)
+        if (!coverageItem(process, ops, point, arrays, made)) return false;
+    const auto types = coverageTypes(asked->types);
+    std::vector<std::uint32_t> points(types.size());
+    std::iota(points.begin(), points.end(), 0U);
+    auto tuples = sir::CrossTuples<sir::BinValue>::over(coverageAxes(made, points, types));
+    const char* error = tuples ? nullptr : detail::kTooManyCrossTuples;
+    std::vector<W4> words;
+    if (tuples) {
+        const auto read =
+            detail::readCrossSelect(asked->select, types, coverageOperandReader(),
+                                    [&](const Operand& op) { return arrays.at(&op); });
+        if (auto set = detail::selectCrossTuples(*tuples, asked->select, read, error)) {
+            const std::vector<std::size_t> used(asked->reads.begin(), asked->reads.end());
+            error = detail::crossTuplesError(tuples->with(
+                *set, used, std::nullopt,
+                [&](std::span<const sir::BinValue* const> values, std::size_t) {
+                    for (const auto* v : values)
+                        words.push_back({v->a.front(), v->b.front()});
+                    if (values.empty()) words.push_back({});
+                    return std::optional(true);
+                }));
+        }
+    }
+    if (error) {
+        designErrorIn(process, in, error);
+        return false;
+    }
+    const auto queue = heap_.fromValues(heapPlan().containers()[in.type.detail.index()], words);
+    if (!heapStatus(f, in, queue.status)) return false;
+    temp(in.result) = {queue.value.bits, 0};
+    return true;
 }
 
 /// Gives the values of a declaration that a point holds, which a `with`
@@ -180,6 +365,11 @@ std::optional<std::uint32_t> constantU32(const Operand& o) {
     const auto v = value(o);
     if (v.b || v.a > UINT32_MAX) return {};
     return static_cast<std::uint32_t>(v.a);
+}
+
+std::optional<std::int64_t> constantS64(const Operand& o) {
+    if (o.kind != Operand::Kind::Const || value(o).b) return {};
+    return static_cast<std::int64_t>(value(o).a);
 }
 
 /// A run-time error at a place of a covergroup's declaration.
@@ -229,6 +419,7 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
         return true;
     }
     if (task == SysTask::CoverageMembers) return coverageMembers(f, process, in);
+    if (task == SysTask::CoverageTuples) return coverageTuples(f, process, in);
     if (task == SysTask::CoverageDatabase) {
         coverage.setDatabase(std::string(strings_.get(arg(1))));
         return true;
@@ -289,97 +480,25 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
         }
         auto type = constructor.types.find(read);
         if (type == constructor.types.end()) {
-            std::vector<kernel::CoverageItem> items;
             const auto u32 = [&](const Operand& o) { return constantU32(o); };
-            const auto s64 = [&](const Operand& o) -> std::optional<std::int64_t> {
-                if (o.kind != Operand::Kind::Const || value(o).b) return {};
-                return static_cast<std::int64_t>(value(o).a);
-            };
+            const auto s64 = [&](const Operand& o) { return constantS64(o); };
             const char* why = nullptr;
             const auto records = sir::parseCoverageItems(ops, layout, u32, s64, why);
             if (!records) {
                 fail(process, "invalid coverage definition");
                 return false;
             }
+            CoverageItemsMade made;
             for (const auto& record : *records) {
-                const auto j = record.at;
-                kernel::CoverageItem item;
-                item.label = ops[j].text;
-                if (layout.merged) item.typeWeight = static_cast<std::uint32_t>(arg(j + 9));
-                for (std::size_t k = 0; k < item.source.size(); ++k)
-                    item.source[k] = static_cast<std::uint32_t>(arg(j + 1 + k));
-                const auto i = j + 4;
-                item.bins = static_cast<std::uint32_t>(arg(i));
-                item.threshold = static_cast<std::uint32_t>(arg(i + 1));
-                item.weight = static_cast<std::uint32_t>(arg(i + 2));
-                const auto& groups = record.groups;
-                item.counted = !groups.onlyInCrosses;
-                for (const auto& run : groups.names)
-                    item.names.push_back({run.text, run.count, run.first, run.size});
-                if (arg(i + 3) != UINT32_MAX) {
-                    auto& cross = item.cross.emplace();
-                    cross.points = groups.crossPoints;
-                    if (cross.points.empty())
-                        cross.points = {static_cast<std::uint32_t>(arg(i + 3)),
-                                        static_cast<std::uint32_t>(arg(i + 4))};
-                    for (const auto& bin : groups.crossBins)
-                        cross.bins.push_back({static_cast<kernel::CoverageCrossBin::Role>(bin.role),
-                                              bin.name, bin.guard, bin.boxes});
-                    cross.retainAutomatic = !groups.withoutAutomatic;
-                }
-                bool ordered = false;
-                const auto ranges = [&](const sir::CoverageRangeList& list) {
-                    std::vector<kernel::CoverageRange> out;
-                    for (const auto& range : list) {
-                        auto& r = out.emplace_back();
-                        r.kind = static_cast<kernel::CoverageRange::Kind>(range.kind);
-                        r.low = value(*range.low);
-                        r.high = range.high ? value(*range.high) : r.low;
-                        // Every bound has the width of the sampled value; an
-                        // ordered range also has its signedness.
-                        const auto type = typeOf(*range.low);
-                        if (!item.width) item.width = type.width;
-                        if (range.kind == sir::CoverageRangeOperands::Kind::Range && !ordered) {
-                            item.isSigned = sir::isSigned(type);
-                            ordered = true;
-                        }
-                    }
-                    return out;
-                };
-                for (const auto& set : groups.sets)
-                    item.sets.push_back(ranges(set));
-                for (const auto& v : groups.valueBins)
-                    item.values.push_back({v.role == sir::CoverageItemGroups::Role::Counted
-                                               ? kernel::CoverageValueBin::Role::Counted
-                                               : kernel::CoverageValueBin::Role::Illegal,
-                                           v.name, v.guard, v.set});
-                for (const auto& transition : groups.transitions) {
-                    auto& t = item.transitions.emplace_back();
-                    t.role = static_cast<kernel::CoverageTransition::Role>(transition.role);
-                    t.name = transition.name;
-                    t.guard = transition.guard;
-                    for (const auto& alternative : transition.alternatives) {
-                        auto& steps = t.alternatives.emplace_back();
-                        for (const auto& step : alternative)
-                            steps.push_back({step.set,
-                                             static_cast<kernel::CoverageStep::Kind>(step.kind),
-                                             step.min, step.max});
-                    }
-                }
-                for (const auto& d : groups.defaults) {
-                    auto& out = item.defaults.emplace_back();
-                    out.kind = static_cast<kernel::CoverageDefault::Kind>(d.kind);
-                    out.name = d.name;
-                    out.guard = d.guard;
-                    for (const auto& set : d.sets)
-                        out.sets.push_back(ranges(set));
-                }
-                item.guards = groups.guards;
-                if (groups.declared && !coverageBins(process, *groups.declared, arrays, item))
-                    return false;
-                item.bins += groups.counted();
-                items.push_back(std::move(item));
+                if (!coverageItem(process, ops, record, arrays, made)) return false;
+                if (layout.merged)
+                    made.items.back().typeWeight = static_cast<std::uint32_t>(arg(record.at + 9));
             }
+            for (std::size_t k = 0; k < records->size(); ++k)
+                if (const auto& declared = (*records)[k].groups.declaredCross;
+                    declared && !coverageCrossBins(process, *declared, arrays, made, k))
+                    return false;
+            auto& items = made.items;
             if (!constructor.reads->empty() && !coverageCrossesFit(process, items)) return false;
             std::optional<kernel::Coverage::Declaration> declaration;
             if (layout.typed) {

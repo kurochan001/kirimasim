@@ -50,10 +50,8 @@ def queries(stdout):
     return out
 
 
-def check(exe, work):
-    cells = gen.cells()
-    expected = {c.name: gen.expected(c) for c in cells}
-    text, _ = gen.design(cells)
+def check_cells(exe, work, cells, expected, passed):
+    text, _ = gen.design(cells, passed=passed)
     source = work / "cross.sv"
     source.write_text(text)
     saved = work / "cross.sir"
@@ -66,12 +64,20 @@ def check(exe, work):
         got = counts(work / f"{label}.json")
         wrong = [(name, got[name], e["hits"]) for name, e in expected.items()
                  if got[name] != e["hits"]]
-        assert not wrong, (label, len(wrong), wrong[:4])
+        assert not wrong, (label, passed, len(wrong), wrong[:4])
         asked = queries(result.stdout)
         wrong = [(name, asked.get(name), (e["covered"], e["total"]))
                  for name, e in expected.items()
                  if asked.get(name) != (e["covered"], e["total"])]
-        assert not wrong, (label, "queries", len(wrong), wrong[:6])
+        assert not wrong, (label, passed, "queries", len(wrong), wrong[:6])
+
+
+def check(exe, work):
+    cells = gen.cells()
+    expected = {c.name: gen.expected(c) for c in cells}
+    # First the numbers of the bins as arguments, then as constants.
+    for passed in (True, False):
+        check_cells(exe, work, cells, expected, passed)
     # Merging adds cross rows as it adds the others (ASSERTION_COVERAGE_SPEC,
     # "Merging functional coverage").
     tool = [sys.executable, str(ROOT / "tools/merge_coverage.py")]

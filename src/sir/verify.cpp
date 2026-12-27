@@ -2583,6 +2583,7 @@ private:
     struct CrossPoint {
         bool point = false;                 ///< Not a cross.
         std::optional<std::uint32_t> bins;  ///< Nothing if a construction lays them out.
+        std::uint32_t declarations = 0;     ///< That it lays out.
     };
     /// The number of tuples of a cross whose points are among `items`, or
     /// nothing if its points or the boxes of its bins are invalid or a cross
@@ -2618,6 +2619,78 @@ private:
                         if (range.second >= sizes[k]) return {};
             }
         return product;
+    }
+
+    /// Whether an operand is a queue or dynamic array of values of a type.
+    bool isArrayOf(Type array, Type element) const {
+        return (array.kind == TypeKind::DynArray || array.kind == TypeKind::Queue) &&
+               d_.types[array.detail.index()].value == element &&
+               !d_.types[array.detail.index()].fixedRow;
+    }
+
+    /// A select expression over the points of a cross, whose types the
+    /// constants `types` have.
+    template <typename TypeOf>
+    const char* crossSelectError(const std::vector<CoverageItemGroups::DeclaredSelect>& select,
+                                 const std::vector<const Operand*>& types,
+                                 const std::vector<CrossPoint>& points,
+                                 const TypeOf& typeOf) const {
+        using Op = CoverageItemGroups::DeclaredSelect::Op;
+        const auto counted = [&](std::size_t k) {
+            const auto type = typeOf(*types[k]);
+            return isIntegral(type) && type.width != 0 && type.width <= 64;
+        };
+        static constexpr const char* kPointType =
+            "declared coverage bins need a point type of 1 to 64 bits";
+        for (const auto& step : select) {
+            if (step.need && !isIntegral(typeOf(*step.need)))
+                return "a matches count of declared cross bins must be integral";
+            if (step.op == Op::Ordinals) {
+                // Bins that the record counts.
+                for (const auto& range : step.ordinals)
+                    if (range.second >= points[step.point].bins.value_or(0))
+                        return "declared cross bins name bins that a point lacks";
+            } else if (step.op == Op::Bins) {
+                if (step.declaration != UINT32_MAX &&
+                    step.declaration >= points[step.point].declarations)
+                    return "declared cross bins name a declaration that a point lacks";
+                if (!step.intersects) continue;
+                if (!counted(step.point)) return kPointType;
+                Type subject = typeOf(*types[step.point]);
+                if (const auto* error = declaredValuesError(step.values, typeOf, subject))
+                    return error;
+            } else if (step.op == Op::With || step.op == Op::Values) {
+                for (std::size_t k = 0; k < types.size(); ++k)
+                    if (!counted(k)) return kPointType;
+                if (step.op == Op::With && !isArrayOf(typeOf(*step.kept), u2(1)))
+                    return "the with clause of declared cross bins needs an array of bits";
+                for (std::size_t k = 0; k < step.elements.size(); ++k)
+                    if (!isArrayOf(typeOf(*step.elements[k]), typeOf(*types[k])))
+                        return "the value tuples of declared cross bins need arrays of the types "
+                               "of the points";
+            }
+        }
+        return nullptr;
+    }
+
+    /// The bins of a cross that a construction lays out, whose points are
+    /// among `items`, and valid.
+    template <typename TypeOf>
+    const char* declaredCrossError(const CoverageItemGroups::DeclaredCross& declared,
+                                   const CoverageItemGroups& groups, std::uint32_t left,
+                                   std::uint32_t right, const std::vector<CrossPoint>& items,
+                                   const TypeOf& typeOf) const {
+        std::vector<CrossPoint> points;
+        for (const auto p :
+             groups.crossPoints.empty() ? std::vector{left, right} : groups.crossPoints)
+            points.push_back(items[p]);
+        if (!groups.names.empty()) return "declared cross bins have names of their own";
+        for (const auto& bin : declared.bins) {
+            if (bin.source[0] >= d_.sources.size()) return "source file out of range";
+            if (const auto* error = crossSelectError(bin.select, declared.types, points, typeOf))
+                return error;
+        }
+        return nullptr;
     }
 
     template <typename TypeOf>
@@ -2665,10 +2738,7 @@ private:
                 return "the size of declared coverage bins must be integral";
             if (const auto* error = declaredValuesError(bin.values, typeOf, subject)) return error;
             if (bin.kept) {
-                const auto kept = typeOf(*bin.kept);
-                if ((kept.kind != TypeKind::DynArray && kept.kind != TypeKind::Queue) ||
-                    d_.types[kept.detail.index()].value != u2(1) ||
-                    d_.types[kept.detail.index()].fixedRow)
+                if (!isArrayOf(typeOf(*bin.kept), u2(1)))
                     return "the with clause of declared coverage bins needs an array of bits";
             }
             for (const auto& alternative : bin.alternatives)
@@ -5020,6 +5090,42 @@ private:
                         const auto at = static_cast<std::size_t>(&o - ops.data());
                         return rawValue(at) ? ty(at) : voidType();
                     };
+                    const auto operandS64 = [&](const Operand& o) -> std::optional<std::int64_t> {
+                        if (o.kind != Operand::Kind::Const || o.id >= d_.constants.size() ||
+                            d_.constants[o.id].type != s2(64))
+                            return {};
+                        const auto& c = d_.constants[o.id];
+                        if (c.aWords.size() != 1) return {};
+                        return static_cast<std::int64_t>(c.aWords[0]);
+                    };
+                    // The records of the items of a covergroup, for the crosses
+                    // over them, and their eight constant fields.
+                    const auto crossPointOf = [&](const CoverageItemRecord& record) {
+                        const auto bins = u32(record.at + 4), left = u32(record.at + 7);
+                        CrossPoint item;
+                        item.point = bins && left == UINT32_MAX;
+                        if (item.point && !record.groups.declared)
+                            item.bins = static_cast<std::uint32_t>(std::min<std::uint64_t>(
+                                *bins + std::uint64_t{record.groups.counted()}, UINT32_MAX));
+                        if (record.groups.declared)
+                            item.declarations =
+                                static_cast<std::uint32_t>(record.groups.declared->bins.size());
+                        return item;
+                    };
+                    const auto itemFields = [&](const CoverageItemRecord& record) {
+                        std::array<std::uint32_t, 8> fields{};
+                        for (std::size_t j = 0; j < fields.size(); ++j) {
+                            const auto n = u32(record.at + 1 + j);
+                            if (!n)
+                                bad("coverage definition needs constant item fields");
+                            else
+                                fields[j] = *n;
+                        }
+                        if (fields[0] >= d_.sources.size() || !fields[1] || !fields[2] ||
+                            !fields[4])
+                            bad("invalid coverage item location or threshold");
+                        return fields;
+                    };
                     if (name == "$coverage.new") {
                         const CoverageConstructorLayout layout(ops);
                         const auto nameIndex = layout.name;
@@ -5035,15 +5141,6 @@ private:
                             if (!u32(nameIndex + 4))
                                 bad("coverage declaration needs a constant group type weight");
                         }
-                        const auto operandS64 =
-                            [&](const Operand& o) -> std::optional<std::int64_t> {
-                            if (o.kind != Operand::Kind::Const || o.id >= d_.constants.size() ||
-                                d_.constants[o.id].type != s2(64))
-                                return {};
-                            const auto& c = d_.constants[o.id];
-                            if (c.aWords.size() != 1) return {};
-                            return static_cast<std::int64_t>(c.aWords[0]);
-                        };
                         const char* why = nullptr;
                         const auto records =
                             ops[nameIndex].namesScope() && !ops[nameIndex].text.empty()
@@ -5056,36 +5153,20 @@ private:
                             break;
                         }
                         std::vector<CrossPoint> crossed;
-                        for (const auto& record : *records) {
-                            const auto bins = u32(record.at + 4), left = u32(record.at + 7);
-                            auto& item = crossed.emplace_back();
-                            item.point = bins && left == UINT32_MAX;
-                            if (item.point && !record.groups.declared)
-                                item.bins = static_cast<std::uint32_t>(std::min<std::uint64_t>(
-                                    *bins + std::uint64_t{record.groups.counted()}, UINT32_MAX));
-                        }
+                        for (const auto& record : *records)
+                            crossed.push_back(crossPointOf(record));
                         std::uint64_t totalBins = 0;
                         for (const auto& record : *records) {
                             const auto i = record.at;
                             if (layout.merged && !u32(i + 9))
                                 bad("coverage declaration needs a constant item type weight");
-                            std::array<std::uint32_t, 8> fields{};
-                            for (std::size_t j = 0; j < fields.size(); ++j) {
-                                const auto n = u32(i + 1 + j);
-                                if (!n)
-                                    bad("coverage definition needs constant item fields");
-                                else
-                                    fields[j] = *n;
-                            }
                             const auto [file, line, column, bins, threshold, weight, left, right] =
-                                fields;
-                            if (file >= d_.sources.size() || !line || !column || !threshold)
-                                bad("invalid coverage item location or threshold");
+                                itemFields(record);
                             const auto& groups = record.groups;
                             const auto counted = bins + std::uint64_t{groups.counted()};
                             if (left == UINT32_MAX && right == UINT32_MAX) {
                                 if (!groups.crossPoints.empty() || !groups.crossBins.empty() ||
-                                    groups.withoutAutomatic)
+                                    groups.declaredCross || groups.withoutAutomatic)
                                     bad("cross bins need a cross");
                                 else if (const auto* error =
                                              coverageGroupsError(groups, bins, typeOfOperand))
@@ -5098,6 +5179,13 @@ private:
                                        groups.transitions.empty() && groups.defaults.empty()) {
                                 // At most one counter per bin of its own and per tuple.
                                 totalBins += *product + groups.crossBins.size();
+                                if (groups.declaredCross) {
+                                    totalBins += groups.declaredCross->bins.size();
+                                    if (const auto* error =
+                                            declaredCrossError(*groups.declaredCross, groups, left,
+                                                               right, crossed, typeOfOperand))
+                                        bad(error);
+                                }
                             } else {
                                 bad("invalid coverage bins or cross targets");
                             }
@@ -5130,6 +5218,34 @@ private:
                                  (d_.types[in.type.detail.index()].value != subject ||
                                   d_.types[in.type.detail.index()].fixedRow))
                             bad("coverage members are a queue of the type of the point");
+                    } else if (name == "$coverage.tuples") {
+                        const auto tuples = parseCoverageTuples(ops, operandU32, operandS64);
+                        if (!tuples) {
+                            bad("coverage tuples need the points of a cross and whole selections");
+                            break;
+                        }
+                        std::vector<CrossPoint> points;
+                        for (const auto& record : tuples->points) {
+                            points.push_back(crossPointOf(record));
+                            const auto& groups = record.groups;
+                            if (const auto fields = itemFields(record);
+                                !points.back().point || fields[7] != UINT32_MAX ||
+                                !groups.crossPoints.empty() || !groups.crossBins.empty() ||
+                                groups.declaredCross || groups.withoutAutomatic)
+                                bad("coverage tuples are of coverpoints");
+                            else if (const auto* error =
+                                         coverageGroupsError(groups, fields[3], typeOfOperand))
+                                bad(error);
+                        }
+                        for (const auto* type : tuples->types)
+                            if (const auto t = typeOfOperand(*type);
+                                !isIntegral(t) || t.width == 0 || t.width > 64)
+                                bad("declared coverage bins need a point type of 1 to 64 bits");
+                        if (const auto* error = crossSelectError(tuples->select, tuples->types,
+                                                                 points, typeOfOperand))
+                            bad(error);
+                        if (in.type.kind == TypeKind::Queue && !isArrayOf(in.type, u4(64)))
+                            bad("coverage tuples are a queue of 64 four-state bits");
                     } else if (name == "$coverage.self") {
                         // Only a sampling process reads the instance it samples.
                         // Its guards and watches read it in its frame.

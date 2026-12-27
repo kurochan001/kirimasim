@@ -7,8 +7,10 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "kirimasim/kernel/coverage.h"
@@ -38,7 +40,10 @@ struct DeclaredPoint {
     std::vector<std::uint32_t> bins;
     std::vector<sir::DeclaredTransitions<sir::BinValue>> transitions;
     std::vector<std::uint32_t> transitionBins;
-    std::vector<std::uint64_t> sizes;      ///< Of each declaration of the record; 0 for `[]`.
+    std::vector<std::uint64_t> sizes;  ///< Of each declaration of the record; 0 for `[]`.
+    /// The declaration in the record of each counted bin that is laid out, in
+    /// the order in which a cross takes them: value bins, then transitions.
+    std::vector<std::uint32_t> counted;
     std::vector<CoverageNotice> warnings;  ///< Of values that take no part (19.5.7).
     std::optional<CoverageNotice> error;
 };
@@ -55,6 +60,46 @@ DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declare
 /// Returns the error of a declaration.
 std::optional<CoverageNotice> layOutCoverageBins(const sir::CoverageItemGroups::Declared& declared,
                                                  DeclaredPoint& point, kernel::CoverageItem& item);
+
+/// The bins of a point as a cross takes them (19.6.1). `type` is a constant
+/// of its type, whose values only an integral one of up to 64 bits gives, and
+/// `declarations` has the declaration of each bin, or nothing if the record
+/// holds the bins.
+sir::CrossAxis<sir::BinValue> crossAxis(const kernel::CoverageItem& item, const BinOperand& type,
+                                        std::span<const std::uint32_t> declarations);
+
+/// What a step of a select expression of a cross reads of the run.
+struct CrossStep {
+    std::vector<sir::BinRange<sir::BinValue>> list;  ///< Of one that intersects.
+    /// How many value tuples a clause or a set expression needs, or nothing
+    /// for all.
+    std::optional<std::uint64_t> need;
+    std::vector<sir::BinValue> kept;                 ///< Of a `with` clause.
+    std::vector<std::vector<sir::BinValue>> tuples;  ///< Of a set expression.
+    const char* error = nullptr;
+};
+
+/// The tuples of a cross that a select expression gives (19.6.1), or nothing
+/// with `error` set. `read` has what each of its steps reads.
+std::optional<sir::CrossTuples<sir::BinValue>::Set>
+selectCrossTuples(sir::CrossTuples<sir::BinValue>& tuples,
+                  std::span<const sir::CoverageItemGroups::DeclaredSelect> select,
+                  std::span<const CrossStep> read, const char*& error);
+/// Why the value tuples of a `with` clause cannot be had.
+const char* crossTuplesError(sir::CrossTuples<sir::BinValue>::Error error);
+inline constexpr const char* kTooManyCrossTuples =
+    "a cross with bins of its own over more than 1048576 bin tuples";
+
+/// Gives `item`, a cross, the bins that its declarations make. `read` has what
+/// the steps of each read. Returns the error of a declaration.
+std::optional<CoverageNotice>
+layOutCrossBins(const sir::CoverageItemGroups::DeclaredCross& declared,
+                std::vector<sir::CrossAxis<sir::BinValue>> axes,
+                const std::vector<std::vector<CrossStep>>& read, kernel::CoverageItem& item);
+
+/// A number that a declaration reads: nothing if it is negative or has x or z
+/// bits, and the largest one if it needs more than 64 bits.
+std::optional<std::uint64_t> coverageNumber(const sir::BinValue& value);
 
 /// Adds the values of a list that a point of a type holds, in their order:
 /// `type` is a constant of it, and `warned` takes the notices of values that
@@ -118,6 +163,47 @@ void addDeclaredValues(const std::vector<sir::CoverageItemGroups::DeclaredValue>
     }
 }
 
+/// Reads the operands of the steps of a select expression. `types` has a
+/// constant of the type of each point.
+template <class Read, class Elements>
+std::vector<CrossStep>
+readCrossSelect(std::span<const sir::CoverageItemGroups::DeclaredSelect> select,
+                std::span<const BinOperand> types, const Read& read, const Elements& elements) {
+    using Op = sir::CoverageItemGroups::DeclaredSelect::Op;
+    std::vector<CrossStep> out;
+    out.reserve(select.size());
+    for (const auto& step : select) {
+        auto& to = out.emplace_back();
+        // Values that the point does not hold meet no bin, without a warning,
+        // as those of constant lists.
+        if (step.intersects)
+            addDeclaredValues(
+                step.values, types[step.point], read, elements, [](const CoverageNotice&) {},
+                to.list);
+        if (step.need) {
+            to.need = coverageNumber(read(*step.need).value).value_or(0);
+            if (*to.need == 0) to.error = "a matches count is not a positive number (19.6.1.2)";
+        }
+        if (step.op == Op::With) to.kept = elements(*step.kept);
+        if (step.op != Op::Values) continue;
+        std::vector<std::vector<sir::BinValue>> fields;
+        fields.reserve(step.elements.size());
+        for (const auto* field : step.elements)
+            fields.push_back(elements(*field));
+        const auto count = fields.front().size();
+        if (std::ranges::any_of(fields, [&](const auto& f) { return f.size() != count; })) {
+            to.error = "the value tuples of a cross bin lack a value";
+            continue;
+        }
+        for (std::size_t n = 0; n < count; ++n) {
+            auto& tuple = to.tuples.emplace_back();
+            for (auto& field : fields)
+                tuple.push_back(std::move(field[n]));
+        }
+    }
+    return out;
+}
+
 template <class Read, class Elements>
 DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declared, const Read& read,
                                 const Elements& elements) {
@@ -132,17 +218,7 @@ DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declare
     out.type = {width, isSigned, shape.fourState, !declared.constants.empty(), {}};
     for (const auto& [value, name] : declared.constants)
         out.type.constants.emplace_back(read(*value).value, name);
-    // A number of the declaration: nothing if it is negative or has x or z
-    // bits, and the largest one if it needs more than 64 bits.
-    const auto number = [&](const sir::Operand& op) -> std::optional<std::uint64_t> {
-        const auto value = read(op).value;
-        if (N::hasUnknown(value) ||
-            (value.isSigned && N::bit(value, value.width - 1) == sir::BinBit::One))
-            return std::nullopt;
-        const bool large = std::ranges::any_of(value.a.begin() + 1, value.a.end(),
-                                               [](std::uint64_t word) { return word != 0; });
-        return large ? UINT64_MAX : N::word(value);
-    };
+    const auto number = [&](const sir::Operand& op) { return coverageNumber(read(op).value); };
     const auto addValues = [&](const std::vector<Record::DeclaredValue>& values,
                                std::vector<sir::BinRange<sir::BinValue>>& to) {
         addDeclaredValues(

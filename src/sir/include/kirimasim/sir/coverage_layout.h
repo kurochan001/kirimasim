@@ -168,6 +168,50 @@ struct CoverageItemGroups {
         std::vector<DeclaredBin> bins;
     };
     std::optional<Declared> declared;
+    /// A step of a select expression of a cross (19.6.1), in postfix order:
+    /// it takes the sets of tuples of the steps before it, and leaves one.
+    struct DeclaredSelect {
+        enum class Op : std::uint8_t {
+            All,       ///< Every tuple.
+            Not,       ///< The tuples that the last set lacks.
+            And,       ///< Those of both of the last two.
+            Or,        ///< Those of either.
+            Ordinals,  ///< Those with one of the bins `ordinals` of a point.
+            Bins,      ///< Those with a bin that a declaration of the point made.
+            With,      ///< Of the last set, those that a `with` clause keeps.
+            Values     ///< Those of the value tuples `elements` (19.6.1.4).
+        };
+        Op op = Op::All;
+        std::uint32_t point = 0;  ///< Its ordinal among the points of the cross.
+        CrossRanges ordinals;
+        std::uint32_t declaration = UINT32_MAX;  ///< One of `declared`, or all.
+        /// Of Bins: only the bins that share a value with `values`.
+        bool intersects = false;
+        std::vector<DeclaredValue> values;
+        /// Of With and Values: how many value tuples of a bin tuple are
+        /// needed, or none for `$`, all of them.
+        const Operand* need = nullptr;
+        /// Of With: the points whose values the clause reads, and an array
+        /// with one bit for each value tuple of `$coverage.tuples`.
+        std::vector<std::uint32_t> reads;
+        const Operand* kept = nullptr;
+        /// Of Values: one queue or dynamic array for each point.
+        std::vector<const Operand*> elements;
+    };
+    struct DeclaredCrossBin {
+        Role role = Role::Counted;
+        std::string name;
+        std::array<std::uint32_t, 3> source{};
+        std::uint32_t guard = UINT32_MAX;
+        std::vector<DeclaredSelect> select;
+    };
+    /// All bins of a cross of its own, some of which depend on values that
+    /// the construction reads.
+    struct DeclaredCross {
+        std::vector<const Operand*> types;  ///< Constants of the types of its points.
+        std::vector<DeclaredCrossBin> bins;
+    };
+    std::optional<DeclaredCross> declaredCross;
     std::vector<CoverageRangeList> sets;
     std::vector<ValueBin> valueBins;
     std::vector<Transition> transitions;
@@ -213,7 +257,8 @@ struct CoverageItemGroups {
     }
     bool empty() const {
         return !declared && sets.empty() && valueBins.empty() && transitions.empty() &&
-               defaults.empty() && crossPoints.empty() && crossBins.empty() && !withoutAutomatic;
+               defaults.empty() && crossPoints.empty() && crossBins.empty() && !declaredCross &&
+               !withoutAutomatic;
     }
 };
 
@@ -469,6 +514,99 @@ std::optional<std::size_t> parseDeclaredBins(std::span<const Operand> ops, std::
     return at;
 }
 
+/// Reads the steps of a select expression over a cross of `points` points.
+template <typename U32>
+bool parseCrossSelect(CoverageDeclarationReader<U32>& reader, std::size_t points,
+                      std::vector<CoverageItemGroups::DeclaredSelect>& out) {
+    using Op = CoverageItemGroups::DeclaredSelect::Op;
+    static constexpr std::array<std::string_view, 8> names{"all",      "not",  "and",  "or",
+                                                           "ordinals", "bins", "with", "values"};
+    const auto left = [&] { return reader.ops.size() - reader.at; };
+    const auto pointOf = [&](std::uint32_t& into) {
+        const auto point = reader.number();
+        if (!point || *point >= points) return false;
+        into = *point;
+        return true;
+    };
+    const auto needOf = [&](const Operand*& into) {
+        const auto given = reader.number();
+        return given && *given <= 1 && (*given == 0 || reader.operand(into));
+    };
+    const auto length = reader.number();
+    if (!length || *length > left()) return false;
+    std::size_t sets = 0;
+    for (std::uint32_t n = 0; n < *length; ++n) {
+        auto& step = out.emplace_back();
+        std::string word;
+        if (!reader.text(word)) return false;
+        const auto known = std::ranges::find(names, word);
+        if (known == names.end()) return false;
+        step.op = static_cast<Op>(known - names.begin());
+        const std::size_t takes = step.op == Op::Not || step.op == Op::With ? 1
+                                  : step.op == Op::And || step.op == Op::Or ? 2
+                                                                            : 0;
+        if (sets < takes) return false;
+        sets += 1 - takes;
+        if (step.op == Op::Ordinals) {
+            const auto ranges = pointOf(step.point) ? reader.number() : std::nullopt;
+            if (!ranges || *ranges > left() / 2) return false;
+            for (std::uint32_t r = 0; r < *ranges; ++r) {
+                const auto low = reader.number(), high = reader.number();
+                if (!low || !high || *low > *high) return false;
+                step.ordinals.emplace_back(*low, *high);
+            }
+        } else if (step.op == Op::Bins) {
+            if (!pointOf(step.point)) return false;
+            const auto declaration = reader.number(), intersects = reader.number();
+            if (!declaration || !intersects || *intersects > 1) return false;
+            step.declaration = *declaration;
+            step.intersects = *intersects != 0;
+            if (step.intersects && !reader.values(step.values)) return false;
+        } else if (step.op == Op::With) {
+            const auto count = reader.number();
+            if (!count || *count > points) return false;
+            for (std::uint32_t k = 0; k < *count; ++k)
+                if (!pointOf(step.reads.emplace_back()) ||
+                    (k > 0 && step.reads[k] <= step.reads[k - 1]))
+                    return false;
+            if (!needOf(step.need) || !reader.operand(step.kept)) return false;
+        } else if (step.op == Op::Values) {
+            if (!needOf(step.need)) return false;
+            for (std::size_t k = 0; k < points; ++k)
+                if (!reader.operand(step.elements.emplace_back())) return false;
+        }
+    }
+    return sets == 1;
+}
+
+/// Reads the bins of a cross of `points` points that a construction lays out,
+/// at ops[at]: the types of the points and the declarations. `guard` is as for
+/// parseDeclaredBins.
+template <typename U32, typename Guard>
+bool parseDeclaredCross(std::span<const Operand> ops, std::size_t& at, const U32& u32,
+                        const Guard& guard, std::size_t points,
+                        CoverageItemGroups::DeclaredCross& out) {
+    static constexpr std::array<std::string_view, 3> roles{"cross bin", "ignored cross",
+                                                           "illegal cross"};
+    CoverageDeclarationReader<U32> reader{ops, at, u32};
+    for (std::size_t k = 0; k < points; ++k)
+        if (!reader.type(out.types.emplace_back())) return false;
+    const auto count = reader.number();
+    if (!count || *count == 0 || *count > ops.size() - at) return false;
+    for (std::uint32_t b = 0; b < *count; ++b) {
+        auto& bin = out.bins.emplace_back();
+        std::string word;
+        if (!reader.text(word)) return false;
+        const auto role = std::ranges::find(roles, word);
+        if (role == roles.end() || !reader.text(bin.name)) return false;
+        bin.role = static_cast<CoverageItemGroups::Role>(role - roles.begin());
+        if (!reader.place(bin.source) || !guard(bin.guard) ||
+            !parseCrossSelect(reader, points, bin.select))
+            return false;
+    }
+    return true;
+}
+
 /// Reads the extension groups at ops[at]. Returns the index of the next
 /// item label or the end, or nothing with `why` set.
 template <typename U32, typename S64>
@@ -592,13 +730,18 @@ std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops,
             given = count;
         } else if (marker == "cross points") {
             const auto count = number().value_or(0);
-            ok = out.crossPoints.empty() && out.crossBins.empty() && count > 2 && count <= 64 &&
-                 count <= ops.size() - at;
+            ok = out.crossPoints.empty() && out.crossBins.empty() && !out.declaredCross &&
+                 count > 2 && count <= 64 && count <= ops.size() - at;
             for (std::uint32_t k = 0; ok && k < count; ++k) {
                 const auto point = number();
                 ok = point.has_value();
                 if (ok) out.crossPoints.push_back(*point);
             }
+        } else if (marker == "declared cross") {
+            ok = !out.declaredCross && out.crossBins.empty() &&
+                 parseDeclaredCross(ops, at, u32, guard,
+                                    out.crossPoints.empty() ? 2 : out.crossPoints.size(),
+                                    out.declaredCross.emplace());
         } else if (marker == "without automatic cross bins") {
             ok = !out.withoutAutomatic;
             out.withoutAutomatic = true;
@@ -616,7 +759,8 @@ std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops,
             b.role = marker == "cross bin"       ? Role::Counted
                      : marker == "ignored cross" ? Role::Ignored
                                                  : Role::Illegal;
-            if (b.role == Role::Illegal) {
+            ok = !out.declaredCross;
+            if (ok && b.role == Role::Illegal) {
                 ok =
                     at < ops.size() && ops[at].kind == Operand::Kind::Text && !ops[at].text.empty();
                 if (ok) b.name = ops[at++].text;
@@ -668,6 +812,28 @@ struct CoverageItemRecord {
     CoverageItemGroups groups;
 };
 
+/// Reads the records of items from ops[at] to the end, which start with
+/// `itemSize` fixed fields.
+template <typename U32, typename S64>
+std::optional<std::vector<CoverageItemRecord>>
+parseCoverageRecords(std::span<const Operand> ops, std::size_t at, std::size_t itemSize,
+                     const U32& u32, const S64& s64, const char*& why) {
+    std::vector<CoverageItemRecord> items;
+    while (at < ops.size()) {
+        if (ops.size() - at < itemSize || ops[at].kind != Operand::Kind::Text ||
+            isCoverageGroupMarker(ops[at])) {
+            why = "coverage definition needs a group name and whole item records";
+            return {};
+        }
+        auto& item = items.emplace_back();
+        item.at = at;
+        const auto end = parseCoverageItemGroups(ops, at + itemSize, u32, s64, item.groups, why);
+        if (!end) return {};
+        at = *end;
+    }
+    return items;
+}
+
 /// Splits a constructor record into items. Returns nothing with `why` set
 /// if an item is truncated or a group is malformed. `u32` and `s64` read a
 /// constant operand of these types.
@@ -675,27 +841,48 @@ template <typename U32, typename S64>
 std::optional<std::vector<CoverageItemRecord>>
 parseCoverageItems(std::span<const Operand> ops, const CoverageConstructorLayout& layout,
                    const U32& u32, const S64& s64, const char*& why) {
-    std::vector<CoverageItemRecord> items;
-    std::size_t at = layout.firstItem;
-    while (at < ops.size()) {
-        if (ops.size() - at < layout.itemSize || ops[at].kind != Operand::Kind::Text ||
-            isCoverageGroupMarker(ops[at])) {
-            why = "coverage definition needs a group name and whole item records";
-            return {};
-        }
-        auto& item = items.emplace_back();
-        item.at = at;
-        const auto end =
-            parseCoverageItemGroups(ops, at + layout.itemSize, u32, s64, item.groups, why);
-        if (!end) return {};
-        at = *end;
-    }
+    auto items = parseCoverageRecords(ops, layout.firstItem, layout.itemSize, u32, s64, why);
     // Only a constructor that names its declaration may have none (19.11).
-    if (items.empty() && !layout.typed) {
+    if (items && items->empty() && !layout.typed) {
         why = "coverage definition needs a group name and whole item records";
         return {};
     }
     return items;
+}
+
+/// The operands of `$coverage.tuples`: the points of a cross as records of
+/// 9 fields, and a select expression over it. Its result has the values of
+/// the points `reads` for each value tuple of each bin tuple that the
+/// expression selects, or one element for each of those if it is empty.
+struct CoverageTuples {
+    std::vector<const Operand*> types;
+    std::vector<std::uint32_t> reads;
+    std::vector<CoverageItemGroups::DeclaredSelect> select;
+    std::vector<CoverageItemRecord> points;
+};
+template <typename U32, typename S64>
+std::optional<CoverageTuples> parseCoverageTuples(std::span<const Operand> ops, const U32& u32,
+                                                  const S64& s64) {
+    std::size_t at = 1;
+    CoverageDeclarationReader<U32> reader{ops, at, u32};
+    CoverageTuples out;
+    const auto points = reader.number();
+    if (!points || *points < 2 || *points > 64) return {};
+    for (std::uint32_t k = 0; k < *points; ++k)
+        if (!reader.type(out.types.emplace_back())) return {};
+    const auto reads = reader.number();
+    if (!reads || *reads > *points) return {};
+    for (std::uint32_t k = 0; k < *reads; ++k) {
+        const auto point = reader.number();
+        if (!point || *point >= *points || (k > 0 && *point <= out.reads.back())) return {};
+        out.reads.push_back(*point);
+    }
+    if (!parseCrossSelect(reader, *points, out.select)) return {};
+    const char* why = nullptr;
+    auto records = parseCoverageRecords(ops, at, 9, u32, s64, why);
+    if (!records || records->size() != *points) return {};
+    out.points = std::move(*records);
+    return out;
 }
 
 }  // namespace kirimasim::sir

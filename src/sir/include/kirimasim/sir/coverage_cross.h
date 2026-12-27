@@ -63,8 +63,8 @@ public:
             if (out.count_ > kCoverageCrossTuples) return std::nullopt;
         }
         out.stride_.assign(axes.size(), 1);
-        for (std::size_t k = axes.size() - 1; k-- > 0;)
-            out.stride_[k] = out.stride_[k + 1] * axes[k + 1].bins.size();
+        for (std::size_t k = axes.size(); k-- > 1;)
+            out.stride_[k - 1] = out.stride_[k] * axes[k].bins.size();
         out.axes_ = std::move(axes);
         return out;
     }
@@ -85,6 +85,16 @@ public:
         Set out(count_);
         for (std::size_t t = 0; t < count_; ++t)
             out[t] = chosen[component(t, axis)];
+        return out;
+    }
+
+    /// The bins of a point with these ordinals.
+    Set ofOrdinals(std::size_t axis, const CrossRanges& ordinals) const {
+        Set out(count_);
+        for (std::size_t t = 0; t < count_; ++t)
+            out[t] = std::ranges::any_of(ordinals, [&, b = component(t, axis)](const auto& range) {
+                return b >= range.first && b <= range.second;
+            });
         return out;
     }
 
