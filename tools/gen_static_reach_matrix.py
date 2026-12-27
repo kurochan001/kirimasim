@@ -57,7 +57,7 @@ SUITE = ROOT / "tests" / "suite" / "hier"
 CLI = ROOT / "tests" / "cli" / "static_reach"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 5
+VERSION = 6
 
 # The unsupported construct: its declaration, the name it declares and the
 # diagnostic kirimasim gives for it. An associative array indexed by a class
@@ -67,14 +67,14 @@ VERSION = 5
 # (docs/notes/p5-process-class-proposal.md,
 # docs/notes/p5-semaphore-mailbox-proposal.md), and a mailbox without a type
 # parameter until 2026-12-25 (docs/notes/untyped-mailbox-proposal.md); a
-# mailbox of structures with fixed-size arrays (15.4.9) is the construct
-# now. When it is supported, switch to another construct that stays
+# mailbox of structures with arrays of queues (15.4.9; with arrays of int
+# until 2026-12-28) is the construct now. When it is supported, switch to another construct that stays
 # unsupported. The last member is the type that the package declares for it.
 CONSTRUCTS = {
     "mailbox_of_arrays": ("mailbox #(record) mbx;", "mbx",
-                          "unsupported: mailbox of messages with fixed-size arrays "
+                          "unsupported: container of unpacked structures with array members of this type "
                           "(not implemented yet)",
-                          "typedef struct { int n; int a[2]; } record;"),
+                          "typedef struct { int n; int a[2][$]; } record;"),
 }
 CONSTRUCT = "mailbox_of_arrays"
 

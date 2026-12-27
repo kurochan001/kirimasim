@@ -24,7 +24,8 @@ classes that are constructed, each in a class of its own or all in one
 class; package variables; module variables; locals of static methods,
 each called from an initial procedure of its own), their number (one,
 two, three) and the construct (an associative array indexed by a tagged
-union, a mailbox of structures with fixed-size arrays; an associative array
+union, a mailbox of structures with arrays of queues, with arrays of int
+until 2026-12-28; an associative array
 indexed by a class handle, a process and a semaphore until P5.1 supported
 them on 2026-12-02, one with a wildcard index and a mailbox without a type
 parameter until 2026-12-25). Every run ends with code 2 and exactly the
@@ -44,7 +45,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests" / "cli" / "unsupported_declarations"
 # The version of the rules below (TEST_SUITE.md, :generator:). Raise it
 # whenever they change.
-VERSION = 6
+VERSION = 7
 
 # The declaration of construct i, the name it declares, the message, and the
 # type that the package declares for it.
@@ -53,8 +54,8 @@ CONSTRUCTS = {
                     "unsupported: a tagged union as an associative key (not implemented yet)",
                     "typedef union tagged { int a; string b; } key;"),
     "mailbox": ("mailbox #(record) mb{i};", "mb{i}",
-                "unsupported: mailbox of messages with fixed-size arrays (not implemented yet)",
-                "typedef struct { int n; int a[2]; } record;"),
+                "unsupported: container of unpacked structures with array members of this type (not implemented yet)",
+                "typedef struct { int n; int a[2][$]; } record;"),
 }
 PLACES = ("static_reach", "constructed", "package_variable", "module_variable", "method_local")
 COUNTS = (1, 2, 3)

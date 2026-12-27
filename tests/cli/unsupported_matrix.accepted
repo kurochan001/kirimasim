@@ -42,6 +42,8 @@ fixed_rows_two_dimensions
 force_real
 fork_declaration
 intra_delay_array
+mailbox_array
+mailbox_struct_array
 mailbox_variable
 member_run_time_bit
 net_delay

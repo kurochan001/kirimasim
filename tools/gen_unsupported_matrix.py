@@ -67,6 +67,8 @@ ACCEPTED = {"specify_path", "net_delay", "alias_part", "alias_array", "alias_typ
             # Handles by reference (8.4, 13.5.2, SIR_SPEC.md 5.8) and mailboxes
             # without a type parameter (15.4.9, SIR_SPEC.md 7.8).
             "argument_ref_class_element", "mailbox_variable",
+            # Messages with fixed-size arrays (15.4, SIR_SPEC.md 7.8).
+            "mailbox_array", "mailbox_struct_array",
             # ->> after an event control (15.5.1).
             "trigger_event_control",
             # Functions that return containers of structures (13.4.1, SIR_SPEC.md 8).
@@ -344,6 +346,12 @@ ITEMS = [
      "mailbox of messages with fixed-size arrays"),
     ("mailbox_struct_array", "typedef struct { int n; int a[2]; } rec_t;\n  mailbox #(rec_t) «»mb;",
      "mailbox of messages with fixed-size arrays"),
+    ("mailbox_container_array", "typedef struct { int n; int a[2][$]; } rec_t;\n"
+     "  mailbox #(rec_t) «»mb;",
+     "container of unpacked structures with array members of this type"),
+    ("mailbox_records_array", "typedef struct { int k; } item_t;\n"
+     "  typedef struct { int n; item_t a[2][$]; } rec_t;\n"
+     "  mailbox #(rec_t) «»mb;", "mailbox of messages with arrays of containers"),
     ("semaphore_variable", "semaphore «»sm;", "type 'std::semaphore'"),
     ("net_delay", "wire #5 «»nd;\n  assign «»nd = 1'b1;", "net with a delay"),
     ("net_unpacked_init", "wire «»wa[2] = '{1'b0, 1'b1};", "assignment to a whole unpacked array"),
