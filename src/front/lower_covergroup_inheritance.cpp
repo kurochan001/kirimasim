@@ -153,9 +153,9 @@ std::vector<Lowerer::MadeParameter> Lowerer::coverageParameters(const CoverageOp
         case New:
             // Those that the instance keeps by value (constructCoverage).
             for (const auto* formal : operation.group->getArguments())
-                if (const auto type = typeOf(formal->getType(), sl);
-                    sir::coverageNumber(type) && formal->direction != ast::ArgumentDirection::Ref)
-                    parameters.push_back({formal->name, sir::Direction::Input, type});
+                if (const auto type = keptCoverageArgument(*formal, sl);
+                    type && formal->direction != ast::ArgumentDirection::Ref)
+                    parameters.push_back({formal->name, sir::Direction::Input, *type});
             break;
         case Sample:
             for (const auto* formal : operation.method->getArguments())
@@ -230,7 +230,7 @@ Val Lowerer::lowerCoverageOperation(const CoverageOperation& operation, sir::Cla
             std::vector<Val> values;
             std::size_t next = 0;
             for (const auto* formal : operation.group->getArguments()) {
-                const bool kept = sir::coverageNumber(typeOf(formal->getType(), sl)) &&
+                const bool kept = keptCoverageArgument(*formal, sl).has_value() &&
                                   formal->direction != ast::ArgumentDirection::Ref;
                 values.push_back(kept ? given[next++] : Val{{}, sir::voidType()});
             }

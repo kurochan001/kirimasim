@@ -213,24 +213,6 @@ Lowerer::declaredRunBins(const ast::CovergroupType& group, CoveragePoint& item,
     return out;
 }
 
-void Lowerer::bindRunActuals(const ast::CovergroupType& group,
-                             const ast::NewCovergroupExpression& e, const std::vector<Val>* given,
-                             std::vector<std::optional<Val>>& lowered) {
-    const auto formals = group.getArguments();
-    lowered.resize(formals.size());
-    for (std::size_t i = 0; i < formals.size(); ++i) {
-        const auto pos = e.arguments[i]->sourceRange.start();
-        const auto type = typeOf(formals[i]->getType(), pos);
-        const bool kept = sir::coverageNumber(type);
-        if (formals[i]->direction == ast::ArgumentDirection::Ref ||
-            (!kept && (given || !sir::isIntegral(type))))
-            continue;
-        const auto value = given ? (*given)[i] : coerce(lowerExpr(*e.arguments[i]), type, pos);
-        iterators_.insert_or_assign(formals[i], value);
-        lowered[i] = value;
-    }
-}
-
 void Lowerer::appendDeclaredBins(const CoveragePoint& item, slang::SourceLocation site,
                                  std::vector<sir::Operand>& args, std::set<std::uint32_t>& guards) {
     const auto sl = item.symbol->location;

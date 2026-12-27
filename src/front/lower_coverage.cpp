@@ -1192,6 +1192,41 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
     return coverageLayouts_.emplace(key, std::move(layout)).first->second;
 }
 
+std::optional<sir::Type> Lowerer::keptCoverageArgument(const ast::FormalArgumentSymbol& formal,
+                                                       slang::SourceLocation sl) {
+    const auto& type = formal.getType();
+    if (!type.isIntegral() && !type.isFloating()) return std::nullopt;
+    const auto kept = typeOf(type, sl);
+    return sir::coverageNumber(kept) ? std::optional(kept) : std::nullopt;
+}
+
+std::optional<Lowerer::ArrayItem> Lowerer::coverageActual(const ast::FormalArgumentSymbol& formal,
+                                                          const ast::Expression& actual,
+                                                          bool read) {
+    if (formal.direction == ast::ArgumentDirection::Ref) return std::nullopt;
+    const auto pos = actual.sourceRange.start();
+    const auto& type = formal.getType();
+    if (keptCoverageArgument(formal, pos)) return coerce(lowerExpr(actual), typeOf(type, pos), pos);
+    const bool array = type.isUnpackedArray() && !type.isAssociativeArray() &&
+                       type.getArrayElementType()->isIntegral();
+    if (!read || !(array || type.isIntegral())) {
+        ast::EvalContext context(formal, ast::EvalFlags::SpecparamsAllowed);
+        if (actual.eval(context)) return std::nullopt;
+    }
+    if (type.isIntegral()) return coerce(lowerExpr(actual), typeOf(type, pos), pos);
+    if (!type.isUnpackedArray() && !isAggregate(type)) {
+        lowerExpr(actual);
+        return std::nullopt;
+    }
+    auto copy = tempStorage(type, pos);
+    Stores stores;
+    assignAggregate(copy, type, actual, stores, pos);
+    flushStores(stores, false, pos);
+    if (!array) return std::nullopt;
+    if (isDynamicContainer(type)) return loadStorage(copy, pos);
+    return copy;
+}
+
 Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
     const auto& group = e.type->getCanonicalType().as<ast::CovergroupType>();
     if (!coverageMayBeExtended(group)) return constructCoverage(group, e, nullptr);
@@ -1202,9 +1237,8 @@ Val Lowerer::lowerCoverageNew(const ast::NewCovergroupExpression& e) {
         const auto& formal = *group.getArguments()[i];
         const auto& actual = *e.arguments[i];
         const auto at = actual.sourceRange.start();
-        const auto type = typeOf(formal.getType(), at);
-        if (sir::coverageNumber(type) && formal.direction != ast::ArgumentDirection::Ref)
-            actuals.push_back(coerce(lowerExpr(actual), type, at).op);
+        const auto value = coverageActual(formal, actual, false);
+        if (value && keptCoverageArgument(formal, at)) actuals.push_back(std::get<Val>(*value).op);
     }
     const auto sl = e.sourceRange.start();
     return dispatchCoverage(made, classReceiver(sl), std::move(actuals), sl);
@@ -1232,12 +1266,24 @@ Val Lowerer::constructCoverage(const ast::CovergroupType& group,
         decltype(iterators_) saved;
         ~Restore() { bindings = std::move(saved); }
     };
-    // The values of the actuals that bins read, which the instance takes, too.
-    std::vector<std::optional<Val>> evaluated(formals.size());
+    // Each actual is evaluated once, in their order, before the instance
+    // exists, and bins that read values of the run read these.
+    const bool run =
+        std::ranges::any_of(layout.items, [](const auto& item) { return !item.run.empty(); });
+    std::vector<std::optional<Val>> kept(formals.size());
     std::optional<Restore> restore;
-    if (std::ranges::any_of(layout.items, [](const auto& item) { return !item.run.empty(); })) {
-        restore.emplace(iterators_, iterators_);
-        bindRunActuals(group, e, given, evaluated);
+    restore.emplace(iterators_, iterators_);
+    for (std::size_t i = 0; i < formals.size(); ++i) {
+        const bool number = keptCoverageArgument(*formals[i], actuals.site).has_value();
+        std::optional<ArrayItem> value;
+        // A caller that chose the covergroup has evaluated them.
+        if (!given)
+            value = coverageActual(*formals[i], *e.arguments[i], run);
+        else if (number && formals[i]->direction != ast::ArgumentDirection::Ref)
+            value = (*given)[i];
+        if (!value) continue;
+        if (number) kept[i] = std::get<Val>(*value);
+        iterators_.insert_or_assign(formals[i], std::move(*value));
     }
     std::vector<sir::Operand> args{sir::Operand::str("$coverage.new")};
     if (group.getParentScope()->asSymbol().kind == ast::SymbolKind::ClassType)
@@ -1413,8 +1459,7 @@ Val Lowerer::constructCoverage(const ast::CovergroupType& group,
         for (std::size_t i = 0; i < formals.size(); ++i) {
             const auto& actual = *e.arguments[i];
             const auto pos = actual.sourceRange.start();
-            const auto type = typeOf(formals[i]->getType(), pos);
-            if (!sir::coverageNumber(type)) {
+            if (!keptCoverageArgument(*formals[i], pos)) {
                 bind.push_back(constant(sir::u2(1), 0).op);
                 continue;
             }
@@ -1425,10 +1470,9 @@ Val Lowerer::constructCoverage(const ast::CovergroupType& group,
                     variable->kind == ast::SymbolKind::ClassProperty)
                     unsupported(pos, "a ref covergroup argument that is not a static variable");
                 bind.push_back(refOf(actual, false, pos).op);
-            } else if (evaluated[i])
-                bind.push_back(evaluated[i]->op);
-            else
-                bind.push_back(given ? (*given)[i].op : coerce(lowerExpr(actual), type, pos).op);
+            } else {
+                bind.push_back(kept[i]->op);
+            }
         }
         emitVoid(sir::Op::Syscall, std::move(bind), sl);
     }
@@ -1871,10 +1915,10 @@ void Lowerer::lowerCoverageOptionInits(const ast::CovergroupType& group,
     } restore{iterators_, iterators_};
     const auto formals = group.getArguments();
     for (std::size_t i = 0; i < formals.size(); ++i) {
-        const auto type = typeOf(formals[i]->getType(), sl);
-        if (!sir::coverageNumber(type)) continue;
+        const auto type = keptCoverageArgument(*formals[i], sl);
+        if (!type) continue;
         iterators_.insert_or_assign(formals[i],
-                                    emit(sir::Op::Syscall, type,
+                                    emit(sir::Op::Syscall, *type,
                                          {sir::Operand::str("$coverage.argument"), handle.op,
                                           constant(sir::u2(32), static_cast<std::uint32_t>(i)).op},
                                          sl));
@@ -1933,10 +1977,10 @@ void Lowerer::lowerCoverageSample(const ast::CovergroupType& group,
     } restore{iterators_, iterators_};
     const auto formals = group.getArguments();
     for (std::size_t i = 0; i < formals.size(); ++i) {
-        const auto type = typeOf(formals[i]->getType(), sl);
-        if (!sir::coverageNumber(type)) continue;
+        const auto type = keptCoverageArgument(*formals[i], sl);
+        if (!type) continue;
         iterators_.insert_or_assign(formals[i],
-                                    emit(sir::Op::Syscall, type,
+                                    emit(sir::Op::Syscall, *type,
                                          {sir::Operand::str("$coverage.argument"), handle.op,
                                           constant(sir::u2(32), static_cast<std::uint32_t>(i)).op},
                                          sl));

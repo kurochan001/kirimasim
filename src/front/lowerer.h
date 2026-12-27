@@ -1757,7 +1757,8 @@ public:
             const ast::Expression* expression = nullptr;
         };
         /// The values of an entry of a list: constant ones as the point holds
-        /// them, or the operands of a `value`, a `range` or a `pattern`.
+        /// them, or the operands of a `value`, a `range`, a `pattern` or, for a
+        /// set expression, the `elements` or `pattern elements`.
         struct RunValue {
             const char* kind = nullptr;
             std::vector<CoverageRange> held;
@@ -1867,6 +1868,11 @@ public:
     /// Whether a value of a covergroup is not constant because of the
     /// arguments or the constants of an object that it reads.
     bool readsRunValue(const ast::CovergroupType& group, const ast::Expression& e) const;
+    /// The type of an argument that each instance keeps for the expressions
+    /// that read it when it samples: a number. Nothing for others, which only
+    /// a construction reads.
+    std::optional<sir::Type> keptCoverageArgument(const ast::FormalArgumentSymbol& formal,
+                                                  slang::SourceLocation sl);
     /// CoverageLayout::perInstance of a covergroup.
     bool laysOutAtConstruction(const ast::CovergroupType& group);
     /// A constant value as written, before its cast to the point's type
@@ -1892,11 +1898,6 @@ public:
                     std::vector<CoveragePoint::RunBin> bins,
                     const std::vector<const ast::CoverageBinSymbol*>& defaults,
                     bool distributeFirst);
-    /// Evaluates the actuals that bins can read, once and in their order, and
-    /// gives the formals their values.
-    void bindRunActuals(const ast::CovergroupType& group,
-                        const ast::NewCovergroupExpression& expression,
-                        const std::vector<Val>* given, std::vector<std::optional<Val>>& lowered);
     /// Appends the group `declared bins` of a point to a constructor's
     /// record, and the guards that it names to `guards`.
     void appendDeclaredBins(const CoveragePoint& item, slang::SourceLocation site,
@@ -2408,6 +2409,13 @@ public:
     /// What the iterator of a with clause stands for: a value, or where the
     /// leaves of a structure or fixed array are.
     using ArrayItem = std::variant<Val, Storage>;
+    /// Evaluates an actual that a construction passes by value, as its
+    /// formal's type (19.3, 13.5.1). Returns a value that expressions of the
+    /// covergroup can read, a number or an array of integral elements, and
+    /// nothing for others. A constant that nothing reads (`read`) needs no
+    /// evaluation unless the instance keeps it.
+    std::optional<ArrayItem> coverageActual(const ast::FormalArgumentSymbol& formal,
+                                            const ast::Expression& actual, bool read);
     /// What an array method goes through (VALUE_SEMANTICS.md 7.9), evaluated
     /// once: the one description of the elements of an array, their order
     /// and their indices. A position counts them from 0, in the order in
