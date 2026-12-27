@@ -81,7 +81,7 @@ std::int32_t coverageFunction(const sir::Instr& in, SysTask task) {
 
 /// Gives a point the bins that its declarations make of the values of the
 /// operands (19.3, 19.5), or ends the run with the error of a declaration.
-bool coverageBins(const sir::Process& process, const sir::CoverageItemGroups& groups,
+bool coverageBins(const sir::Process& process,
                   const sir::CoverageItemGroups::Declared& declared, kernel::CoverageItem& item) {
     const auto read = [&](const Operand& op) {
         const auto type = typeOf(op);
@@ -95,7 +95,7 @@ bool coverageBins(const sir::Process& process, const sir::CoverageItemGroups& gr
             sir::isFourState(type)};
     };
     auto point = detail::readDeclaredPoint(declared, read);
-    const auto error = detail::layOutCoverageBins(groups, declared, point, item);
+    const auto error = detail::layOutCoverageBins(declared, point, item);
     for (const auto& [source, text] : point.warnings) {
         if (context_.requested() || !coverageWarned_.insert(source).second) continue;
         output_.message(d_.sources[source[0]] + ":" + std::to_string(source[1]) + ":" +
@@ -290,7 +290,7 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
                         out.sets.push_back(ranges(set));
                 }
                 item.guards = groups.guards;
-                if (groups.declared && !coverageBins(process, groups, *groups.declared, item))
+                if (groups.declared && !coverageBins(process, *groups.declared, item))
                     return false;
                 item.bins += groups.counted();
                 items.push_back(std::move(item));

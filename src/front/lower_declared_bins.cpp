@@ -60,6 +60,13 @@ bool Lowerer::laysOutAtConstruction(const ast::CovergroupType& group) {
             look(bin.getNumberOfBinsExpr());
             for (const auto* e : bin.getValues())
                 look(e);
+            for (const auto& set : bin.getTransList())
+                for (const auto& list : set) {
+                    look(list.repeatFrom);
+                    look(list.repeatTo);
+                    for (const auto* e : list.items)
+                        look(e);
+                }
         }
     }
     return coverageRuns_.at(&group) = reads;
@@ -113,6 +120,12 @@ Lowerer::runCoverageValue(const ast::CovergroupType& group, const ast::CoverageB
         out.low = bound(entry, false);
     }
     return out;
+}
+
+Lowerer::CoveragePoint::RunBound Lowerer::runCoverageCount(const ast::CovergroupType& group,
+                                                           const ast::Expression& e) {
+    if (readsRunValue(group, e)) return {std::nullopt, &e.unwrapImplicitConversions()};
+    return {SVInt(64, coverageCount(group, e), false), nullptr};
 }
 
 std::vector<Lowerer::CoveragePoint::RunBin>
@@ -193,13 +206,9 @@ Lowerer::declaredRunBins(const ast::CovergroupType& group, CoveragePoint& item,
         const auto* size = symbol->getNumberOfBinsExpr();
         bin.form = size ? 2 : 1;
         if (!size) continue;
-        if (readsRunValue(group, *size)) {
-            bin.size.expression = &size->unwrapImplicitConversions();
-            continue;
-        }
-        const auto count = coverageCount(group, *size);
-        if (count == 0) unsupported(bin.at, "zero-sized coverage bin array");
-        bin.size.value = SVInt(64, count, false);
+        bin.size = runCoverageCount(group, *size);
+        if (bin.size.value && *bin.size.value == 0)
+            unsupported(bin.at, "zero-sized coverage bin array");
     }
     return out;
 }
@@ -259,6 +268,22 @@ void Lowerer::appendDeclaredBins(const CoveragePoint& item, slang::SourceLocatio
         args.push_back(constantFrom(slang::ConstantValue(value), type, sl).op);
         text(name);
     }
+    const auto valuesOf = [&](const std::vector<CoveragePoint::RunValue>& values) {
+        std::uint32_t count = 0;
+        for (const auto& value : values)
+            count += value.kind ? 1 : static_cast<std::uint32_t>(value.held.size());
+        u32(count);
+        for (const auto& value : values) {
+            if (!value.kind) {
+                appendHeldRanges(args, value.held, type, sl);
+                continue;
+            }
+            text(value.kind);
+            place(value.at);
+            bound(value.low, value.at);
+            if (value.high.value || value.high.expression) bound(value.high, value.at);
+        }
+    };
     u32(static_cast<std::uint32_t>(item.run.size()));
     for (const auto& bin : item.run) {
         const std::string_view kind = bin.kind;
@@ -270,19 +295,19 @@ void Lowerer::appendDeclaredBins(const CoveragePoint& item, slang::SourceLocatio
         u32(bin.form);
         if (bin.form == 2) bound(bin.size, bin.at);
         if (kind.find("default") != std::string_view::npos) continue;
-        std::uint32_t count = 0;
-        for (const auto& value : bin.values)
-            count += value.kind ? 1 : static_cast<std::uint32_t>(value.held.size());
-        u32(count);
-        for (const auto& value : bin.values) {
-            if (!value.kind) {
-                appendHeldRanges(args, value.held, type, sl);
-                continue;
+        if (bin.alternatives.empty()) {
+            valuesOf(bin.values);
+            continue;
+        }
+        u32(static_cast<std::uint32_t>(bin.alternatives.size()));
+        for (const auto& alternative : bin.alternatives) {
+            u32(static_cast<std::uint32_t>(alternative.size()));
+            for (const auto& step : alternative) {
+                u32(step.kind);
+                bound(step.min, bin.at);
+                bound(step.max, bin.at);
+                valuesOf(step.values);
             }
-            text(value.kind);
-            place(value.at);
-            bound(value.low, value.at);
-            if (value.high.value || value.high.expression) bound(value.high, value.at);
         }
     }
 }

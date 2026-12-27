@@ -1764,6 +1764,12 @@ public:
             RunBound low, high;
             slang::SourceLocation at;
         };
+        /// An item of a transition: its repetition and its values.
+        struct RunStep {
+            std::uint32_t kind = 0;
+            RunBound min, max;
+            std::vector<RunValue> values;
+        };
         struct RunBin {
             const char* kind = "bins";
             std::string name;
@@ -1772,9 +1778,10 @@ public:
             std::uint32_t form = 0;  ///< One bin, one for each value, or `size` bins.
             RunBound size;
             std::vector<RunValue> values;
+            std::vector<std::vector<RunStep>> alternatives;  ///< Of transitions.
         };
-        /// All value and default bins of a point some of which read values of
-        /// the run; `bins`, `illegal` and `defaults` are then empty.
+        /// All bins of a point some of which read values of the run; `bins`,
+        /// `illegal`, `sets`, `transitions` and `defaults` are then empty.
         std::vector<RunBin> run;
         std::vector<std::vector<CoverageRange>> sets;
         std::vector<Transition> transitions;
@@ -1871,6 +1878,9 @@ public:
                                                             const ast::CoverageBinSymbol& bin,
                                                             const ast::Expression& entry,
                                                             const CoveragePoint& point);
+    /// A size of an array of bins or a repetition of a transition.
+    CoveragePoint::RunBound runCoverageCount(const ast::CovergroupType& group,
+                                             const ast::Expression& e);
     /// The bins of a point some of which read values of the run, as the
     /// record has them: `bins` has the entries of the lists of `symbols`,
     /// whose constant parts are in `declarations`. Takes the automatic bins

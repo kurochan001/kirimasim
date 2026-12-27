@@ -172,7 +172,7 @@ class Written:
 
 class Passed(Written):
     """The same values in names, which each construction reads: values and
-    bounds, patterns and sizes. An entry with x stays as it is, since x bits
+    bounds, patterns, sizes and repetitions. An entry with x stays as it is, since x bits
     that an expression computes take no part (19.5.7)."""
 
     def __init__(self, kind, type_name):
@@ -215,9 +215,9 @@ def bins_sv(kind, bins, cell, written=None):
             for alternative in b.alternatives:
                 steps = []
                 for entries, rep in alternative:
-                    text = ", ".join(entry_sv(kind, e) for e in entries)
+                    text = ", ".join(written.entry(e) for e in entries)
                     if rep:
-                        op, m, n = rep
+                        op, m, n = rep[0], written.size(rep[1]), written.size(rep[2])
                         text += f" [{op}{m}]" if m == n else f" [{op}{m}:{n}]"
                     steps.append(text)
                 alts.append("(" + " => ".join(steps) + ")")

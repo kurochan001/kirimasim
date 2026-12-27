@@ -183,6 +183,9 @@ def cells():
             member, warned = resolve_value(point, b, written=False)
             out.append(Cell(f"argument{i}_{point.key}", point, "value", "bins b[] = {p0};",
                             [] if member is None else [member], int(warned), passed=(b,)))
+            # Read at two places, and each warns.
+            out.append(Cell(f"trans_argument{i}_{point.key}", point, "transition", "bins t = (p0 => p0);",
+                            [] if member is None else [member], 2 * int(warned), passed=(b,)))
         for i, (lo, hi) in enumerate(RANGES):
             members, warned = resolve_range(point, lo, hi)
             ends = [b for b in (lo, hi) if b is not DOLLAR]

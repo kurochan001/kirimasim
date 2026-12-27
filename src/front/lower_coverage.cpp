@@ -802,6 +802,20 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                 }
                 lost(coverageEntry(group, entry, item, out), entry.sourceRange.start());
             };
+            // The same, and the entry as each construction evaluates it if it
+            // reads values of the run.
+            const auto entryValues =
+                [&](const ast::CoverageBinSymbol& bin, const ast::Expression& entry,
+                    std::vector<CoverageRange>& out, std::vector<CoveragePoint::RunValue>& run) {
+                    if (auto value = runCoverageValue(group, bin, entry, item)) {
+                        readsRun = true;
+                        run.push_back(std::move(*value));
+                        return;
+                    }
+                    const auto first = static_cast<std::ptrdiff_t>(out.size());
+                    entryRanges(bin, entry, out);
+                    run.emplace_back().held.assign(out.begin() + first, out.end());
+                };
             // The members of ranges in order, with repeats (19.5.1).
             const auto membersOf = [&](const ast::CoverageBinSymbol& bin,
                                        const std::vector<CoverageRange>& ranges) {
@@ -830,6 +844,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             // The declarations of transitions (19.5.2).
             std::vector<const ast::CoverageBinSymbol*> transitionBins;
             std::vector<sir::DeclaredTransitions<SVInt>> transitions;
+            std::vector<CoveragePoint::RunBin> runTransitions;
             using Role = sir::DeclaredBins<SVInt>::Role;
             const auto roleOf = [](const ast::CoverageBinSymbol& bin) {
                 return bin.binsKind == ast::CoverageBinSymbol::Bins          ? Role::Counted
@@ -844,16 +859,30 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                 declaration.name = bin.name;
                 declaration.role = roleOf(bin);
                 declaration.array = bin.isArray;
+                auto& run = runTransitions.emplace_back();
                 for (const auto& set : bin.getTransList()) {
                     auto& alternative = declaration.alternatives.emplace_back();
+                    auto& runAlternative = run.alternatives.emplace_back();
+                    // The length is known at the construction alone.
+                    bool runLength = false;
                     for (const auto& list : set) {
                         auto& step = alternative.emplace_back();
+                        auto& runStep = runAlternative.emplace_back();
                         for (const auto* e : list.items)
-                            entryRanges(bin, *e, step.ranges);
+                            entryValues(bin, *e, step.ranges, runStep.values);
                         step.kind = list.repeatKind == List::GoTo             ? 1
                                     : list.repeatKind == List::Nonconsecutive ? 2
                                                                               : 0;
+                        runStep.kind = step.kind;
+                        runStep.min.value = runStep.max.value = SVInt(32, 1, false);
                         if (!list.repeatFrom) continue;
+                        const auto* last = list.repeatTo ? list.repeatTo : list.repeatFrom;
+                        if (readsRunValue(group, *list.repeatFrom) || readsRunValue(group, *last)) {
+                            readsRun = runLength = true;
+                            runStep.min = runCoverageCount(group, *list.repeatFrom);
+                            runStep.max = runCoverageCount(group, *last);
+                            continue;
+                        }
                         const auto from = number(*list.repeatFrom);
                         const auto to = list.repeatTo ? number(*list.repeatTo) : from;
                         if (from == 0 || to < from || to > 65536)
@@ -862,8 +891,10 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                                         "65536");
                         step.min = static_cast<std::uint32_t>(from);
                         step.max = static_cast<std::uint32_t>(to);
+                        runStep.min.value = SVInt(32, from, false);
+                        runStep.max.value = SVInt(32, to, false);
                     }
-                    if (alternative.size() == 1 && alternative[0].max == 1)
+                    if (alternative.size() == 1 && alternative[0].max == 1 && !runLength)
                         declarationError(bin.location, "a transition of length 0");
                 }
             };
@@ -983,16 +1014,8 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     for (const auto& member : reals)
                         ranges.push_back(member.range);
                 } else {
-                    for (const auto* entry : bin.getValues()) {
-                        if (auto value = runCoverageValue(group, bin, *entry, item)) {
-                            readsRun = true;
-                            run.values.push_back(std::move(*value));
-                            continue;
-                        }
-                        const auto first = static_cast<std::ptrdiff_t>(ranges.size());
-                        entryRanges(bin, *entry, ranges);
-                        run.values.emplace_back().held.assign(ranges.begin() + first, ranges.end());
-                    }
+                    for (const auto* entry : bin.getValues())
+                        entryValues(bin, *entry, ranges, run.values);
                 }
                 if (const auto* with = bin.getWithExpr()) {
                     // The values that satisfy the expression, in order, as if
@@ -1040,6 +1063,31 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     declaration.size = number(*size);
                 }
             }
+            for (const auto* bin : defaults)
+                readsRun = readsRun || (bin->getNumberOfBinsExpr() &&
+                                        readsRunValue(group, *bin->getNumberOfBinsExpr()));
+            if (readsRun) {
+                if (!declaredBins) automaticCoverageBins(item, cp, pointMax);
+                item.run = declaredRunBins(group, item, valueBins, declarations, std::move(runBins),
+                                           defaults, layout.distributeFirst);
+                for (std::size_t k = 0; k < transitions.size(); ++k) {
+                    const auto& symbol = *transitionBins[k];
+                    auto& bin = runTransitions[k];
+                    bin.kind = transitions[k].role == Role::Counted   ? "transitions"
+                               : transitions[k].role == Role::Ignored ? "ignored transitions"
+                                                                      : "illegal transitions";
+                    bin.name = symbol.name;
+                    bin.at = symbol.location;
+                    bin.guard = guardIndex(symbol.getIffExpr());
+                    bin.form = transitions[k].array ? 1 : 0;
+                }
+                // Before the default bins, one of each declaration.
+                item.run.insert(item.run.end() - static_cast<std::ptrdiff_t>(defaults.size()),
+                                std::make_move_iterator(runTransitions.begin()),
+                                std::make_move_iterator(runTransitions.end()));
+                declarations.clear();
+                transitions.clear();
+            }
             {
                 using Error = sir::TransitionLayout<SVInt>::Error;
                 auto laid = sir::layOutTransitions<SVInt>(binType, transitions);
@@ -1074,15 +1122,6 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                          {},
                          std::move(bin.name)});
                 }
-            }
-            for (const auto* bin : defaults)
-                readsRun = readsRun || (bin->getNumberOfBinsExpr() &&
-                                        readsRunValue(group, *bin->getNumberOfBinsExpr()));
-            if (readsRun) {
-                if (!declaredBins) automaticCoverageBins(item, cp, pointMax);
-                item.run = declaredRunBins(group, item, valueBins, declarations, std::move(runBins),
-                                           defaults, layout.distributeFirst);
-                declarations.clear();
             }
             using Laid = sir::BinLayout<SVInt>;
             auto laid = sir::layOutBins<SVInt>(binType, declarations, layout.distributeFirst);
@@ -1136,8 +1175,11 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
             std::erase_if(item.run, [](const CoveragePoint::RunBin& bin) {
                 return std::string_view(bin.kind).starts_with("illegal default");
             });
-            for (auto& bin : item.run)
-                if (std::string_view(bin.kind) == "illegal_bins") bin.kind = "ignore_bins";
+            for (auto& bin : item.run) {
+                const std::string_view kind = bin.kind;
+                if (kind == "illegal_bins") bin.kind = "ignore_bins";
+                if (kind == "illegal transitions") bin.kind = "ignored transitions";
+            }
             std::erase_if(layout.options,
                           [&](const CoverageOptionInit& option) { return option.item == ordinal; });
         }

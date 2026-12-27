@@ -67,6 +67,24 @@ SAME = {
     'transitions': ('', 'coverpoint x { bins v = {a}; bins t[] = (1, 2 => 3); bins u = (4 => 5 => 6);'
                     ' ignore_bins i = (1 => 3); bins d = default; bins s = default sequence; }',
                     [(3, 0), (9, 0)]),
+    'transition_values': ('', 'coverpoint x { bins t[] = (a, [b:$] => 3, [0:a]); bins u = (a => b => a, 0'
+                          ' => a), (b => [a:b]); bins v = {a}; bins d = default; bins s = default sequence; }',
+                          [(3, 6), (0, 15), (9, 2)]),
+    'transition_repetitions': ('', 'coverpoint y { bins t = (1 [*a] => 2 [*a:b]); bins g = (0 => 2 [->b:4]);'
+                               ' bins n = (1 => 3 [=a]), (4 => 5); bins r[] = ([0:2] [*a + 1:b + 1]); }',
+                               [(1, 2), (2, 3), (3, 4)]),
+    'excluded_transitions': ('', 'coverpoint x { bins t[] = ([0:7] => [1:8]); bins u = (1 => 2 => 3), (a => b);'
+                             ' ignore_bins i = (a => [a:b]), ([a:b] [*2]); bins w = (a => b); }',
+                             [(1, 2), (6, 7), (2, 1)]),
+    'transition_wildcards': ('', "coverpoint x { wildcard bins t = (4'b0?1? => 4'b01?0), (a => 4'b1???);"
+                             " wildcard bins u[] = (a => 4'b01??); wildcard ignore_bins i = (4'b0??1 => b); }",
+                             [(3, 6), (4, 5)]),
+    'transitions_only': ('', 'coverpoint x { bins t[] = (a => [a:b]); } coverpoint e { bins c[] = (a => 1, 2);'
+                         ' bins z = (1 => 2 => b); }', [(1, 0), (0, 2)]),
+    'transition_guards': ('', 'coverpoint x { bins t = (a => b) iff (en); bins u = (a => b) iff (y > 1);'
+                          ' bins v = {a} iff (en); bins w = (a, b => a, b) iff (x > 5); }', [(3, 4), (6, 7)]),
+    'transition_crosses': ('', 'p: coverpoint x { bins v = {a}; bins t[] = (a => a, b); } q: coverpoint y {'
+                           ' bins w = (a => b), (b [*2]); } cross p, q; cross p, en;', [(3, 4), (2, 3)]),
     'crosses': ('', 'p: coverpoint x { bins v[] = {[a:b]}; ignore_bins i = {a}; } q: coverpoint y {'
                 ' bins lo = {[0:a]}; bins hi = {[a+1:7]}; } cross p, q; cross q, en;', [(3, 7), (2, 3)]),
     'cross_of_ignored': ('', 'cross p, q { bins lo = binsof(q.lo); } p: coverpoint y { bins v[] = {[0:3]}; }'
@@ -282,6 +300,71 @@ RUNS = {
     x = 7; en = 1; c.sample(); $display("below");
     x = 8; c.sample(); $display("not reached");
   end""", 2, "guarded\nbelow\n", ["error: illegal coverage bin 'z' matched"]),
+    'illegal_transition': ("""
+  covergroup cg(int p);
+    coverpoint x { bins v[] = {[0:15]}; illegal_bins t = (p => [p + 1:$]) iff (en); }
+  endgroup
+  cg c;
+  int k = 8;
+  initial begin
+    c = new(k); x = 8; c.sample(); x = 9; c.sample(); $display("guarded");
+    en = 1; x = 7; c.sample(); x = 8; c.sample(); $display("the first item");
+    x = 10; c.sample(); $display("not reached");
+  end""", 2, "guarded\nthe first item\n", ["error: illegal coverage bin 't' matched"]),
+    # The only value of the run in the covergroup is that of a repetition.
+    'repetition_of_an_object': ("""
+  class burst;
+    const int beats;
+    covergroup cg; coverpoint x { bins t = (1 [*beats] => 2); } endgroup
+    function automatic int twice(int n); return 2 * n; endfunction
+    covergroup two; coverpoint x { bins t = (1 [*1:twice(beats)] => 2); } endgroup
+    function new(int n); beats = n; cg = new; two = new; endfunction
+  endclass
+  burst b, c;
+  int k = 2, seen[4] = '{0, 1, 1, 2};
+  initial begin
+    b = new(k); c = new(k + 1);
+    foreach (seen[i]) begin x = seen[i]; b.cg.sample(); c.cg.sample(); c.two.sample(); end
+    $display("%0d %0d %0d", b.cg.get_inst_coverage(), c.cg.get_inst_coverage(), c.two.get_inst_coverage());
+  end""", 0, "100 0 100\n", []),
+    'transition_warnings': ("""
+  covergroup cg(int p);
+    coverpoint x { bins t = (1, @p => @[2:p]), (@p => 1); bins u[] = (@p => 1); }
+  endgroup
+  cg c;
+  int k = 20;
+  initial begin
+    repeat (2) c = new(k);
+    x = 1; c.sample(); x = 15; c.sample();
+    $display("%0d", c.get_inst_coverage());
+  end""", 0, "100\n", [
+        "warning: a coverage bin value that the coverpoint type does not hold takes no part (19.5.7)",
+        "warning: only the values of a coverage bin range that the coverpoint type holds take part "
+        "(19.5.7)",
+        "warning: a coverage bin value that the coverpoint type does not hold takes no part (19.5.7)",
+        "warning: a coverage bin value that the coverpoint type does not hold takes no part (19.5.7)"]),
+    'transitions_many': ("""
+  int k = 4;
+  covergroup cg(int p); coverpoint x { bins t[] = ([0:15] [*p]); } endgroup
+  cg c;
+  initial begin
+    c = new(k); $display("held"); c = new(k + 1); $display("not reached");
+  end""", 2, "held\n", ["error: an array of more than 65536 coverage bins"]),
+    'transition_length_0': ("""
+  int k = 2;
+  covergroup cg(int p); coverpoint x { bins t = (3 [*p]); } endgroup
+  cg c;
+  initial begin
+    c = new(k); $display("held"); c = new(k - 1); $display("not reached");
+  end""", 2, "held\n", ["error: a coverage transition of length 0 (19.5.2)"]),
+    'transition_states': ("""
+  bit [31:0] z; int k = 5;
+  covergroup cg(int p); coverpoint z {
+    wildcard bins t = (32'b?0 => p); ignore_bins i = (p => p); } endgroup
+  cg c;
+  initial begin c = new(k); $display("not reached"); end""", 2, "", [
+      "error: a transition bin whose exclusions take more than 1048576 states to check, or that reads "
+      "wildcard values of a coverpoint wider than 16 bits"]),
     'illegal_default': ("""
   covergroup cg(int p); coverpoint x { bins v = {[0:p]}; illegal_bins d = default; } endgroup
   cg c;
@@ -294,6 +377,14 @@ for case, value in (('zero', '0'), ('negative', '-4'), ('unknown', "'x")):
   covergroup cg(integer p); coverpoint x {{ bins v[p] = {{[0:3]}}; }} endgroup
   cg c;
   initial begin $display("start"); c = new(k); $display("not reached"); end""", 2, "start\n", [SIZE])
+for case, low, high in (('zero', '0', '3'), ('negative', '-1', '3'), ('reversed', '3', '2'),
+                        ('large', '1', '65537'), ('unknown', "'x", '3')):
+    RUNS['repetition_' + case] = (f"""
+  integer k = {low}, l = {high};
+  covergroup cg(integer p, integer q); coverpoint x {{ bins t = (0 => 1 [*p:q]); }} endgroup
+  cg c;
+  initial begin $display("start"); c = new(k, l); $display("not reached"); end""", 2, "start\n", [
+        "error: a repetition of a coverage transition is not 1 to 65536 or is reversed (19.5.2)"])
 RUNS |= {
     'size_of_defaults': ("""
   int k = 0;
@@ -391,7 +482,7 @@ def check_rejected(exe, work):
     result = run(exe, work, source.name, code=2)
     assert (f"rejected.sv:2:{line.index('@') + 1}: error: unsupported: bins of a cross over a coverpoint "
             "whose bins read values of the run") in result.stderr, result.stderr
-    for body in ("coverpoint x { bins t = (0 => p); }", "coverpoint x { bins v[] = {0} with (item == p); }"):
+    for body in ("coverpoint x { bins v[] = {0} with (item == p); }",):
         source = work / "rejected.sv"
         source.write_text("module top; bit [3:0] x; int k;\n  covergroup cg(int p); " + body +
                           " endgroup\n  cg c; initial c = new(k);\nendmodule\n")
@@ -421,13 +512,46 @@ SAVED_REJECTED = [
     ("declared bins", {0: (0, "U2", 8)}, "coverage bin groups need one point type"),
     ("declared bins", {0: ("0,0", "U2", 65)}, "declared coverage bins need a point type of 1 to 64 bits"),
     ("declared bins", {13: (0, "Real", 64)}, "a value of declared coverage bins must be integral"),
-    ("x", {3: 1}, "declared coverage bins must be all the value and default bins of the item"),
+    ("x", {3: 1}, "declared coverage bins must be all the bins of the item"),
+]
+
+SAVED_TRANSITIONS = """module top; bit [3:0] x; int k = 2;
+  covergroup cg(int p); coverpoint x { bins t = (p => 3 [*p:3]); illegal_bins i = (2 => p); } endgroup
+  cg c; initial begin c = new(k); x = 3; c.sample(); end
+endmodule
+"""
+# Of t, 4 to 6 its place, 7 its guard, 8 its form, 9 and 10 the counts of its
+# alternatives and items; of the first item 11 its kind, 12 and 13 its
+# repetition, 14 the count and 15 to 17 the place of its values; of the
+# second 18 its kind, 19 its largest repetition, 20 the count of its values
+# and 21 and 22 the value 3. Of i, 23 to 25 its place, 26 its guard, 27 its
+# form, 28 and 29 the counts, and 30 the kind of its first item.
+SAVED_TRANSITIONS_REJECTED = [
+    ("declared bins", {8: 2}, GROUP), ("declared bins", {9: 0}, GROUP), ("declared bins", {10: 0}, GROUP),
+    ("declared bins", {9: 900}, GROUP), ("declared bins", {10: 900}, GROUP),
+    ("declared bins", {11: 3}, GROUP), ("declared bins", {8: 1, 11: 1}, GROUP),
+    ("declared bins", {14: 900}, GROUP), ("declared bins", {27: 1}, GROUP), ("declared bins", {30: 1}, GROUP),
+    ("declared bins", {15: 9}, "source file out of range"),
+    ("declared bins", {13: (0, "Real", 64)}, "a repetition of declared coverage bins must be integral"),
+    ("declared bins", {12: (0, "Real", 64)}, "a repetition of declared coverage bins must be integral"),
+    ("declared bins", {21: (0, "U2", 8), 22: (0, "U2", 8)}, "coverage bin groups need one point type"),
+]
+# A design, its rejected places, and texts of its record with others in their
+# place and whether the verifier accepts them.
+SAVED_DESIGNS = [
+    (SAVED, SAVED_REJECTED, [
+        ("bins", "binz", False), ("bins", "ignore_bins", False), ("bins", "transitions", False),
+        ("range", "pattern", False), ("range", "bounds", False), ("default", "default sequence", True),
+        ("v", "", False)]),
+    (SAVED_TRANSITIONS, SAVED_TRANSITIONS_REJECTED, [
+        ("transitions", "bins", False), ("transitions", "default", False), ("value", "range", False),
+        ("illegal transitions", "ignored transitions", True)]),
 ]
 
 
-def check_saved(exe, work):
+def check_saved(exe, work, design, places_rejected, texts):
     source = work / "saved.sv"
-    source.write_text(SAVED)
+    source.write_text(design)
     dump = run(exe, work, "--dump-sir=1", source.name).stdout
     path = work / "saved.sir"
     path.write_text(dump)
@@ -446,7 +570,7 @@ def check_saved(exe, work):
         end += 1
     count = dump.count("constant{type=", table, end)
     group = dump.index('text{text="declared bins";}')
-    for marker, places, message in SAVED_REJECTED:
+    for marker, places, message in places_rejected:
         text = dump
         name = f'text{{text="{marker}";}}'
         at = text.rindex(name, 0, group + len(name))
@@ -459,12 +583,11 @@ def check_saved(exe, work):
             new.append(f"constant{{type=type{{kind={kind};width={width};detail=none;object=none;"
                        f"readOnlyRef=false;}};aWords=[{value}];bWords=[];bytes=\"\";}}")
         rejected(text[:end - 1] + "," + ",".join(new) + text[end - 1:], message)
-    for old, new in (("bins", "binz"), ("bins", "ignore_bins"), ("range", "pattern"), ("range", "bounds"),
-                     ("default", "default sequence"), ("v", "")):
+    for old, new, accepted in texts:
         at = dump.index(f'text{{text="{old}";}}', group)
         text = f'text{{text="{old}";}}'
         changed = dump[:at] + text.replace(old + '"', new + '"') + dump[at + len(text):]
-        if new == "default sequence":
+        if accepted:
             path.write_text(changed)
             run(exe, work, "--load-sir=saved.sir")
         else:
@@ -487,7 +610,8 @@ def main():
                 check_run(exe, work, name, case)
         if not args.only:
             check_rejected(exe, work)
-            check_saved(exe, work)
+            for design in SAVED_DESIGNS:
+                check_saved(exe, work, *design)
     print(f"{len(SAME)} designs with constants and with arguments, {len(RUNS)} runs")
 
 

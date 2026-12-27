@@ -1044,6 +1044,8 @@ binTransitionExcluded(std::span<const BinTransitionItem<I>> alternative,
     return true;
 }
 
+/// The most repetitions of an item of a transition.
+inline constexpr std::uint32_t kLargestBinRepetition = 65536;
 /// The most states that binTransitionExcluded visits for an alternative.
 inline constexpr std::size_t kLargestBinExclusion = std::size_t{1} << 20;
 

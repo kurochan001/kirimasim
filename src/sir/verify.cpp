@@ -2620,6 +2620,24 @@ private:
         return product;
     }
 
+    template <typename TypeOf>
+    const char* declaredValuesError(const std::vector<CoverageItemGroups::DeclaredValue>& values,
+                                    const TypeOf& typeOf, Type& subject) const {
+        const char* why = nullptr;
+        for (const auto& value : values) {
+            if (value.kind == CoverageItemGroups::DeclaredValue::Kind::Held) {
+                coverageRangeType({value.held}, subject, why);
+                if (why) return why;
+            } else if (value.source[0] >= d_.sources.size()) {
+                return "source file out of range";
+            } else if (!isIntegral(typeOf(*value.low)) ||
+                       (value.high && !isIntegral(typeOf(*value.high)))) {
+                return "a value of declared coverage bins must be integral";
+            }
+        }
+        return nullptr;
+    }
+
     /// The declarations that a construction lays out: `typeOf` gives the type
     /// of an operand's value.
     template <typename TypeOf>
@@ -2629,27 +2647,24 @@ private:
         subject = typeOf(*declared.type);
         if (!isIntegral(subject) || subject.width == 0 || subject.width > 64)
             return "declared coverage bins need a point type of 1 to 64 bits";
-        if (bins != 0 || !groups.valueBins.empty() || !groups.defaults.empty())
-            return "declared coverage bins must be all the value and default bins of the item";
+        if (bins != 0 || !groups.sets.empty() || !groups.valueBins.empty() ||
+            !groups.transitions.empty() || !groups.defaults.empty())
+            return "declared coverage bins must be all the bins of the item";
         for (const auto& [value, name] : declared.constants)
             if (typeOf(*value) != subject || !constIndex(*value))
                 return "a named value of declared coverage bins needs the point type";
-        const char* why = nullptr;
         for (const auto& bin : declared.bins) {
             if (bin.source[0] >= d_.sources.size()) return "source file out of range";
             if (bin.size && !isIntegral(typeOf(*bin.size)))
                 return "the size of declared coverage bins must be integral";
-            for (const auto& value : bin.values) {
-                if (value.kind == CoverageItemGroups::DeclaredValue::Kind::Held) {
-                    coverageRangeType({value.held}, subject, why);
-                    if (why) return why;
-                } else if (value.source[0] >= d_.sources.size()) {
-                    return "source file out of range";
-                } else if (!isIntegral(typeOf(*value.low)) ||
-                           (value.high && !isIntegral(typeOf(*value.high)))) {
-                    return "a value of declared coverage bins must be integral";
+            if (const auto* error = declaredValuesError(bin.values, typeOf, subject)) return error;
+            for (const auto& alternative : bin.alternatives)
+                for (const auto& step : alternative) {
+                    if (!isIntegral(typeOf(*step.min)) || !isIntegral(typeOf(*step.max)))
+                        return "a repetition of declared coverage bins must be integral";
+                    if (const auto* error = declaredValuesError(step.values, typeOf, subject))
+                        return error;
                 }
-            }
         }
         return nullptr;
     }

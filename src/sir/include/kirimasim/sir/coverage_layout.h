@@ -118,11 +118,22 @@ struct CoverageItemGroups {
         const Operand* high = nullptr;
         std::array<std::uint32_t, 3> source{};  ///< File, line and column; not of Held.
     };
+    /// An item of a transition: its values and its repetition, as those of
+    /// Step but with operands for the numbers (19.5.2).
+    struct DeclaredStep {
+        std::uint32_t kind = 0;
+        const Operand* min = nullptr;
+        const Operand* max = nullptr;
+        std::vector<DeclaredValue> values;
+    };
     struct DeclaredBin {
         enum class Kind : std::uint8_t {
             Bins,
             Ignored,
             Illegal,
+            Transitions,
+            IgnoredTransitions,
+            IllegalTransitions,
             Default,
             IllegalDefault,
             Sequence,
@@ -136,7 +147,9 @@ struct CoverageItemGroups {
         const Operand* size = nullptr;  ///< Only of Shared.
         std::array<std::uint32_t, 3> source{};
         std::vector<DeclaredValue> values;
+        std::vector<std::vector<DeclaredStep>> alternatives;  ///< Of transitions.
         bool isDefault() const { return kind >= Kind::Default; }
+        bool isTransition() const { return kind >= Kind::Transitions && !isDefault(); }
     };
     /// The declarations of a point some of whose bins read values of the
     /// run: each construction lays them out (19.3, 19.5).
@@ -286,13 +299,17 @@ std::optional<std::size_t> parseDeclaredBins(std::span<const Operand> ops, std::
                                              CoverageItemGroups::Declared& out) {
     using Bin = CoverageItemGroups::DeclaredBin;
     using Value = CoverageItemGroups::DeclaredValue;
-    static constexpr std::array<std::string_view, 7> kinds{"bins",
-                                                           "ignore_bins",
-                                                           "illegal_bins",
-                                                           "default",
-                                                           "illegal default",
-                                                           "default sequence",
-                                                           "illegal default sequence"};
+    using Step = CoverageItemGroups::DeclaredStep;
+    static constexpr std::array<std::string_view, 10> kinds{"bins",
+                                                            "ignore_bins",
+                                                            "illegal_bins",
+                                                            "transitions",
+                                                            "ignored transitions",
+                                                            "illegal transitions",
+                                                            "default",
+                                                            "illegal default",
+                                                            "default sequence",
+                                                            "illegal default sequence"};
     const auto number = [&]() -> std::optional<std::uint32_t> {
         if (at >= ops.size()) return {};
         return u32(ops[at++]);
@@ -319,6 +336,53 @@ std::optional<std::size_t> parseDeclaredBins(std::span<const Operand> ops, std::
         into = &ops[at++];
         return true;
     };
+    const auto valuesOf = [&](std::vector<Value>& into) {
+        const auto values = number();
+        if (!values || *values > (ops.size() - at) / 2) return false;
+        for (std::uint32_t v = 0; v < *values; ++v) {
+            auto& value = into.emplace_back();
+            if (at >= ops.size()) return false;
+            const auto word = ops[at].kind == Operand::Kind::Text ? std::string_view(ops[at].text)
+                                                                  : std::string_view{};
+            value.kind = word == "value"     ? Value::Kind::Value
+                         : word == "range"   ? Value::Kind::Range
+                         : word == "pattern" ? Value::Kind::Pattern
+                                             : Value::Kind::Held;
+            if (value.kind == Value::Kind::Held) {
+                const auto held = parseCoverageRange(ops, at);
+                if (!held) return false;
+                value.held = *held;
+                at += 2;
+                continue;
+            }
+            ++at;
+            if (!place(value.source) || !operand(value.low) ||
+                (value.kind == Value::Kind::Range && !operand(value.high)))
+                return false;
+        }
+        return true;
+    };
+    // Only bins without a repetition of open length may be an array, or be
+    // ignored or illegal (19.5.2, 19.5.5, 19.5.6).
+    const auto alternativesOf = [&](Bin& bin) {
+        const auto count = number();
+        if (!count || *count == 0 || *count > ops.size() - at) return false;
+        const bool bounded = bin.kind != Bin::Kind::Transitions || bin.form != Bin::Form::One;
+        for (std::uint32_t a = 0; a < *count; ++a) {
+            const auto steps = number();
+            if (!steps || *steps == 0 || *steps > ops.size() - at) return false;
+            auto& alternative = bin.alternatives.emplace_back();
+            for (std::uint32_t s = 0; s < *steps; ++s) {
+                Step& step = alternative.emplace_back();
+                const auto kind = number();
+                if (!kind || *kind > (bounded ? 0U : 2U)) return false;
+                step.kind = *kind;
+                if (!operand(step.min) || !operand(step.max) || !valuesOf(step.values))
+                    return false;
+            }
+        }
+        return true;
+    };
     if (at >= ops.size() || ops[at].kind != Operand::Kind::Const) return {};
     out.type = &ops[at++];
     const auto warns = number(), constants = number();
@@ -340,36 +404,18 @@ std::optional<std::size_t> parseDeclaredBins(std::span<const Operand> ops, std::
         if (known == kinds.end() || !text(bin.name)) return {};
         bin.kind = static_cast<Bin::Kind>(known - kinds.begin());
         if (!place(bin.source) || !guard(bin.guard)) return {};
-        // Only counted bins may be an array (19.5.1).
+        // Only counted bins may be an array (19.5.1), and one of transitions has
+        // no size (19.5.2).
         const auto form = number();
-        const bool array = bin.kind == Bin::Kind::Bins || bin.kind == Bin::Kind::Default;
-        if (!form || *form > (array ? 2U : 0U)) return {};
+        const std::uint32_t forms = bin.kind == Bin::Kind::Bins || bin.kind == Bin::Kind::Default
+                                        ? 2
+                                    : bin.kind == Bin::Kind::Transitions ? 1
+                                                                         : 0;
+        if (!form || *form > forms) return {};
         bin.form = static_cast<Bin::Form>(*form);
         if (bin.form == Bin::Form::Shared && !operand(bin.size)) return {};
         if (bin.isDefault()) continue;
-        const auto values = number();
-        if (!values || *values > (ops.size() - at) / 2) return {};
-        for (std::uint32_t v = 0; v < *values; ++v) {
-            auto& value = bin.values.emplace_back();
-            if (at >= ops.size()) return {};
-            const auto word = ops[at].kind == Operand::Kind::Text ? std::string_view(ops[at].text)
-                                                                  : std::string_view{};
-            value.kind = word == "value"     ? Value::Kind::Value
-                         : word == "range"   ? Value::Kind::Range
-                         : word == "pattern" ? Value::Kind::Pattern
-                                             : Value::Kind::Held;
-            if (value.kind == Value::Kind::Held) {
-                const auto held = parseCoverageRange(ops, at);
-                if (!held) return {};
-                value.held = *held;
-                at += 2;
-                continue;
-            }
-            ++at;
-            if (!place(value.source) || !operand(value.low) ||
-                (value.kind == Value::Kind::Range && !operand(value.high)))
-                return {};
-        }
+        if (bin.isTransition() ? !alternativesOf(bin) : !valuesOf(bin.values)) return {};
     }
     return at;
 }

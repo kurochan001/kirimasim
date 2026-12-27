@@ -32,8 +32,12 @@ struct BinOperand {
 /// The declarations of a point as the rules of bins take them.
 struct DeclaredPoint {
     sir::BinType<sir::BinValue> type;
-    std::vector<sir::DeclaredBins<sir::BinValue>> values;  ///< Of value bins, in order.
-    std::vector<std::uint32_t> bins;                       ///< The index of each in the record.
+    /// Of value bins and of transitions, in order, with the index of each in
+    /// the record.
+    std::vector<sir::DeclaredBins<sir::BinValue>> values;
+    std::vector<std::uint32_t> bins;
+    std::vector<sir::DeclaredTransitions<sir::BinValue>> transitions;
+    std::vector<std::uint32_t> transitionBins;
     std::vector<std::uint64_t> sizes;      ///< Of each declaration of the record; 0 for `[]`.
     std::vector<CoverageNotice> warnings;  ///< Of values that take no part (19.5.7).
     std::optional<CoverageNotice> error;
@@ -47,18 +51,17 @@ DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declare
 
 /// Gives `item` the bins that the declarations make, as the record of a
 /// covergroup with constant bins would (SIR_SPEC, "Bins the kernel matches"):
-/// its value bins, their sets after those of its transitions, its default
-/// bins and the names of all. Returns the error of a declaration.
-std::optional<CoverageNotice> layOutCoverageBins(const sir::CoverageItemGroups& groups,
-                                                 const sir::CoverageItemGroups::Declared& declared,
+/// the sets, transitions, value and default bins and the names of all.
+/// Returns the error of a declaration.
+std::optional<CoverageNotice> layOutCoverageBins(const sir::CoverageItemGroups::Declared& declared,
                                                  DeclaredPoint& point, kernel::CoverageItem& item);
 
 template <class Read>
 DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declared,
                                 const Read& read) {
     using Record = sir::CoverageItemGroups;
-    using Value = Record::DeclaredValue::Kind;
-    using Bins = sir::DeclaredBins<sir::BinValue>;
+    using Kind = Record::DeclaredBin::Kind;
+    using Role = sir::DeclaredBins<sir::BinValue>::Role;
     using N = sir::BinInteger<sir::BinValue>;
     DeclaredPoint out;
     const auto shape = read(*declared.type);
@@ -67,43 +70,31 @@ DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declare
     out.type = {width, isSigned, shape.fourState, !declared.constants.empty(), {}};
     for (const auto& [value, name] : declared.constants)
         out.type.constants.emplace_back(read(*value).value, name);
-    out.sizes.reserve(declared.bins.size());
-    for (std::uint32_t k = 0; k < declared.bins.size(); ++k) {
-        const auto& bin = declared.bins[k];
-        auto& size = out.sizes.emplace_back(0);
-        if (bin.form == Record::DeclaredBin::Form::Shared) {
-            const auto count = read(*bin.size).value;
-            const bool negative =
-                count.isSigned && N::bit(count, count.width - 1) == sir::BinBit::One;
-            const bool large = std::ranges::any_of(count.a.begin() + 1, count.a.end(),
-                                                   [](std::uint64_t word) { return word != 0; });
-            size = N::hasUnknown(count) || negative ? 0 : large ? UINT64_MAX : N::word(count);
-            if (size == 0) {
-                out.error = {bin.source, "the size of an array of coverage bins is not a positive "
-                                         "number (19.5.1)"};
-                return out;
-            }
-        }
-        if (bin.isDefault()) continue;
-        out.bins.push_back(k);
-        auto& to = out.values.emplace_back();
-        to.name = bin.name;
-        to.role = bin.kind == Record::DeclaredBin::Kind::Bins      ? Bins::Role::Counted
-                  : bin.kind == Record::DeclaredBin::Kind::Ignored ? Bins::Role::Ignored
-                                                                   : Bins::Role::Illegal;
-        to.form = static_cast<Bins::Form>(bin.form);
-        to.size = size;
-        const auto warn = [&](const auto& value, std::string_view text) {
-            out.warnings.push_back({value.source, std::string(text)});
-        };
-        for (const auto& value : bin.values) {
+    // A number of the declaration: nothing if it is negative or has x or z
+    // bits, and the largest one if it needs more than 64 bits.
+    const auto number = [&](const sir::Operand& op) -> std::optional<std::uint64_t> {
+        const auto value = read(op).value;
+        if (N::hasUnknown(value) ||
+            (value.isSigned && N::bit(value, value.width - 1) == sir::BinBit::One))
+            return std::nullopt;
+        const bool large = std::ranges::any_of(value.a.begin() + 1, value.a.end(),
+                                               [](std::uint64_t word) { return word != 0; });
+        return large ? UINT64_MAX : N::word(value);
+    };
+    // Adds the values of a list that the point holds, in their order.
+    const auto addValues = [&](const std::vector<Record::DeclaredValue>& values,
+                               std::vector<sir::BinRange<sir::BinValue>>& to) {
+        using Value = Record::DeclaredValue::Kind;
+        for (const auto& value : values) {
+            const auto warn = [&](std::string_view text) {
+                out.warnings.push_back({value.source, std::string(text)});
+            };
             if (value.kind == Value::Held) {
-                using Kind = sir::CoverageRangeOperands::Kind;
+                using Held = sir::CoverageRangeOperands::Kind;
                 auto low = N::withSign(read(*value.held.low).value, isSigned);
                 auto high = value.held.high ? read(*value.held.high).value : low;
-                to.ranges.push_back({std::move(low), std::move(high),
-                                     value.held.kind == Kind::Wildcard,
-                                     value.held.kind == Kind::Exact});
+                to.push_back({std::move(low), std::move(high), value.held.kind == Held::Wildcard,
+                              value.held.kind == Held::Exact});
                 continue;
             }
             auto low = read(*value.low).value;
@@ -112,23 +103,75 @@ DeclaredPoint readDeclaredPoint(const sir::CoverageItemGroups::Declared& declare
                 for (auto& pattern :
                      sir::wildcardBinPatterns(std::move(low), width, isSigned, false, outside)) {
                     const bool wildcard = N::hasUnknown(pattern);
-                    to.ranges.push_back({pattern, pattern, wildcard});
+                    to.push_back({pattern, pattern, wildcard});
                 }
-                if (outside) warn(value, sir::kBinPatternNotHeld);
+                if (outside) warn(sir::kBinPatternNotHeld);
             } else if (value.kind == Value::Range) {
                 bool narrowed = false;
                 if (auto held = sir::resolveBinRange(low, read(*value.high).value, width, isSigned,
                                                      narrowed))
-                    to.ranges.push_back(std::move(*held));
-                if (narrowed) warn(value, sir::kBinRangeNotHeld);
+                    to.push_back(std::move(*held));
+                if (narrowed) warn(sir::kBinRangeNotHeld);
             } else if (N::hasUnknown(low)) {
                 // Bits that the source does not write (19.5.7).
-                warn(value, sir::kBinValueUnknown);
+                warn(sir::kBinValueUnknown);
             } else if (auto held = sir::resolveBinValue(low, width, isSigned, shape.fourState)) {
-                to.ranges.push_back({*held, *held});
+                to.push_back({*held, *held});
             } else {
-                warn(value, sir::kBinValueNotHeld);
+                warn(sir::kBinValueNotHeld);
             }
+        }
+    };
+    const auto failed = [&](const Record::DeclaredBin& bin, std::string_view text) {
+        out.error = {bin.source, std::string(text)};
+        return std::move(out);
+    };
+    const auto roleOf = [](Kind kind) {
+        return kind == Kind::Bins || kind == Kind::Transitions             ? Role::Counted
+               : kind == Kind::Ignored || kind == Kind::IgnoredTransitions ? Role::Ignored
+                                                                           : Role::Illegal;
+    };
+    out.sizes.reserve(declared.bins.size());
+    for (std::uint32_t k = 0; k < declared.bins.size(); ++k) {
+        const auto& bin = declared.bins[k];
+        auto& size = out.sizes.emplace_back(0);
+        if (bin.form == Record::DeclaredBin::Form::Shared) {
+            size = number(*bin.size).value_or(0);
+            if (size == 0)
+                return failed(bin, "the size of an array of coverage bins is not a positive "
+                                   "number (19.5.1)");
+        }
+        if (bin.isDefault()) continue;
+        if (!bin.isTransition()) {
+            out.bins.push_back(k);
+            auto& to = out.values.emplace_back();
+            to.name = bin.name;
+            to.role = roleOf(bin.kind);
+            to.form = static_cast<sir::DeclaredBins<sir::BinValue>::Form>(bin.form);
+            to.size = size;
+            addValues(bin.values, to.ranges);
+            continue;
+        }
+        out.transitionBins.push_back(k);
+        auto& to = out.transitions.emplace_back();
+        to.name = bin.name;
+        to.role = roleOf(bin.kind);
+        to.array = bin.form != Record::DeclaredBin::Form::One;
+        for (const auto& alternative : bin.alternatives) {
+            auto& steps = to.alternatives.emplace_back();
+            for (const auto& step : alternative) {
+                const auto min = number(*step.min), max = number(*step.max);
+                if (!min || !max || *min == 0 || *max < *min || *max > sir::kLargestBinRepetition)
+                    return failed(bin, "a repetition of a coverage transition is not 1 to 65536 or "
+                                       "is reversed (19.5.2)");
+                steps.push_back({{},
+                                 step.kind,
+                                 static_cast<std::uint32_t>(*min),
+                                 static_cast<std::uint32_t>(*max)});
+                addValues(step.values, steps.back().ranges);
+            }
+            if (steps.size() == 1 && steps.front().max == 1)
+                return failed(bin, "a coverage transition of length 0 (19.5.2)");
         }
     }
     return out;

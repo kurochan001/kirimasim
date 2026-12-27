@@ -27,12 +27,22 @@ kernel::CoverageRange kernelRange(const Range& range) {
 }
 }  // namespace
 
-std::optional<CoverageNotice> layOutCoverageBins(const Record& groups,
-                                                 const Record::Declared& declared,
+std::optional<CoverageNotice> layOutCoverageBins(const Record::Declared& declared,
                                                  DeclaredPoint& point, kernel::CoverageItem& item) {
     using Bin = Record::DeclaredBin;
     using Laid = sir::BinLayout<BinValue>;
     if (point.error) return point.error;
+    using Transitions = sir::TransitionLayout<BinValue>;
+    auto sequences = sir::layOutTransitions<BinValue>(point.type, point.transitions);
+    if (sequences.error != Transitions::Error::None) {
+        const auto& bin = declared.bins[point.transitionBins[sequences.at]];
+        return CoverageNotice{bin.source,
+                              sequences.error == Transitions::Error::TooMany
+                                  ? "an array of more than 65536 coverage bins"
+                                  : "a transition bin whose exclusions take more than 1048576 "
+                                    "states to check, or that reads wildcard values of a "
+                                    "coverpoint wider than 16 bits"};
+    }
     // A with clause that shares values out first is laid out by the front end.
     auto laid = sir::layOutBins<BinValue>(point.type, point.values, false);
     const auto tooMany = [](const Bin& bin) {
@@ -61,6 +71,8 @@ std::optional<CoverageNotice> layOutCoverageBins(const Record& groups,
         }
         return out;
     };
+    for (const auto& set : sequences.sets)
+        item.sets.push_back(rangesOf(set));
     std::vector<sir::BinName> names;
     const auto valueBin = [&](sir::LaidOutBin<BinValue>& bin, bool illegal) {
         const auto guard = declared.bins[point.bins[bin.declaration]].guard;
@@ -82,16 +94,27 @@ std::optional<CoverageNotice> layOutCoverageBins(const Record& groups,
     for (auto& bin : laid.illegal)
         valueBin(bin, true);
 
-    // The names of the transition bins, which the record has, stand between
-    // those of the value bins and of the default bins.
-    for (const auto& run : groups.names) {
-        if (!run.count) {
-            names.push_back({run.text});
-            continue;
+    for (auto& bin : sequences.bins) {
+        using To = kernel::CoverageTransition;
+        const auto& from = declared.bins[point.transitionBins[bin.declaration]];
+        auto& to = item.transitions.emplace_back();
+        to.guard = from.guard;
+        if (from.kind == Bin::Kind::Transitions) {
+            ++item.bins;
+            names.push_back(std::move(bin.name));
+        } else if (from.kind == Bin::Kind::IgnoredTransitions) {
+            // An ignored sequence has no guard (19.5.5) and no name.
+            to.role = To::Role::Ignored;
+            to.guard = UINT32_MAX;
+        } else {
+            to.role = To::Role::Illegal;
+            to.name = from.name;
         }
-        for (std::int64_t k = 0; k < run.count; ++k) {
-            const auto low = run.first + k * run.size;
-            names.push_back({run.text, std::pair{low, low + run.size - 1}});
+        for (const auto& alternative : bin.alternatives) {
+            auto& steps = to.alternatives.emplace_back();
+            for (const auto& step : alternative)
+                steps.push_back({step.set, static_cast<kernel::CoverageStep::Kind>(step.kind),
+                                 step.min, step.max});
         }
     }
     const auto others = sir::mergeBinRanges<BinValue>(laid.declared);
