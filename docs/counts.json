@@ -1,20 +1,20 @@
 {
   "measured": "2026-12-26",
   "ctest": {
-    "total": 30071,
-    "passed": 30071,
+    "total": 30129,
+    "passed": 30129,
     "skipped": 0
   },
   "kinds": {
     "unit": 1891,
-    "suite": 27307,
-    "tools": 507,
+    "suite": 27362,
+    "tools": 508,
     "dump_sir": 35,
     "context": 28,
-    "cli": 303
+    "cli": 305
   },
-  "suite_tests": 27307,
-  "generators": 527,
+  "suite_tests": 27362,
+  "generators": 528,
   "svtests": {
     "total": 344,
     "icarus_build": "14.0 devel, 04cc493",
