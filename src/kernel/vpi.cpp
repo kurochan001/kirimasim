@@ -188,6 +188,13 @@ void Vpi::Impl::nameSelect(VpiObjectInfo& argument, const VpiModelObject& writte
     argument.indexed = at->indexed;
     argument.index = at->index;
 }
+/// An argument that names a ref port or a part of one is a reference (37.15).
+void Vpi::Impl::nameReference(VpiObjectInfo& argument, const VpiModelObject& written) {
+    const auto path = std::ranges::find(written.texts, vpiFullName, &VpiModelText::property);
+    argument.kind = vpiRefObj;
+    argument.name = path == written.texts.end() ? written.name : path->value;
+    argument.leafName = written.name;
+}
 VpiObjectInfo Vpi::Impl::info(vpiHandle handle) {
     auto found = described(handle);
     // 37.17: whether the union is packed is what its type says.
@@ -209,6 +216,8 @@ VpiObjectInfo Vpi::Impl::described(vpiHandle handle) {
             result.binding = arg->binding;
             result.type = arg->value.type;
             result.name = arg->name;
+            if (const auto* written = modelOf(*object); written && written->type == vpiRefObj)
+                nameReference(result, *written);
             return result;
         }
         if (auto element = argumentElement(*object)) return *std::move(element);
@@ -260,7 +269,10 @@ VpiObjectInfo Vpi::Impl::described(vpiHandle handle) {
         // A member of a packed structure has a type of its own (37.17).
         else if (arg->binding.isSlot && !result.structure && structured(result.kind))
             shape(result, typeOf(handle));
-        if (written && arg->binding.isSlot) nameSelect(result, *written);
+        if (written && written->type == vpiRefObj)
+            nameReference(result, *written);
+        else if (written && arg->binding.isSlot)
+            nameSelect(result, *written);
         // 37.17, detail 7: an element of an array.
         result.selected = written && written->type == vpiVarSelect && !result.binding.net;
     }

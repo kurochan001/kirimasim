@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Modules, interfaces and programs may have `ref` ports, of every variable type, connected to a variable, an element of an array or a member of a structure (23.3.3.2). The port is a second name of what it is connected to, and costs nothing while the design runs.
+- VPI gives a `ref` port as a `vpiRefObj` with its `vpiActual`, in the ports, in the declarations, in statements and as an argument of a system task, with the value of what it stands for (37.15).
 - An event control may name a class handle, as `@h`, and so may `always_ff`, the event of a nonblocking assignment and that of a covergroup. Continuous assignments, `force` and `$monitor` may read a handle, as `assign idle = h == null;` does (#274). What is inside an object keeps its limits there.
 - VPI tells how a task or function is declared for the foreign language interface: `vpiAccessType`, `vpiDPICStr`, `vpiDPICIdentifier`, `vpiDPIPure` and `vpiDPIContext`. An imported one has its io declarations, its size and `vpiReturn` too (37.41).
 - VPI gives an instance its default net type, the drive of its unconnected ports, and the library, the cell and the configuration that it is bound to: `vpiDefNetType`, `vpiUnconnDrive`, `vpiDefDelayMode`, `vpiProtected`, `vpiTop`, `vpiLibrary`, `vpiCell` and `vpiConfig` (37.10, 33.7).

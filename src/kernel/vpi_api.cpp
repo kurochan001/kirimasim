@@ -907,6 +907,7 @@ extern "C" PLI_INT32 vpi_release_handle(vpiHandle handle) {
 extern "C" PLI_INT32 vpi_free_object(vpiHandle handle) { return vpi_release_handle(handle); }
 extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {
+        handle = h.referred(handle);
         const auto* source = h.get(handle);
         if (!source) return vpiHandle{};
         if (source->info.kind == vpiPort) return h.portBit(handle, {&index, 1});
@@ -1017,6 +1018,7 @@ extern "C" vpiHandle vpi_handle_by_index(vpiHandle handle, PLI_INT32 index) {
 extern "C" vpiHandle vpi_handle_by_multi_index(vpiHandle handle, PLI_INT32 count,
                                                PLI_INT32* indices) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {
+        handle = h.referred(handle);
         if (!h.get(handle) || count < 1 || !indices) return vpiHandle{};
         if (h.get(handle)->info.kind == vpiPort)
             return h.portBit(handle, {indices, static_cast<std::size_t>(count)});
@@ -1093,6 +1095,8 @@ PLI_INT32 propertyOf(PLI_INT32 property, vpiHandle handle, Edition edition) {
         if (object->kind == Kind::Model || property != vpiSize || object->info.kind == vpiUdp ||
             object->info.kind == vpiFunction || object->info.kind == vpiGenScopeArray)
             if (const auto number = h.modelNumber(*object, property)) return *number;
+        if (const auto actual = h.referred(handle); actual != handle)
+            return propertyOf(property, actual, edition);
         if (const auto usual = h.modelUsual(handle, property)) return *usual;
         if (const auto number = h.aggregateNumber(handle, property)) return *number;
         if (object->kind == Kind::Model) {
@@ -1803,6 +1807,7 @@ extern "C" void vpi_put_value_array(vpiHandle handle, p_vpi_arrayvalue values, P
 }
 extern "C" void vpi_get_value(vpiHandle handle, p_vpi_value value) {
     checked(0, [&](Host& h) {
+        handle = h.referred(handle);
         if (auto* source = h.get(handle); value && source && source->kind == Kind::Argument)
             if (const auto* arg = h.argument(*source); arg && arg->value.type.text) {
                 // The only value of a string is its text (38.15).
@@ -2003,6 +2008,7 @@ extern "C" PLI_INT32 vpi_compare_objects(vpiHandle left, vpiHandle right) {
 extern "C" vpiHandle vpi_put_value(vpiHandle handle, p_vpi_value value, p_vpi_time time,
                                    PLI_INT32 flags) {
     return checked<vpiHandle>(nullptr, [&](Host& h) {
+        handle = h.referred(handle);
         auto* object = h.get(handle);
         if (!object) return vpiHandle{};
         // vpiReturnEvent is a bit added to the mode (IEEE 1800-2023 38.34).
@@ -2222,12 +2228,13 @@ extern "C" vpiHandle vpi_register_cb(p_cb_data data) {
             h.fail("invalid VPI callback registration");
             return vpiHandle{};
         }
-        // An argument is only there during its call: its object stays.
+        // An argument is only there during its call: its object stays. What
+        // changes in a reference is what it stands for.
         s_cb_data request = *data;
-        if (const auto place = data->obj ? h.argumentObject(data->obj) : nullptr) {
+        if (const auto place = data->obj ? h.argumentObject(data->obj) : nullptr)
             request.obj = place;
-            data = &request;
-        }
+        if (data->reason == cbValueChange && request.obj) request.obj = h.referred(request.obj);
+        data = &request;
         // Time callbacks ignore the value descriptor entirely (38.36.2).
         const bool action =
             data->reason == cbSignal || data->reason == cbError || data->reason == cbPLIError ||

@@ -32,7 +32,7 @@ inline constexpr N IntegerVar = 25, RealVar = 47, TimeVar = 63, RegArray = 116,
                    EnumVar = 617, StructVar = 618, UnionVar = 619, BitVar = 620, ChandleVar = 622,
                    PackedArrayVar = 623, VirtualInterfaceVar = 728;
 inline constexpr N TypeParameter = 609, ParamAssign = 40, DefParam = 10, Fsm = 758, FsmHandle = 759;
-inline constexpr N Port = 44, PortBit = 45, IODecl = 28, Modport = 606, RefObj = 608,
+inline constexpr N Port = 44, PortBit = 45, IODecl = 28, Modport = 606, RefObj = 608, RegBit = 49,
                    ClockingBlock = 650, ClockingIODecl = 651, PropertyDecl = 655,
                    SequenceDecl = 661, LetDecl = 903, AliasStmt = 646, GenScopeArray = 133,
                    SpecParam = 54, ModPath = 31, PathTerm = 43, Tchk = 61, TchkTerm = 62;

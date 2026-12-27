@@ -467,6 +467,13 @@ struct Vpi::Impl {
     struct Place;
     struct Connections;
     void useLoad();
+    /// The row of what a ref port or a part of one stands for (37.15), and
+    /// any other row itself.
+    std::uint32_t actualRow(std::uint32_t row) const;
+    /// The object whose value, shape and elements a handle has: what a
+    /// reference stands for, and any other object itself.
+    vpiHandle referred(vpiHandle handle);
+    std::optional<std::vector<vpiHandle>> referenceUses(std::uint32_t row, PLI_INT32 relation);
     Place placeOf(std::uint32_t row);
     bool useParts(std::uint32_t row, std::vector<Use>& parts, std::uint32_t& offset,
                   std::vector<std::uint32_t>* others = nullptr);
@@ -816,6 +823,7 @@ struct Vpi::Impl {
     std::optional<VpiObjectInfo> argumentElement(Object&);
     vpiHandle argumentObject(vpiHandle);
     void nameSelect(VpiObjectInfo& argument, const VpiModelObject& written);
+    static void nameReference(VpiObjectInfo& argument, const VpiModelObject& written);
     static bool contains(const SlotLayout& layout, SlotBits at, std::uint32_t width) noexcept;
     std::optional<std::uint64_t> handleWord(const VpiObjectInfo&);
     std::optional<std::uint64_t> rootWord(const VpiObjectInfo&);

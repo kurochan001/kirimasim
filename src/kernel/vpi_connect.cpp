@@ -245,8 +245,25 @@ std::uint32_t Vpi::Impl::portWidth(std::uint32_t row) {
     return port ? port->info.type.width : 0;
 }
 
+std::uint32_t Vpi::Impl::actualRow(std::uint32_t row) const {
+    while (model[row].type == vpiRefObj) {
+        const auto actual = linked(model[row], vpiActual);
+        if (actual == UINT32_MAX) break;
+        row = actual;
+    }
+    return row;
+}
+
+vpiHandle Vpi::Impl::referred(vpiHandle handle) {
+    const auto* object = get(handle);
+    if (!object || object->kind != Kind::Model) return handle;
+    const auto actual = actualRow(object->row);
+    return actual == object->row ? handle : modelHandle(actual);
+}
+
 Vpi::Impl::Place Vpi::Impl::placeOf(std::uint32_t row) {
     const Quiet quiet(*this);
+    row = actualRow(row);
     Place place;
     place.root = row;
     // An object that the declaration of another one holds has it above.
@@ -269,6 +286,7 @@ Vpi::Impl::Place Vpi::Impl::placeOf(std::uint32_t row) {
 /// `others`, the operands of a concatenation can be other expressions.
 bool Vpi::Impl::useParts(std::uint32_t row, std::vector<Use>& parts, std::uint32_t& offset,
                          std::vector<std::uint32_t>* others) {
+    row = actualRow(row);
     const auto& expression = model[row];
     const auto operand = [&](std::uint32_t inner) {
         if (useParts(inner, parts, offset, others)) return true;
@@ -312,6 +330,7 @@ void Vpi::Impl::useLoad() {
     // What an expression reads on the way: operands, arguments and indices.
     const auto reads = [&](const auto& self, std::uint32_t row, std::uint32_t owner, Use::Side side,
                            bool drives, bool loads, bool itself) -> void {
+        row = actualRow(row);
         const auto& expression = model[row];
         const bool reference = referenceType(expression.type);
         if (reference && itself) {
@@ -365,11 +384,13 @@ void Vpi::Impl::useLoad() {
             const auto direction =
                 numbered(model[i], vpiDirection).value_or(port ? port->info.portDirection : 0);
             // 37.46: an input port loads what is above and drives what is
-            // below it, an output port the other way round.
-            side(linked(model[i], vpiHighConn), i, Use::Side::Above, direction != vpiInput,
-                 direction != vpiOutput);
-            side(linked(model[i], vpiLowConn), i, Use::Side::Below, direction != vpiOutput,
-                 direction != vpiInput);
+            // below it, an output port the other way round. No value goes
+            // through a ref port.
+            const bool passes = direction != vpiRef;
+            side(linked(model[i], vpiHighConn), i, Use::Side::Above,
+                 passes && direction != vpiInput, passes && direction != vpiOutput);
+            side(linked(model[i], vpiLowConn), i, Use::Side::Below,
+                 passes && direction != vpiOutput, passes && direction != vpiInput);
         }
     }
     std::ranges::stable_sort(uses, {}, &Use::root);
@@ -566,14 +587,17 @@ void Vpi::Impl::namedLoad() {
                           bool itself) -> void {
         const auto& expression = model[row];
         if (!inExpression(expression.type)) return;
+        const auto actual = actualRow(row);
         if (itself && (referenceType(expression.type) || expression.type == vpiParameter ||
-                       expression.type == vpiSpecParam)) {
+                       expression.type == vpiSpecParam || actual != row)) {
             auto root = row;
             for (auto above = linked(model[root], vpiParent); above != UINT32_MAX;
                  above = linked(model[root], vpiParent))
                 root = above;
             named.push_back({root, row, owner});
         }
+        // A use of a reference is one of what it stands for.
+        if (actual != row) return self(self, actual, owner, itself);
         // What a declaration is made of is not used where it is named.
         if (!expression.declared.empty()) return;
         for (const auto& link : expression.links)
@@ -610,6 +634,32 @@ std::vector<vpiHandle> Vpi::Impl::timingTerms(vpiHandle reference, const VpiObje
     return terms;
 }
 
+/// 37.15: the port that a reference is inside of, the ports of instances that
+/// it is connected to, and what else names it or a part of it.
+std::optional<std::vector<vpiHandle>> Vpi::Impl::referenceUses(std::uint32_t row,
+                                                               PLI_INT32 relation) {
+    if (relation != vpiUse && relation != vpiPorts && relation != vpiPortInst) return std::nullopt;
+    namedLoad();
+    auto root = row;
+    for (auto above = linked(model[root], vpiParent); above != UINT32_MAX;
+         above = linked(model[root], vpiParent))
+        root = above;
+    const auto part = placeOf(row);
+    std::vector<vpiHandle> found;
+    std::uint32_t last = UINT32_MAX;
+    for (const auto& use : std::ranges::equal_range(named, root, {}, &Named::root)) {
+        const bool port = model[use.owner].type == vpiPort;
+        const bool own = port && linked(model[use.owner], vpiLowConn) == root;
+        if (use.owner == last || own != (relation == vpiPorts) ||
+            (relation == vpiPortInst && !port) ||
+            (row != root && !part.meets(placeOf(use.expression))))
+            continue;
+        last = use.owner;
+        found.push_back(modelHandle(last));
+    }
+    return found;
+}
+
 std::optional<std::vector<vpiHandle>> Vpi::Impl::connections(vpiHandle reference,
                                                              PLI_INT32 relation) {
     if (model.empty() ||
@@ -620,8 +670,10 @@ std::optional<std::vector<vpiHandle>> Vpi::Impl::connections(vpiHandle reference
         return std::nullopt;
     const auto subject = info(reference);
     const bool fixed = subject.kind == vpiParameter || subject.kind == vpiSpecParam;
-    if (errorPending || (!referenceType(subject.kind) && (!fixed || relation != vpiUse)))
-        return std::nullopt;
+    if (errorPending) return std::nullopt;
+    if (subject.kind == vpiRefObj && get(reference)->kind == Kind::Model)
+        return referenceUses(get(reference)->row, relation);
+    if (!referenceType(subject.kind) && (!fixed || relation != vpiUse)) return std::nullopt;
     Place place;
     if (!fixed) place.take(subject, context.store());
     // 37.21: what is local is a question for a net.

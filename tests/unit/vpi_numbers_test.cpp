@@ -277,6 +277,7 @@ SAME(Vector, vpiVector);
 SAME(IODecl, vpiIODecl);
 SAME(Modport, vpiModport);
 SAME(RefObj, vpiRefObj);
+SAME(RegBit, vpiRegBit);
 SAME(HighConn, vpiHighConn);
 SAME(LowConn, vpiLowConn);
 SAME(Actual, vpiActual);

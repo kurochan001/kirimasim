@@ -416,6 +416,8 @@ constexpr Arrow arrows[] = {
     {From::One, vpiBit, kMany, vpiPort},
     {From::One, vpiParent, kOne, vpiPortBit},
     {From::One, vpiActual, kOne, vpiRefObj},
+    {From::One, vpiParent, kOne, vpiRefObj},
+    {From::One, vpiTypespec, kOne, vpiRefObj},
     {From::One, vpiPort, kOne, vpiRefObj},
     {From::One, vpiIODecl, kOne, vpiRefObj},
     {From::One, vpiRhs, kOne, vpiContAssign},
@@ -1146,9 +1148,9 @@ std::optional<std::string> Vpi::Impl::modelText(const Object& object, PLI_INT32 
 
 bool Vpi::Impl::inExpression(int type) noexcept {
     return expressionType(type) || patternType(type) || type == vpiRange || type == vpiCaseItem ||
-           type == vpiPropertySpec || type == vpiClockedProp || type == vpiClockedSeq ||
-           type == vpiPropertyInst || type == vpiSequenceInst || type == vpiCasePropertyItem ||
-           type == vpiSpecParam;
+           type == vpiRefObj || type == vpiPropertySpec || type == vpiClockedProp ||
+           type == vpiClockedSeq || type == vpiPropertyInst || type == vpiSequenceInst ||
+           type == vpiCasePropertyItem || type == vpiSpecParam;
 }
 
 bool Vpi::Impl::simple(int kind) noexcept {

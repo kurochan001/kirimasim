@@ -325,7 +325,7 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 | `vpiPort` | `vpiHighConn`、`vpiLowConn` | `vpiBit` | 37.14 |
 | `vpiPortBit` | `vpiHighConn`、`vpiLowConn`、`vpiParent` | | 37.14 |
 | `vpiIODecl` | `vpiExpr` | | 37.13 |
-| `vpiRefObj` | `vpiActual`、`vpiTaskFunc`、そのポートまたは宣言 | | 37.15 |
+| `vpiRefObj` | `vpiActual`、`vpiParent`、`vpiTypespec`、`vpiTaskFunc`、そのポートまたは宣言 | `vpiUse`、`vpiPorts`、`vpiPortInst` | 37.15 |
 | ネットとその一部 | | `vpiDriver`、`vpiLoad`、`vpiLocalDriver`、`vpiLocalLoad`、`vpiPorts`、`vpiPortInst`、`vpiPathTerm`、`vpiTchkTerm`。スカラーとビットは `vpiPrimTerm`、`vpiContAssign` も | 37.16 |
 | 変数とその一部 | | `vpiDriver`、`vpiLoad`、`vpiPorts`、`vpiPortInst`、`vpiPrimTerm`、`vpiContAssign` | 37.17 |
 
@@ -334,6 +334,8 @@ VPI リフレクションを有効にすると、モジュールと generate ス
 **ポート（37.14）。** ポートの両側は、書いたとおりの式です。既定値は `vpiHighConn` になりません（詳細 10）。配列の一つのインスタンスの `vpiHighConn` は、接続のうちそのインスタンスが持つ部分です。配列のリストは、書いたとおりの接続を持ちます。複数の信号のポート `.p({a, b})` の `vpiLowConn` は連結で、方向は slang が全体に与えるものです。null ポートは、サイズが 0 で名前がありません。ポートのビットは最下位から並びます。各ビットは、両側のネットや変数のビットを返し、片側がほかの式のときはその式を返します。ポートのビットには名前も番号もありません（詳細 7）。
 
 **ポートと引数の宣言（37.13）。** `vpiIODecl` は、宣言したオブジェクトを `vpiExpr` で返し、そのサイズと符号を持ちます。参照渡しの引数は `vpiRefObj` を返します。呼び出しごとに別のオブジェクトを指せるので、`vpiActual` はありません。インターフェースのポートの `vpiRefObj` は、`vpiActual` でインターフェースか modport を返します。
+
+**`ref` ポートの参照オブジェクト（37.15。メンテナの継続的な承認のもとで 2026-12-27 に承認）。** `ref` ポートの `vpiLowConn`、その宣言の `vpiExpr`、モジュールの中でその名前を使う所は、ポートの名前を持つ同じ 1 つの `vpiRefObj` です。`vpiActual` は、ポートがつながる変数、要素、メンバー、イベントです。間に何段のインスタンスがあってもその先を返し、別の参照は返しません。ポートの一部（`r[1]` や `r.m`）も `vpiRefObj` です。その `vpiParent` は全体の参照で、`vpiActual` は実体のその部分です。添字が定数でなければ、`vpiActual` は添字に従う select です。参照は、実体の値、サイズ、符号、要素を持ちます。参照に書いた値は実体に入り、参照に登録した値変化のコールバックは、実体に登録したものになります（`vpi_connect.cpp` の `referred`）。システムタスクの引数に書いたポートも `vpiRefObj` です。`vpiPorts` は参照が内側にあるポートを、`vpiPortInst` は参照をつないだインスタンスのポートを、`vpiUse` は、内側にあるポートを除いて、参照やその一部を名指すものをすべて返します。`ref` ポートは値を渡さないので（SIR_SPEC.md の 3.5 節）、変数のドライバーでもロードでもありません。ポートを通して変数を読み書きするものは、変数を直接名指した場合と同じように、ドライバーやロードになります（`vpi_connect.cpp` の `actualRow`）。インスタンスの変数の反復と `vpi_handle_by_name` では、変数の全体につないだポートは、ポートの名前を持つ変数です。インターフェースのポートが、外側のインスタンスのインターフェースのポートにつながるときは、そのポートの参照を `vpiHighConn` が返します。
 
 **ドライバーとロード（37.16、37.21、37.46）。**
 

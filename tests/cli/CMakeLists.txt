@@ -722,6 +722,12 @@ add_test(NAME cli/vpi_type_relations
         --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
 set_tests_properties(cli/vpi_type_relations PROPERTIES LABELS Cli TIMEOUT 180)
 
+# IEEE 1800-2023 37.15: the reference objects of ref ports.
+add_test(NAME cli/vpi_references
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_references_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim> --cc ${CMAKE_C_COMPILER})
+set_tests_properties(cli/vpi_references PROPERTIES LABELS Cli TIMEOUT 180)
+
 # IEEE 1800-2023 37.83: the attributes of the source.
 add_test(NAME cli/vpi_attributes
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_vpi_attributes_tests.py
