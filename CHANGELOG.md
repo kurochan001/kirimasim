@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An array of default bins of size 0, as `bins d[0] = default;`, is an error like one of value bins; compiling it did not end (#438).
 - An element of an associative array that is a `const ref` argument can be passed by reference, as in `one(v[1])`; the run ended with an internal error. An element that such an argument or a `const` variable lacks no longer enters the array when it is passed (#444; [UNSPECIFIED_BEHAVIOR](docs/spec/UNSPECIFIED_BEHAVIOR.md) J15).
 - The size of a random array follows a constraint that reads an element of an array that is not random, as `p.size() == lens[1];`. It was chosen without this constraint, so `randomize()` could return 0 though a solution existed (#446).
+- An automatic associative array, alone or in a structure or an array, can be used by the branches of a `fork`; the compilation ended with an internal error (#447).
 
 ## [0.7.5] - 2026-12-28
 

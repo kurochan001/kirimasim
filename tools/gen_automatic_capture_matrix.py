@@ -96,12 +96,41 @@ endmodule''', 'return 1\nfunction 1\n')
         'struct': ('record_t value;', "value.bits === 'x && value.text == \"\"", "value.bits='z;value.text=\"kept\";", "value.bits === 'z && value.text == \"kept\""),
         'queue': ('int value[$];', 'value.size()==0', 'value.push_back(7);', 'value.size()==1 && value[0]==7'),
         'dynamic': ('int value[];', 'value.size()==0', "value=new[2];value[1]=7;", 'value.size()==2 && value[1]==7'),
+        'object': ('item_t value;', 'value == null', 'value=new;value.number=7;', 'value.number==7'),
+        # Associative arrays, alone and inside or around other types (7.8).
+        'associative_string': ('int value[string];', 'value.num()==0', 'value["k"]=7;',
+                               'value.num()==1 && value["k"]==7'),
+        'associative_integral': ('logic [128:0] value[int];', 'value.num()==0', "value[-3]='z;",
+                                 "value.num()==1 && value[-3] === 'z"),
+        'associative_wildcard': ('int value[*];', 'value.num()==0', "value[8'd4]=7;",
+                                 "value.num()==1 && value[16'd4]==7"),
+        'associative_object': ('int value[item_t];item_t key=new;', 'value.num()==0', 'value[key]=7;',
+                               'value.num()==1 && value[key]==7'),
+        'associative_default': ("int value[int]='{1:3,default:5};", 'value[1]==3 && value[2]==5',
+                                'value[2]=7;', 'value.num()==2 && value[2]==7 && value[3]==5'),
+        'associative_structures': ('record_t value[string];', 'value.num()==0',
+                                   'value["k"].text="kept";',
+                                   'value.num()==1 && value["k"].text=="kept" && value["k"].bits === \'x'),
+        'associative_queues': ('int value[string][$];', 'value.num()==0', 'value["k"].push_back(7);',
+                               'value.num()==1 && value["k"][0]==7'),
+        'associative_associative': ('int value[string][int];', 'value.num()==0', 'value["k"][4]=7;',
+                                    'value.num()==1 && value["k"].num()==1 && value["k"][4]==7'),
+        'queue_associative': ('int value[$][string]=\'{\'{"j":1},\'{"j":2}};', 'value[1].num()==1',
+                              'value[1]["k"]=7;', 'value[0].num()==1 && value[1]["k"]==7'),
+        'array_associative': ('int value[1:0][string];', 'value[1].num()==0', 'value[1]["k"]=7;',
+                              'value[0].num()==0 && value[1]["k"]==7'),
+        'struct_associative': ('table_t value;', 'value.entries.num()==0', 'value.entries["k"]=7;',
+                               'value.entries.num()==1 && value.entries["k"]==7'),
     }
+    classes = ('object', 'associative_object')
+    tables = ('struct_associative',)
     for domain, (declaration, before, store, after) in domains.items():
+        types = ('class item_t;int number;endclass\n' if domain in classes else
+                 'typedef struct {int number;int entries[string];} table_t;\n' if domain in tables else '')
         for join in ('join', 'join_any', 'join_none'):
             source = f'''module top;
 typedef struct {{logic [128:0] bits;string text;}} record_t;
-task automatic run();
+{types}task automatic run();
   {declaration}
   fork
     begin #1;$display("before %0d",{before});{store}end
@@ -111,6 +140,49 @@ endtask
 initial begin run();#5;end
 endmodule'''
             add(f'typed_{domain}_{join}', source, 'before 1\nafter 1\n')
+    # What a branch does with an associative array of the block around it.
+    add('associative_uses', '''module top;
+typedef int table_t[string];
+function automatic int total(const ref table_t t);foreach(t[k]) total+=t[k];endfunction
+function automatic void put(ref table_t t,input string k,input int n);t[k]=n;endfunction
+task automatic add(ref int entry);#1 entry+=10;endtask
+task automatic run(input table_t formal,output table_t result);
+  table_t copy;
+  copy=formal;
+  fork
+    begin
+      #1;put(copy,"b",4);add(copy["a"]);
+      $display("one %p total %0d",copy,total(copy));
+      fork begin #1;copy.delete("a");$display("nested %p",copy);end join
+      formal=copy;
+    end
+    begin wait(copy.exists("b"));$display("guard %0d",copy["b"]);end
+    begin #4;$display("formal %p",formal);result=formal;result["c"]=1;end
+  join
+endtask
+initial begin
+  automatic table_t actual=\'{"a":3},result;
+  run(actual,result);
+  $display("actual %p result %p",actual,result);
+end
+endmodule''', '''guard 4
+one \'{"a":13, "b":4} total 17
+nested \'{"b":4}
+formal \'{"b":4}
+actual \'{"a":3} result \'{"b":4, "c":1}
+''')
+    add('associative_reentry', '''module top;
+function automatic void run();
+  for(int i=0;i<3;i++) begin
+    automatic int value[int];
+    fork
+      automatic int index=i;
+      begin value[index]=index;#1 value[9]=index;$display("entry %0d %p",index,value);end
+    join_none
+  end
+endfunction
+initial begin run();run();#3;end
+endmodule''', ''.join(f"entry {i} \'{{{i}:{i}, 9:{i}}}\n" for _ in range(2) for i in range(3)))
     add('reentry_control', '''module top;
 task automatic run();
   for(int i=0;i<4;i++) begin

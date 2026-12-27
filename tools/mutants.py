@@ -12901,6 +12901,17 @@ MUTANTS = [
      "src/front/lower_capture.cpp",
      "            b_.constants.insert(sir::FrameVarId{first.index() + i});\n",
      "            (void)i;\n"),
+    # Associative arrays that fork branches use (tools/gen_automatic_capture_matrix.py).
+    ("fork captures: the verifier refuses associative arrays",
+     "src/sir/activation.cpp",
+     "        case TypeKind::Queue:\n        case TypeKind::Assoc: return true;\n",
+     "        case TypeKind::Queue: return true;\n"),
+    ("fork captures: shared storage holds no associative arrays",
+     "src/vm/activation_environment.cpp",
+     "            case sir::TypeKind::Queue:\n            case sir::TypeKind::Assoc: "
+     "field.kind = kernel::ActivationKind::Container; break;\n",
+     "            case sir::TypeKind::Queue: field.kind = kernel::ActivationKind::Container; "
+     "break;\n"),
     ("const entries: a constant that a fork captures is as any variable",
      "src/front/lower_capture.cpp",
      "        if (b_.constants.contains(field)) next.constants.insert(mapping[i]);\n",

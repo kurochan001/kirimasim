@@ -753,9 +753,10 @@ TEST(ActivationEnvironment, SupportedStorageTypesKeepWidthsShapesAndKernelNormal
     for (const auto width : {1U, 32U, 64U, 65U, 129U, 257U})
         for (const auto type : {s::u2(width), s::s2(width), s::u4(width), s::s4(width)})
             types.push_back(type);
-    for (const auto type : {s::Type{s::TypeKind::Real, 0}, s::Type{s::TypeKind::ShortReal, 0},
-                            s::Type{s::TypeKind::String, 0}, s::Type{s::TypeKind::Chandle, 0},
-                            s::dynarrayType(s::TypeId{0}), s::queueType(s::TypeId{0})})
+    for (const auto type :
+         {s::Type{s::TypeKind::Real, 0}, s::Type{s::TypeKind::ShortReal, 0},
+          s::Type{s::TypeKind::String, 0}, s::Type{s::TypeKind::Chandle, 0},
+          s::dynarrayType(s::TypeId{0}), s::queueType(s::TypeId{0}), s::assocType(s::TypeId{0})})
         types.push_back(type);
     unsigned cases = 0;
     for (const auto type : types) {
@@ -804,7 +805,7 @@ TEST(ActivationEnvironment, SupportedStorageTypesKeepWidthsShapesAndKernelNormal
             ++cases;
         }
     }
-    EXPECT_EQ(cases, 120U);
+    EXPECT_EQ(cases, 124U);
 }
 
 TEST(ActivationEnvironment, ForwardedReferenceMetadataMustDeclareInheritedEnvironment) {
