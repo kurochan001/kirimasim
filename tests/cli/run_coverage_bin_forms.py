@@ -173,10 +173,12 @@ DIAGNOSTICS = [
 
 # The same, in a covergroup that a class embeds, where a bin may read a
 # constant of the class, and call a method that reads only such constants
-# (19.5, 8.19); kirimasim does not evaluate such a constant yet.
+# (19.5, 8.19): the forms that need a constant of the declaration.
 CLASS_DIAGNOSTICS = [
-    ("bit [3:0] x", "bins w[] = {[0:3]} with (/*@*/f(item));",
-     "error: unsupported: a with clause that is not a constant function of item"),
+    ("real x", "bins v = {/*@*/arr[0]};",
+     "error: unsupported: a bin of a real coverpoint that reads values of the run"),
+    ("bit [3:0] x", "bins v = {/*@*/[f(1) +/- 1]};",
+     "error: unsupported: a tolerance range that reads values of the run"),
 ]
 
 
