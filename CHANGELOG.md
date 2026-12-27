@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Constraints may call functions of the design, as `x == f(y)` (18.5.11). The random variables that are arguments are chosen first, without a look at the constraints that use the result, so the call can fail where another choice would have worked ([RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md#functions-in-constraints-18511-approved-2026-12-27)).
 - `null` for the handles of covergroups: it can be assigned, passed, returned, chosen and compared with, as `if (cg == null)` (19.3).
 - The coverage file gives each bin its name, as `v[3]`, `auto[RED]` or `<low,write>` (`name`, 19.5.1 to 19.5.3, 19.6), and `type_option.merge_instances` merges instances whose arguments give them other bins, by these names (19.11.3) ([ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.md#names-of-bins-approved-2026-12-27)).
 - Covergroups that extend one of a base class (`covergroup extends g;`, 19.4.1), with overridden coverpoints, crosses and options, and with everything that reaches the instance through a handle or a method of a base class ([ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.md#covergroups-that-extend-others-approved-2026-12-27)).

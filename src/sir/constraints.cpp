@@ -48,6 +48,14 @@ const ClassField* follow(const Design& d, const std::vector<ClassFieldId>& path,
     return field;
 }
 
+bool derivesFrom(const Design& d, ClassId c, ClassId base) {
+    for (std::size_t step = 0; step <= d.classes.size() && c.index() < d.classes.size(); ++step) {
+        if (c == base) return true;
+        c = d.classes[c.index()].base;
+    }
+    return false;
+}
+
 // The element type of an array a path names: a dynamic array or a queue,
 // or a field of one fixed dimension (RANDOMIZE_SPEC, the second slice).
 std::optional<Type> arrayElement(const Design& d, const std::vector<ClassFieldId>& path,
@@ -153,12 +161,22 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const auto& e = rows[i];
         const std::string where = "constraint expression " + std::to_string(i);
-        if (!isIntegral(e.type) || e.type.width == 0) bad(where, "needs an integral type");
-        for (const auto operand : e.operands)
-            if (operand.index() >= i) bad(where, "operands must be earlier rows");
+        // A call takes values of other types too: of the caller, and the
+        // object whose block it is in.
+        const bool integral = isIntegral(e.type) && e.type.width != 0;
+        const bool object = e.kind == Kind::Field && e.path.empty();
+        if (!integral && !object && e.kind != Kind::Argument) bad(where, "needs an integral type");
+        for (const auto operand : e.operands) {
+            if (operand.index() >= i)
+                bad(where, "operands must be earlier rows");
+            else if (const auto& o = rows[operand.index()];
+                     e.kind != Kind::Call && (!isIntegral(o.type) || o.type.width == 0))
+                bad(where, "only a call has operands that are not integral");
+        }
         if (e.kind != Kind::Operation && e.kind != Kind::Element && e.kind != Kind::Reduce &&
-            !e.operands.empty())
-            bad(where, "only an operation, an element and a reduction have operands");
+            e.kind != Kind::Call && !e.operands.empty())
+            bad(where, "only an operation, an element, a reduction and a call have operands");
+        if (e.kind != Kind::Call && e.subroutine != kNone) bad(where, "only a call has a function");
         if (e.op != CO::Dist && !e.spread.empty()) bad(where, "only dist has spreads");
         const auto operand = [&](std::size_t k) -> const ConstraintExpr* {
             if (k >= e.operands.size() || e.operands[k].index() >= i) return nullptr;
@@ -179,6 +197,11 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                 }
                 break;
             case Kind::Field: {
+                if (object) {
+                    if (!isClass(e.type) || e.type.object.index() >= d.classes.size())
+                        bad(where, "the object of a block has a class type");
+                    break;
+                }
                 const auto* f = follow(d, e.path, named);
                 if (f == nullptr || !f->dims.empty() || f->type != e.type)
                     bad(where, "a field needs a path to a field of its type");
@@ -218,6 +241,21 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                     bad(where, "a reduction needs a path to an array, one operand of its type, and "
                                "add, mul, and, or or xor");
                 break;
+            case Kind::Call: {
+                if (e.subroutine.index() >= d.subroutines.size()) {
+                    bad(where, "a call needs a function");
+                    break;
+                }
+                const auto& s = d.subroutine(e.subroutine);
+                bool ok = s.kind == SubroutineKind::Function && s.returnType == e.type &&
+                          s.params.size() == e.operands.size();
+                for (std::size_t k = 0; ok && k < s.params.size(); ++k)
+                    ok = operand(k) != nullptr && s.params[k].dir == Direction::Input &&
+                         s.params[k].type == operand(k)->type;
+                if (!ok)
+                    bad(where, "a call needs a function of its type whose inputs are its operands");
+                break;
+            }
             case Kind::Operation: {
                 const auto n = e.operands.size();
                 for (std::size_t k = 0; k < n; ++k)
@@ -377,6 +415,10 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                     const auto& e = rows[id.index()];
                     if (e.kind == Kind::Loop && e.index >= loops)
                         bad(where, "a loop variable needs a loop around its item");
+                    if (e.kind == Kind::Field && e.path.empty() &&
+                        (s.owner.index() >= d.classes.size() ||
+                         !derivesFrom(d, s.owner, e.type.object)))
+                        bad(where, "the object of a block has a class of the block's");
                     if (e.kind == Kind::Reduce && e.index > loops)
                         bad(where, "a reduction's variable follows those of the loops around it");
                     for (const auto operand : e.operands)

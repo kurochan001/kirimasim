@@ -34,23 +34,6 @@
 #include "slang/numeric/SVInt.h"
 
 namespace kirimasim::front {
-namespace {
-
-/// Gives a table of bindings back as it was.
-template <class Table> class Restore {
-public:
-    explicit Restore(Table& table) : table_(table), previous_(table) {}
-    ~Restore() { table_ = std::move(previous_); }
-    Restore(const Restore&) = delete;
-    Restore& operator=(const Restore&) = delete;
-
-private:
-    Table& table_;
-    Table previous_;
-};
-
-}  // namespace
-
 // --- Places ------------------------------------------------------------------
 
 std::optional<ArrayAccess> arrayAccess(const ast::Expression& e) {

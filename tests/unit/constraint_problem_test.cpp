@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "constraint_calls.h"
 #include "constraint_problem.h"
 
 namespace {
@@ -51,6 +52,13 @@ struct Builder {
         n.op = o;
         n.width = width;
         n.isSigned = isSigned;
+        n.operands = std::move(operands);
+        return add(n);
+    }
+    std::uint32_t call(std::uint32_t width, std::vector<std::uint32_t> operands) {
+        ConstraintNode n;
+        n.kind = Kind::Call;
+        n.width = width;
         n.operands = std::move(operands);
         return add(n);
     }
@@ -297,6 +305,119 @@ TEST(ConstraintProblem, UniformIndicesCoverEveryValueAlike) {
         ++counts[uniformIndex(rng, 3)];
     for (const auto c : counts)
         expectNear(c, n, 1.0 / 3);
+}
+
+// 18.5.11: the variables that a function reads come before the others of the
+// constraint, and before those of the functions that read these.
+TEST(ConstraintProblem, FunctionArgumentsAreChosenInEarlierSets) {
+    Builder b;
+    const auto x = b.variable(4), y = b.variable(4), z = b.variable(4), alone = b.variable(4);
+    b.require(b.op(CO::Eq, 1, {z, b.call(4, {y})}));
+    b.require(b.op(CO::Eq, 1, {y, b.call(4, {x})}));
+    ASSERT_TRUE(hasCalls(b.p));
+    const CallSets sets(b.p, {});
+    ASSERT_EQ(sets.status(), CallSets::Status::Ordered);
+    EXPECT_EQ(sets.top(), 2U);
+    EXPECT_EQ(sets.setOf(0), 2U);
+    EXPECT_EQ(sets.setOf(1), 1U);
+    EXPECT_EQ(sets.setOf(2), 0U);
+    EXPECT_EQ(sets.setOf(3), 0U);
+    // A variable that is chosen already takes no part in the order.
+    const CallSets given(b.p, {{}, 5});
+    EXPECT_EQ(given.top(), 1U);
+    EXPECT_EQ(given.setOf(0), 1U);
+    EXPECT_EQ(given.setOf(2), 0U);
+    static_cast<void>(alone);
+}
+
+TEST(ConstraintProblem, FunctionsGetTheChosenValuesOnceInTheOrderOfTheSets) {
+    Builder b;
+    const auto x = b.variable(2), y = b.variable(4), z = b.variable(4);
+    const auto f = b.call(4, {x}), g = b.call(4, {y, x, b.constant(4, 9)});
+    b.require(b.op(CO::Eq, 1, {y, f}));
+    b.require(b.op(CO::Eq, 1, {z, g}));
+    b.require(b.op(CO::Ne, 1, {x, b.constant(2, 0)}));
+    Rng rng{99};
+    for (int i = 0; i < 50; ++i) {
+        CallSets sets(b.p, {});
+        std::vector<std::vector<std::uint64_t>> calls;
+        const auto result = chooseSets(
+            b.p, sets, {}, rng, nullptr, 1ULL << kExactBits,
+            [&](std::uint32_t node,
+                std::span<const std::uint64_t> arguments) -> std::optional<std::uint64_t> {
+                calls.emplace_back(arguments.begin(), arguments.end());
+                return node == f ? arguments[0] + 4 : arguments[0] ^ arguments[2];
+            },
+            [](ConstraintProblem&, std::span<const std::uint32_t>) { return true; });
+        ASSERT_EQ(result.status, Choice::Status::Chosen);
+        const auto& v = result.values;
+        EXPECT_NE(v[0], 0U);
+        EXPECT_EQ(v[1], v[0] + 4);
+        EXPECT_EQ(v[2], v[1] ^ 9);
+        ASSERT_EQ(calls.size(), 2U);
+        EXPECT_EQ(calls[0], (std::vector<std::uint64_t>{v[0]}));
+        EXPECT_EQ(calls[1], (std::vector<std::uint64_t>{v[1], v[0], 9}));
+    }
+}
+
+TEST(ConstraintProblem, ALaterSetDoesNotChangeTheChoiceOfAnEarlierOne) {
+    // f(x) > 5 can be met by one value of x only, which is drawn without a
+    // look at it.
+    Builder b;
+    const auto x = b.variable(2);
+    b.require(b.op(CO::Eq, 1, {b.call(4, {x}), b.constant(4, 6)}));
+    Rng rng{4711};
+    std::uint64_t chosen = 0;
+    const std::uint64_t n = 4000;
+    for (std::uint64_t i = 0; i < n; ++i) {
+        CallSets sets(b.p, {});
+        const auto result = chooseSets(
+            b.p, sets, {}, rng, nullptr, 1ULL << kExactBits,
+            [](std::uint32_t, std::span<const std::uint64_t> arguments)
+                -> std::optional<std::uint64_t> { return 2 * arguments[0]; },
+            [](ConstraintProblem&, std::span<const std::uint32_t>) { return true; });
+        if (result.status == Choice::Status::Chosen) {
+            ++chosen;
+            EXPECT_EQ(result.values[0], 3U);
+        } else {
+            EXPECT_EQ(result.status, Choice::Status::Contradiction);
+        }
+    }
+    expectNear(chosen, n, 1.0 / 4);
+}
+
+TEST(ConstraintProblem, CircularFunctionArgumentsAreAnError) {
+    Builder b;
+    const auto x = b.variable(4), y = b.variable(4);
+    b.require(b.op(CO::Le, 1, {x, b.call(4, {y})}));
+    b.require(b.op(CO::Le, 1, {y, b.call(4, {x})}));
+    EXPECT_EQ(CallSets(b.p, {}).status(), CallSets::Status::CircularCalls);
+    // One of them given breaks the circle.
+    EXPECT_EQ(CallSets(b.p, {{3}}).status(), CallSets::Status::Ordered);
+    // An ordering against the arguments is a circle too, one among the
+    // orderings alone is reported as theirs.
+    Builder against;
+    const auto a = against.variable(4), r = against.variable(4);
+    against.require(against.op(CO::Eq, 1, {r, against.call(4, {a})}));
+    against.p.orders = {{1, 0}};
+    EXPECT_EQ(CallSets(against.p, {}).status(), CallSets::Status::CircularCalls);
+    against.p.orders = {{1, 0}, {0, 1}};
+    EXPECT_EQ(CallSets(against.p, {}).status(), CallSets::Status::CircularOrder);
+}
+
+TEST(ConstraintProblem, ACallThatStopsEndsTheChoiceWithoutOne) {
+    Builder b;
+    const auto x = b.variable(4), y = b.variable(4);
+    b.require(b.op(CO::Eq, 1, {y, b.call(4, {x})}));
+    CallSets sets(b.p, {});
+    Rng rng{5};
+    const auto result = chooseSets(
+        b.p, sets, {}, rng, nullptr, 1ULL << kExactBits,
+        [](std::uint32_t, std::span<const std::uint64_t>) -> std::optional<std::uint64_t> {
+            return std::nullopt;
+        },
+        [](ConstraintProblem&, std::span<const std::uint32_t>) { return true; });
+    EXPECT_EQ(result.status, Choice::Status::Stopped);
 }
 
 }  // namespace

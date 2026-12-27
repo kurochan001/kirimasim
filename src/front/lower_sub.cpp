@@ -495,6 +495,13 @@ void Lowerer::lowerReturn(const ast::Expression* e, slang::SourceLocation sl) {
 }
 
 Val Lowerer::refOf(const ast::Expression& actual, bool isConst, slang::SourceLocation sl) {
+    // A random variable that a function in a constraint takes as const ref.
+    if (const auto held = heldValues_.find(&actual); held != heldValues_.end()) {
+        Place place;
+        place.kind = Place::Kind::Frame;
+        std::tie(place.frame, place.type) = held->second;
+        return referencePlace(place, isConst, sl);
+    }
     if (const auto* element = actual.as_if<ast::ElementSelectExpression>()) {
         if (isDynamicContainer(*element->value().type) ||
             element->value().type->isAssociativeArray())

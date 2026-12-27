@@ -36,26 +36,41 @@ bool sequenceArray(const ast::Type& type) {
     return base.kind == ast::SymbolKind::FixedSizeUnpackedArrayType ||
            base.kind == ast::SymbolKind::DynamicArrayType || base.isQueue();
 }
+}  // namespace
+
+bool Lowerer::canBeInvalid(const ast::Expression& e) {
+    if (const auto* access = e.as_if<ast::MemberAccessExpression>()) {
+        const auto* property = access->member.as_if<ast::ClassPropertySymbol>();
+        return property != nullptr && property->lifetime != ast::VariableLifetime::Static;
+    }
+    if (const auto* select = e.as_if<ast::ElementSelectExpression>())
+        return sequenceArray(*select->value().type) || select->value().type->isIntegral();
+    // A method of an object, called through a handle.
+    const auto* call = e.as_if<ast::CallExpression>();
+    return call != nullptr && !call->isSystemCall() && call->thisClass() != nullptr &&
+           !std::get<0>(call->subroutine)->flags.has(ast::MethodFlags::Static);
+}
+
 // Only reads that can be invalid need a presence bit. Check inner reads
 // before evaluating the object or selector that uses their result.
-std::vector<const ast::Expression*> checkedAccesses(const ast::Expression& expr) {
+std::vector<const ast::Expression*> Lowerer::checkedAccesses(const ast::Expression& expr) {
     std::vector<const ast::Expression*> checks;
     auto visitor = ast::makeVisitor(
         [&](auto& self, const ast::MemberAccessExpression& access) {
             self.visitDefault(access);
-            const auto* property = access.member.as_if<ast::ClassPropertySymbol>();
-            if (property && property->lifetime != ast::VariableLifetime::Static)
-                checks.push_back(&access);
+            if (canBeInvalid(access)) checks.push_back(&access);
         },
         [&](auto& self, const ast::ElementSelectExpression& select) {
             self.visitDefault(select);
-            if (sequenceArray(*select.value().type) || select.value().type->isIntegral())
-                checks.push_back(&select);
+            if (canBeInvalid(select)) checks.push_back(&select);
+        },
+        [&](auto& self, const ast::CallExpression& call) {
+            self.visitDefault(call);
+            if (canBeInvalid(call)) checks.push_back(&call);
         });
     expr.visit(visitor);
     return checks;
 }
-}  // namespace
 
 void Lowerer::reportConstraintUnsupported(slang::SourceLocation sl, std::string_view what) {
     report(sl, what, "kirima-constraint-unsupported");
@@ -678,13 +693,38 @@ std::pair<Val, Val> Lowerer::captureCheckedState(const ast::Expression& expr,
     const auto bit = sir::u2(1);
     if (checks.empty()) return {lowerExpr(expr), Val{}};
     const auto missing = newBlock(), join = newBlock();
-    // Preserve bindings for an enclosing foreach. Each receiver and index is
-    // evaluated once, also when more than one access is nested.
-    struct RestoreBindings {
-        decltype(substitutions_)& bindings;
-        decltype(substitutions_) previous;
-        ~RestoreBindings() { bindings = std::move(previous); }
-    } restore{substitutions_, substitutions_};
+    // Preserve bindings for an enclosing foreach.
+    const Restore restore(substitutions_);
+    checkAccesses(checks, missing, sl);
+    const auto value = lowerExpr(expr);
+    const auto saved = blockParam(join, value.type), present = blockParam(join, bit);
+    terminate(Op::Br, {Operand::block(join, 2), value.op, constant(bit, 1).op}, sl);
+    setBlock(missing);
+    terminate(Op::Br, {Operand::block(join, 2), constant(value.type, 0).op, constant(bit, 0).op},
+              sl);
+    setBlock(join);
+    return {saved, present};
+}
+
+Val Lowerer::accessesHold(std::span<const ast::Expression* const> checks,
+                          slang::SourceLocation sl) {
+    const auto bit = sir::u2(1);
+    const auto missing = newBlock(), join = newBlock();
+    const Restore restore(substitutions_);
+    checkAccesses(checks, missing, sl);
+    const auto present = blockParam(join, bit);
+    terminate(Op::Br, {Operand::block(join, 1), constant(bit, 1).op}, sl);
+    setBlock(missing);
+    terminate(Op::Br, {Operand::block(join, 1), constant(bit, 0).op}, sl);
+    setBlock(join);
+    return present;
+}
+
+// Each receiver and index is evaluated once, also when more than one access is
+// nested: its value stays bound for what is lowered after it.
+void Lowerer::checkAccesses(std::span<const ast::Expression* const> checks, sir::BlockId missing,
+                            slang::SourceLocation sl) {
+    const auto bit = sir::u2(1);
     const auto bind = [&](const ast::Expression& term) {
         const auto value = lowerExpr(term);
         substitutions_.insert_or_assign(&term, value);
@@ -700,6 +740,11 @@ std::pair<Val, Val> Lowerer::captureCheckedState(const ast::Expression& expr,
     for (const auto* access : checks) {
         if (access->kind == ast::ExpressionKind::MemberAccess) {
             const auto handle = bind(access->as<ast::MemberAccessExpression>().value());
+            check(emit(Op::Ne, bit, {handle.op, constant(handle.type, 0).op}, sl));
+            continue;
+        }
+        if (const auto* call = access->as_if<ast::CallExpression>()) {
+            const auto handle = bind(*call->thisClass());
             check(emit(Op::Ne, bit, {handle.op, constant(handle.type, 0).op}, sl));
             continue;
         }
@@ -726,14 +771,6 @@ std::pair<Val, Val> Lowerer::captureCheckedState(const ast::Expression& expr,
             check(compareValues(Op::Lt, position, coerce(size, common, sl), sl));
         }
     }
-    const auto value = lowerExpr(expr);
-    const auto saved = blockParam(join, value.type), present = blockParam(join, bit);
-    terminate(Op::Br, {Operand::block(join, 2), value.op, constant(bit, 1).op}, sl);
-    setBlock(missing);
-    terminate(Op::Br, {Operand::block(join, 2), constant(value.type, 0).op, constant(bit, 0).op},
-              sl);
-    setBlock(join);
-    return {saved, present};
 }
 
 void Lowerer::captureArguments(const ConstraintScope& scope, const std::optional<Val>& object,
@@ -762,8 +799,12 @@ void Lowerer::captureArguments(const ConstraintScope& scope, const std::optional
             captured[argument.index] = match.op;
             continue;
         }
+        if (argument.value) {
+            captured[argument.index] = argument.value->op;
+            continue;
+        }
         const auto [value, valid] = captureCheckedState(*argument.expr, argument.checks, sl);
-        captured[argument.index] = coerce(value, typeOf(*argument.expr->type, sl), sl).op;
+        captured[argument.index] = copyValue(value, typeOf(*argument.expr->type, sl), sl).op;
         if (argument.validIndex != sir::kNone) captured[argument.validIndex] = valid.op;
     }
     for (auto& operand : captured) {
@@ -1280,16 +1321,6 @@ Row Lowerer::conditionRow(const ast::Expression& e, ConstraintScope& scope) {
 Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
     const auto sl = e.sourceRange.start();
     checkStack(sl);
-    // A call of a subroutine of the design is a function in a constraint
-    // (18.5.11), a later slice; system functions of state values are not.
-    const ast::CallExpression* called = nullptr;
-    auto finder = ast::makeVisitor([&](auto& self, const ast::CallExpression& call) {
-        if (!call.isSystemCall() && called == nullptr) called = &call;
-        self.visitDefault(call);
-    });
-    e.visit(finder);
-    if (called != nullptr)
-        constraintUnsupported(called->sourceRange.start(), "a function call in a constraint");
     if (const auto item = iterationRow(e, scope)) return *item;
     const auto loop = loopRead(e, scope);
     if (loop && namedSymbol(e) == scope.loops[*loop]->loopDims.front().loopVar) {
@@ -1313,7 +1344,11 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
         objectRow.index = name->variable.value_or(0);
         return selectHandle(*name, addRow(design_, std::move(objectRow)), stateRow(e, scope));
     }
-    if (e.kind == ast::ExpressionKind::ElementSelect) {
+    // With calls of functions, an expression whose random variables are all
+    // arguments of one is a value of these arguments as a whole (18.5.11).
+    const bool calls = callsDesign(e);
+    const bool ofArguments = calls && !readsOutsideCalls(e, scope);
+    if (e.kind == ast::ExpressionKind::ElementSelect && !ofArguments) {
         const auto& select = e.as<ast::ElementSelectExpression>();
         if (sequenceArray(*select.value().type) && e.type->isIntegral()) {
             if (const auto name = constraintName(select.value(), scope);
@@ -1362,8 +1397,9 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
         });
         e.visit(iterators);
     }
-    if (!readsRandom(e, scope) && !iterated &&
-        (!loop || e.kind == ast::ExpressionKind::MemberAccess)) {
+    const bool state = !readsRandom(e, scope) && !iterated &&
+                       (!loop || e.kind == ast::ExpressionKind::MemberAccess);
+    if (calls ? ofArguments : state) {
         // Preserve a conditional choice inside, for example, a comparison
         // used as a guard. A snapshot of both arms would check an unused read.
         bool conditionalRead = false;
@@ -1382,8 +1418,10 @@ Row Lowerer::constraintRow(const ast::Expression& e, ConstraintScope& scope) {
                 });
             e.visit(findChoice);
         }
-        if (!conditionalRead) return stateRow(e, scope);
+        if (!conditionalRead) return calls ? constraintCallRow(e, scope) : stateRow(e, scope);
     }
+    if (const auto* call = e.as_if<ast::CallExpression>(); call != nullptr && !call->isSystemCall())
+        return constraintCallRow(e, scope);
     if (const auto name = constraintName(e, scope); name && name->random) {
         if (!sir::isIntegral(name->type) || name->type.width == 0)
             constraintUnsupported(sl, "a random variable of this type in an expression");

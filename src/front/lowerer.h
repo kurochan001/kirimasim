@@ -79,6 +79,19 @@ namespace kirimasim::front {
 
 namespace ast = slang::ast;
 
+/// Gives a table of bindings back as it was.
+template <class Table> class Restore {
+public:
+    explicit Restore(Table& table) : table_(table), previous_(table) {}
+    ~Restore() { table_ = std::move(previous_); }
+    Restore(const Restore&) = delete;
+    Restore& operator=(const Restore&) = delete;
+
+private:
+    Table& table_;
+    Table previous_;
+};
+
 /// Thrown after an "unsupported" error has been reported, to drop the
 /// procedure being lowered.
 struct Unsupported {};
@@ -546,6 +559,8 @@ public:
     void checkClassExecutionSupport();
     sir::VirtualSlotId virtualSlotOf(const ast::SubroutineSymbol& method);
     Val classReceiver(slang::SourceLocation sl);
+    /// Whether the body has a `this` that classReceiver gives.
+    bool hasClassReceiver() const;
     /// Evaluate a class-reference prefix without adding implicit sensitivity (6.3).
     Val lowerClassReference(const ast::Expression& expression);
     Val lowerClassNew(const ast::NewClassExpression& expression);
@@ -578,6 +593,7 @@ public:
     void noteRandomUnsupported(sir::ClassId owner, slang::SourceLocation sl, std::string what);
     /// The items of a class's blocks and its state fields, once.
     void ensureConstraintBlocks(sir::ClassId id);
+    static std::vector<const ast::Expression*> checkedAccesses(const ast::Expression& expr);
     struct StateField {
         const ast::Expression* expr;
         const ast::Symbol* thisVar;
@@ -611,6 +627,7 @@ public:
             ArgumentKind kind = ArgumentKind::State;
             std::uint32_t index = 0;
             std::uint32_t validIndex = sir::kNone;
+            std::optional<Val> value;  ///< One that is there already, without an expression.
         };
         std::vector<Argument> arguments;  ///< Inline, Variables: captured operands.
         std::uint32_t argumentCount = 0;
@@ -633,6 +650,8 @@ public:
             std::uint32_t loop;  ///< The number of its loop variable.
         };
         std::vector<Iteration> iterations;
+        /// The row of `this` for the functions of the constraints (18.5.11).
+        std::optional<sir::ConstraintExprId> receiver;
     };
     void captureArguments(const ConstraintScope& scope, const std::optional<Val>& object,
                           std::vector<sir::Operand>& operands, slang::SourceLocation sl);
@@ -685,6 +704,35 @@ public:
     sir::ConstraintExprId constraintRow(const ast::Expression& e, ConstraintScope& scope);
     sir::ConstraintExprId conditionRow(const ast::Expression& e, ConstraintScope& scope);
     sir::ConstraintExprId stateRow(const ast::Expression& e, ConstraintScope& scope);
+    /// An expression with a call of a function of the design (18.5.11,
+    /// lower_constraint_call.cpp), and what its function gets: the rows of its
+    /// inputs, after that of `this` if it is a method, and their expressions.
+    struct ConstraintFunction {
+        bool method = false;
+        std::vector<const ast::Expression*> inputs;
+        std::vector<sir::ConstraintExprId> operands;
+    };
+    static bool callsDesign(const ast::Expression& e);
+    /// Whether it reads a random variable that is no argument of one.
+    bool readsOutsideCalls(const ast::Expression& e, ConstraintScope& scope);
+    std::optional<sir::ConstraintExprId> constraintInput(const ast::Expression& e,
+                                                         ConstraintScope& scope);
+    std::optional<sir::ConstraintExprId> constraintReceiver(ConstraintScope& scope,
+                                                            slang::SourceLocation sl);
+    sir::ConstraintExprId constraintCallRow(const ast::Expression& e, ConstraintScope& scope);
+    sir::SubroutineId constraintFunction(const ast::Expression& e,
+                                         const ConstraintFunction& function,
+                                         std::span<const ast::Expression* const> checks, bool valid,
+                                         const ConstraintScope& scope);
+    sir::ConstraintExprId addConstraintRow(sir::ConstraintExpr row);
+    /// Whether an expression reads through a handle or an index, so that
+    /// there can be nothing to read (18.5.12).
+    static bool canBeInvalid(const ast::Expression& e);
+    /// One bit: whether what the expressions read through is there. A block
+    /// that is reached when it is not is `missing`.
+    Val accessesHold(std::span<const ast::Expression* const> checks, slang::SourceLocation sl);
+    void checkAccesses(std::span<const ast::Expression* const> checks, sir::BlockId missing,
+                       slang::SourceLocation sl);
     sir::ConstraintExprId stateFieldRow(const ast::Expression& e, ConstraintScope& scope,
                                         sir::Type type, std::optional<std::uint32_t> loopIndex,
                                         bool matchObject = false);
@@ -3720,10 +3768,11 @@ private:
     /// The same for the keys of associative arrays, which may have several
     /// parts (captureTarget).
     std::map<const ast::Expression*, std::vector<sir::Operand>> capturedKeys_;
-    /// The indices that an event control evaluates once, when it executes
-    /// (14.15): the watch reads a frame variable of the waiting body or,
-    /// for a detached watch, an input in its own frame.
-    std::map<const ast::Expression*, std::pair<sir::FrameVarId, sir::Type>> onceIndices_;
+    /// Expressions whose value a frame variable holds. The indices that an
+    /// event control evaluates once, when it executes (14.15): the watch reads
+    /// a frame variable of the waiting body or, for a detached watch, an input
+    /// in its own frame. And the inputs of a function that a constraint calls.
+    std::map<const ast::Expression*, std::pair<sir::FrameVarId, sir::Type>> heldValues_;
     /// The indices in `e` that are not constants, of selects of clocking
     /// inputs and inouts.
     std::vector<const ast::Expression*> clockvarIndices(const ast::Expression& e);

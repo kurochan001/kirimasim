@@ -12,6 +12,8 @@ namespace kirimasim::vm::detail {
 // A random input remains a solver expression. An invalid state read can be
 // masked by either operand of && or || (IEEE 1800-2023, Figure 18-3).
 // Array sizing can also defer a leaf until the second binding phase.
+inline constexpr const char* kInvalidAccess =
+    "a constraint reads through a null class handle or an invalid index";
 enum class GuardKind { False, True, Random, Invalid, Deferred, Fatal };
 struct GuardBinding {
     GuardKind kind;
@@ -64,13 +66,21 @@ bindGuardedOperation(const sir::Design& design, sir::ConstraintExprId id, Bind b
         const auto valid = bind(row.operands[1]);
         if (!valid) return {};
         if (!isKnown[*valid]) {
-            error = "a constraint snapshot's validity must be a state value";
-            return {};
+            // Known once the arguments of its function are (18.5.11).
+            const auto value = bind(row.operands[0]);
+            if (!value) return {};
+            ConstraintNode checked;
+            checked.kind = ConstraintNode::Kind::Operation;
+            checked.op = CO::CheckedState;
+            checked.width = row.type.width;
+            checked.isSigned = sir::isSigned(row.type);
+            checked.operands = {*value, *valid};
+            return node(std::move(checked));
         }
         if (values[*valid] == 0) {
             invalidAccess = true;
             unknownState = false;
-            error = "a constraint reads through a null class handle or an invalid index";
+            error = kInvalidAccess;
             return {};
         }
         return bind(row.operands[0]);

@@ -1258,6 +1258,14 @@ add_test(NAME cli/constraint_forms
         --kirimasim $<TARGET_FILE:kirimasim> ${constraint_form_options})
 set_tests_properties(cli/constraint_forms PROPERTIES LABELS Cli TIMEOUT 600)
 
+# IEEE 1800-2023 18.5.11: functions in constraints, with a model of the order.
+if(KIRIMASIM_WITH_Z3)
+    add_test(NAME cli/constraint_functions
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_constraint_function_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim>)
+    set_tests_properties(cli/constraint_functions PROPERTIES LABELS Cli TIMEOUT 600)
+endif()
+
 # IEEE 1800-2023 11.6.1, 11.8.2: the width and the sign of what a constraint
 # compares, computes and holds in a set.
 if(KIRIMASIM_WITH_Z3)

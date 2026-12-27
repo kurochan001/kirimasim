@@ -1472,6 +1472,85 @@ TEST(ClassSir, CyclicHistoriesHaveTheSizeOfTheirVariable) {
 }
 
 // The inline set of a call that names its variables (18.11).
+// The calls of functions (18.5.11; SIR_SPEC.md 5.11): each table is right
+// before the one change that the verifier must find.
+TEST(ClassSir, CallsInConstraintsNeedAFunctionOfTheirTypes) {
+    struct Calls {
+        RandomFixture f;
+        ConstraintExprId object{0}, call{0}, item{0};
+        SubroutineId function{0};
+        Calls() {
+            ConstraintExpr self;
+            self.kind = ConstraintExpr::Kind::Field;
+            self.type = classType(ClassId{4});
+            object = f.row(self);
+            Subroutine made;
+            made.name = "Other.$constraint";
+            made.kind = SubroutineKind::Function;
+            made.automatic = true;
+            made.returnType = u2(8);
+            made.loc = {0, 1, 1};
+            made.classOwner = ClassId{4};
+            made.classRole = ClassRole::Method;
+            made.params = {{"this", Direction::Input, classType(ClassId{4}), kNone, FrameVarId{0}},
+                           {"$input1", Direction::Input, u2(8), kNone, FrameVarId{1}}};
+            made.frame = {{"this", classType(ClassId{4})}, {"$input1", u2(8)}};
+            made.blocks.resize(1);
+            made.blocks[0].instrs = {effect(Op::Ret, {f.constant(u2(8), 7)})};
+            function = SubroutineId{static_cast<std::uint32_t>(f.d.subroutines.size())};
+            f.d.subroutines.push_back(std::move(made));
+            ConstraintExpr e;
+            e.kind = ConstraintExpr::Kind::Call;
+            e.type = u2(8);
+            e.operands = {object, ConstraintExprId{0}};
+            e.subroutine = function;
+            call = f.row(e);
+            ConstraintExpr equal;
+            equal.kind = ConstraintExpr::Kind::Operation;
+            equal.type = u2(1);
+            equal.op = ConstraintOp::Eq;
+            equal.operands = {ConstraintExprId{0}, call};
+            item = f.row(equal);
+            f.d.constraintSets[0].blocks[0].items = {{item}};
+        }
+        ConstraintExpr& row(ConstraintExprId id) { return f.d.constraintExprs[id.index()]; }
+        Subroutine& made() { return f.d.subroutines[function.index()]; }
+    };
+    {
+        Calls c;
+        ASSERT_EQ(errors(c.f.d), "");
+        const auto verified = verifyDesign(std::move(c.f.d));
+        if (!verified.verified) FAIL() << "the call did not verify";
+        const auto text = print1(*verified.verified);
+        if (!text) FAIL() << "cannot serialize the call";
+        EXPECT_NE(text->find("subroutine="), std::string::npos);
+    }
+    const auto broken = [](const char* message, auto change) {
+        Calls c;
+        change(c);
+        const auto found = errors(c.f.d);
+        EXPECT_NE(found.find(message), std::string::npos) << message << "\n" << found;
+    };
+    const char* types = "a call needs a function of its type whose inputs are its operands";
+    broken("a call needs a function", [](Calls& c) { c.row(c.call).subroutine = kNone; });
+    broken(types, [](Calls& c) { c.made().returnType = u2(9); });
+    broken(types, [](Calls& c) { c.made().kind = SubroutineKind::Task; });
+    broken(types, [](Calls& c) { c.row(c.call).operands.pop_back(); });
+    broken(types, [](Calls& c) { c.made().params[1].type = u2(9); });
+    broken(types, [](Calls& c) { c.made().params[1].dir = Direction::Output; });
+    broken("only a call has a function", [](Calls& c) { c.row(c.item).subroutine = c.function; });
+    broken("only a call has operands that are not integral",
+           [](Calls& c) { c.row(c.item).operands[1] = c.object; });
+    broken("the object of a block has a class type",
+           [](Calls& c) { c.row(c.object).type = u2(8); });
+    broken("the object of a block has a class of the block's", [](Calls& c) {
+        c.row(c.object).type = classType(ClassId{1});
+        c.made().params[0].type = c.made().frame[0].type = classType(ClassId{1});
+        c.made().classOwner = ClassId{1};
+    });
+    broken("needs an integral type", [](Calls& c) { c.row(c.call).type = Type(TypeKind::Real); });
+}
+
 TEST(ClassSir, NamedVariablesVerifyAndRoundTrip) {
     // Field 0 is not rand; the class's block and the domain read it.
     const auto named = [](RandomFixture& f, std::vector<ClassFieldId> fields) {

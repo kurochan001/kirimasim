@@ -177,6 +177,32 @@ std::uint64_t evaluateNode(const ConstraintProblem& p, std::uint32_t i,
     }
 }
 
+std::uint32_t appendConstraintNode(ConstraintProblem& problem, ConstraintNode n,
+                                   std::vector<bool>& isKnown, std::vector<std::uint64_t>& known,
+                                   bool fold) {
+    problem.nodes.push_back(std::move(n));
+    const auto at = static_cast<std::uint32_t>(problem.nodes.size() - 1);
+    const auto& made = problem.nodes[at];
+    bool value = made.kind == ConstraintNode::Kind::Constant;
+    if (made.kind == ConstraintNode::Kind::Operation) {
+        value = true;
+        for (const auto o : made.operands)
+            value = value && isKnown[o];
+    }
+    isKnown.push_back(value);
+    known.push_back(0);
+    if (value)
+        known[at] = made.kind == ConstraintNode::Kind::Constant ? made.value
+                                                                : evaluateNode(problem, at, known);
+    if (value && fold) {
+        auto& folded = problem.nodes[at];
+        folded.kind = ConstraintNode::Kind::Constant;
+        folded.value = known[at];
+        folded.operands.clear();
+    }
+    return at;
+}
+
 std::uint64_t uniformIndex(kernel::Rng& rng, std::uint64_t n) {
     // 2^64 mod n draws are rejected at the bottom of the range.
     const std::uint64_t threshold = (std::uint64_t{0} - n) % n;
@@ -458,10 +484,8 @@ std::optional<std::uint64_t> drawValue(const CycleMask& from, const CycleMask& w
 
 std::uint64_t chooseCyclic(CycleHistory& history, const CycleMask& domain,
                            const CycleMask& possible, kernel::Rng& rng) {
-    if (history.domain != domain) {
-        history.domain = domain;
-        history.used.assign(domain.size(), 0);
-    }
+    history.domain = domain;
+    if (history.used.empty()) history.used.assign(domain.size(), 0);
     // When every possible value is used, a new permutation begins.
     if (std::ranges::equal(possible, history.used,
                            [](auto from, auto used) { return (from & ~used) == 0; }))
@@ -481,10 +505,8 @@ std::uint64_t chooseCyclic(CycleHistory& history, const CycleMask& domain,
 template <class Ask>
 std::optional<std::uint64_t> searchCyclic(CycleHistory& history, std::uint32_t width, bool alone,
                                           kernel::Rng& rng, const Ask& ask) {
-    if (history.domain.empty()) {
-        history.domain = allValues(width);
-        history.used.assign(history.domain.size(), 0);
-    }
+    if (history.domain.empty()) history.domain = allValues(width);
+    if (history.used.empty()) history.used.assign(history.domain.size(), 0);
     auto without = history.used;
     for (bool renewed = false;;) {
         const auto value = drawValue(history.domain, without, rng);
@@ -1152,7 +1174,8 @@ std::string cycleConstraints(const ConstraintProblem& p) {
             put(n.value);
         } else {
             put(static_cast<unsigned>(n.op));
-            put(n.index);
+            // A call by its row: its number is one of this randomization.
+            put(n.kind == Kind::Call ? n.element : n.index);
             put(n.operands.size());
             for (const auto operand : n.operands)
                 put(operand);
@@ -1239,18 +1262,18 @@ ConstraintProblem part(const ConstraintProblem& p, const Group& g, std::vector<s
     return out;
 }
 
-}  // namespace
+/// The variables each item reads, and groups of variables that items join:
+/// independent groups are chosen apart, which keeps every legal combination
+/// alike (K7), each exactly when it is small; variables no item reads are
+/// drawn after them. An ordering between groups changes nothing (18.5.9);
+/// within a group, it counts with those it implies through other groups.
+struct Partition {
+    std::vector<bool> read;
+    std::vector<std::vector<std::uint32_t>> itemVariables;
+    std::vector<Group> groups;
+};
 
-Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solver* solver,
-              std::uint64_t exactCombinations) {
-    if (!sir::validConstraintOrdering(p.variables.size(), p.orders))
-        return {Choice::Status::CircularOrder, {}};
-    // The variables each item reads, and groups of variables that items
-    // join: independent groups are chosen apart, which keeps every legal
-    // combination alike (K7), each exactly when it is small; variables no
-    // item reads are drawn after them. An ordering between groups changes
-    // nothing (18.5.9); within a group, it counts with those it implies
-    // through other groups.
+Partition partition(const ConstraintProblem& p) {
     std::vector<std::uint32_t> group(p.variables.size());
     for (std::uint32_t v = 0; v < group.size(); ++v)
         group[v] = v;
@@ -1264,8 +1287,10 @@ Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solv
         b = find(b);
         if (a != b) group[std::max(a, b)] = std::min(a, b);
     };
-    std::vector<bool> read(p.variables.size(), false);
-    std::vector<std::vector<std::uint32_t>> itemVariables(p.items.size());
+    Partition result;
+    auto& [read, itemVariables, groups] = result;
+    read.assign(p.variables.size(), false);
+    itemVariables.resize(p.items.size());
     std::vector<std::size_t> seen(p.nodes.size(), p.items.size());
     for (std::size_t i = 0; i < p.items.size(); ++i) {
         std::vector<std::uint32_t> todo{p.items[i].node};
@@ -1283,25 +1308,7 @@ Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solv
             join(itemVariables[i][0], v);
         }
     }
-    Choice result;
-    // An item that reads no variable holds or not by itself.
-    std::vector<std::uint64_t> values;
-    {
-        bool constantItems = false;
-        for (std::size_t i = 0; i < p.items.size(); ++i)
-            constantItems = constantItems || itemVariables[i].empty();
-        if (constantItems) {
-            evaluate(p, std::vector<std::uint64_t>(p.variables.size(), 0), values);
-            for (std::size_t i = 0; i < p.items.size(); ++i)
-                if (itemVariables[i].empty() && !p.items[i].soft &&
-                    (values[p.items[i].node] & 1) == 0) {
-                    result.status = Choice::Status::Contradiction;
-                    return result;
-                }
-        }
-    }
-    result.values.assign(p.variables.size(), 0);
-    std::vector<Group> groups(p.variables.size());
+    groups.resize(p.variables.size());
     for (std::uint32_t v = 0; v < p.variables.size(); ++v)
         if (read[v]) groups[find(v)].variables.push_back(v);
     for (std::size_t i = 0; i < p.items.size(); ++i)
@@ -1324,18 +1331,59 @@ Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solv
             }
         }
     }
+    return result;
+}
 
+}  // namespace
+
+void bindCycles(const ConstraintProblem& p, std::span<const std::optional<std::uint64_t>> given) {
+    const auto open = [&](std::uint32_t v) {
+        return p.variables[v].cycle != nullptr && (v >= given.size() || !given[v]);
+    };
+    const auto split = partition(p);
+    std::vector<std::uint32_t> nodeNumbers(p.nodes.size(), sir::kNone);
+    std::vector<std::uint32_t> variableNumbers(p.variables.size());
+    for (const auto& g : split.groups) {
+        if (std::ranges::none_of(g.variables, open)) continue;
+        const auto description = cycleConstraints(part(p, g, nodeNumbers, variableNumbers));
+        for (const auto v : g.variables)
+            if (open(v)) bindCycle(*p.variables[v].cycle, description);
+    }
+    for (std::uint32_t v = 0; v < p.variables.size(); ++v)
+        if (!split.read[v] && open(v)) bindCycle(*p.variables[v].cycle, {});
+}
+
+Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solver* solver,
+              std::uint64_t exactCombinations) {
+    if (!sir::validConstraintOrdering(p.variables.size(), p.orders))
+        return {Choice::Status::CircularOrder, {}};
+    const auto split = partition(p);
+    const auto& [read, itemVariables, groups] = split;
+    if (!p.cyclesBound) bindCycles(p);
+    Choice result;
+    // An item that reads no variable holds or not by itself.
+    std::vector<std::uint64_t> values;
+    {
+        bool constantItems = false;
+        for (std::size_t i = 0; i < p.items.size(); ++i)
+            constantItems = constantItems || itemVariables[i].empty();
+        if (constantItems) {
+            evaluate(p, std::vector<std::uint64_t>(p.variables.size(), 0), values);
+            for (std::size_t i = 0; i < p.items.size(); ++i)
+                if (itemVariables[i].empty() && !p.items[i].soft &&
+                    (values[p.items[i].node] & 1) == 0) {
+                    result.status = Choice::Status::Contradiction;
+                    return result;
+                }
+        }
+    }
+    result.values.assign(p.variables.size(), 0);
     std::vector<std::uint32_t> nodeNumbers(p.nodes.size(), sir::kNone);
     std::vector<std::uint32_t> variableNumbers(p.variables.size());
     for (const auto& g : groups) {
         const auto& members = g.variables;
         if (members.empty()) continue;
         const auto sub = part(p, g, nodeNumbers, variableNumbers);
-        if (std::ranges::any_of(sub.variables, [](const auto& v) { return v.cycle != nullptr; })) {
-            const auto description = cycleConstraints(sub);
-            for (const auto& v : sub.variables)
-                if (v.cycle) bindCycle(*v.cycle, description);
-        }
         std::vector<std::uint64_t> chosen;
         if (combinations(sub) <= exactCombinations) {
             const auto exact = chooseExact(sub, rng);
@@ -1388,7 +1436,6 @@ Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solv
         if (read[v]) continue;
         const auto& var = p.variables[v];
         if (var.cycle) {
-            bindCycle(*var.cycle, {});
             const auto all = allValues(var.width);
             result.values[v] = chooseCyclic(*var.cycle, all, all, rng);
             continue;

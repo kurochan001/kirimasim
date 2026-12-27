@@ -1363,9 +1363,12 @@ struct ConstraintExpr {
         Element,    ///< array element at index operands[0]; optional state presence bit operands[1]
         Loop,       ///< loop variable `index` of the item's loops, outermost first (int)
         Reduce,  ///< `op` over operands[0] for each element of `path`, as Loop `index` (18.5.7.2)
+        Call,    ///< the value that `subroutine` returns for `operands` (18.5.11)
     };
     Kind kind = Kind::Constant;
-    Type type;  ///< Integral; a condition is u2<1>.
+    /// Integral; a condition is u2<1>. An operand of a Call can have another
+    /// type: an Argument, or the object of the block, a Field with no path.
+    Type type;
     ConstId constant = kNone;
     std::vector<ClassFieldId> path;  ///< `rand` handle fields followed, then the field.
     std::uint32_t index = 0;         ///< A variable or argument number; Extract's low bit.
@@ -1375,6 +1378,7 @@ struct ConstraintExpr {
     /// Dist: per item, 1 for `:/`, 0 for `:=`, and 2 for `default :/`, whose
     /// range is the whole type and holds the values that no other item has.
     std::vector<std::uint32_t> spread;
+    SubroutineId subroutine = kNone;  ///< Call: a function of input arguments.
 };
 
 /// An item of a constraint block: a condition, soft or not; among soft

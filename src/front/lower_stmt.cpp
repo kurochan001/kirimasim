@@ -1322,7 +1322,7 @@ sir::SubroutineId Lowerer::watchOf(const ast::Expression& e, slang::SourceLocati
     // 14.15: evaluate each clockvar index once at registration. A
     // suspended body owns its frame. A detached event must instead
     // own the values and supply them to each invocation of the watch.
-    decltype(onceIndices_) once;
+    decltype(heldValues_) once;
     for (const auto* index : indices) {
         const Val v = lowerExpr(*index);
         if (detached) {
@@ -1345,15 +1345,15 @@ sir::SubroutineId Lowerer::watchOf(const ast::Expression& e, slang::SourceLocati
                 once[indices[i]] = {var, type};
             }
         }
-        onceIndices_.swap(once);
+        heldValues_.swap(once);
         try {
             Val result = lowerExpr(e);
             if (sir::isClass(result.type)) result = emit(Op::ObjectId, type, {result.op}, sl);
             if (e.type->isFloating()) result = watchedReal(result, sl);
-            onceIndices_.swap(once);
+            heldValues_.swap(once);
             return result;
         } catch (...) {
-            onceIndices_.swap(once);
+            heldValues_.swap(once);
             throw;
         }
     });

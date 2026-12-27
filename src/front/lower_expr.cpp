@@ -1237,8 +1237,8 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
     checkStack(sl);
     if (!substitutions_.empty())
         if (const auto it = substitutions_.find(&e); it != substitutions_.end()) return it->second;
-    if (!onceIndices_.empty())
-        if (const auto it = onceIndices_.find(&e); it != onceIndices_.end())
+    if (!heldValues_.empty())
+        if (const auto it = heldValues_.find(&e); it != heldValues_.end())
             return emit(Op::Fload, it->second.second, {Operand::frame(it->second.first)}, sl);
     if (!capturedCasts_.empty())
         if (const auto it = capturedCasts_.find(&e); it != capturedCasts_.end()) {

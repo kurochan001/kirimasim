@@ -586,6 +586,14 @@ void Lowerer::fillVirtualTable(std::size_t c, std::size_t from, std::size_t to) 
     }
 }
 
+bool Lowerer::hasClassReceiver() const {
+    if (b_.defaultReceiver != nullptr || b_.coverageReceiver) return true;
+    if (b_.classReceiverSymbol != nullptr && findFrameVar(*b_.classReceiverSymbol)) return true;
+    if (!b_.isSub) return false;
+    const auto& body = design_.subroutine(b_.sub);
+    return body.classOwner != sir::kNone && body.classRole != sir::ClassRole::StaticMethod;
+}
+
 Val Lowerer::classReceiver(slang::SourceLocation sl) {
     if (b_.defaultReceiver) return *b_.defaultReceiver;
     if (b_.coverageReceiver) {
@@ -596,9 +604,7 @@ Val Lowerer::classReceiver(slang::SourceLocation sl) {
         if (const auto found = findFrameVar(*b_.classReceiverSymbol))
             return emit(Op::Fload, frameVar(*found).type, {Operand::frame(*found)}, sl);
     }
-    if (!b_.isSub || design_.subroutine(b_.sub).classOwner == sir::kNone ||
-        design_.subroutine(b_.sub).classRole == sir::ClassRole::StaticMethod)
-        unsupported(sl, "instance class property outside a method");
+    if (!hasClassReceiver()) unsupported(sl, "instance class property outside a method");
     const auto& parameter = design_.subroutine(b_.sub).params[0];
     return emit(Op::Fload, parameter.type, {Operand::frame(parameter.frameVar)}, sl);
 }

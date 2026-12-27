@@ -5,6 +5,7 @@
 #include "kirimasim/sir/dpi.h"
 #include "ordinary_reference.h"
 
+#include "constraint_calls.h"
 #include "constraint_guard.h"
 #include "constraint_problem.h"
 #include "dpi_call_storage.h"
@@ -109,34 +110,6 @@ W4 constantChunk(const sir::Constant& c, std::size_t k) {
     return {k < c.aWords.size() ? c.aWords[k] : 0, k < c.bWords.size() ? c.bWords[k] : 0};
 }
 
-// Track the known operands while binding. Class constraints also fold state
-// nodes in place as before; variable constraints keep their original graph.
-std::uint32_t appendConstraintNode(detail::ConstraintProblem& problem, detail::ConstraintNode n,
-                                   std::vector<bool>& isKnown, std::vector<std::uint64_t>& known,
-                                   bool fold) {
-    problem.nodes.push_back(std::move(n));
-    const auto at = static_cast<std::uint32_t>(problem.nodes.size() - 1);
-    const auto& made = problem.nodes[at];
-    bool value = made.kind == detail::ConstraintNode::Kind::Constant;
-    if (made.kind == detail::ConstraintNode::Kind::Operation) {
-        value = true;
-        for (const auto o : made.operands)
-            value = value && isKnown[o];
-    }
-    isKnown.push_back(value);
-    known.push_back(0);
-    if (value)
-        known[at] = made.kind == detail::ConstraintNode::Kind::Constant
-                        ? made.value
-                        : detail::evaluateNode(problem, at, known);
-    if (value && fold) {
-        auto& folded = problem.nodes[at];
-        folded.kind = detail::ConstraintNode::Kind::Constant;
-        folded.value = known[at];
-        folded.operands.clear();
-    }
-    return at;
-}
 struct StorageFailure {
     kernel::ActivationError error;
 };
@@ -7459,12 +7432,12 @@ private:
                         break;
                     }
                     case Op::Randomize: {
-                        const Exit e = randomizeObject(f, in);
+                        const Exit e = randomizeObject(f, in, steps);
                         if (e != Exit::Ret) return e;
                         break;
                     }
                     case Op::RandomizeVars: {
-                        const Exit e = randomizeVariables(f, p, in);
+                        const Exit e = randomizeVariables(f, p, in, steps);
                         if (e != Exit::Ret) return e;
                         break;
                     }
@@ -8341,6 +8314,76 @@ private:
     static constexpr std::uint64_t kMaxRandomSize = 65536;
     static constexpr std::uint64_t kExactSizeCombinations = std::uint64_t{1} << 17;
 
+    /// A call of a function in a constraint (18.5.11): its row, the object
+    /// whose block it is in, and the indices of the loops around it.
+    struct ConstraintCall {
+        sir::ConstraintExprId row{sir::kNone};
+        kernel::ObjectToken object{};
+        std::uint64_t identity = 0;
+        std::vector<std::int64_t> loops;
+    };
+    /// The calls of one randomization, each made once for the same arguments.
+    struct ConstraintCalls {
+        std::vector<ConstraintCall> calls;
+        std::map<std::tuple<std::uint64_t, std::uint32_t, std::vector<std::int64_t>,
+                            std::vector<std::uint64_t>>,
+                 std::uint64_t>
+            values;
+        std::size_t first = 0;     ///< The instruction's operand for argument 0.
+        Exit stopped = Exit::Ret;  ///< How a call ended that did not return.
+        bool unknown = false;      ///< A call returned x or z bits.
+        bool invalid = false;      ///< A constraint reads through a null handle or bad index.
+    };
+    /// Whether an operand of a call is a value of the solver: the others are
+    /// values of the caller, and the object of the block.
+    bool solverOperand(sir::ConstraintExprId id) const {
+        const auto& row = d_.constraintExprs[id.index()];
+        using RK = sir::ConstraintExpr::Kind;
+        return row.kind != RK::Argument && (row.kind != RK::Field || !row.path.empty());
+    }
+    std::optional<std::uint64_t> callConstraintFunction(Frame& f, const sir::Instr& in,
+                                                        ConstraintCalls& calls,
+                                                        const ConstraintCall& call,
+                                                        std::span<const std::uint64_t> arguments,
+                                                        std::uint64_t& steps) {
+        const auto& row = d_.constraintExprs[call.row.index()];
+        auto key = std::make_tuple(call.identity, call.row.index(), call.loops,
+                                   std::vector<std::uint64_t>(arguments.begin(), arguments.end()));
+        if (const auto found = calls.values.find(key); found != calls.values.end())
+            return found->second;
+        std::vector<std::vector<W4>> args;
+        std::size_t next = 0;
+        for (const auto operand : row.operands) {
+            const auto& o = d_.constraintExprs[operand.index()];
+            if (solverOperand(operand)) {
+                args.push_back({W4{arguments[next++], 0}});
+            } else if (o.kind == sir::ConstraintExpr::Kind::Argument) {
+                args.push_back(chunks(in.operands[calls.first + o.index]));
+            } else {
+                const auto object = detail::objectValue(heap_, o.type, call.object);
+                if (!objectStatus(f, in, object.error)) {
+                    calls.stopped = Exit::Error;
+                    return std::nullopt;
+                }
+                args.push_back({object.value});
+            }
+        }
+        W4 result{0, 0};
+        // The objects gathered for the choice stay while the function runs.
+        const CollectionHold hold{*this};
+        const Exit e = callWith(f, in, row.subroutine, args, steps, &result);
+        if (e != Exit::Ret) {
+            calls.stopped = e;
+            return std::nullopt;
+        }
+        if (result.b != 0) {
+            calls.unknown = true;
+            return std::nullopt;
+        }
+        calls.values.emplace(std::move(key), result.a);
+        return result.a;
+    }
+
     /// randomize (SIR_SPEC.md 5.11; RANDOMIZE_SPEC.md): the sets of the
     /// object's dynamic class chain and of the objects of its active rand
     /// handles and arrays of handles, with the inline set, bound into
@@ -8352,7 +8395,7 @@ private:
     /// object's generator; only then are the arrays resized (18.4) and the
     /// values written. When the constraints cannot be met the result is 0
     /// and nothing is written (K5).
-    Exit randomizeObject(Frame& f, const sir::Instr& in) {
+    Exit randomizeObject(Frame& f, const sir::Instr& in, std::uint64_t& steps) {
         const auto& ops = in.operands;
         const auto root = detail::localObject(heap_, typeOf(ops[1]), value(ops[1]));
         if (!objectStatus(f, in, root.error)) return Exit::Error;
@@ -8476,6 +8519,8 @@ private:
             }
             return currentSize(o, id, n);
         };
+        ConstraintCalls calls;
+        calls.first = 2;
         // The variables that the call names, if it does (18.11).
         const auto inlineId = sir::ConstraintSetId{ops[0].id};
         const auto* const named = inlineId != sir::kNone && d_.constraintSets[ops[0].id].named
@@ -8692,7 +8737,7 @@ private:
                     }
                 }
             const auto node = [&](detail::ConstraintNode n) {
-                return appendConstraintNode(problem, std::move(n), isKnown, known, true);
+                return detail::appendConstraintNode(problem, std::move(n), isKnown, known, true);
             };
             const auto constantNode = [&](sir::Type type, std::uint64_t v) {
                 detail::ConstraintNode n;
@@ -8949,6 +8994,37 @@ private:
                         break;
                     }
                     case RK::Slot: error = "a slot in a constraint"; return std::nullopt;
+                    case RK::Call: {
+                        // 18.5.11: called now for values of the state, and
+                        // for random variables once they are chosen.
+                        detail::ConstraintNode n;
+                        n.kind = detail::ConstraintNode::Kind::Call;
+                        n.width = row.type.width;
+                        n.isSigned = sir::isSigned(row.type);
+                        std::vector<std::uint64_t> arguments;
+                        bool all = true;
+                        for (const auto operand : row.operands) {
+                            if (!solverOperand(operand)) continue;
+                            const auto o = self(self, context, identity, operand, loops);
+                            if (!o) return std::nullopt;
+                            n.operands.push_back(*o);
+                            all = all && isKnown[*o];
+                            arguments.push_back(known[*o]);
+                        }
+                        ConstraintCall call{id, context, identity, loops};
+                        if (all) {
+                            const auto v =
+                                callConstraintFunction(f, in, calls, call, arguments, steps);
+                            if (!v) return std::nullopt;
+                            made = constantNode(row.type, *v);
+                            break;
+                        }
+                        n.index = static_cast<std::uint32_t>(calls.calls.size());
+                        n.element = id.index();
+                        calls.calls.push_back(std::move(call));
+                        made = node(std::move(n));
+                        break;
+                    }
                     case RK::Operation: {
                         if (detail::isGuardedOperation(row.op)) {
                             const auto child = [&](sir::ConstraintExprId operand) {
@@ -9265,16 +9341,21 @@ private:
             return true;
         };
         const auto failed = [&]() {
+            if (const auto ended = endedByCall(f, in, calls)) return *ended;
             if (failedGuard) return invalidGuardFailure(f, in, "randomize()");
             if (error.empty()) return Exit::Error;  // Reported by the heap.
             if (invalidAccess && !unknownState) return evaluationFailure(f, in, error);
             designError(f, in, error);
             return Exit::Error;
         };
-        const auto chooseOrReport = [&](const detail::ConstraintProblem& problem, kernel::Rng& rng,
-                                        std::uint64_t exact,
-                                        std::optional<std::vector<std::uint64_t>>& chosen) {
-            auto choice = detail::choose(problem, rng, options_.solver, exact);
+        const auto report = [&](detail::Choice& choice,
+                                std::optional<std::vector<std::uint64_t>>& chosen) {
+            if (choice.status == detail::Choice::Status::CircularCalls) {
+                designError(f, in,
+                            "circular ordering of the variables that functions in constraints "
+                            "read, in randomize() (18.5.11)");
+                return false;
+            }
             if (choice.status == detail::Choice::Status::CircularOrder) {
                 designError(f, in, "circular solve-before ordering in randomize()");
                 return false;
@@ -9293,59 +9374,153 @@ private:
             if (choice.status == detail::Choice::Status::Chosen) chosen = std::move(choice.values);
             return true;
         };
+        const auto chooseOrReport = [&](const detail::ConstraintProblem& problem, kernel::Rng& rng,
+                                        std::uint64_t exact,
+                                        std::optional<std::vector<std::uint64_t>>& chosen) {
+            auto choice = detail::choose(problem, rng, options_.solver, exact);
+            return report(choice, chosen);
+        };
         kernel::Rng rng{rootInfo.value.randomState};
+        // The choice of a problem that calls functions (18.5.11), one set of
+        // its variables after the other. A call that did not return is in
+        // `calls`; `prepare` reports what ends the choice itself.
+        const auto chooseInSets =
+            [&](const detail::ConstraintProblem& problem, detail::CallSets& sets,
+                const std::vector<std::optional<std::uint64_t>>& given, std::uint64_t exact,
+                std::optional<std::vector<std::uint64_t>>& chosen, auto prepare) {
+                auto choice = detail::chooseSets(
+                    problem, sets, given, rng, options_.solver, exact,
+                    [&](std::uint32_t n, std::span<const std::uint64_t> arguments) {
+                        return callConstraintFunction(
+                            f, in, calls, calls.calls[problem.nodes[n].index], arguments, steps);
+                    },
+                    prepare);
+                calls.invalid = sets.invalid();
+                if (choice.status == detail::Choice::Status::Stopped) return false;
+                return report(choice, chosen);
+            };
+        const auto stopped = [&] { return endedByCall(f, in, calls).value_or(Exit::Error); };
+        // The permutations of the randc variables of a problem (18.4.2), and
+        // their storage once the call has succeeded.
+        const auto readCycles = [&](detail::ConstraintProblem& problem,
+                                    const std::vector<Variable>& variables,
+                                    std::vector<detail::CycleHistory>& cycles) {
+            for (std::size_t v = 0; v < variables.size(); ++v) {
+                const auto& var = variables[v];
+                if (var.cycleField == sir::kNone) continue;
+                if (cycles.empty()) cycles.resize(variables.size());
+                std::vector<W4> stored;
+                const sir::ClassFieldId storage{var.field.declaring, var.cycleField};
+                if (!words(var.object, storage, stored)) return false;
+                if (isContainer(fieldOf(storage).type)) {
+                    // More than eight bits: one element, made at the first draw.
+                    const kernel::ContainerToken token{stored[0].a};
+                    const auto t = heapType(fieldOf(storage));
+                    const auto made = heap_.size(t, token);
+                    if (!heapStatus(f, in, made.status)) return false;
+                    stored.assign(made.value * chunksOf(elementType(fieldOf(storage))), {});
+                    if (made.value != 0 && !heapStatus(f, in, heap_.read(t, token, 0, stored)))
+                        return false;
+                }
+                for (std::size_t i = 0; i < stored.size(); ++i)
+                    (i < stored.size() / 2 ? cycles[v].used : cycles[v].domain)
+                        .push_back(stored[i].a);
+                if (!words(var.object, {var.field.declaring, var.cycleField + 1}, stored))
+                    return false;
+                cycles[v].constraints = strings_.get(stored[0].a);
+                problem.variables[v].cycle = &cycles[v];
+            }
+            return true;
+        };
         Gathered g;
         if (!gather(g)) return Exit::Error;
         std::optional<std::vector<std::uint64_t>> chosen;
         bool contradiction = false;
+        // The variables that functions of the first phase order before a size:
+        // chosen there, and values of the state in the second.
+        std::vector<Variable> earlyVariables;
+        std::vector<detail::CycleHistory> earlyCycles;
+        std::vector<std::pair<std::size_t, std::uint64_t>> early;
         // The first phase: the sizes (18.5.7.1).
         {
             detail::ConstraintProblem problem;
-            std::vector<Variable> variables;
             std::vector<Size> sized;
-            if (!build(true, g, problem, variables, sized)) return failed();
+            if (!build(true, g, problem, earlyVariables, sized)) return failed();
             if (!sized.empty()) {
-                for (const auto& s : sized)
-                    detail::prepareSizeDomain(problem, s.variable, kMaxRandomSize);
                 // A size that may pass the bound is an error (RANDOMIZE_SPEC).
-                for (const auto& s : sized) {
-                    if (problem.variables[s.variable].limit <= kMaxRandomSize + 1) continue;
-                    auto beyond = problem;
-                    for (auto& item : beyond.items)
-                        ++item.rank;
-                    detail::ConstraintNode var;
-                    var.kind = detail::ConstraintNode::Kind::Variable;
-                    var.width = 32;
-                    var.variable = s.variable;
-                    beyond.nodes.push_back(var);
-                    detail::ConstraintNode bound;
-                    bound.width = 32;
-                    bound.value = kMaxRandomSize;
-                    beyond.nodes.push_back(bound);
-                    detail::ConstraintNode gt;
-                    gt.kind = detail::ConstraintNode::Kind::Operation;
-                    gt.op = sir::ConstraintOp::Gt;
-                    gt.width = 1;
-                    gt.operands = {static_cast<std::uint32_t>(beyond.nodes.size() - 2),
-                                   static_cast<std::uint32_t>(beyond.nodes.size() - 1)};
-                    beyond.nodes.push_back(gt);
-                    beyond.items.push_back(
-                        {static_cast<std::uint32_t>(beyond.nodes.size() - 1), true, 0});
-                    kernel::Rng probe = rng;
-                    std::optional<std::vector<std::uint64_t>> over;
-                    if (!chooseOrReport(beyond, probe, kExactSizeCombinations, over))
+                const auto bounded = [&](detail::ConstraintProblem& problem,
+                                         const std::vector<Size>& sized) {
+                    for (const auto& s : sized)
+                        detail::prepareSizeDomain(problem, s.variable, kMaxRandomSize);
+                    for (const auto& s : sized) {
+                        if (problem.variables[s.variable].limit <= kMaxRandomSize + 1) continue;
+                        auto beyond = problem;
+                        for (auto& item : beyond.items)
+                            ++item.rank;
+                        detail::ConstraintNode var;
+                        var.kind = detail::ConstraintNode::Kind::Variable;
+                        var.width = 32;
+                        var.variable = s.variable;
+                        beyond.nodes.push_back(var);
+                        detail::ConstraintNode bound;
+                        bound.width = 32;
+                        bound.value = kMaxRandomSize;
+                        beyond.nodes.push_back(bound);
+                        detail::ConstraintNode gt;
+                        gt.kind = detail::ConstraintNode::Kind::Operation;
+                        gt.op = sir::ConstraintOp::Gt;
+                        gt.width = 1;
+                        gt.operands = {static_cast<std::uint32_t>(beyond.nodes.size() - 2),
+                                       static_cast<std::uint32_t>(beyond.nodes.size() - 1)};
+                        beyond.nodes.push_back(gt);
+                        beyond.items.push_back(
+                            {static_cast<std::uint32_t>(beyond.nodes.size() - 1), true, 0});
+                        kernel::Rng probe = rng;
+                        std::optional<std::vector<std::uint64_t>> over;
+                        if (!chooseOrReport(beyond, probe, kExactSizeCombinations, over))
+                            return false;
+                        if (over && (*over)[s.variable] > kMaxRandomSize) {
+                            designError(f, in,
+                                        "randomize() may choose a size above " +
+                                            std::to_string(kMaxRandomSize) + " for the array " +
+                                            fieldOf(s.array.field).name +
+                                            " [kirima-randomize-size]");
+                            return false;
+                        }
+                    }
+                    return true;
+                };
+                std::optional<std::vector<std::uint64_t>> first;
+                if (!detail::hasCalls(problem)) {
+                    if (!bounded(problem, sized) ||
+                        !chooseOrReport(problem, rng, kExactSizeCombinations, first))
                         return Exit::Error;
-                    if (over && (*over)[s.variable] > kMaxRandomSize) {
-                        designError(f, in,
-                                    "randomize() may choose a size above " +
-                                        std::to_string(kMaxRandomSize) + " for the array " +
-                                        fieldOf(s.array.field).name + " [kirima-randomize-size]");
-                        return Exit::Error;
+                } else {
+                    if (!readCycles(problem, earlyVariables, earlyCycles)) return Exit::Error;
+                    detail::CallSets sets(problem, {});
+                    const auto prepare = [&](detail::ConstraintProblem& set,
+                                             const std::vector<std::uint32_t>& numbers) {
+                        std::vector<Size> own;
+                        for (auto s : sized) {
+                            const auto at = std::ranges::lower_bound(numbers, s.variable);
+                            if (at == numbers.end() || *at != s.variable) continue;
+                            s.variable = static_cast<std::uint32_t>(at - numbers.begin());
+                            own.push_back(s);
+                        }
+                        return bounded(set, own);
+                    };
+                    if (!chooseInSets(problem, sets, {}, kExactSizeCombinations, first, prepare))
+                        return stopped();
+                    if (first) {
+                        auto last = sets.top();
+                        for (const auto& s : sized)
+                            last = std::min(last, sets.setOf(s.variable));
+                        for (std::size_t v = 0; v < earlyVariables.size(); ++v)
+                            if (earlyVariables[v].element != -2 &&
+                                sets.setOf(static_cast<std::uint32_t>(v)) > last)
+                                early.emplace_back(v, (*first)[v]);
                     }
                 }
-                std::optional<std::vector<std::uint64_t>> first;
-                if (!chooseOrReport(problem, rng, kExactSizeCombinations, first))
-                    return Exit::Error;
                 if (!first) {
                     contradiction = true;
                 } else {
@@ -9363,33 +9538,25 @@ private:
         std::vector<detail::CycleHistory> cycles;
         if (!contradiction) {
             if (!build(false, g, problem, variables, unused)) return failed();
-            for (std::size_t v = 0; v < variables.size(); ++v) {
-                const auto& var = variables[v];
-                if (var.cycleField == sir::kNone) continue;
-                if (cycles.empty()) cycles.resize(variables.size());
-                std::vector<W4> stored;
-                const sir::ClassFieldId storage{var.field.declaring, var.cycleField};
-                if (!words(var.object, storage, stored)) return Exit::Error;
-                if (isContainer(fieldOf(storage).type)) {
-                    // More than eight bits: one element, made at the first draw.
-                    const kernel::ContainerToken token{stored[0].a};
-                    const auto t = heapType(fieldOf(storage));
-                    const auto made = heap_.size(t, token);
-                    if (!heapStatus(f, in, made.status)) return Exit::Error;
-                    stored.assign(made.value * chunksOf(elementType(fieldOf(storage))), {});
-                    if (made.value != 0 && !heapStatus(f, in, heap_.read(t, token, 0, stored)))
-                        return Exit::Error;
+            if (!readCycles(problem, variables, cycles)) return Exit::Error;
+            std::vector<std::optional<std::uint64_t>> given(early.empty() ? 0 : variables.size());
+            for (const auto& [v, value] : early)
+                for (std::size_t k = 0; k < variables.size(); ++k) {
+                    if (!(variables[k].object == earlyVariables[v].object) ||
+                        variables[k].field != earlyVariables[v].field || variables[k].element != -1)
+                        continue;
+                    given[k] = value;
+                    if (!cycles.empty()) cycles[k] = earlyCycles[v];
                 }
-                for (std::size_t i = 0; i < stored.size(); ++i)
-                    (i < stored.size() / 2 ? cycles[v].used : cycles[v].domain)
-                        .push_back(stored[i].a);
-                if (!words(var.object, {var.field.declaring, var.cycleField + 1}, stored))
+            if (!detail::hasCalls(problem) && given.empty()) {
+                if (!chooseOrReport(problem, rng, std::uint64_t{1} << detail::kExactBits, chosen))
                     return Exit::Error;
-                cycles[v].constraints = strings_.get(stored[0].a);
-                problem.variables[v].cycle = &cycles[v];
+            } else {
+                detail::CallSets sets(problem, given);
+                if (!chooseInSets(problem, sets, given, std::uint64_t{1} << detail::kExactBits,
+                                  chosen, [](auto&, const auto&) { return true; }))
+                    return stopped();
             }
-            if (!chooseOrReport(problem, rng, std::uint64_t{1} << detail::kExactBits, chosen))
-                return Exit::Error;
         }
         if (!objectStatus(f, in, heap_.setObjectRandomState(root.value, rng.state)))
             return Exit::Error;
@@ -9515,6 +9682,17 @@ private:
         return Exit::Ret;
     }
 
+    /// How a function of a constraint ended the call of randomize(), if one did.
+    std::optional<Exit> endedByCall(Frame& f, const sir::Instr& in, const ConstraintCalls& calls) {
+        if (calls.stopped != Exit::Ret) return calls.stopped;
+        if (calls.invalid) return evaluationFailure(f, in, detail::kInvalidAccess);
+        if (!calls.unknown) return std::nullopt;
+        designError(f, in,
+                    "a function in a constraint returned a value with x or z bits (18.3) "
+                    "[kirima-constraint-unknown]");
+        return Exit::Error;
+    }
+
     Exit invalidGuardFailure(Frame& f, const sir::Instr& in, std::string_view call) {
         return evaluationFailure(f, in, std::string(call) + " cannot evaluate a constraint guard");
     }
@@ -9540,7 +9718,8 @@ private:
     /// randomize() chooses, from the process's generator; each is written
     /// through its reference as a store through it is. There is no object,
     /// and no pre_randomize or post_randomize.
-    Exit randomizeVariables(Frame& f, const sir::Process& p, const sir::Instr& in) {
+    Exit randomizeVariables(Frame& f, const sir::Process& p, const sir::Instr& in,
+                            std::uint64_t& steps) {
         const auto& ops = in.operands;
         const auto& set = d_.constraintSets[ops[0].id];
         const std::size_t first = 1 + set.references;
@@ -9552,12 +9731,14 @@ private:
         for (const auto t : set.variableTypes)
             problem.variables.push_back({t.width, sir::isSigned(t)});
         std::string error;
+        ConstraintCalls calls;
+        calls.first = first;
         std::map<std::uint32_t, std::uint32_t> bound;
         bool invalidAccess = false, failedGuard = false, deferred = false, unknownState = false;
         std::vector<bool> isKnown;
         std::vector<std::uint64_t> known;
         const auto node = [&](detail::ConstraintNode n) {
-            return appendConstraintNode(problem, std::move(n), isKnown, known, false);
+            return detail::appendConstraintNode(problem, std::move(n), isKnown, known, false);
         };
         const auto bind = [&](auto& self,
                               sir::ConstraintExprId id) -> std::optional<std::uint32_t> {
@@ -9614,6 +9795,31 @@ private:
                         n.operands.push_back(*o);
                     }
                     break;
+                case RK::Call: {
+                    n.kind = detail::ConstraintNode::Kind::Call;
+                    std::vector<std::uint64_t> arguments;
+                    bool all = true;
+                    for (const auto operand : row.operands) {
+                        if (!solverOperand(operand)) continue;
+                        const auto o = self(self, operand);
+                        if (!o) return std::nullopt;
+                        n.operands.push_back(*o);
+                        all = all && isKnown[*o];
+                        arguments.push_back(known[*o]);
+                    }
+                    ConstraintCall call{.row = id};
+                    if (all) {
+                        const auto v = callConstraintFunction(f, in, calls, call, arguments, steps);
+                        if (!v) return std::nullopt;
+                        n.kind = detail::ConstraintNode::Kind::Constant;
+                        n.operands.clear();
+                        n.value = *v;
+                    } else {
+                        n.index = static_cast<std::uint32_t>(calls.calls.size());
+                        calls.calls.push_back(std::move(call));
+                    }
+                    break;
+                }
                 default: error = "this row in std::randomize"; return std::nullopt;
             }
             const auto made = node(std::move(n));
@@ -9683,12 +9889,35 @@ private:
                 problem.orders.push_back({problem.nodes[*a].variable, problem.nodes[*b].variable});
         }
         if (!ok) {
+            if (const auto ended = endedByCall(f, in, calls)) return *ended;
             if (failedGuard) return invalidGuardFailure(f, in, "std::randomize()");
             if (invalidAccess && !unknownState) return evaluationFailure(f, in, error);
             designError(f, in, error);
             return Exit::Error;
         }
-        auto choice = detail::choose(problem, rngOf(f), options_.solver);
+        detail::Choice choice;
+        if (!detail::hasCalls(problem)) {
+            choice = detail::choose(problem, rngOf(f), options_.solver);
+        } else {
+            detail::CallSets sets(problem, {});
+            choice = detail::chooseSets(
+                problem, sets, {}, rngOf(f), options_.solver,
+                std::uint64_t{1} << detail::kExactBits,
+                [&](std::uint32_t n, std::span<const std::uint64_t> arguments) {
+                    return callConstraintFunction(f, in, calls, calls.calls[problem.nodes[n].index],
+                                                  arguments, steps);
+                },
+                [](auto&, const auto&) { return true; });
+            calls.invalid = sets.invalid();
+        }
+        if (choice.status == detail::Choice::Status::Stopped)
+            return endedByCall(f, in, calls).value_or(Exit::Error);
+        if (choice.status == detail::Choice::Status::CircularCalls) {
+            designError(f, in,
+                        "circular ordering of the variables that functions in constraints read, "
+                        "in std::randomize() (18.5.11)");
+            return Exit::Error;
+        }
         if (choice.status == detail::Choice::Status::CircularOrder) {
             designError(f, in, "circular solve-before ordering in std::randomize()");
             return Exit::Error;

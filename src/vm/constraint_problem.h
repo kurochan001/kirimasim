@@ -24,20 +24,20 @@ namespace kirimasim::vm::detail {
 /// One node: a constant, a random variable or an operation of the rows'
 /// table on two-state values of at most 64 bits.
 struct ConstraintNode {
-    enum class Kind : std::uint8_t { Constant, Variable, Operation };
+    enum class Kind : std::uint8_t { Constant, Variable, Operation, Call };
     Kind kind = Kind::Constant;
     sir::ConstraintOp op = sir::ConstraintOp::Add;
     std::uint32_t width = 1;
     bool isSigned = false;
     std::uint64_t value = 0;              ///< Constant.
     std::uint32_t variable = 0;           ///< Variable.
-    std::uint32_t index = 0;              ///< Extract: the lowest bit.
+    std::uint32_t index = 0;              ///< Extract: the lowest bit. Call: the caller's number.
     std::vector<std::uint32_t> operands;  ///< Earlier nodes.
     std::vector<std::uint32_t> spread;    ///< Dist: 1 for :/, 0 for :=, 2 for default.
     /// Object-field bindings keep structurally equal constraints on different
     /// fields distinct without depending on heap tokens or solver symbols.
     std::span<const sir::ClassFieldId> fieldPath{};
-    std::uint64_t element = UINT64_MAX;
+    std::uint64_t element = UINT64_MAX;  ///< Of an array. Call: the number of the row.
 };
 
 /// Whether an item of a dist row is `default`: the values that no other item
@@ -85,7 +85,15 @@ struct ConstraintProblem {
     std::vector<ConstraintItem> items;
     /// solve before: (variable chosen first, variable after) (18.5.10).
     std::vector<std::pair<std::uint32_t, std::uint32_t>> orders;
+    /// bindCycles() has seen the problem, or the one that it is a part of.
+    bool cyclesBound = false;
 };
+
+/// Starts a new permutation of each cyclic variable whose connected
+/// constraints are not those of its last draw (18.4.2). One that is `given`
+/// has its value of this randomization already.
+void bindCycles(const ConstraintProblem& p,
+                std::span<const std::optional<std::uint64_t>> given = {});
 
 /// The value of every node for the variables' values, in node order.
 void evaluate(const ConstraintProblem& p, std::span<const std::uint64_t> values,
@@ -93,6 +101,13 @@ void evaluate(const ConstraintProblem& p, std::span<const std::uint64_t> values,
 /// The value of operation node `node` from its operands' values in `out`.
 std::uint64_t evaluateNode(const ConstraintProblem& p, std::uint32_t node,
                            std::span<const std::uint64_t> out);
+
+/// Adds a node and gives its number. `isKnown` and `known` have, for each
+/// node, whether it reads no variable and its value; `fold` makes such a node
+/// a constant.
+std::uint32_t appendConstraintNode(ConstraintProblem& problem, ConstraintNode n,
+                                   std::vector<bool>& isKnown, std::vector<std::uint64_t>& known,
+                                   bool fold);
 
 /// A uniform index below n (n > 0): draws, rejecting those at or above the
 /// largest multiple of n, so that no index is favoured.
@@ -154,7 +169,15 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
 /// as few; with the solver's descent beyond. NoSolver when the solver is
 /// needed and there is none.
 struct Choice {
-    enum class Status : std::uint8_t { Chosen, Contradiction, Unknown, NoSolver, CircularOrder };
+    enum class Status : std::uint8_t {
+        Chosen,
+        Contradiction,
+        Unknown,
+        NoSolver,
+        CircularOrder,
+        CircularCalls,  ///< Of the variables that functions order (constraint_calls.h).
+        Stopped,        ///< A function of a constraint ended the call.
+    };
     Status status = Status::Unknown;
     std::vector<std::uint64_t> values;
 };

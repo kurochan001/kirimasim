@@ -11,6 +11,7 @@
 
 ### 追加
 
+- 制約の中で設計の関数を呼べるようになりました。`x == f(y)` のように書きます（18.5.11）。引数のランダム変数は、結果を使う制約を見ないで先に選びます。そのため、ほかの選び方なら解けた場合でも、呼び出しが失敗することがあります（[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md#制約の中の関数185112026-12-27-承認)）。
 - covergroup のハンドルに `null` を使えるようになりました。代入、引数、戻り値、条件演算子、比較（`if (cg == null)` など）に書けます（19.3）。
 - カバレッジファイルに、`v[3]`、`auto[RED]`、`<low,write>` のようなビンの名前（`name`、19.5.1〜19.5.3、19.6）が入ります。`type_option.merge_instances` は、引数によってビンが異なるインスタンスも、この名前でマージします（19.11.3）（[ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.ja.md#ビンの名前2026-12-27-承認)）。
 - 基底クラスの covergroup を拡張する covergroup（`covergroup extends g;`、19.4.1）に対応しました。coverpoint、クロス、オプションの置き換えと、基底クラスのハンドルやメソッドを通したインスタンスの操作がすべて使えます（[ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.ja.md#ほかの-covergroup-を拡張する-covergroup2026-12-27-承認)）。
