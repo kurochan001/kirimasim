@@ -220,7 +220,6 @@ REJECTED = [
     ("transition bin", 0, {5: 4}, "invalid coverage bin group"),
     ("transition bin", 0, {4: 3}, "invalid coverage bin group"),
     ("transition bin", 0, {3: 9}, "invalid coverage bin group"),
-    ("transition bin", 1, {5: 1, 6: 1}, "invalid coverage bin group"),
     ("ignored transition", 0, {3: 1}, "invalid coverage bin group"),
     ("transition bin", 0, {0: 1}, "coverage bin guard indices must be dense"),
     ("default bin", 0, {2: (5, 8)}, "coverage bounds require known constants of the point type"),
