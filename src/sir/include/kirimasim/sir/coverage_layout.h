@@ -12,13 +12,10 @@
 #include <utility>
 #include <vector>
 
+#include "kirimasim/sir/coverage_cross.h"
 #include "kirimasim/sir/design.h"
 
 namespace kirimasim::sir {
-
-/// The most tuples of a cross with bins of its own (ASSERTION_COVERAGE_SPEC,
-/// "Crosses of P5.5"); the kernel takes the same limit.
-inline constexpr std::uint64_t kCoverageCrossTuples = std::uint64_t{1} << 20;
 
 /// Whether an instance keeps an argument of this type for its expressions:
 /// an integral one of at most 64 bits or a real one.
