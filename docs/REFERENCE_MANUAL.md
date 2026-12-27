@@ -2,7 +2,7 @@
 
 [日本語](REFERENCE_MANUAL.ja.md) · The English version is authoritative when the versions differ.
 
-This manual describes the command-line interface and runtime behavior of release 0.7.4. See the [P1 support inventory](P1_SUPPORT.md) for tested language forms.
+This manual describes the command-line interface and runtime behavior of release 0.7.5. See the [P1 support inventory](P1_SUPPORT.md) for tested language forms.
 For later fixes on `main`, see the [unreleased changes](../CHANGELOG.md#unreleased).
 For installation and a guided first run, use the [User Manual](USER_MANUAL.md).
 
@@ -706,12 +706,14 @@ File descriptors include supported standard-input/output forms. Relative
 filenames use the process's working directory. Append-mode output goes to
 the end of the file even after a seek; seekable-file positions track the
 written data. Memory operations support documented fixed integral memories,
-multidimensional forms and ref forwarding; dynamic memories and unsupported
-aggregate layouts remain outside that subset.
+multidimensional forms and ref forwarding; the
+memory file tasks also take dynamic arrays, queues and associative arrays, while
+`$fread` takes fixed memories only.
 
 Scanning supports documented integer/string/real conversions, widths,
-assignment suppression and raw `%u` / `%z` words. Scan `%t`, `%v` and `%m`
-are not implemented. `$fread` has distinct integral-target and memory-target
+assignment suppression and raw `%u` / `%z` words. `%t` reads a time in
+the unit of `$timeformat`, `%v` a net strength, and `%m` gives the scope of the
+caller. `$fread` has distinct integral-target and memory-target
 rules for counts, indexing and copyback; use the detailed task reference
 before relying on a partial read or an effectful destination.
 

@@ -6,11 +6,20 @@ This page collects what was done for simulation speed: what cost time, what chan
 
 | You want to know | Read |
 | --- | --- |
-| How much faster the newest version is | [From 0.7.3 to 0.7.4](#from-073-to-074) |
+| How much faster the newest versions are | [From 0.7.4 to 0.7.5](#from-074-to-075), [from 0.7.3 to 0.7.4](#from-073-to-074) |
 | Whether your design gains | [What this means for your design](#what-this-means-for-your-design) |
 | Every step with its gain and version | [At a glance](#at-a-glance) |
 | How the steps work | [Where the time goes](#where-the-time-goes) and [The steps](#the-steps) |
 | What did not work | [Tried, and not kept](#tried-and-not-kept-or-not-useful-yet) |
+
+## From 0.7.4 to 0.7.5
+
+The steps in 0.7.5 are for test benches, on both tiers. None of them changes how hardware models run.
+
+| Work | Change in instructions | What made the difference |
+| --- | ---: | --- |
+| `randomize()` with more than 16 random bits under usual constraints | 100 to 1,600 times fewer | [Random values](#random-values) |
+| Filling and emptying a queue or an associative array of 100,000 entries at its ends | −84% to −97% | [Large queues and associative arrays](#large-queues-and-associative-arrays) |
 
 ## From 0.7.3 to 0.7.4
 
@@ -75,10 +84,10 @@ Host instructions per simulated cycle do not depend on what else the computer do
 | [Marks for later batches](#marks-for-later-batches) | Ibex 11% fewer | 0.7.4 |
 | [Netlists with path delays](#netlists-with-path-delays) | 94% fewer for a multiplier of 5,888 cells | 0.7.4 |
 | [Start of large netlists](#start-of-large-netlists) | 35 s became 0.5 s for 12,000 cells | 0.7.4 |
-| [Large queues and associative arrays](#large-queues-and-associative-arrays) | 84% to 97% fewer instructions with 100,000 entries | Unreleased |
-| [Random values](#random-values) | 100 to 1,600 times fewer instructions for usual constraints on wide variables | Unreleased |
+| [Large queues and associative arrays](#large-queues-and-associative-arrays) | 84% to 97% fewer instructions with 100,000 entries | 0.7.5 |
+| [Random values](#random-values) | 100 to 1,600 times fewer instructions for usual constraints on wide variables | 0.7.5 |
 
-"Unreleased" is on `main` and not yet in a release. Every step of the table adds to the ones above it, and each gain is against the state just before the step.
+A step that says "Unreleased" is on `main` and not yet in a release. Every step of the table adds to the ones above it, and each gain is against the state just before the step.
 
 ## Where the time goes
 

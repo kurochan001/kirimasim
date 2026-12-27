@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-28
+
+This release accepts many more legal forms in test benches and assertions: `ref` ports, inherited covergroups, functions and arrays in constraints, structures as DPI-C arguments, and any event control as the clock of a property. `randomize()` under constraints is much faster, and more than 30 reported bugs are fixed.
+
 ### Added
 
 - Properties and sampled-value functions may read elements of queues, dynamic arrays and associative arrays and ask for their size and keys, select by an index known only at run time, and call functions that are automatic or preserve no state, which may read module variables, also inside `$sampled` and `$past` (16.5.1, 16.9.3; [ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.md)).
@@ -1732,7 +1736,8 @@ remaining boundaries.
   was moved whole for each new one. With 4,000,000 children that each
   wait for a delay, the release build took 16 s and now takes 6.7 s.
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.4...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.5...HEAD
+[0.7.5]: https://github.com/kurochan001/kirimasim/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/kurochan001/kirimasim/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/kurochan001/kirimasim/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/kurochan001/kirimasim/compare/v0.7.1...v0.7.2

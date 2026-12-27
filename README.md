@@ -17,13 +17,13 @@ IEEE 1800-2023 time-slot scheduling algorithm, while pursuing practical speed.
 AI assists implementation; people approve specifications, test expectations
 and reviews under the [AI policy](docs/spec/AI_POLICY.md).
 
-[Latest release 0.7.4](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.4) · [P15 and P16 complete](#current-status) · [Related repositories and kirima-meta](#related-repositories)
+[Latest release 0.7.5](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.5) · [P15 and P16 complete](#current-status) · [Related repositories and kirima-meta](#related-repositories)
 
-**Release 0.7.4 (2026-12-27)** makes native simulation [several times faster](docs/SPEEDUPS.md#from-073-to-074), and adds assertions on several clocks, checkers, tagged unions, user-defined nettypes and most of the VPI object model. [Binary archives and installation](docs/USER_MANUAL.md#build-and-version)
+**Release 0.7.5 (2026-12-28)** accepts many more legal forms in test benches and assertions, makes [`randomize()` under constraints](docs/SPEEDUPS.md#random-values) much faster and fixes more than 30 reported bugs. [Binary archives and installation](docs/USER_MANUAL.md#build-and-version)
 
 [P7 exit record](docs/notes/p7-exit.md) · [Changelog](CHANGELOG.md) · [Test results](#test-results) · [Simulation speed](#simulation-speed)
 
-[![P0–P7, P15 and P16 are complete. Version 0.7.4 brings faster native execution, assertions on several clocks, tagged unions and nettypes, and the VPI object model. It also has design inspection, schematics and code coverage. External UVM timing remains pending.](docs/diagrams/development-progress.svg)](#current-status)
+[![P0–P7, P15 and P16 are complete. Version 0.7.5 brings much faster constrained randomization, any event as the clock of a property, ref ports, DPI-C structures and covergroup inheritance. It also has the native speed of 0.7.4, design inspection, schematics and code coverage. External UVM timing remains pending.](docs/diagrams/development-progress.svg)](#current-status)
 
 <details>
 <summary>P2–P6 milestones through 0.6.1</summary>
@@ -154,7 +154,16 @@ In the [exit measurements](docs/measurements/2026-12-19/p7-exit/README.md), all 
 
 [External UVM timing](docs/measurements/2026-12-19/p7-exit/README.md#external-comparison-pending) is pending. Verilator 5.054 rejected two SPI sequence references. Xezim 0.11.7 dev matched the scoreboard but transferred different data at all four widths.
 
-**Changes in 0.7.4** ([changelog](CHANGELOG.md))
+**Changes in 0.7.5** ([changelog](CHANGELOG.md))
+
+- **Randomization.** `randomize()` with more than 16 random bits under constraints takes [100 to 1,600 times fewer instructions](docs/SPEEDUPS.md#random-values) for usual constraints, with the same values for a seed. Constraints can call functions and use arrays, and arrays and structures can be random.
+- **Assertions.** Any event control can be the [clock of a property](docs/P1_FEATURES.md#clocks-of-concurrent-properties). Properties read elements of queues and associative arrays, select at run time and call functions that keep no state.
+- **Language.** `ref` ports, `extern` tasks of interfaces, `process::suspend()`, objects in streams, class handles in event controls, associative arrays of arrays, and `@*` before statements that wait.
+- **Covergroups and DPI-C.** Covergroups can extend one of a base class and sample at block events. DPI-C takes structures and arrays of strings.
+- **VPI.** Attributes of every object, definitions of user-defined primitives, `ref` ports, how DPI-C routines are declared, and the default net type and configuration of an instance.
+- **When upgrading,** check code that relied on these: an enumeration has the bounds of its base type in waveforms and VPI, a shallow copy has null for its embedded covergroup, a null covergroup handle ends the run with exit code 2, and a constraint with signed and unsigned operands of different widths follows the rules of expressions, so some seeds give other values.
+
+**Changes in 0.7.4**
 
 - **Speed.** With `--tier=native`, Ibex takes 74% fewer host instructions than in 0.7.3, CVA6 79% fewer and 28 small circuits 56% fewer in the geometric mean. [What was done, and whether your design gains](docs/SPEEDUPS.md). The first native build of a design takes longer. Netlists with path delays run much faster on both tiers.
 - **Assertions.** Properties run on [any clocking event](docs/P1_FEATURES.md#clocks-of-concurrent-properties) and on [several clocks](docs/P1_FEATURES.md#several-clocks), in procedures, in `expect` and in [checkers](docs/P1_FEATURES.md#checkers), with `accept_on`, recursion and the global clock.
@@ -247,7 +256,9 @@ See also the [runnable examples](docs/P1_FEATURES.md) and the [reference manual]
 
 ### What does not work yet
 
-- Nonblocking assignments to [class instance properties](docs/P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary), such as `obj.count <= n`, are limited to integral, `real` and `shortreal` properties.
+- Nonblocking assignments to a [class instance property](docs/P1_SUPPORT.md#class-static-properties-and-remaining-object-boundary) that is an event, a container, or a whole array or structure.
+- `always_ff`, `always @*` and continuous assignments that depend on properties of objects.
+- Edge skews of clocking blocks, and `$fread` into dynamic arrays and queues.
 
 See [remaining work and scope](docs/P1_SUPPORT.md#remaining-work-and-scope) for other limits.
 
@@ -268,9 +279,9 @@ See the [December 21 checks on `main`](docs/VALIDATION.md#main-2026-12-21) and [
 - [sv-tests](docs/VALIDATION_COUNTS.md) passed 276 of 344 tests on Linux (2026-12-26) and on macOS (2026-12-25).
 - The [UVM 2020.3.2 nightly run](https://github.com/kurochan001/kirimasim-uvm-tests/blob/5a58097a7837917db97dfefd4899d87418aa3cdd/README.md) on 2026-12-17 (kirimasim `00e538d1`, suite `6be5a23`, DPI disabled) matched **2,277 of 2,826 expectations (80.6%)**, including 2,178 matching runs and 99 expected rejections. The suite attributed 314 mismatches to the library implementation and 65 to differences in interpretation. The 170 unsupported cases include 61 requiring DPI. See the [latest nightly results](https://github.com/kurochan001/kirimasim-uvm-tests/blob/results/README.md) for classifications and run settings.
 
-Release has one additional default event-limit test. Full local CI checks
-dev/release/ASan/UBSan plus static rules, formatting and clang-tidy (LLVM 23)
-before every push; [Recorded validation counts](docs/VALIDATION_COUNTS.md) keeps
+Release has one additional default event-limit test. `tools/local_ci.py`
+runs dev/release/ASan/UBSan plus static rules, formatting and clang-tidy (LLVM 23)
+on one machine, and CI checks each push on Linux and macOS; [Recorded validation counts](docs/VALIDATION_COUNTS.md) keeps
 dated runs on each machine. The suite has no skip entries.
 These results are distinct from dated external
 comparisons. [Validation](docs/VALIDATION.md) explains reproduction and limits;

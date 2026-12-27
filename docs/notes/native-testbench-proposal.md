@@ -49,7 +49,7 @@ The last column assumes that the interpreter's share falls to nothing. The real 
 
 **The solver.** With `addr[1:0] == 0` on a 32-bit `addr`, 500 calls take 1.6 s. With a constraint on a 4-bit variable alone they take no measurable time. Above 16 constrained random bits a call goes to Z3, makes a new Z3 context, and asks it again and again while it chooses the value. Version 0.7.4 behaves the same.
 
-*Since then (same day, on `main`, not released):* most questions are answered without Z3, one Z3 context serves the whole run, and the values for a seed stay the same ([SPEEDUPS](../SPEEDUPS.md#random-values)). The 1,000 calls of the table take 0.01 s instead of 3.57 s.
+*Since then (same day, released in 0.7.5):* most questions are answered without Z3, one Z3 context serves the whole run, and the values for a seed stay the same ([SPEEDUPS](../SPEEDUPS.md#random-values)). The 1,000 calls of the table take 0.01 s instead of 3.57 s.
 
 **UVM.** Running `SpiSimpleFd64BitsTest` of `spi_avip` from saved SIR takes 0.34 s on the VM and 0.59 s with `--tier=native`: building the native code costs more than it saves. The VM runs 7.8 million instructions, 6.7 million of them also in the base test, which sends nothing. The design has 10,215 subroutines, so generating all of them is out of the question.
 

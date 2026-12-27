@@ -9,6 +9,10 @@
 
 ## [Unreleased]（未リリース）
 
+## [0.7.5] - 2026-12-28
+
+この版では、テストベンチとアサーションで使える書き方を大きく増やしました。`ref` ポート、covergroup の継承、制約の中の関数と配列、DPI-C の構造体の引数、プロパティのクロックに書く任意のイベント制御などです。制約付きの `randomize()` を大幅に速くし、報告のあったバグを 30 件以上直しました。
+
 ### 追加
 
 - プロパティとサンプル値関数で、キュー・動的配列・連想配列の要素を読み、大きさやキーの有無を調べ、実行時に決まる添字で選択し、自動関数や状態を保持しない関数（モジュールの変数を読んでもよい）を呼べるようにしました。`$sampled` と `$past` の中でも使えます（16.5.1、16.9.3、[ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.ja.md)）。
@@ -1131,7 +1135,8 @@ P2 が完了し、P3 のネイティブ実行が使えるようになりまし�
 
 - 同時に生きている process を多数作る時間が、その数の 2 乗で増えなくなりました。新しい変数の組を作るたびに、空きの一覧を丸ごと移していました。遅延を待つ子を 4,000,000 個作る場合、release build で 16 秒かかっていたものが 6.7 秒になります。
 
-[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.4...HEAD
+[Unreleased]: https://github.com/kurochan001/kirimasim/compare/v0.7.5...HEAD
+[0.7.5]: https://github.com/kurochan001/kirimasim/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/kurochan001/kirimasim/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/kurochan001/kirimasim/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/kurochan001/kirimasim/compare/v0.7.1...v0.7.2

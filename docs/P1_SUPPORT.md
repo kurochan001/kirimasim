@@ -553,9 +553,9 @@ errors. Existing source bodies and expectations are unchanged.
 - An element of a fixed-size row can be a `ref` or `const ref` argument.
   A waiting task keeps its reference even when the caller removes the
   element or resizes the array (7.10.3, 13.5.2).
-- A row of a queue or dynamic array can be a `ref` argument, and still not the
-  target of the ordering methods or `$fread`. Functions returning
-  a container of structures remain unsupported.
+- A row of a queue or dynamic array can be a `ref` argument and be sorted, as
+  `q[0].sort()`. `$fread` into a row and functions returning a container of
+  structures remain unsupported.
 - Reading `q[low:high]` slices evaluates the queue once and snapshots its
   value before the bounds. Bounds are evaluated once left to right; `$`
   uses the captured source length. Negative lows and excess highs are
@@ -737,7 +737,7 @@ and full source-context coverage remain unconfirmed.
   native 32-bit words into integral/enum/packed targets. Omitted or zero
   width uses the destination bit width; explicit width sets transfer bits.
   Raw whitespace/NUL is payload, and short fields leave the target unchanged.
-  Scan conversions `%t`, `%v` and `%m` are not implemented. An X/Z packed format returns `-1` without reading input;
+  `%t`, `%v` and `%m` read a time, a net strength and the scope of the caller. An X/Z packed format returns `-1` without reading input;
   insufficient output arguments warn and stop before that conversion.
 - `$value$plusargs` accepts runtime formats with one conversion:
   `%d`, `%o`, `%h` / `%x`, `%b`, `%e`, `%f`, `%g`, `%s`, including uppercase

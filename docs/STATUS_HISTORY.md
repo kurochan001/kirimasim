@@ -12,6 +12,10 @@ support; for that, see the [P1 support inventory](P1_SUPPORT.md) and
 checkpoint is in [P1 progress](notes/p1-icarus-progress.md), and
 user-visible changes are in the [CHANGELOG](../CHANGELOG.md).
 
+## Wider test benches and much faster randomization (2026-12-28)
+
+[0.7.5](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.5) accepts many more legal forms: `ref` ports, inherited covergroups, functions and arrays in constraints, structures as DPI-C arguments, and any event control as the clock of a property. `randomize()` under usual constraints takes 100 to 1,600 times fewer instructions ([how](SPEEDUPS.md#random-values)). More than 30 reported bugs are fixed. [Changelog](../CHANGELOG.md)
+
 ## Native execution several times faster, and P16 (2026-12-26)
 
 [0.7.4](https://github.com/kurochan001/kirimasim/releases/tag/v0.7.4) completes [P15](notes/p15-exit.md) and [P16](notes/p16-exit.md). Native Ibex takes 74% and CVA6 79% fewer host instructions than in 0.7.3 ([steps](SPEEDUPS.md)). Assertions run on several clocks, in procedures and in checkers. It adds tagged unions, user-defined nettypes, extended VCD files and most of the VPI object model. [Changelog](../CHANGELOG.md)
