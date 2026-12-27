@@ -2252,8 +2252,9 @@ MUTANTS = [
      'const auto loaded = [&] { return coerce(lowerExpr(e), {sir::TypeKind::Event, 0}, sl).op; };',
      'const auto loaded = [&] { (void)lowerExpr(e); return coerce(lowerExpr(e), {sir::TypeKind::Event, 0}, sl).op; };'),
     ('front indexed event: nonblocking target is selected again after its delay', 'src/front/lower_stmt.cpp',
-     'ops.push_back(delayValue(et.timing->as<ast::DelayControl>().expr, sl).op);',
-     'ops.push_back(delayValue(et.timing->as<ast::DelayControl>().expr, sl).op);\n                ops[0] = eventOperand(et.target, sl);'),
+     'if (et.timing != nullptr) ops.push_back(delayValue(*et.timing, sl).op);',
+     'if (et.timing != nullptr) {\n                ops.push_back(delayValue(*et.timing, sl).op);\n'
+     '                ops[0] = eventOperand(et.target, sl);\n            }'),
     ('vm event: generic wait error hides the heap monitor position', 'src/vm/vm.cpp',
      '        if (sched_.heapMonitorLimited()) {\n            reportHeapMonitorLimit(instanceOf(p), in.loc);\n            return Exit::Stop;\n        }\n        if (!eventStatus(f, in, status)) return Exit::Error;',
      '        if (!eventStatus(f, in, status)) return Exit::Error;\n        if (sched_.heapMonitorLimited()) {\n            reportHeapMonitorLimit(instanceOf(p), in.loc);\n            return Exit::Stop;\n        }'),
@@ -5173,10 +5174,13 @@ MUTANTS = [
      '        checkNonblockingTargets(*part);\n', ''),
     ('pattern target: a ref static argument counts as automatic', 'src/front/lower_assign.cpp',
      '            !variable->flags.has(ast::VariableFlags::RefStatic))', '            true)'),
-    ('pattern target: an element of an automatic variable is not looked for', 'src/front/lower_assign.cpp',
-     '            if (const auto* element = root->as_if<ast::ElementSelectExpression>())',
-     '            if (const auto* element = root->as_if<ast::ElementSelectExpression>();\n'
-     '                element != nullptr && false)'),
+    ('pattern target: an element of an automatic variable is not looked for', 'src/front/lower_expr.cpp',
+     '        if (const auto* element = root->as_if<ast::ElementSelectExpression>())\n'
+     '            root = &element->value();\n'
+     '        else if (const auto* range',
+     '        if (const auto* element = root->as_if<ast::ElementSelectExpression>())\n'
+     '            break;\n'
+     '        else if (const auto* range'),
     ('pattern target: the selects are evaluated before the values', 'src/front/lower_assign.cpp',
      '    Stores values;\n    SizeCheck sizes(*this, a.right(), sl);\n',
      '    Stores values;\n    std::vector<Place> early;\n'
@@ -6582,8 +6586,10 @@ MUTANTS = [
      'src/kernel/clocking.cpp', 'const auto& at = out.target;',
      'const auto& at = out.target; if (isClock(at.slot)) return ClockingError::Invalid;'),
     ('clocking events: round a step of output skew to zero',
-     'src/front/lower_clocking.cpp', 'return input ? std::nullopt : std::optional<std::uint64_t>(1);',
-     'return input ? std::nullopt : std::optional<std::uint64_t>(0);'),
+     'src/front/lower_clocking.cpp',
+     'if (skew.delay->kind == ast::TimingControlKind::OneStepDelay && input) return std::nullopt;',
+     'if (skew.delay->kind == ast::TimingControlKind::OneStepDelay)\n'
+     '            return input ? std::nullopt : std::optional<std::uint64_t>(0);'),
     ('history inference: keep the unique eligible event of a list',
      'src/front/lower_sampled.cpp',
      'it->second = dfa.inferClock(context, *procedure, eval, nullptr);',
