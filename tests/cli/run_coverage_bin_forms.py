@@ -10,6 +10,7 @@ import argparse
 import importlib.util
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -59,6 +60,40 @@ def check(exe, work):
                  for name, e in expected.items()
                  if got[name] != {k: e[k] for k in ("hits", "defaults")}]
         assert not wrong, (label, len(wrong), wrong[:6])
+
+    # Bins that read arguments of the covergroup or constants of an object are
+    # those that the same constant values make, names and all (19.3, 19.5).
+    def rows(path):
+        doc = json.loads(path.read_text())
+        names = {tuple(i["id"]): re.split("[.:]", i["type"])[-1] for i in doc["instances"]}
+        out = {(names[tuple(i["id"])], "instance"): i["percentage"] for i in doc["instances"]}
+        for row in doc["points"]:
+            kept = {k: v for k, v in row.items() if k not in ("instance", "source")}
+            out.setdefault(names[tuple(row["instance"])], []).append(kept)
+        return out
+
+    narrow = forms.cells()
+    constant_rows = rows(work / "vm.json")
+    wanted = {k: v for k, v in constant_rows.items()
+              if (k if isinstance(k, str) else k[0]) in {f"cg_{c.name}" for c in narrow}}
+    for passed in ("argument", "object"):
+        source = work / f"{passed}.sv"
+        source.write_text(forms.design(narrow, passed))
+        saved = work / f"{passed}.sir"
+        saved.write_text(run(exe, work, "--dump-sir=1", source.name).stdout)
+        for args in (["--tier=vm", source.name], ["--tier=native", source.name],
+                     ["--tier=vm", "--load-sir=" + saved.name]):
+            result = run(exe, work, f"--coverage={passed}.json", *args)
+            assert result.stdout.splitlines() == [expected[c.name]["line"] for c in narrow], args
+            assert "warning" not in result.stderr, result.stderr[:2000]
+            got = rows(work / f"{passed}.json")
+            wrong = [(k, got.get(k), v) for k, v in wanted.items() if got.get(k) != v]
+            assert got.keys() == wanted.keys() and not wrong, (args, len(wrong), wrong[:2])
+        for cell in forms.error_cells():
+            source = work / f"{passed}_{cell.name}.sv"
+            source.write_text(forms.design([cell], passed))
+            result = run(exe, work, source.name, code=2)
+            assert "illegal coverage bin 'bad' matched" in result.stderr, (cell.name, result.stderr)
 
     # Merging adds default rows as it adds the other rows, and keeps them
     # out of the percentages (ASSERTION_COVERAGE_SPEC, "Functional file layout").

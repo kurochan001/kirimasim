@@ -525,7 +525,9 @@ std::optional<Coverage::Handle> Coverage::construct(Type type) {
     Instance instance;
     instance.type = type;
     instance.counts.resize(definition.offsets.back());
-    instance.ordinal = definition.constructed;
+    // A site whose constructions lay out their own bins has a definition for
+    // each layout, and one count.
+    instance.ordinal = constructedAt_[definition.site]++;
     instance.points.resize(definition.items.size());
     instance.stopped.assign(definition.items.size(), 0);
     // An instance starts with the options of its definition (19.7).

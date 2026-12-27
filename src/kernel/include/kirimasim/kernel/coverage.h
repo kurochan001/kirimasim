@@ -490,6 +490,7 @@ private:
     CoverageScore zeroDenominator(const Definition&, std::uint32_t item) const;
     std::vector<Definition> types_;
     std::map<std::uint32_t, std::uint64_t> declared_;  ///< Instances so far, by declaration.
+    std::map<Site, std::uint64_t> constructedAt_;      ///< Instances so far, by site.
     /// Written type options, by declaration, item (UINT32_MAX: the group)
     /// and option.
     std::map<std::tuple<std::uint32_t, std::uint32_t, CoverageTypeOption>, std::int32_t>

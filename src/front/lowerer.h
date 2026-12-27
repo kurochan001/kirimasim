@@ -1752,6 +1752,32 @@ public:
             /// Of each counter.
             std::vector<CoverageBinName> binNames{};
         };
+        /// A value or a bound of a bin as the source writes it: a constant, or
+        /// an expression that each construction evaluates.
+        struct RunBound {
+            std::optional<slang::SVInt> value;
+            const ast::Expression* expression = nullptr;
+        };
+        /// The values of an entry of a list: constant ones as the point holds
+        /// them, or the operands of a `value`, a `range` or a `pattern`.
+        struct RunValue {
+            const char* kind = nullptr;
+            std::vector<CoverageRange> held;
+            RunBound low, high;
+            slang::SourceLocation at;
+        };
+        struct RunBin {
+            const char* kind = "bins";
+            std::string name;
+            slang::SourceLocation at;
+            std::uint32_t guard = UINT32_MAX;
+            std::uint32_t form = 0;  ///< One bin, one for each value, or `size` bins.
+            RunBound size;
+            std::vector<RunValue> values;
+        };
+        /// All value and default bins of a point some of which read values of
+        /// the run; `bins`, `illegal` and `defaults` are then empty.
+        std::vector<RunBin> run;
         std::vector<std::vector<CoverageRange>> sets;
         std::vector<Transition> transitions;
         std::vector<Default> defaults;
@@ -1811,8 +1837,9 @@ public:
         bool mergeInstances = false, individualQueries = false;
         /// The group or an item has a type_option.weight other than 1.
         bool typeWeights = false;
-        /// A covergroup with constructor arguments: each construction lays
-        /// out its own bins, and the kernel matches every value bin (19.3).
+        /// A covergroup with constructor arguments, or whose bins read
+        /// constants of an object: each construction lays out its own bins,
+        /// and the kernel matches every value bin (19.3).
         bool perInstance = false;
         /// type_option.strobe and type_option.distribute_first (19.7.1).
         bool strobe = false, distributeFirst = false;
@@ -1829,6 +1856,43 @@ public:
     void bindCoverageArguments(ast::EvalContext& context) const;
     std::map<std::pair<const ast::CovergroupType*, std::string>, CoverageLayout> coverageLayouts_;
     std::map<const ast::CovergroupType*, CoverageLayout> coverageShapes_;
+    /// Of covergroups without arguments: whether bins read values of the run.
+    std::map<const ast::CovergroupType*, bool> coverageRuns_;
+    // Bins that read values of the run (lower_declared_bins.cpp).
+    /// Whether a value of a covergroup is not constant because of the
+    /// arguments or the constants of an object that it reads.
+    bool readsRunValue(const ast::CovergroupType& group, const ast::Expression& e) const;
+    /// CoverageLayout::perInstance of a covergroup.
+    bool laysOutAtConstruction(const ast::CovergroupType& group);
+    /// A constant value as written, before its cast to the point's type
+    /// (19.5.7); '0, '1, 'x and 'z fill the point (5.7.1).
+    slang::SVInt writtenCoverageBound(const ast::CovergroupType& group, const ast::Expression& e,
+                                      const CoveragePoint& point);
+    /// An entry of a bin's list that reads values of the run, or nothing.
+    std::optional<CoveragePoint::RunValue> runCoverageValue(const ast::CovergroupType& group,
+                                                            const ast::CoverageBinSymbol& bin,
+                                                            const ast::Expression& entry,
+                                                            const CoveragePoint& point);
+    /// The bins of a point some of which read values of the run, as the
+    /// record has them: `bins` has the entries of the lists of `symbols`,
+    /// whose constant parts are in `declarations`. Takes the automatic bins
+    /// of `item` over.
+    std::vector<CoveragePoint::RunBin>
+    declaredRunBins(const ast::CovergroupType& group, CoveragePoint& item,
+                    const std::vector<const ast::CoverageBinSymbol*>& symbols,
+                    const std::vector<sir::DeclaredBins<slang::SVInt>>& declarations,
+                    std::vector<CoveragePoint::RunBin> bins,
+                    const std::vector<const ast::CoverageBinSymbol*>& defaults,
+                    bool distributeFirst);
+    /// Evaluates the actuals that bins can read, once and in their order, and
+    /// gives the formals their values.
+    void bindRunActuals(const ast::CovergroupType& group,
+                        const ast::NewCovergroupExpression& expression,
+                        const std::vector<Val>* given, std::vector<std::optional<Val>>& lowered);
+    /// Appends the group `declared bins` of a point to a constructor's
+    /// record, and the guards that it names to `guards`.
+    void appendDeclaredBins(const CoveragePoint& item, slang::SourceLocation site,
+                            std::vector<sir::Operand>& args, std::set<std::uint32_t>& guards);
     /// The covergroups whose declarations checkCoverageDeclaration has
     /// checked, and whether each kept the rules.
     std::map<const ast::CovergroupType*, bool> coverageChecked_;
@@ -1856,6 +1920,8 @@ public:
     double coverageInterval(const ast::CovergroupType& group, const ast::Expression& e);
     /// An integral one.
     slang::SVInt coverageInteger(const ast::CovergroupType& group, const ast::Expression& e);
+    /// A size of an array of bins or the number that an option gives.
+    std::uint64_t coverageCount(const ast::CovergroupType& group, const ast::Expression& e);
     /// What part of a bin value or range a point's type does not hold (19.5.7).
     enum class CoverageLoss : std::uint8_t { None, Value, Range, Unknown };
     /// The covergroup name of an instance in the coverage file.
@@ -1884,6 +1950,9 @@ public:
                        CoveragePoint& item, const ast::CoverCrossSymbol& cross);
     const CoverageLayout& coverageLayout(const ast::CovergroupType& group,
                                          const CoverageBinding* binding = nullptr);
+    /// Appends the operands of each range, two for one.
+    void appendHeldRanges(std::vector<sir::Operand>& out, const std::vector<CoverageRange>& ranges,
+                          sir::Type type, slang::SourceLocation sl);
     void appendCoverageRanges(std::vector<sir::Operand>& out,
                               const std::vector<CoverageRange>& ranges, sir::Type type,
                               slang::SourceLocation sl);

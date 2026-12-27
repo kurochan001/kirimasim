@@ -1,0 +1,495 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+"""Bins that read values of the run: arguments of a covergroup that are not
+constant and constants of an object (1800-2023 19.3, 19.5, 8.19;
+ASSERTION_COVERAGE_SPEC.md, "Bins that read values of the run"). The matrices
+of tools/gen_coverage_bin_forms.py and gen_coverage_value_resolution.py have
+the forms and the values; here are the rest of the rules.
+
+Same: a design is written once with NAMES for some of its values. With the
+names as arguments whose values the run gives, it must report what it reports
+with the values in their place: the output, the rows of the coverage file and
+the percentages. Runs: outputs, warnings and errors. Rejected: forms that need
+constants, with the position of the diagnostic. Saved: SIR that the verifier
+does not accept."""
+
+import argparse
+import json
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+
+
+def run(exe, work, *args, code=0):
+    result = subprocess.run([exe, *args], cwd=work, capture_output=True, text=True, timeout=120)
+    assert result.returncode == code, (args, result.returncode, result.stdout[-2000:],
+                                       result.stderr[-2000:])
+    return result
+
+
+def rows(path):
+    """The points of a coverage file without the places in the source."""
+    doc = json.loads(path.read_text())
+    order = {tuple(i["id"]): n for n, i in enumerate(doc["instances"])}
+    points = [{k: v for k, v in row.items() if k not in ("instance", "source")} |
+              {"instance": order[tuple(row["instance"])]} for row in doc["points"]]
+    return [(i["type"], i["items"], i["percentage"]) for i in doc["instances"]], points
+
+
+# Declarations, the body of the covergroup and, for each instance, the values
+# of a and b, which are ints. Every design samples each value of x, the n-th
+# n % 3 times, with y = x / 2 and en = x % 2.
+SAME = {
+    'one_and_many': ('', 'coverpoint x { bins one = {a}; bins many[] = {[a:b]}; bins two[2] = {[0:b]}; }',
+                     [(2, 5), (0, 15), (9, 9)]),
+    'empty': ('', 'coverpoint x { bins none[] = {[b:a]}; bins one = {a}; bins others = default; }',
+              [(2, 5), (5, 2)]),
+    'ignored': ('', 'coverpoint x { bins all[] = {[0:15]}; ignore_bins i = {a, [b:$]}; }', [(1, 6)]),
+    'only_ignored': ('', 'coverpoint x { ignore_bins i = {[a:b]}; }', [(1, 6), (0, 15)]),
+    'only_ignored_enum': ('', 'coverpoint e { ignore_bins i = {a}; }', [(1, 0), (2, 0), (3, 0)]),
+    'enum_names': ('', 'coverpoint e { bins v[] = {[a:b]}; bins w[2] = {[a:$]}; }', [(0, 2), (1, 1)]),
+    'auto_bin_max': ('', 'option.auto_bin_max = 3; coverpoint x { ignore_bins i = {a}; }', [(4, 0)]),
+    'defaults': ('', 'coverpoint x { bins v = {[a:b]}; bins d = default; } '
+                 'z: coverpoint x { bins v = {a}; bins d[] = default; } '
+                 'w: coverpoint x { bins v = {b}; bins d[3] = default; }', [(3, 7), (0, 15)]),
+    'size_of_defaults': ('', 'coverpoint x { bins v = {1}; bins d[a] = default; }', [(3, 0), (20, 0)]),
+    'size_only': ('', 'coverpoint x { bins v[a] = {[0:15]}; }', [(1, 0), (5, 0), (100, 0)]),
+    'guards': ('', 'coverpoint x { bins g = {a} iff (en); bins h = {[a:b]}; bins i[] = {b} iff (y > 1);'
+               ' bins d = default iff (en); }', [(3, 7), (4, 12)]),
+    # Entries that need no value of the run stand between those that do.
+    'constants_between': ('localparam int CHOICE[3] = \'{1, 5, 11};',
+                          'coverpoint x { bins s[] = CHOICE; bins e[] = {[0:15]} with (item % 5 == 0);'
+                          ' bins r = {a}; bins f[3] = {[0:11]} with (item > 3); }', [(3, 0)]),
+    'distribute_first': ('', 'type_option.distribute_first = 1; coverpoint x { '
+                         'bins f[3] = {[0:11]} with (item > 5); bins r = {a}; }', [(3, 0)]),
+    'transitions': ('', 'coverpoint x { bins v = {a}; bins t[] = (1, 2 => 3); bins u = (4 => 5 => 6);'
+                    ' ignore_bins i = (1 => 3); bins d = default; bins s = default sequence; }',
+                    [(3, 0), (9, 0)]),
+    'crosses': ('', 'p: coverpoint x { bins v[] = {[a:b]}; ignore_bins i = {a}; } q: coverpoint y {'
+                ' bins lo = {[0:a]}; bins hi = {[a+1:7]}; } cross p, q; cross q, en;', [(3, 7), (2, 3)]),
+    'cross_of_ignored': ('', 'cross p, q { bins lo = binsof(q.lo); } p: coverpoint y { bins v[] = {[0:3]}; }'
+                         ' q: coverpoint x { bins lo = {[0:7]}; } r: coverpoint x { bins v = {[a:b]}; }',
+                         [(3, 7)]),
+    'expressions': ('', 'coverpoint x + a { bins v[] = {a + b, [a * 2:a * 2 + 1], a > 2 ? 4 : 5}; }',
+                    [(3, 7), (2, 3)]),
+    'options': ('', 'option.at_least = a; option.weight = b; coverpoint x { option.weight = a;'
+                ' bins v[] = {[a:b]}; bins w = {0}; }', [(2, 7), (1, 3)]),
+    'negative': ('', 'coverpoint s { bins v[] = {[a:b]}; bins w = {-1, a}; bins d = default; }',
+                 [(-3, 2), (-8, 7)]),
+    'overlap_not_asked': ('', 'coverpoint x { bins v = {[a:b]}; bins w = {[a:b]}; }', [(1, 3)]),
+}
+
+HEAD = """module top;
+  bit [3:0] x; bit [2:0] y; bit en; bit signed [3:0] s;
+  enum bit [1:0] {RED, GREEN, BLUE} e;
+"""
+SAMPLES = """    for (int i = 0; i < 16; ++i) begin
+      x = 4'(i); y = 3'(i / 2); en = i[0]; s = 4'(i - 8); $cast(e, i % 3);
+      repeat (i % 3) begin @SAMPLE@ end
+    end
+"""
+
+
+def same_design(declarations, body, instances, passed):
+    lines = [HEAD + "  " + declarations]
+    if passed == "arguments":
+        lines.append(f"  covergroup cg0(int a, int b); option.per_instance = 1; {body} endgroup")
+        lines.append("  int a, b;")
+    else:
+        for n, values in enumerate(instances):
+            text = re.sub(r"\b([ab])\b", lambda m: f"({values['ab'.index(m[1])]})", body)
+            lines.append(f"  covergroup cg{n}; option.per_instance = 1; {text} endgroup")
+    kind = (lambda n: "cg0") if passed == "arguments" else (lambda n: f"cg{n}")
+    lines += [f"  {kind(n)} c{n};" for n in range(len(instances))]
+    lines.append("  initial begin")
+    for n, (a, b) in enumerate(instances):
+        lines.append(f"    a = {a}; b = {b}; c{n} = new(a, b);" if passed == "arguments"
+                     else f"    c{n} = new;")
+    lines.append(SAMPLES.replace("@SAMPLE@", " ".join(f"c{n}.sample();" for n in range(len(instances)))))
+    lines += [f'    $display("%0.4f", c{n}.get_inst_coverage());' for n in range(len(instances))]
+    lines += ["  end", "endmodule", ""]
+    return "\n".join(lines)
+
+
+def check_same(exe, work, name, case):
+    declarations, body, instances = case
+    seen = {}
+    for passed in ("constants", "arguments"):
+        source = work / f"{name}_{passed}.sv"
+        source.write_text(same_design(declarations, body, instances, passed))
+        saved = work / f"{name}_{passed}.sir"
+        saved.write_text(run(exe, work, "--dump-sir=1", source.name).stdout)
+        found = []
+        for args in (["--tier=vm", source.name], ["--tier=native", source.name],
+                     ["--load-sir=" + saved.name]):
+            result = run(exe, work, f"--coverage={name}.json", *args)
+            # A range of constants whose ends are reversed has a warning.
+            assert "warning" not in result.stderr.replace("warning: reversed range", ""), \
+                (name, passed, result.stderr)
+            types, points = rows(work / f"{name}.json")
+            found.append((result.stdout, [t[1:] for t in types], points))
+        assert found[0] == found[1] == found[2], (name, passed)
+        seen[passed] = found[0]
+    assert len(seen["constants"][1]) == len(instances) and seen["constants"][2], name
+    assert seen["constants"] == seen["arguments"], (name, [
+        (p, q) for p, q in zip(seen["constants"][2], seen["arguments"][2]) if p != q][:3], [
+        s[:2] for s in seen.values()])
+
+
+SIZE = "error: the size of an array of coverage bins is not a positive number (19.5.1)"
+# A design of `module top`, the exit code, the output and the diagnostics. @ in
+# the design stands before the column of a warning.
+RUNS = {
+    # Each construction evaluates each actual once and in its order.
+    'evaluated_once': ("""
+  int calls;
+  function int next(string which); $display("%s %0d", which, calls); return ++calls; endfunction
+  covergroup cg(int p, int q, int r);
+    coverpoint x { bins v[] = {[p:r]}; bins w = {q}; }
+    coverpoint x + q;
+  endgroup
+  cg c;
+  initial begin
+    repeat (2) c = new(next("p"), next("q"), next("r"));
+    x = 4; c.sample();
+    $display("%0.2f", c.x.get_inst_coverage());
+  end""", 0, "p 0\nq 1\nr 2\np 3\nq 4\nr 5\n25.00\n", []),
+    # The values are those of the construction.
+    'kept': ("""
+  int k = 3;
+  covergroup cg(int p); coverpoint x { bins v = {p}; } endgroup
+  cg c;
+  initial begin
+    c = new(k); k = 5;
+    x = 5; c.sample(); $display("%0d", c.get_inst_coverage());
+    x = 3; c.sample(); $display("%0d", c.get_inst_coverage());
+  end""", 0, "0\n100\n", []),
+    # An array of handles, each instance with bins of its own; the coverage of
+    # the type has the bins of all by their names (19.11.3).
+    'array': ("""
+  covergroup cg(int p); type_option.merge_instances = 1;
+    option.get_inst_coverage = 1; coverpoint x { bins v[] = {[0:p]}; } endgroup
+  cg c[4];
+  initial begin
+    foreach (c[i]) c[i] = new(i);
+    x = 0; c[3].sample();
+    x = 1; c[1].sample();
+    foreach (c[i]) $display("%0.2f", c[i].get_inst_coverage());
+    $display("%0.2f", cg::get_coverage());
+  end""", 0, "0.00\n50.00\n0.00\n25.00\n50.00\n", []),
+    'object_constants': ("""
+  class fifo;
+    const int depth;
+    const bit [3:0] low;
+    int level;
+    covergroup cg; coverpoint level { bins empty = {0}; bins some[] = {[1:depth - 1]};
+      bins full = {depth}; illegal_bins over = {[depth + 1:$]}; ignore_bins l = {low}; } endgroup
+    function new(int d, int l); depth = d; low = 4'(l); cg = new; endfunction
+    function void put(); level++; cg.sample(); endfunction
+  endclass
+  fifo f, g;
+  initial begin
+    f = new(4, 1); g = new(2, 0);
+    repeat (2) begin f.put(); g.put(); end
+    $display("%0.2f %0.2f", f.cg.get_inst_coverage(), g.cg.get_inst_coverage());
+    g.put();
+    $display("not reached");
+  end""", 2, "25.00 100.00\n", ["error: illegal coverage bin 'over' matched"]),
+    'inherited': ("""
+  class base;
+    const int n; bit [3:0] v;
+    covergroup cg; coverpoint v { bins b[] = {[0:n]}; } endgroup
+    function new(int k); n = k; cg = new; endfunction
+  endclass
+  class derived extends base;
+    covergroup extends cg; w: coverpoint v { bins d[] = {[n:$]}; } endgroup
+    function new(int k); super.new(k); cg = new; endfunction
+  endclass
+  derived d;
+  int k = 13;
+  initial begin
+    d = new(k); d.v = 2; d.cg.sample();
+    $display("%0.2f %0.2f", d.cg.v.get_inst_coverage(), d.cg.w.get_inst_coverage());
+  end""", 0, "7.14 0.00\n", []),
+    # A cross of the base keeps the point that the derived covergroup overrides,
+    # without its errors (19.4.1).
+    'overridden': ("""
+  class base;
+    const int n; bit [3:0] v; bit w;
+    covergroup cg; a: coverpoint v { bins b[] = {[0:n]}; illegal_bins z = {n}; illegal_bins d = default; }
+      b: coverpoint w; c: cross a, b; endgroup
+    function new(int k); n = k; cg = new; endfunction
+  endclass
+  class derived extends base;
+    covergroup extends cg; a: coverpoint v { bins e = {[n:$]}; } endgroup
+    function new(int k); super.new(k); cg = new; endfunction
+  endclass
+  derived d;
+  int k = 4;
+  initial begin
+    d = new(k); d.v = 4; d.cg.sample(); d.v = 9; d.cg.sample(); d.v = 1; d.cg.sample();
+    $display("%0.2f %0.2f", d.cg.a.get_inst_coverage(), d.cg.c.get_inst_coverage());
+  end""", 0, "100.00 12.50\n", []),
+    'warnings_once': ("""
+  covergroup cg(int p, logic [3:0] u);
+    coverpoint x { bins v = {@p, 1}; bins r[] = {@[0:p]}; bins z = {@u, 2}; bins q = {@[u:3], 3}; }
+  endgroup
+  cg c[3];
+  logic [3:0] some = 4'b1x00;
+  initial begin
+    foreach (c[i]) c[i] = new(20 + i, some);
+    x = 2; c[0].sample();
+    $display("%0.2f", c[0].get_inst_coverage());
+  end""", 0, "10.53\n", [
+        "warning: a coverage bin value that the coverpoint type does not hold takes no part (19.5.7)",
+        "warning: only the values of a coverage bin range that the coverpoint type holds take part "
+        "(19.5.7)",
+        "warning: a coverage bin value with x or z bits that its expression computes, without writing "
+        "them, takes no part (19.5.7)",
+        "warning: only the values of a coverage bin range that the coverpoint type holds take part "
+        "(19.5.7)"]),
+    # In a wildcard bin the x bits of a value stand for any bit (19.5.4).
+    'wildcard': ("""
+  logic [5:0] wide = 6'b01x011;
+  covergroup cg(logic [3:0] u, logic [5:0] v);
+    coverpoint x { wildcard bins w[] = {u}; wildcard bins o = {@v}; }
+  endgroup
+  cg c;
+  initial begin
+    c = new(4'b1x0x, wide);
+    x = 4'b1100; c.sample();
+    $display("%0.2f", c.get_inst_coverage());
+  end""", 0, "25.00\n", ["warning: wildcard bin values outside the coverpoint type"]),
+    'overlap': ("""
+  covergroup cg(int p);
+    option.detect_overlap = 1; coverpoint @x { bins v = {[0:p]}; bins w[] = {2, 9}; }
+  endgroup
+  cg c, d;
+  int k = 1;
+  initial begin c = new(k); d = new(k + 1); d = new(k + 8); $display("done"); end""",
+                0, "done\n", ["warning: coverpoint 'x' has overlapping bins (detect_overlap): "
+                              "'v' and 'w[0]'"]),
+    'illegal': ("""
+  covergroup cg(int p);
+    coverpoint x { bins v[] = {[0:15]}; illegal_bins z = {[p:$]} iff (en); illegal_bins d = default; }
+  endgroup
+  cg c;
+  int k = 8;
+  initial begin
+    c = new(k); x = 9; c.sample(); $display("guarded");
+    x = 7; en = 1; c.sample(); $display("below");
+    x = 8; c.sample(); $display("not reached");
+  end""", 2, "guarded\nbelow\n", ["error: illegal coverage bin 'z' matched"]),
+    'illegal_default': ("""
+  covergroup cg(int p); coverpoint x { bins v = {[0:p]}; illegal_bins d = default; } endgroup
+  cg c;
+  int k = 8;
+  initial begin c = new(k); x = 8; c.sample(); $display("held"); x = 9; c.sample(); end""", 2, "held\n", ["error: illegal coverage bin 'd' matched"]),
+}
+for case, value in (('zero', '0'), ('negative', '-4'), ('unknown', "'x")):
+    RUNS['size_' + case] = (f"""
+  integer k = {value};
+  covergroup cg(integer p); coverpoint x {{ bins v[p] = {{[0:3]}}; }} endgroup
+  cg c;
+  initial begin $display("start"); c = new(k); $display("not reached"); end""", 2, "start\n", [SIZE])
+RUNS |= {
+    'size_of_defaults': ("""
+  int k = 0;
+  covergroup cg(int p); coverpoint x { bins v = {1}; bins d[p] = default; } endgroup
+  cg c;
+  initial begin c = new(k); $display("not reached"); end""", 2, "", [SIZE]),
+    # More bins than values: each value has one (19.5.1).
+    'size_large': ("""
+  longint k = 64'h1_0000_0000;
+  covergroup cg(longint p); coverpoint x { bins v[p] = {[0:3]}; } endgroup
+  cg c;
+  initial begin c = new(k); x = 1; c.sample(); $display("%0d", c.get_inst_coverage()); end""",
+                   0, "25\n", []),
+    'size_of_more_than_64_bits': ("""
+  int k = 1;
+  covergroup cg(int p); coverpoint x { bins v[{p, 64'd0}] = {[0:3]}; } endgroup
+  cg c;
+  initial begin c = new(k); x = 1; c.sample(); $display("%0d", c.get_inst_coverage()); end""",
+                                  0, "25\n", []),
+    'many': ("""
+  int k = 65535, z;
+  covergroup cg(int p); coverpoint z { bins v[] = {[0:p]}; } endgroup
+  cg c;
+  initial begin
+    c = new(k); $display("held"); c = new(k + 1); $display("not reached");
+  end""", 2, "held\n", ["error: an array of more than 65536 coverage bins"]),
+    'large_cross': ("""
+  int k = 65535, z;
+  covergroup cg(int p);
+    a: coverpoint z { bins v[] = {[0:p]}; } b: coverpoint z { bins v[] = {[0:p]}; } cross a, b;
+  endgroup
+  cg c;
+  initial begin c = new(k); $display("not reached"); end""", 2, "",
+                    ["error: a covergroup of more than 4294967295 bins"]),
+}
+
+
+def check_run(exe, work, name, case):
+    body, code, output, messages = case
+    source = work / f"{name}.sv"
+    text = f"module top;\n  bit [3:0] x; bit en;{body}\nendmodule\n"
+    places = []
+    for number, line in enumerate(text.splitlines(), 1):
+        while "@" in line:
+            places.append(f"{number}:{line.index('@') + 1}: ")
+            line = line.replace("@", "", 1)
+    source.write_text(text.replace("@", ""))
+    saved = work / f"{name}.sir"
+    saved.write_text(run(exe, work, "--dump-sir=1", source.name).stdout)
+    for args in (["--tier=vm", source.name], ["--tier=native", source.name],
+                 ["--load-sir=" + saved.name]):
+        result = run(exe, work, f"--coverage={name}.json", *args, code=code)
+        assert result.stdout == output, (name, args, result.stdout, result.stderr)
+        if not code:
+            # Each instance has a number of its own, also when one statement
+            # constructs instances with different bins.
+            instances = json.loads((work / f"{name}.json").read_text())["instances"]
+            assert len({tuple(i["id"]) for i in instances}) == len(instances) > 0, (name, instances)
+        lines = [s for s in result.stderr.splitlines() if "warning: " in s or "error: " in s]
+        if code:
+            assert len(lines) == 1 and messages[0] in lines[0], (name, lines)
+            assert re.match(rf"{name}\.sv:\d+: error: ", lines[0]), (name, lines)
+            continue
+        # The order is that of the declarations of a point.
+        assert lines == [f"{name}.sv:{p}{m}" for p, m in zip(places, messages)] and \
+            len(places) == len(messages), (name, lines, places)
+
+
+# The bins of a coverpoint of `x`, the marker @ before the diagnostic, and
+# what is unsupported.
+NEEDS = "a covergroup argument that its bins or options read without a constant actual"
+REJECTED = [
+    ("bit [3:0]", "bins v = {[0:p]} with (@item < 3);", "a with clause over values of the run"),
+    ("real", "bins v = {@p};", "a bin of a real coverpoint that reads values of the run"),
+    ("bit [3:0]", "bins v = {@[p +/- 1]};", "a tolerance range that reads values of the run"),
+    ("bit [3:0]", "ignore_bins v = {p} iff (@en);", "an ignore bin with iff"),
+]
+
+
+def check_rejected(exe, work):
+    for decl, bins, message in REJECTED:
+        line = f"  {decl} x; covergroup cg(int p); coverpoint x {{ {bins} }} endgroup"
+        source = work / "rejected.sv"
+        source.write_text("module top; bit en; int k;\n" + line.replace("@", "") +
+                          "\n  cg c; initial c = new(k);\nendmodule\n")
+        lines = [s for s in run(exe, work, source.name, code=2).stderr.splitlines() if "error: " in s]
+        assert lines == [f"rejected.sv:2:{line.index('@') + 1}: error: unsupported: {message} "
+                         "(not implemented yet)"], (bins, lines)
+    # The name of a cross stands before its bins.
+    source = work / "rejected.sv"
+    line = ("  covergroup cg(int p); a: coverpoint x { bins v = {p}; } b: coverpoint x; "
+            "@c: cross a, b { bins w = binsof(a.v); } endgroup")
+    source.write_text("module top; bit [3:0] x; int k;\n" + line.replace("@", "") +
+                      "\n  cg g; initial g = new(k);\nendmodule\n")
+    result = run(exe, work, source.name, code=2)
+    assert (f"rejected.sv:2:{line.index('@') + 1}: error: unsupported: bins of a cross over a coverpoint "
+            "whose bins read values of the run") in result.stderr, result.stderr
+    for body in ("coverpoint x { bins t = (0 => p); }", "coverpoint x { bins v[] = {0} with (item == p); }"):
+        source = work / "rejected.sv"
+        source.write_text("module top; bit [3:0] x; int k;\n  covergroup cg(int p); " + body +
+                          " endgroup\n  cg c; initial c = new(k);\nendmodule\n")
+        result = run(exe, work, source.name, code=2)
+        assert "error: unsupported: " in result.stderr, (body, result.stderr)
+
+
+SAVED = """module top; bit [3:0] x; int k = 2;
+  covergroup cg(int p); coverpoint x { bins v[p] = {[0:p], 3}; bins d = default; } endgroup
+  cg c; initial begin c = new(k); x = 3; c.sample(); end
+endmodule
+"""
+GROUP = "invalid coverage bin group"
+# A text of the constructor's record, the constants after it by their places
+# with what stands there instead, (value, type) or a number, and the message.
+# After `declared bins`: 0 the type, 1 whether overlaps are reported, 2 and 3
+# the counts of named constants and of declarations; of v: 4 to 6 its place,
+# 7 its guard, 8 its form, 9 the count of its values, 10 to 12 the place of
+# the range, 13 its lower bound, 14 and 15 the value 3.
+SAVED_REJECTED = [
+    ("declared bins", {1: 2}, GROUP), ("declared bins", {2: 1}, GROUP),
+    ("declared bins", {3: 0}, GROUP), ("declared bins", {3: 900}, GROUP),
+    ("declared bins", {5: 0}, GROUP), ("declared bins", {6: 0}, GROUP),
+    ("declared bins", {8: 3}, GROUP), ("declared bins", {9: 5}, GROUP),
+    ("declared bins", {4: 9}, "source file out of range"),
+    ("declared bins", {10: 9}, "source file out of range"),
+    ("declared bins", {0: (0, "U2", 8)}, "coverage bin groups need one point type"),
+    ("declared bins", {0: ("0,0", "U2", 65)}, "declared coverage bins need a point type of 1 to 64 bits"),
+    ("declared bins", {13: (0, "Real", 64)}, "a value of declared coverage bins must be integral"),
+    ("x", {3: 1}, "declared coverage bins must be all the value and default bins of the item"),
+]
+
+
+def check_saved(exe, work):
+    source = work / "saved.sv"
+    source.write_text(SAVED)
+    dump = run(exe, work, "--dump-sir=1", source.name).stdout
+    path = work / "saved.sir"
+    path.write_text(dump)
+    run(exe, work, "--load-sir=saved.sir")
+
+    def rejected(text, message):
+        path.write_text(text)
+        result = subprocess.run([exe, "--load-sir=saved.sir"], cwd=work, capture_output=True, text=True,
+                                timeout=60)
+        assert result.returncode == 2 and message in result.stderr, (message, result.stderr[:900])
+
+    table = dump.index("constants=[") + len("constants=[")
+    end, depth = table, 1
+    while depth:
+        depth += {"[": 1, "]": -1}.get(dump[end], 0)
+        end += 1
+    count = dump.count("constant{type=", table, end)
+    group = dump.index('text{text="declared bins";}')
+    for marker, places, message in SAVED_REJECTED:
+        text = dump
+        name = f'text{{text="{marker}";}}'
+        at = text.rindex(name, 0, group + len(name))
+        tokens = [m.span() for m in re.finditer(r"const\{id=\d+;\}", text[at:text.index("];", at)])]
+        new = []
+        for place, value in sorted(places.items(), reverse=True):
+            value, kind, width = value if isinstance(value, tuple) else (value, "U2", 32)
+            a, b = (at + n for n in tokens[place])
+            text = text[:a] + f"const{{id={count + len(new)};}}" + text[b:]
+            new.append(f"constant{{type=type{{kind={kind};width={width};detail=none;object=none;"
+                       f"readOnlyRef=false;}};aWords=[{value}];bWords=[];bytes=\"\";}}")
+        rejected(text[:end - 1] + "," + ",".join(new) + text[end - 1:], message)
+    for old, new in (("bins", "binz"), ("bins", "ignore_bins"), ("range", "pattern"), ("range", "bounds"),
+                     ("default", "default sequence"), ("v", "")):
+        at = dump.index(f'text{{text="{old}";}}', group)
+        text = f'text{{text="{old}";}}'
+        changed = dump[:at] + text.replace(old + '"', new + '"') + dump[at + len(text):]
+        if new == "default sequence":
+            path.write_text(changed)
+            run(exe, work, "--load-sir=saved.sir")
+        else:
+            rejected(changed, GROUP)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--kirimasim", required=True, type=Path)
+    parser.add_argument("--only", help="run the cases whose names contain this")
+    args = parser.parse_args()
+    exe = args.kirimasim.resolve()
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        for name, case in SAME.items():
+            if not args.only or args.only in name:
+                check_same(exe, work, name, case)
+        for name, case in RUNS.items():
+            if not args.only or args.only in name:
+                check_run(exe, work, name, case)
+        if not args.only:
+            check_rejected(exe, work)
+            check_saved(exe, work)
+    print(f"{len(SAME)} designs with constants and with arguments, {len(RUNS)} runs")
+
+
+if __name__ == "__main__":
+    main()

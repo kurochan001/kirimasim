@@ -115,6 +115,9 @@ void Lowerer::coverageCross(const ast::CovergroupType& group, const CoverageLayo
     std::uint64_t tuples = 1;
     for (const auto p : points) {
         const auto& point = layout.items[p];
+        if (!point.run.empty())
+            unsupported(cross.location, "bins of a cross over a coverpoint whose bins read values "
+                                        "of the run");
         auto& axis = axes.emplace_back();
         axis.point = &point;
         for (const auto& bin : point.bins) {

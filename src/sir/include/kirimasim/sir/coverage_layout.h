@@ -3,6 +3,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -101,6 +102,52 @@ struct CoverageItemGroups {
         std::int64_t first = 0, size = 1;
         std::uint32_t counters() const { return count ? count : 1; }
     };
+    /// A value of a declaration that a construction lays out: values of the
+    /// point's type, or operands whose values are as the source writes them,
+    /// before the point takes them (19.5.7).
+    struct DeclaredValue {
+        enum class Kind : std::uint8_t {
+            Held,    ///< `held`, which `front` has given the point's type.
+            Value,   ///< The value `low`.
+            Range,   ///< The values from `low` to `high`.
+            Pattern  ///< The values that the bits of `low` match (19.5.4).
+        };
+        Kind kind = Kind::Held;
+        CoverageRangeOperands held;
+        const Operand* low = nullptr;
+        const Operand* high = nullptr;
+        std::array<std::uint32_t, 3> source{};  ///< File, line and column; not of Held.
+    };
+    struct DeclaredBin {
+        enum class Kind : std::uint8_t {
+            Bins,
+            Ignored,
+            Illegal,
+            Default,
+            IllegalDefault,
+            Sequence,
+            IllegalSequence
+        };
+        enum class Form : std::uint8_t { One, Each, Shared };
+        Kind kind = Kind::Bins;
+        std::string name;
+        std::uint32_t guard = UINT32_MAX;
+        Form form = Form::One;
+        const Operand* size = nullptr;  ///< Only of Shared.
+        std::array<std::uint32_t, 3> source{};
+        std::vector<DeclaredValue> values;
+        bool isDefault() const { return kind >= Kind::Default; }
+    };
+    /// The declarations of a point some of whose bins read values of the
+    /// run: each construction lays them out (19.3, 19.5).
+    struct Declared {
+        const Operand* type = nullptr;  ///< A constant of the point's type.
+        bool warnsOverlaps = false;     ///< option.detect_overlap (19.7).
+        /// The constants of the point's enumeration, for the names.
+        std::vector<std::pair<const Operand*, std::string>> constants;
+        std::vector<DeclaredBin> bins;
+    };
+    std::optional<Declared> declared;
     std::vector<CoverageRangeList> sets;
     std::vector<ValueBin> valueBins;
     std::vector<Transition> transitions;
@@ -145,13 +192,38 @@ struct CoverageItemGroups {
         return n;
     }
     bool empty() const {
-        return sets.empty() && valueBins.empty() && transitions.empty() && defaults.empty() &&
-               crossPoints.empty() && crossBins.empty() && !withoutAutomatic;
+        return !declared && sets.empty() && valueBins.empty() && transitions.empty() &&
+               defaults.empty() && crossPoints.empty() && crossBins.empty() && !withoutAutomatic;
     }
 };
 
 inline bool isCoverageGroupMarker(const Operand& op) {
     return op.kind == Operand::Kind::Text && op.text.find(' ') != std::string::npos;
+}
+
+/// Reads one range at ops[at], which has two operands: its bounds, or
+/// `wildcard` or `exact` and a pattern or a value. They are constants.
+inline std::optional<CoverageRangeOperands> parseCoverageRange(std::span<const Operand> ops,
+                                                               std::size_t at) {
+    if (at + 1 >= ops.size()) return {};
+    const auto& left = ops[at];
+    CoverageRangeOperands range;
+    range.low = &ops[at + 1];
+    if (left.kind == Operand::Kind::Text) {
+        if (left.text == "wildcard")
+            range.kind = CoverageRangeOperands::Kind::Wildcard;
+        else if (left.text == "exact")
+            range.kind = CoverageRangeOperands::Kind::Exact;
+        else
+            return {};
+    } else {
+        range.low = &left;
+        range.high = &ops[at + 1];
+    }
+    if (range.low->kind != Operand::Kind::Const ||
+        (range.high && range.high->kind != Operand::Kind::Const))
+        return {};
+    return range;
 }
 
 /// Reads a range list at ops[at]: a count, then for each range two operands.
@@ -166,24 +238,9 @@ std::optional<std::size_t> parseCoverageRanges(std::span<const Operand> ops, std
     if (!count || (!*count && !allowEmpty) || *count > (ops.size() - at - 1) / 2) return {};
     ++at;
     for (std::uint32_t r = 0; r < *count; ++r, at += 2) {
-        const auto& left = ops[at];
-        CoverageRangeOperands range;
-        range.low = &ops[at + 1];
-        if (left.kind == Operand::Kind::Text) {
-            if (left.text == "wildcard")
-                range.kind = CoverageRangeOperands::Kind::Wildcard;
-            else if (left.text == "exact")
-                range.kind = CoverageRangeOperands::Kind::Exact;
-            else
-                return {};
-        } else {
-            range.low = &left;
-            range.high = &ops[at + 1];
-        }
-        if (range.low->kind != Operand::Kind::Const ||
-            (range.high && range.high->kind != Operand::Kind::Const))
-            return {};
-        out.push_back(range);
+        const auto range = parseCoverageRange(ops, at);
+        if (!range) return {};
+        out.push_back(*range);
     }
     return at;
 }
@@ -215,6 +272,104 @@ std::optional<std::size_t> parseCoverageNames(std::span<const Operand> ops, std:
             return {};
         run.first = *first;
         run.size = *size;
+    }
+    return at;
+}
+
+/// Reads the declarations that a construction lays out, at ops[at]: the
+/// point's type, whether overlaps are warned of, the constants of its
+/// enumeration, and the declarations. `guard` reads the index of a guard at
+/// the position that it moves on. Returns the index after them.
+template <typename U32, typename Guard>
+std::optional<std::size_t> parseDeclaredBins(std::span<const Operand> ops, std::size_t& at,
+                                             const U32& u32, const Guard& guard,
+                                             CoverageItemGroups::Declared& out) {
+    using Bin = CoverageItemGroups::DeclaredBin;
+    using Value = CoverageItemGroups::DeclaredValue;
+    static constexpr std::array<std::string_view, 7> kinds{"bins",
+                                                           "ignore_bins",
+                                                           "illegal_bins",
+                                                           "default",
+                                                           "illegal default",
+                                                           "default sequence",
+                                                           "illegal default sequence"};
+    const auto number = [&]() -> std::optional<std::uint32_t> {
+        if (at >= ops.size()) return {};
+        return u32(ops[at++]);
+    };
+    const auto text = [&](std::string& into) {
+        if (at >= ops.size() || ops[at].kind != Operand::Kind::Text || ops[at].text.empty())
+            return false;
+        into = ops[at++].text;
+        return true;
+    };
+    const auto place = [&](std::array<std::uint32_t, 3>& into) {
+        for (auto& n : into) {
+            const auto read = number();
+            if (!read) return false;
+            n = *read;
+        }
+        return into[1] != 0 && into[2] != 0;
+    };
+    // An operand with a value: a constant or a temporary.
+    const auto operand = [&](const Operand*& into) {
+        if (at >= ops.size() ||
+            (ops[at].kind != Operand::Kind::Const && ops[at].kind != Operand::Kind::Temp))
+            return false;
+        into = &ops[at++];
+        return true;
+    };
+    if (at >= ops.size() || ops[at].kind != Operand::Kind::Const) return {};
+    out.type = &ops[at++];
+    const auto warns = number(), constants = number();
+    if (!warns || *warns > 1 || !constants || *constants > (ops.size() - at) / 2) return {};
+    out.warnsOverlaps = *warns != 0;
+    for (std::uint32_t k = 0; k < *constants; ++k) {
+        auto& [value, name] = out.constants.emplace_back();
+        if (at >= ops.size() || ops[at].kind != Operand::Kind::Const) return {};
+        value = &ops[at++];
+        if (!text(name)) return {};
+    }
+    const auto count = number();
+    if (!count || *count == 0 || *count > ops.size() - at) return {};
+    for (std::uint32_t b = 0; b < *count; ++b) {
+        auto& bin = out.bins.emplace_back();
+        std::string kind;
+        if (!text(kind)) return {};
+        const auto known = std::ranges::find(kinds, kind);
+        if (known == kinds.end() || !text(bin.name)) return {};
+        bin.kind = static_cast<Bin::Kind>(known - kinds.begin());
+        if (!place(bin.source) || !guard(bin.guard)) return {};
+        // Only counted bins may be an array (19.5.1).
+        const auto form = number();
+        const bool array = bin.kind == Bin::Kind::Bins || bin.kind == Bin::Kind::Default;
+        if (!form || *form > (array ? 2U : 0U)) return {};
+        bin.form = static_cast<Bin::Form>(*form);
+        if (bin.form == Bin::Form::Shared && !operand(bin.size)) return {};
+        if (bin.isDefault()) continue;
+        const auto values = number();
+        if (!values || *values > (ops.size() - at) / 2) return {};
+        for (std::uint32_t v = 0; v < *values; ++v) {
+            auto& value = bin.values.emplace_back();
+            if (at >= ops.size()) return {};
+            const auto word = ops[at].kind == Operand::Kind::Text ? std::string_view(ops[at].text)
+                                                                  : std::string_view{};
+            value.kind = word == "value"     ? Value::Kind::Value
+                         : word == "range"   ? Value::Kind::Range
+                         : word == "pattern" ? Value::Kind::Pattern
+                                             : Value::Kind::Held;
+            if (value.kind == Value::Kind::Held) {
+                const auto held = parseCoverageRange(ops, at);
+                if (!held) return {};
+                value.held = *held;
+                at += 2;
+                continue;
+            }
+            ++at;
+            if (!place(value.source) || !operand(value.low) ||
+                (value.kind == Value::Kind::Range && !operand(value.high)))
+                return {};
+        }
     }
     return at;
 }
@@ -275,7 +430,9 @@ std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops,
     while (at < ops.size() && isCoverageGroupMarker(ops[at])) {
         const auto marker = std::string_view(ops[at++].text);
         bool ok = true;
-        if (marker == "transition set") {
+        if (marker == "declared bins") {
+            ok = !out.declared && parseDeclaredBins(ops, at, u32, guard, out.declared.emplace());
+        } else if (marker == "transition set") {
             ok = ranges(out.sets.emplace_back(), false);
         } else if (marker == "value bin" || marker == "illegal bin") {
             auto& v = out.valueBins.emplace_back();

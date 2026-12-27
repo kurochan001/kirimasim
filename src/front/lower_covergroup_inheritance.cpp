@@ -247,7 +247,7 @@ Val Lowerer::lowerCoverageOperation(const CoverageOperation& operation, sir::Cla
             const auto handle = emit(Op::ObjectRead, sir::u2(64),
                                      {Operand::classField(field), classReceiver(sl).op}, sl);
             const auto& layout =
-                group.getArguments().empty() ? coverageLayout(group) : coverageShape(group);
+                laysOutAtConstruction(group) ? coverageShape(group) : coverageLayout(group);
             lowerCoverageSample(group, layout, handle, sl);
             return {{}, result};
         }

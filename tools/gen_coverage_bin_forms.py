@@ -157,11 +157,56 @@ class Trans:
     iff: bool = False
 
 
-def bins_sv(kind, bins, cell):
+class Written:
+    """The values of a cell's bins as the source writes them."""
+
+    def __init__(self, kind):
+        self.kind = kind
+
+    def entry(self, entry):
+        return entry_sv(self.kind, entry)
+
+    def size(self, n):
+        return str(n)
+
+
+class Passed(Written):
+    """The same values in names, which each construction reads: values and
+    bounds, patterns and sizes. An entry with x stays as it is, since x bits
+    that an expression computes take no part (19.5.7)."""
+
+    def __init__(self, kind, type_name):
+        super().__init__(kind)
+        self.type_name = type_name
+        self.names = {}  # (type, value): name
+
+    def name(self, type_name, value):
+        return self.names.setdefault((type_name, value), f"p{len(self.names)}")
+
+    def value(self, v):
+        # Wider than the point, or of its type.
+        return self.name("int" if v % 2 else self.type_name, self.kind.literal(v))
+
+    def entry(self, entry):
+        if entry[0] == "v":
+            return self.value(entry[1])
+        if entry[0] == "r":
+            return f"[{self.value(entry[1])}:{self.value(entry[2])}]"
+        if entry[0] == "w":
+            return self.name("logic [3:0]", self.kind.pattern(entry[1]))
+        return super().entry(entry)
+
+    def size(self, n):
+        return self.name("byte", str(n))
+
+
+def bins_sv(kind, bins, cell, written=None):
+    written = written or Written(kind)
     lines = []
     for b in bins:
         prefix = "wildcard " if getattr(b, "wildcard", False) else ""
-        array = "" if not b.array else "[]" if b.array in ("open", True) else f"[{b.array}]"
+        array = "" if not b.array else "[]" if b.array in ("open", True) else \
+            f"[{b.array if getattr(b, 'with_', None) else written.size(b.array)}]"
         guard = f" iff (en_{cell})" if b.iff else ""
         if isinstance(b, Default):
             rhs = "default sequence" if b.sequence else "default"
@@ -182,7 +227,9 @@ def bins_sv(kind, bins, cell):
         elif b.over_point:
             rhs = f"cp with ({b.with_[0]})"
         else:
-            rhs = "{" + ", ".join(entry_sv(kind, e) for e in b.entries) + "}"
+            # A with clause takes constant values.
+            values = Written(kind) if b.with_ else written
+            rhs = "{" + ", ".join(values.entry(e) for e in b.entries) + "}"
             if b.with_:
                 rhs += f" with ({b.with_[0]})"
         lines.append(f"{prefix}{b.role} {b.name}{array} = {rhs}{guard};")
@@ -650,8 +697,12 @@ def point_stop_cells():
     return out
 
 
-def design(selected):
+def design(selected, passed=None):
+    """The cells as a design. `passed`: the values of the bins are arguments of
+    the covergroup ("argument"), or constants of the object that embeds it
+    ("object"), and the design gives them their values when it runs."""
     lines = ["module top;"]
+    starts = []
     for c in selected:
         lines.append(f"  {c.type_name} v_{c.name}; bit en_{c.name}, pg_{c.name}, clk_{c.name};")
         for b in c.bins:
@@ -660,23 +711,48 @@ def design(selected):
                 lines.append(f"  localparam int SET_{c.name}_{b.name}[{len(b.set_)}] = '{{{values}}};")
         event = f" @(posedge clk_{c.name})" if c.clocked else ""
         guard = f" iff (pg_{c.name})" if c.guarded else ""
-        lines.append(f"  covergroup cg_{c.name}{event};")
+        written = Passed(c.kind, c.type_name) if passed else Written(c.kind)
+        body = bins_sv(c.kind, c.bins, c.name, written)
+        names = {name: key for key, name in written.names.items()} if passed else {}
+        for name, (type_name, _) in names.items():
+            lines.append(f"  {type_name} {name}_{c.name};")
+        if passed == "object":
+            lines.append(f"  class k_{c.name};")
+            lines.extend(f"  const {type_name} {name};" for name, (type_name, _) in names.items())
+        formals = ", ".join(f"{t} {name}" for name, (t, _) in names.items()) \
+            if passed == "argument" else ""
+        lines.append(f"  covergroup cg_{c.name}{f'({formals})' if formals else ''}{event};")
         lines.append(f"    cp: coverpoint v_{c.name}{guard} {{")
-        lines.extend("      " + s for s in bins_sv(c.kind, c.bins, c.name))
+        lines.extend("      " + s for s in body)
         lines.append("    }")
         lines.append("  endgroup")
-        lines.append(f"  cg_{c.name} h_{c.name} = new;")
+        if passed == "object":
+            lines.append("  function new();")
+            lines.extend(f"    {name} = {name}_{c.name};" for name in names)
+            lines.append(f"    cg_{c.name} = new;")
+            lines.append("  endfunction")
+            lines.append("  endclass")
+            lines.append(f"  k_{c.name} o_{c.name};")
+        else:
+            lines.append(f"  cg_{c.name} h_{c.name}{'' if passed else ' = new'};")
+        actuals = ", ".join(f"{name}_{c.name}" for name in names)
+        starts += [f"    {name}_{c.name} = {value};" for name, (_, value) in names.items()]
+        if passed:
+            starts.append(f"    o_{c.name} = new;" if passed == "object" else
+                          f"    h_{c.name} = new({actuals});")
     lines.append("  initial begin")
     lines.append("    int covered, total; real r;")
+    lines += starts
     for c in selected:
+        handle = f"o_{c.name}.cg_{c.name}" if passed == "object" else f"h_{c.name}"
         for bits, point, binguard in c.samples:
             if bits in ("stop", "start"):
-                lines.append(f"    h_{c.name}.{'cp.' if c.stop_point else ''}{bits}();")
+                lines.append(f"    {handle}.{'cp.' if c.stop_point else ''}{bits}();")
                 continue
-            step = f"clk_{c.name} = 1; #1 clk_{c.name} = 0;" if c.clocked else f"h_{c.name}.sample();"
+            step = f"clk_{c.name} = 1; #1 clk_{c.name} = 0;" if c.clocked else f"{handle}.sample();"
             lines.append(f"    v_{c.name} = {c.kind.pattern(bits)}; pg_{c.name} = {int(point)}; "
                          f"en_{c.name} = {int(binguard)}; {step}")
-        lines.append(f"    r = h_{c.name}.cp.get_inst_coverage(covered, total);")
+        lines.append(f"    r = {handle}.cp.get_inst_coverage(covered, total);")
         lines.append(f'    $display("{c.name} %0d/%0d", covered, total);')
     lines.append("  end")
     lines.append("endmodule")

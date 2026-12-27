@@ -3081,10 +3081,8 @@ void Lowerer::lowerScope(const ast::Scope& scope, const std::string& prefix) {
                     // A covergroup with arguments lays out its bins at each
                     // construction; its declaration has only its items.
                     const auto& group = member.as<ast::CovergroupType>();
-                    if (group.getArguments().empty())
-                        (void)coverageLayout(group);
-                    else
-                        (void)coverageShape(group);
+                    (void)(laysOutAtConstruction(group) ? coverageShape(group)
+                                                        : coverageLayout(group));
                 } catch (const Unsupported&) {
                     continue;  // The unsupported covergroup declaration was already diagnosed.
                 }

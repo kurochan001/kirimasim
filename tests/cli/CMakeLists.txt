@@ -108,6 +108,11 @@ add_test(NAME cli/coverage_bin_forms
         --kirimasim $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/coverage_bin_forms PROPERTIES LABELS Cli TIMEOUT 300)
 
+add_test(NAME cli/run_time_bins
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_run_time_bins_tests.py
+        --kirimasim $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/run_time_bins PROPERTIES LABELS Cli TIMEOUT 300)
+
 add_test(NAME cli/coverage_value_resolution
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_value_resolution.py
         --kirimasim $<TARGET_FILE:kirimasim>)

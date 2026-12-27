@@ -3,7 +3,9 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """The matrix of value resolution of coverpoint bins (IEEE 1800-2023 19.5.7;
 ASSERTION_COVERAGE_SPEC, "Value resolution of bins"): element x point type x
-place of the element (a value list, a set expression, a transition item).
+place of the element (a value list, a set expression, a transition item, and
+a value list that reads the element from an argument of the covergroup, of the
+type of the literal, whose value only the run gives it).
 
 Each cell is a covergroup whose point holds the element in an open bin array
 `b[]`, with `bins d = default` to count every other known value. The point
@@ -156,6 +158,12 @@ class Cell:
     members: list  # ints or bit strings, in order, with repeats
     warnings: int
     set_decl: str = ""
+    passed: tuple = ()  # the literals of the arguments p0 and p1
+
+
+def argument(b):
+    """The type of an argument that holds a literal."""
+    return f"logic {'signed ' if b.signed else ''}[{len(b.bits) - 1}:0]"
 
 
 def cells():
@@ -169,8 +177,19 @@ def cells():
             # The element is written twice, and each writing warns.
             out.append(Cell(f"trans{i}_{point.key}", point, "transition",
                             f"bins t = ({b.text} => {b.text});", members, 2 * int(warned)))
+            if b.unbased:
+                continue
+            # An argument does not write its x or z bits.
+            member, warned = resolve_value(point, b, written=False)
+            out.append(Cell(f"argument{i}_{point.key}", point, "value", "bins b[] = {p0};",
+                            [] if member is None else [member], int(warned), passed=(b,)))
         for i, (lo, hi) in enumerate(RANGES):
             members, warned = resolve_range(point, lo, hi)
+            ends = [b for b in (lo, hi) if b is not DOLLAR]
+            texts = ["$" if b is DOLLAR else f"p{ends.index(b)}" for b in (lo, hi)]
+            out.append(Cell(f"bounds{i}_{point.key}", point, "range",
+                            f"bins b[] = {{[{texts[0]}:{texts[1]}]}};", members, int(warned),
+                            passed=tuple(ends)))
             out.append(Cell(f"range{i}_{point.key}", point, "range",
                             f"bins b[] = {{[{lo.text}:{hi.text}]}};", members, int(warned)))
         for i, (element, values) in enumerate(SETS):
@@ -235,11 +254,19 @@ def design(selected):
         if c.set_decl:
             lines.append("  " + c.set_decl.replace("{name}", c.name))
         body = c.text.replace("SET", f"SET_{c.name}")
-        lines.append(f"  covergroup cg_{c.name}; cp: coverpoint v_{c.name} {{ {body} bins d = default; }}"
-                     " endgroup")
+        formals = ", ".join(f"{argument(b)} p{i}" for i, b in enumerate(c.passed))
+        lines.append(f"  covergroup cg_{c.name}{f'({formals})' if formals else ''}; "
+                     f"cp: coverpoint v_{c.name} {{ {body} bins d = default; }} endgroup")
         where[len(lines)] = c.name
-        lines.append(f"  cg_{c.name} h_{c.name} = new;")
+        for i, b in enumerate(c.passed):
+            lines.append(f"  {argument(b)} a{i}_{c.name};")
+        lines.append(f"  cg_{c.name} h_{c.name}{'' if c.passed else ' = new'};")
     lines.append("  initial begin")
+    for c in selected:
+        if c.passed:
+            lines += [f"    a{i}_{c.name} = {b.text};" for i, b in enumerate(c.passed)]
+            actuals = ", ".join(f"a{i}_{c.name}" for i in range(len(c.passed)))
+            lines.append(f"    h_{c.name} = new({actuals});")
     for c in selected:
         seq = samples(c.point)
         values = ", ".join(f"4'b{s}" for s in seq)

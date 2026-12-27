@@ -79,6 +79,61 @@ std::int32_t coverageFunction(const sir::Instr& in, SysTask task) {
                                       : access.maximum(number(2), number(3), target);
 }
 
+/// Gives a point the bins that its declarations make of the values of the
+/// operands (19.3, 19.5), or ends the run with the error of a declaration.
+bool coverageBins(const sir::Process& process, const sir::CoverageItemGroups& groups,
+                  const sir::CoverageItemGroups::Declared& declared, kernel::CoverageItem& item) {
+    const auto read = [&](const Operand& op) {
+        const auto type = typeOf(op);
+        std::vector<std::uint64_t> a, b;
+        for (const auto& word : chunks(op)) {
+            a.push_back(word.a);
+            b.push_back(word.b);
+        }
+        return detail::BinOperand{
+            sir::BinValue::of(type.width, sir::isSigned(type), std::move(a), std::move(b)),
+            sir::isFourState(type)};
+    };
+    auto point = detail::readDeclaredPoint(declared, read);
+    const auto error = detail::layOutCoverageBins(groups, declared, point, item);
+    for (const auto& [source, text] : point.warnings) {
+        if (context_.requested() || !coverageWarned_.insert(source).second) continue;
+        output_.message(d_.sources[source[0]] + ":" + std::to_string(source[1]) + ":" +
+                        std::to_string(source[2]) + ": warning: " + text);
+    }
+    if (error) coverageError(process, error->source, error->text);
+    return !error;
+}
+
+/// A run-time error at a place of a covergroup's declaration.
+void coverageError(const sir::Process& process, const std::array<std::uint32_t, 3>& source,
+                   const std::string& what) {
+    context_.report(
+        KIRIMA_REPORT_RUNTIME, 0,
+        reportSite({source[0], source[1], source[2]}, d_.instance(instanceOf(process)).scopeName),
+        what);
+}
+
+/// Whether the counters of the items, among them those of the crosses over
+/// bins that the run has made, have ordinals of 32 bits; if not, the run ends.
+bool coverageCrossesFit(const sir::Process& process,
+                        const std::vector<kernel::CoverageItem>& items) {
+    std::uint64_t total = 0;
+    for (const auto& item : items) {
+        std::uint64_t counters = std::uint64_t{item.bins} + item.defaultCounters();
+        if (item.cross) {
+            counters = 1;
+            for (const auto point : item.cross->points)
+                counters = std::min<std::uint64_t>(counters * items[point].bins, UINT32_MAX);
+        }
+        total += counters;
+        if (total < UINT32_MAX) continue;
+        coverageError(process, item.source, "a covergroup of more than 4294967295 bins");
+        return false;
+    }
+    return true;
+}
+
 bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, SysTask task) {
     const auto& ops = in.operands;
     auto& coverage = context_.coverage();
@@ -131,7 +186,19 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
             owner = std::move(pin.value);
         }
         auto& constructor = coverageSites_.at(&in);
-        if (!constructor.type) {
+        if (!constructor.reads) {
+            auto& reads = constructor.reads.emplace();
+            for (std::size_t n = layout.firstItem; n < ops.size(); ++n)
+                if (ops[n].kind == Operand::Kind::Temp)
+                    reads.push_back(static_cast<std::uint32_t>(n));
+        }
+        // Constructions whose bins read equal values share a definition.
+        std::vector<std::uint64_t> read;
+        for (const auto n : *constructor.reads)
+            for (const auto& word : chunks(ops[n]))
+                read.insert(read.end(), {word.a, word.b});
+        auto type = constructor.types.find(read);
+        if (type == constructor.types.end()) {
             std::vector<kernel::CoverageItem> items;
             const auto u32 = [&](const Operand& o) -> std::optional<std::uint32_t> {
                 if (o.kind != Operand::Kind::Const) return {};
@@ -223,9 +290,12 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
                         out.sets.push_back(ranges(set));
                 }
                 item.guards = groups.guards;
+                if (groups.declared && !coverageBins(process, groups, *groups.declared, item))
+                    return false;
                 item.bins += groups.counted();
                 items.push_back(std::move(item));
             }
+            if (!constructor.reads->empty() && !coverageCrossesFit(process, items)) return false;
             std::optional<kernel::Coverage::Declaration> declaration;
             if (layout.typed) {
                 // Bit 0 of the flags merges the instances; bit 1 keeps the
@@ -237,14 +307,15 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
                     (flags & 2) != 0,
                     layout.merged ? static_cast<std::uint32_t>(arg(layout.name + 4)) : 1U};
             }
-            constructor.type = coverage.define(std::move(items), constructor.site,
-                                               ops[layout.name].text, declaration);
-            if (!constructor.type) {
+            const auto defined = coverage.define(std::move(items), constructor.site,
+                                                 ops[layout.name].text, declaration);
+            if (!defined) {
                 fail(process, "invalid coverage definition");
                 return false;
             }
+            type = constructor.types.emplace(std::move(read), *defined).first;
         }
-        if (auto handle = coverage.construct(*constructor.type)) {
+        if (auto handle = coverage.construct(type->second)) {
             if (owned) coverageOwners_.emplace(*handle, std::move(owner));
             temp(in.result) = {*handle, 0};
             return true;

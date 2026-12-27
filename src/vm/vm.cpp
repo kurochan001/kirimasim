@@ -9,6 +9,7 @@
 #include "constraint_calls.h"
 #include "constraint_guard.h"
 #include "constraint_problem.h"
+#include "coverage_bins.h"
 #include "dpi_call_storage.h"
 #include "event_temporaries.h"
 #include "event_transfers.h"
@@ -1808,9 +1809,14 @@ private:
     kernel::Context& context_;
     struct CoverageConstructor {
         kernel::Coverage::Site site;
-        std::optional<kernel::Coverage::Type> type;
+        /// The operands that the bins read, none for constant bins, and the
+        /// definition for each set of their values.
+        std::optional<std::vector<std::uint32_t>> reads{};
+        std::map<std::vector<std::uint64_t>, kernel::Coverage::Type> types{};
     };
     std::map<const sir::Instr*, CoverageConstructor> coverageSites_;
+    /// Where a construction has warned of bins that it laid out.
+    std::set<std::array<std::uint32_t, 3>> coverageWarned_;
     std::optional<kernel::CoverageAccess> coverageAccess_;
     std::map<kernel::Coverage::Handle, kernel::ObjectPin> coverageOwners_;
     std::vector<kernel::Coverage::Handle> coverageWatches_;

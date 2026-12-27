@@ -8,12 +8,14 @@
 #include <cstdint>
 #include <deque>
 #include <limits>
+#include <map>
 #include <optional>
 #include <set>
 #include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -612,6 +614,14 @@ BinName binValueName(std::string_view name, const BinType<I>& type, const I& low
     return {text + "]"};
 }
 
+/// A name with its numbers.
+inline std::string binNameText(const BinName& name) {
+    if (!name.numbers) return name.text;
+    const auto [low, high] = *name.numbers;
+    return name.text + "[" + std::to_string(low) + (low == high ? "" : ":" + std::to_string(high)) +
+           "]";
+}
+
 /// Element `index` of an array of bins of a fixed size.
 inline BinName binIndexName(std::string_view name, std::uint64_t index) {
     const auto n = static_cast<std::int64_t>(index);
@@ -648,6 +658,50 @@ inline std::vector<BinNameRun> binNameRuns(const std::vector<BinName>& names) {
     }
     return runs;
 }
+
+/// The names of each two bins that share a value, as a message lists them
+/// (option.detect_overlap, 19.7). `declarationOf` gives the declaration of a
+/// bin and `nameOf` its name; a bin of an array has its place in it, too.
+template <class I, class Bin, class DeclarationOf, class NameOf>
+std::string overlappingBins(const std::vector<Bin>& bins, const DeclarationOf& declarationOf,
+                            const NameOf& nameOf) {
+    using Key = std::remove_cvref_t<decltype(declarationOf(bins.front()))>;
+    std::map<Key, std::pair<std::size_t, std::size_t>> counts;
+    for (const auto& bin : bins)
+        ++counts[declarationOf(bin)].first;
+    std::vector<std::string> names;
+    names.reserve(bins.size());
+    for (const auto& bin : bins) {
+        auto& [total, next] = counts[declarationOf(bin)];
+        names.push_back(std::string(nameOf(bin)) +
+                        (total > 1 ? "[" + std::to_string(next) + "]" : ""));
+        ++next;
+    }
+    std::string pairs;
+    for (std::size_t a = 0; a < bins.size(); ++a)
+        for (std::size_t b = a + 1; b < bins.size(); ++b)
+            if (binRangesMeet<I>(bins[a].ranges, bins[b].ranges))
+                pairs += std::string(pairs.empty() ? "" : ", ") + "'" + names[a] + "' and '" +
+                         names[b] + "'";
+    return pairs;
+}
+
+/// The warning of option.detect_overlap about a coverpoint.
+inline std::string overlapWarning(std::string_view point, const std::string& pairs) {
+    return "coverpoint '" + std::string(point) +
+           "' has overlapping bins (detect_overlap): " + pairs;
+}
+
+/// What a warning says of values that take no part (19.5.7).
+inline constexpr std::string_view kBinValueNotHeld =
+    "a coverage bin value that the coverpoint type does not hold takes no part (19.5.7)";
+inline constexpr std::string_view kBinRangeNotHeld =
+    "only the values of a coverage bin range that the coverpoint type holds take part (19.5.7)";
+inline constexpr std::string_view kBinValueUnknown =
+    "a coverage bin value with x or z bits that its expression computes, without writing them, "
+    "takes no part (19.5.7)";
+inline constexpr std::string_view kBinPatternNotHeld =
+    "wildcard bin values outside the coverpoint type";
 
 /// A declaration of value bins: `bins b = {...}`, `b[] = {...}` or
 /// `b[n] = {...}`, or one of ignored or illegal values.

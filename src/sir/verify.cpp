@@ -2579,12 +2579,18 @@ private:
         return subject;
     }
 
-    /// The number of tuples of a cross whose points are the items with
-    /// `regularBins`, or nothing if its points or the boxes of its bins
-    /// are invalid or a cross with bins of its own has too many tuples.
-    static std::optional<std::uint64_t>
-    crossTuples(const CoverageItemGroups& groups, std::uint32_t left, std::uint32_t right,
-                const std::vector<std::optional<std::uint32_t>>& regularBins) {
+    /// The counted bins of an item as a cross sees them.
+    struct CrossPoint {
+        bool point = false;                 ///< Not a cross.
+        std::optional<std::uint32_t> bins;  ///< Nothing if a construction lays them out.
+    };
+    /// The number of tuples of a cross whose points are among `items`, or
+    /// nothing if its points or the boxes of its bins are invalid or a cross
+    /// with bins of its own has too many tuples. A point whose bins are not
+    /// known counts as one, and has no bins that a cross could name.
+    static std::optional<std::uint64_t> crossTuples(const CoverageItemGroups& groups,
+                                                    std::uint32_t left, std::uint32_t right,
+                                                    const std::vector<CrossPoint>& items) {
         std::vector<std::uint32_t> points{left, right};
         if (!groups.crossPoints.empty()) {
             if (groups.crossPoints[0] != left || groups.crossPoints[1] != right) return {};
@@ -2595,13 +2601,12 @@ private:
         sizes.reserve(points.size());
         for (std::size_t k = 0; k < points.size(); ++k) {
             const auto p = points[k];
-            if (p >= regularBins.size() ||
+            if (p >= items.size() || !items[p].point ||
                 std::find(points.begin(), points.begin() + k, p) != points.begin() + k)
                 return {};
-            const auto& bins = regularBins[p];
-            if (!bins) return {};
-            sizes.push_back(*bins);
-            product *= *bins;
+            if (!items[p].bins && !groups.crossBins.empty()) return {};
+            sizes.push_back(items[p].bins.value_or(1));
+            product *= sizes.back();
             if (product > UINT32_MAX) return {};
         }
         if (!groups.crossBins.empty() && product > kCoverageCrossTuples) return {};
@@ -2615,9 +2620,49 @@ private:
         return product;
     }
 
-    const char* coverageGroupsError(const CoverageItemGroups& groups, std::uint32_t bins) const {
+    /// The declarations that a construction lays out: `typeOf` gives the type
+    /// of an operand's value.
+    template <typename TypeOf>
+    const char* declaredBinsError(const CoverageItemGroups& groups,
+                                  const CoverageItemGroups::Declared& declared, std::uint32_t bins,
+                                  const TypeOf& typeOf, Type& subject) const {
+        subject = typeOf(*declared.type);
+        if (!isIntegral(subject) || subject.width == 0 || subject.width > 64)
+            return "declared coverage bins need a point type of 1 to 64 bits";
+        if (bins != 0 || !groups.valueBins.empty() || !groups.defaults.empty())
+            return "declared coverage bins must be all the value and default bins of the item";
+        for (const auto& [value, name] : declared.constants)
+            if (typeOf(*value) != subject || !constIndex(*value))
+                return "a named value of declared coverage bins needs the point type";
+        const char* why = nullptr;
+        for (const auto& bin : declared.bins) {
+            if (bin.source[0] >= d_.sources.size()) return "source file out of range";
+            if (bin.size && !isIntegral(typeOf(*bin.size)))
+                return "the size of declared coverage bins must be integral";
+            for (const auto& value : bin.values) {
+                if (value.kind == CoverageItemGroups::DeclaredValue::Kind::Held) {
+                    coverageRangeType({value.held}, subject, why);
+                    if (why) return why;
+                } else if (value.source[0] >= d_.sources.size()) {
+                    return "source file out of range";
+                } else if (!isIntegral(typeOf(*value.low)) ||
+                           (value.high && !isIntegral(typeOf(*value.high)))) {
+                    return "a value of declared coverage bins must be integral";
+                }
+            }
+        }
+        return nullptr;
+    }
+
+    template <typename TypeOf>
+    const char* coverageGroupsError(const CoverageItemGroups& groups, std::uint32_t bins,
+                                    const TypeOf& typeOf) const {
         const char* why = nullptr;
         Type subject = voidType();
+        if (groups.declared)
+            if (const auto* error =
+                    declaredBinsError(groups, *groups.declared, bins, typeOf, subject))
+                return error;
         // Bounds fix the type; patterns are only checked against its width.
         for (int pass = 0; pass < 2 && !why; ++pass) {
             for (const auto& set : groups.sets)
@@ -2690,6 +2735,7 @@ private:
         const auto records = parseCoverageItems(definition, layout, operandU32, operandS64, why);
         if (!records) return "clock registration must follow construction of its instance";
         for (const auto& record : *records) {
+            if (record.groups.declared) return "a clocked coverage item needs constant bins";
             const auto decl = record.at;
             if (ops.size() - cur < 3) return "truncated clocked coverage item";
             if (binding(ops[cur++]).width != 1) return "clocked coverage guard must be one bit";
@@ -4978,19 +5024,19 @@ private:
                                       "records");
                             break;
                         }
-                        // The counted bins of each point; a cross has none that
-                        // another cross could take.
-                        std::vector<std::optional<std::uint32_t>> regularBins;
+                        std::vector<CrossPoint> crossed;
                         for (const auto& record : *records) {
                             const auto bins = u32(record.at + 4), left = u32(record.at + 7);
-                            regularBins.push_back(
-                                bins && left == UINT32_MAX
-                                    ? std::optional{static_cast<std::uint32_t>(
-                                          std::min<std::uint64_t>(
-                                              *bins + std::uint64_t{record.groups.counted()},
-                                              UINT32_MAX))}
-                                    : std::nullopt);
+                            auto& item = crossed.emplace_back();
+                            item.point = bins && left == UINT32_MAX;
+                            if (item.point && !record.groups.declared)
+                                item.bins = static_cast<std::uint32_t>(std::min<std::uint64_t>(
+                                    *bins + std::uint64_t{record.groups.counted()}, UINT32_MAX));
                         }
+                        const auto typeOfOperand = [&](const Operand& o) {
+                            const auto at = static_cast<std::size_t>(&o - ops.data());
+                            return rawValue(at) ? ty(at) : voidType();
+                        };
                         std::uint64_t totalBins = 0;
                         for (const auto& record : *records) {
                             const auto i = record.at;
@@ -5014,14 +5060,15 @@ private:
                                 if (!groups.crossPoints.empty() || !groups.crossBins.empty() ||
                                     groups.withoutAutomatic)
                                     bad("cross bins need a cross");
-                                else if (const auto* error = coverageGroupsError(groups, bins))
+                                else if (const auto* error =
+                                             coverageGroupsError(groups, bins, typeOfOperand))
                                     bad(error);
                                 totalBins += counted + groups.defaultCounters();
                             } else if (const auto product =
-                                           crossTuples(groups, left, right, regularBins);
-                                       product && bins == 0 && groups.sets.empty() &&
-                                       groups.valueBins.empty() && groups.transitions.empty() &&
-                                       groups.defaults.empty()) {
+                                           crossTuples(groups, left, right, crossed);
+                                       product && bins == 0 && !groups.declared &&
+                                       groups.sets.empty() && groups.valueBins.empty() &&
+                                       groups.transitions.empty() && groups.defaults.empty()) {
                                 // At most one counter per bin of its own and per tuple.
                                 totalBins += *product + groups.crossBins.size();
                             } else {
