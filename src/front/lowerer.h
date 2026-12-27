@@ -292,6 +292,11 @@ bool hasOverlay(const ast::Type& type);
 /// The bits that a fixed-size type has in a stream (11.4.14.1): of such a
 /// union, those of its first member.
 std::uint64_t streamWidth(const ast::Type& type);
+/// Whether a value of the type holds class handles: how many bits it has in a
+/// stream depends on the objects (11.4.14.1).
+bool holdsHandles(const ast::Type& type);
+/// Whether every value of the type has the same number of bits.
+bool hasStaticBits(const ast::Type& type);
 /// The unpacked structure or tagged union that a type is.
 std::optional<Record> recordOf(const ast::Type& t);
 /// The unpacked structure or tagged union that a type is, or that a
@@ -556,6 +561,8 @@ public:
                                slang::SourceLocation sl);
     void beginClassConstructor(const ast::ClassType& type, slang::SourceLocation sl);
     void implicitConstructor(sir::ClassId id);
+    /// Where a class is, for what front makes for it.
+    slang::SourceLocation declaredAt(const ast::ClassType& type) const;
     // Constrained randomization (RANDOMIZE_SPEC.md; SIR_SPEC.md 5.11), in lower_random.cpp.
     /// A construct outside the first slice: kirima-constraint-unsupported
     /// (UNSPECIFIED_BEHAVIOR.md K4), reported at its place.
@@ -703,9 +710,10 @@ public:
     void initializeModes(sir::ClassId id, slang::SourceLocation sl);
     /// v.rand_mode(...) and c.constraint_mode(...) (18.8, 18.9); nothing for other calls.
     std::optional<Val> lowerModeMethod(const ast::CallExpression& call, slang::SourceLocation sl);
-    /// The virtual methods front makes for randomization (SIR_SPEC.md 5.11):
-    /// one slot per root of a class chain, implemented by every class of it.
-    enum class RandomMethod : std::uint8_t {
+    /// The virtual methods that front makes, for randomization and streams
+    /// (SIR_SPEC.md 5.11; lower_made_method.cpp): one slot per root of a class
+    /// chain, implemented by every class of it.
+    enum class MadeMethod : std::uint8_t {
         RandModeAll,        ///< obj.rand_mode(on_off) (18.8)
         ConstraintModeAll,  ///< obj.constraint_mode(on_off) (18.9)
         PreRandomize,       ///< pre_randomize, the rand handles', then the state (18.6.2)
@@ -714,14 +722,25 @@ public:
         PreRandomizeOwn,   ///< pre_randomize of the object alone
         PostRandomizeOwn,  ///< post_randomize of the object alone
         CaptureState,      ///< the state that the constraint blocks read
+        // Objects in streams of bits (11.4.14.1, 11.4.14.3):
+        Pack,     ///< appends the bits of the properties to a stream
+        Measure,  ///< adds what the properties need from a stream
+        Unpack,   ///< gives the properties their bits of a stream
     };
-    sir::VirtualSlotId randomSlot(RandomMethod kind, sir::ClassId of, slang::SourceLocation sl);
-    sir::SubroutineId randomMethod(RandomMethod kind, sir::ClassId owner);
-    void lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner, slang::SourceLocation sl);
+    struct MadeParameter {
+        std::string_view name;
+        sir::Direction dir;
+        sir::Type type;
+    };
+    /// What such a method has besides the object.
+    std::vector<MadeParameter> madeParameters(MadeMethod kind, slang::SourceLocation sl);
+    sir::VirtualSlotId madeSlot(MadeMethod kind, sir::ClassId of, slang::SourceLocation sl);
+    sir::SubroutineId madeMethod(MadeMethod kind, sir::ClassId owner);
+    void lowerRandomMethodBody(MadeMethod kind, sir::ClassId owner, slang::SourceLocation sl);
     /// The type of a random field, or of its elements when it is an array.
     sir::Type randomElement(sir::ClassFieldId id) const;
     /// Calls the method on each object that a field of handles holds.
-    void callObjects(RandomMethod kind, sir::ClassFieldId field, slang::function_ref<Val()> object,
+    void callObjects(MadeMethod kind, sir::ClassFieldId field, slang::function_ref<Val()> object,
                      slang::SourceLocation sl);
     void callHooks(bool pre, const Val& object, const sir::ConstraintSet& set,
                    slang::SourceLocation sl);
@@ -738,8 +757,8 @@ public:
     /// does nothing, when there is none (18.6.2). Any other `sym` unchanged.
     static const ast::SubroutineSymbol* calledMethod(const ast::SubroutineSymbol* sym);
     /// The virtual call of one of them on a class value.
-    void callRandomMethod(RandomMethod kind, const Val& receiver, std::vector<sir::Operand> actuals,
-                          slang::SourceLocation sl);
+    void callMadeMethod(MadeMethod kind, const Val& receiver, std::vector<sir::Operand> actuals,
+                        slang::SourceLocation sl);
     /// obj.rand_mode(b) and obj.constraint_mode(b); nothing for other methods.
     std::optional<Val> lowerObjectModeMethod(const ast::CallExpression& call,
                                              const ast::SubroutineSymbol& sym,
@@ -2053,6 +2072,8 @@ public:
     /// An operand whose bits are taken, evaluated now: where it is, when it
     /// has more than one value.
     ArrayItem bitOperand(const ast::Expression& e, slang::SourceLocation sl);
+    /// The value at `at`, or `at` itself when it has more than one.
+    ArrayItem itemAt(const Storage& at, const ast::Type& type, slang::SourceLocation sl);
     ArrayWalk arrayWalk(const ast::Type& type, const ArrayItem& item, slang::SourceLocation sl);
     Storage rowStorage(std::span<const sir::Type> rows);
     /// How many bits such a value has now (20.6.2), as a u2(64) value.
@@ -2252,10 +2273,10 @@ public:
     void streamPlaces(const StreamOperand& operand, std::vector<Place>& out,
                       slang::SourceLocation sl);
     /// Unpacks the elements that a range names from `bits`, which has `count`
-    /// of them, starting at `at`; the targets after it need `known` more.
+    /// of them, starting at `at`; the targets after it need `after` more.
     /// Where the next target starts.
     Val unpackRange(const StreamOperand& operand, const Val& bits, const Val& at, const Val& count,
-                    std::uint64_t known, slang::SourceLocation sl);
+                    const Val& after, slang::SourceLocation sl);
     /// The single places of a target in the order of bitstreamOf.
     void bitstreamPlaces(const ast::Expression& e, std::vector<Place>& out,
                          slang::SourceLocation sl);
@@ -2339,6 +2360,8 @@ public:
         void prepare();
         /// The places of the k-th of them, as storagePlaces gives them.
         void places(const StreamRange::Element& k, std::vector<Place>& out);
+        /// The k-th of them, which holds handles.
+        ArrayItem item(const StreamRange::Element& k);
 
     private:
         void resize();
@@ -2355,9 +2378,43 @@ public:
     void requireInStream(const Val& holds, std::string_view message, slang::SourceLocation sl);
     // Streaming with dynamically sized data (VALUE_SEMANTICS.md 8, approved
     // 2026-12-02): the stream as a run-time queue of 1-bit values.
-    /// Whether a type is dynamically sized: a string, queue or dynamic or
-    /// associative array.
+    /// Whether the number of a value's bits is known only at run time: with
+    /// strings, objects, queues or dynamic or associative arrays.
     static bool dynamicallySized(const ast::Type& t);
+    // Objects in streams of bits (lower_object_stream.cpp).
+    void lowerStreamMethodBody(MadeMethod kind, sir::ClassId owner, slang::SourceLocation sl);
+    void packProperties(sir::ClassId owner, const Val& self, const Val& stream,
+                        slang::SourceLocation sl);
+    /// Runs body with each property of an object that the class itself
+    /// declares and that a stream takes; the others are reported when it runs.
+    void eachStreamed(MadeMethod kind, sir::ClassId owner, const Val& self,
+                      slang::function_ref<void(const ast::Type&, const Storage&)> body,
+                      slang::SourceLocation sl);
+    /// Whether a value of this type is taken as bits, or given its bits. An
+    /// object is: its class decides about its properties.
+    static bool streams(const ast::Type& type, bool target);
+    /// Reports a class, or one that its properties lead to, with a property
+    /// that is not.
+    void requireStreams(const ast::Type& type, bool target, slang::SourceLocation sl);
+    /// Runs body unless the handle is null: a stream skips a null handle.
+    void withObject(const Val& handle, slang::function_ref<void()> body, slang::SourceLocation sl);
+    /// Runs body with each element of an array whose elements hold handles.
+    void eachHandle(const ast::Type& type, const ArrayItem& item,
+                    slang::function_ref<void(const ast::Type&, const ArrayItem&)> body,
+                    slang::SourceLocation sl);
+    class TargetMeasure;
+    class TargetReader;
+    /// Adds what the objects need that a range of a target names.
+    void measureRange(const StreamOperand& operand, TargetMeasure& measure,
+                      slang::SourceLocation sl);
+    /// Unpacks a queue of bits into targets with objects, or with dynamically
+    /// sized items inside structures and arrays.
+    void unpackTargets(const ast::StreamingConcatenationExpression& s, Val bits,
+                       slang::SourceLocation sl);
+    /// The value of a string, queue or dynamic array of `count` elements of
+    /// `width` bits each, from the bit `at` of a queue of bits on.
+    Val elementsAt(const ast::Type& type, const Val& bits, const Val& at, const Val& count,
+                   std::uint32_t width, slang::SourceLocation sl);
     /// Whether the bits of s, at any depth, are known only at run time.
     bool dynamicStream(const ast::StreamingConcatenationExpression& s);
     /// The streaming concatenation that e is, through conversions, if any.
@@ -2958,18 +3015,18 @@ private:
     std::map<const ast::ClassType*, sir::ClassId> classIds_;
     std::vector<const ast::ClassType*> classTypes_;
     std::map<const ast::ClassPropertySymbol*, sir::ClassFieldId> classFields_;
-    /// Where the built-in process class is first used (implicitConstructor).
+    /// Where a built-in class is first used (declaredAt).
     slang::SourceLocation runtimeClassUse_;
     std::map<const ast::SubroutineSymbol*, sir::VirtualSlotId> virtualSlots_;
     /// A constraint block's class and its bit in that class's $constraint_mode.
     std::map<const ast::ConstraintBlockSymbol*, std::pair<sir::ClassId, std::uint32_t>>
         constraintBlocks_;
-    /// The slots of RandomMethod by (kind, root class), what each slot is,
+    /// The slots of MadeMethod by (kind, root class), what each slot is,
     /// and the implementations by (kind, class). virtualMethods_ holds null
     /// for these slots.
-    std::map<std::pair<std::uint8_t, std::uint32_t>, sir::VirtualSlotId> randomSlots_;
-    std::map<std::uint32_t, std::pair<RandomMethod, sir::ClassId>> randomSlotKinds_;
-    std::map<std::pair<std::uint8_t, std::uint32_t>, sir::SubroutineId> randomMethods_;
+    std::map<std::pair<std::uint8_t, std::uint32_t>, sir::VirtualSlotId> madeSlots_;
+    std::map<std::uint32_t, std::pair<MadeMethod, sir::ClassId>> madeSlotKinds_;
+    std::map<std::pair<std::uint8_t, std::uint32_t>, sir::SubroutineId> madeMethods_;
     /// A class's state fields: the expression, the `this` it names, the field.
     std::map<std::uint32_t, std::vector<StateField>> stateFields_;
     /// The properties that are not rand and that some randomize() names: a

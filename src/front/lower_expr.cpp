@@ -1811,7 +1811,7 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
         // hierarchical name) still comes from its fixed type alone;
         // the expression is not evaluated (20.6.2).
         const auto& c = e.as<ast::CallExpression>();
-        if (name == "$bits" && c.arguments().size() == 1 && c.arguments()[0]->type->isFixedSize())
+        if (name == "$bits" && c.arguments().size() == 1 && hasStaticBits(*c.arguments()[0]->type))
             return constant(rt, c.arguments()[0]->type->getBitstreamWidth());
         if (name == "$bits") {
             // Only the size is read; what else the expression does must not

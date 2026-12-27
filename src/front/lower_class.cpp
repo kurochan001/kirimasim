@@ -539,12 +539,12 @@ void Lowerer::fillVirtualTable(std::size_t c, std::size_t from, std::size_t to) 
         if (declaration == nullptr) {
             // A method front makes for randomization (SIR_SPEC.md 5.11):
             // every class of the chain under its root implements it.
-            const auto [kind, root] = randomSlotKinds_.at(static_cast<std::uint32_t>(v));
+            const auto [kind, root] = madeSlotKinds_.at(static_cast<std::uint32_t>(v));
             sir::ClassId at{static_cast<std::uint32_t>(c)};
             while (at != sir::kNone && at != root)
                 at = design_.classes[at.index()].base;
             if (at == sir::kNone) continue;
-            const auto id = randomMethod(kind, sir::ClassId{static_cast<std::uint32_t>(c)});
+            const auto id = madeMethod(kind, sir::ClassId{static_cast<std::uint32_t>(c)});
             design_.classes[c].virtualMethods[v] = id;
             continue;
         }
@@ -591,13 +591,17 @@ Val Lowerer::classReceiver(slang::SourceLocation sl) {
     return emit(Op::Fload, parameter.type, {Operand::frame(parameter.frameVar)}, sl);
 }
 
+slang::SourceLocation Lowerer::declaredAt(const ast::ClassType& type) const {
+    // A built-in class has no place in the source; what front makes for it,
+    // such as the wrapper that only the runtime's objects have (SIR_SPEC.md
+    // 7.7), is placed where one is first used.
+    return sm_.getFileName(type.location).empty() ? runtimeClassUse_ : type.location;
+}
+
 void Lowerer::implicitConstructor(sir::ClassId id) {
     if (design_.classes[id.index()].constructor != sir::kNone) return;
     const auto* type = classTypes_[id.index()];
-    // The built-in process class has no place in the source; its wrapper,
-    // which only the runtime's objects have (SIR_SPEC.md 7.7), is placed at
-    // the class's first use.
-    const auto at = sm_.getFileName(type->location).empty() ? runtimeClassUse_ : type->location;
+    const auto at = declaredAt(*type);
     const auto savedInstance = instance_;
     instance_ = declaringInstance(*type).value_or(instance_);
     const sir::SubroutineId method{static_cast<std::uint32_t>(design_.subroutines.size())};

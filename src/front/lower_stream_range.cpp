@@ -77,7 +77,8 @@ Lowerer::StreamRange Lowerer::streamRange(const StreamOperand& operand, const Va
     if (r.element->isUnpackedArray())
         error(operand.operand->sourceRange.start(),
               "the array before the with range of a stream has one dimension");
-    r.width = static_cast<std::uint32_t>(streamWidth(*r.element));
+    // What a handle gives is found when the stream runs: here, some bit.
+    r.width = holdsHandles(*r.element) ? 1 : static_cast<std::uint32_t>(streamWidth(*r.element));
     r.fixed = type.hasFixedRange();
     if (r.fixed) r.bounds = type.getFixedRange();
     r.down = r.fixed && r.bounds.isDescending();
@@ -290,10 +291,12 @@ void Lowerer::RangeTarget::resize() {
                            "the range of a stream has too many elements", sl_);
     when(lower_.emit(Op::And, kBit, {some.op, beyond.op}, sl_), [&] {
         const auto queue = type.isQueue();
-        // The elements of the range are appended when they are written.
+        // The elements of the range are appended when they are written, which
+        // handles are not.
         const auto needed =
-            queue ? range_.first
-                  : lower_.emit(Op::Add, index, {last.op, lower_.constant(index, 1).op}, sl_);
+            queue && !holdsHandles(*range_.element)
+                ? range_.first
+                : lower_.emit(Op::Add, index, {last.op, lower_.constant(index, 1).op}, sl_);
         for (const auto& member : members) {
             const auto old = lower_.loadPlace(member, sl_);
             if (!queue) {
@@ -320,6 +323,15 @@ void Lowerer::RangeTarget::resize() {
             });
         }
     });
+}
+
+Lowerer::ArrayItem Lowerer::RangeTarget::item(const StreamRange::Element& k) {
+    if (range_.fixed && storage_)
+        return lower_.itemAt(range_.place(lower_, *storage_, k, sl_), *range_.element, sl_);
+    if (!receiver_) lower_.unsupported(sl_, "unpacking into a range of objects in structures");
+    const auto container = lower_.emit(Op::LoadRef, whole_.type, {receiver_->op}, sl_);
+    const auto walk = lower_.arrayWalk(array_.type->getCanonicalType(), container, sl_);
+    return walk.item(lower_, range_.index(lower_, k, sl_), sl_);
 }
 
 void Lowerer::RangeTarget::places(const StreamRange::Element& k, std::vector<Place>& out) {

@@ -53,7 +53,7 @@ public:
 
 private:
     void walk(const ast::Type& t) {
-        if (t.isFixedSize()) {
+        if (hasStaticBits(t)) {
             run_ += streamWidth(t);
         } else if (t.isString()) {
             cut();
@@ -66,6 +66,8 @@ private:
             // one run.
             for (int k = 0; k < 2; ++k)
                 walk(t.getArrayElementType()->getCanonicalType());
+        } else if (t.isClass()) {
+            unit_ = 1;  // The streams of the objects are of single bits.
         } else {
             cut();
             walk(t.getArrayElementType()->getCanonicalType());
@@ -89,7 +91,7 @@ struct Layout {
 
 void layOut(const ast::Type& type, Layout& out) {
     const auto& t = type.getCanonicalType();
-    if (t.isFixedSize()) {
+    if (hasStaticBits(t)) {
         out.fixed += streamWidth(t);
     } else if (const auto record = recordOf(t)) {
         for (const auto& field : record->parts())
@@ -132,6 +134,13 @@ public:
     /// `unit` is the type of the units.
     BitWriter(Lowerer& lower, Type unit, slang::SourceLocation sl)
         : lower_(lower), unit_(unit.width), element_(unit), sl_(sl) {}
+    /// Appends to the queue that `stream` refers to.
+    BitWriter(Lowerer& lower, const Val& stream, slang::SourceLocation sl)
+        : BitWriter(lower, lower.design_.typeEntry(stream.type.detail).value, sl) {
+        hasQueue_ = true;
+        type_ = sir::queueType(stream.type.detail);
+        queue_ = stream;
+    }
 
     void add(const ast::Type& type, const ArrayItem& item) {
         lower_.checkStack(sl_);
@@ -162,6 +171,12 @@ public:
             addString(std::get<Val>(item));
         } else if (t.isUnpackedArray()) {
             addContainer(t, item);
+        } else if (t.isClass()) {
+            flush();
+            const auto& object = std::get<Val>(item);
+            lower_.withObject(
+                object, [&] { lower_.callMadeMethod(MadeMethod::Pack, object, {queue_.op}, sl_); },
+                sl_);
         } else {
             lower_.unsupported(sl_, "streaming of a value of this type");
         }
@@ -222,9 +237,8 @@ private:
         }
     }
 
-    ArrayItem part(Storage at, const ast::Type& type) {
-        if (isAggregate(type) || recordContainer(type).has_value()) return at;
-        return lower_.loadStorage(at, sl_);
+    ArrayItem part(const Storage& at, const ast::Type& type) {
+        return lower_.itemAt(at, type, sl_);
     }
 
     /// The fixed-size values added since the last dynamic item, as one.
@@ -359,7 +373,14 @@ Lowerer::ArrayWalk Lowerer::arrayWalk(const ast::Type& type, const ArrayItem& it
     return walk;
 }
 
+Lowerer::ArrayItem Lowerer::itemAt(const Storage& at, const ast::Type& type,
+                                   slang::SourceLocation sl) {
+    if (isAggregate(type) || recordContainer(type).has_value()) return at;
+    return loadStorage(at, sl);
+}
+
 Lowerer::ArrayItem Lowerer::bitOperand(const ast::Expression& e, slang::SourceLocation sl) {
+    requireStreams(*e.type, false, sl);
     if (!isAggregate(*e.type) && !recordContainer(*e.type).has_value()) return lowerExpr(e);
     if (auto at = storageOf(e, sl, true)) return *at;
     if (const auto record = recordContainer(*e.type)) {
@@ -444,7 +465,7 @@ public:
     /// Fills the leaves of type `type` at `at`, all of them.
     void fill(const ast::Type& type, const Storage& at) {
         const auto& t = type.getCanonicalType();
-        if (t.isFixedSize()) {
+        if (hasStaticBits(t)) {
             const auto from = run_.size();
             lower_.storagePlaces(at, t, run_, sl_);
             lower_.firstMemberPlaces(run_, from, t, sl_);
@@ -598,7 +619,7 @@ private:
                                 sl_);
             }
         };
-        if (!element.isFixedSize()) {
+        if (!hasStaticBits(element)) {
             // One element takes everything that is left, if anything is.
             const auto one = [&] {
                 const auto inner = elementRows(element);
@@ -751,7 +772,7 @@ Lowerer::BitSource Lowerer::bitsOf(const ast::Expression& e, const ast::Type& ta
         if (!dynamicStream(stream)) return {.value = lowerStream(stream, sl)};
         return unitsIn(streamBits(stream, sl), 1, sl);
     }
-    if (e.type->isIntegral() && target.isFixedSize() && e.isImplicitString() &&
+    if (e.type->isIntegral() && hasStaticBits(target) && e.isImplicitString() &&
         target.isByteArray()) {
         // Left-justified, cut off or filled with zero bytes (5.9).
         const auto width = static_cast<std::uint32_t>(streamWidth(target));
@@ -776,8 +797,9 @@ Lowerer::BitSource Lowerer::bitsOf(const ast::Expression& e, const ast::Type& ta
         return typeOf(*type.getArrayElementType(), sl);
     };
     if (units(*e.type)) return unitsIn(lowerExpr(e), unit.width(), sl);
-    BitWriter writer(
-        *this, units(target).value_or(integral(e.type->isFourState(), false, unit.width())), sl);
+    const auto single =
+        units(target).value_or(integral(e.type->isFourState(), false, unit.width()));
+    BitWriter writer(*this, holdsHandles(*e.type) ? sir::u4(1) : single, sl);
     writer.add(*e.type, bitOperand(e, sl));
     return writer.finish();
 }
@@ -799,7 +821,7 @@ Val Lowerer::streamBits(const ast::StreamingConcatenationExpression& s, slang::S
 }
 
 Val Lowerer::bitstreamOf(const ast::Expression& e, slang::SourceLocation sl) {
-    if (!e.type->isFixedSize()) unsupported(sl, "streaming of a value of this type");
+    if (!hasStaticBits(*e.type)) unsupported(sl, "streaming of a value of this type");
     BitWriter writer(*this, sir::u4(1), sl);
     writer.add(*e.type, bitOperand(e, sl));
     return writer.finish().value;
@@ -817,6 +839,16 @@ Val Lowerer::wholeBits(const ast::Expression& e, slang::SourceLocation sl) {
     return writer.finish(true).value;
 }
 
+void Lowerer::packProperties(sir::ClassId owner, const Val& self, const Val& stream,
+                             slang::SourceLocation sl) {
+    BitWriter writer(*this, stream, sl);
+    eachStreamed(
+        MadeMethod::Pack, owner, self,
+        [&](const ast::Type& type, const Storage& at) { writer.add(type, itemAt(at, type, sl)); },
+        sl);
+    writer.finish(true);
+}
+
 Lowerer::Storage Lowerer::castStorage(const ast::Expression& e) {
     const auto sl = e.sourceRange.start();
     const auto& operand = e.as<ast::ConversionExpression>().operand();
@@ -831,7 +863,7 @@ Lowerer::Storage Lowerer::castStorage(const ast::Expression& e) {
 
 bool Lowerer::castToPlaces(const Storage& dst, const ast::Expression& e, Stores& out) {
     const auto& operand = e.as<ast::ConversionExpression>().operand();
-    if (!e.type->isFixedSize() || !operand.type->isFixedSize() ||
+    if (!hasStaticBits(*e.type) || !hasStaticBits(*operand.type) ||
         operand.kind == ast::ExpressionKind::Streaming)
         return false;
     const auto sl = e.sourceRange.start();
@@ -952,14 +984,19 @@ Val Lowerer::castValue(const ast::Expression& e) {
 
 Val Lowerer::bitCount(const ast::Type& type, const ArrayItem& item, slang::SourceLocation sl) {
     const auto& t = type.getCanonicalType();
-    if (t.isFixedSize()) return constant(kSize, streamWidth(t));
+    if (hasStaticBits(t)) return constant(kSize, streamWidth(t));
+    if (holdsHandles(t)) {
+        BitWriter writer(*this, sir::u4(1), sl);
+        writer.add(t, item);
+        return writer.finish(true).units;
+    }
     if (t.isString()) {
         const auto length =
             emit(Op::Builtin, sir::s2(32), {Operand::str("len"), std::get<Val>(item).op}, sl);
         return emit(Op::Mul, kSize, {coerce(length, kSize, sl).op, constant(kSize, kByte).op}, sl);
     }
     const auto part = [&](Storage at, const ast::Type& of) -> ArrayItem {
-        if (of.isFixedSize() || isAggregate(of) || recordContainer(of).has_value()) return at;
+        if (hasStaticBits(of) || isAggregate(of) || recordContainer(of).has_value()) return at;
         return loadStorage(at, sl);
     };
     Val sum = constant(kSize, 0);
@@ -980,7 +1017,7 @@ Val Lowerer::bitCount(const ast::Type& type, const ArrayItem& item, slang::Sourc
         return sum;
     }
     const auto walk = arrayWalk(t, item, sl);
-    if (element.isFixedSize())
+    if (hasStaticBits(element))
         return emit(Op::Mul, kSize, {walk.count.op, constant(kSize, streamWidth(element)).op}, sl);
     const auto total = newFrameVar(kSize);
     emitVoid(Op::Fstore, {Operand::frame(total), sum.op}, sl);

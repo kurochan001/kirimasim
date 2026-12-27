@@ -1,0 +1,1 @@
+object_stream_fewer_range_variable.sv:55: error: stream has fewer bits than its targets need [top @ 0ns]

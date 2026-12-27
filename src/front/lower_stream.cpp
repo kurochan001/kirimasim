@@ -257,14 +257,14 @@ Lowerer::Place Lowerer::concatPlace(std::vector<Place> parts, Type like, slang::
 // bits, the most significant first; `<<` reorders the queue by blocks;
 // targets take bits from it.
 
-bool Lowerer::dynamicallySized(const ast::Type& t) { return !t.isFixedSize(); }
+bool Lowerer::dynamicallySized(const ast::Type& t) { return !hasStaticBits(t); }
 
 bool Lowerer::dynamicStream(const ast::StreamingConcatenationExpression& s) {
     return std::any_of(s.streams().begin(), s.streams().end(), [this](const auto& se) {
         const ast::Expression& op = *se.operand;
         if (op.kind == ast::ExpressionKind::Streaming)
             return dynamicStream(op.as<ast::StreamingConcatenationExpression>());
-        if (se.withExpr != nullptr) return !staticRange(se);
+        if (se.withExpr != nullptr) return !staticRange(se) || holdsHandles(*op.type);
         return dynamicallySized(*op.type);
     });
 }
@@ -426,6 +426,50 @@ Val Lowerer::streamValue(const Val& bits, sir::Type want, slang::SourceLocation 
     return coerce(emit(Op::LoadRef, sir::queueType(out.detail), {receiver.op}, sl), want, sl);
 }
 
+Val Lowerer::elementsAt(const ast::Type& type, const Val& bits, const Val& at, const Val& count,
+                        std::uint32_t width, slang::SourceLocation sl) {
+    const auto index = sir::u2(64);
+    const auto want = typeOf(type, sl);
+    const auto ew = constant(index, width);
+    if (type.isString()) {
+        const auto text = sir::Type{sir::TypeKind::String, 0};
+        const auto result = newFrameVar(text);
+        emitVoid(Op::Fstore, {Operand::frame(result), stringConstant("").op}, sl);
+        countUp(
+            constant(index, 0), count,
+            [&](const Val& i) {
+                const auto from =
+                    emit(Op::Add, index, {at.op, emit(Op::Mul, index, {i.op, ew.op}, sl).op}, sl);
+                const auto byte = bitsAt(bits, from, ew, 8, sl);
+                const auto old = emit(Op::Fload, text, {Operand::frame(result)}, sl);
+                emitVoid(
+                    Op::Fstore,
+                    {Operand::frame(result),
+                     emit(Op::Concat, text, {old.op, emit(Op::Itos, text, {byte.op}, sl).op}, sl)
+                         .op},
+                    sl);
+            },
+            sl);
+        return emit(Op::Fload, text, {Operand::frame(result)}, sl);
+    }
+    const auto element = design_.types[want.detail.index()].value;
+    const auto out = queueOf(element, sl);
+    const auto frame = newFrameVar(out);
+    emitVoid(Op::Fstore, {Operand::frame(frame), constant(out, 0).op}, sl);
+    const auto receiver = emit(Op::RefMake, sir::refType(out.detail), {Operand::frame(frame)}, sl);
+    countUp(
+        constant(index, 0), count,
+        [&](const Val& i) {
+            const auto from =
+                emit(Op::Add, index, {at.op, emit(Op::Mul, index, {i.op, ew.op}, sl).op}, sl);
+            const auto item = coerce(bitsAt(bits, from, ew, width, sl), element, sl);
+            emitVoid(Op::QueuePushBack, {Operand::typeRow(out.detail), receiver.op, item.op}, sl);
+        },
+        sl);
+    return coerce(emit(Op::LoadRef, sir::queueType(out.detail), {receiver.op}, sl),
+                  unboundedContainerType(want, sl), sl);
+}
+
 void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
                                  const ast::Expression& rhs, slang::SourceLocation sl) {
     // The source's bits first, then the targets from the left (11.4.14.3).
@@ -439,6 +483,11 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
         bits = streamBits(*stream, sl);
     } else {
         bits = wholeBits(rhs, sl);
+    }
+    for (const auto& target : s.streams()) {
+        const auto& type = *target.operand->type;
+        if (holdsHandles(type) || (isAggregate(type) && dynamicallySized(type)))
+            return unpackTargets(s, bits, sl);
     }
     struct Target {
         const ast::Expression* e;
@@ -470,7 +519,7 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
             fixed += w;
             continue;
         }
-        if (type.kind == ast::SymbolKind::AssociativeArrayType || isAggregate(type))
+        if (type.kind == ast::SymbolKind::AssociativeArrayType)
             unsupported(sl, "unpacking into this target");
         if (!type.isString() && !isDynamicContainer(type)) unsupported(sl, "unpacking this stream");
         if (type.isString()) {
@@ -517,8 +566,8 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
         const auto at = emit(Op::Fload, index, {Operand::frame(position)}, sl);
         const auto& type = target.e->type->getCanonicalType();
         if (target.range != nullptr) {
-            const auto next =
-                unpackRange(*target.range, bits, at, count, fixed - target.before, sl);
+            const auto next = unpackRange(*target.range, bits, at, count,
+                                          constant(index, fixed - target.before), sl);
             emitVoid(Op::Fstore, {Operand::frame(position), next.op}, sl);
             continue;
         }
@@ -534,7 +583,6 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
                      sl);
             continue;
         }
-        const auto want = typeOf(type, sl);
         // The first dynamic target has the share: what the targets before it
         // have left, less what those after it need.
         if (first && !share) {
@@ -547,48 +595,8 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
         }
         const auto elements = first ? *share : constant(index, 0);
         first = false;
-        Val value;
         const auto ew = constant(index, target.width);
-        if (type.isString()) {
-            const auto text = sir::Type{sir::TypeKind::String, 0};
-            const auto result = newFrameVar(text);
-            emitVoid(Op::Fstore, {Operand::frame(result), stringConstant("").op}, sl);
-            countUp(
-                constant(index, 0), elements,
-                [&](const Val& i) {
-                    const auto from = emit(Op::Add, index,
-                                           {at.op, emit(Op::Mul, index, {i.op, ew.op}, sl).op}, sl);
-                    const auto byte = bitsAt(bits, from, ew, 8, sl);
-                    const auto old = emit(Op::Fload, text, {Operand::frame(result)}, sl);
-                    emitVoid(Op::Fstore,
-                             {Operand::frame(result),
-                              emit(Op::Concat, text,
-                                   {old.op, emit(Op::Itos, text, {byte.op}, sl).op}, sl)
-                                  .op},
-                             sl);
-                },
-                sl);
-            value = emit(Op::Fload, text, {Operand::frame(result)}, sl);
-        } else {
-            const auto element = design_.types[want.detail.index()].value;
-            const auto out = queueOf(element, sl);
-            const auto frame = newFrameVar(out);
-            emitVoid(Op::Fstore, {Operand::frame(frame), constant(out, 0).op}, sl);
-            const auto receiver =
-                emit(Op::RefMake, sir::refType(out.detail), {Operand::frame(frame)}, sl);
-            countUp(
-                constant(index, 0), elements,
-                [&](const Val& i) {
-                    const auto from = emit(Op::Add, index,
-                                           {at.op, emit(Op::Mul, index, {i.op, ew.op}, sl).op}, sl);
-                    const auto item = coerce(bitsAt(bits, from, ew, target.width, sl), element, sl);
-                    emitVoid(Op::QueuePushBack,
-                             {Operand::typeRow(out.detail), receiver.op, item.op}, sl);
-                },
-                sl);
-            value = coerce(emit(Op::LoadRef, sir::queueType(out.detail), {receiver.op}, sl),
-                           unboundedContainerType(want, sl), sl);
-        }
+        const auto value = elementsAt(type, bits, at, elements, target.width, sl);
         storePlace(placeOf(*target.e, sl), value, false, sl);
         emitVoid(
             Op::Fstore,
@@ -600,7 +608,7 @@ void Lowerer::lowerDynamicUnpack(const ast::StreamingConcatenationExpression& s,
 }
 
 Val Lowerer::unpackRange(const StreamOperand& operand, const Val& bits, const Val& at,
-                         const Val& count, std::uint64_t known, slang::SourceLocation sl) {
+                         const Val& count, const Val& after, slang::SourceLocation sl) {
     const auto index = sir::u2(64);
     RangeTarget target(*this, operand, sl);
     const auto& range = target.range();
@@ -608,7 +616,7 @@ Val Lowerer::unpackRange(const StreamOperand& operand, const Val& bits, const Va
     const auto taken = emit(Op::Mul, index, {range.count.op, width.op}, sl);
     const auto next = emit(Op::Add, index, {at.op, taken.op}, sl);
     if (!knownLength(operand)) {
-        const auto needed = emit(Op::Add, index, {next.op, constant(index, known).op}, sl);
+        const auto needed = emit(Op::Add, index, {next.op, after.op}, sl);
         requireInStream(emit(Op::Le, sir::u2(1), {needed.op, count.op}, sl),
                         "stream has fewer bits than its targets need", sl);
     }

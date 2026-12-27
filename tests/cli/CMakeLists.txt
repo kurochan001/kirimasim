@@ -1092,6 +1092,11 @@ add_test(NAME cli/process_suspend
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/process_suspend PROPERTIES LABELS Cli)
 
+add_test(NAME cli/object_stream
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_object_stream_tests.py
+        $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/object_stream PROPERTIES LABELS Cli)
+
 add_test(NAME cli/semaphore_key_count
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_semaphore_key_count_tests.py
         $<TARGET_FILE:kirimasim>)

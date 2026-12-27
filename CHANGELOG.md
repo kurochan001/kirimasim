@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Objects in streams and bit-stream casts: `{>>{h}}` packs the members of the object that `h` refers to and skips null handles, and `{>>{h}} = bits` unpacks into them (11.4.14.1, 11.4.14.3). Handles may stand in structures, arrays, `with` ranges and other objects (#429). A target may also be a structure or a fixed-size array with queues, dynamic arrays and strings inside.
 - `#1step` may be the delay of a statement, an intra-assignment delay, and the delay of a net, a continuous assignment, a gate, a switch or a user-defined primitive. It is one unit of the finest precision of the design (3.14.3). Only clocking skews took it.
 - A match item of a sequence may assign, increment or decrement a part of a local variable that constant selects name, as `(b, v[1:0] = d)` (16.10, A.10 note 51).
 - `process::suspend()` and `process::resume()` (9.7). A suspended process does not see the events it waits for; when it is resumed it waits on, or goes on at once when its wait condition is true or its delay has passed.

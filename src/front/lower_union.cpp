@@ -318,6 +318,19 @@ std::uint64_t streamWidth(const ast::Type& type) {
     return t.getBitstreamWidth();
 }
 
+bool holdsHandles(const ast::Type& type) {
+    const auto& t = type.getCanonicalType();
+    if (t.isClass()) return true;
+    if (isOverlay(t)) return holdsHandles(firstMember(t));
+    if (t.isUnpackedArray()) return holdsHandles(*t.getArrayElementType());
+    const auto* record = t.as_if<ast::UnpackedStructType>();
+    return record != nullptr && std::ranges::any_of(record->fields, [](const auto* field) {
+               return holdsHandles(field->getType());
+           });
+}
+
+bool hasStaticBits(const ast::Type& type) { return type.isFixedSize() && !holdsHandles(type); }
+
 bool hasOverlay(const ast::Type& type) {
     const auto& t = type.getCanonicalType();
     if (isOverlay(t)) return true;

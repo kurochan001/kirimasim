@@ -495,117 +495,6 @@ std::optional<Val> Lowerer::lowerModeMethod(const ast::CallExpression& call,
     return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
 }
 
-}  // namespace kirimasim::front
-
-namespace kirimasim::front {
-
-namespace {
-
-std::string_view randomMethodName(Lowerer::RandomMethod kind) {
-    switch (kind) {
-        case Lowerer::RandomMethod::RandModeAll: return "$rand_mode_all";
-        case Lowerer::RandomMethod::ConstraintModeAll: return "$constraint_mode_all";
-        case Lowerer::RandomMethod::PreRandomize: return "$pre_randomize_all";
-        case Lowerer::RandomMethod::PostRandomize: return "$post_randomize_all";
-        case Lowerer::RandomMethod::PreRandomizeOwn: return "$pre_randomize_own";
-        case Lowerer::RandomMethod::PostRandomizeOwn: return "$post_randomize_own";
-        case Lowerer::RandomMethod::CaptureState: return "$randomize_state";
-    }
-    return "";
-}
-
-bool takesMode(Lowerer::RandomMethod kind) {
-    return kind == Lowerer::RandomMethod::RandModeAll ||
-           kind == Lowerer::RandomMethod::ConstraintModeAll;
-}
-
-}  // namespace
-
-sir::VirtualSlotId Lowerer::randomSlot(RandomMethod kind, sir::ClassId of,
-                                       slang::SourceLocation sl) {
-    sir::ClassId root = of;
-    while (design_.classes[root.index()].base != sir::kNone)
-        root = design_.classes[root.index()].base;
-    // An interface class has no class chain of its own to implement it.
-    if (design_.classes[root.index()].interfaceClass)
-        constraintUnsupported(sl, "randomization through an interface class handle");
-    const std::pair<std::uint8_t, std::uint32_t> key{static_cast<std::uint8_t>(kind), root.index()};
-    if (const auto found = randomSlots_.find(key); found != randomSlots_.end())
-        return found->second;
-    sir::VirtualSlot slot;
-    slot.name = std::string(randomMethodName(kind));
-    slot.declaring = root;
-    slot.kind = sir::SubroutineKind::Function;
-    slot.result = sir::voidType();
-    if (takesMode(kind)) slot.parameters.push_back({sir::Direction::Input, sir::u2(1), {}});
-    const sir::VirtualSlotId id{static_cast<std::uint32_t>(design_.virtualSlots.size())};
-    randomSlots_.emplace(key, id);
-    randomSlotKinds_.emplace(id.index(), std::make_pair(kind, root));
-    virtualMethods_.push_back(nullptr);
-    design_.virtualSlots.push_back(std::move(slot));
-    // Every class's table covers every slot; the classes of the chain get
-    // their implementations now, and classes met later get theirs where
-    // the tables are filled (fillVirtualTable).
-    for (std::size_t c = 0; c < design_.classes.size(); ++c)
-        design_.classes[c].virtualMethods.resize(design_.virtualSlots.size(),
-                                                 sir::SubroutineId{sir::kNone});
-    for (std::size_t c = 0; c < design_.classes.size(); ++c)
-        fillVirtualTable(c, id.index(), id.index() + 1);
-    return id;
-}
-
-sir::SubroutineId Lowerer::randomMethod(RandomMethod kind, sir::ClassId owner) {
-    const std::pair<std::uint8_t, std::uint32_t> key{static_cast<std::uint8_t>(kind),
-                                                     owner.index()};
-    if (const auto found = randomMethods_.find(key); found != randomMethods_.end())
-        return found->second;
-    const auto* type = classTypes_[owner.index()];
-    const auto at = type->location;
-    const auto savedInstance = instance_;
-    instance_ = declaringInstance(*type).value_or(instance_);
-    sir::Subroutine method;
-    method.name = type->getHierarchicalPath() + "." + std::string(randomMethodName(kind));
-    method.instance = instance_;
-    method.automatic = true;
-    method.classOwner = owner;
-    method.classRole = sir::ClassRole::Method;
-    method.returnType = sir::voidType();
-    method.loc = loc(at);
-    method.params = {
-        {"this", sir::Direction::Input, sir::classType(owner), sir::kNone, sir::FrameVarId{0}}};
-    method.frame = {{"this", sir::classType(owner)}};
-    if (takesMode(kind)) {
-        method.params.push_back(
-            {"on_off", sir::Direction::Input, sir::u2(1), sir::kNone, sir::FrameVarId{1}});
-        method.frame.push_back({"on_off", sir::u2(1)});
-    }
-    method.blocks.resize(1);
-    const sir::SubroutineId id{static_cast<std::uint32_t>(design_.subroutines.size())};
-    design_.subroutines.push_back(std::move(method));
-    randomMethods_.emplace(key, id);
-    Body saved = std::move(b_);
-    const auto* eval = evalSymbol_;
-    b_ = {};
-    b_.isSub = true;
-    b_.sub = id;
-    b_.scale = timeScaleOf(*type);
-    evalSymbol_ = type;
-    try {
-        lowerRandomMethodBody(kind, owner, at);
-        lowerReturn(nullptr, at);
-        finishLexical();
-    } catch (...) {
-        b_ = std::move(saved);
-        evalSymbol_ = eval;
-        instance_ = savedInstance;
-        throw;
-    }
-    b_ = std::move(saved);
-    evalSymbol_ = eval;
-    instance_ = savedInstance;
-    return id;
-}
-
 const ast::SubroutineSymbol* Lowerer::nearestHook(const ast::ClassType& type,
                                                   std::string_view name) {
     for (const ast::Type* c = &type; c != nullptr;) {
@@ -633,16 +522,6 @@ const ast::SubroutineSymbol* Lowerer::calledMethod(const ast::SubroutineSymbol* 
     return hook != nullptr ? hook : sym;
 }
 
-void Lowerer::callRandomMethod(RandomMethod kind, const Val& receiver, std::vector<Operand> actuals,
-                               slang::SourceLocation sl) {
-    const auto slot = randomSlot(kind, receiver.type.object, sl);
-    virtualCalls_.push_back(
-        {b_.isSub ? sir::Owner::of(b_.sub) : sir::Owner::of(b_.proc), slot, false});
-    std::vector<Operand> ops{Operand::virtualSlot(slot), receiver.op};
-    ops.insert(ops.end(), actuals.begin(), actuals.end());
-    emitVoid(Op::ObjectCall, std::move(ops), sl);
-}
-
 Type Lowerer::randomElement(sir::ClassFieldId id) const {
     const auto& type = design_.classes[id.declaring.index()].fields[id.index].type;
     return type.kind == sir::TypeKind::Queue || type.kind == sir::TypeKind::DynArray
@@ -650,7 +529,7 @@ Type Lowerer::randomElement(sir::ClassFieldId id) const {
                : type;
 }
 
-void Lowerer::callObjects(RandomMethod kind, sir::ClassFieldId field,
+void Lowerer::callObjects(MadeMethod kind, sir::ClassFieldId field,
                           slang::function_ref<Val()> object, slang::SourceLocation sl) {
     const auto member = design_.classes[field.declaring.index()].fields[field.index];
     const bool dynamic =
@@ -661,7 +540,7 @@ void Lowerer::callObjects(RandomMethod kind, sir::ClassFieldId field,
         const auto call = newBlock(), next = newBlock();
         terminate(Op::BrIf, {present.op, Operand::block(call), Operand::block(next)}, sl);
         setBlock(call);
-        callRandomMethod(kind, handle, {}, sl);
+        callMadeMethod(kind, handle, {}, sl);
         jump(next, sl);
         setBlock(next);
     };
@@ -696,8 +575,7 @@ void Lowerer::callObjects(RandomMethod kind, sir::ClassFieldId field,
     }
 }
 
-void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
-                                    slang::SourceLocation sl) {
+void Lowerer::lowerRandomMethodBody(MadeMethod kind, sir::ClassId owner, slang::SourceLocation sl) {
     const auto self = [&] {
         return emit(Op::Fload, sir::classType(owner), {Operand::frame(sir::FrameVarId{0})}, sl);
     };
@@ -705,7 +583,7 @@ void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
     std::vector<sir::ClassId> chain;
     for (sir::ClassId c = owner; c != sir::kNone; c = design_.classes[c.index()].base)
         chain.push_back(c);
-    if (takesMode(kind)) {
+    if (kind == MadeMethod::RandModeAll || kind == MadeMethod::ConstraintModeAll) {
         // Every mode bit of every class of the chain, of a hidden block's
         // first declaration too (18.8, 18.9).
         const auto on = emit(Op::Fload, sir::u2(1), {Operand::frame(sir::FrameVarId{1})}, sl);
@@ -713,7 +591,7 @@ void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
             const auto setId = design_.classes[c.index()].constraints;
             if (setId == sir::kNone) continue;
             const auto& set = design_.constraintSets[setId.index()];
-            const bool random = kind == RandomMethod::RandModeAll;
+            const bool random = kind == MadeMethod::RandModeAll;
             if ((random ? set.variables.size() : set.blocks.size()) == 0) continue;
             const auto field = random ? set.randModeField : set.constraintModeField;
             const auto type = design_.classes[c.index()].fields[field].type;
@@ -736,8 +614,8 @@ void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
     // Slang adds a built-in placeholder to each class that omits the hook.
     // For randomize(), the nearest user implementation on the object's
     // class chain runs once (18.6.2). Resolve the two hooks independently.
-    const bool pre = kind == RandomMethod::PreRandomize || kind == RandomMethod::PreRandomizeOwn;
-    if (kind != RandomMethod::CaptureState && !chain.empty())
+    const bool pre = kind == MadeMethod::PreRandomize || kind == MadeMethod::PreRandomizeOwn;
+    if (kind != MadeMethod::CaptureState && !chain.empty())
         if (const auto* method = nearestHook(*classTypes_[chain.front().index()],
                                              pre ? "pre_randomize" : "post_randomize")) {
             const auto id = subroutineOf(*method, sl);
@@ -746,7 +624,7 @@ void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
         }
     // Then those of the objects of the active rand handles that are not null
     // (18.4.1, 18.6.2, 18.8).
-    const bool all = kind == RandomMethod::PreRandomize || kind == RandomMethod::PostRandomize;
+    const bool all = kind == MadeMethod::PreRandomize || kind == MadeMethod::PostRandomize;
     for (const auto c : chain) {
         if (!all) break;
         const auto setId = design_.classes[c.index()].constraints;
@@ -768,7 +646,7 @@ void Lowerer::lowerRandomMethodBody(RandomMethod kind, sir::ClassId owner,
             setBlock(done);
         }
     }
-    if (kind != RandomMethod::PreRandomize && kind != RandomMethod::CaptureState) return;
+    if (kind != MadeMethod::PreRandomize && kind != MadeMethod::CaptureState) return;
     // Last, the values of the state the blocks of the chain read, taken
     // after every pre_randomize (18.5.11, 18.6.2; SIR_SPEC.md 5.11).
     for (const auto c : chain) {
@@ -957,8 +835,8 @@ std::optional<Val> Lowerer::lowerObjectModeMethod(const ast::CallExpression& cal
     const auto receiver =
         call.thisClass() ? lowerClassReference(*call.thisClass()) : classReceiver(sl);
     const auto on = coerce(lowerExpr(*call.arguments()[0]), sir::u2(1), sl);
-    callRandomMethod(variables ? RandomMethod::RandModeAll : RandomMethod::ConstraintModeAll,
-                     receiver, {on.op}, sl);
+    callMadeMethod(variables ? MadeMethod::RandModeAll : MadeMethod::ConstraintModeAll, receiver,
+                   {on.op}, sl);
     return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
 }
 
@@ -2333,16 +2211,16 @@ void Lowerer::nameVariables(std::span<const ast::Expression* const> names, sir::
 // random handles hold, and before the solve the state that its blocks read.
 void Lowerer::callHooks(bool pre, const Val& object, const sir::ConstraintSet& set,
                         slang::SourceLocation sl) {
-    const auto all = pre ? RandomMethod::PreRandomize : RandomMethod::PostRandomize;
+    const auto all = pre ? MadeMethod::PreRandomize : MadeMethod::PostRandomize;
     if (!set.named) {
-        callRandomMethod(all, object, {}, sl);
+        callMadeMethod(all, object, {}, sl);
         return;
     }
-    callRandomMethod(pre ? RandomMethod::PreRandomizeOwn : RandomMethod::PostRandomizeOwn, object,
-                     {}, sl);
+    callMadeMethod(pre ? MadeMethod::PreRandomizeOwn : MadeMethod::PostRandomizeOwn, object, {},
+                   sl);
     for (const auto field : set.fields)
         if (sir::isClass(randomElement(field))) callObjects(all, field, [&] { return object; }, sl);
-    if (pre) callRandomMethod(RandomMethod::CaptureState, object, {}, sl);
+    if (pre) callMadeMethod(MadeMethod::CaptureState, object, {}, sl);
 }
 
 std::optional<Val> Lowerer::lowerRandomize(const ast::CallExpression& call,
