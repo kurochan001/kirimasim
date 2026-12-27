@@ -30,6 +30,9 @@ too and must print the same. The spellings (`other`):
   a shift and a cast. Icarus refuses it.
 - always_comb with one assignment (9.2.2.2): a continuous assignment, as
   the expression reads nothing but its names. Icarus refuses some selects.
+- a continuous assignment with a division (11.4.3): always_comb. In a
+  continuous assignment Icarus gives 0 for a value of more than 64 bits with
+  its highest bit set, divided by 1; in a procedure it divides correctly.
 - compound assignments and ++ (11.4.1, 11.4.2): the assignment written out.
 - unary plus (11.4.3): two unary minus signs.
 
@@ -323,8 +326,9 @@ class Generator:
         if not t.text.startswith("logic"):
             t = Type(f"logic [{t.width - 1}:0]", t.width, False, False)
         name, value = self.name("d"), self.expression(shared, 2)
-        assign = f"assign {name} = {value};"
-        form = assign if self.chance(0.5) else other(f"always_comb {name} = {value};", assign)
+        assign, comb = f"assign {name} = {value};", f"always_comb {name} = {value};"
+        form = assign if self.chance(0.5) else comb
+        form = other(form, comb if "/" in value or "%" in value else assign)
         return [f"  {t.text} {name};", f"  {form}"], Variable(name, t)
 
     def registers(self, shared, derived):
