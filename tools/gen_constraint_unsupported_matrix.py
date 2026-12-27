@@ -133,8 +133,9 @@ def files():
     through = ["interface class shape;", "endclass", "class item implements shape;",
                "  rand bit [3:0] a;", "endclass", "module top;", "  item o = new;",
                "  shape s = o;", "  initial void'(@s.randomize());", "endmodule"]
-    out["interface_handle.sv"], table["interface_handle"] = cell(
-        through, "randomization through an interface class handle")
+    # It runs: the object's class gives what is random (8.26.9).
+    out["interface_handle.sv"], _ = cell(through, "")
+    table["interface_handle"] = {"errors": [], "stdout": ""}
     out["expected.json"] = json.dumps({"generator": f"gen_constraint_unsupported_matrix.py@{VERSION}",
                                        "cells": table}, indent=1, sort_keys=True) + "\n"
     return out

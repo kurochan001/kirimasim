@@ -80,13 +80,8 @@
    "stdout": "0\n"
   },
   "interface_handle": {
-   "errors": [
-    {
-     "column": 17,
-     "line": 12,
-     "message": "unsupported: randomization through an interface class handle (not implemented yet) [kirima-constraint-unsupported]"
-    }
-   ]
+   "errors": [],
+   "stdout": ""
   },
   "power_derived": {
    "errors": [
