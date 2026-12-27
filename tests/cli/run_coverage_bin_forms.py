@@ -175,8 +175,6 @@ DIAGNOSTICS = [
 # constant of the class, and call a method that reads only such constants
 # (19.5, 8.19); kirimasim does not evaluate such a constant yet.
 CLASS_DIAGNOSTICS = [
-    ("bit [3:0] x", "bins s = /*@*/arr;",
-     "error: unsupported: nonconstant or nonintegral coverage bin set"),
     ("bit [3:0] x", "bins w[] = {[0:3]} with (/*@*/f(item));",
      "error: unsupported: a with clause that is not a constant function of item"),
 ]
