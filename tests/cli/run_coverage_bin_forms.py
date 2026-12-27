@@ -124,10 +124,13 @@ DIAGNOSTICS = [
      "error: unsupported: an ignore bin with iff"),
     ("int x", "bins w[] = cp with (/*@*/item > 3);",
      "error: unsupported: a with clause over more than 65536 values"),
-    ("logic [64:0] x", "bins a = {1}; bins /*@*/d = default;",
-     "error: unsupported: a default or transition bin of a coverpoint wider than 64 bits"),
-    ("logic [64:0] x", "bins /*@*/t = (1 => 2);",
-     "error: unsupported: a default or transition bin of a coverpoint wider than 64 bits"),
+    ("logic [64:0] x", "bins a = {1}; bins /*@*/d[] = default;",
+     "error: unsupported: large coverage bin array"),
+    ("logic [64:0] x", "bins a = (1 => 2); bins /*@*/t = (65'bx => 1);",
+     "error: unsupported: a transition over x or z bits of a coverpoint wider than 64 bits"),
+    ("logic [64:0] x", "bins /*@*/t[] = ([0:64] => 1);",
+     "error: unsupported: more than 64 sets of values in the transition and default bins of a "
+     "coverpoint wider than 64 bits"),
 ]
 
 # The same, in a covergroup that a class embeds, where a bin may read a
