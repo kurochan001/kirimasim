@@ -1504,6 +1504,13 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
                 cond =
                     emit(Op::Truth, integral(sir::isFourState(cond.type), false, 1), {cond.op}, sl);
             if (branchCoverage_) hitConditional(c, cond);
+            if (e.type->isNull()) {
+                // null and null give null, whatever the condition (11.4.11):
+                // a constant, which takes the type of any handle.
+                if (sideEffects(c.left()) || sideEffects(c.right()))
+                    unsupported(sl, "a null of ?: with side effects");
+                return nullHandle();
+            }
             // What stands for a left side that was skipped: the 0, the
             // empty string or the null handle of the result type. select
             // does not read it when the condition is 0.

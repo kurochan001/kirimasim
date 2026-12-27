@@ -1,0 +1,27 @@
+true assigned 1
+true argument 1
+true compared 0 1
+false assigned 1
+false argument 1
+false compared 0 1
+unknown assigned 1
+unknown argument 1
+unknown compared 0 1
+call assigned 1
+call argument 1
+call compared 0 1
+nested assigned 1
+nested argument 1
+nested compared 0 1
+chain assigned 1
+chain argument 1
+chain compared 0 1
+inner assigned 1
+inner argument 1
+inner compared 0 1
+initial value 1 1
+default 1
+result 1
+member 1
+pattern 1 4
+condition null

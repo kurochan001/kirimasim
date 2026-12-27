@@ -1925,6 +1925,9 @@ MUTANTS = [
      "                for (std::size_t i = 0; i < scanValues_.size() && 3 + i < ops.size(); ++i)",
      "n = kernel::scanString(input, plan.format, scanValues_, scanWidths(in));\n"
      "                for (std::size_t i = 1; i < scanValues_.size() && 3 + i < ops.size(); ++i)"),
+    ("front: null of ?: is refused (11.4.11)", "src/front/lower_expr.cpp",
+     "            if (e.type->isNull()) {\n                // null and null",
+     "            if (false) {\n                // null and null"),
     ("front: $sscanf assigns one target more than its count", "src/front/lower_scan.cpp",
      "        const Val above = emit(Op::Gt, sir::u2(1),",
      "        const Val above = emit(Op::Ge, sir::u2(1),"),
