@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 """Generates the matrix of the conditional operator on containers of
-structures with fixed-size array members (1800-2023 11.4.11, 7.2.2, 7.10,
+structures with members that are arrays (1800-2023 11.4.11, 7.2.2, 7.10,
 Table 7-1; TEST_SUITE.md, "Mechanism matrix").
 
   tools/gen_struct_container_conditional_matrix.py           # writes the files
@@ -19,9 +19,9 @@ and an empty one if not.
 
 The axes: the structure (the array after, before and between other members,
 alone, of two dimensions, four-state, wide, of single bits, with declared
-defaults, in a nested structure) x the container (a queue, a bounded queue, a
-dynamic array, an associative array, a queue of queues). All are simulation
-tests in tests/suite/containers/.
+defaults, in a nested structure, a queue with a bound) x the container (a
+queue, a bounded queue, a dynamic array, an associative array, a queue of
+queues). All are simulation tests in tests/suite/containers/.
 """
 
 import argparse
@@ -74,6 +74,9 @@ STRUCTS = {
                ("'{\"p\", '{'{1, 2}, 3}}", "'{\"p\", '{'{1, 4}, 3}}", "'{\"r\", '{'{5, 6}, 7}}"),
                '"%s:%0d:%0d:%0d", V.s, V.in.m[0], V.in.m[1], V.in.z',
                ("p:1:2:3", "p:1:4:3", "r:5:6:7", ":0:0:0")),
+    "bounded_member": ("int a; int d[$:2];", ("'{1, '{2, 3}}", "'{1, '{2, 3, 4}}", "'{5, '{6}}"),
+                       '"%0d:%0d:%p", V.a, V.d.size(), V.d',
+                       ("1:2:'{2, 3}", "1:3:'{2, 3, 4}", "5:1:'{6}", "0:0:'{}")),
 }
 CONTAINERS = {"queue": "[$]", "bounded": "[$:3]", "dynamic": "[]", "assoc": "[int]",
               "nested": "[$][$]"}
@@ -164,7 +167,8 @@ def files():
         name = f"{PREFIX}{kind}_{c}"
         lines, expected = source(kind, c)
         text = header(name, f"The conditional operator on {WORDS[c]} of a structure with a "
-                      "fixed-size array member") + lines
+                      + ("queue member with a bound" if kind == "bounded_member"
+                         else "fixed-size array member")) + lines
         out[f"{name}.sv"] = "\n".join(text) + "\n"
         out[f"{name}.expected"] = "\n".join(expected) + "\n"
     return out

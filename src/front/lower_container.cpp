@@ -777,7 +777,9 @@ std::vector<Val> Lowerer::mergeContainerConditional(const std::vector<Val>& left
     setBlock(fallback);
     for (std::size_t k = 0; k < members.size(); ++k) {
         const auto element = members[k].element;
-        initial.push_back((!defaults.empty()                       ? defaults[k]
+        // A member's default has the bounds of its declaration, the elements
+        // of the merge none: only the assignment applies them (7.10.5).
+        initial.push_back((!defaults.empty() ? coerce(defaults[k], element, sl)
                            : element.kind == sir::TypeKind::String ? stringConstant("")
                            : sir::isFourState(element)             ? allXConstant(element)
                                                                    : constant(element, 0))

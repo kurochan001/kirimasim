@@ -12754,6 +12754,12 @@ MUTANTS = [
      "src/front/lower_capture.cpp",
      "        if (b_.constants.contains(field)) next.constants.insert(mapping[i]);\n",
      ""),
+    # The bounds of a structure's queue in a merge
+    # (tools/gen_struct_container_conditional_matrix.py, bounded_member).
+    ("struct conditionals: a bounded member keeps its bound in the merge",
+     "src/front/lower_container.cpp",
+     "coerce(defaults[k], element, sl)",
+     "defaults[k]"),
 ]
 
 
