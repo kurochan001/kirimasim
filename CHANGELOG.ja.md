@@ -9,6 +9,10 @@
 
 ## [Unreleased]（未リリース）
 
+### 追加
+
+- ランダム変数と制約の中の値が、64 ビットを超えてもよくなった。`rand bit [511:0] data;` のビットの制約、比較、和、シフト、`inside`、`unique` が使え、構造体や配列の中でも、`std::randomize` でも動く（#349、[RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.ja.md)）。このような値の積、`dist`、関数は、これまでどおり未対応として報告する。
+
 ### 変更
 
 - Z3 に何も問い合わせない実行では、開始時に Z3 を準備しないようにしました。準備には約 3 ミリ秒かかっていました（[SPEEDUPS](docs/SPEEDUPS.ja.md#ランダムな値)）。

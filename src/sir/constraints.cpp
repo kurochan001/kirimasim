@@ -119,9 +119,18 @@ bool constraintKey(const TypeEntry& row) {
     return key.kind == TypeKind::String || (isIntegral(key) && key.width != 0 && key.width <= 64);
 }
 
-bool randomArrayElement(Type t) { return (randomFieldType(t) && t.width <= 64) || isClass(t); }
+bool randomArrayElement(Type t) { return randomFieldType(t) || isClass(t); }
 
 bool randomFieldType(Type t) { return isIntegral(t) && t.width != 0; }
+
+Type wordType(Type value, std::uint32_t word) {
+    if (!isIntegral(value) || value.width == 0 || word > (value.width - 1) / 64) return voidType();
+    if (word == (value.width - 1) / 64) {
+        value.width -= 64 * word;
+        return value;
+    }
+    return isFourState(value) ? u4(64) : u2(64);
+}
 
 namespace {
 /// What a random variable of an object can be: an integral value or a class
@@ -290,6 +299,9 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
             bad(where, "only a place in the object tree has indices on its path");
         if (e.kind != Kind::Call && e.subroutine != kNone) bad(where, "only a call has a function");
         if (e.op != CO::Dist && !e.spread.empty()) bad(where, "only dist has spreads");
+        if (e.word != 0 && e.kind != Kind::Constant && e.kind != Kind::Random &&
+            e.kind != Kind::Argument && e.kind != Kind::Field && e.kind != Kind::Element)
+            bad(where, "only a value of the design or of the state has words");
         const auto operand = [&](std::size_t k) -> const ConstraintExpr* {
             if (k >= e.operands.size() || e.operands[k].index() >= i) return nullptr;
             return &rows[e.operands[k].index()];
@@ -297,7 +309,7 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
         switch (e.kind) {
             case Kind::Constant:
                 if (e.constant.index() >= d.constants.size() ||
-                    d.constants[e.constant.index()].type != e.type)
+                    wordType(d.constants[e.constant.index()].type, e.word) != e.type)
                     bad(where, "a constant needs a constant of its type");
                 break;
             case Kind::Random:
@@ -305,7 +317,7 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                     const auto p = placeOf(d, e.path, e.selects, e.operands, false, named);
                     if (!p || !p->field->dims.empty() || p->first != e.operands.size() ||
                         !canBeRandom(d, e.path.back(), named) || !randomFieldType(p->field->type) ||
-                        p->field->type != e.type)
+                        wordType(p->field->type, e.word) != e.type)
                         bad(where, "a random variable needs a path to a rand field of its type");
                 }
                 break;
@@ -317,7 +329,7 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
                 }
                 const auto p = placeOf(d, e.path, e.selects, e.operands, false, named);
                 if (!p || !p->field->dims.empty() || p->first != e.operands.size() ||
-                    p->field->type != e.type)
+                    wordType(p->field->type, e.word) != e.type)
                     bad(where, "a field needs a path to a field of its type");
                 break;
             }
@@ -339,7 +351,8 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
             case Kind::Element: {
                 const auto p = placeOf(d, e.path, e.selects, e.operands, true, named);
                 const auto indices = p ? p->first + p->count : 0;
-                if (!p || p->element != e.type || e.operands.size() > indices + 1) {
+                if (!p || wordType(p->element, e.word) != e.type ||
+                    e.operands.size() > indices + 1) {
                     bad(where, "an element needs a path to an array of its type and an index for "
                                "each dimension");
                     break;
@@ -586,9 +599,7 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
             (s.owner != kNone || s.variableTypes.size() != s.references))
             bad(where, "variable types belong to a variable set, one per reference");
         for (const auto t : s.variableTypes)
-            if (!randomFieldType(t) || t.width > 64)
-                bad(where,
-                    "a variable of a variable set needs an integral type of 64 bits or less");
+            if (!randomFieldType(t)) bad(where, "a variable of a variable set is integral");
         // The named variables of an inline set (18.11).
         if (s.named ? s.owner != kNone || s.references != 0 : !s.fields.empty())
             bad(where, "named variables belong to an inline set");
@@ -708,17 +719,11 @@ std::vector<VerifyError> verifyConstraints(const Design& d) {
     return errors;
 }
 
-std::vector<Type> randomizeArguments(const Design& d, ConstraintSetId set, std::size_t count,
-                                     bool& ok) {
-    // The types of the instruction's extra operands, as the set's Argument
-    // rows use them; ok is false when two rows disagree or one is out of range.
-    std::vector<Type> types(count, voidType());
-    ok = true;
-    if (set == kNone) return types;
-    if (set.index() >= d.constraintSets.size()) {
-        ok = false;
-        return types;
-    }
+std::string_view randomizeArgumentError(const Design& d, ConstraintSetId set,
+                                        std::span<const Type> operands) {
+    if (set == kNone) return {};
+    constexpr std::string_view mismatch = "the set's arguments do not match the operands";
+    if (set.index() >= d.constraintSets.size()) return mismatch;
     std::vector<bool> seen(d.constraintExprs.size(), false);
     std::vector<ConstraintExprId> pending;
     const auto& s = d.constraintSets[set.index()];
@@ -736,15 +741,16 @@ std::vector<Type> randomizeArguments(const Design& d, ConstraintSetId set, std::
         seen[id.index()] = true;
         const auto& e = d.constraintExprs[id.index()];
         if (e.kind == ConstraintExpr::Kind::Argument) {
-            if (e.index >= count || (types[e.index] != voidType() && types[e.index] != e.type))
-                ok = false;
-            else
-                types[e.index] = e.type;
+            if (e.index >= operands.size()) return mismatch;
+            // An operand of a function is a whole value of any type.
+            const auto type = operands[e.index];
+            if (type != e.type && (!isIntegral(type) || wordType(type, e.word) != e.type))
+                return "an argument has another type than the set reads";
         }
         for (const auto o : e.operands)
             pending.push_back(o);
     }
-    return types;
+    return {};
 }
 
 }  // namespace kirimasim::sir

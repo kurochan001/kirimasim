@@ -53,6 +53,9 @@ std::optional<Row> Lowerer::constraintInput(const ast::Expression& e, Constraint
     if (const auto name = constraintName(e, scope);
         name && (name->random || name->handleMatch || name->iterated) &&
         !(scope.asState && name->handleMatch)) {
+        if (e.type->isIntegral() && e.type->getBitWidth() > 64)
+            constraintUnsupported(sl, "a random value of more than 64 bits that a function in a "
+                                      "constraint reads");
         if (e.type->isIntegral()) return constraintRow(e, scope);
         // Of the state, whichever object the handle holds.
         const bool random =
@@ -89,7 +92,7 @@ std::optional<Row> Lowerer::constraintInput(const ast::Expression& e, Constraint
     row.index = scope.argumentCount++;
     scope.arguments.push_back(
         {&e, {}, ConstraintScope::ArgumentKind::State, row.index, sir::kNone, {}});
-    return addRow(design_, std::move(row));
+    return rows_.addWhole(std::move(row));
 }
 
 // A fixed-size array or a structure of the calling body is an input for each of
@@ -121,7 +124,7 @@ bool Lowerer::localAggregate(const ast::Expression& e, ConstraintScope& scope,
             row.kind = RowKind::Argument;
             row.type = type;
             row.index = scope.argumentCount++;
-            rows.push_back(addRow(design_, std::move(row)));
+            rows.push_back(rows_.addWhole(std::move(row)));
         }
         local = scope.aggregates.insert(local, {&named->symbol, std::move(rows)});
     }
@@ -155,7 +158,7 @@ std::optional<Row> Lowerer::constraintReceiver(ConstraintScope& scope, slang::So
         scope.arguments.push_back(
             {nullptr, {}, ConstraintScope::ArgumentKind::State, row.index, sir::kNone, self});
     }
-    scope.receiver = addRow(design_, std::move(row));
+    scope.receiver = rows_.addWhole(std::move(row));
     return scope.receiver;
 }
 
@@ -165,7 +168,8 @@ Row Lowerer::constraintCallRow(const ast::Expression& e, ConstraintScope& scope)
     // A string can be the key of an associative array.
     if (type.kind != sir::TypeKind::String && (!sir::isIntegral(type) || type.width == 0))
         constraintUnsupported(sl, "a value of this type in a constraint");
-    if (type.width > 64) constraintUnsupported(sl, "a value wider than 64 bits in a constraint");
+    if (type.width > 64)
+        constraintUnsupported(sl, "a function that gives more than 64 bits in a constraint");
     return constraintFunctionRow(e, type, scope, [&] { return coerce(lowerExpr(e), type, sl); });
 }
 
@@ -248,7 +252,7 @@ Row Lowerer::functionCall(const ConstraintFunction& function, sir::Type result,
     row.type = result;
     row.operands = function.operands;
     row.subroutine = constraintFunction(function, result, &scope, sl, gives);
-    return addRow(design_, std::move(row));
+    return rows_.addWhole(std::move(row));
 }
 
 Row Lowerer::constraintFunctionRow(const ast::Expression& e, sir::Type type, ConstraintScope& scope,
@@ -264,7 +268,7 @@ Row Lowerer::constraintFunctionRow(const ast::Expression& e, sir::Type type, Con
     row.op = CO::CheckedState;
     row.type = type;
     row.operands = {functionCall(function, type, scope, sl, body), valid};
-    return addRow(design_, std::move(row));
+    return rows_.addWhole(std::move(row));
 }
 
 // One that is read through a null handle or an invalid index names no object;
@@ -285,13 +289,13 @@ Row Lowerer::objectMatchRow(const ast::Expression& handle, ConstraintScope& scop
         {nullptr, {}, ConstraintScope::ArgumentKind::State, row.index, sir::kNone, object});
     const sir::FrameVarId var{static_cast<std::uint32_t>(function.operands.size())};
     function.inputs.push_back(nullptr);
-    function.operands.push_back(addRow(design_, std::move(row)));
+    function.operands.push_back(rows_.addWhole(std::move(row)));
     const auto same = functionCall(function, bit, scope, sl, [&] {
         const auto held = emit(Op::Fload, object.type, {Operand::frame(var)}, sl);
         return coerce(compareValues(Op::Eq, lowerExpr(handle), held, sl), bit, sl);
     });
     if (function.checks.empty()) return same;
-    return operation(design_, CO::BoolAnd, bit, {validityRow(function, scope, sl), same});
+    return operation(rows_, CO::BoolAnd, bit, {validityRow(function, scope, sl), same});
 }
 
 // The validity takes only the inputs that decide it: with none that is random
@@ -341,7 +345,7 @@ Row Lowerer::stringOrderRow(Row left, Row right, slang::SourceLocation sl) {
         const auto first = text(0), second = text(1);
         return coerce(compareValues(Op::Lt, first, second, sl), sir::u2(1), sl);
     });
-    return addRow(design_, std::move(row));
+    return rows_.addWhole(std::move(row));
 }
 
 // The function of the inputs that returns what the body gives.

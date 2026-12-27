@@ -286,7 +286,7 @@ void prepareSizeDomain(ConstraintProblem& p, std::uint32_t v, std::uint64_t maxi
         const auto& n = p.nodes[required.back()];
         required.pop_back();
         if (n.kind != Kind::Operation) continue;
-        if (n.op == CO::BoolAnd) {
+        if (n.op == CO::BoolAnd || (n.op == CO::And && n.width == 1)) {
             required.insert(required.end(), n.operands.begin(), n.operands.end());
             continue;
         }

@@ -29,6 +29,7 @@
 #include <variant>
 #include <vector>
 
+#include "constraint_words.h"
 #include "coverage_ranges.h"
 #include "coverage_real.h"
 #include "fsm_pragmas.h"
@@ -3305,6 +3306,7 @@ private:
     /// (RUNTIME_ABI.md 5; checkStack).
     const StackRange stack_ = StackRange::ofThisThread();
     sir::Design design_;
+    ConstraintRows rows_{design_};  ///< Its rows of constraints.
     std::span<const ForeignRoutine> foreignRoutines_;
     bool foreignEnabled_ = false;
     /// P6 M6: the design calls $sdf_annotate, so SIR keeps what SDF names

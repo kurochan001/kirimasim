@@ -8825,24 +8825,28 @@ private:
             return true;
         };
         const auto readElement = [&](kernel::ObjectToken o, sir::ClassFieldId id, std::uint64_t at,
-                                     W4& out) {
+                                     W4& out, std::uint32_t word = 0) {
             const auto& field = fieldOf(id);
+            std::vector<W4> value(chunksOf(elementType(field)));
             if (!field.dims.empty()) {
                 auto property = heapPlan().property(o, id);
                 if (!objectStatus(f, in, property.error)) return false;
                 auto element = property.value.element(static_cast<std::uint32_t>(at));
-                if (!objectStatus(f, in, element.error)) return false;
-                return objectStatus(f, in, element.value.read({&out, 1}));
+                if (!objectStatus(f, in, element.error) ||
+                    !objectStatus(f, in, element.value.read(value)))
+                    return false;
+                out = value[word];
+                return true;
             }
             std::vector<W4> w;
             if (!words(o, id, w)) return false;
             // An entry of an associative array is its key and its value.
-            std::vector<W4> cell(isAssociative(field) ? 2 : 1);
+            if (isAssociative(field)) value.insert(value.begin(), W4{});
             if (!heapStatus(f, in,
                             heap_.read(heapType(field), kernel::ContainerToken{w[0].a},
-                                       static_cast<std::int64_t>(at), cell)))
+                                       static_cast<std::int64_t>(at), value)))
                 return false;
-            out = cell.back();
+            out = value[(isAssociative(field) ? 1 : 0) + word];
             return true;
         };
         // The object of a handle, which an array can hold.
@@ -8860,6 +8864,8 @@ private:
             sir::ClassFieldId field;
             std::int64_t element = -1;  ///< The position of an array's element.
             std::uint32_t cycleField = sir::kNone;
+            std::uint32_t word = 0;  ///< Of a value of more than 64 bits, whose words follow
+                                     ///< each other from the highest one down.
         };
         struct Array {
             kernel::ObjectToken object;
@@ -9097,15 +9103,22 @@ private:
             std::vector<bool> isKnown;
             std::map<std::tuple<std::uint64_t, std::uint32_t, std::uint32_t, std::int64_t>,
                      std::uint32_t>
-                variableOf;
+                variableOf;  // The variable of its lowest word.
+            const auto addVariable = [&](Variable variable, sir::Type type,
+                                         std::uint64_t identity) {
+                for (auto word = chunksOf(type); word-- > 0;) {
+                    const auto own = sir::wordType(type, word);
+                    variable.word = word;
+                    variableOf[{identity, variable.field.declaring.index(), variable.field.index,
+                                variable.element}] = static_cast<std::uint32_t>(variables.size());
+                    variables.push_back(variable);
+                    problem.variables.push_back({own.width, sir::isSigned(own), 0});
+                }
+            };
             for (const auto& s : g.scalars) {
-                const auto& type = fieldOf(s.field).type;
                 const auto info = heap_.objectInfo(s.object);
                 if (!objectStatus(f, in, info.error)) return false;
-                variableOf[{info.value.identity, s.field.declaring.index(), s.field.index, -1}] =
-                    static_cast<std::uint32_t>(variables.size());
-                variables.push_back(s);
-                problem.variables.push_back({type.width, sir::isSigned(type), 0});
+                addVariable(s, fieldOf(s.field).type, info.value.identity);
             }
             if (!first)
                 for (const auto& a : g.arrays) {
@@ -9113,14 +9126,10 @@ private:
                     if (!sizeOf(a.object, a.identity, a.field, n)) return false;
                     const auto type = elementType(fieldOf(a.field));
                     if (sir::isClass(type)) continue;
-                    for (std::uint64_t at = 0; at < n; ++at) {
-                        variableOf[{a.identity, a.field.declaring.index(), a.field.index,
-                                    static_cast<std::int64_t>(at)}] =
-                            static_cast<std::uint32_t>(variables.size());
-                        variables.push_back(
-                            {a.object, a.field, static_cast<std::int64_t>(at), a.cycleField});
-                        problem.variables.push_back({type.width, sir::isSigned(type), 0});
-                    }
+                    for (std::uint64_t at = 0; at < n; ++at)
+                        addVariable(
+                            {a.object, a.field, static_cast<std::int64_t>(at), a.cycleField}, type,
+                            a.identity);
                 }
             const auto node = [&](detail::ConstraintNode n) {
                 return detail::appendConstraintNode(problem, std::move(n), isKnown, known, true);
@@ -9322,12 +9331,12 @@ private:
                 switch (row.kind) {
                     case RK::Constant: {
                         const auto& c = d_.constants[row.constant.index()];
-                        made = constantNode(row.type, c.aWords.empty() ? 0 : c.aWords[0]);
+                        made = constantNode(row.type, c.aWords.empty() ? 0 : c.aWords[row.word]);
                         break;
                     }
                     case RK::Argument: {
                         std::uint64_t v = 0;
-                        if (!twoState(value(ops[2 + row.index]), v)) return std::nullopt;
+                        if (!twoState(wordOf(ops[2 + row.index], row.word), v)) return std::nullopt;
                         made = constantNode(row.type, v);
                         break;
                     }
@@ -9354,7 +9363,7 @@ private:
                             n.kind = detail::ConstraintNode::Kind::Variable;
                             n.width = row.type.width;
                             n.isSigned = sir::isSigned(row.type);
-                            n.variable = found->second;
+                            n.variable = found->second - row.word;
                             n.fieldPath = row.path;
                             made = node(std::move(n));
                             break;
@@ -9362,7 +9371,7 @@ private:
                         std::vector<W4> w;  // An inactive variable or a field: its value now.
                         if (!words(at.object, field, w)) return std::nullopt;
                         std::uint64_t v = 0;
-                        if (!twoState(w[0], v)) return std::nullopt;
+                        if (!twoState(w[row.word], v)) return std::nullopt;
                         made = constantNode(row.type, v);
                         break;
                     }
@@ -9456,14 +9465,15 @@ private:
                             n2.kind = detail::ConstraintNode::Kind::Variable;
                             n2.width = row.type.width;
                             n2.isSigned = sir::isSigned(row.type);
-                            n2.variable = found->second;
+                            n2.variable = found->second - row.word;
                             n2.fieldPath = row.path;
                             n2.element = *pos;
                             made = node(std::move(n2));
                             break;
                         }
                         W4 w{};
-                        if (!readElement(at.object, fieldId, *pos, w)) return std::nullopt;
+                        if (!readElement(at.object, fieldId, *pos, w, row.word))
+                            return std::nullopt;
                         std::uint64_t v = 0;
                         if (!twoState(w, v)) return std::nullopt;
                         made = constantNode(row.type, v);
@@ -10061,7 +10071,8 @@ private:
             for (const auto& e : early)
                 for (std::size_t k = 0; k < variables.size(); ++k) {
                     if (!(variables[k].object == e.variable.object) ||
-                        variables[k].field != e.variable.field || variables[k].element != -1)
+                        variables[k].field != e.variable.field ||
+                        variables[k].word != e.variable.word || variables[k].element != -1)
                         continue;
                     given[k] = e.value;
                     if (!cycles.empty() && e.cycle) cycles[k] = *e.cycle;
@@ -10250,13 +10261,17 @@ private:
             const W4 word{token.bits, 0};
             if (!objectStatus(f, in, property.value.write({&word, 1}))) return Exit::Error;
         }
+        std::vector<W4> w;  // The words of a value.
         for (std::size_t v = 0; v < variables.size(); ++v) {
             const auto& var = variables[v];
-            const W4 w{(*chosen)[v], 0};
+            if (w.size() <= var.word) w.resize(var.word + std::size_t{1});
+            w[var.word] = {(*chosen)[v], 0};
+            if (var.word != 0) continue;
             if (var.element < 0) {
                 auto property = heapPlan().property(var.object, var.field);
                 if (!objectStatus(f, in, property.error)) return Exit::Error;
-                if (!objectStatus(f, in, property.value.write({&w, 1}))) return Exit::Error;
+                if (!objectStatus(f, in, property.value.write(w))) return Exit::Error;
+                w.clear();
                 continue;
             }
             const auto& field = fieldOf(var.field);
@@ -10265,17 +10280,20 @@ private:
                 if (!objectStatus(f, in, property.error)) return Exit::Error;
                 auto element = property.value.element(static_cast<std::uint32_t>(var.element));
                 if (!objectStatus(f, in, element.error)) return Exit::Error;
-                if (!objectStatus(f, in, element.value.write({&w, 1}))) return Exit::Error;
+                if (!objectStatus(f, in, element.value.write(w))) return Exit::Error;
+                w.clear();
                 continue;
             }
             std::vector<W4> words0;
             if (!words(var.object, var.field, words0)) return Exit::Error;
             kernel::ContainerToken token{words0[0].a};
-            std::vector<W4> cell(isAssociative(field) ? 2 : 1);
-            if (isAssociative(field) &&
+            const std::size_t key = isAssociative(field) ? 1 : 0;
+            std::vector<W4> cell(key + w.size());
+            if (key != 0 &&
                 !heapStatus(f, in, heap_.read(heapType(field), token, var.element, cell)))
                 return Exit::Error;
-            cell.back() = w;
+            std::ranges::copy(w, cell.begin() + static_cast<std::ptrdiff_t>(key));
+            w.clear();
             if (!heapStatus(f, in, heap_.write(heapType(field), token, var.element, cell)))
                 return Exit::Error;
             if (token.bits != words0[0].a) {
@@ -10346,8 +10364,14 @@ private:
             return Exit::Error;
         }
         detail::ConstraintProblem problem;
-        for (const auto t : set.variableTypes)
-            problem.variables.push_back({t.width, sir::isSigned(t)});
+        std::vector<std::uint32_t> lowest;  // The variable of the lowest word of each.
+        for (const auto t : set.variableTypes) {
+            for (auto word = chunksOf(t); word-- > 0;) {
+                const auto own = sir::wordType(t, word);
+                problem.variables.push_back({own.width, sir::isSigned(own)});
+            }
+            lowest.push_back(static_cast<std::uint32_t>(problem.variables.size() - 1));
+        }
         std::string error;
         ConstraintCalls calls;
         calls.first = first;
@@ -10400,11 +10424,11 @@ private:
             switch (row.kind) {
                 case RK::Constant: {
                     const auto& c = d_.constants[row.constant.index()];
-                    n.value = c.aWords.empty() ? 0 : c.aWords[0];
+                    n.value = c.aWords.empty() ? 0 : c.aWords[row.word];
                     break;
                 }
                 case RK::Argument: {
-                    const W4 w = value(ops[first + row.index]);
+                    const W4 w = wordOf(ops[first + row.index], row.word);
                     if (w.b != 0) {
                         invalidAccess = unknownState = true;
                         error = "a value of the state in a constraint has x or z bits (18.3) "
@@ -10416,7 +10440,7 @@ private:
                 }
                 case RK::Random:
                     n.kind = detail::ConstraintNode::Kind::Variable;
-                    n.variable = row.index;
+                    n.variable = lowest[row.index] - row.word;
                     break;
                 case RK::Operation:
                     if (detail::isGuardedOperation(row.op)) {
@@ -10636,7 +10660,21 @@ private:
         }
         // Each value written as a store through its reference is.
         for (std::uint32_t k = 0; k < set.references; ++k) {
-            temp(in.result) = {choice.values[k], 0};
+            const auto type = set.variableTypes[k];
+            if (const auto count = chunksOf(type); count > 1) {
+                // Front takes such a value in a variable of the body.
+                const auto to = value(ops[1 + k]);
+                if (!isFrameRef(to)) {
+                    designError(f, in, "std::randomize of more than 64 bits writes a frame");
+                    return Exit::Error;
+                }
+                std::vector<W4> words(count);
+                for (std::uint32_t word = 0; word < count; ++word)
+                    words[word] = {choice.values[lowest[k] - word], 0};
+                frameStatus(refPlace(to, 0, type.width).write(words));
+                continue;
+            }
+            temp(in.result) = {choice.values[lowest[k]], 0};
             sir::Instr store;
             store.op = Op::StoreRef;
             store.type = sir::voidType();
@@ -11390,6 +11428,10 @@ private:
         return false;
     }
 
+    /// One chunk of an operand.
+    W4 wordOf(const Operand& o, std::uint32_t word) const {
+        return word == 0 && chunksOf(typeOf(o)) == 1 ? value(o) : chunks(o)[word];
+    }
     /// The chunks of operand i, at its own width.
     std::vector<W4> chunks(const Operand& o) const {
         std::vector<W4> x(chunksOf(typeOf(o)));

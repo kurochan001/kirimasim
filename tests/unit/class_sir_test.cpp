@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "kirimasim/sir/classes.h"
+#include "kirimasim/sir/constraints.h"
 #include "kirimasim/sir/text.h"
 #include "kirimasim/sir/text_v1.h"
 #include "gtest/gtest.h"
@@ -1888,6 +1889,80 @@ TEST(ClassSir, NamedVariablesVerifyAndRoundTrip) {
             f.d.constraintSets[1].domains = {ConstraintExprId{2}, ConstraintExprId{2}};
         },
         "one entry per random variable");
+}
+
+// SIR_SPEC.md 5.11, "Values of more than 64 bits": a row gives one word of a
+// wider value, in the word's own type.
+TEST(ClassSir, WordsOfWideValuesInConstraintsHaveTheirTypes) {
+    struct Wide : RandomFixture {
+        ConstraintExprId left, right;
+        Wide() {
+            auto& cls = d.classes[4];
+            cls.fields.push_back({"wide", s4(100)});
+            cls.fields.back().random = true;
+            cls.fields[1].type = u2(2);  // A mode bit for each variable.
+            d.constraintSets[0].variables.push_back(3);
+            const auto type = d.classes[4].fields[3].type;
+            ConstraintExpr top;
+            top.kind = ConstraintExpr::Kind::Random;
+            top.type = wordType(type, 1);
+            top.path = {{ClassId{4}, 3}};
+            top.word = 1;
+            left = row(top);
+            ConstraintExpr most;
+            most.kind = ConstraintExpr::Kind::Constant;
+            most.type = wordType(type, 1);
+            Constant c;
+            c.type = type;
+            c.aWords = {7, 9};
+            c.bWords = {0, 0};
+            most.constant = ConstId{static_cast<std::uint32_t>(d.constants.size())};
+            d.constants.push_back(std::move(c));
+            most.word = 1;
+            right = row(most);
+            ConstraintExpr less;
+            less.kind = ConstraintExpr::Kind::Operation;
+            less.type = u2(1);
+            less.op = ConstraintOp::Lt;
+            less.operands = {left, right};
+            const auto condition = row(less);
+            d.constraintSets[0].blocks[0].items.push_back({condition});
+        }
+        ConstraintExpr& of(ConstraintExprId id) { return d.constraintExprs[id.index()]; }
+    };
+    const auto wide = s4(100);
+    EXPECT_EQ(wordType(wide, 0), u4(64));
+    EXPECT_EQ(wordType(wide, 1), s4(36));
+    EXPECT_EQ(wordType(u2(128), 1), u2(64));
+    EXPECT_EQ(wordType(s2(64), 0), s2(64));
+    {
+        Wide f;
+        f.randomize();
+        ASSERT_EQ(errors(f.d), "");
+        const auto verified = verifyDesign(std::move(f.d));
+        if (!verified.verified) FAIL() << "not verified";
+        const auto text = print1(*verified.verified).value_or("");
+        EXPECT_NE(text.find("word=1"), std::string::npos);
+        EXPECT_EQ(text.find("word=0"), std::string::npos);
+        const auto parsed = parse1(text);
+        if (!parsed.verified) FAIL() << "not read back";
+        EXPECT_EQ(print1(*parsed.verified), text);
+    }
+    const auto broken = [](const auto& change) {
+        Wide f;
+        f.randomize();
+        change(f);
+        EXPECT_NE(errors(f.d), "");
+    };
+    broken([](Wide& f) { f.of(f.left).word = 0; });  // Word 0 has 64 bits, unsigned.
+    broken([](Wide& f) { f.of(f.left).word = 2; });  // There are two words.
+    broken([](Wide& f) { f.of(f.right).word = 2; });
+    broken([](Wide& f) { f.of(ConstraintExprId{0}).word = 1; });  // A byte has one.
+    broken([](Wide& f) { f.of(ConstraintExprId{2}).word = 1; });  // An operation has none.
+    broken([](Wide& f) {
+        f.of(f.left).type = u2(36);
+        f.of(f.right).type = u2(36);
+    });
 }
 
 TEST(ClassSir, RandomizeNeedsAnInlineSetAClassValueAndArgumentsOfTheirTypes) {

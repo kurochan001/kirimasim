@@ -1273,6 +1273,10 @@ if(KIRIMASIM_WITH_Z3)
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_random_array_tests.py
             --kirimasim $<TARGET_FILE:kirimasim>)
     set_tests_properties(cli/random_arrays PROPERTIES LABELS Cli TIMEOUT 600)
+    add_test(NAME cli/wide_random
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_wide_random_tests.py
+            --kirimasim $<TARGET_FILE:kirimasim>)
+    set_tests_properties(cli/wide_random PROPERTIES LABELS Cli TIMEOUT 600)
     add_test(NAME cli/constraint_membership
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_constraint_membership_tests.py
             --kirimasim $<TARGET_FILE:kirimasim>)

@@ -502,6 +502,7 @@ KIRIMASIM_SIR_FIELD(ConstraintExpr, operands, value)
 KIRIMASIM_SIR_FIELD(ConstraintExpr, spread, value)
 KIRIMASIM_SIR_FIELD(ConstraintExpr, subroutine, optional)
 KIRIMASIM_SIR_FIELD(ConstraintExpr, selects, optional)
+KIRIMASIM_SIR_FIELD(ConstraintExpr, word, optional)
 
 KIRIMASIM_SIR_RECORD(ConstraintItem, "constraintItem")
 KIRIMASIM_SIR_FIELD(ConstraintItem, expr, value)

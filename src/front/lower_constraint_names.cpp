@@ -200,8 +200,8 @@ Row Lowerer::matchedRow(const ConstraintName& name, Row otherwise,
     auto result = otherwise;
     const auto choose = [&](const ConstraintName& of) {
         const auto row = made(of);
-        result = operation(design_, CO::Conditional, rowType(design_, row),
-                           {*of.handleMatch, row, result});
+        result =
+            operation(rows_, CO::Conditional, rowType(rows_, row), {*of.handleMatch, row, result});
     };
     for (auto of = name.others.rbegin(); of != name.others.rend(); ++of)
         choose(*of);
@@ -241,11 +241,11 @@ Row Lowerer::loopRow(const LoopVariable& variable) {
     row.kind = RowKind::Loop;
     row.type = variable.type;
     row.index = variable.number;
-    const auto count = addRow(design_, std::move(row));
+    const auto count = addRow(rows_, std::move(row));
     if (!variable.range || (variable.range->left == 0 && variable.range->right >= 0)) return count;
     const auto left =
         constantRow(variable.type, static_cast<std::uint64_t>(std::int64_t{variable.range->left}));
-    return operation(design_, variable.range->left <= variable.range->right ? CO::Add : CO::Sub,
+    return operation(rows_, variable.range->left <= variable.range->right ? CO::Add : CO::Sub,
                      variable.type, {left, count});
 }
 
@@ -291,10 +291,10 @@ Row Lowerer::indexRow(const ConstraintIndex& index, std::optional<sir::Type> key
         return constraintCallRow(*index.selector, scope);
     }
     const auto row = constraintRow(*index.selector, scope);
-    if (!key || rowType(design_, row) == *key) return row;
-    const auto converted = convertRow(design_, row, *key);
-    if (rowType(design_, converted) == *key) return converted;
-    return operation(design_, CO::Extract, *key, {converted}, 0);
+    if (!key || rowType(rows_, row) == *key) return row;
+    const auto converted = convertRow(rows_, row, *key);
+    if (rowType(rows_, converted) == *key) return converted;
+    return operation(rows_, CO::Extract, *key, {converted}, 0);
 }
 
 // The row of a place, with the indices of every array on the way to it.
@@ -313,7 +313,7 @@ Row Lowerer::placeRow(const ConstraintName& name, RowKind kind, ConstraintScope&
     }
     if (kind != RowKind::Size && !name.indices.empty() && !name.indices.back().empty())
         row.kind = RowKind::Element;
-    return addRow(design_, std::move(row));
+    return addRow(rows_, std::move(row));
 }
 
 // The value of a place, which is random or not.
@@ -375,7 +375,7 @@ std::optional<Row> Lowerer::iterationRow(const ast::Expression& e, const Constra
     if (symbol == nullptr || item == scope.iterations.end()) return {};
     const auto row = loopRow(item->variable);
     const auto type = typeOf(*e.type, e.sourceRange.start());
-    return sir::isIntegral(type) ? convertRow(design_, row, type) : row;
+    return sir::isIntegral(type) ? convertRow(rows_, row, type) : row;
 }
 
 std::optional<Row> Lowerer::reductionRow(const ast::CallExpression& call, ConstraintScope& scope) {
@@ -396,7 +396,7 @@ std::optional<Row> Lowerer::reductionRow(const ast::CallExpression& call, Constr
         std::get_if<ast::CallExpression::IteratorCallInfo>(&std::get<1>(call.subroutine).extraInfo);
     const auto* each = with != nullptr ? with->iterExpr : nullptr;
     if (!name || name->path.empty() || !rankOf(design_, classField(design_, name->path.back())) ||
-        (each == nullptr && (!element->isIntegral() || element->getBitWidth() > 64)))
+        (each == nullptr && !element->isIntegral()))
         constraintUnsupported(sl, "an array reduction over this array in a constraint");
     if (!name->others.empty())
         constraintUnsupported(sl, "an array reduction through several handles");
@@ -427,12 +427,14 @@ std::optional<Row> Lowerer::reductionRow(const ast::CallExpression& call, Constr
     row.op = method->second;
     row.path = loop.path;
     row.index = variable.number;
-    row.operands = {convertRow(design_, value, row.type)};
+    if (row.type.width > 64 && (row.op == CO::Add || row.op == CO::Mul))
+        constraintUnsupported(sl, "a sum or a product of more than 64 bits in a constraint");
+    row.operands = {convertRow(rows_, value, row.type)};
     if (loop.count != sir::kNone) row.operands.push_back(loop.count);
     const auto type = row.type;
-    const auto reduced = addRow(design_, std::move(row));
+    const auto reduced = addRow(rows_, std::move(row));
     if (!name->handleMatch) return reduced;
-    return operation(design_, CO::Conditional, type,
+    return operation(rows_, CO::Conditional, type,
                      {*name->handleMatch, reduced, stateRow(call, scope)});
 }
 
@@ -550,13 +552,13 @@ Row Lowerer::elementListRow(const ElementList& list, Row element) {
     for (auto loop = list.loops.rbegin(); loop != list.loops.rend(); ++loop) {
         sir::ConstraintExpr row;
         row.kind = RowKind::Reduce;
-        row.type = rowType(design_, element);
+        row.type = rowType(rows_, element);
         row.op = CO::Concat;
         row.path = loop->second.path;
         row.index = loop->first;
         row.operands = {element};
         if (loop->second.count != sir::kNone) row.operands.push_back(loop->second.count);
-        element = addRow(design_, std::move(row));
+        element = addRow(rows_, std::move(row));
     }
     return element;
 }
@@ -588,7 +590,8 @@ Row Lowerer::dynamicSizeRow(const ast::ForeachConstraint& f, std::size_t dimensi
 void Lowerer::lowerUnique(std::span<const ast::Expression* const> operands, ConstraintScope& scope,
                           std::span<const Row> guards, std::vector<sir::ConstraintItem>& items,
                           slang::SourceLocation sl) {
-    auto& d = design_;
+    const auto& design = design_;
+    auto& d = rows_;
     // Represent an array operand by an iteration, so its length can be
     // chosen at run time by the size phase (18.4, 18.5.4).
     struct Member {
@@ -608,11 +611,13 @@ void Lowerer::lowerUnique(std::span<const ast::Expression* const> operands, Cons
                 array = &selection->value();
             }
             const auto name = constraintName(*array, scope).value_or(ConstraintName{});
-            const auto* field = !name.path.empty() ? &classField(d, name.path.back()) : nullptr;
-            if (field == nullptr || !rankOf(d, *field) || name.handleMatch ||
+            const auto* field =
+                !name.path.empty() ? &classField(design, name.path.back()) : nullptr;
+            if (field == nullptr || !rankOf(design, *field) || name.handleMatch ||
                 recordElement(*array->type) ||
-                !randomValue(sir::isContainer(field->type) ? d.typeEntry(field->type.detail).value
-                                                           : field->type))
+                !randomValue(sir::isContainer(field->type)
+                                 ? design.typeEntry(field->type.detail).value
+                                 : field->type))
                 constraintUnsupported(sl, "this uniqueness array");
             m.array = name;
         }
@@ -627,7 +632,7 @@ void Lowerer::lowerUnique(std::span<const ast::Expression* const> operands, Cons
             const auto memberValue = [&](const Member& m, std::vector<LoopVariable>& position) {
                 if (!m.array) return m.scalar;
                 auto name = *m.array;
-                const auto rank = rankOf(d, classField(d, name.path.back())).value_or(0);
+                const auto rank = rankOf(design, classField(design, name.path.back())).value_or(0);
                 while (name.indices.back().size() < rank) {
                     const auto number = static_cast<std::uint32_t>(loops.size());
                     const auto [loop, variable] = dimensionLoop(name, number, scope, sl);
@@ -639,7 +644,8 @@ void Lowerer::lowerUnique(std::span<const ast::Expression* const> operands, Cons
                                       {loopRow(variable), m.slice->first, m.slice->second}));
                     position.push_back({number, variable.type, {}});
                 }
-                if (sir::isContainer(name.type)) name.type = d.typeEntry(name.type.detail).value;
+                if (sir::isContainer(name.type))
+                    name.type = design.typeEntry(name.type.detail).value;
                 return placeRow(name, RowKind::Element, scope);
             };
             std::vector<LoopVariable> before, after;
@@ -655,7 +661,7 @@ void Lowerer::lowerUnique(std::span<const ast::Expression* const> operands, Cons
 // Whether one position in an array is before another, the first index first.
 Row Lowerer::precedesRow(std::span<const LoopVariable> before, std::span<const LoopVariable> after,
                          slang::SourceLocation sl) {
-    auto& d = design_;
+    auto& d = rows_;
     const auto bit = sir::u2(1);
     Row result{sir::kNone};
     for (std::size_t k = before.size(); k-- > 0;) {
@@ -691,9 +697,8 @@ std::pair<Row, Row> Lowerer::sliceRows(const ast::RangeSelectExpression& slice,
         constraintUnsupported(sl, "this uniqueness array slice");
     const bool up = slice.getSelectionKind() == ast::RangeSelectionKind::IndexedUp;
     const auto base =
-        left ? constant(*left) : convertRow(design_, constraintRow(slice.left(), scope), type);
-    const auto other =
-        operation(design_, up ? CO::Add : CO::Sub, type, {base, constant(*right - 1)});
+        left ? constant(*left) : convertRow(rows_, constraintRow(slice.left(), scope), type);
+    const auto other = operation(rows_, up ? CO::Add : CO::Sub, type, {base, constant(*right - 1)});
     return up ? std::pair{base, other} : std::pair{other, base};
 }
 

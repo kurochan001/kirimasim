@@ -153,6 +153,40 @@ TEST(RandomFront, ConstraintCallsKeepTheirUnsupportedDiagnostic) {
         << tooWide.diagnostics;
 }
 
+// SIR_SPEC.md 5.11, "Values of more than 64 bits": the words of a value are
+// rows, and none has more than 64 bits.
+TEST(RandomFront, WideValuesBecomeTheirWords) {
+    const auto compiled = compile(R"(
+class item;
+  rand bit [129:0] a, b;
+  bit signed [99:0] low;
+  constraint c { a < b; b == low; $countones({64'd0, a}) == 3; solve a before b; }
+endclass
+module top;
+  item o = new;
+  initial void'(o.randomize());
+endmodule
+)");
+    ASSERT_TRUE(compiled.success) << compiled.diagnostics << compiled.verifyErrors;
+    const auto& d = compiled.design();
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> words;
+    for (const auto& r : d.constraintExprs) {
+        EXPECT_LE(r.type.width, 64U);
+        if (r.kind == Kind::Random || r.kind == Kind::Field)
+            words.emplace_back(r.word, r.type.width);
+    }
+    std::ranges::sort(words);
+    const auto [first, last] = std::ranges::unique(words);
+    words.erase(first, last);
+    EXPECT_EQ(words, (std::vector<std::pair<std::uint32_t, std::uint32_t>>{
+                         {0, 64}, {1, 36}, {1, 64}, {2, 2}}));
+    const auto c = classNamed(d, "item");
+    const auto& set = d.constraintSets[d.classes[c].constraints.index()];
+    // Each word of a before each one of b.
+    ASSERT_EQ(set.blocks.size(), 1U);
+    EXPECT_EQ(set.blocks[0].orders.size(), 9U);
+}
+
 TEST(RandomFront, ClassBlocksBecomeRowsOfRandomVariablesFieldsAndState) {
     auto compiled = compile(R"(
 class item;

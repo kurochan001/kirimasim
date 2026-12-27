@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Random variables and the values in constraints may have more than 64 bits: `rand bit [511:0] data;` with constraints on its bits, comparisons, sums, shifts, `inside` and `unique`, also in structures and arrays and with `std::randomize` (#349; [RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md)). Products, `dist` and functions over such values are still reported as unsupported.
+
 ### Changed
 
 - A run that asks Z3 nothing no longer prepares it at the start, which took about 3 ms ([SPEEDUPS](docs/SPEEDUPS.md#random-values)).

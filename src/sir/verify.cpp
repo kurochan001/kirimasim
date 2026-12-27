@@ -3348,12 +3348,12 @@ private:
                         if (!isValue(k) || ty(k).kind != TypeKind::Ref)
                             bad("variables are references");
                 }
-                bool ok = true;
-                const auto want = randomizeArguments(d_, setId, ops.size() - first, ok);
-                if (!ok) bad("the set's arguments do not match the operands");
+                std::vector<Type> given;
                 for (std::size_t k = first; k < ops.size(); ++k)
-                    if (!isValue(k) || (want[k - first] != voidType() && ty(k) != want[k - first]))
-                        bad("an argument has another type than the set reads");
+                    given.push_back(isValue(k) ? ty(k) : voidType());
+                if (std::ranges::contains(given, voidType())) bad("an argument is a value");
+                const auto wrong = randomizeArgumentError(d_, setId, given);
+                if (!wrong.empty()) bad(std::string(wrong));
                 break;
             }
             case Op::ClockingDrive: {

@@ -17,8 +17,12 @@
 namespace kirimasim::sir {
 /// Whether a type may be a random variable of the first slice.
 bool randomFieldType(Type t);
-/// An element type of a random array: integral of at most 64 bits, or a class handle.
+/// An element type of a random array: integral, or a class handle.
 bool randomArrayElement(Type t);
+/// The type of a word of an integral value, as a row of a constraint gives it:
+/// 64 bits, or the bits that are left for the last one, which alone has the
+/// sign. A value of at most 64 bits is its word 0. Void if there is no such word.
+Type wordType(Type value, std::uint32_t word);
 /// Whether a constraint can name the elements of an associative array of this
 /// row: by one index, a string or an integral value of at most 64 bits.
 bool constraintKey(const TypeEntry& row);
@@ -35,9 +39,8 @@ bool validConstraintOrdering(std::size_t variables,
 std::string_view constraintOrderError(const Design&, std::span<const ConstraintOrder>);
 /// The errors of the expression table, the sets and the rand flags.
 std::vector<VerifyError> verifyConstraints(const Design& design);
-/// The types the extra operands of an instruction naming `set` must have,
-/// as its Argument rows use them (void where none does); ok is false when
-/// rows disagree or name an operand past `count`.
-std::vector<Type> randomizeArguments(const Design& design, ConstraintSetId set, std::size_t count,
-                                     bool& ok);
+/// What is wrong with the types of the extra operands of an instruction that
+/// names `set`, as the set's Argument rows use them; empty if nothing is.
+std::string_view randomizeArgumentError(const Design& design, ConstraintSetId set,
+                                        std::span<const Type> operands);
 }  // namespace kirimasim::sir

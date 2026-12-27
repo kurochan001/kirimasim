@@ -137,6 +137,32 @@ TEST(ConstraintBounds, ShrinkFindsTheEndsOfComparisons) {
     EXPECT_FALSE(ConstraintBounds(p, more).shrink());
 }
 
+// Two answers joined by the bitwise operator, as the words of a wide value are:
+// the row holds when both do, and fails when one does.
+TEST(ConstraintBounds, AnAndOfKnownRowsIsKnown) {
+    using CO = kirimasim::sir::ConstraintOp;
+    for (std::uint64_t left = 0; left < 4; ++left)
+        for (std::uint64_t right = 0; right < 4; ++right) {
+            ConstraintProblem p;
+            for (const auto value : {left, right}) {
+                ConstraintNode n;
+                n.width = 2;
+                n.value = value;
+                p.nodes.push_back(n);
+            }
+            ConstraintNode both;
+            both.kind = ConstraintNode::Kind::Operation;
+            both.op = CO::And;
+            both.width = 2;
+            both.operands = {0, 1};
+            p.nodes.push_back(both);
+            const ConstraintReaders readers(p);
+            const ConstraintBounds bounds(p, readers);
+            EXPECT_EQ(bounds.row(2).lo, left & right);
+            EXPECT_EQ(bounds.row(2).hi, left & right);
+        }
+}
+
 // The exact choice over what the bounds leave is the one over all
 // combinations: the same values for the same seed (K7).
 TEST(ConstraintBounds, TheExactChoiceStaysTheSame) {

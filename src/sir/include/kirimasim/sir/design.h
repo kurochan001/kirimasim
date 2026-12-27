@@ -1357,6 +1357,7 @@ enum class ConstraintOp : std::uint8_t {
 };
 
 /// A row of the design's table of constraint expressions (SIR_SPEC.md 5.11).
+/// It has 64 bits at most: a value of more is given word by word.
 struct ConstraintExpr {
     enum class Kind : std::uint8_t {
         Constant,   ///< constant
@@ -1393,6 +1394,9 @@ struct ConstraintExpr {
     /// the indices of each field of the path. Empty when no field but the last
     /// has any.
     std::vector<std::uint32_t> selects;
+    /// Constant, Random, Argument, Field, Element: which word of the value the
+    /// row gives, of 64 bits each, 0 the lowest. Its type is that of the word.
+    std::uint32_t word = 0;
 };
 
 /// An item of a constraint block: a condition, soft or not; among soft

@@ -748,6 +748,8 @@ The verifier checks the operator and the types of `Reduce`, the loops that a row
 
 The fields `selects` and `count` are written only when they are set, so existing documents keep their bytes.
 
+**Values of more than 64 bits (approved 2026-12-28; RANDOMIZE_SPEC, "Random values of more than 64 bits").** Every row of a constraint has 64 bits at most. A row `Constant`, `Random`, `Argument`, `Field` or `Element` that reads a wider value gives one word of it, and its optional field `word` is the number of the word, counted from the lowest one. The type of the row is that of the word: 64 bits, unsigned and with the states of the value, or for the last word the bits that are left with the sign of the value. `front` writes an operator over wide values as rows over their words. The verifier checks the number and the type of the word. The other kinds of rows have no `word`, and the field is written only when it is not 0. A reference of `randomize.vars` to a value of more than 64 bits names a variable of the frame.
+
 ### 5.12 Assertion sites (approved 2026-12-05)
 
 The sites of the assertion control tasks (ASSERTION_COVERAGE_SPEC, "Assertion control"), added to format 1 by the rule of section 1:
