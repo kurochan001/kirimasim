@@ -25,11 +25,11 @@ using sir::Op;
 using sir::Operand;
 using sir::Type;
 
-namespace {
-
 bool isFixedArray(const ast::Type& type) {
     return type.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType;
 }
+
+namespace {
 
 bool isQueueOrDynamic(const ast::Type& type) {
     const auto kind = type.getCanonicalType().kind;

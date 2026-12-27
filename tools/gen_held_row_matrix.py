@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 The kirimasim Authors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+"""Generates the matrix of uses of a fixed-size array as a whole that a queue
+or a dynamic array holds, itself held by other arrays (IEEE 1800-2023 7.4.5,
+7.5, 7.10, 11.2.2, 13.5; SIR_SPEC.md 5.8).
+
+  tools/gen_held_row_matrix.py           # writes the files
+  tools/gen_held_row_matrix.py --check   # exit 1 if a file differs
+
+The array is a value of its own, wherever the container is and whether an index
+is a constant or a variable: no dimension of a container belongs to the
+fixed-size array around it.
+
+The axes: what holds the array (the name, with its indices), each index as a
+constant and as a variable, and in each design every use.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SUITE = ROOT / "tests" / "suite" / "arrays"
+PREFIX = "held_row_"
+# The version of the rules above (TEST_SUITE.md, :generator:). Raise it
+# whenever they change.
+VERSION = 1
+
+ROWS = "'{'{1, 2, 3}, '{4, 5, 6}}"
+# name: (declarations, the container, where I is an index of the arrays around it)
+HOLDERS = {
+    "queue": (["row_t a[$];"], "a"),
+    "fixed_queue": (["row_t a[2][$];"], "a[I]"),
+    "fixed_dynamic": (["row_t a[2][];"], "a[I]"),
+    "fixed_bounded": (["row_t a[0:1][$:7];"], "a[I]"),
+    "fixed_fixed_queue": (["row_t a[3][2][$];"], "a[I][I]"),
+    "queue_queue": (["row_t a[$][$];"], "a[I]"),
+    "member": (["typedef row_t rows_t[$];", "struct {rows_t q[2];} a;"], "a.q[I]"),
+    "property": (["class holder;", "row_t a[2][$];", "endclass", "holder o = new;"], "o.a[I]"),
+    "static_property": (["class holder;", "static row_t a[2][$];", "endclass"], "holder::a[I]"),
+    "interface": (["holder h();"], "h.a[I]"),
+    "automatic": (["row_t a[2][$];"], "a[I]"),
+}
+
+
+def design(holder, constant):
+    declared, path = HOLDERS[holder]
+    index = "1" if constant else "one"
+    a = path.replace("I", index)
+    outer = ["a.push_back('{}); a.push_back('{});"] if holder == "queue_queue" else []
+    head = ["typedef int row_t[3];"]
+    if holder == "interface":
+        head += ["interface holder;", "row_t a[2][$];", "endinterface"]
+    body = [*head, "module top;", "int one = 1, zero = 0;",
+            *(declared if holder != "automatic" else []), "function automatic int sum(row_t x);",
+            "return x[0] + 10 * x[1] + 100 * x[2];", "endfunction",
+            "function automatic void twice(ref row_t x);", "foreach (x[i]) x[i] *= 2;",
+            "endfunction", "function automatic void made(output row_t x);", "x = '{7, 8, 9};",
+            "endfunction", "function automatic void raise(ref int x);", "x += 100;", "endfunction",
+            "task automatic run();", *(declared if holder == "automatic" else []),
+            "row_t r = '{4, 5, 6}, s;", "bit [95:0] bits;", *outer, f"{a} = {ROWS};",
+            f'$display("%p %p", {a}[{index}], {a});',
+            f'$display("%0d %0d %0d", {a}[{index}] == r, {a}[zero] == r, {a}[0] != {a}[{index}]);',
+            f'$display("%0d %0d", sum({a}[{index}]), sum({a}[0]));',
+            f's = {a}[{index}]; $display("%p", s);',
+            f"s = one == 1 ? {a}[0] : r;", '$display("%p", s);',
+            f'twice({a}[0]); raise({a}[{index}][2]); $display("%p", {a});',
+            f'made({a}[{index}]); $display("%p", {a}[{index}]);',
+            f'bits = {{>>{{{a}[0]}}}}; $display("%h", bits);',
+            f"{{>>{{{a}[{index}]}}}} = 96'h00000001_00000002_00000003;",
+            f'$display("%p %0d", {a}, $size({a}[0]));',
+            f'foreach ({a}[i, j]) $write(" %0d", {a}[i][j]); $display();',
+            "endtask", "initial run();", "endmodule"]
+    expected = ["'{4, 5, 6} '{'{1, 2, 3}, '{4, 5, 6}}", "1 0 1", "654 321", "'{4, 5, 6}",
+                "'{1, 2, 3}", "'{'{2, 4, 6}, '{4, 5, 106}}", "'{7, 8, 9}",
+                "000000020000000400000006", "'{'{2, 4, 6}, '{1, 2, 3}} 3", " 2 4 6 1 2 3"]
+    return body, expected
+
+
+def files():
+    out = {}
+    for holder in HOLDERS:
+        for constant in (True, False):
+            full = f"{PREFIX}{holder}_{'constant' if constant else 'variable'}"
+            body, expected = design(holder, constant)
+            head = ["/*", f":name: {full}",
+                    ":description: uses of a fixed-size array as a whole that "
+                    f"{HOLDERS[holder][1].replace('I', '1')} holds, by "
+                    f"{'constants' if constant else 'variables'}",
+                    ":tags: arrays", ":type: simulation",
+                    ":lrm: 1800-2023 7.4.5 7.5 7.10 11.2.2 13.5", ":oracle: spec",
+                    ":spec_check: ai", ":fourstate: no", ":nondeterministic: no", ":issue: 431",
+                    f":generator: gen_held_row_matrix.py@{VERSION}", ":top_module: top",
+                    f":expected_stdout: @{full}.expected", ":timeout: 10", "*/",
+                    "// Generated by tools/gen_held_row_matrix.py; change the generator, not this "
+                    "file."]
+            out[f"{full}.sv"] = "\n".join(head + body) + "\n"
+            out[f"{full}.expected"] = "\n".join(expected) + "\n"
+    return out
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="compare, and write nothing")
+    args = parser.parse_args()
+    generated = files()
+    if not args.check:
+        for name, text in generated.items():
+            (SUITE / name).write_text(text)
+        print(f"wrote {len(generated)} files")
+        return 0
+    known = {p.name for p in SUITE.glob(f"{PREFIX}*")}
+    different = sorted(known - set(generated)) + [
+        name for name, text in generated.items()
+        if not (SUITE / name).exists() or (SUITE / name).read_text() != text]
+    for name in different:
+        print(f"differs from tools/gen_held_row_matrix.py: tests/suite/arrays/{name}")
+    return 1 if different else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

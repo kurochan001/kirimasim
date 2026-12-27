@@ -538,7 +538,9 @@ std::optional<Lowerer::ArrayTarget> Lowerer::arrayTarget(const ast::Expression& 
     // constant indices.
     if (e.kind == ast::ExpressionKind::ElementSelect) {
         const auto& es = e.as<ast::ElementSelectExpression>();
-        if (!es.value().type->getCanonicalType().isUnpackedArray()) return std::nullopt;
+        // An element of a queue, or of another array of changing size, is no
+        // part of the variable, even where a fixed-size array holds the queue.
+        if (!isFixedArray(*es.value().type)) return std::nullopt;
         const std::optional<std::int64_t> i = constInt(es.selector());
         // Discover a runtime prefix before lowering its base: the shared
         // storage path must evaluate that base only once.

@@ -41,7 +41,7 @@ std::optional<ArrayAccess> arrayAccess(const ast::Expression& e) {
     const ast::Expression* cur = &e;
     while (cur->kind == ast::ExpressionKind::ElementSelect) {
         const auto& es = cur->as<ast::ElementSelectExpression>();
-        if (!es.value().type->isUnpackedArray()) break;
+        if (!isFixedArray(*es.value().type)) break;
         acc.indices.push_back(&es.selector());
         cur = &es.value();
     }

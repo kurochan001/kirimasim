@@ -75,10 +75,6 @@ std::optional<MethodCall> methodCall(const ast::Expression& e) {
     return method;
 }
 
-bool isFixed(const ast::Type& type) {
-    return type.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType;
-}
-
 bool isReal(const Type& type) {
     return type.kind == sir::TypeKind::Real || type.kind == sir::TypeKind::ShortReal;
 }
@@ -156,7 +152,7 @@ class Lowerer::ArrayMethod {
 public:
     ArrayMethod(Lowerer& lower, const MethodCall& method, slang::SourceLocation sl)
         : lower_(lower), method_(method), element_(*method.type->getArrayElementType()), sl_(sl),
-          position_(isFixed(*method.type) ? sir::s2(64) : size_),
+          position_(isFixedArray(*method.type) ? sir::s2(64) : size_),
           zero_(lower.constant(position_, 0)), one_(lower.constant(position_, 1)) {}
 
     /// The result as one value: a reduction, a container of single values,
@@ -167,7 +163,8 @@ public:
             return Val{Operand::temp(sir::TempId{0}), sir::voidType()};
         }
         if (method_.kind == MethodKind::Reduction) return reduce();
-        if (isFixed(*method_.call->type)) lower_.unsupported(sl_, "an unpacked array as a value");
+        if (isFixedArray(*method_.call->type))
+            lower_.unsupported(sl_, "an unpacked array as a value");
         if (recordContainer(*method_.call->type).has_value())
             lower_.unsupported(sl_, "container of unpacked structures used as a whole here");
         return containers().front();
@@ -201,7 +198,7 @@ public:
 
     /// The call as a statement: its effects only (13.4.1).
     void discard() {
-        if (method_.kind == MethodKind::Map && isFixed(*method_.type))
+        if (method_.kind == MethodKind::Map && isFixedArray(*method_.type))
             (void)mapFixed();
         else if (method_.kind == MethodKind::Reduction || method_.kind == MethodKind::Ordering)
             (void)value();
@@ -260,7 +257,7 @@ private:
             if (ordering || !from)
                 lower_.unsupported(sl_, "container of unpacked structures used as a whole here");
             captureMembers(*from, leafCount(record->type()), keep);
-        } else if (isFixed(*method_.type)) {
+        } else if (isFixedArray(*method_.type)) {
             walk_.fixed = lower_.storageOf(*method_.self, sl_);
             if (!walk_.fixed) lower_.unsupported(sl_, "array method on this source representation");
             walk_.count = lower_.constant(
@@ -775,7 +772,8 @@ bool Lowerer::discardArrayMethod(const ast::CallExpression& call, slang::SourceL
 std::optional<Lowerer::Storage> Lowerer::arrayMethodStorage(const ast::Expression& e,
                                                             slang::SourceLocation sl) {
     const auto method = methodCall(e);
-    if (!method || method->kind != MethodKind::Map || !isFixed(*method->type)) return std::nullopt;
+    if (!method || method->kind != MethodKind::Map || !isFixedArray(*method->type))
+        return std::nullopt;
     return ArrayMethod(*this, *method, sl).mapFixed();
 }
 

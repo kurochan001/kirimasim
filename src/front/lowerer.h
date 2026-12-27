@@ -168,6 +168,8 @@ bool inSlot(const ast::Symbol& s);
 bool isVariable(const ast::Symbol& s);
 sir::Edge edgeOf(ast::EdgeKind k);
 bool isDynamicContainer(const ast::Type& type);
+/// Whether the type is an unpacked array of a fixed size (7.4.2).
+bool isFixedArray(const ast::Type& type);
 /// Whether a selector names the last element, `$` (7.10.1), of the container
 /// it selects from.
 bool namesLast(const ast::Expression& selector);
