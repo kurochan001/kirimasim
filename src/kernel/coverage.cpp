@@ -7,6 +7,8 @@
 #include <array>
 #include <bit>
 #include <limits>
+#include <map>
+#include <ranges>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -126,6 +128,15 @@ bool sameBins(std::span<const CoverageItem> a, std::span<const CoverageItem> b) 
     });
 }
 
+// Whether two layouts of one declaration can merge by the names of their bins
+// (19.11.3): the same points and crosses, whose counters all have a name.
+bool sameItems(std::span<const CoverageItem> a, std::span<const CoverageItem> b) {
+    return std::ranges::equal(a, b, [](const CoverageItem& x, const CoverageItem& y) {
+        return x.label == y.label && x.cross.has_value() == y.cross.has_value() &&
+               x.counted == y.counted && x.typeWeight == y.typeWeight && x.named() && y.named();
+    });
+}
+
 }  // namespace
 
 std::optional<CoverageOption> coverageOption(std::string_view name) {
@@ -210,6 +221,59 @@ std::uint32_t CoverageItem::defaultCounters() const {
     return static_cast<std::uint32_t>(std::min<std::uint64_t>(n, UINT32_MAX));
 }
 
+bool CoverageItem::named() const {
+    std::uint64_t counters = std::uint64_t{bins} + defaultCounters();
+    // The automatic bins of a cross have the names of its points' bins.
+    if (cross)
+        counters = static_cast<std::uint64_t>(std::ranges::count(
+            cross->bins, CoverageCrossBin::Role::Counted, &CoverageCrossBin::role));
+    return !names.empty() || counters == 0;
+}
+
+std::string Coverage::binName(const Definition& type, std::size_t item, std::uint32_t counter) {
+    const auto& of = type.items[item];
+    // A counter of the names of a point, or a bin that a cross declares.
+    const auto listed = [&of](std::uint32_t index) -> std::string {
+        for (const auto& run : of.names) {
+            const auto counters = std::max(run.count, 1U);
+            if (index >= counters) {
+                index -= counters;
+                continue;
+            }
+            if (!run.count) return run.text;
+            const auto low = run.first + run.size * index;
+            auto name = run.text + "[" + std::to_string(low);
+            if (run.size > 1) name += ":" + std::to_string(low + run.size - 1);
+            return name + "]";
+        }
+        return {};
+    };
+    if (!of.cross) return listed(counter);
+    const auto& table = type.crosses[item];
+    auto tuple = counter;
+    if (!of.cross->bins.empty()) {
+        if (counter < table.own.size()) return listed(table.own[counter]);
+        tuple = table.tuples[counter - table.own.size()];
+    }
+    // The bins of the tuple, the last point fastest (19.6).
+    std::string name = ">";
+    for (const auto point : of.cross->points | std::views::reverse) {
+        const auto bins = type.items[point].bins;
+        const auto part = binName(type, point, tuple % bins);
+        if (part.empty()) return {};
+        if (name.size() > 1) name.insert(name.begin(), ',');
+        name.insert(0, part);
+        tuple /= bins;
+    }
+    name.insert(name.begin(), '<');
+    return name;
+}
+
+std::string Coverage::binName(Handle h, std::uint32_t item, std::uint32_t counter) const {
+    if (h == 0 || h > instances_.size()) return {};
+    return binName(types_[instances_[h - 1].type], item, counter);
+}
+
 bool Coverage::buildCrossTable(const CoverageItem::Cross& cross, std::uint32_t guards,
                                std::span<const CoverageItem> items, CrossTable& table) {
     const auto& points = cross.points;
@@ -272,8 +336,10 @@ bool Coverage::buildCrossTable(const CoverageItem::Cross& cross, std::uint32_t g
     // neither ignored nor illegal, and an empty one has no counter (19.6.2).
     std::vector<std::pair<std::uint32_t, std::uint32_t>> pairs;
     std::vector<std::uint32_t> members;
+    std::uint32_t ordinal = 0;
     for (const auto& bin : cross.bins) {
         if (bin.role != CoverageCrossBin::Role::Counted) continue;
+        ++ordinal;
         members.clear();
         for (const auto& box : bin.boxes)
             forEach(box, [&](std::uint32_t t) {
@@ -282,6 +348,7 @@ bool Coverage::buildCrossTable(const CoverageItem::Cross& cross, std::uint32_t g
         if (members.empty()) continue;
         const auto counter = static_cast<std::uint32_t>(table.guard.size());
         table.guard.push_back(bin.guard);
+        table.own.push_back(ordinal - 1);
         for (const auto t : members)
             pairs.emplace_back(t, counter);
     }
@@ -291,6 +358,7 @@ bool Coverage::buildCrossTable(const CoverageItem::Cross& cross, std::uint32_t g
         if (!state[t]) {
             pairs.emplace_back(t, static_cast<std::uint32_t>(table.guard.size()));
             table.guard.push_back(UINT32_MAX);
+            table.tuples.push_back(t);
         }
     for (std::uint32_t b = 0; b < cross.bins.size(); ++b)
         if (cross.bins[b].role == CoverageCrossBin::Role::Illegal)
@@ -370,8 +438,8 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
         descriptor.offsets.push_back(descriptor.offsets.back() +
                                      static_cast<std::uint32_t>(counters));
     }
-    // Each construction site has its own record. Constant layouts let us
-    // identify a bin of a merged declaration by the same item and bin ordinal.
+    // Each construction site has its own record. Between definitions with the
+    // same bins, a bin of a merged declaration has the same item and ordinal.
     descriptor.bins = static_cast<Type>(types_.size());
     if (declaration) {
         bool found = false;
@@ -382,7 +450,8 @@ std::optional<Coverage::Type> Coverage::define(std::vector<CoverageItem> items, 
                 other.declaration->typeWeight != declaration->typeWeight)
                 return {};
             const bool same = sameBins(other.items, items);
-            if (declaration->merge && !same) return {};
+            // Bins that differ merge by their names (19.11.3).
+            if (declaration->merge && !same && !sameItems(items, other.items)) return {};
             if (same && !found) {
                 descriptor.bins = other.bins;
                 found = true;
@@ -895,9 +964,15 @@ std::optional<CoverageScore> Coverage::mergedScore(const Instance& reference,
         const auto& other = types_[instance.type].declaration;
         return other && other->ordinal == declaration;
     };
-    // Instances merge bin by bin only if they have the same bins.
+    // Instances with the same bins merge bin by bin, and others by the names
+    // of their bins (19.11.3).
+    bool same = true, named = true;
     for (const auto& instance : instances_)
-        if (ofDeclaration(instance) && types_[instance.type].bins != type.bins) return {};
+        if (ofDeclaration(instance)) {
+            same = same && types_[instance.type].bins == type.bins;
+            named = named && sameItems(types_[instance.type].items, type.items);
+        }
+    if (!same && !named) return {};
     const std::size_t first = group ? 0 : item;
     const std::size_t last = group ? type.items.size() : first + 1;
     CoverageScore result;
@@ -906,10 +981,6 @@ std::optional<CoverageScore> Coverage::mergedScore(const Instance& reference,
         const auto& point = type.items[i];
         if (!point.counted) continue;
         const auto weight = static_cast<double>(typeWeight(type, static_cast<std::uint32_t>(i)));
-        if (!point.bins) {
-            if (!group) return zeroDenominator(type, item);
-            continue;
-        }
         // A merged bin is covered when its hits reach the largest at_least
         // of the instances (19.11.1).
         std::uint64_t threshold = 1;
@@ -917,21 +988,33 @@ std::optional<CoverageScore> Coverage::mergedScore(const Instance& reference,
             if (ofDeclaration(instance))
                 threshold = std::max(threshold,
                                      static_cast<std::uint64_t>(instance.options[i + 1].atLeast));
-        const auto begin = type.offsets[i];
         // A query needs to know only whether a bin reached its threshold.
         // Saturation also keeps the result exact for 64-bit instance counters.
-        std::vector<std::uint64_t> totals(point.bins);
+        std::vector<std::uint64_t> totals(same ? point.bins : 0);
+        std::map<std::string, std::size_t> places;
         for (const auto& instance : instances_) {
             if (!ofDeclaration(instance)) continue;
-            for (std::size_t b = 0; b < totals.size(); ++b)
-                totals[b] += std::min(instance.counts[begin + b], threshold - totals[b]);
+            const auto& other = types_[instance.type];
+            for (std::uint32_t b = 0; b < other.items[i].bins; ++b) {
+                std::size_t place = b;
+                if (!same) {
+                    place = places.try_emplace(binName(other, i, b), totals.size()).first->second;
+                    if (place == totals.size()) totals.push_back(0);
+                }
+                auto& total = totals[place];
+                total += std::min(instance.counts[other.offsets[i] + b], threshold - total);
+            }
+        }
+        if (totals.empty()) {
+            if (!group) return zeroDenominator(type, item);
+            continue;
         }
         const auto covered = std::ranges::count(totals, threshold);
         result.covered += covered;
-        result.total += point.bins;
-        const double percentage = 100.0 * covered / point.bins;
+        result.total += totals.size();
+        const double percentage = 100.0 * covered / static_cast<double>(totals.size());
         if (!group)
-            return CoverageScore{static_cast<std::uint64_t>(covered), point.bins, percentage};
+            return CoverageScore{static_cast<std::uint64_t>(covered), totals.size(), percentage};
         result.percentage += weight * percentage;
         weights += weight;
     }

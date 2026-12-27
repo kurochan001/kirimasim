@@ -121,6 +121,16 @@ struct CoverageCross {
     bool operator==(const CoverageCross&) const = default;
 };
 
+/// The names of successive counters (19.5.1 to 19.5.3): the text for one
+/// (`count` 0), or `text[n]` for `count` numbers from `first` on, or
+/// `text[low:high]` with `size` numbers in each.
+struct CoverageNames {
+    std::string text;
+    std::uint32_t count = 0;
+    std::int64_t first = 0, size = 1;
+    bool operator==(const CoverageNames&) const = default;
+};
+
 /// A regular coverpoint or a cross, in declaration order. A cross refers to
 /// two or more earlier coverpoints. Without bins of its own it has one bin
 /// per tuple of their bins, the first point most significant; with them,
@@ -149,6 +159,9 @@ struct CoverageItem {
     /// Whether the item is part of the coverage: not a point that a derived
     /// covergroup overrides and that only a cross still reads (19.4.1).
     bool counted = true;
+    /// The names of a point's counted bins and then of its default counters,
+    /// or of the counted bins that a cross declares; empty if not known.
+    std::vector<CoverageNames> names;
     bool operator==(const CoverageItem&) const = default;
     bool matchesValues() const {
         return !values.empty() || !transitions.empty() || !defaults.empty();
@@ -157,6 +170,8 @@ struct CoverageItem {
     /// Whether some range of the item orders values by their numbers.
     bool ordered() const;
     std::uint32_t countedTransitions() const;
+    /// Whether every counter of the item has a name.
+    bool named() const;
     std::uint32_t defaultCounters() const;
 };
 
@@ -256,6 +271,9 @@ public:
                                std::optional<Declaration> declaration = {});
     std::size_t size() const { return instances_.size(); }
     std::optional<View> describe(Handle) const;
+    /// The name of a counter of an item of the instance (19.5.1 to 19.5.3,
+    /// 19.6); empty if its record does not have the names.
+    std::string binName(Handle, std::uint32_t item, std::uint32_t counter) const;
     std::optional<Handle> construct(Type);
     bool enable(Handle, bool);
     std::optional<bool> enabled(Handle) const;
@@ -401,6 +419,10 @@ private:
         static constexpr std::uint32_t kIllegal = 0x80000000U;
         std::vector<std::uint32_t> start, entries;
         std::vector<std::uint32_t> guard;  ///< The guard of each counter.
+        /// What each counter counts: first the counted bins of the cross's
+        /// own that keep a tuple, by their order among the counted ones, and
+        /// then the tuples of its automatic bins.
+        std::vector<std::uint32_t> own, tuples;
     };
     struct Definition {
         std::optional<Declaration> declaration;
@@ -414,6 +436,9 @@ private:
         std::vector<std::uint32_t> offsets;
         std::vector<CrossTable> crosses;  ///< One per item; empty unless needed.
     };
+    /// The name of a counter of an item (19.5.1 to 19.5.3, 19.6), or nothing
+    /// if its record has none.
+    static std::string binName(const Definition& type, std::size_t item, std::uint32_t counter);
     static bool buildCrossTable(const CoverageItem::Cross& cross, std::uint32_t guards,
                                 std::span<const CoverageItem> items, CrossTable& table);
     /// A live attempt of a transition: in step `step` of an alternative,

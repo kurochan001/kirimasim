@@ -2651,8 +2651,11 @@ private:
             if (!n || binding(o) != u2(32)) return {};
             return static_cast<std::uint32_t>(*n);
         };
+        const auto operandS64 = [&](const Operand& o) -> std::optional<std::int64_t> {
+            return binding(o) == s2(64) ? constIndex(o) : std::nullopt;
+        };
         const char* why = nullptr;
-        const auto records = parseCoverageItems(definition, layout, operandU32, why);
+        const auto records = parseCoverageItems(definition, layout, operandU32, operandS64, why);
         if (!records) return "clock registration must follow construction of its instance";
         for (const auto& record : *records) {
             const auto decl = record.at;
@@ -4925,10 +4928,19 @@ private:
                             if (c.aWords.size() != 1 || c.aWords[0] > UINT32_MAX) return {};
                             return static_cast<std::uint32_t>(c.aWords[0]);
                         };
+                        const auto operandS64 =
+                            [&](const Operand& o) -> std::optional<std::int64_t> {
+                            if (o.kind != Operand::Kind::Const || o.id >= d_.constants.size() ||
+                                d_.constants[o.id].type != s2(64))
+                                return {};
+                            const auto& c = d_.constants[o.id];
+                            if (c.aWords.size() != 1) return {};
+                            return static_cast<std::int64_t>(c.aWords[0]);
+                        };
                         const char* why = nullptr;
                         const auto records =
                             ops[nameIndex].namesScope() && !ops[nameIndex].text.empty()
-                                ? parseCoverageItems(ops, layout, operandU32, why)
+                                ? parseCoverageItems(ops, layout, operandU32, operandS64, why)
                                 : std::nullopt;
                         if (!records) {
                             bad(why ? why
@@ -4987,6 +4999,16 @@ private:
                             }
                             if (groups.onlyInCrosses && left != UINT32_MAX)
                                 bad("only a point can be only in crosses");
+                            // Every counter has a name, or none has; a cross
+                            // names the bins that it declares.
+                            const auto own = std::ranges::count(
+                                groups.crossBins, CoverageItemGroups::Role::Counted,
+                                &CoverageItemGroups::CrossBin::role);
+                            if (!groups.names.empty() &&
+                                groups.named() != (left == UINT32_MAX
+                                                       ? counted + groups.defaultCounters()
+                                                       : static_cast<std::uint64_t>(own)))
+                                bad("coverage bin names must be those of all the bins");
                             if (totalBins > UINT32_MAX || counted > UINT32_MAX)
                                 bad("coverage definition exceeds bin limit");
                         }

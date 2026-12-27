@@ -138,8 +138,12 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
                 if (v.b || v.a > UINT32_MAX) return {};
                 return static_cast<std::uint32_t>(v.a);
             };
+            const auto s64 = [&](const Operand& o) -> std::optional<std::int64_t> {
+                if (o.kind != Operand::Kind::Const || value(o).b) return {};
+                return static_cast<std::int64_t>(value(o).a);
+            };
             const char* why = nullptr;
-            const auto records = sir::parseCoverageItems(ops, layout, u32, why);
+            const auto records = sir::parseCoverageItems(ops, layout, u32, s64, why);
             if (!records) {
                 fail(process, "invalid coverage definition");
                 return false;
@@ -157,6 +161,8 @@ bool coverageCall(Frame& f, const sir::Process& process, const sir::Instr& in, S
                 item.weight = static_cast<std::uint32_t>(arg(i + 2));
                 const auto& groups = record.groups;
                 item.counted = !groups.onlyInCrosses;
+                for (const auto& run : groups.names)
+                    item.names.push_back({run.text, run.count, run.first, run.size});
                 if (arg(i + 3) != UINT32_MAX) {
                     auto& cross = item.cross.emplace();
                     cross.points = groups.crossPoints;

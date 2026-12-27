@@ -120,7 +120,10 @@ void Lowerer::automaticCoverageBins(CoveragePoint& point, const ast::CoverpointS
                 unsupported(member.location, "automatic coverage of an enum with X or Z values");
             if (point.bins.size() == limit)
                 unsupported(symbol.location, "too many automatic coverage bins");
-            point.bins.push_back({{{value, value}}});
+            point.bins.push_back({{{value, value}},
+                                  nullptr,
+                                  nullptr,
+                                  coverageValueName("auto", type, value, value)});
         }
         return;
     }
@@ -146,7 +149,9 @@ void Lowerer::automaticCoverageBins(CoveragePoint& point, const ast::CoverpointS
     const auto high = low - unit;
     for (std::uint32_t i = 0; i < count; ++i) {
         const auto next = low + stride;
-        point.bins.push_back({{{low, i + 1 == count ? high : next - unit}}});
+        const auto last = i + 1 == count ? high : next - unit;
+        point.bins.push_back(
+            {{{low, last}}, nullptr, nullptr, coverageValueName("auto", type, low, last)});
         low = next;
     }
 }
@@ -267,58 +272,17 @@ void Lowerer::warnCoverageOverlaps(const ast::CoverpointSymbol& symbol,
                                      "' has overlapping bins (detect_overlap): " + pairs);
 }
 
-bool Lowerer::sameCoverageBins(const CoverageLayout& x, const CoverageLayout& y) {
-    if (&x == &y) return true;
-    if (x.items.size() != y.items.size()) return false;
-    const auto sameSets = [](const auto& a, const auto& b) {
-        return std::ranges::equal(
-            a, b, [](const auto& p, const auto& q) { return sameCoverageRanges(p, q); });
-    };
-    for (std::size_t i = 0; i < x.items.size(); ++i) {
-        const auto& a = x.items[i];
-        const auto& b = y.items[i];
-        // at_least and weight are the instance's own (19.7).
-        const bool same =
-            a.typeWeight == b.typeWeight && a.left == b.left && a.right == b.right &&
-            a.points == b.points && a.retainAutomatic == b.retainAutomatic &&
-            std::ranges::equal(a.bins, b.bins,
-                               [](const auto& p, const auto& q) {
-                                   return p.guard == q.guard &&
-                                          sameCoverageRanges(p.ranges, q.ranges);
-                               }) &&
-            std::ranges::equal(a.illegal, b.illegal,
-                               [](const auto& p, const auto& q) {
-                                   return p.name == q.name && p.guard == q.guard &&
-                                          sameCoverageRanges(p.ranges, q.ranges);
-                               }) &&
-            sameSets(a.sets, b.sets) &&
-            std::ranges::equal(
-                a.transitions, b.transitions,
-                [](const auto& p, const auto& q) {
-                    return std::string_view(p.marker) == q.marker && p.name == q.name &&
-                           p.guard == q.guard &&
-                           std::ranges::equal(
-                               p.alternatives, q.alternatives, [](const auto& s, const auto& t) {
-                                   return std::ranges::equal(
-                                       s, t, [](const auto& u, const auto& v) {
-                                           return u.set == v.set && u.kind == v.kind &&
-                                                  u.min == v.min && u.max == v.max;
-                                       });
-                               });
-                }) &&
-            std::ranges::equal(a.defaults, b.defaults,
-                               [&](const auto& p, const auto& q) {
-                                   return std::string_view(p.marker) == q.marker &&
-                                          p.name == q.name && p.guard == q.guard &&
-                                          sameSets(p.sets, q.sets);
-                               }) &&
-            std::ranges::equal(a.crossBins, b.crossBins, [](const auto& p, const auto& q) {
-                return std::string_view(p.marker) == q.marker && p.name == q.name &&
-                       p.guard == q.guard && p.boxes == q.boxes;
-            });
-        if (!same) return false;
-    }
-    return true;
+std::vector<CoverageBinName> Lowerer::CoveragePoint::counterNames() const {
+    std::vector<CoverageBinName> names;
+    for (const auto& bin : crossBins)
+        if (std::string_view(bin.marker) == "cross bin") names.push_back({bin.name});
+    for (const auto& bin : bins)
+        names.push_back(bin.name);
+    for (const auto& t : transitions)
+        if (std::string_view(t.marker) == "transition bin") names.push_back(t.binName);
+    for (const auto& d : defaults)
+        names.insert(names.end(), d.binNames.begin(), d.binNames.end());
+    return names;
 }
 
 std::vector<const ast::Expression*> Lowerer::coverageGuards(const ast::Symbol& item) {
@@ -976,6 +940,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                                                 guardIndex(bin.getIffExpr()),
                                                 {}};
                 proto.symbol = &bin;
+                proto.binName = {std::string(bin.name)};
                 if (!regular || !bin.isArray) {
                     for (auto& alternative : alternatives) {
                         auto& steps = proto.alternatives.emplace_back();
@@ -1022,8 +987,13 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                             unsupported(bin.location, "large coverage bin array");
                         auto& t = item.transitions.emplace_back(proto);
                         auto& steps = t.alternatives.emplace_back();
-                        for (const auto s : sequence)
+                        auto& name = t.binName.text;
+                        for (const auto s : sequence) {
+                            name += steps.empty() ? "[" : "=>";
+                            name += coverageValueText(cp.getType(), item.sets[s].front().low);
                             steps.push_back({s, 0, 1, 1});
+                        }
+                        name += ']';
                     }
                 }
             };
@@ -1038,7 +1008,8 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                         item.defaults.push_back(
                             {"illegal default sequence", std::string(bin.name), guard, {}});
                     else
-                        item.defaults.push_back({"default sequence", {}, guard, {}});
+                        item.defaults.push_back(
+                            {"default sequence", {}, guard, {}, {{std::string(bin.name)}}});
                     return;
                 }
                 if (width > 64)
@@ -1051,7 +1022,8 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     return;
                 }
                 if (!bin.isArray) {
-                    item.defaults.push_back({"default bin", {}, guard, {std::move(others)}});
+                    item.defaults.push_back(
+                        {"default bin", {}, guard, {std::move(others)}, {{std::string(bin.name)}}});
                     return;
                 }
                 const auto values = coverageComplement(others, width, pointSigned, 65536);
@@ -1068,6 +1040,10 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     for (auto j = i * per; j < end; ++j)
                         members.push_back({(*values)[j], (*values)[j]});
                     out.sets.push_back(mergeCoverageRanges(members));
+                    const auto& value = (*values)[i * per];
+                    out.binNames.push_back(
+                        size ? coverageIndexName(bin.name, i)
+                             : coverageValueName(bin.name, cp.getType(), value, value));
                 }
                 item.defaults.push_back(std::move(out));
             };
@@ -1206,7 +1182,9 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     continue;
                 }
                 if (!array) {
-                    if (!ranges.empty()) item.bins.push_back({std::move(ranges), iff, &bin});
+                    if (!ranges.empty())
+                        item.bins.push_back(
+                            {std::move(ranges), iff, &bin, {std::string(bin.name)}});
                     continue;
                 }
                 if (item.real) {
@@ -1219,9 +1197,14 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                 if (!size && item.real) {
                     // Identical intervals are one bin, and so are values.
                     std::set<std::string_view> seen;
-                    for (std::size_t i = 0; i < items.size(); ++i)
-                        if (seen.insert(reals[i].text).second)
-                            item.bins.push_back({{std::move(items[i])}, iff, &bin});
+                    for (std::size_t i = 0; i < items.size(); ++i) {
+                        const auto& text = reals[i].text;
+                        if (!seen.insert(text).second) continue;
+                        // An interval without its high end closes the name.
+                        auto name = std::string(bin.name) + "[" + text;
+                        if (!text.ends_with(')')) name += ']';
+                        item.bins.push_back({{std::move(items[i])}, iff, &bin, {std::move(name)}});
+                    }
                     continue;
                 }
                 if (!size) {
@@ -1229,8 +1212,11 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     // kirimasim: unordered-ok Used only to test membership.
                     std::unordered_set<SVInt> seen;
                     for (auto& value : items)
-                        if (seen.insert(value.low).second)
-                            item.bins.push_back({{std::move(value)}, iff, &bin});
+                        if (seen.insert(value.low).second) {
+                            auto name =
+                                coverageValueName(bin.name, cp.getType(), value.low, value.low);
+                            item.bins.push_back({{std::move(value)}, iff, &bin, std::move(name)});
+                        }
                     continue;
                 }
                 // A fixed bin array partitions the list with its repeats.
@@ -1244,6 +1230,7 @@ const Lowerer::CoverageLayout& Lowerer::coverageLayout(const ast::CovergroupType
                     auto& values = item.bins.emplace_back();
                     values.guard = iff;
                     values.symbol = &bin;
+                    values.name = coverageIndexName(bin.name, i);
                     const auto end = i + 1 == count ? items.size() : (i + 1) * per;
                     for (auto j = i * per; j < end; ++j)
                         values.ranges.push_back(std::move(items[j]));
@@ -1362,14 +1349,6 @@ Val Lowerer::constructCoverage(const ast::CovergroupType& group,
         }
     }
     const auto& layout = coverageLayout(group, formals.empty() ? nullptr : &actuals);
-    if (layout.mergeInstances && layout.perInstance) {
-        // Merged type coverage of instances whose bins differ needs the
-        // bins' names (19.11.3), which kirimasim does not keep.
-        const auto [first, inserted] = coverageMerged_.try_emplace(&group, &layout);
-        if (!inserted && !sameCoverageBins(*first->second, layout))
-            unsupported(e.sourceRange.start(),
-                        "merged coverage of covergroup instances whose bins differ");
-    }
     std::vector<sir::Operand> args{sir::Operand::str("$coverage.new")};
     if (group.getParentScope()->asSymbol().kind == ast::SymbolKind::ClassType)
         args.push_back(classReceiver(e.sourceRange.start()).op);
@@ -1396,6 +1375,21 @@ Val Lowerer::constructCoverage(const ast::CovergroupType& group,
         if (named.size() == item.guards.size()) return;
         args.push_back(sir::Operand::str("bin guards"));
         args.push_back(u32(static_cast<std::uint32_t>(item.guards.size())));
+    };
+    // The names of the bins, which merge the instances whose bins differ
+    // (19.11.3) and which the coverage file has.
+    const auto binNames = [&](const CoveragePoint& item) {
+        const auto runs = coverageNameRuns(item.counterNames());
+        if (runs.empty()) return;
+        args.push_back(sir::Operand::str("bin names"));
+        args.push_back(u32(static_cast<std::uint32_t>(runs.size())));
+        for (const auto& run : runs) {
+            args.push_back(sir::Operand::str(run.text));
+            args.push_back(u32(run.count));
+            if (!run.count) continue;
+            for (const auto n : {run.first, run.size})
+                args.push_back(constant(sir::s2(64), static_cast<std::uint64_t>(n)).op);
+        }
     };
     for (const auto& item : layout.items) {
         std::set<std::uint32_t> named;
@@ -1436,9 +1430,11 @@ Val Lowerer::constructCoverage(const ast::CovergroupType& group,
                     }
             }
             guardCount(item, std::move(named));
+            binNames(item);
             continue;
         }
         if (!item.counted) args.push_back(sir::Operand::str("only in crosses"));
+        binNames(item);
         if (!layout.perInstance && !item.matchesValues() && item.sets.empty()) continue;
         // The bins the kernel matches (SIR_SPEC, "Functional covergroup
         // records in format 1"); with constructor arguments, the value bins

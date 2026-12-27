@@ -387,8 +387,8 @@ void Lowerer::coverageCross(const ast::CovergroupType& group, const CoverageLayo
                 unsupported(iff->sourceRange.start(), "an ignore bin with iff");
         } else if (bin->binsKind == ast::CoverageBinSymbol::IllegalBins) {
             out.marker = "illegal cross";
-            out.name = std::string(bin->name);
         }
+        out.name = std::string(bin->name);
         if (const auto* iff = bin->getIffExpr()) {
             const auto at = std::ranges::find(item.guards, iff);
             out.guard = static_cast<std::uint32_t>(at - item.guards.begin());

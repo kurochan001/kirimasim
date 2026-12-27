@@ -250,6 +250,9 @@ set_tests_properties(tools/gen_package_call_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_stream_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_stream_matrix.py --check)
 set_tests_properties(tools/gen_stream_matrix PROPERTIES LABELS Tools)
+add_test(NAME tools/gen_coverage_merge_matrix
+    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_coverage_merge_matrix.py --check)
+set_tests_properties(tools/gen_coverage_merge_matrix PROPERTIES LABELS Tools)
 add_test(NAME tools/gen_covergroup_inheritance_matrix
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen_covergroup_inheritance_matrix.py
         --check)

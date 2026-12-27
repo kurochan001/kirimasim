@@ -1096,6 +1096,10 @@ add_test(NAME cli/covergroup_errors
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_covergroup_error_tests.py
         $<TARGET_FILE:kirimasim>)
 set_tests_properties(cli/covergroup_errors PROPERTIES LABELS Cli)
+add_test(NAME cli/coverage_names
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_coverage_name_tests.py
+        $<TARGET_FILE:kirimasim>)
+set_tests_properties(cli/coverage_names PROPERTIES LABELS Cli)
 add_test(NAME cli/covergroup_inheritance
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_covergroup_inheritance_tests.py
         $<TARGET_FILE:kirimasim>)

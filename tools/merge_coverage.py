@@ -100,6 +100,16 @@ class Item:
     definition: Definition
     hits: dict = field(default_factory=dict)
     defaults: dict = field(default_factory=dict)
+    # The names of the bins, of those that have one (19.5, 19.6).
+    names: dict = field(default_factory=dict)
+
+    def read_name(self, ordinal, row):
+        if 'name' in row:
+            require(text(row['name']), 'invalid bin name')
+            self.names[ordinal] = row['name']
+
+    def name(self, ordinal):
+        return dict(name=self.names[ordinal]) if ordinal in self.names else {}
 
 
 @dataclass
@@ -112,8 +122,8 @@ class Instance:
 
     def catalog(self):
         require(len(self.items) == self.count, 'incomplete point catalog')
-        result = tuple((self.items[i].definition, len(self.items[i].defaults))
-                       for i in range(self.count))
+        result = tuple((self.items[i].definition, len(self.items[i].defaults),
+                        tuple(sorted(self.items[i].names.items()))) for i in range(self.count))
         for item in self.items.values():
             require(len(item.hits) == item.definition.bins, 'incomplete bin catalog')
             bins = item.definition.bins
@@ -274,7 +284,8 @@ def read(path):
                                       (('name', row.get('name', '')),) + options(row, 'goal comment'))
         defaults = []
         for row in doc['points']:
-            fields(row, 'instance point bin kind label source bins at_least weight hits', ITEM_OPTIONS)
+            fields(row, 'instance point bin kind label source bins at_least weight hits',
+                   ITEM_OPTIONS + ' name')
             key = identity(row['instance'])
             require(key in instances, 'bin of unknown instance')
             instance = instances[key]
@@ -290,6 +301,7 @@ def read(path):
             ordinal = uint(row['bin'], definition.bins - 1)
             require(ordinal not in item.hits, 'duplicate bin')
             item.hits[ordinal] = uint(row['hits'], U64)
+            item.read_name(ordinal, row)
         for row in doc['unmeasured']:
             fields(row, 'instance point kind label source bins at_least weight reason', ITEM_OPTIONS)
             require(row['reason'] == 'no-bins', 'unknown unmeasured reason')
@@ -308,6 +320,7 @@ def read(path):
             require(ordinal >= item.definition.bins and ordinal not in item.defaults,
                     'duplicate or misplaced default bin')
             item.defaults[ordinal] = uint(row['hits'], U64)
+            item.read_name(ordinal, row)
         code = code_coverage(doc['code']) if 'code' in doc else None
         return doc['design'], instances, directives(doc['directives']), code, source_names(doc)
     except (ValueError, RecursionError) as error:
@@ -401,12 +414,12 @@ def merge(paths):
                                                  weight=d.weight, **written(d.options), reason='no-bins'))
             for ordinal, count in sorted(item.hits.items()):
                 result['points'].append(dict(instance=key, point=point, bin=ordinal, kind=d.kind, label=d.label,
-                                             source=d.source, bins=d.bins, at_least=d.threshold,
+                                             **item.name(ordinal), source=d.source, bins=d.bins, at_least=d.threshold,
                                              weight=d.weight, **written(d.options), hits=count))
             for ordinal, count in sorted(item.defaults.items()):
                 result['points'].append(dict(instance=key, point=point, bin=ordinal,
                                              kind='coverpoint-default-bin', label=d.label,
-                                             source=d.source, bins=d.bins, at_least=d.threshold,
+                                             **item.name(ordinal), source=d.source, bins=d.bins, at_least=d.threshold,
                                              weight=d.weight, **written(d.options), hits=count))
     return result
 

@@ -245,6 +245,98 @@ TEST(CoverageKernel, MergedCoverageTakesTheLargestAtLeastAndTypeOptions) {
     EXPECT_EQ(coverage.typeTextOption(0, UINT32_MAX, k::CoverageTypeOption::Comment, "d"), "w");
 }
 
+k::CoverageItem named(std::uint32_t bins, std::vector<k::CoverageNames> names) {
+    auto item = point(bins);
+    item.names = std::move(names);
+    return item;
+}
+
+// 19.5.1 to 19.5.3, 19.6: a run of names gives each counter its own, a cross
+// those of its own bins that keep a tuple and then of its automatic ones.
+TEST(CoverageKernel, CountersHaveNames) {
+    k::Coverage coverage;
+    auto two = named(3, {{"low", 0, 0, 1}, {"v", 2, -1, 1}});
+    auto ranges = named(2, {{"auto", 2, INT64_MIN, INT64_MAX / 2}});
+    auto cross = crossOf({0, 1});
+    using Role = k::CoverageCrossBin::Role;
+    using Ranges = k::CoverageCrossBin::Ranges;
+    const std::vector<Ranges> corner{Ranges{{0, 0}}, Ranges{{0, 0}}};
+    const std::vector<Ranges> side{Ranges{{1, 1}}, Ranges{{0, 1}}};
+    // The first bin has no tuple left, so the second is counter 0.
+    cross.cross = k::CoverageCross{{0, 1},
+                                   {{Role::Counted, "", UINT32_MAX, {corner}},
+                                    {Role::Ignored, "", UINT32_MAX, {corner}},
+                                    {Role::Counted, "", UINT32_MAX, {side}}}};
+    cross.names = {{"none", 0, 0, 1}, {"mine", 0, 0, 1}};
+    const auto type = coverage.define({two, ranges, cross, point(1)});
+    ASSERT_TRUE(type.has_value());
+    const auto h = handleOf(coverage.construct(typeOf(type)));
+    EXPECT_EQ(coverage.binName(h, 0, 0), "low");
+    EXPECT_EQ(coverage.binName(h, 0, 1), "v[-1]");
+    EXPECT_EQ(coverage.binName(h, 0, 2), "v[0]");
+    EXPECT_EQ(coverage.binName(h, 1, 0), "auto[-9223372036854775808:-4611686018427387906]");
+    EXPECT_EQ(coverage.binName(h, 1, 1), "auto[-4611686018427387905:-3]");
+    ASSERT_EQ(binsOf(coverage, h, 2), 4U);
+    EXPECT_EQ(coverage.binName(h, 2, 0), "mine");
+    EXPECT_EQ(coverage.binName(h, 2, 1), "<low,auto[-4611686018427387905:-3]>");
+    EXPECT_EQ(coverage.binName(h, 2, 3), "<v[0],auto[-4611686018427387905:-3]>");
+    // A record of before the names has none, and there is no instance 9.
+    EXPECT_EQ(coverage.binName(h, 3, 0), "");
+    EXPECT_EQ(coverage.binName(9, 0, 0), "");
+}
+
+// 19.11.3: instances whose bins differ merge by the names of their bins, if
+// their items are the same and every counter has a name.
+TEST(CoverageKernel, MergesInstancesByTheNamesOfTheirBins) {
+    k::Coverage coverage;
+    const k::Coverage::Declaration merged{0, 1, true, false};
+    const auto define = [&](std::vector<k::CoverageItem> items) {
+        return coverage.define(std::move(items), {}, "top.cg", merged);
+    };
+    const auto a = define({named(2, {{"v", 2, 0, 1}})});
+    const auto b = define({named(3, {{"v", 3, 1, 1}})});
+    ASSERT_TRUE(a.has_value() && b.has_value());
+    // No names, another item, one more, and a cross for the point.
+    EXPECT_FALSE(define({point(3)}).has_value());
+    auto other = named(1, {{"v", 1, 0, 1}});
+    other.label = "other";
+    EXPECT_FALSE(define({other}).has_value());
+    EXPECT_FALSE(define({named(2, {{"v", 2, 0, 1}}), named(1, {{"v", 1, 0, 1}})}).has_value());
+    const auto first = handleOf(coverage.construct(typeOf(a)));
+    const auto second = handleOf(coverage.construct(typeOf(b)));
+    const std::vector<std::uint32_t> low{0}, high{1};
+    // v[1] of either; v[0], v[2] and v[3] have no hit.
+    ASSERT_TRUE(coverage.sample(first, std::vector{sampleOf(high)}).valid);
+    ASSERT_TRUE(coverage.sample(second, std::vector{sampleOf(low)}).valid);
+    EXPECT_EQ(scoreOf(coverage.typeScore(0, 0)).covered, 1U);
+    EXPECT_EQ(scoreOf(coverage.typeScore(0, 0)).total, 4U);
+    EXPECT_DOUBLE_EQ(scoreOf(coverage.typeScore(0, UINT32_MAX)).percentage, 25.0);
+    // Their hits are summed before they are compared with at_least.
+    EXPECT_TRUE(coverage.setOption(second, 0, k::CoverageOption::AtLeast, 2));
+    EXPECT_EQ(scoreOf(coverage.typeScore(0, 0)).covered, 1U);
+    EXPECT_TRUE(coverage.setOption(second, 0, k::CoverageOption::AtLeast, 3));
+    EXPECT_EQ(scoreOf(coverage.typeScore(0, 0)).covered, 0U);
+}
+
+// The same for a declaration that a statement merges after the constructions.
+TEST(CoverageKernel, AWrittenMergeNeedsNamesToo) {
+    for (const bool withNames : {true, false}) {
+        k::Coverage coverage;
+        for (const std::uint32_t bins : {1U, 2U}) {
+            const auto type =
+                coverage.define({withNames ? named(bins, {{"v", bins, 0, 1}}) : point(bins)}, {},
+                                "top.cg", k::Coverage::Declaration{0, 1, false, false});
+            ASSERT_TRUE(type.has_value());
+            ASSERT_TRUE(coverage.construct(typeOf(type)).has_value());
+        }
+        EXPECT_TRUE(
+            coverage.setTypeOption(0, UINT32_MAX, k::CoverageTypeOption::MergeInstances, 1));
+        const auto score = coverage.typeScore(0, 0);
+        EXPECT_EQ(score.has_value(), withNames);
+        if (withNames) EXPECT_EQ(scoreOf(score).total, 2U);
+    }
+}
+
 // 19.11, 19.11.3: unmerged type coverage weighs each instance by its own
 // option.weight; an item or group without a bin to count has 0% coverage,
 // or 100% when its type weight is 0.

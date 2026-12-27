@@ -1566,12 +1566,16 @@ public:
             /// cross's binsof reads (19.6.1).
             const ast::Symbol* symbol = nullptr;
             std::vector<CoverageRange> last;
+            /// Of a counted bin (19.5.2).
+            CoverageBinName binName{};
         };
         struct Default {
             const char* marker = "default bin";
             std::string name;
             std::uint32_t guard = UINT32_MAX;
             std::vector<std::vector<CoverageRange>> sets;
+            /// Of each counter.
+            std::vector<CoverageBinName> binNames{};
         };
         std::vector<std::vector<CoverageRange>> sets;
         std::vector<Transition> transitions;
@@ -1603,6 +1607,9 @@ public:
         /// cross of its base still reads (19.4.1).
         bool counted = true;
         bool matchesValues() const { return !transitions.empty() || !defaults.empty(); }
+        /// The names of the counters, as the record has them (SIR_SPEC,
+        /// "Functional covergroup records in format 1").
+        std::vector<CoverageBinName> counterNames() const;
     };
     /// An instance option that a construction sets (19.7): a constant, or
     /// an expression that new evaluates. at_least and weight are in the
@@ -1645,9 +1652,6 @@ public:
     /// computing their results (19.5).
     SubroutineEffects effects_;
     std::map<const ast::CovergroupType*, std::uint32_t> coverageOrdinals_;
-    /// The first layout of a merged covergroup type with arguments.
-    std::map<const ast::CovergroupType*, const CoverageLayout*> coverageMerged_;
-    static bool sameCoverageBins(const CoverageLayout& x, const CoverageLayout& y);
     /// detect_overlap: a warning for each pair of value bins of a point
     /// that hold a common value (19.7).
     void warnCoverageOverlaps(const ast::CoverpointSymbol& symbol, const CoveragePoint& point);

@@ -9,6 +9,7 @@
 #include <span>
 #include <vector>
 
+#include "coverage_names.h"
 #include "slang/numeric/SVInt.h"
 
 namespace slang::ast {
@@ -35,6 +36,7 @@ struct CoverageBin {
     /// The bins declaration, which binsof can name (19.6.1); none for
     /// automatic bins.
     const slang::ast::Symbol* symbol = nullptr;
+    CoverageBinName name{};
 };
 
 /// Subtract excluded sets after bin partitioning (19.5.5, 19.5.6).

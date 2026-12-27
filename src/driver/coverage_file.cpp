@@ -107,6 +107,7 @@ std::string writeCoverage(const std::string& path, const CoveragePaths& paths,
     const auto text = sir::print1WithSourceOrdinals(design);
     if (!text) return "cannot fingerprint the coverage design";
     struct Instance {
+        kernel::Coverage::Handle handle;
         kernel::Coverage::View view;
         double percentage;
     };
@@ -115,7 +116,7 @@ std::string writeCoverage(const std::string& path, const CoveragePaths& paths,
         const auto view = coverage.describe(handle);
         const auto score = coverage.groupScore(handle);
         if (!view || !score) return "cannot enumerate functional coverage instance";
-        instances.push_back({*view, *score});
+        instances.push_back({handle, *view, *score});
     }
     std::ranges::sort(instances, {}, [](const Instance& row) { return row.view.id; });
 
@@ -131,7 +132,7 @@ std::string writeCoverage(const std::string& path, const CoveragePaths& paths,
     }
     out << "],\"instances\":[";
     for (std::size_t i = 0; i < instances.size(); ++i) {
-        const auto& [instance, score] = instances[i];
+        const auto& [handle, instance, score] = instances[i];
         if (i) out << ',';
         out << "{\"id\":";
         writeIndices(out, instance.id);
@@ -173,7 +174,14 @@ std::string writeCoverage(const std::string& path, const CoveragePaths& paths,
                         << (item.cross                 ? "cross-bin"
                             : empty || bin < item.bins ? "coverpoint-bin"
                                                        : "coverpoint-default-bin")
-                        << "\",\"label\":" << quotedText(item.label) << ",\"source\":";
+                        << "\",\"label\":" << quotedText(item.label);
+                    // The bin's name (19.5.1 to 19.5.3, 19.6).
+                    if (!empty)
+                        if (const auto name = coverage.binName(
+                                instance.handle, static_cast<std::uint32_t>(ordinal), bin);
+                            !name.empty())
+                            out << ",\"name\":" << quotedText(name);
+                    out << ",\"source\":";
                     writeIndices(out, item.source);
                     // The instance's own at_least and weight, as last written.
                     const auto& options = view.options[ordinal + 1];

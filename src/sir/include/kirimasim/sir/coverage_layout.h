@@ -92,6 +92,15 @@ struct CoverageItemGroups {
         std::uint32_t guard = UINT32_MAX;
         std::uint32_t set = 0;
     };
+    /// The names of successive counters (19.5.1 to 19.5.3): `text` for one,
+    /// or, for `count` of them, `text[n]` with the numbers from `first` on,
+    /// or `text[low:high]` with `size` numbers in each.
+    struct Names {
+        std::string text;
+        std::uint32_t count = 0;  ///< 0: one counter, whose name is the text.
+        std::int64_t first = 0, size = 1;
+        std::uint32_t counters() const { return count ? count : 1; }
+    };
     std::vector<CoverageRangeList> sets;
     std::vector<ValueBin> valueBins;
     std::vector<Transition> transitions;
@@ -105,6 +114,15 @@ struct CoverageItemGroups {
     /// A point that a derived covergroup overrides and that a cross of its
     /// base still reads: it is no part of the coverage (19.4.1).
     bool onlyInCrosses = false;
+    /// For a point, of its counted bins and then its default counters; for a
+    /// cross, of its counted bins of its own. Empty in a record without them.
+    std::vector<Names> names;
+    std::uint64_t named() const {
+        std::uint64_t n = 0;
+        for (const auto& run : names)
+            n += run.counters();
+        return n;
+    }
     std::uint32_t guards = 0;  ///< One more than the largest guard index.
     std::uint32_t counted() const {
         std::uint32_t n = 0;
@@ -170,12 +188,43 @@ std::optional<std::size_t> parseCoverageRanges(std::span<const Operand> ops, std
     return at;
 }
 
+/// Reads the names of an item's counters at ops[at]: a count of runs, and
+/// for each its text and a count, followed, unless that is 0, by the first
+/// number and how many each counter has. Returns the index after them.
+template <typename U32, typename S64>
+std::optional<std::size_t> parseCoverageNames(std::span<const Operand> ops, std::size_t at,
+                                              const U32& u32, const S64& s64,
+                                              std::vector<CoverageItemGroups::Names>& out) {
+    if (at >= ops.size()) return {};
+    const auto runs = u32(ops[at++]);
+    if (!runs || !*runs || *runs > (ops.size() - at) / 2) return {};
+    for (std::uint32_t r = 0; r < *runs; ++r) {
+        if (ops.size() - at < 2 || ops[at].kind != Operand::Kind::Text || ops[at].text.empty())
+            return {};
+        auto& run = out.emplace_back();
+        run.text = ops[at++].text;
+        const auto count = u32(ops[at++]);
+        if (!count) return {};
+        run.count = *count;
+        if (!run.count) continue;
+        if (ops.size() - at < 2) return {};
+        const auto first = s64(ops[at++]), size = s64(ops[at++]);
+        // The last number of the run is one of 64 bits too.
+        if (!first || !size || *size < 1 || *size > (INT64_MAX - 1) / run.count ||
+            *first > INT64_MAX - *size * run.count)
+            return {};
+        run.first = *first;
+        run.size = *size;
+    }
+    return at;
+}
+
 /// Reads the extension groups at ops[at]. Returns the index of the next
 /// item label or the end, or nothing with `why` set.
-template <typename U32>
+template <typename U32, typename S64>
 std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops, std::size_t at,
-                                                   const U32& u32, CoverageItemGroups& out,
-                                                   const char*& why) {
+                                                   const U32& u32, const S64& s64,
+                                                   CoverageItemGroups& out, const char*& why) {
     using Role = CoverageItemGroups::Role;
     using DefaultKind = CoverageItemGroups::DefaultKind;
     std::uint32_t largestGuard = 0;
@@ -307,6 +356,11 @@ std::optional<std::size_t> parseCoverageItemGroups(std::span<const Operand> ops,
         } else if (marker == "only in crosses") {
             ok = !out.onlyInCrosses;
             out.onlyInCrosses = true;
+        } else if (marker == "bin names") {
+            const auto end =
+                out.names.empty() ? parseCoverageNames(ops, at, u32, s64, out.names) : std::nullopt;
+            ok = end.has_value();
+            if (ok) at = *end;
         } else if (marker == "cross bin" || marker == "ignored cross" ||
                    marker == "illegal cross") {
             auto& b = out.crossBins.emplace_back();
@@ -366,11 +420,12 @@ struct CoverageItemRecord {
 };
 
 /// Splits a constructor record into items. Returns nothing with `why` set
-/// if an item is truncated or a group is malformed.
-template <typename U32>
+/// if an item is truncated or a group is malformed. `u32` and `s64` read a
+/// constant operand of these types.
+template <typename U32, typename S64>
 std::optional<std::vector<CoverageItemRecord>>
 parseCoverageItems(std::span<const Operand> ops, const CoverageConstructorLayout& layout,
-                   const U32& u32, const char*& why) {
+                   const U32& u32, const S64& s64, const char*& why) {
     std::vector<CoverageItemRecord> items;
     std::size_t at = layout.firstItem;
     while (at < ops.size()) {
@@ -381,7 +436,8 @@ parseCoverageItems(std::span<const Operand> ops, const CoverageConstructorLayout
         }
         auto& item = items.emplace_back();
         item.at = at;
-        const auto end = parseCoverageItemGroups(ops, at + layout.itemSize, u32, item.groups, why);
+        const auto end =
+            parseCoverageItemGroups(ops, at + layout.itemSize, u32, s64, item.groups, why);
         if (!end) return {};
         at = *end;
     }
