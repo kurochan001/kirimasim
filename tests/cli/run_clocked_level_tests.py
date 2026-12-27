@@ -51,6 +51,9 @@ TARGETS = {
 }
 READERS = ("none", "outside", "clock", "late-clock", "late-monitor", "force", "second-clock", "waveform")
 CELLS = [*itertools.product(CLOCKS, TARGETS)]
+# The cells of a matrix are in this many designs: GCC takes 1.7 GB for the C++
+# of one with all of them, more than tools/mutants.py lets a test have.
+PARTS = 3
 STEPS = ["4'd1", "4'd3", "4'bx01z", "4'd6", "4'd0", "4'd12", "4'd7", "4'bzzzz", "4'd9", "4'd2"]
 # A clock that also goes through X and Z, whose edges are those of 9.4.2.
 LEVELS = [("1'b1", "1'b0"), ("1'bx", "1'b1"), ("1'b0", "1'b1"), ("1'bz", "1'b0")]
@@ -85,14 +88,14 @@ def cell(n, clock, target):
 endmodule"""
 
 
-def design(reader):
-    text = [cell(n, *CELLS[n]) for n in range(len(CELLS))]
+def design(reader, cells):
+    text = [cell(n, *cells[n]) for n in range(len(cells))]
     text.append("module top;\n  logic rst = 1;")
     text += [f"  logic [3:0] in{n} = 0, r{n}; logic ck{n} = 0; cell{n} c{n}(.ck(ck{n}), .rst, .in(in{n}), .out(r{n}));"
-             for n in range(len(CELLS))]
-    shape = " ".join(["%h"] * len(CELLS))
-    values = ", ".join(f"r{n}" for n in range(len(CELLS)))
-    for n, (clock, _) in enumerate(CELLS):
+             for n in range(len(cells))]
+    shape = " ".join(["%h"] * len(cells))
+    values = ", ".join(f"r{n}" for n in range(len(cells)))
+    for n, (clock, _) in enumerate(cells):
         event = CLOCKS[clock][0].split()[1].rstrip(",").split("[")[0]
         show = f"$time, c{n}.q0, c{n}.q3, c{n}.all, c{n}.sum, r{n}"
         if reader == "outside":
@@ -107,10 +110,10 @@ def design(reader):
             text.append(f'  initial begin #{700 + n}; forever @({late})'                        f' $display("ck {n} %0t %b %b %b %b %b", {show}); end')
         elif reader == "force":
             text.append(f"  initial begin #{800 + n} force c{n}.q1 = 4'd5; force c{n}.all = 16'h5a93;"
-                        f" #{len(CELLS) * 9 + 30} release c{n}.q1; release c{n}.all; end")
+                        f" #{len(cells) * 9 + 30} release c{n}.q1; release c{n}.all; end")
         elif reader == "second-clock":
             # Registers of another clock, which rises in the same time slot.
-            text += [f"  logic [3:0] s{n}_{k}; always_ff @(posedge ck{(n + 1) % len(CELLS)})"
+            text += [f"  logic [3:0] s{n}_{k}; always_ff @(posedge ck{(n + 1) % len(cells)})"
                      f" s{n}_{k} <= c{n}.q{k} + r{n};" for k in range(4)]
     if reader == "late-monitor":
         text.append(f'  initial #900 $monitor("monitor %0t {shape}", $time, {values.replace("r", "c").replace(",", ".q2,")}.q2);')
@@ -118,10 +121,10 @@ def design(reader):
         text.append('  initial begin $dumpfile("wave.vcd"); $dumpvars(0, top); end')
     seen = "" if reader != "second-clock" else (
         f' $display("settled {shape}", ' +
-        ", ".join(" ^ ".join(f"s{n}_{k}" for k in range(4)) for n in range(len(CELLS))) + ");")
+        ", ".join(" ^ ".join(f"s{n}_{k}" for k in range(4)) for n in range(len(cells))) + ");")
     show = f'$display("settled %0t {shape}", $time, {values});{seen}'
     text.append(f"  initial begin\n    #1 {show}")
-    each = range(len(CELLS))
+    each = range(len(cells))
     # First each group of registers has its edges alone, then all together.
     for delay in ("#1 ", ""):
         for i, value in enumerate(STEPS):
@@ -136,22 +139,23 @@ def design(reader):
 
 
 def matrix(exe, root, reader):
-    def one(state):
-        work = root / f"{reader}-{state}"
+    def one(state, part):
+        cells = CELLS[part::PARTS]
+        work = root / f"{reader}-{state}-{part}"
         work.mkdir()
-        (work / "model.sv").write_text(design(reader))
+        (work / "model.sv").write_text(design(reader, cells))
         flat = run(exe, work, f"--state={state}", "--disable-pass=islands", "model.sv").stdout.splitlines()
         output, rows = tiers(exe, work, "model.sv", state)
         settled = [[line for line in lines if line.startswith("settled")] for lines in (flat, output)]
         assert len(settled[0]) > 4 * len(STEPS), (reader, state, settled)
         # Which of two processes that assign one target comes last is open
         # (4.7), and a run without islands may order them in another way.
-        for n, (_, target) in enumerate(CELLS):
+        for n, (_, target) in enumerate(cells):
             if target in ("one target", "run-time element", "run-time part"):
                 continue
-            columns = [[line.split()[-len(CELLS) + n] for line in lines] for lines in settled]
-            assert columns[0] == columns[1], (reader, state, CELLS[n], columns)
-        for n in range(len(CELLS)):
+            columns = [[line.split()[-len(cells) + n] for line in lines] for lines in settled]
+            assert columns[0] == columns[1], (reader, state, cells[n], columns)
+        for n in range(len(cells)):
             ran = {name.rsplit(".", 1)[1] for name in fused(rows) if name.startswith(f"top.c{n}.always")}
             own = [row["name"].rsplit(".", 1)[1] for name, row in rows.items()
                    if name.startswith(f"top.c{n}.always")]
@@ -161,10 +165,10 @@ def matrix(exe, root, reader):
             # A design with force does not run the functions.
             if reader == "force":
                 expected = set()
-            assert ran.intersection(registers) == expected, (reader, state, CELLS[n], own, ran)
-        return len(CELLS)
+            assert ran.intersection(registers) == expected, (reader, state, cells[n], own, ran)
+        return len(cells)
     with ThreadPoolExecutor(2) as pool:
-        return sum(pool.map(one, (2, 4)))
+        return sum(pool.map(one, *zip(*itertools.product((2, 4), range(PARTS)))))
 
 
 def order(exe, work):
