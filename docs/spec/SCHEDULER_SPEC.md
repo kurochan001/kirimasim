@@ -1075,6 +1075,23 @@ the change, as before; a property on it that reads an input of a clocking
 block uses the event instead. Two occurrences of the event in one time
 step are two clock ticks.
 
+**Terms that the kernel does not follow itself (added 2026-12-27, approved
+under the maintainer's standing approval).** The kernel follows a change of one
+contiguous part of a static packed variable or net, and a static named event
+that is the whole clocking event. For any other term (an expression, an
+element of an array, a named event in a list or with `iff`, the end points of
+a sequence) front makes a private bit and a `general` process that waits for
+the term, with its edge and `iff`, and inverts the bit; the bit's change is
+the term of the clocking event. So such a term occurs when a process that
+waits for it goes on: in the same time slot, before the Observed region that
+evaluates the property or publishes the block, or, when the term itself
+occurs in Observed (the end point of a sequence), before the Observed region
+that the time slot then runs again. The samples are those from before the
+time slot in either case (16.5.1). Several occurrences that come before the
+process waits again are one tick. A sampled-value function outside a property
+does not take such a clock, as the procedure could read it before the process
+goes on.
+
 ### Several clocks (P16 M5)
 
 A property on several clocks (16.13) has one evaluation for each instant.

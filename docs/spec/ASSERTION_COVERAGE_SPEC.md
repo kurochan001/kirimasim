@@ -550,6 +550,16 @@ property or a sequence declared in a clocking block has the event of that
 block as its clock (14.3). Sampled-value functions in the property use the
 same clock (16.9.3).
 
+**Any event control (added 2026-12-27, approved under the maintainer's
+standing approval).** A term of the clocking event may be anything that an
+event control takes (9.4.2, 16.5): the value or an edge of an expression, of an
+element of an array or of a call, a string, a named event with `iff` or in a
+list or as an element of an array, and the end points of a sequence
+(16.13.6). A process of its own waits for such a term, as SCHEDULER_SPEC.md,
+"Clocks of concurrent properties", says. The same holds for the event of a
+clocking block (14.3) and for the clock of a sampled-value function in a
+property.
+
 An operand that names an input of a clocking block has the value that the
 block sampled (16.5.1, 16.18). The input must be sampled with `#1step`;
 another skew is an error at the operand. A sampled-value function of such

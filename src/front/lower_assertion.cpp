@@ -2119,11 +2119,11 @@ std::pair<sir::Operand, std::string_view> Lowerer::propertyClockOperands(const P
     if (event != nullptr && event->edge == ast::EdgeKind::None) {
         if (const auto block = clockingEvent(event->expr))
             return {sir::Operand::slot(*block), "event"};
-        if (event->expr.type->isEvent()) {
-            const auto named = staticEvent(event->expr, clock.at);
-            propertyEvents_.emplace_back(named, clock.at);
-            return {sir::Operand::slot(named), "event"};
-        }
+        if (event->expr.type->isEvent())
+            if (const auto named = staticEvent(event->expr)) {
+                propertyEvents_.emplace_back(*named, clock.at);
+                return {sir::Operand::slot(*named), "event"};
+            }
     }
     sir::ClockingBlock block;
     clockingTerms(timing, clock.at, block);
@@ -2139,14 +2139,11 @@ std::pair<sir::Operand, std::string_view> Lowerer::propertyClockOperands(const P
     return {sir::Operand::slot(design_.clockingBlocks.back().event), "event"};
 }
 
-// The slot of a named event that is a static variable.
-sir::SlotId Lowerer::staticEvent(const ast::Expression& e, slang::SourceLocation at) {
+// The slot of a named event that is a static variable, if it is one.
+std::optional<sir::SlotId> Lowerer::staticEvent(const ast::Expression& e) {
     const ast::Symbol* symbol = namedSymbol(e);
-    if (symbol == nullptr || findFrameVar(*symbol) || !inSlot(*symbol))
-        unsupported(at, "a clock that is not a static event");
-    const auto slot = slotOf(symbol->as<ast::ValueSymbol>(), at);
-    if (!design_.slot(slot).dims.empty()) unsupported(at, "a clock that is not a static event");
-    return slot;
+    if (symbol == nullptr || findFrameVar(*symbol) || !inSlot(*symbol)) return {};
+    return slotOf(symbol->as<ast::ValueSymbol>(), e.sourceRange.start());
 }
 
 // An event variable that is assigned names another event from then on

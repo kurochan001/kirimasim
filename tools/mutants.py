@@ -10132,6 +10132,16 @@ MUTANTS = [
      'src/front/lower_array.cpp',
      'if (place.virtualMember) lower_.noteVirtual(place.frame, true, sl_);',
      ''),
+    # Clocks that are no signal of their own (tools/gen_clock_term_matrix.py).
+    ("clock terms: every other occurrence is lost", "src/front/lower_clocking.cpp",
+     "target.edge = sir::Edge::Any;\n            return;",
+     "target.edge = sir::Edge::Pos;\n            return;"),
+    ("clock terms: a history loses every other tick", "src/front/lower_sampled.cpp",
+     "target.edge = sir::Edge::Any;\n            return;",
+     "target.edge = sir::Edge::Neg;\n            return;"),
+    ("clock terms: a procedure's history takes a clock that comes late",
+     "src/front/lower_sampled.cpp", "        } else if (propertyClock_) {\n            // The property is",
+     "        } else if (true) {\n            // The property is"),
     # Memory files of every kind of memory (tools/gen_memory_place_matrix.py, #434).
     ("memory files: the words of an object are not written back", "src/vm/memory_interpreter.inc",
      "at.changed = true;", "at.changed = at.container;"),

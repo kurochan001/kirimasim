@@ -11,6 +11,7 @@
 
 ### 追加
 
+- 並行アサーション・`expect`・クロッキングブロックのクロックに、どのイベント制御でも書けるようにしました。式のエッジ（例：`@(posedge (a & b))`）、配列の要素や関数呼び出しのエッジ、`iff` の付いた名前付きイベント、リストや配列の中の名前付きイベント、シーケンスの終点（例：`@(seq)`）です（9.4.2、14.3、16.5、16.13.6、[SCHEDULER_SPEC](docs/spec/SCHEDULER_SPEC.ja.md)）。
 - `$readmemh`、`$readmemb`、`$writememh`、`$writememb` に、動的配列、キュー、添字が整数型の連想配列と、配列の行やスライスを渡せるようにしました。例：`$readmemh("bank.hex", mem[i])`（21.4、21.5、[SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.ja.md) の 7 節）。
 - covergroup が、`covergroup cg @@(begin run or end job);` のように、名前付きブロック、タスク、関数、メソッドが始まるところと終わるところでサンプルを取れるようになりました（19.3）。`type_option.strobe = 1` は時刻の終わりに 1 度だけサンプルを取り、`type_option.distribute_first = 1` は `with` 節より先に値をビンへ分配します（19.5.1.1、19.7.1）。点のない covergroup も書けます（19.11）（[ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.ja.md)）。
 - キュー、動的配列、連想配列の要素に、`int q[$][2][3]` のような多次元の固定長配列を使えるようになりました（7.4.5）。

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The clock of a concurrent assertion, of `expect` and of a clocking block may be any event control: an edge of an expression, as `@(posedge (a & b))`, of an array element or a call, a named event with `iff`, in a list or in an array, and the end points of a sequence, as `@(seq)` (9.4.2, 14.3, 16.5, 16.13.6; [SCHEDULER_SPEC](docs/spec/SCHEDULER_SPEC.md)).
 - `$readmemh`, `$readmemb`, `$writememh` and `$writememb` take dynamic arrays, queues, associative arrays with an integral index, and a row or a slice of any array, as `$readmemh("bank.hex", mem[i])` (21.4, 21.5; [SYSTEM_TASKS](docs/spec/SYSTEM_TASKS.md) 7).
 - Covergroups may sample at block events, as `covergroup cg @@(begin run or end job);`, where a named block, a task, a function or a method begins or ends (19.3). `type_option.strobe = 1` samples once at the end of the time step, and `type_option.distribute_first = 1` shares values out to bins before the `with` clause (19.5.1.1, 19.7.1). A covergroup may have no points (19.11) ([ASSERTION_COVERAGE_SPEC](docs/spec/ASSERTION_COVERAGE_SPEC.md)).
 - Elements of queues, dynamic arrays and associative arrays may be fixed-size arrays of several dimensions, as in `int q[$][2][3]` (7.4.5).

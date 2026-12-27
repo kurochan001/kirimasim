@@ -112,21 +112,29 @@ const ast::TimingControl* Lowerer::inferredClock(const ast::ProceduralBlockSymbo
 // The clock of a sample history: the terms of a clocking event (16.9.3).
 sir::SampleClock Lowerer::historyClock(const ast::TimingControl& timing, slang::SourceLocation sl) {
     const auto bind = [&](const ast::SignalEventControl* event, auto& target) {
+        const auto named =
+            event->expr.type->isEvent() && propertyClock_ ? staticEvent(event->expr) : std::nullopt;
+        const auto range = eventSlot(event->expr);
         if (const auto block = clockingEvent(event->expr)) {
             // 14.10: the named event fires at publication, when a gate
             // may have a different value from the one at the signal edge.
             if (event->edge != ast::EdgeKind::None)
                 unsupported(sl, "edge qualifier on a clocking block event");
             target.range = {*block};
-        } else if (event->expr.type->isEvent() && propertyClock_) {
+        } else if (named) {
             if (event->edge != ast::EdgeKind::None) unsupported(sl, "an edge of an event");
-            target.range = {staticEvent(event->expr, sl)};
-        } else {
-            const auto range = eventSlot(event->expr);
-            if (!event->expr.type->isIntegral() || !range ||
-                !design_.slot(range->slot).dims.empty() || clockvars_.contains(range->slot))
-                unsupported(sl, "sample history without a static packed clock");
+            target.range = {*named};
+        } else if (event->expr.type->isIntegral() && range &&
+                   design_.slot(range->slot).dims.empty() && !clockvars_.contains(range->slot)) {
             target.range = sir::physicalRange(design_, *range);
+        } else if (propertyClock_) {
+            // The property is evaluated in Observed, after the process that
+            // follows the term; a procedure could read the history before.
+            target.range = {clockTick(*event, event->expr.sourceRange.start())};
+            target.edge = sir::Edge::Any;
+            return;
+        } else {
+            unsupported(sl, "sample history without a static packed clock");
         }
         target.edge = edgeOf(event->edge);
         if (const auto* iff = event->iffCondition) target.guards.push_back(historyGuard(*iff));

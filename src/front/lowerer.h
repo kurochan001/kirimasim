@@ -3528,7 +3528,10 @@ private:
     /// The global clocking in effect at the place being lowered (14.14).
     const ast::ClockingBlockSymbol* globalClocking() const;
     void lowerClocking(const ast::ClockingBlockSymbol&);
-    sir::SlotRange clockingRange(const ast::Expression&, sir::SubroutineId* expression = nullptr);
+    sir::SlotRange clockingRange(const ast::Expression&, sir::SubroutineId* expression = nullptr,
+                                 bool clock = false);
+    sir::SlotId clockTick(const ast::SignalEventControl& term, slang::SourceLocation at);
+    std::map<std::pair<sir::InstanceId, const ast::SignalEventControl*>, sir::SlotId> clockTicks_;
     void clockingTerms(const ast::TimingControl&, slang::SourceLocation, sir::ClockingBlock&);
     std::optional<sir::SlotId> clockingEvent(const ast::Expression&) const;
     /// The output or inout clockvar a write names, through selects.
@@ -4171,7 +4174,7 @@ private:
     /// event object that each names at the start.
     std::vector<std::pair<sir::SlotId, slang::SourceLocation>> propertyEvents_;
     void checkPropertyEvents();
-    sir::SlotId staticEvent(const ast::Expression& e, slang::SourceLocation at);
+    std::optional<sir::SlotId> staticEvent(const ast::Expression& e);
     /// The hidden slots of the local variables of the property being
     /// lowered (16.10), and of the end points of its sequence methods
     /// (16.13.6), which its guards and items read unsampled.

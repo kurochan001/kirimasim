@@ -47,10 +47,13 @@ void Lowerer::declareClocking(const ast::ClockingBlockSymbol& block) {
 
 // The storage of a clocking event's signal, a clocking input or a clocking
 // output. An input can be an expression instead (14.5).
-sir::SlotRange Lowerer::clockingRange(const ast::Expression& expr, sir::SubroutineId* expression) {
-    // A signal used as an input may instead be an expression
-    // (14.5). Clocks and writable targets still require storage.
+sir::SlotRange Lowerer::clockingRange(const ast::Expression& expr, sir::SubroutineId* expression,
+                                      bool clock) {
+    // A signal used as an input may instead be an expression (14.5), and a
+    // clock any term of an event control: that one has no range here, and
+    // clockTick follows it. A writable target requires storage.
     const auto indirect = [&](const char* reason) {
+        if (clock) return sir::SlotRange{sir::kNone};
         if (!expression) unsupported(expr.sourceRange.start(), reason);
         *expression = staticCondition(expr, expr.sourceRange.start(), ConditionUse::ClockingInput);
         return sir::SlotRange{sir::kNone};
@@ -58,9 +61,11 @@ sir::SlotRange Lowerer::clockingRange(const ast::Expression& expr, sir::Subrouti
     // An event sees the same changes through a cast that keeps every value.
     auto bits = staticNetBits(expression ? expr : *keptValue(expr), false);
     if (!bits || bits->empty()) return indirect("clocking source without static packed storage");
-    if (std::ranges::any_of(*bits,
-                            [&](const auto& bit) { return !design_.slot(bit.slot).dims.empty(); }))
+    if (std::ranges::any_of(
+            *bits, [&](const auto& bit) { return !design_.slot(bit.slot).dims.empty(); })) {
+        if (clock) return sir::SlotRange{sir::kNone};
         unsupported(expr.sourceRange.start(), "clocking source without static packed storage");
+    }
     auto part = bits->front();
     for (std::size_t i = 0; i < bits->size(); ++i)
         if ((*bits)[i].slot != part.slot || (*bits)[i].lsb != part.lsb + i)
@@ -75,14 +80,63 @@ sir::SlotRange Lowerer::clockingRange(const ast::Expression& expr, sir::Subrouti
     return part;
 }
 
+// A bit that changes each time a term of a clocking event occurs that the
+// kernel cannot follow by itself: a named event, the end points of a sequence
+// or an expression that is no part of one variable (9.4.2, 14.3, 16.5). A
+// process of its own waits for the term, as any process does, and flips the
+// bit. What the clock samples is not moved: these are the values from before
+// the time slot.
+sir::SlotId Lowerer::clockTick(const ast::SignalEventControl& term, slang::SourceLocation at) {
+    // The clock of a property and that of its histories are one.
+    const auto [found, fresh] = clockTicks_.try_emplace(std::pair{instance_, &term});
+    if (!fresh) return found->second;
+    const auto id = static_cast<sir::SlotId>(design_.slots.size());
+    found->second = id;
+    sir::Slot storage;
+    storage.name = "$tick." + std::to_string(id.index());
+    storage.type = sir::u2(1);
+    storage.instance = instance_;
+    design_.slots.push_back(std::move(storage));
+    sir::Process follower;
+    follower.name = design_.instance(instance_).scopeName + ".$tick" + std::to_string(id.index());
+    follower.kind = sir::ProcessKind::General;
+    follower.instance = instance_;
+    follower.loc = loc(at);
+    follower.blocks.resize(1);
+    Body next;
+    next.proc = static_cast<sir::ProcessId>(design_.processes.size());
+    next.scale = b_.scale;
+    next.scope = b_.scope;
+    design_.processes.push_back(std::move(follower));
+    Body saved = std::exchange(b_, std::move(next));
+    initLexical(false);
+    const auto loop = newBlock();
+    jump(loop, at);
+    setBlock(loop);
+    lowerTiming(term);
+    const auto bit = emit(sir::Op::Load, sir::u2(1), {sir::Operand::slot(id)}, at);
+    const auto flipped = emit(sir::Op::Not, sir::u2(1), {bit.op}, at);
+    emitVoid(sir::Op::Store, {sir::Operand::slot(id), flipped.op}, at);
+    noteWrite({id});
+    jump(loop, at);
+    finishLexical();
+    b_ = std::move(saved);
+    return id;
+}
+
 // The terms of a clocking event: the one place that reads them, for a
 // clocking block and for the clock of a property (14.3, 16.5.2).
 void Lowerer::clockingTerms(const ast::TimingControl& timing, slang::SourceLocation at,
                             sir::ClockingBlock& block) {
     const auto term = [&](const ast::SignalEventControl& trigger, auto& target) {
-        if (trigger.expr.type->isEvent())
-            unsupported(trigger.expr.sourceRange.start(), "an event as a term of a clocking event");
-        target.clock = clockingRange(trigger.expr);
+        const bool event = trigger.expr.type->isEvent() || trigger.expr.type->isSequenceType();
+        target.clock =
+            event ? sir::SlotRange{sir::kNone} : clockingRange(trigger.expr, nullptr, true);
+        if (target.clock.slot == sir::kNone) {
+            target.clock = {clockTick(trigger, trigger.expr.sourceRange.start())};
+            target.edge = sir::Edge::Any;
+            return;
+        }
         target.edge = edgeOf(trigger.edge);
         if (const auto* iff = trigger.iffCondition)
             target.condition =
