@@ -21,6 +21,11 @@ const slang::ast::SubroutineSymbol* methodSymbol(const slang::ast::Symbol& symbo
 /// records no override, but the method above stays the one that is overridden.
 const slang::ast::SubroutineSymbol* overriddenMethod(const slang::ast::SubroutineSymbol& method);
 
+/// The constructor that slang writes for a class declared with
+/// `extends base(default)` and no `new`: the arguments of the base class's one
+/// and an empty body (8.17). Its flags are those of a built-in method.
+bool isInheritedConstructor(const slang::ast::SubroutineSymbol& method);
+
 /// Whether a call of the method chooses the body by the object: the method is
 /// declared virtual or overrides one that is.
 bool isVirtualMethod(const slang::ast::SubroutineSymbol& method);

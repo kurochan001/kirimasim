@@ -97,6 +97,8 @@ def forms(kind):
         'default_around': ('class derived extends base;\nint own;\nfunction new(int a, default, int b);\nown = a + b;\nendfunction\nendclass\n',
                            f'1, {written}, 2', True),
         'extends_default': ('class derived extends base(default);\nfunction new(default);\nendfunction\nendclass\n', written, True),
+        'inherited_given': ('class derived extends base(default);\nendclass\n', written, True),
+        'inherited_none': ('class derived extends base(default);\nint own = 1;\nendclass\n', '', False),
         'extends_written': (f'class derived extends base({written});\nendclass\n', '', True),
         'super_written': (f'class derived extends base;\nfunction new();\nsuper.new({written});\nendfunction\nendclass\n', '', True),
     }
@@ -130,9 +132,28 @@ def levels():
             ('default_chain_given', 'class b extends a;\nfunction new(default);\nendfunction\nendclass\nclass c extends b;\nfunction new(default);\nendfunction\nendclass\n',
              'c', '8', show, '8'),
             ('default_chain_none', 'class b extends a;\nfunction new(default);\nendfunction\nendclass\nclass c extends b;\nfunction new(default);\nendfunction\nendclass\n',
-             'c', '', show, '5')):
+             'c', '', show, '5'),
+            ('inherited_chain_given', 'class b extends a(default);\nendclass\nclass c extends b(default);\nendclass\n',
+             'c', '8', show, '8'),
+            ('inherited_below_keyword', 'class b extends a;\nfunction new(default);\nendfunction\nendclass\nclass c extends b(default);\nendclass\n',
+             'c', '8', show, '8'),
+            ('inherited_above_keyword', 'class b extends a(default);\nendclass\nclass c extends b;\nint w;\nfunction new(int y, default);\nw = y;\nendfunction\nendclass\n',
+             'c', '3, 8', '$display("%0d %0d", k.v, k.w);', '8 3'),
+            ('inherited_by_name', 'class b extends a(default);\nendclass\nclass c extends b(default);\nint w = v + 1;\nendclass\n',
+             'c', '.x(8)', '$display("%0d %0d", k.v, k.w);', '8 9'),
+            ('inherited_above_no_constructor', 'class b extends a(default);\nendclass\nclass c extends b;\nendclass\n',
+             'c', '', show, '5'),
+            ('inherited_no_arguments', 'class b;\nint v = 4;\nendclass\nclass c extends b(default);\nendclass\n',
+             'c', '', show, '4')):
         text = f'{LEVEL_A}{classes}module top;\n{top_class} k;\ninitial begin\nk = new({arguments});\n{display}\nend\nendmodule\n'
         yield source(f'level_{name}', 'Each class in a chain takes its implied call from its own base', text, expected)
+    # The arguments keep the types of the specialization that is extended.
+    text = ('class p #(type T = int);\nT v;\nfunction new(T x = 1);\nv = x;\nendfunction\nendclass\n'
+            'class q extends p #(bit [3:0])(default);\nendclass\nclass r #(type U = byte) extends p #(U)(default);\nendclass\n'
+            'module top;\nq m;\nr n;\nr #(shortint) o;\ninitial begin\nm = new(-1);\nn = new(300);\no = new(300);\n'
+            '$display("%0d %0d %0d", m.v, n.v, o.v);\nend\nendmodule\n')
+    yield source('level_inherited_specialization', 'An inherited constructor has the types of its specialization', text,
+                 '15 44 300', '8.17 8.25')
     # A parameter of the class in a default value.
     text = ('class p #(int N = 3);\nint v;\nfunction new(int x = N);\nv = x;\nendfunction\nendclass\n'
             'class q extends p #(4);\nendclass\nclass r extends p;\nfunction new();\nendfunction\nendclass\n'
@@ -170,6 +191,7 @@ CLASSES = 'class a;\nint v;\nfunction new(int x = 5);\nv = x;\nendfunction\nendc
 DERIVED = {
     'no_constructor': ('class b extends a;\nendclass\n', '', '5'),
     'empty_constructor': ('class b extends a;\nfunction new();\nendfunction\nendclass\n', '', '5'),
+    'inherited': ('class b extends a(default);\nendclass\n', '7', '7'),
     'default_keyword': ('class b extends a;\nfunction new(default);\nendfunction\nendclass\n', '7', '7'),
 }
 

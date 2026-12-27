@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A class declared with `extends base(default)` and no constructor has the constructor of its base class: its arguments, with their names, directions, types and default values (8.17). Only a class that writes `function new(default)` itself worked.
 - `x inside {a}` in a constraint takes the values of an unpacked array `a`, of any kind and any number of dimensions, random or not (11.4.13, 18.5.4). `std::randomize() with` takes `foreach` over arrays of the state (18.12), and functions in constraints take local arrays and structures of the caller (18.5.11) ([RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md)).
 - DPI-C arguments of unpacked structures, also nested, with arrays as members and in arrays, laid out as the C compiler lays out the corresponding `struct`; arrays of strings and chandles; formals with sized and unsized dimensions together; unsized packed dimensions, as `input logic [] v`; and arrays and structures as arguments of exported subroutines (35.5.6, H.7.8, H.8.10.1, H.12.1).
 - Fixed-size arrays of several dimensions, associative arrays, unpacked structures and arrays of structures may be `rand`, and any array of integral values `randc` (18.4). Constraints name their elements at any depth, as `u[i].part.v[j]`, and `foreach` goes over several dimensions, packed ones and arrays of the state (18.5.7.1) ([RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md#random-arrays-of-any-shape-and-structures-184-1857-approved-2026-12-27)).

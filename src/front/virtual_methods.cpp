@@ -36,6 +36,12 @@ const ast::SubroutineSymbol* overriddenMethod(const ast::SubroutineSymbol& metho
     return base != nullptr ? implementingMethod(*base, method.name) : nullptr;
 }
 
+bool isInheritedConstructor(const ast::SubroutineSymbol& method) {
+    return method.flags.has(ast::MethodFlags::BuiltIn) &&
+           method.flags.has(ast::MethodFlags::Constructor) &&
+           method.flags.has(ast::MethodFlags::DefaultedSuperArg);
+}
+
 bool isVirtualMethod(const ast::SubroutineSymbol& method) {
     return method.isVirtual() || overriddenMethod(method) != nullptr;
 }

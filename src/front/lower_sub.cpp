@@ -74,6 +74,9 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
                                 ? &parent->asSymbol().as<ast::ClassType>()
                                 : nullptr;
     const bool constructor = classType && sym.flags.has(ast::MethodFlags::Constructor);
+    // What slang writes itself is at its class, which has a place.
+    const auto at =
+        isHookPlaceholder(sym) || isInheritedConstructor(sym) ? classType->location : sym.location;
     const bool instanceMethod = classType && !sym.flags.has(ast::MethodFlags::Static);
     sir::Subroutine s;
     s.name = design_.instance(owner).scopeName + (row ? "::" : ".") + std::string(sym.name);
@@ -92,7 +95,7 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
         }
     }
     s.instance = owner;
-    s.loc = loc(sym.location);
+    s.loc = loc(at);
     s.blocks.resize(1);
     const ast::Type& ret = sym.getReturnType();
     // An unpacked structure or array comes back through $return
@@ -303,9 +306,9 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
         for (const auto var : own) {
             const Type event = frameVar(var).type;
             if (event.kind != sir::TypeKind::Event) continue;
-            const auto made = [&] { return emit(Op::EventNew, event, {}, sym.location); };
+            const auto made = [&] { return emit(Op::EventNew, event, {}, at); };
             if (frameVar(var).dims.empty()) {
-                emitVoid(Op::Fstore, {Operand::frame(var), made().op}, sym.location);
+                emitVoid(Op::Fstore, {Operand::frame(var), made().op}, at);
                 continue;
             }
             Stores stores;
@@ -313,7 +316,7 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
             arrayPlaces({Place::Home::Frame, var}, {}, places);
             for (Place& e : places)
                 stores.emplace_back(std::move(e), made());
-            flushStores(stores, false, sym.location);
+            flushStores(stores, false, at);
         }
         // A structure member's declaration initializer is its type default
         // (7.2.2), also for output formals and the implicit return variable.
@@ -337,14 +340,12 @@ sir::SubroutineId Lowerer::subroutineOf(const ast::SubroutineSymbol& sym,
                     b_.classPrologueDeclarations.push_back(statement);
                 }
             }
-            beginClassConstructor(*classType, sym.location);
+            beginClassConstructor(*classType, at);
         }
         b_.beginning = &sym;
         lowerStatement(sym.getBody());
         beginDeclared();
-        // slang's stand-in for a hook is at its class, which has a place.
-        if (!b_.dead)
-            lowerReturn(nullptr, isHookPlaceholder(sym) ? classType->location : sym.location);
+        if (!b_.dead) lowerReturn(nullptr, at);
         finishLexical();
     } catch (const Unsupported&) {
         b_ = std::move(saved);
@@ -1140,7 +1141,8 @@ Val Lowerer::lowerCallTo(const ast::CallExpression& call, const Storage* retTo,
         if (auto signature = dpiSignature(sym); !signature.empty())
             return lowerDpiCall(call, sym, std::move(signature));
     }
-    if (sym.flags.has(ast::MethodFlags::BuiltIn) && !isHookPlaceholder(sym)) {
+    if (sym.flags.has(ast::MethodFlags::BuiltIn) && !isHookPlaceholder(sym) &&
+        !isInheritedConstructor(sym)) {
         if (const auto* owner = sym.getParentScope();
             owner != nullptr && owner->asSymbol().kind == ast::SymbolKind::ClassType) {
             const auto& type = owner->asSymbol().as<ast::ClassType>();
