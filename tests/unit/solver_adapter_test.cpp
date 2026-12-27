@@ -83,6 +83,27 @@ TEST(SolverAdapter, ContradictionsAreUnsatisfiable) {
     EXPECT_EQ(p->check({}), Answer::Unsatisfiable);
 }
 
+// The values of the solution that a check found, for its variables only and
+// until the next check.
+TEST(SolverAdapter, GivesTheSolutionItFound) {
+    const auto solver = sa::makeSolver({});
+    for (std::uint64_t product = 6; product < 40; product += 7) {
+        const auto p = solver->problem();
+        const auto x = p->variable(16), y = p->variable(16);
+        EXPECT_FALSE(p->value(x).has_value());
+        p->require(
+            op(*p, Operator::Equal, {op(*p, Operator::Mul, {x, y}), p->constant(16, product)}));
+        const std::array<sa::Assignment, 1> given{{{y, 3}}};
+        ASSERT_EQ(p->check(given), Answer::Satisfiable);
+        EXPECT_EQ(p->value(y), 3U);
+        EXPECT_EQ((p->value(x).value_or(0) * 3) & 0xffff, product);
+        EXPECT_FALSE(p->value(p->constant(16, 1)).has_value());
+        const std::array<sa::Term, 1> none{op(*p, Operator::NotEqual, {x, x})};
+        ASSERT_EQ(p->check(given, none), Answer::Unsatisfiable);
+        EXPECT_FALSE(p->value(x).has_value());
+    }
+}
+
 // Misuse is reported as a failed problem, never as an exception.
 TEST(SolverAdapter, MisuseMarksTheProblemFailed) {
     const auto p = sa::makeProblem({});

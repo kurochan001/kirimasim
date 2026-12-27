@@ -19,7 +19,7 @@
 - イントロスペクションのモデルは持ちません（P8 の準備 6a、2026-12-06 承認）。
 - 名前 `<dir>/<name>.kdb` は、P8 の準備 6b の保存したデータベースのために取っておきます。P8 より前は `lib-create` はそこに何も書かず、ほかの出力がその名前を使うこともありません。中身は P8 が決めます（[M4 の提案](../notes/p6-embedding-m4-proposal.ja.md)の提案 6、2026-12-07 承認）。
 - インスタンスのダンプのために、`lib-create` の波形のオプションと、ライブラリを作った kirimasim の版を持ちます（WAVEFORM.md 8）。
-- 制約ソルバーは持ちません。VM 自身の範囲を超える `randomize()` は、`-DKIRIMASIM_WITH_Z3=OFF` のビルドと同じに実行時に失敗します（[M1 の提案](../notes/p6-embedding-m1-proposal.ja.md)の提案 3、2026-12-06 承認）。
+- 制約ソルバーは持ちません。ソルバーの要る `randomize()`（[RANDOMIZE_SPEC](RANDOMIZE_SPEC.ja.md) の「Z3 のないとき」）は、`-DKIRIMASIM_WITH_Z3=OFF` のビルドと同じに実行時に失敗します（[M1 の提案](../notes/p6-embedding-m1-proposal.ja.md)の提案 3、2026-12-06 承認）。
 
 ## 2. 受け付ける設計
 

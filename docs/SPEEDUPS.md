@@ -76,6 +76,7 @@ Host instructions per simulated cycle do not depend on what else the computer do
 | [Netlists with path delays](#netlists-with-path-delays) | 94% fewer for a multiplier of 5,888 cells | 0.7.4 |
 | [Start of large netlists](#start-of-large-netlists) | 35 s became 0.5 s for 12,000 cells | 0.7.4 |
 | [Large queues and associative arrays](#large-queues-and-associative-arrays) | 84% to 97% fewer instructions with 100,000 entries | Unreleased |
+| [Random values](#random-values) | 100 to 1,600 times fewer instructions for usual constraints on wide variables | Unreleased |
 
 "Unreleased" is on `main` and not yet in a release. Every step of the table adds to the ones above it, and each gain is against the state just before the step.
 
@@ -217,6 +218,34 @@ Each new entry of a queue or an associative array moved the list of all entries 
 | The same in scattered order | 8,637 million | 2,697 million | −69% |
 
 The numbers include the start of the simulator and the filling of the full queue. Entries that go into the middle still move the shorter side of the list, which is why scattered keys gain less.
+
+### Random values
+
+A call of `randomize()` with more than 16 random bits under constraints chooses its values step by step. At each step it asks whether the constraints can still hold with the variable in one half of its range. Every such question went to the solver Z3, and every call made a new environment for Z3. A constraint on one 32-bit address took dozens of questions and about 3 ms.
+
+Most of these questions are easy, so kirimasim now answers them itself and asks Z3 only when it cannot ([RANDOMIZE_SPEC](spec/RANDOMIZE_SPEC.md#questions-answered-without-the-solver)):
+
+- **Known combinations.** Legal combinations found earlier in the call are kept. One in the wanted range answers yes.
+- **Ranges.** Each variable and each part of a constraint has a range of possible values. When a constraint cannot hold within them, the answer is no. The idea of ranges that serve signed and unsigned numbers alike is from a paper that RANDOMIZE_SPEC names.
+- **Small changes.** Another value for one variable of a known combination, or a few variables moved as little as needed. Only the rows that read a changed variable are computed again.
+- **One environment** for Z3 serves the whole run.
+
+The values for a seed are the same as before. The tests compare them with the rule of the specification, applied to a list of all combinations.
+
+| Constraint, interpreter | Instructions per call before | After | Before / after |
+| --- | ---: | ---: | ---: |
+| An address with a length and a size, `addr % (1 << size) == 0` | 455 million | 0.37 million | 1,200 |
+| A memory transaction with a queue of 1 to 16 entries | 2,704 million | 1.7 million | 1,600 |
+| `a[1:0] == 0`, 32 bits | 68 million | 0.14 million | 490 |
+| `a < b; b < 1000`, 32 bits | 113 million | 0.32 million | 350 |
+| 50 elements of 16 bits, each `inside {[10:20]}` | 1,050 million | 2.2 million | 480 |
+| 20 numbers in rising order | 2,508 million | 13 million | 190 |
+| 64 bytes with a given sum | 28,574 million | 149 million | 190 |
+| `unique` over 32 bytes | 2,866 million | 29 million | 97 |
+| `x > 5`, 16 bits: all combinations are counted, without Z3 | 67 million | 14 million | 4.7 |
+| `a * b == 5040`, 16 bits each: most questions still go to Z3 | 158 million | 54 million | 2.9 |
+
+Constraints that ranges say little about, such as products and remainders of several variables, gain least.
 
 ## Tried, and not kept or not useful yet
 

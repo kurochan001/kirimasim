@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VPI gives the definitions of user-defined primitives: `vpiUdpDefn` with its io declarations, the entries of its table and its initial statement (37.36).
 - VPI has variables of type `chandle` as objects, and an application's system task takes a `chandle` and a `shortreal` as an argument (37.17, #420, #421).
 
+### Changed
+
+- `randomize()` with more than 16 random bits under constraints is much faster: 100 to 1,600 times fewer instructions for usual constraints, such as an aligned address with a length, a queue with a size, or numbers in rising order. The values for a seed are the same. Most calls no longer need Z3, so they also run in a build without it ([SPEEDUPS](docs/SPEEDUPS.md#random-values), [RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md#questions-answered-without-the-solver)).
+
 ### Fixed
 
 - `o.randomize() with { o.next.v == 5; }`, where `next` is a `rand` handle, constrains the variable of the object that `next` holds. It read the value of the variable before the call, and the call returned 0 (18.7).

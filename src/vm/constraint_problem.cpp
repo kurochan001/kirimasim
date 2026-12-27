@@ -8,6 +8,7 @@
 // evaluation and the solver agree.
 
 #include "constraint_problem.h"
+#include "constraint_bounds.h"
 #include "kirimasim/sir/constraints.h"
 
 #include <algorithm>
@@ -16,8 +17,12 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <memory>
+#include <ranges>
 #include <set>
 #include <string_view>
+#include <utility>
+#include <variant>
 
 namespace kirimasim::vm::detail {
 namespace {
@@ -590,6 +595,57 @@ std::optional<std::vector<std::vector<std::uint32_t>>> orderedSets(const Constra
     return sets;
 }
 
+/// The rows of each combination in turn, the first variable's value changing
+/// first: what reads no variable that changed keeps its value.
+template <class Each>
+void forCombinations(const ConstraintProblem& p, std::uint64_t count,
+                     std::span<const std::uint64_t> offsets, Each&& each) {
+    std::vector<std::uint64_t> values(p.variables.size(), 0), rows;
+    const auto offset = [&](std::uint32_t v) { return v < offsets.size() ? offsets[v] : 0; };
+    for (std::uint32_t v = 0; v < values.size(); ++v)
+        values[v] = offset(v);
+    evaluate(p, values, rows);
+    // The variables with more than one value, and the rows that read one of
+    // them up to each.
+    struct Level {
+        std::uint32_t variable = 0;
+        std::uint64_t values = 0, at = 0;
+        std::vector<std::uint32_t> rows;
+    };
+    std::vector<Level> levels;
+    std::vector<std::uint32_t> level(p.variables.size(), sir::kNone);
+    for (std::uint32_t v = 0; v < values.size(); ++v) {
+        const auto& of = p.variables[v];
+        const auto radix = of.limit != 0 ? of.limit : mask(of.width);  // Up to 2^64 - 1.
+        if (radix == 1 && of.limit != 0) continue;
+        level[v] = static_cast<std::uint32_t>(levels.size());
+        levels.push_back({v, of.limit != 0 || of.width >= 64 ? radix : radix + 1, 0, {}});
+    }
+    std::vector<std::uint32_t> lowest(p.nodes.size(), sir::kNone);
+    for (std::uint32_t i = 0; i < p.nodes.size(); ++i) {
+        const auto& n = p.nodes[i];
+        if (n.kind == Kind::Variable) lowest[i] = level[n.variable];
+        for (const auto operand : n.operands)
+            lowest[i] = std::min(lowest[i], lowest[operand]);
+        for (auto k = lowest[i]; k < levels.size(); ++k)
+            levels[k].rows.push_back(i);
+    }
+    for (std::uint64_t c = 0;;) {
+        each(c, rows);
+        if (++c >= count) return;
+        std::size_t k = 0;
+        for (; ++levels[k].at == levels[k].values; ++k)
+            levels[k].at = 0;
+        for (std::size_t to = 0; to <= k; ++to) {
+            const auto v = levels[to].variable;
+            values[v] = (offset(v) + levels[to].at) & mask(p.variables[v].width);
+        }
+        for (const auto i : levels[k].rows)
+            rows[i] = p.nodes[i].kind == Kind::Variable
+                          ? values[p.nodes[i].variable] & mask(p.nodes[i].width)
+                          : evaluateNode(p, i, rows);
+    }
+}
 }  // namespace
 
 std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p, kernel::Rng& rng,
@@ -625,21 +681,17 @@ std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p
     std::vector<std::uint64_t> legal;
     std::vector<std::vector<bool>> softTruth;
     std::vector<std::uint64_t> out;
-    for (std::uint64_t c = 0; c < count; ++c) {
-        evaluate(p, decode(c), out);
-        bool ok = true;
-        for (const auto& item : p.items)
-            if (!item.soft && (out[item.node] & 1) == 0) {
-                ok = false;
-                break;
-            }
-        if (!ok) continue;
-        legal.push_back(c);
-        std::vector<bool> truth(softs.size());
-        for (std::size_t s = 0; s < softs.size(); ++s)
-            truth[s] = (out[p.items[softs[s]].node] & 1) != 0;
-        softTruth.push_back(std::move(truth));
-    }
+    forCombinations(p, count, offsets,
+                    [&](std::uint64_t c, const std::vector<std::uint64_t>& rows) {
+                        for (const auto& item : p.items)
+                            if (!item.soft && (rows[item.node] & 1) == 0) return;
+                        legal.push_back(c);
+                        if (softs.empty()) return;
+                        std::vector<bool> truth(softs.size());
+                        for (std::size_t s = 0; s < softs.size(); ++s)
+                            truth[s] = (rows[p.items[softs[s]].node] & 1) != 0;
+                        softTruth.push_back(std::move(truth));
+                    });
     if (legal.empty()) return std::nullopt;
     // Soft items from the highest rank down, each kept while some legal
     // combination still meets it with those kept (18.5.13).
@@ -661,8 +713,10 @@ std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p
     for (std::size_t s = 0; s < softs.size(); ++s)
         applies[softs[s]] = kept[s];
     // How many values of each dist range the combinations left hold.
+    const bool weighed = std::ranges::any_of(
+        p.nodes, [](const auto& n) { return n.kind == Kind::Operation && n.op == CO::Dist; });
     DistShares shares;
-    {
+    if (weighed) {
         std::map<std::pair<std::uint32_t, std::size_t>, std::set<std::uint64_t>> held;
         for (const auto a : alive) {
             evaluate(p, decode(legal[a]), out);
@@ -681,7 +735,7 @@ std::optional<std::vector<std::uint64_t>> chooseExact(const ConstraintProblem& p
     }
     // The weight of each combination: the product of its dist items'.
     std::vector<double> weights(alive.size(), 1.0);
-    for (std::size_t a = 0; a < alive.size(); ++a) {
+    for (std::size_t a = 0; a < alive.size() && weighed; ++a) {
         evaluate(p, decode(legal[alive[a]]), out);
         for (std::size_t i = 0; i < p.items.size(); ++i)
             if (applies[i]) weights[a] *= itemWeight(p, p.items[i].node, out, shares);
@@ -778,22 +832,12 @@ public:
     }
     /// A dist row's subject held by its item at `place` (distHolds).
     sa::Term heldBy(std::uint32_t node, std::size_t place) { return heldBy(p_.nodes[node], place); }
-    /// The variable from a to b in its own order: signed for a signed
-    /// variable without a limit, unsigned otherwise.
-    sa::Term within(std::uint32_t v, std::uint64_t a, std::uint64_t b) {
-        const auto& var = p_.variables[v];
-        const auto le = var.isSigned && var.limit == 0 ? sa::Operator::SignedLessEqual
-                                                       : sa::Operator::UnsignedLessEqual;
-        const auto low = s_.apply(le, std::array{s_.constant(var.width, a), variables_[v]});
-        const auto high = s_.apply(le, std::array{variables_[v], s_.constant(var.width, b)});
-        return s_.apply(sa::Operator::BoolAnd, std::array{low, high});
-    }
-    sa::Term between(std::uint32_t v, std::uint64_t lo, std::uint64_t hi) {
-        const auto w = p_.variables[v].width;
-        const auto low = s_.apply(sa::Operator::UnsignedLessEqual,
-                                  std::array{s_.constant(w, lo), variables_[v]});
-        const auto high = s_.apply(sa::Operator::UnsignedLessEqual,
-                                   std::array{variables_[v], s_.constant(w, hi)});
+    /// The variable from a to b, in signed or unsigned order.
+    sa::Term between(std::uint32_t v, std::uint64_t a, std::uint64_t b, bool isSigned) {
+        const auto width = p_.variables[v].width;
+        const auto le = isSigned ? sa::Operator::SignedLessEqual : sa::Operator::UnsignedLessEqual;
+        const auto low = s_.apply(le, std::array{s_.constant(width, a), variables_[v]});
+        const auto high = s_.apply(le, std::array{variables_[v], s_.constant(width, b)});
         return s_.apply(sa::Operator::BoolAnd, std::array{low, high});
     }
 
@@ -909,28 +953,319 @@ private:
     std::vector<sa::Term> terms_;
 };
 
-}  // namespace
+/// Whether a choice can be completed: whether a combination exists that meets
+/// the hard items, what was required since, the values chosen so far and one
+/// condition more. A combination that is known answers for itself, and so does
+/// one that differs from it in the variable that the condition is about, as
+/// evaluate() counts it. Only what these do not show is asked of the solver,
+/// whose answer gives a new combination. The answers are the solver's own.
+class Completions {
+public:
+    /// A variable from lo to hi in the order of value ^ flip, all of them
+    /// values that it can have.
+    struct Range {
+        std::uint32_t variable = 0;
+        std::uint64_t lo = 0, hi = 0, flip = 0;
+    };
+    using Held = HeldItem;
+    /// The item of a row that holds.
+    struct Row {
+        std::uint32_t node = 0;
+    };
+    using Condition = std::variant<std::monostate, Range, Held, Row>;
 
-SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
-                              solver_adapter::Solver& solver) {
+    /// `bounds` are those of the hard items.
+    Completions(const ConstraintProblem& p, sa::Solver* solver, const ConstraintReaders& readers,
+                const ConstraintBounds& bounds)
+        : p_(p), solver_(solver), readers_(readers), all_(bounds), here_(bounds) {}
+
+    /// Nothing when the solver gave up.
+    std::optional<bool> can(const Condition& c) { return exists(c, chosen_, here_); }
+    /// The same without the values chosen so far.
+    std::optional<bool> legal(const Condition& c = {}) { return exists(c, {}, all_); }
+    void require(const Condition& c) {
+        std::erase_if(known_, [&](const Known& k) { return !holds(k, c); });
+        required_.push_back(c);
+        hold(all_, c);
+        hold(here_, c);
+        if (asked_) asked_->problem->require(term(*asked_, c));
+    }
+    void choose(std::uint32_t variable, std::uint64_t value) {
+        std::erase_if(known_, [&](const Known& k) { return k.values[variable] != value; });
+        chosen_.push_back({variable, value});
+        here_.restrict(variable, {value, value});
+    }
+    bool nothingChosen() const { return chosen_.empty(); }
+
+private:
+    struct Known {
+        std::vector<std::uint64_t> values;  ///< Of the variables.
+        std::vector<std::uint64_t> nodes;
+    };
+    struct Chosen {
+        std::uint32_t variable = 0;
+        std::uint64_t value = 0;
+    };
+    struct Asked {
+        std::unique_ptr<sa::BitVectorProblem> problem;
+        Terms terms;
+    };
+    static constexpr std::size_t kKept = 16;
+    static constexpr std::size_t kGuessed = 4;  ///< So many are changed for a guess.
+    /// Up to this, counting with ranges costs less than a question.
+    static constexpr std::size_t kQuickWork = 100'000;
+
+    static void hold(ConstraintBounds& bounds, const Condition& c) {
+        if (const auto* range = std::get_if<Range>(&c))
+            bounds.restrict(range->variable, {range->lo ^ range->flip, range->hi ^ range->flip});
+        if (const auto* held = std::get_if<Held>(&c)) bounds.require(*held);
+        if (const auto* row = std::get_if<Row>(&c)) bounds.require(row->node);
+    }
+
+    std::optional<bool> exists(const Condition& c, std::span<const Chosen> chosen,
+                               ConstraintBounds& bounds) {
+        if (std::ranges::any_of(known_, [&](const Known& k) { return holds(k, c); })) return true;
+        if (const auto* range = std::get_if<Range>(&c);
+            range != nullptr &&
+            !bounds.possible(range->variable, {range->lo ^ range->flip, range->hi ^ range->flip}))
+            return false;
+        if (guess(c)) return true;
+        if (readers_.work() <= kQuickWork) {
+            auto left = bounds;
+            hold(left, c);
+            if (!left.shrink()) return false;
+            if (const auto found = tryAll(c, left)) return found;
+            if (adapt(c, std::move(left))) return true;
+        }
+        return ask(c, chosen);
+    }
+
+    bool holds(const Known& k, const Condition& c) const {
+        if (const auto* range = std::get_if<Range>(&c)) {
+            const auto key = k.values[range->variable] ^ range->flip;
+            return key >= range->lo && key <= range->hi;
+        }
+        if (const auto* held = std::get_if<Held>(&c))
+            return distHolds(p_, p_.nodes[held->node], held->place, k.nodes);
+        if (const auto* row = std::get_if<Row>(&c)) return k.nodes[row->node] == 1;
+        return true;
+    }
+
+    /// Whether values that the variables can have meet all that is required
+    /// and the condition; then they are known.
+    bool learn(std::vector<std::uint64_t> values, const Condition& c = {}) {
+        Known k{std::move(values), {}};
+        evaluate(p_, k.values, k.nodes);
+        for (const auto& item : p_.items)
+            if (!item.soft && k.nodes[item.node] != 1) return false;
+        if (!holds(k, c) ||
+            !std::ranges::all_of(required_, [&](const Condition& of) { return holds(k, of); }))
+            return false;
+        // What was found without the choices may not meet them.
+        if (std::ranges::all_of(
+                chosen_, [&](const Chosen& of) { return k.values[of.variable] == of.value; }))
+            keep(std::move(k));
+        return true;
+    }
+
+    /// Whether a known combination with another value of the variable meets
+    /// all that is required and the condition; then it is known.
+    bool change(Known& of, const Range& range, std::uint64_t key) {
+        const auto v = range.variable;
+        const auto value = (key ^ range.flip) & mask(p_.variables[v].width);
+        // In place, and back again: a copy of all rows costs more.
+        const auto& rows = readers_.of(v);
+        const auto old = std::exchange(of.values[v], value);
+        saved_.clear();
+        for (const auto row : rows) {
+            saved_.push_back(of.nodes[row]);
+            of.nodes[row] =
+                p_.nodes[row].kind == Kind::Variable ? value : evaluateNode(p_, row, of.nodes);
+        }
+        const bool solves =
+            std::ranges::all_of(itemsOf(v),
+                                [&](auto i) { return of.nodes[p_.items[i].node] == 1; }) &&
+            std::ranges::all_of(required_, [&](const Condition& c) { return holds(of, c); });
+        auto found = solves ? std::optional{of} : std::nullopt;
+        of.values[v] = old;
+        for (std::size_t k = 0; k < rows.size(); ++k)
+            of.nodes[rows[k]] = saved_[k];
+        if (found) keep(std::move(*found));
+        return solves;
+    }
+    /// The hard items that read a variable.
+    const std::vector<std::size_t>& itemsOf(std::uint32_t v) {
+        if (itemsOf_.empty()) {
+            itemsOf_.resize(p_.variables.size());
+            for (std::uint32_t of = 0; of < itemsOf_.size(); ++of)
+                for (std::size_t i = 0; i < p_.items.size(); ++i)
+                    if (!p_.items[i].soft &&
+                        std::ranges::binary_search(readers_.of(of), p_.items[i].node))
+                        itemsOf_[of].push_back(i);
+        }
+        return itemsOf_[v];
+    }
+    void keep(Known k) {
+        if (known_.size() == kKept) known_.erase(known_.begin());
+        known_.push_back(std::move(k));
+    }
+
+    bool guess(const Condition& c) {
+        if (std::holds_alternative<std::monostate>(c))
+            return learn(std::vector<std::uint64_t>(p_.variables.size(), 0));
+        const auto* range = std::get_if<Range>(&c);
+        if (range == nullptr) return false;
+        // What is known has the values chosen so far, which stay.
+        for (const auto& of : chosen_)
+            if (of.variable == range->variable) return false;
+        const auto last = range->hi - range->lo;
+        for (std::size_t back = 1; back <= std::min(known_.size(), kGuessed); ++back) {
+            auto& from = known_[known_.size() - back];
+            // The value as far from the first one, modulo the range's size:
+            // of a half, the one with the same bits below.
+            const auto away = (from.values[range->variable] ^ range->flip) - range->lo;
+            for (const auto key :
+                 {range->lo + (last == ~std::uint64_t{0} ? away : away % (last + 1)), range->lo,
+                  range->hi})
+                if (change(from, *range, key)) return true;
+        }
+        return false;
+    }
+
+    /// A known combination, or the first one that `left` leaves, whose
+    /// variables move as little as the ranges ask for once the condition
+    /// holds: those that a sum or an order ties together give way one after
+    /// the other.
+    bool adapt(const Condition& c, ConstraintBounds left) {
+        std::vector<std::uint64_t> values;
+        std::uint64_t moved = 0;
+        for (std::uint32_t v = 0; v < p_.variables.size(); ++v) {
+            const auto& keys = left.keys(v);
+            if (keys.lo == keys.hi) {
+                values.push_back(keys.lo ^ keys.flip);
+                continue;
+            }
+            const auto key =
+                known_.empty() ? keys.lo
+                               : std::clamp(known_.back().values[v] ^ keys.flip, keys.lo, keys.hi);
+            const auto fits = [&](std::uint64_t of) {
+                return left.possible(v, {of ^ keys.flip, of ^ keys.flip});
+            };
+            auto found = fits(key) ? std::optional{key} : std::nullopt;
+            const auto near = [&](std::uint64_t step) {
+                if (!found && keys.hi - key >= step && fits(key + step)) found = key + step;
+                if (!found && key - keys.lo >= step && fits(key - step)) found = key - step;
+            };
+            // As far as the variable before it moved, or one more; then each
+            // place near it, and some further away.
+            if (!found && moved != 0) near(moved);
+            if (!found) near(moved + 1);
+            for (std::uint64_t step = 1; !found && step <= keys.hi - keys.lo;
+                 step += step < 64 ? 1 : step) {
+                near(step);
+                if (step > (keys.hi - keys.lo) / 2) break;
+            }
+            if (!found) {
+                if (!left.shrink(v)) return false;
+                found = std::clamp(key, keys.lo, keys.hi);
+            }
+            if (*found != key) moved = std::max(*found, key) - std::min(*found, key);
+            values.push_back(*found ^ keys.flip);
+            left.restrict(v, {values[v], values[v]});
+        }
+        return learn(std::move(values), c);
+    }
+
+    /// The answer from the combinations of the values that `left` leaves the
+    /// variables: from the first and the last one, or from all of them when
+    /// they are few; otherwise nothing.
+    std::optional<bool> tryAll(const Condition& c, const ConstraintBounds& left) {
+        // As much work as a question at most.
+        const auto most = std::clamp<std::uint64_t>(50'000 / (p_.nodes.size() + 1), 1, 256);
+        std::vector<std::uint64_t> first, last;
+        std::uint64_t all = 1;
+        for (std::uint32_t v = 0; v < p_.variables.size(); ++v) {
+            const auto& keys = left.keys(v);
+            first.push_back(keys.lo ^ keys.flip);
+            last.push_back(keys.hi ^ keys.flip);
+            all = keys.hi - keys.lo >= most || all > most ? most + 1 : all * keys.size();
+        }
+        if (learn(std::move(first), c) || learn(std::move(last), c)) return true;
+        if (all > most) return {};
+        for (std::uint64_t at = 1; at + 1 < all; ++at) {
+            std::vector<std::uint64_t> values;
+            auto rest = at;
+            for (std::uint32_t v = 0; v < p_.variables.size(); ++v) {
+                const auto& keys = left.keys(v);
+                values.push_back((keys.lo + rest % keys.size()) ^ keys.flip);
+                rest /= keys.size();
+            }
+            if (learn(std::move(values), c)) return true;
+        }
+        return false;
+    }
+
+    std::optional<bool> ask(const Condition& c, std::span<const Chosen> chosen) {
+        if (!asked_) make();
+        if (!asked_) return {};
+        auto& [problem, terms] = *asked_;
+        std::vector<sa::Assignment> given;
+        given.reserve(chosen.size());
+        for (const auto& of : chosen)
+            given.push_back({terms.variable(of.variable), of.value});
+        std::vector<sa::Term> conditions;
+        if (!std::holds_alternative<std::monostate>(c)) conditions.push_back(term(*asked_, c));
+        const auto answer = problem->check(given, conditions);
+        if (answer == sa::Answer::Unknown || problem->failed()) return {};
+        if (answer == sa::Answer::Unsatisfiable) return false;
+        std::vector<std::uint64_t> values(p_.variables.size());
+        for (std::uint32_t v = 0; v < p_.variables.size(); ++v)
+            values[v] = problem->value(terms.variable(v)).value_or(0);
+        learn(std::move(values));
+        return true;
+    }
+
+    /// The solver's form of the problem, with all that is required so far.
+    void make() {
+        auto problem = solver_ != nullptr ? solver_->problem() : nullptr;
+        if (!problem) return;
+        Terms terms(p_, *problem);
+        asked_ = std::make_unique<Asked>(std::move(problem), std::move(terms));
+        for (std::uint32_t v = 0; v < p_.variables.size(); ++v)
+            if (p_.variables[v].limit != 0)
+                asked_->problem->require(term(*asked_, Range{v, 0, p_.variables[v].limit - 1, 0}));
+        for (const auto& item : p_.items)
+            if (!item.soft) asked_->problem->require(asked_->terms.condition(item.node));
+        for (const auto& c : required_)
+            asked_->problem->require(term(*asked_, c));
+    }
+
+    static sa::Term term(Asked& of, const Condition& c) {
+        if (const auto* range = std::get_if<Range>(&c))
+            return of.terms.between(range->variable, range->lo ^ range->flip,
+                                    range->hi ^ range->flip, range->flip != 0);
+        if (const auto* held = std::get_if<Held>(&c))
+            return of.terms.heldBy(held->node, held->place);
+        return of.terms.condition(std::get<Row>(c).node);
+    }
+
+    const ConstraintProblem& p_;
+    sa::Solver* solver_;
+    const ConstraintReaders& readers_;
+    ConstraintBounds all_;          ///< Without the values chosen so far.
+    ConstraintBounds here_;         ///< With them.
+    std::unique_ptr<Asked> asked_;  ///< None before the first question to the solver.
+    std::vector<Known> known_;
+    std::vector<std::uint64_t> saved_;
+    std::vector<std::vector<std::size_t>> itemsOf_;
+    std::vector<Condition> required_;
+    std::vector<Chosen> chosen_;
+};
+
+SolverChoice chooseCompletable(const ConstraintProblem& p, kernel::Rng& rng, Completions& s) {
+    using Range = Completions::Range;
     SolverChoice result;
-    auto problem = solver.problem();
-    if (!problem) return result;
-    auto& s = *problem;
-    Terms terms(p, s);
-    for (std::uint32_t v = 0; v < p.variables.size(); ++v)
-        if (p.variables[v].limit != 0) s.require(terms.between(v, 0, p.variables[v].limit - 1));
-    for (const auto& item : p.items)
-        if (!item.soft) s.require(terms.condition(item.node));
-    const auto answer = [&](sa::Answer a) {
-        return a == sa::Answer::Unknown || s.failed() ? std::optional<bool>{}
-                                                      : std::optional{a == sa::Answer::Satisfiable};
-    };
-    std::vector<sa::Assignment> chosen;
-    const auto can = [&](std::span<const sa::Term> conditions) {
-        return answer(s.check(chosen, conditions));
-    };
-    const auto first = can({});
+    const auto first = s.legal();
     if (!first) return result;
     if (!*first) {
         result.status = SolverChoice::Status::Contradiction;
@@ -945,11 +1280,11 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
     });
     std::vector<bool> kept(p.items.size(), false);
     for (const auto i : softs) {
-        const auto c = terms.condition(p.items[i].node);
-        const auto ok = can(std::array{c});
+        const Completions::Row holds{p.items[i].node};
+        const auto ok = s.can(holds);
         if (!ok) return result;
         if (*ok) {
-            s.require(c);
+            s.require(holds);
             kept[i] = true;
         }
     }
@@ -969,29 +1304,28 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
         std::uint64_t lo = 0, hi = p.variables[v].limit != 0 ? p.variables[v].limit - 1 : top;
         if (auto* cycle = p.variables[v].cycle) {
             if (width > 8) {
-                const auto x = searchCyclic(*cycle, width, chosen.empty(), rng, [&](auto value) {
-                    return can(std::array{terms.between(v, value, value)});
+                const auto x = searchCyclic(*cycle, width, s.nothingChosen(), rng, [&](auto value) {
+                    return s.can(Range{v, value, value});
                 });
                 if (!x) return result;
                 result.values[v] = *x;
-                chosen.push_back({terms.variable(v), *x});
+                s.choose(v, *x);
                 continue;
             }
             CycleMask domain(cycleWords(width), 0), possible = domain;
             for (std::uint64_t x = 0; x <= hi; ++x) {
-                const std::array test{terms.between(v, x, x)};
-                const auto legal = answer(s.check({}, test));
+                const auto legal = s.legal(Range{v, x, x});
                 if (!legal) return result;
                 if (!*legal) continue;
                 includeValue(domain, x);
-                const auto allowed = chosen.empty() ? legal : can(test);
+                const auto allowed = s.nothingChosen() ? legal : s.can(Range{v, x, x});
                 if (!allowed) return result;
                 if (*allowed) includeValue(possible, x);
             }
             if (possible == CycleMask(possible.size(), 0)) return result;
             const auto x = chooseCyclic(*cycle, domain, possible, rng);
             result.values[v] = x;
-            chosen.push_back({terms.variable(v), x});
+            s.choose(v, x);
             continue;
         }
         // A dist item whose subject is the variable (through extensions):
@@ -1011,7 +1345,7 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
             for (std::size_t k = 1, at = 0; k + 2 < n.operands.size(); k += 3, ++at) {
                 const auto a = values[n.operands[k]], b = values[n.operands[k + 1]];
                 if (less(b, a, subject.width, subject.isSigned)) continue;
-                const auto ok = can(std::array{terms.heldBy(item.node, at)});
+                const auto ok = s.can(Completions::Held{item.node, at});
                 if (!ok) return result;
                 if (!*ok) continue;
                 const double w = static_cast<double>(values[n.operands[k + 2]]);
@@ -1025,7 +1359,7 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
             }
             if (!ranges.empty()) {
                 const auto picked = ranges[chooseWeighted(rng, weights)];
-                s.require(terms.heldBy(item.node, picked));
+                s.require(Completions::Held{item.node, picked});
                 // The variable's own unsigned order is the range's.
                 if (subject.kind == Kind::Variable && !subject.isSigned) {
                     lo = values[n.operands[1 + 3 * picked]];
@@ -1038,10 +1372,7 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
         // a completable value, choose between two such with one random bit,
         // until one value is left (UNSPECIFIED_BEHAVIOR.md K7, beyond the
         // bound: every completable value can be chosen, not each alike).
-        const auto exists = [&](std::uint64_t a, std::uint64_t b) {
-            return can(std::array{terms.between(v, a, b)});
-        };
-        std::optional<std::uint64_t> value;
+        const auto exists = [&](std::uint64_t a, std::uint64_t b) { return s.can(Range{v, a, b}); };
         while (lo < hi) {
             const auto mid = lo + (hi - lo) / 2;
             const auto left = exists(lo, mid);
@@ -1055,30 +1386,16 @@ SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
             else
                 hi = mid;
         }
-        value = lo;
-        result.values[v] = *value & top;
-        chosen.push_back({terms.variable(v), result.values[v]});
+        result.values[v] = lo;
+        s.choose(v, lo);
     }
     result.status = SolverChoice::Status::Chosen;
     return result;
 }
 
-NarrowedRanges narrowRanges(const ConstraintProblem& p, solver_adapter::Solver& solver,
-                            std::uint64_t bound) {
+NarrowedRanges narrow(const ConstraintProblem& p, Completions& s, std::uint64_t bound) {
     NarrowedRanges result;
-    auto problem = solver.problem();
-    if (!problem) return result;
-    auto& s = *problem;
-    Terms terms(p, s);
-    for (std::uint32_t v = 0; v < p.variables.size(); ++v)
-        if (p.variables[v].limit != 0) s.require(terms.between(v, 0, p.variables[v].limit - 1));
-    for (const auto& item : p.items)
-        if (!item.soft) s.require(terms.condition(item.node));
-    const auto answer = [&](sa::Answer a) {
-        return a == sa::Answer::Unknown || s.failed() ? std::optional<bool>{}
-                                                      : std::optional{a == sa::Answer::Satisfiable};
-    };
-    const auto first = answer(s.check({}, {}));
+    const auto first = s.legal();
     if (!first) return result;
     if (!*first) {
         result.status = NarrowedRanges::Status::Contradiction;
@@ -1094,7 +1411,7 @@ NarrowedRanges narrowRanges(const ConstraintProblem& p, solver_adapter::Solver& 
         const std::uint64_t top = var.limit != 0 ? var.limit - 1 : mask(var.width);
         std::optional<bool> failed;
         const auto exists = [&](std::uint64_t a, std::uint64_t b) {
-            const auto found = answer(s.check({}, std::array{terms.within(v, a ^ flip, b ^ flip)}));
+            const auto found = s.can(Completions::Range{v, a, b, flip});
             if (!found) failed = true;
             return found.value_or(false);
         };
@@ -1133,6 +1450,25 @@ NarrowedRanges narrowRanges(const ConstraintProblem& p, solver_adapter::Solver& 
     }
     result.status = NarrowedRanges::Status::Narrowed;
     return result;
+}
+}  // namespace
+
+SolverChoice chooseWithSolver(const ConstraintProblem& p, kernel::Rng& rng,
+                              solver_adapter::Solver& solver) {
+    const ConstraintReaders readers(p);
+    ConstraintBounds bounds(p, readers);
+    if (!bounds.shrink()) return {SolverChoice::Status::Contradiction, {}};
+    Completions s(p, &solver, readers, bounds);
+    return chooseCompletable(p, rng, s);
+}
+
+NarrowedRanges narrowRanges(const ConstraintProblem& p, solver_adapter::Solver& solver,
+                            std::uint64_t bound) {
+    const ConstraintReaders readers(p);
+    ConstraintBounds bounds(p, readers);
+    if (!bounds.shrink()) return {NarrowedRanges::Status::Contradiction, {}, {}};
+    Completions s(p, &solver, readers, bounds);
+    return narrow(p, s, bound);
 }
 
 namespace {
@@ -1334,6 +1670,17 @@ Partition partition(const ConstraintProblem& p) {
     return result;
 }
 
+/// Fewer combinations than this are tried at once.
+constexpr std::uint64_t kQuickCombinations = 64;
+
+/// How many combinations the bounds leave, at most 2^64 - 1.
+std::uint64_t boxed(const ConstraintProblem& p, const ConstraintBounds& bounds) {
+    auto box = p;
+    for (std::uint32_t v = 0; v < box.variables.size(); ++v)
+        box.variables[v].limit = bounds.keys(v).size();
+    return combinations(box);
+}
+
 }  // namespace
 
 void bindCycles(const ConstraintProblem& p, std::span<const std::optional<std::uint64_t>> given) {
@@ -1385,26 +1732,46 @@ Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solv
         if (members.empty()) continue;
         const auto sub = part(p, g, nodeNumbers, variableNumbers);
         std::vector<std::uint64_t> chosen;
-        if (combinations(sub) <= exactCombinations) {
-            const auto exact = chooseExact(sub, rng);
+        const auto all = combinations(sub);
+        const ConstraintReaders readers(sub);
+        ConstraintBounds bounds(sub, readers);
+        if (all > kQuickCombinations && !bounds.shrink()) {
+            result.status = Choice::Status::Contradiction;
+            return result;
+        }
+        // The exact choice over what the bounds leave: the same combinations
+        // in the same order, and so the same choice.
+        if (all <= exactCombinations || boxed(sub, bounds) <= exactCombinations) {
+            auto box = sub;
+            std::vector<std::uint64_t> least(box.variables.size(), 0);
+            for (std::uint32_t v = 0; v < box.variables.size(); ++v) {
+                const auto& keys = bounds.keys(v);
+                const auto lo = keys.lo ^ keys.flip, hi = keys.hi ^ keys.flip;
+                // Within the bound values are counted from 0 on, also those
+                // of a signed variable.
+                if ((all <= exactCombinations && lo > hi) || keys.size() == 0) continue;
+                least[v] = lo;
+                box.variables[v].limit = keys.size();
+            }
+            const auto exact = chooseExact(box, rng, least);
             if (!exact) {
                 result.status = Choice::Status::Contradiction;
                 return result;
             }
             chosen = *exact;
-        } else if (solver == nullptr) {
-            result.status = Choice::Status::NoSolver;
-            return result;
         } else {
             // Beyond the bound, the ranges the legal combinations span; the
             // exact choice over them when they are few enough (K7).
-            const auto narrowed = narrowRanges(sub, *solver, exactCombinations);
+            const auto unknown =
+                solver == nullptr ? Choice::Status::NoSolver : Choice::Status::Unknown;
+            Completions completions(sub, solver, readers, bounds);
+            const auto narrowed = narrow(sub, completions, exactCombinations);
             if (narrowed.status == NarrowedRanges::Status::Contradiction) {
                 result.status = Choice::Status::Contradiction;
                 return result;
             }
             if (narrowed.status == NarrowedRanges::Status::Unknown) {
-                result.status = Choice::Status::Unknown;
+                result.status = unknown;
                 return result;
             }
             if (narrowed.status == NarrowedRanges::Status::Narrowed) {
@@ -1420,11 +1787,11 @@ Choice choose(const ConstraintProblem& p, kernel::Rng& rng, solver_adapter::Solv
                     result.values[members[k]] = (*exact)[k];
                 continue;
             }
-            auto solved = chooseWithSolver(sub, rng, *solver);
+            auto solved = chooseCompletable(sub, rng, completions);
             if (solved.status != SolverChoice::Status::Chosen) {
                 result.status = solved.status == SolverChoice::Status::Contradiction
                                     ? Choice::Status::Contradiction
-                                    : Choice::Status::Unknown;
+                                    : unknown;
                 return result;
             }
             chosen = std::move(solved.values);

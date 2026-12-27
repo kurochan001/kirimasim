@@ -10,13 +10,17 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <set>
+#include <utility>
 #include <vector>
 
 #include "constraint_problem.h"
 #include "kirimasim/solver_adapter/bitvector.h"
+#include "random_constraint_problem.h"
 
 namespace {
 using kirimasim::kernel::Rng;
@@ -216,6 +220,190 @@ TEST(SolverChoice, ExactChoiceOverNarrowedRanges) {
     }
     EXPECT_EQ(seen, (std::set<std::uint64_t>{0xfffffffcU, 0xfffffffdU, 0xfffffffeU, 0xffffffffU, 1,
                                              2, 3}));
+}
+
+}  // namespace
+
+namespace {
+
+// The method of K7 beyond the bound on a list of all combinations: soft items
+// from the highest rank down, then each variable by a random descent. For
+// problems without dist, whose variables are chosen in the order `order`.
+SolverChoice listed(const RandomProblem& random, Rng& rng,
+                    const std::vector<std::uint32_t>& order) {
+    const auto& p = random.p;
+    std::vector<std::vector<std::uint64_t>> left;
+    std::vector<std::uint64_t> rows;
+    const auto holds = [&](const auto& values, const auto& item) {
+        evaluate(p, values, rows);
+        return (rows[item.node] & 1) != 0;
+    };
+    random.combinations([&](const auto& values) {
+        if (std::ranges::all_of(p.items, [&](const auto& i) { return i.soft || holds(values, i); }))
+            left.push_back(values);
+    });
+    SolverChoice result;
+    result.status = SolverChoice::Status::Contradiction;
+    if (left.empty()) return result;
+    auto softs = p.items;
+    std::erase_if(softs, [](const auto& item) { return !item.soft; });
+    std::ranges::stable_sort(softs, [](const auto& a, const auto& b) { return a.rank > b.rank; });
+    for (const auto& item : softs) {
+        auto kept = left;
+        std::erase_if(kept, [&](const auto& values) { return !holds(values, item); });
+        if (!kept.empty()) left = std::move(kept);
+    }
+    for (const auto v : order) {
+        const auto& of = p.variables[v];
+        std::uint64_t lo = 0;
+        std::uint64_t hi = (of.limit != 0 ? of.limit : std::uint64_t{1} << of.width) - 1;
+        while (lo < hi) {
+            const auto mid = lo + (hi - lo) / 2;
+            const auto any = [&](std::uint64_t a, std::uint64_t b) {
+                return std::ranges::any_of(
+                    left, [&](const auto& values) { return values[v] >= a && values[v] <= b; });
+            };
+            const bool lower = any(lo, mid), upper = any(mid + 1, hi);
+            if (lower && upper ? (rng.next() >> 63) != 0 : upper)
+                lo = mid + 1;
+            else
+                hi = mid;
+        }
+        std::erase_if(left, [&](const auto& values) { return values[v] != lo; });
+    }
+    result.status = SolverChoice::Status::Chosen;
+    result.values = left.front();
+    return result;
+}
+
+// What is known of a problem answers most questions in place of the solver,
+// and the values stay those of the method (K7).
+class Counted final : public sa::Solver {
+public:
+    explicit Counted(std::unique_ptr<sa::Solver> solver = nullptr) : solver_(std::move(solver)) {}
+    std::unique_ptr<sa::BitVectorProblem> problem() override {
+        ++problems;
+        return solver_ != nullptr ? solver_->problem() : nullptr;
+    }
+    std::uint64_t problems = 0;
+
+private:
+    std::unique_ptr<sa::Solver> solver_;
+};
+
+TEST(SolverChoice, TheValuesAreThoseOfTheMethod) {
+    Counted solver(sa::makeSolver({}));
+    std::uint64_t chosen = 0;
+    for (std::uint64_t seed = 0; seed < 1500; ++seed) {
+        RandomProblem random(seed, 5);
+        if (seed % 2 != 0) random.tie();
+        const auto& p = random.p;
+        if (std::ranges::any_of(p.items,
+                                [&](const auto& i) { return p.nodes[i.node].op == CO::Dist; }))
+            continue;
+        std::vector<std::uint32_t> order;
+        for (const auto& [first, after] : p.orders)
+            order.insert(order.end(), {first, after});
+        for (std::uint32_t v = 0; v < p.variables.size(); ++v)
+            if (std::ranges::find(order, v) == order.end()) order.push_back(v);
+        Rng one{seed}, other{seed};
+        const auto expected = listed(random, one, order);
+        const auto got = chooseWithSolver(p, other, solver);
+        ASSERT_EQ(got.status, expected.status) << "seed " << seed;
+        ASSERT_EQ(got.values, expected.values) << "seed " << seed;
+        ASSERT_EQ(one.next(), other.next()) << "seed " << seed;
+        chosen += got.status == SolverChoice::Status::Chosen;
+    }
+    EXPECT_GT(chosen, 500U);
+    EXPECT_GT(solver.problems, 50U);  // Some are left to the solver.
+}
+
+// Ranges say nothing about the lower bits of a product: the solver has to
+// know the values chosen so far, the limits of the variables and what was
+// kept before its first question.
+TEST(SolverChoice, TheSolverKnowsWhatHoldsAlready) {
+    Counted solver(sa::makeSolver({}));
+    Rng rng{99};
+    std::set<std::vector<std::uint64_t>> seen;
+    for (const std::uint64_t product : {21U * 5 * 7, 49U * 63 * 61, 33U * 32 * 48, 40U * 50 * 9}) {
+        Builder b;
+        const auto x = b.variable(6), y = b.variable(6), z = b.variable(6);
+        b.p.variables[2].limit = 50;
+        const auto wide = [&](std::uint32_t of) { return b.op(CO::ZeroExtend, 12, {of}); };
+        const auto both = b.op(CO::Mul, 12, {wide(x), wide(y)});
+        b.require(
+            b.op(CO::Eq, 1, {b.op(CO::Mul, 12, {both, wide(z)}), b.constant(12, product & 0xfff)}));
+        b.require(b.op(CO::Gt, 1, {z, b.constant(6, 20)}), true, 1);  // Soft, and it can hold.
+        for (int i = 0; i < 4; ++i) {
+            const auto v = choose(b.p, rng, solver);
+            ASSERT_EQ(v.size(), 3U);
+            EXPECT_EQ((v[0] * v[1] * v[2]) & 0xfff, product & 0xfff);
+            EXPECT_LT(v[2], 50U);
+            EXPECT_GT(v[2], 20U);
+            seen.insert(v);
+        }
+    }
+    EXPECT_GT(seen.size(), 8U);
+    EXPECT_GT(solver.problems, 12U);
+}
+
+// The constraints of usual test benches need no question: this solver has no
+// answer to any.
+TEST(SolverChoice, UsualConstraintsAreAnsweredWithoutTheSolver) {
+    Counted none;
+    Rng rng{27};
+    const auto solved = [&](const Builder& b) {
+        for (int i = 0; i < 20; ++i) {
+            const auto c = choose(b.p, rng, &none);
+            std::vector<std::uint64_t> rows;
+            if (c.status != Choice::Status::Chosen) return false;
+            evaluate(b.p, c.values, rows);
+            for (const auto& item : b.p.items)
+                if (!item.soft && rows[item.node] != 1) return false;
+        }
+        return none.problems == 0;
+    };
+    // a[1:0] == 0
+    Builder aligned;
+    const auto a = aligned.variable(32);
+    aligned.require(
+        aligned.op(CO::Eq, 1, {aligned.op(CO::Extract, 2, {a}), aligned.constant(2, 0)}));
+    EXPECT_TRUE(solved(aligned));
+    // An address, a length and a size: addr % (1 << size) == 0, the end below
+    // a limit, len in [1:64].
+    Builder packet;
+    const auto address = packet.variable(32), length = packet.variable(8),
+               size = packet.variable(3);
+    const auto bytes = packet.op(CO::Shl, 32, {packet.constant(32, 1), size});
+    packet.require(
+        packet.op(CO::Eq, 1, {packet.op(CO::Mod, 32, {address, bytes}), packet.constant(32, 0)}));
+    packet.require(packet.op(CO::Le, 1, {size, packet.constant(3, 3)}));
+    packet.require(
+        packet.op(CO::Inside, 1, {length, packet.constant(8, 1), packet.constant(8, 64)}));
+    const auto end = packet.op(CO::Add, 32, {address, packet.op(CO::ZeroExtend, 32, {length})});
+    packet.require(packet.op(CO::Lt, 1, {end, packet.constant(32, 0x10000000)}));
+    EXPECT_TRUE(solved(packet));
+    // Numbers in rising order, all different ones, and ones with a given sum.
+    Builder rising, different, sum;
+    std::vector<std::uint32_t> r, d, s;
+    for (int i = 0; i < 12; ++i) {
+        r.push_back(rising.variable(32, true));
+        d.push_back(different.variable(8));
+        s.push_back(sum.variable(8));
+        rising.require(
+            rising.op(CO::Inside, 1,
+                      {r[i], rising.constant(32, 0, true), rising.constant(32, 100000, true)}));
+        if (i > 0) rising.require(rising.op(CO::Lt, 1, {r[i - 1], r[i]}));
+        for (int k = 0; k < i; ++k)
+            different.require(different.op(CO::Ne, 1, {d[k], d[i]}));
+    }
+    EXPECT_TRUE(solved(rising));
+    EXPECT_TRUE(solved(different));
+    auto total = sum.op(CO::ZeroExtend, 16, {s[0]});
+    for (int i = 1; i < 12; ++i)
+        total = sum.op(CO::Add, 16, {total, sum.op(CO::ZeroExtend, 16, {s[i]})});
+    sum.require(sum.op(CO::Eq, 1, {total, sum.constant(16, 1500)}));
+    EXPECT_TRUE(solved(sum));
 }
 
 }  // namespace

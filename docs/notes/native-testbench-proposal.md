@@ -9,7 +9,7 @@ Date: 2026-12-27. Base `df62559e1`. Status: **proposed, not approved.** Only the
 - **Goal:** run the busy bodies of a test bench as generated C++ (tier 2), so that the whole run takes less time. The results stay those of the VM.
 - **What is missing:** class methods and the 142 operations without native code, among them objects, queues, strings and formatting.
 - **What a first look says:** native code can shorten a class-based test bench by a factor of about 1.5 to 3 at most, because a third to two thirds of its time is in the kernel, which generated code calls too.
-- **What is slower than all of that:** one `randomize()` with a constraint on a 32-bit variable takes about 3 ms. That is not a matter of native code. It deserves its own proposal, before M1.
+- **What is slower than all of that:** one `randomize()` with a constraint on a 32-bit variable takes about 3 ms. That is not a matter of native code. It has since been done apart from this proposal (see "The solver" below).
 
 ## What runs in native code today
 
@@ -48,6 +48,8 @@ One small test bench, with one part switched on at a time, ran on an Apple M5 Ma
 The last column assumes that the interpreter's share falls to nothing. The real gain is smaller.
 
 **The solver.** With `addr[1:0] == 0` on a 32-bit `addr`, 500 calls take 1.6 s. With a constraint on a 4-bit variable alone they take no measurable time. Above 16 constrained random bits a call goes to Z3, makes a new Z3 context, and asks it again and again while it chooses the value. Version 0.7.4 behaves the same.
+
+*Since then (same day, on `main`, not released):* most questions are answered without Z3, one Z3 context serves the whole run, and the values for a seed stay the same ([SPEEDUPS](../SPEEDUPS.md#random-values)). The 1,000 calls of the table take 0.01 s instead of 3.57 s.
 
 **UVM.** Running `SpiSimpleFd64BitsTest` of `spi_avip` from saved SIR takes 0.34 s on the VM and 0.59 s with `--tier=native`: building the native code costs more than it saves. The VM runs 7.8 million instructions, 6.7 million of them also in the base test, which sends nothing. The design has 10,215 subroutines, so generating all of them is out of the question.
 
@@ -109,7 +111,7 @@ The choice of busy subroutines is in M1, not at the end, because of the 10,215 s
 
 1. **Approve M0,** the measurement alone? Recommended: yes.
 2. **Phase number.** Recommended: P18, the first free one. The README gets its row with the approval.
-3. **The solver.** Should `randomize()` above 16 bits get its own proposal now, ahead of M1? Recommended: yes. Keeping one Z3 context, and choosing values without Z3 where the constraint allows it, are the first ideas. The values for a given seed should stay the same.
+3. **The solver.** Should `randomize()` above 16 bits be made faster now, ahead of M1? Done without waiting, under the maintainer's standing approval of recommendations: the values for a seed stay the same ([RANDOMIZE_SPEC](../spec/RANDOMIZE_SPEC.md#questions-answered-without-the-solver)). Nothing is left to decide here, unless the maintainer wants it changed.
 4. **The conditions to go on after M0** (half of the time, 200 subroutines for 80%). Recommended: as in the table, and to be reviewed with the results.
 
 ## Not confirmed

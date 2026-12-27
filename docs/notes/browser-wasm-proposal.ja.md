@@ -53,7 +53,7 @@ Web ページのボタンを押すと、kirimasim がそのページの中で UV
 | slang が使う `std::filesystem` | Zig は WASI 向けで省いているので、手作業で有効にした | 同じくツールチェーンの選択で決まる |
 | FST | 空の関数 | 最初は入れない |
 | DPI-C（libffi と `dlopen`） | 無効。UVM は `UVM_NO_DPI` で実行 | 最初は無効。後で、UVM の関数だけを libffi なしで `vm::DpiImports` につなぐことはできる |
-| Z3 | 無効。キットの制約は K7 の範囲に収まり、ソルバーが要らない（RANDOMIZE_SPEC.md） | 最初は無効。範囲を超える呼び出しは `kirima-randomize-no-solver` で終わる |
+| Z3 | 無効。キットの制約は K7 の範囲に収まり、ソルバーが要らない（RANDOMIZE_SPEC.md） | 最初は無効。ソルバーの要る呼び出しは `kirima-randomize-no-solver` で終わる |
 
 利用者が出会う制限も 2 つ分かりました。
 

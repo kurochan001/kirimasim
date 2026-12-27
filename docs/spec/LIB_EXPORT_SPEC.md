@@ -22,7 +22,7 @@ In this document, H is the host simulator, W an instance of the wrapper, M the m
 - It holds no introspection model (P8 preparation 6a, approved on 2026-12-06).
 - The name `<dir>/<name>.kdb` is reserved for the saved database of P8 preparation 6b. `lib-create` writes nothing there before P8, and no other product takes that name; P8 sets its contents ([M4 proposal](../notes/p6-embedding-m4-proposal.md) proposal 6, approved on 2026-12-07).
 - It keeps `lib-create`'s waveform options and the version of kirimasim that made it, for the dumps of its instances (WAVEFORM.md 8).
-- It holds no constraint solver: `randomize()` beyond the VM's own bound fails at run time, as in a build with `-DKIRIMASIM_WITH_Z3=OFF` ([M1 proposal](../notes/p6-embedding-m1-proposal.md) proposal 3, approved on 2026-12-06).
+- It holds no constraint solver: a `randomize()` that needs one ([RANDOMIZE_SPEC](RANDOMIZE_SPEC.md), "Without Z3") fails at run time, as in a build with `-DKIRIMASIM_WITH_Z3=OFF` ([M1 proposal](../notes/p6-embedding-m1-proposal.md) proposal 3, approved on 2026-12-06).
 
 ## 2. Which designs are accepted
 

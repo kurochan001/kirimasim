@@ -4,7 +4,7 @@
 # vm: tier 1, bytecode generation and interpretation.
 # May depend on: sir, kernel, and the interface of solver_adapter.
 add_library(kirimasim_vm STATIC vm.cpp native_check.cpp level_check.cpp native_module.cpp activation_environment.cpp scoped_reference.cpp
-    heap_plan.cpp object_values.cpp constraint_problem.cpp
+    heap_plan.cpp object_values.cpp constraint_problem.cpp constraint_bounds.cpp
     constraint_calls.cpp dpi_layout.cpp)
 # `kirimasim lib-create` links this archive into shared libraries
 # (LIB_EXPORT_SPEC.md 1, embedding M1 proposal 3).

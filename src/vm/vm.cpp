@@ -8444,15 +8444,25 @@ private:
             n.value = row.op == CO::Mul ? 1 : row.op == CO::And ? ~std::uint64_t{0} : 0;
             return node(std::move(n));
         }
-        auto result = elements.front();
-        for (const auto element : elements.subspan(1)) {
-            auto next = n;
-            next.kind = detail::ConstraintNode::Kind::Operation;
-            next.op = row.op;
-            next.operands = {result, element};
-            result = node(std::move(next));
+        // By halves: the order of the elements does not matter to these
+        // operators, and so an element is under few rows.
+        std::vector<std::uint32_t> parts(elements.begin(), elements.end());
+        while (parts.size() > 1) {
+            std::size_t made = 0;
+            for (std::size_t k = 0; k < parts.size(); k += 2) {
+                if (k + 1 == parts.size()) {
+                    parts[made++] = parts[k];
+                    continue;
+                }
+                auto next = n;
+                next.kind = detail::ConstraintNode::Kind::Operation;
+                next.op = row.op;
+                next.operands = {parts[k], parts[k + 1]};
+                parts[made++] = node(std::move(next));
+            }
+            parts.resize(made);
         }
-        return result;
+        return parts.front();
     }
     std::optional<std::uint64_t> callConstraintFunction(Frame& f, const sir::Instr& in,
                                                         ConstraintCalls& calls,

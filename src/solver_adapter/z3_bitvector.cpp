@@ -11,6 +11,7 @@
 
 #include <z3++.h>
 
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -19,7 +20,11 @@ namespace {
 
 class Z3Problem final : public BitVectorProblem {
 public:
-    explicit Z3Problem(const Limits& limits) : solver_(context_) {
+    /// With a context of its own, or in one that outlives it: a new context
+    /// costs more than most problems.
+    explicit Z3Problem(const Limits& limits, z3::context* shared = nullptr)
+        : own_(shared == nullptr ? std::make_unique<z3::context>() : nullptr),
+          context_(shared == nullptr ? *own_ : *shared), solver_(context_) {
         try {
             if (limits.steps != 0) {
                 z3::params params(context_);
@@ -176,13 +181,22 @@ public:
                 if (widthOf(c) != std::optional<std::uint32_t>{0}) return Answer::Unknown;
                 given.push_back(at(c));
             }
+            model_.reset();
             switch (solver_.check(given)) {
-                case z3::sat: return Answer::Satisfiable;
+                case z3::sat: model_.emplace(solver_.get_model()); return Answer::Satisfiable;
                 case z3::unsat: return Answer::Unsatisfiable;
                 default: return Answer::Unknown;
             }
         } catch (const z3::exception&) {
             return Answer::Unknown;
+        }
+    }
+    std::optional<std::uint64_t> value(Term variable) override {
+        if (failed_ || !model_ || !widthOf(variable) || !variables_.at(variable.id)) return {};
+        try {
+            return model_->eval(at(variable), true).get_numeral_uint64();
+        } catch (const z3::exception&) {
+            return {};
         }
     }
     std::uint32_t width(Term term) const override { return widthOf(term).value_or(0); }
@@ -219,8 +233,10 @@ private:
         return add(f(at(operands[0]), at(operands[1])), widths_[operands[0].id]);
     }
 
-    z3::context context_;
+    std::unique_ptr<z3::context> own_;
+    z3::context& context_;
     z3::solver solver_;
+    std::optional<z3::model> model_;
     std::vector<z3::expr> terms_;
     std::vector<std::uint32_t> widths_;
     std::vector<bool> variables_;
@@ -245,10 +261,13 @@ namespace {
 class Z3Solver final : public Solver {
 public:
     explicit Z3Solver(const Limits& limits) : limits_(limits) {}
-    std::unique_ptr<BitVectorProblem> problem() override { return makeProblem(limits_); }
+    std::unique_ptr<BitVectorProblem> problem() override {
+        return std::make_unique<Z3Problem>(limits_, &context_);
+    }
 
 private:
     Limits limits_;
+    z3::context context_;
 };
 }  // namespace
 

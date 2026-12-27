@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -89,6 +90,9 @@ public:
                          std::span<const Term> conditions) = 0;
     /// Whether some solution gives the variables these values.
     Answer check(std::span<const Assignment> assumptions) { return check(assumptions, {}); }
+    /// A variable's value in the solution that the last check found, or
+    /// nothing when that did not answer Satisfiable.
+    virtual std::optional<std::uint64_t> value(Term variable) = 0;
     /// The width of a term; a condition has none and gives 0.
     virtual std::uint32_t width(Term term) const = 0;
     /// Whether a call was given operands it does not take (a width that
@@ -102,6 +106,7 @@ public:
 class Solver {
 public:
     virtual ~Solver() = default;
+    /// A new empty problem, which must not outlive this object.
     virtual std::unique_ptr<BitVectorProblem> problem() = 0;
 };
 

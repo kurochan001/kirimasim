@@ -256,11 +256,19 @@ TEST(ConstraintProblem, VariablesNoConstraintReadsAreDrawnApartWithoutASolver) {
     }
     expectNear(ones, n, 1.0 / 5);
     EXPECT_GE(changes, n - 1);
-    // With more constrained bits than the bound and no solver: NoSolver.
+    // With more constrained bits than the bound and no solver: the exact
+    // choice when the ranges of the rows show that few values are left, and
+    // NoSolver when only the solver could tell.
     Builder w;
     const auto y = w.variable(32);
     w.require(w.op(CO::Lt, 1, {y, w.constant(32, 7)}));
-    EXPECT_EQ(choose(w.p, rng, nullptr).status, Choice::Status::NoSolver);
+    const auto few = choose(w.p, rng, nullptr);
+    ASSERT_EQ(few.status, Choice::Status::Chosen);
+    EXPECT_LT(few.values[0], 7U);
+    Builder root;
+    const auto z = root.variable(32);
+    root.require(root.op(CO::Eq, 1, {root.op(CO::Mul, 32, {z, z}), root.constant(32, 17)}));
+    EXPECT_EQ(choose(root.p, rng, nullptr).status, Choice::Status::NoSolver);
 }
 
 TEST(ConstraintProblem, IndependentGroupsWithLimitsAndSolveBefore) {
@@ -283,6 +291,22 @@ TEST(ConstraintProblem, IndependentGroupsWithLimitsAndSolveBefore) {
     ASSERT_EQ(ordered.status, Choice::Status::Chosen);
     EXPECT_TRUE(ordered.values[0] == 0 || ordered.values[0] == 2);
     EXPECT_EQ(ordered.values[1], 23U);
+}
+
+// Ranges say little about a remainder of a square, so that only the bound of
+// each group by itself makes these small enough (K7).
+TEST(ConstraintProblem, EachIndependentGroupHasTheBoundToItself) {
+    Builder b;
+    for (int i = 0; i < 3; ++i) {
+        const auto x = b.op(CO::ZeroExtend, 24, {b.variable(12)});
+        const auto rest = b.op(CO::Mod, 24, {b.op(CO::Mul, 24, {x, x}), b.constant(24, 1009)});
+        b.require(b.op(CO::Eq, 1, {rest, b.constant(24, 4 + i)}));
+    }
+    Rng rng{5};
+    const auto c = choose(b.p, rng, nullptr);
+    ASSERT_EQ(c.status, Choice::Status::Chosen);
+    for (std::uint64_t i = 0; i < 3; ++i)
+        EXPECT_EQ(c.values[i] * c.values[i] % 1009, 4 + i);
 }
 
 TEST(ConstraintProblem, SizeProbePreservesIsolatedOversizeSolutions) {

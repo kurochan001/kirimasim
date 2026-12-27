@@ -53,7 +53,7 @@ Times are medians of three runs, except the first and third rows, which are one 
 | `std::filesystem`, used by slang | Turned on by hand, as Zig leaves it out for WASI | The same toolchain choice |
 | FST | Empty functions | Left out at first |
 | DPI-C, with libffi and `dlopen` | Off. UVM ran with `UVM_NO_DPI` | Off at first; UVM's own functions could later be bound through `vm::DpiImports` without libffi |
-| Z3 | Off. The kit's constraints lie within the bound of K7 and need no solver (RANDOMIZE_SPEC.md) | Off at first. A call beyond the bound ends with `kirima-randomize-no-solver` |
+| Z3 | Off. The kit's constraints lie within the bound of K7 and need no solver (RANDOMIZE_SPEC.md) | Off at first. A call that needs the solver ends with `kirima-randomize-no-solver` |
 
 Two limits came out that a user would meet:
 
