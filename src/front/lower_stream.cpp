@@ -210,6 +210,7 @@ void Lowerer::bitstreamPlaces(const ast::Expression& e, std::vector<Place>& out,
         overlaidPlaces(e, out, sl);
         return firstMemberPlaces(out, from, *e.type, sl);
     }
+    if (isRow(e)) return rowPlaces(e, out, sl);
     if (e.type->getCanonicalType().isUnpackedArray()) {
         const std::optional<ArrayTarget> a = arrayTarget(e);
         if (!a) unsupported(sl, "unpacking into this array");

@@ -13371,7 +13371,7 @@ private:
                     if (!sir::isFourState(type))
                         kernel::wide::to2(child.raw.data(), child.raw.data(), type.width);
                 } else if (layout.kind == Kind::Container) {
-                    const auto type = d_.patterns[childLayout.index()].value;
+                    const auto type = sir::patternCellType(d_, childLayout);
                     child.raw.resize(at.keyWords + chunksOf(type));
                     if (!heapStatus(f, in,
                                     heap_.read(at.heapType, at.token,

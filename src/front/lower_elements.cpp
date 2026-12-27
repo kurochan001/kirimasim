@@ -192,6 +192,19 @@ std::optional<Lowerer::PackedRow> Lowerer::packedRow(const ast::Type& element,
                                    : sir::u2(static_cast<std::uint32_t>(width))}};
 }
 
+// The type of the cell of a container's element. One that is a fixed-size array
+// is in a single cell, and `fixed` says what it holds (SIR_SPEC.md 5.8).
+Type Lowerer::elementType(const ast::Type& element, std::optional<sir::FixedRow>& fixed,
+                          slang::SourceLocation sl) {
+    if (!isFixedArray(element)) return typeOf(element, sl);
+    // A bare container row retains its own single range (5.8).
+    const auto packed =
+        element.getArrayElementType()->isIntegral() ? packedRow(element, sl) : std::nullopt;
+    if (!packed) unsupported(sl, "fixed dynamic-array row with this size or element type");
+    fixed = packed->row;
+    return packed->value;
+}
+
 // The element at the left bound is in the most significant bits, where a
 // select from the row finds it.
 Val Lowerer::packRow(std::span<const Val> elements, Type value, slang::SourceLocation sl) {

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Associative arrays whose elements are fixed-size arrays, as `int a[string][3]`: entries and their elements in every use, defaults, `foreach (a[k, i])`, arguments, `%p` and VPI (7.8, 7.9). `foreach` over an associative array may leave out a loop variable (12.7.3), a fixed-size array in a queue, a dynamic array or an associative array may be the target of a stream, as `{>>{q[0]}} = bits` (11.4.14.3), and constants of queues and dynamic arrays may have such elements.
 - `always_ff @*` (9.2.2.4).
 - `@*` may stand before a statement that waits, as `always @* #1 y = a;`, and in any procedure, also inside another `@*` (9.4.2.2). What only the timing controls of the statement read is not waited for.
 - `$finish` and `$stop` take a level that is a value of the run, as `$finish(level)` (20.2); `$printtimescale` takes `$root` and `$unit` and may be called in an interface, a program, a package and the compilation unit (20.4.2); `$isunbounded` takes a parameter of a package or of another instance (20.6.3).

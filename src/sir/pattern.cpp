@@ -91,6 +91,15 @@ RecordLeaf fixedLeaf(const Design& d, PatternId id) {
     }
     return {voidType()};
 }
+/// Whether a layout shows one element of a container: a value of its type, or
+/// the fixed-size array that the descriptor says it is.
+bool showsElement(const Design& d, const TypeEntry& t, PatternId element) {
+    const auto& p = d.patterns[element.index()];
+    if (p.kind != Kind::Array) return oneValue(p.kind) && p.value == t.value;
+    const auto leaf = fixedLeaf(d, element);
+    return t.kind == TypeEntryKind::Assoc && t.fixedRow && leaf.count != 0 &&
+           leaf.type == t.fixedRow->leaf && leaf.cellType() == t.value;
+}
 std::vector<RecordLeaf> recordLeaves(const Design& d, PatternId id) {
     struct Work {
         PatternId id;
@@ -283,8 +292,7 @@ PatternValidation validatePatterns(const Design& d) {
                     if (leaves.empty() || !leaves.front().matches(d, t))
                         bad(i, "container of records needs a container of its first leaf");
                 } else if (p.element.index() < d.patterns.size() &&
-                           (!oneValue(d.patterns[p.element.index()].kind) ||
-                            d.patterns[p.element.index()].value != t.value)) {
+                           !showsElement(d, t, p.element)) {
                     bad(i, "container element layout differs from element value type");
                 }
             }

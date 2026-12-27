@@ -386,6 +386,42 @@ TEST(PatternSir, AssociativeArraysOfSingleValuesNeedTheirKeyLayout) {
     EXPECT_FALSE(validatePatterns(p.d).errors.empty());
 }
 
+TEST(PatternSir, AssociativeArraysShowTheFixedSizeArrayThatAnEntryIs) {
+    Program p;
+    TypeEntry map;
+    map.kind = TypeEntryKind::Assoc;
+    map.value = u4(8);
+    map.keyParts = {s2(32)};
+    map.keyLayout = p.leaf(s2(32));
+    map.fixedRow = FixedRow{2, 1, s4(4)};
+    p.d.types = {map};
+    PatternLayout pair;
+    pair.kind = Kind::Array;
+    pair.element = p.leaf(s4(4));
+    pair.count = 2;
+    const auto layout = p.layout(pair);
+    PatternLayout container;
+    container.kind = Kind::Container;
+    container.value = assocType(TypeId{0});
+    container.element = layout;
+    const auto root = p.layout(container);
+    EXPECT_TRUE(validatePatterns(p.d).errors.empty());
+    EXPECT_EQ(patternCellType(p.d, layout), u4(8));
+    const auto refused = [&](const auto& change) {
+        const auto types = p.d.types;
+        const auto patterns = p.d.patterns;
+        change();
+        EXPECT_FALSE(validatePatterns(p.d).errors.empty());
+        p.d.types = types;
+        p.d.patterns = patterns;
+    };
+    refused([&] { p.d.types[0].fixedRow.reset(); });
+    refused([&] { p.d.types[0].fixedRow = FixedRow{2, 1, u4(4)}; });
+    refused([&] { p.d.patterns[layout.index()].count = 1; });
+    refused([&] { p.d.patterns[layout.index()].count = 0; });
+    refused([&] { p.d.patterns[root.index()].element = p.leaf(s4(8)); });
+}
+
 TEST(PatternSir, RecordColumnsCheckRowShapeAndKeepOneOperandPerMember) {
     Program p;
     const auto part = p.leaf(s4(4));

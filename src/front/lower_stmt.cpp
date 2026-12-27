@@ -439,24 +439,17 @@ void Lowerer::lowerExecuted(const ast::Statement& s) {
             if (std::none_of(f.loopDims.begin(), f.loopDims.end(),
                              [](const auto& dim) { return dim.loopVar != nullptr; }))
                 return;
-            if (f.arrayRef.type->isAssociativeArray()) {
-                // Each dimension of an associative array of containers is
-                // dynamic; every one needs its loop variable here.
-                if (std::any_of(f.loopDims.begin(), f.loopDims.end(),
-                                [](const auto& dim) { return dim.loopVar == nullptr; }))
-                    unsupported(sl, "associative foreach with an omitted loop variable");
+            const bool container =
+                isDynamicContainer(*f.arrayRef.type) || f.arrayRef.type->isAssociativeArray();
+            if (container && std::all_of(f.loopDims.begin(), f.loopDims.end(), [](const auto& dim) {
+                    return !dim.range && dim.loopVar;
+                })) {
                 lowerDynamicForeach(f, 0, sl);
                 return;
             }
-            if (isDynamicContainer(*f.arrayRef.type) &&
-                std::all_of(f.loopDims.begin(), f.loopDims.end(),
-                            [](const auto& dim) { return !dim.range && dim.loopVar; })) {
-                lowerDynamicForeach(f, 0, sl);
-                return;
-            }
-            if (isDynamicContainer(*f.arrayRef.type) ||
-                std::any_of(f.loopDims.begin(), f.loopDims.end(),
-                            [](const auto& dim) { return dim.loopVar && !dim.range; })) {
+            if (container || std::any_of(f.loopDims.begin(), f.loopDims.end(), [](const auto& dim) {
+                    return dim.loopVar && !dim.range;
+                })) {
                 lowerMixedForeach(f, 0, b_.loops.size(), sl);
                 return;
             }

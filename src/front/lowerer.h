@@ -1050,7 +1050,8 @@ public:
     sir::Type containerRow(bool queue, sir::Type value, std::uint64_t capacity,
                            std::optional<sir::FixedRow> fixed, sir::ConstId preset,
                            slang::SourceLocation sl);
-    sir::Type associativeRow(const ast::Type& index, sir::Type element, slang::SourceLocation sl,
+    sir::Type associativeRow(const ast::Type& index, sir::Type element,
+                             std::optional<sir::FixedRow> fixed, slang::SourceLocation sl,
                              sir::ConstId preset = sir::kNone);
     /// The arrays, one for each of `rows`, that an assignment pattern for an
     /// associative array gives (7.9.11); `record` for one of structures.
@@ -2820,6 +2821,10 @@ public:
         sir::Type value;
     };
     std::optional<PackedRow> packedRow(const ast::Type& element, slang::SourceLocation sl);
+    static std::optional<slang::ConstantValue> packedConstant(const slang::ConstantValue& array,
+                                                              std::uint32_t width);
+    sir::Type elementType(const ast::Type& element, std::optional<sir::FixedRow>& fixed,
+                          slang::SourceLocation sl);
     /// The value that holds such an array, from its elements in the order from
     /// the left, and those elements again.
     Val packRow(std::span<const Val> elements, sir::Type value, slang::SourceLocation sl);

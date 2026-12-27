@@ -175,37 +175,46 @@ TEST(ContainerSir, ScalarWidthsDomainsAndNestedBindingsVerify) {
         }
 }
 
+// The key of an associative array that needs no layout.
+constexpr Type kUnprintedKey{TypeKind::Chandle, 0};
+
 TEST(ContainerSir, FixedRowBoundsAndLeafDomainMustMatchTheStoredValue) {
-    Design d;
-    TypeEntry row;
-    row.kind = TypeEntryKind::DynArray;
-    row.value = u4(130);
-    row.fixedRow = FixedRow{-2, -1, s4(65)};
-    d.types = {row};
-    ASSERT_EQ(errorsOf(d), "");
-    d.types[0].fixedRow = FixedRow{-2, 0, s4(65)};
-    EXPECT_NE(errorsOf(d).find("invalid fixed container row"), std::string::npos);
-    d.types[0].fixedRow = FixedRow{-2, -1, s2(65)};
-    EXPECT_NE(errorsOf(d).find("invalid fixed container row"), std::string::npos);
+    for (const auto kind : {TypeEntryKind::DynArray, TypeEntryKind::Queue, TypeEntryKind::Assoc}) {
+        Design d;
+        TypeEntry row;
+        row.kind = kind;
+        row.value = u4(130);
+        if (kind == TypeEntryKind::Assoc) row.keyParts = {kUnprintedKey};
+        row.fixedRow = FixedRow{-2, -1, s4(65)};
+        d.types = {row};
+        ASSERT_EQ(errorsOf(d), "");
+        d.types[0].fixedRow = FixedRow{-2, 0, s4(65)};
+        EXPECT_NE(errorsOf(d).find("invalid fixed container row"), std::string::npos);
+        d.types[0].fixedRow = FixedRow{-2, -1, s2(65)};
+        EXPECT_NE(errorsOf(d).find("invalid fixed container row"), std::string::npos);
+    }
 }
 
 TEST(ContainerSir, FixedRowsAreEquivalentByLeafAndCountWhateverTheirBounds) {
     // 6.22.2: the bounds of a fixed-size array may differ, its size may not.
-    const auto assigned = [](FixedRow target, Type value) {
+    bool keyed = false;
+    const auto assigned = [&](FixedRow target, Type value) {
         Design d;
         d.sources = {"container.sv"};
         d.instances = {{"top", "top", kNone}};
         TypeEntry source;
-        source.kind = TypeEntryKind::DynArray;
+        source.kind = keyed ? TypeEntryKind::Assoc : TypeEntryKind::DynArray;
         source.name = "source";
         source.value = u4(130);
+        if (keyed) source.keyParts = {kUnprintedKey};
         source.fixedRow = FixedRow{0, 1, s4(65)};
         TypeEntry other = source;
         other.name = "other";
         other.value = value;
         other.fixedRow = target;
         d.types = {source, other};
-        const Type from = dynarrayType(TypeId{0}), to = dynarrayType(TypeId{1});
+        const auto held = [&](TypeId row) { return keyed ? assocType(row) : dynarrayType(row); };
+        const Type from = held(TypeId{0}), to = held(TypeId{1});
         d.slots = {{"top.source", from}, {"top.other", to}};
         Process p;
         p.name = "top.initial";
@@ -222,11 +231,16 @@ TEST(ContainerSir, FixedRowsAreEquivalentByLeafAndCountWhateverTheirBounds) {
         d.processes.push_back(std::move(p));
         return errorsOf(d);
     };
-    const std::string refused = "assignment source must have an equivalent element type";
-    EXPECT_EQ(assigned({0, 1, s4(65)}, u4(130)), "");
-    EXPECT_EQ(assigned({-3, -4, s4(65)}, u4(130)), "");
-    EXPECT_NE(assigned({0, 1, u4(65)}, u4(130)).find(refused), std::string::npos);
-    EXPECT_NE(assigned({0, 4, s4(26)}, u4(130)).find(refused), std::string::npos);
+    for (const bool associative : {false, true}) {
+        keyed = associative;
+        const std::string refused = keyed
+                                        ? "incompatible associative source"
+                                        : "assignment source must have an equivalent element type";
+        EXPECT_EQ(assigned({0, 1, s4(65)}, u4(130)), "");
+        EXPECT_EQ(assigned({-3, -4, s4(65)}, u4(130)), "");
+        EXPECT_NE(assigned({0, 1, u4(65)}, u4(130)).find(refused), std::string::npos);
+        EXPECT_NE(assigned({0, 4, s4(26)}, u4(130)).find(refused), std::string::npos);
+    }
     EXPECT_FALSE(equivalentRows(FixedRow{0, 1, s4(65)}, FixedRow{0, 2, s4(65)}));
     EXPECT_FALSE(equivalentRows(FixedRow{0, 1, s4(65)}, std::nullopt));
     EXPECT_TRUE(equivalentRows(std::nullopt, std::nullopt));
@@ -306,13 +320,16 @@ TEST(ContainerSir, VirtualMembersCanBeArraysAndContainersOfOneShape) {
     EXPECT_NE(errorsOf(d).find("invalid member storage"), std::string::npos);
 }
 
-TEST(ContainerSir, AQueueWritesItsFixedRowOnlyWhenItHasOne) {
-    // Format 1 got the field after that of a dynamic array: a file without
-    // it keeps its text (SIR_SPEC.md, "P2 dynamic arrays of fixed unpacked
-    // rows").
+class LaterFixedRow : public testing::TestWithParam<TypeEntryKind> {};
+
+TEST_P(LaterFixedRow, IsWrittenOnlyWhenThereIsOne) {
+    // Format 1 got the field of these kinds after that of a dynamic array: a
+    // file without it keeps its text (SIR_SPEC.md, "P2 dynamic arrays of
+    // fixed unpacked rows").
     TypeEntry row;
-    row.kind = TypeEntryKind::Queue;
+    row.kind = GetParam();
     row.name = "rows";
+    if (row.kind == TypeEntryKind::Assoc) row.keyParts = {kUnprintedKey};
     row.value = u4(8);
     const auto printed = [&](const std::optional<FixedRow>& fixed) {
         row.fixedRow = fixed;
@@ -346,6 +363,12 @@ TEST(ContainerSir, AQueueWritesItsFixedRowOnlyWhenItHasOne) {
     EXPECT_FALSE(read(plain));
     EXPECT_EQ(read(rows), (FixedRow{1, 0, s4(4)}));
 }
+
+INSTANTIATE_TEST_SUITE_P(ContainerSir, LaterFixedRow,
+                         testing::Values(TypeEntryKind::Queue, TypeEntryKind::Assoc),
+                         [](const auto& kind) {
+                             return kind.param == TypeEntryKind::Queue ? "Queue" : "Assoc";
+                         });
 
 TEST(ContainerSir, TextKeepsDescriptorsBoundsAndReceiverReferences) {
     const auto d = playground();

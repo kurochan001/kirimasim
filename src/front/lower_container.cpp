@@ -73,15 +73,17 @@ bool changesOnlyBounds(const ast::Expression& e) {
 
 Type Lowerer::associativeType(const ast::Type& type, slang::SourceLocation sl) {
     const auto& array = type.getCanonicalType().as<ast::AssociativeArrayType>();
-    const Type element = typeOf(array.elementType, sl);
-    return associativeRow(indexType(type), element, sl,
+    std::optional<sir::FixedRow> fixed;
+    const Type element = elementType(array.elementType, fixed, sl);
+    return associativeRow(indexType(type), element, fixed, sl,
                           ownElementDefault(array.elementType, element, sl));
 }
 
 // The associative row of a key type and an element type: also the member
 // containers of an associative array of structures (SIR_SPEC.md 4.2), with
 // their element default (4.3).
-Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::SourceLocation sl,
+Type Lowerer::associativeRow(const ast::Type& index, Type element,
+                             std::optional<sir::FixedRow> fixed, slang::SourceLocation sl,
                              sir::ConstId preset) {
     const auto& key = index.getCanonicalType();
     if (!sir::isIntegral(element) && !isReal(element) && element.kind != sir::TypeKind::String &&
@@ -98,14 +100,15 @@ Type Lowerer::associativeRow(const ast::Type& index, Type element, slang::Source
     // bounds, and a key keeps to that of its own array.
     for (const auto& [id, known] : associativeKeys_) {
         const auto& row = design_.typeEntry(id);
-        if (row.value == element && row.keyParts == parts && key.isEquivalent(*known) &&
-            sir::sameConstant(design_, row.elementDefault, preset))
+        if (row.value == element && row.fixedRow == fixed && row.keyParts == parts &&
+            key.isEquivalent(*known) && sir::sameConstant(design_, row.elementDefault, preset))
             return sir::assocType(id);
     }
     sir::TypeEntry row;
     row.kind = sir::TypeEntryKind::Assoc;
     row.name = index.toString();
     row.value = element;
+    row.fixedRow = fixed;
     row.elementDefault = preset;
     if (printsKey(key)) row.keyLayout = patternLayout(key, sl);
     row.keyParts = std::move(parts);
@@ -219,16 +222,7 @@ Type Lowerer::containerType(const ast::Type& type, slang::SourceLocation sl) {
     const bool queue = canonical.kind == ast::SymbolKind::QueueType;
     const auto& element = *canonical.getArrayElementType();
     std::optional<sir::FixedRow> fixed;
-    Type value;
-    if (element.getCanonicalType().kind == ast::SymbolKind::FixedSizeUnpackedArrayType) {
-        // A bare container row retains its own single range (5.8).
-        const auto packed =
-            element.getArrayElementType()->isIntegral() ? packedRow(element, sl) : std::nullopt;
-        if (!packed) unsupported(sl, "fixed dynamic-array row with this size or element type");
-        fixed = packed->row;
-        value = packed->value;
-    } else
-        value = typeOf(element, sl);
+    const Type value = elementType(element, fixed, sl);
     if (!sir::isIntegral(value) && value.kind != sir::TypeKind::Real &&
         value.kind != sir::TypeKind::ShortReal && value.kind != sir::TypeKind::String &&
         value.kind != sir::TypeKind::Chandle && value.kind != sir::TypeKind::VirtualInterface &&
@@ -354,7 +348,8 @@ Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& 
     sir::ConstId preset = memberElementDefault(leaf, t, sl);
     for (auto it = levels.rbegin(); it != levels.rend(); ++it) {
         if (it->kind == ContainerLevel::Kind::Assoc)
-            t = associativeRow(it->key != nullptr ? *it->key : wildcardIndex(), t, sl, preset);
+            t = associativeRow(it->key != nullptr ? *it->key : wildcardIndex(), t, std::nullopt, sl,
+                               preset);
         else
             t = containerRow(it->kind == ContainerLevel::Kind::Queue, t,
                              it->bound == 0 ? 0 : std::uint64_t{it->bound} + 1, fixed, preset, sl);
@@ -362,6 +357,26 @@ Type Lowerer::wrapLevels(const std::vector<ContainerLevel>& levels, const Leaf& 
         preset = sir::kNone;
     }
     return t;
+}
+
+// The constant of a fixed-size array as the cell that holds it, of this many
+// bits: its first element in the most significant ones, as packRow puts them.
+std::optional<slang::ConstantValue> Lowerer::packedConstant(const slang::ConstantValue& array,
+                                                            std::uint32_t width) {
+    if (width > slang::SVInt::MAX_BITS) return std::nullopt;
+    std::vector<slang::SVInt> elements;
+    std::uint64_t bits = 0;
+    const auto append = [&](auto&& self, const slang::ConstantValue& item) -> bool {
+        if (item.isUnpacked())
+            return std::ranges::all_of(item.elements(),
+                                       [&](const auto& child) { return self(self, child); });
+        if (!item.isInteger()) return false;
+        bits += item.integer().getBitWidth();
+        elements.push_back(item.integer());
+        return true;
+    };
+    if (!append(append, array) || bits != width) return std::nullopt;
+    return slang::SVInt::concat(elements);
 }
 
 // A member's default (7.2.2) as the element default of its container's row
@@ -380,26 +395,9 @@ sir::ConstId Lowerer::memberElementDefault(const Leaf& leaf, Type member,
     const auto given =
         storedConstant(*leaf.type, leaf.own ? leaf.type->getDefaultValue() : *leaf.value, sl);
     std::optional<slang::ConstantValue> packed;
-    if (const auto row = packedRow(*leaf.type, sl)) {
-        const auto width = row->row.leaf.width;
-        if (member.width > slang::SVInt::MAX_BITS)
-            unsupported(sl, "a fixed array member default of this size or type");
-        std::vector<slang::SVInt> elements;
-        elements.reserve(member.width / width);
-        const auto append = [&](auto&& self, const slang::ConstantValue& item) -> void {
-            if (item.isUnpacked()) {
-                for (const auto& child : item.elements())
-                    self(self, child);
-                return;
-            }
-            if (!item.isInteger() || item.integer().getBitWidth() != width)
-                unsupported(sl, "a fixed array member default of this element type");
-            elements.push_back(item.integer());
-        };
-        append(append, given);
-        if (elements.size() != member.width / width)
-            unsupported(sl, "a fixed array member default of this size or type");
-        packed.emplace(slang::SVInt::concat(elements));
+    if (packedRow(*leaf.type, sl)) {
+        packed = packedConstant(given, member.width);
+        if (!packed) unsupported(sl, "a fixed array member default of this size or type");
     }
     const slang::ConstantValue& value = packed ? *packed : given;
     if (sir::isContainer(member))

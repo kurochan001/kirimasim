@@ -1949,6 +1949,18 @@ MUTANTS = [
     ("front: an element of a queue is a sub-array of the array around the queue (7.10)",
      "src/front/lower_assign.cpp", "        if (!isFixedArray(*es.value().type)) return std::nullopt;",
      "        if (!es.value().type->isUnpackedArray()) return std::nullopt;"),
+    ("sir: the row of an associative element is not written (SIR_SPEC 5.8)",
+     "src/sir/include/kirimasim/sir/records.def",
+     "KIRIMASIM_SIR_KIND_FIELD(TypeEntry, TypeEntryKind::Assoc, fixedRow)\n", ""),
+    ("sir: any layout shows an associative element (SIR_SPEC 5.9)", "src/sir/pattern.cpp",
+     "           leaf.type == t.fixedRow->leaf && leaf.cellType() == t.value;",
+     "           leaf.cellType() == t.value;"),
+    ("front: a missing associative entry has no fixed-size array of its own (7.8.7)",
+     "src/front/lower_elements.cpp", "    fixed = packed->row;\n", "    fixed.reset();\n"),
+    ("front: foreach leaves out a dimension that has no variable, and those after it (12.7.3)",
+     "src/front/lower_stmt.cpp",
+     "        lowerMixedForeach(f, dimension + 1, owner, sl);\n        return;",
+     "        lowerStatement(f.body);\n        return;"),
     ("front: always_ff @* waits like one with a clock (9.2.2.4)", "src/front/lower.cpp",
      "                if (ff && !implicit)", "                if (ff)"),
     ("vm: the object that a waiting update of a property writes is not kept (8.29)",
@@ -5360,7 +5372,7 @@ MUTANTS = [
      'return value.type == part ? snapshotValue(value, sl) : copyContainer(value, part, sl);',
      'return snapshotValue(value, sl);'),
     ('associative keys: arrays with other bounds in their keys share a row', 'src/front/lower_container.cpp',
-     'row.value == element && row.keyParts == parts && ', 'row.value == element && '),
+     'row.fixedRow == fixed && row.keyParts == parts &&', 'row.fixedRow == fixed &&'),
     ('associative keys: an assignment cuts the keys to another bound', 'src/front/lower_container.cpp',
      '        if (x.keyParts != y.keyParts)\n', '        if (false)\n'),
     ('associative keys: the wildcard index is 64 bits wide', 'src/front/lower_key.cpp',
@@ -6494,8 +6506,8 @@ MUTANTS = [
      "rowElementRefFlag | (off << refWordShift)",
      "rowElementRefFlag | (invalidQueueRef(r) ? 0 : off << refWordShift)"),
     ("step T: a declared row default starts at the low end", "src/front/lower_container.cpp",
-     "packed.emplace(slang::SVInt::concat(elements));",
-     "std::reverse(elements.begin(), elements.end()); packed.emplace(slang::SVInt::concat(elements));"),
+     "    return slang::SVInt::concat(elements);",
+     "    std::ranges::reverse(elements);\n    return slang::SVInt::concat(elements);"),
     # Dynamic arrays of fixed-size arrays (tools/gen_fixed_row_array_matrix.py).
     ("fixed rows: the first element is in the least significant bits",
      "src/front/lower_elements.cpp", "    if (bits.size() == 1) return coerce(elements.front(),",
@@ -6553,7 +6565,8 @@ MUTANTS = [
      "        const auto ht = heapPlan().containers()[type.detail.index()];"),
     # Equivalent index types (tools/gen_associative_key_type_matrix.py).
     ("front: associative arrays share a type whatever their keys", "src/front/lower_container.cpp",
-     "row.value == element && row.keyParts == parts && key.isEquivalent(*known) &&",
+     "row.value == element && row.fixedRow == fixed && row.keyParts == parts &&\n"
+     "            key.isEquivalent(*known) &&",
      "row.value == element && known != nullptr &&"),
     # An index class that leads to an array of the same type
     # (tools/gen_associative_recursive_key_matrix.py).
@@ -6567,8 +6580,8 @@ MUTANTS = [
      '    // bounds, and a key keeps to that of its own array.\n'
      '    for (const auto& [id, known] : associativeKeys_) {\n'
      '        const auto& row = design_.typeEntry(id);\n'
-     '        if (row.value == element && row.keyParts == parts && key.isEquivalent(*known) &&\n'
-     '            sir::sameConstant(design_, row.elementDefault, preset))\n'
+     '        if (row.value == element && row.fixedRow == fixed && row.keyParts == parts &&\n'
+     '            key.isEquivalent(*known) && sir::sameConstant(design_, row.elementDefault, preset))\n'
      '            return sir::assocType(id);\n'
      '    }\n',
      '    // Arrays have one row when the standard makes their types equivalent, so\n'
@@ -10039,7 +10052,8 @@ MUTANTS = [
      'return true;\n                                            })) {\n                        error("virtual interface"'),
     ('SIR: the row of a queue is written only when it has one',
      'src/sir/text_v1_schema.h',
-     'if (record.kind == TypeEntryKind::Queue && name == "fixedRow") return true;',
+     'if ((record.kind == TypeEntryKind::Queue || record.kind == TypeEntryKind::Assoc) &&\n'
+     '            name == "fixedRow")\n            return true;',
      'static_cast<void>(record);'),
     ('whole values: the index of an array in an object is lost',
      'src/front/lower_struct.cpp',

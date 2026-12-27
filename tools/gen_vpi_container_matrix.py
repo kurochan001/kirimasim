@@ -140,8 +140,6 @@ def some(keys):
     return lambda rng: sorted(rng.sample(keys, 2), key=keys.index)
 
 
-# These are not elements of associative arrays yet.
-PLACED = ('real', 'shortreal', 'measure', 'row', 'holder')
 # container: its dimension, and the indices of the elements that a value has.
 CONTAINERS = {
     'queue': ('[$]', places), 'bounded': ('[$:7]', places), 'dynamic': ('[]', places),
@@ -188,8 +186,6 @@ def report(name, parts, said='sv', called=None):
 
 def combinations():
     for container, element in itertools.product(CONTAINERS, ELEMENTS):
-        if element in PLACED and CONTAINERS[container][1] is not places:
-            continue
         yield (container,), element
     for levels, element in itertools.product(NESTED, ('vector', 'string', 'record')):
         yield levels, element

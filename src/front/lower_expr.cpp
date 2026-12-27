@@ -542,6 +542,9 @@ Val Lowerer::constantFrom(const slang::ConstantValue& cv, Type t, slang::SourceL
             cv.isReal() ? static_cast<double>(cv.real()) : static_cast<double>(cv.shortReal());
         return coerce(realConstant(Type{sir::TypeKind::Real, 0}, d), t, sl);
     }
+    // An element of a container that is a fixed-size array (SIR_SPEC.md 5.8).
+    if (cv.isUnpacked() && sir::isIntegral(t))
+        if (const auto packed = packedConstant(cv, t.width)) return constantFrom(*packed, t, sl);
     if (!cv.isInteger()) unsupported(sl, "a constant of this kind");
     if (isReal(t)) {
         // An integer constant used as a real: the integer first, then 1.5.

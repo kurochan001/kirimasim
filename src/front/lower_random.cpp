@@ -452,7 +452,8 @@ void Lowerer::declareCycle(sir::ClassDescriptor& cls, const RandomLeaf& leaf,
     const auto beside = [&](sir::Type element) {
         if (field.type.kind != sir::TypeKind::Assoc) return queueOf(element, sl);
         const auto& array = leaf.type->getCanonicalType();
-        return associativeRow(indexType(array), element, sl, sir::ConstId{sir::kNone});
+        return associativeRow(indexType(array), element, std::nullopt, sl,
+                              sir::ConstId{sir::kNone});
     };
     const bool container = sir::isContainer(field.type);
     // The history of more than eight bits is made at the first draw.

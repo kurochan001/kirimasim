@@ -126,7 +126,7 @@ Lowerer::Place Lowerer::placeOf(const ast::Expression& lhs, slang::SourceLocatio
                 p.receiver = containerReference(base, false, sl);
                 p.indices = associativeKey(lhs.as<ast::ElementSelectExpression>().selector(),
                                            *base.type, sl);
-                p.type = p.heapElement = typeOf(*lhs.type, sl);
+                p.type = p.heapElement = design_.typeEntry(p.container.detail).value;
                 return p;
             }
             if (element && isDynamicContainer(*base.type)) {

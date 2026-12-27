@@ -607,6 +607,8 @@ Format 1 stores the element's fixed-array descriptor, including both bounds and 
 
 Since P17 M5 (approved 2026-12-20) a queue can have such a row as its element too. Its descriptor then has `fixedRow`, which is written only when it is present, so that files without it keep their text and their digest.
 
+Since 2026-12-27 (approved) the same holds for an associative array. An entry is one cell. A missing entry reads as the default of the leaf in every position, or as the array's own default (7.8.6, 7.9.11), and a write to one leaf of a missing entry makes the entry with that value first (7.8.7).
+
 A `ref` or `const ref` to a whole fixed row (13.5.2, amended 2026-12-22) carries the cell from `container.cell` or `assoc.cell`. This includes a fixed row held in a member column of a record. The formal supplies the bounds and leaf type. Each access selects the leaf's bit range in the current cell in declaration order, with the first leaf in the high bits. Passing the row on, or passing a leaf of it, keeps the same cell. A queue insertion preserves a reference to a surviving element (7.10.3). Binding a missing associative entry follows the entry rule below (7.8.7).
 
 For a fixed multidimensional member with packed integral leaves, one column still holds the entire member. Its leaves occupy a single cell in declaration order with the last dimension varying fastest (7.2.2, 7.4.5). For queues and dynamic arrays the column's `fixedRow` describes the linear leaf range beginning at zero. Each selection uses the original bounds. A reference to a subarray starts at its first leaf and retains the remaining ranges on the formal. Writes after a wait still use the same cell (13.5.2).

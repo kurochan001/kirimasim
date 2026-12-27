@@ -869,6 +869,8 @@ private:
         if (a.kind == TypeKind::Assoc || b.kind == TypeKind::Assoc)
             return x && y && a.kind == b.kind &&
                    d_.typeEntry(a.detail).keyParts == d_.typeEntry(b.detail).keyParts &&
+                   equivalentRows(d_.typeEntry(a.detail).fixedRow,
+                                  d_.typeEntry(b.detail).fixedRow) &&
                    equivalentValueTypes(d_, *x, *y);
         return x && y &&
                equivalentRows(d_.typeEntry(a.detail).fixedRow, d_.typeEntry(b.detail).fixedRow) &&
@@ -1349,6 +1351,7 @@ private:
                         error(where, "invalid associative key or element type");
                         break;
                     }
+                    checkFixedRow(t, where);
                     bool printed = true;
                     for (const auto part : t.keyParts) {
                         checkValueType(part, where);
@@ -1376,17 +1379,7 @@ private:
                 case TypeEntryKind::Udp: checkUdp(t, where); break;
                 case TypeEntryKind::DynArray:
                 case TypeEntryKind::Queue: {
-                    if (const auto& row = t.fixedRow) {
-                        checkValueType(row->leaf, where);
-                        const auto count = static_cast<std::uint64_t>(
-                                               std::abs(std::int64_t{row->left} - row->right)) +
-                                           1;
-                        if (!isIntegral(row->leaf) || row->leaf.width == 0 ||
-                            !isIntegral(t.value) || isSigned(t.value) ||
-                            isFourState(t.value) != isFourState(row->leaf) ||
-                            count * row->leaf.width != t.value.width)
-                            error(where, "invalid fixed container row width or leaf type");
-                    }
+                    checkFixedRow(t, where);
                     const Type e = t.value;
                     const bool scalar = (isIntegral(e) && e.width != 0) || isReal(e) ||
                                         e.kind == TypeKind::String || e.kind == TypeKind::Chandle ||
@@ -1402,6 +1395,19 @@ private:
                 default: error(where, "unknown type table kind"); break;
             }
         }
+    }
+
+    /// The fixed-size array that each element of a container is (SIR_SPEC 5.8).
+    void checkFixedRow(const TypeEntry& t, const std::string& where) {
+        const auto& row = t.fixedRow;
+        if (!row) return;
+        checkValueType(row->leaf, where);
+        const auto count =
+            static_cast<std::uint64_t>(std::abs(std::int64_t{row->left} - row->right)) + 1;
+        if (!isIntegral(row->leaf) || row->leaf.width == 0 || !isIntegral(t.value) ||
+            isSigned(t.value) || isFourState(t.value) != isFourState(row->leaf) ||
+            count * row->leaf.width != t.value.width)
+            error(where, "invalid fixed container row width or leaf type");
     }
 
     /// Only fields of the selected record kind can survive interchange (SIR_SPEC 4.3, 9).

@@ -198,7 +198,8 @@ Val Lowerer::lowerElementSelect(const ast::Expression& e) {
         const auto array = lowerExpr(es.value());
         auto keys = associativeKey(es.selector(), vt, sl);
         keys.insert(keys.begin(), array.op);
-        return emit(Op::ContainerRead, typeOf(*e.type, sl), std::move(keys), sl);
+        return emit(Op::ContainerRead, design_.typeEntry(array.type.detail).value, std::move(keys),
+                    sl);
     }
     if (isDynamicContainer(vt)) {
         const auto firstRead = b_.reads.size();
