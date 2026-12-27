@@ -8495,6 +8495,12 @@ MUTANTS = [
     ("solver: the solution of an earlier question answers for a later one", "src/solver_adapter/z3_bitvector.cpp",
      "            model_.reset();\n",
      ""),
+    ("randomize through an interface class: a class that inherits the interface has no hooks (8.26.9)",
+     "src/front/lower_class.cpp",
+     "!classTypes_[root.index()]->isAssignmentCompatible(*classTypes_[c]))",
+     "(design_.classes[c].interfaces.empty() &&\n"
+     "                 design_.classes[root.index()].interfaceClass) ||\n"
+     "                !classTypes_[root.index()]->isAssignmentCompatible(*classTypes_[c]))"),
     ("inherited constructor: extends base(default) without a constructor is refused (8.17)",
      "src/front/virtual_methods.cpp",
      "           method.flags.has(ast::MethodFlags::DefaultedSuperArg);",

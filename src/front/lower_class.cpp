@@ -551,12 +551,12 @@ void Lowerer::fillVirtualTable(std::size_t c, std::size_t from, std::size_t to) 
         const auto* declaration = virtualMethods_[v];
         if (declaration == nullptr) {
             // A method front makes for randomization (SIR_SPEC.md 5.11):
-            // every class of the chain under its root implements it.
+            // every class of the chain under its root implements it, or every
+            // one that implements the interface class (8.26.9).
             const auto [kind, root] = madeSlotKinds_.at(static_cast<std::uint32_t>(v));
-            sir::ClassId at{static_cast<std::uint32_t>(c)};
-            while (at != sir::kNone && at != root)
-                at = design_.classes[at.index()].base;
-            if (at == sir::kNone) continue;
+            if (design_.classes[c].interfaceClass ||
+                !classTypes_[root.index()]->isAssignmentCompatible(*classTypes_[c]))
+                continue;
             const auto id = madeMethod(kind, sir::ClassId{static_cast<std::uint32_t>(c)});
             design_.classes[c].virtualMethods[v] = id;
             continue;

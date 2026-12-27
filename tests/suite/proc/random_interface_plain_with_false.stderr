@@ -1,0 +1,1 @@
+random_interface_plain_with_false.sv:29:28: warning: randomize() cannot meet the constraints (with {...}); it returns 0 and changes no variable [kirima-randomize-failed]

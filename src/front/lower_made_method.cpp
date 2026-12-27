@@ -68,10 +68,6 @@ sir::VirtualSlotId Lowerer::madeSlot(MadeOperation made, sir::ClassId of,
     sir::ClassId root = of;
     while (design_.classes[root.index()].base != sir::kNone)
         root = design_.classes[root.index()].base;
-    // An interface class has no class chain of its own to implement it. slang
-    // rejects a stream of such a handle.
-    if (design_.classes[root.index()].interfaceClass)
-        constraintUnsupported(sl, "randomization through an interface class handle");
     const auto key = madeKey(made, root);
     if (const auto found = madeSlots_.find(key); found != madeSlots_.end()) return found->second;
     sir::VirtualSlot slot;

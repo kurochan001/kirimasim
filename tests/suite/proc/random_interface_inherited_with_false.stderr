@@ -1,0 +1,1 @@
+random_interface_inherited_with_false.sv:35:28: warning: randomize() cannot meet the constraints (root::c, item::d, with {...}); it returns 0 and changes no variable [kirima-randomize-failed]

@@ -1,0 +1,1 @@
+random_interface_generic_with_false.sv:32:28: warning: randomize() cannot meet the constraints (item#(45)::c, with {...}); it returns 0 and changes no variable [kirima-randomize-failed]
