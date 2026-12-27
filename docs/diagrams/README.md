@@ -26,6 +26,7 @@ renderer, external fonts or scripts.
 - [Four flip-flops on one clock](level-function-clock.svg) compares the ordinary path with level functions in the [proposal](../notes/clocked-level-functions-proposal.md#2-one-pass-for-each-edge) and in [Architecture](../ARCHITECTURE.md#static-islands).
 - [What the VM still runs on CVA6](native-body-locals.svg) counts VM instructions by reason, before and after generated code held locals, in the [proposal](../notes/native-body-locals-proposal.md#1-what-kept-cva6-in-the-vm).
 - [Steps of P15 on 2026-12-26](p15-steps-2026-12-26.svg) shows the host instructions per cycle of Ibex and CVA6 after each step, in the [plan](../notes/p15-fewer-events-plan.md).
+- [From kirimasim to Verilator on Ibex](two-state-gap-ladder.svg) and [the cost of small circuits](two-state-gap-circuits.svg) show host instructions per cycle in two-state mode, with scratch builds and a prototype, in the [analysis of the gap](../notes/two-state-verilator-gap.md).
 - [Tests that another simulator passes and kirimasim does not](feature-gaps-2026-12-24.svg) counts them by feature in the [comparison of features](../notes/feature-gaps.md).
 - [The order of a VPI array read](vpi-array-order.svg) numbers the elements that the example plugin in the [User Manual](../USER_MANUAL.md#read-an-array-from-a-vpi-plugin) reads.
 - [Observing a nonblocking assignment](nba-observation.svg) follows a captured value through Active, NBA and Postponed in the [Reference Manual](../REFERENCE_MANUAL.md#hierarchy-procedures-and-scheduling).

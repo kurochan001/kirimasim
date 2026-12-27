@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 628" role="img" aria-labelledby="title description" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">From kirimasim to Verilator on Ibex, step by step</title>
+  <desc id="description">Horizontal bars in host instructions per cycle. kirimasim as it is: GCC, the default on Linux 125,506, clang 81,604. Scratch builds, clang, each on top of the one before: One island for all logic 67,254, Test bench native, loop opened 62,691, Shorter sweep, no counters 50,952, Value word only, constant addresses 41,909. Limit study: the same SIR, static order, no kernel: Two words, each store compared 20,989, One word, plain stores 7,498, Feedback loop opened 5,604, Unwatched signals in variables 4,381. Reference: Verilator 5.054 5,314.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif; font-variant-numeric: tabular-nums; fill: #162f42; }
+    .title { font-size: 26px; font-weight: 700; }
+    .sub { font-size: 16px; fill: #3c5365; }
+    .head { font-size: 16px; font-weight: 700; }
+    .label { font-size: 16px; font-weight: 500; }
+    .num { font-size: 16px; font-weight: 650; }
+    .tick { font-size: 15px; fill: #40596b; text-anchor: middle; }
+    .note { font-size: 15px; fill: #3c5365; }
+    .grid { stroke: #d7e2e8; stroke-width: 1; }
+  </style>
+  <rect x="1" y="1" width="998" height="626" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <text class="title" x="30" y="44">From kirimasim to Verilator on Ibex, step by step</text>
+  <text class="sub" x="30" y="72">Host instructions per simulated cycle in two-state mode, CoreMark, x86-64 Linux; shorter is better</text>
+  <text class="head" x="30" y="112">kirimasim as it is</text>
+  <path d="M386 122 V182" stroke="#567184" stroke-width="1.5"/>
+  <text class="label" x="372" y="143" text-anchor="end">GCC, the default on Linux</text>
+  <path d="M386 128 h466.0 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-466.0 z" fill="#285fb5"/>
+  <text class="num" x="866.0" y="143">125,506</text>
+  <text class="label" x="372" y="173" text-anchor="end">clang</text>
+  <path d="M386 158 h301.6 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-301.6 z" fill="#285fb5"/>
+  <text class="num" x="701.6" y="173">81,604</text>
+  <text class="head" x="30" y="210">Scratch builds, clang, each on top of the one before</text>
+  <path d="M386 220 V340" stroke="#567184" stroke-width="1.5"/>
+  <text class="label" x="372" y="241" text-anchor="end">One island for all logic</text>
+  <path d="M386 226 h247.9 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-247.9 z" fill="#759ad2"/>
+  <text class="num" x="647.9" y="241">67,254</text>
+  <text class="label" x="372" y="271" text-anchor="end">Test bench native, loop opened</text>
+  <path d="M386 256 h230.8 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-230.8 z" fill="#759ad2"/>
+  <text class="num" x="630.8" y="271">62,691</text>
+  <text class="label" x="372" y="301" text-anchor="end">Shorter sweep, no counters</text>
+  <path d="M386 286 h186.8 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-186.8 z" fill="#759ad2"/>
+  <text class="num" x="586.8" y="301">50,952</text>
+  <text class="label" x="372" y="331" text-anchor="end">Value word only, constant addresses</text>
+  <path d="M386 316 h152.9 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-152.9 z" fill="#759ad2"/>
+  <text class="num" x="552.9" y="331">41,909</text>
+  <text class="head" x="30" y="368">Limit study: the same SIR, static order, no kernel</text>
+  <path d="M386 378 V498" stroke="#567184" stroke-width="1.5"/>
+  <text class="label" x="372" y="399" text-anchor="end">Two words, each store compared</text>
+  <path d="M386 384 h74.6 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-74.6 z" fill="#c2620a"/>
+  <text class="num" x="474.6" y="399">20,989</text>
+  <text class="label" x="372" y="429" text-anchor="end">One word, plain stores</text>
+  <path d="M386 414 h24.1 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-24.1 z" fill="#c2620a"/>
+  <text class="num" x="424.1" y="429">7,498</text>
+  <text class="label" x="372" y="459" text-anchor="end">Feedback loop opened</text>
+  <path d="M386 444 h17.0 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-17.0 z" fill="#c2620a"/>
+  <text class="num" x="417.0" y="459">5,604</text>
+  <text class="label" x="372" y="489" text-anchor="end">Unwatched signals in variables</text>
+  <path d="M386 474 h12.4 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-12.4 z" fill="#c2620a"/>
+  <text class="num" x="412.4" y="489">4,381</text>
+  <text class="head" x="30" y="526">Reference</text>
+  <path d="M386 536 V566" stroke="#567184" stroke-width="1.5"/>
+  <text class="label" x="372" y="557" text-anchor="end">Verilator 5.054</text>
+  <path d="M386 542 h15.9 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-15.9 z" fill="#637687"/>
+  <text class="num" x="415.9" y="557">5,314</text>
+  <text class="note" x="30" y="604">The limit study is a prototype that knows only what this design needs. It is not a mode of kirimasim.</text>
+</svg>

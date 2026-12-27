@@ -250,6 +250,8 @@ P15 is complete. These ideas are left, and need a plan of their own ([exit recor
 - **Groups of logic that share registers.** When several rounds of work of one group wait at the same time, the kernel still wakes the readers of a signal one by one. This is most of the time of a multiplier of 5,888 gates between two registers.
 - **Functions that read signals,** and clocks that are bits of a wide signal.
 
+Two-state runs are still far slower than Verilator. [Why, and what would help](notes/two-state-verilator-gap.md) measures the causes and proposes steps. None of them is approved yet.
+
 ## Adding a step
 
 Add a step to this page in the commit that makes it, together with the line in the [changelog](../CHANGELOG.md):

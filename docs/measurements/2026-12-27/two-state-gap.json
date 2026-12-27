@@ -1,0 +1,468 @@
+{
+ "date": "2026-12-27",
+ "revision": "858e720d6c3e",
+ "purpose": "Why --state=2 --tier=native is slower than Verilator, and what the countermeasures would save (docs/notes/two-state-verilator-gap.md)",
+ "host": "virtual machine with 2 CPUs, Intel Xeon 2.1 GHz (x86-64), Ubuntu 24.04.5; shared host without hardware counters",
+ "tools": {
+  "kirimasim": "release build, GCC 13.3.0, without Z3 and without a profile",
+  "generated code": "GCC 13.3.0 or clang 18.1.3 with the options of kirimasim",
+  "verilator": "5.054, --binary --timing --threads 1",
+  "counting": "Valgrind 3.22, cachegrind; difference between two run lengths"
+ },
+ "ibex_coremark": {
+  "window_cycles": [20000, 60000],
+  "cycles_of_a_whole_run": 1132143,
+  "crcs_of_whole_runs": "as expected for every row",
+  "instructions_per_cycle": {
+   "kirimasim 4-state gcc": 134773,
+   "kirimasim 2-state gcc": 125506,
+   "kirimasim 0.7.4 archive 2-state gcc": 125524,
+   "kirimasim 2-state clang": 81604,
+   "verilator": 5314,
+   "verilator -O3 --x-assign fast --x-initial fast": 4720
+  },
+  "seconds_of_a_whole_run": {
+   "runs": "seven of each, in turn",
+   "kirimasim 2-state gcc": {
+    "wall": [15.3328, 19.6385, 14.9553, 14.6347, 14.7738, 17.9299, 14.507],
+    "user": [15.294, 19.613, 14.904, 14.595, 14.736, 17.874, 14.473]
+   },
+   "kirimasim 2-state clang": {
+    "wall": [10.9479, 10.5403, 13.2841, 10.1466, 14.6995, 11.9616, 13.0942],
+    "user": [10.91, 10.499, 13.24, 10.123, 14.656, 11.905, 13.036]
+   },
+   "verilator": {
+    "wall": [0.7662, 0.6864, 0.6863, 0.9421, 0.7486, 0.9162, 0.9061],
+    "user": [0.766, 0.686, 0.685, 0.942, 0.744, 0.915, 0.905]
+   },
+   "verilator -O3 --x-assign fast --x-initial fast": {
+    "wall": [0.4531, 0.5444, 0.4586, 0.4791, 0.4778, 0.525, 0.4765],
+    "user": [0.453, 0.54, 0.458, 0.477, 0.477, 0.521, 0.472]
+   },
+   "prototype: 2 words, compared, call per process": {
+    "wall": [4.5001, 4.1656, 4.1791, 4.0952, 5.5373, 5.4727, 4.0667],
+    "user": [4.493, 4.157, 4.169, 4.08, 5.536, 5.47, 4.059]
+   },
+   "prototype: 1 word, plain": {
+    "wall": [0.9016, 0.9343, 0.8359, 0.9054, 0.8658, 0.8488, 0.8726],
+    "user": [0.901, 0.928, 0.835, 0.898, 0.865, 0.848, 0.872]
+   },
+   "prototype: loop split, plain": {
+    "wall": [0.6072, 0.6495, 0.6076, 0.6218, 0.9545, 0.6179, 0.6334],
+    "user": [0.606, 0.648, 0.607, 0.617, 0.953, 0.613, 0.633]
+   },
+   "prototype: loop split, variables": {
+    "wall": [0.3858, 0.4177, 0.4084, 0.4009, 0.4411, 0.4143, 0.4038],
+    "user": [0.385, 0.417, 0.408, 0.401, 0.439, 0.408, 0.399]
+   },
+   "prototype: loop split, one function per edge": {
+    "wall": [0.38, 0.4184, 0.5867, 0.4243, 0.7784, 0.3891, 0.4064],
+    "user": [0.379, 0.418, 0.582, 0.423, 0.778, 0.388, 0.406]
+   }
+  },
+  "profile_2-state_clang": {
+   "generated": 25900,
+   "kernel and VM": 50800,
+   "__popcountdi2": 3760
+  },
+  "profile_2-state_gcc": {
+   "generated": 69100,
+   "kernel and VM": 50900,
+   "__popcountdi2": 3760,
+   "calls of load": 905,
+   "instructions in load": 27100,
+   "instructions in select_bits": 8800
+  },
+  "events_per_cycle": {
+   "member evaluations": 254.9,
+   "writes": 562,
+   "changes": 268,
+   "nonblocking assignments": 42,
+   "island batches": 6.7,
+   "level function calls": 44
+  },
+  "static": {
+   "processes": 880,
+   "slots": 859,
+   "islands": 40,
+   "combinational processes": 803,
+   "pure copies": 259,
+   "constants": 154
+  },
+  "scratch_builds": {
+   "gcc, edits of the generated code, cumulative": {
+    "load, select_bits, narrow always_inline": 83923,
+    "stores always_inline": 81737,
+    "value word only": 76790,
+    "constant addresses": 74593,
+    "no counting in generated code": 73206
+   },
+   "clang, one change": {
+    "processes of the feedback loop split": 80708,
+    "test bench without system tasks in clocked processes": 79654,
+    "and without the loop over a module variable": 76022,
+    "edits of the generated code (inline, value word only, constant addresses)": 70979,
+    "one island for all logic": 67254
+   },
+   "clang, on one island": {
+    "stores and helpers always_inline": 61672,
+    "and value word only": 58456,
+    "and constant addresses": 56878,
+    "popcnt instruction in the kernel": 63400,
+    "no counting in the kernel": 61350,
+    "shorter sweep, counters exact": 65513,
+    "shorter sweep, no counting": 59714
+   },
+   "clang, combined": {
+    "one island": 67254,
+    "and test bench native, loop split": 62691,
+    "and shorter sweep, no counting": 50952,
+    "and generated code: inline, value word only, constant addresses, no counting": 41909
+   }
+  },
+  "prototype_gcc_O2": {
+   "2 words, compared and counted, call per process": 20989,
+   "2 words, compared and counted, one function": 19796,
+   "2 words, plain": 10229,
+   "1 word, compared and counted": 11527,
+   "1 word, plain": 7498,
+   "1 word, plain, unwatched signals in variables": 6274,
+   "1 word, plain, one function per edge": 6160,
+   "loop split: plain": 5604,
+   "loop split: variables": 4381,
+   "loop split: one function per edge": 4280,
+   "loop split, only groups with a changed input: 1 process per group": 7050,
+   "4 per group": 7030,
+   "16 per group": 7304,
+   "evaluations per cycle with 1 per group": 211
+  }
+ },
+ "xuantie_e902_memcpy": {
+  "window_cycles": [24099, 41408],
+  "instructions_per_cycle": {
+   "kirimasim 2-state clang": 768526,
+   "one island for all logic": 678800,
+   "verilator": 34125
+  }
+ },
+ "unit_circuits": {
+  "window_cycles": [1000, 3000],
+  "compiler": "clang",
+  "columns": ["2-state", "4-state", "2-state, one island for all logic", "verilator", "island batches per cycle", "same output"],
+  "rows": {
+   "clk/0": [8159.8, 8184.0, 8165.2, 3128.2, 1.0, true],
+   "regs/64": [17577.0, 17970.5, 17577.5, 3258.3, 2.0, true],
+   "regs/512": [72322.4, 74980.2, 72397.0, 4156.1, 2.0, true],
+   "chain/64": [33773.4, 34403.0, 33775.6, 3267.2, 2.0, true],
+   "chain/512": [194648.6, 199309.7, 194622.6, 4163.1, 2.0, true],
+   "cones/64": [189802.6, 194399.2, 30722.7, 3387.2, 129.0, true],
+   "cones/512": [1454554.8, 1490981.6, 178269.0, 5179.1, 1024.7, true],
+   "port/64": [609917.1, 633599.2, 42945.0, 3387.2, 449.0, true],
+   "port/512": [4791470.8, 4980082.5, 275858.1, 5179.2, 3585.0, true],
+   "fsm/64": [186710.9, 194486.1, 56158.5, 6387.9, 68.2, true],
+   "fsm/512": [1421784.2, 1482629.9, 381370.3, 27355.3, 526.8, true],
+   "idle/64": [13475.4, 14024.5, 11070.6, 3143.2, 3.0, true],
+   "idle/512": [26529.2, 30211.7, 18917.2, 3143.2, 3.0, true]
+  }
+ },
+ "daily_circuits": {
+  "unit": "host instructions per step of +n, clang",
+  "columns": ["2-state", "4-state", "2-state, one island for all logic", "verilator", "same result line as verilator"],
+  "rows": {
+   "casez_struct": [1147.9, 1181.2, 1147.7, 41.6, true],
+   "comb_chain": [6287.6, 6340.8, 6288.0, 1306.7, true],
+   "dyn_queue": [19643.8, 19303.9, 19644.0, 424.6, true],
+   "fork_join": [19982.0, 19972.7, 19981.5, 5056.0, true],
+   "func_call": [50874.0, 50631.8, 50873.8, 101.0, true],
+   "gate_udp": [96043.0, 97319.3, 83657.4, 2485.6, true],
+   "mem_rw": [9276.7, 9289.7, 9276.6, 2883.0, true],
+   "nba_burst": [690.4, 695.2, 690.4, 13.1, true],
+   "nba_shift": [24727.6, 24633.8, 24725.2, 3736.3, true],
+   "proc_wait": [68880.6, 68881.1, 68877.5, 26166.9, true],
+   "string_fmt": [106573.6, 104744.3, 106575.8, 5943.6, true],
+   "wide_arith": [4956.4, 4704.5, 4956.2, 1017.8, true],
+   "fourstate_mix": [4506.9, 4688.8, 4507.3, 1257.3, false],
+   "fifo_stream": [18869.2, 19172.1, 15817.1, 3913.0, true],
+   "uart_loopback": [250482.7, 252503.0, 225532.8, 44998.0, true],
+   "bus_fabric": [33039.0, 33651.7, 28268.5, 6542.5, true],
+   "hierarchy_fanout": [511341.6, 526070.8, 92729.1, 4072.6, true],
+   "event_fanout": [13672.2, 15559.0, 13751.6, 12235.9, true],
+   "word_boundary": [3737.0, 3661.7, 3737.0, 131.5, true],
+   "wide_divide": [5220.1, 4977.4, 5219.2, 1101.1, true],
+   "packed_slice": [4587.6, 4413.6, 4587.1, 620.6, true],
+   "memory_scatter": [2197.8, 2209.4, 2198.3, 30.0, true],
+   "clock_domains": [71263.5, 71586.0, 71265.0, 39825.2, true],
+   "fourstate_arith": [2699.9, 2598.0, 2700.0, 180.5, false],
+   "resolved_bus": [18753.0, 17025.6, 18005.1, null, false],
+   "large_hierarchy": [682539.3, 719590.2, 675322.5, 36305.1, true],
+   "large_memory": [94654.3, 94373.8, 94566.9, 2085.0, true],
+   "stream_pipeline": [67151.9, 67487.6, 66375.0, 4319.4, true]
+  },
+  "shares_2-state": {
+   "casez_struct": {
+    "generated code": 0.131,
+    "libraries": 0.0,
+    "processes and time slots": 0.152,
+    "VM": 0.001,
+    "assignments (NBA)": 0.0,
+    "writes and wake-ups": 0.716,
+    "level functions and island batches": 0.0
+   },
+   "comb_chain": {
+    "libraries": 0.0,
+    "processes and time slots": 0.36,
+    "level functions and island batches": 0.031,
+    "writes and wake-ups": 0.494,
+    "assignments (NBA)": 0.007,
+    "VM": 0.027,
+    "generated code": 0.081
+   },
+   "dyn_queue": {
+    "libraries": 0.019,
+    "processes and time slots": 0.243,
+    "VM": 0.682,
+    "assignments (NBA)": 0.0,
+    "writes and wake-ups": 0.056,
+    "level functions and island batches": 0.0
+   },
+   "fork_join": {
+    "libraries": 0.032,
+    "processes and time slots": 0.369,
+    "assignments (NBA)": 0.011,
+    "writes and wake-ups": 0.088,
+    "VM": 0.491,
+    "level functions and island batches": 0.0,
+    "generated code": 0.01
+   },
+   "func_call": {
+    "libraries": 0.112,
+    "assignments (NBA)": 0.0,
+    "VM": 0.846,
+    "processes and time slots": 0.027,
+    "writes and wake-ups": 0.015,
+    "level functions and island batches": 0.0
+   },
+   "gate_udp": {
+    "libraries": 0.006,
+    "processes and time slots": 0.116,
+    "VM": 0.068,
+    "assignments (NBA)": 0.001,
+    "level functions and island batches": 0.132,
+    "writes and wake-ups": 0.649,
+    "generated code": 0.029
+   },
+   "mem_rw": {
+    "libraries": 0.001,
+    "processes and time slots": 0.345,
+    "VM": 0.066,
+    "writes and wake-ups": 0.35,
+    "assignments (NBA)": 0.162,
+    "level functions and island batches": 0.038,
+    "generated code": 0.037
+   },
+   "nba_burst": {
+    "generated code": 0.058,
+    "libraries": 0.003,
+    "processes and time slots": 0.219,
+    "VM": 0.0,
+    "assignments (NBA)": 0.351,
+    "writes and wake-ups": 0.368,
+    "level functions and island batches": 0.0
+   },
+   "nba_shift": {
+    "libraries": 0.001,
+    "processes and time slots": 0.092,
+    "VM": 0.014,
+    "assignments (NBA)": 0.191,
+    "level functions and island batches": 0.048,
+    "writes and wake-ups": 0.54,
+    "generated code": 0.115
+   },
+   "proc_wait": {
+    "libraries": 0.004,
+    "VM": 0.423,
+    "processes and time slots": 0.367,
+    "assignments (NBA)": 0.001,
+    "writes and wake-ups": 0.188,
+    "level functions and island batches": 0.0,
+    "generated code": 0.017
+   },
+   "string_fmt": {
+    "libraries": 0.024,
+    "VM": 0.86,
+    "processes and time slots": 0.051,
+    "assignments (NBA)": 0.0,
+    "writes and wake-ups": 0.065,
+    "level functions and island batches": 0.0
+   },
+   "wide_arith": {
+    "libraries": 0.0,
+    "processes and time slots": 0.369,
+    "VM": 0.0,
+    "writes and wake-ups": 0.331,
+    "assignments (NBA)": 0.0,
+    "level functions and island batches": 0.0,
+    "generated code": 0.3
+   },
+   "fourstate_mix": {
+    "generated code": 0.063,
+    "libraries": 0.001,
+    "processes and time slots": 0.319,
+    "VM": 0.064,
+    "assignments (NBA)": 0.01,
+    "level functions and island batches": 0.052,
+    "writes and wake-ups": 0.492
+   },
+   "fifo_stream": {
+    "libraries": 0.004,
+    "generated code": 0.042,
+    "assignments (NBA)": 0.05,
+    "processes and time slots": 0.252,
+    "VM": 0.056,
+    "level functions and island batches": 0.209,
+    "writes and wake-ups": 0.386
+   },
+   "uart_loopback": {
+    "libraries": 0.007,
+    "generated code": 0.02,
+    "processes and time slots": 0.229,
+    "assignments (NBA)": 0.07,
+    "VM": 0.256,
+    "level functions and island batches": 0.138,
+    "writes and wake-ups": 0.28
+   },
+   "bus_fabric": {
+    "libraries": 0.004,
+    "processes and time slots": 0.2,
+    "assignments (NBA)": 0.019,
+    "VM": 0.041,
+    "level functions and island batches": 0.317,
+    "writes and wake-ups": 0.354,
+    "generated code": 0.066
+   },
+   "hierarchy_fanout": {
+    "libraries": 0.004,
+    "generated code": 0.037,
+    "VM": 0.093,
+    "processes and time slots": 0.164,
+    "assignments (NBA)": 0.0,
+    "writes and wake-ups": 0.514,
+    "level functions and island batches": 0.187
+   },
+   "event_fanout": {
+    "libraries": 0.001,
+    "generated code": 0.2,
+    "assignments (NBA)": 0.102,
+    "VM": 0.037,
+    "processes and time slots": 0.228,
+    "level functions and island batches": 0.176,
+    "writes and wake-ups": 0.258
+   },
+   "word_boundary": {
+    "libraries": 0.0,
+    "processes and time slots": 0.253,
+    "VM": 0.0,
+    "assignments (NBA)": 0.0,
+    "writes and wake-ups": 0.574,
+    "level functions and island batches": 0.0,
+    "generated code": 0.173
+   },
+   "wide_divide": {
+    "libraries": 0.0,
+    "VM": 0.0,
+    "processes and time slots": 0.345,
+    "assignments (NBA)": 0.0,
+    "writes and wake-ups": 0.348,
+    "level functions and island batches": 0.0,
+    "generated code": 0.307
+   },
+   "packed_slice": {
+    "libraries": 0.0,
+    "processes and time slots": 0.247,
+    "VM": 0.0,
+    "assignments (NBA)": 0.0,
+    "writes and wake-ups": 0.413,
+    "level functions and island batches": 0.0,
+    "generated code": 0.34
+   },
+   "memory_scatter": {
+    "libraries": 0.001,
+    "generated code": 0.111,
+    "processes and time slots": 0.159,
+    "VM": 0.0,
+    "assignments (NBA)": 0.0,
+    "writes and wake-ups": 0.73,
+    "level functions and island batches": 0.0
+   },
+   "clock_domains": {
+    "generated code": 0.031,
+    "libraries": 0.002,
+    "VM": 0.103,
+    "processes and time slots": 0.428,
+    "assignments (NBA)": 0.082,
+    "level functions and island batches": 0.051,
+    "writes and wake-ups": 0.304
+   },
+   "fourstate_arith": {
+    "libraries": 0.0,
+    "processes and time slots": 0.352,
+    "VM": 0.0,
+    "assignments (NBA)": 0.0,
+    "writes and wake-ups": 0.543,
+    "level functions and island batches": 0.0,
+    "generated code": 0.104
+   },
+   "resolved_bus": {
+    "libraries": 0.001,
+    "VM": 0.538,
+    "processes and time slots": 0.123,
+    "level functions and island batches": 0.032,
+    "writes and wake-ups": 0.264,
+    "assignments (NBA)": 0.003,
+    "generated code": 0.04
+   },
+   "large_hierarchy": {
+    "libraries": 0.0,
+    "generated code": 0.171,
+    "VM": 0.001,
+    "processes and time slots": 0.011,
+    "level functions and island batches": 0.149,
+    "assignments (NBA)": 0.197,
+    "writes and wake-ups": 0.472
+   },
+   "large_memory": {
+    "libraries": 0.0,
+    "processes and time slots": 0.161,
+    "VM": 0.002,
+    "assignments (NBA)": 0.0,
+    "writes and wake-ups": 0.728,
+    "level functions and island batches": 0.0,
+    "generated code": 0.108
+   },
+   "stream_pipeline": {
+    "libraries": 0.002,
+    "VM": 0.009,
+    "processes and time slots": 0.055,
+    "assignments (NBA)": 0.189,
+    "writes and wake-ups": 0.525,
+    "level functions and island batches": 0.107,
+    "generated code": 0.114
+   }
+  },
+  "direct_stores_by_hand": {
+   "memory_scatter": 523.8,
+   "casez_struct": 287.7,
+   "large_memory": 22752.3,
+   "word_boundary": 2371.4,
+   "packed_slice": 3041.6
+  }
+ },
+ "test_suite_with_one_island": {
+  "what": "tools/run_suite_test.py on tests/suite, default mode (VM, four states), unchanged build against the build with one island for all logic",
+  "tests": 9229,
+  "passed by both": 9219,
+  "skipped by both": 0,
+  "failed by both (constraint tests that need Z3, left out of this build)": ["proc/constraint_unbounded_block_s64.sv", "proc/constraint_unbounded_with_s32_4state.sv", "proc/constraint_unbounded_with_s64.sv", "proc/dist_zero_expression_alternative.sv", "proc/randc_permutation_wide_pair.sv", "proc/random_dist_narrowed_two.sv", "proc/random_dist_narrowed_unsigned.sv", "proc/soft_priority_array.sv", "proc/std_randomize_property_function_own_this.sv", "proc/std_randomize_property_task_own_own.sv"],
+  "different": {}
+ }
+}

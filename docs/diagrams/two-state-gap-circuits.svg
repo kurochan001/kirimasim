@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 482" role="img" aria-labelledby="title description" xml:lang="en">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">The cost of a circuit depends on how it is cut up</title>
+  <desc id="description">Host instructions per cycle in two-state mode, logarithmic scale; the number is kirimasim divided by Verilator. Clock only: Verilator 3,128, one island 8,165, kirimasim 8,160; 64 registers, not enabled: Verilator 3,143, one island 11,071, kirimasim 13,475; 64 registers: Verilator 3,258, one island 17,577, kirimasim 17,577; 64 assignments in a row: Verilator 3,267, one island 33,776, kirimasim 33,773; 64 small cones: Verilator 3,387, one island 30,723, kirimasim 189,803; 64 state machines: Verilator 6,388, one island 56,159, kirimasim 186,711; 64 cones, four modules deep: Verilator 3,387, one island 42,945, kirimasim 609,917.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif; font-variant-numeric: tabular-nums; fill: #162f42; }
+    .title { font-size: 26px; font-weight: 700; }
+    .sub { font-size: 16px; fill: #3c5365; }
+    .head { font-size: 16px; font-weight: 700; }
+    .label { font-size: 16px; font-weight: 500; }
+    .num { font-size: 16px; font-weight: 650; }
+    .tick { font-size: 15px; fill: #40596b; text-anchor: middle; }
+    .note { font-size: 15px; fill: #3c5365; }
+    .grid { stroke: #d7e2e8; stroke-width: 1; }
+  </style>
+  <rect x="1" y="1" width="998" height="480" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <text class="title" x="30" y="44">The cost of a circuit depends on how it is cut up</text>
+  <text class="sub" x="30" y="72">Host instructions per cycle in two-state mode, logarithmic scale; the number is kirimasim divided by Verilator</text>
+  <path class="grid" d="M338.5 128 V436"/><text class="tick" x="338.5" y="458">3,000</text>
+  <path class="grid" d="M452.8 128 V436"/><text class="tick" x="452.8" y="458">10,000</text>
+  <path class="grid" d="M557.1 128 V436"/><text class="tick" x="557.1" y="458">30,000</text>
+  <path class="grid" d="M671.4 128 V436"/><text class="tick" x="671.4" y="458">100,000</text>
+  <path class="grid" d="M775.7 128 V436"/><text class="tick" x="775.7" y="458">300,000</text>
+  <path class="grid" d="M890.0 128 V436"/><text class="tick" x="890.0" y="458">1,000,000</text>
+  <rect x="294.0" y="96" width="12" height="12" rx="2" fill="#637687" stroke="#fff" stroke-width="2"/>
+  <text class="label" x="314" y="108">Verilator 5.054</text>
+  <path d="M470.0 94 L478.0 102 L470.0 110 L462.0 102 z" fill="#759ad2" stroke="#fff" stroke-width="2"/>
+  <text class="label" x="484" y="108">kirimasim, one island for all logic</text>
+  <circle cx="780.0" cy="102" r="7" fill="#285fb5" stroke="#fff" stroke-width="2"/>
+  <text class="label" x="794" y="108">kirimasim</text>
+  <text class="label" x="282" y="155" text-anchor="end">Clock only</text>
+  <path d="M342.5 150 H433.5" stroke="#a9bac6" stroke-width="2"/>
+  <rect x="336.5" y="144" width="12" height="12" rx="2" fill="#637687" stroke="#fff" stroke-width="2"/>
+  <circle cx="433.5" cy="150" r="7" fill="#285fb5" stroke="#fff" stroke-width="2"/>
+  <text class="num" x="446.5" y="156">2.6×</text>
+  <text class="label" x="282" y="199" text-anchor="end">64 registers, not enabled</text>
+  <path d="M342.9 194 H481.1" stroke="#a9bac6" stroke-width="2"/>
+  <rect x="336.9" y="188" width="12" height="12" rx="2" fill="#637687" stroke="#fff" stroke-width="2"/>
+  <path d="M462.5 186 L470.5 194 L462.5 202 L454.5 194 z" fill="#759ad2" stroke="#fff" stroke-width="2"/>
+  <circle cx="481.1" cy="194" r="7" fill="#285fb5" stroke="#fff" stroke-width="2"/>
+  <text class="num" x="494.1" y="200">4.3×</text>
+  <text class="label" x="282" y="243" text-anchor="end">64 registers</text>
+  <path d="M346.3 238 H506.3" stroke="#a9bac6" stroke-width="2"/>
+  <rect x="340.3" y="232" width="12" height="12" rx="2" fill="#637687" stroke="#fff" stroke-width="2"/>
+  <circle cx="506.3" cy="238" r="7" fill="#285fb5" stroke="#fff" stroke-width="2"/>
+  <text class="num" x="519.3" y="244">5.4×</text>
+  <text class="label" x="282" y="287" text-anchor="end">64 assignments in a row</text>
+  <path d="M346.6 282 H568.3" stroke="#a9bac6" stroke-width="2"/>
+  <rect x="340.6" y="276" width="12" height="12" rx="2" fill="#637687" stroke="#fff" stroke-width="2"/>
+  <circle cx="568.3" cy="282" r="7" fill="#285fb5" stroke="#fff" stroke-width="2"/>
+  <text class="num" x="581.3" y="288">10×</text>
+  <text class="label" x="282" y="331" text-anchor="end">64 small cones</text>
+  <path d="M350.0 326 H732.2" stroke="#a9bac6" stroke-width="2"/>
+  <rect x="344.0" y="320" width="12" height="12" rx="2" fill="#637687" stroke="#fff" stroke-width="2"/>
+  <path d="M559.4 318 L567.4 326 L559.4 334 L551.4 326 z" fill="#759ad2" stroke="#fff" stroke-width="2"/>
+  <circle cx="732.2" cy="326" r="7" fill="#285fb5" stroke="#fff" stroke-width="2"/>
+  <text class="num" x="745.2" y="332">56×</text>
+  <text class="label" x="282" y="375" text-anchor="end">64 state machines</text>
+  <path d="M410.2 370 H730.7" stroke="#a9bac6" stroke-width="2"/>
+  <rect x="404.2" y="364" width="12" height="12" rx="2" fill="#637687" stroke="#fff" stroke-width="2"/>
+  <path d="M616.6 362 L624.6 370 L616.6 378 L608.6 370 z" fill="#759ad2" stroke="#fff" stroke-width="2"/>
+  <circle cx="730.7" cy="370" r="7" fill="#285fb5" stroke="#fff" stroke-width="2"/>
+  <text class="num" x="743.7" y="376">29×</text>
+  <text class="label" x="282" y="419" text-anchor="end">64 cones, four modules deep</text>
+  <path d="M350.0 414 H843.1" stroke="#a9bac6" stroke-width="2"/>
+  <rect x="344.0" y="408" width="12" height="12" rx="2" fill="#637687" stroke="#fff" stroke-width="2"/>
+  <path d="M591.2 406 L599.2 414 L591.2 422 L583.2 414 z" fill="#759ad2" stroke="#fff" stroke-width="2"/>
+  <circle cx="843.1" cy="414" r="7" fill="#285fb5" stroke="#fff" stroke-width="2"/>
+  <text class="num" x="856.1" y="420">180×</text>
+</svg>

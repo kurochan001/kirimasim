@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 628" role="img" aria-labelledby="title description" xml:lang="ja">
+  <!-- Copyright (c) 2026 The kirimasim Authors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+  <title id="title">Ibex で kirimasim から Verilator までの差の内訳</title>
+  <desc id="description">1 サイクルあたりのホスト命令数の横棒グラフ。今の kirimasim: GCC（Linux の既定） 125,506, clang 81,604. 試作ビルド（clang、上に積み重ね）: 論理全体を 1 つの島に 67,254, テストベンチをネイティブに、ループ解消 62,691, 走査を短縮、カウンターなし 50,952, 値のワードだけ、固定アドレス 41,909. 上限の調査：同じ SIR、静的な順序、カーネルなし: 2 ワード、書き込みごとに比較 20,989, 1 ワード、単純な書き込み 7,498, 見かけの帰還ループを解消 5,604, 見られない信号を変数に 4,381. 参考: Verilator 5.054 5,314.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif; font-variant-numeric: tabular-nums; fill: #162f42; }
+    .title { font-size: 26px; font-weight: 700; }
+    .sub { font-size: 16px; fill: #3c5365; }
+    .head { font-size: 16px; font-weight: 700; }
+    .label { font-size: 16px; font-weight: 500; }
+    .num { font-size: 16px; font-weight: 650; }
+    .tick { font-size: 15px; fill: #40596b; text-anchor: middle; }
+    .note { font-size: 15px; fill: #3c5365; }
+    .grid { stroke: #d7e2e8; stroke-width: 1; }
+  </style>
+  <rect x="1" y="1" width="998" height="626" rx="15" fill="#fff" stroke="#d8e3e8"/>
+  <text class="title" x="30" y="44">Ibex で kirimasim から Verilator までの差の内訳</text>
+  <text class="sub" x="30" y="72">2 状態モード、CoreMark、x86-64 Linux。1 サイクルあたりのホスト命令数で、短いほど高速です</text>
+  <text class="head" x="30" y="112">今の kirimasim</text>
+  <path d="M386 122 V182" stroke="#567184" stroke-width="1.5"/>
+  <text class="label" x="372" y="143" text-anchor="end">GCC（Linux の既定）</text>
+  <path d="M386 128 h466.0 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-466.0 z" fill="#285fb5"/>
+  <text class="num" x="866.0" y="143">125,506</text>
+  <text class="label" x="372" y="173" text-anchor="end">clang</text>
+  <path d="M386 158 h301.6 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-301.6 z" fill="#285fb5"/>
+  <text class="num" x="701.6" y="173">81,604</text>
+  <text class="head" x="30" y="210">試作ビルド（clang、上に積み重ね）</text>
+  <path d="M386 220 V340" stroke="#567184" stroke-width="1.5"/>
+  <text class="label" x="372" y="241" text-anchor="end">論理全体を 1 つの島に</text>
+  <path d="M386 226 h247.9 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-247.9 z" fill="#759ad2"/>
+  <text class="num" x="647.9" y="241">67,254</text>
+  <text class="label" x="372" y="271" text-anchor="end">テストベンチをネイティブに、ループ解消</text>
+  <path d="M386 256 h230.8 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-230.8 z" fill="#759ad2"/>
+  <text class="num" x="630.8" y="271">62,691</text>
+  <text class="label" x="372" y="301" text-anchor="end">走査を短縮、カウンターなし</text>
+  <path d="M386 286 h186.8 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-186.8 z" fill="#759ad2"/>
+  <text class="num" x="586.8" y="301">50,952</text>
+  <text class="label" x="372" y="331" text-anchor="end">値のワードだけ、固定アドレス</text>
+  <path d="M386 316 h152.9 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-152.9 z" fill="#759ad2"/>
+  <text class="num" x="552.9" y="331">41,909</text>
+  <text class="head" x="30" y="368">上限の調査：同じ SIR、静的な順序、カーネルなし</text>
+  <path d="M386 378 V498" stroke="#567184" stroke-width="1.5"/>
+  <text class="label" x="372" y="399" text-anchor="end">2 ワード、書き込みごとに比較</text>
+  <path d="M386 384 h74.6 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-74.6 z" fill="#c2620a"/>
+  <text class="num" x="474.6" y="399">20,989</text>
+  <text class="label" x="372" y="429" text-anchor="end">1 ワード、単純な書き込み</text>
+  <path d="M386 414 h24.1 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-24.1 z" fill="#c2620a"/>
+  <text class="num" x="424.1" y="429">7,498</text>
+  <text class="label" x="372" y="459" text-anchor="end">見かけの帰還ループを解消</text>
+  <path d="M386 444 h17.0 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-17.0 z" fill="#c2620a"/>
+  <text class="num" x="417.0" y="459">5,604</text>
+  <text class="label" x="372" y="489" text-anchor="end">見られない信号を変数に</text>
+  <path d="M386 474 h12.4 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-12.4 z" fill="#c2620a"/>
+  <text class="num" x="412.4" y="489">4,381</text>
+  <text class="head" x="30" y="526">参考</text>
+  <path d="M386 536 V566" stroke="#567184" stroke-width="1.5"/>
+  <text class="label" x="372" y="557" text-anchor="end">Verilator 5.054</text>
+  <path d="M386 542 h15.9 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-15.9 z" fill="#637687"/>
+  <text class="num" x="415.9" y="557">5,314</text>
+  <text class="note" x="30" y="604">上限の調査は、この設計に必要なものだけを扱う試作です。kirimasim のモードではありません。</text>
+</svg>
