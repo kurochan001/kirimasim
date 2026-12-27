@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `$finish` and `$stop` take a level that is a value of the run, as `$finish(level)` (20.2); `$printtimescale` takes `$root` and `$unit` and may be called in an interface, a program, a package and the compilation unit (20.4.2); `$isunbounded` takes a parameter of a package or of another instance (20.6.3).
 - A class declared with `extends base(default)` and no constructor has the constructor of its base class: its arguments, with their names, directions, types and default values (8.17). Only a class that writes `function new(default)` itself worked.
 - `randomize()`, also with inline constraints, may be called through a handle of an interface class, and a `rand` handle may be of an interface class (8.26.9, [RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md)).
 - `x inside {a}` in a constraint takes the values of an unpacked array `a`, of any kind and any number of dimensions, random or not (11.4.13, 18.5.4). `std::randomize() with` takes `foreach` over arrays of the state (18.12), and functions in constraints take local arrays and structures of the caller (18.5.11) ([RANDOMIZE_SPEC](docs/spec/RANDOMIZE_SPEC.md)).

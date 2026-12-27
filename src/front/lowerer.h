@@ -2114,6 +2114,15 @@ public:
     }
     sir::Design& design() { return design_; }
     int precision() const { return precision_; }
+
+    /// The design element of $timeunit, $timeprecision and $printtimescale:
+    /// that of the caller, or the instance, `$unit` or `$root` that the call
+    /// names, whose scale is the simulation's time unit (20.4.1, 20.4.2).
+    struct ScaledElement {
+        std::string name;
+        sir::TimeScale scale;
+    };
+    ScaledElement scaledElement(const slang::ast::CallExpression& call, slang::SourceLocation sl);
     sir::TimeScale timeScale() const { return b_.scale; }
 
     /// The hierarchical name of the scope a symbol is declared in, for %m

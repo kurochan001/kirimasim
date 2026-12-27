@@ -247,7 +247,7 @@ They return, as an exponent of a power of 10 (2 to -15), the time unit and preci
 
 ### 5.3 `$printtimescale`
 
-Prints the unit and precision of the same targets as 5.2 in one line, `Time scale of (<name>) is <unit> / <precision>`. For `$unit` and `$root`, the name is `$unit` and `$root` (checked: 20.4.2). A unit has no space between number and symbol, as in `1ns` and `100ps` (checked: the example of 20.4.2). The name is the hierarchical name of the calling design element with no argument, and the name given for a hierarchical-name argument (interpretation).
+Prints the unit and precision of the same targets as 5.2 in one line, `Time scale of (<name>) is <unit> / <precision>`. For `$unit` and `$root`, the name is `$unit` and `$root` (checked: 20.4.2). A unit has no space between number and symbol, as in `1ns` and `100ps` (checked: the example of 20.4.2). With no argument, the calling design element is the innermost module, interface, program, package or compilation unit around the call; a package has its own name and the compilation unit `$unit` (interpretation; approved 2026-12-27). The name is the hierarchical name of the calling design element with no argument, and the name given for a hierarchical-name argument (interpretation).
 
 ### 5.4 `$timeformat`
 
@@ -460,6 +460,7 @@ kirimasim's form (rule of this document), one line on standard error:
 ### 10.2 Reports of `$finish` and `$stop`
 
 - Argument 0 prints nothing. 1 (the default) prints the time and the place of the call; 2 also prints memory and CPU time (checked: 20.2; SCHEDULER_SPEC.md 16).
+- The argument is an expression (checked: 20.2), so it may be a value of the run. The standard does not say what a value other than 0, 1 and 2 means: a constant one is reported as unsupported, and a value of the run, also one with x or z bits, counts as 1, the default (rule of this document; approved 2026-12-27). `front` makes a call for each level and chooses between them by the value, so SIR keeps a constant level.
 - kirimasim's form (rule of this document), on standard error when the call runs: `<file>:<line>: $finish at <time>` (`$stop at` for `$stop`), with the time written as in CLI.md 4 (for example `5 ns`). With 2, one more line at the end of the run, after the line of the reason for ending: `kirimasim: info: statistics ` followed by the JSON object that `--stats=json` writes, with the values once the run has ended (decided 2026-10-18, approved: at the call, the time and reason of the end are not known yet). Then one more line gives the memory and CPU time the standard names (amended 2026-12-15, #161): `kirimasim: info: usage cpu <seconds> s, memory <bytes> bytes`, the CPU time the process has used, user and system together, with three decimals, and its peak resident memory, as the operating system reports them. They vary from run to run, so `--stats=json` does not hold them.
 - `--stop` chooses whether `$stop` ends the run (SCHEDULER_SPEC.md 16.2, CLI.md 2.2; approved 2026-10-19). The line above is written whichever it chooses.
 - For `$finish(0)` and `$stop(0)`, the line of the reason for ending of SCHEDULER_SPEC.md 16.2 is not printed either (matching "prints nothing" of 20.2; approved 2026-10-15, with SCHEDULER_SPEC.md amended too). The reason for ending is kept in `--stats=json`.

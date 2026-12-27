@@ -1748,23 +1748,8 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
         // element, of the instance named, of the compilation unit for
         // $unit, or of the simulation for $root, which is the global
         // precision (SYSTEM_TASKS.md 5.2, 20.4.1).
-        const bool unit = name == "$timeunit";
-        sir::TimeScale ts = timeScale();
-        if (call.arguments().size() == 1) {
-            const ast::Expression& a = *call.arguments()[0];
-            const ast::Symbol* at = a.kind == ast::ExpressionKind::ArbitrarySymbol
-                                        ? a.as<ast::ArbitrarySymbolExpression>().symbol.get()
-                                        : nullptr;
-            if (at != nullptr && at->kind == ast::SymbolKind::Instance)
-                ts = timeScaleOf(at->as<ast::InstanceSymbol>().body);
-            else if (at != nullptr && at->kind == ast::SymbolKind::CompilationUnit)
-                ts = timeScaleOf(at->as<ast::CompilationUnitSymbol>());
-            else if (at != nullptr && at->kind == ast::SymbolKind::Root)
-                ts = {precision(), precision()};
-            else
-                unsupported(sl, name + " of this argument");
-        }
-        const int x = unit ? ts.unit : ts.precision;
+        const auto ts = scaledElement(call, sl).scale;
+        const int x = name == "$timeunit" ? ts.unit : ts.precision;
         return coerce(
             constant(sir::s2(32), static_cast<std::uint64_t>(static_cast<std::int64_t>(x))),
             typeOf(*e.type, sl), sl);
@@ -1819,6 +1804,12 @@ Val Lowerer::lowerValue(const ast::Expression& e) {
         // argument is a runtime expression even when its value folds.
         if (const std::optional<slang::ConstantValue> cv = runtimeConstantValue(e))
             return constantFrom(*cv, rt, sl);
+        // A parameter of a package or of another instance, which slang does
+        // not take for a constant expression (20.6.3).
+        if (name == "$isunbounded" && ast::ValueExpressionBase::isKind(args[0]->kind))
+            if (const auto* parameter =
+                    args[0]->as<ast::ValueExpressionBase>().symbol.as_if<ast::ParameterSymbol>())
+                return constant(rt, parameter->getValue().isUnbounded() ? 1 : 0);
         // $bits of an expression slang does not evaluate (a
         // hierarchical name) still comes from its fixed type alone;
         // the expression is not evaluated (20.6.2).

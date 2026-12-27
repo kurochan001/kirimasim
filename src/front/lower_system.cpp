@@ -503,6 +503,35 @@ void Lowerer::lowerPostponed(const ast::CallExpression& call, bool monitor, bool
     emitVoid(monitor ? Op::Monitor : Op::Strobe, std::move(ops), sl);
 }
 
+Lowerer::ScaledElement Lowerer::scaledElement(const ast::CallExpression& call,
+                                              slang::SourceLocation sl) {
+    const auto of = [&](const ast::Symbol& at) -> std::optional<ScaledElement> {
+        switch (at.kind) {
+            case ast::SymbolKind::Instance:
+                return {{at.getHierarchicalPath(), timeScaleOf(at.as<ast::InstanceSymbol>().body)}};
+            case ast::SymbolKind::InstanceBody:
+                return {{at.as<ast::InstanceBodySymbol>().parentInstance->getHierarchicalPath(),
+                         timeScale()}};
+            case ast::SymbolKind::Package: return {{std::string(at.name), timeScale()}};
+            case ast::SymbolKind::CompilationUnit:
+                return {{"$unit", timeScaleOf(at.as<ast::CompilationUnitSymbol>())}};
+            case ast::SymbolKind::Root: return {{"$root", {precision(), precision()}}};
+            default: return {};
+        }
+    };
+    std::optional<ScaledElement> found;
+    if (!call.arguments().empty()) {
+        const auto* named = call.arguments()[0]->as_if<ast::ArbitrarySymbolExpression>();
+        if (named != nullptr) found = of(*named->symbol);
+    } else {
+        for (const ast::Symbol* s = evalSymbol_; s != nullptr && !found;
+             s = s->getParentScope() != nullptr ? &s->getParentScope()->asSymbol() : nullptr)
+            found = of(*s);
+    }
+    if (!found) unsupported(sl, std::string(call.getSubroutineName()) + " of this argument");
+    return *std::move(found);
+}
+
 void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
     if (lowerForeignCall(call, call.sourceRange.start())) return;
     const slang::SourceLocation sl = call.sourceRange.start();
@@ -657,24 +686,11 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
     if (name == "$printtimescale") {
         // One line with the unit and precision of the caller's design
         // element, or of the instance named (SYSTEM_TASKS.md 5.3, 20.4.2).
-        const ast::Symbol* at = nullptr;
-        if (args.size() == 1 && args[0]->kind == ast::ExpressionKind::ArbitrarySymbol) {
-            at = args[0]->as<ast::ArbitrarySymbolExpression>().symbol.get();
-        } else if (args.empty()) {
-            for (const ast::Symbol* s = evalSymbol_; s != nullptr && at == nullptr;
-                 s = s->getParentScope() != nullptr ? &s->getParentScope()->asSymbol() : nullptr)
-                if (s->kind == ast::SymbolKind::InstanceBody)
-                    at = s->as<ast::InstanceBodySymbol>().parentInstance;
-        }
-        if (at == nullptr || at->kind != ast::SymbolKind::Instance)
-            unsupported(sl, "$printtimescale here or of this argument");
-        const sir::TimeScale ts = timeScaleOf(at->as<ast::InstanceSymbol>().body);
+        const auto [element, ts] = scaledElement(call, sl);
         const std::string line = "Time scale of (%s) is " + sir::timeExponentText(ts.unit) + " / " +
                                  sir::timeExponentText(ts.precision) + "\n";
-        emitVoid(
-            Op::Syscall,
-            {Operand::str("$write"), Operand::str(line), Operand::name(at->getHierarchicalPath())},
-            sl);
+        emitVoid(Op::Syscall, {Operand::str("$write"), Operand::str(line), Operand::name(element)},
+                 sl);
         return;
     }
     if ((name == "$sformat" || base == "$swrite") && !args.empty()) {
@@ -782,14 +798,32 @@ void Lowerer::lowerSystemTask(const ast::CallExpression& call) {
         return;
     }
     if (name == "$finish" || name == "$stop") {
-        std::uint64_t n = 1;  // the default argument (20.2)
-        if (!args.empty()) {
-            const std::optional<std::int64_t> v = constInt(*args[0]);
-            if (!v || *v < 0 || *v > 2) unsupported(sl, name + " with this argument");
+        const auto end = [&](std::uint64_t level) {
+            emitVoid(Op::Syscall, {Operand::str(name), constant(sir::u2(32), level).op}, sl);
+        };
+        if (args.empty()) return end(1);  // the default argument (20.2)
+        if (const std::optional<std::int64_t> v = constInt(*args[0])) {
+            if (*v < 0 || *v > 2) unsupported(sl, name + " with this argument");
             observeRuntimeConstant(*args[0]);
-            n = static_cast<std::uint64_t>(*v);
+            return end(static_cast<std::uint64_t>(*v));
         }
-        emitVoid(Op::Syscall, {Operand::str(name), constant(sir::u2(32), n).op}, sl);
+        // A call for each level, chosen by the value; one that is no level
+        // counts as the default (SYSTEM_TASKS.md 10.2).
+        const Val v = lowerExpr(*args[0]);
+        if (!sir::isIntegral(v.type)) unsupported(sl, name + " with this argument");
+        const auto done = newBlock();
+        for (const std::uint64_t level : {0, 2}) {
+            const auto yes = newBlock(), no = newBlock();
+            const Val same = emit(Op::Ceq, sir::u2(1), {v.op, constant(v.type, level).op}, sl);
+            terminate(Op::BrIf, {same.op, Operand::block(yes), Operand::block(no)}, sl);
+            setBlock(yes);
+            end(level);
+            jump(done, sl);
+            setBlock(no);
+        }
+        end(1);
+        jump(done, sl);
+        setBlock(done);
         return;
     }
     if (name == "$sdf_annotate") {
