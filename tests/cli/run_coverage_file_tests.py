@@ -206,19 +206,14 @@ def check_clocks(exe, work):
                     assert region['fused_calls'] > 0
                     assert bool(region['observer_fallbacks']) == bool(plusargs)
     base = (source_dir / 'clock_receivers.sv').read_text()
-    controls = [
-        ('option.per_instance = 1;', 'option.per_instance = 1; type_option.strobe = 1;',
-         'unsupported: type_option.strobe'),
-        ('  covergroup counts @(posedge clk);',
-         '  function void tick(); endfunction\n  covergroup counts @@(begin tick);',
-         'unsupported: a block event of a covergroup (@@)'),
-    ]
-    for index, (old, new, message) in enumerate(controls):
-        assert base.count(old) == 1
-        source = work / f'unsupported-clock-{index}.sv'
-        source.write_text(base.replace(old, new))
-        result = run([exe, '--dump-sir=1', source], work, 2)
-        assert message in result.stderr and source.name + ':' in result.stderr
+    clock = 'covergroup counts @(posedge clk);'
+    assert base.count(clock) == 1
+    source = work / 'unsupported-clock.sv'
+    source.write_text('import "DPI-C" function void tick();\n' +
+                      base.replace(clock, 'covergroup counts @@(begin tick);'))
+    result = run([exe, '--dump-sir=1', source], work, 2)
+    assert 'unsupported: a block event of a subroutine without a body here' in result.stderr
+    assert source.name + ':' in result.stderr
     # Original format-1 constructors begin directly with the first item.
     # The subsequent clock registration still belongs to that legacy instance.
     typed = (work / 'clock_resolved.sir').read_text()
@@ -241,6 +236,21 @@ def check_clocks(exe, work):
     bad.write_text(text.replace(marker, 'text="invalid"'))
     result = run([exe, '--load-sir=' + str(bad)], work, 2)
     assert 'coverage clock requires an edge' in result.stderr
+
+    # A strobed sample needs the process that takes it in Postponed, and only
+    # that process may ask for the next instance.
+    strobed = run([exe, '--dump-sir=1', ROOT / 'tests/suite/proc/covergroup_strobe_stop.sv'],
+                  work).stdout
+    asks = re.compile(r'(text="\$coverage\.strobe";\},temp\{id=\d+;\},process\{id=)\d+')
+    assert asks.search(strobed)
+    for changed, message in (
+            (asks.sub(r'\g<1>0', strobed, count=1), 'coverage strobe needs a postponed process'),
+            (strobed.replace('$coverage.self', '$coverage.strobed', 1),
+             'coverage strobed needs a postponed process')):
+        assert changed != strobed
+        bad.write_text(changed)
+        result = run([exe, '--load-sir=' + str(bad)], work, 2)
+        assert message in result.stderr, result.stderr
 
 
 def check_auto_bins(exe, work):

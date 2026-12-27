@@ -155,15 +155,13 @@ TEST(ClassFront, CovergroupOptionStructuresAreSourceDiagnostics) {
         const std::string source =
             std::string("module top;covergroup cg;endgroup ") + body + " endmodule";
         const auto compiled = compile(source.c_str());
-        EXPECT_FALSE(compiled.success) << source;
-        EXPECT_TRUE(compiled.unsupported)
-            << source << compiled.diagnostics << compiled.verifyErrors;
+        EXPECT_TRUE(compiled.success) << source << compiled.diagnostics << compiled.verifyErrors;
         EXPECT_TRUE(compiled.verifyErrors.empty()) << source << compiled.verifyErrors;
     }
-    // The covergroups above have no point, which is refused first. With one,
-    // the coverage runtime holds the type options (19.7.1): whatever does not
-    // read or assign one member is refused in every place and for every item
-    // that has them, never a second copy that the runtime does not see.
+    // A covergroup without a point has its type options too (19.11). The
+    // coverage runtime holds them (19.7.1): whatever does not read or assign
+    // one member is refused in every place and for every item that has them,
+    // never a second copy that the runtime does not see.
     const auto replace = [](std::string text, std::string_view from, std::string_view to) {
         for (auto at = text.find(from); at != std::string::npos;
              at = text.find(from, at + to.size()))
