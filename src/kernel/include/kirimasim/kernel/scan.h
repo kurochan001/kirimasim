@@ -18,14 +18,15 @@
 #include <string_view>
 #include <vector>
 
+#include "kirimasim/kernel/format.h"
 #include "kirimasim/kernel/w4.h"
 
 namespace kirimasim::kernel {
 
 /// One value that a conversion read and assigns.
 struct ScanValue {
-    /// b, o, h, d, c, u or z for an integral value; s for a string; f for a real
-    /// (also %e and %g).
+    /// b (also %v), o, h, d, c, u or z for an integral value; s for a string (also
+    /// %m); f for a real (also %e, %g and %t).
     char conv = 'd';
     W4 bits{0, 0};  ///< b, o, h, d, c: the value's 64 low bits.
     /// b, o, h, d, u, z: every bit read, least significant chunk first; for d the
@@ -43,6 +44,16 @@ std::optional<std::string> packedScanFormat(const W4* words, std::uint32_t width
 
 /// Assign a scanned value to ceil(width/64) integral cells (width > 0).
 void assignScannedIntegral(W4* out, std::uint32_t width, bool fourState, const ScanValue& value);
+
+/// What a scan takes from its caller: the scope that %m gives, and for %t the
+/// ticks in the time unit of the caller, 10^(unit - precision), the exponent of a
+/// tick, and the settings of $timeformat (Table 21-7).
+struct ScanCaller {
+    std::string_view scope;
+    std::uint64_t ticksPerUnit = 1;
+    int precision = 0;
+    const TimeFormat* timeFormat = nullptr;
+};
 
 /// One conversion of a format: its letter (as in ScanValue::conv, %x as h)
 /// and whether it assigns (no *).
@@ -86,7 +97,7 @@ PlusargPlan preparePlusargFormat(std::string_view format, ScanTarget target);
 /// of each assigning target; an absent width defaults to 32 bits. Explicit
 /// binary field widths override it (SYSTEM_TASKS.md 6.3).
 int scanString(std::string_view input, std::string_view format, std::vector<ScanValue>& out,
-               std::span<const std::uint32_t> widths = {});
+               std::span<const std::uint32_t> widths = {}, const ScanCaller& caller = {});
 
 /// Where scanInput takes its characters from: get() gives the next one,
 /// or -1 at the end of the input.
@@ -104,7 +115,8 @@ public:
 /// look at but did not use are put in `unread`, in order, for the caller
 /// to give back.
 int scanInput(ScanInput& input, std::string_view format, std::vector<ScanValue>& out,
-              std::string& unread, std::span<const std::uint32_t> widths = {});
+              std::string& unread, std::span<const std::uint32_t> widths = {},
+              const ScanCaller& caller = {});
 
 /// First command-line match; an empty suffix still means the prefix matched.
 template <class Sequence>

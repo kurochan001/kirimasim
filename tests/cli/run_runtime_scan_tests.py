@@ -37,7 +37,10 @@ def main():
             for fmt, declarations, target, show, want, diagnostic in [
                 ("%q", "int a = -9;", "a", "%0d", "-9", "format specifier %q"),
                 ("%", "int a = -9;", "a", "%0d", "-9", "format specifier %"),
-                ("%t", "int a = -9;", "a", "%0d", "-9", "format specifier %t"),
+                ("%m", "int a = -9; real b = 2.5;", "b", "%0d", "-9",
+                 "%m into a target of this type"),
+                ("%t", 'string a = "seed";', "a", "%s", "seed", "%t into a target of this type"),
+                ("%v", "real a = 2.5;", "a", "%0.1f", "2.5", "%v into a target of this type"),
                 ("%f", "int a = -9;", "a", "%0d", "-9", "%f into a target of this type"),
                 ("%d", "real a = 2.5;", "a", "%0.1f", "2.5", "%d into a target of this type"),
                 ("%h", 'string a = "seed";', "a", "%s", "seed", "%h into a target of this type"),

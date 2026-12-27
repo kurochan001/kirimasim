@@ -384,6 +384,7 @@ task $fgets FGets 3 0
 task $fgetc FGetc 2 0
 task $ungetc Ungetc 3 0
 task $fscanf FScanf 3 0
+task $fscanf.caller FScanfCaller 5 0
 task $fread FRead 3 0
 task $ftell FTell 2 0
 task $fseek FSeek 4 0
@@ -468,6 +469,7 @@ task $info Info 2 2
 task $countbits CountBits 2 0
 task $test$plusargs TestPlusargs 2 0
 task $sscanf Sscanf 3 0
+task $sscanf.caller SscanfCaller 5 0
 task $value$plusargs ValuePlusargs 3 0
 task $timeformat TimeFormat 1 0
 task $monitoron MonitorOn 1 0
@@ -518,6 +520,7 @@ signature FGets Int Fixed FrameText Descriptor
 signature FGetc Int Fixed Descriptor
 signature Ungetc Int Fixed Byte Descriptor
 signature FScanf Int ScanOutputs Descriptor FormatString
+signature FScanfCaller Int ScanOutputs Scope U64 Descriptor FormatString
 signature FRead Int Fixed FrameIntegral Descriptor
 signature FTell Int Fixed Descriptor
 signature FSeek Int Fixed Descriptor Integer Integer
@@ -599,6 +602,7 @@ signature Info Void Format Scope
 signature CountBits Int Controls Integral
 signature TestPlusargs Bit Fixed String
 signature Sscanf Int ScanOutputs StringOrBits FormatString
+signature SscanfCaller Int ScanOutputs Scope U64 StringOrBits FormatString
 signature ValuePlusargs Int Fixed FormatString FrameScan
 signature TimeFormat Void AllOrNone Int Int String Int
 signature MonitorOn Void Fixed

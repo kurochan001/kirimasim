@@ -12809,22 +12809,46 @@ private:
                                                     : kernel::ScanTarget::Other;
     }
 
+    /// The operands of a scan: what it reads, its format and its outputs, after
+    /// the scope and the scale of the form that knows its caller.
+    struct ScanOperands {
+        const Operand& input;
+        const Operand& format;
+        std::span<const Operand> outputs;
+        kernel::ScanCaller caller;
+    };
+    ScanOperands scanOperands(const sir::Instr& in, bool knowsCaller) const {
+        const auto ops = std::span(in.operands).subspan(knowsCaller ? 3 : 1);
+        kernel::ScanCaller caller;
+        if (knowsCaller)
+            caller = {.scope = in.operands[1].text,
+                      .ticksPerUnit = value(in.operands[2]).a,
+                      .precision = d_.timePrecision,
+                      .timeFormat = &timeFormat_};
+        return {ops[0], ops[1], ops.subspan(2), caller};
+    }
+
     /// Resolves the tier's types for the shared scan-format checker.
-    kernel::ScanPlan scanPlan(const sir::Instr& in, std::string_view format) const {
-        if (in.operands[2].kind == Operand::Kind::Text) return {std::string(format), {}, false};
+    kernel::ScanPlan scanPlan(const ScanOperands& scan, std::string_view format) const {
+        if (scan.format.kind == Operand::Kind::Text) return {std::string(format), {}, false};
         std::vector<kernel::ScanTarget> targets;
-        for (std::size_t i = 3; i < in.operands.size(); ++i) {
-            targets.push_back(scanTarget(typeOf(in.operands[i])));
-        }
+        for (const auto& output : scan.outputs)
+            targets.push_back(scanTarget(typeOf(output)));
         return kernel::prepareScanFormat(format, targets);
     }
 
     /// Output widths supplied by SIR; the kernel decides transfer sizes.
-    std::vector<std::uint32_t> scanWidths(const sir::Instr& in) const {
+    std::vector<std::uint32_t> scanWidths(const ScanOperands& scan) const {
         std::vector<std::uint32_t> widths;
-        for (std::size_t i = 3; i < in.operands.size(); ++i)
-            widths.push_back(typeOf(in.operands[i]).width);
+        for (const auto& output : scan.outputs)
+            widths.push_back(typeOf(output).width);
         return widths;
+    }
+
+    /// The values of a scan into its outputs, in order.
+    void scanOutputs(const ScanOperands& scan) {
+        for (std::size_t i = 0; i < scanValues_.size() && i < scan.outputs.size(); ++i)
+            scanFrame(scanValues_[i], scan.outputs[i]);
     }
 
     void scanFrame(const kernel::ScanValue& value, const Operand& target) {
@@ -14349,15 +14373,17 @@ private:
                 temp(in.result) = {static_cast<std::uint32_t>(r), 0};
                 return true;
             }
-            case SysTask::FScanf: {
+            case SysTask::FScanf:
+            case SysTask::FScanfCaller: {
                 // $fscanf(fd, format, frame variables...): as $sscanf, from
                 // the file (SYSTEM_TASKS.md 6.3).
-                const std::optional<std::string> format = scanFormat(ops[2]);
+                const auto scan = scanOperands(in, info.task == SysTask::FScanfCaller);
+                const std::optional<std::string> format = scanFormat(scan.format);
                 if (!format) {
                     temp(in.result) = {0xffffffffU, 0};
                     return true;
                 }
-                const kernel::ScanPlan plan = scanPlan(in, *format);
+                const kernel::ScanPlan plan = scanPlan(scan, *format);
                 if (!plan.error.empty()) {
                     designErrorIn(p, in,
                                   "$fscanf: unsupported: " + plan.error + " (not implemented yet)");
@@ -14367,11 +14393,10 @@ private:
                     warnOnce(in, "$fscanf has fewer arguments than its format has conversions");
                 bool notOpen = false;
                 scanValues_.clear();
-                const int n =
-                    files_.scan(value(ops[1]), plan.format, scanValues_, notOpen, scanWidths(in));
-                if (notOpen) warnOnce(in, "$fscanf: " + kernel::notReadableText(value(ops[1])));
-                for (std::size_t i = 0; i < scanValues_.size() && 3 + i < ops.size(); ++i)
-                    scanFrame(scanValues_[i], ops[3 + i]);
+                const int n = files_.scan(value(scan.input), plan.format, scanValues_, notOpen,
+                                          scanWidths(scan), scan.caller);
+                if (notOpen) warnOnce(in, "$fscanf: " + kernel::notReadableText(value(scan.input)));
+                scanOutputs(scan);
                 temp(in.result) = {static_cast<std::uint32_t>(n), 0};
                 return true;
             }
@@ -14531,17 +14556,19 @@ private:
                 temp(in.result) = {q + (div > 1 && r >= div - r ? 1 : 0), 0};
                 return true;
             }
-            case SysTask::Sscanf: {
+            case SysTask::Sscanf:
+            case SysTask::SscanfCaller: {
                 // $sscanf(input, format, frame variables...): the values read
                 // go to the frame variables, which the front copies to the
                 // targets (SIR_SPEC.md 8, SYSTEM_TASKS.md 6.3). An input with
                 // x or z bits gives -1.
-                const std::optional<std::string> format = scanFormat(ops[2]);
+                const auto scan = scanOperands(in, info.task == SysTask::SscanfCaller);
+                const std::optional<std::string> format = scanFormat(scan.format);
                 if (!format) {
                     temp(in.result) = {0xffffffffU, 0};
                     return true;
                 }
-                const kernel::ScanPlan plan = scanPlan(in, *format);
+                const kernel::ScanPlan plan = scanPlan(scan, *format);
                 if (!plan.error.empty()) {
                     designErrorIn(p, in,
                                   "$sscanf: unsupported: " + plan.error + " (not implemented yet)");
@@ -14550,8 +14577,8 @@ private:
                 if (plan.missingTargets)
                     warnOnce(in, "$sscanf has fewer arguments than its format has conversions");
                 std::string input;
-                const sir::Type it = typeOf(ops[1]);
-                const std::vector<W4> iv = chunks(ops[1]);
+                const sir::Type it = typeOf(scan.input);
+                const std::vector<W4> iv = chunks(scan.input);
                 int n = -1;
                 if (it.kind == sir::TypeKind::String) {
                     input = strings_.get(iv[0].a);
@@ -14564,9 +14591,9 @@ private:
                     return true;
                 }
                 scanValues_.clear();
-                n = kernel::scanString(input, plan.format, scanValues_, scanWidths(in));
-                for (std::size_t i = 0; i < scanValues_.size() && 3 + i < ops.size(); ++i)
-                    scanFrame(scanValues_[i], ops[3 + i]);
+                n = kernel::scanString(input, plan.format, scanValues_, scanWidths(scan),
+                                       scan.caller);
+                scanOutputs(scan);
                 temp(in.result) = {static_cast<std::uint32_t>(n), 0};
                 return true;
             }

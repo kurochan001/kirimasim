@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -15,6 +16,7 @@
 #include <string_view>
 #include <vector>
 
+#include "kirimasim/kernel/format.h"
 #include "kirimasim/kernel/wide.h"
 
 namespace kirimasim::kernel {
@@ -28,6 +30,9 @@ void assignScannedIntegral(W4* out, std::uint32_t width, bool fourState, const S
     const auto count = wordsFor(width);
     if (value.conv == 's') {
         wide::fromText(out, width, value.text);
+    } else if (value.conv == 'f') {
+        // A time of %t, rounded as an assignment rounds it (6.12.1).
+        wide::fromReal(out, width, value.real, fourState);
     } else if (value.fill) {
         std::fill_n(out, count, W4{value.bits.a ? UINT64_MAX : 0, UINT64_MAX});
     } else {
@@ -91,9 +96,11 @@ private:
 bool isDigit(char c) { return c >= '0' && c <= '9'; }
 
 bool acceptsTarget(char conv, ScanTarget type) {
-    return conv == 'f'   ? type == ScanTarget::Real
-           : conv == 's' ? type == ScanTarget::Integral || type == ScanTarget::String
-                         : type == ScanTarget::Integral;
+    if (conv == 'f') return type == ScanTarget::Real;
+    if (conv == 't') return type == ScanTarget::Real || type == ScanTarget::Integral;
+    if (conv == 's' || conv == 'm')
+        return type == ScanTarget::Integral || type == ScanTarget::String;
+    return type == ScanTarget::Integral;
 }
 
 /// One specifier: %[*][width]conv. width 0 is none.
@@ -131,7 +138,10 @@ bool parseSpec(std::string_view f, std::size_t& i, Spec& s, std::string& bad) {
         case 's':
         case 'f':
         case 'u':
-        case 'z': s.conv = c; return true;
+        case 'z':
+        case 'v':
+        case 'm':
+        case 't': s.conv = c; return true;
         default: bad = std::string("%") + f[i]; return false;
     }
 }
@@ -197,6 +207,49 @@ bool readBinary(Chars& input, std::size_t& in, const Spec& s, std::uint32_t targ
     return true;
 }
 
+/// A net strength of three characters as %v writes it (21.2.1.4): a mnemonic of
+/// two letters or two digits, then the value, L and H being unknown as a value of
+/// four states (Table 21-7).
+bool readStrength(Chars& input, std::size_t& in, std::size_t limit, ScanValue& v) {
+    constexpr std::array<std::string_view, 8> kNames{"Hi", "Sm", "Me", "We",
+                                                     "La", "Pu", "St", "Su"};
+    std::string text;
+    while (text.size() < std::min<std::size_t>(limit, 3) && input.has(in + text.size()))
+        text.push_back(input.at(in + text.size()));
+    if (text.size() != 3) return false;
+    const auto level = [](char c) { return c >= '0' && c <= '7'; };
+    if (!(level(text[0]) && level(text[1])) &&
+        std::ranges::find(kNames, std::string_view(text).substr(0, 2)) == kNames.end())
+        return false;
+    switch (text[2]) {
+        case '0': v.bits = {0, 0}; break;
+        case '1': v.bits = {1, 0}; break;
+        case 'Z': v.bits = {0, 1}; break;
+        case 'X':
+        case 'L':
+        case 'H': v.bits = {1, 1}; break;
+        default: return false;
+    }
+    v.conv = 'b';
+    in += 3;
+    return true;
+}
+
+/// A number in the unit of $timeformat, rounded to its digits after the point, as
+/// a time in the unit of the caller (Table 21-7, 20.4.3).
+double callerTime(double number, const ScanCaller& caller) {
+    const TimeFormat format = caller.timeFormat != nullptr ? *caller.timeFormat : TimeFormat{};
+    int unit = caller.precision;
+    for (std::uint64_t ticks = caller.ticksPerUnit; ticks >= 10; ticks /= 10)
+        ++unit;
+    // The digits kept are an integer, so that a scale of ten is exact.
+    const double digits = std::pow(10.0, format.decimals);
+    const double kept = std::round(number * digits);
+    if (!std::isfinite(kept)) return number * std::pow(10.0, format.unit - unit);
+    const int shift = format.unit - format.decimals - unit;
+    return shift >= 0 ? kept * std::pow(10.0, shift) : kept / std::pow(10.0, -shift);
+}
+
 /// Reads one field of a conversion at input[in], at most `limit`
 /// characters (any number with no width). Returns false on a matching
 /// failure.
@@ -245,6 +298,8 @@ bool readField(Chars& input, std::size_t& in, const Spec& s, ScanValue& v) {
             v.negative = negative;
             return digits;
         }
+        case 'v': return readStrength(input, in, limit, v);
+        case 't':
         case 'f': {
             // C's form: a sign, digits with an optional point, an optional
             // exponent with its own digits.
@@ -278,6 +333,7 @@ bool readField(Chars& input, std::size_t& in, const Spec& s, ScanValue& v) {
                 }
             }
             v.real = std::strtod(text.c_str(), nullptr);
+            v.conv = 'f';
             return true;
         }
         default: {
@@ -373,7 +429,7 @@ PlusargPlan preparePlusargFormat(std::string_view format, ScanTarget target) {
     }
     plan.prefix = format.substr(0, pct);
     plan.conv = convs.front().conv;
-    if (plan.conv == 'u' || plan.conv == 'z') {
+    if (std::string_view("uzvmt").find(plan.conv) != std::string_view::npos) {
         plan.error = std::string("format specifier %") + plan.conv;
         return plan;
     }
@@ -388,7 +444,7 @@ namespace {
 /// input ends before the first conversion (21.3.4.3); `in` ends at the
 /// first character not used.
 int scan(Chars& input, std::size_t& in, std::string_view format, std::vector<ScanValue>& out,
-         std::span<const std::uint32_t> widths) {
+         std::span<const std::uint32_t> widths, const ScanCaller& caller) {
     int count = 0;
     bool converted = false;
     const auto skipSpace = [&] {
@@ -410,6 +466,14 @@ int scan(Chars& input, std::size_t& in, std::string_view format, std::vector<Sca
         Spec s;
         std::string bad;
         if (!parseSpec(format, i, s, bad)) return count;
+        if (s.conv == 'm') {
+            // The path of the caller, whatever the input holds (Table 21-7).
+            converted = true;
+            if (!s.assigns) continue;
+            out.push_back({.conv = 's', .text = std::string(caller.scope)});
+            ++count;
+            continue;
+        }
         const bool binary = s.conv == 'u' || s.conv == 'z';
         if (s.conv != 'c' && !binary) skipSpace();
         if (!input.has(in)) return converted ? count : -1;
@@ -427,6 +491,7 @@ int scan(Chars& input, std::size_t& in, std::string_view format, std::vector<Sca
         } else if (!readField(input, in, s, v)) {
             return count;
         }
+        if (s.conv == 't') v.real = callerTime(v.real, caller);
         converted = true;
         if (s.assigns) {
             out.push_back(std::move(v));
@@ -439,17 +504,18 @@ int scan(Chars& input, std::size_t& in, std::string_view format, std::vector<Sca
 }  // namespace
 
 int scanString(std::string_view input, std::string_view format, std::vector<ScanValue>& out,
-               std::span<const std::uint32_t> widths) {
+               std::span<const std::uint32_t> widths, const ScanCaller& caller) {
     Chars chars(input);
     std::size_t in = 0;
-    return scan(chars, in, format, out, widths);
+    return scan(chars, in, format, out, widths, caller);
 }
 
 int scanInput(ScanInput& input, std::string_view format, std::vector<ScanValue>& out,
-              std::string& unread, std::span<const std::uint32_t> widths) {
+              std::string& unread, std::span<const std::uint32_t> widths,
+              const ScanCaller& caller) {
     Chars chars(input);
     std::size_t in = 0;
-    const int n = scan(chars, in, format, out, widths);
+    const int n = scan(chars, in, format, out, widths, caller);
     unread = chars.from(in);
     return n;
 }

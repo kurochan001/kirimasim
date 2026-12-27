@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VPI gives the definitions of user-defined primitives: `vpiUdpDefn` with its io declarations, the entries of its table and its initial statement (37.36).
 - VPI has variables of type `chandle` as objects, and an application's system task takes a `chandle` and a `shortreal` as an argument (37.17, #420, #421).
 - `c ? null : null` is `null`, whatever `c` is, and takes the type of every handle: class, interface class, `chandle`, `event`, virtual interface, covergroup, `process`, mailbox and semaphore (11.4.11). It was reported as unsupported.
+- `$sscanf` and `$fscanf` read `%t`, a time in the unit of `$timeformat` that is given in the unit of the caller, `%v`, a net strength such as `St1`, and `%m`, which gives the hierarchical name of the caller (Table 21-7), in constant and in runtime formats.
 
 ### Changed
 

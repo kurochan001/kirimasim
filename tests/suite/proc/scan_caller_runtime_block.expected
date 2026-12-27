@@ -1,0 +1,36 @@
+string example 1 10350000.0
+string realtime 2 3000.0 7
+string integral 2 -3 1
+string finer 2 1.40 10.00
+string coarser 1 2000000000
+string not_a_time 0 2.5
+string path 2 top.outer.inner 42
+string path_only 1 top.outer.inner
+string path_after_end 2 42 top.outer.inner -9
+string path_unassigned 1 5
+string path_bits 1 nner
+string names 4 10zx
+string digits 1 xx0x -9
+string low_high 2 000x 0
+string two_state 2 0 1
+string unassigned 1 1
+string not_a_strength 0 xxxx
+string no_value 0 xxxx
+file example 1 10350000.0 33
+file realtime 2 3000.0 7 33
+file integral 2 -3 1 33
+file finer 2 1.40 10.00 33
+file coarser 1 2000000000 33
+file not_a_time 0 2.5 109
+file path 2 top.outer.inner 42 33
+file path_only 1 top.outer.inner -1
+file path_after_end 2 42 top.outer.inner -9 -1
+file path_unassigned 1 5 33
+file path_bits 1 nner -1
+file names 4 10zx 33
+file digits 1 xx0x -9 49
+file low_high 2 000x 0 33
+file two_state 2 0 1 33
+file unassigned 1 1 33
+file not_a_strength 0 xxxx 81
+file no_value 0 xxxx 83

@@ -41,7 +41,7 @@ namespace {
 /// (%x is h; %e and %g are f); false with the specifier in `bad` for one
 /// that is not supported (SIR_SPEC.md 8, SYSTEM_TASKS.md 6.3).
 bool scanConversions(std::string_view f, std::vector<char>& convs, std::string& bad,
-                     bool allowBinary = true) {
+                     bool inPlusargs = false) {
     for (std::size_t i = 0; i < f.size(); ++i) {
         if (f[i] != '%') continue;
         bool assigns = true;
@@ -60,7 +60,7 @@ bool scanConversions(std::string_view f, std::vector<char>& convs, std::string& 
         if (c == '%') continue;
         if (c == 'x') c = 'h';
         if (c == 'e' || c == 'g') c = 'f';
-        if ((allowBinary ? std::string_view("bohdcsfuz") : std::string_view("bohdcsf")).find(c) ==
+        if ((inPlusargs ? std::string_view("bohdcsf") : std::string_view("bohdcsfuzvmt")).find(c) ==
             std::string_view::npos) {
             bad = std::string("%") + f[i];
             return false;
@@ -68,6 +68,17 @@ bool scanConversions(std::string_view f, std::vector<char>& convs, std::string& 
         if (assigns) convs.push_back(c);
     }
     return true;
+}
+
+/// Whether a format has a conversion that takes something from its caller.
+bool knowsCaller(std::string_view f) {
+    for (std::size_t i = 0; i < f.size(); ++i) {
+        if (f[i] != '%') continue;
+        i = f.find_first_not_of("*0123456789", i + 1);
+        if (i == std::string_view::npos) return false;
+        if (std::string_view("mMtT").find(f[i]) != std::string_view::npos) return true;
+    }
+    return false;
 }
 
 }  // namespace
@@ -93,7 +104,7 @@ Val Lowerer::lowerScanCall(const ast::CallExpression& call, Type rt, slang::Sour
     if (plus && fmt) {
         // name%conv: the one conversion after the name (21.6).
         const std::size_t pct = fmt->find('%');
-        if (pct == std::string::npos || !scanConversions(fmt->substr(pct), convs, bad, false) ||
+        if (pct == std::string::npos || !scanConversions(fmt->substr(pct), convs, bad, true) ||
             convs.size() != 1)
             unsupported(sl, name + " with this format");
     } else if (fmt && !scanConversions(*fmt, convs, bad)) {
@@ -105,6 +116,16 @@ Val Lowerer::lowerScanCall(const ast::CallExpression& call, Type rt, slang::Sour
     if (targets.size() < convs.size())
         error(sl, name + " has fewer arguments than its format has conversions");
     std::vector<Operand> ops{Operand::str(name)};
+    // %m and %t take the scope and the time unit of the call (Table 21-7); a
+    // format known only when it runs may hold them.
+    if (!plus && (!fmt || knowsCaller(*fmt))) {
+        const int shift = timeScale().unit - precision();
+        if (shift < 0 || shift > 19) unsupported(sl, "%t with this time unit");
+        std::uint64_t ticks = 1;
+        for (int i = 0; i < shift; ++i)
+            ticks *= 10;
+        ops = {Operand::str(name + ".caller"), scopeOperand(), constant(sir::u2(64), ticks).op};
+    }
     if (name == "$fscanf") {
         ops.push_back(lowerDescriptor(*args[0], sl).op);
     } else if (!plus) {
@@ -146,8 +167,10 @@ Val Lowerer::lowerScanCall(const ast::CallExpression& call, Type rt, slang::Sour
         if (fmt) {
             const char c = convs[i];
             const bool ok = c == 'f'   ? tt.isFloating()
-                            : c == 's' ? tt.isString() || tt.isIntegral() || tt.isByteArray()
-                                       : tt.isIntegral();
+                            : c == 't' ? tt.isNumeric()
+                            : c == 's' || c == 'm'
+                                ? tt.isString() || tt.isIntegral() || tt.isByteArray()
+                                : tt.isIntegral();
             if (!ok) unsupported(sl, std::string("%") + c + " into a target of this type");
         }
         const sir::FrameVarId f =

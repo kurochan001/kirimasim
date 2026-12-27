@@ -5,6 +5,7 @@
 
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -198,8 +199,66 @@ TEST(Scan, ParseFormat) {
     EXPECT_EQ(c[2].conv, 'h');
     EXPECT_EQ(c[3].conv, 'f');
     c.clear();
-    EXPECT_FALSE(parseScanFormat("%t", c, bad));
-    EXPECT_EQ(bad, "%t");
+    ASSERT_TRUE(parseScanFormat("%T %*m %v", c, bad));
+    ASSERT_EQ(c.size(), 3U);
+    EXPECT_EQ(c[0].conv, 't');
+    EXPECT_FALSE(c[1].assigns);
+    EXPECT_EQ(c[2].conv, 'v');
+    c.clear();
+    EXPECT_FALSE(parseScanFormat("%q", c, bad));
+    EXPECT_EQ(bad, "%q");
+}
+
+TEST(Scan, CallerConversions) {
+    // Table 21-7: 10.345 ms with two digits, for a caller in nanoseconds.
+    const kirimasim::kernel::TimeFormat format{
+        .unit = -3, .decimals = 2, .suffix = " ms", .minWidth = 10};
+    const kirimasim::kernel::ScanCaller caller{
+        .scope = "top.u", .ticksPerUnit = 10, .precision = -10, .timeFormat = &format};
+    std::vector<ScanValue> out;
+    EXPECT_EQ(scanString("10.345 St1", "%m%t%v", out, {}, caller), 3);
+    ASSERT_EQ(out.size(), 3U);
+    EXPECT_EQ(out[0].text, "top.u");
+    EXPECT_EQ(out[1].real, 10350000.0);
+    EXPECT_EQ(out[2].bits.a, 1U);
+    // Without the settings of $timeformat, nanoseconds without digits.
+    out.clear();
+    EXPECT_EQ(scanString("2.5", "%t", out, {}, {.ticksPerUnit = 1, .precision = -9}), 1);
+    EXPECT_EQ(out[0].real, 3.0);
+    // A number too large for the digits keeps its value.
+    out.clear();
+    EXPECT_EQ(scanString("1e308", "%t", out, {}, caller), 1);
+    EXPECT_TRUE(std::isinf(out[0].real));
+    out.clear();
+    EXPECT_EQ(scanString("-14.4", "%t", out, {}, {.ticksPerUnit = 1, .precision = -8}), 1);
+    EXPECT_EQ(out[0].real, -1.4);
+}
+
+TEST(Scan, NetStrengths) {
+    // The digit of the value that was read, or - for no match.
+    const auto value = [](const std::string& text) {
+        std::vector<ScanValue> out;
+        if (scanString(text, "%v", out) != 1) return '-';
+        const auto bits = out[0].bits;
+        return bits.b == 0 ? bits.a == 0 ? '0' : '1' : bits.a == 0 ? 'z' : 'x';
+    };
+    for (const std::string level : {"Hi", "Sm", "Me", "We", "La", "Pu", "St", "Su", "07", "66"}) {
+        EXPECT_EQ(value(level + "0"), '0') << level;
+        EXPECT_EQ(value(level + "1"), '1') << level;
+        EXPECT_EQ(value(level + "Z"), 'z') << level;
+        EXPECT_EQ(value(level + "X"), 'x') << level;
+        EXPECT_EQ(value(level + "L"), 'x') << level;
+        EXPECT_EQ(value(level + "H"), 'x') << level;
+        EXPECT_EQ(value(level + "x"), '-') << level;
+    }
+    for (const std::string text : {"St", "S1", "st1", "St ", "801", "781", "6 1", "Ab1"})
+        EXPECT_EQ(value(text), '-') << text;
+    // A strength that does not match stays unread.
+    FromString input("Stx7");
+    std::vector<ScanValue> out;
+    std::string unread;
+    EXPECT_EQ(scanInput(input, "%v", out, unread), 0);
+    EXPECT_EQ(unread, "Stx");
 }
 
 TEST(Scan, RuntimeFormatTargetTypes) {
@@ -212,7 +271,9 @@ TEST(Scan, RuntimeFormatTargetTypes) {
                         {"%d", {true, false, false, false}}, {"%h", {true, false, false, false}},
                         {"%X", {true, false, false, false}}, {"%c", {true, false, false, false}},
                         {"%s", {true, true, false, false}},  {"%f", {false, false, true, false}},
-                        {"%E", {false, false, true, false}}, {"%g", {false, false, true, false}}};
+                        {"%E", {false, false, true, false}}, {"%g", {false, false, true, false}},
+                        {"%t", {true, false, true, false}},  {"%m", {true, true, false, false}},
+                        {"%v", {true, false, false, false}}};
     const std::array types{Target::Integral, Target::String, Target::Real, Target::Other};
     for (const Row& row : rows) {
         for (std::size_t i = 0; i < types.size(); ++i) {
@@ -248,7 +309,7 @@ TEST(Scan, RuntimeFormatExtraTargetsAndMalformedFormats) {
     const auto extra = kirimasim::kernel::prepareScanFormat("%d", targets);
     EXPECT_TRUE(extra.error.empty());
     EXPECT_FALSE(extra.missingTargets);
-    for (const std::string format : {"%", "%5", "%q", "%t", "%v"}) {
+    for (const std::string format : {"%", "%5", "%q", "%p", "%l"}) {
         const auto plan = kirimasim::kernel::prepareScanFormat(format, targets);
         EXPECT_FALSE(plan.error.empty()) << format;
     }
@@ -292,8 +353,9 @@ TEST(Scan, PlusargRuntimeTargetTypes) {
 }
 
 TEST(Scan, PlusargRuntimeMalformedFormats) {
-    for (const std::string format : {"", "key=", "key=%", "key=%0", "key=%q", "key=%t", "key=%%",
-                                     "key=%d%d", "key=%*d", "key=%*d%s", "key=%%=%d"}) {
+    for (const std::string format :
+         {"", "key=", "key=%", "key=%0", "key=%q", "key=%t", "key=%m", "key=%v", "key=%%",
+          "key=%d%d", "key=%*d", "key=%*d%s", "key=%%=%d"}) {
         const auto plan = kirimasim::kernel::preparePlusargFormat(
             format, kirimasim::kernel::ScanTarget::Integral);
         EXPECT_FALSE(plan.error.empty()) << format;

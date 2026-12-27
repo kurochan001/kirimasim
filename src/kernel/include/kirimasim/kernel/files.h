@@ -93,7 +93,7 @@ public:
     /// $fscanf: as scanString, taking from the file exactly the characters
     /// the conversions read; -1 when the input ends first or on an error.
     int scan(W4 desc, std::string_view format, std::vector<ScanValue>& out, bool& notOpen,
-             std::span<const std::uint32_t> widths = {});
+             std::span<const std::uint32_t> widths = {}, const ScanCaller& caller = {});
     /// $fread: up to n bytes into bytes.
     void readBytes(W4 desc, std::size_t n, std::string& bytes, bool& notOpen);
     /// $ftell: the position of the next byte read, what was pushed back
